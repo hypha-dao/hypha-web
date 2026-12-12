@@ -83,7 +83,6 @@ const baseInput = {
   legalName: 'Acme Foundation Ltd.',
   contactEmail: 'compliance@acme.org',
   submitterPersonId: 10,
-  submitterEmail: 'me@example.com',
   sendConfirmationEmail,
 };
 

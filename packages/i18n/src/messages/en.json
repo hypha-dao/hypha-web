@@ -1932,8 +1932,7 @@
       "organizationHint": "Organization details are sent to our banking partner for verification and are not stored on Hypha.",
       "legalName": "Legal entity name",
       "contactEmail": "Bridge customer email",
-      "bypassEligibleHint": "This is your own verified email — no extra confirmation step needed.",
-      "confirmationRequiredHint": "We'll send a confirmation link to this address before enabling it, since it's not your own verified email on file.",
+      "confirmationRequiredHint": "We’ll email this address a link. The contact confirms the email and accepts Bridge’s terms of service before we create the account.",
       "currenciesTitle": "Currencies you want to use",
       "currenciesDescription": "Select the currencies this space will use for bank deposits and payouts. Your organization will be verified once with our banking partner.",
       "currenciesHint": "You can add more currencies later from Banking settings.",
@@ -1947,7 +1946,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Confirm your Bridge customer email",
-      "description": "We sent a confirmation link to the email address you entered. Click it to continue setting up banking — we won't contact Bridge until you confirm.",
+      "description": "We sent a confirmation link to the email address you entered. The person who receives it needs to confirm the email and accept Bridge’s terms of service. We won’t contact Bridge until they have. Then come back here to continue.",
       "resendCta": "Resend confirmation email",
       "resending": "Resending…"
     },

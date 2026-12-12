@@ -5066,8 +5066,7 @@
         "legalName": "Nome completo",
         "currenciesDescription": "Selecione as moedas que deseja utilizar para pagamentos bancários. Você será verificado uma vez com nosso parceiro bancário."
       },
-      "bypassEligibleHint": "Este é o seu próprio e-mail verificado — nenhuma etapa de confirmação extra é necessária.",
-      "confirmationRequiredHint": "Enviaremos um link de confirmação para este endereço antes de habilitá-lo, já que não é o seu próprio e-mail verificado registrado."
+      "confirmationRequiredHint": "Enviaremos um link para este endereço. O contato confirma o e-mail e aceita os termos de serviço da Bridge antes de criarmos a conta."
     },
     "notStarted": {
       "description": "Os serviços bancários ainda não estão configurados para este space.",
@@ -5287,7 +5286,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Confirme seu e-mail do cliente Bridge",
-      "description": "Enviamos um link de confirmação para o endereço de e-mail que você informou. Clique nele para continuar configurando o banking — não entraremos em contato com a Bridge até que você confirme.",
+      "description": "Enviamos um link de confirmação para o endereço de e-mail que você informou. A pessoa que o receber precisa confirmar o e-mail e aceitar os termos de serviço da Bridge. Não entraremos em contato com a Bridge até que isso aconteça. Depois, volte aqui para continuar.",
       "resendCta": "Reenviar e-mail de confirmação",
       "resending": "Reenviando…"
     }

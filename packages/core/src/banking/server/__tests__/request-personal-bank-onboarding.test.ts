@@ -8,7 +8,6 @@ import { requestPersonalBankOnboarding } from '../request-personal-bank-onboardi
 import type { BankKycProvider } from '../providers/types';
 
 const findPersonBySlug = vi.fn();
-const findPersonById = vi.fn();
 const authorizePersonalBankOnboarding = vi.fn();
 const findBankCustomerByPersonAndProvider = vi.fn();
 const insertBankCustomer = vi.fn();
@@ -16,7 +15,6 @@ const bridgeGetCustomer = vi.fn();
 
 vi.mock('../../../people/server/queries', () => ({
   findPersonBySlug: (...args: unknown[]) => findPersonBySlug(...args),
-  findPersonById: (...args: unknown[]) => findPersonById(...args),
 }));
 
 vi.mock('../authorize-personal-bank-onboarding', () => ({
@@ -80,11 +78,6 @@ describe('requestPersonalBankOnboarding', () => {
     });
     // Submitter's own email matches contactEmail below — bypass-eligible (D5), so these tests
     // exercise the direct-create path (no confirmation email round-trip).
-    findPersonById.mockResolvedValue({
-      id: 10,
-      slug: 'alice',
-      email: 'alice@example.org',
-    });
     findBankCustomerByPersonAndProvider.mockResolvedValue(null);
     insertBankCustomer.mockResolvedValue({
       id: 1,

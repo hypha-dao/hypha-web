@@ -1913,8 +1913,7 @@
         "legalName": "Fullt navn",
         "currenciesDescription": "Velg valutaene du vil bruke til bankutbetalinger. Du verifiseres én gang hos bankpartneren vår."
       },
-      "bypassEligibleHint": "Dette er din egen verifiserte e-post — ingen ekstra bekreftelse nødvendig.",
-      "confirmationRequiredHint": "Vi sender en bekreftelseslenke til denne adressen før den aktiveres, siden det ikke er din egen registrerte, verifiserte e-post."
+      "confirmationRequiredHint": "Vi sender en lenke til denne adressen. Kontaktpersonen bekrefter e-postadressen og godtar Bridges bruksvilkår før vi oppretter kontoen."
     },
     "notStarted": {
       "description": "Bank er ikke satt opp for dette rommet ennå.",
@@ -2134,7 +2133,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Bekreft e-postadressen til Bridge-kunden",
-      "description": "Vi har sendt en bekreftelseslenke til e-postadressen du oppga. Klikk på den for å fortsette å sette opp banktjenester — vi kontakter ikke Bridge før du har bekreftet.",
+      "description": "Vi har sendt en bekreftelseslenke til e-postadressen du oppga. Personen som mottar den må bekrefte e-postadressen og godta Bridges bruksvilkår. Vi kontakter ikke Bridge før det er gjort. Kom deretter tilbake hit for å fortsette.",
       "resendCta": "Send bekreftelses-e-post på nytt",
       "resending": "Sender på nytt…"
     }

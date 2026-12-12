@@ -1914,8 +1914,7 @@
         "legalName": "Volledige naam",
         "currenciesDescription": "Selecteer de valuta die u wilt gebruiken voor bankuitbetalingen. U wordt eenmalig geverifieerd bij onze bankpartner."
       },
-      "bypassEligibleHint": "Dit is uw eigen geverifieerde e-mailadres — geen extra bevestigingsstap nodig.",
-      "confirmationRequiredHint": "We sturen een bevestigingslink naar dit adres voordat we het inschakelen, omdat dit niet uw eigen geverifieerde e-mailadres is."
+      "confirmationRequiredHint": "We sturen een link naar dit adres. De contactpersoon bevestigt het e-mailadres en accepteert de gebruiksvoorwaarden van Bridge voordat we het account aanmaken."
     },
     "notStarted": {
       "description": "Bankieren is nog niet ingesteld voor deze ruimte.",
@@ -2135,7 +2134,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Bevestig het e-mailadres van de Bridge-klant",
-      "description": "We hebben een bevestigingslink gestuurd naar het e-mailadres dat u hebt ingevoerd. Klik erop om door te gaan met het instellen van banking — we nemen pas contact op met Bridge zodra u heeft bevestigd.",
+      "description": "We hebben een bevestigingslink gestuurd naar het e-mailadres dat u hebt ingevoerd. De persoon die de link ontvangt, moet het e-mailadres bevestigen en de gebruiksvoorwaarden van Bridge accepteren. Tot dan nemen we geen contact op met Bridge. Kom daarna hier terug om verder te gaan.",
       "resendCta": "Bevestigingsmail opnieuw versturen",
       "resending": "Opnieuw verzenden…"
     }

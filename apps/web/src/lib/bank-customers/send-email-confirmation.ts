@@ -10,10 +10,10 @@ type SendBankEmailConfirmationEmailInput = {
 };
 
 /**
- * Sends the #2288 email-ownership confirmation link — a consent step distinct from the KYB
- * onboarding email (`sendBankOnboardingEmail`): this goes to whatever address was entered in the
+ * Sends the #2288 email-ownership confirmation link. It goes to whatever address was entered in the
  * form, to prove the submitter doesn't control an inbox they don't actually own, before Hypha ever
- * calls Bridge with it.
+ * calls Bridge with it. The link opens the verify page, which sends the contact on to Bridge's
+ * terms of service (#2903); it is the only email in the onboarding.
  *
  * Rendered in code (#2549 D14/D15). Without OneSignal configured outside production the link is
  * logged for local testing.

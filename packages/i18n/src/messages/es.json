@@ -5081,8 +5081,7 @@
         "legalName": "Nombre completo",
         "currenciesDescription": "Seleccione las monedas que desea utilizar para pagos bancarios. Será verificado una vez con nuestro socio bancario."
       },
-      "bypassEligibleHint": "Este es su propio correo verificado — no se necesita un paso de confirmación adicional.",
-      "confirmationRequiredHint": "Enviaremos un enlace de confirmación a esta dirección antes de habilitarla, ya que no es su propio correo verificado registrado."
+      "confirmationRequiredHint": "Enviaremos un enlace a esta dirección. El contacto confirma el correo y acepta los términos de servicio de Bridge antes de que creemos la cuenta."
     },
     "notStarted": {
       "description": "La banca aún no está configurada para este space.",
@@ -5302,7 +5301,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Confirme su correo del cliente de Bridge",
-      "description": "Enviamos un enlace de confirmación a la dirección de correo que ingresó. Haga clic en él para continuar con la configuración bancaria — no contactaremos a Bridge hasta que confirme.",
+      "description": "Enviamos un enlace de confirmación a la dirección de correo que ingresó. La persona que lo reciba debe confirmar el correo y aceptar los términos de servicio de Bridge. No contactaremos a Bridge hasta entonces. Después, vuelva aquí para continuar.",
       "resendCta": "Reenviar correo de confirmación",
       "resending": "Reenviando…"
     }

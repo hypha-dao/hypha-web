@@ -1983,8 +1983,7 @@
         "legalName": "Vollständiger Name",
         "currenciesDescription": "Wählen Sie die Währungen aus, die Sie für Bankauszahlungen verwenden möchten. Sie werden einmalig von unserem Banking-Partner verifiziert."
       },
-      "bypassEligibleHint": "Dies ist Ihre eigene verifizierte E-Mail-Adresse — kein zusätzlicher Bestätigungsschritt erforderlich.",
-      "confirmationRequiredHint": "Wir senden einen Bestätigungslink an diese Adresse, bevor sie aktiviert wird, da dies nicht Ihre eigene hinterlegte, verifizierte E-Mail-Adresse ist."
+      "confirmationRequiredHint": "Wir senden einen Link an diese Adresse. Die Kontaktperson bestätigt die E-Mail-Adresse und akzeptiert die Nutzungsbedingungen von Bridge, bevor wir das Konto anlegen."
     },
     "corridors": {
       "provisioning": "Wird eingerichtet…",
@@ -2136,7 +2135,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Bestätigen Sie Ihre Bridge-Kunden-E-Mail",
-      "description": "Wir haben einen Bestätigungslink an die von Ihnen eingegebene E-Mail-Adresse gesendet. Klicken Sie darauf, um mit der Einrichtung des Bankings fortzufahren — wir kontaktieren Bridge erst, wenn Sie bestätigt haben.",
+      "description": "Wir haben einen Bestätigungslink an die von Ihnen eingegebene E-Mail-Adresse gesendet. Die Person, die ihn erhält, muss die E-Mail-Adresse bestätigen und die Nutzungsbedingungen von Bridge akzeptieren. Bis dahin kontaktieren wir Bridge nicht. Kehren Sie danach hierher zurück, um fortzufahren.",
       "resendCta": "Bestätigungs-E-Mail erneut senden",
       "resending": "Wird erneut gesendet…"
     }

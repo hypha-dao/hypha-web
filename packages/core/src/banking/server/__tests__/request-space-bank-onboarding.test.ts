@@ -9,7 +9,6 @@ import type { BankKycProvider } from '../providers/types';
 
 const findSpaceBySlug = vi.fn();
 const authorizeSpaceBankOnboarding = vi.fn();
-const findPersonById = vi.fn();
 const findBankCustomerBySpaceAndProvider = vi.fn();
 const insertBankCustomer = vi.fn();
 const bridgeGetCustomer = vi.fn();
@@ -18,9 +17,7 @@ vi.mock('../../../space/server/queries', () => ({
   findSpaceBySlug: (...args: unknown[]) => findSpaceBySlug(...args),
 }));
 
-vi.mock('../../../people/server/queries', () => ({
-  findPersonById: (...args: unknown[]) => findPersonById(...args),
-}));
+vi.mock('../../../people/server/queries', () => ({}));
 
 vi.mock('../authorize-space-bank-onboarding', () => ({
   authorizeSpaceBankOnboarding: (...args: unknown[]) =>
@@ -84,11 +81,6 @@ describe('requestSpaceBankOnboarding', () => {
     });
     // Submitter's own email matches contactEmail below — bypass-eligible (D5), so these tests
     // exercise the direct-create path (no confirmation email round-trip).
-    findPersonById.mockResolvedValue({
-      id: 10,
-      slug: 'alice',
-      email: 'compliance@acme.org',
-    });
     findBankCustomerBySpaceAndProvider.mockResolvedValue(null);
     insertBankCustomer.mockResolvedValue({
       id: 1,

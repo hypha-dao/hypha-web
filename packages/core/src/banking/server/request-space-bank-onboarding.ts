@@ -4,7 +4,6 @@ import {
   PENDING_EMAIL_CONFIRMATION_VALIDATION,
 } from '../constants';
 import { findSpaceBySlug } from '../../space/server/queries';
-import { findPersonById } from '../../people/server/queries';
 import type {
   BankOnboardingResult,
   RequestSpaceBankOnboardingInput,
@@ -56,8 +55,6 @@ export async function requestSpaceBankOnboarding(
     throw new BankOnboardingError(auth.message, auth.httpStatus);
   }
 
-  const submitter = await findPersonById({ id: auth.person.id }, { db });
-
   const ownerRef: BankOnboardingOwnerRef = {
     type: 'space',
     id: space.id,
@@ -74,7 +71,6 @@ export async function requestSpaceBankOnboarding(
       requestedRails,
       redirectUri,
       submitterPersonId: auth.person.id,
-      submitterEmail: submitter?.email ?? null,
       sendConfirmationEmail: options.sendConfirmationEmail,
     },
     { db },

@@ -88,8 +88,6 @@ export type RequestBankOnboardingWithConfirmationInput = {
   redirectUri?: string;
   /** Already auth-gated (D4) — the person who submitted the form. */
   submitterPersonId: number;
-  /** The submitter's own verified `people.email`, or null if unset. */
-  submitterEmail: string | null;
   /**
    * Server-only callback that receives the confirmation token to email out. The token is never
    * included in this function's return value — it must not reach the HTTP response layer, or the

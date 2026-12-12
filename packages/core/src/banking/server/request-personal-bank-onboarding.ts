@@ -3,7 +3,7 @@ import {
   DEFAULT_BANK_PROVIDER,
   PENDING_EMAIL_CONFIRMATION_VALIDATION,
 } from '../constants';
-import { findPersonBySlug, findPersonById } from '../../people/server/queries';
+import { findPersonBySlug } from '../../people/server/queries';
 import type {
   PersonalBankOnboardingResult,
   RequestPersonalBankOnboardingInput,
@@ -55,8 +55,6 @@ export async function requestPersonalBankOnboarding(
     throw new BankOnboardingError(auth.message, auth.httpStatus);
   }
 
-  const submitter = await findPersonById({ id: auth.person.id }, { db });
-
   const ownerRef: BankOnboardingOwnerRef = {
     type: 'person',
     id: person.id,
@@ -73,7 +71,6 @@ export async function requestPersonalBankOnboarding(
       requestedRails,
       redirectUri,
       submitterPersonId: auth.person.id,
-      submitterEmail: submitter?.email ?? null,
       sendConfirmationEmail: options.sendConfirmationEmail,
     },
     { db },
