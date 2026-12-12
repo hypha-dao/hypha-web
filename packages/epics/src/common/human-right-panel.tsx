@@ -1209,6 +1209,7 @@ export function HumanRightPanel(props: HumanRightPanelProps) {
     spaceQuestDraft,
     questChatRequested,
     closeHumanChatPanel,
+    coherenceChannel,
   } = useHumanChatPanel();
   const routeSpaceSlug = getDhoSpaceSlugFromPathname(pathname) || '';
   const section =
@@ -1216,7 +1217,9 @@ export function HumanRightPanel(props: HumanRightPanelProps) {
       ? spaceContextSection
       : null;
   const questDraft =
-    questChatRequested && spaceQuestDraft?.spaceSlug === routeSpaceSlug
+    questChatRequested &&
+    spaceQuestDraft?.spaceSlug === routeSpaceSlug &&
+    coherenceChannel !== 'quest'
       ? spaceQuestDraft
       : null;
 
@@ -1731,7 +1734,6 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
           slug: questSlug,
           ensure: () => ensureQuestRoomRef.current({ spaceSlug, questSlug }),
           join: (id) => matrixRef.current.joinRoom(id),
-          hasRoom: (id) => Boolean(matrixRef.current.client?.getRoom(id)),
         }),
       COHERENCE_ROOM_JOIN_TIMEOUT_MS,
     );
@@ -1750,7 +1752,6 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
             ensure: () =>
               ensureQuestDraftRoomRef.current({ spaceSlug, draftId }),
             join: (id) => matrixRef.current.joinRoom(id),
-            hasRoom: (id) => Boolean(matrixRef.current.client?.getRoom(id)),
           }),
         COHERENCE_ROOM_JOIN_TIMEOUT_MS,
       );
@@ -3301,6 +3302,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     ? tCommon('joinSpaceToUse')
     : archivedGroup
     ? t('archivedGroupReadOnly')
+    : isJoining
+    ? t('connectionReconnectingDescription')
     : undefined;
 
   useEffect(() => {
@@ -7742,6 +7745,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                     ) : null}
                     {coherenceChannel === 'quest' &&
                     coherenceSlug?.trim() &&
+                    parseQuestDraftChatSlug(coherenceSlug.trim()) == null &&
                     (coherenceSpaceSlug?.trim() || spaceSlug) ? (
                       <QuestDiscussionHelper
                         spaceSlug={

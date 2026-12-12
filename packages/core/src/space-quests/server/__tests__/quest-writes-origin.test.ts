@@ -17,6 +17,17 @@ vi.mock('../queries', () => ({
 vi.mock('../drafts', () => ({
   getSpaceQuestDraft: vi.fn(),
 }));
+const linkQuestRoomIfNone = vi.hoisted(() =>
+  vi.fn(async ({ roomId }: { roomId: string }) => ({
+    linked: true,
+    roomId,
+  })),
+);
+vi.mock('../link-quest-room', () => ({
+  linkQuestRoomIfNone,
+  linkDocumentChatRoomIfNone: vi.fn(),
+  replaceExpiredQuestRoomClaim: vi.fn(),
+}));
 vi.mock('../../../space/server/queries', () => ({
   findSpaceBySlug: vi.fn(async () => ({ id: 3, slug: 'alpha' })),
 }));
@@ -191,6 +202,33 @@ describe('createSpaceQuest carries the draft discussion room', () => {
       chatRoomId: '!draft:example.org',
       status: 'proposed',
     });
+  });
+
+  it('links a draft room opened after the first read, without blocking on Matrix', async () => {
+    vi.mocked(getSpaceQuestDraft)
+      .mockResolvedValueOnce({ id: 12, chatRoomId: null } as never)
+      .mockResolvedValueOnce({
+        id: 12,
+        chatRoomId: '!late:example.org',
+      } as never);
+    const { db } = captureDb();
+    const input = schemaCreateSpaceQuest.parse({
+      name: 'Garden',
+      leadPersonId: 7,
+      draftId: 12,
+    });
+
+    const result = await createSpaceQuest(
+      { spaceSlug: 'alpha', input, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(getSpaceQuestDraft).toHaveBeenCalledTimes(2);
+    expect(linkQuestRoomIfNone).toHaveBeenCalledWith(
+      { questId: 4, spaceId: 3, roomId: '!late:example.org' },
+      { db },
+    );
   });
 
   it('creates a proposed quest without a room when there is no draft chat', async () => {

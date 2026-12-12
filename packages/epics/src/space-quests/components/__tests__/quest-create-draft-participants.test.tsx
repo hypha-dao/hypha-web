@@ -178,7 +178,11 @@ function chooseAda() {
 
 beforeEach(() => {
   saveQuestDraftRequest.mockClear();
-  saveQuestDraftRequest.mockResolvedValue({ id: 4 });
+  saveQuestDraftRequest.mockResolvedValue({
+    id: 4,
+    updatedAt: '2026-11-12T00:00:00.000Z',
+    authorPersonId: 7,
+  });
   getQuestDraftRequest.mockReset();
 });
 

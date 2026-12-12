@@ -12,14 +12,26 @@ import {
   createBotOwnedRoomAction,
   ensureMemberJoinedRoomAction,
 } from '../../matrix/server/actions';
+import {
+  getMatrixBotAsToken,
+  getMatrixHomeserverUrl,
+  matrixSendStateEvent,
+} from '../../matrix/server/matrix-http-client';
+import { GROUP_ROOM_ARCHIVED_STATE } from '../../matrix/group-room';
 import { resolvePersonMatrixUserId } from '../../matrix/server/person-matrix-user-id';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 import type { DatabaseInstance } from '../../server';
-import { storedQuestChatRoomId } from '../quest-room-id';
+import {
+  isExpiredQuestRoomClaim,
+  isLiveQuestRoomClaim,
+  storedQuestChatRoomId,
+} from '../quest-room-id';
 import {
   linkDocumentChatRoomIfNone,
   linkQuestDraftRoomIfNone,
   linkQuestRoomIfNone,
+  replaceExpiredQuestDraftRoomClaim,
+  replaceExpiredQuestRoomClaim,
 } from './link-quest-room';
 import { findSpaceBySlug } from '../../space/server/queries';
 
@@ -31,7 +43,8 @@ export type EnsureQuestRoomResult =
         | 'not_found'
         | 'admin_lookup_failed'
         | 'create_failed'
-        | 'link_failed';
+        | 'link_failed'
+        | 'provisioning';
     };
 
 async function inviteQuestChatMembers(
@@ -71,6 +84,113 @@ async function createQuestTypedRoom(
     grantPl100ToMatrixUserId: admin,
     roomType: HYPHA_ROOM_TYPES.quest,
   });
+}
+
+/** Best-effort archive of a room created in a lost first-writer race. */
+export async function discardUnusedCreatedRoom({
+  unusedRoomId,
+  keptRoomId,
+}: {
+  unusedRoomId: string;
+  keptRoomId: string | null;
+}): Promise<void> {
+  console.warn('[quest-room] unused created room left unlinked', {
+    unusedRoomId,
+    keptRoomId,
+  });
+  try {
+    const homeserver = getMatrixHomeserverUrl();
+    const botToken = getMatrixBotAsToken();
+    if (!homeserver || !botToken) return;
+    await matrixSendStateEvent(
+      unusedRoomId,
+      GROUP_ROOM_ARCHIVED_STATE,
+      '',
+      { archived: true, reason: 'unused_link_race', keptRoomId },
+      botToken,
+      homeserver,
+    );
+  } catch (error) {
+    console.warn('[quest-room] unused created room was not archived', {
+      unusedRoomId,
+      keptRoomId,
+      error: error instanceof Error ? error.message : error,
+    });
+  }
+}
+
+async function copyQuestRoomToDocument(
+  { documentId, questRoomId }: { documentId: number; questRoomId: string },
+  { db }: { db: DatabaseInstance },
+): Promise<void> {
+  const copy = await linkDocumentChatRoomIfNone(
+    { documentId, roomId: questRoomId },
+    { db },
+  );
+  const kept = storedQuestChatRoomId(copy.roomId);
+  if (!copy.linked && kept && kept !== questRoomId) {
+    console.warn('[quest-room] document already holds a different room', {
+      documentId,
+      questRoomId,
+      documentRoomId: kept,
+    });
+  }
+}
+
+async function attachCreatedQuestRoom(
+  {
+    questId,
+    spaceId,
+    storedRaw,
+    roomId,
+  }: {
+    questId: number;
+    spaceId: number;
+    storedRaw: string | null | undefined;
+    roomId: string;
+  },
+  { db }: { db: DatabaseInstance },
+): Promise<{ linked: boolean; roomId: string | null }> {
+  if (isExpiredQuestRoomClaim(storedRaw)) {
+    return replaceExpiredQuestRoomClaim(
+      {
+        questId,
+        spaceId,
+        expiredClaim: storedRaw!.trim(),
+        roomId,
+      },
+      { db },
+    );
+  }
+  return linkQuestRoomIfNone({ questId, spaceId, roomId }, { db });
+}
+
+async function attachCreatedDraftRoom(
+  {
+    draftId,
+    spaceId,
+    storedRaw,
+    roomId,
+  }: {
+    draftId: number;
+    spaceId: number;
+    storedRaw: string | null | undefined;
+    roomId: string;
+  },
+  { db }: { db: DatabaseInstance },
+): Promise<{ linked: boolean; roomId: string | null }> {
+  if (isExpiredQuestRoomClaim(storedRaw)) {
+    return replaceExpiredQuestDraftRoomClaim(
+      {
+        draftId,
+        spaceId,
+        expiredClaim: storedRaw!.trim(),
+        roomId,
+      },
+      { db },
+    );
+  }
+  return linkQuestDraftRoomIfNone({ draftId, spaceId, roomId }, { db });
 }
 
 /**
@@ -116,12 +236,16 @@ export async function ensureQuestRoom(
   const stored = storedQuestChatRoomId(quest.chatRoomId);
   if (stored) {
     if (quest.proposalDocumentId != null) {
-      await linkDocumentChatRoomIfNone(
-        { documentId: quest.proposalDocumentId, roomId: stored },
+      await copyQuestRoomToDocument(
+        { documentId: quest.proposalDocumentId, questRoomId: stored },
         { db },
       );
     }
     return { ok: true, roomId: stored, created: false };
+  }
+
+  if (isLiveQuestRoomClaim(quest.chatRoomId)) {
+    return { ok: false, reason: 'provisioning' };
   }
 
   if (quest.proposalDocumentId != null) {
@@ -132,12 +256,32 @@ export async function ensureQuestRoom(
       .limit(1);
     const documentRoom = storedQuestChatRoomId(doc?.chatRoomId);
     if (documentRoom) {
-      const link = await linkQuestRoomIfNone(
-        { questId: quest.id, spaceId: quest.spaceId, roomId: documentRoom },
-        { db },
-      );
-      const roomId = storedQuestChatRoomId(link.roomId) ?? documentRoom;
-      return { ok: true, roomId, created: false };
+      const link = isExpiredQuestRoomClaim(quest.chatRoomId)
+        ? await replaceExpiredQuestRoomClaim(
+            {
+              questId: quest.id,
+              spaceId: quest.spaceId,
+              expiredClaim: quest.chatRoomId!.trim(),
+              roomId: documentRoom,
+            },
+            { db },
+          )
+        : await linkQuestRoomIfNone(
+            {
+              questId: quest.id,
+              spaceId: quest.spaceId,
+              roomId: documentRoom,
+            },
+            { db },
+          );
+      if (link.linked) {
+        return { ok: true, roomId: documentRoom, created: false };
+      }
+      const winner = storedQuestChatRoomId(link.roomId);
+      if (winner) return { ok: true, roomId: winner, created: false };
+      if (isLiveQuestRoomClaim(link.roomId)) {
+        return { ok: false, reason: 'provisioning' };
+      }
     }
   }
 
@@ -164,8 +308,13 @@ export async function ensureQuestRoom(
 
   let link: Awaited<ReturnType<typeof linkQuestRoomIfNone>>;
   try {
-    link = await linkQuestRoomIfNone(
-      { questId: quest.id, spaceId: quest.spaceId, roomId: created.roomId },
+    link = await attachCreatedQuestRoom(
+      {
+        questId: quest.id,
+        spaceId: quest.spaceId,
+        storedRaw: quest.chatRoomId,
+        roomId: created.roomId,
+      },
       { db },
     );
   } catch (error) {
@@ -182,11 +331,21 @@ export async function ensureQuestRoom(
       questId: quest.id,
       unusedRoomId: created.roomId,
     });
+    await discardUnusedCreatedRoom({
+      unusedRoomId: created.roomId,
+      keptRoomId: null,
+    });
     return { ok: false, reason: 'link_failed' };
   }
+  if (!link.linked && link.roomId !== created.roomId) {
+    await discardUnusedCreatedRoom({
+      unusedRoomId: created.roomId,
+      keptRoomId: roomId,
+    });
+  }
   if (quest.proposalDocumentId != null) {
-    await linkDocumentChatRoomIfNone(
-      { documentId: quest.proposalDocumentId, roomId },
+    await copyQuestRoomToDocument(
+      { documentId: quest.proposalDocumentId, questRoomId: roomId },
       { db },
     );
   }
@@ -232,6 +391,10 @@ export async function ensureQuestDraftRoom(
   const stored = storedQuestChatRoomId(draft.chatRoomId);
   if (stored) return { ok: true, roomId: stored, created: false };
 
+  if (isLiveQuestRoomClaim(draft.chatRoomId)) {
+    return { ok: false, reason: 'provisioning' };
+  }
+
   let admin: string | undefined;
   try {
     const account = await resolveAdmin?.({
@@ -257,8 +420,13 @@ export async function ensureQuestDraftRoom(
 
   let link: Awaited<ReturnType<typeof linkQuestDraftRoomIfNone>>;
   try {
-    link = await linkQuestDraftRoomIfNone(
-      { draftId: draft.id, spaceId: draft.spaceId, roomId: created.roomId },
+    link = await attachCreatedDraftRoom(
+      {
+        draftId: draft.id,
+        spaceId: draft.spaceId,
+        storedRaw: draft.chatRoomId,
+        roomId: created.roomId,
+      },
       { db },
     );
   } catch (error) {
@@ -275,7 +443,17 @@ export async function ensureQuestDraftRoom(
       draftId: draft.id,
       unusedRoomId: created.roomId,
     });
+    await discardUnusedCreatedRoom({
+      unusedRoomId: created.roomId,
+      keptRoomId: null,
+    });
     return { ok: false, reason: 'link_failed' };
+  }
+  if (!link.linked && link.roomId !== created.roomId) {
+    await discardUnusedCreatedRoom({
+      unusedRoomId: created.roomId,
+      keptRoomId: roomId,
+    });
   }
   return { ok: true, roomId, created: link.linked };
 }

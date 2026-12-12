@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   QUEST_DRAFT_CHAT_SLUG_PREFIX,
   QUEST_ROOM_CLAIM_PREFIX,
+  QUEST_ROOM_CLAIM_TTL_MS,
+  isExpiredQuestRoomClaim,
+  isLiveQuestRoomClaim,
   parseQuestDraftChatSlug,
   questDraftChatSlug,
   storedQuestChatRoomId,
@@ -22,6 +25,19 @@ describe('storedQuestChatRoomId', () => {
     expect(
       storedQuestChatRoomId(`${QUEST_ROOM_CLAIM_PREFIX}123:abc`),
     ).toBeNull();
+  });
+});
+
+describe('quest room claims', () => {
+  it('treats a fresh provisioning token as live and an old one as expired', () => {
+    const fresh = `${QUEST_ROOM_CLAIM_PREFIX}${Date.now()}:abc`;
+    const expired = `${QUEST_ROOM_CLAIM_PREFIX}${
+      Date.now() - QUEST_ROOM_CLAIM_TTL_MS - 1
+    }:abc`;
+    expect(isLiveQuestRoomClaim(fresh)).toBe(true);
+    expect(isExpiredQuestRoomClaim(fresh)).toBe(false);
+    expect(isLiveQuestRoomClaim(expired)).toBe(false);
+    expect(isExpiredQuestRoomClaim(expired)).toBe(true);
   });
 });
 

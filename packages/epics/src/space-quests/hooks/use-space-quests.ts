@@ -2,6 +2,7 @@
 
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
+  parseQuestDraftChatSlug,
   readableQuestErrorMessage,
   type Person,
   type QuestRecord,
@@ -105,12 +106,21 @@ export function useSpaceQuests(spaceSlug: string | undefined) {
   };
 }
 
+/** Quest-by-slug fetch key. Draft chat slugs are not quest records. */
+export function spaceQuestDetailSlug(
+  questSlug: string | null | undefined,
+): string | null {
+  if (!questSlug) return null;
+  return parseQuestDraftChatSlug(questSlug) == null ? questSlug : null;
+}
+
 export function useSpaceQuestDetail(
   spaceSlug: string | undefined,
   questSlug: string | null | undefined,
 ) {
   const { getAccessToken, user, isLoading: authLoading } = useAuthentication();
   const viewerKey = authLoading ? null : user?.id ?? 'anonymous';
+  const questDetailSlug = spaceQuestDetailSlug(questSlug);
 
   const {
     data,
@@ -118,8 +128,8 @@ export function useSpaceQuestDetail(
     isLoading,
     mutate: refresh,
   } = useSWR(
-    spaceSlug && questSlug && viewerKey
-      ? [SPACE_QUESTS_SWR_KEY, spaceSlug, 'detail', questSlug, viewerKey]
+    spaceSlug && questDetailSlug && viewerKey
+      ? [SPACE_QUESTS_SWR_KEY, spaceSlug, 'detail', questDetailSlug, viewerKey]
       : null,
     async ([, slug, , qSlug]) => {
       const headers = await authHeaders(getAccessToken);
@@ -530,7 +540,7 @@ export async function saveQuestDraftRequest({
         ? {
             id,
             payload,
-            ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+            expectedUpdatedAt,
           }
         : { payload },
     ),

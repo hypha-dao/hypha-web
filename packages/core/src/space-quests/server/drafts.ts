@@ -26,7 +26,7 @@ export type SaveQuestDraftResult =
   | { ok: true; draft: QuestDraftRecord }
   | {
       ok: false;
-      error: 'not_found' | 'conflict';
+      error: 'not_found' | 'conflict' | 'invalid_input';
       draft?: QuestDraftRecord;
     };
 
@@ -196,10 +196,10 @@ export async function saveSpaceQuestDraft(
       )
       .limit(1);
     if (!current) return { ok: false, error: 'not_found' };
-    if (
-      expectedUpdatedAt &&
-      current.updatedAt.toISOString() !== expectedUpdatedAt
-    ) {
+    if (!expectedUpdatedAt) {
+      return { ok: false, error: 'invalid_input' };
+    }
+    if (current.updatedAt.toISOString() !== expectedUpdatedAt) {
       const parsed = schemaQuestCreateDraftPayload.safeParse(current.payload);
       if (!parsed.success) return { ok: false, error: 'not_found' };
       const [author] = await db
@@ -217,16 +217,11 @@ export async function saveSpaceQuestDraft(
         draft: recordFromRow(current, author ?? null, parsed.data),
       };
     }
-    const updateFilter = expectedUpdatedAt
-      ? and(
-          eq(spaceQuestDrafts.id, id),
-          eq(spaceQuestDrafts.spaceId, space.id),
-          eq(spaceQuestDrafts.updatedAt, current.updatedAt),
-        )
-      : and(
-          eq(spaceQuestDrafts.id, id),
-          eq(spaceQuestDrafts.spaceId, space.id),
-        );
+    const updateFilter = and(
+      eq(spaceQuestDrafts.id, id),
+      eq(spaceQuestDrafts.spaceId, space.id),
+      eq(spaceQuestDrafts.updatedAt, current.updatedAt),
+    );
     const [updated] = await db
       .update(spaceQuestDrafts)
       .set({

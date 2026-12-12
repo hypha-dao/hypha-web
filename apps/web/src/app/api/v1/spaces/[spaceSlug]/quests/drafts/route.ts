@@ -67,6 +67,12 @@ export async function POST(
         { status: 409 },
       );
     }
+    if (!saved.ok && saved.error === 'invalid_input') {
+      return NextResponse.json(
+        { error: 'Invalid quest draft.', code: 'invalid_input' },
+        { status: 400 },
+      );
+    }
     if (!saved.ok || !saved.draft) {
       return NextResponse.json(
         { error: 'Quest draft not found.', code: 'not_found' },

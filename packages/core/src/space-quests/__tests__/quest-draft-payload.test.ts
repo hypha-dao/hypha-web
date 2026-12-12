@@ -61,7 +61,12 @@ describe('quest create draft payload', () => {
     expect(parsed.draft.name).toBe('Checklist');
     expect(parsed.draft.rewards).toEqual([{ amount: '', token: '' }]);
     expect(parsed.messages).toHaveLength(2);
-    expect(schemaSaveQuestDraft.parse({ id: 4, payload }).id).toBe(4);
+    expect(schemaSaveQuestDraft.safeParse({ id: 4, payload }).success).toBe(
+      false,
+    );
+    expect(schemaSaveQuestDraft.parse({ payload }).payload.draft.name).toBe(
+      'Checklist',
+    );
     expect(
       schemaSaveQuestDraft.parse({
         id: 4,

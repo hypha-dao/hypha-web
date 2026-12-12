@@ -80,9 +80,11 @@ import { getSpaceQuestDraft } from './drafts';
 import {
   linkDocumentChatRoomIfNone,
   linkQuestRoomIfNone,
+  replaceExpiredQuestRoomClaim,
 } from './link-quest-room';
 import {
   QUEST_ROOM_CLAIM_PREFIX,
+  isExpiredQuestRoomClaim,
   storedQuestChatRoomId,
 } from '../quest-room-id';
 
@@ -192,16 +194,6 @@ async function reconcileQuestChannelMembers({
       error instanceof Error ? error.message : error,
     );
   }
-}
-
-const QUEST_ROOM_CLAIM_TTL_MS = 60_000;
-
-function isExpiredQuestRoomClaim(value: string | null | undefined): boolean {
-  if (!value || !value.startsWith(QUEST_ROOM_CLAIM_PREFIX)) return false;
-  const parts = value.split(':');
-  const ts = Number(parts[1]);
-  if (!Number.isFinite(ts)) return true;
-  return Date.now() - ts > QUEST_ROOM_CLAIM_TTL_MS;
 }
 
 async function invitePeopleToQuestRoom({
@@ -462,6 +454,20 @@ export async function createSpaceQuest(
     .returning();
 
   if (!created) return { ok: false, error: 'invalid_input' };
+
+  if (input.draftId && !storedQuestChatRoomId(created.chatRoomId)) {
+    const latestDraft = await getSpaceQuestDraft(
+      { spaceSlug, draftId: input.draftId },
+      { db },
+    );
+    const draftRoom = storedQuestChatRoomId(latestDraft?.chatRoomId);
+    if (draftRoom) {
+      await linkQuestRoomIfNone(
+        { questId: created.id, spaceId: space.id, roomId: draftRoom },
+        { db },
+      );
+    }
+  }
 
   const deliverables = input.deliverables ?? [];
   if (deliverables.length > 0) {
@@ -1382,6 +1388,7 @@ export async function activateSpaceQuestByDocumentId(
 
     const hadStoredRoom = storedQuestChatRoomId(row.chatRoomId);
     let currentRoom = hadStoredRoom;
+    let linkedDocumentRoom = false;
     if (!currentRoom && row.proposalDocumentId != null) {
       const [doc] = await db
         .select({ chatRoomId: documents.chatRoomId })
@@ -1390,15 +1397,30 @@ export async function activateSpaceQuestByDocumentId(
         .limit(1);
       const documentRoom = storedQuestChatRoomId(doc?.chatRoomId);
       if (documentRoom) {
-        await linkQuestRoomIfNone(
-          {
-            questId: row.id,
-            spaceId: row.spaceId,
-            roomId: documentRoom,
-          },
-          { db },
-        );
-        currentRoom = documentRoom;
+        const link = isExpiredQuestRoomClaim(row.chatRoomId)
+          ? await replaceExpiredQuestRoomClaim(
+              {
+                questId: row.id,
+                spaceId: row.spaceId,
+                expiredClaim: row.chatRoomId!.trim(),
+                roomId: documentRoom,
+              },
+              { db },
+            )
+          : await linkQuestRoomIfNone(
+              {
+                questId: row.id,
+                spaceId: row.spaceId,
+                roomId: documentRoom,
+              },
+              { db },
+            );
+        if (link.linked) {
+          currentRoom = documentRoom;
+          linkedDocumentRoom = true;
+        } else {
+          currentRoom = storedQuestChatRoomId(link.roomId);
+        }
       }
     }
 
@@ -1423,6 +1445,9 @@ export async function activateSpaceQuestByDocumentId(
           { documentId: row.proposalDocumentId, roomId: currentRoom },
           { db },
         );
+      }
+      if (!hadStoredRoom && linkedDocumentRoom && row.status !== 'proposed') {
+        activatedCount += 1;
       }
       continue;
     }

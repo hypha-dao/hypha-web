@@ -43,6 +43,16 @@ export async function POST(
         { status: 404 },
       );
     }
+    if (!room.ok && room.reason === 'provisioning') {
+      return NextResponse.json(
+        {
+          error: 'The discussion room is being created.',
+          code: 'provisioning',
+          retryAfterMs: 2000,
+        },
+        { status: 409, headers: { 'Retry-After': '2' } },
+      );
+    }
     if (!room.ok) {
       return NextResponse.json(
         { error: 'The discussion room is not available' },

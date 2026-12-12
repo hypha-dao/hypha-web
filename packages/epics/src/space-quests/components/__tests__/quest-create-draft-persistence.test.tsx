@@ -251,6 +251,8 @@ function seedSession(draftId: number | null = 4) {
       pending: null,
       checkpoint: null,
       draftId,
+      updatedAt: draftId ? '2026-11-09T20:02:00.000Z' : null,
+      authorPersonId: 7,
     }),
   );
 }
@@ -304,9 +306,19 @@ beforeEach(() => {
       id: id ?? 4,
       name: 'Quest test',
       updatedAt: '2026-11-09T20:02:00.000Z',
+      authorPersonId: 7,
       payload: {},
     }),
   );
+  harness.getQuestDraftRequest.mockResolvedValue({
+    id: 4,
+    name: 'Quest test',
+    updatedAt: '2026-11-09T20:02:00.000Z',
+    authorPersonId: 7,
+    authorName: 'Vlad Hramtsov',
+    chatRoomId: null,
+    payload: {},
+  });
 });
 
 afterEach(() => {
@@ -801,13 +813,16 @@ describe('quest create draft persistence', () => {
 
     await waitFor(
       () => {
-        expect(harness.saveQuestDraftRequest).toHaveBeenCalled();
+        const payload = harness.saveQuestDraftRequest.mock.calls
+          .map((call) => call[0]?.payload)
+          .find((saved) => saved?.draft?.name === 'Sandbox quest');
+        expect(payload?.draft?.name).toBe('Sandbox quest');
       },
       { timeout: 4000 },
     );
-    const payload =
-      harness.saveQuestDraftRequest.mock.calls.at(-1)?.[0]?.payload;
-    expect(payload?.draft?.name).toBe('Sandbox quest');
+    const payload = harness.saveQuestDraftRequest.mock.calls
+      .map((call) => call[0]?.payload)
+      .find((saved) => saved?.draft?.name === 'Sandbox quest');
 
     view.unmount();
     window.sessionStorage.clear();

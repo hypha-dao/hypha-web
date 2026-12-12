@@ -19,6 +19,12 @@ export type QuestCreateSession = {
   checkpoint: QuestCreateCheckpoint | null;
   /** Server row for this draft. Null until the first save. */
   draftId: number | null;
+  /** Last `updatedAt` loaded or saved for `draftId`. */
+  updatedAt?: string | null;
+  /** Author of the server draft, when known. */
+  authorPersonId?: number | null;
+  /** Unload/autosave hit a collaborator conflict; recover explicitly. */
+  conflict?: boolean;
 };
 
 const MAX_MESSAGES = 40;
@@ -176,6 +182,9 @@ export function readQuestCreateSession(
       pending?: unknown;
       checkpoint?: unknown;
       draftId?: unknown;
+      updatedAt?: unknown;
+      authorPersonId?: unknown;
+      conflict?: unknown;
     };
     const messages = (parsed.messages ?? [])
       .filter(
@@ -212,6 +221,14 @@ export function readQuestCreateSession(
       typeof parsed.draftId === 'number' && parsed.draftId > 0
         ? parsed.draftId
         : null;
+    const updatedAt =
+      typeof parsed.updatedAt === 'string' && parsed.updatedAt.trim()
+        ? parsed.updatedAt
+        : null;
+    const authorPersonId =
+      typeof parsed.authorPersonId === 'number' && parsed.authorPersonId > 0
+        ? parsed.authorPersonId
+        : null;
     if (
       messages.length === 0 &&
       !draft.name &&
@@ -229,6 +246,9 @@ export function readQuestCreateSession(
       pending: readPending(parsed.pending),
       checkpoint,
       draftId,
+      updatedAt,
+      authorPersonId,
+      conflict: parsed.conflict === true,
     };
   } catch {
     return null;
@@ -265,6 +285,9 @@ export function writeQuestCreateSession(
         pending: session.pending,
         checkpoint: session.checkpoint,
         draftId: session.draftId,
+        updatedAt: session.updatedAt ?? null,
+        authorPersonId: session.authorPersonId ?? null,
+        conflict: session.conflict === true,
       }),
     );
   } catch {
