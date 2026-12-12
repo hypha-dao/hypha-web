@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  consumeSkipSignalArrivalOpen,
   openSignalThreadSlug,
+  skipNextSignalArrivalOpen,
   signalPageSlugFromPath,
 } from './signal-page-slug';
 
@@ -57,5 +59,19 @@ describe('openSignalThreadSlug', () => {
     expect(
       openSignalThreadSlug({ ...base, itemHref: page, slug: ' ' }),
     ).toBeNull();
+  });
+});
+
+describe('skip arrival open after a logo tap', () => {
+  it('skips once for the tapped signal only', () => {
+    skipNextSignalArrivalOpen('/en/dho/s/coherence/signal/a');
+    expect(consumeSkipSignalArrivalOpen('b')).toBe(false);
+    skipNextSignalArrivalOpen('/en/dho/s/coherence/signal/a');
+    expect(consumeSkipSignalArrivalOpen('a')).toBe(true);
+    expect(consumeSkipSignalArrivalOpen('a')).toBe(false);
+  });
+  it('ignores non-signal links', () => {
+    skipNextSignalArrivalOpen('/en/dho/s/coherence');
+    expect(consumeSkipSignalArrivalOpen('a')).toBe(false);
   });
 });

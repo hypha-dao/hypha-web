@@ -25,6 +25,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { OptimizedAvatarImage } from '../optimized-avatar-image';
+import { skipNextSignalArrivalOpen } from '../signal-page-slug';
 
 type RoomChoiceIcon = ComponentType<{
   className?: string;
@@ -292,6 +293,7 @@ export function HumanChatPanelHeader({
                       // always shows the item.
                       onClick={() => {
                         if (!isMobile) return;
+                        skipNextSignalArrivalOpen(titleLink.href);
                         // The sheet shows while either flag is set.
                         setOpen(false);
                         setOpenMobile(false);

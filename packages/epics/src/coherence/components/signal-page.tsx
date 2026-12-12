@@ -48,6 +48,7 @@ import { SignalUpvoteButton } from './signal-upvote-button';
 import { useVoteEnabled } from '../../common/action-capabilities';
 import { SignalVideoPlayer } from './signal-video-player';
 import { LegacySignalFieldsDetail } from './legacy-signal-fields/legacy-signal-fields-detail';
+import { consumeSkipSignalArrivalOpen } from '../../common/signal-page-slug';
 
 /**
  * Column gap for Created by / Created / Last reply / Discussion.
@@ -200,6 +201,10 @@ export function SignalPage({
     if (!newSignal && !newMsg) return;
     openedDiscussionSlug.current = signal.slug;
     openedDiscussionMsg.current = msgParam;
+    // A phone logo tap closed the panel on purpose; do not cover the page again.
+    if (newSignal && !msgParam && consumeSkipSignalArrivalOpen(signal.slug)) {
+      return;
+    }
     openChat();
   }, [humanChatEnabled, openChat, signal?.slug, msgParam]);
 

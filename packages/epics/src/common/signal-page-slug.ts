@@ -37,3 +37,23 @@ export function openSignalThreadSlug(thread: {
   }
   return null;
 }
+
+/**
+ * Phone: tapping the panel logo closes the panel and goes to the item. The
+ * signal page would reopen the discussion on arrival and cover the item again,
+ * so the tap leaves a short-lived note that the next arrival skips opening.
+ */
+const SKIP_ARRIVAL_MS = 5000;
+let skipArrival: { slug: string; at: number } | null = null;
+
+export function skipNextSignalArrivalOpen(href: string | null | undefined) {
+  const slug = signalPageSlugFromPath((href ?? '').split(/[?#]/)[0]);
+  skipArrival = slug ? { slug, at: Date.now() } : null;
+}
+
+/** True once, when the arrival at `slug` follows a logo tap. */
+export function consumeSkipSignalArrivalOpen(slug: string): boolean {
+  const note = skipArrival;
+  skipArrival = null;
+  return !!note && note.slug === slug && Date.now() - note.at < SKIP_ARRIVAL_MS;
+}
