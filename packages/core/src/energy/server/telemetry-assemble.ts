@@ -32,6 +32,7 @@ export const ENERGY_TELEMETRY_PERIOD_CONFIG: Record<
   '90d': { points: 90, unit: 'day', intervalSql: "interval '90 days'" },
   '12w': { points: 12, unit: 'week', intervalSql: "interval '12 weeks'" },
   '12m': { points: 12, unit: 'month', intervalSql: "interval '12 months'" },
+  '2m': { points: 2, unit: 'month', intervalSql: "interval '2 months'" },
 };
 
 export function parseEnergyTelemetryPeriod(

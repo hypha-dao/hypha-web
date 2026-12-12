@@ -6,6 +6,10 @@ import {
   isEnergyDbConfigured,
   isTransientEnergyDbError,
   parseEnergyTelemetryPeriod,
+  ENERGY_TELEMETRY_SWR_FRESH_MS,
+  ENERGY_TELEMETRY_SWR_MAX_STALE_MS,
+  ENERGY_TELEMETRY_SWR_TTL_SECONDS,
+  energyTelemetrySwrCacheKey,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { checkSpaceAccess } from '@web/utils/check-space-access';
@@ -28,12 +32,6 @@ export const maxDuration = 90;
  * (`maxStaleMs`) + key bump handles poisoned entries; the chart window already
  * follows "now" so trailing empty days stay visible.
  */
-const TELEMETRY_FRESH_MS = 5 * 60_000;
-const TELEMETRY_MAX_STALE_MS = 24 * 60 * 60_000;
-const TELEMETRY_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
-/** Bumped when poisoned v1/v2 entries kept charts ending days behind. */
-const TELEMETRY_CACHE_KEY_VERSION = 'v3';
-
 const disabledTelemetryPayload = (
   period: ReturnType<typeof parseEnergyTelemetryPeriod>,
 ) => ({
@@ -103,10 +101,10 @@ export async function GET(
     }
 
     const telemetry = await readStaleWhileRevalidate({
-      key: `energy-telemetry:${TELEMETRY_CACHE_KEY_VERSION}:${communityId}:${period}`,
-      freshMs: TELEMETRY_FRESH_MS,
-      maxStaleMs: TELEMETRY_MAX_STALE_MS,
-      ttlSeconds: TELEMETRY_CACHE_TTL_SECONDS,
+      key: energyTelemetrySwrCacheKey(communityId, period),
+      freshMs: ENERGY_TELEMETRY_SWR_FRESH_MS,
+      maxStaleMs: ENERGY_TELEMETRY_SWR_MAX_STALE_MS,
+      ttlSeconds: ENERGY_TELEMETRY_SWR_TTL_SECONDS,
       load: () => fetchEnergyTelemetry({ communityId, period }),
       // Partial fills keep day-cache progress but must not pin incomplete
       // totals in the shared aggregate cache.

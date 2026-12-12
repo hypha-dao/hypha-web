@@ -113,4 +113,23 @@ describe('SignalUpvoteCellChrome', () => {
       view.container.querySelector('[data-radix-popper-content-wrapper]'),
     ).toBeNull();
   });
+
+  it('gives the stacked vote box room for compact token figures', () => {
+    const view = render(
+      <SignalUpvoteCellChrome
+        layout="stack"
+        figure="124.6K"
+        exactLabel="124,600"
+        pressed={false}
+      />,
+    );
+    const cell = view.getByTestId('signal-upvote-cell');
+    const figure = view.getByTestId('signal-upvote-figure');
+    expect(cell.className).toContain('w-16');
+    expect(cell.className).toContain('min-w-16');
+    expect(cell.className).not.toContain('overflow-hidden');
+    expect(figure.className).toContain('whitespace-nowrap');
+    expect(figure.className).toContain('px-1');
+    expect(figure.textContent).toBe('124.6K');
+  });
 });
