@@ -7,6 +7,7 @@ import {
   matrixUserLinks,
   people,
   spaceContextSections,
+  spaceQuestDrafts,
   spaceQuests,
   spaces,
 } from '@hypha-platform/storage-postgres';
@@ -66,41 +67,53 @@ export async function findRoomBindings(
   { roomId }: { roomId: string },
   { db }: DbConfig,
 ): Promise<RoomBindings> {
-  const [signalRows, spaceRows, proposalRows, sectionRows, questRows] =
-    await Promise.all([
-      db
-        .select({ id: coherences.id })
-        .from(coherences)
-        .where(sql`btrim(${coherences.roomId}) = ${roomId}`)
-        .limit(2),
-      db
-        .select({ id: spaces.id })
-        .from(spaces)
-        .where(sql`btrim(${spaces.chatRoomId}) = ${roomId}`)
-        .limit(1),
-      db
-        .select({ id: documents.id })
-        .from(documents)
-        .where(sql`btrim(${documents.chatRoomId}) = ${roomId}`)
-        .limit(1),
-      db
-        .select({ id: spaceContextSections.id })
-        .from(spaceContextSections)
-        .where(sql`btrim(${spaceContextSections.chatRoomId}) = ${roomId}`)
-        .limit(1),
-      db
-        .select({ id: spaceQuests.id })
-        .from(spaceQuests)
-        .where(sql`btrim(${spaceQuests.chatRoomId}) = ${roomId}`)
-        .limit(1),
-    ]);
+  const [
+    signalRows,
+    spaceRows,
+    proposalRows,
+    sectionRows,
+    questRows,
+    draftRows,
+  ] = await Promise.all([
+    db
+      .select({ id: coherences.id })
+      .from(coherences)
+      .where(sql`btrim(${coherences.roomId}) = ${roomId}`)
+      .limit(2),
+    db
+      .select({ id: spaces.id })
+      .from(spaces)
+      .where(sql`btrim(${spaces.chatRoomId}) = ${roomId}`)
+      .limit(1),
+    db
+      .select({ id: documents.id })
+      .from(documents)
+      .where(sql`btrim(${documents.chatRoomId}) = ${roomId}`)
+      .limit(1),
+    db
+      .select({ id: spaceContextSections.id })
+      .from(spaceContextSections)
+      .where(sql`btrim(${spaceContextSections.chatRoomId}) = ${roomId}`)
+      .limit(1),
+    db
+      .select({ id: spaceQuests.id })
+      .from(spaceQuests)
+      .where(sql`btrim(${spaceQuests.chatRoomId}) = ${roomId}`)
+      .limit(1),
+    db
+      .select({ id: spaceQuestDrafts.id })
+      .from(spaceQuestDrafts)
+      .where(sql`btrim(${spaceQuestDrafts.chatRoomId}) = ${roomId}`)
+      .limit(1),
+  ]);
   return {
     signalIds: signalRows.map((row) => row.id),
     elsewhere:
       spaceRows.length +
         proposalRows.length +
         sectionRows.length +
-        questRows.length >
+        questRows.length +
+        draftRows.length >
       0,
   };
 }

@@ -6289,7 +6289,7 @@
       "paused": "Pausadas",
       "completed": "Concluídas",
       "rejected": "Rejeitadas",
-      "drafts": "Meus rascunhos",
+      "drafts": "Rascunhos",
       "status": "Estado",
       "label": "Filtro",
       "people": "Por criador",
@@ -6326,7 +6326,7 @@
       "submit": "Enviar para votação"
     },
     "drafts": {
-      "empty": "Você não tem rascunhos de missões salvos neste espaço.",
+      "empty": "Não há rascunhos de missões salvos neste espaço.",
       "continue": "Continuar",
       "delete": "Excluir",
       "deleteTitle": "Excluir este rascunho?",
@@ -6340,7 +6340,7 @@
       "saved": "Rascunho salvo",
       "saveFailed": "Não foi possível salvar o rascunho. Tente de novo.",
       "keepTitle": "Manter este rascunho?",
-      "keepBody": "Você pode continuar esta missão depois em Meus rascunhos. Descartar remove o rascunho.",
+      "keepBody": "Você pode continuar esta missão depois em Rascunhos. Descartar remove o rascunho.",
       "keep": "Manter rascunho",
       "discard": "Descartar",
       "savedAuto": "Rascunho guardado automaticamente",

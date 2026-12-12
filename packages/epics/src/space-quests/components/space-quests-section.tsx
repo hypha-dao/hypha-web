@@ -13,6 +13,7 @@ import {
   useWithdrawnProposalsWeb3Rpc,
   type QuestHealthState,
   type QuestRecord,
+  useMe,
   useSpaceBySlug,
   type QuestListFilter,
 } from '@hypha-platform/core/client';
@@ -518,6 +519,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
   const tCommon = useTranslations('Common');
   const tCoherence = useTranslations('CoherenceTab');
   const { getAccessToken } = useAuthentication();
+  const { person } = useMe();
   const { space } = useSpaceBySlug(spaceSlug);
   const web3SpaceId = chainSpaceId(space?.web3SpaceId);
   const { spaceProposalsIds } = useSpaceProposalsWeb3Rpc({
@@ -862,6 +864,8 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
                   {draft.name.trim() || t('drafts.untitled')}
                 </p>
                 <p className="text-xs text-neutral-11">
+                  {draft.authorName}
+                  {draft.authorName ? ' · ' : ''}
                   {t('drafts.edited', {
                     when: formatRelativeTimeShort(draft.updatedAt),
                   })}
@@ -876,16 +880,18 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
                     {t('drafts.continue')}
                   </Link>
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  colorVariant="neutral"
-                  className="rounded-none"
-                  onClick={() => setDraftToDelete(draft.id)}
-                  data-testid={`delete-quest-draft-${draft.id}`}
-                >
-                  {t('drafts.delete')}
-                </Button>
+                {person?.id === draft.authorPersonId ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    colorVariant="neutral"
+                    className="rounded-none"
+                    onClick={() => setDraftToDelete(draft.id)}
+                    data-testid={`delete-quest-draft-${draft.id}`}
+                  >
+                    {t('drafts.delete')}
+                  </Button>
+                ) : null}
               </div>
             </div>
           ))}

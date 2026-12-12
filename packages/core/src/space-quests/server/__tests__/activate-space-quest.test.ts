@@ -199,6 +199,16 @@ function proposedQuest(): QuestRow {
 }
 
 describe('activateSpaceQuestByDocumentId', () => {
+  it('keeps the quest discussion room when the proposal is accepted', async () => {
+    const store = createActivationDb([proposedQuest()]);
+    await activateSpaceQuestByDocumentId(
+      { documentId: 9 },
+      { db: store.db, origin },
+    );
+    expect(store.quests()[0]?.status).toBe('active');
+    expect(store.quests()[0]?.chatRoomId).toBe('!quest:example.org');
+  });
+
   it('claims a proposed quest once and posts only inside the successful transaction', async () => {
     const store = createActivationDb([proposedQuest()]);
     const first = await activateSpaceQuestByDocumentId(

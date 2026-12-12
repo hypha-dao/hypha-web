@@ -253,8 +253,8 @@ export function draftListName(title: string): string {
  * batch 4b). In order: validate, find the space, apply the write rule (scope, grant, visibility,
  * on-chain member or delegate), check the board, take one write from the person's budget, then
  * store the draft unless an identical one was made in the duplicate window or the person already
- * holds the most drafts allowed in the space. A draft is not a submission: it is private to the
- * person, who reviews and submits it in Hypha. Nobody is notified.
+ * holds the most drafts allowed in the space. A draft is not a submission: space members can open
+ * it in Hypha, complete it together, and submit it. Nobody is notified.
  */
 export async function createQuestDraft(
   input: CreateQuestDraftInput,

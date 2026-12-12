@@ -17,10 +17,7 @@ export async function GET(
   try {
     const auth = await authorizeQuestWrite(request, spaceSlug);
     if (!auth.ok) return auth.response;
-    const drafts = await listSpaceQuestDrafts(
-      { spaceSlug, authorPersonId: auth.person.id },
-      { db },
-    );
+    const drafts = await listSpaceQuestDrafts({ spaceSlug }, { db });
     if (!drafts) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }
@@ -55,17 +52,30 @@ export async function POST(
         spaceSlug,
         authorPersonId: auth.person.id,
         id: parsed.data.id,
+        expectedUpdatedAt: parsed.data.expectedUpdatedAt,
         payload: parsed.data.payload,
       },
       { db },
     );
-    if (!saved) {
+    if (!saved.ok && saved.error === 'conflict') {
+      return NextResponse.json(
+        {
+          error: 'Quest draft was updated by someone else.',
+          code: 'conflict',
+          draft: saved.draft,
+        },
+        { status: 409 },
+      );
+    }
+    if (!saved.ok || !saved.draft) {
       return NextResponse.json(
         { error: 'Quest draft not found.', code: 'not_found' },
         { status: 404 },
       );
     }
-    return NextResponse.json(saved, { status: parsed.data.id ? 200 : 201 });
+    return NextResponse.json(saved.draft, {
+      status: parsed.data.id ? 200 : 201,
+    });
   } catch (error) {
     console.error('[space-quest-drafts.save] failed', error);
     return NextResponse.json(

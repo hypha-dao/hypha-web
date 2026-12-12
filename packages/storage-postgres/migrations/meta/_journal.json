@@ -841,6 +841,13 @@
       "when": 1796582478073,
       "tag": "0119_channel_publish_votes_onchain",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797070000000,
+      "tag": "0120_space_quest_draft_chat_room",
+      "breakpoints": true
     }
   ]
 }

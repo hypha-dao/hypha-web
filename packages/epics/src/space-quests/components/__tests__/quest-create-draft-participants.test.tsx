@@ -137,6 +137,7 @@ vi.mock('../../../common/human-chat-panel-context', () => ({
     openHumanChatPanel: vi.fn(),
     closeHumanChatPanel: vi.fn(),
     closeCoherenceChat: vi.fn(),
+    openCoherenceChat: vi.fn(),
     requestQuestChat: vi.fn(),
     dismissQuestChat: vi.fn(),
     setSpaceQuestDraft: vi.fn(),
@@ -154,6 +155,12 @@ vi.mock('../../hooks/use-space-quests', () => ({
   getQuestDraftRequest,
   saveQuestDraftRequest,
   deleteQuestDraftRequest: vi.fn().mockResolvedValue(undefined),
+  SpaceQuestRequestError: class SpaceQuestRequestError extends Error {
+    status = 0;
+    code = null;
+    path = null;
+    draft = null;
+  },
 }));
 
 import { SpaceQuestCreateDraft } from '../space-quest-create-draft';
@@ -215,6 +222,9 @@ describe('quest create draft participants', () => {
       id: 4,
       name: 'New quest',
       updatedAt: '2026-11-12T00:00:00.000Z',
+      authorPersonId: 7,
+      authorName: 'Ada Lovelace',
+      chatRoomId: null,
       payload,
     });
     render(<SpaceQuestCreateDraft spaceSlug="sandbox" resumeDraftId={4} />);

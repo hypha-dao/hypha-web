@@ -153,6 +153,7 @@ vi.mock('../../../common/human-chat-panel-context', () => ({
     openHumanChatPanel: harness.openHumanChatPanel,
     closeHumanChatPanel: vi.fn(),
     closeCoherenceChat: vi.fn(),
+    openCoherenceChat: vi.fn(),
     requestQuestChat: vi.fn(),
     dismissQuestChat: vi.fn(),
     setSpaceQuestDraft: harness.setSpaceQuestDraft,
@@ -195,6 +196,12 @@ vi.mock('../../hooks/use-space-quests', () => ({
   getQuestDraftRequest: harness.getQuestDraftRequest,
   saveQuestDraftRequest: harness.saveQuestDraftRequest,
   deleteQuestDraftRequest: harness.deleteQuestDraftRequest,
+  SpaceQuestRequestError: class SpaceQuestRequestError extends Error {
+    status = 0;
+    code = null;
+    path = null;
+    draft = null;
+  },
 }));
 
 function emptyDraft(overrides: Record<string, unknown> = {}) {

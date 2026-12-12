@@ -19,6 +19,8 @@ import {
   useMe,
   useSignalWorkflow,
   useSpaceBySlug,
+  ensureQuestDraftRoom,
+  questDraftChatSlug,
   type QuestDraftInput,
   type QuestReward,
   type QuestStewardStep,
@@ -60,6 +62,7 @@ import {
   getQuestDraftRequest,
   patchSpaceQuestRequest,
   saveQuestDraftRequest,
+  SpaceQuestRequestError,
   toQuestSpaceMemberPersons,
   useQuestSpaceMembers,
 } from '../hooks/use-space-quests';
@@ -261,11 +264,10 @@ export function SpaceQuestCreateDraft({
     questHelperOn ? 'drafts.notSetChat' : 'drafts.notSetEdit',
   );
   const {
-    open: helperPanelOpen,
-    questChatRequested,
     panelAvailable,
     closeHumanChatPanel,
     closeCoherenceChat,
+    openCoherenceChat,
     setSpaceQuestDraft,
     requestQuestChat,
     dismissQuestChat,
@@ -297,7 +299,7 @@ export function SpaceQuestCreateDraft({
     number | null
   >(null);
   const [members, setMembers] = useState<EditableQuestMember[]>([]);
-  const [helperInlineOpen, setHelperInlineOpen] = useState(true);
+  const helperInlineOpen = true;
   const [targetDate, setTargetDate] = useState<string | null>(null);
   const [domain, setDomain] = useState<string | null>(null);
   const { workflow } = useSignalWorkflow(spaceSlug);
@@ -378,6 +380,8 @@ export function SpaceQuestCreateDraft({
   chatMessagesRef.current = chatMessages;
   const skipCreateSessionWrite = useRef(true);
   const serverDraftIdRef = useRef<number | null>(resumeDraftId);
+  const expectedUpdatedAtRef = useRef<string | null>(null);
+  const openingDiscussionRef = useRef(false);
   const draftConsumedRef = useRef(false);
   const holdSessionWrite = useRef(startFresh || resumeDraftId != null);
   const getAccessTokenRef = useRef(getAccessToken);
@@ -524,39 +528,79 @@ export function SpaceQuestCreateDraft({
     },
     [],
   );
-  const saveDraftToServer = useCallback(async () => {
-    if (draftHydratingRef.current) return null;
-    if (draftConsumedRef.current) return serverDraftIdRef.current;
-    const session = currentCreateSession();
-    if (!questCreateDraftIsWorthSaving(session)) return null;
-    const generation = saveGenerationRef.current + 1;
-    saveGenerationRef.current = generation;
-    saveInFlightRef.current = true;
-    showSaving();
-    try {
-      const saved = await saveQuestDraftRequest({
-        spaceSlug,
-        id: serverDraftIdRef.current,
-        payload: questCreateDraftPayload(session),
-        getAccessToken: getAccessTokenRef.current,
-      });
-      serverDraftIdRef.current = saved.id;
-      persistCreateSession();
-      await settleSaving(generation, 'saved');
-      return saved.id;
-    } catch {
-      await settleSaving(generation, 'error');
-      return null;
-    } finally {
-      saveInFlightRef.current = false;
-    }
-  }, [
-    currentCreateSession,
-    persistCreateSession,
-    settleSaving,
-    showSaving,
-    spaceSlug,
-  ]);
+  const saveDraftToServer = useCallback(
+    async (force = false) => {
+      if (draftHydratingRef.current) return null;
+      if (draftConsumedRef.current) return serverDraftIdRef.current;
+      const session = currentCreateSession();
+      if (!force && !questCreateDraftIsWorthSaving(session)) return null;
+      const generation = saveGenerationRef.current + 1;
+      saveGenerationRef.current = generation;
+      saveInFlightRef.current = true;
+      showSaving();
+      try {
+        const saved = await saveQuestDraftRequest({
+          spaceSlug,
+          id: serverDraftIdRef.current,
+          payload: questCreateDraftPayload(session),
+          expectedUpdatedAt: expectedUpdatedAtRef.current,
+          getAccessToken: getAccessTokenRef.current,
+        });
+        serverDraftIdRef.current = saved.id;
+        expectedUpdatedAtRef.current = saved.updatedAt;
+        if (typeof window !== 'undefined') {
+          const url = new URL(window.location.href);
+          if (url.searchParams.get('draft') !== String(saved.id)) {
+            url.searchParams.delete('fresh');
+            url.searchParams.set('draft', String(saved.id));
+            window.history.replaceState(
+              null,
+              '',
+              `${url.pathname}${url.search}${url.hash}`,
+            );
+          }
+        }
+        persistCreateSession();
+        await settleSaving(generation, 'saved');
+        return saved.id;
+      } catch (error) {
+        if (
+          error instanceof SpaceQuestRequestError &&
+          error.status === 409 &&
+          error.draft
+        ) {
+          const restored = readQuestCreateSession(
+            {
+              getItem: () =>
+                JSON.stringify({
+                  ...error.draft!.payload,
+                  draftId: error.draft!.id,
+                }),
+            },
+            questCreateSessionKey(spaceSlug),
+          );
+          if (restored) applyCreateSession(restored);
+          serverDraftIdRef.current = error.draft.id;
+          expectedUpdatedAtRef.current = error.draft.updatedAt;
+          persistCreateSession();
+          await settleSaving(generation, 'saved');
+          return error.draft.id;
+        }
+        await settleSaving(generation, 'error');
+        return null;
+      } finally {
+        saveInFlightRef.current = false;
+      }
+    },
+    [
+      applyCreateSession,
+      currentCreateSession,
+      persistCreateSession,
+      settleSaving,
+      showSaving,
+      spaceSlug,
+    ],
+  );
 
   const saveDraftRef = useRef(saveDraftToServer);
   saveDraftRef.current = saveDraftToServer;
@@ -598,6 +642,7 @@ export function SpaceQuestCreateDraft({
             key,
           );
           if (restored) applyCreateSession(restored);
+          expectedUpdatedAtRef.current = row.updatedAt;
           draftHydratingRef.current = false;
           holdSessionWrite.current = false;
           setDraftHydrating(false);
@@ -703,6 +748,7 @@ export function SpaceQuestCreateDraft({
         spaceSlug,
         id: serverDraftIdRef.current,
         payload: questCreateDraftPayload(session),
+        expectedUpdatedAt: expectedUpdatedAtRef.current,
         getAccessToken: getAccessTokenRef.current,
         keepalive: true,
       }).catch(() => undefined);
@@ -908,8 +954,7 @@ export function SpaceQuestCreateDraft({
   });
   closeCreateChatRef.current = { dismissQuestChat, setSpaceQuestDraft };
 
-  // Keep the helper session ready. The create page has no discussion room
-  // yet, so the button opens this helper instead of a Matrix room.
+  // Keep the helper session ready. Open discussion uses the Matrix room.
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 1200) {
       closeAiPanel();
@@ -939,16 +984,38 @@ export function SpaceQuestCreateDraft({
     setSpaceQuestDraft,
   ]);
 
-  const toggleQuestHelper = () => {
-    if (!panelAvailable) {
-      setHelperInlineOpen((current) => !current);
-      return;
+  const openDraftDiscussion = async () => {
+    if (openingDiscussionRef.current) return;
+    openingDiscussionRef.current = true;
+    try {
+      const savedId = await saveDraftToServer(true);
+      const draftId = savedId ?? serverDraftIdRef.current;
+      if (!draftId) {
+        setSubmitError('Discussion could not be opened. Try again.');
+        return;
+      }
+      if (typeof window !== 'undefined' && window.innerWidth < 1200) {
+        closeAiPanel();
+      }
+      dismissQuestChat();
+      const { roomId } = await ensureQuestDraftRoom(
+        { spaceSlug, draftId },
+        getAccessToken,
+      );
+      openCoherenceChat(
+        roomId,
+        name.trim() || 'New quest',
+        questDraftChatSlug(draftId),
+        goal.trim() || null,
+        spaceSlug,
+        { channel: 'quest' },
+      );
+      setSubmitError(null);
+    } catch {
+      setSubmitError('Discussion could not be opened. Try again.');
+    } finally {
+      openingDiscussionRef.current = false;
     }
-    if (questChatRequested && helperPanelOpen) {
-      closeHumanChatPanel();
-      return;
-    }
-    requestQuestChat();
   };
 
   /**
@@ -1138,6 +1205,9 @@ export function SpaceQuestCreateDraft({
           leadPersonId: draftPayload.leadPersonId,
           leadName: draftPayload.leadName,
           status: 'proposed',
+          ...(serverDraftIdRef.current
+            ? { draftId: serverDraftIdRef.current }
+            : {}),
           milestones: draftPayload.milestones.map((m) => ({
             name: m.name,
             description: m.description,
@@ -1527,10 +1597,10 @@ export function SpaceQuestCreateDraft({
                     {tDrafts('confirm.submit')}
                   </Button>
                 </div>
-                {questHelperOn ? (
+                {panelAvailable ? (
                   <button
                     type="button"
-                    onClick={toggleQuestHelper}
+                    onClick={() => void openDraftDiscussion()}
                     data-testid="open-quest-discussion-button"
                     className="inline-flex items-center gap-1 text-xs font-bold text-foreground underline-offset-2 hover:underline"
                   >

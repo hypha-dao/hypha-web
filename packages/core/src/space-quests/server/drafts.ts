@@ -1,37 +1,116 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { spaceQuestDrafts } from '@hypha-platform/storage-postgres';
+import { people, spaceQuestDrafts } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
 import { findSpaceBySlug } from '../../space/server/queries';
 import {
   schemaQuestCreateDraftPayload,
   type schemaSaveQuestDraft,
 } from '../validation';
+import { storedQuestChatRoomId } from '../quest-room-id';
 import type { z } from 'zod';
 
 export type QuestDraftListItem = {
   id: number;
   name: string;
   updatedAt: string;
+  authorPersonId: number;
+  authorName: string;
+  chatRoomId: string | null;
 };
 
 export type QuestDraftRecord = QuestDraftListItem & {
   payload: z.infer<typeof schemaQuestCreateDraftPayload>;
 };
 
+export type SaveQuestDraftResult =
+  | { ok: true; draft: QuestDraftRecord }
+  | {
+      ok: false;
+      error: 'not_found' | 'conflict';
+      draft?: QuestDraftRecord;
+    };
+
+export type DeleteQuestDraftResult =
+  | { ok: true }
+  | { ok: false; error: 'not_found' | 'forbidden' };
+
+function authorDisplayName(row: {
+  authorName: string | null;
+  authorSurname: string | null;
+  authorNickname: string | null;
+}): string {
+  const full = [row.authorName, row.authorSurname]
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part))
+    .join(' ');
+  return full || row.authorNickname?.trim() || 'Space Member';
+}
+
 function listItem(row: {
   id: number;
   name: string;
   updatedAt: Date;
+  authorPersonId: number;
+  authorName: string | null;
+  authorSurname: string | null;
+  authorNickname: string | null;
+  chatRoomId: string | null;
 }): QuestDraftListItem {
   return {
     id: row.id,
     name: row.name,
     updatedAt: row.updatedAt.toISOString(),
+    authorPersonId: row.authorPersonId,
+    authorName: authorDisplayName(row),
+    chatRoomId: storedQuestChatRoomId(row.chatRoomId),
   };
 }
 
+function recordFromRow(
+  row: {
+    id: number;
+    name: string;
+    updatedAt: Date;
+    authorPersonId: number;
+    chatRoomId: string | null;
+    payload: unknown;
+  },
+  peopleRow: {
+    name: string | null;
+    surname: string | null;
+    nickname: string | null;
+  } | null,
+  payload: z.infer<typeof schemaQuestCreateDraftPayload>,
+): QuestDraftRecord {
+  return {
+    ...listItem({
+      id: row.id,
+      name: row.name,
+      updatedAt: row.updatedAt,
+      authorPersonId: row.authorPersonId,
+      authorName: peopleRow?.name ?? null,
+      authorSurname: peopleRow?.surname ?? null,
+      authorNickname: peopleRow?.nickname ?? null,
+      chatRoomId: row.chatRoomId,
+    }),
+    payload,
+  };
+}
+
+const draftSelect = {
+  id: spaceQuestDrafts.id,
+  name: spaceQuestDrafts.name,
+  updatedAt: spaceQuestDrafts.updatedAt,
+  authorPersonId: spaceQuestDrafts.authorPersonId,
+  chatRoomId: spaceQuestDrafts.chatRoomId,
+  payload: spaceQuestDrafts.payload,
+  authorName: people.name,
+  authorSurname: people.surname,
+  authorNickname: people.nickname,
+};
+
 export async function listSpaceQuestDrafts(
-  { spaceSlug, authorPersonId }: { spaceSlug: string; authorPersonId: number },
+  { spaceSlug }: { spaceSlug: string },
   { db }: DbConfig,
 ): Promise<QuestDraftListItem[] | null> {
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
@@ -41,46 +120,48 @@ export async function listSpaceQuestDrafts(
       id: spaceQuestDrafts.id,
       name: spaceQuestDrafts.name,
       updatedAt: spaceQuestDrafts.updatedAt,
+      authorPersonId: spaceQuestDrafts.authorPersonId,
+      chatRoomId: spaceQuestDrafts.chatRoomId,
+      authorName: people.name,
+      authorSurname: people.surname,
+      authorNickname: people.nickname,
     })
     .from(spaceQuestDrafts)
-    .where(
-      and(
-        eq(spaceQuestDrafts.spaceId, space.id),
-        eq(spaceQuestDrafts.authorPersonId, authorPersonId),
-      ),
-    )
+    .innerJoin(people, eq(people.id, spaceQuestDrafts.authorPersonId))
+    .where(eq(spaceQuestDrafts.spaceId, space.id))
     .orderBy(desc(spaceQuestDrafts.updatedAt));
   return rows.map(listItem);
 }
 
 export async function getSpaceQuestDraft(
-  {
-    spaceSlug,
-    draftId,
-    authorPersonId,
-  }: { spaceSlug: string; draftId: number; authorPersonId: number },
+  { spaceSlug, draftId }: { spaceSlug: string; draftId: number },
   { db }: DbConfig,
 ): Promise<QuestDraftRecord | null> {
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
   if (!space) return null;
   const [row] = await db
-    .select()
+    .select(draftSelect)
     .from(spaceQuestDrafts)
+    .innerJoin(people, eq(people.id, spaceQuestDrafts.authorPersonId))
     .where(
       and(
         eq(spaceQuestDrafts.id, draftId),
         eq(spaceQuestDrafts.spaceId, space.id),
-        eq(spaceQuestDrafts.authorPersonId, authorPersonId),
       ),
     )
     .limit(1);
   if (!row) return null;
   const payload = schemaQuestCreateDraftPayload.safeParse(row.payload);
   if (!payload.success) return null;
-  return {
-    ...listItem(row),
-    payload: payload.data,
-  };
+  return recordFromRow(
+    row,
+    {
+      name: row.authorName,
+      surname: row.authorSurname,
+      nickname: row.authorNickname,
+    },
+    payload.data,
+  );
 }
 
 export async function saveSpaceQuestDraft(
@@ -89,19 +170,63 @@ export async function saveSpaceQuestDraft(
     authorPersonId,
     id,
     payload,
+    expectedUpdatedAt,
   }: {
     spaceSlug: string;
     authorPersonId: number;
     id?: number;
     payload: z.infer<typeof schemaSaveQuestDraft>['payload'];
+    expectedUpdatedAt?: string;
   },
   { db }: DbConfig,
-): Promise<QuestDraftRecord | null> {
+): Promise<SaveQuestDraftResult> {
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
-  if (!space) return null;
+  if (!space) return { ok: false, error: 'not_found' };
   const name = payload.draft.name.trim().slice(0, 160);
   const now = new Date();
   if (id) {
+    const [current] = await db
+      .select()
+      .from(spaceQuestDrafts)
+      .where(
+        and(
+          eq(spaceQuestDrafts.id, id),
+          eq(spaceQuestDrafts.spaceId, space.id),
+        ),
+      )
+      .limit(1);
+    if (!current) return { ok: false, error: 'not_found' };
+    if (
+      expectedUpdatedAt &&
+      current.updatedAt.toISOString() !== expectedUpdatedAt
+    ) {
+      const parsed = schemaQuestCreateDraftPayload.safeParse(current.payload);
+      if (!parsed.success) return { ok: false, error: 'not_found' };
+      const [author] = await db
+        .select({
+          name: people.name,
+          surname: people.surname,
+          nickname: people.nickname,
+        })
+        .from(people)
+        .where(eq(people.id, current.authorPersonId))
+        .limit(1);
+      return {
+        ok: false,
+        error: 'conflict',
+        draft: recordFromRow(current, author ?? null, parsed.data),
+      };
+    }
+    const updateFilter = expectedUpdatedAt
+      ? and(
+          eq(spaceQuestDrafts.id, id),
+          eq(spaceQuestDrafts.spaceId, space.id),
+          eq(spaceQuestDrafts.updatedAt, current.updatedAt),
+        )
+      : and(
+          eq(spaceQuestDrafts.id, id),
+          eq(spaceQuestDrafts.spaceId, space.id),
+        );
     const [updated] = await db
       .update(spaceQuestDrafts)
       .set({
@@ -109,16 +234,26 @@ export async function saveSpaceQuestDraft(
         payload: payload as Record<string, unknown>,
         updatedAt: now,
       })
-      .where(
-        and(
-          eq(spaceQuestDrafts.id, id),
-          eq(spaceQuestDrafts.spaceId, space.id),
-          eq(spaceQuestDrafts.authorPersonId, authorPersonId),
-        ),
-      )
+      .where(updateFilter)
       .returning();
-    if (!updated) return null;
-    return { ...listItem(updated), payload };
+    if (!updated) {
+      const latest = await getSpaceQuestDraft(
+        { spaceSlug, draftId: id },
+        { db },
+      );
+      if (!latest) return { ok: false, error: 'not_found' };
+      return { ok: false, error: 'conflict', draft: latest };
+    }
+    const [author] = await db
+      .select({
+        name: people.name,
+        surname: people.surname,
+        nickname: people.nickname,
+      })
+      .from(people)
+      .where(eq(people.id, updated.authorPersonId))
+      .limit(1);
+    return { ok: true, draft: recordFromRow(updated, author ?? null, payload) };
   }
   const [created] = await db
     .insert(spaceQuestDrafts)
@@ -130,29 +265,54 @@ export async function saveSpaceQuestDraft(
       updatedAt: now,
     })
     .returning();
-  if (!created) return null;
-  return { ...listItem(created), payload };
+  if (!created) return { ok: false, error: 'not_found' };
+  const [author] = await db
+    .select({
+      name: people.name,
+      surname: people.surname,
+      nickname: people.nickname,
+    })
+    .from(people)
+    .where(eq(people.id, created.authorPersonId))
+    .limit(1);
+  return { ok: true, draft: recordFromRow(created, author ?? null, payload) };
 }
 
 export async function deleteSpaceQuestDraft(
   {
     spaceSlug,
     draftId,
-    authorPersonId,
-  }: { spaceSlug: string; draftId: number; authorPersonId: number },
+    actorPersonId,
+  }: { spaceSlug: string; draftId: number; actorPersonId: number },
   { db }: DbConfig,
-): Promise<boolean | null> {
+): Promise<DeleteQuestDraftResult | null> {
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
   if (!space) return null;
-  const deleted = await db
+  const [current] = await db
+    .select({
+      id: spaceQuestDrafts.id,
+      authorPersonId: spaceQuestDrafts.authorPersonId,
+    })
+    .from(spaceQuestDrafts)
+    .where(
+      and(
+        eq(spaceQuestDrafts.id, draftId),
+        eq(spaceQuestDrafts.spaceId, space.id),
+      ),
+    )
+    .limit(1);
+  if (!current) return { ok: false, error: 'not_found' };
+  if (current.authorPersonId !== actorPersonId) {
+    return { ok: false, error: 'forbidden' };
+  }
+  await db
     .delete(spaceQuestDrafts)
     .where(
       and(
         eq(spaceQuestDrafts.id, draftId),
         eq(spaceQuestDrafts.spaceId, space.id),
-        eq(spaceQuestDrafts.authorPersonId, authorPersonId),
+        eq(spaceQuestDrafts.authorPersonId, actorPersonId),
       ),
-    )
-    .returning();
-  return deleted.length > 0;
+    );
+  return { ok: true };
 }
