@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   consumeSkipSignalArrivalOpen,
   openSignalThreadSlug,
@@ -63,11 +63,24 @@ describe('openSignalThreadSlug', () => {
 });
 
 describe('skip arrival open after a logo tap', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-11T12:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('skips once for the tapped signal only', () => {
     skipNextSignalArrivalOpen('/en/dho/s/coherence/signal/a');
     expect(consumeSkipSignalArrivalOpen('b')).toBe(false);
     skipNextSignalArrivalOpen('/en/dho/s/coherence/signal/a');
     expect(consumeSkipSignalArrivalOpen('a')).toBe(true);
+    expect(consumeSkipSignalArrivalOpen('a')).toBe(false);
+  });
+  it('expires after five seconds', () => {
+    skipNextSignalArrivalOpen('/en/dho/s/coherence/signal/a');
+    vi.setSystemTime(new Date('2026-12-11T12:00:06Z'));
     expect(consumeSkipSignalArrivalOpen('a')).toBe(false);
   });
   it('ignores non-signal links', () => {
