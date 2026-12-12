@@ -65,7 +65,6 @@ import {
   SpaceQuestRequestError,
   toQuestSpaceMemberPersons,
   useQuestSpaceMembers,
-  type QuestDraftRecord,
 } from '../hooks/use-space-quests';
 import {
   questAssistHistoryEntries,
@@ -111,6 +110,7 @@ import {
   readQuestCreateSession,
   writeQuestCreateSession,
   type QuestCreateCheckpoint,
+  type QuestCreateConflictDraft,
   type QuestCreateSession,
 } from '../utils/quest-create-session';
 import {
@@ -362,11 +362,8 @@ export function SpaceQuestCreateDraft({
   const [draftSaveState, setDraftSaveState] = useState<
     'idle' | 'saving' | 'saved' | 'error' | 'conflict'
   >('idle');
-  const [draftConflict, setDraftConflict] = useState<{
-    updatedAt: string;
-    payload: QuestDraftRecord['payload'];
-    id: number;
-  } | null>(null);
+  const [draftConflict, setDraftConflict] =
+    useState<QuestCreateConflictDraft | null>(null);
   const [discardError, setDiscardError] = useState<string | null>(null);
   const [draftHydrating, setDraftHydrating] = useState(resumeDraftId != null);
   const draftHydratingRef = useRef(resumeDraftId != null);
@@ -394,6 +391,9 @@ export function SpaceQuestCreateDraft({
   const openingDiscussionRef = useRef(false);
   const draftConsumedRef = useRef(false);
   const draftConflictRef = useRef(false);
+  const draftConflictSnapshotRef = useRef<QuestCreateConflictDraft | null>(
+    null,
+  );
   const holdSessionWrite = useRef(startFresh || resumeDraftId != null);
   const getAccessTokenRef = useRef(getAccessToken);
   getAccessTokenRef.current = getAccessToken;
@@ -491,6 +491,7 @@ export function SpaceQuestCreateDraft({
       updatedAt: expectedUpdatedAtRef.current,
       authorPersonId: draftAuthorPersonIdRef.current,
       conflict: draftConflictRef.current,
+      conflictDraft: draftConflictSnapshotRef.current,
     };
   }, []);
 
@@ -507,7 +508,12 @@ export function SpaceQuestCreateDraft({
     pendingProposalLinkRef.current = session.checkpoint;
     setPendingProposalLink(session.checkpoint);
     if (session.conflict) {
-      setDraftSaveState('conflict');
+      draftConflictRef.current = true;
+      if (session.conflictDraft) {
+        draftConflictSnapshotRef.current = session.conflictDraft;
+        setDraftConflict(session.conflictDraft);
+        setDraftSaveState('conflict');
+      }
     } else if (session.draftId) {
       setDraftSaveState('saved');
     }
@@ -588,6 +594,7 @@ export function SpaceQuestCreateDraft({
         expectedUpdatedAtRef.current = saved.updatedAt;
         draftAuthorPersonIdRef.current = saved.authorPersonId;
         draftConflictRef.current = false;
+        draftConflictSnapshotRef.current = null;
         setDraftConflict(null);
         if (typeof window !== 'undefined') {
           const url = new URL(window.location.href);
@@ -614,11 +621,13 @@ export function SpaceQuestCreateDraft({
           draftAuthorPersonIdRef.current = error.draft.authorPersonId;
           draftConflictRef.current = true;
           saveDebouncePendingRef.current = false;
-          setDraftConflict({
+          const snapshot = {
             id: error.draft.id,
             updatedAt: error.draft.updatedAt,
             payload: error.draft.payload,
-          });
+          };
+          draftConflictSnapshotRef.current = snapshot;
+          setDraftConflict(snapshot);
           persistCreateSession();
           await settleSaving(generation, 'conflict');
           return null;
@@ -723,6 +732,52 @@ export function SpaceQuestCreateDraft({
     const restored = readQuestCreateSession(window.sessionStorage, key);
     if (!restored) return;
     applyCreateSession(restored);
+    if (restored.conflict && restored.draftId) {
+      if (!restored.conflictDraft) {
+        draftHydratingRef.current = true;
+        setDraftHydrating(true);
+      }
+      let cancelled = false;
+      void (async () => {
+        try {
+          const row = await getQuestDraftRequest({
+            spaceSlug,
+            draftId: restored.draftId!,
+            getAccessToken: getAccessTokenRef.current,
+          });
+          if (cancelled) return;
+          if (!expectedUpdatedAtRef.current) {
+            expectedUpdatedAtRef.current = row.updatedAt;
+          }
+          draftAuthorPersonIdRef.current = row.authorPersonId;
+          const snapshot = {
+            id: row.id,
+            updatedAt: row.updatedAt,
+            payload: row.payload,
+          };
+          draftConflictRef.current = true;
+          draftConflictSnapshotRef.current = snapshot;
+          setDraftConflict(snapshot);
+          setDraftSaveState('conflict');
+          persistCreateSession();
+        } catch {
+          if (cancelled) return;
+          if (!draftConflictSnapshotRef.current) {
+            draftConflictRef.current = false;
+            setDraftSaveState('error');
+          }
+        } finally {
+          if (!cancelled) {
+            draftHydratingRef.current = false;
+            holdSessionWrite.current = false;
+            setDraftHydrating(false);
+          }
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
     if (restored.draftId && !restored.updatedAt) {
       draftHydratingRef.current = true;
       setDraftHydrating(true);
@@ -768,7 +823,7 @@ export function SpaceQuestCreateDraft({
       return;
     }
     persistCreateSession();
-    if (draftConsumedRef.current || submitting) {
+    if (draftConsumedRef.current || submitting || draftConflictRef.current) {
       saveDebouncePendingRef.current = false;
       return;
     }
@@ -834,6 +889,7 @@ export function SpaceQuestCreateDraft({
         updatedAt: expectedUpdatedAtRef.current,
         authorPersonId: draftAuthorPersonIdRef.current,
         conflict: draftConflictRef.current,
+        conflictDraft: draftConflictSnapshotRef.current,
       };
       if (!questCreateDraftIsWorthSaving(session)) return;
       void saveChainRef.current
@@ -852,7 +908,17 @@ export function SpaceQuestCreateDraft({
             writeQuestCreateSession(
               window.sessionStorage,
               questCreateSessionKey(spaceSlug),
-              { ...session, conflict: true },
+              {
+                ...session,
+                conflict: true,
+                conflictDraft: error.draft
+                  ? {
+                      id: error.draft.id,
+                      updatedAt: error.draft.updatedAt,
+                      payload: error.draft.payload,
+                    }
+                  : session.conflictDraft,
+              },
             );
           }
         });
@@ -1628,6 +1694,7 @@ export function SpaceQuestCreateDraft({
     if (restored) applyCreateSession(restored);
     expectedUpdatedAtRef.current = draftConflict.updatedAt;
     draftConflictRef.current = false;
+    draftConflictSnapshotRef.current = null;
     setDraftConflict(null);
     setDraftSaveState('saved');
     persistCreateSession();
@@ -1636,6 +1703,7 @@ export function SpaceQuestCreateDraft({
     if (!draftConflict) return;
     expectedUpdatedAtRef.current = draftConflict.updatedAt;
     draftConflictRef.current = false;
+    draftConflictSnapshotRef.current = null;
     setDraftConflict(null);
     void saveDraftToServer(true);
   };

@@ -25,6 +25,19 @@ export type QuestCreateSession = {
   authorPersonId?: number | null;
   /** Unload/autosave hit a collaborator conflict; recover explicitly. */
   conflict?: boolean;
+  /** Server draft the conflict buttons reload or overwrite against. */
+  conflictDraft?: QuestCreateConflictDraft | null;
+};
+
+export type QuestCreateConflictDraft = {
+  id: number;
+  updatedAt: string;
+  payload: {
+    draft: unknown;
+    messages: unknown;
+    step?: unknown;
+    pending?: unknown;
+  };
 };
 
 const MAX_MESSAGES = 40;
@@ -167,6 +180,31 @@ function readPending(value: unknown): PendingQuestSectionProposal | null {
   return row as PendingQuestSectionProposal;
 }
 
+function readConflictDraft(value: unknown): QuestCreateConflictDraft | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as Record<string, unknown>;
+  if (typeof row.id !== 'number' || row.id <= 0) return null;
+  if (typeof row.updatedAt !== 'string' || !row.updatedAt.trim()) return null;
+  if (!row.payload || typeof row.payload !== 'object') return null;
+  const restored = readQuestCreateSession(
+    {
+      getItem: () =>
+        JSON.stringify({
+          ...(row.payload as object),
+          draftId: row.id,
+          updatedAt: row.updatedAt,
+        }),
+    },
+    'conflict',
+  );
+  if (!restored) return null;
+  return {
+    id: row.id,
+    updatedAt: row.updatedAt.trim(),
+    payload: questCreateDraftPayload(restored),
+  };
+}
+
 export function readQuestCreateSession(
   storage: Pick<Storage, 'getItem'> | null | undefined,
   key: string,
@@ -185,6 +223,7 @@ export function readQuestCreateSession(
       updatedAt?: unknown;
       authorPersonId?: unknown;
       conflict?: unknown;
+      conflictDraft?: unknown;
     };
     const messages = (parsed.messages ?? [])
       .filter(
@@ -249,6 +288,7 @@ export function readQuestCreateSession(
       updatedAt,
       authorPersonId,
       conflict: parsed.conflict === true,
+      conflictDraft: readConflictDraft(parsed.conflictDraft),
     };
   } catch {
     return null;
@@ -288,6 +328,8 @@ export function writeQuestCreateSession(
         updatedAt: session.updatedAt ?? null,
         authorPersonId: session.authorPersonId ?? null,
         conflict: session.conflict === true,
+        conflictDraft:
+          session.conflict === true ? session.conflictDraft ?? null : null,
       }),
     );
   } catch {
