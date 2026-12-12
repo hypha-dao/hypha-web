@@ -194,6 +194,7 @@ export function OverviewMissionWidget({
         ) : (
           <OverviewEmptyState
             framed={false}
+            layout={placement === 'rail' ? 'stack' : 'split'}
             icon={Compass}
             title={t('missionEmptyTitle')}
             description={t('missionEmptyBody')}
@@ -212,11 +213,18 @@ export function OverviewMissionWidget({
             <Link
               key={stat.key}
               href={stat.href}
-              className="group flex min-w-0 flex-col gap-1.5 border border-border bg-background p-3.5 hover:bg-foreground/[0.02] sm:gap-2 sm:p-4"
+              className="group flex min-w-0 flex-col gap-1.5 border border-border bg-background p-3.5 hover:bg-foreground/[0.02] sm:p-4"
             >
               <div className="flex min-w-0 items-center justify-between gap-1.5">
-                <span className="grid size-7 shrink-0 place-items-center border border-border text-neutral-11">
-                  <Icon className="size-3.5" strokeWidth={1.5} aria-hidden />
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <Icon
+                    className="size-3.5 shrink-0 text-neutral-11"
+                    strokeWidth={1.5}
+                    aria-hidden
+                  />
+                  <span className="text-[11px] font-semibold uppercase leading-none tracking-[0.06em] text-neutral-11">
+                    {stat.label}
+                  </span>
                 </span>
                 <ArrowUpRight
                   className="size-3 shrink-0 text-neutral-11 group-hover:text-foreground"
@@ -224,9 +232,6 @@ export function OverviewMissionWidget({
                   aria-hidden
                 />
               </div>
-              <span className="text-[11px] font-semibold uppercase leading-none tracking-[0.06em] text-neutral-11">
-                {stat.label}
-              </span>
               <p
                 className="text-[1.5rem] font-medium leading-none tabular-nums text-foreground sm:text-[1.75rem]"
                 style={{ fontFamily: 'var(--font-family-heading)' }}

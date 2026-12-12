@@ -192,6 +192,7 @@ export function OverviewQuestsWidget({
         <OverviewQuiet>{t('questsError')}</OverviewQuiet>
       ) : quests.length === 0 ? (
         <OverviewEmptyState
+          layout={placement === 'rail' ? 'stack' : 'split'}
           icon={ListChecks}
           title={t('questsEmpty')}
           description={t('questsEmptyBody')}

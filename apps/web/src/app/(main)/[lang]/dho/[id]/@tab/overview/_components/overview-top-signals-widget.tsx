@@ -135,8 +135,8 @@ export function OverviewTopSignalsWidget({
 
   return (
     <section className="flex min-w-0 flex-col gap-4">
-      <div className="flex w-full min-w-0 items-center justify-between gap-2">
-        <h2 className="craft-page-title min-w-0 flex-1 text-5 font-medium leading-snug sm:text-6">
+      <div className="flex w-full min-w-0 flex-nowrap items-center justify-between gap-2">
+        <h2 className="craft-page-title flex-1 whitespace-nowrap text-[17px] font-medium leading-snug sm:text-5">
           {title ?? t('topSignalsTitle')}
         </h2>
         <OverviewSeeMoreButton
@@ -150,6 +150,7 @@ export function OverviewTopSignalsWidget({
         <OverviewQuiet>{t('topSignalsError')}</OverviewQuiet>
       ) : rows.length === 0 ? (
         <OverviewEmptyState
+          layout={placement === 'rail' ? 'stack' : 'split'}
           icon={Radio}
           title={t('topSignalsEmpty')}
           description={t('topSignalsEmptyBody')}

@@ -75,39 +75,43 @@ export function OverviewEmptyState({
   description,
   action,
   framed = true,
+  layout = 'split',
 }: {
   icon: LucideIcon;
   title: string;
   description?: string;
   action?: ReactNode;
   framed?: boolean;
+  /** `split` — wide main: copy left, CTA right from `sm`. `stack` — compact rail. */
+  layout?: 'split' | 'stack';
 }) {
+  const split = layout === 'split';
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-col items-start gap-3.5',
-        framed &&
-          'border border-border bg-foreground/[0.02] px-3.5 py-4 sm:px-4 sm:py-5',
+        'flex min-w-0',
+        split
+          ? 'flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6'
+          : 'flex-col gap-2',
+        framed && 'border border-border bg-foreground/[0.02] p-4',
       )}
     >
-      <div className="grid size-9 shrink-0 place-items-center border border-border bg-background text-muted-foreground sm:size-10">
-        <Icon className="size-3.5 sm:size-4" strokeWidth={1.25} aria-hidden />
-      </div>
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <h3 className="craft-page-title text-[17px] font-medium leading-snug">
-          {title}
+      <div className="min-w-0 flex-1">
+        <h3 className="craft-page-title flex min-w-0 items-center gap-2 text-[17px] font-medium leading-snug">
+          <Icon
+            className="size-3.5 shrink-0 text-neutral-11"
+            strokeWidth={1.5}
+            aria-hidden
+          />
+          <span className="min-w-0">{title}</span>
         </h3>
         {description ? (
-          <p className="craft-meta max-w-[36ch] text-pretty leading-relaxed">
+          <p className="craft-meta mt-1 text-pretty leading-relaxed">
             {description}
           </p>
         ) : null}
       </div>
-      {action ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {action}
-        </div>
-      ) : null}
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   );
 }

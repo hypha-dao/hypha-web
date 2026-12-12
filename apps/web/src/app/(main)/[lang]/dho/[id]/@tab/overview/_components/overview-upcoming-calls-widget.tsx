@@ -135,6 +135,7 @@ export function OverviewUpcomingCallsWidget({
       ) : calls.length === 0 ? (
         <OverviewEmptyState
           framed={false}
+          layout="stack"
           icon={CalendarClock}
           title={t('upcomingCallsEmpty')}
           description={t('upcomingCallsEmptyBody')}

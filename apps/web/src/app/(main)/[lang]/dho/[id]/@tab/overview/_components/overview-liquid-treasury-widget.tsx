@@ -112,6 +112,7 @@ export function OverviewLiquidTreasuryWidget({
         ) : isEmpty ? (
           <OverviewEmptyState
             framed={false}
+            layout="stack"
             icon={Wallet}
             title={t('liquidTreasuryEmptyTitle')}
             description={t('liquidTreasuryEmptyBody')}
