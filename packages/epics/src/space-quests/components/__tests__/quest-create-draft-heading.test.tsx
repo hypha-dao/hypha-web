@@ -105,6 +105,7 @@ vi.mock('../../../common/human-chat-panel-context', () => ({
     openHumanChatPanel: vi.fn(),
     closeHumanChatPanel: vi.fn(),
     closeCoherenceChat: vi.fn(),
+    openCoherenceChat: vi.fn(),
     requestQuestChat,
     dismissQuestChat: vi.fn(),
     setSpaceQuestDraft,
@@ -126,6 +127,12 @@ vi.mock('../../hooks/use-space-quests', () => ({
   getQuestDraftRequest: vi.fn(),
   saveQuestDraftRequest: vi.fn().mockResolvedValue({ id: 1 }),
   deleteQuestDraftRequest: vi.fn().mockResolvedValue(undefined),
+  SpaceQuestRequestError: class SpaceQuestRequestError extends Error {
+    status = 0;
+    code = null;
+    path = null;
+    draft = null;
+  },
 }));
 
 beforeEach(() => {
@@ -303,6 +310,9 @@ describe('quest create draft heading', () => {
         id: 9,
         name: 'Late checklist',
         updatedAt: '2026-11-09T21:00:00.000Z',
+        authorPersonId: 7,
+        authorName: 'Ada Lovelace',
+        chatRoomId: null,
         payload: {
           draft: {
             name: 'Late checklist',
@@ -378,9 +388,9 @@ describe('quest helper switch (white label)', () => {
     expect(setSpaceQuestDraft.mock.calls.some(([v]) => v !== null)).toBe(true);
   });
 
-  it('off: no helper button, the helper is not opened', () => {
+  it('off: Open discussion stays, the helper is not opened', () => {
     inProvider(false);
-    expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
+    expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
     expect(requestQuestChat).not.toHaveBeenCalled();
     // The shared chat panel gets no quest session to offer.
     expect(setSpaceQuestDraft).toHaveBeenCalled();

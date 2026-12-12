@@ -165,6 +165,8 @@ export const schemaCreateSpaceQuest = z.object({
   milestones: z.array(schemaQuestMilestoneInput).max(30).default([]),
   members: z.array(schemaQuestMemberInput).max(50).default([]),
   deliverables: z.array(schemaQuestDeliverableInput).max(40).default([]),
+  /** Carry the draft's Matrix room onto the proposed quest. */
+  draftId: z.number().int().positive().optional(),
 });
 
 export const schemaPatchSpaceQuest = z.object({
@@ -294,10 +296,17 @@ export const schemaQuestCreateDraftPayload = z.object({
     .nullable(),
 });
 
-export const schemaSaveQuestDraft = z.object({
-  id: z.number().int().positive().optional(),
-  payload: schemaQuestCreateDraftPayload,
-});
+export const schemaSaveQuestDraft = z
+  .object({
+    id: z.number().int().positive().optional(),
+    /** Last `updatedAt` the client loaded; a mismatch is a collaborative conflict. */
+    expectedUpdatedAt: z.string().trim().min(1).max(40).optional(),
+    payload: schemaQuestCreateDraftPayload,
+  })
+  .refine((value) => !value.id || Boolean(value.expectedUpdatedAt), {
+    message: 'expectedUpdatedAt is required when saving an existing draft',
+    path: ['expectedUpdatedAt'],
+  });
 
 export const schemaPostQuestUpdate = z.object({
   text: z.string().trim().min(1).max(2000),

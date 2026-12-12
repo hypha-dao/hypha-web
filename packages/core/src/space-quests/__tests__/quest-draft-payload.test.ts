@@ -61,7 +61,26 @@ describe('quest create draft payload', () => {
     expect(parsed.draft.name).toBe('Checklist');
     expect(parsed.draft.rewards).toEqual([{ amount: '', token: '' }]);
     expect(parsed.messages).toHaveLength(2);
-    expect(schemaSaveQuestDraft.parse({ id: 4, payload }).id).toBe(4);
+    expect(schemaSaveQuestDraft.safeParse({ id: 4, payload }).success).toBe(
+      false,
+    );
+    expect(schemaSaveQuestDraft.parse({ payload }).payload.draft.name).toBe(
+      'Checklist',
+    );
+    expect(
+      schemaSaveQuestDraft.parse({
+        id: 4,
+        expectedUpdatedAt: '2026-12-12T08:00:00.000Z',
+        payload,
+      }).expectedUpdatedAt,
+    ).toBe('2026-12-12T08:00:00.000Z');
+    expect(
+      schemaCreateSpaceQuest.parse({
+        name: 'Named',
+        leadPersonId: 7,
+        draftId: 12,
+      }).draftId,
+    ).toBe(12);
   });
 
   it('keeps a domain and still reads drafts saved before domains existed', () => {

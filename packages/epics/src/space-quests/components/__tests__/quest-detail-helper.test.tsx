@@ -25,6 +25,7 @@ const harness = vi.hoisted(() => ({
   quest: null as QuestRecord | null,
   createRoom: vi.fn(async () => ({ roomId: '!created:room' })),
   joinRoom: vi.fn(async (roomId: string) => roomId),
+  ensureQuestRoom: vi.fn(),
   updateAgreementBySlug: vi.fn(async () => undefined),
   setSpaceQuestDraft: vi.fn(),
   openCoherenceChat: vi.fn(),
@@ -197,6 +198,10 @@ vi.mock('@hypha-platform/core/client', async () => {
     // QuestDomainControl mounts useSignalWorkflow; without this stub the
     // suite's "no fetch" guards trip on /signal-workflow.
     useSignalWorkflow: () => ({ workflow: undefined }),
+    ensureQuestRoom: (...args: unknown[]) =>
+      harness.ensureQuestRoom(
+        ...(args as [{ spaceSlug: string; questSlug: string }]),
+      ),
   };
 });
 
@@ -320,6 +325,10 @@ describe('saved quest helper entry', () => {
     harness.createRoom.mockReset();
     harness.createRoom.mockImplementation(async () => ({
       roomId: '!created:room',
+    }));
+    harness.ensureQuestRoom.mockReset();
+    harness.ensureQuestRoom.mockImplementation(async () => ({
+      roomId: harness.refreshedRoomId ?? harness.chatRoomId ?? 'room-ensured',
     }));
     harness.joinRoom.mockReset();
     harness.joinRoom.mockImplementation(async (roomId: string) => roomId);
@@ -743,7 +752,7 @@ describe('saved quest helper entry', () => {
     expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
   });
 
-  it('hides Open discussion until the quest is accepted', () => {
+  it('shows Open discussion for every quest status, including proposed', () => {
     for (const status of [
       'proposed',
       'active',
@@ -753,7 +762,7 @@ describe('saved quest helper entry', () => {
     ] as const) {
       cleanup();
       harness.status = status;
-      harness.chatRoomId = status === 'proposed' ? null : 'room-1';
+      harness.chatRoomId = status === 'proposed' ? '!draft:room' : 'room-1';
       harness.personId = 7;
       harness.quest = questFixture();
       render(
@@ -765,14 +774,7 @@ describe('saved quest helper entry', () => {
       );
       expect(screen.queryByTestId('open-quest-chat-button')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Quest chat' })).toBeNull();
-      if (status === 'proposed') {
-        expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
-        expect(
-          screen.queryByRole('button', { name: /Open discussion/ }),
-        ).toBeNull();
-      } else {
-        expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
-      }
+      expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
     }
   });
 
@@ -801,6 +803,7 @@ describe('saved quest helper entry', () => {
 
   it('opens the quest discussion from Open discussion and has no chat icon', async () => {
     for (const status of [
+      'proposed',
       'active',
       'paused',
       'completed',
@@ -842,14 +845,12 @@ describe('saved quest helper entry', () => {
     }
   });
 
-  it('does not open or create a discussion for a proposed quest', () => {
+  it('opens discussion for a proposed quest, provisioning a room if needed', async () => {
     harness.status = 'proposed';
     harness.chatRoomId = null;
     const quest = questFixture();
     quest.proposalSlug = 'proposal-1';
     harness.quest = quest;
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
     render(
       <SpaceQuestDetail
         spaceSlug="sandbox"
@@ -858,19 +859,30 @@ describe('saved quest helper entry', () => {
       />,
     );
 
-    expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(harness.createRoom).not.toHaveBeenCalled();
-    expect(harness.joinRoom).not.toHaveBeenCalled();
-    expect(harness.updateAgreementBySlug).not.toHaveBeenCalled();
+    expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
     expect(harness.openCoherenceChat).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
+    await waitFor(() => {
+      expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+        'room-ensured',
+        'Onboarding',
+        'onboarding',
+        'Keep the saved goal',
+        'sandbox',
+        { channel: 'quest' },
+      );
+    });
+    expect(harness.ensureQuestRoom).toHaveBeenCalledWith(
+      { spaceSlug: 'sandbox', questSlug: 'onboarding' },
+      expect.any(Function),
+    );
+    expect(harness.createRoom).not.toHaveBeenCalled();
     expect(harness.requestQuestChat).not.toHaveBeenCalled();
-    expect(harness.openHumanChatPanel).not.toHaveBeenCalled();
   });
 
-  it('does not open a discussion for a rejected quest', () => {
+  it('opens discussion for a rejected quest', async () => {
     harness.status = 'proposed';
-    harness.chatRoomId = null;
+    harness.chatRoomId = '!draft:room';
     const quest = questFixture();
     quest.proposalStatus = 'rejected';
     quest.proposalSlug = 'proposal-1';
@@ -883,20 +895,29 @@ describe('saved quest helper entry', () => {
       />,
     );
 
-    expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
+    expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
+    await waitFor(() => {
+      expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+        '!draft:room',
+        'Onboarding',
+        'onboarding',
+        'Keep the saved goal',
+        'sandbox',
+        { channel: 'quest' },
+      );
+    });
     expect(harness.createRoom).not.toHaveBeenCalled();
-    expect(harness.openCoherenceChat).not.toHaveBeenCalled();
   });
 
-  it('does not create a room when an accepted quest has none yet', async () => {
+  it('shows an error when the discussion room cannot be opened', async () => {
     harness.status = 'active';
     harness.chatRoomId = null;
     harness.jwt = 'token';
+    harness.ensureQuestRoom.mockRejectedValueOnce(new Error('unavailable'));
     const quest = questFixture();
     quest.proposalSlug = 'proposal-1';
     harness.quest = quest;
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
     render(
       <SpaceQuestDetail
         spaceSlug="sandbox"
@@ -909,10 +930,7 @@ describe('saved quest helper entry', () => {
     expect(
       await screen.findByText('Discussion could not be opened. Try again.'),
     ).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
     expect(harness.createRoom).not.toHaveBeenCalled();
-    expect(harness.joinRoom).not.toHaveBeenCalled();
-    expect(harness.updateAgreementBySlug).not.toHaveBeenCalled();
     expect(harness.openCoherenceChat).not.toHaveBeenCalled();
     expect(harness.openHumanChatPanel).not.toHaveBeenCalled();
   });
@@ -1133,7 +1151,7 @@ describe('saved quest helper entry', () => {
     expect(header?.textContent).not.toContain('Proposed');
     expect(header?.textContent).not.toMatch(/On track|Off track|Not started/);
     expect(screen.queryByTestId('quest-health-label')).toBeNull();
-    expect(screen.queryByTestId('open-quest-discussion-button')).toBeNull();
+    expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
   });
 
   it('posts a written update from the milestone menu without a link field', async () => {

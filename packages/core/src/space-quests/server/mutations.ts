@@ -76,6 +76,17 @@ import type {
 import type { z } from 'zod';
 import { getSpaceQuestBySlug } from './queries';
 import { originToColumns, type Origin } from '../../origin';
+import { getSpaceQuestDraft } from './drafts';
+import {
+  linkDocumentChatRoomIfNone,
+  linkQuestRoomIfNone,
+  replaceExpiredQuestRoomClaim,
+} from './link-quest-room';
+import {
+  QUEST_ROOM_CLAIM_PREFIX,
+  isExpiredQuestRoomClaim,
+  storedQuestChatRoomId,
+} from '../quest-room-id';
 
 /** Every quest writer takes the origin of the path that called it; it never comes from input. */
 export type QuestWriteConfig = DbConfig & { origin: Origin };
@@ -185,21 +196,30 @@ async function reconcileQuestChannelMembers({
   }
 }
 
-const QUEST_ROOM_CLAIM_PREFIX = 'provisioning:';
-const QUEST_ROOM_CLAIM_TTL_MS = 60_000;
-
-function isExpiredQuestRoomClaim(value: string | null | undefined): boolean {
-  if (!value || !value.startsWith(QUEST_ROOM_CLAIM_PREFIX)) return false;
-  const parts = value.split(':');
-  const ts = Number(parts[1]);
-  if (!Number.isFinite(ts)) return true;
-  return Date.now() - ts > QUEST_ROOM_CLAIM_TTL_MS;
+async function invitePeopleToQuestRoom({
+  roomId,
+  personIds,
+  db,
+}: {
+  roomId: string;
+  personIds: Array<number | null | undefined>;
+  db: DbConfig['db'];
+}): Promise<void> {
+  const homeserver = getMatrixHomeserverUrl();
+  const botToken = getMatrixBotAsToken();
+  if (!homeserver || !botToken) return;
+  const mxids = await matrixUserIdsForPeople(personIds, db);
+  for (const mxid of mxids) {
+    await matrixInviteUser(roomId, mxid, botToken, homeserver).catch(
+      () => undefined,
+    );
+  }
 }
 
 /**
- * Provision a Matrix quest channel (`kind: quest`) when a Quest proposal is accepted.
- * Only Quest members (lead + members) are invited/notified on creation; the room
- * itself is listed under Messages -> Spaces -> Quests for space members.
+ * Provision a Matrix quest channel (`kind: quest`) when a Quest proposal is accepted
+ * and the quest still has no room (legacy rows). A room carried from the draft or
+ * proposal is reused: members are invited, and no second room is created.
  */
 async function provisionQuestChannelOnAccept({
   questId,
@@ -220,6 +240,16 @@ async function provisionQuestChannelOnAccept({
   memberNames: string[];
   db: DbConfig['db'];
 }): Promise<string | null> {
+  const existing = storedQuestChatRoomId(currentChatRoomId);
+  if (existing) {
+    await invitePeopleToQuestRoom({
+      roomId: existing,
+      personIds: [leadPersonId, ...memberPersonIds],
+      db,
+    });
+    return existing;
+  }
+
   const homeserver = getMatrixHomeserverUrl();
   const botToken = getMatrixBotAsToken();
   if (!homeserver || !botToken) return null;
@@ -367,6 +397,16 @@ export async function createSpaceQuest(
     return { ok: false, error: 'invalid_input' };
   }
 
+  let inheritedRoomId: string | null = null;
+  if (input.draftId) {
+    const draft = await getSpaceQuestDraft(
+      { spaceSlug, draftId: input.draftId },
+      { db },
+    );
+    if (!draft) return { ok: false, error: 'not_found' };
+    inheritedRoomId = storedQuestChatRoomId(draft.chatRoomId);
+  }
+
   const rosterError = await assertPersonIdsAreSpaceMembers({
     spaceSlug,
     spaceId: space.id,
@@ -401,6 +441,7 @@ export async function createSpaceQuest(
       leadName,
       creatorPersonId: actor?.id ?? null,
       proposalDocumentId: null,
+      chatRoomId: inheritedRoomId,
       healthState: NEW_QUEST_HEALTH_RECORD.healthState,
       healthMarker: NEW_QUEST_HEALTH_RECORD.healthMarker,
       healthSummary: NEW_QUEST_HEALTH_RECORD.healthSummary,
@@ -413,6 +454,20 @@ export async function createSpaceQuest(
     .returning();
 
   if (!created) return { ok: false, error: 'invalid_input' };
+
+  if (input.draftId && !storedQuestChatRoomId(created.chatRoomId)) {
+    const latestDraft = await getSpaceQuestDraft(
+      { spaceSlug, draftId: input.draftId },
+      { db },
+    );
+    const draftRoom = storedQuestChatRoomId(latestDraft?.chatRoomId);
+    if (draftRoom) {
+      await linkQuestRoomIfNone(
+        { questId: created.id, spaceId: space.id, roomId: draftRoom },
+        { db },
+      );
+    }
+  }
 
   const deliverables = input.deliverables ?? [];
   if (deliverables.length > 0) {
@@ -661,6 +716,23 @@ export async function updateSpaceQuest(
           isNull(spaceQuests.proposalDocumentId),
         ),
       );
+    const questRoom = storedQuestChatRoomId(current.chatRoomId);
+    const documentRoom = storedQuestChatRoomId(doc.chatRoomId);
+    if (questRoom && !documentRoom) {
+      await linkDocumentChatRoomIfNone(
+        { documentId: doc.id, roomId: questRoom },
+        { db },
+      );
+    } else if (documentRoom && !questRoom) {
+      await linkQuestRoomIfNone(
+        {
+          questId: current.id,
+          spaceId: current.spaceId,
+          roomId: documentRoom,
+        },
+        { db },
+      );
+    }
     const refreshed = await getSpaceQuestBySlug(
       { spaceSlug, questSlug },
       { db },
@@ -1271,6 +1343,7 @@ export async function activateSpaceQuestByDocumentId(
   let activatedCount = 0;
 
   for (const row of matching) {
+    let justActivated = false;
     if (row.status === 'proposed') {
       const author = await acceptanceUpdateAuthor(row, db);
       const claimed = await db.transaction(async (tx) => {
@@ -1306,32 +1379,98 @@ export async function activateSpaceQuestByDocumentId(
       });
 
       if (claimed) {
+        justActivated = true;
         activatedCount += 1;
       }
     }
 
-    if (
-      row.status !== 'archived' &&
-      (!row.chatRoomId || isExpiredQuestRoomClaim(row.chatRoomId))
-    ) {
-      const members = await db
-        .select()
-        .from(spaceQuestMembers)
-        .where(eq(spaceQuestMembers.questId, row.id));
+    if (row.status === 'archived') continue;
+
+    const hadStoredRoom = storedQuestChatRoomId(row.chatRoomId);
+    let currentRoom = hadStoredRoom;
+    let linkedDocumentRoom = false;
+    if (!currentRoom && row.proposalDocumentId != null) {
+      const [doc] = await db
+        .select({ chatRoomId: documents.chatRoomId })
+        .from(documents)
+        .where(eq(documents.id, row.proposalDocumentId))
+        .limit(1);
+      const documentRoom = storedQuestChatRoomId(doc?.chatRoomId);
+      if (documentRoom) {
+        const link = isExpiredQuestRoomClaim(row.chatRoomId)
+          ? await replaceExpiredQuestRoomClaim(
+              {
+                questId: row.id,
+                spaceId: row.spaceId,
+                expiredClaim: row.chatRoomId!.trim(),
+                roomId: documentRoom,
+              },
+              { db },
+            )
+          : await linkQuestRoomIfNone(
+              {
+                questId: row.id,
+                spaceId: row.spaceId,
+                roomId: documentRoom,
+              },
+              { db },
+            );
+        if (link.linked) {
+          currentRoom = documentRoom;
+          linkedDocumentRoom = true;
+        } else {
+          currentRoom = storedQuestChatRoomId(link.roomId);
+        }
+      }
+    }
+
+    const members = await db
+      .select()
+      .from(spaceQuestMembers)
+      .where(eq(spaceQuestMembers.questId, row.id));
+    const memberPersonIds = members
+      .map((m) => m.personId)
+      .filter((id): id is number => typeof id === 'number');
+
+    if (currentRoom) {
+      if (justActivated || !hadStoredRoom) {
+        await invitePeopleToQuestRoom({
+          roomId: currentRoom,
+          personIds: [row.leadPersonId, ...memberPersonIds],
+          db,
+        });
+      }
+      if (!hadStoredRoom && row.proposalDocumentId != null) {
+        await linkDocumentChatRoomIfNone(
+          { documentId: row.proposalDocumentId, roomId: currentRoom },
+          { db },
+        );
+      }
+      if (!hadStoredRoom && linkedDocumentRoom && row.status !== 'proposed') {
+        activatedCount += 1;
+      }
+      continue;
+    }
+
+    if (!row.chatRoomId || isExpiredQuestRoomClaim(row.chatRoomId)) {
       const roomId = await provisionQuestChannelOnAccept({
         questId: row.id,
         currentChatRoomId: row.chatRoomId,
         questName: row.name,
         leadPersonId: row.leadPersonId ?? null,
         leadName: row.leadName || 'Lead',
-        memberPersonIds: members
-          .map((m) => m.personId)
-          .filter((id): id is number => typeof id === 'number'),
+        memberPersonIds,
         memberNames: members.map((m) => m.memberName),
         db,
       });
       if (roomId && row.status !== 'proposed') {
         activatedCount += 1;
+      }
+      if (roomId && row.proposalDocumentId != null) {
+        await linkDocumentChatRoomIfNone(
+          { documentId: row.proposalDocumentId, roomId },
+          { db },
+        );
       }
     }
   }
