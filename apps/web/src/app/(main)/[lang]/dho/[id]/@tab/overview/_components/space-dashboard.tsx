@@ -50,8 +50,13 @@ import { useMembers } from '@web/hooks/use-members';
 import { ExportTokenHoldersButton } from './export-token-holders-button';
 import { HomeTokenHoldingsDashboardLazy } from './home-token-holdings-dashboard-lazy';
 import { OVERVIEW_COLUMN_CHILD_LAYOUT } from './overview-column-layout';
+import { OverviewLiquidTreasuryWidget } from './overview-liquid-treasury-widget';
+import { OverviewMissionWidget } from './overview-mission-widget';
 import { OverviewMonth } from './overview-month';
+import { OverviewQuestsWidget } from './overview-quests-widget';
+import { OverviewTopSignalsWidget } from './overview-top-signals-widget';
 import { OverviewTreasuryStrip } from './overview-treasury-strip';
+import { OverviewUpcomingCallsWidget } from './overview-upcoming-calls-widget';
 import { SignalHeatMaps } from './signal-heat-map';
 import { SpaceActivityList } from './space-activity';
 import {
@@ -1065,6 +1070,63 @@ export function SpaceDashboard({
         />
       );
     }
+    if (section === 'mission') {
+      return (
+        <OverviewMissionWidget
+          key={placement === 'rail' ? 'mission-rail' : 'mission'}
+          spaceSlug={spaceSlug}
+          home={home}
+          title={overviewTitle('mission')}
+          placement={placement}
+        />
+      );
+    }
+    if (section === 'upcoming-calls') {
+      return (
+        <OverviewUpcomingCallsWidget
+          key={placement === 'rail' ? 'upcoming-calls-rail' : 'upcoming-calls'}
+          spaceSlug={spaceSlug}
+          home={home}
+          title={overviewTitle('upcoming-calls')}
+        />
+      );
+    }
+    if (section === 'quests') {
+      return (
+        <OverviewQuestsWidget
+          key={placement === 'rail' ? 'quests-rail' : 'quests'}
+          spaceSlug={spaceSlug}
+          home={home}
+          title={overviewTitle('quests')}
+          placement={placement}
+        />
+      );
+    }
+    if (section === 'top-signals') {
+      return (
+        <OverviewTopSignalsWidget
+          key={placement === 'rail' ? 'top-signals-rail' : 'top-signals'}
+          spaceSlug={spaceSlug}
+          home={home}
+          title={overviewTitle('top-signals')}
+          locale={locale}
+          placement={placement}
+        />
+      );
+    }
+    if (section === 'liquid-treasury') {
+      return (
+        <OverviewLiquidTreasuryWidget
+          key={
+            placement === 'rail' ? 'liquid-treasury-rail' : 'liquid-treasury'
+          }
+          spaceSlug={spaceSlug}
+          home={home}
+          title={overviewTitle('liquid-treasury')}
+          placement={placement}
+        />
+      );
+    }
     if (section === 'token-holdings') {
       const holdingsTitle =
         overviewTitle('token-holdings') ?? t('tokenHoldingsTitle');
@@ -1226,7 +1288,13 @@ export function SpaceDashboard({
             // Signals and treasury share the same filled tile as Needs you.
             // The fill is the desktop right column only.
             const bareStrip =
-              section === 'around' || section === 'token-holdings';
+              section === 'around' ||
+              section === 'token-holdings' ||
+              section === 'mission' ||
+              section === 'upcoming-calls' ||
+              section === 'quests' ||
+              section === 'top-signals' ||
+              section === 'liquid-treasury';
             return (
               <div
                 key={`rail-${section}`}

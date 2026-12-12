@@ -56,7 +56,9 @@ const SCREEN_LABEL_MAX = 48;
 
 /**
  * Parts of the overview. Saved inside `screen_layout`, not a new column.
- * Missing order or hidden means every section, in this sequence.
+ * Unset overview uses {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS} (the original
+ * twelve). The five keys after `token-holdings` stay off until a space opts
+ * in — see {@link EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS}.
  */
 export const SPACE_OVERVIEW_SECTION_KEYS = [
   'people',
@@ -71,6 +73,11 @@ export const SPACE_OVERVIEW_SECTION_KEYS = [
   'ecosystem',
   'treasury',
   'token-holdings',
+  'mission',
+  'upcoming-calls',
+  'quests',
+  'top-signals',
+  'liquid-treasury',
 ] as const;
 
 export type SpaceOverviewSectionKey =
@@ -274,6 +281,22 @@ export const EXISTING_SPACE_OPT_IN_SCREENS = [
   'ecosystem-navigation',
   'calendar',
 ] as const satisfies readonly SpaceScreenLayoutKey[];
+
+/**
+ * Overview widgets added after spaces already had a saved `overview` layout.
+ * Saved layouts only stored `hidden` for the original 12 keys. Appending these
+ * to `order` would turn them on unless they are treated as hidden until the
+ * space lists them in saved `order` and not in `hidden`.
+ * Blank / new spaces keep them off via {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS}
+ * and {@link NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS} (unchanged).
+ */
+export const EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS = [
+  'mission',
+  'upcoming-calls',
+  'quests',
+  'top-signals',
+  'liquid-treasury',
+] as const satisfies readonly SpaceOverviewSectionKey[];
 
 /**
  * Screens off for spaces that never saved a layout (Visibility sheet —
@@ -716,10 +739,36 @@ export function resolveSpaceOverviewLabel(
   return fallback;
 }
 
+/**
+ * Keep newer overview widgets off for spaces that never listed them in a
+ * saved overview `order`. Saving config with those widgets visible (in
+ * `order`, not in `hidden`) opts in. Mirror of {@link resolveHiddenForExistingSpace}.
+ */
+export function resolveHiddenForExistingOverview(
+  hidden?: readonly string[] | null,
+  order?: readonly string[] | null,
+): SpaceOverviewSectionKey[] {
+  const result = sanitizeSpaceOverviewHidden(hidden);
+  const savedOrderKeys = new Set<SpaceOverviewSectionKey>();
+  for (const key of order ?? []) {
+    if (isSpaceOverviewSectionKey(key)) savedOrderKeys.add(key);
+  }
+  const hasSavedOrder = savedOrderKeys.size > 0;
+  for (const key of EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS) {
+    if (result.includes(key)) continue;
+    if (hasSavedOrder && savedOrderKeys.has(key)) continue;
+    result.push(key);
+  }
+  return result;
+}
+
 export function normalizeSpaceOverviewLayout(
   overview?: SpaceOverviewLayoutInput | null,
 ): SpaceScreenLayout['overview'] {
-  const hidden = sanitizeSpaceOverviewHidden(overview?.hidden);
+  const hidden = resolveHiddenForExistingOverview(
+    overview?.hidden,
+    overview?.order,
+  );
   return {
     order: resolveSpaceOverviewOrder(overview?.order),
     hidden,

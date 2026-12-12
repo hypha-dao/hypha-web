@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_OVERVIEW_HIDDEN_SECTIONS,
+  DEFAULT_OVERVIEW_VISIBLE_SECTIONS,
   DEFAULT_SPACE_SCREEN_ORDER,
   defaultNewSpaceScreenLayout,
+  EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS,
   moveVisibleOverviewSection,
   moveVisibleSpaceScreen,
+  normalizeSpaceOverviewLayout,
   normalizeSpaceScreenLayout,
   resolveSpaceOverviewLabel,
   resolveSpaceScreenLabel,
@@ -133,7 +137,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'calendar',
     ]);
     expect(visibleOverviewSections(undefined)).toEqual([
-      ...SPACE_OVERVIEW_SECTION_KEYS,
+      ...DEFAULT_OVERVIEW_VISIBLE_SECTIONS,
     ]);
   });
 
@@ -197,6 +201,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'calendar',
       'ecosystem',
       'token-holdings',
+      ...EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS,
     ]);
     expect(layout.overview.rail).toEqual([
       'needs',
@@ -240,7 +245,9 @@ describe('normalizeSpaceScreenLayout', () => {
       'governance',
       'treasury',
     ]);
-    expect(blank.overview.hidden).toEqual([]);
+    expect(blank.overview.hidden).toEqual([
+      ...DEFAULT_OVERVIEW_HIDDEN_SECTIONS,
+    ]);
     expect(blank.overview.hiddenMobile).toEqual([
       'ecosystem',
       'treasury',
@@ -411,11 +418,13 @@ describe('setSpaceScreenHidden', () => {
 });
 
 describe('overview sections inside screen layout', () => {
-  it('shows every section when nothing is saved', () => {
+  it('keeps the original twelve sections on when nothing is saved', () => {
     expect(visibleOverviewSections(undefined)).toEqual([
-      ...SPACE_OVERVIEW_SECTION_KEYS,
+      ...DEFAULT_OVERVIEW_VISIBLE_SECTIONS,
     ]);
-    expect(normalizeSpaceScreenLayout({}).overview.hidden).toEqual([]);
+    expect(normalizeSpaceScreenLayout({}).overview.hidden).toEqual([
+      ...DEFAULT_OVERVIEW_HIDDEN_SECTIONS,
+    ]);
   });
 
   it('keeps a saved order and drops unknown section keys', () => {
@@ -446,7 +455,8 @@ describe('overview sections inside screen layout', () => {
       'treasury',
       -1,
     );
-    expect(order.slice(-3)).toEqual([
+    expect(order.slice(8, 12)).toEqual([
+      'governance',
       'treasury',
       'ecosystem',
       'token-holdings',
@@ -625,7 +635,10 @@ describe('screen labels inside screen layout', () => {
       labels: { members: { en: 'People' } },
     });
     expect(layout.labels).toEqual({ members: { en: 'People' } });
-    expect(layout.overview.hidden).toEqual(['needs']);
+    expect(layout.overview.hidden).toEqual([
+      'needs',
+      ...EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS,
+    ]);
     expect(layout.overview.labels).toEqual({});
     expect(normalizeSpaceScreenLayout({}).labels).toEqual({});
   });
@@ -665,5 +678,99 @@ describe('overview section titles', () => {
     expect(layout.overview.labels).toEqual({
       signals: { en: 'Open signals' },
     });
+  });
+});
+
+describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
+  it('lists the original twelve then the five new widgets in configurator order', () => {
+    expect(SPACE_OVERVIEW_SECTION_KEYS).toEqual([
+      'people',
+      'around',
+      'ask',
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
+      'ecosystem',
+      'treasury',
+      'token-holdings',
+      'mission',
+      'upcoming-calls',
+      'quests',
+      'top-signals',
+      'liquid-treasury',
+    ]);
+    expect(SPACE_OVERVIEW_SECTION_KEYS).toHaveLength(17);
+    expect(DEFAULT_OVERVIEW_VISIBLE_SECTIONS).toEqual([
+      'people',
+      'around',
+      'ask',
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
+      'ecosystem',
+      'treasury',
+      'token-holdings',
+    ]);
+    expect(DEFAULT_OVERVIEW_HIDDEN_SECTIONS).toEqual([
+      ...EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS,
+    ]);
+  });
+});
+
+describe('existing-space overview opt-in', () => {
+  const legacyOrder = [...DEFAULT_OVERVIEW_VISIBLE_SECTIONS];
+
+  it('keeps the five new widgets off for a saved 12-key overview', () => {
+    const overview = normalizeSpaceOverviewLayout({
+      order: legacyOrder,
+      hidden: ['calendar'],
+    });
+    expect(overview.hidden).toEqual([
+      'calendar',
+      ...EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS,
+    ]);
+    expect(
+      visibleOverviewSections({
+        overview: { order: legacyOrder, hidden: ['calendar'] },
+      }),
+    ).toEqual(legacyOrder.filter((key) => key !== 'calendar'));
+  });
+
+  it('turns one new widget on when saved order lists it and hidden does not', () => {
+    expect(
+      visibleOverviewSections({
+        overview: {
+          order: [...legacyOrder, 'mission'],
+          hidden: ['calendar'],
+        },
+      }),
+    ).toEqual([...legacyOrder.filter((key) => key !== 'calendar'), 'mission']);
+  });
+
+  it('keeps a listed new widget off when it is also in hidden', () => {
+    expect(
+      visibleOverviewSections({
+        overview: {
+          order: [...legacyOrder, 'quests'],
+          hidden: ['quests'],
+        },
+      }),
+    ).not.toContain('quests');
+  });
+
+  it('keeps the five new widgets off for blank and new spaces', () => {
+    for (const key of EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS) {
+      expect(visibleOverviewSections(undefined)).not.toContain(key);
+      expect(visibleOverviewSections({})).not.toContain(key);
+      expect(
+        visibleOverviewSections(defaultNewSpaceScreenLayout()),
+      ).not.toContain(key);
+    }
   });
 });

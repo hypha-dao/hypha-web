@@ -1,0 +1,236 @@
+'use client';
+
+import { useMemo } from 'react';
+import Link from 'next/link';
+import { CalendarDays, CalendarPlus, Clock, Video } from 'lucide-react';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import {
+  buildScheduledItemJoinPath,
+  isJoinableScheduledItem,
+  resolveScheduledItemJoinUrl,
+  useScheduledItems,
+} from '@hypha-platform/core/client';
+import { Button } from '@hypha-platform/ui';
+
+import { buildIcsCalendar, downloadIcsFile } from './overview-ics';
+import {
+  isLocalCalendarDay,
+  selectUpcomingCalls,
+  type UpcomingCallRow,
+} from './overview-ops-helpers';
+import {
+  OverviewQuiet,
+  OverviewRowsSkeleton,
+  OverviewWidgetShell,
+} from './overview-ops-chrome';
+
+type OverviewUpcomingCallsWidgetProps = {
+  spaceSlug: string;
+  home: string;
+  title?: string;
+};
+
+function callIcsEvent(
+  row: UpcomingCallRow,
+  spaceSlug: string,
+  locale: string,
+  origin: string | undefined,
+) {
+  const url = resolveScheduledItemJoinUrl(row.item, locale, spaceSlug, origin);
+  return {
+    uid: `hypha-call-${row.id}@hypha.earth`,
+    title: row.title,
+    description: url ? `Call room: ${url}` : 'Call room, open to all',
+    startsAt: row.start,
+    endsAt: row.end,
+    url,
+  };
+}
+
+export function OverviewUpcomingCallsWidget({
+  spaceSlug,
+  home,
+  title,
+}: OverviewUpcomingCallsWidgetProps) {
+  const t = useTranslations('OverviewOps');
+  const locale = useLocale();
+  const format = useFormatter();
+  const range = useMemo(() => {
+    const from = new Date();
+    from.setHours(0, 0, 0, 0);
+    const to = new Date(from);
+    to.setDate(from.getDate() + 90);
+    to.setHours(23, 59, 59, 999);
+    return { from, to };
+  }, []);
+  const { scheduledItems, isLoading, error } = useScheduledItems({
+    spaceSlug,
+    from: range.from,
+    to: range.to,
+  });
+  const now = new Date();
+  const calls = useMemo(
+    () => selectUpcomingCalls(scheduledItems ?? [], now, 3),
+    // Recompute when the list identity changes; `now` is read inside.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scheduledItems],
+  );
+
+  const timeFormat = {
+    hour: '2-digit' as const,
+    minute: '2-digit' as const,
+  };
+
+  const downloadOne = (row: UpcomingCallRow) => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : undefined;
+    downloadIcsFile(
+      `${row.title.replace(/[^\w-]+/g, '-').slice(0, 40) || 'call'}.ics`,
+      buildIcsCalendar([callIcsEvent(row, spaceSlug, locale, origin)]),
+    );
+  };
+
+  const downloadAll = () => {
+    if (calls.length === 0) return;
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : undefined;
+    downloadIcsFile(
+      'upcoming-calls.ics',
+      buildIcsCalendar(
+        calls.map((row) => callIcsEvent(row, spaceSlug, locale, origin)),
+      ),
+    );
+  };
+
+  return (
+    <OverviewWidgetShell className="flex flex-col gap-3 p-[17px]">
+      <div className="flex min-w-0 items-center gap-2">
+        <CalendarDays
+          className="size-3.5 shrink-0 text-neutral-11"
+          strokeWidth={1.5}
+          aria-hidden
+        />
+        <h2 className="min-w-0 flex-1 truncate text-[15px] font-medium text-foreground">
+          {title ?? t('upcomingCallsTitle')}
+        </h2>
+        <Link
+          href={`${home}/calendar`}
+          className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+        >
+          {t('upcomingCallsSeeAll')}
+        </Link>
+      </div>
+      <p className="text-1 text-neutral-11">{t('upcomingCallsSubtitle')}</p>
+      {isLoading ? (
+        <OverviewRowsSkeleton rows={3} />
+      ) : error ? (
+        <OverviewQuiet>{t('upcomingCallsError')}</OverviewQuiet>
+      ) : calls.length === 0 ? (
+        <OverviewQuiet>{t('upcomingCallsEmpty')}</OverviewQuiet>
+      ) : (
+        <ul className="flex min-w-0 flex-col">
+          {calls.map((row) => {
+            const today = isLocalCalendarDay(row.start, now);
+            const joinable = today && isJoinableScheduledItem(row.item);
+            const joinPath = joinable
+              ? buildScheduledItemJoinPath(row.item, locale, spaceSlug)
+              : null;
+            return (
+              <li
+                key={row.id}
+                className="flex min-w-0 items-center gap-3.5 border-b border-border py-3 last:border-b-0"
+              >
+                <div className="w-10 shrink-0 text-center">
+                  <span className="block text-1 text-neutral-11">
+                    {format.dateTime(row.start, { weekday: 'short' })}
+                  </span>
+                  <span
+                    className="block text-4 tabular-nums text-foreground"
+                    style={{ fontFamily: 'var(--font-family-heading)' }}
+                  >
+                    {format.dateTime(row.start, { day: 'numeric' })}
+                  </span>
+                  <span className="block text-1 text-neutral-11">
+                    {format.dateTime(row.start, { month: 'short' })}
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <p className="truncate text-2 font-medium text-foreground">
+                      {row.title}
+                    </p>
+                    {today ? (
+                      <span className="shrink-0 border border-border px-1.5 py-px text-[11px] text-neutral-11">
+                        {t('upcomingCallsToday')}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 flex items-center gap-1.5 text-1 text-neutral-11">
+                    <Clock className="size-3" strokeWidth={1.5} aria-hidden />
+                    {`${format.dateTime(
+                      row.start,
+                      timeFormat,
+                    )} – ${format.dateTime(row.end, timeFormat)}`}
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-1 text-neutral-11">
+                    <Video className="size-3" strokeWidth={1.5} aria-hidden />
+                    {t('upcomingCallsRoom')}
+                  </p>
+                </div>
+                {joinPath ? (
+                  <Button asChild size="sm" className="h-8 shrink-0 px-3">
+                    {joinPath.startsWith('/') ? (
+                      <Link href={joinPath}>
+                        <Video
+                          className="size-3.5"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                        {t('upcomingCallsJoin')}
+                      </Link>
+                    ) : (
+                      <a href={joinPath} rel="noopener noreferrer">
+                        <Video
+                          className="size-3.5"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                        {t('upcomingCallsJoin')}
+                      </a>
+                    )}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="size-8 shrink-0"
+                    aria-label={t('upcomingCallsAddOne')}
+                    onClick={() => downloadOne(row)}
+                  >
+                    <CalendarPlus
+                      className="size-3.5"
+                      strokeWidth={1.5}
+                      aria-hidden
+                    />
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {calls.length > 0 ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 w-full"
+          onClick={downloadAll}
+        >
+          <CalendarPlus className="size-3.5" strokeWidth={1.5} aria-hidden />
+          {t('upcomingCallsAddAll')}
+        </Button>
+      ) : null}
+    </OverviewWidgetShell>
+  );
+}

@@ -288,6 +288,16 @@ export function SpaceScreenLayoutFields({
         return tSpaces('overviewSectionTreasury');
       case 'token-holdings':
         return tSpaces('overviewSectionTokenHoldings');
+      case 'mission':
+        return tSpaces('overviewSectionMission');
+      case 'upcoming-calls':
+        return tSpaces('overviewSectionUpcomingCalls');
+      case 'quests':
+        return tSpaces('overviewSectionQuests');
+      case 'top-signals':
+        return tSpaces('overviewSectionTopSignals');
+      case 'liquid-treasury':
+        return tSpaces('overviewSectionLiquidTreasury');
       default:
         return key;
     }
@@ -827,7 +837,7 @@ export function SpaceScreenLayoutFields({
                             labelOff={tSpaces('screenToggleHidden')}
                             onCheckedChange={(next) => {
                               const nextHidden = setSpaceOverviewHidden(
-                                overviewHidden,
+                                savedOverview.hidden,
                                 sectionKey,
                                 !next,
                               );
