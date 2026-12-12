@@ -33,6 +33,9 @@ vi.mock('../../data-access/person-matrix', async () => ({
 import { getSignalDiscussion } from '../get-signal-discussion';
 import { MatrixRequestError } from '../../matrix/server/room-session';
 
+/** Any channel: the data modules are faked, so the id only has to be present. */
+const TEST_CHANNEL_ID = 'test-channel';
+
 const ROOM = '!room:matrix.example';
 const ME = '@prod_privy_did_privy_me:matrix.example';
 const ANA = '@prod_privy_did_privy_ana:matrix.example';
@@ -83,7 +86,7 @@ const run = (input: Record<string, unknown> = {}, c: unknown = caller) =>
       pageSize: 20,
       ...input,
     } as never,
-    { actor: c as never },
+    { actor: c as never, channelId: TEST_CHANNEL_ID },
     { environment: 'production', readMembership },
   );
 const linked = (s = mine) => ({

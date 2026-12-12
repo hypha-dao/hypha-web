@@ -64,9 +64,8 @@ export type ConsentRequest = {
   }[];
   /**
    * The channel the request is for (the channel its MCP resource names, else the client's own),
-   * which has an active grant for the client. The space picker lists that channel's Spaces: today
-   * only the Hypha channel's can be read here (`isHypha`); another channel's picker is empty, and
-   * only "all" can be chosen there, until its Spaces can be read (PR 4).
+   * which has an active grant for the client. The space picker lists that channel's Spaces, from
+   * the channel's own source (PR 4).
    */
   channel: { id: string; slug: string; isHypha: boolean };
   /**

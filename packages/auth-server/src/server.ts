@@ -14,3 +14,7 @@ export * from './grants';
 export * from './caller';
 export { HYPHA_CHANNEL_ID } from './client-profiles';
 export * from './client-icon';
+export {
+  isResourceEnabled,
+  createResourceStatusReader,
+} from './resource-status';

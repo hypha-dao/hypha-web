@@ -24,6 +24,9 @@ vi.mock('../../access/policy', () => ({
 
 import { listMembers, looksLikeAnId } from '../list-members';
 
+/** Any channel: the data modules are faked, so the id only has to be present. */
+const TEST_CHANNEL_ID = 'test-channel';
+
 // Sentinel addresses that cannot occur by chance in output text.
 const A = (n: number) => `0x${String(n).padStart(40, 'a')}`;
 const ME = 7;
@@ -43,7 +46,7 @@ const run = (input: Record<string, unknown> = {}, c = caller()) =>
       paging: { offset: 0, limit: 50 },
       ...input,
     } as never,
-    { actor: c },
+    { actor: c, channelId: TEST_CHANNEL_ID },
   );
 
 const person = (

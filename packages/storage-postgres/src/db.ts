@@ -7,16 +7,26 @@ import invariant from 'tiny-invariant';
 
 type Database = NeonHttpDatabase<typeof schema>;
 
-function createDb() {
-  const connectionString =
-    process.env.BRANCH_DB_URL || process.env.DEFAULT_DB_URL;
+/** The Neon driver settings a connection string needs: a local proxy, or Neon over WebSocket. */
+type DriverKind = 'local' | 'neon';
+const driverKind = (connectionString: string): DriverKind => {
+  // The host only: a password or database name may contain the word.
+  let host = '';
+  try {
+    host = new URL(connectionString).hostname;
+  } catch {
+    // Not a URL: the driver refuses it itself.
+  }
+  return host.includes('localhost') ? 'local' : 'neon';
+};
 
-  invariant(
-    connectionString,
-    'db connectionString (BRANCH_DB_URL or DEFAULT_DB_URL) is not set',
-  );
-
-  if (connectionString.includes('localhost')) {
+/**
+ * Writes the driver's settings, which are global to the process (`neonConfig`). Only the app
+ * database's connection string sets them; a channel source must need the same ones
+ * (`createDatabase`).
+ */
+function configureDriver(connectionString: string) {
+  if (driverKind(connectionString) === 'local') {
     neonConfig.wsProxy = (host) => `${host}:5433/v1`;
     neonConfig.useSecureWebSocket = false;
     neonConfig.pipelineTLS = false;
@@ -25,9 +35,51 @@ function createDb() {
     neonConfig.webSocketConstructor = WebSocket;
     neonConfig.poolQueryViaFetch = true;
   }
+}
 
+function appConnectionString() {
+  return process.env.BRANCH_DB_URL || process.env.DEFAULT_DB_URL;
+}
+
+function createDb() {
+  const connectionString = appConnectionString();
+
+  invariant(
+    connectionString,
+    'db connectionString (BRANCH_DB_URL or DEFAULT_DB_URL) is not set',
+  );
+
+  configureDriver(connectionString);
   const pool = new Pool({ connectionString });
   return drizzle(pool, { schema });
+}
+
+/**
+ * A database of the same shape as `db` on another connection string (#2781 PR 4): a channel's
+ * own source. The caller owns it and closes it with `close()`; `max` keeps the pool small (many
+ * channels can be open on one server instance).
+ */
+export function createDatabase(
+  connectionString: string,
+  options: { max: number; onError?: (error: Error) => void },
+): { database: AppDatabase; close: () => Promise<void> } {
+  // The driver settings are global: a source that needs other settings than the app database
+  // would change them for every pool in the process. Refuse it instead (the caller fails closed).
+  const app = appConnectionString();
+  invariant(
+    app,
+    'db connectionString (BRANCH_DB_URL or DEFAULT_DB_URL) is not set',
+  );
+  if (driverKind(connectionString) !== driverKind(app))
+    throw new Error(
+      'channel source needs other driver settings than the app database',
+    );
+  configureDriver(app);
+  const pool = new Pool({ connectionString, max: options.max });
+  // An idle connection dropped by the remote end is emitted as 'error': without a listener it
+  // would end the process (every channel, Hypha included).
+  pool.on('error', (error: Error) => options.onError?.(error));
+  return { database: drizzle(pool, { schema }), close: () => pool.end() };
 }
 
 type AppDatabase = ReturnType<typeof createDb>;
@@ -52,4 +104,4 @@ export const db: AppDatabase = new Proxy({} as AppDatabase, {
   },
 });
 
-export type { Database };
+export type { AppDatabase, Database };

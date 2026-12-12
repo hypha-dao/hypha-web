@@ -67,6 +67,16 @@ export type AuthServerDeps = {
    * only (`defaultClientResources`).
    */
   clientDefaultResources?: readonly string[];
+  /**
+   * Whether every Space id exists in a channel's own data (#2781 PR 4): a channel's Spaces may
+   * live in another database than this one, so the grant table has no foreign key to them. The
+   * app wires the check against the channel's source. Not wired: only the Hypha channel's Spaces
+   * (this database) can be named one by one; another channel's list is refused.
+   */
+  spacesExistInChannel?: (
+    channelId: string,
+    ids: readonly number[],
+  ) => Promise<boolean>;
 };
 
 const FORBIDDEN = {
@@ -655,6 +665,7 @@ export function createAuthServer(
     auth,
     pool,
     config,
+    spacesExistInChannel: deps.spacesExistInChannel,
     /** The start-up sync of channel resource rows (tests await it); never rejects, -1 on failure. */
     channelResourceSync: channelResourceSync.first,
     /** The sync's result, trying again when the last attempt failed; never rejects. */

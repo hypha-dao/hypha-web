@@ -57,12 +57,18 @@ const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 /**
  * `GET /api/v1/people/me/connect-agent`. The same answer (200, unavailable) for a missing or bad
- * token, an unlisted person and a switched-off server, so the route does not tell which applied.
- * A person who is not listed costs no database read: the token check is the only work.
+ * token, an unlisted person, a switched-off server and a Hypha channel that is not served, so the
+ * route does not tell which applied. A person who is not listed costs no database read: the token
+ * check is the only work. For a listed person, `served` says whether the address it would give
+ * answers now (#2781 PR 4: the Hypha channel active with its source, its resource row enabled).
  */
 export async function handleConnectAgentRequest(
   request: Request,
-  deps: { verify: VerifyToken; mcp: () => ConnectAgentMcp },
+  deps: {
+    verify: VerifyToken;
+    mcp: () => ConnectAgentMcp;
+    served?: (audience: string) => Promise<boolean>;
+  },
 ): Promise<Response> {
   const respond = (body: ConnectAgentAvailability) =>
     Response.json(body, { status: 200, headers: NO_STORE });
@@ -76,7 +82,14 @@ export async function handleConnectAgentRequest(
   try {
     const verified = await deps.verify(token);
     if (!verified.ok) return respond(CONNECT_AGENT_UNAVAILABLE);
-    return respond(connectAgentAvailability(mcp, verified.userId));
+    const availability = connectAgentAvailability(mcp, verified.userId);
+    if (
+      availability.available &&
+      deps.served &&
+      !(await deps.served(mcp.audience))
+    )
+      return respond(CONNECT_AGENT_UNAVAILABLE);
+    return respond(availability);
   } catch {
     return respond(CONNECT_AGENT_UNAVAILABLE);
   }

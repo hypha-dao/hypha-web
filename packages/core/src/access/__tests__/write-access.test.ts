@@ -10,6 +10,9 @@ vi.mock('../chain-reads', () => ({ readMemberAndDelegate: vi.fn() }));
 
 import { decideSpaceWrite } from '../write-access';
 
+/** Any channel: the data modules are faked, so the id only has to be present. */
+const TEST_CHANNEL_ID = 'test-channel';
+
 const SCOPE = 'signals:write';
 const space = { id: 5, web3SpaceId: 50 };
 
@@ -39,7 +42,7 @@ const run = (
 ) =>
   decideSpaceWrite(
     s,
-    { actor: c },
+    { actor: c, channelId: TEST_CHANNEL_ID },
     { scope: SCOPE },
     { readMembership: membership },
   );

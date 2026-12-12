@@ -50,6 +50,9 @@ const DISCUSSION_REASONS: Record<DiscussionReason, true> = {
   members_only: true,
 };
 
+const CHANNEL_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Fixed words a write line may carry; anything else is dropped. */
 const WRITE_WORDS = {
   action: new Set(['create', 'update', 'vote', 'comment', 'draft', 'post']),
@@ -90,6 +93,9 @@ export function buildToolLogLine(
       if (typeof value === 'number' && Number.isFinite(value)) out[key] = value;
       else if (typeof value === 'boolean') out[key] = value;
     }
+    // The channel the person id belongs to: a uuid, never free text.
+    if (typeof write.channelId === 'string' && CHANNEL_ID.test(write.channelId))
+      out.channelId = write.channelId;
     for (const [key, words] of Object.entries(WRITE_WORDS)) {
       const value = write[key];
       if (typeof value === 'string' && words.has(value)) out[key] = value;

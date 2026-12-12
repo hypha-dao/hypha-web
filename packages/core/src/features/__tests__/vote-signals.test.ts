@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
+/** Any channel: the data modules are faked, so the id only has to be present. */
+const TEST_CHANNEL_ID = 'test-channel';
+
 const findSpace = vi.fn();
 vi.mock('../../data-access/spaces', () => ({
   findSpaceHostFieldsBySlug: (_request: unknown, ...a: unknown[]) =>
@@ -46,6 +49,7 @@ const caller = (over: Record<string, unknown> = {}) =>
   } as never);
 const ctx = (c = caller()) => ({
   actor: c,
+  channelId: TEST_CHANNEL_ID,
   origin: mcpClientOrigin({
     clientId: 'https://client.example/meta.json',
     clientName: 'Example AI',
@@ -133,7 +137,7 @@ describe('voteSignals', () => {
       amount: 500n,
       kind: 'upvote',
     });
-    expect(take).toHaveBeenCalledWith('signals.vote:7');
+    expect(take).toHaveBeenCalledWith('signals.vote:test-channel:7');
     if (!r.ok) return;
     expect(r.data).toEqual({
       spaceId: 5,
@@ -495,7 +499,7 @@ describe('voteSignals', () => {
     expect(
       await voteSignals(
         { spaceSlug: 'alpha', votes: [{ signalSlug: 'coh-1', vote: 'up' }] },
-        { actor: caller(), origin: appOrigin() },
+        { actor: caller(), origin: appOrigin(), channelId: TEST_CHANNEL_ID },
         deps(),
       ),
     ).toMatchObject({ ok: false, code: 'forbidden' });

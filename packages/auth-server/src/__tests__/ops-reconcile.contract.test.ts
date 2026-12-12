@@ -100,6 +100,50 @@ run('reconcile', () => {
     expect(r).toEqual({ findings: [], drift: 0 });
   });
 
+  it('a Hypha space grant naming a Space that is gone is information, not drift (no foreign key since PR 4)', async () => {
+    const { rows } = await s.pool.query(
+      `select "userId" from as_client_grant where "clientId" = $1 and channel_id = $2`,
+      [cimd, HYPHA_CHANNEL_ID],
+    );
+    expect(rows).toHaveLength(1);
+    await s.pool.query(
+      `update as_client_grant set mode = 'spaces' where "clientId" = $1 and channel_id = $2`,
+      [cimd, HYPHA_CHANNEL_ID],
+    );
+    // Allowed without a Space row: the foreign key was dropped by migration 0116.
+    await s.pool.query(
+      `insert into as_client_grant_space ("userId", "clientId", channel_id, "spaceId") values ($1, $2, $3, 2000000000)`,
+      [rows[0].userId, cimd, HYPHA_CHANNEL_ID],
+    );
+    const found = await findingFor(cimd);
+    expect(found).toMatchObject({
+      code: 'space_grant_unknown_space',
+      severity: 'info',
+    });
+    expect((await reconcile(ctx)).drift).toBe(0);
+  });
+
+  it('runs in a read-only transaction: a write inside it is refused by the database', async () => {
+    const queries: string[] = [];
+    const client = await s.pool.connect();
+    const spy = {
+      pool: {
+        connect: async () => ({
+          query: (text: string, values?: unknown[]) => {
+            queries.push(
+              String(text).trim().split(/\s+/).slice(0, 4).join(' '),
+            );
+            return client.query(text, values as never);
+          },
+          release: () => client.release(),
+        }),
+      },
+    };
+    await reconcile(spy as never);
+    expect(queries[0]).toBe('begin transaction read only');
+    expect(queries.at(-1)).toBe('rollback');
+  });
+
   it('a client without a profile: reported with a hint by provenance; nothing is written', async () => {
     await s.pool.query(
       'delete from client_profiles where client_id = any($1)',

@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
+/** Any channel: the data modules are faked, so the id only has to be present. */
+const TEST_CHANNEL_ID = 'test-channel';
+
 const findSpace = vi.fn();
 // The data-access boundary is faked: no database, no query module.
 vi.mock('../../data-access/spaces', () => ({
@@ -51,6 +54,7 @@ const ctx = (c: never, origin?: Origin) => {
   const via = (c as TestCaller).via;
   return {
     actor: c,
+    channelId: TEST_CHANNEL_ID,
     origin:
       origin ??
       (via?.clientId
@@ -178,7 +182,7 @@ describe('createSignal', () => {
       clientId: 'https://client.example/meta.json',
       clientLabel: 'Example AI',
     });
-    expect(take).toHaveBeenCalledWith('signals.create:7');
+    expect(take).toHaveBeenCalledWith('signals.create:test-channel:7');
   });
 
   it('asks the write rule with the signals:write scope', async () => {
@@ -372,7 +376,7 @@ describe('createSignal', () => {
           votingPower: '40',
         }),
       );
-      expect(take).toHaveBeenCalledWith('signals.vote:7');
+      expect(take).toHaveBeenCalledWith('signals.vote:test-channel:7');
       expect(mirror).toHaveBeenCalledWith(
         expect.objectContaining({ kind: 'upvote', amount: 40n }),
       );

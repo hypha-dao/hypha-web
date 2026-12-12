@@ -10,3 +10,17 @@
  */
 export * from './types';
 export { connectionFor, type Connection } from './connection';
+export {
+  CHANNEL_POOLS_MAX,
+  createChannelPools,
+  SourceUnavailableError,
+  type ChannelPools,
+  type ChannelSource,
+  type PoolFillLog,
+} from './sources/channel-pools';
+export {
+  CHANNEL_POOL_MAX,
+  neonPooledUrl,
+  SOURCE_ADAPTERS,
+  type SourceAdapter,
+} from './sources/source-port';

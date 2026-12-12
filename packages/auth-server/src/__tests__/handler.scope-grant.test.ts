@@ -5,6 +5,11 @@ import { HYPHA_CHANNEL_ID } from '../client-profiles';
 import type { ConsentGrant } from '../channel-grants';
 
 const writeGrant = vi.fn(async () => undefined);
+/** The Space check of the consent (each channel's own source); a test may make it refuse. */
+const spaceCheck = vi.fn(
+  async (_pool: unknown, _channelId: string, _ids: readonly number[]) =>
+    undefined as void,
+);
 const ALL_SCOPES = [
   'spaces:read',
   'agreements:vote',
@@ -31,7 +36,8 @@ vi.mock('@better-auth/oauth-provider', async (importOriginal) => ({
 }));
 vi.mock('../grants', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  assertSpacesExist: async () => undefined,
+  assertChannelSpacesExist: (...args: unknown[]) =>
+    (spaceCheck as (...a: unknown[]) => Promise<void>)(...args),
   writeGrant: (...args: unknown[]) =>
     (writeGrant as (...a: unknown[]) => Promise<void>)(...args),
 }));
@@ -204,8 +210,9 @@ describe('the stored grant is only replaced by an approval of the read scope', (
     }
   });
 
-  it("on another channel only 'all' can be chosen, stored on that channel", async () => {
+  it('on another channel the Space ids are checked against that channel, then stored on it (PR 4)', async () => {
     writeGrant.mockClear();
+    spaceCheck.mockClear();
     const other = 'c0ffee00-0000-4000-8000-000000000001';
     try {
       channelGrant = {
@@ -214,10 +221,36 @@ describe('the stored grant is only replaced by an approval of the read scope', (
         slug: 'amsterdam',
         isHypha: false,
       };
-      const listed = await approve('spaces:read', [3]);
-      expect(listed.status).toBe(400);
-      expect((await listed.json()).error).toBe('unknown_space');
+      const { GrantError } = await import('../grants');
+      spaceCheck.mockRejectedValueOnce(new GrantError('unknown_space'));
+      const unknown = await approve('spaces:read', [9]);
+      expect(unknown.status).toBe(400);
+      expect((await unknown.json()).error).toBe('unknown_space');
       expect(writeGrant).not.toHaveBeenCalled();
+      // The channel's data could not be read now: a 503 to try again, not a wrong choice.
+      spaceCheck.mockRejectedValueOnce(
+        new GrantError('space_check_unavailable'),
+      );
+      const unavailable = await approve('spaces:read', [9]);
+      expect(unavailable.status).toBe(503);
+      expect((await unavailable.json()).error).toBe('space_check_unavailable');
+      expect(writeGrant).not.toHaveBeenCalled();
+      const listed = await approve('spaces:read', [3]);
+      expect(listed.status).toBe(200);
+      expect(spaceCheck).toHaveBeenLastCalledWith(
+        expect.anything(),
+        other,
+        [3],
+        undefined,
+      );
+      expect(writeGrant).toHaveBeenLastCalledWith(
+        expect.anything(),
+        'did:privy:a',
+        'app-1',
+        other,
+        [3],
+      );
+      writeGrant.mockClear();
       const all = await approve('spaces:read', 'all');
       expect(all.status).toBe(200);
       expect(writeGrant).toHaveBeenCalledWith(

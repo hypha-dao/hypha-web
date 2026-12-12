@@ -26,7 +26,7 @@ import { verifyOAuthQueryParams } from '@better-auth/oauth-provider';
 import {
   GrantError,
   type GrantValue,
-  assertSpacesExist,
+  assertChannelSpacesExist,
   parseGrantInput,
   writeGrant,
 } from './grants';
@@ -57,6 +57,13 @@ const ALLOWED: ReadonlyArray<{ path: string; methods: readonly string[] }> = [
   { path: CONNECTED_APPS_SPACES_PATH, methods: ['POST'] },
 ];
 const WELL_KNOWN = '/.well-known/oauth-authorization-server';
+/** A channel id (uuid) as the connected-apps page sends it back. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A list that could not be checked now is a 503 (try again); every other grant error is a 400. */
+function grantErrorStatus(error: GrantError): number {
+  return error.code === 'space_check_unavailable' ? 503 : 400;
+}
 
 export function isAllowedAuthServerPath(
   pathname: string,
@@ -356,12 +363,26 @@ async function handleConnectedApps(
   }
   try {
     const value = parseGrantInput(body.space_grants);
-    if (value !== 'all') await assertSpacesExist(server.pool, value);
+    // The channel the page showed for the app (optional for a page served before PR 4).
+    const shownChannel = body.channel;
+    if (
+      shownChannel !== undefined &&
+      (typeof shownChannel !== 'string' || !UUID.test(shownChannel))
+    )
+      return answer(400, { error: 'invalid_request' });
     const result = await changeConnectedAppSpaces(
       server.pool,
       session.user.id,
       appId,
       value,
+      (channelId, ids) =>
+        assertChannelSpacesExist(
+          server.pool,
+          channelId,
+          ids,
+          server.spacesExistInChannel,
+        ),
+      shownChannel,
     );
     if (result === 'not_found') return answer(404, { error: 'not_found' });
     if (result === 'no_read_scope')
@@ -370,7 +391,8 @@ async function handleConnectedApps(
     if (result === 'not_editable') return answer(409, { error: 'app_changed' });
     return answer(200, { ok: true });
   } catch (error) {
-    if (error instanceof GrantError) return answer(400, { error: error.code });
+    if (error instanceof GrantError)
+      return answer(grantErrorStatus(error), { error: error.code });
     throw error;
   }
 }
@@ -506,11 +528,14 @@ async function handleConsent(
       return refuse(400, 'invalid_scope');
     try {
       const value = parseGrantInput(spaceGrants);
-      // Only the Hypha channel's Spaces can be checked here; on another channel only "all" can
-      // be chosen until its Spaces can be read (PR 4).
-      if (value !== 'all' && !grant.isHypha)
-        throw new GrantError('unknown_space');
-      if (value !== 'all') await assertSpacesExist(server.pool, value);
+      // The ids must be Spaces of the request's channel (its own source for another channel).
+      if (value !== 'all')
+        await assertChannelSpacesExist(
+          server.pool,
+          grant.channelId,
+          value,
+          server.spacesExistInChannel,
+        );
       // Without the read scope there is nothing to limit, and an existing refresh token may
       // still carry it: leave the stored grant alone rather than replace it.
       const approvesRead = approved.includes('spaces:read');
@@ -522,7 +547,8 @@ async function handleConsent(
           value,
         };
     } catch (error) {
-      if (error instanceof GrantError) return refuse(400, error.code);
+      if (error instanceof GrantError)
+        return refuse(grantErrorStatus(error), error.code);
       throw error;
     }
   }
