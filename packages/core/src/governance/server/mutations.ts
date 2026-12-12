@@ -4,7 +4,7 @@ import {
   tokens,
   tokenUpdates,
 } from '@hypha-platform/storage-postgres';
-import { eq, sql, and, inArray, isNull, or } from 'drizzle-orm';
+import { eq, sql, and, inArray, isNull } from 'drizzle-orm';
 import type { InferInsertModel } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -82,7 +82,7 @@ export const updateAgreementBySlug = async (
         .where(
           and(
             eq(documents.id, current.id),
-            or(isNull(documents.chatRoomId), eq(documents.chatRoomId, '')),
+            sql`(${documents.chatRoomId} is null or ${documents.chatRoomId} !~ '[^[:space:]]')`,
           ),
         )
         .returning();

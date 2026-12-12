@@ -9,6 +9,27 @@ import { documents } from '@hypha-platform/storage-postgres';
 import { updateAgreementBySlug } from '../mutations';
 import type { DatabaseInstance } from '../../../common/server/types';
 
+function sqlText(
+  node: unknown,
+  out: string[] = [],
+  seen = new WeakSet<object>(),
+): string[] {
+  if (typeof node === 'string') {
+    out.push(node);
+    return out;
+  }
+  if (!node || typeof node !== 'object' || seen.has(node)) return out;
+  seen.add(node);
+  if (Array.isArray(node)) {
+    for (const item of node) sqlText(item, out, seen);
+    return out;
+  }
+  for (const value of Object.values(node)) {
+    sqlText(value, out, seen);
+  }
+  return out;
+}
+
 describe('updateAgreementBySlug chatRoomId is link-if-none', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -151,6 +172,53 @@ describe('updateAgreementBySlug chatRoomId is link-if-none', () => {
     );
 
     expect(result.chatRoomId).toBe('!room-a:hs');
+  });
+
+  it('links the requested room when the stored id is only whitespace', async () => {
+    const updates: Array<{ set: Record<string, unknown> }> = [];
+    const wheres: unknown[] = [];
+    const db = {
+      select() {
+        return {
+          from() {
+            return {
+              where() {
+                return {
+                  limit: async () => [
+                    { id: 9, chatRoomId: '   ', slug: 'quest-proposal' },
+                  ],
+                };
+              },
+            };
+          },
+        };
+      },
+      update() {
+        return {
+          set(patch: Record<string, unknown>) {
+            updates.push({ set: patch });
+            return {
+              where(clause: unknown) {
+                wheres.push(clause);
+                return {
+                  returning: async () => [{ chatRoomId: patch.chatRoomId }],
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as DatabaseInstance;
+
+    const result = await updateAgreementBySlug(
+      { slug: 'quest-proposal', chatRoomId: '!room-a:hs' },
+      { db },
+    );
+
+    expect(result.chatRoomId).toBe('!room-a:hs');
+    expect(updates).toHaveLength(1);
+    expect(updates[0]?.set.chatRoomId).toBe('!room-a:hs');
+    expect(sqlText(wheres).join('')).toContain('[^[:space:]]');
   });
 
   it('does not UPDATE with an empty SET when only slug is passed', async () => {

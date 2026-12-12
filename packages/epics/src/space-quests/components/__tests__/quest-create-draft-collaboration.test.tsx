@@ -2,6 +2,7 @@
 
 import React from 'react';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -452,18 +453,20 @@ describe('collaborative quest create drafts', () => {
   });
 
   it('waits for an in-flight save before opening discussion', async () => {
+    seedSession();
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Shared garden');
+
     const resolvers: Array<(value: unknown) => void> = [];
+    harness.saveQuestDraftRequest.mockReset();
     harness.saveQuestDraftRequest.mockImplementation(
       () =>
         new Promise((resolve) => {
           resolvers.push(resolve);
         }),
     );
-    seedSession();
-    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
-    expect(
-      (await screen.findByTestId('draft-section-name')).textContent,
-    ).toContain('Shared garden');
     harness.ensureQuestDraftRoom.mockClear();
     harness.openCoherenceChat.mockClear();
     fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
@@ -543,6 +546,44 @@ describe('collaborative quest create drafts', () => {
     expect(stored.conflict).toBe(true);
     expect(stored.updatedAt).not.toBe(conflictDraft.updatedAt);
     expect(stored.draft.name).toBe('Shared garden');
+  });
+
+  it('does not let Open discussion overwrite a versionless conflict', async () => {
+    harness.getQuestDraftRequest.mockResolvedValue(conflictDraft);
+    seedSession({ updatedAt: null, conflict: true });
+    const view = render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Shared garden');
+    await waitFor(() => {
+      expect(screen.getByTestId('quest-draft-reload-theirs')).toBeTruthy();
+    });
+    harness.saveQuestDraftRequest.mockClear();
+    fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
+
+    expect(screen.getByTestId('quest-draft-reload-theirs')).toBeTruthy();
+    expect(screen.getByTestId('draft-section-name').textContent).toContain(
+      'Shared garden',
+    );
+    expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
+    expect(harness.ensureQuestDraftRoom).not.toHaveBeenCalled();
+    expect(harness.openCoherenceChat).not.toHaveBeenCalled();
+    const stored = JSON.parse(
+      window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
+    );
+    expect(stored.updatedAt).not.toBe(conflictDraft.updatedAt);
+
+    view.unmount();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
+    expect(
+      JSON.parse(
+        window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
+      ).updatedAt,
+    ).not.toBe(conflictDraft.updatedAt);
   });
 
   it('keeps conflicted local edits when reloading with ?draft=N', async () => {

@@ -422,6 +422,51 @@ describe('quest create draft persistence', () => {
     expect(stored.updatedAt).toBe('2026-11-15T12:00:01.000Z');
   });
 
+  it('uses the pending save version on unmount instead of the stale token', async () => {
+    seedSession(4);
+    const saves: Array<{
+      expectedUpdatedAt?: string | null;
+      keepalive?: boolean;
+    }> = [];
+    const resolvers: Array<(value: unknown) => void> = [];
+    harness.saveQuestDraftRequest.mockImplementation(
+      (args: { expectedUpdatedAt?: string | null; keepalive?: boolean }) =>
+        new Promise((resolve) => {
+          saves.push(args);
+          resolvers.push(resolve);
+        }),
+    );
+    const view = render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+
+    await waitFor(
+      () => {
+        expect(resolvers.length).toBeGreaterThan(0);
+      },
+      { timeout: 4000 },
+    );
+    expect(saves[0]?.keepalive).not.toBe(true);
+    expect(saves[0]?.expectedUpdatedAt).toBe('2026-11-09T20:02:00.000Z');
+
+    view.unmount();
+
+    resolvers[0]?.({
+      id: 4,
+      name: 'Quest test',
+      updatedAt: '2026-11-15T12:00:01.000Z',
+      authorPersonId: 7,
+      payload: {},
+    });
+
+    await waitFor(() => {
+      expect(saves.some((save) => save.keepalive === true)).toBe(true);
+    });
+    const cleanup = saves.find((save) => save.keepalive === true);
+    expect(cleanup?.expectedUpdatedAt).toBe('2026-11-15T12:00:01.000Z');
+  });
+
   it('asks to keep or discard on cancel', async () => {
     seedSession(4);
     render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);

@@ -846,9 +846,6 @@ export function SpaceQuestCreateDraft({
             getAccessToken: getAccessTokenRef.current,
           });
           if (cancelled) return;
-          if (!expectedUpdatedAtRef.current) {
-            expectedUpdatedAtRef.current = row.updatedAt;
-          }
           draftAuthorPersonIdRef.current = row.authorPersonId;
           const snapshot = {
             id: row.id,
@@ -993,17 +990,20 @@ export function SpaceQuestCreateDraft({
         conflictDraft: draftConflictSnapshotRef.current,
       };
       if (!questCreateDraftIsWorthSaving(session)) return;
+      if (session.conflict) return;
       void saveChainRef.current
-        .then(() =>
-          saveQuestDraftRequest({
+        .then(() => {
+          if (draftConsumedRef.current || draftConflictRef.current) return;
+          return saveQuestDraftRequest({
             spaceSlug,
-            id: session.draftId,
+            id: serverDraftIdRef.current ?? session.draftId,
             payload: questCreateDraftPayload(session),
-            expectedUpdatedAt: session.updatedAt,
+            expectedUpdatedAt:
+              expectedUpdatedAtRef.current ?? session.updatedAt,
             getAccessToken: getAccessTokenRef.current,
             keepalive: true,
-          }),
-        )
+          });
+        })
         .then((saved) => {
           if (typeof window === 'undefined' || !saved?.updatedAt) return;
           const storageKey = questCreateSessionKey(spaceSlug);
@@ -1283,7 +1283,7 @@ export function SpaceQuestCreateDraft({
   ]);
 
   const openDraftDiscussion = async () => {
-    if (openingDiscussionRef.current) return;
+    if (openingDiscussionRef.current || draftConflictRef.current) return;
     openingDiscussionRef.current = true;
     try {
       const savedId = await saveDraftToServer(true);
@@ -1982,9 +1982,10 @@ export function SpaceQuestCreateDraft({
                 {panelAvailable ? (
                   <button
                     type="button"
+                    disabled={Boolean(draftConflict)}
                     onClick={() => void openDraftDiscussion()}
                     data-testid="open-quest-discussion-button"
-                    className="inline-flex items-center gap-1 text-xs font-bold text-foreground underline-offset-2 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-foreground underline-offset-2 hover:underline disabled:pointer-events-none disabled:opacity-50"
                   >
                     Open discussion
                     <span aria-hidden>→</span>

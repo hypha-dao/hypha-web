@@ -44,7 +44,7 @@ describe('proposal discussion room persistence', () => {
 
   it('never empty-SET when the vote action is called with only a slug', () => {
     expect(mutations).toContain('omitUndefinedValues');
-    expect(mutations).toContain('or(isNull(documents.chatRoomId)');
+    expect(mutations).toContain("!~ '[^[:space:]]'");
     expect(mutations).not.toMatch(/\.set\(\{\s*\.\.\.rest\s*\}\)/);
   });
 
