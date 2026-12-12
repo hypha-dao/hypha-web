@@ -55,8 +55,7 @@ describe('updateAgreementBySlug chatRoomId is link-if-none', () => {
     );
 
     expect(result.chatRoomId).toBe('!room-b:hs');
-    expect(updates).toHaveLength(1);
-    expect(updates[0]?.set).toEqual({ chatRoomId: '!room-a:hs' });
+    expect(updates).toHaveLength(0);
   });
 
   it('links room A when the document has none', async () => {
@@ -96,5 +95,48 @@ describe('updateAgreementBySlug chatRoomId is link-if-none', () => {
       { db },
     );
     expect(result.chatRoomId).toBe('!room-a:hs');
+  });
+
+  it('does not UPDATE with an empty SET when only slug is passed', async () => {
+    const updates: Array<{ set: Record<string, unknown> }> = [];
+    const db = {
+      select() {
+        return {
+          from() {
+            return {
+              where() {
+                return {
+                  limit: async () => [
+                    { id: 9, slug: 'member-invite', chatRoomId: null },
+                  ],
+                };
+              },
+            };
+          },
+        };
+      },
+      update() {
+        return {
+          set(patch: Record<string, unknown>) {
+            updates.push({ set: patch });
+            return {
+              where() {
+                return {
+                  returning: async () => [{ slug: 'member-invite' }],
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as DatabaseInstance;
+
+    const result = await updateAgreementBySlug(
+      { slug: 'member-invite' },
+      { db },
+    );
+
+    expect(result.slug).toBe('member-invite');
+    expect(updates).toHaveLength(0);
   });
 });

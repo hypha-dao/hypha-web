@@ -4,7 +4,7 @@ import {
   tokens,
   tokenUpdates,
 } from '@hypha-platform/storage-postgres';
-import { eq, sql, and, inArray, isNull } from 'drizzle-orm';
+import { eq, sql, and, inArray, isNull, or } from 'drizzle-orm';
 import type { InferInsertModel } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -59,7 +59,10 @@ export const updateAgreementBySlug = async (
   { db }: { db: DatabaseInstance },
 ) => {
   const requestedRoom = chatRoomId?.trim() || null;
+  const patch = omitUndefinedValues(rest as Record<string, unknown>);
+  const otherFields = Object.keys(patch).length > 0;
   let linkedRoom: string | null | undefined;
+
   if (requestedRoom) {
     const [current] = await db
       .select({ id: documents.id, chatRoomId: documents.chatRoomId })
@@ -69,25 +72,28 @@ export const updateAgreementBySlug = async (
     if (!current) {
       throw new Error('Failed to update document');
     }
-    const [linked] = await db
-      .update(documents)
-      .set({ chatRoomId: requestedRoom })
-      .where(
-        and(
-          eq(documents.id, current.id),
-          sql`(${documents.chatRoomId} is null or ${documents.chatRoomId} !~ '[^[:space:]]')`,
-        ),
-      )
-      .returning();
-    const kept = linked?.chatRoomId?.trim() || current.chatRoomId?.trim();
-    linkedRoom = kept || requestedRoom;
+    const storedRoom = current.chatRoomId?.trim() || null;
+    if (storedRoom) {
+      linkedRoom = storedRoom;
+    } else {
+      const [linked] = await db
+        .update(documents)
+        .set({ chatRoomId: requestedRoom })
+        .where(
+          and(
+            eq(documents.id, current.id),
+            or(isNull(documents.chatRoomId), eq(documents.chatRoomId, '')),
+          ),
+        )
+        .returning();
+      linkedRoom = linked?.chatRoomId?.trim() || requestedRoom;
+    }
   }
 
-  const otherFields = Object.keys(rest).length > 0;
   if (otherFields) {
     const [updatedAgreement] = await db
       .update(documents)
-      .set({ ...rest })
+      .set(patch as UpdateAgreementInput)
       .where(eq(documents.slug, slug))
       .returning();
 
@@ -99,29 +105,17 @@ export const updateAgreementBySlug = async (
       : updatedAgreement;
   }
 
-  if (requestedRoom) {
-    const [updatedAgreement] = await db
-      .select()
-      .from(documents)
-      .where(eq(documents.slug, slug))
-      .limit(1);
-    if (!updatedAgreement) {
-      throw new Error('Failed to update document');
-    }
-    return { ...updatedAgreement, chatRoomId: linkedRoom ?? requestedRoom };
-  }
-
   const [updatedAgreement] = await db
-    .update(documents)
-    .set({ ...rest })
+    .select()
+    .from(documents)
     .where(eq(documents.slug, slug))
-    .returning();
-
+    .limit(1);
   if (!updatedAgreement) {
     throw new Error('Failed to update document');
   }
-
-  return updatedAgreement;
+  return requestedRoom
+    ? { ...updatedAgreement, chatRoomId: linkedRoom ?? requestedRoom }
+    : updatedAgreement;
 };
 
 export const deleteAgreementBySlug = async (

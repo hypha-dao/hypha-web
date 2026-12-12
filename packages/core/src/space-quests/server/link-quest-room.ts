@@ -7,7 +7,7 @@ import {
   spaceQuests,
 } from '@hypha-platform/storage-postgres';
 
-import type { DatabaseInstance } from '../../server';
+import type { DatabaseInstance } from '../../common/server/types';
 import { isExpiredQuestRoomClaim } from '../quest-room-id';
 
 async function linkIfNone<T extends { chatRoomId: string | null }>({

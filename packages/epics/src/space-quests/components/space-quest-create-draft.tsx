@@ -272,6 +272,7 @@ export function SpaceQuestCreateDraft({
     setSpaceQuestDraft,
     requestQuestChat,
     dismissQuestChat,
+    coherenceChannel,
   } = useHumanChatPanel();
 
   const viewerDisplayName = useMemo(() => {
@@ -1138,19 +1139,22 @@ export function SpaceQuestCreateDraft({
   const openedHelperOnArrivalRef = useRef(false);
   useEffect(() => {
     if (draftHydrating) return;
+    const discussionOpen =
+      discussionOpenedRef.current || coherenceChannel === 'quest';
+    if (discussionOpen) {
+      discussionOpenedRef.current = true;
+      setSpaceQuestDraft(null);
+      return;
+    }
     // Helper off: the shared chat panel gets no quest session to offer.
     setSpaceQuestDraft(questHelperOn ? draftChatSession : null);
-    if (
-      !questHelperOn ||
-      !panelAvailable ||
-      openedHelperOnArrivalRef.current ||
-      discussionOpenedRef.current
-    ) {
+    if (!questHelperOn || !panelAvailable || openedHelperOnArrivalRef.current) {
       return;
     }
     openedHelperOnArrivalRef.current = true;
     requestQuestChat();
   }, [
+    coherenceChannel,
     draftChatSession,
     draftHydrating,
     panelAvailable,
@@ -1719,6 +1723,8 @@ export function SpaceQuestCreateDraft({
   const viewerIsLead =
     cleanLead.length > 0 &&
     cleanLead.toLowerCase() === viewerDisplayName.trim().toLowerCase();
+  const leadNameLabel =
+    viewerIsLead && cleanLead ? `${cleanLead} (you)` : cleanLead;
   const leadAvatarUrl =
     leadMember?.avatarUrl ?? (viewerIsLead ? person?.avatarUrl ?? null : null);
   const leadPersonId =
@@ -2250,7 +2256,7 @@ export function SpaceQuestCreateDraft({
                         personId={leadPersonId ?? undefined}
                       />
                       <span className="text-[13px] font-semibold text-foreground">
-                        {leadName}
+                        {leadNameLabel}
                       </span>
                       <span className="text-xs text-neutral-11">Lead</span>
                     </div>
@@ -2465,7 +2471,7 @@ export function SpaceQuestCreateDraft({
         <EditQuestLeadModal
           open={editingModal === 'lead'}
           onOpenChange={(open) => !open && setEditingModal(null)}
-          leadName={leadName}
+          leadName={cleanLead}
           leadPersonId={selectedLeadPersonId ?? person?.id ?? null}
           spaceMembers={spaceMemberPersons}
           spaceMemberNames={spaceMemberNames}

@@ -20,7 +20,7 @@ import {
 import { GROUP_ROOM_ARCHIVED_STATE } from '../../matrix/group-room';
 import { resolvePersonMatrixUserId } from '../../matrix/server/person-matrix-user-id';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
-import type { DatabaseInstance } from '../../server';
+import type { DatabaseInstance } from '../../common/server/types';
 import {
   isExpiredQuestRoomClaim,
   isLiveQuestRoomClaim,

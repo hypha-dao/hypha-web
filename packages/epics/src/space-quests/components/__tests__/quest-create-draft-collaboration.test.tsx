@@ -42,7 +42,10 @@ const { SpaceQuestRequestError, harness } = vi.hoisted(() => {
       openCoherenceChat: vi.fn(),
       dismissQuestChat: vi.fn(),
       setSpaceQuestDraft: vi.fn(),
+      requestQuestChat: vi.fn(),
       push: vi.fn(),
+      coherenceChannel: null as 'quest' | null,
+      person: { id: 7, name: 'Vlad', surname: 'Hramtsov' },
     },
   };
 });
@@ -128,7 +131,7 @@ vi.mock('@hypha-platform/core/client', async () => {
     }),
     useJwt: () => ({ jwt: 'token' }),
     useMe: () => ({
-      person: { id: 7, name: 'Vlad', surname: 'Hramtsov' },
+      person: harness.person,
     }),
     useSpaceBySlug: () => ({
       space: { id: 3, title: 'Sandbox', slug: SPACE },
@@ -144,10 +147,14 @@ vi.mock('../../../common/human-chat-panel-context', () => ({
     openHumanChatPanel: vi.fn(),
     closeHumanChatPanel: vi.fn(),
     closeCoherenceChat: vi.fn(),
-    openCoherenceChat: harness.openCoherenceChat,
-    requestQuestChat: vi.fn(),
+    openCoherenceChat: (...args: unknown[]) => {
+      harness.coherenceChannel = 'quest';
+      return harness.openCoherenceChat(...args);
+    },
+    requestQuestChat: harness.requestQuestChat,
     dismissQuestChat: harness.dismissQuestChat,
     setSpaceQuestDraft: harness.setSpaceQuestDraft,
+    coherenceChannel: harness.coherenceChannel,
   }),
 }));
 
@@ -252,7 +259,10 @@ beforeEach(() => {
   harness.openCoherenceChat.mockReset();
   harness.dismissQuestChat.mockReset();
   harness.setSpaceQuestDraft.mockReset();
+  harness.requestQuestChat.mockReset();
   harness.push.mockReset();
+  harness.coherenceChannel = null;
+  harness.person = { id: 7, name: 'Vlad', surname: 'Hramtsov' };
   harness.saveQuestDraftRequest.mockResolvedValue({
     id: 9,
     name: 'Shared garden',
@@ -371,6 +381,61 @@ describe('collaborative quest create drafts', () => {
       SPACE,
       { channel: 'quest' },
     );
+  });
+
+  it('keeps Matrix discussion open when the draft session updates', async () => {
+    seedSession();
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    fireEvent.click(await screen.findByTestId('open-quest-discussion-button'));
+    await waitFor(() => {
+      expect(harness.openCoherenceChat).toHaveBeenCalled();
+    });
+    harness.setSpaceQuestDraft.mockClear();
+    harness.requestQuestChat.mockClear();
+
+    fireEvent.click(screen.getByTestId('draft-section-name'));
+    fireEvent.change(screen.getByPlaceholderText('e.g. Onboarding matcher'), {
+      target: { value: 'Shared garden v2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('draft-section-name').textContent).toContain(
+        'Shared garden v2',
+      );
+    });
+    expect(harness.requestQuestChat).not.toHaveBeenCalled();
+    expect(
+      harness.setSpaceQuestDraft.mock.calls.every((call) => call[0] === null),
+    ).toBe(true);
+  });
+
+  it('does not label another member as (you) on the LEAD card', async () => {
+    harness.person = { id: 11, name: 'Ada', surname: 'Lovelace' };
+    harness.getQuestDraftRequest.mockResolvedValue({
+      id: 94,
+      name: 'Shared garden',
+      updatedAt: '2026-12-12T08:00:00.000Z',
+      authorPersonId: 7,
+      authorName: 'Vlad Hramtsov',
+      chatRoomId: null,
+      payload: {
+        draft: emptyDraft({ leadName: 'Vlad Hramtsov (you)' }),
+        messages: [],
+        step: 0,
+        pending: null,
+      },
+    });
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={94} />);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('quest-draft-loading')).toBeNull();
+    });
+    const lead = screen.getByTestId('draft-section-lead');
+    expect(lead.textContent).toContain('Vlad Hramtsov');
+    expect(lead.textContent).not.toContain('(you)');
+    expect(screen.queryByText('Vlad Hramtsov (you)')).toBeNull();
   });
 
   it('waits for an in-flight save before opening discussion', async () => {

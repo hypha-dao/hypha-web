@@ -8,4 +8,8 @@ export * from './mutations';
 export * from './delete-proposed-quest-for-document';
 export * from './sync-proposal-status';
 export * from './link-quest-room';
-export * from './ensure-quest-room';
+// Quest room provision (Matrix `'use server'` actions) is exported from
+// `core/src/server.ts` after `matrix/server`, not from this barrel. Loading it
+// here pulled those actions into every `@hypha-platform/core/server` import
+// (DHO layout, vote `updateAgreementBySlugAction`) while `server.ts` was still
+// initializing and 500'd the page POST.

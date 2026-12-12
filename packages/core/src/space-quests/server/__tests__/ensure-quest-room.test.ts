@@ -36,7 +36,7 @@ import {
   linkQuestRoomIfNone,
   replaceExpiredQuestRoomClaim,
 } from '../link-quest-room';
-import type { DatabaseInstance } from '../../../server';
+import type { DatabaseInstance } from '../../../common/server/types';
 
 const createRoom = vi.mocked(createBotOwnedRoomAction);
 const linkQuest = vi.mocked(linkQuestRoomIfNone);
