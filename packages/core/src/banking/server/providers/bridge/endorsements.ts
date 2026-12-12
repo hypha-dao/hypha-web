@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { BankOnboardingError } from '../../errors';
+
 /**
  * Bridge `EndorsementType` on POST /v0/kyc_links (not virtual-account payment_rail).
  * @see https://apidocs.bridge.xyz/api-reference/kyc-links/generate-the-links-needs-to-complete-kyc-for-an-individual-or-business
@@ -29,7 +31,12 @@ export const DEFAULT_BRIDGE_KYC_ENDORSEMENTS: BridgeEndorsement[] = [
 export function parseBridgeEndorsements(
   endorsements: string[],
 ): BridgeEndorsement[] {
-  return z.array(bridgeEndorsementSchema).parse(endorsements);
+  const parsed = z.array(bridgeEndorsementSchema).safeParse(endorsements);
+  if (!parsed.success) {
+    // A bad endorsement id is a client mistake, not a server fault (not a 500).
+    throw new BankOnboardingError('Unsupported endorsement', 400);
+  }
+  return parsed.data;
 }
 
 export function resolveBridgeKycEndorsements(

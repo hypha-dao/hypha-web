@@ -188,8 +188,6 @@ export type BridgeGetCustomerKycLinkOptions = {
    * The returned `url` is an empty string when nothing is outstanding.
    */
   dedicated?: boolean;
-  /** Must match the email used when the Bridge customer was created. */
-  email?: string;
 };
 
 export function buildCustomerKycLinkQuery(
@@ -205,9 +203,6 @@ export function buildCustomerKycLinkQuery(
   }
   if (options.dedicated) {
     params.set('dedicated', 'true');
-  }
-  if (options.email) {
-    params.set('email', options.email);
   }
 
   const query = params.toString();

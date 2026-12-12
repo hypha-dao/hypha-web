@@ -104,6 +104,15 @@ describe('buildCustomerKycLinkQuery', () => {
       buildCustomerKycLinkQuery({ endorsement: 'base', dedicated: false }),
     ).toBe('?endorsement=base');
   });
+
+  it('never sends an email param (Bridge ignores it)', () => {
+    expect(
+      buildCustomerKycLinkQuery({
+        endorsement: 'base',
+        email: 'a@b.co',
+      } as never),
+    ).toBe('?endorsement=base');
+  });
 });
 
 describe('bridgeGetCustomerKycLink — dedicated links', () => {

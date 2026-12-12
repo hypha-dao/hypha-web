@@ -12,9 +12,6 @@ vi.mock('../../../common/server/bridge-client', () => ({
 vi.mock('../mutations', () => ({
   updateBankCustomer: (...args: unknown[]) => updateBankCustomer(...args),
 }));
-vi.mock('../resolve-bridge-customer-email', () => ({
-  resolveBridgeCustomerEmail: async () => 'owner@example.com',
-}));
 
 import { requestBridgeEndorsementKycLink } from '../request-bridge-endorsement-kyc-link';
 
@@ -53,6 +50,26 @@ describe('requestBridgeEndorsementKycLink', () => {
     });
     expect(updateBankCustomer).toHaveBeenCalledTimes(1);
     expect(result.kycLinkUrl).toBe('https://bridge.example/verify?a=b');
+  });
+
+  it('rejects an unsupported endorsement with a 400, not a 500', async () => {
+    await expect(
+      requestBridgeEndorsementKycLink(customer, 'ach', { db }),
+    ).rejects.toMatchObject({ name: 'BankOnboardingError', status: 400 });
+    expect(bridgeGetCustomerKycLink).not.toHaveBeenCalled();
+  });
+
+  it('does not send an email query param', async () => {
+    bridgeGetCustomerKycLink.mockResolvedValue({
+      id: 'kyc_1',
+      customer_id: 'cust_1',
+      kyc_link: 'https://bridge.example/verify',
+      kyc_status: 'not_started',
+    });
+    await requestBridgeEndorsementKycLink(customer, 'sepa', { db });
+    expect(bridgeGetCustomerKycLink.mock.calls[0][1]).not.toHaveProperty(
+      'email',
+    );
   });
 
   it('source_of_funds uses dedicated=true, returns the url as-is and writes nothing', async () => {

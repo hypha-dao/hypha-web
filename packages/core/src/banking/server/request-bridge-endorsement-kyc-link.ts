@@ -10,7 +10,6 @@ import { BankOnboardingError } from './errors';
 import { mapBridgeApiError } from './map-bridge-api-error';
 import { parseBridgeEndorsements } from './providers/bridge/endorsements';
 import { updateBankCustomer } from './mutations';
-import { resolveBridgeCustomerEmail } from './resolve-bridge-customer-email';
 
 export type RequestBridgeEndorsementKycLinkResult = {
   customer: BankCustomer;
@@ -26,7 +25,8 @@ export async function requestBridgeEndorsementKycLink(
     purpose = 'endorsement',
   }: { db: DatabaseInstance; purpose?: BankKycLinkPurpose },
 ): Promise<RequestBridgeEndorsementKycLinkResult> {
-  const parsedEndorsement = parseBridgeEndorsements([endorsement])[0];
+  // Throws BankOnboardingError(400) for an endorsement Bridge does not support.
+  const [parsedEndorsement] = parseBridgeEndorsements([endorsement]);
   if (!parsedEndorsement) {
     throw new BankOnboardingError('Unsupported endorsement', 400);
   }
@@ -40,8 +40,6 @@ export async function requestBridgeEndorsementKycLink(
     );
   }
 
-  const bridgeEmail = await resolveBridgeCustomerEmail(customer);
-
   const requestedRails = mergeRequestedRails(
     customer.requestedRails ?? [],
     parsedEndorsement,
@@ -52,7 +50,6 @@ export async function requestBridgeEndorsementKycLink(
       providerCustomerId,
       {
         endorsement: parsedEndorsement,
-        email: bridgeEmail,
         dedicated: purpose === 'source_of_funds',
       },
       { existingKycLinkId: customer.providerKycLinkId ?? providerCustomerId },
