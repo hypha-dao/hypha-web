@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import type { ComponentType, ReactNode } from 'react';
@@ -53,6 +53,68 @@ export const OVERVIEW_CARD_TITLE =
 
 export const OVERVIEW_SECTION_TITLE =
   'craft-page-title min-w-0 flex-1 whitespace-nowrap text-base font-semibold leading-snug sm:text-lg';
+
+/** Body face, regular weight, one size for every mission paragraph. */
+export const OVERVIEW_MISSION_COPY =
+  'min-w-0 line-clamp-2 text-3 font-normal leading-snug text-foreground';
+
+export function OverviewMissionCopy({
+  heading,
+  body,
+}: {
+  heading: string;
+  body?: string;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <p className={OVERVIEW_MISSION_COPY}>{heading}</p>
+      {body ? <p className={OVERVIEW_MISSION_COPY}>{body}</p> : null}
+    </div>
+  );
+}
+
+export function OverviewMissionStatCard({
+  href,
+  icon: Icon,
+  label,
+  amount,
+}: {
+  href: string;
+  icon: ComponentType<{ className?: string; strokeWidth?: number }>;
+  label: string;
+  amount: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group flex min-w-0 flex-col gap-2.5 border border-border bg-background p-3 hover:bg-foreground/[0.02] sm:p-3.5"
+    >
+      <div className="flex min-w-0 items-center justify-between gap-1.5">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Icon
+            className="size-3.5 shrink-0 text-neutral-11"
+            strokeWidth={1.5}
+            aria-hidden
+          />
+          <span className="text-[11px] font-semibold uppercase leading-none tracking-[0.06em] text-neutral-11">
+            {label}
+          </span>
+        </span>
+        <ArrowUpRight
+          className="size-3 shrink-0 text-neutral-11 group-hover:text-foreground"
+          strokeWidth={1.5}
+          aria-hidden
+        />
+      </div>
+      <p
+        className="text-[1.5rem] font-medium leading-none tabular-nums text-foreground sm:text-[1.75rem]"
+        style={{ fontFamily: 'var(--font-family-heading)' }}
+      >
+        {amount}
+      </p>
+    </Link>
+  );
+}
 
 export function OverviewSeeMoreButton({
   href,

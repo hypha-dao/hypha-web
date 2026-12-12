@@ -162,12 +162,6 @@ export function OverviewUpcomingCallsWidget({
         <h2 className={`${OVERVIEW_CARD_TITLE} flex-1`}>
           {title ?? t('upcomingCallsTitle')}
         </h2>
-        <Link
-          href={`${home}/calendar`}
-          className="shrink-0 whitespace-nowrap text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-        >
-          {t('upcomingCallsSeeAll')}
-        </Link>
       </div>
       {isLoading ? (
         <OverviewRowsSkeleton rows={3} />

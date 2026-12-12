@@ -1,11 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   officialSectionMarkdown,
-  stripMarkdownToPlain,
   useFindCoherences,
   useSpaceBySlug,
 } from '@hypha-platform/core/client';
@@ -21,18 +20,17 @@ import { useMembers } from '@web/hooks/use-members';
 import {
   firstTwoMarkdownParagraphs,
   missionStatAmount,
-  stampOf,
 } from './overview-ops-helpers';
 import {
   OVERVIEW_CARD_TITLE,
   OVERVIEW_HEADER_ICON,
   OverviewEmptyState,
+  OverviewMissionCopy,
+  OverviewMissionStatCard,
   OverviewQuiet,
   OverviewRowsSkeleton,
   OverviewWidgetShell,
 } from './overview-ops-chrome';
-
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 type OverviewMissionWidgetProps = {
   spaceSlug: string;
@@ -96,19 +94,11 @@ export function OverviewMissionWidget({
     questsActive + questsCompleted,
   );
   const openSignals = (coherences ?? []).filter((signal) => !signal.archived);
-  const weekCutoff = Date.now() - WEEK_MS;
-  const signalsNewWeek = openSignals.filter(
-    (signal) => stampOf(signal.createdAt) >= weekCutoff,
-  ).length;
   const passedCount = missionStatAmount(
     documentsError,
     documentsError == null,
     documents.accepted.length,
   );
-  const proposalsTotal =
-    documents.accepted.length +
-    documents.rejected.length +
-    documents.onVoting.length;
 
   const loading =
     contextLoading ||
@@ -129,10 +119,6 @@ export function OverviewMissionWidget({
       icon: SPACE_SECTION_NAV_ICONS.members,
       label: t('missionStatMembers'),
       value: membersTotal,
-      sub: t('missionMembersSub', {
-        people: peopleCount,
-        spaces: memberSpaceCount,
-      }),
     },
     {
       key: 'quests',
@@ -140,13 +126,6 @@ export function OverviewMissionWidget({
       icon: SPACE_SECTION_NAV_ICONS.quests,
       label: t('missionStatQuests'),
       value: questsTotal,
-      sub:
-        questsTotal == null
-          ? ''
-          : t('missionQuestsSub', {
-              active: questsActive,
-              completed: questsCompleted,
-            }),
     },
     {
       key: 'signals',
@@ -154,7 +133,6 @@ export function OverviewMissionWidget({
       icon: SPACE_SECTION_NAV_ICONS.coherence,
       label: t('missionStatSignals'),
       value: openSignals.length,
-      sub: t('missionSignalsSub', { count: signalsNewWeek }),
     },
     {
       key: 'agreements',
@@ -162,10 +140,6 @@ export function OverviewMissionWidget({
       icon: SPACE_SECTION_NAV_ICONS.agreements,
       label: t('missionStatAgreements'),
       value: passedCount,
-      sub:
-        passedCount == null
-          ? ''
-          : t('missionAgreementsSub', { count: proposalsTotal }),
     },
   ] as const;
 
@@ -198,19 +172,7 @@ export function OverviewMissionWidget({
         ) : contextError && !heading ? (
           <OverviewQuiet>{t('missionError')}</OverviewQuiet>
         ) : heading ? (
-          <div className="flex min-w-0 flex-col gap-4">
-            <p
-              className="line-clamp-2 text-[20px] font-medium leading-[30px] text-foreground"
-              style={{ fontFamily: 'var(--font-family-heading)' }}
-            >
-              {stripMarkdownToPlain(heading)}
-            </p>
-            {body ? (
-              <p className="line-clamp-2 text-[14px] leading-[22px] text-neutral-11">
-                {stripMarkdownToPlain(body)}
-              </p>
-            ) : null}
-          </div>
+          <OverviewMissionCopy heading={heading} body={body} />
         ) : (
           <OverviewEmptyState
             framed={false}
@@ -227,47 +189,23 @@ export function OverviewMissionWidget({
         )}
       </OverviewWidgetShell>
       <div className={statsGrid}>
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <Link
-              key={stat.key}
-              href={stat.href}
-              className="group flex min-w-0 flex-col gap-4 border border-border bg-background p-4 hover:bg-foreground/[0.02] sm:gap-5 sm:p-5"
-            >
-              <div className="flex min-w-0 items-center justify-between gap-1.5">
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <Icon
-                    className="size-3.5 shrink-0 text-neutral-11"
-                    strokeWidth={1.5}
-                    aria-hidden
-                  />
-                  <span className="text-[11px] font-semibold uppercase leading-none tracking-[0.06em] text-neutral-11">
-                    {stat.label}
-                  </span>
-                </span>
-                <ArrowUpRight
-                  className="size-3 shrink-0 text-neutral-11 group-hover:text-foreground"
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
-              </div>
-              <p
-                className="text-[1.5rem] font-medium leading-none tabular-nums text-foreground sm:text-[1.75rem]"
-                style={{ fontFamily: 'var(--font-family-heading)' }}
-              >
-                {loading ? (
-                  <span className="inline-block h-8 w-12 bg-muted" />
-                ) : stat.value == null ? (
-                  '—'
-                ) : (
-                  format.number(stat.value)
-                )}
-              </p>
-              <p className="text-1 text-neutral-11">{stat.sub}</p>
-            </Link>
-          );
-        })}
+        {stats.map((stat) => (
+          <OverviewMissionStatCard
+            key={stat.key}
+            href={stat.href}
+            icon={stat.icon}
+            label={stat.label}
+            amount={
+              loading ? (
+                <span className="inline-block h-8 w-12 bg-muted" />
+              ) : stat.value == null ? (
+                '—'
+              ) : (
+                format.number(stat.value)
+              )
+            }
+          />
+        ))}
       </div>
     </div>
   );
