@@ -23,9 +23,17 @@ import {
 import { cn } from '@hypha-platform/ui-utils';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { OptimizedAvatarImage } from '../optimized-avatar-image';
-import { skipNextSignalArrivalOpen } from '../signal-page-slug';
+import {
+  signalPageSlugFromPath,
+  skipNextSignalArrivalOpen,
+} from '../signal-page-slug';
+
+function isSamePage(pathname: string | null, href: string): boolean {
+  const slug = signalPageSlugFromPath(href.split(/[?#]/)[0]);
+  return !!slug && signalPageSlugFromPath(pathname) === slug;
+}
 
 type RoomChoiceIcon = ComponentType<{
   className?: string;
@@ -137,6 +145,7 @@ export function HumanChatPanelHeader({
 }: HumanChatPanelHeaderProps) {
   const { setOpen, setOpenMobile, isMobile } = useSidebar();
   const router = useRouter();
+  const pathname = usePathname();
   const t = useTranslations('HumanChatPanel');
 
   const ChannelGlyph = channelIcon ?? (iconTitle ? Globe2 : undefined);
@@ -293,7 +302,10 @@ export function HumanChatPanelHeader({
                       // always shows the item.
                       onClick={() => {
                         if (!isMobile) return;
-                        skipNextSignalArrivalOpen(titleLink.href);
+                        // Already on that page: nothing will arrive, so leave no note.
+                        if (!isSamePage(pathname, titleLink.href)) {
+                          skipNextSignalArrivalOpen(titleLink.href);
+                        }
                         // The sheet shows while either flag is set.
                         setOpen(false);
                         setOpenMobile(false);

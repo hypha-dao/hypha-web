@@ -43,7 +43,7 @@ export function openSignalThreadSlug(thread: {
  * signal page would reopen the discussion on arrival and cover the item again,
  * so the tap leaves a short-lived note that the next arrival skips opening.
  */
-const SKIP_ARRIVAL_MS = 5000;
+const SKIP_ARRIVAL_MS = 30000;
 let skipArrival: { slug: string; at: number } | null = null;
 
 export function skipNextSignalArrivalOpen(href: string | null | undefined) {

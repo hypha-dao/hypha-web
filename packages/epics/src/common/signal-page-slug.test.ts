@@ -78,9 +78,9 @@ describe('skip arrival open after a logo tap', () => {
     expect(consumeSkipSignalArrivalOpen('a')).toBe(true);
     expect(consumeSkipSignalArrivalOpen('a')).toBe(false);
   });
-  it('expires after five seconds', () => {
+  it('expires after thirty seconds', () => {
     skipNextSignalArrivalOpen('/en/dho/s/coherence/signal/a');
-    vi.setSystemTime(new Date('2026-12-11T12:00:06Z'));
+    vi.setSystemTime(new Date('2026-12-11T12:00:31Z'));
     expect(consumeSkipSignalArrivalOpen('a')).toBe(false);
   });
   it('ignores non-signal links', () => {
