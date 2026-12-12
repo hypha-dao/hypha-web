@@ -97,7 +97,7 @@ export type SpaceOverviewLayoutInput = {
    * Overview sections that render as tiles in the right panel (desktop) /
    * below the main column (mobile). An explicit empty array = no right panel.
    * Missing / empty `overview` uses existing-space defaults (needs, activity,
-   * calendar). New spaces write a leaner rail via
+   * calendar). New spaces write upcoming-calls + liquid-treasury via
    * {@link defaultNewSpaceOverviewLayout}. Membership only — tile order
    * follows `order` among these keys. Keys must also be visible (not in
    * `hidden`) to appear.
@@ -232,21 +232,20 @@ export const DEFAULT_OVERVIEW_HIDDEN_MOBILE_SECTIONS = [
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
 /**
- * Lean overview written when a space is first created (Visibility sheet).
+ * Overview written when a space is first created.
  *
- * Main (web): people, around, ask.
- * Right panel (web): needs you, last activity, governance, treasury.
- * Mobile: only people/around/ask — rail tiles hide via
- * {@link NEW_SPACE_OVERVIEW_HIDDEN_MOBILE_SECTIONS}.
+ * Only the five widgets added with this overview pass. Legacy tiles
+ * (people, around, ask, needs, signals, quarter, activity, calendar,
+ * governance, ecosystem, treasury, token-holdings) stay off until an
+ * admin turns them on. Rail: upcoming calls + liquid treasury. Main:
+ * mission, quests, top signals. Mobile shows the same five.
  */
 export const NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS = [
-  'people',
-  'around',
-  'ask',
-  'needs',
-  'activity',
-  'governance',
-  'treasury',
+  'mission',
+  'upcoming-calls',
+  'quests',
+  'top-signals',
+  'liquid-treasury',
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
 export const NEW_SPACE_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[] =
@@ -256,19 +255,13 @@ export const NEW_SPACE_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKe
   );
 
 export const NEW_SPACE_OVERVIEW_RAIL_SECTIONS = [
-  'needs',
-  'activity',
-  'governance',
-  'treasury',
+  'upcoming-calls',
+  'liquid-treasury',
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
-/** Overview sections shown on web for new spaces but omitted below `xl`. */
-export const NEW_SPACE_OVERVIEW_HIDDEN_MOBILE_SECTIONS = [
-  'needs',
-  'activity',
-  'governance',
-  'treasury',
-] as const satisfies readonly SpaceOverviewSectionKey[];
+/** New-space overview shows the five widgets on mobile as well as web. */
+export const NEW_SPACE_OVERVIEW_HIDDEN_MOBILE_SECTIONS: readonly SpaceOverviewSectionKey[] =
+  [];
 
 /**
  * Screens added after many spaces already had a saved layout. They stay off
@@ -287,8 +280,9 @@ export const EXISTING_SPACE_OPT_IN_SCREENS = [
  * Saved layouts only stored `hidden` for the original 12 keys. Appending these
  * to `order` would turn them on unless they are treated as hidden until the
  * space lists them in saved `order` and not in `hidden`.
- * Blank / new spaces keep them off via {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS}
- * and {@link NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS} (unchanged).
+ * Blank / unconfigured spaces keep them off via
+ * {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS}. Newly created spaces write
+ * {@link NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS} instead (the five widgets on).
  */
 export const EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS = [
   'mission',
@@ -550,7 +544,10 @@ export function defaultSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
   };
 }
 
-/** Lean overview for a newly created space. */
+/**
+ * Overview written for a newly created space: the five new widgets only.
+ * Legacy tiles stay in `hidden` until an admin turns them on.
+ */
 export function defaultNewSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
   return {
     order: resolveSpaceOverviewOrder(null),

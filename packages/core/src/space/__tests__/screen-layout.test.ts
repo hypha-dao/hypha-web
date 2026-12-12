@@ -5,6 +5,7 @@ import {
   DEFAULT_SPACE_SCREEN_ORDER,
   defaultNewSpaceScreenLayout,
   EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS,
+  NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS,
   moveVisibleOverviewSection,
   moveVisibleSpaceScreen,
   normalizeSpaceOverviewLayout,
@@ -183,7 +184,7 @@ describe('normalizeSpaceScreenLayout', () => {
     ).toEqual([]);
   });
 
-  it('starts a new space with the Visibility-sheet screen + lean overview defaults', () => {
+  it('starts a new space with only the five new overview widgets', () => {
     const layout = defaultNewSpaceScreenLayout();
     expect(layout.showBanner).toBe(true);
     expect(layout.showBannerMobile).toBe(false);
@@ -195,43 +196,42 @@ describe('normalizeSpaceScreenLayout', () => {
       'memory',
     ]);
     expect(layout.hiddenMobile).toEqual(['context']);
+    expect(NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS).toEqual([
+      'mission',
+      'upcoming-calls',
+      'quests',
+      'top-signals',
+      'liquid-treasury',
+    ]);
+    expect(visibleOverviewSections(layout)).toEqual([
+      ...NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS,
+    ]);
+    for (const key of DEFAULT_OVERVIEW_VISIBLE_SECTIONS) {
+      expect(visibleOverviewSections(layout)).not.toContain(key);
+    }
     expect(layout.overview.hidden).toEqual([
-      'signals',
-      'quarter',
-      'calendar',
-      'ecosystem',
-      'token-holdings',
-      ...EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS,
+      ...DEFAULT_OVERVIEW_VISIBLE_SECTIONS,
     ]);
-    expect(layout.overview.rail).toEqual([
-      'needs',
-      'activity',
-      'governance',
-      'treasury',
-    ]);
-    expect(layout.overview.hiddenMobile).toEqual([
-      'needs',
-      'activity',
-      'governance',
-      'treasury',
-    ]);
+    expect(layout.overview.rail).toEqual(['upcoming-calls', 'liquid-treasury']);
+    expect(layout.overview.hiddenMobile).toEqual([]);
     expect(visibleOverviewMainSections(layout)).toEqual([
-      'people',
-      'around',
-      'ask',
+      'mission',
+      'quests',
+      'top-signals',
     ]);
     expect(visibleOverviewRailSections(layout)).toEqual([
-      'needs',
-      'activity',
-      'governance',
-      'treasury',
+      'upcoming-calls',
+      'liquid-treasury',
     ]);
     expect(visibleOverviewMainSections(layout, { mobile: true })).toEqual([
-      'people',
-      'around',
-      'ask',
+      'mission',
+      'quests',
+      'top-signals',
     ]);
-    expect(visibleOverviewRailSections(layout, { mobile: true })).toEqual([]);
+    expect(visibleOverviewRailSections(layout, { mobile: true })).toEqual([
+      'upcoming-calls',
+      'liquid-treasury',
+    ]);
   });
 
   it('gives blank and unconfigured spaces the Visibility-sheet overview defaults', () => {
@@ -764,13 +764,21 @@ describe('existing-space overview opt-in', () => {
     ).not.toContain('quests');
   });
 
-  it('keeps the five new widgets off for blank and new spaces', () => {
+  it('keeps the five new widgets off for blank and unconfigured spaces', () => {
     for (const key of EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS) {
       expect(visibleOverviewSections(undefined)).not.toContain(key);
       expect(visibleOverviewSections({})).not.toContain(key);
-      expect(
-        visibleOverviewSections(defaultNewSpaceScreenLayout()),
-      ).not.toContain(key);
     }
+  });
+
+  it('enables only the five new widgets on a newly created space', () => {
+    const visible = visibleOverviewSections(defaultNewSpaceScreenLayout());
+    expect(visible).toEqual([...NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS]);
+    expect(visible).toHaveLength(5);
+    expect(
+      visible.some((key) =>
+        (DEFAULT_OVERVIEW_VISIBLE_SECTIONS as readonly string[]).includes(key),
+      ),
+    ).toBe(false);
   });
 });
