@@ -143,7 +143,7 @@ describe('createBridgeKycProvider', () => {
     expect(result.providerCustomerId).toBeNull();
   });
 
-  it('rewrites tos_link redirect_uri to kyc_link after Bridge create', async () => {
+  it('returns the Bridge links as received (no rewriting)', async () => {
     bridgeCreateKycLink.mockResolvedValueOnce({
       id: 'kyc_link_1',
       customer_id: 'cust_1',
@@ -165,10 +165,8 @@ describe('createBridgeKycProvider', () => {
       redirectUri: 'https://app.hypha.earth/en/dho/acme/banking',
     });
 
-    expect(result.kycLink).toContain('https://bridge.example/kyc');
-    expect(result.tosLink).not.toBeNull();
-    expect(new URL(result.tosLink!).searchParams.get('redirect_uri')).toBe(
-      result.kycLink,
+    expect(result.tosLink).toBe(
+      'https://bridge.example/tos?redirect_uri=https%3A%2F%2Fapp.hypha.earth%2Freturn',
     );
   });
 

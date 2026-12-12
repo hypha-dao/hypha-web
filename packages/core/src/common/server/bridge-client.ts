@@ -91,6 +91,8 @@ export type BridgeGetCustomerResponse = {
   id: string;
   type: 'individual' | 'business';
   status?: string;
+  /** Replaces `tos_status` of the old kyc_link record. */
+  has_accepted_terms_of_service?: boolean;
   email?: string;
   physical_address?: BridgeCustomerAddress | null;
   residential_address?: BridgeCustomerAddress | null;
@@ -188,6 +190,11 @@ export type BridgeGetCustomerKycLinkOptions = {
    * The returned `url` is an empty string when nothing is outstanding.
    */
   dedicated?: boolean;
+  /**
+   * Where Bridge sends the customer after the form. Bridge keeps the FIRST value it receives for a
+   * customer and ignores later ones, so send it on every request.
+   */
+  redirectUri?: string;
 };
 
 export function buildCustomerKycLinkQuery(
@@ -204,59 +211,35 @@ export function buildCustomerKycLinkQuery(
   if (options.dedicated) {
     params.set('dedicated', 'true');
   }
+  if (options.redirectUri) {
+    params.set('redirect_uri', options.redirectUri);
+  }
 
   const query = params.toString();
   return query ? `?${query}` : '';
 }
 
-/**
- * GET /customers/{id}/kyc_link returns a full KYC link object on initial onboarding,
- * but additional endorsements often return only `{ url }`.
- */
-export function normalizeBridgeCustomerKycLinkResponse(
-  parsed: unknown,
-  fallback: { customerId: string; existingKycLinkId: string },
-): BridgeCreateKycLinkResponse {
-  if (isBridgeKycLinkRecord(parsed)) {
-    return parsed;
-  }
+/** Hosted link returned by GET /customers/{id}/kyc_link and /tos_acceptance_link. Use exactly as returned. */
+export type BridgeHostedLink = { url: string };
 
+/**
+ * GET /customers/{id}/kyc_link answers `{ url }`. Older records also carried the link as
+ * `kyc_link`; an empty string is kept only when that is all Bridge sent (with `dedicated=true`
+ * it means nothing is outstanding).
+ */
+export function readBridgeHostedLink(parsed: unknown): BridgeHostedLink {
   if (typeof parsed === 'object' && parsed !== null) {
     const record = parsed as Record<string, unknown>;
-    // Prefer a non-empty link. An empty string is kept only when that is all Bridge sent:
-    // with `dedicated=true` it means nothing is outstanding.
     const candidates = [record.url, record.kyc_link].filter(
       (value): value is string => typeof value === 'string',
     );
-    const link =
-      candidates.find((value) => value.length > 0) ??
-      (candidates.length > 0 ? '' : null);
-
-    if (link !== null) {
-      return {
-        id:
-          typeof record.id === 'string' &&
-          record.id.length > 0 &&
-          record.id !== fallback.customerId
-            ? record.id
-            : fallback.existingKycLinkId,
-        customer_id:
-          typeof record.customer_id === 'string'
-            ? record.customer_id
-            : fallback.customerId,
-        kyc_link: link,
-        kyc_status:
-          typeof record.kyc_status === 'string'
-            ? record.kyc_status
-            : 'not_started',
-        tos_status:
-          typeof record.tos_status === 'string' ? record.tos_status : null,
-      };
+    if (candidates.length > 0) {
+      return { url: candidates.find((value) => value.length > 0) ?? '' };
     }
   }
 
   throw new Error(
-    'Bridge API returned an unexpected customer KYC link response shape',
+    'Bridge API returned an unexpected hosted link response shape',
   );
 }
 
@@ -489,8 +472,7 @@ export async function bridgeCreateKycLink(
 export async function bridgeGetCustomerKycLink(
   customerId: string,
   options?: BridgeGetCustomerKycLinkOptions,
-  fallback?: { existingKycLinkId: string },
-): Promise<BridgeCreateKycLinkResponse> {
+): Promise<BridgeHostedLink> {
   const parsed = await bridgeRequest(
     `/v0/customers/${encodeURIComponent(
       customerId,
@@ -498,17 +480,43 @@ export async function bridgeGetCustomerKycLink(
     { method: 'GET' },
   );
 
-  const link = normalizeBridgeCustomerKycLinkResponse(parsed, {
-    customerId,
-    existingKycLinkId: fallback?.existingKycLinkId ?? customerId,
-  });
+  const link = readBridgeHostedLink(parsed);
 
   // Only a dedicated link may be empty (nothing outstanding). Anywhere else it is an error.
-  if (!link.kyc_link && !options?.dedicated) {
+  if (!link.url && !options?.dedicated) {
     throw new Error('Bridge API returned an empty customer KYC link');
   }
 
   return link;
+}
+
+/**
+ * GET /customers/{id}/tos_acceptance_link — for a customer that has not accepted the terms yet.
+ * `redirect_uri` is appended to the returned URL (same mechanism as POST /customers/tos_links).
+ */
+export async function bridgeGetCustomerTosAcceptanceLink(
+  customerId: string,
+  options?: { redirectUri?: string },
+): Promise<BridgeHostedLink> {
+  const parsed = await bridgeRequest(
+    `/v0/customers/${encodeURIComponent(customerId)}/tos_acceptance_link`,
+    { method: 'GET' },
+  );
+  const link = readBridgeHostedLink(parsed);
+  if (!link.url) {
+    throw new Error('Bridge API returned an empty terms of service link');
+  }
+  return { url: appendRedirectUri(link.url, options?.redirectUri) };
+}
+
+/** Adds `redirect_uri` to a Bridge hosted link without touching its other parameters. */
+export function appendRedirectUri(url: string, redirectUri?: string): string {
+  if (!redirectUri) {
+    return url;
+  }
+  const next = new URL(url);
+  next.searchParams.set('redirect_uri', redirectUri);
+  return next.toString();
 }
 
 export async function bridgeGetCustomer(

@@ -5,8 +5,9 @@ vi.mock('server-only', () => ({}));
 import {
   bridgeCreateKycLink,
   bridgeGetCustomerKycLink,
+  bridgeGetCustomerTosAcceptanceLink,
   buildCustomerKycLinkQuery,
-  normalizeBridgeCustomerKycLinkResponse,
+  readBridgeHostedLink,
 } from '../bridge-client';
 
 const fetchMock = vi.fn();
@@ -52,21 +53,6 @@ describe('bridgeCreateKycLink', () => {
     );
 
     expect(result).toEqual(existing);
-  });
-
-  it('normalizes endorsement KYC link responses with only url', () => {
-    const normalized = normalizeBridgeCustomerKycLinkResponse(
-      {
-        url: 'https://bridge.withpersona.com/verify?reference-id=abc',
-      },
-      { customerId: 'cust_1', existingKycLinkId: 'link_1' },
-    );
-
-    expect(normalized.kyc_link).toBe(
-      'https://bridge.withpersona.com/verify?reference-id=abc',
-    );
-    expect(normalized.id).toBe('link_1');
-    expect(normalized.customer_id).toBe('cust_1');
   });
 
   it('still throws on 400 without existing_kyc_link', async () => {
@@ -138,7 +124,7 @@ describe('bridgeGetCustomerKycLink — dedicated links', () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain(
       '/v0/customers/cust_1/kyc_link?endorsement=base&dedicated=true',
     );
-    expect(link.kyc_link).toBe(url);
+    expect(link.url).toBe(url);
   });
 
   it('rejects an empty url when the link is not dedicated', async () => {
@@ -153,19 +139,67 @@ describe('bridgeGetCustomerKycLink — dedicated links', () => {
     ).rejects.toThrow(/empty customer KYC link/);
   });
 
-  it('prefers a non-empty kyc_link over an empty url', () => {
-    const normalized = normalizeBridgeCustomerKycLinkResponse(
-      { url: '', kyc_link: 'https://bridge.example/verify?a=1' },
-      { customerId: 'cust_1', existingKycLinkId: 'link_1' },
+  it('sends redirect_uri on the request', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ url: 'https://bridge.example/l/1' }),
+    });
+    await bridgeGetCustomerKycLink('cust_1', {
+      endorsement: 'base',
+      redirectUri: 'https://app.example/en/dho/a/treasury?tab=x&banking=return',
+    });
+    const requested = String(fetchMock.mock.calls[0][0]);
+    const params = new URL(requested).searchParams;
+    expect(params.get('redirect_uri')).toBe(
+      'https://app.example/en/dho/a/treasury?tab=x&banking=return',
     );
-    expect(normalized.kyc_link).toBe('https://bridge.example/verify?a=1');
+  });
+
+  it('prefers a non-empty kyc_link over an empty url', () => {
+    expect(
+      readBridgeHostedLink({
+        url: '',
+        kyc_link: 'https://bridge.example/v?a=1',
+      }).url,
+    ).toBe('https://bridge.example/v?a=1');
   });
 
   it('keeps an empty url (nothing outstanding) instead of throwing', () => {
-    const normalized = normalizeBridgeCustomerKycLinkResponse(
-      { url: '' },
-      { customerId: 'cust_1', existingKycLinkId: 'link_1' },
+    expect(readBridgeHostedLink({ url: '' }).url).toBe('');
+  });
+
+  it('rejects a response with no link at all', () => {
+    expect(() => readBridgeHostedLink({ nope: true })).toThrow(/unexpected/);
+  });
+});
+
+describe('bridgeGetCustomerTosAcceptanceLink', () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    process.env.BRIDGE_API_KEY = 'test-key';
+    process.env.BRIDGE_API_BASE_URL = 'https://api.sandbox.bridge.xyz';
+  });
+
+  it('requests the link by customer id and adds redirect_uri', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          url: 'https://dashboard.bridge.xyz/accept-terms?session=s1',
+        }),
+    });
+    const link = await bridgeGetCustomerTosAcceptanceLink('cust_1', {
+      redirectUri: 'https://app.example/back',
+    });
+    expect(String(fetchMock.mock.calls[0][0])).toContain(
+      '/v0/customers/cust_1/tos_acceptance_link',
     );
-    expect(normalized.kyc_link).toBe('');
+    const url = new URL(link.url);
+    expect(url.searchParams.get('session')).toBe('s1');
+    expect(url.searchParams.get('redirect_uri')).toBe(
+      'https://app.example/back',
+    );
   });
 });

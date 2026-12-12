@@ -51,3 +51,5 @@ export type {
   CreateLiquidationAddressResult,
 } from './providers/types';
 export { getBankKycProvider } from './providers';
+export * from './request-space-bank-verification-link';
+export * from './request-personal-bank-verification-link';

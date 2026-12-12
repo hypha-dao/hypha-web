@@ -2,10 +2,8 @@ import 'server-only';
 
 import {
   bridgeGetCustomer,
-  bridgeGetKycLink,
   bridgeListLiquidationAddresses,
   bridgeListVirtualAccounts,
-  type BridgeCreateKycLinkResponse,
   type BridgeGetCustomerResponse,
 } from '../../../../common/server/bridge-client';
 import type { BankCustomer } from '@hypha-platform/storage-postgres';
@@ -25,11 +23,11 @@ import {
   parseBridgeEndorsementRejections,
 } from '../../bridge-customer-endorsements';
 import {
-  fetchBridgeKycLinkLive,
+  fetchBridgeCustomerSnapshot,
+  isBridgeKycComplete,
+  isBridgeKycProcedureNotActionable,
   isBridgeKycProcedureSubmitted,
-  isBridgeTosProcedureSubmitted,
-} from '../../fetch-bridge-kyc-link-live';
-import { mapBridgeKycLinkUrls } from './kyc-link-urls';
+} from '../../fetch-bridge-customer-snapshot';
 import type {
   BankRailOperationalStatus,
   BankRailPublicStatus,
@@ -47,8 +45,7 @@ const PENDING_BRIDGE_ENDORSEMENT_STATUSES = new Set([
 ]);
 
 export type BankingProviderState = {
-  kycLink: BridgeCreateKycLinkResponse;
-  customer: BridgeGetCustomerResponse | null;
+  customer: BridgeGetCustomerResponse;
   virtualAccountKeys: Set<string>;
   /** Provisioned `${currency}:${destinationCurrency}` pairs — dedup key for account creation. */
   virtualAccountPairs: Set<string>;
@@ -78,28 +75,22 @@ export function laPairKey(
 export async function loadBankingProviderState(
   customer: BankCustomer,
 ): Promise<BankingProviderState> {
-  if (!customer.providerKycLinkId) {
-    // Should not happen: callers only reach here for a customer with a confirmed Bridge link
-    // (#2288 — a pending-email-confirmation row is handled upstream, before this is called).
+  const customerId = customer.providerCustomerId;
+  if (!customerId) {
+    // Should not happen: callers only reach here for a row whose Bridge customer exists
+    // (#2288 — a pending-confirmation row is handled upstream, before this is called).
     throw new BankOnboardingError(
-      'Bank customer has no Bridge KYC link yet.',
+      'Bank customer has no Bridge customer yet.',
       422,
     );
   }
 
-  const kycLink = await bridgeGetKycLink(customer.providerKycLinkId);
-
-  let bridgeCustomer: BridgeGetCustomerResponse | null = null;
-  const customerId = customer.providerCustomerId ?? kycLink.customer_id ?? null;
-
-  if (customerId) {
-    bridgeCustomer = await bridgeGetCustomer(customerId);
-  }
+  const bridgeCustomer = await bridgeGetCustomer(customerId);
 
   const virtualAccountKeys = new Set<string>();
   const virtualAccountPairs = new Set<string>();
   const liquidationAddressPairs = new Set<string>();
-  if (customerId) {
+  {
     const listed = await bridgeListVirtualAccounts(customerId, { limit: 100 });
     for (const account of listed.data) {
       const currency =
@@ -140,7 +131,6 @@ export async function loadBankingProviderState(
   }
 
   return {
-    kycLink,
     customer: bridgeCustomer,
     virtualAccountKeys,
     virtualAccountPairs,
@@ -148,64 +138,53 @@ export async function loadBankingProviderState(
   };
 }
 
-function buildProcedureRequirement(input: {
-  key: string;
-  registered: string | null;
-  live: string | null | undefined;
-  url: string | null;
-  isComplete: (status: string | null | undefined) => boolean;
-}): BankValidationRequirement {
-  const status = input.live ?? input.registered;
-  const isComplete =
-    input.key === 'kyc'
-      ? input.registered === 'approved' || input.live === 'approved'
-      : input.isComplete(status);
-
-  const linkDisabled =
-    isComplete ||
-    (input.key === 'kyc'
-      ? isBridgeKycProcedureSubmitted(input.live) ||
-        isBridgeKycProcedureSubmitted(input.registered)
-      : isBridgeTosProcedureSubmitted(input.live) ||
-        isBridgeTosProcedureSubmitted(input.registered));
-
-  return {
-    key: input.key,
-    status,
-    isComplete,
-    action:
-      input.url && !linkDisabled ? { type: 'link', url: input.url } : undefined,
-    linkDisabled,
-  };
+/** Public KYC status keeps the vocabulary the UI already speaks: Bridge `active` is shown as `approved`. */
+function toPublicKycStatus(status: string | null | undefined): string | null {
+  if (!status) {
+    return null;
+  }
+  return isBridgeKycComplete(status) ? 'approved' : status;
 }
 
+/**
+ * Terms and verification state from the Bridge customer. No link is carried: the action asks the
+ * client to request a fresh hosted link on click (links are single use and never stored).
+ */
 export function buildCustomerValidations(
-  kycLink: BridgeCreateKycLinkResponse,
+  customer: Pick<
+    BridgeGetCustomerResponse,
+    'status' | 'has_accepted_terms_of_service'
+  >,
 ): {
   tos: BankValidationRequirement;
   kyc: BankValidationRequirement;
-  kycLink: string;
-  tosLink: string | null;
 } {
-  const { kycLink: kycUrl, tosLink } = mapBridgeKycLinkUrls(kycLink);
+  const tosAccepted = customer.has_accepted_terms_of_service === true;
+  const kycComplete = isBridgeKycComplete(customer.status);
+
+  // The verification form needs the terms first (only reachable for rows created before terms
+  // came first); a customer Bridge will not take further is not offered a form either.
+  const kycLinkDisabled =
+    kycComplete ||
+    isBridgeKycProcedureSubmitted(customer.status) ||
+    isBridgeKycProcedureNotActionable(customer.status) ||
+    !tosAccepted;
 
   return {
-    kycLink: kycUrl,
-    tosLink,
-    tos: buildProcedureRequirement({
+    tos: {
       key: 'tos',
-      registered: kycLink.tos_status ?? null,
-      live: kycLink.tos_status ?? null,
-      url: tosLink,
-      isComplete: isBridgeTosProcedureSubmitted,
-    }),
-    kyc: buildProcedureRequirement({
+      status: tosAccepted ? 'approved' : 'pending',
+      isComplete: tosAccepted,
+      action: tosAccepted ? undefined : { type: 'request', kind: 'tos' },
+      linkDisabled: tosAccepted,
+    },
+    kyc: {
       key: 'kyc',
-      registered: kycLink.kyc_status,
-      live: kycLink.kyc_status,
-      url: kycUrl,
-      isComplete: (s) => s === 'approved',
-    }),
+      status: toPublicKycStatus(customer.status),
+      isComplete: kycComplete,
+      action: kycLinkDisabled ? undefined : { type: 'request', kind: 'kyc' },
+      linkDisabled: kycLinkDisabled,
+    },
   };
 }
 
@@ -244,14 +223,14 @@ export function buildRailStatuses(input: {
   customer: BankCustomer;
   state: BankingProviderState;
 }): BankRailPublicStatus[] {
-  const endorsementMap = input.state.customer
-    ? parseBridgeCustomerEndorsements(input.state.customer.endorsements)
-    : new Map<string, string>();
-  const rejectedEndorsements = input.state.customer
-    ? parseBridgeEndorsementRejections(input.state.customer.endorsements)
-    : new Set<string>();
+  const endorsementMap = parseBridgeCustomerEndorsements(
+    input.state.customer.endorsements,
+  );
+  const rejectedEndorsements = parseBridgeEndorsementRejections(
+    input.state.customer.endorsements,
+  );
 
-  const validations = buildCustomerValidations(input.state.kycLink);
+  const validations = buildCustomerValidations(input.state.customer);
   const enabledSet = new Set(
     (input.customer.requestedRails ?? []).map((r) => r.toLowerCase()),
   );
@@ -351,6 +330,6 @@ export function buildRailStatuses(input: {
 export async function resolveCustomerApproved(
   customer: BankCustomer,
 ): Promise<boolean> {
-  const live = await fetchBridgeKycLinkLive(customer);
+  const live = await fetchBridgeCustomerSnapshot(customer);
   return Boolean(live?.isKycApproved && live?.isTosApproved);
 }

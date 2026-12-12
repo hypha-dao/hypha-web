@@ -53,6 +53,7 @@ export async function POST(
         authToken,
         endorsement: parsed.data.endorsement,
         purpose: parsed.data.purpose,
+        lang: parsed.data.lang,
       },
       { db },
     );

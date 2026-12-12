@@ -20,7 +20,7 @@ const updateBankCustomer = vi.fn();
 const claimBankCustomerForConfirmation = vi.fn();
 const finalizeClaimedBankCustomer = vi.fn();
 const releaseBankCustomerClaim = vi.fn();
-const bridgeGetKycLink = vi.fn();
+const bridgeGetCustomer = vi.fn();
 const bridgeFindCustomerByEmail = vi.fn();
 
 vi.mock('../queries', () => ({
@@ -49,7 +49,7 @@ vi.mock('../../../common/server/bridge-client', async () => {
   >('../../../common/server/bridge-client');
   return {
     ...actual,
-    bridgeGetKycLink: (...args: unknown[]) => bridgeGetKycLink(...args),
+    bridgeGetCustomer: (...args: unknown[]) => bridgeGetCustomer(...args),
     bridgeFindCustomerByEmail: (...args: unknown[]) =>
       bridgeFindCustomerByEmail(...args),
   };
@@ -179,11 +179,11 @@ describe('requestBankOnboardingWithConfirmation', () => {
       requestedRails: ['eur'],
       jwtNonce: null,
     });
-    bridgeGetKycLink.mockResolvedValue({
-      id: 'link_1',
-      customer_id: 'cust_1',
-      kyc_link: 'https://bridge.example/kyc',
-      kyc_status: 'under_review',
+    bridgeGetCustomer.mockResolvedValue({
+      id: 'cust_1',
+      type: 'business',
+      status: 'under_review',
+      has_accepted_terms_of_service: true,
     });
 
     const result = await requestBankOnboardingWithConfirmation(
@@ -556,7 +556,7 @@ describe('confirmBankEmail', () => {
     findBankCustomerByNonce.mockResolvedValue({
       id: 1,
       jwtNonce: nonce,
-      providerKycLinkId: 'already-linked',
+      providerCustomerId: 'already-linked',
     });
 
     const result = await confirmBankEmail(

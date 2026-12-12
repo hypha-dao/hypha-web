@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { useLocale } from 'next-intl';
 import { useAuthentication } from '@hypha-platform/authentication';
 
 import type { BankCustomerPublicStatus, BankKycLinkPurpose } from './types';
@@ -23,6 +24,7 @@ export function useRequestEndorsementKyc({
   basePath,
 }: UseRequestEndorsementKycOptions) {
   const { getAccessToken } = useAuthentication();
+  const lang = useLocale();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -51,7 +53,7 @@ export function useRequestEndorsementKyc({
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ endorsement, purpose }),
+          body: JSON.stringify({ endorsement, purpose, lang }),
         });
 
         if (!res.ok) {
@@ -73,7 +75,7 @@ export function useRequestEndorsementKyc({
         setIsLoading(false);
       }
     },
-    [getAccessToken, spaceSlug, basePath],
+    [getAccessToken, spaceSlug, basePath, lang],
   );
 
   return { requestEndorsementKyc, isLoading, error };

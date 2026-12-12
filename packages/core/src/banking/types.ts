@@ -17,9 +17,25 @@ export type BankPendingRequirements = {
 
 export type BankEntityType = 'business' | 'individual';
 
+/** Which hosted Bridge step a request-on-click action opens. */
+export const BANK_VERIFICATION_LINK_KINDS = ['tos', 'kyc'] as const;
+export type BankVerificationLinkKind =
+  (typeof BANK_VERIFICATION_LINK_KINDS)[number];
+
+/**
+ * The client asks for a fresh Bridge link on click (`POST .../banking/verification-link`). Links
+ * are single use, so none is carried in the status.
+ */
 export type BankValidationAction = {
-  type: 'link';
-  url: string;
+  type: 'request';
+  kind: BankVerificationLinkKind;
+};
+
+export type RequestVerificationLinkInput = {
+  authToken: string;
+  kind: BankVerificationLinkKind;
+  /** Locale segment of the page the contact returns to. Defaults to `en`. */
+  lang?: string;
 };
 
 export type BankValidationRequirement = {
@@ -121,6 +137,7 @@ export type RequestPersonalEndorsementKycInput = {
   authToken: string;
   endorsement: string;
   purpose?: BankKycLinkPurpose;
+  lang?: string;
 };
 
 export type BankVirtualAccountPublic = {
@@ -212,6 +229,7 @@ export type RequestEndorsementKycInput = {
   authToken: string;
   endorsement: string;
   purpose?: BankKycLinkPurpose;
+  lang?: string;
 };
 
 export type SyncSpaceBankingFromBridgeResult = {

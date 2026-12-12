@@ -69,7 +69,6 @@ import type {
   RegisterExternalAccountResult,
 } from '../types';
 import { resolveBridgeKycEndorsements } from './endorsements';
-import { mapBridgeKycLinkUrls } from './kyc-link-urls';
 
 function toBridgeCreateKycLinkBody(
   input: CreateKycLinkInput,
@@ -212,16 +211,14 @@ export function createBridgeKycProvider(): BankKycProvider {
       const body = toBridgeCreateKycLinkBody(input);
       const response = await bridgeCreateKycLink(body, input.idempotencyKey);
 
-      const { kycLink, tosLink } = mapBridgeKycLinkUrls(response);
-
       return {
         providerCustomerId: response.customer_id ?? null,
         providerKycLinkId: response.id,
         kycStatus: response.kyc_status,
         isApproved: response.kyc_status === 'approved',
         tosStatus: response.tos_status ?? null,
-        kycLink,
-        tosLink,
+        kycLink: response.kyc_link,
+        tosLink: response.tos_link ?? null,
       };
     },
     async provisionVirtualAccount(

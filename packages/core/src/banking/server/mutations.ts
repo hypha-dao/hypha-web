@@ -67,8 +67,8 @@ export const claimBankCustomerForConfirmation = async (
 
 export type FinalizeClaimedBankCustomerInput = {
   id: number;
-  providerCustomerId: string | null;
-  providerKycLinkId: string;
+  providerCustomerId: string;
+  providerKycLinkId: string | null;
   requestedRails: BankCustomerRequestedRails;
 };
 

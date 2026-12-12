@@ -2,7 +2,6 @@
 
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
 import { Info, Loader2 } from 'lucide-react';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Badge, Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -14,6 +13,7 @@ import {
   type BankingOwnerContext,
 } from '../banking-ui';
 import { useRequestEndorsementKyc } from '../hooks/use-request-endorsement-kyc';
+import { useRequestVerificationLink } from '../hooks/use-request-verification-link';
 import {
   BANK_KYC_STATUSES,
   type BankCustomerPublicStatus,
@@ -22,7 +22,6 @@ import {
   type BankPendingUbo,
   type BankVerificationProcedurePublic,
 } from '../hooks/types';
-import { openBankVerificationFlowLink } from '../open-bank-verification-tos';
 import { openRequestedKycLink } from '../open-requested-kyc-link';
 import { BankingSandboxDemoBar } from './banking-sandbox-demo-bar';
 
@@ -153,7 +152,7 @@ function ProcedureRow({
   tTos: ReturnType<typeof useTranslations<'BankingTab.tosStatus'>>;
   tAdvanced: ReturnType<typeof useTranslations<'BankingTab.advanced'>>;
   ownerContext: BankingOwnerContext;
-  /** When set, the action requests a fresh link on click instead of linking to a stored URL. */
+  /** Requests a fresh Bridge link on click (links are single use and never stored). */
   onRequestLink?: () => void;
   isRequestingLink?: boolean;
   /** Short message under the action (error or "nothing outstanding"). */
@@ -181,13 +180,13 @@ function ProcedureRow({
           {statusLabel}
         </Badge>
       </div>
-      {onRequestLink || procedure.action?.url || procedure.link ? (
+      {onRequestLink ? (
         <div className="mt-3">
           {procedure.linkDisabled ? (
             <p className="text-1 text-muted-foreground">
               {getProcedureLinkHint(kind, procedure, tAdvanced, ownerContext)}
             </p>
-          ) : onRequestLink ? (
+          ) : (
             <Button
               type="button"
               colorVariant="accent"
@@ -197,16 +196,6 @@ function ProcedureRow({
               onClick={onRequestLink}
             >
               {openLinkLabel}
-            </Button>
-          ) : (
-            <Button colorVariant="accent" size="sm" className="w-fit" asChild>
-              <Link
-                href={procedure.action?.url ?? procedure.link ?? '#'}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {openLinkLabel}
-              </Link>
             </Button>
           )}
         </div>
@@ -273,9 +262,28 @@ function EndorsementValidationsList({
 }) {
   const { requestEndorsementKyc, isLoading: isVerifying } =
     useRequestEndorsementKyc({ spaceSlug, basePath });
+  const { requestVerificationLink, isLoading: isOpeningForm } =
+    useRequestVerificationLink({ spaceSlug, basePath });
 
   const verifyInFlight = useRef(false);
   const [verifyFailed, setVerifyFailed] = useState(false);
+
+  const formInFlight = useRef(false);
+  const handleOpenForm = useCallback(async () => {
+    // Synchronous guard: a double click must not open two tabs or fetch two single-use links.
+    if (formInFlight.current) return;
+    formInFlight.current = true;
+    setVerifyFailed(false);
+    try {
+      await openRequestedKycLink(() => requestVerificationLink('kyc'));
+    } catch {
+      setVerifyFailed(true);
+      return;
+    } finally {
+      formInFlight.current = false;
+    }
+    await onRefreshStatus();
+  }, [onRefreshStatus, requestVerificationLink]);
 
   const handleVerify = useCallback(
     async (endorsement: string) => {
@@ -365,20 +373,16 @@ function EndorsementValidationsList({
                     {tOpenAccount('requestRail')}
                   </Button>
                 )
-              ) : entry.validation?.action?.url &&
+              ) : entry.validation?.action?.type === 'request' &&
                 !entry.validation.linkDisabled ? (
                 <Button
+                  type="button"
                   colorVariant="accent"
                   className="h-auto min-h-0 shrink-0 px-2 py-0.5 text-1 leading-tight"
-                  asChild
+                  disabled={isOpeningForm}
+                  onClick={() => void handleOpenForm()}
                 >
-                  <Link
-                    href={entry.validation.action.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t('actions.openVerificationForm')}
-                  </Link>
+                  {t('actions.openVerificationForm')}
                 </Button>
               ) : null}
             </dd>
@@ -465,6 +469,33 @@ function ProviderValidationsSection({
   // An empty url means nothing is outstanding: refresh status instead of opening a tab.
   // `base` is the endorsement Bridge adds to every customer, and SoF shows up on it whenever it
   // is outstanding anywhere (sandbox, 2026-12-08), so it is the one to request.
+  const { requestVerificationLink, isLoading: isRequestingProcedure } =
+    useRequestVerificationLink({ spaceSlug, basePath });
+  const procedureInFlight = useRef(false);
+  // Which procedure's last request failed (a non-dedicated link is never empty: that throws).
+  const [failedProcedure, setFailedProcedure] = useState<'tos' | 'kyc' | null>(
+    null,
+  );
+
+  const handleRequestProcedure = useCallback(
+    async (kind: 'tos' | 'kyc') => {
+      // Synchronous guard: a double click must not open two tabs or fetch two single-use links.
+      if (procedureInFlight.current) return;
+      procedureInFlight.current = true;
+      setFailedProcedure(null);
+      try {
+        await openRequestedKycLink(() => requestVerificationLink(kind));
+      } catch {
+        setFailedProcedure(kind);
+        return;
+      } finally {
+        procedureInFlight.current = false;
+      }
+      await onRefreshStatus();
+    },
+    [onRefreshStatus, requestVerificationLink],
+  );
+
   const sofInFlight = useRef(false);
   const [sofNotice, setSofNotice] = useState<
     'failed' | 'nothing_outstanding' | null
@@ -540,6 +571,20 @@ function ProviderValidationsSection({
               tTos={tTos}
               tAdvanced={tAdvanced}
               ownerContext={ownerContext}
+              onRequestLink={
+                status.procedures.tos.action?.type === 'request'
+                  ? () => void handleRequestProcedure('tos')
+                  : undefined
+              }
+              isRequestingLink={isRequestingProcedure}
+              actionNotice={
+                failedProcedure === 'tos'
+                  ? {
+                      text: tAdvanced('verificationLinkFailed'),
+                      isError: true,
+                    }
+                  : null
+              }
             />
             <ProcedureRow
               kind="kyc"
@@ -550,6 +595,20 @@ function ProviderValidationsSection({
               tTos={tTos}
               tAdvanced={tAdvanced}
               ownerContext={ownerContext}
+              onRequestLink={
+                status.procedures.kyc.action?.type === 'request'
+                  ? () => void handleRequestProcedure('kyc')
+                  : undefined
+              }
+              isRequestingLink={isRequestingProcedure}
+              actionNotice={
+                failedProcedure === 'kyc'
+                  ? {
+                      text: tAdvanced('verificationLinkFailed'),
+                      isError: true,
+                    }
+                  : null
+              }
             />
             {sofProcedure ? (
               <ProcedureRow

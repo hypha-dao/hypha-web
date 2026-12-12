@@ -22,8 +22,14 @@ export async function requestBridgeEndorsementKycLink(
   endorsement: string,
   {
     db,
+    redirectUri,
     purpose = 'endorsement',
-  }: { db: DatabaseInstance; purpose?: BankKycLinkPurpose },
+  }: {
+    db: DatabaseInstance;
+    /** Banking return URL. Bridge keeps the first one per customer, so always send it. */
+    redirectUri: string;
+    purpose?: BankKycLinkPurpose;
+  },
 ): Promise<RequestBridgeEndorsementKycLinkResult> {
   // Throws BankOnboardingError(400) for an endorsement Bridge does not support.
   const [parsedEndorsement] = parseBridgeEndorsements([endorsement]);
@@ -46,38 +52,23 @@ export async function requestBridgeEndorsementKycLink(
   );
 
   try {
-    const kycLink = await bridgeGetCustomerKycLink(
-      providerCustomerId,
-      {
-        endorsement: parsedEndorsement,
-        dedicated: purpose === 'source_of_funds',
-      },
-      { existingKycLinkId: customer.providerKycLinkId ?? providerCustomerId },
-    );
+    const kycLink = await bridgeGetCustomerKycLink(providerCustomerId, {
+      endorsement: parsedEndorsement,
+      dedicated: purpose === 'source_of_funds',
+      redirectUri,
+    });
 
     // Source of funds is not a new rail and the link is never stored: leave the row untouched.
     if (purpose === 'source_of_funds') {
-      return { customer, kycLinkUrl: kycLink.kyc_link };
+      return { customer, kycLinkUrl: kycLink.url };
     }
 
-    const shouldUpdateKycLinkId =
-      kycLink.id !== customer.providerKycLinkId &&
-      kycLink.id !== providerCustomerId;
-
     const updated = await updateBankCustomer(
-      {
-        id: customer.id,
-        providerCustomerId: kycLink.customer_id ?? providerCustomerId,
-        requestedRails,
-        ...(shouldUpdateKycLinkId ? { providerKycLinkId: kycLink.id } : {}),
-      },
+      { id: customer.id, requestedRails },
       { db },
     );
 
-    return {
-      customer: updated,
-      kycLinkUrl: kycLink.kyc_link,
-    };
+    return { customer: updated, kycLinkUrl: kycLink.url };
   } catch (error) {
     const mapped = mapBridgeApiError(error, 'GET /customers/{id}/kyc_link');
     if (mapped) {

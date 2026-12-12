@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseInstance } from '../../common/server/types';
 import {
   bridgeFindCustomerByEmail,
-  bridgeGetKycLink,
+  bridgeGetCustomer,
   type BridgeGetCustomerResponse,
 } from '../../common/server/bridge-client';
 import {
@@ -49,8 +49,8 @@ export type BankOnboardingConfirmationOptions = {
 
 type KycLinkAndValidations = {
   normalizedRails: string[];
-  providerCustomerId: string | null;
-  providerKycLinkId: string;
+  providerCustomerId: string;
+  providerKycLinkId: string | null;
   kycLink: string | null;
   tosLink: string | null;
   procedures: {
@@ -92,21 +92,30 @@ async function buildKycLinkAndValidations(
     redirectUri: input.redirectUri,
   });
 
+  if (!kycLinkResult.providerCustomerId) {
+    // The row is "created" once it has a Bridge customer id. Retrying replays the same
+    // idempotency key, so this does not mint a second record.
+    throw new BankOnboardingError(
+      'Bridge did not return a customer id. Please try again.',
+      502,
+    );
+  }
+
+  // The old create call still answers in kyc_link terms; map them to customer terms.
   const validations = buildCustomerValidations({
-    id: kycLinkResult.providerKycLinkId,
-    kyc_link: kycLinkResult.kycLink,
-    kyc_status: kycLinkResult.kycStatus,
-    tos_status: kycLinkResult.tosStatus,
-    tos_link: kycLinkResult.tosLink,
-    customer_id: kycLinkResult.providerCustomerId,
+    status:
+      kycLinkResult.kycStatus === 'approved'
+        ? 'active'
+        : kycLinkResult.kycStatus,
+    has_accepted_terms_of_service: kycLinkResult.tosStatus === 'approved',
   });
 
   return {
     normalizedRails,
     providerCustomerId: kycLinkResult.providerCustomerId,
     providerKycLinkId: kycLinkResult.providerKycLinkId,
-    kycLink: validations.kycLink,
-    tosLink: validations.tosLink,
+    kycLink: kycLinkResult.kycLink,
+    tosLink: kycLinkResult.tosLink,
     procedures: { tos: validations.tos, kyc: validations.kyc },
   };
 }
@@ -250,16 +259,17 @@ export async function requestBankOnboardingWithConfirmation(
 
   const existing = await findExistingBankCustomerForOwner(ownerRef, { db });
 
-  if (existing?.providerKycLinkId) {
-    const kycLink = await bridgeGetKycLink(existing.providerKycLinkId);
-    const validations = buildCustomerValidations(kycLink);
+  if (existing?.providerCustomerId) {
+    const bridgeCustomer = await bridgeGetCustomer(existing.providerCustomerId);
+    const validations = buildCustomerValidations(bridgeCustomer);
     return {
       kind: 'existing',
       normalizedRails: existing.requestedRails ?? [],
       providerCustomerId: existing.providerCustomerId,
       providerKycLinkId: existing.providerKycLinkId,
-      kycLink: validations.kycLink,
-      tosLink: validations.tosLink,
+      // Links are requested on click, never carried here.
+      kycLink: null,
+      tosLink: null,
       procedures: { tos: validations.tos, kyc: validations.kyc },
     };
   }
@@ -334,7 +344,7 @@ export async function requestBankOnboardingWithConfirmation(
     // momentarily null): set the nonce on the existing pending row (D3) instead of inserting a
     // duplicate (would violate the owner+provider unique index anyway). Keyed on `existing`
     // rather than `existing.jwtNonce` so this still works while a row is claimed — `existing`
-    // only ever reaches this branch unconfirmed (the providerKycLinkId check above already
+    // only ever reaches this branch unconfirmed (the providerCustomerId check above already
     // returned for a linked row).
     //
     // This unconditional write is also what makes resend an *instant* revocation of an in-flight
@@ -401,7 +411,7 @@ export async function confirmBankEmail(
     return { ok: false, reason: 'invalid' };
   }
 
-  if (row.providerKycLinkId) {
+  if (row.providerCustomerId) {
     return { ok: false, reason: 'already_confirmed' };
   }
 

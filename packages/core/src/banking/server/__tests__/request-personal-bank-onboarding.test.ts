@@ -10,7 +10,7 @@ const findPersonById = vi.fn();
 const authorizePersonalBankOnboarding = vi.fn();
 const findBankCustomerByPersonAndProvider = vi.fn();
 const insertBankCustomer = vi.fn();
-const bridgeGetKycLink = vi.fn();
+const bridgeGetCustomer = vi.fn();
 
 vi.mock('../../../people/server/queries', () => ({
   findPersonBySlug: (...args: unknown[]) => findPersonBySlug(...args),
@@ -37,7 +37,7 @@ vi.mock('../../../common/server/bridge-client', async () => {
   >('../../../common/server/bridge-client');
   return {
     ...actual,
-    bridgeGetKycLink: (...args: unknown[]) => bridgeGetKycLink(...args),
+    bridgeGetCustomer: (...args: unknown[]) => bridgeGetCustomer(...args),
   };
 });
 
@@ -144,13 +144,11 @@ describe('requestPersonalBankOnboarding', () => {
       requestedRails: ['eur'],
     };
     findBankCustomerByPersonAndProvider.mockResolvedValue(existingCustomer);
-    bridgeGetKycLink.mockResolvedValue({
-      id: 'link_1',
-      customer_id: 'cust_1',
-      kyc_link: 'https://bridge.example/kyc',
-      tos_link: 'https://bridge.example/tos',
-      kyc_status: 'under_review',
-      tos_status: 'approved',
+    bridgeGetCustomer.mockResolvedValue({
+      id: 'cust_1',
+      type: 'business',
+      status: 'under_review',
+      has_accepted_terms_of_service: true,
     });
 
     const result = await requestPersonalBankOnboarding(
@@ -165,12 +163,12 @@ describe('requestPersonalBankOnboarding', () => {
     expect(result.created).toBe(false);
     expect(mockProvider.createKycLink).not.toHaveBeenCalled();
     expect(insertBankCustomer).not.toHaveBeenCalled();
-    expect(bridgeGetKycLink).toHaveBeenCalledWith('link_1');
-    expect(result.kycLink).toBe('https://bridge.example/kyc');
-    // buildCustomerValidations rewrites tos_link's redirect_uri to point at the kyc_link.
-    expect(result.tosLink).toBe(
-      'https://bridge.example/tos?redirect_uri=https%3A%2F%2Fbridge.example%2Fkyc',
-    );
+    expect(bridgeGetCustomer).toHaveBeenCalledWith('cust_1');
+    // Links are requested on click, never carried by the onboarding result.
+    expect(result.kycLink).toBeNull();
+    expect(result.tosLink).toBeNull();
+    expect(result.procedures.tos.isComplete).toBe(true);
+    expect(result.procedures.kyc.status).toBe('under_review');
   });
 
   it('creates an individual customer with personId set', async () => {
