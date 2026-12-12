@@ -2135,7 +2135,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Bestätigen Sie Ihre Bridge-Kunden-E-Mail",
-      "description": "Wir haben einen Bestätigungslink an die von Ihnen eingegebene E-Mail-Adresse gesendet. Die Person, die ihn erhält, muss die E-Mail-Adresse bestätigen und die Nutzungsbedingungen von Bridge akzeptieren. Bis dahin kontaktieren wir Bridge nicht. Kehren Sie danach hierher zurück, um fortzufahren.",
+      "description": "Wir haben einen Bestätigungslink an die von Ihnen eingegebene E-Mail-Adresse gesendet. Die Person, die ihn erhält, muss die E-Mail-Adresse bestätigen und die Nutzungsbedingungen von Bridge akzeptieren. Das Bridge-Konto wird erst angelegt, wenn beides erledigt ist. Kehren Sie danach hierher zurück, um fortzufahren.",
       "resendCta": "Bestätigungs-E-Mail erneut senden",
       "resending": "Wird erneut gesendet…"
     }
@@ -6119,6 +6119,8 @@
     "errorTermsTitle": "Die Bedingungen wurden nicht akzeptiert",
     "errorTermsDescription": "Bridge konnte diese Zustimmung nicht verwenden. Bitte akzeptieren Sie die Bedingungen erneut.",
     "errorTermsButton": "Bedingungen erneut akzeptieren",
+    "errorEmailInUseTitle": "Diese E-Mail-Adresse wird bei Bridge bereits verwendet",
+    "errorEmailInUseDescription": "Bridge hat bereits ein Konto mit dieser E-Mail-Adresse, das hier nicht verwendet werden kann (zum Beispiel ein persönliches Konto bei der Einrichtung eines Space). Richten Sie das Banking mit einer anderen E-Mail-Adresse ein.",
     "errorGenericTitle": "Etwas ist schiefgelaufen",
     "errorGenericDescription": "Wir konnten diese E-Mail-Adresse nicht bestätigen. Bitte versuchen Sie es später erneut."
   },
@@ -6691,6 +6693,7 @@
     "bankChangeEmail": "Andere E-Mail verwenden",
     "bankVerifying": "Wir prüfen deine Angaben. Das kann einen Moment dauern.",
     "bankContinueVerification": "Verifizierung fortsetzen",
+    "bankVerificationLinkFailed": "Der Verifizierungsschritt konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.",
     "bankRefresh": "Aktualisieren",
     "bankReady": "Überweise auf diese Angaben. Das Geld kommt in deiner Wallet an.",
     "bankOpen": "Bankkonto eröffnen",

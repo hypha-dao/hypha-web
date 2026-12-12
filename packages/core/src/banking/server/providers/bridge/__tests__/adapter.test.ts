@@ -109,7 +109,29 @@ describe('createBridgeKycProvider', () => {
       expect(body).not.toHaveProperty('business_legal_name');
     });
 
-    it.each(['Jane', 'Maria de la Cruz', 'J D', 'A. B.'])(
+    it('sends Latin-1 accented names as they are', async () => {
+      const provider = createBridgeKycProvider();
+      await provider.createCustomer({
+        entityType: 'individual',
+        legalName: 'José Müller',
+        contactEmail: 'jose@example.com',
+        signedAgreementId: 'agreement-1',
+        idempotencyKey: KEY,
+      });
+      expect(bridgeCreateCustomer.mock.calls[0][0]).toMatchObject({
+        first_name: 'José',
+        last_name: 'Müller',
+      });
+    });
+
+    it.each([
+      'Jane',
+      'Maria de la Cruz',
+      'J D',
+      'A. B.',
+      'Иван Иванов',
+      '王 小明',
+    ])(
       'leaves the name to the Bridge form when %s cannot be split safely',
       async (legalName) => {
         const provider = createBridgeKycProvider();
@@ -163,19 +185,58 @@ describe('createBridgeKycProvider', () => {
       expect(bridgeFindCustomerByEmail).toHaveBeenCalledWith('a@acme.org');
     });
 
-    it('fails when Bridge says the email is used but finds no customer', async () => {
+    it('retries the lookup lowercased before giving up', async () => {
+      bridgeCreateCustomer.mockResolvedValue({ kind: 'duplicate_email' });
+      bridgeFindCustomerByEmail
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'cust_existing', type: 'business' });
+      const provider = createBridgeKycProvider();
+      const result = await provider.createCustomer({
+        entityType: 'business',
+        legalName: 'Acme',
+        contactEmail: ' A@Acme.org ',
+        signedAgreementId: 'agreement-1',
+        idempotencyKey: KEY,
+      });
+      expect(bridgeFindCustomerByEmail.mock.calls).toEqual([
+        ['A@Acme.org'],
+        ['a@acme.org'],
+      ]);
+      expect(result).toEqual({
+        kind: 'linked_existing',
+        providerCustomerId: 'cust_existing',
+      });
+    });
+
+    it('reports the email as in use when Bridge finds no customer for it', async () => {
       bridgeCreateCustomer.mockResolvedValue({ kind: 'duplicate_email' });
       bridgeFindCustomerByEmail.mockResolvedValue(null);
       const provider = createBridgeKycProvider();
-      await expect(
-        provider.createCustomer({
-          entityType: 'business',
-          legalName: 'Acme',
-          contactEmail: 'a@acme.org',
-          signedAgreementId: 'agreement-1',
-          idempotencyKey: KEY,
-        }),
-      ).rejects.toThrow(/no customer was found/);
+      const result = await provider.createCustomer({
+        entityType: 'business',
+        legalName: 'Acme',
+        contactEmail: 'a@acme.org',
+        signedAgreementId: 'agreement-1',
+        idempotencyKey: KEY,
+      });
+      expect(result).toEqual({ kind: 'email_in_use' });
+    });
+
+    it('does not link a customer of the other type', async () => {
+      bridgeCreateCustomer.mockResolvedValue({ kind: 'duplicate_email' });
+      bridgeFindCustomerByEmail.mockResolvedValue({
+        id: 'cust_personal',
+        type: 'individual',
+      });
+      const provider = createBridgeKycProvider();
+      const result = await provider.createCustomer({
+        entityType: 'business',
+        legalName: 'Acme',
+        contactEmail: 'a@acme.org',
+        signedAgreementId: 'agreement-1',
+        idempotencyKey: KEY,
+      });
+      expect(result).toEqual({ kind: 'email_in_use' });
     });
 
     it('reports an unusable agreement id', async () => {

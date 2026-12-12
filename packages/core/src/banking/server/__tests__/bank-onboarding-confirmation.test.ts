@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
+// The registry hands out the test provider, so a customer creation the request path must not
+// make is seen even though no provider is injected.
+vi.mock('../providers', async () => ({
+  ...(await vi.importActual<typeof import('../providers')>('../providers')),
+  getBankKycProvider: () => mockProvider,
+}));
+
 process.env.INTERNAL_JWT_SECRET = 'test-secret-at-least-32-bytes-long!!';
 process.env.NEXT_PUBLIC_APP_URL = 'https://app.example';
 
@@ -546,6 +553,25 @@ describe('completeBankOnboarding', () => {
     );
 
     expect(result).toEqual({ ok: false, reason: 'terms_invalid' });
+    expect(finalizeClaimedBankCustomer).not.toHaveBeenCalled();
+    expect(releaseBankCustomerClaim).toHaveBeenCalledWith(
+      { id: 1, restoreNonce: nonce },
+      expect.anything(),
+    );
+  });
+
+  it('releases the claim and reports the email in use when Bridge has it on an unusable customer', async () => {
+    const { token, nonce } = await pending();
+    createCustomer.mockResolvedValue({ kind: 'email_in_use' });
+
+    const result = await completeBankOnboarding(
+      token,
+      'agreement-1',
+      { db: mockDb },
+      { kycProvider: mockProvider },
+    );
+
+    expect(result).toEqual({ ok: false, reason: 'email_in_use' });
     expect(finalizeClaimedBankCustomer).not.toHaveBeenCalled();
     expect(releaseBankCustomerClaim).toHaveBeenCalledWith(
       { id: 1, restoreNonce: nonce },

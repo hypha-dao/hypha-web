@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
+// The registry hands out the test provider, so a customer creation the request path must not
+// make is seen even though no provider is injected.
+vi.mock('../providers', async () => ({
+  ...(await vi.importActual<typeof import('../providers')>('../providers')),
+  getBankKycProvider: () => mockProvider,
+}));
+
 process.env.INTERNAL_JWT_SECRET = 'test-secret-at-least-32-bytes-long!!';
 
 import { requestSpaceBankOnboarding } from '../request-space-bank-onboarding';

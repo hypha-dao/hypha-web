@@ -2134,7 +2134,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Bevestig het e-mailadres van de Bridge-klant",
-      "description": "We hebben een bevestigingslink gestuurd naar het e-mailadres dat u hebt ingevoerd. De persoon die de link ontvangt, moet het e-mailadres bevestigen en de gebruiksvoorwaarden van Bridge accepteren. Tot dan nemen we geen contact op met Bridge. Kom daarna hier terug om verder te gaan.",
+      "description": "We hebben een bevestigingslink gestuurd naar het e-mailadres dat u hebt ingevoerd. De persoon die de link ontvangt, moet het e-mailadres bevestigen en de gebruiksvoorwaarden van Bridge accepteren. Het Bridge-account wordt pas aangemaakt als beide stappen zijn voltooid. Kom daarna hier terug om verder te gaan.",
       "resendCta": "Bevestigingsmail opnieuw versturen",
       "resending": "Opnieuw verzenden…"
     }
@@ -6125,6 +6125,8 @@
     "errorTermsTitle": "De voorwaarden zijn niet geaccepteerd",
     "errorTermsDescription": "Bridge kon die acceptatie niet gebruiken. Accepteer de voorwaarden opnieuw.",
     "errorTermsButton": "Voorwaarden opnieuw accepteren",
+    "errorEmailInUseTitle": "Dit e-mailadres wordt al gebruikt bij Bridge",
+    "errorEmailInUseDescription": "Bridge heeft al een account met dit e-mailadres dat hier niet kan worden gebruikt (bijvoorbeeld een persoonlijk account bij het instellen van een space). Stel banking in met een ander e-mailadres.",
     "errorGenericTitle": "Er is iets misgegaan",
     "errorGenericDescription": "We konden dit e-mailadres niet bevestigen. Probeer het later opnieuw."
   },
@@ -6697,6 +6699,7 @@
     "bankChangeEmail": "Ander e-mailadres gebruiken",
     "bankVerifying": "We controleren je gegevens. Dit kan even duren.",
     "bankContinueVerification": "Verificatie voortzetten",
+    "bankVerificationLinkFailed": "We konden de verificatiestap niet openen. Probeer het opnieuw.",
     "bankRefresh": "Vernieuwen",
     "bankReady": "Maak over naar deze gegevens. Het geld komt in je wallet.",
     "bankOpen": "Bankrekening openen",

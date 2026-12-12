@@ -316,7 +316,8 @@ export type CompleteBankOnboardingResult =
   | {
       ok: false;
       /** `terms_invalid`: Bridge did not accept the agreement id (used or expired): ask again. */
-      reason: 'expired' | 'invalid' | 'terms_invalid';
+      /** `email_in_use`: Bridge has this email on a customer that cannot be linked to this owner. */
+      reason: 'expired' | 'invalid' | 'terms_invalid' | 'email_in_use';
     };
 
 /**
@@ -382,7 +383,10 @@ export async function completeBankOnboarding(
       endorsements: currenciesToEndorsements(normalizedRails),
     });
 
-    if (customerResult.kind !== 'invalid_agreement') {
+    if (
+      customerResult.kind === 'created' ||
+      customerResult.kind === 'linked_existing'
+    ) {
       finalized = await finalizeClaimedBankCustomer(
         {
           id: claimed.id,
@@ -414,10 +418,22 @@ export async function completeBankOnboarding(
     return { ok: false, reason: 'terms_invalid' };
   }
 
+  if (customerResult.kind === 'email_in_use') {
+    await releaseBankCustomerClaim(
+      { id: claimed.id, restoreNonce: claims.jti },
+      { db },
+    );
+    return { ok: false, reason: 'email_in_use' };
+  }
+
   if (!finalized) {
-    // A resend rotated jwt_nonce while Bridge was being called (D3): the row has already moved on
-    // to a new link. Don't report success for one that's no longer live. The resent link
-    // completes normally, and Bridge's email dedup means it lands on the same customer.
+    // A resend rotated jwt_nonce while Bridge was being called (D3), or another link already
+    // recorded a customer: the row has moved on. Don't report success for a link that's no longer
+    // live. The resent link completes normally, and Bridge's email dedup lands it on the same
+    // customer; log the id in case it needs linking by hand.
+    console.warn(
+      `bank onboarding: Bridge customer ${customerResult.providerCustomerId} created for bank customer row ${claimed.id}, but the row moved on before it was saved`,
+    );
     return { ok: false, reason: 'invalid' };
   }
 

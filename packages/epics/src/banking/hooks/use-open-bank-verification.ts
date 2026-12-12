@@ -8,9 +8,14 @@ import { useRequestVerificationLink } from './use-request-verification-link';
 
 /**
  * "Continue verification": opens whichever hosted step is next, terms before the verification
- * form, requesting the link on click. Returns false when there is nothing to open (or the
- * request failed, which keeps the caller's screen as it was).
+ * form, requesting the link on click. Resolves to `opened`, `nothing_outstanding`, or `failed`
+ * when the link request failed (the popup is closed; the caller shows a retry message).
  */
+export type OpenBankVerificationResult =
+  | 'opened'
+  | 'nothing_outstanding'
+  | 'failed';
+
 export function useOpenBankVerification(options: {
   spaceSlug?: string;
   basePath?: string;
@@ -20,9 +25,9 @@ export function useOpenBankVerification(options: {
   return useCallback(
     async (
       status: BankCustomerPublicStatus | null | undefined,
-    ): Promise<boolean> => {
+    ): Promise<OpenBankVerificationResult> => {
       if (!status || status.approvalRegistered) {
-        return false;
+        return 'nothing_outstanding';
       }
 
       const kind =
@@ -32,16 +37,18 @@ export function useOpenBankVerification(options: {
           ? status.procedures.kyc.action.kind
           : null;
       if (!kind) {
-        return false;
+        return 'nothing_outstanding';
       }
 
       try {
         const result = await openRequestedKycLink(() =>
           requestVerificationLink(kind),
         );
-        return result !== 'nothing_outstanding';
+        return result === 'nothing_outstanding'
+          ? 'nothing_outstanding'
+          : 'opened';
       } catch {
-        return false;
+        return 'failed';
       }
     },
     [requestVerificationLink],

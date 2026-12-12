@@ -72,7 +72,10 @@ import type {
 } from '../types';
 import { resolveBridgeKycEndorsements } from './endorsements';
 
-const NAME_PART = /^\p{L}[\p{L}'’.-]*$/u;
+// Latin-1 letters only: Bridge requires transliterated_first_name / transliterated_last_name for
+// any other script, so such names are left to Bridge's hosted form instead.
+const NAME_PART =
+  /^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF][A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF'.-]*$/;
 
 /**
  * An individual's name is sent only when the legal name is exactly two plain words (first, last).
@@ -256,11 +259,15 @@ export function createBridgeKycProvider(): BankKycProvider {
 
       // The email already belongs to a Bridge customer. Ownership of the email is already proven
       // (the contact clicked the confirmation link), so link that customer instead of failing.
-      const existing = await bridgeFindCustomerByEmail(input.contactEmail);
-      if (!existing) {
-        throw new Error(
-          'Bridge reported the email as already used but no customer was found for it',
-        );
+      // The lookup may match the email exactly as stored, so retry lowercased if needed.
+      const email = input.contactEmail.trim();
+      const lowered = email.toLowerCase();
+      const existing =
+        (await bridgeFindCustomerByEmail(email)) ??
+        (lowered !== email ? await bridgeFindCustomerByEmail(lowered) : null);
+      // A space (business) must never be tied to a person's individual customer, or the reverse.
+      if (!existing || existing.type !== input.entityType) {
+        return { kind: 'email_in_use' };
       }
       return { kind: 'linked_existing', providerCustomerId: existing.id };
     },

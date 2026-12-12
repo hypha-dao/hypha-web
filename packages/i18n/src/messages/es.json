@@ -5301,7 +5301,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Confirme su correo del cliente de Bridge",
-      "description": "Enviamos un enlace de confirmación a la dirección de correo que ingresó. La persona que lo reciba debe confirmar el correo y aceptar los términos de servicio de Bridge. No contactaremos a Bridge hasta entonces. Después, vuelva aquí para continuar.",
+      "description": "Enviamos un enlace de confirmación a la dirección de correo que ingresó. La persona que lo reciba debe confirmar el correo y aceptar los términos de servicio de Bridge. La cuenta de Bridge solo se crea cuando ambos pasos están completos. Después, vuelva aquí para continuar.",
       "resendCta": "Reenviar correo de confirmación",
       "resending": "Reenviando…"
     }
@@ -6133,6 +6133,8 @@
     "errorTermsTitle": "No se aceptaron los términos",
     "errorTermsDescription": "Bridge no pudo usar esa aceptación. Acepta los términos de nuevo.",
     "errorTermsButton": "Aceptar los términos de nuevo",
+    "errorEmailInUseTitle": "Este correo ya se usa en Bridge",
+    "errorEmailInUseDescription": "Bridge ya tiene una cuenta con este correo que no se puede usar aquí (por ejemplo, una cuenta personal al configurar un espacio). Vuelva y configure la banca con otro correo.",
     "errorGenericTitle": "Algo salió mal",
     "errorGenericDescription": "No pudimos confirmar este correo. Inténtelo de nuevo más tarde."
   },
@@ -6705,6 +6707,7 @@
     "bankChangeEmail": "Usar otro correo",
     "bankVerifying": "Estamos comprobando tus datos. Puede tardar un poco.",
     "bankContinueVerification": "Continuar la verificación",
+    "bankVerificationLinkFailed": "No pudimos abrir el paso de verificación. Inténtelo de nuevo.",
     "bankRefresh": "Actualizar",
     "bankReady": "Transfiere a estos datos. El dinero llega a tu cartera.",
     "bankOpen": "Abrir una cuenta bancaria",

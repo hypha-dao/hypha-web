@@ -155,4 +155,44 @@ describe('VerifyBankingPage', () => {
     render(<VerifyBankingPage token="tok" signedAgreementId={null} />);
     await screen.findByText('errorGenericTitle');
   });
+
+  it('shows the expired message when the token expires before the terms link is issued', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        reply({ ok: true, state: 'needs_terms', ownerLabel: 'Acme' }),
+      )
+      .mockResolvedValueOnce(reply({ ok: false, reason: 'expired' }));
+    render(<VerifyBankingPage token="tok" signedAgreementId={null} />);
+    await screen.findByText('errorExpiredTitle');
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('explains when Bridge has the email on an account that cannot be used here', async () => {
+    fetchMock.mockResolvedValueOnce(
+      reply({ ok: false, reason: 'email_in_use' }),
+    );
+    render(<VerifyBankingPage token="tok" signedAgreementId="agreement-1" />);
+    await screen.findByText('errorEmailInUseTitle');
+  });
+
+  it('does not redirect once the contact has left the page', async () => {
+    let resolveTerms: (value: unknown) => void = () => undefined;
+    fetchMock
+      .mockResolvedValueOnce(
+        reply({ ok: true, state: 'needs_terms', ownerLabel: 'Acme' }),
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveTerms = resolve;
+        }),
+      );
+    const { unmount } = render(
+      <VerifyBankingPage token="tok" signedAgreementId={null} />,
+    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    unmount();
+    resolveTerms(reply({ ok: true, url: 'https://bridge.example/tos' }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(assign).not.toHaveBeenCalled();
+  });
 });

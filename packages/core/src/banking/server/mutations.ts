@@ -91,7 +91,14 @@ export const finalizeClaimedBankCustomer = async (
       requestedRails: input.requestedRails,
       updatedAt: new Date(),
     })
-    .where(and(eq(bankCustomers.id, input.id), isNull(bankCustomers.jwtNonce)))
+    .where(
+      and(
+        eq(bankCustomers.id, input.id),
+        isNull(bankCustomers.jwtNonce),
+        // Never overwrite a customer another (newer) link already recorded.
+        isNull(bankCustomers.providerCustomerId),
+      ),
+    )
     .returning();
 
   return row ?? null;
@@ -112,7 +119,14 @@ export const releaseBankCustomerClaim = async (
   await db
     .update(bankCustomers)
     .set({ jwtNonce: restoreNonce, updatedAt: new Date() })
-    .where(and(eq(bankCustomers.id, id), isNull(bankCustomers.jwtNonce)))
+    .where(
+      and(
+        eq(bankCustomers.id, id),
+        isNull(bankCustomers.jwtNonce),
+        // A newer link already completed: don't bring this old one back to life.
+        isNull(bankCustomers.providerCustomerId),
+      ),
+    )
     .execute();
 };
 

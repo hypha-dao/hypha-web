@@ -198,7 +198,16 @@ function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
     useBankCustomerStatus({
       basePath,
     });
-  const openBankVerification = useOpenBankVerification({ basePath });
+  const openVerification = useOpenBankVerification({ basePath });
+  const [verificationFailed, setVerificationFailed] = useState(false);
+  const openBankVerification = async (
+    current: Parameters<typeof openVerification>[0],
+  ) => {
+    setVerificationFailed(false);
+    if ((await openVerification(current)) === 'failed') {
+      setVerificationFailed(true);
+    }
+  };
   const approved = Boolean(status && hasApprovedBankCurrencies(status));
   const {
     accounts,
@@ -326,6 +335,11 @@ function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
         <Button type="button" onClick={() => void openBankVerification(status)}>
           {t('bankContinueVerification')}
         </Button>
+        {verificationFailed ? (
+          <p className="text-1 text-error-11">
+            {t('bankVerificationLinkFailed')}
+          </p>
+        ) : null}
         <Button
           type="button"
           variant="outline"
@@ -411,6 +425,11 @@ function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
       ) : null}
       {createError ? (
         <p className="text-1 text-error-11">{createError}</p>
+      ) : null}
+      {verificationFailed ? (
+        <p className="text-1 text-error-11">
+          {t('bankVerificationLinkFailed')}
+        </p>
       ) : null}
     </div>
   );

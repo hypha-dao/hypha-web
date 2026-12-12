@@ -5284,7 +5284,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Confirmez votre e-mail client Bridge",
-      "description": "Nous avons envoyé un lien de confirmation à l'adresse e-mail que vous avez indiquée. La personne qui le reçoit doit confirmer l'e-mail et accepter les conditions d'utilisation de Bridge. Nous ne contacterons pas Bridge avant. Revenez ensuite ici pour continuer.",
+      "description": "Nous avons envoyé un lien de confirmation à l'adresse e-mail que vous avez indiquée. La personne qui le reçoit doit confirmer l'e-mail et accepter les conditions d'utilisation de Bridge. Le compte Bridge n'est créé qu'une fois ces deux étapes terminées. Revenez ensuite ici pour continuer.",
       "resendCta": "Renvoyer l'e-mail de confirmation",
       "resending": "Envoi en cours…"
     }
@@ -6116,6 +6116,8 @@
     "errorTermsTitle": "Les conditions n'ont pas été acceptées",
     "errorTermsDescription": "Bridge n'a pas pu utiliser cette acceptation. Veuillez accepter à nouveau les conditions.",
     "errorTermsButton": "Accepter à nouveau les conditions",
+    "errorEmailInUseTitle": "Cet e-mail est déjà utilisé chez Bridge",
+    "errorEmailInUseDescription": "Bridge a déjà un compte avec cet e-mail qui ne peut pas être utilisé ici (par exemple, un compte personnel lors de la configuration d'un espace). Configurez la banque avec un autre e-mail.",
     "errorGenericTitle": "Un problème est survenu",
     "errorGenericDescription": "Nous n'avons pas pu confirmer cet e-mail. Veuillez réessayer plus tard."
   },
@@ -6688,6 +6690,7 @@
     "bankChangeEmail": "Utiliser une autre adresse",
     "bankVerifying": "Nous vérifions vos informations. Cela peut prendre un moment.",
     "bankContinueVerification": "Continuer la vérification",
+    "bankVerificationLinkFailed": "Impossible d'ouvrir l'étape de vérification. Veuillez réessayer.",
     "bankRefresh": "Actualiser",
     "bankReady": "Virez vers ces coordonnées. L’argent arrive dans votre portefeuille.",
     "bankOpen": "Ouvrir un compte bancaire",

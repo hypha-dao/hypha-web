@@ -2133,7 +2133,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Bekreft e-postadressen til Bridge-kunden",
-      "description": "Vi har sendt en bekreftelseslenke til e-postadressen du oppga. Personen som mottar den må bekrefte e-postadressen og godta Bridges bruksvilkår. Vi kontakter ikke Bridge før det er gjort. Kom deretter tilbake hit for å fortsette.",
+      "description": "Vi har sendt en bekreftelseslenke til e-postadressen du oppga. Personen som mottar den må bekrefte e-postadressen og godta Bridges bruksvilkår. Bridge-kontoen opprettes først når begge deler er gjort. Kom deretter tilbake hit for å fortsette.",
       "resendCta": "Send bekreftelses-e-post på nytt",
       "resending": "Sender på nytt…"
     }
@@ -6124,6 +6124,8 @@
     "errorTermsTitle": "Vilkårene ble ikke godtatt",
     "errorTermsDescription": "Bridge kunne ikke bruke den godkjenningen. Godta vilkårene på nytt.",
     "errorTermsButton": "Godta vilkårene på nytt",
+    "errorEmailInUseTitle": "Denne e-postadressen brukes allerede hos Bridge",
+    "errorEmailInUseDescription": "Bridge har allerede en konto med denne e-postadressen som ikke kan brukes her (for eksempel en personlig konto når du setter opp et space). Sett opp banktjenester med en annen e-postadresse.",
     "errorGenericTitle": "Noe gikk galt",
     "errorGenericDescription": "Vi kunne ikke bekrefte denne e-posten. Prøv igjen senere."
   },
@@ -6696,6 +6698,7 @@
     "bankChangeEmail": "Bruk en annen e-post",
     "bankVerifying": "Vi sjekker opplysningene dine. Det kan ta litt tid.",
     "bankContinueVerification": "Fortsett verifiseringen",
+    "bankVerificationLinkFailed": "Vi kunne ikke åpne verifiseringstrinnet. Prøv igjen.",
     "bankRefresh": "Oppdater",
     "bankReady": "Overfør til disse opplysningene. Pengene kommer i lommeboken din.",
     "bankOpen": "Åpne en bankkonto",

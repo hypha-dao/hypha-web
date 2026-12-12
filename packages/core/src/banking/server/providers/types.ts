@@ -15,7 +15,12 @@ export type CreateCustomerResult =
   | { kind: 'created'; providerCustomerId: string }
   /** The email already belonged to a Bridge customer; that customer is linked. */
   | { kind: 'linked_existing'; providerCustomerId: string }
-  | { kind: 'invalid_agreement' };
+  | { kind: 'invalid_agreement' }
+  /**
+   * Bridge already has a customer with this email that cannot be linked: it is the other type
+   * (individual vs business), or Bridge's email lookup did not find it.
+   */
+  | { kind: 'email_in_use' };
 
 export type ProvisionVirtualAccountInput = {
   customerId: string;

@@ -5,7 +5,14 @@ import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button, Container } from '@hypha-platform/ui';
 
-type ErrorReason = 'expired' | 'invalid' | 'terms_invalid' | 'generic';
+type ErrorReason =
+  | 'expired'
+  | 'invalid'
+  | 'terms_invalid'
+  | 'email_in_use'
+  | 'generic';
+
+type TermsLinkResult = { url: string } | { reason: ErrorReason };
 
 type PageState =
   | { status: 'checking' }
@@ -51,13 +58,29 @@ export const VerifyBankingPage: FC<VerifyBankingPageProps> = ({
   // React strict mode runs effects twice in development: one pass only, so a single-use terms
   // link is not requested twice.
   const started = useRef(false);
+  // False once the contact has left the page: a request still in flight must not redirect them,
+  // rewrite the address bar or update state. Strict mode's remount sets it back to true, so the
+  // single run guarded by `started` can still finish.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  const requestTermsLink = async (): Promise<string | null> => {
-    const body = await postJson<{ ok?: boolean; url?: string }>(
-      '/api/v1/banking/terms-link',
-      { token, lang },
-    );
-    return body.ok && body.url ? body.url : null;
+  const update = (next: PageState) => {
+    if (mounted.current) setState(next);
+  };
+
+  const requestTermsLink = async (): Promise<TermsLinkResult> => {
+    const body = await postJson<{
+      ok?: boolean;
+      url?: string;
+      reason?: 'expired' | 'invalid';
+    }>('/api/v1/banking/terms-link', { token, lang });
+    if (body.ok && body.url) return { url: body.url };
+    return { reason: body.reason ?? 'generic' };
   };
 
   useEffect(() => {
@@ -65,17 +88,17 @@ export const VerifyBankingPage: FC<VerifyBankingPageProps> = ({
     started.current = true;
 
     if (!token) {
-      setState({ status: 'error', reason: 'invalid' });
+      update({ status: 'error', reason: 'invalid' });
       return;
     }
 
     (async () => {
       try {
         if (signedAgreementId) {
-          setState({ status: 'completing' });
+          update({ status: 'completing' });
           const body = await postJson<{
             ok?: boolean;
-            reason?: 'expired' | 'invalid' | 'terms_invalid';
+            reason?: 'expired' | 'invalid' | 'terms_invalid' | 'email_in_use';
             ownerLabel?: string;
           }>('/api/v1/banking/token-confirmation', {
             action: 'complete',
@@ -83,6 +106,7 @@ export const VerifyBankingPage: FC<VerifyBankingPageProps> = ({
             signedAgreementId,
           });
 
+          if (!mounted.current) return;
           if (body.ok) {
             // Drop the single-use agreement id from the address bar so a reload or a shared screen
             // does not carry it; the token alone shows the tick again.
@@ -91,10 +115,10 @@ export const VerifyBankingPage: FC<VerifyBankingPageProps> = ({
               '',
               `${window.location.pathname}?token=${encodeURIComponent(token)}`,
             );
-            setState({ status: 'done', ownerLabel: body.ownerLabel ?? '' });
+            update({ status: 'done', ownerLabel: body.ownerLabel ?? '' });
             return;
           }
-          setState({ status: 'error', reason: body.reason ?? 'generic' });
+          update({ status: 'error', reason: body.reason ?? 'generic' });
           return;
         }
 
@@ -106,41 +130,43 @@ export const VerifyBankingPage: FC<VerifyBankingPageProps> = ({
         }>('/api/v1/banking/token-confirmation', { token });
 
         if (!checked.ok) {
-          setState({ status: 'error', reason: checked.reason ?? 'generic' });
+          update({ status: 'error', reason: checked.reason ?? 'generic' });
           return;
         }
 
         const ownerLabel = checked.ownerLabel ?? '';
         if (checked.state === 'already_done') {
-          setState({ status: 'done', ownerLabel });
+          update({ status: 'done', ownerLabel });
           return;
         }
 
-        const termsUrl = await requestTermsLink();
-        if (!termsUrl) {
-          setState({ status: 'error', reason: 'generic' });
+        const terms = await requestTermsLink();
+        if (!mounted.current) return;
+        if (!('url' in terms)) {
+          update({ status: 'error', reason: terms.reason });
           return;
         }
-        setState({ status: 'redirecting', ownerLabel, termsUrl });
-        window.location.assign(termsUrl);
+        update({ status: 'redirecting', ownerLabel, termsUrl: terms.url });
+        window.location.assign(terms.url);
       } catch {
-        setState({ status: 'error', reason: 'generic' });
+        update({ status: 'error', reason: 'generic' });
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, signedAgreementId]);
 
   const retryTerms = async () => {
-    setState({ status: 'checking' });
+    update({ status: 'checking' });
     try {
-      const termsUrl = await requestTermsLink();
-      if (!termsUrl) {
-        setState({ status: 'error', reason: 'generic' });
+      const terms = await requestTermsLink();
+      if (!mounted.current) return;
+      if (!('url' in terms)) {
+        update({ status: 'error', reason: terms.reason });
         return;
       }
-      window.location.assign(termsUrl);
+      window.location.assign(terms.url);
     } catch {
-      setState({ status: 'error', reason: 'generic' });
+      update({ status: 'error', reason: 'generic' });
     }
   };
 
@@ -157,6 +183,10 @@ export const VerifyBankingPage: FC<VerifyBankingPageProps> = ({
       terms_invalid: {
         title: t('errorTermsTitle'),
         description: t('errorTermsDescription'),
+      },
+      email_in_use: {
+        title: t('errorEmailInUseTitle'),
+        description: t('errorEmailInUseDescription'),
       },
       generic: {
         title: t('errorGenericTitle'),
