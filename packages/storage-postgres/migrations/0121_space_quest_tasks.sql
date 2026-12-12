@@ -1,3 +1,5 @@
+-- Renumbered from 0118 after main took that slot. Constraints must be
+-- idempotent: preview Neon branches already applied the old 0118 tag.
 CREATE TABLE IF NOT EXISTS "space_quest_tasks" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"quest_id" integer NOT NULL,
@@ -46,23 +48,59 @@ CREATE TABLE IF NOT EXISTS "space_quest_task_activity" (
 	"created_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "space_quest_tasks" ADD CONSTRAINT "space_quest_tasks_quest_id_space_quests_id_fk" FOREIGN KEY ("quest_id") REFERENCES "public"."space_quests"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN
+ ALTER TABLE "space_quest_tasks" ADD CONSTRAINT "space_quest_tasks_quest_id_space_quests_id_fk" FOREIGN KEY ("quest_id") REFERENCES "public"."space_quests"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN null;
+END $$;
 --> statement-breakpoint
-ALTER TABLE "space_quest_tasks" ADD CONSTRAINT "space_quest_tasks_milestone_id_space_quest_milestones_id_fk" FOREIGN KEY ("milestone_id") REFERENCES "public"."space_quest_milestones"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN
+ ALTER TABLE "space_quest_tasks" ADD CONSTRAINT "space_quest_tasks_milestone_id_space_quest_milestones_id_fk" FOREIGN KEY ("milestone_id") REFERENCES "public"."space_quest_milestones"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN null;
+END $$;
 --> statement-breakpoint
-ALTER TABLE "space_quest_tasks" ADD CONSTRAINT "space_quest_tasks_created_by_person_id_people_id_fk" FOREIGN KEY ("created_by_person_id") REFERENCES "public"."people"("id") ON DELETE set null ON UPDATE no action;
+DO $$ BEGIN
+ ALTER TABLE "space_quest_tasks" ADD CONSTRAINT "space_quest_tasks_created_by_person_id_people_id_fk" FOREIGN KEY ("created_by_person_id") REFERENCES "public"."people"("id") ON DELETE set null ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN null;
+END $$;
 --> statement-breakpoint
-ALTER TABLE "space_quest_task_assignees" ADD CONSTRAINT "space_quest_task_assignees_task_id_space_quest_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "public"."space_quest_tasks"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN
+ ALTER TABLE "space_quest_task_assignees" ADD CONSTRAINT "space_quest_task_assignees_task_id_space_quest_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "public"."space_quest_tasks"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN null;
+END $$;
 --> statement-breakpoint
-ALTER TABLE "space_quest_task_assignees" ADD CONSTRAINT "space_quest_task_assignees_person_id_people_id_fk" FOREIGN KEY ("person_id") REFERENCES "public"."people"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN
+ ALTER TABLE "space_quest_task_assignees" ADD CONSTRAINT "space_quest_task_assignees_person_id_people_id_fk" FOREIGN KEY ("person_id") REFERENCES "public"."people"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN null;
+END $$;
 --> statement-breakpoint
-ALTER TABLE "space_quest_task_checklist_items" ADD CONSTRAINT "space_quest_task_checklist_items_task_id_space_quest_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "public"."space_quest_tasks"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN
+ ALTER TABLE "space_quest_task_checklist_items" ADD CONSTRAINT "space_quest_task_checklist_items_task_id_space_quest_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "public"."space_quest_tasks"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN null;
+END $$;
 --> statement-breakpoint
-ALTER TABLE "space_quest_task_activity" ADD CONSTRAINT "space_quest_task_activity_task_id_space_quest_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "public"."space_quest_tasks"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN
+ ALTER TABLE "space_quest_task_activity" ADD CONSTRAINT "space_quest_task_activity_task_id_space_quest_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "public"."space_quest_tasks"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN null;
+END $$;
 --> statement-breakpoint
-ALTER TABLE "space_quest_task_activity" ADD CONSTRAINT "space_quest_task_activity_actor_person_id_people_id_fk" FOREIGN KEY ("actor_person_id") REFERENCES "public"."people"("id") ON DELETE set null ON UPDATE no action;
+DO $$ BEGIN
+ ALTER TABLE "space_quest_task_activity" ADD CONSTRAINT "space_quest_task_activity_actor_person_id_people_id_fk" FOREIGN KEY ("actor_person_id") REFERENCES "public"."people"("id") ON DELETE set null ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN null;
+END $$;
 --> statement-breakpoint
-ALTER TABLE "space_quest_task_activity" ADD CONSTRAINT "space_quest_task_activity_assignee_person_id_people_id_fk" FOREIGN KEY ("assignee_person_id") REFERENCES "public"."people"("id") ON DELETE set null ON UPDATE no action;
+DO $$ BEGIN
+ ALTER TABLE "space_quest_task_activity" ADD CONSTRAINT "space_quest_task_activity_assignee_person_id_people_id_fk" FOREIGN KEY ("assignee_person_id") REFERENCES "public"."people"("id") ON DELETE set null ON UPDATE no action;
+EXCEPTION
+ WHEN duplicate_object THEN null;
+END $$;
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "space_quest_tasks_quest_slug_unique" ON "space_quest_tasks" USING btree ("quest_id","slug");
 --> statement-breakpoint
