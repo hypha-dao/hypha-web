@@ -1,4 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// A fixed UUIDv7 sequence: no real randomness and no clock in these tests.
+const uuid = vi.hoisted(() => ({ next: [] as string[] }));
+vi.mock('uuid', () => ({
+  v7: () => {
+    const value = uuid.next.shift();
+    if (!value) throw new Error('no UUID left in the test sequence');
+    return value;
+  },
+}));
+
 import { encodeTypeIdSuffix, newSignalSlug } from '../signal-id';
 import { schemaUpdateCoherenceSignalBySlug } from '../validation';
 
@@ -14,29 +25,43 @@ const VECTORS: Array<[string, string]> = [
   ['01890a5d-ac96-774b-bcce-b302099a8057', '01h455vb4pex5vsknk084sn02q'],
 ];
 
+/** UUIDv7 values in creation order (same millisecond, then later ones). */
+const ORDERED_V7 = [
+  '01890a5d-ac96-774b-bcce-b302099a8057',
+  '01890a5d-ac96-774b-bcce-b302099a8058',
+  '01890a5d-ac97-7000-8000-000000000000',
+  '0193b2c4-0000-7000-8000-000000000000',
+];
+
+beforeEach(() => {
+  uuid.next = [];
+});
+
 describe('signal ids', () => {
-  it.each(VECTORS)('encodes %s as the TypeID suffix %s', (uuid, suffix) => {
-    expect(encodeTypeIdSuffix(uuid)).toBe(suffix);
+  it.each(VECTORS)('encodes %s as the TypeID suffix %s', (value, suffix) => {
+    expect(encodeTypeIdSuffix(value)).toBe(suffix);
   });
 
   it('refuses what is not a UUID', () => {
     expect(() => encodeTypeIdSuffix('not-a-uuid')).toThrow();
   });
 
-  it('makes a new slug of `signal_` and 26 lowercase base32 characters', () => {
+  it('makes a new slug of `signal_` and the encoded UUIDv7', () => {
+    uuid.next = ['01890a5d-ac96-774b-bcce-b302099a8057'];
     const slug = newSignalSlug();
-    expect(slug).toMatch(/^signal_[0-7][0-9a-hjkmnp-tv-z]{25}$/);
+    expect(slug).toBe('signal_01h455vb4pex5vsknk084sn02q');
     expect(slug).toHaveLength(33);
   });
 
-  it('makes a different slug each time, in creation order', () => {
-    const slugs = Array.from({ length: 200 }, () => newSignalSlug());
+  it('keeps the creation order of the UUIDs when sorted as text', () => {
+    uuid.next = [...ORDERED_V7];
+    const slugs = ORDERED_V7.map(() => newSignalSlug());
     expect(new Set(slugs).size).toBe(slugs.length);
     expect([...slugs].sort()).toEqual(slugs);
   });
 
   it('accepts old and new slugs where a signal is changed by slug', () => {
-    for (const slug of ['coh-1a2b3c4d', newSignalSlug()])
+    for (const slug of ['coh-1a2b3c4d', 'signal_01h455vb4pex5vsknk084sn02q'])
       expect(
         schemaUpdateCoherenceSignalBySlug.shape.slug.safeParse(slug).success,
       ).toBe(true);

@@ -609,12 +609,15 @@ export const insertPersonSubIfNone = async (
   { sub }: FindPersonBySubInput,
   { db }: DbConfig,
 ): Promise<{ id: number; created: boolean }> => {
-  const [inserted] = await db
-    .insert(people)
-    .values({ sub })
-    .onConflictDoNothing({ target: people.sub })
-    .returning();
-  if (inserted) return { id: inserted.id, created: true };
+  // Plain SQL naming only `sub` and `id`: Drizzle's insert lists every column of the schema, so a
+  // channel database whose `people` table lags behind the app's (a column added later) would
+  // refuse it. The other columns take the table's own defaults.
+  const result = await db.execute(
+    sql`insert into people (sub) values (${sub}) on conflict (sub) do nothing returning id`,
+  );
+  const inserted = (result as unknown as { rows?: { id: number | string }[] })
+    .rows?.[0];
+  if (inserted) return { id: Number(inserted.id), created: true };
   const id = await findPersonIdBySub({ sub }, { db });
   if (id === null)
     throw new Error('the person row was neither written nor found');

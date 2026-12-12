@@ -16,6 +16,12 @@ const holder = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock('../../data-access/connection', () => ({
   connectionFor: () => holder.db,
 }));
+// Space visibility is read from the chain; every test Space is public here.
+vi.mock('../../access/viewer-access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../access/viewer-access')>()),
+  getSpaceLevels: async (ids: number[]) =>
+    new Map(ids.map((id) => [id, { discoverability: 0, access: 0 }])),
+}));
 // Space rights are read from the chain; not what is under test.
 vi.mock('../../access/write-access', () => ({
   decideSpaceWrite: async () => ({ ok: true }),
@@ -135,7 +141,7 @@ describe.skipIf(!URL)('old and new signal ids (database)', () => {
     for (const slug of [OLD, created])
       expect(
         await getSignalDiscussion(
-          { spaceSlug: SPACE, signalSlug: slug },
+          { spaceSlug: SPACE, signalSlug: slug, pageSize: 20 },
           await ctx(),
           { environment: null },
         ),

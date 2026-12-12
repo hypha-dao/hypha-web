@@ -22,6 +22,12 @@ vi.mock('../../data-access/connection', () => ({
   connectionFor: ({ channelId }: { channelId?: string }) =>
     channelId === undefined ? holder.platform : holder.source,
 }));
+// Space visibility is read from the chain; every test Space is public here.
+vi.mock('../../access/viewer-access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../access/viewer-access')>()),
+  getSpaceLevels: async (ids: number[]) =>
+    new Map(ids.map((id) => [id, { discoverability: 0, access: 0 }])),
+}));
 // Space rights are not what is under test (they are read from the chain).
 vi.mock('../../access/write-access', () => ({
   decideSpaceWrite: async () => ({ ok: true }),
@@ -241,6 +247,37 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       expect(await rowsOf(DAVE)).toHaveLength(1);
       expect(info).toHaveBeenCalledTimes(1);
       info.mockRestore();
+    });
+
+    it('the row is written in a channel database whose people table lacks newer columns', async () => {
+      // A schema of its own, with the people table as it was before the later profile columns.
+      const lag = `lag_${RUN}`;
+      await source.query(`create schema ${lag}`);
+      const lagging = new Pool({
+        connectionString: SOURCE_URL,
+        options: `-c search_path=${lag}`,
+      });
+      try {
+        await lagging.query(
+          `create table people (id serial primary key, sub text unique, slug text unique,
+             name text, surname text, nickname text, email text unique, avatar_url text,
+             web3_address text, created_at timestamp default now(), updated_at timestamp)`,
+        );
+        const { schema } = await import('@hypha-platform/storage-postgres');
+        const { insertPersonSubIfNone } = await import(
+          '../../people/server/queries'
+        );
+        const db = drizzle(lagging, { schema }) as never;
+        const first = await insertPersonSubIfNone({ sub: DAVE }, { db });
+        expect(first).toEqual({ id: expect.any(Number), created: true });
+        expect(await insertPersonSubIfNone({ sub: DAVE }, { db })).toEqual({
+          id: first.id,
+          created: false,
+        });
+      } finally {
+        await lagging.end();
+        await source.query(`drop schema ${lag} cascade`);
+      }
     });
 
     it('concurrent first requests make one row', async () => {
