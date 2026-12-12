@@ -95,7 +95,7 @@ describe('QuestTaskDetail edit queue', () => {
     const first = deferred<QuestTaskRecord>();
     const second = deferred<QuestTaskRecord>();
     const onPatch = vi.fn(
-      (patch: {
+      (_patch: {
         checklist?: Array<{ id?: number; done: boolean; text: string }>;
       }) => {
         if (onPatch.mock.calls.length === 1) return first.promise;
@@ -156,6 +156,79 @@ describe('QuestTaskDetail edit queue', () => {
       const after = screen.getAllByRole('checkbox');
       expect(after[0]?.getAttribute('aria-checked')).toBe('false');
       expect(after[1]?.getAttribute('aria-checked')).toBe('true');
+    });
+  });
+
+  it('does not let a stale checklist rollback clobber a newer edit on the same row', async () => {
+    const first = deferred<QuestTaskRecord>();
+    const second = deferred<QuestTaskRecord>();
+    const third = deferred<QuestTaskRecord>();
+    const onPatch = vi.fn(() => {
+      if (onPatch.mock.calls.length === 1) return first.promise;
+      if (onPatch.mock.calls.length === 2) return second.promise;
+      return third.promise;
+    });
+
+    render(
+      <QuestTaskDetail
+        task={taskFixture()}
+        questName="Garden"
+        locale="en"
+        milestones={[
+          {
+            id: 1,
+            questId: 1,
+            name: 'Draft',
+            description: '',
+            dueDate: null,
+            ownerName: null,
+            ownerPersonId: null,
+            status: 'not_started',
+            order: 1,
+          },
+        ]}
+        spaceMembers={[]}
+        canEdit
+        boardHref="/quests/garden/tasks"
+        breadcrumb={{ space: 'Alpha', quest: 'Garden' }}
+        onPatch={onPatch}
+      />,
+    );
+
+    const box = screen.getAllByRole('checkbox')[0] as HTMLElement;
+    fireEvent.click(box);
+    fireEvent.click(box);
+    fireEvent.click(box);
+
+    await waitFor(() => expect(onPatch).toHaveBeenCalledTimes(1));
+    first.reject(new Error('save failed'));
+
+    await waitFor(() => {
+      expect(
+        screen.getAllByRole('checkbox')[0]?.getAttribute('aria-checked'),
+      ).toBe('true');
+    });
+
+    second.resolve(
+      taskFixture({
+        checklist: [
+          { id: 1, text: 'Item A', done: true, order: 1 },
+          { id: 2, text: 'Item B', done: false, order: 2 },
+        ],
+      }),
+    );
+    third.resolve(
+      taskFixture({
+        checklist: [
+          { id: 1, text: 'Item A', done: true, order: 1 },
+          { id: 2, text: 'Item B', done: false, order: 2 },
+        ],
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getAllByRole('checkbox')[0]?.getAttribute('aria-checked'),
+      ).toBe('true');
     });
   });
 

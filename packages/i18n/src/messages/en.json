@@ -6458,8 +6458,8 @@
       "questLabel": "Quest",
       "createdLine": "Created {date} by {name}",
       "updatedLine": "Updated {when}",
-      "membersOf": "Members of {space}",
-      "assigneeHelper": "Only members of {space} can be assigned.",
+      "membersOf": "Members and delegates of {space}",
+      "assigneeHelper": "Members and delegates of {space} can be assigned.",
       "addToColumn": "Add task to {status}",
       "dropToMove": "Drop to move to {status}",
       "columnEmpty": "No tasks",
@@ -6475,6 +6475,7 @@
       "assign": "Assign",
       "notFound": "This task could not be found.",
       "createFailed": "Could not create the task. Try again.",
+      "discussionFailed": "Task discussion could not be opened. Try again.",
       "saveFailed": "Could not save. Try again.",
       "moveFailed": "Could not move the task. Try again.",
       "statusColumn": {

@@ -159,6 +159,7 @@ export function QuestTaskDetail({
   const [assigneeIds, setAssigneeIdsState] = useState(task.assigneeIds);
   const checklistRef = useRef(checklist);
   checklistRef.current = checklist;
+  const checklistEditSeqRef = useRef<Record<string, number>>({});
   const assigneesRef = useRef(assignees);
   assigneesRef.current = assignees;
   const assigneeIdsRef = useRef(assigneeIds);
@@ -407,6 +408,9 @@ export function QuestTaskDetail({
                       const previousDone = item.done;
                       const nextDone = checked === true;
                       const clientKey = item.clientKey;
+                      const seq =
+                        (checklistEditSeqRef.current[clientKey] ?? 0) + 1;
+                      checklistEditSeqRef.current[clientKey] = seq;
                       setChecklist(
                         checklistRef.current.map((row) =>
                           row.clientKey === clientKey
@@ -417,6 +421,9 @@ export function QuestTaskDetail({
                       queuePatch(
                         (latest) => ({ checklist: latest.checklist }),
                         () => {
+                          if (checklistEditSeqRef.current[clientKey] !== seq) {
+                            return;
+                          }
                           setChecklist(
                             checklistRef.current.map((row) =>
                               row.clientKey === clientKey

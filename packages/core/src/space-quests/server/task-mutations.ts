@@ -1,14 +1,17 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   matrixUserLinks,
+  memberships,
   people,
   spaceQuestTaskActivity,
   spaceQuestTaskAssignees,
   spaceQuestTaskChecklistItems,
   spaceQuestTasks,
+  spaceQuests,
+  spaces,
 } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
-import { computeSpaceMemberEntries } from '../../space/server/get-space-members-roster';
+import { readSpaceRoster } from '../../access/chain-reads';
 import {
   getMatrixBotAsToken,
   getMatrixHomeserverUrl,
@@ -22,9 +25,10 @@ import { QUEST_TASK_STATUS_LABELS } from '../task-display';
 import { slugifyQuestName } from '../markdown';
 import { offRosterQuestPersonIds } from '../roster';
 import type { QuestTaskRecord } from '../types';
-import type {
-  schemaCreateQuestTask,
-  schemaPatchQuestTask,
+import {
+  hasDuplicateChecklistItemIds,
+  type schemaCreateQuestTask,
+  type schemaPatchQuestTask,
 } from '../validation';
 import type { z } from 'zod';
 import { isUniqueViolation } from '../../common/server/unique-violation';
@@ -34,9 +38,29 @@ import type { SpaceQuestWriteError } from './mutations';
 
 const TASK_SLUG_UNIQUE = 'space_quest_tasks_quest_slug_unique';
 
+export type QuestTaskWriteFailureReason =
+  | 'milestone'
+  | 'assignees'
+  | 'roster_unavailable';
+
 export type QuestTaskWriteResult =
   | { ok: true; task: QuestTaskRecord }
-  | { ok: false; error: SpaceQuestWriteError };
+  | {
+      ok: false;
+      error: SpaceQuestWriteError;
+      reason?: QuestTaskWriteFailureReason;
+    };
+
+export type QuestTaskAssigneeGuardResult =
+  | null
+  | { error: 'not_found' }
+  | {
+      error: 'invalid_input';
+      reason: Extract<
+        QuestTaskWriteFailureReason,
+        'assignees' | 'roster_unavailable'
+      >;
+    };
 
 type Actor = {
   id?: number | null;
@@ -67,34 +91,75 @@ async function resolveUniqueTaskSlug(
   return `${base}-${Date.now().toString(36).slice(-4)}`;
 }
 
+/**
+ * Newly assigned quest-task people must belong to `quest.spaceId` as a direct
+ * member or as a space delegate. Membership rows cover the DB roster; the chain
+ * roster covers on-chain members and delegates. When the chain cannot be read,
+ * remaining unknown IDs are `roster_unavailable` rather than a false "not a
+ * member" refusal.
+ */
 export async function assertAssigneeIdsAreSpaceMembers({
-  spaceSlug,
+  spaceId,
   personIds,
   db,
 }: {
-  spaceSlug: string;
+  spaceId: number;
   personIds: number[];
   db: DbConfig['db'];
-}): Promise<SpaceQuestWriteError | null> {
-  if (personIds.length === 0) return null;
+}): Promise<QuestTaskAssigneeGuardResult> {
+  if (offRosterQuestPersonIds(personIds, new Set()).length === 0) return null;
+
+  const [space] = await db
+    .select({
+      id: spaces.id,
+      web3SpaceId: spaces.web3SpaceId,
+    })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId))
+    .limit(1);
+  if (!space) return { error: 'not_found' };
+
   const rosterIds = new Set<number>();
-  try {
-    const computed = await computeSpaceMemberEntries(spaceSlug, { db });
-    if (!computed.found) return 'not_found';
-    for (const entry of computed.entries) {
-      if (entry.member_kind === 'person') {
-        rosterIds.add(entry.person.id);
-      }
-    }
-  } catch (error) {
-    console.warn(
-      '[space-quest-tasks] space roster lookup skipped:',
-      error instanceof Error ? error.message : error,
-    );
+  const membershipRows = await db
+    .select({ personId: memberships.personId })
+    .from(memberships)
+    .where(eq(memberships.spaceId, spaceId));
+  for (const row of membershipRows) {
+    rosterIds.add(row.personId);
   }
-  return offRosterQuestPersonIds(personIds, rosterIds, new Set()).length > 0
-    ? 'invalid_input'
-    : null;
+
+  let chainRosterFailed = false;
+  const web3SpaceId =
+    typeof space.web3SpaceId === 'number' ? space.web3SpaceId : null;
+  if (web3SpaceId != null) {
+    try {
+      const chain = await readSpaceRoster(web3SpaceId);
+      const addresses = [
+        ...new Set([...chain.members, ...chain.delegates]),
+      ].map((address) => address.toUpperCase());
+      if (addresses.length > 0) {
+        const peopleRows = await db
+          .select({ id: people.id })
+          .from(people)
+          .where(inArray(sql`upper(${people.address})`, addresses));
+        for (const row of peopleRows) {
+          rosterIds.add(row.id);
+        }
+      }
+    } catch (error) {
+      chainRosterFailed = true;
+      console.warn(
+        '[space-quest-tasks] space roster lookup skipped:',
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+
+  if (offRosterQuestPersonIds(personIds, rosterIds).length === 0) return null;
+  if (chainRosterFailed) {
+    return { error: 'invalid_input', reason: 'roster_unavailable' };
+  }
+  return { error: 'invalid_input', reason: 'assignees' };
 }
 
 async function personProfiles(
@@ -150,7 +215,7 @@ async function matrixUserIdsForPeople(
   );
 }
 
-async function provisionTaskChannel({
+export async function provisionTaskChannel({
   taskId,
   title,
   memberPersonIds,
@@ -179,10 +244,17 @@ async function provisionTaskChannel({
       )
       .returning()) as Array<{ id: number }>;
     if (claimed[0]?.id) {
-      const mxids = await matrixUserIdsForPeople(memberPersonIds, db);
-      for (const mxid of mxids) {
-        await matrixInviteUser(roomId, mxid, botToken, homeserver).catch(
-          () => undefined,
+      try {
+        const mxids = await matrixUserIdsForPeople(memberPersonIds, db);
+        for (const mxid of mxids) {
+          await matrixInviteUser(roomId, mxid, botToken, homeserver).catch(
+            () => undefined,
+          );
+        }
+      } catch (error) {
+        console.warn(
+          '[space-quest-tasks] Matrix member lookup skipped:',
+          error instanceof Error ? error.message : error,
         );
       }
       return roomId;
@@ -224,37 +296,6 @@ async function insertActivity(
     toValue: values.toValue ?? null,
     assigneePersonId: values.assigneePersonId ?? null,
     assigneeName: values.assigneeName ?? null,
-  });
-}
-
-async function replaceAssignees({
-  db,
-  taskId,
-  assigneeIds,
-  actor,
-  logAssigned,
-}: {
-  db: DbConfig['db'];
-  taskId: number;
-  assigneeIds: number[];
-  actor: Actor;
-  logAssigned: boolean;
-}) {
-  await db.transaction(async (tx) => {
-    const conn = tx as DbConfig['db'];
-    await conn
-      .select({ id: spaceQuestTasks.id })
-      .from(spaceQuestTasks)
-      .where(eq(spaceQuestTasks.id, taskId))
-      .limit(1)
-      .for('update');
-    await replaceAssigneesUnlocked({
-      db: conn,
-      taskId,
-      assigneeIds,
-      actor,
-      logAssigned,
-    });
   });
 }
 
@@ -314,27 +355,6 @@ async function replaceAssigneesUnlocked({
   }
 }
 
-async function replaceChecklist({
-  db,
-  taskId,
-  items,
-}: {
-  db: DbConfig['db'];
-  taskId: number;
-  items: Array<{ id?: number; text: string; done?: boolean; order?: number }>;
-}) {
-  await db.transaction(async (tx) => {
-    const conn = tx as DbConfig['db'];
-    await conn
-      .select({ id: spaceQuestTasks.id })
-      .from(spaceQuestTasks)
-      .where(eq(spaceQuestTasks.id, taskId))
-      .limit(1)
-      .for('update');
-    await replaceChecklistUnlocked({ db: conn, taskId, items });
-  });
-}
-
 async function replaceChecklistUnlocked({
   db,
   taskId,
@@ -352,6 +372,9 @@ async function replaceChecklistUnlocked({
       order: item.order ?? index + 1,
     }))
     .filter((item) => item.text.length > 0);
+  if (hasDuplicateChecklistItemIds(cleaned)) {
+    throw new Error('duplicate checklist ids');
+  }
   const owned = await db
     .select({ id: spaceQuestTaskChecklistItems.id })
     .from(spaceQuestTaskChecklistItems)
@@ -501,24 +524,42 @@ export async function createQuestTask(
   const milestone = quest.milestones.find(
     (item) => item.id === input.milestoneId,
   );
-  if (!milestone) return { ok: false, error: 'invalid_input' };
+  if (!milestone) {
+    return { ok: false, error: 'invalid_input', reason: 'milestone' };
+  }
 
   const assigneeError = await assertAssigneeIdsAreSpaceMembers({
-    spaceSlug,
+    spaceId: quest.spaceId,
     personIds: input.assigneeIds ?? [],
     db,
   });
-  if (assigneeError) return { ok: false, error: assigneeError };
+  if (assigneeError) return { ok: false, ...assigneeError };
 
-  let created: typeof spaceQuestTasks.$inferSelect | null = null;
+  let created: QuestTaskWriteResult | null = null;
   for (let attempt = 0; attempt < 8; attempt += 1) {
     try {
       created = await db.transaction(async (tx) => {
-        const slug = await resolveUniqueTaskSlug(
-          quest.id,
-          input.title,
-          tx as DbConfig['db'],
-        );
+        const conn = tx as DbConfig['db'];
+        const [lockedQuest] = await tx
+          .select({
+            id: spaceQuests.id,
+            status: spaceQuests.status,
+          })
+          .from(spaceQuests)
+          .where(eq(spaceQuests.id, quest.id))
+          .for('share');
+        if (!lockedQuest) return { ok: false as const, error: 'not_found' };
+        if (lockedQuest.status === 'archived') {
+          return { ok: false as const, error: 'archived' };
+        }
+        if (
+          lockedQuest.status !== 'active' &&
+          lockedQuest.status !== 'paused'
+        ) {
+          return { ok: false as const, error: 'not_active' };
+        }
+
+        const slug = await resolveUniqueTaskSlug(quest.id, input.title, conn);
         const [row] = await tx
           .insert(spaceQuestTasks)
           .values({
@@ -533,9 +574,9 @@ export async function createQuestTask(
             createdByName: actorName(actor),
           })
           .returning();
-        if (!row) return null;
+        if (!row) return { ok: false as const, error: 'invalid_input' };
 
-        await insertActivity(tx as DbConfig['db'], {
+        await insertActivity(conn, {
           taskId: row.id,
           actorPersonId: actor.id ?? null,
           actorName: actorName(actor),
@@ -544,8 +585,8 @@ export async function createQuestTask(
         });
 
         if ((input.assigneeIds ?? []).length > 0) {
-          await replaceAssignees({
-            db: tx as DbConfig['db'],
+          await replaceAssigneesUnlocked({
+            db: conn,
             taskId: row.id,
             assigneeIds: input.assigneeIds ?? [],
             actor,
@@ -553,13 +594,20 @@ export async function createQuestTask(
           });
         }
         if ((input.checklist ?? []).length > 0) {
-          await replaceChecklist({
-            db: tx as DbConfig['db'],
+          await replaceChecklistUnlocked({
+            db: conn,
             taskId: row.id,
             items: input.checklist ?? [],
           });
         }
-        return row;
+
+        const task = (
+          await listQuestTasksForQuest({ questId: quest.id }, { db: conn })
+        ).find((item) => item.id === row.id);
+        if (!task) {
+          throw new Error('quest task readback failed');
+        }
+        return { ok: true as const, task };
       });
       break;
     } catch (error) {
@@ -567,6 +615,7 @@ export async function createQuestTask(
     }
   }
   if (!created) return { ok: false, error: 'invalid_input' };
+  if (!created.ok) return created;
 
   const inviteIds = [
     ...(typeof actor.id === 'number' ? [actor.id] : []),
@@ -575,16 +624,13 @@ export async function createQuestTask(
     ...quest.members.map((member) => member.personId),
   ].filter((id): id is number => typeof id === 'number' && id > 0);
   void provisionTaskChannel({
-    taskId: created.id,
-    title: created.title,
+    taskId: created.task.id,
+    title: created.task.title,
     memberPersonIds: inviteIds,
     db,
   });
 
-  const task = (
-    await listQuestTasksForQuest({ questId: quest.id }, { db })
-  ).find((item) => item.id === created.id);
-  return task ? { ok: true, task } : { ok: false, error: 'not_found' };
+  return created;
 }
 
 export async function updateQuestTask(
@@ -618,25 +664,44 @@ export async function updateQuestTask(
     const milestone = quest.milestones.find(
       (item) => item.id === patch.milestoneId,
     );
-    if (!milestone) return { ok: false, error: 'invalid_input' };
+    if (!milestone) {
+      return { ok: false, error: 'invalid_input', reason: 'milestone' };
+    }
   }
   if (patch.assigneeIds) {
     const assigneeError = await assertAssigneeIdsAreSpaceMembers({
-      spaceSlug,
+      spaceId: quest.spaceId,
       personIds: patch.assigneeIds,
       db,
     });
-    if (assigneeError) return { ok: false, error: assigneeError };
+    if (assigneeError) return { ok: false, ...assigneeError };
   }
 
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    const conn = tx as DbConfig['db'];
+    const [lockedQuest] = await tx
+      .select({
+        id: spaceQuests.id,
+        status: spaceQuests.status,
+      })
+      .from(spaceQuests)
+      .where(eq(spaceQuests.id, quest.id))
+      .for('share');
+    if (!lockedQuest) return { ok: false as const, error: 'not_found' };
+    if (lockedQuest.status === 'archived') {
+      return { ok: false as const, error: 'archived' };
+    }
+    if (lockedQuest.status !== 'active' && lockedQuest.status !== 'paused') {
+      return { ok: false as const, error: 'not_active' };
+    }
+
     const [locked] = await tx
       .select()
       .from(spaceQuestTasks)
       .where(eq(spaceQuestTasks.id, current.id))
       .limit(1)
       .for('update');
-    if (!locked) return;
+    if (!locked) return { ok: false as const, error: 'not_found' };
 
     const nextStatus = patch.status;
     const statusChanged = nextStatus != null && nextStatus !== locked.status;
@@ -656,7 +721,7 @@ export async function updateQuestTask(
       .where(eq(spaceQuestTasks.id, current.id));
 
     if (statusChanged && nextStatus) {
-      await insertActivity(tx as DbConfig['db'], {
+      await insertActivity(conn, {
         taskId: current.id,
         actorPersonId: actor.id ?? null,
         actorName: actorName(actor),
@@ -667,8 +732,8 @@ export async function updateQuestTask(
     }
 
     if (patch.assigneeIds) {
-      await replaceAssignees({
-        db: tx as DbConfig['db'],
+      await replaceAssigneesUnlocked({
+        db: conn,
         taskId: current.id,
         assigneeIds: patch.assigneeIds,
         actor,
@@ -676,18 +741,20 @@ export async function updateQuestTask(
       });
     }
     if (patch.checklist) {
-      await replaceChecklist({
-        db: tx as DbConfig['db'],
+      await replaceChecklistUnlocked({
+        db: conn,
         taskId: current.id,
         items: patch.checklist,
       });
     }
-  });
 
-  const task = (
-    await listQuestTasksForQuest({ questId: quest.id }, { db })
-  ).find((item) => item.id === current.id);
-  return task ? { ok: true, task } : { ok: false, error: 'not_found' };
+    const task = (
+      await listQuestTasksForQuest({ questId: quest.id }, { db: conn })
+    ).find((item) => item.id === current.id);
+    return task
+      ? { ok: true as const, task }
+      : { ok: false as const, error: 'not_found' };
+  });
 }
 
 export function questTaskStatusChangedLabel(

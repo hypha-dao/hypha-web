@@ -6442,8 +6442,8 @@
       "questLabel": "Quest",
       "createdLine": "Gemaakt {date} door {name}",
       "updatedLine": "Bijgewerkt {when}",
-      "membersOf": "Leden van {space}",
-      "assigneeHelper": "Alleen leden van {space} kunnen worden toegewezen.",
+      "membersOf": "Leden en gedelegeerden van {space}",
+      "assigneeHelper": "Leden en gedelegeerden van {space} kunnen worden toegewezen.",
       "addToColumn": "Taak toevoegen aan {status}",
       "dropToMove": "Sleep om naar {status} te verplaatsen",
       "columnEmpty": "Geen taken",
@@ -6459,6 +6459,7 @@
       "assign": "Toewijzen",
       "notFound": "Deze taak is niet gevonden.",
       "createFailed": "De taak kon niet worden aangemaakt. Probeer opnieuw.",
+      "discussionFailed": "De taakdiscussie kon niet worden geopend. Probeer opnieuw.",
       "saveFailed": "Kan niet opslaan. Probeer het opnieuw.",
       "moveFailed": "De taak kon niet worden verplaatst. Probeer opnieuw.",
       "statusColumn": {

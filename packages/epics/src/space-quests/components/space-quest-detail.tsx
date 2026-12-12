@@ -1616,13 +1616,13 @@ export function SpaceQuestDetail({
           }
           if (!roomId) {
             fetchedTaskChatRef.current.delete(task.slug);
-            setActionError('Task discussion could not be opened. Try again.');
+            setActionError(t('tasks.discussionFailed'));
             return;
           }
         } catch {
           fetchedTaskChatRef.current.delete(task.slug);
           if (!cancelled) {
-            setActionError('Task discussion could not be opened. Try again.');
+            setActionError(t('tasks.discussionFailed'));
           }
           return;
         }
@@ -1651,6 +1651,7 @@ export function SpaceQuestDetail({
     readOnly,
     refresh,
     spaceSlug,
+    t,
     tab,
     taskSlug,
   ]);

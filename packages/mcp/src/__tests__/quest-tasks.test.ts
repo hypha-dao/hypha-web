@@ -246,6 +246,10 @@ describe('hypha_create_quest_task', () => {
     ],
     [{ code: 'invalid_input', field: 'assignees' }, ERRORS.invalidAssignees],
     [
+      { code: 'invalid_input', field: 'assigneesRoster' },
+      ERRORS.assigneesNoRoster,
+    ],
+    [
       { code: 'rate_limited', retryAfterSeconds: 5 },
       `${ERRORS.questTaskRateLimited} Try again in 5 seconds.`,
     ],

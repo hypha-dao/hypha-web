@@ -31,6 +31,7 @@ import { useTranslations } from 'next-intl';
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
@@ -61,6 +62,12 @@ export function moveAssigneeHighlight(
 ): number {
   if (count <= 0) return 0;
   return (current + delta + count) % count;
+}
+
+export function selectAssigneeOnPointerType(
+  pointerType: string | undefined,
+): boolean {
+  return (pointerType ?? 'mouse') === 'mouse';
 }
 
 export function assigneePickerListKeyAction(
@@ -169,18 +176,32 @@ export function NewQuestTaskModal({
     });
   }, [assigneeIds, memberQuery, spaceMembers]);
 
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const closePicker = () => {
+    setMemberOpen(false);
+    setMemberQuery('');
+    setHighlightIndex(0);
+    triggerRef.current?.focus();
+  };
+
   const selectMember = (member: QuestSpaceMember) => {
     setAssigneeIds((current) =>
       current.includes(member.personId)
         ? current
         : [...current, member.personId],
     );
-    setMemberOpen(false);
-    setMemberQuery('');
-    setHighlightIndex(0);
+    closePicker();
   };
 
   const handlePickerKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (
+      event.key === 'Enter' &&
+      event.target instanceof HTMLElement &&
+      event.target.closest('[role="option"]')
+    ) {
+      return;
+    }
     const action = assigneePickerListKeyAction(
       event.key,
       highlightIndex,
@@ -190,7 +211,7 @@ export function NewQuestTaskModal({
     event.preventDefault();
     event.stopPropagation();
     if (action.close) {
-      setMemberOpen(false);
+      closePicker();
       return;
     }
     if (action.select) {
@@ -400,17 +421,17 @@ export function NewQuestTaskModal({
                 modal={false}
                 open={memberOpen}
                 onOpenChange={(next) => {
-                  setMemberOpen(next);
                   if (next) {
+                    setMemberOpen(true);
                     setHighlightIndex(0);
                     return;
                   }
-                  setMemberQuery('');
-                  setHighlightIndex(0);
+                  closePicker();
                 }}
               >
                 <PopoverTrigger asChild>
                   <Button
+                    ref={triggerRef}
                     type="button"
                     variant="outline"
                     colorVariant="neutral"
@@ -433,7 +454,10 @@ export function NewQuestTaskModal({
                     const root = event.currentTarget as HTMLElement;
                     root.querySelector<HTMLInputElement>('input')?.focus();
                   }}
-                  onCloseAutoFocus={(event) => event.preventDefault()}
+                  onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    triggerRef.current?.focus();
+                  }}
                   onEscapeKeyDown={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
@@ -472,11 +496,22 @@ export function NewQuestTaskModal({
                         )}
                         data-testid={`new-task-assignee-${member.personId}`}
                         onPointerDown={(event) => {
+                          event.stopPropagation();
+                          if (!selectAssigneeOnPointerType(event.pointerType)) {
+                            return;
+                          }
+                          event.preventDefault();
+                          selectMember(member);
+                        }}
+                        onClick={(event) => {
                           event.preventDefault();
                           event.stopPropagation();
                           selectMember(member);
                         }}
-                        onClick={(event) => {
+                        onKeyDown={(event) => {
+                          if (event.key !== 'Enter' && event.key !== ' ') {
+                            return;
+                          }
                           event.preventDefault();
                           event.stopPropagation();
                           selectMember(member);

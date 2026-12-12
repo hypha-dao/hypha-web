@@ -122,4 +122,24 @@ describe('updateQuestTask', () => {
     updateRecord.mockResolvedValue({ ok: false, error: 'not_found' });
     expect(await run()).toMatchObject({ ok: false, code: 'not_found' });
   });
+
+  it.each([
+    ['assignees', 'assignees'],
+    ['roster_unavailable', 'assigneesRoster'],
+    ['milestone', 'milestone'],
+  ] as const)(
+    'maps a mutation %s refusal onto field %s',
+    async (reason, field) => {
+      updateRecord.mockResolvedValue({
+        ok: false,
+        error: 'invalid_input',
+        reason,
+      });
+      expect(await run()).toMatchObject({
+        ok: false,
+        code: 'invalid_input',
+        field,
+      });
+    },
+  );
 });

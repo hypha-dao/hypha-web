@@ -6433,8 +6433,8 @@
       "questLabel": "Quête",
       "createdLine": "Créée {date} par {name}",
       "updatedLine": "Mise à jour {when}",
-      "membersOf": "Membres de {space}",
-      "assigneeHelper": "Seuls les membres de {space} peuvent être assignés.",
+      "membersOf": "Membres et délégués de {space}",
+      "assigneeHelper": "Les membres et délégués de {space} peuvent être assignés.",
       "addToColumn": "Ajouter une tâche à {status}",
       "dropToMove": "Déposer pour déplacer vers {status}",
       "columnEmpty": "Aucune tâche",
@@ -6450,6 +6450,7 @@
       "assign": "Assigner",
       "notFound": "Cette tâche est introuvable.",
       "createFailed": "Impossible de créer la tâche. Réessayez.",
+      "discussionFailed": "Impossible d'ouvrir la discussion de la tâche. Réessayez.",
       "saveFailed": "Enregistrement impossible. Réessayez.",
       "moveFailed": "Impossible de déplacer la tâche. Réessayez.",
       "statusColumn": {

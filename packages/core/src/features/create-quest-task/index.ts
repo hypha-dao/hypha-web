@@ -221,6 +221,18 @@ export async function createQuestTask(
           { field: 'quest' },
         );
       case 'invalid_input':
+        if (created.reason === 'assignees') {
+          return failure('invalid_input', FIELD_RULES.assignees, {
+            field: 'assignees',
+          });
+        }
+        if (created.reason === 'roster_unavailable') {
+          return failure(
+            'invalid_input',
+            'The space members could not be read, so nobody was assigned.',
+            { field: 'assigneesRoster' },
+          );
+        }
         return failure('invalid_input', FIELD_RULES.milestone, {
           field: 'milestone',
         });

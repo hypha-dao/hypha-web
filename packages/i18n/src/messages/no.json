@@ -6441,8 +6441,8 @@
       "questLabel": "Quest",
       "createdLine": "Opprettet {date} av {name}",
       "updatedLine": "Oppdatert {when}",
-      "membersOf": "Medlemmer av {space}",
-      "assigneeHelper": "Bare medlemmer av {space} kan tildeles.",
+      "membersOf": "Medlemmer og delegater av {space}",
+      "assigneeHelper": "Medlemmer og delegater av {space} kan tildeles.",
       "addToColumn": "Legg til oppgave i {status}",
       "dropToMove": "Slipp for å flytte til {status}",
       "columnEmpty": "Ingen oppgaver",
@@ -6458,6 +6458,7 @@
       "assign": "Tildel",
       "notFound": "Denne oppgaven ble ikke funnet.",
       "createFailed": "Kunne ikke opprette oppgaven. Prøv igjen.",
+      "discussionFailed": "Oppgavediskusjonen kunne ikke åpnes. Prøv igjen.",
       "saveFailed": "Kunne ikke lagre. Prøv igjen.",
       "moveFailed": "Kunne ikke flytte oppgaven. Prøv igjen.",
       "statusColumn": {

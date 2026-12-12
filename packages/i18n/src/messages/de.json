@@ -6436,8 +6436,8 @@
       "questLabel": "Quest",
       "createdLine": "Erstellt {date} von {name}",
       "updatedLine": "Aktualisiert {when}",
-      "membersOf": "Mitglieder von {space}",
-      "assigneeHelper": "Nur Mitglieder von {space} können zugewiesen werden.",
+      "membersOf": "Mitglieder und Delegierte von {space}",
+      "assigneeHelper": "Mitglieder und Delegierte von {space} können zugewiesen werden.",
       "addToColumn": "Aufgabe zu {status} hinzufügen",
       "dropToMove": "Ablegen, um nach {status} zu verschieben",
       "columnEmpty": "Keine Aufgaben",
@@ -6453,6 +6453,7 @@
       "assign": "Zuweisen",
       "notFound": "Diese Aufgabe wurde nicht gefunden.",
       "createFailed": "Die Aufgabe konnte nicht erstellt werden. Versuche es erneut.",
+      "discussionFailed": "Die Aufgaben-Diskussion konnte nicht geöffnet werden. Versuche es erneut.",
       "saveFailed": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
       "moveFailed": "Die Aufgabe konnte nicht verschoben werden. Versuche es erneut.",
       "statusColumn": {

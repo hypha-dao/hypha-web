@@ -6435,8 +6435,8 @@
       "questLabel": "Quest",
       "createdLine": "Criada {date} por {name}",
       "updatedLine": "Atualizada {when}",
-      "membersOf": "Membros de {space}",
-      "assigneeHelper": "Só membros de {space} podem ser atribuídos.",
+      "membersOf": "Membros e delegados de {space}",
+      "assigneeHelper": "Membros e delegados de {space} podem ser atribuídos.",
       "addToColumn": "Adicionar tarefa a {status}",
       "dropToMove": "Largar para mover para {status}",
       "columnEmpty": "Sem tarefas",
@@ -6452,6 +6452,7 @@
       "assign": "Atribuir",
       "notFound": "Esta tarefa não foi encontrada.",
       "createFailed": "Não foi possível criar a tarefa. Tente novamente.",
+      "discussionFailed": "Não foi possível abrir a discussão da tarefa. Tente novamente.",
       "saveFailed": "Não foi possível guardar. Tente novamente.",
       "moveFailed": "Não foi possível mover a tarefa. Tente novamente.",
       "statusColumn": {

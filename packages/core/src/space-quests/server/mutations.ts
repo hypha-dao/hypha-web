@@ -506,10 +506,10 @@ export async function createSpaceQuest(
           .returning();
         await insertDraftTasksForMilestones({
           questId: created.id,
-          milestones: insertedMilestones.map((row, idx) => ({
+          milestones: insertedMilestones.map((row) => ({
             id: row.id,
             order: row.order,
-            tasks: input.milestones[idx]?.tasks,
+            tasks: input.milestones[row.order - 1]?.tasks,
           })),
           actor: actor ?? {},
           db: tx as DbConfig['db'],
@@ -1013,14 +1013,6 @@ export async function updateSpaceQuest(
   if (patch.healthSummary !== undefined) {
     updateFields.healthSummary = patch.healthSummary;
     updateFields.healthUpdatedAt = now;
-  }
-
-  if (
-    patch.milestones?.some(
-      (milestone) => milestone.id == null && (milestone.tasks?.length ?? 0) > 0,
-    )
-  ) {
-    return { ok: false, error: 'invalid_input' };
   }
 
   let writeError: SpaceQuestWriteError | null = null;

@@ -201,4 +201,24 @@ describe('createQuestTask', () => {
     });
     expect(createRecord).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['assignees', 'assignees'],
+    ['roster_unavailable', 'assigneesRoster'],
+    ['milestone', 'milestone'],
+  ] as const)(
+    'maps a mutation %s refusal onto field %s',
+    async (reason, field) => {
+      createRecord.mockResolvedValue({
+        ok: false,
+        error: 'invalid_input',
+        reason,
+      });
+      expect(await run()).toMatchObject({
+        ok: false,
+        code: 'invalid_input',
+        field,
+      });
+    },
+  );
 });

@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import React, { createContext, useContext } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +9,7 @@ import {
   keepPortaledLayerOpen,
   moveAssigneeHighlight,
   NewQuestTaskModal,
+  selectAssigneeOnPointerType,
 } from '../new-quest-task-modal';
 
 vi.mock('next/image', () => ({
@@ -182,6 +181,13 @@ function renderModal(onOpenChange = vi.fn()) {
 }
 
 describe('assignee picker keyboard helpers', () => {
+  it('selects on mouse pointerdown and not on touch scroll', () => {
+    expect(selectAssigneeOnPointerType('mouse')).toBe(true);
+    expect(selectAssigneeOnPointerType(undefined)).toBe(true);
+    expect(selectAssigneeOnPointerType('touch')).toBe(false);
+    expect(selectAssigneeOnPointerType('pen')).toBe(false);
+  });
+
   it('wraps highlight movement and selects on Enter', () => {
     expect(moveAssigneeHighlight(0, 2, 1)).toBe(1);
     expect(moveAssigneeHighlight(1, 2, 1)).toBe(0);
@@ -204,15 +210,13 @@ describe('assignee picker keyboard helpers', () => {
 });
 
 describe('NewQuestTaskModal assignee picker', () => {
-  it('portals the picker into the dialog instead of document.body', () => {
-    const source = readFileSync(
-      resolve(__dirname, '../new-quest-task-modal.tsx'),
-      'utf8',
-    );
-    expect(source).toContain('modal={false}');
-    expect(source).toContain('container={dialogHost ?? undefined}');
-    expect(source).toContain('collisionBoundary={dialogHost ?? undefined}');
-    expect(source).toContain('side="top"');
+  it('renders the picker inside the dialog', () => {
+    renderModal();
+    fireEvent.click(screen.getByTestId('new-task-search-members'));
+    const dialog = screen.getByTestId('new-quest-task-modal');
+    expect(
+      dialog.querySelector('[data-testid="new-task-assignee-picker"]'),
+    ).toBeTruthy();
   });
 
   it('does not dismiss the dialog when the event is inside the picker', () => {
@@ -231,7 +235,9 @@ describe('NewQuestTaskModal assignee picker', () => {
       target: { value: 'Write the brief' },
     });
     fireEvent.click(screen.getByTestId('new-task-search-members'));
-    fireEvent.pointerDown(screen.getByTestId('new-task-assignee-22'));
+    fireEvent.pointerDown(screen.getByTestId('new-task-assignee-22'), {
+      pointerType: 'mouse',
+    });
 
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
     expect(screen.getByTestId('new-quest-task-modal')).toBeTruthy();
@@ -257,5 +263,26 @@ describe('NewQuestTaskModal assignee picker', () => {
       (screen.getByTestId('new-task-title') as HTMLInputElement).value,
     ).toBe('Ship the board');
     expect(screen.getByText('Vlad Hramtsov')).toBeTruthy();
+  });
+
+  it('selects the focused option with Enter even when another row is highlighted', () => {
+    renderModal();
+    fireEvent.click(screen.getByTestId('new-task-search-members'));
+    const option = screen.getByTestId('new-task-assignee-22');
+    option.focus();
+    fireEvent.keyDown(option, { key: 'Enter' });
+    expect(screen.getByText('Vlad Hramtsov')).toBeTruthy();
+    expect(screen.queryByTestId('new-task-assignee-picker')).toBeNull();
+  });
+
+  it('restores focus to the trigger when the picker closes', () => {
+    renderModal();
+    const trigger = screen.getByTestId('new-task-search-members');
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(screen.getByTestId('new-task-assignee-11'), {
+      pointerType: 'mouse',
+    });
+    expect(screen.queryByTestId('new-task-assignee-picker')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 });

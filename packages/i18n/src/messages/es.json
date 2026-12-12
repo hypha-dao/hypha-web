@@ -6450,8 +6450,8 @@
       "questLabel": "Quest",
       "createdLine": "Creada {date} por {name}",
       "updatedLine": "Actualizada {when}",
-      "membersOf": "Miembros de {space}",
-      "assigneeHelper": "Solo miembros de {space} pueden ser asignados.",
+      "membersOf": "Miembros y delegados de {space}",
+      "assigneeHelper": "Los miembros y delegados de {space} pueden ser asignados.",
       "addToColumn": "Añadir tarea a {status}",
       "dropToMove": "Suelta para mover a {status}",
       "columnEmpty": "Sin tareas",
@@ -6467,6 +6467,7 @@
       "assign": "Asignar",
       "notFound": "No se encontró esta tarea.",
       "createFailed": "No se pudo crear la tarea. Inténtalo de nuevo.",
+      "discussionFailed": "No se pudo abrir la discusión de la tarea. Inténtalo de nuevo.",
       "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
       "moveFailed": "No se pudo mover la tarea. Inténtalo de nuevo.",
       "statusColumn": {
