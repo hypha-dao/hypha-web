@@ -6149,7 +6149,6 @@
     "topSignalsPost": "Publier un signal",
     "topSignalsError": "Les signaux n’ont pas pu être chargés.",
     "liquidTreasuryTitle": "Trésorerie",
-    "liquidTreasuryFunds": "Fonds totaux, {count, plural, one {# jeton} other {# jetons}}, en {currency}",
     "liquidTreasuryEmptyTitle": "Pas encore de fonds liquides",
     "liquidTreasuryEmptyBody": "Les avoirs USDC, EURC et ETH apparaîtront ici dès que cet espace aura des actifs liquides en trésorerie.",
     "liquidTreasurySeeMore": "Voir plus",

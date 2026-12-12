@@ -39,7 +39,7 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
   return (
     <div
       className={cn(
-        'relative isolate flex flex-col gap-4 pb-4',
+        'relative isolate flex flex-col gap-6 pb-6',
         bannerOn ? 'pt-2' : 'pt-4 md:pt-5',
       )}
     >

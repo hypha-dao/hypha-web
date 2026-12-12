@@ -56,7 +56,7 @@ function SignalOverviewRow({
   return (
     <Link
       href={href}
-      className="flex min-w-0 flex-col gap-2 border border-border bg-background p-5 hover:bg-foreground/[0.02]"
+      className="flex min-w-0 flex-col gap-3 border border-border bg-background p-5 hover:bg-foreground/[0.02] sm:p-6"
     >
       <SignalCategoryTag type={signal.type} withLabel />
       <p className="text-2 font-medium text-foreground">{signal.title}</p>
@@ -135,7 +135,7 @@ export function OverviewTopSignalsWidget({
   const createHref = `${home}/coherence/new-signal`;
 
   return (
-    <section className="flex min-w-0 flex-col gap-4">
+    <section className="flex min-w-0 flex-col gap-5">
       <div className="flex w-full min-w-0 flex-nowrap items-center justify-between gap-2">
         <h2 className={OVERVIEW_SECTION_TITLE}>
           {title ?? t('topSignalsTitle')}

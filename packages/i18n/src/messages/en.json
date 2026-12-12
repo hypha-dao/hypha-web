@@ -6188,7 +6188,6 @@
     "topSignalsPost": "Post a signal",
     "topSignalsError": "Signals did not load.",
     "liquidTreasuryTitle": "Treasury",
-    "liquidTreasuryFunds": "Total funds, {count, plural, one {# token} other {# tokens}}, in {currency}",
     "liquidTreasuryEmptyTitle": "No liquid funds yet",
     "liquidTreasuryEmptyBody": "USDC, EURC, and ETH holdings will appear here once this space has liquid treasury assets.",
     "liquidTreasurySeeMore": "See more",

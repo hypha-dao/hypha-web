@@ -1253,7 +1253,7 @@ export function SpaceDashboard({
         'space-dashboard-surface flex flex-col gap-12',
         // Same step as the gap between rail tiles. A wider xl gap, plus
         // padding on both facing edges, left a wash band between the columns.
-        showRail && 'lg:flex-row lg:items-start lg:gap-4',
+        showRail && 'lg:flex-row lg:items-start lg:gap-6',
       )}
     >
       <div
@@ -1276,7 +1276,7 @@ export function SpaceDashboard({
           data-overview-rail=""
           aria-label={t('overviewRailLabel')}
           className={cn(
-            'flex w-full min-w-0 flex-col gap-12 lg:gap-4 lg:[&_.craft-page-title]:text-5',
+            'flex w-full min-w-0 flex-col gap-12 lg:gap-6 lg:[&_.craft-page-title]:text-5',
             'lg:w-[min(22rem,36%)] lg:shrink-0',
             railScrollClass,
           )}

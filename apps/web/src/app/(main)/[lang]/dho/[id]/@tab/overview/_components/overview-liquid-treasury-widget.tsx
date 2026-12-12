@@ -38,7 +38,7 @@ export function OverviewLiquidTreasuryWidget({
 }: OverviewLiquidTreasuryWidgetProps) {
   const t = useTranslations('OverviewOps');
   const format = useFormatter();
-  const { currency, formatFromUsd } = useDisplayCurrency();
+  const { formatFromUsd } = useDisplayCurrency();
   const { getAccessToken } = useAuthentication();
   const { data, isLoading, error } = useSWR(
     spaceSlug
@@ -54,7 +54,6 @@ export function OverviewLiquidTreasuryWidget({
   const assets = data?.assets ?? [];
   const rows = liquidTreasuryRows(assets);
   const balance = liquidTreasuryTotalUsd(rows);
-  const tokenCount = rows.filter((row) => row.value > 0).length;
   const isEmpty =
     !isLoading &&
     !error &&
@@ -65,11 +64,11 @@ export function OverviewLiquidTreasuryWidget({
   return (
     <OverviewWidgetShell
       className={cn(
-        'flex min-w-0 flex-col gap-4',
+        'flex min-w-0 flex-col gap-5',
         sideBySide && 'lg:flex-row lg:items-start lg:justify-between lg:gap-8',
       )}
     >
-      <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 flex-col gap-2.5">
         <h2 className={OVERVIEW_CARD_TITLE}>
           {title ?? t('liquidTreasuryTitle')}
         </h2>
@@ -78,17 +77,12 @@ export function OverviewLiquidTreasuryWidget({
         ) : error ? (
           <OverviewQuiet>{t('liquidTreasuryError')}</OverviewQuiet>
         ) : (
-          <>
-            <p
-              className="text-[1.75rem] font-medium leading-none tabular-nums text-foreground"
-              style={{ fontFamily: 'var(--font-family-heading)' }}
-            >
-              {formatFromUsd(balance)}
-            </p>
-            <p className="text-1 text-neutral-11">
-              {t('liquidTreasuryFunds', { count: tokenCount, currency })}
-            </p>
-          </>
+          <p
+            className="text-[1.75rem] font-medium leading-none tabular-nums text-foreground"
+            style={{ fontFamily: 'var(--font-family-heading)' }}
+          >
+            {formatFromUsd(balance)}
+          </p>
         )}
       </div>
       <div className={cn('min-w-0', sideBySide && 'lg:w-[min(20rem,50%)]')}>
@@ -108,7 +102,7 @@ export function OverviewLiquidTreasuryWidget({
               <li
                 key={row.symbol}
                 className={cn(
-                  'flex min-w-0 items-center gap-2.5 py-2.5 sm:py-3',
+                  'flex min-w-0 items-center gap-2.5 py-3 sm:py-3.5',
                   index > 0 && 'border-t border-border',
                 )}
               >
@@ -141,7 +135,7 @@ export function OverviewLiquidTreasuryWidget({
         <OverviewSeeMoreButton
           href={`${home}/treasury`}
           label={t('liquidTreasurySeeMore')}
-          className="mt-3 w-full"
+          className="mt-4 w-full"
         />
       </div>
     </OverviewWidgetShell>

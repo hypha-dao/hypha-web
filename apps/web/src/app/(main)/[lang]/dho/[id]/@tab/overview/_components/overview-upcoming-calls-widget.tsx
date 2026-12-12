@@ -155,7 +155,7 @@ export function OverviewUpcomingCallsWidget({
   };
 
   return (
-    <OverviewWidgetShell className="flex flex-col gap-3">
+    <OverviewWidgetShell className="flex flex-col gap-6">
       <div className="flex min-w-0 items-center gap-2">
         <CalendarDays
           className="size-3.5 shrink-0 text-neutral-11"
@@ -207,7 +207,7 @@ export function OverviewUpcomingCallsWidget({
               return (
                 <li
                   key={row.id}
-                  className="flex min-w-0 items-center gap-3.5 border-b border-border py-3 last:border-b-0"
+                  className="flex min-w-0 items-center gap-3.5 border-b border-border py-4 last:border-b-0 sm:py-5"
                 >
                   <div className="w-10 shrink-0 text-center">
                     <span className="block text-1 text-neutral-11">

@@ -6158,7 +6158,6 @@
     "topSignalsPost": "Een signaal plaatsen",
     "topSignalsError": "Signalen zijn niet geladen.",
     "liquidTreasuryTitle": "Treasury",
-    "liquidTreasuryFunds": "Totale fondsen, {count, plural, one {# token} other {# tokens}}, in {currency}",
     "liquidTreasuryEmptyTitle": "Nog geen liquide middelen",
     "liquidTreasuryEmptyBody": "USDC-, EURC- en ETH-saldi verschijnen hier zodra deze space liquide treasury-assets heeft.",
     "liquidTreasurySeeMore": "Meer bekijken",

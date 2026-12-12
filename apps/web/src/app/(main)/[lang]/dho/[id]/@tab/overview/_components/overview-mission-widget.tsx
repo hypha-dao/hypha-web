@@ -4,8 +4,6 @@ import Link from 'next/link';
 import {
   ArrowRight,
   ArrowUpRight,
-  BookOpen,
-  Compass,
   FileCheck2,
   Radio,
   Scroll,
@@ -125,8 +123,8 @@ export function OverviewMissionWidget({
     documentsLoading;
   const statsGrid =
     placement === 'rail'
-      ? 'grid grid-cols-2 gap-2.5 sm:gap-3'
-      : 'grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4';
+      ? 'grid grid-cols-2 gap-3 sm:gap-4'
+      : 'grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4';
 
   const stats = [
     {
@@ -176,14 +174,9 @@ export function OverviewMissionWidget({
   ] as const;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <OverviewWidgetShell className="flex flex-col gap-3 sm:gap-[18px]">
+    <div className="flex min-w-0 flex-col gap-6">
+      <OverviewWidgetShell className="flex flex-col gap-4 sm:gap-5">
         <div className="flex min-w-0 items-center gap-2">
-          <BookOpen
-            className="size-3.5 shrink-0 text-neutral-11"
-            strokeWidth={1.5}
-            aria-hidden
-          />
           <h2 className={`${OVERVIEW_CARD_TITLE} flex-1`}>
             {title ?? t('missionLabel')}
           </h2>
@@ -204,7 +197,7 @@ export function OverviewMissionWidget({
         ) : contextError && !heading ? (
           <OverviewQuiet>{t('missionError')}</OverviewQuiet>
         ) : heading ? (
-          <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-4">
             <p
               className="line-clamp-2 text-[20px] font-medium leading-[30px] text-foreground"
               style={{ fontFamily: 'var(--font-family-heading)' }}
@@ -221,7 +214,7 @@ export function OverviewMissionWidget({
           <OverviewEmptyState
             framed={false}
             layout={placement === 'rail' ? 'stack' : 'split'}
-            icon={Compass}
+            showIcon={false}
             title={t('missionEmptyTitle')}
             description={t('missionEmptyBody')}
             action={
@@ -239,7 +232,7 @@ export function OverviewMissionWidget({
             <Link
               key={stat.key}
               href={stat.href}
-              className="group flex min-w-0 flex-col gap-1.5 border border-border bg-background p-3.5 hover:bg-foreground/[0.02] sm:p-4"
+              className="group flex min-w-0 flex-col gap-4 border border-border bg-background p-4 hover:bg-foreground/[0.02] sm:gap-5 sm:p-5"
             >
               <div className="flex min-w-0 items-center justify-between gap-1.5">
                 <span className="flex min-w-0 items-center gap-1.5">

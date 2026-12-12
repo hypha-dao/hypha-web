@@ -6157,7 +6157,6 @@
     "topSignalsPost": "Publiser et signal",
     "topSignalsError": "Signalene ble ikke lastet.",
     "liquidTreasuryTitle": "Treasury",
-    "liquidTreasuryFunds": "Totale midler, {count, plural, one {# token} other {# tokens}}, i {currency}",
     "liquidTreasuryEmptyTitle": "Ingen likvide midler ennå",
     "liquidTreasuryEmptyBody": "USDC-, EURC- og ETH-beholdning vises her når dette rommet har likvide treasury-aktiva.",
     "liquidTreasurySeeMore": "Se mer",

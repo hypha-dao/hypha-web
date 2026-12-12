@@ -37,7 +37,7 @@ export function OverviewWidgetShell({
     <section
       className={cn(
         'min-w-0 border border-border bg-background',
-        padding && 'p-4 sm:p-6',
+        padding && 'p-5 sm:p-7',
         className,
       )}
     >
@@ -86,7 +86,7 @@ export function OverviewEmptyState({
   layout = 'split',
   showIcon = true,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   title: string;
   description?: string;
   action?: ReactNode;
@@ -101,14 +101,14 @@ export function OverviewEmptyState({
       className={cn(
         'flex min-w-0',
         split
-          ? 'flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6'
-          : 'flex-col gap-2',
-        framed && 'border border-border bg-foreground/[0.02] p-4',
+          ? 'flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6'
+          : 'flex-col gap-5',
+        framed && 'border border-border bg-foreground/[0.02] p-5',
       )}
     >
       <div className="min-w-0 flex-1">
         <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold leading-snug text-foreground">
-          {showIcon ? (
+          {showIcon && Icon ? (
             <Icon
               className="size-3.5 shrink-0 text-neutral-11"
               strokeWidth={1.5}
@@ -118,7 +118,7 @@ export function OverviewEmptyState({
           <span className="min-w-0">{title}</span>
         </h3>
         {description ? (
-          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+          <p className="mt-2.5 text-xs text-muted-foreground">{description}</p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

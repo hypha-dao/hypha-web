@@ -6152,7 +6152,6 @@
     "topSignalsPost": "Signal posten",
     "topSignalsError": "Signale konnten nicht geladen werden.",
     "liquidTreasuryTitle": "Treasury",
-    "liquidTreasuryFunds": "Gesamtmittel, {count, plural, one {# Token} other {# Token}}, in {currency}",
     "liquidTreasuryEmptyTitle": "Noch keine liquiden Mittel",
     "liquidTreasuryEmptyBody": "USDC-, EURC- und ETH-Bestände erscheinen hier, sobald dieser Space liquide Treasury-Assets hat.",
     "liquidTreasurySeeMore": "Mehr anzeigen",

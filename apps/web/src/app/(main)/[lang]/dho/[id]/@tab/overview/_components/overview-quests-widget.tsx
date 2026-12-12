@@ -63,7 +63,7 @@ function QuestOverviewCard({
   const goal = stripMarkdownToPlain(quest.goal);
 
   return (
-    <article className="flex min-w-0 flex-col gap-3 border border-border bg-background p-5">
+    <article className="flex min-w-0 flex-col gap-4 border border-border bg-background p-5 sm:p-6">
       <div className="flex min-w-0 items-center gap-2">
         <span
           className="inline-flex shrink-0 items-center gap-1.5 px-1.5 py-0.5 text-[12px] font-medium"
@@ -129,7 +129,7 @@ function QuestOverviewCard({
           </span>
         </div>
       ) : null}
-      <div className="mt-auto flex min-w-0 items-center gap-2 border-t border-border pt-3">
+      <div className="mt-auto flex min-w-0 items-center gap-2 border-t border-border pt-4">
         <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-11">
           {t('questsReward')}
         </span>
@@ -177,7 +177,7 @@ export function OverviewQuestsWidget({
   const createHref = `${home}/quests/new?fresh=1`;
 
   return (
-    <section className="flex min-w-0 flex-col gap-4">
+    <section className="flex min-w-0 flex-col gap-5">
       <div className="flex w-full min-w-0 items-center justify-between gap-2">
         <h2 className={OVERVIEW_SECTION_TITLE}>{title ?? t('questsTitle')}</h2>
         <OverviewSeeMoreButton

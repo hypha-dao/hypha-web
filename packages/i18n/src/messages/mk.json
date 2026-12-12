@@ -6139,7 +6139,6 @@
     "topSignalsPost": "Објави сигнал",
     "topSignalsError": "Сигналите не се вчитаа.",
     "liquidTreasuryTitle": "Ризница",
-    "liquidTreasuryFunds": "Вкупни средства, {count, plural, one {# токен} other {# токени}}, во {currency}",
     "liquidTreasuryEmptyTitle": "Сè уште нема ликвидни средства",
     "liquidTreasuryEmptyBody": "Салдата на USDC, EURC и ETH ќе се појават тука кога овој простор ќе има ликвидни средства во ризницата.",
     "liquidTreasurySeeMore": "Види повеќе",
