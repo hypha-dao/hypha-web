@@ -600,6 +600,27 @@ export const findPersonIdBySub = async (
   return person?.id ?? null;
 };
 
+/**
+ * Add the row of a person with this subject and nothing else, unless one exists (K155). Safe when
+ * two first requests race: the unique subject keeps one row, and the second reads it back.
+ * `created` is true only for the call that wrote it.
+ */
+export const insertPersonSubIfNone = async (
+  { sub }: FindPersonBySubInput,
+  { db }: DbConfig,
+): Promise<{ id: number; created: boolean }> => {
+  const [inserted] = await db
+    .insert(people)
+    .values({ sub })
+    .onConflictDoNothing({ target: people.sub })
+    .returning();
+  if (inserted) return { id: inserted.id, created: true };
+  const id = await findPersonIdBySub({ sub }, { db });
+  if (id === null)
+    throw new Error('the person row was neither written nor found');
+  return { id, created: false };
+};
+
 export const findPersonBySub = async (
   { sub }: FindPersonBySubInput,
   { db }: DbConfig,
