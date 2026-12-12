@@ -33,10 +33,6 @@ export {
 } from './banking/constants';
 export type { BankProvider } from './banking/types';
 export {
-  isBypassEligible,
-  normalizeEmailForBypass,
-} from './banking/normalize-email-for-bypass';
-export {
   formatEurUsdRate,
   formatInvestorAmount,
   formatInvestorInputAmount,

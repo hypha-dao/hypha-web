@@ -2,19 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
+process.env.INTERNAL_JWT_SECRET = 'test-secret-at-least-32-bytes-long!!';
+
 import { requestPersonalBankOnboarding } from '../request-personal-bank-onboarding';
 import type { BankKycProvider } from '../providers/types';
 
 const findPersonBySlug = vi.fn();
-const findPersonById = vi.fn();
 const authorizePersonalBankOnboarding = vi.fn();
 const findBankCustomerByPersonAndProvider = vi.fn();
 const insertBankCustomer = vi.fn();
-const bridgeGetKycLink = vi.fn();
+const bridgeGetCustomer = vi.fn();
 
 vi.mock('../../../people/server/queries', () => ({
   findPersonBySlug: (...args: unknown[]) => findPersonBySlug(...args),
-  findPersonById: (...args: unknown[]) => findPersonById(...args),
 }));
 
 vi.mock('../authorize-personal-bank-onboarding', () => ({
@@ -37,7 +37,7 @@ vi.mock('../../../common/server/bridge-client', async () => {
   >('../../../common/server/bridge-client');
   return {
     ...actual,
-    bridgeGetKycLink: (...args: unknown[]) => bridgeGetKycLink(...args),
+    bridgeGetCustomer: (...args: unknown[]) => bridgeGetCustomer(...args),
   };
 });
 
@@ -57,15 +57,8 @@ const mockProvider: BankKycProvider = {
   createTransfer: vi.fn(),
   registerExternalAccount: vi.fn(),
   createLiquidationAddress: vi.fn(),
-  createKycLink: vi.fn().mockResolvedValue({
-    providerCustomerId: 'cust_1',
-    providerKycLinkId: 'link_1',
-    kycStatus: 'not_started',
-    isApproved: false,
-    tosStatus: 'pending',
-    kycLink: 'https://bridge.example/kyc',
-    tosLink: 'https://bridge.example/tos',
-  }),
+  createTosLink: vi.fn(),
+  createCustomer: vi.fn(),
 };
 
 const sendConfirmationEmail = vi.fn().mockResolvedValue(undefined);
@@ -85,11 +78,6 @@ describe('requestPersonalBankOnboarding', () => {
     });
     // Submitter's own email matches contactEmail below — bypass-eligible (D5), so these tests
     // exercise the direct-create path (no confirmation email round-trip).
-    findPersonById.mockResolvedValue({
-      id: 10,
-      slug: 'alice',
-      email: 'alice@example.org',
-    });
     findBankCustomerByPersonAndProvider.mockResolvedValue(null);
     insertBankCustomer.mockResolvedValue({
       id: 1,
@@ -108,7 +96,7 @@ describe('requestPersonalBankOnboarding', () => {
           requestedRails: [...onboardingInput.requestedRails],
         },
         { db: mockDb },
-        { kycProvider: mockProvider, sendConfirmationEmail },
+        { sendConfirmationEmail },
       ),
     ).rejects.toMatchObject({
       status: 404,
@@ -130,10 +118,10 @@ describe('requestPersonalBankOnboarding', () => {
           requestedRails: [...onboardingInput.requestedRails],
         },
         { db: mockDb },
-        { kycProvider: mockProvider, sendConfirmationEmail },
+        { sendConfirmationEmail },
       ),
     ).rejects.toMatchObject({ status: 403 });
-    expect(mockProvider.createKycLink).not.toHaveBeenCalled();
+    expect(mockProvider.createCustomer).not.toHaveBeenCalled();
   });
 
   it('returns existing customer without calling provider (idempotent)', async () => {
@@ -144,13 +132,11 @@ describe('requestPersonalBankOnboarding', () => {
       requestedRails: ['eur'],
     };
     findBankCustomerByPersonAndProvider.mockResolvedValue(existingCustomer);
-    bridgeGetKycLink.mockResolvedValue({
-      id: 'link_1',
-      customer_id: 'cust_1',
-      kyc_link: 'https://bridge.example/kyc',
-      tos_link: 'https://bridge.example/tos',
-      kyc_status: 'under_review',
-      tos_status: 'approved',
+    bridgeGetCustomer.mockResolvedValue({
+      id: 'cust_1',
+      type: 'business',
+      status: 'under_review',
+      has_accepted_terms_of_service: true,
     });
 
     const result = await requestPersonalBankOnboarding(
@@ -159,44 +145,38 @@ describe('requestPersonalBankOnboarding', () => {
         requestedRails: [...onboardingInput.requestedRails],
       },
       { db: mockDb },
-      { kycProvider: mockProvider, sendConfirmationEmail },
+      { sendConfirmationEmail },
     );
 
-    expect(result.created).toBe(false);
-    expect(mockProvider.createKycLink).not.toHaveBeenCalled();
+    expect(mockProvider.createCustomer).not.toHaveBeenCalled();
     expect(insertBankCustomer).not.toHaveBeenCalled();
-    expect(bridgeGetKycLink).toHaveBeenCalledWith('link_1');
-    expect(result.kycLink).toBe('https://bridge.example/kyc');
-    // buildCustomerValidations rewrites tos_link's redirect_uri to point at the kyc_link.
-    expect(result.tosLink).toBe(
-      'https://bridge.example/tos?redirect_uri=https%3A%2F%2Fbridge.example%2Fkyc',
-    );
+    expect(bridgeGetCustomer).toHaveBeenCalledWith('cust_1');
+    expect(result.procedures.tos.isComplete).toBe(true);
+    expect(result.procedures.kyc.status).toBe('under_review');
   });
 
-  it('creates an individual customer with personId set', async () => {
+  it('stores a pending individual row with personId set and emails the contact', async () => {
     const result = await requestPersonalBankOnboarding(
       {
         ...onboardingInput,
         requestedRails: [...onboardingInput.requestedRails],
       },
       { db: mockDb },
-      { kycProvider: mockProvider, sendConfirmationEmail },
+      { sendConfirmationEmail },
     );
 
-    expect(mockProvider.createKycLink).toHaveBeenCalledWith(
-      expect.objectContaining({
-        entityType: 'individual',
-        legalName: 'Alice Doe',
-        contactEmail: 'alice@example.org',
-        endorsements: ['sepa', 'base'],
-        idempotencyKey: expect.any(String),
-      }),
+    expect(result.pendingEmailConfirmation).toBe(true);
+    expect(result.ownerName).toBe('Alice Doe');
+    expect(mockProvider.createCustomer).not.toHaveBeenCalled();
+    expect(sendConfirmationEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ contactEmail: 'alice@example.org' }),
     );
     expect(insertBankCustomer).toHaveBeenCalledWith(
       expect.objectContaining({
         personId: 10,
         entityType: 'individual',
-        providerKycLinkId: 'link_1',
+        providerCustomerId: null,
+        providerKycLinkId: null,
         requestedRails: ['eur', 'usd'],
       }),
       expect.any(Object),
@@ -205,8 +185,5 @@ describe('requestPersonalBankOnboarding', () => {
       expect.not.objectContaining({ spaceId: expect.anything() }),
       expect.any(Object),
     );
-    expect(result.created).toBe(true);
-    expect(result.ownerName).toBe('Alice Doe');
-    expect(result.kycLink).toBe('https://bridge.example/kyc');
   });
 });

@@ -1,23 +1,21 @@
 import type { BankEntityType, BankProvider } from '../../types';
 
-export type CreateKycLinkInput = {
+export type CreateCustomerInput = {
   entityType: BankEntityType;
   legalName: string;
   contactEmail: string;
+  /** Single use: the id Bridge hands back after the contact accepts the terms. */
+  signedAgreementId: string;
+  /** Must change whenever `signedAgreementId` does (a different body under one key is rejected). */
   idempotencyKey: string;
   endorsements?: string[];
-  redirectUri?: string;
 };
 
-export type CreateKycLinkResult = {
-  providerCustomerId: string | null;
-  providerKycLinkId: string;
-  kycStatus: string;
-  isApproved: boolean;
-  tosStatus: string | null;
-  kycLink: string;
-  tosLink: string | null;
-};
+export type CreateCustomerResult =
+  | { kind: 'created'; providerCustomerId: string }
+  /** The email already belonged to a Bridge customer; that customer is linked. */
+  | { kind: 'linked_existing'; providerCustomerId: string }
+  | { kind: 'invalid_agreement' };
 
 export type ProvisionVirtualAccountInput = {
   customerId: string;
@@ -69,7 +67,9 @@ export type CreateTransferResult = {
 
 export interface BankKycProvider {
   readonly provider: BankProvider;
-  createKycLink(input: CreateKycLinkInput): Promise<CreateKycLinkResult>;
+  /** A fresh Bridge terms-of-service page. Bridge appends `signed_agreement_id` to `redirectUri`. */
+  createTosLink(input: { redirectUri: string }): Promise<{ url: string }>;
+  createCustomer(input: CreateCustomerInput): Promise<CreateCustomerResult>;
   provisionVirtualAccount(
     input: ProvisionVirtualAccountInput,
   ): Promise<ProvisionVirtualAccountResult>;

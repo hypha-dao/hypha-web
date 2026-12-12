@@ -20,23 +20,17 @@ import { buildPublicStatusFromCustomer } from '../get-space-bank-customer-public
 
 const customer = {
   id: 1,
-  providerKycLinkId: 'kyc_1',
   providerCustomerId: 'cust_1',
   requestedRails: ['usd'],
 } as never;
 
 function stateWith(status: string, missing: unknown[]) {
   return {
-    kycLink: {
-      id: 'kyc_1',
-      customer_id: 'cust_1',
-      kyc_link:
-        'https://bridge.withpersona.com/verify?fields%5Bdeveloper_id%5D=dev&reference-id=ref',
-      kyc_status: 'incomplete',
-      tos_status: 'approved',
-    },
     customer: {
+      id: 'cust_1',
+      type: 'business',
       status,
+      has_accepted_terms_of_service: true,
       endorsements: [
         {
           name: 'base',

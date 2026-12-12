@@ -36,7 +36,9 @@ export function emailBankEmailConfirmation({
           ownerLabel,
         )} on Hypha has requested to register this email address with their banking provider (Bridge).`,
       ),
-      paragraph('Click the button below to confirm.'),
+      paragraph(
+        'Click the button below to confirm this email address. You will then be taken to Bridge to accept their terms of service.',
+      ),
       button('Authorize email', verifyLink),
       muted(
         `Or copy and paste this link into your browser:<br />${escapeHtml(

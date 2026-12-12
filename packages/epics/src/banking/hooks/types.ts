@@ -27,9 +27,13 @@ export type BankKycStatus = (typeof BANK_KYC_STATUSES)[number];
 
 export type { BankProvider } from '@hypha-platform/core/client';
 
+/** Mirrors core `BankVerificationLinkKind`. */
+export type BankVerificationLinkKind = 'tos' | 'kyc';
+
+/** The client requests a fresh Bridge link on click; none is carried in the status. */
 export type BankValidationAction = {
-  type: 'link';
-  url: string;
+  type: 'request';
+  kind: BankVerificationLinkKind;
 };
 
 export type BankVerificationProcedurePublic = {
@@ -38,8 +42,6 @@ export type BankVerificationProcedurePublic = {
   isComplete: boolean;
   action?: BankValidationAction;
   linkDisabled?: boolean;
-  /** @deprecated use action.url */
-  link?: string | null;
 };
 
 export type BankCurrencyOperationalStatus =
@@ -104,9 +106,8 @@ export type ProviderFormData = {
 export type BankOnboardingRequestInput = ProviderFormData;
 
 export type BankOnboardingRequestResult = {
-  kycLink: string | null;
-  tosLink: string | null;
-  created: boolean;
+  /** Set when the contact was emailed to confirm the address and accept the terms. */
+  pendingEmailConfirmation?: boolean;
   procedures: BankCustomerPublicStatus['procedures'];
 };
 

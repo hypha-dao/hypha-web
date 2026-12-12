@@ -2,23 +2,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
+process.env.INTERNAL_JWT_SECRET = 'test-secret-at-least-32-bytes-long!!';
+
 import { requestSpaceBankOnboarding } from '../request-space-bank-onboarding';
 import type { BankKycProvider } from '../providers/types';
 
 const findSpaceBySlug = vi.fn();
 const authorizeSpaceBankOnboarding = vi.fn();
-const findPersonById = vi.fn();
 const findBankCustomerBySpaceAndProvider = vi.fn();
 const insertBankCustomer = vi.fn();
-const bridgeGetKycLink = vi.fn();
+const bridgeGetCustomer = vi.fn();
 
 vi.mock('../../../space/server/queries', () => ({
   findSpaceBySlug: (...args: unknown[]) => findSpaceBySlug(...args),
 }));
 
-vi.mock('../../../people/server/queries', () => ({
-  findPersonById: (...args: unknown[]) => findPersonById(...args),
-}));
+vi.mock('../../../people/server/queries', () => ({}));
 
 vi.mock('../authorize-space-bank-onboarding', () => ({
   authorizeSpaceBankOnboarding: (...args: unknown[]) =>
@@ -40,7 +39,7 @@ vi.mock('../../../common/server/bridge-client', async () => {
   >('../../../common/server/bridge-client');
   return {
     ...actual,
-    bridgeGetKycLink: (...args: unknown[]) => bridgeGetKycLink(...args),
+    bridgeGetCustomer: (...args: unknown[]) => bridgeGetCustomer(...args),
   };
 });
 
@@ -60,15 +59,8 @@ const mockProvider: BankKycProvider = {
   createTransfer: vi.fn(),
   registerExternalAccount: vi.fn(),
   createLiquidationAddress: vi.fn(),
-  createKycLink: vi.fn().mockResolvedValue({
-    providerCustomerId: 'cust_1',
-    providerKycLinkId: 'link_1',
-    kycStatus: 'not_started',
-    isApproved: false,
-    tosStatus: 'pending',
-    kycLink: 'https://bridge.example/kyc',
-    tosLink: 'https://bridge.example/tos',
-  }),
+  createTosLink: vi.fn(),
+  createCustomer: vi.fn(),
 };
 
 const sendConfirmationEmail = vi.fn().mockResolvedValue(undefined);
@@ -89,11 +81,6 @@ describe('requestSpaceBankOnboarding', () => {
     });
     // Submitter's own email matches contactEmail below — bypass-eligible (D5), so these tests
     // exercise the direct-create path (no confirmation email round-trip).
-    findPersonById.mockResolvedValue({
-      id: 10,
-      slug: 'alice',
-      email: 'compliance@acme.org',
-    });
     findBankCustomerBySpaceAndProvider.mockResolvedValue(null);
     insertBankCustomer.mockResolvedValue({
       id: 1,
@@ -112,7 +99,7 @@ describe('requestSpaceBankOnboarding', () => {
           requestedRails: [...onboardingInput.requestedRails],
         },
         { db: mockDb },
-        { kycProvider: mockProvider, sendConfirmationEmail },
+        { sendConfirmationEmail },
       ),
     ).rejects.toMatchObject({
       status: 404,
@@ -128,13 +115,11 @@ describe('requestSpaceBankOnboarding', () => {
       requestedRails: ['eur'],
     };
     findBankCustomerBySpaceAndProvider.mockResolvedValue(existingCustomer);
-    bridgeGetKycLink.mockResolvedValue({
-      id: 'link_1',
-      customer_id: 'cust_1',
-      kyc_link: 'https://bridge.example/kyc',
-      tos_link: 'https://bridge.example/tos',
-      kyc_status: 'under_review',
-      tos_status: 'approved',
+    bridgeGetCustomer.mockResolvedValue({
+      id: 'cust_1',
+      type: 'business',
+      status: 'under_review',
+      has_accepted_terms_of_service: true,
     });
 
     const result = await requestSpaceBankOnboarding(
@@ -143,43 +128,38 @@ describe('requestSpaceBankOnboarding', () => {
         requestedRails: [...onboardingInput.requestedRails],
       },
       { db: mockDb },
-      { kycProvider: mockProvider, sendConfirmationEmail },
+      { sendConfirmationEmail },
     );
 
-    expect(result.created).toBe(false);
-    expect(mockProvider.createKycLink).not.toHaveBeenCalled();
+    expect(mockProvider.createCustomer).not.toHaveBeenCalled();
     expect(insertBankCustomer).not.toHaveBeenCalled();
-    expect(bridgeGetKycLink).toHaveBeenCalledWith('link_1');
-    expect(result.kycLink).toBe('https://bridge.example/kyc');
-    // buildCustomerValidations rewrites tos_link's redirect_uri to point at the kyc_link.
-    expect(result.tosLink).toBe(
-      'https://bridge.example/tos?redirect_uri=https%3A%2F%2Fbridge.example%2Fkyc',
-    );
+    expect(bridgeGetCustomer).toHaveBeenCalledWith('cust_1');
+    expect(result.procedures.tos.isComplete).toBe(true);
+    expect(result.procedures.kyc.status).toBe('under_review');
   });
 
-  it('creates customer via provider with requested rails', async () => {
+  it('emails the contact a confirmation link and stores a pending row; no Bridge call yet', async () => {
     const result = await requestSpaceBankOnboarding(
       {
         ...onboardingInput,
         requestedRails: [...onboardingInput.requestedRails],
       },
       { db: mockDb },
-      { kycProvider: mockProvider, sendConfirmationEmail },
+      { sendConfirmationEmail },
     );
 
-    expect(mockProvider.createKycLink).toHaveBeenCalledWith(
-      expect.objectContaining({
-        entityType: 'business',
-        legalName: 'Acme Foundation Ltd.',
-        contactEmail: 'compliance@acme.org',
-        endorsements: ['sepa', 'base'],
-        idempotencyKey: expect.any(String),
-      }),
+    expect(result.pendingEmailConfirmation).toBe(true);
+    expect(mockProvider.createCustomer).not.toHaveBeenCalled();
+    expect(sendConfirmationEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ contactEmail: 'compliance@acme.org' }),
     );
     expect(insertBankCustomer).toHaveBeenCalledWith(
       expect.objectContaining({
-        providerKycLinkId: 'link_1',
+        spaceId: expect.any(Number),
+        providerCustomerId: null,
+        providerKycLinkId: null,
         requestedRails: ['eur', 'usd'],
+        jwtNonce: expect.any(String),
       }),
       expect.any(Object),
     );
@@ -187,7 +167,5 @@ describe('requestSpaceBankOnboarding', () => {
       expect.not.objectContaining({ contactEmail: expect.anything() }),
       expect.any(Object),
     );
-    expect(result.created).toBe(true);
-    expect(result.kycLink).toBe('https://bridge.example/kyc');
   });
 });

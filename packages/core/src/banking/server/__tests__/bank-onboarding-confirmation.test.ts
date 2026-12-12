@@ -3,10 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 process.env.INTERNAL_JWT_SECRET = 'test-secret-at-least-32-bytes-long!!';
+process.env.NEXT_PUBLIC_APP_URL = 'https://app.example';
 
 import {
-  confirmBankEmail,
+  completeBankOnboarding,
+  createBankTermsLink,
   requestBankOnboardingWithConfirmation,
+  validateBankConfirmationToken,
   type BankOnboardingOwnerRef,
 } from '../bank-onboarding-confirmation';
 import type { BankKycProvider } from '../providers/types';
@@ -14,22 +17,18 @@ import { signBankConfirmationJwt } from '../../../common/server/sign-bank-confir
 
 const findBankCustomerBySpaceAndProvider = vi.fn();
 const findBankCustomerByPersonAndProvider = vi.fn();
-const findBankCustomerByNonce = vi.fn();
 const insertBankCustomer = vi.fn();
 const updateBankCustomer = vi.fn();
 const claimBankCustomerForConfirmation = vi.fn();
 const finalizeClaimedBankCustomer = vi.fn();
 const releaseBankCustomerClaim = vi.fn();
-const bridgeGetKycLink = vi.fn();
-const bridgeFindCustomerByEmail = vi.fn();
+const bridgeGetCustomer = vi.fn();
 
 vi.mock('../queries', () => ({
   findBankCustomerBySpaceAndProvider: (...args: unknown[]) =>
     findBankCustomerBySpaceAndProvider(...args),
   findBankCustomerByPersonAndProvider: (...args: unknown[]) =>
     findBankCustomerByPersonAndProvider(...args),
-  findBankCustomerByNonce: (...args: unknown[]) =>
-    findBankCustomerByNonce(...args),
 }));
 
 vi.mock('../mutations', () => ({
@@ -49,29 +48,24 @@ vi.mock('../../../common/server/bridge-client', async () => {
   >('../../../common/server/bridge-client');
   return {
     ...actual,
-    bridgeGetKycLink: (...args: unknown[]) => bridgeGetKycLink(...args),
-    bridgeFindCustomerByEmail: (...args: unknown[]) =>
-      bridgeFindCustomerByEmail(...args),
+    bridgeGetCustomer: (...args: unknown[]) => bridgeGetCustomer(...args),
   };
 });
 
 const mockDb = {} as never;
 
+const createCustomer = vi.fn();
+const createTosLink = vi.fn();
 const mockProvider: BankKycProvider = {
   provider: 'bridge',
   provisionVirtualAccount: vi.fn(),
   createTransfer: vi.fn(),
   registerExternalAccount: vi.fn(),
   createLiquidationAddress: vi.fn(),
-  createKycLink: vi.fn().mockResolvedValue({
-    providerCustomerId: 'cust_1',
-    providerKycLinkId: 'link_1',
-    kycStatus: 'not_started',
-    isApproved: false,
-    tosStatus: 'pending',
-    kycLink: 'https://bridge.example/kyc',
-    tosLink: 'https://bridge.example/tos',
-  }),
+  createTosLink: (...args: Parameters<BankKycProvider['createTosLink']>) =>
+    createTosLink(...args),
+  createCustomer: (...args: Parameters<BankKycProvider['createCustomer']>) =>
+    createCustomer(...args),
 };
 
 const spaceOwner: BankOnboardingOwnerRef = {
@@ -83,6 +77,15 @@ const spaceOwner: BankOnboardingOwnerRef = {
 
 const sendConfirmationEmail = vi.fn().mockResolvedValue(undefined);
 
+const baseInput = {
+  ownerRef: spaceOwner,
+  entityType: 'business' as const,
+  legalName: 'Acme Foundation Ltd.',
+  contactEmail: 'compliance@acme.org',
+  submitterPersonId: 10,
+  sendConfirmationEmail,
+};
+
 describe('requestBankOnboardingWithConfirmation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -91,55 +94,22 @@ describe('requestBankOnboardingWithConfirmation', () => {
     sendConfirmationEmail.mockClear();
   });
 
-  it('creates directly when the submitter is the email owner (bypass, D5)', async () => {
+  it('signs a token and emails it, even when the submitter email matches the contact', async () => {
     const result = await requestBankOnboardingWithConfirmation(
       {
-        ownerRef: spaceOwner,
-        entityType: 'business',
-        legalName: 'Acme Foundation Ltd.',
-        contactEmail: 'me+sandbox@example.com',
+        ...baseInput,
+        contactEmail: 'me@example.com',
         requestedRails: ['eur'],
-        submitterPersonId: 10,
-        submitterEmail: 'me@example.com',
-        sendConfirmationEmail,
       },
       { db: mockDb },
-      { kycProvider: mockProvider },
-    );
-
-    expect(result.kind).toBe('created');
-    expect(mockProvider.createKycLink).toHaveBeenCalledWith(
-      expect.objectContaining({ contactEmail: 'me+sandbox@example.com' }),
-    );
-    expect(sendConfirmationEmail).not.toHaveBeenCalled();
-    expect(insertBankCustomer).toHaveBeenCalledWith(
-      expect.objectContaining({ spaceId: 1, providerKycLinkId: 'link_1' }),
-      expect.any(Object),
-    );
-  });
-
-  it('signs a JWT and sends a confirmation email when the submitter is not the email owner', async () => {
-    const result = await requestBankOnboardingWithConfirmation(
-      {
-        ownerRef: spaceOwner,
-        entityType: 'business',
-        legalName: 'Acme Foundation Ltd.',
-        contactEmail: 'compliance@acme.org',
-        requestedRails: ['eur'],
-        submitterPersonId: 10,
-        submitterEmail: 'me@example.com',
-        sendConfirmationEmail,
-      },
-      { db: mockDb },
-      { kycProvider: mockProvider },
     );
 
     expect(result.kind).toBe('pendingConfirmation');
-    expect(mockProvider.createKycLink).not.toHaveBeenCalled();
+    expect(createCustomer).not.toHaveBeenCalled();
     expect(sendConfirmationEmail).toHaveBeenCalledTimes(1);
     const sentArg = sendConfirmationEmail.mock.calls[0][0];
     expect(sentArg.ownerLabel).toBe('Acme');
-    expect(sentArg.contactEmail).toBe('compliance@acme.org');
+    expect(sentArg.contactEmail).toBe('me@example.com');
     expect(typeof sentArg.token).toBe('string');
     expect(insertBankCustomer).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -153,152 +123,37 @@ describe('requestBankOnboardingWithConfirmation', () => {
   });
 
   it('never includes the confirmation token in the returned result', async () => {
-    const result = await requestBankOnboardingWithConfirmation(
-      {
-        ownerRef: spaceOwner,
-        entityType: 'business',
-        legalName: 'Acme Foundation Ltd.',
-        contactEmail: 'compliance@acme.org',
-        submitterPersonId: 10,
-        submitterEmail: 'me@example.com',
-        sendConfirmationEmail,
-      },
-      { db: mockDb },
-      { kycProvider: mockProvider },
-    );
+    const result = await requestBankOnboardingWithConfirmation(baseInput, {
+      db: mockDb,
+    });
 
-    expect(JSON.stringify(result)).not.toContain('eyJ'); // no JWT-looking substring
+    expect(JSON.stringify(result)).not.toContain('eyJ');
     expect('confirmationToken' in result).toBe(false);
   });
 
-  it('returns existing status without calling the provider when already linked (idempotent)', async () => {
+  it('returns existing status from the Bridge customer when already created (idempotent)', async () => {
     findBankCustomerBySpaceAndProvider.mockResolvedValue({
       id: 1,
-      providerKycLinkId: 'link_1',
+      providerKycLinkId: null,
       providerCustomerId: 'cust_1',
       requestedRails: ['eur'],
       jwtNonce: null,
     });
-    bridgeGetKycLink.mockResolvedValue({
-      id: 'link_1',
-      customer_id: 'cust_1',
-      kyc_link: 'https://bridge.example/kyc',
-      kyc_status: 'under_review',
+    bridgeGetCustomer.mockResolvedValue({
+      id: 'cust_1',
+      type: 'business',
+      status: 'under_review',
+      has_accepted_terms_of_service: true,
     });
 
-    const result = await requestBankOnboardingWithConfirmation(
-      {
-        ownerRef: spaceOwner,
-        entityType: 'business',
-        legalName: 'Acme Foundation Ltd.',
-        contactEmail: 'compliance@acme.org',
-        submitterPersonId: 10,
-        submitterEmail: 'me@example.com',
-        sendConfirmationEmail,
-      },
-      { db: mockDb },
-      { kycProvider: mockProvider },
-    );
+    const result = await requestBankOnboardingWithConfirmation(baseInput, {
+      db: mockDb,
+    });
 
     expect(result.kind).toBe('existing');
-    expect(mockProvider.createKycLink).not.toHaveBeenCalled();
+    expect(bridgeGetCustomer).toHaveBeenCalledWith('cust_1');
+    expect(sendConfirmationEmail).not.toHaveBeenCalled();
     expect(insertBankCustomer).not.toHaveBeenCalled();
-  });
-
-  it('claims and finalizes an existing pending row on bypass instead of inserting a duplicate', async () => {
-    findBankCustomerBySpaceAndProvider.mockResolvedValue({
-      id: 7,
-      providerKycLinkId: null,
-      providerCustomerId: null,
-      jwtNonce: 'old-nonce',
-      requestedRails: ['eur'],
-    });
-    claimBankCustomerForConfirmation.mockResolvedValue({ id: 7 });
-    finalizeClaimedBankCustomer.mockResolvedValue({ id: 7 });
-
-    const result = await requestBankOnboardingWithConfirmation(
-      {
-        ownerRef: spaceOwner,
-        entityType: 'business',
-        legalName: 'Acme Foundation Ltd.',
-        contactEmail: 'me+sandbox@example.com',
-        requestedRails: ['eur'],
-        submitterPersonId: 10,
-        submitterEmail: 'me@example.com',
-        sendConfirmationEmail,
-      },
-      { db: mockDb },
-      { kycProvider: mockProvider },
-    );
-
-    expect(result.kind).toBe('created');
-    expect(insertBankCustomer).not.toHaveBeenCalled();
-    expect(claimBankCustomerForConfirmation).toHaveBeenCalledWith(
-      { id: 7, expectedNonce: 'old-nonce' },
-      expect.any(Object),
-    );
-    expect(finalizeClaimedBankCustomer).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 7, providerKycLinkId: 'link_1' }),
-      expect.any(Object),
-    );
-  });
-
-  it('rejects a bypass request when the row is already claimed by an in-flight confirmation', async () => {
-    findBankCustomerBySpaceAndProvider.mockResolvedValue({
-      id: 7,
-      providerKycLinkId: null,
-      providerCustomerId: null,
-      jwtNonce: null,
-      requestedRails: ['eur'],
-    });
-
-    await expect(
-      requestBankOnboardingWithConfirmation(
-        {
-          ownerRef: spaceOwner,
-          entityType: 'business',
-          legalName: 'Acme Foundation Ltd.',
-          contactEmail: 'me+sandbox@example.com',
-          requestedRails: ['eur'],
-          submitterPersonId: 10,
-          submitterEmail: 'me@example.com',
-          sendConfirmationEmail,
-        },
-        { db: mockDb },
-        { kycProvider: mockProvider },
-      ),
-    ).rejects.toThrow(/already being processed/i);
-    expect(mockProvider.createKycLink).not.toHaveBeenCalled();
-    expect(claimBankCustomerForConfirmation).not.toHaveBeenCalled();
-  });
-
-  it('rejects a bypass request that loses the claim to a concurrent resend or confirm', async () => {
-    findBankCustomerBySpaceAndProvider.mockResolvedValue({
-      id: 7,
-      providerKycLinkId: null,
-      providerCustomerId: null,
-      jwtNonce: 'old-nonce',
-      requestedRails: ['eur'],
-    });
-    claimBankCustomerForConfirmation.mockResolvedValue(null);
-
-    await expect(
-      requestBankOnboardingWithConfirmation(
-        {
-          ownerRef: spaceOwner,
-          entityType: 'business',
-          legalName: 'Acme Foundation Ltd.',
-          contactEmail: 'me+sandbox@example.com',
-          requestedRails: ['eur'],
-          submitterPersonId: 10,
-          submitterEmail: 'me@example.com',
-          sendConfirmationEmail,
-        },
-        { db: mockDb },
-        { kycProvider: mockProvider },
-      ),
-    ).rejects.toThrow(/just changed/i);
-    expect(mockProvider.createKycLink).not.toHaveBeenCalled();
   });
 
   it('rotates the nonce and clears any in-flight claim on resend instead of inserting a duplicate', async () => {
@@ -310,19 +165,9 @@ describe('requestBankOnboardingWithConfirmation', () => {
       requestedRails: ['eur'],
     });
 
-    const result = await requestBankOnboardingWithConfirmation(
-      {
-        ownerRef: spaceOwner,
-        entityType: 'business',
-        legalName: 'Acme Foundation Ltd.',
-        contactEmail: 'compliance@acme.org',
-        submitterPersonId: 10,
-        submitterEmail: 'me@example.com',
-        sendConfirmationEmail,
-      },
-      { db: mockDb },
-      { kycProvider: mockProvider },
-    );
+    const result = await requestBankOnboardingWithConfirmation(baseInput, {
+      db: mockDb,
+    });
 
     expect(result.kind).toBe('pendingConfirmation');
     expect(insertBankCustomer).not.toHaveBeenCalled();
@@ -330,13 +175,10 @@ describe('requestBankOnboardingWithConfirmation', () => {
       expect.objectContaining({ id: 1, jwtNonce: expect.any(String) }),
       expect.any(Object),
     );
-    const newNonce = updateBankCustomer.mock.calls[0][0].jwtNonce;
-    expect(newNonce).not.toBe('old-nonce');
+    expect(updateBankCustomer.mock.calls[0][0].jwtNonce).not.toBe('old-nonce');
   });
 
-  it('updates (not inserts) on resend even while a confirm has the row claimed', async () => {
-    // Simulates the claimed window: a confirm claimed the row (jwtNonce -> null, per
-    // claimBankCustomerForConfirmation) but hasn't finalized providerKycLinkId yet.
+  it('updates (not inserts) on resend even while a completion has the row claimed', async () => {
     findBankCustomerBySpaceAndProvider.mockResolvedValue({
       id: 1,
       providerKycLinkId: null,
@@ -345,19 +187,9 @@ describe('requestBankOnboardingWithConfirmation', () => {
       requestedRails: ['eur'],
     });
 
-    const result = await requestBankOnboardingWithConfirmation(
-      {
-        ownerRef: spaceOwner,
-        entityType: 'business',
-        legalName: 'Acme Foundation Ltd.',
-        contactEmail: 'compliance@acme.org',
-        submitterPersonId: 10,
-        submitterEmail: 'me@example.com',
-        sendConfirmationEmail,
-      },
-      { db: mockDb },
-      { kycProvider: mockProvider },
-    );
+    const result = await requestBankOnboardingWithConfirmation(baseInput, {
+      db: mockDb,
+    });
 
     expect(result.kind).toBe('pendingConfirmation');
     expect(insertBankCustomer).not.toHaveBeenCalled();
@@ -368,85 +200,290 @@ describe('requestBankOnboardingWithConfirmation', () => {
   });
 });
 
-describe('confirmBankEmail', () => {
+async function signToken(
+  overrides: Partial<Parameters<typeof signBankConfirmationJwt>[0]> = {},
+) {
+  return signBankConfirmationJwt({
+    ownerType: 'space',
+    ownerId: 1,
+    ownerSlug: 'acme',
+    ownerLabel: 'Acme',
+    entityType: 'business',
+    legalName: 'Acme Foundation Ltd.',
+    contactEmail: 'compliance@acme.org',
+    requestedRails: ['eur'],
+    submitterPersonId: 10,
+    ...overrides,
+  });
+}
+
+function rowWith(overrides: Record<string, unknown>) {
+  return {
+    id: 1,
+    providerCustomerId: null,
+    providerKycLinkId: null,
+    jwtNonce: null,
+    ...overrides,
+  };
+}
+
+describe('validateBankConfirmationToken', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    bridgeFindCustomerByEmail.mockResolvedValue(null);
-    // Default: the compare-and-swap claim succeeds (row still matches the nonce being confirmed).
-    claimBankCustomerForConfirmation.mockImplementation(
-      async ({ id }: { id: number; expectedNonce: string }) => ({
-        id,
-        jwtNonce: null,
-        providerKycLinkId: null,
-      }),
-    );
-    // Default: the final CAS write succeeds (nothing revoked the claim in the meantime).
-    finalizeClaimedBankCustomer.mockImplementation(
-      async (input: {
-        id: number;
-        providerCustomerId: string | null;
-        providerKycLinkId: string;
-        requestedRails: string[];
-      }) => ({
-        id: input.id,
-        providerCustomerId: input.providerCustomerId,
-        providerKycLinkId: input.providerKycLinkId,
-        requestedRails: input.requestedRails,
-      }),
-    );
   });
 
-  async function signAndStorePending(nonce?: string) {
-    const signed = await signBankConfirmationJwt({
+  it('needs terms while the nonce is live, without claiming or calling Bridge', async () => {
+    const { token, nonce } = await signToken();
+    findBankCustomerBySpaceAndProvider.mockResolvedValue(
+      rowWith({ jwtNonce: nonce }),
+    );
+
+    const result = await validateBankConfirmationToken(token, { db: mockDb });
+
+    expect(result).toEqual({
+      ok: true,
+      state: 'needs_terms',
       ownerType: 'space',
-      ownerId: 1,
-      ownerSlug: 'acme',
       ownerLabel: 'Acme',
-      entityType: 'business',
-      legalName: 'Acme Foundation Ltd.',
-      contactEmail: 'compliance@acme.org',
-      requestedRails: ['eur'],
-      submitterPersonId: 10,
     });
-    findBankCustomerByNonce.mockResolvedValue({
-      id: 1,
-      jwtNonce: nonce ?? signed.nonce,
-      providerKycLinkId: null,
-    });
-    return signed.token;
-  }
+    expect(claimBankCustomerForConfirmation).not.toHaveBeenCalled();
+    expect(createCustomer).not.toHaveBeenCalled();
+    expect(createTosLink).not.toHaveBeenCalled();
+  });
 
-  it('finalizes a pending row and calls the Bridge pre-check (informational, D7)', async () => {
-    const token = await signAndStorePending();
-    bridgeFindCustomerByEmail.mockResolvedValue({
-      id: 'existing_cust',
-      type: 'business',
-    });
+  it('is already done when the token owner has a customer id (nonce is cleared by then)', async () => {
+    const { token } = await signToken();
+    findBankCustomerBySpaceAndProvider.mockResolvedValue(
+      rowWith({ providerCustomerId: 'cust_1', jwtNonce: null }),
+    );
 
-    const result = await confirmBankEmail(
+    const result = await validateBankConfirmationToken(token, { db: mockDb });
+
+    expect(result).toMatchObject({ ok: true, state: 'already_done' });
+  });
+
+  it('reads a person-owned token from the person row', async () => {
+    const { token } = await signToken({ ownerType: 'person', ownerId: 7 });
+    findBankCustomerByPersonAndProvider.mockResolvedValue(
+      rowWith({ providerCustomerId: 'cust_p' }),
+    );
+
+    const result = await validateBankConfirmationToken(token, { db: mockDb });
+
+    expect(findBankCustomerByPersonAndProvider).toHaveBeenCalledWith(
+      expect.objectContaining({ personId: 7 }),
+      expect.anything(),
+    );
+    expect(result).toMatchObject({ ok: true, state: 'already_done' });
+  });
+
+  it('rejects an invalid token', async () => {
+    const result = await validateBankConfirmationToken('not-a-token', {
+      db: mockDb,
+    });
+    expect(result).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('rejects when a resend rotated the nonce (D3)', async () => {
+    const { token } = await signToken();
+    findBankCustomerBySpaceAndProvider.mockResolvedValue(
+      rowWith({ jwtNonce: 'rotated' }),
+    );
+    const result = await validateBankConfirmationToken(token, { db: mockDb });
+    expect(result).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('rejects when the owner has no row', async () => {
+    const { token } = await signToken();
+    findBankCustomerBySpaceAndProvider.mockResolvedValue(null);
+    const result = await validateBankConfirmationToken(token, { db: mockDb });
+    expect(result).toEqual({ ok: false, reason: 'invalid' });
+  });
+});
+
+describe('createBankTermsLink', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    createTosLink.mockResolvedValue({ url: 'https://bridge.example/tos?s=1' });
+  });
+
+  it('requests a fresh terms page whose redirect_uri is the verify page with the token', async () => {
+    const { token, nonce } = await signToken();
+    findBankCustomerBySpaceAndProvider.mockResolvedValue(
+      rowWith({ jwtNonce: nonce }),
+    );
+
+    const result = await createBankTermsLink(
       token,
+      { lang: 'de' },
       { db: mockDb },
       { kycProvider: mockProvider },
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.existingBridgeCustomer).toEqual({
-        id: 'existing_cust',
-        type: 'business',
-      });
-      expect(result.ownerLabel).toBe('Acme');
-    }
-    expect(mockProvider.createKycLink).toHaveBeenCalled();
-    expect(finalizeClaimedBankCustomer).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 1, providerKycLinkId: 'link_1' }),
-      expect.any(Object),
+    expect(result).toEqual({ ok: true, url: 'https://bridge.example/tos?s=1' });
+    const { redirectUri } = createTosLink.mock.calls[0][0];
+    const url = new URL(redirectUri);
+    expect(url.origin + url.pathname).toBe(
+      'https://app.example/de/verify/banking',
+    );
+    expect(url.searchParams.get('token')).toBe(token);
+  });
+
+  it('falls back to en for an unusable locale', async () => {
+    const { token, nonce } = await signToken();
+    findBankCustomerBySpaceAndProvider.mockResolvedValue(
+      rowWith({ jwtNonce: nonce }),
+    );
+    await createBankTermsLink(
+      token,
+      { lang: '../evil' },
+      { db: mockDb },
+      { kycProvider: mockProvider },
+    );
+    expect(new URL(createTosLink.mock.calls[0][0].redirectUri).pathname).toBe(
+      '/en/verify/banking',
     );
   });
 
+  it('does not request a link for a finished onboarding', async () => {
+    const { token } = await signToken();
+    findBankCustomerBySpaceAndProvider.mockResolvedValue(
+      rowWith({ providerCustomerId: 'cust_1' }),
+    );
+    const result = await createBankTermsLink(
+      token,
+      {},
+      { db: mockDb },
+      { kycProvider: mockProvider },
+    );
+    expect(result).toEqual({ ok: false, reason: 'already_done' });
+    expect(createTosLink).not.toHaveBeenCalled();
+  });
+});
+
+describe('completeBankOnboarding', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    claimBankCustomerForConfirmation.mockImplementation(
+      async ({ id }: { id: number }) => ({ id, jwtNonce: null }),
+    );
+    finalizeClaimedBankCustomer.mockImplementation(
+      async (input: Record<string, unknown>) => ({ ...input }),
+    );
+    createCustomer.mockResolvedValue({
+      kind: 'created',
+      providerCustomerId: 'cust_new',
+    });
+  });
+
+  async function pending() {
+    const signed = await signToken();
+    findBankCustomerBySpaceAndProvider.mockResolvedValue(
+      rowWith({ jwtNonce: signed.nonce }),
+    );
+    return signed;
+  }
+
+  it('creates the customer after the terms and records only the customer id', async () => {
+    const { token } = await pending();
+
+    const result = await completeBankOnboarding(
+      token,
+      'agreement-1',
+      { db: mockDb },
+      { kycProvider: mockProvider },
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      ownerType: 'space',
+      ownerLabel: 'Acme',
+      linkedExisting: false,
+    });
+    expect(createCustomer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: 'business',
+        legalName: 'Acme Foundation Ltd.',
+        contactEmail: 'compliance@acme.org',
+        signedAgreementId: 'agreement-1',
+        endorsements: ['sepa'],
+      }),
+    );
+    const written = finalizeClaimedBankCustomer.mock.calls[0][0];
+    expect(written).toEqual({
+      id: 1,
+      providerCustomerId: 'cust_new',
+      requestedRails: ['eur'],
+    });
+    expect(written).not.toHaveProperty('providerKycLinkId');
+  });
+
+  it('keys the idempotency on both the token and the agreement id', async () => {
+    const { token, nonce } = await pending();
+
+    await completeBankOnboarding(
+      token,
+      'agreement-1',
+      { db: mockDb },
+      { kycProvider: mockProvider },
+    );
+    expect(createCustomer.mock.calls[0][0].idempotencyKey).toBe(
+      `bank-customer:${nonce}:agreement-1`,
+    );
+
+    await completeBankOnboarding(
+      token,
+      'agreement-2',
+      { db: mockDb },
+      { kycProvider: mockProvider },
+    );
+    expect(createCustomer.mock.calls[1][0].idempotencyKey).toBe(
+      `bank-customer:${nonce}:agreement-2`,
+    );
+  });
+
+  it('links the existing Bridge customer when the email was already used', async () => {
+    const { token } = await pending();
+    createCustomer.mockResolvedValue({
+      kind: 'linked_existing',
+      providerCustomerId: 'cust_old',
+    });
+
+    const result = await completeBankOnboarding(
+      token,
+      'agreement-1',
+      { db: mockDb },
+      { kycProvider: mockProvider },
+    );
+
+    expect(result).toMatchObject({ ok: true, linkedExisting: true });
+    expect(
+      finalizeClaimedBankCustomer.mock.calls[0][0].providerCustomerId,
+    ).toBe('cust_old');
+  });
+
+  it('reports success without touching Bridge when the onboarding is already done', async () => {
+    const { token } = await signToken();
+    findBankCustomerBySpaceAndProvider.mockResolvedValue(
+      rowWith({ providerCustomerId: 'cust_1' }),
+    );
+
+    const result = await completeBankOnboarding(
+      token,
+      'agreement-1',
+      { db: mockDb },
+      { kycProvider: mockProvider },
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    expect(claimBankCustomerForConfirmation).not.toHaveBeenCalled();
+    expect(createCustomer).not.toHaveBeenCalled();
+  });
+
   it('rejects an invalid token', async () => {
-    const result = await confirmBankEmail(
-      'not-a-real-token',
+    const result = await completeBankOnboarding(
+      'nope',
+      'agreement-1',
       { db: mockDb },
       { kycProvider: mockProvider },
     );
@@ -454,117 +491,103 @@ describe('confirmBankEmail', () => {
   });
 
   it('rejects when the nonce no longer matches (rotated by a resend, D3)', async () => {
-    const token = await signAndStorePending('a-different-current-nonce');
-
-    const result = await confirmBankEmail(
+    const { token } = await signToken();
+    findBankCustomerBySpaceAndProvider.mockResolvedValue(
+      rowWith({ jwtNonce: 'rotated' }),
+    );
+    const result = await completeBankOnboarding(
       token,
+      'agreement-1',
       { db: mockDb },
       { kycProvider: mockProvider },
     );
     expect(result).toEqual({ ok: false, reason: 'invalid' });
-    expect(mockProvider.createKycLink).not.toHaveBeenCalled();
+    expect(createCustomer).not.toHaveBeenCalled();
   });
 
-  it('rejects a concurrent confirm that loses the compare-and-swap claim', async () => {
-    const token = await signAndStorePending();
-    // Simulates a second in-flight confirm of the same token: the row is already claimed by the
-    // first request (jwt_nonce already cleared, so this claim's WHERE no longer matches).
+  it('rejects a concurrent completion that loses the compare-and-swap claim', async () => {
+    const { token } = await pending();
     claimBankCustomerForConfirmation.mockResolvedValue(null);
 
-    const result = await confirmBankEmail(
+    const result = await completeBankOnboarding(
       token,
+      'agreement-1',
       { db: mockDb },
       { kycProvider: mockProvider },
     );
+
     expect(result).toEqual({ ok: false, reason: 'invalid' });
-    expect(mockProvider.createKycLink).not.toHaveBeenCalled();
+    expect(createCustomer).not.toHaveBeenCalled();
   });
 
-  it('rejects (without throwing) when a resend revokes this claim while the provider call is in flight', async () => {
-    const token = await signAndStorePending();
-    // Simulates: claim succeeded (jwt_nonce -> null), but a resend rotated jwt_nonce to a new
-    // value before the final write — finalizeClaimedBankCustomer's CAS then matches 0 rows and
-    // returns null.
+  it('rejects (without throwing) when a resend revokes the claim while Bridge is called', async () => {
+    const { token } = await pending();
     finalizeClaimedBankCustomer.mockResolvedValue(null);
 
-    const result = await confirmBankEmail(
+    const result = await completeBankOnboarding(
       token,
+      'agreement-1',
       { db: mockDb },
       { kycProvider: mockProvider },
     );
 
     expect(result).toEqual({ ok: false, reason: 'invalid' });
-    // The provider call itself still happened (and, per D7/D8, Bridge's own email-based dedup
-    // means the resent link's eventual confirmation lands on the same customer) — what matters is
-    // that this superseded attempt doesn't report success or corrupt the row.
-    expect(mockProvider.createKycLink).toHaveBeenCalled();
-    // No restoration write here: nothing threw, so the failure-recovery path never runs — a
-    // resend already moved the row on, and there's nothing to release or restore.
-    expect(updateBankCustomer).not.toHaveBeenCalled();
-    expect(releaseBankCustomerClaim).not.toHaveBeenCalled();
   });
 
-  it('uses a stable per-token idempotency key so a retried finalize replays instead of duplicating', async () => {
-    const token = await signAndStorePending();
+  it('releases the claim and asks for the terms again when Bridge rejects the agreement id', async () => {
+    const { token, nonce } = await pending();
+    createCustomer.mockResolvedValue({ kind: 'invalid_agreement' });
 
-    await confirmBankEmail(
+    const result = await completeBankOnboarding(
       token,
-      { db: mockDb },
-      { kycProvider: mockProvider },
-    );
-    await confirmBankEmail(
-      token,
+      'agreement-1',
       { db: mockDb },
       { kycProvider: mockProvider },
     );
 
-    const keys = (
-      mockProvider.createKycLink as ReturnType<typeof vi.fn>
-    ).mock.calls.map(([arg]) => arg.idempotencyKey);
-    expect(keys).toHaveLength(2);
-    expect(keys[0]).toBe(keys[1]);
+    expect(result).toEqual({ ok: false, reason: 'terms_invalid' });
+    expect(finalizeClaimedBankCustomer).not.toHaveBeenCalled();
+    expect(releaseBankCustomerClaim).toHaveBeenCalledWith(
+      { id: 1, restoreNonce: nonce },
+      expect.anything(),
+    );
   });
 
   it('releases the claim if the provider call fails, so a retry or resend can proceed', async () => {
-    const token = await signAndStorePending();
-    (
-      mockProvider.createKycLink as ReturnType<typeof vi.fn>
-    ).mockRejectedValueOnce(new Error('bridge down'));
+    const { token, nonce } = await pending();
+    createCustomer.mockRejectedValue(new Error('bridge down'));
 
     await expect(
-      confirmBankEmail(token, { db: mockDb }, { kycProvider: mockProvider }),
+      completeBankOnboarding(
+        token,
+        'agreement-1',
+        { db: mockDb },
+        { kycProvider: mockProvider },
+      ),
     ).rejects.toThrow('bridge down');
 
     expect(releaseBankCustomerClaim).toHaveBeenCalledWith(
-      { id: 1, restoreNonce: expect.any(String) },
-      expect.any(Object),
+      { id: 1, restoreNonce: nonce },
+      expect.anything(),
     );
   });
 
-  it('rejects an already-confirmed row', async () => {
-    const { token, nonce } = await signBankConfirmationJwt({
-      ownerType: 'space',
-      ownerId: 1,
-      ownerSlug: 'acme',
-      ownerLabel: 'Acme',
-      entityType: 'business',
-      legalName: 'Acme Foundation Ltd.',
-      contactEmail: 'compliance@acme.org',
-      requestedRails: [],
-      submitterPersonId: 10,
-    });
-    findBankCustomerByNonce.mockResolvedValue({
-      id: 1,
-      jwtNonce: nonce,
-      providerKycLinkId: 'already-linked',
-    });
+  it('releases the claim if recording the customer fails', async () => {
+    const { token, nonce } = await pending();
+    finalizeClaimedBankCustomer.mockRejectedValue(new Error('db down'));
 
-    const result = await confirmBankEmail(
-      token,
-      { db: mockDb },
-      { kycProvider: mockProvider },
+    await expect(
+      completeBankOnboarding(
+        token,
+        'agreement-1',
+        { db: mockDb },
+        { kycProvider: mockProvider },
+      ),
+    ).rejects.toThrow('db down');
+
+    expect(releaseBankCustomerClaim).toHaveBeenCalledWith(
+      { id: 1, restoreNonce: nonce },
+      expect.anything(),
     );
-    expect(result).toEqual({ ok: false, reason: 'already_confirmed' });
-    expect(mockProvider.createKycLink).not.toHaveBeenCalled();
   });
 });

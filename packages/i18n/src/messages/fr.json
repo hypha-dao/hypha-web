@@ -5064,8 +5064,7 @@
         "legalName": "Nom complet",
         "currenciesDescription": "Sélectionnez les devises que vous souhaitez utiliser pour les paiements bancaires. Vous serez vérifié une fois avec notre partenaire bancaire."
       },
-      "bypassEligibleHint": "Il s'agit de votre propre e-mail vérifié — aucune étape de confirmation supplémentaire n'est nécessaire.",
-      "confirmationRequiredHint": "Nous enverrons un lien de confirmation à cette adresse avant de l'activer, car ce n'est pas votre e-mail vérifié enregistré."
+      "confirmationRequiredHint": "Nous enverrons un lien à cette adresse. Le contact confirme l'e-mail et accepte les conditions d'utilisation de Bridge avant que nous créions le compte."
     },
     "notStarted": {
       "description": "Les services bancaires ne sont pas encore configurés pour ce space.",
@@ -5285,7 +5284,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Confirmez votre e-mail client Bridge",
-      "description": "Nous avons envoyé un lien de confirmation à l'adresse e-mail que vous avez indiquée. Cliquez dessus pour continuer la configuration bancaire — nous ne contacterons pas Bridge tant que vous n'aurez pas confirmé.",
+      "description": "Nous avons envoyé un lien de confirmation à l'adresse e-mail que vous avez indiquée. La personne qui le reçoit doit confirmer l'e-mail et accepter les conditions d'utilisation de Bridge. Nous ne contacterons pas Bridge avant. Revenez ensuite ici pour continuer.",
       "resendCta": "Renvoyer l'e-mail de confirmation",
       "resending": "Envoi en cours…"
     }
@@ -6101,16 +6100,22 @@
     "ctaExplore": "Explorer le réseau"
   },
   "VerifyBanking": {
-    "loadingTitle": "Confirmation de votre e-mail…",
-    "loadingDescription": "Un instant, nous vérifions votre lien de confirmation.",
-    "successTitle": "E-mail confirmé",
-    "successDescription": "Merci — {ownerLabel} peut désormais poursuivre la vérification Bridge.",
+    "loadingTitle": "Vérification de votre lien…",
+    "loadingDescription": "Veuillez patienter pendant que nous vérifions votre lien de confirmation.",
+    "termsTitle": "Acceptez les conditions chez Bridge",
+    "termsDescription": "Nous vous redirigeons vers Bridge pour accepter les conditions d'utilisation de {ownerLabel}. Si rien ne se passe, utilisez le bouton ci-dessous.",
+    "termsButton": "Continuer vers les conditions",
+    "completingTitle": "Finalisation de la configuration…",
+    "completingDescription": "Configuration du compte chez Bridge. Veuillez garder cette page ouverte.",
+    "successTitle": "Tout est prêt",
+    "successDescription": "Merci. L'e-mail est confirmé et les conditions sont acceptées : {ownerLabel} peut poursuivre la vérification Bridge depuis Hypha. Vous pouvez fermer cette page.",
     "errorExpiredTitle": "Lien expiré",
     "errorExpiredDescription": "Ce lien de confirmation a expiré. Retournez aux paramètres bancaires et renvoyez-le.",
     "errorInvalidTitle": "Lien non valide",
     "errorInvalidDescription": "Ce lien de confirmation n'est plus valide — il a peut-être déjà été utilisé ou remplacé par une demande plus récente.",
-    "errorAlreadyConfirmedTitle": "Déjà confirmé",
-    "errorAlreadyConfirmedDescription": "Cet e-mail a déjà été confirmé.",
+    "errorTermsTitle": "Les conditions n'ont pas été acceptées",
+    "errorTermsDescription": "Bridge n'a pas pu utiliser cette acceptation. Veuillez accepter à nouveau les conditions.",
+    "errorTermsButton": "Accepter à nouveau les conditions",
     "errorGenericTitle": "Un problème est survenu",
     "errorGenericDescription": "Nous n'avons pas pu confirmer cet e-mail. Veuillez réessayer plus tard."
   },

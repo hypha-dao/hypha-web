@@ -8,21 +8,18 @@ import {
   type BankingProviderState,
 } from '../providers/bridge/banking-provider-state';
 
-const kycLink = {
-  id: 'kyc_1',
-  customer_id: 'cust_1',
-  kyc_link: 'https://example.com/kyc',
-  kyc_status: 'approved',
-  tos_status: 'approved',
-} as never;
-
 function makeState(
   endorsements: { name: string; status: string }[],
   pairs: string[] = [],
 ): BankingProviderState {
   return {
-    kycLink,
-    customer: { endorsements } as never,
+    customer: {
+      id: 'cust_1',
+      type: 'business',
+      status: 'active',
+      has_accepted_terms_of_service: true,
+      endorsements,
+    } as never,
     virtualAccountKeys: new Set(),
     virtualAccountPairs: new Set(pairs),
     liquidationAddressPairs: new Set(),

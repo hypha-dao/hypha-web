@@ -1914,8 +1914,7 @@
         "legalName": "Volledige naam",
         "currenciesDescription": "Selecteer de valuta die u wilt gebruiken voor bankuitbetalingen. U wordt eenmalig geverifieerd bij onze bankpartner."
       },
-      "bypassEligibleHint": "Dit is uw eigen geverifieerde e-mailadres — geen extra bevestigingsstap nodig.",
-      "confirmationRequiredHint": "We sturen een bevestigingslink naar dit adres voordat we het inschakelen, omdat dit niet uw eigen geverifieerde e-mailadres is."
+      "confirmationRequiredHint": "We sturen een link naar dit adres. De contactpersoon bevestigt het e-mailadres en accepteert de gebruiksvoorwaarden van Bridge voordat we het account aanmaken."
     },
     "notStarted": {
       "description": "Bankieren is nog niet ingesteld voor deze ruimte.",
@@ -2135,7 +2134,7 @@
     },
     "pendingEmailConfirmation": {
       "title": "Bevestig het e-mailadres van de Bridge-klant",
-      "description": "We hebben een bevestigingslink gestuurd naar het e-mailadres dat u hebt ingevoerd. Klik erop om door te gaan met het instellen van banking — we nemen pas contact op met Bridge zodra u heeft bevestigd.",
+      "description": "We hebben een bevestigingslink gestuurd naar het e-mailadres dat u hebt ingevoerd. De persoon die de link ontvangt, moet het e-mailadres bevestigen en de gebruiksvoorwaarden van Bridge accepteren. Tot dan nemen we geen contact op met Bridge. Kom daarna hier terug om verder te gaan.",
       "resendCta": "Bevestigingsmail opnieuw versturen",
       "resending": "Opnieuw verzenden…"
     }
@@ -6110,16 +6109,22 @@
     "ctaExplore": "Netwerk verkennen"
   },
   "VerifyBanking": {
-    "loadingTitle": "Uw e-mail wordt bevestigd…",
-    "loadingDescription": "Een moment geduld terwijl we uw bevestigingslink verifiëren.",
-    "successTitle": "E-mail bevestigd",
-    "successDescription": "Bedankt — {ownerLabel} kan nu doorgaan met de Bridge-verificatie.",
+    "loadingTitle": "Je link wordt gecontroleerd…",
+    "loadingDescription": "Even geduld terwijl we je bevestigingslink controleren.",
+    "termsTitle": "Accepteer de voorwaarden bij Bridge",
+    "termsDescription": "We sturen je door naar Bridge om de gebruiksvoorwaarden voor {ownerLabel} te accepteren. Gebeurt er niets, gebruik dan de knop hieronder.",
+    "termsButton": "Door naar de voorwaarden",
+    "completingTitle": "Instelling afronden…",
+    "completingDescription": "Het account wordt bij Bridge ingesteld. Houd deze pagina open.",
+    "successTitle": "Klaar",
+    "successDescription": "Bedankt. Het e-mailadres is bevestigd en de voorwaarden zijn geaccepteerd, dus {ownerLabel} kan de Bridge-verificatie vanuit Hypha voortzetten. Je kunt deze pagina sluiten.",
     "errorExpiredTitle": "Link verlopen",
     "errorExpiredDescription": "Deze bevestigingslink is verlopen. Ga terug naar de bankinstellingen en verstuur deze opnieuw.",
     "errorInvalidTitle": "Link niet meer geldig",
     "errorInvalidDescription": "Deze bevestigingslink is niet meer geldig — deze is mogelijk al gebruikt of vervangen door een nieuwer verzoek.",
-    "errorAlreadyConfirmedTitle": "Al bevestigd",
-    "errorAlreadyConfirmedDescription": "Dit e-mailadres is al bevestigd.",
+    "errorTermsTitle": "De voorwaarden zijn niet geaccepteerd",
+    "errorTermsDescription": "Bridge kon die acceptatie niet gebruiken. Accepteer de voorwaarden opnieuw.",
+    "errorTermsButton": "Voorwaarden opnieuw accepteren",
     "errorGenericTitle": "Er is iets misgegaan",
     "errorGenericDescription": "We konden dit e-mailadres niet bevestigen. Probeer het later opnieuw."
   },
