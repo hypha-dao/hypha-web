@@ -74,13 +74,10 @@ export type BankEndorsementPublicStatus = {
 
 export type BankOnboardingResult = {
   provider: BankProvider;
-  created: boolean;
-  /** Set when a #2288 email-ownership confirmation was sent instead of creating the customer now. */
+  /** Set when the contact was emailed to confirm the address and accept the terms. */
   pendingEmailConfirmation?: boolean;
   spaceTitle: string;
   requesterSlug: string | null;
-  kycLink: string | null;
-  tosLink: string | null;
   procedures: {
     tos: BankValidationRequirement;
     kyc: BankValidationRequirement;
@@ -108,14 +105,11 @@ export type RequestPersonalBankOnboardingInput = {
 
 export type PersonalBankOnboardingResult = {
   provider: BankProvider;
-  created: boolean;
   /** Set when a #2288 email-ownership confirmation was sent instead of creating the customer now. */
   pendingEmailConfirmation?: boolean;
   /** Person display/legal name — used to personalize the KYC email. */
   ownerName: string;
   requesterSlug: string | null;
-  kycLink: string | null;
-  tosLink: string | null;
   procedures: {
     tos: BankValidationRequirement;
     kyc: BankValidationRequirement;

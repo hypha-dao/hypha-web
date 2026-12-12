@@ -68,7 +68,6 @@ export const claimBankCustomerForConfirmation = async (
 export type FinalizeClaimedBankCustomerInput = {
   id: number;
   providerCustomerId: string;
-  providerKycLinkId: string | null;
   requestedRails: BankCustomerRequestedRails;
 };
 
@@ -89,7 +88,6 @@ export const finalizeClaimedBankCustomer = async (
     .update(bankCustomers)
     .set({
       providerCustomerId: input.providerCustomerId,
-      providerKycLinkId: input.providerKycLinkId,
       requestedRails: input.requestedRails,
       updatedAt: new Date(),
     })

@@ -1,29 +1,19 @@
 import 'server-only';
 
+import { randomUUID } from 'node:crypto';
+
 const DEFAULT_BRIDGE_API_BASE_URL = 'https://api.sandbox.bridge.xyz';
 
-export type BridgeCreateKycLinkRequest = {
-  full_name: string;
-  email: string;
+/** Body of POST /v0/customers. `signed_agreement_id` is single use (from the ToS link redirect). */
+export type BridgeCreateCustomerRequest = {
   type: 'business' | 'individual';
-  endorsements?: string[];
-  redirect_uri?: string;
-};
-
-export type BridgeCreateKycLinkResponse = {
-  id: string;
-  /** Present after KYC progresses; often absent on initial POST /v0/kyc_links. */
-  customer_id?: string | null;
-  /** Present on GET /v0/kyc_links/{id}; used for endorsement KYC link query param only. */
+  signed_agreement_id: string;
   email?: string;
-  kyc_link: string;
-  tos_link?: string | null;
-  kyc_status: string;
-  tos_status?: string | null;
-  created_at?: string;
+  business_legal_name?: string;
+  first_name?: string;
+  last_name?: string;
+  endorsements?: string[];
 };
-
-export type BridgeGetKycLinkResponse = BridgeCreateKycLinkResponse;
 
 export type BridgeCreateVirtualAccountRequest = {
   source: { currency: string };
@@ -168,21 +158,6 @@ function isBridgeCustomerRecord(
   );
 }
 
-function isBridgeKycLinkRecord(
-  value: unknown,
-): value is BridgeCreateKycLinkResponse {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-
-  const record = value as Record<string, unknown>;
-  return (
-    typeof record.id === 'string' &&
-    typeof record.kyc_link === 'string' &&
-    typeof record.kyc_status === 'string'
-  );
-}
-
 export type BridgeGetCustomerKycLinkOptions = {
   endorsement?: string;
   /**
@@ -241,25 +216,6 @@ export function readBridgeHostedLink(parsed: unknown): BridgeHostedLink {
   throw new Error(
     'Bridge API returned an unexpected hosted link response shape',
   );
-}
-
-/**
- * Bridge returns 400 with `existing_kyc_link` when the email already has an active KYC link.
- * Treat it as success — same shape as a normal 200 response.
- */
-function extractExistingKycLinkFromErrorBody(
-  parsed: unknown,
-): BridgeCreateKycLinkResponse | null {
-  if (typeof parsed !== 'object' || parsed === null) {
-    return null;
-  }
-
-  const existing = (parsed as Record<string, unknown>).existing_kyc_link;
-  if (!isBridgeKycLinkRecord(existing)) {
-    return null;
-  }
-
-  return existing;
 }
 
 function getBridgeConfig() {
@@ -394,79 +350,82 @@ function isBridgeVirtualAccountRecord(
   );
 }
 
-export async function bridgeGetKycLink(
-  kycLinkId: string,
-): Promise<BridgeGetKycLinkResponse> {
-  const parsed = await bridgeRequest(
-    `/v0/kyc_links/${encodeURIComponent(kycLinkId)}`,
-    {
-      method: 'GET',
-    },
-  );
-
-  if (!isBridgeKycLinkRecord(parsed)) {
-    throw new Error(
-      'Bridge API returned an unexpected KYC link response shape',
-    );
+/**
+ * POST /v0/customers/tos_links. Bridge answers `{ url }`; `redirect_uri` is a query param on that
+ * URL (not a body field). After "Accept" Bridge redirects there, keeps our own query params and
+ * appends `signed_agreement_id`.
+ */
+export async function bridgeCreateTosLink(options?: {
+  redirectUri?: string;
+}): Promise<BridgeHostedLink> {
+  const parsed = await bridgeRequest('/v0/customers/tos_links', {
+    method: 'POST',
+    idempotencyKey: randomUUID(),
+  });
+  const link = readBridgeHostedLink(parsed);
+  if (!link.url) {
+    throw new Error('Bridge API returned an empty terms of service link');
   }
-
-  return parsed;
+  return { url: appendRedirectUri(link.url, options?.redirectUri) };
 }
 
-export async function bridgeCreateKycLink(
-  body: BridgeCreateKycLinkRequest,
+export type BridgeCreateCustomerResult =
+  | { kind: 'created'; customer: BridgeGetCustomerResponse }
+  | { kind: 'duplicate_email' }
+  | { kind: 'invalid_agreement' };
+
+function bridgeBodyKeys(body: unknown): Record<string, unknown> {
+  if (typeof body !== 'object' || body === null) return {};
+  const source = (body as Record<string, unknown>).source;
+  if (typeof source !== 'object' || source === null) return {};
+  const key = (source as Record<string, unknown>).key;
+  return typeof key === 'object' && key !== null
+    ? (key as Record<string, unknown>)
+    : {};
+}
+
+/**
+ * POST /v0/customers. Two 400s are expected outcomes, not failures:
+ * - the email already belongs to a customer (`source.key.email`, "already exists");
+ * - the `signed_agreement_id` is invalid or already used (`source.key.signed_agreement_id`).
+ * A failed create does not consume the agreement id.
+ *
+ * The idempotency key must change with the agreement id: the same key with a different body is a
+ * 422 "Bad Idempotency Key".
+ */
+export async function bridgeCreateCustomer(
+  body: BridgeCreateCustomerRequest,
   idempotencyKey: string,
-): Promise<BridgeCreateKycLinkResponse> {
-  const { apiKey, baseUrl } = getBridgeConfig();
-  const url = `${baseUrl.replace(/\/$/, '')}/v0/kyc_links`;
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Api-Key': apiKey,
-      'Content-Type': 'application/json',
-      'Idempotency-Key': idempotencyKey,
-    },
-    body: JSON.stringify(body),
-  });
-
-  const text = await response.text();
-  let parsed: unknown;
+): Promise<BridgeCreateCustomerResult> {
   try {
-    parsed = text ? JSON.parse(text) : null;
-  } catch {
-    parsed = text;
-  }
-
-  if (!response.ok) {
-    if (response.status === 400) {
-      const existing = extractExistingKycLinkFromErrorBody(parsed);
-      if (existing) {
-        if (!existing.customer_id) {
-          throw new Error(
-            'Bridge API returned existing_kyc_link with no customer_id',
-          );
-        }
-        return existing;
+    const parsed = await bridgeRequest('/v0/customers', {
+      method: 'POST',
+      body,
+      idempotencyKey,
+    });
+    if (!isBridgeCustomerRecord(parsed)) {
+      throw new Error(
+        'Bridge API returned an unexpected customer response shape',
+      );
+    }
+    return { kind: 'created', customer: parsed };
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    if (status === 400) {
+      const keys = bridgeBodyKeys((error as { body?: unknown }).body);
+      const emailIssue = keys.email;
+      if (
+        typeof emailIssue === 'string' &&
+        /already exists/i.test(emailIssue)
+      ) {
+        return { kind: 'duplicate_email' };
+      }
+      if (typeof keys.signed_agreement_id === 'string') {
+        return { kind: 'invalid_agreement' };
       }
     }
-
-    const detail =
-      typeof parsed === 'object' && parsed !== null
-        ? JSON.stringify(parsed)
-        : String(parsed);
-    throw new Error(
-      `Bridge API error (${response.status}): ${detail.slice(0, 500)}`,
-    );
+    throw error;
   }
-
-  if (!isBridgeKycLinkRecord(parsed)) {
-    throw new Error(
-      'Bridge API returned an unexpected KYC link response shape',
-    );
-  }
-
-  return parsed;
 }
 
 export async function bridgeGetCustomerKycLink(
@@ -547,12 +506,9 @@ export async function bridgeUpdateCustomer(
 }
 
 /**
- * Bridge dedups customers by email (#2288) — this surfaces an existing customer under `email`
- * *before* calling `bridgeCreateKycLink`, so the ownership-confirmation flow can inform the user
- * rather than only finding out via `bridgeCreateKycLink`'s reactive `existing_kyc_link` 400-fallback
- * (which stays in place as a safety net regardless — see decisions D7/D8). Called only after
- * ownership of `email` is proven (bypass match or clicked confirmation link) — result informs, does
- * not block (D7).
+ * Bridge dedups customers by email (#2288). Finds the existing customer under `email` when
+ * `POST /v0/customers` answers "email already exists", so it can be linked. Called only after
+ * ownership of `email` is proven (the contact clicked the confirmation link).
  */
 export async function bridgeFindCustomerByEmail(
   email: string,

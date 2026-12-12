@@ -11,7 +11,6 @@ import {
   authenticateBankCustomerRequest,
   extractBearerToken,
 } from '@web/lib/bank-customers/authenticate-bank-customer-request';
-import { sendBankOnboardingEmail } from '@web/lib/bank-customers/send-onboarding-email';
 import { sendBankEmailConfirmationEmail } from '@web/lib/bank-customers/send-email-confirmation';
 
 type Params = { spaceSlug: string };
@@ -103,16 +102,6 @@ export async function POST(
           }),
       },
     );
-
-    if (result.created && result.kycLink) {
-      await sendBankOnboardingEmail({
-        recipientEmail: contactEmail,
-        spaceTitle: result.spaceTitle,
-        legalName,
-        kycLink: result.kycLink,
-        tosLink: result.tosLink,
-      });
-    }
 
     return NextResponse.json(result, {
       headers: { 'Cache-Control': 'private, no-store' },

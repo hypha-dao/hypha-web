@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import {
-  bridgeCreateKycLink,
+  bridgeCreateCustomer,
+  bridgeCreateTosLink,
   bridgeGetCustomerKycLink,
   bridgeGetCustomerTosAcceptanceLink,
   buildCustomerKycLinkQuery,
@@ -14,65 +15,134 @@ const fetchMock = vi.fn();
 
 vi.stubGlobal('fetch', fetchMock);
 
-describe('bridgeCreateKycLink', () => {
+function bridgeError(status: number, body: unknown) {
+  return {
+    ok: false,
+    status,
+    text: async () => JSON.stringify(body),
+  };
+}
+
+describe('Customers API creation', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     fetchMock.mockReset();
     process.env.BRIDGE_API_KEY = 'test-key';
     process.env.BRIDGE_API_BASE_URL = 'https://api.sandbox.bridge.xyz';
   });
 
-  it('returns existing_kyc_link from 400 as a successful response', async () => {
-    const existing = {
-      id: 'kyc_existing_1',
-      customer_id: 'cust_existing',
-      kyc_link: 'https://bridge.example/kyc/existing',
-      tos_link: 'https://bridge.example/tos/existing',
-      kyc_status: 'under_review',
-      tos_status: 'approved',
-      created_at: '2026-05-18T00:00:00Z',
-    };
+  describe('bridgeCreateTosLink', () => {
+    it('posts to /v0/customers/tos_links and adds redirect_uri to the returned url', async () => {
+      fetchMock.mockResolvedValue({
+        ok: true,
+        status: 201,
+        text: async () =>
+          JSON.stringify({
+            url: 'https://dashboard.bridge.xyz/accept-terms?x=1',
+          }),
+      });
 
-    fetchMock.mockResolvedValue({
-      ok: false,
-      status: 400,
-      text: async () =>
-        JSON.stringify({
-          code: 'duplicate',
-          existing_kyc_link: existing,
-        }),
+      const link = await bridgeCreateTosLink({
+        redirectUri: 'https://app.example/en/verify/banking?token=abc.def',
+      });
+
+      expect(String(fetchMock.mock.calls[0][0])).toBe(
+        'https://api.sandbox.bridge.xyz/v0/customers/tos_links',
+      );
+      expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+      const url = new URL(link.url);
+      expect(url.searchParams.get('x')).toBe('1');
+      expect(url.searchParams.get('redirect_uri')).toBe(
+        'https://app.example/en/verify/banking?token=abc.def',
+      );
     });
-
-    const result = await bridgeCreateKycLink(
-      {
-        full_name: 'Acme Foundation Ltd.',
-        email: 'compliance@acme.org',
-        type: 'business',
-      },
-      '550e8400-e29b-41d4-a716-446655440000',
-    );
-
-    expect(result).toEqual(existing);
   });
 
-  it('still throws on 400 without existing_kyc_link', async () => {
-    fetchMock.mockReset();
-    fetchMock.mockResolvedValue({
-      ok: false,
-      status: 400,
-      text: async () => JSON.stringify({ message: 'Invalid email' }),
+  describe('bridgeCreateCustomer', () => {
+    const body = {
+      type: 'business' as const,
+      signed_agreement_id: 'agr-1',
+      email: 'compliance@acme.org',
+      business_legal_name: 'Acme',
+    };
+
+    it('posts the body with the idempotency key and returns the customer', async () => {
+      fetchMock.mockResolvedValue({
+        ok: true,
+        status: 201,
+        text: async () =>
+          JSON.stringify({
+            id: 'cust_1',
+            type: 'business',
+            status: 'not_started',
+          }),
+      });
+
+      const result = await bridgeCreateCustomer(body, 'key-1');
+
+      expect(result).toMatchObject({
+        kind: 'created',
+        customer: { id: 'cust_1' },
+      });
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(String(url)).toBe('https://api.sandbox.bridge.xyz/v0/customers');
+      expect(init.headers['Idempotency-Key']).toBe('key-1');
+      expect(JSON.parse(init.body)).toEqual(body);
     });
 
-    await expect(
-      bridgeCreateKycLink(
-        {
-          full_name: 'Acme',
-          email: 'bad@example.com',
-          type: 'business',
-        },
-        '550e8400-e29b-41d4-a716-446655440000',
-      ),
-    ).rejects.toThrow(/Bridge API error \(400\)/);
+    it('reports a duplicate email as a result, not an error', async () => {
+      fetchMock.mockResolvedValue(
+        bridgeError(400, {
+          code: 'invalid_parameters',
+          source: {
+            location: 'body',
+            key: { email: 'A customer with this email already exists' },
+          },
+        }),
+      );
+      await expect(bridgeCreateCustomer(body, 'key-1')).resolves.toEqual({
+        kind: 'duplicate_email',
+      });
+    });
+
+    it('reports an invalid or used agreement id as a result', async () => {
+      fetchMock.mockResolvedValue(
+        bridgeError(400, {
+          code: 'invalid_parameters',
+          source: {
+            location: 'body',
+            key: { signed_agreement_id: 'Invalid or used signed_agreement_id' },
+          },
+        }),
+      );
+      await expect(bridgeCreateCustomer(body, 'key-1')).resolves.toEqual({
+        kind: 'invalid_agreement',
+      });
+    });
+
+    it('still throws on other 400s and on a Bad Idempotency Key 422', async () => {
+      fetchMock.mockResolvedValueOnce(
+        bridgeError(400, {
+          code: 'invalid_parameters',
+          source: {
+            location: 'body',
+            key: { endorsements: 'x is not a valid value' },
+          },
+        }),
+      );
+      await expect(bridgeCreateCustomer(body, 'key-1')).rejects.toMatchObject({
+        status: 400,
+      });
+
+      fetchMock.mockResolvedValueOnce(
+        bridgeError(422, {
+          code: 'bad_idempotency_key',
+          message: 'Bad Idempotency Key',
+        }),
+      );
+      await expect(bridgeCreateCustomer(body, 'key-1')).rejects.toMatchObject({
+        status: 422,
+      });
+    });
   });
 });
 

@@ -2,14 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createBridgeKycProvider } from '../adapter';
 
-const bridgeCreateKycLink = vi.fn();
+const bridgeCreateCustomer = vi.fn();
+const bridgeCreateTosLink = vi.fn();
+const bridgeFindCustomerByEmail = vi.fn();
 const bridgeCreateVirtualAccount = vi.fn();
 const bridgeCreateTransfer = vi.fn();
 const bridgeCreateExternalAccount = vi.fn();
 const bridgeCreateLiquidationAddress = vi.fn();
 
 vi.mock('../../../../../common/server/bridge-client', () => ({
-  bridgeCreateKycLink: (...args: unknown[]) => bridgeCreateKycLink(...args),
+  bridgeCreateCustomer: (...args: unknown[]) => bridgeCreateCustomer(...args),
+  bridgeCreateTosLink: (...args: unknown[]) => bridgeCreateTosLink(...args),
+  bridgeFindCustomerByEmail: (...args: unknown[]) =>
+    bridgeFindCustomerByEmail(...args),
   bridgeCreateVirtualAccount: (...args: unknown[]) =>
     bridgeCreateVirtualAccount(...args),
   bridgeCreateTransfer: (...args: unknown[]) => bridgeCreateTransfer(...args),
@@ -22,206 +27,169 @@ vi.mock('../../../../../common/server/bridge-client', () => ({
 describe('createBridgeKycProvider', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    bridgeCreateKycLink.mockResolvedValue({
-      id: 'kyc_link_1',
-      customer_id: 'cust_1',
-      kyc_link: 'https://bridge.example/kyc',
-      tos_link: 'https://bridge.example/tos',
-      kyc_status: 'not_started',
-      tos_status: 'pending',
-      created_at: '2026-05-18T00:00:00Z',
+    bridgeCreateCustomer.mockResolvedValue({
+      kind: 'created',
+      customer: { id: 'cust_1', type: 'business' },
     });
   });
 
-  it('maps business input with endorsements and redirectUri', async () => {
-    const provider = createBridgeKycProvider();
-    await provider.createKycLink({
-      entityType: 'business',
-      legalName: 'Acme Foundation Ltd.',
-      contactEmail: 'compliance@acme.org',
-      idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
-      endorsements: ['base', 'sepa'],
-      redirectUri: 'https://app.hypha.earth/en/dho/acme/banking',
-    });
+  const KEY = '550e8400-e29b-41d4-a716-446655440000';
 
-    expect(bridgeCreateKycLink).toHaveBeenCalledWith(
-      {
-        full_name: 'Acme Foundation Ltd.',
-        email: 'compliance@acme.org',
-        type: 'business',
-        endorsements: ['base', 'sepa'],
-        redirect_uri: 'https://app.hypha.earth/en/dho/acme/banking',
-      },
-      '550e8400-e29b-41d4-a716-446655440000',
-    );
+  describe('createTosLink', () => {
+    it('requests a terms link with the redirect uri', async () => {
+      bridgeCreateTosLink.mockResolvedValue({
+        url: 'https://bridge.example/t',
+      });
+      const provider = createBridgeKycProvider();
+      const link = await provider.createTosLink({
+        redirectUri: 'https://app.example/en/verify/banking?token=abc',
+      });
+      expect(link.url).toBe('https://bridge.example/t');
+      expect(bridgeCreateTosLink).toHaveBeenCalledWith({
+        redirectUri: 'https://app.example/en/verify/banking?token=abc',
+      });
+    });
   });
 
-  it('sends default deposit-corridor endorsements when none provided', async () => {
-    const provider = createBridgeKycProvider();
-    await provider.createKycLink({
-      entityType: 'business',
-      legalName: 'Acme Foundation Ltd.',
-      contactEmail: 'compliance@acme.org',
-      idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
-    });
-
-    const [body] = bridgeCreateKycLink.mock.calls[0] as [
-      Record<string, unknown>,
-      string,
-    ];
-    expect(body.endorsements).toEqual(['base', 'sepa']);
-    expect(body).not.toHaveProperty('redirect_uri');
-  });
-
-  it('omits redirect_uri when redirectUri is not provided', async () => {
-    const provider = createBridgeKycProvider();
-    await provider.createKycLink({
-      entityType: 'business',
-      legalName: 'Acme Foundation Ltd.',
-      contactEmail: 'compliance@acme.org',
-      idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
-      endorsements: ['sepa'],
-    });
-
-    const [body] = bridgeCreateKycLink.mock.calls[0] as [
-      Record<string, unknown>,
-      string,
-    ];
-    expect(body.endorsements).toEqual(['sepa']);
-    expect(body).not.toHaveProperty('redirect_uri');
-  });
-
-  it('maps individual entityType to Bridge type individual', async () => {
-    const provider = createBridgeKycProvider();
-    await provider.createKycLink({
-      entityType: 'individual',
-      legalName: 'Jane Doe',
-      contactEmail: 'jane@example.com',
-      idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
-    });
-
-    expect(bridgeCreateKycLink).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'individual' }),
-      expect.any(String),
-    );
-  });
-
-  it('rejects endorsements that are not valid Bridge rails', async () => {
-    const provider = createBridgeKycProvider();
-
-    await expect(
-      provider.createKycLink({
+  describe('createCustomer', () => {
+    it('maps a business with the agreement id, name, email and endorsements', async () => {
+      const provider = createBridgeKycProvider();
+      const result = await provider.createCustomer({
         entityType: 'business',
         legalName: 'Acme Foundation Ltd.',
         contactEmail: 'compliance@acme.org',
-        idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
-        endorsements: ['not_a_bridge_rail'],
-      }),
-    ).rejects.toThrow();
+        signedAgreementId: 'agreement-1',
+        idempotencyKey: KEY,
+        endorsements: ['base', 'sepa'],
+      });
 
-    expect(bridgeCreateKycLink).not.toHaveBeenCalled();
-  });
-
-  it('maps providerCustomerId null when customer_id is absent on create', async () => {
-    bridgeCreateKycLink.mockResolvedValueOnce({
-      id: 'kyc_link_1',
-      kyc_link: 'https://bridge.example/kyc',
-      tos_link: 'https://bridge.example/tos',
-      kyc_status: 'not_started',
-      tos_status: 'pending',
-      created_at: '2026-05-18T00:00:00Z',
+      expect(result).toEqual({ kind: 'created', providerCustomerId: 'cust_1' });
+      expect(bridgeCreateCustomer).toHaveBeenCalledWith(
+        {
+          type: 'business',
+          signed_agreement_id: 'agreement-1',
+          email: 'compliance@acme.org',
+          business_legal_name: 'Acme Foundation Ltd.',
+          endorsements: ['base', 'sepa'],
+        },
+        KEY,
+      );
     });
 
-    const provider = createBridgeKycProvider();
-    const result = await provider.createKycLink({
-      entityType: 'business',
-      legalName: 'Acme Foundation Ltd.',
-      contactEmail: 'compliance@acme.org',
-      idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
+    it('sends default deposit-corridor endorsements when none provided', async () => {
+      const provider = createBridgeKycProvider();
+      await provider.createCustomer({
+        entityType: 'business',
+        legalName: 'Acme',
+        contactEmail: 'a@acme.org',
+        signedAgreementId: 'agreement-1',
+        idempotencyKey: KEY,
+      });
+      expect(bridgeCreateCustomer.mock.calls[0][0].endorsements).toEqual([
+        'base',
+        'sepa',
+      ]);
     });
 
-    expect(result.providerCustomerId).toBeNull();
-  });
-
-  it('returns the Bridge links as received (no rewriting)', async () => {
-    bridgeCreateKycLink.mockResolvedValueOnce({
-      id: 'kyc_link_1',
-      customer_id: 'cust_1',
-      kyc_link:
-        'https://bridge.example/kyc?redirect_uri=https%3A%2F%2Fapp.hypha.earth%2Freturn',
-      tos_link:
-        'https://bridge.example/tos?redirect_uri=https%3A%2F%2Fapp.hypha.earth%2Freturn',
-      kyc_status: 'not_started',
-      tos_status: 'pending',
-      created_at: '2026-05-18T00:00:00Z',
+    it('sends first and last name for an individual with a two-word legal name', async () => {
+      const provider = createBridgeKycProvider();
+      await provider.createCustomer({
+        entityType: 'individual',
+        legalName: 'Jane Doe',
+        contactEmail: 'jane@example.com',
+        signedAgreementId: 'agreement-1',
+        idempotencyKey: KEY,
+      });
+      const body = bridgeCreateCustomer.mock.calls[0][0];
+      expect(body).toMatchObject({
+        type: 'individual',
+        first_name: 'Jane',
+        last_name: 'Doe',
+      });
+      expect(body).not.toHaveProperty('business_legal_name');
     });
 
-    const provider = createBridgeKycProvider();
-    const result = await provider.createKycLink({
-      entityType: 'business',
-      legalName: 'Acme Foundation Ltd.',
-      contactEmail: 'compliance@acme.org',
-      idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
-      redirectUri: 'https://app.hypha.earth/en/dho/acme/banking',
-    });
-
-    expect(result.tosLink).toBe(
-      'https://bridge.example/tos?redirect_uri=https%3A%2F%2Fapp.hypha.earth%2Freturn',
+    it.each(['Jane', 'Maria de la Cruz', 'J D', 'A. B.'])(
+      'leaves the name to the Bridge form when %s cannot be split safely',
+      async (legalName) => {
+        const provider = createBridgeKycProvider();
+        await provider.createCustomer({
+          entityType: 'individual',
+          legalName,
+          contactEmail: 'jane@example.com',
+          signedAgreementId: 'agreement-1',
+          idempotencyKey: KEY,
+        });
+        const body = bridgeCreateCustomer.mock.calls[0][0];
+        expect(body).not.toHaveProperty('first_name');
+        expect(body).not.toHaveProperty('last_name');
+        expect(body.email).toBe('jane@example.com');
+      },
     );
-  });
 
-  it('maps tosLink null when response tos_link is absent', async () => {
-    bridgeCreateKycLink.mockResolvedValueOnce({
-      id: 'kyc_link_1',
-      customer_id: 'cust_1',
-      kyc_link: 'https://bridge.example/kyc',
-      kyc_status: 'not_started',
-      tos_status: 'pending',
-      created_at: '2026-05-18T00:00:00Z',
+    it('rejects endorsements that are not valid Bridge rails', async () => {
+      const provider = createBridgeKycProvider();
+      await expect(
+        provider.createCustomer({
+          entityType: 'business',
+          legalName: 'Acme',
+          contactEmail: 'a@acme.org',
+          signedAgreementId: 'agreement-1',
+          idempotencyKey: KEY,
+          endorsements: ['not_a_bridge_rail'],
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(bridgeCreateCustomer).not.toHaveBeenCalled();
     });
 
-    const provider = createBridgeKycProvider();
-    const result = await provider.createKycLink({
-      entityType: 'business',
-      legalName: 'Acme Foundation Ltd.',
-      contactEmail: 'compliance@acme.org',
-      idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
+    it('links the existing customer when the email is already used', async () => {
+      bridgeCreateCustomer.mockResolvedValue({ kind: 'duplicate_email' });
+      bridgeFindCustomerByEmail.mockResolvedValue({
+        id: 'cust_existing',
+        type: 'business',
+      });
+      const provider = createBridgeKycProvider();
+      const result = await provider.createCustomer({
+        entityType: 'business',
+        legalName: 'Acme',
+        contactEmail: 'a@acme.org',
+        signedAgreementId: 'agreement-1',
+        idempotencyKey: KEY,
+      });
+      expect(result).toEqual({
+        kind: 'linked_existing',
+        providerCustomerId: 'cust_existing',
+      });
+      expect(bridgeFindCustomerByEmail).toHaveBeenCalledWith('a@acme.org');
     });
 
-    expect(result.tosLink).toBeNull();
-  });
-
-  it('sets isApproved true when kyc_status is approved', async () => {
-    bridgeCreateKycLink.mockResolvedValueOnce({
-      id: 'kyc_link_1',
-      customer_id: 'cust_1',
-      kyc_link: 'https://bridge.example/kyc',
-      kyc_status: 'approved',
-      tos_status: 'approved',
-      created_at: '2026-05-18T00:00:00Z',
+    it('fails when Bridge says the email is used but finds no customer', async () => {
+      bridgeCreateCustomer.mockResolvedValue({ kind: 'duplicate_email' });
+      bridgeFindCustomerByEmail.mockResolvedValue(null);
+      const provider = createBridgeKycProvider();
+      await expect(
+        provider.createCustomer({
+          entityType: 'business',
+          legalName: 'Acme',
+          contactEmail: 'a@acme.org',
+          signedAgreementId: 'agreement-1',
+          idempotencyKey: KEY,
+        }),
+      ).rejects.toThrow(/no customer was found/);
     });
 
-    const provider = createBridgeKycProvider();
-    const result = await provider.createKycLink({
-      entityType: 'business',
-      legalName: 'Acme Foundation Ltd.',
-      contactEmail: 'compliance@acme.org',
-      idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
+    it('reports an unusable agreement id', async () => {
+      bridgeCreateCustomer.mockResolvedValue({ kind: 'invalid_agreement' });
+      const provider = createBridgeKycProvider();
+      const result = await provider.createCustomer({
+        entityType: 'business',
+        legalName: 'Acme',
+        contactEmail: 'a@acme.org',
+        signedAgreementId: 'used',
+        idempotencyKey: KEY,
+      });
+      expect(result).toEqual({ kind: 'invalid_agreement' });
     });
-
-    expect(result.isApproved).toBe(true);
-  });
-
-  it('sets isApproved false when kyc_status is not approved', async () => {
-    const provider = createBridgeKycProvider();
-    const result = await provider.createKycLink({
-      entityType: 'business',
-      legalName: 'Acme Foundation Ltd.',
-      contactEmail: 'compliance@acme.org',
-      idempotencyKey: '550e8400-e29b-41d4-a716-446655440000',
-    });
-
-    expect(result.isApproved).toBe(false);
   });
 
   describe('provisionVirtualAccount', () => {

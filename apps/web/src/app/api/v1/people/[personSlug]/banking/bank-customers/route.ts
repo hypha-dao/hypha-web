@@ -8,7 +8,6 @@ import { db } from '@hypha-platform/storage-postgres';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { authenticatePersonalBankCustomerRequest } from '@web/lib/bank-customers/authenticate-personal-bank-customer-request';
-import { sendBankOnboardingEmail } from '@web/lib/bank-customers/send-onboarding-email';
 import { sendBankEmailConfirmationEmail } from '@web/lib/bank-customers/send-email-confirmation';
 
 type Params = { personSlug: string };
@@ -105,16 +104,6 @@ export async function POST(
           }),
       },
     );
-
-    if (result.created && result.kycLink) {
-      await sendBankOnboardingEmail({
-        recipientEmail: contactEmail,
-        spaceTitle: result.ownerName,
-        legalName,
-        kycLink: result.kycLink,
-        tosLink: result.tosLink,
-      });
-    }
 
     return NextResponse.json(result, {
       headers: { 'Cache-Control': 'private, no-store' },

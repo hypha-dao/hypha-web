@@ -106,9 +106,8 @@ export type ProviderFormData = {
 export type BankOnboardingRequestInput = ProviderFormData;
 
 export type BankOnboardingRequestResult = {
-  kycLink: string | null;
-  tosLink: string | null;
-  created: boolean;
+  /** Set when the contact was emailed to confirm the address and accept the terms. */
+  pendingEmailConfirmation?: boolean;
   procedures: BankCustomerPublicStatus['procedures'];
 };
 

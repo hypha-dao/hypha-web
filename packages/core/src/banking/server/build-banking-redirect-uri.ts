@@ -33,6 +33,19 @@ export function buildBankingKycRedirectUri(
   )}/treasury?tab=bank-accounts&banking=return`;
 }
 
+/**
+ * Where Bridge's terms page sends the contact back to: the public verify page, with the
+ * confirmation token (it carries the form data and authorizes the next step).
+ */
+export function buildBankingVerifyRedirectUri(
+  lang: string,
+  token: string,
+): string {
+  return `${resolveBankingAppOrigin()}/${lang}/verify/banking?token=${encodeURIComponent(
+    token,
+  )}`;
+}
+
 /** Same, for a person's own banking page (my wallet). */
 export function buildPersonalBankingKycRedirectUri(lang: string): string {
   return `${resolveBankingAppOrigin()}/${lang}/my-wallet/banking?banking=return`;

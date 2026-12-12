@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
+process.env.INTERNAL_JWT_SECRET = 'test-secret-at-least-32-bytes-long!!';
+
 import { requestSpaceBankOnboarding } from '../request-space-bank-onboarding';
 import type { BankKycProvider } from '../providers/types';
 
@@ -60,15 +62,8 @@ const mockProvider: BankKycProvider = {
   createTransfer: vi.fn(),
   registerExternalAccount: vi.fn(),
   createLiquidationAddress: vi.fn(),
-  createKycLink: vi.fn().mockResolvedValue({
-    providerCustomerId: 'cust_1',
-    providerKycLinkId: 'link_1',
-    kycStatus: 'not_started',
-    isApproved: false,
-    tosStatus: 'pending',
-    kycLink: 'https://bridge.example/kyc',
-    tosLink: 'https://bridge.example/tos',
-  }),
+  createTosLink: vi.fn(),
+  createCustomer: vi.fn(),
 };
 
 const sendConfirmationEmail = vi.fn().mockResolvedValue(undefined);
@@ -112,7 +107,7 @@ describe('requestSpaceBankOnboarding', () => {
           requestedRails: [...onboardingInput.requestedRails],
         },
         { db: mockDb },
-        { kycProvider: mockProvider, sendConfirmationEmail },
+        { sendConfirmationEmail },
       ),
     ).rejects.toMatchObject({
       status: 404,
@@ -141,43 +136,38 @@ describe('requestSpaceBankOnboarding', () => {
         requestedRails: [...onboardingInput.requestedRails],
       },
       { db: mockDb },
-      { kycProvider: mockProvider, sendConfirmationEmail },
+      { sendConfirmationEmail },
     );
 
-    expect(result.created).toBe(false);
-    expect(mockProvider.createKycLink).not.toHaveBeenCalled();
+    expect(mockProvider.createCustomer).not.toHaveBeenCalled();
     expect(insertBankCustomer).not.toHaveBeenCalled();
     expect(bridgeGetCustomer).toHaveBeenCalledWith('cust_1');
-    // Links are requested on click, never carried by the onboarding result.
-    expect(result.kycLink).toBeNull();
-    expect(result.tosLink).toBeNull();
     expect(result.procedures.tos.isComplete).toBe(true);
     expect(result.procedures.kyc.status).toBe('under_review');
   });
 
-  it('creates customer via provider with requested rails', async () => {
+  it('emails the contact a confirmation link and stores a pending row; no Bridge call yet', async () => {
     const result = await requestSpaceBankOnboarding(
       {
         ...onboardingInput,
         requestedRails: [...onboardingInput.requestedRails],
       },
       { db: mockDb },
-      { kycProvider: mockProvider, sendConfirmationEmail },
+      { sendConfirmationEmail },
     );
 
-    expect(mockProvider.createKycLink).toHaveBeenCalledWith(
-      expect.objectContaining({
-        entityType: 'business',
-        legalName: 'Acme Foundation Ltd.',
-        contactEmail: 'compliance@acme.org',
-        endorsements: ['sepa', 'base'],
-        idempotencyKey: expect.any(String),
-      }),
+    expect(result.pendingEmailConfirmation).toBe(true);
+    expect(mockProvider.createCustomer).not.toHaveBeenCalled();
+    expect(sendConfirmationEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ contactEmail: 'compliance@acme.org' }),
     );
     expect(insertBankCustomer).toHaveBeenCalledWith(
       expect.objectContaining({
-        providerKycLinkId: 'link_1',
+        spaceId: expect.any(Number),
+        providerCustomerId: null,
+        providerKycLinkId: null,
         requestedRails: ['eur', 'usd'],
+        jwtNonce: expect.any(String),
       }),
       expect.any(Object),
     );
@@ -185,7 +175,5 @@ describe('requestSpaceBankOnboarding', () => {
       expect.not.objectContaining({ contactEmail: expect.anything() }),
       expect.any(Object),
     );
-    expect(result.created).toBe(true);
-    expect(result.kycLink).toBe('https://bridge.example/kyc');
   });
 });
