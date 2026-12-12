@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ScheduledItem } from '../../schedule/types';
 import {
   firstTwoMarkdownParagraphs,
+  isLocalCalendarDay,
   liquidTreasuryRows,
+  liquidTreasuryTotalUsd,
+  missionStatAmount,
+  nextNowRefreshDelayMs,
   selectActiveQuests,
   selectTopSignalsLast7Days,
   selectUpcomingCalls,
@@ -49,6 +53,26 @@ describe('firstTwoMarkdownParagraphs', () => {
     expect(firstTwoMarkdownParagraphs('Only this.')).toEqual({
       heading: 'Only this.',
       body: '',
+    });
+  });
+
+  it('keeps body text that follows an ATX heading in the same chunk', () => {
+    expect(
+      firstTwoMarkdownParagraphs('# Mission\nWe grow food together.'),
+    ).toEqual({
+      heading: 'We grow food together.',
+      body: '',
+    });
+  });
+
+  it('strips markdown marks from heading and body', () => {
+    expect(
+      firstTwoMarkdownParagraphs(
+        '**Grow food** with [neighbors](https://example.org)\n\nJoin us.',
+      ),
+    ).toEqual({
+      heading: 'Grow food with neighbors',
+      body: 'Join us.',
     });
   });
 });
@@ -128,6 +152,104 @@ describe('selectUpcomingCalls', () => {
       ),
     ).toEqual([]);
   });
+
+  it('includes a call that started yesterday and is still live after midnight', () => {
+    const rows = selectUpcomingCalls(
+      [
+        scheduledItem({
+          id: 10,
+          type: 'call',
+          title: 'Midnight spanning',
+          startsAt: new Date(2026, 5, 14, 23, 0, 0),
+          endsAt: new Date(2026, 5, 15, 13, 0, 0),
+        }),
+      ],
+      now,
+    );
+    expect(rows.map((row) => row.title)).toEqual(['Midnight spanning']);
+  });
+});
+
+describe('nextNowRefreshDelayMs + selectUpcomingCalls', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('drops an ended call and surfaces the 4th when time advances', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
+    const items = [
+      scheduledItem({
+        id: 1,
+        type: 'call',
+        title: 'Ending soon',
+        startsAt: new Date(2026, 5, 15, 11, 0, 0),
+        endsAt: new Date(2026, 5, 15, 12, 30, 0),
+      }),
+      scheduledItem({
+        id: 2,
+        type: 'call',
+        title: 'Later today',
+        startsAt: new Date(2026, 5, 15, 18, 0, 0),
+        endsAt: new Date(2026, 5, 15, 19, 0, 0),
+      }),
+      scheduledItem({
+        id: 3,
+        type: 'meeting',
+        title: 'Tomorrow meeting',
+        startsAt: new Date(2026, 5, 16, 10, 0, 0),
+        endsAt: new Date(2026, 5, 16, 11, 0, 0),
+      }),
+      scheduledItem({
+        id: 4,
+        type: 'call',
+        title: 'Next week extra',
+        startsAt: new Date(2026, 5, 22, 10, 0, 0),
+        endsAt: new Date(2026, 5, 22, 11, 0, 0),
+      }),
+    ];
+    let now = new Date();
+    let rows = selectUpcomingCalls(items, now, 3);
+    expect(rows.map((row) => row.title)).toEqual([
+      'Ending soon',
+      'Later today',
+      'Tomorrow meeting',
+    ]);
+    const delay = nextNowRefreshDelayMs(
+      now.getTime(),
+      rows.map((row) => row.end.getTime()),
+    );
+    expect(delay).toBe(30 * 60 * 1000);
+    vi.advanceTimersByTime(delay);
+    now = new Date();
+    rows = selectUpcomingCalls(items, now, 3);
+    expect(rows.map((row) => row.title)).toEqual([
+      'Later today',
+      'Tomorrow meeting',
+      'Next week extra',
+    ]);
+  });
+});
+
+describe('isLocalCalendarDay', () => {
+  it('compares calendar days in America/New_York, not UTC', () => {
+    const evening = new Date('2026-06-16T03:00:00.000Z');
+    const afterMidnight = new Date('2026-06-16T05:00:00.000Z');
+    expect(isLocalCalendarDay(evening, afterMidnight, 'America/New_York')).toBe(
+      false,
+    );
+    expect(isLocalCalendarDay(evening, evening, 'America/New_York')).toBe(true);
+  });
+});
+
+describe('missionStatAmount', () => {
+  it('returns null when the source errored with no payload', () => {
+    expect(missionStatAmount(new Error('quests failed'), false, 0)).toBeNull();
+  });
+
+  it('returns 0 after a successful empty response', () => {
+    expect(missionStatAmount(undefined, true, 0)).toBe(0);
+  });
 });
 
 describe('selectActiveQuests', () => {
@@ -202,5 +324,13 @@ describe('liquidTreasuryRows', () => {
       { symbol: 'EURC', value: 0, usdEqual: 0 },
       { symbol: 'ETH', value: 0, usdEqual: 0 },
     ]);
+  });
+
+  it('sums headline total from liquid rows only, ignoring HYPHA', () => {
+    const rows = liquidTreasuryRows([
+      { symbol: 'USDC', value: 100, usdEqual: 100 },
+      { symbol: 'HYPHA', value: 100, usdEqual: 100 },
+    ]);
+    expect(liquidTreasuryTotalUsd(rows)).toBe(100);
   });
 });

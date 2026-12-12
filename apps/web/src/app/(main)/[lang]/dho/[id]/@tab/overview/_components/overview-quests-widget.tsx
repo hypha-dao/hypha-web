@@ -20,6 +20,7 @@ import {
   selectActiveQuests,
 } from './overview-ops-helpers';
 import {
+  OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
@@ -178,9 +179,7 @@ export function OverviewQuestsWidget({
   return (
     <section className="flex min-w-0 flex-col gap-4">
       <div className="flex w-full min-w-0 items-center justify-between gap-2">
-        <h2 className="craft-page-title min-w-0 flex-1 text-5 font-medium leading-snug sm:text-6">
-          {title ?? t('questsTitle')}
-        </h2>
+        <h2 className={OVERVIEW_SECTION_TITLE}>{title ?? t('questsTitle')}</h2>
         <OverviewSeeMoreButton
           href={`${home}/quests`}
           label={t('questsSeeMore')}

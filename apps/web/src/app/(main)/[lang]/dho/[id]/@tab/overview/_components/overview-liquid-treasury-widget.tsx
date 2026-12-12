@@ -1,27 +1,27 @@
 'use client';
 
-import Link from 'next/link';
 import useSWR from 'swr';
-import { ChevronRight, Wallet } from 'lucide-react';
+import { Wallet } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useDisplayCurrency } from '@hypha-platform/epics';
-import { Button, Image } from '@hypha-platform/ui';
+import { Image } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
 import {
   LIQUID_TREASURY_LOGOS,
   liquidTreasuryRows,
+  liquidTreasuryTotalUsd,
 } from './overview-ops-helpers';
 import {
+  OVERVIEW_CARD_TITLE,
   OverviewEmptyState,
+  OverviewQuiet,
   OverviewRowsSkeleton,
+  OverviewSeeMoreButton,
   OverviewWidgetShell,
 } from './overview-ops-chrome';
-import {
-  mapSpaceTreasuryAssets,
-  type SpaceTreasuryAsset,
-} from './space-treasury-assets';
+import { fetchOverviewLiquidTreasuryAssets } from './overview-liquid-treasury';
 
 type OverviewLiquidTreasuryWidgetProps = {
   spaceSlug: string;
@@ -41,36 +41,19 @@ export function OverviewLiquidTreasuryWidget({
   const { currency, formatFromUsd } = useDisplayCurrency();
   const { getAccessToken } = useAuthentication();
   const { data, isLoading, error } = useSWR(
-    spaceSlug ? [`/api/v1/spaces/${spaceSlug}/assets?bestEffort=true`] : null,
-    async ([endpoint]) => {
-      const empty = { assets: [] as SpaceTreasuryAsset[], balance: 0 };
-      const token = await getAccessToken();
-      const headers: HeadersInit = {};
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const response = await fetch(endpoint, { headers });
-      if (!response.ok) return empty;
-      const body = (await response.json()) as {
-        assets?: {
-          symbol?: string;
-          value?: number;
-          usdEqual?: number;
-          address?: string;
-        }[];
-        balance?: number;
-      };
-      const assets = mapSpaceTreasuryAssets(body.assets);
-      const balance =
-        typeof body.balance === 'number' && Number.isFinite(body.balance)
-          ? body.balance
-          : assets.reduce((sum, asset) => sum + asset.usdEqual, 0);
-      return { assets, balance };
-    },
-    { revalidateOnFocus: false },
+    spaceSlug
+      ? [
+          `/api/v1/spaces/${spaceSlug}/assets?bestEffort=true`,
+          'overview-liquid-treasury',
+        ]
+      : null,
+    ([endpoint]) => fetchOverviewLiquidTreasuryAssets(endpoint, getAccessToken),
+    { revalidateOnFocus: false, shouldRetryOnError: false },
   );
 
   const assets = data?.assets ?? [];
-  const balance = error ? 0 : data?.balance ?? 0;
-  const rows = liquidTreasuryRows(error ? [] : assets);
+  const rows = liquidTreasuryRows(assets);
+  const balance = liquidTreasuryTotalUsd(rows);
   const tokenCount = rows.filter((row) => row.value > 0).length;
   const isEmpty =
     !isLoading &&
@@ -87,11 +70,13 @@ export function OverviewLiquidTreasuryWidget({
       )}
     >
       <div className="flex min-w-0 flex-col gap-1.5">
-        <h2 className="text-[15px] font-medium text-foreground">
+        <h2 className={OVERVIEW_CARD_TITLE}>
           {title ?? t('liquidTreasuryTitle')}
         </h2>
         {isLoading ? (
           <OverviewRowsSkeleton rows={2} />
+        ) : error ? (
+          <OverviewQuiet>{t('liquidTreasuryError')}</OverviewQuiet>
         ) : (
           <>
             <p
@@ -109,7 +94,7 @@ export function OverviewLiquidTreasuryWidget({
       <div className={cn('min-w-0', sideBySide && 'lg:w-[min(20rem,50%)]')}>
         {isLoading ? (
           <OverviewRowsSkeleton rows={3} />
-        ) : isEmpty ? (
+        ) : error ? null : isEmpty ? (
           <OverviewEmptyState
             framed={false}
             layout="stack"
@@ -153,17 +138,11 @@ export function OverviewLiquidTreasuryWidget({
             ))}
           </ul>
         )}
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="mt-3 h-7 min-h-7 w-full px-2.5"
-        >
-          <Link href={`${home}/treasury`}>
-            {t('liquidTreasurySeeMore')}
-            <ChevronRight className="size-3.5" strokeWidth={1.5} aria-hidden />
-          </Link>
-        </Button>
+        <OverviewSeeMoreButton
+          href={`${home}/treasury`}
+          label={t('liquidTreasurySeeMore')}
+          className="mt-3 w-full"
+        />
       </div>
     </OverviewWidgetShell>
   );

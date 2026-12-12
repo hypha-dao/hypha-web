@@ -46,19 +46,27 @@ export function OverviewWidgetShell({
   );
 }
 
+export const OVERVIEW_CARD_TITLE =
+  'min-w-0 truncate text-base font-semibold leading-snug text-foreground';
+
+export const OVERVIEW_SECTION_TITLE =
+  'craft-page-title min-w-0 flex-1 whitespace-nowrap text-base font-semibold leading-snug sm:text-lg';
+
 export function OverviewSeeMoreButton({
   href,
   label,
+  className,
 }: {
   href: string;
   label: string;
+  className?: string;
 }) {
   return (
     <Button
       asChild
       variant="outline"
       size="sm"
-      className="h-7 min-h-7 shrink-0 whitespace-nowrap px-2.5"
+      className={cn('h-7 min-h-7 shrink-0 whitespace-nowrap px-2.5', className)}
     >
       <Link href={href}>
         {label}
@@ -76,6 +84,7 @@ export function OverviewEmptyState({
   action,
   framed = true,
   layout = 'split',
+  showIcon = true,
 }: {
   icon: LucideIcon;
   title: string;
@@ -84,6 +93,7 @@ export function OverviewEmptyState({
   framed?: boolean;
   /** `split` — wide main: copy left, CTA right from `sm`. `stack` — compact rail. */
   layout?: 'split' | 'stack';
+  showIcon?: boolean;
 }) {
   const split = layout === 'split';
   return (
@@ -97,18 +107,18 @@ export function OverviewEmptyState({
       )}
     >
       <div className="min-w-0 flex-1">
-        <h3 className="craft-page-title flex min-w-0 items-center gap-2 text-[17px] font-medium leading-snug">
-          <Icon
-            className="size-3.5 shrink-0 text-neutral-11"
-            strokeWidth={1.5}
-            aria-hidden
-          />
+        <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold leading-snug text-foreground">
+          {showIcon ? (
+            <Icon
+              className="size-3.5 shrink-0 text-neutral-11"
+              strokeWidth={1.5}
+              aria-hidden
+            />
+          ) : null}
           <span className="min-w-0">{title}</span>
         </h3>
         {description ? (
-          <p className="craft-meta mt-1 text-pretty leading-relaxed">
-            {description}
-          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

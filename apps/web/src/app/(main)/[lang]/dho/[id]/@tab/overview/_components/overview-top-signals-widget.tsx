@@ -21,6 +21,7 @@ import { useMembers } from '@web/hooks/use-members';
 
 import { selectTopSignalsLast7Days, stampOf } from './overview-ops-helpers';
 import {
+  OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
@@ -50,7 +51,7 @@ function SignalOverviewRow({
   const createdMs = stampOf(signal.createdAt);
   const updatedMs = stampOf(signal.updatedAt);
   const comments = signal.messages ?? 0;
-  const showLastReply = comments > 0 && updatedMs > 0 && updatedMs > createdMs;
+  const showUpdated = updatedMs > 0 && updatedMs > createdMs;
 
   return (
     <Link
@@ -89,9 +90,9 @@ function SignalOverviewRow({
             })}
           </span>
         ) : null}
-        {showLastReply ? (
+        {showUpdated ? (
           <span className="text-1 text-neutral-11">
-            {t('topSignalsLastReply', {
+            {t('topSignalsUpdated', {
               when: format.relativeTime(new Date(updatedMs)),
             })}
           </span>
@@ -136,7 +137,7 @@ export function OverviewTopSignalsWidget({
   return (
     <section className="flex min-w-0 flex-col gap-4">
       <div className="flex w-full min-w-0 flex-nowrap items-center justify-between gap-2">
-        <h2 className="craft-page-title flex-1 whitespace-nowrap text-[17px] font-medium leading-snug sm:text-5">
+        <h2 className={OVERVIEW_SECTION_TITLE}>
           {title ?? t('topSignalsTitle')}
         </h2>
         <OverviewSeeMoreButton

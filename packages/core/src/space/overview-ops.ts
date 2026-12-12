@@ -1,6 +1,10 @@
 import { toCalendarEventsInRange } from '../schedule/calendar-events';
+import { getEventDurationMs } from '../schedule/recurrence';
 import type { ScheduledItem } from '../schedule/types';
-import { firstMarkdownParagraph } from '../space-context/markdown';
+import {
+  firstMarkdownParagraph,
+  stripMarkdownToPlain,
+} from '../space-context/markdown';
 import { parseQuestCalendarDate } from '../space-quests/calendar-date';
 
 const CALL_TYPES = new Set(['call', 'meeting']);
@@ -38,10 +42,11 @@ export function firstTwoMarkdownParagraphs(source: string): {
     .filter(Boolean);
   const paragraphs: string[] = [];
   for (const chunk of chunks) {
-    if (/^#{1,6}\s/.test(chunk)) continue;
-    const paragraph = firstMarkdownParagraph(chunk);
+    const stripped = chunk.replace(/^(?:#{1,6}\s+.*(?:\n|$))+/, '').trim();
+    if (!stripped) continue;
+    const paragraph = firstMarkdownParagraph(stripped);
     if (!paragraph) continue;
-    paragraphs.push(paragraph);
+    paragraphs.push(stripMarkdownToPlain(paragraph));
     if (paragraphs.length === 2) break;
   }
   return {
@@ -72,11 +77,15 @@ export function selectUpcomingCalls(
   const to = new Date(from);
   to.setDate(from.getDate() + UPCOMING_CALL_HORIZON_DAYS);
   to.setHours(23, 59, 59, 999);
-  const range = { from, to };
   const nowMs = now.getTime();
   const rows: UpcomingCallRow[] = [];
   for (const item of items) {
     if (!CALL_TYPES.has(item.type)) continue;
+    const dur = getEventDurationMs(item.startsAt, item.endsAt);
+    const range = {
+      from: new Date(Math.min(from.getTime(), nowMs - dur)),
+      to,
+    };
     for (const event of toCalendarEventsInRange(item, range)) {
       if (event.end.getTime() <= nowMs) continue;
       rows.push({
@@ -92,12 +101,48 @@ export function selectUpcomingCalls(
   return rows.slice(0, Math.max(0, limit));
 }
 
-export function isLocalCalendarDay(date: Date, now: Date): boolean {
-  return (
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate()
-  );
+export function isLocalCalendarDay(
+  date: Date,
+  now: Date,
+  timeZone?: string,
+): boolean {
+  if (!timeZone) {
+    return (
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate()
+    );
+  }
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  return fmt.format(date) === fmt.format(now);
+}
+
+/** Delay until the next call end, or 60s when none are in the future. */
+export function nextNowRefreshDelayMs(
+  nowMs: number,
+  endTimes: readonly number[],
+): number {
+  const upcoming = endTimes.filter((end) => end > nowMs);
+  if (upcoming.length === 0) return 60_000;
+  return Math.max(0, Math.min(...upcoming) - nowMs);
+}
+
+/**
+ * `null` when the source failed with no payload — render an em dash.
+ * `0` only after a successful empty response.
+ */
+export function missionStatAmount(
+  error: unknown,
+  hasPayload: boolean,
+  value: number,
+): number | null {
+  if (error != null && !hasPayload) return null;
+  return value;
 }
 
 export type QuestSortable = {
@@ -190,6 +235,12 @@ export function selectTopSignalsLast7Days<T extends SignalSortable>(
       return stampOf(right.createdAt) - stampOf(left.createdAt);
     })
     .slice(0, Math.max(0, limit));
+}
+
+export function liquidTreasuryTotalUsd(
+  rows: readonly LiquidTreasuryRow[],
+): number {
+  return rows.reduce((sum, row) => sum + row.usdEqual, 0);
 }
 
 /** Always USDC, EURC, ETH — zero when missing. */

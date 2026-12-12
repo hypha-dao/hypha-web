@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarClock,
@@ -9,7 +9,12 @@ import {
   Clock,
   Video,
 } from 'lucide-react';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import {
+  useFormatter,
+  useLocale,
+  useTimeZone,
+  useTranslations,
+} from 'next-intl';
 import {
   buildScheduledItemJoinPath,
   isJoinableScheduledItem,
@@ -21,13 +26,16 @@ import { Button } from '@hypha-platform/ui';
 import { buildIcsCalendar, downloadIcsFile } from './overview-ics';
 import {
   isLocalCalendarDay,
+  nextNowRefreshDelayMs,
   selectUpcomingCalls,
   type UpcomingCallRow,
 } from './overview-ops-helpers';
 import {
+  OVERVIEW_CARD_TITLE,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
+  OverviewSeeMoreButton,
   OverviewWidgetShell,
 } from './overview-ops-chrome';
 
@@ -42,12 +50,13 @@ function callIcsEvent(
   spaceSlug: string,
   locale: string,
   origin: string | undefined,
+  description: string,
 ) {
   const url = resolveScheduledItemJoinUrl(row.item, locale, spaceSlug, origin);
   return {
     uid: `hypha-call-${row.id}@hypha.earth`,
     title: row.title,
-    description: url ? `Call room: ${url}` : 'Call room, open to all',
+    description,
     startsAt: row.start,
     endsAt: row.end,
     url,
@@ -61,7 +70,9 @@ export function OverviewUpcomingCallsWidget({
 }: OverviewUpcomingCallsWidgetProps) {
   const t = useTranslations('OverviewOps');
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const format = useFormatter();
+  const [now, setNow] = useState(() => new Date());
   const range = useMemo(() => {
     const from = new Date();
     from.setHours(0, 0, 0, 0);
@@ -75,17 +86,35 @@ export function OverviewUpcomingCallsWidget({
     from: range.from,
     to: range.to,
   });
-  const now = new Date();
   const calls = useMemo(
     () => selectUpcomingCalls(scheduledItems ?? [], now, 3),
-    // Recompute when the list identity changes; `now` is read inside.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scheduledItems],
+    [scheduledItems, now],
   );
+
+  useEffect(() => {
+    const delay = nextNowRefreshDelayMs(
+      now.getTime(),
+      calls.map((row) => row.end.getTime()),
+    );
+    const id = window.setTimeout(() => setNow(new Date()), delay);
+    return () => window.clearTimeout(id);
+  }, [now, calls]);
 
   const timeFormat = {
     hour: '2-digit' as const,
     minute: '2-digit' as const,
+  };
+
+  const icsDescription = (row: UpcomingCallRow, origin?: string) => {
+    const url = resolveScheduledItemJoinUrl(
+      row.item,
+      locale,
+      spaceSlug,
+      origin,
+    );
+    return url
+      ? t('upcomingCallsIcsDescriptionWithUrl', { url })
+      : t('upcomingCallsIcsDescriptionOpen');
   };
 
   const downloadOne = (row: UpcomingCallRow) => {
@@ -93,7 +122,15 @@ export function OverviewUpcomingCallsWidget({
       typeof window !== 'undefined' ? window.location.origin : undefined;
     downloadIcsFile(
       `${row.title.replace(/[^\w-]+/g, '-').slice(0, 40) || 'call'}.ics`,
-      buildIcsCalendar([callIcsEvent(row, spaceSlug, locale, origin)]),
+      buildIcsCalendar([
+        callIcsEvent(
+          row,
+          spaceSlug,
+          locale,
+          origin,
+          icsDescription(row, origin),
+        ),
+      ]),
     );
   };
 
@@ -104,7 +141,15 @@ export function OverviewUpcomingCallsWidget({
     downloadIcsFile(
       'upcoming-calls.ics',
       buildIcsCalendar(
-        calls.map((row) => callIcsEvent(row, spaceSlug, locale, origin)),
+        calls.map((row) =>
+          callIcsEvent(
+            row,
+            spaceSlug,
+            locale,
+            origin,
+            icsDescription(row, origin),
+          ),
+        ),
       ),
     );
   };
@@ -117,7 +162,7 @@ export function OverviewUpcomingCallsWidget({
           strokeWidth={1.5}
           aria-hidden
         />
-        <h2 className="min-w-0 flex-1 truncate text-[15px] font-medium leading-snug text-foreground">
+        <h2 className={`${OVERVIEW_CARD_TITLE} flex-1`}>
           {title ?? t('upcomingCallsTitle')}
         </h2>
         <Link
@@ -127,7 +172,6 @@ export function OverviewUpcomingCallsWidget({
           {t('upcomingCallsSeeAll')}
         </Link>
       </div>
-      <p className="text-1 text-neutral-11">{t('upcomingCallsSubtitle')}</p>
       {isLoading ? (
         <OverviewRowsSkeleton rows={3} />
       ) : error ? (
@@ -137,119 +181,120 @@ export function OverviewUpcomingCallsWidget({
           framed={false}
           layout="stack"
           icon={CalendarClock}
+          showIcon={false}
           title={t('upcomingCallsEmpty')}
           description={t('upcomingCallsEmptyBody')}
           action={
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-7 min-h-7 px-2.5"
-            >
-              <Link href={`${home}/calendar`}>
-                {t('upcomingCallsEmptyCta')}
-              </Link>
-            </Button>
+            <OverviewSeeMoreButton
+              href={`${home}/calendar`}
+              label={t('upcomingCallsEmptyCta')}
+              className="w-full"
+            />
           }
         />
       ) : (
-        <ul className="flex min-w-0 flex-col">
-          {calls.map((row) => {
-            const today = isLocalCalendarDay(row.start, now);
-            const joinable = today && isJoinableScheduledItem(row.item);
-            const joinPath = joinable
-              ? buildScheduledItemJoinPath(row.item, locale, spaceSlug)
-              : null;
-            return (
-              <li
-                key={row.id}
-                className="flex min-w-0 items-center gap-3.5 border-b border-border py-3 last:border-b-0"
-              >
-                <div className="w-10 shrink-0 text-center">
-                  <span className="block text-1 text-neutral-11">
-                    {format.dateTime(row.start, { weekday: 'short' })}
-                  </span>
-                  <span
-                    className="block text-4 tabular-nums text-foreground"
-                    style={{ fontFamily: 'var(--font-family-heading)' }}
-                  >
-                    {format.dateTime(row.start, { day: 'numeric' })}
-                  </span>
-                  <span className="block text-1 text-neutral-11">
-                    {format.dateTime(row.start, { month: 'short' })}
-                  </span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <p className="truncate text-2 font-medium text-foreground">
-                      {row.title}
-                    </p>
-                    {today ? (
-                      <span className="shrink-0 border border-border px-1.5 py-px text-[11px] text-neutral-11">
-                        {t('upcomingCallsToday')}
-                      </span>
-                    ) : null}
+        <>
+          <p className="text-xs text-muted-foreground">
+            {t('upcomingCallsSubtitle')}
+          </p>
+          <ul className="flex min-w-0 flex-col">
+            {calls.map((row) => {
+              const today = isLocalCalendarDay(row.start, now, timeZone);
+              const joinable = today && isJoinableScheduledItem(row.item);
+              const joinPath = joinable
+                ? buildScheduledItemJoinPath(row.item, locale, spaceSlug)
+                : null;
+              return (
+                <li
+                  key={row.id}
+                  className="flex min-w-0 items-center gap-3.5 border-b border-border py-3 last:border-b-0"
+                >
+                  <div className="w-10 shrink-0 text-center">
+                    <span className="block text-1 text-neutral-11">
+                      {format.dateTime(row.start, { weekday: 'short' })}
+                    </span>
+                    <span
+                      className="block text-4 tabular-nums text-foreground"
+                      style={{ fontFamily: 'var(--font-family-heading)' }}
+                    >
+                      {format.dateTime(row.start, { day: 'numeric' })}
+                    </span>
+                    <span className="block text-1 text-neutral-11">
+                      {format.dateTime(row.start, { month: 'short' })}
+                    </span>
                   </div>
-                  <p className="mt-1 flex items-center gap-1.5 text-1 text-neutral-11">
-                    <Clock className="size-3" strokeWidth={1.5} aria-hidden />
-                    {`${format.dateTime(
-                      row.start,
-                      timeFormat,
-                    )} – ${format.dateTime(row.end, timeFormat)}`}
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-1 text-neutral-11">
-                    <Video className="size-3" strokeWidth={1.5} aria-hidden />
-                    {t('upcomingCallsRoom')}
-                  </p>
-                </div>
-                {joinPath ? (
-                  <Button asChild size="sm" className="h-8 shrink-0 px-3">
-                    {joinPath.startsWith('/') ? (
-                      <Link href={joinPath}>
-                        <Video
-                          className="size-3.5"
-                          strokeWidth={1.5}
-                          aria-hidden
-                        />
-                        {t('upcomingCallsJoin')}
-                      </Link>
-                    ) : (
-                      <a href={joinPath} rel="noopener noreferrer">
-                        <Video
-                          className="size-3.5"
-                          strokeWidth={1.5}
-                          aria-hidden
-                        />
-                        {t('upcomingCallsJoin')}
-                      </a>
-                    )}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="size-8 shrink-0"
-                    aria-label={t('upcomingCallsAddOne')}
-                    onClick={() => downloadOne(row)}
-                  >
-                    <CalendarPlus
-                      className="size-3.5"
-                      strokeWidth={1.5}
-                      aria-hidden
-                    />
-                  </Button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <p className="truncate text-2 font-medium text-foreground">
+                        {row.title}
+                      </p>
+                      {today ? (
+                        <span className="shrink-0 border border-border px-1.5 py-px text-[11px] text-neutral-11">
+                          {t('upcomingCallsToday')}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 flex items-center gap-1.5 text-1 text-neutral-11">
+                      <Clock className="size-3" strokeWidth={1.5} aria-hidden />
+                      {`${format.dateTime(
+                        row.start,
+                        timeFormat,
+                      )} – ${format.dateTime(row.end, timeFormat)}`}
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-1 text-neutral-11">
+                      <Video className="size-3" strokeWidth={1.5} aria-hidden />
+                      {t('upcomingCallsRoom')}
+                    </p>
+                  </div>
+                  {joinPath ? (
+                    <Button asChild size="sm" className="h-8 shrink-0 px-3">
+                      {joinPath.startsWith('/') ? (
+                        <Link href={joinPath}>
+                          <Video
+                            className="size-3.5"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                          {t('upcomingCallsJoin')}
+                        </Link>
+                      ) : (
+                        <a href={joinPath} rel="noopener noreferrer">
+                          <Video
+                            className="size-3.5"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                          {t('upcomingCallsJoin')}
+                        </a>
+                      )}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="size-8 shrink-0"
+                      aria-label={t('upcomingCallsAddOne')}
+                      onClick={() => downloadOne(row)}
+                    >
+                      <CalendarPlus
+                        className="size-3.5"
+                        strokeWidth={1.5}
+                        aria-hidden
+                      />
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
       {calls.length > 0 ? (
         <Button
           type="button"
           variant="outline"
-          className="h-10 w-full"
+          className="h-7 min-h-7 w-full px-2.5"
           onClick={downloadAll}
         >
           <CalendarPlus className="size-3.5" strokeWidth={1.5} aria-hidden />

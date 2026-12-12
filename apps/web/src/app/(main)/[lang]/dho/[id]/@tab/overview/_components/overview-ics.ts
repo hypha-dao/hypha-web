@@ -29,15 +29,34 @@ export function formatIcsUtc(date: Date): string {
   return `${year}${month}${day}T${hours}${minutes}${seconds}Z`;
 }
 
-function foldIcsLine(line: string): string {
-  if (line.length <= 75) return line;
+const utf8 = new TextEncoder();
+
+function utf8Octets(value: string): number {
+  return utf8.encode(value).length;
+}
+
+/** RFC 5545 §4.1: fold at 75 UTF-8 octets, on code-point boundaries. */
+export function foldIcsLine(line: string): string {
+  if (utf8Octets(line) <= 75) return line;
   const parts: string[] = [];
-  let remaining = line;
-  parts.push(remaining.slice(0, 75));
-  remaining = remaining.slice(75);
-  while (remaining.length > 0) {
-    parts.push(` ${remaining.slice(0, 74)}`);
-    remaining = remaining.slice(74);
+  let first = true;
+  let current = '';
+  let currentOctets = 0;
+  for (const ch of line) {
+    const size = utf8Octets(ch);
+    const max = first ? 75 : 74;
+    if (currentOctets + size > max && current.length > 0) {
+      parts.push(first ? current : ` ${current}`);
+      first = false;
+      current = ch;
+      currentOctets = size;
+    } else {
+      current += ch;
+      currentOctets += size;
+    }
+  }
+  if (current.length > 0) {
+    parts.push(first ? current : ` ${current}`);
   }
   return parts.join(ICS_CRLF);
 }

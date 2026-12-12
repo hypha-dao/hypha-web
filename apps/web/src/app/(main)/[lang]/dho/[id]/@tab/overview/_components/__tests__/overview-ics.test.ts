@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildIcsCalendar, escapeIcsText, formatIcsUtc } from '../overview-ics';
+import {
+  buildIcsCalendar,
+  escapeIcsText,
+  foldIcsLine,
+  formatIcsUtc,
+} from '../overview-ics';
 
 describe('overview ICS generator', () => {
   const stamp = new Date('2026-06-15T12:00:00.000Z');
@@ -71,5 +76,16 @@ describe('overview ICS generator', () => {
     expect(ics).toContain('URL:https://app.hypha.earth/join/a');
     expect(ics).toContain('URL:https://app.hypha.earth/join/b');
     expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
+  });
+
+  it('folds UTF-8 lines on code-point boundaries without replacing emoji', () => {
+    const line = `DESCRIPTION:${'a'.repeat(66)}😀`;
+    const folded = foldIcsLine(line);
+    expect(folded).not.toContain('\uFFFD');
+    expect(folded).toContain('😀');
+    const utf8 = new TextEncoder();
+    for (const part of folded.split('\r\n')) {
+      expect(utf8.encode(part).length).toBeLessThanOrEqual(75);
+    }
   });
 });

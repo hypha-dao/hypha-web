@@ -14,6 +14,7 @@ import {
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   officialSectionMarkdown,
+  stripMarkdownToPlain,
   useFindCoherences,
   useSpaceBySlug,
 } from '@hypha-platform/core/client';
@@ -25,8 +26,13 @@ import {
 import { Button } from '@hypha-platform/ui';
 import { useMembers } from '@web/hooks/use-members';
 
-import { firstTwoMarkdownParagraphs, stampOf } from './overview-ops-helpers';
 import {
+  firstTwoMarkdownParagraphs,
+  missionStatAmount,
+  stampOf,
+} from './overview-ops-helpers';
+import {
+  OVERVIEW_CARD_TITLE,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
@@ -61,16 +67,22 @@ export function OverviewMissionWidget({
     spaces: memberSpaces,
     isLoading: membersLoading,
   } = useMembers({ spaceSlug, paginationDisabled: true });
-  const { overview: questsOverview, isLoading: questsLoading } =
-    useSpaceQuests(spaceSlug);
+  const {
+    overview: questsOverview,
+    isLoading: questsLoading,
+    error: questsError,
+  } = useSpaceQuests(spaceSlug);
   const { coherences, isLoading: signalsLoading } = useFindCoherences({
     spaceSlug,
   });
-  const { documents, isLoading: documentsLoading } =
-    useSpaceDocumentsWithStatuses({
-      spaceSlug,
-      spaceId: space?.web3SpaceId,
-    });
+  const {
+    documents,
+    isLoading: documentsLoading,
+    error: documentsError,
+  } = useSpaceDocumentsWithStatuses({
+    spaceSlug,
+    spaceId: space?.web3SpaceId,
+  });
 
   const missionSection = overview?.sections.find(
     (section) => section.sectionKey === 'mission',
@@ -85,13 +97,21 @@ export function OverviewMissionWidget({
   const membersTotal = peopleCount + memberSpaceCount;
   const questsActive = questsOverview?.counts.active ?? 0;
   const questsCompleted = questsOverview?.counts.completed ?? 0;
-  const questsTotal = questsActive + questsCompleted;
+  const questsTotal = missionStatAmount(
+    questsError,
+    questsOverview != null,
+    questsActive + questsCompleted,
+  );
   const openSignals = (coherences ?? []).filter((signal) => !signal.archived);
   const weekCutoff = Date.now() - WEEK_MS;
   const signalsNewWeek = openSignals.filter(
     (signal) => stampOf(signal.createdAt) >= weekCutoff,
   ).length;
-  const passedCount = documents.accepted.length;
+  const passedCount = missionStatAmount(
+    documentsError,
+    documentsError == null,
+    documents.accepted.length,
+  );
   const proposalsTotal =
     documents.accepted.length +
     documents.rejected.length +
@@ -126,10 +146,13 @@ export function OverviewMissionWidget({
       icon: Scroll,
       label: t('missionStatQuests'),
       value: questsTotal,
-      sub: t('missionQuestsSub', {
-        active: questsActive,
-        completed: questsCompleted,
-      }),
+      sub:
+        questsTotal == null
+          ? ''
+          : t('missionQuestsSub', {
+              active: questsActive,
+              completed: questsCompleted,
+            }),
     },
     {
       key: 'signals',
@@ -145,7 +168,10 @@ export function OverviewMissionWidget({
       icon: FileCheck2,
       label: t('missionStatAgreements'),
       value: passedCount,
-      sub: t('missionAgreementsSub', { count: proposalsTotal }),
+      sub:
+        passedCount == null
+          ? ''
+          : t('missionAgreementsSub', { count: proposalsTotal }),
     },
   ] as const;
 
@@ -158,12 +184,12 @@ export function OverviewMissionWidget({
             strokeWidth={1.5}
             aria-hidden
           />
-          <h2 className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-11">
+          <h2 className={`${OVERVIEW_CARD_TITLE} flex-1`}>
             {title ?? t('missionLabel')}
           </h2>
           <Button
             asChild
-            variant="ghost"
+            variant="outline"
             size="sm"
             className="h-7 min-h-7 shrink-0 whitespace-nowrap px-2.5"
           >
@@ -183,11 +209,11 @@ export function OverviewMissionWidget({
               className="line-clamp-2 text-[20px] font-medium leading-[30px] text-foreground"
               style={{ fontFamily: 'var(--font-family-heading)' }}
             >
-              {heading}
+              {stripMarkdownToPlain(heading)}
             </p>
             {body ? (
               <p className="line-clamp-2 text-[14px] leading-[22px] text-neutral-11">
-                {body}
+                {stripMarkdownToPlain(body)}
               </p>
             ) : null}
           </div>
@@ -238,6 +264,8 @@ export function OverviewMissionWidget({
               >
                 {loading ? (
                   <span className="inline-block h-8 w-12 bg-muted" />
+                ) : stat.value == null ? (
+                  '—'
                 ) : (
                   format.number(stat.value)
                 )}
