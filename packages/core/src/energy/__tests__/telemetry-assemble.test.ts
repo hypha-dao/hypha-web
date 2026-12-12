@@ -168,6 +168,33 @@ describe('assembleEnergyTelemetry', () => {
     expect(telemetry.consumptionKwh[14]).toBe(0);
   });
 
+  it('buckets member-home 2m into this month and last month', () => {
+    const telemetry = assembleEnergyTelemetry({
+      period: '2m',
+      communityId: 2,
+      configured: true,
+      now: new Date('2026-12-11T18:00:00.000Z'),
+      rows: [
+        {
+          bucket: '2026-11-15T00:00:00.000Z',
+          kind: 'consumption',
+          meter_id: 1,
+          total_wh: '13000',
+        },
+        {
+          bucket: '2026-12-03T00:00:00.000Z',
+          kind: 'consumption',
+          meter_id: 1,
+          total_wh: '4000',
+        },
+      ],
+    });
+
+    expect(telemetry.labels).toEqual(['2026-11', '2026-12']);
+    expect(telemetry.consumptionKwh).toEqual([13, 4]);
+    expect(telemetry.consumptionByMeter[0]?.valuesKwh).toEqual([13, 4]);
+  });
+
   it('returns an enabled empty series when the period has no rows', () => {
     const telemetry = assembleEnergyTelemetry({
       period: '30d',

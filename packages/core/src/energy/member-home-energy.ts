@@ -40,6 +40,60 @@ export type MemberEnergyHomeResponse = {
   communities: MemberEnergyHomeCommunity[];
 };
 
+export type MemberEnergyHomeRequestOptions = {
+  /**
+   * When false, `/energy/home` only reports which spaces have an energy
+   * community. Skip Azure `interval_readings` and on-chain bill figures.
+   */
+  includeTelemetry?: boolean;
+  refreshInterval?: number;
+  revalidateOnFocus?: boolean;
+};
+
+/** Tab-bar / badge callers: membership only, no 60s telemetry polling. */
+export const MEMBER_ENERGY_MEMBERSHIP_SWR: MemberEnergyHomeRequestOptions = {
+  includeTelemetry: false,
+  refreshInterval: 0,
+  revalidateOnFocus: false,
+};
+
+export function memberEnergyHomeIncludeTelemetry(searchParams: {
+  get(name: string): string | null;
+}): boolean {
+  const raw = searchParams.get('includeTelemetry');
+  if (raw == null) return true;
+  return raw !== 'false' && raw !== '0';
+}
+
+export function memberEnergyHomePath(
+  personSlug: string,
+  options?: Pick<MemberEnergyHomeRequestOptions, 'includeTelemetry'>,
+): string {
+  const base = `/api/v1/people/${personSlug}/energy/home`;
+  return options?.includeTelemetry === false
+    ? `${base}?includeTelemetry=false`
+    : base;
+}
+
+export function membershipOnlyEnergyCommunity(input: {
+  spaceSlug: string;
+  spaceTitle: string;
+}): MemberEnergyHomeCommunity {
+  return {
+    spaceSlug: input.spaceSlug,
+    spaceTitle: input.spaceTitle,
+    youUsedKwh: null,
+    youMadeKwh: null,
+    communityUsedKwh: null,
+    communityMadeKwh: null,
+    oweThisMonth: null,
+    oweLastMonth: null,
+    settleAmount: null,
+    treasuryAddress: null,
+    bank: null,
+  };
+}
+
 type MeterSeries = { meterId: number; valuesKwh: number[] };
 type OwnershipBps = { ownershipBps: string };
 

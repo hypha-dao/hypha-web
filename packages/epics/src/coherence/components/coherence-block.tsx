@@ -8,6 +8,7 @@ import {
   canonicalSignalType,
   COHERENCE_OVERVIEW_TYPES,
   DEFAULT_SIGNAL_SORT,
+  DEFAULT_SIGNAL_TIME_FRAME,
   DEFAULT_SIGNAL_WORKFLOW,
   filterSignalsByTitle,
   parseSignalSort,
@@ -19,6 +20,7 @@ import {
   useSpaceBySlug,
   type CoherenceOverviewType,
   type SignalSort,
+  type SignalTimeFrame,
 } from '@hypha-platform/core/client';
 import { Locale } from '@hypha-platform/i18n';
 import { Button, ErrorAlert, Skeleton } from '@hypha-platform/ui';
@@ -51,7 +53,9 @@ import {
 } from '../lib/signal-feed-layout';
 import {
   readStoredSignalFeedSort,
+  readStoredSignalFeedTimeFrame,
   writeStoredSignalFeedSort,
+  writeStoredSignalFeedTimeFrame,
 } from '../lib/signal-feed-sort';
 import {
   clearStoredSignalFeedFilters,
@@ -61,17 +65,23 @@ import {
 } from '../lib/signal-feed-filters-storage';
 import {
   DEFAULT_SIGNAL_FEED_STAGE,
-  leadSignalFeedStage,
   parseSignalFeedStage,
   readStoredSignalFeedStage,
   signalFeedStage,
   writeStoredSignalFeedStage,
   type SignalFeedStage,
 } from '../lib/signal-feed-stage';
+import {
+  LEGACY_TOP_WINDOW_QUERY_KEY,
+  replaceSignalFeedQuery,
+  resolveSignalFeedTimeFrame,
+  SIGNAL_TIME_FRAME_QUERY_KEY,
+} from '../lib/signal-feed-query';
 import { personRosterDisplayLabel } from '../../common/human-chat-panel/build-space-roster-mention-candidates';
 import type { UseMembers } from '../../spaces/hooks/types';
 
 export const SIGNAL_SORT_QUERY_KEY = 'sort';
+export { SIGNAL_TIME_FRAME_QUERY_KEY };
 export const SIGNAL_STAGE_QUERY_KEY = 'stage';
 /** Title-only feed search. Distinct from the board's `title` query. */
 export const SIGNAL_TITLE_QUERY_KEY = 'q';
@@ -205,13 +215,26 @@ export function CoherenceBlock({
   }, []);
 
   const sortParam = searchParams.get(SIGNAL_SORT_QUERY_KEY);
+  const timeFrameParam = searchParams.get(SIGNAL_TIME_FRAME_QUERY_KEY);
+  const legacyTopParam = searchParams.get(LEGACY_TOP_WINDOW_QUERY_KEY);
   const [storedSort, setStoredSort] =
     React.useState<SignalSort>(DEFAULT_SIGNAL_SORT);
+  const [storedTimeFrame, setStoredTimeFrame] = React.useState<SignalTimeFrame>(
+    DEFAULT_SIGNAL_TIME_FRAME,
+  );
   React.useLayoutEffect(() => {
     setStoredSort(readStoredSignalFeedSort());
+    setStoredTimeFrame(readStoredSignalFeedTimeFrame());
   }, []);
-  // A shared link wins. With no sort in the URL, use this browser's last choice.
+  // A shared link wins. With no sort in the URL, use this browser's last
+  // choice, which defaults to top by voting power.
   const sort = sortParam === null ? storedSort : parseSignalSort(sortParam);
+  // Same for the window: `t`, then the older `top` param, then this browser.
+  const timeFrame = resolveSignalFeedTimeFrame(
+    timeFrameParam,
+    legacyTopParam,
+    storedTimeFrame,
+  );
   const personQuery = searchParams.get(SIGNAL_PERSON_QUERY_KEY);
   const typeQuery = searchParams.get(SIGNAL_TYPE_QUERY_KEY);
   const domainQuery = searchParams.get(SIGNAL_DOMAIN_QUERY_KEY);
@@ -276,9 +299,12 @@ export function CoherenceBlock({
 
   const replaceQuery = React.useCallback(
     (key: string, value: string, defaultValue: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (value === defaultValue) params.delete(key);
-      else params.set(key, value);
+      const params = replaceSignalFeedQuery(
+        searchParams.toString(),
+        key,
+        value,
+        defaultValue,
+      );
       const query = params.toString();
       router.replace(query ? `${pathname}?${query}` : pathname, {
         scroll: false,
@@ -294,6 +320,18 @@ export function CoherenceBlock({
     },
     [replaceQuery],
   );
+  const handleTimeFrameChange = React.useCallback(
+    (next: SignalTimeFrame) => {
+      setStoredTimeFrame(next);
+      writeStoredSignalFeedTimeFrame(next);
+      replaceQuery(
+        SIGNAL_TIME_FRAME_QUERY_KEY,
+        next,
+        DEFAULT_SIGNAL_TIME_FRAME,
+      );
+    },
+    [replaceQuery],
+  );
   const stageParam = searchParams.get(SIGNAL_STAGE_QUERY_KEY);
   const [storedStage, setStoredStage] = React.useState<SignalFeedStage>(
     DEFAULT_SIGNAL_FEED_STAGE,
@@ -301,21 +339,17 @@ export function CoherenceBlock({
   React.useLayoutEffect(() => {
     setStoredStage(readStoredSignalFeedStage());
   }, []);
-  const requestedStage =
+  const stage =
     stageParam === null
       ? storedStage
       : parseSignalFeedStage(stageParam) ?? DEFAULT_SIGNAL_FEED_STAGE;
-  // Clicking Open on an empty list stays there. The slug keeps that choice
-  // on this space only.
-  const [heldOpen, setHeldOpen] = React.useState<{ slug: string } | null>(null);
   const handleStageChange = React.useCallback(
     (next: SignalFeedStage) => {
-      setHeldOpen(next === 'open' ? { slug: spaceSlug } : null);
       setStoredStage(next);
       writeStoredSignalFeedStage(next);
       replaceQuery(SIGNAL_STAGE_QUERY_KEY, next, DEFAULT_SIGNAL_FEED_STAGE);
     },
-    [replaceQuery, spaceSlug],
+    [replaceQuery],
   );
   const persistFilters = React.useCallback(
     (next: StoredSignalFeedFilters) => {
@@ -407,8 +441,7 @@ export function CoherenceBlock({
 
   const stageCounts = React.useMemo(() => {
     const counts: Record<SignalFeedStage, number> = {
-      open: 0,
-      discussion: 0,
+      live: 0,
       archived: 0,
     };
     for (const signal of signals ?? []) {
@@ -416,23 +449,10 @@ export function CoherenceBlock({
     }
     return counts;
   }, [signals]);
-  const listReady = Boolean(signals) && !isSignalsLoading && !isPreviousSignals;
-  const keepOpen =
-    stageParam === 'open' ||
-    (heldOpen?.slug === spaceSlug && requestedStage === 'open');
-  const stage =
-    listReady && !keepOpen
-      ? leadSignalFeedStage(requestedStage, stageCounts.open)
-      : requestedStage;
-  React.useEffect(() => {
-    if (!listReady || stage === requestedStage) return;
-    // This visit only. The remembered tab stays Open for a space that has some.
-    replaceQuery(SIGNAL_STAGE_QUERY_KEY, stage, DEFAULT_SIGNAL_FEED_STAGE);
-  }, [listReady, replaceQuery, requestedStage, stage]);
 
   const ranked = React.useMemo(() => {
     // `useFindCoherences` already concatenates every page. Filter that full
-    // list, then rank across all time, so a match past page one is kept.
+    // list, then rank inside the selected window, so a match past page one is kept.
     const matched = filterSignalsByTitle(signals ?? [], titleQuery).filter(
       (signal) => {
         if (
@@ -461,7 +481,7 @@ export function CoherenceBlock({
         return true;
       },
     );
-    return rankSignals(matched, { sort, timeFrame: 'all' });
+    return rankSignals(matched, { sort, timeFrame });
   }, [
     domainSlugs,
     personIds,
@@ -469,6 +489,7 @@ export function CoherenceBlock({
     signals,
     sort,
     stage,
+    timeFrame,
     titleQuery,
     workflowConfig,
   ]);
@@ -512,6 +533,8 @@ export function CoherenceBlock({
         onStageChange={handleStageChange}
         sort={sort}
         onSortChange={handleSortChange}
+        timeFrame={timeFrame}
+        onTimeFrameChange={handleTimeFrameChange}
         personIds={personIds}
         people={people}
         currentPersonId={person?.id ?? null}

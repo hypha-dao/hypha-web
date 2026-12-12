@@ -204,7 +204,7 @@ export function SignalUpvoteCellChrome({
       className={cn(
         'rounded-none bg-transparent tabular-nums leading-none',
         layout === 'stack'
-          ? 'grid h-[18px] w-full place-items-center px-0.5 text-center text-[12px] font-semibold leading-none text-foreground'
+          ? 'grid h-[18px] w-full place-items-center whitespace-nowrap px-1 text-center text-[12px] font-semibold leading-none text-foreground'
           : 'min-w-4 px-1.5 text-1 font-medium',
         layout === 'stack'
           ? null
@@ -251,7 +251,7 @@ export function SignalUpvoteCellChrome({
       className={cn(
         'inline-flex rounded-none border bg-transparent',
         layout === 'stack'
-          ? 'w-10 min-w-10 flex-col items-stretch overflow-hidden border-border/80 py-0.5'
+          ? 'w-16 min-w-16 flex-col items-stretch overflow-visible border-border/80 py-0.5'
           : 'h-7 items-center px-0.5',
         layout === 'stack'
           ? null
