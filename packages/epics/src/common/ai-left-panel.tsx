@@ -3696,7 +3696,7 @@ export function AiLeftPanel({
     if (isOnboardingPath) return conversation;
     if (embed === 'page') {
       return (
-        <div className="flex min-h-[24rem] w-full min-w-0 flex-col bg-transparent [&_[data-sidebar=header]]:hidden">
+        <div className="flex min-h-[24rem] w-full min-w-0 flex-col overflow-x-clip bg-transparent [&_[data-sidebar=header]]:hidden [&_[data-sidebar=content]]:overflow-x-hidden [&_[data-collapsible=icon]]:hidden">
           {conversation}
         </div>
       );

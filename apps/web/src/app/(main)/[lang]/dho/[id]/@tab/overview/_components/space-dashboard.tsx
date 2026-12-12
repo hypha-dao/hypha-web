@@ -1284,11 +1284,12 @@ export function SpaceDashboard({
           {railSections.map((section) => {
             const node = renderSection(section, railColumn ? 'rail' : 'main');
             if (node == null) return null;
-            // Around and token holdings already carry their own card chrome.
+            // Around, Ask, and token holdings already carry their own chrome.
             // Signals and treasury share the same filled tile as Needs you.
             // The fill is the desktop right column only.
             const bareStrip =
               section === 'around' ||
+              section === 'ask' ||
               section === 'token-holdings' ||
               section === 'mission' ||
               section === 'upcoming-calls' ||

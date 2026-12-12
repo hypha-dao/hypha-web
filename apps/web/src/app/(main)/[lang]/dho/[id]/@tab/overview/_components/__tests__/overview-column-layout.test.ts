@@ -29,6 +29,36 @@ describe('space-dashboard-surface fold guard', () => {
     expect(css).toMatch(/flex-shrink:\s*0/);
     expect(css).toMatch(/min-height:\s*min-content/);
   });
+
+  it('clips the nested Ask sidebar dock so it cannot paint a right hairline', () => {
+    const css = readFileSync(
+      join(here, '../space-dashboard-surface.css'),
+      'utf8',
+    );
+    expect(css).toMatch(
+      /\[data-space-overview-ask\]\s+\[data-sidebar='wrapper'\]/,
+    );
+    expect(css).toMatch(/flex-direction:\s*column/);
+    expect(css).toMatch(/border-right-style:\s*none/);
+    expect(css).toMatch(
+      /\[data-space-overview-ask\]\s+\[data-collapsible='icon'\]/,
+    );
+  });
+});
+
+describe('overview rail Ask chrome', () => {
+  it('does not wrap Ask in the rail tile border used for Needs/Signals', () => {
+    const dashboard = readFileSync(
+      join(here, '../space-dashboard.tsx'),
+      'utf8',
+    );
+    const bareStrip = dashboard.slice(
+      dashboard.indexOf('const bareStrip'),
+      dashboard.indexOf('return (', dashboard.indexOf('const bareStrip')),
+    );
+    expect(bareStrip).toMatch(/section === 'ask'/);
+    expect(bareStrip).toMatch(/section === 'around'/);
+  });
 });
 
 describe('holdings and governance stay content-sized', () => {
