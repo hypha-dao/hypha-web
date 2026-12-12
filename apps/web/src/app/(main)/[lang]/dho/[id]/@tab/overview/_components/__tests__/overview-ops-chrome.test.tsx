@@ -14,7 +14,7 @@ import {
 afterEach(cleanup);
 
 describe('OverviewMissionCopy', () => {
-  it('renders heading and body in the same regular body size', () => {
+  it('renders heading and body in the same overview body copy style', () => {
     render(
       <OverviewMissionCopy
         heading="We grow food together."
@@ -27,12 +27,14 @@ describe('OverviewMissionCopy', () => {
     expect(body.tagName).toBe('P');
     expect(heading.className).toBe(body.className);
     expect(heading.className).toBe(OVERVIEW_MISSION_COPY);
+    expect(heading.className).toMatch(/\btext-2\b/);
     expect(heading.className).toMatch(/\bfont-normal\b/);
-    expect(heading.className).toMatch(/\btext-3\b/);
+    expect(heading.className).toMatch(/\btext-neutral-11\b/);
     expect(heading.className).not.toMatch(
       /font-medium|font-semibold|font-bold/,
     );
-    expect(heading.className).not.toMatch(/text-\[20px\]/);
+    expect(heading.className).not.toMatch(/\btext-3\b/);
+    expect(heading.className).not.toMatch(/\btext-foreground\b/);
     expect(heading.getAttribute('style') ?? '').not.toMatch(
       /font-family-heading/,
     );

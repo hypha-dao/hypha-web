@@ -54,9 +54,12 @@ export const OVERVIEW_CARD_TITLE =
 export const OVERVIEW_SECTION_TITLE =
   'craft-page-title min-w-0 flex-1 whitespace-nowrap text-base font-semibold leading-snug sm:text-lg';
 
-/** Body face, regular weight, one size for every mission paragraph. */
+/**
+ * Same body copy as OverviewQuiet, calendar empty, and Compass unofficial
+ * prose: 14px (`text-2`), regular weight, secondary ink (`text-neutral-11`).
+ */
 export const OVERVIEW_MISSION_COPY =
-  'min-w-0 line-clamp-2 text-3 font-normal leading-snug text-foreground';
+  'min-w-0 line-clamp-2 text-2 font-normal text-neutral-11';
 
 export function OverviewMissionCopy({
   heading,
@@ -66,7 +69,7 @@ export function OverviewMissionCopy({
   body?: string;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-2">
       <p className={OVERVIEW_MISSION_COPY}>{heading}</p>
       {body ? <p className={OVERVIEW_MISSION_COPY}>{body}</p> : null}
     </div>
