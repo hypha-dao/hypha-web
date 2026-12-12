@@ -1,0 +1,178 @@
+'use client';
+
+import Link from 'next/link';
+import { useFormatter, useTranslations } from 'next-intl';
+import {
+  stripMarkdownToPlain,
+  useFindCoherences,
+  useMe,
+  type Coherence,
+} from '@hypha-platform/core/client';
+import {
+  getSignalPath,
+  SignalCategoryTag,
+  SignalUpvoteControl,
+} from '@hypha-platform/epics';
+import { Button } from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
+import type { Locale } from '@hypha-platform/i18n';
+import { useMembers } from '@web/hooks/use-members';
+
+import { selectTopSignalsLast7Days, stampOf } from './overview-ops-helpers';
+import {
+  OverviewQuiet,
+  OverviewRowsSkeleton,
+  OverviewSeeMoreButton,
+} from './overview-ops-chrome';
+
+type OverviewTopSignalsWidgetProps = {
+  spaceSlug: string;
+  home: string;
+  title?: string;
+  locale: string;
+  placement?: 'main' | 'rail';
+};
+
+function SignalOverviewRow({
+  signal,
+  href,
+  refresh,
+}: {
+  signal: Coherence & { slug: string };
+  href: string;
+  refresh: () => Promise<unknown>;
+}) {
+  const t = useTranslations('OverviewOps');
+  const format = useFormatter();
+  const excerpt = stripMarkdownToPlain(signal.description ?? '');
+  const createdMs = stampOf(signal.createdAt);
+  const updatedMs = stampOf(signal.updatedAt);
+  const comments = signal.messages ?? 0;
+  const showLastReply = comments > 0 && updatedMs > 0 && updatedMs > createdMs;
+
+  return (
+    <Link
+      href={href}
+      className="flex min-w-0 flex-col gap-2 border border-border bg-background p-5 hover:bg-foreground/[0.02]"
+    >
+      <SignalCategoryTag type={signal.type} withLabel />
+      <p className="text-2 font-medium text-foreground">{signal.title}</p>
+      {excerpt ? (
+        <p className="line-clamp-2 text-1 text-neutral-11">{excerpt}</p>
+      ) : null}
+      <div
+        className={cn(
+          'mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2',
+        )}
+      >
+        <div
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <SignalUpvoteControl
+            slug={signal.slug}
+            upvotes={signal.upvotes}
+            refresh={async () => {
+              await refresh();
+            }}
+          />
+        </div>
+        {createdMs > 0 ? (
+          <span className="text-1 text-neutral-11">
+            {t('topSignalsCreated', {
+              when: format.relativeTime(new Date(createdMs)),
+            })}
+          </span>
+        ) : null}
+        {showLastReply ? (
+          <span className="text-1 text-neutral-11">
+            {t('topSignalsLastReply', {
+              when: format.relativeTime(new Date(updatedMs)),
+            })}
+          </span>
+        ) : null}
+        <span className="text-1 text-neutral-11">
+          {t('topSignalsComments', { count: comments })}
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+export function OverviewTopSignalsWidget({
+  spaceSlug,
+  home,
+  title,
+  locale,
+  placement = 'main',
+}: OverviewTopSignalsWidgetProps) {
+  const t = useTranslations('OverviewOps');
+  const { person } = useMe();
+  const { coherences, isLoading, error, refresh } = useFindCoherences({
+    spaceSlug,
+  });
+  const { persons, isLoading: membersLoading } = useMembers({
+    spaceSlug,
+    paginationDisabled: true,
+  });
+  const isMember =
+    !membersLoading &&
+    person?.id != null &&
+    (persons.data ?? []).some((member) => member.id === person.id);
+  const rows = selectTopSignalsLast7Days(
+    coherences ?? [],
+    Date.now(),
+    2,
+  ).filter((signal): signal is Coherence & { slug: string } =>
+    Boolean(signal.slug),
+  );
+  const createHref = `${home}/coherence/new-signal`;
+
+  return (
+    <section className="flex min-w-0 flex-col gap-4">
+      <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
+        <h2 className="craft-page-title min-w-0 text-6 font-medium">
+          {title ?? t('topSignalsTitle')}
+        </h2>
+        <OverviewSeeMoreButton
+          href={`${home}/coherence`}
+          label={t('topSignalsSeeMore')}
+        />
+      </div>
+      {isLoading ? (
+        <OverviewRowsSkeleton rows={4} />
+      ) : error ? (
+        <OverviewQuiet>{t('topSignalsError')}</OverviewQuiet>
+      ) : rows.length === 0 ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-3 border border-border bg-background p-5">
+          <OverviewQuiet>{t('topSignalsEmpty')}</OverviewQuiet>
+          {isMember ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href={createHref}>{t('topSignalsPost')}</Link>
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        <ul
+          className={cn(
+            'flex min-w-0 flex-col gap-3',
+            placement === 'rail' && 'gap-3',
+          )}
+        >
+          {rows.map((signal) => (
+            <li key={signal.slug} className="min-w-0">
+              <SignalOverviewRow
+                signal={signal}
+                href={getSignalPath(locale as Locale, spaceSlug, signal.slug)}
+                refresh={refresh}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

@@ -38,6 +38,7 @@
     "./server": "./src/server.ts",
     "./space/invite-link": "./src/space/invite-link.ts",
     "./space/screen-layout": "./src/space/screen-layout.ts",
+    "./space/overview-ops": "./src/space/overview-ops.ts",
     "./space/space-noun": "./src/space/space-noun.ts",
     "./space-context/constants": "./src/space-context/constants.ts",
     "./space/server/actions": "./src/space/server/actions.ts",
