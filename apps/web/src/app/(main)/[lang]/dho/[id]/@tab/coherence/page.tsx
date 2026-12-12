@@ -17,6 +17,7 @@ type PageProps = {
   searchParams?: Promise<{
     order?: string;
     signal?: string;
+    msg?: string;
   }>;
 };
 
@@ -26,10 +27,13 @@ export default async function CoherencePage(props: PageProps) {
   const coherenceEnabled = await getEnableCoherence();
   if (!coherenceEnabled) {
     const signal = searchParams?.signal?.trim();
+    const msg = searchParams?.msg?.trim();
     const overviewPath = getDhoPathOverview(params.lang, params.id);
     redirect(
       signal
-        ? `${overviewPath}?signal=${encodeURIComponent(signal)}`
+        ? `${overviewPath}?signal=${encodeURIComponent(signal)}${
+            msg ? `&msg=${encodeURIComponent(msg)}` : ''
+          }`
         : overviewPath,
     );
   }

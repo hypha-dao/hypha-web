@@ -40,8 +40,8 @@ export const getSignalPath = (
   spaceSlug: string,
   signalSlug: string,
 ) => {
-  // Signal detail. Chat stays closed until the member opens it.
-  // Coherence-off redirects to overview with `?signal=`.
+  // Signal detail. The page opens the discussion on arrival.
+  // Coherence off redirects to overview with `?signal=`.
   return signalDetailPath(lang, spaceSlug, signalSlug);
 };
 

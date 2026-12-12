@@ -1,3 +1,4 @@
+import { signalDetailPath } from '../../coherence/lib/signal-detail-path';
 import { SPACE_CONTEXT_PATH_SEGMENT } from '@hypha-platform/core/space/screen-layout';
 
 /**
@@ -848,10 +849,8 @@ export function inboxContextHref(
     if (!space) return null;
     const signal = place.signalSlug?.trim();
     if (!signal) return `/${locale}/dho/${space}/overview?spaceChat=space`;
-    // Signals board with that card selected (and its chat opened when enabled).
-    return `/${locale}/dho/${space}/coherence?signal=${encodeURIComponent(
-      signal,
-    )}`;
+    // The signal's own page; it opens the discussion itself.
+    return signalDetailPath(locale, space, signal);
   }
   if (place.kind === 'quest') {
     if (!space) return null;

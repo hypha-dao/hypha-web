@@ -377,6 +377,7 @@ export function MemberHomeThreadCard({
             slug,
             item.summary,
             item.spaceSlug,
+            { itemHref: visitHref },
           );
           return;
         }

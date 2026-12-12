@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { findCoherenceBySlug } from '../../coherence/server';
+import { signalPath } from '../../coherence/signal-path';
 import { ensureSignalRoom } from '../../coherence/server/ensure-signal-room';
 import {
   getMatrixHomeserverUrl,
@@ -63,13 +64,15 @@ function buildHumanChatNavigation(args: {
   signalSlug?: string;
   signalTitle?: string;
 }): HumanChatNavigationPayload {
-  const params = new URLSearchParams();
-  if (args.target === 'signal_chat' && args.signalSlug?.trim()) {
-    params.set('signal', args.signalSlug.trim());
-  }
-  params.set('msg', args.messageEventId);
-  const qs = params.toString();
-  const href = `/${args.lang}/dho/${args.spaceSlug}${qs ? `?${qs}` : ''}`;
+  const signalSlug =
+    args.target === 'signal_chat' ? args.signalSlug?.trim() : '';
+  const href = signalSlug
+    ? signalPath(args.lang, args.spaceSlug, signalSlug, {
+        msg: args.messageEventId,
+      })
+    : `/${args.lang}/dho/${args.spaceSlug}?${new URLSearchParams({
+        msg: args.messageEventId,
+      }).toString()}`;
   const label =
     args.target === 'signal_chat'
       ? args.signalTitle?.trim() || 'Signal conversation'
