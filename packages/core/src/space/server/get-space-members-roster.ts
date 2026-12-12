@@ -16,14 +16,17 @@ import { personColumns } from '../../people/server/queries';
 import { findSpaceBySlug } from './queries';
 import type { DbConfig } from '../../server';
 import {
+  appendPersonEntries,
   applySearchFilter,
   buildMemberEntriesFromAddresses,
+  extraDelegateAddresses,
   retainEnergySharingMembers,
   mergeJoinEventTimesByAddress,
   normalizeMemberAddress,
   type RosterPerson,
   type SpaceMemberRosterEntry,
 } from './get-space-members-roster-helpers';
+import { readSpaceRoster } from '../../access/chain-reads';
 import { paginateSpaceMembersForHttp } from './paginate-space-members-for-http';
 
 export type {
@@ -257,6 +260,41 @@ export async function computeSpaceMemberEntries(
   };
 }
 
+async function loadDelegatePeople(
+  web3SpaceId: number,
+  memberAddresses: readonly string[],
+  { db }: DbConfig,
+): Promise<RosterPerson[]> {
+  const chain = await readSpaceRoster(web3SpaceId);
+  const extra = extraDelegateAddresses(memberAddresses, chain.delegates);
+  if (extra.length === 0) return [];
+  const upperList = extra.map((address) => address.toUpperCase());
+  const peopleRows = await db
+    .select(personColumns())
+    .from(people)
+    .where(inArray(sql`upper(${people.address})`, upperList));
+  const resolved: RosterPerson[] = [];
+  for (const row of peopleRows) {
+    if (!row.address || !row.createdAt || !row.updatedAt) continue;
+    resolved.push({
+      id: row.id,
+      slug: row.slug ?? undefined,
+      name: row.name ?? undefined,
+      surname: row.surname ?? undefined,
+      avatarUrl: row.avatarUrl ?? undefined,
+      leadImageUrl: row.leadImageUrl ?? undefined,
+      description: row.description ?? undefined,
+      location: row.location ?? undefined,
+      nickname: row.nickname ?? undefined,
+      address: row.address ?? undefined,
+      links: (row.links as string[]) ?? [],
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    });
+  }
+  return resolved;
+}
+
 export async function getSpaceMembersForHttpApi(
   {
     spaceSlug,
@@ -264,6 +302,7 @@ export async function getSpaceMembersForHttpApi(
     pageSize = 10,
     searchTerm,
     energyMemberAddresses,
+    includeDelegates = false,
   }: {
     spaceSlug: string;
     page?: number;
@@ -271,6 +310,8 @@ export async function getSpaceMembersForHttpApi(
     searchTerm?: string;
     /** When set, only these on-chain energy-community wallets stay in the roster. */
     energyMemberAddresses?: ReadonlySet<string>;
+    /** Include on-chain space delegates who are not already members. */
+    includeDelegates?: boolean;
   },
   { db }: DbConfig,
 ): Promise<
@@ -286,9 +327,30 @@ export async function getSpaceMembersForHttpApi(
     return { found: false };
   }
 
+  let entries = computed.entries;
+  const web3SpaceId =
+    typeof computed.host.web3SpaceId === 'number'
+      ? computed.host.web3SpaceId
+      : null;
+  if (includeDelegates && web3SpaceId != null) {
+    try {
+      const delegatePeople = await loadDelegatePeople(
+        web3SpaceId,
+        computed.memberAddresses,
+        { db },
+      );
+      entries = appendPersonEntries(entries, delegatePeople);
+    } catch (error) {
+      console.warn(
+        '[space-members] delegate roster lookup skipped:',
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+
   const rosterEntries = energyMemberAddresses
-    ? retainEnergySharingMembers(computed.entries, energyMemberAddresses)
-    : computed.entries;
+    ? retainEnergySharingMembers(entries, energyMemberAddresses)
+    : entries;
   const filtered = applySearchFilter(rosterEntries, searchTerm);
   const personRows = filtered.filter((e) => e.member_kind === 'person');
   const spaceRowsFiltered = filtered.filter((e) => e.member_kind === 'space');

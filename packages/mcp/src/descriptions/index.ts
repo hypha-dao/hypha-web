@@ -5,7 +5,7 @@
  * through a reviewed PR with a snapshot update (`__tests__/descriptions.snapshot.test.ts`),
  * a `DESCRIPTIONS_VERSION` bump and a line in `CHANGELOG.md`.
  */
-export const DESCRIPTIONS_VERSION = '1.20.0';
+export const DESCRIPTIONS_VERSION = '1.21.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -965,6 +965,8 @@ export const ERRORS = {
     'Each assignee must be a member or delegate of this space, named by the `handle` that `hypha_list_members` gives. Nothing was written.',
   assigneesNoRoster:
     'This space has no on-chain members to assign. Nothing was written.',
+  assigneesRosterUnavailable:
+    'The space members could not be read right now. Try again later.',
   assigneesAmbiguous:
     'Two people in this space have handles that look the same, so that person cannot be assigned from here. Nothing was written.',
   invalidChecklist:

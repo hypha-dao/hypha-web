@@ -67,9 +67,20 @@ vi.mock('@hypha-platform/ui', async (importOriginal) => {
     }) => (open ? <div>{children}</div> : null),
     DialogContent: React.forwardRef<
       HTMLDivElement,
-      { children?: React.ReactNode; 'data-testid'?: string }
-    >(({ children, ...props }, ref) => (
-      <div ref={ref} role="dialog" data-testid={props['data-testid']}>
+      {
+        children?: React.ReactNode;
+        'data-testid'?: string;
+        onEscapeKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+      }
+    >(({ children, onEscapeKeyDown, ...props }, ref) => (
+      <div
+        ref={ref}
+        role="dialog"
+        data-testid={props['data-testid']}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onEscapeKeyDown?.(event);
+        }}
+      >
         {children}
       </div>
     )),
@@ -90,6 +101,13 @@ vi.mock('@hypha-platform/ui', async (importOriginal) => {
     }) => (
       <PopoverCtx.Provider value={{ open, onOpenChange }}>
         {children}
+        {open ? (
+          <button
+            type="button"
+            data-testid="dismiss-picker-outside"
+            onClick={() => onOpenChange(false)}
+          />
+        ) : null}
       </PopoverCtx.Provider>
     ),
     PopoverTrigger: ({ children }: { children: React.ReactNode }) => {
@@ -111,10 +129,12 @@ vi.mock('@hypha-platform/ui', async (importOriginal) => {
       children,
       onPointerDown,
       onKeyDown,
+      onEscapeKeyDown,
     }: {
       children?: React.ReactNode;
       onPointerDown?: React.PointerEventHandler<HTMLDivElement>;
       onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+      onEscapeKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
     }) => {
       const ctx = useContext(PopoverCtx);
       if (!ctx.open) return null;
@@ -123,7 +143,10 @@ vi.mock('@hypha-platform/ui', async (importOriginal) => {
           data-testid="new-task-assignee-picker"
           data-new-task-assignee-picker=""
           onPointerDown={onPointerDown}
-          onKeyDown={onKeyDown}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') onEscapeKeyDown?.(event);
+            onKeyDown?.(event);
+          }}
         >
           {children}
         </div>
@@ -275,14 +298,62 @@ describe('NewQuestTaskModal assignee picker', () => {
     expect(screen.queryByTestId('new-task-assignee-picker')).toBeNull();
   });
 
-  it('restores focus to the trigger when the picker closes', () => {
+  it('closes only the picker on Escape and restores trigger focus', () => {
+    const onOpenChange = renderModal();
+    const trigger = screen.getByTestId('new-task-search-members');
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByTestId('new-task-assignee-picker'), {
+      key: 'Escape',
+    });
+
+    expect(screen.queryByTestId('new-task-assignee-picker')).toBeNull();
+    expect(screen.getByTestId('new-quest-task-modal')).toBeTruthy();
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('does not restore trigger focus when the picker closes from an outside click', () => {
     renderModal();
     const trigger = screen.getByTestId('new-task-search-members');
     fireEvent.click(trigger);
-    fireEvent.pointerDown(screen.getByTestId('new-task-assignee-11'), {
-      pointerType: 'mouse',
-    });
+    fireEvent.click(screen.getByTestId('dismiss-picker-outside'));
+
     expect(screen.queryByTestId('new-task-assignee-picker')).toBeNull();
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).not.toBe(trigger);
+  });
+
+  it('does not select an assignee on touch pointerdown', () => {
+    if (typeof PointerEvent === 'undefined') {
+      class FakePointerEvent extends MouseEvent {
+        pointerType: string;
+        constructor(
+          type: string,
+          init: MouseEventInit & { pointerType?: string } = {},
+        ) {
+          super(type, init);
+          this.pointerType = init.pointerType ?? '';
+        }
+      }
+      Object.defineProperty(globalThis, 'PointerEvent', {
+        configurable: true,
+        writable: true,
+        value: FakePointerEvent,
+      });
+    }
+
+    renderModal();
+    fireEvent.click(screen.getByTestId('new-task-search-members'));
+    const option = screen.getByTestId('new-task-assignee-22');
+    fireEvent.pointerDown(
+      option,
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        pointerType: 'touch',
+      }),
+    );
+
+    expect(screen.getByTestId('new-task-assignee-picker')).toBeTruthy();
+    expect(screen.getByTestId('new-task-assignee-22')).toBeTruthy();
   });
 });

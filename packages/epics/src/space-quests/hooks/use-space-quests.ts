@@ -185,10 +185,40 @@ function toQuestSpaceMemberEntry(person: Person): QuestSpaceMember | null {
   };
 }
 
+export function questSpaceMembersPageUrl(
+  spaceSlug: string,
+  page: number,
+  pageSize: number,
+): string {
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+    includeDelegates: 'true',
+  });
+  return `/api/v1/spaces/${encodeURIComponent(spaceSlug)}/members?${params}`;
+}
+
+export function questAssigneeRosterFromPeople(
+  people: readonly Person[],
+): QuestSpaceMember[] {
+  const seenIds = new Set<number>();
+  const roster: QuestSpaceMember[] = [];
+  for (const person of people) {
+    const entry = toQuestSpaceMemberEntry(person);
+    if (!entry) continue;
+    if (seenIds.has(entry.personId)) continue;
+    seenIds.add(entry.personId);
+    roster.push(entry);
+  }
+  return roster.sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+  );
+}
+
 /**
- * Space-scoped roster for quest pickers. Same source as the space Members
- * tab: on-chain members of this space from
- * `/api/v1/spaces/[spaceSlug]/members`. Not the network people directory.
+ * Space-scoped roster for quest pickers: on-chain members and delegates of
+ * this space from `/api/v1/spaces/[spaceSlug]/members?includeDelegates=true`.
+ * Not the network people directory.
  */
 export function useQuestSpaceMembers(spaceSlug: string | undefined) {
   const { getAccessToken, user, isLoading: authLoading } = useAuthentication();
@@ -196,7 +226,7 @@ export function useQuestSpaceMembers(spaceSlug: string | undefined) {
 
   const { data } = useSWR(
     spaceSlug && viewerKey
-      ? [SPACE_QUESTS_SWR_KEY, spaceSlug, 'members', viewerKey]
+      ? [SPACE_QUESTS_SWR_KEY, spaceSlug, 'assignees', viewerKey]
       : null,
     async ([, slug]) => {
       const headers = await authHeaders(getAccessToken);
@@ -206,9 +236,7 @@ export function useQuestSpaceMembers(spaceSlug: string | undefined) {
 
       for (let page = 1; page <= maxPages; page += 1) {
         const response = await fetch(
-          `/api/v1/spaces/${encodeURIComponent(
-            slug,
-          )}/members?page=${page}&pageSize=${pageSize}`,
+          questSpaceMembersPageUrl(slug, page, pageSize),
           { headers },
         );
         if (!response.ok) {
@@ -233,18 +261,7 @@ export function useQuestSpaceMembers(spaceSlug: string | undefined) {
         if (totalPages != null && page >= totalPages) break;
       }
 
-      const seenIds = new Set<number>();
-      const roster: QuestSpaceMember[] = [];
-      for (const person of people) {
-        const entry = toQuestSpaceMemberEntry(person);
-        if (!entry) continue;
-        if (seenIds.has(entry.personId)) continue;
-        seenIds.add(entry.personId);
-        roster.push(entry);
-      }
-      return roster.sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-      );
+      return questAssigneeRosterFromPeople(people);
     },
     { revalidateOnFocus: false },
   );

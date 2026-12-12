@@ -258,8 +258,8 @@ export async function updateQuestTask(
         if (updated.reason === 'roster_unavailable') {
           return failure(
             'invalid_input',
-            'The space members could not be read, so nobody was assigned.',
-            { field: 'assigneesRoster' },
+            'The space members could not be read right now. Try again later.',
+            { field: 'assigneesRosterUnavailable' },
           );
         }
         return failure('invalid_input', FIELD_RULES.milestone, {

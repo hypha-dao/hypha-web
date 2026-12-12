@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.21.0
+
+- Distinct quest-task error when the space roster cannot be read (`assigneesRosterUnavailable`): a transient chain failure is not the same as a space with no members to assign.
+
 ## 1.20.0
 
 - Quest management (#2978): new write tools, offered only while writes are on and with `quests:write`: `hypha_update_quest` (title, goal, scope, success criteria, rewards, target date, board, lead, status, health, milestones by `order`, members and deliverables; people named by `hypha_list_members` `handle`; no person ids, proposal-document link or settings flags) and `hypha_delete_quest` (`destructiveHint: true`; lead, or the creator of a still-proposed quest; refused when the proposal has been accepted). `hypha_get_quest` names who can edit or delete. New error texts for lead-only, empty patch, ratified delete, named people, deliverables, rate limit and timeouts.

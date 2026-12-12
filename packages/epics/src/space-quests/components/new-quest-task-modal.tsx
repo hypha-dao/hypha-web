@@ -177,21 +177,25 @@ export function NewQuestTaskModal({
   }, [assigneeIds, memberQuery, spaceMembers]);
 
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const restoreTriggerFocusRef = useRef(false);
 
-  const closePicker = () => {
+  const closePicker = (restoreFocus: boolean) => {
+    restoreTriggerFocusRef.current = restoreFocus;
     setMemberOpen(false);
     setMemberQuery('');
     setHighlightIndex(0);
-    triggerRef.current?.focus();
+    if (restoreFocus) {
+      triggerRef.current?.focus();
+    }
   };
 
-  const selectMember = (member: QuestSpaceMember) => {
+  const selectMember = (member: QuestSpaceMember, restoreFocus: boolean) => {
     setAssigneeIds((current) =>
       current.includes(member.personId)
         ? current
         : [...current, member.personId],
     );
-    closePicker();
+    closePicker(restoreFocus);
   };
 
   const handlePickerKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
@@ -211,12 +215,12 @@ export function NewQuestTaskModal({
     event.preventDefault();
     event.stopPropagation();
     if (action.close) {
-      closePicker();
+      closePicker(true);
       return;
     }
     if (action.select) {
       const member = filteredMembers[action.highlightIndex];
-      if (member) selectMember(member);
+      if (member) selectMember(member, true);
       return;
     }
     setHighlightIndex(action.highlightIndex);
@@ -257,7 +261,7 @@ export function NewQuestTaskModal({
         onEscapeKeyDown={(event) => {
           if (!memberOpen) return;
           event.preventDefault();
-          setMemberOpen(false);
+          closePicker(true);
         }}
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -422,11 +426,12 @@ export function NewQuestTaskModal({
                 open={memberOpen}
                 onOpenChange={(next) => {
                   if (next) {
+                    restoreTriggerFocusRef.current = false;
                     setMemberOpen(true);
                     setHighlightIndex(0);
                     return;
                   }
-                  closePicker();
+                  closePicker(restoreTriggerFocusRef.current);
                 }}
               >
                 <PopoverTrigger asChild>
@@ -456,12 +461,15 @@ export function NewQuestTaskModal({
                   }}
                   onCloseAutoFocus={(event) => {
                     event.preventDefault();
-                    triggerRef.current?.focus();
+                    if (restoreTriggerFocusRef.current) {
+                      triggerRef.current?.focus();
+                    }
+                    restoreTriggerFocusRef.current = false;
                   }}
                   onEscapeKeyDown={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
-                    setMemberOpen(false);
+                    closePicker(true);
                   }}
                   onPointerDown={(event) => event.stopPropagation()}
                   onKeyDown={handlePickerKeyDown}
@@ -501,12 +509,12 @@ export function NewQuestTaskModal({
                             return;
                           }
                           event.preventDefault();
-                          selectMember(member);
+                          selectMember(member, false);
                         }}
                         onClick={(event) => {
                           event.preventDefault();
                           event.stopPropagation();
-                          selectMember(member);
+                          selectMember(member, false);
                         }}
                         onKeyDown={(event) => {
                           if (event.key !== 'Enter' && event.key !== ' ') {
@@ -514,7 +522,7 @@ export function NewQuestTaskModal({
                           }
                           event.preventDefault();
                           event.stopPropagation();
-                          selectMember(member);
+                          selectMember(member, true);
                         }}
                       >
                         <PersonAvatar

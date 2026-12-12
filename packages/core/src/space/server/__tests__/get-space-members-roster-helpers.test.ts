@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendPersonEntries,
   buildMemberEntriesFromAddresses,
+  extraDelegateAddresses,
   mergeJoinEventTimesByAddress,
   retainEnergySharingMembers,
 } from '../get-space-members-roster-helpers';
@@ -176,5 +178,54 @@ describe('retainEnergySharingMembers', () => {
       new Set(['0xabcdef0000000000000000000000000000000002']),
     );
     expect(kept).toHaveLength(1);
+  });
+});
+
+describe('extraDelegateAddresses', () => {
+  it('keeps delegate wallets that are not already members', () => {
+    expect(
+      extraDelegateAddresses(
+        ['0xAAA0000000000000000000000000000000000001'],
+        [
+          '0xaaa0000000000000000000000000000000000001',
+          '0xBBB0000000000000000000000000000000000002',
+          '0xbbb0000000000000000000000000000000000002',
+        ],
+      ),
+    ).toEqual(['0xbbb0000000000000000000000000000000000002']);
+  });
+});
+
+describe('appendPersonEntries', () => {
+  it('appends delegate-only people and skips ids already on the roster', () => {
+    const member = {
+      id: 10,
+      name: 'Ada',
+      slug: 'ada',
+      links: [],
+      createdAt: new Date('2020-01-01'),
+      updatedAt: new Date('2020-01-01'),
+    };
+    const delegate = {
+      id: 22,
+      name: 'Grace',
+      slug: 'grace',
+      links: [],
+      createdAt: new Date('2020-01-01'),
+      updatedAt: new Date('2020-01-01'),
+    };
+    const entries = buildMemberEntriesFromAddresses({
+      memberAddresses: ['0x1111111111111111111111111111111111111111'],
+      peopleByAddress: new Map([
+        ['0x1111111111111111111111111111111111111111', member],
+      ]),
+      spacesByAddress: new Map(),
+      membershipByPersonId: new Map(),
+    });
+
+    const merged = appendPersonEntries(entries, [member, delegate]);
+    expect(
+      merged.map((entry) => entry.member_kind === 'person' && entry.person.id),
+    ).toEqual([10, 22]);
   });
 });

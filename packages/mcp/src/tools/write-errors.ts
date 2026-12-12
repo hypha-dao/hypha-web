@@ -130,6 +130,8 @@ export function questWriteFailureText(
         ? ERRORS.invalidAssignees
         : failure.field === 'assigneesRoster'
         ? ERRORS.assigneesNoRoster
+        : failure.field === 'assigneesRosterUnavailable'
+        ? ERRORS.assigneesRosterUnavailable
         : failure.field === 'assigneesAmbiguous'
         ? ERRORS.assigneesAmbiguous
         : failure.field === 'checklist'

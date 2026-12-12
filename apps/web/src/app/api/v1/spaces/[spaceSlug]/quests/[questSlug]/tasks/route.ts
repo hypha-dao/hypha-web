@@ -69,7 +69,9 @@ export async function POST(
       },
       { db },
     );
-    if (!result.ok) return questWriteErrorResponse(result.error);
+    if (!result.ok) {
+      return questWriteErrorResponse(result.error, result.reason);
+    }
     return NextResponse.json(result.task, { status: 201 });
   } catch (error) {
     console.error('[space-quest-tasks.create] failed', error);

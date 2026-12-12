@@ -2,48 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   authorizeSpacePanelInteraction,
   findSpaceBySlug,
-  type SpaceQuestWriteError,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { checkSpaceAccess } from '@web/utils/check-space-access';
 import { canConvertToBigInt } from '@hypha-platform/ui-utils';
 
-const WRITE_ERRORS: Record<
-  SpaceQuestWriteError,
-  { status: number; message: string }
-> = {
-  not_found: { status: 404, message: 'Quest not found.' },
-  forbidden: {
-    status: 403,
-    message: 'Only Quest members can edit this Quest.',
-  },
-  lead_only: {
-    status: 403,
-    message: 'Only the Quest Lead can perform this action.',
-  },
-  archived: {
-    status: 409,
-    message: 'Archived Quests are read-only.',
-  },
-  delete_blocked_ratified: {
-    status: 409,
-    message:
-      'Cannot delete a Quest that has ratified agreements depending on it.',
-  },
-  not_active: {
-    status: 409,
-    message: 'This Quest is not active yet.',
-  },
-  invalid_input: {
-    status: 400,
-    message: 'Invalid Quest data.',
-  },
-};
-
-export function questWriteErrorResponse(error: SpaceQuestWriteError) {
-  const { status, message } = WRITE_ERRORS[error];
-  return NextResponse.json({ error: message, code: error }, { status });
-}
+export {
+  QUEST_ROSTER_UNAVAILABLE_MESSAGE,
+  questWriteErrorResponse,
+} from './quest-write-error';
 
 export function bearerFromRequest(request: NextRequest): string {
   const header = request.headers.get('authorization');

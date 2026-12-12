@@ -83,7 +83,9 @@ export async function PATCH(
       },
       { db },
     );
-    if (!result.ok) return questWriteErrorResponse(result.error);
+    if (!result.ok) {
+      return questWriteErrorResponse(result.error, result.reason);
+    }
     return NextResponse.json(result.task);
   } catch (error) {
     console.error('[space-quest-tasks.patch] failed', error);

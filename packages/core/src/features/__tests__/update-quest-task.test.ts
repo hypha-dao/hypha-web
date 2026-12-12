@@ -125,7 +125,7 @@ describe('updateQuestTask', () => {
 
   it.each([
     ['assignees', 'assignees'],
-    ['roster_unavailable', 'assigneesRoster'],
+    ['roster_unavailable', 'assigneesRosterUnavailable'],
     ['milestone', 'milestone'],
   ] as const)(
     'maps a mutation %s refusal onto field %s',
