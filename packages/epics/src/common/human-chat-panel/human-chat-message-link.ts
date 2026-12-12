@@ -55,11 +55,21 @@ export function buildHyphaChatMessageUrl(
   pathname: string,
   _roomId: string,
   messageId: string,
+  /** Signal whose thread holds the message: the link goes to its own page. */
+  signalSlug?: string | null,
 ): string | null {
   const m = pathname.match(DHO_SPACE_PATH_RE);
   if (!m) return null;
   const lang = m[1];
   const slug = m[2];
+  if (!lang || !slug) return null;
+  const signal = signalSlug?.trim();
+  if (signal) {
+    const href = signalPath(lang, slug, signal, { msg: messageId });
+    return typeof window === 'undefined'
+      ? href
+      : `${window.location.origin}${href}`;
+  }
   const qs = `msg=${encodeURIComponent(messageId)}`;
   if (typeof window === 'undefined') {
     return `/${lang}/dho/${slug}?${qs}`;

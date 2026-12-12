@@ -59,6 +59,8 @@ import { MobileBottomMenu } from '../mobile-bottom-menu';
 import { HumanChatPanelEmojiMartSurface } from './human-chat-panel-emoji-mart-surface';
 import type { ChatPanelAttachmentMedia } from './chat-panel-media-types';
 import { buildHyphaChatMessageUrl } from './human-chat-message-link';
+import { useHumanChatPanel } from '../human-chat-panel-context';
+import { openSignalThreadSlug } from '../signal-page-slug';
 import {
   MESSAGE_LONG_PRESS_MS,
   messageLongPressCancelledByMove,
@@ -524,10 +526,25 @@ export function HumanChatPanelMessageOverflow({
     !messageId.startsWith('hypha-send-pending') &&
     messageId !== 'welcome';
 
+  const panel = useHumanChatPanel();
+  // A message in a signal's thread links to the signal's own page.
+  const threadSignalSlug =
+    panel.coherenceRoomId?.trim() === roomId
+      ? openSignalThreadSlug({
+          inCoherenceMode: panel.mode === 'coherence',
+          slug: panel.coherenceSlug,
+          channel: panel.coherenceChannel,
+          itemHref: panel.coherenceItemHref,
+        })
+      : null;
+
   const copyMessageLinkTarget = useMemo(() => {
     if (!roomId || !messageId || messageId === 'welcome') return '';
-    return buildHyphaChatMessageUrl(pathname, roomId, messageId) ?? '';
-  }, [pathname, roomId, messageId]);
+    return (
+      buildHyphaChatMessageUrl(pathname, roomId, messageId, threadSignalSlug) ??
+      ''
+    );
+  }, [pathname, roomId, messageId, threadSignalSlug]);
 
   const onCopyText = useCallback(async () => {
     if (!canCopy) return;
