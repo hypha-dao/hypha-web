@@ -2,8 +2,8 @@ import {
   BankOnboardingError,
   requestPersonalBankVerificationLink,
   schemaRequestVerificationLink,
+  connectionFor,
 } from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { authenticatePersonalBankCustomerRequest } from '@web/lib/bank-customers/authenticate-personal-bank-customer-request';
@@ -49,7 +49,7 @@ export async function POST(
         kind: parsed.data.kind,
         lang: parsed.data.lang,
       },
-      { db },
+      { db: connectionFor({ actor: { kind: 'service', name: 'banking' } }) },
     );
 
     return NextResponse.json(result, {

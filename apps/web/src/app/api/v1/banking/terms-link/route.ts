@@ -1,5 +1,7 @@
-import { createBankTermsLink } from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
+import {
+  createBankTermsLink,
+  connectionFor,
+} from '@hypha-platform/core/server';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +31,11 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const result = await createBankTermsLink(token, { lang }, { db });
+    const result = await createBankTermsLink(
+      token,
+      { lang },
+      { db: connectionFor({ actor: { kind: 'service', name: 'banking' } }) },
+    );
     if (!result.ok) {
       return NextResponse.json(
         { ok: false, reason: result.reason },

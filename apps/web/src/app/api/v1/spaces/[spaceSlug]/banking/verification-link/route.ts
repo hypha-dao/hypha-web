@@ -2,8 +2,8 @@ import {
   BankOnboardingError,
   requestSpaceBankVerificationLink,
   schemaRequestVerificationLink,
+  connectionFor,
 } from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
 import { NextRequest, NextResponse } from 'next/server';
 
 import {
@@ -54,7 +54,7 @@ export async function POST(
         kind: parsed.data.kind,
         lang: parsed.data.lang,
       },
-      { db },
+      { db: connectionFor({ actor: { kind: 'service', name: 'banking' } }) },
     );
 
     return NextResponse.json(result, {
