@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
+  Compass,
   FileCheck2,
   Radio,
   Scroll,
@@ -26,6 +27,7 @@ import { useMembers } from '@web/hooks/use-members';
 
 import { firstTwoMarkdownParagraphs, stampOf } from './overview-ops-helpers';
 import {
+  OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
   OverviewWidgetShell,
@@ -103,8 +105,8 @@ export function OverviewMissionWidget({
     documentsLoading;
   const statsGrid =
     placement === 'rail'
-      ? 'grid grid-cols-2 gap-3'
-      : 'grid grid-cols-2 gap-3 lg:grid-cols-4';
+      ? 'grid grid-cols-2 gap-2.5 sm:gap-3'
+      : 'grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4';
 
   const stats = [
     {
@@ -149,7 +151,7 @@ export function OverviewMissionWidget({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <OverviewWidgetShell className="flex flex-col gap-[18px]">
+      <OverviewWidgetShell className="flex flex-col gap-3 sm:gap-[18px]">
         <div className="flex min-w-0 items-center gap-2">
           <BookOpen
             className="size-3.5 shrink-0 text-neutral-11"
@@ -163,7 +165,7 @@ export function OverviewMissionWidget({
             asChild
             variant="ghost"
             size="sm"
-            className="h-7 shrink-0 px-3"
+            className="h-7 min-h-7 shrink-0 whitespace-nowrap px-2.5"
           >
             <Link href={`${home}/compass`}>
               {t('missionCheckCompass')}
@@ -189,7 +191,19 @@ export function OverviewMissionWidget({
               </p>
             ) : null}
           </div>
-        ) : null}
+        ) : (
+          <OverviewEmptyState
+            framed={false}
+            icon={Compass}
+            title={t('missionEmptyTitle')}
+            description={t('missionEmptyBody')}
+            action={
+              <Button asChild size="sm" className="h-7 min-h-7 px-2.5">
+                <Link href={`${home}/compass`}>{t('missionEmptyCta')}</Link>
+              </Button>
+            }
+          />
+        )}
       </OverviewWidgetShell>
       <div className={statsGrid}>
         {stats.map((stat) => {
@@ -198,23 +212,23 @@ export function OverviewMissionWidget({
             <Link
               key={stat.key}
               href={stat.href}
-              className="group flex min-w-0 flex-col gap-2 border border-border bg-background p-3 hover:bg-foreground/[0.02]"
+              className="group flex min-w-0 flex-col gap-1.5 border border-border bg-background p-3.5 hover:bg-foreground/[0.02] sm:gap-2 sm:p-4"
             >
-              <div className="flex items-center gap-2">
-                <span className="grid size-8 shrink-0 place-items-center border border-border text-neutral-11">
+              <div className="flex min-w-0 items-center justify-between gap-1.5">
+                <span className="grid size-7 shrink-0 place-items-center border border-border text-neutral-11">
                   <Icon className="size-3.5" strokeWidth={1.5} aria-hidden />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-11">
-                  {stat.label}
-                </span>
                 <ArrowUpRight
-                  className="size-3.5 shrink-0 text-neutral-11 group-hover:text-foreground"
+                  className="size-3 shrink-0 text-neutral-11 group-hover:text-foreground"
                   strokeWidth={1.5}
                   aria-hidden
                 />
               </div>
+              <span className="text-[11px] font-semibold uppercase leading-none tracking-[0.06em] text-neutral-11">
+                {stat.label}
+              </span>
               <p
-                className="text-[1.75rem] font-medium leading-none tabular-nums text-foreground"
+                className="text-[1.5rem] font-medium leading-none tabular-nums text-foreground sm:text-[1.75rem]"
                 style={{ fontFamily: 'var(--font-family-heading)' }}
               >
                 {loading ? (

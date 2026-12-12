@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
 import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
 import { cn } from '@hypha-platform/ui-utils';
+import { TabScreenTitle } from '../../_components/tab-screen-title';
 import { SpaceDashboard } from './space-dashboard';
 
 /**
@@ -18,6 +20,7 @@ import { SpaceDashboard } from './space-dashboard';
  * profile menu when the banner is off) — not again on the first dashboard tile.
  */
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
+  const t = useTranslations('OverviewOps');
   const { space } = useSpaceBySlug(spaceSlug);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
 
@@ -36,10 +39,11 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
   return (
     <div
       className={cn(
-        'relative isolate pb-4',
+        'relative isolate flex flex-col gap-4 pb-4',
         bannerOn ? 'pt-2' : 'pt-4 md:pt-5',
       )}
     >
+      <TabScreenTitle title={t('pageTitle')} />
       <SpaceDashboard
         spaceSlug={spaceSlug}
         showBanner={bannerOn}

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Flag } from 'lucide-react';
+import { ArrowRight, Flag, ListChecks } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   questHealthDisplay,
@@ -20,6 +20,7 @@ import {
   selectActiveQuests,
 } from './overview-ops-helpers';
 import {
+  OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
   OverviewSeeMoreButton,
@@ -176,8 +177,8 @@ export function OverviewQuestsWidget({
 
   return (
     <section className="flex min-w-0 flex-col gap-4">
-      <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
-        <h2 className="craft-page-title min-w-0 text-6 font-medium">
+      <div className="flex w-full min-w-0 items-center justify-between gap-2">
+        <h2 className="craft-page-title min-w-0 flex-1 text-5 font-medium leading-snug sm:text-6">
           {title ?? t('questsTitle')}
         </h2>
         <OverviewSeeMoreButton
@@ -190,14 +191,27 @@ export function OverviewQuestsWidget({
       ) : error ? (
         <OverviewQuiet>{t('questsError')}</OverviewQuiet>
       ) : quests.length === 0 ? (
-        <div className="flex min-w-0 flex-col items-start gap-3 border border-border bg-background p-5">
-          <OverviewQuiet>{t('questsEmpty')}</OverviewQuiet>
-          {isMember ? (
-            <Button asChild variant="outline">
-              <Link href={createHref}>{t('questsCreate')}</Link>
-            </Button>
-          ) : null}
-        </div>
+        <OverviewEmptyState
+          icon={ListChecks}
+          title={t('questsEmpty')}
+          description={t('questsEmptyBody')}
+          action={
+            isMember ? (
+              <Button asChild size="sm" className="h-7 min-h-7 px-2.5">
+                <Link href={createHref}>{t('questsCreate')}</Link>
+              </Button>
+            ) : (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-7 min-h-7 px-2.5"
+              >
+                <Link href={`${home}/quests`}>{t('questsSeeMore')}</Link>
+              </Button>
+            )
+          }
+        />
       ) : (
         <div
           className={cn(

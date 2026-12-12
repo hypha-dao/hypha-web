@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import useSWR from 'swr';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Wallet } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useDisplayCurrency } from '@hypha-platform/epics';
@@ -14,6 +14,7 @@ import {
   liquidTreasuryRows,
 } from './overview-ops-helpers';
 import {
+  OverviewEmptyState,
   OverviewRowsSkeleton,
   OverviewWidgetShell,
 } from './overview-ops-chrome';
@@ -37,7 +38,7 @@ export function OverviewLiquidTreasuryWidget({
 }: OverviewLiquidTreasuryWidgetProps) {
   const t = useTranslations('OverviewOps');
   const format = useFormatter();
-  const { formatFromUsd } = useDisplayCurrency();
+  const { currency, formatFromUsd } = useDisplayCurrency();
   const { getAccessToken } = useAuthentication();
   const { data, isLoading, error } = useSWR(
     spaceSlug ? [`/api/v1/spaces/${spaceSlug}/assets?bestEffort=true`] : null,
@@ -70,13 +71,18 @@ export function OverviewLiquidTreasuryWidget({
   const assets = data?.assets ?? [];
   const balance = error ? 0 : data?.balance ?? 0;
   const rows = liquidTreasuryRows(error ? [] : assets);
-  const tokenCount = assets.length;
+  const tokenCount = rows.filter((row) => row.value > 0).length;
+  const isEmpty =
+    !isLoading &&
+    !error &&
+    rows.every((row) => row.value <= 0) &&
+    Number(balance) <= 0;
   const sideBySide = placement === 'main';
 
   return (
     <OverviewWidgetShell
       className={cn(
-        'flex min-w-0 flex-col gap-4 p-[17px]',
+        'flex min-w-0 flex-col gap-4',
         sideBySide && 'lg:flex-row lg:items-start lg:justify-between lg:gap-8',
       )}
     >
@@ -95,7 +101,7 @@ export function OverviewLiquidTreasuryWidget({
               {formatFromUsd(balance)}
             </p>
             <p className="text-1 text-neutral-11">
-              {t('liquidTreasuryFunds', { count: tokenCount })}
+              {t('liquidTreasuryFunds', { count: tokenCount, currency })}
             </p>
           </>
         )}
@@ -103,13 +109,20 @@ export function OverviewLiquidTreasuryWidget({
       <div className={cn('min-w-0', sideBySide && 'lg:w-[min(20rem,50%)]')}>
         {isLoading ? (
           <OverviewRowsSkeleton rows={3} />
+        ) : isEmpty ? (
+          <OverviewEmptyState
+            framed={false}
+            icon={Wallet}
+            title={t('liquidTreasuryEmptyTitle')}
+            description={t('liquidTreasuryEmptyBody')}
+          />
         ) : (
           <ul className="flex min-w-0 flex-col">
             {rows.map((row, index) => (
               <li
                 key={row.symbol}
                 className={cn(
-                  'flex min-w-0 items-center gap-2.5 py-3',
+                  'flex min-w-0 items-center gap-2.5 py-2.5 sm:py-3',
                   index > 0 && 'border-t border-border',
                 )}
               >
@@ -139,7 +152,12 @@ export function OverviewLiquidTreasuryWidget({
             ))}
           </ul>
         )}
-        <Button asChild variant="outline" className="mt-3 h-10 w-full">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="mt-3 h-7 min-h-7 w-full px-2.5"
+        >
           <Link href={`${home}/treasury`}>
             {t('liquidTreasurySeeMore')}
             <ChevronRight className="size-3.5" strokeWidth={1.5} aria-hidden />

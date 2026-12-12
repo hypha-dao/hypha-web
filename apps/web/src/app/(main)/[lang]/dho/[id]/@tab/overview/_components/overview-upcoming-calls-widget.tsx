@@ -2,7 +2,13 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { CalendarDays, CalendarPlus, Clock, Video } from 'lucide-react';
+import {
+  CalendarClock,
+  CalendarDays,
+  CalendarPlus,
+  Clock,
+  Video,
+} from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import {
   buildScheduledItemJoinPath,
@@ -19,6 +25,7 @@ import {
   type UpcomingCallRow,
 } from './overview-ops-helpers';
 import {
+  OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
   OverviewWidgetShell,
@@ -103,19 +110,19 @@ export function OverviewUpcomingCallsWidget({
   };
 
   return (
-    <OverviewWidgetShell className="flex flex-col gap-3 p-[17px]">
+    <OverviewWidgetShell className="flex flex-col gap-3">
       <div className="flex min-w-0 items-center gap-2">
         <CalendarDays
           className="size-3.5 shrink-0 text-neutral-11"
           strokeWidth={1.5}
           aria-hidden
         />
-        <h2 className="min-w-0 flex-1 truncate text-[15px] font-medium text-foreground">
+        <h2 className="min-w-0 flex-1 truncate text-[15px] font-medium leading-snug text-foreground">
           {title ?? t('upcomingCallsTitle')}
         </h2>
         <Link
           href={`${home}/calendar`}
-          className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+          className="shrink-0 whitespace-nowrap text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
         >
           {t('upcomingCallsSeeAll')}
         </Link>
@@ -126,7 +133,24 @@ export function OverviewUpcomingCallsWidget({
       ) : error ? (
         <OverviewQuiet>{t('upcomingCallsError')}</OverviewQuiet>
       ) : calls.length === 0 ? (
-        <OverviewQuiet>{t('upcomingCallsEmpty')}</OverviewQuiet>
+        <OverviewEmptyState
+          framed={false}
+          icon={CalendarClock}
+          title={t('upcomingCallsEmpty')}
+          description={t('upcomingCallsEmptyBody')}
+          action={
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-7 min-h-7 px-2.5"
+            >
+              <Link href={`${home}/calendar`}>
+                {t('upcomingCallsEmptyCta')}
+              </Link>
+            </Button>
+          }
+        />
       ) : (
         <ul className="flex min-w-0 flex-col">
           {calls.map((row) => {

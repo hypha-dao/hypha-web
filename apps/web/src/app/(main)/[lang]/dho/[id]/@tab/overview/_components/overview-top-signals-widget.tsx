@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Radio } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   stripMarkdownToPlain,
@@ -20,6 +21,7 @@ import { useMembers } from '@web/hooks/use-members';
 
 import { selectTopSignalsLast7Days, stampOf } from './overview-ops-helpers';
 import {
+  OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
   OverviewSeeMoreButton,
@@ -133,8 +135,8 @@ export function OverviewTopSignalsWidget({
 
   return (
     <section className="flex min-w-0 flex-col gap-4">
-      <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
-        <h2 className="craft-page-title min-w-0 text-6 font-medium">
+      <div className="flex w-full min-w-0 items-center justify-between gap-2">
+        <h2 className="craft-page-title min-w-0 flex-1 text-5 font-medium leading-snug sm:text-6">
           {title ?? t('topSignalsTitle')}
         </h2>
         <OverviewSeeMoreButton
@@ -147,14 +149,27 @@ export function OverviewTopSignalsWidget({
       ) : error ? (
         <OverviewQuiet>{t('topSignalsError')}</OverviewQuiet>
       ) : rows.length === 0 ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-3 border border-border bg-background p-5">
-          <OverviewQuiet>{t('topSignalsEmpty')}</OverviewQuiet>
-          {isMember ? (
-            <Button asChild variant="outline" size="sm">
-              <Link href={createHref}>{t('topSignalsPost')}</Link>
-            </Button>
-          ) : null}
-        </div>
+        <OverviewEmptyState
+          icon={Radio}
+          title={t('topSignalsEmpty')}
+          description={t('topSignalsEmptyBody')}
+          action={
+            isMember ? (
+              <Button asChild size="sm" className="h-7 min-h-7 px-2.5">
+                <Link href={createHref}>{t('topSignalsPost')}</Link>
+              </Button>
+            ) : (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-7 min-h-7 px-2.5"
+              >
+                <Link href={`${home}/coherence`}>{t('topSignalsSeeMore')}</Link>
+              </Button>
+            )
+          }
+        />
       ) : (
         <ul
           className={cn(
