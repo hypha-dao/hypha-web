@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { openQuestDiscussionRoom } from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
+import {
+  connectionFor,
+  openQuestDiscussionRoom,
+} from '@hypha-platform/core/server';
 import { authorizeQuestWrite } from '../../_lib';
 
 type Params = { spaceSlug: string; questSlug: string };
@@ -20,7 +22,11 @@ export async function POST(
         questSlug: questSlug.trim(),
         actorPersonId: auth.person.id,
       },
-      { db },
+      {
+        db: connectionFor({
+          actor: { kind: 'service', name: 'quest-discussion' },
+        }),
+      },
     );
     if (!room.ok && room.reason === 'not_found') {
       return NextResponse.json(
