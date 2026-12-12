@@ -59,6 +59,8 @@ const WRITES: [string, string][] = [
   ['DELETE', `${Q}/my-quest`],
   ['POST', `${Q}/my-quest/updates`],
   ['POST', `${Q}/my-quest/room`],
+  ['POST', `${Q}/my-quest/tasks`],
+  ['PATCH', `${Q}/my-quest/tasks/write-brief`],
 ];
 
 describe('quest write list: a login host whose client lists `quest`', () => {
@@ -97,6 +99,12 @@ describe('quest write list: a login host whose client lists `quest`', () => {
       ['DELETE', `${Q}/my-quest/updates/3`],
       ['POST', `${Q}/my-quest/updates/3`],
       ['POST', `${Q}/my-quest/other`],
+      ['GET', `${Q}/my-quest/tasks`],
+      ['PUT', `${Q}/my-quest/tasks`],
+      ['DELETE', `${Q}/my-quest/tasks`],
+      ['POST', `${Q}/my-quest/tasks/write-brief`],
+      ['DELETE', `${Q}/my-quest/tasks/write-brief`],
+      ['GET', `${Q}/my-quest/tasks/write-brief`],
     ];
     for (const [method, path] of refusedPairs) {
       expect(call('quest.example', path, method), `${method} ${path}`).toEqual(

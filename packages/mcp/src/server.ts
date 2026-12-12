@@ -14,8 +14,14 @@ import { registerVoteSignal } from './tools/vote-signal';
 import { registerCommentSignal } from './tools/comment-signal';
 import { registerCreateQuestDraft } from './tools/create-quest-draft';
 import { registerPostQuestUpdate } from './tools/post-quest-update';
+import { registerCreateQuestTask } from './tools/create-quest-task';
+import { registerUpdateQuestTask } from './tools/update-quest-task';
+import { registerUpdateQuest } from './tools/update-quest';
+import { registerDeleteQuest } from './tools/delete-quest';
 import { registerGetSignalDiscussion } from './tools/get-signal-discussion';
 import { registerGetQuest } from './tools/get-quest';
+import { registerListQuestTasks } from './tools/list-quest-tasks';
+import { registerGetQuestTask } from './tools/get-quest-task';
 import { registerGetSignal } from './tools/get-signal';
 import { registerGetSpace } from './tools/get-space';
 import { registerGetMyMembership } from './tools/get-my-membership';
@@ -39,12 +45,18 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_get_signal_discussion: registerGetSignalDiscussion,
     hypha_list_quests: registerListQuests,
     hypha_get_quest: registerGetQuest,
+    hypha_list_quest_tasks: registerListQuestTasks,
+    hypha_get_quest_task: registerGetQuestTask,
     hypha_create_signal: registerCreateSignal,
     hypha_update_signal: registerUpdateSignal,
     hypha_vote_signal: registerVoteSignal,
     hypha_comment_signal: registerCommentSignal,
     hypha_create_quest_draft: registerCreateQuestDraft,
     hypha_post_quest_update: registerPostQuestUpdate,
+    hypha_create_quest_task: registerCreateQuestTask,
+    hypha_update_quest_task: registerUpdateQuestTask,
+    hypha_update_quest: registerUpdateQuest,
+    hypha_delete_quest: registerDeleteQuest,
   };
 
 /**
@@ -58,6 +70,10 @@ export const WRITE_TOOL_SCOPES: Readonly<Partial<Record<ToolName, string>>> = {
   hypha_comment_signal: 'signals:write',
   hypha_create_quest_draft: 'quests:write',
   hypha_post_quest_update: 'quests:write',
+  hypha_create_quest_task: 'quests:write',
+  hypha_update_quest_task: 'quests:write',
+  hypha_update_quest: 'quests:write',
+  hypha_delete_quest: 'quests:write',
 };
 
 /**

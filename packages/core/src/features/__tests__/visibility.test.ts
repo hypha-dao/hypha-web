@@ -55,11 +55,13 @@ const quests = vi.hoisted(() => ({
   list: vi.fn(),
   docs: vi.fn(),
   updates: vi.fn(),
+  tasks: vi.fn(async () => []),
   activate: vi.fn(),
 }));
 vi.mock('../../data-access/quests', () => ({
   readQuestsListing: quests.list,
   readQuestUpdatesPage: quests.updates,
+  listQuestTasksForQuest: quests.tasks,
   selectQuestProposalDocuments: quests.docs,
 }));
 // the feature must never reach a write path: this spy has to stay uncalled

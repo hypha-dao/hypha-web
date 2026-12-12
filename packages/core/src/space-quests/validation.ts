@@ -9,11 +9,23 @@ import {
   QUEST_SCOPE_TEXT_LIMIT,
   QUEST_STEWARD_STEPS,
   QUEST_SUCCESS_CRITERIA_LIMIT,
+  QUEST_TASK_STATUSES,
+  QUEST_TASK_TYPES,
 } from './constants';
 
 export const schemaQuestReward = z.object({
   amount: z.string().trim().max(40),
   token: z.string().trim().min(1).max(24),
+});
+
+export const schemaQuestDraftTaskInput = z.object({
+  title: z.string().trim().min(1).max(160),
+  type: z.enum(QUEST_TASK_TYPES).optional(),
+  description: z.string().max(20_000).optional(),
+  status: z.enum(QUEST_TASK_STATUSES).optional(),
+  assigneePersonId: z.number().int().positive().nullable().optional(),
+  assigneeName: z.string().trim().max(120).nullable().optional(),
+  assigneeAvatarUrl: z.string().trim().max(500).nullable().optional(),
 });
 
 export const schemaQuestMilestoneInput = z.object({
@@ -24,7 +36,75 @@ export const schemaQuestMilestoneInput = z.object({
   ownerPersonId: z.number().int().positive().nullable().optional(),
   ownerName: z.string().trim().max(120).nullable().optional(),
   status: z.enum(QUEST_MILESTONE_STATUSES).optional().default('not_started'),
+  tasks: z.array(schemaQuestDraftTaskInput).max(50).optional(),
 });
+
+export const schemaQuestMilestonePatchInput = schemaQuestMilestoneInput
+  .omit({ tasks: true })
+  .strict();
+
+export const schemaQuestTaskChecklistItemInput = z.object({
+  id: z.number().int().positive().optional(),
+  text: z.string().trim().min(1).max(240),
+  done: z.boolean().optional().default(false),
+  order: z.number().int().min(0).optional(),
+});
+
+export function hasDuplicateChecklistItemIds(
+  items: ReadonlyArray<{ id?: number | null }>,
+): boolean {
+  const seen = new Set<number>();
+  for (const item of items) {
+    if (item.id == null) continue;
+    if (seen.has(item.id)) return true;
+    seen.add(item.id);
+  }
+  return false;
+}
+
+function refineUniqueChecklistIds(
+  items: ReadonlyArray<{ id?: number | null }> | undefined,
+  ctx: z.RefinementCtx,
+) {
+  if (!items || !hasDuplicateChecklistItemIds(items)) return;
+  ctx.addIssue({
+    code: z.ZodIssueCode.custom,
+    message: 'Checklist item ids must be unique.',
+    path: ['checklist'],
+  });
+}
+
+export const schemaCreateQuestTask = z
+  .object({
+    title: z.string().trim().min(1).max(160),
+    description: z.string().max(20_000).optional().default(''),
+    milestoneId: z.number().int().positive(),
+    status: z.enum(QUEST_TASK_STATUSES).optional().default('todo'),
+    type: z.enum(QUEST_TASK_TYPES).optional().default('engineering'),
+    assigneeIds: z
+      .array(z.number().int().positive())
+      .max(40)
+      .optional()
+      .default([]),
+    checklist: z
+      .array(schemaQuestTaskChecklistItemInput)
+      .max(50)
+      .optional()
+      .default([]),
+  })
+  .superRefine((value, ctx) => refineUniqueChecklistIds(value.checklist, ctx));
+
+export const schemaPatchQuestTask = z
+  .object({
+    title: z.string().trim().min(1).max(160).optional(),
+    description: z.string().max(20_000).optional(),
+    milestoneId: z.number().int().positive().optional(),
+    status: z.enum(QUEST_TASK_STATUSES).optional(),
+    type: z.enum(QUEST_TASK_TYPES).optional(),
+    assigneeIds: z.array(z.number().int().positive()).max(40).optional(),
+    checklist: z.array(schemaQuestTaskChecklistItemInput).max(50).optional(),
+  })
+  .superRefine((value, ctx) => refineUniqueChecklistIds(value.checklist, ctx));
 
 export const schemaQuestMemberInput = z.object({
   id: z.number().int().positive().optional(),
@@ -203,7 +283,7 @@ export const schemaPatchSpaceQuest = z.object({
   healthState: z.enum(QUEST_HEALTH_STATES).optional(),
   healthMarker: z.number().int().min(0).max(100).optional(),
   healthSummary: z.string().max(4000).optional(),
-  milestones: z.array(schemaQuestMilestoneInput).max(30).optional(),
+  milestones: z.array(schemaQuestMilestonePatchInput).max(30).optional(),
   members: z.array(schemaQuestMemberInput).max(50).optional(),
   deliverables: z.array(schemaQuestDeliverableInput).max(40).optional(),
 });
@@ -229,6 +309,21 @@ const questDraftMilestone = z.object({
   status: z.enum(QUEST_MILESTONE_STATUSES).optional(),
   insertedNew: z.boolean().optional(),
   wasOrder: z.number().int().optional(),
+  tasks: z
+    .array(
+      z.object({
+        key: z.string().max(80).optional(),
+        title: z.string().max(160),
+        type: z.enum(QUEST_TASK_TYPES).optional(),
+        description: z.string().max(20_000).optional(),
+        status: z.enum(QUEST_TASK_STATUSES).optional(),
+        assigneePersonId: z.number().int().nullable().optional(),
+        assigneeName: z.string().max(120).nullable().optional(),
+        assigneeAvatarUrl: z.string().max(500).nullable().optional(),
+      }),
+    )
+    .max(50)
+    .optional(),
 });
 
 const questDraftMember = z.object({
