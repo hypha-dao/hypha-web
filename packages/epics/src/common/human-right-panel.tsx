@@ -4495,6 +4495,9 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
   }, [
     mode,
     onNetworkShell,
+    // Re-run on every page change, so a failed join is retried on the next
+    // network page.
+    pathname,
     spaceSlug,
     isMatrixAvailable,
     isMatrixAuthenticated,
