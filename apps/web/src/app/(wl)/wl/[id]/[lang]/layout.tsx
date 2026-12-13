@@ -30,6 +30,8 @@ import {
 } from '@web/lib/white-label';
 import { WhiteLabelSignOutReload } from '@web/components/white-label/auth-control';
 import { WhiteLabelShell } from '@web/components/white-label/shell';
+import { WhiteLabelChatPanel } from '@web/components/white-label/chat-panel';
+import { isWhiteLabelChatOn } from '../../../_lib/chat';
 import { getWhiteLabelSpace } from '../../../_lib/space';
 import { getSpaceTabs } from '../../../_lib/tabs';
 
@@ -91,12 +93,14 @@ export default async function WhiteLabelSpaceLayout({
 
   const space = await getWhiteLabelSpace(slug);
 
-  const [tCommon, coherenceEnabled, memoryEnabled, counts] = await Promise.all([
-    getTranslations('Common'),
-    getEnableCoherence(),
-    getEnableSpaceMemory(),
-    getCounts(space.web3SpaceId),
-  ]);
+  const [tCommon, coherenceEnabled, memoryEnabled, counts, chatOn] =
+    await Promise.all([
+      getTranslations('Common'),
+      getEnableCoherence(),
+      getEnableSpaceMemory(),
+      getCounts(space.web3SpaceId),
+      isWhiteLabelChatOn(slug),
+    ]);
 
   const rawLead = space.leadImage?.trim();
   const leadImage =
@@ -129,8 +133,19 @@ export default async function WhiteLabelSpaceLayout({
     />
   );
 
+  const page = (
+    <div className="mt-[2px] min-w-0 md:mt-[6px]">
+      <Container className="relative z-[1]">
+        {hero}
+        {showAuthControl ? <WhiteLabelSignOutReload /> : null}
+        {children}
+      </Container>
+    </div>
+  );
+
   // The main app's Focus chrome (top bar, sidebar, phone bottom bar). The
-  // controls are in the top bar: a plain banner.
+  // controls are in the top bar: a plain banner. On a host with chat, the
+  // page sits beside the right-hand chat panel.
   return (
     <SpaceAccentPortalBridge>
       <WhiteLabelShell
@@ -143,13 +158,13 @@ export default async function WhiteLabelSpaceLayout({
         coherenceEnabled={coherenceEnabled}
         memoryEnabled={memoryEnabled}
       >
-        <div className="mt-[2px] min-w-0 md:mt-[6px]">
-          <Container className="relative z-[1]">
-            {hero}
-            {showAuthControl ? <WhiteLabelSignOutReload /> : null}
-            {children}
-          </Container>
-        </div>
+        {chatOn ? (
+          <WhiteLabelChatPanel spaceSlug={slug} lang={lang}>
+            {page}
+          </WhiteLabelChatPanel>
+        ) : (
+          page
+        )}
       </WhiteLabelShell>
     </SpaceAccentPortalBridge>
   );

@@ -116,6 +116,23 @@ export const WL_API_SIGNED_IN_READ_ALLOWLIST: readonly string[] = [
   // routes beside it (see `RESERVED_PERSON_SLUGS`).
   '/api/v1/people/:personSlug/assets',
   '/api/v1/people/:personSlug/energy/home',
+  // Messages (#2670). The visitor's Matrix session (the token route answers
+  // the signed-in person only, with their own account), and their member
+  // summary, which the Messages list reads for their own name, their signal
+  // rooms and their connections (the same data as on the main app).
+  '/api/matrix/token',
+  '/api/v1/people/me/intelligence',
+];
+
+/**
+ * POST reads a host with login may call: the request sends its input in the
+ * body and changes nothing. Only POST is added; a GET of these paths is
+ * refused unless a read list has it.
+ */
+export const WL_API_SIGNED_IN_POST_READ_ALLOWLIST: readonly string[] = [
+  // Messages (#2670): names for the rooms the visitor already has, the room
+  // ids in the body. Answers the signed-in person only; creates nothing.
+  '/api/v1/people/me/message-inbox-context',
 ];
 
 /**
@@ -265,6 +282,22 @@ export function apiAllowlistFor(loginEnabled: boolean): readonly string[] {
   return loginEnabled
     ? [...WL_API_READ_ALLOWLIST, ...WL_API_SIGNED_IN_READ_ALLOWLIST]
     : WL_API_READ_ALLOWLIST;
+}
+
+/**
+ * Whether a host WITH login may make this POST read (`loginEnabled` from the
+ * host's own registration, as for `apiAllowlistFor`).
+ */
+export function isApiPostReadAllowed(
+  method: string | undefined,
+  segments: readonly string[],
+  loginEnabled: boolean,
+): boolean {
+  if (!loginEnabled) return false;
+  if ((method ?? 'GET').toUpperCase() !== 'POST') return false;
+  return WL_API_SIGNED_IN_POST_READ_ALLOWLIST.some((pattern) =>
+    matches(pattern, segments, undefined),
+  );
 }
 
 /**

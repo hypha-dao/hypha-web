@@ -115,10 +115,11 @@ describe('/api allowlist: signed-in reads, on the real allowlist', () => {
   });
 
   it('keeps everything else of the signed-in surface refused', () => {
+    // The Messages routes (token, member summary, inbox names) are covered in
+    // messages-tab.test.ts; the GET of the inbox names stays refused.
     for (const path of [
-      '/api/matrix/token',
-      '/api/v1/people/me/intelligence',
       '/api/v1/people/me/message-inbox-context',
+      '/api/matrix/agent-reply',
       '/api/v1/people/some-person/spaces',
       '/api/v1/people/some-person/banking/accounts',
       '/api/v1/people/some-person/transactions',
@@ -139,11 +140,12 @@ describe('/api allowlist: signed-in reads, on the real allowlist', () => {
     }
   });
 
-  it('no entry is a write path and all stay under /api/v1', () => {
+  it('no entry is a write path and all stay under /api/v1, except the Matrix token read', () => {
     for (const pattern of [
       ...WL_API_READ_ALLOWLIST,
       ...WL_API_SIGNED_IN_READ_ALLOWLIST,
     ]) {
+      if (pattern === '/api/matrix/token') continue;
       expect(pattern.startsWith('/api/v1/')).toBe(true);
       expect(pattern).not.toMatch(/\/(create|update|sync|propose)\b/);
     }

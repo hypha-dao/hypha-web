@@ -8,6 +8,7 @@ import { isTabVisible, landingTab } from './tabs';
 import {
   apiAllowlistFor,
   isApiReadAllowed,
+  isApiPostReadAllowed,
   isApiUploadAllowed,
   isApiWriteAllowed,
 } from './api-allowlist';
@@ -253,6 +254,11 @@ function resolveMappedHost(
       allowlist,
     ) ||
       isApiUploadAllowed(
+        options.method,
+        segments,
+        Boolean(record.authConfig),
+      ) ||
+      isApiPostReadAllowed(
         options.method,
         segments,
         Boolean(record.authConfig),

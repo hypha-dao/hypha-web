@@ -36,6 +36,7 @@ describe('visibleNavKeys', () => {
       'calendar',
       'ecosystem-navigation',
       'wallet',
+      'messages',
     ]);
   });
 
