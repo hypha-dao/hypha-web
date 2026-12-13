@@ -6549,8 +6549,8 @@
       "disconnectedFrom": "{name} is losgekoppeld van {substrate}.",
       "spacesNamesUnread": "De namen van de spaces konden nu niet worden geladen.",
       "spaceNumber": "Space #{id}",
-      "spacesGone": "Niet meer beschikbaar voor jou: {count, plural, one {# space} other {# spaces}}.",
-      "spacesGoneDetail": "{count, plural, one {{name} kan daar niet namens jou handelen en ziet daar alleen wat openbaar is. Word je weer lid, dan kan {name} hem weer gebruiken. Opslaan bij ‘Spaces wijzigen’ verwijdert hem.} other {{name} kan daar niet namens jou handelen en ziet daar alleen wat openbaar is. Word je weer lid, dan kan {name} ze weer gebruiken. Opslaan bij ‘Spaces wijzigen’ verwijdert ze.}}",
+      "spacesGone": "Niet meer een van jouw spaces: {count}.",
+      "spacesGoneDetail": "{count, plural, one {{name} kan daar niet namens jou handelen, maar kan nog wel lezen wat jij kunt zien zonder lid te zijn. Sla bij ‘Spaces wijzigen’ een keuze van specifieke spaces op om hem te verwijderen, of koppel los.} other {{name} kan daar niet namens jou handelen, maar kan nog wel lezen wat jij kunt zien zonder lid te zijn. Sla bij ‘Spaces wijzigen’ een keuze van specifieke spaces op om ze te verwijderen, of koppel los.}}",
       "failed": "Er ging iets mis en er is niets gewijzigd. Probeer het opnieuw."
     },
     "consent": {

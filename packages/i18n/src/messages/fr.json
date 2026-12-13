@@ -6540,8 +6540,8 @@
       "disconnectedFrom": "{name} est déconnectée de {substrate}.",
       "spacesNamesUnread": "Les noms des espaces n'ont pas pu être chargés pour le moment.",
       "spaceNumber": "Espace #{id}",
-      "spacesGone": "Plus disponible pour vous : {count, plural, one {# espace} other {# espaces}}.",
-      "spacesGoneDetail": "{count, plural, one {{name} ne peut pas agir pour vous là-bas et n'y voit que ce qui est public. Si vous le rejoignez, {name} pourra de nouveau l'utiliser. Enregistrer dans « Changer les espaces » le retire.} other {{name} ne peut pas agir pour vous là-bas et n'y voit que ce qui est public. Si vous les rejoignez, {name} pourra de nouveau les utiliser. Enregistrer dans « Changer les espaces » les retire.}}",
+      "spacesGone": "Ne fait plus partie de vos espaces : {count}.",
+      "spacesGoneDetail": "{count, plural, one {{name} ne peut pas agir pour vous là-bas, mais peut encore lire ce que vous pouvez voir sans être membre. Pour le retirer, enregistrez un choix d'espaces précis dans « Changer les espaces », ou déconnectez.} other {{name} ne peut pas agir pour vous là-bas, mais peut encore lire ce que vous pouvez voir sans être membre. Pour les retirer, enregistrez un choix d'espaces précis dans « Changer les espaces », ou déconnectez.}}",
       "failed": "Un problème est survenu et rien n’a été modifié. Veuillez réessayer."
     },
     "consent": {

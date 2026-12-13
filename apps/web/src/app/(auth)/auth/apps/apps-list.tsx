@@ -276,8 +276,8 @@ function SubstrateTabs({
           {groups.map((group) => (
             <TabsTrigger key={group.channelId} value={group.channelId}>
               {group.name}
-              <span className="ml-1.5 text-neutral-11">
-                {group.apps.length}
+              <span className="ml-1 text-xs text-muted-foreground">
+                ({group.apps.length})
               </span>
             </TabsTrigger>
           ))}
@@ -341,7 +341,7 @@ function AppCard({
   };
 
   // A chosen Space missing from the person's list on this substrate (they left it, or it was
-  // archived) is not named: the app reaches there only what anyone can see, and the note says so.
+  // archived) is not named: the app cannot act there for them, and the note says what it can read.
   // When the list could not be read at all, no Space can be told apart, so none is named.
   const chosenList =
     app.reads && Array.isArray(app.spaces) && app.spaces.length > 0

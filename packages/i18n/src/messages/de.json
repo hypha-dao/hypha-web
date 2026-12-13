@@ -6543,8 +6543,8 @@
       "disconnectedFrom": "{name} ist von {substrate} getrennt.",
       "spacesNamesUnread": "Die Namen der Spaces konnten gerade nicht geladen werden.",
       "spaceNumber": "Space #{id}",
-      "spacesGone": "Für dich nicht mehr verfügbar: {count, plural, one {# Space} other {# Spaces}}.",
-      "spacesGoneDetail": "{count, plural, one {{name} kann dort nicht für dich handeln und sieht dort nur, was öffentlich ist. Trittst du wieder bei, kann {name} ihn wieder nutzen. Speichern unter „Spaces ändern“ entfernt ihn.} other {{name} kann dort nicht für dich handeln und sieht dort nur, was öffentlich ist. Trittst du wieder bei, kann {name} sie wieder nutzen. Speichern unter „Spaces ändern“ entfernt sie.}}",
+      "spacesGone": "Nicht mehr unter deinen Spaces: {count}.",
+      "spacesGoneDetail": "{count, plural, one {{name} kann dort nicht für dich handeln, aber weiterhin lesen, was du ohne Mitgliedschaft sehen kannst. Zum Entfernen speichere unter „Spaces ändern“ eine Auswahl bestimmter Spaces oder trenne die Verbindung.} other {{name} kann dort nicht für dich handeln, aber weiterhin lesen, was du ohne Mitgliedschaft sehen kannst. Zum Entfernen speichere unter „Spaces ändern“ eine Auswahl bestimmter Spaces oder trenne die Verbindung.}}",
       "failed": "Etwas ist schiefgelaufen, es wurde nichts geändert. Bitte versuche es erneut."
     },
     "consent": {

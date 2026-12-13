@@ -6542,8 +6542,8 @@
       "disconnectedFrom": "{name} está desligada de {substrate}.",
       "spacesNamesUnread": "Não foi possível carregar os nomes dos espaços neste momento.",
       "spaceNumber": "Espaço #{id}",
-      "spacesGone": "Já não disponível para si: {count, plural, one {# espaço} other {# espaços}}.",
-      "spacesGoneDetail": "{count, plural, one {{name} não pode agir por si aí e só vê o que é público. Se voltar a juntar-se, {name} pode voltar a usá-lo. Guardar em «Alterar espaços» remove-o.} other {{name} não pode agir por si aí e só vê o que é público. Se voltar a juntar-se, {name} pode voltar a usá-los. Guardar em «Alterar espaços» remove-os.}}",
+      "spacesGone": "Já não estão entre os seus espaços: {count}.",
+      "spacesGoneDetail": "{count, plural, one {{name} não pode agir por si aí, mas ainda pode ler o que você pode ver sem ser membro. Para o remover, guarde em «Alterar espaços» uma escolha de espaços específicos, ou desligue.} other {{name} não pode agir por si aí, mas ainda pode ler o que você pode ver sem ser membro. Para os remover, guarde em «Alterar espaços» uma escolha de espaços específicos, ou desligue.}}",
       "failed": "Algo correu mal e nada foi alterado. Tente novamente."
     },
     "consent": {

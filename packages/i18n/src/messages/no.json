@@ -6548,8 +6548,8 @@
       "disconnectedFrom": "{name} er koblet fra {substrate}.",
       "spacesNamesUnread": "Navnene på områdene kunne ikke lastes akkurat nå.",
       "spaceNumber": "Område #{id}",
-      "spacesGone": "Ikke lenger tilgjengelig for deg: {count, plural, one {# område} other {# områder}}.",
-      "spacesGoneDetail": "{count, plural, one {{name} kan ikke handle for deg der og ser bare det som er offentlig. Blir du med igjen, kan {name} bruke det igjen. Lagring i «Endre områder» fjerner det.} other {{name} kan ikke handle for deg der og ser bare det som er offentlig. Blir du med igjen, kan {name} bruke dem igjen. Lagring i «Endre områder» fjerner dem.}}",
+      "spacesGone": "Ikke lenger blant områdene dine: {count}.",
+      "spacesGoneDetail": "{count, plural, one {{name} kan ikke handle for deg der, men kan fortsatt lese det du kan se uten å være medlem. For å fjerne det, lagre et utvalg av bestemte områder i «Endre områder», eller koble fra.} other {{name} kan ikke handle for deg der, men kan fortsatt lese det du kan se uten å være medlem. For å fjerne dem, lagre et utvalg av bestemte områder i «Endre områder», eller koble fra.}}",
       "failed": "Noe gikk galt, og ingenting ble endret. Prøv igjen."
     },
     "consent": {

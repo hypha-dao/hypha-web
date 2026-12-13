@@ -6565,8 +6565,8 @@
       "disconnectedFrom": "{name} is disconnected from {substrate}.",
       "spacesNamesUnread": "Space names could not be loaded right now.",
       "spaceNumber": "Space #{id}",
-      "spacesGone": "No longer available to you: {count, plural, one {# Space} other {# Spaces}}.",
-      "spacesGoneDetail": "{count, plural, one {{name} can't act for you there and sees only what is public there. If you rejoin it, {name} can use it again. Saving in Change spaces removes it.} other {{name} can't act for you there and sees only what is public there. If you rejoin them, {name} can use them again. Saving in Change spaces removes them.}}",
+      "spacesGone": "No longer one of your Spaces: {count}.",
+      "spacesGoneDetail": "{count, plural, one {{name} can't act for you there, but can still read what you can see without being a member. To remove it, save a choice of specific Spaces in Change spaces, or disconnect.} other {{name} can't act for you there, but can still read what you can see without being a member. To remove them, save a choice of specific Spaces in Change spaces, or disconnect.}}",
       "failed": "Something went wrong and nothing was changed. Please try again."
     },
     "consent": {

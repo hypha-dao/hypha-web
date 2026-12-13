@@ -149,7 +149,7 @@ describe('chosen Spaces the person can no longer see (#2981)', () => {
       }),
     ]);
     expect(html).toContain('Climate Lab');
-    expect(html).toContain('No longer available to you: 1 Space.');
+    expect(html).toContain('No longer one of your Spaces: 1.');
     expect(html).toContain('Claude can&#x27;t act for you there');
     expect(html).toContain('title="Space #40"');
     expect(html).not.toMatch(/>[^<]*#40/);
@@ -166,7 +166,7 @@ describe('chosen Spaces the person can no longer see (#2981)', () => {
       }),
     ]);
     expect(html).toContain('No spaces');
-    expect(html).toContain('No longer available to you: 2 Spaces.');
+    expect(html).toContain('No longer one of your Spaces: 2.');
   });
 
   it('the list could not be read: no Space is named or called gone', () => {
@@ -174,6 +174,6 @@ describe('chosen Spaces the person can no longer see (#2981)', () => {
       view({ spaces: [{ id: 40, title: null }], pickerSpaces: null }),
     ]);
     expect(html).toContain('Space names could not be loaded right now.');
-    expect(html).not.toContain('No longer available');
+    expect(html).not.toContain('No longer one of');
   });
 });
