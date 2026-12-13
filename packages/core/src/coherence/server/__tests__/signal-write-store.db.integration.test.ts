@@ -85,7 +85,7 @@ describe.skipIf(!HAS_DB)('signal write store (database)', () => {
       tags: ['water'],
       origin: { kind: 'mcp_client', clientLabel: 'Example AI' },
     });
-    expect(r.signal.slug).toMatch(/^coh-[0-9a-f]{8}$/);
+    expect(r.signal.slug).toMatch(/^signal_[0-7][0-9a-hjkmnp-tv-z]{25}$/);
     expect(r.signal).not.toHaveProperty('originClientId');
 
     const [row] = await db

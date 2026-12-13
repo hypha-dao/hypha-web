@@ -153,14 +153,15 @@ const coherenceSignalFields = {
   ...signalTaskFields,
 };
 
+/** Old signal slugs are `coh-` and 8 hex digits; new ones `signal_` and 26 base32 characters. */
 const coherenceSlugSchema = z
   .string()
   .trim()
   .min(1)
   .max(50)
   .regex(
-    /^[a-z0-9-]+$/,
-    'Slug must contain only lowercase letters, numbers, and hyphens',
+    /^[a-z0-9_-]+$/,
+    'Slug must contain only lowercase letters, numbers, hyphens, and underscores',
   );
 
 export const createCoherenceWeb2Props = {

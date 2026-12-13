@@ -100,9 +100,11 @@ describe('reachableSpacesForChannel', () => {
     expect(
       await reachableSpacesForChannel('did:privy:a', AMSTERDAM),
     ).toBeNull();
+    // The picker only looks: it never adds the person's row to the channel.
     expect(bindCallerToChannel).toHaveBeenCalledWith(
       expect.anything(),
       AMSTERDAM,
+      { onMissing: 'refuse' },
     );
     expect(listSpaces).not.toHaveBeenCalled();
   });
