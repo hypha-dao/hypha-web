@@ -6563,6 +6563,10 @@
       "disconnectFromTitle": "Disconnect {name} from {substrate}?",
       "confirmDisconnectSubstrate": "It can no longer use your Hypha account on {substrate}, and asks for your approval again if you connect it there. On your other substrates it stays connected. Access it already has on {substrate} ends within 10 minutes.",
       "disconnectedFrom": "{name} is disconnected from {substrate}.",
+      "spacesNamesUnread": "Space names could not be loaded right now.",
+      "spaceNumber": "Space #{id}",
+      "spacesGone": "No longer available to you: {count, plural, one {# Space} other {# Spaces}}.",
+      "spacesGoneDetail": "{count, plural, one {{name} can't act for you there and sees only what is public there. If you rejoin it, {name} can use it again. Saving in Change spaces removes it.} other {{name} can't act for you there and sees only what is public there. If you rejoin them, {name} can use them again. Saving in Change spaces removes them.}}",
       "failed": "Something went wrong and nothing was changed. Please try again."
     },
     "consent": {

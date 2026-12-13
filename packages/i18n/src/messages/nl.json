@@ -6547,6 +6547,10 @@
       "disconnectFromTitle": "{name} loskoppelen van {substrate}?",
       "confirmDisconnectSubstrate": "Ze kan je Hypha-account op {substrate} niet meer gebruiken en vraagt daar opnieuw om je toestemming als je haar weer koppelt. Op je andere substraten blijft ze gekoppeld. Toegang die ze al heeft op {substrate} eindigt binnen 10 minuten.",
       "disconnectedFrom": "{name} is losgekoppeld van {substrate}.",
+      "spacesNamesUnread": "De namen van de spaces konden nu niet worden geladen.",
+      "spaceNumber": "Space #{id}",
+      "spacesGone": "Niet meer beschikbaar voor jou: {count, plural, one {# space} other {# spaces}}.",
+      "spacesGoneDetail": "{count, plural, one {{name} kan daar niet namens jou handelen en ziet daar alleen wat openbaar is. Word je weer lid, dan kan {name} hem weer gebruiken. Opslaan bij ‘Spaces wijzigen’ verwijdert hem.} other {{name} kan daar niet namens jou handelen en ziet daar alleen wat openbaar is. Word je weer lid, dan kan {name} ze weer gebruiken. Opslaan bij ‘Spaces wijzigen’ verwijdert ze.}}",
       "failed": "Er ging iets mis en er is niets gewijzigd. Probeer het opnieuw."
     },
     "consent": {

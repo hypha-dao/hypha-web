@@ -97,6 +97,7 @@ describe('ConnectedAppsList with substrates (#2981)', () => {
       view({ id: 'c2', appKey: 'a2', name: 'Cursor' }),
     ]);
     expect(html).not.toContain('role="tablist"');
+    expect(html).not.toContain('role="tabpanel"');
     expect(html).toContain('Claude');
     expect(html).toContain('Cursor');
     expect(html).not.toContain('Hypha<');
@@ -118,11 +119,61 @@ describe('ConnectedAppsList with substrates (#2981)', () => {
     expect(html).toContain('Hypha');
     expect(html).toContain('Amsterdam');
     expect(html).toMatch(/aria-selected="true"[^>]*>Hypha/);
+    // Both panels stay on the page (a card keeps its state across a tab switch); one is hidden.
+    expect(html.match(/role="tabpanel"/g)).toHaveLength(2);
+    expect(
+      html.match(/data-state="inactive"[^>]*role="tabpanel"/g),
+    ).toHaveLength(1);
   });
 
   it('no apps: the empty state, no tabs', () => {
     const html = render([]);
     expect(html).not.toContain('role="tablist"');
     expect(html).toContain('No AI apps are connected');
+  });
+});
+
+describe('chosen Spaces the person can no longer see (#2981)', () => {
+  const picker = [
+    { id: 1, title: 'Climate Lab', slug: 'climate-lab', logoUrl: null },
+  ];
+
+  it('a Space not in the list is explained, not shown as a bare number', () => {
+    const html = render([
+      view({
+        spaces: [
+          { id: 1, title: 'Climate Lab' },
+          { id: 40, title: null },
+        ],
+        pickerSpaces: picker,
+      }),
+    ]);
+    expect(html).toContain('Climate Lab');
+    expect(html).toContain('No longer available to you: 1 Space.');
+    expect(html).toContain('Claude can&#x27;t act for you there');
+    expect(html).toContain('title="Space #40"');
+    expect(html).not.toMatch(/>[^<]*#40/);
+  });
+
+  it('every chosen Space gone: none named, the note counts them', () => {
+    const html = render([
+      view({
+        spaces: [
+          { id: 40, title: null },
+          { id: 41, title: null },
+        ],
+        pickerSpaces: picker,
+      }),
+    ]);
+    expect(html).toContain('No spaces');
+    expect(html).toContain('No longer available to you: 2 Spaces.');
+  });
+
+  it('the list could not be read: no Space is named or called gone', () => {
+    const html = render([
+      view({ spaces: [{ id: 40, title: null }], pickerSpaces: null }),
+    ]);
+    expect(html).toContain('Space names could not be loaded right now.');
+    expect(html).not.toContain('No longer available');
   });
 });

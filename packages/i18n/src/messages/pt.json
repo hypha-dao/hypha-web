@@ -6540,6 +6540,10 @@
       "disconnectFromTitle": "Desligar {name} de {substrate}?",
       "confirmDisconnectSubstrate": "Deixa de poder usar a sua conta Hypha em {substrate} e volta a pedir a sua aprovação se a ligar lá. Nos seus outros substratos continua ligada. O acesso que já tem em {substrate} termina no máximo em 10 minutos.",
       "disconnectedFrom": "{name} está desligada de {substrate}.",
+      "spacesNamesUnread": "Não foi possível carregar os nomes dos espaços neste momento.",
+      "spaceNumber": "Espaço #{id}",
+      "spacesGone": "Já não disponível para si: {count, plural, one {# espaço} other {# espaços}}.",
+      "spacesGoneDetail": "{count, plural, one {{name} não pode agir por si aí e só vê o que é público. Se voltar a juntar-se, {name} pode voltar a usá-lo. Guardar em «Alterar espaços» remove-o.} other {{name} não pode agir por si aí e só vê o que é público. Se voltar a juntar-se, {name} pode voltar a usá-los. Guardar em «Alterar espaços» remove-os.}}",
       "failed": "Algo correu mal e nada foi alterado. Tente novamente."
     },
     "consent": {

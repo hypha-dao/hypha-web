@@ -6546,6 +6546,10 @@
       "disconnectFromTitle": "Koble {name} fra {substrate}?",
       "confirmDisconnectSubstrate": "Den kan ikke lenger bruke Hypha-kontoen din på {substrate}, og ber om godkjenningen din igjen hvis du kobler den til der. På de andre substratene dine forblir den tilkoblet. Tilgang den allerede har på {substrate}, opphører innen 10 minutter.",
       "disconnectedFrom": "{name} er koblet fra {substrate}.",
+      "spacesNamesUnread": "Navnene på områdene kunne ikke lastes akkurat nå.",
+      "spaceNumber": "Område #{id}",
+      "spacesGone": "Ikke lenger tilgjengelig for deg: {count, plural, one {# område} other {# områder}}.",
+      "spacesGoneDetail": "{count, plural, one {{name} kan ikke handle for deg der og ser bare det som er offentlig. Blir du med igjen, kan {name} bruke det igjen. Lagring i «Endre områder» fjerner det.} other {{name} kan ikke handle for deg der og ser bare det som er offentlig. Blir du med igjen, kan {name} bruke dem igjen. Lagring i «Endre områder» fjerner dem.}}",
       "failed": "Noe gikk galt, og ingenting ble endret. Prøv igjen."
     },
     "consent": {

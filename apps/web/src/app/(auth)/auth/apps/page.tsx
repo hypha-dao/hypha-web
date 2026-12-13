@@ -120,10 +120,11 @@ export default async function ConnectedAppsPage({
       ? pickerSpaces.map((space) => space.id)
       : null;
     // The authorization server names a Space by id only: its title comes from the channel's list.
+    // Null when it is not there (the card then explains it rather than show a bare number).
     const titleOf = (space: { id: number; title: string | null }) =>
       space.title ??
       pickerSpaces?.find((p) => p.id === space.id)?.title ??
-      `#${space.id}`;
+      null;
     // No stored grant means the app reads nothing: the picker starts with nothing chosen.
     const current =
       app.spaces === null

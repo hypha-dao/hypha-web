@@ -45,7 +45,8 @@ export type AppView = {
   /** Whether "Change spaces" is offered (every channel since #2781 PR 4). */
   spacesEditable: boolean;
   writes: boolean;
-  spaces: 'all' | { id: number; title: string }[] | null;
+  /** A Space's title is null when it is not in `pickerSpaces` (see `AppCard`). */
+  spaces: 'all' | { id: number; title: string | null }[] | null;
   /**
    * The channel whose choice the page shows; sent back with a change, so a change never lands on
    * another channel than the one shown (the server answers `app_changed`).
@@ -78,6 +79,10 @@ export function ConnectedAppsList({
   const t = useTranslations('AuthServer');
   const [apps, setApps] = React.useState(initialApps);
   const [notice, setNotice] = React.useState<Notice>(null);
+  // The list as it is now (not as it was when an action started): an action reads it after its
+  // request comes back.
+  const appsNow = React.useRef(apps);
+  appsNow.current = apps;
   const groups = groupBySubstrate(apps);
   // Tabs only with more than one substrate: with one the page is the plain list.
   const tabbed = groups.length > 1;
@@ -154,7 +159,7 @@ export function ConnectedAppsList({
                           ? 'all'
                           : value.map((id) => ({
                               id,
-                              title: titles.get(id) ?? String(id),
+                              title: titles.get(id) ?? null,
                             })),
                       initialSpaces: {
                         mode: value === 'all' ? 'all' : 'spaces',
@@ -177,7 +182,7 @@ export function ConnectedAppsList({
               setNotice({ kind: 'error', text: failure(r.error) });
               return;
             }
-            const others = tabbed && onOtherSubstrates(apps, app);
+            const others = onOtherSubstrates(appsNow.current, app);
             setApps((prev) => prev.filter((a) => a.id !== app.id));
             setNotice({
               kind: 'ok',
@@ -260,19 +265,39 @@ function SubstrateTabs({
   label: string;
   renderList: (list: AppView[]) => React.ReactNode;
 }) {
-  if (groups.length <= 1) return <>{renderList(groups[0]?.apps ?? [])}</>;
+  // The same tree with one substrate or several, and every panel stays mounted (hidden when not
+  // selected): a card keeps its state (a Save still running, an open editor) across a tab switch
+  // and when a disconnect leaves one substrate.
+  const tabbed = groups.length > 1;
   return (
     <Tabs value={selected} onValueChange={onSelect}>
-      <ScrollableTabsList aria-label={label}>
-        {groups.map((group) => (
-          <TabsTrigger key={group.channelId} value={group.channelId}>
-            {group.name}
-            <span className="ml-1.5 text-neutral-11">{group.apps.length}</span>
-          </TabsTrigger>
-        ))}
-      </ScrollableTabsList>
+      {tabbed ? (
+        <ScrollableTabsList aria-label={label}>
+          {groups.map((group) => (
+            <TabsTrigger key={group.channelId} value={group.channelId}>
+              {group.name}
+              <span className="ml-1.5 text-neutral-11">
+                {group.apps.length}
+              </span>
+            </TabsTrigger>
+          ))}
+        </ScrollableTabsList>
+      ) : null}
       {groups.map((group) => (
-        <TabsContent key={group.channelId} value={group.channelId}>
+        <TabsContent
+          key={group.channelId}
+          value={group.channelId}
+          forceMount
+          className={tabbed ? 'data-[state=inactive]:hidden' : 'mt-0'}
+          // Without tabs it is the plain list, not a tab panel.
+          {...(tabbed
+            ? {}
+            : {
+                role: undefined,
+                'aria-labelledby': undefined,
+                tabIndex: undefined,
+              })}
+        >
           {renderList(group.apps)}
         </TabsContent>
       ))}
@@ -315,14 +340,28 @@ function AppCard({
     setEditing(true);
   };
 
+  // A chosen Space missing from the person's list on this substrate (they left it, or it was
+  // archived) is not named: the app reaches there only what anyone can see, and the note says so.
+  // When the list could not be read at all, no Space can be told apart, so none is named.
+  const chosenList =
+    app.reads && Array.isArray(app.spaces) && app.spaces.length > 0
+      ? app.spaces
+      : null;
+  const namesUnread = chosenList !== null && pickerSpaces === null;
+  const named = chosenList?.filter((s) => s.title !== null) ?? [];
+  const gone = namesUnread
+    ? []
+    : chosenList?.filter((s) => s.title === null) ?? [];
   const spacesText =
     !app.reads || app.spaces === null
       ? t('apps.spacesNone')
       : app.spaces === 'all'
       ? t('consent.spaces.all.title')
-      : app.spaces.length === 0
+      : namesUnread
+      ? t('apps.spacesNamesUnread')
+      : named.length === 0
       ? t('apps.spacesNone')
-      : app.spaces.map((s) => s.title).join(', ');
+      : named.map((s) => s.title).join(', ');
 
   return (
     <AuthCard as="li" className="gap-3 p-4 sm:p-5">
@@ -355,6 +394,19 @@ function AppCard({
           <span className="text-neutral-11">{t('apps.spaces')}: </span>
           {spacesText}
         </p>
+        {gone.length > 0 ? (
+          <p
+            className="text-1 text-neutral-11"
+            title={gone
+              .map((s) => t('apps.spaceNumber', { id: s.id }))
+              .join(', ')}
+          >
+            <span className="text-foreground">
+              {t('apps.spacesGone', { count: gone.length })}
+            </span>{' '}
+            {t('apps.spacesGoneDetail', { count: gone.length, name: app.name })}
+          </p>
+        ) : null}
         <p className="text-1 text-neutral-11">
           {t('apps.connectedOn', { date: app.connectedOn })}
           {app.lastActiveOn
