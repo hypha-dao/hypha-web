@@ -68,12 +68,6 @@ export function ownerText(
   return t([...segments, 'person', lastSegment].join('.'), values);
 }
 
-export function procedureLink(
-  procedure: BankCustomerPublicStatus['procedures']['kyc'],
-): string | null {
-  return procedure.action?.url ?? procedure.link ?? null;
-}
-
 export function isTransferDepositInstructionsReadOnly(
   transfer: Pick<BankTransferPublic, 'status'>,
 ): boolean {

@@ -7,6 +7,8 @@ export * from './use-simulate-kyc-approval';
 export * from './use-add-account-rails';
 export * from './use-transfer-rail-options';
 export * from './use-request-endorsement-kyc';
+export * from './use-request-verification-link';
+export * from './use-open-bank-verification';
 export { useTransfers as useBankTransfers } from './use-transfers';
 export * from './use-create-transfer';
 export * from './use-sync-banking';

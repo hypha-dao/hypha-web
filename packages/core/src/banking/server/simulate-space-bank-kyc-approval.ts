@@ -76,7 +76,7 @@ export async function simulateSpaceBankKycApproval(
 
   let customerId: string;
   try {
-    ({ customerId } = await resolveBridgeCustomerId(customer, { db }));
+    ({ customerId } = await resolveBridgeCustomerId(customer));
   } catch (error) {
     const mapped = mapBridgeApiError(error, 'fetching the KYC link');
     if (mapped) {

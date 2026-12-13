@@ -57,7 +57,8 @@ const mockProvider: BankKycProvider = {
   provider: 'bridge',
   provisionVirtualAccount: vi.fn(),
   createTransfer: vi.fn(),
-  createKycLink: vi.fn(),
+  createTosLink: vi.fn(),
+  createCustomer: vi.fn(),
   registerExternalAccount: vi.fn().mockResolvedValue({
     providerExternalAccountId: 'ext_1',
     active: true,

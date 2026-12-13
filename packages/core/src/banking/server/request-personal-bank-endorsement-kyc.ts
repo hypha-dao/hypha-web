@@ -5,6 +5,10 @@ import { findPersonBySlug } from '../../people/server/queries';
 import { BankOnboardingError } from './errors';
 import { authorizePersonalBankOnboarding } from './authorize-personal-bank-onboarding';
 import { findBankCustomerByPersonAndProvider } from './queries';
+import {
+  buildPersonalBankingKycRedirectUri,
+  sanitizeBankingLang,
+} from './build-banking-redirect-uri';
 import { requestBridgeEndorsementKycLink } from './request-bridge-endorsement-kyc-link';
 import { buildPublicStatusFromCustomer } from './get-space-bank-customer-public-status';
 
@@ -45,6 +49,9 @@ export async function requestPersonalBankEndorsementKyc(
     await requestBridgeEndorsementKycLink(customer, endorsement, {
       db,
       purpose: input.purpose,
+      redirectUri: buildPersonalBankingKycRedirectUri(
+        sanitizeBankingLang(input.lang),
+      ),
     });
 
   const status = await buildPublicStatusFromCustomer(updated, { db });
