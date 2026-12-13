@@ -13,6 +13,10 @@ import {
   AlertDialogTitle,
   Badge,
   Button,
+  ScrollableTabsList,
+  Tabs,
+  TabsContent,
+  TabsTrigger,
 } from '@hypha-platform/ui';
 import {
   AUTH_SERVER_API_BASE_PATH,
@@ -24,10 +28,13 @@ import {
 import { SpacePicker, type PickerSpace } from '../_lib/space-picker';
 import { AuthCard, AuthFrame, AuthTitle } from '../_lib/frame';
 import { ClientHeader } from '../_lib/client-identity';
+import { groupBySubstrate, onOtherSubstrates } from './substrates';
 
 export type AppView = {
-  /** The person's consent record id: the only handle the page sends back. */
+  /** The person's consent record id (one app on one substrate): the only handle sent back. */
   id: string;
+  /** Same for one app on every substrate it is on (made on the server; never the client id). */
+  appKey: string;
   name: string;
   kind: ClientKind;
   host: string;
@@ -44,6 +51,8 @@ export type AppView = {
    * another channel than the one shown (the server answers `app_changed`).
    */
   channelId: string;
+  /** The substrate's display name: the tab's label. */
+  channelName: string;
   /** The Spaces of the app's channel the person can pick; null when they could not be read. */
   pickerSpaces: PickerSpace[] | null;
   connectedOn: string;
@@ -69,6 +78,14 @@ export function ConnectedAppsList({
   const t = useTranslations('AuthServer');
   const [apps, setApps] = React.useState(initialApps);
   const [notice, setNotice] = React.useState<Notice>(null);
+  const groups = groupBySubstrate(apps);
+  // Tabs only with more than one substrate: with one the page is the plain list.
+  const tabbed = groups.length > 1;
+  const [selectedRaw, setSelected] = React.useState<string | null>(null);
+  // A tab emptied by a disconnect is gone: fall back to the first one left.
+  const selected = groups.some((g) => g.channelId === selectedRaw)
+    ? selectedRaw!
+    : groups[0]?.channelId ?? '';
 
   /** Never throws: a network failure is reported like any other failed action. */
   const post = async (
@@ -94,6 +111,88 @@ export function ConnectedAppsList({
       return { ok: false };
     }
   };
+
+  /** One substrate's apps (or every app, while there is one substrate). */
+  const renderList = (list: AppView[]) => (
+    <ul className="flex flex-col gap-4">
+      {list.map((app) => (
+        <AppCard
+          key={app.id}
+          app={app}
+          substrate={
+            tabbed
+              ? {
+                  name: app.channelName,
+                  others: onOtherSubstrates(apps, app),
+                }
+              : null
+          }
+          pickerSpaces={app.pickerSpaces}
+          onSaveSpaces={async (value) => {
+            setNotice(null);
+            const pickerSpaces = app.pickerSpaces;
+            const r = await post(CONNECTED_APPS_SPACES_PATH, {
+              app: app.id,
+              channel: app.channelId,
+              space_grants: value,
+            });
+            if (!r.ok) {
+              setNotice({ kind: 'error', text: failure(r.error) });
+              return false;
+            }
+            const titles = new Map(
+              (pickerSpaces ?? []).map((s) => [s.id, s.title]),
+            );
+            setApps((prev) =>
+              prev.map((a) =>
+                a.id !== app.id
+                  ? a
+                  : {
+                      ...a,
+                      spaces:
+                        value === 'all'
+                          ? 'all'
+                          : value.map((id) => ({
+                              id,
+                              title: titles.get(id) ?? String(id),
+                            })),
+                      initialSpaces: {
+                        mode: value === 'all' ? 'all' : 'spaces',
+                        chosen: value === 'all' ? [] : value,
+                        // Spaces not loaded: the saved list stays selectable.
+                        keptUnlisted: value !== 'all' && !pickerSpaces,
+                      },
+                    },
+              ),
+            );
+            setNotice({ kind: 'ok', text: t('apps.saved') });
+            return true;
+          }}
+          onDisconnect={async () => {
+            setNotice(null);
+            const r = await post(CONNECTED_APPS_DISCONNECT_PATH, {
+              app: app.id,
+            });
+            if (!r.ok) {
+              setNotice({ kind: 'error', text: failure(r.error) });
+              return;
+            }
+            const others = tabbed && onOtherSubstrates(apps, app);
+            setApps((prev) => prev.filter((a) => a.id !== app.id));
+            setNotice({
+              kind: 'ok',
+              text: others
+                ? t('apps.disconnectedFrom', {
+                    name: app.name,
+                    substrate: app.channelName,
+                  })
+                : t('apps.disconnected', { name: app.name }),
+            });
+          }}
+        />
+      ))}
+    </ul>
+  );
 
   const failure = (error: string | undefined) =>
     error === 'account_changed'
@@ -132,82 +231,68 @@ export function ConnectedAppsList({
           <p className="text-3 text-neutral-11">{t('apps.empty')}</p>
         </AuthCard>
       ) : (
-        <ul className="flex flex-col gap-4">
-          {apps.map((app) => (
-            <AppCard
-              key={app.id}
-              app={app}
-              pickerSpaces={app.pickerSpaces}
-              onSaveSpaces={async (value) => {
-                setNotice(null);
-                const pickerSpaces = app.pickerSpaces;
-                const r = await post(CONNECTED_APPS_SPACES_PATH, {
-                  app: app.id,
-                  channel: app.channelId,
-                  space_grants: value,
-                });
-                if (!r.ok) {
-                  setNotice({ kind: 'error', text: failure(r.error) });
-                  return false;
-                }
-                const titles = new Map(
-                  (pickerSpaces ?? []).map((s) => [s.id, s.title]),
-                );
-                setApps((prev) =>
-                  prev.map((a) =>
-                    a.id !== app.id
-                      ? a
-                      : {
-                          ...a,
-                          spaces:
-                            value === 'all'
-                              ? 'all'
-                              : value.map((id) => ({
-                                  id,
-                                  title: titles.get(id) ?? String(id),
-                                })),
-                          initialSpaces: {
-                            mode: value === 'all' ? 'all' : 'spaces',
-                            chosen: value === 'all' ? [] : value,
-                            // Spaces not loaded: the saved list stays selectable.
-                            keptUnlisted: value !== 'all' && !pickerSpaces,
-                          },
-                        },
-                  ),
-                );
-                setNotice({ kind: 'ok', text: t('apps.saved') });
-                return true;
-              }}
-              onDisconnect={async () => {
-                setNotice(null);
-                const r = await post(CONNECTED_APPS_DISCONNECT_PATH, {
-                  app: app.id,
-                });
-                if (!r.ok) {
-                  setNotice({ kind: 'error', text: failure(r.error) });
-                  return;
-                }
-                setApps((prev) => prev.filter((a) => a.id !== app.id));
-                setNotice({
-                  kind: 'ok',
-                  text: t('apps.disconnected', { name: app.name }),
-                });
-              }}
-            />
-          ))}
-        </ul>
+        <SubstrateTabs
+          groups={groups}
+          selected={selected}
+          onSelect={setSelected}
+          label={t('apps.substrates')}
+          renderList={renderList}
+        />
       )}
     </AuthFrame>
   );
 }
 
+/**
+ * One tab per substrate; with a single substrate, its list alone (today's page). The tab labels are
+ * the substrates' names; the list keeps each tab's apps in the page's order.
+ */
+function SubstrateTabs({
+  groups,
+  selected,
+  onSelect,
+  label,
+  renderList,
+}: {
+  groups: { channelId: string; name: string; apps: AppView[] }[];
+  selected: string;
+  onSelect: (channelId: string) => void;
+  label: string;
+  renderList: (list: AppView[]) => React.ReactNode;
+}) {
+  if (groups.length <= 1) return <>{renderList(groups[0]?.apps ?? [])}</>;
+  return (
+    <Tabs value={selected} onValueChange={onSelect}>
+      <ScrollableTabsList aria-label={label}>
+        {groups.map((group) => (
+          <TabsTrigger key={group.channelId} value={group.channelId}>
+            {group.name}
+            <span className="ml-1.5 text-neutral-11">{group.apps.length}</span>
+          </TabsTrigger>
+        ))}
+      </ScrollableTabsList>
+      {groups.map((group) => (
+        <TabsContent key={group.channelId} value={group.channelId}>
+          {renderList(group.apps)}
+        </TabsContent>
+      ))}
+    </Tabs>
+  );
+}
+
 function AppCard({
   app,
+  substrate,
   pickerSpaces,
   onSaveSpaces,
   onDisconnect,
 }: {
   app: AppView;
+  /**
+   * The substrate of this entry while the page has tabs (null without): the disconnect then says
+   * where it applies, and whether the app stays connected on others.
+   */
+  substrate: { name: string; others: boolean } | null;
   pickerSpaces: PickerSpace[] | null;
   onSaveSpaces: (value: 'all' | number[]) => Promise<boolean>;
   onDisconnect: () => Promise<void>;
@@ -356,10 +441,19 @@ function AppCard({
         >
           <AlertDialogHeader>
             <AlertDialogTitle className="break-words [font-family:var(--font-family-heading)] font-medium tracking-[-0.03em]">
-              {t('apps.disconnectTitle', { name: app.name })}
+              {substrate
+                ? t('apps.disconnectFromTitle', {
+                    name: app.name,
+                    substrate: substrate.name,
+                  })
+                : t('apps.disconnectTitle', { name: app.name })}
             </AlertDialogTitle>
             <AlertDialogDescription className="text-2 leading-relaxed">
-              {t('apps.confirmDisconnect')}
+              {substrate?.others
+                ? t('apps.confirmDisconnectSubstrate', {
+                    substrate: substrate.name,
+                  })
+                : t('apps.confirmDisconnect')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

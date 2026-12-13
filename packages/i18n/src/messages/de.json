@@ -6530,6 +6530,10 @@
       "disconnectTitle": "{name} trennen?",
       "confirmDisconnect": "Die App kann dein Hypha-Konto dann nicht mehr nutzen. Bereits erteilter Zugriff endet innerhalb von 10 Minuten. Um sie wieder zu nutzen, verbinde sie erneut aus der App.",
       "disconnected": "{name} ist getrennt.",
+      "substrates": "Substrate",
+      "disconnectFromTitle": "{name} von {substrate} trennen?",
+      "confirmDisconnectSubstrate": "Sie kann dein Hypha-Konto auf {substrate} nicht mehr nutzen und fragt dort erneut nach deiner Zustimmung, wenn du sie wieder verbindest. Auf deinen anderen Substraten bleibt sie verbunden. Bestehender Zugriff auf {substrate} endet innerhalb von 10 Minuten.",
+      "disconnectedFrom": "{name} ist von {substrate} getrennt.",
       "failed": "Etwas ist schiefgelaufen, es wurde nichts geändert. Bitte versuche es erneut."
     },
     "consent": {

@@ -6535,6 +6535,10 @@
       "disconnectTitle": "Koble fra {name}?",
       "confirmDisconnect": "Den kan ikke lenger bruke Hypha-kontoen din. Tilgang den allerede har, slutter innen 10 minutter. For å bruke den igjen, koble den til på nytt fra appen.",
       "disconnected": "{name} er koblet fra.",
+      "substrates": "Substrater",
+      "disconnectFromTitle": "Koble {name} fra {substrate}?",
+      "confirmDisconnectSubstrate": "Den kan ikke lenger bruke Hypha-kontoen din på {substrate}, og ber om godkjenningen din igjen hvis du kobler den til der. På de andre substratene dine forblir den tilkoblet. Tilgang den allerede har på {substrate}, opphører innen 10 minutter.",
+      "disconnectedFrom": "{name} er koblet fra {substrate}.",
       "failed": "Noe gikk galt, og ingenting ble endret. Prøv igjen."
     },
     "consent": {

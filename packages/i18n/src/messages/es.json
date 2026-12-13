@@ -6544,6 +6544,10 @@
       "disconnectTitle": "¿Desconectar {name}?",
       "confirmDisconnect": "Ya no podrá usar tu cuenta de Hypha. El acceso que ya tiene termina en un máximo de 10 minutos. Para volver a usarla, conéctala de nuevo desde la app.",
       "disconnected": "{name} está desconectada.",
+      "substrates": "Sustratos",
+      "disconnectFromTitle": "¿Desconectar {name} de {substrate}?",
+      "confirmDisconnectSubstrate": "Ya no podrá usar tu cuenta de Hypha en {substrate} y volverá a pedir tu aprobación si la conectas allí. En tus otros sustratos sigue conectada. El acceso que ya tiene en {substrate} termina en un máximo de 10 minutos.",
+      "disconnectedFrom": "{name} está desconectada de {substrate}.",
       "failed": "Algo salió mal y no se cambió nada. Inténtalo de nuevo."
     },
     "consent": {
