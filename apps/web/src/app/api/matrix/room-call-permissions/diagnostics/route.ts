@@ -3,7 +3,7 @@ import { getEnableHumanChat } from '@hypha-platform/feature-flags';
 import { db } from '@hypha-platform/storage-postgres';
 import {
   checkSpaceAccessForSpace,
-  determineEnvironment,
+  requestMatrixEnvironment,
   findSpaceHostFieldsBySlug,
 } from '@hypha-platform/core/server';
 import {
@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const environment = determineEnvironment(request.url);
+  const environment = requestMatrixEnvironment(request.url);
   const callerAccess = await resolveMatrixAccessToken(environment, privyUserId);
   if (!callerAccess) {
     return NextResponse.json(
