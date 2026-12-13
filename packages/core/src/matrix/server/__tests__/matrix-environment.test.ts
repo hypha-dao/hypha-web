@@ -51,21 +51,24 @@ describe('requestMatrixEnvironment', () => {
     const host = 'https://partner.example/';
     vi.stubGlobal('window', { location: { href: host } });
     try {
-      for (const [appUrl, vercelEnv] of [
-        ['https://app.hypha.earth', ''],
-        ['', 'production'],
-        ['', 'preview'],
-        ['', ''],
-        ['https://partner.example', 'preview'],
-      ]) {
-        vi.stubEnv('NEXT_PUBLIC_APP_URL', appUrl);
-        vi.stubEnv('VERCEL_ENV', vercelEnv);
-        // `next.config.ts` exposes VERCEL_ENV to the browser under this name.
-        vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', vercelEnv);
-        expect(
-          requestMatrixEnvironment(`${host}api/x`),
-          `${appUrl} | ${vercelEnv}`,
-        ).toBe(browserEnvironment());
+      const values = ['', 'production', 'preview', 'development'];
+      for (const appUrl of ['', 'https://app.hypha.earth', host]) {
+        for (const vercelEnv of values) {
+          for (const publicVercelEnv of values) {
+            vi.stubEnv('NEXT_PUBLIC_APP_URL', appUrl);
+            vi.stubEnv('VERCEL_ENV', vercelEnv);
+            vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', publicVercelEnv);
+            // What `next.config.ts` gives the browser.
+            const browserVercelEnv = publicVercelEnv || vercelEnv;
+            vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', browserVercelEnv);
+            const inBrowser = browserEnvironment();
+            vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', publicVercelEnv);
+            expect(
+              requestMatrixEnvironment(`${host}api/x`),
+              `${appUrl} | ${vercelEnv} | ${publicVercelEnv}`,
+            ).toBe(inBrowser);
+          }
+        }
       }
     } finally {
       vi.unstubAllGlobals();
