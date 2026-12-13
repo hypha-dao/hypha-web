@@ -75,19 +75,14 @@ describe('composer Escape stays inside overlays', () => {
       join(here, '../../../../../ui/src/sidebar.tsx'),
       'utf8',
     );
-    const chatSidePanel = readFileSync(
-      join(here, '../../chat-side-panel.tsx'),
-      'utf8',
-    );
     const surface = readFileSync(
       join(here, '../human-chat-panel-emoji-mart-surface.tsx'),
       'utf8',
     );
     expect(sidebar).toContain('shouldPreventEscapeDismiss');
     expect(sidebar).not.toContain(COMPOSER_OVERLAY_ESCAPE_SELECTOR);
-    expect(chatSidePanel).toContain(
-      'shouldPreventEscapeDismiss={shouldPreventChatSheetEscapeDismiss}',
-    );
+    // The chat panel's wiring is checked by rendering it and pressing Escape:
+    // `chat-side-panel-escape.test.tsx`.
     expect(surface).toContain('data-hypha-emoji-picker');
     expect(shouldPreventChatSheetEscapeDismiss()).toBe(false);
   });

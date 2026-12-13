@@ -33,6 +33,11 @@ export type ChatPanelLocation = {
 /** Links the panel builds, and how it follows one. */
 export type ChatRoutes = {
   spaceOverview: (spaceSlug: string) => string;
+  /**
+   * A signal's page in the main app's path shape
+   * (`/<lang>/dho/<space>/coherence/signal/<slug>`): the panel reads the
+   * signal back from it, and a host's link guard maps it to its own page.
+   */
   signal: (spaceSlug: string, signalSlug: string) => string;
   /** Absolute link to one message, or null when there is none to give. */
   messageLink: (input: {
