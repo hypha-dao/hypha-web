@@ -29,17 +29,17 @@ export async function sendBankEmailConfirmationEmail({
   // Never log the token itself — it's a bearer credential for the confirmation.
   const redactedVerifyLink = verifyLink.split('?')[0] + '?token=<redacted>';
 
-  if (!process.env.ONESIGNAL_APP_ID?.trim()) {
+  if (!process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID?.trim()) {
     if (process.env.NODE_ENV === 'production') {
       throw new Error(
-        'ONESIGNAL_APP_ID is not set — cannot send the bank email confirmation link',
+        'NEXT_PUBLIC_ONESIGNAL_APP_ID is not set — cannot send the bank email confirmation link',
       );
     }
     // Structurally unreachable in production (the throw above always fires there), so the token
     // can only land in a developer's local console — which is the point: it is the supported way
     // to test the confirmation flow without OneSignal.
     console.log(
-      '[bank-email-confirmation] Skipping OneSignal send — ONESIGNAL_APP_ID is not set. Would send:',
+      '[bank-email-confirmation] Skipping OneSignal send — NEXT_PUBLIC_ONESIGNAL_APP_ID is not set. Would send:',
       { recipientEmail, ownerLabel, verifyLink },
     );
     return;
