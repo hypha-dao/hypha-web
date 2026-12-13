@@ -5,6 +5,10 @@ import { findSpaceBySlug } from '../../space/server/queries';
 import { BankOnboardingError } from './errors';
 import { authorizeSpaceBankOnboarding } from './authorize-space-bank-onboarding';
 import { findBankCustomerBySpaceAndProvider } from './queries';
+import {
+  buildBankingKycRedirectUri,
+  sanitizeBankingLang,
+} from './build-banking-redirect-uri';
 import { requestBridgeEndorsementKycLink } from './request-bridge-endorsement-kyc-link';
 import { buildPublicStatusFromCustomer } from './get-space-bank-customer-public-status';
 export async function requestSpaceBankEndorsementKyc(
@@ -44,6 +48,10 @@ export async function requestSpaceBankEndorsementKyc(
     await requestBridgeEndorsementKycLink(customer, endorsement, {
       db,
       purpose: input.purpose,
+      redirectUri: buildBankingKycRedirectUri(
+        sanitizeBankingLang(input.lang),
+        space.slug,
+      ),
     });
 
   const status = await buildPublicStatusFromCustomer(updated, { db });

@@ -50,7 +50,7 @@ export type SpaceBankCustomerPublicStatus = {
   /** Missing requirements that need user action beyond the main KYB flow. */
   pendingRequirements?: BankPendingRequirements;
   /**
-   * Set when a #2288 email-ownership confirmation is pending — no Bridge KYC link exists yet, so
+   * Set while the contact has not yet confirmed the email and accepted the terms — no Bridge customer exists yet, so
    * none of the provider-derived fields above are meaningful. Drives the "confirm your email"
    * task card instead of the normal onboarding/status UI.
    */
@@ -96,7 +96,7 @@ export async function buildPublicStatusFromCustomer(
   customer: BankCustomer,
   { db }: { db: DatabaseInstance },
 ): Promise<SpaceBankCustomerPublicStatus> {
-  if (!customer.providerKycLinkId) {
+  if (!customer.providerCustomerId) {
     return {
       hasCustomer: true,
       isApproved: false,
@@ -116,16 +116,16 @@ export async function buildPublicStatusFromCustomer(
   }
 
   const state = await loadBankingProviderState(customer);
-  const validations = buildCustomerValidations(state.kycLink);
+  const validations = buildCustomerValidations(state.customer);
   const railStatuses = buildRailStatuses({ customer, state });
   const isApproved = await resolveCustomerApproved(customer);
 
   const missing = extractCustomerMissingFlags(
-    state.customer?.endorsements,
-    state.customer?.associated_persons,
+    state.customer.endorsements,
+    state.customer.associated_persons,
   );
   const sofRequired =
-    missing.sofMissing && state.customer?.status !== 'not_started';
+    missing.sofMissing && state.customer.status !== 'not_started';
 
   return {
     hasCustomer: true,

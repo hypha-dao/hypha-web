@@ -33,7 +33,6 @@ import { BankingProviderStatusPanel } from './banking-provider-status-panel';
 import { PendingEmailConfirmationCard } from './pending-email-confirmation-card';
 import { CreateTransferDialog } from './create-transfer-dialog';
 import { PayoutAccountDetailDialog } from './payout-account-detail-dialog';
-import { openBankVerificationFlowLink } from '../open-bank-verification-tos';
 
 type ProfileBankingSectionProps = {
   personSlug: string;
@@ -226,8 +225,9 @@ export const ProfileBankingSection: FC<ProfileBankingSectionProps> = ({
         requestedRails: input.currencies,
       });
       setShowEmailConfirmationResend(false);
-      const updated = await refresh();
-      openBankVerificationFlowLink(updated ?? undefined);
+      // No link is opened here: Bridge links are requested on click (terms come first, via the
+      // confirmation email), so there is nothing to open after setup.
+      await refresh();
     },
     [clearOnboardingError, refresh, requestOnboarding],
   );
