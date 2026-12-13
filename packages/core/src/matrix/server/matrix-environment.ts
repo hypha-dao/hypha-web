@@ -32,11 +32,16 @@ export function preferredMatrixEnvironment(): Environment {
 
 /**
  * The environment for a request: from its URL, and for a host the app does
- * not name (a Space on its own domain), the deployment's environment.
+ * not name (a Space on its own domain), the deployment's environment. The
+ * fallback reads the same settings as the browser (`browserEnvironment`), so
+ * the page and the routes agree; with none set, it is development.
  */
 export function requestMatrixEnvironment(requestUrl: string): Environment {
   return determineEnvironmentWithFallback(
     requestUrl,
-    preferredMatrixEnvironment(),
+    deploymentEnvironment({
+      appUrl: process.env.NEXT_PUBLIC_APP_URL,
+      vercelEnv: process.env.VERCEL_ENV,
+    }),
   );
 }
