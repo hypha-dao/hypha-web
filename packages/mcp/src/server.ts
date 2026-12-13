@@ -87,6 +87,9 @@ export function createHyphaMcpServer(deps: McpDeps): McpServer {
     { name: SERVER_NAME, title: SERVER_TITLE, version: DESCRIPTIONS_VERSION },
     {
       instructions: SERVER_INSTRUCTIONS,
+      // The tool list never changes on a live connection (one server per request), so a
+      // `subscriptions/listen` request has nothing to wait for and ends at once (#2998).
+      capabilities: { tools: { listChanged: false } },
       cacheHints: {
         'tools/list': { ttlMs: 0, cacheScope: 'private' },
       },
