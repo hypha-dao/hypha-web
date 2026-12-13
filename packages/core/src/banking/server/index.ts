@@ -39,8 +39,8 @@ export * from './sync-space-banking-from-bridge';
 export * from './simulate-space-bank-kyc-approval';
 export type {
   BankKycProvider,
-  CreateKycLinkInput,
-  CreateKycLinkResult,
+  CreateCustomerInput,
+  CreateCustomerResult,
   CreateTransferInput,
   CreateTransferResult,
   ProvisionVirtualAccountInput,
@@ -51,3 +51,5 @@ export type {
   CreateLiquidationAddressResult,
 } from './providers/types';
 export { getBankKycProvider } from './providers';
+export * from './request-space-bank-verification-link';
+export * from './request-personal-bank-verification-link';
