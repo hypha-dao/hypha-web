@@ -52,8 +52,12 @@ function deps(over: Partial<AuthorizeDeps> = {}) {
         publishVotesOnChain: true,
       };
     },
-    // On Hypha the platform's person is the channel's.
-    bindPerson: async (caller) => ({ ok: true, caller: caller as never }),
+    // On Hypha the platform's person is the channel's. This step may add the person's row in
+    // the channel (K155), so it must run only after every other check passed.
+    bindPerson: async (caller) => {
+      order.push('person');
+      return { ok: true, caller: caller as never };
+    },
     slot: {
       take: () => {
         order.push('slot');
@@ -74,7 +78,7 @@ describe('authorizeRequest: guard, then resolver, then rate slot', () => {
       d,
     );
     expect(r.ok && r.access.kind).toBe('caller');
-    expect(order).toEqual(['channel', 'resolver', 'slot']);
+    expect(order).toEqual(['channel', 'resolver', 'person', 'slot']);
   });
 
   it.each([['no token', undefined, 401, 'invalid_request']])(
@@ -467,6 +471,8 @@ describe("authorizeRequest: the channel and the client's grant, on every request
         },
       });
       expect(order).not.toContain('slot');
+      // Refused before the person step: no row is added in the channel.
+      expect(order).not.toContain('person');
     },
   );
 
@@ -554,7 +560,7 @@ describe("authorizeRequest: the channel and the client's grant, on every request
   });
 
   it("a ceiling lowered below the surface's own scope refuses the request, though the token holds it", async () => {
-    const { deps: d } = deps({
+    const { deps: d, order } = deps({
       resolveChannel: async () => ({
         ok: true,
         channelId: 'amsterdam-id',
@@ -576,6 +582,7 @@ describe("authorizeRequest: the channel and the client's grant, on every request
         refusal: expect.objectContaining({ code: 'scope_not_allowed' }),
       }),
     );
+    expect(order).not.toContain('person');
   });
 
   it('effectiveScopes: token ∩ ceiling ∩ allowed, in the token order; no allowed list = no resource limit', () => {

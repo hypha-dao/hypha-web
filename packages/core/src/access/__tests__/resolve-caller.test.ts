@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 const findPersonBySub = vi.fn();
 const findChannelPersonId = vi.fn();
+const ensureChannelPerson = vi.fn();
 vi.mock('../../data-access/people', () => ({
   findPersonBySub: (...a: unknown[]) => findPersonBySub(...a),
   findChannelPersonId: (...a: unknown[]) => findChannelPersonId(...a),
+  ensureChannelPerson: (...a: unknown[]) => ensureChannelPerson(...a),
 }));
 
 import { bindCallerToChannel, resolveCaller } from '../resolve-caller';
@@ -98,7 +100,10 @@ describe('bindCallerToChannel (K155)', () => {
     'only the local id comes from the channel, asked by subject (%s)',
     async (channelId) => {
       findChannelPersonId.mockResolvedValue(41);
-      const r = await bindCallerToChannel(await platform(), channelId);
+      const r = await bindCallerToChannel(await platform(), channelId, {
+        onMissing: 'create',
+      });
+      expect(ensureChannelPerson).not.toHaveBeenCalled();
       expect(findChannelPersonId).toHaveBeenCalledWith(
         { actor: { kind: 'service', name: 'identity' }, channelId },
         { sub: claims.sub },
@@ -110,11 +115,51 @@ describe('bindCallerToChannel (K155)', () => {
     },
   );
 
-  it('no row on the channel is a typed failure', async () => {
+  it('only looking: no row on the channel is a typed failure, and nothing is written', async () => {
     findChannelPersonId.mockResolvedValue(null);
-    expect(await bindCallerToChannel(await platform(), 'ams')).toMatchObject({
+    expect(
+      await bindCallerToChannel(await platform(), 'ams', {
+        onMissing: 'refuse',
+      }),
+    ).toMatchObject({
       ok: false,
       code: 'no_profile',
     });
+    expect(ensureChannelPerson).not.toHaveBeenCalled();
+  });
+
+  it('a first authorized request adds the row with the subject only, and logs ids only', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    findChannelPersonId.mockResolvedValue(null);
+    ensureChannelPerson.mockResolvedValue({ id: 77, created: true });
+    const r = await bindCallerToChannel(await platform(), 'ams', {
+      onMissing: 'create',
+    });
+    expect(ensureChannelPerson).toHaveBeenCalledWith(
+      { actor: { kind: 'service', name: 'identity' }, channelId: 'ams' },
+      { sub: claims.sub },
+    );
+    // Identity, address and profile stay the platform's; the row gives only the local id.
+    expect(r).toMatchObject({
+      ok: true,
+      caller: { address: '0xAbC', person: { id: 77, name: 'Alice' } },
+    });
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info.mock.calls[0]![1]).toEqual({ channelId: 'ams', personId: 77 });
+    expect(JSON.stringify(info.mock.calls)).not.toContain(claims.sub);
+    info.mockRestore();
+  });
+
+  it('a row another request wrote meanwhile is used, with no log line', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    findChannelPersonId.mockResolvedValue(null);
+    ensureChannelPerson.mockResolvedValue({ id: 78, created: false });
+    expect(
+      await bindCallerToChannel(await platform(), 'ams', {
+        onMissing: 'create',
+      }),
+    ).toMatchObject({ ok: true, caller: { person: { id: 78 } } });
+    expect(info).not.toHaveBeenCalled();
+    info.mockRestore();
   });
 });
