@@ -29,10 +29,14 @@ import {
   signalPageSlugFromPath,
   skipNextSignalArrivalOpen,
 } from '../signal-page-slug';
+import {
+  chatLocationSignalSlug,
+  useOptionalChatPanelInputs,
+} from '../chat-panel-inputs';
 
-function isSamePage(pathname: string | null, href: string): boolean {
+function isSamePage(currentSignalSlug: string | null, href: string): boolean {
   const slug = signalPageSlugFromPath(href.split(/[?#]/)[0]);
-  return !!slug && signalPageSlugFromPath(pathname) === slug;
+  return !!slug && currentSignalSlug === slug;
 }
 
 type RoomChoiceIcon = ComponentType<{
@@ -146,6 +150,14 @@ export function HumanChatPanelHeader({
   const { setOpen, setOpenMobile, isMobile } = useSidebar();
   const router = useRouter();
   const pathname = usePathname();
+  // Inside the chat panel, the page around it says where it is and how to
+  // follow a link. Elsewhere (the Context tab discussion) the address does.
+  const panelInputs = useOptionalChatPanelInputs();
+  const currentSignalSlug = panelInputs
+    ? chatLocationSignalSlug(panelInputs.location)
+    : signalPageSlugFromPath(pathname);
+  const navigate =
+    panelInputs?.routes.navigate ?? ((href: string) => router.push(href));
   const t = useTranslations('HumanChatPanel');
 
   const ChannelGlyph = channelIcon ?? (iconTitle ? Globe2 : undefined);
@@ -188,7 +200,7 @@ export function HumanChatPanelHeader({
               // Close chat panel first so settings overlay is not hidden behind it.
               setOpen(false);
               setOpenMobile(false);
-              router.push(notificationSettingsHref);
+              navigate(notificationSettingsHref);
             }}
             className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-none text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
             aria-label={t('mentionInboxNotificationSettings')}
@@ -303,7 +315,7 @@ export function HumanChatPanelHeader({
                       onClick={() => {
                         if (!isMobile) return;
                         // Already on that page: nothing will arrive, so leave no note.
-                        if (!isSamePage(pathname, titleLink.href)) {
+                        if (!isSamePage(currentSignalSlug, titleLink.href)) {
                           skipNextSignalArrivalOpen(titleLink.href);
                         }
                         // The sheet shows while either flag is set.

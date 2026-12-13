@@ -18,12 +18,7 @@ import {
 } from 'matrix-js-sdk';
 import { useFormatter, useTimeZone, useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
-import {
-  useParams,
-  usePathname,
-  useRouter,
-  useSearchParams,
-} from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   SidebarHeader,
   SidebarContent,
@@ -174,19 +169,25 @@ import {
   uniqueCanonicalPrivySubsFromMxids,
   visibleMatrixMemberName,
 } from './human-chat-panel/matrix-room-member-display';
+import type { Locale } from '@hypha-platform/i18n';
 import { getActiveTabFromPath } from './get-active-tab-from-path';
 import { buildDialogHref } from '../notifications/dialog-url';
 import {
-  getDhoSpaceSlugFromPathname,
-  routeSpaceSlugFromLocation,
-} from './get-dho-space-slug-from-pathname';
-import { isNetworkAiPath } from './use-is-space-context';
+  ChatPanelInputsProvider,
+  chatLocationSignalSlug,
+  chatLocationSpaceSlug,
+  isChatCoherenceBoard,
+  isChatMessagesPage,
+  isChatNetworkPage,
+  isChatNetworkShell,
+  resolveChatPanelCapabilities,
+  useChatPanelInputs,
+  type ChatPanelInputs,
+} from './chat-panel-inputs';
 import {
   shouldDelaySpaceSignalReset,
   shouldPreserveDirectMessageOnSpaceLeave,
 } from './human-chat-route-transition';
-import { getLocaleFromPath } from './get-locale-from-path';
-import { getDhoPathOverview, getSignalPath } from './get-path-function';
 import {
   useCallJoinChime,
   buildCallJoinHref,
@@ -195,11 +196,7 @@ import { useCallJoinInvitation } from './human-chat-panel/use-call-join-invitati
 import { HumanChatPanelCallJoinInvitation } from './human-chat-panel/human-chat-panel-call-join-invitation';
 import { shouldShowCallScaleWarning } from './human-chat-panel/call-scale-warning';
 import { resolveSignalDeepLinkWithRetry } from './human-chat-panel/resolve-signal-deep-link';
-import {
-  openSignalThreadSlug,
-  signalPageSlugFromPath,
-} from './signal-page-slug';
-import { signalDetailPath } from '../coherence/lib/signal-detail-path';
+import { openSignalThreadSlug } from './signal-page-slug';
 import {
   useCallMembershipRegistry,
   type CallElsewhereEntry,
@@ -1196,13 +1193,39 @@ function promiseWithTimeout<T>(
   });
 }
 
-type HumanRightPanelProps = {
+type HumanRightPanelBodyProps = {
   useMembers: UseMembers;
 };
 
-/** Right panel host: a Space Context section or Quest draft when selected, else chat. */
-export function HumanRightPanel(props: HumanRightPanelProps) {
-  const pathname = usePathname() ?? '';
+type HumanRightPanelProps = HumanRightPanelBodyProps & ChatPanelInputs;
+
+/**
+ * Right panel host: a Space Context section or Quest draft when selected,
+ * else chat. The page around it passes its location, links and features.
+ */
+export function HumanRightPanel({
+  location,
+  routes,
+  capabilities,
+  ...props
+}: HumanRightPanelProps) {
+  const inputs = useMemo(
+    () => ({
+      location,
+      routes,
+      capabilities: resolveChatPanelCapabilities(capabilities),
+    }),
+    [location, routes, capabilities],
+  );
+  return (
+    <ChatPanelInputsProvider value={inputs}>
+      <HumanRightPanelBody {...props} />
+    </ChatPanelInputsProvider>
+  );
+}
+
+function HumanRightPanelBody(props: HumanRightPanelBodyProps) {
+  const { location } = useChatPanelInputs();
   const {
     spaceContextSection,
     closeSpaceContextSection,
@@ -1211,7 +1234,7 @@ export function HumanRightPanel(props: HumanRightPanelProps) {
     closeHumanChatPanel,
     coherenceChannel,
   } = useHumanChatPanel();
-  const routeSpaceSlug = getDhoSpaceSlugFromPathname(pathname) || '';
+  const routeSpaceSlug = chatLocationSpaceSlug(location);
   const section =
     spaceContextSection?.spaceSlug === routeSpaceSlug
       ? spaceContextSection
@@ -1249,7 +1272,7 @@ export function HumanRightPanel(props: HumanRightPanelProps) {
   return <HumanChatRightPanel {...props} />;
 }
 
-function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
+function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
   const t = useTranslations('HumanChatPanel');
   const tCommon = useTranslations('Common');
   const tSpaces = useTranslations('Spaces');
@@ -1260,19 +1283,23 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   const isMobile = useIsMobile() ?? false;
   const prefersCoarsePointer = usePrefersCoarsePointer() ?? false;
   const isTouchCallChrome = isMobile || prefersCoarsePointer;
-  const params = useParams<{ id?: string }>();
+  // Where the panel is, from the page around it. The current address is
+  // read only to update this page's own query string.
+  const {
+    location,
+    routes,
+    capabilities: chatCapabilities,
+  } = useChatPanelInputs();
   const pathname = usePathname() ?? '';
-  const isConnectionsPage = /^\/[^/]+\/(?:messages|connections)(?:\/|$)/.test(
-    pathname,
-  );
+  const locale = location.locale as Locale;
+  const isConnectionsPage = isChatMessagesPage(location);
+  const onNetworkShell = isChatNetworkShell(location);
+  const onNetworkPage = isChatNetworkPage(location);
+  const signalPageSlug = chatLocationSignalSlug(location);
+  const onCoherenceBoard = isChatCoherenceBoard(location);
   const router = useRouter();
   const searchParams = useSearchParams();
-  // Pathname is authoritative. Never prefer a stale `params.id` from a prior
-  // DHO route after navigating to Network / Home (wrong space rooms in panel).
-  const routeSpaceSlug = routeSpaceSlugFromLocation({
-    pathname,
-    paramId: typeof params?.id === 'string' ? params.id : null,
-  });
+  const routeSpaceSlug = chatLocationSpaceSlug(location);
 
   const matrix = useMatrix();
   const {
@@ -1352,7 +1379,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   // stays in coherence mode and does not hit this path. DHO routes keep their
   // own space chat. The panel unmounts when closed on these shell pages, so
   // this does not call ensureNetworkRoom in the background.
-  const isNetworkSpaceChat = isNetworkAiPath(pathname) && mode === 'space';
+  const isNetworkSpaceChat = onNetworkShell && mode === 'space';
   // Network page space-mode is only the shared network room — never inherit a
   // leftover DHO slug (route or coherence) or space/ecosystem tabs appear with
   // that space's timeline under the Network chrome.
@@ -1985,6 +2012,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
    */
   const callUiEnabled = useMemo(
     () =>
+      chatCapabilities.calls &&
       signalCallChromeAllowed({
         isMatrixAvailable,
         isMatrixAuthenticated,
@@ -2004,6 +2032,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       isStartConversation,
       signalCallThread,
       blockSpaceChatForMembership,
+      chatCapabilities.calls,
     ],
   );
 
@@ -2045,15 +2074,21 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     hasAccessToken: Boolean(authToken),
   });
   const elsewhereCallEntries = useMemo(
-    () => otherActiveCallEntries.filter((entry) => entry.roomId !== roomId),
-    [otherActiveCallEntries, roomId],
+    () =>
+      chatCapabilities.calls
+        ? otherActiveCallEntries.filter((entry) => entry.roomId !== roomId)
+        : [],
+    [chatCapabilities.calls, otherActiveCallEntries, roomId],
   );
   /** The room currently being viewed has its own active call, separate from whichever call
    * (if any) the user is actively bound to elsewhere. */
   const currentRoomActiveCall = useMemo(
     () =>
-      otherActiveCallEntries.find((entry) => entry.roomId === roomId) ?? null,
-    [otherActiveCallEntries, roomId],
+      chatCapabilities.calls
+        ? otherActiveCallEntries.find((entry) => entry.roomId === roomId) ??
+          null
+        : null,
+    [chatCapabilities.calls, otherActiveCallEntries, roomId],
   );
 
   const { resolvedTheme } = useTheme();
@@ -2091,16 +2126,15 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
 
   const handleSelectElsewhereCall = useCallback(
     (entry: CallElsewhereEntry) => {
-      const lang = getLocaleFromPath(pathname);
       const target =
         entry.kind === 'signal' && entry.signalSlug
-          ? getSignalPath(lang, entry.spaceSlug, entry.signalSlug)
-          : getDhoPathOverview(lang, entry.spaceSlug);
-      router.push(target);
+          ? routes.signal(entry.spaceSlug, entry.signalSlug)
+          : routes.spaceOverview(entry.spaceSlug);
+      routes.navigate(target);
       openHumanChatPanel();
       setActiveTab('chat');
     },
-    [pathname, router, openHumanChatPanel, setActiveTab],
+    [routes, openHumanChatPanel, setActiveTab],
   );
 
   const sessionRestoring =
@@ -2208,12 +2242,12 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     const rid = roomId?.trim();
     if (!slug || !rid) return null;
     return {
-      lang: getLocaleFromPath(pathname),
+      lang: locale,
       spaceSlug: slug,
       roomId: rid,
       signalSlug: openSignalSlug,
     };
-  }, [spaceSlug, roomId, pathname, openSignalSlug]);
+  }, [spaceSlug, roomId, locale, openSignalSlug]);
 
   const { joinAlertSoundEnabled, setJoinAlertSoundEnabled } = useCallJoinChime({
     callUiEnabled,
@@ -3319,7 +3353,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     pendingCallStartNotifyRef.current = false;
     callStartedNotifyRoomRef.current = stableRoomId;
 
-    const lang = getLocaleFromPath(pathname);
+    const lang = locale;
     const target = callJoinNotificationTarget;
     const relativePath =
       target?.spaceSlug?.trim() && target.lang?.trim()
@@ -3371,7 +3405,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     me?.surname,
     mode,
     notifyCallStarted,
-    pathname,
+    locale,
     roomId,
     space?.title,
     spaceCallState,
@@ -3817,7 +3851,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   );
 
   /** `@` when there is anyone to mention (joined members and/or roster-linked MXIDs). */
-  const mentionPickerEnabled = mentionCandidates.length > 0;
+  const mentionPickerEnabled =
+    chatCapabilities.mentions && mentionCandidates.length > 0;
   useEffect(() => {
     if ((!isDirectConversation && !isPipelineThread) || !client || !roomId)
       return;
@@ -4070,7 +4105,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
         isDirectConversation,
         previousSpaceSlug: prevSlug,
         nextSpaceSlug: nextSlug,
-        onNetworkShell: isNetworkAiPath(pathname),
+        onNetworkShell,
       })
     ) {
       setSpaceRoom('space');
@@ -4083,7 +4118,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   }, [
     exitCoherenceChat,
     isDirectConversation,
-    pathname,
+    onNetworkShell,
     resetChatStateOnAuthDrop,
     routeSpaceSlug,
   ]);
@@ -4093,7 +4128,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   // Wallet, Spaces, and Network does not reset a channel the member already
   // opened. Leaving those pages (e.g. into a DHO) clears the join sentinel
   // so space chat can take over.
-  const onNetworkDefaultPath = isNetworkAiPath(pathname);
+  const onNetworkDefaultPath = onNetworkShell;
   const wasNetworkPathRef = useRef(onNetworkDefaultPath);
   useEffect(() => {
     const wasNetwork = wasNetworkPathRef.current;
@@ -4408,7 +4443,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   // does not poll ensureNetworkRoom in the background.
   useEffect(() => {
     if (mode !== 'space') return;
-    if (!isNetworkAiPath(pathname)) return;
+    if (!onNetworkShell) return;
     if (spaceSlug?.trim()) return;
     if (!isMatrixAvailable || !isMatrixAuthenticated) return;
     if (joinedRef.current === NETWORK_JOINED_SENTINEL) return;
@@ -4459,7 +4494,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     };
   }, [
     mode,
-    pathname,
+    onNetworkShell,
     spaceSlug,
     isMatrixAvailable,
     isMatrixAuthenticated,
@@ -5401,17 +5436,17 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   }, [mode, spaceSlug, roomId]);
 
   useEffect(() => {
-    const pathSlug = getDhoSpaceSlugFromPathname(pathname)?.trim();
+    const pathSlug = routeSpaceSlug;
     const rid = roomId?.trim() ?? null;
     if (pathSlug && rid && mode === 'space' && typeof window !== 'undefined') {
       rememberRoomToSpaceSlugSession(rid, pathSlug);
     }
-  }, [pathname, roomId, mode]);
+  }, [routeSpaceSlug, roomId, mode]);
 
   useEffect(() => {
     const rid = roomId?.trim() ?? null;
     const slug = coherenceSlug?.trim() ?? null;
-    const pathSlug = getDhoSpaceSlugFromPathname(pathname)?.trim() ?? null;
+    const pathSlug = routeSpaceSlug || null;
     if (
       !rid ||
       !slug ||
@@ -5423,7 +5458,14 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       return;
     }
     rememberRoomToCoherenceSession(rid, slug, coherenceTitle, pathSlug);
-  }, [roomId, coherenceSlug, coherenceTitle, coherenceChannel, mode, pathname]);
+  }, [
+    roomId,
+    coherenceSlug,
+    coherenceTitle,
+    coherenceChannel,
+    mode,
+    routeSpaceSlug,
+  ]);
 
   /**
    * Global mention badge: avoid listening to `ClientEvent.Room` — it fires on almost every
@@ -5891,7 +5933,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
 
     // A signal's own page already names the signal and opens its discussion.
     // The address stays the page's own, whatever the panel shows.
-    if (signalPageSlugFromPath(pathname)) return;
+    if (signalPageSlug) return;
 
     // Proposal, quest, space, context, ecosystem, and network chats are not
     // signal threads. Stop before the writer below, including on the coherence
@@ -5899,9 +5941,6 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     // `?signal=` is a deep link and would replace the room that was just
     // opened. The board owns its query, so leave that value in place.
     if (mode === 'coherence' && !channelSyncsSignalQuery(coherenceChannel)) {
-      const onCoherenceBoard = /^\/[^/]+\/dho\/[^/]+\/coherence(?:\/|$)/.test(
-        pathname,
-      );
       if (!onCoherenceBoard && readSignalDeepLinkSlug(searchParams)) {
         signalDeepLinkEpochRef.current += 1;
         const cleaned = setSignalSearchParam(
@@ -6000,9 +6039,11 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     coherenceRoomId,
     coherenceSlug,
     mode,
+    onCoherenceBoard,
     pathname,
     router,
     searchParams,
+    signalPageSlug,
     spaceSlug,
   ]);
 
@@ -6024,7 +6065,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     // open chat). Resolving here races that path and can strip the param on a
     // transient API failure before the board selects the card. Match only the
     // tab segment so a space slug like `coherence-team` still resolves here.
-    if (/^\/[^/]+\/dho\/[^/]+\/coherence(?:\/|$)/.test(pathname)) return;
+    if (onCoherenceBoard) return;
 
     openHumanChatPanel();
     setActiveTab('chat');
@@ -6099,11 +6140,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
         null,
         result.spaceSlug,
         {
-          itemHref: signalDetailPath(
-            getLocaleFromPath(pathname),
-            result.spaceSlug,
-            result.signalSlug,
-          ),
+          itemHref: routes.signal(result.spaceSlug, result.signalSlug),
         },
       );
       openHumanChatPanel();
@@ -6120,7 +6157,9 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     coherenceSlug,
     coherenceChannel,
     coherenceRoomId,
+    onCoherenceBoard,
     pathname,
+    routes,
     router,
     searchParams,
     openCoherenceChat,
@@ -6194,8 +6233,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       searchParams?.get('spaceChat')?.trim() ??
       null;
 
-    const opensNetwork =
-      raw === 'network' && /^\/[^/]+\/network(?:\/|$)/.test(pathname);
+    const opensNetwork = raw === 'network' && onNetworkPage;
     const opensSpaceChannel =
       Boolean(spaceSlug?.trim()) &&
       (raw === 'messages' ||
@@ -6240,6 +6278,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }, [
     spaceSlug,
+    onNetworkPage,
     pathname,
     router,
     searchParams,
@@ -6258,7 +6297,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
   const onOwnSignalThread =
     mode === 'coherence' &&
     !!coherenceSlug?.trim() &&
-    coherenceSlug.trim() === signalPageSlugFromPath(pathname) &&
+    coherenceSlug.trim() === signalPageSlug &&
     // The shown room lags a switch of thread; do not search the old one.
     (!coherenceRoomId?.trim() || coherenceRoomId.trim() === roomId);
   const deepLinkEventId =
@@ -6392,6 +6431,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     pathname,
     router,
     searchParams,
+    signalPageSlug,
     syncRoomMessages,
   ]);
 
@@ -6799,54 +6839,56 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
           }
           // Mention notifications are server-fired (#2470) from the #2483 AS receiver watching
           // this same Matrix message — no client trigger needed here anymore.
-          await inviteMatrixAgentIfNeeded(
-            matrixRef.current.client,
-            roomId,
-            mentionUserIds,
-          );
-          requestMatrixAgentReply({
-            authToken: authTokenRef.current,
-            roomId,
-            mentionUserIds,
-            context: isDirectConversation
-              ? { kind: 'dm' }
-              : contextSectionKey
-              ? {
-                  kind: 'space_context',
-                  spaceSlug,
-                  sectionKey: contextSectionKey,
-                }
-              : isNetworkSpaceChat || coherenceChannel === 'network'
-              ? { kind: 'network' }
-              : mode === 'space' && spaceRoom === 'ecosystem'
-              ? { kind: 'ecosystem', spaceSlug }
-              : mode === 'space' && spaceRoom === 'public'
-              ? { kind: 'public', spaceSlug }
-              : coherencePublic
-              ? { kind: 'public', spaceSlug }
-              : coherenceChannel === 'quest'
-              ? {
-                  kind: 'quest',
-                  spaceSlug,
-                  questSlug: coherenceSlug,
-                  questTitle: coherenceTitle,
-                }
-              : coherenceChannel === 'pipeline'
-              ? {
-                  kind: 'pipeline',
-                  spaceSlug,
-                  dealId: coherenceSlug,
-                  dealTitle: coherenceTitle,
-                }
-              : mode === 'coherence' && coherenceSlug?.trim()
-              ? {
-                  kind: 'signal',
-                  spaceSlug,
-                  signalSlug: coherenceSlug,
-                  signalTitle: coherenceTitle,
-                }
-              : { kind: 'space', spaceSlug },
-          });
+          if (chatCapabilities.agentReplies) {
+            await inviteMatrixAgentIfNeeded(
+              matrixRef.current.client,
+              roomId,
+              mentionUserIds,
+            );
+            requestMatrixAgentReply({
+              authToken: authTokenRef.current,
+              roomId,
+              mentionUserIds,
+              context: isDirectConversation
+                ? { kind: 'dm' }
+                : contextSectionKey
+                ? {
+                    kind: 'space_context',
+                    spaceSlug,
+                    sectionKey: contextSectionKey,
+                  }
+                : isNetworkSpaceChat || coherenceChannel === 'network'
+                ? { kind: 'network' }
+                : mode === 'space' && spaceRoom === 'ecosystem'
+                ? { kind: 'ecosystem', spaceSlug }
+                : mode === 'space' && spaceRoom === 'public'
+                ? { kind: 'public', spaceSlug }
+                : coherencePublic
+                ? { kind: 'public', spaceSlug }
+                : coherenceChannel === 'quest'
+                ? {
+                    kind: 'quest',
+                    spaceSlug,
+                    questSlug: coherenceSlug,
+                    questTitle: coherenceTitle,
+                  }
+                : coherenceChannel === 'pipeline'
+                ? {
+                    kind: 'pipeline',
+                    spaceSlug,
+                    dealId: coherenceSlug,
+                    dealTitle: coherenceTitle,
+                  }
+                : mode === 'coherence' && coherenceSlug?.trim()
+                ? {
+                    kind: 'signal',
+                    spaceSlug,
+                    signalSlug: coherenceSlug,
+                    signalTitle: coherenceTitle,
+                  }
+                : { kind: 'space', spaceSlug },
+            });
+          }
         }
         if (optimisticId && roomIdRef.current?.trim() === sendRoomId) {
           const deliveredId = optimisticId;
@@ -6973,6 +7015,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
       coherenceTitle,
       setComposerTyping,
       resolveMentionMemberLabel,
+      chatCapabilities.agentReplies,
       tCommon,
       t,
     ],
@@ -7078,11 +7121,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
     (coherenceChannel === 'signal' &&
     coherenceSlug?.trim() &&
     headerItemSpaceSlug
-      ? signalDetailPath(
-          getLocaleFromPath(pathname),
-          headerItemSpaceSlug,
-          coherenceSlug.trim(),
-        )
+      ? routes.signal(headerItemSpaceSlug, coherenceSlug.trim())
       : null);
 
   return (
@@ -7211,12 +7250,17 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                       unreadCount: spaceChannelUnread.space.count,
                       unreadCountIsCapped: spaceChannelUnread.space.capped,
                     },
-                    {
-                      value: 'ecosystem',
-                      label: t('ecosystemRoomTitle'),
-                      unreadCount: spaceChannelUnread.ecosystem.count,
-                      unreadCountIsCapped: spaceChannelUnread.ecosystem.capped,
-                    },
+                    ...(chatCapabilities.ecosystemRoom
+                      ? [
+                          {
+                            value: 'ecosystem',
+                            label: t('ecosystemRoomTitle'),
+                            unreadCount: spaceChannelUnread.ecosystem.count,
+                            unreadCountIsCapped:
+                              spaceChannelUnread.ecosystem.capped,
+                          },
+                        ]
+                      : []),
                     {
                       value: 'public',
                       label: t('publicRoomTitle'),
@@ -7258,7 +7302,11 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
               : undefined
           }
           onBack={mode === 'coherence' ? exitCoherenceChat : undefined}
-          notificationSettingsHref={notificationCentreHref}
+          notificationSettingsHref={
+            chatCapabilities.notificationSettings
+              ? notificationCentreHref
+              : null
+          }
           trailingEnd={
             isDirectConversation && roomId ? (
               <HumanChatPanelGroupMenu
@@ -7573,6 +7621,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelProps) {
                 section="messages"
                 spaceSlug={spaceSlug}
                 embedded
+                capabilities={chatCapabilities}
               />
             </div>
           )}

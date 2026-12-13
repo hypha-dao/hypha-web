@@ -54,6 +54,7 @@ import {
   replacePlainTextMatrixMxidsWithLabels,
 } from '@hypha-platform/core/client';
 import { usePathname } from 'next/navigation';
+import { useOptionalChatPanelInputs } from '../chat-panel-inputs';
 
 import { MobileBottomMenu } from '../mobile-bottom-menu';
 import { HumanChatPanelEmojiMartSurface } from './human-chat-panel-emoji-mart-surface';
@@ -491,6 +492,7 @@ export function HumanChatPanelMessageOverflow({
   const t = useTranslations('HumanChatPanel');
   const tCommon = useTranslations('Common');
   const pathname = usePathname() ?? '';
+  const panelInputs = useOptionalChatPanelInputs();
   const quickEmojis = useQuickReactions();
   const isMobile = useIsMobile();
   const prefersCoarsePointer = usePrefersCoarsePointer();
@@ -540,11 +542,22 @@ export function HumanChatPanelMessageOverflow({
 
   const copyMessageLinkTarget = useMemo(() => {
     if (!roomId || !messageId || messageId === 'welcome') return '';
+    // Inside the chat panel the page around it builds the link; elsewhere
+    // (the Context tab discussion) it comes from the address.
+    if (panelInputs) {
+      return (
+        panelInputs.routes.messageLink({
+          roomId,
+          messageId,
+          signalSlug: threadSignalSlug,
+        }) ?? ''
+      );
+    }
     return (
       buildHyphaChatMessageUrl(pathname, roomId, messageId, threadSignalSlug) ??
       ''
     );
-  }, [pathname, roomId, messageId, threadSignalSlug]);
+  }, [panelInputs, pathname, roomId, messageId, threadSignalSlug]);
 
   const onCopyText = useCallback(async () => {
     if (!canCopy) return;

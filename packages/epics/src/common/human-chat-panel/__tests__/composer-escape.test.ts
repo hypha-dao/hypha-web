@@ -75,8 +75,8 @@ describe('composer Escape stays inside overlays', () => {
       join(here, '../../../../../ui/src/sidebar.tsx'),
       'utf8',
     );
-    const wrapLayout = readFileSync(
-      join(here, '../../panel-wrap-layout.tsx'),
+    const chatSidePanel = readFileSync(
+      join(here, '../../chat-side-panel.tsx'),
       'utf8',
     );
     const surface = readFileSync(
@@ -85,7 +85,7 @@ describe('composer Escape stays inside overlays', () => {
     );
     expect(sidebar).toContain('shouldPreventEscapeDismiss');
     expect(sidebar).not.toContain(COMPOSER_OVERLAY_ESCAPE_SELECTOR);
-    expect(wrapLayout).toContain(
+    expect(chatSidePanel).toContain(
       'shouldPreventEscapeDismiss={shouldPreventChatSheetEscapeDismiss}',
     );
     expect(surface).toContain('data-hypha-emoji-picker');
