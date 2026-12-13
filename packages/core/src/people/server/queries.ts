@@ -600,6 +600,30 @@ export const findPersonIdBySub = async (
   return person?.id ?? null;
 };
 
+/**
+ * Add the row of a person with this subject and nothing else, unless one exists (K155). Safe when
+ * two first requests race: the unique subject keeps one row, and the second reads it back.
+ * `created` is true only for the call that wrote it.
+ */
+export const insertPersonSubIfNone = async (
+  { sub }: FindPersonBySubInput,
+  { db }: DbConfig,
+): Promise<{ id: number; created: boolean }> => {
+  // Plain SQL naming only `sub` and `id`: Drizzle's insert lists every column of the schema, so a
+  // channel database whose `people` table lags behind the app's (a column added later) would
+  // refuse it. The other columns take the table's own defaults.
+  const result = await db.execute(
+    sql`insert into people (sub) values (${sub}) on conflict (sub) do nothing returning id`,
+  );
+  const inserted = (result as unknown as { rows?: { id: number | string }[] })
+    .rows?.[0];
+  if (inserted) return { id: Number(inserted.id), created: true };
+  const id = await findPersonIdBySub({ sub }, { db });
+  if (id === null)
+    throw new Error('the person row was neither written nor found');
+  return { id, created: false };
+};
+
 export const findPersonBySub = async (
   { sub }: FindPersonBySubInput,
   { db }: DbConfig,

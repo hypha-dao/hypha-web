@@ -40,7 +40,11 @@ export async function reachableSpacesForChannel(
       spaceGrants: null,
     });
     if (!resolved.ok) return null;
-    const bound = await bindCallerToChannel(resolved.caller, channelId);
+    // Only a look: the consent page is not a request on the channel, so it never adds the
+    // person's row there. A person with none sees "all my spaces" only.
+    const bound = await bindCallerToChannel(resolved.caller, channelId, {
+      onMissing: 'refuse',
+    });
     if (!bound.ok) return null;
     const result = await listSpaces(
       {

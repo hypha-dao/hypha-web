@@ -176,7 +176,10 @@ const notAllowed = (): Failure =>
 export const mcpHandlers = createMcpRequestHandlers({
   getConfig: getMcpConfig,
   resolve: (claims) => resolveCaller(claims),
-  bindPerson: bindCallerToChannel,
+  // The request passed the token, channel, grant and consent checks: a person with no row in the
+  // channel's database yet gets one now (K155), read-only tokens included (the row grants nothing).
+  bindPerson: (caller, channelId) =>
+    bindCallerToChannel(caller, channelId, { onMissing: 'create' }),
   grantableScopes: authServerGrantableScopes,
   // Read on every request, never cached (D4, D6); the source environment is named (K120).
   findServedChannel: findServedMcpChannel,

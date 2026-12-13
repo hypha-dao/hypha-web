@@ -19,7 +19,6 @@ import {
 import { MemberHomeSendTokensWidget } from '../../people/components/member-home-chat-widgets';
 import { DepositInstructionsPanel } from '../../banking/components/deposit-instructions-fields';
 import { BankRailActionPicker } from '../../banking/components/bank-rail-action-picker';
-import { openBankVerificationFlowLink } from '../../banking/open-bank-verification-tos';
 import { getDefaultBankCurrencyCodes } from '../../banking/bank-currency-display';
 import type { BankCurrencyCode } from '../../banking/bank-currency-display';
 import {
@@ -29,6 +28,7 @@ import {
 } from '../../banking/banking-ui';
 import {
   useBankCustomerStatus,
+  useOpenBankVerification,
   useProvisionVirtualAccount,
   useRequestBankOnboarding,
   useVirtualAccounts,
@@ -147,8 +147,8 @@ function BankDetailsForm({
               contactEmail: email.trim(),
               requestedRails: getDefaultBankCurrencyCodes(),
             });
-            const updated = await refresh();
-            openBankVerificationFlowLink(updated ?? undefined);
+            // No link to open here: the contact confirms by email and accepts the terms first.
+            await refresh();
             onDone();
           } catch {
             // The hook keeps the message.
@@ -198,6 +198,16 @@ function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
     useBankCustomerStatus({
       basePath,
     });
+  const openVerification = useOpenBankVerification({ basePath });
+  const [verificationFailed, setVerificationFailed] = useState(false);
+  const openBankVerification = async (
+    current: Parameters<typeof openVerification>[0],
+  ) => {
+    setVerificationFailed(false);
+    if ((await openVerification(current)) === 'failed') {
+      setVerificationFailed(true);
+    }
+  };
   const approved = Boolean(status && hasApprovedBankCurrencies(status));
   const {
     accounts,
@@ -322,12 +332,14 @@ function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
     return (
       <div className="flex flex-col gap-4">
         <p className="text-2">{t('bankVerifying')}</p>
-        <Button
-          type="button"
-          onClick={() => openBankVerificationFlowLink(status)}
-        >
+        <Button type="button" onClick={() => void openBankVerification(status)}>
           {t('bankContinueVerification')}
         </Button>
+        {verificationFailed ? (
+          <p className="text-1 text-error-11">
+            {t('bankVerificationLinkFailed')}
+          </p>
+        ) : null}
         <Button
           type="button"
           variant="outline"
@@ -400,7 +412,7 @@ function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
           primaryActionLoading={creatingCurrency != null}
           onPrimaryAction={() => {
             if (!selected || !selectable) {
-              openBankVerificationFlowLink(status);
+              void openBankVerification(status);
               return;
             }
             void createAccount(selected.currency as BankCurrencyCode, {
@@ -413,6 +425,11 @@ function VirtualBankAccountFlow({ personSlug }: { personSlug: string }) {
       ) : null}
       {createError ? (
         <p className="text-1 text-error-11">{createError}</p>
+      ) : null}
+      {verificationFailed ? (
+        <p className="text-1 text-error-11">
+          {t('bankVerificationLinkFailed')}
+        </p>
       ) : null}
     </div>
   );
