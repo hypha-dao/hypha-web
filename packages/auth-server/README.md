@@ -186,6 +186,11 @@ as AES-256-GCM ciphertext in `control_plane_secrets` (the row id and key id are 
 and `channel_sources.secret_ref` only holds `enc:<id>`. Every ops read of a secret writes a `secret.read` audit row
 before the value is returned. A new client secret is printed once to the terminal and never logged or audited.
 
+**A source's database role** must own the app tables of that database, or bypass row-level security. The
+`people` table has row-level security with policies for the app's signed-in role only, and every request looks the
+person up in it by `sub` and adds their row at their first authorized request; under any other role the lookup finds no one and the insert is
+refused, so every request on that channel fails.
+
 **Workflow rules** (which status may follow which, the slug fixed after `pending`, no way back to `pending`, the Hypha
 channel refused for suspend/revoke/rename) live in the commands, with tests; the database holds only data rules.
 
