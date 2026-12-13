@@ -265,6 +265,7 @@ async function bridgeRequest(
     BRIDGE_REQUEST_TIMEOUT_MS,
   );
   let response: Response;
+  let text: string;
   try {
     response = await fetch(url, {
       method: options.method,
@@ -273,6 +274,8 @@ async function bridgeRequest(
         options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: controller.signal,
     });
+    // Inside the timeout: a body that stalls after the headers must abort too.
+    text = await response.text();
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
       const timeoutError = new Error(
@@ -286,7 +289,6 @@ async function bridgeRequest(
     clearTimeout(timeoutId);
   }
 
-  const text = await response.text();
   let parsed: unknown;
   try {
     parsed = text ? JSON.parse(text) : null;

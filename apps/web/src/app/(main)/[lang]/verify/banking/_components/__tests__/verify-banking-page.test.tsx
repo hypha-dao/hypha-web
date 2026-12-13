@@ -175,6 +175,17 @@ describe('VerifyBankingPage', () => {
     await screen.findByText('errorEmailInUseTitle');
   });
 
+  it('shows the tick when the onboarding was completed before the terms link was issued', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        reply({ ok: true, state: 'needs_terms', ownerLabel: 'Acme' }),
+      )
+      .mockResolvedValueOnce(reply({ ok: false, reason: 'already_done' }));
+    render(<VerifyBankingPage token="tok" signedAgreementId={null} />);
+    await screen.findByText('successDescription:Acme');
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it('does not redirect once the contact has left the page', async () => {
     let resolveTerms: (value: unknown) => void = () => undefined;
     fetchMock

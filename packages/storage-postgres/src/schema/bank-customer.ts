@@ -37,12 +37,11 @@ export const bankCustomers = pgTable(
     providerKycLinkId: text('provider_kyc_link_id'),
     /**
      * The nonce a confirmation link must present (`jti` of the JWT) to be considered live for
-     * this row (#2288). Set while pending; cleared to `NULL` the instant a confirmation claims the
-     * row (before calling the provider) and stays `NULL` through to persisting the result — the
-     * confirm path's final write is itself conditioned on this still being `NULL`
-     * (`finalizeClaimedBankCustomer`), so a resend racing in in the middle (which always sets a
-     * fresh non-null value, instantly revoking whatever was claimed) makes that write a no-op
-     * instead of silently completing a stale confirmation. See `bank-onboarding-confirmation.ts`.
+     * this row (#2288). Set while pending. A confirmation that claims the row replaces it with its
+     * own claim id (before calling the provider), and persisting the result clears it to `NULL`
+     * only while that claim id is still there (`finalizeClaimedBankCustomer`), so a resend racing
+     * in in the middle makes that write a no-op instead of silently completing a stale
+     * confirmation. See `bank-onboarding-confirmation.ts`.
      */
     jwtNonce: uuid('jwt_nonce'),
     requestedRails: jsonb('requested_rails')

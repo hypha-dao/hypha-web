@@ -134,8 +134,7 @@ describe('requestBankOnboardingWithConfirmation', () => {
       db: mockDb,
     });
 
-    expect(JSON.stringify(result)).not.toContain('eyJ');
-    expect('confirmationToken' in result).toBe(false);
+    expect(result).toEqual({ kind: 'pendingConfirmation' });
   });
 
   it('returns existing status from the Bridge customer when already created (idempotent)', async () => {
@@ -383,6 +382,15 @@ describe('completeBankOnboarding', () => {
     });
   });
 
+  /** The claim id this request wrote: a fresh one, never the link's own nonce. */
+  function ownClaimId(): string {
+    const [{ claimId, expectedNonce }] =
+      claimBankCustomerForConfirmation.mock.calls[0];
+    expect(claimId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(claimId).not.toBe(expectedNonce);
+    return claimId;
+  }
+
   async function pending() {
     const signed = await signToken();
     findBankCustomerBySpaceAndProvider.mockResolvedValue(
@@ -419,6 +427,7 @@ describe('completeBankOnboarding', () => {
     const written = finalizeClaimedBankCustomer.mock.calls[0][0];
     expect(written).toEqual({
       id: 1,
+      claimId: ownClaimId(),
       providerCustomerId: 'cust_new',
       requestedRails: ['eur'],
     });
@@ -555,7 +564,7 @@ describe('completeBankOnboarding', () => {
     expect(result).toEqual({ ok: false, reason: 'terms_invalid' });
     expect(finalizeClaimedBankCustomer).not.toHaveBeenCalled();
     expect(releaseBankCustomerClaim).toHaveBeenCalledWith(
-      { id: 1, restoreNonce: nonce },
+      { id: 1, claimId: ownClaimId(), restoreNonce: nonce },
       expect.anything(),
     );
   });
@@ -574,7 +583,7 @@ describe('completeBankOnboarding', () => {
     expect(result).toEqual({ ok: false, reason: 'email_in_use' });
     expect(finalizeClaimedBankCustomer).not.toHaveBeenCalled();
     expect(releaseBankCustomerClaim).toHaveBeenCalledWith(
-      { id: 1, restoreNonce: nonce },
+      { id: 1, claimId: ownClaimId(), restoreNonce: nonce },
       expect.anything(),
     );
   });
@@ -593,7 +602,7 @@ describe('completeBankOnboarding', () => {
     ).rejects.toThrow('bridge down');
 
     expect(releaseBankCustomerClaim).toHaveBeenCalledWith(
-      { id: 1, restoreNonce: nonce },
+      { id: 1, claimId: ownClaimId(), restoreNonce: nonce },
       expect.anything(),
     );
   });
@@ -612,7 +621,7 @@ describe('completeBankOnboarding', () => {
     ).rejects.toThrow('db down');
 
     expect(releaseBankCustomerClaim).toHaveBeenCalledWith(
-      { id: 1, restoreNonce: nonce },
+      { id: 1, claimId: ownClaimId(), restoreNonce: nonce },
       expect.anything(),
     );
   });

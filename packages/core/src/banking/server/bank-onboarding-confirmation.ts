@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { DatabaseInstance } from '../../common/server/types';
 import { bridgeGetCustomer } from '../../common/server/bridge-client';
 import {
@@ -153,7 +154,7 @@ export async function requestBankOnboardingWithConfirmation(
 
   if (existing) {
     // Resend (or a retry landing here while a completion has claimed the row, jwtNonce
-    // momentarily null): set the nonce on the existing pending row (D3) instead of inserting a
+    // momentarily holding its claim id): set the nonce on the existing pending row (D3) instead of inserting a
     // duplicate (would violate the owner+provider unique index anyway). Keyed on `existing`
     // rather than `existing.jwtNonce` so this still works while a row is claimed — `existing`
     // only ever reaches this branch without a customer (the providerCustomerId check above
@@ -161,9 +162,8 @@ export async function requestBankOnboardingWithConfirmation(
     //
     // This unconditional write is also what makes resend an *instant* revocation of an in-flight
     // completion, not just of future clicks of the old link: it always sets jwtNonce to a fresh
-    // non-null value, so a completion that already claimed the row (jwtNonce -> null) finds its
-    // final write's `WHERE jwt_nonce IS NULL` no longer matches once this commits — see
-    // `finalizeClaimedBankCustomer`.
+    // non-null value, so a completion that already claimed the row finds its claim id gone and its
+    // final write no longer matches once this commits — see `finalizeClaimedBankCustomer`.
     await updateBankCustomer(
       { id: existing.id, jwtNonce: nonce, requestedRails: normalizedRails },
       { db },
@@ -356,8 +356,10 @@ export async function completeBankOnboarding(
   // Atomically claim the row before calling the provider: a concurrent completion of the same
   // link (double-click, reload, or a race with a resend that rotates the nonce) fails this
   // compare-and-swap and is rejected here rather than both requests creating a Bridge customer.
+  // Identifies this request's claim, so it can only save or release its own.
+  const claimId = randomUUID();
   const claimed = await claimBankCustomerForConfirmation(
-    { id: row.id, expectedNonce: claims.jti },
+    { id: row.id, expectedNonce: claims.jti, claimId },
     { db },
   );
   if (!claimed) {
@@ -390,6 +392,7 @@ export async function completeBankOnboarding(
       finalized = await finalizeClaimedBankCustomer(
         {
           id: claimed.id,
+          claimId,
           providerCustomerId: customerResult.providerCustomerId,
           requestedRails: normalizedRails,
         },
@@ -399,10 +402,10 @@ export async function completeBankOnboarding(
   } catch (error) {
     // Restore the nonce so this same link (or a resend) can still complete the row instead of
     // leaving it permanently stuck: not pending (jwt_nonce null) but not created either.
-    // Conditioned on jwt_nonce still being NULL — if a resend already rotated it, this is a no-op
-    // rather than clobbering the resend's new nonce.
+    // Conditioned on the row still holding this claim — if a resend already rotated it, this is a
+    // no-op rather than clobbering the resend's new nonce.
     await releaseBankCustomerClaim(
-      { id: claimed.id, restoreNonce: claims.jti },
+      { id: claimed.id, claimId, restoreNonce: claims.jti },
       { db },
     );
     throw error;
@@ -412,7 +415,7 @@ export async function completeBankOnboarding(
     // A failed create does not consume the agreement id, but this one is unusable: release the
     // claim so a fresh terms page can be requested with the same link.
     await releaseBankCustomerClaim(
-      { id: claimed.id, restoreNonce: claims.jti },
+      { id: claimed.id, claimId, restoreNonce: claims.jti },
       { db },
     );
     return { ok: false, reason: 'terms_invalid' };
@@ -420,7 +423,7 @@ export async function completeBankOnboarding(
 
   if (customerResult.kind === 'email_in_use') {
     await releaseBankCustomerClaim(
-      { id: claimed.id, restoreNonce: claims.jti },
+      { id: claimed.id, claimId, restoreNonce: claims.jti },
       { db },
     );
     return { ok: false, reason: 'email_in_use' };

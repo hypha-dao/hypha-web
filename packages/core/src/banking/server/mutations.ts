@@ -1,6 +1,6 @@
 import type { DbConfig } from '../../common/server/types';
 import type { BankEntityType, BankProvider } from '../types';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import {
   bankCustomers,
@@ -45,18 +45,25 @@ export type UpdateBankCustomerInput = {
 };
 
 /**
- * Atomically claims a pending row for confirmation (#2288): clears `jwt_nonce` only if it still
- * matches `expectedNonce`. Returns `null` if it doesn't (already claimed by a concurrent
- * confirmation, or rotated by a resend) — the caller must treat that as an invalid confirmation
- * rather than proceeding to call the provider twice for the same row.
+ * Atomically claims a pending row for confirmation (#2288): replaces `jwt_nonce` with the caller's
+ * `claimId` only if it still matches `expectedNonce`. Returns `null` if it doesn't (already
+ * claimed by a concurrent confirmation, or rotated by a resend) — the caller must treat that as an
+ * invalid confirmation rather than proceeding to call the provider twice for the same row.
+ *
+ * `claimId` is a fresh UUID the caller keeps for the rest of the request: finalize and release act
+ * only while the row still holds it, so one claim can never complete or undo another.
  */
 export const claimBankCustomerForConfirmation = async (
-  { id, expectedNonce }: { id: number; expectedNonce: string },
+  {
+    id,
+    expectedNonce,
+    claimId,
+  }: { id: number; expectedNonce: string; claimId: string },
   { db }: DbConfig,
 ): Promise<BankCustomer | null> => {
   const [row] = await db
     .update(bankCustomers)
-    .set({ jwtNonce: null, updatedAt: new Date() })
+    .set({ jwtNonce: claimId, updatedAt: new Date() })
     .where(
       and(eq(bankCustomers.id, id), eq(bankCustomers.jwtNonce, expectedNonce)),
     )
@@ -67,18 +74,17 @@ export const claimBankCustomerForConfirmation = async (
 
 export type FinalizeClaimedBankCustomerInput = {
   id: number;
+  claimId: string;
   providerCustomerId: string;
   requestedRails: BankCustomerRequestedRails;
 };
 
 /**
- * Persists a successful provider call for a claimed row (#2288 confirm path) — conditioned on
- * `jwt_nonce` still being `NULL`, i.e. still the exact state `claimBankCustomerForConfirmation`
- * left it in, not just the row id. Returns `null` if a resend rotated `jwt_nonce` to a new value in
- * the meantime (superseded): the caller must not report success in that case, even though the
- * provider call itself already succeeded — see `confirmBankEmail`. This recheck-at-write, not just
- * recheck-at-read, is the actual fix for the race: a resend arriving between the claim and this
- * write is what a plain `WHERE id = ?` write misses.
+ * Persists a successful provider call for a claimed row (#2288 confirm path), only while the row
+ * still holds this claim. Returns `null` if a resend rotated `jwt_nonce` in the meantime, whether
+ * or not the new link has been claimed too: the caller must not report success in that case, even
+ * though the provider call itself already succeeded. This recheck-at-write, not just
+ * recheck-at-read, is the actual fix for the race.
  */
 export const finalizeClaimedBankCustomer = async (
   input: FinalizeClaimedBankCustomerInput,
@@ -89,14 +95,13 @@ export const finalizeClaimedBankCustomer = async (
     .set({
       providerCustomerId: input.providerCustomerId,
       requestedRails: input.requestedRails,
+      jwtNonce: null,
       updatedAt: new Date(),
     })
     .where(
       and(
         eq(bankCustomers.id, input.id),
-        isNull(bankCustomers.jwtNonce),
-        // Never overwrite a customer another (newer) link already recorded.
-        isNull(bankCustomers.providerCustomerId),
+        eq(bankCustomers.jwtNonce, input.claimId),
       ),
     )
     .returning();
@@ -106,27 +111,21 @@ export const finalizeClaimedBankCustomer = async (
 
 /**
  * Releases a claim after a failed provider call (#2288 confirm path), restoring `jwt_nonce` so the
- * same link (or a resend) can retry — conditioned on `jwt_nonce` still being `NULL`, same as
- * `finalizeClaimedBankCustomer`. If a resend already rotated it in the meantime, this is a no-op:
- * restoring the *old* nonce unconditionally would silently undo that resend, the exact bug this
- * whole claim/finalize design exists to prevent, just on the failure path instead of the success
- * one.
+ * same link (or a resend) can retry — only while the row still holds this claim. If a resend
+ * already rotated it, this is a no-op: restoring the *old* nonce would silently undo that resend.
  */
 export const releaseBankCustomerClaim = async (
-  { id, restoreNonce }: { id: number; restoreNonce: string },
+  {
+    id,
+    claimId,
+    restoreNonce,
+  }: { id: number; claimId: string; restoreNonce: string },
   { db }: DbConfig,
 ): Promise<void> => {
   await db
     .update(bankCustomers)
     .set({ jwtNonce: restoreNonce, updatedAt: new Date() })
-    .where(
-      and(
-        eq(bankCustomers.id, id),
-        isNull(bankCustomers.jwtNonce),
-        // A newer link already completed: don't bring this old one back to life.
-        isNull(bankCustomers.providerCustomerId),
-      ),
-    )
+    .where(and(eq(bankCustomers.id, id), eq(bankCustomers.jwtNonce, claimId)))
     .execute();
 };
 

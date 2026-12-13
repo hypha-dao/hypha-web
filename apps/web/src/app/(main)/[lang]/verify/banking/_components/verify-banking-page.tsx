@@ -12,7 +12,11 @@ type ErrorReason =
   | 'email_in_use'
   | 'generic';
 
-type TermsLinkResult = { url: string } | { reason: ErrorReason };
+type TermsLinkResult =
+  | { url: string }
+  /** The onboarding was completed meanwhile (for example in another tab). */
+  | { done: true }
+  | { reason: ErrorReason };
 
 type PageState =
   | { status: 'checking' }
@@ -77,9 +81,10 @@ export const VerifyBankingPage: FC<VerifyBankingPageProps> = ({
     const body = await postJson<{
       ok?: boolean;
       url?: string;
-      reason?: 'expired' | 'invalid';
+      reason?: 'expired' | 'invalid' | 'already_done';
     }>('/api/v1/banking/terms-link', { token, lang });
     if (body.ok && body.url) return { url: body.url };
+    if (body.reason === 'already_done') return { done: true };
     return { reason: body.reason ?? 'generic' };
   };
 
@@ -142,7 +147,11 @@ export const VerifyBankingPage: FC<VerifyBankingPageProps> = ({
 
         const terms = await requestTermsLink();
         if (!mounted.current) return;
-        if (!('url' in terms)) {
+        if ('done' in terms) {
+          update({ status: 'done', ownerLabel });
+          return;
+        }
+        if ('reason' in terms) {
           update({ status: 'error', reason: terms.reason });
           return;
         }
@@ -160,7 +169,16 @@ export const VerifyBankingPage: FC<VerifyBankingPageProps> = ({
     try {
       const terms = await requestTermsLink();
       if (!mounted.current) return;
-      if (!('url' in terms)) {
+      if ('done' in terms) {
+        // The tick names the owner, which only the token check returns.
+        const checked = await postJson<{ ownerLabel?: string }>(
+          '/api/v1/banking/token-confirmation',
+          { token },
+        );
+        update({ status: 'done', ownerLabel: checked.ownerLabel ?? '' });
+        return;
+      }
+      if ('reason' in terms) {
         update({ status: 'error', reason: terms.reason });
         return;
       }
