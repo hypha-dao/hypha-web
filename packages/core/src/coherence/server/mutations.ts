@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { newSignalSlug } from '../signal-id';
 
 import { DatabaseInstance, TransactionalDatabase } from '../../server';
 import {
@@ -158,7 +158,7 @@ export const createCoherence = async (
   if (spaceId === undefined) {
     throw new Error('spaceId is required to create coherence');
   }
-  const slug = maybeSlug || `coh-${uuidv4().slice(0, 8)}`;
+  const slug = maybeSlug || newSignalSlug();
   if (spaceId != null) {
     const [space] = await db
       .select({ slug: spaces.slug })
