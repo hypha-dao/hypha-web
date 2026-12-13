@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
@@ -7,6 +7,11 @@ import { browserEnvironment } from '../../../coherence/lib/determine-environment
 import { requestMatrixEnvironment } from '../matrix-environment';
 
 describe('requestMatrixEnvironment', () => {
+  beforeEach(() => {
+    // Read first by the fallback: never take it from the shell.
+    vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', '');
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
   });
