@@ -1,7 +1,7 @@
 import {
   createMatrixUserLinkAction,
   decryptMatrixToken,
-  determineEnvironment,
+  requestMatrixEnvironment,
   Environment,
   getDecoratedPrivyId,
   getLinkByPrivyUserId,
@@ -206,13 +206,7 @@ export async function GET(request: NextRequest) {
   };
 
   try {
-    const environment = determineEnvironment(request.url);
-    if (!environment) {
-      return NextResponse.json(
-        { error: 'Unable to determine environment from request URL' },
-        { status: 400 },
-      );
-    }
+    const environment = requestMatrixEnvironment(request.url);
 
     const decoratedPrivyUserId = getDecoratedPrivyId(privyUserId, environment);
 

@@ -1,6 +1,10 @@
 import 'server-only';
 
-import { findChannelPersonId, findPersonBySub } from '../data-access/people';
+import {
+  ensureChannelPerson,
+  findChannelPersonId,
+  findPersonBySub,
+} from '../data-access/people';
 import type { ServiceActor } from '../data-access/types';
 import type { Caller, CallerVia } from './caller';
 import { failure, type Failure } from './failure';
@@ -84,17 +88,34 @@ export async function resolveCaller(
 }
 
 /**
+ * What to do when the person has no row in the channel's database yet:
+ * - `create`: add it (subject only). For a request that passed the token, channel, grant and
+ *   consent checks: the person's first authorized request there (K155).
+ * - `refuse`: `no_profile`, nothing written. For any other read of who the person is there.
+ */
+export type ChannelPersonMode = 'create' | 'refuse';
+
+/**
  * The caller as one channel knows them (K155). Identity, wallet address, grants and profile stay
  * the platform's; the channel contributes only the id of the person's own row, found by subject.
  */
 export async function bindCallerToChannel(
   { identity, address, via }: PlatformCaller,
   channelId: string,
+  { onMissing }: { onMissing: ChannelPersonMode },
 ): Promise<{ ok: true; caller: UserCaller & { via: CallerVia } } | Failure> {
-  const id = await findChannelPersonId(
-    { actor: IDENTITY, channelId },
-    { sub: identity.sub },
-  );
+  const request = { actor: IDENTITY, channelId };
+  let id = await findChannelPersonId(request, { sub: identity.sub });
+  if (id === null && onMissing === 'create') {
+    const row = await ensureChannelPerson(request, { sub: identity.sub });
+    // Ids only: never the subject or anything of the profile.
+    if (row.created)
+      console.info('[identity] person row created in the channel', {
+        channelId,
+        personId: row.id,
+      });
+    id = row.id;
+  }
   if (id === null)
     return failure(
       'no_profile',

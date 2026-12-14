@@ -1,6 +1,6 @@
 'use client';
 
-import { determineEnvironment, useJwt } from '@hypha-platform/core/client';
+import { browserEnvironment, useJwt } from '@hypha-platform/core/client';
 import React from 'react';
 import useSWR from 'swr';
 
@@ -28,10 +28,7 @@ export const useMatrixUserIdsByPrivySubs = ({
 }: UseMatrixUserIdsByPrivySubsInput) => {
   const { jwt, isLoadingJwt } = useJwt();
 
-  const environment = React.useMemo(() => {
-    if (typeof window === 'undefined') return undefined;
-    return determineEnvironment(window.location.href);
-  }, []);
+  const environment = React.useMemo(() => browserEnvironment(), []);
 
   const uniqueSorted = React.useMemo(() => {
     const raw = privySubs ?? [];

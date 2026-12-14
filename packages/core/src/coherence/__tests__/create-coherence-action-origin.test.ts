@@ -76,6 +76,16 @@ describe('createCoherenceAction origin', () => {
   });
 });
 
+describe('createCoherenceAction slug', () => {
+  it('drops a slug sent by the browser: the server chooses it', async () => {
+    await createCoherenceAction(input({ slug: 'chosen-by-browser' }), {
+      authToken: 'token',
+    });
+    const [written] = vi.mocked(createCoherence).mock.calls[0]!;
+    expect(written).not.toHaveProperty('slug');
+  });
+});
+
 describe('createCoherenceAction membership check', () => {
   it('checks the space of the new signal with the caller token', async () => {
     await createCoherenceAction(input(), { authToken: 'token' });

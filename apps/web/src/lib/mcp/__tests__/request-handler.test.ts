@@ -382,6 +382,92 @@ describe('the real SDK client against the handler', () => {
   });
 });
 
+describe('listen streams and response types (#2998)', () => {
+  type Exchange = { method: string; response: Response };
+
+  /** A connected modern client, with every exchange it made over the handler. */
+  async function connectRecording(url: string) {
+    const { handlers, features } = setup();
+    const exchanges: Exchange[] = [];
+    const token = await issuer.sign(url);
+    const transport = new StreamableHTTPClientTransport(new URL(url), {
+      fetch: async (input, init) => {
+        const request = new Request(input as string, init);
+        request.headers.set('host', HOST);
+        const { method } = (await request.clone().json()) as { method: string };
+        const response =
+          url === AUDIENCE
+            ? await handlers.mcp(request)
+            : await handlers.channelMcp(request, {
+                params: Promise.resolve({ channel: 'hypha' }),
+              });
+        exchanges.push({ method, response: response.clone() });
+        return response;
+      },
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
+    });
+    // With `listChanged` set, the client opens a listen stream on connect
+    // when the server advertises the capability.
+    const client = new Client(
+      { name: 'test', version: '0.0.0' },
+      {
+        versionNegotiation: { mode: 'auto' },
+        listChanged: { tools: { onChanged: () => undefined } },
+      },
+    );
+    await client.connect(transport);
+    return { client, exchanges, features };
+  }
+
+  /** The body of a response that must end by itself; fails if it stays open. */
+  const bodyOf = (response: Response) =>
+    Promise.race([
+      response.text(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('the stream stayed open')), 1000),
+      ),
+    ]);
+
+  it.each([AUDIENCE, HYPHA])(
+    '%s: subscriptions/listen is acknowledged, then completes',
+    async (url) => {
+      const { client, exchanges } = await connectRecording(url);
+      const subscription = await client.listen({ toolsListChanged: true });
+      const listen = exchanges.find(
+        (e) => e.method === 'subscriptions/listen',
+      )!;
+      const body = await bodyOf(listen.response);
+      expect(body).toContain('notifications/subscriptions/acknowledged');
+      expect(body).toContain('"resultType":"complete"');
+      expect(subscription.honoredFilter).toEqual({});
+      await client.close();
+    },
+  );
+
+  it('connecting opens no listen stream', async () => {
+    const { client, exchanges } = await connectRecording(AUDIENCE);
+    await client.listTools();
+    expect(exchanges.map((e) => e.method)).not.toContain(
+      'subscriptions/listen',
+    );
+    await client.close();
+  });
+
+  it('a tool call answers plain JSON, with no response mode warning', async () => {
+    const warn = vi.mocked(console.warn);
+    warn.mockClear();
+    const { client, exchanges, features } = await connectRecording(AUDIENCE);
+    await client.callTool({ name: 'hypha_list_spaces', arguments: {} });
+    const call = exchanges.find((e) => e.method === 'tools/call')!;
+    expect(call.response.headers.get('content-type')).toContain(
+      'application/json',
+    );
+    expect(features.listSpaces).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('responseMode');
+    await client.close();
+  });
+});
+
 describe('the write tool and the step-up (#2744)', () => {
   const WRITES = { MCP_WRITES_ENABLED: 'true' };
   const createSignal = vi.fn(async () => ({

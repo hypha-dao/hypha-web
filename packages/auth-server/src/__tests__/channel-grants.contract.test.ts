@@ -954,8 +954,7 @@ run('channel grants and channel MCP resources', () => {
           amsterdamId,
         ),
       ).rejects.toMatchObject({ code: 'unknown_space' });
-      // A request that does not say which channel the page showed (a page served before PR 4)
-      // changes only a Hypha choice: refused here, nothing checked or written.
+      // The page names the channel it showed: another one is not this row's, nothing is written.
       expect(
         await changeConnectedAppSpaces(
           s.pool,
@@ -963,10 +962,12 @@ run('channel grants and channel MCP resources', () => {
           app!.id,
           [1],
           checkWith(async () => true),
+          HYPHA_CHANNEL_ID,
         ),
       ).toBe('not_editable');
       expect(await readGrant(s.pool, h.PERSON, APP, amsterdamId)).toBe('all');
-      // Amsterdam's source has the Space: stored on Amsterdam, Hypha untouched.
+      // Amsterdam's source has the Space: stored on Amsterdam, Hypha untouched. A request that does
+      // not name the channel works on the row's own channel.
       const seen: { channelId: string; ids: readonly number[] }[] = [];
       expect(
         await changeConnectedAppSpaces(
@@ -978,7 +979,6 @@ run('channel grants and channel MCP resources', () => {
             seen.push({ channelId, ids });
             return true;
           }),
-          amsterdamId,
         ),
       ).toBe('ok');
       expect(seen).toEqual([{ channelId: amsterdamId, ids: [1] }]);
@@ -986,104 +986,183 @@ run('channel grants and channel MCP resources', () => {
       expect(
         await readGrant(s.pool, h.PERSON, APP, HYPHA_CHANNEL_ID),
       ).toBeNull();
-      // Another channel's Space is named by id only (its title is in that channel's data).
+      // A Space is named by id only (its title is in the channel's own data, read by the page).
       const [listed] = await listConnectedApps(s.pool, h.PERSON);
       expect(listed!.spaces).toEqual([{ id: 1, title: null, slug: null }]);
+      // #2981: the same app approved on Hypha is a second entry, on its own channel; Amsterdam's
+      // entry and choice stay.
+      expect((await connect(t.MCP_HYPHA)).token?.status).toBe(200);
+      const both = await listConnectedApps(s.pool, h.PERSON);
+      expect(both.map((a) => a.channelId).sort()).toEqual(
+        [amsterdamId, HYPHA_CHANNEL_ID].sort(),
+      );
+      const hypha = both.find((a) => a.channelId === HYPHA_CHANNEL_ID)!;
+      const amsterdam = both.find((a) => a.channelId === amsterdamId)!;
+      expect(hypha).toMatchObject({ spaces: 'all', channelName: 'Hypha' });
+      expect(amsterdam.spaces).toEqual([{ id: 1, title: null, slug: null }]);
+      expect(hypha.id).not.toBe(amsterdam.id);
+      // Approving on Amsterdam again is covered by its own consent: no page, nothing replaced.
+      const again = await start([AMS]);
+      expect('code' in again && again.code).toBeTruthy();
+      expect(await listConnectedApps(s.pool, h.PERSON)).toHaveLength(2);
+      // Approving on Amsterdam without spaces:read narrows only Amsterdam's scopes; the stored
+      // Amsterdam choice stays readable and editable, Hypha's scopes are unchanged.
+      await s.pool.query(`delete from as_oauth_consent where id = $1`, [
+        amsterdam.id,
+      ]);
+      expect((await connect(AMS, 'offline_access')).token?.status).toBe(200);
+      const after = await listConnectedApps(s.pool, h.PERSON);
+      const ams2 = after.find((a) => a.channelId === amsterdamId)!;
+      const hypha2 = after.find((a) => a.channelId === HYPHA_CHANNEL_ID)!;
+      expect(ams2.scopes).not.toContain('spaces:read');
+      expect(ams2).toMatchObject({ readsSpaces: true, spacesEditable: true });
+      expect(hypha2.scopes).toContain('spaces:read');
       expect(
         await changeConnectedAppSpaces(
           s.pool,
           h.PERSON,
-          app!.id,
+          ams2.id,
           'all',
           allowAll,
           amsterdamId,
         ),
       ).toBe('ok');
-      expect((await connect(t.MCP_HYPHA)).token?.status).toBe(200);
-      const [hypha] = await listConnectedApps(s.pool, h.PERSON);
-      expect(hypha).toMatchObject({
-        spacesEditable: true,
-        channelId: HYPHA_CHANNEL_ID,
-      });
-      // Approving on Amsterdam again replaces the consent's resources; the Hypha choice the
-      // person still holds stays on the page, editable.
-      expect((await connect(AMS)).token?.status).toBe(200);
-      const [again] = await listConnectedApps(s.pool, h.PERSON);
-      expect(again).toMatchObject({
-        spacesEditable: true,
-        channelId: HYPHA_CHANNEL_ID,
-      });
-      expect(
-        await changeConnectedAppSpaces(
-          s.pool,
-          h.PERSON,
-          again!.id,
-          'all',
-          allowAll,
-        ),
-      ).toBe('ok');
-      // Approving on Amsterdam without spaces:read replaces the consent's scopes too; the kept
-      // Hypha choice (from an approval that had it) is still shown and can still be changed.
-      // (Back on Hypha first, so the Amsterdam request is not covered by the stored consent.)
-      expect((await connect(t.MCP_HYPHA)).token?.status).toBe(200);
-      expect((await connect(AMS, 'offline_access')).token?.status).toBe(200);
-      const [noRead] = await listConnectedApps(s.pool, h.PERSON);
-      expect(noRead!.scopes).not.toContain('spaces:read');
-      expect(noRead).toMatchObject({
-        spaces: 'all',
-        spacesEditable: true,
-        readsSpaces: true,
-      });
-      expect(
-        await changeConnectedAppSpaces(
-          s.pool,
-          h.PERSON,
-          noRead!.id,
-          'all',
-          allowAll,
-        ),
-      ).toBe('ok');
-      // Then Hypha again without spaces:read: the stored Hypha choice stays readable and editable.
-      expect((await connect(t.MCP_HYPHA, 'offline_access')).token?.status).toBe(
-        200,
-      );
-      const [hyphaNoRead] = await listConnectedApps(s.pool, h.PERSON);
-      expect(hyphaNoRead!.scopes).not.toContain('spaces:read');
-      expect(hyphaNoRead).toMatchObject({
-        spacesEditable: true,
-        readsSpaces: true,
-      });
-      expect(
-        await changeConnectedAppSpaces(
-          s.pool,
-          h.PERSON,
-          hyphaNoRead!.id,
-          'all',
-          allowAll,
-        ),
-      ).toBe('ok');
-      // Last approval on Amsterdam, page showing the Hypha choice; the Hypha grant is revoked
-      // after the page loaded: the save names the channel it showed, writes nothing and asks to
-      // reload.
-      expect((await connect(AMS, 'offline_access')).token?.status).toBe(200);
-      const [shown] = await listConnectedApps(s.pool, h.PERSON);
-      expect(shown).toMatchObject({
-        spacesEditable: true,
-        channelId: HYPHA_CHANNEL_ID,
-      });
-      await revokeGrant(ctx, { channelSlug: 'hypha', clientId: APP });
-      expect(
-        await changeConnectedAppSpaces(
-          s.pool,
-          h.PERSON,
-          shown!.id,
-          [1],
-          allowAll,
-          shown!.channelId,
-        ),
-      ).toBe('not_editable');
-      // Amsterdam's own choice ("all", set above) is untouched.
       expect(await readGrant(s.pool, h.PERSON, APP, amsterdamId)).toBe('all');
+      expect(await readGrant(s.pool, h.PERSON, APP, HYPHA_CHANNEL_ID)).toBe(
+        'all',
+      );
+    });
+
+    it('#2981: disconnect in one channel ends the app there only; the last one is the full disconnect', async () => {
+      await createGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
+      const { disconnectConnectedApp, listConnectedApps } = await import(
+        '../connected-apps'
+      );
+      const amsterdamId = (
+        await q<{ id: string }>(
+          `select id from channels where slug = 'amsterdam'`,
+        )
+      )[0]!.id;
+      const onAms = await connect(AMS);
+      const onHypha = await connect(t.MCP_HYPHA, READ, [1]);
+      expect(onAms.token?.status).toBe(200);
+      expect(onHypha.token?.status).toBe(200);
+      // Each token row carries its channel (the consent reference).
+      const refs = await q<{ ref: string; n: string }>(
+        `select "referenceId" as ref, count(*)::text as n from as_oauth_refresh_token
+          where "clientId" = $1 group by 1 order by 1`,
+        [APP],
+      );
+      expect(refs.map((r) => r.ref).sort()).toEqual(
+        [amsterdamId, HYPHA_CHANNEL_ID].sort(),
+      );
+      const apps = await listConnectedApps(s.pool, h.PERSON);
+      const ams = apps.find((a) => a.channelId === amsterdamId)!;
+      expect(await disconnectConnectedApp(s.pool, h.OTHER_PERSON, ams.id)).toBe(
+        false,
+      );
+      expect(await disconnectConnectedApp(s.pool, h.PERSON, ams.id)).toBe(true);
+      // Amsterdam: refresh ends, the choice is gone, the app asks again there.
+      expect(
+        (await refresh(onAms.token!.body.refresh_token, [AMS])).status,
+      ).toBe(400);
+      expect(await readGrant(s.pool, h.PERSON, APP, amsterdamId)).toBeNull();
+      const askAgain = await start([AMS]);
+      expect('code' in askAgain ? askAgain.code : null).toBeNull();
+      // Hypha keeps working: its refresh, its choice, its entry.
+      const r = await refresh(onHypha.token!.body.refresh_token, [t.MCP_HYPHA]);
+      expect(r.status).toBe(200);
+      expect(await readGrant(s.pool, h.PERSON, APP, HYPHA_CHANNEL_ID)).toEqual([
+        1,
+      ]);
+      const left = await listConnectedApps(s.pool, h.PERSON);
+      expect(left.map((a) => a.channelId)).toEqual([HYPHA_CHANNEL_ID]);
+      // The channel's own permission for the app is untouched.
+      expect(await grantOf('amsterdam')).toMatchObject({ status: 'active' });
+      // Disconnecting the last channel is the full disconnect: nothing of the pair is left.
+      expect(await disconnectConnectedApp(s.pool, h.PERSON, left[0]!.id)).toBe(
+        true,
+      );
+      expect((await refresh(r.body.refresh_token, [t.MCP_HYPHA])).status).toBe(
+        400,
+      );
+      for (const table of [
+        'as_oauth_consent',
+        'as_oauth_refresh_token',
+        'as_oauth_access_token',
+        'as_client_grant',
+      ])
+        expect(
+          await q(
+            `select 1 from ${table} where "userId" = $1 and "clientId" = $2`,
+            [h.PERSON, APP],
+          ),
+        ).toEqual([]);
+      expect(await grantOf('hypha')).toMatchObject({ status: 'active' });
+    });
+
+    it('#2981: a token issued while its channel is disconnected is refused, the other channel is not', async () => {
+      await createGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
+      const {
+        confirmStillConnected,
+        disconnectConnectedApp,
+        listConnectedApps,
+      } = await import('../connected-apps');
+      const amsterdamId = (
+        await q<{ id: string }>(
+          `select id from channels where slug = 'amsterdam'`,
+        )
+      )[0]!.id;
+      expect((await connect(AMS)).token?.status).toBe(200);
+      expect((await connect(t.MCP_HYPHA)).token?.status).toBe(200);
+      const ams = (await listConnectedApps(s.pool, h.PERSON)).find(
+        (a) => a.channelId === amsterdamId,
+      )!;
+      // The disconnect holds the pair's consent rows; a token check on Amsterdam waits for it,
+      // then finds no consent there and is refused; one on Hypha is not.
+      const holder = await s.pool.connect();
+      try {
+        await holder.query('begin');
+        await holder.query(
+          `select 1 from as_oauth_consent where "userId" = $1 and "clientId" = $2 for update`,
+          [h.PERSON, APP],
+        );
+        const check = confirmStillConnected(s.pool, h.PERSON, APP, amsterdamId);
+        await lockWaiter('transactionid');
+        await holder.query(`delete from as_oauth_consent where id = $1`, [
+          ams.id,
+        ]);
+        await holder.query('commit');
+        expect(await check).toBe(false);
+      } finally {
+        holder.release();
+      }
+      expect(
+        await q(
+          `select 1 from as_oauth_refresh_token where "clientId" = $1 and "referenceId" = $2`,
+          [APP, amsterdamId],
+        ),
+      ).toEqual([]);
+      expect(
+        await confirmStillConnected(s.pool, h.PERSON, APP, HYPHA_CHANNEL_ID),
+      ).toBe(true);
+      // A check that runs first lets the token out; the disconnect then removes it.
+      expect((await connect(AMS)).token?.status).toBe(200);
+      expect(
+        await confirmStillConnected(s.pool, h.PERSON, APP, amsterdamId),
+      ).toBe(true);
+      const ams2 = (await listConnectedApps(s.pool, h.PERSON)).find(
+        (a) => a.channelId === amsterdamId,
+      )!;
+      expect(await disconnectConnectedApp(s.pool, h.PERSON, ams2.id)).toBe(
+        true,
+      );
+      expect(
+        await q(
+          `select 1 from as_oauth_refresh_token where "clientId" = $1 and "referenceId" = $2`,
+          [APP, amsterdamId],
+        ),
+      ).toEqual([]);
     });
 
     it("an explicit Space list on another channel is stored when that channel's source has the Spaces (PR 4)", async () => {
