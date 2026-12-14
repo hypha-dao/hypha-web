@@ -25,9 +25,9 @@ export default function VotersOverlay() {
   });
 
   const proposalShell = getDhoPathAgreements(lang as Locale, id as string);
-  const backToProposal = `${proposalShell}/proposal/${
-    document?.slug ?? documentSlug
-  }`;
+  const backToProposal = `${proposalShell}/proposal/${encodeURIComponent(
+    document?.slug ?? documentSlug,
+  )}`;
 
   return (
     <ProposalOverlayShell>
