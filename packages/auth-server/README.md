@@ -119,7 +119,9 @@ The core package's database tests use their own variables, each for its own thro
 
 ## Consent, disconnect and secrets
 
-- **Consent is remembered** per client and scope until the person disconnects the app. It is asked again only when a request needs a scope that was not approved yet. `skip_consent` cannot be set.
+- **Consent is remembered** per client, channel and scope until the person disconnects the app. The library keeps one consent row per reference, and the reference is the channel of the request's resources (`channelOfResources`, the token check's rule), for every channel alike; the code and every token issued under that consent carry it. It is asked again only when a request needs a scope or a channel that was not approved yet. `skip_consent` cannot be set.
+- **Disconnect is per channel:** on the connected-apps page (one tab per channel, hidden while there is one) Disconnect deletes the app's consent, tokens and Space choice on that channel only; its other channels keep working. Disconnecting its last channel removes everything of the pair. The channel's own grant for the app (`channel_client_grants`) is never changed by a person.
+- **An app stays on its channel:** an app's own channel (`client_profiles.channel_id`) is set when it is registered and no tool changes it. Consent, tokens and Space choices are kept per channel, and a token's channel is worked out from its resources and that setting. To move an app, register a new one on the other channel; people approve it there.
 - **After a disconnect** the refresh token stops working at once, but an access token already issued stays valid for up to its 10 minute lifetime. The allowlist (`AUTH_SERVER_ALLOWED_PERSON_IDS`) is checked on every request.
 - **`AUTH_SERVER_SECRET`** also encrypts the stored signing key. Rotating it means clearing the `as_jwks` table, after which everyone signs in again.
 - **Client address:** the per-address registration budget uses only Vercel's `x-vercel-forwarded-for` header, and only when `VERCEL` is set. Anywhere else every request counts as one address.
@@ -184,6 +186,11 @@ first entry to rotate). A database that is not on this computer needs `--yes` fo
 as AES-256-GCM ciphertext in `control_plane_secrets` (the row id and key id are bound into the authenticated data)
 and `channel_sources.secret_ref` only holds `enc:<id>`. Every ops read of a secret writes a `secret.read` audit row
 before the value is returned. A new client secret is printed once to the terminal and never logged or audited.
+
+**A source's database role** must own the app tables of that database, or bypass row-level security. The
+`people` table has row-level security with policies for the app's signed-in role only, and every request looks the
+person up in it by `sub` and adds their row at their first authorized request; under any other role the lookup finds no one and the insert is
+refused, so every request on that channel fails.
 
 **Workflow rules** (which status may follow which, the slug fixed after `pending`, no way back to `pending`, the Hypha
 channel refused for suspend/revoke/rename) live in the commands, with tests; the database holds only data rules.
