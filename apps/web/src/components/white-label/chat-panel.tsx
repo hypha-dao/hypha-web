@@ -12,6 +12,8 @@ import {
   type ChatRoutes,
 } from '@hypha-platform/epics';
 import { routing } from '@hypha-platform/i18n';
+import { HookRegistryProvider } from '@hypha-platform/core/hook-registry';
+import type { UseSendNotificationsReturn } from '@hypha-platform/core/client';
 
 import { useMembers } from '@web/hooks/use-members';
 import { classifyLink } from '@web/lib/white-label/link';
@@ -35,6 +37,20 @@ export const WHITE_LABEL_CHAT_CAPABILITIES: Partial<ChatPanelCapabilities> = {
   calls: false,
   notificationSettings: false,
 };
+
+const SENDS_NOTHING: UseSendNotificationsReturn = {
+  notifyCallStarted: async () => {},
+};
+
+/**
+ * The panel reads its notification sender from the hook registry, which the
+ * main app gets from its notifications subscriber. A host mounts no
+ * notifications, and the one thing the panel sends (a call started) cannot
+ * happen without calls, so the host's sender sends nothing.
+ */
+export function useHostSendNotifications(): UseSendNotificationsReturn {
+  return SENDS_NOTHING;
+}
 
 /** The panel's location on a host: always this Space. */
 export function whiteLabelChatLocation(
@@ -139,26 +155,32 @@ export function WhiteLabelChatPanel({
   );
 
   return (
-    <ChatSidePanel
-      open={open}
-      onOpenChange={(next) =>
-        next ? openHumanChatPanel() : closeHumanChatPanel()
-      }
-      width={PANEL_WIDTH}
-      // The host page scrolls the window, not a column of its own.
-      className="h-auto min-h-0"
-      panel={
-        hasOpened || open ? (
-          <HumanRightPanel
-            useMembers={useMembers}
-            location={location}
-            routes={routes}
-            capabilities={WHITE_LABEL_CHAT_CAPABILITIES}
-          />
-        ) : null
-      }
-    >
-      {children}
-    </ChatSidePanel>
+    <HookRegistryProvider useSendNotifications={useHostSendNotifications}>
+      <ChatSidePanel
+        open={open}
+        onOpenChange={(next) =>
+          next ? openHumanChatPanel() : closeHumanChatPanel()
+        }
+        width={PANEL_WIDTH}
+        // The host page scrolls the window, not a column of its own.
+        className="h-auto min-h-0"
+        panel={
+          hasOpened || open ? (
+            <HumanRightPanel
+              useMembers={useMembers}
+              location={location}
+              routes={routes}
+              capabilities={WHITE_LABEL_CHAT_CAPABILITIES}
+            />
+          ) : null
+        }
+      >
+        {/* The page beside the panel takes the room the panel leaves (the
+            wrapper is a row): without this it shrinks to its content. */}
+        <div data-wl-chat-page className="flex min-w-0 flex-1 flex-col">
+          {children}
+        </div>
+      </ChatSidePanel>
+    </HookRegistryProvider>
   );
 }
