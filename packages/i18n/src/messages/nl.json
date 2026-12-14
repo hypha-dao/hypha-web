@@ -6543,6 +6543,14 @@
       "disconnectTitle": "{name} loskoppelen?",
       "confirmDisconnect": "De app kan je Hypha-account dan niet meer gebruiken. Toegang die hij al heeft, eindigt binnen 10 minuten. Om hem weer te gebruiken, verbind je hem opnieuw vanuit de app.",
       "disconnected": "{name} is losgekoppeld.",
+      "substrates": "Substraten",
+      "disconnectFromTitle": "{name} loskoppelen van {substrate}?",
+      "confirmDisconnectSubstrate": "Ze kan je Hypha-account op {substrate} niet meer gebruiken en vraagt daar opnieuw om je toestemming als je haar weer koppelt. Op je andere substraten blijft ze gekoppeld. Toegang die ze al heeft op {substrate} eindigt binnen 10 minuten.",
+      "disconnectedFrom": "{name} is losgekoppeld van {substrate}.",
+      "spacesNamesUnread": "De namen van de spaces konden nu niet worden geladen.",
+      "spaceNumber": "Space #{id}",
+      "spacesGone": "Niet meer een van jouw spaces: {count}.",
+      "spacesGoneDetail": "{count, plural, one {{name} kan daar niet namens jou handelen, maar kan nog wel lezen wat jij kunt zien zonder lid te zijn. Sla bij ‘Spaces wijzigen’ een keuze van specifieke spaces op om hem te verwijderen, of koppel los.} other {{name} kan daar niet namens jou handelen, maar kan nog wel lezen wat jij kunt zien zonder lid te zijn. Sla bij ‘Spaces wijzigen’ een keuze van specifieke spaces op om ze te verwijderen, of koppel los.}}",
       "failed": "Er ging iets mis en er is niets gewijzigd. Probeer het opnieuw."
     },
     "consent": {

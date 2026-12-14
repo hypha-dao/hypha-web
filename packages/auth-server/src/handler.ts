@@ -19,7 +19,11 @@ import {
   HYPHA_CHANNEL_ID,
   ensureDefaultClientProfile,
 } from './client-profiles';
-import { ensureOwnChannelGrant, grantForRequest } from './channel-grants';
+import {
+  channelOfResources,
+  ensureOwnChannelGrant,
+  grantForRequest,
+} from './channel-grants';
 import { logOnboardingStep, onboardingStepOf } from './onboarding-log';
 import { createHash } from 'node:crypto';
 import { verifyOAuthQueryParams } from '@better-auth/oauth-provider';
@@ -237,6 +241,26 @@ export function tokenSubjectAndClient(
 }
 
 /**
+ * The audience of a JWT access token this server just issued (read, not verified, as above): the
+ * resources it was issued for. Empty for anything else.
+ */
+export function tokenAudience(accessToken: unknown): string[] {
+  if (typeof accessToken !== 'string') return [];
+  const part = accessToken.split('.')[1];
+  if (!part) return [];
+  try {
+    const payload = JSON.parse(
+      Buffer.from(part, 'base64url').toString('utf8'),
+    ) as Record<string, unknown>;
+    const aud = payload.aud;
+    const list = Array.isArray(aud) ? aud : [aud];
+    return list.filter((v): v is string => typeof v === 'string' && !!v);
+  } catch {
+    return [];
+  }
+}
+
+/**
  * An opaque access token (issued when the request names no resource) is stored by the library
  * as its SHA-256 hash, base64url without padding (the library's default `storeTokens: 'hashed'`,
  * which this server does not change); its row names the person and the client.
@@ -244,18 +268,29 @@ export function tokenSubjectAndClient(
 async function opaqueTokenPair(
   server: AuthServer,
   accessToken: unknown,
-): Promise<{ personId: string; clientId: string } | null> {
+): Promise<{
+  personId: string;
+  clientId: string;
+  channelId: string | null;
+} | null> {
   if (typeof accessToken !== 'string' || !accessToken) return null;
   const stored = createHash('sha256').update(accessToken).digest('base64url');
   const { rows } = await server.pool.query<{
     userId: string | null;
     clientId: string;
+    referenceId: string | null;
   }>(
-    'select "userId", "clientId" from as_oauth_access_token where token = $1 limit 1',
+    'select "userId", "clientId", "referenceId" from as_oauth_access_token where token = $1 limit 1',
     [stored],
   );
   const row = rows[0];
-  return row?.userId ? { personId: row.userId, clientId: row.clientId } : null;
+  return row?.userId
+    ? {
+        personId: row.userId,
+        clientId: row.clientId,
+        channelId: row.referenceId || null,
+      }
+    : null;
 }
 
 const tokenRefused = () =>
@@ -275,10 +310,12 @@ const tokenRefused = () =>
   );
 
 /**
- * A token is handed out only while the person still has the app connected (see
- * `confirmStillConnected`): a disconnect that lands while the library issues a token leaves no
- * usable token behind. Fails closed: a token whose person and app cannot be read is refused, and
- * a failed check throws (500, nothing handed out).
+ * A token is handed out only while the person still has the app connected on the token's channel
+ * (see `confirmStillConnected`): a disconnect that lands while the library issues a token leaves
+ * no usable token behind. The channel of a JWT is the one its audience names (`channelOfResources`,
+ * the rule the consent reference was chosen by); an opaque token's row carries its reference. Fails
+ * closed: a token whose person, app or channel cannot be read is refused, and a failed check
+ * throws (500, nothing handed out).
  */
 async function refuseTokenOfDisconnectedApp(
   server: AuthServer,
@@ -286,14 +323,26 @@ async function refuseTokenOfDisconnectedApp(
 ): Promise<Response> {
   if (response.status !== 200) return response;
   const body = (await response.clone().json()) as Record<string, unknown>;
-  const pair =
-    tokenSubjectAndClient(body.access_token) ??
-    (await opaqueTokenPair(server, body.access_token));
-  if (!pair) return tokenRefused();
+  const jwtPair = tokenSubjectAndClient(body.access_token);
+  let pair: { personId: string; clientId: string; channelId: string | null };
+  if (jwtPair) {
+    const channel = await channelOfResources(
+      server.pool,
+      jwtPair.clientId,
+      tokenAudience(body.access_token),
+    );
+    pair = { ...jwtPair, channelId: channel.ok ? channel.channelId : null };
+  } else {
+    const opaque = await opaqueTokenPair(server, body.access_token);
+    if (!opaque) return tokenRefused();
+    pair = opaque;
+  }
+  if (!pair.channelId) return tokenRefused();
   return (await confirmStillConnected(
     server.pool,
     pair.personId,
     pair.clientId,
+    pair.channelId,
   ))
     ? response
     : tokenRefused();
@@ -580,10 +629,11 @@ async function handleConsent(
       // The code in this response is never delivered and the previous grant stays in force. The
       // library has already stored the consent, which would let the next authorization skip the
       // picker and use that previous grant: drop it (best effort) so the person is asked again.
+      // Only this channel's consent: the app's other channels keep theirs (#2981).
       await server.pool
         .query(
-          'delete from as_oauth_consent where "userId" = $1 and "clientId" = $2',
-          [pending.personId, pending.clientId],
+          'delete from as_oauth_consent where "userId" = $1 and "clientId" = $2 and "referenceId" = $3',
+          [pending.personId, pending.clientId, pending.channelId],
         )
         .catch(() => undefined);
       return refuse(500, 'server_error');
