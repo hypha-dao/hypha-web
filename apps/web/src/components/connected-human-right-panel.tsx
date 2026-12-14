@@ -1,10 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from 'next/navigation';
 import {
   HumanChatPanelErrorBoundary,
   HumanRightPanel,
+  mainAppChatLocation,
+  mainAppChatRoutes,
   useHumanChatPanel,
   useIsNetworkContext,
   useIsSpaceContext,
@@ -33,6 +40,32 @@ function isHumanChatDeepLink(
   return Boolean(searchParams.get('signal')?.trim());
 }
 
+/**
+ * The chat panel's location and links on a main-app page, read from the
+ * address. Pathname wins; a stale `params.id` from an earlier Space route
+ * is used only on a real Space address.
+ */
+function useMainAppChatPanelInputs() {
+  const pathname = usePathname() ?? '';
+  const params = useParams<{ id?: string }>();
+  const paramId = typeof params?.id === 'string' ? params.id : null;
+  const router = useRouter();
+  const location = useMemo(
+    () => mainAppChatLocation({ pathname, paramId }),
+    [pathname, paramId],
+  );
+  const routes = useMemo(
+    () =>
+      mainAppChatRoutes({
+        pathname,
+        locale: location.locale,
+        navigate: (href) => router.push(href),
+      }),
+    [pathname, location.locale, router],
+  );
+  return { location, routes };
+}
+
 export function ConnectedHumanRightPanel() {
   const { open: sidebarOpen, openMobile } = useSidebar();
   const { open: contextOpen } = useHumanChatPanel();
@@ -41,6 +74,7 @@ export function ConnectedHumanRightPanel() {
   const searchParams = useSearchParams();
   const hasChatDeepLink = isHumanChatDeepLink(searchParams);
   const [hasOpened, setHasOpened] = useState(false);
+  const { location, routes } = useMainAppChatPanelInputs();
   const panelOpen = sidebarOpen || openMobile || contextOpen;
 
   useEffect(() => {
@@ -60,7 +94,11 @@ export function ConnectedHumanRightPanel() {
   return (
     <CallQualityBoundary>
       <HumanChatPanelErrorBoundary>
-        <HumanRightPanel useMembers={useMembers} />
+        <HumanRightPanel
+          useMembers={useMembers}
+          location={location}
+          routes={routes}
+        />
       </HumanChatPanelErrorBoundary>
     </CallQualityBoundary>
   );
