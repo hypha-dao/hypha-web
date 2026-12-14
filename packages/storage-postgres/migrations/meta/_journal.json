@@ -848,6 +848,20 @@
       "when": 1797070000000,
       "tag": "0120_space_quest_draft_chat_room",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1797070000001,
+      "tag": "0121_space_quest_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797070000002,
+      "tag": "0122_as_consent_channel_reference",
+      "breakpoints": true
     }
   ]
 }

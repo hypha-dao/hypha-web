@@ -118,6 +118,7 @@ function questFixture(): QuestRecord {
     ],
     deliverables: [],
     updates: [],
+    tasks: [],
     latestUpdateLine: null,
     latestUpdateAt: '2026-11-01T00:00:00.000Z',
     createdAt: '2026-11-01T00:00:00.000Z',
@@ -158,6 +159,7 @@ vi.mock('next/link', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next-intl', () => ({

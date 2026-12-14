@@ -45,6 +45,11 @@ describe('quest detail links', () => {
       ['/en/dho/space-one/quests', '/en/quests'],
       ['/en/dho/space-one/quests/q1', '/en/quests/q1'],
       ['/en/dho/space-one/quests/q1/updates', '/en/quests/q1/updates'],
+      ['/en/dho/space-one/quests/q1/tasks', '/en/quests/q1/tasks'],
+      [
+        '/en/dho/space-one/quests/q1/tasks/write-brief',
+        '/en/quests/q1/tasks/write-brief',
+      ],
       ['/pt/quests/q1', '/pt/quests/q1'],
       ['/en/quests/q1/updates?a=1', '/en/quests/q1/updates?a=1'],
     ] as const) {
@@ -400,6 +405,7 @@ describe('quest detail pages: what they serve', () => {
 
   it('Updates; Settings only when served; the retired tabs are the 404', () => {
     expect(servedQuestTab('updates')).toBe('updates');
+    expect(servedQuestTab('tasks')).toBe('tasks');
     expect(servedQuestTab('settings')).toBeNull();
     expect(servedQuestTab('settings', false)).toBeNull();
     expect(servedQuestTab('settings', true)).toBe('settings');
@@ -416,9 +422,14 @@ describe('quest detail pages: what they serve', () => {
     expect(questDetailHrefs(sectionHref, 'q 1')).toEqual({
       list: '/en/quests',
       quest: '/en/quests/q%201',
+      tasks: '/en/quests/q%201/tasks',
     });
     expect(
       questDetailHrefs(sectionHref, 'q1', { detailView: 'full-app' }),
-    ).toEqual({ list: '/en/quests', quest: '/en/quests' });
+    ).toEqual({
+      list: '/en/quests',
+      quest: '/en/quests',
+      tasks: '/en/quests/q1/tasks',
+    });
   });
 });

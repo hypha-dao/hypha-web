@@ -39,13 +39,15 @@ const IBAN_ALPHA2_TO_ALPHA3: Record<string, string> = {
 };
 
 import {
+  bridgeCreateCustomer,
   bridgeCreateExternalAccount,
-  bridgeCreateKycLink,
   bridgeCreateLiquidationAddress,
+  bridgeCreateTosLink,
   bridgeCreateTransfer,
   bridgeCreateVirtualAccount,
+  bridgeFindCustomerByEmail,
+  type BridgeCreateCustomerRequest,
   type BridgeCreateExternalAccountRequest,
-  type BridgeCreateKycLinkRequest,
   type BridgeCreateLiquidationAddressRequest,
   type BridgeCreateTransferRequest,
 } from '../../../../common/server/bridge-client';
@@ -57,8 +59,8 @@ import {
 import { BRIDGE_DEFAULT_DESTINATION_CURRENCY } from '../../../bridge-destination-currencies';
 import type {
   BankKycProvider,
-  CreateKycLinkInput,
-  CreateKycLinkResult,
+  CreateCustomerInput,
+  CreateCustomerResult,
   CreateLiquidationAddressInput,
   CreateLiquidationAddressResult,
   CreateTransferInput,
@@ -69,21 +71,51 @@ import type {
   RegisterExternalAccountResult,
 } from '../types';
 import { resolveBridgeKycEndorsements } from './endorsements';
-import { mapBridgeKycLinkUrls } from './kyc-link-urls';
 
-function toBridgeCreateKycLinkBody(
-  input: CreateKycLinkInput,
-): BridgeCreateKycLinkRequest {
-  const body: BridgeCreateKycLinkRequest = {
-    full_name: input.legalName,
-    email: input.contactEmail,
+// Latin-1 letters only: Bridge requires transliterated_first_name / transliterated_last_name for
+// any other script, so such names are left to Bridge's hosted form instead.
+const NAME_PART =
+  /^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF][A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF'.-]*$/;
+
+/**
+ * An individual's name is sent only when the legal name is exactly two plain words (first, last).
+ * Anything else (three words, initials, a single word) could be split wrongly, so Bridge's own form
+ * collects it instead.
+ */
+export function splitIndividualName(
+  legalName: string,
+): { first_name: string; last_name: string } | null {
+  const parts = legalName.trim().split(/\s+/);
+  if (parts.length !== 2) {
+    return null;
+  }
+  const [first, last] = parts as [string, string];
+  const letters = (value: string) => value.replace(/[^\p{L}]/gu, '').length;
+  if (
+    !NAME_PART.test(first) ||
+    !NAME_PART.test(last) ||
+    letters(first) < 2 ||
+    letters(last) < 2
+  ) {
+    return null;
+  }
+  return { first_name: first, last_name: last };
+}
+
+function toBridgeCreateCustomerBody(
+  input: CreateCustomerInput,
+): BridgeCreateCustomerRequest {
+  const body: BridgeCreateCustomerRequest = {
     type: input.entityType,
+    signed_agreement_id: input.signedAgreementId,
+    email: input.contactEmail,
+    endorsements: resolveBridgeKycEndorsements(input.endorsements),
   };
 
-  body.endorsements = resolveBridgeKycEndorsements(input.endorsements);
-
-  if (input.redirectUri) {
-    body.redirect_uri = input.redirectUri;
+  if (input.entityType === 'business') {
+    body.business_legal_name = input.legalName;
+  } else {
+    Object.assign(body, splitIndividualName(input.legalName) ?? {});
   }
 
   return body;
@@ -206,23 +238,38 @@ function toBridgeExternalAccountBody(
 export function createBridgeKycProvider(): BankKycProvider {
   return {
     provider: 'bridge',
-    async createKycLink(
-      input: CreateKycLinkInput,
-    ): Promise<CreateKycLinkResult> {
-      const body = toBridgeCreateKycLinkBody(input);
-      const response = await bridgeCreateKycLink(body, input.idempotencyKey);
+    async createTosLink({ redirectUri }) {
+      return bridgeCreateTosLink({ redirectUri });
+    },
+    async createCustomer(
+      input: CreateCustomerInput,
+    ): Promise<CreateCustomerResult> {
+      const result = await bridgeCreateCustomer(
+        toBridgeCreateCustomerBody(input),
+        input.idempotencyKey,
+      );
 
-      const { kycLink, tosLink } = mapBridgeKycLinkUrls(response);
+      if (result.kind === 'invalid_agreement') {
+        return { kind: 'invalid_agreement' };
+      }
 
-      return {
-        providerCustomerId: response.customer_id ?? null,
-        providerKycLinkId: response.id,
-        kycStatus: response.kyc_status,
-        isApproved: response.kyc_status === 'approved',
-        tosStatus: response.tos_status ?? null,
-        kycLink,
-        tosLink,
-      };
+      if (result.kind === 'created') {
+        return { kind: 'created', providerCustomerId: result.customer.id };
+      }
+
+      // The email already belongs to a Bridge customer. Ownership of the email is already proven
+      // (the contact clicked the confirmation link), so link that customer instead of failing.
+      // The lookup may match the email exactly as stored, so retry lowercased if needed.
+      const email = input.contactEmail.trim();
+      const lowered = email.toLowerCase();
+      const existing =
+        (await bridgeFindCustomerByEmail(email)) ??
+        (lowered !== email ? await bridgeFindCustomerByEmail(lowered) : null);
+      // A space (business) must never be tied to a person's individual customer, or the reverse.
+      if (!existing || existing.type !== input.entityType) {
+        return { kind: 'email_in_use' };
+      }
+      return { kind: 'linked_existing', providerCustomerId: existing.id };
     },
     async provisionVirtualAccount(
       input: ProvisionVirtualAccountInput,

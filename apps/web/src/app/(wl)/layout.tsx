@@ -12,7 +12,6 @@ import { Html, ThemeProvider } from '@hypha-platform/ui/server';
 import { TooltipProvider } from '@hypha-platform/ui';
 import {
   ActionCapabilitiesProvider,
-  GlobalCallDockProvider,
   MemberPresenceProvider,
   PanelProviders,
   SpacesRailProvider,
@@ -31,6 +30,7 @@ import {
 import { WhiteLabelAuthProvider } from '@web/components/white-label/auth-seam';
 import { WhiteLabelTabLandingGuard } from '@web/components/white-label/tab-landing-guard';
 import { getSpaceTabs } from './_lib/tabs';
+import { isWhiteLabelChatOn } from './_lib/chat';
 import {
   WL_AUTH_HEADER,
   WL_CLIENT_HEADER,
@@ -115,9 +115,10 @@ export default async function WhiteLabelRootLayout({
 
   // The landing guard lives here, above the white-label not-found boundary: a
   // landing tab whose page answers 404 (energy, pipeline) must not unmount it.
-  const [coherenceEnabled, memoryEnabled] = await Promise.all([
+  const [coherenceEnabled, memoryEnabled, chatOn] = await Promise.all([
     getEnableCoherence(),
     getEnableSpaceMemory(),
+    isWhiteLabelChatOn(spaceSlug),
   ]);
 
   let locale = 'en';
@@ -189,24 +190,27 @@ export default async function WhiteLabelRootLayout({
                       questHelper: isQuestHelperOn(),
                     }}
                   >
-                    {/* Context providers the shared sections read. Matrix, chat
-                      panels, notifications and the call dock UI are not mounted. */}
-                    <ConditionalMatrixProvider enabled={false}>
+                    {/* Context providers the shared sections read. The Matrix
+                      engine runs on a host with login whose Space shows
+                      Messages (the panel mounts in the Space layout);
+                      notifications are not mounted. Hosts have no calls, so
+                      the call dock is not mounted either: readers get its idle
+                      state. It comes back with the dock UI when hosts get
+                      calls. */}
+                    <ConditionalMatrixProvider enabled={chatOn}>
                       <MemberPresenceProvider>
                         <PanelProviders>
                           <SpacesRailProvider>
-                            <GlobalCallDockProvider>
-                              <WhiteLabelLinkGuard>
-                                <WhiteLabelTabLandingGuard
-                                  spaceSlug={spaceSlug}
-                                  coherenceEnabled={coherenceEnabled}
-                                  memoryEnabled={memoryEnabled}
-                                />
-                                <div className="w-full min-h-screen bg-page-background">
-                                  {children}
-                                </div>
-                              </WhiteLabelLinkGuard>
-                            </GlobalCallDockProvider>
+                            <WhiteLabelLinkGuard>
+                              <WhiteLabelTabLandingGuard
+                                spaceSlug={spaceSlug}
+                                coherenceEnabled={coherenceEnabled}
+                                memoryEnabled={memoryEnabled}
+                              />
+                              <div className="w-full min-h-screen bg-page-background">
+                                {children}
+                              </div>
+                            </WhiteLabelLinkGuard>
                           </SpacesRailProvider>
                         </PanelProviders>
                       </MemberPresenceProvider>

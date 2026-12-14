@@ -90,6 +90,10 @@ const withNextIntl = createNextIntlPlugin('../../packages/i18n/src/request.ts');
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_DISABLE_IMAGE_OPTIMIZATION: disableImageOptimization,
+    // The deployment's environment name for the browser (`browserEnvironment`
+    // in core), so a page on a mapped host resolves the same Matrix records.
+    NEXT_PUBLIC_VERCEL_ENV:
+      process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.VERCEL_ENV || '',
   },
   // Load matrix-js-sdk from node_modules on the server so it is not duplicated
   // across server chunks (pairs with webpack resolve.alias below). See

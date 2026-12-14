@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { betterAuth } from 'better-auth';
 import {
   APIError,
@@ -44,6 +45,7 @@ import { CLIENT_NAME_CLAIM, clientNameClaim } from './client-name';
 import { CALLER_CLAIM, type CallerKind } from './caller';
 import { ensureDefaultClientProfile } from './client-profiles';
 import {
+  channelOfResources,
   checkTokenGrant,
   ensureOwnChannelGrant,
   healOwnChannelGrant,
@@ -103,6 +105,59 @@ export function isInitialAuthorizeRequest(
   if (!path.endsWith('/oauth2/authorize')) return false;
   const sig = (params as Record<string, unknown> | undefined)?.sig;
   return sig === undefined || sig === null || sig === '';
+}
+
+/** The client and resources of the authorization a request works on (see `readRequestTarget`). */
+export type RequestTarget = { clientId: string; resources: string[] };
+
+/**
+ * The authorization a request to the library works on, read from the request itself: the query of
+ * an authorize request (its body for a POST), or the signed `oauth_query` a consent, continue or
+ * sign-in request carries (the library reads the authorization from the same field and refuses
+ * one whose signature fails). Null for any other request. Never throws.
+ */
+export async function readRequestTarget(
+  request: Request,
+): Promise<RequestTarget | null> {
+  let url: URL;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return null;
+  }
+  const fromQuery = (query: URLSearchParams): RequestTarget | null => {
+    const clientId = query.get('client_id');
+    return clientId
+      ? { clientId, resources: resourceParams(query.getAll('resource')) }
+      : null;
+  };
+  const authorize = url.pathname.endsWith('/oauth2/authorize');
+  if (request.method === 'GET')
+    return authorize ? fromQuery(url.searchParams) : null;
+  if (request.method !== 'POST') return null;
+  let text: string;
+  try {
+    text = await request.clone().text();
+  } catch {
+    return null;
+  }
+  const type = request.headers.get('content-type') ?? '';
+  if (type.includes('application/x-www-form-urlencoded'))
+    return authorize ? fromQuery(new URLSearchParams(text)) : null;
+  try {
+    const body: unknown = JSON.parse(text);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+    const record = body as Record<string, unknown>;
+    if (typeof record.oauth_query === 'string')
+      return fromQuery(new URLSearchParams(record.oauth_query));
+    if (!authorize) return null;
+    const clientId = record.client_id;
+    return typeof clientId === 'string' && clientId
+      ? { clientId, resources: resourceParams(record.resource) }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -180,6 +235,13 @@ export function namesSeveralMcpResources(value: unknown): boolean {
   );
 }
 
+/** Refusal of an authorization whose channel cannot be told (#2981): no consent can be kept for it. */
+const NO_CHANNEL = {
+  error: 'invalid_target',
+  error_description:
+    'The requested resources do not name one channel this app can use.',
+} as const;
+
 /** Refusal of a token by the channel grant check: the app reconnects, or is not allowed there. */
 const NOT_GRANTED = {
   error: 'invalid_grant',
@@ -254,6 +316,10 @@ export function createAuthServer(
 
   const gate = (personId: string | null | undefined) =>
     isPersonAllowed(config, personId);
+
+  // #2981: the authorization each request to the library works on, so the consent reference (the
+  // channel) can be resolved where the library asks for it without being handed the request.
+  const requestTarget = new AsyncLocalStorage<RequestTarget | null>();
 
   const origin = mcpOrigin(config.resources);
   // A metadata-document client gets its default profile and the grant on its own channel when the
@@ -363,6 +429,31 @@ export function createAuthServer(
       oauthProvider({
         loginPage: AUTH_SERVER_LOGIN_PATH,
         consentPage: AUTH_SERVER_CONSENT_PATH,
+        // #2981: consent is kept per channel. The library stores one consent row per reference and
+        // copies the reference to the code and to every token issued under it; the reference is the
+        // channel id of the request's resources (`channelOfResources`, the token check's rule), for
+        // every channel alike. The connected-apps page shows one entry per row, and a disconnect in
+        // one channel deletes that row and its tokens only. No page is added after sign-in: the
+        // library requires `page` and `shouldRedirect` with this option, and `shouldRedirect` is
+        // always false. Fails closed: a request whose channel cannot be told gets no consent.
+        postLogin: {
+          page: AUTH_SERVER_CONSENT_PATH,
+          shouldRedirect: () => false,
+          consentReferenceId: async () => {
+            const target = requestTarget.getStore();
+            if (!target) throw new APIError('BAD_REQUEST', NO_CHANNEL);
+            const channel = await channelOfResources(
+              pool,
+              target.clientId,
+              target.resources,
+            );
+            if (!channel.ok) {
+              redactingLog('warn', `consent refused: ${channel.reason}`);
+              throw new APIError('BAD_REQUEST', NO_CHANNEL);
+            }
+            return channel.channelId;
+          },
+        },
         scopes: [...AUTH_SERVER_SCOPES],
         clientRegistrationDefaultScopes: ['spaces:read'],
         // The ceiling for clients the library registers itself; each kind is narrowed to its own
@@ -660,6 +751,14 @@ export function createAuthServer(
       },
     ],
   });
+
+  // Every request reaches the library with the authorization it works on (`readRequestTarget`),
+  // for the consent reference above. Requests that name none run with none.
+  const libraryHandler = auth.handler;
+  auth.handler = async (request: Request) =>
+    requestTarget.run(await readRequestTarget(request), () =>
+      libraryHandler(request),
+    );
 
   return {
     auth,

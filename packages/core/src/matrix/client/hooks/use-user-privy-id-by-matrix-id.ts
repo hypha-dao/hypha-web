@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  determineEnvironment,
+  browserEnvironment,
   staleDeployment,
   useJwt,
 } from '@hypha-platform/core/client';
@@ -22,10 +22,7 @@ export const useUserPrivyIdByMatrixId = ({
   const [error, setError] = React.useState<string | null>(null);
   const { jwt, isLoadingJwt } = useJwt();
 
-  const environment = React.useMemo(() => {
-    if (typeof window === 'undefined') return undefined;
-    return determineEnvironment(window.location.href);
-  }, []);
+  const environment = React.useMemo(() => browserEnvironment(), []);
   const trimmedId = matrixUserId?.trim();
   const arg =
     isLoadingJwt || !trimmedId

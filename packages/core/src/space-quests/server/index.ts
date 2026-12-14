@@ -5,6 +5,8 @@ export {
 } from '../validation';
 export * from './queries';
 export * from './mutations';
+export * from './task-queries';
+export * from './task-mutations';
 export * from './delete-proposed-quest-for-document';
 export * from './sync-proposal-status';
 export * from './link-quest-room';

@@ -196,6 +196,10 @@ import { GroupFaces } from './group-faces';
 import { MemberHomeMark } from './member-home-mark';
 import { PersonAvatar } from './person-avatar';
 import { createBoundRoomLookup } from './bound-room-lookup';
+import {
+  resolveChatPanelCapabilities,
+  type ChatPanelCapabilities,
+} from '../../common/chat-panel-inputs';
 
 /** Matches the first page returned for the home. Each click asks for one more. */
 const CONNECTIONS_PAGE = 12;
@@ -1932,6 +1936,7 @@ export function MyConnections({
   section = 'messages',
   spaceSlug,
   embedded = false,
+  capabilities,
 }: {
   /** Messages is the conversation list. Suggestions and Archived are their own screens. */
   section?: 'messages' | 'suggestions' | 'archived';
@@ -1942,7 +1947,11 @@ export function MyConnections({
    * filter tabs), scrolling inside the panel instead of the page `lg` layout.
    */
   embedded?: boolean;
+  /** Features this list may leave out (the scope choice, new conversations and search). */
+  capabilities?: Partial<ChatPanelCapabilities>;
 }) {
+  const { everywhereScope, newConversation } =
+    resolveChatPanelCapabilities(capabilities);
   const t = useTranslations('Connections');
   const tChat = useTranslations('MemberHome');
   const tCommon = useTranslations('Common');
@@ -2126,7 +2135,9 @@ export function MyConnections({
   // Phone, and Focus on iPad and web: the space screen and the side panel
   // share one scope. Expanded and Complete on a wide screen stay on this space.
   const scopeApplies =
-    inboxLayoutReady && (!isLargeInbox || layoutMode === 'focus');
+    everywhereScope &&
+    inboxLayoutReady &&
+    (!isLargeInbox || layoutMode === 'focus');
   const listSpaceSlug = messagesListSpaceSlug({
     spaceSlug,
     scope: messagesScope,
@@ -3858,60 +3869,62 @@ export function MyConnections({
                     }}
                   />
                 ) : null}
-                <div className="relative flex items-center gap-2">
-                  <label className="relative min-w-0 flex-1 max-sm:hidden">
-                    <span className="sr-only">{t('search')}</span>
-                    <Search
-                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-9"
-                      strokeWidth={1.5}
-                      aria-hidden
-                    />
-                    <input
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape') return;
-                        event.stopPropagation();
-                      }}
-                      placeholder={t('search')}
-                      className="h-10 w-full rounded-none border border-border bg-background pr-3 pl-10 text-2 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-0"
-                    />
-                  </label>
-                  <ExpandableToolbarSearch
-                    mobileOnly
-                    value={query}
-                    onChange={setQuery}
-                    placeholder={t('search')}
-                    ariaLabel={t('search')}
-                  />
-                  {section === 'archived' ? null : picking ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      colorVariant="neutral"
-                      className="shrink-0"
-                      onClick={exitPicking}
-                    >
-                      {t('cancelPick')}
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      colorVariant="neutral"
-                      className="shrink-0 gap-1.5 max-lg:tracking-[0.06em] max-lg:uppercase"
-                      disabled={!isMatrixAvailable || people.length < 2}
-                      onClick={() => setPicking(true)}
-                    >
-                      <Users
-                        className="size-3.5"
+                {newConversation ? (
+                  <div className="relative flex items-center gap-2">
+                    <label className="relative min-w-0 flex-1 max-sm:hidden">
+                      <span className="sr-only">{t('search')}</span>
+                      <Search
+                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-9"
                         strokeWidth={1.5}
                         aria-hidden
                       />
-                      {t('groupCall')}
-                    </Button>
-                  )}
-                </div>
+                      <input
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape') return;
+                          event.stopPropagation();
+                        }}
+                        placeholder={t('search')}
+                        className="h-10 w-full rounded-none border border-border bg-background pr-3 pl-10 text-2 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-0"
+                      />
+                    </label>
+                    <ExpandableToolbarSearch
+                      mobileOnly
+                      value={query}
+                      onChange={setQuery}
+                      placeholder={t('search')}
+                      ariaLabel={t('search')}
+                    />
+                    {section === 'archived' ? null : picking ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        colorVariant="neutral"
+                        className="shrink-0"
+                        onClick={exitPicking}
+                      >
+                        {t('cancelPick')}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        colorVariant="neutral"
+                        className="shrink-0 gap-1.5 max-lg:tracking-[0.06em] max-lg:uppercase"
+                        disabled={!isMatrixAvailable || people.length < 2}
+                        onClick={() => setPicking(true)}
+                      >
+                        <Users
+                          className="size-3.5"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                        {t('groupCall')}
+                      </Button>
+                    )}
+                  </div>
+                ) : null}
 
                 {picking && selectedPeople.length > 0 ? (
                   <div

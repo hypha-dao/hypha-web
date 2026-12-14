@@ -17,3 +17,30 @@ export * from './list-members';
 export * from './create-quest-draft';
 export * from './post-quest-update';
 export * from './mention-people';
+export * from './list-quest-tasks';
+export * from './get-quest-task';
+export {
+  createQuestTask as writeQuestTask,
+  type CreateQuestTaskInput,
+  type CreatedQuestTask,
+  type CreateQuestTaskDeps,
+} from './create-quest-task';
+export {
+  updateQuestTask as patchQuestTask,
+  type UpdateQuestTaskInput,
+  type UpdatedQuestTask,
+  type UpdateQuestTaskDeps,
+} from './update-quest-task';
+export {
+  updateQuest as patchQuest,
+  type UpdateQuestInput,
+  type UpdatedQuest,
+  type UpdateQuestDeps,
+  QUEST_UPDATE_CHANGED,
+} from './update-quest';
+export {
+  deleteQuest as removeQuest,
+  type DeleteQuestInput,
+  type DeletedQuest,
+  type DeleteQuestDeps,
+} from './delete-quest';

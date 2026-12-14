@@ -100,6 +100,8 @@ export function useWhiteLabelMenuItems(
           return t('Members');
         case 'wallet':
           return tNavigation('myWallet');
+        case 'messages':
+          return tNavigation('chat');
         case 'treasury':
           return t('Treasury');
         case 'calendar':

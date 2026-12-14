@@ -30,6 +30,11 @@ type Response = {
       showing: number;
       total: number;
     };
+    tasks: {
+      items: unknown[];
+      showing: number;
+      total: number;
+    };
   };
 };
 
@@ -79,6 +84,20 @@ const detail = (over: Record<string, unknown> = {}) => ({
   viewer: { isLead: false, isMember: false },
   origin: { kind: 'app', clientLabel: null },
   updates: { total: 12, items: [update()] },
+  tasks: {
+    total: 2,
+    items: [
+      {
+        slug: 'write-brief',
+        status: 'todo',
+        type: 'content',
+        milestoneOrder: 1,
+        title: 'Write the brief',
+        assignees: ['Ada L'],
+        checklist: { done: 1, total: 3 },
+      },
+    ],
+  },
   asOf: '2026-11-29T00:00:00.000Z',
   ...over,
 });
@@ -143,6 +162,19 @@ describe('hypha_get_quest', () => {
       },
     });
     expect(JSON.parse(r.content[0]!.text)).toEqual(r.structuredContent);
+    expect(s.tasks).toMatchObject({
+      total: 2,
+      showing: 1,
+      items: [
+        {
+          slug: 'write-brief',
+          status: 'todo',
+          type: 'content',
+          milestoneOrder: 1,
+          checklist: { done: 1, total: 3 },
+        },
+      ],
+    });
   });
 
   it('pages the updates with the cursor; the last page has no next cursor', async () => {

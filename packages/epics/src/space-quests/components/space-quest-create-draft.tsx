@@ -98,6 +98,7 @@ import {
   type EditableQuestMilestone,
 } from './quest-section-edit-modals';
 import { QuestRewardRowsEditor } from './quest-reward-tokens';
+import { QuestDraftMilestoneTasks } from './quest-draft-milestone-tasks';
 import { SpaceQuestChatPanel } from './space-quest-chat-panel';
 import {
   STALE_DEPLOYMENT_MESSAGE,
@@ -235,6 +236,9 @@ export function SpaceQuestCreateDraft({
   hrefs?: SpaceQuestCreateHrefs;
 }) {
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
+  const taskAssigneeMembers = useQuestSpaceMembers(spaceSlug, {
+    includeDelegates: true,
+  });
   const spaceMemberNames = useMemo(
     () => spaceMembers.map((m) => m.name),
     [spaceMembers],
@@ -392,6 +396,7 @@ export function SpaceQuestCreateDraft({
   const saveChainRef = useRef(Promise.resolve<number | null>(null));
   const discussionOpenedRef = useRef(false);
   const openingDiscussionRef = useRef(false);
+  const mountedRef = useRef(true);
   const draftConsumedRef = useRef(false);
   const draftConflictRef = useRef(false);
   const draftConflictSnapshotRef = useRef<QuestCreateConflictDraft | null>(
@@ -1282,12 +1287,19 @@ export function SpaceQuestCreateDraft({
     setSpaceQuestDraft,
   ]);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const openDraftDiscussion = async () => {
     if (openingDiscussionRef.current || draftConflictRef.current) return;
     openingDiscussionRef.current = true;
     try {
       const savedId = await saveDraftToServer(true);
-      if (draftConflictRef.current) {
+      if (!mountedRef.current || draftConflictRef.current) {
         return;
       }
       const draftId = savedId ?? serverDraftIdRef.current;
@@ -1305,6 +1317,7 @@ export function SpaceQuestCreateDraft({
         { spaceSlug, draftId },
         getAccessToken,
       );
+      if (!mountedRef.current) return;
       openCoherenceChat(
         roomId,
         name.trim() || 'New quest',
@@ -1315,7 +1328,9 @@ export function SpaceQuestCreateDraft({
       );
       setSubmitError(null);
     } catch {
-      setSubmitError('Discussion could not be opened. Try again.');
+      if (mountedRef.current) {
+        setSubmitError('Discussion could not be opened. Try again.');
+      }
     } finally {
       openingDiscussionRef.current = false;
     }
@@ -1447,6 +1462,16 @@ export function SpaceQuestCreateDraft({
           dueDate: m.dueDate,
           ownerName: m.ownerName,
           status: m.status,
+          tasks: (m.tasks ?? [])
+            .filter((task) => task.title.trim().length > 0)
+            .map((task) => ({
+              title: task.title.trim(),
+              type: task.type ?? 'engineering',
+              status: 'todo' as const,
+              assigneePersonId: task.assigneePersonId ?? null,
+              assigneeName: task.assigneeName ?? null,
+              assigneeAvatarUrl: task.assigneeAvatarUrl ?? null,
+            })),
         })),
         members: withoutPlaceholderLeadDuplicates([
           {
@@ -1517,6 +1542,15 @@ export function SpaceQuestCreateDraft({
             dueDate: m.dueDate,
             ownerName: m.ownerName,
             status: m.status ?? 'not_started',
+            tasks: (m.tasks ?? []).map((task) => ({
+              title: task.title,
+              type: task.type ?? 'engineering',
+              status: task.status ?? 'todo',
+              description: task.description ?? '',
+              assigneePersonId: task.assigneePersonId ?? null,
+              assigneeName: task.assigneeName ?? null,
+              assigneeAvatarUrl: task.assigneeAvatarUrl ?? null,
+            })),
           })),
           members: draftPayload.members.map((m) => ({
             personId: m.personId ?? null,
@@ -2322,7 +2356,7 @@ export function SpaceQuestCreateDraft({
                         </p>
                       ) : null}
                       {milestones.map((m, idx) => (
-                        <div key={idx} className="space-y-0.5 py-1">
+                        <div key={idx} className="space-y-2.5 py-2">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[13px] font-semibold text-foreground">
                               M{idx + 1} · {m.name}
@@ -2344,6 +2378,19 @@ export function SpaceQuestCreateDraft({
                               Owner · {m.ownerName}
                             </p>
                           ) : null}
+                          <QuestDraftMilestoneTasks
+                            tasks={m.tasks ?? []}
+                            spaceMembers={taskAssigneeMembers}
+                            onChange={(next) =>
+                              setMilestones((current) =>
+                                current.map((row, rowIndex) =>
+                                  rowIndex === idx
+                                    ? { ...row, tasks: next }
+                                    : row,
+                                ),
+                              )
+                            }
+                          />
                         </div>
                       ))}
                     </div>
@@ -2586,7 +2633,21 @@ export function SpaceQuestCreateDraft({
           milestones={milestones}
           spaceMembers={spaceMemberPersons}
           spaceMemberNames={spaceMemberNames}
-          onSave={setMilestones}
+          onSave={(next) =>
+            setMilestones(
+              next.map((row) => ({
+                ...row,
+                tasks:
+                  row.tasks ??
+                  milestones.find((current) =>
+                    row.id != null && current.id != null
+                      ? current.id === row.id
+                      : false,
+                  )?.tasks ??
+                  [],
+              })),
+            )
+          }
         />
         <EditQuestLeadModal
           open={editingModal === 'lead'}

@@ -129,6 +129,53 @@ type RequestGrantRow = {
   own: boolean;
 };
 
+export type ChannelOfResources =
+  | { ok: true; channelId: string }
+  | {
+      ok: false;
+      reason:
+        | 'two_mcp_resources'
+        | 'mixed_channels'
+        | 'unknown_channel'
+        | 'no_own_channel';
+    };
+
+/**
+ * The channel a set of resources is on, by the rule of `requestGrant` but without a grant row:
+ * the channel the MCP resources name (one at most), else the client's own channel; an MCP resource
+ * together with another resource only when both are on the client's own channel. #2981: the
+ * channel an app's consent and tokens are kept under (the consent reference), so an approval, its
+ * tokens and the connected-apps page agree on it. Migration 0122 filled existing rows by this rule.
+ */
+export async function channelOfResources(
+  db: GrantDb,
+  clientId: string,
+  requested: readonly string[],
+): Promise<ChannelOfResources> {
+  const resources = [...new Set(requested)];
+  const mcp = resources.filter((r) => kindOfResource(r) === 'mcp');
+  const slugs = [...new Set(mcp.map((r) => channelSlugOfResource(r)))];
+  if (slugs.length > 1) return { ok: false, reason: 'two_mcp_resources' };
+  const slug = slugs[0] ?? null;
+  const needsOwnChannel = mcp.length < resources.length || !slug;
+  const { rows } = await db.query<{
+    mcp_channel: string | null;
+    own_channel: string | null;
+  }>(
+    `select (select id::text from channels where slug = $2) as mcp_channel,
+            (select channel_id::text from client_profiles where client_id = $1) as own_channel`,
+    [clientId, slug],
+  );
+  const mcpChannel = rows[0]?.mcp_channel ?? null;
+  const ownChannel = rows[0]?.own_channel ?? null;
+  if (slug && !mcpChannel) return { ok: false, reason: 'unknown_channel' };
+  if (!needsOwnChannel) return { ok: true, channelId: mcpChannel! };
+  if (!ownChannel) return { ok: false, reason: 'no_own_channel' };
+  if (slug && mcpChannel !== ownChannel)
+    return { ok: false, reason: 'mixed_channels' };
+  return { ok: true, channelId: ownChannel };
+}
+
 /**
  * The grant row a set of resources is under, whatever its status: the channel the MCP resources
  * name (the legacy `/mcp` and `/mcp/hypha` both name Hypha), else the client's own channel. MCP

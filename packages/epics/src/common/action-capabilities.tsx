@@ -206,6 +206,14 @@ export function useAiAskEnabled(): boolean {
   return React.useContext(ActionCapabilitiesContext) == null;
 }
 
+/**
+ * Whether a member card offers a call or a video call: always in the main app
+ * (no provider), never in a white-label tree, which mounts no call dock.
+ */
+export function useMemberCallsEnabled(): boolean {
+  return React.useContext(ActionCapabilitiesContext) == null;
+}
+
 /** False only where a white-label switch turned the quest helper off. */
 export function useQuestHelperEnabled(): boolean {
   return React.useContext(ActionCapabilitiesContext)?.questHelper !== false;

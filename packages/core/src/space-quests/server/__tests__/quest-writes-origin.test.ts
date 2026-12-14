@@ -48,6 +48,7 @@ function captureDb() {
   const inserts: { table: unknown; values: Record<string, unknown> }[] = [];
   const ops: string[] = [];
   const db = {
+    transaction: async (fn: (tx: never) => Promise<unknown>) => fn(db as never),
     select: () => ({
       from: () => ({ where: () => Promise.resolve([]) }),
     }),

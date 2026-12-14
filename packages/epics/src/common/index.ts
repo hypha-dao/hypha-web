@@ -214,6 +214,22 @@ export {
   AiSidebarTrigger,
   AiPanelTrigger,
 } from './panel-wrap-layout';
+export { ChatSidePanel } from './chat-side-panel';
+export {
+  ALL_CHAT_PANEL_CAPABILITIES,
+  resolveChatPanelCapabilities,
+} from './chat-panel-inputs';
+export type {
+  ChatPanelCapabilities,
+  ChatPanelInputs,
+  ChatPanelLocation,
+  ChatPanelSurface,
+  ChatRoutes,
+} from './chat-panel-inputs';
+export {
+  mainAppChatLocation,
+  mainAppChatRoutes,
+} from './main-app-chat-location';
 export { HumanSidebarTrigger } from './human-sidebar-trigger';
 export { resolveSidebarInsetPx } from './panel-scroll-insets';
 export type { ResolveSidebarInsetPxInput } from './panel-scroll-insets';

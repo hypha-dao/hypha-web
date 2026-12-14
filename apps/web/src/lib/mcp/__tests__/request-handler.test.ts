@@ -110,6 +110,8 @@ function setup(
       `https://app.example/en/dho/${space}/coherence?signal=${slug}`,
     questUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/quests/${slug}`,
+    questTaskUrl: (space, quest, task) =>
+      `https://app.example/en/dho/${space}/quests/${quest}/tasks/${task}`,
     questDraftUrl: (space, id) =>
       `https://app.example/en/dho/${space}/quests/new?draft=${id}`,
     personUrl: (slug) => `https://app.example/en/profile/${slug}`,
@@ -296,6 +298,8 @@ describe('the real SDK client against the handler', () => {
       'hypha_get_signal_discussion',
       'hypha_list_quests',
       'hypha_get_quest',
+      'hypha_list_quest_tasks',
+      'hypha_get_quest_task',
     ]);
 
     const list = await client.callTool({
@@ -374,6 +378,92 @@ describe('the real SDK client against the handler', () => {
     expect(r.isError).toBe(true);
     expect(r.content[0]!.text).toMatch(/Try again in \d+ seconds/);
     expect(features.listSpaces).not.toHaveBeenCalled();
+    await client.close();
+  });
+});
+
+describe('listen streams and response types (#2998)', () => {
+  type Exchange = { method: string; response: Response };
+
+  /** A connected modern client, with every exchange it made over the handler. */
+  async function connectRecording(url: string) {
+    const { handlers, features } = setup();
+    const exchanges: Exchange[] = [];
+    const token = await issuer.sign(url);
+    const transport = new StreamableHTTPClientTransport(new URL(url), {
+      fetch: async (input, init) => {
+        const request = new Request(input as string, init);
+        request.headers.set('host', HOST);
+        const { method } = (await request.clone().json()) as { method: string };
+        const response =
+          url === AUDIENCE
+            ? await handlers.mcp(request)
+            : await handlers.channelMcp(request, {
+                params: Promise.resolve({ channel: 'hypha' }),
+              });
+        exchanges.push({ method, response: response.clone() });
+        return response;
+      },
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
+    });
+    // With `listChanged` set, the client opens a listen stream on connect
+    // when the server advertises the capability.
+    const client = new Client(
+      { name: 'test', version: '0.0.0' },
+      {
+        versionNegotiation: { mode: 'auto' },
+        listChanged: { tools: { onChanged: () => undefined } },
+      },
+    );
+    await client.connect(transport);
+    return { client, exchanges, features };
+  }
+
+  /** The body of a response that must end by itself; fails if it stays open. */
+  const bodyOf = (response: Response) =>
+    Promise.race([
+      response.text(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('the stream stayed open')), 1000),
+      ),
+    ]);
+
+  it.each([AUDIENCE, HYPHA])(
+    '%s: subscriptions/listen is acknowledged, then completes',
+    async (url) => {
+      const { client, exchanges } = await connectRecording(url);
+      const subscription = await client.listen({ toolsListChanged: true });
+      const listen = exchanges.find(
+        (e) => e.method === 'subscriptions/listen',
+      )!;
+      const body = await bodyOf(listen.response);
+      expect(body).toContain('notifications/subscriptions/acknowledged');
+      expect(body).toContain('"resultType":"complete"');
+      expect(subscription.honoredFilter).toEqual({});
+      await client.close();
+    },
+  );
+
+  it('connecting opens no listen stream', async () => {
+    const { client, exchanges } = await connectRecording(AUDIENCE);
+    await client.listTools();
+    expect(exchanges.map((e) => e.method)).not.toContain(
+      'subscriptions/listen',
+    );
+    await client.close();
+  });
+
+  it('a tool call answers plain JSON, with no response mode warning', async () => {
+    const warn = vi.mocked(console.warn);
+    warn.mockClear();
+    const { client, exchanges, features } = await connectRecording(AUDIENCE);
+    await client.callTool({ name: 'hypha_list_spaces', arguments: {} });
+    const call = exchanges.find((e) => e.method === 'tools/call')!;
+    expect(call.response.headers.get('content-type')).toContain(
+      'application/json',
+    );
+    expect(features.listSpaces).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('responseMode');
     await client.close();
   });
 });
@@ -560,7 +650,14 @@ describe('the write tool and the step-up (#2744)', () => {
     },
   );
 
-  it.each(['hypha_create_quest_draft', 'hypha_post_quest_update'])(
+  it.each([
+    'hypha_create_quest_draft',
+    'hypha_post_quest_update',
+    'hypha_create_quest_task',
+    'hypha_update_quest_task',
+    'hypha_update_quest',
+    'hypha_delete_quest',
+  ])(
     '%s without quests:write gets a step-up for quests:write, with the quest text (#2610 batch 4b)',
     async (name) => {
       const { handlers } = withWrite();
@@ -650,13 +747,20 @@ describe('the write tool and the step-up (#2744)', () => {
     });
     const client = await connectClient(handlers, token);
     const names = (await client.listTools()).tools.map((t) => t.name);
-    expect(names.slice(-6)).toEqual([
+    const writes = names.filter(
+      (_, i) => i >= names.indexOf('hypha_create_signal'),
+    );
+    expect(writes).toEqual([
       'hypha_create_signal',
       'hypha_update_signal',
       'hypha_vote_signal',
       'hypha_comment_signal',
       'hypha_create_quest_draft',
       'hypha_post_quest_update',
+      'hypha_create_quest_task',
+      'hypha_update_quest_task',
+      'hypha_update_quest',
+      'hypha_delete_quest',
     ]);
     const r = (await client.callTool({
       name: 'hypha_create_signal',
@@ -693,6 +797,10 @@ describe('the write tool and the step-up (#2744)', () => {
     expect(names).not.toContain('hypha_comment_signal');
     expect(names).not.toContain('hypha_create_quest_draft');
     expect(names).not.toContain('hypha_post_quest_update');
+    expect(names).not.toContain('hypha_create_quest_task');
+    expect(names).not.toContain('hypha_update_quest_task');
+    expect(names).not.toContain('hypha_update_quest');
+    expect(names).not.toContain('hypha_delete_quest');
     await client.close();
   });
 });

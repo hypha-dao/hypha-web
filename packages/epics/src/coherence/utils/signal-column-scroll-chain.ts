@@ -1,5 +1,10 @@
 import type { WheelEvent } from 'react';
 
+function shouldHijackVerticalWheel(event: WheelEvent<HTMLElement>): boolean {
+  if (!event.cancelable) return false;
+  return Math.abs(event.deltaX) < Math.abs(event.deltaY);
+}
+
 /** Scroll the nearest scrollable ancestor, or the window. */
 export function scrollScrollableAncestorOrWindow(
   from: HTMLElement,
@@ -38,6 +43,7 @@ export function handleSignalColumnWheel(event: WheelEvent<HTMLElement>): void {
     return;
   }
 
+  if (!shouldHijackVerticalWheel(event)) return;
   event.preventDefault();
   scrollScrollableAncestorOrWindow(column, event.deltaY);
 }
@@ -56,6 +62,7 @@ export function handleSignalColumnShellWheel(
     return;
   }
 
+  if (!shouldHijackVerticalWheel(event)) return;
   event.preventDefault();
   scrollScrollableAncestorOrWindow(shell, event.deltaY);
 }
