@@ -54,7 +54,9 @@ export function ProposalDiscussionChat({
         slug: documentSlug,
         chatRoomId: roomId,
       });
-      void mutateCache([`/api/v1/documents/${documentSlug}/`]);
+      void mutateCache([
+        `/api/v1/documents/${encodeURIComponent(documentSlug)}/`,
+      ]);
       const kept = updated?.chatRoomId?.trim();
       return kept || roomId;
     },
