@@ -1,0 +1,164 @@
+'use client';
+
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  ChatSidePanel,
+  HumanRightPanel,
+  mainAppChatRoutes,
+  useHumanChatPanel,
+  type ChatPanelCapabilities,
+  type ChatPanelLocation,
+  type ChatRoutes,
+} from '@hypha-platform/epics';
+import { routing } from '@hypha-platform/i18n';
+
+import { useMembers } from '@web/hooks/use-members';
+import { classifyLink } from '@web/lib/white-label/link';
+import { useWhiteLabel } from './white-label-provider';
+
+/** Docked width on a wide screen, as in the main app. */
+const PANEL_WIDTH = '320px';
+
+/**
+ * What a host leaves out of the chat: what makes no sense inside one Space
+ * (the Everywhere scope, the ecosystem room) and what a host does not offer
+ * yet (new conversations and people search, mentions, agent replies, calls,
+ * notification settings).
+ */
+export const WHITE_LABEL_CHAT_CAPABILITIES: Partial<ChatPanelCapabilities> = {
+  everywhereScope: false,
+  ecosystemRoom: false,
+  newConversation: false,
+  mentions: false,
+  agentReplies: false,
+  calls: false,
+  notificationSettings: false,
+};
+
+/** The panel's location on a host: always this Space. */
+export function whiteLabelChatLocation(
+  lang: string,
+  spaceSlug: string,
+): ChatPanelLocation {
+  return {
+    locale: lang,
+    surface: {
+      kind: 'space',
+      spaceSlug,
+      coherenceBoard: false,
+      signalSlug: null,
+    },
+  };
+}
+
+/**
+ * Host links: item links keep the main-app shape (the link guard maps them to
+ * this Space's pages or opens the full app); a copied message link is the
+ * full app's, as notification links are. `navigate` follows the guard's rule.
+ */
+export function whiteLabelChatRoutes({
+  lang,
+  spaceSlug,
+  fullAppOrigin,
+  navigate,
+}: {
+  lang: string;
+  spaceSlug: string;
+  fullAppOrigin: string;
+  navigate: (href: string) => void;
+}): ChatRoutes {
+  const main = mainAppChatRoutes({ pathname: '', locale: lang, navigate });
+  return {
+    spaceOverview: main.spaceOverview,
+    signal: main.signal,
+    messageLink: ({ messageId, signalSlug }) => {
+      const params = new URLSearchParams({ msg: messageId });
+      const signal = signalSlug?.trim();
+      const path = signal
+        ? main.signal(spaceSlug, signal)
+        : `/${lang}/dho/${spaceSlug}`;
+      return `${fullAppOrigin}${path}?${params.toString()}`;
+    },
+    navigate,
+  };
+}
+
+/**
+ * The chat on a host with login: the right-hand panel beside the page (docked
+ * on a wide screen, a full-screen sheet on a phone), always on this Space.
+ * The panel content mounts on first open, as on the main app.
+ */
+export function WhiteLabelChatPanel({
+  spaceSlug,
+  lang,
+  children,
+}: {
+  spaceSlug: string;
+  lang: string;
+  children: React.ReactNode;
+}) {
+  const ctx = useWhiteLabel();
+  const router = useRouter();
+  const { open, openHumanChatPanel, closeHumanChatPanel } = useHumanChatPanel();
+  const [hasOpened, setHasOpened] = React.useState(false);
+  React.useEffect(() => {
+    if (open) setHasOpened(true);
+  }, [open]);
+
+  const fullAppOrigin = ctx?.mode === 'host' ? ctx.fullAppOrigin : '';
+  const navigate = React.useCallback(
+    (href: string) => {
+      if (!ctx) {
+        router.push(href);
+        return;
+      }
+      // The same rule as a link click (see `WhiteLabelLinkGuard`).
+      const decision = classifyLink(
+        href,
+        ctx,
+        window.location.origin,
+        routing.locales,
+      );
+      if (!decision || decision.kind === 'blocked') return;
+      if (decision.kind === 'internal') {
+        router.push(decision.href);
+      } else {
+        window.open(decision.href, '_blank', 'noopener,noreferrer');
+      }
+    },
+    [ctx, router],
+  );
+  const location = React.useMemo(
+    () => whiteLabelChatLocation(lang, spaceSlug),
+    [lang, spaceSlug],
+  );
+  const routes = React.useMemo(
+    () => whiteLabelChatRoutes({ lang, spaceSlug, fullAppOrigin, navigate }),
+    [lang, spaceSlug, fullAppOrigin, navigate],
+  );
+
+  return (
+    <ChatSidePanel
+      open={open}
+      onOpenChange={(next) =>
+        next ? openHumanChatPanel() : closeHumanChatPanel()
+      }
+      width={PANEL_WIDTH}
+      // The host page scrolls the window, not a column of its own.
+      className="h-auto min-h-0"
+      panel={
+        hasOpened || open ? (
+          <HumanRightPanel
+            useMembers={useMembers}
+            location={location}
+            routes={routes}
+            capabilities={WHITE_LABEL_CHAT_CAPABILITIES}
+          />
+        ) : null
+      }
+    >
+      {children}
+    </ChatSidePanel>
+  );
+}

@@ -88,6 +88,7 @@ export const WL_SECTIONS = [
   'energy',
   'members',
   'memory',
+  'messages',
   'pipeline',
   'quests',
   'rewards',
@@ -105,7 +106,8 @@ export const WL_SECTIONS = [
  * either drops it when parsed. `compass` is the Space's `context` screen: the
  * tab id is the URL segment (see `tabOfScreen`). `wallet` is the Space's
  * Wallet screen under the same key and segment; it needs login (see
- * `WL_LOGIN_ONLY_TABS`).
+ * `WL_LOGIN_ONLY_TABS`). `messages` is the Space's Messages screen, also
+ * login only.
  */
 export const WL_TABS = [
   'overview',
@@ -121,6 +123,7 @@ export const WL_TABS = [
   'calendar',
   'ecosystem-navigation',
   'wallet',
+  'messages',
 ] as const;
 
 /**
@@ -128,7 +131,7 @@ export const WL_TABS = [
  * visitor's own data. Everywhere else (a read-only host, the frame) they are
  * the white-label 404 and out of the menu. See `withoutLoginOnlyTabs`.
  */
-export const WL_LOGIN_ONLY_TABS: readonly string[] = ['wallet'];
+export const WL_LOGIN_ONLY_TABS: readonly string[] = ['wallet', 'messages'];
 
 /** Cookie next-intl uses for the chosen locale. */
 export const WL_LOCALE_COOKIE = 'NEXT_LOCALE';

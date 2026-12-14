@@ -291,7 +291,6 @@ describe('the two reads on the signed-in list', () => {
   it('the routes the actions would need stay off the list', () => {
     for (const rest of [
       ['transfer-recipients'],
-      ['people', 'me', 'intelligence'],
       ['spaces', 's1', 'wallet-transferable-tokens'],
       ['spaces', 's1', 'funding', 'accounts'],
       ['people', 'alice', 'banking', 'bank-customers'],

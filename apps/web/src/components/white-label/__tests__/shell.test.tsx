@@ -438,6 +438,7 @@ describe('white-label shell', () => {
       'Calendar',
       'ecosystem',
       'myWallet',
+      'chat',
     ]);
   });
 
