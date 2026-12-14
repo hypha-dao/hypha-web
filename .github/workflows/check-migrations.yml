@@ -1,0 +1,70 @@
+# The migrations must apply from zero on an empty database (#2782): every new database starts
+# empty, while preview and production deploys only add to existing data. No secrets.
+name: Check migrations from zero
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+concurrency:
+  group: check-migrations-${{ github.event.pull_request.number || github.event.merge_group.head_sha || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migrate-from-zero:
+    name: migrate-from-zero (Postgres ${{ matrix.postgres }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 15: the version existing databases run. 18: the default for new ones.
+        postgres: [15, 18]
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}-alpine
+        env:
+          # Throwaway container, reachable only from this job.
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      DEFAULT_DB_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Prerequisites
+        run: pnpm --filter @hypha-platform/storage-postgres run db:bootstrap --local-stub
+
+      - name: Migrate from zero
+        run: pnpm --filter @hypha-platform/storage-postgres run migrate
+
+      - name: Run again, then check that every migration is recorded once
+        run: |
+          pnpm --filter @hypha-platform/storage-postgres run db:bootstrap --local-stub
+          pnpm --filter @hypha-platform/storage-postgres run migrate
+          expected=$(node -p "require('./packages/storage-postgres/migrations/meta/_journal.json').entries.length")
+          applied=$(docker exec ${{ job.services.postgres.id }} psql -U postgres -tAc 'select count(*) from drizzle.__drizzle_migrations')
+          echo "journal: $expected, applied: $applied"
+          test "$applied" = "$expected"
