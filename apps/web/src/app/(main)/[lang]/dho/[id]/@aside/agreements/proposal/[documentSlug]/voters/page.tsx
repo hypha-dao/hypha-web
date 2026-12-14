@@ -9,6 +9,7 @@ import {
   getDhoPathAgreements,
 } from '@hypha-platform/epics';
 import { useDocumentBySlug } from '@web/hooks/use-document-by-slug';
+import { useDocumentSlug } from '@web/hooks/use-document-slug';
 import { useProposalDetailsWeb3Rpc } from '@hypha-platform/core/client';
 import { Separator } from '@hypha-platform/ui';
 import { Locale } from '@hypha-platform/i18n';
@@ -16,16 +17,17 @@ import { useTranslations } from 'next-intl';
 
 export default function VotersOverlay() {
   const tModalAside = useTranslations('ModalAside');
-  const { documentSlug, lang, id } = useParams();
-  const { document } = useDocumentBySlug(documentSlug as string);
+  const { lang, id } = useParams();
+  const documentSlug = useDocumentSlug();
+  const { document } = useDocumentBySlug(documentSlug);
   const { proposalDetails } = useProposalDetailsWeb3Rpc({
     proposalId: document?.web3ProposalId as number,
   });
 
   const proposalShell = getDhoPathAgreements(lang as Locale, id as string);
-  const backToProposal = `${proposalShell}/proposal/${
-    document?.slug ?? (documentSlug as string)
-  }`;
+  const backToProposal = `${proposalShell}/proposal/${encodeURIComponent(
+    document?.slug ?? documentSlug,
+  )}`;
 
   return (
     <ProposalOverlayShell>
@@ -54,7 +56,7 @@ export default function VotersOverlay() {
           />
         </div>
         <Separator />
-        <FullVoterList documentSlug={documentSlug as string} />
+        <FullVoterList documentSlug={documentSlug} />
       </div>
     </ProposalOverlayShell>
   );
