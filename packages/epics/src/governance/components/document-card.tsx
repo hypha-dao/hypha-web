@@ -66,7 +66,7 @@ function DocumentLeadMedia({
   width: number;
   height: number;
   className?: string;
-  /** Card grid: full-width 16:9 / 4:3. List: compact square thumb. */
+  /** Card grid: full-width 16:9 / 4:3. List: compact 16:9 thumb on the right. */
   variant: 'card' | 'list';
 }) {
   const video = resolveSignalVideo(videoUrl);
@@ -77,11 +77,9 @@ function DocumentLeadMedia({
     return (
       <div
         className={cn(
-          'relative overflow-hidden bg-black',
-          variant === 'card' ? 'aspect-video w-full' : undefined,
+          'relative aspect-video w-full overflow-hidden bg-black',
           className,
         )}
-        style={variant === 'list' ? { width, height } : undefined}
         aria-hidden
       >
         {poster ? (
@@ -118,9 +116,10 @@ function DocumentLeadMedia({
       />
     );
   }
+  // List: 16:9 frame matching video thumbs (text left, media right).
   return (
     <Image
-      className={cn('object-cover', className)}
+      className={cn('aspect-video w-full object-cover', className)}
       src={leadImage || DOCUMENT_PLACEHOLDER_IMAGE}
       alt={title || ''}
       width={width}
@@ -201,7 +200,9 @@ function stripDescription(description: string): string {
     .trim();
 }
 
-const LIST_THUMB_PX = 56;
+/** List-row media sits on the right — wide enough to read as a clip, not an icon. */
+const LIST_THUMB_WIDTH_PX = 144;
+const LIST_THUMB_HEIGHT_PX = 81;
 
 export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
   id: documentId,
@@ -263,60 +264,59 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
     return (
       <Card
         className={cn(
-          'craft-card-interactive group flex h-full w-full flex-col gap-3 p-3 sm:flex-row sm:items-start',
+          'craft-card-interactive group flex h-full w-full flex-col gap-3 p-3 sm:flex-row sm:items-center',
         )}
         data-document-layout="list"
       >
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <Skeleton
-            loading={isLoading}
-            className="shrink-0 overflow-hidden rounded-none"
-            height={`${LIST_THUMB_PX}px`}
-            width={`${LIST_THUMB_PX}px`}
-          >
-            <DocumentLeadMedia
-              title={title}
-              leadImage={leadImage}
-              videoUrl={videoUrl}
-              width={LIST_THUMB_PX}
-              height={LIST_THUMB_PX}
-              variant="list"
-              className="size-14 shrink-0 rounded-none"
+        {/* Text leads; media sits on the right like a proposal brief. */}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {(badges?.length ?? 0) > 0 || isLoading ? (
+            <BadgesList
+              isLoading={isLoading}
+              badges={(badges ?? []).slice(0, 2)}
             />
+          ) : null}
+          <Skeleton width="160px" height="18px" loading={isLoading}>
+            <CardTitle className="line-clamp-2 text-2 font-medium tracking-tight sm:line-clamp-1">
+              {title}
+            </CardTitle>
           </Skeleton>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            {(badges?.length ?? 0) > 0 || isLoading ? (
-              <BadgesList
-                isLoading={isLoading}
-                badges={(badges ?? []).slice(0, 2)}
-              />
-            ) : null}
-            <Skeleton width="160px" height="18px" loading={isLoading}>
-              <CardTitle className="line-clamp-2 text-2 font-medium tracking-tight sm:line-clamp-1">
-                {title}
-              </CardTitle>
+          <PersonLabel isLoading={isLoading} creator={creator} />
+          {descriptionPreview ? (
+            <Skeleton width="200px" height="16px" loading={isLoading}>
+              <p className="craft-meta line-clamp-1 w-full">
+                {descriptionPreview}
+              </p>
             </Skeleton>
-            <PersonLabel isLoading={isLoading} creator={creator} />
-            {descriptionPreview ? (
-              <Skeleton width="200px" height="16px" loading={isLoading}>
-                <p className="craft-meta line-clamp-1 w-full">
-                  {descriptionPreview}
-                </p>
-              </Skeleton>
-            ) : null}
-            {dateLabel || isLoading || isLoadingEvents ? (
-              <Skeleton
-                width="140px"
-                height="16px"
-                loading={isLoading || isLoadingEvents}
-              >
-                {dateLabel ? (
-                  <p className="craft-meta m-0">{dateLabel}</p>
-                ) : null}
-              </Skeleton>
-            ) : null}
-          </div>
+          ) : null}
+          {dateLabel || isLoading || isLoadingEvents ? (
+            <Skeleton
+              width="140px"
+              height="16px"
+              loading={isLoading || isLoadingEvents}
+            >
+              {dateLabel ? (
+                <p className="craft-meta m-0">{dateLabel}</p>
+              ) : null}
+            </Skeleton>
+          ) : null}
         </div>
+        <Skeleton
+          loading={isLoading}
+          className="w-full shrink-0 overflow-hidden rounded-none sm:w-36"
+          height={`${LIST_THUMB_HEIGHT_PX}px`}
+          width={`${LIST_THUMB_WIDTH_PX}px`}
+        >
+          <DocumentLeadMedia
+            title={title}
+            leadImage={leadImage}
+            videoUrl={videoUrl}
+            width={LIST_THUMB_WIDTH_PX}
+            height={LIST_THUMB_HEIGHT_PX}
+            variant="list"
+            className="w-full rounded-none sm:w-36"
+          />
+        </Skeleton>
         {interactions ? (
           <div className="flex w-full shrink-0 items-center sm:w-auto sm:self-center [&_button]:h-8 [&_button]:w-full sm:[&_button]:w-auto">
             {interactions}
