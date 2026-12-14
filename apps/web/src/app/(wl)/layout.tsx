@@ -12,7 +12,6 @@ import { Html, ThemeProvider } from '@hypha-platform/ui/server';
 import { TooltipProvider } from '@hypha-platform/ui';
 import {
   ActionCapabilitiesProvider,
-  GlobalCallDockProvider,
   MemberPresenceProvider,
   PanelProviders,
   SpacesRailProvider,
@@ -194,23 +193,24 @@ export default async function WhiteLabelRootLayout({
                     {/* Context providers the shared sections read. The Matrix
                       engine runs on a host with login whose Space shows
                       Messages (the panel mounts in the Space layout);
-                      notifications and the call dock UI are not mounted. */}
+                      notifications are not mounted. Hosts have no calls, so
+                      the call dock is not mounted either: readers get its idle
+                      state. It comes back with the dock UI when hosts get
+                      calls. */}
                     <ConditionalMatrixProvider enabled={chatOn}>
                       <MemberPresenceProvider>
                         <PanelProviders>
                           <SpacesRailProvider>
-                            <GlobalCallDockProvider>
-                              <WhiteLabelLinkGuard>
-                                <WhiteLabelTabLandingGuard
-                                  spaceSlug={spaceSlug}
-                                  coherenceEnabled={coherenceEnabled}
-                                  memoryEnabled={memoryEnabled}
-                                />
-                                <div className="w-full min-h-screen bg-page-background">
-                                  {children}
-                                </div>
-                              </WhiteLabelLinkGuard>
-                            </GlobalCallDockProvider>
+                            <WhiteLabelLinkGuard>
+                              <WhiteLabelTabLandingGuard
+                                spaceSlug={spaceSlug}
+                                coherenceEnabled={coherenceEnabled}
+                                memoryEnabled={memoryEnabled}
+                              />
+                              <div className="w-full min-h-screen bg-page-background">
+                                {children}
+                              </div>
+                            </WhiteLabelLinkGuard>
                           </SpacesRailProvider>
                         </PanelProviders>
                       </MemberPresenceProvider>

@@ -9,6 +9,7 @@ import {
   apiAllowlistFor,
   isApiReadAllowed,
   isApiPostReadAllowed,
+  isApiGetOnlyAllowed,
   isApiUploadAllowed,
   isApiWriteAllowed,
 } from './api-allowlist';
@@ -259,6 +260,11 @@ function resolveMappedHost(
         Boolean(record.authConfig),
       ) ||
       isApiPostReadAllowed(
+        options.method,
+        segments,
+        Boolean(record.authConfig),
+      ) ||
+      isApiGetOnlyAllowed(
         options.method,
         segments,
         Boolean(record.authConfig),

@@ -54,7 +54,11 @@ export type ChatPanelCapabilities = {
   everywhereScope: boolean;
   /** The ecosystem room in the Space room choice. */
   ecosystemRoom: boolean;
-  /** Starting a new conversation, and people search in the Messages list. */
+  /**
+   * The new-conversation picker and people search in the Messages list. A
+   * member card's Chat button is not covered: it opens the direct message
+   * with that member, created on first use.
+   */
   newConversation: boolean;
   /** The mention picker in the composer. */
   mentions: boolean;

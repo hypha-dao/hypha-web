@@ -31,6 +31,7 @@ import {
   WL_SECTIONS,
   WL_TABS,
   apiAllowlistFor,
+  isApiGetOnlyAllowed,
   isApiPostReadAllowed,
   isApiReadAllowed,
   isApiUploadAllowed,
@@ -90,6 +91,18 @@ describe('the messages tab', () => {
     expect(await getSpaceTabs(slug())).not.toContain('messages');
     set(LOGIN, { ...MESSAGES_LAYOUT, hidden: ['messages'] });
     expect(await getSpaceTabs(slug())).not.toContain('messages');
+  });
+
+  it('is not listed with human chat off, so its path is the 404', async () => {
+    set(LOGIN);
+    const withChat = await getSpaceTabs(slug());
+    state.humanChat = false;
+    const tabs = await getSpaceTabs(slug());
+    state.humanChat = true;
+    expect(tabs).not.toContain('messages');
+    // Only Messages goes: the other tabs and their order stay.
+    expect(tabs).toEqual(withChat.filter((tab) => tab !== 'messages'));
+    expect(isTabVisible(tabs, 'messages')).toBe(false);
   });
 });
 
@@ -169,12 +182,13 @@ describe('the routes Messages needs', () => {
   const read = (segments: string[], login = true, method = 'GET') =>
     isApiReadAllowed(method, segments, 's1', apiAllowlistFor(login));
 
-  it('a login host may read the token and the member summary', () => {
-    expect(read(TOKEN)).toBe(true);
+  it('a login host may get the token and read the member summary', () => {
+    expect(isApiGetOnlyAllowed('GET', TOKEN, true)).toBe(true);
     expect(read(INTELLIGENCE)).toBe(true);
   });
 
   it('a read-only host and the frame may not', () => {
+    expect(isApiGetOnlyAllowed('GET', TOKEN, false)).toBe(false);
     expect(read(TOKEN, false)).toBe(false);
     expect(read(INTELLIGENCE, false)).toBe(false);
     expect(isApiPostReadAllowed('POST', INBOX, false)).toBe(false);
@@ -190,7 +204,16 @@ describe('the routes Messages needs', () => {
     expect(read(INBOX)).toBe(false);
   });
 
-  it('the token and the summary: GET and HEAD only', () => {
+  it('the token: GET only, on no read list (so no HEAD)', () => {
+    expect(isApiGetOnlyAllowed('get', TOKEN, true)).toBe(true);
+    for (const method of ['HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']) {
+      expect(isApiGetOnlyAllowed(method, TOKEN, true), method).toBe(false);
+    }
+    expect(read(TOKEN)).toBe(false);
+    expect(read(TOKEN, true, 'HEAD')).toBe(false);
+  });
+
+  it('the token and the summary: no other method through any list', () => {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
       expect(read(TOKEN, true, method), method).toBe(false);
       expect(read(INTELLIGENCE, true, method), method).toBe(false);
@@ -226,6 +249,7 @@ describe('the routes Messages needs', () => {
       const path = segments.join('/');
       expect(read(segments), path).toBe(false);
       expect(isApiPostReadAllowed('POST', segments, true), path).toBe(false);
+      expect(isApiGetOnlyAllowed('GET', segments, true), path).toBe(false);
     }
   });
 });
@@ -268,10 +292,15 @@ describe('through the resolver: a mapped host', () => {
     }
   });
 
-  it('a login host: the inbox names by POST only', () => {
+  it('a login host: the inbox names by POST only, the token by GET only', () => {
     expect(
       at('login.example', '/api/v1/people/me/message-inbox-context', 'GET'),
     ).toEqual(refused);
+    for (const method of ['HEAD', 'POST']) {
+      expect(at('login.example', '/api/matrix/token', method), method).toEqual(
+        refused,
+      );
+    }
   });
 
   it('the Messages page path is rewritten into the white-label tree (its layout decides)', () => {

@@ -140,12 +140,11 @@ describe('/api allowlist: signed-in reads, on the real allowlist', () => {
     }
   });
 
-  it('no entry is a write path and all stay under /api/v1, except the Matrix token read', () => {
+  it('no entry is a write path and all stay under /api/v1', () => {
     for (const pattern of [
       ...WL_API_READ_ALLOWLIST,
       ...WL_API_SIGNED_IN_READ_ALLOWLIST,
     ]) {
-      if (pattern === '/api/matrix/token') continue;
       expect(pattern.startsWith('/api/v1/')).toBe(true);
       expect(pattern).not.toMatch(/\/(create|update|sync|propose)\b/);
     }

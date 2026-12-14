@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import { getEnableHumanChat } from '@hypha-platform/feature-flags';
 
 import {
   WL_CLIENT_HEADER,
@@ -30,17 +31,23 @@ import { getWhiteLabelSpace } from './space';
  */
 export const getSpaceTabs = cache(async (slug: string): Promise<Tab[]> => {
   const requestHeaders = await headers();
-  const space = await getWhiteLabelSpace(slug);
+  const [space, humanChat] = await Promise.all([
+    getWhiteLabelSpace(slug),
+    getEnableHumanChat(),
+  ]);
   // Tabs that read the visitor's own data (Wallet) exist only on a host with
   // login: a read-only host and the frame never list them, so their menu, the
   // landing and the 404 below agree.
-  return withoutLoginOnlyTabs(
+  const tabs = withoutLoginOnlyTabs(
     spaceTabs(
       readClientTabsHeader(requestHeaders.get(WL_TABS_HEADER)),
       space.screenLayout,
     ),
     isLoginHostRequest(requestHeaders),
   );
+  // Messages needs human chat: with it off, the tab is not listed, so the
+  // menu, the landing and the 404 agree with the chat engine not running.
+  return humanChat ? tabs : tabs.filter((tab) => tab !== 'messages');
 });
 
 /**
