@@ -247,10 +247,15 @@ export function NewDealDialog({
 
   const handleOpenChange = React.useCallback(
     (next: boolean) => {
-      if (!next && isBusy) return;
+      if (!next) {
+        // Invalidate before the parent closes so an in-flight upload cannot
+        // write into a reopened draft (Cancel must not wait on the effect).
+        submitIdRef.current += 1;
+        setIsSubmitting(false);
+      }
       onOpenChange(next);
     },
-    [isBusy, onOpenChange],
+    [onOpenChange],
   );
 
   React.useEffect(() => {
