@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createAuthServerHandler } from '../handler';
 import type { AuthServerConfig } from '../config';
+import { HYPHA_CHANNEL_ID } from '../client-profiles';
 
 vi.mock('@better-auth/oauth-provider', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -83,6 +84,7 @@ describe('a grant write that fails after the library accepted the consent', () =
       q.sql.includes('delete from as_oauth_consent'),
     );
     expect(del).toHaveLength(1);
-    expect(del[0]!.params).toEqual(['did:privy:a', 'app-1']);
+    // Only the approval's own channel: the app's other channels keep their consent (#2981).
+    expect(del[0]!.params).toEqual(['did:privy:a', 'app-1', HYPHA_CHANNEL_ID]);
   });
 });

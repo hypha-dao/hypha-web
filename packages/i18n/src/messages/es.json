@@ -6551,6 +6551,14 @@
       "disconnectTitle": "¿Desconectar {name}?",
       "confirmDisconnect": "Ya no podrá usar tu cuenta de Hypha. El acceso que ya tiene termina en un máximo de 10 minutos. Para volver a usarla, conéctala de nuevo desde la app.",
       "disconnected": "{name} está desconectada.",
+      "substrates": "Sustratos",
+      "disconnectFromTitle": "¿Desconectar {name} de {substrate}?",
+      "confirmDisconnectSubstrate": "Ya no podrá usar tu cuenta de Hypha en {substrate} y volverá a pedir tu aprobación si la conectas allí. En tus otros sustratos sigue conectada. El acceso que ya tiene en {substrate} termina en un máximo de 10 minutos.",
+      "disconnectedFrom": "{name} está desconectada de {substrate}.",
+      "spacesNamesUnread": "No se pudieron cargar los nombres de los espacios en este momento.",
+      "spaceNumber": "Espacio #{id}",
+      "spacesGone": "Ya no están entre tus espacios: {count}.",
+      "spacesGoneDetail": "{count, plural, one {{name} no puede actuar por ti allí, pero aún puede leer lo que tú puedes ver sin ser miembro. Para quitarlo, guarda en «Cambiar espacios» una selección de espacios concretos, o desconecta.} other {{name} no puede actuar por ti allí, pero aún puede leer lo que tú puedes ver sin ser miembro. Para quitarlos, guarda en «Cambiar espacios» una selección de espacios concretos, o desconecta.}}",
       "failed": "Algo salió mal y no se cambió nada. Inténtalo de nuevo."
     },
     "consent": {
