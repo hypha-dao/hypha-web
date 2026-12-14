@@ -24,14 +24,15 @@ const PANEL_WIDTH = '320px';
 
 /**
  * What a host leaves out of the chat: what makes no sense inside one Space
- * (the Everywhere scope, the ecosystem room) and what a host does not offer
- * yet (new conversations and people search, agent replies, calls,
- * notification settings).
+ * (the Everywhere scope, the ecosystem room, people search across the whole
+ * network: a host finds people who share a Space with the visitor) and what
+ * a host does not offer yet (agent replies, calls, notification settings).
  */
 export const WHITE_LABEL_CHAT_CAPABILITIES: Partial<ChatPanelCapabilities> = {
   everywhereScope: false,
   ecosystemRoom: false,
-  newConversation: false,
+  newConversation: true,
+  networkPeopleSearch: false,
   mentions: true,
   agentReplies: false,
   calls: false,

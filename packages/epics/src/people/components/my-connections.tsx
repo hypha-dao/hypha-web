@@ -1950,7 +1950,7 @@ export function MyConnections({
   /** Features this list may leave out (the scope choice, new conversations and search). */
   capabilities?: Partial<ChatPanelCapabilities>;
 }) {
-  const { everywhereScope, newConversation } =
+  const { everywhereScope, newConversation, networkPeopleSearch } =
     resolveChatPanelCapabilities(capabilities);
   const t = useTranslations('Connections');
   const tChat = useTranslations('MemberHome');
@@ -2444,10 +2444,14 @@ export function MyConnections({
       setSearching(true);
       void (async () => {
         try {
-          const result = await fetchMessageDirectorySearch(term, {
-            headers: { Authorization: `Bearer ${jwt}` },
-            signal: controller.signal,
-          });
+          const result = await fetchMessageDirectorySearch(
+            term,
+            {
+              headers: { Authorization: `Bearer ${jwt}` },
+              signal: controller.signal,
+            },
+            { network: networkPeopleSearch },
+          );
           if (!controller.signal.aborted) setSearchDirectory(result.people);
         } catch (error) {
           if (error instanceof DOMException && error.name === 'AbortError') {
@@ -2462,7 +2466,7 @@ export function MyConnections({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [jwt, query]);
+  }, [jwt, networkPeopleSearch, query]);
 
   useEffect(() => {
     if (!wantsFullDirectory || !jwt || fullDirectoryRequested.current) {

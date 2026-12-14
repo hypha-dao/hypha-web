@@ -53,12 +53,13 @@ describe('the chat on a host', () => {
     });
   });
 
-  it('leaves out the scope choice, the ecosystem room, new conversations, agent replies, calls and notification settings', () => {
+  it('leaves out the scope choice, the ecosystem room, network-wide people search, agent replies, calls and notification settings', () => {
     expect(resolveChatPanelCapabilities(WHITE_LABEL_CHAT_CAPABILITIES)).toEqual(
       {
         everywhereScope: false,
         ecosystemRoom: false,
-        newConversation: false,
+        newConversation: true,
+        networkPeopleSearch: false,
         mentions: true,
         agentReplies: false,
         calls: false,

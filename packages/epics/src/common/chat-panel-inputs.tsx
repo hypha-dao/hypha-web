@@ -55,11 +55,18 @@ export type ChatPanelCapabilities = {
   /** The ecosystem room in the Space room choice. */
   ecosystemRoom: boolean;
   /**
-   * The new-conversation picker and people search in the Messages list. A
-   * member card's Chat button is not covered: it opens the direct message
-   * with that member, created on first use.
+   * The search box (the visitor's own conversations and people to write to)
+   * and the new-group picker in the Messages list. A member card's Chat
+   * button is not covered: it opens the direct message with that member,
+   * created on first use.
    */
   newConversation: boolean;
+  /**
+   * People search also looks across the whole network. Without it, people
+   * search (in the Messages list and when adding people to a group) finds
+   * only people who share a Space with the visitor.
+   */
+  networkPeopleSearch: boolean;
   /** The mention picker in the composer. */
   mentions: boolean;
   /** Asking an agent to reply when it is mentioned. */
@@ -75,6 +82,7 @@ export const ALL_CHAT_PANEL_CAPABILITIES: ChatPanelCapabilities = {
   everywhereScope: true,
   ecosystemRoom: true,
   newConversation: true,
+  networkPeopleSearch: true,
   mentions: true,
   agentReplies: true,
   calls: true,
