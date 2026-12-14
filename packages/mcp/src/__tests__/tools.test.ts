@@ -1144,3 +1144,14 @@ describe('every tool: refusals, deadline, errors', () => {
     expect(JSON.stringify(logs)).not.toContain('postgres');
   });
 });
+
+describe('server capabilities', () => {
+  it('advertises a tool list that never changes, with tools registered (#2998)', async () => {
+    const { client, close } = await connect(makeDeps().deps);
+    expect(client.getServerCapabilities()?.tools).toEqual({
+      listChanged: false,
+    });
+    expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+    await close();
+  });
+});

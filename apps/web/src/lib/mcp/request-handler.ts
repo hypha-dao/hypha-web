@@ -398,8 +398,9 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
           writesEnabled: active.writesEnabled,
           keepAlive: deps.keepAlive,
         }),
-      // Modern clients only (D34); never stream (no progress messages in this release).
-      { legacy: 'reject', responseMode: 'json' },
+      // Modern clients only (D34). The default response mode answers in plain JSON unless
+      // something is sent before the result, and no tool sends anything mid-call.
+      { legacy: 'reject' },
     );
     return handler.fetch(request);
   };
