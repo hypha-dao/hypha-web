@@ -14,7 +14,7 @@ export const useDocumentBySlug = (
   documentSlug: string,
 ): UseDocumentBySlugReturn => {
   const endpoint = React.useMemo(
-    () => `/api/v1/documents/${documentSlug}/`,
+    () => `/api/v1/documents/${encodeURIComponent(documentSlug)}/`,
     [documentSlug],
   );
   const { data: document, isLoading } = useSWR(

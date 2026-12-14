@@ -29,7 +29,9 @@ export function VotersOverlay() {
   });
 
   const closeUrl = sectionHref('agreements');
-  const backUrl = `${closeUrl}/proposal/${document?.slug ?? documentSlug}`;
+  const backUrl = `${closeUrl}/proposal/${encodeURIComponent(
+    document?.slug ?? documentSlug,
+  )}`;
 
   return (
     <ProposalOverlayShell>
