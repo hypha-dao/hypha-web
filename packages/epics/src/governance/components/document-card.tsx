@@ -295,9 +295,7 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
               height="16px"
               loading={isLoading || isLoadingEvents}
             >
-              {dateLabel ? (
-                <p className="craft-meta m-0">{dateLabel}</p>
-              ) : null}
+              {dateLabel ? <p className="craft-meta m-0">{dateLabel}</p> : null}
             </Skeleton>
           ) : null}
         </div>
