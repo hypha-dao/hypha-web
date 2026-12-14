@@ -1621,6 +1621,7 @@
     },
     "noMessagesMatch": "Ningún mensaje coincide con tu búsqueda.",
     "noMembersMatchSearch": "Ningún miembro coincide con tu búsqueda.",
+    "peopleSearchFailed": "La búsqueda de personas ha fallado. Inténtalo de nuevo.",
     "searchMembers": "Buscar miembros",
     "startConversation": "Iniciar conversación"
   },

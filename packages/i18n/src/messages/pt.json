@@ -1621,6 +1621,7 @@
     },
     "noMessagesMatch": "Nenhuma mensagem corresponde à tua pesquisa.",
     "noMembersMatchSearch": "Nenhum membro corresponde à tua pesquisa.",
+    "peopleSearchFailed": "A pesquisa de pessoas falhou. Tenta novamente.",
     "searchMembers": "Pesquisar membros",
     "startConversation": "Iniciar conversa"
   },

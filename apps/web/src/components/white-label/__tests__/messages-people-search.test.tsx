@@ -124,7 +124,13 @@ const SEARCH_LABEL = (
   defaultMessages as unknown as Record<string, Record<string, string>>
 ).Connections!.search!;
 
+const CONNECTIONS = (
+  defaultMessages as unknown as Record<string, Record<string, string>>
+).Connections!;
+
 const requested: string[] = [];
+/** Set to make the people search request fail. */
+let searchStatus = 200;
 
 function HostTree() {
   return (
@@ -216,7 +222,8 @@ beforeAll(() => {
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       requested.push(String(input));
-      return new Response('null', { status: 200 });
+      const isSearch = String(input).includes('/people/me/intelligence?q=');
+      return new Response('null', { status: isSearch ? searchStatus : 200 });
     }),
   );
 });
@@ -224,31 +231,58 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   requested.length = 0;
+  searchStatus = 200;
 });
+
+async function renderAndSearch(term: string) {
+  await act(async () => {
+    render(<HostTree />);
+  });
+  const box = await vi.waitFor(
+    () => {
+      const found = screen
+        .getAllByPlaceholderText(SEARCH_LABEL)
+        .find((input) => input.tagName === 'INPUT');
+      expect(found).toBeDefined();
+      return found!;
+    },
+    { timeout: 10000 },
+  );
+  await act(async () => {
+    fireEvent.change(box, { target: { value: term } });
+  });
+  await vi.waitFor(
+    () =>
+      expect(requested).toContain(`/api/v1/people/me/intelligence?q=${term}`),
+    { timeout: 10000 },
+  );
+  return box;
+}
 
 describe('people search in Messages on a host', () => {
   it('shows the search box, and searches only people who share a Space', async () => {
-    await act(async () => {
-      render(<HostTree />);
-    });
-    const box = await vi.waitFor(
-      () => {
-        const found = screen
-          .getAllByPlaceholderText(SEARCH_LABEL)
-          .find((input) => input.tagName === 'INPUT');
-        expect(found).toBeDefined();
-        return found!;
-      },
-      { timeout: 10000 },
-    );
+    await renderAndSearch('Ada');
 
-    await act(async () => {
-      fireEvent.change(box, { target: { value: 'Ada' } });
-    });
+    expect(requested.some((url) => url.includes('/people/search'))).toBe(false);
+  });
+
+  it('says the search failed, not that nobody matches', async () => {
+    searchStatus = 503;
+    const box = await renderAndSearch('Ada');
+
     await vi.waitFor(
-      () => expect(requested).toContain('/api/v1/people/me/intelligence?q=Ada'),
+      () =>
+        expect(screen.getByRole('alert').textContent).toBe(
+          CONNECTIONS.peopleSearchFailed,
+        ),
       { timeout: 10000 },
     );
-    expect(requested.some((url) => url.includes('/people/search'))).toBe(false);
+    expect(screen.queryByText(CONNECTIONS.noMembersMatchSearch!)).toBeNull();
+
+    // Clearing the search clears the error.
+    await act(async () => {
+      fireEvent.change(box, { target: { value: '' } });
+    });
+    expect(screen.queryByText(CONNECTIONS.peopleSearchFailed!)).toBeNull();
   });
 });

@@ -840,6 +840,7 @@
     },
     "noMessagesMatch": "Aucun message ne correspond à ta recherche.",
     "noMembersMatchSearch": "Aucun membre ne correspond à ta recherche.",
+    "peopleSearchFailed": "La recherche de personnes a échoué. Réessaie.",
     "searchMembers": "Rechercher des membres",
     "startConversation": "Démarrer une conversation"
   },

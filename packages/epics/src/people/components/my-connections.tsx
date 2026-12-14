@@ -2162,6 +2162,8 @@ export function MyConnections({
     ConnectionPerson[] | null
   >(null);
   const [searching, setSearching] = useState(false);
+  /** The people search itself failed, which is not the same as no match. */
+  const [searchFailed, setSearchFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const [directoryComplete, setDirectoryComplete] = useState(false);
@@ -2434,6 +2436,7 @@ export function MyConnections({
 
   useEffect(() => {
     const term = query.trim();
+    setSearchFailed(false);
     if (!term || !jwt) {
       setSearchDirectory(null);
       setSearching(false);
@@ -2452,7 +2455,10 @@ export function MyConnections({
             },
             { network: networkPeopleSearch },
           );
-          if (!controller.signal.aborted) setSearchDirectory(result.people);
+          if (!controller.signal.aborted) {
+            setSearchDirectory(result.people);
+            setSearchFailed(result.failed);
+          }
         } catch (error) {
           if (error instanceof DOMException && error.name === 'AbortError') {
             return;
@@ -3719,9 +3725,15 @@ export function MyConnections({
           {searching && needle ? (
             <p className="text-2 text-muted-foreground">{t('loading')}</p>
           ) : suggestionCards.length === 0 ? (
-            <p className="text-2 text-muted-foreground">
-              {needle ? t('noMembersMatchSearch') : t('suggestionsEmpty')}
-            </p>
+            searchFailed && needle ? (
+              <p className="text-2 text-error-11" role="alert">
+                {t('peopleSearchFailed')}
+              </p>
+            ) : (
+              <p className="text-2 text-muted-foreground">
+                {needle ? t('noMembersMatchSearch') : t('suggestionsEmpty')}
+              </p>
+            )
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {suggestionCards.map((card) => (
@@ -4079,6 +4091,7 @@ export function MyConnections({
                 isMatrixAvailable &&
                 shownRows.length === 0 &&
                 !searching &&
+                !(searchFailed && needle) &&
                 // Direct/Messages empty is Matrix-driven. Suggestions wait for
                 // intelligence so "reach out" does not flash empty then fill.
                 (section === 'messages' || home != null) ? (
@@ -4095,6 +4108,14 @@ export function MyConnections({
                           : mobileTab !== 'direct')
                       ? t('inbox.empty')
                       : t('empty')}
+                  </p>
+                ) : null}
+
+                {/* Said whether or not some of the visitor's own
+                    conversations match: people are missing either way. */}
+                {section !== 'archived' && searchFailed && needle ? (
+                  <p className="text-2 text-error-11" role="alert">
+                    {t('peopleSearchFailed')}
                   </p>
                 ) : null}
 
