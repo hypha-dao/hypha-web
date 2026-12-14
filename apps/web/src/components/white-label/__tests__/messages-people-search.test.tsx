@@ -223,7 +223,10 @@ beforeAll(() => {
     vi.fn(async (input: RequestInfo | URL) => {
       requested.push(String(input));
       const isSearch = String(input).includes('/people/me/intelligence?q=');
-      return new Response('null', { status: isSearch ? searchStatus : 200 });
+      // A healthy search answers an empty list; anything else answers nothing.
+      return new Response(isSearch ? '{"connections":[]}' : 'null', {
+        status: isSearch ? searchStatus : 200,
+      });
     }),
   );
 });
@@ -263,6 +266,13 @@ describe('people search in Messages on a host', () => {
   it('shows the search box, and searches only people who share a Space', async () => {
     await renderAndSearch('Ada');
 
+    // A healthy search with no result is "no match", not a failure.
+    await screen.findByText(
+      CONNECTIONS.noMembersMatchSearch!,
+      {},
+      { timeout: 10000 },
+    );
+    expect(screen.queryByText(CONNECTIONS.peopleSearchFailed!)).toBeNull();
     expect(requested.some((url) => url.includes('/people/search'))).toBe(false);
   });
 
