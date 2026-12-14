@@ -784,7 +784,7 @@ export function NewDealDialog({
           <Button
             type="button"
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleOpenChange(false)}
           >
             {t('cancel')}
           </Button>
