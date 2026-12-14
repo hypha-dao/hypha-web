@@ -141,6 +141,7 @@ import {
 } from './human-chat-panel/signal-room';
 import { useChatRoomTyping } from './human-chat-panel/use-chat-room-typing';
 import type { ChatPanelTab } from './human-chat-panel';
+import { useQuestHelperEnabled } from './action-capabilities';
 import { useHumanChatPanel } from './human-chat-panel-context';
 import {
   applyConversationRoomTitle,
@@ -1583,6 +1584,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
   const sendAbortControllerRef = useRef<AbortController | null>(null);
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const helperAcceptRef = useRef<(text: string) => boolean>(() => false);
+  const questHelperEnabled = useQuestHelperEnabled();
   const [helperMessages, setHelperMessages] = useState<
     QuestHelperThread['messages'] | null
   >(null);
@@ -3489,17 +3491,29 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     [mentionCandidates, mentionDisplayOverride, resolveMemberLabel],
   );
 
+  /**
+   * The picker's rows. Without agent replies nothing would answer a mention of
+   * AI Agents, so the picker does not offer it; its label stays known above,
+   * so a mention already in the room still reads as a name.
+   */
   const composerMentionCandidates = useMemo(
     () =>
-      mentionCandidates.map((candidate) => {
-        if (candidate.agentIcon || candidate.rowKey === 'agent') {
-          return candidate;
-        }
-        const resolved = mentionLabelByUserId.get(candidate.userId)?.trim();
-        if (!resolved || resolved === candidate.displayLabel) return candidate;
-        return { ...candidate, displayLabel: resolved };
-      }),
-    [mentionCandidates, mentionLabelByUserId],
+      mentionCandidates
+        .filter(
+          (candidate) =>
+            chatCapabilities.agentReplies || candidate.rowKey !== 'agent',
+        )
+        .map((candidate) => {
+          if (candidate.agentIcon || candidate.rowKey === 'agent') {
+            return candidate;
+          }
+          const resolved = mentionLabelByUserId.get(candidate.userId)?.trim();
+          if (!resolved || resolved === candidate.displayLabel) {
+            return candidate;
+          }
+          return { ...candidate, displayLabel: resolved };
+        }),
+    [chatCapabilities.agentReplies, mentionCandidates, mentionLabelByUserId],
   );
 
   const duplicateSanitizedDisplayKeys = useMemo(
@@ -3852,7 +3866,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
 
   /** `@` when there is anyone to mention (joined members and/or roster-linked MXIDs). */
   const mentionPickerEnabled =
-    chatCapabilities.mentions && mentionCandidates.length > 0;
+    chatCapabilities.mentions && composerMentionCandidates.length > 0;
   useEffect(() => {
     if ((!isDirectConversation && !isPipelineThread) || !client || !roomId)
       return;
@@ -7795,7 +7809,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
                         {t('publicRoomTitle')} — {t('publicWelcome')}
                       </p>
                     ) : null}
-                    {coherenceChannel === 'quest' &&
+                    {questHelperEnabled &&
+                    coherenceChannel === 'quest' &&
                     coherenceSlug?.trim() &&
                     parseQuestDraftChatSlug(coherenceSlug.trim()) == null &&
                     (coherenceSpaceSlug?.trim() || spaceSlug) ? (
