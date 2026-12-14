@@ -340,8 +340,7 @@ function AppCard({
     setEditing(true);
   };
 
-  // A chosen Space missing from the person's list on this substrate (they left it, or it was
-  // archived) is not named: the app cannot act there for them, and the note says what it can read.
+  // A chosen Space missing from the person's list on this substrate (they left it) is not named: the app cannot act there for them, and the note says what it can read.
   // When the list could not be read at all, no Space can be told apart, so none is named.
   const chosenList =
     app.reads && Array.isArray(app.spaces) && app.spaces.length > 0

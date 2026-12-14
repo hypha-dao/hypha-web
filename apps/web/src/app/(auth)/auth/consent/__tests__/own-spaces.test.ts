@@ -60,6 +60,9 @@ describe('reachableSpacesForChannel', () => {
       // The caller bound in the channel, never the platform's.
       { actor: BOUND, channelId: HYPHA },
     );
+    // Archived Spaces stay selectable: the person is still a member of them.
+    expect(listSpaces.mock.calls[0]![0]).not.toHaveProperty('omitFlagArchived');
+    expect(listSpaces.mock.calls[0]![0]).not.toHaveProperty('omitArchived');
     expect(result).toEqual([
       {
         id: 1,
