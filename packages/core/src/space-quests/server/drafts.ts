@@ -34,6 +34,26 @@ export type DeleteQuestDraftResult =
   | { ok: true }
   | { ok: false; error: 'not_found' | 'forbidden' };
 
+/**
+ * A draft is listed for the person who created it and for space members they
+ * invited onto it (participants / selected lead). Unshared drafts stay private.
+ */
+export function questDraftVisibleToViewer(
+  viewerPersonId: number,
+  draft: {
+    authorPersonId: number;
+    payload?: unknown;
+  },
+): boolean {
+  if (draft.authorPersonId === viewerPersonId) return true;
+  const parsed = schemaQuestCreateDraftPayload.safeParse(draft.payload);
+  if (!parsed.success) return false;
+  if (parsed.data.draft.selectedLeadPersonId === viewerPersonId) return true;
+  return parsed.data.draft.members.some(
+    (member) => member.personId === viewerPersonId,
+  );
+}
+
 function authorDisplayName(row: {
   authorName: string | null;
   authorSurname: string | null;
@@ -110,7 +130,7 @@ const draftSelect = {
 };
 
 export async function listSpaceQuestDrafts(
-  { spaceSlug }: { spaceSlug: string },
+  { spaceSlug, viewerPersonId }: { spaceSlug: string; viewerPersonId: number },
   { db }: DbConfig,
 ): Promise<QuestDraftListItem[] | null> {
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
@@ -122,6 +142,7 @@ export async function listSpaceQuestDrafts(
       updatedAt: spaceQuestDrafts.updatedAt,
       authorPersonId: spaceQuestDrafts.authorPersonId,
       chatRoomId: spaceQuestDrafts.chatRoomId,
+      payload: spaceQuestDrafts.payload,
       authorName: people.name,
       authorSurname: people.surname,
       authorNickname: people.nickname,
@@ -130,11 +151,22 @@ export async function listSpaceQuestDrafts(
     .innerJoin(people, eq(people.id, spaceQuestDrafts.authorPersonId))
     .where(eq(spaceQuestDrafts.spaceId, space.id))
     .orderBy(desc(spaceQuestDrafts.updatedAt));
-  return rows.map(listItem);
+  return rows
+    .filter((row) =>
+      questDraftVisibleToViewer(viewerPersonId, {
+        authorPersonId: row.authorPersonId,
+        payload: row.payload,
+      }),
+    )
+    .map(listItem);
 }
 
 export async function getSpaceQuestDraft(
-  { spaceSlug, draftId }: { spaceSlug: string; draftId: number },
+  {
+    spaceSlug,
+    draftId,
+    viewerPersonId,
+  }: { spaceSlug: string; draftId: number; viewerPersonId?: number },
   { db }: DbConfig,
 ): Promise<QuestDraftRecord | null> {
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
@@ -153,7 +185,7 @@ export async function getSpaceQuestDraft(
   if (!row) return null;
   const payload = schemaQuestCreateDraftPayload.safeParse(row.payload);
   if (!payload.success) return null;
-  return recordFromRow(
+  const record = recordFromRow(
     row,
     {
       name: row.authorName,
@@ -162,6 +194,13 @@ export async function getSpaceQuestDraft(
     },
     payload.data,
   );
+  if (
+    viewerPersonId != null &&
+    !questDraftVisibleToViewer(viewerPersonId, record)
+  ) {
+    return null;
+  }
+  return record;
 }
 
 export async function saveSpaceQuestDraft(

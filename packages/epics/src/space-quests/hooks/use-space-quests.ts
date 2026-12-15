@@ -488,8 +488,9 @@ export async function deleteSpaceQuestRequest({
 }
 
 /**
- * Space quest drafts visible to members. `enabled: false` (a delivery without
- * the create flow) fetches nothing and reports the list as not visible.
+ * Quest drafts the signed-in viewer created or was invited to collaborate on.
+ * `enabled: false` (a delivery without the create flow) fetches nothing and
+ * reports the list as not visible.
  */
 export function useMyQuestDrafts(
   spaceSlug: string | undefined,

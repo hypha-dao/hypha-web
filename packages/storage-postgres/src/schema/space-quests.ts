@@ -172,8 +172,8 @@ export const spaceQuestDeliverables = pgTable(
 );
 
 /**
- * Unfinished create-quest form for a space. Visible to space members so they
- * can shape it together. Not a quest row and not an agreement.
+ * Unfinished create-quest form for a space. Listed for the author and invited
+ * collaborators. Not a quest row and not an agreement.
  */
 export const spaceQuestDrafts = pgTable(
   'space_quest_drafts',
