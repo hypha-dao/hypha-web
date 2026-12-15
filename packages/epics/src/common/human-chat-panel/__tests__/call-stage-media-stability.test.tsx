@@ -477,6 +477,22 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     expect(status.querySelector('[data-call-stall-indicator]')).not.toBeNull();
   });
 
+  it('a placeholder tile draws the reaction of someone with no media yet (#2857)', () => {
+    setup({
+      props: {
+        inCallUserIds: [ME, ANA, BEN],
+        getFloatingReactions: (userId) =>
+          userId === BEN
+            ? [{ id: 'reaction-1', emoji: '🎉', userId: BEN }]
+            : [],
+      },
+    });
+    const placeholder = document.querySelector(
+      '[data-call-tile="placeholder"]',
+    )!;
+    expect(placeholder.textContent).toContain('🎉');
+  });
+
   it('tiles are mounted but hidden until the stage is measured, then shown without a remount', () => {
     media.restore();
     media = installFakeMediaEnvironment({ stageSize: null });

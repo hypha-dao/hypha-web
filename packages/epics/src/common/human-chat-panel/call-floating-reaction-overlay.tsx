@@ -1,22 +1,15 @@
 'use client';
 
-import { useMemo } from 'react';
+import { CALL_FLOATING_REACTION_MS } from '@hypha-platform/core/client';
 import { cn } from '@hypha-platform/ui-utils';
 import type { CallFloatingReaction } from './use-call-reactions';
-
-const FLOAT_MS = 2_500;
 
 export function CallFloatingReactionOverlay({
   reactions,
 }: {
   reactions: CallFloatingReaction[];
 }) {
-  const slots = useMemo(
-    () => reactions.slice(-3).map((reaction, index) => ({ reaction, index })),
-    [reactions],
-  );
-
-  if (slots.length === 0) return null;
+  if (reactions.length === 0) return null;
 
   return (
     <>
@@ -40,7 +33,7 @@ export function CallFloatingReactionOverlay({
         className="pointer-events-none absolute inset-0 z-[4] overflow-hidden"
         aria-hidden
       >
-        {slots.map(({ reaction, index }) => (
+        {reactions.map((reaction) => (
           <span
             key={reaction.id}
             className={cn(
@@ -48,9 +41,9 @@ export function CallFloatingReactionOverlay({
               reaction.style === 'effect' ? 'text-4xl' : 'text-2xl',
             )}
             style={{
-              left: `${18 + index * 22}%`,
-              bottom: `${28 + index * 8}%`,
-              animation: `hypha-call-floating-reaction ${FLOAT_MS}ms ease-out forwards`,
+              left: '18%',
+              bottom: '28%',
+              animation: `hypha-call-floating-reaction ${CALL_FLOATING_REACTION_MS}ms ease-out forwards`,
             }}
           >
             {reaction.emoji}
