@@ -154,6 +154,7 @@ export default async function WhiteLabelSpaceLayout({
         logoUrl={logo}
         initialScreenLayout={space.screenLayout}
         showAuthControl={showAuthControl}
+        chatOn={chatOn}
         hasMenu={hasMenu}
         coherenceEnabled={coherenceEnabled}
         memoryEnabled={memoryEnabled}

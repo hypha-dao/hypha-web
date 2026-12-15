@@ -302,6 +302,8 @@ describe('isApiWriteAllowed for Compass: fails closed', () => {
     );
     expect(compassRules.length).toBe(3);
     for (const rule of WL_API_WRITE_ALLOWLIST) {
+      // Item discussions (no value) apply to every host with login.
+      if (rule.needs === undefined) continue;
       expect(rule.needs === 'compass').toBe(
         rule.pattern.startsWith('/api/v1/spaces/:slug/context'),
       );

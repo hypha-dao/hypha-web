@@ -51,7 +51,10 @@ import { stripExchangeDetailsBlock } from '../../governance/utils/strip-exchange
 import { MarkdownSuspense } from '@hypha-platform/ui/server';
 import { ButtonClose, ExpireProposalBanner } from '@hypha-platform/epics';
 import { ProposalDiscussionChat } from './proposal-discussion-chat';
-import { useVoteEnabled } from '../../common/action-capabilities';
+import {
+  useDiscussionEnabled,
+  useVoteEnabled,
+} from '../../common/action-capabilities';
 
 import { useAuthentication } from '@hypha-platform/authentication';
 import { ProposalActivateSpacesData } from '../../governance/components/proposal-activate-spaces-data';
@@ -488,7 +491,9 @@ type ProposalDetailProps = ProposalHeadProps & {
   spacesForWhitelist?: Space[];
   /**
    * Read-only view (white-label pages): no vote, withdraw, resubmit, expire
-   * banner or discussion. Off by default, so the main app is unchanged.
+   * banner or discussion, except what the delivery's capabilities bring back
+   * (vote where it can vote, the discussion where its chat engine runs). Off
+   * by default, so the main app is unchanged.
    */
   readOnly?: boolean;
 };
@@ -548,6 +553,8 @@ export const ProposalDetail = ({
   // Display-only page, except where this delivery can vote (host with login).
   const voteEnabled = useVoteEnabled();
   const canAct = !readOnly || voteEnabled;
+  const discussionEnabled = useDiscussionEnabled();
+  const canDiscuss = !readOnly || discussionEnabled;
   const { documents: documentsArrays } = useSpaceDocumentsWithStatuses({
     spaceId: effectiveWeb3SpaceId,
     spaceSlug,
@@ -1355,7 +1362,7 @@ export const ProposalDetail = ({
           />
         </>
       )}
-      {documentSlug && !readOnly ? (
+      {documentSlug && canDiscuss ? (
         <ProposalDiscussionChat
           documentSlug={documentSlug}
           title={title}
