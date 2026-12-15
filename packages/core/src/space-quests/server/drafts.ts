@@ -332,6 +332,7 @@ export async function deleteSpaceQuestDraft(
     .select({
       id: spaceQuestDrafts.id,
       authorPersonId: spaceQuestDrafts.authorPersonId,
+      payload: spaceQuestDrafts.payload,
     })
     .from(spaceQuestDrafts)
     .where(
@@ -343,6 +344,9 @@ export async function deleteSpaceQuestDraft(
     .limit(1);
   if (!current) return { ok: false, error: 'not_found' };
   if (current.authorPersonId !== actorPersonId) {
+    if (!questDraftVisibleToViewer(actorPersonId, current)) {
+      return { ok: false, error: 'not_found' };
+    }
     return { ok: false, error: 'forbidden' };
   }
   await db

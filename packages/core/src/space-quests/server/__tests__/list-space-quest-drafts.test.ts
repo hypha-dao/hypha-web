@@ -7,6 +7,7 @@ vi.mock('../../../space/server/queries', () => ({
 
 import { findSpaceBySlug } from '../../../space/server/queries';
 import {
+  deleteSpaceQuestDraft,
   getSpaceQuestDraft,
   listSpaceQuestDrafts,
   questDraftVisibleToViewer,
@@ -232,5 +233,59 @@ describe('getSpaceQuestDraft visibility', () => {
         { db: getDb(unsharedDraft) },
       ),
     ).resolves.toBeNull();
+  });
+});
+
+function deleteDb(found: unknown | undefined) {
+  const del = vi.fn(async () => undefined);
+  return {
+    db: {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => (found ? [found] : []),
+          }),
+        }),
+      }),
+      delete: vi.fn(() => ({
+        where: del,
+      })),
+    } as DbConfig['db'],
+    del,
+  };
+}
+
+describe('deleteSpaceQuestDraft visibility', () => {
+  beforeEach(() => {
+    vi.mocked(findSpaceBySlug).mockResolvedValue({
+      id: 3,
+      slug: 'sandbox',
+    } as never);
+  });
+
+  it('returns not_found when another member cannot see the draft', async () => {
+    const { db, del } = deleteDb(unsharedDraft);
+    await expect(
+      deleteSpaceQuestDraft(
+        {
+          spaceSlug: 'sandbox',
+          draftId: HIDDEN_DRAFT_ID,
+          actorPersonId: OTHER,
+        },
+        { db },
+      ),
+    ).resolves.toEqual({ ok: false, error: 'not_found' });
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it('returns forbidden when a collaborator can see the draft but is not the author', async () => {
+    const { db, del } = deleteDb(sharedDraft);
+    await expect(
+      deleteSpaceQuestDraft(
+        { spaceSlug: 'sandbox', draftId: 5, actorPersonId: VIEWER },
+        { db },
+      ),
+    ).resolves.toEqual({ ok: false, error: 'forbidden' });
+    expect(del).not.toHaveBeenCalled();
   });
 });

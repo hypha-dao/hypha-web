@@ -199,7 +199,7 @@ describe('createSpaceQuest carries the draft discussion room', () => {
 
     expect(result.ok).toBe(true);
     expect(getSpaceQuestDraft).toHaveBeenCalledWith(
-      { spaceSlug: 'alpha', draftId: 12 },
+      { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 7 },
       { db },
     );
     expect(rowsOf(spaceQuests)[0]).toMatchObject({
@@ -260,5 +260,63 @@ describe('createSpaceQuest carries the draft discussion room', () => {
     expect(result.ok).toBe(true);
     expect(getSpaceQuestDraft).not.toHaveBeenCalled();
     expect(rowsOf(spaceQuests)[0]?.chatRoomId).toBeNull();
+  });
+
+  it('does not create a quest from another member unshared draftId', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(null);
+    const { db, rowsOf } = captureDb();
+    const input = schemaCreateSpaceQuest.parse({
+      name: 'Garden',
+      leadPersonId: 9,
+      draftId: 12,
+    });
+
+    const result = await createSpaceQuest(
+      {
+        spaceSlug: 'alpha',
+        input,
+        actor: { id: 9, name: 'Other', avatarUrl: null },
+      },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toEqual({ ok: false, error: 'not_found' });
+    expect(getSpaceQuestDraft).toHaveBeenCalledWith(
+      { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 9 },
+      { db },
+    );
+    expect(rowsOf(spaceQuests)).toEqual([]);
+  });
+
+  it('carries the draft room when a collaborator publishes', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValue({
+      id: 12,
+      chatRoomId: '!draft:example.org',
+    } as never);
+    const { db, rowsOf } = captureDb();
+    const input = schemaCreateSpaceQuest.parse({
+      name: 'Garden',
+      leadPersonId: 8,
+      draftId: 12,
+    });
+
+    const result = await createSpaceQuest(
+      {
+        spaceSlug: 'alpha',
+        input,
+        actor: { id: 8, name: 'Grace Hopper', avatarUrl: null },
+      },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(getSpaceQuestDraft).toHaveBeenCalledWith(
+      { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 8 },
+      { db },
+    );
+    expect(rowsOf(spaceQuests)[0]).toMatchObject({
+      chatRoomId: '!draft:example.org',
+      status: 'proposed',
+    });
   });
 });

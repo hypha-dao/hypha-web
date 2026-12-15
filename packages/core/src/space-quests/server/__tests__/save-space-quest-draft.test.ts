@@ -155,6 +155,41 @@ describe('saveSpaceQuestDraft concurrency', () => {
     expect(db.update).not.toHaveBeenCalled();
   });
 
+  it('does not update an unshared draft when expectedUpdatedAt matches', async () => {
+    const currentAt = new Date('2026-12-12T08:00:00.000Z');
+    const current = {
+      id: 987_654_321,
+      spaceId: 3,
+      updatedAt: currentAt,
+      authorPersonId: 2,
+      payload: unsharedPayload,
+      name: 'Garden',
+      chatRoomId: null,
+    };
+    const db = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => [current],
+          }),
+        }),
+      }),
+      update: vi.fn(),
+    };
+    const result = await saveSpaceQuestDraft(
+      {
+        spaceSlug: 'sandbox',
+        authorPersonId: 9,
+        id: 987_654_321,
+        expectedUpdatedAt: currentAt.toISOString(),
+        payload: unsharedPayload,
+      },
+      { db } as DbConfig,
+    );
+    expect(result).toEqual({ ok: false, error: 'not_found' });
+    expect(db.update).not.toHaveBeenCalled();
+  });
+
   it('advances updatedAt by at least 1ms when now equals the current token', async () => {
     const currentAt = new Date('2026-12-12T08:00:00.000Z');
     vi.useFakeTimers();

@@ -401,7 +401,11 @@ export async function createSpaceQuest(
   let inheritedRoomId: string | null = null;
   if (input.draftId) {
     const draft = await getSpaceQuestDraft(
-      { spaceSlug, draftId: input.draftId },
+      {
+        spaceSlug,
+        draftId: input.draftId,
+        viewerPersonId: actor?.id ?? undefined,
+      },
       { db },
     );
     if (!draft) return { ok: false, error: 'not_found' };
@@ -573,7 +577,11 @@ export async function createSpaceQuest(
   // landed while we were inserting. Submission does not wait on Matrix.
   if (input.draftId && !storedQuestChatRoomId(createdChatRoomId)) {
     const latestDraft = await getSpaceQuestDraft(
-      { spaceSlug, draftId: input.draftId },
+      {
+        spaceSlug,
+        draftId: input.draftId,
+        viewerPersonId: actor?.id ?? undefined,
+      },
       { db },
     );
     const draftRoom = storedQuestChatRoomId(latestDraft?.chatRoomId);
