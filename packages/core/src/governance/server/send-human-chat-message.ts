@@ -12,6 +12,7 @@ import {
   joinMatrixUserToRoom,
 } from '../../matrix/server/room-membership';
 import { decideRoomJoin } from '../../matrix/server/room-access';
+import { authorizeSpacePanelInteraction } from '../../space/server/authorize-space-panel-interaction';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 import { resolvePersonMatrixUserId } from '../../matrix/server/person-matrix-user-id';
 import {
@@ -53,6 +54,9 @@ export type SendHumanChatMessageResult =
       navigation: HumanChatNavigationPayload;
     }
   | { ok: false; error: string };
+
+const MEMBERS_ONLY_ERROR =
+  'Only members and delegates of this space can post in this chat.';
 
 function buildHumanChatNavigation(args: {
   lang: string;
@@ -189,6 +193,14 @@ export async function sendHumanChatMessageForSpace(
   } else {
     targetRoomId = host.chatRoomId?.trim() || '';
     if (!targetRoomId) {
+      // Only a member or delegate may have the room made.
+      const membership = await authorizeSpacePanelInteraction({
+        spaceSlug,
+        authToken: input.authToken as string,
+      });
+      if (!membership.authorized) {
+        return { ok: false, error: MEMBERS_ONLY_ERROR };
+      }
       const created = await createBotOwnedRoom({
         title: `space-${spaceSlug}`,
         roomType: HYPHA_ROOM_TYPES.space,
@@ -232,7 +244,7 @@ export async function sendHumanChatMessageForSpace(
         ok: false,
         error:
           decision.reason === 'members_only'
-            ? 'Only members and delegates of this space can post in this chat.'
+            ? MEMBERS_ONLY_ERROR
             : 'This chat cannot be opened.',
       };
     }

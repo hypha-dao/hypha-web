@@ -248,6 +248,7 @@ import {
   ensurePublicChatRoomAction,
 } from '../actions';
 import { HYPHA_ROOM_TYPES } from '../../room-types';
+import { findPeopleByMatrixUserIds } from '../room-records';
 
 const as = (name: string) => ({ authToken: `token-${name}` });
 const ROOM = '!room:matrix.hypha.earth';
@@ -458,6 +459,20 @@ describe('adding other people', () => {
       expect(membership('outsider')).toBeUndefined();
     },
   );
+
+  it('adds at most 50 people in one call and ignores what is not an id', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.group, members: { member: 'join' } });
+    const many = Array.from({ length: 51 }, (_, i) => mxid(`nobody${i}`));
+    const { failed } = await addRoomMembersAction(
+      { roomId: ROOM, matrixUserIds: [7 as never, ...many] },
+      as('member'),
+    );
+    expect(failed).toHaveLength(51);
+    expect(findPeopleByMatrixUserIds).toHaveBeenLastCalledWith(
+      { matrixUserIds: many.slice(0, 50) },
+      expect.anything(),
+    );
+  });
 
   it('a non-member adds nobody', async () => {
     seedRoom({ type: HYPHA_ROOM_TYPES.signal });

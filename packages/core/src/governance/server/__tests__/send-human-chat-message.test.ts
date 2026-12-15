@@ -21,6 +21,9 @@ vi.mock('../../../matrix/server/room-membership', () => ({
   createBotOwnedRoom: vi.fn(),
   joinMatrixUserToRoom: vi.fn(async () => ({ joined: true })),
 }));
+vi.mock('../../../space/server/authorize-space-panel-interaction', () => ({
+  authorizeSpacePanelInteraction: vi.fn(async () => ({ authorized: true })),
+}));
 vi.mock('../../../matrix/server/room-access', () => ({
   decideRoomJoin: vi.fn(async ({ roomIdOrAlias }) => ({
     allowed: true,
@@ -49,6 +52,8 @@ import {
 import { decideRoomJoin } from '../../../matrix/server/room-access';
 import { matrixSendTextMessage } from '../../../matrix/server/matrix-http-client';
 import { resolvePersonMatrixUserId } from '../../../matrix/server/person-matrix-user-id';
+import { authorizeSpacePanelInteraction } from '../../../space/server/authorize-space-panel-interaction';
+import { findSpaceBySlug, updateSpaceBySlug } from '../../../space/server';
 import { sendHumanChatMessageForSpace } from '../send-human-chat-message';
 import type { DatabaseInstance } from '../../../server';
 
@@ -104,6 +109,31 @@ describe('assistant send to a signal discussion (#2837)', () => {
     });
     expect(send.mock.calls[0]![0]).toBe('!winner:hs');
     expect(createBotOwnedRoom).not.toHaveBeenCalled();
+  });
+
+  it('makes no space room for someone who is not a member', async () => {
+    vi.mocked(findSpaceBySlug).mockResolvedValueOnce({
+      id: SPACE_ID,
+      slug: 'roofers',
+      chatRoomId: null,
+    } as unknown as Awaited<ReturnType<typeof findSpaceBySlug>>);
+    vi.mocked(authorizeSpacePanelInteraction).mockResolvedValueOnce({
+      authorized: false,
+      message: 'no',
+    });
+    const result = await sendHumanChatMessageForSpace(
+      {
+        spaceSlug: 'roofers',
+        message: 'hello',
+        target: 'space_chat',
+        authToken: 't',
+      },
+      { db },
+    );
+    expect(result).toMatchObject({ ok: false });
+    expect(createBotOwnedRoom).not.toHaveBeenCalled();
+    expect(updateSpaceBySlug).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('needs the signal named', async () => {

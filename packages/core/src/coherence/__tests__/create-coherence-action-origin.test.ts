@@ -76,6 +76,18 @@ describe('createCoherenceAction origin', () => {
   });
 });
 
+describe('createCoherenceAction discussion room', () => {
+  it('drops a room sent with the new signal', async () => {
+    await createCoherenceAction(input({ roomId: '!room:server' }), {
+      authToken: 'token',
+    });
+
+    expect(vi.mocked(createCoherence).mock.calls[0]![0]).not.toHaveProperty(
+      'roomId',
+    );
+  });
+});
+
 describe('createCoherenceAction membership check', () => {
   it('checks the space of the new signal with the caller token', async () => {
     await createCoherenceAction(input(), { authToken: 'token' });

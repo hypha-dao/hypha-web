@@ -39,6 +39,13 @@ import {
   findTokenUpdateForSpaceTokenAddress,
 } from './queries';
 
+/** A new document has no room yet: one sent by the browser is dropped. */
+function withoutRoom<T extends object>(data: T): T {
+  const copy: T & { chatRoomId?: unknown } = { ...data };
+  delete copy.chatRoomId;
+  return copy;
+}
+
 export async function createAgreementAction(
   data: CreateAgreementInput,
   { authToken }: { authToken?: string },
@@ -48,7 +55,7 @@ export async function createAgreementAction(
     data.label != null && String(data.label).trim() !== ''
       ? normalizeProposalDocumentLabel(data.label)
       : data.label;
-  return createAgreement({ ...data, label }, { db });
+  return createAgreement({ ...withoutRoom(data), label }, { db });
 }
 
 /** A proposal's room may not be one another record already uses. */
@@ -105,7 +112,7 @@ export async function createChangeEntryMethodAction(
   { authToken }: { authToken?: string },
 ) {
   if (!authToken) throw new Error('authToken is required to create agreement');
-  return createAgreement({ ...data }, { db });
+  return createAgreement(withoutRoom(data), { db });
 }
 
 export async function updateChangeEntryMethodBySlugAction(

@@ -249,11 +249,13 @@ export async function createCoherenceAction(
   }
   // Before anything is written or anyone is notified.
   await assertCanCreateSignalInSpace({ spaceId: data.spaceId, authToken });
+  // The room is linked by server code only, so one sent with the new signal is dropped.
+  const { roomId: _roomId, ...fields } = data;
   // The origin comes from this entry point, never from `data` (which the browser supplies);
   // createCoherence also ignores any key it does not list, so `data` cannot set one.
   const newSignal = await createCoherence(
     {
-      ...data,
+      ...fields,
       creatorId: creatorIdForAuthenticatedCreate(self.id, data.creatorId),
     },
     { db, origin: appOrigin() },

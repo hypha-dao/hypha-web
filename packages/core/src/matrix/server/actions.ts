@@ -247,6 +247,9 @@ export async function ensureMemberJoinedRoomAction(
   }
 }
 
+/** How many people one call may add; the browser sends larger lists in batches. */
+const MAX_ADDITIONS_PER_CALL = 50;
+
 /**
  * Add other people to a room the caller may add to: a Messages group they are in, or a signal,
  * proposal or Context room of a space they and each invitee belong to. Returns who was not added.
@@ -256,12 +259,18 @@ export async function addRoomMembersAction(
   { authToken }: { authToken?: string } = {},
 ): Promise<{ failed: string[] }> {
   const person = await requireSignedInPerson(authToken, { db });
-  const invitees = [
-    ...new Set(matrixUserIds.map((id) => id.trim()).filter(Boolean)),
+  const requested = [
+    ...new Set(
+      (Array.isArray(matrixUserIds) ? matrixUserIds : [])
+        .map((id) => (typeof id === 'string' ? id.trim() : ''))
+        .filter(Boolean),
+    ),
   ];
+  const invitees = requested.slice(0, MAX_ADDITIONS_PER_CALL);
+  const overLimit = requested.slice(MAX_ADDITIONS_PER_CALL);
   try {
     const { matrixUserId } = await roomCaller(person);
-    if (!matrixUserId || invitees.length === 0) return { failed: invitees };
+    if (!matrixUserId || invitees.length === 0) return { failed: requested };
     const additions = await decideRoomAdditions(
       {
         roomId,
@@ -270,7 +279,7 @@ export async function addRoomMembersAction(
       },
       { db },
     );
-    const failed = [...additions.refused];
+    const failed = [...additions.refused, ...overLimit];
     for (const invitee of additions.join) {
       const { joined } = await joinMatrixUserToRoom({
         roomId: additions.roomId,
@@ -281,7 +290,7 @@ export async function addRoomMembersAction(
     return { failed };
   } catch (error) {
     warnRoomStep('Adding people to a room', error);
-    return { failed: invitees };
+    return { failed: requested };
   }
 }
 

@@ -77,11 +77,15 @@ describeSessionGuard(
     {
       name: 'createAgreementAction',
       call: (authToken) =>
-        createAgreementAction(input({ title: 'T', slug: 't' }), { authToken }),
+        createAgreementAction(
+          input({ title: 'T', slug: 't', chatRoomId: '!room:server' }),
+          { authToken },
+        ),
       write: mocks.createAgreement,
       expectWrite: (write) =>
         expect(write).toHaveBeenCalledWith(
-          expect.objectContaining({ slug: 't' }),
+          // A room sent with a new document is dropped.
+          expect.not.objectContaining({ chatRoomId: expect.anything() }),
           { db },
         ),
     },
