@@ -4,6 +4,7 @@ import { Button } from '@hypha-platform/ui';
 import { Compass } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
+import { useDiscussionEnabled } from '../../common/action-capabilities';
 
 export function SpaceContextEmpty({
   canMutate,
@@ -13,14 +14,16 @@ export function SpaceContextEmpty({
   canMutate: boolean;
   /**
    * Reading only (white label): no description (it promises discussion and
-   * agents) and no start mission, also where the client enabled `compass`:
-   * starting the mission opens its discussion, which a host does not mount.
-   * There a member restores sections with Add section instead.
+   * agents). Start mission opens the mission's discussion, so it needs one:
+   * a member gets it where the delivery's chat engine runs; elsewhere a
+   * member restores sections with Add section instead.
    */
   readOnly?: boolean;
   onStartMission: () => void;
 }) {
   const t = useTranslations('SpaceContext');
+  const discussionEnabled = useDiscussionEnabled();
+  const canStart = canMutate && (!readOnly || discussionEnabled);
 
   return (
     <SpaceEmptyCard
@@ -28,7 +31,7 @@ export function SpaceContextEmpty({
       title={t('empty.title')}
       description={readOnly ? undefined : t('empty.description')}
       action={
-        canMutate && !readOnly ? (
+        canStart ? (
           <Button type="button" onClick={onStartMission}>
             {t('empty.startMission')}
           </Button>

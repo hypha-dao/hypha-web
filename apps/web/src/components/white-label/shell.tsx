@@ -90,6 +90,11 @@ export type WhiteLabelShellProps = {
   /** Sign in / out and the profile menu: a host with login settings. */
   showAuthControl: boolean;
   /**
+   * The chat engine and panel run (a host with login whose Space shows
+   * Messages): the top bar then has the chat button for a signed-in visitor.
+   */
+  chatOn?: boolean;
+  /**
    * Decided on the server from the tabs the client and the Space show (one
    * item or none: no menu), so the rail is there from the first paint.
    */
@@ -116,10 +121,10 @@ function useMinWidth(query: string): boolean {
  * frame (iframe) alike: the main app's per-Space Focus view. From `xl`, the Space's menu as the main app's
  * sidebar (the shared `Sidebar`: a full-height icon rail that the Space's logo
  * expands to a labelled menu); a top bar (the Space's name, the language
- * button, the account); below `xl` the icon bottom bar. In the frame the rail
- * starts at `md` instead, the bottom bar is below `md`, and below `xl` the
- * labelled menu lies over the page. Cross-Space controls
- * (other Spaces, search, notifications, create, AI, messages) do not exist
+ * button, the chat button where chat runs, the account); below `xl` the icon
+ * bottom bar. In the frame the rail starts at `md` instead, the bottom bar is
+ * below `md`, and below `xl` the labelled menu lies over the page. Cross-Space
+ * controls (other Spaces, search, notifications, create, AI) do not exist
  * here. The frame is always signed out (`showAuthControl` false), so it has
  * no account control, only language and theme. In the frame the breakpoints,
  * the sticky top bar and the fixed rail and bar follow the iframe's viewport.
@@ -134,6 +139,7 @@ export function WhiteLabelShell({
   logoUrl,
   initialScreenLayout,
   showAuthControl,
+  chatOn = false,
   hasMenu,
   coherenceEnabled,
   memoryEnabled,
@@ -271,10 +277,14 @@ export function WhiteLabelShell({
                 logoInRail={railOn}
                 framed={framed}
                 withSignIn={showAuthControl}
+                withChat={showAuthControl && chatOn}
               />
             }
             trailingAction={
-              <WhiteLabelTopBarControls showAuthControl={showAuthControl} />
+              <WhiteLabelTopBarControls
+                showAuthControl={showAuthControl}
+                chatOn={chatOn}
+              />
             }
             showMobileHamburger={false}
           />
@@ -322,11 +332,12 @@ function SpaceLogo({ logoUrl, size = 36 }: { logoUrl: string; size?: number }) {
 /**
  * Width left for the Space name on a narrow screen: the page padding, the logo,
  * the gaps and the trailing controls (language, theme, and Sign in on a host
- * with login), in rem. `MenuTop` keeps the logo link from shrinking, so the
- * name is capped here to stay clear of the controls. An estimate with a floor,
- * not a measurement: a long name truncates early rather than run under them.
+ * with login, plus the chat button where chat runs), in rem. `MenuTop` keeps
+ * the logo link from shrinking, so the name is capped here to stay clear of
+ * the controls. An estimate with a floor, not a measurement: a long name
+ * truncates early rather than run under them.
  */
-const TITLE_RESERVED_REM = { readOnly: 12, withSignIn: 18 };
+const TITLE_RESERVED_REM = { readOnly: 12, withSignIn: 18, chatButton: 3 };
 
 /** The Space's own logo and name where the main app shows its wordmark. */
 function SpaceMark({
@@ -335,16 +346,18 @@ function SpaceMark({
   logoInRail,
   framed,
   withSignIn,
+  withChat = false,
 }: {
   title: string;
   logoUrl: string;
   logoInRail: boolean;
   framed: boolean;
   withSignIn: boolean;
+  withChat?: boolean;
 }) {
-  const reserved = withSignIn
-    ? TITLE_RESERVED_REM.withSignIn
-    : TITLE_RESERVED_REM.readOnly;
+  const reserved =
+    (withSignIn ? TITLE_RESERVED_REM.withSignIn : TITLE_RESERVED_REM.readOnly) +
+    (withChat ? TITLE_RESERVED_REM.chatButton : 0);
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <span
