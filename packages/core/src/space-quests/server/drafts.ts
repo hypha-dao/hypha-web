@@ -167,11 +167,11 @@ export async function getSpaceQuestDraft(
     draftId,
     viewerPersonId,
   }: { spaceSlug: string; draftId: number; viewerPersonId?: number },
-  { db }: DbConfig,
+  { db, forUpdate }: DbConfig & { forUpdate?: boolean },
 ): Promise<QuestDraftRecord | null> {
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
   if (!space) return null;
-  const [row] = await db
+  const query = db
     .select(draftSelect)
     .from(spaceQuestDrafts)
     .innerJoin(people, eq(people.id, spaceQuestDrafts.authorPersonId))
@@ -182,6 +182,7 @@ export async function getSpaceQuestDraft(
       ),
     )
     .limit(1);
+  const [row] = forUpdate ? await query.for('update') : await query;
   if (!row) return null;
   const payload = schemaQuestCreateDraftPayload.safeParse(row.payload);
   if (!payload.success) return null;

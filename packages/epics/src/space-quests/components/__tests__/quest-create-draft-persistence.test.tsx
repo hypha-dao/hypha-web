@@ -820,6 +820,59 @@ describe('quest create draft persistence', () => {
     expect(harness.deleteQuestDraftRequest).not.toHaveBeenCalled();
   });
 
+  it('shows the conflict controls when publish hits a stale draft', async () => {
+    seedSession(4);
+    harness.createSpaceQuestRequest.mockRejectedValue(
+      new SpaceQuestRequestError(
+        'Quest draft was updated by someone else.',
+        409,
+        'conflict',
+        null,
+        {
+          id: 4,
+          name: 'Their quest',
+          updatedAt: '2026-11-09T21:00:00.000Z',
+          authorPersonId: 2,
+          authorName: 'Ada Lovelace',
+          chatRoomId: null,
+          payload: {
+            draft: emptyDraft({
+              name: 'Their quest',
+              goal: 'Ada wrote this goal',
+            }),
+            messages: [],
+            step: 0,
+            pending: null,
+          },
+        },
+      ),
+    );
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+
+    await waitFor(() => {
+      expect(
+        (screen.getByTestId('create-quest-button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('create-quest-button'));
+    fireEvent.click(screen.getByTestId('confirm-create-proposal-button'));
+
+    expect(await screen.findByTestId('quest-draft-reload-theirs')).toBeTruthy();
+    expect(screen.getByTestId('quest-draft-keep-mine')).toBeTruthy();
+    expect(screen.getByTestId('draft-section-name').textContent).toContain(
+      'Quest test',
+    );
+    expect(screen.getByTestId('draft-section-name').textContent).not.toContain(
+      'Their quest',
+    );
+    expect(harness.createAgreement).not.toHaveBeenCalled();
+    expect(harness.deleteQuestDraftRequest).not.toHaveBeenCalled();
+  });
+
   it('does not save a member parsed from an either/or helper question', async () => {
     const pendingGoal = 'Ship a shorter goal the member has not confirmed.';
     const savedGoal = 'The goal already on the card.';

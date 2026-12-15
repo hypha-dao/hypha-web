@@ -223,7 +223,7 @@ describe('createSpaceQuest carries the draft discussion room', () => {
     expect(result.ok).toBe(true);
     expect(getSpaceQuestDraft).toHaveBeenCalledWith(
       { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 7 },
-      { db },
+      { db, forUpdate: true },
     );
     expect(rowsOf(spaceQuests)[0]).toMatchObject({
       chatRoomId: '!draft:example.org',
@@ -235,7 +235,7 @@ describe('createSpaceQuest carries the draft discussion room', () => {
   it('returns conflict and does not create a quest from a stale draft version', async () => {
     const latest = draftRow({ updatedAt: '2026-12-12T09:00:00.000Z' });
     vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(latest as never);
-    const { db, rowsOf } = captureDb();
+    const { db, rowsOf, ops } = captureDb();
     const input = schemaCreateSpaceQuest.parse({
       name: 'Garden',
       leadPersonId: 7,
@@ -252,7 +252,43 @@ describe('createSpaceQuest carries the draft discussion room', () => {
       error: 'conflict',
       draft: latest,
     });
+    expect(getSpaceQuestDraft).toHaveBeenCalledWith(
+      { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 7 },
+      { db, forUpdate: true },
+    );
     expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
+    expect(ops).not.toContain('insert-quest');
+    expect(rowsOf(spaceQuests)).toEqual([]);
+  });
+
+  it('409s when a save lands after the publisher snapshot, before insert', async () => {
+    const latest = draftRow({ updatedAt: '2026-12-12T09:00:00.000Z' });
+    const { db, rowsOf, ops } = captureDb();
+    vi.mocked(getSpaceQuestDraft).mockImplementation(
+      async (_args, cfg?: { forUpdate?: boolean }) =>
+        cfg?.forUpdate ? latest : draftRow(),
+    );
+    const input = schemaCreateSpaceQuest.parse({
+      name: 'Garden',
+      leadPersonId: 7,
+      ...fromDraft(),
+    });
+
+    const result = await createSpaceQuest(
+      { spaceSlug: 'alpha', input, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: 'conflict',
+      draft: latest,
+    });
+    expect(getSpaceQuestDraft).toHaveBeenCalledWith(
+      { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 7 },
+      { db, forUpdate: true },
+    );
+    expect(ops).not.toContain('insert-quest');
     expect(rowsOf(spaceQuests)).toEqual([]);
   });
 
@@ -294,7 +330,7 @@ describe('createSpaceQuest carries the draft discussion room', () => {
     expect(result).toEqual({ ok: false, error: 'not_found' });
     expect(getSpaceQuestDraft).toHaveBeenCalledWith(
       { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 9 },
-      { db },
+      { db, forUpdate: true },
     );
     expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
     expect(rowsOf(spaceQuests)).toEqual([]);
@@ -321,7 +357,7 @@ describe('createSpaceQuest carries the draft discussion room', () => {
     expect(result.ok).toBe(true);
     expect(getSpaceQuestDraft).toHaveBeenCalledWith(
       { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 8 },
-      { db },
+      { db, forUpdate: true },
     );
     expect(rowsOf(spaceQuests)[0]).toMatchObject({
       chatRoomId: '!draft:example.org',
@@ -371,10 +407,11 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getSpaceQuestBySlug).mockResolvedValue(proposedLinked as never);
+    vi.mocked(getSpaceQuestDraft).mockResolvedValue(draftRow() as never);
     vi.mocked(consumeSpaceQuestDraft).mockResolvedValue({ chatRoomId: null });
   });
 
-  it('consumes the draft when the version still matches', async () => {
+  it('consumes the draft when the actor can see it and the version still matches', async () => {
     const { db } = captureDb();
     const patch = schemaPatchSpaceQuest.parse({
       proposalDocumentId: 44,
@@ -386,11 +423,36 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
       { db, origin: appOrigin() },
     );
 
-    expect(result.ok).toBe(true);
+    expect(result).toMatchObject({ ok: true, draftConsumed: true });
+    expect(getSpaceQuestDraft).toHaveBeenCalledWith(
+      { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 7 },
+      { db },
+    );
     expect(consumeSpaceQuestDraft).toHaveBeenCalledWith(
       { spaceId: 3, draftId: 12, expectedUpdatedAt: DRAFT_AT },
       { db },
     );
+  });
+
+  it('links without consuming when the actor cannot see the draft', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(null);
+    const { db } = captureDb();
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+      ...fromDraft(),
+    });
+
+    const result = await updateSpaceQuest(
+      { spaceSlug: 'alpha', questSlug: 'garden', patch, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toMatchObject({ ok: true, draftConsumed: false });
+    expect(getSpaceQuestDraft).toHaveBeenCalledWith(
+      { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 7 },
+      { db },
+    );
+    expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
   });
 
   it('keeps a newer draft and still links when consume reports a mismatch', async () => {
@@ -406,7 +468,7 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
       { db, origin: appOrigin() },
     );
 
-    expect(result.ok).toBe(true);
+    expect(result).toMatchObject({ ok: true, draftConsumed: false });
     expect(consumeSpaceQuestDraft).toHaveBeenCalledWith(
       { spaceId: 3, draftId: 12, expectedUpdatedAt: DRAFT_AT },
       { db },
@@ -429,7 +491,7 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
       { db, origin: appOrigin() },
     );
 
-    expect(result.ok).toBe(true);
+    expect(result).toMatchObject({ ok: true, draftConsumed: true });
     expect(linkQuestRoomIfNone).toHaveBeenCalledWith(
       {
         questId: 4,

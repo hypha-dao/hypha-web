@@ -106,7 +106,7 @@ export type SpaceQuestWriteError =
   | 'invalid_input';
 
 export type SpaceQuestWriteResult =
-  | { ok: true; quest: QuestRecord }
+  | { ok: true; quest: QuestRecord; draftConsumed?: boolean }
   | { ok: false; error: SpaceQuestWriteError };
 
 export type CreateSpaceQuestResult =
@@ -133,6 +133,8 @@ function isProposalDocumentLinkPatch(
 async function consumeSourceDraftIfUnchanged(
   {
     spaceId,
+    spaceSlug,
+    actorPersonId,
     draftId,
     expectedUpdatedAt,
     questId,
@@ -140,6 +142,8 @@ async function consumeSourceDraftIfUnchanged(
     documentChatRoomId,
   }: {
     spaceId: number;
+    spaceSlug: string;
+    actorPersonId: number | null;
     draftId?: number;
     expectedUpdatedAt?: string;
     questId: number;
@@ -147,13 +151,19 @@ async function consumeSourceDraftIfUnchanged(
     documentChatRoomId: string | null;
   },
   { db }: DbConfig,
-): Promise<void> {
-  if (!draftId || !expectedUpdatedAt) return;
+): Promise<boolean> {
+  if (!draftId || !expectedUpdatedAt || actorPersonId == null) return false;
+  const visible = await getSpaceQuestDraft(
+    { spaceSlug, draftId, viewerPersonId: actorPersonId },
+    { db },
+  );
+  if (!visible) return false;
   const consumed = await consumeSpaceQuestDraft(
     { spaceId, draftId, expectedUpdatedAt },
     { db },
   );
-  const draftRoom = storedQuestChatRoomId(consumed?.chatRoomId);
+  if (!consumed) return false;
+  const draftRoom = storedQuestChatRoomId(consumed.chatRoomId);
   if (
     draftRoom &&
     !storedQuestChatRoomId(questChatRoomId) &&
@@ -161,6 +171,7 @@ async function consumeSourceDraftIfUnchanged(
   ) {
     await linkQuestRoomIfNone({ questId, spaceId, roomId: draftRoom }, { db });
   }
+  return true;
 }
 
 async function resolveUniqueQuestSlug(
@@ -456,24 +467,8 @@ export async function createSpaceQuest(
     return { ok: false, error: 'invalid_input' };
   }
 
-  let inheritedRoomId: string | null = null;
-  if (input.draftId) {
-    if (!input.expectedUpdatedAt) {
-      return { ok: false, error: 'invalid_input' };
-    }
-    const draft = await getSpaceQuestDraft(
-      {
-        spaceSlug,
-        draftId: input.draftId,
-        viewerPersonId: actor?.id ?? undefined,
-      },
-      { db },
-    );
-    if (!draft) return { ok: false, error: 'not_found' };
-    if (draft.updatedAt !== input.expectedUpdatedAt) {
-      return { ok: false, error: 'conflict', draft };
-    }
-    inheritedRoomId = storedQuestChatRoomId(draft.chatRoomId);
+  if (input.draftId && !input.expectedUpdatedAt) {
+    return { ok: false, error: 'invalid_input' };
   }
 
   const rosterError = await assertPersonIdsAreSpaceMembers({
@@ -496,8 +491,29 @@ export async function createSpaceQuest(
   let createdSlug: string | null = null;
   let createdId: number | null = null;
   let writeError: SpaceQuestWriteError | null = null;
+  let writeConflictDraft: QuestDraftRecord | null = null;
   await db
     .transaction(async (tx) => {
+      let inheritedRoomId: string | null = null;
+      if (input.draftId) {
+        const draft = await getSpaceQuestDraft(
+          {
+            spaceSlug,
+            draftId: input.draftId,
+            viewerPersonId: actor?.id ?? undefined,
+          },
+          { db: tx as DbConfig['db'], forUpdate: true },
+        );
+        if (!draft) {
+          writeError = 'not_found';
+          throw new Error('quest-create-aborted');
+        }
+        if (draft.updatedAt !== input.expectedUpdatedAt) {
+          writeConflictDraft = draft;
+          throw new Error('quest-create-aborted');
+        }
+        inheritedRoomId = storedQuestChatRoomId(draft.chatRoomId);
+      }
       const [created] = await tx
         .insert(spaceQuests)
         .values({
@@ -628,8 +644,11 @@ export async function createSpaceQuest(
       });
     })
     .catch((error: unknown) => {
-      if (!writeError) throw error;
+      if (!writeError && !writeConflictDraft) throw error;
     });
+  if (writeConflictDraft) {
+    return { ok: false, error: 'conflict', draft: writeConflictDraft };
+  }
   if (writeError) return { ok: false, error: writeError };
   if (!createdSlug || createdId == null) {
     return { ok: false, error: 'invalid_input' };
@@ -754,9 +773,11 @@ export async function updateSpaceQuest(
       if (current.proposalDocumentId !== patch.proposalDocumentId) {
         return { ok: false, error: 'invalid_input' };
       }
-      await consumeSourceDraftIfUnchanged(
+      const draftConsumed = await consumeSourceDraftIfUnchanged(
         {
           spaceId: current.spaceId,
+          spaceSlug,
+          actorPersonId: actor.id ?? null,
           draftId: patch.draftId,
           expectedUpdatedAt: patch.expectedUpdatedAt,
           questId: current.id,
@@ -770,8 +791,8 @@ export async function updateSpaceQuest(
         { db },
       );
       return refreshed
-        ? { ok: true, quest: refreshed }
-        : { ok: true, quest: current };
+        ? { ok: true, quest: refreshed, draftConsumed }
+        : { ok: true, quest: current, draftConsumed };
     }
     const [doc] = await db
       .select()
@@ -840,9 +861,11 @@ export async function updateSpaceQuest(
         { db },
       );
     }
-    await consumeSourceDraftIfUnchanged(
+    const draftConsumed = await consumeSourceDraftIfUnchanged(
       {
         spaceId: current.spaceId,
+        spaceSlug,
+        actorPersonId: actor.id ?? null,
         draftId: patch.draftId,
         expectedUpdatedAt: patch.expectedUpdatedAt,
         questId: current.id,
@@ -856,7 +879,7 @@ export async function updateSpaceQuest(
       { db },
     );
     return refreshed
-      ? { ok: true, quest: refreshed }
+      ? { ok: true, quest: refreshed, draftConsumed }
       : { ok: false, error: 'not_found' };
   }
 
