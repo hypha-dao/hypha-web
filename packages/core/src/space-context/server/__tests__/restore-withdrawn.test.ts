@@ -104,9 +104,11 @@ describe('withdraw keeps the working draft', () => {
       ratifiedMarkdown: 'We restore land.',
       proposalDocumentId: 6120 as number | null,
     };
+    const updates: Record<string, unknown>[] = [];
     const db = {
       update: () => ({
         set: (values: Record<string, unknown>) => {
+          updates.push(values);
           if ('markdown' in values && typeof values.markdown === 'string') {
             section.markdown = values.markdown;
           }
@@ -127,6 +129,8 @@ describe('withdraw keeps the working draft', () => {
       { db },
     );
 
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).not.toHaveProperty('markdown');
     expect(section.markdown).toBe('A new idea from chat.');
     expect(section.proposalDocumentId).toBeNull();
   });

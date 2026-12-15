@@ -125,11 +125,12 @@ describe('FormVoting withdraw', () => {
 
   it('leaves the document when resubmit withdraw does not return a result', async () => {
     mocks.withdrawProposal.mockResolvedValue(undefined);
-    render(<FormVoting {...base} />);
+    const { findByText } = render(<FormVoting {...base} />);
 
     await mocks.onResubmit?.();
 
     expect(mocks.deleteAgreementBySlug).not.toHaveBeenCalled();
     expect(mocks.routerPush).not.toHaveBeenCalled();
+    expect(await findByText('errorOhSnap')).not.toBeNull();
   });
 });

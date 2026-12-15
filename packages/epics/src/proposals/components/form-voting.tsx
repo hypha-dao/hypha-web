@@ -263,6 +263,7 @@ export const FormVoting = ({
 
   const handleResubmit = async () => {
     try {
+      setIsError(false);
       const tokenPurchaseFromTemplate =
         label === 'Token Purchase' && proposalTemplateData
           ? (
@@ -425,6 +426,7 @@ export const FormVoting = ({
       console.error('Error resubmitting proposal:', error);
       sessionStorage.removeItem(RESUBMIT_PROPOSAL_DATA_KEY);
       sessionStorage.removeItem(RESUBMIT_FORM_DATA_KEY);
+      setIsError(true);
     }
   };
 
