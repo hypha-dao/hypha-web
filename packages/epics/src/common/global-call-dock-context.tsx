@@ -119,6 +119,8 @@ function applyCallResumeSnapshot(
     restoreGiveUpTimerRef: React.MutableRefObject<number | null>;
     /** No session within `CALL_RESUME_GIVE_UP_MS`: drop this resume's pending join and context. */
     onRestoreGiveUp: (roomId: string) => void;
+    /** The 15 s restore window ended: lets the context clear be checked again. */
+    onRestoreSettled: () => void;
   },
 ): void {
   apply.restoreInProgressRef.current = true;
@@ -151,6 +153,7 @@ function applyCallResumeSnapshot(
   apply.restoreTimerRef.current = window.setTimeout(() => {
     apply.restoreInProgressRef.current = false;
     apply.restoreTimerRef.current = null;
+    apply.onRestoreSettled();
   }, 15_000);
   /** A resume may wait for the Matrix client or the token (slow cold load), so it is only
    * abandoned much later; then it must not join on its own at some random moment. */
@@ -220,7 +223,22 @@ function useGlobalCallDockValue() {
   const userDismissedCallRef = React.useRef(false);
   const callLaunchContextRef = React.useRef<CallLaunchContext | null>(null);
   const boundAuthTokenRef = React.useRef<string | null>(null);
+  /** The token of the latest bind as it came (null when signed out), see the token clear effect. */
+  const lastBindTokenRef = React.useRef<string | null>(null);
   const isCallRecoveringRef = React.useRef(false);
+  /** A resume that gave up: its room is not resumed again in this tab until a call starts. */
+  const abandonedResumeRoomRef = React.useRef<string | null>(null);
+  /** Bumped when the restore window ends, so the context clear is checked again. */
+  const [restoreSettledTick, setRestoreSettledTick] = React.useState(0);
+  /** A call started (resumed, joined by the user): the resume's 60 s give-up no longer applies,
+   * and a room given up on earlier may be resumed again. */
+  const cancelRestoreGiveUp = React.useCallback(() => {
+    if (restoreGiveUpTimerRef.current != null) {
+      window.clearTimeout(restoreGiveUpTimerRef.current);
+      restoreGiveUpTimerRef.current = null;
+    }
+    abandonedResumeRoomRef.current = null;
+  }, []);
 
   const onCallArtifactsUploaded = React.useCallback(
     ({ spaceSlug: slug }: { spaceSlug: string }) => {
@@ -339,8 +357,8 @@ function useGlobalCallDockValue() {
    * token is the latest of the same user; a bind with no token never replaces a good one while a
    * context exists (sign-out mid-call must not break the recording upload).
    *
-   * `restoreInProgressRef` is still cleared by a bind with a room (unchanged): the restored
-   * context no longer depends on it, so a page bind cannot replace the restored room.
+   * `restoreInProgressRef` is cleared by a bind for the context's room (or any room when there is
+   * no context).
    */
   const bindRoomContext = React.useCallback(
     (
@@ -349,6 +367,7 @@ function useGlobalCallDockValue() {
       authToken?: string | null,
     ) => {
       const hasContext = callContextRef.current != null;
+      lastBindTokenRef.current = authToken?.trim() || null;
       if (!roomId) {
         if (
           inSessionRef.current ||
@@ -358,7 +377,12 @@ function useGlobalCallDockValue() {
           return;
         }
       }
-      if (roomId) {
+      // A bind for the restored room ends the restore; a bind for another room (the page's own
+      // chat during a cold load) does not.
+      if (
+        roomId &&
+        (!callContextRef.current || callContextRef.current.roomId === roomId)
+      ) {
         restoreInProgressRef.current = false;
       }
       const token = resolveBoundAuthToken({
@@ -440,8 +464,19 @@ function useGlobalCallDockValue() {
     call.isCallRecovering,
     callContext,
     pendingJoin,
+    restoreSettledTick,
     setCallContext,
   ]);
+
+  React.useEffect(() => {
+    // The last good token outlives a sign-out only while the call runs (its upload needs it).
+    // Once the context is gone, a signed-out page must not keep sending it.
+    if (callContext) return;
+    if (lastBindTokenRef.current) return;
+    if (!boundAuthTokenRef.current) return;
+    boundAuthTokenRef.current = null;
+    setBoundAuthToken(null);
+  }, [callContext]);
 
   React.useEffect(() => {
     if (
@@ -489,6 +524,8 @@ function useGlobalCallDockValue() {
     ) {
       return;
     }
+    // A resume that gave up is not started again from a rewritten snapshot of the same room.
+    if (abandonedResumeRoomRef.current === snapshot.roomId) return;
     const attemptKey = `${snapshot.roomId}:${snapshot.callKind}:${snapshot.updatedAt}`;
     if (resumeAttemptKeyRef.current === attemptKey) return;
     resumeAttemptKeyRef.current = attemptKey;
@@ -507,6 +544,7 @@ function useGlobalCallDockValue() {
         // The resume gave up without a session: a failed resume must not join later on its own.
         // Only this resume's own pending join and context; a join the user started since stays.
         if (inSessionRef.current || isCallRecoveringRef.current) return;
+        abandonedResumeRoomRef.current = roomId;
         setPendingJoin((prev) =>
           prev && prev.roomId === roomId && prev.mode !== 'refresh'
             ? null
@@ -517,6 +555,7 @@ function useGlobalCallDockValue() {
           setCallContext(null);
         }
       },
+      onRestoreSettled: () => setRestoreSettledTick((n) => n + 1),
     });
   }, [inSession, pendingJoin, setCallContext]);
 
@@ -575,8 +614,9 @@ function useGlobalCallDockValue() {
       call.callState === 'initializing'
     ) {
       restoreInProgressRef.current = false;
+      cancelRestoreGiveUp();
     }
-  }, [call.callState]);
+  }, [call.callState, cancelRestoreGiveUp]);
 
   React.useEffect(() => {
     if (restoreInProgressRef.current) {
@@ -686,6 +726,7 @@ function useGlobalCallDockValue() {
           : threadRootEventId?.trim()
           ? { threadRootEventId: threadRootEventId.trim() }
           : null;
+      cancelRestoreGiveUp();
       // #2955: the call belongs to this room and space from now until it ends.
       setCallContext(
         contextOnJoin(
@@ -708,7 +749,7 @@ function useGlobalCallDockValue() {
         ? call.enterAudio(threadRootEventId)
         : call.enterVideo(threadRootEventId));
     },
-    [activeRoomId, call, setCallContext],
+    [activeRoomId, call, cancelRestoreGiveUp, setCallContext],
   );
 
   const startAudioForRoom = React.useCallback(
@@ -865,6 +906,7 @@ function useGlobalCallDockValue() {
       }
       userDismissedCallRef.current = false;
       clearCallDismissedByUser();
+      cancelRestoreGiveUp();
       callLaunchContextRef.current =
         launchContext?.signalTitle?.trim() || launchContext?.roomTitle?.trim()
           ? launchContext
@@ -895,7 +937,14 @@ function useGlobalCallDockValue() {
       }
       await call.rejoinCall(kind, threadRootEventId);
     },
-    [activeRoomId, boundAuthToken, call, pinnedCallRoomIdNow, setCallContext],
+    [
+      activeRoomId,
+      boundAuthToken,
+      call,
+      cancelRestoreGiveUp,
+      pinnedCallRoomIdNow,
+      setCallContext,
+    ],
   );
 
   /**

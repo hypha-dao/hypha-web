@@ -33,12 +33,15 @@ export function resolvePanelCallSpaceSlug({
   if (mode === 'coherence' && channelSpace) {
     return channelSpace;
   }
-  // The panel's display slug (unchanged): the shared network room has none, public chat prefers
-  // the opened space, everything else is route first.
-  const displaySlug = isNetworkSpaceChat
-    ? null
-    : coherencePublic
+  // The shared network room has no space: never a leftover channel slug, or the call would be
+  // fixed to that space for its whole length.
+  if (isNetworkSpaceChat) {
+    return null;
+  }
+  // The panel's display slug (unchanged): public chat prefers the opened space, everything else
+  // is route first.
+  const displaySlug = coherencePublic
     ? channelSpace || routeSpace
     : routeSpace || channelSpace;
-  return displaySlug || channelSpace || null;
+  return displaySlug || null;
 }

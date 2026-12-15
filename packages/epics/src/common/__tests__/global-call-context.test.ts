@@ -84,6 +84,23 @@ describe('call context rules', () => {
     });
   });
 
+  it('keeps the joined slug on a same-room refresh from another space', () => {
+    const previous = { roomId: '!A', spaceSlug: 'A' };
+    expect(contextOnJoin({ roomId: '!A', spaceSlug: 'B' }, previous)).toEqual(
+      previous,
+    );
+    expect(
+      contextOnJoin(
+        { roomId: '!A', spaceSlug: 'B' },
+        { roomId: '!A', spaceSlug: null },
+      ),
+    ).toEqual({ roomId: '!A', spaceSlug: 'B' });
+    expect(contextOnJoin({ roomId: '!C', spaceSlug: 'C' }, previous)).toEqual({
+      roomId: '!C',
+      spaceSlug: 'C',
+    });
+  });
+
   it('adopts a missing slug only for the same room and never overwrites one', () => {
     const noSlug = { roomId: '!A', spaceSlug: null };
     expect(adoptMissingSlug(noSlug, { roomId: '!A', spaceSlug: 'A' })).toEqual({

@@ -50,6 +50,11 @@ describe('resolvePanelCallSpaceSlug', () => {
       null,
     ],
     [
+      'network shell space chat: no leftover channel space either',
+      { isNetworkSpaceChat: true, coherenceSpaceSlug: 'a' },
+      null,
+    ],
+    [
       'public chat prefers the opened space',
       {
         mode: 'coherence',

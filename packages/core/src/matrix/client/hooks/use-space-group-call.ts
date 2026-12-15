@@ -1147,6 +1147,9 @@ export function useSpaceGroupCall(
       recordingRuntimeRef.current = null;
       if (!recordingFinalizeInFlightRef.current) {
         setRecordingStatus('idle');
+        // #2955: a call that ended without a recording must not pass its upload pin to the next
+        // call (the pin keeps its space for the same room).
+        pinnedUploadContextRef.current = null;
       }
       return;
     }

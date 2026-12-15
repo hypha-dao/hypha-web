@@ -2252,7 +2252,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
   });
 
   const callJoinNotificationTarget = useMemo(() => {
-    const slug = spaceSlug?.trim();
+    // #2955: link to the call's space (a Messages channel's own space), not the browsed page.
+    const slug = callSpaceSlug?.trim();
     const rid = roomId?.trim();
     if (!slug || !rid) return null;
     return {
@@ -2261,7 +2262,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
       roomId: rid,
       signalSlug: openSignalSlug,
     };
-  }, [spaceSlug, roomId, locale, openSignalSlug]);
+  }, [callSpaceSlug, roomId, locale, openSignalSlug]);
 
   const { joinAlertSoundEnabled, setJoinAlertSoundEnabled } = useCallJoinChime({
     callUiEnabled,

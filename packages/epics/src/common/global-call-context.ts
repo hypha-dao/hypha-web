@@ -31,21 +31,23 @@ export function resolveActiveCallTarget({
 }
 
 /**
- * The context a join (fresh, direct enter, refresh, room switch) sets. A missing slug keeps the
- * previous context's slug when it is the same room, so re-joining never loses it.
+ * The context a join (fresh, direct enter, refresh, room switch) sets. For the same room the
+ * previous context's slug wins: a refresh from another space's panel (a room shared by several
+ * spaces) must not move the call. The incoming slug is used for a new room, or when the previous
+ * context has none.
  */
 export function contextOnJoin(
   target: { roomId: string; spaceSlug?: string | null },
   previous?: CallContext | null,
 ): CallContext {
   const slug = target.spaceSlug?.trim() || null;
+  const previousSlug =
+    previous && previous.roomId === target.roomId
+      ? previous.spaceSlug?.trim() || null
+      : null;
   return {
     roomId: target.roomId,
-    spaceSlug:
-      slug ??
-      (previous && previous.roomId === target.roomId
-        ? previous.spaceSlug
-        : null),
+    spaceSlug: previousSlug ?? slug,
   };
 }
 
