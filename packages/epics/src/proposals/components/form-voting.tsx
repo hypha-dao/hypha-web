@@ -175,6 +175,7 @@ export const FormVoting = ({
   readOnly?: boolean;
 }) => {
   const tCommon = useTranslations('Common');
+  const tSpaces = useTranslations('Spaces');
   const tProposalDetails = useTranslations('ProposalDetails');
   const { myVote, mutate: mutateMyVote } = useMyVote(documentSlug);
   const { isMember } = useSpaceMember({ spaceId: web3SpaceId as number });
@@ -196,6 +197,7 @@ export const FormVoting = ({
   const { deleteAgreementBySlug } = useAgreementMutationsWeb2Rsc(jwt);
 
   const [localVote, setLocalVote] = useState<'no' | 'yes' | null>(null);
+  const [isError, setIsError] = useState(false);
   const wasVotingRef = useRef(false);
 
   useEffect(() => {
@@ -240,6 +242,7 @@ export const FormVoting = ({
 
   const handleWithdraw = async () => {
     try {
+      setIsError(false);
       const result = await withdrawProposal();
       if (result == null) {
         throw new Error('Failed to withdraw proposal');
@@ -254,6 +257,7 @@ export const FormVoting = ({
       }
     } catch (error) {
       console.error('Error withdrawing proposal:', error);
+      setIsError(true);
     }
   };
 
@@ -381,7 +385,10 @@ export const FormVoting = ({
         return;
       }
 
-      await withdrawProposal();
+      const result = await withdrawProposal();
+      if (result == null) {
+        throw new Error('Failed to withdraw proposal');
+      }
       await deleteDocument();
       await onWithdrawSuccess?.();
 
@@ -699,6 +706,7 @@ export const FormVoting = ({
           }
         />
       )}
+      {isError ? <div>{tSpaces('errorOhSnap')}</div> : null}
       {label === 'Quest' &&
       !isVoteFinalized(executed, expired, proposalStatus) ? (
         <p className="text-[10px] text-neutral-11">

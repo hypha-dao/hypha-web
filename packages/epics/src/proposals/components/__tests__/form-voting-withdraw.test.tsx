@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   routerPush: vi.fn(),
   routerRefresh: vi.fn(),
   onWithdraw: undefined as undefined | (() => Promise<void>),
+  onResubmit: undefined as undefined | (() => Promise<void>),
 }));
 
 vi.mock('@hypha-platform/core/client', () => ({
@@ -61,10 +62,13 @@ vi.mock('next-intl', () => ({
 vi.mock('../withdraw-resubmit-banner', () => ({
   WithdrawResubmitBanner: ({
     onWithdraw,
+    onResubmit,
   }: {
     onWithdraw: () => Promise<void>;
+    onResubmit: () => Promise<void>;
   }) => {
     mocks.onWithdraw = onWithdraw;
+    mocks.onResubmit = onResubmit;
     return <div data-testid="withdraw" />;
   },
 }));
@@ -98,6 +102,7 @@ describe('FormVoting withdraw', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.onWithdraw = undefined;
+    mocks.onResubmit = undefined;
     mocks.deleteAgreementBySlug.mockResolvedValue({ slug: 'doc' });
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -108,12 +113,23 @@ describe('FormVoting withdraw', () => {
 
   it('leaves the document when on-chain withdraw does not return a result', async () => {
     mocks.withdrawProposal.mockResolvedValue(undefined);
-    render(<FormVoting {...base} />);
+    const { findByText } = render(<FormVoting {...base} />);
 
     await mocks.onWithdraw?.();
 
     expect(mocks.deleteAgreementBySlug).not.toHaveBeenCalled();
     expect(mocks.routerPush).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalled();
+    expect(await findByText('errorOhSnap')).not.toBeNull();
+  });
+
+  it('leaves the document when resubmit withdraw does not return a result', async () => {
+    mocks.withdrawProposal.mockResolvedValue(undefined);
+    render(<FormVoting {...base} />);
+
+    await mocks.onResubmit?.();
+
+    expect(mocks.deleteAgreementBySlug).not.toHaveBeenCalled();
+    expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 });

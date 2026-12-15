@@ -112,8 +112,15 @@ export async function saveSpaceContextSectionDraft(
 
   await listSpaceContextSections({ spaceSlug }, { db });
 
-  const existing = await findSectionRow(space.id, sectionKey, db);
+  let existing = await findSectionRow(space.id, sectionKey, db);
   if (!existing) return { ok: false, error: 'not_found' };
+  if (existing.status === 'proposed' && existing.proposalDocumentId == null) {
+    await restoreOrphanProposedSpaceContextSections(
+      { spaceId: space.id },
+      { db },
+    );
+    existing = (await findSectionRow(space.id, sectionKey, db)) ?? existing;
+  }
   if (existing.status === 'proposed') return { ok: false, error: 'on_voting' };
   if (existing.removedAt != null && existing.pendingChange !== 'add') {
     return { ok: false, error: 'removed' };
@@ -608,7 +615,9 @@ export async function revertSpaceContextSectionsByDocumentId(
           and ${spaceContextSections.ratifiedMarkdown} is not null
           then 'ratified'
         when ${spaceContextSections.ratifiedDocumentId} is not null
-          and trim(coalesce(${spaceContextSections.markdown}, '')) = '' then 'not_started'
+          and coalesce(${
+            spaceContextSections.markdown
+          }, '') ~ ${'^\\s*$'} then 'not_started'
         when ${spaceContextSections.ratifiedDocumentId} is not null then 'draft'
         else 'rejected'
       end`,
@@ -626,17 +635,13 @@ export async function revertSpaceContextSectionsByDocumentId(
 /** Restore the pre-proposal card after Withdraw. Not rejected: Agreements omit withdrawn rows. */
 function withdrawnProposalRestoreSet() {
   return {
-    markdown: sql`case
-      when ${spaceContextSections.ratifiedDocumentId} is not null
-        and ${spaceContextSections.ratifiedMarkdown} is not null
-        then ${spaceContextSections.ratifiedMarkdown}
-      else ${spaceContextSections.markdown}
-    end`,
     status: sql`case
       when ${spaceContextSections.ratifiedDocumentId} is not null
         and ${spaceContextSections.ratifiedMarkdown} is not null
         then 'ratified'
-      when trim(coalesce(${spaceContextSections.markdown}, '')) = '' then 'not_started'
+      when coalesce(${
+        spaceContextSections.markdown
+      }, '') ~ ${'^\\s*$'} then 'not_started'
       else 'draft'
     end`,
     proposalDocumentId: null,

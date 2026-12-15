@@ -62,6 +62,7 @@ export async function deleteAgreementBySlugAction(
   data: { slug: string },
   { authToken }: { authToken?: string },
 ) {
+  await requireSignedInPerson(authToken, { db });
   const person = await requireSignedInPerson(authToken, { db });
   const document = await findDocumentBySlug({ slug: data.slug }, { db });
   if (!document || document.creatorId !== person.id) {

@@ -96,3 +96,67 @@ describe('null ratified markdown', () => {
     expect(status.some((part) => part.includes("'rejected'"))).toBe(true);
   });
 });
+
+describe('withdraw keeps the working draft', () => {
+  it('keeps a ratified section draft that differs from the ratified text', async () => {
+    const section = {
+      markdown: 'A new idea from chat.',
+      ratifiedMarkdown: 'We restore land.',
+      proposalDocumentId: 6120 as number | null,
+    };
+    const db = {
+      update: () => ({
+        set: (values: Record<string, unknown>) => {
+          if ('markdown' in values && typeof values.markdown === 'string') {
+            section.markdown = values.markdown;
+          }
+          if (values.proposalDocumentId === null) {
+            section.proposalDocumentId = null;
+          }
+          return {
+            where: () => ({
+              returning: () => [{ id: 4, status: 'ratified' }],
+            }),
+          };
+        },
+      }),
+    } as never;
+
+    await restoreSpaceContextSectionsAfterWithdrawnProposal(
+      { documentId: 6120 },
+      { db },
+    );
+
+    expect(section.markdown).toBe('A new idea from chat.');
+    expect(section.proposalDocumentId).toBeNull();
+  });
+});
+
+describe('blank markdown after restore', () => {
+  it('treats newline-only markdown as blank in the restore and revert SQL', async () => {
+    const newlineOnly = '\n';
+    expect(newlineOnly.trim()).toBe('');
+
+    const restored = updateDb();
+    await restoreSpaceContextSectionsAfterWithdrawnProposal(
+      { documentId: 6120 },
+      { db: restored.db },
+    );
+    expect(
+      sqlParts(restored.updates[0]?.status).some((part) =>
+        part.includes('^\\s*$'),
+      ),
+    ).toBe(true);
+
+    const reverted = updateDb();
+    await revertSpaceContextSectionsByDocumentId(
+      { documentId: 6120 },
+      { db: reverted.db },
+    );
+    expect(
+      sqlParts(reverted.updates[0]?.status).some((part) =>
+        part.includes('^\\s*$'),
+      ),
+    ).toBe(true);
+  });
+});
