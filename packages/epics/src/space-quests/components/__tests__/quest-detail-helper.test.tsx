@@ -781,6 +781,126 @@ describe('saved quest helper entry', () => {
     });
   });
 
+  describe('white label with chat (readOnly page, discussion on)', () => {
+    const caps = (createActions: string[] = []): ActionCapabilitiesValue => ({
+      unsupportedActions: 'hide',
+      fullAppOrigin: 'https://app.example',
+      pipelineData: true,
+      voteLive: true,
+      createActions,
+      discussion: true,
+      agentReplies: false,
+    });
+    const renderDetail = (
+      createActions: string[] = [],
+      tab: 'overview' | 'tasks' = 'overview',
+      taskSlug: string | null = null,
+    ) =>
+      render(
+        <ActionCapabilitiesProvider value={caps(createActions)}>
+          <SpaceQuestDetail
+            readOnly
+            spaceSlug="sandbox"
+            questSlug="onboarding"
+            tab={tab}
+            taskSlug={taskSlug}
+          />
+        </ActionCapabilitiesProvider>,
+      );
+
+    it('shows Open discussion and opens the room as the main app does, without edit controls', async () => {
+      harness.quest = { ...questFixture(), deliverablesEnabled: true };
+      renderDetail();
+      expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
+      expect(
+        screen.queryByTestId('quest-overview-deliverables-action'),
+      ).toBeNull();
+      const labels = Array.from(
+        document.querySelectorAll('[data-quest-detail-tabs] a'),
+      ).map((link) => link.textContent);
+      expect(labels.some((label) => label?.startsWith('SETTINGS'))).toBe(false);
+      await waitFor(() => {
+        expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+          'room-1',
+          'Onboarding',
+          'onboarding',
+          'Keep the saved goal',
+          'sandbox',
+          { channel: 'quest' },
+        );
+      });
+    });
+
+    it('opens a quest without a room through the quest room route', async () => {
+      harness.chatRoomId = null;
+      harness.quest = questFixture();
+      renderDetail();
+      fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
+      await waitFor(() => {
+        expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+          'room-ensured',
+          'Onboarding',
+          'onboarding',
+          'Keep the saved goal',
+          'sandbox',
+          { channel: 'quest' },
+        );
+      });
+      expect(harness.ensureQuestRoom).toHaveBeenCalledWith(
+        { spaceSlug: 'sandbox', questSlug: 'onboarding' },
+        expect.any(Function),
+      );
+    });
+
+    it('keeps editing to the `quest` value: both together on such a client', () => {
+      harness.quest = { ...questFixture(), deliverablesEnabled: true };
+      renderDetail(['quest']);
+      expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();
+      expect(
+        screen.getByTestId('quest-overview-deliverables-action'),
+      ).toBeTruthy();
+    });
+
+    it('opens a task room on its page', async () => {
+      const quest = questFixture();
+      quest.tasks = [
+        {
+          id: 5,
+          questId: 1,
+          milestoneId: 1,
+          slug: 'write-brief',
+          title: 'Write the brief',
+          description: 'One page',
+          status: 'todo' as QuestRecord['tasks'][number]['status'],
+          type: 'task' as QuestRecord['tasks'][number]['type'],
+          assigneeIds: [],
+          assignees: [],
+          checklist: [],
+          activity: [],
+          createdByPersonId: 7,
+          createdByName: 'Ada Lovelace',
+          createdByAvatarUrl: null,
+          chatRoomId: '!task:room',
+          messageCount: 0,
+          createdAt: '2026-11-01T00:00:00.000Z',
+          updatedAt: '2026-11-01T00:00:00.000Z',
+        },
+      ];
+      harness.quest = quest;
+      renderDetail([], 'tasks', 'write-brief');
+      await waitFor(() => {
+        expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+          '!task:room',
+          'Write the brief',
+          'onboarding',
+          'One page',
+          'sandbox',
+          { channel: 'quest' },
+        );
+      });
+    });
+  });
+
   it('without readOnly the same viewer still edits (main app unchanged)', () => {
     harness.quest = { ...questFixture(), deliverablesEnabled: true };
     render(

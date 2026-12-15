@@ -24,9 +24,14 @@ vi.mock('@hypha-platform/core/client', () => ({
     return { person: { avatarUrl: '/me.png', name: 'Ada' }, isLoading: false };
   },
 }));
+const chatButton = vi.fn();
 vi.mock('@hypha-platform/epics', () => ({
   APP_CHROME_AVATAR_TRIGGER: 'avatar-trigger',
   APP_CHROME_ICON_TRIGGER: 'icon-trigger',
+  HumanSidebarTrigger: (props: { calls?: boolean }) => {
+    chatButton(props);
+    return <span data-testid="chat" />;
+  },
   PersonAvatar: ({ avatarSrc }: { avatarSrc?: string }) => (
     <img alt="me" src={avatarSrc} />
   ),
@@ -118,6 +123,28 @@ describe('white-label top-bar controls', () => {
     fireEvent.click(screen.getByText('logout'));
     // `false`: no redirect to the main app's network page.
     expect(logout).toHaveBeenCalledWith(false);
+  });
+
+  it('login host with chat, signed in: language, the chat button (no call dot), then the profile picture', () => {
+    auth = { isAuthenticated: true, isLoading: false };
+    render(<WhiteLabelTopBarControls showAuthControl chatOn />);
+    expect(order()[0]).toBe('language');
+    expect(order()[1]).toBe('chat');
+    expect(q('[data-wl-profile-trigger]')).not.toBeNull();
+    expect(chatButton).toHaveBeenCalledWith({ calls: false });
+  });
+
+  it('no chat button signed out, without chat, or without login', () => {
+    render(<WhiteLabelTopBarControls showAuthControl chatOn />);
+    expect(screen.queryByTestId('chat')).toBeNull();
+    cleanup();
+    auth = { isAuthenticated: true, isLoading: false };
+    render(<WhiteLabelTopBarControls showAuthControl />);
+    expect(screen.queryByTestId('chat')).toBeNull();
+    cleanup();
+    render(<WhiteLabelTopBarControls showAuthControl={false} chatOn />);
+    expect(screen.queryByTestId('chat')).toBeNull();
+    expect(chatButton).not.toHaveBeenCalled();
   });
 
   it("the server's render does not depend on the stored theme (no hydration error)", () => {

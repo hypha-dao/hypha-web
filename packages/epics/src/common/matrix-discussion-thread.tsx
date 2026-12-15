@@ -57,6 +57,7 @@ import {
 } from './human-chat-panel/human-chat-display-mention';
 import { buildSpaceRosterMentionCandidates } from './human-chat-panel/build-space-roster-mention-candidates';
 import { resolveSpaceDisplayLogoUrl } from '../spaces/utils/resolve-space-display-logo-url';
+import { useAgentRepliesEnabled } from './action-capabilities';
 
 async function loadSpaceMembers(
   spaceSlug: string,
@@ -262,6 +263,10 @@ export function MatrixDiscussionThread({
   emptyHint,
 }: MatrixDiscussionThreadProps) {
   const tChat = useTranslations('HumanChatPanel');
+  // Off where the delivery turned agent replies off: nothing would answer a
+  // mention of AI Agents, so the picker does not offer it and no reply is
+  // asked for. A mention already in the room still reads as the agent.
+  const agentReplies = useAgentRepliesEnabled();
   const { jwt: authToken } = useJwt();
   const { person: me } = useMe();
   const { resolvedTheme } = useTheme();
@@ -799,6 +804,14 @@ export function MatrixDiscussionThread({
       unknownLabel: tChat('unknownMember'),
       extraCandidates: joined,
     }).filter((candidate) => candidate.userId !== currentUserId);
+    if (!agentReplies) {
+      // As `withMatrixAgentMention` without the agent row: the bot is never
+      // offered as a person either.
+      return roster.filter(
+        (candidate) =>
+          !isHyphaBotMatrixIdentity(candidate.userId, candidate.displayLabel),
+      );
+    }
     const logoUrl = resolveSpaceDisplayLogoUrl(
       space,
       resolvedTheme === 'dark' ? 'dark' : 'light',
@@ -816,6 +829,7 @@ export function MatrixDiscussionThread({
     );
   }, [
     agent.skills,
+    agentReplies,
     client,
     currentUserId,
     mentionMembershipEpoch,
@@ -1061,13 +1075,15 @@ export function MatrixDiscussionThread({
             );
           }
         }
-        await inviteMatrixAgentIfNeeded(client, targetRoom, mentionUserIds);
-        requestMatrixAgentReply({
-          authToken,
-          roomId: targetRoom,
-          mentionUserIds,
-          context: { ...agentContext, spaceSlug },
-        });
+        if (agentReplies) {
+          await inviteMatrixAgentIfNeeded(client, targetRoom, mentionUserIds);
+          requestMatrixAgentReply({
+            authToken,
+            roomId: targetRoom,
+            mentionUserIds,
+            context: { ...agentContext, spaceSlug },
+          });
+        }
       }
       refreshRoomMessages(targetRoom);
       disposeDraftAttachmentUrls(savedAttachments);
@@ -1083,6 +1099,7 @@ export function MatrixDiscussionThread({
     }
   }, [
     agentContext,
+    agentReplies,
     authToken,
     client,
     draftAttachments,

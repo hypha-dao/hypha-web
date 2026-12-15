@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanup, render, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ChatMentionCandidate } from '../human-chat-panel';
 
 const matrix = vi.hoisted(() => {
   const kick = vi.fn(
@@ -36,6 +37,7 @@ const matrix = vi.hoisted(() => {
     off: vi.fn(),
   };
   return {
+    chatBarMentions: [] as ChatMentionCandidate[][],
     kick,
     ensureRoomMembers,
     client,
@@ -117,7 +119,14 @@ vi.mock('@hypha-platform/core/client', async () => {
 });
 
 vi.mock('../human-chat-panel', () => ({
-  HumanChatPanelChatBar: () => <div data-testid="chat-bar" />,
+  HumanChatPanelChatBar: ({
+    mentionCandidates,
+  }: {
+    mentionCandidates?: ChatMentionCandidate[];
+  }) => {
+    matrix.chatBarMentions.push(mentionCandidates ?? []);
+    return <div data-testid="chat-bar" />;
+  },
   HumanChatPanelMessages: () => <div data-testid="messages" />,
 }));
 
@@ -131,6 +140,78 @@ vi.mock('../human-chat-panel/use-chat-room-typing', () => ({
 
 import { HYPHA_ROOM_TYPES } from '@hypha-platform/core/client';
 import { MatrixDiscussionThread } from '../matrix-discussion-thread';
+import {
+  ActionCapabilitiesProvider,
+  type ActionCapabilitiesValue,
+} from '../action-capabilities';
+
+function thread() {
+  return (
+    <MatrixDiscussionThread
+      threadKey="proposal-1"
+      initialChatRoomId="!proposal:example.org"
+      chatRoomResolved
+      roomTitle="Proposal discussion"
+      roomType={HYPHA_ROOM_TYPES.proposal}
+      persistRoomId={async (roomId) => roomId}
+      spaceSlug="sandbox"
+      agent={{ label: 'AI Agents', skills: [] }}
+      agentContext={{ kind: 'proposal', documentSlug: 'proposal-1' }}
+      placeholder="Say something"
+      connectingLabel="Connecting"
+      unavailableLabel="Unavailable"
+      logLabel="ProposalDiscussionChat"
+    />
+  );
+}
+
+const lastMentions = () =>
+  matrix.chatBarMentions[matrix.chatBarMentions.length - 1] ?? [];
+
+describe('MatrixDiscussionThread agent row', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_MATRIX_BOT_USER_ID', '@hypha-bot:example.org');
+    matrix.chatBarMentions.length = 0;
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+  });
+
+  it('offers AI Agents where agent replies are on (main app: no provider)', async () => {
+    render(thread());
+    await waitFor(() => {
+      expect(lastMentions().some((c) => c.rowKey === 'agent')).toBe(true);
+    });
+  });
+
+  it('does not offer AI Agents where the delivery turned agent replies off', async () => {
+    const caps: ActionCapabilitiesValue = {
+      unsupportedActions: 'hide',
+      fullAppOrigin: 'https://app.example',
+      pipelineData: true,
+      voteLive: true,
+      discussion: true,
+      agentReplies: false,
+    };
+    render(
+      <ActionCapabilitiesProvider value={caps}>
+        {thread()}
+      </ActionCapabilitiesProvider>,
+    );
+    await waitFor(() => {
+      expect(matrix.chatBarMentions.length).toBeGreaterThan(0);
+    });
+    await waitFor(() => {
+      expect(lastMentions().length).toBeGreaterThan(0);
+    });
+    expect(lastMentions().some((c) => c.rowKey === 'agent')).toBe(false);
+    expect(
+      lastMentions().some((c) => c.userId === '@hypha-bot:example.org'),
+    ).toBe(false);
+  });
+});
 
 describe('MatrixDiscussionThread membership sync on mount', () => {
   afterEach(() => {
