@@ -10,7 +10,7 @@ import {
   parseInclude,
 } from '../include';
 import { toV2Failure, type V2Caller, type V2Failure } from '../failure';
-import { badInclude, pageOf, type V2BadRequest } from './request';
+import { badInclude, badLimits, pageOf, type V2BadRequest } from './request';
 
 export type SpacesListQuery = {
   web3SpaceIds?: number[];
@@ -51,6 +51,11 @@ export async function buildSpacesListV2(
 ): Promise<{ ok: true; body: SpacesListV2 } | V2BadRequest | V2Failure> {
   const include = parseInclude(query.include, SPACES_LIST_INCLUDE_BLOCKS);
   if (!include.ok) return badInclude(include.unknown, include.allowed);
+  const limits = badLimits({
+    page: query.page,
+    lists: { web3SpaceIds: query.web3SpaceIds, slugs: query.slugs },
+  });
+  if (limits) return limits;
 
   const paginated = query.page !== undefined || query.pageSize !== undefined;
   const { page, pageSize } = pageOf(query);

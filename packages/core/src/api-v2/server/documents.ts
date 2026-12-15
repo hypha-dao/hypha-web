@@ -8,7 +8,13 @@ import {
 } from '../../features/list-proposals';
 import { DOCUMENT_INCLUDE_BLOCKS, parseInclude } from '../include';
 import { toV2Failure, type V2Caller, type V2Failure } from '../failure';
-import { badInclude, badInput, pageOf, type V2BadRequest } from './request';
+import {
+  badInclude,
+  badInput,
+  badLimits,
+  pageOf,
+  type V2BadRequest,
+} from './request';
 
 const STATES = ['proposal', 'agreement', 'both'] as const;
 type DocumentState = (typeof STATES)[number];
@@ -50,6 +56,8 @@ export async function buildDocumentsListV2(
   const direction = query.direction ?? undefined;
   if (direction !== undefined && direction !== 'asc' && direction !== 'desc')
     return badInput('direction must be asc or desc.');
+  const limits = badLimits(query);
+  if (limits) return limits;
 
   const { page, pageSize } = pageOf(query);
   const r = await listProposals(

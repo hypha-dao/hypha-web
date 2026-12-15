@@ -57,6 +57,12 @@ vi.mock('../../../access/chain-reads', () => chain);
 import { buildSpaceV2 } from '../spaces';
 import { buildDocumentsListV2 } from '../documents';
 import { buildMeV2 } from '../me';
+import {
+  badLimits,
+  MAX_FILTER_ITEMS,
+  MAX_PAGE,
+  MAX_SEARCH_TERM,
+} from '../request';
 import type { Caller } from '../../../access/caller';
 
 const CHANNEL = 'channel-1';
@@ -255,6 +261,44 @@ describe('GET /api/v2/spaces/{slug}/documents', () => {
       expect(r).toMatchObject({ ok: false, status: 400 });
     }
     expect(data.findSpaceHostFieldsBySlug).not.toHaveBeenCalled();
+  });
+
+  it('refuses a page past the limit or an over-long search term with 400 invalid_input, before any read', async () => {
+    for (const query of [
+      { page: 1e20 },
+      { page: MAX_PAGE + 1 },
+      { searchTerm: 'x'.repeat(MAX_SEARCH_TERM + 1) },
+    ]) {
+      const r = await buildDocumentsListV2(
+        { spaceSlug: 'alpha', ...query },
+        caller,
+        CHANNEL,
+      );
+      expect(r).toMatchObject({
+        ok: false,
+        status: 400,
+        code: 'invalid_input',
+      });
+    }
+    expect(data.findSpaceHostFieldsBySlug).not.toHaveBeenCalled();
+    expect(data.findProposalDocumentsPage).not.toHaveBeenCalled();
+  });
+});
+
+describe('query limits', () => {
+  it('a filter list over the maximum is 400 invalid_input; within it, no refusal', () => {
+    const many = Array.from({ length: MAX_FILTER_ITEMS + 1 }, (_, i) => i);
+    expect(badLimits({ lists: { web3SpaceIds: many } })).toMatchObject({
+      status: 400,
+      code: 'invalid_input',
+    });
+    expect(
+      badLimits({
+        page: MAX_PAGE,
+        searchTerm: 'x'.repeat(MAX_SEARCH_TERM),
+        lists: { slugs: many.slice(1).map(String) },
+      }),
+    ).toBeNull();
   });
 });
 
