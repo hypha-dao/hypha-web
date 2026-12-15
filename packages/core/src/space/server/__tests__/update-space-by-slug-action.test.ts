@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   requireSignedInPerson: vi.fn(),
   updateSpaceBySlug: vi.fn(),
   authorizeSpacePanelInteraction: vi.fn(),
+  isRoomLinkedElsewhere: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -18,6 +19,11 @@ vi.mock('../mutations', () => ({
 }));
 vi.mock('../authorize-space-panel-interaction', () => ({
   authorizeSpacePanelInteraction: mocks.authorizeSpacePanelInteraction,
+}));
+
+vi.mock('../../../matrix/server/room-records', () => ({
+  isRoomLinkedElsewhere: mocks.isRoomLinkedElsewhere,
+  ROOM_ALREADY_LINKED_MESSAGE: 'This chat room is already used elsewhere.',
 }));
 
 import { updateSpaceBySlugAction } from '../actions';
@@ -66,6 +72,29 @@ describe('updateSpaceBySlugAction', () => {
       { slug: 'garden', chatRoomId: '!room:example.org' },
       { db },
     );
+  });
+
+  it('refuses a room another record already uses', async () => {
+    mocks.authorizeSpacePanelInteraction.mockResolvedValue({
+      authorized: true,
+      person: { id: 7 },
+    });
+    mocks.isRoomLinkedElsewhere.mockResolvedValueOnce(true);
+
+    await expect(
+      updateSpaceBySlugAction(
+        { slug: 'garden', chatRoomId: '!room:example.org' },
+        { authToken: 'token' },
+      ),
+    ).rejects.toThrow('This chat room is already used elsewhere.');
+    expect(mocks.isRoomLinkedElsewhere).toHaveBeenCalledWith(
+      {
+        roomId: '!room:example.org',
+        owner: { kind: 'space', slug: 'garden' },
+      },
+      { db },
+    );
+    expect(mocks.updateSpaceBySlug).not.toHaveBeenCalled();
   });
 
   it('drops the on-chain id and address from the input before writing', async () => {

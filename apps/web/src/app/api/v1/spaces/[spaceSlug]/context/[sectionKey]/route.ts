@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   discardSpaceContextSectionSuggestion,
   getSpaceContextSection,
+  isRoomLinkedElsewhere,
   isSpaceContextSectionKey,
+  ROOM_ALREADY_LINKED_MESSAGE,
   saveSpaceContextSectionDraft,
   schemaPatchSpaceContextSection,
   setSpaceContextSectionChatRoom,
@@ -89,6 +91,21 @@ export async function PATCH(
       return NextResponse.json(
         { error: 'Send a removal suggestion and a draft as separate requests' },
         { status: 400 },
+      );
+    }
+    if (
+      chatRoomId &&
+      (await isRoomLinkedElsewhere(
+        {
+          roomId: chatRoomId,
+          owner: { kind: 'context', spaceSlug, sectionKey },
+        },
+        { db },
+      ))
+    ) {
+      return NextResponse.json(
+        { error: ROOM_ALREADY_LINKED_MESSAGE },
+        { status: 409 },
       );
     }
     if (chatRoomId) {

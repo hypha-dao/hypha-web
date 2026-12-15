@@ -12,6 +12,10 @@ import type { CreateSpaceActionResult } from '../space-identity-codes';
 import { CreateSpaceInput, UpdateSpaceBySlugInput } from '../types';
 import { schemaCreateSpaceInput, schemaUpdateSpaceBySlug } from '../validation';
 import { authorizeSpacePanelInteraction } from './authorize-space-panel-interaction';
+import {
+  isRoomLinkedElsewhere,
+  ROOM_ALREADY_LINKED_MESSAGE,
+} from '../../matrix/server/room-records';
 import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 // TODO: #602 Define RLS Policies for Spaces Table
 import { db } from '@hypha-platform/storage-postgres';
@@ -65,6 +69,16 @@ export async function updateSpaceBySlugAction(
   });
   if (!interactionAuth.authorized) {
     throw new Error(interactionAuth.message);
+  }
+
+  if (
+    input.chatRoomId &&
+    (await isRoomLinkedElsewhere(
+      { roomId: input.chatRoomId, owner: { kind: 'space', slug: input.slug } },
+      { db },
+    ))
+  ) {
+    throw new Error(ROOM_ALREADY_LINKED_MESSAGE);
   }
 
   // TODO: #602 Define RLS Policies for Spaces Table

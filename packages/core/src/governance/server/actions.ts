@@ -29,6 +29,10 @@ import { db } from '@hypha-platform/storage-postgres';
 import { normalizeProposalDocumentLabel } from '../proposal-document-label';
 import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 import {
+  isRoomLinkedElsewhere,
+  ROOM_ALREADY_LINKED_MESSAGE,
+} from '../../matrix/server/room-records';
+import {
   findExchangeDepositEscrowIdsBySpaceId,
   findTokenUpdateByAddress,
   findTokenUpdateByDocumentId,
@@ -47,6 +51,22 @@ export async function createAgreementAction(
   return createAgreement({ ...data, label }, { db });
 }
 
+/** A proposal's room may not be one another record already uses. */
+async function assertProposalRoomFree({
+  slug,
+  chatRoomId,
+}: UpdateAgreementBySlugInput) {
+  if (
+    chatRoomId &&
+    (await isRoomLinkedElsewhere(
+      { roomId: chatRoomId, owner: { kind: 'proposal', slug } },
+      { db },
+    ))
+  ) {
+    throw new Error(ROOM_ALREADY_LINKED_MESSAGE);
+  }
+}
+
 export async function updateAgreementBySlugAction(
   data: UpdateAgreementBySlugInput,
   { authToken }: { authToken?: string },
@@ -54,6 +74,7 @@ export async function updateAgreementBySlugAction(
   await requireSignedInPerson(authToken, { db });
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
+  await assertProposalRoomFree(data);
   return updateAgreementBySlug(data, { db });
 }
 
@@ -93,6 +114,7 @@ export async function updateChangeEntryMethodBySlugAction(
 ) {
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
+  await assertProposalRoomFree(data);
   return updateAgreementBySlug(data, { db });
 }
 

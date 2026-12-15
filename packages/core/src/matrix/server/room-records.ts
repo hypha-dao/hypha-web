@@ -162,3 +162,56 @@ export async function findProposalOwner(
     .limit(1);
   return row ?? null;
 }
+
+export const ROOM_ALREADY_LINKED_MESSAGE =
+  'This chat room is already used elsewhere.';
+
+/** The record a browser is about to store a room on. */
+export type RoomOwner =
+  | { kind: 'space'; slug: string }
+  | { kind: 'proposal'; slug: string }
+  | { kind: 'context'; spaceSlug: string; sectionKey: string };
+
+async function findOwnerId(owner: RoomOwner, { db }: DbConfig) {
+  if (owner.kind === 'space') {
+    const [row] = await db
+      .select({ id: spaces.id })
+      .from(spaces)
+      .where(eq(spaces.slug, owner.slug))
+      .limit(1);
+    return row?.id;
+  }
+  if (owner.kind === 'proposal') {
+    const [row] = await db
+      .select({ id: documents.id })
+      .from(documents)
+      .where(eq(documents.slug, owner.slug))
+      .limit(1);
+    return row?.id;
+  }
+  const [row] = await db
+    .select({ id: spaceContextSections.id })
+    .from(spaceContextSections)
+    .innerJoin(spaces, eq(spaces.id, spaceContextSections.spaceId))
+    .where(
+      and(
+        eq(spaces.slug, owner.spaceSlug),
+        sql`${spaceContextSections.sectionKey} = ${owner.sectionKey}`,
+      ),
+    )
+    .limit(1);
+  return row?.id;
+}
+
+/** True when a record other than `owner` already names this room. */
+export async function isRoomLinkedElsewhere(
+  { roomId, owner }: { roomId: string; owner: RoomOwner },
+  { db }: DbConfig,
+): Promise<boolean> {
+  const records = await findRoomRecords({ roomId: roomId.trim() }, { db });
+  if (records.length === 0) return false;
+  const ownerId = await findOwnerId(owner, { db });
+  return records.some(
+    (record) => record.kind !== owner.kind || record.id !== ownerId,
+  );
+}
