@@ -228,6 +228,7 @@
     },
     "noMessagesMatch": "No messages match your search.",
     "noMembersMatchSearch": "No members match your search.",
+    "peopleSearchFailed": "People search failed. Try again.",
     "searchMembers": "Search members",
     "startConversation": "Start a conversation"
   },

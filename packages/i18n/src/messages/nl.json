@@ -840,6 +840,7 @@
     },
     "noMessagesMatch": "Geen berichten komen overeen met je zoekopdracht.",
     "noMembersMatchSearch": "Geen leden komen overeen met je zoekopdracht.",
+    "peopleSearchFailed": "Zoeken naar personen is mislukt. Probeer het opnieuw.",
     "searchMembers": "Leden zoeken",
     "startConversation": "Gesprek starten"
   },
