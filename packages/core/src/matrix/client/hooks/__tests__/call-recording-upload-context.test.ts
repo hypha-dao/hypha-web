@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { resolveRecordingUploadSpaceSlug } from '../call-recording-upload-context';
+import {
+  nextPinnedUploadContext,
+  resolveRecordingUploadSpaceSlug,
+} from '../call-recording-upload-context';
 
 describe('resolveRecordingUploadSpaceSlug', () => {
   const pinned = { spaceSlug: 'space-a', roomId: '!a:server' };
@@ -52,5 +55,28 @@ describe('resolveRecordingUploadSpaceSlug', () => {
         recordedRoomId: null,
       }),
     ).toBeNull();
+  });
+});
+
+describe('nextPinnedUploadContext', () => {
+  const pinA = { authToken: 't1', spaceSlug: 'space-a', roomId: '!a' };
+
+  it('keeps the pinned space for the same room and refreshes the token', () => {
+    expect(
+      nextPinnedUploadContext(pinA, {
+        authToken: 't2',
+        spaceSlug: 'space-b',
+        roomId: '!a',
+      }),
+    ).toEqual({ authToken: 't2', spaceSlug: 'space-a', roomId: '!a' });
+  });
+
+  it('starts a new pin for another room', () => {
+    const next = { authToken: 't2', spaceSlug: 'space-b', roomId: '!b' };
+    expect(nextPinnedUploadContext(pinA, next)).toEqual(next);
+  });
+
+  it('pins when there is no previous pin', () => {
+    expect(nextPinnedUploadContext(null, pinA)).toEqual(pinA);
   });
 });

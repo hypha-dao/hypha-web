@@ -127,7 +127,10 @@ import {
   clearScreenShareCaptureRootRestriction,
 } from './screenshare-capture-exclusion';
 import { applyScreenshareTrackContentHints } from './screenshare-voice-boost';
-import { resolveRecordingUploadSpaceSlug } from './call-recording-upload-context';
+import {
+  nextPinnedUploadContext,
+  resolveRecordingUploadSpaceSlug,
+} from './call-recording-upload-context';
 import {
   clearPersistedPendingRecordingUpload,
   persistPendingRecordingUpload,
@@ -742,11 +745,10 @@ export function useSpaceGroupCall(
     const slug = latestSpaceSlugRef.current;
     const activeRoom = roomId?.trim();
     if (!token || !slug || !activeRoom) return;
-    pinnedUploadContextRef.current = {
-      authToken: token,
-      spaceSlug: slug,
-      roomId: activeRoom,
-    };
+    pinnedUploadContextRef.current = nextPinnedUploadContext(
+      pinnedUploadContextRef.current,
+      { authToken: token, spaceSlug: slug, roomId: activeRoom },
+    );
   }, [callState, roomId, spaceSlug, authToken]);
 
   useEffect(() => {
@@ -3434,11 +3436,10 @@ export function useSpaceGroupCall(
       const activeRoom =
         roomId?.trim() || pinnedUploadContextRef.current?.roomId?.trim() || '';
       if (token && slug && activeRoom) {
-        pinnedUploadContextRef.current = {
-          authToken: token,
-          spaceSlug: slug,
-          roomId: activeRoom,
-        };
+        pinnedUploadContextRef.current = nextPinnedUploadContext(
+          pinnedUploadContextRef.current,
+          { authToken: token, spaceSlug: slug, roomId: activeRoom },
+        );
       }
       void beginCaptureRuntimeAsync();
     },

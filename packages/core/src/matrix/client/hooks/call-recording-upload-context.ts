@@ -22,3 +22,27 @@ export function resolveRecordingUploadSpaceSlug({
   }
   return latestSpaceSlug?.trim() || pinnedSlug || null;
 }
+
+export type PinnedUploadContext = {
+  authToken: string;
+  spaceSlug: string;
+  roomId: string;
+};
+
+/**
+ * #2955 P2-3: the upload pin for the call's room. Once a room is pinned with a space, a later
+ * slug for the same room does not replace it (the call's space is fixed at join); the token is
+ * refreshed (latest of the same user). A different room starts a new pin.
+ */
+export function nextPinnedUploadContext(
+  previous: PinnedUploadContext | null | undefined,
+  next: PinnedUploadContext,
+): PinnedUploadContext {
+  if (
+    previous?.spaceSlug?.trim() &&
+    previous.roomId?.trim() === next.roomId.trim()
+  ) {
+    return { ...previous, authToken: next.authToken };
+  }
+  return next;
+}

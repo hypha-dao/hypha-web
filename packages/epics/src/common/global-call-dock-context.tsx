@@ -102,6 +102,9 @@ type CallLaunchContext = {
   roomTitle?: string;
 };
 
+/** How long a resumed call may wait to start before its pending join is dropped. */
+const CALL_RESUME_GIVE_UP_MS = 60_000;
+
 function applyCallResumeSnapshot(
   snapshot: CallResumeSnapshot,
   apply: {
@@ -113,8 +116,9 @@ function applyCallResumeSnapshot(
     callLaunchContextRef: React.MutableRefObject<CallLaunchContext | null>;
     restoreInProgressRef: React.MutableRefObject<boolean>;
     restoreTimerRef: React.MutableRefObject<number | null>;
-    /** The restore timer expired and no session started: drop the pending join and context. */
-    onRestoreGiveUp: () => void;
+    restoreGiveUpTimerRef: React.MutableRefObject<number | null>;
+    /** No session within `CALL_RESUME_GIVE_UP_MS`: drop this resume's pending join and context. */
+    onRestoreGiveUp: (roomId: string) => void;
   },
 ): void {
   apply.restoreInProgressRef.current = true;
@@ -147,8 +151,16 @@ function applyCallResumeSnapshot(
   apply.restoreTimerRef.current = window.setTimeout(() => {
     apply.restoreInProgressRef.current = false;
     apply.restoreTimerRef.current = null;
-    apply.onRestoreGiveUp();
   }, 15_000);
+  /** A resume may wait for the Matrix client or the token (slow cold load), so it is only
+   * abandoned much later; then it must not join on its own at some random moment. */
+  if (apply.restoreGiveUpTimerRef.current != null) {
+    window.clearTimeout(apply.restoreGiveUpTimerRef.current);
+  }
+  apply.restoreGiveUpTimerRef.current = window.setTimeout(() => {
+    apply.restoreGiveUpTimerRef.current = null;
+    apply.onRestoreGiveUp(snapshot.roomId);
+  }, CALL_RESUME_GIVE_UP_MS);
 }
 
 function useGlobalCallDockValue() {
@@ -200,6 +212,7 @@ function useGlobalCallDockValue() {
   const [dockModeHydrated, setDockModeHydrated] = React.useState(false);
   const restoreInProgressRef = React.useRef(false);
   const restoreTimerRef = React.useRef<number | null>(null);
+  const restoreGiveUpTimerRef = React.useRef<number | null>(null);
   const resumeAttemptAtRef = React.useRef<number | null>(null);
   const resumeAttemptKeyRef = React.useRef<string | null>(null);
   const lastPersistedResumeSignatureRef = React.useRef<string | null>(null);
@@ -489,11 +502,20 @@ function useGlobalCallDockValue() {
       callLaunchContextRef,
       restoreInProgressRef,
       restoreTimerRef,
-      onRestoreGiveUp: () => {
+      restoreGiveUpTimerRef,
+      onRestoreGiveUp: (roomId) => {
         // The resume gave up without a session: a failed resume must not join later on its own.
+        // Only this resume's own pending join and context; a join the user started since stays.
         if (inSessionRef.current || isCallRecoveringRef.current) return;
-        setPendingJoin(null);
-        setCallContext(null);
+        setPendingJoin((prev) =>
+          prev && prev.roomId === roomId && prev.mode !== 'refresh'
+            ? null
+            : prev,
+        );
+        const ctx = callContextRef.current;
+        if (ctx?.roomId === roomId && !callContextEngagedRef.current) {
+          setCallContext(null);
+        }
       },
     });
   }, [inSession, pendingJoin, setCallContext]);
@@ -620,6 +642,9 @@ function useGlobalCallDockValue() {
     return () => {
       if (restoreTimerRef.current != null) {
         window.clearTimeout(restoreTimerRef.current);
+      }
+      if (restoreGiveUpTimerRef.current != null) {
+        window.clearTimeout(restoreGiveUpTimerRef.current);
       }
     };
   }, []);
