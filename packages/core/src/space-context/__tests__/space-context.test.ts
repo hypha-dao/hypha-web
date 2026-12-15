@@ -15,6 +15,7 @@ import {
   sectionKeysFromProposalMarkdown,
   splitLeadParagraph,
   statusMatchesFilter,
+  canLinkCompassSectionsToProposal,
 } from '../index';
 import { isUntouchedRetiredDefaultRow, mapSectionRow } from '../server/map-row';
 
@@ -277,6 +278,32 @@ describe('space context filters', () => {
     expect(statusMatchesFilter('rejected', 'rejected')).toBe(true);
     expect(statusMatchesFilter('rejected', 'drafts')).toBe(false);
     expect(statusMatchesFilter('proposed', 'proposed')).toBe(true);
+  });
+
+  it('links Compass to a proposal only after web3ProposalId is on the document', () => {
+    const ready = {
+      documentId: 6120,
+      web3ProposalId: 6346,
+      uploadSucceeded: true,
+      alreadyLinked: false,
+      sectionCount: 1,
+    };
+    expect(canLinkCompassSectionsToProposal(ready)).toBe(true);
+    expect(
+      canLinkCompassSectionsToProposal({ ...ready, web3ProposalId: null }),
+    ).toBe(false);
+    expect(
+      canLinkCompassSectionsToProposal({ ...ready, uploadSucceeded: false }),
+    ).toBe(false);
+    expect(
+      canLinkCompassSectionsToProposal({ ...ready, alreadyLinked: true }),
+    ).toBe(false);
+    expect(
+      canLinkCompassSectionsToProposal({ ...ready, sectionCount: 0 }),
+    ).toBe(false);
+    expect(
+      canLinkCompassSectionsToProposal({ ...ready, documentId: undefined }),
+    ).toBe(false);
   });
 });
 

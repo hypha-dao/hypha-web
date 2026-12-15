@@ -1,3 +1,4 @@
+import { isPersistedWeb3ProposalId } from '../governance/web3-proposal-id';
 import type { SpaceContextFilter } from './constants';
 import type { SpaceContextSectionRecord } from './types';
 
@@ -66,4 +67,30 @@ export function isProposableSection(section: SectionState): boolean {
   if (section.pendingChange === 'add') return true;
   if (section.status === 'ratified') return section.hasDraftChanges;
   return true;
+}
+
+/**
+ * Compass cards flip to On voting when this POST succeeds. Wait until the
+ * document has `web3ProposalId` so Agreements can list the same proposal.
+ */
+export function canLinkCompassSectionsToProposal({
+  documentId,
+  web3ProposalId,
+  uploadSucceeded,
+  alreadyLinked,
+  sectionCount,
+}: {
+  documentId: number | undefined | null;
+  web3ProposalId: unknown;
+  uploadSucceeded: boolean;
+  alreadyLinked: boolean;
+  sectionCount: number;
+}): boolean {
+  return (
+    typeof documentId === 'number' &&
+    isPersistedWeb3ProposalId(web3ProposalId) &&
+    uploadSucceeded &&
+    !alreadyLinked &&
+    sectionCount > 0
+  );
 }

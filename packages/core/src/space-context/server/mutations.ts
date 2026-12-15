@@ -18,6 +18,7 @@ import type { SpaceContextSectionRecord } from '../types';
 import { listSpaceContextSections } from './queries';
 import { mapSectionRow } from './map-row';
 import { firstMarkdownParagraph, normalizeSectionTitle } from '../markdown';
+import { isPersistedWeb3ProposalId } from '../../governance/web3-proposal-id';
 
 async function requireSpaceId(spaceSlug: string, db: DbConfig['db']) {
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
@@ -440,11 +441,18 @@ export async function markSpaceContextSectionsProposed(
   if (!space) return [];
 
   const [document] = await db
-    .select({ id: documents.id, spaceId: documents.spaceId })
+    .select({
+      id: documents.id,
+      spaceId: documents.spaceId,
+      web3ProposalId: documents.web3ProposalId,
+    })
     .from(documents)
     .where(eq(documents.id, documentId))
     .limit(1);
   if (!document || document.spaceId !== space.id) return [];
+  // Compass On voting is the same list as Agreements: a documents row
+  // without web3ProposalId never appears there, so do not flip the card.
+  if (!isPersistedWeb3ProposalId(document.web3ProposalId)) return [];
 
   const candidates = await db
     .select()

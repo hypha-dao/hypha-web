@@ -142,4 +142,44 @@ describe('create agreement after a replaced deploy', () => {
       slug: 'quest-test-proposal',
     });
   });
+
+  it('does not persist web3ProposalId until the on-chain id exists', async () => {
+    web2.createAgreement.mockResolvedValue({
+      id: 6120,
+      slug: 'ratify-compass-short-term-goals',
+    });
+    web2.createdAgreement = {
+      id: 6120,
+      slug: 'ratify-compass-short-term-goals',
+    };
+    web3.createAgreement.mockResolvedValue('0xabc');
+    web3.createdAgreement = null;
+    const { result, rerender } = renderHook(() =>
+      useCreateAgreementOrchestrator({
+        authToken: 'token',
+        config: {} as never,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.createAgreement(proposal);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(web2.updateAgreementBySlug).not.toHaveBeenCalled();
+
+    web3.createdAgreement = { proposalId: 6346 };
+    rerender();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(web2.updateAgreementBySlug).toHaveBeenCalledWith({
+      slug: 'ratify-compass-short-term-goals',
+      web3ProposalId: 6346,
+    });
+  });
 });
