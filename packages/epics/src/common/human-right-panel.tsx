@@ -6645,6 +6645,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     client: client ?? null,
     roomId,
     resolveName: resolveMemberLabel,
+    unknownLabel: t('unknownMember'),
   });
 
   const handleComposerChange = useCallback(
