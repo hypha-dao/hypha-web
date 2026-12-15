@@ -75,29 +75,24 @@ export {
 } from './call-pairwise-retry-env';
 export { isCallMobileViewport } from './call-mobile-screenshare-policy';
 export {
-  aggregateCallRaisedHands,
-  callReactionsApplyToPinnedSpace,
-  filterCallRaisedHandsToInCallParticipants,
-  readCallRaiseHandGroupCallId,
-  CALL_FLOATING_REACTION_MAX_PER_TILE,
   CALL_FLOATING_REACTION_MS,
-  CALL_RAISE_HAND_FIELD,
+  CALL_RAISE_HAND_KEY,
   CALL_RAISE_HAND_NOTICE_TYPE,
+  CALL_REACTION_EVENT_TYPE,
   CALL_SESSION_ANCHOR_TYPE,
+  callReactionName,
   isCallEphemeralRoomMessageEvent,
-  isCallRaiseHandNoticeEvent,
-  isCallSessionAnchorEvent,
-  findCallReactionAnchorEventId,
-  parseCallRaiseHandNotice,
-  parseCallReactionAnnotation,
-  readCallSessionAnchorGroupCallId,
+  orderCallRaisedHands,
+  parseCallRaisedHand,
+  parseCallReaction,
+  type CallHandReaction,
+  type CallMembershipRef,
   type CallRaisedHandEntry,
 } from './call-reactions';
 export {
-  ensureCallReactionAnchor,
-  publishCallSessionAnchor,
-  sendCallRaiseHandNotice,
-  sendCallReactionAnnotation,
+  lowerCallHand,
+  raiseCallHand,
+  sendCallReaction,
 } from './call-reactions-client';
 export {
   HYPHA_SCREEN_SHARE_CAPTURE_ROOT_ID,
