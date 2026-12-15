@@ -127,6 +127,7 @@ import {
   clearScreenShareCaptureRootRestriction,
 } from './screenshare-capture-exclusion';
 import { applyScreenshareTrackContentHints } from './screenshare-voice-boost';
+import { resolveRecordingUploadSpaceSlug } from './call-recording-upload-context';
 import {
   clearPersistedPendingRecordingUpload,
   persistPendingRecordingUpload,
@@ -1129,15 +1130,17 @@ export function useSpaceGroupCall(
       latestAuthTokenRef.current ??
       pinnedUploadContextRef.current?.authToken ??
       null;
-    const slug =
-      latestSpaceSlugRef.current ??
-      pinnedUploadContextRef.current?.spaceSlug ??
-      null;
     const activeRoomId =
       runtime?.recordedRoomId?.trim() ||
       roomId?.trim() ||
       pinnedUploadContextRef.current?.roomId ||
       null;
+    // #2955: the pinned slug wins when its room is the recorded room.
+    const slug = resolveRecordingUploadSpaceSlug({
+      latestSpaceSlug: latestSpaceSlugRef.current,
+      pinned: pinnedUploadContextRef.current,
+      recordedRoomId: activeRoomId,
+    });
     if (!runtime) {
       recordingRuntimeRef.current = null;
       if (!recordingFinalizeInFlightRef.current) {
