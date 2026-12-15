@@ -1,0 +1,344 @@
+import 'server-only';
+
+import type { DbConfig } from '../../server';
+import { publicClient } from '../../common/web3/public-client';
+import type { Person } from '../../people/types';
+import { getDelegatesForSpace } from '../../space/client/web3/dao-space-factory/get-delegates-for-space';
+import { getDelegators } from '../../space/client/web3/dao-space-factory/get-delegators';
+import { getMemberSpaces } from '../../space/client/web3/dao-space-factory/get-member-spaces';
+import { getSpacesForDelegate } from '../../space/client/web3/dao-space-factory/get-spaces-for-delegate';
+import { authorizeSpacePanelInteraction } from '../../space/server/authorize-space-panel-interaction';
+import { isOnChainMemberOrDelegate } from '../../space/server/is-on-chain-member-or-delegate';
+import {
+  findAllOrganizationSpacesForNodeById,
+  findSpaceById,
+} from '../../space/server/queries';
+import { getSpaceDetails } from '../../space/shared/web3/get-space-details';
+import {
+  GROUP_ROOM_ARCHIVED_STATE,
+  isGroupRoomArchivedContent,
+  isPeopleGroupRoomType,
+} from '../group-room';
+import {
+  countHumanMatrixMembers,
+  isHyphaBotMatrixIdentity,
+} from '../matrix-member-display';
+import { HYPHA_ROOM_TYPES } from '../room-types';
+import {
+  getMatrixBotAsToken,
+  getMatrixHomeserverUrl,
+  matrixGetRoomState,
+  matrixResolveRoomAlias,
+  matrixWhoAmI,
+} from './matrix-http-client';
+import {
+  findMemberPersonIds,
+  findPeopleByMatrixUserIds,
+  findRoomRecords,
+  ROOM_TYPE_OF_RECORD,
+  type LinkedPerson,
+  type RoomRecord,
+} from './room-records';
+
+/**
+ * Who may be joined into which room. Every rule fails closed: a room, a record or a membership
+ * that cannot be established admits nobody.
+ */
+
+type BotAccess = { homeserver: string; botToken: string };
+
+export type RoomSnapshot = {
+  roomId: string;
+  createdByBot: boolean;
+  /** `m.room.create` type; null for rooms made before rooms had a type. */
+  type: string | null;
+  archived: boolean;
+  /** Membership by Matrix user id, as the room state records it. */
+  memberships: Map<string, string>;
+};
+
+function botAccess(): BotAccess | null {
+  const homeserver = getMatrixHomeserverUrl();
+  const botToken = getMatrixBotAsToken();
+  return homeserver && botToken ? { homeserver, botToken } : null;
+}
+
+async function isBotSender(sender: string, bot: BotAccess): Promise<boolean> {
+  if (!sender) return false;
+  if (isHyphaBotMatrixIdentity(sender)) return true;
+  return sender === (await matrixWhoAmI(bot.botToken, bot.homeserver));
+}
+
+const textOf = (value: unknown) =>
+  typeof value === 'string' && value.trim() ? value.trim() : null;
+
+/** What the bot sees of a room (id or alias); null when there is no such room to look at. */
+export async function readRoomSnapshot(
+  roomIdOrAlias: string,
+): Promise<RoomSnapshot | null> {
+  const bot = botAccess();
+  const target = roomIdOrAlias.trim();
+  if (!bot || !target) return null;
+  const roomId = target.startsWith('#')
+    ? await matrixResolveRoomAlias(target, bot.botToken, bot.homeserver)
+    : target;
+  if (!roomId) return null;
+
+  const events = await matrixGetRoomState(roomId, bot.botToken, bot.homeserver);
+  const memberships = new Map<string, string>();
+  let createdByBot = false;
+  let type: string | null = null;
+  let archived = false;
+  for (const event of events) {
+    if (event.type === 'm.room.create') {
+      createdByBot = await isBotSender(event.sender?.trim() ?? '', bot);
+      type = textOf(event.content?.type);
+    } else if (event.type === 'm.room.member' && event.state_key) {
+      const membership = textOf(event.content?.membership);
+      if (membership) memberships.set(event.state_key, membership);
+    } else if (event.type === GROUP_ROOM_ARCHIVED_STATE) {
+      archived = isGroupRoomArchivedContent(event.content);
+    }
+  }
+  return { roomId, createdByBot, type, archived, memberships };
+}
+
+export function isJoinedOrInvited(
+  room: RoomSnapshot,
+  matrixUserId: string,
+): boolean {
+  const membership = room.memberships.get(matrixUserId);
+  return membership === 'join' || membership === 'invite';
+}
+
+/**
+ * A linked room may be of its record's type, set by a bot, or of no type at all (made before
+ * rooms had one). Anything else means the stored id points at a room of another kind.
+ */
+function matchesRecord(room: RoomSnapshot, record: RoomRecord): boolean {
+  if (room.type === null) return true;
+  return room.createdByBot && room.type === ROOM_TYPE_OF_RECORD[record.kind];
+}
+
+/** The space of a linked room, or null when the record does not stand. */
+async function spaceOfRecord(
+  room: RoomSnapshot,
+  record: RoomRecord,
+  { db }: DbConfig,
+) {
+  if (!matchesRecord(room, record) || record.spaceId == null) return null;
+  return findSpaceById({ id: record.spaceId }, { db });
+}
+
+async function isSpaceMember(
+  spaceSlug: string,
+  authToken: string,
+): Promise<boolean> {
+  const access = await authorizeSpacePanelInteraction({ spaceSlug, authToken });
+  return access.authorized;
+}
+
+export type RoomJoinDecision =
+  | { allowed: true; roomId: string }
+  | { allowed: false; reason: 'members_only' | 'refused' };
+
+const REFUSED = { allowed: false, reason: 'refused' } as const;
+
+/**
+ * May the signed-in caller be put into this room? `matrixUserId` and `authToken` belong to the
+ * same verified session: the action derives the first from the second.
+ */
+export async function decideRoomJoin(
+  {
+    roomIdOrAlias,
+    matrixUserId,
+    authToken,
+  }: { roomIdOrAlias: string; matrixUserId: string; authToken: string },
+  { db }: DbConfig,
+): Promise<RoomJoinDecision> {
+  const room = await readRoomSnapshot(roomIdOrAlias);
+  if (!room) return REFUSED;
+  const allowed = { allowed: true, roomId: room.roomId } as const;
+  // Already in, or asked in by someone who could: accepting that changes no one's access.
+  if (isJoinedOrInvited(room, matrixUserId)) return allowed;
+
+  const records = await findRoomRecords({ roomId: room.roomId }, { db });
+  if (records.length > 1) return REFUSED;
+  const [record] = records;
+  if (!record) {
+    // Rooms open to any signed-in person. They are not linked to a record.
+    const open =
+      room.type === HYPHA_ROOM_TYPES.network ||
+      room.type === HYPHA_ROOM_TYPES.spacePublic;
+    return open && room.createdByBot ? allowed : REFUSED;
+  }
+  const space = await spaceOfRecord(room, record, { db });
+  if (!space) return REFUSED;
+  return (await isSpaceMember(space.slug, authToken))
+    ? allowed
+    : { allowed: false, reason: 'members_only' };
+}
+
+/** Which of these accounts belong to a member or delegate of the space; one roster read. */
+async function membersAmong(
+  space: { id: number; web3SpaceId: number | null },
+  people: LinkedPerson[],
+  { db }: DbConfig,
+): Promise<Set<string>> {
+  const stored = new Set(
+    await findMemberPersonIds(
+      { spaceIds: [space.id], personIds: people.map((p) => p.personId) },
+      { db },
+    ),
+  );
+  const members = new Set(
+    people.filter((p) => stored.has(p.personId)).map((p) => p.matrixUserId),
+  );
+  const rest = people.filter((p) => !members.has(p.matrixUserId) && p.address);
+  if (space.web3SpaceId == null || rest.length === 0) return members;
+
+  const spaceId = BigInt(space.web3SpaceId);
+  const [details, delegates] = await Promise.all([
+    publicClient.readContract(getSpaceDetails({ spaceId })),
+    publicClient.readContract(getDelegatesForSpace({ spaceId })),
+  ]);
+  const onChain = new Set(details[4].map((m: string) => m.toLowerCase()));
+  const delegated = new Set(delegates.map((d: string) => d.toLowerCase()));
+  for (const person of rest) {
+    const address = person.address!.toLowerCase();
+    if (onChain.has(address)) {
+      members.add(person.matrixUserId);
+    } else if (delegated.has(address)) {
+      const delegators = await publicClient.readContract(
+        getDelegators({ user: person.address as `0x${string}`, spaceId }),
+      );
+      if (delegators.some((d: string) => onChain.has(d.toLowerCase()))) {
+        members.add(person.matrixUserId);
+      }
+    }
+  }
+  return members;
+}
+
+/** A Messages group the caller is in and may add people to. */
+function isOpenGroup(room: RoomSnapshot, callerMatrixUserId: string): boolean {
+  const joined = [...room.memberships]
+    .filter(([, membership]) => membership === 'join')
+    .map(([userId]) => userId);
+  return (
+    room.createdByBot &&
+    !room.archived &&
+    isPeopleGroupRoomType(room.type, countHumanMatrixMembers(joined)) &&
+    isJoinedOrInvited(room, callerMatrixUserId)
+  );
+}
+
+/** The invitees the caller may add to this room. */
+async function addableInvitees(
+  room: RoomSnapshot,
+  invitees: string[],
+  caller: { matrixUserId: string; authToken: string },
+  { db }: DbConfig,
+): Promise<Set<string>> {
+  const none = new Set<string>();
+  const records = await findRoomRecords({ roomId: room.roomId }, { db });
+  if (records.length > 1) return none;
+  const [record] = records;
+  if (!record) {
+    if (!isOpenGroup(room, caller.matrixUserId)) return none;
+    const people = await findPeopleByMatrixUserIds(
+      { matrixUserIds: invitees },
+      { db },
+    );
+    return new Set(people.map((p) => p.matrixUserId));
+  }
+  // Space, quest, deal and the shared rooms are filled by their own server paths.
+  if (!['signal', 'proposal', 'context'].includes(record.kind)) return none;
+  const space = await spaceOfRecord(room, record, { db });
+  if (!space || !(await isSpaceMember(space.slug, caller.authToken))) {
+    return none;
+  }
+  const people = await findPeopleByMatrixUserIds(
+    { matrixUserIds: invitees },
+    { db },
+  );
+  return membersAmong(space, people, { db });
+}
+
+/**
+ * Sorts the invitees into those to join now and those refused. Invitees already in the room are
+ * in neither list, and only when the caller may add people at all.
+ */
+export async function decideRoomAdditions(
+  {
+    roomId,
+    matrixUserIds,
+    caller,
+  }: {
+    roomId: string;
+    matrixUserIds: string[];
+    caller: { matrixUserId: string; authToken: string };
+  },
+  { db }: DbConfig,
+): Promise<{ roomId: string; join: string[]; refused: string[] }> {
+  const room = await readRoomSnapshot(roomId);
+  if (!room) return { roomId, join: [], refused: matrixUserIds };
+  const allowed = await addableInvitees(room, matrixUserIds, caller, { db });
+  return {
+    roomId: room.roomId,
+    join: matrixUserIds.filter(
+      (id) => allowed.has(id) && room.memberships.get(id) !== 'join',
+    ),
+    refused: matrixUserIds.filter((id) => !allowed.has(id)),
+  };
+}
+
+/** Member or delegate of any space of the ecosystem `space` belongs to; returns its root slug. */
+export async function checkEcosystemMembership(
+  {
+    space,
+    person,
+    authToken,
+  }: {
+    space: { id: number; slug: string };
+    person: Person;
+    authToken: string;
+  },
+  { db }: DbConfig,
+): Promise<{ rootSlug: string; member: boolean }> {
+  const tree = await findAllOrganizationSpacesForNodeById(
+    { id: space.id },
+    { db },
+  );
+  const rootSlug = tree.find((s) => s.parentId == null)?.slug ?? space.slug;
+  const answer = (member: boolean) => ({ rootSlug, member });
+  // The space being viewed first; the rest only when that says no.
+  if (await isSpaceMember(space.slug, authToken)) return answer(true);
+
+  const stored = await findMemberPersonIds(
+    { spaceIds: tree.map((s) => s.id), personIds: [person.id] },
+    { db },
+  );
+  if (stored.length > 0) return answer(true);
+
+  const address = person.address as `0x${string}` | undefined;
+  const web3Ids = new Set(
+    tree.flatMap((s) => (s.web3SpaceId == null ? [] : [s.web3SpaceId])),
+  );
+  if (!address || web3Ids.size === 0) return answer(false);
+
+  const [memberOf, delegateFor] = await Promise.all([
+    publicClient.readContract(getMemberSpaces({ memberAddress: address })),
+    publicClient.readContract(getSpacesForDelegate({ user: address })),
+  ]);
+  if (memberOf.some((id: bigint) => web3Ids.has(Number(id)))) {
+    return answer(true);
+  }
+  for (const id of delegateFor) {
+    if (!web3Ids.has(Number(id))) continue;
+    if (await isOnChainMemberOrDelegate(Number(id), address)) {
+      return answer(true);
+    }
+  }
+  return answer(false);
+}

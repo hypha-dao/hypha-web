@@ -4141,6 +4141,7 @@
     "membersNoMatches": "Ingen medlemmer matcher.",
     "unknownMember": "Ukjent",
     "failedToJoinRoom": "Kunne ikke bli med i samtalerommet",
+    "membersOnlyRoom": "Bare medlemmer og delegater i dette rommet kan åpne denne chatten",
     "emojiPickerComposer": "Velg emoji",
     "emojiPickerReactToMessage": "Reager med emoji",
     "emojiShortcodeListLabel": "Emoji-kortkoder",

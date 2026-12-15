@@ -17,9 +17,15 @@ vi.mock('../../../matrix/server/matrix-http-client', () => ({
     matrixUserId: '@sender:hs',
   })),
 }));
-vi.mock('../../../matrix/server/actions', () => ({
-  createBotOwnedRoomAction: vi.fn(),
-  ensureMemberJoinedRoomAction: vi.fn(async () => ({ joined: true })),
+vi.mock('../../../matrix/server/room-membership', () => ({
+  createBotOwnedRoom: vi.fn(),
+  joinMatrixUserToRoom: vi.fn(async () => ({ joined: true })),
+}));
+vi.mock('../../../matrix/server/room-access', () => ({
+  decideRoomJoin: vi.fn(async ({ roomIdOrAlias }) => ({
+    allowed: true,
+    roomId: roomIdOrAlias,
+  })),
 }));
 vi.mock('../../../matrix/server/person-matrix-user-id', () => ({
   resolvePersonMatrixUserId: vi.fn(async () => null),
@@ -37,9 +43,10 @@ vi.mock('../../../space/server', () => ({
 import { findCoherenceBySlug } from '../../../coherence/server';
 import { ensureSignalRoom } from '../../../coherence/server/ensure-signal-room';
 import {
-  createBotOwnedRoomAction,
-  ensureMemberJoinedRoomAction,
-} from '../../../matrix/server/actions';
+  createBotOwnedRoom,
+  joinMatrixUserToRoom,
+} from '../../../matrix/server/room-membership';
+import { decideRoomJoin } from '../../../matrix/server/room-access';
 import { matrixSendTextMessage } from '../../../matrix/server/matrix-http-client';
 import { resolvePersonMatrixUserId } from '../../../matrix/server/person-matrix-user-id';
 import { sendHumanChatMessageForSpace } from '../send-human-chat-message';
@@ -48,7 +55,8 @@ import type { DatabaseInstance } from '../../../server';
 const findSignal = vi.mocked(findCoherenceBySlug);
 const ensure = vi.mocked(ensureSignalRoom);
 const send = vi.mocked(matrixSendTextMessage);
-const join = vi.mocked(ensureMemberJoinedRoomAction);
+const join = vi.mocked(joinMatrixUserToRoom);
+const decide = vi.mocked(decideRoomJoin);
 const findAccount = vi.mocked(resolvePersonMatrixUserId);
 const CREATOR_ID = 5_772_156;
 const db = {} as DatabaseInstance;
@@ -63,14 +71,13 @@ const signalRow = (roomId: string | null) =>
     roomId,
   } as unknown as Awaited<ReturnType<typeof findCoherenceBySlug>>);
 
-const toSignal = (roomId?: string) =>
+const toSignal = () =>
   sendHumanChatMessageForSpace(
     {
       spaceSlug: 'roofers',
       message: 'hello',
       target: 'signal_chat',
       signalSlug: 'fix-the-roof',
-      ...(roomId ? { roomId } : {}),
       authToken: 't',
       requestUrlForSessionMatrix: 'https://app.hypha.earth/api/chat',
     },
@@ -96,19 +103,46 @@ describe('assistant send to a signal discussion (#2837)', () => {
       matrixUserId: '@sender:hs',
     });
     expect(send.mock.calls[0]![0]).toBe('!winner:hs');
-    expect(createBotOwnedRoomAction).not.toHaveBeenCalled();
+    expect(createBotOwnedRoom).not.toHaveBeenCalled();
   });
 
-  it('never posts in a room the caller names for a signal', async () => {
-    findSignal.mockResolvedValueOnce(signalRow(null));
-    ensure.mockResolvedValueOnce({
-      ok: true,
-      roomId: '!signal:hs',
-      created: true,
+  it('needs the signal named', async () => {
+    const result = await sendHumanChatMessageForSpace(
+      {
+        spaceSlug: 'roofers',
+        message: 'hello',
+        target: 'signal_chat',
+        authToken: 't',
+      },
+      { db },
+    );
+    expect(result).toEqual({
+      ok: false,
+      error: 'signal_slug is required when target is signal_chat.',
     });
-    const result = await toSignal('!elsewhere:hs');
-    expect(result).toMatchObject({ ok: true, room_id: '!signal:hs' });
-    expect(send.mock.calls[0]![0]).toBe('!signal:hs');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['members_only', 'Only members and delegates of this space can post'],
+    ['refused', 'This chat cannot be opened.'],
+  ] as const)('sends nothing when joining is %s', async (reason, error) => {
+    decide.mockResolvedValueOnce({ allowed: false, reason });
+    const result = await sendHumanChatMessageForSpace(
+      {
+        spaceSlug: 'roofers',
+        message: 'hello',
+        target: 'space_chat',
+        authToken: 't',
+      },
+      { db },
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringContaining(error),
+    });
+    expect(join).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('uses the stored room of a signal', async () => {
@@ -118,7 +152,7 @@ describe('assistant send to a signal discussion (#2837)', () => {
       roomId: '!stored:hs',
       created: false,
     });
-    await toSignal('!elsewhere:hs');
+    await toSignal();
     expect(send.mock.calls[0]![0]).toBe('!stored:hs');
   });
 

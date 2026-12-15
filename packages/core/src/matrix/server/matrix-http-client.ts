@@ -256,6 +256,26 @@ export async function matrixGetRoomType(
     : null;
 }
 
+export type MatrixStateEvent = {
+  type?: string;
+  state_key?: string;
+  sender?: string;
+  content?: Record<string, unknown>;
+};
+
+/** All current state of a room, with who sent each event. */
+export async function matrixGetRoomState(
+  roomId: string,
+  accessToken: string,
+  homeserver: string,
+): Promise<MatrixStateEvent[]> {
+  const res = await matrixFetch(
+    `${homeserver}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+  return readMatrixJson<MatrixStateEvent[]>(res);
+}
+
 const MATRIX_GROUP_CALL_EVENT_TYPE = 'org.matrix.msc3401.call';
 const MATRIX_GROUP_CALL_MEMBER_EVENT_TYPE = 'org.matrix.msc3401.call.member';
 const MATRIX_LEGACY_CALL_MEMBER_EVENT_TYPE = 'm.call.member';

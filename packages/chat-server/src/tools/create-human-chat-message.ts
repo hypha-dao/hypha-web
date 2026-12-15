@@ -16,7 +16,6 @@ export function createHumanChatMessageTool(
       message: z.string().trim().min(1).max(4000),
       target: targetSchema.default('space_chat'),
       signal_slug: z.string().trim().min(1).optional(),
-      room_id: z.string().trim().min(1).optional(),
       lang: z
         .string()
         .trim()
@@ -24,16 +23,11 @@ export function createHumanChatMessageTool(
         .optional(),
     })
     .superRefine((value, ctx) => {
-      if (
-        value.target === 'signal_chat' &&
-        !value.signal_slug &&
-        !value.room_id
-      ) {
+      if (value.target === 'signal_chat' && !value.signal_slug) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['signal_slug'],
-          message:
-            'signal_slug or room_id is required when target is signal_chat.',
+          message: 'signal_slug is required when target is signal_chat.',
         });
       }
     });
@@ -57,7 +51,6 @@ export function createHumanChatMessageTool(
           message: parsed.data.message,
           target: parsed.data.target,
           signalSlug: parsed.data.signal_slug,
-          roomId: parsed.data.room_id,
           lang: parsed.data.lang,
           authToken,
           requestUrlForSessionMatrix,

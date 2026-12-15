@@ -4170,6 +4170,7 @@
     "membersNoMatches": "No members match.",
     "unknownMember": "Unknown",
     "failedToJoinRoom": "Failed to join conversation room",
+    "membersOnlyRoom": "Only members and delegates of this space can open this chat",
     "emojiPickerComposer": "Choose emoji",
     "emojiPickerReactToMessage": "React with emoji",
     "emojiShortcodeListLabel": "Emoji shortcodes",

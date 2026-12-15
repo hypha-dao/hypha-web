@@ -4142,6 +4142,7 @@
     "membersNoMatches": "Geen leden komen overeen.",
     "unknownMember": "Onbekend",
     "failedToJoinRoom": "Kan niet deelnemen aan de gespreksruimte",
+    "membersOnlyRoom": "Alleen leden en gedelegeerden van deze space kunnen deze chat openen",
     "emojiPickerComposer": "Kies emoji",
     "emojiPickerReactToMessage": "Reageer met emoji",
     "emojiShortcodeListLabel": "Emoji-shortcodes",

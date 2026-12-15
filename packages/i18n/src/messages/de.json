@@ -4138,6 +4138,7 @@
     "unknownMember": "Unbekannt",
     "backToSpaceChat": "Zurück zum Space-Chat",
     "failedToJoinRoom": "Gesprächsraum konnte nicht beigetreten werden",
+    "membersOnlyRoom": "Nur Mitglieder und Delegierte dieses Space können diesen Chat öffnen",
     "emojiPickerComposer": "Emoji wählen",
     "emojiPickerReactToMessage": "Mit Emoji reagieren",
     "emojiShortcodeListLabel": "Emoji-Kurzcodes",

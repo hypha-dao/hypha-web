@@ -8,9 +8,10 @@ import {
   resolveUserMatrixIdentityForSend,
 } from '../../matrix/server/matrix-http-client';
 import {
-  createBotOwnedRoomAction,
-  ensureMemberJoinedRoomAction,
-} from '../../matrix/server/actions';
+  createBotOwnedRoom,
+  joinMatrixUserToRoom,
+} from '../../matrix/server/room-membership';
+import { decideRoomJoin } from '../../matrix/server/room-access';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 import { resolvePersonMatrixUserId } from '../../matrix/server/person-matrix-user-id';
 import {
@@ -39,7 +40,6 @@ export type SendHumanChatMessageInput = {
   message: string;
   target: HumanChatMessageTarget;
   signalSlug?: string;
-  roomId?: string;
   lang?: string;
   authToken?: string;
   requestUrlForSessionMatrix?: string;
@@ -133,66 +133,63 @@ export async function sendHumanChatMessageForSpace(
     return { ok: false, error: access.message };
   }
 
-  let targetRoomId = input.roomId?.trim() || '';
+  let targetRoomId = '';
   let signalSlug: string | undefined;
   let signalTitle: string | undefined;
 
   if (input.target === 'signal_chat') {
     signalSlug = input.signalSlug?.trim();
-    if (!signalSlug && !targetRoomId) {
+    if (!signalSlug) {
       return {
         ok: false,
-        error: 'signal_slug or room_id is required when target is signal_chat.',
+        error: 'signal_slug is required when target is signal_chat.',
       };
     }
-
-    if (signalSlug) {
-      const signal = await findCoherenceBySlug({ slug: signalSlug }, { db });
-      if (!signal || signal.spaceId !== host.id) {
-        return {
-          ok: false,
-          error: `Signal "${signalSlug}" was not found in this space.`,
-        };
-      }
-      signalTitle = signal.title?.trim() || signalSlug;
-      // A named signal posts in its own room, never in a room the caller names (#2837): the
-      // stored room, or one linked now only if the signal still has none.
-      let room: Awaited<ReturnType<typeof ensureSignalRoom>>;
-      try {
-        room = await ensureSignalRoom(
-          {
-            slug: signalSlug,
-            // Full rights go to the signal's creator, never to whoever sends first (#2428).
-            resolveAdmin: async ({ creatorId }) =>
-              creatorId == null
-                ? null
-                : resolvePersonMatrixUserId({ personId: creatorId }, { db }),
-          },
-          { db },
-        );
-      } catch (error) {
-        console.warn('[signal-room] assistant send: room step failed', {
-          error: error instanceof Error ? error.name : 'unknown',
-        });
-        room = { ok: false, reason: 'not_found' };
-      }
-      if (!room.ok) {
-        return {
-          ok: false,
-          error:
-            room.reason === 'create_failed'
-              ? 'Failed to create signal chat room.'
-              : room.reason === 'link_failed'
-              ? 'Failed to link the signal chat room.'
-              : 'Failed to open the signal chat room.',
-        };
-      }
-      targetRoomId = room.roomId;
+    const signal = await findCoherenceBySlug({ slug: signalSlug }, { db });
+    if (!signal || signal.spaceId !== host.id) {
+      return {
+        ok: false,
+        error: `Signal "${signalSlug}" was not found in this space.`,
+      };
     }
+    signalTitle = signal.title?.trim() || signalSlug;
+    // A named signal posts in its own room, never in a room the caller names (#2837): the
+    // stored room, or one linked now only if the signal still has none.
+    let room: Awaited<ReturnType<typeof ensureSignalRoom>>;
+    try {
+      room = await ensureSignalRoom(
+        {
+          slug: signalSlug,
+          // Full rights go to the signal's creator, never to whoever sends first (#2428).
+          resolveAdmin: async ({ creatorId }) =>
+            creatorId == null
+              ? null
+              : resolvePersonMatrixUserId({ personId: creatorId }, { db }),
+        },
+        { db },
+      );
+    } catch (error) {
+      console.warn('[signal-room] assistant send: room step failed', {
+        error: error instanceof Error ? error.name : 'unknown',
+      });
+      room = { ok: false, reason: 'not_found' };
+    }
+    if (!room.ok) {
+      return {
+        ok: false,
+        error:
+          room.reason === 'create_failed'
+            ? 'Failed to create signal chat room.'
+            : room.reason === 'link_failed'
+            ? 'Failed to link the signal chat room.'
+            : 'Failed to open the signal chat room.',
+      };
+    }
+    targetRoomId = room.roomId;
   } else {
-    targetRoomId = host.chatRoomId?.trim() || targetRoomId;
+    targetRoomId = host.chatRoomId?.trim() || '';
     if (!targetRoomId) {
-      const created = await createBotOwnedRoomAction({
+      const created = await createBotOwnedRoom({
         title: `space-${spaceSlug}`,
         roomType: HYPHA_ROOM_TYPES.space,
       });
@@ -221,10 +218,25 @@ export async function sendHumanChatMessageForSpace(
   }
 
   try {
-    await ensureMemberJoinedRoomAction({
-      roomId: targetRoomId,
-      matrixUserId,
-    });
+    // The sender is put into the room under the same rule as in the app.
+    const decision = await decideRoomJoin(
+      {
+        roomIdOrAlias: targetRoomId,
+        matrixUserId,
+        authToken: input.authToken as string,
+      },
+      { db },
+    );
+    if (!decision.allowed) {
+      return {
+        ok: false,
+        error:
+          decision.reason === 'members_only'
+            ? 'Only members and delegates of this space can post in this chat.'
+            : 'This chat cannot be opened.',
+      };
+    }
+    await joinMatrixUserToRoom({ roomId: targetRoomId, matrixUserId });
     const joinedRoomId = targetRoomId;
     const messageEventId = await matrixSendTextMessage(
       joinedRoomId,

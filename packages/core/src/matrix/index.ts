@@ -1,5 +1,6 @@
 export * from './types';
 export * from './room-types';
+export * from './room-errors';
 export * from './group-room';
 export * from './public-room-id';
 export * from './required-room-type';

@@ -1,20 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-vi.mock('../../../matrix/server/actions', () => ({
-  createBotOwnedRoomAction: vi.fn(),
+vi.mock('../../../matrix/server/room-membership', () => ({
+  createBotOwnedRoom: vi.fn(),
 }));
 vi.mock('../link-signal-room', () => ({
   linkSignalRoomIfNone: vi.fn(),
 }));
 
-import { createBotOwnedRoomAction } from '../../../matrix/server/actions';
+import { createBotOwnedRoom } from '../../../matrix/server/room-membership';
 import { HYPHA_ROOM_TYPES } from '../../../matrix/room-types';
 import { ensureSignalRoom } from '../ensure-signal-room';
 import { linkSignalRoomIfNone } from '../link-signal-room';
 import type { DatabaseInstance } from '../../../server';
 
-const createRoom = vi.mocked(createBotOwnedRoomAction);
+const createRoom = vi.mocked(createBotOwnedRoom);
 const link = vi.mocked(linkSignalRoomIfNone);
 
 type Row = {

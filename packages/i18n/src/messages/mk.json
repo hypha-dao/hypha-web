@@ -4122,6 +4122,7 @@
     "membersNoMatches": "Нема членови што одговараат.",
     "unknownMember": "Непознат",
     "failedToJoinRoom": "Неуспешно приклучување кон собата за разговор",
+    "membersOnlyRoom": "Само членовите и делегатите на овој простор можат да го отворат овој разговор",
     "emojiPickerComposer": "Избери емоџи",
     "emojiPickerReactToMessage": "Реагирај со емоџи",
     "emojiShortcodeListLabel": "Емоџи кратенки",

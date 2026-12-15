@@ -3564,6 +3564,7 @@
     "unknownMember": "Desconhecido",
     "backToSpaceChat": "Voltar ao chat do espaço",
     "failedToJoinRoom": "Falha ao entrar na sala de conversa",
+    "membersOnlyRoom": "Apenas membros e delegados deste espaço podem abrir esta conversa",
     "emojiPickerComposer": "Escolher emoji",
     "emojiPickerReactToMessage": "Reagir com emoji",
     "emojiShortcodeListLabel": "Atalhos de emoji",
