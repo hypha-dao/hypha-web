@@ -292,24 +292,57 @@ describe('deleteSpaceQuestDraft visibility', () => {
 });
 
 describe('consumeSpaceQuestDraft', () => {
-  it('deletes a visible draft without an author check', async () => {
-    const del = vi.fn(async () => undefined);
+  const MATCHING_AT = '2026-12-12T08:00:00.000Z';
+
+  function consumeDb(row: { chatRoomId: string | null; updatedAt: Date }[]) {
+    const returning = vi.fn(async () => (row.length > 0 ? [{ id: 99 }] : []));
+    const where = vi.fn(() => ({ returning }));
     const db = {
       select: () => ({
         from: () => ({
           where: () => ({
-            limit: async () => [{ chatRoomId: '!draft:example.org' }],
+            limit: async () => row,
           }),
         }),
       }),
       delete: vi.fn(() => ({
-        where: del,
+        where,
       })),
     } as DbConfig['db'];
+    return { db, where };
+  }
+
+  it('deletes the row when the version still matches', async () => {
+    const { db, where } = consumeDb([
+      {
+        chatRoomId: '!draft:example.org',
+        updatedAt: new Date(MATCHING_AT),
+      },
+    ]);
 
     await expect(
-      consumeSpaceQuestDraft({ spaceId: 3, draftId: 99 }, { db }),
+      consumeSpaceQuestDraft(
+        { spaceId: 3, draftId: 99, expectedUpdatedAt: MATCHING_AT },
+        { db },
+      ),
     ).resolves.toEqual({ chatRoomId: '!draft:example.org' });
-    expect(del).toHaveBeenCalled();
+    expect(where).toHaveBeenCalled();
+  });
+
+  it('leaves a newer revision in place', async () => {
+    const { db, where } = consumeDb([
+      {
+        chatRoomId: '!draft:example.org',
+        updatedAt: new Date('2026-12-12T09:00:00.000Z'),
+      },
+    ]);
+
+    await expect(
+      consumeSpaceQuestDraft(
+        { spaceId: 3, draftId: 99, expectedUpdatedAt: MATCHING_AT },
+        { db },
+      ),
+    ).resolves.toBeNull();
+    expect(where).not.toHaveBeenCalled();
   });
 });

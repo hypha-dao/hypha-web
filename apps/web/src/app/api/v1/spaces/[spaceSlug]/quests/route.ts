@@ -66,7 +66,19 @@ export async function POST(
       },
       { db, origin: appOrigin() },
     );
-    if (!result.ok) return questWriteErrorResponse(result.error);
+    if (!result.ok) {
+      if (result.error === 'conflict') {
+        return NextResponse.json(
+          {
+            error: 'Quest draft was updated by someone else.',
+            code: 'conflict',
+            draft: result.draft,
+          },
+          { status: 409 },
+        );
+      }
+      return questWriteErrorResponse(result.error);
+    }
     return NextResponse.json(result.quest, { status: 201 });
   } catch (error) {
     console.error('[space-quests.create] failed', error);

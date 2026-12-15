@@ -431,6 +431,9 @@ export async function patchSpaceQuestRequest({
   }
   const updated = (await response.json()) as QuestRecord;
   await revalidateSpaceQuests(spaceSlug);
+  if (patch.draftId) {
+    await revalidateQuestDrafts(spaceSlug);
+  }
   return updated;
 }
 

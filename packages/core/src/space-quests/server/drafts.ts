@@ -361,14 +361,22 @@ export async function deleteSpaceQuestDraft(
   return { ok: true };
 }
 
-/** Removes a visible draft as part of publish. Returns its stored room, if any. */
+/**
+ * Removes the draft the publisher saw. Returns its stored room, if any.
+ * A newer revision is left in place (`null`).
+ */
 export async function consumeSpaceQuestDraft(
-  { spaceId, draftId }: { spaceId: number; draftId: number },
+  {
+    spaceId,
+    draftId,
+    expectedUpdatedAt,
+  }: { spaceId: number; draftId: number; expectedUpdatedAt: string },
   { db }: DbConfig,
 ): Promise<{ chatRoomId: string | null } | null> {
   const [current] = await db
     .select({
       chatRoomId: spaceQuestDrafts.chatRoomId,
+      updatedAt: spaceQuestDrafts.updatedAt,
     })
     .from(spaceQuestDrafts)
     .where(
@@ -379,13 +387,17 @@ export async function consumeSpaceQuestDraft(
     )
     .limit(1);
   if (!current) return null;
-  await db
+  if (current.updatedAt.toISOString() !== expectedUpdatedAt) return null;
+  const deleted = await db
     .delete(spaceQuestDrafts)
     .where(
       and(
         eq(spaceQuestDrafts.id, draftId),
         eq(spaceQuestDrafts.spaceId, spaceId),
+        eq(spaceQuestDrafts.updatedAt, current.updatedAt),
       ),
-    );
+    )
+    .returning();
+  if (!deleted[0]) return null;
   return { chatRoomId: storedQuestChatRoomId(current.chatRoomId) };
 }

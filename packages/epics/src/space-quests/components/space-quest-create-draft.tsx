@@ -580,25 +580,39 @@ export function SpaceQuestCreateDraft({
     );
   }, []);
 
-  const abandonMissingResumeDraft = useCallback(() => {
-    missingResumeRef.current = true;
-    applyCreateSession(emptyQuestCreateSession());
-    setChatMessages([]);
-    serverDraftIdRef.current = null;
-    expectedUpdatedAtRef.current = null;
-    draftAuthorPersonIdRef.current = null;
-    draftConflictRef.current = false;
-    draftConflictSnapshotRef.current = null;
-    setDraftConflict(null);
-    setDraftSaveState('idle');
-    dropResumeDraftFromUrl();
-    draftHydratingRef.current = false;
-    holdSessionWrite.current = false;
-    setDraftHydrating(false);
-    // Reset is complete: this is a blank New quest. Keep the flag from
-    // blocking Open discussion / a later save the way /quests/new works.
-    missingResumeRef.current = false;
-  }, [applyCreateSession, dropResumeDraftFromUrl]);
+  const abandonMissingResumeDraft = useCallback(
+    (draftId: number) => {
+      missingResumeRef.current = true;
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.removeItem(
+          questCreateSessionKey(spaceSlug, draftId),
+        );
+        if (
+          readLocalQuestCreateSession(window.sessionStorage, spaceSlug)
+            ?.draftId === draftId
+        ) {
+          window.sessionStorage.removeItem(questCreateSessionKey(spaceSlug));
+        }
+      }
+      applyCreateSession(emptyQuestCreateSession());
+      setChatMessages([]);
+      serverDraftIdRef.current = null;
+      expectedUpdatedAtRef.current = null;
+      draftAuthorPersonIdRef.current = null;
+      draftConflictRef.current = false;
+      draftConflictSnapshotRef.current = null;
+      setDraftConflict(null);
+      setDraftSaveState('idle');
+      dropResumeDraftFromUrl();
+      draftHydratingRef.current = false;
+      holdSessionWrite.current = false;
+      setDraftHydrating(false);
+      // Reset is complete: this is a blank New quest. Keep the flag from
+      // blocking Open discussion / a later save the way /quests/new works.
+      missingResumeRef.current = false;
+    },
+    [applyCreateSession, dropResumeDraftFromUrl, spaceSlug],
+  );
 
   const saveGenerationRef = useRef(0);
   const saveDebouncePendingRef = useRef(false);
@@ -830,14 +844,41 @@ export function SpaceQuestCreateDraft({
         resumeDraftId,
       );
       if (local?.conflict && local.draftId === resumeDraftId) {
-        applyCreateSession(local);
         if (local.conflictDraft) {
-          holdSessionWrite.current = false;
-          draftHydratingRef.current = false;
-          setDraftHydrating(false);
-          persistCreateSession();
-          return;
+          draftHydratingRef.current = true;
+          setDraftHydrating(true);
+          let cancelled = false;
+          void (async () => {
+            try {
+              await getQuestDraftRequest({
+                spaceSlug,
+                draftId: resumeDraftId,
+                getAccessToken: getAccessTokenRef.current,
+              });
+              if (cancelled) return;
+              applyCreateSession(local);
+              persistCreateSession();
+            } catch (error) {
+              if (cancelled) return;
+              if (isMissingQuestDraft(error)) {
+                abandonMissingResumeDraft(resumeDraftId);
+                return;
+              }
+              applyCreateSession(local);
+              persistCreateSession();
+            } finally {
+              if (!cancelled) {
+                draftHydratingRef.current = false;
+                holdSessionWrite.current = false;
+                setDraftHydrating(false);
+              }
+            }
+          })();
+          return () => {
+            cancelled = true;
+          };
         }
+        applyCreateSession(local);
         let cancelled = false;
         void (async () => {
           try {
@@ -852,7 +893,7 @@ export function SpaceQuestCreateDraft({
           } catch (error) {
             if (cancelled) return;
             if (isMissingQuestDraft(error)) {
-              abandonMissingResumeDraft();
+              abandonMissingResumeDraft(resumeDraftId);
               return;
             }
             if (!draftConflictSnapshotRef.current) {
@@ -902,7 +943,7 @@ export function SpaceQuestCreateDraft({
         } catch (error) {
           if (cancelled) return;
           if (isMissingQuestDraft(error)) {
-            abandonMissingResumeDraft();
+            abandonMissingResumeDraft(resumeDraftId);
             return;
           }
           const fallback = readLocalQuestCreateSession(
@@ -1517,13 +1558,26 @@ export function SpaceQuestCreateDraft({
         await patchSpaceQuestRequest({
           spaceSlug,
           questSlug: target.questSlug,
-          patch: { proposalDocumentId: target.agreementId },
+          patch: {
+            proposalDocumentId: target.agreementId,
+            ...(serverDraftIdRef.current && expectedUpdatedAtRef.current
+              ? {
+                  draftId: serverDraftIdRef.current,
+                  expectedUpdatedAt: expectedUpdatedAtRef.current,
+                }
+              : {}),
+          },
           getAccessToken,
         });
       } catch (patchError) {
         if (persistError) throw persistError;
         throw patchError;
       }
+      draftConsumedRef.current = true;
+      const consumedDraftId = serverDraftIdRef.current;
+      serverDraftIdRef.current = null;
+      clearCreateSessionStorage(consumedDraftId);
+      persistCreateSession();
       finishLinked(target);
     };
 
@@ -1618,57 +1672,74 @@ export function SpaceQuestCreateDraft({
       }
 
       // 1. Create the Quest row in `proposed` status (not Active yet)
-      const createdQuest = await createSpaceQuestRequest({
-        spaceSlug,
-        body: {
-          name: draftPayload.name,
-          goal: draftPayload.goal,
-          scopeIn: draftPayload.scopeIn,
-          scopeOut: draftPayload.scopeOut,
-          scopeInMarkdown: draftPayload.scopeInMarkdown,
-          scopeOutMarkdown: draftPayload.scopeOutMarkdown,
-          successCriteria: draftPayload.successCriteria,
-          rewards: draftPayload.rewards,
-          targetDate: draftPayload.targetDate,
-          domain: draftPayload.domain?.trim() ? draftPayload.domain : null,
-          leadPersonId: draftPayload.leadPersonId,
-          leadName: draftPayload.leadName,
-          status: 'proposed',
-          ...(serverDraftIdRef.current
-            ? { draftId: serverDraftIdRef.current }
-            : {}),
-          milestones: draftPayload.milestones.map((m) => ({
-            name: m.name,
-            description: m.description,
-            dueDate: m.dueDate,
-            ownerName: m.ownerName,
-            status: m.status ?? 'not_started',
-            tasks: (m.tasks ?? []).map((task) => ({
-              title: task.title,
-              type: task.type ?? 'engineering',
-              status: task.status ?? 'todo',
-              description: task.description ?? '',
-              assigneePersonId: task.assigneePersonId ?? null,
-              assigneeName: task.assigneeName ?? null,
-              assigneeAvatarUrl: task.assigneeAvatarUrl ?? null,
+      let createdQuest;
+      try {
+        createdQuest = await createSpaceQuestRequest({
+          spaceSlug,
+          body: {
+            name: draftPayload.name,
+            goal: draftPayload.goal,
+            scopeIn: draftPayload.scopeIn,
+            scopeOut: draftPayload.scopeOut,
+            scopeInMarkdown: draftPayload.scopeInMarkdown,
+            scopeOutMarkdown: draftPayload.scopeOutMarkdown,
+            successCriteria: draftPayload.successCriteria,
+            rewards: draftPayload.rewards,
+            targetDate: draftPayload.targetDate,
+            domain: draftPayload.domain?.trim() ? draftPayload.domain : null,
+            leadPersonId: draftPayload.leadPersonId,
+            leadName: draftPayload.leadName,
+            status: 'proposed',
+            ...(serverDraftIdRef.current && expectedUpdatedAtRef.current
+              ? {
+                  draftId: serverDraftIdRef.current,
+                  expectedUpdatedAt: expectedUpdatedAtRef.current,
+                }
+              : {}),
+            milestones: draftPayload.milestones.map((m) => ({
+              name: m.name,
+              description: m.description,
+              dueDate: m.dueDate,
+              ownerName: m.ownerName,
+              status: m.status ?? 'not_started',
+              tasks: (m.tasks ?? []).map((task) => ({
+                title: task.title,
+                type: task.type ?? 'engineering',
+                status: task.status ?? 'todo',
+                description: task.description ?? '',
+                assigneePersonId: task.assigneePersonId ?? null,
+                assigneeName: task.assigneeName ?? null,
+                assigneeAvatarUrl: task.assigneeAvatarUrl ?? null,
+              })),
             })),
-          })),
-          members: draftPayload.members.map((m) => ({
-            personId: m.personId ?? null,
-            memberName: m.memberName,
-            roleLabel: draftParticipantRoleLabel(m.roleLabel),
-            responsibilities: m.responsibilities,
-          })),
-          deliverables: deliverables
-            .filter((item) => item.name.trim().length > 0)
-            .map((item) => ({
-              name: item.name.trim(),
-              url: item.url.trim() || null,
-              note: item.note.trim() || null,
+            members: draftPayload.members.map((m) => ({
+              personId: m.personId ?? null,
+              memberName: m.memberName,
+              roleLabel: draftParticipantRoleLabel(m.roleLabel),
+              responsibilities: m.responsibilities,
             })),
-        },
-        getAccessToken,
-      });
+            deliverables: deliverables
+              .filter((item) => item.name.trim().length > 0)
+              .map((item) => ({
+                name: item.name.trim(),
+                url: item.url.trim() || null,
+                note: item.note.trim() || null,
+              })),
+          },
+          getAccessToken,
+        });
+      } catch (error) {
+        if (
+          error instanceof SpaceQuestRequestError &&
+          error.status === 409 &&
+          error.draft
+        ) {
+          beginConflictFromServerDraft(error.draft);
+          persistCreateSession();
+          return;
+        }
+        throw error;
+      }
       const createdQuestSlug = createdQuest.slug;
 
       // Describe the saved quest, not the pre-save draft, so the link check
@@ -1740,10 +1811,6 @@ export function SpaceQuestCreateDraft({
       };
       pendingProposalLinkRef.current = linkTarget;
       setPendingProposalLink(linkTarget);
-      draftConsumedRef.current = true;
-      const consumedDraftId = serverDraftIdRef.current;
-      serverDraftIdRef.current = null;
-      clearCreateSessionStorage(consumedDraftId);
       persistCreateSession();
 
       await linkCreatedQuest(linkTarget);
