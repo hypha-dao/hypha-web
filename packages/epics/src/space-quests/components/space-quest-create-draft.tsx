@@ -595,6 +595,9 @@ export function SpaceQuestCreateDraft({
     draftHydratingRef.current = false;
     holdSessionWrite.current = false;
     setDraftHydrating(false);
+    // Reset is complete: this is a blank New quest. Keep the flag from
+    // blocking Open discussion / a later save the way /quests/new works.
+    missingResumeRef.current = false;
   }, [applyCreateSession, dropResumeDraftFromUrl]);
 
   const saveGenerationRef = useRef(0);
@@ -1394,7 +1397,6 @@ export function SpaceQuestCreateDraft({
 
   const openDraftDiscussion = async () => {
     if (openingDiscussionRef.current || draftConflictRef.current) return;
-    if (missingResumeRef.current && !serverDraftIdRef.current) return;
     openingDiscussionRef.current = true;
     try {
       const savedId = await saveDraftToServer(true);

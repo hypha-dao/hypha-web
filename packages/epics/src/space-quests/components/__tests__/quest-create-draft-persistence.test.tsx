@@ -422,15 +422,62 @@ describe('quest create draft persistence', () => {
     });
     expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
     expect(window.location.search).not.toContain('draft=97');
-
-    fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    });
-    expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
-    expect(harness.ensureQuestDraftRoom).not.toHaveBeenCalled();
     expect(screen.queryByTestId('quest-draft-reload-theirs')).toBeNull();
     expect(screen.queryByTestId('quest-draft-keep-mine')).toBeNull();
+  });
+
+  it('opens discussion as a new draft after a missing ?draft= id', async () => {
+    seedSession(98);
+    harness.getQuestDraftRequest.mockRejectedValue(
+      new SpaceQuestRequestError('Quest draft not found.', 404, 'not_found'),
+    );
+    harness.saveQuestDraftRequest.mockImplementation(
+      async ({ id }: { id?: number | null }) => ({
+        id: id ?? 201,
+        name: '',
+        updatedAt: '2026-11-15T12:00:01.000Z',
+        authorPersonId: 7,
+        payload: {},
+      }),
+    );
+    harness.ensureQuestDraftRoom.mockResolvedValue({
+      roomId: '!new:example.org',
+    });
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={97} />);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('quest-draft-loading')).toBeNull();
+    });
+    expect(screen.getByRole('heading', { name: 'New quest' })).toBeTruthy();
+    expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
+
+    await waitFor(() => {
+      expect(harness.saveQuestDraftRequest).toHaveBeenCalled();
+    });
+    expect(harness.saveQuestDraftRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        spaceSlug: SPACE,
+        id: null,
+      }),
+    );
+    const savedIds = harness.saveQuestDraftRequest.mock.calls.map(
+      (call) => call[0]?.id,
+    );
+    expect(savedIds).not.toContain(97);
+    expect(savedIds).not.toContain(98);
+    await waitFor(() => {
+      expect(harness.ensureQuestDraftRoom).toHaveBeenCalledWith(
+        { spaceSlug: SPACE, draftId: 201 },
+        expect.any(Function),
+      );
+    });
+    expect(screen.queryByTestId('quest-draft-reload-theirs')).toBeNull();
+    expect(screen.queryByTestId('quest-draft-keep-mine')).toBeNull();
+    expect(window.location.search).not.toContain('draft=97');
+    expect(window.location.search).not.toContain('draft=98');
   });
 
   it('starts blank from New Quest and leaves the previous server draft alone', async () => {
