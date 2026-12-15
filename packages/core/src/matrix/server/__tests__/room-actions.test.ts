@@ -677,6 +677,17 @@ describe('quest rooms', () => {
     expect(await join('member')).toEqual({ joined: true });
   });
 
+  it('a quest that took its proposal room admits members', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.proposal });
+    link('quest');
+    link('proposal');
+    expect(await join('outsider')).toEqual({
+      joined: false,
+      reason: 'members_only',
+    });
+    expect(await join('member')).toEqual({ joined: true });
+  });
+
   it('a task room admits members of its quest space only', async () => {
     seedRoom({ type: HYPHA_ROOM_TYPES.questTask });
     link('questTask');
@@ -834,6 +845,27 @@ describe('storing a room on a record', () => {
         sectionKey: 'goals',
       }),
     ).toBe('linked');
+  });
+
+  it('refuses a record that is not there', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.context });
+    expect(
+      await check(ROOM, {
+        kind: 'context',
+        spaceSlug: 'sub',
+        sectionKey: 'unknown',
+      }),
+    ).toBe('unfit');
+  });
+
+  it('keeps an unlinked quest room away from a proposal', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.quest });
+    expect(await check(ROOM, { kind: 'proposal', slug: 'p' })).toBe('unfit');
+  });
+
+  it('lets a proposal take its own kind of room', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.proposal });
+    expect(await check(ROOM, { kind: 'proposal', slug: 'p' })).toBe('ok');
   });
 
   it('answers with the words shown to the person', () => {

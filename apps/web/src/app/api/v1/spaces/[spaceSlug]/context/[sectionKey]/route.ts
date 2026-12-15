@@ -93,6 +93,9 @@ export async function PATCH(
         { status: 400 },
       );
     }
+    // The section rows are made on first read, so they exist before the check.
+    if (chatRoomId)
+      await getSpaceContextSection({ spaceSlug, sectionKey }, { db });
     const check = chatRoomId
       ? await checkRoomLink(
           {

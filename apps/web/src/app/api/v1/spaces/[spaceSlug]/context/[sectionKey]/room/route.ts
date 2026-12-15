@@ -45,6 +45,8 @@ export async function POST(
     const db = connectionFor({
       actor: { kind: 'service', name: 'space-context-discussion' },
     });
+    // The section rows are made on first read, so they exist before the check.
+    await getSpaceContextSection({ spaceSlug, sectionKey }, { db });
     const check = await checkRoomLink(
       {
         roomId: parsed.data.chatRoomId,

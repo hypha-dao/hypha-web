@@ -45,8 +45,9 @@ export const ROOM_TYPE_OF_RECORD: Record<RoomRecordKind, HyphaRoomType> = {
  * may also hold one of the quest type.
  */
 export function roomTypesOfRecord(kind: RoomRecordKind): HyphaRoomType[] {
-  return kind === 'proposal'
-    ? [ROOM_TYPE_OF_RECORD.proposal, HYPHA_ROOM_TYPES.quest]
+  // A quest takes the room of its proposal, and the proposal that of its quest.
+  return kind === 'proposal' || kind === 'quest' || kind === 'questDraft'
+    ? [HYPHA_ROOM_TYPES.proposal, HYPHA_ROOM_TYPES.quest]
     : [ROOM_TYPE_OF_RECORD[kind]];
 }
 

@@ -37,6 +37,7 @@ import {
   findRoomOwner,
   findRoomRecords,
   QUEST_SHARING_KINDS,
+  ROOM_TYPE_OF_RECORD,
   ROOM_ALREADY_LINKED_MESSAGE,
   ROOM_NOT_LINKABLE_MESSAGE,
   roomTypesOfRecord,
@@ -212,13 +213,16 @@ export async function checkRoomLink(
 ): Promise<RoomLinkCheck> {
   const target = roomId.trim();
   const holder = await findRoomOwner(owner, { db });
-  if (!holder || holder.chatRoomId?.trim() === target) return 'ok';
+  // A record that is not there cannot take a room: fail closed.
+  if (!holder) return 'unfit';
+  if (holder.chatRoomId?.trim() === target) return 'ok';
 
   const others = (await findRoomRecords({ roomId: target }, { db })).filter(
     (record) => record.kind !== owner.kind || record.id !== holder.id,
   );
   const sharesQuest =
     owner.kind === 'proposal' &&
+    others.length > 0 &&
     others.every(
       (record) =>
         (record.kind === 'quest' || record.kind === 'questDraft') &&
@@ -232,7 +236,11 @@ export async function checkRoomLink(
   const fits =
     room?.createdByBot &&
     room.type !== null &&
-    roomTypesOfRecord(owner.kind).includes(room.type as HyphaRoomType);
+    // Only a room shared with its quest may be of the quest type; otherwise the record's own.
+    (sharesQuest
+      ? roomTypesOfRecord(owner.kind)
+      : [ROOM_TYPE_OF_RECORD[owner.kind]]
+    ).includes(room.type as HyphaRoomType);
   return fits ? 'ok' : 'unfit';
 }
 
