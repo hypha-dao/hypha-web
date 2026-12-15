@@ -30,7 +30,7 @@ function asMatrixEvent(
 ): MatrixEvent {
   return {
     getId: () => (sending ? `~${stored.id}` : stored.id),
-    getLocalAge: () => age,
+    getAge: () => age,
     getType: () => stored.type,
     getSender: () => stored.sender,
     getTs: () => stored.ts,

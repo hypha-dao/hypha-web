@@ -154,7 +154,8 @@ export function useCallReactions({
       }
       /** Reactions are momentary: history and late arrivals never float. */
       if (toStartOfTimeline || data?.liveEvent === false) return;
-      if ((event.getLocalAge() ?? 0) > REACTION_STALE_MS) return;
+      /** The server's own measure; without it, never guess from our clock. */
+      if ((event.getAge() ?? 0) > REACTION_STALE_MS) return;
       const reaction = parseCallReaction(event, membershipsRef.current);
       if (reaction && reaction.userId !== currentUserId) {
         float(reaction.userId, reaction.emoji, 'default');
