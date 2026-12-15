@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  connectionFor,
   getSpaceContextSection,
   isSpaceContextSectionKey,
   schemaPatchSpaceContextSection,
   setSpaceContextSectionChatRoom,
 } from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
 import { authorizeContextWrite } from '../../_lib';
 
 type Params = { spaceSlug: string; sectionKey: string };
@@ -40,6 +40,9 @@ export async function POST(
       );
     }
 
+    const db = connectionFor({
+      actor: { kind: 'service', name: 'space-context-discussion' },
+    });
     const stored = await setSpaceContextSectionChatRoom(
       { spaceSlug, sectionKey, chatRoomId: parsed.data.chatRoomId },
       { db },
