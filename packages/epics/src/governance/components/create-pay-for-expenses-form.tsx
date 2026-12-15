@@ -21,6 +21,7 @@ import {
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const EXPENSES_RESUBMIT_SEGMENT = 'pay-for-expenses';
 
@@ -44,6 +45,7 @@ export const CreatePayForExpensesForm = ({
   web3SpaceId,
   plugin,
 }: CreatePayForExpensesFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person } = useMe();
@@ -93,6 +95,7 @@ export const CreatePayForExpensesForm = ({
   useClearResubmitOnSuccess(progress === 100 && !isError);
 
   const handleCreate = async (data: FormValues) => {
+    if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (!data.recipient || !data.payouts || data.payouts.length === 0) {
       console.error('Recipient or payouts are missing');
       return;
@@ -163,6 +166,7 @@ export const CreatePayForExpensesForm = ({
           />
           {plugin}
           <Separator />
+          {spaceOnChainError}
           <div className="flex justify-end w-full">
             <Button type="submit">{tAgreementFlow('buttons.publish')}</Button>
           </div>

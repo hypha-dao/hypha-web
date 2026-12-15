@@ -1,5 +1,6 @@
 'use client';
 
+import { signalDetailPath } from '../coherence/lib/signal-detail-path';
 import { getDhoSpaceSlugFromPathname } from './get-dho-space-slug-from-pathname';
 import { normalizeAppPath } from './proposal-form-navigation';
 
@@ -165,9 +166,7 @@ function parseNavigationTarget(args: {
         ? args.output.signalSlug.trim()
         : '';
     if (spaceSlug && signalSlug) {
-      const params = new URLSearchParams();
-      params.set('signal', signalSlug);
-      href = `/en/dho/${spaceSlug}/coherence?${params.toString()}`;
+      href = signalDetailPath('en', spaceSlug, signalSlug);
     }
   }
 

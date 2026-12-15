@@ -2,6 +2,7 @@ import { verifyPrivyAuthToken } from '@hypha-platform/core/server';
 import { handleConnectAgentRequest } from '@web/lib/connect-agent/availability';
 import { HYPHA_CHANNEL_SLUG } from '@hypha-platform/auth-server/server';
 import { getMcpConfig } from '@web/lib/mcp/instance';
+import { findServedMcpChannel } from '@web/lib/mcp/wiring';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,5 +23,11 @@ export async function GET(request: Request) {
         allowedPersonIds: active.allowedPersonIds,
       };
     },
+    // The address answers only while the Hypha channel is served (the MCP route's own check).
+    served: async (audience) =>
+      (await findServedMcpChannel({
+        slug: HYPHA_CHANNEL_SLUG,
+        resource: audience,
+      })) !== null,
   });
 }

@@ -52,11 +52,14 @@ const WRITES: [string, string][] = [
   ['POST', `${Q}/drafts`],
   ['GET', `${Q}/drafts/12`],
   ['DELETE', `${Q}/drafts/12`],
+  ['POST', `${Q}/drafts/12/room`],
   ['POST', `${Q}/draft-assist`],
   ['POST', Q],
   ['PATCH', `${Q}/my-quest`],
   ['DELETE', `${Q}/my-quest`],
   ['POST', `${Q}/my-quest/updates`],
+  ['POST', `${Q}/my-quest/tasks`],
+  ['PATCH', `${Q}/my-quest/tasks/write-brief`],
 ];
 
 describe('quest write list: a login host whose client lists `quest`', () => {
@@ -76,6 +79,10 @@ describe('quest write list: a login host whose client lists `quest`', () => {
       ['POST', `${Q}/drafts/12`],
       ['PATCH', `${Q}/drafts/12`],
       ['PUT', `${Q}/drafts/12`],
+      ['GET', `${Q}/drafts/12/room`],
+      ['DELETE', `${Q}/drafts/12/room`],
+      ['GET', `${Q}/my-quest/room`],
+      ['PATCH', `${Q}/my-quest/room`],
       ['GET', `${Q}/draft-assist`],
       ['PATCH', `${Q}/draft-assist`],
       ['PUT', Q],
@@ -91,6 +98,11 @@ describe('quest write list: a login host whose client lists `quest`', () => {
       ['DELETE', `${Q}/my-quest/updates/3`],
       ['POST', `${Q}/my-quest/updates/3`],
       ['POST', `${Q}/my-quest/other`],
+      ['GET', `${Q}/my-quest/tasks`],
+      ['PUT', `${Q}/my-quest/tasks`],
+      ['DELETE', `${Q}/my-quest/tasks`],
+      ['POST', `${Q}/my-quest/tasks/write-brief`],
+      ['DELETE', `${Q}/my-quest/tasks/write-brief`],
     ];
     for (const [method, path] of refusedPairs) {
       expect(call('quest.example', path, method), `${method} ${path}`).toEqual(
@@ -226,8 +238,9 @@ describe('isApiWriteAllowed: fails closed', () => {
     );
   });
 
-  it('every quest route is quest-scoped, and only quest routes are', () => {
+  it('every quest route is quest-scoped, and only quest routes are (item discussions aside)', () => {
     for (const rule of WL_API_WRITE_ALLOWLIST) {
+      if (rule.needs === undefined) continue;
       expect(rule.needs === 'quest').toBe(
         rule.pattern.startsWith('/api/v1/spaces/:slug/quests'),
       );

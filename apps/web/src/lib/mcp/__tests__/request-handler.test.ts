@@ -8,6 +8,7 @@ import {
   type McpRequestDeps,
 } from '../request-handler';
 import { loadMcpConfig } from '../config';
+import { CHANNEL_REFUSAL_MESSAGES } from '../../authorize-request';
 import {
   TEST_ISSUER,
   TEST_PERSON,
@@ -19,6 +20,7 @@ const AUDIENCE = `https://${HOST}/mcp`;
 const METADATA = `https://${HOST}/.well-known/oauth-protected-resource/mcp`;
 const HYPHA = `https://${HOST}/mcp/hypha`;
 const HYPHA_METADATA = `https://${HOST}/.well-known/oauth-protected-resource/mcp/hypha`;
+const HYPHA_ID = '8bab779e-6b85-41e9-b62b-b39bfcebebc5';
 
 let issuer: Awaited<ReturnType<typeof createTestIssuer>>;
 beforeAll(async () => {
@@ -82,10 +84,25 @@ function setup(
           via: { clientId: 'c', scopes: [], spaceGrants: null },
         },
       } as never),
-    // Hypha's row is active; any other slug has none unless a test says so.
-    findChannel: async (slug) =>
-      slug === 'hypha' ? { status: 'active' } : null,
-    features: features as never,
+    bindPerson: async (caller) => ({ ok: true, caller: caller as never }),
+    // Hypha is served (active, a main source, its resource rows enabled); any other slug is not
+    // unless a test says so.
+    findServedChannel: async ({ slug }) =>
+      slug === 'hypha' ? { id: HYPHA_ID, slug } : null,
+    // The client's grant on the channel is active, with a ceiling of every scope.
+    resolveChannel: async ({ channelSlug }) => ({
+      ok: true,
+      channelId: HYPHA_ID,
+      slug: channelSlug ?? 'hypha',
+      ceiling: [
+        'spaces:read',
+        'offline_access',
+        'signals:write',
+        'quests:write',
+      ],
+      publishVotesOnChain: true,
+    }),
+    featuresFor: () => features as never,
     spaceUrl: (slug) => `https://app.example/en/dho/${slug}/overview`,
     proposalUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/agreements/proposal/${slug}`,
@@ -93,6 +110,8 @@ function setup(
       `https://app.example/en/dho/${space}/coherence?signal=${slug}`,
     questUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/quests/${slug}`,
+    questTaskUrl: (space, quest, task) =>
+      `https://app.example/en/dho/${space}/quests/${quest}/tasks/${task}`,
     questDraftUrl: (space, id) =>
       `https://app.example/en/dho/${space}/quests/new?draft=${id}`,
     personUrl: (slug) => `https://app.example/en/profile/${slug}`,
@@ -279,6 +298,8 @@ describe('the real SDK client against the handler', () => {
       'hypha_get_signal_discussion',
       'hypha_list_quests',
       'hypha_get_quest',
+      'hypha_list_quest_tasks',
+      'hypha_get_quest_task',
     ]);
 
     const list = await client.callTool({
@@ -361,6 +382,92 @@ describe('the real SDK client against the handler', () => {
   });
 });
 
+describe('listen streams and response types (#2998)', () => {
+  type Exchange = { method: string; response: Response };
+
+  /** A connected modern client, with every exchange it made over the handler. */
+  async function connectRecording(url: string) {
+    const { handlers, features } = setup();
+    const exchanges: Exchange[] = [];
+    const token = await issuer.sign(url);
+    const transport = new StreamableHTTPClientTransport(new URL(url), {
+      fetch: async (input, init) => {
+        const request = new Request(input as string, init);
+        request.headers.set('host', HOST);
+        const { method } = (await request.clone().json()) as { method: string };
+        const response =
+          url === AUDIENCE
+            ? await handlers.mcp(request)
+            : await handlers.channelMcp(request, {
+                params: Promise.resolve({ channel: 'hypha' }),
+              });
+        exchanges.push({ method, response: response.clone() });
+        return response;
+      },
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
+    });
+    // With `listChanged` set, the client opens a listen stream on connect
+    // when the server advertises the capability.
+    const client = new Client(
+      { name: 'test', version: '0.0.0' },
+      {
+        versionNegotiation: { mode: 'auto' },
+        listChanged: { tools: { onChanged: () => undefined } },
+      },
+    );
+    await client.connect(transport);
+    return { client, exchanges, features };
+  }
+
+  /** The body of a response that must end by itself; fails if it stays open. */
+  const bodyOf = (response: Response) =>
+    Promise.race([
+      response.text(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('the stream stayed open')), 1000),
+      ),
+    ]);
+
+  it.each([AUDIENCE, HYPHA])(
+    '%s: subscriptions/listen is acknowledged, then completes',
+    async (url) => {
+      const { client, exchanges } = await connectRecording(url);
+      const subscription = await client.listen({ toolsListChanged: true });
+      const listen = exchanges.find(
+        (e) => e.method === 'subscriptions/listen',
+      )!;
+      const body = await bodyOf(listen.response);
+      expect(body).toContain('notifications/subscriptions/acknowledged');
+      expect(body).toContain('"resultType":"complete"');
+      expect(subscription.honoredFilter).toEqual({});
+      await client.close();
+    },
+  );
+
+  it('connecting opens no listen stream', async () => {
+    const { client, exchanges } = await connectRecording(AUDIENCE);
+    await client.listTools();
+    expect(exchanges.map((e) => e.method)).not.toContain(
+      'subscriptions/listen',
+    );
+    await client.close();
+  });
+
+  it('a tool call answers plain JSON, with no response mode warning', async () => {
+    const warn = vi.mocked(console.warn);
+    warn.mockClear();
+    const { client, exchanges, features } = await connectRecording(AUDIENCE);
+    await client.callTool({ name: 'hypha_list_spaces', arguments: {} });
+    const call = exchanges.find((e) => e.method === 'tools/call')!;
+    expect(call.response.headers.get('content-type')).toContain(
+      'application/json',
+    );
+    expect(features.listSpaces).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('responseMode');
+    await client.close();
+  });
+});
+
 describe('the write tool and the step-up (#2744)', () => {
   const WRITES = { MCP_WRITES_ENABLED: 'true' };
   const createSignal = vi.fn(async () => ({
@@ -434,6 +541,100 @@ describe('the write tool and the step-up (#2744)', () => {
     expect(createSignal).not.toHaveBeenCalled();
   });
 
+  describe('asking for more permission only when it can be granted', () => {
+    const writeArguments = {
+      name: 'hypha_create_signal',
+      arguments: {
+        spaceSlug: 'a-space',
+        type: 'Need',
+        title: 'A title',
+        description: 'A description',
+      },
+    };
+    const noWriteCeiling = {
+      resolveChannel: async () => ({
+        ok: true as const,
+        channelId: HYPHA_ID,
+        slug: 'hypha',
+        ceiling: ['spaces:read', 'offline_access'],
+        publishVotesOnChain: true,
+      }),
+    };
+
+    it('a scope the channel ceiling does not hold is refused, not asked for again', async () => {
+      const made = setup(WRITES, { resolve, ...noWriteCeiling });
+      (made.features as Record<string, unknown>).createSignal = createSignal;
+      const token = await issuer.sign(AUDIENCE, {
+        scope: 'spaces:read signals:write',
+      });
+      // Not a 403 step-up (the app could ask again and never get the scope): a tool error.
+      const client = await connectClient(made.handlers, token);
+      const r = await client.callTool(writeArguments);
+      expect(r.isError).toBe(true);
+      expect(JSON.stringify(r.content)).toContain(
+        'does not allow this app to write',
+      );
+      expect(createSignal).not.toHaveBeenCalled();
+      await client.close();
+      // One audit line for the refused write, with who was refused (ids only).
+      const writes = made.logs.filter(
+        (l) => (l as { tool?: string }).tool === 'hypha_create_signal',
+      );
+      expect(writes).toEqual([
+        expect.objectContaining({
+          outcome: 'scope_not_allowed',
+          write: { channelId: HYPHA_ID, personId: 1 },
+        }),
+      ]);
+    });
+
+    it('a scope the authorization server cannot grant this app is refused too', async () => {
+      const grantableScopes = vi.fn(async () => ['spaces:read']);
+      const made = setup(WRITES, { resolve, grantableScopes });
+      (made.features as Record<string, unknown>).createSignal = createSignal;
+      const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
+      const client = await connectClient(made.handlers, token);
+      const r = await client.callTool(writeArguments);
+      expect(r.isError).toBe(true);
+      expect(JSON.stringify(r.content)).toContain(
+        'does not allow this app to write',
+      );
+      await client.close();
+      expect(grantableScopes).toHaveBeenCalledWith(
+        expect.objectContaining({ clientId: expect.any(String) }),
+      );
+    });
+
+    it('a scope it can grant still gets the step-up; a failing check falls back to the channel limits', async () => {
+      const ok = setup(WRITES, {
+        resolve,
+        grantableScopes: async () => ['spaces:read', 'signals:write'],
+      });
+      const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
+      expect((await ok.handlers.mcp(rpc(token, callWrite))).status).toBe(403);
+      const failing = setup(WRITES, {
+        resolve,
+        grantableScopes: async () => {
+          throw new Error('db down');
+        },
+      });
+      expect((await failing.handlers.mcp(rpc(token, callWrite))).status).toBe(
+        403,
+      );
+    });
+
+    it('a normal request never asks the authorization server', async () => {
+      const grantableScopes = vi.fn(async () => []);
+      const made = setup(WRITES, { resolve, grantableScopes });
+      (made.features as Record<string, unknown>).createSignal = createSignal;
+      const token = await issuer.sign(AUDIENCE, {
+        scope: 'spaces:read signals:write',
+      });
+      await made.handlers.mcp(rpc(token, callWrite));
+      expect(grantableScopes).not.toHaveBeenCalled();
+    });
+  });
+
   it.each(['hypha_update_signal', 'hypha_vote_signal', 'hypha_comment_signal'])(
     '%s without the scope gets the same step-up challenge (#2775)',
     async (name) => {
@@ -449,7 +650,14 @@ describe('the write tool and the step-up (#2744)', () => {
     },
   );
 
-  it.each(['hypha_create_quest_draft', 'hypha_post_quest_update'])(
+  it.each([
+    'hypha_create_quest_draft',
+    'hypha_post_quest_update',
+    'hypha_create_quest_task',
+    'hypha_update_quest_task',
+    'hypha_update_quest',
+    'hypha_delete_quest',
+  ])(
     '%s without quests:write gets a step-up for quests:write, with the quest text (#2610 batch 4b)',
     async (name) => {
       const { handlers } = withWrite();
@@ -511,7 +719,7 @@ describe('the write tool and the step-up (#2744)', () => {
         outcome: 'insufficient_scope',
         durationMs: 0,
         clientId: expect.any(String),
-        write: { personId: 1 },
+        write: { channelId: HYPHA_ID, personId: 1 },
       },
     ]);
     expect(JSON.stringify(logs)).not.toContain('Secret title');
@@ -539,13 +747,20 @@ describe('the write tool and the step-up (#2744)', () => {
     });
     const client = await connectClient(handlers, token);
     const names = (await client.listTools()).tools.map((t) => t.name);
-    expect(names.slice(-6)).toEqual([
+    const writes = names.filter(
+      (_, i) => i >= names.indexOf('hypha_create_signal'),
+    );
+    expect(writes).toEqual([
       'hypha_create_signal',
       'hypha_update_signal',
       'hypha_vote_signal',
       'hypha_comment_signal',
       'hypha_create_quest_draft',
       'hypha_post_quest_update',
+      'hypha_create_quest_task',
+      'hypha_update_quest_task',
+      'hypha_update_quest',
+      'hypha_delete_quest',
     ]);
     const r = (await client.callTool({
       name: 'hypha_create_signal',
@@ -582,6 +797,10 @@ describe('the write tool and the step-up (#2744)', () => {
     expect(names).not.toContain('hypha_comment_signal');
     expect(names).not.toContain('hypha_create_quest_draft');
     expect(names).not.toContain('hypha_post_quest_update');
+    expect(names).not.toContain('hypha_create_quest_task');
+    expect(names).not.toContain('hypha_update_quest_task');
+    expect(names).not.toContain('hypha_update_quest');
+    expect(names).not.toContain('hypha_delete_quest');
     await client.close();
   });
 });
@@ -604,16 +823,18 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
     params: {},
   };
 
-  /** The real SDK client against `/mcp/hypha` (in process), as a host connects. */
+  /** The real SDK client against `/mcp/<slug>` (in process), as a host connects. */
   async function connectChannel(
     handlers: ReturnType<typeof setup>['handlers'],
     token: string,
+    slug = 'hypha',
   ) {
-    const transport = new StreamableHTTPClientTransport(new URL(HYPHA), {
+    const url = `https://${HOST}/mcp/${slug}`;
+    const transport = new StreamableHTTPClientTransport(new URL(url), {
       fetch: (input, init) => {
         const request = new Request(input as string, init);
         request.headers.set('host', HOST);
-        return handlers.channelMcp(request, ctx('hypha'));
+        return handlers.channelMcp(request, ctx(slug));
       },
       requestInit: { headers: { authorization: `Bearer ${token}` } },
     });
@@ -710,25 +931,18 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
     expect(asked).toContain(HYPHA);
   });
 
-  it('unknown, inactive and not-yet-served slugs answer the same 404, before auth', async () => {
-    const rows: Record<string, { status: string } | null> = {
-      hypha: { status: 'suspended' },
-      amsterdam: { status: 'active' }, // active, but not served yet
-      pending: { status: 'pending' },
-      gone: null,
-    };
-    const { handlers } = setup(
-      {},
-      { findChannel: async (slug) => rows[slug] ?? null },
-    );
+  it('unknown, inactive, sourceless and MCP-off channels answer the same 404, before auth', async () => {
+    // The resolver gives null for each of these alike (not active, no active main source,
+    // resource row disabled or missing); a slug outside the shape is never looked up.
+    const { handlers } = setup({}, { findServedChannel: async () => null });
     const token = await issuer.sign(HYPHA);
     const bodies = new Set<string>();
     for (const slug of [
-      'hypha', // its row is not active
-      'amsterdam',
+      'hypha', // suspended, say
+      'amsterdam', // MCP switched off (its resource row disabled), say
       'pending',
       'gone',
-      'Hypha', // not the exact slug
+      'Hypha', // not the exact slug shape
       '..',
     ]) {
       for (const request of [
@@ -751,26 +965,35 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
     expect([...bodies]).toEqual(['Not found']);
   });
 
-  it('a slug that is not served never reads the database', async () => {
-    const findChannel = vi.fn(async () => ({ status: 'active' }));
-    const { handlers } = setup({}, { findChannel });
+  it("asks for the channel by slug and by the URL's own resource row; a slug outside the shape never reads the database", async () => {
+    const findServedChannel = vi.fn(async () => null);
+    const { handlers } = setup({}, { findServedChannel });
+    for (const slug of ['Hypha', '..', 'a', '-x', 'x'.repeat(64)])
+      await handlers.channelMcp(post(`https://${HOST}/mcp/${slug}`), ctx(slug));
+    expect(findServedChannel).not.toHaveBeenCalled();
     await handlers.channelMcp(
       post(`https://${HOST}/mcp/amsterdam`),
       ctx('amsterdam'),
     );
-    expect(findChannel).not.toHaveBeenCalled();
-    await handlers.channelMcp(post(HYPHA), ctx('hypha'));
-    expect(findChannel).toHaveBeenCalledTimes(1);
-    expect(findChannel).toHaveBeenCalledWith('hypha');
+    expect(findServedChannel).toHaveBeenCalledWith({
+      slug: 'amsterdam',
+      resource: `https://${HOST}/mcp/amsterdam`,
+    });
   });
 
   it('the lookup is read again on every request', async () => {
-    let status = 'active';
-    const { handlers } = setup({}, { findChannel: async () => ({ status }) });
+    let served = true;
+    const { handlers } = setup(
+      {},
+      {
+        findServedChannel: async ({ slug }) =>
+          served ? { id: HYPHA_ID, slug } : null,
+      },
+    );
     expect((await handlers.channelMcp(post(HYPHA), ctx('hypha'))).status).toBe(
       401,
     );
-    status = 'suspended';
+    served = false;
     expect((await handlers.channelMcp(post(HYPHA), ctx('hypha'))).status).toBe(
       404,
     );
@@ -780,7 +1003,7 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
     const { handlers, features } = setup(
       {},
       {
-        findChannel: async () => {
+        findServedChannel: async () => {
           throw new Error('db secret');
         },
       },
@@ -794,6 +1017,110 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
     expect(await r.json()).toEqual({ error: 'server_error' });
     expectHeaders(r);
     expect(features.listSpaces).not.toHaveBeenCalled();
+  });
+
+  it('another channel is served: its tools run with the features of that channel (#2781 PR 4)', async () => {
+    const AMSTERDAM = `https://${HOST}/mcp/amsterdam`;
+    const resolveChannel = vi.fn(async () => ({
+      ok: true as const,
+      channelId: 'amsterdam-id',
+      slug: 'amsterdam',
+      ceiling: ['spaces:read', 'offline_access'],
+      publishVotesOnChain: true,
+    }));
+    const amsterdamFeatures = {
+      listSpaces: vi.fn(async () => emptyList),
+    };
+    const featuresFor = vi.fn(() => amsterdamFeatures as never);
+    const { handlers, features } = setup(
+      {},
+      {
+        findServedChannel: async ({ slug }) =>
+          slug === 'amsterdam' ? { id: 'amsterdam-id', slug } : null,
+        resolveChannel,
+        featuresFor,
+      },
+    );
+    const client = await connectChannel(
+      handlers,
+      await issuer.sign(AMSTERDAM),
+      'amsterdam',
+    );
+    await client.callTool({ name: 'hypha_list_spaces', arguments: {} });
+    expect(resolveChannel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channelSlug: 'amsterdam',
+        audienceChannels: ['amsterdam'],
+      }),
+    );
+    expect(featuresFor).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'amsterdam-id', slug: 'amsterdam' }),
+    );
+    expect(amsterdamFeatures.listSpaces).toHaveBeenCalledTimes(1);
+    // Hypha's features (its database) are never reached from Amsterdam's URL.
+    expect(features.listSpaces).not.toHaveBeenCalled();
+    await client.close();
+  });
+
+  it('a grant suspended between two requests is refused at the next one (no cache), as a tool error with plain words', async () => {
+    let status: 'active' | 'suspended' = 'active';
+    const featuresFor = vi.fn();
+    const { handlers, features } = setup(
+      {},
+      {
+        resolveChannel: async () =>
+          status === 'active'
+            ? {
+                ok: true,
+                channelId: HYPHA_ID,
+                slug: 'hypha',
+                ceiling: ['spaces:read', 'offline_access'],
+                publishVotesOnChain: true,
+              }
+            : { ok: false, code: 'grant_inactive' },
+      },
+    );
+    featuresFor.mockImplementation(() => features);
+    const client = await connectChannel(handlers, await issuer.sign(HYPHA));
+    const first = await client.callTool({
+      name: 'hypha_list_spaces',
+      arguments: {},
+    });
+    expect(first.isError).toBeFalsy();
+    expect(features.listSpaces).toHaveBeenCalledTimes(1);
+    status = 'suspended';
+    const second = await client.callTool({
+      name: 'hypha_list_spaces',
+      arguments: {},
+    });
+    expect(second.isError).toBe(true);
+    expect(JSON.stringify(second.content)).toContain(
+      CHANNEL_REFUSAL_MESSAGES.grant_inactive,
+    );
+    expect(features.listSpaces).toHaveBeenCalledTimes(1);
+    await client.close();
+  });
+
+  it('a refused request runs no feature: none is bound for it', async () => {
+    const featuresFor = vi.fn();
+    const { handlers } = setup(
+      {},
+      {
+        resolveChannel: async () => ({ ok: false, code: 'grant_missing' }),
+        featuresFor,
+      },
+    );
+    const client = await connectChannel(handlers, await issuer.sign(HYPHA));
+    const r = await client.callTool({
+      name: 'hypha_list_spaces',
+      arguments: {},
+    });
+    expect(r.isError).toBe(true);
+    expect(JSON.stringify(r.content)).toContain(
+      CHANNEL_REFUSAL_MESSAGES.grant_missing,
+    );
+    expect(featuresFor).not.toHaveBeenCalled();
+    await client.close();
   });
 
   it('other host: 404; kill switch and flag off: 503 on the channel URL and its metadata', async () => {
@@ -836,11 +1163,9 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
     expect(r.status).toBe(403);
   });
 
-  it('a suspended Hypha row stops the legacy /mcp too (same 404, before auth)', async () => {
-    const { handlers } = setup(
-      {},
-      { findChannel: async () => ({ status: 'suspended' }) },
-    );
+  it('a Hypha that is not served stops the legacy /mcp too (same 404, before auth); /mcp checks its own resource row', async () => {
+    const findServedChannel = vi.fn(async () => null);
+    const { handlers } = setup({}, { findServedChannel });
     const token = await issuer.sign(AUDIENCE);
     for (const r of [
       await handlers.mcp(at(AUDIENCE, token)),
@@ -852,6 +1177,32 @@ describe('per channel URLs: /mcp/<slug> (#2781, K145)', () => {
       expect(await r.text()).toBe('Not found');
       expect(r.headers.get('www-authenticate')).toBeNull();
     }
+    expect(findServedChannel).toHaveBeenCalledWith({
+      slug: 'hypha',
+      resource: AUDIENCE,
+    });
+  });
+
+  it('the legacy /mcp goes through the same channel check as /mcp/hypha (Hypha, its grant)', async () => {
+    const resolveChannel = vi.fn(async () => ({
+      ok: true as const,
+      channelId: HYPHA_ID,
+      slug: 'hypha',
+      ceiling: ['spaces:read', 'offline_access'],
+      publishVotesOnChain: true,
+    }));
+    const { handlers } = setup({}, { resolveChannel });
+    await handlers.mcp(
+      at(AUDIENCE, await issuer.sign(AUDIENCE), {
+        body: JSON.stringify(list),
+      }),
+    );
+    expect(resolveChannel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channelSlug: 'hypha',
+        audienceChannels: ['hypha'],
+      }),
+    );
   });
 
   describe('the legacy /mcp switch (MCP_LEGACY_PATH_ENABLED)', () => {

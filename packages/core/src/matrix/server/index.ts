@@ -10,4 +10,5 @@ export * from './turn-health';
 export * from './matrix-http-client';
 export * from './livekit-room-management';
 export * from './attention-store';
+export { requestMatrixEnvironment } from './matrix-environment';
 export * from '../attention';

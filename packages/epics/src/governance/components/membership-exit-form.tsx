@@ -22,6 +22,7 @@ import { SpaceLoadingBackdrop } from '../../spaces/components/space-loading-back
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const MEMBERSHIP_EXIT_RESUBMIT_SEGMENT = 'membership-exit';
 
@@ -44,6 +45,7 @@ export const MembershipExitForm = ({
   web3SpaceId,
   plugin,
 }: MembershipExitFormProps) => {
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person, isLoading: isPersonLoading } = useMe();
@@ -99,6 +101,7 @@ export const MembershipExitForm = ({
 
   const handleCreate = React.useCallback(
     async (data: FormValues) => {
+      if (!ensureSpaceOnChain(web3SpaceId)) return;
       if (!data.space || !data.member) {
         return;
       }
@@ -113,11 +116,13 @@ export const MembershipExitForm = ({
         console.error('Error creating membership exit proposal:', error);
       }
     },
-    [membershipExitAction],
+    [membershipExitAction, ensureSpaceOnChain, web3SpaceId],
   );
 
   const handleInvalid = async (err?: any) => {
     console.warn('Error on Member Exit:', err);
+    // The hidden `space` field is empty when there is no on-chain id.
+    ensureSpaceOnChain(web3SpaceId);
   };
 
   return (
@@ -164,6 +169,7 @@ export const MembershipExitForm = ({
           />
           {plugin}
           <Separator />
+          {spaceOnChainError}
           <div className="flex justify-end w-full">
             <Button type="submit">{tAgreementFlow('buttons.publish')}</Button>
           </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { signalDetailPath } from '../coherence/lib/signal-detail-path';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { formatDistanceToNowStrict } from 'date-fns';
@@ -450,7 +451,7 @@ function StoryCard({
           {byline}
         </p>
         <Link
-          href={`/${lang}/dho/${signal.spaceSlug}/coherence?signal=${signal.slug}`}
+          href={signalDetailPath(lang, signal.spaceSlug, signal.slug)}
           className="relative z-[2] mt-2 self-start text-1 uppercase tracking-[0.12em]"
         >
           {t('openSignal')}

@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { ReadCtx } from '../../data-access/types';
 import {
+  listQuestTasksForQuest,
   readQuestsListing,
   readQuestUpdatesPage,
 } from '../../data-access/quests';
@@ -11,6 +12,11 @@ import { decideSpaceAccess } from '../../access/policy';
 import type { QuestUpdateKind } from '../../space-quests/constants';
 import type { OriginView } from '../../origin';
 import { buildQuestItems, type QuestItem } from '../list-quests';
+import {
+  milestoneByTaskId,
+  presentQuestTaskSummary,
+  type QuestTaskSummary,
+} from '../list-quest-tasks';
 
 export type GetQuestInput = {
   spaceSlug: string;
@@ -36,8 +42,12 @@ export type QuestUpdateItem = {
 
 export type QuestDetail = QuestItem & {
   updates: { items: QuestUpdateItem[]; total: number };
+  /** Compact first page of the quest's tasks; use `listQuestTasks` for the rest. */
+  tasks: { items: QuestTaskSummary[]; total: number };
   asOf: string;
 };
+
+const TASKS_ON_QUEST = 20;
 
 /**
  * Feature function "get quest": one quest of one space, as the list gives it, plus a page of its
@@ -81,7 +91,7 @@ export async function getQuest(
 
     const limit = Math.min(Math.max(Math.trunc(input.updates.limit), 1), 50);
     const offset = Math.max(Math.trunc(input.updates.offset), 0);
-    const [built, updates] = await Promise.all([
+    const [built, updates, tasks] = await Promise.all([
       buildQuestItems(ctx, {
         host: {
           id: host.id,
@@ -93,10 +103,12 @@ export async function getQuest(
         includeProposalStatus: input.includeProposalStatus === true,
       }),
       readQuestUpdatesPage(ctx, { questId: quest.id, offset, limit }),
+      listQuestTasksForQuest(ctx, { questId: quest.id }),
     ]);
     if (!built.ok) return built;
     const item = built.items[0];
     if (!item) return failure('not_found', 'Quest not found');
+    const milestones = milestoneByTaskId(quest);
 
     return {
       ok: true,
@@ -116,6 +128,12 @@ export async function getQuest(
             origin: update.origin,
             createdAt: update.createdAt,
           })),
+        },
+        tasks: {
+          total: tasks.length,
+          items: tasks
+            .slice(0, TASKS_ON_QUEST)
+            .map((task) => presentQuestTaskSummary(task, milestones)),
         },
         asOf: new Date().toISOString(),
       },

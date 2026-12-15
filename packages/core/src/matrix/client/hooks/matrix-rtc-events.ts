@@ -11,6 +11,9 @@ export type MatrixRtcSessionLike = {
   isJoined(): boolean;
   memberships: Array<{
     sender: string;
+    eventId: string;
+    userId: string;
+    deviceId: string;
     isExpired(): boolean;
   }>;
   joinRoomSession(

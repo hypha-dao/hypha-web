@@ -6,7 +6,7 @@ import { coherences, db, spaces } from '@hypha-platform/storage-postgres';
 import {
   checkSpaceAccessForSpace,
   computeCallRecordingDurationSeconds,
-  determineEnvironment,
+  requestMatrixEnvironment,
   enqueueSignalEvaluationFromMemory,
   findSpaceHostFieldsBySlug,
   getSpaceCallRecordingBySessionId,
@@ -64,7 +64,7 @@ async function resolveMatrixUploadContext(
   | { ok: true; accessToken: string; homeserverUrl: string }
   | { ok: false; status: number; error: string }
 > {
-  const environment = determineEnvironment(request.url);
+  const environment = requestMatrixEnvironment(request.url);
   const matrix = await resolveMatrixAccessToken(environment, privyUserId);
   if (!matrix) {
     return {

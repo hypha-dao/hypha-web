@@ -29,6 +29,32 @@ vi.mock('@hypha-platform/core/server', () => ({
 vi.mock('next/headers', () => ({ headers: async () => state.headers }));
 vi.mock('@hypha-platform/core/client', () => ({
   getMemberSpaces: (args: unknown) => args,
+  memberEnergyHomeIncludeTelemetry: () => true,
+  membershipOnlyEnergyCommunity: (input: {
+    spaceSlug: string;
+    spaceTitle: string;
+  }) => ({
+    ...input,
+    youUsedKwh: null,
+    youMadeKwh: null,
+    communityUsedKwh: null,
+    communityMadeKwh: null,
+    oweThisMonth: null,
+    oweLastMonth: null,
+    settleAmount: null,
+    treasuryAddress: null,
+    bank: null,
+  }),
+}));
+vi.mock('@web/utils/stale-while-revalidate', () => ({
+  readStaleWhileRevalidate: ({ load }: { load: () => Promise<unknown> }) =>
+    load(),
+  StaleWhileRevalidateBusyError: class StaleWhileRevalidateBusyError extends Error {
+    constructor(key: string) {
+      super(key);
+      this.name = 'StaleWhileRevalidateBusyError';
+    }
+  },
 }));
 vi.mock('@hypha-platform/epics', () => ({}));
 vi.mock('@web/utils/check-space-access', () => ({ checkSpaceAccess: vi.fn() }));

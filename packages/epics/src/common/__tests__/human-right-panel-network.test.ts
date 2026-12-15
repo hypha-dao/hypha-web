@@ -9,12 +9,14 @@ const source = readFileSync(
 
 describe('network room join guard', () => {
   it('ensures the network room on member shell pages and Network', () => {
-    expect(source).toContain('isNetworkAiPath(pathname)');
+    expect(source).toContain(
+      'const onNetworkShell = isChatNetworkShell(location);',
+    );
     expect(source).toContain('ensureNetworkRoom');
     const ensureAt = source.indexOf('await ensureNetworkRoom()');
     expect(ensureAt).toBeGreaterThan(-1);
     const guardAt = source.lastIndexOf(
-      'if (!isNetworkAiPath(pathname)) return;',
+      'if (!onNetworkShell) return;',
       ensureAt,
     );
     expect(guardAt).toBeGreaterThan(-1);
@@ -22,8 +24,10 @@ describe('network room join guard', () => {
   });
 
   it('does not inherit a DHO space slug while the network room is the default', () => {
-    expect(source).toContain('routeSpaceSlugFromLocation');
-    expect(source).toContain("isNetworkAiPath(pathname) && mode === 'space'");
+    expect(source).toContain(
+      'const routeSpaceSlug = chatLocationSpaceSlug(location);',
+    );
+    expect(source).toContain("onNetworkShell && mode === 'space'");
     expect(source).toContain(
       'Entering a network-default shell page clears leftover DHO / coherence',
     );
@@ -83,7 +87,7 @@ describe('network room join guard', () => {
 
   it('treats Home, Messages, Wallet, and Spaces space mode as the network room', () => {
     expect(source).toContain(
-      "const isNetworkSpaceChat = isNetworkAiPath(pathname) && mode === 'space'",
+      "const isNetworkSpaceChat = onNetworkShell && mode === 'space'",
     );
     expect(source).toContain('!isNetworkSpaceChat');
     expect(source).toContain('Leaving those pages (e.g. into a DHO)');
@@ -128,18 +132,9 @@ describe('network room join guard', () => {
     );
   });
 
-  it('does not put a signal join slug on quest channel call links', () => {
-    expect(source).toContain('const callJoinNotificationTarget = useMemo');
-    expect(source).toContain(
-      "mode === 'coherence' &&\n        (!coherenceChannel || coherenceChannel === 'signal')",
-    );
-    expect(source).toContain(
-      '[spaceSlug, roomId, pathname, mode, coherenceSlug, coherenceChannel]',
-    );
-    const fallbackAt = source.indexOf('buildCallJoinHref({\n            lang,');
-    expect(fallbackAt).toBeGreaterThan(-1);
-    expect(source.slice(fallbackAt, fallbackAt + 420)).toContain(
-      "!coherenceChannel || coherenceChannel === 'signal'",
-    );
+  it('takes the call-link signal slug from the tested helper', () => {
+    // The classification itself is tested in signal-page-slug.test.ts.
+    expect(source).toContain('const openSignalSlug = openSignalThreadSlug({');
+    expect(source).toContain('signalSlug: openSignalSlug');
   });
 });

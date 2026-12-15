@@ -48,6 +48,7 @@ const caller = (over: Record<string, unknown> = {}) =>
   } as never);
 const ctx = (c = caller(), origin?: Origin) => ({
   actor: c,
+  channelId: 'test-channel',
   origin:
     origin ?? mcpClientOrigin({ clientId: CLIENT, clientName: 'Example AI' }),
 });
@@ -320,7 +321,7 @@ describe('createQuestDraft', () => {
       code: 'rate_limited',
       retryAfterSeconds: 12,
     });
-    expect(take).toHaveBeenCalledWith('quests.draft:7');
+    expect(take).toHaveBeenCalledWith('quests.draft:test-channel:7');
     expect(store).not.toHaveBeenCalled();
   });
 

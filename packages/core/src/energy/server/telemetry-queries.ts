@@ -9,9 +9,17 @@ import {
   parseEnergyTelemetryPeriod,
   type EnergyTelemetryAggregateRow,
 } from './telemetry-assemble';
+import {
+  ENERGY_TELEMETRY_CACHE_TTL_MS,
+  ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE,
+  ENERGY_TELEMETRY_LATEST_TTL_MS,
+  ENERGY_TELEMETRY_RECENT_DAY_TTL_MS,
+  telemetryDayTtlMs,
+} from './telemetry-cache-policy';
 import type { EnergyTelemetryResponse } from './telemetry-types';
 import {
   emptyDaysAfterLatest,
+  isRecentTelemetryUtcDay,
   missingTelemetryRange,
   nextUtcDayKey,
   storeTelemetryRowsByDay,
@@ -23,16 +31,24 @@ import {
 } from './telemetry-window';
 import { createTtlCache } from './ttl-cache';
 
-/** Keep assembled period payloads for the same freshness window as the route. */
-export const ENERGY_TELEMETRY_CACHE_TTL_MS = 5 * 60_000;
-/** Daily buckets are reused across 7d/30d/12m on the same instance. */
-const ENERGY_TELEMETRY_DAY_TTL_MS = 10 * 60_000;
+export {
+  ENERGY_TELEMETRY_CACHE_TTL_MS,
+  ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE,
+  ENERGY_TELEMETRY_HISTORICAL_DAY_TTL_MS,
+  ENERGY_TELEMETRY_LATEST_TTL_MS,
+  ENERGY_TELEMETRY_RECENT_DAY_TTL_MS,
+  telemetryDayTtlMs,
+} from './telemetry-cache-policy';
 
 const telemetryCache = createTtlCache<EnergyTelemetryResponse>(
   ENERGY_TELEMETRY_CACHE_TTL_MS,
 );
 const telemetryDayCache = createTtlCache<EnergyTelemetryAggregateRow[]>(
-  ENERGY_TELEMETRY_DAY_TTL_MS,
+  ENERGY_TELEMETRY_RECENT_DAY_TTL_MS,
+  { maxSize: ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE },
+);
+const latestIntervalCache = createTtlCache<Date | null>(
+  ENERGY_TELEMETRY_LATEST_TTL_MS,
 );
 
 const communityWindowLoads = new Map<number, Promise<boolean>>();
@@ -154,13 +170,6 @@ export function isTransientEnergyDbError(error: unknown): boolean {
   );
 }
 
-function isRecentEmptyDay(day: string, now = new Date()): boolean {
-  const today = utcDayKey(now);
-  const yesterdayDate = new Date(now);
-  yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
-  return day === today || day === utcDayKey(yesterdayDate);
-}
-
 /**
  * Days present in the process cache. Empty today/yesterday stay "missing"
  * until the current fill successfully queries them (`settledEmptyDays`), so
@@ -178,7 +187,7 @@ function cachedDaysFor(
     if (!rows) continue;
     if (
       rows.length === 0 &&
-      isRecentEmptyDay(day) &&
+      isRecentTelemetryUtcDay(day) &&
       !settledEmptyDays.has(day)
     ) {
       continue;
@@ -186,6 +195,18 @@ function cachedDaysFor(
     cached.add(day);
   }
   return cached;
+}
+
+function storeTelemetryDay(
+  communityId: number,
+  dayKey: string,
+  rows: EnergyTelemetryAggregateRow[],
+) {
+  telemetryDayCache.set(
+    dayCacheKey(communityId, dayKey),
+    rows,
+    telemetryDayTtlMs(dayKey),
+  );
 }
 
 async function withFillDeadline<T>(
@@ -219,10 +240,10 @@ async function withFillDeadline<T>(
   }
 }
 
-async function readLatestIntervalStart(
+async function queryLatestIntervalStart(
   pool: Pool,
   communityId: number,
-  deadlineMs = Date.now() + TELEMETRY_STATEMENT_TIMEOUT_MS,
+  deadlineMs: number,
 ): Promise<Date | null> {
   const started = Date.now();
   const result = await withFillDeadline(pool, deadlineMs, (client) =>
@@ -241,6 +262,16 @@ async function readLatestIntervalStart(
   );
   if (!latest || Number.isNaN(latest.getTime())) return null;
   return latest;
+}
+
+async function readLatestIntervalStart(
+  pool: Pool,
+  communityId: number,
+  deadlineMs = Date.now() + TELEMETRY_STATEMENT_TIMEOUT_MS,
+): Promise<Date | null> {
+  return latestIntervalCache.getOrLoad(String(communityId), () =>
+    queryLatestIntervalStart(pool, communityId, deadlineMs),
+  );
 }
 
 async function queryTelemetryWindow(
@@ -306,7 +337,7 @@ async function fillMissingTelemetryDays(
 
     for (const day of emptyDaysAfterLatest(dayKeys, latest)) {
       if (!telemetryDayCache.get(dayCacheKey(communityId, day))) {
-        telemetryDayCache.set(dayCacheKey(communityId, day), []);
+        storeTelemetryDay(communityId, day, []);
       }
       settledEmptyDays.add(day);
     }
@@ -362,13 +393,13 @@ async function fillMissingTelemetryDays(
       storeTelemetryRowsByDay(
         rows,
         (dayKey, dayRows) => {
-          telemetryDayCache.set(dayCacheKey(communityId, dayKey), dayRows);
+          storeTelemetryDay(communityId, dayKey, dayRows);
         },
         chunk,
       );
       for (const day of chunk) {
         const dayRows = telemetryDayCache.get(dayCacheKey(communityId, day));
-        if (dayRows && dayRows.length === 0 && isRecentEmptyDay(day)) {
+        if (dayRows && dayRows.length === 0 && isRecentTelemetryUtcDay(day)) {
           settledEmptyDays.add(day);
         }
       }
@@ -515,8 +546,24 @@ export async function fetchEnergyTelemetry(input: {
 }
 
 /** Test helper. */
+export function peekEnergyTelemetryLatest(
+  communityId: number,
+): Date | null | undefined {
+  return latestIntervalCache.get(String(communityId));
+}
+
+/** Test helper. */
+export function peekEnergyTelemetryDay(
+  communityId: number,
+  dayKey: string,
+): EnergyTelemetryAggregateRow[] | undefined {
+  return telemetryDayCache.get(dayCacheKey(communityId, dayKey));
+}
+
+/** Test helper. */
 export function clearEnergyTelemetryCache() {
   telemetryCache.clear();
   telemetryDayCache.clear();
+  latestIntervalCache.clear();
   communityWindowLoads.clear();
 }

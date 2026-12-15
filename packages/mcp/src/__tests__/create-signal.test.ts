@@ -81,8 +81,9 @@ describe('hypha_create_signal', () => {
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     await close();
-    expect(tools.at(-6)?.name).toBe('hypha_create_signal');
-    expect(tools.at(-6)?.annotations).toEqual({
+    const writes = tools.filter((t) => t.annotations?.readOnlyHint === false);
+    expect(writes[0]?.name).toBe('hypha_create_signal');
+    expect(writes[0]?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: false,
@@ -97,7 +98,7 @@ describe('hypha_create_signal', () => {
     expect(createSignal).toHaveBeenCalledWith(args, caller);
     expect(r.structuredContent).toEqual({
       slug: 'coh-abcd1234',
-      url: 'https://app.example/en/dho/alpha/coherence?signal=coh-abcd1234',
+      url: 'https://app.example/en/dho/alpha/coherence/signal/coh-abcd1234',
       spaceSlug: 'alpha',
       type: 'Need',
       tags: ['water', 'urgent'],

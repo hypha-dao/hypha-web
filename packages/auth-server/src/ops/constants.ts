@@ -6,6 +6,9 @@
 export const CHANNEL_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
 export const SOURCE_ENVIRONMENT_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 export const DEFAULT_SOURCE_ENVIRONMENT = 'production';
+/** What a source is for (`channel_sources.purpose`, migration 0116): `main` is the one requests read. */
+export const SOURCE_PURPOSE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
+export const MAIN_SOURCE_PURPOSE = 'main';
 
 export const CHANNEL_STATUSES = [
   'pending',

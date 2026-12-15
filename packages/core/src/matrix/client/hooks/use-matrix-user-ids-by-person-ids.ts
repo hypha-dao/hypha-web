@@ -1,6 +1,6 @@
 'use client';
 
-import { determineEnvironment } from '@hypha-platform/core/determine-environment';
+import { browserEnvironment } from '@hypha-platform/core/determine-environment';
 import { useJwt } from '@hypha-platform/core/use-jwt';
 import React from 'react';
 import useSWR from 'swr';
@@ -22,8 +22,7 @@ export async function resolveMatrixUserIdsByPersonIds({
     ...new Set(personIds.filter((id) => Number.isFinite(id) && id > 0)),
   ];
   if (unique.length === 0 || !authToken) return {};
-  if (typeof window === 'undefined') return {};
-  const environment = determineEnvironment(window.location.href);
+  const environment = browserEnvironment();
   if (!environment) return {};
   const rows = await getMatrixUserIdsByPersonIdsAction(
     { personIds: unique, environment },
@@ -50,10 +49,7 @@ export const useMatrixUserIdsByPersonIds = ({
 }: UseMatrixUserIdsByPersonIdsInput) => {
   const { jwt, isLoadingJwt } = useJwt();
 
-  const environment = React.useMemo(() => {
-    if (typeof window === 'undefined') return undefined;
-    return determineEnvironment(window.location.href);
-  }, []);
+  const environment = React.useMemo(() => browserEnvironment(), []);
 
   const uniqueSorted = React.useMemo(() => {
     const raw = personIds ?? [];

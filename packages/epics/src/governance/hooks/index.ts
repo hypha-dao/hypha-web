@@ -8,3 +8,4 @@ export * from './use-space-token-requirements-by-address';
 export * from './constants';
 export * from './use-proposal-notifications';
 export * from './use-localized-proposal-resolver';
+export * from './use-space-on-chain-check';

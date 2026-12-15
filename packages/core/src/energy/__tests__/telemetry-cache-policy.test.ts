@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { isEnergyTelemetryCacheUsable } from '../server/telemetry-cache-policy';
+import {
+  ENERGY_TELEMETRY_HISTORICAL_DAY_TTL_MS,
+  ENERGY_TELEMETRY_RECENT_DAY_TTL_MS,
+  energyTelemetrySwrCacheKey,
+  isEnergyTelemetryCacheUsable,
+  telemetryDayTtlMs,
+} from '../server/telemetry-cache-policy';
 
 /**
  * Lagging `dataTo` must still be cacheable — rejecting it caused every
@@ -33,6 +39,27 @@ describe('isEnergyTelemetryCacheUsable', () => {
         now,
       ),
     ).toBe(true);
+  });
+
+  it('keeps a short TTL for today and yesterday and a long TTL for older days', () => {
+    expect(telemetryDayTtlMs('2026-12-08', now)).toBe(
+      ENERGY_TELEMETRY_RECENT_DAY_TTL_MS,
+    );
+    expect(telemetryDayTtlMs('2026-12-07', now)).toBe(
+      ENERGY_TELEMETRY_RECENT_DAY_TTL_MS,
+    );
+    expect(telemetryDayTtlMs('2026-12-06', now)).toBe(
+      ENERGY_TELEMETRY_HISTORICAL_DAY_TTL_MS,
+    );
+    expect(ENERGY_TELEMETRY_HISTORICAL_DAY_TTL_MS).toBeGreaterThan(
+      ENERGY_TELEMETRY_RECENT_DAY_TTL_MS,
+    );
+  });
+
+  it('builds the shared space/home telemetry cache key', () => {
+    expect(energyTelemetrySwrCacheKey(2, '2m')).toBe(
+      'energy-telemetry:v3:2:2m',
+    );
   });
 
   it('rejects only clearly corrupt timestamps', () => {

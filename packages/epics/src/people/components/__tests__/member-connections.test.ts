@@ -1604,6 +1604,46 @@ describe('message directory search', () => {
     }
   });
 
+  it('searches only people who share a Space when network search is off', async () => {
+    const fetchMock = vi.fn(async (_url: string) => ({
+      ok: true,
+      json: async () => ({ connections: [kate] }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const parsed = await fetchMessageDirectorySearch(
+        'Kate',
+        { headers: {} },
+        { network: false },
+      );
+      expect(parsed).toMatchObject({ failed: false });
+      expect(parsed.people.map((person) => person.id)).toEqual([2]);
+      expect(fetchMock.mock.calls.map((call) => String(call[0]))).toEqual([
+        '/api/v1/people/me/intelligence?q=Kate',
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('reports failure when the shared-space search fails and network search is off', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false, json: async () => ({}) })),
+    );
+    try {
+      await expect(
+        fetchMessageDirectorySearch(
+          'Kate',
+          { headers: {} },
+          { network: false },
+        ),
+      ).resolves.toEqual({ people: [], failed: true });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('reports failure only when every search endpoint fails', async () => {
     vi.stubGlobal(
       'fetch',

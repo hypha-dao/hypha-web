@@ -1,9 +1,9 @@
 export * from './schema';
 
-export { db } from './db';
+export { createDatabase, db } from './db';
 
 export { resetIndexes } from './utils/reset-index';
 
 export { applyMigrations } from './migrate';
 
-export type { Database } from './db';
+export type { AppDatabase, Database } from './db';

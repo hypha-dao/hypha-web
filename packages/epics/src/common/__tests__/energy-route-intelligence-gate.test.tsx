@@ -224,6 +224,11 @@ const TEST_AND_DOCS_ALLOWLIST = [
   'packages/epics/src/people/components/__tests__/member-connections.test.ts',
   'apps/web/src/lib/white-label/__tests__/host-login.test.ts',
   'apps/web/src/lib/white-label/__tests__/host-mode.test.ts',
+  // The host allowlist entry for Messages (a path rule, not a fetch).
+  'apps/web/src/lib/white-label/api-allowlist.ts',
+  'apps/web/src/lib/white-label/__tests__/messages-tab.test.ts',
+  // Asserts which people search a host's Messages list asks for.
+  'apps/web/src/components/white-label/__tests__/messages-people-search.test.tsx',
 ];
 
 function walkSourceFiles(dir: string, acc: string[] = []): string[] {

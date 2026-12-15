@@ -215,7 +215,9 @@ export async function updateSignal(
   }
 
   // After the access checks, so a refused call spends nothing; an unchanged edit still counts.
-  const slot = await rateLimiter.take(signalUpdateRateKey(who.personId));
+  const slot = await rateLimiter.take(
+    signalUpdateRateKey(ctx.channelId, who.personId),
+  );
   if (!slot.ok) {
     return failure('rate_limited', 'Too many signal edits.', {
       retryAfterSeconds: slot.retryAfterSeconds,

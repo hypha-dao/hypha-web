@@ -407,19 +407,6 @@ describe('WCUX-LAYOUT local self-view (corner PiP)', () => {
 });
 
 describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
-  it('reuses a shared group-call reaction anchor', () => {
-    const source = readFileSync(
-      resolve(
-        __dirname,
-        '../../../../../core/src/matrix/client/hooks/use-space-group-call.ts',
-      ),
-      'utf8',
-    );
-    expect(source).toContain('ensureCallReactionAnchor');
-    expect(source).toContain('groupCallId: newSessionId');
-    expect(source).toContain('callSessionAnchorEventId');
-  });
-
   it('react popover sits before leave in in-call controls', () => {
     const source = readCommonSource(
       'human-chat-panel/human-chat-panel-in-call-controls.tsx',

@@ -1,4 +1,5 @@
 import type { CoherenceType } from '../coherence-types';
+import { signalPath } from '../signal-path';
 import {
   spacePaymentTrackerAbi,
   spacePaymentTrackerAddress,
@@ -80,9 +81,7 @@ export function buildAiSignalNavigation(args: {
   const lang = resolveSignalNavigationLang(args.lang);
   const signalSlug = args.signalSlug.trim();
   const signalTitle = args.signalTitle.trim() || signalSlug;
-  const params = new URLSearchParams();
-  params.set('signal', signalSlug);
-  const href = `/${lang}/dho/${args.spaceSlug.trim()}/coherence?${params.toString()}`;
+  const href = signalPath(lang, args.spaceSlug.trim(), signalSlug);
 
   return {
     kind: 'internal',

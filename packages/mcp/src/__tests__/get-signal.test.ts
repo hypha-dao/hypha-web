@@ -87,7 +87,7 @@ describe('hypha_get_signal', () => {
     expect(seen).toEqual({ spaceSlug: 'alpha', signalSlug: 'water-need' });
     const s = r.structuredContent!;
     expect(s.url).toBe(
-      'https://app.example/en/dho/alpha/coherence?signal=water-need',
+      'https://app.example/en/dho/alpha/coherence/signal/water-need',
     );
     expect(s.userText.description).toBe(LONG);
     expect(s.userText.truncated).toEqual([]);

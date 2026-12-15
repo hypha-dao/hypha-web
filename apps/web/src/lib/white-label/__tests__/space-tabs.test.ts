@@ -76,6 +76,7 @@ describe('no client tabs: the Space decides', () => {
       'ecosystem-navigation',
       'compass',
       'wallet',
+      'messages',
       'quests',
     ]);
   });
@@ -89,9 +90,16 @@ describe('no client tabs: the Space decides', () => {
     );
   });
 
-  it('a screen with no white-label page stays out, even when saved', () => {
-    const tabs = spaceAllowedTabs({ order: FULL_ORDER });
-    expect(tabs).not.toContain('messages');
+  it('messages: in the Space position when its order lists it, off by default and when hidden', () => {
+    // The main app hides Messages unless the saved order lists it.
+    expect(spaceAllowedTabs(null)).not.toContain('messages');
+    expect(spaceAllowedTabs({ order: FULL_ORDER })).toContain('messages');
+    const hidden = { order: FULL_ORDER, hidden: ['messages'] };
+    expect(spaceAllowedTabs(hidden)).not.toContain('messages');
+    expect(isTabVisible(spaceTabs(undefined, hidden), 'messages')).toBe(false);
+    // The screen key is the tab id: no alias.
+    expect(tabOfScreen('messages')).toBe('messages');
+    expect(screenOfTab('messages')).toBe('messages');
   });
 
   it('wallet: in the Space position when its order lists it, off by default and when hidden', () => {
@@ -166,6 +174,7 @@ describe('no client tabs: the Space decides', () => {
       'ecosystem-navigation',
       'compass',
       'wallet',
+      'messages',
       'quests',
     ]);
     // Saved first: first in the menu (the main app fills in the screens a

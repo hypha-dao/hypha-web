@@ -17,6 +17,16 @@ describe('telemetry window helpers', () => {
     ).toEqual(['2026-10-29']);
   });
 
+  it('lists about two months of UTC days for the member-home period', () => {
+    const now = new Date('2026-12-11T18:00:00.000Z');
+    const twoMonths = telemetryPeriodDayKeys('2m', now);
+    const twelveMonths = telemetryPeriodDayKeys('12m', now);
+    expect(twoMonths[0]).toBe('2026-10-11');
+    expect(twoMonths.at(-1)).toBe('2026-12-11');
+    expect(twoMonths).toHaveLength(62);
+    expect(twelveMonths).toHaveLength(366);
+  });
+
   it('lists inclusive UTC days for a 7d period', () => {
     const keys = telemetryPeriodDayKeys(
       '7d',

@@ -34,6 +34,18 @@ import type {
   CreatedQuestDraft,
   PostQuestUpdateInput,
   PostedQuestUpdate,
+  ListQuestTasksInput,
+  ListQuestTasksData,
+  GetQuestTaskInput,
+  QuestTaskDetail,
+  CreateQuestTaskInput,
+  CreatedQuestTask,
+  UpdateQuestTaskInput,
+  UpdatedQuestTask,
+  UpdateQuestInput,
+  UpdatedQuest,
+  DeleteQuestInput,
+  DeletedQuest,
 } from '@hypha-platform/core/server';
 
 /**
@@ -43,15 +55,34 @@ import type {
  */
 export type UserCaller = Extract<Caller, { kind: 'user' }>;
 
+/**
+ * A request the edge let through the token check but that cannot act: shown to the model as a tool
+ * error with the edge's plain wording (what the person can do). The channel codes come from the
+ * per-request channel check (#2781 PR 4): user-facing words say "app" and "substrate" (K153).
+ */
 export type Refusal = {
-  code: 'no_profile' | 'rate_limited';
+  code:
+    | 'no_profile'
+    | 'rate_limited'
+    | 'person_required'
+    | 'channel_inactive'
+    | 'grant_missing'
+    | 'grant_inactive'
+    | 'scope_not_allowed'
+    | 'source_unavailable';
   message: string;
   retryAfterSeconds?: number;
 };
 
 export type McpAccess =
-  | { kind: 'caller'; caller: UserCaller }
-  | { kind: 'refused'; refusal: Refusal };
+  /** `channel`: where the caller's local person id means something; for the write log line. */
+  | { kind: 'caller'; caller: UserCaller; channel?: { id: string } }
+  | {
+      kind: 'refused';
+      refusal: Refusal;
+      /** Who was refused, when known, for the write log line (ids only). */
+      audit?: { channelId?: string; personId?: number };
+    };
 
 export type McpFeatures = {
   listSpaces(
@@ -90,6 +121,14 @@ export type McpFeatures = {
     input: GetQuestInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: QuestDetail } | Failure>;
+  listQuestTasks(
+    input: ListQuestTasksInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListQuestTasksData } | Failure>;
+  getQuestTask(
+    input: GetQuestTaskInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: QuestTaskDetail } | Failure>;
   getMyMembership(
     input: { spaceSlug: string },
     caller: UserCaller,
@@ -124,6 +163,22 @@ export type McpFeatures = {
     input: PostQuestUpdateInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: PostedQuestUpdate } | Failure>;
+  createQuestTask(
+    input: CreateQuestTaskInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: CreatedQuestTask } | Failure>;
+  updateQuestTask(
+    input: UpdateQuestTaskInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: UpdatedQuestTask } | Failure>;
+  updateQuest(
+    input: UpdateQuestInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: UpdatedQuest } | Failure>;
+  deleteQuest(
+    input: DeleteQuestInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: DeletedQuest } | Failure>;
 };
 
 /** The allow-listed fields of the one log line per tool call (see `log.ts`). */
@@ -136,13 +191,23 @@ export type ToolCallLog = {
   /** Set on a write tool: the line becomes the audit line `mcp.write`. Ids only. */
   write?: {
     /** Absent when the caller could not be resolved. */
+    channelId?: string;
+    /** The person's id in that channel's database; means nothing without `channelId`. */
     personId?: number;
     spaceId?: number;
     signalId?: number;
     questId?: number;
+    taskId?: number;
     draftId?: number;
     duplicate?: boolean;
-    action?: 'create' | 'update' | 'vote' | 'comment' | 'draft' | 'post';
+    action?:
+      | 'create'
+      | 'update'
+      | 'vote'
+      | 'comment'
+      | 'draft'
+      | 'post'
+      | 'delete';
     vote?: 'up' | 'down' | 'remove';
     fields?: string[];
     changed?: boolean;
@@ -169,6 +234,8 @@ export type McpDeps = {
   personUrl(personSlug: string): string;
   /** Link to a quest page, built from the two slugs and the app base URL, never from content. */
   questUrl(spaceSlug: string, questSlug: string): string;
+  /** Link to a quest task page, built from the three slugs and the app base URL. */
+  questTaskUrl(spaceSlug: string, questSlug: string, taskSlug: string): string;
   /**
    * Link to a quest draft: the app's create-quest form opened on the draft, built from the space
    * slug, the draft id and the app base URL, never from content.

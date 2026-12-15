@@ -12,3 +12,4 @@ export * from './signal-due-date';
 export * from './signal-notification-triggers';
 export * from './signal-ranking';
 export * from './signal-voting';
+export * from './signal-path';

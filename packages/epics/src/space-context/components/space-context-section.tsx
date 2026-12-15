@@ -354,7 +354,9 @@ export function SpaceContextSection({
             spaceSlug={spaceSlug}
             spaceTitle={overview.spaceTitle}
             sectionKey={openSection}
-            canMutate={canMutate}
+            // Membership: the panel applies the edit rule itself, and its
+            // discussion is for members whether or not they may edit here.
+            canMutate={isMember}
             readOnly={readOnly}
             onClose={hideSection}
             onPropose={proposeSections}

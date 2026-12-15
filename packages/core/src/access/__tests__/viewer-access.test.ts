@@ -23,6 +23,9 @@ import {
 } from '../viewer-access';
 import { isLevelSatisfied } from '../visibility-rule';
 
+/** Any channel: the data modules are faked, so the id only has to be present. */
+const TEST_CHANNEL_ID = 'test-channel';
+
 const ADDR = '0xabc0000000000000000000000000000000000001' as const;
 const guest = { kind: 'guest' } as const;
 const user = { kind: 'user', person: { id: 1 }, address: ADDR } as never;
@@ -64,9 +67,12 @@ beforeEach(() => {
 });
 
 const slugs = async (caller: unknown) =>
-  (await filterSpacesForViewer(spaces, { actor: caller as never })).visible.map(
-    (s) => s.slug,
-  );
+  (
+    await filterSpacesForViewer(spaces, {
+      actor: caller as never,
+      channelId: TEST_CHANNEL_ID,
+    })
+  ).visible.map((s) => s.slug);
 
 describe('filterSpacesForViewer (the viewer-aware list)', () => {
   it('guest: level 0 only; hidden spaces do not leak', async () => {
@@ -146,7 +152,7 @@ describe('filterSpacesForViewer (the viewer-aware list)', () => {
   it('a space with no on-chain id is not listed', async () => {
     const r = await filterSpacesForViewer(
       [...spaces, { id: 99, slug: 'off', web3SpaceId: null }],
-      { actor: guest },
+      { actor: guest, channelId: TEST_CHANNEL_ID },
     );
     expect(r.visible.map((s) => s.slug)).not.toContain('off');
   });
@@ -182,7 +188,11 @@ describe('cost and cache (chain facts)', () => {
 
 describe('relationsForSpaces', () => {
   it('guest: no relation and no chain reads', async () => {
-    const r = await relationsForSpaces({ actor: guest }, [3], () => 2);
+    const r = await relationsForSpaces(
+      { actor: guest, channelId: TEST_CHANNEL_ID },
+      [3],
+      () => 2,
+    );
     expect(r.get(3)).toMatchObject({ signedIn: false, direct: false });
     expect(chain.readMemberSpaceIds).not.toHaveBeenCalled();
   });

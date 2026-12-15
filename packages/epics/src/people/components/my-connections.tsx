@@ -196,6 +196,10 @@ import { GroupFaces } from './group-faces';
 import { MemberHomeMark } from './member-home-mark';
 import { PersonAvatar } from './person-avatar';
 import { createBoundRoomLookup } from './bound-room-lookup';
+import {
+  resolveChatPanelCapabilities,
+  type ChatPanelCapabilities,
+} from '../../common/chat-panel-inputs';
 
 /** Matches the first page returned for the home. Each click asks for one more. */
 const CONNECTIONS_PAGE = 12;
@@ -1797,6 +1801,15 @@ function signalMembershipHint(
   return { onSignalTeam, mentioned };
 }
 
+/** Channels that belong to one item; their thread links back to it. */
+const ITEM_THREAD_KINDS: ReadonlySet<string> = new Set([
+  'signal',
+  'quest',
+  'proposal',
+  'pipeline',
+  'context',
+]);
+
 /** Joined space, signal, ecosystem, and network rooms. Direct chats stay out. */
 function joinedChannelSnapshots(client: MatrixClient): JoinedChannelSnapshot[] {
   const selfId = client.getUserId();
@@ -1923,6 +1936,7 @@ export function MyConnections({
   section = 'messages',
   spaceSlug,
   embedded = false,
+  capabilities,
 }: {
   /** Messages is the conversation list. Suggestions and Archived are their own screens. */
   section?: 'messages' | 'suggestions' | 'archived';
@@ -1933,7 +1947,11 @@ export function MyConnections({
    * filter tabs), scrolling inside the panel instead of the page `lg` layout.
    */
   embedded?: boolean;
+  /** Features this list may leave out (the scope choice, new conversations and search). */
+  capabilities?: Partial<ChatPanelCapabilities>;
 }) {
+  const { everywhereScope, newConversation, networkPeopleSearch } =
+    resolveChatPanelCapabilities(capabilities);
   const t = useTranslations('Connections');
   const tChat = useTranslations('MemberHome');
   const tCommon = useTranslations('Common');
@@ -2117,7 +2135,9 @@ export function MyConnections({
   // Phone, and Focus on iPad and web: the space screen and the side panel
   // share one scope. Expanded and Complete on a wide screen stay on this space.
   const scopeApplies =
-    inboxLayoutReady && (!isLargeInbox || layoutMode === 'focus');
+    everywhereScope &&
+    inboxLayoutReady &&
+    (!isLargeInbox || layoutMode === 'focus');
   const listSpaceSlug = messagesListSpaceSlug({
     spaceSlug,
     scope: messagesScope,
@@ -2142,6 +2162,8 @@ export function MyConnections({
     ConnectionPerson[] | null
   >(null);
   const [searching, setSearching] = useState(false);
+  /** The people search itself failed, which is not the same as no match. */
+  const [searchFailed, setSearchFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const [directoryComplete, setDirectoryComplete] = useState(false);
@@ -2414,6 +2436,7 @@ export function MyConnections({
 
   useEffect(() => {
     const term = query.trim();
+    setSearchFailed(false);
     if (!term || !jwt) {
       setSearchDirectory(null);
       setSearching(false);
@@ -2424,11 +2447,18 @@ export function MyConnections({
       setSearching(true);
       void (async () => {
         try {
-          const result = await fetchMessageDirectorySearch(term, {
-            headers: { Authorization: `Bearer ${jwt}` },
-            signal: controller.signal,
-          });
-          if (!controller.signal.aborted) setSearchDirectory(result.people);
+          const result = await fetchMessageDirectorySearch(
+            term,
+            {
+              headers: { Authorization: `Bearer ${jwt}` },
+              signal: controller.signal,
+            },
+            { network: networkPeopleSearch },
+          );
+          if (!controller.signal.aborted) {
+            setSearchDirectory(result.people);
+            setSearchFailed(result.failed);
+          }
         } catch (error) {
           if (error instanceof DOMException && error.name === 'AbortError') {
             return;
@@ -2442,7 +2472,7 @@ export function MyConnections({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [jwt, query]);
+  }, [jwt, networkPeopleSearch, query]);
 
   useEffect(() => {
     if (!wantsFullDirectory || !jwt || fullDirectoryRequested.current) {
@@ -3503,6 +3533,10 @@ export function MyConnections({
         {
           public: row.inbox.kind === 'space-public',
           channel: row.inbox.kind,
+          // Room chats get no link on the panel logo; items do.
+          itemHref: ITEM_THREAD_KINDS.has(row.inbox.kind)
+            ? inboxContextHref(locale, row.inbox)
+            : null,
           contextSectionKey:
             row.inbox.kind === 'context' &&
             row.inbox.contextSectionKey &&
@@ -3690,9 +3724,15 @@ export function MyConnections({
           {searching && needle ? (
             <p className="text-2 text-muted-foreground">{t('loading')}</p>
           ) : suggestionCards.length === 0 ? (
-            <p className="text-2 text-muted-foreground">
-              {needle ? t('noMembersMatchSearch') : t('suggestionsEmpty')}
-            </p>
+            searchFailed && needle ? (
+              <p className="text-2 text-error-11" role="alert">
+                {t('peopleSearchFailed')}
+              </p>
+            ) : (
+              <p className="text-2 text-muted-foreground">
+                {needle ? t('noMembersMatchSearch') : t('suggestionsEmpty')}
+              </p>
+            )
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {suggestionCards.map((card) => (
@@ -3844,60 +3884,62 @@ export function MyConnections({
                     }}
                   />
                 ) : null}
-                <div className="relative flex items-center gap-2">
-                  <label className="relative min-w-0 flex-1 max-sm:hidden">
-                    <span className="sr-only">{t('search')}</span>
-                    <Search
-                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-9"
-                      strokeWidth={1.5}
-                      aria-hidden
-                    />
-                    <input
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape') return;
-                        event.stopPropagation();
-                      }}
-                      placeholder={t('search')}
-                      className="h-10 w-full rounded-none border border-border bg-background pr-3 pl-10 text-2 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-0"
-                    />
-                  </label>
-                  <ExpandableToolbarSearch
-                    mobileOnly
-                    value={query}
-                    onChange={setQuery}
-                    placeholder={t('search')}
-                    ariaLabel={t('search')}
-                  />
-                  {section === 'archived' ? null : picking ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      colorVariant="neutral"
-                      className="shrink-0"
-                      onClick={exitPicking}
-                    >
-                      {t('cancelPick')}
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      colorVariant="neutral"
-                      className="shrink-0 gap-1.5 max-lg:tracking-[0.06em] max-lg:uppercase"
-                      disabled={!isMatrixAvailable || people.length < 2}
-                      onClick={() => setPicking(true)}
-                    >
-                      <Users
-                        className="size-3.5"
+                {newConversation ? (
+                  <div className="relative flex items-center gap-2">
+                    <label className="relative min-w-0 flex-1 max-sm:hidden">
+                      <span className="sr-only">{t('search')}</span>
+                      <Search
+                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-9"
                         strokeWidth={1.5}
                         aria-hidden
                       />
-                      {t('groupCall')}
-                    </Button>
-                  )}
-                </div>
+                      <input
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape') return;
+                          event.stopPropagation();
+                        }}
+                        placeholder={t('search')}
+                        className="h-10 w-full rounded-none border border-border bg-background pr-3 pl-10 text-2 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-0"
+                      />
+                    </label>
+                    <ExpandableToolbarSearch
+                      mobileOnly
+                      value={query}
+                      onChange={setQuery}
+                      placeholder={t('search')}
+                      ariaLabel={t('search')}
+                    />
+                    {section === 'archived' ? null : picking ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        colorVariant="neutral"
+                        className="shrink-0"
+                        onClick={exitPicking}
+                      >
+                        {t('cancelPick')}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        colorVariant="neutral"
+                        className="shrink-0 gap-1.5 max-lg:tracking-[0.06em] max-lg:uppercase"
+                        disabled={!isMatrixAvailable || people.length < 2}
+                        onClick={() => setPicking(true)}
+                      >
+                        <Users
+                          className="size-3.5"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
+                        {t('groupCall')}
+                      </Button>
+                    )}
+                  </div>
+                ) : null}
 
                 {picking && selectedPeople.length > 0 ? (
                   <div
@@ -4048,6 +4090,7 @@ export function MyConnections({
                 isMatrixAvailable &&
                 shownRows.length === 0 &&
                 !searching &&
+                !(searchFailed && needle) &&
                 // Direct/Messages empty is Matrix-driven. Suggestions wait for
                 // intelligence so "reach out" does not flash empty then fill.
                 (section === 'messages' || home != null) ? (
@@ -4064,6 +4107,14 @@ export function MyConnections({
                           : mobileTab !== 'direct')
                       ? t('inbox.empty')
                       : t('empty')}
+                  </p>
+                ) : null}
+
+                {/* Said whether or not some of the visitor's own
+                    conversations match: people are missing either way. */}
+                {section !== 'archived' && searchFailed && needle ? (
+                  <p className="text-2 text-error-11" role="alert">
+                    {t('peopleSearchFailed')}
                   </p>
                 ) : null}
 

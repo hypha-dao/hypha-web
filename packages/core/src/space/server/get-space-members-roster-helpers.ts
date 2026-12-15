@@ -187,6 +187,51 @@ export function retainEnergySharingMembers(
   });
 }
 
+/**
+ * Delegate wallets that are not already on the member address list.
+ * Used so HTTP rosters can include space delegates without duplicating members.
+ */
+export function extraDelegateAddresses(
+  memberAddresses: readonly string[],
+  delegateAddresses: readonly string[],
+): string[] {
+  const members = new Set(
+    memberAddresses.map((address) => normalizeMemberAddress(address)),
+  );
+  const extra: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of delegateAddresses) {
+    const key = normalizeMemberAddress(raw);
+    if (!key || members.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    extra.push(key);
+  }
+  return extra;
+}
+
+export function appendPersonEntries(
+  entries: readonly SpaceMemberRosterEntry[],
+  people: readonly RosterPerson[],
+): SpaceMemberRosterEntry[] {
+  const seenIds = new Set<number>();
+  for (const entry of entries) {
+    if (entry.member_kind === 'person') seenIds.add(entry.person.id);
+  }
+  const extra: SpaceMemberRosterEntry[] = [];
+  for (const person of people) {
+    if (person.id <= 0 || seenIds.has(person.id)) continue;
+    seenIds.add(person.id);
+    extra.push({
+      member_kind: 'person',
+      membership: null,
+      join_source: 'unknown',
+      joined_at: null,
+      person: personToPublic(person),
+    });
+  }
+  return extra.length === 0 ? [...entries] : [...entries, ...extra];
+}
+
 export function applySearchFilter(
   entries: SpaceMemberRosterEntry[],
   searchTerm: string | undefined,

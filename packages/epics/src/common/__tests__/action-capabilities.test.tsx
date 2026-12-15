@@ -7,6 +7,7 @@ import {
   ActionGate,
   resolveActionStatus,
   useAiAskEnabled,
+  useMemberCallsEnabled,
   useQuestEditEnabled,
   type ActionCapabilitiesValue,
   type ActionKind,
@@ -241,5 +242,30 @@ describe('quest editing and the Space assistant', () => {
         'edit:false',
       );
     }
+  });
+});
+
+describe('member card calls', () => {
+  const calls = (provider?: ActionCapabilitiesValue) => {
+    function Probe() {
+      return <p>calls:{String(useMemberCallsEnabled())}</p>;
+    }
+    return renderToStaticMarkup(
+      provider ? (
+        <ActionCapabilitiesProvider value={provider}>
+          <Probe />
+        </ActionCapabilitiesProvider>
+      ) : (
+        <Probe />
+      ),
+    ).replace(/<!-- -->/g, '');
+  };
+
+  it('on in the main app (no provider), off in any white-label tree', () => {
+    expect(calls()).toContain('calls:true');
+    expect(calls(value())).toContain('calls:false');
+    expect(calls(value({ voteLive: true, pipelineData: true }))).toContain(
+      'calls:false',
+    );
   });
 });

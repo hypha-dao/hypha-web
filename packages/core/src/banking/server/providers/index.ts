@@ -1,6 +1,6 @@
 export type {
   BankKycProvider,
-  CreateKycLinkInput,
-  CreateKycLinkResult,
+  CreateCustomerInput,
+  CreateCustomerResult,
 } from './types';
 export { getBankKycProvider } from './registry';

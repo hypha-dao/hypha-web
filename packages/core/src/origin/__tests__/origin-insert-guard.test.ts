@@ -19,6 +19,8 @@ const ALLOWED = new Set([
   // Test fixtures that seed rows with an explicit origin.
   'packages/core/src/features/__tests__/list-signals.db.integration.test.ts',
   'packages/core/src/features/__tests__/list-quests.db.integration.test.ts',
+  'packages/core/src/features/__tests__/channel-person.db.integration.test.ts',
+  'packages/core/src/features/__tests__/signal-ids.db.integration.test.ts',
 ]);
 
 const TYPESCRIPT_INSERT =

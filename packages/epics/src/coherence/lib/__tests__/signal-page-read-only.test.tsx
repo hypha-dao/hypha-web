@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SignalPage } from '../../components/signal-page';
@@ -7,6 +7,7 @@ import { ActionCapabilitiesProvider } from '../../../common/action-capabilities'
 
 const h = vi.hoisted(() => ({
   acknowledge: vi.fn(() => Promise.resolve()),
+  openCoherenceChat: vi.fn(),
   signal: {
     id: 1,
     slug: 'sig',
@@ -23,6 +24,8 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@hypha-platform/core/client', () => ({
+  signalPath: (lang: string, space: string, slug: string) =>
+    `/${lang}/dho/${space}/coherence/signal/${slug}`,
   signalListUpvoteSummaryState: () => 'ready',
   useCoherenceMutationsWeb2Rsc: () => ({
     acknowledgeCoherenceAssignment: h.acknowledge,
@@ -66,6 +69,7 @@ vi.mock('../../hooks/use-can-update-signal-tasks', () => ({
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('next/link', () => ({
   default: ({
@@ -121,7 +125,7 @@ vi.mock('@hypha-platform/ui', () => ({
 }));
 vi.mock('../../../common/human-chat-panel-context', () => ({
   useHumanChatPanel: () => ({
-    openCoherenceChat: vi.fn(),
+    openCoherenceChat: h.openCoherenceChat,
     closeCoherenceChat: vi.fn(),
     closeHumanChatPanel: vi.fn(),
   }),
@@ -178,6 +182,7 @@ vi.mock(
 afterEach(() => {
   cleanup();
   h.acknowledge.mockClear();
+  h.openCoherenceChat.mockClear();
 });
 
 const props = { lang: 'en' as never, spaceSlug: 'space', signalSlug: 'sig' };
@@ -231,5 +236,31 @@ describe('SignalPage readOnly', () => {
   it('readOnly on a host that cannot vote: no upvote', () => {
     const { queryByTestId } = render(withCapability(false));
     expect(queryByTestId('upvote')).toBeNull();
+  });
+
+  it('readOnly without chat: no Open discussion, the room is never opened', () => {
+    const { queryByTestId } = render(<SignalPage {...props} readOnly />);
+    expect(queryByTestId('signal-open-discussion')).toBeNull();
+    expect(h.openCoherenceChat).not.toHaveBeenCalled();
+  });
+
+  it('readOnly on a host with chat: the discussion opens, the rest stays read-only', () => {
+    const { getByTestId, queryByTestId } = render(
+      <SignalPage {...props} readOnly humanChatEnabled />,
+    );
+    // Opened on arrival, as on the main app.
+    expect(h.openCoherenceChat).toHaveBeenCalledTimes(1);
+    fireEvent.click(getByTestId('signal-open-discussion'));
+    expect(h.openCoherenceChat).toHaveBeenCalledTimes(2);
+    expect(h.openCoherenceChat).toHaveBeenLastCalledWith(
+      null,
+      'A signal',
+      'sig',
+      expect.anything(),
+      'space',
+      { itemHref: '/en/dho/space/coherence/signal/sig' },
+    );
+    expect(queryByTestId('creator-actions')).toBeNull();
+    expect(h.acknowledge).not.toHaveBeenCalled();
   });
 });

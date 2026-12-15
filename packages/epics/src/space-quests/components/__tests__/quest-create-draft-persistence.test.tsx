@@ -153,6 +153,7 @@ vi.mock('../../../common/human-chat-panel-context', () => ({
     openHumanChatPanel: harness.openHumanChatPanel,
     closeHumanChatPanel: vi.fn(),
     closeCoherenceChat: vi.fn(),
+    openCoherenceChat: vi.fn(),
     requestQuestChat: vi.fn(),
     dismissQuestChat: vi.fn(),
     setSpaceQuestDraft: harness.setSpaceQuestDraft,
@@ -195,6 +196,12 @@ vi.mock('../../hooks/use-space-quests', () => ({
   getQuestDraftRequest: harness.getQuestDraftRequest,
   saveQuestDraftRequest: harness.saveQuestDraftRequest,
   deleteQuestDraftRequest: harness.deleteQuestDraftRequest,
+  SpaceQuestRequestError: class SpaceQuestRequestError extends Error {
+    status = 0;
+    code = null;
+    path = null;
+    draft = null;
+  },
 }));
 
 function emptyDraft(overrides: Record<string, unknown> = {}) {
@@ -244,6 +251,8 @@ function seedSession(draftId: number | null = 4) {
       pending: null,
       checkpoint: null,
       draftId,
+      updatedAt: draftId ? '2026-11-09T20:02:00.000Z' : null,
+      authorPersonId: 7,
     }),
   );
 }
@@ -297,9 +306,19 @@ beforeEach(() => {
       id: id ?? 4,
       name: 'Quest test',
       updatedAt: '2026-11-09T20:02:00.000Z',
+      authorPersonId: 7,
       payload: {},
     }),
   );
+  harness.getQuestDraftRequest.mockResolvedValue({
+    id: 4,
+    name: 'Quest test',
+    updatedAt: '2026-11-09T20:02:00.000Z',
+    authorPersonId: 7,
+    authorName: 'Vlad Hramtsov',
+    chatRoomId: null,
+    payload: {},
+  });
 });
 
 afterEach(() => {
@@ -367,6 +386,85 @@ describe('quest create draft persistence', () => {
       window.sessionStorage.getItem(questCreateSessionKey(SPACE)),
     ).toBeNull();
     expect(harness.deleteQuestDraftRequest).not.toHaveBeenCalled();
+  });
+
+  it('stores the version returned by the unmount save', async () => {
+    seedSession(4);
+    harness.saveQuestDraftRequest.mockImplementation(
+      async ({ id }: { id?: number | null }) => ({
+        id: id ?? 4,
+        name: 'Quest test',
+        updatedAt: '2026-11-15T12:00:01.000Z',
+        authorPersonId: 7,
+        payload: {},
+      }),
+    );
+    const view = render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+
+    view.unmount();
+
+    await waitFor(() => {
+      expect(harness.saveQuestDraftRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          spaceSlug: SPACE,
+          id: 4,
+          keepalive: true,
+        }),
+      );
+    });
+    const stored = JSON.parse(
+      window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
+    );
+    expect(stored.draftId).toBe(4);
+    expect(stored.updatedAt).toBe('2026-11-15T12:00:01.000Z');
+  });
+
+  it('uses the pending save version on unmount instead of the stale token', async () => {
+    seedSession(4);
+    const saves: Array<{
+      expectedUpdatedAt?: string | null;
+      keepalive?: boolean;
+    }> = [];
+    const resolvers: Array<(value: unknown) => void> = [];
+    harness.saveQuestDraftRequest.mockImplementation(
+      (args: { expectedUpdatedAt?: string | null; keepalive?: boolean }) =>
+        new Promise((resolve) => {
+          saves.push(args);
+          resolvers.push(resolve);
+        }),
+    );
+    const view = render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+
+    await waitFor(
+      () => {
+        expect(resolvers.length).toBeGreaterThan(0);
+      },
+      { timeout: 4000 },
+    );
+    expect(saves[0]?.keepalive).not.toBe(true);
+    expect(saves[0]?.expectedUpdatedAt).toBe('2026-11-09T20:02:00.000Z');
+
+    view.unmount();
+
+    resolvers[0]?.({
+      id: 4,
+      name: 'Quest test',
+      updatedAt: '2026-11-15T12:00:01.000Z',
+      authorPersonId: 7,
+      payload: {},
+    });
+
+    await waitFor(() => {
+      expect(saves.some((save) => save.keepalive === true)).toBe(true);
+    });
+    const cleanup = saves.find((save) => save.keepalive === true);
+    expect(cleanup?.expectedUpdatedAt).toBe('2026-11-15T12:00:01.000Z');
   });
 
   it('asks to keep or discard on cancel', async () => {
@@ -472,6 +570,7 @@ describe('quest create draft persistence', () => {
         pending: { step: 'goal', patch: { goal: pendingGoal } },
         checkpoint: null,
         draftId: 4,
+        updatedAt: '2026-11-09T20:02:00.000Z',
       }),
     );
     const fetchMock = vi.fn().mockResolvedValue({
@@ -641,6 +740,7 @@ describe('quest create draft persistence', () => {
         pending: { step: 'goal', patch: { goal: pendingGoal } },
         checkpoint: null,
         draftId: 4,
+        updatedAt: '2026-11-09T20:02:00.000Z',
       }),
     );
     const fetchMock = vi.fn().mockResolvedValue({
@@ -794,13 +894,16 @@ describe('quest create draft persistence', () => {
 
     await waitFor(
       () => {
-        expect(harness.saveQuestDraftRequest).toHaveBeenCalled();
+        const payload = harness.saveQuestDraftRequest.mock.calls
+          .map((call) => call[0]?.payload)
+          .find((saved) => saved?.draft?.name === 'Sandbox quest');
+        expect(payload?.draft?.name).toBe('Sandbox quest');
       },
       { timeout: 4000 },
     );
-    const payload =
-      harness.saveQuestDraftRequest.mock.calls.at(-1)?.[0]?.payload;
-    expect(payload?.draft?.name).toBe('Sandbox quest');
+    const payload = harness.saveQuestDraftRequest.mock.calls
+      .map((call) => call[0]?.payload)
+      .find((saved) => saved?.draft?.name === 'Sandbox quest');
 
     view.unmount();
     window.sessionStorage.clear();

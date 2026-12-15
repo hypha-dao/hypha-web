@@ -87,10 +87,10 @@ describe('signal sort defaults', () => {
     expect(SIGNAL_SORTS).toEqual(['new', 'top-voters', 'top-power']);
   });
 
-  it('defaults to newest first', () => {
-    expect(DEFAULT_SIGNAL_SORT).toBe('new');
-    expect(parseSignalSort(null)).toBe('new');
-    expect(parseSignalSort('bogus')).toBe('new');
+  it('defaults to top by voting power', () => {
+    expect(DEFAULT_SIGNAL_SORT).toBe('top-power');
+    expect(parseSignalSort(null)).toBe('top-power');
+    expect(parseSignalSort('bogus')).toBe('top-power');
   });
 
   it('keeps every explicit sort', () => {
@@ -111,7 +111,10 @@ describe('signal sort defaults', () => {
     expect(parseSignalTimeFrame('bogus')).toBe('week');
     expect(parseSignalTimeFrame('now')).toBe('week');
     expect(parseSignalTimeFrame('year')).toBe('year');
+    expect(parseSignalTimeFrame('7d')).toBe('week');
     expect(parseSignalTimeFrame('30d')).toBe('month');
+    expect(parseSignalTimeFrame('constructor')).toBe('week');
+    expect(parseSignalTimeFrame('__proto__')).toBe('week');
   });
 });
 

@@ -252,7 +252,10 @@ export async function createCoherenceAction(
   // The room is linked by server code only, so one sent with the new signal is dropped.
   const { roomId: _roomId, ...fields } = data;
   // The origin comes from this entry point, never from `data` (which the browser supplies);
-  // createCoherence also ignores any key it does not list, so `data` cannot set one.
+  // createCoherence also ignores any key it does not list, so `data` cannot set one. The slug
+  // is always chosen by the server: one sent by the browser is dropped.
+  const fields: CreateCoherenceInput = { ...data };
+  delete fields.slug;
   const newSignal = await createCoherence(
     {
       ...fields,

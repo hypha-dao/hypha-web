@@ -151,7 +151,7 @@ export function SignalFeedRow({
         the row past the text.
       */}
       <div className="flex min-w-0 items-start gap-2.5 md:gap-3.5">
-        <div className="relative z-10 w-10 shrink-0 pt-0.5">
+        <div className="relative z-10 w-16 shrink-0 pt-0.5">
           <ActionGate kind="upvote" fullAppPath="" label={null}>
             <SignalUpvoteButton
               slug={signal.slug}

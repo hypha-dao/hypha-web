@@ -135,9 +135,11 @@ export function makeDeps(
     proposalUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/agreements/proposal/${slug}`,
     signalUrl: (space, slug) =>
-      `https://app.example/en/dho/${space}/coherence?signal=${slug}`,
+      `https://app.example/en/dho/${space}/coherence/signal/${slug}`,
     questUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/quests/${slug}`,
+    questTaskUrl: (space, quest, task) =>
+      `https://app.example/en/dho/${space}/quests/${quest}/tasks/${task}`,
     questDraftUrl: (space, id) =>
       `https://app.example/en/dho/${space}/quests/new?draft=${id}`,
     personUrl: (slug) => `https://app.example/en/profile/${slug}`,

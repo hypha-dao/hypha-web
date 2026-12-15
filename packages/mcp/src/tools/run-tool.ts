@@ -44,11 +44,20 @@ export type WriteAudit = {
   signalId?: number;
   /** The quest an update was posted on (#2610 batch 4b). */
   questId?: number;
+  /** The quest task a write created or changed. */
+  taskId?: number;
   /** The quest draft written (#2610 batch 4b). */
   draftId?: number;
   duplicate?: boolean;
   /** Which write: a fixed word. */
-  action?: 'create' | 'update' | 'vote' | 'comment' | 'draft' | 'post';
+  action?:
+    | 'create'
+    | 'update'
+    | 'vote'
+    | 'comment'
+    | 'draft'
+    | 'post'
+    | 'delete';
   /** The vote asked for (fixed words). */
   vote?: 'up' | 'down' | 'remove';
   /** Names of the fields an update changed (fixed names, never their values). */
@@ -103,7 +112,13 @@ export async function runTool(
   const now = deps.now ?? Date.now;
   const started = now();
   const personId =
-    deps.access.kind === 'caller' ? deps.access.caller.person.id : undefined;
+    deps.access.kind === 'caller'
+      ? deps.access.caller.person.id
+      : deps.access.audit?.personId;
+  const channelId =
+    deps.access.kind === 'caller'
+      ? deps.access.channel?.id
+      : deps.access.audit?.channelId;
   const finish = (outcome: string, itemCount?: number, audit?: WriteAudit) =>
     deps.log({
       tool,
@@ -115,6 +130,7 @@ export async function runTool(
       ...(options.write
         ? {
             write: {
+              ...(channelId !== undefined ? { channelId } : {}),
               ...(personId !== undefined ? { personId } : {}),
               ...(audit ?? {}),
             },

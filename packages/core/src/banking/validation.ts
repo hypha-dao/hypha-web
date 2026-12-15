@@ -1,4 +1,4 @@
-import { BANK_KYC_LINK_PURPOSES } from './types';
+import { BANK_KYC_LINK_PURPOSES, BANK_VERIFICATION_LINK_KINDS } from './types';
 import { z } from 'zod';
 
 function isValidIban(raw: string): boolean {
@@ -80,6 +80,14 @@ export const schemaRequestEndorsementKyc = z
   .object({
     endorsement: z.string().trim().min(1),
     purpose: z.enum(BANK_KYC_LINK_PURPOSES).optional(),
+    lang: z.string().trim().max(10).optional(),
+  })
+  .strict();
+
+export const schemaRequestVerificationLink = z
+  .object({
+    kind: z.enum(BANK_VERIFICATION_LINK_KINDS),
+    lang: z.string().trim().max(10).optional(),
   })
   .strict();
 

@@ -91,6 +91,8 @@ export type OpenCoherenceChatOptions = {
   channel?: CoherenceOpenedChannel | null;
   /** Context section whose room this is, so its section agent answers. */
   contextSectionKey?: SpaceContextSectionKey | null;
+  /** Page of the item this thread belongs to, for the link on the panel logo. */
+  itemHref?: string | null;
 };
 
 /** Space Context section shown in the right panel in place of a chat. */
@@ -175,6 +177,8 @@ export type HumanChatPanelContextValue = {
   coherenceChannel: CoherenceOpenedChannel | null;
   /** Set with `coherenceChannel: 'context'` for a Context section room. */
   coherenceContextSectionKey: SpaceContextSectionKey | null;
+  /** Page of the opened item (see `OpenCoherenceChatOptions.itemHref`). */
+  coherenceItemHref: string | null;
   /**
    * Bumps on every `openCoherenceChat` call so a reselection after a failed
    * join restarts the room open without remounting the panel.
@@ -229,6 +233,7 @@ const HumanChatPanelContext = createContext<HumanChatPanelContextValue>({
   coherencePeerPerson: null,
   coherenceChannel: null,
   coherenceContextSectionKey: null,
+  coherenceItemHref: null,
   coherenceOpenNonce: 0,
   openCoherenceChat: () => {},
   closeCoherenceChat: () => {},
@@ -277,6 +282,9 @@ export function HumanChatPanelProvider({
     useState<CoherenceOpenedChannel | null>(null);
   const [coherenceContextSectionKey, setCoherenceContextSectionKey] =
     useState<SpaceContextSectionKey | null>(null);
+  const [coherenceItemHref, setCoherenceItemHref] = useState<string | null>(
+    null,
+  );
   const [coherenceOpenNonce, setCoherenceOpenNonce] = useState(0);
   const [unreadMentionCount, setUnreadMentionCountState] = useState(0);
   const [focusedSpaceChat, setFocusedSpaceChatState] =
@@ -366,6 +374,9 @@ export function HumanChatPanelProvider({
           ? options.contextSectionKey ?? null
           : null,
       );
+      // Every open names its own item link or has none (a DM, a group, a
+      // room). A re-open that only fills in the room id passes it again.
+      setCoherenceItemHref(options?.itemHref?.trim() || null);
       const peerSlug = options?.peerPerson?.slug?.trim() ?? '';
       const peerAddress = options?.peerPerson?.address?.trim() || null;
       const peerId =
@@ -402,6 +413,7 @@ export function HumanChatPanelProvider({
     setCoherencePeerPerson(null);
     setCoherenceChannel(null);
     setCoherenceContextSectionKey(null);
+    setCoherenceItemHref(null);
   }, []);
 
   const openHumanChatPanel = useCallback(
@@ -461,6 +473,7 @@ export function HumanChatPanelProvider({
         coherencePeerPerson,
         coherenceChannel,
         coherenceContextSectionKey,
+        coherenceItemHref,
         coherenceOpenNonce,
         openCoherenceChat,
         closeCoherenceChat,

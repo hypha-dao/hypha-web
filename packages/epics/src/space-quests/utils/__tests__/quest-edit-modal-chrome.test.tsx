@@ -2,6 +2,10 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+}));
+
 vi.mock('@hypha-platform/ui', async () => {
   const actual = await vi.importActual<typeof import('@hypha-platform/ui')>(
     '@hypha-platform/ui',

@@ -188,7 +188,7 @@ ingested signal fully editable by space members in the UI.
   "id": 501,
   "slug": "coh-1a2b3c4d",
   "spaceSlug": "acme-dao",
-  "url": "https://<hypha-host>/en/dho/acme-dao/coherence?signal=coh-1a2b3c4d",
+  "url": "https://<hypha-host>/en/dho/acme-dao/coherence/signal/coh-1a2b3c4d",
   "signal": { "...": "the full signal record" }
 }
 ```

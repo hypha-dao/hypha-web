@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { v4 as uuidv4 } from 'uuid';
+import { newSignalSlug } from '../signal-id';
 import { coherences, spaces } from '@hypha-platform/storage-postgres';
 
 import type { DbConfig } from '../../server';
@@ -182,7 +182,7 @@ export async function createSignalUnlessDuplicate(
       .values({
         creatorId: signal.creatorId,
         spaceId: signal.spaceId,
-        slug: `coh-${uuidv4().slice(0, 8)}`,
+        slug: newSignalSlug(),
         type: signal.type,
         title: signal.title,
         description: signal.description,

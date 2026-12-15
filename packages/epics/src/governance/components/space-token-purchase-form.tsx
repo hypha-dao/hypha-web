@@ -23,6 +23,7 @@ import {
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useConfig } from 'wagmi';
+import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
 
 const STP_RESUBMIT_SEGMENT = 'space-token-purchase';
 
@@ -50,6 +51,7 @@ export const SpaceTokenPurchaseForm = ({
   plugin,
 }: SpaceTokenPurchaseFormProps) => {
   const router = useRouter();
+  const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person } = useMe();
@@ -107,6 +109,7 @@ export const SpaceTokenPurchaseForm = ({
   }, [form, tAgreementFlow]);
 
   const handleCreate = async (data: FormValues) => {
+    if (!ensureSpaceOnChain(web3SpaceId)) return;
     setFormError(null);
     try {
       await createSpaceTokenPurchase({
@@ -179,6 +182,7 @@ export const SpaceTokenPurchaseForm = ({
                 {formError}
               </div>
             )}
+            {spaceOnChainError}
             <div className="flex justify-end w-full">
               <Button type="submit">{tAgreementFlow('buttons.publish')}</Button>
             </div>

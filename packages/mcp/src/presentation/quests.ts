@@ -3,6 +3,7 @@ import type { QuestDetail, QuestItem } from '@hypha-platform/core/server';
 import { TOOLS } from '../descriptions';
 import { sanitiseUserText } from '../sanitiser';
 import { originSchema, presentOrigin } from './origin';
+import { presentQuestTaskSummary, questTaskSummarySchema } from './quest-tasks';
 import { userText } from './user-text';
 
 export const QUEST_STATUSES = [
@@ -194,6 +195,13 @@ export const questDetailSchema = questItemSchema.extend({
       total: z.number(),
     })
     .describe(G.updates),
+  tasks: z
+    .object({
+      items: z.array(questTaskSummarySchema),
+      showing: z.number(),
+      total: z.number(),
+    })
+    .describe(G.tasks),
   asOf: z.string(),
 });
 export type QuestDetailPresented = z.infer<typeof questDetailSchema>;
@@ -387,5 +395,10 @@ export function presentQuestDetail(
       total: item.updates.total,
     },
     asOf: item.asOf,
+    tasks: {
+      items: item.tasks.items.map(presentQuestTaskSummary),
+      showing: Math.min(item.tasks.items.length, 20),
+      total: item.tasks.total,
+    },
   };
 }

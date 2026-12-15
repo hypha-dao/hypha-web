@@ -3,6 +3,7 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
 import {
   ArrowLeft,
+  ArrowUpRight,
   Circle,
   Globe,
   Globe2,
@@ -21,8 +22,22 @@ import {
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { OptimizedAvatarImage } from '../optimized-avatar-image';
+import {
+  signalPageSlugFromPath,
+  skipNextSignalArrivalOpen,
+} from '../signal-page-slug';
+import {
+  chatLocationSignalSlug,
+  useOptionalChatPanelInputs,
+} from '../chat-panel-inputs';
+
+function isSamePage(currentSignalSlug: string | null, href: string): boolean {
+  const slug = signalPageSlugFromPath(href.split(/[?#]/)[0]);
+  return !!slug && currentSignalSlug === slug;
+}
 
 type RoomChoiceIcon = ComponentType<{
   className?: string;
@@ -94,6 +109,12 @@ type HumanChatPanelHeaderProps = {
   /** Sits before the title — e.g. peer avatar on a direct chat. */
   titleStart?: ReactNode;
   /**
+   * Makes `titleStart` a link to the item the thread belongs to (signal,
+   * quest, proposal, deal, Compass section), with the same corner arrow as the
+   * Messages rows. Room chats pass none.
+   */
+  titleLink?: { href: string; label: string };
+  /**
    * Trailing channel-type mark after the title (Messages: earth / radio /
    * proposal / ecosystem / space). Label truncates with … when long.
    */
@@ -120,13 +141,23 @@ export function HumanChatPanelHeader({
   mark,
   iconTitle,
   titleStart,
+  titleLink,
   channelIcon,
   channelIconLabel,
   trailingEnd,
   roomChoice,
 }: HumanChatPanelHeaderProps) {
-  const { setOpen, setOpenMobile } = useSidebar();
+  const { setOpen, setOpenMobile, isMobile } = useSidebar();
   const router = useRouter();
+  const pathname = usePathname();
+  // Inside the chat panel, the page around it says where it is and how to
+  // follow a link. Elsewhere (the Context tab discussion) the address does.
+  const panelInputs = useOptionalChatPanelInputs();
+  const currentSignalSlug = panelInputs
+    ? chatLocationSignalSlug(panelInputs.location)
+    : signalPageSlugFromPath(pathname);
+  const navigate =
+    panelInputs?.routes.navigate ?? ((href: string) => router.push(href));
   const t = useTranslations('HumanChatPanel');
 
   const ChannelGlyph = channelIcon ?? (iconTitle ? Globe2 : undefined);
@@ -169,7 +200,7 @@ export function HumanChatPanelHeader({
               // Close chat panel first so settings overlay is not hidden behind it.
               setOpen(false);
               setOpenMobile(false);
-              router.push(notificationSettingsHref);
+              navigate(notificationSettingsHref);
             }}
             className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-none text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
             aria-label={t('mentionInboxNotificationSettings')}
@@ -262,8 +293,39 @@ export function HumanChatPanelHeader({
         ) : displayTitle || titleStart || ChannelGlyph ? (
           <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-hidden">
             {titleStart ? (
-              <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center overflow-hidden">
+              <div className="relative flex h-[36px] w-[36px] shrink-0 items-center justify-center overflow-hidden">
                 {titleStart}
+                {titleLink ? (
+                  <>
+                    <span className="pointer-events-none absolute top-0 right-0 grid size-3.5 place-items-center rounded-bl-md bg-background text-foreground">
+                      <ArrowUpRight
+                        className="size-2.5"
+                        strokeWidth={1.75}
+                        aria-hidden
+                      />
+                    </span>
+                    <Link
+                      href={titleLink.href}
+                      scroll={false}
+                      aria-label={titleLink.label}
+                      title={titleLink.label}
+                      // The page behind may already be the target, and on a
+                      // phone the panel covers it: close the panel so the tap
+                      // always shows the item.
+                      onClick={() => {
+                        if (!isMobile) return;
+                        // Already on that page: nothing will arrive, so leave no note.
+                        if (!isSamePage(currentSignalSlug, titleLink.href)) {
+                          skipNextSignalArrivalOpen(titleLink.href);
+                        }
+                        // The sheet shows while either flag is set.
+                        setOpen(false);
+                        setOpenMobile(false);
+                      }}
+                      className="absolute inset-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                    />
+                  </>
+                ) : null}
               </div>
             ) : null}
             {displayTitle ? (

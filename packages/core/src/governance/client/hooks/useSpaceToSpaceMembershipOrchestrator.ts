@@ -16,6 +16,7 @@ import {
   Space,
 } from '@hypha-platform/core/client';
 import { Config } from '@wagmi/core';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type TaskName =
   | 'CREATE_WEB2_AGREEMENT'
@@ -160,6 +161,13 @@ export const useSpaceToSpaceMembershipOrchestrator = ({
   const { trigger: spaceToSpaceAction } = useSWRMutation(
     'activateSpacesOrchestration',
     async (_: string, { arg }: { arg: SpaceToSpaceMembershipArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
+      const targetWeb3SpaceId = requireOnChainProposal(
+        config,
+        spaces?.find(
+          (s) => s.address?.toLowerCase() === arg.space?.toLowerCase(),
+        )?.web3SpaceId,
+      );
       startTask('CREATE_WEB2_AGREEMENT');
       const inputWeb2 = schemaCreateAgreementWeb2.parse({
         ...arg,
@@ -170,13 +178,11 @@ export const useSpaceToSpaceMembershipOrchestrator = ({
 
       const web2Slug = createdAgreement?.slug;
 
-      const space = spaces?.find((s) => s.address == arg.space);
-
       try {
         if (config) {
           startTask('CREATE_WEB3_AGREEMENT');
           await web3.spaceToSpaceMembership({
-            space: space?.web3SpaceId as number,
+            space: targetWeb3SpaceId,
             member: arg.member,
             spaceId: arg.web3SpaceId,
           });

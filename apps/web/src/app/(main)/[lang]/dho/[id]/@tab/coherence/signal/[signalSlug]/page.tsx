@@ -14,6 +14,7 @@ import { getDhoPathOverview } from '../../../overview/constants';
 
 type PageProps = {
   params: Promise<{ lang: Locale; id: string; signalSlug: string }>;
+  searchParams?: Promise<{ msg?: string }>;
 };
 
 function safeDecode(value: string): string {
@@ -29,10 +30,11 @@ export default async function SignalDetailPage(props: PageProps) {
   const signalSlug = safeDecode(rawSlug).trim();
 
   if (!(await getEnableCoherence())) {
+    const msg = (await props.searchParams)?.msg?.trim();
     redirect(
       `${getDhoPathOverview(lang, id)}?signal=${encodeURIComponent(
         signalSlug,
-      )}`,
+      )}${msg ? `&msg=${encodeURIComponent(msg)}` : ''}`,
     );
   }
 

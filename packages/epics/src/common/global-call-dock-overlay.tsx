@@ -1,5 +1,6 @@
 'use client';
 
+import { signalDetailPath } from '../coherence/lib/signal-detail-path';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
@@ -1516,24 +1517,35 @@ export function GlobalCallDockOverlay({
     window.focus();
 
     const normalizedPath = (pathname.split('?')[0] ?? '').replace(/\/$/, '');
-    const destinationHref = `/${locale}/dho/${callSpaceSlug}/coherence`.replace(
-      /\/$/,
-      '',
-    );
 
     const signalTarget = await resolveSignalThreadByMatrixRoom(
       activeRoomId.trim(),
     );
-    if (
-      signalTarget &&
-      signalTarget.spaceSlug.trim() === callSpaceSlug.trim()
-    ) {
+    const isSpaceSignal =
+      !!signalTarget && signalTarget.spaceSlug.trim() === callSpaceSlug.trim();
+    if (signalTarget && isSpaceSignal) {
       openCoherenceChat(
         signalTarget.roomId,
         signalTarget.signalTitle,
         signalTarget.signalSlug,
+        null,
+        callSpaceSlug,
+        {
+          itemHref: signalDetailPath(
+            locale,
+            callSpaceSlug,
+            signalTarget.signalSlug,
+          ),
+        },
       );
     }
+    // A signal call goes to the signal's own page; any other call to the
+    // Signals tab, as before.
+    const destinationHref = (
+      signalTarget && isSpaceSignal
+        ? signalDetailPath(locale, callSpaceSlug, signalTarget.signalSlug)
+        : `/${locale}/dho/${callSpaceSlug}/coherence`
+    ).replace(/\/$/, '');
 
     openHumanChatPanel();
 

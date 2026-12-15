@@ -34,10 +34,9 @@ import {
   useIsNetworkContext,
   useIsSpaceContext,
 } from './use-is-space-context';
-import { HumanChatPanelErrorBoundary } from './human-chat-panel/human-chat-panel-error-boundary';
-import { shouldPreventChatSheetEscapeDismiss } from './human-chat-panel/composer-escape';
 import { PanelDualSidebarScrollBridge } from './panel-main-column-scroll-bridge';
 import { PanelScrollInset } from './panel-scroll-inset';
+import { ChatSidePanel } from './chat-side-panel';
 import { resolveSidebarInsetPx } from './panel-scroll-insets';
 import { APP_CHROME_ICON_TRIGGER } from './chrome-radius';
 
@@ -655,8 +654,7 @@ export function PanelWrapLayout({
     );
   } else if (effectiveRight) {
     content = (
-      <SidebarProvider
-        defaultOpen={false}
+      <ChatSidePanel
         open={rightOpen}
         onOpenChange={(open) => {
           if (open && isMutuallyExclusivePanels && leftExpanded) {
@@ -668,29 +666,13 @@ export function PanelWrapLayout({
             closeHumanChatPanel();
           }
         }}
-        style={
-          {
-            '--sidebar-width': rightSidebarWidth,
-          } as React.CSSProperties
-        }
+        width={rightSidebarWidth}
+        panel={effectiveRight.content}
       >
         <PanelScrollInset className="overflow-y-auto">
           {content}
         </PanelScrollInset>
-        <Sidebar
-          side="right"
-          variant="sidebar"
-          collapsible="offcanvas"
-          mobileWidth="100vw"
-          className="z-[50]"
-          shouldPreventEscapeDismiss={shouldPreventChatSheetEscapeDismiss}
-        >
-          <SidebarResizeHandle />
-          <HumanChatPanelErrorBoundary>
-            {effectiveRight.content}
-          </HumanChatPanelErrorBoundary>
-        </Sidebar>
-      </SidebarProvider>
+      </ChatSidePanel>
     );
   } else if (effectiveLeft) {
     const leftCollapsibleMode = isOnboarding ? 'offcanvas' : 'icon';

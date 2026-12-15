@@ -16,6 +16,7 @@ import {
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useExchangeStakesAndTokensMutationsWeb3Rpc } from './useExchangeStakesAndTokensMutations.web3.rpc';
 import { useAgreementFileUploads } from './useAgreementFileUploads';
+import { requireOnChainProposal } from '../space-not-on-chain';
 
 type CreateExchangeArg = z.infer<typeof schemaExchangeStakesAndTokens> & {
   web3SpaceId?: number;
@@ -166,6 +167,7 @@ export const useCreateExchangeStakesAndTokensOrchestrator = ({
   const { trigger: createExchangeStakesAndTokens } = useSWRMutation(
     'createExchangeStakesAndTokensOrchestration',
     async (_: string, { arg }: { arg: CreateExchangeArg }) => {
+      requireOnChainProposal(config, arg.web3SpaceId);
       let web2Slug: string | undefined;
 
       try {

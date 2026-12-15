@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  MEMBER_ENERGY_MEMBERSHIP_SWR,
   bankQrPayload,
   buildMemberEnergyFigures,
   formatStablecoinMicro,
+  memberEnergyHomeIncludeTelemetry,
+  memberEnergyHomePath,
+  membershipOnlyEnergyCommunity,
   oweEurosFromKwh,
   pickActivatedBankAccount,
   walletQrPayload,
@@ -106,5 +110,39 @@ describe('money and payment codes', () => {
         '',
       ].join('\n'),
     );
+  });
+});
+
+describe('member energy home request helpers', () => {
+  it('keeps the full telemetry path by default and a membership query when asked', () => {
+    expect(memberEnergyHomePath('alice')).toBe(
+      '/api/v1/people/alice/energy/home',
+    );
+    expect(memberEnergyHomePath('alice', { includeTelemetry: false })).toBe(
+      '/api/v1/people/alice/energy/home?includeTelemetry=false',
+    );
+    expect(memberEnergyHomeIncludeTelemetry({ get: () => null })).toBe(true);
+    expect(
+      memberEnergyHomeIncludeTelemetry({
+        get: (name: string) => (name === 'includeTelemetry' ? 'false' : null),
+      }),
+    ).toBe(false);
+  });
+
+  it('does not poll Azure telemetry for the app-wide energy tab', () => {
+    expect(MEMBER_ENERGY_MEMBERSHIP_SWR.includeTelemetry).toBe(false);
+    expect(MEMBER_ENERGY_MEMBERSHIP_SWR.refreshInterval).toBe(0);
+    expect(MEMBER_ENERGY_MEMBERSHIP_SWR.revalidateOnFocus).toBe(false);
+  });
+
+  it('returns a membership stub with the same community shape and empty figures', () => {
+    const community = membershipOnlyEnergyCommunity({
+      spaceSlug: 'ponta',
+      spaceTitle: 'Ponta do Sol',
+    });
+    expect(community.spaceSlug).toBe('ponta');
+    expect(community.youUsedKwh).toBeNull();
+    expect(community.oweThisMonth).toBeNull();
+    expect(community.bank).toBeNull();
   });
 });

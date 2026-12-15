@@ -224,4 +224,72 @@ describe('quest create session', () => {
     expect(payload.messages[0]?.text).toBe('What is the goal?');
     expect(payload.messages[0]?.agentSpecialistId).toBe('quest-helper');
   });
+
+  it('round-trips a conflict snapshot so restore can reload or overwrite', () => {
+    const storage = new Map<string, string>();
+    const memory = {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, value);
+      },
+    };
+    const key = questCreateSessionKey('sandbox');
+    writeQuestCreateSession(memory, key, {
+      draft: {
+        name: 'Mine',
+        goal: 'Keep this',
+        scopeIn: [],
+        scopeOut: [],
+        scopeInMarkdown: '',
+        scopeOutMarkdown: '',
+        successCriteria: '',
+        rewards: [],
+        milestones: [],
+        leadName: '',
+        selectedLeadPersonId: null,
+        members: [],
+        targetDate: null,
+      },
+      messages: [],
+      step: 0,
+      pending: null,
+      draftId: 9,
+      updatedAt: '2026-12-12T08:00:00.000Z',
+      checkpoint: null,
+      conflict: true,
+      conflictDraft: {
+        id: 9,
+        updatedAt: '2026-12-12T08:05:00.000Z',
+        payload: {
+          draft: {
+            name: 'Theirs',
+            goal: 'Ada wrote this',
+            scopeIn: [],
+            scopeOut: [],
+            scopeInMarkdown: '',
+            scopeOutMarkdown: '',
+            successCriteria: '',
+            rewards: [],
+            milestones: [],
+            leadName: '',
+            selectedLeadPersonId: null,
+            members: [],
+            targetDate: null,
+          },
+          messages: [],
+          step: 0,
+          pending: null,
+        },
+      },
+    });
+    const restored = readQuestCreateSession(memory, key);
+    expect(restored?.conflict).toBe(true);
+    expect(restored?.draft.name).toBe('Mine');
+    expect(restored?.conflictDraft?.id).toBe(9);
+    expect(restored?.conflictDraft?.updatedAt).toBe('2026-12-12T08:05:00.000Z');
+    expect(
+      (restored?.conflictDraft?.payload.draft as { name?: string } | undefined)
+        ?.name,
+    ).toBe('Theirs');
+  });
 });

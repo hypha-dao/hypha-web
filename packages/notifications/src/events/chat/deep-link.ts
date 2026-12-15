@@ -1,4 +1,4 @@
-import { getAbsoluteAppUrl } from '@hypha-platform/core/server';
+import { getAbsoluteAppUrl, signalPath } from '@hypha-platform/core/server';
 
 /**
  * Same shape as `packages/epics/src/common/human-chat-panel/human-chat-message-link.ts`'s
@@ -17,9 +17,13 @@ export function buildChatDeepLink({
   messageId: string;
   signalSlug?: string | null;
 }): string {
-  const params = new URLSearchParams();
   const signal = signalSlug?.trim();
-  if (signal) params.set('signal', signal);
+  if (signal) {
+    return getAbsoluteAppUrl(
+      signalPath('en', spaceSlug, signal, { msg: messageId }),
+    );
+  }
+  const params = new URLSearchParams();
   params.set('msg', messageId);
   return getAbsoluteAppUrl(`/en/dho/${spaceSlug}?${params.toString()}`);
 }

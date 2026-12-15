@@ -1,4 +1,5 @@
 export * from '../lib';
+export * from '../signal-path';
 export * from './ai-signal-actions';
 export * from './actions';
 export * from './apply-coherence-upvote';

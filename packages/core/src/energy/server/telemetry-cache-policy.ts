@@ -1,4 +1,36 @@
 import type { EnergyTelemetryPeriod } from './telemetry-types';
+import { isRecentTelemetryUtcDay } from './telemetry-window';
+
+/** Keep assembled period payloads for the same freshness window as the route. */
+export const ENERGY_TELEMETRY_CACHE_TTL_MS = 5 * 60_000;
+/** `max(interval_start)` is 30s+ on large communities; share one result. */
+export const ENERGY_TELEMETRY_LATEST_TTL_MS = 5 * 60_000;
+/** Today / yesterday may still receive delayed readings. */
+export const ENERGY_TELEMETRY_RECENT_DAY_TTL_MS = 10 * 60_000;
+/** Completed UTC days older than yesterday are immutable for this ingest. */
+export const ENERGY_TELEMETRY_HISTORICAL_DAY_TTL_MS = 12 * 60 * 60_000;
+/** Cap process memory when many communities share the day cache. */
+export const ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE = 2048;
+
+/** Shared runtime-cache policy used by space telemetry and energy/home. */
+export const ENERGY_TELEMETRY_SWR_FRESH_MS = 5 * 60_000;
+export const ENERGY_TELEMETRY_SWR_MAX_STALE_MS = 24 * 60 * 60_000;
+export const ENERGY_TELEMETRY_SWR_TTL_SECONDS = 7 * 24 * 60 * 60;
+/** Bumped when poisoned v1/v2 entries kept charts ending days behind. */
+export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v3';
+
+export function energyTelemetrySwrCacheKey(
+  communityId: number,
+  period: string,
+): string {
+  return `energy-telemetry:${ENERGY_TELEMETRY_SWR_KEY_VERSION}:${communityId}:${period}`;
+}
+
+export function telemetryDayTtlMs(dayKey: string, now = new Date()): number {
+  return isRecentTelemetryUtcDay(dayKey, now)
+    ? ENERGY_TELEMETRY_RECENT_DAY_TTL_MS
+    : ENERGY_TELEMETRY_HISTORICAL_DAY_TTL_MS;
+}
 
 type TelemetryCacheShape = {
   enabled: boolean;

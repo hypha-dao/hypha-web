@@ -34,6 +34,7 @@ import {
   reconcile,
   renameChannel,
   revokeChannel,
+  setChannelOnchainVotes,
   revokeClient,
   revokeGrant,
   rotateClient,
@@ -50,6 +51,7 @@ const USAGE = `Usage: ops <command> [options]
 
   channel create     --slug <slug> --name <name> [--owner-person-id <id>]
   channel rename     --slug <slug> --to <new-slug>            (only while pending)
+  channel onchain-votes --slug <slug> --set <on|off>          (record its signal votes on chain; on by default)
   channel activate   --slug <slug>   (needs an active source; prints the connector URL)
   channel suspend    --slug <slug>
   channel reactivate --slug <slug>   (needs an active source; prints the connector URL)
@@ -74,9 +76,9 @@ const USAGE = `Usage: ops <command> [options]
   grant suspend|reactivate|revoke --channel <slug> --client-id <id>
 
   add-source   --channel <slug> --level <L0|L1|L2> (--secret-stdin | --secret-env <NAME>)
-               [--environment production] [--provider neon] [--region <r>]
+               [--environment production] [--purpose main] [--provider neon] [--region <r>]
                [--schema-version <v>] [--tier app|ops]
-  source check --channel <slug> [--environment production]
+  source check --channel <slug> [--environment production] [--purpose main]
 
   reconcile          (read-only: reports drift, with a hint for each finding)
 
@@ -88,9 +90,11 @@ Environment: OPS_DATABASE_URL (required), CONTROL_PLANE_APP_KEYS, CONTROL_PLANE_
 
 const OPTIONS = {
   slug: { type: 'string' },
+  set: { type: 'string' },
   name: { type: 'string' },
   to: { type: 'string' },
   environment: { type: 'string' },
+  purpose: { type: 'string' },
   channel: { type: 'string' },
   kind: { type: 'string' },
   auth: { type: 'string' },
@@ -297,6 +301,22 @@ ${USAGE}`);
         emit(r, `channel renamed to "${r.slug}"`);
         break;
       }
+      case 'channel onchain-votes': {
+        const setting = need(v.set, 'set');
+        if (setting !== 'on' && setting !== 'off')
+          throw new OpsError('invalid', '--set must be "on" or "off"');
+        const r = await setChannelOnchainVotes(ctx, {
+          slug: need(v.slug, 'slug'),
+          enabled: setting === 'on',
+        });
+        emit(
+          r,
+          `channel "${r.slug}": signal votes on chain are ${
+            r.publishVotesOnChain ? 'on' : 'off'
+          }`,
+        );
+        break;
+      }
       case 'channel activate':
       case 'channel reactivate': {
         const run =
@@ -481,6 +501,7 @@ ${USAGE}`);
           secret,
           level: need(v.level, 'level') as never,
           environment: v.environment,
+          purpose: v.purpose,
           provider: v.provider as never,
           region: v.region,
           schemaVersion: v['schema-version'],
@@ -496,6 +517,7 @@ ${USAGE}`);
         const r = await checkSource(ctx, {
           channelSlug: need(v.channel, 'channel'),
           environment: v.environment,
+          purpose: v.purpose,
         });
         emit(
           r,

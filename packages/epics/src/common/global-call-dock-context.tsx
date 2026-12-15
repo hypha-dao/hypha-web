@@ -276,13 +276,9 @@ function useGlobalCallDockValue() {
   const callReactions = useCallReactions({
     client,
     roomId: activeRoomId,
-    anchorEventId: call.callSessionAnchorEventId,
-    callSessionId: call.callSessionId ?? null,
+    memberships: call.callMemberships,
     callState: call.callState,
     currentUserId,
-    inCallUserIds: call.inCallUserIdsForRoster,
-    pinnedCallSpaceSlug,
-    boundSpaceSlug,
   });
 
   const inSession =

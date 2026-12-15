@@ -8,6 +8,7 @@ import { Locale } from '@hypha-platform/i18n';
 import { useMe } from '@hypha-platform/core/client';
 import { useMemberDirectoryConnect } from './use-member-directory-connect';
 import { MEMBER_DIRECTORY_PAGE_SIZE } from '../hooks/use-members-section';
+import { useMemberCallsEnabled } from '../../common/action-capabilities';
 import type { MemberFeedLayout } from '../utils/member-feed-layout';
 
 type MembersListProps = {
@@ -64,6 +65,7 @@ export const MembersList: FC<MembersListProps> = ({
   const showSkeleton = mounted && isLoading && !hasRows;
   const { openChat, openCall, openVideo, notice } =
     useMemberDirectoryConnect(people);
+  const callsEnabled = useMemberCallsEnabled();
   return (
     <>
       {notice ? (
@@ -101,8 +103,16 @@ export const MembersList: FC<MembersListProps> = ({
                 {...member}
                 isLoading={isLoading}
                 onChat={connectable ? () => void openChat(member) : undefined}
-                onCall={connectable ? () => void openCall(member) : undefined}
-                onVideo={connectable ? () => void openVideo(member) : undefined}
+                onCall={
+                  connectable && callsEnabled
+                    ? () => void openCall(member)
+                    : undefined
+                }
+                onVideo={
+                  connectable && callsEnabled
+                    ? () => void openVideo(member)
+                    : undefined
+                }
                 layout={layout}
               />
             </div>

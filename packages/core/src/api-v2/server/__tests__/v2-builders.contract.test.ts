@@ -64,7 +64,7 @@ vi.mock('../../../access/chain-reads', () => chain);
 
 import { buildSpacesListV2 } from '../spaces';
 const list = (q: Parameters<typeof buildSpacesListV2>[0]) =>
-  buildSpacesListV2(q, { kind: 'guest' });
+  buildSpacesListV2(q, { kind: 'guest' }, 'test-channel');
 import {
   V2_EXPLICIT_OMISSIONS,
   V2_RESPONSE_DENYLIST,
@@ -204,7 +204,7 @@ describe('GET /api/v2/spaces (twin: GET /api/v1/spaces)', () => {
     // the filter received the caller, not a pre-filtered list
     expect(viewer.filterSpacesForViewer).toHaveBeenCalledWith(
       expect.any(Array),
-      { actor: { kind: 'guest' } },
+      { actor: { kind: 'guest' }, channelId: 'test-channel' },
     );
   });
 

@@ -86,4 +86,32 @@ describe('manual quest deliverable URLs', () => {
       expect(questSchemaErrorPayload(other.error).error).not.toMatch(/^\s*\[/);
     }
   });
+
+  it('accepts a milestone PATCH without nested tasks', () => {
+    expect(
+      schemaPatchSpaceQuest.safeParse({
+        milestones: [{ name: 'M1' }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejects nested tasks on a milestone PATCH', () => {
+    const parsed = schemaPatchSpaceQuest.safeParse({
+      milestones: [
+        {
+          name: 'M1',
+          tasks: [{ title: 'Write the brief' }],
+        },
+      ],
+    });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(
+        parsed.error.issues.some(
+          (issue) =>
+            issue.path.includes('tasks') || issue.code === 'unrecognized_keys',
+        ),
+      ).toBe(true);
+    }
+  });
 });
