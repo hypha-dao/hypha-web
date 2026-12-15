@@ -78,7 +78,7 @@ import {
   resetMatrixCallSessionMetrics,
 } from './matrix-call-session-metrics';
 import { isMatrixCallDebugEnabled } from '../matrix-webrtc-env';
-import { ensureCallReactionAnchor } from './call-reactions-client';
+import type { CallMembershipRef } from './call-reactions';
 import {
   createCallRecording,
   startBrowserCallTranscription,
@@ -429,6 +429,8 @@ async function tryRepairRoomCallPermissions(
   }
 }
 
+const NO_CALL_MEMBERSHIPS: CallMembershipRef[] = [];
+
 /** `callSessionId` for correlation; must not use `Math.random()` (CodeQL / GAS-weak-randomness). */
 function newCallSessionId(): string {
   const c = globalThis.crypto;
@@ -593,9 +595,8 @@ export function useSpaceGroupCall(
   const [feedVersion, setFeedVersion] = useState(0);
   /** Active speaker identity from LiveKit; optional UI highlight. */
   const [callSessionId, setCallSessionId] = useState<string | null>(null);
-  const [callSessionAnchorEventId, setCallSessionAnchorEventId] = useState<
-    string | null
-  >(null);
+  const [callMemberships, setCallMemberships] =
+    useState<CallMembershipRef[]>(NO_CALL_MEMBERSHIPS);
   /** Debounced spotlight/focus key — see `syncActiveSpeakerFromRoom`. */
   const [activeSpeakerKey, setActiveSpeakerKey] = useState<string | null>(null);
   /** Latest debounced spotlight key (avoids stale closure); mirrors `activeSpeakerKey`. */
@@ -1494,7 +1495,6 @@ export function useSpaceGroupCall(
       activeSpeakerKeyRef.current = null;
       setActiveSpeakerKey(null);
       setCallSessionId(null);
-      setCallSessionAnchorEventId(null);
       setScreenshareErrorCode(null);
       setCameraAccessBlocked(false);
       setCapturePreferenceSelected(false);
@@ -2245,24 +2245,6 @@ export function useSpaceGroupCall(
       if (enableCamera) warmUpBackgroundEffectIfSaved();
 
       setCallState('connecting');
-
-      if (client && activeRoomId && newSessionId) {
-        void (async () => {
-          try {
-            const anchorEventId = await ensureCallReactionAnchor({
-              client,
-              roomId: activeRoomId,
-              groupCallId: newSessionId,
-            });
-            if (joinEpoch !== joinEpochRef.current) return;
-            if (anchorEventId) {
-              setCallSessionAnchorEventId(anchorEventId);
-            }
-          } catch {
-            /* reactions unavailable if anchor publish fails */
-          }
-        })();
-      }
 
       const debugElapsedMs = () =>
         joinStartedAtRef.current != null
@@ -3764,6 +3746,40 @@ export function useSpaceGroupCall(
     };
   }, []);
 
+  /** The joined call's memberships: raise hand and reactions point at them. */
+  const inJoinedCall =
+    callState !== 'idle' &&
+    callState !== 'error' &&
+    callState !== 'disconnecting';
+  useEffect(() => {
+    const session = rtcSessionRef.current;
+    if (!inJoinedCall || !session) {
+      setCallMemberships(NO_CALL_MEMBERSHIPS);
+      return;
+    }
+    const sync = () => {
+      const next = session.memberships
+        .filter((m) => !m.isExpired())
+        .map(({ eventId, userId, deviceId }) => ({
+          eventId,
+          userId,
+          deviceId,
+        }));
+      setCallMemberships((prev) =>
+        prev.length === next.length &&
+        prev.every((m, i) => m.eventId === next[i]?.eventId)
+          ? prev
+          : next,
+      );
+    };
+    session.on(MATRIX_RTC_SESSION_EVENT.MembershipsChanged, sync);
+    sync();
+    return () => {
+      session.off(MATRIX_RTC_SESSION_EVENT.MembershipsChanged, sync);
+    };
+    /** `callState`: the session ref is set while the join is under way. */
+  }, [callState, inJoinedCall]);
+
   const idleRtcSessionUnsubRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -4020,7 +4036,7 @@ export function useSpaceGroupCall(
   return {
     callState,
     callSessionId,
-    callSessionAnchorEventId,
+    callMemberships,
     errorCode,
     screenshareErrorCode,
     screenshareTabAudioMissing,

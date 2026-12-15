@@ -1,19 +1,23 @@
 'use client';
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { RoomEvent } from 'matrix-js-sdk';
-import type { MatrixClient, MatrixEvent, Room } from 'matrix-js-sdk';
+import { EventType, RelationType, RoomEvent } from 'matrix-js-sdk';
+import type {
+  IRoomTimelineData,
+  MatrixClient,
+  MatrixEvent,
+  Room,
+} from 'matrix-js-sdk';
 import {
-  aggregateCallRaisedHands,
-  callReactionsApplyToPinnedSpace,
-  CALL_FLOATING_REACTION_MAX_PER_TILE,
   CALL_FLOATING_REACTION_MS,
-  filterCallRaisedHandsToInCallParticipants,
-  parseCallRaiseHandNotice,
-  parseCallReactionAnnotation,
-  sendCallRaiseHandNotice,
-  sendCallReactionAnnotation,
-  type CallRaisedHandEntry,
+  lowerCallHand,
+  orderCallRaisedHands,
+  parseCallRaisedHand,
+  parseCallReaction,
+  raiseCallHand,
+  sendCallReaction,
+  type CallHandReaction,
+  type CallMembershipRef,
   type SpaceGroupCallState,
 } from '@hypha-platform/core/client';
 import type { CallFloatingReactionStyle } from './call-zoom-reaction-catalog';
@@ -27,338 +31,366 @@ export type CallFloatingReaction = {
 
 export type UseCallReactionsOptions = {
   client: MatrixClient | null;
+  /** The call's room, whatever page is being browsed. */
   roomId: string | null;
-  anchorEventId: string | null;
-  callSessionId: string | null;
+  /** Current memberships of the joined call; empty outside one. */
+  memberships: readonly CallMembershipRef[];
   callState: SpaceGroupCallState;
   currentUserId: string | null;
-  /** Matrix user ids with a device in the active group call — filters stale raise-hand timeline entries. */
-  inCallUserIds?: string[] | null;
-  /** Space slug for the active call session (pinned while in call). */
-  pinnedCallSpaceSlug?: string | null;
-  /** Space slug for the UI the user is currently viewing. */
-  boundSpaceSlug?: string | null;
 };
+
+/** Own hand between the click and the server's answer. */
+const PENDING_HAND_ID = 'pending';
+/** Older than this on arrival (a catch-up after a sync gap), a reaction is past. */
+const REACTION_STALE_MS = 10_000;
+/** Waits before reading hands again after a failed read. */
+const READ_RETRY_MS = [2_000, 10_000, 30_000];
 
 export function useCallReactions({
   client,
   roomId,
-  anchorEventId,
-  callSessionId,
+  memberships,
   callState,
   currentUserId,
-  inCallUserIds = null,
-  pinnedCallSpaceSlug = null,
-  boundSpaceSlug = null,
 }: UseCallReactionsOptions) {
-  const [raisedHands, setRaisedHands] = useState<CallRaisedHandEntry[]>([]);
-  const [localHandRaised, setLocalHandRaised] = useState(false);
-  const floatingByUserRef = useRef<Map<string, CallFloatingReaction[]>>(
-    new Map(),
+  const callRoomId = roomId?.trim() || null;
+  /** By reaction event id. */
+  const [hands, setHands] = useState<ReadonlyMap<string, CallHandReaction>>(
+    () => new Map(),
   );
-  const floatingTimersRef = useRef<Map<string, number>>(new Map());
+  const membershipsRef = useRef(memberships);
+  membershipsRef.current = memberships;
+  /** Lowered hands: a relations read may still return one. */
+  const loweredRef = useRef(new Set<string>());
+  /** Membership ids whose hands were already read from the server. */
+  const readRef = useRef(new Set<string>());
+  /** Failed reads per membership id, and their pending retries. */
+  const readFailuresRef = useRef(new Map<string, number>());
+  const retryTimersRef = useRef(new Set<number>());
+  /** Bumped to read hands again. */
+  const [readRound, readAgain] = useReducer((value: number) => value + 1, 0);
+  const handsRef = useRef(hands);
+  handsRef.current = hands;
+  const roomKeyRef = useRef(callRoomId);
+  roomKeyRef.current = callRoomId;
+  const togglingRef = useRef(false);
+  const floatingByUserRef = useRef(new Map<string, CallFloatingReaction>());
+  const floatingTimersRef = useRef(new Map<string, number>());
   const [floatingReactionsVersion, bumpFloatingReactions] = useReducer(
     (value: number) => value + 1,
     0,
   );
-  const pushFloatingReactionRef = useRef<
-    (userId: string, emoji: string, style?: CallFloatingReactionStyle) => void
-  >(() => {});
 
-  const stableCallSessionId = callSessionId?.trim() || null;
-  const reactionsApplyToPinnedSpace = callReactionsApplyToPinnedSpace(
-    pinnedCallSpaceSlug,
-    boundSpaceSlug,
-  );
-
-  const callReactionsSessionActive =
-    callState === 'connected' &&
-    Boolean(client && roomId?.trim() && stableCallSessionId);
-
+  const ownMembershipEventId =
+    memberships.find(
+      (m) =>
+        m.userId === currentUserId && m.deviceId === client?.getDeviceId?.(),
+    )?.eventId ?? null;
   const canSendCallReactions =
-    callReactionsSessionActive &&
-    reactionsApplyToPinnedSpace &&
-    Boolean(anchorEventId?.trim());
+    callState === 'connected' &&
+    Boolean(client && callRoomId && ownMembershipEventId);
 
-  const inCallUserIdsRef = useRef(inCallUserIds);
-  inCallUserIdsRef.current = inCallUserIds;
-  /** Roster array identity changes every feed tick — stable string key avoids effect loops. */
-  const inCallUserIdsKey = inCallUserIds?.length
-    ? [...inCallUserIds].sort().join('\u0000')
-    : '';
+  const addHand = useCallback((hand: CallHandReaction) => {
+    if (loweredRef.current.has(hand.eventId)) return;
+    setHands((prev) => new Map(prev).set(hand.eventId, hand));
+  }, []);
 
-  const applyInCallFilter = useCallback(
-    (entries: CallRaisedHandEntry[]) =>
-      filterCallRaisedHandsToInCallParticipants(
-        entries,
-        inCallUserIdsRef.current,
-      ),
-    [inCallUserIdsKey],
-  );
-
-  const seedRaisedHands = useCallback(() => {
-    if (!client || !roomId?.trim() || !stableCallSessionId) {
-      setRaisedHands([]);
-      setLocalHandRaised(false);
-      return;
-    }
-    const room = client.getRoom(roomId.trim());
-    if (!room) {
-      setRaisedHands([]);
-      setLocalHandRaised(false);
-      return;
-    }
-    const events = room.getLiveTimeline()?.getEvents() ?? [];
-    const aggregated = applyInCallFilter(
-      aggregateCallRaisedHands(events, stableCallSessionId),
-    );
-    setRaisedHands(aggregated);
-    setLocalHandRaised(
-      Boolean(
-        currentUserId &&
-          aggregated.some((entry) => entry.userId === currentUserId),
-      ),
-    );
-  }, [applyInCallFilter, client, currentUserId, roomId, stableCallSessionId]);
-
-  useEffect(() => {
-    seedRaisedHands();
-  }, [seedRaisedHands, anchorEventId]);
-
-  useEffect(() => {
-    setRaisedHands((prev) => {
-      const next = applyInCallFilter(prev);
-      if (
-        prev.length === next.length &&
-        prev.every(
-          (entry, index) =>
-            entry.userId === next[index]?.userId &&
-            entry.raisedAt === next[index]?.raisedAt,
-        )
-      ) {
-        return prev;
-      }
+  const removeHands = useCallback((eventIds: readonly string[]) => {
+    setHands((prev) => {
+      if (!eventIds.some((id) => prev.has(id))) return prev;
+      const next = new Map(prev);
+      for (const id of eventIds) next.delete(id);
       return next;
     });
-  }, [applyInCallFilter, inCallUserIdsKey]);
+  }, []);
 
-  useEffect(() => {
-    if (callState === 'idle') {
-      setRaisedHands([]);
-      setLocalHandRaised(false);
-    }
-  }, [callState]);
-
-  useEffect(() => {
-    if (
-      reactionsApplyToPinnedSpace ||
-      !localHandRaised ||
-      !callReactionsSessionActive ||
-      !client ||
-      !roomId?.trim() ||
-      !stableCallSessionId
-    ) {
-      return;
-    }
-    setLocalHandRaised(false);
-    setRaisedHands((prev) =>
-      currentUserId
-        ? prev.filter((entry) => entry.userId !== currentUserId)
-        : prev,
-    );
-    void sendCallRaiseHandNotice({
-      client,
-      roomId: roomId.trim(),
-      groupCallId: stableCallSessionId,
-      raised: false,
-    }).catch(() => {});
-  }, [
-    callReactionsSessionActive,
-    client,
-    currentUserId,
-    localHandRaised,
-    reactionsApplyToPinnedSpace,
-    roomId,
-    stableCallSessionId,
-  ]);
-
-  useEffect(() => {
-    if (!client || !roomId?.trim() || !anchorEventId?.trim()) return;
-    const stableRoomId = roomId.trim();
-    const stableAnchorId = anchorEventId.trim();
-
-    const pushFloatingReaction = (
-      userId: string,
-      emoji: string,
-      style: CallFloatingReactionStyle = 'default',
-    ) => {
-      const id = `${userId}:${Date.now()}:${Math.random()
-        .toString(36)
-        .slice(2, 8)}`;
-      const nextEntry: CallFloatingReaction = { id, emoji, userId, style };
-      const prev = floatingByUserRef.current.get(userId) ?? [];
-      const next = [...prev, nextEntry].slice(
-        -CALL_FLOATING_REACTION_MAX_PER_TILE,
+  /** One per person: a second one while the first floats is dropped. */
+  const float = useCallback(
+    (userId: string, emoji: string, style: CallFloatingReactionStyle) => {
+      if (floatingByUserRef.current.has(userId)) return false;
+      floatingByUserRef.current.set(userId, {
+        id: `${userId}:${Date.now()}`,
+        emoji,
+        userId,
+        style,
+      });
+      floatingTimersRef.current.set(
+        userId,
+        window.setTimeout(() => {
+          floatingByUserRef.current.delete(userId);
+          floatingTimersRef.current.delete(userId);
+          bumpFloatingReactions();
+        }, CALL_FLOATING_REACTION_MS),
       );
-      floatingByUserRef.current.set(userId, next);
       bumpFloatingReactions();
-      const timerKey = id;
-      const timer = window.setTimeout(() => {
-        floatingTimersRef.current.delete(timerKey);
-        const current = floatingByUserRef.current.get(userId) ?? [];
-        floatingByUserRef.current.set(
-          userId,
-          current.filter((item) => item.id !== id),
-        );
-        bumpFloatingReactions();
-      }, CALL_FLOATING_REACTION_MS);
-      floatingTimersRef.current.set(timerKey, timer);
-    };
+      return true;
+    },
+    [],
+  );
 
-    pushFloatingReactionRef.current = pushFloatingReaction;
-
-    const onTimeline = (event: MatrixEvent, room: Room | undefined) => {
-      if (room?.roomId !== stableRoomId) return;
-      const reaction = parseCallReactionAnnotation(event, stableAnchorId);
-      if (reaction) {
-        if (reaction.userId !== currentUserId) {
-          pushFloatingReaction(reaction.userId, reaction.key);
-        }
+  useEffect(() => {
+    if (!client || !callRoomId) return;
+    const onTimeline = (
+      event: MatrixEvent,
+      room: Room | undefined,
+      toStartOfTimeline?: boolean,
+      _removed?: boolean,
+      data?: IRoomTimelineData,
+    ) => {
+      if (room?.roomId !== callRoomId) return;
+      /** Our own events still sending: the send call itself updates the state. */
+      if (event.status) return;
+      if (event.getType() === EventType.RoomRedaction) {
+        const target = event.getAssociatedId() ?? event.event.redacts;
+        if (!target) return;
+        loweredRef.current.add(target);
+        removeHands([target]);
         return;
       }
-      const raiseHand = parseCallRaiseHandNotice(event);
-      if (!raiseHand || !stableCallSessionId) return;
-      if (raiseHand.groupCallId !== stableCallSessionId) return;
-      setRaisedHands((prev) => {
-        const withoutUser = prev.filter(
-          (entry) => entry.userId !== raiseHand.userId,
-        );
-        if (!raiseHand.raised) {
-          if (raiseHand.userId === currentUserId) {
-            setLocalHandRaised(false);
-          }
-          return applyInCallFilter(withoutUser);
-        }
-        const next = applyInCallFilter(
-          [
-            ...withoutUser,
-            { userId: raiseHand.userId, raisedAt: raiseHand.raisedAt },
-          ].sort((a, b) => a.raisedAt - b.raisedAt),
-        );
-        if (raiseHand.userId === currentUserId) {
-          setLocalHandRaised(true);
-        }
-        return next;
-      });
+      const hand = parseCallRaisedHand(event, membershipsRef.current);
+      if (hand) {
+        addHand(hand);
+        return;
+      }
+      /** Reactions are momentary: history and late arrivals never float. */
+      if (toStartOfTimeline || data?.liveEvent === false) return;
+      if ((event.getLocalAge() ?? 0) > REACTION_STALE_MS) return;
+      const reaction = parseCallReaction(event, membershipsRef.current);
+      if (reaction && reaction.userId !== currentUserId) {
+        float(reaction.userId, reaction.emoji, 'default');
+      }
     };
-
+    /** Our own hand back from the server, now with the server's time. */
+    const onEcho = (event: MatrixEvent, room: Room) => {
+      if (room.roomId !== callRoomId || event.status) return;
+      const hand = parseCallRaisedHand(event, membershipsRef.current);
+      if (hand) addHand(hand);
+    };
+    /** A sync gap: raises and lowers in it never arrive, so read again. */
+    const onTimelineReset = (room: Room | undefined) => {
+      if (room?.roomId !== callRoomId) return;
+      readRef.current.clear();
+      readAgain();
+    };
     client.on(RoomEvent.Timeline, onTimeline);
+    client.on(RoomEvent.LocalEchoUpdated, onEcho);
+    client.on(RoomEvent.TimelineReset, onTimelineReset);
     return () => {
       client.removeListener(RoomEvent.Timeline, onTimeline);
-      for (const timer of floatingTimersRef.current.values()) {
-        window.clearTimeout(timer);
-      }
-      floatingTimersRef.current.clear();
-      floatingByUserRef.current.clear();
-      pushFloatingReactionRef.current = () => {};
+      client.removeListener(RoomEvent.LocalEchoUpdated, onEcho);
+      client.removeListener(RoomEvent.TimelineReset, onTimelineReset);
     };
-  }, [
-    anchorEventId,
-    applyInCallFilter,
-    client,
-    currentUserId,
-    roomId,
-    stableCallSessionId,
-  ]);
+  }, [addHand, callRoomId, client, currentUserId, float, removeHands]);
+
+  /** Nothing carries over to another room or client. */
+  useEffect(() => {
+    const timers = floatingTimersRef.current;
+    const floating = floatingByUserRef.current;
+    const read = readRef.current;
+    const lowered = loweredRef.current;
+    const failures = readFailuresRef.current;
+    const retries = retryTimersRef.current;
+    return () => {
+      for (const timer of retries) window.clearTimeout(timer);
+      retries.clear();
+      failures.clear();
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      timers.clear();
+      floating.clear();
+      read.clear();
+      lowered.clear();
+      setHands(new Map());
+      bumpFloatingReactions();
+    };
+  }, [callRoomId, client]);
+
+  /**
+   * Hands raised before we knew a membership (joining late, or a long chat
+   * since) come from the server, not from the loaded timeline.
+   */
+  useEffect(() => {
+    if (!client || !callRoomId) return;
+    const current = new Set(memberships.map((m) => m.eventId));
+    for (const eventId of readRef.current) {
+      /** Seen again later, it is read again: live events were not matched meanwhile. */
+      if (!current.has(eventId)) readRef.current.delete(eventId);
+    }
+    for (const { eventId } of memberships) {
+      if (readRef.current.has(eventId)) continue;
+      readRef.current.add(eventId);
+      /** Only hands known before the read can be found lowered by it. */
+      const known = [...handsRef.current.values()]
+        .filter((hand) => hand.membershipEventId === eventId)
+        .map((hand) => hand.eventId)
+        .filter((id) => id !== PENDING_HAND_ID);
+      void client
+        .relations(
+          callRoomId,
+          eventId,
+          RelationType.Annotation,
+          EventType.Reaction,
+        )
+        .then(({ events }) => {
+          if (roomKeyRef.current !== callRoomId) return;
+          readFailuresRef.current.delete(eventId);
+          const found = events.flatMap(
+            (event) => parseCallRaisedHand(event, membershipsRef.current) ?? [],
+          );
+          removeHands(
+            known.filter((id) => !found.some((hand) => hand.eventId === id)),
+          );
+          found.forEach(addHand);
+        })
+        .catch((error: unknown) => {
+          console.warn('[call-reactions] could not read raised hands', error);
+          if (roomKeyRef.current !== callRoomId) return;
+          readRef.current.delete(eventId);
+          const failures = readFailuresRef.current.get(eventId) ?? 0;
+          const wait = READ_RETRY_MS[failures];
+          if (wait === undefined) return;
+          readFailuresRef.current.set(eventId, failures + 1);
+          const timer = window.setTimeout(() => {
+            retryTimersRef.current.delete(timer);
+            readAgain();
+          }, wait);
+          retryTimersRef.current.add(timer);
+        });
+    }
+  }, [addHand, callRoomId, client, memberships, readRound, removeHands]);
+
+  const raisedHands = orderCallRaisedHands(hands.values(), memberships);
+  const localHandRaised = raisedHands.some(
+    (entry) => entry.userId === currentUserId,
+  );
 
   const sendReaction = useCallback(
     async (emoji: string, style: CallFloatingReactionStyle = 'default') => {
       if (
         !canSendCallReactions ||
         !client ||
-        !roomId?.trim() ||
-        !anchorEventId
+        !callRoomId ||
+        !currentUserId ||
+        !ownMembershipEventId
       ) {
         return;
       }
-      if (currentUserId) {
-        pushFloatingReactionRef.current(currentUserId, emoji, style);
-      }
-      await sendCallReactionAnnotation({
+      if (!float(currentUserId, emoji, style)) return;
+      await sendCallReaction({
         client,
-        roomId: roomId.trim(),
-        anchorEventId: anchorEventId.trim(),
-        key: emoji,
+        roomId: callRoomId,
+        membershipEventId: ownMembershipEventId,
+        emoji,
       });
     },
-    [anchorEventId, canSendCallReactions, client, currentUserId, roomId],
+    [
+      callRoomId,
+      canSendCallReactions,
+      client,
+      currentUserId,
+      float,
+      ownMembershipEventId,
+    ],
   );
 
   const toggleRaiseHand = useCallback(async () => {
     if (
-      !callReactionsSessionActive ||
-      !reactionsApplyToPinnedSpace ||
+      !canSendCallReactions ||
       !client ||
-      !roomId?.trim() ||
-      !stableCallSessionId
+      !callRoomId ||
+      !currentUserId ||
+      !ownMembershipEventId ||
+      togglingRef.current
     ) {
       return;
     }
-    const nextRaised = !localHandRaised;
-    setLocalHandRaised(nextRaised);
+    togglingRef.current = true;
+    const mine = [...hands.values()].filter(
+      (hand) =>
+        hand.userId === currentUserId &&
+        memberships.some((m) => m.eventId === hand.membershipEventId),
+    );
     try {
-      await sendCallRaiseHandNotice({
-        client,
-        roomId: roomId.trim(),
-        groupCallId: stableCallSessionId,
-        raised: nextRaised,
-      });
-    } catch {
-      setLocalHandRaised(!nextRaised);
+      if (mine.length === 0) {
+        const pending = {
+          eventId: PENDING_HAND_ID,
+          membershipEventId: ownMembershipEventId,
+          userId: currentUserId,
+          raisedAt: Date.now(),
+        };
+        addHand(pending);
+        try {
+          const eventId = await raiseCallHand({
+            client,
+            roomId: callRoomId,
+            membershipEventId: ownMembershipEventId,
+          });
+          if (roomKeyRef.current === callRoomId) {
+            /** The echo may be here first, with the server's time. */
+            setHands((prev) =>
+              prev.has(eventId) || loweredRef.current.has(eventId)
+                ? prev
+                : new Map(prev).set(eventId, { ...pending, eventId }),
+            );
+          }
+        } finally {
+          removeHands([PENDING_HAND_ID]);
+        }
+        return;
+      }
+      for (const hand of mine) loweredRef.current.add(hand.eventId);
+      removeHands(mine.map((hand) => hand.eventId));
+      await Promise.all(
+        mine.map((hand) =>
+          lowerCallHand({
+            client,
+            roomId: callRoomId,
+            eventId: hand.eventId,
+          }).catch((error: unknown) => {
+            loweredRef.current.delete(hand.eventId);
+            addHand(hand);
+            throw error;
+          }),
+        ),
+      );
+    } catch (error) {
+      console.warn('[call-reactions] raise hand failed', error);
+    } finally {
+      togglingRef.current = false;
     }
   }, [
-    callReactionsSessionActive,
+    addHand,
+    callRoomId,
+    canSendCallReactions,
     client,
-    localHandRaised,
-    reactionsApplyToPinnedSpace,
-    roomId,
-    stableCallSessionId,
+    currentUserId,
+    hands,
+    memberships,
+    ownMembershipEventId,
+    removeHands,
   ]);
-
-  const visibleRaisedHands = reactionsApplyToPinnedSpace ? raisedHands : [];
-  const visibleLocalHandRaised = reactionsApplyToPinnedSpace && localHandRaised;
 
   const getFloatingReactions = useCallback(
     (userId: string | null | undefined) => {
-      if (!userId) return [];
-      return floatingByUserRef.current.get(userId) ?? [];
+      const reaction = userId
+        ? floatingByUserRef.current.get(userId)
+        : undefined;
+      return reaction ? [reaction] : [];
     },
     [floatingReactionsVersion],
   );
 
-  const isHandRaised = useCallback(
-    (userId: string | null | undefined) => {
-      if (!userId) return false;
-      return visibleRaisedHands.some((entry) => entry.userId === userId);
-    },
-    [visibleRaisedHands],
-  );
+  const isHandRaised = (userId: string | null | undefined) =>
+    Boolean(userId) && raisedHands.some((entry) => entry.userId === userId);
 
-  const getRaiseHandOrder = useCallback(
-    (userId: string | null | undefined) => {
-      if (!userId) return null;
-      const index = visibleRaisedHands.findIndex(
-        (entry) => entry.userId === userId,
-      );
-      return index >= 0 ? index + 1 : null;
-    },
-    [visibleRaisedHands],
-  );
+  const getRaiseHandOrder = (userId: string | null | undefined) => {
+    const index = raisedHands.findIndex((entry) => entry.userId === userId);
+    return index >= 0 ? index + 1 : null;
+  };
 
   return {
     canSendCallReactions,
-    raisedHands: visibleRaisedHands,
-    localHandRaised: visibleLocalHandRaised,
+    raisedHands,
+    localHandRaised,
     sendReaction,
     toggleRaiseHand,
     getFloatingReactions,

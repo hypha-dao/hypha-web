@@ -1,178 +1,153 @@
+/**
+ * In-call raise hand and reactions, in Element Call's event format
+ * (element-hq/element-call `src/reactions/`): both point at the sender's own
+ * `m.call.member` event, so everyone in the call resolves them the same way.
+ */
 import { EventType, RelationType } from 'matrix-js-sdk';
 import type { MatrixEvent } from 'matrix-js-sdk';
+import { isValidReactionKey } from '../../reactions';
 
-/** WCUX-REACT-1 — room-scoped anchor for in-call m.reaction annotations. */
+/** A reaction floating on a tile; not a timeline message. */
+export const CALL_REACTION_EVENT_TYPE = 'io.element.call.reaction';
+/** `m.reaction` key of a raised hand (U+1F590 U+FE0F). */
+export const CALL_RAISE_HAND_KEY = '\u{1F590}\u{FE0F}';
+
+/** Room notices older builds sent; kept so history stays hidden. */
 export const CALL_SESSION_ANCHOR_TYPE = 'io.hypha.call.session_anchor.v1';
-
-/** WCUX-REACT-2 — ephemeral raise-hand notices (last event per user wins). */
 export const CALL_RAISE_HAND_NOTICE_TYPE = 'io.hypha.call.raise_hand.v1';
-export const CALL_RAISE_HAND_FIELD = 'io.hypha.call.raise_hand';
 
-export const CALL_FLOATING_REACTION_MS = 2_500;
-export const CALL_FLOATING_REACTION_MAX_PER_TILE = 3;
+/** One reaction per person at a time; extras are dropped. */
+export const CALL_FLOATING_REACTION_MS = 3_000;
+
+/** A current call membership: what reactions point at. */
+export type CallMembershipRef = {
+  eventId: string;
+  userId: string;
+  deviceId: string;
+};
 
 export type CallRaisedHandEntry = {
   userId: string;
   raisedAt: number;
 };
 
-type AnchorContent = {
-  [CALL_SESSION_ANCHOR_TYPE]?: boolean;
-  call_session_id?: string;
-  /** Matrix `GroupCall.groupCallId` — shared by everyone in the same room call. */
-  group_call_id?: string;
+export type CallHandReaction = CallRaisedHandEntry & {
+  eventId: string;
+  membershipEventId: string;
 };
 
-type RaiseHandContent = {
-  [CALL_RAISE_HAND_NOTICE_TYPE]?: boolean;
-  [CALL_RAISE_HAND_FIELD]?: boolean;
-  /** Matrix `GroupCall.groupCallId` — scopes raise-hand to one in-room call session. */
-  group_call_id?: string;
-  call_session_id?: string;
+/** Element Call's names for the emojis it has a sound for; others are `generic`. */
+const ELEMENT_REACTION_NAMES: Readonly<Record<string, string>> = {
+  '👍': 'thumbsup',
+  '🎉': 'party',
+  '👏': 'clapping',
+  '🐶': 'dog',
+  '🐱': 'cat',
+  '💡': 'lightbulb',
+  '🦗': 'crickets',
+  '👎': 'thumbsdown',
+  '😵‍💫': 'dizzy',
+  '👌': 'ok',
+  '🥰': 'heart',
+  '😄': 'laugh',
+  '🦌': 'deer',
+  '🤘': 'rock',
+  '👋': 'wave',
+  '🥁': 'drum',
+  '🛎️': 'bell',
 };
 
-export function isCallSessionAnchorEvent(event: MatrixEvent): boolean {
-  if (event.getType() !== EventType.RoomMessage) return false;
-  const content = event.getContent() as AnchorContent;
-  return content[CALL_SESSION_ANCHOR_TYPE] === true;
-}
-
-export function isCallRaiseHandNoticeEvent(event: MatrixEvent): boolean {
-  if (event.getType() !== EventType.RoomMessage) return false;
-  const content = event.getContent() as RaiseHandContent;
-  return content[CALL_RAISE_HAND_NOTICE_TYPE] === true;
+export function callReactionName(emoji: string): string {
+  return ELEMENT_REACTION_NAMES[emoji] ?? 'generic';
 }
 
 /** Ephemeral in-call notices that must never appear in the human chat timeline. */
 export function isCallEphemeralRoomMessageEvent(event: MatrixEvent): boolean {
-  return isCallSessionAnchorEvent(event) || isCallRaiseHandNoticeEvent(event);
+  if (event.getType() !== EventType.RoomMessage) return false;
+  const content = event.getContent() as Record<string, unknown>;
+  return (
+    content[CALL_SESSION_ANCHOR_TYPE] === true ||
+    content[CALL_RAISE_HAND_NOTICE_TYPE] === true
+  );
 }
 
-export function readCallSessionAnchorId(event: MatrixEvent): string | null {
-  if (!isCallSessionAnchorEvent(event)) return null;
-  const content = event.getContent() as AnchorContent;
-  const id = content.call_session_id?.trim();
-  return id || null;
-}
+type Relation = { rel_type?: string; event_id?: string; key?: string };
 
-/** Group call id stored on the anchor (preferred for reaction correlation). */
-export function readCallSessionAnchorGroupCallId(
+/** The membership an event points at, only if it belongs to the event's sender. */
+function ownMembershipTarget(
   event: MatrixEvent,
-): string | null {
-  if (!isCallSessionAnchorEvent(event)) return null;
-  const content = event.getContent() as AnchorContent;
-  const id = (content.group_call_id ?? content.call_session_id)?.trim();
-  return id || null;
+  relationType: RelationType,
+  memberships: readonly CallMembershipRef[],
+): CallMembershipRef | null {
+  const relates = event.getContent()?.['m.relates_to'] as Relation | undefined;
+  if (relates?.rel_type !== relationType) return null;
+  const sender = event.getSender();
+  return (
+    memberships.find(
+      (m) => m.eventId === relates.event_id && m.userId === sender,
+    ) ?? null
+  );
 }
 
-/**
- * First anchor for `groupCallId` wins so every participant annotates the same event.
- */
-export function findCallReactionAnchorEventId(
-  eventsOldestFirst: MatrixEvent[],
-  groupCallId: string,
-): string | null {
-  const target = groupCallId.trim();
-  if (!target) return null;
-  for (const event of eventsOldestFirst) {
-    if (readCallSessionAnchorGroupCallId(event) !== target) continue;
-    const eventId = event.getId?.()?.trim();
-    if (eventId) return eventId;
-  }
-  return null;
-}
-
-export function parseCallReactionAnnotation(
+export function parseCallRaisedHand(
   event: MatrixEvent,
-  anchorEventId: string,
-): { userId: string; key: string } | null {
+  memberships: readonly CallMembershipRef[],
+): CallHandReaction | null {
   if (event.getType() !== EventType.Reaction || event.isRedacted()) return null;
-  const relates = event.getWireContent()?.['m.relates_to'] as
-    | { rel_type?: string; event_id?: string; key?: string }
-    | undefined;
-  if (
-    relates?.rel_type !== RelationType.Annotation ||
-    relates.event_id !== anchorEventId
-  ) {
-    return null;
-  }
-  const key = relates.key?.trim();
-  const userId = event.getSender()?.trim();
-  if (!key || !userId) return null;
-  return { userId, key };
-}
-
-export function readCallRaiseHandGroupCallId(
-  event: MatrixEvent,
-): string | null {
-  if (!isCallRaiseHandNoticeEvent(event)) return null;
-  const content = event.getContent() as RaiseHandContent;
-  const id = (content.group_call_id ?? content.call_session_id)?.trim();
-  return id || null;
-}
-
-export function parseCallRaiseHandNotice(event: MatrixEvent): {
-  userId: string;
-  raised: boolean;
-  raisedAt: number;
-  groupCallId: string | null;
-} | null {
-  if (event.getType() !== EventType.RoomMessage || event.isRedacted()) {
-    return null;
-  }
-  const content = event.getContent() as RaiseHandContent;
-  if (content[CALL_RAISE_HAND_NOTICE_TYPE] !== true) return null;
-  const userId = event.getSender()?.trim();
-  if (!userId) return null;
+  const relates = event.getContent()?.['m.relates_to'] as Relation | undefined;
+  if (relates?.key !== CALL_RAISE_HAND_KEY) return null;
+  const target = ownMembershipTarget(
+    event,
+    RelationType.Annotation,
+    memberships,
+  );
+  const eventId = event.getId();
+  if (!target || !eventId) return null;
   return {
-    userId,
-    raised: content[CALL_RAISE_HAND_FIELD] === true,
+    eventId,
+    membershipEventId: target.eventId,
+    userId: target.userId,
     raisedAt: event.getTs(),
-    groupCallId: readCallRaiseHandGroupCallId(event),
   };
 }
 
-/** True when call reactions UI should follow the space the user is viewing (not another pinned call). */
-export function callReactionsApplyToPinnedSpace(
-  pinnedCallSpaceSlug: string | null | undefined,
-  boundSpaceSlug: string | null | undefined,
-): boolean {
-  const pinned = pinnedCallSpaceSlug?.trim();
-  if (!pinned) return true;
-  const bound = boundSpaceSlug?.trim();
-  if (!bound) return true;
-  return pinned === bound;
-}
-
-/** Last raise-hand notice per user wins (WCUX-REACT-2), scoped to one group call. */
-export function aggregateCallRaisedHands(
-  eventsOldestFirst: MatrixEvent[],
-  groupCallId?: string | null,
-): CallRaisedHandEntry[] {
-  const target = groupCallId?.trim();
-  if (!target) return [];
-  const latestByUser = new Map<string, CallRaisedHandEntry>();
-  for (const event of eventsOldestFirst) {
-    const parsed = parseCallRaiseHandNotice(event);
-    if (!parsed || parsed.groupCallId !== target) continue;
-    if (!parsed.raised) {
-      latestByUser.delete(parsed.userId);
-      continue;
-    }
-    latestByUser.set(parsed.userId, {
-      userId: parsed.userId,
-      raisedAt: parsed.raisedAt,
-    });
+export function parseCallReaction(
+  event: MatrixEvent,
+  memberships: readonly CallMembershipRef[],
+): { userId: string; emoji: string } | null {
+  if (event.getType() !== CALL_REACTION_EVENT_TYPE || event.isRedacted()) {
+    return null;
   }
-  return [...latestByUser.values()].sort((a, b) => a.raisedAt - b.raisedAt);
+  const target = ownMembershipTarget(
+    event,
+    RelationType.Reference,
+    memberships,
+  );
+  const emoji = (event.getContent() as { emoji?: unknown }).emoji;
+  if (!target || typeof emoji !== 'string' || !isValidReactionKey(emoji)) {
+    return null;
+  }
+  return { userId: target.userId, emoji };
 }
 
-/** Drop raise-hand entries for users no longer in the group call (stale timeline notices). */
-export function filterCallRaisedHandsToInCallParticipants(
-  entries: CallRaisedHandEntry[],
-  inCallUserIds: string[] | null | undefined,
+/**
+ * Hands on current memberships, one per person, first raised first. A hand on
+ * a replaced or departed membership is not raised any more.
+ */
+export function orderCallRaisedHands(
+  hands: Iterable<CallHandReaction>,
+  memberships: readonly CallMembershipRef[],
 ): CallRaisedHandEntry[] {
-  if (!inCallUserIds?.length) return [];
-  const inCall = new Set(inCallUserIds);
-  return entries.filter((entry) => inCall.has(entry.userId));
+  const current = new Set(memberships.map((m) => m.eventId));
+  const byUser = new Map<string, number>();
+  for (const hand of hands) {
+    if (!current.has(hand.membershipEventId)) continue;
+    const earlier = byUser.get(hand.userId);
+    if (earlier === undefined || hand.raisedAt < earlier) {
+      byUser.set(hand.userId, hand.raisedAt);
+    }
+  }
+  return [...byUser]
+    .map(([userId, raisedAt]) => ({ userId, raisedAt }))
+    .sort((a, b) => a.raisedAt - b.raisedAt);
 }
