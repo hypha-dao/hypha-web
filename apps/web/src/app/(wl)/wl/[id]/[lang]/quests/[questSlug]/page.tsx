@@ -12,10 +12,10 @@ type PageProps = {
 /**
  * One quest, Overview: a nested page as in the main app (the quest screen is a
  * full page with its own tabs, not an aside). Edit controls appear only on a
- * host with login whose client enabled `quest` (see `SpaceQuestDetail`); no
- * discussion (Matrix is not mounted here). `new` is the create page, not
- * served. The data comes from the Space's quest route, which checks access and
- * finds the quest among this Space's quests only.
+ * host with login whose client enabled `quest`, and "Open discussion" only
+ * where the chat engine runs (see `SpaceQuestDetail`). `new` is the create
+ * page, not served. The data comes from the Space's quest route, which
+ * checks access and finds the quest among this Space's quests only.
  */
 export default async function WhiteLabelQuestPage(props: PageProps) {
   const { id: slug, questSlug: raw } = await props.params;

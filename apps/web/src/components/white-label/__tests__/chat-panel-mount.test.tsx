@@ -11,7 +11,8 @@ import { SWRConfig } from 'swr';
  * white-label root layout mounts (see `app/(wl)/layout.tsx`), signed out.
  * Only the edges are replaced: the router, the network and the media query.
  * The panel must render its own content, not the crash fallback, and the page
- * beside it must take the room the panel leaves.
+ * beside it must take the room the panel leaves. The top bar's chat button
+ * (the main app's `HumanSidebarTrigger`, no calls) opens it.
  */
 
 const navigation = vi.hoisted(() => {
@@ -28,7 +29,8 @@ const navigation = vi.hoisted(() => {
     useRouter: () => router,
     usePathname: () => '/en/overview',
     useSearchParams: () => new URLSearchParams(),
-    useParams: () => ({ lang: 'en' }),
+    // A host page's route has the Space as `id` (`/wl/[id]/[lang]/...`).
+    useParams: () => ({ id: 'test-space', lang: 'en' }),
   });
 });
 vi.mock('next/navigation', navigation);
@@ -54,6 +56,7 @@ import { AnonymousAuthProvider } from '@hypha-platform/authentication';
 import { TooltipProvider } from '@hypha-platform/ui';
 import {
   ActionCapabilitiesProvider,
+  HumanSidebarTrigger,
   MemberPresenceProvider,
   PanelProviders,
   SpacesRailProvider,
@@ -77,7 +80,13 @@ function OpenOnMount() {
   return null;
 }
 
-function HostTree({ open }: { open: boolean }) {
+function HostTree({
+  open,
+  withButton = false,
+}: {
+  open: boolean;
+  withButton?: boolean;
+}) {
   return (
     <AnonymousAuthProvider>
       <SWRConfig
@@ -115,12 +124,17 @@ function HostTree({ open }: { open: boolean }) {
                   voteLive: true,
                   createActions: [],
                   questHelper: false,
+                  discussion: true,
+                  agentReplies: false,
                 }}
               >
                 <MemberPresenceProvider>
                   <PanelProviders>
                     <SpacesRailProvider>
                       {open ? <OpenOnMount /> : null}
+                      {withButton ? (
+                        <HumanSidebarTrigger calls={false} />
+                      ) : null}
                       <WhiteLabelChatPanel spaceSlug="test-space" lang="en">
                         <p>{PAGE_TEXT}</p>
                       </WhiteLabelChatPanel>
@@ -206,5 +220,24 @@ describe('the chat panel on a host with login', () => {
     expect(page?.className.split(/\s+/)).toEqual(
       expect.arrayContaining(['flex-1', 'min-w-0']),
     );
+  });
+
+  it('the chat button opens the panel, then steps aside while it is open', async () => {
+    const label = (
+      defaultMessages as unknown as Record<string, Record<string, string>>
+    ).HumanChatPanel!.openPanel!;
+    await act(async () => {
+      render(<HostTree open={false} withButton />);
+    });
+    const button = screen.getByRole('button', { name: label });
+    // No call dot: hosts have no calls.
+    expect(button.parentElement?.querySelector('.animate-ping')).toBeNull();
+    await act(async () => {
+      button.click();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(document.querySelector('[data-sidebar="sidebar"]')).not.toBeNull();
+    expect(screen.queryByText(CRASH_TEXT)).toBeNull();
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
   });
 });

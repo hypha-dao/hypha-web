@@ -188,6 +188,10 @@ export default async function WhiteLabelRootLayout({
                       // Runtime switch (env), read per request: the quest
                       // helper is on only with the opt-in value (off by default).
                       questHelper: isQuestHelperOn(),
+                      // Item discussions open where the chat engine runs.
+                      discussion: chatOn,
+                      // Nothing answers an agent mention on a host yet.
+                      agentReplies: false,
                     }}
                   >
                     {/* Context providers the shared sections read. The Matrix
