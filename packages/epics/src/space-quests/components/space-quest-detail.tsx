@@ -1640,7 +1640,7 @@ export function SpaceQuestDetail({
         quest.slug,
         latestTask.description,
         spaceSlug,
-        { channel: 'quest' },
+        { channel: 'quest', roomKind: 'quest-task' },
       );
     })();
     previousTaskSlugRef.current = activeTaskSlug;

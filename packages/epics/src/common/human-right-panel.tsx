@@ -143,6 +143,7 @@ import { useChatRoomTyping } from './human-chat-panel/use-chat-room-typing';
 import type { ChatPanelTab } from './human-chat-panel';
 import { useQuestHelperEnabled } from './action-capabilities';
 import { useHumanChatPanel } from './human-chat-panel-context';
+import { planQuestChannelJoin } from './quest-channel-join';
 import {
   applyConversationRoomTitle,
   MyConnections,
@@ -1332,6 +1333,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     coherenceChannel,
     coherenceContextSectionKey,
     coherenceItemHref,
+    coherenceRoomKind,
     coherenceOpenNonce,
     open,
     closeCoherenceChat,
@@ -4886,30 +4888,46 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
             setIsJoining(false);
             return;
           }
-          const isCurrent = () =>
-            !cancelled && joinEpochRef.current === joinEpoch;
-          const openQuest = () =>
-            draftId
-              ? getQuestDraftRoom(openingSpaceSlug, draftId)
-              : getQuestRoom(openingSpaceSlug, questSlug);
-          if (targetRoomId) {
-            const openedRoomId = await openQuest();
-            if (!isCurrent()) return;
-            targetRoomId = openedRoomId;
+          const questJoin = planQuestChannelJoin({
+            roomKind: coherenceRoomKind,
+            passedRoomId: targetRoomId,
+          });
+          if (questJoin.action === 'abort') {
+            setIsJoining(false);
+            return;
+          }
+          if (questJoin.action === 'join-passed') {
+            targetRoomId = await promiseWithTimeout(
+              matrixRef.current.joinRoom(questJoin.roomId),
+              COHERENCE_ROOM_JOIN_TIMEOUT_MS,
+              'Coherence room join timed out',
+            );
           } else {
-            targetRoomId = await openSignalThreadRoom({
-              open: openQuest,
-              isCurrent,
-              onOpened: (openedRoomId) =>
-                openCoherenceChat(
-                  openedRoomId,
-                  coherenceTitle || '',
-                  questSlug,
-                  coherenceDescription,
-                  openingSpaceSlug,
-                  { channel: 'quest' },
-                ),
-            });
+            const isCurrent = () =>
+              !cancelled && joinEpochRef.current === joinEpoch;
+            const openQuest = () =>
+              draftId
+                ? getQuestDraftRoom(openingSpaceSlug, draftId)
+                : getQuestRoom(openingSpaceSlug, questSlug);
+            if (targetRoomId) {
+              const openedRoomId = await openQuest();
+              if (!isCurrent()) return;
+              targetRoomId = openedRoomId;
+            } else {
+              targetRoomId = await openSignalThreadRoom({
+                open: openQuest,
+                isCurrent,
+                onOpened: (openedRoomId) =>
+                  openCoherenceChat(
+                    openedRoomId,
+                    coherenceTitle || '',
+                    questSlug,
+                    coherenceDescription,
+                    openingSpaceSlug,
+                    { channel: 'quest' },
+                  ),
+              });
+            }
           }
           if (!targetRoomId) return;
         } else if (!targetRoomId) {
@@ -5047,6 +5065,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     getDealRoom,
     revealRoomTimeline,
     coherenceChannel,
+    coherenceRoomKind,
     coherenceOpenNonce,
   ]);
 
