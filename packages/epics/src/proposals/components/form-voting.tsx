@@ -240,7 +240,10 @@ export const FormVoting = ({
 
   const handleWithdraw = async () => {
     try {
-      await withdrawProposal();
+      const result = await withdrawProposal();
+      if (result == null) {
+        throw new Error('Failed to withdraw proposal');
+      }
       await deleteDocument();
       await onWithdrawSuccess?.();
       await new Promise((resolve) => setTimeout(resolve, 200));

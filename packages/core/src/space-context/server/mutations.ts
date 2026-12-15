@@ -604,7 +604,12 @@ export async function revertSpaceContextSectionsByDocumentId(
         else ${spaceContextSections.markdown}
       end`,
       status: sql`case
-        when ${spaceContextSections.ratifiedDocumentId} is not null then 'ratified'
+        when ${spaceContextSections.ratifiedDocumentId} is not null
+          and ${spaceContextSections.ratifiedMarkdown} is not null
+          then 'ratified'
+        when ${spaceContextSections.ratifiedDocumentId} is not null
+          and trim(coalesce(${spaceContextSections.markdown}, '')) = '' then 'not_started'
+        when ${spaceContextSections.ratifiedDocumentId} is not null then 'draft'
         else 'rejected'
       end`,
       proposalDocumentId: sql`case
@@ -628,7 +633,9 @@ function withdrawnProposalRestoreSet() {
       else ${spaceContextSections.markdown}
     end`,
     status: sql`case
-      when ${spaceContextSections.ratifiedDocumentId} is not null then 'ratified'
+      when ${spaceContextSections.ratifiedDocumentId} is not null
+        and ${spaceContextSections.ratifiedMarkdown} is not null
+        then 'ratified'
       when trim(coalesce(${spaceContextSections.markdown}, '')) = '' then 'not_started'
       else 'draft'
     end`,

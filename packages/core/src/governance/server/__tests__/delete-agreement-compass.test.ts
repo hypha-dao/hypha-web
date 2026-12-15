@@ -19,6 +19,8 @@ vi.mock(
 
 import { deleteAgreementBySlug } from '../mutations';
 
+const SLUG = 'ratify-compass:-short-term-goals-b165f22d';
+
 describe('deleteAgreementBySlug Compass restore', () => {
   beforeEach(() => {
     restoreSpaceContextSectionsAfterWithdrawnProposal.mockReset();
@@ -29,6 +31,16 @@ describe('deleteAgreementBySlug Compass restore', () => {
 
   it('restores Compass sections before deleting the documents row', async () => {
     const order: string[] = [];
+    const tx = {
+      delete: () => {
+        order.push('delete');
+        return {
+          where: () => ({
+            returning: () => [{ id: 6120, slug: SLUG }],
+          }),
+        };
+      },
+    };
     const db = {
       select: () => ({
         from: () => ({
@@ -37,16 +49,7 @@ describe('deleteAgreementBySlug Compass restore', () => {
           }),
         }),
       }),
-      delete: () => {
-        order.push('delete');
-        return {
-          where: () => ({
-            returning: () => [
-              { id: 6120, slug: 'ratify-compass:-short-term-goals-b165f22d' },
-            ],
-          }),
-        };
-      },
+      transaction: async (cb: (inner: typeof tx) => Promise<unknown>) => cb(tx),
     } as never;
 
     restoreSpaceContextSectionsAfterWithdrawnProposal.mockImplementation(
@@ -56,14 +59,66 @@ describe('deleteAgreementBySlug Compass restore', () => {
       },
     );
 
-    await deleteAgreementBySlug(
-      { slug: 'ratify-compass:-short-term-goals-b165f22d' },
-      { db },
-    );
+    await deleteAgreementBySlug({ slug: SLUG }, { db });
 
     expect(
       restoreSpaceContextSectionsAfterWithdrawnProposal,
-    ).toHaveBeenCalledWith({ documentId: 6120 }, { db });
+    ).toHaveBeenCalledWith({ documentId: 6120 }, { db: tx });
+    expect(deleteUnacceptedProposedQuestByDocumentId).toHaveBeenCalledWith(
+      { documentId: 6120 },
+      { db: tx },
+    );
     expect(order).toEqual(['restore', 'delete']);
+  });
+
+  it('leaves sections proposed and linked if the documents delete fails', async () => {
+    const section = {
+      status: 'proposed',
+      proposalDocumentId: 6120 as number | null,
+    };
+    restoreSpaceContextSectionsAfterWithdrawnProposal.mockImplementation(
+      async () => {
+        section.status = 'draft';
+        section.proposalDocumentId = null;
+        return 1;
+      },
+    );
+
+    const tx = {
+      delete: () => {
+        throw new Error('Failed to delete agreement');
+      },
+    };
+    const db = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: () => [{ id: 6120 }],
+          }),
+        }),
+      }),
+      transaction: async (cb: (inner: typeof tx) => Promise<unknown>) => {
+        const snapshot = { ...section };
+        try {
+          return await cb(tx);
+        } catch (error) {
+          section.status = snapshot.status;
+          section.proposalDocumentId = snapshot.proposalDocumentId;
+          throw error;
+        }
+      },
+    } as never;
+
+    await expect(deleteAgreementBySlug({ slug: SLUG }, { db })).rejects.toThrow(
+      'Failed to delete agreement',
+    );
+
+    expect(section).toEqual({
+      status: 'proposed',
+      proposalDocumentId: 6120,
+    });
+    expect(
+      restoreSpaceContextSectionsAfterWithdrawnProposal,
+    ).toHaveBeenCalledWith({ documentId: 6120 }, { db: tx });
   });
 });
