@@ -16,6 +16,8 @@ import {
   splitLeadParagraph,
   statusMatchesFilter,
   canLinkCompassSectionsToProposal,
+  compassProposalVoteOutcome,
+  isProposableSection,
 } from '../index';
 import { isUntouchedRetiredDefaultRow, mapSectionRow } from '../server/map-row';
 
@@ -141,6 +143,46 @@ describe('space context catalog', () => {
     expect(mapSectionRow({ ...row, sectionKey: 'mission' })?.sectionKey).toBe(
       'mission',
     );
+  });
+
+  it('stops reading a section as on voting once its proposal is withdrawn', () => {
+    const row = {
+      id: 4,
+      spaceId: 95,
+      sectionKey: 'objectives',
+      markdown: 'Goal 1 — 5 Spaces in active daily use.',
+      status: 'proposed',
+      version: 3,
+      proposalDocumentId: 6120,
+      ratifiedDocumentId: null,
+      ratifiedAt: null,
+      updatedByPersonId: 56,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as unknown as Parameters<typeof mapSectionRow>[0];
+    const voting = mapSectionRow(row);
+    expect(voting?.status).toBe('proposed');
+    expect(voting && isProposableSection(voting)).toBe(false);
+
+    const withdrawn = mapSectionRow({ ...row, proposalDocumentId: null });
+    expect(withdrawn?.status).toBe('draft');
+    expect(withdrawn && isProposableSection(withdrawn)).toBe(true);
+    expect(
+      mapSectionRow({
+        ...row,
+        proposalDocumentId: null,
+        markdown: ' ',
+      })?.status,
+    ).toBe('not_started');
+    expect(
+      mapSectionRow({
+        ...row,
+        proposalDocumentId: null,
+        ratifiedDocumentId: 9,
+        ratifiedMarkdown: 'We restore land.',
+        markdown: 'Amended mission.',
+      })?.status,
+    ).toBe('ratified');
   });
 
   it('stops reading a section as ratified once its agreement is gone', () => {
@@ -304,6 +346,45 @@ describe('space context filters', () => {
     expect(
       canLinkCompassSectionsToProposal({ ...ready, documentId: undefined }),
     ).toBe(false);
+  });
+
+  it('leaves Compass On voting only while the linked proposal is still live', () => {
+    const live = {
+      accepted: new Set<number>(),
+      rejected: new Set<number>(),
+      withdrawn: new Set<number>(),
+    };
+    expect(
+      compassProposalVoteOutcome({
+        document: { web3ProposalId: 6345 },
+        outcomes: live,
+      }),
+    ).toBe('still_voting');
+    expect(
+      compassProposalVoteOutcome({
+        document: null,
+        outcomes: live,
+      }),
+    ).toBe('withdrawn');
+    expect(
+      compassProposalVoteOutcome({
+        document: { web3ProposalId: 6346 },
+        outcomes: { ...live, withdrawn: new Set([6346]) },
+      }),
+    ).toBe('withdrawn');
+    // Expired proposals join this same rejected set on-chain.
+    expect(
+      compassProposalVoteOutcome({
+        document: { web3ProposalId: 9 },
+        outcomes: { ...live, rejected: new Set([9]) },
+      }),
+    ).toBe('rejected');
+    expect(
+      compassProposalVoteOutcome({
+        document: { web3ProposalId: 11 },
+        outcomes: { ...live, accepted: new Set([11]) },
+      }),
+    ).toBe('accepted');
   });
 });
 

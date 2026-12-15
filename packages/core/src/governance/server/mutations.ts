@@ -26,6 +26,7 @@ import {
 import { parseCapitalKey } from '../../network/capitals';
 import { writeTokenCapital } from '../../network/capital-columns';
 import { deleteUnacceptedProposedQuestByDocumentId } from '../../space-quests/server/delete-proposed-quest-for-document';
+import { restoreSpaceContextSectionsAfterWithdrawnProposal } from '../../space-context/server/mutations';
 import { requireOnChainSpace } from './require-on-chain-space';
 
 export const createAgreement = async (
@@ -146,7 +147,11 @@ export const deleteAgreementBySlug = async (
     throw new Error('Failed to delete agreement');
   }
 
-  // Quest proposals: drop the still-proposed quest before ON DELETE SET NULL.
+  // Compass / quests: restore or drop the proposed card before ON DELETE SET NULL.
+  await restoreSpaceContextSectionsAfterWithdrawnProposal(
+    { documentId: existing.id },
+    { db },
+  );
   await deleteUnacceptedProposedQuestByDocumentId(
     { documentId: existing.id },
     { db },

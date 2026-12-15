@@ -94,3 +94,41 @@ export function canLinkCompassSectionsToProposal({
     sectionCount > 0
   );
 }
+
+export type CompassProposalVoteOutcome =
+  | 'still_voting'
+  | 'accepted'
+  | 'rejected'
+  | 'withdrawn';
+
+type CompassProposalOutcomes = {
+  accepted: ReadonlySet<number>;
+  rejected: ReadonlySet<number>;
+  withdrawn: ReadonlySet<number>;
+};
+
+/**
+ * How Agreements classifies the linked proposal. Compass On voting follows
+ * this: withdrawn rows are omitted, rejected/expired live in the on-chain
+ * rejected set, accepted is executed.
+ *
+ * Withdraw deletes the documents row (`ON DELETE SET NULL` on
+ * `proposal_document_id`), so a missing document is withdrawn.
+ */
+export function compassProposalVoteOutcome({
+  document,
+  outcomes,
+}: {
+  document: { web3ProposalId: number | null } | null;
+  outcomes: CompassProposalOutcomes | null;
+}): CompassProposalVoteOutcome {
+  if (document == null) return 'withdrawn';
+  if (outcomes == null) return 'still_voting';
+  const pid = document.web3ProposalId;
+  if (pid == null) return 'still_voting';
+  const id = Number(pid);
+  if (outcomes.withdrawn.has(id)) return 'withdrawn';
+  if (outcomes.accepted.has(id)) return 'accepted';
+  if (outcomes.rejected.has(id)) return 'rejected';
+  return 'still_voting';
+}

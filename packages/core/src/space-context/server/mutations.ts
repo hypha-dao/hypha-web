@@ -618,6 +618,65 @@ export async function revertSpaceContextSectionsByDocumentId(
   return result.length;
 }
 
+/** Restore the pre-proposal card after Withdraw. Not rejected: Agreements omit withdrawn rows. */
+function withdrawnProposalRestoreSet() {
+  return {
+    markdown: sql`case
+      when ${spaceContextSections.ratifiedDocumentId} is not null
+        and ${spaceContextSections.ratifiedMarkdown} is not null
+        then ${spaceContextSections.ratifiedMarkdown}
+      else ${spaceContextSections.markdown}
+    end`,
+    status: sql`case
+      when ${spaceContextSections.ratifiedDocumentId} is not null then 'ratified'
+      when trim(coalesce(${spaceContextSections.markdown}, '')) = '' then 'not_started'
+      else 'draft'
+    end`,
+    proposalDocumentId: null,
+    updatedAt: new Date(),
+  };
+}
+
+/**
+ * Must run before the documents row is deleted (`ON DELETE SET NULL`).
+ * Quests delete the proposed quest in the same moment.
+ */
+export async function restoreSpaceContextSectionsAfterWithdrawnProposal(
+  { documentId }: { documentId: number },
+  { db }: DbConfig,
+): Promise<number> {
+  const result = await db
+    .update(spaceContextSections)
+    .set(withdrawnProposalRestoreSet())
+    .where(
+      and(
+        eq(spaceContextSections.proposalDocumentId, documentId),
+        eq(spaceContextSections.status, 'proposed'),
+      ),
+    )
+    .returning();
+  return result.length;
+}
+
+/** Heal cards whose proposal row is already gone (Withdraw after SET NULL). */
+export async function restoreOrphanProposedSpaceContextSections(
+  { spaceId }: { spaceId: number },
+  { db }: DbConfig,
+): Promise<number> {
+  const result = await db
+    .update(spaceContextSections)
+    .set(withdrawnProposalRestoreSet())
+    .where(
+      and(
+        eq(spaceContextSections.spaceId, spaceId),
+        eq(spaceContextSections.status, 'proposed'),
+        isNull(spaceContextSections.proposalDocumentId),
+      ),
+    )
+    .returning();
+  return result.length;
+}
+
 export function leadFromSectionMarkdown(markdown: string): string {
   return firstMarkdownParagraph(markdown);
 }

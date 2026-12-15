@@ -2,14 +2,13 @@ import { inArray } from 'drizzle-orm';
 import { documents } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
 import { findSpaceBySlug } from '../../space/server/queries';
-import {
-  attachProposalStatusToDocument,
-  fetchProposalOutcomeSetsForSpace,
-} from '../../governance/server/resolve-document-proposal-status';
-import type { Document } from '../../governance/types';
+import { fetchProposalOutcomeSetsForSpace } from '../../governance/server/resolve-document-proposal-status';
+import { compassProposalVoteOutcome } from '../sections';
 import { listSpaceContextSections } from './queries';
 import {
   ratifySpaceContextSectionsByDocumentId,
+  restoreOrphanProposedSpaceContextSections,
+  restoreSpaceContextSectionsAfterWithdrawnProposal,
   revertSpaceContextSectionsByDocumentId,
 } from './mutations';
 import type { SpaceContextOverview } from '../types';
@@ -25,10 +24,27 @@ export async function syncSpaceContextProposalStatuses(
   const overview = await listSpaceContextSections({ spaceSlug }, { db });
   if (!overview) return null;
 
-  const proposed = overview.sections.filter(
-    (section) => section.status === 'proposed' && section.proposalDocumentId,
+  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const spaceId = space?.id ?? overview.sections[0]?.spaceId;
+  let changed = false;
+  if (spaceId != null) {
+    const restored = await restoreOrphanProposedSpaceContextSections(
+      { spaceId },
+      { db },
+    );
+    if (restored > 0) changed = true;
+  }
+
+  const current = changed
+    ? await listSpaceContextSections({ spaceSlug }, { db })
+    : overview;
+  if (!current) return null;
+
+  const proposed = current.sections.filter(
+    (section) =>
+      section.status === 'proposed' && section.proposalDocumentId != null,
   );
-  if (proposed.length === 0) return overview;
+  if (proposed.length === 0) return current;
 
   const documentIds = [
     ...new Set(
@@ -41,11 +57,8 @@ export async function syncSpaceContextProposalStatuses(
     .select()
     .from(documents)
     .where(inArray(documents.id, documentIds));
+  const docsById = new Map(docs.map((doc) => [doc.id, doc]));
 
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
-  // The proposal page reads the latest block, so a passed vote shows as closed
-  // there at once. On Base the safe head trails that by about a minute, which
-  // left the card on "On voting" until safe caught up.
   const outcomes =
     space?.web3SpaceId != null
       ? await fetchProposalOutcomeSetsForSpace(space.web3SpaceId, {
@@ -53,26 +66,29 @@ export async function syncSpaceContextProposalStatuses(
         })
       : null;
 
-  for (const doc of docs) {
-    const withStatus = attachProposalStatusToDocument(
-      doc as Document,
+  for (const section of proposed) {
+    const documentId = section.proposalDocumentId;
+    if (documentId == null) continue;
+    const document = docsById.get(documentId) ?? null;
+    const outcome = compassProposalVoteOutcome({
+      document: document
+        ? { web3ProposalId: document.web3ProposalId ?? null }
+        : null,
       outcomes,
-    );
-    const withdrawn =
-      doc.web3ProposalId != null &&
-      outcomes?.withdrawn.has(Number(doc.web3ProposalId));
-    if (withStatus.status === 'accepted') {
-      await ratifySpaceContextSectionsByDocumentId(
-        { documentId: doc.id },
-        { db },
-      );
-    } else if (withStatus.status === 'rejected' || withdrawn) {
-      await revertSpaceContextSectionsByDocumentId(
-        { documentId: doc.id },
+    });
+    if (outcome === 'still_voting') continue;
+    changed = true;
+    if (outcome === 'accepted') {
+      await ratifySpaceContextSectionsByDocumentId({ documentId }, { db });
+    } else if (outcome === 'rejected') {
+      await revertSpaceContextSectionsByDocumentId({ documentId }, { db });
+    } else {
+      await restoreSpaceContextSectionsAfterWithdrawnProposal(
+        { documentId },
         { db },
       );
     }
   }
 
-  return listSpaceContextSections({ spaceSlug }, { db });
+  return changed ? listSpaceContextSections({ spaceSlug }, { db }) : current;
 }
