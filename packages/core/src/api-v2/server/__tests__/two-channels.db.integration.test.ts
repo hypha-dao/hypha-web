@@ -15,7 +15,9 @@ import { drizzle } from 'drizzle-orm/node-postgres';
  *   channel's data.
  */
 vi.mock('server-only', () => ({}));
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
+// The first import of the feature graph (chain and coherence modules) is slow under the test
+// transform: done once in `beforeAll`, which gets the long timeout.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 300_000 });
 
 const holder = vi.hoisted(() => ({
   platform: null as unknown,
@@ -66,6 +68,13 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
     let source: Pool;
     let channelId: string;
     let hyphaChannelId: string;
+    let steps: {
+      resolveCaller: typeof import('../../../access/resolve-caller').resolveCaller;
+      bindCallerToChannel: typeof import('../../../access/resolve-caller').bindCallerToChannel;
+      resolveChannelAccess: typeof import('../../../control-plane/resolver').resolveChannelAccess;
+    };
+    let buildMeV2: typeof import('../me').buildMeV2;
+    let buildSpaceV2: typeof import('../spaces').buildSpaceV2;
 
     const q = (text: string, values: unknown[] = []) =>
       platform.query(text, values);
@@ -77,6 +86,15 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       holder.platform = drizzle(platform, { schema: tables.schema });
       holder.source = drizzle(source, { schema: tables.schema });
       hyphaChannelId = tables.HYPHA_CHANNEL_ID;
+      const callers = await import('../../../access/resolve-caller');
+      const resolver = await import('../../../control-plane/resolver');
+      steps = {
+        resolveCaller: callers.resolveCaller,
+        bindCallerToChannel: callers.bindCallerToChannel,
+        resolveChannelAccess: resolver.resolveChannelAccess,
+      };
+      ({ buildMeV2 } = await import('../me'));
+      ({ buildSpaceV2 } = await import('../spaces'));
 
       await q(
         `insert into people (id, sub, slug, name, surname, email, web3_address)
@@ -152,12 +170,8 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         channelId: string,
       ) => Promise<T>,
     ) {
-      const { resolveCaller, bindCallerToChannel } = await import(
-        '../../../access/resolve-caller'
-      );
-      const { resolveChannelAccess } = await import(
-        '../../../control-plane/resolver'
-      );
+      const { resolveCaller, bindCallerToChannel, resolveChannelAccess } =
+        steps;
       const resolved = await resolveCaller({
         kind: 'user',
         sub: PERSON,
@@ -189,7 +203,6 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
     }
 
     it('each app is served on its own channel, without naming one', async () => {
-      const { buildMeV2 } = await import('../me');
       const second = await as(SECOND_APP, (c, ch) => buildMeV2({}, c, ch));
       const hypha = await as(HYPHA_APP, (c, ch) => buildMeV2({}, c, ch));
       expect(second.channelId).toBe(channelId);
@@ -205,7 +218,6 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
     });
 
     it("the second app reads its channel's Space and never Hypha's, and the reverse", async () => {
-      const { buildSpaceV2 } = await import('../spaces');
       const read = (clientId: string, slug: string) =>
         as(clientId, (c, ch) => buildSpaceV2({ slug }, c, ch)).then(
           (r) => r.result,
@@ -230,7 +242,6 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
     });
 
     it("the person's row in the second channel is created at the first request, subject only", async () => {
-      const { buildMeV2 } = await import('../me');
       await as(SECOND_APP, (c, ch) => buildMeV2({}, c, ch));
       const rows = (
         await source.query(
