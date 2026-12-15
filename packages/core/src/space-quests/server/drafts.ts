@@ -235,6 +235,9 @@ export async function saveSpaceQuestDraft(
       )
       .limit(1);
     if (!current) return { ok: false, error: 'not_found' };
+    if (!questDraftVisibleToViewer(authorPersonId, current)) {
+      return { ok: false, error: 'not_found' };
+    }
     if (!expectedUpdatedAt) {
       return { ok: false, error: 'invalid_input' };
     }
@@ -275,7 +278,7 @@ export async function saveSpaceQuestDraft(
       .returning();
     if (!updated) {
       const latest = await getSpaceQuestDraft(
-        { spaceSlug, draftId: id },
+        { spaceSlug, draftId: id, viewerPersonId: authorPersonId },
         { db },
       );
       if (!latest) return { ok: false, error: 'not_found' };

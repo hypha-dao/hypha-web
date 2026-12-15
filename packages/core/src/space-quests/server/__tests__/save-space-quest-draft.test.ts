@@ -21,12 +21,26 @@ const payload = {
     milestones: [],
     leadName: '',
     selectedLeadPersonId: null,
-    members: [],
+    members: [
+      {
+        personId: 7,
+        memberName: 'Ada Lovelace',
+        responsibilities: [],
+      },
+    ],
     targetDate: null,
   },
   messages: [],
   step: 0,
   pending: null,
+};
+
+const unsharedPayload = {
+  ...payload,
+  draft: {
+    ...payload.draft,
+    members: [],
+  },
 };
 
 describe('saveSpaceQuestDraft concurrency', () => {
@@ -104,6 +118,40 @@ describe('saveSpaceQuestDraft concurrency', () => {
       expect(result.draft?.id).toBe(9);
       expect(result.draft?.updatedAt).toBe('2026-12-12T08:00:00.000Z');
     }
+    expect(db.update).not.toHaveBeenCalled();
+  });
+
+  it('does not disclose or update an unshared draft for another member', async () => {
+    const current = {
+      id: 987_654_321,
+      spaceId: 3,
+      updatedAt: new Date('2026-12-12T08:00:00.000Z'),
+      authorPersonId: 2,
+      payload: unsharedPayload,
+      name: 'Garden',
+      chatRoomId: null,
+    };
+    const db = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => [current],
+          }),
+        }),
+      }),
+      update: vi.fn(),
+    };
+    const result = await saveSpaceQuestDraft(
+      {
+        spaceSlug: 'sandbox',
+        authorPersonId: 9,
+        id: 987_654_321,
+        expectedUpdatedAt: '2026-12-12T07:00:00.000Z',
+        payload: unsharedPayload,
+      },
+      { db } as DbConfig,
+    );
+    expect(result).toEqual({ ok: false, error: 'not_found' });
     expect(db.update).not.toHaveBeenCalled();
   });
 
