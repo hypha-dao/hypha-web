@@ -447,7 +447,6 @@ export async function replyToMatrixAgentMention({
         sectionKey: contextSectionKey,
         agentUserId,
         newestFirst: lines,
-        requestUrl,
         matrixMedia: { homeserver, accessToken: botToken },
       });
     } catch (error) {

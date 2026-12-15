@@ -9,6 +9,7 @@ import {
   isSandboxOrThrowawaySpace,
   extractSharedSourceUrls,
   findSpaceBySlug,
+  getAppBaseUrl,
   getSpaceContextSection,
   officialSectionMarkdown,
   saveSpaceContextSectionDraft,
@@ -86,19 +87,23 @@ function createSaveSectionDraftTool({
   });
 }
 
-/** Locale-free path; the i18n middleware sends members to their own locale. */
+/**
+ * Locale-free path; the i18n middleware sends members to their own locale.
+ * Built on the app's own URL, never the request's: a reply asked from a
+ * partner's domain lands in a room main-app members read too, and the partner
+ * domain does not serve this page.
+ */
 export function spaceContextProposeUrl(
-  requestUrl: string | undefined,
   spaceSlug: string,
   sectionKey: SpaceContextSectionKey,
+  appBaseUrl: string = getAppBaseUrl(),
 ): string | null {
-  if (!requestUrl) return null;
   try {
     const url = new URL(
       `/dho/${encodeURIComponent(
         spaceSlug,
       )}/${SPACE_CONTEXT_PATH_SEGMENT}/create`,
-      requestUrl,
+      appBaseUrl,
     );
     url.searchParams.set('sections', sectionKey);
     return url.toString();
@@ -121,7 +126,6 @@ export async function writeSpaceContextAgentReply({
   sectionKey,
   agentUserId,
   newestFirst,
-  requestUrl,
   matrixMedia,
 }: {
   roomId: string;
@@ -130,7 +134,6 @@ export async function writeSpaceContextAgentReply({
   sectionKey: SpaceContextSectionKey;
   agentUserId: string;
   newestFirst: AgentRoomLine[];
-  requestUrl?: string;
   /** Lets the agent read files members attached in the room. */
   matrixMedia?: { homeserver: string; accessToken: string };
 }): Promise<string | null> {
@@ -154,9 +157,7 @@ export async function writeSpaceContextAgentReply({
   const intent = detectSpaceContextAgentIntent(turn.question);
   const canWrite = intent !== 'answer' && detail.section.status !== 'proposed';
   const proposeUrl =
-    intent === 'propose'
-      ? spaceContextProposeUrl(requestUrl, spaceSlug, sectionKey)
-      : null;
+    intent === 'propose' ? spaceContextProposeUrl(spaceSlug, sectionKey) : null;
 
   const memberTexts = newestFirst
     .filter((line) => line.sender !== agentUserId)
