@@ -6,8 +6,11 @@ export type V2Caller = Caller;
 
 export type V2Failure = {
   ok: false;
-  status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 502;
+  status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 502 | 503;
+  /** A short phrase for people reading logs. */
   error: string;
+  /** The machine code a client acts on: the feature's failure code, or the API's own. */
+  code: string;
   message?: string;
 };
 
@@ -17,6 +20,7 @@ export function toV2Failure(f: Failure): V2Failure {
     ok: false,
     status,
     error,
+    code: f.code,
     ...(f.message ? { message: f.message } : {}),
   });
   switch (f.code) {
@@ -29,7 +33,7 @@ export function toV2Failure(f: Failure): V2Failure {
     case 'forbidden':
       return base(403, 'Access denied');
     case 'not_found':
-      return base(404, 'Space not found');
+      return base(404, 'Not found');
     case 'chain_read_failed':
       return base(502, 'Chain read failed');
     case 'access_check_failed':

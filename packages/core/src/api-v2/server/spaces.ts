@@ -3,29 +3,14 @@ import 'server-only';
 import { buildPaginatedResponse } from '../../common/pagination';
 import type { PaginationMetadata } from '../../common/types';
 import { listSpaces, type ListedSpace } from '../../features/list-spaces';
-import { SPACES_LIST_INCLUDE_BLOCKS, parseInclude } from '../include';
+import { getSpace, type SpaceDetail } from '../../features/get-space';
+import {
+  SPACES_LIST_INCLUDE_BLOCKS,
+  SPACE_INCLUDE_BLOCKS,
+  parseInclude,
+} from '../include';
 import { toV2Failure, type V2Caller, type V2Failure } from '../failure';
-
-export type V2BadRequest = {
-  ok: false;
-  status: 400;
-  error: string;
-  message?: string;
-};
-
-function badInclude(
-  unknown: string[],
-  allowed: readonly string[],
-): V2BadRequest {
-  return {
-    ok: false,
-    status: 400,
-    error: 'Unknown include block',
-    message: `Unknown include: ${unknown.join(', ')}. Allowed: ${allowed.join(
-      ', ',
-    )}.`,
-  };
-}
+import { badInclude, pageOf, type V2BadRequest } from './request';
 
 export type SpacesListQuery = {
   web3SpaceIds?: number[];
@@ -41,9 +26,9 @@ export type SpacesListQuery = {
 
 export type SpacesListV2 = {
   /**
-   * v1 `Space` items plus requested blocks. Intentional omission:
-   * `memberAddresses` (no wallet-address arrays in v2; use `memberCount` and
-   * `memberships/me`).
+   * The feature's spaces (`SpaceFacts`, the same model as one space) plus the
+   * requested blocks. Never a person's wallet address (`memberCount` and
+   * `memberships/me` instead), member rows, documents or the chat room.
    */
   data: ListedSpace[];
   /** `null` when neither `page` nor `pageSize` was sent (full list). */
@@ -68,8 +53,7 @@ export async function buildSpacesListV2(
   if (!include.ok) return badInclude(include.unknown, include.allowed);
 
   const paginated = query.page !== undefined || query.pageSize !== undefined;
-  const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 20));
-  const page = Math.max(1, query.page ?? 1);
+  const { page, pageSize } = pageOf(query);
 
   const r = await listSpaces(
     {
@@ -102,4 +86,32 @@ export async function buildSpacesListV2(
       asOfBlock,
     },
   };
+}
+
+export type SpaceV2 = SpaceDetail;
+
+/**
+ * API presentation of the "get space" feature function: the body is the feature's data as is;
+ * `?include=visibility,governance,counts` asks for the optional blocks.
+ */
+export async function buildSpaceV2(
+  query: { slug: string; include?: string | null },
+  caller: V2Caller,
+  channelId: string,
+): Promise<{ ok: true; body: SpaceV2 } | V2BadRequest | V2Failure> {
+  const include = parseInclude(query.include, SPACE_INCLUDE_BLOCKS);
+  if (!include.ok) return badInclude(include.unknown, include.allowed);
+  const r = await getSpace(
+    {
+      slug: query.slug,
+      with: {
+        visibility: include.blocks.has('visibility'),
+        governance: include.blocks.has('governance'),
+        counts: include.blocks.has('counts'),
+      },
+    },
+    { actor: caller, channelId },
+  );
+  if (!r.ok) return toV2Failure(r);
+  return { ok: true, body: r.data };
 }

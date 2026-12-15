@@ -43,6 +43,11 @@ export type ProposalListItem = {
    * document is a commitment going through the space's agreement process (K92).
    */
   label: string | null;
+  /**
+   * The proposal's id on chain (public), so anyone can check the on-chain record behind it.
+   * `null` when the document has none.
+   */
+  web3ProposalId: number | null;
   /** `null` only when the document has no on-chain proposal id. */
   status: ProposalListStatus | null;
   /** Display fields only: never an address. */
@@ -149,6 +154,8 @@ export async function listProposals(
         description: doc.description ? doc.description : null,
         kind: doc.state === 'agreement' ? 'agreement' : 'proposal',
         label: doc.label ? doc.label : null,
+        web3ProposalId:
+          doc.web3ProposalId != null ? Number(doc.web3ProposalId) : null,
         status: outcomes
           ? deriveProposalListStatus(doc.web3ProposalId, outcomes) ?? null
           : null,
