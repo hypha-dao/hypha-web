@@ -28,6 +28,7 @@ import {
 } from '../../coherence/components/memory-prose';
 import { getProposalPath } from '../../common/get-path-function';
 import { useCompassEditable } from '../hooks/use-compass-editable';
+import { useDiscussionEnabled } from '../../common/action-capabilities';
 import {
   revalidateSpaceContext,
   setSpaceContextRemovalSuggestedRequest,
@@ -94,6 +95,9 @@ export function SpaceContextCard({
 
   // Reading only: no removal suggestion unless the delivery enabled `compass`.
   const editable = useCompassEditable(canMutate, readOnly);
+  // The card opens the discussion where there is one, the reading otherwise.
+  const discussionEnabled = useDiscussionEnabled();
+  const opensDiscussion = !readOnly || discussionEnabled;
   const canSuggestRemoval =
     editable &&
     section.status !== 'proposed' &&
@@ -184,9 +188,9 @@ export function SpaceContextCard({
             className={linkClassName}
             onClick={() => onOpen(section.sectionKey)}
           >
-            {readOnly
-              ? t('card.read', { section: title })
-              : t('card.openDiscussion')}
+            {opensDiscussion
+              ? t('card.openDiscussion')
+              : t('card.read', { section: title })}
             <span aria-hidden>→</span>
           </button>
         </div>

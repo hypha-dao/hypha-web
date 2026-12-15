@@ -52,10 +52,11 @@ function parseRevertReason(
 
 /**
  * Proposal detail on a white-label tree: the shared `ProposalDetail` in the
- * overlay shell. `readOnly` (always, on every host) leaves out resubmit and the
- * discussion; vote, expire and withdraw come back only where the `vote`
- * capability is live (a host with login), through the same `useVote` flow as
- * the main app's page. Without login the handlers are never reachable.
+ * overlay shell. `readOnly` (always, on every host) leaves out resubmit; vote,
+ * expire and withdraw come back only where the `vote` capability is live (a
+ * host with login), through the same `useVote` flow as the main app's page,
+ * and the discussion only where the chat engine runs. Without login the
+ * handlers are never reachable.
  */
 export function ProposalOverlay() {
   const { id } = useParams();

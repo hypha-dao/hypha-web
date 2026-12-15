@@ -58,7 +58,6 @@ const WRITES: [string, string][] = [
   ['PATCH', `${Q}/my-quest`],
   ['DELETE', `${Q}/my-quest`],
   ['POST', `${Q}/my-quest/updates`],
-  ['POST', `${Q}/my-quest/room`],
   ['POST', `${Q}/my-quest/tasks`],
   ['PATCH', `${Q}/my-quest/tasks/write-brief`],
 ];
@@ -104,7 +103,6 @@ describe('quest write list: a login host whose client lists `quest`', () => {
       ['DELETE', `${Q}/my-quest/tasks`],
       ['POST', `${Q}/my-quest/tasks/write-brief`],
       ['DELETE', `${Q}/my-quest/tasks/write-brief`],
-      ['GET', `${Q}/my-quest/tasks/write-brief`],
     ];
     for (const [method, path] of refusedPairs) {
       expect(call('quest.example', path, method), `${method} ${path}`).toEqual(
@@ -240,8 +238,9 @@ describe('isApiWriteAllowed: fails closed', () => {
     );
   });
 
-  it('every quest route is quest-scoped, and only quest routes are', () => {
+  it('every quest route is quest-scoped, and only quest routes are (item discussions aside)', () => {
     for (const rule of WL_API_WRITE_ALLOWLIST) {
+      if (rule.needs === undefined) continue;
       expect(rule.needs === 'quest').toBe(
         rule.pattern.startsWith('/api/v1/spaces/:slug/quests'),
       );

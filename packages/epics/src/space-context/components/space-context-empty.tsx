@@ -13,9 +13,9 @@ export function SpaceContextEmpty({
   canMutate: boolean;
   /**
    * Reading only (white label): no description (it promises discussion and
-   * agents) and no start mission, also where the client enabled `compass`:
-   * starting the mission opens its discussion, which a host does not mount.
-   * There a member restores sections with Add section instead.
+   * agents) and no start mission, also where the client enabled `compass`
+   * or the discussion runs: with no sections the mission is not there to
+   * open. A member restores sections with Add section instead.
    */
   readOnly?: boolean;
   onStartMission: () => void;

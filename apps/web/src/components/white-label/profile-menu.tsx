@@ -9,6 +9,7 @@ import { useMe } from '@hypha-platform/core/client';
 import {
   APP_CHROME_AVATAR_TRIGGER,
   APP_CHROME_ICON_TRIGGER,
+  HumanSidebarTrigger,
   PersonAvatar,
 } from '@hypha-platform/epics';
 import {
@@ -26,8 +27,9 @@ const ROW_CLASS =
   'flex min-h-10 w-full cursor-pointer items-center gap-2 px-3 text-2 text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.25] [&_svg]:text-muted-foreground';
 
 /**
- * The white-label top-bar controls, as in the main app: the language button, then
- * the account. Signed in, the profile picture opens light / dark and sign out.
+ * The white-label top-bar controls, as in the main app: the language button,
+ * the chat button (signed in, on a host whose chat runs), then the account.
+ * Signed in, the profile picture opens light / dark and sign out.
  * Signed out on a host with login, a theme button and Sign in. A read-only
  * host (no login) and the frame have no account: the theme button only.
  *
@@ -37,15 +39,30 @@ const ROW_CLASS =
  */
 export function WhiteLabelTopBarControls({
   showAuthControl,
+  chatOn = false,
 }: {
   showAuthControl: boolean;
+  /** The chat engine and panel run here (a host with login, Messages shown). */
+  chatOn?: boolean;
 }) {
   return (
     <div className="flex items-center gap-2" data-wl-top-bar-controls>
       <WhiteLabelLanguageControl />
+      {showAuthControl && chatOn ? <ChatButton /> : null}
       {showAuthControl ? <AccountControl /> : <ThemeButton />}
     </div>
   );
+}
+
+/**
+ * The main app's chat button: opens the Messages list in the right-hand panel,
+ * with the unread-mention dot. Signed in only; no call dot (hosts have no
+ * calls). It hides itself while the panel is open, as in the main app.
+ */
+function ChatButton() {
+  const { isAuthenticated } = useAuthentication();
+  if (!isAuthenticated) return null;
+  return <HumanSidebarTrigger calls={false} />;
 }
 
 function useThemeToggle() {

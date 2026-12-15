@@ -360,6 +360,63 @@ describe('Compass read-only (white label)', () => {
   });
 });
 
+describe('Compass on a host with chat (white label, discussion on)', () => {
+  const HOST_CHAT: ActionCapabilitiesValue = {
+    ...HOST_HIDE,
+    discussion: true,
+    agentReplies: false,
+  };
+
+  it('a member opens the discussion, without edit controls', () => {
+    harness.sections = [section({})];
+    renderSection({ readOnly: true }, HOST_CHAT);
+    expect(screen.queryByText('addSection.open')).toBeNull();
+    expect(screen.queryByLabelText('reader.suggestRemoval')).toBeNull();
+    fireEvent.click(screen.getByText('card.openDiscussion'));
+    const panel = screen.getByRole('complementary');
+    expect(within(panel).getByTestId('matrix-thread')).toBeTruthy();
+    expect(within(panel).getByText('chat.title')).toBeTruthy();
+    expect(within(panel).queryByText('chat.propose')).toBeNull();
+    fireEvent.click(within(panel).getByText('chat.showDraft'));
+    expect(screen.queryByText('draft.edit')).toBeNull();
+  });
+
+  it('a visitor who is not a member: the panel says members only', () => {
+    harness.canMutate = false;
+    harness.sections = [section({})];
+    renderSection({ readOnly: true }, HOST_CHAT);
+    fireEvent.click(screen.getByText('card.openDiscussion'));
+    const panel = screen.getByRole('complementary');
+    expect(within(panel).getByText('chat.membersOnly')).toBeTruthy();
+    expect(within(panel).queryByTestId('matrix-thread')).toBeNull();
+  });
+
+  it('with `compass` too, a member edits and discusses', () => {
+    harness.sections = [section({})];
+    renderSection(
+      { readOnly: true },
+      { ...HOST_CHAT, createActions: ['compass'] },
+    );
+    expect(screen.getByText('addSection.open')).toBeTruthy();
+    fireEvent.click(screen.getByText('card.openDiscussion'));
+    const panel = screen.getByRole('complementary');
+    expect(within(panel).getByTestId('matrix-thread')).toBeTruthy();
+    expect(within(panel).getByText('chat.propose')).toBeTruthy();
+  });
+
+  it('an empty Compass offers no start mission, with or without `compass`', () => {
+    renderSection({ readOnly: true }, HOST_CHAT);
+    expect(screen.queryByText('empty.startMission')).toBeNull();
+    cleanup();
+    renderSection(
+      { readOnly: true },
+      { ...HOST_CHAT, createActions: ['compass'] },
+    );
+    expect(screen.getByText('addSection.open')).toBeTruthy();
+    expect(screen.queryByText('empty.startMission')).toBeNull();
+  });
+});
+
 describe('Compass on a host whose client lists `compass` (white label)', () => {
   const wlPropose = (keys: string[]) =>
     keys.length
