@@ -50,6 +50,10 @@ import { useMembers } from '@web/hooks/use-members';
 import { ExportTokenHoldersButton } from './export-token-holders-button';
 import { HomeTokenHoldingsDashboardLazy } from './home-token-holdings-dashboard-lazy';
 import { OVERVIEW_COLUMN_CHILD_LAYOUT } from './overview-column-layout';
+import {
+  OVERVIEW_MAIN_SECTION_GAP_CLASS,
+  OVERVIEW_RAIL_SECTION_GAP_CLASS,
+} from './overview-spacing';
 import { OverviewLiquidTreasuryWidget } from './overview-liquid-treasury-widget';
 import { OverviewMissionWidget } from './overview-mission-widget';
 import { OverviewMonth } from './overview-month';
@@ -1251,8 +1255,8 @@ export function SpaceDashboard({
     <div
       className={cn(
         'space-dashboard-surface flex flex-col gap-12',
-        // Same step as the gap between rail tiles. A wider xl gap, plus
-        // padding on both facing edges, left a wash band between the columns.
+        // Horizontal column gap stays `--spacing-6` (32px). Vertical section
+        // gaps live on each column so mobile and desktop stay consistent.
         showRail && 'lg:flex-row lg:items-start lg:gap-6',
       )}
     >
@@ -1260,7 +1264,7 @@ export function SpaceDashboard({
         ref={showRail ? chainMainScroll : undefined}
         data-overview-column={showRail ? '' : undefined}
         className={cn(
-          'flex min-w-0 flex-1 flex-col gap-12',
+          `flex min-w-0 flex-1 flex-col ${OVERVIEW_MAIN_SECTION_GAP_CLASS}`,
           // The column gap is the space between the panels. The thumb inset
           // lives on the scroll class, shared with the rail.
           showRail && columnScrollClass,
@@ -1276,7 +1280,7 @@ export function SpaceDashboard({
           data-overview-rail=""
           aria-label={t('overviewRailLabel')}
           className={cn(
-            'flex w-full min-w-0 flex-col gap-12 lg:gap-6 lg:[&_.craft-page-title]:text-5',
+            `flex w-full min-w-0 flex-col ${OVERVIEW_RAIL_SECTION_GAP_CLASS} lg:[&_.craft-page-title]:text-5`,
             'lg:w-[min(22rem,36%)] lg:shrink-0',
             railScrollClass,
           )}

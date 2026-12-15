@@ -31,6 +31,10 @@ import {
   OverviewRowsSkeleton,
   OverviewWidgetShell,
 } from './overview-ops-chrome';
+import {
+  OVERVIEW_MISSION_STATS_EXTRA_CLASS,
+  OVERVIEW_MISSION_TO_STATS_GAP_CLASS,
+} from './overview-spacing';
 
 type OverviewMissionWidgetProps = {
   spaceSlug: string;
@@ -144,7 +148,9 @@ export function OverviewMissionWidget({
   ] as const;
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div
+      className={`flex min-w-0 flex-col ${OVERVIEW_MISSION_TO_STATS_GAP_CLASS}`}
+    >
       <OverviewWidgetShell className="flex flex-col gap-4 sm:gap-5">
         <div className="flex min-w-0 items-center gap-2">
           <MissionIcon
@@ -188,7 +194,7 @@ export function OverviewMissionWidget({
           />
         )}
       </OverviewWidgetShell>
-      <div className={statsGrid}>
+      <div className={`${OVERVIEW_MISSION_STATS_EXTRA_CLASS} ${statsGrid}`}>
         {stats.map((stat) => (
           <OverviewMissionStatCard
             key={stat.key}
