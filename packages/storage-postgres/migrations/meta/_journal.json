@@ -862,6 +862,13 @@
       "when": 1797070000002,
       "tag": "0122_as_consent_channel_reference",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1797070000003,
+      "tag": "0123_compass_write_scope_ceiling",
+      "breakpoints": true
     }
   ]
 }

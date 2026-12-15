@@ -6586,7 +6586,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read spaces",
-          "covers": "Space details, members, proposals, your votes, signals and discussions, quests.",
+          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass.",
           "help": "What it reads is sent to the provider of the AI app."
         },
         "agreementsVote": {
@@ -6606,6 +6606,12 @@
           "covers": "Create quest drafts, post quest updates.",
           "help": "Drafts are for you to review and submit. Updates go only on quests you lead or belong to, in your name. Updates cannot be edited or removed. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can write quest drafts and post quest updates in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+        },
+        "compassWrite": {
+          "title": "Write Compass",
+          "covers": "Add Compass sections, edit drafts, suggest removal, comment in their discussions.",
+          "help": "Writes in your name, in the spaces below. It cannot submit a section for voting: you do that in Hypha with your wallet. Comments cannot be edited or removed. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can add Compass sections, edit drafts and comment in their discussions in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
           "title": "Stay connected",

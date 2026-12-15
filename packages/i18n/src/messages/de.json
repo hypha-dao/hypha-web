@@ -6564,7 +6564,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lesen",
-          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests.",
+          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass.",
           "help": "Was sie liest, wird an den Anbieter der KI-App gesendet."
         },
         "agreementsVote": {
@@ -6584,6 +6584,12 @@
           "covers": "Quest-Entwürfe erstellen, Quest-Updates posten.",
           "help": "Entwürfe prüfst und reichst du selbst ein. Updates gehen nur an Quests, die du leitest oder bei denen du mitmachst, in deinem Namen. Updates können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Quest-Entwürfe schreiben und Quest-Updates posten. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+        },
+        "compassWrite": {
+          "title": "Compass schreiben",
+          "covers": "Compass-Abschnitte hinzufügen, Entwürfe bearbeiten, Entfernen vorschlagen, in ihren Diskussionen kommentieren.",
+          "help": "Schreibt in deinem Namen, in den Spaces unten. Sie kann keinen Abschnitt zur Abstimmung einreichen: das machst du in Hypha mit deiner Wallet. Kommentare können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Compass-Abschnitte hinzufügen, Entwürfe bearbeiten und in ihren Diskussionen kommentieren. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "offlineAccess": {
           "title": "Verbunden bleiben",

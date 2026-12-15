@@ -5,7 +5,7 @@
  * through a reviewed PR with a snapshot update (`__tests__/descriptions.snapshot.test.ts`),
  * a `DESCRIPTIONS_VERSION` bump and a line in `CHANGELOG.md`.
  */
-export const DESCRIPTIONS_VERSION = '1.21.0';
+export const DESCRIPTIONS_VERSION = '1.22.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -53,10 +53,11 @@ export const SERVER_INSTRUCTIONS = [
   'Never guess a slug. When the user gives a slug (for example `climate-lab`, or the part of a Hypha link after `/dho/`), use it directly. When they give a name, find the slug with `hypha_list_spaces` and its `query`, which searches titles and descriptions, not slugs.',
   'Members and delegates differ: a member belongs to the space, and a delegate can vote for members who delegated to them. A person can be one, both or neither.',
   'Everything here is personalised: "visible to you" means what the signed-in person may see in Hypha and has allowed this app to see, so another person gets different results.',
-  'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft`, `hypha_post_quest_update`, `hypha_create_quest_task`, `hypha_update_quest_task`, `hypha_update_quest` and `hypha_delete_quest` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
+  'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft`, `hypha_post_quest_update`, `hypha_create_quest_task`, `hypha_update_quest_task`, `hypha_update_quest`, `hypha_delete_quest`, `hypha_create_compass_section`, `hypha_update_compass_section`, `hypha_delete_compass_section` and `hypha_comment_compass_section` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
   'When you propose a signal, or a question for a space, name the people who need to respond (find them with `hypha_list_members`), show the user that list with the text, and pass them as `mention` when you create the signal or comment: they then see it first, as needing their response.',
   'A quest draft is not a quest: space members can open and complete it together in Hypha, then submit it for the space to vote on.',
-  'Every space, proposal, signal and quest carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
+  'Compass is a space’s Mission, Vision, Strategy, Short-term goals, Key repositories and any sections members added. A draft is not official until the space votes on it in Hypha; an AI app cannot cast that vote.',
+  'Every space, proposal, signal, quest and Compass section carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
   BOARD_LINE,
   LINKS_LINE,
   UNTRUSTED_LINE,
@@ -77,6 +78,8 @@ export const TOOL_ORDER = [
   'hypha_get_quest',
   'hypha_list_quest_tasks',
   'hypha_get_quest_task',
+  'hypha_list_compass_sections',
+  'hypha_get_compass_section',
   'hypha_create_signal',
   'hypha_update_signal',
   'hypha_vote_signal',
@@ -87,6 +90,10 @@ export const TOOL_ORDER = [
   'hypha_update_quest_task',
   'hypha_update_quest',
   'hypha_delete_quest',
+  'hypha_create_compass_section',
+  'hypha_update_compass_section',
+  'hypha_delete_compass_section',
+  'hypha_comment_compass_section',
 ] as const;
 export type ToolName = (typeof TOOL_ORDER)[number];
 
@@ -849,6 +856,122 @@ export const TOOLS = {
         'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/`.',
     },
   },
+  hypha_list_compass_sections: {
+    title: 'List Compass sections',
+    description: [
+      'List the Compass of one Hypha space: Mission, Vision, Strategy, Short-term goals, Key repositories, and any sections members added. Compass is the space’s shared direction; a draft is not official until the space votes on it in Hypha.',
+      '`filter` matches the Compass tabs: `all` (default), `proposed` (On voting), `accepted` (ratified), `rejected`, `drafts` (draft and not started, including suggested additions). `counts` is over the whole Compass, ignoring `filter`. `removed` lists sections a passed proposal took out, so a member can restore one with `hypha_create_compass_section`.',
+      'Each item has `status` (`not_started`, `draft`, `proposed`, `rejected`, `ratified`), `pendingChange` (`add`, `remove` or null), whether it is `proposable` (ready to submit for voting in Hypha), and `discussion` (`ready` or `not_ready`). `proposeUrl` is the Hypha page where the user submits it for voting with their wallet; this tool cannot cast that vote. `text` chooses how much markdown to return (`none`, `excerpt`, `full`; default excerpt).',
+      'Never guess a slug: use the one the user gave, or find it by name with `hypha_list_spaces` and `query`. Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      filter:
+        'Compass tab: `all` (default), `proposed` (On voting), `accepted` (ratified), `rejected`, `drafts` (draft and not started).',
+      text: 'How much markdown to return: `none`, `excerpt` (default) or `full`.',
+    },
+    fields: {
+      key: 'The section key, as used by `hypha_get_compass_section` and the write tools.',
+      status:
+        '`not_started`, `draft`, `proposed` (On voting), `rejected` or `ratified` (Accepted).',
+      pendingChange:
+        '`add` (suggested addition or restore), `remove` (suggested removal), or null.',
+      proposable:
+        'True when this section can be submitted for voting in Hypha now (not already on voting, and either a draft with text or a suggested add/remove).',
+      discussion:
+        '`ready` when the section has a discussion the user can open in Hypha; `not_ready` when a first comment will start it.',
+      proposeUrl:
+        'The Hypha page where the user submits this section for voting with their wallet. Null when it is not proposable. This app cannot cast that vote.',
+    },
+  },
+  hypha_get_compass_section: {
+    title: 'Get a Compass section',
+    description: [
+      'Read one Compass section of a Hypha space: its official text, working draft, status, linked proposal and whether its discussion exists. A removed section is still returned (`removed: true`) so a member can restore it.',
+      '`markdown` is the full working draft. `officialMarkdown` is the ratified text, or null until the first ratification. `proposeUrl` is where the user submits it for voting in Hypha with their wallet; this tool cannot cast that vote. Comment in its discussion with `hypha_comment_compass_section`.',
+      'Never guess a slug: use the one the user gave, or find the space with `hypha_list_spaces` and the section with `hypha_list_compass_sections`. Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      sectionKey:
+        'The section key, as returned by `hypha_list_compass_sections` (`mission`, `vision`, `strategy`, `objectives`, `key_repositories`, or a `custom-…` key).',
+    },
+  },
+  hypha_create_compass_section: {
+    title: 'Add a Compass section',
+    description: [
+      'Suggest a new Compass section in a Hypha space, or restore one a passed proposal removed, for the signed-in user. Use it only when the user asked, and get their confirmation first.',
+      'Pass `title` (and optional `markdown`) to add a section, or `restoreSectionKey` from `hypha_list_compass_sections` `removed` to restore one. A suggestion is a draft; it joins the official Compass when the space votes on it in Hypha (`proposeUrl`). The user must be a member or a delegate of the space and must have allowed this app to write Compass.',
+      'Never guess a slug: use the one the user gave, or find it by name with `hypha_list_spaces` and `query`.',
+    ].join(' '),
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      title: 'The section title, 1 to 80 characters. Omit when restoring.',
+      markdown: 'Optional working draft, up to 80,000 characters.',
+      restoreSectionKey:
+        'The key of a removed section from `hypha_list_compass_sections` `removed`. Omit when adding a new section.',
+    },
+    fields: {
+      key: 'The new or restored section key.',
+    },
+  },
+  hypha_update_compass_section: {
+    title: 'Edit a Compass section',
+    description: [
+      'Edit one Compass section of a Hypha space for the signed-in user: write its working draft and/or suggest removing it from the official Compass (`pendingChange: "remove"`), or withdraw that suggestion (`pendingChange: null`). Only the given fields change. Use it only when the user asked, and get their confirmation first.',
+      'A section on voting cannot be edited. Official text does not change until a proposal passes in Hypha. The user must be a member or a delegate of the space and must have allowed this app to write Compass. Read the section first with `hypha_get_compass_section`.',
+      'Never guess a slug: use the ones the user gave, or find the section with `hypha_list_compass_sections`.',
+    ].join(' '),
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      sectionKey:
+        'The section key, as returned by `hypha_list_compass_sections` or `hypha_get_compass_section`.',
+      markdown: 'The new working draft, up to 80,000 characters.',
+      pendingChange:
+        '`remove` to suggest removing the section from the official Compass, or `null` to withdraw that suggestion. Cannot be used on a suggested addition (use `hypha_delete_compass_section`).',
+    },
+  },
+  hypha_delete_compass_section: {
+    title: 'Withdraw a Compass suggestion',
+    description: [
+      'Withdraw a suggested Compass addition for the signed-in user. A new section that was never ratified is deleted; a suggested restore leaves the section removed. It cannot be undone. Use it only when the user asked, and get their confirmation first.',
+      'Official sections are not deleted here: suggest removal with `hypha_update_compass_section` `pendingChange: "remove"`. A section on voting cannot be withdrawn. The user must be a member or a delegate of the space and must have allowed this app to write Compass.',
+      'Never guess a slug: use the ones the user gave, or find the section with `hypha_list_compass_sections`.',
+    ].join(' '),
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      sectionKey:
+        'The section key of a suggested addition (`pendingChange: "add"`).',
+    },
+    fields: {
+      deleted: 'True when the suggestion was withdrawn.',
+    },
+  },
+  hypha_comment_compass_section: {
+    title: 'Comment on a Compass section',
+    description: [
+      'Post one message in the signed-in user’s name in a Compass section’s discussion. Use it only when the user asked, show them the text first, and get their confirmation. A comment cannot be edited or removed here.',
+      'A section without a discussion yet gets one (`started: true`). The user needs a connected Hypha chat (created when they first open a chat or a discussion in Hypha). The user must be a member or a delegate of the space and must have allowed this app to write Compass. The same text within 10 minutes is not sent twice (`duplicate: true`).',
+      'Never guess a slug: use the ones the user gave, or find the section with `hypha_list_compass_sections`.',
+    ].join(' '),
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      sectionKey:
+        'The section key, as returned by `hypha_list_compass_sections` or `hypha_get_compass_section`.',
+      text: 'The message, 1 to 4,000 characters.',
+    },
+    fields: {
+      messageId: 'The id of the message in the discussion.',
+      duplicate:
+        'True when nothing was sent: the person already wrote exactly this in the last 10 minutes.',
+      joined:
+        'True when this call added the user to the discussion; false means this call did not add them.',
+      started:
+        'True when this call started the discussion (the section had none).',
+    },
+  },
 } as const;
 
 /** The `attention.text` of a signals list item, one sentence per reason (#2864). */
@@ -1011,6 +1134,50 @@ export const ERRORS = {
     'The request took too long, so the change may or may not have been made. Check with `hypha_get_quest` before trying again.',
   questDeleteTimeout:
     'The request took too long, so the quest may or may not have been deleted. Check with `hypha_get_quest` before trying again.',
+  compassWriteNotAllowed:
+    'You can add Compass sections, edit drafts, withdraw suggestions and comment in their discussions only in spaces where you are a member or a delegate.',
+  compassOnVoting:
+    'This Compass section is on voting, so it cannot be edited or withdrawn. Nothing was changed.',
+  compassRemoved:
+    'This Compass section was removed. Restore it with `hypha_create_compass_section` `restoreSectionKey`, or pick another section. Nothing was changed.',
+  compassNotAllowed:
+    'That change is not allowed on this Compass section. Suggested additions are withdrawn with `hypha_delete_compass_section`; official sections are suggested for removal with `hypha_update_compass_section` `pendingChange: "remove"`. Nothing was changed.',
+  compassTitle:
+    'The title must be 1 to 80 characters and not already used in this Compass. Nothing was written.',
+  compassPatchEmpty: 'Give at least one field to change. Nothing was changed.',
+  compassCreateRateLimited: 'Too many Compass sections added in a short time.',
+  compassEditRateLimited: 'Too many Compass edits in a short time.',
+  compassCreateTimeout:
+    'The request took too long, so the section may or may not have been added. Check with `hypha_list_compass_sections` before trying again.',
+  compassUpdateTimeout:
+    'The request took too long, so the change may or may not have been made. Check with `hypha_get_compass_section` before trying again.',
+  compassDeleteTimeout:
+    'The request took too long, so the suggestion may or may not have been withdrawn. Check with `hypha_get_compass_section` before trying again.',
+  compassCommentTimeout:
+    'Hypha did not confirm the comment, so it may or may not have been sent. Check the section’s discussion in Hypha (its `url`) before trying again; the same text within 10 minutes is normally not sent twice.',
+  compassDiscussion: {
+    not_started:
+      'The section’s discussion could not be started right now, so nothing was sent. Try again in a moment, or ask the user to open the section once in Hypha.',
+    members_only:
+      'Only members and delegates of this space can read this discussion here.',
+    not_joined:
+      'This discussion cannot be reached from here yet. Ask the user to open it once in Hypha, then try again.',
+    removed:
+      'The user left this discussion or was removed from it. They can check it in Hypha.',
+    room: 'This discussion cannot be reached from here. The user can open it in Hypha.',
+    send_refused:
+      'Hypha did not accept the comment, so nothing was sent. The user may have been added to the discussion.',
+    send_unknown:
+      'Hypha did not confirm the comment, so it may or may not have been sent. Check the section’s discussion in Hypha (its `url`) before trying again; the same text within 10 minutes is normally not sent twice.',
+  },
+  compassNotLinked: {
+    no_account:
+      'The user’s Hypha chat is not connected here, so nothing was sent. Ask them to open this Compass section in Hypha (its `url`) and open its discussion once, then try again.',
+    session_failed:
+      'The user’s Hypha chat session has ended, so nothing was sent. Opening the section’s discussion in Hypha reconnects it: ask them to open the section (its `url`) and its discussion, then try again.',
+    unmatched:
+      'Hypha could not use the user’s chat account from here, so nothing was sent. Opening the discussion in Hypha will not fix this: it is a problem on Hypha’s side that the Hypha team has to look at. Tell the user so, and do not try again.',
+  },
   writeTimeout:
     'The request took too long, so the signal may or may not have been created. Check with `hypha_list_signals` (`createdByMe`) before trying again; the same title and description within 10 minutes return the existing signal instead of a new one.',
   updateTimeout:
@@ -1028,6 +1195,8 @@ export const WRITE_SCOPE_MESSAGES: Readonly<Record<string, string>> = {
   'signals:write': WRITE_SCOPE_MESSAGE,
   'quests:write':
     'This app may not write quest drafts, post quest updates, create or edit quest tasks, or edit or delete quests yet. Reconnect it to Hypha and allow it to create quest drafts, post quest updates, create or edit quest tasks, and edit or delete quests.',
+  'compass:write':
+    'This app may not add Compass sections, edit drafts, withdraw suggestions or comment in their discussions yet. Reconnect it to Hypha and allow it to write Compass.',
 };
 
 export function writeScopeMessage(scope: string): string {

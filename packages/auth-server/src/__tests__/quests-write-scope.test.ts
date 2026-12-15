@@ -34,7 +34,11 @@ describe('quests:write in the scope vocabulary (#2610 batch 4b)', () => {
   });
 
   it('the MCP resource accepts it only while MCP writes are on; the API never', () => {
-    expect(MCP_WRITE_SCOPES).toEqual(['signals:write', 'quests:write']);
+    expect(MCP_WRITE_SCOPES).toEqual([
+      'signals:write',
+      'quests:write',
+      'compass:write',
+    ]);
     expect(allowedScopesForResource(MCP, { mcpWritesEnabled: true })).toContain(
       'quests:write',
     );

@@ -69,7 +69,13 @@ describe('the write audit line (#2775)', () => {
         personId: 1,
         signalId: 2,
         action: 'update',
-        fields: ['title', 'My secret title', 'archived'],
+        fields: [
+          'title',
+          'My secret title',
+          'archived',
+          'markdown',
+          'pendingChange',
+        ],
         changed: true,
         vote: 'sideways',
         title: 'planted',
@@ -78,7 +84,7 @@ describe('the write audit line (#2775)', () => {
     expect(line).toMatchObject({
       event: 'mcp.write',
       action: 'update',
-      fields: 'title,archived',
+      fields: 'title,archived,markdown,pendingChange',
       changed: true,
     });
     expect(line).not.toHaveProperty('vote');

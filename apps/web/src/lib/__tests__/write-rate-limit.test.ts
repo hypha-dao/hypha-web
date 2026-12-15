@@ -8,6 +8,9 @@ vi.mock(
 );
 
 import {
+  compassCommentWindows,
+  compassCreateWindows,
+  compassEditWindows,
   createFirewallWriteRateLimiter,
   signalCommentWindows,
   signalCreateWindows,
@@ -309,6 +312,76 @@ describe('signalCommentWindows (#2610)', () => {
       WRITE_RATE_RULE_SIGNALS_VOTE_MINUTE: 'x',
       WRITE_RATE_RULE_SIGNALS_CREATE_HOUR: 'y',
     })) {
+      expect(w.ruleId).toBeUndefined();
+    }
+  });
+});
+
+describe('compass write windows', () => {
+  it('read their own rule ids by name and keep their own limits', () => {
+    expect(
+      compassCreateWindows({
+        WRITE_RATE_RULE_COMPASS_CREATE_MINUTE: 'a',
+        WRITE_RATE_RULE_COMPASS_CREATE_HOUR: 'b',
+      }),
+    ).toEqual([
+      {
+        name: 'compass-create-minute',
+        ruleId: 'a',
+        window: { limit: 10, windowMs: 60_000 },
+      },
+      {
+        name: 'compass-create-hour',
+        ruleId: 'b',
+        window: { limit: 100, windowMs: 3_600_000 },
+      },
+    ]);
+    expect(
+      compassEditWindows({
+        WRITE_RATE_RULE_COMPASS_EDIT_MINUTE: 'c',
+        WRITE_RATE_RULE_COMPASS_EDIT_HOUR: 'd',
+      }),
+    ).toEqual([
+      {
+        name: 'compass-edit-minute',
+        ruleId: 'c',
+        window: { limit: 30, windowMs: 60_000 },
+      },
+      {
+        name: 'compass-edit-hour',
+        ruleId: 'd',
+        window: { limit: 300, windowMs: 3_600_000 },
+      },
+    ]);
+    expect(
+      compassCommentWindows({
+        WRITE_RATE_RULE_COMPASS_COMMENT_MINUTE: 'e',
+        WRITE_RATE_RULE_COMPASS_COMMENT_HOUR: 'f',
+      }),
+    ).toEqual([
+      {
+        name: 'compass-comment-minute',
+        ruleId: 'e',
+        window: { limit: 10, windowMs: 60_000 },
+      },
+      {
+        name: 'compass-comment-hour',
+        ruleId: 'f',
+        window: { limit: 60, windowMs: 3_600_000 },
+      },
+    ]);
+  });
+
+  it('never read the signal rules, so each budget stays separate', () => {
+    const env = {
+      WRITE_RATE_RULE_SIGNALS_CREATE_MINUTE: 'x',
+      WRITE_RATE_RULE_SIGNALS_CREATE_HOUR: 'y',
+    };
+    for (const w of [
+      ...compassCreateWindows(env),
+      ...compassEditWindows(env),
+      ...compassCommentWindows(env),
+    ]) {
       expect(w.ruleId).toBeUndefined();
     }
   });

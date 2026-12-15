@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.22.0
+
+- Compass (#space-context): new read tools `hypha_list_compass_sections` and `hypha_get_compass_section` (Mission, Vision, Strategy, Short-term goals, Key repositories and member-added sections; status filter matching the Compass tabs; official text, working draft, linked proposal, `proposeUrl` for voting in Hypha; no person ids or room ids). New write tools, offered only while writes are on and with `compass:write`: `hypha_create_compass_section` (add or restore), `hypha_update_compass_section` (draft and suggest removal), `hypha_delete_compass_section` (withdraw a suggested addition) and `hypha_comment_compass_section` (one message in the section’s discussion, starts it when it has none). Submitting for voting stays in Hypha (wallet). New error texts and a step-up text for `compass:write`.
+
 ## 1.21.0
 
 - Distinct quest-task error when the space roster cannot be read (`assigneesRosterUnavailable`): a transient chain failure is not the same as a space with no members to assign.

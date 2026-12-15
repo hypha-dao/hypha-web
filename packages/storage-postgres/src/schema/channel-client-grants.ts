@@ -31,6 +31,7 @@ export const CHANNEL_GRANT_CEILING_SCOPES = [
   'agreements:vote',
   'signals:write',
   'quests:write',
+  'compass:write',
   'offline_access',
 ] as const;
 

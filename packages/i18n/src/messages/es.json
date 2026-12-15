@@ -6578,7 +6578,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Leer espacios",
-          "covers": "Detalles del espacio, miembros, propuestas, tus votos, señales y conversaciones, quests.",
+          "covers": "Detalles del espacio, miembros, propuestas, tus votos, señales y conversaciones, quests, Compass.",
           "help": "Lo que lee se envía al proveedor de la app de IA."
         },
         "agreementsVote": {
@@ -6598,6 +6598,12 @@
           "covers": "Crear borradores de quests, publicar actualizaciones de quests.",
           "help": "Los borradores son para que tú los revises y los envíes. Las actualizaciones solo van a quests que lideras o de las que formas parte, en tu nombre. Las actualizaciones no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede escribir borradores de quests y publicar actualizaciones de quests en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
+        },
+        "compassWrite": {
+          "title": "Escribir Compass",
+          "covers": "Añadir secciones de Compass, editar borradores, sugerir su eliminación, comentar en sus conversaciones.",
+          "help": "Escribe en tu nombre, en los espacios de abajo. No puede enviar una sección a votación: eso lo haces en Hypha con tu wallet. Los comentarios no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
+          "warning": "Hypha no ha aprobado esta app. Si lo permites, puede añadir secciones de Compass, editar borradores y comentar en sus conversaciones en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "offlineAccess": {
           "title": "Mantener la conexión",

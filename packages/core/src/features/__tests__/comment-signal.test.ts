@@ -154,7 +154,11 @@ beforeEach(() => {
     archived: false,
     roomId: ROOM,
   });
-  bindings.mockResolvedValue({ signalIds: [1], elsewhere: false });
+  bindings.mockResolvedValue({
+    signalIds: [1],
+    sectionIds: [],
+    elsewhere: false,
+  });
   openPerson.mockResolvedValue(linked());
   openBot.mockResolvedValue({ matrixUserId: BOT, session: bot });
   join.mockResolvedValue(true);
@@ -270,7 +274,21 @@ describe('commentSignal', () => {
   });
 
   it('a room that is another signal’s is refused', async () => {
-    bindings.mockResolvedValue({ signalIds: [2], elsewhere: false });
+    bindings.mockResolvedValue({
+      signalIds: [2],
+      sectionIds: [],
+      elsewhere: false,
+    });
+    expect(await run()).toMatchObject({ field: 'room' });
+    nothingSent();
+  });
+
+  it('a room that a compass section points at is refused', async () => {
+    bindings.mockResolvedValue({
+      signalIds: [1],
+      sectionIds: [9],
+      elsewhere: false,
+    });
     expect(await run()).toMatchObject({ field: 'room' });
     nothingSent();
   });
@@ -698,7 +716,11 @@ describe('commentSignal: a signal without a discussion (#2610 batch 4a)', () => 
   });
 
   it('the started room still passes the room checks', async () => {
-    bindings.mockResolvedValue({ signalIds: [1, 2], elsewhere: false });
+    bindings.mockResolvedValue({
+      signalIds: [1, 2],
+      sectionIds: [],
+      elsewhere: false,
+    });
     expect(await run()).toMatchObject({ field: 'room' });
     nothingSent();
   });

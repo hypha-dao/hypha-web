@@ -153,7 +153,7 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
     expect(await of('nobody')).toEqual([0, false]);
     const own = await signal('bound', room('bound'));
     expect(await q.findRoomBindings({ roomId: room('bound') }, { db })).toEqual(
-      { signalIds: [own], elsewhere: false },
+      { signalIds: [own], sectionIds: [], elsewhere: false },
     );
     expect(await of('space')).toEqual([0, true]);
     await signal('points-at-space', room('space'));
