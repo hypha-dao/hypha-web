@@ -150,6 +150,36 @@ export const WL_API_SIGNED_IN_POST_READ_ALLOWLIST: readonly string[] = [
 ];
 
 /**
+ * AI agent replies (#2670): a host with login whose client turned
+ * `agentReplies` on may POST here; every other host gets the 404. The route
+ * also refuses a host request unless the switch is on (see `agent-replies.ts`).
+ * It verifies the bearer and posts one reply as the agent in the room named
+ * in the body (in a Compass section room the agent may save the section's
+ * draft when the member asks it to).
+ */
+export const WL_API_AGENT_REPLY_ALLOWLIST: readonly string[] = [
+  '/api/matrix/agent-reply',
+];
+
+/**
+ * Whether a host may make this agent-reply POST. Both values come from the
+ * host's own registration (resolved server side from config), never from the
+ * request.
+ */
+export function isApiAgentReplyAllowed(
+  method: string | undefined,
+  segments: readonly string[],
+  loginEnabled: boolean,
+  agentReplies: boolean,
+): boolean {
+  if (!loginEnabled || !agentReplies) return false;
+  if ((method ?? 'GET').toUpperCase() !== 'POST') return false;
+  return WL_API_AGENT_REPLY_ALLOWLIST.some((pattern) =>
+    matches(pattern, segments, undefined),
+  );
+}
+
+/**
  * The upload route of the create forms (UploadThing): GET for the route config,
  * POST for the presigned URLs. The only non-`/api/v1` path and the only write
  * a host with login may call under `/api`; everything else a form writes is a

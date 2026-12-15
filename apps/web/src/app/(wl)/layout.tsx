@@ -46,6 +46,7 @@ import {
   type WhiteLabelMode,
 } from '@web/lib/white-label';
 import { isQuestHelperOn } from '@web/lib/white-label/quest-helper';
+import { isHostAgentRepliesOn } from '@web/lib/white-label/agent-replies';
 
 import '@hypha-platform/ui-utils/global.css';
 import './wl-overlay.css';
@@ -190,8 +191,14 @@ export default async function WhiteLabelRootLayout({
                       questHelper: isQuestHelperOn(),
                       // Item discussions open where the chat engine runs.
                       discussion: chatOn,
-                      // Nothing answers an agent mention on a host yet.
-                      agentReplies: false,
+                      // Per partner site (its client's `agentReplies`, set by
+                      // middleware on a host with login only), where chat
+                      // runs. The chat panel and the item discussions follow
+                      // this one value.
+                      agentReplies:
+                        chatOn &&
+                        whiteLabelMode === 'host' &&
+                        isHostAgentRepliesOn(requestHeaders),
                     }}
                   >
                     {/* Context providers the shared sections read. The Matrix

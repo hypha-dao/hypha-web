@@ -84,6 +84,12 @@ export type WhiteLabelHostClientRecord = {
    * absent (fail open: hiding is presentation, not access control).
    */
   tabs?: Tab[];
+  /**
+   * AI agent replies (@AI Agents in chat and item discussions) on this
+   * client's hosts with login. Only `true` turns them on; absent or anything
+   * else is off (each reply is a paid model call).
+   */
+  agentReplies?: boolean;
   hosts: WhiteLabelHostRecord[];
 };
 
@@ -177,6 +183,8 @@ export type ResolvedHost = Omit<ResolvedSpace, 'mode'> & {
   authConfig?: WhiteLabelAuthConfig;
   /** True when the locale came from the path: middleware remembers it in a cookie. */
   localeFromPath: boolean;
+  /** The client turned agent replies on and the host has login. */
+  agentReplies: boolean;
 };
 
 export type NotFoundReason =
@@ -199,6 +207,11 @@ export type ResolveDecision =
    * An `/api` read a mapped host may call. The route runs; `spaceSlug` is the
    * host's Space, passed on so handlers can scope what they return to it.
    */
-  | { kind: 'api-allow'; spaceSlug: string }
+  | {
+      kind: 'api-allow';
+      spaceSlug: string;
+      /** The host's client turned agent replies on (host with login only). */
+      agentReplies?: true;
+    }
   /** Not served: unapproved slug, internal prefix reached from outside, odd path. */
   | { kind: 'not-found'; reason: NotFoundReason };
