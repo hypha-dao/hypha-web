@@ -6,6 +6,7 @@ import {
   ChatSidePanel,
   HumanRightPanel,
   mainAppChatRoutes,
+  useAgentRepliesEnabled,
   useHumanChatPanel,
   type ChatPanelCapabilities,
   type ChatPanelLocation,
@@ -26,7 +27,9 @@ const PANEL_WIDTH = '320px';
  * What a host leaves out of the chat: what makes no sense inside one Space
  * (the Everywhere scope, the ecosystem room, people search across the whole
  * network: a host finds people who share a Space with the visitor) and what
- * a host does not offer yet (agent replies, calls, notification settings).
+ * a host does not offer yet (calls, notification settings). Agent replies are
+ * off here and follow the partner site's switch in the panel (see
+ * `useAgentRepliesEnabled`).
  */
 export const WHITE_LABEL_CHAT_CAPABILITIES: Partial<ChatPanelCapabilities> = {
   everywhereScope: false,
@@ -118,6 +121,13 @@ export function WhiteLabelChatPanel({
   const ctx = useWhiteLabel();
   const router = useRouter();
   const { open, openHumanChatPanel, closeHumanChatPanel } = useHumanChatPanel();
+  // The partner site's switch, set by the white-label layout: the panel and
+  // the item discussions follow the same value.
+  const agentReplies = useAgentRepliesEnabled();
+  const capabilities = React.useMemo(
+    () => ({ ...WHITE_LABEL_CHAT_CAPABILITIES, agentReplies }),
+    [agentReplies],
+  );
   const [hasOpened, setHasOpened] = React.useState(false);
   React.useEffect(() => {
     if (open) setHasOpened(true);
@@ -171,7 +181,7 @@ export function WhiteLabelChatPanel({
               useMembers={useMembers}
               location={location}
               routes={routes}
-              capabilities={WHITE_LABEL_CHAT_CAPABILITIES}
+              capabilities={capabilities}
             />
           ) : null
         }
