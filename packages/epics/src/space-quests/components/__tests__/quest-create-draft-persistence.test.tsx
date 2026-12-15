@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SpaceQuestCreateDraft } from '../space-quest-create-draft';
+import { SpaceQuestRequestError } from '../../hooks/use-space-quests';
 import { questCreateSessionKey } from '../../utils/quest-create-session';
 
 const SPACE = 'sandbox';
@@ -26,6 +27,7 @@ const harness = vi.hoisted(() => ({
   getQuestDraftRequest: vi.fn(),
   saveQuestDraftRequest: vi.fn(),
   deleteQuestDraftRequest: vi.fn(),
+  ensureQuestDraftRoom: vi.fn(),
   setSpaceQuestDraft: vi.fn(),
   closeAiPanel: vi.fn(),
   openHumanChatPanel: vi.fn(),
@@ -142,6 +144,7 @@ vi.mock('@hypha-platform/core/client', async () => {
     useSpaceBySlug: () => ({
       space: { id: 3, title: 'Sandbox', slug: SPACE },
     }),
+    ensureQuestDraftRoom: harness.ensureQuestDraftRoom,
   };
 });
 
@@ -197,10 +200,24 @@ vi.mock('../../hooks/use-space-quests', () => ({
   saveQuestDraftRequest: harness.saveQuestDraftRequest,
   deleteQuestDraftRequest: harness.deleteQuestDraftRequest,
   SpaceQuestRequestError: class SpaceQuestRequestError extends Error {
-    status = 0;
-    code = null;
-    path = null;
-    draft = null;
+    status: number;
+    code: string | null;
+    path: Array<string | number> | null;
+    draft: unknown;
+    constructor(
+      message: string,
+      status = 0,
+      code: string | null = null,
+      path: Array<string | number> | null = null,
+      draft: unknown = null,
+    ) {
+      super(message);
+      this.name = 'SpaceQuestRequestError';
+      this.status = status;
+      this.code = code;
+      this.path = path;
+      this.draft = draft;
+    }
   },
 }));
 
@@ -271,6 +288,7 @@ beforeEach(() => {
   harness.getQuestDraftRequest.mockReset();
   harness.saveQuestDraftRequest.mockReset();
   harness.deleteQuestDraftRequest.mockReset();
+  harness.ensureQuestDraftRoom.mockReset();
   harness.setSpaceQuestDraft.mockReset();
   harness.push.mockReset();
   harness.spaceMembers = [];
@@ -375,6 +393,44 @@ describe('quest create draft persistence', () => {
       window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
     );
     expect(stored.draftId).toBe(9);
+  });
+
+  it('does not show another draft or save when the ?draft= id is not found', async () => {
+    seedSession(98);
+    harness.getQuestDraftRequest.mockRejectedValue(
+      new SpaceQuestRequestError('Quest draft not found.', 404, 'not_found'),
+    );
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={97} />);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('quest-draft-loading')).toBeNull();
+    });
+    expect(screen.getByRole('heading', { name: 'New quest' })).toBeTruthy();
+    expect(screen.queryByText('Quest test')).toBeNull();
+    expect(screen.getByTestId('draft-section-name').textContent).not.toContain(
+      'Quest test',
+    );
+    expect(screen.queryByText("Couldn't save. Retry")).toBeNull();
+    expect(screen.queryByText('Draft saved automatically')).toBeNull();
+    expect(harness.getQuestDraftRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ spaceSlug: SPACE, draftId: 97 }),
+    );
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    });
+    expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
+    expect(window.location.search).not.toContain('draft=97');
+
+    fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    });
+    expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
+    expect(harness.ensureQuestDraftRoom).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('quest-draft-reload-theirs')).toBeNull();
+    expect(screen.queryByTestId('quest-draft-keep-mine')).toBeNull();
   });
 
   it('starts blank from New Quest and leaves the previous server draft alone', async () => {
@@ -527,15 +583,22 @@ describe('quest create draft persistence', () => {
     fireEvent.click(screen.getByTestId('confirm-create-proposal-button'));
 
     await waitFor(() => {
-      expect(harness.deleteQuestDraftRequest).toHaveBeenCalledWith(
-        expect.objectContaining({ spaceSlug: SPACE, draftId: 4 }),
+      expect(harness.createSpaceQuestRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          spaceSlug: SPACE,
+          body: expect.objectContaining({ draftId: 4 }),
+        }),
       );
+      const stored = JSON.parse(
+        window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
+      );
+      expect(stored.checkpoint?.agreementId).toBe(44);
     });
+    expect(harness.deleteQuestDraftRequest).not.toHaveBeenCalled();
     const stored = JSON.parse(
       window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
     );
     expect(stored.draftId).toBeNull();
-    expect(stored.checkpoint.agreementId).toBe(44);
   });
 
   it('does not save a member parsed from an either/or helper question', async () => {

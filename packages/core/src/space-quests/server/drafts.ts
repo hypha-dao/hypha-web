@@ -360,3 +360,32 @@ export async function deleteSpaceQuestDraft(
     );
   return { ok: true };
 }
+
+/** Removes a visible draft as part of publish. Returns its stored room, if any. */
+export async function consumeSpaceQuestDraft(
+  { spaceId, draftId }: { spaceId: number; draftId: number },
+  { db }: DbConfig,
+): Promise<{ chatRoomId: string | null } | null> {
+  const [current] = await db
+    .select({
+      chatRoomId: spaceQuestDrafts.chatRoomId,
+    })
+    .from(spaceQuestDrafts)
+    .where(
+      and(
+        eq(spaceQuestDrafts.id, draftId),
+        eq(spaceQuestDrafts.spaceId, spaceId),
+      ),
+    )
+    .limit(1);
+  if (!current) return null;
+  await db
+    .delete(spaceQuestDrafts)
+    .where(
+      and(
+        eq(spaceQuestDrafts.id, draftId),
+        eq(spaceQuestDrafts.spaceId, spaceId),
+      ),
+    );
+  return { chatRoomId: storedQuestChatRoomId(current.chatRoomId) };
+}

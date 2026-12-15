@@ -16,6 +16,7 @@ vi.mock('../queries', () => ({
 }));
 vi.mock('../drafts', () => ({
   getSpaceQuestDraft: vi.fn(),
+  consumeSpaceQuestDraft: vi.fn(async () => ({ chatRoomId: null })),
 }));
 const linkQuestRoomIfNone = vi.hoisted(() =>
   vi.fn(async ({ roomId }: { roomId: string }) => ({
@@ -39,7 +40,7 @@ import {
   spaceQuestUpdates,
 } from '@hypha-platform/storage-postgres';
 import { createSpaceQuest, postSpaceQuestUpdate } from '../mutations';
-import { getSpaceQuestDraft } from '../drafts';
+import { consumeSpaceQuestDraft, getSpaceQuestDraft } from '../drafts';
 import { appOrigin, hyphaAssistantOrigin, type Origin } from '../../../origin';
 import { schemaCreateSpaceQuest } from '../../validation';
 
@@ -178,6 +179,7 @@ describe('quest writes carry the origin of the path, never one from input (#2724
 describe('createSpaceQuest carries the draft discussion room', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(consumeSpaceQuestDraft).mockResolvedValue({ chatRoomId: null });
   });
 
   it('copies the draft Matrix room onto the proposed quest', async () => {
@@ -206,20 +208,21 @@ describe('createSpaceQuest carries the draft discussion room', () => {
       chatRoomId: '!draft:example.org',
       status: 'proposed',
     });
+    expect(consumeSpaceQuestDraft).toHaveBeenCalledWith(
+      { spaceId: 3, draftId: 12 },
+      { db },
+    );
   });
 
-  it('links a draft room opened after the first read, without blocking on Matrix', async () => {
+  it('copies a draft room that landed after the first read, then consumes the draft', async () => {
     const { db, ops } = captureDb();
-    vi.mocked(getSpaceQuestDraft).mockImplementation(async () => {
-      ops.push('read-draft');
-      if (ops.filter((op) => op === 'read-draft').length === 1) {
-        return { id: 12, chatRoomId: null } as never;
-      }
-      return { id: 12, chatRoomId: '!late:example.org' } as never;
-    });
-    linkQuestRoomIfNone.mockImplementation(async ({ roomId }) => {
-      ops.push('link-room');
-      return { linked: true, roomId };
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce({
+      id: 12,
+      chatRoomId: null,
+    } as never);
+    vi.mocked(consumeSpaceQuestDraft).mockImplementation(async () => {
+      ops.push('consume-draft');
+      return { chatRoomId: '!late:example.org' };
     });
     const input = schemaCreateSpaceQuest.parse({
       name: 'Garden',
@@ -233,16 +236,17 @@ describe('createSpaceQuest carries the draft discussion room', () => {
     );
 
     expect(result.ok).toBe(true);
-    expect(getSpaceQuestDraft).toHaveBeenCalledTimes(2);
-    const secondRead = ops.lastIndexOf('read-draft');
+    expect(getSpaceQuestDraft).toHaveBeenCalledTimes(1);
     expect(ops.indexOf('insert-quest')).toBeGreaterThan(-1);
     expect(ops.indexOf('insert-updates')).toBeGreaterThan(-1);
-    expect(secondRead).toBeGreaterThan(ops.indexOf('insert-updates'));
-    expect(ops.indexOf('link-room')).toBeGreaterThan(secondRead);
-    expect(linkQuestRoomIfNone).toHaveBeenCalledWith(
-      { questId: 4, spaceId: 3, roomId: '!late:example.org' },
+    expect(ops.indexOf('consume-draft')).toBeGreaterThan(
+      ops.indexOf('insert-updates'),
+    );
+    expect(consumeSpaceQuestDraft).toHaveBeenCalledWith(
+      { spaceId: 3, draftId: 12 },
       { db },
     );
+    expect(linkQuestRoomIfNone).not.toHaveBeenCalled();
   });
 
   it('creates a proposed quest without a room when there is no draft chat', async () => {
@@ -285,6 +289,7 @@ describe('createSpaceQuest carries the draft discussion room', () => {
       { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 9 },
       { db },
     );
+    expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
     expect(rowsOf(spaceQuests)).toEqual([]);
   });
 
@@ -318,5 +323,38 @@ describe('createSpaceQuest carries the draft discussion room', () => {
       chatRoomId: '!draft:example.org',
       status: 'proposed',
     });
+    expect(consumeSpaceQuestDraft).toHaveBeenCalledWith(
+      { spaceId: 3, draftId: 12 },
+      { db },
+    );
+  });
+
+  it('consumes the draft when the selected lead publishes', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValue({
+      id: 12,
+      chatRoomId: '!draft:example.org',
+    } as never);
+    const { db, rowsOf } = captureDb();
+    const input = schemaCreateSpaceQuest.parse({
+      name: 'Garden',
+      leadPersonId: 8,
+      draftId: 12,
+    });
+
+    const result = await createSpaceQuest(
+      {
+        spaceSlug: 'alpha',
+        input,
+        actor: { id: 8, name: 'Grok Test', avatarUrl: null },
+      },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(rowsOf(spaceQuests)).toHaveLength(1);
+    expect(consumeSpaceQuestDraft).toHaveBeenCalledWith(
+      { spaceId: 3, draftId: 12 },
+      { db },
+    );
   });
 });

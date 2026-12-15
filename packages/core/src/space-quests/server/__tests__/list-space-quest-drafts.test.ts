@@ -7,6 +7,7 @@ vi.mock('../../../space/server/queries', () => ({
 
 import { findSpaceBySlug } from '../../../space/server/queries';
 import {
+  consumeSpaceQuestDraft,
   deleteSpaceQuestDraft,
   getSpaceQuestDraft,
   listSpaceQuestDrafts,
@@ -287,5 +288,28 @@ describe('deleteSpaceQuestDraft visibility', () => {
       ),
     ).resolves.toEqual({ ok: false, error: 'forbidden' });
     expect(del).not.toHaveBeenCalled();
+  });
+});
+
+describe('consumeSpaceQuestDraft', () => {
+  it('deletes a visible draft without an author check', async () => {
+    const del = vi.fn(async () => undefined);
+    const db = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => [{ chatRoomId: '!draft:example.org' }],
+          }),
+        }),
+      }),
+      delete: vi.fn(() => ({
+        where: del,
+      })),
+    } as DbConfig['db'];
+
+    await expect(
+      consumeSpaceQuestDraft({ spaceId: 3, draftId: 99 }, { db }),
+    ).resolves.toEqual({ chatRoomId: '!draft:example.org' });
+    expect(del).toHaveBeenCalled();
   });
 });

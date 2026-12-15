@@ -8,6 +8,7 @@ import {
   questCreateDraftIsWorthSaving,
   questCreateDraftPayload,
   questCreateSessionKey,
+  readLocalQuestCreateSession,
   readQuestCreateSession,
   writeQuestCreateSession,
 } from '../quest-create-session';
@@ -291,5 +292,51 @@ describe('quest create session', () => {
       (restored?.conflictDraft?.payload.draft as { name?: string } | undefined)
         ?.name,
     ).toBe('Theirs');
+  });
+
+  it('keys a requested draft separately from the space session', () => {
+    expect(questCreateSessionKey('sandbox')).toBe('hypha-quest-create:sandbox');
+    expect(questCreateSessionKey('sandbox', 97)).toBe(
+      'hypha-quest-create:sandbox:97',
+    );
+    expect(questCreateSessionKey('sandbox', 98)).toBe(
+      'hypha-quest-create:sandbox:98',
+    );
+  });
+
+  it('does not restore a different draft from the space session', () => {
+    const storage = new Map<string, string>();
+    const memory = {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, value);
+      },
+    };
+    writeQuestCreateSession(memory, questCreateSessionKey('sandbox'), {
+      draft: {
+        name: 'Cached 98',
+        goal: 'Grow food',
+        scopeIn: [],
+        scopeOut: [],
+        scopeInMarkdown: '',
+        scopeOutMarkdown: '',
+        successCriteria: '',
+        rewards: [],
+        milestones: [],
+        leadName: '',
+        selectedLeadPersonId: null,
+        members: [],
+        targetDate: null,
+      },
+      messages: [],
+      step: 0,
+      pending: null,
+      checkpoint: null,
+      draftId: 98,
+    });
+    expect(readLocalQuestCreateSession(memory, 'sandbox', 97)).toBeNull();
+    expect(readLocalQuestCreateSession(memory, 'sandbox', 98)?.draft.name).toBe(
+      'Cached 98',
+    );
   });
 });

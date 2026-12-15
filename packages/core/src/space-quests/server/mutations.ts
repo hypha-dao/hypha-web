@@ -77,7 +77,7 @@ import type { z } from 'zod';
 import { getSpaceQuestBySlug } from './queries';
 import { insertDraftTasksForMilestones } from './task-mutations';
 import { originToColumns, type Origin } from '../../origin';
-import { getSpaceQuestDraft } from './drafts';
+import { consumeSpaceQuestDraft, getSpaceQuestDraft } from './drafts';
 import {
   linkDocumentChatRoomIfNone,
   linkQuestRoomIfNone,
@@ -564,6 +564,21 @@ export async function createSpaceQuest(
         links: [],
         ...originColumns,
       });
+
+      if (input.draftId) {
+        const consumed = await consumeSpaceQuestDraft(
+          { spaceId: space.id, draftId: input.draftId },
+          { db: tx as DbConfig['db'] },
+        );
+        const draftRoom = storedQuestChatRoomId(consumed?.chatRoomId);
+        if (draftRoom && !storedQuestChatRoomId(createdChatRoomId)) {
+          await tx
+            .update(spaceQuests)
+            .set({ chatRoomId: draftRoom })
+            .where(eq(spaceQuests.id, created.id));
+          createdChatRoomId = draftRoom;
+        }
+      }
     })
     .catch((error: unknown) => {
       if (!writeError) throw error;
@@ -571,26 +586,6 @@ export async function createSpaceQuest(
   if (writeError) return { ok: false, error: writeError };
   if (!createdSlug || createdId == null) {
     return { ok: false, error: 'invalid_input' };
-  }
-
-  // After the quest row and its related writes exist, copy a draft room that
-  // landed while we were inserting. Submission does not wait on Matrix.
-  if (input.draftId && !storedQuestChatRoomId(createdChatRoomId)) {
-    const latestDraft = await getSpaceQuestDraft(
-      {
-        spaceSlug,
-        draftId: input.draftId,
-        viewerPersonId: actor?.id ?? undefined,
-      },
-      { db },
-    );
-    const draftRoom = storedQuestChatRoomId(latestDraft?.chatRoomId);
-    if (draftRoom) {
-      await linkQuestRoomIfNone(
-        { questId: createdId, spaceId: space.id, roomId: draftRoom },
-        { db },
-      );
-    }
   }
 
   const quest = await getSpaceQuestBySlug(
