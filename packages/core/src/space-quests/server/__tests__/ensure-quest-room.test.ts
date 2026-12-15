@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-vi.mock('../../../matrix/server/actions', () => ({
-  createBotOwnedRoomAction: vi.fn(),
-  ensureMemberJoinedRoomAction: vi.fn(),
+vi.mock('../../../matrix/server/room-membership', () => ({
+  createBotOwnedRoom: vi.fn(),
+  joinMatrixUserToRoom: vi.fn(),
 }));
 vi.mock('../../../matrix/server/matrix-http-client', () => ({
   getMatrixBotAsToken: vi.fn(() => null),
@@ -24,7 +24,7 @@ vi.mock('../../../matrix/server/person-matrix-user-id', () => ({
   resolvePersonMatrixUserId: vi.fn(),
 }));
 
-import { createBotOwnedRoomAction } from '../../../matrix/server/actions';
+import { createBotOwnedRoom } from '../../../matrix/server/room-membership';
 import { documents, spaceQuests } from '@hypha-platform/storage-postgres';
 import {
   QUEST_ROOM_CLAIM_PREFIX,
@@ -38,7 +38,7 @@ import {
 } from '../link-quest-room';
 import type { DatabaseInstance } from '../../../common/server/types';
 
-const createRoom = vi.mocked(createBotOwnedRoomAction);
+const createRoom = vi.mocked(createBotOwnedRoom);
 const linkQuest = vi.mocked(linkQuestRoomIfNone);
 const linkDocument = vi.mocked(linkDocumentChatRoomIfNone);
 const replaceClaim = vi.mocked(replaceExpiredQuestRoomClaim);

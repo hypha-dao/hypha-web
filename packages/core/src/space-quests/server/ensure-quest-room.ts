@@ -9,9 +9,9 @@ import {
 } from '@hypha-platform/storage-postgres';
 
 import {
-  createBotOwnedRoomAction,
-  ensureMemberJoinedRoomAction,
-} from '../../matrix/server/actions';
+  createBotOwnedRoom,
+  joinMatrixUserToRoom,
+} from '../../matrix/server/room-membership';
 import {
   getMatrixBotAsToken,
   getMatrixHomeserverUrl,
@@ -64,7 +64,7 @@ async function inviteQuestChatMembers(
           { db },
         );
         if (!matrixUserId) return;
-        await ensureMemberJoinedRoomAction({ roomId: room, matrixUserId });
+        await joinMatrixUserToRoom({ roomId: room, matrixUserId });
       } catch (error) {
         console.warn('[quest-room] member was not added', {
           personId,
@@ -79,7 +79,7 @@ async function createQuestTypedRoom(
   title: string,
   admin: string | undefined,
 ): Promise<{ roomId: string } | null> {
-  return createBotOwnedRoomAction({
+  return createBotOwnedRoom({
     title: title.trim() || 'Quest',
     grantPl100ToMatrixUserId: admin,
     roomType: HYPHA_ROOM_TYPES.quest,

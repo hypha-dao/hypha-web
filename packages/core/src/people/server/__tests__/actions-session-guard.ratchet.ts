@@ -19,8 +19,6 @@ export const UNGUARDED_ACTIONS: readonly string[] = [
   'coherence/server/actions.ts::getSignalWorkflowConfigAction',
   'coherence/server/actions.ts::updateSignalWorkflowConfigAction',
   'governance/server/actions.ts::findExchangeDepositEscrowIdsBySpaceIdAction',
-  'governance/server/actions.ts::createChangeEntryMethodAction',
-  'governance/server/actions.ts::updateChangeEntryMethodBySlugAction',
   'governance/server/actions.ts::deleteChangeEntryMethodBySlugAction',
   'governance/server/actions.ts::getTokenUpdateByAddressAction',
   'governance/server/actions.ts::getTokenUpdateByDocumentIdAction',

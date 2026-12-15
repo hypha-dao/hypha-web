@@ -23,7 +23,7 @@ import {
   countHumanMatrixMembers,
   isHyphaBotMatrixIdentity,
 } from '../matrix-member-display';
-import { HYPHA_ROOM_TYPES } from '../room-types';
+import { HYPHA_ROOM_TYPES, type HyphaRoomType } from '../room-types';
 import {
   getMatrixBotAsToken,
   getMatrixHomeserverUrl,
@@ -34,9 +34,14 @@ import {
 import {
   findMemberPersonIds,
   findPeopleByMatrixUserIds,
+  findRoomOwner,
   findRoomRecords,
-  ROOM_TYPE_OF_RECORD,
+  QUEST_SHARING_KINDS,
+  ROOM_ALREADY_LINKED_MESSAGE,
+  ROOM_NOT_LINKABLE_MESSAGE,
+  roomTypesOfRecord,
   type LinkedPerson,
+  type RoomOwner,
   type RoomRecord,
 } from './room-records';
 
@@ -117,17 +122,34 @@ export function isJoinedOrInvited(
  */
 function matchesRecord(room: RoomSnapshot, record: RoomRecord): boolean {
   if (room.type === null) return true;
-  return room.createdByBot && room.type === ROOM_TYPE_OF_RECORD[record.kind];
+  return (
+    room.createdByBot &&
+    roomTypesOfRecord(record.kind).includes(room.type as HyphaRoomType)
+  );
 }
 
-/** The space of a linked room, or null when the record does not stand. */
-async function spaceOfRecord(
+/** One record, or one quest with its draft and its proposal (each at most once). */
+function isOneRoomOwner(records: RoomRecord[]): boolean {
+  if (records.length === 1) return true;
+  const kinds = new Set(records.map((record) => record.kind));
+  return (
+    kinds.size === records.length &&
+    records.every((record) => QUEST_SHARING_KINDS.includes(record.kind))
+  );
+}
+
+/** The one space of a linked room, or null when its records do not stand. */
+async function spaceOfRecords(
   room: RoomSnapshot,
-  record: RoomRecord,
+  records: RoomRecord[],
   { db }: DbConfig,
 ) {
-  if (!matchesRecord(room, record) || record.spaceId == null) return null;
-  return findSpaceById({ id: record.spaceId }, { db });
+  if (records.length === 0 || !isOneRoomOwner(records)) return null;
+  const spaceIds = new Set(records.map((record) => record.spaceId));
+  const [spaceId] = [...spaceIds];
+  if (spaceIds.size !== 1 || spaceId == null) return null;
+  if (!records.every((record) => matchesRecord(room, record))) return null;
+  return findSpaceById({ id: spaceId }, { db });
 }
 
 async function isSpaceMember(
@@ -163,20 +185,61 @@ export async function decideRoomJoin(
   if (isJoinedOrInvited(room, matrixUserId)) return allowed;
 
   const records = await findRoomRecords({ roomId: room.roomId }, { db });
-  if (records.length > 1) return REFUSED;
-  const [record] = records;
-  if (!record) {
+  if (records.length === 0) {
     // Rooms open to any signed-in person. They are not linked to a record.
     const open =
       room.type === HYPHA_ROOM_TYPES.network ||
       room.type === HYPHA_ROOM_TYPES.spacePublic;
     return open && room.createdByBot ? allowed : REFUSED;
   }
-  const space = await spaceOfRecord(room, record, { db });
+  const space = await spaceOfRecords(room, records, { db });
   if (!space) return REFUSED;
   return (await isSpaceMember(space.slug, authToken))
     ? allowed
     : { allowed: false, reason: 'members_only' };
+}
+
+export type RoomLinkCheck = 'ok' | 'linked' | 'unfit';
+
+/**
+ * May the browser store this room on this record? A room already stored there stays as it is.
+ * A new one must be made by the bot, be of the record's type, and belong to no other record
+ * (a quest's proposal may take the quest's room).
+ */
+export async function checkRoomLink(
+  { roomId, owner }: { roomId: string; owner: RoomOwner },
+  { db }: DbConfig,
+): Promise<RoomLinkCheck> {
+  const target = roomId.trim();
+  const holder = await findRoomOwner(owner, { db });
+  if (!holder || holder.chatRoomId?.trim() === target) return 'ok';
+
+  const others = (await findRoomRecords({ roomId: target }, { db })).filter(
+    (record) => record.kind !== owner.kind || record.id !== holder.id,
+  );
+  const sharesQuest =
+    owner.kind === 'proposal' &&
+    others.every(
+      (record) =>
+        (record.kind === 'quest' || record.kind === 'questDraft') &&
+        record.spaceId === holder.spaceId,
+    );
+  if (others.length > 0 && !sharesQuest) return 'linked';
+
+  const room = target.startsWith('!')
+    ? await readRoomSnapshot(target).catch(() => null)
+    : null;
+  const fits =
+    room?.createdByBot &&
+    room.type !== null &&
+    roomTypesOfRecord(owner.kind).includes(room.type as HyphaRoomType);
+  return fits ? 'ok' : 'unfit';
+}
+
+/** What to tell the browser when a room may not be stored; null when it may. */
+export function roomLinkRefusal(check: RoomLinkCheck): string | null {
+  if (check === 'linked') return ROOM_ALREADY_LINKED_MESSAGE;
+  return check === 'unfit' ? ROOM_NOT_LINKABLE_MESSAGE : null;
 }
 
 /** Which of these accounts belong to a member or delegate of the space; one roster read. */
@@ -242,7 +305,6 @@ async function addableInvitees(
 ): Promise<Set<string>> {
   const none = new Set<string>();
   const records = await findRoomRecords({ roomId: room.roomId }, { db });
-  if (records.length > 1) return none;
   const [record] = records;
   if (!record) {
     if (!isOpenGroup(room, caller.matrixUserId)) return none;
@@ -253,8 +315,9 @@ async function addableInvitees(
     return new Set(people.map((p) => p.matrixUserId));
   }
   // Space, quest, deal and the shared rooms are filled by their own server paths.
+  if (records.length > 1) return none;
   if (!['signal', 'proposal', 'context'].includes(record.kind)) return none;
-  const space = await spaceOfRecord(room, record, { db });
+  const space = await spaceOfRecords(room, records, { db });
   if (!space || !(await isSpaceMember(space.slug, caller.authToken))) {
     return none;
   }

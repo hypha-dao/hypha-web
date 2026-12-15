@@ -29,9 +29,14 @@ import { db } from '@hypha-platform/storage-postgres';
 import { normalizeProposalDocumentLabel } from '../proposal-document-label';
 import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 import {
-  isRoomLinkedElsewhere,
-  ROOM_ALREADY_LINKED_MESSAGE,
-} from '../../matrix/server/room-records';
+  checkRoomLink,
+  roomLinkRefusal,
+} from '../../matrix/server/room-access';
+import {
+  pickAgreementUpdateFields,
+  pickChangeEntryMethodUpdateFields,
+} from '../agreement-update-fields';
+import { assertCanEditProposal } from './assert-can-edit-proposal';
 import {
   findExchangeDepositEscrowIdsBySpaceId,
   findTokenUpdateByAddress,
@@ -58,31 +63,36 @@ export async function createAgreementAction(
   return createAgreement({ ...withoutRoom(data), label }, { db });
 }
 
-/** A proposal's room may not be one another record already uses. */
-async function assertProposalRoomFree({
-  slug,
-  chatRoomId,
-}: UpdateAgreementBySlugInput) {
-  if (
-    chatRoomId &&
-    (await isRoomLinkedElsewhere(
+/** A proposal may only be given a room made for it that no other record uses. */
+async function assertProposalRoomFits(
+  slug: string,
+  chatRoomId: string | null | undefined,
+) {
+  if (!chatRoomId) return;
+  const refusal = roomLinkRefusal(
+    await checkRoomLink(
       { roomId: chatRoomId, owner: { kind: 'proposal', slug } },
       { db },
-    ))
-  ) {
-    throw new Error(ROOM_ALREADY_LINKED_MESSAGE);
-  }
+    ),
+  );
+  if (refusal) throw new Error(refusal);
 }
 
 export async function updateAgreementBySlugAction(
   data: UpdateAgreementBySlugInput,
   { authToken }: { authToken?: string },
 ) {
-  await requireSignedInPerson(authToken, { db });
+  const person = await requireSignedInPerson(authToken, { db });
+  await assertCanEditProposal(
+    { slug: data.slug, person, authToken: authToken as string },
+    { db },
+  );
+  // Only the fields a proposal update may carry are written.
+  const fields = pickAgreementUpdateFields(data);
+  await assertProposalRoomFits(data.slug, fields.chatRoomId);
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
-  await assertProposalRoomFree(data);
-  return updateAgreementBySlug(data, { db });
+  return updateAgreementBySlug({ slug: data.slug, ...fields }, { db });
 }
 
 export async function deleteAgreementBySlugAction(
@@ -111,7 +121,7 @@ export async function createChangeEntryMethodAction(
   data: CreateChangeEntryMethodInput,
   { authToken }: { authToken?: string },
 ) {
-  if (!authToken) throw new Error('authToken is required to create agreement');
+  await requireSignedInPerson(authToken, { db });
   return createAgreement(withoutRoom(data), { db });
 }
 
@@ -119,10 +129,17 @@ export async function updateChangeEntryMethodBySlugAction(
   data: UpdateChangeEntryMethodBySlugInput,
   { authToken }: { authToken?: string },
 ) {
+  const person = await requireSignedInPerson(authToken, { db });
+  await assertCanEditProposal(
+    { slug: data.slug, person, authToken: authToken as string },
+    { db },
+  );
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
-  await assertProposalRoomFree(data);
-  return updateAgreementBySlug(data, { db });
+  return updateAgreementBySlug(
+    { slug: data.slug, ...pickChangeEntryMethodUpdateFields(data) },
+    { db },
+  );
 }
 
 export async function deleteChangeEntryMethodBySlugAction(

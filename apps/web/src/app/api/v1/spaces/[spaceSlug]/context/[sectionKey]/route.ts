@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   discardSpaceContextSectionSuggestion,
   getSpaceContextSection,
-  isRoomLinkedElsewhere,
+  checkRoomLink,
   isSpaceContextSectionKey,
-  ROOM_ALREADY_LINKED_MESSAGE,
+  roomLinkRefusal,
   saveSpaceContextSectionDraft,
   schemaPatchSpaceContextSection,
   setSpaceContextSectionChatRoom,
@@ -93,19 +93,20 @@ export async function PATCH(
         { status: 400 },
       );
     }
-    if (
-      chatRoomId &&
-      (await isRoomLinkedElsewhere(
-        {
-          roomId: chatRoomId,
-          owner: { kind: 'context', spaceSlug, sectionKey },
-        },
-        { db },
-      ))
-    ) {
+    const check = chatRoomId
+      ? await checkRoomLink(
+          {
+            roomId: chatRoomId,
+            owner: { kind: 'context', spaceSlug, sectionKey },
+          },
+          { db },
+        )
+      : 'ok';
+    const refusal = roomLinkRefusal(check);
+    if (refusal) {
       return NextResponse.json(
-        { error: ROOM_ALREADY_LINKED_MESSAGE },
-        { status: 409 },
+        { error: refusal },
+        { status: check === 'linked' ? 409 : 400 },
       );
     }
     if (chatRoomId) {

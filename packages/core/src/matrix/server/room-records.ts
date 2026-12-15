@@ -9,7 +9,9 @@ import {
   memberships,
   people,
   spaceContextSections,
+  spaceQuestDrafts,
   spaceQuests,
+  spaceQuestTasks,
   spaces,
 } from '@hypha-platform/storage-postgres';
 
@@ -22,6 +24,8 @@ export type RoomRecordKind =
   | 'proposal'
   | 'context'
   | 'quest'
+  | 'questDraft'
+  | 'questTask'
   | 'deal';
 
 /** The `m.room.create` type a room of each kind of record carries. */
@@ -31,8 +35,27 @@ export const ROOM_TYPE_OF_RECORD: Record<RoomRecordKind, HyphaRoomType> = {
   proposal: HYPHA_ROOM_TYPES.proposal,
   context: HYPHA_ROOM_TYPES.context,
   quest: HYPHA_ROOM_TYPES.quest,
+  questDraft: HYPHA_ROOM_TYPES.quest,
+  questTask: HYPHA_ROOM_TYPES.questTask,
   deal: HYPHA_ROOM_TYPES.pipeline,
 };
+
+/**
+ * The types a record's room may carry. A quest's proposal shares the quest's room, so a proposal
+ * may also hold one of the quest type.
+ */
+export function roomTypesOfRecord(kind: RoomRecordKind): HyphaRoomType[] {
+  return kind === 'proposal'
+    ? [ROOM_TYPE_OF_RECORD.proposal, HYPHA_ROOM_TYPES.quest]
+    : [ROOM_TYPE_OF_RECORD[kind]];
+}
+
+/** The records that may hold one and the same room: a quest, its draft and its proposal. */
+export const QUEST_SHARING_KINDS: readonly RoomRecordKind[] = [
+  'quest',
+  'questDraft',
+  'proposal',
+];
 
 /** One stored record that names a room as its own. */
 export type RoomRecord = {
@@ -42,8 +65,9 @@ export type RoomRecord = {
 };
 
 /**
- * Every record that names this room. A room belongs to exactly one record, so a caller that gets
- * more than one must treat the room as belonging to none.
+ * Every record that names this room. A room belongs to one record, or to a quest with its draft
+ * and its proposal (all in one space); a caller that gets any other mix must treat the room as
+ * belonging to none.
  */
 export async function findRoomRecords(
   { roomId }: { roomId: string },
@@ -55,6 +79,8 @@ export async function findRoomRecords(
     proposalRows,
     sectionRows,
     questRows,
+    draftRows,
+    taskRows,
     dealRows,
   ] = await Promise.all([
     db
@@ -86,6 +112,20 @@ export async function findRoomRecords(
       .where(sql`btrim(${spaceQuests.chatRoomId}) = ${roomId}`)
       .limit(2),
     db
+      .select({
+        id: spaceQuestDrafts.id,
+        spaceId: spaceQuestDrafts.spaceId,
+      })
+      .from(spaceQuestDrafts)
+      .where(sql`btrim(${spaceQuestDrafts.chatRoomId}) = ${roomId}`)
+      .limit(2),
+    db
+      .select({ id: spaceQuestTasks.id, spaceId: spaceQuests.spaceId })
+      .from(spaceQuestTasks)
+      .innerJoin(spaceQuests, eq(spaceQuests.id, spaceQuestTasks.questId))
+      .where(sql`btrim(${spaceQuestTasks.chatRoomId}) = ${roomId}`)
+      .limit(2),
+    db
       .select({ id: deals.id, spaceId: deals.spaceId })
       .from(deals)
       .where(sql`btrim(${deals.chatRoomId}) = ${roomId}`)
@@ -101,6 +141,8 @@ export async function findRoomRecords(
     ...tagged('proposal', proposalRows),
     ...tagged('context', sectionRows),
     ...tagged('quest', questRows),
+    ...tagged('questDraft', draftRows),
+    ...tagged('questTask', taskRows),
     ...tagged('deal', dealRows),
   ];
 }
@@ -165,6 +207,7 @@ export async function findProposalOwner(
 
 export const ROOM_ALREADY_LINKED_MESSAGE =
   'This chat room is already used elsewhere.';
+export const ROOM_NOT_LINKABLE_MESSAGE = 'This chat room cannot be used here.';
 
 /** The record a browser is about to store a room on. */
 export type RoomOwner =
@@ -172,25 +215,41 @@ export type RoomOwner =
   | { kind: 'proposal'; slug: string }
   | { kind: 'context'; spaceSlug: string; sectionKey: string };
 
-async function findOwnerId(owner: RoomOwner, { db }: DbConfig) {
+/** The owner's id, its space and the room it holds now. */
+export async function findRoomOwner(
+  owner: RoomOwner,
+  { db }: DbConfig,
+): Promise<{
+  id: number;
+  spaceId: number | null;
+  chatRoomId: string | null;
+} | null> {
   if (owner.kind === 'space') {
     const [row] = await db
-      .select({ id: spaces.id })
+      .select({ id: spaces.id, chatRoomId: spaces.chatRoomId })
       .from(spaces)
       .where(eq(spaces.slug, owner.slug))
       .limit(1);
-    return row?.id;
+    return row ? { ...row, spaceId: row.id } : null;
   }
   if (owner.kind === 'proposal') {
     const [row] = await db
-      .select({ id: documents.id })
+      .select({
+        id: documents.id,
+        spaceId: documents.spaceId,
+        chatRoomId: documents.chatRoomId,
+      })
       .from(documents)
       .where(eq(documents.slug, owner.slug))
       .limit(1);
-    return row?.id;
+    return row ?? null;
   }
   const [row] = await db
-    .select({ id: spaceContextSections.id })
+    .select({
+      id: spaceContextSections.id,
+      spaceId: spaceContextSections.spaceId,
+      chatRoomId: spaceContextSections.chatRoomId,
+    })
     .from(spaceContextSections)
     .innerJoin(spaces, eq(spaces.id, spaceContextSections.spaceId))
     .where(
@@ -200,18 +259,5 @@ async function findOwnerId(owner: RoomOwner, { db }: DbConfig) {
       ),
     )
     .limit(1);
-  return row?.id;
-}
-
-/** True when a record other than `owner` already names this room. */
-export async function isRoomLinkedElsewhere(
-  { roomId, owner }: { roomId: string; owner: RoomOwner },
-  { db }: DbConfig,
-): Promise<boolean> {
-  const records = await findRoomRecords({ roomId: roomId.trim() }, { db });
-  if (records.length === 0) return false;
-  const ownerId = await findOwnerId(owner, { db });
-  return records.some(
-    (record) => record.kind !== owner.kind || record.id !== ownerId,
-  );
+  return row ?? null;
 }

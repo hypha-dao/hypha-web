@@ -33,6 +33,9 @@ vi.mock('../mutations', () => ({
   applyTokenUpdate: mocks.applyTokenUpdate,
   deleteTokenUpdate: mocks.deleteTokenUpdate,
 }));
+vi.mock('../assert-can-edit-proposal', () => ({
+  assertCanEditProposal: vi.fn(async () => undefined),
+}));
 vi.mock('../queries', () => ({
   findExchangeDepositEscrowIdsBySpaceId: vi.fn(),
   findTokenUpdateByAddress: vi.fn(),

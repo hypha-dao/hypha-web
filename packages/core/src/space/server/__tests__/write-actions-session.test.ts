@@ -23,8 +23,9 @@ vi.mock('../mutations', () => ({
 vi.mock('../create-verified-space', () => ({
   createVerifiedSpace: mocks.createSpace,
 }));
-vi.mock('../../../matrix/server/room-records', () => ({
-  isRoomLinkedElsewhere: vi.fn(async () => false),
+vi.mock('../../../matrix/server/room-access', () => ({
+  checkRoomLink: vi.fn(async () => 'ok'),
+  roomLinkRefusal: () => null,
 }));
 vi.mock('../authorize-space-panel-interaction', () => ({
   authorizeSpacePanelInteraction: mocks.authorizeSpacePanelInteraction,

@@ -13,9 +13,9 @@ import { CreateSpaceInput, UpdateSpaceBySlugInput } from '../types';
 import { schemaCreateSpaceInput, schemaUpdateSpaceBySlug } from '../validation';
 import { authorizeSpacePanelInteraction } from './authorize-space-panel-interaction';
 import {
-  isRoomLinkedElsewhere,
-  ROOM_ALREADY_LINKED_MESSAGE,
-} from '../../matrix/server/room-records';
+  checkRoomLink,
+  roomLinkRefusal,
+} from '../../matrix/server/room-access';
 import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 // TODO: #602 Define RLS Policies for Spaces Table
 import { db } from '@hypha-platform/storage-postgres';
@@ -71,15 +71,18 @@ export async function updateSpaceBySlugAction(
     throw new Error(interactionAuth.message);
   }
 
-  if (
-    input.chatRoomId &&
-    (await isRoomLinkedElsewhere(
-      { roomId: input.chatRoomId, owner: { kind: 'space', slug: input.slug } },
-      { db },
-    ))
-  ) {
-    throw new Error(ROOM_ALREADY_LINKED_MESSAGE);
-  }
+  const roomRefusal = input.chatRoomId
+    ? roomLinkRefusal(
+        await checkRoomLink(
+          {
+            roomId: input.chatRoomId,
+            owner: { kind: 'space', slug: input.slug },
+          },
+          { db },
+        ),
+      )
+    : null;
+  if (roomRefusal) throw new Error(roomRefusal);
 
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });

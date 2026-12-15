@@ -19,6 +19,11 @@ const world = vi.hoisted(() => ({
     string,
     Array<{ kind: string; id: number; spaceId: number | null }>
   >(),
+  /** The record a browser stores a room on, by `kind:slug` (a context section: `context:key`). */
+  owners: new Map<
+    string,
+    { id: number; spaceId: number | null; chatRoomId: string | null }
+  >(),
   /** Stored memberships as `spaceId:personId`. */
   stored: new Set<string>(),
   onChain: {
@@ -148,6 +153,11 @@ vi.mock('../room-records', async (importOriginal) => ({
       (spaceIds as number[]).some((s) => world.stored.has(`${s}:${personId}`)),
     ),
   ),
+  findRoomOwner: vi.fn(
+    async (owner: { kind: string; slug?: string; sectionKey?: string }) =>
+      world.owners.get(`${owner.kind}:${owner.slug ?? owner.sectionKey}`) ??
+      null,
+  ),
   findProposalOwner: vi.fn(async ({ documentSlug }) =>
     documentSlug === 'the-proposal'
       ? { spaceId: SUB.id, creatorId: PEOPLE.peer!.id }
@@ -249,6 +259,7 @@ import {
 } from '../actions';
 import { HYPHA_ROOM_TYPES } from '../../room-types';
 import { findPeopleByMatrixUserIds } from '../room-records';
+import { checkRoomLink, roomLinkRefusal } from '../room-access';
 
 const as = (name: string) => ({ authToken: `token-${name}` });
 const ROOM = '!room:matrix.hypha.earth';
@@ -293,6 +304,7 @@ beforeEach(() => {
   world.rooms.clear();
   world.aliases.clear();
   world.records.clear();
+  world.owners.clear();
   world.stored.clear();
   world.onChain.members.clear();
   world.onChain.delegates.clear();
@@ -654,5 +666,183 @@ describe('shared and direct rooms', () => {
     expect(await open('member')).toBeNull();
     expect(await open('nobody')).toBeNull();
     expect(world.created).toHaveLength(1);
+  });
+});
+
+describe('quest rooms', () => {
+  it('a draft room admits members of its space only', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.quest });
+    link('questDraft');
+    expect((await join('outsider')).joined).toBe(false);
+    expect(await join('member')).toEqual({ joined: true });
+  });
+
+  it('a task room admits members of its quest space only', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.questTask });
+    link('questTask');
+    expect(await join('outsider')).toEqual({
+      joined: false,
+      reason: 'members_only',
+    });
+    expect(await join('member')).toEqual({ joined: true });
+  });
+
+  it('a task room of another type is refused', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.space });
+    link('questTask');
+    expect((await join('member')).joined).toBe(false);
+    expect(membership('member')).toBeUndefined();
+  });
+
+  it('a quest, its draft and its proposal may share one room', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.quest });
+    link('quest');
+    link('questDraft');
+    link('proposal');
+    expect(await join('outsider')).toEqual({
+      joined: false,
+      reason: 'members_only',
+    });
+    expect(await join('member')).toEqual({ joined: true });
+  });
+
+  it.each([
+    [
+      'two spaces',
+      [['quest', SUB.id] as const, ['questDraft', OTHER.id] as const],
+    ],
+    ['two quests', [['quest', SUB.id] as const, ['quest', SUB.id] as const]],
+    ['a space room', [['space', SUB.id] as const, ['quest', SUB.id] as const]],
+    ['a signal', [['signal', SUB.id] as const, ['quest', SUB.id] as const]],
+  ])('refuses a room shared across %s', async (_name, records) => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.quest });
+    for (const [kind, spaceId] of records) link(kind, spaceId);
+    expect((await join('member')).joined).toBe(false);
+    expect(membership('member')).toBeUndefined();
+  });
+
+  it('the browser adds nobody to a quest room', async () => {
+    seedRoom({
+      type: HYPHA_ROOM_TYPES.quest,
+      members: { member: 'join' },
+    });
+    link('quest');
+    link('questDraft');
+    const shared = await addRoomMembersAction(
+      { roomId: ROOM, matrixUserIds: [mxid('peer')] },
+      as('member'),
+    );
+    expect(shared.failed).toEqual([mxid('peer')]);
+
+    world.records.set(ROOM, []);
+    link('quest');
+    const single = await addRoomMembersAction(
+      { roomId: ROOM, matrixUserIds: [mxid('peer')] },
+      as('member'),
+    );
+    expect(single.failed).toEqual([mxid('peer')]);
+    expect(membership('peer')).toBeUndefined();
+  });
+});
+
+describe('storing a room on a record', () => {
+  const owner = { kind: 'space', slug: 'sub' } as const;
+  const check = (
+    roomId = ROOM,
+    who: Parameters<typeof checkRoomLink>[0]['owner'] = owner,
+  ) => checkRoomLink({ roomId, owner: who }, { db: {} as never });
+
+  beforeEach(() => {
+    world.owners.set('space:sub', {
+      id: SUB.id,
+      spaceId: SUB.id,
+      chatRoomId: null,
+    });
+    world.owners.set('proposal:p', {
+      id: 40,
+      spaceId: SUB.id,
+      chatRoomId: null,
+    });
+    world.owners.set('context:goals', {
+      id: 50,
+      spaceId: SUB.id,
+      chatRoomId: null,
+    });
+  });
+
+  it('takes a room the bot made for this kind of record', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.space });
+    expect(await check()).toBe('ok');
+  });
+
+  it.each([
+    ['of another type', { type: HYPHA_ROOM_TYPES.group }],
+    [
+      'made by a person',
+      { type: HYPHA_ROOM_TYPES.space, creator: mxid('member') },
+    ],
+    ['without a type', {}],
+  ])('refuses a room %s', async (_name, room) => {
+    seedRoom(room);
+    expect(await check()).toBe('unfit');
+  });
+
+  it('refuses a room that cannot be read, and an alias', async () => {
+    expect(await check('!missing:matrix.hypha.earth')).toBe('unfit');
+    world.aliases.set('#hypha-network:matrix.hypha.earth', ROOM);
+    seedRoom({ type: HYPHA_ROOM_TYPES.space });
+    expect(await check('#hypha-network:matrix.hypha.earth')).toBe('unfit');
+  });
+
+  it('refuses a room another record holds', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.space });
+    link('signal');
+    expect(await check()).toBe('linked');
+  });
+
+  it('keeps the room a record already holds, whatever its type', async () => {
+    seedRoom({});
+    link('space');
+    world.owners.set('space:sub', {
+      id: 1,
+      spaceId: SUB.id,
+      chatRoomId: ` ${ROOM} `,
+    });
+    expect(await check()).toBe('ok');
+  });
+
+  it("lets a proposal take its quest's room, from the same space only", async () => {
+    const proposal = { kind: 'proposal', slug: 'p' } as const;
+    seedRoom({ type: HYPHA_ROOM_TYPES.quest });
+    link('quest', SUB.id);
+    link('questDraft', SUB.id);
+    expect(await check(ROOM, proposal)).toBe('ok');
+
+    world.records.set(ROOM, []);
+    link('quest', OTHER.id);
+    expect(await check(ROOM, proposal)).toBe('linked');
+  });
+
+  it('keeps a quest room away from a Space and a Context section', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.quest });
+    link('quest');
+    expect(await check(ROOM, owner)).toBe('linked');
+    expect(
+      await check(ROOM, {
+        kind: 'context',
+        spaceSlug: 'sub',
+        sectionKey: 'goals',
+      }),
+    ).toBe('linked');
+  });
+
+  it('answers with the words shown to the person', () => {
+    expect(roomLinkRefusal('ok')).toBeNull();
+    expect(roomLinkRefusal('linked')).toBe(
+      'This chat room is already used elsewhere.',
+    );
+    expect(roomLinkRefusal('unfit')).toBe(
+      'This chat room cannot be used here.',
+    );
   });
 });
