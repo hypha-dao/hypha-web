@@ -403,6 +403,18 @@ describe('Compass on a host with chat (white label, discussion on)', () => {
     expect(within(panel).getByTestId('matrix-thread')).toBeTruthy();
     expect(within(panel).getByText('chat.propose')).toBeTruthy();
   });
+
+  it('an empty Compass offers no start mission, with or without `compass`', () => {
+    renderSection({ readOnly: true }, HOST_CHAT);
+    expect(screen.queryByText('empty.startMission')).toBeNull();
+    cleanup();
+    renderSection(
+      { readOnly: true },
+      { ...HOST_CHAT, createActions: ['compass'] },
+    );
+    expect(screen.getByText('addSection.open')).toBeTruthy();
+    expect(screen.queryByText('empty.startMission')).toBeNull();
+  });
 });
 
 describe('Compass on a host whose client lists `compass` (white label)', () => {
