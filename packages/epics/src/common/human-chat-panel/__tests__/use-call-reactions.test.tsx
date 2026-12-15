@@ -552,4 +552,57 @@ describe('useCallReactions between two people who each joined on their own', () 
     expect(hands(bob)).toEqual([ALICE]);
     warn.mockRestore();
   });
+
+  it('ignores an older read that answers after a newer one', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    await toggleHand(alice);
+    const stale = asMatrixEvent({ ...server.events.at(-1)! });
+
+    const client = server.createClient(BOB);
+    let answer: (value: { events: MatrixEvent[] }) => void = () => {};
+    client.relations.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    const bob = await server.join(BOB, client);
+
+    // Alice lowers in a sync gap; the read after it finds no hand.
+    server.events.at(-1)!.redacted = true;
+    act(() => server.resetTimeline());
+    await settle();
+    await act(async () => {
+      answer({ events: [stale] });
+    });
+
+    expect(hands(bob)).toEqual([]);
+  });
+
+  it.each([
+    ['on the timeline', ALICE, '@other-device:example.org'],
+    ['as our own echo', ALICE, ALICE],
+  ])(
+    'keeps a hand down when lowering fails after the removal arrived %s',
+    async (_how, userId, redactor) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const server = createServer();
+      const alice = await server.join(userId);
+      await toggleHand(alice);
+      alice.client.redactEvent.mockImplementationOnce(
+        async (_room, eventId) => {
+          server.publish({
+            type: EventType.RoomRedaction,
+            content: {},
+            sender: redactor,
+            redacts: eventId,
+          });
+          throw new Error('timeout');
+        },
+      );
+
+      await toggleHand(alice);
+
+      expect(hands(alice)).toEqual([]);
+      warn.mockRestore();
+    },
+  );
 });

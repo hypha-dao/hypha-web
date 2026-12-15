@@ -64,6 +64,11 @@ export function useCallReactions({
   const loweredRef = useRef(new Set<string>());
   /** Membership ids whose hands were already read from the server. */
   const readRef = useRef(new Set<string>());
+  /** The latest read of each membership: an older answer is out of date. */
+  const latestReadRef = useRef(new Map<string, number>());
+  const readCountRef = useRef(0);
+  /** Removals the server has told us about, as opposed to ones we asked for. */
+  const removedRef = useRef(new Set<string>());
   /** Failed reads per membership id, and their pending retries. */
   const readFailuresRef = useRef(new Map<string, number>());
   const retryTimersRef = useRef(new Set<number>());
@@ -130,6 +135,13 @@ export function useCallReactions({
 
   useEffect(() => {
     if (!client || !callRoomId) return;
+    const onRemoved = (event: MatrixEvent) => {
+      const target = event.getAssociatedId() ?? event.event.redacts;
+      if (!target) return;
+      removedRef.current.add(target);
+      loweredRef.current.add(target);
+      removeHands([target]);
+    };
     const onTimeline = (
       event: MatrixEvent,
       room: Room | undefined,
@@ -141,10 +153,7 @@ export function useCallReactions({
       /** Our own events still sending: the send call itself updates the state. */
       if (event.status) return;
       if (event.getType() === EventType.RoomRedaction) {
-        const target = event.getAssociatedId() ?? event.event.redacts;
-        if (!target) return;
-        loweredRef.current.add(target);
-        removeHands([target]);
+        onRemoved(event);
         return;
       }
       const hand = parseCallRaisedHand(event, membershipsRef.current);
@@ -161,9 +170,13 @@ export function useCallReactions({
         float(reaction.userId, reaction.emoji, 'default');
       }
     };
-    /** Our own hand back from the server, now with the server's time. */
+    /** Our own events back from the server: a hand with its time, or a removal. */
     const onEcho = (event: MatrixEvent, room: Room) => {
       if (room.roomId !== callRoomId || event.status) return;
+      if (event.getType() === EventType.RoomRedaction) {
+        onRemoved(event);
+        return;
+      }
       const hand = parseCallRaisedHand(event, membershipsRef.current);
       if (hand) addHand(hand);
     };
@@ -190,11 +203,15 @@ export function useCallReactions({
     const read = readRef.current;
     const lowered = loweredRef.current;
     const failures = readFailuresRef.current;
+    const latestRead = latestReadRef.current;
+    const removed = removedRef.current;
     const retries = retryTimersRef.current;
     return () => {
       for (const timer of retries) window.clearTimeout(timer);
       retries.clear();
       failures.clear();
+      latestRead.clear();
+      removed.clear();
       for (const timer of timers.values()) window.clearTimeout(timer);
       timers.clear();
       floating.clear();
@@ -224,6 +241,11 @@ export function useCallReactions({
         .filter((hand) => hand.membershipEventId === eventId)
         .map((hand) => hand.eventId)
         .filter((id) => id !== PENDING_HAND_ID);
+      const read = ++readCountRef.current;
+      latestReadRef.current.set(eventId, read);
+      const superseded = () =>
+        roomKeyRef.current !== callRoomId ||
+        latestReadRef.current.get(eventId) !== read;
       void client
         .relations(
           callRoomId,
@@ -232,7 +254,7 @@ export function useCallReactions({
           EventType.Reaction,
         )
         .then(({ events }) => {
-          if (roomKeyRef.current !== callRoomId) return;
+          if (superseded()) return;
           readFailuresRef.current.delete(eventId);
           const found = events.flatMap(
             (event) => parseCallRaisedHand(event, membershipsRef.current) ?? [],
@@ -244,7 +266,7 @@ export function useCallReactions({
         })
         .catch((error: unknown) => {
           console.warn('[call-reactions] could not read raised hands', error);
-          if (roomKeyRef.current !== callRoomId) return;
+          if (superseded()) return;
           readRef.current.delete(eventId);
           const failures = readFailuresRef.current.get(eventId) ?? 0;
           const wait = READ_RETRY_MS[failures];
@@ -347,8 +369,11 @@ export function useCallReactions({
             roomId: callRoomId,
             eventId: hand.eventId,
           }).catch((error: unknown) => {
-            loweredRef.current.delete(hand.eventId);
-            addHand(hand);
+            /** A request can fail after the server has removed the hand. */
+            if (!removedRef.current.has(hand.eventId)) {
+              loweredRef.current.delete(hand.eventId);
+              addHand(hand);
+            }
             throw error;
           }),
         ),
