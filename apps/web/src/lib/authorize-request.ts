@@ -74,7 +74,10 @@ export type AuthorizeDeps = {
   resolveChannel: (input: ChannelAccessInput) => Promise<ChannelAccess>;
   /**
    * The person as the resolved channel knows them (K155): only the token subject is looked up
-   * there. Runs after the channel check, which opens the channel's source.
+   * there. Runs after the channel check, which opens the channel's source, and after every other
+   * check passed, since a person with no row there gets one now (subject only). The rate slot
+   * comes after it and counts only requests that passed it, so a rate-limited request is never a
+   * person's first and writes nothing.
    */
   bindPerson: (
     caller: PlatformCaller,

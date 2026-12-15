@@ -13,6 +13,7 @@ import {
   getMyMembership,
   getMyVote,
   getQuest,
+  getQuestTask,
   getSignal,
   getSignalDiscussion,
   getSpace,
@@ -20,17 +21,22 @@ import {
   signalPath,
   listProposals,
   listQuests,
+  listQuestTasks,
   listMembers,
   listSignals,
   listSpaces,
   mcpClientOrigin,
+  patchQuest,
+  patchQuestTask,
   postQuestUpdate,
+  removeQuest,
   recordSignalUpvoteOnChain,
   resolveCaller,
   bindCallerToChannel,
   resolveChannelAccess,
   updateSignal,
   voteSignals,
+  writeQuestTask,
   type Failure,
   type SignalVoteMirrorEvent,
   type Caller,
@@ -40,6 +46,8 @@ import { createRateSlot } from '../authorize-request';
 import {
   createFirewallWriteRateLimiter,
   questDraftWindows,
+  questEditWindows,
+  questTaskWindows,
   questUpdateWindows,
   signalCommentWindows,
   signalCreateWindows,
@@ -94,6 +102,8 @@ const getQuestDraftLimiter = () =>
   limiterFor('quests.draft', questDraftWindows);
 const getQuestUpdateLimiter = () =>
   limiterFor('quests.update', questUpdateWindows);
+const getQuestTaskLimiter = () => limiterFor('quests.task', questTaskWindows);
+const getQuestEditLimiter = () => limiterFor('quests.edit', questEditWindows);
 
 /**
  * The Matrix environment of the person's account link: that of the configured MCP host, never of
@@ -166,7 +176,10 @@ const notAllowed = (): Failure =>
 export const mcpHandlers = createMcpRequestHandlers({
   getConfig: getMcpConfig,
   resolve: (claims) => resolveCaller(claims),
-  bindPerson: bindCallerToChannel,
+  // The request passed the token, channel, grant and consent checks: a person with no row in the
+  // channel's database yet gets one now (K155), read-only tokens included (the row grants nothing).
+  bindPerson: (caller, channelId) =>
+    bindCallerToChannel(caller, channelId, { onMissing: 'create' }),
   grantableScopes: authServerGrantableScopes,
   // Read on every request, never cached (D4, D6); the source environment is named (K120).
   findServedChannel: findServedMcpChannel,
@@ -200,6 +213,10 @@ export const mcpHandlers = createMcpRequestHandlers({
         listQuests(input, { actor: caller, channelId }),
       getQuest: (input, caller) =>
         getQuest(input, { actor: caller, channelId }),
+      listQuestTasks: (input, caller) =>
+        listQuestTasks(input, { actor: caller, channelId }),
+      getQuestTask: (input, caller) =>
+        getQuestTask(input, { actor: caller, channelId }),
       getMyVote: ({ spaceSlug, documentSlug }, caller) =>
         getMyVote({ spaceSlug, documentSlug }, { actor: caller, channelId }),
       getMyMembership: ({ spaceSlug }, caller) =>
@@ -253,6 +270,34 @@ export const mcpHandlers = createMcpRequestHandlers({
           rateLimiter: getQuestUpdateLimiter(),
         });
       },
+      createQuestTask: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return writeQuestTask(input, ctx, {
+          rateLimiter: getQuestTaskLimiter(),
+        });
+      },
+      updateQuestTask: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return patchQuestTask(input, ctx, {
+          rateLimiter: getQuestTaskLimiter(),
+        });
+      },
+      updateQuest: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return patchQuest(input, ctx, {
+          rateLimiter: getQuestEditLimiter(),
+        });
+      },
+      deleteQuest: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return removeQuest(input, ctx, {
+          rateLimiter: getQuestEditLimiter(),
+        });
+      },
     };
   },
   spaceUrl: (slug) => getAbsoluteAppUrl(getSpaceDhoPath(slug, 'overview')),
@@ -276,6 +321,15 @@ export const mcpHandlers = createMcpRequestHandlers({
   questUrl: (spaceSlug, questSlug) =>
     getAbsoluteAppUrl(
       getSpaceDhoPath(spaceSlug, `quests/${encodeURIComponent(questSlug)}`),
+    ),
+  questTaskUrl: (spaceSlug, questSlug, taskSlug) =>
+    getAbsoluteAppUrl(
+      getSpaceDhoPath(
+        spaceSlug,
+        `quests/${encodeURIComponent(questSlug)}/tasks/${encodeURIComponent(
+          taskSlug,
+        )}`,
+      ),
     ),
   slot,
   // A write that outlives the tool deadline is still watched after the response, so its outcome

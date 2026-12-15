@@ -2,11 +2,15 @@
 
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
+  parseQuestDraftChatSlug,
   readableQuestErrorMessage,
   type Person,
   type QuestRecord,
+  type QuestTaskRecord,
   type SpaceQuestsOverview,
+  type schemaCreateQuestTask,
   type schemaCreateSpaceQuest,
+  type schemaPatchQuestTask,
   type schemaPatchSpaceQuest,
   type schemaPostQuestUpdate,
   type schemaQuestCreateDraftPayload,
@@ -23,6 +27,9 @@ export type QuestDraftListItem = {
   id: number;
   name: string;
   updatedAt: string;
+  authorPersonId: number;
+  authorName: string;
+  chatRoomId: string | null;
 };
 
 export type QuestDraftRecord = QuestDraftListItem & {
@@ -102,12 +109,21 @@ export function useSpaceQuests(spaceSlug: string | undefined) {
   };
 }
 
+/** Quest-by-slug fetch key. Draft chat slugs are not quest records. */
+export function spaceQuestDetailSlug(
+  questSlug: string | null | undefined,
+): string | null {
+  if (!questSlug) return null;
+  return parseQuestDraftChatSlug(questSlug) == null ? questSlug : null;
+}
+
 export function useSpaceQuestDetail(
   spaceSlug: string | undefined,
   questSlug: string | null | undefined,
 ) {
   const { getAccessToken, user, isLoading: authLoading } = useAuthentication();
   const viewerKey = authLoading ? null : user?.id ?? 'anonymous';
+  const questDetailSlug = spaceQuestDetailSlug(questSlug);
 
   const {
     data,
@@ -115,8 +131,8 @@ export function useSpaceQuestDetail(
     isLoading,
     mutate: refresh,
   } = useSWR(
-    spaceSlug && questSlug && viewerKey
-      ? [SPACE_QUESTS_SWR_KEY, spaceSlug, 'detail', questSlug, viewerKey]
+    spaceSlug && questDetailSlug && viewerKey
+      ? [SPACE_QUESTS_SWR_KEY, spaceSlug, 'detail', questDetailSlug, viewerKey]
       : null,
     async ([, slug, , qSlug]) => {
       const headers = await authHeaders(getAccessToken);
@@ -169,18 +185,61 @@ function toQuestSpaceMemberEntry(person: Person): QuestSpaceMember | null {
   };
 }
 
+export function questSpaceMembersPageUrl(
+  spaceSlug: string,
+  page: number,
+  pageSize: number,
+  includeDelegates = false,
+): string {
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+  if (includeDelegates) {
+    params.set('includeDelegates', 'true');
+  }
+  return `/api/v1/spaces/${encodeURIComponent(spaceSlug)}/members?${params}`;
+}
+
+export function questAssigneeRosterFromPeople(
+  people: readonly Person[],
+): QuestSpaceMember[] {
+  const seenIds = new Set<number>();
+  const roster: QuestSpaceMember[] = [];
+  for (const person of people) {
+    const entry = toQuestSpaceMemberEntry(person);
+    if (!entry) continue;
+    if (seenIds.has(entry.personId)) continue;
+    seenIds.add(entry.personId);
+    roster.push(entry);
+  }
+  return roster.sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+  );
+}
+
 /**
- * Space-scoped roster for quest pickers. Same source as the space Members
- * tab: on-chain members of this space from
- * `/api/v1/spaces/[spaceSlug]/members`. Not the network people directory.
+ * Space-scoped roster for quest pickers from
+ * `/api/v1/spaces/[spaceSlug]/members`. Direct members by default. Pass
+ * `includeDelegates: true` only for quest-task assignee pickers — quest
+ * lead/member IDs still have to be direct members.
  */
-export function useQuestSpaceMembers(spaceSlug: string | undefined) {
+export function useQuestSpaceMembers(
+  spaceSlug: string | undefined,
+  options?: { includeDelegates?: boolean },
+) {
+  const includeDelegates = options?.includeDelegates === true;
   const { getAccessToken, user, isLoading: authLoading } = useAuthentication();
   const viewerKey = authLoading ? null : user?.id ?? 'anonymous';
 
   const { data } = useSWR(
     spaceSlug && viewerKey
-      ? [SPACE_QUESTS_SWR_KEY, spaceSlug, 'members', viewerKey]
+      ? [
+          SPACE_QUESTS_SWR_KEY,
+          spaceSlug,
+          includeDelegates ? 'assignees' : 'members',
+          viewerKey,
+        ]
       : null,
     async ([, slug]) => {
       const headers = await authHeaders(getAccessToken);
@@ -190,9 +249,7 @@ export function useQuestSpaceMembers(spaceSlug: string | undefined) {
 
       for (let page = 1; page <= maxPages; page += 1) {
         const response = await fetch(
-          `/api/v1/spaces/${encodeURIComponent(
-            slug,
-          )}/members?page=${page}&pageSize=${pageSize}`,
+          questSpaceMembersPageUrl(slug, page, pageSize, includeDelegates),
           { headers },
         );
         if (!response.ok) {
@@ -217,18 +274,7 @@ export function useQuestSpaceMembers(spaceSlug: string | undefined) {
         if (totalPages != null && page >= totalPages) break;
       }
 
-      const seenIds = new Set<number>();
-      const roster: QuestSpaceMember[] = [];
-      for (const person of people) {
-        const entry = toQuestSpaceMemberEntry(person);
-        if (!entry) continue;
-        if (seenIds.has(entry.personId)) continue;
-        seenIds.add(entry.personId);
-        roster.push(entry);
-      }
-      return roster.sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-      );
+      return questAssigneeRosterFromPeople(people);
     },
     { revalidateOnFocus: false },
   );
@@ -292,6 +338,7 @@ export class SpaceQuestRequestError extends Error {
     readonly status: number,
     readonly code: string | null,
     readonly path: Array<string | number> | null = null,
+    readonly draft: QuestDraftRecord | null = null,
   ) {
     super(message);
     this.name = 'SpaceQuestRequestError';
@@ -310,19 +357,30 @@ async function requestError(response: Response, fallback: string) {
   let code: string | null = null;
   let message = fallback;
   let path: Array<string | number> | null = null;
+  let draft: QuestDraftRecord | null = null;
   try {
     const body = (await response.json()) as {
       error?: string;
       code?: string;
       path?: unknown;
+      draft?: QuestDraftRecord;
     };
     code = body.code ?? null;
     path = questErrorPath(body.path);
     message = readableQuestErrorMessage(body.error || fallback);
+    if (body.draft && typeof body.draft === 'object') {
+      draft = body.draft;
+    }
   } catch {
     // Non-JSON error body
   }
-  return new SpaceQuestRequestError(message, response.status, code, path);
+  return new SpaceQuestRequestError(
+    message,
+    response.status,
+    code,
+    path,
+    draft,
+  );
 }
 
 export async function createSpaceQuestRequest({
@@ -430,8 +488,8 @@ export async function deleteSpaceQuestRequest({
 }
 
 /**
- * The signed-in viewer's drafts. `enabled: false` (a delivery without the
- * create flow) fetches nothing and reports the list as not visible.
+ * Space quest drafts visible to members. `enabled: false` (a delivery without
+ * the create flow) fetches nothing and reports the list as not visible.
  */
 export function useMyQuestDrafts(
   spaceSlug: string | undefined,
@@ -495,12 +553,14 @@ export async function saveQuestDraftRequest({
   spaceSlug,
   id,
   payload,
+  expectedUpdatedAt,
   getAccessToken,
   keepalive = false,
 }: {
   spaceSlug: string;
   id?: number | null;
   payload: z.infer<typeof schemaQuestCreateDraftPayload>;
+  expectedUpdatedAt?: string | null;
   getAccessToken?: () => Promise<string | null | undefined>;
   keepalive?: boolean;
 }): Promise<QuestDraftRecord> {
@@ -508,7 +568,15 @@ export async function saveQuestDraftRequest({
   const response = await fetch(`/api/v1/spaces/${spaceSlug}/quests/drafts`, {
     method: 'POST',
     headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify(id ? { id, payload } : { payload }),
+    body: JSON.stringify(
+      id
+        ? {
+            id,
+            payload,
+            expectedUpdatedAt,
+          }
+        : { payload },
+    ),
     keepalive,
   });
   if (!response.ok) {
@@ -554,4 +622,86 @@ export async function deleteQuestDraftRequest({
     await mutate(key, snapshot, { revalidate: false });
     throw error;
   }
+}
+
+export async function fetchQuestTaskRequest({
+  spaceSlug,
+  questSlug,
+  taskSlug,
+  getAccessToken,
+}: {
+  spaceSlug: string;
+  questSlug: string;
+  taskSlug: string;
+  getAccessToken?: () => Promise<string | null | undefined>;
+}): Promise<QuestTaskRecord | null> {
+  const headers = await authHeaders(getAccessToken);
+  const response = await fetch(
+    `/api/v1/spaces/${spaceSlug}/quests/${encodeURIComponent(
+      questSlug,
+    )}/tasks/${encodeURIComponent(taskSlug)}`,
+    { headers },
+  );
+  if (!response.ok) return null;
+  return (await response.json()) as QuestTaskRecord;
+}
+
+export async function createQuestTaskRequest({
+  spaceSlug,
+  questSlug,
+  body,
+  getAccessToken,
+}: {
+  spaceSlug: string;
+  questSlug: string;
+  body: z.input<typeof schemaCreateQuestTask>;
+  getAccessToken?: () => Promise<string | null | undefined>;
+}): Promise<QuestTaskRecord> {
+  const headers = await authHeaders(getAccessToken);
+  const response = await fetch(
+    `/api/v1/spaces/${spaceSlug}/quests/${encodeURIComponent(questSlug)}/tasks`,
+    {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+  );
+  if (!response.ok) {
+    throw await requestError(response, 'Failed to create task');
+  }
+  const created = (await response.json()) as QuestTaskRecord;
+  await revalidateSpaceQuests(spaceSlug);
+  return created;
+}
+
+export async function patchQuestTaskRequest({
+  spaceSlug,
+  questSlug,
+  taskSlug,
+  patch,
+  getAccessToken,
+}: {
+  spaceSlug: string;
+  questSlug: string;
+  taskSlug: string;
+  patch: z.infer<typeof schemaPatchQuestTask>;
+  getAccessToken?: () => Promise<string | null | undefined>;
+}): Promise<QuestTaskRecord> {
+  const headers = await authHeaders(getAccessToken);
+  const response = await fetch(
+    `/api/v1/spaces/${spaceSlug}/quests/${encodeURIComponent(
+      questSlug,
+    )}/tasks/${encodeURIComponent(taskSlug)}`,
+    {
+      method: 'PATCH',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    },
+  );
+  if (!response.ok) {
+    throw await requestError(response, 'Failed to update task');
+  }
+  const updated = (await response.json()) as QuestTaskRecord;
+  await revalidateSpaceQuests(spaceSlug);
+  return updated;
 }

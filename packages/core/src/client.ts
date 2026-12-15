@@ -15,6 +15,7 @@ export * from './pipeline/client';
 export * from './pipeline';
 export * from './space-context';
 export * from './space-quests';
+export * from './space-quests/client';
 export * from './geo';
 export * from './geo/client';
 export * from './org-memory';
@@ -32,10 +33,6 @@ export {
   BANK_VIRTUAL_ACCOUNT_CURRENCIES,
 } from './banking/constants';
 export type { BankProvider } from './banking/types';
-export {
-  isBypassEligible,
-  normalizeEmailForBypass,
-} from './banking/normalize-email-for-bypass';
 export {
   formatEurUsdRate,
   formatInvestorAmount,

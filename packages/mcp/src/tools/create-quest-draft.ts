@@ -107,7 +107,7 @@ export function registerCreateQuestDraft(
       outputSchema: createQuestDraftOutput,
       annotations: {
         readOnlyHint: false,
-        // It adds a private draft; nothing existing is changed or removed.
+        // It adds a space-visible draft; nothing existing is changed or removed.
         destructiveHint: false,
         // The same arguments within the duplicate window return the same draft, but not after it.
         idempotentHint: false,

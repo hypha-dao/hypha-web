@@ -23,6 +23,9 @@ export type PickerSpace = {
  * the app's resource, and only that channel's Spaces are listed (its own channel only until
  * sharing between channels exists, #2785).
  *
+ * Archived Spaces are listed too: archiving does not end membership, and an app can still act in
+ * one the person chose ("all my spaces" covers them as well).
+ *
  * `null` = the list could not be read (the channel's source cannot be reached, or the read
  * failed); the page then offers "all my spaces" only. Never throws.
  */
@@ -40,7 +43,11 @@ export async function reachableSpacesForChannel(
       spaceGrants: null,
     });
     if (!resolved.ok) return null;
-    const bound = await bindCallerToChannel(resolved.caller, channelId);
+    // Only a look: the consent page is not a request on the channel, so it never adds the
+    // person's row there. A person with none sees "all my spaces" only.
+    const bound = await bindCallerToChannel(resolved.caller, channelId, {
+      onMissing: 'refuse',
+    });
     if (!bound.ok) return null;
     const result = await listSpaces(
       {
@@ -49,7 +56,6 @@ export async function reachableSpacesForChannel(
         // to be listed too; the list's default is top-level spaces only.
         parentOnly: false,
         authoritative: true,
-        omitFlagArchived: true,
         titleOrder: 'asc',
       },
       { actor: bound.caller, channelId },

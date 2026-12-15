@@ -529,15 +529,17 @@ async function directorySearchSide<T>(
  * Messages directory search. Shared-space intelligence can time out or miss
  * someone who is not on the caller's chain roster; network people search is
  * the directory that still finds them. Callers invite only people who resolve
- * to a Matrix id, and skip anyone already in the room.
+ * to a Matrix id, and skip anyone already in the room. With `network: false`
+ * only the shared-space side runs.
  */
 export async function fetchMessageDirectorySearch(
   term: string,
   init: { headers: HeadersInit; signal?: AbortSignal },
+  { network = true }: { network?: boolean } = {},
 ): Promise<MessageDirectorySearchResult> {
   const trimmed = term.trim();
   if (!trimmed) return { people: [], failed: false };
-  const ranNetwork = trimmed.length >= 2;
+  const ranNetwork = network && trimmed.length >= 2;
   const [sharedSide, networkSide] = await Promise.all([
     directorySearchSide(
       fetch(

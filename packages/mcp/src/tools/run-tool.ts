@@ -44,11 +44,20 @@ export type WriteAudit = {
   signalId?: number;
   /** The quest an update was posted on (#2610 batch 4b). */
   questId?: number;
+  /** The quest task a write created or changed. */
+  taskId?: number;
   /** The quest draft written (#2610 batch 4b). */
   draftId?: number;
   duplicate?: boolean;
   /** Which write: a fixed word. */
-  action?: 'create' | 'update' | 'vote' | 'comment' | 'draft' | 'post';
+  action?:
+    | 'create'
+    | 'update'
+    | 'vote'
+    | 'comment'
+    | 'draft'
+    | 'post'
+    | 'delete';
   /** The vote asked for (fixed words). */
   vote?: 'up' | 'down' | 'remove';
   /** Names of the fields an update changed (fixed names, never their values). */

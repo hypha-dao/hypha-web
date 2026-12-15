@@ -9,12 +9,14 @@ const source = readFileSync(
 
 describe('network room join guard', () => {
   it('ensures the network room on member shell pages and Network', () => {
-    expect(source).toContain('isNetworkAiPath(pathname)');
+    expect(source).toContain(
+      'const onNetworkShell = isChatNetworkShell(location);',
+    );
     expect(source).toContain('ensureNetworkRoom');
     const ensureAt = source.indexOf('await ensureNetworkRoom()');
     expect(ensureAt).toBeGreaterThan(-1);
     const guardAt = source.lastIndexOf(
-      'if (!isNetworkAiPath(pathname)) return;',
+      'if (!onNetworkShell) return;',
       ensureAt,
     );
     expect(guardAt).toBeGreaterThan(-1);
@@ -22,8 +24,10 @@ describe('network room join guard', () => {
   });
 
   it('does not inherit a DHO space slug while the network room is the default', () => {
-    expect(source).toContain('routeSpaceSlugFromLocation');
-    expect(source).toContain("isNetworkAiPath(pathname) && mode === 'space'");
+    expect(source).toContain(
+      'const routeSpaceSlug = chatLocationSpaceSlug(location);',
+    );
+    expect(source).toContain("onNetworkShell && mode === 'space'");
     expect(source).toContain(
       'Entering a network-default shell page clears leftover DHO / coherence',
     );
@@ -83,7 +87,7 @@ describe('network room join guard', () => {
 
   it('treats Home, Messages, Wallet, and Spaces space mode as the network room', () => {
     expect(source).toContain(
-      "const isNetworkSpaceChat = isNetworkAiPath(pathname) && mode === 'space'",
+      "const isNetworkSpaceChat = onNetworkShell && mode === 'space'",
     );
     expect(source).toContain('!isNetworkSpaceChat');
     expect(source).toContain('Leaving those pages (e.g. into a DHO)');

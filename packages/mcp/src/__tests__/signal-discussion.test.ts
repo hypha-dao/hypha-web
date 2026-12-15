@@ -209,8 +209,12 @@ describe('hypha_comment_signal', () => {
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     await close();
-    expect(tools.at(-3)?.name).toBe('hypha_comment_signal');
-    expect(tools.at(-3)?.annotations).toEqual({
+    const signalWrites = tools.filter(
+      (t) =>
+        t.annotations?.readOnlyHint === false && t.name.includes('_signal'),
+    );
+    expect(signalWrites.at(-1)?.name).toBe('hypha_comment_signal');
+    expect(signalWrites.at(-1)?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: false,

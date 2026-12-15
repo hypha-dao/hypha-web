@@ -835,8 +835,7 @@ function HumanChatPanelCallStageMain({
           isPip={false}
           resolveMemberLabel={resolveMemberLabel}
           remoteMediaStall={remoteMediaStall}
-          handRaised={isHandRaised?.(tile.userId) ?? false}
-          raiseHandOrder={getRaiseHandOrder?.(tile.userId) ?? null}
+          {...reactionPropsFor(tile.userId)}
           panelMobileLayout={isPhonePanelLayout}
           smallTile={smallTile}
           t={t}
@@ -1240,6 +1239,7 @@ function CallParticipantPlaceholderTile({
   isPip,
   resolveMemberLabel,
   remoteMediaStall = false,
+  floatingReactions,
   handRaised = false,
   raiseHandOrder = null,
   panelMobileLayout = false,
@@ -1255,6 +1255,7 @@ function CallParticipantPlaceholderTile({
   isPip: boolean;
   resolveMemberLabel: (userId: string | undefined) => string;
   remoteMediaStall?: boolean;
+  floatingReactions: CallFloatingReaction[];
   handRaised?: boolean;
   raiseHandOrder?: number | null;
   panelMobileLayout?: boolean;
@@ -1305,6 +1306,7 @@ function CallParticipantPlaceholderTile({
       aria-label={`${label} — ${statusLine}`}
     >
       <CallTileThreadField seed={userId} />
+      <CallFloatingReactionOverlay reactions={floatingReactions} />
       <div
         className="pointer-events-none absolute z-[9] flex items-start justify-end"
         style={{

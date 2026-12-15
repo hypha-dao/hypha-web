@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { decodeJwt } from 'jose';
 import * as h from '../testing/harness';
 import { HYPHA_CHANNEL_ID } from '../client-profiles';
@@ -136,9 +138,9 @@ run('connected apps: list, change spaces, disconnect safely', () => {
       // The test app's metadata document names no logo.
       iconPath: null,
     });
-    expect(mine[0]!.spaces).toEqual([
-      { id: spaceA, title: 'g2b-space-a', slug: 'g2b-space-a' },
-    ]);
+    // Named by id only: the page reads titles from the channel's own list (#2981).
+    expect(mine[0]!.spaces).toEqual([{ id: spaceA, title: null, slug: null }]);
+    expect(mine[0]).toMatchObject({ channelName: expect.any(String) });
     expect(mine[0]!.lastActiveAt).not.toBeNull();
     const theirs = await listConnectedApps(s.pool, SECOND);
     expect(theirs).toHaveLength(1);
@@ -297,5 +299,44 @@ run('connected apps: list, change spaces, disconnect safely', () => {
     expect(`${location.origin}${location.pathname}`).toBe(h.REDIRECT_URI);
     expect(location.searchParams.get('error')).toBe('invalid_target');
     expect(location.searchParams.get('code')).toBeNull();
+  });
+  it('#2981: a connection made before migration 0122 keeps working after it, with no new consent', async () => {
+    const f = await h.fullFlow(s, { spaceGrants: [spaceA] });
+    const [before] = await listConnectedApps(s.pool, h.PERSON);
+    // The rows as the previous version wrote them: no reference.
+    for (const table of [
+      'as_oauth_consent',
+      'as_oauth_refresh_token',
+      'as_oauth_access_token',
+    ])
+      await s.pool.query(`update ${table} set "referenceId" = null`);
+    // Not listed while unplaced (a row approved in the gap before the deploy).
+    expect(await listConnectedApps(s.pool, h.PERSON)).toEqual([]);
+    const migration = readFileSync(
+      fileURLToPath(
+        new URL(
+          '../../../storage-postgres/migrations/0122_as_consent_channel_reference.sql',
+          import.meta.url,
+        ),
+      ),
+      'utf8',
+    );
+    for (const statement of migration.split('--> statement-breakpoint'))
+      if (statement.trim()) await s.pool.query(statement);
+    const [after] = await listConnectedApps(s.pool, h.PERSON);
+    expect(after).toMatchObject({
+      id: before!.id,
+      channelId: HYPHA_CHANNEL_ID,
+      scopes: before!.scopes,
+      spaces: before!.spaces,
+    });
+    // Refresh still works (through the app's handler, with the channel check).
+    const r = await refresh(f.token!.body.refresh_token as string);
+    expect(r.res.status).toBe(200);
+    // A new authorization is covered by the consent: straight back to the app, no page.
+    const again = await h.fullFlow(s, { spaceGrants: [spaceA] });
+    expect(again.consent).toBeUndefined();
+    expect(again.stage).toBe('done');
+    expect(await listConnectedApps(s.pool, h.PERSON)).toHaveLength(1);
   });
 });

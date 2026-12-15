@@ -69,6 +69,10 @@ import {
   selectedPeopleMissingMatrixId,
 } from '../../people/components/member-connections';
 import { PersonAvatar } from '../../people/components/person-avatar';
+import {
+  resolveChatPanelCapabilities,
+  useOptionalChatPanelInputs,
+} from '../chat-panel-inputs';
 import { openDialogAfterMenu } from './open-dialog-after-menu';
 import {
   canArchivePeopleGroupRoom,
@@ -100,6 +104,9 @@ export function HumanChatPanelGroupMenu({
   const tConnections = useTranslations('Connections');
   const { jwt } = useJwt();
   const { client, ensureRoomMembers } = useMatrix();
+  const { networkPeopleSearch } = resolveChatPanelCapabilities(
+    useOptionalChatPanelInputs()?.capabilities,
+  );
   const selfId = client?.getUserId() ?? null;
   const room = client?.getRoom(roomId) ?? null;
   const [archiveCheck, setArchiveCheck] = useState(0);
@@ -163,10 +170,14 @@ export function HumanChatPanelGroupMenu({
     setSearching(true);
     void (async () => {
       try {
-        const result = await fetchMessageDirectorySearch(term, {
-          headers: { Authorization: `Bearer ${jwt}` },
-          signal: controller.signal,
-        });
+        const result = await fetchMessageDirectorySearch(
+          term,
+          {
+            headers: { Authorization: `Bearer ${jwt}` },
+            signal: controller.signal,
+          },
+          { network: networkPeopleSearch },
+        );
         if (!controller.signal.aborted) {
           setSearchHits(result.people);
           setSearchFailed(result.failed);
@@ -187,7 +198,7 @@ export function HumanChatPanelGroupMenu({
       }
     })();
     return () => controller.abort();
-  }, [addOpen, debouncedAddQuery, jwt]);
+  }, [addOpen, debouncedAddQuery, jwt, networkPeopleSearch]);
   const directory = directoryHome?.connections ?? [];
   const directoryPending =
     isAddPeopleDirectoryPending({

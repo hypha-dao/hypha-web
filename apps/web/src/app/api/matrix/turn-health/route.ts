@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEnableHumanChat } from '@hypha-platform/feature-flags';
 import {
-  determineEnvironment,
+  requestMatrixEnvironment,
   summarizeMatrixTurnHealth,
 } from '@hypha-platform/core/server';
 import {
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const environment = determineEnvironment(request.url);
+    const environment = requestMatrixEnvironment(request.url);
     const callerAccess = await resolveMatrixAccessToken(
       environment,
       privyUserId,

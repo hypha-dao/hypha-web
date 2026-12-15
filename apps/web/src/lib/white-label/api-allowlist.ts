@@ -116,6 +116,32 @@ export const WL_API_SIGNED_IN_READ_ALLOWLIST: readonly string[] = [
   // routes beside it (see `RESERVED_PERSON_SLUGS`).
   '/api/v1/people/:personSlug/assets',
   '/api/v1/people/:personSlug/energy/home',
+  // Messages (#2670): the visitor's member summary, which the Messages list
+  // reads for their own name, their signal rooms and their connections (the
+  // same data as on the main app).
+  '/api/v1/people/me/intelligence',
+];
+
+/**
+ * Calls a host with login may make by GET only (no HEAD): the handler sets up
+ * the signed-in person's own account on first use, so only the app's own
+ * request method is let through.
+ */
+export const WL_API_SIGNED_IN_GET_ONLY_ALLOWLIST: readonly string[] = [
+  // Messages (#2670): the visitor's Matrix session. The route answers the
+  // signed-in person only, with their own account.
+  '/api/matrix/token',
+];
+
+/**
+ * POST reads a host with login may call: the request sends its input in the
+ * body and changes nothing. Only POST is added; a GET of these paths is
+ * refused unless a read list has it.
+ */
+export const WL_API_SIGNED_IN_POST_READ_ALLOWLIST: readonly string[] = [
+  // Messages (#2670): names for the rooms the visitor already has, the room
+  // ids in the body. Answers the signed-in person only; creates nothing.
+  '/api/v1/people/me/message-inbox-context',
 ];
 
 /**
@@ -147,7 +173,7 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
   pattern: string;
   needs: CreateAction;
 }[] = [
-  // Quest drafts (the viewer's own; the handler scopes them to the person).
+  // Quest drafts (space members; delete stays author-only in the handler).
   {
     methods: ['GET', 'POST'],
     pattern: '/api/v1/spaces/:slug/quests/drafts',
@@ -156,6 +182,11 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
   {
     methods: ['GET', 'DELETE'],
     pattern: '/api/v1/spaces/:slug/quests/drafts/:draftId',
+    needs: 'quest',
+  },
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/quests/drafts/:draftId/room',
     needs: 'quest',
   },
   // The draft helper (an LLM call). The route itself refuses a host unless the
@@ -178,12 +209,27 @@ export const WL_API_WRITE_ALLOWLIST: readonly {
     pattern: '/api/v1/spaces/:slug/quests/:questSlug',
     needs: 'quest',
   },
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/quests/:questSlug/room',
+    needs: 'quest',
+  },
   // Post a quest update (the Updates tab form). The core checks that the
   // actor may post on that quest; `:questSlug` never takes the static route
   // names (`RESERVED_QUEST_SLUGS`).
   {
     methods: ['POST'],
     pattern: '/api/v1/spaces/:slug/quests/:questSlug/updates',
+    needs: 'quest',
+  },
+  {
+    methods: ['POST'],
+    pattern: '/api/v1/spaces/:slug/quests/:questSlug/tasks',
+    needs: 'quest',
+  },
+  {
+    methods: ['PATCH'],
+    pattern: '/api/v1/spaces/:slug/quests/:questSlug/tasks/:taskSlug',
     needs: 'quest',
   },
   // Compass (#2901). PATCH: save a section's draft, suggest or cancel its
@@ -245,6 +291,38 @@ export function apiAllowlistFor(loginEnabled: boolean): readonly string[] {
   return loginEnabled
     ? [...WL_API_READ_ALLOWLIST, ...WL_API_SIGNED_IN_READ_ALLOWLIST]
     : WL_API_READ_ALLOWLIST;
+}
+
+/**
+ * Whether a host WITH login may make this POST read (`loginEnabled` from the
+ * host's own registration, as for `apiAllowlistFor`).
+ */
+export function isApiPostReadAllowed(
+  method: string | undefined,
+  segments: readonly string[],
+  loginEnabled: boolean,
+): boolean {
+  if (!loginEnabled) return false;
+  if ((method ?? 'GET').toUpperCase() !== 'POST') return false;
+  return WL_API_SIGNED_IN_POST_READ_ALLOWLIST.some((pattern) =>
+    matches(pattern, segments, undefined),
+  );
+}
+
+/**
+ * Whether a host WITH login may make this GET-only call (`loginEnabled` from
+ * the host's own registration, as for `apiAllowlistFor`).
+ */
+export function isApiGetOnlyAllowed(
+  method: string | undefined,
+  segments: readonly string[],
+  loginEnabled: boolean,
+): boolean {
+  if (!loginEnabled) return false;
+  if ((method ?? 'GET').toUpperCase() !== 'GET') return false;
+  return WL_API_SIGNED_IN_GET_ONLY_ALLOWLIST.some((pattern) =>
+    matches(pattern, segments, undefined),
+  );
 }
 
 /**
