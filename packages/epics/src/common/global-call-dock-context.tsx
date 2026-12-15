@@ -30,6 +30,15 @@ import {
   type CallResumeSnapshot,
   type GlobalCallDockMode,
 } from './global-call-resume-storage';
+import {
+  adoptMissingSlug,
+  contextOnJoin,
+  contextOnRestore,
+  resolveActiveCallTarget,
+  resolveBoundAuthToken,
+  shouldClearCallContext,
+  type CallContext,
+} from './global-call-context';
 
 type PendingJoin = {
   kind: 'audio' | 'video';
@@ -98,22 +107,21 @@ function applyCallResumeSnapshot(
   apply: {
     setBoundRoomId: (roomId: string) => void;
     setBoundSpaceSlug: (spaceSlug: string | null) => void;
-    setActiveRoomId: (roomId: string) => void;
-    setActiveSpaceSlug: (spaceSlug: string | null) => void;
-    setPinnedCallSpaceSlug: (spaceSlug: string | null) => void;
+    setCallContext: (context: CallContext | null) => void;
     setPendingJoin: (join: PendingJoin) => void;
     setDockMode: (mode: GlobalCallDockMode) => void;
     callLaunchContextRef: React.MutableRefObject<CallLaunchContext | null>;
     restoreInProgressRef: React.MutableRefObject<boolean>;
     restoreTimerRef: React.MutableRefObject<number | null>;
+    /** The restore timer expired and no session started: drop the pending join and context. */
+    onRestoreGiveUp: () => void;
   },
 ): void {
   apply.restoreInProgressRef.current = true;
   apply.setBoundRoomId(snapshot.roomId);
   apply.setBoundSpaceSlug(snapshot.spaceSlug);
-  apply.setActiveRoomId(snapshot.roomId);
-  apply.setActiveSpaceSlug(snapshot.spaceSlug);
-  apply.setPinnedCallSpaceSlug(snapshot.spaceSlug);
+  /** The restored room and space are the call's context: a page bind cannot replace them. */
+  apply.setCallContext(contextOnRestore(snapshot));
   apply.setPendingJoin({
     kind: snapshot.callKind,
     roomId: snapshot.roomId,
@@ -139,6 +147,7 @@ function applyCallResumeSnapshot(
   apply.restoreTimerRef.current = window.setTimeout(() => {
     apply.restoreInProgressRef.current = false;
     apply.restoreTimerRef.current = null;
+    apply.onRestoreGiveUp();
   }, 15_000);
 }
 
@@ -151,13 +160,33 @@ function useGlobalCallDockValue() {
   const [boundAuthToken, setBoundAuthToken] = React.useState<string | null>(
     null,
   );
-  const [activeRoomId, setActiveRoomId] = React.useState<string | null>(null);
-  const [activeSpaceSlug, setActiveSpaceSlug] = React.useState<string | null>(
+  /** Room/space the call follows while there is no call context (the page's, when idle). */
+  const [followedRoomId, setActiveRoomId] = React.useState<string | null>(null);
+  const [followedSpaceSlug, setActiveSpaceSlug] = React.useState<string | null>(
     null,
   );
-  const [pinnedCallSpaceSlug, setPinnedCallSpaceSlug] = React.useState<
-    string | null
-  >(null);
+  /** #2955: the call's own room + space, fixed at join until the call ends (see
+   * `global-call-context.ts`). State for rendering, ref for callbacks and effects. */
+  const [callContext, setCallContextState] = React.useState<CallContext | null>(
+    null,
+  );
+  const callContextRef = React.useRef<CallContext | null>(null);
+  /** True once the call left `idle` while a context existed (a join that never starts is cleared
+   * by a short timer instead, see the clear effect). */
+  const callContextEngagedRef = React.useRef(false);
+  const setCallContext = React.useCallback((next: CallContext | null) => {
+    callContextRef.current = next;
+    // Any new/replaced context starts un-engaged; the effect below re-engages it once the
+    // call leaves idle (its deps include the context, so it re-runs right after).
+    callContextEngagedRef.current = false;
+    setCallContextState(next);
+  }, []);
+  const { roomId: activeRoomId, spaceSlug: activeSpaceSlug } =
+    resolveActiveCallTarget({
+      context: callContext,
+      bound: { roomId: followedRoomId, spaceSlug: followedSpaceSlug },
+    });
+  const pinnedCallSpaceSlug = callContext?.spaceSlug ?? null;
   const [activeAuthToken, setActiveAuthToken] = React.useState<string | null>(
     null,
   );
@@ -177,10 +206,8 @@ function useGlobalCallDockValue() {
   /** Blocks resume/pending-join after an explicit hang-up (same tab, same render). */
   const userDismissedCallRef = React.useRef(false);
   const callLaunchContextRef = React.useRef<CallLaunchContext | null>(null);
-  /** Room pinned for the active call — survives chat panel room/null transitions. */
-  const callSessionRoomIdRef = React.useRef<string | null>(null);
-  const callSessionSpaceSlugRef = React.useRef<string | null>(null);
-  const callSessionAuthTokenRef = React.useRef<string | null>(null);
+  const boundAuthTokenRef = React.useRef<string | null>(null);
+  const isCallRecoveringRef = React.useRef(false);
 
   const onCallArtifactsUploaded = React.useCallback(
     ({ spaceSlug: slug }: { spaceSlug: string }) => {
@@ -293,17 +320,27 @@ function useGlobalCallDockValue() {
     inSessionRef.current = inSession;
   }, [inSession]);
 
+  /**
+   * The page tells the dock which room/space it is browsing. While a call context exists this only
+   * updates the bound (browsed) values: the call keeps its own room and space (#2955). The auth
+   * token is the latest of the same user; a bind with no token never replaces a good one while a
+   * context exists (sign-out mid-call must not break the recording upload).
+   *
+   * `restoreInProgressRef` is still cleared by a bind with a room (unchanged): the restored
+   * context no longer depends on it, so a page bind cannot replace the restored room.
+   */
   const bindRoomContext = React.useCallback(
     (
       roomId: string | null,
       spaceSlug: string | null,
       authToken?: string | null,
     ) => {
+      const hasContext = callContextRef.current != null;
       if (!roomId) {
         if (
           inSessionRef.current ||
           restoreInProgressRef.current ||
-          callSessionRoomIdRef.current
+          hasContext
         ) {
           return;
         }
@@ -311,55 +348,86 @@ function useGlobalCallDockValue() {
       if (roomId) {
         restoreInProgressRef.current = false;
       }
+      const token = resolveBoundAuthToken({
+        previous: boundAuthTokenRef.current,
+        incoming: authToken,
+        hasContext,
+      });
+      boundAuthTokenRef.current = token;
       setBoundRoomId(roomId);
       setBoundSpaceSlug(spaceSlug);
-      setBoundAuthToken(authToken?.trim() || null);
-      if (!inSessionRef.current && !callSessionRoomIdRef.current) {
+      setBoundAuthToken(token);
+      if (hasContext) {
+        // Room and space stay the call's; only the token follows the latest bind.
+        setActiveAuthToken(token);
+        return;
+      }
+      if (!inSessionRef.current) {
         setActiveRoomId(roomId);
         setActiveSpaceSlug(spaceSlug);
-        setActiveAuthToken(authToken?.trim() || null);
+        setActiveAuthToken(token);
       }
     },
-    [],
+    [setCallContext],
   );
 
   React.useEffect(() => {
-    if (inSession && activeRoomId) {
-      const prevSessionRoomId = callSessionRoomIdRef.current;
-      callSessionRoomIdRef.current = activeRoomId;
-      callSessionAuthTokenRef.current = activeAuthToken;
+    isCallRecoveringRef.current = call.isCallRecovering;
+  }, [call.isCallRecovering]);
 
-      if (prevSessionRoomId !== activeRoomId) {
-        const slugToPin = activeSpaceSlug?.trim() || null;
-        if (slugToPin) {
-          callSessionSpaceSlugRef.current = slugToPin;
-          setPinnedCallSpaceSlug(slugToPin);
-        }
-      } else if (!callSessionSpaceSlugRef.current && activeSpaceSlug?.trim()) {
-        callSessionSpaceSlugRef.current = activeSpaceSlug.trim();
-        setPinnedCallSpaceSlug(activeSpaceSlug.trim());
-      }
+  React.useEffect(() => {
+    // A session that starts without a context (any path that did not set one) pins what it uses.
+    if (inSession && activeRoomId && !callContext && !callContextRef.current) {
+      setCallContext(
+        contextOnJoin({ roomId: activeRoomId, spaceSlug: activeSpaceSlug }),
+      );
+    }
+  }, [activeRoomId, activeSpaceSlug, callContext, inSession, setCallContext]);
+
+  React.useEffect(() => {
+    // A context made without a slug takes the page's slug for the same room, once.
+    if (!callContext || callContext.spaceSlug) return;
+    const adopted = adoptMissingSlug(callContext, {
+      roomId: boundRoomId,
+      spaceSlug: boundSpaceSlug,
+    });
+    if (adopted !== callContext) setCallContext(adopted);
+  }, [boundRoomId, boundSpaceSlug, callContext, setCallContext]);
+
+  React.useEffect(() => {
+    if (!callContext) return;
+    if (call.callState !== 'idle') {
+      callContextEngagedRef.current = true;
       return;
     }
     if (
-      call.callState === 'idle' &&
-      !pendingJoin &&
-      !call.isCallRecovering &&
-      !restoreInProgressRef.current
+      !shouldClearCallContext({
+        callState: call.callState,
+        pendingJoin: Boolean(pendingJoin),
+        isCallRecovering: call.isCallRecovering,
+        restoreInProgress: restoreInProgressRef.current,
+      })
     ) {
-      callSessionRoomIdRef.current = null;
-      callSessionSpaceSlugRef.current = null;
-      callSessionAuthTokenRef.current = null;
-      setPinnedCallSpaceSlug(null);
+      return;
     }
+    if (callContextEngagedRef.current) {
+      setCallContext(null);
+      return;
+    }
+    // Set at join but the call never left idle (e.g. the join was ignored): do not keep the
+    // context forever, the page would never be followed again.
+    const timer = window.setTimeout(() => {
+      if (!inSessionRef.current && !callContextEngagedRef.current) {
+        setCallContext(null);
+      }
+    }, 10_000);
+    return () => window.clearTimeout(timer);
   }, [
-    activeAuthToken,
-    activeRoomId,
-    activeSpaceSlug,
     call.callState,
     call.isCallRecovering,
-    inSession,
+    callContext,
     pendingJoin,
+    setCallContext,
   ]);
 
   React.useEffect(() => {
@@ -368,7 +436,7 @@ function useGlobalCallDockValue() {
       pendingJoin ||
       restoreInProgressRef.current ||
       call.isCallRecovering ||
-      callSessionRoomIdRef.current
+      callContextRef.current
     ) {
       return;
     }
@@ -380,25 +448,9 @@ function useGlobalCallDockValue() {
     boundRoomId,
     boundSpaceSlug,
     call.isCallRecovering,
+    callContext,
     inSession,
     pendingJoin,
-  ]);
-
-  React.useEffect(() => {
-    if (!activeRoomId || !boundRoomId || activeRoomId !== boundRoomId) return;
-    if (activeSpaceSlug !== boundSpaceSlug) {
-      setActiveSpaceSlug(boundSpaceSlug);
-    }
-    if (activeAuthToken !== boundAuthToken) {
-      setActiveAuthToken(boundAuthToken);
-    }
-  }, [
-    activeAuthToken,
-    activeRoomId,
-    activeSpaceSlug,
-    boundAuthToken,
-    boundRoomId,
-    boundSpaceSlug,
   ]);
 
   React.useEffect(() => {
@@ -431,16 +483,20 @@ function useGlobalCallDockValue() {
     applyCallResumeSnapshot(snapshot, {
       setBoundRoomId,
       setBoundSpaceSlug,
-      setActiveRoomId,
-      setActiveSpaceSlug,
-      setPinnedCallSpaceSlug,
+      setCallContext,
       setPendingJoin,
       setDockMode,
       callLaunchContextRef,
       restoreInProgressRef,
       restoreTimerRef,
+      onRestoreGiveUp: () => {
+        // The resume gave up without a session: a failed resume must not join later on its own.
+        if (inSessionRef.current || isCallRecoveringRef.current) return;
+        setPendingJoin(null);
+        setCallContext(null);
+      },
     });
-  }, [inSession, pendingJoin]);
+  }, [inSession, pendingJoin, setCallContext]);
 
   React.useEffect(() => {
     if (restoreInProgressRef.current) return;
@@ -568,6 +624,16 @@ function useGlobalCallDockValue() {
     };
   }, []);
 
+  /** The room of a call in progress (in session, or one that already left idle), else null. A
+   * context that has not started yet (join pending, restore waiting) does not block a join. */
+  const pinnedCallRoomIdNow = React.useCallback((): string | null => {
+    const ctx = callContextRef.current;
+    if (ctx && (inSessionRef.current || callContextEngagedRef.current)) {
+      return ctx.roomId;
+    }
+    return inSessionRef.current ? activeRoomId : null;
+  }, [activeRoomId]);
+
   /**
    * The actual join, once all "are we allowed to do this" guards have already passed — shared by
    * `startAudioForRoom`/`startVideoForRoom` (fresh calls, guards run just above) and
@@ -595,7 +661,15 @@ function useGlobalCallDockValue() {
           : threadRootEventId?.trim()
           ? { threadRootEventId: threadRootEventId.trim() }
           : null;
+      // #2955: the call belongs to this room and space from now until it ends.
+      setCallContext(
+        contextOnJoin(
+          { roomId: targetRoomId, spaceSlug: targetSpaceSlug },
+          callContextRef.current,
+        ),
+      );
       if (activeRoomId !== targetRoomId) {
+        boundAuthTokenRef.current = targetAuthToken;
         setBoundRoomId(targetRoomId);
         setBoundSpaceSlug(targetSpaceSlug);
         setBoundAuthToken(targetAuthToken);
@@ -609,7 +683,7 @@ function useGlobalCallDockValue() {
         ? call.enterAudio(threadRootEventId)
         : call.enterVideo(threadRootEventId));
     },
-    [activeRoomId, call],
+    [activeRoomId, call, setCallContext],
   );
 
   const startAudioForRoom = React.useCallback(
@@ -624,9 +698,7 @@ function useGlobalCallDockValue() {
       if (!targetRoomId) return;
       const targetSpaceSlug = spaceSlug?.trim() ?? null;
       const targetAuthToken = authToken?.trim() || boundAuthToken;
-      const pinnedCallRoomId =
-        callSessionRoomIdRef.current ??
-        (inSessionRef.current ? activeRoomId : null);
+      const pinnedCallRoomId = pinnedCallRoomIdNow();
       if (pinnedCallRoomId && pinnedCallRoomId !== targetRoomId) {
         setPendingRoomSwitchConfirm({
           kind: 'audio',
@@ -664,7 +736,7 @@ function useGlobalCallDockValue() {
         launchContext ?? null,
       );
     },
-    [activeRoomId, boundAuthToken, joinRoomAfterGuardsPass],
+    [boundAuthToken, joinRoomAfterGuardsPass, pinnedCallRoomIdNow],
   );
 
   const startVideoForRoom = React.useCallback(
@@ -679,9 +751,7 @@ function useGlobalCallDockValue() {
       if (!targetRoomId) return;
       const targetSpaceSlug = spaceSlug?.trim() ?? null;
       const targetAuthToken = authToken?.trim() || boundAuthToken;
-      const pinnedCallRoomId =
-        callSessionRoomIdRef.current ??
-        (inSessionRef.current ? activeRoomId : null);
+      const pinnedCallRoomId = pinnedCallRoomIdNow();
       if (pinnedCallRoomId && pinnedCallRoomId !== targetRoomId) {
         setPendingRoomSwitchConfirm({
           kind: 'video',
@@ -717,7 +787,7 @@ function useGlobalCallDockValue() {
         launchContext ?? null,
       );
     },
-    [activeRoomId, boundAuthToken, joinRoomAfterGuardsPass],
+    [boundAuthToken, joinRoomAfterGuardsPass, pinnedCallRoomIdNow],
   );
 
   /**
@@ -739,9 +809,7 @@ function useGlobalCallDockValue() {
       if (!targetRoomId) return;
       const targetSpaceSlug = spaceSlug?.trim() ?? null;
       const targetAuthToken = authToken?.trim() || boundAuthToken;
-      const pinnedCallRoomId =
-        callSessionRoomIdRef.current ??
-        (inSessionRef.current ? activeRoomId : null);
+      const pinnedCallRoomId = pinnedCallRoomIdNow();
       if (pinnedCallRoomId && pinnedCallRoomId !== targetRoomId) {
         setPendingRoomSwitchConfirm({
           kind,
@@ -778,7 +846,14 @@ function useGlobalCallDockValue() {
           : threadRootEventId?.trim()
           ? { threadRootEventId: threadRootEventId.trim() }
           : null;
+      setCallContext(
+        contextOnJoin(
+          { roomId: targetRoomId, spaceSlug: targetSpaceSlug },
+          callContextRef.current,
+        ),
+      );
       if (activeRoomId !== targetRoomId) {
+        boundAuthTokenRef.current = targetAuthToken;
         setBoundRoomId(targetRoomId);
         setBoundSpaceSlug(targetSpaceSlug);
         setBoundAuthToken(targetAuthToken);
@@ -795,7 +870,7 @@ function useGlobalCallDockValue() {
       }
       await call.rejoinCall(kind, threadRootEventId);
     },
-    [activeRoomId, boundAuthToken, call],
+    [activeRoomId, boundAuthToken, call, pinnedCallRoomIdNow, setCallContext],
   );
 
   /**
@@ -883,7 +958,7 @@ function useGlobalCallDockValue() {
       if (markDismissed) {
         const dismissedRoomId =
           activeRoomId?.trim() ||
-          callSessionRoomIdRef.current?.trim() ||
+          callContextRef.current?.roomId.trim() ||
           boundRoomId?.trim() ||
           null;
         userDismissedCallRef.current = true;
@@ -1003,7 +1078,7 @@ function useGlobalCallDockValue() {
     setGroupCallSessionActive(
       holdsMatrixSyncForCall,
       holdsMatrixSyncForCall
-        ? callSessionRoomIdRef.current ?? activeRoomId
+        ? callContextRef.current?.roomId ?? activeRoomId
         : null,
     );
   }, [holdsMatrixSyncForCall, activeRoomId]);
