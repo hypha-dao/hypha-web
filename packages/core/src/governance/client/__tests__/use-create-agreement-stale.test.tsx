@@ -17,8 +17,8 @@ const web3 = vi.hoisted(() => ({
   createAgreement: vi.fn(),
   resetCreateAgreementMutation: vi.fn(),
   createdAgreement: null as { proposalId?: number } | null,
-  errorCreateAgreement: null,
-  errorWaitAgreementFromTransaction: null,
+  errorCreateAgreement: null as Error | null,
+  errorWaitAgreementFromTransaction: null as Error | null,
 }));
 
 vi.mock('../hooks/useAgreementMutations.web2.rsc', () => ({
@@ -53,6 +53,8 @@ describe('create agreement after a replaced deploy', () => {
     web3.createAgreement.mockReset();
     web3.resetCreateAgreementMutation.mockReset();
     web3.createdAgreement = null;
+    web3.errorCreateAgreement = null;
+    web3.errorWaitAgreementFromTransaction = null;
   });
 
   it('does not insert or delete an agreement when the Web2 action is gone', async () => {
@@ -181,5 +183,35 @@ describe('create agreement after a replaced deploy', () => {
       slug: 'ratify-compass-short-term-goals',
       web3ProposalId: 6346,
     });
+  });
+
+  it('surfaces a missing ProposalCreated wait error and does not persist web3ProposalId', async () => {
+    web2.createAgreement.mockResolvedValue({
+      id: 6120,
+      slug: 'ratify-compass-short-term-goals',
+    });
+    web2.createdAgreement = {
+      id: 6120,
+      slug: 'ratify-compass-short-term-goals',
+    };
+    web3.createAgreement.mockResolvedValue('0xabc');
+    web3.createdAgreement = null;
+    web3.errorWaitAgreementFromTransaction = new Error(
+      'Transaction did not emit ProposalCreated',
+    );
+    const { result } = renderHook(() =>
+      useCreateAgreementOrchestrator({
+        authToken: 'token',
+        config: {} as never,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.createAgreement(proposal);
+    });
+
+    expect(web2.updateAgreementBySlug).not.toHaveBeenCalled();
+    expect(result.current.isError).toBe(true);
+    expect(result.current.isPending).toBe(true);
   });
 });

@@ -21,4 +21,13 @@ describe('persisted on-chain proposal id', () => {
     expect(persistedWeb3ProposalIdFrom(0n)).toBeUndefined();
     expect(persistedWeb3ProposalIdFrom(null)).toBeUndefined();
   });
+
+  it('accepts the PostgreSQL integer max and rejects one above it', () => {
+    expect(isPersistedWeb3ProposalId(2_147_483_647)).toBe(true);
+    expect(persistedWeb3ProposalIdFrom(2_147_483_647)).toBe(2_147_483_647);
+    expect(persistedWeb3ProposalIdFrom(2_147_483_647n)).toBe(2_147_483_647);
+    expect(isPersistedWeb3ProposalId(2_147_483_648)).toBe(false);
+    expect(persistedWeb3ProposalIdFrom(2_147_483_648)).toBeUndefined();
+    expect(persistedWeb3ProposalIdFrom(2_147_483_648n)).toBeUndefined();
+  });
 });
