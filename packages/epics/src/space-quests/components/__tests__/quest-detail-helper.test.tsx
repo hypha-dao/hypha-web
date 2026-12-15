@@ -895,7 +895,7 @@ describe('saved quest helper entry', () => {
           'onboarding',
           'One page',
           'sandbox',
-          { channel: 'quest' },
+          { channel: 'quest', roomKind: 'quest-task' },
         );
       });
     });
