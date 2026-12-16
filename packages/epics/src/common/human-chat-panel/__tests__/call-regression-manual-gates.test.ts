@@ -586,8 +586,11 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     expect(controls).not.toContain(
       'showAdvancedCallControls && !isPipDensity\n                    ? renderCaptureMenu',
     );
+    expect(controls).not.toContain(
+      'showCaptureControls && !isPipDensity\n                    ? renderCaptureMenu',
+    );
     expect(controls).toContain(
-      '{showAdvancedCallControls ? renderCaptureMenu : null}',
+      '{showCaptureControls ? renderCaptureMenu : null}',
     );
     expect(controls).toContain(
       '{showAdvancedCallControls ? renderAudioSettingsMenu : null}',

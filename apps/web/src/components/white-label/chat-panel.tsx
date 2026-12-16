@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  buildCallJoinHref,
   ChatSidePanel,
   HumanRightPanel,
   mainAppChatRoutes,
@@ -69,9 +70,9 @@ function usePublishedPanelWidth(
  * What a host leaves out of the chat: what makes no sense inside one Space
  * (the Everywhere scope, the ecosystem room, people search across the whole
  * network: a host finds people who share a Space with the visitor) and what
- * a host does not offer yet (calls, notification settings). Agent replies are
- * off here and follow the partner site's switch in the panel (see
- * `useAgentRepliesEnabled`).
+ * a host does not offer yet (calls, call recording and transcripts,
+ * notification settings). Agent replies are off here and follow the partner
+ * site's switch in the panel (see `useAgentRepliesEnabled`).
  */
 export const WHITE_LABEL_CHAT_CAPABILITIES: Partial<ChatPanelCapabilities> = {
   everywhereScope: false,
@@ -81,6 +82,7 @@ export const WHITE_LABEL_CHAT_CAPABILITIES: Partial<ChatPanelCapabilities> = {
   mentions: true,
   agentReplies: false,
   calls: false,
+  callCapture: false,
   notificationSettings: false,
 };
 
@@ -116,8 +118,9 @@ export function whiteLabelChatLocation(
 
 /**
  * Host links: item links keep the main-app shape (the link guard maps them to
- * this Space's pages or opens the full app); a copied message link is the
- * full app's, as notification links are. `navigate` follows the guard's rule.
+ * this Space's pages or opens the full app); a copied message link and a
+ * call's join link are the full app's, as notification links are. `navigate`
+ * follows the guard's rule, and so does a call's join path.
  */
 export function whiteLabelChatRoutes({
   lang,
@@ -143,6 +146,8 @@ export function whiteLabelChatRoutes({
       return `${fullAppOrigin}${path}?${params.toString()}`;
     },
     navigate,
+    callJoinLink: (target) => `${fullAppOrigin}${buildCallJoinHref(target)}`,
+    openCallJoin: navigate,
   };
 }
 

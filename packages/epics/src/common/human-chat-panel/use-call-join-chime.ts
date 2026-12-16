@@ -162,6 +162,11 @@ export type UseCallJoinChimeOptions = {
   notification: { title: string; body: string };
   /** Deep link when the user clicks the browser notification. */
   notificationTarget?: CallJoinNotificationTarget | null;
+  /**
+   * Follows the deep link on a click of the browser notification.
+   * Default: `window.location.assign`.
+   */
+  openJoin?: (href: string) => void;
   /** Skip chime while Matrix is reconnecting (prevents loops on M_UNKNOWN_TOKEN). */
   matrixSessionReady?: boolean;
   /** @default true — respect localStorage in browser */
@@ -179,6 +184,7 @@ export function useCallJoinChime({
   roomCallDeviceCount,
   notification,
   notificationTarget = null,
+  openJoin,
   matrixSessionReady = true,
   readPreferenceOnMount = true,
 }: UseCallJoinChimeOptions): {
@@ -203,6 +209,8 @@ export function useCallJoinChime({
   notificationTextRef.current = notification;
   const notificationTargetRef = useRef(notificationTarget);
   notificationTargetRef.current = notificationTarget;
+  const openJoinRef = useRef(openJoin);
+  openJoinRef.current = openJoin;
   const roomIdRef = useRef(roomId);
   roomIdRef.current = roomId;
 
@@ -264,7 +272,9 @@ export function useCallJoinChime({
         instance.onclick = () => {
           window.focus();
           instance.close();
-          window.location.assign(href);
+          const follow = openJoinRef.current;
+          if (follow) follow(href);
+          else window.location.assign(href);
         };
       }
     };
