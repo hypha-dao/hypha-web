@@ -559,10 +559,19 @@ function persistDockGeometry(next: DockGeometry): void {
 
 type GlobalCallDockOverlayProps = {
   useMembers: UseMembers;
+  /**
+   * Follows "go to the call's Space" (a main-app path: the Space's Signals
+   * tab or a signal's page). Default: the router's `push`.
+   */
+  navigate?: (href: string) => void;
+  /** The recording and transcript menu is offered (default true). */
+  captureAvailable?: boolean;
 };
 
 export function GlobalCallDockOverlay({
   useMembers,
+  navigate,
+  captureAvailable = true,
 }: GlobalCallDockOverlayProps) {
   const t = useTranslations('GlobalCallDock');
   const tCapture = useTranslations('HumanChatPanel');
@@ -1550,13 +1559,15 @@ export function GlobalCallDockOverlay({
     openHumanChatPanel();
 
     if (normalizedPath !== destinationHref) {
-      router.push(destinationHref);
+      if (navigate) navigate(destinationHref);
+      else router.push(destinationHref);
     }
   }, [
     activeRoomId,
     callSpaceSlug,
     locale,
     openCoherenceChat,
+    navigate,
     openHumanChatPanel,
     pathname,
     router,
@@ -2212,6 +2223,7 @@ export function GlobalCallDockOverlay({
           recordingWarning,
           canRetryRecordingUpload,
           onRetryRecordingUpload: () => void retryRecordingUpload(),
+          captureAvailable,
           onLeave: () => {
             void leave();
           },
