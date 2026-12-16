@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { ArrowRight, Flag } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import {
   questHealthDisplay,
-  stripMarkdownToPlain,
   useMe,
   type QuestRecord,
 } from '@hypha-platform/core/client';
@@ -58,16 +57,24 @@ function QuestOverviewCard({
   locale: string;
 }) {
   const t = useTranslations('OverviewOps');
+  const format = useFormatter();
   const health = questHealthDisplay(quest);
   const tone = healthTone(health.state);
   const progress = questMilestoneProgress(quest);
   const target = formatQuestTargetShort(quest.targetDate, locale);
   const leadName = quest.leadName.trim();
   const memberCount = quest.members.length;
-  const goal = stripMarkdownToPlain(quest.goal);
+  const updatedAt = quest.latestUpdateAt || quest.updatedAt;
+  const updatedMs = Date.parse(updatedAt);
+  const lastUpdated =
+    Number.isFinite(updatedMs) && updatedMs > 0
+      ? t('questsLastUpdated', {
+          when: format.relativeTime(new Date(updatedMs)),
+        })
+      : null;
 
   return (
-    <article className="flex min-w-0 flex-col gap-4 border border-border bg-background p-5 sm:p-6">
+    <article className="flex h-full min-w-0 flex-col gap-4 border border-border bg-background p-5 sm:p-6">
       <div className="flex min-w-0 items-center gap-2">
         <span
           className="inline-flex shrink-0 items-center gap-1.5 px-1.5 py-0.5 text-[12px] font-medium"
@@ -90,16 +97,11 @@ function QuestOverviewCard({
         ) : null}
       </div>
       <h3
-        className="text-[17px] font-medium leading-snug text-foreground"
+        className="line-clamp-2 min-h-[2.75rem] text-[17px] font-medium leading-snug text-foreground"
         style={{ fontFamily: 'var(--font-family-heading)' }}
       >
         {quest.name}
       </h3>
-      {goal ? (
-        <p className="line-clamp-1 text-[13px] leading-snug text-neutral-11">
-          {goal}
-        </p>
-      ) : null}
       <div className="flex min-w-0 items-center gap-2">
         {leadName ? (
           <PersonAvatar
@@ -133,7 +135,14 @@ function QuestOverviewCard({
           </span>
         </div>
       ) : null}
-      <div className="mt-auto flex min-w-0 items-center justify-end border-t border-border pt-4">
+      <div className="mt-auto flex min-w-0 items-center justify-between gap-2 border-t border-border pt-4">
+        {lastUpdated ? (
+          <span className="min-w-0 truncate text-1 text-neutral-11">
+            {lastUpdated}
+          </span>
+        ) : (
+          <span />
+        )}
         <Link
           href={href}
           className="inline-flex shrink-0 items-center gap-1 text-1 text-neutral-11 hover:text-foreground"
@@ -206,22 +215,12 @@ export function OverviewQuestsWidget({
       ) : (
         <div
           className={cn(
-            'flex min-w-0 gap-4',
-            placement === 'rail'
-              ? 'flex-col'
-              : 'flex-col md:flex-row md:flex-wrap',
+            'grid min-w-0 gap-4',
+            placement === 'rail' ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2',
           )}
         >
           {quests.map((quest) => (
-            <div
-              key={quest.slug}
-              className={cn(
-                'min-w-0',
-                placement === 'rail'
-                  ? 'w-full'
-                  : 'w-full md:w-[calc(50%-0.5rem)]',
-              )}
-            >
+            <div key={quest.slug} className="flex h-full min-w-0 flex-col">
               <QuestOverviewCard
                 quest={quest}
                 href={`${home}/quests/${encodeURIComponent(quest.slug)}`}

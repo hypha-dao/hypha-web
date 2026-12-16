@@ -77,5 +77,21 @@ describe('overview section stack gaps', () => {
     expect(upcoming).not.toMatch(
       /OverviewWidgetShell className="flex flex-col gap-6"/,
     );
+    expect(upcoming).not.toContain('upcomingCallsRoom');
+    expect(upcoming).not.toContain('upcomingCallsAddAll');
+    expect(upcoming).not.toContain('upcomingCallsAddOne');
+    expect(upcoming).not.toContain('downloadIcsFile');
+    expect(upcoming).toMatch(/h-6 min-h-6 shrink-0 px-2 text-\[10px\]/);
+  });
+
+  it('keeps quest cards equal height with a clamped title', () => {
+    const quests = read('../overview-quests-widget.tsx');
+    expect(quests).toMatch(/grid min-w-0 gap-4/);
+    expect(quests).toMatch(/md:grid-cols-2/);
+    expect(quests).toMatch(/flex h-full min-w-0 flex-col/);
+    expect(quests).toMatch(/line-clamp-2 min-h-\[2\.75rem\]/);
+    expect(quests).toContain("t('questsLastUpdated'");
+    expect(quests).not.toContain('stripMarkdownToPlain');
+    expect(quests).not.toMatch(/quest\.goal/);
   });
 });

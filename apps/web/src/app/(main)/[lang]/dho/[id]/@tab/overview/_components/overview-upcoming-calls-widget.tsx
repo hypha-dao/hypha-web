@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CalendarPlus, Clock, Video } from 'lucide-react';
+import { Clock, Video } from 'lucide-react';
 import {
   useFormatter,
   useLocale,
@@ -11,19 +11,16 @@ import {
 } from 'next-intl';
 import {
   buildScheduledItemJoinPath,
-  resolveScheduledItemJoinUrl,
   useScheduledItems,
 } from '@hypha-platform/core/client';
 import { SPACE_SECTION_NAV_ICONS } from '@hypha-platform/epics';
 import { Button } from '@hypha-platform/ui';
 
-import { buildIcsCalendar, downloadIcsFile } from './overview-ics';
 import {
   isLocalCalendarDay,
   isUpcomingCallJoinable,
   nextNowRefreshDelayMs,
   selectUpcomingCalls,
-  type UpcomingCallRow,
 } from './overview-ops-helpers';
 import {
   OVERVIEW_CARD_TITLE,
@@ -40,24 +37,6 @@ type OverviewUpcomingCallsWidgetProps = {
   home: string;
   title?: string;
 };
-
-function callIcsEvent(
-  row: UpcomingCallRow,
-  spaceSlug: string,
-  locale: string,
-  origin: string | undefined,
-  description: string,
-) {
-  const url = resolveScheduledItemJoinUrl(row.item, locale, spaceSlug, origin);
-  return {
-    uid: `hypha-call-${row.id}@hypha.earth`,
-    title: row.title,
-    description,
-    startsAt: row.start,
-    endsAt: row.end,
-    url,
-  };
-}
 
 export function OverviewUpcomingCallsWidget({
   spaceSlug,
@@ -102,55 +81,6 @@ export function OverviewUpcomingCallsWidget({
   const timeFormat = {
     hour: '2-digit' as const,
     minute: '2-digit' as const,
-  };
-
-  const icsDescription = (row: UpcomingCallRow, origin?: string) => {
-    const url = resolveScheduledItemJoinUrl(
-      row.item,
-      locale,
-      spaceSlug,
-      origin,
-    );
-    return url
-      ? t('upcomingCallsIcsDescriptionWithUrl', { url })
-      : t('upcomingCallsIcsDescriptionOpen');
-  };
-
-  const downloadOne = (row: UpcomingCallRow) => {
-    const origin =
-      typeof window !== 'undefined' ? window.location.origin : undefined;
-    downloadIcsFile(
-      `${row.title.replace(/[^\w-]+/g, '-').slice(0, 40) || 'call'}.ics`,
-      buildIcsCalendar([
-        callIcsEvent(
-          row,
-          spaceSlug,
-          locale,
-          origin,
-          icsDescription(row, origin),
-        ),
-      ]),
-    );
-  };
-
-  const downloadAll = () => {
-    if (calls.length === 0) return;
-    const origin =
-      typeof window !== 'undefined' ? window.location.origin : undefined;
-    downloadIcsFile(
-      'upcoming-calls.ics',
-      buildIcsCalendar(
-        calls.map((row) =>
-          callIcsEvent(
-            row,
-            spaceSlug,
-            locale,
-            origin,
-            icsDescription(row, origin),
-          ),
-        ),
-      ),
-    );
   };
 
   return (
@@ -243,21 +173,17 @@ export function OverviewUpcomingCallsWidget({
                         timeFormat,
                       )} – ${format.dateTime(row.end, timeFormat)}`}
                     </p>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-1 text-neutral-11">
-                      <Video className="size-3" strokeWidth={1.5} aria-hidden />
-                      {t('upcomingCallsRoom')}
-                    </p>
                   </div>
                   {joinPath ? (
                     <Button
                       asChild
                       size="sm"
-                      className="h-7 min-h-7 shrink-0 px-2.5"
+                      className="h-6 min-h-6 shrink-0 px-2 text-[10px]"
                     >
                       {joinPath.startsWith('/') ? (
                         <Link href={joinPath}>
                           <Video
-                            className="size-3.5"
+                            className="size-3"
                             strokeWidth={1.5}
                             aria-hidden
                           />
@@ -266,7 +192,7 @@ export function OverviewUpcomingCallsWidget({
                       ) : (
                         <a href={joinPath} rel="noopener noreferrer">
                           <Video
-                            className="size-3.5"
+                            className="size-3"
                             strokeWidth={1.5}
                             aria-hidden
                           />
@@ -274,39 +200,13 @@ export function OverviewUpcomingCallsWidget({
                         </a>
                       )}
                     </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="size-8 shrink-0"
-                      aria-label={t('upcomingCallsAddOne')}
-                      onClick={() => downloadOne(row)}
-                    >
-                      <CalendarPlus
-                        className="size-3.5"
-                        strokeWidth={1.5}
-                        aria-hidden
-                      />
-                    </Button>
-                  )}
+                  ) : null}
                 </li>
               );
             })}
           </ul>
         </div>
       )}
-      {calls.length > 0 ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="h-7 min-h-7 w-full px-2.5"
-          onClick={downloadAll}
-        >
-          <CalendarPlus className="size-3.5" strokeWidth={1.5} aria-hidden />
-          {t('upcomingCallsAddAll')}
-        </Button>
-      ) : null}
     </OverviewWidgetShell>
   );
 }

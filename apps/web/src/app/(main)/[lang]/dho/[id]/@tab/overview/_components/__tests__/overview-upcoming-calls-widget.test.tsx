@@ -42,7 +42,6 @@ vi.mock('@hypha-platform/core/client', () => ({
   }),
   buildScheduledItemJoinPath: () => '/join',
   isJoinableScheduledItem: () => false,
-  resolveScheduledItemJoinUrl: () => undefined,
 }));
 
 vi.mock('@hypha-platform/epics', () => ({
@@ -105,7 +104,7 @@ describe('OverviewUpcomingCallsWidget', () => {
     expect(screen.getByText('upcomingCallsEmptyCta')).toBeTruthy();
   });
 
-  it('has no See all control when populated; calendar download remains', () => {
+  it('has no See all or add-to-calendar controls when populated', () => {
     scheduled.items = [callItem()];
     render(
       <OverviewUpcomingCallsWidget spaceSlug="demo" home="/en/dho/demo" />,
@@ -113,7 +112,8 @@ describe('OverviewUpcomingCallsWidget', () => {
     expect(screen.getByText('Live now')).toBeTruthy();
     expect(screen.queryByText('upcomingCallsSeeAll')).toBeNull();
     expect(screen.queryByText('See all')).toBeNull();
-    expect(screen.getByText('upcomingCallsAddAll')).toBeTruthy();
+    expect(screen.queryByText('upcomingCallsAddAll')).toBeNull();
+    expect(screen.queryByLabelText('upcomingCallsAddOne')).toBeNull();
   });
 
   it('keeps the time range on one line and uses a compact JOIN', () => {
@@ -124,8 +124,12 @@ describe('OverviewUpcomingCallsWidget', () => {
     const time = screen.getByText('12:00 – 12:00');
     expect(time.className).toMatch(/\bwhitespace-nowrap\b/);
     const join = screen.getByRole('link', { name: /upcomingCallsJoin/ });
-    expect(join.className).toMatch(/\bh-7\b/);
-    expect(join.className).toMatch(/\bmin-h-7\b/);
-    expect(join.className).toMatch(/\bpx-2.5\b/);
+    expect(join.className).toMatch(/\bh-6\b/);
+    expect(join.className).toMatch(/\bmin-h-6\b/);
+    expect(join.className).toMatch(/\bpx-2\b/);
+    expect(join.className).toMatch(/text-\[10px\]/);
+    expect(screen.queryByText('upcomingCallsRoom')).toBeNull();
+    expect(screen.queryByText('upcomingCallsAddAll')).toBeNull();
+    expect(screen.queryByLabelText('upcomingCallsAddOne')).toBeNull();
   });
 });

@@ -91,6 +91,12 @@ describe('Top signals empty-state copy', () => {
     expect(ops.questsEmptyBody).toBe(
       'Active quests give the space a shared target, a lead, and a reward. Start one to rally members.',
     );
+    expect(ops.questsLastUpdated).toBe('Last updated {when}');
+    expect(ops).not.toHaveProperty('upcomingCallsRoom');
+    expect(ops).not.toHaveProperty('upcomingCallsAddAll');
+    expect(ops).not.toHaveProperty('upcomingCallsAddOne');
+    expect(ops).not.toHaveProperty('upcomingCallsIcsDescriptionWithUrl');
+    expect(ops).not.toHaveProperty('upcomingCallsIcsDescriptionOpen');
     expect(ops).not.toHaveProperty('upcomingCallsSeeAll');
     expect(ops).not.toHaveProperty('missionMembersSub');
     expect(ops).not.toHaveProperty('missionQuestsSub');
