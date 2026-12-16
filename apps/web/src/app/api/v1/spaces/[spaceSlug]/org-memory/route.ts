@@ -96,7 +96,11 @@ export async function GET(
       return NextResponse.json({ error: gated.message }, { status: 403 });
     }
 
-    return NextResponse.json(gated.result);
+    return NextResponse.json(gated.result, {
+      headers: {
+        'Cache-Control': 'no-store',
+      },
+    });
   } catch (error) {
     console.error('Failed to fetch org memory:', error);
     return NextResponse.json(

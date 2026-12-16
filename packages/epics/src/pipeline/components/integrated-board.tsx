@@ -11,6 +11,7 @@ import {
   useDeals,
   usePipelineConfig,
   usePipelineSettings,
+  useSpaceBySlug,
   type DealFilters,
   type PipelineStatus,
   type PipelineSwimlane,
@@ -65,6 +66,8 @@ export function IntegratedBoard({
   const { deals, isLoading } = useDeals({ spaceSlug });
   const { moveDealToStatus } = useDealMutations(spaceSlug);
   const { countryFocus } = usePipelineSettings(spaceSlug);
+  const { space } = useSpaceBySlug(spaceSlug);
+  const spaceLeadImage = space?.leadImage ?? null;
   const {
     pageTitle,
     itemPlural,
@@ -262,6 +265,7 @@ export function IntegratedBoard({
                   onMoveStatus={onMoveStatus}
                   activeDealId={activeDealId}
                   probabilities={probabilities}
+                  spaceLeadImage={spaceLeadImage}
                   readOnly={readOnly}
                 />
               </PipelineLaneSection>
@@ -282,6 +286,7 @@ export function IntegratedBoard({
                 onMoveStatus={onMoveStatus}
                 activeDealId={activeDealId}
                 probabilities={probabilities}
+                spaceLeadImage={spaceLeadImage}
                 readOnly={readOnly}
               />
             </PipelineLaneSection>

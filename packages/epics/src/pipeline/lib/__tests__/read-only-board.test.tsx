@@ -7,6 +7,12 @@ import { KanbanBoard } from '../../components/kanban-board';
 
 vi.mock('@hypha-platform/core/client', () => ({
   effectiveSuccessRate: () => 50,
+  unpackDealNote: () => ({
+    markdown: '',
+    images: [],
+    documents: [],
+    videoUrl: null,
+  }),
 }));
 
 vi.mock('next-intl', () => ({

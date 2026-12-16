@@ -83,9 +83,25 @@ vi.mock('@hypha-platform/core/client', async (importOriginal) => {
   };
 });
 
+const nav = vi.hoisted(() => ({
+  pathname: '/en/dho/example-space/coherence',
+  push: (() => undefined) as (href: string) => void,
+}));
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/en/dho/example-space/coherence',
-  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => nav.pathname,
+  useRouter: () => ({ push: (href: string) => nav.push(href) }),
+}));
+
+const signalThread = vi.hoisted(() => ({
+  value: null as null | {
+    roomId: string;
+    signalTitle: string;
+    signalSlug: string;
+    spaceSlug: string;
+  },
+}));
+vi.mock('../human-chat-panel/resolve-signal-thread-by-matrix-room', () => ({
+  resolveSignalThreadByMatrixRoom: async () => signalThread.value,
 }));
 
 vi.mock('../human-chat-panel-context', () => ({
@@ -258,6 +274,9 @@ function makeDock(patch: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  nav.pathname = '/en/dho/example-space/coherence';
+  nav.push = () => undefined;
+  signalThread.value = null;
   media = installFakeMediaEnvironment();
   viewport.mobile = false;
   viewport.coarse = false;
@@ -395,5 +414,102 @@ describe('dock overlay renders the call surface', () => {
         .querySelector('[data-call-controls-placement]')
         ?.getAttribute('data-call-controls-placement'),
     ).toBe('left');
+  });
+});
+
+describe("dock: go to the call's Space", () => {
+  beforeEach(() => {
+    vi.spyOn(window, 'focus').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const openSpace = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'openSpaceLabel' }));
+
+  it("pushes the Space's Signals tab with the router by default", async () => {
+    const push = vi.fn();
+    nav.push = push;
+    nav.pathname = '/en/dho/other-space/members';
+    makeDock();
+    renderDock();
+    openSpace();
+    await vi.waitFor(() =>
+      expect(push).toHaveBeenCalledWith('/en/dho/example-space/coherence'),
+    );
+  });
+
+  it("pushes a signal call's own page", async () => {
+    const push = vi.fn();
+    nav.push = push;
+    signalThread.value = {
+      roomId: '!room:hypha.test',
+      signalTitle: 'A signal',
+      signalSlug: 'sig-1',
+      spaceSlug: 'example-space',
+    };
+    makeDock();
+    renderDock();
+    openSpace();
+    await vi.waitFor(() =>
+      expect(push).toHaveBeenCalledWith(
+        '/en/dho/example-space/coherence/signal/sig-1',
+      ),
+    );
+  });
+
+  it('follows the given navigate instead of the router', async () => {
+    const push = vi.fn();
+    const navigate = vi.fn();
+    nav.push = push;
+    nav.pathname = '/en/dho/other-space/members';
+    makeDock();
+    render(
+      <GlobalCallDockOverlay
+        useMembers={vi.fn() as never}
+        navigate={navigate}
+      />,
+    );
+    openSpace();
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith('/en/dho/example-space/coherence'),
+    );
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('stays put on the Signals tab itself', async () => {
+    const push = vi.fn();
+    nav.push = push;
+    makeDock();
+    renderDock();
+    openSpace();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe('dock: call capture', () => {
+  const hasCapture = () =>
+    Array.from(document.querySelectorAll('button')).some((b) =>
+      (b.getAttribute('aria-label') ?? '').startsWith('callCaptureLabel'),
+    );
+
+  it('offers the record menu by default', () => {
+    makeDock({ dockMode: 'fullscreen' });
+    renderDock();
+    expect(hasCapture()).toBe(true);
+  });
+
+  it('leaves the record menu out when capture is not offered', () => {
+    makeDock({ dockMode: 'fullscreen' });
+    render(
+      <GlobalCallDockOverlay
+        useMembers={vi.fn() as never}
+        captureAvailable={false}
+      />,
+    );
+    expect(hasCapture()).toBe(false);
+    expect(barLabels()).toContain('callLeave');
   });
 });

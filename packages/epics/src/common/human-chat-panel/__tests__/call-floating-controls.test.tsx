@@ -481,6 +481,22 @@ describe('floating call bar', () => {
     expect(screen.queryAllByRole('menu')).toHaveLength(0);
   });
 
+  it('a wide PiP offers the record menu and the audio settings', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({ floating: floating({ buttonPx: 32, pip: true }) })}
+      />,
+    );
+    expect(barButtonLabels()).toContain('callSettingsLabel');
+    expect(barButtonLabels()).not.toContain('callControlsMore');
+    fireEvent.click(screen.getByRole('button', { name: /^callCaptureLabel/ }));
+    const menu = screen.getByRole('menu');
+    expect(menu.textContent).toContain('callCaptureModeTranscriptOnly');
+    expect(menu.textContent).toContain(
+      'callCaptureModeRecordingWithTranscript',
+    );
+  });
+
   it('a 144 px PiP wraps the bar onto two rows and keeps Leave', () => {
     render(
       <HumanChatPanelInCallControls
@@ -553,5 +569,58 @@ describe('floating call bar', () => {
       cleanup();
       frame.remove();
     }
+  });
+});
+
+describe('call capture not offered', () => {
+  const hasCaptureButton = () =>
+    Array.from(document.querySelectorAll('button')).some((b) =>
+      (b.getAttribute('aria-label') ?? '').startsWith('callCaptureLabel'),
+    );
+
+  it('is offered by default', () => {
+    render(
+      <HumanChatPanelInCallControls {...baseProps({ floating: floating() })} />,
+    );
+    expect(hasCaptureButton()).toBe(true);
+  });
+
+  it('leaves the record menu out of the bar and keeps settings', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({ captureAvailable: false, floating: floating() })}
+      />,
+    );
+    expect(hasCaptureButton()).toBe(false);
+    expect(groupIds()).toEqual(['media', 'share', 'tools', 'leave']);
+    expect(barButtonLabels()).toContain('callSettingsLabel');
+    expect(barButtonLabels()).not.toContain('callControlsMore');
+  });
+
+  it('leaves the record item out of More in a narrow window', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({
+          captureAvailable: false,
+          floating: floating({ buttonPx: 32, availablePx: 240, pip: true }),
+        })}
+      />,
+    );
+    expect(hasCaptureButton()).toBe(false);
+    /** Background still moves into More; record is not there. */
+    fireEvent.click(screen.getByRole('button', { name: 'callControlsMore' }));
+    const menu = screen.getByRole('menu');
+    expect(menu.textContent).toContain('callBackgroundEffectLabel');
+    expect(menu.textContent).not.toContain('callCaptureLabel');
+  });
+
+  it('leaves the record menu out of the panel banner', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({ captureAvailable: false, variant: 'inBanner' })}
+      />,
+    );
+    expect(hasCaptureButton()).toBe(false);
+    expect(screen.getByRole('button', { name: 'callLeave' })).toBeTruthy();
   });
 });
