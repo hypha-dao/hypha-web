@@ -481,6 +481,22 @@ describe('floating call bar', () => {
     expect(screen.queryAllByRole('menu')).toHaveLength(0);
   });
 
+  it('a wide PiP offers the record menu and the audio settings', () => {
+    render(
+      <HumanChatPanelInCallControls
+        {...baseProps({ floating: floating({ buttonPx: 32, pip: true }) })}
+      />,
+    );
+    expect(barButtonLabels()).toContain('callSettingsLabel');
+    expect(barButtonLabels()).not.toContain('callControlsMore');
+    fireEvent.click(screen.getByRole('button', { name: /^callCaptureLabel/ }));
+    const menu = screen.getByRole('menu');
+    expect(menu.textContent).toContain('callCaptureModeTranscriptOnly');
+    expect(menu.textContent).toContain(
+      'callCaptureModeRecordingWithTranscript',
+    );
+  });
+
   it('a 144 px PiP wraps the bar onto two rows and keeps Leave', () => {
     render(
       <HumanChatPanelInCallControls
