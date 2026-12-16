@@ -31,6 +31,8 @@ vi.mock('../hooks/useAgreementMutations.web3.rsc', () => ({
 
 vi.mock('../hooks/useAgreementFileUploads', () => ({
   useAgreementFileUploads: () => ({ upload: vi.fn() }),
+  agreementHasMediaToUpload: () => false,
+  agreementMediaUpdate: (files: unknown) => files ?? {},
 }));
 
 import { useCreateAgreementOrchestrator } from '../hooks/useCreateAgreementOrchestrator';
