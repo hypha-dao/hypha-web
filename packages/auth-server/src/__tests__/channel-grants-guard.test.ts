@@ -90,12 +90,12 @@ describe('channel_client_grants writers guard', () => {
     expect(WRITE.test('.from(channelClientGrants)')).toBe(false);
   });
 
-  it("the ceiling vocabulary is the issued scopes, as migration 0115's CHECK has it", () => {
+  it('the ceiling vocabulary is the issued scopes, as the latest CHECK (migration 0124) has it', () => {
     expect([...GRANT_CEILING_SCOPES]).toEqual([...AUTH_SERVER_SCOPES]);
     const migration = readFileSync(
       path.join(
         REPO_ROOT,
-        'packages/storage-postgres/migrations/0115_channel_client_grants.sql',
+        'packages/storage-postgres/migrations/0124_grant_ceiling_spaces_create.sql',
       ),
       'utf8',
     );

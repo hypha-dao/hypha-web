@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+import {
+  approvalUrlOf,
+  isFinal,
+  isOpen,
+  readOperationStatus,
+  viewOperation,
+  type OperationRow,
+} from '../status';
+import {
+  parseSpaceCreateInput,
+  spaceCreateChainSettings,
+} from '../space-create';
+
+const T0 = new Date('2026-12-16T12:00:00.000Z');
+const at = (ms: number) => new Date(T0.getTime() + ms);
+
+const row = (over: Partial<OperationRow> = {}): OperationRow => ({
+  id: 'op_0123456789abcdefghjkmnpqrs',
+  clientId: 'c',
+  personId: 1,
+  type: 'space.create',
+  input: { title: 'T' },
+  status: 'pending',
+  expiresAt: at(600_000),
+  approvedAt: null,
+  userOpHash: null,
+  txHash: null,
+  result: null,
+  errorCode: null,
+  createdAt: T0,
+  ...over,
+});
+
+describe('readOperationStatus (#3010)', () => {
+  it('pending reads expired from its expiry on', () => {
+    expect(readOperationStatus(row(), at(599_999))).toBe('pending');
+    expect(readOperationStatus(row(), at(600_000))).toBe('expired');
+  });
+
+  it('signing with no hash past its window reads unknown, never expired', () => {
+    const signing = row({ status: 'signing' });
+    expect(readOperationStatus(signing, at(1))).toBe('signing');
+    expect(readOperationStatus(signing, at(600_000))).toBe('unknown');
+  });
+
+  it('signing with a hash keeps reading signing; submitted never expires', () => {
+    expect(
+      readOperationStatus(
+        row({ status: 'signing', userOpHash: '0xab' }),
+        at(9e9),
+      ),
+    ).toBe('signing');
+    expect(
+      readOperationStatus(
+        row({ status: 'submitted', userOpHash: '0xab' }),
+        at(9e9),
+      ),
+    ).toBe('submitted');
+  });
+
+  it('final statuses stay as stored', () => {
+    for (const status of ['confirmed', 'rejected', 'failed'] as const)
+      expect(readOperationStatus(row({ status }), at(9e9))).toBe(status);
+  });
+
+  it('open and final', () => {
+    expect(isOpen('pending')).toBe(true);
+    expect(isOpen('signing')).toBe(true);
+    expect(isOpen('unknown')).toBe(false);
+    expect(isFinal('expired')).toBe(true);
+    expect(isFinal('unknown')).toBe(false);
+    expect(isFinal('submitted')).toBe(false);
+  });
+});
+
+describe('viewOperation', () => {
+  const opts = (now: Date) => ({
+    now,
+    approvalBase: 'https://auth.example.org',
+    channelSlug: 'argonauts',
+  });
+
+  it('shows the result only once confirmed, never the person or the request hash', () => {
+    const confirmed = viewOperation(
+      row({
+        status: 'confirmed',
+        txHash: '0xtx',
+        result: { spaceId: 4, spaceSlug: 'tide', web3SpaceId: 99 },
+      }),
+      opts(at(1)),
+    );
+    expect(confirmed).toMatchObject({
+      status: 'confirmed',
+      txHash: '0xtx',
+      result: { spaceSlug: 'tide', web3SpaceId: 99 },
+      expiresAt: null,
+      error: null,
+    });
+    expect(confirmed.result).not.toHaveProperty('spaceId');
+    expect(confirmed).not.toHaveProperty('personId');
+    expect(confirmed).not.toHaveProperty('clientId');
+  });
+
+  it('failed carries its code and plain words; unknown tells the person to check', () => {
+    expect(
+      viewOperation(
+        row({ status: 'failed', errorCode: 'slug_taken' }),
+        opts(at(1)),
+      ).error,
+    ).toMatchObject({ code: 'slug_taken' });
+    expect(
+      viewOperation(row({ status: 'signing' }), opts(at(600_000))).error
+        ?.message,
+    ).toMatch(/Check your wallet/);
+  });
+
+  it('the approval link is on the auth host, with channel and id', () => {
+    expect(
+      approvalUrlOf('https://auth.example.org/', 'argonauts', 'op_x'),
+    ).toBe('https://auth.example.org/auth/approve/argonauts/op_x');
+  });
+});
+
+describe('parseSpaceCreateInput', () => {
+  it('trims, fixes the create form settings, and keeps a sent slug', () => {
+    const r = parseSpaceCreateInput({
+      title: '  Tide  ',
+      description: ' d ',
+      slug: 'my-tide',
+      joinMethod: 0,
+      access: 1,
+    });
+    expect(r).toEqual({
+      ok: true,
+      input: {
+        title: 'Tide',
+        description: 'd',
+        slug: 'my-tide',
+        sandbox: false,
+        unity: 80,
+        quorum: 50,
+        votingPowerSource: 2,
+        exitMethod: 1,
+        joinMethod: 0,
+        access: 1,
+        discoverability: 0,
+      },
+    });
+    if (r.ok)
+      expect(spaceCreateChainSettings(r.input)).toEqual({
+        unity: 80,
+        quorum: 50,
+        votingPowerSource: 2,
+        exitMethod: 1,
+        joinMethod: 0,
+        access: 1,
+        discoverability: 0,
+      });
+  });
+
+  it('refuses unknown fields by name', () => {
+    expect(
+      parseSpaceCreateInput({ title: 'T', description: 'd', logoUrl: 'x' }),
+    ).toEqual({
+      ok: false,
+      field: 'input',
+      message: 'Unknown field: logoUrl.',
+    });
+  });
+});

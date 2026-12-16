@@ -6590,6 +6590,12 @@
           "help": "Utkastene går du selv gjennom og sender inn. Oppdateringer går bare på quester du leder eller er med i, i ditt navn. Oppdateringer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den skrive quest-utkast og publisere quest-oppdateringer i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
+        "spacesCreate": {
+          "title": "Opprette Spaces",
+          "covers": "Forbereder nye Spaces som du godkjenner.",
+          "help": "Ingenting opprettes før du godkjenner hver Space på Hypha og signerer den med lommeboken din. Ikke valgt med mindre du krysser av.",
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den be deg om å opprette Spaces i ditt navn. Tillat det bare hvis du stoler på appen og startet dette selv."
+        },
         "offlineAccess": {
           "title": "Forbli tilkoblet",
           "covers": "Holde appen pålogget uten å spørre deg på nytt.",
