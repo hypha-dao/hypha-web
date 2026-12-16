@@ -1,3 +1,4 @@
+import { isPersistedWeb3ProposalId } from '../governance/web3-proposal-id';
 import type { SpaceContextFilter } from './constants';
 import type { SpaceContextSectionRecord } from './types';
 
@@ -66,4 +67,68 @@ export function isProposableSection(section: SectionState): boolean {
   if (section.pendingChange === 'add') return true;
   if (section.status === 'ratified') return section.hasDraftChanges;
   return true;
+}
+
+/**
+ * Compass cards flip to On voting when this POST succeeds. Wait until the
+ * document has `web3ProposalId` so Agreements can list the same proposal.
+ */
+export function canLinkCompassSectionsToProposal({
+  documentId,
+  web3ProposalId,
+  uploadSucceeded,
+  alreadyLinked,
+  sectionCount,
+}: {
+  documentId: number | undefined | null;
+  web3ProposalId: unknown;
+  uploadSucceeded: boolean;
+  alreadyLinked: boolean;
+  sectionCount: number;
+}): boolean {
+  return (
+    typeof documentId === 'number' &&
+    isPersistedWeb3ProposalId(web3ProposalId) &&
+    uploadSucceeded &&
+    !alreadyLinked &&
+    sectionCount > 0
+  );
+}
+
+export type CompassProposalVoteOutcome =
+  | 'still_voting'
+  | 'accepted'
+  | 'rejected'
+  | 'withdrawn';
+
+type CompassProposalOutcomes = {
+  accepted: ReadonlySet<number>;
+  rejected: ReadonlySet<number>;
+  withdrawn: ReadonlySet<number>;
+};
+
+/**
+ * How Agreements classifies the linked proposal. Compass On voting follows
+ * this: withdrawn rows are omitted, rejected/expired live in the on-chain
+ * rejected set, accepted is executed.
+ *
+ * Withdraw deletes the documents row (`ON DELETE SET NULL` on
+ * `proposal_document_id`), so a missing document is withdrawn.
+ */
+export function compassProposalVoteOutcome({
+  document,
+  outcomes,
+}: {
+  document: { web3ProposalId: number | null } | null;
+  outcomes: CompassProposalOutcomes | null;
+}): CompassProposalVoteOutcome {
+  if (document == null) return 'withdrawn';
+  if (outcomes == null) return 'still_voting';
+  const pid = document.web3ProposalId;
+  if (pid == null) return 'still_voting';
+  const id = Number(pid);
+  if (outcomes.withdrawn.has(id)) return 'withdrawn';
+  if (outcomes.accepted.has(id)) return 'accepted';
+  if (outcomes.rejected.has(id)) return 'rejected';
+  return 'still_voting';
 }
