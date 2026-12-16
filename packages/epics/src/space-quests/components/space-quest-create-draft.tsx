@@ -721,6 +721,7 @@ export function SpaceQuestCreateDraft({
         missingResumeRef.current = false;
       }
       if (!force && !worthSaving) return null;
+      const epochAtStart = editorEpochRef.current;
       const draftId = serverDraftIdRef.current;
       if (draftId && !expectedUpdatedAtRef.current) {
         try {
@@ -729,18 +730,25 @@ export function SpaceQuestCreateDraft({
             draftId,
             getAccessToken: getAccessTokenRef.current,
           });
+          if (editorEpochRef.current !== epochAtStart) {
+            savingVisibleSinceRef.current = null;
+            return null;
+          }
           if (!adoptServerDraftVersion(session, row)) {
             persistCreateSession();
             return null;
           }
         } catch {
+          if (editorEpochRef.current !== epochAtStart) {
+            savingVisibleSinceRef.current = null;
+            return null;
+          }
           await settleSaving(saveGenerationRef.current, 'error');
           return null;
         }
       }
       const generation = saveGenerationRef.current + 1;
       saveGenerationRef.current = generation;
-      const epochAtStart = editorEpochRef.current;
       saveInFlightRef.current = true;
       showSaving();
       try {
