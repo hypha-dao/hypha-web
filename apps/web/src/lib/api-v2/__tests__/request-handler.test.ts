@@ -13,6 +13,7 @@ import { loadApiV2Config } from '../config';
 import {
   createApiV2,
   type ApiV2Deps,
+  type ApiV2Context,
   type ApiV2Result,
 } from '../request-handler';
 
@@ -115,7 +116,20 @@ function setup(
     log: (entry) => logs.push(entry),
     ...over,
   };
-  return { api: createApiV2(deps), channelCalls, bound, logs };
+  // The tests call routes without URL params; Next always passes the context.
+  const real = createApiV2(deps);
+  const api = {
+    route<P = Record<string, never>>(
+      handler: (ctx: ApiV2Context, params: P) => Promise<ApiV2Result>,
+    ) {
+      const serve = real.route<P>(handler);
+      return (
+        request: Request,
+        context = { params: Promise.resolve({} as P) },
+      ) => serve(request, context);
+    },
+  };
+  return { api, channelCalls, bound, logs };
 }
 
 const get = (token?: string, url = `${API}/spaces`) =>
@@ -130,6 +144,18 @@ const expectHeaders = (r: Response) => {
   expect(r.headers.get('cache-control')).toBe('private, no-store');
   expect(r.headers.get('vary')).toBe('Authorization');
 };
+
+describe('the exported handler', () => {
+  it('has a required second argument, as Next checks for route files at build time', () => {
+    // Fails `check-types` if the context becomes optional: Next's build refuses
+    // `RouteContext | undefined`, and only the build generates that check.
+    type Second = Parameters<
+      ReturnType<ReturnType<typeof createApiV2>['route']>
+    >[1];
+    const required: undefined extends Second ? false : true = true;
+    expect(required).toBe(true);
+  });
+});
 
 describe('the API exists and is on', () => {
   it('404 when the authorization server is off or lists no /api/v2 resource', async () => {

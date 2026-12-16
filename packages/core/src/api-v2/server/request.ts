@@ -39,12 +39,27 @@ export const MAX_SEARCH_TERM = 200;
 /** The most ids or slugs one filter takes. */
 export const MAX_FILTER_ITEMS = 100;
 
+/** The range of a Postgres `integer`, the type of a space's on-chain id column. */
+const MIN_INT4 = -2147483648;
+const MAX_INT4 = 2147483647;
+
 /** A 400 for an out-of-range query value, or null when the query is within the limits. */
 export function badLimits(query: {
   page?: number;
+  pageSize?: number;
   searchTerm?: string;
+  web3SpaceIds?: readonly number[];
   lists?: Record<string, readonly unknown[] | undefined>;
 }): V2BadRequest | null {
+  for (const name of ['page', 'pageSize'] as const) {
+    const value = query[name];
+    if (value !== undefined && !Number.isInteger(value))
+      return badInput(`${name} must be a whole number.`);
+  }
+  if (query.web3SpaceIds?.some((id) => id < MIN_INT4 || id > MAX_INT4))
+    return badInput(
+      `web3SpaceIds must be between ${MIN_INT4} and ${MAX_INT4}.`,
+    );
   if (query.page !== undefined && query.page > MAX_PAGE)
     return badInput(`page must be at most ${MAX_PAGE}.`);
   if (

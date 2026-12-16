@@ -1,10 +1,13 @@
-/** Query-string readers for the v2 routes: absent stays `undefined`, a bad number is ignored. */
+/** Query-string readers for the v2 routes: absent or empty stays `undefined`. */
 
+/**
+ * A whole number, read from the complete value: anything else (`1e5`, `2.5`, `abc`) is `NaN`, which
+ * the core builders refuse with 400, so it is never served as a different number.
+ */
 export function intParam(params: URLSearchParams, name: string) {
   const raw = params.get(name);
   if (raw === null || raw.trim() === '') return undefined;
-  const n = Number.parseInt(raw, 10);
-  return Number.isNaN(n) ? undefined : n;
+  return /^-?\d+$/.test(raw.trim()) ? Number(raw) : Number.NaN;
 }
 
 /** `true` only for the exact string "true"; absent is `undefined`. */

@@ -53,6 +53,8 @@ export async function buildSpacesListV2(
   if (!include.ok) return badInclude(include.unknown, include.allowed);
   const limits = badLimits({
     page: query.page,
+    pageSize: query.pageSize,
+    web3SpaceIds: query.web3SpaceIds,
     lists: { web3SpaceIds: query.web3SpaceIds, slugs: query.slugs },
   });
   if (limits) return limits;

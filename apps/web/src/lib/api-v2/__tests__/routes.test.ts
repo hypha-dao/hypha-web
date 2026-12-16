@@ -6,6 +6,7 @@ import {
   TEST_PERSON,
   createTestIssuer,
 } from '../../__tests__/test-issuer';
+import { badLimits } from '../../../../../../packages/core/src/api-v2/server/request';
 
 /**
  * Route contract for every `/api/v2` read (#3009): each route file, as Next loads it, goes through
@@ -278,6 +279,35 @@ describe.each(ROUTES)('$name', (route) => {
     expect(r.status).toBe(400);
     expect(await r.json()).toMatchObject({ code: 'invalid_include' });
     expectHeaders(r);
+  });
+});
+
+describe('query values as they arrive in the URL', () => {
+  const documents = ROUTES.find((r) => r.builder === 'buildDocumentsListV2')!;
+  const spaces = ROUTES.find((r) => r.builder === 'buildSpacesListV2')!;
+
+  it.each([
+    [documents, '/spaces/alpha/documents?page=1e5', 400],
+    [documents, '/spaces/alpha/documents?page=1e20', 400],
+    [documents, '/spaces/alpha/documents?pageSize=5x', 400],
+    [documents, '/spaces/alpha/documents?page=2.5', 400],
+    [documents, '/spaces/alpha/documents?page=2&pageSize=5', 200],
+    [spaces, '/spaces?web3SpaceIds=7,2147483648', 400],
+    [spaces, '/spaces?web3SpaceIds=7,2147483647', 200],
+  ])('$1 answers %3$i', async (route, path, status) => {
+    const reached = vi.fn();
+    builders[route.builder].mockImplementation(async (query) => {
+      const refused = badLimits(query);
+      if (refused) return refused;
+      reached();
+      return { ok: true, body: {} };
+    });
+    const call = await load({ ...route, path });
+    const r = await call(await issuer.sign(API));
+    expect(r.status).toBe(status);
+    expect(reached).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+    if (status === 400)
+      expect(await r.json()).toMatchObject({ code: 'invalid_input' });
   });
 });
 

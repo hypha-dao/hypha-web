@@ -208,8 +208,10 @@ export function createApiV2(deps: ApiV2Deps) {
     handler: (ctx: ApiV2Context, params: P) => Promise<ApiV2Result>,
   ) {
     return withV2Headers(
-      async (request: Request, context?: RouteContext<P>) =>
-        serve(request, ((await context?.params) ?? {}) as P, handler),
+      // The context is required: Next's build rejects a route export whose second argument
+      // can be undefined.
+      async (request: Request, context: RouteContext<P>) =>
+        serve(request, ((await context.params) ?? {}) as P, handler),
       unhandled,
     );
   }
