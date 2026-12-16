@@ -48,6 +48,7 @@ const section = (extra: Partial<Section>): Section => ({
 const harness = vi.hoisted(() => ({
   canMutate: true,
   panelAvailable: false,
+  panelSection: null as unknown,
   openSection: vi.fn(),
   push: vi.fn(),
   sections: [] as unknown[],
@@ -117,7 +118,7 @@ vi.mock('../../../spaces/hooks/use-can-mutate-in-space.web3.rpc', () => ({
 vi.mock('../../../common/human-chat-panel-context', () => ({
   useHumanChatPanel: () => ({
     panelAvailable: harness.panelAvailable,
-    spaceContextSection: null,
+    spaceContextSection: harness.panelSection,
     openSpaceContextSection: harness.openSection,
     closeSpaceContextSection: vi.fn(),
   }),
@@ -218,7 +219,9 @@ afterEach(() => {
   cleanup();
   harness.canMutate = true;
   harness.panelAvailable = false;
+  harness.panelSection = null;
   harness.openSection.mockReset();
+  window.history.replaceState(null, '', '/');
   harness.push.mockReset();
   harness.sections = [];
   harness.sectionError = undefined;
@@ -525,6 +528,38 @@ describe('Compass section in the right panel (white label)', () => {
       proposeHref: wlPropose,
     });
     expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('a section open beside the cards moves into the panel when the visitor signs in', () => {
+    harness.sections = [section({})];
+    harness.openSection.mockImplementation((value: unknown) => {
+      harness.panelSection = value;
+    });
+    const page = () => (
+      <ActionCapabilitiesProvider value={HOST_CHAT}>
+        <SpaceContextSection
+          spaceSlug="sandbox"
+          readOnly
+          proposeHref={wlPropose}
+        />
+      </ActionCapabilitiesProvider>
+    );
+    const { rerender } = render(page());
+    fireEvent.click(screen.getByText('card.openDiscussion'));
+    expect(screen.getByRole('complementary')).toBeTruthy();
+    expect(window.location.search).toBe('?section=vision');
+
+    harness.panelAvailable = true;
+    rerender(page());
+    expect(harness.openSection).toHaveBeenCalledTimes(1);
+    expect(harness.openSection).toHaveBeenCalledWith({
+      spaceSlug: 'sandbox',
+      sectionKey: 'vision',
+      readOnly: true,
+      proposeHref: wlPropose,
+    });
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(window.location.search).toBe('?section=vision');
   });
 
   it('without `compass`: the discussion, and no edit or propose control', () => {

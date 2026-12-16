@@ -152,6 +152,27 @@ export function SpaceContextSection({
   }, [overview, sectionParam, sections, showSection]);
 
   const shownSectionRef = useRef(openSection);
+  // The right panel can appear while a section is open beside the cards
+  // (signing in on a white-label host): the section moves into it. Declared
+  // before the effect below, which would otherwise read the move as a close.
+  useEffect(() => {
+    if (!panelAvailable || !inlineSection) return;
+    openSpaceContextSection({
+      spaceSlug,
+      sectionKey: inlineSection,
+      readOnly,
+      proposeHref: proposeHrefFor,
+    });
+    setInlineSection(null);
+    shownSectionRef.current = null;
+  }, [
+    inlineSection,
+    openSpaceContextSection,
+    panelAvailable,
+    proposeHrefFor,
+    readOnly,
+    spaceSlug,
+  ]);
   useEffect(() => {
     if (shownSectionRef.current && !openSection) writeSectionParam(null);
     shownSectionRef.current = openSection;
