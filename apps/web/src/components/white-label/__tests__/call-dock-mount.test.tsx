@@ -51,7 +51,8 @@ vi.mock('@web/hooks/use-members', () => ({
 }));
 // The main app's call-started sender (a Server Action behind it).
 const mainAppSend = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock('@hypha-platform/notifications/client', () => ({
+vi.mock('@hypha-platform/notifications/client', async (importOriginal) => ({
+  ...((await importOriginal()) as object),
   useSendNotifications: () => ({ notifyCallStarted: mainAppSend }),
 }));
 
