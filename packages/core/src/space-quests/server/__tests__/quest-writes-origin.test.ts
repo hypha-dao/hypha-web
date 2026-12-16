@@ -24,11 +24,28 @@ const linkQuestRoomIfNone = vi.hoisted(() =>
     roomId,
   })),
 );
+const linkDocumentChatRoomIfNone = vi.hoisted(() =>
+  vi.fn(async ({ roomId }: { roomId: string }) => ({
+    linked: true,
+    roomId,
+  })),
+);
 vi.mock('../link-quest-room', () => ({
   linkQuestRoomIfNone,
-  linkDocumentChatRoomIfNone: vi.fn(),
+  linkDocumentChatRoomIfNone,
   replaceExpiredQuestRoomClaim: vi.fn(),
 }));
+vi.mock('../../markdown', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../markdown')>();
+  return {
+    ...actual,
+    parseQuestProposalFromDescription: vi.fn(() => ({
+      name: 'Garden',
+      questSlug: 'garden',
+    })),
+    embeddedQuestProposalMatchesQuest: vi.fn(() => true),
+  };
+});
 vi.mock('../../../space/server/queries', () => ({
   findSpaceBySlug: vi.fn(async () => ({ id: 3, slug: 'alpha' })),
 }));
@@ -36,6 +53,7 @@ vi.mock('../../../space/server/get-space-members-roster', () => ({
   computeSpaceMemberEntries: vi.fn(async () => ({ found: true, entries: [] })),
 }));
 import {
+  documents,
   spaceQuests,
   spaceQuestUpdates,
 } from '@hypha-platform/storage-postgres';
@@ -68,14 +86,34 @@ function fromDraft() {
   return { draftId: 12, expectedUpdatedAt: DRAFT_AT };
 }
 
-/** Records every insert by table; selects return no rows. */
-function captureDb() {
+/** Records every insert by table; selects return no rows unless configured. */
+function captureDb({
+  spaceQuestRows = [],
+  documentRows = [],
+  updateReturning,
+}: {
+  spaceQuestRows?: Record<string, unknown>[];
+  documentRows?: Record<string, unknown>[];
+  updateReturning?: Record<string, unknown>[] | null;
+} = {}) {
   const inserts: { table: unknown; values: Record<string, unknown> }[] = [];
   const ops: string[] = [];
   const db = {
     transaction: async (fn: (tx: never) => Promise<unknown>) => fn(db as never),
     select: () => ({
-      from: () => ({ where: () => Promise.resolve([]) }),
+      from: (table: unknown) => ({
+        where: () => {
+          const rows =
+            table === documents
+              ? documentRows
+              : table === spaceQuests
+              ? spaceQuestRows
+              : [];
+          return Object.assign(Promise.resolve(rows), {
+            limit: async () => rows.slice(0, 1),
+          });
+        },
+      }),
     }),
     insert: (table: unknown) => ({
       values: (values: Record<string, unknown> | Record<string, unknown>[]) => {
@@ -93,7 +131,12 @@ function captureDb() {
       },
     }),
     update: () => ({
-      set: () => ({ where: () => Promise.resolve() }),
+      set: () => ({
+        where: () => ({
+          returning: async () =>
+            updateReturning === null ? [] : updateReturning ?? [{ id: 4 }],
+        }),
+      }),
     }),
   };
   const rowsOf = (table: unknown) =>
@@ -228,7 +271,11 @@ describe('createSpaceQuest carries the draft discussion room', () => {
     expect(rowsOf(spaceQuests)[0]).toMatchObject({
       chatRoomId: '!draft:example.org',
       status: 'proposed',
+      sourceDraftId: 12,
     });
+    expect(
+      (rowsOf(spaceQuests)[0]?.sourceDraftUpdatedAt as Date).toISOString(),
+    ).toBe(DRAFT_AT);
     expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
   });
 
@@ -402,6 +449,17 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
     proposalDocumentId: 44,
     spaceId: 3,
     chatRoomId: null,
+    sourceDraftId: 12,
+    sourceDraftUpdatedAt: DRAFT_AT,
+  };
+  const votingDocument = {
+    id: 44,
+    spaceId: 3,
+    label: 'Quest',
+    creatorId: 7,
+    description: 'quest',
+    status: 'onVoting',
+    chatRoomId: null,
   };
 
   beforeEach(() => {
@@ -412,7 +470,7 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
   });
 
   it('consumes the draft when the actor can see it and the version still matches', async () => {
-    const { db } = captureDb();
+    const { db } = captureDb({ documentRows: [votingDocument] });
     const patch = schemaPatchSpaceQuest.parse({
       proposalDocumentId: 44,
       ...fromDraft(),
@@ -426,7 +484,7 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
     expect(result).toMatchObject({ ok: true, draftConsumed: true });
     expect(getSpaceQuestDraft).toHaveBeenCalledWith(
       { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 7 },
-      { db },
+      { db, forUpdate: true },
     );
     expect(consumeSpaceQuestDraft).toHaveBeenCalledWith(
       { spaceId: 3, draftId: 12, expectedUpdatedAt: DRAFT_AT },
@@ -436,7 +494,7 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
 
   it('links without consuming when the actor cannot see the draft', async () => {
     vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(null);
-    const { db } = captureDb();
+    const { db } = captureDb({ documentRows: [votingDocument] });
     const patch = schemaPatchSpaceQuest.parse({
       proposalDocumentId: 44,
       ...fromDraft(),
@@ -450,14 +508,54 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
     expect(result).toMatchObject({ ok: true, draftConsumed: false });
     expect(getSpaceQuestDraft).toHaveBeenCalledWith(
       { spaceSlug: 'alpha', draftId: 12, viewerPersonId: 7 },
-      { db },
+      { db, forUpdate: true },
     );
     expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
   });
 
+  it('does not consume a visible draft that did not produce this quest', async () => {
+    const { db } = captureDb({ documentRows: [votingDocument] });
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+      draftId: 99,
+      expectedUpdatedAt: DRAFT_AT,
+    });
+
+    const result = await updateSpaceQuest(
+      { spaceSlug: 'alpha', questSlug: 'garden', patch, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toMatchObject({ ok: true, draftConsumed: false });
+    expect(getSpaceQuestDraft).not.toHaveBeenCalled();
+    expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
+  });
+
+  it('consumes the revision stored at create, not a newer client expectedUpdatedAt', async () => {
+    const { db } = captureDb({ documentRows: [votingDocument] });
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+      draftId: 12,
+      expectedUpdatedAt: '2026-12-12T09:00:00.000Z',
+    });
+
+    const result = await updateSpaceQuest(
+      { spaceSlug: 'alpha', questSlug: 'garden', patch, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toMatchObject({ ok: true, draftConsumed: true });
+    expect(consumeSpaceQuestDraft).toHaveBeenCalledWith(
+      { spaceId: 3, draftId: 12, expectedUpdatedAt: DRAFT_AT },
+      { db },
+    );
+  });
+
   it('keeps a newer draft and still links when consume reports a mismatch', async () => {
-    vi.mocked(consumeSpaceQuestDraft).mockResolvedValueOnce(null);
-    const { db } = captureDb();
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(
+      draftRow({ updatedAt: '2026-12-12T09:00:00.000Z' }) as never,
+    );
+    const { db } = captureDb({ documentRows: [votingDocument] });
     const patch = schemaPatchSpaceQuest.parse({
       proposalDocumentId: 44,
       ...fromDraft(),
@@ -469,18 +567,12 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
     );
 
     expect(result).toMatchObject({ ok: true, draftConsumed: false });
-    expect(consumeSpaceQuestDraft).toHaveBeenCalledWith(
-      { spaceId: 3, draftId: 12, expectedUpdatedAt: DRAFT_AT },
-      { db },
-    );
+    expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
     expect(linkQuestRoomIfNone).not.toHaveBeenCalled();
   });
 
-  it('copies a draft room that landed after create when consume succeeds', async () => {
-    vi.mocked(consumeSpaceQuestDraft).mockResolvedValueOnce({
-      chatRoomId: '!late:example.org',
-    });
-    const { db } = captureDb();
+  it('copies a draft room onto the quest and the proposal when neither has one', async () => {
+    const { db } = captureDb({ documentRows: [votingDocument] });
     const patch = schemaPatchSpaceQuest.parse({
       proposalDocumentId: 44,
       ...fromDraft(),
@@ -496,9 +588,146 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
       {
         questId: 4,
         spaceId: 3,
-        roomId: '!late:example.org',
+        roomId: '!draft:example.org',
       },
       { db },
     );
+    expect(linkDocumentChatRoomIfNone).toHaveBeenCalledWith(
+      { documentId: 44, roomId: '!draft:example.org' },
+      { db },
+    );
+  });
+
+  it('does not replace an existing proposal room on retry', async () => {
+    const { db } = captureDb({
+      documentRows: [
+        { ...votingDocument, chatRoomId: '!proposal:example.org' },
+      ],
+    });
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+      ...fromDraft(),
+    });
+
+    const result = await updateSpaceQuest(
+      { spaceSlug: 'alpha', questSlug: 'garden', patch, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toMatchObject({ ok: true, draftConsumed: true });
+    expect(linkQuestRoomIfNone).toHaveBeenCalledWith(
+      {
+        questId: 4,
+        spaceId: 3,
+        roomId: '!proposal:example.org',
+      },
+      { db },
+    );
+    expect(linkDocumentChatRoomIfNone).not.toHaveBeenCalled();
+  });
+
+  it('keeps the draft when attaching its room fails', async () => {
+    linkQuestRoomIfNone.mockRejectedValueOnce(new Error('room write failed'));
+    const { db } = captureDb({ documentRows: [votingDocument] });
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+      ...fromDraft(),
+    });
+
+    const result = await updateSpaceQuest(
+      { spaceSlug: 'alpha', questSlug: 'garden', patch, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toMatchObject({ ok: true, draftConsumed: false });
+    expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
+  });
+
+  it('returns the existing proposed quest for the same draft version instead of inserting', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(draftRow() as never);
+    vi.mocked(getSpaceQuestBySlug).mockResolvedValue({
+      ...proposedLinked,
+      proposalDocumentId: null,
+    } as never);
+    const { db, ops, rowsOf } = captureDb({
+      spaceQuestRows: [
+        {
+          id: 4,
+          slug: 'garden',
+          status: 'proposed',
+          sourceDraftId: 12,
+          sourceDraftUpdatedAt: new Date(DRAFT_AT),
+        },
+      ],
+    });
+    const input = schemaCreateSpaceQuest.parse({
+      name: 'Garden',
+      leadPersonId: 7,
+      ...fromDraft(),
+    });
+
+    const result = await createSpaceQuest(
+      { spaceSlug: 'alpha', input, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(ops).not.toContain('insert-quest');
+    expect(rowsOf(spaceQuests)).toEqual([]);
+    expect(getSpaceQuestBySlug).toHaveBeenCalledWith(
+      { spaceSlug: 'alpha', questSlug: 'garden' },
+      { db },
+    );
+  });
+
+  it('treats a 0-row link UPDATE as a retry when this document is already linked', async () => {
+    const unlinked = { ...proposedLinked, proposalDocumentId: null };
+    vi.mocked(getSpaceQuestBySlug)
+      .mockResolvedValueOnce(unlinked as never)
+      .mockResolvedValue(proposedLinked as never);
+    const { db } = captureDb({
+      documentRows: [votingDocument],
+      updateReturning: null,
+    });
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+      ...fromDraft(),
+    });
+
+    const result = await updateSpaceQuest(
+      { spaceSlug: 'alpha', questSlug: 'garden', patch, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toMatchObject({ ok: true, draftConsumed: true });
+    expect(consumeSpaceQuestDraft).toHaveBeenCalled();
+  });
+
+  it('rejects a 0-row link UPDATE when another document won the race', async () => {
+    const unlinked = { ...proposedLinked, proposalDocumentId: null };
+    vi.mocked(getSpaceQuestBySlug)
+      .mockResolvedValueOnce(unlinked as never)
+      .mockResolvedValueOnce({
+        ...proposedLinked,
+        proposalDocumentId: 99,
+      } as never);
+    const { db } = captureDb({
+      documentRows: [votingDocument],
+      updateReturning: null,
+    });
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+      ...fromDraft(),
+    });
+
+    const result = await updateSpaceQuest(
+      { spaceSlug: 'alpha', questSlug: 'garden', patch, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toEqual({ ok: false, error: 'invalid_input' });
+    expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
+    expect(linkQuestRoomIfNone).not.toHaveBeenCalled();
+    expect(linkDocumentChatRoomIfNone).not.toHaveBeenCalled();
   });
 });

@@ -192,6 +192,10 @@ export type QuestRecord = {
   /** The path that created the quest. Set by the server, never editable. */
   origin: OriginView;
   proposalDocumentId: number | null;
+  /** Draft this proposed quest was created from. Null when created without a draft. */
+  sourceDraftId?: number | null;
+  /** ISO `updatedAt` of that draft at create. Consume only this revision. */
+  sourceDraftUpdatedAt?: string | null;
   proposalSlug: string | null;
   proposalWeb3Id: number | null;
   proposalStatus: 'accepted' | 'rejected' | 'onVoting' | null;

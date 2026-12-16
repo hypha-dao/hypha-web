@@ -294,8 +294,14 @@ describe('deleteSpaceQuestDraft visibility', () => {
 describe('consumeSpaceQuestDraft', () => {
   const MATCHING_AT = '2026-12-12T08:00:00.000Z';
 
-  function consumeDb(row: { chatRoomId: string | null; updatedAt: Date }[]) {
-    const returning = vi.fn(async () => (row.length > 0 ? [{ id: 99 }] : []));
+  function consumeDb(
+    row: { chatRoomId: string | null; updatedAt: Date }[],
+    deleted?: { chatRoomId: string | null }[],
+  ) {
+    const returning = vi.fn(
+      async () =>
+        deleted ?? (row[0] ? [{ chatRoomId: row[0].chatRoomId }] : []),
+    );
     const where = vi.fn(() => ({ returning }));
     const db = {
       select: () => ({
@@ -309,7 +315,7 @@ describe('consumeSpaceQuestDraft', () => {
         where,
       })),
     } as DbConfig['db'];
-    return { db, where };
+    return { db, where, returning };
   }
 
   it('deletes the row when the version still matches', async () => {
@@ -327,6 +333,25 @@ describe('consumeSpaceQuestDraft', () => {
       ),
     ).resolves.toEqual({ chatRoomId: '!draft:example.org' });
     expect(where).toHaveBeenCalled();
+  });
+
+  it('returns the room stored on the deleted row, not the earlier SELECT', async () => {
+    const { db } = consumeDb(
+      [
+        {
+          chatRoomId: null,
+          updatedAt: new Date(MATCHING_AT),
+        },
+      ],
+      [{ chatRoomId: '!late:example.org' }],
+    );
+
+    await expect(
+      consumeSpaceQuestDraft(
+        { spaceId: 3, draftId: 99, expectedUpdatedAt: MATCHING_AT },
+        { db },
+      ),
+    ).resolves.toEqual({ chatRoomId: '!late:example.org' });
   });
 
   it('leaves a newer revision in place', async () => {

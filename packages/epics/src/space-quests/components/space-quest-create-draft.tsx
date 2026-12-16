@@ -407,6 +407,7 @@ export function SpaceQuestCreateDraft({
   const openingDiscussionRef = useRef(false);
   const mountedRef = useRef(true);
   const draftConsumedRef = useRef(false);
+  const editorEpochRef = useRef(0);
   const missingResumeRef = useRef(false);
   const draftConflictRef = useRef(false);
   const draftConflictSnapshotRef = useRef<QuestCreateConflictDraft | null>(
@@ -582,6 +583,7 @@ export function SpaceQuestCreateDraft({
 
   const abandonMissingResumeDraft = useCallback(
     (draftId: number) => {
+      editorEpochRef.current += 1;
       missingResumeRef.current = true;
       if (typeof window !== 'undefined') {
         window.sessionStorage.removeItem(
@@ -738,6 +740,7 @@ export function SpaceQuestCreateDraft({
       }
       const generation = saveGenerationRef.current + 1;
       saveGenerationRef.current = generation;
+      const epochAtStart = editorEpochRef.current;
       saveInFlightRef.current = true;
       showSaving();
       try {
@@ -748,6 +751,10 @@ export function SpaceQuestCreateDraft({
           expectedUpdatedAt: expectedUpdatedAtRef.current,
           getAccessToken: getAccessTokenRef.current,
         });
+        if (editorEpochRef.current !== epochAtStart) {
+          savingVisibleSinceRef.current = null;
+          return null;
+        }
         serverDraftIdRef.current = saved.id;
         expectedUpdatedAtRef.current = saved.updatedAt;
         draftAuthorPersonIdRef.current = saved.authorPersonId;
@@ -775,7 +782,10 @@ export function SpaceQuestCreateDraft({
           error.status === 409 &&
           error.draft
         ) {
-          if (missingResumeRef.current) {
+          if (
+            missingResumeRef.current ||
+            editorEpochRef.current !== epochAtStart
+          ) {
             savingVisibleSinceRef.current = null;
             setDraftSaveState('idle');
             return null;
@@ -913,6 +923,14 @@ export function SpaceQuestCreateDraft({
         };
       }
       let cancelled = false;
+      const localBeforeRestore =
+        typeof window === 'undefined'
+          ? null
+          : readLocalQuestCreateSession(
+              window.sessionStorage,
+              spaceSlug,
+              resumeDraftId,
+            );
       void (async () => {
         try {
           const row = await getQuestDraftRequest({
@@ -933,7 +951,18 @@ export function SpaceQuestCreateDraft({
             },
             questCreateSessionKey(spaceSlug, resumeDraftId),
           );
-          if (restored) applyCreateSession(restored);
+          if (restored) {
+            if (localBeforeRestore?.draftId === resumeDraftId) {
+              applyCreateSession({
+                ...restored,
+                checkpoint:
+                  localBeforeRestore.checkpoint ?? restored.checkpoint,
+                pending: localBeforeRestore.pending ?? restored.pending,
+              });
+            } else {
+              applyCreateSession(restored);
+            }
+          }
           expectedUpdatedAtRef.current = row.updatedAt;
           draftAuthorPersonIdRef.current = row.authorPersonId;
           draftHydratingRef.current = false;

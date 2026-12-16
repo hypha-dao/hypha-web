@@ -389,16 +389,22 @@ export async function consumeSpaceQuestDraft(
     .limit(1);
   if (!current) return null;
   if (current.updatedAt.toISOString() !== expectedUpdatedAt) return null;
-  const deleted = await db
-    .delete(spaceQuestDrafts)
-    .where(
-      and(
-        eq(spaceQuestDrafts.id, draftId),
-        eq(spaceQuestDrafts.spaceId, spaceId),
-        eq(spaceQuestDrafts.updatedAt, current.updatedAt),
-      ),
-    )
-    .returning();
+  // DatabaseInstance is a driver union; Drizzle drops `.returning(fields)`.
+  const deleted = await (
+    db
+      .delete(spaceQuestDrafts)
+      .where(
+        and(
+          eq(spaceQuestDrafts.id, draftId),
+          eq(spaceQuestDrafts.spaceId, spaceId),
+          eq(spaceQuestDrafts.updatedAt, current.updatedAt),
+        ),
+      ) as unknown as {
+      returning(fields: {
+        chatRoomId: typeof spaceQuestDrafts.chatRoomId;
+      }): Promise<Array<{ chatRoomId: string | null }>>;
+    }
+  ).returning({ chatRoomId: spaceQuestDrafts.chatRoomId });
   if (!deleted[0]) return null;
-  return { chatRoomId: storedQuestChatRoomId(current.chatRoomId) };
+  return { chatRoomId: storedQuestChatRoomId(deleted[0].chatRoomId) };
 }

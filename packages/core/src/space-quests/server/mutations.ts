@@ -136,42 +136,122 @@ async function consumeSourceDraftIfUnchanged(
     spaceSlug,
     actorPersonId,
     draftId,
-    expectedUpdatedAt,
+    sourceDraftId,
+    sourceDraftUpdatedAt,
     questId,
     questChatRoomId,
+    documentId,
     documentChatRoomId,
   }: {
     spaceId: number;
     spaceSlug: string;
     actorPersonId: number | null;
     draftId?: number;
-    expectedUpdatedAt?: string;
+    sourceDraftId?: number | null;
+    sourceDraftUpdatedAt?: string | null;
     questId: number;
     questChatRoomId: string | null;
+    documentId?: number | null;
     documentChatRoomId: string | null;
   },
   { db }: DbConfig,
 ): Promise<boolean> {
-  if (!draftId || !expectedUpdatedAt || actorPersonId == null) return false;
-  const visible = await getSpaceQuestDraft(
-    { spaceSlug, draftId, viewerPersonId: actorPersonId },
-    { db },
-  );
-  if (!visible) return false;
-  const consumed = await consumeSpaceQuestDraft(
-    { spaceId, draftId, expectedUpdatedAt },
-    { db },
-  );
-  if (!consumed) return false;
-  const draftRoom = storedQuestChatRoomId(consumed.chatRoomId);
   if (
-    draftRoom &&
-    !storedQuestChatRoomId(questChatRoomId) &&
-    !storedQuestChatRoomId(documentChatRoomId)
+    actorPersonId == null ||
+    draftId == null ||
+    sourceDraftId == null ||
+    draftId !== sourceDraftId ||
+    !sourceDraftUpdatedAt
   ) {
-    await linkQuestRoomIfNone({ questId, spaceId, roomId: draftRoom }, { db });
+    return false;
   }
-  return true;
+  try {
+    return await db.transaction(async (tx) => {
+      const txDb = tx as DbConfig['db'];
+      const visible = await getSpaceQuestDraft(
+        { spaceSlug, draftId, viewerPersonId: actorPersonId },
+        { db: txDb, forUpdate: true },
+      );
+      if (!visible) return false;
+      if (visible.updatedAt !== sourceDraftUpdatedAt) return false;
+      const draftRoom = storedQuestChatRoomId(visible.chatRoomId);
+      const questRoom = storedQuestChatRoomId(questChatRoomId);
+      const documentRoom = storedQuestChatRoomId(documentChatRoomId);
+      if (draftRoom && !questRoom && !documentRoom) {
+        await linkQuestRoomIfNone(
+          { questId, spaceId, roomId: draftRoom },
+          { db: txDb },
+        );
+        if (documentId != null) {
+          await linkDocumentChatRoomIfNone(
+            { documentId, roomId: draftRoom },
+            { db: txDb },
+          );
+        }
+      }
+      const consumed = await consumeSpaceQuestDraft(
+        {
+          spaceId,
+          draftId,
+          expectedUpdatedAt: sourceDraftUpdatedAt,
+        },
+        { db: txDb },
+      );
+      if (!consumed) throw new Error('quest-consume-aborted');
+      return true;
+    });
+  } catch {
+    return false;
+  }
+}
+
+async function syncProposalRoomsAndConsumeDraft(
+  {
+    current,
+    spaceSlug,
+    actorPersonId,
+    patch,
+    documentId,
+    documentChatRoomId,
+  }: {
+    current: QuestRecord;
+    spaceSlug: string;
+    actorPersonId: number | null;
+    patch: z.infer<typeof schemaPatchSpaceQuest>;
+    documentId: number | null;
+    documentChatRoomId: string | null;
+  },
+  { db }: DbConfig,
+): Promise<boolean> {
+  const questRoom = storedQuestChatRoomId(current.chatRoomId);
+  const documentRoom = storedQuestChatRoomId(documentChatRoomId);
+  if (questRoom && !documentRoom && documentId != null) {
+    await linkDocumentChatRoomIfNone({ documentId, roomId: questRoom }, { db });
+  } else if (documentRoom && !questRoom) {
+    await linkQuestRoomIfNone(
+      {
+        questId: current.id,
+        spaceId: current.spaceId,
+        roomId: documentRoom,
+      },
+      { db },
+    );
+  }
+  return consumeSourceDraftIfUnchanged(
+    {
+      spaceId: current.spaceId,
+      spaceSlug,
+      actorPersonId,
+      draftId: patch.draftId,
+      sourceDraftId: current.sourceDraftId ?? null,
+      sourceDraftUpdatedAt: current.sourceDraftUpdatedAt ?? null,
+      questId: current.id,
+      questChatRoomId: questRoom ?? documentRoom,
+      documentId,
+      documentChatRoomId: documentRoom ?? questRoom,
+    },
+    { db },
+  );
 }
 
 async function resolveUniqueQuestSlug(
@@ -495,6 +575,8 @@ export async function createSpaceQuest(
   await db
     .transaction(async (tx) => {
       let inheritedRoomId: string | null = null;
+      let sourceDraftId: number | null = null;
+      let sourceDraftUpdatedAt: Date | null = null;
       if (input.draftId) {
         const draft = await getSpaceQuestDraft(
           {
@@ -513,6 +595,30 @@ export async function createSpaceQuest(
           throw new Error('quest-create-aborted');
         }
         inheritedRoomId = storedQuestChatRoomId(draft.chatRoomId);
+        sourceDraftId = draft.id;
+        sourceDraftUpdatedAt = new Date(draft.updatedAt);
+        const existingForDraft = await tx
+          .select({
+            id: spaceQuests.id,
+            slug: spaceQuests.slug,
+            sourceDraftUpdatedAt: spaceQuests.sourceDraftUpdatedAt,
+          })
+          .from(spaceQuests)
+          .where(
+            and(
+              eq(spaceQuests.spaceId, space.id),
+              eq(spaceQuests.sourceDraftId, draft.id),
+              eq(spaceQuests.status, 'proposed'),
+            ),
+          );
+        const existing = existingForDraft.find(
+          (row) => row.sourceDraftUpdatedAt?.toISOString() === draft.updatedAt,
+        );
+        if (existing) {
+          createdSlug = existing.slug;
+          createdId = existing.id;
+          return;
+        }
       }
       const [created] = await tx
         .insert(spaceQuests)
@@ -536,6 +642,8 @@ export async function createSpaceQuest(
           leadName,
           creatorPersonId: actor?.id ?? null,
           proposalDocumentId: null,
+          sourceDraftId,
+          sourceDraftUpdatedAt,
           chatRoomId: inheritedRoomId,
           healthState: NEW_QUEST_HEALTH_RECORD.healthState,
           healthMarker: NEW_QUEST_HEALTH_RECORD.healthMarker,
@@ -773,16 +881,22 @@ export async function updateSpaceQuest(
       if (current.proposalDocumentId !== patch.proposalDocumentId) {
         return { ok: false, error: 'invalid_input' };
       }
-      const draftConsumed = await consumeSourceDraftIfUnchanged(
+      const [linkedDoc] = await db
+        .select({
+          id: documents.id,
+          chatRoomId: documents.chatRoomId,
+        })
+        .from(documents)
+        .where(eq(documents.id, current.proposalDocumentId))
+        .limit(1);
+      const draftConsumed = await syncProposalRoomsAndConsumeDraft(
         {
-          spaceId: current.spaceId,
+          current,
           spaceSlug,
           actorPersonId: actor.id ?? null,
-          draftId: patch.draftId,
-          expectedUpdatedAt: patch.expectedUpdatedAt,
-          questId: current.id,
-          questChatRoomId: current.chatRoomId,
-          documentChatRoomId: null,
+          patch,
+          documentId: linkedDoc?.id ?? current.proposalDocumentId,
+          documentChatRoomId: linkedDoc?.chatRoomId ?? null,
         },
         { db },
       );
@@ -832,44 +946,44 @@ export async function updateSpaceQuest(
     ) {
       return { ok: false, error: 'invalid_input' };
     }
-    await db
-      .update(spaceQuests)
-      .set({
-        proposalDocumentId: patch.proposalDocumentId,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(spaceQuests.id, current.id),
-          isNull(spaceQuests.proposalDocumentId),
-        ),
-      );
-    const questRoom = storedQuestChatRoomId(current.chatRoomId);
-    const documentRoom = storedQuestChatRoomId(doc.chatRoomId);
-    if (questRoom && !documentRoom) {
-      await linkDocumentChatRoomIfNone(
-        { documentId: doc.id, roomId: questRoom },
+    // DatabaseInstance is a driver union; Drizzle drops `.returning(fields)`.
+    const [linkedRow] = await (
+      db
+        .update(spaceQuests)
+        .set({
+          proposalDocumentId: patch.proposalDocumentId,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(spaceQuests.id, current.id),
+            isNull(spaceQuests.proposalDocumentId),
+          ),
+        ) as unknown as {
+        returning(fields: {
+          id: typeof spaceQuests.id;
+        }): Promise<Array<{ id: number }>>;
+      }
+    ).returning({ id: spaceQuests.id });
+    let linkedQuest = current;
+    if (!linkedRow) {
+      const reloaded = await getSpaceQuestBySlug(
+        { spaceSlug, questSlug },
         { db },
       );
-    } else if (documentRoom && !questRoom) {
-      await linkQuestRoomIfNone(
-        {
-          questId: current.id,
-          spaceId: current.spaceId,
-          roomId: documentRoom,
-        },
-        { db },
-      );
+      if (!reloaded) return { ok: false, error: 'not_found' };
+      if (reloaded.proposalDocumentId !== patch.proposalDocumentId) {
+        return { ok: false, error: 'invalid_input' };
+      }
+      linkedQuest = reloaded;
     }
-    const draftConsumed = await consumeSourceDraftIfUnchanged(
+    const draftConsumed = await syncProposalRoomsAndConsumeDraft(
       {
-        spaceId: current.spaceId,
+        current: linkedQuest,
         spaceSlug,
         actorPersonId: actor.id ?? null,
-        draftId: patch.draftId,
-        expectedUpdatedAt: patch.expectedUpdatedAt,
-        questId: current.id,
-        questChatRoomId: current.chatRoomId,
+        patch,
+        documentId: doc.id,
         documentChatRoomId: doc.chatRoomId,
       },
       { db },

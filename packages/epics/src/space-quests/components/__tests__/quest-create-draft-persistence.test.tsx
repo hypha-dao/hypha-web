@@ -598,6 +598,154 @@ describe('quest create draft persistence', () => {
     );
   });
 
+  it('does not reattach a missing draft when an in-flight save finishes after abandon', async () => {
+    seedSession(97);
+    window.sessionStorage.setItem(
+      questCreateSessionKey(SPACE, 97),
+      window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '',
+    );
+    window.history.replaceState(null, '', '/quests/new?draft=97');
+    let finishSave:
+      | ((row: {
+          id: number;
+          name: string;
+          updatedAt: string;
+          authorPersonId: number;
+          payload: Record<string, unknown>;
+        }) => void)
+      | undefined;
+    harness.getQuestDraftRequest.mockResolvedValue({
+      id: 97,
+      name: 'Quest test',
+      updatedAt: '2026-11-09T20:02:00.000Z',
+      authorPersonId: 7,
+      authorName: 'Vlad Hramtsov',
+      chatRoomId: null,
+      payload: {
+        draft: emptyDraft({
+          name: 'Quest test',
+          goal: 'Verify that the quest flow works end-to-end.',
+        }),
+        messages: [],
+        step: 4,
+        pending: null,
+      },
+    });
+    harness.saveQuestDraftRequest.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+
+    const view = render(
+      <SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={97} />,
+    );
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+
+    fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
+    await waitFor(() => {
+      expect(harness.saveQuestDraftRequest).toHaveBeenCalled();
+    });
+
+    harness.getQuestDraftRequest.mockRejectedValue(
+      new SpaceQuestRequestError('Quest draft not found.', 404, 'not_found'),
+    );
+    view.rerender(
+      <SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={98} />,
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'New quest' })).toBeTruthy();
+    });
+
+    await act(async () => {
+      finishSave?.({
+        id: 97,
+        name: 'Quest test',
+        updatedAt: '2026-11-09T20:03:00.000Z',
+        authorPersonId: 7,
+        payload: {},
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(window.location.search).not.toContain('draft=97');
+    expect(window.location.search).not.toContain('draft=98');
+    expect(screen.queryByTestId('quest-draft-reload-theirs')).toBeNull();
+    const shared = window.sessionStorage.getItem(questCreateSessionKey(SPACE));
+    if (shared) {
+      expect(JSON.parse(shared).updatedAt).not.toBe('2026-11-09T20:03:00.000Z');
+    }
+  });
+
+  it('keeps the local proposal checkpoint when restoring a matching server draft', async () => {
+    const scoped = JSON.stringify({
+      draft: emptyDraft({
+        name: 'Late checklist',
+        goal: 'Finish the checklist',
+      }),
+      messages: [],
+      step: 1,
+      pending: null,
+      checkpoint: {
+        questSlug: 'late-checklist',
+        agreementId: 44,
+        agreementSlug: null,
+        proposalTitle: 'Late checklist',
+      },
+      draftId: 9,
+      updatedAt: '2026-11-09T21:00:00.000Z',
+      authorPersonId: 7,
+    });
+    window.sessionStorage.setItem(questCreateSessionKey(SPACE, 9), scoped);
+    window.sessionStorage.setItem(questCreateSessionKey(SPACE), scoped);
+    harness.getQuestDraftRequest.mockResolvedValue({
+      id: 9,
+      name: 'Late checklist',
+      updatedAt: '2026-11-09T21:00:00.000Z',
+      authorPersonId: 7,
+      authorName: 'Vlad Hramtsov',
+      chatRoomId: null,
+      payload: {
+        draft: emptyDraft({
+          name: 'Late checklist',
+          goal: 'Finish the checklist',
+        }),
+        messages: [],
+        step: 1,
+        pending: null,
+      },
+    });
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={9} />);
+
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Late checklist');
+    await waitFor(() => {
+      expect(
+        (screen.getByTestId('create-quest-button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('create-quest-button'));
+    fireEvent.click(
+      await screen.findByTestId('confirm-create-proposal-button'),
+    );
+
+    await waitFor(() => {
+      expect(harness.patchSpaceQuestRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          questSlug: 'late-checklist',
+          patch: expect.objectContaining({ proposalDocumentId: 44 }),
+        }),
+      );
+    });
+    expect(harness.createSpaceQuestRequest).not.toHaveBeenCalled();
+  });
+
   it('opens discussion as a new draft after a missing ?draft= id', async () => {
     seedSession(98);
     harness.getQuestDraftRequest.mockRejectedValue(
