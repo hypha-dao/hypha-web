@@ -18,6 +18,7 @@ import type { SpaceContextSectionRecord } from '../types';
 import { listSpaceContextSections } from './queries';
 import { mapSectionRow } from './map-row';
 import { firstMarkdownParagraph, normalizeSectionTitle } from '../markdown';
+import { isPersistedWeb3ProposalId } from '../../governance/web3-proposal-id';
 
 async function requireSpaceId(spaceSlug: string, db: DbConfig['db']) {
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
@@ -111,8 +112,15 @@ export async function saveSpaceContextSectionDraft(
 
   await listSpaceContextSections({ spaceSlug }, { db });
 
-  const existing = await findSectionRow(space.id, sectionKey, db);
+  let existing = await findSectionRow(space.id, sectionKey, db);
   if (!existing) return { ok: false, error: 'not_found' };
+  if (existing.status === 'proposed' && existing.proposalDocumentId == null) {
+    await restoreOrphanProposedSpaceContextSections(
+      { spaceId: space.id },
+      { db },
+    );
+    existing = (await findSectionRow(space.id, sectionKey, db)) ?? existing;
+  }
   if (existing.status === 'proposed') return { ok: false, error: 'on_voting' };
   if (existing.removedAt != null && existing.pendingChange !== 'add') {
     return { ok: false, error: 'removed' };
@@ -440,11 +448,18 @@ export async function markSpaceContextSectionsProposed(
   if (!space) return [];
 
   const [document] = await db
-    .select({ id: documents.id, spaceId: documents.spaceId })
+    .select({
+      id: documents.id,
+      spaceId: documents.spaceId,
+      web3ProposalId: documents.web3ProposalId,
+    })
     .from(documents)
     .where(eq(documents.id, documentId))
     .limit(1);
   if (!document || document.spaceId !== space.id) return [];
+  // Compass On voting is the same list as Agreements: a documents row
+  // without web3ProposalId never appears there, so do not flip the card.
+  if (!isPersistedWeb3ProposalId(document.web3ProposalId)) return [];
 
   const candidates = await db
     .select()
@@ -596,7 +611,14 @@ export async function revertSpaceContextSectionsByDocumentId(
         else ${spaceContextSections.markdown}
       end`,
       status: sql`case
-        when ${spaceContextSections.ratifiedDocumentId} is not null then 'ratified'
+        when ${spaceContextSections.ratifiedDocumentId} is not null
+          and ${spaceContextSections.ratifiedMarkdown} is not null
+          then 'ratified'
+        when ${spaceContextSections.ratifiedDocumentId} is not null
+          and coalesce(${
+            spaceContextSections.markdown
+          }, '') ~ ${'^\\s*$'} then 'not_started'
+        when ${spaceContextSections.ratifiedDocumentId} is not null then 'draft'
         else 'rejected'
       end`,
       proposalDocumentId: sql`case
@@ -606,6 +628,63 @@ export async function revertSpaceContextSectionsByDocumentId(
       updatedAt: new Date(),
     })
     .where(eq(spaceContextSections.proposalDocumentId, documentId))
+    .returning();
+  return result.length;
+}
+
+/** Restore the pre-proposal card after Withdraw. Not rejected: Agreements omit withdrawn rows. */
+function withdrawnProposalRestoreSet() {
+  return {
+    status: sql`case
+      when ${spaceContextSections.ratifiedDocumentId} is not null
+        and ${spaceContextSections.ratifiedMarkdown} is not null
+        then 'ratified'
+      when coalesce(${
+        spaceContextSections.markdown
+      }, '') ~ ${'^\\s*$'} then 'not_started'
+      else 'draft'
+    end`,
+    proposalDocumentId: null,
+    updatedAt: new Date(),
+  };
+}
+
+/**
+ * Must run before the documents row is deleted (`ON DELETE SET NULL`).
+ * Quests delete the proposed quest in the same moment.
+ */
+export async function restoreSpaceContextSectionsAfterWithdrawnProposal(
+  { documentId }: { documentId: number },
+  { db }: DbConfig,
+): Promise<number> {
+  const result = await db
+    .update(spaceContextSections)
+    .set(withdrawnProposalRestoreSet())
+    .where(
+      and(
+        eq(spaceContextSections.proposalDocumentId, documentId),
+        eq(spaceContextSections.status, 'proposed'),
+      ),
+    )
+    .returning();
+  return result.length;
+}
+
+/** Heal cards whose proposal row is already gone (Withdraw after SET NULL). */
+export async function restoreOrphanProposedSpaceContextSections(
+  { spaceId }: { spaceId: number },
+  { db }: DbConfig,
+): Promise<number> {
+  const result = await db
+    .update(spaceContextSections)
+    .set(withdrawnProposalRestoreSet())
+    .where(
+      and(
+        eq(spaceContextSections.spaceId, spaceId),
+        eq(spaceContextSections.status, 'proposed'),
+        isNull(spaceContextSections.proposalDocumentId),
+      ),
+    )
     .returning();
   return result.length;
 }

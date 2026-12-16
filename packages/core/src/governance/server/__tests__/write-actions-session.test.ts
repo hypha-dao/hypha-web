@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   verifyPrivyAuthToken: vi.fn(),
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   createTokenUpdate: vi.fn(),
   applyTokenUpdate: vi.fn(),
   deleteTokenUpdate: vi.fn(),
+  findDocumentBySlug: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -34,6 +35,7 @@ vi.mock('../mutations', () => ({
   deleteTokenUpdate: mocks.deleteTokenUpdate,
 }));
 vi.mock('../queries', () => ({
+  findDocumentBySlug: mocks.findDocumentBySlug,
   findExchangeDepositEscrowIdsBySpaceId: vi.fn(),
   findTokenUpdateByAddress: vi.fn(),
   findTokenUpdateByDocumentId: vi.fn(),
@@ -51,7 +53,10 @@ import {
   updateAgreementBySlugAction,
   updateTokenAction,
 } from '../actions';
-import { describeSessionGuard } from '../../../people/server/__tests__/describe-session-guard';
+import {
+  describeSessionGuard,
+  SIGNED_IN_PERSON,
+} from '../../../people/server/__tests__/describe-session-guard';
 
 const db = { name: 'db' };
 const input = (value: object) => value as never;
@@ -70,8 +75,15 @@ describeSessionGuard(
       mocks.createTokenUpdate,
       mocks.applyTokenUpdate,
       mocks.deleteTokenUpdate,
+      mocks.findDocumentBySlug,
     ],
-    reset: () => vi.clearAllMocks(),
+    reset: () => {
+      vi.clearAllMocks();
+      mocks.findDocumentBySlug.mockResolvedValue({
+        id: 1,
+        creatorId: SIGNED_IN_PERSON.id,
+      });
+    },
   },
   [
     {
@@ -157,3 +169,23 @@ describeSessionGuard(
     },
   ],
 );
+
+describe('deleteAgreementBySlugAction creator', () => {
+  it('refuses a signed-in person who is not the document creator', async () => {
+    vi.clearAllMocks();
+    mocks.verifyPrivyAuthToken.mockResolvedValue({
+      ok: true,
+      userId: SIGNED_IN_PERSON.sub,
+    });
+    mocks.findPersonBySub.mockResolvedValue(SIGNED_IN_PERSON);
+    mocks.findDocumentBySlug.mockResolvedValue({
+      id: 1,
+      creatorId: 99,
+    });
+
+    await expect(
+      deleteAgreementBySlugAction({ slug: 't' }, { authToken: 'token' }),
+    ).rejects.toThrow('Failed to delete agreement');
+    expect(mocks.deleteAgreementBySlug).not.toHaveBeenCalled();
+  });
+});
