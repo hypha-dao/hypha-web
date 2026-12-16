@@ -914,9 +914,7 @@ export function CallSurface({
   /** Notices start under the banners and never under the chips. */
   const noticesTop = Math.max(
     topChromeBottom + (hasBanners ? bannersHeight : 0),
-    topChips && recordingHeight > 0
-      ? recordingTop + recordingHeight + 4
-      : 0,
+    topChips && recordingHeight > 0 ? recordingTop + recordingHeight + 4 : 0,
   );
 
   /** Floating bar position: centred on its edge, beside the reserved panel; side bars under the header. */

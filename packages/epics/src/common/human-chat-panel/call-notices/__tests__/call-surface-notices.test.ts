@@ -28,7 +28,8 @@ const text: CallSurfaceNoticeText = {
   recordingSaving: 'Saving',
   recordingSaveFailed: 'save failed',
   retryUpload: 'Retry upload',
-  captureSaved: (saved) => `${saved.kind} saved:${saved.spaceName ?? 'no name'}`,
+  captureSaved: (saved) =>
+    `${saved.kind} saved:${saved.spaceName ?? 'no name'}`,
 };
 
 const base: CallSurfaceNoticeInput = {

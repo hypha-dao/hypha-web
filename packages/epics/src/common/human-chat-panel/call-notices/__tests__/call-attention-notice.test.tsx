@@ -134,9 +134,8 @@ describe('raised-hands notice in the slot', () => {
 
   const card = () => document.querySelector('[data-call-notice]');
   const chip = () =>
-    document
-      .querySelector('[data-call-attention-chip]')
-      ?.closest('button') ?? null;
+    document.querySelector('[data-call-attention-chip]')?.closest('button') ??
+    null;
   const wait = (ms: number) =>
     act(() => {
       vi.advanceTimersByTime(ms);

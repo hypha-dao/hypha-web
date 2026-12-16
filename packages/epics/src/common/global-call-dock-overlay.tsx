@@ -2308,36 +2308,36 @@ export function GlobalCallDockOverlay({
           callState === 'connected' &&
           (captureConsent || raisedUserIds.length > 0) ? (
             <>
-            <CallAttentionChip
-              count={raisedUserIds.length}
-              onShowDetails={attention.announce}
-              density={
-                surfaceNoticeDensity === 'large'
-                  ? 'default'
-                  : surfaceNoticeDensity
-              }
-            />
-            {captureConsent ? (
-            <CallRecordingChip
-              paused={captureConsent.paused}
-              onShowDetails={showRecordingDetails}
-              density={
-                surfaceNoticeDensity === 'large'
-                  ? 'default'
-                  : surfaceNoticeDensity
-              }
-              timeLeft={
-                surfaceNoticeDensity === 'phone' ||
-                surfaceNoticeDensity === 'pip' ||
-                !recordingWarning ||
-                !recordingWarning.code.startsWith('duration')
-                  ? undefined
-                  : tCapture('callRecordingChipEndsIn', {
-                      minutes: recordingWarning.remainingMinutes,
-                    })
-              }
-            />
-            ) : null}
+              <CallAttentionChip
+                count={raisedUserIds.length}
+                onShowDetails={attention.announce}
+                density={
+                  surfaceNoticeDensity === 'large'
+                    ? 'default'
+                    : surfaceNoticeDensity
+                }
+              />
+              {captureConsent ? (
+                <CallRecordingChip
+                  paused={captureConsent.paused}
+                  onShowDetails={showRecordingDetails}
+                  density={
+                    surfaceNoticeDensity === 'large'
+                      ? 'default'
+                      : surfaceNoticeDensity
+                  }
+                  timeLeft={
+                    surfaceNoticeDensity === 'phone' ||
+                    surfaceNoticeDensity === 'pip' ||
+                    !recordingWarning ||
+                    !recordingWarning.code.startsWith('duration')
+                      ? undefined
+                      : tCapture('callRecordingChipEndsIn', {
+                          minutes: recordingWarning.remainingMinutes,
+                        })
+                  }
+                />
+              ) : null}
             </>
           ) : undefined
         }
