@@ -72,6 +72,7 @@ export const REFUSAL_STATUS: Record<ApprovalRefusal, number> = {
   signer_mismatch: 403,
   signer_invalid: 401,
   not_pending: 409,
+  slug_taken: 409,
   not_signing: 409,
   hash_in_use: 409,
   invalid_hash: 400,

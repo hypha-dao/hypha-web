@@ -47,6 +47,7 @@ type Phase =
   | 'done'
   | 'cancelled'
   | 'unknown'
+  | 'unrecorded'
   | 'failed'
   | 'refused';
 
@@ -189,16 +190,25 @@ export function ApproveClient({
         return;
       }
       setPhase('waiting');
-      await saveHash(handle);
+      if (!(await saveHash(handle))) {
+        // Sent, but its hash never reached Hypha: nothing can confirm it from here, and the
+        // operation reads `unknown` for the app too.
+        setPhase('unrecorded');
+        tellApp(view, 'unknown');
+        return;
+      }
       tellApp(view, 'submitted');
       const { txHash } = await signer.wait(handle);
       const done = await step({ step: 'transaction', txHash });
       const next = (done.body.view as ApproveView | undefined) ?? null;
-      if (next) {
-        setView(next);
-        setPhase(phaseOf(next));
-        tellApp(next, next.status);
+      if (!next) {
+        // Refused (signed out, source down): the hash is saved, so the next read confirms it.
+        setNotice(t('lostTrack'));
+        return;
       }
+      setView(next);
+      setPhase(phaseOf(next));
+      tellApp(next, next.status);
     } catch {
       // Sent, but the page lost track of it: the server finishes it from the chain when the app
       // or this page reads it again.
@@ -304,6 +314,8 @@ function refusalKey(code: string) {
       return 'refused.noWallet';
     case 'signer_mismatch':
       return 'refused.signerMismatch';
+    case 'slug_taken':
+      return 'refused.slugTaken';
     case 'signer_invalid':
     case 'signed_out':
       return 'refused.signedOut';
@@ -376,6 +388,8 @@ function Footer({
       return line(t('state.cancelled'));
     case 'unknown':
       return <Notice text={t('state.unknown')} />;
+    case 'unrecorded':
+      return <Notice text={t('state.unrecorded')} />;
     case 'failed':
       return <Notice text={view.error?.message ?? t('state.failed')} />;
     default:

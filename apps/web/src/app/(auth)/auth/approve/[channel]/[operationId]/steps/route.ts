@@ -45,8 +45,8 @@ export async function POST(
   const type = (request.headers.get('content-type') ?? '').toLowerCase();
   if (!/^application\/json(\s*;|$)/.test(type.trim()))
     return json(415, { code: 'unsupported_media_type' });
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return json(413, { code: 'too_large' });
+  const text = await readCapped(request);
+  if (text === null) return json(413, { code: 'too_large' });
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -70,4 +70,25 @@ export async function POST(
     operationApprovalDeps,
   );
   return json(answer.status, answer.body);
+}
+
+/** The body as text, or null past MAX_BODY_BYTES: refused on its declared length, else read up to the cap. */
+async function readCapped(request: Request): Promise<string | null> {
+  const declared = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
 }

@@ -6662,7 +6662,8 @@
         "done": "Fertig. Dein Space ist erstellt; du kannst zur App zurückkehren.",
         "cancelled": "Abgebrochen. Es wurde nichts erstellt.",
         "unknown": "Wir können nicht sagen, ob deine Wallet dies gesendet hat. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
-        "failed": "Das konnte nicht abgeschlossen werden."
+        "failed": "Das konnte nicht abgeschlossen werden.",
+        "unrecorded": "Deine Wallet hat dies gesendet, aber Hypha konnte es nicht erfassen, daher kann es hier nicht bestätigt werden. Prüfe deine Wallet-Aktivität und versuche es nicht erneut."
       },
       "refused": {
         "notPending": "Diese Anfrage kann nicht mehr genehmigt werden. Kehre zur App zurück und beginne neu.",
@@ -6671,7 +6672,8 @@
         "signerMismatch": "Deine Wallet ist mit einem anderen Konto angemeldet. Melde dich dort ab und versuche es erneut.",
         "signedOut": "Deine Sitzung ist abgelaufen. Melde dich erneut an und versuche es noch einmal.",
         "unavailable": "Das kann gerade nicht geprüft werden. Versuche es gleich noch einmal.",
-        "failed": "Etwas ist schiefgelaufen. Versuche es gleich noch einmal."
+        "failed": "Etwas ist schiefgelaufen. Versuche es gleich noch einmal.",
+        "slugTaken": "Ein anderer Space hat diesen Linknamen übernommen, nachdem die App gefragt hat. Brich ab und erstelle ihn in der App mit einem anderen Linknamen neu."
       }
     }
   },

@@ -6668,7 +6668,8 @@
         "done": "Klaar. Je Space is gemaakt; je kunt terug naar de app.",
         "cancelled": "Geannuleerd. Er is niets gemaakt.",
         "unknown": "We weten niet of je wallet dit heeft verstuurd. Controleer je wallet-activiteit voordat je het opnieuw probeert.",
-        "failed": "Dit kon niet worden voltooid."
+        "failed": "Dit kon niet worden voltooid.",
+        "unrecorded": "Je wallet heeft dit verzonden, maar Hypha kon het niet vastleggen, dus het kan hier niet worden bevestigd. Controleer je wallet-activiteit en probeer het niet opnieuw."
       },
       "refused": {
         "notPending": "Dit verzoek kan niet meer worden goedgekeurd. Ga terug naar de app en begin opnieuw.",
@@ -6677,7 +6678,8 @@
         "signerMismatch": "Je wallet is ingelogd op een ander account. Log daar uit en probeer het opnieuw.",
         "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens.",
         "unavailable": "Dit kan nu niet worden gecontroleerd. Probeer het zo opnieuw.",
-        "failed": "Er ging iets mis. Probeer het zo opnieuw."
+        "failed": "Er ging iets mis. Probeer het zo opnieuw.",
+        "slugTaken": "Een andere Space heeft deze linknaam genomen nadat de app het vroeg. Annuleer en maak hem opnieuw aan in de app met een andere linknaam."
       }
     }
   },

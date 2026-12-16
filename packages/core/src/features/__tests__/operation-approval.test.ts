@@ -5,6 +5,7 @@ vi.mock('server-only', () => ({}));
 const store = {
   selectOperationById: vi.fn(),
   claimOperationForSigning: vi.fn(),
+  isSpaceSlugTaken: vi.fn(),
   rejectOperation: vi.fn(),
   recordOperationUserOpHash: vi.fn(),
   recordOperationWalletError: vi.fn(),
@@ -16,6 +17,8 @@ vi.mock('../../data-access/operations', () => ({
     store.selectOperationById(...a),
   claimOperationForSigning: (_r: unknown, ...a: unknown[]) =>
     store.claimOperationForSigning(...a),
+  isSpaceSlugTaken: (_r: unknown, ...a: unknown[]) =>
+    store.isSpaceSlugTaken(...a),
   rejectOperation: (_r: unknown, ...a: unknown[]) =>
     store.rejectOperation(...a),
   recordOperationUserOpHash: (_r: unknown, ...a: unknown[]) =>
@@ -127,6 +130,7 @@ beforeEach(() => {
   } as never;
   store.selectOperationById.mockResolvedValue(op());
   store.claimOperationForSigning.mockResolvedValue(true);
+  store.isSpaceSlugTaken.mockResolvedValue(false);
   store.rejectOperation.mockResolvedValue(true);
   store.recordOperationUserOpHash.mockResolvedValue('recorded');
   store.recordOperationWalletError.mockResolvedValue(true);
@@ -234,6 +238,13 @@ describe('approve', () => {
       op({ status: 'signing', approvedAt: NOW }),
     );
     expect(await approve()).toEqual({ ok: false, code: 'not_pending' });
+  });
+
+  it('refuses a slug another Space took since the prepare, before the claim', async () => {
+    store.isSpaceSlugTaken.mockResolvedValue(true);
+    expect(await approve()).toEqual({ ok: false, code: 'slug_taken' });
+    expect(store.isSpaceSlugTaken).toHaveBeenCalledWith(INPUT.slug);
+    expect(store.claimOperationForSigning).not.toHaveBeenCalled();
   });
 
   it('refuses an expired operation', async () => {

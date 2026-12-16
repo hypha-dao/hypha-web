@@ -139,6 +139,8 @@ describe('the approval steps route', () => {
     expect((await post('{nope')).status).toBe(400);
     expect((await post({ step: 'cancel', extra: 1 })).status).toBe(400);
     expect((await post('x'.repeat(13_000))).status).toBe(413);
+    // Counted in bytes: 5,000 three-byte characters are over the cap.
+    expect((await post(`"${'€'.repeat(5_000)}"`)).status).toBe(413);
     expect(features.cancelOperation).not.toHaveBeenCalled();
   });
 

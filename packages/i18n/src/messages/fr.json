@@ -6659,7 +6659,8 @@
         "done": "Terminé. Ton Space est créé ; tu peux revenir à l'app.",
         "cancelled": "Annulé. Rien n'a été créé.",
         "unknown": "Nous ne savons pas si ton portefeuille l'a envoyé. Vérifie l'activité de ton portefeuille avant de réessayer.",
-        "failed": "Cela n'a pas pu être terminé."
+        "failed": "Cela n'a pas pu être terminé.",
+        "unrecorded": "Ton portefeuille l'a envoyé, mais Hypha n'a pas pu l'enregistrer, donc il ne peut pas être confirmé ici. Vérifie l'activité de ton portefeuille et ne réessaie pas."
       },
       "refused": {
         "notPending": "Cette demande ne peut plus être approuvée. Reviens à l'app et recommence.",
@@ -6668,7 +6669,8 @@
         "signerMismatch": "Ton portefeuille est connecté à un autre compte. Déconnecte-le, puis réessaie.",
         "signedOut": "Ta session a expiré. Reconnecte-toi, puis réessaie.",
         "unavailable": "Impossible de vérifier pour le moment. Réessaie dans un instant.",
-        "failed": "Une erreur s'est produite. Réessaie dans un instant."
+        "failed": "Une erreur s'est produite. Réessaie dans un instant.",
+        "slugTaken": "Un autre Space a pris ce nom de lien après la demande de l'app. Annule, puis recrée-le dans l'app avec un autre nom de lien."
       }
     }
   },

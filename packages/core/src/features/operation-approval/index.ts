@@ -3,6 +3,7 @@ import 'server-only';
 import { SPACES_CREATE_SCOPE } from '../prepare-operation';
 import {
   claimOperationForSigning,
+  isSpaceSlugTaken,
   recordOperationUserOpHash,
   recordOperationWalletError,
   rejectOperation,
@@ -88,6 +89,7 @@ export type ApprovalRefusal =
   | 'signer_mismatch'
   | 'signer_invalid'
   | 'not_pending'
+  | 'slug_taken'
   | 'not_signing'
   | 'hash_in_use'
   | 'invalid_hash';
@@ -273,15 +275,21 @@ export async function approveOperation(
   const proof = await deps.signerProof(where.signerProof, where.sub);
   if (proof === 'mismatch') return { ok: false, code: 'signer_mismatch' };
   if (proof !== 'ok') return { ok: false, code: 'signer_invalid' };
+  const request = { actor: APP_OPERATIONS_ACTOR, channelId: opened.channel.id };
+  const input = opened.op.input as unknown as SpaceCreateStoredInput;
+  // Checked again here: another Space may have taken the slug since the app asked, and a Space
+  // created on chain under a taken slug could not be recorded.
+  if (await isSpaceSlugTaken(request, input.slug))
+    return { ok: false, code: 'slug_taken' };
   const claimed = await claimOperationForSigning(
-    { actor: APP_OPERATIONS_ACTOR, channelId: opened.channel.id },
+    request,
     { id: opened.op.id, personId: opened.personId },
     { now, signingUntil: new Date(now.getTime() + SIGNING_WINDOW_MS) },
   );
   if (!claimed) return { ok: false, code: 'not_pending' };
   return {
     ok: true,
-    call: spaceCreateCall(opened.op.input as unknown as SpaceCreateStoredInput),
+    call: spaceCreateCall(input),
     signer: wallet.wallet.signer,
   };
 }

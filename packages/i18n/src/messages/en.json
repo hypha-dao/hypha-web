@@ -6684,7 +6684,8 @@
         "done": "Done. Your Space is created; you can go back to the app.",
         "cancelled": "Cancelled. Nothing was created.",
         "unknown": "We can't tell whether your wallet sent this. Check your wallet activity before trying again.",
-        "failed": "This could not be completed."
+        "failed": "This could not be completed.",
+        "unrecorded": "Your wallet sent this, but Hypha could not record it, so it can't be confirmed here. Check your wallet activity, and don't try again."
       },
       "refused": {
         "notPending": "This request can no longer be approved. Go back to the app and start again.",
@@ -6693,7 +6694,8 @@
         "signerMismatch": "Your wallet is signed in to another account. Sign out of it, then try again.",
         "signedOut": "Your session ended. Sign in again, then try again.",
         "unavailable": "This can't be checked right now. Try again in a moment.",
-        "failed": "Something went wrong. Try again in a moment."
+        "failed": "Something went wrong. Try again in a moment.",
+        "slugTaken": "Another Space took this link name after the app asked. Cancel, then create it again in the app with another link name."
       }
     }
   },

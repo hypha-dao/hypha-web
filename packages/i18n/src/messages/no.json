@@ -6667,7 +6667,8 @@
         "done": "Ferdig. Spacen din er opprettet; du kan gå tilbake til appen.",
         "cancelled": "Avbrutt. Ingenting ble opprettet.",
         "unknown": "Vi kan ikke si om lommeboken din sendte dette. Sjekk aktiviteten i lommeboken før du prøver igjen.",
-        "failed": "Dette kunne ikke fullføres."
+        "failed": "Dette kunne ikke fullføres.",
+        "unrecorded": "Lommeboken din sendte dette, men Hypha klarte ikke å registrere det, så det kan ikke bekreftes her. Sjekk aktiviteten i lommeboken, og ikke prøv igjen."
       },
       "refused": {
         "notPending": "Denne forespørselen kan ikke lenger godkjennes. Gå tilbake til appen og start på nytt.",
@@ -6676,7 +6677,8 @@
         "signerMismatch": "Lommeboken din er logget inn på en annen konto. Logg ut av den og prøv igjen.",
         "signedOut": "Økten din er avsluttet. Logg inn igjen og prøv på nytt.",
         "unavailable": "Dette kan ikke sjekkes akkurat nå. Prøv igjen om et øyeblikk.",
-        "failed": "Noe gikk galt. Prøv igjen om et øyeblikk."
+        "failed": "Noe gikk galt. Prøv igjen om et øyeblikk.",
+        "slugTaken": "Et annet Space tok dette lenkenavnet etter at appen spurte. Avbryt, og opprett det på nytt i appen med et annet lenkenavn."
       }
     }
   },

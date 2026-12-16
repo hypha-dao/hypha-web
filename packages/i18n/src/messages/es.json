@@ -6676,7 +6676,8 @@
         "done": "Listo. Tu Space está creado; puedes volver a la app.",
         "cancelled": "Cancelado. No se creó nada.",
         "unknown": "No sabemos si tu billetera lo envió. Revisa la actividad de tu billetera antes de intentarlo de nuevo.",
-        "failed": "No se pudo completar."
+        "failed": "No se pudo completar.",
+        "unrecorded": "Tu billetera lo envió, pero Hypha no pudo registrarlo, así que no se puede confirmar aquí. Revisa la actividad de tu billetera y no lo intentes de nuevo."
       },
       "refused": {
         "notPending": "Esta solicitud ya no se puede aprobar. Vuelve a la app y empieza de nuevo.",
@@ -6685,7 +6686,8 @@
         "signerMismatch": "Tu billetera tiene iniciada sesión en otra cuenta. Cierra esa sesión y vuelve a intentarlo.",
         "signedOut": "Tu sesión terminó. Inicia sesión de nuevo y vuelve a intentarlo.",
         "unavailable": "No se puede comprobar ahora. Inténtalo de nuevo en un momento.",
-        "failed": "Algo salió mal. Inténtalo de nuevo en un momento."
+        "failed": "Algo salió mal. Inténtalo de nuevo en un momento.",
+        "slugTaken": "Otro Space tomó este nombre de enlace después de que la app lo pidiera. Cancela y vuelve a crearlo en la app con otro nombre de enlace."
       }
     }
   },

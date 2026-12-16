@@ -6661,7 +6661,8 @@
         "done": "Pronto. Seu Space foi criado; você pode voltar ao app.",
         "cancelled": "Cancelado. Nada foi criado.",
         "unknown": "Não sabemos se sua carteira enviou isto. Verifique a atividade da sua carteira antes de tentar de novo.",
-        "failed": "Não foi possível concluir."
+        "failed": "Não foi possível concluir.",
+        "unrecorded": "Sua carteira enviou isto, mas a Hypha não conseguiu registrá-lo, então não pode ser confirmado aqui. Verifique a atividade da sua carteira e não tente de novo."
       },
       "refused": {
         "notPending": "Este pedido não pode mais ser aprovado. Volte ao app e comece de novo.",
@@ -6670,7 +6671,8 @@
         "signerMismatch": "Sua carteira está conectada a outra conta. Saia dela e tente de novo.",
         "signedOut": "Sua sessão terminou. Entre de novo e tente outra vez.",
         "unavailable": "Não é possível verificar agora. Tente de novo em instantes.",
-        "failed": "Algo deu errado. Tente de novo em instantes."
+        "failed": "Algo deu errado. Tente de novo em instantes.",
+        "slugTaken": "Outro Space ficou com este nome do link depois que o app pediu. Cancele e crie-o de novo no app com outro nome do link."
       }
     }
   },
