@@ -349,6 +349,12 @@ function findProposalAsset(
       url: doc.leadImage,
     };
   }
+  if (doc.videoUrl?.trim() === want) {
+    return {
+      filename: 'video',
+      url: doc.videoUrl.trim(),
+    };
+  }
   const attachments = doc.attachments ?? [];
   for (const raw of attachments) {
     const url = typeof raw === 'string' ? raw : raw.url;

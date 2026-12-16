@@ -5,7 +5,7 @@
 -- draft does not block and later retries skip consume.
 -- Additive. Hand-authored (repo convention: IF NOT EXISTS; drizzle-kit
 -- generate/migrate/push are not used for authoring).
--- Numbered 0124 because #3015 is adding 0123_compass_write_scope_ceiling.sql.
+-- Numbered 0124 after main's 0123_document_video_url.
 -- Rollback: ALTER TABLE space_quests DROP COLUMN IF EXISTS source_draft_updated_at;
 --           ALTER TABLE space_quests DROP COLUMN IF EXISTS source_draft_id;
 

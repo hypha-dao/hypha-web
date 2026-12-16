@@ -208,6 +208,11 @@ type HumanChatPanelInCallControlsProps = {
   recordingWarning?: CallRecordingCaptureWarning | null;
   canRetryRecordingUpload?: boolean;
   onRetryRecordingUpload?: () => void;
+  /**
+   * The recording and transcript menu is offered. Default true; false leaves
+   * the menu out of the bar, the drawer and More.
+   */
+  captureAvailable?: boolean;
   onLeave: () => void;
   /** #2456: reconnect this tab's own session with a fresh identity — same "Refresh call"
    * mechanism used to rejoin from a different tab, now also offered on the tab that already
@@ -266,6 +271,7 @@ export function HumanChatPanelInCallControls({
   recordingWarning = null,
   canRetryRecordingUpload = false,
   onRetryRecordingUpload,
+  captureAvailable = true,
   onLeave,
   onRefresh,
   variant = 'inBanner',
@@ -283,6 +289,8 @@ export function HumanChatPanelInCallControls({
   const isTouchToolbar = isMobile || prefersCoarsePointer;
   const bannerCircleSize = isTouchToolbar ? 'h-11 w-11' : 'h-8 w-8';
   const showAdvancedCallControls = !isMobile;
+  /** The recording menu: with the other set-up controls, where capture is offered. */
+  const showCaptureControls = showAdvancedCallControls && captureAvailable;
   const { controlsDisabled } = getCallControlsPhase(callState);
   /** The floating bar of the call surface; `isFull` keeps its older name: light glyphs on dark glass. */
   const isFull = variant === 'floating';
@@ -572,10 +580,8 @@ export function HumanChatPanelInCallControls({
     }
     const present = new Set<CallControlsOverflowId>();
     if (showBackgroundEffectControl) present.add('background');
-    if (showAdvancedCallControls) {
-      present.add('record');
-      present.add('settings');
-    }
+    if (showCaptureControls) present.add('record');
+    if (showAdvancedCallControls) present.add('settings');
     if (callReactionsToolbarVisible) present.add('react');
     const forced = new Set<CallControlsOverflowId>(
       screenshareEssentialToolbar ? ['background', 'record', 'settings'] : [],
@@ -605,8 +611,8 @@ export function HumanChatPanelInCallControls({
     : showCompactMoreMenu || screenshareEssentialToolbar;
   /** More lists what the bar left out; in the banner (phone) the devices and the background. */
   const moreShowsCapture = isFull
-    ? showAdvancedCallControls && barOverflow.has('record')
-    : showAdvancedCallControls;
+    ? showCaptureControls && barOverflow.has('record')
+    : showCaptureControls;
   const moreShowsVoice = isFull
     ? showAdvancedCallControls && barOverflow.has('settings')
     : showAdvancedCallControls;
@@ -2004,7 +2010,7 @@ export function HumanChatPanelInCallControls({
           id: 'tools',
           items: leaveOnly ? null : (
             <>
-              {showAdvancedCallControls && !barOverflow.has('record')
+              {showCaptureControls && !barOverflow.has('record')
                 ? renderCaptureMenu
                 : null}
               {showAdvancedCallControls && !barOverflow.has('settings')
@@ -2082,7 +2088,7 @@ export function HumanChatPanelInCallControls({
           showBackgroundEffectControl && backgroundEffect
             ? { id: 'background', node: renderEffectsMenu('end') }
             : null,
-          showAdvancedCallControls
+          showCaptureControls
             ? { id: 'record', node: renderCaptureMenu }
             : null,
           showAdvancedCallControls || hasDeviceSettings
@@ -2320,7 +2326,7 @@ export function HumanChatPanelInCallControls({
                   {cameraButton}
                   {showAdvancedCallControls ? shareButtons : null}
                   {callReactionsToolbarVisible ? reactButton : null}
-                  {showAdvancedCallControls ? renderCaptureMenu : null}
+                  {showCaptureControls ? renderCaptureMenu : null}
                   {showAdvancedCallControls ? renderAudioSettingsMenu : null}
                   {renderEffectsMenu()}
                   {showMoreMenu ? renderMoreMenu : null}

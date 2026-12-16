@@ -7,7 +7,11 @@ import { z } from 'zod';
 import { produce } from 'immer';
 
 import { useSpaceToSpaceMembershipWeb3Rpc } from './useSpaceToSpaceMembershipMutations.web3.rsc';
-import { useAgreementFileUploads } from './useAgreementFileUploads';
+import {
+  useAgreementFileUploads,
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+} from './useAgreementFileUploads';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import {
   schemaSpaceToSpaceMembership,
@@ -112,10 +116,9 @@ export const useSpaceToSpaceMembershipOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -178,6 +181,7 @@ export const useSpaceToSpaceMembershipOrchestrator = ({
 
       const web2Slug = createdAgreement?.slug;
 
+      let chainSubmitted = false;
       try {
         if (config) {
           startTask('CREATE_WEB3_AGREEMENT');
@@ -187,10 +191,11 @@ export const useSpaceToSpaceMembershipOrchestrator = ({
             spaceId: arg.web3SpaceId,
           });
           completeTask('CREATE_WEB3_AGREEMENT');
+          chainSubmitted = true;
         }
 
         const files = schemaCreateAgreementFiles.parse(arg);
-        if (files.attachments?.length || files.leadImage) {
+        if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
           completeTask('UPLOAD_FILES');
@@ -199,7 +204,15 @@ export const useSpaceToSpaceMembershipOrchestrator = ({
           completeTask('UPLOAD_FILES');
         }
       } catch (err) {
-        if (web2Slug) {
+        if (chainSubmitted) {
+          errorTask(
+            'UPLOAD_FILES',
+            err instanceof Error
+              ? err.message
+              : 'Failed to save proposal media',
+          );
+        }
+        if (web2Slug && !chainSubmitted) {
           await web2.deleteAgreementBySlug({ slug: web2Slug });
         }
         throw err;
@@ -266,8 +279,15 @@ export const useSpaceToSpaceMembershipOrchestrator = ({
     taskState,
     currentAction,
     progress,
-    isPending: progress > 0 && progress < 100,
-    isError: errors.length > 0,
+    isPending:
+      progress > 0 &&
+      progress < 100 &&
+      !Object.values(taskState).some(
+        (task) => task.status === TaskStatus.ERROR,
+      ),
+    isError:
+      errors.length > 0 ||
+      Object.values(taskState).some((task) => task.status === TaskStatus.ERROR),
     errors,
   };
 };
