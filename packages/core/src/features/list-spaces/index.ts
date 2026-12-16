@@ -17,6 +17,7 @@ import { filterSpacesForCaller } from '../../access/policy';
 import { getViewerSpaceIds } from '../../access/viewer-access';
 import type { Space } from '../../space/types';
 import { isSpaceArchived } from '../../space/utils';
+import { toSpaceFacts, type SpaceFacts } from '../space-facts';
 
 export type SpaceGovernanceFacts = Omit<SpaceGovernance, 'memberCount'>;
 export type SpaceVisibilityFacts = Pick<
@@ -59,13 +60,14 @@ export type ListSpacesInput = {
   with?: { governance?: boolean; visibility?: boolean };
 };
 
-export type ListedSpace = Omit<Space, 'memberAddresses'> & {
+/** The same space model as `getSpace` (`SpaceFacts`), with the blocks asked for. */
+export type ListedSpace = SpaceFacts & {
   visibility?: SpaceVisibilityFacts | null;
   governance?: SpaceGovernanceFacts | null;
 };
 
 export type ListSpacesData = {
-  /** Only what the caller may see. No wallet-address arrays. */
+  /** Only what the caller may see, as `SpaceFacts`: no person's wallet address. */
   items: ListedSpace[];
   /** What the caller may see, before paging. */
   total: number;
@@ -205,9 +207,7 @@ export async function listSpaces(
     ]);
 
     const items = spaces.map((space) => {
-      const { memberAddresses: _omitted, ...v1Item } = space;
-      void _omitted;
-      const out: ListedSpace = { ...v1Item };
+      const out: ListedSpace = toSpaceFacts(space);
       const id = space.web3SpaceId;
       if (input.with?.visibility) {
         const v = typeof id === 'number' ? levels.get(id) : undefined;

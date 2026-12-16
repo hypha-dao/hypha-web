@@ -1,11 +1,13 @@
 /**
  * v2 responses depend on who asks (the viewer-aware list, the access gate and
- * every `my-*` route), so they are `private` and vary on both credential
- * headers: a shared cache must never serve one caller's body to another.
+ * every `me` route) and on the app's channel, both named by the bearer token, so
+ * they are `private` and vary on `Authorization` only (the app is identified by
+ * its token; no other credential header exists): a shared cache must never serve
+ * one caller's body to another.
  */
 export const V2_RESPONSE_HEADERS = {
   'Cache-Control': 'private, no-store',
-  Vary: 'Authorization, x-hypha-client-key',
+  Vary: 'Authorization',
 } as const;
 
 /** Sets the v2 cache headers on any response, replacing a looser value. */

@@ -177,6 +177,8 @@ import { getQuest } from '../get-quest';
 const TEST_CHANNEL_ID = 'test-channel';
 
 const ADDR = '0xabc0000000000000000000000000000000000001' as const;
+/** A space's own executor address (not a person's wallet). */
+const SPACE_ADDR = '0x5ace000000000000000000000000000000987654' as const;
 const via = (spaceGrants: number[] | null = null) => ({
   clientId: 'https://client.example/cimd.json',
   scopes: ['spaces:read'],
@@ -668,7 +670,9 @@ describe('visibility: get space', () => {
           members: [{ id: 9, address: ADDR }],
           documents: [{ id: 5, title: 'secret', state: 'discussion' }],
           memberAddresses: [ADDR],
-          address: ADDR,
+          creatorAddress: ADDR,
+          // The space's own executor address: a fact about the space, kept (K163 D2).
+          address: SPACE_ADDR,
           chatRoomId: '!room:example',
         },
       ]),
@@ -796,17 +800,27 @@ describe('visibility: get space', () => {
     expect(shown.data.parentSlug).toBe('s1');
   });
 
-  it('never returns wallet addresses, member rows, documents or the chat room', async () => {
+  it("never returns a person's wallet address, member rows, documents or the chat room", async () => {
     hostFields.full.set('s1', {
       ...(hostFields.full.get('s1') as object),
       subspaces: [
-        { ...spaceRow(2, 2), memberAddresses: [ADDR], address: ADDR },
+        {
+          ...spaceRow(2, 2),
+          memberAddresses: [ADDR],
+          creatorAddress: ADDR,
+          address: SPACE_ADDR,
+        },
       ],
     });
     const r = await ask('s1', mcpUser(), ALL);
     if (!r.ok) throw new Error('unexpected');
     const text = JSON.stringify(r.data);
-    expect(text).not.toContain('0x');
+    expect(text).not.toContain(ADDR);
+    // The space's own address is the one address it carries, in itself and its sub-spaces.
+    expect(r.data.address).toBe(SPACE_ADDR);
+    expect(r.data.subspaces[0]?.address).toBe(SPACE_ADDR);
+    expect(r.data).not.toHaveProperty('creatorAddress');
+    expect(r.data).not.toHaveProperty('memberAddresses');
     expect(text).not.toContain('secret');
     expect(text).not.toContain('!room');
     expect(r.data).not.toHaveProperty('members');
