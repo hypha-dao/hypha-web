@@ -115,6 +115,13 @@ describe('firstTwoMarkdownParagraphs', () => {
     });
   });
 
+  it('keeps in-word underscores between non-BMP letters', () => {
+    expect(firstTwoMarkdownParagraphs('𐐀_𐐀_𐐀')).toEqual({
+      heading: '𐐀_𐐀_𐐀',
+      body: '',
+    });
+  });
+
   it('unwraps unmatched underscore openers in linear time', () => {
     const source = '_a '.repeat(20_000);
     const started = Date.now();

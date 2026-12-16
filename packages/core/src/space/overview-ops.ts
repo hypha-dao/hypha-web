@@ -30,6 +30,27 @@ function isMissionWordChar(ch: string | undefined): boolean {
   return ch != null && MISSION_WORD_CHAR.test(ch);
 }
 
+function isUtf16LowSurrogate(ch: string | undefined): boolean {
+  if (ch == null) return false;
+  const code = ch.charCodeAt(0);
+  return code >= 0xdc00 && code <= 0xdfff;
+}
+
+/** Whole code point immediately before `index` (UTF-16-safe). */
+function missionCharBefore(source: string, index: number): string | undefined {
+  if (index <= 0) return undefined;
+  if (index >= 2 && isUtf16LowSurrogate(source[index - 1])) {
+    return source.slice(index - 2, index);
+  }
+  return source[index - 1];
+}
+
+/** Whole code point at `index`, or `undefined` at end of string. */
+function missionCharAt(source: string, index: number): string | undefined {
+  const codePoint = source.codePointAt(index);
+  return codePoint === undefined ? undefined : String.fromCodePoint(codePoint);
+}
+
 /** Line is only `-`, `*` or `_` (one kind), count ≥ 3, spaces allowed. */
 function isThematicBreakLine(line: string): boolean {
   const trimmed = line.trim();
@@ -62,7 +83,7 @@ function isUnderscoreCloser(
   if (index + markerLen > source.length) return false;
   if (source[index] !== '_') return false;
   if (markerLen === 2 && source[index + 1] !== '_') return false;
-  return !isMissionWordChar(source[index + markerLen]);
+  return !isMissionWordChar(missionCharAt(source, index + markerLen));
 }
 
 /** Next `_` / `__` closer index at or after each offset, or -1. */
@@ -101,7 +122,7 @@ function unwrapUnderscoreEmphasis(source: string): string {
       i += 1;
       continue;
     }
-    const prev = i === 0 ? undefined : source[i - 1];
+    const prev = missionCharBefore(source, i);
     if (isMissionWordChar(prev)) {
       out += '_';
       i += 1;
