@@ -497,3 +497,28 @@ describe('withdraw, close and skip (D1a, D7)', () => {
     expect(state.current?.notice).toBe(session);
   });
 });
+
+describe('keepWhileWaiting', () => {
+  it('waits behind a longer notice instead of expiring, then shows for its own lifetime', () => {
+    const saved: CallNotice = {
+      id: 'saved',
+      severity: 'success',
+      title: 'Recording saved',
+      keepWhileWaiting: true,
+    };
+    let state = upsertCallNotice(EMPTY_CALL_NOTICE_QUEUE, recording, T0);
+    state = upsertCallNotice(state, saved, T0);
+    state = upsertCallNotice(state, info('swapped'), T0);
+    expect(nextCallNoticeDeadline(state)).not.toBe(
+      T0 + CALL_NOTICE_TRANSIENT_MS - 1,
+    );
+    const later = T0 + CALL_NOTICE_RECORDING_CARD_MS;
+    state = settleCallNotices(state, later);
+    expect(visibleCallNotice(state)).toEqual({
+      notice: saved,
+      waitingCount: 0,
+    });
+    state = settleCallNotices(state, later + CALL_NOTICE_TRANSIENT_MS);
+    expect(visibleCallNotice(state).notice).toBeNull();
+  });
+});

@@ -12,7 +12,8 @@
  *   `CALL_NOTICE_RECORDING_CARD_MS`, as does the raised-hands card (#2857). Warnings and errors stay until closed or withdrawn. A notice
  *   with an action never fades on its own (a required action never disappears by itself).
  * - Information and success that waited longer than their own lifetime are dropped: their moment
- *   has passed. Warnings, errors and the recording card keep waiting.
+ *   has passed, unless they are marked `keepWhileWaiting`. Warnings, errors and the recording card
+ *   keep waiting.
  * - A new state of the same notice (same `id`, other severity or wording) replaces it in the same
  *   slot, not via the queue, once it has been visible `CALL_NOTICE_SWAP_MIN_MS` (no flicker).
  *   Example: "Connection lost. Reconnecting…" -> "Reconnected". Other changes (the action becoming
@@ -56,6 +57,11 @@ export interface CallNotice {
    * state that blocks the whole call (the own connection is lost), never left waiting unseen.
    */
   urgent?: boolean;
+  /**
+   * Waits its turn however long that takes, then shows for its normal lifetime: for a result the
+   * person must not miss ("Recording saved"), where other transients are dropped as stale.
+   */
+  keepWhileWaiting?: boolean;
 }
 
 /** A visible notice stays at least this long before an urgent one takes its place. */
@@ -206,6 +212,7 @@ function dropExpiredWaiting(
 } {
   const expired = waiting.filter((item) => {
     const { lifetimeMs, urgent } = callNoticeRules(item.notice);
+    if (item.notice.keepWhileWaiting) return false;
     return !urgent && lifetimeMs != null && now >= item.queuedAt + lifetimeMs;
   });
   if (expired.length === 0) return { waiting, retired };
@@ -499,7 +506,7 @@ export function nextCallNoticeDeadline(
   }
   for (const item of state.waiting) {
     const { lifetimeMs, urgent } = callNoticeRules(item.notice);
-    if (!urgent && lifetimeMs != null) {
+    if (!urgent && lifetimeMs != null && !item.notice.keepWhileWaiting) {
       times.push(item.queuedAt + lifetimeMs);
     }
   }

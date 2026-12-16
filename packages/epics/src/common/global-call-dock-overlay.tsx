@@ -1664,6 +1664,17 @@ export function GlobalCallDockOverlay({
       ),
     [],
   );
+  // A name is kept only while its hand is up: a later raise resolves it again.
+  React.useEffect(() => {
+    setRaisedNames((current) => {
+      const kept = Object.entries(current).filter(([userId]) =>
+        raisedUserIds.includes(userId),
+      );
+      return kept.length === Object.keys(current).length
+        ? current
+        : Object.fromEntries(kept);
+    });
+  }, [raisedUserIds]);
   const attention = useCallAttentionNotice({
     // The call itself, not the dock: the dock also stays up for an upload or the saved screen.
     inCall: callMediaActive,

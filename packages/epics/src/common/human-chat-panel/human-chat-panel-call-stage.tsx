@@ -1212,7 +1212,7 @@ export function useCallParticipantName(
   });
   /** The Hypha profile is still being looked up: `text` may still change to the person's name. */
   const resolving =
-    needsProfile &&
+    (needsProfile || syncLabel === fallback) &&
     (Boolean(loadingLink) || (Boolean(resolvedSub) && Boolean(loadingPerson)));
 
   const text = useMemo(() => {

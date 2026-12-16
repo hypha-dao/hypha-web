@@ -241,6 +241,7 @@ export function buildCallSurfaceNotices(
       id: CALL_NOTICE_ID_RECORDING_SAVED,
       severity: 'success',
       title: text.captureSaved(input.captureSaved),
+      keepWhileWaiting: true,
     });
   }
   return notices;

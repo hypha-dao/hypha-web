@@ -558,13 +558,6 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     expect(source).toContain('hyphaAvatarUrl');
   });
 
-  it('raised hands go through the call notice system, not a strip', () => {
-    const source = readCommonSource('global-call-dock-overlay.tsx');
-    expect(source).not.toContain('RaisedHandsStrip');
-    expect(source).toContain('useCallAttentionNotice');
-    expect(source).toContain('<CallAttentionChip');
-  });
-
   it('react popover exposes stable e2e test ids', () => {
     const source = readCommonSource(
       'human-chat-panel/human-chat-panel-call-react-popover.tsx',

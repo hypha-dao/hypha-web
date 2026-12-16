@@ -251,8 +251,8 @@ function useGlobalCallDockValue() {
     /** Stored after the call ended: shown on the closing call window, not as an in-call notice. */
     afterCall: boolean;
   } | null>(null);
-  /** Whether the call is up, for a save that lands after the call has gone. */
-  const callConnectedRef = React.useRef(false);
+  /** Whether a call is up or coming up, for a save that lands after its own call has gone. */
+  const callUpRef = React.useRef(false);
   const dismissSavedCapture = React.useCallback(
     () => setSavedCapture(null),
     [],
@@ -273,7 +273,7 @@ function useGlobalCallDockValue() {
           spaceSlug: slug,
           roomId,
           kind: saved,
-          afterCall: !callConnectedRef.current,
+          afterCall: !callUpRef.current,
         });
       }
     },
@@ -384,7 +384,13 @@ function useGlobalCallDockValue() {
     inSessionRef.current = inSession;
   }, [inSession]);
 
-  callConnectedRef.current = call.callState === 'connected';
+  // Connecting counts: a previous call's upload landing now belongs in the new call's notices, not
+  // on a closing screen after it.
+  callUpRef.current =
+    call.callState === 'connected' ||
+    call.callState === 'connecting' ||
+    call.callState === 'awaiting_media' ||
+    call.callState === 'initializing';
   // #2857: a save that finished after the call keeps the dock up for a moment, then lets go. One
   // from during the call was its in-call notice; it goes with the call, it does not reopen the dock.
   const savingCapture = call.recordingStatus === 'uploading';
