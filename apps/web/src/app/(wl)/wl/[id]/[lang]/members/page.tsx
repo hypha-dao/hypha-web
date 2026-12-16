@@ -1,7 +1,11 @@
 import { POLL } from '@hypha-platform/core/client';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { MembersSection, SpaceTabAccessWrapper } from '@hypha-platform/epics';
+import {
+  MembersSection,
+  namedSpaceScreen,
+  SpaceTabAccessWrapper,
+} from '@hypha-platform/epics';
 
 import { useMembers } from '@web/hooks/use-members';
 import { TabScreenTitle } from '@web/app/(main)/[lang]/dho/[id]/@tab/_components/tab-screen-title';
@@ -23,7 +27,12 @@ export default async function WhiteLabelMembersPage(
     <SpaceTabAccessWrapper spaceId={web3SpaceId} spaceSlug={slug}>
       <div className="flex flex-col gap-4 py-4">
         <TabScreenTitle
-          title={tCommon('Members')}
+          title={namedSpaceScreen(
+            'members',
+            tCommon('Members'),
+            space.screenLayout,
+            lang,
+          )}
           count={space.memberCount ?? null}
           lang={lang}
         />

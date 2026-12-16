@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { SpaceTabAccessWrapper } from '@hypha-platform/epics';
+import { namedSpaceScreen, SpaceTabAccessWrapper } from '@hypha-platform/epics';
 
 import { TabScreenTitle } from '@web/app/(main)/[lang]/dho/[id]/@tab/_components/tab-screen-title';
 import {
@@ -16,7 +16,7 @@ import { WhiteLabelMessagesScreen } from './messages-screen-client';
 export default async function WhiteLabelMessagesPage(
   props: WhiteLabelPageProps,
 ) {
-  const { id: slug } = await props.params;
+  const { id: slug, lang } = await props.params;
   const space = await getWhiteLabelSpace(slug);
   const t = await getTranslations('Navigation');
 
@@ -26,7 +26,14 @@ export default async function WhiteLabelMessagesPage(
       spaceSlug={slug}
     >
       <div className="flex flex-col gap-4 py-4">
-        <TabScreenTitle title={t('chat')} />
+        <TabScreenTitle
+          title={namedSpaceScreen(
+            'messages',
+            t('chat'),
+            space.screenLayout,
+            lang,
+          )}
+        />
         <WhiteLabelMessagesScreen spaceSlug={slug} />
       </div>
     </SpaceTabAccessWrapper>

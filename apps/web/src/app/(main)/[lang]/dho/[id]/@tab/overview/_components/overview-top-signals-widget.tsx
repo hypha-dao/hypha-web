@@ -22,6 +22,7 @@ import { useMembers } from '@web/hooks/use-members';
 
 import { selectTopSignalsLast7Days, stampOf } from './overview-ops-helpers';
 import {
+  OVERVIEW_SECTION_HEADING_ICON,
   OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewQuiet,
@@ -139,13 +140,21 @@ export function OverviewTopSignalsWidget({
     Boolean(signal.slug),
   );
   const createHref = `${home}/coherence/new-signal`;
+  const SignalsIcon = SPACE_SECTION_NAV_ICONS.coherence;
 
   return (
     <section className="flex min-w-0 flex-col gap-5">
       <div className="flex w-full min-w-0 flex-nowrap items-center justify-between gap-2">
-        <h2 className={OVERVIEW_SECTION_TITLE}>
-          {title ?? t('topSignalsTitle')}
-        </h2>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <SignalsIcon
+            className={OVERVIEW_SECTION_HEADING_ICON}
+            strokeWidth={1.5}
+            aria-hidden
+          />
+          <h2 className={OVERVIEW_SECTION_TITLE}>
+            {title ?? t('topSignalsTitle')}
+          </h2>
+        </div>
         <OverviewSeeMoreButton
           href={`${home}/coherence`}
           label={t('topSignalsSeeMore')}

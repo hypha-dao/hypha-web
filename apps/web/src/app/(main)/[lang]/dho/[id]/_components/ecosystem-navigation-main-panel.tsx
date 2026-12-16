@@ -9,6 +9,7 @@ import {
 } from '@hypha-platform/core/client';
 import {
   APP_CHROME_ICON_TRIGGER,
+  namedSpaceScreen,
   useCanMutateInSpace,
   useFilterSpacesListWithDiscoverability,
   EcosystemNavigationShell,
@@ -374,7 +375,14 @@ export function EcosystemNavigationMainPanel({
   const ecosystemHeader = (
     <header className="craft-page-header">
       <h1 className="craft-page-title flex items-baseline gap-2 text-6 font-medium">
-        <span>{t('ecosystem')}</span>
+        <span>
+          {namedSpaceScreen(
+            'ecosystem-navigation',
+            t('ecosystem'),
+            currentSpace?.screenLayout,
+            lang,
+          )}
+        </span>
         {isLoading ? null : (
           <span className="text-3 font-normal text-muted-foreground">
             {format.number(ecosystemSpaceCount)}

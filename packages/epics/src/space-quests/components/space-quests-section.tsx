@@ -48,6 +48,7 @@ import { FilterMultiSelect } from '../../coherence/components/signal-feed-filter
 import { useSpaceDocumentsWithStatuses } from '../../governance/hooks/use-space-documents-with-statuses';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { ActionGate, useActionStatus } from '../../common/action-capabilities';
+import { namedSpaceScreen } from '../../common/space-section-nav';
 import { PersonAvatar } from '../../people/components/person-avatar';
 import {
   DEFAULT_QUEST_FEED_LAYOUT,
@@ -730,7 +731,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
       ) : null}
       <header className="flex w-full flex-wrap items-center justify-between gap-3">
         <h1 className={QUEST_LIST_TITLE_CLASS}>
-          {t('title')}
+          {namedSpaceScreen('quests', t('title'), space?.screenLayout, locale)}
           <span className="ml-2 text-4 font-normal text-muted-foreground">
             | {new Intl.NumberFormat(locale).format(counts.total)}
           </span>

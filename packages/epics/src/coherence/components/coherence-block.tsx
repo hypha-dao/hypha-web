@@ -29,6 +29,7 @@ import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.
 import { useCanUpdateSignalTasks } from '../hooks/use-can-update-signal-tasks';
 import { getSignalPath } from '../../common/get-path-function';
 import { ActionGate } from '../../common/action-capabilities';
+import { namedSpaceScreen } from '../../common/space-section-nav';
 import { signalSpaceMembership } from '../hooks/use-is-signal-space-non-member';
 import { useSignalProvisioningNotice } from '../hooks/use-signal-provisioning-notice';
 import { useSignalRoomActivity } from '../hooks/use-signal-room-activity';
@@ -510,7 +511,12 @@ export function CoherenceBlock({
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="craft-page-title text-6 font-medium">
-          {t('signals')}
+          {namedSpaceScreen(
+            'coherence',
+            t('signals'),
+            space?.screenLayout,
+            lang,
+          )}
           {typeof signals?.length === 'number' && !loadFailed && !isLoading ? (
             <span className="ml-2 text-4 font-normal text-muted-foreground">
               | {format.number(ranked.length)}

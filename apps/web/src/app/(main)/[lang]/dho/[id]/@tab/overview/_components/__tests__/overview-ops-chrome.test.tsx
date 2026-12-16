@@ -6,6 +6,7 @@ import { getLocaleMessagesSync } from '@hypha-platform/i18n/messages';
 
 import {
   OVERVIEW_MISSION_COPY,
+  OVERVIEW_SECTION_HEADING_ICON,
   OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewMissionCopy,
@@ -17,6 +18,21 @@ afterEach(cleanup);
 describe('OVERVIEW_SECTION_TITLE', () => {
   it('truncates long titles beside the see-more control', () => {
     expect(OVERVIEW_SECTION_TITLE).toMatch(/\btruncate\b/);
+  });
+
+  it('matches Agreements / Proposals page title size and weight', () => {
+    expect(OVERVIEW_SECTION_TITLE).toBe(
+      'craft-page-title min-w-0 flex-1 truncate text-6 font-medium lg:!text-6',
+    );
+    expect(OVERVIEW_SECTION_TITLE).toMatch(/\bcraft-page-title\b/);
+    expect(OVERVIEW_SECTION_TITLE).toMatch(/\btext-6\b/);
+    expect(OVERVIEW_SECTION_TITLE).toMatch(/\bfont-medium\b/);
+    expect(OVERVIEW_SECTION_TITLE).not.toMatch(/\btext-base\b/);
+    expect(OVERVIEW_SECTION_TITLE).not.toMatch(/\bfont-semibold\b/);
+    // `text-6` is 24px; Hypha `--spacing-5` is also 24px, so `size-5` matches.
+    expect(OVERVIEW_SECTION_HEADING_ICON).toBe(
+      'size-5 shrink-0 text-neutral-11',
+    );
   });
 });
 

@@ -12,8 +12,8 @@ import { Button } from '@hypha-platform/ui';
 
 import { firstTwoMarkdownParagraphs } from './overview-ops-helpers';
 import {
-  OVERVIEW_CARD_TITLE,
   OVERVIEW_HEADER_ICON,
+  OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewMissionCopy,
   OverviewQuiet,
@@ -58,9 +58,7 @@ export function OverviewMissionWidget({
           strokeWidth={1.5}
           aria-hidden
         />
-        <h2 className={`${OVERVIEW_CARD_TITLE} flex-1`}>
-          {title ?? t('missionLabel')}
-        </h2>
+        <h2 className={OVERVIEW_SECTION_TITLE}>{title ?? t('missionLabel')}</h2>
         <Button
           asChild
           variant="outline"

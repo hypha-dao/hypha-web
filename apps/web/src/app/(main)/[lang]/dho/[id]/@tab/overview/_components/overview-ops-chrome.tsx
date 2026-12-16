@@ -48,11 +48,12 @@ export function OverviewWidgetShell({
 
 export const OVERVIEW_HEADER_ICON = 'size-3.5 shrink-0 text-neutral-11';
 
-export const OVERVIEW_CARD_TITLE =
-  'min-w-0 truncate text-base font-semibold leading-snug text-foreground';
+/** Same size as Proposals/Agreements titles (`text-6` = 24px = `size-5`). */
+export const OVERVIEW_SECTION_HEADING_ICON = 'size-5 shrink-0 text-neutral-11';
 
+/** Same title treatment as Agreements `TabScreenTitle` / Proposals page h1. */
 export const OVERVIEW_SECTION_TITLE =
-  'craft-page-title min-w-0 flex-1 truncate whitespace-nowrap text-base font-semibold leading-snug sm:text-lg';
+  'craft-page-title min-w-0 flex-1 truncate text-6 font-medium lg:!text-6';
 
 /**
  * Same body copy as OverviewQuiet, calendar empty, and Compass unofficial

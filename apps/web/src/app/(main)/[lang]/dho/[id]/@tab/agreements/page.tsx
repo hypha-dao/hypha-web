@@ -1,6 +1,7 @@
 import { Locale } from '@hypha-platform/i18n';
 import {
   DocumentsSections,
+  namedSpaceScreen,
   SpaceTabAccessWrapper,
 } from '@hypha-platform/epics';
 import { DirectionType } from '@hypha-platform/core/client';
@@ -35,7 +36,12 @@ export default async function AgreementsPage(props: PageProps) {
     <SpaceTabAccessWrapper spaceId={web3SpaceId} spaceSlug={id}>
       <div className="flex flex-col gap-4 py-4">
         <TabScreenTitle
-          title={tCommon('Agreements')}
+          title={namedSpaceScreen(
+            'agreements',
+            tCommon('Agreements'),
+            spaceFromDb.screenLayout,
+            lang,
+          )}
           count={spaceFromDb?.documentCount ?? null}
           lang={lang}
         />

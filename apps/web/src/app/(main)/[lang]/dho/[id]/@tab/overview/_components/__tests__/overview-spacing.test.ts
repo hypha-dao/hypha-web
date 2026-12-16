@@ -94,4 +94,43 @@ describe('overview section stack gaps', () => {
     expect(quests).not.toContain('stripMarkdownToPlain');
     expect(quests).not.toMatch(/quest\.goal/);
   });
+
+  it('uses the Proposals/Agreements title class on all five overview widgets', () => {
+    for (const file of [
+      '../overview-mission-widget.tsx',
+      '../overview-upcoming-calls-widget.tsx',
+      '../overview-liquid-treasury-widget.tsx',
+      '../overview-quests-widget.tsx',
+      '../overview-top-signals-widget.tsx',
+    ]) {
+      const source = read(file);
+      expect(source).toContain('OVERVIEW_SECTION_TITLE');
+      expect(source).not.toContain('OVERVIEW_CARD_TITLE');
+    }
+  });
+
+  it('puts nav icons on quests and top-signals headings', () => {
+    const quests = read('../overview-quests-widget.tsx');
+    const signals = read('../overview-top-signals-widget.tsx');
+    expect(quests).toContain('OVERVIEW_SECTION_HEADING_ICON');
+    expect(quests).toContain('SPACE_SECTION_NAV_ICONS.quests');
+    expect(signals).toContain('OVERVIEW_SECTION_HEADING_ICON');
+    expect(signals).toContain('SPACE_SECTION_NAV_ICONS.coherence');
+  });
+
+  it('uses the custom sidebar name for the overview page heading', () => {
+    const home = read('../space-ops-home.tsx');
+    expect(home).toContain('namedSpaceScreen(');
+    expect(home).toContain("'overview'");
+  });
+
+  it('drops the people heading above member avatars', () => {
+    const dashboard = read('../space-dashboard.tsx');
+    const start = dashboard.indexOf('function SpaceMemberCircles');
+    const next = dashboard.indexOf('\nfunction ', start + 1);
+    const circles = dashboard.slice(start, next);
+    expect(circles).toContain('aria-label={title}');
+    expect(circles).not.toContain('SECTION_TITLE');
+    expect(circles).not.toMatch(/<h2\b/);
+  });
 });

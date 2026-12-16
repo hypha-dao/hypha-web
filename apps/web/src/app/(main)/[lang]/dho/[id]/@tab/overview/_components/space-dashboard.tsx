@@ -240,13 +240,8 @@ function SpaceMemberCircles({
   return (
     <section aria-label={title} className="min-w-0 max-w-full">
       {loading ? (
-        <div className="h-7 w-40 bg-neutral-3" aria-hidden />
-      ) : (
-        <h2 className={SECTION_TITLE}>{title}</h2>
-      )}
-      {loading ? (
         <div
-          className="mt-4 flex max-w-full flex-nowrap gap-3 overflow-hidden"
+          className="flex max-w-full flex-nowrap gap-3 overflow-hidden"
           aria-hidden
         >
           {Array.from({ length: 5 }, (_, index) => (
@@ -260,7 +255,7 @@ function SpaceMemberCircles({
       ) : (
         <ul
           ref={listRef}
-          className="mt-4 flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
+          className="flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
         >
           {visible.map((person) => {
             const name = personLabel(person);

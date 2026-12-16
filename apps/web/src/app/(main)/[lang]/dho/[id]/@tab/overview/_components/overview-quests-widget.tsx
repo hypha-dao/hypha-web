@@ -23,6 +23,7 @@ import {
   selectActiveQuests,
 } from './overview-ops-helpers';
 import {
+  OVERVIEW_SECTION_HEADING_ICON,
   OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewQuiet,
@@ -175,11 +176,21 @@ export function OverviewQuestsWidget({
     (persons.data ?? []).some((member) => member.id === person.id);
   const quests = selectActiveQuests(overview?.quests ?? [], 2);
   const createHref = `${home}/quests/new?fresh=1`;
+  const QuestsIcon = SPACE_SECTION_NAV_ICONS.quests;
 
   return (
     <section className="flex min-w-0 flex-col gap-5">
       <div className="flex w-full min-w-0 items-center justify-between gap-2">
-        <h2 className={OVERVIEW_SECTION_TITLE}>{title ?? t('questsTitle')}</h2>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <QuestsIcon
+            className={OVERVIEW_SECTION_HEADING_ICON}
+            strokeWidth={1.5}
+            aria-hidden
+          />
+          <h2 className={OVERVIEW_SECTION_TITLE}>
+            {title ?? t('questsTitle')}
+          </h2>
+        </div>
         <OverviewSeeMoreButton
           href={`${home}/quests`}
           label={t('questsSeeMore')}

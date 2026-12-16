@@ -1,6 +1,10 @@
 import { POLL } from '@hypha-platform/core/client';
 import { Locale } from '@hypha-platform/i18n';
-import { MembersSection, SpaceTabAccessWrapper } from '@hypha-platform/epics';
+import {
+  MembersSection,
+  namedSpaceScreen,
+  SpaceTabAccessWrapper,
+} from '@hypha-platform/epics';
 import { getSpaceBySlug } from '@hypha-platform/core/server';
 import { getTranslations } from 'next-intl/server';
 
@@ -28,7 +32,12 @@ export default async function MembershipPage(props: PageProps) {
     <SpaceTabAccessWrapper spaceId={web3SpaceId as number} spaceSlug={id}>
       <div className="flex flex-col gap-4 py-4">
         <TabScreenTitle
-          title={tCommon('Members')}
+          title={namedSpaceScreen(
+            'members',
+            tCommon('Members'),
+            spaceFromDb?.screenLayout,
+            lang,
+          )}
           count={spaceFromDb?.memberCount ?? null}
           lang={lang}
         />

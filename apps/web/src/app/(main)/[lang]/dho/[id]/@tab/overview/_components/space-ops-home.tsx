@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
 import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
+import { namedSpaceScreen } from '@hypha-platform/epics';
 import { cn } from '@hypha-platform/ui-utils';
 import { TabScreenTitle } from '../../_components/tab-screen-title';
 import { OVERVIEW_PAGE_PAD_CLASS } from './overview-spacing';
@@ -21,6 +22,7 @@ import { SpaceDashboard } from './space-dashboard';
  */
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
   const t = useTranslations('OverviewOps');
+  const locale = useLocale();
   const { space } = useSpaceBySlug(spaceSlug);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
 
@@ -43,7 +45,14 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
         OVERVIEW_PAGE_PAD_CLASS,
       )}
     >
-      <TabScreenTitle title={t('pageTitle')} />
+      <TabScreenTitle
+        title={namedSpaceScreen(
+          'overview',
+          t('pageTitle'),
+          space?.screenLayout,
+          locale,
+        )}
+      />
       <SpaceDashboard
         spaceSlug={spaceSlug}
         showBanner={bannerOn}

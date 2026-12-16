@@ -21,6 +21,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionGate } from '../../common/action-capabilities';
+import { namedSpaceScreen } from '../../common/space-section-nav';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
 import { useCompassEditable } from '../hooks/use-compass-editable';
@@ -239,7 +240,12 @@ export function SpaceContextSection({
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <h1 className="craft-page-title text-6 font-medium">
-                {t('title')}
+                {namedSpaceScreen(
+                  'context',
+                  t('title'),
+                  space?.screenLayout,
+                  locale,
+                )}
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-3 sm:justify-end">

@@ -16,8 +16,8 @@ import {
   liquidTreasuryTotalUsd,
 } from './overview-ops-helpers';
 import {
-  OVERVIEW_CARD_TITLE,
   OVERVIEW_HEADER_ICON,
+  OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
@@ -77,7 +77,7 @@ export function OverviewLiquidTreasuryWidget({
             strokeWidth={1.5}
             aria-hidden
           />
-          <h2 className={`${OVERVIEW_CARD_TITLE} flex-1`}>
+          <h2 className={OVERVIEW_SECTION_TITLE}>
             {title ?? t('liquidTreasuryTitle')}
           </h2>
         </div>
