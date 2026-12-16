@@ -128,6 +128,10 @@ import {
 } from './screenshare-capture-exclusion';
 import { applyScreenshareTrackContentHints } from './screenshare-voice-boost';
 import {
+  nextPinnedUploadContext,
+  resolveRecordingUploadSpaceSlug,
+} from './call-recording-upload-context';
+import {
   clearPersistedPendingRecordingUpload,
   persistPendingRecordingUpload,
   restorePendingRecordingUpload,
@@ -741,11 +745,10 @@ export function useSpaceGroupCall(
     const slug = latestSpaceSlugRef.current;
     const activeRoom = roomId?.trim();
     if (!token || !slug || !activeRoom) return;
-    pinnedUploadContextRef.current = {
-      authToken: token,
-      spaceSlug: slug,
-      roomId: activeRoom,
-    };
+    pinnedUploadContextRef.current = nextPinnedUploadContext(
+      pinnedUploadContextRef.current,
+      { authToken: token, spaceSlug: slug, roomId: activeRoom },
+    );
   }, [callState, roomId, spaceSlug, authToken]);
 
   useEffect(() => {
@@ -1129,19 +1132,24 @@ export function useSpaceGroupCall(
       latestAuthTokenRef.current ??
       pinnedUploadContextRef.current?.authToken ??
       null;
-    const slug =
-      latestSpaceSlugRef.current ??
-      pinnedUploadContextRef.current?.spaceSlug ??
-      null;
     const activeRoomId =
       runtime?.recordedRoomId?.trim() ||
       roomId?.trim() ||
       pinnedUploadContextRef.current?.roomId ||
       null;
+    // #2955: the pinned slug wins when its room is the recorded room.
+    const slug = resolveRecordingUploadSpaceSlug({
+      latestSpaceSlug: latestSpaceSlugRef.current,
+      pinned: pinnedUploadContextRef.current,
+      recordedRoomId: activeRoomId,
+    });
     if (!runtime) {
       recordingRuntimeRef.current = null;
       if (!recordingFinalizeInFlightRef.current) {
         setRecordingStatus('idle');
+        // #2955: a call that ended without a recording must not pass its upload pin to the next
+        // call (the pin keeps its space for the same room).
+        pinnedUploadContextRef.current = null;
       }
       return;
     }
@@ -3431,11 +3439,10 @@ export function useSpaceGroupCall(
       const activeRoom =
         roomId?.trim() || pinnedUploadContextRef.current?.roomId?.trim() || '';
       if (token && slug && activeRoom) {
-        pinnedUploadContextRef.current = {
-          authToken: token,
-          spaceSlug: slug,
-          roomId: activeRoom,
-        };
+        pinnedUploadContextRef.current = nextPinnedUploadContext(
+          pinnedUploadContextRef.current,
+          { authToken: token, spaceSlug: slug, roomId: activeRoom },
+        );
       }
       void beginCaptureRuntimeAsync();
     },
