@@ -81,6 +81,7 @@ vi.mock('next-intl', () => ({
         'drafts.notSetChat': 'Not set yet — reply in chat or click to edit',
         'drafts.hintFill':
           'Fills in live as you chat · click any section to edit',
+        'drafts.stillLoading': 'Your draft is still loading. Try again.',
       } as Record<string, string>
     )[key] ?? key),
 }));
@@ -247,7 +248,10 @@ function emptyDraft(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function seedSession(draftId: number | null = 4) {
+function seedSession(
+  draftId: number | null = 4,
+  updatedAt: string | null = draftId ? '2026-11-09T20:02:00.000Z' : null,
+) {
   window.sessionStorage.setItem(
     questCreateSessionKey(SPACE),
     JSON.stringify({
@@ -275,7 +279,7 @@ function seedSession(draftId: number | null = 4) {
       pending: null,
       checkpoint: null,
       draftId,
-      updatedAt: draftId ? '2026-11-09T20:02:00.000Z' : null,
+      updatedAt,
       authorPersonId: 7,
     }),
   );
@@ -1192,6 +1196,38 @@ describe('quest create draft persistence', () => {
       window.sessionStorage.getItem(questCreateSessionKey(SPACE)),
     ).toBeNull();
   });
+
+  it('stops submit when the draft is still hydrating after the wait', async () => {
+    seedSession(4, null);
+    harness.getQuestDraftRequest.mockImplementation(
+      () => new Promise(() => {}),
+    );
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+
+    await waitFor(() => {
+      expect(
+        screen
+          .getByTestId('quest-draft-save-status')
+          .getAttribute('data-state'),
+      ).toBe('loading');
+      expect(
+        (screen.getByTestId('create-quest-button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('create-quest-button'));
+    fireEvent.click(screen.getByTestId('confirm-create-proposal-button'));
+
+    expect(
+      await screen.findByText(
+        'Your draft is still loading. Try again.',
+        { exact: true },
+        { timeout: 15_000 },
+      ),
+    ).toBeTruthy();
+    expect(harness.createSpaceQuestRequest).not.toHaveBeenCalled();
+    expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
+  }, 20_000);
 
   it('flushes helper autosave before POST so expectedUpdatedAt is current', async () => {
     seedSession(4);

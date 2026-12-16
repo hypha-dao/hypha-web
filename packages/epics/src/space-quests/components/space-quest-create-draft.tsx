@@ -1664,8 +1664,8 @@ export function SpaceQuestCreateDraft({
 
       // Flush helper autosave before create so a goal-only edit plus fast
       // submit cannot POST the previous expectedUpdatedAt and 409. Forced
-      // save returns null while hydrating — wait, then skip rather than
-      // treating that as a failed save.
+      // save returns null while hydrating — wait, then stop rather than
+      // posting a stale expectedUpdatedAt.
       if (serverDraftIdRef.current) {
         if (draftHydratingRef.current) {
           await new Promise<void>((resolve) => {
@@ -1680,13 +1680,15 @@ export function SpaceQuestCreateDraft({
             tick();
           });
         }
-        if (!draftHydratingRef.current) {
-          const saved = await saveDraftToServer(true);
-          if (draftConflictRef.current) return;
-          if (!saved) {
-            setSubmitError('Save the latest edits and try again.');
-            return;
-          }
+        if (draftHydratingRef.current) {
+          setSubmitError(tDrafts('drafts.stillLoading'));
+          return;
+        }
+        const saved = await saveDraftToServer(true);
+        if (draftConflictRef.current) return;
+        if (!saved) {
+          setSubmitError('Save the latest edits and try again.');
+          return;
         }
       }
 

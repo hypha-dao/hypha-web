@@ -1065,6 +1065,29 @@ async function assertPersonIdsAreSpaceMembers({
     : null;
 }
 
+function documentCreatorIsQuestCreatorOrLead(
+  creatorId: number | null | undefined,
+  quest: {
+    creatorPersonId: number | null;
+    leadPersonId: number | null;
+    members: Array<{
+      personId: number | null;
+      roleLabel?: string | null;
+      isLead?: boolean;
+    }>;
+  },
+): boolean {
+  if (creatorId == null) return false;
+  if (quest.creatorPersonId === creatorId) return true;
+  if (quest.leadPersonId === creatorId) return true;
+  return quest.members.some(
+    (member) =>
+      member.personId === creatorId &&
+      (member.isLead === true ||
+        member.roleLabel?.trim().toLowerCase() === 'lead'),
+  );
+}
+
 export async function updateSpaceQuest(
   {
     spaceSlug,
@@ -1137,15 +1160,20 @@ export async function updateSpaceQuest(
       .from(spaceQuests)
       .where(eq(spaceQuests.proposalDocumentId, patch.proposalDocumentId))
       .limit(1);
-    // Resume may have created the agreement as another lead; the actor is
-    // already the quest creator or lead. Accept the document when it still
-    // looks like this quest's unlinked proposal (Quest label, matching
-    // embedded slug/terms, not linked elsewhere).
+    // First-link: the actor authored the document, or this is a resume of
+    // an unlinked quest whose document was created by the quest's creator
+    // or a lead. Matching Quest label / terms / unlinked still required.
+    const actorAuthored = actor.id != null && doc?.creatorId === actor.id;
+    const isResume =
+      current.sourceDraftId != null && current.proposalDocumentId == null;
+    const resumeByQuestLead =
+      isResume && documentCreatorIsQuestCreatorOrLead(doc?.creatorId, current);
     if (
       !doc ||
       doc.spaceId !== current.spaceId ||
       doc.label !== QUEST_DOCUMENT_LABEL ||
-      linked
+      linked ||
+      (!actorAuthored && !resumeByQuestLead)
     ) {
       return { ok: false, error: 'invalid_input' };
     }

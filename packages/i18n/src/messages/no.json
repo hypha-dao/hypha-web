@@ -6371,7 +6371,8 @@
       "hintFill": "Fylles ut live mens du chatter · klikk på en seksjon for å redigere",
       "hintEdit": "Klikk på en seksjon for å redigere",
       "notSetChat": "Ikke angitt ennå — svar i chatten eller klikk for å redigere",
-      "notSetEdit": "Ikke angitt ennå — klikk for å redigere"
+      "notSetEdit": "Ikke angitt ennå — klikk for å redigere",
+      "stillLoading": "Utkastet ditt lastes fortsatt. Prøv igjen."
     },
     "updates": {
       "before": "Før",

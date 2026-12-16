@@ -6366,7 +6366,8 @@
       "hintFill": "Se remplit en direct pendant la discussion · cliquez sur une section pour la modifier",
       "hintEdit": "Cliquez sur une section pour la modifier",
       "notSetChat": "Pas encore défini — répondez dans le chat ou cliquez pour modifier",
-      "notSetEdit": "Pas encore défini — cliquez pour modifier"
+      "notSetEdit": "Pas encore défini — cliquez pour modifier",
+      "stillLoading": "Votre brouillon est encore en cours de chargement. Réessayez."
     },
     "updates": {
       "before": "Avant",

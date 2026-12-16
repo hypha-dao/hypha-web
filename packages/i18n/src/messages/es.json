@@ -6383,7 +6383,8 @@
       "hintFill": "Se completa en vivo mientras conversas · haz clic en cualquier sección para editar",
       "hintEdit": "Haz clic en cualquier sección para editar",
       "notSetChat": "Aún sin definir — responde en el chat o haz clic para editar",
-      "notSetEdit": "Aún sin definir — haz clic para editar"
+      "notSetEdit": "Aún sin definir — haz clic para editar",
+      "stillLoading": "Tu borrador todavía se está cargando. Inténtalo de nuevo."
     },
     "updates": {
       "before": "Antes",

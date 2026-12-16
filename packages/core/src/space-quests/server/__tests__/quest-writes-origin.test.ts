@@ -836,6 +836,47 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
     expect(consumeSpaceQuestDraft).toHaveBeenCalled();
   });
 
+  it('refuses to link another user’s matching Quest document when the quest has no source draft', async () => {
+    const otherLead = { id: 9, name: 'Other Lead', avatarUrl: null };
+    vi.mocked(getSpaceQuestBySlug).mockResolvedValue({
+      ...proposedLinked,
+      creatorPersonId: 7,
+      leadPersonId: 9,
+      leadName: 'Other Lead',
+      members: [
+        {
+          personId: 9,
+          memberName: 'Other Lead',
+          roleLabel: 'Lead',
+          responsibilities: [],
+        },
+      ],
+      proposalDocumentId: null,
+      proposalSlug: null,
+      sourceDraftId: null,
+      sourceDraftUpdatedAt: null,
+    } as never);
+    const { db } = captureDb({
+      documentRows: [{ ...votingDocument, creatorId: 7 }],
+    });
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+    });
+
+    const result = await updateSpaceQuest(
+      {
+        spaceSlug: 'alpha',
+        questSlug: 'garden',
+        patch,
+        actor: otherLead,
+      },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toEqual({ ok: false, error: 'invalid_input' });
+    expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
+  });
+
   it('treats a 0-row link UPDATE as a retry when this document is already linked', async () => {
     const unlinked = { ...proposedLinked, proposalDocumentId: null };
     vi.mocked(getSpaceQuestBySlug)
