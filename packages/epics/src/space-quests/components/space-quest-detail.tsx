@@ -88,7 +88,10 @@ import {
   type SpaceQuestDraftChatMessage,
 } from '../../common/human-chat-panel-context';
 import { recordMobilizedAiAgentsForQuestion } from '../../common/ai-agent-competencies';
-import { useQuestEditEnabled } from '../../common/action-capabilities';
+import {
+  useDiscussionEnabled,
+  useQuestEditEnabled,
+} from '../../common/action-capabilities';
 import {
   EditQuestDeliverablesModal,
   EditQuestGoalModal,
@@ -1332,10 +1335,10 @@ export function SpaceQuestDetail({
   tab?: SpaceQuestDetailTab;
   taskSlug?: string | null;
   /**
-   * White label: no discussion (a Matrix room the delivery does not reach),
-   * and no edit controls or Settings tab either, unless the delivery's
-   * capabilities enable quest editing (a host with login whose client lists
-   * `quest`; the handlers still decide who may write).
+   * White label: no discussion and no edit controls or Settings tab, unless
+   * the delivery's capabilities enable them: discussion where its chat engine
+   * runs, editing where the client lists `quest` (a host with login; the
+   * handlers still decide who may write).
    */
   readOnly?: boolean;
   hrefs?: SpaceQuestDetailHrefs;
@@ -1343,6 +1346,10 @@ export function SpaceQuestDetail({
   const questEditLive = useQuestEditEnabled();
   // Edit controls: the main app, or a delivery that enabled quest editing.
   const canWrite = !readOnly || questEditLive;
+  // Discussion (quest and task rooms): the main app, or a delivery whose chat
+  // engine runs.
+  const discussionLive = useDiscussionEnabled();
+  const canDiscuss = !readOnly || discussionLive;
   const locale = useLocale();
   const t = useTranslations('SpaceQuests');
   const router = useRouter();
@@ -1451,14 +1458,14 @@ export function SpaceQuestDetail({
     // A failed refresh can keep the previous quest while `error` is set.
     // Recording the slug then blocks the open once the error clears.
     if (error) return;
-    if (readOnly) return;
+    if (!canDiscuss) return;
     if (!quest) return;
     if (!quest.chatRoomId?.trim()) return;
     if (tab === 'tasks' && taskSlug) return;
     if (autoOpenedDiscussionRef.current === quest.slug) return;
     autoOpenedDiscussionRef.current = quest.slug;
     openDiscussionRef.current();
-  }, [error, quest, readOnly, tab, taskSlug]);
+  }, [canDiscuss, error, quest, tab, taskSlug]);
   const sendDetailRef = useRef<(overridePrompt?: string) => void>(() => {});
   const triggerDetailSend = useCallback(() => {
     sendDetailRef.current();
@@ -1559,7 +1566,7 @@ export function SpaceQuestDetail({
   chatModeRef.current = chatMode;
 
   useEffect(() => {
-    if (readOnly) return;
+    if (!canDiscuss) return;
     if (!quest || quest.status === 'proposed') return;
     const activeTaskSlug = tab === 'tasks' ? taskSlug?.trim() || null : null;
     if (!activeTaskSlug) {
@@ -1649,9 +1656,9 @@ export function SpaceQuestDetail({
     };
   }, [
     applyTaskToQuest,
+    canDiscuss,
     getAccessToken,
     quest,
-    readOnly,
     refresh,
     spaceSlug,
     t,
@@ -2163,7 +2170,7 @@ export function SpaceQuestDetail({
         />
       </header>
 
-      {!readOnly ? (
+      {canDiscuss ? (
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"

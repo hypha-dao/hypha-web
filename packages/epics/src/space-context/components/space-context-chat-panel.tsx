@@ -30,6 +30,7 @@ import {
 } from '../hooks/use-space-context';
 import { useSpaceContextSectionAgent } from '../hooks/use-space-context-section-agent';
 import { useCompassEditable } from '../hooks/use-compass-editable';
+import { useDiscussionEnabled } from '../../common/action-capabilities';
 import { spaceContextProposeHref } from './propose-href';
 import { MemoryProse } from '../../coherence/components/memory-prose';
 import { sectionNotice } from './space-context-card';
@@ -53,10 +54,16 @@ function useSectionTitle(
 export function SpaceContextSidePanel({
   spaceSlug,
   sectionKey,
+  readOnly = false,
+  proposeHref,
   onClose,
 }: {
   spaceSlug: string;
   sectionKey: SpaceContextSectionKey;
+  /** As on `SpaceContextChatPanel`. */
+  readOnly?: boolean;
+  /** Where Submit for voting goes. Absent: the main app's create page. */
+  proposeHref?: (sectionKeys: SpaceContextSectionKey[]) => string;
   onClose: () => void;
 }) {
   const locale = useLocale();
@@ -76,9 +83,14 @@ export function SpaceContextSidePanel({
           spaceTitle={space?.title}
           sectionKey={sectionKey}
           canMutate={canMutate}
+          readOnly={readOnly}
           onClose={onClose}
           onPropose={(keys) =>
-            router.push(spaceContextProposeHref(locale, spaceSlug, keys))
+            router.push(
+              proposeHref
+                ? proposeHref(keys)
+                : spaceContextProposeHref(locale, spaceSlug, keys),
+            )
           }
         />
       </SidebarContent>
@@ -100,25 +112,32 @@ export function SpaceContextChatPanel({
   spaceTitle?: string;
   sectionKey: SpaceContextSectionKey;
   canMutate: boolean;
-  /** Reading only (white label): the section without its discussion. */
+  /**
+   * Reading only (white label): the section without its discussion, unless
+   * the delivery's chat engine runs.
+   */
   readOnly?: boolean;
   onClose: () => void;
   onPropose: (keys: SpaceContextSectionKey[]) => void;
 }) {
   const t = useTranslations('SpaceContext');
   const sectionTitle = useSectionTitle(spaceSlug, sectionKey);
+  const discussionEnabled = useDiscussionEnabled();
+  const showDiscussion = !readOnly || discussionEnabled;
 
   return (
     <aside
       className={cn(
         'craft-card flex h-full w-full flex-col xl:w-[28rem] xl:shrink-0',
         // The height is for the discussion; reading only has none.
-        !readOnly && 'min-h-[40rem]',
+        showDiscussion && 'min-h-[40rem]',
       )}
     >
       <header className="flex items-start justify-between gap-3 border-b border-border/70 px-3.5 py-3">
         <div className="min-w-0">
-          {readOnly ? null : <p className="craft-meta">{t('chat.title')}</p>}
+          {showDiscussion ? (
+            <p className="craft-meta">{t('chat.title')}</p>
+          ) : null}
           <h2 className="mt-1 truncate text-3 font-medium [font-family:var(--font-family-heading)] tracking-[-0.03em]">
             {sectionTitle}
           </h2>
@@ -164,9 +183,12 @@ function SpaceContextSectionBody({
   onClose: () => void;
   onPropose: (keys: SpaceContextSectionKey[]) => void;
 }) {
-  // Reading only: no discussion (nor its section agent). No edit, withdraw or
-  // propose control either, unless the delivery enabled `compass`.
+  // Reading only: no edit, withdraw or propose control, unless the delivery
+  // enabled `compass`; no discussion, unless its chat engine runs (the
+  // section agent then answers only where agent replies are on).
   const canMutate = useCompassEditable(canMutateProp, readOnly);
+  const discussionEnabled = useDiscussionEnabled();
+  const showDiscussion = !readOnly || discussionEnabled;
   const t = useTranslations('SpaceContext');
   const tCoherence = useTranslations('CoherenceTab');
   const { getAccessToken } = useAuthentication();
@@ -276,7 +298,7 @@ function SpaceContextSectionBody({
         />
       ) : null}
 
-      {readOnly ? (
+      {!showDiscussion ? (
         // Reading only: no discussion, but a section that fails to load says so.
         error ? (
           <p className="px-4 py-3 text-2 text-neutral-11">
@@ -287,7 +309,9 @@ function SpaceContextSectionBody({
         <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 py-3">
           {error ? (
             <p className="text-2 text-neutral-11">{t('chat.loadError')}</p>
-          ) : !canMutate ? (
+          ) : !canMutateProp ? (
+            // The discussion is for members (`canMutateProp`), whether or not
+            // this delivery lets them edit.
             <p className="text-2 text-neutral-11">{t('chat.membersOnly')}</p>
           ) : !isMatrixAvailable ? (
             <p className="text-2 text-neutral-11">{t('chat.signInHint')}</p>

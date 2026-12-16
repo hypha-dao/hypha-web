@@ -34,6 +34,11 @@ vi.mock('../../../data-access/spaces', () => ({
   listSpacesByWeb3Ids: vi.fn(),
 }));
 
+// The space detail builder lives next to the list (signal boards are not under test here).
+vi.mock('../../../data-access/signals', () => ({
+  readSignalWorkflowConfig: vi.fn(),
+}));
+
 vi.mock('../../../coherence/server/web3/get-member-voting-power', () => ({
   getMemberVotingPower: vi.fn(),
 }));
@@ -142,6 +147,10 @@ describe('GET /api/v2/spaces (twin: GET /api/v1/spaces)', () => {
       memberCount: 5,
       memberAddresses: ['0xaaa', '0xbbb'],
       flags: [],
+      // The space's own executor address stays; the room and the creator's wallet do not.
+      address: '0x000000000000000000000000000000000000a1fa',
+      chatRoomId: '!room-sentinel:matrix.example',
+      creatorAddress: '0xcreator-sentinel',
     },
     {
       id: 2,
@@ -163,7 +172,11 @@ describe('GET /api/v2/spaces (twin: GET /api/v1/spaces)', () => {
         minus(v1Body[i]!, V2_EXPLICIT_OMISSIONS.spacesListItem),
       );
       expect(item).not.toHaveProperty('memberAddresses');
+      expect(item).not.toHaveProperty('chatRoomId');
+      expect(item).not.toHaveProperty('creatorAddress');
     });
+    expect(plain.body.data[0]).toHaveProperty('address', v1Body[0]!.address);
+    expect(JSON.stringify(plain.body)).not.toContain('sentinel');
     expect(findDenied(plain.body)).toEqual([]);
     expect(plain.body.data[0]).not.toHaveProperty('visibility');
 

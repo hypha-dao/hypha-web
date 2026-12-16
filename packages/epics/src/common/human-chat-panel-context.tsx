@@ -99,6 +99,10 @@ export type OpenCoherenceChatOptions = {
 export type SpaceContextPanelSection = {
   spaceSlug: string;
   sectionKey: SpaceContextSectionKey;
+  /** The page's `readOnly` (white label): edit controls follow the delivery. */
+  readOnly?: boolean;
+  /** Where Submit for voting goes. Absent: the main app's create page. */
+  proposeHref?: (sectionKeys: SpaceContextSectionKey[]) => string;
 };
 
 export type SpaceQuestDraftChatMessage = {
@@ -306,7 +310,9 @@ export function HumanChatPanelProvider({
     (section: SpaceContextPanelSection) => {
       setSpaceContextSection((prev) =>
         prev?.spaceSlug === section.spaceSlug &&
-        prev.sectionKey === section.sectionKey
+        prev.sectionKey === section.sectionKey &&
+        prev.readOnly === section.readOnly &&
+        prev.proposeHref === section.proposeHref
           ? prev
           : section,
       );

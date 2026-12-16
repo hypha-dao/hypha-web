@@ -23,7 +23,15 @@ function useMutuallyExclusivePanels(): boolean {
   return isCompactPanels || isMobile === true;
 }
 
-export function HumanSidebarTrigger() {
+export function HumanSidebarTrigger({
+  calls = true,
+}: {
+  /**
+   * Whether a call in another room shows on the button. Off where the
+   * delivery has no calls (a white-label host).
+   */
+  calls?: boolean;
+} = {}) {
   const {
     open,
     toggle,
@@ -56,7 +64,7 @@ export function HumanSidebarTrigger() {
     getAccessToken: async () => jwt,
     hasAccessToken: Boolean(jwt),
   });
-  const hasCallElsewhere = elsewhereCallEntries.length > 0;
+  const hasCallElsewhere = calls && elsewhereCallEntries.length > 0;
   const hasUnreadMentions = isSpace && unreadMentionCount > 0;
 
   if (!showsHumanChatIcon(pathname, isSpace, isNetwork) || open) return null;
