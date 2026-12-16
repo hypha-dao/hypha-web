@@ -1231,7 +1231,9 @@ describe('quest create draft persistence', () => {
     const saveOrder = harness.saveQuestDraftRequest.mock.invocationCallOrder[0];
     const createOrder =
       harness.createSpaceQuestRequest.mock.invocationCallOrder[0];
-    expect(saveOrder).toBeLessThan(createOrder);
+    expect(saveOrder).toEqual(expect.any(Number));
+    expect(createOrder).toEqual(expect.any(Number));
+    expect(saveOrder ?? 0).toBeLessThan(createOrder ?? 0);
   });
 
   it('removes the server draft once the quest proposal exists', async () => {
