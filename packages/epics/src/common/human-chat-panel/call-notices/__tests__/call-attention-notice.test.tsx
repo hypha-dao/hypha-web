@@ -98,14 +98,17 @@ describe('raised-hands notice in the slot', () => {
     raised,
     inCall = true,
     connected = true,
+    namesReady = true,
   }: {
     raised: string[];
     inCall?: boolean;
     connected?: boolean;
+    namesReady?: boolean;
   }) {
     const attention = useCallAttentionNotice({
       inCall,
       connected,
+      namesReady,
       raised,
       resolveName: (id) => id,
       title: 'Raised hands',
@@ -211,6 +214,15 @@ describe('raised-hands notice in the slot', () => {
     wait(CALL_NOTICE_SWAP_MIN_MS);
     expect(card()).toBeNull();
     expect(chip()).toBeNull();
+  });
+
+  it('waits for the names instead of showing a placeholder that then swaps', () => {
+    const view = render(<Harness raised={['Ana']} namesReady={false} />);
+    expect(card()).toBeNull();
+    expect(chip()).not.toBeNull();
+    wait(CALL_NOTICE_RECORDING_CARD_MS + 100);
+    view.rerender(<Harness raised={['Ana']} />);
+    expect(card()?.textContent).toContain('1. Ana');
   });
 
   it('does not announce again after a reconnect, but does in the next call', () => {

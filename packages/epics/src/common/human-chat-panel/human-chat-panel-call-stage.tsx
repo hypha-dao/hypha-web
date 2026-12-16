@@ -1183,7 +1183,12 @@ export function useCallParticipantName(
   userId: string,
   resolveMemberLabel: (userId: string | undefined) => string,
   fallback: string,
-): { text: string; showSkeleton: boolean; hyphaAvatarUrl?: string } {
+): {
+  text: string;
+  showSkeleton: boolean;
+  hyphaAvatarUrl?: string;
+  resolving: boolean;
+} {
   const syncLabel = useMemo(() => {
     const roster = resolveMemberLabel(userId)?.trim();
     if (roster && !looksLikeTechnicalMatrixDisplayName(roster, userId)) {
@@ -1197,13 +1202,18 @@ export function useCallParticipantName(
   const needsProfile = needsHyphaResolutionForCallLabel(syncLabel, userId);
   const canonicalSub = matrixUserIdToCanonicalPrivySub(userId);
   const needsMatrixLinkLookup = needsProfile && !canonicalSub;
-  const { privyUserId: linkedSub } = useUserPrivyIdByMatrixId({
-    matrixUserId: needsMatrixLinkLookup ? userId : undefined,
-  });
+  const { privyUserId: linkedSub, isLoading: loadingLink } =
+    useUserPrivyIdByMatrixId({
+      matrixUserId: needsMatrixLinkLookup ? userId : undefined,
+    });
   const resolvedSub = canonicalSub ?? linkedSub;
-  const { person } = usePersonBySub({
+  const { person, isLoading: loadingPerson } = usePersonBySub({
     sub: resolvedSub,
   });
+  /** The Hypha profile is still being looked up: `text` may still change to the person's name. */
+  const resolving =
+    needsProfile &&
+    (Boolean(loadingLink) || (Boolean(resolvedSub) && Boolean(loadingPerson)));
 
   const text = useMemo(() => {
     const fromPerson = person ? formatHyphaPersonName(person) : '';
@@ -1227,7 +1237,7 @@ export function useCallParticipantName(
   const showSkeleton = false;
   const hyphaAvatarUrl = person?.avatarUrl?.trim() || undefined;
 
-  return { text, showSkeleton, hyphaAvatarUrl };
+  return { text, showSkeleton, hyphaAvatarUrl, resolving };
 }
 
 function CallParticipantPlaceholderTile({

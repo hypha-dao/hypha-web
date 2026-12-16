@@ -248,7 +248,11 @@ function useGlobalCallDockValue() {
     spaceSlug: string;
     roomId: string;
     kind: 'recording' | 'transcript';
+    /** Stored after the call ended: shown on the closing call window, not as an in-call notice. */
+    afterCall: boolean;
   } | null>(null);
+  /** Whether the call is up, for a save that lands after the call has gone. */
+  const callConnectedRef = React.useRef(false);
   const dismissSavedCapture = React.useCallback(
     () => setSavedCapture(null),
     [],
@@ -264,7 +268,14 @@ function useGlobalCallDockValue() {
       saved: 'recording' | 'transcript' | null;
     }) => {
       void revalidateSpaceMemoryOrg(slug);
-      if (saved) setSavedCapture({ spaceSlug: slug, roomId, kind: saved });
+      if (saved) {
+        setSavedCapture({
+          spaceSlug: slug,
+          roomId,
+          kind: saved,
+          afterCall: !callConnectedRef.current,
+        });
+      }
     },
     [],
   );
@@ -373,10 +384,17 @@ function useGlobalCallDockValue() {
     inSessionRef.current = inSession;
   }, [inSession]);
 
-  // #2857: after the call has ended, the confirmation keeps the dock up for a moment, then lets go.
+  callConnectedRef.current = call.callState === 'connected';
+  // #2857: a save that finished after the call keeps the dock up for a moment, then lets go. One
+  // from during the call was its in-call notice; it goes with the call, it does not reopen the dock.
   const savingCapture = call.recordingStatus === 'uploading';
   React.useEffect(() => {
-    if (!savedCapture || inSession || savingCapture) return;
+    if (savedCapture && !savedCapture.afterCall && !inSession) {
+      setSavedCapture(null);
+    }
+  }, [inSession, savedCapture]);
+  React.useEffect(() => {
+    if (!savedCapture?.afterCall || inSession || savingCapture) return;
     const timer = window.setTimeout(
       () => setSavedCapture(null),
       SAVED_CAPTURE_HOLD_MS,
@@ -544,7 +562,7 @@ function useGlobalCallDockValue() {
     if (
       call.callState === 'idle' &&
       call.recordingStatus !== 'uploading' &&
-      !savedCapture
+      !savedCapture?.afterCall
     ) {
       setDockMode('thumbnail');
     }
@@ -1183,8 +1201,7 @@ function useGlobalCallDockValue() {
     firePendingRoomSwitchJoin(pendingRoomSwitchJoin);
   }, [pendingRoomSwitchJoin, activeRoomId, firePendingRoomSwitchJoin]);
 
-  const showFloatingDock =
-    inSession || call.recordingStatus === 'uploading' || savedCapture != null;
+  const showFloatingDock = inSession || call.recordingStatus === 'uploading';
   const holdsMatrixSyncForCall =
     inSession ||
     call.recordingStatus === 'uploading' ||

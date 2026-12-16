@@ -60,6 +60,8 @@ export function buildCallAttentionNotice(
 export function useCallAttentionNotice(input: {
   inCall: boolean;
   connected: boolean;
+  /** Every raised hand's name is known: the notice waits for it rather than change wording. */
+  namesReady: boolean;
   /** User ids with a hand up, first raised first. */
   raised: readonly string[];
   resolveName: (userId: string) => string;
@@ -76,7 +78,7 @@ export function useCallAttentionNotice(input: {
   if (next !== state) setState(next);
 
   const notice =
-    connected && next.announcing
+    connected && next.announcing && input.namesReady
       ? buildCallAttentionNotice(raised.map(input.resolveName), input.title)
       : null;
 

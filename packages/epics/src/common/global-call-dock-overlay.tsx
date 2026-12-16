@@ -593,7 +593,7 @@ export function GlobalCallDockOverlay({
     activeRoomId,
     activeSpaceSlug,
     pinnedCallSpaceSlug,
-    showFloatingDock,
+    showFloatingDock: callDockInUse,
     dockMode,
     setDockMode,
     pendingRoomSwitchConfirm,
@@ -695,6 +695,8 @@ export function GlobalCallDockOverlay({
     getRaiseHandOrder,
     floatingReactionsVersion,
   } = useGlobalCallDock();
+  /** #2857: the dock also shows the "saved" screen for a moment after the call ended. */
+  const showFloatingDock = callDockInUse || savedCapture?.afterCall === true;
 
   const {
     onStartScreenshare,
@@ -1663,8 +1665,10 @@ export function GlobalCallDockOverlay({
     [],
   );
   const attention = useCallAttentionNotice({
-    inCall: showFloatingDock,
+    // The call itself, not the dock: the dock also stays up for an upload or the saved screen.
+    inCall: callMediaActive,
     connected: noticesConnected,
+    namesReady: raisedUserIds.every((userId) => userId in raisedNames),
     raised: raisedUserIds,
     resolveName: (userId) =>
       raisedNames[userId] ?? tCapture('callCaptureConsentActorFallback'),
@@ -1727,7 +1731,7 @@ export function GlobalCallDockOverlay({
       onRetryRecordingUpload: () => void retryRecordingUpload(),
       // Held back while the name loads, so the notice does not change its wording on screen.
       captureSaved:
-        savedCapture && !savedCaptureSpaceLoading
+        savedCapture && !savedCapture.afterCall && !savedCaptureSpaceLoading
           ? { kind: savedCapture.kind, spaceName: savedCaptureName }
           : null,
     },
@@ -1948,7 +1952,7 @@ export function GlobalCallDockOverlay({
     callState !== 'initializing';
   /** #2857: the call has ended and its recording was stored; shown for a moment before closing. */
   const captureSavedFinal =
-    savedCapture != null &&
+    savedCapture?.afterCall === true &&
     recordingStatus === 'idle' &&
     outOfCall &&
     callState !== 'disconnecting';
@@ -2399,20 +2403,14 @@ export function GlobalCallDockOverlay({
               data-call-capture-saved=""
               className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2 px-4 py-6 text-center"
             >
-              {savedCaptureSpaceLoading ? null : (
-                <>
-                  <CheckCircle2
-                    aria-hidden
-                    className="h-6 w-6 text-emerald-400"
-                  />
-                  <p className="text-sm text-white">
-                    {savedCaptureWording({
-                      kind: savedCapture.kind,
-                      spaceName: savedCaptureName,
-                    })}
-                  </p>
-                </>
-              )}
+              <CheckCircle2 aria-hidden className="h-6 w-6 text-emerald-400" />
+              <p className="text-sm text-white">
+                {savedCaptureWording({
+                  kind: savedCapture.kind,
+                  // While the name loads, the generic wording: the screen is never empty.
+                  spaceName: savedCaptureSpaceLoading ? null : savedCaptureName,
+                })}
+              </p>
               <button
                 type="button"
                 data-call-interactive=""
