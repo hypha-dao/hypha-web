@@ -54,10 +54,16 @@ function useSectionTitle(
 export function SpaceContextSidePanel({
   spaceSlug,
   sectionKey,
+  readOnly = false,
+  proposeHref,
   onClose,
 }: {
   spaceSlug: string;
   sectionKey: SpaceContextSectionKey;
+  /** As on `SpaceContextChatPanel`. */
+  readOnly?: boolean;
+  /** Where Submit for voting goes. Absent: the main app's create page. */
+  proposeHref?: (sectionKeys: SpaceContextSectionKey[]) => string;
   onClose: () => void;
 }) {
   const locale = useLocale();
@@ -77,9 +83,14 @@ export function SpaceContextSidePanel({
           spaceTitle={space?.title}
           sectionKey={sectionKey}
           canMutate={canMutate}
+          readOnly={readOnly}
           onClose={onClose}
           onPropose={(keys) =>
-            router.push(spaceContextProposeHref(locale, spaceSlug, keys))
+            router.push(
+              proposeHref
+                ? proposeHref(keys)
+                : spaceContextProposeHref(locale, spaceSlug, keys),
+            )
           }
         />
       </SidebarContent>
