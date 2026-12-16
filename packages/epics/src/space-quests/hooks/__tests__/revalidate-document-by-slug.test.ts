@@ -49,4 +49,21 @@ describe('revalidateDocumentBySlug', () => {
       slug: 'quest-test-proposal',
     });
   });
+
+  it('keeps a cached document room instead of overwriting it with the quest room', async () => {
+    await revalidateDocumentBySlug('quest-test-proposal', '!quest:example.org');
+    const updater = mutate.mock.calls[0]?.[1] as (current: {
+      chatRoomId: string | null;
+      slug: string;
+    }) => { chatRoomId: string | null; slug: string };
+    expect(
+      updater({
+        chatRoomId: '!document:example.org',
+        slug: 'quest-test-proposal',
+      }),
+    ).toEqual({
+      chatRoomId: '!document:example.org',
+      slug: 'quest-test-proposal',
+    });
+  });
 });

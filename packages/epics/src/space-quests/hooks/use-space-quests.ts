@@ -76,10 +76,11 @@ export function revalidateDocumentBySlug(
   if (!room) return mutate(key);
   return mutate(
     key,
-    (current: { chatRoomId?: string | null } | undefined) =>
-      current && typeof current === 'object'
-        ? { ...current, chatRoomId: room }
-        : current,
+    (current: { chatRoomId?: string | null } | undefined) => {
+      if (!current || typeof current !== 'object') return current;
+      if (current.chatRoomId?.trim()) return current;
+      return { ...current, chatRoomId: room };
+    },
     { revalidate: true },
   );
 }

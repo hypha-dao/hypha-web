@@ -929,6 +929,51 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
     expect(ops).not.toContain('insert-quest');
   });
 
+  it('refuses to reuse a quest whose stored milestone differs from the submit', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(draftRow() as never);
+    vi.mocked(getSpaceQuestBySlug).mockResolvedValue({
+      ...proposedLinked,
+      proposalDocumentId: null,
+      milestones: [
+        {
+          id: 11,
+          order: 1,
+          name: 'old-milestone-sentinel',
+          description: '',
+          dueDate: null,
+          ownerName: null,
+        },
+      ],
+      deliverables: [],
+      tasks: [],
+    } as never);
+    const { db, ops } = captureDb({
+      spaceQuestRows: [
+        {
+          id: 4,
+          slug: 'garden',
+          status: 'proposed',
+          sourceDraftId: 12,
+          sourceDraftUpdatedAt: new Date(DRAFT_AT),
+        },
+      ],
+    });
+    const input = schemaCreateSpaceQuest.parse({
+      name: 'Garden',
+      leadPersonId: 7,
+      milestones: [{ name: 'new-milestone-sentinel' }],
+      ...fromDraft(),
+    });
+
+    const result = await createSpaceQuest(
+      { spaceSlug: 'alpha', input, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toEqual({ ok: false, error: 'terms_mismatch' });
+    expect(ops).not.toContain('insert-quest');
+  });
+
   it('returns the linked proposal on a reused quest so the editor can resume', async () => {
     vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(draftRow() as never);
     vi.mocked(getSpaceQuestBySlug).mockResolvedValue({
@@ -1003,6 +1048,67 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
 
     const result = await createSpaceQuest(
       { spaceSlug: 'alpha', input, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok && 'quest' in result) {
+      expect(result.quest.proposalDocumentId).toBe(987_654_321);
+      expect(result.quest.proposalSlug).toBe('garden-proposal-orphan');
+    }
+    expect(ops).not.toContain('insert-quest');
+  });
+
+  it('resumes an unlinked proposal document for a different lead', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(draftRow() as never);
+    vi.mocked(getSpaceQuestBySlug).mockResolvedValue({
+      ...proposedLinked,
+      leadPersonId: 9,
+      leadName: 'Other Lead',
+      members: [
+        {
+          personId: 9,
+          memberName: 'Other Lead',
+          roleLabel: 'Lead',
+          responsibilities: [],
+        },
+      ],
+      proposalDocumentId: null,
+      proposalSlug: null,
+    } as never);
+    const { db, ops } = captureDb({
+      spaceQuestRows: [
+        {
+          id: 4,
+          slug: 'garden',
+          status: 'proposed',
+          sourceDraftId: 12,
+          sourceDraftUpdatedAt: new Date(DRAFT_AT),
+        },
+      ],
+      documentRows: [
+        {
+          id: 987_654_321,
+          slug: 'garden-proposal-orphan',
+          description: 'quest',
+          creatorId: 7,
+          label: 'Quest',
+          spaceId: 3,
+        },
+      ],
+    });
+    const input = schemaCreateSpaceQuest.parse({
+      name: 'Garden',
+      leadPersonId: 9,
+      ...fromDraft(),
+    });
+
+    const result = await createSpaceQuest(
+      {
+        spaceSlug: 'alpha',
+        input,
+        actor: { id: 9, name: 'Other Lead', avatarUrl: null },
+      },
       { db, origin: appOrigin() },
     );
 

@@ -728,6 +728,8 @@ export async function createSpaceQuest(
     leadPersonId,
     leadName,
     members: membersForPublication,
+    milestones: input.milestones,
+    deliverables: input.deliverables ?? [],
   };
 
   let createdSlug: string | null = null;
@@ -964,7 +966,6 @@ async function findUnlinkedQuestProposalDocument(
       id: documents.id,
       slug: documents.slug,
       description: documents.description,
-      creatorId: documents.creatorId,
       label: documents.label,
       spaceId: documents.spaceId,
     })
@@ -972,9 +973,9 @@ async function findUnlinkedQuestProposalDocument(
     .where(eq(documents.spaceId, spaceId));
   for (const row of rows) {
     if (row.label !== QUEST_DOCUMENT_LABEL) continue;
-    if (row.creatorId !== actorPersonId) continue;
     const parsed = parseQuestProposalFromDescription(row.description);
     if (!parsed || parsed.questSlug !== quest.slug) continue;
+    if (!embeddedQuestProposalMatchesQuest(parsed, quest)) continue;
     const [linked] = await db
       .select({ id: spaceQuests.id })
       .from(spaceQuests)

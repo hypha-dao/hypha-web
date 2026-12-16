@@ -1,5 +1,6 @@
 import {
   isQuestMilestoneStatus,
+  isQuestTaskType,
   QUEST_PROPOSAL_DESCRIPTION_LIMIT,
   type QuestMilestoneStatus,
 } from './constants';
@@ -583,6 +584,17 @@ export function buildQuestProposalDescription(
   return `${summary.slice(0, maxSummary)}\n\n${marker}`;
 }
 
+export type QuestPublicationTaskTerms = {
+  milestoneId?: number;
+  title: string;
+  type?: string | null;
+  description?: string | null;
+  assigneePersonId?: number | null;
+  assigneeName?: string | null;
+  assigneeIds?: number[];
+  assignees?: Array<{ personId: number; name: string }>;
+};
+
 export type QuestPublicationTerms = {
   name: string;
   goal: string;
@@ -601,7 +613,84 @@ export type QuestPublicationTerms = {
     roleLabel?: string | null;
     responsibilities?: readonly string[] | null;
   }>;
+  milestones?: Array<{
+    id?: number;
+    order?: number;
+    name: string;
+    description?: string | null;
+    dueDate?: string | null;
+    ownerName?: string | null;
+    tasks?: QuestPublicationTaskTerms[];
+  }>;
+  deliverables?: Array<{
+    order?: number;
+    name: string;
+    url?: string | null;
+    note?: string | null;
+  }>;
+  tasks?: QuestPublicationTaskTerms[];
 };
+
+function canonicalPublicationTask(task: QuestPublicationTaskTerms) {
+  const assigneePersonId = positivePersonId(
+    task.assigneePersonId ??
+      task.assigneeIds?.[0] ??
+      task.assignees?.[0]?.personId,
+  );
+  return {
+    title: task.title.trim(),
+    type: isQuestTaskType(task.type) ? task.type : 'engineering',
+    description: (task.description ?? '').trim(),
+    assigneePersonId,
+    assigneeName: (task.assigneeName ?? task.assignees?.[0]?.name ?? '').trim(),
+  };
+}
+
+function canonicalPublicationTasks(
+  tasks: readonly QuestPublicationTaskTerms[],
+) {
+  return tasks
+    .map(canonicalPublicationTask)
+    .filter((task) => task.title.length > 0);
+}
+
+function canonicalQuestPublicationMilestones(input: QuestPublicationTerms) {
+  const tasksByMilestoneId = new Map<number, QuestPublicationTaskTerms[]>();
+  for (const task of input.tasks ?? []) {
+    if (task.milestoneId == null) continue;
+    const list = tasksByMilestoneId.get(task.milestoneId) ?? [];
+    list.push(task);
+    tasksByMilestoneId.set(task.milestoneId, list);
+  }
+  return [...(input.milestones ?? [])]
+    .sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
+    .map((milestone) => ({
+      name: milestone.name.trim(),
+      description: (milestone.description ?? '').trim(),
+      dueDate: milestone.dueDate?.trim() || null,
+      ownerName: milestone.ownerName?.trim() || null,
+      tasks: canonicalPublicationTasks(
+        milestone.tasks ??
+          (milestone.id != null
+            ? tasksByMilestoneId.get(milestone.id) ?? []
+            : []),
+      ),
+    }))
+    .filter((milestone) => milestone.name.length > 0);
+}
+
+function canonicalQuestPublicationDeliverables(
+  deliverables: QuestPublicationTerms['deliverables'],
+) {
+  return [...(deliverables ?? [])]
+    .sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
+    .map((item) => ({
+      name: item.name.trim(),
+      url: item.url?.trim() || null,
+      note: item.note?.trim() || null,
+    }))
+    .filter((item) => item.name.length > 0);
+}
 
 function canonicalQuestPublicationTerms(input: QuestPublicationTerms) {
   return {
@@ -632,6 +721,8 @@ function canonicalQuestPublicationTerms(input: QuestPublicationTerms) {
           .filter(Boolean),
       }),
     ),
+    milestones: canonicalQuestPublicationMilestones(input),
+    deliverables: canonicalQuestPublicationDeliverables(input.deliverables),
   };
 }
 

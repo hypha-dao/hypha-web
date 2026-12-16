@@ -811,4 +811,97 @@ describe('submittedPublicationTermsMatch', () => {
       }),
     ).toBe(false);
   });
+
+  it('matches normalized milestones, tasks, and deliverables', () => {
+    expect(
+      submittedPublicationTermsMatch(
+        {
+          ...terms,
+          milestones: [
+            {
+              id: 11,
+              order: 1,
+              name: 'Draft the brief',
+              description: 'Write it',
+              dueDate: '2026-01-02',
+              ownerName: 'Ada Lovelace',
+            },
+          ],
+          tasks: [
+            {
+              milestoneId: 11,
+              title: 'Outline',
+              type: 'engineering',
+              description: 'First pass',
+              assignees: [{ personId: 7, name: 'Ada Lovelace' }],
+            },
+          ],
+          deliverables: [
+            {
+              order: 1,
+              name: 'Brief',
+              url: 'https://example.test/brief',
+              note: 'PDF',
+            },
+          ],
+        },
+        {
+          ...terms,
+          milestones: [
+            {
+              name: '  Draft the brief  ',
+              description: ' Write it ',
+              dueDate: '2026-01-02',
+              ownerName: 'Ada Lovelace',
+              tasks: [
+                {
+                  title: ' Outline ',
+                  description: ' First pass ',
+                  assigneePersonId: 7,
+                  assigneeName: 'Ada Lovelace',
+                },
+              ],
+            },
+          ],
+          deliverables: [
+            {
+              name: ' Brief ',
+              url: ' https://example.test/brief ',
+              note: ' PDF ',
+            },
+            { name: '', url: 'https://example.test/empty', note: '' },
+          ],
+        },
+      ),
+    ).toBe(true);
+  });
+
+  it('does not match when a milestone name differs', () => {
+    expect(
+      submittedPublicationTermsMatch(
+        {
+          ...terms,
+          milestones: [
+            {
+              name: 'old-milestone-sentinel',
+              description: '',
+              dueDate: null,
+              ownerName: null,
+            },
+          ],
+        },
+        {
+          ...terms,
+          milestones: [
+            {
+              name: 'new-milestone-sentinel',
+              description: '',
+              dueDate: null,
+              ownerName: null,
+            },
+          ],
+        },
+      ),
+    ).toBe(false);
+  });
 });
