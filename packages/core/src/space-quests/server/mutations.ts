@@ -130,6 +130,67 @@ function isProposalDocumentLinkPatch(
   );
 }
 
+const QUEST_ROOM_HANDOFF_UNCONFIRMED = 'quest-room-handoff-unconfirmed';
+
+function roomHandoffConfirmed(
+  result: { linked: boolean; roomId: string | null },
+  written: string,
+): boolean {
+  if (result.linked) return true;
+  return (
+    storedQuestChatRoomId(result.roomId) === storedQuestChatRoomId(written)
+  );
+}
+
+async function confirmQuestRoomHandoff(
+  {
+    questId,
+    spaceId,
+    roomId,
+  }: { questId: number; spaceId: number; roomId: string },
+  { db }: DbConfig,
+): Promise<void> {
+  const result = await linkQuestRoomIfNone(
+    { questId, spaceId, roomId },
+    { db },
+  );
+  if (!roomHandoffConfirmed(result, roomId)) {
+    throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+  }
+}
+
+async function confirmDocumentRoomHandoff(
+  { documentId, roomId }: { documentId: number; roomId: string },
+  { db }: DbConfig,
+): Promise<void> {
+  const result = await linkDocumentChatRoomIfNone(
+    { documentId, roomId },
+    { db },
+  );
+  if (!roomHandoffConfirmed(result, roomId)) {
+    throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+  }
+}
+
+async function lockStoredChatRoomId(
+  {
+    table,
+    id,
+  }: {
+    table: typeof spaceQuests | typeof documents;
+    id: number;
+  },
+  { db }: DbConfig,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ chatRoomId: table.chatRoomId })
+    .from(table)
+    .where(eq(table.id, id))
+    .limit(1)
+    .for('update');
+  return storedQuestChatRoomId(row?.chatRoomId);
+}
+
 async function consumeSourceDraftIfUnchanged(
   {
     spaceId,
@@ -139,9 +200,7 @@ async function consumeSourceDraftIfUnchanged(
     sourceDraftId,
     sourceDraftUpdatedAt,
     questId,
-    questChatRoomId,
     documentId,
-    documentChatRoomId,
   }: {
     spaceId: number;
     spaceSlug: string;
@@ -150,9 +209,7 @@ async function consumeSourceDraftIfUnchanged(
     sourceDraftId?: number | null;
     sourceDraftUpdatedAt?: string | null;
     questId: number;
-    questChatRoomId: string | null;
     documentId?: number | null;
-    documentChatRoomId: string | null;
   },
   { db }: DbConfig,
 ): Promise<boolean> {
@@ -168,6 +225,17 @@ async function consumeSourceDraftIfUnchanged(
   try {
     return await db.transaction(async (tx) => {
       const txDb = tx as DbConfig['db'];
+      const questRoom = await lockStoredChatRoomId(
+        { table: spaceQuests, id: questId },
+        { db: txDb },
+      );
+      const documentRoom =
+        documentId != null
+          ? await lockStoredChatRoomId(
+              { table: documents, id: documentId },
+              { db: txDb },
+            )
+          : null;
       const visible = await getSpaceQuestDraft(
         { spaceSlug, draftId, viewerPersonId: actorPersonId },
         { db: txDb, forUpdate: true },
@@ -175,18 +243,42 @@ async function consumeSourceDraftIfUnchanged(
       if (!visible) return false;
       if (visible.updatedAt !== sourceDraftUpdatedAt) return false;
       const draftRoom = storedQuestChatRoomId(visible.chatRoomId);
-      const questRoom = storedQuestChatRoomId(questChatRoomId);
-      const documentRoom = storedQuestChatRoomId(documentChatRoomId);
-      if (draftRoom && !questRoom && !documentRoom) {
-        await linkQuestRoomIfNone(
+      if (questRoom && !documentRoom && documentId != null) {
+        await confirmDocumentRoomHandoff(
+          { documentId, roomId: questRoom },
+          { db: txDb },
+        );
+      } else if (documentRoom && !questRoom) {
+        await confirmQuestRoomHandoff(
+          { questId, spaceId, roomId: documentRoom },
+          { db: txDb },
+        );
+      } else if (!questRoom && !documentRoom && draftRoom) {
+        await confirmQuestRoomHandoff(
           { questId, spaceId, roomId: draftRoom },
           { db: txDb },
         );
         if (documentId != null) {
-          await linkDocumentChatRoomIfNone(
+          await confirmDocumentRoomHandoff(
             { documentId, roomId: draftRoom },
             { db: txDb },
           );
+        }
+      }
+      const questAfter = await lockStoredChatRoomId(
+        { table: spaceQuests, id: questId },
+        { db: txDb },
+      );
+      const documentAfter =
+        documentId != null
+          ? await lockStoredChatRoomId(
+              { table: documents, id: documentId },
+              { db: txDb },
+            )
+          : questAfter;
+      if (questAfter || documentAfter) {
+        if (questAfter !== documentAfter) {
+          throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
         }
       }
       const consumed = await consumeSpaceQuestDraft(
@@ -212,31 +304,15 @@ async function syncProposalRoomsAndConsumeDraft(
     actorPersonId,
     patch,
     documentId,
-    documentChatRoomId,
   }: {
     current: QuestRecord;
     spaceSlug: string;
     actorPersonId: number | null;
     patch: z.infer<typeof schemaPatchSpaceQuest>;
     documentId: number | null;
-    documentChatRoomId: string | null;
   },
   { db }: DbConfig,
 ): Promise<boolean> {
-  const questRoom = storedQuestChatRoomId(current.chatRoomId);
-  const documentRoom = storedQuestChatRoomId(documentChatRoomId);
-  if (questRoom && !documentRoom && documentId != null) {
-    await linkDocumentChatRoomIfNone({ documentId, roomId: questRoom }, { db });
-  } else if (documentRoom && !questRoom) {
-    await linkQuestRoomIfNone(
-      {
-        questId: current.id,
-        spaceId: current.spaceId,
-        roomId: documentRoom,
-      },
-      { db },
-    );
-  }
   return consumeSourceDraftIfUnchanged(
     {
       spaceId: current.spaceId,
@@ -246,9 +322,7 @@ async function syncProposalRoomsAndConsumeDraft(
       sourceDraftId: current.sourceDraftId ?? null,
       sourceDraftUpdatedAt: current.sourceDraftUpdatedAt ?? null,
       questId: current.id,
-      questChatRoomId: questRoom ?? documentRoom,
       documentId,
-      documentChatRoomId: documentRoom ?? questRoom,
     },
     { db },
   );
@@ -896,7 +970,6 @@ export async function updateSpaceQuest(
           actorPersonId: actor.id ?? null,
           patch,
           documentId: linkedDoc?.id ?? current.proposalDocumentId,
-          documentChatRoomId: linkedDoc?.chatRoomId ?? null,
         },
         { db },
       );
@@ -984,7 +1057,6 @@ export async function updateSpaceQuest(
         actorPersonId: actor.id ?? null,
         patch,
         documentId: doc.id,
-        documentChatRoomId: doc.chatRoomId,
       },
       { db },
     );

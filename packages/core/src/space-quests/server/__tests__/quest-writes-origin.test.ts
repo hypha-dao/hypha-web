@@ -18,17 +18,24 @@ vi.mock('../drafts', () => ({
   getSpaceQuestDraft: vi.fn(),
   consumeSpaceQuestDraft: vi.fn(async () => ({ chatRoomId: null })),
 }));
+type CaptureRooms = { quest: string | null; document: string | null };
+type CaptureDb = { rooms?: CaptureRooms };
+
 const linkQuestRoomIfNone = vi.hoisted(() =>
-  vi.fn(async ({ roomId }: { roomId: string }) => ({
-    linked: true,
-    roomId,
-  })),
+  vi.fn(
+    async ({ roomId }: { roomId: string }, { db }: { db?: CaptureDb } = {}) => {
+      if (db?.rooms) db.rooms.quest = roomId;
+      return { linked: true, roomId };
+    },
+  ),
 );
 const linkDocumentChatRoomIfNone = vi.hoisted(() =>
-  vi.fn(async ({ roomId }: { roomId: string }) => ({
-    linked: true,
-    roomId,
-  })),
+  vi.fn(
+    async ({ roomId }: { roomId: string }, { db }: { db?: CaptureDb } = {}) => {
+      if (db?.rooms) db.rooms.document = roomId;
+      return { linked: true, roomId };
+    },
+  ),
 );
 vi.mock('../link-quest-room', () => ({
   linkQuestRoomIfNone,
@@ -98,19 +105,50 @@ function captureDb({
 } = {}) {
   const inserts: { table: unknown; values: Record<string, unknown> }[] = [];
   const ops: string[] = [];
+  const rooms: CaptureRooms = {
+    quest:
+      typeof spaceQuestRows[0]?.chatRoomId === 'string'
+        ? spaceQuestRows[0].chatRoomId
+        : null,
+    document:
+      typeof documentRows[0]?.chatRoomId === 'string'
+        ? documentRows[0].chatRoomId
+        : null,
+  };
+  const rowsFor = (table: unknown) => {
+    if (table === documents) {
+      return documentRows.map((row) => ({
+        ...row,
+        chatRoomId: rooms.document,
+      }));
+    }
+    if (table === spaceQuests) {
+      return spaceQuestRows.map((row, index) =>
+        index === 0 ? { ...row, chatRoomId: rooms.quest } : row,
+      );
+    }
+    return [];
+  };
+  const lockedRoomRow = (table: unknown, rows: Record<string, unknown>[]) => {
+    if (rows.length > 0) return rows.slice(0, 1);
+    if (table === spaceQuests) return [{ chatRoomId: rooms.quest }];
+    if (table === documents) return [{ chatRoomId: rooms.document }];
+    return [];
+  };
   const db = {
+    rooms,
     transaction: async (fn: (tx: never) => Promise<unknown>) => fn(db as never),
     select: () => ({
       from: (table: unknown) => ({
         where: () => {
-          const rows =
-            table === documents
-              ? documentRows
-              : table === spaceQuests
-              ? spaceQuestRows
-              : [];
+          const rows = rowsFor(table);
           return Object.assign(Promise.resolve(rows), {
-            limit: async () => rows.slice(0, 1),
+            limit: () => {
+              const limited = rows.slice(0, 1);
+              return Object.assign(Promise.resolve(limited), {
+                for: async () => lockedRoomRow(table, rows),
+              });
+            },
           });
         },
       }),
@@ -629,6 +667,67 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
   it('keeps the draft when attaching its room fails', async () => {
     linkQuestRoomIfNone.mockRejectedValueOnce(new Error('room write failed'));
     const { db } = captureDb({ documentRows: [votingDocument] });
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+      ...fromDraft(),
+    });
+
+    const result = await updateSpaceQuest(
+      { spaceSlug: 'alpha', questSlug: 'garden', patch, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toMatchObject({ ok: true, draftConsumed: false });
+    expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
+  });
+
+  it('keeps the draft when a concurrent room write wins the quest handoff', async () => {
+    linkQuestRoomIfNone.mockResolvedValueOnce({
+      linked: false,
+      roomId: '!quest:example.org',
+    });
+    const { db } = captureDb({ documentRows: [votingDocument] });
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+      ...fromDraft(),
+    });
+
+    const result = await updateSpaceQuest(
+      { spaceSlug: 'alpha', questSlug: 'garden', patch, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toMatchObject({ ok: true, draftConsumed: false });
+    expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
+  });
+
+  it('keeps the draft when the proposal room link is not confirmed', async () => {
+    linkDocumentChatRoomIfNone.mockResolvedValueOnce({
+      linked: false,
+      roomId: '!other:example.org',
+    });
+    const { db } = captureDb({ documentRows: [votingDocument] });
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+      ...fromDraft(),
+    });
+
+    const result = await updateSpaceQuest(
+      { spaceSlug: 'alpha', questSlug: 'garden', patch, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toMatchObject({ ok: true, draftConsumed: false });
+    expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
+  });
+
+  it('keeps the draft when a concurrent quest room differs from the proposal room during sync', async () => {
+    const { db } = captureDb({
+      spaceQuestRows: [{ id: 4, chatRoomId: '!quest:example.org' }],
+      documentRows: [
+        { ...votingDocument, chatRoomId: '!proposal:example.org' },
+      ],
+    });
     const patch = schemaPatchSpaceQuest.parse({
       proposalDocumentId: 44,
       ...fromDraft(),
