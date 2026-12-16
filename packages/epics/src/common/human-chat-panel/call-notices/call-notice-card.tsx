@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import { forwardRef, useId, type KeyboardEvent } from 'react';
 import { cn } from '@hypha-platform/ui-utils';
 import type { CallNotice, CallNoticeSeverity } from './call-notice-queue';
+import { CallAttentionIcon } from './call-attention-icon';
 import { CallRecordingDot } from './call-recording-dot';
 
 /** Where the card is shown: the large views, a phone, or the small PiP window. */
@@ -32,6 +33,7 @@ const SEVERITY_TEXT_CLASS: Record<CallNoticeSeverity, string> = {
   warning: 'text-amber-300',
   error: 'text-rose-400',
   recording: 'text-red-400',
+  attention: 'text-amber-300',
 };
 
 /** Explicit px: the spacing tokens are remapped in the call (`--spacing-8` is 48 px). */
@@ -121,6 +123,9 @@ function SeverityIcon({
   }
   if (notice.severity === 'recording') {
     return <CallRecordingDot sizePx={sizePx} />;
+  }
+  if (notice.severity === 'attention') {
+    return <CallAttentionIcon sizePx={sizePx} />;
   }
   const Icon =
     notice.severity === 'success'

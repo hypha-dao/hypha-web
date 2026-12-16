@@ -64,6 +64,14 @@ export interface CallSurfaceNoticeInput {
   recordingWarningCode: CallSurfaceRecordingWarningCode | null;
   canRetryRecordingUpload: boolean;
   onRetryRecordingUpload: () => void;
+  /** A recording or transcript was just stored, with the space's name resolved. */
+  captureSaved: CallSurfaceCaptureSavedInput | null;
+}
+
+export interface CallSurfaceCaptureSavedInput {
+  kind: 'recording' | 'transcript';
+  /** The call's own space; null when its name could not be loaded. */
+  spaceName: string | null;
 }
 
 export interface CallSurfaceNoticeText {
@@ -88,6 +96,7 @@ export interface CallSurfaceNoticeText {
   recordingSaving: string;
   recordingSaveFailed: string;
   retryUpload: string;
+  captureSaved: (saved: CallSurfaceCaptureSavedInput) => string;
 }
 
 export const CALL_NOTICE_ID_CAMERA = 'camera';
@@ -100,6 +109,7 @@ export const CALL_NOTICE_ID_SESSION = 'session';
 export const CALL_NOTICE_ID_RECORDING = 'recording';
 export const CALL_NOTICE_ID_RECORDING_LIMIT = 'recording-limit';
 export const CALL_NOTICE_ID_RECORDING_UPLOAD = 'recording-upload';
+export const CALL_NOTICE_ID_RECORDING_SAVED = 'recording-saved';
 export const CALL_NOTICE_ID_CONNECTION = 'connection';
 
 /** Errors that a second try can fix: the card offers "Try again". */
@@ -226,6 +236,13 @@ export function buildCallSurfaceNotices(
         : undefined,
     });
   }
+  if (input.captureSaved) {
+    notices.push({
+      id: CALL_NOTICE_ID_RECORDING_SAVED,
+      severity: 'success',
+      title: text.captureSaved(input.captureSaved),
+    });
+  }
   return notices;
 }
 
@@ -236,6 +253,7 @@ export interface CallSurfaceNoticeSources {
   dismissTabAudio: () => void;
   dismissCameraBlocked: () => void;
   dismissCallError: () => void;
+  dismissCaptureSaved: () => void;
 }
 
 /**
@@ -265,6 +283,9 @@ export function dismissCallSurfaceNoticeSource(
       return true;
     case CALL_NOTICE_ID_CALL_ERROR:
       sources.dismissCallError();
+      return true;
+    case CALL_NOTICE_ID_RECORDING_SAVED:
+      sources.dismissCaptureSaved();
       return true;
     default:
       return false;

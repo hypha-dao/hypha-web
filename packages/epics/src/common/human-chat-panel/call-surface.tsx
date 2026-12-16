@@ -86,7 +86,7 @@ export type CallSurfaceProps = {
   notices?: ReactNode;
   noticesActive?: boolean;
   /** #2862 D6: the persistent recording mark, top centre; it stays when the controls fade. */
-  recordingChip?: ReactNode;
+  topChips?: ReactNode;
   controls: CallSurfaceControlsProps | null;
   /** The layout picker (every window but the own-share panel), shown in the bar's share group. */
   layoutControl?: (input: {
@@ -433,7 +433,7 @@ export function CallSurface({
   banners,
   notices,
   noticesActive = false,
-  recordingChip,
+  topChips,
   controls,
   layoutControl,
   placement: storedPlacement,
@@ -506,7 +506,7 @@ export function CallSurface({
   const hasHeader = Boolean(header);
   const hasBanners = Boolean(banners);
   const hasControls = Boolean(controls);
-  const hasRecordingChip = Boolean(recordingChip);
+  const hasRecordingChip = Boolean(topChips);
 
   /** Chrome rects in canvas coordinates: what tile labels move away from. */
   const measure = useCallback(() => {
@@ -906,15 +906,15 @@ export function CallSurface({
     headerTop + headerHeight,
     placement === 'top' && hasControls && barSize.h > 0 ? barSize.h + 8 : 0,
   );
-  /** The recording chip: top centre, under a top toolbar rather than behind it. */
+  /** The chips (raised hands, recording): top centre, under a top toolbar rather than behind it. */
   const recordingTop =
     !inFlowChrome && placement === 'top' && hasControls && barSize.h > 0
       ? barSize.h + 14
       : 6;
-  /** Notices start under the banners and never under the recording chip. */
+  /** Notices start under the banners and never under the chips. */
   const noticesTop = Math.max(
     topChromeBottom + (hasBanners ? bannersHeight : 0),
-    recordingChip && recordingHeight > 0
+    topChips && recordingHeight > 0
       ? recordingTop + recordingHeight + 4
       : 0,
   );
@@ -1017,18 +1017,18 @@ export function CallSurface({
         >
           {stageNode}
         </div>
-        {recordingChip ? (
+        {topChips ? (
           <div
             ref={recordingRef}
             data-call-surface-recording=""
-            className="pointer-events-none absolute inset-x-0 flex justify-center"
+            className="pointer-events-none absolute inset-x-0 flex justify-center gap-[6px]"
             style={{
               top: recordingTop,
               zIndex: NOTICE_LAYER + 1,
               right: reservedRight,
             }}
           >
-            {recordingChip}
+            {topChips}
           </div>
         ) : null}
         {reservedRight > 0 ? (

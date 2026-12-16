@@ -558,10 +558,11 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     expect(source).toContain('hyphaAvatarUrl');
   });
 
-  it('raised-hands strip is wired above dock controls', () => {
+  it('raised hands go through the call notice system, not a strip', () => {
     const source = readCommonSource('global-call-dock-overlay.tsx');
-    expect(source).toContain('HumanChatPanelCallRaisedHandsStrip');
-    expect(source).toContain('raisedHands.length > 0');
+    expect(source).not.toContain('RaisedHandsStrip');
+    expect(source).toContain('useCallAttentionNotice');
+    expect(source).toContain('<CallAttentionChip');
   });
 
   it('react popover exposes stable e2e test ids', () => {

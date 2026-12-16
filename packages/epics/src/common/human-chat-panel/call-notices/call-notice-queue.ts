@@ -5,11 +5,11 @@
  *
  * Rules (decisions D1, D1a, D1b, D7, D10, D13, D17 of #2862):
  * - One notice is visible; the rest wait. Urgent ones (an error with an action, the recording
- *   card) go ahead of the others, first come first served within each group.
+ *   card, the raised-hands card) go ahead of the others, first come first served within each group.
  * - A visible notice stays at least `CALL_NOTICE_MIN_STAY_MS` before an urgent one takes its place.
  *   An ordinary one that is waiting simply waits until the visible one leaves.
  * - Information and success fade after `CALL_NOTICE_TRANSIENT_MS`; the recording card after
- *   `CALL_NOTICE_RECORDING_CARD_MS`. Warnings and errors stay until closed or withdrawn. A notice
+ *   `CALL_NOTICE_RECORDING_CARD_MS`, as does the raised-hands card (#2857). Warnings and errors stay until closed or withdrawn. A notice
  *   with an action never fades on its own (a required action never disappears by itself).
  * - Information and success that waited longer than their own lifetime are dropped: their moment
  *   has passed. Warnings, errors and the recording card keep waiting.
@@ -29,7 +29,8 @@ export type CallNoticeSeverity =
   | 'success'
   | 'warning'
   | 'error'
-  | 'recording';
+  | 'recording'
+  | 'attention';
 
 export interface CallNoticeAction {
   /** Names what the button does ("Try again", "Reconnect"), never "OK". */
@@ -83,13 +84,19 @@ export function callNoticeRules(notice: CallNotice): CallNoticeRules {
   if (notice.action == null) {
     if (notice.severity === 'info' || notice.severity === 'success') {
       lifetimeMs = CALL_NOTICE_TRANSIENT_MS;
-    } else if (notice.severity === 'recording') {
+    } else if (
+      notice.severity === 'recording' ||
+      notice.severity === 'attention'
+    ) {
       lifetimeMs = CALL_NOTICE_RECORDING_CARD_MS;
     }
   }
   return {
     urgent:
-      actionError || notice.severity === 'recording' || notice.urgent === true,
+      actionError ||
+      notice.severity === 'recording' ||
+      notice.severity === 'attention' ||
+      notice.urgent === true,
     lifetimeMs,
     holdsControls: actionError,
     announce:
@@ -136,7 +143,7 @@ export const EMPTY_CALL_NOTICE_QUEUE: CallNoticeQueueState = {
 
 /**
  * How much a notice may push others aside: 2 for one flagged `urgent` (it blocks the whole call),
- * 1 for an error with an action or the recording card, 0 for the rest.
+ * 1 for an error with an action, the recording card or the raised-hands card, 0 for the rest.
  */
 function noticeRank(notice: CallNotice): number {
   if (notice.urgent === true) return 2;

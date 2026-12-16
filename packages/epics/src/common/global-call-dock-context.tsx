@@ -166,6 +166,9 @@ function applyCallResumeSnapshot(
   }, CALL_RESUME_GIVE_UP_MS);
 }
 
+/** #2857: how long "Recording saved to <space>" stays up once the call has ended. */
+const SAVED_CAPTURE_HOLD_MS = 5_000;
+
 function useGlobalCallDockValue() {
   const { client } = useMatrix();
   const [boundRoomId, setBoundRoomId] = React.useState<string | null>(null);
@@ -240,9 +243,28 @@ function useGlobalCallDockValue() {
     abandonedResumeRoomRef.current = null;
   }, []);
 
+  /** #2857: what was just stored, for "Recording saved to <space>". */
+  const [savedCapture, setSavedCapture] = React.useState<{
+    spaceSlug: string;
+    roomId: string;
+    kind: 'recording' | 'transcript';
+  } | null>(null);
+  const dismissSavedCapture = React.useCallback(
+    () => setSavedCapture(null),
+    [],
+  );
   const onCallArtifactsUploaded = React.useCallback(
-    ({ spaceSlug: slug }: { spaceSlug: string }) => {
+    ({
+      spaceSlug: slug,
+      roomId,
+      saved,
+    }: {
+      spaceSlug: string;
+      roomId: string;
+      saved: 'recording' | 'transcript' | null;
+    }) => {
       void revalidateSpaceMemoryOrg(slug);
+      if (saved) setSavedCapture({ spaceSlug: slug, roomId, kind: saved });
     },
     [],
   );
@@ -349,6 +371,23 @@ function useGlobalCallDockValue() {
 
   React.useEffect(() => {
     inSessionRef.current = inSession;
+  }, [inSession]);
+
+  // #2857: after the call has ended, the confirmation keeps the dock up for a moment, then lets go.
+  const savingCapture = call.recordingStatus === 'uploading';
+  React.useEffect(() => {
+    if (!savedCapture || inSession || savingCapture) return;
+    const timer = window.setTimeout(
+      () => setSavedCapture(null),
+      SAVED_CAPTURE_HOLD_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [inSession, savedCapture, savingCapture]);
+  // A new call does not inherit the previous call's confirmation.
+  const wasInSessionRef = React.useRef(inSession);
+  React.useEffect(() => {
+    if (inSession && !wasInSessionRef.current) setSavedCapture(null);
+    wasInSessionRef.current = inSession;
   }, [inSession]);
 
   /**
@@ -502,10 +541,14 @@ function useGlobalCallDockValue() {
   ]);
 
   React.useEffect(() => {
-    if (call.callState === 'idle' && call.recordingStatus !== 'uploading') {
+    if (
+      call.callState === 'idle' &&
+      call.recordingStatus !== 'uploading' &&
+      !savedCapture
+    ) {
       setDockMode('thumbnail');
     }
-  }, [call.callState, call.recordingStatus]);
+  }, [call.callState, call.recordingStatus, savedCapture]);
 
   React.useEffect(() => {
     if (inSession || pendingJoin) return;
@@ -1140,7 +1183,8 @@ function useGlobalCallDockValue() {
     firePendingRoomSwitchJoin(pendingRoomSwitchJoin);
   }, [pendingRoomSwitchJoin, activeRoomId, firePendingRoomSwitchJoin]);
 
-  const showFloatingDock = inSession || call.recordingStatus === 'uploading';
+  const showFloatingDock =
+    inSession || call.recordingStatus === 'uploading' || savedCapture != null;
   const holdsMatrixSyncForCall =
     inSession ||
     call.recordingStatus === 'uploading' ||
@@ -1183,6 +1227,8 @@ function useGlobalCallDockValue() {
     dockMode,
     setDockMode,
     showFloatingDock,
+    savedCapture,
+    dismissSavedCapture,
     startAudioForRoom,
     startVideoForRoom,
     pendingRoomSwitchConfirm,

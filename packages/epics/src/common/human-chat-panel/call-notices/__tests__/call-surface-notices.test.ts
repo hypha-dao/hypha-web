@@ -28,6 +28,7 @@ const text: CallSurfaceNoticeText = {
   recordingSaving: 'Saving',
   recordingSaveFailed: 'save failed',
   retryUpload: 'Retry upload',
+  captureSaved: (saved) => `${saved.kind} saved:${saved.spaceName ?? 'no name'}`,
 };
 
 const base: CallSurfaceNoticeInput = {
@@ -44,6 +45,7 @@ const base: CallSurfaceNoticeInput = {
   recordingWarningCode: null,
   canRetryRecordingUpload: false,
   onRetryRecordingUpload: () => undefined,
+  captureSaved: null,
   cameraDeviceNotice: null,
   microphoneDeviceNotice: null,
   screenshareErrorCode: null,
@@ -149,6 +151,40 @@ describe('buildCallSurfaceNotices', () => {
   });
 });
 
+describe('recording saved (#2857)', () => {
+  it('confirms what was stored, as a success that fades', () => {
+    const recording = first(
+      { ...base, captureSaved: { kind: 'recording', spaceName: 'Rio' } },
+      text,
+    );
+    expect(recording).toMatchObject({
+      id: 'recording-saved',
+      severity: 'success',
+      title: 'recording saved:Rio',
+    });
+    expect(callNoticeRules(recording).lifetimeMs).toBe(5_000);
+    expect(
+      first(
+        { ...base, captureSaved: { kind: 'transcript', spaceName: null } },
+        text,
+      ).title,
+    ).toBe('transcript saved:no name');
+  });
+
+  it('is left to the closing screen once the call is over', () => {
+    expect(
+      buildCallSurfaceNotices(
+        {
+          ...base,
+          connected: false,
+          captureSaved: { kind: 'recording', spaceName: 'Rio' },
+        },
+        text,
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe('dismissCallSurfaceNoticeSource', () => {
   const sources = () => ({
     dismissCamera: vi.fn(),
@@ -157,6 +193,7 @@ describe('dismissCallSurfaceNoticeSource', () => {
     dismissTabAudio: vi.fn(),
     dismissCameraBlocked: vi.fn(),
     dismissCallError: vi.fn(),
+    dismissCaptureSaved: vi.fn(),
   });
 
   it('clears only the source of the notice that was closed', () => {
@@ -165,6 +202,7 @@ describe('dismissCallSurfaceNoticeSource', () => {
       ['microphone', 'dismissMicrophone'],
       ['share-error', 'dismissShareError'],
       ['tab-audio', 'dismissTabAudio'],
+      ['recording-saved', 'dismissCaptureSaved'],
     ] as const;
     for (const [id, expected] of cases) {
       const s = sources();
