@@ -77,6 +77,16 @@ export async function POST(
           { status: 409 },
         );
       }
+      if (result.error === 'terms_mismatch') {
+        return NextResponse.json(
+          {
+            error:
+              'This quest changed since it was last saved. Save and try again.',
+            code: 'terms_mismatch',
+          },
+          { status: 409 },
+        );
+      }
       return questWriteErrorResponse(result.error);
     }
     return NextResponse.json(result.quest, { status: 201 });

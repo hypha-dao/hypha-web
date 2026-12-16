@@ -583,6 +583,69 @@ export function buildQuestProposalDescription(
   return `${summary.slice(0, maxSummary)}\n\n${marker}`;
 }
 
+export type QuestPublicationTerms = {
+  name: string;
+  goal: string;
+  scopeIn: string[];
+  scopeOut: string[];
+  scopeInMarkdown: string;
+  scopeOutMarkdown: string;
+  successCriteria: string;
+  rewards: Array<{ amount: string; token: string }>;
+  targetDate: string | null;
+  leadPersonId: number | null;
+  leadName: string;
+  members: Array<{
+    personId?: number | null;
+    memberName: string;
+    roleLabel?: string | null;
+    responsibilities?: readonly string[] | null;
+  }>;
+};
+
+function canonicalQuestPublicationTerms(input: QuestPublicationTerms) {
+  return {
+    name: input.name.trim(),
+    goal: input.goal.trim(),
+    scopeIn: input.scopeIn.map((item) => item.trim()).filter(Boolean),
+    scopeOut: input.scopeOut.map((item) => item.trim()).filter(Boolean),
+    scopeInMarkdown: input.scopeInMarkdown.trim(),
+    scopeOutMarkdown: input.scopeOutMarkdown.trim(),
+    successCriteria: input.successCriteria.trim(),
+    rewards: input.rewards
+      .map((reward) => ({
+        amount: reward.amount.trim(),
+        token: reward.token.trim(),
+      }))
+      .filter((reward) => reward.amount.length > 0 && reward.token.length > 0),
+    targetDate: input.targetDate?.trim() || null,
+    leadPersonId: positivePersonId(input.leadPersonId),
+    leadName: input.leadName.trim(),
+    members: withoutPlaceholderLeadDuplicates(input.members).map(
+      (member, index) => ({
+        personId: positivePersonId(member.personId),
+        memberName: member.memberName.trim(),
+        roleLabel:
+          member.roleLabel?.trim() || (index === 0 ? 'Lead' : 'Participant'),
+        responsibilities: (member.responsibilities ?? [])
+          .map((item) => item.trim())
+          .filter(Boolean),
+      }),
+    ),
+  };
+}
+
+/** True when a retry would publish the same terms as the stored unlinked quest. */
+export function submittedPublicationTermsMatch(
+  stored: QuestPublicationTerms,
+  submitted: QuestPublicationTerms,
+): boolean {
+  return (
+    JSON.stringify(canonicalQuestPublicationTerms(stored)) ===
+    JSON.stringify(canonicalQuestPublicationTerms(submitted))
+  );
+}
+
 function canonicalQuestProposalPayload(payload: EmbeddedQuestProposalPayload) {
   return {
     questSlug: payload.questSlug,

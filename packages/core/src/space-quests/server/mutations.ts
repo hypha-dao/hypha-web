@@ -48,6 +48,7 @@ import {
   parseQuestProposalFromDescription,
   slugifyQuestName,
   splitMarkdownLinesToBullets,
+  submittedPublicationTermsMatch,
   withoutPlaceholderLeadDuplicates,
 } from '../markdown';
 import { offRosterQuestPersonIds } from '../roster';
@@ -111,7 +112,8 @@ export type SpaceQuestWriteResult =
 
 export type CreateSpaceQuestResult =
   | SpaceQuestWriteResult
-  | { ok: false; error: 'conflict'; draft: QuestDraftRecord };
+  | { ok: false; error: 'conflict'; draft: QuestDraftRecord }
+  | { ok: false; error: 'terms_mismatch' };
 
 const PROPOSAL_LINK_PATCH_KEYS = new Set([
   'proposalDocumentId',
@@ -191,6 +193,60 @@ async function lockStoredChatRoomId(
   return storedQuestChatRoomId(row?.chatRoomId);
 }
 
+async function syncQuestAndDocumentRooms(
+  {
+    spaceId,
+    questId,
+    documentId,
+  }: {
+    spaceId: number;
+    questId: number;
+    documentId: number;
+  },
+  { db }: DbConfig,
+): Promise<boolean> {
+  try {
+    await db.transaction(async (tx) => {
+      const txDb = tx as DbConfig['db'];
+      const questRoom = await lockStoredChatRoomId(
+        { table: spaceQuests, id: questId },
+        { db: txDb },
+      );
+      const documentRoom = await lockStoredChatRoomId(
+        { table: documents, id: documentId },
+        { db: txDb },
+      );
+      if (questRoom && !documentRoom) {
+        await confirmDocumentRoomHandoff(
+          { documentId, roomId: questRoom },
+          { db: txDb },
+        );
+      } else if (documentRoom && !questRoom) {
+        await confirmQuestRoomHandoff(
+          { questId, spaceId, roomId: documentRoom },
+          { db: txDb },
+        );
+      }
+      const questAfter = await lockStoredChatRoomId(
+        { table: spaceQuests, id: questId },
+        { db: txDb },
+      );
+      const documentAfter = await lockStoredChatRoomId(
+        { table: documents, id: documentId },
+        { db: txDb },
+      );
+      if (questAfter || documentAfter) {
+        if (questAfter !== documentAfter) {
+          throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+        }
+      }
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function consumeSourceDraftIfUnchanged(
   {
     spaceId,
@@ -243,17 +299,7 @@ async function consumeSourceDraftIfUnchanged(
       if (!visible) return false;
       if (visible.updatedAt !== sourceDraftUpdatedAt) return false;
       const draftRoom = storedQuestChatRoomId(visible.chatRoomId);
-      if (questRoom && !documentRoom && documentId != null) {
-        await confirmDocumentRoomHandoff(
-          { documentId, roomId: questRoom },
-          { db: txDb },
-        );
-      } else if (documentRoom && !questRoom) {
-        await confirmQuestRoomHandoff(
-          { questId, spaceId, roomId: documentRoom },
-          { db: txDb },
-        );
-      } else if (!questRoom && !documentRoom && draftRoom) {
+      if (!questRoom && !documentRoom && draftRoom) {
         await confirmQuestRoomHandoff(
           { questId, spaceId, roomId: draftRoom },
           { db: txDb },
@@ -313,6 +359,17 @@ async function syncProposalRoomsAndConsumeDraft(
   },
   { db }: DbConfig,
 ): Promise<boolean> {
+  if (documentId != null) {
+    const roomsOk = await syncQuestAndDocumentRooms(
+      {
+        spaceId: current.spaceId,
+        questId: current.id,
+        documentId,
+      },
+      { db },
+    );
+    if (!roomsOk) return false;
+  }
   return consumeSourceDraftIfUnchanged(
     {
       spaceId: current.spaceId,
@@ -642,8 +699,40 @@ export async function createSpaceQuest(
   });
   if (rosterError) return { ok: false, error: rosterError };
 
+  const membersForPublication = withoutPlaceholderLeadDuplicates(
+    input.members.length > 0
+      ? input.members
+      : [
+          {
+            personId: leadPersonId,
+            memberName: leadName,
+            memberAvatarUrl: actor?.avatarUrl ?? null,
+            roleLabel: 'Lead',
+            responsibilities: [],
+          },
+        ],
+  );
+  const submittedTerms = {
+    name: input.name.trim(),
+    goal: input.goal.trim(),
+    scopeIn,
+    scopeOut,
+    scopeInMarkdown,
+    scopeOutMarkdown,
+    successCriteria: input.successCriteria.trim(),
+    rewards: input.rewards.filter(
+      (reward) =>
+        reward.amount.trim().length > 0 && reward.token.trim().length > 0,
+    ),
+    targetDate: input.targetDate?.trim() || null,
+    leadPersonId,
+    leadName,
+    members: membersForPublication,
+  };
+
   let createdSlug: string | null = null;
   let createdId: number | null = null;
+  let reusedExisting = false;
   let writeError: SpaceQuestWriteError | null = null;
   let writeConflictDraft: QuestDraftRecord | null = null;
   await db
@@ -691,6 +780,7 @@ export async function createSpaceQuest(
         if (existing) {
           createdSlug = existing.slug;
           createdId = existing.id;
+          reusedExisting = true;
           return;
         }
       }
@@ -780,22 +870,8 @@ export async function createSpaceQuest(
         });
       }
 
-      const membersToInsert = withoutPlaceholderLeadDuplicates(
-        input.members.length > 0
-          ? input.members
-          : [
-              {
-                personId: leadPersonId,
-                memberName: leadName,
-                memberAvatarUrl: actor?.avatarUrl ?? null,
-                roleLabel: 'Lead',
-                responsibilities: [],
-              },
-            ],
-      );
-
       await tx.insert(spaceQuestMembers).values(
-        membersToInsert.map((m, idx) => ({
+        membersForPublication.map((m, idx) => ({
           questId: created.id,
           personId: m.personId ?? null,
           memberName: m.memberName.trim(),
@@ -840,7 +916,76 @@ export async function createSpaceQuest(
     { spaceSlug, questSlug: createdSlug },
     { db },
   );
-  return quest ? { ok: true, quest } : { ok: false, error: 'not_found' };
+  if (!quest) return { ok: false, error: 'not_found' };
+  if (reusedExisting) {
+    if (!submittedPublicationTermsMatch(quest, submittedTerms)) {
+      return { ok: false, error: 'terms_mismatch' };
+    }
+    if (quest.proposalDocumentId != null && quest.proposalSlug) {
+      return { ok: true, quest };
+    }
+    const resumeProposal = await findUnlinkedQuestProposalDocument(
+      {
+        spaceId: space.id,
+        quest,
+        actorPersonId: actor?.id ?? null,
+      },
+      { db },
+    );
+    if (resumeProposal) {
+      return {
+        ok: true,
+        quest: {
+          ...quest,
+          proposalDocumentId: resumeProposal.id,
+          proposalSlug: resumeProposal.slug,
+        },
+      };
+    }
+  }
+  return { ok: true, quest };
+}
+
+async function findUnlinkedQuestProposalDocument(
+  {
+    spaceId,
+    quest,
+    actorPersonId,
+  }: {
+    spaceId: number;
+    quest: QuestRecord;
+    actorPersonId: number | null;
+  },
+  { db }: DbConfig,
+): Promise<{ id: number; slug: string } | null> {
+  if (actorPersonId == null) return null;
+  const rows = await db
+    .select({
+      id: documents.id,
+      slug: documents.slug,
+      description: documents.description,
+      creatorId: documents.creatorId,
+      label: documents.label,
+      spaceId: documents.spaceId,
+    })
+    .from(documents)
+    .where(eq(documents.spaceId, spaceId));
+  for (const row of rows) {
+    if (row.label !== QUEST_DOCUMENT_LABEL) continue;
+    if (row.creatorId !== actorPersonId) continue;
+    const parsed = parseQuestProposalFromDescription(row.description);
+    if (!parsed || parsed.questSlug !== quest.slug) continue;
+    const [linked] = await db
+      .select({ id: spaceQuests.id })
+      .from(spaceQuests)
+      .where(eq(spaceQuests.proposalDocumentId, row.id))
+      .limit(1);
+    if (linked && linked.id !== quest.id) continue;
+    const slug = row.slug?.trim();
+    if (!slug) continue;
+    return { id: row.id, slug };
+  }
+  return null;
 }
 
 function hasInvalidIds(

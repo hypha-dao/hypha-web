@@ -585,6 +585,9 @@ export function SpaceQuestCreateDraft({
   const abandonMissingResumeDraft = useCallback(
     (draftId: number) => {
       editorEpochRef.current += 1;
+      turnGenerationRef.current += 1;
+      pendingProposalRef.current = null;
+      setIsAgentTyping(false);
       missingResumeRef.current = true;
       if (typeof window !== 'undefined') {
         window.sessionStorage.removeItem(
@@ -693,20 +696,28 @@ export function SpaceQuestCreateDraft({
     setDraftSaveState('saving');
   }, []);
   const settleSaving = useCallback(
-    async (generation: number, next: 'saved' | 'error' | 'conflict') => {
+    async (
+      generation: number,
+      next: 'saved' | 'error' | 'conflict',
+      epochAtStart: number,
+    ) => {
       const visibleSince = savingVisibleSinceRef.current ?? Date.now();
       const remaining = 400 - (Date.now() - visibleSince);
       if (remaining > 0) {
         await new Promise((resolve) => window.setTimeout(resolve, remaining));
       }
       if (saveGenerationRef.current !== generation) {
-        return;
+        return false;
+      }
+      if (editorEpochRef.current !== epochAtStart) {
+        return false;
       }
       if (saveDebouncePendingRef.current && next === 'saved') {
-        return;
+        return false;
       }
       savingVisibleSinceRef.current = null;
       setDraftSaveState(next);
+      return true;
     },
     [],
   );
@@ -744,7 +755,12 @@ export function SpaceQuestCreateDraft({
             savingVisibleSinceRef.current = null;
             return null;
           }
-          await settleSaving(saveGenerationRef.current, 'error');
+          const settled = await settleSaving(
+            saveGenerationRef.current,
+            'error',
+            epochAtStart,
+          );
+          if (!settled) return null;
           return null;
         }
       }
@@ -783,7 +799,10 @@ export function SpaceQuestCreateDraft({
           }
         }
         persistCreateSession();
-        await settleSaving(generation, 'saved');
+        await settleSaving(generation, 'saved', epochAtStart);
+        if (editorEpochRef.current !== epochAtStart) {
+          return null;
+        }
         return saved.id;
       } catch (error) {
         if (
@@ -796,15 +815,22 @@ export function SpaceQuestCreateDraft({
             editorEpochRef.current !== epochAtStart
           ) {
             savingVisibleSinceRef.current = null;
-            setDraftSaveState('idle');
+            return null;
+          }
+          const settled = await settleSaving(
+            generation,
+            'conflict',
+            epochAtStart,
+          );
+          if (!settled || editorEpochRef.current !== epochAtStart) {
             return null;
           }
           beginConflictFromServerDraft(error.draft);
           persistCreateSession();
-          await settleSaving(generation, 'conflict');
           return null;
         }
-        await settleSaving(generation, 'error');
+        const settled = await settleSaving(generation, 'error', epochAtStart);
+        if (!settled) return null;
         return null;
       } finally {
         saveInFlightRef.current = false;
@@ -966,7 +992,10 @@ export function SpaceQuestCreateDraft({
                 ...restored,
                 checkpoint:
                   localBeforeRestore.checkpoint ?? restored.checkpoint,
-                pending: localBeforeRestore.pending ?? restored.pending,
+                pending:
+                  localBeforeRestore.updatedAt === row.updatedAt
+                    ? localBeforeRestore.pending ?? restored.pending
+                    : restored.pending,
               });
             } else {
               applyCreateSession(restored);
@@ -1716,60 +1745,61 @@ export function SpaceQuestCreateDraft({
       }
 
       // 1. Create the Quest row in `proposed` status (not Active yet)
+      const questCreateBody = () => ({
+        name: draftPayload.name,
+        goal: draftPayload.goal,
+        scopeIn: draftPayload.scopeIn,
+        scopeOut: draftPayload.scopeOut,
+        scopeInMarkdown: draftPayload.scopeInMarkdown,
+        scopeOutMarkdown: draftPayload.scopeOutMarkdown,
+        successCriteria: draftPayload.successCriteria,
+        rewards: draftPayload.rewards,
+        targetDate: draftPayload.targetDate,
+        domain: draftPayload.domain?.trim() ? draftPayload.domain : null,
+        leadPersonId: draftPayload.leadPersonId,
+        leadName: draftPayload.leadName,
+        status: 'proposed' as const,
+        ...(serverDraftIdRef.current && expectedUpdatedAtRef.current
+          ? {
+              draftId: serverDraftIdRef.current,
+              expectedUpdatedAt: expectedUpdatedAtRef.current,
+            }
+          : {}),
+        milestones: draftPayload.milestones.map((m) => ({
+          name: m.name,
+          description: m.description,
+          dueDate: m.dueDate,
+          ownerName: m.ownerName,
+          status: m.status ?? 'not_started',
+          tasks: (m.tasks ?? []).map((task) => ({
+            title: task.title,
+            type: task.type ?? 'engineering',
+            status: task.status ?? ('todo' as const),
+            description: task.description ?? '',
+            assigneePersonId: task.assigneePersonId ?? null,
+            assigneeName: task.assigneeName ?? null,
+            assigneeAvatarUrl: task.assigneeAvatarUrl ?? null,
+          })),
+        })),
+        members: draftPayload.members.map((m) => ({
+          personId: m.personId ?? null,
+          memberName: m.memberName,
+          roleLabel: draftParticipantRoleLabel(m.roleLabel),
+          responsibilities: m.responsibilities,
+        })),
+        deliverables: deliverables
+          .filter((item) => item.name.trim().length > 0)
+          .map((item) => ({
+            name: item.name.trim(),
+            url: item.url.trim() || null,
+            note: item.note.trim() || null,
+          })),
+      });
       let createdQuest;
       try {
         createdQuest = await createSpaceQuestRequest({
           spaceSlug,
-          body: {
-            name: draftPayload.name,
-            goal: draftPayload.goal,
-            scopeIn: draftPayload.scopeIn,
-            scopeOut: draftPayload.scopeOut,
-            scopeInMarkdown: draftPayload.scopeInMarkdown,
-            scopeOutMarkdown: draftPayload.scopeOutMarkdown,
-            successCriteria: draftPayload.successCriteria,
-            rewards: draftPayload.rewards,
-            targetDate: draftPayload.targetDate,
-            domain: draftPayload.domain?.trim() ? draftPayload.domain : null,
-            leadPersonId: draftPayload.leadPersonId,
-            leadName: draftPayload.leadName,
-            status: 'proposed',
-            ...(serverDraftIdRef.current && expectedUpdatedAtRef.current
-              ? {
-                  draftId: serverDraftIdRef.current,
-                  expectedUpdatedAt: expectedUpdatedAtRef.current,
-                }
-              : {}),
-            milestones: draftPayload.milestones.map((m) => ({
-              name: m.name,
-              description: m.description,
-              dueDate: m.dueDate,
-              ownerName: m.ownerName,
-              status: m.status ?? 'not_started',
-              tasks: (m.tasks ?? []).map((task) => ({
-                title: task.title,
-                type: task.type ?? 'engineering',
-                status: task.status ?? 'todo',
-                description: task.description ?? '',
-                assigneePersonId: task.assigneePersonId ?? null,
-                assigneeName: task.assigneeName ?? null,
-                assigneeAvatarUrl: task.assigneeAvatarUrl ?? null,
-              })),
-            })),
-            members: draftPayload.members.map((m) => ({
-              personId: m.personId ?? null,
-              memberName: m.memberName,
-              roleLabel: draftParticipantRoleLabel(m.roleLabel),
-              responsibilities: m.responsibilities,
-            })),
-            deliverables: deliverables
-              .filter((item) => item.name.trim().length > 0)
-              .map((item) => ({
-                name: item.name.trim(),
-                url: item.url.trim() || null,
-                note: item.note.trim() || null,
-              })),
-          },
+          body: questCreateBody(),
           getAccessToken,
         });
       } catch (error) {
@@ -1782,9 +1812,40 @@ export function SpaceQuestCreateDraft({
           persistCreateSession();
           return;
         }
-        throw error;
+        if (
+          error instanceof SpaceQuestRequestError &&
+          error.status === 409 &&
+          error.code === 'terms_mismatch'
+        ) {
+          const saved = await saveDraftToServer(true);
+          if (!saved) {
+            setSubmitError('Save the latest edits and try again.');
+            return;
+          }
+          createdQuest = await createSpaceQuestRequest({
+            spaceSlug,
+            body: questCreateBody(),
+            getAccessToken,
+          });
+        } else {
+          throw error;
+        }
       }
       const createdQuestSlug = createdQuest.slug;
+
+      if (createdQuest.proposalDocumentId) {
+        linkTarget = {
+          questSlug: createdQuestSlug,
+          agreementId: createdQuest.proposalDocumentId,
+          agreementSlug: createdQuest.proposalSlug ?? null,
+          proposalTitle: draftPayload.name,
+        };
+        pendingProposalLinkRef.current = linkTarget;
+        setPendingProposalLink(linkTarget);
+        persistCreateSession();
+        await linkCreatedQuest(linkTarget);
+        return;
+      }
 
       // Describe the saved quest, not the pre-save draft, so the link check
       // compares the proposal payload to the same terms that were stored.

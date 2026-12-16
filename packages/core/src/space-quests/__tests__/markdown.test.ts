@@ -22,6 +22,7 @@ import {
   slugifyQuestName,
   stripQuestProposalMarker,
   stripViewerYouMarker,
+  submittedPublicationTermsMatch,
   withoutPlaceholderLeadDuplicates,
   type EmbeddedQuestProposalPayload,
 } from '../markdown';
@@ -763,5 +764,51 @@ describe('quest proposal length', () => {
         label: QUEST_DOCUMENT_LABEL,
       }),
     ).toThrow(ZodError);
+  });
+});
+
+describe('submittedPublicationTermsMatch', () => {
+  const terms = {
+    name: 'Garden',
+    goal: 'Plant beds',
+    scopeIn: ['Soil'],
+    scopeOut: ['Paving'],
+    scopeInMarkdown: '- Soil',
+    scopeOutMarkdown: '- Paving',
+    successCriteria: 'Beds ready',
+    rewards: [{ amount: '10', token: 'USDC' }],
+    targetDate: '2026-01-01',
+    leadPersonId: 7,
+    leadName: 'Ada Lovelace',
+    members: [
+      {
+        personId: 7,
+        memberName: 'Ada Lovelace',
+        roleLabel: 'Lead',
+        responsibilities: ['Overall delivery'],
+      },
+    ],
+  };
+
+  it('matches when normalized publication terms are the same', () => {
+    expect(
+      submittedPublicationTermsMatch(terms, {
+        ...terms,
+        goal: '  Plant beds  ',
+        rewards: [
+          { amount: '10', token: 'USDC' },
+          { amount: '', token: 'HYPHA' },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  it('does not match when the goal differs', () => {
+    expect(
+      submittedPublicationTermsMatch(terms, {
+        ...terms,
+        goal: 'new-goal-sentinel',
+      }),
+    ).toBe(false);
   });
 });

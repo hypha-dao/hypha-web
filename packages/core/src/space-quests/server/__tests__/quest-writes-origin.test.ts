@@ -483,8 +483,25 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
     creatorPersonId: 7,
     leadPersonId: 7,
     leadName: 'Ada Lovelace',
-    members: [],
+    name: 'Garden',
+    goal: '',
+    scopeIn: [],
+    scopeOut: [],
+    scopeInMarkdown: '',
+    scopeOutMarkdown: '',
+    successCriteria: '',
+    rewards: [],
+    targetDate: null,
+    members: [
+      {
+        personId: 7,
+        memberName: 'Ada Lovelace',
+        roleLabel: 'Lead',
+        responsibilities: [],
+      },
+    ],
     proposalDocumentId: 44,
+    proposalSlug: 'garden-proposal',
     spaceId: 3,
     chatRoomId: null,
     sourceDraftId: 12,
@@ -828,5 +845,172 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
     expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
     expect(linkQuestRoomIfNone).not.toHaveBeenCalled();
     expect(linkDocumentChatRoomIfNone).not.toHaveBeenCalled();
+  });
+
+  it('copies the quest room onto the proposal when consume is skipped', async () => {
+    const { db } = captureDb({
+      spaceQuestRows: [{ id: 4, chatRoomId: '!quest:example.org' }],
+      documentRows: [votingDocument],
+    });
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+    });
+
+    const result = await updateSpaceQuest(
+      { spaceSlug: 'alpha', questSlug: 'garden', patch, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toMatchObject({ ok: true, draftConsumed: false });
+    expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
+    expect(linkDocumentChatRoomIfNone).toHaveBeenCalledWith(
+      { documentId: 44, roomId: '!quest:example.org' },
+      { db },
+    );
+  });
+
+  it('copies rooms when the source draft revision has changed', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(
+      draftRow({ updatedAt: '2026-12-12T09:00:00.000Z' }) as never,
+    );
+    const { db } = captureDb({
+      spaceQuestRows: [{ id: 4, chatRoomId: '!quest:example.org' }],
+      documentRows: [votingDocument],
+    });
+    const patch = schemaPatchSpaceQuest.parse({
+      proposalDocumentId: 44,
+      ...fromDraft(),
+    });
+
+    const result = await updateSpaceQuest(
+      { spaceSlug: 'alpha', questSlug: 'garden', patch, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toMatchObject({ ok: true, draftConsumed: false });
+    expect(consumeSpaceQuestDraft).not.toHaveBeenCalled();
+    expect(linkDocumentChatRoomIfNone).toHaveBeenCalledWith(
+      { documentId: 44, roomId: '!quest:example.org' },
+      { db },
+    );
+  });
+
+  it('refuses to reuse a quest whose stored terms differ from the submit', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(draftRow() as never);
+    vi.mocked(getSpaceQuestBySlug).mockResolvedValue({
+      ...proposedLinked,
+      proposalDocumentId: null,
+      goal: 'old-goal-sentinel',
+    } as never);
+    const { db, ops } = captureDb({
+      spaceQuestRows: [
+        {
+          id: 4,
+          slug: 'garden',
+          status: 'proposed',
+          sourceDraftId: 12,
+          sourceDraftUpdatedAt: new Date(DRAFT_AT),
+        },
+      ],
+    });
+    const input = schemaCreateSpaceQuest.parse({
+      name: 'Garden',
+      goal: 'new-goal-sentinel',
+      leadPersonId: 7,
+      ...fromDraft(),
+    });
+
+    const result = await createSpaceQuest(
+      { spaceSlug: 'alpha', input, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result).toEqual({ ok: false, error: 'terms_mismatch' });
+    expect(ops).not.toContain('insert-quest');
+  });
+
+  it('returns the linked proposal on a reused quest so the editor can resume', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(draftRow() as never);
+    vi.mocked(getSpaceQuestBySlug).mockResolvedValue({
+      ...proposedLinked,
+      proposalDocumentId: 44,
+      proposalSlug: 'garden-proposal',
+    } as never);
+    const { db, ops } = captureDb({
+      spaceQuestRows: [
+        {
+          id: 4,
+          slug: 'garden',
+          status: 'proposed',
+          sourceDraftId: 12,
+          sourceDraftUpdatedAt: new Date(DRAFT_AT),
+          proposalDocumentId: 44,
+        },
+      ],
+    });
+    const input = schemaCreateSpaceQuest.parse({
+      name: 'Garden',
+      leadPersonId: 7,
+      ...fromDraft(),
+    });
+
+    const result = await createSpaceQuest(
+      { spaceSlug: 'alpha', input, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok && 'quest' in result) {
+      expect(result.quest.proposalDocumentId).toBe(44);
+      expect(result.quest.proposalSlug).toBe('garden-proposal');
+    }
+    expect(ops).not.toContain('insert-quest');
+  });
+
+  it('resumes an unlinked proposal document instead of creating another', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(draftRow() as never);
+    vi.mocked(getSpaceQuestBySlug).mockResolvedValue({
+      ...proposedLinked,
+      proposalDocumentId: null,
+      proposalSlug: null,
+    } as never);
+    const { db, ops } = captureDb({
+      spaceQuestRows: [
+        {
+          id: 4,
+          slug: 'garden',
+          status: 'proposed',
+          sourceDraftId: 12,
+          sourceDraftUpdatedAt: new Date(DRAFT_AT),
+        },
+      ],
+      documentRows: [
+        {
+          id: 987_654_321,
+          slug: 'garden-proposal-orphan',
+          description: 'quest',
+          creatorId: 7,
+          label: 'Quest',
+          spaceId: 3,
+        },
+      ],
+    });
+    const input = schemaCreateSpaceQuest.parse({
+      name: 'Garden',
+      leadPersonId: 7,
+      ...fromDraft(),
+    });
+
+    const result = await createSpaceQuest(
+      { spaceSlug: 'alpha', input, actor },
+      { db, origin: appOrigin() },
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok && 'quest' in result) {
+      expect(result.quest.proposalDocumentId).toBe(987_654_321);
+      expect(result.quest.proposalSlug).toBe('garden-proposal-orphan');
+    }
+    expect(ops).not.toContain('insert-quest');
   });
 });
