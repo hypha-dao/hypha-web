@@ -1193,6 +1193,47 @@ describe('quest create draft persistence', () => {
     ).toBeNull();
   });
 
+  it('flushes helper autosave before POST so expectedUpdatedAt is current', async () => {
+    seedSession(4);
+    harness.saveQuestDraftRequest.mockImplementation(async () => ({
+      id: 4,
+      name: 'Quest test',
+      updatedAt: '2026-11-09T20:05:00.000Z',
+      authorPersonId: 7,
+      payload: {},
+    }));
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+
+    await waitFor(() => {
+      expect(
+        (screen.getByTestId('create-quest-button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('create-quest-button'));
+    fireEvent.click(screen.getByTestId('confirm-create-proposal-button'));
+
+    await waitFor(() => {
+      expect(harness.createSpaceQuestRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          spaceSlug: SPACE,
+          body: expect.objectContaining({
+            draftId: 4,
+            expectedUpdatedAt: '2026-11-09T20:05:00.000Z',
+          }),
+        }),
+      );
+    });
+    expect(harness.saveQuestDraftRequest).toHaveBeenCalled();
+    const saveOrder = harness.saveQuestDraftRequest.mock.invocationCallOrder[0];
+    const createOrder =
+      harness.createSpaceQuestRequest.mock.invocationCallOrder[0];
+    expect(saveOrder).toBeLessThan(createOrder);
+  });
+
   it('removes the server draft once the quest proposal exists', async () => {
     seedSession(4);
     harness.createAgreement.mockResolvedValue({

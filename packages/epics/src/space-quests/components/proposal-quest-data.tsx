@@ -39,8 +39,9 @@ export function matchQuestForProposal(
 /**
  * Quest overlays share the quest Matrix room. Prefer that id over a document
  * room so a leftover proposal-type room cannot hide the draft thread. Until
- * the quest list has settled, ignore the document room. Stay unresolved while
- * the id is unknown so the overlay does not lazy-create a second room.
+ * the quest list has settled, ignore the document room. Once both the
+ * document and the quest list have settled with no room, resolve empty so
+ * the overlay can lazy-create exactly one room.
  */
 export function questProposalDiscussionRoom({
   documentChatRoomId,
@@ -59,7 +60,7 @@ export function questProposalDiscussionRoom({
   return {
     chatRoomId,
     chatRoomResolved:
-      Boolean(chatRoomId) && (Boolean(fromQuest) || documentResolved),
+      Boolean(chatRoomId) || (documentResolved && !questsLoading),
   };
 }
 
@@ -78,7 +79,7 @@ export function useQuestProposalDiscussionRoom({
   documentChatRoomId?: string | null;
   documentResolved?: boolean;
 }): { chatRoomId: string | null; chatRoomResolved: boolean } {
-  const { overview, isLoading } = useSpaceQuests(
+  const { overview, isLoading, error, authLoading } = useSpaceQuests(
     enabled ? spaceSlug : undefined,
   );
   const parsed = useMemo(
@@ -103,7 +104,7 @@ export function useQuestProposalDiscussionRoom({
   return questProposalDiscussionRoom({
     documentChatRoomId,
     documentResolved,
-    questsLoading: isLoading,
+    questsLoading: isLoading || authLoading || (!overview && !error),
     questChatRoomId: quest?.chatRoomId,
   });
 }

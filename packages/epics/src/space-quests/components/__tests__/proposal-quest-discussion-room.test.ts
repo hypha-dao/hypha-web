@@ -86,7 +86,7 @@ describe('questProposalDiscussionRoom', () => {
     });
   });
 
-  it('stays unresolved when both rooms are empty so the overlay does not create a second thread', () => {
+  it('resolves empty after the document and quest list have settled so one room can be created', () => {
     expect(
       questProposalDiscussionRoom({
         documentChatRoomId: '  ',
@@ -96,7 +96,7 @@ describe('questProposalDiscussionRoom', () => {
       }),
     ).toEqual({
       chatRoomId: null,
-      chatRoomResolved: false,
+      chatRoomResolved: true,
     });
   });
 });

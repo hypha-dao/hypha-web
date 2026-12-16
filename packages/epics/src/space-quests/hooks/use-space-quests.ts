@@ -131,6 +131,7 @@ export function useSpaceQuests(spaceSlug: string | undefined) {
     overview: data,
     error,
     isLoading,
+    authLoading,
     isValidating,
     refresh,
   };

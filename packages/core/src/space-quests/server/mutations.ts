@@ -1137,11 +1137,14 @@ export async function updateSpaceQuest(
       .from(spaceQuests)
       .where(eq(spaceQuests.proposalDocumentId, patch.proposalDocumentId))
       .limit(1);
+    // Resume may have created the agreement as another lead; the actor is
+    // already the quest creator or lead. Accept the document when it still
+    // looks like this quest's unlinked proposal (Quest label, matching
+    // embedded slug/terms, not linked elsewhere).
     if (
       !doc ||
       doc.spaceId !== current.spaceId ||
       doc.label !== QUEST_DOCUMENT_LABEL ||
-      doc.creatorId !== actor.id ||
       linked
     ) {
       return { ok: false, error: 'invalid_input' };
