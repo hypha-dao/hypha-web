@@ -115,4 +115,17 @@ describe('OverviewUpcomingCallsWidget', () => {
     expect(screen.queryByText('See all')).toBeNull();
     expect(screen.getByText('upcomingCallsAddAll')).toBeTruthy();
   });
+
+  it('keeps the time range on one line and uses a compact JOIN', () => {
+    scheduled.items = [callItem({ meetingUrl: 'https://example.test/join' })];
+    render(
+      <OverviewUpcomingCallsWidget spaceSlug="demo" home="/en/dho/demo" />,
+    );
+    const time = screen.getByText('12:00 – 12:00');
+    expect(time.className).toMatch(/\bwhitespace-nowrap\b/);
+    const join = screen.getByRole('link', { name: /upcomingCallsJoin/ });
+    expect(join.className).toMatch(/\bh-7\b/);
+    expect(join.className).toMatch(/\bmin-h-7\b/);
+    expect(join.className).toMatch(/\bpx-2.5\b/);
+  });
 });

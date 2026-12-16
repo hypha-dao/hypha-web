@@ -143,7 +143,7 @@ export function OverviewSeeMoreButton({
   );
 }
 
-/** Compact empty panel for the five new overview widgets. */
+/** Compact empty panel for the new overview widgets. */
 export function OverviewEmptyState({
   icon: Icon,
   title,

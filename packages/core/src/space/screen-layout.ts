@@ -74,6 +74,7 @@ export const SPACE_OVERVIEW_SECTION_KEYS = [
   'treasury',
   'token-holdings',
   'mission',
+  'stats',
   'upcoming-calls',
   'quests',
   'top-signals',
@@ -234,14 +235,15 @@ export const DEFAULT_OVERVIEW_HIDDEN_MOBILE_SECTIONS = [
 /**
  * Overview written when a space is first created.
  *
- * Only the five widgets added with this overview pass. Legacy tiles
- * (people, around, ask, needs, signals, quarter, activity, calendar,
- * governance, ecosystem, treasury, token-holdings) stay off until an
- * admin turns them on. Rail: upcoming calls + liquid treasury. Main:
- * mission, quests, top signals. Mobile shows the same five.
+ * Only the new overview widgets. Legacy tiles (people, around, ask, needs,
+ * signals, quarter, activity, calendar, governance, ecosystem, treasury,
+ * token-holdings) stay off until an admin turns them on. Rail: upcoming
+ * calls + liquid treasury. Main: mission, stats, quests, top signals.
+ * Mobile shows the same set.
  */
 export const NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS = [
   'mission',
+  'stats',
   'upcoming-calls',
   'quests',
   'top-signals',
@@ -259,7 +261,7 @@ export const NEW_SPACE_OVERVIEW_RAIL_SECTIONS = [
   'liquid-treasury',
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
-/** New-space overview shows the five widgets on mobile as well as web. */
+/** New-space overview shows the same widgets on mobile as on web. */
 export const NEW_SPACE_OVERVIEW_HIDDEN_MOBILE_SECTIONS: readonly SpaceOverviewSectionKey[] =
   [];
 
@@ -282,10 +284,11 @@ export const EXISTING_SPACE_OPT_IN_SCREENS = [
  * space lists them in saved `order` and not in `hidden`.
  * Blank / unconfigured spaces keep them off via
  * {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS}. Newly created spaces write
- * {@link NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS} instead (the five widgets on).
+ * {@link NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS} instead.
  */
 export const EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS = [
   'mission',
+  'stats',
   'upcoming-calls',
   'quests',
   'top-signals',
@@ -545,7 +548,7 @@ export function defaultSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
 }
 
 /**
- * Overview written for a newly created space: the five new widgets only.
+ * Overview written for a newly created space: the new widgets only.
  * Legacy tiles stay in `hidden` until an admin turns them on.
  */
 export function defaultNewSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
@@ -759,21 +762,40 @@ export function resolveHiddenForExistingOverview(
   return result;
 }
 
+/**
+ * The combined Mission card used to include the stats tiles. Saved layouts
+ * that listed `mission` and not `stats` keep both, with `stats` in the same
+ * slot (immediately after `mission`) on order, rail, and mobile-hide lists.
+ * If `mission` was hidden, `stats` is hidden too.
+ */
+export function insertStatsAfterMissionSection(
+  keys?: readonly string[] | null,
+): string[] | null | undefined {
+  if (keys == null) return keys;
+  if (keys.includes('stats')) return [...keys];
+  const result: string[] = [];
+  for (const key of keys) {
+    result.push(key);
+    if (key === 'mission') result.push('stats');
+  }
+  return result;
+}
+
 export function normalizeSpaceOverviewLayout(
   overview?: SpaceOverviewLayoutInput | null,
 ): SpaceScreenLayout['overview'] {
-  const hidden = resolveHiddenForExistingOverview(
-    overview?.hidden,
-    overview?.order,
+  const order = insertStatsAfterMissionSection(overview?.order);
+  const hiddenInput = insertStatsAfterMissionSection(overview?.hidden);
+  const rail = insertStatsAfterMissionSection(overview?.rail);
+  const hiddenMobileInput = insertStatsAfterMissionSection(
+    overview?.hiddenMobile,
   );
+  const hidden = resolveHiddenForExistingOverview(hiddenInput, order);
   return {
-    order: resolveSpaceOverviewOrder(overview?.order),
+    order: resolveSpaceOverviewOrder(order),
     hidden,
-    rail: sanitizeSpaceOverviewRail(overview?.rail),
-    hiddenMobile: sanitizeSpaceOverviewHiddenMobile(
-      overview?.hiddenMobile,
-      hidden,
-    ),
+    rail: sanitizeSpaceOverviewRail(rail),
+    hiddenMobile: sanitizeSpaceOverviewHiddenMobile(hiddenMobileInput, hidden),
     labels: sanitizeSpaceOverviewLabels(overview?.labels),
   };
 }

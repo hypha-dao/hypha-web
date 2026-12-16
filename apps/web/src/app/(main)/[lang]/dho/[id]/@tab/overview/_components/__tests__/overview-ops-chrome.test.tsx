@@ -78,6 +78,16 @@ describe('Top signals empty-state copy', () => {
     const topSignalsEmptyBody =
       "Signals are where members share what's on their mind — ideas, updates, and things worth the space's attention.";
     expect(ops.topSignalsEmptyBody).toBe(topSignalsEmptyBody);
+    expect(ops.missionEmptyBody).toBe(
+      'Write a short mission so members share a clear purpose.',
+    );
+    expect(ops.missionEmptyBody).not.toMatch(/compass/i);
+    const spaces = getLocaleMessagesSync('en').messages.Spaces as Record<
+      string,
+      string
+    >;
+    expect(spaces.overviewSectionMission).toBe('Mission');
+    expect(spaces.overviewSectionStats).toBe('Stats');
     expect(ops.questsEmptyBody).toBe(
       'Active quests give the space a shared target, a lead, and a reward. Start one to rally members.',
     );

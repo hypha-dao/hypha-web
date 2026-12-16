@@ -119,7 +119,7 @@ export const MembersList: FC<MembersListProps> = ({
           );
         })}
       {entityFilter !== 'member' &&
-        spaces.data.map((space) => {
+        spaceRows.map((space) => {
           const href =
             getDhoSpaceContextPath({
               pathname,

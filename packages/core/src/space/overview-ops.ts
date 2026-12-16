@@ -244,7 +244,9 @@ export function isUpcomingCallJoinable(
 
 /**
  * `null` when the source failed with no payload — render an em dash.
- * `0` only after a successful empty response.
+ * `0` after a successful empty response, including a last-good 0 during a
+ * refresh error. Callers must pass whether the collection is defined, not
+ * whether the count is truthy.
  */
 export function missionStatAmount(
   error: unknown,
@@ -257,27 +259,27 @@ export function missionStatAmount(
 
 export type QuestSortable = {
   status: string;
+  latestUpdateAt?: string | Date | null;
+  updatedAt?: string | Date | null;
   targetDate?: string | null;
 };
 
-/** Active quests only, nearest target date first, no date last, capped. */
+/**
+ * Active quests only, most recently updated first, capped.
+ * Uses `latestUpdateAt` (same stamp as listSpaceQuests / recentactivity),
+ * falling back to `updatedAt`.
+ */
 export function selectActiveQuests<T extends QuestSortable>(
   quests: readonly T[],
   limit = 2,
 ): T[] {
   return [...quests]
     .filter((quest) => quest.status === 'active')
-    .sort((left, right) => {
-      const leftDate = parseQuestCalendarDate(left.targetDate);
-      const rightDate = parseQuestCalendarDate(right.targetDate);
-      if (!leftDate && !rightDate) return 0;
-      if (!leftDate) return 1;
-      if (!rightDate) return -1;
-      return (
-        Date.UTC(leftDate.year, leftDate.month - 1, leftDate.day) -
-        Date.UTC(rightDate.year, rightDate.month - 1, rightDate.day)
-      );
-    })
+    .sort(
+      (left, right) =>
+        stampOf(right.latestUpdateAt ?? right.updatedAt) -
+        stampOf(left.latestUpdateAt ?? left.updatedAt),
+    )
     .slice(0, Math.max(0, limit));
 }
 

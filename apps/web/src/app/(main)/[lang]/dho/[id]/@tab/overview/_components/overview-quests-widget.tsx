@@ -133,20 +133,7 @@ function QuestOverviewCard({
           </span>
         </div>
       ) : null}
-      <div className="mt-auto flex min-w-0 items-center gap-2 border-t border-border pt-4">
-        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-11">
-          {t('questsReward')}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-          {quest.rewards.map((reward, index) => (
-            <span
-              key={`${reward.token}-${index}`}
-              className="border border-border px-2 py-0.5 text-[12px] tabular-nums text-foreground"
-            >
-              {reward.amount} {reward.token}
-            </span>
-          ))}
-        </div>
+      <div className="mt-auto flex min-w-0 items-center justify-end border-t border-border pt-4">
         <Link
           href={href}
           className="inline-flex shrink-0 items-center gap-1 text-1 text-neutral-11 hover:text-foreground"

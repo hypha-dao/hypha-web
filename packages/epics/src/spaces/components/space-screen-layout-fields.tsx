@@ -290,6 +290,8 @@ export function SpaceScreenLayoutFields({
         return tSpaces('overviewSectionTokenHoldings');
       case 'mission':
         return tSpaces('overviewSectionMission');
+      case 'stats':
+        return tSpaces('overviewSectionStats');
       case 'upcoming-calls':
         return tSpaces('overviewSectionUpcomingCalls');
       case 'quests':

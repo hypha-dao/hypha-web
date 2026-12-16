@@ -56,6 +56,7 @@ import {
 } from './overview-spacing';
 import { OverviewLiquidTreasuryWidget } from './overview-liquid-treasury-widget';
 import { OverviewMissionWidget } from './overview-mission-widget';
+import { OverviewStatsWidget } from './overview-stats-widget';
 import { OverviewMonth } from './overview-month';
 import { OverviewQuestsWidget } from './overview-quests-widget';
 import { OverviewTopSignalsWidget } from './overview-top-signals-widget';
@@ -1085,6 +1086,16 @@ export function SpaceDashboard({
         />
       );
     }
+    if (section === 'stats') {
+      return (
+        <OverviewStatsWidget
+          key={placement === 'rail' ? 'stats-rail' : 'stats'}
+          spaceSlug={spaceSlug}
+          home={home}
+          placement={placement}
+        />
+      );
+    }
     if (section === 'upcoming-calls') {
       return (
         <OverviewUpcomingCallsWidget
@@ -1296,6 +1307,7 @@ export function SpaceDashboard({
               section === 'ask' ||
               section === 'token-holdings' ||
               section === 'mission' ||
+              section === 'stats' ||
               section === 'upcoming-calls' ||
               section === 'quests' ||
               section === 'top-signals' ||

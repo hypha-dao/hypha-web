@@ -5,8 +5,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   OVERVIEW_MAIN_SECTION_GAP_CLASS,
-  OVERVIEW_MISSION_STATS_EXTRA_CLASS,
-  OVERVIEW_MISSION_TO_STATS_GAP_CLASS,
   OVERVIEW_PAGE_PAD_CLASS,
   OVERVIEW_RAIL_SECTION_GAP_CLASS,
 } from '../overview-spacing';
@@ -19,26 +17,10 @@ function read(relativeFromComponents: string) {
 
 describe('overview spacing tokens', () => {
   it('uses the Hypha named scale that matches sibling space tabs', () => {
-    // `--spacing-4` 16px, `--spacing-5` 24px, `--spacing-8` 48px, `--spacing-9` 64px
+    // `--spacing-4` 16px, `--spacing-8` 48px, `--spacing-9` 64px
     expect(OVERVIEW_PAGE_PAD_CLASS).toBe('py-4');
-    expect(OVERVIEW_MISSION_TO_STATS_GAP_CLASS).toBe('gap-9');
-    expect(OVERVIEW_MISSION_STATS_EXTRA_CLASS).toBe('mt-5');
     expect(OVERVIEW_MAIN_SECTION_GAP_CLASS).toBe('gap-9');
     expect(OVERVIEW_RAIL_SECTION_GAP_CLASS).toBe('gap-8');
-  });
-
-  it('keeps mission → stats clearly larger than the main-column section gap', () => {
-    const spacing = {
-      4: 16,
-      5: 24,
-      8: 48,
-      9: 64,
-    };
-    const missionToStats = spacing[9] + spacing[5];
-    const cardsToQuests = spacing[9];
-    expect(missionToStats).toBe(88);
-    expect(cardsToQuests).toBe(64);
-    expect(missionToStats).toBeGreaterThan(cardsToQuests);
   });
 });
 
@@ -68,10 +50,32 @@ describe('overview section stack gaps', () => {
     );
   });
 
-  it('spaces mission copy from the stat cards with the extra named step', () => {
+  it('treats mission and stats as sibling sections in the main stack', () => {
+    const dashboard = read('../space-dashboard.tsx');
+    expect(dashboard).toContain("section === 'stats'");
+    expect(dashboard).toContain('OverviewStatsWidget');
     const mission = read('../overview-mission-widget.tsx');
-    expect(mission).toContain('OVERVIEW_MISSION_TO_STATS_GAP_CLASS');
-    expect(mission).toContain('OVERVIEW_MISSION_STATS_EXTRA_CLASS');
-    expect(mission).not.toMatch(/flex min-w-0 flex-col gap-6/);
+    expect(mission).not.toContain('OverviewMissionStatCard');
+    expect(mission).not.toMatch(/flex min-w-0 flex-col gap-9/);
+  });
+
+  it('tightens mission card padding and header-to-body gap', () => {
+    const mission = read('../overview-mission-widget.tsx');
+    expect(mission).toMatch(
+      /OverviewWidgetShell className="flex flex-col gap-3 p-4 sm:p-5"/,
+    );
+    expect(mission).not.toMatch(/gap-4 sm:gap-5/);
+    expect(mission).not.toMatch(/p-5 sm:p-7/);
+  });
+
+  it('tightens upcoming-calls header, timezone line, and first row', () => {
+    const upcoming = read('../overview-upcoming-calls-widget.tsx');
+    expect(upcoming).toMatch(
+      /OverviewWidgetShell className="flex flex-col gap-4"/,
+    );
+    expect(upcoming).toMatch(/flex min-w-0 flex-col gap-2/);
+    expect(upcoming).not.toMatch(
+      /OverviewWidgetShell className="flex flex-col gap-6"/,
+    );
   });
 });

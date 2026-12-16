@@ -154,7 +154,7 @@ export function OverviewUpcomingCallsWidget({
   };
 
   return (
-    <OverviewWidgetShell className="flex flex-col gap-6">
+    <OverviewWidgetShell className="flex flex-col gap-4">
       <div className="flex min-w-0 items-center gap-2">
         <CalendarIcon
           className={OVERVIEW_HEADER_ICON}
@@ -185,7 +185,7 @@ export function OverviewUpcomingCallsWidget({
           }
         />
       ) : (
-        <>
+        <div className="flex min-w-0 flex-col gap-2">
           <p className="text-xs text-muted-foreground">
             {t('upcomingCallsSubtitle')}
           </p>
@@ -232,8 +232,12 @@ export function OverviewUpcomingCallsWidget({
                         </span>
                       ) : null}
                     </div>
-                    <p className="mt-1 flex items-center gap-1.5 text-1 text-neutral-11">
-                      <Clock className="size-3" strokeWidth={1.5} aria-hidden />
+                    <p className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-1 text-neutral-11">
+                      <Clock
+                        className="size-3 shrink-0"
+                        strokeWidth={1.5}
+                        aria-hidden
+                      />
                       {`${format.dateTime(
                         row.start,
                         timeFormat,
@@ -245,7 +249,11 @@ export function OverviewUpcomingCallsWidget({
                     </p>
                   </div>
                   {joinPath ? (
-                    <Button asChild size="sm" className="h-8 shrink-0 px-3">
+                    <Button
+                      asChild
+                      size="sm"
+                      className="h-7 min-h-7 shrink-0 px-2.5"
+                    >
                       {joinPath.startsWith('/') ? (
                         <Link href={joinPath}>
                           <Video
@@ -286,7 +294,7 @@ export function OverviewUpcomingCallsWidget({
               );
             })}
           </ul>
-        </>
+        </div>
       )}
       {calls.length > 0 ? (
         <Button

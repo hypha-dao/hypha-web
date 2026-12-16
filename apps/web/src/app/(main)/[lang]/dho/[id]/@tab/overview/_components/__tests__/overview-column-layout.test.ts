@@ -58,6 +58,7 @@ describe('overview rail Ask chrome', () => {
     );
     expect(bareStrip).toMatch(/section === 'ask'/);
     expect(bareStrip).toMatch(/section === 'around'/);
+    expect(bareStrip).toMatch(/section === 'stats'/);
   });
 });
 

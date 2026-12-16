@@ -321,21 +321,86 @@ describe('missionStatAmount', () => {
   it('returns 0 after a successful empty response', () => {
     expect(missionStatAmount(undefined, true, 0)).toBe(0);
   });
+
+  it('keeps 0 when a refresh errors after a successful empty roster', () => {
+    const emptyRoster: number[] | undefined = [];
+    expect(emptyRoster !== undefined).toBe(true);
+    expect(
+      missionStatAmount(
+        new Error('refresh failed'),
+        emptyRoster !== undefined,
+        emptyRoster.length,
+      ),
+    ).toBe(0);
+  });
+
+  it('treats undefined data as no payload, not a zero count', () => {
+    const missing: number[] | undefined = undefined;
+    expect(missing !== undefined).toBe(false);
+    expect(
+      missionStatAmount(
+        new Error('refresh failed'),
+        missing !== undefined,
+        missing?.length ?? 0,
+      ),
+    ).toBeNull();
+  });
 });
 
 describe('selectActiveQuests', () => {
-  it('keeps active quests, nearest target first, undated last, capped at 2', () => {
+  it('keeps active quests, most recently updated first, capped at 2', () => {
     const rows = selectActiveQuests(
       [
-        { status: 'completed', targetDate: '2026-06-01', name: 'Done' },
-        { status: 'active', targetDate: '2026-07-01', name: 'July' },
-        { status: 'active', targetDate: null, name: 'No date' },
-        { status: 'active', targetDate: '2026-06-20', name: 'June' },
-        { status: 'paused', targetDate: '2026-06-02', name: 'Paused' },
+        {
+          status: 'completed',
+          latestUpdateAt: '2026-07-01T00:00:00.000Z',
+          name: 'Done',
+        },
+        {
+          status: 'active',
+          latestUpdateAt: '2026-06-10T00:00:00.000Z',
+          name: 'Older',
+        },
+        {
+          status: 'active',
+          latestUpdateAt: '2026-06-20T00:00:00.000Z',
+          name: 'Newer',
+        },
+        {
+          status: 'active',
+          updatedAt: '2026-06-15T00:00:00.000Z',
+          name: 'Fallback',
+        },
+        {
+          status: 'paused',
+          latestUpdateAt: '2026-06-30T00:00:00.000Z',
+          name: 'Paused',
+        },
       ],
       2,
     );
-    expect(rows.map((row) => row.name)).toEqual(['June', 'July']);
+    expect(rows.map((row) => row.name)).toEqual(['Newer', 'Fallback']);
+  });
+
+  it('does not prefer nearest targetDate over latest activity', () => {
+    const rows = selectActiveQuests(
+      [
+        {
+          status: 'active',
+          targetDate: '2026-06-01',
+          latestUpdateAt: '2026-01-01T00:00:00.000Z',
+          name: 'Soon',
+        },
+        {
+          status: 'active',
+          targetDate: '2026-12-01',
+          latestUpdateAt: '2026-06-20T00:00:00.000Z',
+          name: 'Later',
+        },
+      ],
+      2,
+    );
+    expect(rows.map((row) => row.name)).toEqual(['Later', 'Soon']);
   });
 });
 

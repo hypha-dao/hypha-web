@@ -80,7 +80,7 @@ describe('space update schemas', () => {
     expect(parsed.title).toBe('Orchard');
   });
 
-  it('accepts a 12-key legacy overview payload and a 17-key payload', () => {
+  it('accepts a 12-key legacy overview payload and a full current payload', () => {
     const legacyTwelve = [
       'people',
       'around',
@@ -95,9 +95,10 @@ describe('space update schemas', () => {
       'treasury',
       'token-holdings',
     ] as const;
-    const fullSeventeen = [
+    const fullCurrent = [
       ...legacyTwelve,
       'mission',
+      'stats',
       'upcoming-calls',
       'quests',
       'top-signals',
@@ -113,10 +114,25 @@ describe('space update schemas', () => {
     expect(
       schemaUpdateSpace.parse({
         screenLayout: {
-          overview: { order: [...fullSeventeen], hidden: [] },
+          overview: { order: [...fullCurrent], hidden: [] },
         },
       }).screenLayout?.overview?.order,
-    ).toEqual([...fullSeventeen]);
+    ).toEqual([...fullCurrent]);
+    const savedSeventeen = [
+      ...legacyTwelve,
+      'mission',
+      'upcoming-calls',
+      'quests',
+      'top-signals',
+      'liquid-treasury',
+    ] as const;
+    expect(
+      schemaUpdateSpace.parse({
+        screenLayout: {
+          overview: { order: [...savedSeventeen], hidden: [] },
+        },
+      }).screenLayout?.overview?.order,
+    ).toEqual([...savedSeventeen]);
   });
 
   it('rejects unknown overview section keys', () => {

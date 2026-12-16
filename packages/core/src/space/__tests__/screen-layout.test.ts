@@ -184,7 +184,7 @@ describe('normalizeSpaceScreenLayout', () => {
     ).toEqual([]);
   });
 
-  it('starts a new space with only the five new overview widgets', () => {
+  it('starts a new space with only the new overview widgets', () => {
     const layout = defaultNewSpaceScreenLayout();
     expect(layout.showBanner).toBe(true);
     expect(layout.showBannerMobile).toBe(false);
@@ -198,6 +198,7 @@ describe('normalizeSpaceScreenLayout', () => {
     expect(layout.hiddenMobile).toEqual(['context']);
     expect(NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS).toEqual([
       'mission',
+      'stats',
       'upcoming-calls',
       'quests',
       'top-signals',
@@ -216,6 +217,7 @@ describe('normalizeSpaceScreenLayout', () => {
     expect(layout.overview.hiddenMobile).toEqual([]);
     expect(visibleOverviewMainSections(layout)).toEqual([
       'mission',
+      'stats',
       'quests',
       'top-signals',
     ]);
@@ -225,6 +227,7 @@ describe('normalizeSpaceScreenLayout', () => {
     ]);
     expect(visibleOverviewMainSections(layout, { mobile: true })).toEqual([
       'mission',
+      'stats',
       'quests',
       'top-signals',
     ]);
@@ -682,7 +685,7 @@ describe('overview section titles', () => {
 });
 
 describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
-  it('lists the original twelve then the five new widgets in configurator order', () => {
+  it('lists the original twelve then the new widgets in configurator order', () => {
     expect(SPACE_OVERVIEW_SECTION_KEYS).toEqual([
       'people',
       'around',
@@ -697,12 +700,13 @@ describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
       'treasury',
       'token-holdings',
       'mission',
+      'stats',
       'upcoming-calls',
       'quests',
       'top-signals',
       'liquid-treasury',
     ]);
-    expect(SPACE_OVERVIEW_SECTION_KEYS).toHaveLength(17);
+    expect(SPACE_OVERVIEW_SECTION_KEYS).toHaveLength(18);
     expect(DEFAULT_OVERVIEW_VISIBLE_SECTIONS).toEqual([
       'people',
       'around',
@@ -726,7 +730,7 @@ describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
 describe('existing-space overview opt-in', () => {
   const legacyOrder = [...DEFAULT_OVERVIEW_VISIBLE_SECTIONS];
 
-  it('keeps the five new widgets off for a saved 12-key overview', () => {
+  it('keeps the new overview widgets off for a saved 12-key overview', () => {
     const overview = normalizeSpaceOverviewLayout({
       order: legacyOrder,
       hidden: ['calendar'],
@@ -746,11 +750,81 @@ describe('existing-space overview opt-in', () => {
     expect(
       visibleOverviewSections({
         overview: {
+          order: [...legacyOrder, 'quests'],
+          hidden: ['calendar'],
+        },
+      }),
+    ).toEqual([...legacyOrder.filter((key) => key !== 'calendar'), 'quests']);
+  });
+
+  it('expands a saved combined mission section into mission and stats in the same slot', () => {
+    expect(
+      visibleOverviewSections({
+        overview: {
           order: [...legacyOrder, 'mission'],
           hidden: ['calendar'],
         },
       }),
-    ).toEqual([...legacyOrder.filter((key) => key !== 'calendar'), 'mission']);
+    ).toEqual([
+      ...legacyOrder.filter((key) => key !== 'calendar'),
+      'mission',
+      'stats',
+    ]);
+    const overview = normalizeSpaceOverviewLayout({
+      order: ['people', 'mission', 'around'],
+      hidden: [],
+      rail: ['mission'],
+      hiddenMobile: ['mission'],
+    });
+    expect(overview.order.slice(0, 4)).toEqual([
+      'people',
+      'mission',
+      'stats',
+      'around',
+    ]);
+    expect(overview.rail).toEqual(['mission', 'stats']);
+    expect(overview.hiddenMobile).toEqual(['mission', 'stats']);
+    expect(overview.hidden).not.toContain('mission');
+    expect(overview.hidden).not.toContain('stats');
+  });
+
+  it('keeps stats hidden when the combined mission section was hidden', () => {
+    const overview = normalizeSpaceOverviewLayout({
+      order: [...legacyOrder, 'mission'],
+      hidden: ['mission'],
+    });
+    expect(overview.hidden).toContain('mission');
+    expect(overview.hidden).toContain('stats');
+    expect(
+      visibleOverviewSections({
+        overview: {
+          order: [...legacyOrder, 'mission'],
+          hidden: ['mission'],
+        },
+      }),
+    ).not.toContain('mission');
+    expect(
+      visibleOverviewSections({
+        overview: {
+          order: [...legacyOrder, 'mission'],
+          hidden: ['mission'],
+        },
+      }),
+    ).not.toContain('stats');
+  });
+
+  it('does not reinsert stats when a layout already lists it separately', () => {
+    const overview = normalizeSpaceOverviewLayout({
+      order: ['stats', 'people', 'mission'],
+      hidden: [],
+    });
+    expect(overview.order.filter((key) => key === 'stats')).toHaveLength(1);
+    expect(overview.order.indexOf('stats')).toBeLessThan(
+      overview.order.indexOf('mission'),
+    );
+    expect(overview.order[overview.order.indexOf('mission') + 1]).not.toBe(
+      'stats',
+    );
   });
 
   it('keeps a listed new widget off when it is also in hidden', () => {
@@ -764,17 +838,17 @@ describe('existing-space overview opt-in', () => {
     ).not.toContain('quests');
   });
 
-  it('keeps the five new widgets off for blank and unconfigured spaces', () => {
+  it('keeps the new overview widgets off for blank and unconfigured spaces', () => {
     for (const key of EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS) {
       expect(visibleOverviewSections(undefined)).not.toContain(key);
       expect(visibleOverviewSections({})).not.toContain(key);
     }
   });
 
-  it('enables only the five new widgets on a newly created space', () => {
+  it('enables only the new overview widgets on a newly created space', () => {
     const visible = visibleOverviewSections(defaultNewSpaceScreenLayout());
     expect(visible).toEqual([...NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS]);
-    expect(visible).toHaveLength(5);
+    expect(visible).toHaveLength(6);
     expect(
       visible.some((key) =>
         (DEFAULT_OVERVIEW_VISIBLE_SECTIONS as readonly string[]).includes(key),
