@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /** Only the locale list is read here; the package index also loads the Next middleware. */
 vi.mock('@hypha-platform/i18n', () => ({
@@ -113,6 +113,59 @@ describe('main-app chat panel location', () => {
     });
     routes.navigate('/en/dho/beta/overview');
     expect(navigate).toHaveBeenCalledWith('/en/dho/beta/overview');
+  });
+});
+
+describe('main-app call links', () => {
+  const routes = () =>
+    mainAppChatRoutes({
+      pathname: '/en/dho/alpha',
+      locale: 'en',
+      navigate: () => {},
+    });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('joins a Space call on the page origin', () => {
+    vi.stubGlobal('window', {
+      location: { origin: 'https://app.example', assign: vi.fn() },
+    });
+    expect(
+      routes().callJoinLink({ lang: 'en', spaceSlug: 'alpha', roomId: '!r' }),
+    ).toBe('https://app.example/en/dho/alpha?joinCall=1');
+  });
+
+  it("joins a signal call on the signal's page", () => {
+    vi.stubGlobal('window', {
+      location: { origin: 'https://app.example', assign: vi.fn() },
+    });
+    expect(
+      routes().callJoinLink({
+        lang: 'de',
+        spaceSlug: 'alpha',
+        roomId: '!r',
+        signalSlug: 'sig-1',
+      }),
+    ).toBe(
+      'https://app.example/de/dho/alpha/coherence/signal/sig-1?joinCall=1',
+    );
+  });
+
+  it('gives the path alone where there is no window', () => {
+    expect(
+      routes().callJoinLink({ lang: 'en', spaceSlug: 'alpha', roomId: '!r' }),
+    ).toBe('/en/dho/alpha?joinCall=1');
+  });
+
+  it('opens a call join with a full page load', () => {
+    const assign = vi.fn();
+    vi.stubGlobal('window', {
+      location: { origin: 'https://app.example', assign },
+    });
+    routes().openCallJoin('/en/dho/alpha?joinCall=1');
+    expect(assign).toHaveBeenCalledWith('/en/dho/alpha?joinCall=1');
   });
 });
 

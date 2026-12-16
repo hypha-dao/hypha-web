@@ -190,10 +190,7 @@ import {
   shouldDelaySpaceSignalReset,
   shouldPreserveDirectMessageOnSpaceLeave,
 } from './human-chat-route-transition';
-import {
-  useCallJoinChime,
-  buildCallJoinHref,
-} from './human-chat-panel/use-call-join-chime';
+import { useCallJoinChime } from './human-chat-panel/use-call-join-chime';
 import { useCallJoinInvitation } from './human-chat-panel/use-call-join-invitation';
 import { HumanChatPanelCallJoinInvitation } from './human-chat-panel/human-chat-panel-call-join-invitation';
 import { shouldShowCallScaleWarning } from './human-chat-panel/call-scale-warning';
@@ -2273,6 +2270,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     roomCallDeviceCount: spaceCallRoomGroupDeviceCount,
     notification: joinChimeNotification,
     notificationTarget: callJoinNotificationTarget,
+    openJoin: routes.openCallJoin,
     matrixSessionReady: isMatrixAuthenticated && Boolean(client),
   });
 
@@ -3372,19 +3370,16 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
 
     const lang = locale;
     const target = callJoinNotificationTarget;
-    const relativePath =
+    const deepLink = routes.callJoinLink(
       target?.spaceSlug?.trim() && target.lang?.trim()
-        ? buildCallJoinHref(target)
-        : buildCallJoinHref({
+        ? target
+        : {
             lang,
             spaceSlug: callSpaceSlug,
             roomId: stableRoomId,
             signalSlug: openSignalSlug,
-          });
-    const deepLink =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}${relativePath}`
-        : relativePath;
+          },
+    );
     const actorDisplayName =
       [me?.name, me?.surname].filter(Boolean).join(' ').trim() ||
       me?.nickname?.trim() ||
@@ -3424,6 +3419,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     notifyCallStarted,
     locale,
     roomId,
+    routes,
     space?.title,
     spaceCallState,
     callSpaceSlug,
@@ -7592,6 +7588,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
                   onRetryRecordingUpload={() => {
                     void retrySpaceCallRecordingUpload();
                   }}
+                  captureAvailable={chatCapabilities.callCapture}
                   captureConsent={spaceCallCaptureConsent}
                   roomId={roomId}
                   onRefresh={() => {

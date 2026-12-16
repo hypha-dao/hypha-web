@@ -20,7 +20,12 @@ function youtubeId(url: URL): string | null {
     const id = url.pathname.split('/').filter(Boolean)[0];
     return id || null;
   }
-  if (!hostIs(url.hostname, 'youtube.com')) return null;
+  if (
+    !hostIs(url.hostname, 'youtube.com') &&
+    !hostIs(url.hostname, 'youtube-nocookie.com')
+  ) {
+    return null;
+  }
   if (url.pathname === '/watch') return url.searchParams.get('v');
   const parts = url.pathname.split('/').filter(Boolean);
   if (parts[0] === 'embed' || parts[0] === 'shorts' || parts[0] === 'live') {
@@ -29,15 +34,21 @@ function youtubeId(url: URL): string | null {
   return null;
 }
 
-function vimeoId(url: URL): string | null {
+function vimeoEmbed(url: URL): { id: string; hash: string | null } | null {
   if (!hostIs(url.hostname, 'vimeo.com')) return null;
   const parts = url.pathname.split('/').filter(Boolean);
   const id = parts[0] === 'video' ? parts[1] : parts[0];
-  return id && /^\d+$/.test(id) ? id : null;
+  if (!id || !/^\d+$/.test(id)) return null;
+  const queryHash = url.searchParams.get('h');
+  const pathHash = parts[0] === 'video' ? parts[2] : parts[1];
+  const rawHash =
+    queryHash || (pathHash && !/^\d+$/.test(pathHash) ? pathHash : null);
+  const hash = rawHash && /^[A-Za-z0-9]+$/.test(rawHash) ? rawHash : null;
+  return { id, hash };
 }
 
 function isDirectVideo(url: URL): boolean {
-  return /\.(mp4|webm|ogg|mov)(\b|$)/i.test(url.pathname);
+  return /\.(mp4|webm|ogg|mov)$/i.test(url.pathname);
 }
 
 /** Still image for a YouTube embed. Vimeo thumbnails come from oEmbed. */
@@ -50,9 +61,28 @@ export function signalVideoPoster(video: SignalVideoEmbed): string | null {
 
 /** Numeric Vimeo id from an embed URL, for the oEmbed thumbnail. */
 export function vimeoPosterId(video: SignalVideoEmbed): string | null {
+  return vimeoPosterRequest(video)?.id ?? null;
+}
+
+/**
+ * Vimeo oEmbed needs the privacy hash for unlisted videos
+ * (`https://vimeo.com/{id}/{hash}`). Public videos use the id alone.
+ */
+export function vimeoPosterRequest(
+  video: SignalVideoEmbed,
+): { id: string; hash: string | null } | null {
   if (video.kind !== 'vimeo') return null;
-  const id = video.src.split('/').filter(Boolean).pop()?.split('?')[0] ?? '';
-  return /^\d+$/.test(id) ? id : null;
+  let url: URL;
+  try {
+    url = new URL(video.src);
+  } catch {
+    return null;
+  }
+  const id = url.pathname.split('/').filter(Boolean).pop() ?? '';
+  if (!/^\d+$/.test(id)) return null;
+  const rawHash = url.searchParams.get('h');
+  const hash = rawHash && /^[A-Za-z0-9]+$/.test(rawHash) ? rawHash : null;
+  return { id, hash };
 }
 
 /** Turn a pasted video link into something the signal detail can play. */
@@ -78,11 +108,14 @@ export function resolveSignalVideo(
       )}`,
     };
   }
-  const vimeo = vimeoId(url);
+  const vimeo = vimeoEmbed(url);
   if (vimeo) {
+    const hash = vimeo.hash ? `?h=${encodeURIComponent(vimeo.hash)}` : '';
     return {
       kind: 'vimeo',
-      src: `https://player.vimeo.com/video/${encodeURIComponent(vimeo)}`,
+      src: `https://player.vimeo.com/video/${encodeURIComponent(
+        vimeo.id,
+      )}${hash}`,
     };
   }
   if (isDirectVideo(url)) {

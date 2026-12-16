@@ -21,8 +21,12 @@ vi.mock('@hypha-platform/epics', async () => {
   const inputs = await import(
     '../../../../../../packages/epics/src/common/chat-panel-inputs'
   );
+  const chime = await import(
+    '../../../../../../packages/epics/src/common/human-chat-panel/use-call-join-chime'
+  );
   return {
     ...inputs,
+    buildCallJoinHref: chime.buildCallJoinHref,
     mainAppChatRoutes: location.mainAppChatRoutes,
     ChatSidePanel: () => null,
     HumanRightPanel: () => null,
@@ -53,7 +57,7 @@ describe('the chat on a host', () => {
     });
   });
 
-  it('leaves out the scope choice, the ecosystem room, network-wide people search, agent replies, calls and notification settings', () => {
+  it('leaves out the scope choice, the ecosystem room, network-wide people search, agent replies, calls, call capture and notification settings', () => {
     expect(resolveChatPanelCapabilities(WHITE_LABEL_CHAT_CAPABILITIES)).toEqual(
       {
         everywhereScope: false,
@@ -63,6 +67,7 @@ describe('the chat on a host', () => {
         mentions: true,
         agentReplies: false,
         calls: false,
+        callCapture: false,
         notificationSettings: false,
       },
     );
@@ -115,5 +120,38 @@ describe('the chat on a host', () => {
       navigate,
     }).navigate('/en/dho/alpha/members');
     expect(navigate).toHaveBeenCalledWith('/en/dho/alpha/members');
+  });
+
+  it("a call's join link in a notification opens the full app, in the Space or the signal", () => {
+    const routes = whiteLabelChatRoutes({
+      lang: 'en',
+      spaceSlug: 'alpha',
+      fullAppOrigin: 'https://app.example',
+      navigate: () => {},
+    });
+    expect(
+      routes.callJoinLink({ lang: 'en', spaceSlug: 'alpha', roomId: '!room' }),
+    ).toBe('https://app.example/en/dho/alpha?joinCall=1');
+    expect(
+      routes.callJoinLink({
+        lang: 'en',
+        spaceSlug: 'alpha',
+        roomId: '!room',
+        signalSlug: 'sig-1',
+      }),
+    ).toBe(
+      'https://app.example/en/dho/alpha/coherence/signal/sig-1?joinCall=1',
+    );
+  });
+
+  it("follows a call's join path with the link guard's navigate, not a page load", () => {
+    const navigate = vi.fn();
+    whiteLabelChatRoutes({
+      lang: 'en',
+      spaceSlug: 'alpha',
+      fullAppOrigin: 'https://app.example',
+      navigate,
+    }).openCallJoin('/en/dho/alpha?joinCall=1');
+    expect(navigate).toHaveBeenCalledWith('/en/dho/alpha?joinCall=1');
   });
 });

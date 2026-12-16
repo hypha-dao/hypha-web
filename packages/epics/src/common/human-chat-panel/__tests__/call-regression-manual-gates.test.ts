@@ -573,20 +573,8 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
   // #2597: PiP menus fixed to the window and clamped to its width: call-floating-controls.test.tsx
   // ("a narrow PiP …", "the react menu in the PiP …").
 
-  it('capture and audio settings menus are not hidden in PiP density', () => {
-    const controls = readCommonSource(
-      'human-chat-panel/human-chat-panel-in-call-controls.tsx',
-    );
-    expect(controls).not.toContain(
-      'showAdvancedCallControls && !isPipDensity\n                    ? renderCaptureMenu',
-    );
-    expect(controls).toContain(
-      '{showAdvancedCallControls ? renderCaptureMenu : null}',
-    );
-    expect(controls).toContain(
-      '{showAdvancedCallControls ? renderAudioSettingsMenu : null}',
-    );
-  });
+  // Capture and audio settings offered in the PiP: call-floating-controls.test.tsx
+  // ("a wide PiP offers the record menu and the audio settings").
 
   it('react popover menu panel uses a concrete width, not shrink-to-fit, in PiP', () => {
     const reactPopover = readCommonSource(
