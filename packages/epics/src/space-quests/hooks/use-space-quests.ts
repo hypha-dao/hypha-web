@@ -58,6 +58,32 @@ export function revalidateSpaceQuests(spaceSlug: string) {
   );
 }
 
+export function documentBySlugSwrKey(documentSlug: string) {
+  return [`/api/v1/documents/${encodeURIComponent(documentSlug)}/`];
+}
+
+/**
+ * Refetch the proposal overlay's document after the quest/proposal room
+ * handoff. Optionally write the room onto a cached row so a stale `null`
+ * cannot lazy-create a second discussion.
+ */
+export function revalidateDocumentBySlug(
+  documentSlug: string,
+  chatRoomId?: string | null,
+) {
+  const key = documentBySlugSwrKey(documentSlug);
+  const room = chatRoomId?.trim() || null;
+  if (!room) return mutate(key);
+  return mutate(
+    key,
+    (current: { chatRoomId?: string | null } | undefined) =>
+      current && typeof current === 'object'
+        ? { ...current, chatRoomId: room }
+        : current,
+    { revalidate: true },
+  );
+}
+
 async function authHeaders(
   getAccessToken?: () => Promise<string | null | undefined>,
 ): Promise<HeadersInit> {

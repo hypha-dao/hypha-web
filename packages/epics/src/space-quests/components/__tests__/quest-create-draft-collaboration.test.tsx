@@ -167,6 +167,7 @@ vi.mock('../../hooks/use-space-quests', () => ({
   createSpaceQuestRequest: vi.fn(),
   deleteSpaceQuestRequest: vi.fn(),
   patchSpaceQuestRequest: vi.fn(),
+  revalidateDocumentBySlug: vi.fn(),
   getQuestDraftRequest: harness.getQuestDraftRequest,
   saveQuestDraftRequest: harness.saveQuestDraftRequest,
   deleteQuestDraftRequest: harness.deleteQuestDraftRequest,

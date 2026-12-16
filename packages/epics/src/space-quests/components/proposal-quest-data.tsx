@@ -3,6 +3,7 @@
 import {
   parseQuestProposalFromDescription,
   questHtmlHasVisibleText,
+  type QuestRecord,
 } from '@hypha-platform/core/client';
 import { Button } from '@hypha-platform/ui';
 import { ArrowRight } from 'lucide-react';
@@ -11,6 +12,100 @@ import { useLocale } from 'next-intl';
 import { useMemo } from 'react';
 import { useSpaceQuests } from '../hooks/use-space-quests';
 import { QuestSectionMarkdown } from './quest-section-markdown';
+
+export function matchQuestForProposal(
+  quests: readonly Pick<
+    QuestRecord,
+    'slug' | 'proposalDocumentId' | 'chatRoomId'
+  >[],
+  documentId?: number,
+  embeddedSlug?: string | null,
+) {
+  if (documentId != null) {
+    const byDoc = quests.find((q) => q.proposalDocumentId === documentId);
+    if (byDoc) return byDoc;
+  }
+  // The embedded slug only counts while that quest is not linked elsewhere.
+  if (embeddedSlug) {
+    return (
+      quests.find(
+        (q) => q.slug === embeddedSlug && q.proposalDocumentId == null,
+      ) ?? null
+    );
+  }
+  return null;
+}
+
+/**
+ * Quest overlays share the quest Matrix room. Until that id is known, treat
+ * a missing document room as "still loading" so the thread does not create a
+ * second proposal-type room.
+ */
+export function questProposalDiscussionRoom({
+  documentChatRoomId,
+  documentResolved,
+  questsLoading,
+  questChatRoomId,
+}: {
+  documentChatRoomId?: string | null;
+  documentResolved: boolean;
+  questsLoading: boolean;
+  questChatRoomId?: string | null;
+}): { chatRoomId: string | null; chatRoomResolved: boolean } {
+  const fromDocument = documentChatRoomId?.trim() || null;
+  const fromQuest = questChatRoomId?.trim() || null;
+  const chatRoomId = fromDocument || fromQuest;
+  return {
+    chatRoomId,
+    chatRoomResolved:
+      documentResolved && (Boolean(chatRoomId) || !questsLoading),
+  };
+}
+
+export function useQuestProposalDiscussionRoom({
+  enabled,
+  spaceSlug,
+  documentId,
+  content,
+  documentChatRoomId,
+  documentResolved = false,
+}: {
+  enabled: boolean;
+  spaceSlug: string;
+  documentId?: number;
+  content?: string;
+  documentChatRoomId?: string | null;
+  documentResolved?: boolean;
+}): { chatRoomId: string | null; chatRoomResolved: boolean } {
+  const { overview, isLoading } = useSpaceQuests(
+    enabled ? spaceSlug : undefined,
+  );
+  const parsed = useMemo(
+    () => (enabled ? parseQuestProposalFromDescription(content) : null),
+    [content, enabled],
+  );
+  const quest = useMemo(
+    () =>
+      enabled
+        ? matchQuestForProposal(
+            overview?.quests ?? [],
+            documentId,
+            parsed?.questSlug,
+          )
+        : null,
+    [documentId, enabled, overview?.quests, parsed?.questSlug],
+  );
+  if (!enabled) {
+    const chatRoomId = documentChatRoomId?.trim() || null;
+    return { chatRoomId, chatRoomResolved: documentResolved };
+  }
+  return questProposalDiscussionRoom({
+    documentChatRoomId,
+    documentResolved,
+    questsLoading: isLoading,
+    questChatRoomId: quest?.chatRoomId,
+  });
+}
 
 export function ProposalQuestOverviewLink({
   spaceSlug,
@@ -28,21 +123,15 @@ export function ProposalQuestOverviewLink({
     [content],
   );
 
-  const matchedQuest = useMemo(() => {
-    const quests = overview?.quests ?? [];
-    if (documentId != null) {
-      const byDoc = quests.find((q) => q.proposalDocumentId === documentId);
-      if (byDoc) return byDoc;
-    }
-    // The embedded slug only counts while that quest is not linked elsewhere.
-    if (parsed?.questSlug) {
-      const bySlug = quests.find(
-        (q) => q.slug === parsed.questSlug && q.proposalDocumentId == null,
-      );
-      if (bySlug) return bySlug;
-    }
-    return null;
-  }, [documentId, overview?.quests, parsed?.questSlug]);
+  const matchedQuest = useMemo(
+    () =>
+      matchQuestForProposal(
+        overview?.quests ?? [],
+        documentId,
+        parsed?.questSlug,
+      ),
+    [documentId, overview?.quests, parsed?.questSlug],
+  );
 
   if (!matchedQuest) return null;
 

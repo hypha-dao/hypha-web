@@ -24,6 +24,7 @@ const harness = vi.hoisted(() => ({
   createSpaceQuestRequest: vi.fn(),
   deleteSpaceQuestRequest: vi.fn(),
   patchSpaceQuestRequest: vi.fn(),
+  revalidateDocumentBySlug: vi.fn(),
   getQuestDraftRequest: vi.fn(),
   saveQuestDraftRequest: vi.fn(),
   deleteQuestDraftRequest: vi.fn(),
@@ -32,6 +33,11 @@ const harness = vi.hoisted(() => ({
   closeAiPanel: vi.fn(),
   openHumanChatPanel: vi.fn(),
   push: vi.fn(),
+  agreement: null as {
+    slug?: string | null;
+    proposalId?: number | null;
+    web3ProposalId?: number | null;
+  } | null,
   spaceMembers: [] as Array<{
     person: {
       id: number;
@@ -131,7 +137,7 @@ vi.mock('@hypha-platform/core/client', async () => {
     useCreateAgreementOrchestrator: () => ({
       createAgreement: harness.createAgreement,
       updateAgreementBySlug: harness.updateAgreementBySlug,
-      agreement: null,
+      agreement: harness.agreement,
       isPending: false,
       progress: 0,
       currentAction: '',
@@ -196,6 +202,7 @@ vi.mock('../../hooks/use-space-quests', () => ({
   createSpaceQuestRequest: harness.createSpaceQuestRequest,
   deleteSpaceQuestRequest: harness.deleteSpaceQuestRequest,
   patchSpaceQuestRequest: harness.patchSpaceQuestRequest,
+  revalidateDocumentBySlug: harness.revalidateDocumentBySlug,
   getQuestDraftRequest: harness.getQuestDraftRequest,
   saveQuestDraftRequest: harness.saveQuestDraftRequest,
   deleteQuestDraftRequest: harness.deleteQuestDraftRequest,
@@ -285,12 +292,14 @@ beforeEach(() => {
   harness.createSpaceQuestRequest.mockReset();
   harness.deleteSpaceQuestRequest.mockReset();
   harness.patchSpaceQuestRequest.mockReset();
+  harness.revalidateDocumentBySlug.mockReset();
   harness.getQuestDraftRequest.mockReset();
   harness.saveQuestDraftRequest.mockReset();
   harness.deleteQuestDraftRequest.mockReset();
   harness.ensureQuestDraftRoom.mockReset();
   harness.setSpaceQuestDraft.mockReset();
   harness.push.mockReset();
+  harness.agreement = null;
   harness.spaceMembers = [];
   harness.createSpaceQuestRequest.mockResolvedValue({
     slug: 'quest-test',
@@ -316,7 +325,10 @@ beforeEach(() => {
     ],
   });
   harness.deleteSpaceQuestRequest.mockResolvedValue(undefined);
-  harness.patchSpaceQuestRequest.mockResolvedValue(undefined);
+  harness.patchSpaceQuestRequest.mockResolvedValue({
+    chatRoomId: '!quest:example.org',
+  });
+  harness.revalidateDocumentBySlug.mockResolvedValue(undefined);
   harness.updateAgreementBySlug.mockResolvedValue(undefined);
   harness.deleteQuestDraftRequest.mockResolvedValue(undefined);
   harness.saveQuestDraftRequest.mockImplementation(
@@ -783,7 +795,7 @@ describe('quest create draft persistence', () => {
       checkpoint: {
         questSlug: 'late-checklist',
         agreementId: 44,
-        agreementSlug: null,
+        agreementSlug: 'late-checklist-proposal',
         proposalTitle: 'Late checklist',
       },
       draftId: 9,
@@ -792,6 +804,10 @@ describe('quest create draft persistence', () => {
     });
     window.sessionStorage.setItem(questCreateSessionKey(SPACE, 9), scoped);
     window.sessionStorage.setItem(questCreateSessionKey(SPACE), scoped);
+    harness.agreement = {
+      slug: 'late-checklist-proposal',
+      web3ProposalId: 12,
+    };
     harness.getQuestDraftRequest.mockResolvedValue({
       id: 9,
       name: 'Late checklist',
@@ -834,6 +850,10 @@ describe('quest create draft persistence', () => {
         }),
       );
     });
+    expect(harness.revalidateDocumentBySlug).toHaveBeenCalledWith(
+      'late-checklist-proposal',
+      '!quest:example.org',
+    );
     expect(harness.createSpaceQuestRequest).not.toHaveBeenCalled();
   });
 

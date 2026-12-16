@@ -61,6 +61,7 @@ import {
   findQuestSpaceMemberId,
   getQuestDraftRequest,
   patchSpaceQuestRequest,
+  revalidateDocumentBySlug,
   saveQuestDraftRequest,
   SpaceQuestRequestError,
   toQuestSpaceMemberPersons,
@@ -1592,7 +1593,7 @@ export function SpaceQuestCreateDraft({
         }
       }
       try {
-        await patchSpaceQuestRequest({
+        const linked = await patchSpaceQuestRequest({
           spaceSlug,
           questSlug: target.questSlug,
           patch: {
@@ -1606,6 +1607,12 @@ export function SpaceQuestCreateDraft({
           },
           getAccessToken,
         });
+        if (target.agreementSlug) {
+          await revalidateDocumentBySlug(
+            target.agreementSlug,
+            linked?.chatRoomId,
+          );
+        }
       } catch (patchError) {
         if (persistError) throw persistError;
         throw patchError;
