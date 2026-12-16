@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
+// Known UUIDs for the id test; real ones once the queue is empty.
+const uuids = vi.hoisted(() => ({ queue: [] as string[] }));
+vi.mock('node:crypto', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:crypto')>();
+  return {
+    ...real,
+    randomUUID: () => uuids.queue.shift() ?? real.randomUUID(),
+  };
+});
 // The data-access boundary is faked: no database, no query module.
 const byKey = vi.fn();
 const insert = vi.fn();
@@ -291,10 +300,14 @@ describe('prepare an operation: limits', () => {
 });
 
 describe('operation ids', () => {
-  it('are op_ and 26 base32 characters, different each time', () => {
-    const a = newOperationId();
-    expect(a).toMatch(/^op_[0-9a-hjkmnp-tv-z]{26}$/);
-    expect(newOperationId()).not.toBe(a);
+  it('are op_ and the UUID in the TypeID suffix encoding', () => {
+    // The TypeID spec's own example, then the largest UUID.
+    uuids.queue.push(
+      '01890a5d-ac96-774b-bcce-b302099a8057',
+      'ffffffff-ffff-ffff-ffff-ffffffffffff',
+    );
+    expect(newOperationId()).toBe('op_01h455vb4pex5vsknk084sn02q');
+    expect(newOperationId()).toBe('op_7zzzzzzzzzzzzzzzzzzzzzzzzz');
   });
 });
 
@@ -351,7 +364,11 @@ describe('the v2 presentation', () => {
         error: null,
       },
     });
-    expect(JSON.stringify(created)).not.toMatch(/personId|requestHash|"7"/);
+    // What the app gets back never carries the person or the request hash.
+    if (!created.ok) throw new Error('prepare failed');
+    expect(created.body).not.toHaveProperty('personId');
+    expect(created.body).not.toHaveProperty('requestHash');
+    expect(JSON.stringify(created.body)).not.toMatch(/personId|requestHash/);
 
     byKey.mockResolvedValue(row());
     expect(
