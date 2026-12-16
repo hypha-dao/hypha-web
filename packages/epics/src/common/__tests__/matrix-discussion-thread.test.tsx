@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMentionCandidate } from '../human-chat-panel';
@@ -243,5 +246,18 @@ describe('MatrixDiscussionThread membership sync on mount', () => {
     for (const [, , options] of matrix.ensureRoomMembers.mock.calls) {
       expect(options?.pruneAbsent).not.toBe(true);
     }
+  });
+
+  it('resolves Compass typing names from the space roster, not raw Matrix ids', () => {
+    const source = readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../matrix-discussion-thread.tsx',
+      ),
+      'utf8',
+    );
+    expect(source).toContain('mentionLabelByUserId.get(userId)');
+    expect(source).toContain('pickUserVisibleMemberLabel');
+    expect(source).toContain("unknownLabel: tChat('unknownMember')");
   });
 });

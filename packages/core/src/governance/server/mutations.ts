@@ -26,6 +26,7 @@ import {
 import { parseCapitalKey } from '../../network/capitals';
 import { writeTokenCapital } from '../../network/capital-columns';
 import { deleteUnacceptedProposedQuestByDocumentId } from '../../space-quests/server/delete-proposed-quest-for-document';
+import { restoreSpaceContextSectionsAfterWithdrawnProposal } from '../../space-context/server/mutations';
 import { requireOnChainSpace } from './require-on-chain-space';
 
 export const createAgreement = async (
@@ -146,22 +147,36 @@ export const deleteAgreementBySlug = async (
     throw new Error('Failed to delete agreement');
   }
 
-  // Quest proposals: drop the still-proposed quest before ON DELETE SET NULL.
-  await deleteUnacceptedProposedQuestByDocumentId(
-    { documentId: existing.id },
-    { db },
-  );
+  const run = async (tx: DatabaseInstance) => {
+    // Compass / quests: restore or drop the proposed card before ON DELETE SET NULL.
+    await restoreSpaceContextSectionsAfterWithdrawnProposal(
+      { documentId: existing.id },
+      { db: tx },
+    );
+    await deleteUnacceptedProposedQuestByDocumentId(
+      { documentId: existing.id },
+      { db: tx },
+    );
 
-  const deleted = await db
-    .delete(documents)
-    .where(eq(documents.slug, slug))
-    .returning();
+    const deleted = await tx
+      .delete(documents)
+      .where(eq(documents.slug, slug))
+      .returning();
 
-  if (!deleted || deleted.length === 0) {
-    throw new Error('Failed to delete agreement');
+    if (!deleted || deleted.length === 0) {
+      throw new Error('Failed to delete agreement');
+    }
+
+    return deleted[0];
+  };
+
+  const transactional = db as DatabaseInstance & {
+    transaction?: <T>(fn: (tx: DatabaseInstance) => Promise<T>) => Promise<T>;
+  };
+  if (typeof transactional.transaction === 'function') {
+    return transactional.transaction(run);
   }
-
-  return deleted[0];
+  return run(db);
 };
 
 export const createToken = async (

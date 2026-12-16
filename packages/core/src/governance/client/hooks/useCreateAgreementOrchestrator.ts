@@ -24,6 +24,7 @@ import {
   agreementHasMediaToUpload,
   agreementMediaUpdate,
 } from './useAgreementFileUploads';
+import { persistedWeb3ProposalIdFrom } from '../../web3-proposal-id';
 
 type CreateAgreementTriggerArg = z.infer<typeof schemaCreateAgreement> &
   Partial<z.infer<typeof schemaCreateAgreementFiles>> & {
@@ -294,23 +295,24 @@ export const useCreateAgreementOrchestrator = ({
     },
   );
 
+  const web3ProposalIdToLink = persistedWeb3ProposalIdFrom(
+    web3.createdAgreement?.proposalId,
+  );
+
   const { data: updatedWeb2Agreement } = useSWR(
     !skipWeb3Proposal &&
       web2.createdAgreement?.slug &&
+      web3ProposalIdToLink != null &&
       taskState.UPLOAD_FILES.status === TaskStatus.IS_DONE &&
       (!config || taskState.CREATE_WEB3_AGREEMENT.status === TaskStatus.IS_DONE)
-      ? [
-          web2.createdAgreement.slug,
-          web3.createdAgreement?.proposalId,
-          'linkingWeb2AndWeb3',
-        ]
+      ? [web2.createdAgreement.slug, web3ProposalIdToLink, 'linkingWeb2AndWeb3']
       : null,
     async ([slug, web3ProposalId]) => {
       try {
         startTask('LINK_WEB2_AND_WEB3_AGREEMENT');
         const result = await web2.updateAgreementBySlug({
           slug,
-          web3ProposalId: web3ProposalId ? Number(web3ProposalId) : undefined,
+          web3ProposalId,
         });
         completeTask('LINK_WEB2_AND_WEB3_AGREEMENT');
         return result;

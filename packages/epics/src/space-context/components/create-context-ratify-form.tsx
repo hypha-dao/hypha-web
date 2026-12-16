@@ -6,6 +6,7 @@ import {
   createAgreementFiles,
   SPACE_CONTEXT_DOCUMENT_LABEL,
   buildProposalMarkdown,
+  canLinkCompassSectionsToProposal,
   isProposableSection,
   type SpaceContextSectionKey,
   type SpaceContextSectionRecord,
@@ -304,16 +305,21 @@ export function CreateContextRatifyForm({
     const keys = submittedSectionKeysRef.current ?? selected;
     const uploadSucceeded = taskState.UPLOAD_FILES.status === 'isDone';
     if (
-      !documentId ||
-      linkedRef.current ||
-      keys.length === 0 ||
-      !uploadSucceeded
+      typeof documentId !== 'number' ||
+      !canLinkCompassSectionsToProposal({
+        documentId,
+        web3ProposalId: agreement?.web3ProposalId,
+        uploadSucceeded,
+        alreadyLinked: linkedRef.current,
+        sectionCount: keys.length,
+      })
     ) {
       return;
     }
     void linkSectionsToProposal(documentId, keys);
   }, [
     agreement?.id,
+    agreement?.web3ProposalId,
     linkSectionsToProposal,
     selected,
     taskState.UPLOAD_FILES.status,
