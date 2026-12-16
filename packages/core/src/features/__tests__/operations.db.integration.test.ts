@@ -131,6 +131,17 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       await source?.end();
     });
 
+    it('has row level security on, with no policies, in both databases', async () => {
+      for (const pool of [platform, source]) {
+        const { rows: found } = await pool.query(
+          `select c.relrowsecurity as rls,
+                  (select count(*)::int from pg_policy p where p.polrelid = c.oid) as policies
+             from pg_class c where c.oid = 'public.app_operations'::regclass`,
+        );
+        expect(found).toEqual([{ rls: true, policies: 0 }]);
+      }
+    });
+
     it("stores the operation in the app's channel database only", async () => {
       const r = await run(SECOND_CHANNEL, { key: `only-${RUN}` });
       expect(r.ok).toBe(true);

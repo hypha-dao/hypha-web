@@ -101,7 +101,7 @@ export const appOperations = pgTable(
     ),
     check('app_operations_type_check', sql`${table.type} in ('space.create')`),
   ],
-);
+).enableRLS();
 
 export type AppOperation = InferSelectModel<typeof appOperations>;
 export type NewAppOperation = InferInsertModel<typeof appOperations>;
