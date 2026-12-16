@@ -292,6 +292,23 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         ok: false,
         code: 'limit_reached',
       });
+      // A refused prepare leaves a pending one as it was: five signing plus a pending one (made
+      // here directly) is over the cap, and the pending one stays open.
+      await source.query(
+        `insert into app_operations (id, client_id, person_id, type, input, idempotency_key, request_hash, status, expires_at)
+         select 'op_limitpending0000000000000', client_id, person_id, type, input, 'limit-pending', request_hash, 'pending', now() + interval '1 hour'
+         from app_operations where client_id = $1 and person_id = $2 and status = 'signing' limit 1`,
+        [APP, PERSON_ID],
+      );
+      expect(await run(SECOND_CHANNEL)).toMatchObject({
+        ok: false,
+        code: 'limit_reached',
+      });
+      const kept = await rows(
+        source,
+        `and id = 'op_limitpending0000000000000' and expires_at > now()`,
+      );
+      expect(kept.map((r) => r.status)).toEqual(['pending']);
       // Signing past its window (unknown) no longer counts.
       await source.query(
         `update app_operations set expires_at = now() - interval '1 second' where client_id = $1 and person_id = $2 and status = 'signing'`,

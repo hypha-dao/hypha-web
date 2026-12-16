@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
 import { appOperations, spaces } from '@hypha-platform/storage-postgres';
 import type { AppOperationType } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
@@ -148,18 +148,14 @@ export async function insertOperation(
       eq(appOperations.personId, op.personId),
     );
 
-    await tx
-      .update(appOperations)
-      .set({ expiresAt: now, updatedAt: now })
-      .where(
-        and(
-          mine,
-          eq(appOperations.type, op.type),
-          eq(appOperations.status, 'pending'),
-          gt(appOperations.expiresAt, now),
-        ),
-      );
+    const live = gt(appOperations.expiresAt, now);
+    const replaced = and(
+      eq(appOperations.type, op.type),
+      eq(appOperations.status, 'pending'),
+    );
 
+    // Counted before anything is replaced: a refused prepare leaves every operation as it was.
+    // The pending one of this type is not counted, since the new one replaces it.
     const open = await tx
       .select({ id: appOperations.id })
       .from(appOperations)
@@ -167,11 +163,20 @@ export async function insertOperation(
         and(
           mine,
           inArray(appOperations.status, ['pending', 'signing']),
-          gt(appOperations.expiresAt, now),
+          live,
+          or(
+            ne(appOperations.type, op.type),
+            ne(appOperations.status, 'pending'),
+          ),
         ),
       )
       .limit(maxOpen);
     if (open.length >= maxOpen) return { kind: 'limit' };
+
+    await tx
+      .update(appOperations)
+      .set({ expiresAt: now, updatedAt: now })
+      .where(and(mine, replaced, live));
 
     const [row] = await tx
       .insert(appOperations)
