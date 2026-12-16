@@ -31,6 +31,8 @@ import React from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 
 const DOCUMENT_PLACEHOLDER_IMAGE = '/placeholder/document-lead-image.webp';
+/** Card-grid lead strip — full width, short enough that three columns still fit. */
+const CARD_LEAD_HEIGHT_PX = 112;
 
 interface Document {
   id?: number;
@@ -66,20 +68,22 @@ function DocumentLeadMedia({
   width: number;
   height: number;
   className?: string;
-  /** Card grid: full-width 16:9 / 4:3. List: compact 16:9 thumb on the right. */
+  /** Card grid: short full-width strip. List: 16:9 thumb on the right. */
   variant: 'card' | 'list';
 }) {
   const video = resolveSignalVideo(videoUrl);
   if (video) {
-    // Static poster — fills the frame with object-cover (no letterboxed iframe)
+    // Static poster — object-cover fills the strip (no letterboxed iframe)
     // and keeps the card the sole click/keyboard target.
     const poster = signalVideoPoster(video);
     return (
       <div
         className={cn(
-          'relative aspect-video w-full overflow-hidden bg-black',
+          'relative w-full overflow-hidden bg-black',
+          variant === 'list' ? 'aspect-video' : undefined,
           className,
         )}
+        style={variant === 'card' ? { height: CARD_LEAD_HEIGHT_PX } : undefined}
         aria-hidden
       >
         {poster ? (
@@ -108,11 +112,12 @@ function DocumentLeadMedia({
   if (variant === 'card') {
     return (
       <Image
-        className={cn('aspect-[4/3] w-full object-cover', className)}
+        className={cn('w-full object-cover', className)}
+        style={{ height: CARD_LEAD_HEIGHT_PX }}
         src={leadImage || DOCUMENT_PLACEHOLDER_IMAGE}
         alt={title || ''}
         width={width}
-        height={Math.round((width * 3) / 4)}
+        height={CARD_LEAD_HEIGHT_PX}
       />
     );
   }
@@ -334,14 +339,14 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
           loading={isLoading}
           className="min-w-full"
           width="250px"
-          height="140px"
+          height={`${CARD_LEAD_HEIGHT_PX}px`}
         >
           <DocumentLeadMedia
             title={title}
             leadImage={leadImage}
             videoUrl={videoUrl}
             width={250}
-            height={140}
+            height={CARD_LEAD_HEIGHT_PX}
             variant="card"
             className="rounded-none"
           />
