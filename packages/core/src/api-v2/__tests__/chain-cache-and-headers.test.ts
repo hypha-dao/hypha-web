@@ -134,9 +134,8 @@ describe('ChainFactsCache (stale-if-error)', () => {
 });
 
 describe('v2 response headers', () => {
-  it('are private and vary on both credential headers', () => {
-    expect(V2_RESPONSE_HEADERS['Cache-Control']).toMatch(/private/);
-    expect(V2_RESPONSE_HEADERS.Vary).toContain('Authorization');
-    expect(V2_RESPONSE_HEADERS.Vary).toContain('x-hypha-client-key');
+  it('are private, never stored, and vary on the bearer token only', () => {
+    expect(V2_RESPONSE_HEADERS['Cache-Control']).toBe('private, no-store');
+    expect(V2_RESPONSE_HEADERS.Vary).toBe('Authorization');
   });
 });

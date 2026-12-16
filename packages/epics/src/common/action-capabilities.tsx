@@ -85,6 +85,17 @@ export type ActionCapabilitiesValue = {
    * runtime switch that is off unless opted in.
    */
   questHelper?: boolean;
+  /**
+   * Item discussions (quest, task, signal, proposal and Compass section rooms)
+   * are on: the chat engine runs (a host with login whose Space shows
+   * Messages). Absent: off. The main app has no provider and never reads it.
+   */
+  discussion?: boolean;
+  /**
+   * Agent replies in item discussions (@AI Agents). Absent: on (the main app
+   * has no provider and never reads it). The white-label layout sets it off.
+   */
+  agentReplies?: boolean;
 };
 
 /** Create kinds and the `createActions` values that make each live. */
@@ -132,6 +143,8 @@ export function ActionCapabilitiesProvider({
 }) {
   const { unsupportedActions, fullAppOrigin, pipelineData, voteLive } = value;
   const questHelper = value.questHelper !== false;
+  const discussion = value.discussion === true;
+  const agentReplies = value.agentReplies !== false;
   const createKey = (value.createActions ?? []).join(',');
   const memo = React.useMemo(
     () => ({
@@ -141,6 +154,8 @@ export function ActionCapabilitiesProvider({
       voteLive,
       createActions: createKey ? createKey.split(',') : [],
       questHelper,
+      discussion,
+      agentReplies,
     }),
     [
       unsupportedActions,
@@ -149,6 +164,8 @@ export function ActionCapabilitiesProvider({
       voteLive,
       createKey,
       questHelper,
+      discussion,
+      agentReplies,
     ],
   );
   return (
@@ -212,6 +229,21 @@ export function useAiAskEnabled(): boolean {
  */
 export function useMemberCallsEnabled(): boolean {
   return React.useContext(ActionCapabilitiesContext) == null;
+}
+
+/**
+ * True only inside a white-label tree whose chat engine runs (a host with
+ * login whose Space shows Messages). Without a provider it is false, like
+ * `useQuestEditEnabled`: a `readOnly` item keeps its discussion out unless
+ * this says otherwise (the main app does not pass `readOnly`).
+ */
+export function useDiscussionEnabled(): boolean {
+  return React.useContext(ActionCapabilitiesContext)?.discussion === true;
+}
+
+/** False only where a white-label tree turned agent replies off. */
+export function useAgentRepliesEnabled(): boolean {
+  return React.useContext(ActionCapabilitiesContext)?.agentReplies !== false;
 }
 
 /** False only where a white-label switch turned the quest helper off. */

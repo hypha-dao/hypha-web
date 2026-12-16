@@ -108,13 +108,24 @@ export function SpaceContextSection({
   const showSection = useCallback(
     (sectionKey: SpaceContextSectionKey) => {
       if (panelAvailable) {
-        openSpaceContextSection({ spaceSlug, sectionKey });
+        openSpaceContextSection({
+          spaceSlug,
+          sectionKey,
+          readOnly,
+          proposeHref: proposeHrefFor,
+        });
       } else {
         setInlineSection(sectionKey);
       }
       writeSectionParam(sectionKey);
     },
-    [openSpaceContextSection, panelAvailable, spaceSlug],
+    [
+      openSpaceContextSection,
+      panelAvailable,
+      proposeHrefFor,
+      readOnly,
+      spaceSlug,
+    ],
   );
   const hideSection = useCallback(() => {
     if (panelAvailable) closeSpaceContextSection();
@@ -141,6 +152,27 @@ export function SpaceContextSection({
   }, [overview, sectionParam, sections, showSection]);
 
   const shownSectionRef = useRef(openSection);
+  // The right panel can appear while a section is open beside the cards
+  // (signing in on a white-label host): the section moves into it. Declared
+  // before the effect below, which would otherwise read the move as a close.
+  useEffect(() => {
+    if (!panelAvailable || !inlineSection) return;
+    openSpaceContextSection({
+      spaceSlug,
+      sectionKey: inlineSection,
+      readOnly,
+      proposeHref: proposeHrefFor,
+    });
+    setInlineSection(null);
+    shownSectionRef.current = null;
+  }, [
+    inlineSection,
+    openSpaceContextSection,
+    panelAvailable,
+    proposeHrefFor,
+    readOnly,
+    spaceSlug,
+  ]);
   useEffect(() => {
     if (shownSectionRef.current && !openSection) writeSectionParam(null);
     shownSectionRef.current = openSection;
@@ -354,7 +386,9 @@ export function SpaceContextSection({
             spaceSlug={spaceSlug}
             spaceTitle={overview.spaceTitle}
             sectionKey={openSection}
-            canMutate={canMutate}
+            // Membership: the panel applies the edit rule itself, and its
+            // discussion is for members whether or not they may edit here.
+            canMutate={isMember}
             readOnly={readOnly}
             onClose={hideSection}
             onPropose={proposeSections}
