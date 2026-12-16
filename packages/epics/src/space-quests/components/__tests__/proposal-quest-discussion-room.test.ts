@@ -16,7 +16,7 @@ const quest = (over: {
 });
 
 describe('questProposalDiscussionRoom', () => {
-  it('uses the document room when the overlay already has it', () => {
+  it('prefers the quest room over a leftover document room', () => {
     expect(
       questProposalDiscussionRoom({
         documentChatRoomId: '!doc:example.org',
@@ -25,8 +25,22 @@ describe('questProposalDiscussionRoom', () => {
         questChatRoomId: '!quest:example.org',
       }),
     ).toEqual({
-      chatRoomId: '!doc:example.org',
+      chatRoomId: '!quest:example.org',
       chatRoomResolved: true,
+    });
+  });
+
+  it('ignores the document room until the quest list has settled', () => {
+    expect(
+      questProposalDiscussionRoom({
+        documentChatRoomId: '!doc:example.org',
+        documentResolved: true,
+        questsLoading: true,
+        questChatRoomId: null,
+      }),
+    ).toEqual({
+      chatRoomId: null,
+      chatRoomResolved: false,
     });
   });
 
@@ -40,6 +54,20 @@ describe('questProposalDiscussionRoom', () => {
       }),
     ).toEqual({
       chatRoomId: '!quest:example.org',
+      chatRoomResolved: true,
+    });
+  });
+
+  it('falls back to the document room after the quest list settles without one', () => {
+    expect(
+      questProposalDiscussionRoom({
+        documentChatRoomId: '!doc:example.org',
+        documentResolved: true,
+        questsLoading: false,
+        questChatRoomId: null,
+      }),
+    ).toEqual({
+      chatRoomId: '!doc:example.org',
       chatRoomResolved: true,
     });
   });
@@ -58,7 +86,7 @@ describe('questProposalDiscussionRoom', () => {
     });
   });
 
-  it('resolves empty only after both the document and the quest list have settled', () => {
+  it('stays unresolved when both rooms are empty so the overlay does not create a second thread', () => {
     expect(
       questProposalDiscussionRoom({
         documentChatRoomId: '  ',
@@ -68,7 +96,7 @@ describe('questProposalDiscussionRoom', () => {
       }),
     ).toEqual({
       chatRoomId: null,
-      chatRoomResolved: true,
+      chatRoomResolved: false,
     });
   });
 });

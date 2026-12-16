@@ -37,9 +37,10 @@ export function matchQuestForProposal(
 }
 
 /**
- * Quest overlays share the quest Matrix room. Until that id is known, treat
- * a missing document room as "still loading" so the thread does not create a
- * second proposal-type room.
+ * Quest overlays share the quest Matrix room. Prefer that id over a document
+ * room so a leftover proposal-type room cannot hide the draft thread. Until
+ * the quest list has settled, ignore the document room. Stay unresolved while
+ * the id is unknown so the overlay does not lazy-create a second room.
  */
 export function questProposalDiscussionRoom({
   documentChatRoomId,
@@ -54,11 +55,11 @@ export function questProposalDiscussionRoom({
 }): { chatRoomId: string | null; chatRoomResolved: boolean } {
   const fromDocument = documentChatRoomId?.trim() || null;
   const fromQuest = questChatRoomId?.trim() || null;
-  const chatRoomId = fromDocument || fromQuest;
+  const chatRoomId = fromQuest || (questsLoading ? null : fromDocument);
   return {
     chatRoomId,
     chatRoomResolved:
-      documentResolved && (Boolean(chatRoomId) || !questsLoading),
+      Boolean(chatRoomId) && (Boolean(fromQuest) || documentResolved),
   };
 }
 

@@ -1662,6 +1662,17 @@ export function SpaceQuestCreateDraft({
         return;
       }
 
+      // Flush helper autosave before create so a goal-only edit plus fast
+      // submit cannot POST the previous expectedUpdatedAt and 409.
+      if (serverDraftIdRef.current) {
+        const saved = await saveDraftToServer(true);
+        if (draftConflictRef.current) return;
+        if (!saved) {
+          setSubmitError('Save the latest edits and try again.');
+          return;
+        }
+      }
+
       const cleanLeadName =
         leadName.replace(/\s*\(you\)\s*/i, '').trim() || viewerDisplayName;
       const leadPersonId =
