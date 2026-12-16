@@ -15,7 +15,6 @@ import {
   type DealFilters,
   type PipelineStatus,
   type PipelineSwimlane,
-  useSpaceBySlug,
 } from '@hypha-platform/core/client';
 import { Button } from '@hypha-platform/ui';
 import { useTranslations } from 'next-intl';
@@ -66,7 +65,6 @@ export function IntegratedBoard({
   const { deals, isLoading } = useDeals({ spaceSlug });
   const { moveDealToStatus } = useDealMutations(spaceSlug);
   const { countryFocus } = usePipelineSettings(spaceSlug);
-  const { space } = useSpaceBySlug(spaceSlug);
   const spaceLeadImage = space?.leadImage ?? null;
   const {
     pageTitle,
