@@ -96,6 +96,26 @@ describe('firstTwoMarkdownParagraphs', () => {
       body: 'Everyone is welcome.',
     });
   });
+
+  it('unwraps underscore emphasis at word edges', () => {
+    expect(firstTwoMarkdownParagraphs('_welcome_')).toEqual({
+      heading: 'welcome',
+      body: '',
+    });
+    expect(firstTwoMarkdownParagraphs('__welcome__')).toEqual({
+      heading: 'welcome',
+      body: '',
+    });
+  });
+
+  it('skips a thematic-break line before the heading', () => {
+    expect(firstTwoMarkdownParagraphs('---\n\nWe grow food together.')).toEqual(
+      {
+        heading: 'We grow food together.',
+        body: '',
+      },
+    );
+  });
 });
 
 describe('selectUpcomingCalls', () => {

@@ -3,6 +3,7 @@ import {
   isSpaceSettingsOverlay,
   spaceConfigurationHref,
   spaceConfigurationSlugMatches,
+  spaceConfigurationSlugMismatchActive,
   spaceScreenReturnPlan,
   spaceSettingsHref,
   spaceTabSegment,
@@ -99,5 +100,26 @@ describe('spaceConfigurationSlugMatches', () => {
     expect(spaceConfigurationSlugMatches('vault-test', 'vault-test')).toBe(
       true,
     );
+  });
+});
+
+describe('spaceConfigurationSlugMismatchActive', () => {
+  it('clears the overlay when the loaded space catches up with the URL', () => {
+    expect(
+      spaceConfigurationSlugMismatchActive(
+        true,
+        'hypha-platform',
+        'vault-test',
+      ),
+    ).toBe(true);
+    expect(
+      spaceConfigurationSlugMismatchActive(true, 'vault-test', 'vault-test'),
+    ).toBe(false);
+    expect(
+      spaceConfigurationSlugMismatchActive(true, undefined, 'vault-test'),
+    ).toBe(true);
+    expect(
+      spaceConfigurationSlugMismatchActive(false, 'vault-test', 'vault-test'),
+    ).toBe(false);
   });
 });

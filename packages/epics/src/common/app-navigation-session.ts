@@ -95,6 +95,22 @@ export function spaceConfigurationSlugMatches(
   return loadedSlug === urlSlug;
 }
 
+/** Overlay stays until the loaded space catches up with the URL. */
+export function spaceConfigurationSlugMismatchActive(
+  mismatch: boolean,
+  loadedSlug: string | undefined,
+  urlSlug: string,
+): boolean {
+  if (!mismatch) return false;
+  if (
+    loadedSlug != null &&
+    spaceConfigurationSlugMatches(loadedSlug, urlSlug)
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function isDhoSpaceScreenPath(pathname: string): boolean {
   return /\/dho\/[^/]+\//.test(pathname);
 }

@@ -24,18 +24,94 @@ export function stampOf(value: string | Date | null | undefined): number {
   return Number.isFinite(time) ? time : 0;
 }
 
+const MISSION_WORD_CHAR = /[A-Za-z0-9]/;
+
+function isMissionWordChar(ch: string | undefined): boolean {
+  return ch != null && MISSION_WORD_CHAR.test(ch);
+}
+
+/** Line is only `-`, `*` or `_` (one kind), count ≥ 3, spaces allowed. */
+function isThematicBreakLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (trimmed.length === 0) return false;
+  let marker: string | undefined;
+  let count = 0;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    if (ch === ' ' || ch === '\t') continue;
+    if (ch !== '-' && ch !== '*' && ch !== '_') return false;
+    if (marker === undefined) marker = ch;
+    else if (ch !== marker) return false;
+    count += 1;
+  }
+  return count >= 3;
+}
+
+function dropThematicBreakLines(source: string): string {
+  return source
+    .split('\n')
+    .filter((line) => !isThematicBreakLine(line))
+    .join('\n');
+}
+
 /**
- * Mission-only: drop fenced code, links, ATX marks, and `*`/`#`/`>`/`\``
- * wrappers. Hyphens and underscores inside words are left alone so
- * `well-known` and `foo_bar` stay intact. Empty after strip is skipped by
- * {@link firstTwoMarkdownParagraphs}.
+ * Unwrap `_x_` / `__x__` only when the markers sit on non-word edges, so
+ * `foo_bar` and in-word hyphens stay intact. Linear scan — no backtracking.
+ */
+function unwrapUnderscoreEmphasis(source: string): string {
+  let out = '';
+  let i = 0;
+  while (i < source.length) {
+    if (source[i] !== '_') {
+      out += source[i];
+      i += 1;
+      continue;
+    }
+    const prev = i === 0 ? undefined : source[i - 1];
+    if (isMissionWordChar(prev)) {
+      out += '_';
+      i += 1;
+      continue;
+    }
+    const markerLen = source[i + 1] === '_' ? 2 : 1;
+    const innerStart = i + markerLen;
+    let close = -1;
+    for (let j = innerStart; j + markerLen <= source.length; j += 1) {
+      const matched =
+        markerLen === 2
+          ? source[j] === '_' && source[j + 1] === '_'
+          : source[j] === '_';
+      if (!matched) continue;
+      const next = source[j + markerLen];
+      const inner = source.slice(innerStart, j);
+      if (inner.length > 0 && !isMissionWordChar(next)) {
+        close = j;
+        break;
+      }
+    }
+    if (close < 0) {
+      out += source[i];
+      i += 1;
+      continue;
+    }
+    out += source.slice(innerStart, close);
+    i = close + markerLen;
+  }
+  return out;
+}
+
+/**
+ * Mission-only: drop fenced code, links, ATX marks, underscore emphasis at
+ * word edges, and `*`/`#`/`>`/`\`` wrappers. Hyphens and in-word underscores
+ * stay intact. Empty after strip is skipped by {@link firstTwoMarkdownParagraphs}.
  */
 function stripMissionMarkdownToPlain(source: string): string {
-  return source
+  const withoutCode = source
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^#{1,6}\s+/gm, '');
+  return unwrapUnderscoreEmphasis(withoutCode)
     .replace(/[*#>`]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -49,8 +125,7 @@ export function firstTwoMarkdownParagraphs(source: string): {
   heading: string;
   body: string;
 } {
-  const chunks = source
-    .replace(/\r\n/g, '\n')
+  const chunks = dropThematicBreakLines(source.replace(/\r\n/g, '\n'))
     .trim()
     .split(/\n\s*\n/)
     .map((part) => part.trim())

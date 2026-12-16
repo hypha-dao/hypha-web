@@ -20,6 +20,7 @@ import {
   isSignalWorkflowConfigurationReturn,
   navigateToLastSpaceScreen,
   spaceConfigurationSlugMatches,
+  spaceConfigurationSlugMismatchActive,
   useSpaceEnergy,
 } from '@hypha-platform/epics';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
@@ -152,7 +153,18 @@ export function SpaceConfigurationClient({
     };
   }, [jwt, spaceSlug]);
 
-  const showError = isError || slugMismatch;
+  React.useEffect(() => {
+    if (space && spaceConfigurationSlugMatches(space.slug, spaceSlug)) {
+      setSlugMismatch(false);
+    }
+  }, [space, spaceSlug]);
+
+  const slugMismatchActive = spaceConfigurationSlugMismatchActive(
+    slugMismatch,
+    space?.slug,
+    spaceSlug,
+  );
+  const showError = isError || slugMismatchActive;
   const isBusy =
     isLoadingJwt ||
     isLoadingSpace ||
