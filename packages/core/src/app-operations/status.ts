@@ -106,7 +106,9 @@ export function approvalUrlOf(
   channelSlug: string,
   id: string,
 ): string {
-  return `${approvalBase.replace(/\/+$/, '')}/auth/approve/${encodeURIComponent(
+  let base = approvalBase;
+  while (base.endsWith('/')) base = base.slice(0, -1);
+  return `${base}/auth/approve/${encodeURIComponent(
     channelSlug,
   )}/${encodeURIComponent(id)}`;
 }
