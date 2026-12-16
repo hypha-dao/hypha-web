@@ -108,6 +108,23 @@ describe('firstTwoMarkdownParagraphs', () => {
     });
   });
 
+  it('keeps in-word underscores between Unicode letters', () => {
+    expect(firstTwoMarkdownParagraphs('été_à_école')).toEqual({
+      heading: 'été_à_école',
+      body: '',
+    });
+  });
+
+  it('unwraps unmatched underscore openers in linear time', () => {
+    const source = '_a '.repeat(20_000);
+    const started = Date.now();
+    expect(firstTwoMarkdownParagraphs(source)).toEqual({
+      heading: source.trim(),
+      body: '',
+    });
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
   it('skips a thematic-break line before the heading', () => {
     expect(firstTwoMarkdownParagraphs('---\n\nWe grow food together.')).toEqual(
       {

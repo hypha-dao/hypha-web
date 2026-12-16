@@ -24,7 +24,7 @@ export function stampOf(value: string | Date | null | undefined): number {
   return Number.isFinite(time) ? time : 0;
 }
 
-const MISSION_WORD_CHAR = /[A-Za-z0-9]/;
+const MISSION_WORD_CHAR = /[\p{L}\p{N}]/u;
 
 function isMissionWordChar(ch: string | undefined): boolean {
   return ch != null && MISSION_WORD_CHAR.test(ch);
@@ -54,11 +54,45 @@ function dropThematicBreakLines(source: string): string {
     .join('\n');
 }
 
+function isUnderscoreCloser(
+  source: string,
+  index: number,
+  markerLen: 1 | 2,
+): boolean {
+  if (index + markerLen > source.length) return false;
+  if (source[index] !== '_') return false;
+  if (markerLen === 2 && source[index + 1] !== '_') return false;
+  return !isMissionWordChar(source[index + markerLen]);
+}
+
+/** Next `_` / `__` closer index at or after each offset, or -1. */
+function nextUnderscoreClosers(source: string): {
+  nextSingle: Int32Array;
+  nextDouble: Int32Array;
+} {
+  const n = source.length;
+  const nextSingle = new Int32Array(n + 1);
+  const nextDouble = new Int32Array(n + 1);
+  nextSingle[n] = -1;
+  nextDouble[n] = -1;
+  let single = -1;
+  let double = -1;
+  for (let k = n - 1; k >= 0; k -= 1) {
+    if (isUnderscoreCloser(source, k, 1)) single = k;
+    if (isUnderscoreCloser(source, k, 2)) double = k;
+    nextSingle[k] = single;
+    nextDouble[k] = double;
+  }
+  return { nextSingle, nextDouble };
+}
+
 /**
  * Unwrap `_x_` / `__x__` only when the markers sit on non-word edges, so
- * `foo_bar` and in-word hyphens stay intact. Linear scan — no backtracking.
+ * `foo_bar` and in-word hyphens stay intact. Closers are precomputed in one
+ * backward pass so unmatched openers stay linear.
  */
 function unwrapUnderscoreEmphasis(source: string): string {
+  const { nextSingle, nextDouble } = nextUnderscoreClosers(source);
   let out = '';
   let i = 0;
   while (i < source.length) {
@@ -75,20 +109,9 @@ function unwrapUnderscoreEmphasis(source: string): string {
     }
     const markerLen = source[i + 1] === '_' ? 2 : 1;
     const innerStart = i + markerLen;
-    let close = -1;
-    for (let j = innerStart; j + markerLen <= source.length; j += 1) {
-      const matched =
-        markerLen === 2
-          ? source[j] === '_' && source[j + 1] === '_'
-          : source[j] === '_';
-      if (!matched) continue;
-      const next = source[j + markerLen];
-      const inner = source.slice(innerStart, j);
-      if (inner.length > 0 && !isMissionWordChar(next)) {
-        close = j;
-        break;
-      }
-    }
+    const from = innerStart + 1;
+    const closers = markerLen === 2 ? nextDouble : nextSingle;
+    const close = from < closers.length ? closers[from] ?? -1 : -1;
     if (close < 0) {
       out += source[i];
       i += 1;
