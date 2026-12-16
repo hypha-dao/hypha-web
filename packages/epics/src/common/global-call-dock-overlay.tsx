@@ -1,5 +1,6 @@
 'use client';
 
+import { CallAttentionNameResolver } from './human-chat-panel/call-attention-name-resolver';
 import { signalDetailPath } from '../coherence/lib/signal-detail-path';
 import React from 'react';
 import { createPortal } from 'react-dom';
@@ -1651,13 +1652,22 @@ export function GlobalCallDockOverlay({
     () => (raisedHands ?? []).map((entry) => entry.userId),
     [raisedHands],
   );
+  const [raisedNames, setRaisedNames] = React.useState<
+    Readonly<Record<string, string>>
+  >({});
+  const onRaisedName = React.useCallback(
+    (userId: string, name: string) =>
+      setRaisedNames((current) =>
+        current[userId] === name ? current : { ...current, [userId]: name },
+      ),
+    [],
+  );
   const attention = useCallAttentionNotice({
     inCall: showFloatingDock,
     connected: noticesConnected,
     raised: raisedUserIds,
     resolveName: (userId) =>
-      pickUserVisibleMemberLabel(userId, resolveMemberLabel(userId), '') ||
-      tCapture('callCaptureConsentActorFallback'),
+      raisedNames[userId] ?? tCapture('callCaptureConsentActorFallback'),
     title: tCapture('callRaisedHandsTitle'),
   });
   /** #2857: the name of the call's own space (the one the upload went to), never the browsed one. */
@@ -2289,6 +2299,16 @@ export function GlobalCallDockOverlay({
       )}
       style={{ ...spaceAccentStyles, ...containerStyle }}
     >
+      {raisedUserIds.map((userId) => (
+        <CallAttentionNameResolver
+          key={userId}
+          userId={userId}
+          room={client?.getRoom(dockRoomId) ?? null}
+          resolveMemberLabel={resolveMemberLabel}
+          fallback={tCapture('callCaptureConsentActorFallback')}
+          onName={onRaisedName}
+        />
+      ))}
       <CallSurface
         mode={surfaceMode}
         inPip={inDocumentPip}

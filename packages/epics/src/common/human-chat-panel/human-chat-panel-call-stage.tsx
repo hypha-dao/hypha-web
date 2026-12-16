@@ -1177,7 +1177,8 @@ function HumanChatPanelCallStageMain({
   );
 }
 
-function usePlaceholderParticipantName(
+/** A member's name as their tile shows it: roster, then their Hypha profile. */
+export function useCallParticipantName(
   room: MatrixRoom | null,
   userId: string,
   resolveMemberLabel: (userId: string | undefined) => string,
@@ -1268,7 +1269,7 @@ function CallParticipantPlaceholderTile({
     text: label,
     showSkeleton,
     hyphaAvatarUrl,
-  } = usePlaceholderParticipantName(
+  } = useCallParticipantName(
     room,
     userId,
     resolveMemberLabel,
