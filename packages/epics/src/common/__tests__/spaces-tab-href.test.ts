@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   lastVisitedSpaceSlug,
+  noteSpaceScreenVisit,
   rootEntryPath,
   spacesTabHref,
 } from '../app-navigation-session';
@@ -137,6 +138,34 @@ describe('lastVisitedSpaceSlug', () => {
       JSON.stringify({ path: '/pt/dho/my-space/coherence?signal=a' }),
     );
     expect(lastVisitedSpaceSlug()).toBe('my-space');
+  });
+});
+
+describe('noteSpaceScreenVisit', () => {
+  beforeEach(installLocalStorage);
+  afterEach(() => {
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+  });
+
+  it('records the space under a settings overlay so save cannot return to the previous space', () => {
+    noteSpaceScreenVisit('/en/dho/hypha-platform/overview');
+    expect(lastVisitedSpaceSlug()).toBe('hypha-platform');
+
+    noteSpaceScreenVisit('/en/dho/vault-test/overview/space-configuration');
+    expect(lastVisitedSpaceSlug()).toBe('vault-test');
+    expect(window.sessionStorage.getItem('hypha.lastSpaceScreen')).toBe(
+      JSON.stringify({ path: '/en/dho/vault-test/overview' }),
+    );
+  });
+
+  it('does not treat the settings overlay itself as the last screen', () => {
+    noteSpaceScreenVisit(
+      '/en/dho/vault-test/agreements/select-settings-action',
+    );
+    expect(window.sessionStorage.getItem('hypha.lastSpaceScreen')).toBe(
+      JSON.stringify({ path: '/en/dho/vault-test/agreements' }),
+    );
   });
 });
 

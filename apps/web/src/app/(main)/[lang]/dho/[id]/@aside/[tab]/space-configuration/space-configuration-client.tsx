@@ -236,6 +236,15 @@ export function SpaceConfigurationClient({
       }
 
       try {
+        // PATCH is keyed by numeric id. Refuse if the loaded row is not the
+        // space in the URL (stale SWR from a previous space).
+        if (space.slug !== spaceSlug) {
+          console.warn(
+            '[SpaceConfiguration] Refusing to save: loaded space slug does not match the URL',
+            { loaded: space.slug, url: spaceSlug },
+          );
+          return;
+        }
         const willBeArchived =
           updatedSpace.flags?.includes('archived') ?? false;
         const normalizedUpdatedSpace = willBeArchived

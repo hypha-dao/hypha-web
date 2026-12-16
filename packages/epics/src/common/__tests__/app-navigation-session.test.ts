@@ -45,4 +45,32 @@ describe('space screen return', () => {
       path: '/en/dho/new-slug/coherence?signal=a',
     });
   });
+
+  it('does not return to a different space than the one just saved', () => {
+    expect(
+      spaceScreenReturnPlan({
+        stored: { path: '/en/dho/hypha-platform/overview' },
+        previousSlug: 'vault-test',
+        nextSlug: 'vault-test',
+        fallbackPath: '/en/dho/vault-test/overview',
+      }),
+    ).toEqual({
+      type: 'replace',
+      path: '/en/dho/vault-test/overview',
+    });
+  });
+
+  it('rewrites the current-space fallback when a stored path belongs to another space and the slug changed', () => {
+    expect(
+      spaceScreenReturnPlan({
+        stored: { path: '/en/dho/hypha-platform/overview' },
+        previousSlug: 'vault-test',
+        nextSlug: 'vault-test-renamed',
+        fallbackPath: '/en/dho/vault-test/overview',
+      }),
+    ).toEqual({
+      type: 'replace',
+      path: '/en/dho/vault-test-renamed/overview',
+    });
+  });
 });
