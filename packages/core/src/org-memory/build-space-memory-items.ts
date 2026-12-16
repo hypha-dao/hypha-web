@@ -132,6 +132,37 @@ function normalizeAttachment(raw: string | Attachment): {
   };
 }
 
+/**
+ * YouTube, Vimeo, or a direct video file. Same links the memory form accepts.
+ * Anything else stays out of the timeline so a random https URL is not a player.
+ */
+export function memoryVideoLink(raw: string | null | undefined): string | null {
+  const safe = normalizeHttpUrl(raw ?? '');
+  if (!safe) return null;
+  let url: URL;
+  try {
+    url = new URL(safe);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^www\./, '').toLowerCase();
+  if (
+    host === 'youtu.be' ||
+    host === 'youtube.com' ||
+    host === 'm.youtube.com' ||
+    host === 'youtube-nocookie.com' ||
+    host.endsWith('.youtube.com') ||
+    host.endsWith('.youtube-nocookie.com') ||
+    host === 'vimeo.com' ||
+    host === 'player.vimeo.com' ||
+    host.endsWith('.vimeo.com')
+  ) {
+    return safe;
+  }
+  if (/\.(mp4|webm|ogg|mov)$/i.test(url.pathname)) return safe;
+  return null;
+}
+
 /** Only http(s) links are emitted to the UI (blocks `javascript:` etc.). */
 function normalizeHttpUrl(raw: string): string | null {
   const trimmed = raw.trim();
@@ -282,6 +313,21 @@ export function buildSpaceMemoryItemsFromDocuments(
         context: { ...baseContext },
       });
     });
+
+    if (isMemoryDocument(doc)) {
+      const video = memoryVideoLink(doc.videoUrl);
+      if (video) {
+        items.push({
+          id: `${doc.id}:video`,
+          name: docTitle || 'Video',
+          url: video,
+          kind: 'video',
+          source: 'memory',
+          uploadedAt: activityIso,
+          context: { ...baseContext, documentState: DocumentState.MEMORY },
+        });
+      }
+    }
 
     // Proposal/document leadImage is a decorative header banner (often auto-copied
     // from the space hero). Real uploads live in `attachments` — omit leadImage

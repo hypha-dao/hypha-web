@@ -10,6 +10,7 @@ import {
   useDeals,
   usePipelineConfig,
   usePipelineSettings,
+  useSpaceBySlug,
   type DealFilters,
   type PipelineStatus,
   type PipelineSwimlane,
@@ -60,6 +61,8 @@ export function TrackPage({
   const { deals, isLoading } = useDeals({ spaceSlug });
   const { moveDealToStatus } = useDealMutations(spaceSlug);
   const { countryFocus } = usePipelineSettings(spaceSlug);
+  const { space } = useSpaceBySlug(spaceSlug);
+  const spaceLeadImage = space?.leadImage ?? null;
   const {
     tracks,
     stages,
@@ -193,6 +196,7 @@ export function TrackPage({
             activeDealId={activeDealId}
             wide
             probabilities={probabilities}
+            spaceLeadImage={spaceLeadImage}
             readOnly={readOnly}
           />
         </PipelineLaneSection>

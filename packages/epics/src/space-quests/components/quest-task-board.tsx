@@ -28,6 +28,7 @@ import {
   SIGNAL_KANBAN_COLUMN_SHELL_CLASS,
   SIGNAL_KANBAN_TASK_CARD_SHELL_CLASS,
 } from '../../coherence/utils/signal-board-layout';
+import { SignalColumnShell } from '../../coherence/components/signal-column-shell';
 import { SignalStatusCardStack } from '../../coherence/components/signal-status-card-stack';
 import {
   getSignalDragSlug,
@@ -35,7 +36,6 @@ import {
   isDragLeaveColumn,
   setSignalDragData,
 } from '../../coherence/utils/signal-dnd-utils';
-import { handleSignalColumnShellWheel } from '../../coherence/utils/signal-column-scroll-chain';
 import type { QuestSpaceMember } from '../hooks/use-space-quests';
 import {
   applyQuestTaskBoardFilterPatch,
@@ -362,7 +362,7 @@ export function QuestTaskBoard({
             draggingTask != null &&
             draggingTask.status !== status;
           return (
-            <div
+            <SignalColumnShell
               key={status}
               className={cn(
                 'flex flex-col border-border/50',
@@ -372,7 +372,6 @@ export function QuestTaskBoard({
                 SIGNAL_KANBAN_COLUMN_SHELL_CLASS,
                 isDropTarget && 'bg-foreground/[0.03]',
               )}
-              onWheel={handleSignalColumnShellWheel}
             >
               <div
                 className="flex shrink-0 items-center justify-between gap-2 border-b border-border/40 px-3 py-2.5"
@@ -528,7 +527,7 @@ export function QuestTaskBoard({
                   </div>
                 ) : null}
               </SignalStatusCardStack>
-            </div>
+            </SignalColumnShell>
           );
         })}
       </div>

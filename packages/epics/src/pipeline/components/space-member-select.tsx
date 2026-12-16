@@ -96,11 +96,33 @@ type SpaceMemberSelectBaseProps = {
   unknownLabel?: string;
   disabled?: boolean;
   className?: string;
-  /** Use true outside dialogs; false inside modal dialogs. */
+  /**
+   * Prefer `false` inside a modal Dialog and pass `portalContainer` so the
+   * menu portals into the dialog (body has `pointer-events: none`). `true`
+   * is for pickers outside dialogs.
+   */
   popoverModal?: boolean;
+  /** Portal target — set to the open Dialog content when used inside one. */
+  portalContainer?: HTMLElement | null;
   /** Extra choices shown above the roster (e.g. "Assigned to me"). */
   leadingOptions?: SpaceMemberSelectLeadingOption[];
 };
+
+/** Exported for unit tests — strip accents and lowercase for member search. */
+export function normalizeMemberSearch(value: string): string {
+  return value
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+/** Every whitespace-separated token must appear in the member search text. */
+export function memberMatchesSearch(searchText: string, term: string): boolean {
+  const haystack = normalizeMemberSearch(searchText);
+  const tokens = normalizeMemberSearch(term).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  return tokens.every((token) => haystack.includes(token));
+}
 
 type SpaceMemberSingleSelectProps = SpaceMemberSelectBaseProps & {
   mode?: 'single';
@@ -130,18 +152,20 @@ export function SpaceMemberSelect(props: SpaceMemberSelectProps) {
     disabled = false,
     className,
     popoverModal = true,
+    portalContainer,
     leadingOptions = [],
   } = props;
 
   const isMulti = props.mode === 'multi';
   const [open, setOpen] = React.useState(false);
   const [searchTerm, setSearchTerm] = React.useState('');
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
 
   // A modal popover inside a modal dialog shares one body pointer-events
   // lock. Escape that dismisses both in the same key leaves that lock on.
   // Close only the menu here, before the dialog's document listener runs.
   React.useEffect(() => {
-    if (!open) return;
+    if (!open || !popoverModal) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
@@ -151,7 +175,7 @@ export function SpaceMemberSelect(props: SpaceMemberSelectProps) {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open]);
+  }, [open, popoverModal]);
 
   const options = React.useMemo(
     () => toMemberOptions(members, unknownLabel),
@@ -160,16 +184,16 @@ export function SpaceMemberSelect(props: SpaceMemberSelectProps) {
 
   const filteredLeadingOptions = React.useMemo(() => {
     if (!searchTerm.trim()) return leadingOptions;
-    const term = searchTerm.toLowerCase();
     return leadingOptions.filter((option) =>
-      (option.searchText ?? option.label).toLowerCase().includes(term),
+      memberMatchesSearch(option.searchText ?? option.label, searchTerm),
     );
   }, [leadingOptions, searchTerm]);
 
   const filteredOptions = React.useMemo(() => {
     if (!searchTerm.trim()) return options;
-    const term = searchTerm.toLowerCase();
-    return options.filter((option) => option.searchText.includes(term));
+    return options.filter((option) =>
+      memberMatchesSearch(option.searchText, searchTerm),
+    );
   }, [options, searchTerm]);
 
   const selectedIds = isMulti ? props.value : props.value ? [props.value] : [];
@@ -229,7 +253,18 @@ export function SpaceMemberSelect(props: SpaceMemberSelectProps) {
       onOpenChange={(next) => {
         if (disabled) return;
         setOpen(next);
-        if (!next) setSearchTerm('');
+        if (!next) {
+          setSearchTerm('');
+          // Nested modal popovers can leave body pointer-events:none after
+          // close (Create card then ignores clicks). Clear the stuck lock.
+          if (popoverModal) {
+            requestAnimationFrame(() => {
+              if (document.body.style.pointerEvents === 'none') {
+                document.body.style.pointerEvents = '';
+              }
+            });
+          }
+        }
       }}
     >
       <PopoverTrigger asChild>
@@ -302,8 +337,13 @@ export function SpaceMemberSelect(props: SpaceMemberSelectProps) {
       <PopoverContent
         className="z-[200] w-[var(--radix-popover-trigger-width)] min-w-[14rem] p-0"
         align="start"
-        onOpenAutoFocus={(event) => event.preventDefault()}
-        onCloseAutoFocus={(event) => event.preventDefault()}
+        container={portalContainer ?? undefined}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          // Focus search so typing filters immediately (dialog focus traps
+          // otherwise leave the caret elsewhere).
+          requestAnimationFrame(() => searchInputRef.current?.focus());
+        }}
       >
         <div
           data-pipeline-select-content="true"
@@ -313,11 +353,13 @@ export function SpaceMemberSelect(props: SpaceMemberSelectProps) {
           <div className="flex items-center gap-2 border-b border-neutral-5 px-2 py-1.5">
             <Search className="size-3.5 shrink-0 text-neutral-10" />
             <Input
+              ref={searchInputRef}
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder={searchPlaceholder}
               className="h-6 border-0 bg-transparent px-0 text-2 shadow-none focus-visible:ring-0"
               disabled={disabled}
+              autoComplete="off"
               onKeyDown={(event) => {
                 // Let Escape reach the popover so it can close; contain the rest.
                 if (event.key !== 'Escape') event.stopPropagation();
