@@ -15,6 +15,9 @@ import {
   resolveMatrixAccessToken,
   verifyPrivyToken,
 } from './_lib';
+import { isWhiteLabelRequest } from '@web/lib/white-label/agent-replies';
+import { isHostCallsOn } from '@web/lib/white-label/calls';
+import { WL_SPACE_HEADER } from '@web/lib/white-label/constants';
 
 type SynapseAdminRoomStateResponse = {
   state?: Array<{
@@ -220,6 +223,19 @@ function effectiveUserPowerLevel(
 export async function POST(request: NextRequest) {
   const correlationId =
     request.headers.get('x-correlation-id')?.trim() || randomUUID();
+  // A request through a white-label host (the Space header, set by
+  // middleware, never by the caller) is answered only where that host's
+  // client turned calls on, and only for that host's own Space (below). The
+  // main app never reads the switch.
+  const hostSpaceSlug = isWhiteLabelRequest(request.headers)
+    ? request.headers.get(WL_SPACE_HEADER)
+    : null;
+  if (hostSpaceSlug !== null && !isHostCallsOn(request.headers)) {
+    return NextResponse.json(
+      { error: 'Calls are not available here.', correlationId },
+      { status: 404 },
+    );
+  }
   const humanChatEnabled = await getEnableHumanChat();
   const authHeader = request.headers.get('Authorization');
   if (!humanChatEnabled || !authHeader?.startsWith('Bearer ')) {
@@ -248,6 +264,9 @@ export async function POST(request: NextRequest) {
       { error: 'roomId and spaceSlug are required' },
       { status: 400 },
     );
+  }
+  if (hostSpaceSlug !== null && spaceSlug !== hostSpaceSlug) {
+    return NextResponse.json({ error: 'Space/room mismatch' }, { status: 404 });
   }
 
   const space = await findSpaceHostFieldsBySlug({ slug: spaceSlug }, { db });

@@ -11,6 +11,7 @@ import {
   isApiPostReadAllowed,
   isApiGetOnlyAllowed,
   isApiAgentReplyAllowed,
+  isApiCallAllowed,
   isApiUploadAllowed,
   isApiWriteAllowed,
 } from './api-allowlist';
@@ -248,6 +249,9 @@ function resolveMappedHost(
   // on, and only for a host with login (signed-in visitors).
   const agentReplies =
     Boolean(record.authConfig) && client.agentReplies === true;
+  // Calls use media servers and send notifications: on only where the client
+  // turned them on, and only for a host with login.
+  const calls = Boolean(record.authConfig) && client.calls === true;
   if (first === API_PREFIX) {
     if (!segments) return { kind: 'not-found', reason: 'malformed-path' };
     if (
@@ -263,6 +267,16 @@ function resolveMappedHost(
         spaceSlug: record.spaceSlug,
         agentReplies: true,
       };
+    }
+    if (
+      isApiCallAllowed(
+        options.method,
+        segments,
+        Boolean(record.authConfig),
+        calls,
+      )
+    ) {
+      return { kind: 'api-allow', spaceSlug: record.spaceSlug, calls: true };
     }
     // Login is an option of the registration: derived from authConfig, so the
     // signed-in reads exist only on a host that has it.
@@ -347,6 +361,7 @@ function resolveMappedHost(
     landing: rest.length === 0,
     ...(record.authConfig ? { authConfig: record.authConfig } : {}),
     agentReplies,
+    calls,
   };
 }
 

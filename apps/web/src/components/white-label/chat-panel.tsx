@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   buildCallJoinHref,
   ChatSidePanel,
@@ -9,18 +9,21 @@ import {
   mainAppChatRoutes,
   useAgentRepliesEnabled,
   useHumanChatPanel,
+  useMemberCallsEnabled,
   type ChatPanelCapabilities,
   type ChatPanelLocation,
   type ChatRoutes,
 } from '@hypha-platform/epics';
 import { useAuthentication } from '@hypha-platform/authentication';
-import { routing } from '@hypha-platform/i18n';
 import { HookRegistryProvider } from '@hypha-platform/core/hook-registry';
-import type { UseSendNotificationsReturn } from '@hypha-platform/core/client';
+import type {
+  UseSendNotificationsInput,
+  UseSendNotificationsReturn,
+} from '@hypha-platform/core/client';
+import { useSendNotifications } from '@hypha-platform/notifications/client';
 
 import { useMembers } from '@web/hooks/use-members';
-import { classifyLink } from '@web/lib/white-label/link';
-import { useWhiteLabel } from './white-label-provider';
+import { useWhiteLabel, useWhiteLabelNavigate } from './white-label-provider';
 
 /** Docked width on a wide screen, as in the main app. */
 const PANEL_WIDTH = '320px';
@@ -70,9 +73,10 @@ function usePublishedPanelWidth(
  * What a host leaves out of the chat: what makes no sense inside one Space
  * (the Everywhere scope, the ecosystem room, people search across the whole
  * network: a host finds people who share a Space with the visitor) and what
- * a host does not offer yet (calls, call recording and transcripts,
- * notification settings). Agent replies are off here and follow the partner
- * site's switch in the panel (see `useAgentRepliesEnabled`).
+ * a host does not offer yet (call recording and transcripts, notification
+ * settings). Agent replies and calls are off here and follow the partner
+ * site's switches in the panel (see `useAgentRepliesEnabled` and
+ * `useMemberCallsEnabled`).
  */
 export const WHITE_LABEL_CHAT_CAPABILITIES: Partial<ChatPanelCapabilities> = {
   everywhereScope: false,
@@ -93,11 +97,23 @@ const SENDS_NOTHING: UseSendNotificationsReturn = {
 /**
  * The panel reads its notification sender from the hook registry, which the
  * main app gets from its notifications subscriber. A host mounts no
- * notifications, and the one thing the panel sends (a call started) cannot
- * happen without calls, so the host's sender sends nothing.
+ * notifications subscriber; the one thing the panel sends is a call started,
+ * so where the partner site has calls on the host sends it with the main
+ * app's sender (its link is the full app's, see `whiteLabelChatRoutes`), and
+ * elsewhere it sends nothing.
  */
-export function useHostSendNotifications(): UseSendNotificationsReturn {
-  return SENDS_NOTHING;
+export function useHostSendNotifications(
+  input: UseSendNotificationsInput,
+): UseSendNotificationsReturn {
+  const callsOn = useMemberCallsEnabled();
+  const sender = useSendNotifications(input);
+  return callsOn ? sender : SENDS_NOTHING;
+}
+
+/** A call's join link names this query (see `buildCallJoinHref`). */
+function useJoinCallRequested(enabled: boolean): boolean {
+  const searchParams = useSearchParams();
+  return enabled && searchParams?.get('joinCall')?.trim() === '1';
 }
 
 /** The panel's location on a host: always this Space. */
@@ -154,7 +170,9 @@ export function whiteLabelChatRoutes({
 /**
  * The chat on a host with login: the right-hand panel beside the page (docked
  * on a wide screen, a full-screen sheet on a phone), always on this Space.
- * The panel content mounts on first open, as on the main app.
+ * The panel content mounts on first open, or when a call's join link
+ * (`?joinCall=1`) arrives where calls are on: the panel then opens on the
+ * Space's room, as on the main app.
  */
 export function WhiteLabelChatPanel({
   spaceSlug,
@@ -166,7 +184,6 @@ export function WhiteLabelChatPanel({
   children: React.ReactNode;
 }) {
   const ctx = useWhiteLabel();
-  const router = useRouter();
   const { open, openHumanChatPanel, closeHumanChatPanel, setPanelAvailable } =
     useHumanChatPanel();
   // What opens in the right panel on the main app (a Compass section, a quest
@@ -182,38 +199,22 @@ export function WhiteLabelChatPanel({
   // The partner site's switch, set by the white-label layout: the panel and
   // the item discussions follow the same value.
   const agentReplies = useAgentRepliesEnabled();
+  // Calls follow the partner site's switch the same way; recording and
+  // transcripts stay off.
+  const calls = useMemberCallsEnabled();
   const capabilities = React.useMemo(
-    () => ({ ...WHITE_LABEL_CHAT_CAPABILITIES, agentReplies }),
-    [agentReplies],
+    () => ({ ...WHITE_LABEL_CHAT_CAPABILITIES, agentReplies, calls }),
+    [agentReplies, calls],
   );
+  const joinCallRequested = useJoinCallRequested(calls && isAuthenticated);
   const [hasOpened, setHasOpened] = React.useState(false);
   React.useEffect(() => {
-    if (open) setHasOpened(true);
-  }, [open]);
+    if (open || joinCallRequested) setHasOpened(true);
+  }, [open, joinCallRequested]);
 
   const fullAppOrigin = ctx?.mode === 'host' ? ctx.fullAppOrigin : '';
-  const navigate = React.useCallback(
-    (href: string) => {
-      if (!ctx) {
-        router.push(href);
-        return;
-      }
-      // The same rule as a link click (see `WhiteLabelLinkGuard`).
-      const decision = classifyLink(
-        href,
-        ctx,
-        window.location.origin,
-        routing.locales,
-      );
-      if (!decision || decision.kind === 'blocked') return;
-      if (decision.kind === 'internal') {
-        router.push(decision.href);
-      } else {
-        window.open(decision.href, '_blank', 'noopener,noreferrer');
-      }
-    },
-    [ctx, router],
-  );
+  // The same rule as a link click (see `WhiteLabelLinkGuard`).
+  const navigate = useWhiteLabelNavigate();
   const location = React.useMemo(
     () => whiteLabelChatLocation(lang, spaceSlug),
     [lang, spaceSlug],
@@ -234,7 +235,7 @@ export function WhiteLabelChatPanel({
         // The host page scrolls the window, not a column of its own.
         className="h-auto min-h-0"
         panel={
-          hasOpened || open ? (
+          hasOpened || open || joinCallRequested ? (
             <HumanRightPanel
               useMembers={useMembers}
               location={location}

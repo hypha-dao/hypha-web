@@ -23,6 +23,7 @@ vi.mock('@hypha-platform/epics', () => ({
   HumanRightPanel: () => null,
   mainAppChatRoutes: () => ({}),
   useAgentRepliesEnabled: () => false,
+  useMemberCallsEnabled: () => false,
   useHumanChatPanel: () => ({
     open: false,
     openHumanChatPanel: () => {},
