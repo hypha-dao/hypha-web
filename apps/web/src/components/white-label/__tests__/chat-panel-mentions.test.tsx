@@ -162,7 +162,13 @@ function OpenQuestRoom() {
   return null;
 }
 
-function HostTree({ questHelper }: { questHelper: boolean }) {
+function HostTree({
+  questHelper,
+  agentReplies,
+}: {
+  questHelper: boolean;
+  agentReplies: boolean;
+}) {
   return (
     <AnonymousAuthProvider>
       <SWRConfig
@@ -200,6 +206,7 @@ function HostTree({ questHelper }: { questHelper: boolean }) {
                   voteLive: true,
                   createActions: [],
                   questHelper,
+                  agentReplies,
                 }}
               >
                 <MemberPresenceProvider>
@@ -221,9 +228,15 @@ function HostTree({ questHelper }: { questHelper: boolean }) {
   );
 }
 
-async function openQuestRoom({ questHelper }: { questHelper: boolean }) {
+async function openQuestRoom({
+  questHelper,
+  agentReplies = false,
+}: {
+  questHelper: boolean;
+  agentReplies?: boolean;
+}) {
   await act(async () => {
-    render(<HostTree questHelper={questHelper} />);
+    render(<HostTree questHelper={questHelper} agentReplies={agentReplies} />);
   });
   // The panel's content loads after it first opens.
   await vi.waitFor(() => expect(seen.composer).not.toBeNull(), {
@@ -287,6 +300,23 @@ describe('mentions in the chat panel on a host', () => {
 
   it('mounts no quest helper while its switch is off', async () => {
     await openQuestRoom({ questHelper: false });
+
+    expect(seen.helperMounts).toBe(0);
+  });
+
+  it('offers the AI Agents row where the partner site turned agent replies on', async () => {
+    const composer = await openQuestRoom({
+      questHelper: false,
+      agentReplies: true,
+    });
+
+    expect(composer.mentionCandidates?.map((c) => c.userId)).toEqual(
+      expect.arrayContaining(['@ada:test', '@agent:test']),
+    );
+  });
+
+  it('agent replies on leave the quest helper on its own switch', async () => {
+    await openQuestRoom({ questHelper: false, agentReplies: true });
 
     expect(seen.helperMounts).toBe(0);
   });

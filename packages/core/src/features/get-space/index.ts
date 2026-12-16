@@ -20,7 +20,7 @@ import {
 } from '../../access/chain-reads';
 import { failure, type Failure } from '../../access/failure';
 import { decideSpaceAccess, filterSpacesForCaller } from '../../access/policy';
-import type { Space } from '../../space/types';
+import { toSpaceFacts as toFacts, type SpaceFacts } from '../space-facts';
 
 export type GetSpaceInput = {
   slug: string;
@@ -28,21 +28,7 @@ export type GetSpaceInput = {
   with?: { governance?: boolean; visibility?: boolean; counts?: boolean };
 };
 
-/**
- * A space as a feature returns it: stored fields only. Wallet addresses (the member list, the
- * space and creator addresses), the member rows, the documents and the chat room are never
- * part of it; a presentation cannot forget to drop them.
- */
-export type SpaceFacts = Omit<
-  Space,
-  | 'memberAddresses'
-  | 'members'
-  | 'documents'
-  | 'address'
-  | 'creatorAddress'
-  | 'chatRoomId'
-  | 'subspaces'
->;
+export type { SpaceFacts };
 
 export type SpaceDetail = SpaceFacts & {
   /** Only the sub-spaces this caller may see (the list rule, applied here). */
@@ -62,21 +48,6 @@ export type SpaceDetail = SpaceFacts & {
   asOf: string;
   asOfBlock: number | null;
 };
-
-function toFacts(space: Space): SpaceFacts {
-  const {
-    memberAddresses: _a,
-    members: _m,
-    documents: _d,
-    address: _ad,
-    creatorAddress: _c,
-    chatRoomId: _r,
-    subspaces: _s,
-    ...facts
-  } = space;
-  void [_a, _m, _d, _ad, _c, _r, _s];
-  return facts;
-}
 
 function signalBoardsOf(
   config: SignalWorkflowConfig,

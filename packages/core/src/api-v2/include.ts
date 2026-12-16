@@ -37,3 +37,7 @@ export type SpacesListIncludeBlock =
 
 export const DOCUMENT_INCLUDE_BLOCKS = ['tally'] as const;
 export type DocumentIncludeBlock = (typeof DOCUMENT_INCLUDE_BLOCKS)[number];
+
+/** `people/me`: the person's wallet address is opt-in, only where the app needs it. */
+export const ME_INCLUDE_BLOCKS = ['address'] as const;
+export type MeIncludeBlock = (typeof ME_INCLUDE_BLOCKS)[number];

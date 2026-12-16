@@ -77,8 +77,8 @@ export async function PATCH(
 
     const { chatRoomId, markdown, pendingChange } = parsed.data;
     // A request through a white-label host carries the Space header (set by
-    // middleware, never by the caller). A host mounts no section discussion,
-    // so it never stores (or repoints) the discussion room.
+    // middleware, never by the caller). A host stores the discussion room
+    // through the section's `room` route only, never here.
     if (chatRoomId && request.headers.get(WL_SPACE_HEADER)) {
       return NextResponse.json(
         { error: 'The section discussion is not available here.' },

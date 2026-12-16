@@ -257,9 +257,9 @@ export async function storeSpaceContextChatRoomRequest({
 }): Promise<string | null> {
   const headers = await authHeaders(getAccessToken);
   const response = await fetch(
-    `/api/v1/spaces/${spaceSlug}/context/${sectionKey}`,
+    `/api/v1/spaces/${spaceSlug}/context/${sectionKey}/room`,
     {
-      method: 'PATCH',
+      method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({ chatRoomId }),
     },
