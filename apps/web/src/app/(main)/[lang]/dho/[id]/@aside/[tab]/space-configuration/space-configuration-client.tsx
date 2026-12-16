@@ -19,6 +19,7 @@ import {
   getSignalWorkflowReturnPath,
   isSignalWorkflowConfigurationReturn,
   navigateToLastSpaceScreen,
+  spaceConfigurationSlugMatches,
   useSpaceEnergy,
 } from '@hypha-platform/epics';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
@@ -119,6 +120,7 @@ export function SpaceConfigurationClient({
     [searchParams],
   );
   const [isRefreshingCaches, setIsRefreshingCaches] = React.useState(false);
+  const [slugMismatch, setSlugMismatch] = React.useState(false);
   const [capitals, setCapitals] = React.useState<SpaceCapitalSelection>({
     seeks: [],
     offers: [],
@@ -150,12 +152,13 @@ export function SpaceConfigurationClient({
     };
   }, [jwt, spaceSlug]);
 
+  const showError = isError || slugMismatch;
   const isBusy =
     isLoadingJwt ||
     isLoadingSpace ||
     isPending ||
     isRefreshingCaches ||
-    isError;
+    showError;
 
   const pathname = usePathname();
   const closeUrl = React.useMemo(() => {
@@ -238,11 +241,8 @@ export function SpaceConfigurationClient({
       try {
         // PATCH is keyed by numeric id. Refuse if the loaded row is not the
         // space in the URL (stale SWR from a previous space).
-        if (space.slug !== spaceSlug) {
-          console.warn(
-            '[SpaceConfiguration] Refusing to save: loaded space slug does not match the URL',
-            { loaded: space.slug, url: spaceSlug },
-          );
+        if (!spaceConfigurationSlugMatches(space.slug, spaceSlug)) {
+          setSlugMismatch(true);
           return;
         }
         const willBeArchived =
@@ -316,7 +316,7 @@ export function SpaceConfigurationClient({
         progress={progress}
         isLoading={isBusy}
         message={
-          isError ? (
+          showError ? (
             <div className="flex flex-col gap-3">
               <div>{tSpaces('errorOhSnap')}</div>
               {errors.length > 0 ? (
@@ -328,7 +328,14 @@ export function SpaceConfigurationClient({
                   ))}
                 </div>
               ) : null}
-              <Button onClick={reset}>{tSpaces('reset')}</Button>
+              <Button
+                onClick={() => {
+                  setSlugMismatch(false);
+                  reset();
+                }}
+              >
+                {tSpaces('reset')}
+              </Button>
             </div>
           ) : (
             <div>

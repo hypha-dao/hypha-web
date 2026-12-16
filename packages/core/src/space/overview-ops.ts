@@ -1,10 +1,8 @@
 import { toCalendarEventsInRange } from '../schedule/calendar-events';
+import { isJoinableScheduledItem } from '../schedule/meeting-url';
 import { getEventDurationMs } from '../schedule/recurrence';
 import type { ScheduledItem } from '../schedule/types';
-import {
-  firstMarkdownParagraph,
-  stripMarkdownToPlain,
-} from '../space-context/markdown';
+import { firstMarkdownParagraph } from '../space-context/markdown';
 import { parseQuestCalendarDate } from '../space-quests/calendar-date';
 
 const CALL_TYPES = new Set(['call', 'meeting']);
@@ -27,6 +25,23 @@ export function stampOf(value: string | Date | null | undefined): number {
 }
 
 /**
+ * Mission-only: drop fenced code, links, ATX marks, and `*`/`#`/`>`/`\``
+ * wrappers. Hyphens and underscores inside words are left alone so
+ * `well-known` and `foo_bar` stay intact. Empty after strip is skipped by
+ * {@link firstTwoMarkdownParagraphs}.
+ */
+function stripMissionMarkdownToPlain(source: string): string {
+  return source
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/[*#>`]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * First two prose paragraphs of Compass mission markdown. Headings are skipped
  * via {@link firstMarkdownParagraph}. Empty when there is no mission text.
  */
@@ -46,7 +61,9 @@ export function firstTwoMarkdownParagraphs(source: string): {
     if (!stripped) continue;
     const paragraph = firstMarkdownParagraph(stripped);
     if (!paragraph) continue;
-    paragraphs.push(stripMarkdownToPlain(paragraph));
+    const plain = stripMissionMarkdownToPlain(paragraph);
+    if (!plain) continue;
+    paragraphs.push(plain);
     if (paragraphs.length === 2) break;
   }
   return {
@@ -122,14 +139,32 @@ export function isLocalCalendarDay(
   return fmt.format(date) === fmt.format(now);
 }
 
-/** Delay until the next call end, or 60s when none are in the future. */
+/** Delay until the next call end, capped at 60s so setTimeout stays in range. */
 export function nextNowRefreshDelayMs(
   nowMs: number,
   endTimes: readonly number[],
 ): number {
   const upcoming = endTimes.filter((end) => end > nowMs);
   if (upcoming.length === 0) return 60_000;
-  return Math.max(0, Math.min(...upcoming) - nowMs);
+  return Math.min(60_000, Math.max(0, Math.min(...upcoming) - nowMs));
+}
+
+/** JOIN when the item is joinable and the call is live, or it starts today. */
+export function isUpcomingCallJoinable(
+  start: Date,
+  end: Date,
+  item: {
+    type: string;
+    matrixAutoLink?: boolean;
+    meetingUrl?: string | null;
+  },
+  now: Date,
+  timeZone?: string,
+): boolean {
+  if (!isJoinableScheduledItem(item)) return false;
+  const nowMs = now.getTime();
+  const ongoing = start.getTime() <= nowMs && nowMs < end.getTime();
+  return ongoing || isLocalCalendarDay(start, now, timeZone);
 }
 
 /**

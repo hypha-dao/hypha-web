@@ -61,13 +61,18 @@ export function OverviewMissionWidget({
     persons,
     spaces: memberSpaces,
     isLoading: membersLoading,
+    error: membersError,
   } = useMembers({ spaceSlug, paginationDisabled: true });
   const {
     overview: questsOverview,
     isLoading: questsLoading,
     error: questsError,
   } = useSpaceQuests(spaceSlug);
-  const { coherences, isLoading: signalsLoading } = useFindCoherences({
+  const {
+    coherences,
+    isLoading: signalsLoading,
+    error: signalsError,
+  } = useFindCoherences({
     spaceSlug,
   });
   const {
@@ -89,7 +94,12 @@ export function OverviewMissionWidget({
 
   const peopleCount = persons.data?.length ?? 0;
   const memberSpaceCount = memberSpaces.data?.length ?? 0;
-  const membersTotal = peopleCount + memberSpaceCount;
+  const membersCount = peopleCount + memberSpaceCount;
+  const membersTotal = missionStatAmount(
+    membersError,
+    membersError == null || membersCount > 0,
+    membersCount,
+  );
   const questsActive = questsOverview?.counts.active ?? 0;
   const questsCompleted = questsOverview?.counts.completed ?? 0;
   const questsTotal = missionStatAmount(
@@ -98,6 +108,11 @@ export function OverviewMissionWidget({
     questsActive + questsCompleted,
   );
   const openSignals = (coherences ?? []).filter((signal) => !signal.archived);
+  const signalsTotal = missionStatAmount(
+    signalsError,
+    coherences != null,
+    openSignals.length,
+  );
   const passedCount = missionStatAmount(
     documentsError,
     documentsError == null,
@@ -136,7 +151,7 @@ export function OverviewMissionWidget({
       href: `${home}/coherence`,
       icon: SPACE_SECTION_NAV_ICONS.coherence,
       label: t('missionStatSignals'),
-      value: openSignals.length,
+      value: signalsTotal,
     },
     {
       key: 'agreements',

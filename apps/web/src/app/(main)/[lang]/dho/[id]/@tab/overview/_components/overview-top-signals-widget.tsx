@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -121,13 +122,18 @@ export function OverviewTopSignalsWidget({
     spaceSlug,
     paginationDisabled: true,
   });
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setTimeout(() => setNow(new Date()), 60_000);
+    return () => window.clearTimeout(id);
+  }, [now]);
   const isMember =
     !membersLoading &&
     person?.id != null &&
     (persons.data ?? []).some((member) => member.id === person.id);
   const rows = selectTopSignalsLast7Days(
     coherences ?? [],
-    Date.now(),
+    now.getTime(),
     2,
   ).filter((signal): signal is Coherence & { slug: string } =>
     Boolean(signal.slug),

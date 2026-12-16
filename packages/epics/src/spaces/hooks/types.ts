@@ -16,6 +16,7 @@ export type UseMembersReturn = {
     pagination?: PaginationMetadata;
   };
   isLoading: boolean;
+  error?: unknown;
   updateMembers: () => Promise<void>;
 };
 

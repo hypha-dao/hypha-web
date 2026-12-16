@@ -2,6 +2,7 @@ export {
   firstTwoMarkdownParagraphs,
   formatQuestTargetShort,
   isLocalCalendarDay,
+  isUpcomingCallJoinable,
   liquidTreasuryRows,
   liquidTreasuryTotalUsd,
   LIQUID_TREASURY_SYMBOLS,

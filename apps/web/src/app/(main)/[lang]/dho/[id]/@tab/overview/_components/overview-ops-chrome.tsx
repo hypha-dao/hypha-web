@@ -52,7 +52,7 @@ export const OVERVIEW_CARD_TITLE =
   'min-w-0 truncate text-base font-semibold leading-snug text-foreground';
 
 export const OVERVIEW_SECTION_TITLE =
-  'craft-page-title min-w-0 flex-1 whitespace-nowrap text-base font-semibold leading-snug sm:text-lg';
+  'craft-page-title min-w-0 flex-1 truncate whitespace-nowrap text-base font-semibold leading-snug sm:text-lg';
 
 /**
  * Same body copy as OverviewQuiet, calendar empty, and Compass unofficial

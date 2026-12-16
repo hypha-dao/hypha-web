@@ -68,6 +68,7 @@ export const useMembers: UseMembers = ({
   const {
     data: response,
     isLoading,
+    error,
     mutate,
   } = useSWR(
     spaceSlug ? [endpoint] : null,
@@ -190,6 +191,7 @@ export const useMembers: UseMembers = ({
       pagination: response?.spaces?.pagination,
     },
     isLoading,
+    error,
     updateMembers,
   };
 };

@@ -11,11 +11,33 @@ const SPACE_OVERLAY_DEPTH_KEY = 'hypha.spaceOverlayDepth';
 const COUNTED_SPACE_PATH_KEY = 'hypha.countedSpacePath';
 
 /** These aside routes sit on top of a screen. They are not a screen to return to. */
-const SPACE_SETTINGS_OVERLAY =
-  /\/(space-configuration|select-settings-action|select-create-action|select-navigation-action|select-activate-action)(\/|$)/;
+const SPACE_SETTINGS_OVERLAY_SEGMENTS = new Set([
+  'space-configuration',
+  'select-settings-action',
+  'select-create-action',
+  'select-navigation-action',
+  'select-activate-action',
+]);
+
+function pathWithoutQueryOrHash(pathname: string): string {
+  const queryAt = pathname.indexOf('?');
+  const hashAt = pathname.indexOf('#');
+  let end = pathname.length;
+  if (queryAt >= 0) end = queryAt;
+  if (hashAt >= 0 && hashAt < end) end = hashAt;
+  return pathname.slice(0, end);
+}
+
+function pathSegments(pathname: string): string[] {
+  return pathWithoutQueryOrHash(pathname)
+    .split('/')
+    .filter((segment) => segment.length > 0);
+}
 
 export function isSpaceSettingsOverlay(pathname: string): boolean {
-  return SPACE_SETTINGS_OVERLAY.test(pathname);
+  return pathSegments(pathname).some((segment) =>
+    SPACE_SETTINGS_OVERLAY_SEGMENTS.has(segment),
+  );
 }
 
 /** URL segment after the space slug. Purpose uses `purpose`. */
@@ -52,9 +74,25 @@ function spaceSlugFromPath(path: string): string | null {
 }
 
 function stripSpaceSettingsOverlay(pathname: string): string {
-  return (
-    pathname.replace(SPACE_SETTINGS_OVERLAY, '/').replace(/\/+$/, '') || '/'
-  );
+  const pathOnly = pathWithoutQueryOrHash(pathname);
+  const leadingSlash = pathOnly.startsWith('/');
+  const stripped = pathOnly
+    .split('/')
+    .filter(
+      (segment) =>
+        segment.length > 0 && !SPACE_SETTINGS_OVERLAY_SEGMENTS.has(segment),
+    )
+    .join('/');
+  const withSlash = leadingSlash ? `/${stripped}` : stripped;
+  return withSlash.replace(/\/+$/, '') || '/';
+}
+
+/** Loaded space row must be the space in the URL before a configuration PATCH. */
+export function spaceConfigurationSlugMatches(
+  loadedSlug: string,
+  urlSlug: string,
+): boolean {
+  return loadedSlug === urlSlug;
 }
 
 function isDhoSpaceScreenPath(pathname: string): boolean {

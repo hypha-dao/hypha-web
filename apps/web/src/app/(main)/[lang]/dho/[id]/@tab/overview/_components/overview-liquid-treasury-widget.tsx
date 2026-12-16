@@ -24,7 +24,10 @@ import {
   OverviewSeeMoreButton,
   OverviewWidgetShell,
 } from './overview-ops-chrome';
-import { fetchOverviewLiquidTreasuryAssets } from './overview-liquid-treasury';
+import {
+  fetchOverviewLiquidTreasuryAssets,
+  overviewLiquidTreasurySWRKey,
+} from './overview-liquid-treasury';
 
 type OverviewLiquidTreasuryWidgetProps = {
   spaceSlug: string;
@@ -44,12 +47,7 @@ export function OverviewLiquidTreasuryWidget({
   const { formatFromUsd } = useDisplayCurrency();
   const { getAccessToken } = useAuthentication();
   const { data, isLoading, error } = useSWR(
-    spaceSlug
-      ? [
-          `/api/v1/spaces/${spaceSlug}/assets?bestEffort=true`,
-          'overview-liquid-treasury',
-        ]
-      : null,
+    spaceSlug ? overviewLiquidTreasurySWRKey(spaceSlug) : null,
     ([endpoint]) => fetchOverviewLiquidTreasuryAssets(endpoint, getAccessToken),
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );

@@ -1,5 +1,12 @@
 import { mapSpaceTreasuryAssets } from './space-treasury-assets';
 
+export function overviewLiquidTreasurySWRKey(spaceSlug: string) {
+  return [
+    `/api/v1/spaces/${spaceSlug}/assets`,
+    'overview-liquid-treasury',
+  ] as const;
+}
+
 export async function fetchOverviewLiquidTreasuryAssets(
   endpoint: string,
   getAccessToken: () => Promise<string | null>,

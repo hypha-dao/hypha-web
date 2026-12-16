@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isSpaceSettingsOverlay,
   spaceConfigurationHref,
+  spaceConfigurationSlugMatches,
   spaceScreenReturnPlan,
   spaceSettingsHref,
   spaceTabSegment,
@@ -72,5 +74,30 @@ describe('space screen return', () => {
       type: 'replace',
       path: '/en/dho/vault-test-renamed/overview',
     });
+  });
+});
+
+describe('isSpaceSettingsOverlay', () => {
+  it('treats configuration and settings-action paths as overlays', () => {
+    expect(
+      isSpaceSettingsOverlay('/en/dho/vault-test/overview/space-configuration'),
+    ).toBe(true);
+    expect(
+      isSpaceSettingsOverlay(
+        '/en/dho/vault-test/agreements/select-settings-action',
+      ),
+    ).toBe(true);
+    expect(isSpaceSettingsOverlay('/en/dho/vault-test/overview')).toBe(false);
+  });
+});
+
+describe('spaceConfigurationSlugMatches', () => {
+  it('blocks a save when the loaded space is not the URL space', () => {
+    expect(spaceConfigurationSlugMatches('hypha-platform', 'vault-test')).toBe(
+      false,
+    );
+    expect(spaceConfigurationSlugMatches('vault-test', 'vault-test')).toBe(
+      true,
+    );
   });
 });

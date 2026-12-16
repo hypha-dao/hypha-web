@@ -11,7 +11,6 @@ import {
 } from 'next-intl';
 import {
   buildScheduledItemJoinPath,
-  isJoinableScheduledItem,
   resolveScheduledItemJoinUrl,
   useScheduledItems,
 } from '@hypha-platform/core/client';
@@ -21,6 +20,7 @@ import { Button } from '@hypha-platform/ui';
 import { buildIcsCalendar, downloadIcsFile } from './overview-ics';
 import {
   isLocalCalendarDay,
+  isUpcomingCallJoinable,
   nextNowRefreshDelayMs,
   selectUpcomingCalls,
   type UpcomingCallRow,
@@ -69,14 +69,16 @@ export function OverviewUpcomingCallsWidget({
   const timeZone = useTimeZone();
   const format = useFormatter();
   const [now, setNow] = useState(() => new Date());
+  const localDayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
   const range = useMemo(() => {
-    const from = new Date();
+    const from = new Date(now);
     from.setHours(0, 0, 0, 0);
     const to = new Date(from);
     to.setDate(from.getDate() + 90);
     to.setHours(23, 59, 59, 999);
     return { from, to };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch window follows the local day
+  }, [localDayKey]);
   const { scheduledItems, isLoading, error } = useScheduledItems({
     spaceSlug,
     from: range.from,
@@ -190,7 +192,13 @@ export function OverviewUpcomingCallsWidget({
           <ul className="flex min-w-0 flex-col">
             {calls.map((row) => {
               const today = isLocalCalendarDay(row.start, now, timeZone);
-              const joinable = today && isJoinableScheduledItem(row.item);
+              const joinable = isUpcomingCallJoinable(
+                row.start,
+                row.end,
+                row.item,
+                now,
+                timeZone,
+              );
               const joinPath = joinable
                 ? buildScheduledItemJoinPath(row.item, locale, spaceSlug)
                 : null;

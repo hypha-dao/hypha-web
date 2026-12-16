@@ -1,6 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchOverviewLiquidTreasuryAssets } from '../overview-liquid-treasury';
+import {
+  fetchOverviewLiquidTreasuryAssets,
+  overviewLiquidTreasurySWRKey,
+} from '../overview-liquid-treasury';
+
+describe('overviewLiquidTreasurySWRKey', () => {
+  it('keeps a dedicated key without bestEffort', () => {
+    expect(overviewLiquidTreasurySWRKey('demo')).toEqual([
+      '/api/v1/spaces/demo/assets',
+      'overview-liquid-treasury',
+    ]);
+  });
+});
 
 describe('fetchOverviewLiquidTreasuryAssets', () => {
   afterEach(() => {

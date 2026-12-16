@@ -6,12 +6,19 @@ import { getLocaleMessagesSync } from '@hypha-platform/i18n/messages';
 
 import {
   OVERVIEW_MISSION_COPY,
+  OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewMissionCopy,
   OverviewMissionStatCard,
 } from '../overview-ops-chrome';
 
 afterEach(cleanup);
+
+describe('OVERVIEW_SECTION_TITLE', () => {
+  it('truncates long titles beside the see-more control', () => {
+    expect(OVERVIEW_SECTION_TITLE).toMatch(/\btruncate\b/);
+  });
+});
 
 describe('OverviewMissionCopy', () => {
   it('renders heading and body in the same overview body copy style', () => {

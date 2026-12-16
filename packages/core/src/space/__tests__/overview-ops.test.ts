@@ -3,6 +3,7 @@ import type { ScheduledItem } from '../../schedule/types';
 import {
   firstTwoMarkdownParagraphs,
   isLocalCalendarDay,
+  isUpcomingCallJoinable,
   liquidTreasuryRows,
   liquidTreasuryTotalUsd,
   missionStatAmount,
@@ -73,6 +74,26 @@ describe('firstTwoMarkdownParagraphs', () => {
     ).toEqual({
       heading: 'Grow food with neighbors',
       body: 'Join us.',
+    });
+  });
+
+  it('skips a marker-only paragraph so it does not become the heading', () => {
+    expect(firstTwoMarkdownParagraphs('***\n\nWe grow food together.')).toEqual(
+      {
+        heading: 'We grow food together.',
+        body: '',
+      },
+    );
+  });
+
+  it('keeps hyphens and underscores inside words', () => {
+    expect(
+      firstTwoMarkdownParagraphs(
+        'A well-known foo_bar space.\n\nEveryone is welcome.',
+      ),
+    ).toEqual({
+      heading: 'A well-known foo_bar space.',
+      body: 'Everyone is welcome.',
     });
   });
 });
@@ -219,8 +240,8 @@ describe('nextNowRefreshDelayMs + selectUpcomingCalls', () => {
       now.getTime(),
       rows.map((row) => row.end.getTime()),
     );
-    expect(delay).toBe(30 * 60 * 1000);
-    vi.advanceTimersByTime(delay);
+    expect(delay).toBe(60_000);
+    vi.advanceTimersByTime(30 * 60 * 1000);
     now = new Date();
     rows = selectUpcomingCalls(items, now, 3);
     expect(rows.map((row) => row.title)).toEqual([
@@ -228,6 +249,36 @@ describe('nextNowRefreshDelayMs + selectUpcomingCalls', () => {
       'Tomorrow meeting',
       'Next week extra',
     ]);
+  });
+
+  it('caps a delay beyond the 32-bit setTimeout range at 60s', () => {
+    const nowMs = Date.parse('2026-06-15T12:00:00.000Z');
+    expect(nextNowRefreshDelayMs(nowMs, [nowMs + 2 ** 31 + 1_000])).toBe(
+      60_000,
+    );
+  });
+
+  it('keeps a delay that crosses midnight when it is under 60s', () => {
+    const nowMs = new Date(2026, 5, 15, 23, 59, 50).getTime();
+    const endMs = new Date(2026, 5, 16, 0, 0, 10).getTime();
+    expect(nextNowRefreshDelayMs(nowMs, [endMs])).toBe(20_000);
+  });
+});
+
+describe('isUpcomingCallJoinable', () => {
+  it('shows JOIN for a 23:00–01:00 call viewed at 00:30', () => {
+    const start = new Date(2026, 5, 14, 23, 0, 0);
+    const end = new Date(2026, 5, 15, 1, 0, 0);
+    const now = new Date(2026, 5, 15, 0, 30, 0);
+    expect(isLocalCalendarDay(start, now)).toBe(false);
+    expect(
+      isUpcomingCallJoinable(
+        start,
+        end,
+        { type: 'call', matrixAutoLink: true },
+        now,
+      ),
+    ).toBe(true);
   });
 });
 
