@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SpaceContextSection } from '../space-context-section';
+import { SpaceContextSidePanel } from '../space-context-chat-panel';
 import {
   ActionCapabilitiesProvider,
   type ActionCapabilitiesValue,
@@ -46,6 +47,8 @@ const section = (extra: Partial<Section>): Section => ({
 
 const harness = vi.hoisted(() => ({
   canMutate: true,
+  panelAvailable: false,
+  openSection: vi.fn(),
   push: vi.fn(),
   sections: [] as unknown[],
   sectionError: undefined as Error | undefined,
@@ -113,9 +116,9 @@ vi.mock('../../../spaces/hooks/use-can-mutate-in-space.web3.rpc', () => ({
 
 vi.mock('../../../common/human-chat-panel-context', () => ({
   useHumanChatPanel: () => ({
-    panelAvailable: false,
+    panelAvailable: harness.panelAvailable,
     spaceContextSection: null,
-    openSpaceContextSection: vi.fn(),
+    openSpaceContextSection: harness.openSection,
     closeSpaceContextSection: vi.fn(),
   }),
 }));
@@ -214,6 +217,8 @@ function renderSection(
 afterEach(() => {
   cleanup();
   harness.canMutate = true;
+  harness.panelAvailable = false;
+  harness.openSection.mockReset();
   harness.push.mockReset();
   harness.sections = [];
   harness.sectionError = undefined;
@@ -481,5 +486,60 @@ describe('Compass on a host whose client lists `compass` (white label)', () => {
     expect(screen.queryByLabelText('reader.suggestRemoval')).toBeNull();
     fireEvent.click(screen.getByText('card.read Vision'));
     expect(screen.queryByText('chat.propose')).toBeNull();
+  });
+});
+
+describe('Compass section in the right panel (white label)', () => {
+  const HOST_CHAT: ActionCapabilitiesValue = {
+    ...HOST_HIDE,
+    discussion: true,
+    agentReplies: false,
+  };
+  const wlPropose = (keys: string[]) =>
+    `/en/compass/create?sections=${keys.join(',')}`;
+
+  function renderSidePanel(capabilities: ActionCapabilitiesValue) {
+    harness.sections = [section({})];
+    return render(
+      <ActionCapabilitiesProvider value={capabilities}>
+        <SpaceContextSidePanel
+          spaceSlug="sandbox"
+          sectionKey="vision"
+          readOnly
+          proposeHref={wlPropose}
+          onClose={() => {}}
+        />
+      </ActionCapabilitiesProvider>,
+    );
+  }
+
+  it('the card opens the right panel, with the page’s read-only and propose link', () => {
+    harness.panelAvailable = true;
+    harness.sections = [section({})];
+    renderSection({ readOnly: true, proposeHref: wlPropose }, HOST_CHAT);
+    fireEvent.click(screen.getByText('card.openDiscussion'));
+    expect(harness.openSection).toHaveBeenCalledWith({
+      spaceSlug: 'sandbox',
+      sectionKey: 'vision',
+      readOnly: true,
+      proposeHref: wlPropose,
+    });
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('without `compass`: the discussion, and no edit or propose control', () => {
+    renderSidePanel(HOST_CHAT);
+    expect(screen.getByTestId('matrix-thread')).toBeTruthy();
+    expect(screen.queryByText('chat.propose')).toBeNull();
+    fireEvent.click(screen.getByText('chat.showDraft'));
+    expect(screen.queryByText('draft.edit')).toBeNull();
+  });
+
+  it('with `compass`: Submit for voting goes to the host’s own page', () => {
+    renderSidePanel({ ...HOST_CHAT, createActions: ['compass'] });
+    fireEvent.click(screen.getByText('chat.propose'));
+    expect(harness.push).toHaveBeenCalledWith(
+      '/en/compass/create?sections=vision',
+    );
   });
 });

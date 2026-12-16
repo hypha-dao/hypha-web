@@ -108,13 +108,24 @@ export function SpaceContextSection({
   const showSection = useCallback(
     (sectionKey: SpaceContextSectionKey) => {
       if (panelAvailable) {
-        openSpaceContextSection({ spaceSlug, sectionKey });
+        openSpaceContextSection({
+          spaceSlug,
+          sectionKey,
+          readOnly,
+          proposeHref: proposeHrefFor,
+        });
       } else {
         setInlineSection(sectionKey);
       }
       writeSectionParam(sectionKey);
     },
-    [openSpaceContextSection, panelAvailable, spaceSlug],
+    [
+      openSpaceContextSection,
+      panelAvailable,
+      proposeHrefFor,
+      readOnly,
+      spaceSlug,
+    ],
   );
   const hideSection = useCallback(() => {
     if (panelAvailable) closeSpaceContextSection();
