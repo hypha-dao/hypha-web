@@ -5,12 +5,22 @@ import {
   signalVideoLinkProblem,
   signalVideoPoster,
   vimeoPosterId,
+  vimeoPosterRequest,
 } from '../../utils/signal-video';
 
 describe('resolveSignalVideo', () => {
   it('embeds a youtube watch link', () => {
     expect(
       resolveSignalVideo('https://www.youtube.com/watch?v=abc123XYZ_0'),
+    ).toEqual({
+      kind: 'youtube',
+      src: 'https://www.youtube-nocookie.com/embed/abc123XYZ_0',
+    });
+  });
+
+  it('embeds a pasted youtube-nocookie link', () => {
+    expect(
+      resolveSignalVideo('https://www.youtube-nocookie.com/embed/abc123XYZ_0'),
     ).toEqual({
       kind: 'youtube',
       src: 'https://www.youtube-nocookie.com/embed/abc123XYZ_0',
@@ -24,11 +34,36 @@ describe('resolveSignalVideo', () => {
     });
   });
 
+  it('keeps a vimeo privacy hash on the embed', () => {
+    expect(
+      resolveSignalVideo(
+        'https://player.vimeo.com/video/123456789?h=abcdef1234',
+      ),
+    ).toEqual({
+      kind: 'vimeo',
+      src: 'https://player.vimeo.com/video/123456789?h=abcdef1234',
+    });
+    expect(
+      resolveSignalVideo('https://vimeo.com/123456789/abcdef1234'),
+    ).toEqual({
+      kind: 'vimeo',
+      src: 'https://player.vimeo.com/video/123456789?h=abcdef1234',
+    });
+  });
+
   it('plays a direct video file', () => {
     expect(resolveSignalVideo('https://cdn.example.com/clip.mp4')).toEqual({
       kind: 'file',
       src: 'https://cdn.example.com/clip.mp4',
     });
+    expect(
+      resolveSignalVideo('https://cdn.example/clip.mp4?download=1'),
+    ).toEqual({
+      kind: 'file',
+      src: 'https://cdn.example/clip.mp4?download=1',
+    });
+    expect(resolveSignalVideo('https://cdn.example/clip.mp4.html')).toBeNull();
+    expect(resolveSignalVideo('https://cdn.example/clip.mp4/notes')).toBeNull();
   });
 
   it('uses the youtube thumbnail when the card has no image', () => {
@@ -44,6 +79,14 @@ describe('resolveSignalVideo', () => {
     const video = resolveSignalVideo('https://vimeo.com/1231830761');
     expect(video && vimeoPosterId(video)).toBe('1231830761');
     expect(video && signalVideoPoster(video)).toBeNull();
+  });
+
+  it('keeps the privacy hash for unlisted vimeo posters', () => {
+    const video = resolveSignalVideo('https://vimeo.com/123456789/abcdef1234');
+    expect(video && vimeoPosterRequest(video)).toEqual({
+      id: '123456789',
+      hash: 'abcdef1234',
+    });
   });
 
   it('ignores a page that is not a video', () => {

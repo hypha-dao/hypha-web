@@ -45,8 +45,8 @@ const grantsSql = readFileSync(
   path.join(MIGRATIONS, `${TAG_GRANTS}.sql`),
   'utf8',
 );
-// 0124 widened the grant ceiling's scope list (spaces:create).
-const TAG_CEILING = '0124_grant_ceiling_spaces_create';
+// 0125 widened the grant ceiling's scope list (spaces:create).
+const TAG_CEILING = '0125_grant_ceiling_spaces_create';
 const ceilingSql = readFileSync(
   path.join(MIGRATIONS, `${TAG_CEILING}.sql`),
   'utf8',
@@ -170,7 +170,7 @@ describe('migration 0115 matches the Drizzle schema', () => {
     ).toEqual(listed);
   });
 
-  it('lists the same grant statuses; its ceiling scopes are the current ones before 0124', () => {
+  it('lists the same grant statuses; its ceiling scopes are the current ones before 0125', () => {
     expect(
       checkList('channel_client_grants_status_check', 'status', grantsSql),
     ).toEqual([...CHANNEL_GRANT_STATUSES]);
@@ -183,7 +183,7 @@ describe('migration 0115 matches the Drizzle schema', () => {
     );
   });
 
-  it('0124 lists the current ceiling scopes, in order', () => {
+  it('0125 lists the current ceiling scopes, in order', () => {
     const ceiling = ceilingSql.match(/"scope_ceiling" <@ ARRAY\[([^\]]+)\]/);
     expect(ceiling).not.toBeNull();
     expect(

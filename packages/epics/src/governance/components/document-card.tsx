@@ -23,11 +23,16 @@ import {
 } from '@hypha-platform/core/client';
 import { stripExchangeDetailsBlock } from '../utils/strip-exchange-details-block';
 import { stripEnergyProposalMarker } from '../utils/energy-proposal-markers';
+import {
+  resolveSignalVideo,
+  signalVideoPoster,
+} from '../../coherence/utils/signal-video';
 import React from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 
-/** Compact lead strip — tall enough to read as media, short enough for dense grids. */
-const LEAD_IMAGE_HEIGHT_PX = 80;
+const DOCUMENT_PLACEHOLDER_IMAGE = '/placeholder/document-lead-image.webp';
+/** Card-grid lead strip — full width, short enough that three columns still fit. */
+const CARD_LEAD_HEIGHT_PX = 112;
 
 interface Document {
   id?: number;
@@ -35,15 +40,97 @@ interface Document {
   description?: string;
   createdAt?: Date;
   status?: DocumentStatus;
+  videoUrl?: string | null;
 }
 
 interface DocumentCardProps {
   isLoading: boolean;
   leadImage?: string;
+  videoUrl?: string | null;
   creator?: Creator;
   badges?: BadgeItem[];
   interactions?: React.ReactNode;
   layout?: 'list' | 'cards';
+}
+
+function DocumentLeadMedia({
+  title,
+  leadImage,
+  videoUrl,
+  width,
+  height,
+  className,
+  variant,
+}: {
+  title?: string;
+  leadImage?: string;
+  videoUrl?: string | null;
+  width: number;
+  height: number;
+  className?: string;
+  /** Card grid: short full-width strip. List: 16:9 thumb on the right. */
+  variant: 'card' | 'list';
+}) {
+  const video = resolveSignalVideo(videoUrl);
+  if (video) {
+    // Static poster — object-cover fills the strip (no letterboxed iframe)
+    // and keeps the card the sole click/keyboard target.
+    const poster = signalVideoPoster(video);
+    return (
+      <div
+        className={cn(
+          'relative w-full overflow-hidden bg-black',
+          variant === 'list' ? 'aspect-video' : undefined,
+          className,
+        )}
+        style={variant === 'card' ? { height: CARD_LEAD_HEIGHT_PX } : undefined}
+        aria-hidden
+      >
+        {poster ? (
+          // eslint-disable-next-line @next/next/no-img-element -- external YouTube CDN poster
+          <img
+            src={poster}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            draggable={false}
+          />
+        ) : video.kind === 'file' ? (
+          <video
+            src={video.src}
+            muted
+            playsInline
+            preload="metadata"
+            className="absolute inset-0 h-full w-full object-cover"
+            aria-hidden
+          />
+        ) : (
+          <div className="absolute inset-0 bg-neutral-3" />
+        )}
+      </div>
+    );
+  }
+  if (variant === 'card') {
+    return (
+      <Image
+        className={cn('w-full object-cover', className)}
+        style={{ height: CARD_LEAD_HEIGHT_PX }}
+        src={leadImage || DOCUMENT_PLACEHOLDER_IMAGE}
+        alt={title || ''}
+        width={width}
+        height={CARD_LEAD_HEIGHT_PX}
+      />
+    );
+  }
+  // List: 16:9 frame matching video thumbs (text left, media right).
+  return (
+    <Image
+      className={cn('aspect-video w-full object-cover', className)}
+      src={leadImage || DOCUMENT_PLACEHOLDER_IMAGE}
+      alt={title || ''}
+      width={width}
+      height={height}
+    />
+  );
 }
 
 function stripHtmlComments(text: string): string {
@@ -118,7 +205,9 @@ function stripDescription(description: string): string {
     .trim();
 }
 
-const LIST_THUMB_PX = 56;
+/** List-row media sits on the right — wide enough to read as a clip, not an icon. */
+const LIST_THUMB_WIDTH_PX = 144;
+const LIST_THUMB_HEIGHT_PX = 81;
 
 export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
   id: documentId,
@@ -126,6 +215,7 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
   description,
   isLoading,
   leadImage,
+  videoUrl,
   creator,
   badges,
   interactions,
@@ -179,58 +269,57 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
     return (
       <Card
         className={cn(
-          'craft-card-interactive group flex h-full w-full flex-col gap-3 p-3 sm:flex-row sm:items-start',
+          'craft-card-interactive group flex h-full w-full flex-col gap-3 p-3 sm:flex-row sm:items-center',
         )}
         data-document-layout="list"
       >
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <Skeleton
-            loading={isLoading}
-            className="shrink-0 overflow-hidden rounded-none"
-            height={`${LIST_THUMB_PX}px`}
-            width={`${LIST_THUMB_PX}px`}
-          >
-            <Image
-              className="size-14 shrink-0 rounded-none object-cover"
-              src={leadImage || '/placeholder/document-lead-image.webp'}
-              alt={title || ''}
-              width={LIST_THUMB_PX}
-              height={LIST_THUMB_PX}
+        {/* Text leads; media sits on the right like a proposal brief. */}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {(badges?.length ?? 0) > 0 || isLoading ? (
+            <BadgesList
+              isLoading={isLoading}
+              badges={(badges ?? []).slice(0, 2)}
             />
+          ) : null}
+          <Skeleton width="160px" height="18px" loading={isLoading}>
+            <CardTitle className="line-clamp-2 text-2 font-medium tracking-tight sm:line-clamp-1">
+              {title}
+            </CardTitle>
           </Skeleton>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            {(badges?.length ?? 0) > 0 || isLoading ? (
-              <BadgesList
-                isLoading={isLoading}
-                badges={(badges ?? []).slice(0, 2)}
-              />
-            ) : null}
-            <Skeleton width="160px" height="18px" loading={isLoading}>
-              <CardTitle className="line-clamp-2 text-2 font-medium tracking-tight sm:line-clamp-1">
-                {title}
-              </CardTitle>
+          <PersonLabel isLoading={isLoading} creator={creator} />
+          {descriptionPreview ? (
+            <Skeleton width="200px" height="16px" loading={isLoading}>
+              <p className="craft-meta line-clamp-1 w-full">
+                {descriptionPreview}
+              </p>
             </Skeleton>
-            <PersonLabel isLoading={isLoading} creator={creator} />
-            {descriptionPreview ? (
-              <Skeleton width="200px" height="16px" loading={isLoading}>
-                <p className="craft-meta line-clamp-1 w-full">
-                  {descriptionPreview}
-                </p>
-              </Skeleton>
-            ) : null}
-            {dateLabel || isLoading || isLoadingEvents ? (
-              <Skeleton
-                width="140px"
-                height="16px"
-                loading={isLoading || isLoadingEvents}
-              >
-                {dateLabel ? (
-                  <p className="craft-meta m-0">{dateLabel}</p>
-                ) : null}
-              </Skeleton>
-            ) : null}
-          </div>
+          ) : null}
+          {dateLabel || isLoading || isLoadingEvents ? (
+            <Skeleton
+              width="140px"
+              height="16px"
+              loading={isLoading || isLoadingEvents}
+            >
+              {dateLabel ? <p className="craft-meta m-0">{dateLabel}</p> : null}
+            </Skeleton>
+          ) : null}
         </div>
+        <Skeleton
+          loading={isLoading}
+          className="w-full shrink-0 overflow-hidden rounded-none sm:w-36"
+          height={`${LIST_THUMB_HEIGHT_PX}px`}
+          width={`${LIST_THUMB_WIDTH_PX}px`}
+        >
+          <DocumentLeadMedia
+            title={title}
+            leadImage={leadImage}
+            videoUrl={videoUrl}
+            width={LIST_THUMB_WIDTH_PX}
+            height={LIST_THUMB_HEIGHT_PX}
+            variant="list"
+            className="w-full rounded-none sm:w-36"
+          />
+        </Skeleton>
         {interactions ? (
           <div className="flex w-full shrink-0 items-center sm:w-auto sm:self-center [&_button]:h-8 [&_button]:w-full sm:[&_button]:w-auto">
             {interactions}
@@ -245,22 +334,21 @@ export const DocumentCard: React.FC<DocumentCardProps & Document> = ({
       className={cn('craft-card-interactive group flex h-full w-full flex-col')}
       data-document-layout="cards"
     >
-      <CardHeader
-        className="flex-shrink-0 overflow-hidden rounded-none p-0"
-        style={{ height: LEAD_IMAGE_HEIGHT_PX }}
-      >
+      <CardHeader className="flex-shrink-0 overflow-hidden rounded-none p-0">
         <Skeleton
           loading={isLoading}
-          className="h-full min-w-full"
-          height={`${LEAD_IMAGE_HEIGHT_PX}px`}
+          className="min-w-full"
           width="250px"
+          height={`${CARD_LEAD_HEIGHT_PX}px`}
         >
-          <Image
-            className="h-full w-full rounded-none object-cover"
-            src={leadImage || '/placeholder/document-lead-image.webp'}
-            alt={title || ''}
+          <DocumentLeadMedia
+            title={title}
+            leadImage={leadImage}
+            videoUrl={videoUrl}
             width={250}
-            height={LEAD_IMAGE_HEIGHT_PX}
+            height={CARD_LEAD_HEIGHT_PX}
+            variant="card"
+            className="rounded-none"
           />
         </Skeleton>
       </CardHeader>

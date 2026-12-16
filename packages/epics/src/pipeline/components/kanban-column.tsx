@@ -38,6 +38,8 @@ type KanbanColumnProps = {
   wide?: boolean;
   probabilities?: ProbabilityMatrix;
   stages?: PipelineStageDefinition[];
+  /** Hosting space banner — used when a deal note has no lead image. */
+  spaceLeadImage?: string | null;
   /** Display only: no drop target, cards are inert. Default off. */
   readOnly?: boolean;
 };
@@ -52,12 +54,32 @@ export function KanbanColumn({
   wide = false,
   probabilities,
   stages,
+  spaceLeadImage,
   readOnly = false,
 }: KanbanColumnProps) {
   const columnRef = React.useRef<HTMLDivElement>(null);
+  const stackRef = React.useRef<HTMLDivElement>(null);
   const format = useFormatter();
   const t = useTranslations('Pipeline');
   const [isOver, setIsOver] = React.useState(false);
+
+  // React's onWheel is passive — attach native listeners so preventDefault works.
+  React.useEffect(() => {
+    const shell = columnRef.current;
+    const stack = stackRef.current;
+    if (!shell || !stack) return;
+
+    shell.addEventListener('wheel', handlePipelineColumnShellWheel, {
+      passive: false,
+    });
+    stack.addEventListener('wheel', handlePipelineColumnWheel, {
+      passive: false,
+    });
+    return () => {
+      shell.removeEventListener('wheel', handlePipelineColumnShellWheel);
+      stack.removeEventListener('wheel', handlePipelineColumnWheel);
+    };
+  }, []);
 
   // Deals can carry different currencies; never sum across currencies
   // (same grouping pattern as pipeline-summary.tsx).
@@ -114,7 +136,6 @@ export function KanbanColumn({
           : cn(PIPELINE_SWIMLANE_STATUS_COLUMN_CLASS, 'md:min-h-[6rem]'),
         isOver && 'bg-foreground/[0.03]',
       )}
-      onWheel={handlePipelineColumnShellWheel}
       {...(readOnly ? {} : dropHandlers)}
     >
       <div className="flex shrink-0 flex-col gap-0.5 border-b border-border/40 px-3 py-2">
@@ -127,9 +148,9 @@ export function KanbanColumn({
         </div>
       </div>
       <div
+        ref={stackRef}
         data-pipeline-card-stack=""
         className={PIPELINE_CARD_STACK_CLASS}
-        onWheel={handlePipelineColumnWheel}
       >
         {deals.map((deal) => (
           <DealCard
@@ -138,6 +159,7 @@ export function KanbanColumn({
             onClick={onDealClick}
             active={activeDealId === deal.id}
             probabilities={probabilities}
+            spaceLeadImage={spaceLeadImage}
             readOnly={readOnly}
           />
         ))}

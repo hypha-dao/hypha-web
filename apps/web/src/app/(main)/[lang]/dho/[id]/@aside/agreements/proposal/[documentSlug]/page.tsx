@@ -233,6 +233,7 @@ export default function Agreements() {
           status={document?.state}
           isLoading={isLoading || isProposalDataPending}
           leadImage={proposalLeadImage}
+          videoUrl={document?.videoUrl}
           attachments={document?.attachments}
           proposalId={document?.web3ProposalId}
           web3SpaceId={space?.web3SpaceId ?? undefined}
