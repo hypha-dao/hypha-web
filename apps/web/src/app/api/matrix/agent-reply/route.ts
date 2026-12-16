@@ -3,6 +3,10 @@ import {
   replyToMatrixAgentMention,
   verifyPrivyAuthToken,
 } from '@hypha-platform/chat-server';
+import {
+  isHostAgentRepliesOn,
+  isWhiteLabelRequest,
+} from '@web/lib/white-label/agent-replies';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -13,6 +17,18 @@ export const maxDuration = 60;
  * message is the mention, post one reply. Does nothing when the mention is absent.
  */
 export async function POST(request: NextRequest) {
+  // A request through a white-label host (the Space header, set by
+  // middleware, never by the caller) is answered only where that host's
+  // client turned agent replies on. The main app never reads the switch.
+  if (
+    isWhiteLabelRequest(request.headers) &&
+    !isHostAgentRepliesOn(request.headers)
+  ) {
+    return NextResponse.json(
+      { error: 'Agent replies are not available here.' },
+      { status: 404 },
+    );
+  }
   const header = request.headers.get('authorization') ?? '';
   const token = header.replace(/^Bearer\s+/i, '').trim();
   if (!token) {
