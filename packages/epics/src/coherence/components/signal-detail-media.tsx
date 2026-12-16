@@ -55,6 +55,19 @@ export function SignalDetailMedia({
 
   return (
     <div className="flex flex-col gap-3">
+      {video?.kind === 'file' ? (
+        <video src={video.src} controls className="max-h-72 w-full bg-black" />
+      ) : video ? (
+        <div className="relative w-full overflow-hidden bg-black pt-[56.25%]">
+          <iframe
+            src={video.src}
+            title={t('signalFormVideo')}
+            className="absolute inset-0 h-full w-full"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        </div>
+      ) : null}
       {gallery.length > 0 ? (
         <div
           className={gallery.length === 1 ? 'grid' : 'grid grid-cols-2 gap-2'}
@@ -67,19 +80,6 @@ export function SignalDetailMedia({
               className="max-h-56 w-full object-cover"
             />
           ))}
-        </div>
-      ) : null}
-      {video?.kind === 'file' ? (
-        <video src={video.src} controls className="max-h-72 w-full bg-black" />
-      ) : video ? (
-        <div className="relative w-full overflow-hidden bg-black pt-[56.25%]">
-          <iframe
-            src={video.src}
-            title={t('signalFormVideo')}
-            className="absolute inset-0 h-full w-full"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
         </div>
       ) : null}
       {previewPdf ? (

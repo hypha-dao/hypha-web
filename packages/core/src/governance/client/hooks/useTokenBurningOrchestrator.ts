@@ -13,7 +13,11 @@ import {
   schemaCreateAgreementWeb2,
   schemaTokenBurning,
 } from '../../validation';
-import { useAgreementFileUploads } from './useAgreementFileUploads';
+import {
+  useAgreementFileUploads,
+  agreementHasMediaToUpload,
+  agreementMediaUpdate,
+} from './useAgreementFileUploads';
 import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useTokenBurningMutationsWeb3Rsc } from './useTokenBurningMutations.web3.rsc';
 import { requireOnChainProposal } from '../space-not-on-chain';
@@ -121,10 +125,9 @@ export const useTokenBurningOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -185,6 +188,7 @@ export const useTokenBurningOrchestrator = ({
       const shouldCreateWeb3ForArg =
         shouldCreateWeb3 && typeof web3SpaceId === 'number';
 
+      let chainSubmitted = false;
       try {
         if (shouldCreateWeb3ForArg) {
           markTaskStarted('CREATE_WEB3_AGREEMENT');
@@ -199,11 +203,12 @@ export const useTokenBurningOrchestrator = ({
             },
           });
           completeTask('CREATE_WEB3_AGREEMENT');
+          chainSubmitted = true;
           activeTask = undefined;
         }
 
         const files = schemaCreateAgreementFiles.parse(arg);
-        if (files.attachments?.length || files.leadImage) {
+        if (agreementHasMediaToUpload(files)) {
           markTaskStarted('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
           completeTask('UPLOAD_FILES');
@@ -220,7 +225,7 @@ export const useTokenBurningOrchestrator = ({
             err instanceof Error ? err.message : String(err),
           );
         }
-        if (web2Slug) {
+        if (web2Slug && !chainSubmitted) {
           try {
             await deleteAgreementBySlug({ slug: web2Slug });
           } catch (rollbackErr) {
@@ -301,8 +306,15 @@ export const useTokenBurningOrchestrator = ({
     taskState,
     currentAction,
     progress,
-    isPending: progress > 0 && progress < 100,
-    isError: errors.length > 0,
+    isPending:
+      progress > 0 &&
+      progress < 100 &&
+      !Object.values(taskState).some(
+        (task) => task.status === TaskStatus.ERROR,
+      ),
+    isError:
+      errors.length > 0 ||
+      Object.values(taskState).some((task) => task.status === TaskStatus.ERROR),
     errors,
   };
 };

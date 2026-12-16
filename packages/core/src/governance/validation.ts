@@ -16,6 +16,12 @@ import {
 } from './types';
 import { getAddress, isAddress } from 'ethers';
 import { parseCapitalKey } from '../network/capitals';
+import {
+  cspMediaSrcSources,
+  isUrlAllowedByCspSources,
+  matrixHomeserverOrigin,
+  parseCspImageHosts,
+} from '../common/csp-media-src';
 
 const ETH_ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/;
 
@@ -191,6 +197,89 @@ const attachmentFileSchema = z
     }),
   );
 
+const DIRECT_VIDEO_PATH = /\.(mp4|webm|ogg|mov)$/i;
+
+function videoHost(hostname: string, domain: string): boolean {
+  const host = hostname.replace(/^www\./, '').toLowerCase();
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
+function youtubeVideoId(url: URL): boolean {
+  if (videoHost(url.hostname, 'youtu.be')) {
+    return Boolean(url.pathname.split('/').filter(Boolean)[0]);
+  }
+  if (
+    !videoHost(url.hostname, 'youtube.com') &&
+    !videoHost(url.hostname, 'youtube-nocookie.com')
+  ) {
+    return false;
+  }
+  if (url.pathname === '/watch') return Boolean(url.searchParams.get('v'));
+  const parts = url.pathname.split('/').filter(Boolean);
+  return (
+    (parts[0] === 'embed' || parts[0] === 'shorts' || parts[0] === 'live') &&
+    Boolean(parts[1])
+  );
+}
+
+function vimeoVideoId(url: URL): boolean {
+  if (!videoHost(url.hostname, 'vimeo.com')) return false;
+  const parts = url.pathname.split('/').filter(Boolean);
+  const id = parts[0] === 'video' ? parts[1] : parts[0];
+  return Boolean(id && /^\d+$/.test(id));
+}
+
+/** Empty is allowed. A real link must be YouTube, Vimeo, or a direct video file. */
+export function isSupportedAgreementVideoUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  if (youtubeVideoId(url) || vimeoVideoId(url)) return true;
+  return DIRECT_VIDEO_PATH.test(url.pathname);
+}
+
+/** Direct video files must also be allowed by the app CSP `media-src`. */
+export function isAgreementVideoUrlPlayable(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (!isSupportedAgreementVideoUrl(trimmed)) return false;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return false;
+  }
+  if (youtubeVideoId(url) || vimeoVideoId(url)) return true;
+  if (!DIRECT_VIDEO_PATH.test(url.pathname)) return false;
+  const sources = cspMediaSrcSources({
+    imageHosts: parseCspImageHosts(process.env.NEXT_PUBLIC_IMAGE_HOSTS),
+    matrixOrigin: matrixHomeserverOrigin(
+      process.env.NEXT_PUBLIC_MATRIX_HOMESERVER_URL,
+    ),
+  });
+  const selfOrigin =
+    typeof window !== 'undefined' ? window.location.origin : null;
+  return isUrlAllowedByCspSources(url.toString(), sources, selfOrigin);
+}
+
+const agreementVideoUrlSchema = z
+  .string()
+  .trim()
+  .max(2000, 'Video links must be 2000 characters or fewer.')
+  .refine((value) => isSupportedAgreementVideoUrl(value), {
+    message: 'Enter a YouTube, Vimeo, or direct video file link.',
+  })
+  .refine((value) => isAgreementVideoUrlPlayable(value), {
+    message:
+      'This direct video host is blocked by the app content policy. Use YouTube, Vimeo, or an allowed media host.',
+  });
+
 export const createAgreementFiles = {
   leadImage: z
     .union([
@@ -198,6 +287,8 @@ export const createAgreementFiles = {
       z.string().url('Lead Image URL must be a valid URL'),
     ])
     .optional(),
+  /** Empty when the video control is closed. The form also rejects hosts blocked by CSP. */
+  videoUrl: agreementVideoUrlSchema.optional(),
   attachments: z
     .array(
       z.union([
@@ -857,6 +948,7 @@ export const schemaCreateProposalChangeVotingMethod = z
       })
       .optional(),
     leadImage: z.custom<File>().optional(),
+    videoUrl: agreementVideoUrlSchema.optional(),
     attachments: z
       .array(z.custom<File>())
       .max(UPLOADTHING_STANDARD_MAX_FILE_COUNT)
