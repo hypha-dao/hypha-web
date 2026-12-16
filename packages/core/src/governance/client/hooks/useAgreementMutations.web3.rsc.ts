@@ -7,7 +7,7 @@ import { encodeFunctionData } from 'viem';
 
 import {
   createProposal,
-  getProposalFromLogs,
+  requireProposalFromLogs,
   mapToCreateProposalWeb3Input,
 } from '../web3';
 
@@ -116,7 +116,7 @@ export const useAgreementMutationsWeb3Rpc = ({
     createAgreementHash ? [createAgreementHash, 'waitFor'] : null,
     async ([hash]) => {
       const { logs } = await publicClient.waitForTransactionReceipt({ hash });
-      return getProposalFromLogs(logs);
+      return requireProposalFromLogs(logs);
     },
   );
 

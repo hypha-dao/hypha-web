@@ -40,6 +40,9 @@ describe('global-call-dock-api idle stub', () => {
     ).not.toThrow();
     expect(dock!.callState).toBe('idle');
     expect(dock!.showRoomCallInProgress).toBe(false);
+    // #2857: read while rendering the dock; a forwarder function here crashes the page.
+    expect(dock!.raisedHands).toEqual([]);
+    expect(dock!.savedCapture).toBeNull();
   });
 
   it('forwards to the published implementation after publish', () => {

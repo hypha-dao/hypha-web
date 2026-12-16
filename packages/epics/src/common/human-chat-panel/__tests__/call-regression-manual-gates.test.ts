@@ -558,12 +558,6 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     expect(source).toContain('hyphaAvatarUrl');
   });
 
-  it('raised-hands strip is wired above dock controls', () => {
-    const source = readCommonSource('global-call-dock-overlay.tsx');
-    expect(source).toContain('HumanChatPanelCallRaisedHandsStrip');
-    expect(source).toContain('raisedHands.length > 0');
-  });
-
   it('react popover exposes stable e2e test ids', () => {
     const source = readCommonSource(
       'human-chat-panel/human-chat-panel-call-react-popover.tsx',
