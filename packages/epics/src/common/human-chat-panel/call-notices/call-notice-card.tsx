@@ -195,14 +195,15 @@ export const CallNoticeCard = forwardRef<
           <SeverityIcon notice={notice} sizePx={size.iconPx} />
         </span>
         <div className="min-w-0 flex-1">
+          {/** The size goes first: tailwind-merge drops a `leading-*` that precedes a font size. */}
           <p
             id={titleId}
-            className={cn('font-semibold leading-snug text-white', size.title)}
+            className={cn(size.title, 'font-semibold leading-snug text-white')}
           >
             {notice.title}
           </p>
           {notice.detail ? (
-            <p className={cn('leading-snug text-white/80', size.detail)}>
+            <p className={cn(size.detail, 'leading-snug text-white/80')}>
               {notice.detail}
             </p>
           ) : null}
