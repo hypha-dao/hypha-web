@@ -105,6 +105,46 @@ export async function linkQuestDraftRoomIfNone(
   });
 }
 
+/**
+ * Write this discussion room onto a quest, replacing a leftover id. Used when
+ * a draft room must win over an overlay-created proposal room.
+ */
+export async function replaceQuestChatRoom(
+  {
+    questId,
+    spaceId,
+    roomId,
+  }: { questId: number; spaceId: number; roomId: string },
+  { db }: { db: DatabaseInstance },
+): Promise<{ roomId: string | null }> {
+  const room = roomId.trim();
+  if (!room) throw new Error('A room id is required to link a quest room');
+  const [updated] = await db
+    .update(spaceQuests)
+    .set({ chatRoomId: room })
+    .where(and(eq(spaceQuests.id, questId), eq(spaceQuests.spaceId, spaceId)))
+    .returning();
+  return { roomId: updated?.chatRoomId?.trim() || null };
+}
+
+/**
+ * Write this discussion room onto a document, replacing a leftover id. Used
+ * when a draft/quest room must win over an overlay-created proposal room.
+ */
+export async function replaceDocumentChatRoom(
+  { documentId, roomId }: { documentId: number; roomId: string },
+  { db }: { db: DatabaseInstance },
+): Promise<{ roomId: string | null }> {
+  const room = roomId.trim();
+  if (!room) throw new Error('A room id is required to link a document room');
+  const [updated] = await db
+    .update(documents)
+    .set({ chatRoomId: room })
+    .where(eq(documents.id, documentId))
+    .returning();
+  return { roomId: updated?.chatRoomId?.trim() || null };
+}
+
 /** Link a discussion room to a governance document only if it has none. */
 export async function linkDocumentChatRoomIfNone(
   { documentId, roomId }: { documentId: number; roomId: string },

@@ -9,7 +9,7 @@ import {
   uniqueIndex,
   index,
 } from 'drizzle-orm/pg-core';
-import { InferInsertModel, InferSelectModel } from 'drizzle-orm';
+import { InferInsertModel, InferSelectModel, sql } from 'drizzle-orm';
 import { commonDateFields } from './shared';
 import { originChecks, originColumns } from './origin';
 import { spaces } from './space';
@@ -108,6 +108,11 @@ export const spaceQuests = pgTable(
     index('space_quests_space_id_idx').on(table.spaceId),
     index('space_quests_proposal_document_id_idx').on(table.proposalDocumentId),
     index('space_quests_source_draft_id_idx').on(table.sourceDraftId),
+    uniqueIndex('space_quests_source_draft_proposed_unique')
+      .on(table.spaceId, table.sourceDraftId)
+      .where(
+        sql`${table.sourceDraftId} is not null and ${table.status} = 'proposed'`,
+      ),
   ],
 );
 

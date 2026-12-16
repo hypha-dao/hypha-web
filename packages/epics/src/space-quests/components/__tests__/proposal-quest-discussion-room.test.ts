@@ -99,6 +99,21 @@ describe('questProposalDiscussionRoom', () => {
       chatRoomResolved: true,
     });
   });
+
+  it('does not use a leftover document room while the embedded quest is still missing from the list', () => {
+    expect(
+      questProposalDiscussionRoom({
+        documentChatRoomId: '!doc:example.org',
+        documentResolved: true,
+        questsLoading: false,
+        questChatRoomId: null,
+        embeddedQuestPending: true,
+      }),
+    ).toEqual({
+      chatRoomId: null,
+      chatRoomResolved: false,
+    });
+  });
 });
 
 describe('matchQuestForProposal', () => {

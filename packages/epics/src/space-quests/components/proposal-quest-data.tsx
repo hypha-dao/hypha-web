@@ -39,28 +39,32 @@ export function matchQuestForProposal(
 /**
  * Quest overlays share the quest Matrix room. Prefer that id over a document
  * room so a leftover proposal-type room cannot hide the draft thread. Until
- * the quest list has settled, ignore the document room. Once both the
- * document and the quest list have settled with no room, resolve empty so
- * the overlay can lazy-create exactly one room.
+ * the quest list has settled — including while an embedded quest slug has
+ * not matched yet — ignore the document room so the overlay cannot lazy-create
+ * a second empty Proposal room. Once both the document and the quest list
+ * have settled with no room, resolve empty so one room can be created.
  */
 export function questProposalDiscussionRoom({
   documentChatRoomId,
   documentResolved,
   questsLoading,
   questChatRoomId,
+  embeddedQuestPending = false,
 }: {
   documentChatRoomId?: string | null;
   documentResolved: boolean;
   questsLoading: boolean;
   questChatRoomId?: string | null;
+  /** True while the proposal names a quest that is not in the list yet. */
+  embeddedQuestPending?: boolean;
 }): { chatRoomId: string | null; chatRoomResolved: boolean } {
   const fromDocument = documentChatRoomId?.trim() || null;
   const fromQuest = questChatRoomId?.trim() || null;
-  const chatRoomId = fromQuest || (questsLoading ? null : fromDocument);
+  const waiting = questsLoading || embeddedQuestPending;
+  const chatRoomId = fromQuest || (waiting ? null : fromDocument);
   return {
     chatRoomId,
-    chatRoomResolved:
-      Boolean(chatRoomId) || (documentResolved && !questsLoading),
+    chatRoomResolved: Boolean(chatRoomId) || (documentResolved && !waiting),
   };
 }
 
@@ -79,9 +83,8 @@ export function useQuestProposalDiscussionRoom({
   documentChatRoomId?: string | null;
   documentResolved?: boolean;
 }): { chatRoomId: string | null; chatRoomResolved: boolean } {
-  const { overview, isLoading, error, authLoading } = useSpaceQuests(
-    enabled ? spaceSlug : undefined,
-  );
+  const { overview, isLoading, error, authLoading, isValidating } =
+    useSpaceQuests(enabled ? spaceSlug : undefined);
   const parsed = useMemo(
     () => (enabled ? parseQuestProposalFromDescription(content) : null),
     [content, enabled],
@@ -101,11 +104,16 @@ export function useQuestProposalDiscussionRoom({
     const chatRoomId = documentChatRoomId?.trim() || null;
     return { chatRoomId, chatRoomResolved: documentResolved };
   }
+  const listSettling = isLoading || authLoading || (!overview && !error);
+  const embeddedQuestPending = Boolean(
+    parsed?.questSlug && !quest && (listSettling || isValidating),
+  );
   return questProposalDiscussionRoom({
     documentChatRoomId,
     documentResolved,
-    questsLoading: isLoading || authLoading || (!overview && !error),
+    questsLoading: listSettling,
     questChatRoomId: quest?.chatRoomId,
+    embeddedQuestPending,
   });
 }
 

@@ -86,8 +86,11 @@ import {
 import {
   linkDocumentChatRoomIfNone,
   linkQuestRoomIfNone,
+  replaceDocumentChatRoom,
   replaceExpiredQuestRoomClaim,
+  replaceQuestChatRoom,
 } from './link-quest-room';
+import { isUniqueViolation } from '../../common/server/unique-violation';
 import {
   QUEST_ROOM_CLAIM_PREFIX,
   isExpiredQuestRoomClaim,
@@ -134,6 +137,10 @@ function isProposalDocumentLinkPatch(
 
 const QUEST_ROOM_HANDOFF_UNCONFIRMED = 'quest-room-handoff-unconfirmed';
 
+/** Partial unique index: one proposed quest per source draft per space. */
+const SOURCE_DRAFT_PROPOSED_UNIQUE =
+  'space_quests_source_draft_proposed_unique';
+
 function roomHandoffConfirmed(
   result: { linked: boolean; roomId: string | null },
   written: string,
@@ -172,6 +179,56 @@ async function confirmDocumentRoomHandoff(
   if (!roomHandoffConfirmed(result, roomId)) {
     throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
   }
+}
+
+/** Place the draft discussion on the quest and proposal, replacing leftovers. */
+async function adoptDraftDiscussionRoom(
+  {
+    questId,
+    spaceId,
+    documentId,
+    draftRoom,
+    questRoom,
+    documentRoom,
+  }: {
+    questId: number;
+    spaceId: number;
+    documentId?: number | null;
+    draftRoom: string;
+    questRoom: string | null;
+    documentRoom: string | null;
+  },
+  { db }: DbConfig,
+): Promise<void> {
+  if (questRoom !== draftRoom) {
+    if (questRoom) {
+      const replaced = await replaceQuestChatRoom(
+        { questId, spaceId, roomId: draftRoom },
+        { db },
+      );
+      if (storedQuestChatRoomId(replaced.roomId) !== draftRoom) {
+        throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+      }
+    } else {
+      await confirmQuestRoomHandoff(
+        { questId, spaceId, roomId: draftRoom },
+        { db },
+      );
+    }
+  }
+  if (documentId == null) return;
+  if (documentRoom === draftRoom) return;
+  if (documentRoom) {
+    const replaced = await replaceDocumentChatRoom(
+      { documentId, roomId: draftRoom },
+      { db },
+    );
+    if (storedQuestChatRoomId(replaced.roomId) !== draftRoom) {
+      throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+    }
+    return;
+  }
+  await confirmDocumentRoomHandoff({ documentId, roomId: draftRoom }, { db });
 }
 
 async function lockStoredChatRoomId(
@@ -297,33 +354,39 @@ async function consumeSourceDraftIfUnchanged(
         { db: txDb, forUpdate: true },
       );
       if (!visible) return false;
-      if (visible.updatedAt !== sourceDraftUpdatedAt) return false;
       const draftRoom = storedQuestChatRoomId(visible.chatRoomId);
-      if (!questRoom && !documentRoom && draftRoom) {
-        await confirmQuestRoomHandoff(
-          { questId, spaceId, roomId: draftRoom },
+      // The draft thread must win over an overlay-created leftover even when
+      // a later autosave moved `updatedAt` and consume itself cannot run.
+      if (draftRoom) {
+        await adoptDraftDiscussionRoom(
+          {
+            questId,
+            spaceId,
+            documentId,
+            draftRoom,
+            questRoom,
+            documentRoom,
+          },
           { db: txDb },
         );
-        if (documentId != null) {
-          await confirmDocumentRoomHandoff(
-            { documentId, roomId: draftRoom },
-            { db: txDb },
-          );
-        }
       }
-      const questAfter = await lockStoredChatRoomId(
-        { table: spaceQuests, id: questId },
-        { db: txDb },
-      );
-      const documentAfter =
-        documentId != null
-          ? await lockStoredChatRoomId(
-              { table: documents, id: documentId },
-              { db: txDb },
-            )
-          : questAfter;
-      if (questAfter || documentAfter) {
-        if (questAfter !== documentAfter) {
+      if (visible.updatedAt !== sourceDraftUpdatedAt) return false;
+      if (draftRoom) {
+        const questAfter = await lockStoredChatRoomId(
+          { table: spaceQuests, id: questId },
+          { db: txDb },
+        );
+        const documentAfter =
+          documentId != null
+            ? await lockStoredChatRoomId(
+                { table: documents, id: documentId },
+                { db: txDb },
+              )
+            : questAfter;
+        if (questAfter !== draftRoom) {
+          throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+        }
+        if (documentId != null && documentAfter !== draftRoom) {
           throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
         }
       }
@@ -359,18 +422,9 @@ async function syncProposalRoomsAndConsumeDraft(
   },
   { db }: DbConfig,
 ): Promise<boolean> {
-  if (documentId != null) {
-    const roomsOk = await syncQuestAndDocumentRooms(
-      {
-        spaceId: current.spaceId,
-        questId: current.id,
-        documentId,
-      },
-      { db },
-    );
-    if (!roomsOk) return false;
-  }
-  return consumeSourceDraftIfUnchanged(
+  // Adopt the draft room first so an overlay leftover cannot be copied onto
+  // an empty quest and hide the thread the publisher already used.
+  const draftConsumed = await consumeSourceDraftIfUnchanged(
     {
       spaceId: current.spaceId,
       spaceSlug,
@@ -383,6 +437,17 @@ async function syncProposalRoomsAndConsumeDraft(
     },
     { db },
   );
+  if (documentId != null) {
+    await syncQuestAndDocumentRooms(
+      {
+        spaceId: current.spaceId,
+        questId: current.id,
+        documentId,
+      },
+      { db },
+    );
+  }
+  return draftConsumed;
 }
 
 async function resolveUniqueQuestSlug(
@@ -735,11 +800,12 @@ export async function createSpaceQuest(
   let createdSlug: string | null = null;
   let createdId: number | null = null;
   let reusedExisting = false;
+  let inheritedRoomId: string | null = null;
   let writeError: SpaceQuestWriteError | null = null;
   let writeConflictDraft: QuestDraftRecord | null = null;
+  let uniqueRace = false;
   await db
     .transaction(async (tx) => {
-      let inheritedRoomId: string | null = null;
       let sourceDraftId: number | null = null;
       let sourceDraftUpdatedAt: Date | null = null;
       if (input.draftId) {
@@ -762,10 +828,13 @@ export async function createSpaceQuest(
         inheritedRoomId = storedQuestChatRoomId(draft.chatRoomId);
         sourceDraftId = draft.id;
         sourceDraftUpdatedAt = new Date(draft.updatedAt);
+        // Resume any unpublished quest from this draft, even if an autosave
+        // moved `updatedAt` after the first POST 201.
         const existingForDraft = await tx
           .select({
             id: spaceQuests.id,
             slug: spaceQuests.slug,
+            chatRoomId: spaceQuests.chatRoomId,
             sourceDraftUpdatedAt: spaceQuests.sourceDraftUpdatedAt,
           })
           .from(spaceQuests)
@@ -776,13 +845,40 @@ export async function createSpaceQuest(
               eq(spaceQuests.status, 'proposed'),
             ),
           );
-        const existing = existingForDraft.find(
-          (row) => row.sourceDraftUpdatedAt?.toISOString() === draft.updatedAt,
-        );
+        const existing =
+          existingForDraft.find(
+            (row) =>
+              row.sourceDraftUpdatedAt?.toISOString() === draft.updatedAt,
+          ) ?? existingForDraft[0];
         if (existing) {
           createdSlug = existing.slug;
           createdId = existing.id;
           reusedExisting = true;
+          if (
+            sourceDraftUpdatedAt &&
+            existing.sourceDraftUpdatedAt?.toISOString() !== draft.updatedAt
+          ) {
+            await tx
+              .update(spaceQuests)
+              .set({ sourceDraftUpdatedAt })
+              .where(eq(spaceQuests.id, existing.id));
+          }
+          if (
+            inheritedRoomId &&
+            storedQuestChatRoomId(existing.chatRoomId) !== inheritedRoomId
+          ) {
+            const txDb = tx as DbConfig['db'];
+            await adoptDraftDiscussionRoom(
+              {
+                questId: existing.id,
+                spaceId: space.id,
+                draftRoom: inheritedRoomId,
+                questRoom: storedQuestChatRoomId(existing.chatRoomId),
+                documentRoom: null,
+              },
+              { db: txDb },
+            );
+          }
           return;
         }
       }
@@ -904,22 +1000,64 @@ export async function createSpaceQuest(
       });
     })
     .catch((error: unknown) => {
-      if (!writeError && !writeConflictDraft) throw error;
+      if (writeError || writeConflictDraft) return;
+      if (isUniqueViolation(error, SOURCE_DRAFT_PROPOSED_UNIQUE)) {
+        uniqueRace = true;
+        return;
+      }
+      throw error;
     });
   if (writeConflictDraft) {
     return { ok: false, error: 'conflict', draft: writeConflictDraft };
   }
   if (writeError) return { ok: false, error: writeError };
+  if (uniqueRace && input.draftId) {
+    const raced = await db
+      .select({
+        id: spaceQuests.id,
+        slug: spaceQuests.slug,
+      })
+      .from(spaceQuests)
+      .where(
+        and(
+          eq(spaceQuests.spaceId, space.id),
+          eq(spaceQuests.sourceDraftId, input.draftId),
+          eq(spaceQuests.status, 'proposed'),
+        ),
+      )
+      .limit(1);
+    if (raced[0]) {
+      createdSlug = raced[0].slug;
+      createdId = raced[0].id;
+      reusedExisting = true;
+    }
+  }
   if (!createdSlug || createdId == null) {
     return { ok: false, error: 'invalid_input' };
   }
 
-  const quest = await getSpaceQuestBySlug(
+  let quest = await getSpaceQuestBySlug(
     { spaceSlug, questSlug: createdSlug },
     { db },
   );
   if (!quest) return { ok: false, error: 'not_found' };
   if (reusedExisting) {
+    if (
+      inheritedRoomId &&
+      storedQuestChatRoomId(quest.chatRoomId) !== inheritedRoomId
+    ) {
+      await adoptDraftDiscussionRoom(
+        {
+          questId: quest.id,
+          spaceId: space.id,
+          draftRoom: inheritedRoomId,
+          questRoom: storedQuestChatRoomId(quest.chatRoomId),
+          documentRoom: null,
+        },
+        { db },
+      );
+      quest = { ...quest, chatRoomId: inheritedRoomId };
+    }
     if (!submittedPublicationTermsMatch(quest, submittedTerms)) {
       return { ok: false, error: 'terms_mismatch' };
     }

@@ -16,6 +16,8 @@ vi.mock('../link-quest-room', () => ({
   linkQuestRoomIfNone: vi.fn(),
   replaceExpiredQuestRoomClaim: vi.fn(),
   replaceExpiredQuestDraftRoomClaim: vi.fn(),
+  replaceQuestChatRoom: vi.fn(),
+  replaceDocumentChatRoom: vi.fn(),
 }));
 vi.mock('../../../space/server/queries', () => ({
   findSpaceBySlug: vi.fn(async () => ({ id: 3, slug: 'sandbox' })),
