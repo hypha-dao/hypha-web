@@ -9,6 +9,7 @@ import {
 
 import type { DatabaseInstance } from '../../common/server/types';
 import { isExpiredQuestRoomClaim } from '../quest-room-id';
+import { isEmptyLeftoverDiscussionRoom } from './empty-leftover-discussion-room';
 
 async function linkIfNone<T extends { chatRoomId: string | null }>({
   update,
@@ -106,8 +107,8 @@ export async function linkQuestDraftRoomIfNone(
 }
 
 /**
- * Write this discussion room onto a quest, replacing a leftover id. Used when
- * a draft room must win over an overlay-created proposal room.
+ * Write this discussion room onto a quest, replacing an empty leftover id.
+ * A stored room with messages is left untouched.
  */
 export async function replaceQuestChatRoom(
   {
@@ -119,17 +120,31 @@ export async function replaceQuestChatRoom(
 ): Promise<{ roomId: string | null }> {
   const room = roomId.trim();
   if (!room) throw new Error('A room id is required to link a quest room');
+  const quest = and(
+    eq(spaceQuests.id, questId),
+    eq(spaceQuests.spaceId, spaceId),
+  );
+  const [current] = await db
+    .select({ chatRoomId: spaceQuests.chatRoomId })
+    .from(spaceQuests)
+    .where(quest)
+    .limit(1);
+  const currentId = current?.chatRoomId?.trim() || null;
+  if (currentId === room) return { roomId: room };
+  if (currentId && !(await isEmptyLeftoverDiscussionRoom(currentId))) {
+    return { roomId: currentId };
+  }
   const [updated] = await db
     .update(spaceQuests)
     .set({ chatRoomId: room })
-    .where(and(eq(spaceQuests.id, questId), eq(spaceQuests.spaceId, spaceId)))
+    .where(quest)
     .returning();
   return { roomId: updated?.chatRoomId?.trim() || null };
 }
 
 /**
- * Write this discussion room onto a document, replacing a leftover id. Used
- * when a draft/quest room must win over an overlay-created proposal room.
+ * Write this discussion room onto a document, replacing an empty leftover id.
+ * A stored room with messages is left untouched.
  */
 export async function replaceDocumentChatRoom(
   { documentId, roomId }: { documentId: number; roomId: string },
@@ -137,10 +152,21 @@ export async function replaceDocumentChatRoom(
 ): Promise<{ roomId: string | null }> {
   const room = roomId.trim();
   if (!room) throw new Error('A room id is required to link a document room');
+  const document = eq(documents.id, documentId);
+  const [current] = await db
+    .select({ chatRoomId: documents.chatRoomId })
+    .from(documents)
+    .where(document)
+    .limit(1);
+  const currentId = current?.chatRoomId?.trim() || null;
+  if (currentId === room) return { roomId: room };
+  if (currentId && !(await isEmptyLeftoverDiscussionRoom(currentId))) {
+    return { roomId: currentId };
+  }
   const [updated] = await db
     .update(documents)
     .set({ chatRoomId: room })
-    .where(eq(documents.id, documentId))
+    .where(document)
     .returning();
   return { roomId: updated?.chatRoomId?.trim() || null };
 }

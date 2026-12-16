@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isEmbeddedQuestPending,
   matchQuestForProposal,
   questProposalDiscussionRoom,
 } from '../proposal-quest-data';
@@ -138,5 +139,27 @@ describe('matchQuestForProposal', () => {
         'garden',
       )?.slug,
     ).toBe('garden');
+  });
+});
+
+describe('isEmbeddedQuestPending', () => {
+  it('waits until the overview has settled once when the slug has not matched', () => {
+    expect(
+      isEmbeddedQuestPending({
+        questSlug: 'garden',
+        matched: false,
+        overviewSettledOnce: false,
+      }),
+    ).toBe(true);
+  });
+
+  it('does not wait again after the overview has settled once', () => {
+    expect(
+      isEmbeddedQuestPending({
+        questSlug: 'garden',
+        matched: false,
+        overviewSettledOnce: true,
+      }),
+    ).toBe(false);
   });
 });

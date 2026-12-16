@@ -9,9 +9,22 @@ import { Button } from '@hypha-platform/ui';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useSpaceQuests } from '../hooks/use-space-quests';
 import { QuestSectionMarkdown } from './quest-section-markdown';
+
+/** Wait for the first settled overview only — later SWR polls must not flicker. */
+export function isEmbeddedQuestPending({
+  questSlug,
+  matched,
+  overviewSettledOnce,
+}: {
+  questSlug?: string | null;
+  matched: boolean;
+  overviewSettledOnce: boolean;
+}): boolean {
+  return Boolean(questSlug && !matched && !overviewSettledOnce);
+}
 
 export function matchQuestForProposal(
   quests: readonly Pick<
@@ -100,14 +113,20 @@ export function useQuestProposalDiscussionRoom({
         : null,
     [documentId, enabled, overview?.quests, parsed?.questSlug],
   );
+  const overviewSettledOnceRef = useRef(false);
+  const listSettling = isLoading || authLoading || (!overview && !error);
+  if ((overview || error) && !listSettling && !isValidating) {
+    overviewSettledOnceRef.current = true;
+  }
   if (!enabled) {
     const chatRoomId = documentChatRoomId?.trim() || null;
     return { chatRoomId, chatRoomResolved: documentResolved };
   }
-  const listSettling = isLoading || authLoading || (!overview && !error);
-  const embeddedQuestPending = Boolean(
-    parsed?.questSlug && !quest && (listSettling || isValidating),
-  );
+  const embeddedQuestPending = isEmbeddedQuestPending({
+    questSlug: parsed?.questSlug,
+    matched: Boolean(quest),
+    overviewSettledOnce: overviewSettledOnceRef.current,
+  });
   return questProposalDiscussionRoom({
     documentChatRoomId,
     documentResolved,

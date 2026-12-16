@@ -90,6 +90,7 @@ import {
   replaceExpiredQuestRoomClaim,
   replaceQuestChatRoom,
 } from './link-quest-room';
+import { isEmptyLeftoverDiscussionRoom } from './empty-leftover-discussion-room';
 import { isUniqueViolation } from '../../common/server/unique-violation';
 import {
   QUEST_ROOM_CLAIM_PREFIX,
@@ -181,7 +182,21 @@ async function confirmDocumentRoomHandoff(
   }
 }
 
-/** Place the draft discussion on the quest and proposal, replacing leftovers. */
+async function replaceStoredRoomIfEmptyLeftover(
+  storedRoom: string,
+  replace: () => Promise<{ roomId: string | null }>,
+  draftRoom: string,
+): Promise<void> {
+  if (!(await isEmptyLeftoverDiscussionRoom(storedRoom))) {
+    throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+  }
+  const replaced = await replace();
+  if (storedQuestChatRoomId(replaced.roomId) !== draftRoom) {
+    throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+  }
+}
+
+/** Place the draft discussion on the quest and proposal, replacing empty leftovers only. */
 async function adoptDraftDiscussionRoom(
   {
     questId,
@@ -202,13 +217,12 @@ async function adoptDraftDiscussionRoom(
 ): Promise<void> {
   if (questRoom !== draftRoom) {
     if (questRoom) {
-      const replaced = await replaceQuestChatRoom(
-        { questId, spaceId, roomId: draftRoom },
-        { db },
+      await replaceStoredRoomIfEmptyLeftover(
+        questRoom,
+        () =>
+          replaceQuestChatRoom({ questId, spaceId, roomId: draftRoom }, { db }),
+        draftRoom,
       );
-      if (storedQuestChatRoomId(replaced.roomId) !== draftRoom) {
-        throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
-      }
     } else {
       await confirmQuestRoomHandoff(
         { questId, spaceId, roomId: draftRoom },
@@ -219,13 +233,11 @@ async function adoptDraftDiscussionRoom(
   if (documentId == null) return;
   if (documentRoom === draftRoom) return;
   if (documentRoom) {
-    const replaced = await replaceDocumentChatRoom(
-      { documentId, roomId: draftRoom },
-      { db },
+    await replaceStoredRoomIfEmptyLeftover(
+      documentRoom,
+      () => replaceDocumentChatRoom({ documentId, roomId: draftRoom }, { db }),
+      draftRoom,
     );
-    if (storedQuestChatRoomId(replaced.roomId) !== draftRoom) {
-      throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
-    }
     return;
   }
   await confirmDocumentRoomHandoff({ documentId, roomId: draftRoom }, { db });
@@ -355,9 +367,10 @@ async function consumeSourceDraftIfUnchanged(
       );
       if (!visible) return false;
       const draftRoom = storedQuestChatRoomId(visible.chatRoomId);
-      // The draft thread must win over an overlay-created leftover even when
-      // a later autosave moved `updatedAt` and consume itself cannot run.
       if (draftRoom) {
+        // Empty overlay leftovers may be replaced even when a later autosave
+        // moved `updatedAt` and consume itself cannot run. A non-empty stored
+        // room is never replaced.
         await adoptDraftDiscussionRoom(
           {
             questId,
@@ -369,6 +382,12 @@ async function consumeSourceDraftIfUnchanged(
           },
           { db: txDb },
         );
+      } else if (documentId != null) {
+        const synced = await syncQuestAndDocumentRooms(
+          { spaceId, questId, documentId },
+          { db: txDb },
+        );
+        if (!synced) return false;
       }
       if (visible.updatedAt !== sourceDraftUpdatedAt) return false;
       if (draftRoom) {
@@ -422,8 +441,6 @@ async function syncProposalRoomsAndConsumeDraft(
   },
   { db }: DbConfig,
 ): Promise<boolean> {
-  // Adopt the draft room first so an overlay leftover cannot be copied onto
-  // an empty quest and hide the thread the publisher already used.
   const draftConsumed = await consumeSourceDraftIfUnchanged(
     {
       spaceId: current.spaceId,
@@ -438,7 +455,7 @@ async function syncProposalRoomsAndConsumeDraft(
     { db },
   );
   if (documentId != null) {
-    await syncQuestAndDocumentRooms(
+    const synced = await syncQuestAndDocumentRooms(
       {
         spaceId: current.spaceId,
         questId: current.id,
@@ -446,6 +463,7 @@ async function syncProposalRoomsAndConsumeDraft(
       },
       { db },
     );
+    if (!synced && !draftConsumed) return false;
   }
   return draftConsumed;
 }
@@ -829,13 +847,17 @@ export async function createSpaceQuest(
         sourceDraftId = draft.id;
         sourceDraftUpdatedAt = new Date(draft.updatedAt);
         // Resume any unpublished quest from this draft, even if an autosave
-        // moved `updatedAt` after the first POST 201.
+        // moved `updatedAt` after the first POST 201. Do not rewrite
+        // `sourceDraftUpdatedAt` — consume must still match the published
+        // revision.
         const existingForDraft = await tx
           .select({
             id: spaceQuests.id,
             slug: spaceQuests.slug,
             chatRoomId: spaceQuests.chatRoomId,
             sourceDraftUpdatedAt: spaceQuests.sourceDraftUpdatedAt,
+            creatorPersonId: spaceQuests.creatorPersonId,
+            leadPersonId: spaceQuests.leadPersonId,
           })
           .from(spaceQuests)
           .where(
@@ -851,18 +873,26 @@ export async function createSpaceQuest(
               row.sourceDraftUpdatedAt?.toISOString() === draft.updatedAt,
           ) ?? existingForDraft[0];
         if (existing) {
+          const memberRows = await tx
+            .select({
+              personId: spaceQuestMembers.personId,
+              roleLabel: spaceQuestMembers.roleLabel,
+            })
+            .from(spaceQuestMembers)
+            .where(eq(spaceQuestMembers.questId, existing.id));
+          if (
+            !actorMayResumeProposedQuest(actor, {
+              creatorPersonId: existing.creatorPersonId,
+              leadPersonId: existing.leadPersonId,
+              members: memberRows,
+            })
+          ) {
+            writeError = 'forbidden';
+            throw new Error('quest-create-aborted');
+          }
           createdSlug = existing.slug;
           createdId = existing.id;
           reusedExisting = true;
-          if (
-            sourceDraftUpdatedAt &&
-            existing.sourceDraftUpdatedAt?.toISOString() !== draft.updatedAt
-          ) {
-            await tx
-              .update(spaceQuests)
-              .set({ sourceDraftUpdatedAt })
-              .where(eq(spaceQuests.id, existing.id));
-          }
           if (
             inheritedRoomId &&
             storedQuestChatRoomId(existing.chatRoomId) !== inheritedRoomId
@@ -1016,6 +1046,8 @@ export async function createSpaceQuest(
       .select({
         id: spaceQuests.id,
         slug: spaceQuests.slug,
+        creatorPersonId: spaceQuests.creatorPersonId,
+        leadPersonId: spaceQuests.leadPersonId,
       })
       .from(spaceQuests)
       .where(
@@ -1042,6 +1074,9 @@ export async function createSpaceQuest(
   );
   if (!quest) return { ok: false, error: 'not_found' };
   if (reusedExisting) {
+    if (!actorMayResumeProposedQuest(actor, quest)) {
+      return { ok: false, error: 'forbidden' };
+    }
     if (
       inheritedRoomId &&
       storedQuestChatRoomId(quest.chatRoomId) !== inheritedRoomId
@@ -1201,6 +1236,25 @@ async function assertPersonIdsAreSpaceMembers({
   return offRosterQuestPersonIds(personIds, rosterIds, preserved).length > 0
     ? 'invalid_input'
     : null;
+}
+
+function actorMayResumeProposedQuest(
+  actor: { id?: number | null } | null | undefined,
+  quest: {
+    creatorPersonId: number | null;
+    leadPersonId: number | null;
+    members?: Array<{
+      personId: number | null;
+      roleLabel?: string | null;
+      isLead?: boolean;
+    }>;
+  },
+): boolean {
+  return documentCreatorIsQuestCreatorOrLead(actor?.id ?? null, {
+    creatorPersonId: quest.creatorPersonId,
+    leadPersonId: quest.leadPersonId,
+    members: quest.members ?? [],
+  });
 }
 
 function documentCreatorIsQuestCreatorOrLead(
