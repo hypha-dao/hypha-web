@@ -6621,6 +6621,55 @@
       "detailsFor": "Détails : {subject}",
       "detailsWarned": "Détails et avertissement : {subject}",
       "writeShort": "Écriture"
+    },
+    "operation": {
+      "title": "Créer un Space",
+      "asks": "{app} demande à créer ce Space pour toi sur {channel}.",
+      "sandbox": "Space de test",
+      "onChain": "Connecté en tant que {person}. En approuvant, le Space est créé sur Base depuis ton portefeuille ; Hypha paie les frais de réseau. C'est irréversible.",
+      "approve": "Approuver et signer",
+      "cancel": "Annuler",
+      "lostTrack": "Ton portefeuille l'a envoyé, mais cette page en a perdu la trace. Ne réessaie pas : l'app affichera le Space une fois confirmé.",
+      "otherPerson": "Tu es connecté en tant que {name}, mais cette demande concerne un autre compte. Connecte-toi avec le compte qui a fait la demande, puis rouvre le lien.",
+      "signInTitle": "Connecte-toi pour approuver",
+      "signInIntro": "Connecte-toi avec ton compte Hypha pour examiner ce que l'app demande.",
+      "field": {
+        "title": "Nom",
+        "description": "Description",
+        "slug": "Nom du lien",
+        "join": "Comment on rejoint",
+        "access": "Qui voit son activité",
+        "discoverability": "Qui peut le trouver"
+      },
+      "join": {
+        "open": "Tout le monde peut rejoindre",
+        "token": "Détenteurs de jetons",
+        "invite": "Sur invitation",
+        "other": "Autre"
+      },
+      "level": {
+        "public": "Public",
+        "network": "Membres du réseau Hypha",
+        "organisation": "Membres de l'organisation",
+        "space": "Membres du Space uniquement"
+      },
+      "state": {
+        "signing": "Demande de signature à ton portefeuille...",
+        "waiting": "Envoyé. En attente de la confirmation du réseau...",
+        "done": "Terminé. Ton Space est créé ; tu peux revenir à l'app.",
+        "cancelled": "Annulé. Rien n'a été créé.",
+        "unknown": "Nous ne savons pas si ton portefeuille l'a envoyé. Vérifie l'activité de ton portefeuille avant de réessayer.",
+        "failed": "Cela n'a pas pu être terminé."
+      },
+      "refused": {
+        "notPending": "Cette demande ne peut plus être approuvée. Reviens à l'app et recommence.",
+        "appNotAllowed": "Cette app ne peut plus demander cela. Rien n'a été créé.",
+        "noWallet": "Ton compte n'a pas encore de portefeuille capable de signer ceci. Ouvre Hypha une fois pour le configurer, puis réessaie.",
+        "signerMismatch": "Ton portefeuille est connecté à un autre compte. Déconnecte-le, puis réessaie.",
+        "signedOut": "Ta session a expiré. Reconnecte-toi, puis réessaie.",
+        "unavailable": "Impossible de vérifier pour le moment. Réessaie dans un instant.",
+        "failed": "Une erreur s'est produite. Réessaie dans un instant."
+      }
     }
   },
   "ConnectAgent": {

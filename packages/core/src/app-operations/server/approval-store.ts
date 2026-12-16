@@ -1,0 +1,313 @@
+import { and, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
+import { appOperations, spaces } from '@hypha-platform/storage-postgres';
+import type { AppOperationResult } from '@hypha-platform/storage-postgres';
+import type { DbConfig } from '../../common/server/types';
+import { isUniqueViolation } from '../../common/server/unique-violation';
+import { createSpace } from '../../space/server/mutations';
+import type { CreateSpaceInput } from '../../space/types';
+import type { StoredOperation } from './store';
+
+/**
+ * The approval page's writes to an operation (#3010). Each one is a single conditional update, so
+ * a step taken twice, or out of order, changes nothing and the caller re-reads the row:
+ *
+ * pending ──approve──▶ signing ──user operation hash──▶ submitted ──confirm──▶ confirmed
+ *    │                    │                                  └──refused on chain──▶ failed
+ *    └──cancel──▶ rejected └──wallet error──▶ (signing, window closed: reads `unknown`)
+ */
+
+const columns = {
+  id: appOperations.id,
+  clientId: appOperations.clientId,
+  personId: appOperations.personId,
+  type: appOperations.type,
+  input: appOperations.input,
+  status: appOperations.status,
+  expiresAt: appOperations.expiresAt,
+  approvedAt: appOperations.approvedAt,
+  userOpHash: appOperations.userOpHash,
+  txHash: appOperations.txHash,
+  result: appOperations.result,
+  errorCode: appOperations.errorCode,
+  createdAt: appOperations.createdAt,
+  requestHash: appOperations.requestHash,
+};
+
+/** The operation by id alone, for the approval page (it checks the person itself). */
+export async function selectOperationById(
+  id: string,
+  { db }: DbConfig,
+): Promise<StoredOperation | null> {
+  const [row] = await db
+    .select(columns)
+    .from(appOperations)
+    .where(eq(appOperations.id, id))
+    .limit(1);
+  return (row as StoredOperation | undefined) ?? null;
+}
+
+/**
+ * Approve: the single-use claim. A pending operation of this person, within its expiry, becomes
+ * `signing`, with the approval time and the window for the wallet's hash. Null when it was not
+ * pending (claimed already, cancelled, expired).
+ */
+export async function claimForSigning(
+  where: { id: string; personId: number },
+  { now, signingUntil }: { now: Date; signingUntil: Date },
+  { db }: DbConfig,
+): Promise<boolean> {
+  const rows = await db
+    .update(appOperations)
+    .set({
+      status: 'signing',
+      approvedAt: now,
+      expiresAt: signingUntil,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(appOperations.id, where.id),
+        eq(appOperations.personId, where.personId),
+        eq(appOperations.status, 'pending'),
+        gt(appOperations.expiresAt, now),
+      ),
+    )
+    .returning();
+  return rows.length === 1;
+}
+
+/** Cancel on the page: only while pending and within its expiry. */
+export async function rejectOperation(
+  where: { id: string; personId: number },
+  { now }: { now: Date },
+  { db }: DbConfig,
+): Promise<boolean> {
+  const rows = await db
+    .update(appOperations)
+    .set({ status: 'rejected', updatedAt: now })
+    .where(
+      and(
+        eq(appOperations.id, where.id),
+        eq(appOperations.personId, where.personId),
+        eq(appOperations.status, 'pending'),
+        gt(appOperations.expiresAt, now),
+      ),
+    )
+    .returning();
+  return rows.length === 1;
+}
+
+export type HashRecord = 'recorded' | 'not_signing' | 'hash_in_use';
+
+/**
+ * The wallet returned its user operation hash: saved at once, before anything waits for the
+ * receipt, and the operation becomes `submitted`. Accepted after the signing window too: a late
+ * hash is still the truth. A hash another operation already holds is refused.
+ */
+export async function recordUserOpHash(
+  where: { id: string; personId: number },
+  { hash, now }: { hash: `0x${string}`; now: Date },
+  { db }: DbConfig,
+): Promise<HashRecord> {
+  const lowered = hash.toLowerCase();
+  const [other] = await db
+    .select({ id: appOperations.id })
+    .from(appOperations)
+    .where(
+      and(
+        ne(appOperations.id, where.id),
+        or(
+          eq(appOperations.userOpHash, lowered),
+          eq(appOperations.txHash, lowered),
+        ),
+      ),
+    )
+    .limit(1);
+  if (other) return 'hash_in_use';
+  try {
+    const rows = await db
+      .update(appOperations)
+      .set({ status: 'submitted', userOpHash: lowered, updatedAt: now })
+      .where(
+        and(
+          eq(appOperations.id, where.id),
+          eq(appOperations.personId, where.personId),
+          eq(appOperations.status, 'signing'),
+          isNull(appOperations.userOpHash),
+          isNull(appOperations.txHash),
+        ),
+      )
+      .returning();
+    return rows.length === 1 ? 'recorded' : 'not_signing';
+  } catch (error) {
+    if (isUniqueViolation(error)) return 'hash_in_use';
+    throw error;
+  }
+}
+
+/**
+ * The wallet failed before it returned a hash. Whether it sent anything is not known, so the
+ * operation is not ended: its window closes now and it reads `unknown` (no retry, nothing looks
+ * for it). The code is kept for whoever checks it by hand.
+ */
+export async function recordWalletError(
+  where: { id: string; personId: number },
+  { now }: { now: Date },
+  { db }: DbConfig,
+): Promise<boolean> {
+  const rows = await db
+    .update(appOperations)
+    .set({ expiresAt: now, errorCode: 'wallet_error', updatedAt: now })
+    .where(
+      and(
+        eq(appOperations.id, where.id),
+        eq(appOperations.personId, where.personId),
+        eq(appOperations.status, 'signing'),
+        isNull(appOperations.userOpHash),
+        isNull(appOperations.txHash),
+      ),
+    )
+    .returning();
+  return rows.length === 1;
+}
+
+export type FailureCode =
+  | 'chain_failed'
+  | 'verification_failed'
+  | 'slug_taken'
+  | 'space_exists';
+
+/** A submitted operation the chain checks refused (or whose Space cannot be saved): `failed`. */
+export async function failOperation(
+  id: string,
+  {
+    code,
+    txHash,
+    web3SpaceId,
+    now,
+  }: {
+    code: FailureCode;
+    txHash: `0x${string}` | null;
+    web3SpaceId?: number;
+    now: Date;
+  },
+  { db }: DbConfig,
+): Promise<boolean> {
+  const set = {
+    status: 'failed' as const,
+    errorCode: code,
+    updatedAt: now,
+    // The on-chain id is kept for whoever finishes it by hand.
+    ...(web3SpaceId !== undefined
+      ? {
+          result: {
+            spaceId: null,
+            spaceSlug: null,
+            web3SpaceId,
+          } satisfies AppOperationResult,
+        }
+      : {}),
+  };
+  const write = (withTx: boolean) =>
+    db
+      .update(appOperations)
+      .set(withTx && txHash ? { ...set, txHash: txHash.toLowerCase() } : set)
+      .where(
+        and(eq(appOperations.id, id), eq(appOperations.status, 'submitted')),
+      )
+      .returning();
+  try {
+    return (await write(true)).length === 1;
+  } catch (error) {
+    // The transaction hash is another operation's: fail without it.
+    if (isUniqueViolation(error)) return (await write(false)).length === 1;
+    throw error;
+  }
+}
+
+export type ConfirmWrite =
+  | { kind: 'confirmed'; result: AppOperationResult }
+  | { kind: 'not_submitted' }
+  | { kind: 'slug_taken' }
+  | { kind: 'space_exists' }
+  | { kind: 'tx_in_use' };
+
+/**
+ * The verified Space, written: in one transaction of the channel's database, with the operation
+ * row locked, the Space row is inserted and the operation becomes `confirmed`. Nothing is written
+ * when the operation is no longer submitted, the slug or the on-chain id is taken in the channel,
+ * or the transaction hash is another operation's; a failed write leaves it submitted, to be
+ * confirmed again.
+ */
+export async function confirmSpaceCreate(
+  op: { id: string },
+  space: {
+    title: string;
+    description: string;
+    slug: string;
+    sandbox: boolean;
+    web3SpaceId: number;
+    executor: `0x${string}`;
+    txHash: `0x${string}`;
+  },
+  { now }: { now: Date },
+  { db }: DbConfig,
+): Promise<ConfirmWrite> {
+  return db.transaction(async (tx) => {
+    const locked = await tx.execute(
+      sql`select status from app_operations where id = ${op.id} for update`,
+    );
+    const status = ((locked as { rows?: Array<{ status?: string }> }).rows ??
+      [])[0]?.status;
+    if (status !== 'submitted') return { kind: 'not_submitted' };
+
+    const txHash = space.txHash.toLowerCase();
+    const [usedTx] = await tx
+      .select({ id: appOperations.id })
+      .from(appOperations)
+      .where(and(ne(appOperations.id, op.id), eq(appOperations.txHash, txHash)))
+      .limit(1);
+    if (usedTx) return { kind: 'tx_in_use' };
+
+    const [existing] = await tx
+      .select({ id: spaces.id })
+      .from(spaces)
+      .where(
+        or(
+          eq(spaces.web3SpaceId, space.web3SpaceId),
+          sql`lower(${spaces.address}) = ${space.executor.toLowerCase()}`,
+        ),
+      )
+      .limit(1);
+    if (existing) return { kind: 'space_exists' };
+    const [slugRow] = await tx
+      .select({ id: spaces.id })
+      .from(spaces)
+      .where(eq(spaces.slug, space.slug))
+      .limit(1);
+    if (slugRow) return { kind: 'slug_taken' };
+
+    // The on-chain id and address go in with the input, as the Hypha app's create path does.
+    const row: CreateSpaceInput & { web3SpaceId: number; address: string } = {
+      title: space.title,
+      description: space.description,
+      slug: space.slug,
+      flags: space.sandbox ? ['sandbox'] : [],
+      web3SpaceId: space.web3SpaceId,
+      address: space.executor,
+    };
+    const created = await createSpace(row, {
+      db: tx as unknown as DbConfig['db'],
+    });
+    const result: AppOperationResult = {
+      spaceId: created.id,
+      spaceSlug: created.slug,
+      web3SpaceId: space.web3SpaceId,
+    };
+    await tx
+      .update(appOperations)
+      .set({ status: 'confirmed', txHash, result, updatedAt: now })
+      .where(eq(appOperations.id, op.id));
+    return { kind: 'confirmed', result };
+  });
+}

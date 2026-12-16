@@ -47,3 +47,5 @@ export {
 export * from './get-me';
 export * from './prepare-operation';
 export * from './get-operation';
+export * from './confirm-operation';
+export * from './operation-approval';

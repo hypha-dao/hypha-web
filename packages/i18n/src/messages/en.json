@@ -6646,6 +6646,55 @@
       "detailsFor": "Details: {subject}",
       "detailsWarned": "Details and warning: {subject}",
       "writeShort": "Write"
+    },
+    "operation": {
+      "title": "Create a Space",
+      "asks": "{app} asks to create this Space for you on {channel}.",
+      "sandbox": "Test Space",
+      "onChain": "Signed in as {person}. Approving creates the Space on Base from your wallet; Hypha pays the network fee. It can't be undone.",
+      "approve": "Approve and sign",
+      "cancel": "Cancel",
+      "lostTrack": "Your wallet sent it, but this page lost track of it. Don't try again: the app will show the Space once it is confirmed.",
+      "otherPerson": "You're signed in as {name}, but this request is for another account. Sign in with the account that asked, then open the link again.",
+      "signInTitle": "Sign in to approve",
+      "signInIntro": "Sign in with your Hypha account to review what the app asks for.",
+      "field": {
+        "title": "Name",
+        "description": "Description",
+        "slug": "Link name",
+        "join": "How people join",
+        "access": "Who can see its activity",
+        "discoverability": "Who can find it"
+      },
+      "join": {
+        "open": "Anyone can join",
+        "token": "Token holders",
+        "invite": "By invitation",
+        "other": "Other"
+      },
+      "level": {
+        "public": "Public",
+        "network": "Hypha Network members",
+        "organisation": "Organisation members",
+        "space": "Space members only"
+      },
+      "state": {
+        "signing": "Asking your wallet to sign...",
+        "waiting": "Sent. Waiting for the network to confirm it...",
+        "done": "Done. Your Space is created; you can go back to the app.",
+        "cancelled": "Cancelled. Nothing was created.",
+        "unknown": "We can't tell whether your wallet sent this. Check your wallet activity before trying again.",
+        "failed": "This could not be completed."
+      },
+      "refused": {
+        "notPending": "This request can no longer be approved. Go back to the app and start again.",
+        "appNotAllowed": "This app can no longer ask for this. Nothing was created.",
+        "noWallet": "Your account has no wallet that can sign this yet. Open Hypha once to set it up, then try again.",
+        "signerMismatch": "Your wallet is signed in to another account. Sign out of it, then try again.",
+        "signedOut": "Your session ended. Sign in again, then try again.",
+        "unavailable": "This can't be checked right now. Try again in a moment.",
+        "failed": "Something went wrong. Try again in a moment."
+      }
     }
   },
   "ConnectAgent": {

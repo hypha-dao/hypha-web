@@ -1,6 +1,17 @@
 import { z } from 'zod';
 import slugify from 'slugify';
+import { encodeFunctionData } from 'viem';
 import { spaceSlugSchema } from '../space/validation';
+import {
+  daoSpaceFactoryImplementationAbi,
+  daoSpaceFactoryImplementationAddress,
+} from '../generated';
+import type { ChainCall } from './signing';
+
+/** Spaces are created by the factory on Base mainnet (the only chain it is deployed on). */
+export const SPACE_FACTORY_CHAIN_ID = 8453;
+export const SPACE_FACTORY_ADDRESS =
+  daoSpaceFactoryImplementationAddress[SPACE_FACTORY_CHAIN_ID];
 
 /**
  * The input of a `space.create` operation (#3010, #2784): the first slice is a top-level Space
@@ -123,5 +134,33 @@ export function spaceCreateChainSettings(input: SpaceCreateStoredInput) {
     joinMethod: input.joinMethod,
     access: input.access,
     discoverability: input.discoverability,
+  };
+}
+
+/**
+ * The call the person signs: the factory's `createSpace` with the stored settings, the same call
+ * the Hypha app's create form sends. Built on the server from the stored input only.
+ */
+export function spaceCreateCall(input: SpaceCreateStoredInput): ChainCall {
+  const settings = spaceCreateChainSettings(input);
+  return {
+    chainId: SPACE_FACTORY_CHAIN_ID,
+    to: SPACE_FACTORY_ADDRESS,
+    data: encodeFunctionData({
+      abi: daoSpaceFactoryImplementationAbi,
+      functionName: 'createSpace',
+      args: [
+        {
+          unity: BigInt(settings.unity),
+          quorum: BigInt(settings.quorum),
+          votingPowerSource: BigInt(settings.votingPowerSource),
+          exitMethod: BigInt(settings.exitMethod),
+          joinMethod: BigInt(settings.joinMethod),
+          access: BigInt(settings.access),
+          discoverability: BigInt(settings.discoverability),
+        },
+      ],
+    }),
+    value: '0',
   };
 }

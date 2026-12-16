@@ -3,6 +3,8 @@ import {
   OPERATION_PREPARE_LIMITS,
   asWriteRateLimiter,
   bindCallerToChannel,
+  createApprovalDeps,
+  createConfirmDeps,
   createMemoryWriteRateLimiter,
   resolveCaller,
   resolveChannelAccess,
@@ -72,3 +74,19 @@ export const { route: apiV2Route } = createApiV2({
 export const operationPrepareLimiter = asWriteRateLimiter(
   createMemoryWriteRateLimiter(OPERATION_PREPARE_LIMITS),
 );
+
+/**
+ * Whether the integration API v2 exists on this deployment (an `/api/v2` resource is configured on
+ * the authorization server). The approval page of operations answers 404 while it does not.
+ */
+export function isApiV2Configured(): boolean {
+  return getApiV2Config().active !== null;
+}
+
+/** Finishing a submitted operation from the chain (#3010): Privy for the wallet, Base for the chain. */
+export const operationConfirmDeps = createConfirmDeps();
+
+/** The approval page's dependencies, on the same source environment as the API's requests. */
+export const operationApprovalDeps = createApprovalDeps({
+  environment: SOURCE_ENVIRONMENT,
+});

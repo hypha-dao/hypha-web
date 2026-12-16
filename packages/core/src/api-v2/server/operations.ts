@@ -5,6 +5,11 @@ import {
   type PrepareOperationDeps,
 } from '../../features/prepare-operation';
 import { getOperation } from '../../features/get-operation';
+import {
+  confirmOnRead,
+  type ConfirmDeps,
+} from '../../features/confirm-operation';
+import type { StoredOperation } from '../../app-operations/server/store';
 import { viewOperation, type OperationView } from '../../app-operations/status';
 import type { Failure } from '../../access/failure';
 import { toV2Failure, type V2Caller, type V2Failure } from '../failure';
@@ -79,16 +84,32 @@ export async function buildOperationV2(
   query: { operationId: string },
   caller: V2Caller,
   channel: V2OperationChannel,
-  deps: { approvalBase: string; now?: () => Date },
+  deps: {
+    approvalBase: string;
+    now?: () => Date;
+    /** Finishes a submitted operation from the chain before it is shown (#3010). */
+    confirm?: ConfirmDeps;
+  },
 ): Promise<{ ok: true; body: OperationV2 } | V2OperationFailure> {
   const r = await getOperation(
     { id: query.operationId },
     { actor: caller, channelId: channel.id },
   );
   if (!r.ok) return operationFailure(r);
+  const row =
+    deps.confirm &&
+    r.data.status === 'submitted' &&
+    caller.kind === 'user' &&
+    caller.person.sub
+      ? await confirmOnRead(
+          r.data as StoredOperation,
+          { channelId: channel.id, sub: caller.person.sub },
+          deps.confirm,
+        )
+      : r.data;
   return {
     ok: true,
-    body: viewOperation(r.data, {
+    body: viewOperation(row, {
       now: deps.now?.() ?? new Date(),
       approvalBase: deps.approvalBase,
       channelSlug: channel.slug,

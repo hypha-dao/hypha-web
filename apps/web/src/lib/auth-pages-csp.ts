@@ -52,7 +52,38 @@ function buildEnv(): Record<string, string | undefined> {
   return {
     NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_IMAGE_HOSTS: process.env.NEXT_PUBLIC_IMAGE_HOSTS,
+    NEXT_PUBLIC_RPC_URL: process.env.NEXT_PUBLIC_RPC_URL,
+    NEXT_PUBLIC_CONNECT_SOURCES: process.env.NEXT_PUBLIC_CONNECT_SOURCES,
   };
+}
+
+/**
+ * The approval page signs with the person's smart wallet (#3010): it talks to the chain's RPC and
+ * to the wallet's bundler and paymaster, the same servers the Hypha app allows for its own sends
+ * (`NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_CONNECT_SOURCES`). Only `https:` and `wss:` origins are
+ * kept, whole entries only: anything else would widen or break the policy.
+ */
+function signingConnectSources(env: Record<string, string | undefined>) {
+  const entries = [
+    env.NEXT_PUBLIC_RPC_URL ?? '',
+    ...(env.NEXT_PUBLIC_CONNECT_SOURCES ?? '').split(','),
+  ];
+  const out = new Set<string>();
+  for (const raw of entries) {
+    const entry = raw.trim();
+    if (!/^(https|wss):\/\/[^\s;,'"]+$/.test(entry)) continue;
+    // A source with a wildcard host is kept as written (`https://*.example.org`).
+    if (entry.includes('*')) {
+      if (/^(https|wss):\/\/\*\.[a-z0-9.-]+$/i.test(entry)) out.add(entry);
+      continue;
+    }
+    try {
+      out.add(new URL(entry).origin);
+    } catch {
+      /* not a URL: skipped */
+    }
+  }
+  return [...out];
 }
 
 /** Trimmed on purpose: a comma left in a host would split the header into two policies. */
@@ -67,6 +98,8 @@ function imageHostSources(raw: string | undefined): string[] {
 export type AuthPagesCspOptions = {
   /** A fresh value per response; only scripts carrying it run inline. */
   nonce: string;
+  /** The approval page of an operation: it also reaches the wallet's servers to sign. */
+  signing?: boolean;
   env?: Record<string, string | undefined>;
 };
 
@@ -77,13 +110,15 @@ export type AuthPagesCspOptions = {
  * - scripts: our own host and the nonce, no inline handlers, no `eval` (the dev server needs `eval`);
  * - styles: inline allowed, the sign-in window and WalletConnect insert styles at run time;
  * - images: space logos (UploadThing, the configured image hosts) and the sign-in window's images;
- * - connections and frames: the sign-in provider and the wallets it offers;
+ * - connections and frames: the sign-in provider and the wallets it offers; on the approval page
+ *   also the chain's RPC and the smart wallet's bundler and paymaster;
  * - `form-action 'none'`: the pages post with `fetch` and navigate with `location.assign`, which
  *   this does not limit. A real form post (a redirect back to the app after it) would be blocked;
  * - never framed, no plugins, no `<base>`, no media.
  */
 export function authPagesCsp({
   nonce,
+  signing = false,
   env = buildEnv(),
 }: AuthPagesCspOptions): string {
   const dev = env.NODE_ENV === 'development';
@@ -116,6 +151,7 @@ export function authPagesCsp({
       "'self'",
       ...SIGN_IN_PROVIDER_ORIGINS,
       ...SIGN_IN_CONNECT_SOURCES,
+      ...(signing ? signingConnectSources(env) : []),
     ],
     ['frame-src', ...SIGN_IN_FRAME_SOURCES],
     // As Privy documents them.

@@ -6629,6 +6629,55 @@
       "detailsFor": "Detaljer: {subject}",
       "detailsWarned": "Detaljer og advarsel: {subject}",
       "writeShort": "Skriving"
+    },
+    "operation": {
+      "title": "Opprett en Space",
+      "asks": "{app} ber om å opprette denne Spacen for deg på {channel}.",
+      "sandbox": "Test-Space",
+      "onChain": "Logget inn som {person}. Når du godkjenner, opprettes Spacen på Base fra lommeboken din; Hypha betaler nettverksgebyret. Det kan ikke angres.",
+      "approve": "Godkjenn og signer",
+      "cancel": "Avbryt",
+      "lostTrack": "Lommeboken din sendte den, men denne siden mistet oversikten. Ikke prøv igjen: appen viser Spacen når den er bekreftet.",
+      "otherPerson": "Du er logget inn som {name}, men denne forespørselen gjelder en annen konto. Logg inn med kontoen som ba om det, og åpne lenken igjen.",
+      "signInTitle": "Logg inn for å godkjenne",
+      "signInIntro": "Logg inn med Hypha-kontoen din for å se hva appen ber om.",
+      "field": {
+        "title": "Navn",
+        "description": "Beskrivelse",
+        "slug": "Lenkenavn",
+        "join": "Hvordan folk blir med",
+        "access": "Hvem som ser aktiviteten",
+        "discoverability": "Hvem som kan finne den"
+      },
+      "join": {
+        "open": "Alle kan bli med",
+        "token": "Tokeninnehavere",
+        "invite": "Etter invitasjon",
+        "other": "Annet"
+      },
+      "level": {
+        "public": "Offentlig",
+        "network": "Medlemmer av Hypha-nettverket",
+        "organisation": "Medlemmer av organisasjonen",
+        "space": "Bare Space-medlemmer"
+      },
+      "state": {
+        "signing": "Ber lommeboken din om å signere...",
+        "waiting": "Sendt. Venter på bekreftelse fra nettverket...",
+        "done": "Ferdig. Spacen din er opprettet; du kan gå tilbake til appen.",
+        "cancelled": "Avbrutt. Ingenting ble opprettet.",
+        "unknown": "Vi kan ikke si om lommeboken din sendte dette. Sjekk aktiviteten i lommeboken før du prøver igjen.",
+        "failed": "Dette kunne ikke fullføres."
+      },
+      "refused": {
+        "notPending": "Denne forespørselen kan ikke lenger godkjennes. Gå tilbake til appen og start på nytt.",
+        "appNotAllowed": "Denne appen kan ikke lenger be om dette. Ingenting ble opprettet.",
+        "noWallet": "Kontoen din har ennå ingen lommebok som kan signere dette. Åpne Hypha én gang for å sette den opp, og prøv igjen.",
+        "signerMismatch": "Lommeboken din er logget inn på en annen konto. Logg ut av den og prøv igjen.",
+        "signedOut": "Økten din er avsluttet. Logg inn igjen og prøv på nytt.",
+        "unavailable": "Dette kan ikke sjekkes akkurat nå. Prøv igjen om et øyeblikk.",
+        "failed": "Noe gikk galt. Prøv igjen om et øyeblikk."
+      }
     }
   },
   "ConnectAgent": {

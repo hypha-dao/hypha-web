@@ -1,0 +1,382 @@
+'use client';
+
+import * as React from 'react';
+import { useTranslations } from 'next-intl';
+import { TriangleAlert } from 'lucide-react';
+import { Badge, Button } from '@hypha-platform/ui';
+import { useAuthentication } from '@hypha-platform/authentication';
+import type {
+  ChainCall,
+  OperationSigner,
+  SignerHandle,
+  SignerKind,
+} from '@hypha-platform/core/client';
+import { AuthCard, AuthFrame, AuthTitle } from '../../_lib/frame';
+import { ClientMark } from '../../_lib/client-identity';
+import { usePrivySmartWalletSigner } from './privy-signer';
+
+/** What the server's view gives the page (`ApprovalView`), as plain JSON. */
+export type ApproveView = {
+  operationId: string;
+  channelSlug: string;
+  appName: string;
+  appOrigins: string[];
+  status: string;
+  input: {
+    title: string;
+    description: string;
+    slug: string;
+    sandbox: boolean;
+    joinMethod: number;
+    access: number;
+    discoverability: number;
+  };
+  expiresAt: string | null;
+  appAllowed: boolean;
+  signer: SignerKind | null;
+  walletUnavailable: boolean;
+  result: { spaceSlug: string; web3SpaceId: number } | null;
+  error: { code: string; message: string } | null;
+};
+
+type Phase =
+  | 'review'
+  | 'approving'
+  | 'signing'
+  | 'waiting'
+  | 'done'
+  | 'cancelled'
+  | 'unknown'
+  | 'failed'
+  | 'refused';
+
+/** The message an app's window receives: a hint to read the operation, never the result itself. */
+export const OPERATION_MESSAGE_TYPE = 'hypha:operation';
+export const OPERATION_MESSAGE_VERSION = 1;
+
+/** Posts the operation's id and status to the app that opened the page, on its registered origins only. */
+function tellApp(view: ApproveView, status: string) {
+  const target = window.opener as Window | null;
+  if (!target) return;
+  for (const origin of view.appOrigins) {
+    try {
+      target.postMessage(
+        {
+          type: OPERATION_MESSAGE_TYPE,
+          version: OPERATION_MESSAGE_VERSION,
+          operationId: view.operationId,
+          status,
+        },
+        origin,
+      );
+    } catch {
+      /* a malformed origin: skipped */
+    }
+  }
+}
+
+/** The page's signer for the kind the server chose. One kind today. */
+function useSigner(kind: SignerKind | null): OperationSigner | null {
+  const privy = usePrivySmartWalletSigner();
+  return kind === 'privy-smart-wallet' ? privy : null;
+}
+
+const JOIN_KEYS = ['open', 'token', 'invite', 'other'] as const;
+const LEVEL_KEYS = ['public', 'network', 'organisation', 'space'] as const;
+
+export function ApproveClient({
+  view: initial,
+  personName,
+}: {
+  view: ApproveView;
+  personName: string;
+}) {
+  const t = useTranslations('AuthServer.operation');
+  const { isAuthenticated, isLoading, openLoginModal, getAccessToken } =
+    useAuthentication();
+  const [view, setView] = React.useState(initial);
+  const [phase, setPhase] = React.useState<Phase>(() => phaseOf(initial));
+  const [notice, setNotice] = React.useState<string | null>(null);
+  const signer = useSigner(view.signer);
+  const busy = React.useRef(false);
+
+  const step = React.useCallback(
+    async (body: Record<string, unknown>) => {
+      const res = await fetch(
+        `/auth/approve/${encodeURIComponent(
+          view.channelSlug,
+        )}/${encodeURIComponent(view.operationId)}/steps`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            accept: 'application/json',
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(body),
+        },
+      );
+      const parsed = (await res.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
+      return { ok: res.ok, status: res.status, body: parsed };
+    },
+    [view.channelSlug, view.operationId],
+  );
+
+  // A page opened again on a finished operation tells the app once.
+  React.useEffect(() => {
+    if (
+      ['confirmed', 'rejected', 'failed', 'expired', 'unknown'].includes(
+        initial.status,
+      )
+    )
+      tellApp(initial, initial.status);
+  }, [initial]);
+
+  /** Saves the hash, retrying a lost request: it must reach the server before anything waits. */
+  const saveHash = async (handle: SignerHandle) => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const r = await step({
+          step: 'user_operation',
+          userOpHash: handle.hash,
+        });
+        if (r.ok) return true;
+        if (r.status < 500) return false;
+      } catch {
+        /* network: try again */
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, 1_000 * (attempt + 1)),
+      );
+    }
+    return false;
+  };
+
+  const approve = async () => {
+    if (busy.current || !signer) return;
+    if (!isAuthenticated) {
+      openLoginModal();
+      return;
+    }
+    busy.current = true;
+    setNotice(null);
+    setPhase('approving');
+    try {
+      const proof = await getAccessToken();
+      if (!proof) throw new Error('no wallet session');
+      const r = await step({ step: 'approve', signerProof: proof });
+      if (!r.ok) {
+        const code = String(r.body.code ?? '');
+        setNotice(t(refusalKey(code)));
+        setPhase(code === 'not_pending' ? 'refused' : 'review');
+        return;
+      }
+      const call = r.body.call as ChainCall;
+      // From here the operation is `signing`: it is never retried, and a failure reads `unknown`.
+      setPhase('signing');
+      let handle: SignerHandle;
+      try {
+        handle = await signer.send(call);
+      } catch {
+        await step({ step: 'wallet_error' }).catch(() => undefined);
+        setPhase('unknown');
+        tellApp(view, 'unknown');
+        return;
+      }
+      setPhase('waiting');
+      await saveHash(handle);
+      tellApp(view, 'submitted');
+      const { txHash } = await signer.wait(handle);
+      const done = await step({ step: 'transaction', txHash });
+      const next = (done.body.view as ApproveView | undefined) ?? null;
+      if (next) {
+        setView(next);
+        setPhase(phaseOf(next));
+        tellApp(next, next.status);
+      }
+    } catch {
+      // Sent, but the page lost track of it: the server finishes it from the chain when the app
+      // or this page reads it again.
+      setNotice(t('lostTrack'));
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const cancel = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const r = await step({ step: 'cancel' });
+      if (r.ok) {
+        setPhase('cancelled');
+        tellApp(view, 'rejected');
+      } else setNotice(t(refusalKey(String(r.body.code ?? ''))));
+    } catch {
+      setNotice(t('refused.failed'));
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const { input } = view;
+  const rows: [string, string][] = [
+    [t('field.title'), input.title],
+    [t('field.description'), input.description],
+    [t('field.slug'), input.slug],
+    [t('field.join'), t(`join.${JOIN_KEYS[input.joinMethod] ?? 'other'}`)],
+    [t('field.access'), t(`level.${LEVEL_KEYS[input.access] ?? 'space'}`)],
+    [
+      t('field.discoverability'),
+      t(`level.${LEVEL_KEYS[input.discoverability] ?? 'space'}`),
+    ],
+  ];
+
+  return (
+    <AuthFrame>
+      <AuthCard>
+        <div className="flex items-center gap-3">
+          <ClientMark name={view.appName} />
+          <div className="flex flex-col gap-1">
+            <AuthTitle>{t('title')}</AuthTitle>
+            <p className="text-2 text-neutral-11">
+              {t('asks', { app: view.appName, channel: view.channelSlug })}
+            </p>
+          </div>
+        </div>
+        {input.sandbox ? <Badge variant="outline">{t('sandbox')}</Badge> : null}
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-2">
+          {rows.map(([label, value]) => (
+            <React.Fragment key={label}>
+              <dt className="text-neutral-11">{label}</dt>
+              <dd className="break-words text-foreground">{value}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+        <p className="text-2 text-neutral-11">
+          {t('onChain', { person: personName })}
+        </p>
+        {notice ? <Notice text={notice} /> : null}
+        <Footer
+          phase={phase}
+          view={view}
+          ready={!isLoading && Boolean(signer)}
+          onApprove={approve}
+          onCancel={cancel}
+        />
+      </AuthCard>
+    </AuthFrame>
+  );
+}
+
+function phaseOf(view: ApproveView): Phase {
+  switch (view.status) {
+    case 'pending':
+      return 'review';
+    case 'signing':
+    case 'submitted':
+      return 'waiting';
+    case 'confirmed':
+      return 'done';
+    case 'rejected':
+      return 'cancelled';
+    case 'unknown':
+      return 'unknown';
+    case 'failed':
+      return 'failed';
+    default:
+      return 'refused';
+  }
+}
+
+function refusalKey(code: string) {
+  switch (code) {
+    case 'not_pending':
+      return 'refused.notPending';
+    case 'app_not_allowed':
+      return 'refused.appNotAllowed';
+    case 'no_wallet':
+      return 'refused.noWallet';
+    case 'signer_mismatch':
+      return 'refused.signerMismatch';
+    case 'signer_invalid':
+    case 'signed_out':
+      return 'refused.signedOut';
+    case 'unavailable':
+      return 'refused.unavailable';
+    default:
+      return 'refused.failed';
+  }
+}
+
+function Notice({ text }: { text: string }) {
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-3 border border-warning-7 bg-warning-2 p-3 text-2 text-warning-11"
+    >
+      <TriangleAlert
+        className="mt-0.5 size-4 shrink-0"
+        strokeWidth={1.75}
+        aria-hidden
+      />
+      <p>{text}</p>
+    </div>
+  );
+}
+
+function Footer({
+  phase,
+  view,
+  ready,
+  onApprove,
+  onCancel,
+}: {
+  phase: Phase;
+  view: ApproveView;
+  ready: boolean;
+  onApprove: () => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslations('AuthServer.operation');
+  const line = (text: string) => (
+    <p role="status" className="text-3 text-foreground">
+      {text}
+    </p>
+  );
+  switch (phase) {
+    case 'review':
+      if (!view.appAllowed) return <Notice text={t('refused.appNotAllowed')} />;
+      if (view.walletUnavailable)
+        return <Notice text={t('refused.unavailable')} />;
+      if (!view.signer) return <Notice text={t('refused.noWallet')} />;
+      return (
+        <div className="flex flex-col gap-2">
+          <Button onClick={onApprove} disabled={!ready}>
+            {t('approve')}
+          </Button>
+          <Button variant="outline" onClick={onCancel}>
+            {t('cancel')}
+          </Button>
+        </div>
+      );
+    case 'approving':
+    case 'signing':
+      return line(t('state.signing'));
+    case 'waiting':
+      return line(t('state.waiting'));
+    case 'done':
+      return line(t('state.done'));
+    case 'cancelled':
+      return line(t('state.cancelled'));
+    case 'unknown':
+      return <Notice text={t('state.unknown')} />;
+    case 'failed':
+      return <Notice text={view.error?.message ?? t('state.failed')} />;
+    default:
+      return <Notice text={t('refused.notPending')} />;
+  }
+}

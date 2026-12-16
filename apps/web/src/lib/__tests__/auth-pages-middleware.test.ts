@@ -110,6 +110,21 @@ describe('authPagesResponse', () => {
     );
   });
 
+  it('gives the approval page of an operation the signing policy, and only it (#3010)', () => {
+    const approve = authPagesResponse(
+      request('/auth/approve/argonauts/op_01jfz5k2m3n4p5q6r7s8t9v0wx'),
+    );
+    const nonce = nonceOf(approve.headers.get('Content-Security-Policy'));
+    expect(approve.headers.get('Content-Security-Policy')).toBe(
+      authPagesCsp({ nonce: nonce!, signing: true }),
+    );
+    const login = authPagesResponse(request('/auth/login'));
+    const loginNonce = nonceOf(login.headers.get('Content-Security-Policy'));
+    expect(login.headers.get('Content-Security-Policy')).toBe(
+      authPagesCsp({ nonce: loginNonce!, signing: false }),
+    );
+  });
+
   it('sends the other headers', () => {
     const response = authPagesResponse(request('/auth/consent'));
     expect(response.headers.get('X-Frame-Options')).toBe('DENY');

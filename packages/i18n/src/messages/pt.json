@@ -6623,6 +6623,55 @@
       "detailsFor": "Detalhes: {subject}",
       "detailsWarned": "Detalhes e aviso: {subject}",
       "writeShort": "Escrita"
+    },
+    "operation": {
+      "title": "Criar um Space",
+      "asks": "{app} pede para criar este Space para você em {channel}.",
+      "sandbox": "Space de teste",
+      "onChain": "Conectado como {person}. Ao aprovar, o Space é criado na Base a partir da sua carteira; a Hypha paga a taxa de rede. Não pode ser desfeito.",
+      "approve": "Aprovar e assinar",
+      "cancel": "Cancelar",
+      "lostTrack": "Sua carteira enviou, mas esta página perdeu o acompanhamento. Não tente de novo: o app mostrará o Space quando for confirmado.",
+      "otherPerson": "Você está conectado como {name}, mas este pedido é para outra conta. Entre com a conta que fez o pedido e abra o link de novo.",
+      "signInTitle": "Entre para aprovar",
+      "signInIntro": "Entre com sua conta Hypha para revisar o que o app pede.",
+      "field": {
+        "title": "Nome",
+        "description": "Descrição",
+        "slug": "Nome do link",
+        "join": "Como as pessoas entram",
+        "access": "Quem vê a atividade",
+        "discoverability": "Quem pode encontrá-lo"
+      },
+      "join": {
+        "open": "Qualquer pessoa pode entrar",
+        "token": "Detentores de tokens",
+        "invite": "Por convite",
+        "other": "Outro"
+      },
+      "level": {
+        "public": "Público",
+        "network": "Membros da rede Hypha",
+        "organisation": "Membros da organização",
+        "space": "Somente membros do Space"
+      },
+      "state": {
+        "signing": "Pedindo à sua carteira para assinar...",
+        "waiting": "Enviado. Aguardando a confirmação da rede...",
+        "done": "Pronto. Seu Space foi criado; você pode voltar ao app.",
+        "cancelled": "Cancelado. Nada foi criado.",
+        "unknown": "Não sabemos se sua carteira enviou isto. Verifique a atividade da sua carteira antes de tentar de novo.",
+        "failed": "Não foi possível concluir."
+      },
+      "refused": {
+        "notPending": "Este pedido não pode mais ser aprovado. Volte ao app e comece de novo.",
+        "appNotAllowed": "Este app não pode mais pedir isto. Nada foi criado.",
+        "noWallet": "Sua conta ainda não tem uma carteira que possa assinar isto. Abra a Hypha uma vez para configurá-la e tente de novo.",
+        "signerMismatch": "Sua carteira está conectada a outra conta. Saia dela e tente de novo.",
+        "signedOut": "Sua sessão terminou. Entre de novo e tente outra vez.",
+        "unavailable": "Não é possível verificar agora. Tente de novo em instantes.",
+        "failed": "Algo deu errado. Tente de novo em instantes."
+      }
     }
   },
   "ConnectAgent": {

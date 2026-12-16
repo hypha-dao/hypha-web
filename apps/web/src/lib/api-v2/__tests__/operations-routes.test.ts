@@ -24,6 +24,7 @@ const state = vi.hoisted(() => ({
   resources: [] as string[],
 }));
 
+const CONFIRM_DEPS = vi.hoisted(() => ({ sentinel: 'confirm-deps' }));
 const builders = vi.hoisted(() => ({
   buildPrepareOperationV2: vi.fn(),
   buildOperationV2: vi.fn(),
@@ -96,6 +97,7 @@ vi.mock('../wiring', async () => {
   return {
     apiV2Route: createApiV2(deps as never).route,
     operationPrepareLimiter: { take: async () => ({ ok: true }) },
+    operationConfirmDeps: CONFIRM_DEPS,
   };
 });
 
@@ -240,7 +242,7 @@ describe('POST /operations', () => {
 });
 
 describe('GET /operations/{operationId}', () => {
-  it('passes the id, the person, the channel and the approval base', async () => {
+  it('passes the id, the person, the channel, the approval base and the confirm', async () => {
     const r = await status('op_x');
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ sentinel: 'op-body' });
@@ -248,7 +250,7 @@ describe('GET /operations/{operationId}', () => {
       { operationId: 'op_x' },
       CALLER,
       { id: CHANNEL_ID, slug: 'argonauts' },
-      { approvalBase: TEST_ISSUER },
+      { approvalBase: TEST_ISSUER, confirm: CONFIRM_DEPS },
     );
   });
 

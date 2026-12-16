@@ -31,10 +31,13 @@ export const APP_OPERATION_TYPES = ['space.create'] as const;
 
 export type AppOperationType = (typeof APP_OPERATION_TYPES)[number];
 
-/** What a confirmed `space.create` produced. */
+/**
+ * What a `space.create` produced: the Space row and its on-chain id once confirmed. A failed
+ * operation whose Space exists on chain but could not be saved keeps the on-chain id only.
+ */
 export type AppOperationResult = {
-  spaceId: number;
-  spaceSlug: string;
+  spaceId: number | null;
+  spaceSlug: string | null;
   web3SpaceId: number;
 };
 

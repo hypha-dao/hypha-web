@@ -123,8 +123,17 @@ export function LoginClient({
     await logout(false);
   };
 
-  const title = next ? t('apps.signInTitle') : t('login.title');
-  const intro = next ? t('apps.signInIntro') : t('login.intro');
+  const approving = next?.startsWith('/auth/approve/') ?? false;
+  const title = approving
+    ? t('operation.signInTitle')
+    : next
+    ? t('apps.signInTitle')
+    : t('login.title');
+  const intro = approving
+    ? t('operation.signInIntro')
+    : next
+    ? t('apps.signInIntro')
+    : t('login.intro');
   const notice = (text: string, help?: string) => (
     <div
       role="alert"
