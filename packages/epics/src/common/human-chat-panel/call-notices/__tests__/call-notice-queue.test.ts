@@ -509,8 +509,9 @@ describe('keepWhileWaiting', () => {
     let state = upsertCallNotice(EMPTY_CALL_NOTICE_QUEUE, recording, T0);
     state = upsertCallNotice(state, saved, T0);
     state = upsertCallNotice(state, info('swapped'), T0);
-    expect(nextCallNoticeDeadline(state)).not.toBe(
-      T0 + CALL_NOTICE_TRANSIENT_MS - 1,
+    state = settleCallNotices(state, T0 + CALL_NOTICE_TRANSIENT_MS);
+    expect(nextCallNoticeDeadline(state)).toBe(
+      T0 + CALL_NOTICE_RECORDING_CARD_MS,
     );
     const later = T0 + CALL_NOTICE_RECORDING_CARD_MS;
     state = settleCallNotices(state, later);

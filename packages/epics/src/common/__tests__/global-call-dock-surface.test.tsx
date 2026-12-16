@@ -264,6 +264,9 @@ function makeDock(patch: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  // The notice queue reads Date.now(); timers stay real for `waitFor`.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
   media = installFakeMediaEnvironment();
   viewport.mobile = false;
   viewport.coarse = false;
@@ -272,6 +275,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   media.restore();
+  vi.useRealTimers();
 });
 
 const surfaceMode = () =>
