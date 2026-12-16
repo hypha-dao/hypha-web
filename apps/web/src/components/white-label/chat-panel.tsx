@@ -12,6 +12,7 @@ import {
   type ChatPanelLocation,
   type ChatRoutes,
 } from '@hypha-platform/epics';
+import { useAuthentication } from '@hypha-platform/authentication';
 import { routing } from '@hypha-platform/i18n';
 import { HookRegistryProvider } from '@hypha-platform/core/hook-registry';
 import type { UseSendNotificationsReturn } from '@hypha-platform/core/client';
@@ -22,6 +23,47 @@ import { useWhiteLabel } from './white-label-provider';
 
 /** Docked width on a wide screen, as in the main app. */
 const PANEL_WIDTH = '320px';
+
+/**
+ * Publishes the width the docked panel takes as `--sidebar-right-width` on
+ * `<html>`, as the main app's panel layout does: overlays are portaled to
+ * `body` and center themselves in what the panel leaves. Zero while the panel
+ * is closed and on a phone (the sheet takes no room).
+ */
+function usePublishedPanelWidth(
+  pageRef: React.RefObject<HTMLDivElement | null>,
+) {
+  React.useLayoutEffect(() => {
+    const wrapper = pageRef.current?.parentElement;
+    if (!wrapper) return;
+    const root = document.documentElement;
+    const resize = new ResizeObserver(() => publish());
+    function publish() {
+      const gap = wrapper?.querySelector<HTMLElement>(
+        ':scope > [data-side="right"] [data-sidebar-gap]',
+      );
+      const width = gap ? Math.round(gap.getBoundingClientRect().width) : 0;
+      root.style.setProperty('--sidebar-right-width', `${width}px`);
+    }
+    const observeGap = () => {
+      resize.disconnect();
+      const gap = wrapper.querySelector(
+        ':scope > [data-side="right"] [data-sidebar-gap]',
+      );
+      if (gap) resize.observe(gap);
+      publish();
+    };
+    // The sidebar swaps between docked and sheet with the viewport.
+    const mutation = new MutationObserver(observeGap);
+    mutation.observe(wrapper, { childList: true });
+    observeGap();
+    return () => {
+      mutation.disconnect();
+      resize.disconnect();
+      root.style.removeProperty('--sidebar-right-width');
+    };
+  }, [pageRef]);
+}
 
 /**
  * What a host leaves out of the chat: what makes no sense inside one Space
@@ -120,7 +162,18 @@ export function WhiteLabelChatPanel({
 }) {
   const ctx = useWhiteLabel();
   const router = useRouter();
-  const { open, openHumanChatPanel, closeHumanChatPanel } = useHumanChatPanel();
+  const { open, openHumanChatPanel, closeHumanChatPanel, setPanelAvailable } =
+    useHumanChatPanel();
+  // What opens in the right panel on the main app (a Compass section, a quest
+  // draft's discussion) opens here too. Signed out, a section stays beside
+  // its cards.
+  const { isAuthenticated } = useAuthentication();
+  React.useEffect(() => {
+    setPanelAvailable(isAuthenticated);
+    return () => setPanelAvailable(false);
+  }, [isAuthenticated, setPanelAvailable]);
+  const pageRef = React.useRef<HTMLDivElement>(null);
+  usePublishedPanelWidth(pageRef);
   // The partner site's switch, set by the white-label layout: the panel and
   // the item discussions follow the same value.
   const agentReplies = useAgentRepliesEnabled();
@@ -188,7 +241,11 @@ export function WhiteLabelChatPanel({
       >
         {/* The page beside the panel takes the room the panel leaves (the
             wrapper is a row): without this it shrinks to its content. */}
-        <div data-wl-chat-page className="flex min-w-0 flex-1 flex-col">
+        <div
+          ref={pageRef}
+          data-wl-chat-page
+          className="flex min-w-0 flex-1 flex-col"
+        >
           {children}
         </div>
       </ChatSidePanel>

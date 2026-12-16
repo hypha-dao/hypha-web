@@ -1267,6 +1267,8 @@ function HumanRightPanelBody(props: HumanRightPanelBodyProps) {
       <SpaceContextSidePanel
         spaceSlug={section.spaceSlug}
         sectionKey={section.sectionKey}
+        readOnly={section.readOnly}
+        proposeHref={section.proposeHref}
         onClose={closeSpaceContextSection}
       />
     );
