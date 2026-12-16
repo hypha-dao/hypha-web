@@ -39,9 +39,16 @@ vi.mock('@hypha-platform/core/hook-registry', () => ({
 vi.mock('@hypha-platform/i18n', () => ({ routing: { locales: ['en'] } }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {} }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('@hypha-platform/notifications/client', () => ({
+  useSendNotifications: () => ({ notifyCallStarted: async () => {} }),
 }));
 vi.mock('@web/hooks/use-members', () => ({ useMembers: () => ({}) }));
-vi.mock('../white-label-provider', () => ({ useWhiteLabel: () => null }));
+vi.mock('../white-label-provider', () => ({
+  useWhiteLabel: () => null,
+  useWhiteLabelNavigate: () => () => {},
+}));
 
 import { WhiteLabelChatPanel } from '../chat-panel';
 
