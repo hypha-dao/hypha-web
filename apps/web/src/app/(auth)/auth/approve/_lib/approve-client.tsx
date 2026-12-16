@@ -180,7 +180,9 @@ export function ApproveClient({
       let handle: SignerHandle;
       try {
         handle = await signer.send(call);
-      } catch {
+      } catch (error) {
+        // Kept in the person's own console: what the wallet said, for support.
+        console.error('[approve] the wallet did not send', error);
         await step({ step: 'wallet_error' }).catch(() => undefined);
         setPhase('unknown');
         tellApp(view, 'unknown');
