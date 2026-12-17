@@ -166,6 +166,9 @@ function applyCallResumeSnapshot(
   }, CALL_RESUME_GIVE_UP_MS);
 }
 
+/** #2857: how long "Recording saved to <space>" stays up once the call has ended. */
+const SAVED_CAPTURE_HOLD_MS = 5_000;
+
 function useGlobalCallDockValue() {
   const { client } = useMatrix();
   const [boundRoomId, setBoundRoomId] = React.useState<string | null>(null);
@@ -240,9 +243,39 @@ function useGlobalCallDockValue() {
     abandonedResumeRoomRef.current = null;
   }, []);
 
+  /** #2857: what was just stored, for "Recording saved to <space>". */
+  const [savedCapture, setSavedCapture] = React.useState<{
+    spaceSlug: string;
+    roomId: string;
+    kind: 'recording' | 'transcript';
+    /** Stored after the call ended: shown on the closing call window, not as an in-call notice. */
+    afterCall: boolean;
+  } | null>(null);
+  /** Whether a call is up or coming up, for a save that lands after its own call has gone. */
+  const callUpRef = React.useRef(false);
+  const dismissSavedCapture = React.useCallback(
+    () => setSavedCapture(null),
+    [],
+  );
   const onCallArtifactsUploaded = React.useCallback(
-    ({ spaceSlug: slug }: { spaceSlug: string }) => {
+    ({
+      spaceSlug: slug,
+      roomId,
+      saved,
+    }: {
+      spaceSlug: string;
+      roomId: string;
+      saved: 'recording' | 'transcript' | null;
+    }) => {
       void revalidateSpaceMemoryOrg(slug);
+      if (saved) {
+        setSavedCapture({
+          spaceSlug: slug,
+          roomId,
+          kind: saved,
+          afterCall: !callUpRef.current,
+        });
+      }
     },
     [],
   );
@@ -349,6 +382,36 @@ function useGlobalCallDockValue() {
 
   React.useEffect(() => {
     inSessionRef.current = inSession;
+  }, [inSession]);
+
+  // Connecting counts: a previous call's upload landing now belongs in the new call's notices, not
+  // on a closing screen after it.
+  callUpRef.current =
+    call.callState === 'connected' ||
+    call.callState === 'connecting' ||
+    call.callState === 'awaiting_media' ||
+    call.callState === 'initializing';
+  // #2857: a save that finished after the call keeps the dock up for a moment, then lets go. One
+  // from during the call was its in-call notice; it goes with the call, it does not reopen the dock.
+  const savingCapture = call.recordingStatus === 'uploading';
+  React.useEffect(() => {
+    if (savedCapture && !savedCapture.afterCall && !inSession) {
+      setSavedCapture(null);
+    }
+  }, [inSession, savedCapture]);
+  React.useEffect(() => {
+    if (!savedCapture?.afterCall || inSession || savingCapture) return;
+    const timer = window.setTimeout(
+      () => setSavedCapture(null),
+      SAVED_CAPTURE_HOLD_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [inSession, savedCapture, savingCapture]);
+  // A new call does not inherit the previous call's confirmation.
+  const wasInSessionRef = React.useRef(inSession);
+  React.useEffect(() => {
+    if (inSession && !wasInSessionRef.current) setSavedCapture(null);
+    wasInSessionRef.current = inSession;
   }, [inSession]);
 
   /**
@@ -502,10 +565,14 @@ function useGlobalCallDockValue() {
   ]);
 
   React.useEffect(() => {
-    if (call.callState === 'idle' && call.recordingStatus !== 'uploading') {
+    if (
+      call.callState === 'idle' &&
+      call.recordingStatus !== 'uploading' &&
+      !savedCapture?.afterCall
+    ) {
       setDockMode('thumbnail');
     }
-  }, [call.callState, call.recordingStatus]);
+  }, [call.callState, call.recordingStatus, savedCapture]);
 
   React.useEffect(() => {
     if (inSession || pendingJoin) return;
@@ -1183,6 +1250,8 @@ function useGlobalCallDockValue() {
     dockMode,
     setDockMode,
     showFloatingDock,
+    savedCapture,
+    dismissSavedCapture,
     startAudioForRoom,
     startVideoForRoom,
     pendingRoomSwitchConfirm,

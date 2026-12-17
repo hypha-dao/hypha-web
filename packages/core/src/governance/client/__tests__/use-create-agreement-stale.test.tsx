@@ -17,8 +17,8 @@ const web3 = vi.hoisted(() => ({
   createAgreement: vi.fn(),
   resetCreateAgreementMutation: vi.fn(),
   createdAgreement: null as { proposalId?: number } | null,
-  errorCreateAgreement: null,
-  errorWaitAgreementFromTransaction: null,
+  errorCreateAgreement: null as Error | null,
+  errorWaitAgreementFromTransaction: null as Error | null,
 }));
 
 vi.mock('../hooks/useAgreementMutations.web2.rsc', () => ({
@@ -31,6 +31,8 @@ vi.mock('../hooks/useAgreementMutations.web3.rsc', () => ({
 
 vi.mock('../hooks/useAgreementFileUploads', () => ({
   useAgreementFileUploads: () => ({ upload: vi.fn() }),
+  agreementHasMediaToUpload: () => false,
+  agreementMediaUpdate: (files: unknown) => files ?? {},
 }));
 
 import { useCreateAgreementOrchestrator } from '../hooks/useCreateAgreementOrchestrator';
@@ -53,6 +55,8 @@ describe('create agreement after a replaced deploy', () => {
     web3.createAgreement.mockReset();
     web3.resetCreateAgreementMutation.mockReset();
     web3.createdAgreement = null;
+    web3.errorCreateAgreement = null;
+    web3.errorWaitAgreementFromTransaction = null;
   });
 
   it('does not insert or delete an agreement when the Web2 action is gone', async () => {
@@ -141,5 +145,75 @@ describe('create agreement after a replaced deploy', () => {
     expect(web2.deleteAgreementBySlug).toHaveBeenCalledWith({
       slug: 'quest-test-proposal',
     });
+  });
+
+  it('does not persist web3ProposalId until the on-chain id exists', async () => {
+    web2.createAgreement.mockResolvedValue({
+      id: 6120,
+      slug: 'ratify-compass-short-term-goals',
+    });
+    web2.createdAgreement = {
+      id: 6120,
+      slug: 'ratify-compass-short-term-goals',
+    };
+    web3.createAgreement.mockResolvedValue('0xabc');
+    web3.createdAgreement = null;
+    const { result, rerender } = renderHook(() =>
+      useCreateAgreementOrchestrator({
+        authToken: 'token',
+        config: {} as never,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.createAgreement(proposal);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(web2.updateAgreementBySlug).not.toHaveBeenCalled();
+
+    web3.createdAgreement = { proposalId: 6346 };
+    rerender();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(web2.updateAgreementBySlug).toHaveBeenCalledWith({
+      slug: 'ratify-compass-short-term-goals',
+      web3ProposalId: 6346,
+    });
+  });
+
+  it('surfaces a missing ProposalCreated wait error and does not persist web3ProposalId', async () => {
+    web2.createAgreement.mockResolvedValue({
+      id: 6120,
+      slug: 'ratify-compass-short-term-goals',
+    });
+    web2.createdAgreement = {
+      id: 6120,
+      slug: 'ratify-compass-short-term-goals',
+    };
+    web3.createAgreement.mockResolvedValue('0xabc');
+    web3.createdAgreement = null;
+    web3.errorWaitAgreementFromTransaction = new Error(
+      'Transaction did not emit ProposalCreated',
+    );
+    const { result } = renderHook(() =>
+      useCreateAgreementOrchestrator({
+        authToken: 'token',
+        config: {} as never,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.createAgreement(proposal);
+    });
+
+    expect(web2.updateAgreementBySlug).not.toHaveBeenCalled();
+    expect(result.current.isError).toBe(true);
+    expect(result.current.isPending).toBe(true);
   });
 });

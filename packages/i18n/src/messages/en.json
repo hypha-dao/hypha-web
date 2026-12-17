@@ -4406,6 +4406,12 @@
     "callNoticeRecordingLimitDetail": "Stop soon so the file is saved",
     "callNoticeRecordingSaving": "Saving the recording…",
     "callNoticeRecordingSaveFailed": "Couldn't save the recording",
+    "callAttentionChip": "{count, plural, one {# hand raised} other {# hands raised}}",
+    "callAttentionChipShowDetails": "Show raised hands",
+    "callNoticeRecordingSaved": "Recording saved to {space}",
+    "callNoticeTranscriptSaved": "Transcript saved to {space}",
+    "callNoticeRecordingSavedNoName": "Recording saved to the space's memory",
+    "callNoticeTranscriptSavedNoName": "Transcript saved to the space's memory",
     "callRecordingChipEndsIn": "Ends in {minutes} min",
     "callRecordingChipShowDetails": "Show details",
     "callSpeakerLabel": "Speaker",
@@ -6441,7 +6447,8 @@
       "hintFill": "Fills in live as you chat · click any section to edit",
       "hintEdit": "Click any section to edit",
       "notSetChat": "Not set yet — reply in chat or click to edit",
-      "notSetEdit": "Not set yet — click to edit"
+      "notSetEdit": "Not set yet — click to edit",
+      "stillLoading": "Your draft is still loading. Try again."
     },
     "updates": {
       "before": "Before",
@@ -6641,7 +6648,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read spaces",
-          "covers": "Space details, members, proposals, your votes, signals and discussions, quests.",
+          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass.",
           "help": "What it reads is sent to the provider of the AI app."
         },
         "agreementsVote": {
@@ -6661,6 +6668,18 @@
           "covers": "Create quest drafts, post quest updates.",
           "help": "Drafts are for you to review and submit. Updates go only on quests you lead or belong to, in your name. Updates cannot be edited or removed. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can write quest drafts and post quest updates in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+        },
+        "spacesCreate": {
+          "title": "Create Spaces",
+          "covers": "Prepare new Spaces for you to approve.",
+          "help": "Nothing is created until you approve each Space on Hypha and sign it with your wallet. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can ask you to create Spaces in your name. Allow it only if you trust this app and started this yourself."
+        },
+        "compassWrite": {
+          "title": "Write Compass",
+          "covers": "Add Compass sections, edit drafts, suggest removal, withdraw suggested sections (which permanently deletes them), comment in their discussions.",
+          "help": "Writes in your name, in the spaces below. It cannot submit a section for voting: you do that in Hypha with your wallet. Comments cannot be edited or removed. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can add Compass sections, edit drafts, withdraw suggested sections (which permanently deletes them) and comment in their discussions in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
           "title": "Stay connected",

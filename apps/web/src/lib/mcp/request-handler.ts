@@ -67,6 +67,8 @@ export type McpRequestDeps = {
   questTaskUrl(spaceSlug: string, questSlug: string, taskSlug: string): string;
   questDraftUrl(spaceSlug: string, draftId: number): string;
   personUrl(personSlug: string): string;
+  compassUrl(spaceSlug: string, sectionKey?: string): string;
+  compassProposeUrl(spaceSlug: string, sectionKeys?: readonly string[]): string;
   slot?: RateSlot;
   /** Test seam: the issuer's key set. */
   keys?: AuthorizeDeps['keys'];
@@ -392,6 +394,8 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
           questTaskUrl: deps.questTaskUrl,
           questDraftUrl: deps.questDraftUrl,
           personUrl: deps.personUrl,
+          compassUrl: deps.compassUrl,
+          compassProposeUrl: deps.compassProposeUrl,
           log: deps.log ?? consoleLogger,
           deadlineMs: deps.deadlineMs,
           clientId: authorized.clientId,

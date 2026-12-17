@@ -3775,6 +3775,12 @@
     "callNoticeRecordingLimitDetail": "Pare em breve para guardar o ficheiro",
     "callNoticeRecordingSaving": "A guardar a gravação…",
     "callNoticeRecordingSaveFailed": "Não foi possível guardar a gravação",
+    "callAttentionChip": "{count, plural, one {# mão levantada} other {# mãos levantadas}}",
+    "callAttentionChipShowDetails": "Ver mãos levantadas",
+    "callNoticeRecordingSaved": "Gravação salva em {space}",
+    "callNoticeTranscriptSaved": "Transcrição salva em {space}",
+    "callNoticeRecordingSavedNoName": "Gravação salva na memória do espaço",
+    "callNoticeTranscriptSavedNoName": "Transcrição salva na memória do espaço",
     "callRecordingChipEndsIn": "Termina em {minutes} min",
     "callRecordingChipShowDetails": "Ver detalhes",
     "callSpeakerLabel": "Alto-falante",
@@ -6421,7 +6427,8 @@
       "hintFill": "Preenche em tempo real enquanto você conversa · clique em qualquer seção para editar",
       "hintEdit": "Clique em qualquer seção para editar",
       "notSetChat": "Ainda não definido — responda no chat ou clique para editar",
-      "notSetEdit": "Ainda não definido — clique para editar"
+      "notSetEdit": "Ainda não definido — clique para editar",
+      "stillLoading": "O rascunho ainda está carregando. Tente de novo."
     },
     "updates": {
       "before": "Antes",
@@ -6621,7 +6628,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Ler espaços",
-          "covers": "Detalhes do espaço, membros, propostas, os seus votos, sinais e conversas, quests.",
+          "covers": "Detalhes do espaço, membros, propostas, os seus votos, sinais e conversas, quests, Compass.",
           "help": "O que lê é enviado ao fornecedor da app de IA."
         },
         "agreementsVote": {
@@ -6641,6 +6648,18 @@
           "covers": "Criar rascunhos de quests, publicar atualizações de quests.",
           "help": "Os rascunhos são para rever e enviar por si. As atualizações vão só para quests que lidera ou de que faz parte, em seu nome. As atualizações não podem ser editadas nem removidas. Só fica selecionado se o marcar.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode escrever rascunhos de quests e publicar atualizações de quests em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
+        },
+        "spacesCreate": {
+          "title": "Criar Spaces",
+          "covers": "Preparar novos Spaces para você aprovar.",
+          "help": "Nada é criado até você aprovar cada Space no Hypha e assiná-lo com sua carteira. Não selecionado a menos que você marque.",
+          "warning": "O Hypha não aprovou este app. Se você permitir, ele poderá pedir que você crie Spaces em seu nome. Permita apenas se confiar neste app e tiver iniciado isto você mesmo."
+        },
+        "compassWrite": {
+          "title": "Escrever Compass",
+          "covers": "Adicionar secções de Compass, editar rascunhos, sugerir a sua remoção, retirar secções sugeridas (o que as elimina de forma permanente), comentar nas conversas.",
+          "help": "Escreve em seu nome, nos espaços abaixo. Não pode submeter uma secção a votação: isso faz-se no Hypha com a sua wallet. Os comentários não podem ser editados nem removidos. Só fica selecionado se o marcar.",
+          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode adicionar secções de Compass, editar rascunhos, retirar secções sugeridas (o que as elimina de forma permanente) e comentar nas conversas em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "offlineAccess": {
           "title": "Manter a ligação",

@@ -54,8 +54,48 @@ const STEPS = new Set([
   'name',
 ]);
 
-export function questCreateSessionKey(spaceSlug: string): string {
+export function questCreateSessionKey(
+  spaceSlug: string,
+  draftId?: number | null,
+): string {
+  if (typeof draftId === 'number' && Number.isInteger(draftId) && draftId > 0) {
+    return `hypha-quest-create:${spaceSlug}:${draftId}`;
+  }
   return `hypha-quest-create:${spaceSlug}`;
+}
+
+export function emptyQuestCreateSession(): QuestCreateSession {
+  return {
+    draft: emptyDraft(),
+    messages: [],
+    step: 0,
+    pending: null,
+    checkpoint: null,
+    draftId: null,
+    updatedAt: null,
+    authorPersonId: null,
+  };
+}
+
+/** Local draft for this space, or for `draftId` only when the cache is that row. */
+export function readLocalQuestCreateSession(
+  storage: Pick<Storage, 'getItem'> | null | undefined,
+  spaceSlug: string,
+  draftId?: number | null,
+): QuestCreateSession | null {
+  if (typeof draftId === 'number' && draftId > 0) {
+    const scoped = readQuestCreateSession(
+      storage,
+      questCreateSessionKey(spaceSlug, draftId),
+    );
+    if (scoped) return scoped;
+    const shared = readQuestCreateSession(
+      storage,
+      questCreateSessionKey(spaceSlug),
+    );
+    return shared?.draftId === draftId ? shared : null;
+  }
+  return readQuestCreateSession(storage, questCreateSessionKey(spaceSlug));
 }
 
 function emptyDraft(): QuestDraftStateSnapshot {

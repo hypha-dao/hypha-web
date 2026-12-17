@@ -8,6 +8,9 @@ import {
   SIGNAL_CREATE_LIMITS,
   SIGNAL_UPDATE_LIMITS,
   SIGNAL_VOTE_LIMITS,
+  COMPASS_CREATE_LIMITS,
+  COMPASS_EDIT_LIMITS,
+  COMPASS_COMMENT_LIMITS,
   asWriteRateLimiter,
   createMemoryWriteRateLimiter,
   type RateDecision,
@@ -194,6 +197,63 @@ export function questUpdateWindows(
     {
       name: 'quests-update-hour',
       ruleId: env.WRITE_RATE_RULE_QUESTS_UPDATE_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of Compass creates. */
+export function compassCreateWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = COMPASS_CREATE_LIMITS;
+  return [
+    {
+      name: 'compass-create-minute',
+      ruleId: env.WRITE_RATE_RULE_COMPASS_CREATE_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'compass-create-hour',
+      ruleId: env.WRITE_RATE_RULE_COMPASS_CREATE_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of Compass edits and deletes. */
+export function compassEditWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = COMPASS_EDIT_LIMITS;
+  return [
+    {
+      name: 'compass-edit-minute',
+      ruleId: env.WRITE_RATE_RULE_COMPASS_EDIT_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'compass-edit-hour',
+      ruleId: env.WRITE_RATE_RULE_COMPASS_EDIT_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of Compass comments. */
+export function compassCommentWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = COMPASS_COMMENT_LIMITS;
+  return [
+    {
+      name: 'compass-comment-minute',
+      ruleId: env.WRITE_RATE_RULE_COMPASS_COMMENT_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'compass-comment-hour',
+      ruleId: env.WRITE_RATE_RULE_COMPASS_COMMENT_HOUR,
       window: hour!,
     },
   ];

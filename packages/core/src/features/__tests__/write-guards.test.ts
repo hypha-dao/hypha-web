@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  COMPASS_CREATE_LIMITS,
+  COMPASS_EDIT_LIMITS,
   SIGNAL_CREATE_LIMITS,
+  compassCreateRateKey,
+  compassEditRateKey,
   contentFingerprint,
   createMemoryWriteRateLimiter,
   normaliseForDuplicate,
@@ -62,6 +66,27 @@ describe('createMemoryWriteRateLimiter', () => {
     expect(limiter.take(signalCreateRateKey('c', 1)).ok).toBe(true);
     expect(limiter.take(signalCreateRateKey('c', 2)).ok).toBe(true);
     expect(limiter.take(signalCreateRateKey('c', 1)).ok).toBe(false);
+  });
+});
+
+describe('Compass rate keys', () => {
+  it('create and edit budgets are independent, per channel and person', () => {
+    const create = createMemoryWriteRateLimiter(
+      [{ limit: 1, windowMs: 60_000 }],
+      () => 1_000_000,
+    );
+    expect(create.take(compassCreateRateKey('c', 1)).ok).toBe(true);
+    expect(create.take(compassCreateRateKey('c', 1)).ok).toBe(false);
+    expect(create.take(compassCreateRateKey('c', 2)).ok).toBe(true);
+    expect(create.take(compassEditRateKey('c', 1)).ok).toBe(true);
+    expect(COMPASS_CREATE_LIMITS[0]).toEqual({
+      limit: 10,
+      windowMs: 60_000,
+    });
+    expect(COMPASS_EDIT_LIMITS[0]).toEqual({
+      limit: 30,
+      windowMs: 60_000,
+    });
   });
 });
 

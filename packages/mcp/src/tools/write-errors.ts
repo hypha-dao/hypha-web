@@ -178,3 +178,55 @@ export const discussionFailureText = (failure: Failure): string =>
   failure.code === 'archived'
     ? ERRORS.commentArchived
     : writeFailureText(failure, ERRORS.commentRateLimited);
+
+/**
+ * The text of a refusal of the Compass writes. Compass-specific codes first; discussion
+ * refusals use Compass wording so they name the section, not a signal.
+ */
+export function compassWriteFailureText(
+  failure: Failure,
+  kind: 'create' | 'update' | 'delete' | 'comment',
+): string {
+  switch (failure.code) {
+    case 'forbidden':
+      return failure.field === 'section'
+        ? ERRORS.compassNotAllowed
+        : ERRORS.compassWriteNotAllowed;
+    case 'conflict':
+      return failure.field === 'on_voting'
+        ? ERRORS.compassOnVoting
+        : failure.field === 'removed'
+        ? ERRORS.compassRemoved
+        : writeFailureText(failure);
+    case 'invalid_input':
+      return failure.field === 'title'
+        ? ERRORS.compassTitle
+        : failure.field === 'empty'
+        ? ERRORS.compassPatchEmpty
+        : writeFailureText(failure);
+    case 'discussion_unavailable': {
+      if (failure.field === 'not_linked') {
+        return failure.reason === 'environment_unknown' ||
+          failure.reason === 'token_unreadable' ||
+          failure.reason === 'identity_mismatch'
+          ? ERRORS.compassNotLinked.unmatched
+          : failure.reason === 'session_failed'
+          ? ERRORS.compassNotLinked.session_failed
+          : ERRORS.compassNotLinked.no_account;
+      }
+      const reason = failure.field as keyof typeof ERRORS.compassDiscussion;
+      return Object.hasOwn(ERRORS.compassDiscussion, reason)
+        ? ERRORS.compassDiscussion[reason]
+        : ERRORS.compassDiscussion.room;
+    }
+    default:
+      return writeFailureText(
+        failure,
+        kind === 'create'
+          ? ERRORS.compassCreateRateLimited
+          : kind === 'comment'
+          ? ERRORS.commentRateLimited
+          : ERRORS.compassEditRateLimited,
+      );
+  }
+}

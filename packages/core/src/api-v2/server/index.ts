@@ -7,3 +7,6 @@ export * from '../failure';
 export * from '../public-profile';
 export * from '../include';
 export * from '../response-headers';
+export * from './operations';
+export * from '../../app-operations/status';
+export * from '../../app-operations/space-create';

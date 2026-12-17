@@ -20,6 +20,9 @@ const asyncNoop = async (..._args: unknown[]) => undefined;
 const idleCallDock: CallDockSnapshot = {
   activeRoomId: null,
   showFloatingDock: false,
+  savedCapture: null,
+  raisedHands: [],
+  dismissSavedCapture: noop,
   boundRoomId: null,
   boundSpaceSlug: null,
   activeSpaceSlug: null,

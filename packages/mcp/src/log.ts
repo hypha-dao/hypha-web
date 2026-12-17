@@ -22,6 +22,7 @@ const WRITE_ALLOWED = [
   'questId',
   'taskId',
   'draftId',
+  'sectionId',
   'duplicate',
   'changed',
   'discussionStarted',
@@ -42,6 +43,7 @@ const DISCUSSION_REASONS: Record<DiscussionReason, true> = {
   identity_mismatch: true,
   room_not_bound: true,
   room_not_signal: true,
+  room_not_context: true,
   bot_not_in_room: true,
   removed: true,
   join_failed: true,
@@ -93,6 +95,8 @@ const AUDIT_FIELDS = new Set([
   'milestones',
   'members',
   'deliverables',
+  'markdown',
+  'pendingChange',
 ]);
 
 const MAX_STRING = 200;

@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import type { Room } from 'livekit-client';
 import { Track } from 'livekit-client';
 import type { ComponentProps, ReactNode } from 'react';
@@ -274,6 +280,9 @@ function makeDock(patch: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  // The notice queue reads Date.now(); timers stay real for `waitFor`.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
   nav.pathname = '/en/dho/example-space/coherence';
   nav.push = () => undefined;
   signalThread.value = null;
@@ -285,6 +294,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   media.restore();
+  vi.useRealTimers();
 });
 
 const surfaceMode = () =>
@@ -395,6 +405,24 @@ describe('dock overlay renders the call surface', () => {
     expect(dock.setMicrophoneMuted).toHaveBeenCalledWith(true);
     fireEvent.click(screen.getByRole('button', { name: 'callLeave' }));
     expect(dock.leave).toHaveBeenCalledTimes(1);
+  });
+
+  it('a raised hand shows the chip, and the chip opens the list again (#2857)', async () => {
+    makeDock({
+      raisedHands: [{ userId: '@ana:hypha.test', raisedAt: 1 }],
+    });
+    renderDock();
+    const card = () => document.querySelector('[data-call-notice]');
+    await waitFor(() => expect(card()?.textContent).toContain('1. '));
+    expect(card()?.textContent).toContain('callRaisedHandsTitle');
+    fireEvent.click(document.querySelector('[data-call-notice-dismiss]')!);
+    await waitFor(() => expect(card()).toBeNull());
+    const chip = document
+      .querySelector('[data-call-attention-chip]')
+      ?.closest('button');
+    expect(chip).toBeTruthy();
+    fireEvent.click(chip!);
+    await waitFor(() => expect(card()?.textContent).toContain('1. '));
   });
 
   it('remembers the bar edge in hypha.call.controlsPlacement', () => {

@@ -9,6 +9,7 @@ import {
   type MatrixEvent,
   type RoomMember,
 } from 'matrix-js-sdk';
+import { pickUserVisibleMemberLabel } from './matrix-room-member-display';
 
 const TYPING_TIMEOUT_MS = 30_000;
 /** Re-assert typing before the server expires it. */
@@ -21,11 +22,28 @@ export type ChatTypingPeer = {
   name: string;
 };
 
+/**
+ * Same visible-name rule as message senders: Hypha / roster labels first,
+ * never a raw or bridged Matrix id. Empty `unknownLabel` drops the peer.
+ */
+export function typingPeerDisplayName(
+  userId: string,
+  resolveName: (userId: string) => string,
+  memberName: string | null | undefined,
+  unknownLabel: string,
+): string {
+  return (
+    pickUserVisibleMemberLabel(userId, resolveName(userId), memberName) ||
+    unknownLabel.trim()
+  );
+}
+
 export function typingPeersFromUserIds(
   client: MatrixClient,
   roomId: string,
   userIds: readonly string[],
   resolveName: (userId: string) => string,
+  unknownLabel = '',
 ): ChatTypingPeer[] {
   const selfId = client.getUserId()?.trim() ?? '';
   const room = client.getRoom(roomId);
@@ -34,10 +52,14 @@ export function typingPeersFromUserIds(
     const userId = rawId?.trim();
     if (!userId || userId === selfId) continue;
     const member = room?.getMember(userId);
-    peers.push({
+    const name = typingPeerDisplayName(
       userId,
-      name: resolveName(userId) || member?.name || userId,
-    });
+      resolveName,
+      member?.name,
+      unknownLabel,
+    );
+    if (!name) continue;
+    peers.push({ userId, name });
   }
   peers.sort((a, b) => a.name.localeCompare(b.name));
   return peers;
@@ -47,6 +69,7 @@ function typingPeersFromRoom(
   client: MatrixClient,
   roomId: string,
   resolveName: (userId: string) => string,
+  unknownLabel: string,
 ): ChatTypingPeer[] {
   const selfId = client.getUserId()?.trim() ?? '';
   const room = client.getRoom(roomId);
@@ -56,10 +79,14 @@ function typingPeersFromRoom(
     if (!member.typing) continue;
     const userId = member.userId?.trim();
     if (!userId || userId === selfId) continue;
-    peers.push({
+    const name = typingPeerDisplayName(
       userId,
-      name: resolveName(userId) || member.name || userId,
-    });
+      resolveName,
+      member.name,
+      unknownLabel,
+    );
+    if (!name) continue;
+    peers.push({ userId, name });
   }
   peers.sort((a, b) => a.name.localeCompare(b.name));
   return peers;
@@ -83,10 +110,13 @@ export function useChatRoomTyping({
   client,
   roomId,
   resolveName,
+  unknownLabel = '',
 }: {
   client: MatrixClient | null;
   roomId: string | null;
   resolveName: (userId: string) => string;
+  /** Same fallback message senders use when no Hypha name is known. */
+  unknownLabel?: string;
 }): {
   typingPeers: ChatTypingPeer[];
   setComposerTyping: (isTyping: boolean) => void;
@@ -96,6 +126,8 @@ export function useChatRoomTyping({
   roomIdRef.current = roomId;
   const resolveNameRef = useRef(resolveName);
   resolveNameRef.current = resolveName;
+  const unknownLabelRef = useRef(unknownLabel);
+  unknownLabelRef.current = unknownLabel;
   const localTypingRef = useRef(false);
   const refreshTimerRef = useRef(0);
   const idleTimerRef = useRef(0);
@@ -106,7 +138,12 @@ export function useChatRoomTyping({
       return;
     }
     setTypingPeers(
-      typingPeersFromRoom(client, roomIdRef.current, resolveNameRef.current),
+      typingPeersFromRoom(
+        client,
+        roomIdRef.current,
+        resolveNameRef.current,
+        unknownLabelRef.current,
+      ),
     );
   }, [client]);
 
@@ -122,6 +159,7 @@ export function useChatRoomTyping({
           roomIdRef.current,
           userIds,
           resolveNameRef.current,
+          unknownLabelRef.current,
         ),
       );
     },
