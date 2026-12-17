@@ -231,23 +231,31 @@ export function resolveConversationCacheEntry<T>(
 }
 
 /**
- * Newest last-message first. Equal times stay stable by name, then room id.
- * Unread and presence must not move a recent chat below the fold.
+ * Conversations with a new message lead the list. Inside that group, and
+ * among chats already read, the newest last message comes first. How many
+ * are unread does not matter. Equal times stay stable by name, then room id.
  */
 export function sortConversationsByLastMessage<
   T extends {
     lastTs: number | null | undefined;
     name: string;
     roomId?: string | null;
+    unread?: number;
   },
 >(rows: readonly T[]): T[] {
   return [...rows].sort((left, right) => {
+    const byUnread = unreadRank(right.unread) - unreadRank(left.unread);
+    if (byUnread !== 0) return byUnread;
     const byTime = (right.lastTs ?? 0) - (left.lastTs ?? 0);
     if (byTime !== 0) return byTime;
     const byName = left.name.localeCompare(right.name);
     if (byName !== 0) return byName;
     return (left.roomId ?? '').localeCompare(right.roomId ?? '');
   });
+}
+
+function unreadRank(unread: number | null | undefined) {
+  return unread != null && unread > 0 ? 1 : 0;
 }
 
 /** Last human message only. Name changes and other room events do not count. */

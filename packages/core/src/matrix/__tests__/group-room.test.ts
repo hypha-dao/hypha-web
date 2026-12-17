@@ -275,7 +275,7 @@ describe('group room name and archive state', () => {
 });
 
 describe('sortConversationsByLastMessage', () => {
-  it('orders by last message recency, newest first', () => {
+  it('puts a conversation with a new message above newer chats already read', () => {
     const ranked = sortConversationsByLastMessage([
       { name: 'Older unread', lastTs: 100, roomId: '!old', unread: 4 },
       { name: 'Marieke', lastTs: 500, roomId: '!marie', unread: 0 },
@@ -283,10 +283,23 @@ describe('sortConversationsByLastMessage', () => {
       { name: 'Yesterday', lastTs: 200, roomId: '!yest' },
     ]);
     expect(ranked.map((row) => row.name)).toEqual([
+      'Older unread',
       'Marieke',
       'Yesterday',
-      'Older unread',
       'No messages yet',
+    ]);
+  });
+
+  it('keeps the newest unread first, then read chats by recency', () => {
+    const ranked = sortConversationsByLastMessage([
+      { name: 'Many old', lastTs: 100, roomId: '!many', unread: 8 },
+      { name: 'Just arrived', lastTs: 900, roomId: '!new', unread: 1 },
+      { name: 'Read just now', lastTs: 950, roomId: '!read', unread: 0 },
+    ]);
+    expect(ranked.map((row) => row.name)).toEqual([
+      'Just arrived',
+      'Many old',
+      'Read just now',
     ]);
   });
 
