@@ -21,10 +21,15 @@ const columns = {
   result: appOperations.result,
   errorCode: appOperations.errorCode,
   createdAt: appOperations.createdAt,
+  searchBlock: appOperations.searchBlock,
   requestHash: appOperations.requestHash,
 };
 
-export type StoredOperation = OperationRow & { requestHash: string };
+export type StoredOperation = OperationRow & {
+  requestHash: string;
+  /** The next block to look for the user operation in; null before the first search. */
+  searchBlock: number | null;
+};
 
 /** The columns of a full row that the flow reads. */
 function toStored(row: typeof appOperations.$inferSelect): StoredOperation {
@@ -42,6 +47,7 @@ function toStored(row: typeof appOperations.$inferSelect): StoredOperation {
     result: row.result,
     errorCode: row.errorCode,
     createdAt: row.createdAt,
+    searchBlock: row.searchBlock,
     requestHash: row.requestHash,
   };
 }

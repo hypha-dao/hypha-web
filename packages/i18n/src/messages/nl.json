@@ -6656,6 +6656,69 @@
       "detailsFor": "Details: {subject}",
       "detailsWarned": "Details en waarschuwing: {subject}",
       "writeShort": "Schrijven"
+    },
+    "operation": {
+      "title": "Een bewerking goedkeuren",
+      "asks": "{app} vraagt dit op {channel}.",
+      "approve": "Goedkeuren en ondertekenen",
+      "cancel": "Annuleren",
+      "close": "Sluiten",
+      "closing": "Dit venster sluit zo.",
+      "signedIn": "Ingelogd als {person}. Dit kan niet ongedaan worden gemaakt.",
+      "details": "Door goed te keuren wordt het aangemaakt op het Base-netwerk, verzonden vanuit je eigen wallet. Je wallet ondertekent het; Hypha ondertekent nooit voor jou. Hypha betaalt de netwerkkosten.",
+      "lostTrack": "Je wallet heeft het verstuurd, maar deze pagina is het kwijtgeraakt. Probeer het niet opnieuw: de app toont de Space zodra die bevestigd is.",
+      "otherPerson": "Je bent ingelogd als {name}, maar dit verzoek is voor een ander account. Log in met het account dat het vroeg en open de link opnieuw.",
+      "signInTitle": "Log in om goed te keuren",
+      "signInIntro": "Log in met je Hypha-account om te bekijken wat de app vraagt.",
+      "field": {
+        "operation": "Bewerking",
+        "kind": "Soort",
+        "title": "Naam",
+        "description": "Beschrijving",
+        "slug": "Linknaam",
+        "join": "Hoe mensen lid worden",
+        "access": "Wie de activiteit ziet",
+        "discoverability": "Wie hem kan vinden"
+      },
+      "join": {
+        "open": "Iedereen kan lid worden",
+        "token": "Tokenhouders",
+        "invite": "Op uitnodiging",
+        "other": "Anders"
+      },
+      "level": {
+        "public": "Openbaar",
+        "network": "Leden van het Hypha-netwerk",
+        "organisation": "Leden van de organisatie",
+        "space": "Alleen Space-leden"
+      },
+      "state": {
+        "signing": "Je wallet wordt gevraagd te ondertekenen...",
+        "waiting": "Verstuurd. Wachten op bevestiging van het netwerk...",
+        "done": "Klaar. Je Space is gemaakt; je kunt terug naar de app.",
+        "cancelled": "Geannuleerd. Er is niets gemaakt.",
+        "unknown": "Je wallet stopte voordat hij bevestigde dat dit verzonden is. Waarschijnlijk is er niets gebeurd, maar controleer je walletactiviteit voordat je het opnieuw probeert.",
+        "failed": "Dit kon niet worden voltooid.",
+        "unrecorded": "Je wallet heeft dit verzonden, maar Hypha kon het niet vastleggen, dus het kan hier niet worden bevestigd. Controleer je wallet-activiteit en probeer het niet opnieuw.",
+        "elsewhere": "Dit is goedgekeurd en wacht op je wallet, misschien in een ander tabblad. Rond het daar af; deze pagina werkt zichzelf bij."
+      },
+      "refused": {
+        "notPending": "Dit verzoek kan niet meer worden goedgekeurd. Ga terug naar de app en begin opnieuw.",
+        "appNotAllowed": "Deze app mag dit niet meer vragen. Er is niets gemaakt.",
+        "noWallet": "Je account heeft nog geen wallet die dit kan ondertekenen. Open Hypha één keer om die in te stellen en probeer het dan opnieuw.",
+        "signerMismatch": "Je wallet is ingelogd op een ander account. Log daar uit en probeer het opnieuw.",
+        "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens.",
+        "unavailable": "Dit kan nu niet worden gecontroleerd. Probeer het zo opnieuw.",
+        "failed": "Er ging iets mis. Probeer het zo opnieuw.",
+        "slugTaken": "Een andere Space heeft deze linknaam genomen nadat de app het vroeg. Annuleer en maak hem opnieuw aan in de app met een andere linknaam."
+      },
+      "operations": {
+        "spaceCreate": "Een Space aanmaken"
+      },
+      "kind": {
+        "sandbox": "Test-Space",
+        "space": "Space"
+      }
     }
   },
   "ConnectAgent": {

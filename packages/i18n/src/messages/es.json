@@ -6667,6 +6667,69 @@
       "detailsFor": "Detalles: {subject}",
       "detailsWarned": "Detalles y advertencia: {subject}",
       "writeShort": "Escritura"
+    },
+    "operation": {
+      "title": "Aprobar una operación",
+      "asks": "{app} lo pide en {channel}.",
+      "approve": "Aprobar y firmar",
+      "cancel": "Cancelar",
+      "close": "Cerrar",
+      "closing": "Esta ventana se cerrará en un momento.",
+      "signedIn": "Sesión iniciada como {person}. No se puede deshacer.",
+      "details": "Al aprobar, se crea en la red Base, enviado desde tu propia wallet. Tu wallet lo firma; Hypha nunca firma por ti. Hypha paga la tarifa de red.",
+      "lostTrack": "Tu billetera lo envió, pero esta página perdió el seguimiento. No lo intentes de nuevo: la app mostrará el Space cuando se confirme.",
+      "otherPerson": "Has iniciado sesión como {name}, pero esta solicitud es para otra cuenta. Inicia sesión con la cuenta que la pidió y vuelve a abrir el enlace.",
+      "signInTitle": "Inicia sesión para aprobar",
+      "signInIntro": "Inicia sesión con tu cuenta de Hypha para revisar lo que pide la app.",
+      "field": {
+        "operation": "Operación",
+        "kind": "Tipo",
+        "title": "Nombre",
+        "description": "Descripción",
+        "slug": "Nombre del enlace",
+        "join": "Cómo se une la gente",
+        "access": "Quién ve su actividad",
+        "discoverability": "Quién puede encontrarlo"
+      },
+      "join": {
+        "open": "Cualquiera puede unirse",
+        "token": "Poseedores de tokens",
+        "invite": "Por invitación",
+        "other": "Otro"
+      },
+      "level": {
+        "public": "Público",
+        "network": "Miembros de la red Hypha",
+        "organisation": "Miembros de la organización",
+        "space": "Solo miembros del Space"
+      },
+      "state": {
+        "signing": "Pidiendo a tu billetera que firme...",
+        "waiting": "Enviado. Esperando la confirmación de la red...",
+        "done": "Listo. Tu Space está creado; puedes volver a la app.",
+        "cancelled": "Cancelado. No se creó nada.",
+        "unknown": "Tu wallet se detuvo antes de confirmar que lo envió. Lo más probable es que no haya pasado nada, pero revisa la actividad de tu wallet antes de volver a intentarlo.",
+        "failed": "No se pudo completar.",
+        "unrecorded": "Tu billetera lo envió, pero Hypha no pudo registrarlo, así que no se puede confirmar aquí. Revisa la actividad de tu billetera y no lo intentes de nuevo.",
+        "elsewhere": "Esto se aprobó y está esperando a tu billetera, quizás en otra pestaña. Termínalo allí; esta página se actualiza sola."
+      },
+      "refused": {
+        "notPending": "Esta solicitud ya no se puede aprobar. Vuelve a la app y empieza de nuevo.",
+        "appNotAllowed": "Esta app ya no puede pedir esto. No se creó nada.",
+        "noWallet": "Tu cuenta aún no tiene una billetera que pueda firmar esto. Abre Hypha una vez para configurarla y vuelve a intentarlo.",
+        "signerMismatch": "Tu billetera tiene iniciada sesión en otra cuenta. Cierra esa sesión y vuelve a intentarlo.",
+        "signedOut": "Tu sesión terminó. Inicia sesión de nuevo y vuelve a intentarlo.",
+        "unavailable": "No se puede comprobar ahora. Inténtalo de nuevo en un momento.",
+        "failed": "Algo salió mal. Inténtalo de nuevo en un momento.",
+        "slugTaken": "Otro Space tomó este nombre de enlace después de que la app lo pidiera. Cancela y vuelve a crearlo en la app con otro nombre de enlace."
+      },
+      "operations": {
+        "spaceCreate": "Crear un Space"
+      },
+      "kind": {
+        "sandbox": "Space de prueba",
+        "space": "Space"
+      }
     }
   },
   "ConnectAgent": {

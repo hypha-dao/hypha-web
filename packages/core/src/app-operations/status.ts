@@ -81,6 +81,8 @@ export const OPERATION_ERROR_MESSAGES: Record<string, string> = {
   verification_failed:
     'What happened on chain does not match this operation. Nothing was saved.',
   chain_failed: 'The transaction failed on chain. Nothing was created.',
+  space_exists:
+    'A Space with this on-chain id is already saved here. Nothing more was saved.',
   write_failed:
     'The Space was created on chain but could not be saved. Hypha will finish it.',
 };
@@ -142,7 +144,7 @@ export function viewOperation(
     createdAt: row.createdAt.toISOString(),
     txHash: row.txHash,
     result:
-      status === 'confirmed' && row.result
+      status === 'confirmed' && row.result?.spaceSlug
         ? {
             spaceSlug: row.result.spaceSlug,
             web3SpaceId: row.result.web3SpaceId,

@@ -1,5 +1,6 @@
 import { InferInsertModel, InferSelectModel, sql } from 'drizzle-orm';
 import {
+  bigint,
   check,
   index,
   integer,
@@ -31,10 +32,13 @@ export const APP_OPERATION_TYPES = ['space.create'] as const;
 
 export type AppOperationType = (typeof APP_OPERATION_TYPES)[number];
 
-/** What a confirmed `space.create` produced. */
+/**
+ * What a `space.create` produced: the Space row and its on-chain id once confirmed. A failed
+ * operation whose Space exists on chain but could not be saved keeps the on-chain id only.
+ */
 export type AppOperationResult = {
-  spaceId: number;
-  spaceSlug: string;
+  spaceId: number | null;
+  spaceSlug: string | null;
   web3SpaceId: number;
 };
 
@@ -67,7 +71,10 @@ export const appOperations = pgTable(
     approvedAt: timestamp('approved_at', { withTimezone: true }),
     /** The user operation hash the wallet returned: a lookup handle, never proof. */
     userOpHash: text('user_op_hash'),
+    /** Not unique: one transaction can carry several people's user operations. */
     txHash: text('tx_hash'),
+    /** The next block to look for the user operation in; null before the first search. */
+    searchBlock: bigint('search_block', { mode: 'number' }),
     result: jsonb('result').$type<AppOperationResult>(),
     errorCode: text('error_code'),
     createdAt: timestamp('created_at', { withTimezone: true })
@@ -83,12 +90,9 @@ export const appOperations = pgTable(
       table.personId,
       table.idempotencyKey,
     ),
-    uniqueIndex('app_operations_user_op_hash_unique')
+    uniqueIndex('app_operations_confirmed_user_op_unique')
       .on(table.userOpHash)
-      .where(sql`${table.userOpHash} is not null`),
-    uniqueIndex('app_operations_tx_hash_unique')
-      .on(table.txHash)
-      .where(sql`${table.txHash} is not null`),
+      .where(sql`${table.status} = 'confirmed'`),
     index('app_operations_open_idx').on(
       table.clientId,
       table.personId,

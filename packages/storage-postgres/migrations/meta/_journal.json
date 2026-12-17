@@ -911,6 +911,13 @@
       "when": 1797400000000,
       "tag": "0129_compass_write_scope_ceiling",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1797400000001,
+      "tag": "0130_app_operations_lookup",
+      "breakpoints": true
     }
   ]
 }

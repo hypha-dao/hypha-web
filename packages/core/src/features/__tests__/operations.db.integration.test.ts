@@ -340,7 +340,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       );
     });
 
-    it('the table refuses a status that is only ever derived, and a reused tx hash', async () => {
+    it('the table refuses a status that is only ever derived, and a user operation confirmed twice', async () => {
       await expect(
         source.query(
           `insert into app_operations (id, client_id, person_id, type, input, idempotency_key, request_hash, status, expires_at)
@@ -348,16 +348,26 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
           [`op_bad_${RUN}`, APP, PERSON_ID, `bad-${RUN}`],
         ),
       ).rejects.toMatchObject({ code: '23514' });
-      const insert = (id: string, key: string) =>
+      // Two operations may share a transaction (a bundle), and a reported hash is not a claim;
+      // only one operation can be confirmed by a user operation.
+      const insert = (id: string, key: string, userOpHash: string) =>
         source.query(
-          `insert into app_operations (id, client_id, person_id, type, input, idempotency_key, request_hash, status, expires_at, tx_hash)
-           values ($1, $2, $3, 'space.create', '{}', $4, 'h', 'submitted', now(), $5)`,
-          [id, APP, PERSON_ID, key, `0xtx${RUN}`],
+          `insert into app_operations (id, client_id, person_id, type, input, idempotency_key, request_hash, status, expires_at, tx_hash, user_op_hash)
+           values ($1, $2, $3, 'space.create', '{}', $4, 'h', 'submitted', now(), $5, $6)`,
+          [id, APP, PERSON_ID, key, `0xtx${RUN}`, userOpHash],
         );
-      await insert(`op_tx1_${RUN}`, `tx1-${RUN}`);
-      await expect(insert(`op_tx2_${RUN}`, `tx2-${RUN}`)).rejects.toMatchObject(
-        { code: '23505' },
-      );
+      await insert(`op_tx1_${RUN}`, `tx1-${RUN}`, `0xop1${RUN}`);
+      await insert(`op_tx2_${RUN}`, `tx2-${RUN}`, `0xop2${RUN}`);
+      await insert(`op_tx3_${RUN}`, `tx3-${RUN}`, `0xop1${RUN}`);
+      const confirm = (id: string) =>
+        source.query(
+          `update app_operations set status = 'confirmed' where id = $1`,
+          [id],
+        );
+      await confirm(`op_tx1_${RUN}`);
+      await expect(confirm(`op_tx3_${RUN}`)).rejects.toMatchObject({
+        code: '23505',
+      });
     });
 
     it('a grant ceiling may hold spaces:create now, and still no unknown scope', async () => {
