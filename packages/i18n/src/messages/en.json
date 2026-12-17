@@ -6224,6 +6224,15 @@
   "SpaceContext": {
     "title": "Compass",
     "propose": "Submit for voting",
+    "sections": {
+      "mission": "Mission",
+      "vision": "Vision",
+      "strategy": "Strategy",
+      "objectives": "Short-term goals",
+      "keyRepositories": "Key repositories",
+      "tools": "Tools we use",
+      "howWeDecide": "How we decide what we work on"
+    },
     "filters": {
       "all": "All",
       "proposed": "On Voting",
@@ -6556,7 +6565,9 @@
     },
     "error": {
       "load": "Quests could not be loaded.",
-      "retry": "Retry"
+      "loadDetail": "This quest could not be loaded.",
+      "retry": "Retry",
+      "backToList": "Back to quests"
     }
   },
   "AuthServer": {

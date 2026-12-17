@@ -6204,6 +6204,15 @@
   "SpaceContext": {
     "title": "Bússola",
     "propose": "Enviar para votação",
+    "sections": {
+      "mission": "Missão",
+      "vision": "Visão",
+      "strategy": "Estratégia",
+      "objectives": "Objetivos de curto prazo",
+      "keyRepositories": "Repositórios principais",
+      "tools": "Ferramentas que usamos",
+      "howWeDecide": "Como decidimos o que fazemos"
+    },
     "filters": {
       "all": "Todas",
       "proposed": "Em votação",
@@ -6219,9 +6228,9 @@
       "notStarted": "Não iniciada"
     },
     "card": {
-      "emptyBody": "No draft yet.",
-      "proposalFallback": "Proposal",
-      "viewProposal": "View proposal",
+      "emptyBody": "Ainda não há rascunho.",
+      "proposalFallback": "Proposta",
+      "viewProposal": "Ver proposta",
       "openDiscussion": "Abrir discussão",
       "contributors": "{count, plural, one {# colaborador} other {# colaboradores}}",
       "edited": "editada {when}",
@@ -6234,13 +6243,13 @@
       "title": "Ainda sem bússola",
       "description": "Defina quem é este espaço — missão, visão, estratégia e mais. Abra uma secção para a discutir com os membros, mencione o seu agente quando quiser um rascunho e ratifique-a com uma proposta quando estiver pronta.",
       "startMission": "Começar pela Missão",
-      "filter": "No sections in this filter."
+      "filter": "Nenhuma seção neste filtro."
     },
     "chat": {
       "title": "Discussão da secção",
       "empty": "Começa uma conversa para trabalhar num rascunho de {section}.",
       "close": "Fechar discussão",
-      "loadError": "Could not load this section chat.",
+      "loadError": "Não foi possível carregar o chat desta seção.",
       "connecting": "A ligar à discussão…",
       "unavailable": "A discussão não está disponível agora. Tente mais tarde.",
       "signInHint": "Inicie sessão para discutir esta secção com os membros.",
@@ -6252,7 +6261,7 @@
       "draftPlaceholder": "Cole ou escreva {section} aqui…",
       "draftUpdated": "Um membro ou o agente guardou um rascunho mais recente.",
       "loadLatest": "Carregar o mais recente",
-      "saveDraft": "Save draft",
+      "saveDraft": "Salvar rascunho",
       "saving": "Salvando…",
       "propose": "Enviar para votação",
       "skills": {
@@ -6272,9 +6281,9 @@
       "header": "Criar uma proposta",
       "title": "Ratificar bússola: {sections}",
       "titleShort": "Ratificar seções da bússola",
-      "sections": "Sections to ratify",
+      "sections": "Seções a ratificar",
       "alreadyVoting": "Já em votação (Acordo #{agreement})",
-      "noDraft": "No draft yet",
+      "noDraft": "Ainda não há rascunho",
       "proposalType": "Tipo de proposta",
       "proposalTypeValue": "Ratificar seção(ões) da bússola",
       "contentPrefilled": "preenchido a partir dos rascunhos",
@@ -6288,7 +6297,7 @@
     },
     "error": {
       "load": "Não foi possível carregar a Bússola.",
-      "retry": "Try again",
+      "retry": "Tentar novamente",
       "save": "Não foi possível salvar este rascunho.",
       "link": "Não foi possível vincular esta proposta às seções da Bússola.",
       "change": "Não foi possível atualizar esta seção. Tente novamente.",
@@ -6536,7 +6545,9 @@
     },
     "error": {
       "load": "Não foi possível carregar as missões.",
-      "retry": "Tentar novamente"
+      "loadDetail": "Não foi possível carregar esta missão.",
+      "retry": "Tentar novamente",
+      "backToList": "Voltar às missões"
     }
   },
   "AuthServer": {

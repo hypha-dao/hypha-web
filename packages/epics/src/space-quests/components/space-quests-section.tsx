@@ -543,7 +543,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
     enabled: createLive,
   });
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
-  const [status, setStatus] = useState<QuestListFilter>('proposed');
+  const [status, setStatus] = useState<QuestListFilter>('active');
   const [search, setSearch] = useState('');
   const [personIds, setPersonIds] = useState<number[]>([]);
   const [domainSlugs, setDomainSlugs] = useState<string[]>([]);

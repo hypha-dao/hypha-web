@@ -6219,6 +6219,15 @@
   "SpaceContext": {
     "title": "Brújula",
     "propose": "Enviar a votación",
+    "sections": {
+      "mission": "Misión",
+      "vision": "Visión",
+      "strategy": "Estrategia",
+      "objectives": "Objetivos a corto plazo",
+      "keyRepositories": "Repositorios clave",
+      "tools": "Herramientas que usamos",
+      "howWeDecide": "Cómo decidimos en qué trabajamos"
+    },
     "filters": {
       "all": "Todas",
       "proposed": "En votación",
@@ -6234,9 +6243,9 @@
       "notStarted": "Sin empezar"
     },
     "card": {
-      "emptyBody": "No draft yet.",
-      "proposalFallback": "Proposal",
-      "viewProposal": "View proposal",
+      "emptyBody": "Aún no hay borrador.",
+      "proposalFallback": "Propuesta",
+      "viewProposal": "Ver propuesta",
       "openDiscussion": "Abrir debate",
       "contributors": "{count, plural, one {# colaborador} other {# colaboradores}}",
       "edited": "editada {when}",
@@ -6249,13 +6258,13 @@
       "title": "Aún no hay brújula",
       "description": "Define quién es este espacio: misión, visión, estrategia y más. Abre una sección para debatirla con los miembros, menciona a su agente cuando quieras un borrador y ratifícala con una propuesta cuando esté lista.",
       "startMission": "Empezar por la Misión",
-      "filter": "No sections in this filter."
+      "filter": "No hay secciones en este filtro."
     },
     "chat": {
       "title": "Debate de la sección",
       "empty": "Empieza una conversación para trabajar en un borrador de {section}.",
       "close": "Cerrar debate",
-      "loadError": "Could not load this section chat.",
+      "loadError": "No se pudo cargar el chat de esta sección.",
       "connecting": "Conectando con el debate…",
       "unavailable": "El debate no está disponible ahora. Inténtalo más tarde.",
       "signInHint": "Inicia sesión para debatir esta sección con los miembros.",
@@ -6267,7 +6276,7 @@
       "draftPlaceholder": "Pega o escribe aquí {section}…",
       "draftUpdated": "Un miembro o el agente guardó un borrador más reciente.",
       "loadLatest": "Cargar el último",
-      "saveDraft": "Save draft",
+      "saveDraft": "Guardar borrador",
       "saving": "Guardando…",
       "propose": "Enviar a votación",
       "skills": {
@@ -6287,9 +6296,9 @@
       "header": "Crear una propuesta",
       "title": "Ratificar brújula: {sections}",
       "titleShort": "Ratificar secciones de la brújula",
-      "sections": "Sections to ratify",
+      "sections": "Secciones a ratificar",
       "alreadyVoting": "Ya en votación (Acuerdo #{agreement})",
-      "noDraft": "No draft yet",
+      "noDraft": "Aún no hay borrador",
       "proposalType": "Tipo de propuesta",
       "proposalTypeValue": "Ratificar sección(es) de la brújula",
       "contentPrefilled": "rellenado a partir de los borradores",
@@ -6303,7 +6312,7 @@
     },
     "error": {
       "load": "No se pudo cargar la Brújula.",
-      "retry": "Try again",
+      "retry": "Intentar de nuevo",
       "save": "No se pudo guardar este borrador.",
       "link": "No se pudo vincular esta propuesta a las secciones de la Brújula.",
       "change": "No se pudo actualizar esta sección. Inténtalo de nuevo.",
@@ -6551,7 +6560,9 @@
     },
     "error": {
       "load": "No se pudieron cargar las misiones.",
-      "retry": "Reintentar"
+      "loadDetail": "No se pudo cargar esta misión.",
+      "retry": "Reintentar",
+      "backToList": "Volver a las misiones"
     }
   },
   "AuthServer": {

@@ -206,6 +206,12 @@ vi.mock('@hypha-platform/authentication', () => ({
     user: { id: 'user' },
     isLoading: false,
   }),
+  useAccessTokenReady: () => ({
+    getAccessToken: async () => null,
+    isAuthenticated: true,
+    isAuthLoading: false,
+    accessTokenReady: true,
+  }),
 }));
 
 vi.mock('@hypha-platform/core/client', async () => {
@@ -298,6 +304,7 @@ vi.mock('../../hooks/use-space-quests', async () => {
       quest: harness.quest ?? questFixture(),
       isLoading: false,
       error: null,
+      viewState: 'ready' as const,
       refresh: async (next?: QuestRecord) => {
         if (next && typeof next === 'object' && 'slug' in next) {
           harness.quest = next;

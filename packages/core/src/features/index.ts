@@ -49,6 +49,7 @@ export * from './prepare-operation';
 export * from './get-operation';
 export * from './list-compass-sections';
 export * from './get-compass-section';
+export * from './get-compass-section-discussion';
 export * from './create-compass-section';
 export * from './update-compass-section';
 export * from './delete-compass-section';

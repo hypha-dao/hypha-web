@@ -99,6 +99,8 @@ vi.mock('@hypha-platform/core/client', () => ({
   useMatrix: () => ({ isMatrixAvailable: true }),
   useProposalDetailsWeb3Rpc: () => ({ proposalDetails: undefined }),
   headingForSectionKey: (key: string) => key,
+  displaySpaceContextSectionTitle: (section: { title: string }) =>
+    section.title,
   officialSectionMarkdown: (s: Section) => s.ratifiedMarkdown,
   isProposableSection: (s: Section) => s.status !== 'proposed',
   sectionMatchesFilter: (s: Section, filter: string) =>
