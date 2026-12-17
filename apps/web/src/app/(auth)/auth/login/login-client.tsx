@@ -32,9 +32,12 @@ type SignInBody = {
  */
 export function LoginClient({
   next = null,
+  switching = false,
 }: {
   /** Where to go after signing in when no app is asking (the connected-apps page). */
   next?: string | null;
+  /** Sign the current account out before signing in. */
+  switching?: boolean;
 } = {}) {
   const t = useTranslations('AuthServer');
   const { isAuthenticated, isLoading, openLoginModal, getAccessToken, logout } =
@@ -44,6 +47,8 @@ export function LoginClient({
     'notEnabled',
   );
   const started = React.useRef(false);
+  const signOutFirst = React.useRef(switching);
+  const signingOut = React.useRef(false);
 
   const signIn = React.useCallback(async () => {
     setPhase('signing-in');
@@ -80,6 +85,7 @@ export function LoginClient({
       // app may also send its own `next` inside the signed query: then the whole query is sent.
       const hasNext = params.has('next');
       params.delete('next');
+      if (switching) params.delete('switch');
       let { res, body } = await post(params.toString());
       if ((hasLang || hasNext) && body.error === 'invalid_signature') {
         ({ res, body } = await post(original));
@@ -109,13 +115,22 @@ export function LoginClient({
     } catch {
       setPhase('failed');
     }
-  }, [getAccessToken, next]);
+  }, [getAccessToken, next, switching]);
 
   React.useEffect(() => {
-    if (isLoading || !isAuthenticated || started.current) return;
+    if (isLoading) return;
+    if (signOutFirst.current) {
+      if (!isAuthenticated) signOutFirst.current = false;
+      else if (!signingOut.current) {
+        signingOut.current = true;
+        logout(false);
+      }
+      return;
+    }
+    if (!isAuthenticated || started.current) return;
     started.current = true;
     void signIn();
-  }, [isLoading, isAuthenticated, signIn]);
+  }, [isLoading, isAuthenticated, signIn, logout]);
 
   const switchAccount = async () => {
     started.current = false;
@@ -123,8 +138,17 @@ export function LoginClient({
     await logout(false);
   };
 
-  const title = next ? t('apps.signInTitle') : t('login.title');
-  const intro = next ? t('apps.signInIntro') : t('login.intro');
+  const approving = next?.startsWith('/auth/approve/') ?? false;
+  const title = approving
+    ? t('operation.signInTitle')
+    : next
+    ? t('apps.signInTitle')
+    : t('login.title');
+  const intro = approving
+    ? t('operation.signInIntro')
+    : next
+    ? t('apps.signInIntro')
+    : t('login.intro');
   const notice = (text: string, help?: string) => (
     <div
       role="alert"

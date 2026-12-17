@@ -6,6 +6,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from 'vitest';
 import {
@@ -107,6 +108,33 @@ describe('authPagesResponse', () => {
     expect(forwarded(response, 'x-nonce')).not.toBe('chosen-by-caller');
     expect(forwarded(response, 'content-security-policy')).toBe(
       response.headers.get('Content-Security-Policy'),
+    );
+  });
+
+  it('gives the approval page of an operation the signing policy, and only it (#3010)', () => {
+    const before = process.env.NEXT_PUBLIC_CONNECT_SOURCES;
+    process.env.NEXT_PUBLIC_CONNECT_SOURCES = 'https://bundler.example.org';
+    onTestFinished(() => {
+      if (before === undefined) delete process.env.NEXT_PUBLIC_CONNECT_SOURCES;
+      else process.env.NEXT_PUBLIC_CONNECT_SOURCES = before;
+    });
+    const approve = authPagesResponse(
+      request('/auth/approve/argonauts/op_01jfz5k2m3n4p5q6r7s8t9v0wx'),
+    );
+    const nonce = nonceOf(approve.headers.get('Content-Security-Policy'));
+    expect(approve.headers.get('Content-Security-Policy')).toBe(
+      authPagesCsp({ nonce: nonce!, signing: true }),
+    );
+    expect(approve.headers.get('Content-Security-Policy')).toContain(
+      'https://bundler.example.org',
+    );
+    const login = authPagesResponse(request('/auth/login'));
+    const loginNonce = nonceOf(login.headers.get('Content-Security-Policy'));
+    expect(login.headers.get('Content-Security-Policy')).toBe(
+      authPagesCsp({ nonce: loginNonce!, signing: false }),
+    );
+    expect(login.headers.get('Content-Security-Policy')).not.toContain(
+      'https://bundler.example.org',
     );
   });
 

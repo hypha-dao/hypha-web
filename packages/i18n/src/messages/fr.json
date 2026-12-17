@@ -2160,7 +2160,7 @@
     "screenBannerTitle": "Bandeau du haut",
     "screenBannerDescription": "Affiche la photo et la barre avec le nom de l'espace. Désactivé, chaque écran commence à son titre.",
     "nounQuestion": "Comment préférez-vous décrire cet espace ?",
-    "nounDescription": "Les textes dans l'espace suivent ce choix.",
+    "nounDescription": "Les textes dans l'espace suivent ce choix. Un mot personnalisé est traduit dans les autres langues.",
     "nounSpace": "Espace",
     "nounCommunity": "Communauté",
     "nounOrganisation": "Organisation",
@@ -2189,7 +2189,13 @@
     "overviewSectionTokenHoldings": "Détentions",
     "overviewSectionRightPanelUnavailable": "Activez pour choisir le panneau droit",
     "screenToggleShown": "Affiché",
-    "screenToggleHidden": "Masqué"
+    "screenToggleHidden": "Masqué",
+    "overviewSectionMission": "Mission",
+    "overviewSectionStats": "Chiffres",
+    "overviewSectionUpcomingCalls": "Appels à venir",
+    "overviewSectionQuests": "Quêtes",
+    "overviewSectionTopSignals": "Signaux du moment (7 derniers jours)",
+    "overviewSectionLiquidTreasury": "Trésorerie (liquide)"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "La proposition n’a pas été créée, car cet espace n’est pas encore configuré sur la blockchain.",
@@ -2374,6 +2380,10 @@
       "addAttachmentLabel": "Ajouter une pièce jointe (JPEG, PNG, WebP ou PDF — max 1 Go)",
       "proposalContent": "Contenu de la proposition",
       "proposalContentPlaceholder": "Saisissez ici le contenu de votre proposition...",
+      "errors": {
+        "memoryAttachmentsRequired": "Ajoutez une image, un document ou un lien vidéo pour ce souvenir.",
+        "videoLinkUnsupported": "Saisissez un lien YouTube, Vimeo ou un fichier vidéo direct."
+      },
       "editor": {
         "toolbar": {
           "blockTypes": {
@@ -3766,6 +3776,12 @@
     "callNoticeRecordingLimitDetail": "Arrêtez bientôt pour que le fichier soit enregistré",
     "callNoticeRecordingSaving": "Enregistrement en cours de sauvegarde…",
     "callNoticeRecordingSaveFailed": "Impossible de sauvegarder l'enregistrement",
+    "callAttentionChip": "{count, plural, one {# main levée} other {# mains levées}}",
+    "callAttentionChipShowDetails": "Afficher les mains levées",
+    "callNoticeRecordingSaved": "Enregistrement sauvegardé dans {space}",
+    "callNoticeTranscriptSaved": "Transcription sauvegardée dans {space}",
+    "callNoticeRecordingSavedNoName": "Enregistrement sauvegardé dans la mémoire de l'espace",
+    "callNoticeTranscriptSavedNoName": "Transcription sauvegardée dans la mémoire de l'espace",
     "callRecordingChipEndsIn": "Se termine dans {minutes} min",
     "callRecordingChipShowDetails": "Afficher les détails",
     "callSpeakerLabel": "Haut-parleur",
@@ -4122,7 +4138,7 @@
     "spaceMemoryOutline": "Sommaire",
     "newMemoryUploadDocumentsTitle": "Téléverser des documents",
     "newMemoryUploadingFiles": "Téléversement des souvenirs de l'espace...",
-    "newMemoryAttachmentsRequired": "Veuillez téléverser au moins un document pour ce souvenir.",
+    "newMemoryAttachmentsRequired": "Ajoutez une image, un document ou un lien vidéo pour ce souvenir.",
     "newMemory": "Nouvelle mémoire",
     "spaceMemoryEmptyTab": "Aucun élément trouvé dans cette vue.",
     "spaceMemoryAiChatEmpty": "Les mémoires du chat IA ne sont pas encore disponibles.",
@@ -5868,7 +5884,8 @@
       "validationRequired": "Titre, piste, région, statut d’exécution et prénom du contact sont requis.",
       "createFailed": "Impossible de créer la carte. Réessayez.",
       "noMembers": "Aucun membre trouvé.",
-      "noCountries": "Aucun pays trouvé."
+      "noCountries": "Aucun pays trouvé.",
+      "attachmentAuthRequired": "Connectez-vous pour téléverser des pièces jointes."
     },
     "fields": {
       "swimlane": "Swimlane",
@@ -6092,7 +6109,53 @@
     "treasuryCardRewardsBody": "Ouvrez l’onglet récompenses pour consulter et réclamer.",
     "ecosystemNote": "{count} espaces voisins.",
     "ecosystemEmpty": "Pas encore d'autres espaces.",
-    "tokenHoldingsTitle": "Détentions"
+    "tokenHoldingsTitle": "Détentions",
+    "pageTitle": "Aperçu de l’espace",
+    "missionLabel": "Mission",
+    "missionCheckCompass": "Voir la boussole",
+    "missionStatMembers": "Membres",
+    "missionStatQuests": "Quêtes",
+    "missionStatSignals": "Signaux",
+    "missionStatAgreements": "Accords",
+    "missionError": "La mission n’a pas pu être chargée.",
+    "missionEmptyTitle": "Définir l’étoile polaire de cet espace",
+    "missionEmptyBody": "Rédigez une courte mission pour que les membres partagent un cap clair.",
+    "missionEmptyCta": "Rédiger la mission",
+    "upcomingCallsTitle": "Appels à venir",
+    "upcomingCallsSubtitle": "Horaires indiqués dans votre fuseau.",
+    "upcomingCallsToday": "Aujourd’hui",
+    "upcomingCallsJoin": "Rejoindre",
+    "upcomingCallsEmpty": "Aucun appel à venir",
+    "upcomingCallsEmptyBody": "Les appels communautaires planifiés apparaîtront ici.",
+    "upcomingCallsEmptyCta": "Ouvrir le calendrier",
+    "upcomingCallsError": "Les appels n’ont pas pu être chargés.",
+    "questsTitle": "Quêtes",
+    "questsSeeMore": "Voir plus",
+    "questsActive": "Active",
+    "questsTarget": "Objectif {date}",
+    "questsLead": "Lead · {name}",
+    "questsMembers": " · {count, plural, one {# membre} other {# membres}}",
+    "questsMilestone": "Jalon {current} sur {total}",
+    "questsReward": "Récompense",
+    "questsOpen": "Ouvrir la quête",
+    "questsLastUpdated": "Dernière mise à jour {when}",
+    "questsEmpty": "Pas encore de quêtes actives",
+    "questsEmptyBody": "Les quêtes actives donnent à l’espace un objectif partagé, un lead et une récompense. Lancez-en une pour rassembler les membres.",
+    "questsCreate": "Créer une quête",
+    "questsError": "Les quêtes n’ont pas pu être chargées.",
+    "topSignalsTitle": "Signaux du moment · 7 derniers jours",
+    "topSignalsSeeMore": "Voir plus",
+    "topSignalsCreatedBy": "Créé par",
+    "topSignalsComments": "{count, plural, one {# commentaire} other {# commentaires}}",
+    "topSignalsEmpty": "Aucun nouveau signal cette semaine",
+    "topSignalsEmptyBody": "Les signaux sont l’endroit où les membres partagent ce qui leur passe par la tête — idées, actualités et sujets qui méritent l’attention de l’espace.",
+    "topSignalsPost": "Publier un signal",
+    "topSignalsError": "Les signaux n’ont pas pu être chargés.",
+    "liquidTreasuryTitle": "Trésorerie",
+    "liquidTreasuryEmptyTitle": "Pas encore de fonds liquides",
+    "liquidTreasuryEmptyBody": "Les avoirs USDC, EURC et ETH apparaîtront ici dès que cet espace aura des actifs liquides en trésorerie.",
+    "liquidTreasurySeeMore": "Voir plus",
+    "liquidTreasuryError": "La trésorerie n’a pas pu être chargée."
   },
   "Landing": {
     "brand": "Hypha",
@@ -6140,6 +6203,15 @@
   "SpaceContext": {
     "title": "Boussole",
     "propose": "Soumettre au vote",
+    "sections": {
+      "mission": "Mission",
+      "vision": "Vision",
+      "strategy": "Stratégie",
+      "objectives": "Objectifs à court terme",
+      "keyRepositories": "Dépôts clés",
+      "tools": "Outils que nous utilisons",
+      "howWeDecide": "Comment nous décidons ce sur quoi nous travaillons"
+    },
     "filters": {
       "all": "Toutes",
       "proposed": "En vote",
@@ -6155,9 +6227,9 @@
       "notStarted": "Non commencée"
     },
     "card": {
-      "emptyBody": "No draft yet.",
-      "proposalFallback": "Proposal",
-      "viewProposal": "View proposal",
+      "emptyBody": "Pas encore de brouillon.",
+      "proposalFallback": "Proposition",
+      "viewProposal": "Voir la proposition",
       "openDiscussion": "Ouvrir la discussion",
       "contributors": "{count, plural, one {# contributeur} other {# contributeurs}}",
       "edited": "modifiée {when}",
@@ -6170,13 +6242,13 @@
       "title": "Pas encore de boussole",
       "description": "Définissez qui est cet espace — mission, vision, stratégie et plus. Ouvrez une section pour en discuter avec les membres, mentionnez son agent quand vous voulez un brouillon, et ratifiez-la par une proposition quand elle est prête.",
       "startMission": "Commencer par la mission",
-      "filter": "No sections in this filter."
+      "filter": "Aucune section dans ce filtre."
     },
     "chat": {
       "title": "Discussion de la section",
       "empty": "Lance une conversation pour travailler sur un brouillon de {section}.",
       "close": "Fermer la discussion",
-      "loadError": "Could not load this section chat.",
+      "loadError": "Impossible de charger le chat de cette section.",
       "connecting": "Connexion à la discussion…",
       "unavailable": "La discussion est indisponible pour le moment. Réessayez plus tard.",
       "signInHint": "Connectez-vous pour discuter de cette section avec les membres.",
@@ -6188,7 +6260,7 @@
       "draftPlaceholder": "Collez ou écrivez {section} ici…",
       "draftUpdated": "Un membre ou l’agent a enregistré un brouillon plus récent.",
       "loadLatest": "Charger le plus récent",
-      "saveDraft": "Save draft",
+      "saveDraft": "Enregistrer le brouillon",
       "saving": "Enregistrement…",
       "propose": "Soumettre au vote",
       "skills": {
@@ -6208,9 +6280,9 @@
       "header": "Créer une proposition",
       "title": "Ratifier la boussole : {sections}",
       "titleShort": "Ratifier les sections de la boussole",
-      "sections": "Sections to ratify",
+      "sections": "Sections à ratifier",
       "alreadyVoting": "Déjà en vote (Accord n°{agreement})",
-      "noDraft": "No draft yet",
+      "noDraft": "Pas encore de brouillon",
       "proposalType": "Type de proposition",
       "proposalTypeValue": "Ratifier la/les section(s) de la boussole",
       "contentPrefilled": "prérempli à partir des brouillons",
@@ -6223,8 +6295,8 @@
       "ratifiedUnchanged": "Ratifiée n°{agreement} — aucune modification de brouillon"
     },
     "error": {
-      "load": "Impossible de charger l’objectif.",
-      "retry": "Try again",
+      "load": "Impossible de charger la Boussole.",
+      "retry": "Réessayer",
       "save": "Impossible d'enregistrer ce brouillon.",
       "link": "Impossible de lier cette proposition aux sections de la Boussole.",
       "change": "Impossible de mettre à jour cette section. Réessayez.",
@@ -6362,7 +6434,8 @@
       "hintFill": "Se remplit en direct pendant la discussion · cliquez sur une section pour la modifier",
       "hintEdit": "Cliquez sur une section pour la modifier",
       "notSetChat": "Pas encore défini — répondez dans le chat ou cliquez pour modifier",
-      "notSetEdit": "Pas encore défini — cliquez pour modifier"
+      "notSetEdit": "Pas encore défini — cliquez pour modifier",
+      "stillLoading": "Votre brouillon est encore en cours de chargement. Réessayez."
     },
     "updates": {
       "before": "Avant",
@@ -6471,7 +6544,9 @@
     },
     "error": {
       "load": "Impossible de charger les quêtes.",
-      "retry": "Réessayer"
+      "loadDetail": "Impossible de charger cette quête.",
+      "retry": "Réessayer",
+      "backToList": "Retour aux quêtes"
     }
   },
   "AuthServer": {
@@ -6562,7 +6637,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Lire les espaces",
-          "covers": "Détails de l’espace, membres, propositions, vos votes, signaux et discussions, quêtes.",
+          "covers": "Détails de l’espace, membres, propositions, vos votes, signaux et discussions, quêtes, Compass.",
           "help": "Ce qu’elle lit est envoyé au fournisseur de l’application d’IA."
         },
         "agreementsVote": {
@@ -6582,6 +6657,18 @@
           "covers": "Créer des brouillons de quêtes, publier des mises à jour de quêtes.",
           "help": "Les brouillons sont à relire et soumettre par vous. Les mises à jour ne vont que sur les quêtes que vous menez ou dont vous faites partie, en votre nom. Les mises à jour ne peuvent être ni modifiées ni supprimées. Non sélectionné sauf si vous cochez la case.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra rédiger des brouillons de quêtes et publier des mises à jour de quêtes en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
+        },
+        "spacesCreate": {
+          "title": "Créer des Spaces",
+          "covers": "Préparer de nouveaux Spaces que vous approuvez.",
+          "help": "Rien n'est créé avant que vous approuviez chaque Space sur Hypha et le signiez avec votre portefeuille. Non sélectionné sauf si vous le cochez.",
+          "warning": "Hypha n'a pas approuvé cette application. Si vous l'autorisez, elle peut vous demander de créer des Spaces en votre nom. Autorisez-la seulement si vous lui faites confiance et que vous avez lancé ceci vous-même."
+        },
+        "compassWrite": {
+          "title": "Écrire Compass",
+          "covers": "Ajouter des sections Compass, modifier les brouillons, proposer leur retrait, retirer des sections suggérées (ce qui les supprime définitivement), commenter leurs discussions.",
+          "help": "Écrit en votre nom, dans les espaces ci-dessous. Elle ne peut pas soumettre une section au vote : vous le faites dans Hypha avec votre wallet. Les commentaires ne peuvent être ni modifiés ni supprimés. Non sélectionné sauf si vous cochez la case.",
+          "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra ajouter des sections Compass, modifier des brouillons, retirer des sections suggérées (ce qui les supprime définitivement) et commenter leurs discussions en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
         "offlineAccess": {
           "title": "Rester connecté",
@@ -6616,6 +6703,69 @@
       "detailsFor": "Détails : {subject}",
       "detailsWarned": "Détails et avertissement : {subject}",
       "writeShort": "Écriture"
+    },
+    "operation": {
+      "title": "Approuver une opération",
+      "asks": "{app} le demande sur {channel}.",
+      "approve": "Approuver et signer",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "closing": "Cette fenêtre va se fermer.",
+      "signedIn": "Connecté en tant que {person}. C'est irréversible.",
+      "details": "En approuvant, il est créé sur le réseau Base, envoyé depuis ton propre wallet. Ton wallet le signe ; Hypha ne signe jamais à ta place. Hypha paie les frais de réseau.",
+      "lostTrack": "Ton portefeuille l'a envoyé, mais cette page en a perdu la trace. Ne réessaie pas : l'app affichera le Space une fois confirmé.",
+      "otherPerson": "Tu es connecté en tant que {name}, mais cette demande concerne un autre compte. Connecte-toi avec le compte qui a fait la demande, puis rouvre le lien.",
+      "signInTitle": "Connecte-toi pour approuver",
+      "signInIntro": "Connecte-toi avec ton compte Hypha pour examiner ce que l'app demande.",
+      "field": {
+        "operation": "Opération",
+        "kind": "Type",
+        "title": "Nom",
+        "description": "Description",
+        "slug": "Nom du lien",
+        "join": "Comment on rejoint",
+        "access": "Qui voit son activité",
+        "discoverability": "Qui peut le trouver"
+      },
+      "join": {
+        "open": "Tout le monde peut rejoindre",
+        "token": "Détenteurs de jetons",
+        "invite": "Sur invitation",
+        "other": "Autre"
+      },
+      "level": {
+        "public": "Public",
+        "network": "Membres du réseau Hypha",
+        "organisation": "Membres de l'organisation",
+        "space": "Membres du Space uniquement"
+      },
+      "state": {
+        "signing": "Demande de signature à ton portefeuille...",
+        "waiting": "Envoyé. En attente de la confirmation du réseau...",
+        "done": "Terminé. Ton Space est créé ; tu peux revenir à l'app.",
+        "cancelled": "Annulé. Rien n'a été créé.",
+        "unknown": "Ton wallet s'est arrêté avant de confirmer l'envoi. Il ne s'est probablement rien passé, mais vérifie l'activité de ton wallet avant de réessayer.",
+        "failed": "Cela n'a pas pu être terminé.",
+        "unrecorded": "Ton portefeuille l'a envoyé, mais Hypha n'a pas pu l'enregistrer, donc il ne peut pas être confirmé ici. Vérifie l'activité de ton portefeuille et ne réessaie pas.",
+        "elsewhere": "Ceci a été approuvé et attend ton portefeuille, peut-être dans un autre onglet. Termine là-bas ; cette page se met à jour toute seule."
+      },
+      "refused": {
+        "notPending": "Cette demande ne peut plus être approuvée. Reviens à l'app et recommence.",
+        "appNotAllowed": "Cette app ne peut plus demander cela. Rien n'a été créé.",
+        "noWallet": "Ton compte n'a pas encore de portefeuille capable de signer ceci. Ouvre Hypha une fois pour le configurer, puis réessaie.",
+        "signerMismatch": "Ton portefeuille est connecté à un autre compte. Déconnecte-le, puis réessaie.",
+        "signedOut": "Ta session a expiré. Reconnecte-toi, puis réessaie.",
+        "unavailable": "Impossible de vérifier pour le moment. Réessaie dans un instant.",
+        "failed": "Une erreur s'est produite. Réessaie dans un instant.",
+        "slugTaken": "Un autre Space a pris ce nom de lien après la demande de l'app. Annule, puis recrée-le dans l'app avec un autre nom de lien."
+      },
+      "operations": {
+        "spaceCreate": "Créer un Space"
+      },
+      "kind": {
+        "sandbox": "Space de test",
+        "space": "Space"
+      }
     }
   },
   "ConnectAgent": {

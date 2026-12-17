@@ -25,7 +25,9 @@ vi.mock('@hypha-platform/core/client', () => ({
   },
 }));
 const chatButton = vi.fn();
+let callsOn = false;
 vi.mock('@hypha-platform/epics', () => ({
+  useMemberCallsEnabled: () => callsOn,
   APP_CHROME_AVATAR_TRIGGER: 'avatar-trigger',
   APP_CHROME_ICON_TRIGGER: 'icon-trigger',
   HumanSidebarTrigger: (props: { calls?: boolean }) => {
@@ -92,6 +94,7 @@ describe('white-label top-bar controls', () => {
   beforeEach(() => {
     auth = { isAuthenticated: false, isLoading: false };
     theme = 'light';
+    callsOn = false;
     vi.clearAllMocks();
   });
   afterEach(cleanup);
@@ -132,6 +135,13 @@ describe('white-label top-bar controls', () => {
     expect(order()[1]).toBe('chat');
     expect(q('[data-wl-profile-trigger]')).not.toBeNull();
     expect(chatButton).toHaveBeenCalledWith({ calls: false });
+  });
+
+  it('the chat button gets the call dot where the partner site has calls on', () => {
+    auth = { isAuthenticated: true, isLoading: false };
+    callsOn = true;
+    render(<WhiteLabelTopBarControls showAuthControl chatOn />);
+    expect(chatButton).toHaveBeenCalledWith({ calls: true });
   });
 
   it('no chat button signed out, without chat, or without login', () => {

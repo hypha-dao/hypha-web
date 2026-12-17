@@ -26,6 +26,11 @@ import {
 import { signalDetailPath } from '../lib/signal-detail-path';
 import { signalListImage } from '../utils/signal-media';
 import { SignalUpvoteButton } from './signal-upvote-button';
+import {
+  SPACE_OVERVIEW_ASK_PROVIDER_CLASS,
+  SPACE_OVERVIEW_ASK_PROVIDER_STYLE,
+  SPACE_OVERVIEW_ASK_SECTION_CLASS,
+} from './space-overview-ask-chrome';
 
 const EYEBROW =
   'flex min-w-0 max-w-full items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground';
@@ -159,10 +164,10 @@ export function SpaceOverviewLead({
     return (
       <section
         aria-label={askTitle}
-        className="box-border w-full min-w-0"
+        className={SPACE_OVERVIEW_ASK_SECTION_CLASS}
         data-space-overview-ask=""
       >
-        <header className="flex w-full flex-col items-start gap-2 border-b border-border pb-2 text-left">
+        <header className="flex w-full flex-col items-start gap-2 text-left">
           <p className={EYEBROW}>
             <Sparkles
               className="size-3.5 shrink-0"
@@ -175,7 +180,11 @@ export function SpaceOverviewLead({
             {askTitle}
           </h2>
         </header>
-        <SidebarProvider open className="h-auto min-h-[24rem]">
+        <SidebarProvider
+          open
+          className={SPACE_OVERVIEW_ASK_PROVIDER_CLASS}
+          style={SPACE_OVERVIEW_ASK_PROVIDER_STYLE}
+        >
           <AiLeftPanel embed="page" />
         </SidebarProvider>
       </section>

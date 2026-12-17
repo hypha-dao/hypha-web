@@ -1,6 +1,11 @@
 import { isTabVisible } from './tabs';
 import type { DetailView, Tab } from './types';
 
+/** Same namespace as `spaceQuestDetailPath` in core — keep in step. */
+function questDetailSection(questSlug: string, ...rest: string[]): string {
+  return ['quests', 'quest', encodeURIComponent(questSlug), ...rest].join('/');
+}
+
 /**
  * Checks for the quest detail pages of the white-label tree. Pure, so they can
  * be tested without the pages.
@@ -8,7 +13,7 @@ import type { DetailView, Tab } from './types';
 
 /**
  * Segments a quest slug never takes (`RESERVED_QUEST_SLUGS` in core): the
- * create page and the drafts routes beside `quests/[questSlug]`.
+ * create page and the drafts routes under `/quests/`.
  */
 export const RESERVED_QUEST_SLUGS: readonly string[] = [
   'new',
@@ -64,8 +69,8 @@ export function questDetailHrefs(
   { detailView = 'embedded' }: { detailView?: DetailView } = {},
 ): { list: string; quest: string; tasks: string } {
   const list = sectionHref('quests');
-  const detail = sectionHref(`quests/${encodeURIComponent(questSlug)}`);
-  const tasks = sectionHref(`quests/${encodeURIComponent(questSlug)}/tasks`);
+  const detail = sectionHref(questDetailSection(questSlug));
+  const tasks = sectionHref(questDetailSection(questSlug, 'tasks'));
   return {
     list,
     quest: detailView === 'embedded' ? detail : list,
@@ -96,7 +101,7 @@ export function questCreateHrefs(
     return { list, quest: () => list, proposal: () => list };
   }
   const quest = (questSlug: string) =>
-    sectionHref(`quests/${encodeURIComponent(questSlug)}`);
+    sectionHref(questDetailSection(questSlug));
   return {
     list,
     quest,

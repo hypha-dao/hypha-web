@@ -16,6 +16,7 @@ import {
   questListBucket,
   questOverviewVisibility,
   readableQuestErrorMessage,
+  spaceQuestDetailHref,
   bulletsToMarkdownList,
   useMe,
   ensureQuestRoom,
@@ -1367,7 +1368,7 @@ export function SpaceQuestDetail({
     coherenceSlug: chatSlug,
     questChatRequested,
   } = useHumanChatPanel();
-  const { quest, isLoading, error, refresh } = useSpaceQuestDetail(
+  const { quest, isLoading, error, viewState, refresh } = useSpaceQuestDetail(
     spaceSlug,
     questSlug,
   );
@@ -1419,9 +1420,7 @@ export function SpaceQuestDetail({
     [person],
   );
 
-  const baseHref = `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
-    questSlug,
-  )}`;
+  const baseHref = spaceQuestDetailHref(locale, spaceSlug, questSlug);
   const listHref = `/${locale}/dho/${spaceSlug}/quests`;
   const questNeighbors = useMemo(() => {
     const ordered = [...(questList?.quests ?? [])]
@@ -1439,9 +1438,7 @@ export function SpaceQuestDetail({
     const next =
       index >= 0 && index < ordered.length - 1 ? ordered[index + 1] : null;
     const hrefFor = (slug: string) => {
-      const base = `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
-        slug,
-      )}`;
+      const base = spaceQuestDetailHref(locale, spaceSlug, slug);
       return tab === 'overview' ? base : `${base}/${tab}`;
     };
     return {
@@ -1647,7 +1644,7 @@ export function SpaceQuestDetail({
         quest.slug,
         latestTask.description,
         spaceSlug,
-        { channel: 'quest' },
+        { channel: 'quest', roomKind: 'quest-task' },
       );
     })();
     previousTaskSlugRef.current = activeTaskSlug;
@@ -1666,7 +1663,7 @@ export function SpaceQuestDetail({
     taskSlug,
   ]);
 
-  if (isLoading) {
+  if (viewState === 'loading' || isLoading) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-20 w-full" />
@@ -1678,10 +1675,10 @@ export function SpaceQuestDetail({
     );
   }
 
-  if (error || !quest) {
+  if (viewState === 'error' || error || !quest) {
     return (
       <div className="border border-error-6 bg-background-2 px-4 py-6">
-        <p className="text-2 text-error-11">This quest could not be loaded.</p>
+        <p className="text-2 text-error-11">{t('error.loadDetail')}</p>
         <div className="mt-3 flex gap-2">
           <Button
             type="button"
@@ -1689,10 +1686,10 @@ export function SpaceQuestDetail({
             colorVariant="neutral"
             onClick={() => void refresh()}
           >
-            Retry
+            {t('error.retry')}
           </Button>
           <Button asChild variant="ghost" colorVariant="neutral">
-            <Link href={listHref}>Back to quests</Link>
+            <Link href={listHref}>{t('error.backToList')}</Link>
           </Button>
         </div>
       </div>

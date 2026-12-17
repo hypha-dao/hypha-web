@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import {
   DocumentsSections,
+  namedSpaceScreen,
   SpaceTabAccessWrapper,
 } from '@hypha-platform/epics';
 import { DirectionType } from '@hypha-platform/core/client';
@@ -26,7 +27,12 @@ export default async function WhiteLabelAgreementsPage(
     <SpaceTabAccessWrapper spaceId={web3SpaceId} spaceSlug={slug}>
       <div className="flex flex-col gap-4 py-4">
         <TabScreenTitle
-          title={tCommon('Agreements')}
+          title={namedSpaceScreen(
+            'agreements',
+            tCommon('Agreements'),
+            space.screenLayout,
+            lang,
+          )}
           count={space.documentCount ?? null}
           lang={lang}
         />

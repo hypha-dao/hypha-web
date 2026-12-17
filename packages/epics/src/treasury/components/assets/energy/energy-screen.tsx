@@ -15,6 +15,7 @@ import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyViewToggle, type EnergyView } from './energy-view-toggle';
 import { EnergySectionSkeleton } from './loading-skeletons';
+import { useSpaceMenuLabel } from '../../../../common/use-named-space-screen';
 import {
   EYEBROW,
   MemberEnergyHome,
@@ -33,6 +34,7 @@ import {
 export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
   const locale = useLocale();
   const t = useTranslations('Energy.home');
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'energy');
   const tSpaces = useTranslations('Spaces');
   const { space } = useSpaceBySlug(spaceSlug);
   const collectiveLabel = energySpaceNoun(space?.screenLayout, locale, {
@@ -120,7 +122,7 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
                 className={cn(TITLE, 'min-w-0 flex-1')}
                 style={{ fontFamily: 'var(--font-family-heading)' }}
               >
-                {t('collectiveTitle', { name: collectiveLabel })}
+                {screenTitle}
               </h1>
               <EnergyViewToggle
                 value={view}

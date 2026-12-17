@@ -48,6 +48,16 @@ export function mapSectionRow(
   if (status === 'ratified' && row.ratifiedDocumentId == null) {
     status = row.markdown?.trim() ? 'draft' : 'not_started';
   }
+  // Withdraw deletes the proposal row (`ON DELETE SET NULL`). The stored
+  // status stays `proposed`, so Compass would keep showing On voting.
+  if (status === 'proposed' && row.proposalDocumentId == null) {
+    status =
+      row.ratifiedDocumentId != null
+        ? 'ratified'
+        : row.markdown?.trim()
+        ? 'draft'
+        : 'not_started';
+  }
   const markdown = row.markdown ?? '';
   const ratifiedMarkdown =
     row.ratifiedDocumentId != null ? row.ratifiedMarkdown ?? markdown : null;
@@ -71,6 +81,7 @@ export function mapSectionRow(
     proposalDocumentId: row.proposalDocumentId ?? null,
     ratifiedDocumentId: row.ratifiedDocumentId ?? null,
     ratifiedAt: toIso(row.ratifiedAt),
+    removedAt: toIso(row.removedAt),
     chatRoomId: row.chatRoomId?.trim() || null,
     updatedByPersonId: row.updatedByPersonId ?? null,
     createdAt,

@@ -94,6 +94,13 @@ function proposalUpdate(questId: number) {
   };
 }
 
+const active = quest({
+  id: 3,
+  slug: 'in-flight',
+  name: 'Active quest',
+  status: 'active',
+  proposalStatus: 'accepted',
+});
 const voting = quest({
   id: 1,
   slug: 'voting',
@@ -148,6 +155,8 @@ vi.mock('@hypha-platform/authentication', () => ({
 vi.mock('@hypha-platform/core/client', () => ({
   DirectionType: { ASC: 'asc', DESC: 'desc' },
   POLL: { BACKGROUND: 0 },
+  spaceQuestDetailHref: (lang: string, space: string, slug: string) =>
+    `/${lang}/dho/${space}/quests/quest/${slug}`,
   DEFAULT_SIGNAL_WORKFLOW: { statuses: [], boards: [] },
   formatQuestCalendarDate: () => '',
   isRejectedProposedQuest: (quest: {
@@ -186,15 +195,15 @@ vi.mock('../../../spaces/hooks/use-can-mutate-in-space.web3.rpc', () => ({
 vi.mock('../../hooks/use-space-quests', () => ({
   useSpaceQuests: () => ({
     overview: {
-      quests: [voting, rejected],
+      quests: [active, voting, rejected],
       counts: {
-        active: 0,
+        active: 1,
         proposed: 1,
         paused: 0,
         completed: 0,
         rejected: 1,
         archived: 0,
-        total: 2,
+        total: 3,
       },
     },
     isLoading: false,
@@ -212,6 +221,24 @@ afterEach(() => {
 });
 
 describe('rejected quest tab', () => {
+  it('selects Active by default and lists active quests', () => {
+    render(<SpaceQuestsSection spaceSlug="sandbox" />);
+
+    expect(
+      screen.getByTestId('quest-status-active').getAttribute('data-state'),
+    ).toBe('active');
+    expect(
+      screen.getByTestId('quest-status-proposed').getAttribute('data-state'),
+    ).toBe('inactive');
+
+    const list = screen.getByTestId('quest-list-grid');
+    expect(list.textContent).toContain('Active quest');
+    expect(list.textContent).not.toContain('Voting quest');
+    expect(list.textContent).not.toContain('Voted down');
+    expect(screen.getByTestId('quest-card-in-flight')).toBeTruthy();
+    expect(screen.queryByTestId('quest-card-voting')).toBeNull();
+  });
+
   it('lists a rejected proposal under Rejected and not under On voting', () => {
     render(<SpaceQuestsSection spaceSlug="sandbox" />);
 
@@ -236,9 +263,11 @@ describe('rejected quest tab', () => {
       expect.stringContaining('filters.rejected'),
     ]);
 
+    fireEvent.mouseDown(screen.getByTestId('quest-status-proposed'));
     const votingList = screen.getByTestId('quest-list-grid');
     expect(votingList.textContent).toContain('Voting quest');
     expect(votingList.textContent).not.toContain('Voted down');
+    expect(votingList.textContent).not.toContain('Active quest');
     expect(screen.getByTestId('quest-card-voting').textContent).toContain(
       'Vlad · 3h ago: proposed, waiting for votes',
     );

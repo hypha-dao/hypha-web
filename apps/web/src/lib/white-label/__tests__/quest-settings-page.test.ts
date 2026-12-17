@@ -25,7 +25,7 @@ import {
   WL_DETAIL_VIEW_HEADER,
   WL_MODE_HEADER,
 } from '..';
-import WhiteLabelQuestTabPage from '../../../app/(wl)/wl/[id]/[lang]/quests/[questSlug]/[questTab]/page';
+import WhiteLabelQuestTabPage from '../../../app/(wl)/wl/[id]/[lang]/quests/quest/[questSlug]/[questTab]/page';
 
 const AUTH = JSON.stringify({
   privyClientId: 'client-1',

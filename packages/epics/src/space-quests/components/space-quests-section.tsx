@@ -8,6 +8,7 @@ import {
   questHealthDisplay,
   questListBucket,
   resolveEffectiveBoard,
+  spaceQuestDetailHref,
   useSignalWorkflow,
   useSpaceProposalsWeb3Rpc,
   useWithdrawnProposalsWeb3Rpc,
@@ -48,6 +49,7 @@ import { FilterMultiSelect } from '../../coherence/components/signal-feed-filter
 import { useSpaceDocumentsWithStatuses } from '../../governance/hooks/use-space-documents-with-statuses';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { ActionGate, useActionStatus } from '../../common/action-capabilities';
+import { useSpaceMenuLabel } from '../../common/use-named-space-screen';
 import { PersonAvatar } from '../../people/components/person-avatar';
 import {
   DEFAULT_QUEST_FEED_LAYOUT,
@@ -521,6 +523,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
   const { getAccessToken } = useAuthentication();
   const { person } = useMe();
   const { space } = useSpaceBySlug(spaceSlug);
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'quests');
   const web3SpaceId = chainSpaceId(space?.web3SpaceId);
   const { spaceProposalsIds } = useSpaceProposalsWeb3Rpc({
     spaceId: web3SpaceId,
@@ -542,7 +545,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
     enabled: createLive,
   });
   const spaceMembers = useQuestSpaceMembers(spaceSlug);
-  const [status, setStatus] = useState<QuestListFilter>('proposed');
+  const [status, setStatus] = useState<QuestListFilter>('active');
   const [search, setSearch] = useState('');
   const [personIds, setPersonIds] = useState<number[]>([]);
   const [domainSlugs, setDomainSlugs] = useState<string[]>([]);
@@ -730,7 +733,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
       ) : null}
       <header className="flex w-full flex-wrap items-center justify-between gap-3">
         <h1 className={QUEST_LIST_TITLE_CLASS}>
-          {t('title')}
+          {screenTitle}
           <span className="ml-2 text-4 font-normal text-muted-foreground">
             | {new Intl.NumberFormat(locale).format(counts.total)}
           </span>
@@ -945,9 +948,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
                   resolveEffectiveBoard(quest.domain, workflowConfig),
                 ) ?? null
               : null;
-            const href = `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
-              quest.slug,
-            )}`;
+            const href = spaceQuestDetailHref(locale, spaceSlug, quest.slug);
             return layout === 'list' ? (
               <QuestRow
                 key={quest.slug}

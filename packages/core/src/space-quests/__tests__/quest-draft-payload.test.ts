@@ -8,6 +8,7 @@ import {
 import { buildQuestProposalDescription } from '../markdown';
 import {
   schemaCreateSpaceQuest,
+  schemaPatchSpaceQuest,
   schemaQuestCreateDraftPayload,
   schemaSaveQuestDraft,
 } from '../validation';
@@ -79,6 +80,21 @@ describe('quest create draft payload', () => {
         name: 'Named',
         leadPersonId: 7,
         draftId: 12,
+        expectedUpdatedAt: '2026-12-12T08:00:00.000Z',
+      }).draftId,
+    ).toBe(12);
+    expect(
+      schemaCreateSpaceQuest.safeParse({
+        name: 'Named',
+        leadPersonId: 7,
+        draftId: 12,
+      }).success,
+    ).toBe(false);
+    expect(
+      schemaPatchSpaceQuest.parse({
+        proposalDocumentId: 44,
+        draftId: 12,
+        expectedUpdatedAt: '2026-12-12T08:00:00.000Z',
       }).draftId,
     ).toBe(12);
   });

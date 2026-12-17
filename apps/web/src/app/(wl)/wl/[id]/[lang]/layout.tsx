@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { routing } from '@hypha-platform/i18n';
 import {
   SpaceAccentPortalBridge,
+  SpaceCallJoinHeroBanner,
   SpaceCreatedOnText,
   isSafeImageUrl,
 } from '@hypha-platform/epics';
@@ -31,7 +32,7 @@ import {
 import { WhiteLabelSignOutReload } from '@web/components/white-label/auth-control';
 import { WhiteLabelShell } from '@web/components/white-label/shell';
 import { WhiteLabelChatPanel } from '@web/components/white-label/chat-panel';
-import { isWhiteLabelChatOn } from '../../../_lib/chat';
+import { isWhiteLabelCallsOn, isWhiteLabelChatOn } from '../../../_lib/chat';
 import { getWhiteLabelSpace } from '../../../_lib/space';
 import { getSpaceTabs } from '../../../_lib/tabs';
 
@@ -59,7 +60,8 @@ async function getCounts(web3SpaceId: unknown): Promise<{
 /**
  * Space frame of the white-label tree: the shell (top bar and section menu),
  * hero and page, the same on a mapped host and in the iframe. No settings,
- * subscription, call banner, membership CTA or aside panel.
+ * subscription, membership CTA or aside panel; the call banner only on a host
+ * whose partner site has calls on.
  */
 export default async function WhiteLabelSpaceLayout({
   children,
@@ -93,13 +95,14 @@ export default async function WhiteLabelSpaceLayout({
 
   const space = await getWhiteLabelSpace(slug);
 
-  const [tCommon, coherenceEnabled, memoryEnabled, counts, chatOn] =
+  const [tCommon, coherenceEnabled, memoryEnabled, counts, chatOn, callsOn] =
     await Promise.all([
       getTranslations('Common'),
       getEnableCoherence(),
       getEnableSpaceMemory(),
       getCounts(space.web3SpaceId),
       isWhiteLabelChatOn(slug),
+      isWhiteLabelCallsOn(slug),
     ]);
 
   const rawLead = space.leadImage?.trim();
@@ -130,6 +133,18 @@ export default async function WhiteLabelSpaceLayout({
         title: space.title,
       })}
       revealMetaLabel={tCommon('spaceBannerRevealMeta')}
+      beforeBanner={
+        // A call in the Space's room: join it from above the hero, as on the
+        // main app.
+        callsOn ? (
+          <SpaceCallJoinHeroBanner
+            spaceSlug={slug}
+            chatRoomId={space.chatRoomId}
+            web3SpaceId={space.web3SpaceId ?? undefined}
+            spaceTitle={space.title}
+          />
+        ) : undefined
+      }
     />
   );
 

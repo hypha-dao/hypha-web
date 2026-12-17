@@ -8,14 +8,15 @@ import {
 
 export type UseMembersReturn = {
   persons: {
-    data: Person[];
+    data?: Person[];
     pagination?: PaginationMetadata;
   };
   spaces: {
-    data: Space[];
+    data?: Space[];
     pagination?: PaginationMetadata;
   };
   isLoading: boolean;
+  error?: unknown;
   updateMembers: () => Promise<void>;
 };
 

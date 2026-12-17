@@ -13,6 +13,7 @@ import {
   useBankCustomerStatus,
   useTransfers,
   useVaults,
+  useSpaceMenuLabel,
 } from '@hypha-platform/epics';
 import {
   Button,
@@ -35,7 +36,7 @@ export function TreasuryTabs({
   spaceSlug,
   web3SpaceId,
 }: TreasuryTabsProps) {
-  const tCommon = useTranslations('Common');
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'treasury');
   const tTreasury = useTranslations('TreasuryTab');
   const tProfile = useTranslations('Profile');
   const format = useFormatter();
@@ -63,7 +64,7 @@ export function TreasuryTabs({
 
   return (
     <div className="flex w-full flex-col gap-4 py-4">
-      <TabScreenTitle title={tCommon('Treasury')} count={walletCount} />
+      <TabScreenTitle title={screenTitle} count={walletCount} />
       <Tabs
         value={activeTab}
         onValueChange={setActiveTab}

@@ -25,10 +25,16 @@ describe('signals:write in the scope vocabulary', () => {
     expect(AUTH_SERVER_SCOPES).toContain('signals:write');
     expect(AUTH_SERVER_WRITE_SCOPES).toContain('signals:write');
     // #2610 batch 4b: quests:write follows the same two rules.
-    expect(ALWAYS_UNTICKED_SCOPES).toEqual(['signals:write', 'quests:write']);
+    expect(ALWAYS_UNTICKED_SCOPES).toEqual([
+      'signals:write',
+      'quests:write',
+      'spaces:create',
+      'compass:write',
+    ]);
     expect(SCOPES_REQUIRING_SPACES_READ).toEqual([
       'signals:write',
       'quests:write',
+      'compass:write',
     ]);
   });
 
@@ -69,14 +75,16 @@ describe('allowed scopes per channel', () => {
       'offline_access',
       'signals:write',
       'quests:write',
+      'compass:write',
     ]);
   });
 
-  it('the API keeps what it accepted before, never signals:write, whatever the switch', () => {
+  it('the API keeps what it accepted before plus spaces:create, never signals:write, whatever the switch', () => {
     for (const options of [off, on]) {
       expect(allowedScopesForResource(API, options)).toEqual([
         'spaces:read',
         'agreements:vote',
+        'spaces:create',
         'offline_access',
       ]);
       expect(scopesForResourceKind('api', options)).not.toContain(
@@ -85,7 +93,10 @@ describe('allowed scopes per channel', () => {
     }
     expect([...API_RESOURCE_SCOPES].sort()).toEqual(
       AUTH_SERVER_SCOPES.filter(
-        (s) => s !== 'signals:write' && s !== 'quests:write',
+        (s) =>
+          s !== 'signals:write' &&
+          s !== 'quests:write' &&
+          s !== 'compass:write',
       ).sort(),
     );
   });

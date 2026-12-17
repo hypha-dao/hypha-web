@@ -75,6 +75,12 @@ vi.mock('@hypha-platform/authentication', () => ({
     user: null,
     isLoading: false,
   }),
+  useAccessTokenReady: () => ({
+    getAccessToken: async () => null,
+    isAuthenticated: false,
+    isAuthLoading: false,
+    accessTokenReady: true,
+  }),
 }));
 
 vi.mock('@hypha-platform/core/client', async () => {
@@ -429,7 +435,7 @@ describe('quest create destinations', () => {
         spaceSlug="sandbox"
         hrefs={{
           list: '/en/quests',
-          quest: (slug) => `/en/quests/${slug}`,
+          quest: (slug) => `/en/quests/quest/${slug}`,
           proposal: (slug) => `/en/agreements/proposal/${slug}`,
         }}
       />,

@@ -55,7 +55,13 @@ function setup(
       allowedPersonIds: new Set([TEST_PERSON]),
       scopesForResource: () =>
         env.MCP_WRITES_ENABLED === 'true'
-          ? ['spaces:read', 'signals:write', 'quests:write', 'offline_access']
+          ? [
+              'spaces:read',
+              'signals:write',
+              'quests:write',
+              'compass:write',
+              'offline_access',
+            ]
           : ['spaces:read', 'offline_access'],
       // The switch is the authorization server's; tests pass it through this env name.
       writesEnabled: env.MCP_WRITES_ENABLED === 'true',
@@ -99,6 +105,7 @@ function setup(
         'offline_access',
         'signals:write',
         'quests:write',
+        'compass:write',
       ],
       publishVotesOnChain: true,
     }),
@@ -109,12 +116,20 @@ function setup(
     signalUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/coherence?signal=${slug}`,
     questUrl: (space, slug) =>
-      `https://app.example/en/dho/${space}/quests/${slug}`,
+      `https://app.example/en/dho/${space}/quests/quest/${slug}`,
     questTaskUrl: (space, quest, task) =>
-      `https://app.example/en/dho/${space}/quests/${quest}/tasks/${task}`,
+      `https://app.example/en/dho/${space}/quests/quest/${quest}/tasks/${task}`,
     questDraftUrl: (space, id) =>
       `https://app.example/en/dho/${space}/quests/new?draft=${id}`,
     personUrl: (slug) => `https://app.example/en/profile/${slug}`,
+    compassUrl: (space, key) =>
+      `https://app.example/en/dho/${space}/compass${
+        key ? `?section=${key}` : ''
+      }`,
+    compassProposeUrl: (space, keys) =>
+      `https://app.example/en/dho/${space}/compass/create${
+        keys && keys.length > 0 ? `?sections=${keys.join(',')}` : ''
+      }`,
     keys: issuer.keys as never,
     log: (e) => logs.push(e),
     ...over,
@@ -300,6 +315,9 @@ describe('the real SDK client against the handler', () => {
       'hypha_get_quest',
       'hypha_list_quest_tasks',
       'hypha_get_quest_task',
+      'hypha_list_compass_sections',
+      'hypha_get_compass_section',
+      'hypha_get_compass_section_discussion',
     ]);
 
     const list = await client.callTool({
@@ -651,6 +669,29 @@ describe('the write tool and the step-up (#2744)', () => {
   );
 
   it.each([
+    'hypha_create_compass_section',
+    'hypha_update_compass_section',
+    'hypha_delete_compass_section',
+    'hypha_comment_compass_section',
+  ])(
+    '%s without compass:write gets a step-up for compass:write',
+    async (name) => {
+      const { handlers } = withWrite();
+      const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
+      const r = await handlers.mcp(
+        rpc(token, { ...callWrite, params: { name, arguments: {} } }),
+      );
+      expect(r.status).toBe(403);
+      expect(r.headers.get('www-authenticate') ?? '').toContain(
+        'scope="spaces:read compass:write"',
+      );
+      const body = (await r.json()) as { message: string };
+      expect(body.message).toContain('Compass');
+      expect(body.message).not.toContain('signals');
+    },
+  );
+
+  it.each([
     'hypha_create_quest_draft',
     'hypha_post_quest_update',
     'hypha_create_quest_task',
@@ -761,6 +802,10 @@ describe('the write tool and the step-up (#2744)', () => {
       'hypha_update_quest_task',
       'hypha_update_quest',
       'hypha_delete_quest',
+      'hypha_create_compass_section',
+      'hypha_update_compass_section',
+      'hypha_delete_compass_section',
+      'hypha_comment_compass_section',
     ]);
     const r = (await client.callTool({
       name: 'hypha_create_signal',
@@ -801,6 +846,11 @@ describe('the write tool and the step-up (#2744)', () => {
     expect(names).not.toContain('hypha_update_quest_task');
     expect(names).not.toContain('hypha_update_quest');
     expect(names).not.toContain('hypha_delete_quest');
+    expect(names).not.toContain('hypha_create_compass_section');
+    expect(names).not.toContain('hypha_update_compass_section');
+    expect(names).not.toContain('hypha_delete_compass_section');
+    expect(names).not.toContain('hypha_comment_compass_section');
+    expect(names).toContain('hypha_get_compass_section_discussion');
     await client.close();
   });
 });

@@ -83,6 +83,7 @@ import {
   isChatPanelVideoFile,
 } from './human-chat-panel/chat-panel-media-types';
 import { matrixMemberAvatarSquare } from './human-chat-panel/matrix-member-avatar';
+import { resolvePanelCallSpaceSlug } from './human-chat-panel/resolve-panel-call-space-slug';
 import { UseMembers } from '../spaces';
 import { useSpaceMembersAndDelegates } from '../spaces/hooks/use-space-members-and-delegates';
 import {
@@ -144,6 +145,7 @@ import { useChatRoomTyping } from './human-chat-panel/use-chat-room-typing';
 import type { ChatPanelTab } from './human-chat-panel';
 import { useQuestHelperEnabled } from './action-capabilities';
 import { useHumanChatPanel } from './human-chat-panel-context';
+import { planQuestChannelJoin } from './quest-channel-join';
 import {
   applyConversationRoomTitle,
   MyConnections,
@@ -190,10 +192,7 @@ import {
   shouldDelaySpaceSignalReset,
   shouldPreserveDirectMessageOnSpaceLeave,
 } from './human-chat-route-transition';
-import {
-  useCallJoinChime,
-  buildCallJoinHref,
-} from './human-chat-panel/use-call-join-chime';
+import { useCallJoinChime } from './human-chat-panel/use-call-join-chime';
 import { useCallJoinInvitation } from './human-chat-panel/use-call-join-invitation';
 import { HumanChatPanelCallJoinInvitation } from './human-chat-panel/human-chat-panel-call-join-invitation';
 import { shouldShowCallScaleWarning } from './human-chat-panel/call-scale-warning';
@@ -1267,6 +1266,8 @@ function HumanRightPanelBody(props: HumanRightPanelBodyProps) {
       <SpaceContextSidePanel
         spaceSlug={section.spaceSlug}
         sectionKey={section.sectionKey}
+        readOnly={section.readOnly}
+        proposeHref={section.proposeHref}
         onClose={closeSpaceContextSection}
       />
     );
@@ -1333,6 +1334,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     coherenceChannel,
     coherenceContextSectionKey,
     coherenceItemHref,
+    coherenceRoomKind,
     coherenceOpenNonce,
     open,
     closeCoherenceChat,
@@ -1423,10 +1425,16 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     mode === 'space' && spaceRoom === 'messages' && Boolean(spaceSlug?.trim());
   /** Last `?spaceChat=` deep link applied for this pathname (avoid re-entry). */
   const appliedSpaceChatRef = useRef<string | null>(null);
-  const callSpaceSlug =
-    (typeof spaceSlug === 'string' ? spaceSlug.trim() : '') ||
-    (!isDirectConversation ? coherenceSpaceSlug?.trim() : null) ||
-    null;
+  // #2955: calls use the channel's own space for a Messages channel, not the browsed page's.
+  // The display `spaceSlug` above is unchanged.
+  const callSpaceSlug = resolvePanelCallSpaceSlug({
+    mode,
+    isDirectConversation,
+    isNetworkSpaceChat,
+    coherenceSpaceSlug,
+    routeSpaceSlug,
+    coherencePublic,
+  });
   const { jwt: authToken, isLoadingJwt } = useJwt();
   const { useSendNotifications } = useHookRegistry();
   const { notifyCallStarted } = useSendNotifications({
@@ -1978,7 +1986,11 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     roomId,
   ]);
   useEffect(() => {
-    const activeSpaceSlug = spaceSlug?.trim() || null;
+    // Pair the room with the call's space (see `callSpaceSlug`), not the route's.
+    // The shared network room binds no space (as before).
+    const activeSpaceSlug = isNetworkSpaceChat
+      ? null
+      : callSpaceSlug?.trim() || null;
     const activeAuthToken = authToken?.trim() || null;
     const activeRoomId = roomId?.trim() || null;
     const canonicalRoomId =
@@ -1999,7 +2011,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     showFloatingDock,
     refusePersonPanelCall,
     space?.chatRoomId,
-    spaceSlug,
+    callSpaceSlug,
+    isNetworkSpaceChat,
   ]);
 
   const inSpaceCall =
@@ -2241,7 +2254,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
   });
 
   const callJoinNotificationTarget = useMemo(() => {
-    const slug = spaceSlug?.trim();
+    // #2955: link to the call's space (a Messages channel's own space), not the browsed page.
+    const slug = callSpaceSlug?.trim();
     const rid = roomId?.trim();
     if (!slug || !rid) return null;
     return {
@@ -2250,7 +2264,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
       roomId: rid,
       signalSlug: openSignalSlug,
     };
-  }, [spaceSlug, roomId, locale, openSignalSlug]);
+  }, [callSpaceSlug, roomId, locale, openSignalSlug]);
 
   const { joinAlertSoundEnabled, setJoinAlertSoundEnabled } = useCallJoinChime({
     callUiEnabled,
@@ -2259,6 +2273,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     roomCallDeviceCount: spaceCallRoomGroupDeviceCount,
     notification: joinChimeNotification,
     notificationTarget: callJoinNotificationTarget,
+    openJoin: routes.openCallJoin,
     matrixSessionReady: isMatrixAuthenticated && Boolean(client),
   });
 
@@ -3358,19 +3373,16 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
 
     const lang = locale;
     const target = callJoinNotificationTarget;
-    const relativePath =
+    const deepLink = routes.callJoinLink(
       target?.spaceSlug?.trim() && target.lang?.trim()
-        ? buildCallJoinHref(target)
-        : buildCallJoinHref({
+        ? target
+        : {
             lang,
             spaceSlug: callSpaceSlug,
             roomId: stableRoomId,
             signalSlug: openSignalSlug,
-          });
-    const deepLink =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}${relativePath}`
-        : relativePath;
+          },
+    );
     const actorDisplayName =
       [me?.name, me?.surname].filter(Boolean).join(' ').trim() ||
       me?.nickname?.trim() ||
@@ -3410,6 +3422,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     notifyCallStarted,
     locale,
     roomId,
+    routes,
     space?.title,
     spaceCallState,
     callSpaceSlug,
@@ -4890,30 +4903,46 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
             setIsJoining(false);
             return;
           }
-          const isCurrent = () =>
-            !cancelled && joinEpochRef.current === joinEpoch;
-          const openQuest = () =>
-            draftId
-              ? getQuestDraftRoom(openingSpaceSlug, draftId)
-              : getQuestRoom(openingSpaceSlug, questSlug);
-          if (targetRoomId) {
-            const openedRoomId = await openQuest();
-            if (!isCurrent()) return;
-            targetRoomId = openedRoomId;
+          const questJoin = planQuestChannelJoin({
+            roomKind: coherenceRoomKind,
+            passedRoomId: targetRoomId,
+          });
+          if (questJoin.action === 'abort') {
+            setIsJoining(false);
+            return;
+          }
+          if (questJoin.action === 'join-passed') {
+            targetRoomId = await promiseWithTimeout(
+              matrixRef.current.joinRoom(questJoin.roomId),
+              COHERENCE_ROOM_JOIN_TIMEOUT_MS,
+              'Coherence room join timed out',
+            );
           } else {
-            targetRoomId = await openSignalThreadRoom({
-              open: openQuest,
-              isCurrent,
-              onOpened: (openedRoomId) =>
-                openCoherenceChat(
-                  openedRoomId,
-                  coherenceTitle || '',
-                  questSlug,
-                  coherenceDescription,
-                  openingSpaceSlug,
-                  { channel: 'quest' },
-                ),
-            });
+            const isCurrent = () =>
+              !cancelled && joinEpochRef.current === joinEpoch;
+            const openQuest = () =>
+              draftId
+                ? getQuestDraftRoom(openingSpaceSlug, draftId)
+                : getQuestRoom(openingSpaceSlug, questSlug);
+            if (targetRoomId) {
+              const openedRoomId = await openQuest();
+              if (!isCurrent()) return;
+              targetRoomId = openedRoomId;
+            } else {
+              targetRoomId = await openSignalThreadRoom({
+                open: openQuest,
+                isCurrent,
+                onOpened: (openedRoomId) =>
+                  openCoherenceChat(
+                    openedRoomId,
+                    coherenceTitle || '',
+                    questSlug,
+                    coherenceDescription,
+                    openingSpaceSlug,
+                    { channel: 'quest' },
+                  ),
+              });
+            }
           }
           if (!targetRoomId) return;
         } else if (!targetRoomId) {
@@ -5055,6 +5084,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     getDealRoom,
     revealRoomTimeline,
     coherenceChannel,
+    coherenceRoomKind,
     coherenceOpenNonce,
   ]);
 
@@ -6634,6 +6664,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     client: client ?? null,
     roomId,
     resolveName: resolveMemberLabel,
+    unknownLabel: t('unknownMember'),
   });
 
   const handleComposerChange = useCallback(
@@ -7585,6 +7616,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
                   onRetryRecordingUpload={() => {
                     void retrySpaceCallRecordingUpload();
                   }}
+                  captureAvailable={chatCapabilities.callCapture}
                   captureConsent={spaceCallCaptureConsent}
                   roomId={roomId}
                   onRefresh={() => {

@@ -2732,7 +2732,7 @@
     "screenBannerTitle": "Bovenste banner",
     "screenBannerDescription": "Toon de foto en de balk met de naam van de space. Uit begint elk scherm bij de titel.",
     "nounQuestion": "Hoe willen jullie deze space beschrijven?",
-    "nounDescription": "Teksten in de space volgen deze keuze.",
+    "nounDescription": "Teksten in de space volgen deze keuze. Een eigen woord wordt naar de andere talen vertaald.",
     "nounSpace": "Space",
     "nounCommunity": "Community",
     "nounOrganisation": "Organisatie",
@@ -2761,7 +2761,13 @@
     "overviewSectionTokenHoldings": "Holdings",
     "overviewSectionRightPanelUnavailable": "Zet aan om het rechterpaneel te kiezen",
     "screenToggleShown": "Zichtbaar",
-    "screenToggleHidden": "Verborgen"
+    "screenToggleHidden": "Verborgen",
+    "overviewSectionMission": "Missie",
+    "overviewSectionStats": "Cijfers",
+    "overviewSectionUpcomingCalls": "Aankomende calls",
+    "overviewSectionQuests": "Quests",
+    "overviewSectionTopSignals": "Top signalen (laatste 7 dagen)",
+    "overviewSectionLiquidTreasury": "Treasury (liquide)"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "Het voorstel is niet aangemaakt omdat deze space nog niet on-chain is ingesteld.",
@@ -2947,7 +2953,8 @@
       "proposalContent": "Voorstel Inhoud",
       "proposalContentPlaceholder": "Typ hier de inhoud van uw voorstel...",
       "errors": {
-        "memoryAttachmentsRequired": "Upload ten minste één document voor dit geheugen."
+        "memoryAttachmentsRequired": "Voeg een afbeelding, een document of een videolink toe voor deze herinnering.",
+        "videoLinkUnsupported": "Voer een YouTube-, Vimeo- of directe videobestandslink in."
       },
       "editor": {
         "toolbar": {
@@ -4372,6 +4379,12 @@
     "callNoticeRecordingLimitDetail": "Stop binnenkort zodat het bestand wordt opgeslagen",
     "callNoticeRecordingSaving": "Opname wordt opgeslagen…",
     "callNoticeRecordingSaveFailed": "Kon de opname niet opslaan",
+    "callAttentionChip": "{count, plural, one {# hand opgestoken} other {# handen opgestoken}}",
+    "callAttentionChipShowDetails": "Opgestoken handen tonen",
+    "callNoticeRecordingSaved": "Opname opgeslagen in {space}",
+    "callNoticeTranscriptSaved": "Transcript opgeslagen in {space}",
+    "callNoticeRecordingSavedNoName": "Opname opgeslagen in het geheugen van de space",
+    "callNoticeTranscriptSavedNoName": "Transcript opgeslagen in het geheugen van de space",
     "callRecordingChipEndsIn": "Eindigt over {minutes} min",
     "callRecordingChipShowDetails": "Details tonen",
     "callSpeakerLabel": "Luidspreker",
@@ -4699,7 +4712,7 @@
     "spaceMemoryOutline": "Overzicht",
     "newMemoryUploadDocumentsTitle": "Documenten uploaden",
     "newMemoryUploadingFiles": "Ruimteherinneringen uploaden...",
-    "newMemoryAttachmentsRequired": "Upload ten minste één document voor dit geheugen.",
+    "newMemoryAttachmentsRequired": "Voeg een afbeelding, een document of een videolink toe voor deze herinnering.",
     "newMemory": "Nieuw geheugen",
     "tagGroup": {
       "purpose": "Doel & strategie",
@@ -5877,7 +5890,8 @@
       "validationRequired": "Titel, swimlane, regio, uitvoeringsstatus en voornaam van het contact zijn verplicht.",
       "createFailed": "Kaart kon niet worden aangemaakt. Probeer opnieuw.",
       "noMembers": "Geen leden gevonden.",
-      "noCountries": "Geen landen gevonden."
+      "noCountries": "Geen landen gevonden.",
+      "attachmentAuthRequired": "Log in om bijlagen te uploaden."
     },
     "fields": {
       "swimlane": "Swimlane",
@@ -6101,7 +6115,53 @@
     "treasuryCardRewardsBody": "Open het beloningen-tabblad om te bekijken en te claimen.",
     "ecosystemNote": "{count} naburige spaces.",
     "ecosystemEmpty": "Nog geen andere spaces.",
-    "tokenHoldingsTitle": "Holdings"
+    "tokenHoldingsTitle": "Holdings",
+    "pageTitle": "Space-overzicht",
+    "missionLabel": "Missie",
+    "missionCheckCompass": "Kompas openen",
+    "missionStatMembers": "Leden",
+    "missionStatQuests": "Quests",
+    "missionStatSignals": "Signalen",
+    "missionStatAgreements": "Afspraken",
+    "missionError": "Missie is niet geladen.",
+    "missionEmptyTitle": "Zet de noordster van deze space",
+    "missionEmptyBody": "Schrijf een korte missie zodat leden een helder doel delen.",
+    "missionEmptyCta": "Missie schrijven",
+    "upcomingCallsTitle": "Aankomende calls",
+    "upcomingCallsSubtitle": "Tijden in jouw tijdzone.",
+    "upcomingCallsToday": "Vandaag",
+    "upcomingCallsJoin": "Deelnemen",
+    "upcomingCallsEmpty": "Geen aankomende calls",
+    "upcomingCallsEmptyBody": "Geplande community-calls verschijnen hier.",
+    "upcomingCallsEmptyCta": "Kalender openen",
+    "upcomingCallsError": "Calls zijn niet geladen.",
+    "questsTitle": "Quests",
+    "questsSeeMore": "Meer bekijken",
+    "questsActive": "Actief",
+    "questsTarget": "Doel {date}",
+    "questsLead": "Lead · {name}",
+    "questsMembers": " · {count, plural, one {# lid} other {# leden}}",
+    "questsMilestone": "Mijlpaal {current} van {total}",
+    "questsReward": "Beloning",
+    "questsOpen": "Quest openen",
+    "questsLastUpdated": "Laatst bijgewerkt {when}",
+    "questsEmpty": "Nog geen actieve quests",
+    "questsEmptyBody": "Actieve quests geven de space een gedeeld doel, een lead en een beloning. Start er een om leden te verzamelen.",
+    "questsCreate": "Quest maken",
+    "questsError": "Quests zijn niet geladen.",
+    "topSignalsTitle": "Top signalen · laatste 7 dagen",
+    "topSignalsSeeMore": "Meer bekijken",
+    "topSignalsCreatedBy": "Aangemaakt door",
+    "topSignalsComments": "{count, plural, one {# reactie} other {# reacties}}",
+    "topSignalsEmpty": "Deze week geen nieuwe signalen",
+    "topSignalsEmptyBody": "Signalen zijn de plek waar leden delen wat hen bezighoudt — ideeën, updates en dingen die de aandacht van de space verdienen.",
+    "topSignalsPost": "Een signaal plaatsen",
+    "topSignalsError": "Signalen zijn niet geladen.",
+    "liquidTreasuryTitle": "Treasury",
+    "liquidTreasuryEmptyTitle": "Nog geen liquide middelen",
+    "liquidTreasuryEmptyBody": "USDC-, EURC- en ETH-saldi verschijnen hier zodra deze space liquide treasury-assets heeft.",
+    "liquidTreasurySeeMore": "Meer bekijken",
+    "liquidTreasuryError": "Treasury is niet geladen."
   },
   "Landing": {
     "brand": "Hypha",
@@ -6149,6 +6209,15 @@
   "SpaceContext": {
     "title": "Kompas",
     "propose": "Indienen voor stemming",
+    "sections": {
+      "mission": "Missie",
+      "vision": "Visie",
+      "strategy": "Strategie",
+      "objectives": "Korte-termijndoelen",
+      "keyRepositories": "Belangrijke repositories",
+      "tools": "Hulpmiddelen die we gebruiken",
+      "howWeDecide": "Hoe we beslissen waar we aan werken"
+    },
     "filters": {
       "all": "Alle",
       "proposed": "In stemming",
@@ -6164,9 +6233,9 @@
       "notStarted": "Niet gestart"
     },
     "card": {
-      "emptyBody": "No draft yet.",
-      "proposalFallback": "Proposal",
-      "viewProposal": "View proposal",
+      "emptyBody": "Nog geen concept.",
+      "proposalFallback": "Voorstel",
+      "viewProposal": "Voorstel bekijken",
       "openDiscussion": "Discussie openen",
       "contributors": "{count, plural, one {# bijdrager} other {# bijdragers}}",
       "edited": "bewerkt {when}",
@@ -6179,13 +6248,13 @@
       "title": "Nog geen kompas",
       "description": "Bepaal wie deze space is — missie, visie, strategie en meer. Open een sectie om die met leden te bespreken, noem de agent wanneer je een concept wilt en bekrachtig haar met een voorstel wanneer ze klaar is.",
       "startMission": "Begin met Missie",
-      "filter": "No sections in this filter."
+      "filter": "Geen secties in dit filter."
     },
     "chat": {
       "title": "Sectiediscussie",
       "empty": "Start een gesprek om aan een concept voor {section} te werken.",
       "close": "Discussie sluiten",
-      "loadError": "Could not load this section chat.",
+      "loadError": "Deze sectiechat kon niet worden geladen.",
       "connecting": "Verbinden met de discussie…",
       "unavailable": "De discussie is nu niet beschikbaar. Probeer het later opnieuw.",
       "signInHint": "Log in om deze sectie met leden te bespreken.",
@@ -6197,7 +6266,7 @@
       "draftPlaceholder": "Plak of schrijf hier {section}…",
       "draftUpdated": "Een lid of de agent heeft een nieuwer concept opgeslagen.",
       "loadLatest": "Nieuwste laden",
-      "saveDraft": "Save draft",
+      "saveDraft": "Concept opslaan",
       "saving": "Opslaan…",
       "propose": "Indienen voor stemming",
       "skills": {
@@ -6214,12 +6283,12 @@
       "cancel": "Annuleren"
     },
     "proposeForm": {
-      "header": "Create a proposal",
+      "header": "Een voorstel maken",
       "title": "Kompas bekrachtigen: {sections}",
       "titleShort": "Kompassecties bekrachtigen",
-      "sections": "Sections to ratify",
+      "sections": "Te bekrachtigen secties",
       "alreadyVoting": "Al in stemming (Overeenkomst #{agreement})",
-      "noDraft": "No draft yet",
+      "noDraft": "Nog geen concept",
       "proposalType": "Type voorstel",
       "proposalTypeValue": "Kompassectie(s) bekrachtigen",
       "contentPrefilled": "vooraf ingevuld uit concepten",
@@ -6233,7 +6302,7 @@
     },
     "error": {
       "load": "Kompas kon niet worden geladen.",
-      "retry": "Try again",
+      "retry": "Opnieuw proberen",
       "save": "Dit concept kon niet worden opgeslagen.",
       "link": "Dit voorstel kon niet aan de Kompas-secties worden gekoppeld.",
       "change": "Deze sectie kon niet worden bijgewerkt. Probeer het opnieuw.",
@@ -6371,7 +6440,8 @@
       "hintFill": "Wordt live ingevuld terwijl je chat · klik op een sectie om te bewerken",
       "hintEdit": "Klik op een sectie om te bewerken",
       "notSetChat": "Nog niet ingesteld — antwoord in de chat of klik om te bewerken",
-      "notSetEdit": "Nog niet ingesteld — klik om te bewerken"
+      "notSetEdit": "Nog niet ingesteld — klik om te bewerken",
+      "stillLoading": "Je concept wordt nog geladen. Probeer het opnieuw."
     },
     "updates": {
       "before": "Voor",
@@ -6480,7 +6550,9 @@
     },
     "error": {
       "load": "Quests konden niet worden geladen.",
-      "retry": "Opnieuw proberen"
+      "loadDetail": "Deze quest kon niet worden geladen.",
+      "retry": "Opnieuw proberen",
+      "backToList": "Terug naar quests"
     }
   },
   "AuthServer": {
@@ -6571,7 +6643,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lezen",
-          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests.",
+          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass.",
           "help": "Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app."
         },
         "agreementsVote": {
@@ -6591,6 +6663,18 @@
           "covers": "Quest-concepten maken, quest-updates plaatsen.",
           "help": "Concepten kijk je zelf na en dien je zelf in. Updates gaan alleen naar quests die je leidt of waar je bij hoort, namens jou. Updates kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou quest-concepten schrijven en quest-updates plaatsen in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
+        },
+        "spacesCreate": {
+          "title": "Spaces aanmaken",
+          "covers": "Nieuwe Spaces voorbereiden die jij goedkeurt.",
+          "help": "Er wordt niets aangemaakt totdat je elke Space op Hypha goedkeurt en met je wallet ondertekent. Niet geselecteerd tenzij je het aanvinkt.",
+          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan de app je vragen Spaces op jouw naam aan te maken. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
+        },
+        "compassWrite": {
+          "title": "Compass schrijven",
+          "covers": "Compass-secties toevoegen, concepten bewerken, verwijdering voorstellen, voorgestelde secties intrekken (wat ze permanent verwijdert), reageren in hun discussies.",
+          "help": "Schrijft namens jou, in de spaces hieronder. Hij kan geen sectie ter stemming indienen: dat doe je in Hypha met je wallet. Reacties kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
+          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou Compass-secties toevoegen, concepten bewerken, voorgestelde secties intrekken (wat ze permanent verwijdert) en reageren in hun discussies in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "offlineAccess": {
           "title": "Verbonden blijven",
@@ -6625,6 +6709,69 @@
       "detailsFor": "Details: {subject}",
       "detailsWarned": "Details en waarschuwing: {subject}",
       "writeShort": "Schrijven"
+    },
+    "operation": {
+      "title": "Een bewerking goedkeuren",
+      "asks": "{app} vraagt dit op {channel}.",
+      "approve": "Goedkeuren en ondertekenen",
+      "cancel": "Annuleren",
+      "close": "Sluiten",
+      "closing": "Dit venster sluit zo.",
+      "signedIn": "Ingelogd als {person}. Dit kan niet ongedaan worden gemaakt.",
+      "details": "Door goed te keuren wordt het aangemaakt op het Base-netwerk, verzonden vanuit je eigen wallet. Je wallet ondertekent het; Hypha ondertekent nooit voor jou. Hypha betaalt de netwerkkosten.",
+      "lostTrack": "Je wallet heeft het verstuurd, maar deze pagina is het kwijtgeraakt. Probeer het niet opnieuw: de app toont de Space zodra die bevestigd is.",
+      "otherPerson": "Je bent ingelogd als {name}, maar dit verzoek is voor een ander account. Log in met het account dat het vroeg en open de link opnieuw.",
+      "signInTitle": "Log in om goed te keuren",
+      "signInIntro": "Log in met je Hypha-account om te bekijken wat de app vraagt.",
+      "field": {
+        "operation": "Bewerking",
+        "kind": "Soort",
+        "title": "Naam",
+        "description": "Beschrijving",
+        "slug": "Linknaam",
+        "join": "Hoe mensen lid worden",
+        "access": "Wie de activiteit ziet",
+        "discoverability": "Wie hem kan vinden"
+      },
+      "join": {
+        "open": "Iedereen kan lid worden",
+        "token": "Tokenhouders",
+        "invite": "Op uitnodiging",
+        "other": "Anders"
+      },
+      "level": {
+        "public": "Openbaar",
+        "network": "Leden van het Hypha-netwerk",
+        "organisation": "Leden van de organisatie",
+        "space": "Alleen Space-leden"
+      },
+      "state": {
+        "signing": "Je wallet wordt gevraagd te ondertekenen...",
+        "waiting": "Verstuurd. Wachten op bevestiging van het netwerk...",
+        "done": "Klaar. Je Space is gemaakt; je kunt terug naar de app.",
+        "cancelled": "Geannuleerd. Er is niets gemaakt.",
+        "unknown": "Je wallet stopte voordat hij bevestigde dat dit verzonden is. Waarschijnlijk is er niets gebeurd, maar controleer je walletactiviteit voordat je het opnieuw probeert.",
+        "failed": "Dit kon niet worden voltooid.",
+        "unrecorded": "Je wallet heeft dit verzonden, maar Hypha kon het niet vastleggen, dus het kan hier niet worden bevestigd. Controleer je wallet-activiteit en probeer het niet opnieuw.",
+        "elsewhere": "Dit is goedgekeurd en wacht op je wallet, misschien in een ander tabblad. Rond het daar af; deze pagina werkt zichzelf bij."
+      },
+      "refused": {
+        "notPending": "Dit verzoek kan niet meer worden goedgekeurd. Ga terug naar de app en begin opnieuw.",
+        "appNotAllowed": "Deze app mag dit niet meer vragen. Er is niets gemaakt.",
+        "noWallet": "Je account heeft nog geen wallet die dit kan ondertekenen. Open Hypha één keer om die in te stellen en probeer het dan opnieuw.",
+        "signerMismatch": "Je wallet is ingelogd op een ander account. Log daar uit en probeer het opnieuw.",
+        "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens.",
+        "unavailable": "Dit kan nu niet worden gecontroleerd. Probeer het zo opnieuw.",
+        "failed": "Er ging iets mis. Probeer het zo opnieuw.",
+        "slugTaken": "Een andere Space heeft deze linknaam genomen nadat de app het vroeg. Annuleer en maak hem opnieuw aan in de app met een andere linknaam."
+      },
+      "operations": {
+        "spaceCreate": "Een Space aanmaken"
+      },
+      "kind": {
+        "sandbox": "Test-Space",
+        "space": "Space"
+      }
     }
   },
   "ConnectAgent": {

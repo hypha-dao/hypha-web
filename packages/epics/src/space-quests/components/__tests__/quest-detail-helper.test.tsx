@@ -9,7 +9,11 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { QuestRecord, QuestStatus } from '@hypha-platform/core/client';
+import type {
+  QuestRecord,
+  QuestStatus,
+  QuestTaskRecord,
+} from '@hypha-platform/core/client';
 import {
   ActionCapabilitiesProvider,
   type ActionCapabilitiesValue,
@@ -37,6 +41,10 @@ const harness = vi.hoisted(() => ({
   closeAiPanel: vi.fn(),
   postUpdate: vi.fn(),
   patchQuest: vi.fn(),
+  fetchQuestTask: vi.fn(
+    async (_input?: unknown): Promise<QuestTaskRecord | null> => null,
+  ),
+  chatMode: 'coherence' as 'space' | 'coherence',
 }));
 
 function questFixture(): QuestRecord {
@@ -126,6 +134,31 @@ function questFixture(): QuestRecord {
   };
 }
 
+function taskFixture(partial: Partial<QuestTaskRecord> = {}): QuestTaskRecord {
+  return {
+    id: 9,
+    questId: 1,
+    milestoneId: 1,
+    slug: 'write-brief',
+    title: 'Write brief',
+    description: 'Task notes',
+    status: 'todo',
+    type: 'engineering',
+    assigneeIds: [],
+    assignees: [],
+    checklist: [],
+    activity: [],
+    createdByPersonId: 7,
+    createdByName: 'Ada',
+    createdByAvatarUrl: null,
+    chatRoomId: '!task-room:matrix',
+    messageCount: 0,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+    ...partial,
+  };
+}
+
 vi.mock('next/image', () => ({
   default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => (
     <img alt={props.alt ?? ''} src={props.src} />
@@ -173,6 +206,12 @@ vi.mock('@hypha-platform/authentication', () => ({
     user: { id: 'user' },
     isLoading: false,
   }),
+  useAccessTokenReady: () => ({
+    getAccessToken: async () => null,
+    isAuthenticated: true,
+    isAuthLoading: false,
+    accessTokenReady: true,
+  }),
 }));
 
 vi.mock('@hypha-platform/core/client', async () => {
@@ -217,6 +256,7 @@ vi.mock('../../../common/human-chat-panel-context', () => ({
     requestQuestChat: harness.requestQuestChat,
     dismissQuestChat: harness.dismissQuestChat,
     setSpaceQuestDraft: harness.setSpaceQuestDraft,
+    mode: harness.chatMode,
   }),
 }));
 
@@ -264,6 +304,7 @@ vi.mock('../../hooks/use-space-quests', async () => {
       quest: harness.quest ?? questFixture(),
       isLoading: false,
       error: null,
+      viewState: 'ready' as const,
       refresh: async (next?: QuestRecord) => {
         if (next && typeof next === 'object' && 'slug' in next) {
           harness.quest = next;
@@ -283,6 +324,7 @@ vi.mock('../../hooks/use-space-quests', async () => {
       };
     }) => harness.postUpdate(input),
     patchSpaceQuestRequest: (input: unknown) => harness.patchQuest(input),
+    fetchQuestTaskRequest: (input: unknown) => harness.fetchQuestTask(input),
   };
 });
 
@@ -339,6 +381,9 @@ describe('saved quest helper entry', () => {
     harness.postUpdate.mockImplementation(
       async (input: { body: { text: string } }) => postedQuest(input.body.text),
     );
+    harness.fetchQuestTask.mockReset();
+    harness.fetchQuestTask.mockResolvedValue(null);
+    harness.chatMode = 'coherence';
   });
 
   afterEach(() => {
@@ -362,6 +407,8 @@ describe('saved quest helper entry', () => {
     harness.closeAiPanel.mockReset();
     harness.postUpdate.mockReset();
     harness.patchQuest.mockReset();
+    harness.fetchQuestTask.mockReset();
+    harness.chatMode = 'coherence';
     vi.unstubAllGlobals();
   });
 
@@ -402,10 +449,10 @@ describe('saved quest helper entry', () => {
     render(<SpaceQuestDetail spaceSlug="sandbox" questSlug="onboarding" />);
 
     expect(screen.getByTestId('quest-previous').getAttribute('href')).toBe(
-      '/en/dho/sandbox/quests/newer',
+      '/en/dho/sandbox/quests/quest/newer',
     );
     expect(screen.getByTestId('quest-next').getAttribute('href')).toBe(
-      '/en/dho/sandbox/quests/older',
+      '/en/dho/sandbox/quests/quest/older',
     );
     expect(screen.queryByTestId('open-quest-helper-button')).toBeNull();
     expect(screen.queryByRole('button', { name: /^edit$/i })).toBeNull();
@@ -455,7 +502,7 @@ describe('saved quest helper entry', () => {
       />,
     );
     expect(screen.getByTestId('quest-next').getAttribute('href')).toBe(
-      '/en/dho/sandbox/quests/older/updates',
+      '/en/dho/sandbox/quests/quest/older/updates',
     );
   });
 
@@ -855,7 +902,7 @@ describe('saved quest helper entry', () => {
           'onboarding',
           'One page',
           'sandbox',
-          { channel: 'quest' },
+          { channel: 'quest', roomKind: 'quest-task' },
         );
       });
     });
@@ -921,6 +968,164 @@ describe('saved quest helper entry', () => {
     });
     expect(harness.requestQuestChat).not.toHaveBeenCalled();
     expect(harness.openHumanChatPanel).not.toHaveBeenCalled();
+  });
+
+  it('opens a task discussion in the task room, not the quest room', async () => {
+    const task = taskFixture();
+    harness.quest = { ...questFixture(), tasks: [task] };
+    render(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="tasks"
+        taskSlug="write-brief"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+        '!task-room:matrix',
+        'Write brief',
+        'onboarding',
+        'Task notes',
+        'sandbox',
+        { channel: 'quest', roomKind: 'quest-task' },
+      );
+    });
+    expect(harness.openCoherenceChat).not.toHaveBeenCalledWith(
+      'room-1',
+      'Onboarding',
+      'onboarding',
+      'Keep the saved goal',
+      'sandbox',
+      { channel: 'quest' },
+    );
+    expect(harness.fetchQuestTask).not.toHaveBeenCalled();
+  });
+
+  it('provisions a missing task room and still opens it as a quest-task', async () => {
+    const task = taskFixture({ chatRoomId: null });
+    harness.quest = { ...questFixture(), tasks: [task] };
+    harness.fetchQuestTask.mockResolvedValueOnce(
+      taskFixture({ chatRoomId: '!provisioned-task:matrix' }),
+    );
+    render(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="tasks"
+        taskSlug="write-brief"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+        '!provisioned-task:matrix',
+        'Write brief',
+        'onboarding',
+        'Task notes',
+        'sandbox',
+        { channel: 'quest', roomKind: 'quest-task' },
+      );
+    });
+    expect(harness.fetchQuestTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        spaceSlug: 'sandbox',
+        questSlug: 'onboarding',
+        taskSlug: 'write-brief',
+      }),
+    );
+  });
+
+  it('switches from a task room back to the quest room when leaving the task', async () => {
+    const task = taskFixture();
+    harness.quest = { ...questFixture(), tasks: [task] };
+    const view = render(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="tasks"
+        taskSlug="write-brief"
+      />,
+    );
+    await waitFor(() => {
+      expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+        '!task-room:matrix',
+        'Write brief',
+        'onboarding',
+        'Task notes',
+        'sandbox',
+        { channel: 'quest', roomKind: 'quest-task' },
+      );
+    });
+    harness.openCoherenceChat.mockClear();
+
+    view.rerender(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="overview"
+      />,
+    );
+    await waitFor(() => {
+      expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+        'room-1',
+        'Onboarding',
+        'onboarding',
+        'Keep the saved goal',
+        'sandbox',
+        { channel: 'quest' },
+      );
+    });
+    expect(harness.openCoherenceChat).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ roomKind: 'quest-task' }),
+    );
+  });
+
+  it('switches from the quest room to a task room when opening a task', async () => {
+    harness.quest = { ...questFixture(), tasks: [taskFixture()] };
+    const view = render(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="overview"
+      />,
+    );
+    await waitFor(() => {
+      expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+        'room-1',
+        'Onboarding',
+        'onboarding',
+        'Keep the saved goal',
+        'sandbox',
+        { channel: 'quest' },
+      );
+    });
+    harness.openCoherenceChat.mockClear();
+
+    view.rerender(
+      <SpaceQuestDetail
+        spaceSlug="sandbox"
+        questSlug="onboarding"
+        tab="tasks"
+        taskSlug="write-brief"
+      />,
+    );
+    await waitFor(() => {
+      expect(harness.openCoherenceChat).toHaveBeenCalledWith(
+        '!task-room:matrix',
+        'Write brief',
+        'onboarding',
+        'Task notes',
+        'sandbox',
+        { channel: 'quest', roomKind: 'quest-task' },
+      );
+    });
   });
 
   it('opens the quest discussion from Open discussion and has no chat icon', async () => {

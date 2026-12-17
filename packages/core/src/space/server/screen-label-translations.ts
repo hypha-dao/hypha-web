@@ -1,9 +1,11 @@
 import {
+  sanitizeSpaceNoun,
   sanitizeSpaceOverviewLabels,
   sanitizeSpaceScreenLabels,
   SPACE_OVERVIEW_SECTION_KEYS,
   SPACE_SCREEN_LABEL_LOCALES,
   SPACE_SCREEN_LAYOUT_KEYS,
+  type SpaceNoun,
   type SpaceOverviewLabelMap,
   type SpaceScreenLabelLocale,
   type SpaceScreenLabelMap,
@@ -200,4 +202,29 @@ export async function translateMissingOverviewLabels(
     labels,
     sanitizeSpaceOverviewLabels,
   );
+}
+
+/**
+ * Fill locales left blank on a custom noun ("Other").
+ * Preset kinds already have a translation for every language.
+ */
+export async function translateMissingNoun(
+  noun: SpaceNoun,
+): Promise<SpaceNoun> {
+  const cleaned = sanitizeSpaceNoun(noun);
+  if (cleaned.kind !== 'other' || Object.keys(cleaned.custom).length === 0) {
+    return cleaned;
+  }
+  const translated = await translateMissingLabels(
+    ['word'] as const,
+    { word: cleaned.custom },
+    (labels) => {
+      const next = sanitizeSpaceNoun({
+        kind: 'other',
+        custom: labels?.word,
+      });
+      return { word: next.custom };
+    },
+  );
+  return sanitizeSpaceNoun({ kind: 'other', custom: translated.word });
 }

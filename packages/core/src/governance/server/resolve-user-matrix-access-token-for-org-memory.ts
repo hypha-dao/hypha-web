@@ -1,9 +1,9 @@
 import 'server-only';
 
 import { PrivyClient } from '@privy-io/node';
-import { determineEnvironment } from '../../coherence/lib/determine-environment';
 import { MatrixSharedSecret } from '../../coherence/lib/matrix-shared-secret';
 import { decryptMatrixToken } from '../../common/server/decrypt-matrix-token';
+import { requestMatrixEnvironment } from '../../matrix/server/matrix-environment';
 import { getLinkByPrivyUserId } from '../../matrix/server/web3/get-link-by-privy-user-id';
 
 /**
@@ -33,10 +33,9 @@ export async function resolveUserMatrixIdentityForOrgMemory(
     return null;
   }
 
-  const environment = determineEnvironment(requestUrlForEnvironment);
-  if (!environment) {
-    return null;
-  }
+  // A host the app does not name (a Space on its own domain) takes the
+  // deployment's environment, as the token route does.
+  const environment = requestMatrixEnvironment(requestUrlForEnvironment);
 
   try {
     const existing = await getLinkByPrivyUserId({

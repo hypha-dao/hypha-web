@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { getEnableHumanChat } from '@hypha-platform/feature-flags';
 
 import { isLoginHostRequest } from '@web/lib/white-label/require-login';
+import { isHostCallsOn } from '@web/lib/white-label/calls';
 
 import type { Tab } from '@web/lib/white-label';
 
@@ -20,4 +21,13 @@ export async function isWhiteLabelChatOn(slug: string): Promise<boolean> {
     getEnableHumanChat(),
   ]);
   return humanChat && tabs.includes('messages');
+}
+
+/**
+ * Whether this request shows calls: where chat runs (above) and the host's
+ * client turned calls on, unless the kill switch is set (see `calls.ts`).
+ */
+export async function isWhiteLabelCallsOn(slug: string): Promise<boolean> {
+  if (!isHostCallsOn(await headers())) return false;
+  return isWhiteLabelChatOn(slug);
 }

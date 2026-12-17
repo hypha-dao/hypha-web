@@ -8,6 +8,10 @@ export type ProposalErrorTranslation = {
 const PROPOSAL_ERROR_KEY_MAP: Record<string, string> = {
   'Please upload at least one document for this memory.':
     'createAgreementBaseFields.errors.memoryAttachmentsRequired',
+  'Add an image, a document, or a video link for this memory.':
+    'createAgreementBaseFields.errors.memoryAttachmentsRequired',
+  'Enter a YouTube, Vimeo, or direct video file link.':
+    'createAgreementBaseFields.errors.videoLinkUnsupported',
   'Please add content to your proposal':
     'issueNewTokenForm.errors.descriptionRequired',
   'Slug must contain only lowercase letters, numbers, and hyphens':

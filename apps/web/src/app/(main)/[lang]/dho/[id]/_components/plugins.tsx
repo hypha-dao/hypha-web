@@ -86,8 +86,8 @@ export const Plugin = ({
     spaceSlug: spaceSlug || '',
     web3SpaceId,
     spaceId,
-    members: members ?? persons?.data,
-    spaces: spaces ?? memberSpaces?.data,
+    members: members ?? persons?.data ?? [],
+    spaces: spaces ?? memberSpaces?.data ?? [],
   };
 
   /**

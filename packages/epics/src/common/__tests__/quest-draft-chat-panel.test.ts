@@ -29,4 +29,25 @@ describe('quest draft chat panel', () => {
     expect(draftOpen).not.toContain('hasRoom:');
     expect(questOpen).not.toContain('hasRoom:');
   });
+
+  it('joins a passed quest-task room instead of calling openQuest', () => {
+    const questJoin = panel.slice(
+      panel.indexOf('const questJoin = planQuestChannelJoin'),
+      panel.indexOf('} else if (!targetRoomId)'),
+    );
+    expect(questJoin).toContain("questJoin.action === 'join-passed'");
+    expect(questJoin).toContain('matrixRef.current.joinRoom(questJoin.roomId)');
+    const joinPassedAt = questJoin.indexOf(
+      "questJoin.action === 'join-passed'",
+    );
+    const openQuestAt = questJoin.indexOf('const openQuest =');
+    expect(joinPassedAt).toBeGreaterThan(-1);
+    expect(openQuestAt).toBeGreaterThan(joinPassedAt);
+  });
+
+  it('sends on the joined room id, not a later quest re-resolve', () => {
+    expect(panel).toContain('const sendRoomId = roomId');
+    expect(panel).toContain('await matrixRef.current.sendMessage({');
+    expect(panel).toContain('roomId,');
+  });
 });

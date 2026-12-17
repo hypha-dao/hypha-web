@@ -177,3 +177,47 @@ describe('next.config and the auth pages', () => {
     expect(deny?.source).not.toMatch(/\(\?:(?:[^)]*\|)?auth\/\|/);
   });
 });
+
+describe('authPagesCsp: the approval page signs with the wallet (#3010)', () => {
+  const connect = (env: Record<string, string>, signing: boolean) =>
+    directive(authPagesCsp({ nonce: NONCE, env, signing }), 'connect-src');
+
+  it("adds the chain's RPC and the configured connect sources, as origins", () => {
+    const src = connect(ENV, true);
+    expect(src).toContain(' https://rpc.example.org');
+    // The path of the RPC URL (often a key) never goes into the header.
+    expect(src).not.toContain('rpc.example.org/key');
+    expect(src).toContain(' https://connect.example.org');
+  });
+
+  it('the other pages do not get them', () => {
+    const src = connect(ENV, false);
+    expect(src).not.toContain('rpc.example.org');
+    expect(src).not.toContain('connect.example.org');
+  });
+
+  it('keeps only whole https or wss origins and plain wildcard hosts', () => {
+    const src = connect(
+      {
+        ...ENV,
+        NEXT_PUBLIC_CONNECT_SOURCES: [
+          'https://bundler.example.org/v2/8453',
+          'wss://ws.example.org',
+          'https://*.paymaster.example.org',
+          'http://plain.example.org',
+          "https://evil.example.org; script-src 'unsafe-inline'",
+          "'unsafe-eval'",
+          'https://*',
+        ].join(', '),
+      },
+      true,
+    );
+    expect(src).toContain(' https://bundler.example.org');
+    expect(src).toContain(' wss://ws.example.org');
+    expect(src).toContain(' https://*.paymaster.example.org');
+    expect(src).not.toContain('plain.example.org');
+    expect(src).not.toContain('evil.example.org');
+    expect(src).not.toContain('unsafe');
+    expect(src).not.toMatch(/https:\/\/\*( |$)/);
+  });
+});

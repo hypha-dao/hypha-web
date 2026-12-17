@@ -8,6 +8,8 @@ import {
   resolveMatrixAccessToken,
   verifyPrivyToken,
 } from '../../room-call-permissions/_lib';
+import { isWhiteLabelRequest } from '@web/lib/white-label/agent-replies';
+import { isHostCallsOn } from '@web/lib/white-label/calls';
 
 /**
  * Evicts the caller's own stale LiveKit participant(s) from a call room, ahead of a fresh rejoin
@@ -16,6 +18,15 @@ import {
  * so one user can never evict another's call session.
  */
 export async function POST(request: NextRequest) {
+  // A request through a white-label host (the Space header, set by
+  // middleware, never by the caller) is answered only where that host's
+  // client turned calls on. The main app never reads the switch.
+  if (isWhiteLabelRequest(request.headers) && !isHostCallsOn(request.headers)) {
+    return NextResponse.json(
+      { error: 'Calls are not available here.' },
+      { status: 404 },
+    );
+  }
   const humanChatEnabled = await getEnableHumanChat();
   const authHeader = request.headers.get('Authorization');
   if (!humanChatEnabled || !authHeader?.startsWith('Bearer ')) {

@@ -2,7 +2,6 @@
 
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
-  headingForSectionKey,
   HYPHA_ROOM_TYPES,
   officialSectionMarkdown,
   useMatrix,
@@ -29,6 +28,7 @@ import {
   useSpaceContextSection,
 } from '../hooks/use-space-context';
 import { useSpaceContextSectionAgent } from '../hooks/use-space-context-section-agent';
+import { useSpaceContextSectionTitle } from '../section-title';
 import { useCompassEditable } from '../hooks/use-compass-editable';
 import { useDiscussionEnabled } from '../../common/action-capabilities';
 import { spaceContextProposeHref } from './propose-href';
@@ -45,19 +45,25 @@ function useSectionTitle(
   sectionKey: SpaceContextSectionKey,
 ): string {
   const { detail } = useSpaceContextSection(spaceSlug, sectionKey);
-  return detail?.section.sectionKey === sectionKey
-    ? detail.section.title
-    : headingForSectionKey(sectionKey);
+  return useSpaceContextSectionTitle(
+    detail?.section.sectionKey === sectionKey ? detail.section : sectionKey,
+  );
 }
 
 /** A Context section inside the shared right panel, where signals and chats open. */
 export function SpaceContextSidePanel({
   spaceSlug,
   sectionKey,
+  readOnly = false,
+  proposeHref,
   onClose,
 }: {
   spaceSlug: string;
   sectionKey: SpaceContextSectionKey;
+  /** As on `SpaceContextChatPanel`. */
+  readOnly?: boolean;
+  /** Where Submit for voting goes. Absent: the main app's create page. */
+  proposeHref?: (sectionKeys: SpaceContextSectionKey[]) => string;
   onClose: () => void;
 }) {
   const locale = useLocale();
@@ -77,9 +83,14 @@ export function SpaceContextSidePanel({
           spaceTitle={space?.title}
           sectionKey={sectionKey}
           canMutate={canMutate}
+          readOnly={readOnly}
           onClose={onClose}
           onPropose={(keys) =>
-            router.push(spaceContextProposeHref(locale, spaceSlug, keys))
+            router.push(
+              proposeHref
+                ? proposeHref(keys)
+                : spaceContextProposeHref(locale, spaceSlug, keys),
+            )
           }
         />
       </SidebarContent>
@@ -186,10 +197,9 @@ function SpaceContextSectionBody({
     spaceSlug,
     sectionKey,
   );
-  const sectionTitle =
-    detail?.section.sectionKey === sectionKey
-      ? detail.section.title
-      : headingForSectionKey(sectionKey);
+  const sectionTitle = useSpaceContextSectionTitle(
+    detail?.section.sectionKey === sectionKey ? detail.section : sectionKey,
+  );
   const [draftOpen, setDraftOpen] = useState(false);
 
   useEffect(() => {

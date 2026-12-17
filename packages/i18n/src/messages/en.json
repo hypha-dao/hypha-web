@@ -2760,7 +2760,7 @@
     "screenBannerTitle": "Top banner",
     "screenBannerDescription": "Show the space photo and the name bar. Off starts each screen at its title.",
     "nounQuestion": "How would you prefer to describe this space?",
-    "nounDescription": "In-space wording follows this choice.",
+    "nounDescription": "In-space wording follows this choice. A custom word is translated into the other languages.",
     "nounSpace": "Space",
     "nounCommunity": "Community",
     "nounOrganisation": "Organisation",
@@ -2789,7 +2789,13 @@
     "mySpacesSupport": "Create a space or open one you already belong to.",
     "overviewSectionRightPanelUnavailable": "Turn on to choose the right panel",
     "screenToggleShown": "Shown",
-    "screenToggleHidden": "Hidden"
+    "screenToggleHidden": "Hidden",
+    "overviewSectionMission": "Mission",
+    "overviewSectionStats": "Stats",
+    "overviewSectionUpcomingCalls": "Upcoming calls",
+    "overviewSectionQuests": "Quests",
+    "overviewSectionTopSignals": "Top signals (last 7 days)",
+    "overviewSectionLiquidTreasury": "Treasury (liquid)"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "The proposal was not created because this space is not set up on chain yet.",
@@ -2975,7 +2981,8 @@
       "proposalContent": "Proposal Content",
       "proposalContentPlaceholder": "Type your proposal content here...",
       "errors": {
-        "memoryAttachmentsRequired": "Please upload at least one document for this memory."
+        "memoryAttachmentsRequired": "Add an image, a document, or a video link for this memory.",
+        "videoLinkUnsupported": "Enter a YouTube, Vimeo, or direct video file link."
       },
       "editor": {
         "toolbar": {
@@ -4400,6 +4407,12 @@
     "callNoticeRecordingLimitDetail": "Stop soon so the file is saved",
     "callNoticeRecordingSaving": "Saving the recording…",
     "callNoticeRecordingSaveFailed": "Couldn't save the recording",
+    "callAttentionChip": "{count, plural, one {# hand raised} other {# hands raised}}",
+    "callAttentionChipShowDetails": "Show raised hands",
+    "callNoticeRecordingSaved": "Recording saved to {space}",
+    "callNoticeTranscriptSaved": "Transcript saved to {space}",
+    "callNoticeRecordingSavedNoName": "Recording saved to the space's memory",
+    "callNoticeTranscriptSavedNoName": "Transcript saved to the space's memory",
     "callRecordingChipEndsIn": "Ends in {minutes} min",
     "callRecordingChipShowDetails": "Show details",
     "callSpeakerLabel": "Speaker",
@@ -4729,7 +4742,7 @@
     "spaceMemoryOutline": "Outline",
     "newMemoryUploadDocumentsTitle": "Upload Documents",
     "newMemoryUploadingFiles": "Uploading space memories...",
-    "newMemoryAttachmentsRequired": "Please upload at least one document for this memory.",
+    "newMemoryAttachmentsRequired": "Add an image, a document, or a video link for this memory.",
     "newMemory": "New memory",
     "tagGroup": {
       "purpose": "Purpose & strategy",
@@ -5907,6 +5920,7 @@
       "valueLabel": "Value",
       "priorityLabel": "Priority",
       "validationRequired": "Title, swimlane, region, execution status, and contact first name are required.",
+      "attachmentAuthRequired": "Sign in to upload attachments.",
       "createFailed": "Could not create the card. Try again."
     },
     "fields": {
@@ -6131,7 +6145,53 @@
     "treasuryCardRewardsTitle": "Pending rewards",
     "treasuryCardRewardsBody": "Open the rewards tab to review and claim.",
     "ecosystemNote": "{count} neighbouring spaces.",
-    "ecosystemEmpty": "No other spaces here yet."
+    "ecosystemEmpty": "No other spaces here yet.",
+    "pageTitle": "Space overview",
+    "missionLabel": "Mission",
+    "missionCheckCompass": "Check compass",
+    "missionStatMembers": "Members",
+    "missionStatQuests": "Quests",
+    "missionStatSignals": "Signals",
+    "missionStatAgreements": "Agreements",
+    "missionError": "Mission did not load.",
+    "missionEmptyTitle": "Set this space’s north star",
+    "missionEmptyBody": "Write a short mission so members share a clear purpose.",
+    "missionEmptyCta": "Write the mission",
+    "upcomingCallsTitle": "Upcoming calls",
+    "upcomingCallsSubtitle": "Times shown in your time zone.",
+    "upcomingCallsToday": "Today",
+    "upcomingCallsJoin": "Join",
+    "upcomingCallsEmpty": "No upcoming calls",
+    "upcomingCallsEmptyBody": "Scheduled community calls will appear here.",
+    "upcomingCallsEmptyCta": "Open calendar",
+    "upcomingCallsError": "Calls did not load.",
+    "questsTitle": "Quests",
+    "questsSeeMore": "See more",
+    "questsActive": "Active",
+    "questsTarget": "Target {date}",
+    "questsLead": "Lead · {name}",
+    "questsMembers": " · {count, plural, one {# member} other {# members}}",
+    "questsMilestone": "Milestone {current} of {total}",
+    "questsReward": "Reward",
+    "questsOpen": "Open quest",
+    "questsLastUpdated": "Last updated {when}",
+    "questsEmpty": "No active quests yet",
+    "questsEmptyBody": "Active quests give the space a shared target, a lead, and a reward. Start one to rally members.",
+    "questsCreate": "Create quest",
+    "questsError": "Quests did not load.",
+    "topSignalsTitle": "Top signals · last 7 days",
+    "topSignalsSeeMore": "See more",
+    "topSignalsCreatedBy": "Created by",
+    "topSignalsComments": "{count, plural, one {# comment} other {# comments}}",
+    "topSignalsEmpty": "No new signals this week",
+    "topSignalsEmptyBody": "Signals are where members share what's on their mind — ideas, updates, and things worth the space's attention.",
+    "topSignalsPost": "Post a signal",
+    "topSignalsError": "Signals did not load.",
+    "liquidTreasuryTitle": "Treasury",
+    "liquidTreasuryEmptyTitle": "No liquid funds yet",
+    "liquidTreasuryEmptyBody": "USDC, EURC, and ETH holdings will appear here once this space has liquid treasury assets.",
+    "liquidTreasurySeeMore": "See more",
+    "liquidTreasuryError": "Treasury did not load."
   },
   "Landing": {
     "brand": "Hypha",
@@ -6165,6 +6225,15 @@
   "SpaceContext": {
     "title": "Compass",
     "propose": "Submit for voting",
+    "sections": {
+      "mission": "Mission",
+      "vision": "Vision",
+      "strategy": "Strategy",
+      "objectives": "Short-term goals",
+      "keyRepositories": "Key repositories",
+      "tools": "Tools we use",
+      "howWeDecide": "How we decide what we work on"
+    },
     "filters": {
       "all": "All",
       "proposed": "On Voting",
@@ -6387,7 +6456,8 @@
       "hintFill": "Fills in live as you chat · click any section to edit",
       "hintEdit": "Click any section to edit",
       "notSetChat": "Not set yet — reply in chat or click to edit",
-      "notSetEdit": "Not set yet — click to edit"
+      "notSetEdit": "Not set yet — click to edit",
+      "stillLoading": "Your draft is still loading. Try again."
     },
     "updates": {
       "before": "Before",
@@ -6496,7 +6566,9 @@
     },
     "error": {
       "load": "Quests could not be loaded.",
-      "retry": "Retry"
+      "loadDetail": "This quest could not be loaded.",
+      "retry": "Retry",
+      "backToList": "Back to quests"
     }
   },
   "AuthServer": {
@@ -6587,7 +6659,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read spaces",
-          "covers": "Space details, members, proposals, your votes, signals and discussions, quests.",
+          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass.",
           "help": "What it reads is sent to the provider of the AI app."
         },
         "agreementsVote": {
@@ -6607,6 +6679,18 @@
           "covers": "Create quest drafts, post quest updates.",
           "help": "Drafts are for you to review and submit. Updates go only on quests you lead or belong to, in your name. Updates cannot be edited or removed. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can write quest drafts and post quest updates in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+        },
+        "spacesCreate": {
+          "title": "Create Spaces",
+          "covers": "Prepare new Spaces for you to approve.",
+          "help": "Nothing is created until you approve each Space on Hypha and sign it with your wallet. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can ask you to create Spaces in your name. Allow it only if you trust this app and started this yourself."
+        },
+        "compassWrite": {
+          "title": "Write Compass",
+          "covers": "Add Compass sections, edit drafts, suggest removal, withdraw suggested sections (which permanently deletes them), comment in their discussions.",
+          "help": "Writes in your name, in the spaces below. It cannot submit a section for voting: you do that in Hypha with your wallet. Comments cannot be edited or removed. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can add Compass sections, edit drafts, withdraw suggested sections (which permanently deletes them) and comment in their discussions in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
           "title": "Stay connected",
@@ -6641,6 +6725,69 @@
       "detailsFor": "Details: {subject}",
       "detailsWarned": "Details and warning: {subject}",
       "writeShort": "Write"
+    },
+    "operation": {
+      "title": "Approve an operation",
+      "asks": "{app} asks for this on {channel}.",
+      "approve": "Approve and sign",
+      "cancel": "Cancel",
+      "close": "Close",
+      "closing": "This window closes in a moment.",
+      "signedIn": "Signed in as {person}. This can't be undone.",
+      "details": "Approving creates it on the Base network, sent from your own wallet. Your wallet signs it; Hypha never signs for you. Hypha pays the network fee.",
+      "lostTrack": "Your wallet sent it, but this page lost track of it. Don't try again: the app will show the Space once it is confirmed.",
+      "otherPerson": "You're signed in as {name}, but this request is for another account. Sign in with the account that asked, then open the link again.",
+      "signInTitle": "Sign in to approve",
+      "signInIntro": "Sign in with your Hypha account to review what the app asks for.",
+      "field": {
+        "operation": "Operation",
+        "kind": "Type",
+        "title": "Name",
+        "description": "Description",
+        "slug": "Link name",
+        "join": "How people join",
+        "access": "Who can see its activity",
+        "discoverability": "Who can find it"
+      },
+      "join": {
+        "open": "Anyone can join",
+        "token": "Token holders",
+        "invite": "By invitation",
+        "other": "Other"
+      },
+      "level": {
+        "public": "Public",
+        "network": "Hypha Network members",
+        "organisation": "Organisation members",
+        "space": "Space members only"
+      },
+      "state": {
+        "signing": "Asking your wallet to sign...",
+        "waiting": "Sent. Waiting for the network to confirm it...",
+        "done": "Done. Your Space is created; you can go back to the app.",
+        "cancelled": "Cancelled. Nothing was created.",
+        "unknown": "Your wallet stopped before confirming it sent this. Most likely nothing happened, but check your wallet activity before trying again.",
+        "failed": "This could not be completed.",
+        "unrecorded": "Your wallet sent this, but Hypha could not record it, so it can't be confirmed here. Check your wallet activity, and don't try again.",
+        "elsewhere": "This was approved and is waiting for your wallet, maybe in another tab. Finish it there; this page updates by itself."
+      },
+      "refused": {
+        "notPending": "This request can no longer be approved. Go back to the app and start again.",
+        "appNotAllowed": "This app can no longer ask for this. Nothing was created.",
+        "noWallet": "Your account has no wallet that can sign this yet. Open Hypha once to set it up, then try again.",
+        "signerMismatch": "Your wallet is signed in to another account. Sign out of it, then try again.",
+        "signedOut": "Your session ended. Sign in again, then try again.",
+        "unavailable": "This can't be checked right now. Try again in a moment.",
+        "failed": "Something went wrong. Try again in a moment.",
+        "slugTaken": "Another Space took this link name after the app asked. Cancel, then create it again in the app with another link name."
+      },
+      "operations": {
+        "spaceCreate": "Create a Space"
+      },
+      "kind": {
+        "sandbox": "Test Space",
+        "space": "Space"
+      }
     }
   },
   "ConnectAgent": {

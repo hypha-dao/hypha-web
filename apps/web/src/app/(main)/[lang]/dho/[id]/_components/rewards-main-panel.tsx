@@ -3,7 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { SpacePendingRewardsSection } from '@hypha-platform/epics';
+import {
+  SpacePendingRewardsSection,
+  useSpaceMenuLabel,
+} from '@hypha-platform/epics';
 import { Button } from '@hypha-platform/ui';
 import { TabScreenTitle } from '../@tab/_components/tab-screen-title';
 
@@ -19,16 +22,12 @@ export function RewardsMainPanel({
   web3SpaceId,
 }: RewardsMainPanelProps) {
   const tProfile = useTranslations('Profile');
-  const tTreasury = useTranslations('TreasuryTab');
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'rewards');
   const [rewardCount, setRewardCount] = useState(0);
 
   return (
     <div className="flex flex-col gap-5 py-4">
-      <TabScreenTitle
-        title={tTreasury('rewardsSection.title')}
-        count={rewardCount}
-        lang={lang}
-      />
+      <TabScreenTitle title={screenTitle} count={rewardCount} lang={lang} />
       <SpacePendingRewardsSection
         web3SpaceId={web3SpaceId}
         compactHeader

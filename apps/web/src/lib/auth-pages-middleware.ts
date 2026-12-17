@@ -7,6 +7,8 @@ import {
 import { stripWhiteLabelHeaders } from './white-label';
 
 const CLIENT_ICON_PREFIX = '/auth/client-icon/';
+/** The approval page of operations (#3010): it signs with the person's wallet. */
+const APPROVAL_PREFIX = '/auth/approve/';
 
 /**
  * The authorization server's pages (sign-in, consent, connected apps). The app icon route is
@@ -32,7 +34,10 @@ function createNonce(): string {
  */
 export function authPagesResponse(request: NextRequest): NextResponse {
   const nonce = createNonce();
-  const csp = authPagesCsp({ nonce });
+  const csp = authPagesCsp({
+    nonce,
+    signing: request.nextUrl.pathname.startsWith(APPROVAL_PREFIX),
+  });
   const headers = stripWhiteLabelHeaders(request.headers);
   headers.set(NONCE_HEADER, nonce);
   headers.set('Content-Security-Policy', csp);

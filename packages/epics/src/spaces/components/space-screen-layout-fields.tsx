@@ -7,7 +7,6 @@ import {
   moveVisibleSpaceScreen,
   normalizeSpaceOverviewLayout,
   resolveSpaceOverviewLabel,
-  resolveSpaceOverviewOrder,
   resolveSpaceScreenLabel,
   resolveSpaceScreenOrder,
   sanitizeSpaceNoun,
@@ -249,7 +248,6 @@ export function SpaceScreenLayoutFields({
   const hiddenMobileSet = new Set(
     sanitizeSpaceScreenHiddenMobile(hiddenMobile, hidden),
   );
-  const overviewRows = resolveSpaceOverviewOrder(overviewOrder);
   const savedOverview = normalizeSpaceOverviewLayout({
     order: overviewOrder,
     hidden: overviewHidden,
@@ -257,6 +255,7 @@ export function SpaceScreenLayoutFields({
     hiddenMobile: overviewHiddenMobile,
     labels: overviewLabels,
   });
+  const overviewRows = savedOverview.order;
   const overviewHiddenSet = new Set(savedOverview.hidden);
   const overviewRailSet = new Set(savedOverview.rail);
   const overviewHiddenMobileSet = new Set(savedOverview.hiddenMobile);
@@ -288,6 +287,18 @@ export function SpaceScreenLayoutFields({
         return tSpaces('overviewSectionTreasury');
       case 'token-holdings':
         return tSpaces('overviewSectionTokenHoldings');
+      case 'mission':
+        return tSpaces('overviewSectionMission');
+      case 'stats':
+        return tSpaces('overviewSectionStats');
+      case 'upcoming-calls':
+        return tSpaces('overviewSectionUpcomingCalls');
+      case 'quests':
+        return tSpaces('overviewSectionQuests');
+      case 'top-signals':
+        return tSpaces('overviewSectionTopSignals');
+      case 'liquid-treasury':
+        return tSpaces('overviewSectionLiquidTreasury');
       default:
         return key;
     }
@@ -360,13 +371,14 @@ export function SpaceScreenLayoutFields({
     const text = raw.slice(0, 48);
     setOtherDraft(text);
     const trimmed = text.trim();
-    const custom = { ...savedNoun.custom };
-    if (!trimmed) {
-      delete custom[localeCode];
-    } else {
-      custom[localeCode] = trimmed;
-    }
-    commit({ noun: { kind: 'other', custom } });
+    // Keep only the language being edited. Save fills the other languages,
+    // the same way a renamed screen does.
+    commit({
+      noun: {
+        kind: 'other',
+        custom: trimmed ? { [localeCode]: trimmed } : {},
+      },
+    });
   };
 
   const labelFor = (key: SpaceScreenLayoutKey): string => {
@@ -781,7 +793,7 @@ export function SpaceScreenLayoutFields({
                                   overview: {
                                     ...savedOverview,
                                     order: moveVisibleOverviewSection(
-                                      overviewOrder,
+                                      savedOverview.order,
                                       sectionKey,
                                       -1,
                                     ),
@@ -807,7 +819,7 @@ export function SpaceScreenLayoutFields({
                                   overview: {
                                     ...savedOverview,
                                     order: moveVisibleOverviewSection(
-                                      overviewOrder,
+                                      savedOverview.order,
                                       sectionKey,
                                       1,
                                     ),
@@ -827,7 +839,7 @@ export function SpaceScreenLayoutFields({
                             labelOff={tSpaces('screenToggleHidden')}
                             onCheckedChange={(next) => {
                               const nextHidden = setSpaceOverviewHidden(
-                                overviewHidden,
+                                savedOverview.hidden,
                                 sectionKey,
                                 !next,
                               );

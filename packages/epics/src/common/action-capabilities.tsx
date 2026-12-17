@@ -96,6 +96,11 @@ export type ActionCapabilitiesValue = {
    * has no provider and never reads it). The white-label layout sets it off.
    */
   agentReplies?: boolean;
+  /**
+   * Calls are on: a member card offers a call and a video call. Absent: off.
+   * The main app has no provider and never reads it.
+   */
+  calls?: boolean;
 };
 
 /** Create kinds and the `createActions` values that make each live. */
@@ -145,6 +150,7 @@ export function ActionCapabilitiesProvider({
   const questHelper = value.questHelper !== false;
   const discussion = value.discussion === true;
   const agentReplies = value.agentReplies !== false;
+  const calls = value.calls === true;
   const createKey = (value.createActions ?? []).join(',');
   const memo = React.useMemo(
     () => ({
@@ -156,6 +162,7 @@ export function ActionCapabilitiesProvider({
       questHelper,
       discussion,
       agentReplies,
+      calls,
     }),
     [
       unsupportedActions,
@@ -166,6 +173,7 @@ export function ActionCapabilitiesProvider({
       questHelper,
       discussion,
       agentReplies,
+      calls,
     ],
   );
   return (
@@ -225,10 +233,11 @@ export function useAiAskEnabled(): boolean {
 
 /**
  * Whether a member card offers a call or a video call: always in the main app
- * (no provider), never in a white-label tree, which mounts no call dock.
+ * (no provider); in a white-label tree only where `calls` is on.
  */
 export function useMemberCallsEnabled(): boolean {
-  return React.useContext(ActionCapabilitiesContext) == null;
+  const value = React.useContext(ActionCapabilitiesContext);
+  return value == null || value.calls === true;
 }
 
 /**

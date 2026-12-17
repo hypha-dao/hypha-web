@@ -43,15 +43,18 @@ describe('quest detail links', () => {
   it('stay on the host, in every shape (overview and updates)', () => {
     for (const [href, expected] of [
       ['/en/dho/space-one/quests', '/en/quests'],
-      ['/en/dho/space-one/quests/q1', '/en/quests/q1'],
-      ['/en/dho/space-one/quests/q1/updates', '/en/quests/q1/updates'],
-      ['/en/dho/space-one/quests/q1/tasks', '/en/quests/q1/tasks'],
+      ['/en/dho/space-one/quests/quest/q1', '/en/quests/quest/q1'],
       [
-        '/en/dho/space-one/quests/q1/tasks/write-brief',
-        '/en/quests/q1/tasks/write-brief',
+        '/en/dho/space-one/quests/quest/q1/updates',
+        '/en/quests/quest/q1/updates',
       ],
-      ['/pt/quests/q1', '/pt/quests/q1'],
-      ['/en/quests/q1/updates?a=1', '/en/quests/q1/updates?a=1'],
+      ['/en/dho/space-one/quests/quest/q1/tasks', '/en/quests/quest/q1/tasks'],
+      [
+        '/en/dho/space-one/quests/quest/q1/tasks/write-brief',
+        '/en/quests/quest/q1/tasks/write-brief',
+      ],
+      ['/pt/quests/quest/q1', '/pt/quests/quest/q1'],
+      ['/en/quests/quest/q1/updates?a=1', '/en/quests/quest/q1/updates?a=1'],
     ] as const) {
       expect(classifyLink(href, hostCtx(), here, locales), href).toEqual({
         kind: 'internal',
@@ -63,25 +66,25 @@ describe('quest detail links', () => {
   it('stay in the frame, carrying the selected client', () => {
     expect(
       classifyLink(
-        '/en/dho/space-one/quests/q1',
+        '/en/dho/space-one/quests/quest/q1',
         embedCtx({ clientId: 'c1' }),
         app,
         locales,
       ),
     ).toEqual({
       kind: 'internal',
-      href: '/embed/space-one/en/quests/q1?client=c1',
+      href: '/embed/space-one/en/quests/quest/q1?client=c1',
     });
     expect(
       classifyLink(
-        '/embed/space-one/en/quests/q1/updates',
+        '/embed/space-one/en/quests/quest/q1/updates',
         embedCtx(),
         app,
         locales,
       ),
     ).toEqual({
       kind: 'internal',
-      href: '/embed/space-one/en/quests/q1/updates',
+      href: '/embed/space-one/en/quests/quest/q1/updates',
     });
   });
 
@@ -102,7 +105,7 @@ describe('quest detail links', () => {
   });
 
   it('settings is served only when the client enabled `quest`', () => {
-    const settings = '/en/dho/space-one/quests/q1/settings';
+    const settings = '/en/dho/space-one/quests/quest/q1/settings';
     expect(
       classifyLink(
         settings,
@@ -110,16 +113,16 @@ describe('quest detail links', () => {
         here,
         locales,
       ),
-    ).toEqual({ kind: 'internal', href: '/en/quests/q1/settings' });
+    ).toEqual({ kind: 'internal', href: '/en/quests/quest/q1/settings' });
     // Encoded, as the page decodes it.
     expect(
       classifyLink(
-        '/en/dho/space-one/quests/q1/%73ettings',
+        '/en/dho/space-one/quests/quest/q1/%73ettings',
         hostCtx({ createActions: ['quest'] }),
         here,
         locales,
       ),
-    ).toEqual({ kind: 'internal', href: '/en/quests/q1/%73ettings' });
+    ).toEqual({ kind: 'internal', href: '/en/quests/quest/q1/%73ettings' });
     // Another create action is not enough; neither is `full-app` detail view.
     for (const ctx of [
       hostCtx({ createActions: ['signal', 'compass'] }),
@@ -140,28 +143,28 @@ describe('quest detail links', () => {
   it('settings is not served without `quest`: it opens the full app', () => {
     expect(
       classifyLink(
-        '/en/dho/space-one/quests/q1/settings',
+        '/en/dho/space-one/quests/quest/q1/settings',
         hostCtx(),
         here,
         locales,
       ),
     ).toEqual({
       kind: 'external',
-      href: `${app}/en/dho/space-one/quests/q1/settings`,
+      href: `${app}/en/dho/space-one/quests/quest/q1/settings`,
     });
   });
 
   it('detailView full-app: a quest leaves for the full app', () => {
     expect(
       classifyLink(
-        '/en/dho/space-one/quests/q1',
+        '/en/dho/space-one/quests/quest/q1',
         hostCtx({ detailView: 'full-app' }),
         here,
         locales,
       ),
     ).toEqual({
       kind: 'external',
-      href: `${app}/en/dho/space-one/quests/q1`,
+      href: `${app}/en/dho/space-one/quests/quest/q1`,
     });
   });
 
@@ -169,21 +172,43 @@ describe('quest detail links', () => {
     for (const slug of ['create', 'new-signal', 'select-create-action']) {
       expect(
         classifyLink(
-          `/en/dho/space-one/quests/${slug}`,
+          `/en/dho/space-one/quests/quest/${slug}`,
           hostCtx(),
           here,
           locales,
         ),
-      ).toEqual({ kind: 'internal', href: `/en/quests/${slug}` });
+      ).toEqual({ kind: 'internal', href: `/en/quests/quest/${slug}` });
       expect(
         classifyLink(
-          `/en/dho/space-one/quests/${slug}`,
+          `/en/dho/space-one/quests/quest/${slug}`,
           hostCtx({ detailView: 'full-app' }),
           here,
           locales,
         )?.kind,
       ).toBe('external');
     }
+  });
+
+  it('shared aside actions on /quests are not quest details', () => {
+    expect(
+      classifyLink(
+        '/en/dho/space-one/quests/select-settings-action',
+        hostCtx(),
+        here,
+        locales,
+      ),
+    ).toEqual({
+      kind: 'external',
+      href: `${app}/en/dho/space-one/quests/select-settings-action`,
+    });
+    expect(
+      classifyLink(
+        '/en/dho/space-one/quests/select-create-action',
+        hostCtx(),
+        here,
+        locales,
+      )?.kind,
+    ).toBe('blocked');
   });
 });
 
@@ -269,8 +294,8 @@ describe('a client that does not show quests', () => {
   it('quest links are inert, list and detail', () => {
     for (const href of [
       '/en/dho/space-one/quests',
-      '/en/dho/space-one/quests/q1',
-      '/en/quests/q1/updates',
+      '/en/dho/space-one/quests/quest/q1',
+      '/en/quests/quest/q1/updates',
     ]) {
       expect(
         classifyLink(href, hostCtx({ tabs }), here, locales),
@@ -291,7 +316,11 @@ describe('a client that does not show quests', () => {
         },
       ],
     };
-    for (const path of ['/en/quests', '/quests/q1', '/en/quests/q1/updates']) {
+    for (const path of [
+      '/en/quests',
+      '/quests/quest/q1',
+      '/en/quests/quest/q1/updates',
+    ]) {
       expect(resolve(HOST, path, config, OPTIONS), path).toMatchObject({
         kind: 'not-found',
         reason: 'tab-hidden',
@@ -311,10 +340,12 @@ describe('a client that does not show quests', () => {
         },
       ],
     };
-    expect(resolve(HOST, '/en/quests/q1', config, OPTIONS)).toMatchObject({
-      kind: 'rewrite',
-      pathname: '/wl/space-one/en/quests/q1',
-    });
+    expect(resolve(HOST, '/en/quests/quest/q1', config, OPTIONS)).toMatchObject(
+      {
+        kind: 'rewrite',
+        pathname: '/wl/space-one/en/quests/quest/q1',
+      },
+    );
   });
 });
 
@@ -421,15 +452,15 @@ describe('quest detail pages: what they serve', () => {
     const sectionHref = (section: string) => `/en/${section}`;
     expect(questDetailHrefs(sectionHref, 'q 1')).toEqual({
       list: '/en/quests',
-      quest: '/en/quests/q%201',
-      tasks: '/en/quests/q%201/tasks',
+      quest: '/en/quests/quest/q%201',
+      tasks: '/en/quests/quest/q%201/tasks',
     });
     expect(
       questDetailHrefs(sectionHref, 'q1', { detailView: 'full-app' }),
     ).toEqual({
       list: '/en/quests',
       quest: '/en/quests',
-      tasks: '/en/quests/q1/tasks',
+      tasks: '/en/quests/quest/q1/tasks',
     });
   });
 });

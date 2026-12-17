@@ -21,6 +21,7 @@ const CHAIN_READ_MODULES = new Set([
   'packages/core/src/common/server/web3-rpc/client',
   'packages/core/src/space/server/is-on-chain-member-or-delegate',
   'packages/core/src/coherence/server/web3/get-member-voting-power',
+  'packages/core/src/app-operations/server/verify-space-create',
 ]);
 
 function listFiles(roots: string[]): string[] {

@@ -1,0 +1,556 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  encodeAbiParameters,
+  encodeEventTopics,
+  getAbiItem,
+  type Abi,
+} from 'viem';
+import { daoSpaceFactoryImplementationAbi } from '../../generated';
+import {
+  ENTRY_POINTS,
+  USER_OPERATION_EVENT,
+  verifySpaceCreate,
+  type ChainClient,
+} from '../server/verify-space-create';
+import {
+  SPACE_FACTORY_ADDRESS,
+  type SpaceCreateStoredInput,
+} from '../space-create';
+
+const WALLET = '0x1111111111111111111111111111111111111111' as const;
+const OTHER = '0x2222222222222222222222222222222222222222' as const;
+const EXECUTOR = '0x3333333333333333333333333333333333333333' as const;
+const PAYMASTER = '0x4444444444444444444444444444444444444444' as const;
+const hash = (n: number) =>
+  `0x${n.toString(16).padStart(64, '0')}` as `0x${string}`;
+const USER_OP = hash(0xa1);
+const TX = hash(0xb1);
+const APPROVED_AT = new Date('2026-12-16T10:00:00Z');
+const AFTER = BigInt(Math.floor(APPROVED_AT.getTime() / 1000) + 10);
+
+const INPUT: SpaceCreateStoredInput = {
+  title: 'Tidepool',
+  description: 'A place',
+  slug: 'tidepool',
+  sandbox: true,
+  unity: 80,
+  quorum: 50,
+  votingPowerSource: 2,
+  exitMethod: 1,
+  joinMethod: 2,
+  access: 2,
+  discoverability: 3,
+};
+
+function encodeLog(
+  abi: Abi,
+  eventName: string,
+  args: Record<string, unknown>,
+  address: string,
+  logIndex: number,
+) {
+  const item = getAbiItem({ abi, name: eventName }) as {
+    inputs: { name: string; type: string; indexed?: boolean }[];
+  };
+  const topics = encodeEventTopics({ abi, eventName, args } as never);
+  const nonIndexed = item.inputs.filter((i) => !i.indexed);
+  return {
+    address,
+    topics,
+    data: encodeAbiParameters(
+      nonIndexed as never,
+      nonIndexed.map((i) => args[i.name]) as never,
+    ),
+    logIndex,
+    transactionHash: TX,
+    blockNumber: 100n,
+  };
+}
+
+const userOpLog = (
+  logIndex: number,
+  {
+    opHash = USER_OP,
+    sender = WALLET,
+    success = true,
+    entryPoint = ENTRY_POINTS[1],
+  } = {},
+) =>
+  encodeLog(
+    [USER_OPERATION_EVENT],
+    'UserOperationEvent',
+    {
+      userOpHash: opHash,
+      sender,
+      paymaster: PAYMASTER,
+      nonce: 1n,
+      success,
+      actualGasCost: 1n,
+      actualGasUsed: 1n,
+    },
+    entryPoint,
+    logIndex,
+  );
+
+const spaceLog = (
+  logIndex: number,
+  {
+    spaceId = 7n,
+    creator = WALLET,
+    emitter = SPACE_FACTORY_ADDRESS,
+  }: { spaceId?: bigint; creator?: string; emitter?: string } = {},
+) =>
+  encodeLog(
+    daoSpaceFactoryImplementationAbi as Abi,
+    'SpaceCreated',
+    {
+      spaceId,
+      unity: 80n,
+      quorum: 50n,
+      votingPowerSource: 2n,
+      exitMethod: 1n,
+      joinMethod: 2n,
+      creator,
+      executor: EXECUTOR,
+    },
+    emitter,
+    logIndex,
+  );
+
+type Chain = {
+  receipts: Record<string, { status: string; logs: unknown[] }>;
+  lookup?: `0x${string}` | null;
+  blockTime?: bigint;
+  executor?: string;
+  isCreator?: boolean;
+  details?: bigint[];
+  access?: bigint;
+  discoverability?: bigint;
+  failReads?: boolean;
+};
+
+function client(chain: Chain) {
+  const notFound = Object.assign(new Error('not found'), {
+    name: 'TransactionReceiptNotFoundError',
+  });
+  return {
+    getTransactionReceipt: vi.fn(async ({ hash }: { hash: string }) => {
+      const r = chain.receipts[hash];
+      if (!r) throw notFound;
+      return {
+        transactionHash: hash,
+        blockNumber: 100n,
+        status: r.status,
+        logs: r.logs,
+      };
+    }),
+    getBlock: vi.fn(async () => ({ timestamp: chain.blockTime ?? AFTER })),
+    getBlockNumber: vi.fn(async () => 120n),
+    getLogs: vi.fn(async () =>
+      chain.lookup ? [{ transactionHash: chain.lookup }] : [],
+    ),
+    readContract: vi.fn(async ({ functionName }: { functionName: string }) => {
+      if (chain.failReads) throw new Error('rpc down');
+      switch (functionName) {
+        case 'getSpaceExecutor':
+          return chain.executor ?? EXECUTOR;
+        case 'isSpaceCreator':
+          return chain.isCreator ?? true;
+        case 'getSpaceDetails': {
+          const [u, q, v, e, j] = chain.details ?? [80n, 50n, 2n, 1n, 2n];
+          return [u, q, v, [], [WALLET], e, j, AFTER, WALLET, EXECUTOR];
+        }
+        case 'spaceAccess':
+          return chain.access ?? 2n;
+        case 'spaceDiscoverability':
+          return chain.discoverability ?? 3n;
+      }
+      throw new Error(`unexpected ${functionName}`);
+    }),
+  } as unknown as ChainClient & {
+    getLogs: ReturnType<typeof vi.fn>;
+  };
+}
+
+const good = () => ({ status: 'success', logs: [spaceLog(3), userOpLog(4)] });
+
+const run = (chain: Chain, extra: { reportedTxHash?: `0x${string}` } = {}) =>
+  verifySpaceCreate(
+    {
+      userOpHash: USER_OP,
+      wallet: WALLET,
+      approvedAt: APPROVED_AT,
+      input: INPUT,
+      ...extra,
+    },
+    client(chain),
+  );
+
+describe('verifySpaceCreate', () => {
+  it('verifies the reported transaction when it carries the user operation', async () => {
+    const r = await run({ receipts: { [TX]: good() } }, { reportedTxHash: TX });
+    expect(r).toEqual({
+      kind: 'verified',
+      txHash: TX,
+      web3SpaceId: 7,
+      executor: EXECUTOR,
+    });
+  });
+
+  it('finds the transaction by the EntryPoint log when nothing was reported', async () => {
+    const r = await run({ receipts: { [TX]: good() }, lookup: TX });
+    expect(r.kind).toBe('verified');
+  });
+
+  it('ignores a reported transaction that does not carry the user operation (forged)', async () => {
+    const forged = hash(0xf0);
+    const c = client({
+      receipts: {
+        [forged]: {
+          status: 'success',
+          logs: [spaceLog(0), userOpLog(1, { opHash: hash(0xee) })],
+        },
+        [TX]: good(),
+      },
+      lookup: TX,
+    });
+    const r = await verifySpaceCreate(
+      {
+        userOpHash: USER_OP,
+        reportedTxHash: forged,
+        wallet: WALLET,
+        approvedAt: APPROVED_AT,
+        input: INPUT,
+      },
+      c,
+    );
+    expect(r).toMatchObject({ kind: 'verified', txHash: TX });
+    expect(c.getLogs).toHaveBeenCalled();
+  });
+
+  it('is pending while the user operation is on no transaction yet', async () => {
+    expect(await run({ receipts: {}, lookup: null })).toMatchObject({
+      kind: 'pending',
+    });
+  });
+
+  it('refuses a user operation sent by another wallet', async () => {
+    const r = await run({
+      receipts: {
+        [TX]: {
+          status: 'success',
+          logs: [
+            spaceLog(0, { creator: OTHER }),
+            userOpLog(1, { sender: OTHER }),
+          ],
+        },
+      },
+      lookup: TX,
+    });
+    expect(r).toMatchObject({ kind: 'refused', reason: 'other_sender' });
+  });
+
+  it('refuses a reverted transaction and a failed user operation as chain_failed', async () => {
+    expect(
+      await run({
+        receipts: { [TX]: { status: 'reverted', logs: good().logs } },
+        lookup: TX,
+      }),
+    ).toMatchObject({ kind: 'refused', reason: 'chain_failed' });
+    expect(
+      await run({
+        receipts: {
+          [TX]: { status: 'success', logs: [userOpLog(0, { success: false })] },
+        },
+        lookup: TX,
+      }),
+    ).toMatchObject({ kind: 'refused', reason: 'chain_failed' });
+  });
+
+  it('counts a SpaceCreated emitted twice for the same id once (#2547)', async () => {
+    const r = await run({
+      receipts: {
+        [TX]: {
+          status: 'success',
+          logs: [spaceLog(2), spaceLog(3), userOpLog(4)],
+        },
+      },
+      lookup: TX,
+    });
+    expect(r).toMatchObject({ kind: 'verified', web3SpaceId: 7 });
+  });
+
+  it('refuses two different Spaces in one user operation', async () => {
+    const r = await run({
+      receipts: {
+        [TX]: {
+          status: 'success',
+          logs: [spaceLog(2), spaceLog(3, { spaceId: 8n }), userOpLog(4)],
+        },
+      },
+      lookup: TX,
+    });
+    expect(r).toMatchObject({ kind: 'refused', reason: 'several_spaces' });
+  });
+
+  it("does not count another user operation's Space in the same bundle", async () => {
+    const r = await run({
+      receipts: {
+        [TX]: {
+          status: 'success',
+          logs: [
+            spaceLog(0, { spaceId: 9n, creator: OTHER }),
+            userOpLog(1, { opHash: hash(0xcc), sender: OTHER }),
+            userOpLog(2),
+          ],
+        },
+      },
+      lookup: TX,
+    });
+    expect(r).toMatchObject({ kind: 'refused', reason: 'no_space' });
+  });
+
+  it('ignores a SpaceCreated from another contract', async () => {
+    const r = await run({
+      receipts: {
+        [TX]: {
+          status: 'success',
+          logs: [spaceLog(0, { emitter: OTHER }), userOpLog(1)],
+        },
+      },
+      lookup: TX,
+    });
+    expect(r).toMatchObject({ kind: 'refused', reason: 'no_space' });
+  });
+
+  it('refuses a block before the approval', async () => {
+    const r = await run({
+      receipts: { [TX]: good() },
+      lookup: TX,
+      blockTime: BigInt(Math.floor(APPROVED_AT.getTime() / 1000) - 3600),
+    });
+    expect(r).toMatchObject({
+      kind: 'refused',
+      reason: 'before_approval',
+      web3SpaceId: 7,
+    });
+  });
+
+  it('refuses when the factory names another executor or creator', async () => {
+    expect(
+      await run({ receipts: { [TX]: good() }, lookup: TX, executor: OTHER }),
+    ).toMatchObject({ kind: 'refused', reason: 'executor_mismatch' });
+    expect(
+      await run({ receipts: { [TX]: good() }, lookup: TX, isCreator: false }),
+    ).toMatchObject({ kind: 'refused', reason: 'not_creator' });
+  });
+
+  it('refuses settings that are not the stored ones', async () => {
+    expect(
+      await run({ receipts: { [TX]: good() }, lookup: TX, access: 0n }),
+    ).toMatchObject({ kind: 'refused', reason: 'settings_mismatch' });
+    expect(
+      await run({
+        receipts: { [TX]: good() },
+        lookup: TX,
+        details: [80n, 50n, 2n, 1n, 0n],
+      }),
+    ).toMatchObject({ kind: 'refused', reason: 'settings_mismatch' });
+  });
+
+  it('is unavailable when the chain cannot be read, or the node has not seen the Space', async () => {
+    expect(
+      await run({ receipts: { [TX]: good() }, lookup: TX, failReads: true }),
+    ).toEqual({ kind: 'unavailable' });
+    expect(
+      await run({
+        receipts: { [TX]: good() },
+        lookup: TX,
+        executor: '0x0000000000000000000000000000000000000000',
+      }),
+    ).toEqual({ kind: 'unavailable' });
+  });
+
+  it("reads the factory at the Space's own block, so a node behind it errors instead of answering", async () => {
+    const c = client({ receipts: { [TX]: good() }, lookup: TX });
+    await verifySpaceCreate(
+      {
+        userOpHash: USER_OP,
+        wallet: WALLET,
+        approvedAt: APPROVED_AT,
+        input: INPUT,
+      },
+      c,
+    );
+    const reads = (c.readContract as ReturnType<typeof vi.fn>).mock.calls;
+    expect(reads).toHaveLength(5);
+    for (const [call] of reads) expect(call.blockNumber).toBe(100n);
+  });
+
+  it('verifies a second Space in the same transaction as another one (a bundle)', async () => {
+    const r = await run({
+      receipts: {
+        [TX]: {
+          status: 'success',
+          logs: [
+            spaceLog(0, { spaceId: 9n, creator: OTHER }),
+            userOpLog(1, { opHash: hash(0xcc), sender: OTHER }),
+            spaceLog(2),
+            userOpLog(3),
+          ],
+        },
+      },
+      lookup: TX,
+    });
+    expect(r).toMatchObject({ kind: 'verified', web3SpaceId: 7 });
+  });
+
+  describe('the search for the user operation', () => {
+    const BEFORE = BigInt(APPROVED_AT.getTime() / 1000) - 30n;
+    /** A chain whose head is `headAge` seconds after the approval, with the Space at `included`. */
+    const chain = ({
+      head,
+      headAge,
+      blockSeconds = 0.2,
+      included,
+    }: {
+      head: bigint;
+      headAge: number;
+      blockSeconds?: number;
+      included?: bigint;
+    }) => {
+      const c = client({ receipts: included ? { [TX]: good() } : {} });
+      const mock = (f: unknown) => f as ReturnType<typeof vi.fn>;
+      const timeOf = (n: bigint) =>
+        BigInt(
+          Math.floor(
+            APPROVED_AT.getTime() / 1000 +
+              headAge -
+              Number(head - n) * blockSeconds,
+          ),
+        );
+      mock(c.getBlockNumber).mockResolvedValue(head);
+      mock(c.getBlock).mockImplementation(
+        async ({ blockNumber }: { blockNumber: bigint }) => ({
+          timestamp: timeOf(blockNumber),
+        }),
+      );
+      const receipt = mock(c.getTransactionReceipt).getMockImplementation()!;
+      mock(c.getTransactionReceipt).mockImplementation(async (a: unknown) => ({
+        ...(await receipt(a)),
+        blockNumber: included,
+      }));
+      mock(c.getLogs).mockImplementation(
+        async ({
+          fromBlock,
+          toBlock,
+        }: {
+          fromBlock: bigint;
+          toBlock: bigint;
+        }) =>
+          included && fromBlock <= included && included <= toBlock
+            ? [{ transactionHash: TX }]
+            : [],
+      );
+      return { c, timeOf };
+    };
+    const search = async (c: ChainClient, searchBlock?: number) => {
+      const r = await verifySpaceCreate(
+        {
+          userOpHash: USER_OP,
+          wallet: WALLET,
+          approvedAt: APPROVED_AT,
+          searchBlock,
+          input: INPUT,
+        },
+        c,
+      );
+      const calls = (c.getLogs as ReturnType<typeof vi.fn>).mock.calls.map(
+        ([call]) =>
+          call as {
+            address: string[];
+            args: { userOpHash: string };
+            fromBlock: bigint;
+            toBlock: bigint;
+          },
+      );
+      return { r, calls };
+    };
+
+    it.each([0.2, 2])(
+      'starts just before the approval, whatever the block time (%s s)',
+      async (blockSeconds) => {
+        const { c, timeOf } = chain({
+          head: 1_000_000n,
+          headAge: 86_400,
+          blockSeconds,
+        });
+        const { calls } = await search(c);
+        expect(calls[0]!.address).toEqual([...ENTRY_POINTS]);
+        expect(calls[0]!.args.userOpHash).toBe(USER_OP);
+        const from = calls[0]!.fromBlock;
+        expect(timeOf(from)).toBeLessThanOrEqual(BEFORE);
+        expect(timeOf(from + 300n)).toBeGreaterThanOrEqual(BEFORE);
+        expect(
+          (c.getBlock as ReturnType<typeof vi.fn>).mock.calls.length,
+        ).toBeLessThan(25);
+      },
+    );
+
+    it('finds one included a second after the approval, read a minute later', async () => {
+      const { c } = chain({
+        head: 71_000_300n,
+        headAge: 60,
+        included: 71_000_005n,
+      });
+      expect((await search(c)).r).toMatchObject({
+        kind: 'verified',
+        web3SpaceId: 7,
+      });
+    });
+
+    it('finds one in the very second the search starts from, shared with the head', async () => {
+      // The server clock is 30 s ahead: the head has the cut-off's own second.
+      const { c, timeOf } = chain({
+        head: 71_000_004n,
+        headAge: -29.2,
+        included: 71_000_001n,
+      });
+      expect(timeOf(71_000_004n)).toBe(BEFORE);
+      expect(timeOf(71_000_001n)).toBe(BEFORE);
+      expect((await search(c)).r).toMatchObject({ kind: 'verified' });
+    });
+
+    it('rescans the newest minute next time', async () => {
+      const { c } = chain({ head: 1_000_000n, headAge: 100 });
+      const { r, calls } = await search(c);
+      expect(calls.at(-1)!.toBlock).toBe(1_000_000n);
+      expect(r).toEqual({ kind: 'pending', nextBlock: 999_700 });
+    });
+
+    it('goes on a bounded range at a time, without a gap, until a late inclusion', async () => {
+      const { c } = chain({
+        head: 1_000_000n,
+        headAge: 172_800,
+        included: 325_000n,
+      });
+      const first = await search(c, 310_000);
+      for (let i = 1; i < first.calls.length; i++)
+        expect(first.calls[i]!.fromBlock).toBe(
+          first.calls[i - 1]!.toBlock + 1n,
+        );
+      expect(first.calls[0]!.fromBlock).toBe(310_000n);
+      expect(first.calls.at(-1)!.toBlock).toBe(319_999n);
+      expect(first.r).toEqual({ kind: 'pending', nextBlock: 320_000 });
+      const second = await search(c, 320_000);
+      expect(second.r).toMatchObject({ kind: 'verified', web3SpaceId: 7 });
+    });
+
+    it('never moves back, also when a node is behind', async () => {
+      const { c } = chain({ head: 9_000n, headAge: 100 });
+      const { r, calls } = await search(c, 10_000);
+      expect(calls).toHaveLength(0);
+      expect(r).toEqual({ kind: 'pending', nextBlock: 10_000 });
+    });
+  });
+});

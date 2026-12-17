@@ -2,6 +2,8 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 
+import type { CallJoinNotificationTarget } from './human-chat-panel/use-call-join-chime';
+
 /**
  * What the chat side panel is told by the page around it: where it is, how
  * to build and follow links, and which features it shows. The page or the
@@ -46,6 +48,16 @@ export type ChatRoutes = {
     signalSlug?: string | null;
   }) => string | null;
   navigate: (href: string) => void;
+  /**
+   * Absolute link that joins a call, sent in the call-started notification.
+   */
+  callJoinLink: (target: CallJoinNotificationTarget) => string;
+  /**
+   * Follows a call's join path (`/<lang>/dho/<space>?joinCall=1` or a
+   * signal's page with `joinCall`) when the browser notification of a call
+   * in a hidden tab is clicked.
+   */
+  openCallJoin: (href: string) => void;
 };
 
 /** Features the panel and the Messages list can leave out. */
@@ -73,6 +85,8 @@ export type ChatPanelCapabilities = {
   agentReplies: boolean;
   /** Calls, video and the call dock. */
   calls: boolean;
+  /** Recording and transcript capture in a call. */
+  callCapture: boolean;
   /** The notification settings button in the panel header. */
   notificationSettings: boolean;
 };
@@ -86,6 +100,7 @@ export const ALL_CHAT_PANEL_CAPABILITIES: ChatPanelCapabilities = {
   mentions: true,
   agentReplies: true,
   calls: true,
+  callCapture: true,
   notificationSettings: true,
 };
 

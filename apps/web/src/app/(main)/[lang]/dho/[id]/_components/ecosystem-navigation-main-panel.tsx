@@ -12,6 +12,7 @@ import {
   useCanMutateInSpace,
   useFilterSpacesListWithDiscoverability,
   EcosystemNavigationShell,
+  useSpaceMenuLabel,
   getDhoSpaceContextPath,
   releaseMainColumnScrollHeightHold,
 } from '@hypha-platform/epics';
@@ -257,6 +258,7 @@ export function EcosystemNavigationMainPanel({
   const diagramStageRef = useRef<HTMLDivElement>(null);
   const { space: currentSpace, isLoading: isLoadingSpace } =
     useSpaceBySlug(daoSlug);
+  const screenTitle = useSpaceMenuLabel(daoSlug, 'ecosystem-navigation');
   const { spaces: allSpaces, isLoading: isLoadingSpaces } =
     useOrganisationSpacesBySingleSlug(daoSlug);
 
@@ -374,7 +376,7 @@ export function EcosystemNavigationMainPanel({
   const ecosystemHeader = (
     <header className="craft-page-header">
       <h1 className="craft-page-title flex items-baseline gap-2 text-6 font-medium">
-        <span>{t('ecosystem')}</span>
+        <span>{screenTitle}</span>
         {isLoading ? null : (
           <span className="text-3 font-normal text-muted-foreground">
             {format.number(ecosystemSpaceCount)}

@@ -161,7 +161,9 @@ describe('hypha_list_quests', () => {
     const r = await call(deps);
     expect(r.isError).toBeUndefined();
     const first = r.structuredContent!.items[0]!;
-    expect(first.url).toBe('https://app.example/en/dho/alpha/quests/garden');
+    expect(first.url).toBe(
+      'https://app.example/en/dho/alpha/quests/quest/garden',
+    );
     expect(first.status).toBe('active');
     expect(first.proposal).toEqual({
       slug: 'garden-proposal',

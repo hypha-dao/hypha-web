@@ -46,6 +46,9 @@ import {
   type WhiteLabelMode,
 } from '@web/lib/white-label';
 import { isQuestHelperOn } from '@web/lib/white-label/quest-helper';
+import { isHostAgentRepliesOn } from '@web/lib/white-label/agent-replies';
+import { isHostCallsOn } from '@web/lib/white-label/calls';
+import { DeferredWhiteLabelCallDock } from '@web/components/white-label/call-dock-deferred';
 
 import '@hypha-platform/ui-utils/global.css';
 import './wl-overlay.css';
@@ -121,6 +124,11 @@ export default async function WhiteLabelRootLayout({
     isWhiteLabelChatOn(spaceSlug),
   ]);
 
+  // Per partner site (its client's `calls`, set by middleware on a host with
+  // login only), where chat runs; the kill switch turns it off everywhere.
+  const callsOn =
+    chatOn && whiteLabelMode === 'host' && isHostCallsOn(requestHeaders);
+
   let locale = 'en';
   let messages: Record<string, unknown> = defaultMessages;
   try {
@@ -190,17 +198,28 @@ export default async function WhiteLabelRootLayout({
                       questHelper: isQuestHelperOn(),
                       // Item discussions open where the chat engine runs.
                       discussion: chatOn,
-                      // Nothing answers an agent mention on a host yet.
-                      agentReplies: false,
+                      // Per partner site (its client's `agentReplies`, set by
+                      // middleware on a host with login only), where chat
+                      // runs. The chat panel and the item discussions follow
+                      // this one value.
+                      agentReplies:
+                        chatOn &&
+                        whiteLabelMode === 'host' &&
+                        isHostAgentRepliesOn(requestHeaders),
+                      // The call buttons (panel, chat button, Members cards)
+                      // and the call-started sender follow this one value.
+                      calls: callsOn,
                     }}
                   >
                     {/* Context providers the shared sections read. The Matrix
                       engine runs on a host with login whose Space shows
                       Messages (the panel mounts in the Space layout);
-                      notifications are not mounted. Hosts have no calls, so
-                      the call dock is not mounted either: readers get its idle
-                      state. It comes back with the dock UI when hosts get
-                      calls. */}
+                      notifications are not mounted. The call engine and
+                      window mount here, above the Space layout, so a call
+                      stays up across tab changes (a language change reloads
+                      the page and the engine rejoins the call); only where the
+                      partner site has calls on (elsewhere readers get the
+                      dock's idle state). */}
                     <ConditionalMatrixProvider enabled={chatOn}>
                       <MemberPresenceProvider>
                         <PanelProviders>
@@ -214,6 +233,7 @@ export default async function WhiteLabelRootLayout({
                               <div className="w-full min-h-screen bg-page-background">
                                 {children}
                               </div>
+                              {callsOn ? <DeferredWhiteLabelCallDock /> : null}
                             </WhiteLabelLinkGuard>
                           </SpacesRailProvider>
                         </PanelProviders>

@@ -214,40 +214,47 @@ export const schemaQuestDeliverableInput = z.object({
   note: z.string().trim().max(1000).nullable().optional(),
 });
 
-export const schemaCreateSpaceQuest = z.object({
-  name: z.string().trim().min(1).max(160),
-  goal: z.string().max(QUEST_GOAL_LIMIT).default(''),
-  scopeIn: z
-    .array(z.string().trim().max(QUEST_SCOPE_ITEM_LIMIT))
-    .max(50)
-    .default([]),
-  scopeOut: z
-    .array(z.string().trim().max(QUEST_SCOPE_ITEM_LIMIT))
-    .max(50)
-    .default([]),
-  scopeInMarkdown: z.string().max(QUEST_SCOPE_TEXT_LIMIT).optional(),
-  scopeOutMarkdown: z.string().max(QUEST_SCOPE_TEXT_LIMIT).optional(),
-  successCriteria: z.string().max(QUEST_SUCCESS_CRITERIA_LIMIT).default(''),
-  rewards: z.array(schemaQuestReward).max(12).default([]),
-  targetDate: z.string().trim().max(64).nullable().optional(),
-  domain: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .regex(/^[a-z0-9_]+$/)
-    .nullable()
-    .optional(),
-  leadPersonId: z.number().int().positive().nullable().optional(),
-  leadName: z.string().trim().max(120).default(''),
-  // Quests only become active when their Agreements proposal passes.
-  status: z.literal('proposed').optional().default('proposed'),
-  milestones: z.array(schemaQuestMilestoneInput).max(30).default([]),
-  members: z.array(schemaQuestMemberInput).max(50).default([]),
-  deliverables: z.array(schemaQuestDeliverableInput).max(40).default([]),
-  /** Carry the draft's Matrix room onto the proposed quest. */
-  draftId: z.number().int().positive().optional(),
-});
+export const schemaCreateSpaceQuest = z
+  .object({
+    name: z.string().trim().min(1).max(160),
+    goal: z.string().max(QUEST_GOAL_LIMIT).default(''),
+    scopeIn: z
+      .array(z.string().trim().max(QUEST_SCOPE_ITEM_LIMIT))
+      .max(50)
+      .default([]),
+    scopeOut: z
+      .array(z.string().trim().max(QUEST_SCOPE_ITEM_LIMIT))
+      .max(50)
+      .default([]),
+    scopeInMarkdown: z.string().max(QUEST_SCOPE_TEXT_LIMIT).optional(),
+    scopeOutMarkdown: z.string().max(QUEST_SCOPE_TEXT_LIMIT).optional(),
+    successCriteria: z.string().max(QUEST_SUCCESS_CRITERIA_LIMIT).default(''),
+    rewards: z.array(schemaQuestReward).max(12).default([]),
+    targetDate: z.string().trim().max(64).nullable().optional(),
+    domain: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .regex(/^[a-z0-9_]+$/)
+      .nullable()
+      .optional(),
+    leadPersonId: z.number().int().positive().nullable().optional(),
+    leadName: z.string().trim().max(120).default(''),
+    // Quests only become active when their Agreements proposal passes.
+    status: z.literal('proposed').optional().default('proposed'),
+    milestones: z.array(schemaQuestMilestoneInput).max(30).default([]),
+    members: z.array(schemaQuestMemberInput).max(50).default([]),
+    deliverables: z.array(schemaQuestDeliverableInput).max(40).default([]),
+    /** Carry the draft's Matrix room onto the proposed quest. */
+    draftId: z.number().int().positive().optional(),
+    /** Draft `updatedAt` the publisher saw; required with `draftId`. */
+    expectedUpdatedAt: z.string().trim().min(1).max(40).optional(),
+  })
+  .refine((value) => !value.draftId || Boolean(value.expectedUpdatedAt), {
+    message: 'expectedUpdatedAt is required when publishing from a draft',
+    path: ['expectedUpdatedAt'],
+  });
 
 export const schemaPatchSpaceQuest = z.object({
   name: z.string().trim().min(1).max(160).optional(),
@@ -277,6 +284,9 @@ export const schemaPatchSpaceQuest = z.object({
   leadName: z.string().trim().max(120).optional(),
   status: z.enum(QUEST_PATCH_STATUSES).optional(),
   proposalDocumentId: z.number().int().positive().nullable().optional(),
+  /** Consume this draft once the proposal is linked. */
+  draftId: z.number().int().positive().optional(),
+  expectedUpdatedAt: z.string().trim().min(1).max(40).optional(),
   stewardHealthSummaries: z.boolean().optional(),
   memberUpdateAlerts: z.boolean().optional(),
   deliverablesEnabled: z.boolean().optional(),

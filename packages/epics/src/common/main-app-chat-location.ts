@@ -5,6 +5,7 @@ import { routeSpaceSlugFromLocation } from './get-dho-space-slug-from-pathname';
 import { getLocaleFromPath } from './get-locale-from-path';
 import { getDhoPathOverview, getSignalPath } from './get-path-function';
 import { buildHyphaChatMessageUrl } from './human-chat-panel/human-chat-message-link';
+import { buildCallJoinHref } from './human-chat-panel/use-call-join-chime';
 import { signalPageSlugFromPath } from './signal-page-slug';
 import {
   isConnectionsPath,
@@ -53,6 +54,16 @@ export function mainAppChatLocation({
   return { locale, surface: { kind: 'none' } };
 }
 
+/** A call's join path on the origin of the page. */
+function callJoinLinkOnPageOrigin(
+  target: Parameters<typeof buildCallJoinHref>[0],
+): string {
+  const path = buildCallJoinHref(target);
+  return typeof window !== 'undefined'
+    ? `${window.location.origin}${path}`
+    : path;
+}
+
 /** Main-app links: the Space and signal pages of this app, on this origin. */
 export function mainAppChatRoutes({
   pathname,
@@ -71,5 +82,7 @@ export function mainAppChatRoutes({
     messageLink: ({ roomId, messageId, signalSlug }) =>
       buildHyphaChatMessageUrl(pathname, roomId, messageId, signalSlug),
     navigate,
+    callJoinLink: callJoinLinkOnPageOrigin,
+    openCallJoin: (href) => window.location.assign(href),
   };
 }

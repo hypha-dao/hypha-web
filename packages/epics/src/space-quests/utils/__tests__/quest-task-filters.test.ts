@@ -109,32 +109,33 @@ describe('quest task board filters', () => {
   it('appends task paths before existing query params', () => {
     expect(
       joinQuestHref(
-        '/embed/space-one/en/quests/q1?client=client-one',
+        '/embed/space-one/en/quests/quest/q1?client=client-one',
         '/tasks',
       ),
-    ).toBe('/embed/space-one/en/quests/q1/tasks?client=client-one');
+    ).toBe('/embed/space-one/en/quests/quest/q1/tasks?client=client-one');
     expect(
       joinQuestHref(
-        '/embed/space-one/en/quests/q1?client=client-one',
+        '/embed/space-one/en/quests/quest/q1?client=client-one',
         '/write-brief',
         '?q=brief',
       ),
     ).toBe(
-      '/embed/space-one/en/quests/q1/write-brief?client=client-one&q=brief',
+      '/embed/space-one/en/quests/quest/q1/write-brief?client=client-one&q=brief',
     );
   });
 
   it('builds a tasks href from a list embed URL', () => {
     expect(
-      questTasksHref('q1', '/en/dho/space-one/quests/q1', {
+      questTasksHref('q1', '/en/dho/space-one/quests/quest/q1', {
         list: '/embed/space-one/en/quests?client=client-one',
         quest: '/embed/space-one/en/quests?client=client-one',
       }),
-    ).toBe('/embed/space-one/en/quests/q1/tasks?client=client-one');
+    ).toBe('/embed/space-one/en/quests/quest/q1/tasks?client=client-one');
   });
 
   it('keeps earlier filters across back-to-back URL updates', () => {
-    const tasksHref = '/en/dho/space-one/quests/q1/tasks?client=client-one';
+    const tasksHref =
+      '/en/dho/space-one/quests/quest/q1/tasks?client=client-one';
     let pending = { ...EMPTY_QUEST_TASK_FILTERS };
     let live = '?client=client-one';
 
@@ -145,7 +146,7 @@ describe('quest task board filters', () => {
       live,
     );
     expect(afterAssignee).toBe(
-      '/en/dho/space-one/quests/q1/tasks?client=client-one&assignee=4',
+      '/en/dho/space-one/quests/quest/q1/tasks?client=client-one&assignee=4',
     );
     live = afterAssignee.slice(afterAssignee.indexOf('?'));
 
@@ -162,11 +163,11 @@ describe('quest task board filters', () => {
 
   it('uses an explicit tasks href and keeps its query string', () => {
     expect(
-      questTasksHref('q1', '/en/dho/space-one/quests/q1', {
+      questTasksHref('q1', '/en/dho/space-one/quests/quest/q1', {
         list: '/embed/space-one/en/quests?client=client-one',
         quest: '/embed/space-one/en/quests?client=client-one',
-        tasks: '/embed/space-one/en/quests/q1/tasks?client=client-one',
+        tasks: '/embed/space-one/en/quests/quest/q1/tasks?client=client-one',
       }),
-    ).toBe('/embed/space-one/en/quests/q1/tasks?client=client-one');
+    ).toBe('/embed/space-one/en/quests/quest/q1/tasks?client=client-one');
   });
 });

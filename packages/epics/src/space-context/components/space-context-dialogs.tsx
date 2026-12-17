@@ -2,6 +2,7 @@
 
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
+  headingForSectionKey,
   stripMatchingLeadingHeading,
   type SpaceContextSectionKey,
 } from '@hypha-platform/core/client';
@@ -70,7 +71,10 @@ export function SpaceContextDraftDialog({
   }, [editing, markdown]);
 
   const remoteChanged = editing && markdown !== baseMarkdownRef.current;
-  const body = stripMatchingLeadingHeading(markdown, sectionTitle);
+  const body = stripMatchingLeadingHeading(
+    stripMatchingLeadingHeading(markdown, headingForSectionKey(sectionKey)),
+    sectionTitle,
+  );
 
   const startEditing = () => {
     baseMarkdownRef.current = markdown;

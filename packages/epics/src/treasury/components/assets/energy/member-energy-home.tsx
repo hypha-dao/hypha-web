@@ -31,6 +31,7 @@ import {
 } from './energy-loading-status';
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
 import { TimeframeToggle } from './timeframe-toggle';
+import { useSpaceMenuLabel } from '../../../../common/use-named-space-screen';
 
 export type HomeTelemetryActivity = {
   period: Timeframe;
@@ -144,6 +145,7 @@ export function MemberEnergyHome({
   const locale = useLocale();
   const isMobile = useIsMobile() ?? false;
   const t = useTranslations('Energy.home');
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'energy');
   const tSpaces = useTranslations('Spaces');
   const tProduction = useTranslations('Energy.productionConsumption');
   const { person } = useMe();
@@ -313,7 +315,7 @@ export function MemberEnergyHome({
               className={cn(TITLE, 'min-w-0')}
               style={{ fontFamily: 'var(--font-family-heading)' }}
             >
-              {t('title')}
+              {screenTitle}
             </h1>
             <EnergyViewToggle
               value="home"

@@ -11,11 +11,33 @@ const SPACE_OVERLAY_DEPTH_KEY = 'hypha.spaceOverlayDepth';
 const COUNTED_SPACE_PATH_KEY = 'hypha.countedSpacePath';
 
 /** These aside routes sit on top of a screen. They are not a screen to return to. */
-const SPACE_SETTINGS_OVERLAY =
-  /\/(space-configuration|select-settings-action|select-create-action|select-navigation-action|select-activate-action)(\/|$)/;
+const SPACE_SETTINGS_OVERLAY_SEGMENTS = new Set([
+  'space-configuration',
+  'select-settings-action',
+  'select-create-action',
+  'select-navigation-action',
+  'select-activate-action',
+]);
+
+function pathWithoutQueryOrHash(pathname: string): string {
+  const queryAt = pathname.indexOf('?');
+  const hashAt = pathname.indexOf('#');
+  let end = pathname.length;
+  if (queryAt >= 0) end = queryAt;
+  if (hashAt >= 0 && hashAt < end) end = hashAt;
+  return pathname.slice(0, end);
+}
+
+function pathSegments(pathname: string): string[] {
+  return pathWithoutQueryOrHash(pathname)
+    .split('/')
+    .filter((segment) => segment.length > 0);
+}
 
 export function isSpaceSettingsOverlay(pathname: string): boolean {
-  return SPACE_SETTINGS_OVERLAY.test(pathname);
+  return pathSegments(pathname).some((segment) =>
+    SPACE_SETTINGS_OVERLAY_SEGMENTS.has(segment),
+  );
 }
 
 /** URL segment after the space slug. Purpose uses `purpose`. */
@@ -46,6 +68,53 @@ export function spaceConfigurationHref(
 
 type StoredSpaceScreen = { path: string };
 
+function spaceSlugFromPath(path: string): string | null {
+  const match = path.match(/\/dho\/([^/?#]+)/);
+  return match?.[1] ?? null;
+}
+
+function stripSpaceSettingsOverlay(pathname: string): string {
+  const pathOnly = pathWithoutQueryOrHash(pathname);
+  const leadingSlash = pathOnly.startsWith('/');
+  const stripped = pathOnly
+    .split('/')
+    .filter(
+      (segment) =>
+        segment.length > 0 && !SPACE_SETTINGS_OVERLAY_SEGMENTS.has(segment),
+    )
+    .join('/');
+  const withSlash = leadingSlash ? `/${stripped}` : stripped;
+  return withSlash.replace(/\/+$/, '') || '/';
+}
+
+/** Loaded space row must be the space in the URL before a configuration PATCH. */
+export function spaceConfigurationSlugMatches(
+  loadedSlug: string,
+  urlSlug: string,
+): boolean {
+  return loadedSlug === urlSlug;
+}
+
+/** Overlay stays until the loaded space catches up with the URL. */
+export function spaceConfigurationSlugMismatchActive(
+  mismatch: boolean,
+  loadedSlug: string | undefined,
+  urlSlug: string,
+): boolean {
+  if (!mismatch) return false;
+  if (
+    loadedSlug != null &&
+    spaceConfigurationSlugMatches(loadedSlug, urlSlug)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function isDhoSpaceScreenPath(pathname: string): boolean {
+  return /\/dho\/[^/]+\//.test(pathname);
+}
+
 function readOverlayDepth(): number {
   if (typeof window === 'undefined') return 0;
   const parsed = Number.parseInt(
@@ -71,10 +140,21 @@ export function noteSpaceScreenVisit(pathname: string) {
         SPACE_OVERLAY_DEPTH_KEY,
         String(readOverlayDepth() + 1),
       );
+      // Settings overlays are not a screen to return to, but they do name the
+      // space being edited. Remember that space's underlying tab so a save
+      // cannot send the user back to a previously visited space.
+      const underlying = stripSpaceSettingsOverlay(pathname);
+      if (isDhoSpaceScreenPath(underlying)) {
+        const stored: StoredSpaceScreen = { path: underlying };
+        window.sessionStorage.setItem(
+          LAST_SPACE_SCREEN_KEY,
+          JSON.stringify(stored),
+        );
+      }
       return;
     }
     window.sessionStorage.setItem(SPACE_OVERLAY_DEPTH_KEY, '0');
-    if (!/\/dho\/[^/]+\//.test(pathname)) return;
+    if (!isDhoSpaceScreenPath(pathname)) return;
     const stored: StoredSpaceScreen = {
       path: `${pathname}${window.location.search}`,
     };
@@ -114,14 +194,24 @@ export function spaceScreenReturnPlan(input: {
   nextSlug: string;
   fallbackPath: string;
 }): SpaceScreenReturnPlan {
+  const storedPath = input.stored?.path;
+  const storedSlug = storedPath ? spaceSlugFromPath(storedPath) : null;
+  // A tab-global last screen can still be a *different* space (opened
+  // settings on B after visiting A). Never follow that after saving B.
+  const pathForCurrentSpace =
+    storedPath && storedSlug === input.previousSlug
+      ? storedPath
+      : input.fallbackPath;
   const slugChanged = input.previousSlug !== input.nextSlug;
-  const rewrite = (path: string) =>
-    slugChanged
-      ? path.replace(`/dho/${input.previousSlug}/`, `/dho/${input.nextSlug}/`)
-      : path;
+  const path = slugChanged
+    ? pathForCurrentSpace.replace(
+        `/dho/${input.previousSlug}/`,
+        `/dho/${input.nextSlug}/`,
+      )
+    : pathForCurrentSpace;
   return {
     type: 'replace',
-    path: rewrite(input.stored?.path ?? input.fallbackPath),
+    path,
   };
 }
 
@@ -163,8 +253,7 @@ export function navigateToLastSpaceScreen(options: {
 export function lastVisitedSpaceSlug(): string | null {
   const stored = readStoredSpaceScreen();
   if (!stored) return null;
-  const match = stored.path.match(/\/dho\/([^/?#]+)/);
-  return match?.[1] ?? null;
+  return spaceSlugFromPath(stored.path);
 }
 
 /** Same charset as `spaceSlugSchema` — reject path segments like `../network`. */

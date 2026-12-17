@@ -2733,7 +2733,7 @@
     "screenBannerTitle": "Oberes Banner",
     "screenBannerDescription": "Foto und Namensleiste des Spaces anzeigen. Aus beginnt jeder Bildschirm beim Titel.",
     "nounQuestion": "Wie möchtet ihr diesen Space beschreiben?",
-    "nounDescription": "Die Texte innerhalb des Spaces folgen dieser Wahl.",
+    "nounDescription": "Die Texte innerhalb des Spaces folgen dieser Wahl. Ein eigenes Wort wird in die anderen Sprachen übersetzt.",
     "nounSpace": "Space",
     "nounCommunity": "Community",
     "nounOrganisation": "Organisation",
@@ -2762,7 +2762,13 @@
     "overviewSectionTokenHoldings": "Bestände",
     "overviewSectionRightPanelUnavailable": "Einschalten, um das rechte Panel zu wählen",
     "screenToggleShown": "Sichtbar",
-    "screenToggleHidden": "Versteckt"
+    "screenToggleHidden": "Versteckt",
+    "overviewSectionMission": "Mission",
+    "overviewSectionStats": "Zahlen",
+    "overviewSectionUpcomingCalls": "Bevorstehende Calls",
+    "overviewSectionQuests": "Quests",
+    "overviewSectionTopSignals": "Top-Signale (letzte 7 Tage)",
+    "overviewSectionLiquidTreasury": "Treasury (liquide)"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "Der Vorschlag wurde nicht erstellt, weil dieser Space noch nicht on-chain eingerichtet ist.",
@@ -2947,6 +2953,10 @@
       "addAttachmentLabel": "Anhang hinzufügen (JPEG, PNG, WebP oder PDF — max. 1 GB)",
       "proposalContent": "Vorschlagsinhalt",
       "proposalContentPlaceholder": "Geben Sie hier Ihren Vorschlagsinhalt ein...",
+      "errors": {
+        "memoryAttachmentsRequired": "Fügen Sie ein Bild, ein Dokument oder einen Videolink für diese Erinnerung hinzu.",
+        "videoLinkUnsupported": "Geben Sie einen YouTube-, Vimeo- oder direkten Videodatei-Link ein."
+      },
       "editor": {
         "toolbar": {
           "blockTypes": {
@@ -4339,6 +4349,12 @@
     "callNoticeRecordingLimitDetail": "Beende bald, damit die Datei gespeichert wird",
     "callNoticeRecordingSaving": "Aufnahme wird gespeichert …",
     "callNoticeRecordingSaveFailed": "Aufnahme konnte nicht gespeichert werden",
+    "callAttentionChip": "{count, plural, one {# Hand gehoben} other {# Hände gehoben}}",
+    "callAttentionChipShowDetails": "Gehobene Hände anzeigen",
+    "callNoticeRecordingSaved": "Aufnahme in {space} gespeichert",
+    "callNoticeTranscriptSaved": "Transkript in {space} gespeichert",
+    "callNoticeRecordingSavedNoName": "Aufnahme im Gedächtnis des Space gespeichert",
+    "callNoticeTranscriptSavedNoName": "Transkript im Gedächtnis des Space gespeichert",
     "callRecordingChipEndsIn": "Endet in {minutes} Min.",
     "callRecordingChipShowDetails": "Details anzeigen",
     "callSpeakerLabel": "Lautsprecher",
@@ -4697,7 +4713,7 @@
     "spaceMemoryOutline": "Inhalt",
     "newMemoryUploadDocumentsTitle": "Dokumente hochladen",
     "newMemoryUploadingFiles": "Space-Memories werden hochgeladen...",
-    "newMemoryAttachmentsRequired": "Bitte laden Sie mindestens ein Dokument für diese Erinnerung hoch.",
+    "newMemoryAttachmentsRequired": "Fügen Sie ein Bild, ein Dokument oder einen Videolink für diese Erinnerung hinzu.",
     "newMemory": "Neue Erinnerung",
     "spaceMemoryEmptyTab": "In dieser Ansicht wurden keine Einträge gefunden.",
     "spaceMemoryAiChatEmpty": "AI-Chat-Erinnerungen sind noch nicht verfügbar.",
@@ -5871,7 +5887,8 @@
       "validationRequired": "Titel, Swimlane, Region, Ausführungsstatus und Vorname des Kontakts sind erforderlich.",
       "createFailed": "Karte konnte nicht erstellt werden. Bitte erneut versuchen.",
       "noMembers": "Keine Mitglieder gefunden.",
-      "noCountries": "Keine Länder gefunden."
+      "noCountries": "Keine Länder gefunden.",
+      "attachmentAuthRequired": "Melde dich an, um Anhänge hochzuladen."
     },
     "fields": {
       "swimlane": "Swimlane",
@@ -6095,7 +6112,53 @@
     "treasuryCardRewardsBody": "Im Belohnungs-Tab prüfen und beanspruchen.",
     "ecosystemNote": "{count} benachbarte Spaces.",
     "ecosystemEmpty": "Noch keine weiteren Spaces.",
-    "tokenHoldingsTitle": "Bestände"
+    "tokenHoldingsTitle": "Bestände",
+    "pageTitle": "Space-Übersicht",
+    "missionLabel": "Mission",
+    "missionCheckCompass": "Kompass öffnen",
+    "missionStatMembers": "Mitglieder",
+    "missionStatQuests": "Quests",
+    "missionStatSignals": "Signale",
+    "missionStatAgreements": "Vereinbarungen",
+    "missionError": "Mission konnte nicht geladen werden.",
+    "missionEmptyTitle": "Setze den Nordstern dieses Spaces",
+    "missionEmptyBody": "Schreibe eine kurze Mission, damit Mitglieder einen klaren Zweck teilen.",
+    "missionEmptyCta": "Mission schreiben",
+    "upcomingCallsTitle": "Bevorstehende Calls",
+    "upcomingCallsSubtitle": "Zeiten in Ihrer Zeitzone.",
+    "upcomingCallsToday": "Heute",
+    "upcomingCallsJoin": "Beitreten",
+    "upcomingCallsEmpty": "Keine bevorstehenden Calls",
+    "upcomingCallsEmptyBody": "Geplante Community-Calls erscheinen hier.",
+    "upcomingCallsEmptyCta": "Kalender öffnen",
+    "upcomingCallsError": "Calls konnten nicht geladen werden.",
+    "questsTitle": "Quests",
+    "questsSeeMore": "Mehr anzeigen",
+    "questsActive": "Aktiv",
+    "questsTarget": "Ziel {date}",
+    "questsLead": "Lead · {name}",
+    "questsMembers": " · {count, plural, one {# Mitglied} other {# Mitglieder}}",
+    "questsMilestone": "Meilenstein {current} von {total}",
+    "questsReward": "Belohnung",
+    "questsOpen": "Quest öffnen",
+    "questsLastUpdated": "Zuletzt aktualisiert {when}",
+    "questsEmpty": "Noch keine aktiven Quests",
+    "questsEmptyBody": "Aktive Quests geben dem Space ein gemeinsames Ziel, eine Lead und eine Belohnung. Starte eine, um Mitglieder zu versammeln.",
+    "questsCreate": "Quest erstellen",
+    "questsError": "Quests konnten nicht geladen werden.",
+    "topSignalsTitle": "Top-Signale · letzte 7 Tage",
+    "topSignalsSeeMore": "Mehr anzeigen",
+    "topSignalsCreatedBy": "Erstellt von",
+    "topSignalsComments": "{count, plural, one {# Kommentar} other {# Kommentare}}",
+    "topSignalsEmpty": "Diese Woche keine neuen Signale",
+    "topSignalsEmptyBody": "Signale sind der Ort, an dem Mitglieder teilen, was ihnen durch den Kopf geht — Ideen, Updates und Themen, die die Aufmerksamkeit des Space verdienen.",
+    "topSignalsPost": "Signal posten",
+    "topSignalsError": "Signale konnten nicht geladen werden.",
+    "liquidTreasuryTitle": "Treasury",
+    "liquidTreasuryEmptyTitle": "Noch keine liquiden Mittel",
+    "liquidTreasuryEmptyBody": "USDC-, EURC- und ETH-Bestände erscheinen hier, sobald dieser Space liquide Treasury-Assets hat.",
+    "liquidTreasurySeeMore": "Mehr anzeigen",
+    "liquidTreasuryError": "Treasury konnte nicht geladen werden."
   },
   "Landing": {
     "brand": "Hypha",
@@ -6143,6 +6206,15 @@
   "SpaceContext": {
     "title": "Kompass",
     "propose": "Zur Abstimmung einreichen",
+    "sections": {
+      "mission": "Mission",
+      "vision": "Vision",
+      "strategy": "Strategie",
+      "objectives": "Kurzfristige Ziele",
+      "keyRepositories": "Wichtige Repositories",
+      "tools": "Werkzeuge, die wir nutzen",
+      "howWeDecide": "Wie wir entscheiden, woran wir arbeiten"
+    },
     "filters": {
       "all": "Alle",
       "proposed": "In Abstimmung",
@@ -6365,7 +6437,8 @@
       "hintFill": "Wird live beim Chatten ausgefüllt · auf einen Abschnitt klicken, um ihn zu bearbeiten",
       "hintEdit": "Auf einen Abschnitt klicken, um ihn zu bearbeiten",
       "notSetChat": "Noch nicht festgelegt — im Chat antworten oder zum Bearbeiten klicken",
-      "notSetEdit": "Noch nicht festgelegt — zum Bearbeiten klicken"
+      "notSetEdit": "Noch nicht festgelegt — zum Bearbeiten klicken",
+      "stillLoading": "Dein Entwurf wird noch geladen. Versuche es erneut."
     },
     "updates": {
       "before": "Vorher",
@@ -6474,7 +6547,9 @@
     },
     "error": {
       "load": "Quests konnten nicht geladen werden.",
-      "retry": "Erneut versuchen"
+      "loadDetail": "Diese Quest konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "backToList": "Zurück zu den Quests"
     }
   },
   "AuthServer": {
@@ -6565,7 +6640,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lesen",
-          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests.",
+          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass.",
           "help": "Was sie liest, wird an den Anbieter der KI-App gesendet."
         },
         "agreementsVote": {
@@ -6585,6 +6660,18 @@
           "covers": "Quest-Entwürfe erstellen, Quest-Updates posten.",
           "help": "Entwürfe prüfst und reichst du selbst ein. Updates gehen nur an Quests, die du leitest oder bei denen du mitmachst, in deinem Namen. Updates können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Quest-Entwürfe schreiben und Quest-Updates posten. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+        },
+        "spacesCreate": {
+          "title": "Spaces erstellen",
+          "covers": "Neue Spaces vorbereiten, die du freigibst.",
+          "help": "Nichts wird erstellt, bevor du jeden Space auf Hypha freigibst und mit deiner Wallet signierst. Nur ausgewählt, wenn du es ankreuzt.",
+          "warning": "Hypha hat diese App nicht geprüft. Wenn du das erlaubst, kann sie dich bitten, Spaces in deinem Namen zu erstellen. Erlaube es nur, wenn du dieser App vertraust und dies selbst gestartet hast."
+        },
+        "compassWrite": {
+          "title": "Compass schreiben",
+          "covers": "Compass-Abschnitte hinzufügen, Entwürfe bearbeiten, Entfernen vorschlagen, vorgeschlagene Abschnitte zurückziehen (was sie dauerhaft löscht), in ihren Diskussionen kommentieren.",
+          "help": "Schreibt in deinem Namen, in den Spaces unten. Sie kann keinen Abschnitt zur Abstimmung einreichen: das machst du in Hypha mit deiner Wallet. Kommentare können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Compass-Abschnitte hinzufügen, Entwürfe bearbeiten, vorgeschlagene Abschnitte zurückziehen (was sie dauerhaft löscht) und in ihren Diskussionen kommentieren. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "offlineAccess": {
           "title": "Verbunden bleiben",
@@ -6619,6 +6706,69 @@
       "detailsFor": "Details: {subject}",
       "detailsWarned": "Details und Warnung: {subject}",
       "writeShort": "Schreiben"
+    },
+    "operation": {
+      "title": "Vorgang bestätigen",
+      "asks": "{app} bittet darum auf {channel}.",
+      "approve": "Genehmigen und signieren",
+      "cancel": "Abbrechen",
+      "close": "Schließen",
+      "closing": "Dieses Fenster schließt sich gleich.",
+      "signedIn": "Angemeldet als {person}. Das lässt sich nicht rückgängig machen.",
+      "details": "Mit der Bestätigung wird es im Base-Netzwerk erstellt, gesendet von deiner eigenen Wallet. Deine Wallet signiert; Hypha signiert nie für dich. Hypha zahlt die Netzwerkgebühr.",
+      "lostTrack": "Deine Wallet hat es gesendet, aber diese Seite hat den Überblick verloren. Versuche es nicht erneut: Die App zeigt den Space, sobald er bestätigt ist.",
+      "otherPerson": "Du bist als {name} angemeldet, aber diese Anfrage gilt einem anderen Konto. Melde dich mit dem anfragenden Konto an und öffne den Link erneut.",
+      "signInTitle": "Zum Genehmigen anmelden",
+      "signInIntro": "Melde dich mit deinem Hypha-Konto an, um zu prüfen, worum die App bittet.",
+      "field": {
+        "operation": "Vorgang",
+        "kind": "Art",
+        "title": "Name",
+        "description": "Beschreibung",
+        "slug": "Linkname",
+        "join": "Wie man beitritt",
+        "access": "Wer die Aktivität sieht",
+        "discoverability": "Wer ihn finden kann"
+      },
+      "join": {
+        "open": "Alle können beitreten",
+        "token": "Token-Inhaber",
+        "invite": "Auf Einladung",
+        "other": "Andere"
+      },
+      "level": {
+        "public": "Öffentlich",
+        "network": "Mitglieder des Hypha-Netzwerks",
+        "organisation": "Mitglieder der Organisation",
+        "space": "Nur Space-Mitglieder"
+      },
+      "state": {
+        "signing": "Deine Wallet wird um die Signatur gebeten...",
+        "waiting": "Gesendet. Warten auf die Bestätigung im Netzwerk...",
+        "done": "Fertig. Dein Space ist erstellt; du kannst zur App zurückkehren.",
+        "cancelled": "Abgebrochen. Es wurde nichts erstellt.",
+        "unknown": "Deine Wallet hat angehalten, bevor sie das Senden bestätigt hat. Wahrscheinlich ist nichts passiert, aber prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
+        "failed": "Das konnte nicht abgeschlossen werden.",
+        "unrecorded": "Deine Wallet hat dies gesendet, aber Hypha konnte es nicht erfassen, daher kann es hier nicht bestätigt werden. Prüfe deine Wallet-Aktivität und versuche es nicht erneut.",
+        "elsewhere": "Dies wurde genehmigt und wartet auf deine Wallet, vielleicht in einem anderen Tab. Schließe es dort ab; diese Seite aktualisiert sich von selbst."
+      },
+      "refused": {
+        "notPending": "Diese Anfrage kann nicht mehr genehmigt werden. Kehre zur App zurück und beginne neu.",
+        "appNotAllowed": "Diese App darf das nicht mehr anfragen. Es wurde nichts erstellt.",
+        "noWallet": "Dein Konto hat noch keine Wallet, die dies signieren kann. Öffne Hypha einmal, um sie einzurichten, und versuche es dann erneut.",
+        "signerMismatch": "Deine Wallet ist mit einem anderen Konto angemeldet. Melde dich dort ab und versuche es erneut.",
+        "signedOut": "Deine Sitzung ist abgelaufen. Melde dich erneut an und versuche es noch einmal.",
+        "unavailable": "Das kann gerade nicht geprüft werden. Versuche es gleich noch einmal.",
+        "failed": "Etwas ist schiefgelaufen. Versuche es gleich noch einmal.",
+        "slugTaken": "Ein anderer Space hat diesen Linknamen übernommen, nachdem die App gefragt hat. Brich ab und erstelle ihn in der App mit einem anderen Linknamen neu."
+      },
+      "operations": {
+        "spaceCreate": "Einen Space erstellen"
+      },
+      "kind": {
+        "sandbox": "Test-Space",
+        "space": "Space"
+      }
     }
   },
   "ConnectAgent": {

@@ -54,11 +54,18 @@ export async function syncSpaceQuestProposalStatuses(
       : [],
   );
   for (const documentId of missingRoom) {
-    const count = await activateSpaceQuestByDocumentId(
-      { documentId },
-      { db, origin },
-    );
-    if (count > 0) changed = true;
+    try {
+      const count = await activateSpaceQuestByDocumentId(
+        { documentId },
+        { db, origin },
+      );
+      if (count > 0) changed = true;
+    } catch (error) {
+      console.error(
+        '[syncSpaceQuestProposalStatuses] room activation failed',
+        error,
+      );
+    }
   }
 
   const proposed = overview.quests.filter((q) => q.status === 'proposed');
@@ -109,11 +116,18 @@ export async function syncSpaceQuestProposalStatuses(
       statusByDocumentId.set(doc.id, withStatus.status);
     }
     if (withStatus.status === 'accepted') {
-      const count = await activateSpaceQuestByDocumentId(
-        { documentId: doc.id },
-        { db, origin },
-      );
-      if (count > 0) changed = true;
+      try {
+        const count = await activateSpaceQuestByDocumentId(
+          { documentId: doc.id },
+          { db, origin },
+        );
+        if (count > 0) changed = true;
+      } catch (error) {
+        console.error(
+          '[syncSpaceQuestProposalStatuses] activation failed',
+          error,
+        );
+      }
     }
     return withStatus.status;
   };

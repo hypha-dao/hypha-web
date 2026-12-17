@@ -2732,7 +2732,7 @@
     "screenBannerTitle": "Toppbanner",
     "screenBannerDescription": "Vis bildet og linjen med navnet på rommet. Av starter hvert skjermbilde ved tittelen.",
     "nounQuestion": "Hvordan vil dere beskrive dette space?",
-    "nounDescription": "Tekster inne i space følger dette valget.",
+    "nounDescription": "Tekster inne i space følger dette valget. Et eget ord oversettes til de andre språkene.",
     "nounSpace": "Space",
     "nounCommunity": "Community",
     "nounOrganisation": "Organisasjon",
@@ -2760,7 +2760,13 @@
     "overviewSectionTokenHoldings": "Holdings",
     "overviewSectionRightPanelUnavailable": "Slå på for å velge høyre panel",
     "screenToggleShown": "Vises",
-    "screenToggleHidden": "Skjult"
+    "screenToggleHidden": "Skjult",
+    "overviewSectionMission": "Oppdrag",
+    "overviewSectionStats": "Tall",
+    "overviewSectionUpcomingCalls": "Kommende samtaler",
+    "overviewSectionQuests": "Quests",
+    "overviewSectionTopSignals": "Toppsignaler (siste 7 dager)",
+    "overviewSectionLiquidTreasury": "Treasury (likvid)"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "Forslaget ble ikke opprettet fordi dette rommet ennå ikke er satt opp på blokkjeden.",
@@ -2946,7 +2952,8 @@
       "proposalContent": "Forslagsinnhold",
       "proposalContentPlaceholder": "Skriv forslagsinnholdet ditt her...",
       "errors": {
-        "memoryAttachmentsRequired": "Last opp minst ett dokument for dette minnet."
+        "memoryAttachmentsRequired": "Legg til et bilde, et dokument eller en videolenke for dette minnet.",
+        "videoLinkUnsupported": "Skriv inn en YouTube-, Vimeo- eller direkte videofilenke."
       },
       "editor": {
         "toolbar": {
@@ -4371,6 +4378,12 @@
     "callNoticeRecordingLimitDetail": "Stopp snart så filen blir lagret",
     "callNoticeRecordingSaving": "Lagrer opptaket …",
     "callNoticeRecordingSaveFailed": "Kunne ikke lagre opptaket",
+    "callAttentionChip": "{count, plural, one {# hånd oppe} other {# hender oppe}}",
+    "callAttentionChipShowDetails": "Vis hender som er oppe",
+    "callNoticeRecordingSaved": "Opptaket ble lagret i {space}",
+    "callNoticeTranscriptSaved": "Transkripsjonen ble lagret i {space}",
+    "callNoticeRecordingSavedNoName": "Opptaket ble lagret i områdets minne",
+    "callNoticeTranscriptSavedNoName": "Transkripsjonen ble lagret i områdets minne",
     "callRecordingChipEndsIn": "Slutter om {minutes} min",
     "callRecordingChipShowDetails": "Vis detaljer",
     "callSpeakerLabel": "Høyttaler",
@@ -4698,7 +4711,7 @@
     "spaceMemoryOutline": "Oversikt",
     "newMemoryUploadDocumentsTitle": "Last opp dokumenter",
     "newMemoryUploadingFiles": "Laster opp romminner...",
-    "newMemoryAttachmentsRequired": "Last opp minst ett dokument for dette minnet.",
+    "newMemoryAttachmentsRequired": "Legg til et bilde, et dokument eller en videolenke for dette minnet.",
     "newMemory": "Nytt minne",
     "tagGroup": {
       "purpose": "Formål og strategi",
@@ -5876,7 +5889,8 @@
       "validationRequired": "Tittel, swimlane, regio, uitvoeringsstatus og voornaam av het contact er obligatorisk.",
       "createFailed": "Kort kon ikke bli aangemaakt. Probeer opnieuw.",
       "noMembers": "Ingen medlemmer gevonden.",
-      "noCountries": "Ingen landen gevonden."
+      "noCountries": "Ingen landen gevonden.",
+      "attachmentAuthRequired": "Logg inn for å laste opp vedlegg."
     },
     "fields": {
       "swimlane": "Svømmebane",
@@ -6100,7 +6114,53 @@
     "treasuryCardRewardsBody": "Åpne belønningsfanen for å se gjennom og kreve.",
     "ecosystemNote": "{count} naborom.",
     "ecosystemEmpty": "Ingen andre rom ennå.",
-    "tokenHoldingsTitle": "Holdings"
+    "tokenHoldingsTitle": "Holdings",
+    "pageTitle": "Space-oversikt",
+    "missionLabel": "Oppdrag",
+    "missionCheckCompass": "Åpne kompass",
+    "missionStatMembers": "Medlemmer",
+    "missionStatQuests": "Quests",
+    "missionStatSignals": "Signaler",
+    "missionStatAgreements": "Avtaler",
+    "missionError": "Oppdraget ble ikke lastet.",
+    "missionEmptyTitle": "Sett nordstjernen for dette rommet",
+    "missionEmptyBody": "Skriv en kort misjon slik at medlemmene deler et tydelig formål.",
+    "missionEmptyCta": "Skriv misjonen",
+    "upcomingCallsTitle": "Kommende samtaler",
+    "upcomingCallsSubtitle": "Tidene vises i din tidssone.",
+    "upcomingCallsToday": "I dag",
+    "upcomingCallsJoin": "Bli med",
+    "upcomingCallsEmpty": "Ingen kommende samtaler",
+    "upcomingCallsEmptyBody": "Planlagte fellesskapssamtaler vises her.",
+    "upcomingCallsEmptyCta": "Åpne kalender",
+    "upcomingCallsError": "Samtalene ble ikke lastet.",
+    "questsTitle": "Quests",
+    "questsSeeMore": "Se mer",
+    "questsActive": "Aktiv",
+    "questsTarget": "Mål {date}",
+    "questsLead": "Lead · {name}",
+    "questsMembers": " · {count, plural, one {# medlem} other {# medlemmer}}",
+    "questsMilestone": "Milepæl {current} av {total}",
+    "questsReward": "Belønning",
+    "questsOpen": "Åpne quest",
+    "questsLastUpdated": "Sist oppdatert {when}",
+    "questsEmpty": "Ingen aktive quests ennå",
+    "questsEmptyBody": "Aktive quests gir rommet et felles mål, en lead og en belønning. Start en for å samle medlemmene.",
+    "questsCreate": "Opprett quest",
+    "questsError": "Quests ble ikke lastet.",
+    "topSignalsTitle": "Toppsignaler · siste 7 dager",
+    "topSignalsSeeMore": "Se mer",
+    "topSignalsCreatedBy": "Opprettet av",
+    "topSignalsComments": "{count, plural, one {# kommentar} other {# kommentarer}}",
+    "topSignalsEmpty": "Ingen nye signaler denne uken",
+    "topSignalsEmptyBody": "Signaler er der medlemmene deler det som opptar dem — ideer, oppdateringer og ting som fortjener space-ets oppmerksomhet.",
+    "topSignalsPost": "Publiser et signal",
+    "topSignalsError": "Signalene ble ikke lastet.",
+    "liquidTreasuryTitle": "Treasury",
+    "liquidTreasuryEmptyTitle": "Ingen likvide midler ennå",
+    "liquidTreasuryEmptyBody": "USDC-, EURC- og ETH-beholdning vises her når dette rommet har likvide treasury-aktiva.",
+    "liquidTreasurySeeMore": "Se mer",
+    "liquidTreasuryError": "Treasury ble ikke lastet."
   },
   "Landing": {
     "brand": "Hypha",
@@ -6148,6 +6208,15 @@
   "SpaceContext": {
     "title": "Kompass",
     "propose": "Send til avstemning",
+    "sections": {
+      "mission": "Misjon",
+      "vision": "Visjon",
+      "strategy": "Strategi",
+      "objectives": "Kortsiktige mål",
+      "keyRepositories": "Nøkkelrepositorier",
+      "tools": "Verktøy vi bruker",
+      "howWeDecide": "Hvordan vi bestemmer hva vi jobber med"
+    },
     "filters": {
       "all": "Alle",
       "proposed": "Til avstemning",
@@ -6370,7 +6439,8 @@
       "hintFill": "Fylles ut live mens du chatter · klikk på en seksjon for å redigere",
       "hintEdit": "Klikk på en seksjon for å redigere",
       "notSetChat": "Ikke angitt ennå — svar i chatten eller klikk for å redigere",
-      "notSetEdit": "Ikke angitt ennå — klikk for å redigere"
+      "notSetEdit": "Ikke angitt ennå — klikk for å redigere",
+      "stillLoading": "Utkastet ditt lastes fortsatt. Prøv igjen."
     },
     "updates": {
       "before": "Før",
@@ -6479,7 +6549,9 @@
     },
     "error": {
       "load": "Kunne ikke laste oppdrag.",
-      "retry": "Prøv igjen"
+      "loadDetail": "Dette oppdraget kunne ikke lastes.",
+      "retry": "Prøv igjen",
+      "backToList": "Tilbake til oppdrag"
     }
   },
   "AuthServer": {
@@ -6570,7 +6642,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Lese områder",
-          "covers": "Detaljer om området, medlemmer, forslag, stemmene dine, signaler og diskusjoner, quester.",
+          "covers": "Detaljer om området, medlemmer, forslag, stemmene dine, signaler og diskusjoner, quester, Compass.",
           "help": "Det den leser, sendes til leverandøren av KI-appen."
         },
         "agreementsVote": {
@@ -6590,6 +6662,18 @@
           "covers": "Lage quest-utkast, publisere quest-oppdateringer.",
           "help": "Utkastene går du selv gjennom og sender inn. Oppdateringer går bare på quester du leder eller er med i, i ditt navn. Oppdateringer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den skrive quest-utkast og publisere quest-oppdateringer i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
+        },
+        "spacesCreate": {
+          "title": "Opprette Spaces",
+          "covers": "Forbereder nye Spaces som du godkjenner.",
+          "help": "Ingenting opprettes før du godkjenner hver Space på Hypha og signerer den med lommeboken din. Ikke valgt med mindre du krysser av.",
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den be deg om å opprette Spaces i ditt navn. Tillat det bare hvis du stoler på appen og startet dette selv."
+        },
+        "compassWrite": {
+          "title": "Skrive Compass",
+          "covers": "Legge til Compass-avsnitt, redigere utkast, foreslå fjerning, trekke tilbake foreslåtte avsnitt (som sletter dem permanent), kommentere i diskusjonene.",
+          "help": "Skriver i ditt navn, i områdene nedenfor. Den kan ikke sende et avsnitt til avstemning: det gjør du i Hypha med wallet-en din. Kommentarer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den legge til Compass-avsnitt, redigere utkast, trekke tilbake foreslåtte avsnitt (som sletter dem permanent) og kommentere i diskusjonene i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "offlineAccess": {
           "title": "Forbli tilkoblet",
@@ -6624,6 +6708,69 @@
       "detailsFor": "Detaljer: {subject}",
       "detailsWarned": "Detaljer og advarsel: {subject}",
       "writeShort": "Skriving"
+    },
+    "operation": {
+      "title": "Godkjenn en operasjon",
+      "asks": "{app} ber om dette på {channel}.",
+      "approve": "Godkjenn og signer",
+      "cancel": "Avbryt",
+      "close": "Lukk",
+      "closing": "Dette vinduet lukkes om et øyeblikk.",
+      "signedIn": "Logget inn som {person}. Dette kan ikke angres.",
+      "details": "Når du godkjenner, opprettes det på Base-nettverket, sendt fra din egen lommebok. Lommeboken din signerer; Hypha signerer aldri for deg. Hypha betaler nettverksgebyret.",
+      "lostTrack": "Lommeboken din sendte den, men denne siden mistet oversikten. Ikke prøv igjen: appen viser Spacen når den er bekreftet.",
+      "otherPerson": "Du er logget inn som {name}, men denne forespørselen gjelder en annen konto. Logg inn med kontoen som ba om det, og åpne lenken igjen.",
+      "signInTitle": "Logg inn for å godkjenne",
+      "signInIntro": "Logg inn med Hypha-kontoen din for å se hva appen ber om.",
+      "field": {
+        "operation": "Operasjon",
+        "kind": "Type",
+        "title": "Navn",
+        "description": "Beskrivelse",
+        "slug": "Lenkenavn",
+        "join": "Hvordan folk blir med",
+        "access": "Hvem som ser aktiviteten",
+        "discoverability": "Hvem som kan finne den"
+      },
+      "join": {
+        "open": "Alle kan bli med",
+        "token": "Tokeninnehavere",
+        "invite": "Etter invitasjon",
+        "other": "Annet"
+      },
+      "level": {
+        "public": "Offentlig",
+        "network": "Medlemmer av Hypha-nettverket",
+        "organisation": "Medlemmer av organisasjonen",
+        "space": "Bare Space-medlemmer"
+      },
+      "state": {
+        "signing": "Ber lommeboken din om å signere...",
+        "waiting": "Sendt. Venter på bekreftelse fra nettverket...",
+        "done": "Ferdig. Spacen din er opprettet; du kan gå tilbake til appen.",
+        "cancelled": "Avbrutt. Ingenting ble opprettet.",
+        "unknown": "Lommeboken din stoppet før den bekreftet at dette ble sendt. Mest sannsynlig skjedde ingenting, men sjekk lommebokaktiviteten før du prøver igjen.",
+        "failed": "Dette kunne ikke fullføres.",
+        "unrecorded": "Lommeboken din sendte dette, men Hypha klarte ikke å registrere det, så det kan ikke bekreftes her. Sjekk aktiviteten i lommeboken, og ikke prøv igjen.",
+        "elsewhere": "Dette er godkjent og venter på lommeboken din, kanskje i en annen fane. Fullfør det der; denne siden oppdateres av seg selv."
+      },
+      "refused": {
+        "notPending": "Denne forespørselen kan ikke lenger godkjennes. Gå tilbake til appen og start på nytt.",
+        "appNotAllowed": "Denne appen kan ikke lenger be om dette. Ingenting ble opprettet.",
+        "noWallet": "Kontoen din har ennå ingen lommebok som kan signere dette. Åpne Hypha én gang for å sette den opp, og prøv igjen.",
+        "signerMismatch": "Lommeboken din er logget inn på en annen konto. Logg ut av den og prøv igjen.",
+        "signedOut": "Økten din er avsluttet. Logg inn igjen og prøv på nytt.",
+        "unavailable": "Dette kan ikke sjekkes akkurat nå. Prøv igjen om et øyeblikk.",
+        "failed": "Noe gikk galt. Prøv igjen om et øyeblikk.",
+        "slugTaken": "Et annet Space tok dette lenkenavnet etter at appen spurte. Avbryt, og opprett det på nytt i appen med et annet lenkenavn."
+      },
+      "operations": {
+        "spaceCreate": "Opprett en Space"
+      },
+      "kind": {
+        "sandbox": "Test-Space",
+        "space": "Space"
+      }
     }
   },
   "ConnectAgent": {

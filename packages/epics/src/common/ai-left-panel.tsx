@@ -75,7 +75,8 @@ import { getDhoSpaceSlugFromPathname } from './get-dho-space-slug-from-pathname'
 import { spaceSettingsHref } from './app-navigation-session';
 import {
   buildSpaceSectionNavItems,
-  namedSpaceScreen,
+  spaceMenuLabel,
+  type SpaceMenuLabelText,
   type SpaceSectionNavKey,
 } from './space-section-nav';
 import { SPACE_SECTION_NAV_ICONS } from './space-section-nav-icons';
@@ -775,45 +776,25 @@ export function AiLeftPanel({
 
   const sectionNavItems = useMemo<NavItem[]>(() => {
     if (!spaceSlug) return [];
-    const labelFor = (key: SpaceSectionNavKey): string => {
-      const fallback = (() => {
-        switch (key) {
-          case 'overview':
-            return tCommon('overview');
-          case 'agreements':
-            return tCommon('Agreements');
-          case 'quests':
-            return tCommon('quests');
-          case 'members':
-            return tCommon('Members');
-          case 'treasury':
-            return tCommon('Treasury');
-          case 'wallet':
-            return tNavigation('myWallet');
-          case 'messages':
-            return tNavigation('chat');
-          case 'calendar':
-            return tCommon('Calendar');
-          case 'coherence':
-            return tCommon('Signals');
-          case 'pipeline':
-            return tCommon('Pipeline');
-          case 'energy':
-            return tCommon('Energy');
-          case 'rewards':
-            return tTreasury('rewardsSection.title');
-          case 'memory':
-            return tCoherence('spaceMemory');
-          case 'context':
-            return tCommon('context');
-          case 'ecosystem-navigation':
-            return tSelectNavigation('ecosystem');
-          default:
-            return key;
-        }
-      })();
-      return namedSpaceScreen(key, fallback, space?.screenLayout, lang);
+    const menuText: SpaceMenuLabelText = {
+      overview: tCommon('overview'),
+      agreements: tCommon('Agreements'),
+      quests: tCommon('quests'),
+      members: tCommon('Members'),
+      treasury: tCommon('Treasury'),
+      wallet: tNavigation('myWallet'),
+      messages: tNavigation('chat'),
+      calendar: tCommon('Calendar'),
+      signals: tCommon('Signals'),
+      pipeline: tCommon('Pipeline'),
+      energy: tCommon('Energy'),
+      rewards: tTreasury('rewardsSection.title'),
+      memory: tCoherence('spaceMemory'),
+      context: tCommon('context'),
+      ecosystem: tSelectNavigation('ecosystem'),
     };
+    const labelFor = (key: SpaceSectionNavKey): string =>
+      spaceMenuLabel(key, menuText, space?.screenLayout, lang);
     return buildSpaceSectionNavItems({
       lang,
       spaceSlug,
@@ -3696,7 +3677,7 @@ export function AiLeftPanel({
     if (isOnboardingPath) return conversation;
     if (embed === 'page') {
       return (
-        <div className="flex min-h-[24rem] w-full min-w-0 flex-col bg-transparent [&_[data-sidebar=header]]:hidden">
+        <div className="flex min-h-[24rem] w-full min-w-0 flex-col overflow-x-clip bg-transparent [&_[data-sidebar=header]]:hidden [&_[data-sidebar=content]]:overflow-x-hidden [&_[data-collapsible=icon]]:hidden">
           {conversation}
         </div>
       );

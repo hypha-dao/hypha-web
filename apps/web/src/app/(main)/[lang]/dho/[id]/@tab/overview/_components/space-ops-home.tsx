@@ -1,9 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
 import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
+import { namedSpaceScreen } from '@hypha-platform/epics';
 import { cn } from '@hypha-platform/ui-utils';
+import { TabScreenTitle } from '../../_components/tab-screen-title';
+import { OVERVIEW_PAGE_PAD_CLASS } from './overview-spacing';
 import { SpaceDashboard } from './space-dashboard';
 
 /**
@@ -12,12 +16,13 @@ import { SpaceDashboard } from './space-dashboard';
  * column. Equal-height sticky columns, per-column scroll, and chain-to-page
  * at the edge (footer) are owned by SpaceDashboard — tile-agnostic.
  *
- * Top padding stays tight under the sticky chrome so columns meet the banner
- * hairline. A small inset remains when the banner is off so titles are not
- * flush against the menu. Settings live on the banner / sticky chrome (or the
- * profile menu when the banner is off) — not again on the first dashboard tile.
+ * Page pad matches Coherence / Signals / Quests (`py-4` under the sticky
+ * banner). Settings live on the banner / sticky chrome (or the profile menu
+ * when the banner is off) — not again on the first dashboard tile.
  */
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
+  const t = useTranslations('OverviewOps');
+  const locale = useLocale();
   const { space } = useSpaceBySlug(spaceSlug);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
 
@@ -36,10 +41,18 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
   return (
     <div
       className={cn(
-        'relative isolate pb-4',
-        bannerOn ? 'pt-2' : 'pt-4 md:pt-5',
+        'relative isolate flex flex-col gap-6',
+        OVERVIEW_PAGE_PAD_CLASS,
       )}
     >
+      <TabScreenTitle
+        title={namedSpaceScreen(
+          'overview',
+          t('pageTitle'),
+          space?.screenLayout,
+          locale,
+        )}
+      />
       <SpaceDashboard
         spaceSlug={spaceSlug}
         showBanner={bannerOn}

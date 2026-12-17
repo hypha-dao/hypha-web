@@ -8,6 +8,9 @@ import {
   useEffect,
   useState,
 } from 'react';
+import type { CoherenceRoomKind } from './quest-channel-join';
+
+export type { CoherenceRoomKind };
 
 /**
  * Shared panel context type used by both AI and Human panel triggers.
@@ -93,12 +96,21 @@ export type OpenCoherenceChatOptions = {
   contextSectionKey?: SpaceContextSectionKey | null;
   /** Page of the item this thread belongs to, for the link on the panel logo. */
   itemHref?: string | null;
+  /**
+   * When `channel` is `quest`, a task discussion keeps this room instead of
+   * the quest's persistent room.
+   */
+  roomKind?: CoherenceRoomKind | null;
 };
 
 /** Space Context section shown in the right panel in place of a chat. */
 export type SpaceContextPanelSection = {
   spaceSlug: string;
   sectionKey: SpaceContextSectionKey;
+  /** The page's `readOnly` (white label): edit controls follow the delivery. */
+  readOnly?: boolean;
+  /** Where Submit for voting goes. Absent: the main app's create page. */
+  proposeHref?: (sectionKeys: SpaceContextSectionKey[]) => string;
 };
 
 export type SpaceQuestDraftChatMessage = {
@@ -179,6 +191,8 @@ export type HumanChatPanelContextValue = {
   coherenceContextSectionKey: SpaceContextSectionKey | null;
   /** Page of the opened item (see `OpenCoherenceChatOptions.itemHref`). */
   coherenceItemHref: string | null;
+  /** Set with `OpenCoherenceChatOptions.roomKind` for a quest-task room. */
+  coherenceRoomKind: CoherenceRoomKind | null;
   /**
    * Bumps on every `openCoherenceChat` call so a reselection after a failed
    * join restarts the room open without remounting the panel.
@@ -234,6 +248,7 @@ const HumanChatPanelContext = createContext<HumanChatPanelContextValue>({
   coherenceChannel: null,
   coherenceContextSectionKey: null,
   coherenceItemHref: null,
+  coherenceRoomKind: null,
   coherenceOpenNonce: 0,
   openCoherenceChat: () => {},
   closeCoherenceChat: () => {},
@@ -285,6 +300,8 @@ export function HumanChatPanelProvider({
   const [coherenceItemHref, setCoherenceItemHref] = useState<string | null>(
     null,
   );
+  const [coherenceRoomKind, setCoherenceRoomKind] =
+    useState<CoherenceRoomKind | null>(null);
   const [coherenceOpenNonce, setCoherenceOpenNonce] = useState(0);
   const [unreadMentionCount, setUnreadMentionCountState] = useState(0);
   const [focusedSpaceChat, setFocusedSpaceChatState] =
@@ -306,7 +323,9 @@ export function HumanChatPanelProvider({
     (section: SpaceContextPanelSection) => {
       setSpaceContextSection((prev) =>
         prev?.spaceSlug === section.spaceSlug &&
-        prev.sectionKey === section.sectionKey
+        prev.sectionKey === section.sectionKey &&
+        prev.readOnly === section.readOnly &&
+        prev.proposeHref === section.proposeHref
           ? prev
           : section,
       );
@@ -352,9 +371,12 @@ export function HumanChatPanelProvider({
     ) => {
       const nextSlug = slug;
       const nextChannel = options?.channel ?? null;
+      const nextRoomKind = options?.roomKind ?? null;
       const nextRoom = roomId?.trim() || null;
       const sameTarget =
-        (coherenceSlug ?? '') === nextSlug && coherenceChannel === nextChannel;
+        (coherenceSlug ?? '') === nextSlug &&
+        coherenceChannel === nextChannel &&
+        coherenceRoomKind === nextRoomKind;
       // Filling in a room id after create is not a new open. Reselecting the
       // same item (retry after failure) is, and must bump the open nonce.
       const onlyLinkedRoom =
@@ -377,6 +399,7 @@ export function HumanChatPanelProvider({
       // Every open names its own item link or has none (a DM, a group, a
       // room). A re-open that only fills in the room id passes it again.
       setCoherenceItemHref(options?.itemHref?.trim() || null);
+      setCoherenceRoomKind(nextRoomKind);
       const peerSlug = options?.peerPerson?.slug?.trim() ?? '';
       const peerAddress = options?.peerPerson?.address?.trim() || null;
       const peerId =
@@ -399,7 +422,13 @@ export function HumanChatPanelProvider({
       // Idempotently open the sidebar — avoids race condition with toggle()
       setOpen(true);
     },
-    [coherenceChannel, coherenceRoomId, coherenceSlug, setOpen],
+    [
+      coherenceChannel,
+      coherenceRoomId,
+      coherenceRoomKind,
+      coherenceSlug,
+      setOpen,
+    ],
   );
 
   const closeCoherenceChat = useCallback(() => {
@@ -414,6 +443,7 @@ export function HumanChatPanelProvider({
     setCoherenceChannel(null);
     setCoherenceContextSectionKey(null);
     setCoherenceItemHref(null);
+    setCoherenceRoomKind(null);
   }, []);
 
   const openHumanChatPanel = useCallback(
@@ -474,6 +504,7 @@ export function HumanChatPanelProvider({
         coherenceChannel,
         coherenceContextSectionKey,
         coherenceItemHref,
+        coherenceRoomKind,
         coherenceOpenNonce,
         openCoherenceChat,
         closeCoherenceChat,

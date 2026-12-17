@@ -31,6 +31,16 @@ export const WL_CREATE_ACTIONS_HEADER = 'x-hypha-wl-create-actions';
  * client lists none: the Space's screen settings decide (see `spaceTabs`).
  */
 export const WL_TABS_HEADER = 'x-hypha-wl-tabs';
+/**
+ * `on` when the host's client turned agent replies on (host with login only).
+ * Set on page requests and on the `/api` requests of that host; absent: off.
+ */
+export const WL_AGENT_REPLIES_HEADER = 'x-hypha-wl-agent-replies';
+/**
+ * `on` when the host's client turned calls on (host with login only). Set on
+ * page requests and on the call `/api` requests of that host; absent: off.
+ */
+export const WL_CALLS_HEADER = 'x-hypha-wl-calls';
 /** `1` when the request path named no tab (the visitor is on the bare path). */
 export const WL_LANDING_HEADER = 'x-hypha-wl-landing';
 /**
@@ -50,6 +60,8 @@ export const WL_REQUEST_HEADERS = [
   WL_UNSUPPORTED_ACTIONS_HEADER,
   WL_CREATE_ACTIONS_HEADER,
   WL_TABS_HEADER,
+  WL_AGENT_REPLIES_HEADER,
+  WL_CALLS_HEADER,
   WL_LANDING_HEADER,
   WL_NOT_FOUND_HEADER,
 ] as const;

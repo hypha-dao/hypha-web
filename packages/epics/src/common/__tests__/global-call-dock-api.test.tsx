@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   publishCallDock,
@@ -40,6 +40,33 @@ describe('global-call-dock-api idle stub', () => {
     ).not.toThrow();
     expect(dock!.callState).toBe('idle');
     expect(dock!.showRoomCallInProgress).toBe(false);
+    // #2857: read while rendering the dock; a forwarder function here crashes the page.
+    expect(dock!.raisedHands).toEqual([]);
+    expect(dock!.savedCapture).toBeNull();
+  });
+
+  it('hands the last room bound before the engine to its first publish, once', () => {
+    let dock: ReturnType<typeof useGlobalCallDock> | null = null;
+    render(
+      <Probe
+        onReady={(value) => {
+          dock = value;
+        }}
+      />,
+    );
+    dock!.bindRoomContext('!first:server', 'first-space', null);
+    dock!.bindRoomContext('!room:server', 'space-slug', 'token');
+
+    const bound: unknown[][] = [];
+    const engine = {
+      bindRoomContext: (...args: unknown[]) => {
+        bound.push(args);
+      },
+    };
+    act(() => publishCallDock(engine));
+    act(() => publishCallDock(engine));
+
+    expect(bound).toEqual([['!room:server', 'space-slug', 'token']]);
   });
 
   it('forwards to the published implementation after publish', () => {

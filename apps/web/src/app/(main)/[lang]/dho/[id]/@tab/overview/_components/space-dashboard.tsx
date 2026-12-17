@@ -50,8 +50,18 @@ import { useMembers } from '@web/hooks/use-members';
 import { ExportTokenHoldersButton } from './export-token-holders-button';
 import { HomeTokenHoldingsDashboardLazy } from './home-token-holdings-dashboard-lazy';
 import { OVERVIEW_COLUMN_CHILD_LAYOUT } from './overview-column-layout';
+import {
+  OVERVIEW_MAIN_SECTION_GAP_CLASS,
+  OVERVIEW_RAIL_SECTION_GAP_CLASS,
+} from './overview-spacing';
+import { OverviewLiquidTreasuryWidget } from './overview-liquid-treasury-widget';
+import { OverviewMissionWidget } from './overview-mission-widget';
+import { OverviewStatsWidget } from './overview-stats-widget';
 import { OverviewMonth } from './overview-month';
+import { OverviewQuestsWidget } from './overview-quests-widget';
+import { OverviewTopSignalsWidget } from './overview-top-signals-widget';
 import { OverviewTreasuryStrip } from './overview-treasury-strip';
+import { OverviewUpcomingCallsWidget } from './overview-upcoming-calls-widget';
 import { SignalHeatMaps } from './signal-heat-map';
 import { SpaceActivityList } from './space-activity';
 import {
@@ -230,13 +240,8 @@ function SpaceMemberCircles({
   return (
     <section aria-label={title} className="min-w-0 max-w-full">
       {loading ? (
-        <div className="h-7 w-40 bg-neutral-3" aria-hidden />
-      ) : (
-        <h2 className={SECTION_TITLE}>{title}</h2>
-      )}
-      {loading ? (
         <div
-          className="mt-4 flex max-w-full flex-nowrap gap-3 overflow-hidden"
+          className="flex max-w-full flex-nowrap gap-3 overflow-hidden"
           aria-hidden
         >
           {Array.from({ length: 5 }, (_, index) => (
@@ -250,7 +255,7 @@ function SpaceMemberCircles({
       ) : (
         <ul
           ref={listRef}
-          className="mt-4 flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
+          className="flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
         >
           {visible.map((person) => {
             const name = personLabel(person);
@@ -1065,6 +1070,73 @@ export function SpaceDashboard({
         />
       );
     }
+    if (section === 'mission') {
+      return (
+        <OverviewMissionWidget
+          key={placement === 'rail' ? 'mission-rail' : 'mission'}
+          spaceSlug={spaceSlug}
+          home={home}
+          title={overviewTitle('mission')}
+          placement={placement}
+        />
+      );
+    }
+    if (section === 'stats') {
+      return (
+        <OverviewStatsWidget
+          key={placement === 'rail' ? 'stats-rail' : 'stats'}
+          spaceSlug={spaceSlug}
+          home={home}
+          placement={placement}
+        />
+      );
+    }
+    if (section === 'upcoming-calls') {
+      return (
+        <OverviewUpcomingCallsWidget
+          key={placement === 'rail' ? 'upcoming-calls-rail' : 'upcoming-calls'}
+          spaceSlug={spaceSlug}
+          home={home}
+          title={overviewTitle('upcoming-calls')}
+        />
+      );
+    }
+    if (section === 'quests') {
+      return (
+        <OverviewQuestsWidget
+          key={placement === 'rail' ? 'quests-rail' : 'quests'}
+          spaceSlug={spaceSlug}
+          home={home}
+          title={overviewTitle('quests')}
+          placement={placement}
+        />
+      );
+    }
+    if (section === 'top-signals') {
+      return (
+        <OverviewTopSignalsWidget
+          key={placement === 'rail' ? 'top-signals-rail' : 'top-signals'}
+          spaceSlug={spaceSlug}
+          home={home}
+          title={overviewTitle('top-signals')}
+          locale={locale}
+          placement={placement}
+        />
+      );
+    }
+    if (section === 'liquid-treasury') {
+      return (
+        <OverviewLiquidTreasuryWidget
+          key={
+            placement === 'rail' ? 'liquid-treasury-rail' : 'liquid-treasury'
+          }
+          spaceSlug={spaceSlug}
+          home={home}
+          title={overviewTitle('liquid-treasury')}
+          placement={placement}
+        />
+      );
+    }
     if (section === 'token-holdings') {
       const holdingsTitle =
         overviewTitle('token-holdings') ?? t('tokenHoldingsTitle');
@@ -1189,16 +1261,16 @@ export function SpaceDashboard({
     <div
       className={cn(
         'space-dashboard-surface flex flex-col gap-12',
-        // Same step as the gap between rail tiles. A wider xl gap, plus
-        // padding on both facing edges, left a wash band between the columns.
-        showRail && 'lg:flex-row lg:items-start lg:gap-4',
+        // Horizontal column gap stays `--spacing-6` (32px). Vertical section
+        // gaps live on each column so mobile and desktop stay consistent.
+        showRail && 'lg:flex-row lg:items-start lg:gap-6',
       )}
     >
       <div
         ref={showRail ? chainMainScroll : undefined}
         data-overview-column={showRail ? '' : undefined}
         className={cn(
-          'flex min-w-0 flex-1 flex-col gap-12',
+          `flex min-w-0 flex-1 flex-col ${OVERVIEW_MAIN_SECTION_GAP_CLASS}`,
           // The column gap is the space between the panels. The thumb inset
           // lives on the scroll class, shared with the rail.
           showRail && columnScrollClass,
@@ -1214,7 +1286,7 @@ export function SpaceDashboard({
           data-overview-rail=""
           aria-label={t('overviewRailLabel')}
           className={cn(
-            'flex w-full min-w-0 flex-col gap-12 lg:gap-4 lg:[&_.craft-page-title]:text-5',
+            `flex w-full min-w-0 flex-col ${OVERVIEW_RAIL_SECTION_GAP_CLASS} lg:[&_.craft-page-title]:text-5`,
             'lg:w-[min(22rem,36%)] lg:shrink-0',
             railScrollClass,
           )}
@@ -1222,11 +1294,19 @@ export function SpaceDashboard({
           {railSections.map((section) => {
             const node = renderSection(section, railColumn ? 'rail' : 'main');
             if (node == null) return null;
-            // Around and token holdings already carry their own card chrome.
+            // Around, Ask, and token holdings already carry their own chrome.
             // Signals and treasury share the same filled tile as Needs you.
             // The fill is the desktop right column only.
             const bareStrip =
-              section === 'around' || section === 'token-holdings';
+              section === 'around' ||
+              section === 'ask' ||
+              section === 'token-holdings' ||
+              section === 'mission' ||
+              section === 'stats' ||
+              section === 'upcoming-calls' ||
+              section === 'quests' ||
+              section === 'top-signals' ||
+              section === 'liquid-treasury';
             return (
               <div
                 key={`rail-${section}`}

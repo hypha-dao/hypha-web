@@ -38,6 +38,7 @@ import {
 } from '../agreement-update-fields';
 import { assertCanEditProposal } from './assert-can-edit-proposal';
 import {
+  findDocumentBySlug,
   findExchangeDepositEscrowIdsBySpaceId,
   findTokenUpdateByAddress,
   findTokenUpdateByDocumentId,
@@ -99,9 +100,11 @@ export async function deleteAgreementBySlugAction(
   data: { slug: string },
   { authToken }: { authToken?: string },
 ) {
-  await requireSignedInPerson(authToken, { db });
-  // TODO: #602 Define RLS Policies for Spaces Table
-  // const db = getDb({ authToken });
+  const person = await requireSignedInPerson(authToken, { db });
+  const document = await findDocumentBySlug({ slug: data.slug }, { db });
+  if (!document || document.creatorId !== person.id) {
+    throw new Error('Failed to delete agreement');
+  }
   return deleteAgreementBySlug(data, { db });
 }
 

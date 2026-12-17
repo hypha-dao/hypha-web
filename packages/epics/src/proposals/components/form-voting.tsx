@@ -115,6 +115,7 @@ export const FormVoting = ({
   documentTitle,
   documentDescription,
   documentLeadImage,
+  documentVideoUrl,
   documentAttachments,
   spaceSlug,
   closeUrl,
@@ -152,6 +153,7 @@ export const FormVoting = ({
   documentTitle?: string;
   documentDescription?: string;
   documentLeadImage?: string;
+  documentVideoUrl?: string | null;
   documentAttachments?: (string | { name: string; url: string })[];
   spaceSlug?: string;
   closeUrl?: string;
@@ -175,6 +177,7 @@ export const FormVoting = ({
   readOnly?: boolean;
 }) => {
   const tCommon = useTranslations('Common');
+  const tSpaces = useTranslations('Spaces');
   const tProposalDetails = useTranslations('ProposalDetails');
   const { myVote, mutate: mutateMyVote } = useMyVote(documentSlug);
   const { isMember } = useSpaceMember({ spaceId: web3SpaceId as number });
@@ -196,6 +199,7 @@ export const FormVoting = ({
   const { deleteAgreementBySlug } = useAgreementMutationsWeb2Rsc(jwt);
 
   const [localVote, setLocalVote] = useState<'no' | 'yes' | null>(null);
+  const [isError, setIsError] = useState(false);
   const wasVotingRef = useRef(false);
 
   useEffect(() => {
@@ -240,7 +244,11 @@ export const FormVoting = ({
 
   const handleWithdraw = async () => {
     try {
-      await withdrawProposal();
+      setIsError(false);
+      const result = await withdrawProposal();
+      if (result == null) {
+        throw new Error('Failed to withdraw proposal');
+      }
       await deleteDocument();
       await onWithdrawSuccess?.();
       await new Promise((resolve) => setTimeout(resolve, 200));
@@ -251,11 +259,13 @@ export const FormVoting = ({
       }
     } catch (error) {
       console.error('Error withdrawing proposal:', error);
+      setIsError(true);
     }
   };
 
   const handleResubmit = async () => {
     try {
+      setIsError(false);
       const tokenPurchaseFromTemplate =
         label === 'Token Purchase' && proposalTemplateData
           ? (
@@ -312,6 +322,7 @@ export const FormVoting = ({
         title: documentTitle || '',
         description: documentDescription || '',
         leadImage: documentLeadImage || undefined,
+        videoUrl: documentVideoUrl || undefined,
         attachments: documentAttachments || undefined,
         ...(proposalTemplateData ?? {}),
         ...(redeemResubmitPayload
@@ -378,7 +389,10 @@ export const FormVoting = ({
         return;
       }
 
-      await withdrawProposal();
+      const result = await withdrawProposal();
+      if (result == null) {
+        throw new Error('Failed to withdraw proposal');
+      }
       await deleteDocument();
       await onWithdrawSuccess?.();
 
@@ -415,6 +429,7 @@ export const FormVoting = ({
       console.error('Error resubmitting proposal:', error);
       sessionStorage.removeItem(RESUBMIT_PROPOSAL_DATA_KEY);
       sessionStorage.removeItem(RESUBMIT_FORM_DATA_KEY);
+      setIsError(true);
     }
   };
 
@@ -696,6 +711,7 @@ export const FormVoting = ({
           }
         />
       )}
+      {isError ? <div>{tSpaces('errorOhSnap')}</div> : null}
       {label === 'Quest' &&
       !isVoteFinalized(executed, expired, proposalStatus) ? (
         <p className="text-[10px] text-neutral-11">

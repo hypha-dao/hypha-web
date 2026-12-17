@@ -8,6 +8,7 @@ import { Empty } from '../../common';
 import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { ActionGate } from '../../common/action-capabilities';
+import { useSpaceMenuLabel } from '../../common/use-named-space-screen';
 import React from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -25,7 +26,12 @@ import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.
 import { SpaceMemoryTimelineItem } from './space-memory-timeline-item';
 import { MemoryProse } from './memory-prose';
 import { SpaceMemoryCallTranscriptDialog } from './space-memory-call-transcript-dialog';
-import { useParams } from 'next/navigation';
+import {
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from 'next/navigation';
 import { Locale } from '@hypha-platform/i18n';
 import { cn, stripDescription, stripMarkdown } from '@hypha-platform/ui-utils';
 import { spaceMemoryListHeight } from './space-memory-list-height';
@@ -77,6 +83,7 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
     error,
     loadMoreError,
     refresh,
+    refreshLatest,
     searchTerm,
     setSearchTerm,
     hasMore,
@@ -90,6 +97,11 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
   });
   const matrixChatRoomId = space?.chatRoomId?.trim() || null;
   const { lang, id } = useParams<{ lang: Locale; id: string }>();
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'memory');
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const publishedBranch = searchParams.get('memory');
   const format = useFormatter();
   const [branch, setBranch] =
     React.useState<SpaceMemoryBranch>('conversations');
@@ -230,6 +242,50 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
       : files;
 
   React.useEffect(() => {
+    if (publishedBranch !== 'files' && publishedBranch !== 'conversations') {
+      return;
+    }
+    branchChosen.current = true;
+    setBranch(publishedBranch);
+    listScrollRef.current?.scrollTo({ top: 0 });
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        // The create form may have revalidated before this list was ready.
+        // Refresh here so the new memory is on page 1 of the active branch.
+        await refreshLatest();
+        if (cancelled) return;
+        // Brief retry covers primary/replica lag after the attachment write.
+        await new Promise((resolve) => {
+          window.setTimeout(resolve, 350);
+        });
+        if (cancelled) return;
+        await refreshLatest();
+      } catch (error) {
+        if (!cancelled) {
+          console.error('[SpaceMemory] refresh after publish failed', error);
+        }
+      } finally {
+        if (!cancelled) {
+          const next = new URLSearchParams(window.location.search);
+          if (next.has('memory')) {
+            next.delete('memory');
+            const query = next.toString();
+            router.replace(query ? `${pathname}?${query}` : pathname, {
+              scroll: false,
+            });
+          }
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, publishedBranch, refreshLatest, router]);
+
+  React.useEffect(() => {
     if (branchChosen.current || isLoading || searchTerm.trim()) return;
     if (categoryCounts.conversations > 0) return;
     if (categoryCounts.calls > 0) setBranch('calls');
@@ -328,12 +384,12 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
   return (
     <section
       className="flex w-full min-w-0 flex-col gap-4 py-2"
-      aria-label={t('spaceMemory')}
+      aria-label={screenTitle}
     >
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-2">
         <div className="craft-page-header">
           <h1 className="craft-page-title text-6 font-medium">
-            {t('spaceMemory')}
+            {screenTitle}
             {typeof totalCount === 'number' ? (
               <span className="ml-2 text-4 font-normal text-muted-foreground">
                 | {Intl.NumberFormat(lang).format(totalCount)}

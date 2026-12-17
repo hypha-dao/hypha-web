@@ -1,6 +1,9 @@
 'use client';
 
-import { useAuthentication } from '@hypha-platform/authentication';
+import {
+  useAccessTokenReady,
+  useAuthentication,
+} from '@hypha-platform/authentication';
 import {
   parseQuestDraftChatSlug,
   readableQuestErrorMessage,
@@ -58,6 +61,33 @@ export function revalidateSpaceQuests(spaceSlug: string) {
   );
 }
 
+export function documentBySlugSwrKey(documentSlug: string) {
+  return [`/api/v1/documents/${encodeURIComponent(documentSlug)}/`];
+}
+
+/**
+ * Refetch the proposal overlay's document after the quest/proposal room
+ * handoff. Optionally write the room onto a cached row so a stale `null`
+ * cannot lazy-create a second discussion.
+ */
+export function revalidateDocumentBySlug(
+  documentSlug: string,
+  chatRoomId?: string | null,
+) {
+  const key = documentBySlugSwrKey(documentSlug);
+  const room = chatRoomId?.trim() || null;
+  if (!room) return mutate(key);
+  return mutate(
+    key,
+    (current: { chatRoomId?: string | null } | undefined) => {
+      if (!current || typeof current !== 'object') return current;
+      if (current.chatRoomId?.trim()) return current;
+      return { ...current, chatRoomId: room };
+    },
+    { revalidate: true },
+  );
+}
+
 async function authHeaders(
   getAccessToken?: () => Promise<string | null | undefined>,
 ): Promise<HeadersInit> {
@@ -71,7 +101,9 @@ async function authHeaders(
 
 export function useSpaceQuests(spaceSlug: string | undefined) {
   const { getAccessToken, user, isLoading: authLoading } = useAuthentication();
-  const viewerKey = authLoading ? null : user?.id ?? 'anonymous';
+  const { accessTokenReady } = useAccessTokenReady();
+  const fetchReady = !authLoading && accessTokenReady;
+  const viewerKey = fetchReady ? user?.id ?? 'anonymous' : null;
 
   const {
     data,
@@ -103,7 +135,8 @@ export function useSpaceQuests(spaceSlug: string | undefined) {
   return {
     overview: data,
     error,
-    isLoading,
+    isLoading: !fetchReady || isLoading,
+    authLoading: authLoading || !accessTokenReady,
     isValidating,
     refresh,
   };
@@ -117,13 +150,53 @@ export function spaceQuestDetailSlug(
   return parseQuestDraftChatSlug(questSlug) == null ? questSlug : null;
 }
 
+export function spaceQuestDetailSwrKey({
+  spaceSlug,
+  questSlug,
+  fetchReady,
+  viewerId,
+}: {
+  spaceSlug: string | undefined;
+  questSlug: string | null | undefined;
+  fetchReady: boolean;
+  viewerId: string;
+}): [string, string, 'detail', string, string] | null {
+  const questDetailSlug = spaceQuestDetailSlug(questSlug);
+  if (!spaceSlug || !questDetailSlug || !fetchReady) return null;
+  return [SPACE_QUESTS_SWR_KEY, spaceSlug, 'detail', questDetailSlug, viewerId];
+}
+
+/** Auth not ready and empty cache must stay a skeleton, not the error banner. */
+export function spaceQuestDetailViewState(input: {
+  fetchReady: boolean;
+  isLoading: boolean;
+  error: unknown;
+  quest: unknown;
+  /** `null` when the route slug cannot be fetched (e.g. `draft:…`). */
+  questDetailSlug: string | null;
+}): 'loading' | 'error' | 'ready' {
+  if (!input.fetchReady || input.isLoading) return 'loading';
+  if (input.quest) return 'ready';
+  if (input.error) return 'error';
+  if (input.questDetailSlug == null) return 'error';
+  return 'loading';
+}
+
+function shouldRetryQuestDetailError(error: unknown): boolean {
+  if (error instanceof SpaceQuestRequestError) {
+    return error.status !== 404 && error.status !== 403;
+  }
+  return true;
+}
+
 export function useSpaceQuestDetail(
   spaceSlug: string | undefined,
   questSlug: string | null | undefined,
 ) {
   const { getAccessToken, user, isLoading: authLoading } = useAuthentication();
-  const viewerKey = authLoading ? null : user?.id ?? 'anonymous';
-  const questDetailSlug = spaceQuestDetailSlug(questSlug);
+  const { accessTokenReady } = useAccessTokenReady();
+  const fetchReady = !authLoading && accessTokenReady;
+  const viewerKey = fetchReady ? user?.id ?? 'anonymous' : null;
 
   const {
     data,
@@ -131,9 +204,12 @@ export function useSpaceQuestDetail(
     isLoading,
     mutate: refresh,
   } = useSWR(
-    spaceSlug && questDetailSlug && viewerKey
-      ? [SPACE_QUESTS_SWR_KEY, spaceSlug, 'detail', questDetailSlug, viewerKey]
-      : null,
+    spaceQuestDetailSwrKey({
+      spaceSlug,
+      questSlug,
+      fetchReady,
+      viewerId: viewerKey ?? 'pending',
+    }),
     async ([, slug, , qSlug]) => {
       const headers = await authHeaders(getAccessToken);
       const response = await fetch(
@@ -141,17 +217,34 @@ export function useSpaceQuestDetail(
         { headers },
       );
       if (!response.ok) {
-        throw new Error('Failed to load quest');
+        throw new SpaceQuestRequestError(
+          'Failed to load quest',
+          response.status,
+          null,
+        );
       }
       return (await response.json()) as QuestRecord;
     },
-    { refreshInterval: POLL.BACKGROUND, revalidateOnFocus: false },
+    {
+      refreshInterval: POLL.BACKGROUND,
+      revalidateOnFocus: false,
+      shouldRetryOnError: shouldRetryQuestDetailError,
+    },
   );
 
+  const loading = !fetchReady || isLoading;
   return {
     quest: data,
     error,
-    isLoading,
+    isLoading: loading,
+    fetchReady,
+    viewState: spaceQuestDetailViewState({
+      fetchReady,
+      isLoading: loading,
+      error,
+      quest: data,
+      questDetailSlug: spaceQuestDetailSlug(questSlug),
+    }),
     refresh,
   };
 }
@@ -431,6 +524,9 @@ export async function patchSpaceQuestRequest({
   }
   const updated = (await response.json()) as QuestRecord;
   await revalidateSpaceQuests(spaceSlug);
+  if (patch.draftId) {
+    await revalidateQuestDrafts(spaceSlug);
+  }
   return updated;
 }
 
@@ -488,8 +584,9 @@ export async function deleteSpaceQuestRequest({
 }
 
 /**
- * Space quest drafts visible to members. `enabled: false` (a delivery without
- * the create flow) fetches nothing and reports the list as not visible.
+ * Quest drafts the signed-in viewer created or was invited to collaborate on.
+ * `enabled: false` (a delivery without the create flow) fetches nothing and
+ * reports the list as not visible.
  */
 export function useMyQuestDrafts(
   spaceSlug: string | undefined,

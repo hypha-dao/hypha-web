@@ -49,6 +49,7 @@ import {
   isHyphaBotMatrixIdentity,
   matrixMemberDisplayLabel,
   matrixMemberDisplayLabelFromRoom,
+  pickUserVisibleMemberLabel,
   shortenMatrixIdForDisplay,
 } from './human-chat-panel/matrix-room-member-display';
 import {
@@ -1016,10 +1017,21 @@ export function MatrixDiscussionThread({
     [refreshRoomMessages, roomId, tChat, toggleReaction],
   );
 
+  const resolveTypingName = React.useCallback(
+    (userId: string) =>
+      pickUserVisibleMemberLabel(
+        userId,
+        mentionLabelByUserId.get(userId),
+        resolveMemberLabel(userId),
+      ) || tChat('unknownMember'),
+    [mentionLabelByUserId, resolveMemberLabel, tChat],
+  );
+
   const { typingPeers, setComposerTyping } = useChatRoomTyping({
     client: client ?? null,
     roomId,
-    resolveName: resolveMemberLabel,
+    resolveName: resolveTypingName,
+    unknownLabel: tChat('unknownMember'),
   });
 
   const sendMessage = React.useCallback(async () => {

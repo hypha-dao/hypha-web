@@ -44,6 +44,7 @@ export * from './get-root-space';
 export * from './get-path-function';
 export * from './outlined-list-tag';
 export * from './space-section-nav';
+export * from './use-named-space-screen';
 export * from './space-section-nav-icons';
 export * from './hypha-network-feedback-dialog';
 export * from './ecosystem-navigation-shell';
@@ -230,6 +231,8 @@ export {
   mainAppChatLocation,
   mainAppChatRoutes,
 } from './main-app-chat-location';
+export { buildCallJoinHref } from './human-chat-panel/use-call-join-chime';
+export type { CallJoinNotificationTarget } from './human-chat-panel/use-call-join-chime';
 export { HumanSidebarTrigger } from './human-sidebar-trigger';
 export { resolveSidebarInsetPx } from './panel-scroll-insets';
 export type { ResolveSidebarInsetPxInput } from './panel-scroll-insets';

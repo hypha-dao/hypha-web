@@ -20,6 +20,8 @@ import {
   WL_UNSUPPORTED_ACTIONS_HEADER,
   WL_CLIENT_PARAM,
   WL_CREATE_ACTIONS_HEADER,
+  WL_AGENT_REPLIES_HEADER,
+  WL_CALLS_HEADER,
   WL_TABS_HEADER,
   WL_LANDING_HEADER,
   WL_LOCALE_COOKIE,
@@ -222,7 +224,10 @@ export function middleware(request: NextRequest) {
     // Space from the header (inbound copies dropped first).
     return NextResponse.next({
       request: {
-        headers: apiRequestHeaders(request.headers, decision.spaceSlug),
+        headers: apiRequestHeaders(request.headers, decision.spaceSlug, {
+          agentReplies: decision.agentReplies === true,
+          calls: decision.calls === true,
+        }),
       },
     });
   }
@@ -246,6 +251,8 @@ export function middleware(request: NextRequest) {
     }
     if (decision.mode === 'host') {
       headers.set(WL_CLIENT_HEADER, decision.clientId);
+      if (decision.agentReplies) headers.set(WL_AGENT_REPLIES_HEADER, 'on');
+      if (decision.calls) headers.set(WL_CALLS_HEADER, 'on');
       if (decision.authConfig) {
         headers.set(WL_AUTH_HEADER, serializeAuthConfig(decision.authConfig));
       }

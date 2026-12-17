@@ -3,7 +3,9 @@ import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { checkRateLimit } from '@vercel/firewall';
 import {
+  commentCompassSection,
   commentSignal,
+  createCompassSection,
   createQuestDraft,
   createSignal,
   determineEnvironment,
@@ -11,6 +13,8 @@ import {
   findServedChannel,
   getAbsoluteAppUrl,
   getMyMembership,
+  getCompassSection,
+  getCompassSectionDiscussion,
   getMyVote,
   getQuest,
   getQuestTask,
@@ -19,9 +23,11 @@ import {
   getSpace,
   getSpaceDhoPath,
   signalPath,
+  spaceQuestDetailPath,
   listProposals,
   listQuests,
   listQuestTasks,
+  listCompassSections,
   listMembers,
   listSignals,
   listSpaces,
@@ -37,6 +43,8 @@ import {
   updateSignal,
   voteSignals,
   writeQuestTask,
+  updateCompassSection,
+  deleteCompassSection,
   type Failure,
   type SignalVoteMirrorEvent,
   type Caller,
@@ -53,6 +61,9 @@ import {
   signalCreateWindows,
   signalUpdateWindows,
   signalVoteWindows,
+  compassCreateWindows,
+  compassEditWindows,
+  compassCommentWindows,
   type FirewallWindow,
 } from '../write-rate-limit';
 import {
@@ -104,6 +115,12 @@ const getQuestUpdateLimiter = () =>
   limiterFor('quests.update', questUpdateWindows);
 const getQuestTaskLimiter = () => limiterFor('quests.task', questTaskWindows);
 const getQuestEditLimiter = () => limiterFor('quests.edit', questEditWindows);
+const getCompassCreateLimiter = () =>
+  limiterFor('compass.create', compassCreateWindows);
+const getCompassEditLimiter = () =>
+  limiterFor('compass.edit', compassEditWindows);
+const getCompassCommentLimiter = () =>
+  limiterFor('compass.comment', compassCommentWindows);
 
 /**
  * The Matrix environment of the person's account link: that of the configured MCP host, never of
@@ -223,6 +240,16 @@ export const mcpHandlers = createMcpRequestHandlers({
         getMyMembership({ spaceSlug }, { actor: caller, channelId }),
       listMembers: (input, caller) =>
         listMembers(input, { actor: caller, channelId }),
+      listCompassSections: (input, caller) =>
+        listCompassSections(input, { actor: caller, channelId }),
+      getCompassSection: (input, caller) =>
+        getCompassSection(input, { actor: caller, channelId }),
+      getCompassSectionDiscussion: (input, caller) =>
+        getCompassSectionDiscussion(
+          input,
+          { actor: caller, channelId },
+          { environment: matrixEnvironment() },
+        ),
       createSignal: async (input, caller) => {
         const ctx = writeContext(caller, channelId);
         if (!ctx) return notAllowed();
@@ -298,6 +325,36 @@ export const mcpHandlers = createMcpRequestHandlers({
           rateLimiter: getQuestEditLimiter(),
         });
       },
+      createCompassSection: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return createCompassSection(input, ctx, {
+          rateLimiter: getCompassCreateLimiter(),
+        });
+      },
+      updateCompassSection: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return updateCompassSection(input, ctx, {
+          rateLimiter: getCompassEditLimiter(),
+        });
+      },
+      deleteCompassSection: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return deleteCompassSection(input, ctx, {
+          rateLimiter: getCompassEditLimiter(),
+        });
+      },
+      commentCompassSection: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return commentCompassSection(input, ctx, {
+          rateLimiter: getCompassCommentLimiter(),
+          environment: matrixEnvironment(),
+          keepAlive: (work) => after(work),
+        });
+      },
     };
   },
   spaceUrl: (slug) => getAbsoluteAppUrl(getSpaceDhoPath(slug, 'overview')),
@@ -320,16 +377,28 @@ export const mcpHandlers = createMcpRequestHandlers({
     getAbsoluteAppUrl(`/en/profile/${encodeURIComponent(personSlug)}`),
   questUrl: (spaceSlug, questSlug) =>
     getAbsoluteAppUrl(
-      getSpaceDhoPath(spaceSlug, `quests/${encodeURIComponent(questSlug)}`),
+      getSpaceDhoPath(spaceSlug, spaceQuestDetailPath(questSlug)),
     ),
   questTaskUrl: (spaceSlug, questSlug, taskSlug) =>
     getAbsoluteAppUrl(
       getSpaceDhoPath(
         spaceSlug,
-        `quests/${encodeURIComponent(questSlug)}/tasks/${encodeURIComponent(
-          taskSlug,
-        )}`,
+        spaceQuestDetailPath(questSlug, 'tasks', encodeURIComponent(taskSlug)),
       ),
+    ),
+  compassUrl: (spaceSlug, sectionKey) =>
+    getAbsoluteAppUrl(
+      `${getSpaceDhoPath(spaceSlug, 'compass')}${
+        sectionKey ? `?section=${encodeURIComponent(sectionKey)}` : ''
+      }`,
+    ),
+  compassProposeUrl: (spaceSlug, sectionKeys) =>
+    getAbsoluteAppUrl(
+      `${getSpaceDhoPath(spaceSlug, 'compass/create')}${
+        sectionKeys && sectionKeys.length > 0
+          ? `?sections=${encodeURIComponent(sectionKeys.join(','))}`
+          : ''
+      }`,
     ),
   slot,
   // A write that outlives the tool deadline is still watched after the response, so its outcome

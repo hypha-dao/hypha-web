@@ -320,6 +320,8 @@ export function assembleQuestRecord(
     creatorPersonId: row.creatorPersonId ?? null,
     origin: originViewFromColumns(row),
     proposalDocumentId: row.proposalDocumentId ?? null,
+    sourceDraftId: row.sourceDraftId ?? null,
+    sourceDraftUpdatedAt: toIso(row.sourceDraftUpdatedAt),
     proposalSlug: extras.proposalSlug ?? null,
     proposalWeb3Id: extras.proposalWeb3Id ?? null,
     proposalStatus: extras.proposalStatus ?? null,

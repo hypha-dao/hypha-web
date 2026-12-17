@@ -127,9 +127,9 @@ describe('item discussions where there is no login', () => {
   });
 
   it('the frame has no host API path (pages take reads only)', () => {
-    expect(call('app.example', '/embed/s1/en/quests/my-quest', 'POST')).toEqual(
-      { kind: 'not-found', reason: 'method-not-allowed' },
-    );
+    expect(
+      call('app.example', '/embed/s1/en/quests/quest/my-quest', 'POST'),
+    ).toEqual({ kind: 'not-found', reason: 'method-not-allowed' });
   });
 });
 

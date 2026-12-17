@@ -125,6 +125,13 @@ export const WL_API_SIGNED_IN_READ_ALLOWLIST: readonly string[] = [
   // the main app). `:slug` is the host's own Space; `:questSlug` never takes
   // the static route names (`RESERVED_QUEST_SLUGS`).
   '/api/v1/spaces/:slug/quests/:questSlug/tasks/:taskSlug',
+  // Calls (#2670): the Space or the signal a Matrix room belongs to, read to
+  // name a call in another room ("call elsewhere", the dock's title, the
+  // dock's way back to the call's Space). Both handlers answer only for a
+  // Space the token may read (`checkSpaceAccess`). `:roomId` is a Matrix
+  // room id (see `ROOM_ID_SEGMENT`).
+  '/api/v1/matrix/rooms/:roomId/space',
+  '/api/v1/matrix/rooms/:roomId/signal',
 ];
 
 /**
@@ -148,6 +155,71 @@ export const WL_API_SIGNED_IN_POST_READ_ALLOWLIST: readonly string[] = [
   // ids in the body. Answers the signed-in person only; creates nothing.
   '/api/v1/people/me/message-inbox-context',
 ];
+
+/**
+ * AI agent replies (#2670): a host with login whose client turned
+ * `agentReplies` on may POST here; every other host gets the 404. The route
+ * also refuses a host request unless the switch is on (see `agent-replies.ts`).
+ * It verifies the bearer and posts one reply as the agent in the room named
+ * in the body (in a Compass section room the agent may save the section's
+ * draft when the member asks it to).
+ */
+export const WL_API_AGENT_REPLY_ALLOWLIST: readonly string[] = [
+  '/api/matrix/agent-reply',
+];
+
+/**
+ * Whether a host may make this agent-reply POST. Both values come from the
+ * host's own registration (resolved server side from config), never from the
+ * request.
+ */
+export function isApiAgentReplyAllowed(
+  method: string | undefined,
+  segments: readonly string[],
+  loginEnabled: boolean,
+  agentReplies: boolean,
+): boolean {
+  if (!loginEnabled || !agentReplies) return false;
+  if ((method ?? 'GET').toUpperCase() !== 'POST') return false;
+  return WL_API_AGENT_REPLY_ALLOWLIST.some((pattern) =>
+    matches(pattern, segments, undefined),
+  );
+}
+
+/**
+ * Calls (#2670): a host with login whose client turned `calls` on may POST
+ * here; every other host gets the 404. Both routes also refuse a host request
+ * unless the switch is on (see `calls.ts`). Recording and transcripts are not
+ * offered on a host: their upload route is not listed.
+ * - `livekit/rejoin`: "Refresh call" removes the signed-in person's own
+ *   stale call sessions from the call room in the body (never anyone else's).
+ * - `room-call-permissions`: lets the Space's call events through in its
+ *   chat room when a Space admin's call cannot start (the handler checks the
+ *   room is that Space's and that the caller may change the room's
+ *   permissions); on a host only for the host's own Space.
+ */
+export const WL_API_CALL_ALLOWLIST: readonly string[] = [
+  '/api/matrix/livekit/rejoin',
+  '/api/matrix/room-call-permissions',
+];
+
+/**
+ * Whether a host may make this call POST. Both values come from the host's
+ * own registration (resolved server side from config), never from the
+ * request.
+ */
+export function isApiCallAllowed(
+  method: string | undefined,
+  segments: readonly string[],
+  loginEnabled: boolean,
+  calls: boolean,
+): boolean {
+  if (!loginEnabled || !calls) return false;
+  if ((method ?? 'GET').toUpperCase() !== 'POST') return false;
+  return WL_API_CALL_ALLOWLIST.some((pattern) =>
+    matches(pattern, segments, undefined),
+  );
+}
 
 /**
  * The upload route of the create forms (UploadThing): GET for the route config,
@@ -365,6 +437,13 @@ const PARAM_SEGMENT = /^[A-Za-z0-9_.-]{1,200}$/;
 const PERSON_SEGMENT = /^[^/\\\x00-\x1f\x7f]{1,200}$/;
 /** Document slugs come from `slugify` and may hold a few more characters. */
 const DOCUMENT_SLUG_SEGMENT = /^[A-Za-z0-9_.~+*$()'!:@-]{1,255}$/;
+/**
+ * A Matrix room id: `!` and an opaque part, then the server name and an
+ * optional port (older room versions), or the opaque part alone (room version
+ * 12). At most 255 characters, as the Matrix spec allows.
+ */
+const ROOM_ID_SEGMENT =
+  /^![A-Za-z0-9._~+=-]{1,254}(?::[A-Za-z0-9.-]{1,253}(?::[0-9]{1,5})?)?$/;
 const ALLOWED_METHODS = new Set(['GET', 'HEAD']);
 
 function matches(
@@ -387,6 +466,9 @@ function matches(
     // A draft id: digits only (`drafts/:draftId`).
     if (part === ':draftId') return /^[1-9][0-9]{0,14}$/.test(actual);
     if (part === ':documentSlug') return DOCUMENT_SLUG_SEGMENT.test(actual);
+    if (part === ':roomId') {
+      return actual.length <= 255 && ROOM_ID_SEGMENT.test(actual);
+    }
     if (part === ':questSlug') {
       return (
         // Static routes beside `quests/[questSlug]` (drafts, draft helper,

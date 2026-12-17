@@ -128,6 +128,10 @@ import {
 } from './screenshare-capture-exclusion';
 import { applyScreenshareTrackContentHints } from './screenshare-voice-boost';
 import {
+  nextPinnedUploadContext,
+  resolveRecordingUploadSpaceSlug,
+} from './call-recording-upload-context';
+import {
   clearPersistedPendingRecordingUpload,
   persistPendingRecordingUpload,
   restorePendingRecordingUpload,
@@ -314,7 +318,12 @@ export type SpaceGroupCallOptions = {
   authToken?: string | null;
   spaceSlug?: string | null;
   /** Fired after call recording/transcript artifacts are persisted successfully. */
-  onCallArtifactsUploaded?: (params: { spaceSlug: string }) => void;
+  onCallArtifactsUploaded?: (params: {
+    spaceSlug: string;
+    roomId: string;
+    /** What was actually stored; `null` when the capture finished with nothing to upload. */
+    saved: 'recording' | 'transcript' | null;
+  }) => void;
   /** Optional launch context (signal title, thread root) for Space Memory display. */
   getCallLaunchContext?: () => SpaceGroupCallLaunchContext | null;
 };
@@ -741,11 +750,10 @@ export function useSpaceGroupCall(
     const slug = latestSpaceSlugRef.current;
     const activeRoom = roomId?.trim();
     if (!token || !slug || !activeRoom) return;
-    pinnedUploadContextRef.current = {
-      authToken: token,
-      spaceSlug: slug,
-      roomId: activeRoom,
-    };
+    pinnedUploadContextRef.current = nextPinnedUploadContext(
+      pinnedUploadContextRef.current,
+      { authToken: token, spaceSlug: slug, roomId: activeRoom },
+    );
   }, [callState, roomId, spaceSlug, authToken]);
 
   useEffect(() => {
@@ -1129,19 +1137,24 @@ export function useSpaceGroupCall(
       latestAuthTokenRef.current ??
       pinnedUploadContextRef.current?.authToken ??
       null;
-    const slug =
-      latestSpaceSlugRef.current ??
-      pinnedUploadContextRef.current?.spaceSlug ??
-      null;
     const activeRoomId =
       runtime?.recordedRoomId?.trim() ||
       roomId?.trim() ||
       pinnedUploadContextRef.current?.roomId ||
       null;
+    // #2955: the pinned slug wins when its room is the recorded room.
+    const slug = resolveRecordingUploadSpaceSlug({
+      latestSpaceSlug: latestSpaceSlugRef.current,
+      pinned: pinnedUploadContextRef.current,
+      recordedRoomId: activeRoomId,
+    });
     if (!runtime) {
       recordingRuntimeRef.current = null;
       if (!recordingFinalizeInFlightRef.current) {
         setRecordingStatus('idle');
+        // #2955: a call that ended without a recording must not pass its upload pin to the next
+        // call (the pin keeps its space for the same room).
+        pinnedUploadContextRef.current = null;
       }
       return;
     }
@@ -1207,6 +1220,7 @@ export function useSpaceGroupCall(
     }
     void (async () => {
       let captureFinalizeOk = true;
+      let savedArtifact: 'recording' | 'transcript' | null = null;
       const failCaptureFinalize = (
         message: string,
         options?: { blob?: Blob; pending?: PendingRecordingUpload },
@@ -1261,6 +1275,7 @@ export function useSpaceGroupCall(
             endedAt,
             launchContext: launchContext ?? undefined,
           });
+          savedArtifact = 'transcript';
         };
         const uploadRecordingBlob = async (blob: Blob) => {
           const pendingPayload: PendingRecordingUpload = {
@@ -1295,6 +1310,7 @@ export function useSpaceGroupCall(
               );
               return;
             }
+            savedArtifact = 'recording';
             pendingRecordingUploadRef.current = null;
             clearPersistedPendingRecordingUpload();
             setCanRetryRecordingUpload(false);
@@ -1364,7 +1380,11 @@ export function useSpaceGroupCall(
           setRecordingStatus('idle');
           setRecordingError(null);
           setRecordingWarning(null);
-          onCallArtifactsUploadedRef.current?.({ spaceSlug: slug });
+          onCallArtifactsUploadedRef.current?.({
+            spaceSlug: slug,
+            roomId: activeRoomId,
+            saved: savedArtifact,
+          });
         }
       } catch (error) {
         if (recordingFinalizeGenerationRef.current === cleanupGeneration) {
@@ -3398,7 +3418,11 @@ export function useSpaceGroupCall(
       setCanRetryRecordingUpload(false);
       setRecordingStatus('idle');
       setRecordingError(null);
-      onCallArtifactsUploadedRef.current?.({ spaceSlug: pending.spaceSlug });
+      onCallArtifactsUploadedRef.current?.({
+        spaceSlug: pending.spaceSlug,
+        roomId: pending.roomId,
+        saved: 'recording',
+      });
     } catch (error) {
       downloadCallRecordingBackup(
         pending.blob,
@@ -3431,11 +3455,10 @@ export function useSpaceGroupCall(
       const activeRoom =
         roomId?.trim() || pinnedUploadContextRef.current?.roomId?.trim() || '';
       if (token && slug && activeRoom) {
-        pinnedUploadContextRef.current = {
-          authToken: token,
-          spaceSlug: slug,
-          roomId: activeRoom,
-        };
+        pinnedUploadContextRef.current = nextPinnedUploadContext(
+          pinnedUploadContextRef.current,
+          { authToken: token, spaceSlug: slug, roomId: activeRoom },
+        );
       }
       void beginCaptureRuntimeAsync();
     },

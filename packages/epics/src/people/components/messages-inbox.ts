@@ -1,5 +1,6 @@
-import { signalDetailPath } from '../../coherence/lib/signal-detail-path';
+import { spaceQuestDetailHref } from '@hypha-platform/core/client';
 import { SPACE_CONTEXT_PATH_SEGMENT } from '@hypha-platform/core/space/screen-layout';
+import { signalDetailPath } from '../../coherence/lib/signal-detail-path';
 
 /**
  * How an existing conversation is shown on Messages.
@@ -856,7 +857,7 @@ export function inboxContextHref(
     if (!space) return null;
     const quest = place.questSlug?.trim();
     return quest
-      ? `/${locale}/dho/${space}/quests/${encodeURIComponent(quest)}`
+      ? spaceQuestDetailHref(locale, space, quest)
       : `/${locale}/dho/${space}/quests`;
   }
   if (place.kind === 'proposal') {

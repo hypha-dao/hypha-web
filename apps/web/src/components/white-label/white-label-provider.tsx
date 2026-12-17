@@ -67,6 +67,38 @@ export function useWhiteLabelSectionHref(): (
 }
 
 /**
+ * Navigation from code (not a link click) by the same rule as a click (see
+ * `WhiteLabelLinkGuard`): this Space stays in the white-label tree, any other
+ * destination opens the full app in a new tab, a blocked create flow does
+ * nothing. Outside a white-label tree it is the router's push.
+ */
+export function useWhiteLabelNavigate(): (href: string) => void {
+  const ctx = useWhiteLabel();
+  const router = useRouter();
+  return React.useCallback(
+    (href: string) => {
+      if (!ctx) {
+        router.push(href);
+        return;
+      }
+      const decision = classifyLink(
+        href,
+        ctx,
+        window.location.origin,
+        routing.locales,
+      );
+      if (!decision || decision.kind === 'blocked') return;
+      if (decision.kind === 'internal') {
+        router.push(decision.href);
+      } else {
+        window.open(decision.href, '_blank', 'noopener,noreferrer');
+      }
+    },
+    [ctx, router],
+  );
+}
+
+/**
  * The shared components render main-app links. In a white-label tree this
  * wrapper maps a click on any link: this Space stays in the white-label tree
  * (`/embed`, or the host root), every other destination opens the full app in
