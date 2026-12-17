@@ -1,0 +1,74 @@
+'use client';
+
+import type { SpaceThemePaint } from '@hypha-platform/core/space/theme';
+import { cn } from '@hypha-platform/ui-utils';
+import * as React from 'react';
+import {
+  spaceThemeScopeStyle,
+  spaceThemeStyleValue,
+} from '../utils/space-theme-style';
+import { useSpaceAccentPortalStyles } from './space-accent-portal-context';
+import { useSpaceThemePreview } from './space-theme-preview';
+
+/**
+ * Paints a fixed theme across the space, including the settings panel.
+ * Hypha leaves this wrapper unmarked so the page stays as it is today.
+ * `initialPaint` is the server's answer, so the first paint does not flash
+ * the default page before the images are sampled.
+ */
+export function SpaceThemeFrame({
+  className,
+  children,
+  spaceSlug,
+  initialPaint = null,
+}: {
+  className?: string;
+  children: React.ReactNode;
+  spaceSlug?: string;
+  initialPaint?: SpaceThemePaint | null;
+}) {
+  const styles = useSpaceAccentPortalStyles();
+  const previewApi = useSpaceThemePreview();
+  const preview =
+    spaceSlug && previewApi?.preview?.slug === spaceSlug
+      ? previewApi.preview
+      : null;
+  const portalPaper = spaceThemeStyleValue(styles, '--space-theme-paper');
+  // The server paint covers the first render. After that, the hero's styles
+  // are the source of truth, including a return to Hypha (no paper).
+  const [clientReady, setClientReady] = React.useState(false);
+  React.useEffect(() => {
+    setClientReady(true);
+  }, []);
+
+  const paintStyle = preview
+    ? preview.paint
+      ? spaceThemeScopeStyle(preview.paint)
+      : null
+    : portalPaper
+    ? styles
+    : clientReady
+    ? null
+    : initialPaint
+    ? spaceThemeScopeStyle(initialPaint)
+    : null;
+
+  if (!paintStyle) {
+    return <div className={className}>{children}</div>;
+  }
+
+  const soft =
+    spaceThemeStyleValue(paintStyle, '--space-button-radius') === '8px';
+
+  return (
+    <div
+      className={cn(className)}
+      data-space-accent-scope=""
+      data-space-theme="fixed"
+      data-space-button={soft ? 'soft' : 'square'}
+      style={paintStyle}
+    >
+      {children}
+    </div>
+  );
+}

@@ -266,3 +266,44 @@
     var(--space-accent, var(--color-accent-9)) 12%
   );
 }
+
+/*
+ * Fixed theme (Energy or brand). Page ground and ink change. Buttons keep the
+ * bright accent. Figures and focus use the darker shade on the light page.
+ */
+[data-space-theme='fixed'] {
+  background-color: var(--space-theme-paper);
+  color: var(--space-theme-ink);
+}
+
+.dark [data-space-theme='fixed'],
+.dark-theme [data-space-theme='fixed'],
+[data-theme='dark'] [data-space-theme='fixed'] {
+  --space-accent: var(--space-theme-accent);
+  --space-spot: var(--space-theme-accent);
+  --space-accent-fg: var(--space-theme-accent);
+  --ring: var(--space-theme-accent);
+  background-color: var(--space-theme-ink);
+  color: var(--space-theme-paper);
+}
+
+[data-space-button='soft'] button:not(.rounded-full) {
+  border-radius: 8px;
+}
+
+[data-space-theme='fixed'] :is(a, button)[aria-current='page'] {
+  background-color: color-mix(
+    in srgb,
+    var(--space-theme-accent) 18%,
+    transparent
+  );
+  color: var(--space-theme-ink);
+}
+
+.dark [data-space-theme='fixed'] :is(a, button)[aria-current='page'],
+.dark-theme [data-space-theme='fixed'] :is(a, button)[aria-current='page'],
+[data-theme='dark']
+  [data-space-theme='fixed']
+  :is(a, button)[aria-current='page'] {
+  color: var(--space-theme-paper);
+}

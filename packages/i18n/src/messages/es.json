@@ -7042,5 +7042,28 @@
     "stepConfirmBody": "Confirmamos el cobro y enviamos HYPHA a tu cartera.",
     "railEur": "EUR · SEPA",
     "railUsd": "USD · ACH"
+  },
+  "SpaceTheme": {
+    "title": "Tema",
+    "lead": "Colores y forma de los botones de este espacio. Las páginas siguen igual.",
+    "hypha": "Hypha",
+    "hyphaDetail": "Botones cuadrados. El color sigue saliendo de tus imágenes.",
+    "energy": "Energy",
+    "energyDetail": "El aspecto de Hypha Energy.",
+    "brand": "Tu marca",
+    "brandDetail": "Añade un enlace, capturas o tus colores.",
+    "linkLabel": "Enlace",
+    "linkPlaceholder": "https://",
+    "noteLabel": "Colores o una nota breve de marca",
+    "notePlaceholder": "#1B7F4E, papel cálido, botones suaves",
+    "screenshots": "Capturas",
+    "propose": "Proponer un tema",
+    "proposing": "Mirando tu marca…",
+    "apply": "Aplicar",
+    "applying": "Aplicando…",
+    "reset": "Restablecer",
+    "previewing": "Vista previa en este espacio. Aplicar la guarda. Cerrar la descarta.",
+    "proposeError": "No se pudo crear un tema con eso.",
+    "saveError": "No se pudo guardar el tema."
   }
 }

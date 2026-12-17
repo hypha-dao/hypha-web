@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ENERGY_SPACE_THEME,
+  activeSpaceThemeChoice,
+  contrastRatio,
+  fitBrandTheme,
+  isPublicHttpsUrl,
+  resolveSpaceThemePaint,
+} from '../theme';
+
+describe('resolveSpaceThemePaint', () => {
+  it('paints Energy for an energy community with no saved theme', () => {
+    expect(resolveSpaceThemePaint(null, true)).toEqual({
+      accent: '#6ccb3f',
+      accentDeep: '#3d7821',
+      paper: '#f4f1e8',
+      ink: '#0b1410',
+      button: 'soft',
+    });
+  });
+
+  it('keeps image sampling when nothing is saved and energy is off', () => {
+    expect(resolveSpaceThemePaint(null, false)).toBeNull();
+    expect(
+      resolveSpaceThemePaint({ template: 'hypha', button: 'square' }, true),
+    ).toBeNull();
+  });
+
+  it('does not switch a saved Hypha energy community back to Energy', () => {
+    expect(
+      activeSpaceThemeChoice({ template: 'hypha', button: 'square' }, true),
+    ).toBe('hypha');
+  });
+
+  it('uses a saved brand theme instead of the energy default', () => {
+    const paint = resolveSpaceThemePaint(
+      {
+        template: 'brand',
+        accent: '#1144aa',
+        accentDeep: '#0a2a66',
+        paper: '#f7f7f4',
+        ink: '#111111',
+        button: 'square',
+      },
+      true,
+    );
+    expect(paint?.accent).toBe('#1144aa');
+    expect(paint?.button).toBe('square');
+  });
+});
+
+describe('fitBrandTheme', () => {
+  it('leaves the Energy green alone', () => {
+    const fitted = fitBrandTheme(ENERGY_SPACE_THEME);
+    expect(fitted.accent).toBe('#6ccb3f');
+    expect(fitted.accentDeep).toBe('#3d7821');
+    expect(fitted.note).toBeUndefined();
+    expect(contrastRatio(fitted.accent!, fitted.ink!)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(
+      contrastRatio(fitted.accentDeep!, fitted.paper!),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('adjusts a colour that fails on the page', () => {
+    const fitted = fitBrandTheme({
+      accent: '#ffff00',
+      accentDeep: '#ffff66',
+      paper: '#ffffff',
+      ink: '#ffffff',
+      button: 'soft',
+    });
+    expect(fitted.note).toBe('Adjusted so text stays readable.');
+    expect(fitted.button).toBe('soft');
+    expect(
+      contrastRatio(fitted.accentDeep!, fitted.paper!),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('stays square when the references do not show a corner', () => {
+    expect(fitBrandTheme({ accent: '#1144aa' }).button).toBe('square');
+  });
+});
+
+describe('isPublicHttpsUrl', () => {
+  it('allows a public https link', () => {
+    expect(isPublicHttpsUrl('https://hypha-energy-hub.lovable.app/')).toBe(
+      true,
+    );
+  });
+
+  it('refuses private and non-https targets', () => {
+    expect(isPublicHttpsUrl('http://example.com')).toBe(false);
+    expect(isPublicHttpsUrl('https://localhost/brand')).toBe(false);
+    expect(isPublicHttpsUrl('https://127.0.0.1/brand')).toBe(false);
+    expect(isPublicHttpsUrl('https://10.0.0.8/brand')).toBe(false);
+    expect(isPublicHttpsUrl('https://192.168.0.2/brand')).toBe(false);
+    expect(isPublicHttpsUrl('https://169.254.169.254/latest')).toBe(false);
+    expect(isPublicHttpsUrl('https://space.local/brand')).toBe(false);
+  });
+});

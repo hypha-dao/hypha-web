@@ -1,6 +1,6 @@
 # Space theme
 
-**Status:** Proposed  
+**Status:** Implementing  
 **Related:** [#675](https://github.com/hypha-dao/hypha-web/issues/675) (colour fields on space configuration — this replaces that approach)  
 **Reference:** [Hypha Energy Hub](https://hypha-energy-hub.lovable.app/) and the Rue Verte screenshots
 

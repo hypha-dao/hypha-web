@@ -7025,5 +7025,28 @@
     "stepConfirmBody": "Nous confirmons la réception, puis envoyons HYPHA sur votre portefeuille.",
     "railEur": "EUR · SEPA",
     "railUsd": "USD · ACH"
+  },
+  "SpaceTheme": {
+    "title": "Thème",
+    "lead": "Couleurs et forme des boutons de cet espace. Les pages restent les mêmes.",
+    "hypha": "Hypha",
+    "hyphaDetail": "Boutons carrés. La couleur vient toujours de vos images.",
+    "energy": "Energy",
+    "energyDetail": "L'apparence Hypha Energy.",
+    "brand": "Votre marque",
+    "brandDetail": "Ajoutez un lien, des captures ou vos couleurs.",
+    "linkLabel": "Lien",
+    "linkPlaceholder": "https://",
+    "noteLabel": "Couleurs ou une courte note de marque",
+    "notePlaceholder": "#1B7F4E, papier chaud, boutons doux",
+    "screenshots": "Captures",
+    "propose": "Proposer un thème",
+    "proposing": "Lecture de votre marque…",
+    "apply": "Appliquer",
+    "applying": "Application…",
+    "reset": "Réinitialiser",
+    "previewing": "Aperçu dans cet espace. Appliquer le conserve. Fermer l'abandonne.",
+    "proposeError": "Un thème n'a pas pu être créé à partir de cela.",
+    "saveError": "Le thème n'a pas pu être enregistré."
   }
 }
