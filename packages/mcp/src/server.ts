@@ -33,6 +33,7 @@ import { registerListSpaces } from './tools/list-spaces';
 import { registerListMembers } from './tools/list-members';
 import { registerListCompassSections } from './tools/list-compass-sections';
 import { registerGetCompassSection } from './tools/get-compass-section';
+import { registerGetCompassSectionDiscussion } from './tools/get-compass-section-discussion';
 import { registerCreateCompassSection } from './tools/create-compass-section';
 import { registerUpdateCompassSection } from './tools/update-compass-section';
 import { registerDeleteCompassSection } from './tools/delete-compass-section';
@@ -55,6 +56,7 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_get_quest_task: registerGetQuestTask,
     hypha_list_compass_sections: registerListCompassSections,
     hypha_get_compass_section: registerGetCompassSection,
+    hypha_get_compass_section_discussion: registerGetCompassSectionDiscussion,
     hypha_create_signal: registerCreateSignal,
     hypha_update_signal: registerUpdateSignal,
     hypha_vote_signal: registerVoteSignal,

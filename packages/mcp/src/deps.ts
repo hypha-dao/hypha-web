@@ -50,6 +50,8 @@ import type {
   ListCompassSectionsData,
   GetCompassSectionInput,
   CompassSectionDetail,
+  GetCompassSectionDiscussionInput,
+  CompassSectionDiscussion,
   CreateCompassSectionInput,
   CreatedCompassSection,
   UpdateCompassSectionInput,
@@ -200,6 +202,10 @@ export type McpFeatures = {
     input: GetCompassSectionInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: CompassSectionDetail } | Failure>;
+  getCompassSectionDiscussion(
+    input: GetCompassSectionDiscussionInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: CompassSectionDiscussion } | Failure>;
   createCompassSection(
     input: CreateCompassSectionInput,
     caller: UserCaller,
