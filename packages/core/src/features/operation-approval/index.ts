@@ -2,6 +2,10 @@ import 'server-only';
 
 import { SPACES_CREATE_SCOPE } from '../prepare-operation';
 import {
+  operationSummary,
+  type OperationSummary,
+} from '../../app-operations/summary';
+import {
   claimOperationForSigning,
   isSpaceSlugTaken,
   recordOperationUserOpHash,
@@ -152,6 +156,8 @@ export type ApprovalView = {
   type: 'space.create';
   status: OperationStatus;
   input: SpaceCreateStoredInput;
+  /** What the page shows for review: the operation and its fields, built here per type. */
+  summary: OperationSummary;
   /** Until when it can be approved (pending), else null. */
   expiresAt: string | null;
   /** Whether the app may still have it approved (its grant on the channel). */
@@ -194,6 +200,7 @@ function viewOf(
     type: op.type,
     status,
     input: op.input as unknown as SpaceCreateStoredInput,
+    summary: operationSummary(op.type, op.input),
     expiresAt: status === 'pending' ? op.expiresAt.toISOString() : null,
     appAllowed: allowed,
     signer,

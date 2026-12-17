@@ -6640,17 +6640,21 @@
       "writeShort": "Skriving"
     },
     "operation": {
-      "title": "Opprett en Space",
-      "asks": "{app} ber om å opprette denne Spacen for deg på {channel}.",
-      "sandbox": "Test-Space",
-      "onChain": "Logget inn som {person}. Når du godkjenner, opprettes Spacen på Base fra lommeboken din; Hypha betaler nettverksgebyret. Det kan ikke angres.",
+      "title": "Godkjenn en operasjon",
+      "asks": "{app} ber om dette på {channel}.",
       "approve": "Godkjenn og signer",
       "cancel": "Avbryt",
+      "close": "Lukk",
+      "closing": "Dette vinduet lukkes om et øyeblikk.",
+      "signedIn": "Logget inn som {person}. Dette kan ikke angres.",
+      "details": "Når du godkjenner, opprettes det på Base-nettverket, sendt fra din egen lommebok. Lommeboken din signerer; Hypha signerer aldri for deg. Hypha betaler nettverksgebyret.",
       "lostTrack": "Lommeboken din sendte den, men denne siden mistet oversikten. Ikke prøv igjen: appen viser Spacen når den er bekreftet.",
       "otherPerson": "Du er logget inn som {name}, men denne forespørselen gjelder en annen konto. Logg inn med kontoen som ba om det, og åpne lenken igjen.",
       "signInTitle": "Logg inn for å godkjenne",
       "signInIntro": "Logg inn med Hypha-kontoen din for å se hva appen ber om.",
       "field": {
+        "operation": "Operasjon",
+        "kind": "Type",
         "title": "Navn",
         "description": "Beskrivelse",
         "slug": "Lenkenavn",
@@ -6675,7 +6679,7 @@
         "waiting": "Sendt. Venter på bekreftelse fra nettverket...",
         "done": "Ferdig. Spacen din er opprettet; du kan gå tilbake til appen.",
         "cancelled": "Avbrutt. Ingenting ble opprettet.",
-        "unknown": "Vi kan ikke si om lommeboken din sendte dette. Sjekk aktiviteten i lommeboken før du prøver igjen.",
+        "unknown": "Lommeboken din stoppet før den bekreftet at dette ble sendt. Mest sannsynlig skjedde ingenting, men sjekk lommebokaktiviteten før du prøver igjen.",
         "failed": "Dette kunne ikke fullføres.",
         "unrecorded": "Lommeboken din sendte dette, men Hypha klarte ikke å registrere det, så det kan ikke bekreftes her. Sjekk aktiviteten i lommeboken, og ikke prøv igjen.",
         "elsewhere": "Dette er godkjent og venter på lommeboken din, kanskje i en annen fane. Fullfør det der; denne siden oppdateres av seg selv."
@@ -6689,6 +6693,13 @@
         "unavailable": "Dette kan ikke sjekkes akkurat nå. Prøv igjen om et øyeblikk.",
         "failed": "Noe gikk galt. Prøv igjen om et øyeblikk.",
         "slugTaken": "Et annet Space tok dette lenkenavnet etter at appen spurte. Avbryt, og opprett det på nytt i appen med et annet lenkenavn."
+      },
+      "operations": {
+        "spaceCreate": "Opprett en Space"
+      },
+      "kind": {
+        "sandbox": "Test-Space",
+        "space": "Space"
       }
     }
   },

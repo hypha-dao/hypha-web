@@ -6657,17 +6657,21 @@
       "writeShort": "Write"
     },
     "operation": {
-      "title": "Create a Space",
-      "asks": "{app} asks to create this Space for you on {channel}.",
-      "sandbox": "Test Space",
-      "onChain": "Signed in as {person}. Approving creates the Space on Base from your wallet; Hypha pays the network fee. It can't be undone.",
+      "title": "Approve an operation",
+      "asks": "{app} asks for this on {channel}.",
       "approve": "Approve and sign",
       "cancel": "Cancel",
+      "close": "Close",
+      "closing": "This window closes in a moment.",
+      "signedIn": "Signed in as {person}. This can't be undone.",
+      "details": "Approving creates it on the Base network, sent from your own wallet. Your wallet signs it; Hypha never signs for you. Hypha pays the network fee.",
       "lostTrack": "Your wallet sent it, but this page lost track of it. Don't try again: the app will show the Space once it is confirmed.",
       "otherPerson": "You're signed in as {name}, but this request is for another account. Sign in with the account that asked, then open the link again.",
       "signInTitle": "Sign in to approve",
       "signInIntro": "Sign in with your Hypha account to review what the app asks for.",
       "field": {
+        "operation": "Operation",
+        "kind": "Type",
         "title": "Name",
         "description": "Description",
         "slug": "Link name",
@@ -6692,7 +6696,7 @@
         "waiting": "Sent. Waiting for the network to confirm it...",
         "done": "Done. Your Space is created; you can go back to the app.",
         "cancelled": "Cancelled. Nothing was created.",
-        "unknown": "We can't tell whether your wallet sent this. Check your wallet activity before trying again.",
+        "unknown": "Your wallet stopped before confirming it sent this. Most likely nothing happened, but check your wallet activity before trying again.",
         "failed": "This could not be completed.",
         "unrecorded": "Your wallet sent this, but Hypha could not record it, so it can't be confirmed here. Check your wallet activity, and don't try again.",
         "elsewhere": "This was approved and is waiting for your wallet, maybe in another tab. Finish it there; this page updates by itself."
@@ -6706,6 +6710,13 @@
         "unavailable": "This can't be checked right now. Try again in a moment.",
         "failed": "Something went wrong. Try again in a moment.",
         "slugTaken": "Another Space took this link name after the app asked. Cancel, then create it again in the app with another link name."
+      },
+      "operations": {
+        "spaceCreate": "Create a Space"
+      },
+      "kind": {
+        "sandbox": "Test Space",
+        "space": "Space"
       }
     }
   },

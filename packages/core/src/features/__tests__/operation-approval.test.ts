@@ -144,6 +144,22 @@ beforeEach(() => {
 const where = { channelSlug: 'argonauts', operationId: OP_ID, sub: SUB };
 
 describe('opening an operation on the approval page', () => {
+  it("shows the server's summary: the operation and its fields, in order", async () => {
+    const loaded = await loadApproval(where, deps);
+    expect(loaded.ok && loaded.view.summary).toEqual({
+      operation: 'space.create',
+      fields: [
+        { name: 'kind', choice: 'kind.sandbox' },
+        { name: 'title', text: 'Tidepool' },
+        { name: 'description', text: 'A place' },
+        { name: 'slug', text: 'tidepool' },
+        { name: 'join', choice: 'join.invite' },
+        { name: 'access', choice: 'level.organisation' },
+        { name: 'discoverability', choice: 'level.space' },
+      ],
+    });
+  });
+
   it('refuses another signed-in person without showing the operation', async () => {
     deps.personIdOf.mockResolvedValue(8);
     expect(await loadApproval(where, deps)).toEqual({

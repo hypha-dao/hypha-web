@@ -6641,17 +6641,21 @@
       "writeShort": "Schrijven"
     },
     "operation": {
-      "title": "Een Space maken",
-      "asks": "{app} vraagt om deze Space voor je te maken op {channel}.",
-      "sandbox": "Test-Space",
-      "onChain": "Ingelogd als {person}. Na goedkeuring wordt de Space op Base gemaakt vanuit je wallet; Hypha betaalt de netwerkkosten. Dit kan niet ongedaan worden gemaakt.",
+      "title": "Een bewerking goedkeuren",
+      "asks": "{app} vraagt dit op {channel}.",
       "approve": "Goedkeuren en ondertekenen",
       "cancel": "Annuleren",
+      "close": "Sluiten",
+      "closing": "Dit venster sluit zo.",
+      "signedIn": "Ingelogd als {person}. Dit kan niet ongedaan worden gemaakt.",
+      "details": "Door goed te keuren wordt het aangemaakt op het Base-netwerk, verzonden vanuit je eigen wallet. Je wallet ondertekent het; Hypha ondertekent nooit voor jou. Hypha betaalt de netwerkkosten.",
       "lostTrack": "Je wallet heeft het verstuurd, maar deze pagina is het kwijtgeraakt. Probeer het niet opnieuw: de app toont de Space zodra die bevestigd is.",
       "otherPerson": "Je bent ingelogd als {name}, maar dit verzoek is voor een ander account. Log in met het account dat het vroeg en open de link opnieuw.",
       "signInTitle": "Log in om goed te keuren",
       "signInIntro": "Log in met je Hypha-account om te bekijken wat de app vraagt.",
       "field": {
+        "operation": "Bewerking",
+        "kind": "Soort",
         "title": "Naam",
         "description": "Beschrijving",
         "slug": "Linknaam",
@@ -6676,7 +6680,7 @@
         "waiting": "Verstuurd. Wachten op bevestiging van het netwerk...",
         "done": "Klaar. Je Space is gemaakt; je kunt terug naar de app.",
         "cancelled": "Geannuleerd. Er is niets gemaakt.",
-        "unknown": "We weten niet of je wallet dit heeft verstuurd. Controleer je wallet-activiteit voordat je het opnieuw probeert.",
+        "unknown": "Je wallet stopte voordat hij bevestigde dat dit verzonden is. Waarschijnlijk is er niets gebeurd, maar controleer je walletactiviteit voordat je het opnieuw probeert.",
         "failed": "Dit kon niet worden voltooid.",
         "unrecorded": "Je wallet heeft dit verzonden, maar Hypha kon het niet vastleggen, dus het kan hier niet worden bevestigd. Controleer je wallet-activiteit en probeer het niet opnieuw.",
         "elsewhere": "Dit is goedgekeurd en wacht op je wallet, misschien in een ander tabblad. Rond het daar af; deze pagina werkt zichzelf bij."
@@ -6690,6 +6694,13 @@
         "unavailable": "Dit kan nu niet worden gecontroleerd. Probeer het zo opnieuw.",
         "failed": "Er ging iets mis. Probeer het zo opnieuw.",
         "slugTaken": "Een andere Space heeft deze linknaam genomen nadat de app het vroeg. Annuleer en maak hem opnieuw aan in de app met een andere linknaam."
+      },
+      "operations": {
+        "spaceCreate": "Een Space aanmaken"
+      },
+      "kind": {
+        "sandbox": "Test-Space",
+        "space": "Space"
       }
     }
   },

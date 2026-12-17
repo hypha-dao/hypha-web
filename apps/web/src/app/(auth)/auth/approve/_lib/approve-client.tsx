@@ -3,16 +3,18 @@
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
 import { TriangleAlert } from 'lucide-react';
-import { Badge, Button } from '@hypha-platform/ui';
+import { Button } from '@hypha-platform/ui';
 import { useAuthentication } from '@hypha-platform/authentication';
 import type {
   ChainCall,
   OperationSigner,
+  OperationSummary,
   SignerHandle,
   SignerKind,
 } from '@hypha-platform/core/client';
 import { AuthCard, AuthFrame, AuthTitle } from '../../_lib/frame';
 import { ClientMark } from '../../_lib/client-identity';
+import { Info, InfoPoints } from '../../_lib/info';
 import { usePrivySmartWalletSigner } from './privy-signer';
 import { SwitchAccount } from './switch-account';
 
@@ -23,15 +25,7 @@ export type ApproveView = {
   appName: string;
   appOrigins: string[];
   status: string;
-  input: {
-    title: string;
-    description: string;
-    slug: string;
-    sandbox: boolean;
-    joinMethod: number;
-    access: number;
-    discoverability: number;
-  };
+  summary: OperationSummary;
   expiresAt: string | null;
   appAllowed: boolean;
   signer: SignerKind | null;
@@ -85,8 +79,15 @@ function useSigner(kind: SignerKind | null): OperationSigner | null {
   return kind === 'privy-smart-wallet' ? privy : null;
 }
 
-const JOIN_KEYS = ['open', 'token', 'invite', 'other'] as const;
-const LEVEL_KEYS = ['public', 'network', 'organisation', 'space'] as const;
+/** After cancel or success a popup closes itself, once the person has read the outcome. */
+const AUTO_CLOSE_MS = 3_000;
+
+/** Copy key of an operation type (`space.create` -> `operations.spaceCreate`). */
+function operationKey(type: string) {
+  return `operations.${type.replace(/\.(\w)/g, (_, c: string) =>
+    c.toUpperCase(),
+  )}`;
+}
 
 /** Statuses that never change again. */
 const FINAL_STATUSES = ['confirmed', 'rejected', 'failed', 'expired'];
@@ -385,18 +386,25 @@ export function ApproveClient({
     }
   };
 
-  const { input } = view;
-  const rows: [string, string][] = [
-    [t('field.title'), input.title],
-    [t('field.description'), input.description],
-    [t('field.slug'), input.slug],
-    [t('field.join'), t(`join.${JOIN_KEYS[input.joinMethod] ?? 'other'}`)],
-    [t('field.access'), t(`level.${LEVEL_KEYS[input.access] ?? 'space'}`)],
-    [
-      t('field.discoverability'),
-      t(`level.${LEVEL_KEYS[input.discoverability] ?? 'space'}`),
-    ],
-  ];
+  // Opened as a popup by the app: it can close itself (a browser refuses for a tab it did not
+  // open), and after a cancel or a success made on this page it does, after a moment.
+  const [popup, setPopup] = React.useState(false);
+  React.useEffect(() => setPopup(Boolean(window.opener)), []);
+  const closes =
+    popup &&
+    (phase === 'cancelled' || phase === 'done') &&
+    phase !== phaseOf(initial);
+  React.useEffect(() => {
+    if (!closes) return;
+    const timer = setTimeout(() => window.close(), AUTO_CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [closes]);
+
+  const { summary } = view;
+  const rows: [string, string][] = summary.fields.map((field) => [
+    t(`field.${field.name}`),
+    'text' in field ? field.text : t(field.choice),
+  ]);
 
   return (
     <AuthFrame>
@@ -410,8 +418,11 @@ export function ApproveClient({
             </p>
           </div>
         </div>
-        {input.sandbox ? <Badge variant="outline">{t('sandbox')}</Badge> : null}
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-2">
+          <dt className="text-neutral-11">{t('field.operation')}</dt>
+          <dd className="text-4 font-medium text-foreground">
+            {t(operationKey(summary.operation))}
+          </dd>
           {rows.map(([label, value]) => (
             <React.Fragment key={label}>
               <dt className="text-neutral-11">{label}</dt>
@@ -419,9 +430,17 @@ export function ApproveClient({
             </React.Fragment>
           ))}
         </dl>
-        <p className="text-2 text-neutral-11">
-          {t('onChain', { person: personName })}
-        </p>
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-2 text-neutral-11">
+            {t('signedIn', { person: personName })}
+          </p>
+          <Info
+            className="-mr-1.5"
+            subject={t(operationKey(summary.operation))}
+          >
+            <InfoPoints texts={[t('details')]} />
+          </Info>
+        </div>
         {notice ? <Notice text={notice} /> : null}
         {otherWallet ? (
           <SwitchAccount
@@ -435,6 +454,8 @@ export function ApproveClient({
           ready={!isLoading && (!isAuthenticated || Boolean(signer))}
           onApprove={approve}
           onCancel={cancel}
+          closing={closes}
+          canClose={popup}
         />
       </AuthCard>
     </AuthFrame>
@@ -506,18 +527,36 @@ function Footer({
   ready,
   onApprove,
   onCancel,
+  closing,
+  canClose,
 }: {
   phase: Phase;
   view: ApproveView;
   ready: boolean;
   onApprove: () => void;
   onCancel: () => void;
+  closing: boolean;
+  canClose: boolean;
 }) {
   const t = useTranslations('AuthServer.operation');
   const line = (text: string) => (
     <p role="status" className="text-3 text-foreground">
       {text}
     </p>
+  );
+  /** A final state: the outcome, and a way out of the window. */
+  const final = (outcome: React.ReactNode) => (
+    <div className="flex flex-col gap-3">
+      {outcome}
+      {closing ? (
+        <p className="text-1 text-neutral-11">{t('closing')}</p>
+      ) : null}
+      {canClose ? (
+        <Button variant="outline" onClick={() => window.close()}>
+          {t('close')}
+        </Button>
+      ) : null}
+    </div>
   );
   switch (phase) {
     case 'review':
@@ -543,16 +582,16 @@ function Footer({
     case 'elsewhere':
       return line(t('state.elsewhere'));
     case 'done':
-      return line(t('state.done'));
+      return final(line(t('state.done')));
     case 'cancelled':
-      return line(t('state.cancelled'));
+      return final(line(t('state.cancelled')));
     case 'unknown':
-      return <Notice text={t('state.unknown')} />;
+      return final(<Notice text={t('state.unknown')} />);
     case 'unrecorded':
-      return <Notice text={t('state.unrecorded')} />;
+      return final(<Notice text={t('state.unrecorded')} />);
     case 'failed':
-      return <Notice text={view.error?.message ?? t('state.failed')} />;
+      return final(<Notice text={view.error?.message ?? t('state.failed')} />);
     default:
-      return <Notice text={t('refused.notPending')} />;
+      return final(<Notice text={t('refused.notPending')} />);
   }
 }

@@ -6652,17 +6652,21 @@
       "writeShort": "Escritura"
     },
     "operation": {
-      "title": "Crear un Space",
-      "asks": "{app} pide crear este Space para ti en {channel}.",
-      "sandbox": "Space de prueba",
-      "onChain": "Sesión iniciada como {person}. Al aprobar, el Space se crea en Base desde tu billetera; Hypha paga la comisión de red. No se puede deshacer.",
+      "title": "Aprobar una operación",
+      "asks": "{app} lo pide en {channel}.",
       "approve": "Aprobar y firmar",
       "cancel": "Cancelar",
+      "close": "Cerrar",
+      "closing": "Esta ventana se cerrará en un momento.",
+      "signedIn": "Sesión iniciada como {person}. No se puede deshacer.",
+      "details": "Al aprobar, se crea en la red Base, enviado desde tu propia wallet. Tu wallet lo firma; Hypha nunca firma por ti. Hypha paga la tarifa de red.",
       "lostTrack": "Tu billetera lo envió, pero esta página perdió el seguimiento. No lo intentes de nuevo: la app mostrará el Space cuando se confirme.",
       "otherPerson": "Has iniciado sesión como {name}, pero esta solicitud es para otra cuenta. Inicia sesión con la cuenta que la pidió y vuelve a abrir el enlace.",
       "signInTitle": "Inicia sesión para aprobar",
       "signInIntro": "Inicia sesión con tu cuenta de Hypha para revisar lo que pide la app.",
       "field": {
+        "operation": "Operación",
+        "kind": "Tipo",
         "title": "Nombre",
         "description": "Descripción",
         "slug": "Nombre del enlace",
@@ -6687,7 +6691,7 @@
         "waiting": "Enviado. Esperando la confirmación de la red...",
         "done": "Listo. Tu Space está creado; puedes volver a la app.",
         "cancelled": "Cancelado. No se creó nada.",
-        "unknown": "No sabemos si tu billetera lo envió. Revisa la actividad de tu billetera antes de intentarlo de nuevo.",
+        "unknown": "Tu wallet se detuvo antes de confirmar que lo envió. Lo más probable es que no haya pasado nada, pero revisa la actividad de tu wallet antes de volver a intentarlo.",
         "failed": "No se pudo completar.",
         "unrecorded": "Tu billetera lo envió, pero Hypha no pudo registrarlo, así que no se puede confirmar aquí. Revisa la actividad de tu billetera y no lo intentes de nuevo.",
         "elsewhere": "Esto se aprobó y está esperando a tu billetera, quizás en otra pestaña. Termínalo allí; esta página se actualiza sola."
@@ -6701,6 +6705,13 @@
         "unavailable": "No se puede comprobar ahora. Inténtalo de nuevo en un momento.",
         "failed": "Algo salió mal. Inténtalo de nuevo en un momento.",
         "slugTaken": "Otro Space tomó este nombre de enlace después de que la app lo pidiera. Cancela y vuelve a crearlo en la app con otro nombre de enlace."
+      },
+      "operations": {
+        "spaceCreate": "Crear un Space"
+      },
+      "kind": {
+        "sandbox": "Space de prueba",
+        "space": "Space"
       }
     }
   },
