@@ -299,7 +299,7 @@ describe('approve', () => {
     await approve();
     const [, at] = store.claimOperationForSigning.mock.calls[0]!;
     expect(at.now).toEqual(later);
-    expect(at.signingUntil.getTime()).toBeGreaterThan(later.getTime());
+    expect(at.signingUntil).toEqual(new Date(later.getTime() + 10 * 60_000));
   });
 
   it('refuses without a wallet, and when the wallet lookup is down', async () => {
@@ -308,6 +308,22 @@ describe('approve', () => {
     deps.wallet.mockResolvedValueOnce({ ok: false });
     expect(await approve()).toEqual({ ok: false, code: 'unavailable' });
     expect(store.claimOperationForSigning).not.toHaveBeenCalled();
+  });
+});
+
+describe('the view', () => {
+  it('reads as expired when it expired during the lookups', async () => {
+    store.selectOperationById.mockResolvedValue(
+      op({ expiresAt: new Date(NOW.getTime() + 1_000) }),
+    );
+    deps.wallet.mockImplementationOnce(async () => {
+      deps.now.mockReturnValue(new Date(NOW.getTime() + 2_000));
+      return { ok: true, wallet: null };
+    });
+    expect(await loadApproval(where, deps)).toMatchObject({
+      ok: true,
+      view: { status: 'expired' },
+    });
   });
 });
 
@@ -475,6 +491,18 @@ describe('confirm', () => {
       OP_ID,
       expect.objectContaining({ code: 'chain_failed' }),
     );
+  });
+
+  it('a refusal that cannot be recorded leaves it submitted, and the read still answers', async () => {
+    verify.mockResolvedValue({
+      kind: 'refused',
+      reason: 'not_creator',
+      txHash: TX,
+      web3SpaceId: 42,
+    });
+    store.failOperation.mockRejectedValueOnce(new Error('connection reset'));
+    const row = submitted();
+    expect(await confirmOperation(row, at, deps)).toBe(row);
   });
 
   it('a failed write leaves it submitted, and the next confirm writes it', async () => {

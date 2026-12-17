@@ -108,12 +108,21 @@ export async function confirmOperation(
       operationId: op.id,
       reason: check.reason,
     });
-    await failOperation(request, op.id, {
-      code: failureCodeOf(check.reason),
-      txHash: check.txHash,
-      web3SpaceId: check.web3SpaceId,
-      now,
-    });
+    try {
+      await failOperation(request, op.id, {
+        code: failureCodeOf(check.reason),
+        txHash: check.txHash,
+        web3SpaceId: check.web3SpaceId,
+        now,
+      });
+    } catch (error) {
+      // Not recorded: stays submitted, and the next confirm checks it again.
+      console.error('[app-operations] confirm: failure not recorded', {
+        operationId: op.id,
+        name: (error as Error)?.name,
+      });
+      return op;
+    }
     return reread();
   }
 

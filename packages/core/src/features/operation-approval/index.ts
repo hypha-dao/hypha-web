@@ -247,7 +247,13 @@ export async function loadApproval(
   }
   return {
     ok: true,
-    view: viewOf(opened, { now, allowed, signer, walletUnavailable }),
+    view: viewOf(opened, {
+      // The lookups above take time: it may have expired meanwhile.
+      now: deps.now?.() ?? new Date(),
+      allowed,
+      signer,
+      walletUnavailable,
+    }),
   };
 }
 

@@ -88,6 +88,9 @@ function useSigner(kind: SignerKind | null): OperationSigner | null {
 const JOIN_KEYS = ['open', 'token', 'invite', 'other'] as const;
 const LEVEL_KEYS = ['public', 'network', 'organisation', 'space'] as const;
 
+/** Statuses that never change again. */
+const FINAL_STATUSES = ['confirmed', 'rejected', 'failed', 'expired'];
+
 /** How often a waiting page reads the operation again: often at first, then less. */
 const POLL_FAST_MS = 4_000;
 const POLL_SLOW_MS = 15_000;
@@ -140,8 +143,16 @@ export function ApproveClient({
   const [otherWallet, setOtherWallet] = React.useState(false);
   const signer = useSigner(view.signer);
   const busy = React.useRef(false);
-  /** Polling saw the end: a slower, older answer must not replace it. */
+  /** The end was seen: a slower, older answer must not replace it. */
   const ended = React.useRef(false);
+  const told = React.useRef<string | null>(null);
+  /** Tells the app a status once, and nothing after the end. */
+  const tell = React.useCallback((of: ApproveView, status: string) => {
+    if (ended.current || told.current === status) return;
+    told.current = status;
+    if (FINAL_STATUSES.includes(status)) ended.current = true;
+    tellApp(of, status);
+  }, []);
 
   const step = React.useCallback(
     async (body: Record<string, unknown>) => {
@@ -170,17 +181,15 @@ export function ApproveClient({
 
   // A page opened again on a finished operation tells the app once.
   React.useEffect(() => {
-    if (
-      ['confirmed', 'rejected', 'failed', 'expired', 'unknown'].includes(
-        initial.status,
-      )
-    )
-      tellApp(initial, initial.status);
-  }, [initial]);
+    if ([...FINAL_STATUSES, 'unknown'].includes(initial.status))
+      tell(initial, initial.status);
+  }, [initial, tell]);
 
   // While it waits, the page reads the operation again: the chain may be ahead of the server, or the
-  // person may be signing in another tab.
-  const watching = phase === 'waiting' || phase === 'elsewhere';
+  // person may be signing in another tab. `unknown` is not an end: a late hash still moves it on.
+  const watching = ['waiting', 'elsewhere', 'unknown', 'unrecorded'].includes(
+    phase,
+  );
   React.useEffect(() => {
     if (!watching) return;
     let stopped = false;
@@ -191,17 +200,18 @@ export function ApproveClient({
       if (stopped) return;
       const next = r?.ok ? (r.body.view as ApproveView | undefined) : undefined;
       if (next?.status === 'submitted') setPhase('waiting');
-      else if (next && next.status !== 'signing') {
-        // `unknown` is not an end: a late hash still moves it on.
-        ended.current = next.status !== 'unknown';
+      else if (next?.status === 'unknown') {
+        setPhase((now) => (now === 'unrecorded' ? now : 'unknown'));
+        tell(next, next.status);
+      } else if (next && next.status !== 'signing') {
         setNotice(null);
         setView(next);
         setPhase(phaseOf(next));
-        tellApp(next, next.status);
+        tell(next, next.status);
         return;
       }
       if (Date.now() - startedAt > POLL_LIMIT_MS) {
-        setNotice(t('lostTrack'));
+        if (next?.status !== 'unknown') setNotice(t('lostTrack'));
         return;
       }
       schedule(count + 1);
@@ -217,7 +227,7 @@ export function ApproveClient({
       stopped = true;
       clearTimeout(timer);
     };
-  }, [watching, step, t]);
+  }, [watching, step, t, tell]);
 
   /** Saves the hash, retrying a lost request: it must reach the server before anything waits. */
   const saveHash = React.useCallback(
@@ -255,6 +265,16 @@ export function ApproveClient({
   }, [initial, saveHash]);
 
   /**
+   * Nothing will sign it any more. The app hears `unknown` only once the server reads it so: if
+   * this report fails, the page keeps reading and passes on what the server says.
+   */
+  const closeUnsent = async () => {
+    const r = await step({ step: 'wallet_error' }).catch(() => null);
+    setPhase('unknown');
+    if (r?.ok) tell(view, 'unknown');
+  };
+
+  /**
    * The answer to `approve` was lost, so the wallet was never asked. If the server did claim it,
    * nothing can sign it any more: it is closed, and reads `unknown`. Else it can be tried again.
    */
@@ -262,9 +282,7 @@ export function ApproveClient({
     const r = await step({ step: 'status' }).catch(() => null);
     const now = r?.ok ? (r.body.view as ApproveView | undefined) : undefined;
     if (now?.status === 'signing') {
-      await step({ step: 'wallet_error' }).catch(() => undefined);
-      setPhase('unknown');
-      tellApp(view, 'unknown');
+      await closeUnsent();
       return;
     }
     setNotice(t('refused.failed'));
@@ -313,22 +331,19 @@ export function ApproveClient({
       } catch (error) {
         // Kept in the person's own console: what the wallet said, for support.
         console.error('[approve] the wallet did not send', error);
-        await step({ step: 'wallet_error' }).catch(() => undefined);
-        setPhase('unknown');
-        tellApp(view, 'unknown');
+        await closeUnsent();
         return;
       }
       keptHash.set(view.operationId, handle.hash);
       setPhase('waiting');
       if (!(await saveHash(handle.hash))) {
         if (ended.current) return;
-        // Sent, but its hash never reached Hypha: nothing can confirm it from here, and the
-        // operation reads `unknown` for the app too.
+        // Sent, but its hash never reached Hypha: nothing can confirm it until it does.
         setPhase('unrecorded');
-        tellApp(view, 'unknown');
         return;
       }
-      tellApp(view, 'submitted');
+      if (ended.current) return;
+      tell(view, 'submitted');
       const { txHash } = await signer.wait(handle);
       const done = await step({ step: 'transaction', txHash });
       if (ended.current) return;
@@ -338,10 +353,12 @@ export function ApproveClient({
         setNotice(t('lostTrack'));
         return;
       }
+      // Not settled yet: polling goes on, or already said that it stopped.
+      if (next.status === 'submitted') return;
       setNotice(null);
       setView(next);
       setPhase(phaseOf(next));
-      tellApp(next, next.status);
+      tell(next, next.status);
     } catch {
       if (ended.current) return;
       // Sent, but the page lost track of it: the server finishes it from the chain when the app
@@ -359,7 +376,7 @@ export function ApproveClient({
       const r = await step({ step: 'cancel' });
       if (r.ok) {
         setPhase('cancelled');
-        tellApp(view, 'rejected');
+        tell(view, 'rejected');
       } else setNotice(t(refusalKey(String(r.body.code ?? ''))));
     } catch {
       setNotice(t('refused.failed'));

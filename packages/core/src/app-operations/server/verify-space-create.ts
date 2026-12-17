@@ -34,16 +34,14 @@ export const USER_OPERATION_EVENT = parseAbiItem(
   'event UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster, uint256 nonce, bool success, uint256 actualGasCost, uint256 actualGasUsed)',
 );
 
-/** Base produces a block every two seconds. */
-const BLOCK_SECONDS = 2;
-/** Blocks searched before the estimated first block (clock and estimate drift). */
-const LOOKBACK_BLOCKS = 60n;
-/** Blocks searched per call (an hour of them): the next call goes on from there. */
-const SEARCH_BLOCKS = 1_800n;
-/** The newest blocks are searched again next time: a node may be a little behind its head. */
-const RESCAN_BLOCKS = 60n;
+/** Blocks searched per call (half an hour of them on Base): the next call goes on from there. */
+const SEARCH_BLOCKS = 10_000n;
+/** The newest blocks (a minute) are searched again next time: a node may be behind its head. */
+const RESCAN_BLOCKS = 300n;
 /** Blocks per log query, under common RPC range limits. */
-const LOG_CHUNK = 500n;
+const LOG_CHUNK = 2_000n;
+/** How close the first block is looked up by its time. */
+const START_PRECISION_BLOCKS = 300n;
 /** Server and chain clocks differ a little: a block this much before the approval still counts. */
 const CLOCK_SKEW_MS = 30_000;
 
@@ -147,6 +145,38 @@ function userOperationEventIn(
 }
 
 /**
+ * A block from just before `time`, found by block timestamps: the chain's block time has changed
+ * before, so it is never assumed. A few reads for a recent time, about twenty for a day ago.
+ */
+async function blockBefore(
+  client: ChainClient,
+  latest: bigint,
+  time: Date,
+): Promise<bigint> {
+  const seconds = BigInt(Math.floor(time.getTime() / 1000));
+  const isBefore = async (blockNumber: bigint) =>
+    (await read(() => client.getBlock({ blockNumber }))).timestamp <= seconds;
+  if (await isBefore(latest)) return latest;
+  let after = latest;
+  let before = latest;
+  for (let back = START_PRECISION_BLOCKS; ; back *= 4n) {
+    before = latest - back;
+    if (before <= 0n) {
+      before = 0n;
+      break;
+    }
+    if (await isBefore(before)) break;
+    after = before;
+  }
+  while (after - before > START_PRECISION_BLOCKS) {
+    const middle = (after + before) / 2n;
+    if (await isBefore(middle)) before = middle;
+    else after = middle;
+  }
+  return before;
+}
+
+/**
  * The transaction that included the user operation, found by the EntryPoint's log, which is
  * indexed by the hash. Each call searches a bounded range, from just before the approval (nothing
  * can be included earlier) or from where the last call stopped, and says where the next one
@@ -161,16 +191,14 @@ export async function findUserOperationTransaction(
   }: { approvedAt: Date; searchBlock?: number | null },
 ): Promise<{ txHash: `0x${string}` } | { nextBlock: number }> {
   const latest = await read(() => client.getBlockNumber());
-  let from: bigint;
-  if (searchBlock !== null && searchBlock !== undefined) {
-    from = BigInt(searchBlock);
-  } else {
-    const head = await read(() => client.getBlock({ blockNumber: latest }));
-    const behindSeconds = Number(head.timestamp) - approvedAt.getTime() / 1000;
-    const behind = Math.max(0, Math.ceil(behindSeconds / BLOCK_SECONDS));
-    from = latest - BigInt(behind) - LOOKBACK_BLOCKS;
-    if (from < 0n) from = 0n;
-  }
+  const from =
+    searchBlock !== null && searchBlock !== undefined
+      ? BigInt(searchBlock)
+      : await blockBefore(
+          client,
+          latest,
+          new Date(approvedAt.getTime() - CLOCK_SKEW_MS),
+        );
   const last = from + SEARCH_BLOCKS - 1n;
   const until = last < latest ? last : latest;
   for (let start = from; start <= until; start += LOG_CHUNK) {
