@@ -20,18 +20,19 @@ describe('OVERVIEW_SECTION_TITLE', () => {
     expect(OVERVIEW_SECTION_TITLE).toMatch(/\btruncate\b/);
   });
 
-  it('matches Agreements / Proposals page title size and weight', () => {
+  it('matches the Agreements proposal-card title size and weight', () => {
     expect(OVERVIEW_SECTION_TITLE).toBe(
-      'craft-page-title min-w-0 flex-1 truncate text-6 font-medium lg:!text-6',
+      'craft-page-title min-w-0 flex-1 truncate text-3 font-medium lg:!text-3',
     );
     expect(OVERVIEW_SECTION_TITLE).toMatch(/\bcraft-page-title\b/);
-    expect(OVERVIEW_SECTION_TITLE).toMatch(/\btext-6\b/);
+    expect(OVERVIEW_SECTION_TITLE).toMatch(/\btext-3\b/);
     expect(OVERVIEW_SECTION_TITLE).toMatch(/\bfont-medium\b/);
+    expect(OVERVIEW_SECTION_TITLE).not.toMatch(/\btext-6\b/);
     expect(OVERVIEW_SECTION_TITLE).not.toMatch(/\btext-base\b/);
     expect(OVERVIEW_SECTION_TITLE).not.toMatch(/\bfont-semibold\b/);
-    // `text-6` is 24px; Hypha `--spacing-5` is also 24px, so `size-5` matches.
+    // `text-3` is 16px; Hypha `--spacing-4` is also 16px, so `size-4` matches.
     expect(OVERVIEW_SECTION_HEADING_ICON).toBe(
-      'size-5 shrink-0 text-neutral-11',
+      'size-4 shrink-0 text-neutral-11',
     );
   });
 });
