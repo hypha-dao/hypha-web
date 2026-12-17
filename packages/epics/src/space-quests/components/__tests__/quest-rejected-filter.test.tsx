@@ -155,6 +155,8 @@ vi.mock('@hypha-platform/authentication', () => ({
 vi.mock('@hypha-platform/core/client', () => ({
   DirectionType: { ASC: 'asc', DESC: 'desc' },
   POLL: { BACKGROUND: 0 },
+  spaceQuestDetailHref: (lang: string, space: string, slug: string) =>
+    `/${lang}/dho/${space}/quests/quest/${slug}`,
   DEFAULT_SIGNAL_WORKFLOW: { statuses: [], boards: [] },
   formatQuestCalendarDate: () => '',
   isRejectedProposedQuest: (quest: {

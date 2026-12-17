@@ -241,7 +241,7 @@ describe('hypha_post_quest_update', () => {
     expect(r.structuredContent).toEqual({
       spaceSlug: 'alpha',
       questSlug: 'clean-water',
-      url: 'https://app.example/en/dho/alpha/quests/clean-water',
+      url: 'https://app.example/en/dho/alpha/quests/quest/clean-water',
       milestone: 2,
     });
     expect(JSON.stringify(r)).not.toContain('Secret');

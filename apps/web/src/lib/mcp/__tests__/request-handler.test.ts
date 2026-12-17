@@ -116,9 +116,9 @@ function setup(
     signalUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/coherence?signal=${slug}`,
     questUrl: (space, slug) =>
-      `https://app.example/en/dho/${space}/quests/${slug}`,
+      `https://app.example/en/dho/${space}/quests/quest/${slug}`,
     questTaskUrl: (space, quest, task) =>
-      `https://app.example/en/dho/${space}/quests/${quest}/tasks/${task}`,
+      `https://app.example/en/dho/${space}/quests/quest/${quest}/tasks/${task}`,
     questDraftUrl: (space, id) =>
       `https://app.example/en/dho/${space}/quests/new?draft=${id}`,
     personUrl: (slug) => `https://app.example/en/profile/${slug}`,

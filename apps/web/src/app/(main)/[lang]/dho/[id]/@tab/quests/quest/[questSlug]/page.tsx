@@ -1,3 +1,4 @@
+import { spaceQuestDetailHref } from '@hypha-platform/core/client';
 import {
   SpaceQuestDetail,
   SpaceTabAccessWrapper,
@@ -15,7 +16,7 @@ export default async function QuestOverviewPage(props: PageProps) {
   const { lang, id, questSlug } = await props.params;
   const searchParams = await props.searchParams;
   if (questDetailSearchTargetsParticipantTab(searchParams)) {
-    redirect(`/${lang}/dho/${id}/quests/${encodeURIComponent(questSlug)}`);
+    redirect(spaceQuestDetailHref(lang, id, decodeURIComponent(questSlug)));
   }
 
   return (

@@ -449,10 +449,10 @@ describe('saved quest helper entry', () => {
     render(<SpaceQuestDetail spaceSlug="sandbox" questSlug="onboarding" />);
 
     expect(screen.getByTestId('quest-previous').getAttribute('href')).toBe(
-      '/en/dho/sandbox/quests/newer',
+      '/en/dho/sandbox/quests/quest/newer',
     );
     expect(screen.getByTestId('quest-next').getAttribute('href')).toBe(
-      '/en/dho/sandbox/quests/older',
+      '/en/dho/sandbox/quests/quest/older',
     );
     expect(screen.queryByTestId('open-quest-helper-button')).toBeNull();
     expect(screen.queryByRole('button', { name: /^edit$/i })).toBeNull();
@@ -502,7 +502,7 @@ describe('saved quest helper entry', () => {
       />,
     );
     expect(screen.getByTestId('quest-next').getAttribute('href')).toBe(
-      '/en/dho/sandbox/quests/older/updates',
+      '/en/dho/sandbox/quests/quest/older/updates',
     );
   });
 

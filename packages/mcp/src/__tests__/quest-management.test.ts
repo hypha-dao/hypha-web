@@ -83,7 +83,7 @@ describe('hypha_update_quest', () => {
     expect(r.structuredContent).toEqual({
       spaceSlug: 'alpha',
       questSlug: 'clean-water',
-      url: 'https://app.example/en/dho/alpha/quests/clean-water',
+      url: 'https://app.example/en/dho/alpha/quests/quest/clean-water',
       status: 'active',
       updatedAt: '2026-12-11T12:00:00.000Z',
       changed: ['title'],

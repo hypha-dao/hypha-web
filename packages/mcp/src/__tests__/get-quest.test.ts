@@ -135,7 +135,7 @@ describe('hypha_get_quest', () => {
       updates: { offset: 0, limit: 10 },
     });
     const s = r.structuredContent!;
-    expect(s.url).toBe('https://app.example/en/dho/alpha/quests/garden');
+    expect(s.url).toBe('https://app.example/en/dho/alpha/quests/quest/garden');
     expect(s.userText.goal).toBe(LONG);
     expect(s.updates).toMatchObject({
       total: 12,

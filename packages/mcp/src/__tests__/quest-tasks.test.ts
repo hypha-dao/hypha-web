@@ -150,7 +150,7 @@ describe('hypha_list_quest_tasks', () => {
       items: [
         {
           slug: 'write-brief',
-          url: 'https://app.example/en/dho/alpha/quests/clean-water/tasks/write-brief',
+          url: 'https://app.example/en/dho/alpha/quests/quest/clean-water/tasks/write-brief',
           status: 'todo',
           milestoneOrder: 2,
         },
@@ -202,7 +202,7 @@ describe('hypha_create_quest_task', () => {
     );
     expect(r.structuredContent).toMatchObject({
       slug: 'write-brief',
-      url: 'https://app.example/en/dho/alpha/quests/clean-water/tasks/write-brief',
+      url: 'https://app.example/en/dho/alpha/quests/quest/clean-water/tasks/write-brief',
     });
     const line = buildToolLogLine(logs[0]!);
     expect(line).toMatchObject({

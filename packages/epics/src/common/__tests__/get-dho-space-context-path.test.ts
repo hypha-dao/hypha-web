@@ -168,7 +168,7 @@ describe('getDhoSpaceContextPath', () => {
   it('stays on quests when the next space shows quests', () => {
     expect(
       getDhoSpaceContextPath({
-        pathname: '/en/dho/current-space/quests/some-quest',
+        pathname: '/en/dho/current-space/quests/quest/some-quest',
         lang: 'en',
         spaceSlug: 'next-space',
         space: {
