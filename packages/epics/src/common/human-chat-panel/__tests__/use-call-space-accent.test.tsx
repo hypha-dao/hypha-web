@@ -42,8 +42,10 @@ vi.mock('../../../spaces/utils/space-accent-scope-style', () => ({
 }));
 
 const reading = (hex: string | null) => ({ hex, profile: null });
-const PURPLE = 'https://img.test/rio.png';
-const RED = 'https://img.test/vasiliki.png';
+// Hosts the sampler can read: an unreadable one never counts as a failed load.
+const PURPLE = 'https://utfs.io/f/rio.png';
+const RED = 'https://utfs.io/f/vasiliki.png';
+const LOGO = 'https://utfs.io/f/logo.png';
 
 function renderAccent(slug: string | null) {
   return renderHook(({ slug }) => useCallSpaceAccent(slug), {
@@ -67,7 +69,10 @@ beforeEach(() => {
   logo.mockReset();
   logo.mockResolvedValue(null);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('useCallSpaceAccent', () => {
   it('no slug: the surrounding accent, nothing sampled', async () => {
@@ -154,6 +159,65 @@ describe('useCallSpaceAccent', () => {
     const second = renderAccent('rio');
     await flush();
     expect(accentOf(second.result.current)).toBe('purple');
+  });
+
+  describe('the banner fails to load but the logo is read', () => {
+    const advance = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      spaces.rio = { leadImage: PURPLE, logoUrl: LOGO };
+      logo.mockResolvedValue('logo-red');
+      banner.mockResolvedValue(reading(null));
+    });
+
+    it('shows the logo color, then the right one once the banner loads', async () => {
+      const { result } = renderAccent('rio');
+      await advance(0);
+      expect(accentOf(result.current)).toBe('logo-red');
+      banner.mockResolvedValue(reading('purple'));
+      await advance(5_000);
+      expect(accentOf(result.current)).toBe('purple');
+      await advance(120_000);
+      expect(banner).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not cache the logo color for the next mount', async () => {
+      const first = renderAccent('rio');
+      await advance(0);
+      first.unmount();
+      banner.mockResolvedValue(reading('purple'));
+      const second = renderAccent('rio');
+      await advance(0);
+      expect(accentOf(second.result.current)).toBe('purple');
+    });
+
+    it('stops after two retries, and on unmount', async () => {
+      const first = renderAccent('rio');
+      await advance(120_000);
+      expect(banner).toHaveBeenCalledTimes(3);
+      first.unmount();
+
+      banner.mockClear();
+      const second = renderAccent('rio');
+      await advance(0);
+      second.unmount();
+      await advance(120_000);
+      expect(banner).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('an image that can never be read is not retried, and the result is cached', async () => {
+    spaces.rio = { leadImage: PURPLE, logoUrl: 'https://utfs.io/f/logo.svg' };
+    const first = renderAccent('rio');
+    await flush();
+    first.unmount();
+    renderAccent('rio');
+    await flush();
+    expect(banner).toHaveBeenCalledTimes(1);
   });
 
   it('sampling throws: the surrounding accent', async () => {

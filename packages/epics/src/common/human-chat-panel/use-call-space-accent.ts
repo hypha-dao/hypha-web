@@ -12,7 +12,10 @@ import { isSafeImageUrl } from '../../spaces/utils/safe-image-url';
 import type { SpaceAccentPortalStyles } from '../../spaces/utils/space-accent-portal-styles';
 import { sampleSpaceAccentStyle } from './space-call-background';
 
-/** Sampled styles by slug and both image URLs. A failed sample is not stored. */
+/** The dock stays mounted between calls, so nothing else would sample again after a failed load. */
+const RETRY_DELAYS_MS = [5_000, 30_000];
+
+/** Sampled styles by slug and both image URLs. Only complete samples are stored. */
 const sampledStyles = new Map<string, SpaceAccentPortalStyles>();
 
 export function resetCallSpaceAccentCacheForTests() {
@@ -55,15 +58,24 @@ export function useCallSpaceAccent(
       return;
     }
     let cancelled = false;
-    void sampleSpaceAccentStyle({ leadImage, logoUrl })
-      .then((style) => {
-        if (!style) return;
-        sampledStyles.set(key, style);
-        if (!cancelled) setLatest({ slug, style });
-      })
-      .catch(() => undefined);
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const sample = (attempt: number) => {
+      void sampleSpaceAccentStyle({ leadImage, logoUrl })
+        .then(({ style, complete }) => {
+          if (style && complete) sampledStyles.set(key, style);
+          if (cancelled) return;
+          if (style) setLatest({ slug, style });
+          const delay = RETRY_DELAYS_MS[attempt];
+          if (!complete && delay !== undefined) {
+            retryTimer = setTimeout(() => sample(attempt + 1), delay);
+          }
+        })
+        .catch(() => undefined);
+    };
+    sample(0);
     return () => {
       cancelled = true;
+      clearTimeout(retryTimer);
     };
   }, [key, slug, leadImage, logoUrl]);
 

@@ -233,34 +233,47 @@ type SpaceAccentImages = {
   logoUrl?: string | null;
 };
 
+/** An image the sampler can read (not a GIF, SVG or foreign host) that gave no color. */
+function failedToSample(src: string | null | undefined, hex: string | null) {
+  return Boolean(src) && !hex && toCanvasSampleSrc(src!) !== null;
+}
+
 /**
- * The space's accent style, sampled exactly as the space pages do. Null when neither image gave a
- * color, so a caller can tell a failed sample from a result.
+ * The space's accent style, sampled exactly as the space pages do. `style` is null when neither
+ * image gave a color. `complete` is false when an image that should have been read was not (e.g. a
+ * failed load): the style may then have the wrong color, so don't keep it.
  */
 export async function sampleSpaceAccentStyle({
   leadImage,
   logoUrl,
-}: SpaceAccentImages): Promise<CSSProperties | null> {
+}: SpaceAccentImages): Promise<{
+  style: CSSProperties | null;
+  complete: boolean;
+}> {
   const [bannerReading, logoAccent] = await Promise.all([
     leadImage
       ? sampleBannerReading(leadImage)
       : Promise.resolve({ hex: null, profile: null }),
     logoUrl ? sampleImageToAccent(logoUrl) : Promise.resolve(null),
   ]);
-  if (!bannerReading.hex && !bannerReading.profile && !logoAccent) return null;
-  return buildSpaceScopeStyleFromSampledAccents({
+  const complete =
+    !failedToSample(leadImage, bannerReading.hex) &&
+    !failedToSample(logoUrl, logoAccent);
+  if (!bannerReading.hex && !logoAccent) return { style: null, complete };
+  const style = buildSpaceScopeStyleFromSampledAccents({
     bannerAccent: bannerReading.hex,
     logoAccent,
     bannerProfile: bannerReading.profile,
     overlayVars: null,
   });
+  return { style, complete };
 }
 
 /** The space's accent stops; the fallback accent when nothing could be sampled. */
 export async function sampleSpaceAccentStops(
   images: SpaceAccentImages,
 ): Promise<SpaceAccentStops> {
-  const style = ((await sampleSpaceAccentStyle(images)) ??
+  const style = ((await sampleSpaceAccentStyle(images)).style ??
     DEFAULT_SPACE_SCOPE_STYLE) as Record<string, string | undefined>;
   const mid = style['--space-accent'] ?? SPACE_ACCENT_FALLBACK;
   return {
