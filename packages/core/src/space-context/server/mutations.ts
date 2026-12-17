@@ -3,6 +3,7 @@ import {
   documents,
   people,
   spaceContextAgentMemories,
+  spaceContextSectionMessages,
   spaceContextSections,
   type SpaceContextSection,
 } from '@hypha-platform/storage-postgres';
@@ -78,13 +79,77 @@ async function editorName(
   }
 }
 
+async function linkedDocumentExtras(
+  row: SpaceContextSection,
+  db: DbConfig['db'],
+) {
+  const proposalId = row.proposalDocumentId;
+  const ratifiedId = row.ratifiedDocumentId;
+  const ids = [proposalId, ratifiedId].filter((id): id is number => id != null);
+  if (ids.length === 0) {
+    return {
+      proposalTitle: null,
+      proposalSlug: null,
+      proposalWeb3Id: null,
+      ratifiedTitle: null,
+      ratifiedSlug: null,
+      ratifiedWeb3Id: null,
+    };
+  }
+  const docs = await db
+    .select({
+      id: documents.id,
+      title: documents.title,
+      slug: documents.slug,
+      web3ProposalId: documents.web3ProposalId,
+    })
+    .from(documents)
+    .where(inArray(documents.id, ids));
+  const byId = new Map(docs.map((doc) => [doc.id, doc]));
+  const proposal = proposalId != null ? byId.get(proposalId) : undefined;
+  const ratified = ratifiedId != null ? byId.get(ratifiedId) : undefined;
+  return {
+    proposalTitle: proposal?.title ?? null,
+    proposalSlug: proposal?.slug ?? null,
+    proposalWeb3Id: proposal?.web3ProposalId ?? null,
+    ratifiedTitle: ratified?.title ?? null,
+    ratifiedSlug: ratified?.slug ?? null,
+    ratifiedWeb3Id: ratified?.web3ProposalId ?? null,
+  };
+}
+
+async function contributorCountForSection(
+  sectionId: number,
+  db: DbConfig['db'],
+): Promise<number> {
+  const [countRow] = await db
+    .select({
+      count: sql<number>`count(distinct ${spaceContextSectionMessages.personId})::int`,
+    })
+    .from(spaceContextSectionMessages)
+    .where(
+      and(
+        eq(spaceContextSectionMessages.sectionId, sectionId),
+        sql`${spaceContextSectionMessages.personId} is not null`,
+      ),
+    );
+  return Number(countRow?.count) || 0;
+}
+
 async function toWriteResult(
   row: SpaceContextSection | undefined,
   db: DbConfig['db'],
 ): Promise<SpaceContextWriteResult> {
   if (!row) return { ok: false, error: 'not_found' };
+  const [lastEditorName, documentExtras, contributorCount] = await Promise.all([
+    editorName(row.updatedByPersonId, db),
+    linkedDocumentExtras(row, db),
+    contributorCountForSection(row.id, db),
+  ]);
   const section = mapSectionRow(row, {
-    lastEditorName: await editorName(row.updatedByPersonId, db),
+    lastEditorName,
+    ...documentExtras,
+    contributorCount,
   });
   return section ? { ok: true, section } : { ok: false, error: 'not_found' };
 }
