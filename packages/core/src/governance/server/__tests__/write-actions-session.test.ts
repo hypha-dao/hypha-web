@@ -37,6 +37,10 @@ vi.mock('../mutations', () => ({
 vi.mock('../assert-can-edit-proposal', () => ({
   assertCanEditProposal: vi.fn(async () => undefined),
 }));
+vi.mock('../../../matrix/server/room-access', () => ({
+  checkRoomLink: vi.fn(async () => 'ok'),
+  roomLinkRefusal: () => null,
+}));
 vi.mock('../queries', () => ({
   findDocumentBySlug: mocks.findDocumentBySlug,
   findExchangeDepositEscrowIdsBySpaceId: vi.fn(),

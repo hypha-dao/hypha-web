@@ -14,6 +14,7 @@ import {
   findSpaceById,
 } from '../../space/server/queries';
 import { getSpaceDetails } from '../../space/shared/web3/get-space-details';
+import { questDraftVisibleToViewer } from '../../space-quests/server/drafts';
 import {
   GROUP_ROOM_ARCHIVED_STATE,
   isGroupRoomArchivedContent,
@@ -34,6 +35,7 @@ import {
 import {
   findMemberPersonIds,
   findPeopleByMatrixUserIds,
+  findQuestDraftAudiences,
   findRoomOwner,
   findRoomRecords,
   QUEST_SHARING_KINDS,
@@ -41,6 +43,7 @@ import {
   ROOM_ALREADY_LINKED_MESSAGE,
   ROOM_NOT_LINKABLE_MESSAGE,
   roomTypesOfRecord,
+  SHARED_RECORD_CAP,
   type LinkedPerson,
   type RoomOwner,
   type RoomRecord,
@@ -129,13 +132,37 @@ function matchesRecord(room: RoomSnapshot, record: RoomRecord): boolean {
   );
 }
 
-/** One record, or one quest with its draft and its proposal (each at most once). */
+/** One record, or a quest's records: the quest or its draft, with any of its proposals. */
 function isOneRoomOwner(records: RoomRecord[]): boolean {
   if (records.length === 1) return true;
-  const kinds = new Set(records.map((record) => record.kind));
+  const count = (kind: RoomRecord['kind']) =>
+    records.filter((record) => record.kind === kind).length;
   return (
-    kinds.size === records.length &&
-    records.every((record) => QUEST_SHARING_KINDS.includes(record.kind))
+    records.every((record) => QUEST_SHARING_KINDS.includes(record.kind)) &&
+    QUEST_SHARING_KINDS.every((kind) => count(kind) < SHARED_RECORD_CAP) &&
+    count('quest') + count('questDraft') > 0
+  );
+}
+
+/**
+ * While a room belongs only to quest drafts, it is as private as they are: the author and the
+ * people invited onto the draft.
+ */
+async function draftsVisibleTo(
+  records: RoomRecord[],
+  matrixUserId: string,
+  { db }: DbConfig,
+): Promise<boolean> {
+  if (!records.every((record) => record.kind === 'questDraft')) return true;
+  const [drafts, people] = await Promise.all([
+    findQuestDraftAudiences({ draftIds: records.map((r) => r.id) }, { db }),
+    findPeopleByMatrixUserIds({ matrixUserIds: [matrixUserId] }, { db }),
+  ]);
+  return (
+    drafts.length === records.length &&
+    drafts.every((draft) =>
+      people.some((p) => questDraftVisibleToViewer(p.personId, draft)),
+    )
   );
 }
 
@@ -195,9 +222,12 @@ export async function decideRoomJoin(
   }
   const space = await spaceOfRecords(room, records, { db });
   if (!space) return REFUSED;
-  return (await isSpaceMember(space.slug, authToken))
+  if (!(await isSpaceMember(space.slug, authToken))) {
+    return { allowed: false, reason: 'members_only' };
+  }
+  return (await draftsVisibleTo(records, matrixUserId, { db }))
     ? allowed
-    : { allowed: false, reason: 'members_only' };
+    : REFUSED;
 }
 
 export type RoomLinkCheck = 'ok' | 'linked' | 'unfit';

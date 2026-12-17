@@ -51,12 +51,18 @@ export function roomTypesOfRecord(kind: RoomRecordKind): HyphaRoomType[] {
     : [ROOM_TYPE_OF_RECORD[kind]];
 }
 
-/** The records that may hold one and the same room: a quest, its draft and its proposal. */
+/**
+ * The records that may hold one and the same room: a quest, its draft and its proposal. A quest
+ * that is proposed again brings another quest and proposal to the same room.
+ */
 export const QUEST_SHARING_KINDS: readonly RoomRecordKind[] = [
   'quest',
   'questDraft',
   'proposal',
 ];
+
+/** How many records of one sharing kind are read for a room. A room at the cap admits nobody. */
+export const SHARED_RECORD_CAP = 10;
 
 /** One stored record that names a room as its own. */
 export type RoomRecord = {
@@ -98,7 +104,7 @@ export async function findRoomRecords(
       .select({ id: documents.id, spaceId: documents.spaceId })
       .from(documents)
       .where(sql`btrim(${documents.chatRoomId}) = ${roomId}`)
-      .limit(2),
+      .limit(SHARED_RECORD_CAP),
     db
       .select({
         id: spaceContextSections.id,
@@ -111,7 +117,7 @@ export async function findRoomRecords(
       .select({ id: spaceQuests.id, spaceId: spaceQuests.spaceId })
       .from(spaceQuests)
       .where(sql`btrim(${spaceQuests.chatRoomId}) = ${roomId}`)
-      .limit(2),
+      .limit(SHARED_RECORD_CAP),
     db
       .select({
         id: spaceQuestDrafts.id,
@@ -119,7 +125,7 @@ export async function findRoomRecords(
       })
       .from(spaceQuestDrafts)
       .where(sql`btrim(${spaceQuestDrafts.chatRoomId}) = ${roomId}`)
-      .limit(2),
+      .limit(SHARED_RECORD_CAP),
     db
       .select({ id: spaceQuestTasks.id, spaceId: spaceQuests.spaceId })
       .from(spaceQuestTasks)
@@ -146,6 +152,21 @@ export async function findRoomRecords(
     ...tagged('questTask', taskRows),
     ...tagged('deal', dealRows),
   ];
+}
+
+/** Who wrote each of these quest drafts and whom they invited onto it. */
+export async function findQuestDraftAudiences(
+  { draftIds }: { draftIds: readonly number[] },
+  { db }: DbConfig,
+): Promise<Array<{ authorPersonId: number; payload: unknown }>> {
+  if (draftIds.length === 0) return [];
+  return db
+    .select({
+      authorPersonId: spaceQuestDrafts.authorPersonId,
+      payload: spaceQuestDrafts.payload,
+    })
+    .from(spaceQuestDrafts)
+    .where(inArray(spaceQuestDrafts.id, [...draftIds]));
 }
 
 export type LinkedPerson = {

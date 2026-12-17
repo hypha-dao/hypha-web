@@ -24,6 +24,8 @@ const world = vi.hoisted(() => ({
     string,
     { id: number; spaceId: number | null; chatRoomId: string | null }
   >(),
+  /** Author and invited people of the quest draft a test links. */
+  draft: { authorPersonId: 1, invited: [] as number[] },
   /** Stored memberships as `spaceId:personId`. */
   stored: new Set<string>(),
   onChain: {
@@ -158,11 +160,26 @@ vi.mock('../room-records', async (importOriginal) => ({
       world.owners.get(`${owner.kind}:${owner.slug ?? owner.sectionKey}`) ??
       null,
   ),
+  findQuestDraftAudiences: vi.fn(async () => [
+    {
+      authorPersonId: world.draft.authorPersonId,
+      payload: { invited: world.draft.invited },
+    },
+  ]),
   findProposalOwner: vi.fn(async ({ documentSlug }) =>
     documentSlug === 'the-proposal'
       ? { spaceId: SUB.id, creatorId: PEOPLE.peer!.id }
       : null,
   ),
+}));
+
+vi.mock('../../../space-quests/server/drafts', () => ({
+  questDraftVisibleToViewer: (
+    viewerPersonId: number,
+    draft: { authorPersonId: number; payload: { invited: number[] } },
+  ) =>
+    draft.authorPersonId === viewerPersonId ||
+    draft.payload.invited.includes(viewerPersonId),
 }));
 
 vi.mock('../matrix-http-client', async (importOriginal) => {
@@ -310,6 +327,8 @@ beforeEach(() => {
   world.onChain.delegates.clear();
   world.onChain.delegators.clear();
   world.created.length = 0;
+  world.draft.authorPersonId = PEOPLE.member!.id;
+  world.draft.invited = [];
   world.stored.add(`${SUB.id}:${PEOPLE.member!.id}`);
   world.stored.add(`${SUB.id}:${PEOPLE.peer!.id}`);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -670,10 +689,36 @@ describe('shared and direct rooms', () => {
 });
 
 describe('quest rooms', () => {
-  it('a draft room admits members of its space only', async () => {
+  it('a draft room admits its author', async () => {
     seedRoom({ type: HYPHA_ROOM_TYPES.quest });
     link('questDraft');
     expect((await join('outsider')).joined).toBe(false);
+    expect(await join('member')).toEqual({ joined: true });
+  });
+
+  it('a draft room is closed to members who were not invited onto it', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.quest });
+    link('questDraft');
+    expect((await join('peer')).joined).toBe(false);
+    expect(membership('peer')).toBeUndefined();
+
+    world.draft.invited = [PEOPLE.peer!.id];
+    expect(await join('peer')).toEqual({ joined: true });
+  });
+
+  it('once the quest is proposed, its room is open to members of the space', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.quest });
+    link('questDraft');
+    link('quest');
+    expect(await join('peer')).toEqual({ joined: true });
+  });
+
+  it('a quest that was proposed again keeps its room', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.quest });
+    link('quest');
+    link('proposal');
+    link('quest');
+    link('proposal');
     expect(await join('member')).toEqual({ joined: true });
   });
 
@@ -722,7 +767,10 @@ describe('quest rooms', () => {
       'two spaces',
       [['quest', SUB.id] as const, ['questDraft', OTHER.id] as const],
     ],
-    ['two quests', [['quest', SUB.id] as const, ['quest', SUB.id] as const]],
+    [
+      'two proposals and no quest',
+      [['proposal', SUB.id] as const, ['proposal', SUB.id] as const],
+    ],
     ['a space room', [['space', SUB.id] as const, ['quest', SUB.id] as const]],
     ['a signal', [['signal', SUB.id] as const, ['quest', SUB.id] as const]],
   ])('refuses a room shared across %s', async (_name, records) => {
