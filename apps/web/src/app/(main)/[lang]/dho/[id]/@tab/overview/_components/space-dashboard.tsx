@@ -503,6 +503,32 @@ function RowsSkeleton() {
   );
 }
 
+/** Mount children once they are near the viewport, so a phone opening skips them. */
+function WhenInView({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || shown) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setShown(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShown(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shown]);
+  return <div ref={ref}>{shown ? children : null}</div>;
+}
+
 export function SpaceDashboard({
   spaceSlug,
   showBanner = true,
@@ -607,7 +633,9 @@ export function SpaceDashboard({
       const headers: HeadersInit = {};
       if (token) headers.Authorization = `Bearer ${token}`;
       const response = await fetch(endpoint, { headers });
-      if (!response.ok) return false;
+      if (!response.ok) {
+        throw new Error(`Membership lookup failed (${response.status})`);
+      }
       const body = (await response.json()) as {
         persons?: { data?: { slug?: string | null }[] };
       };
@@ -1344,7 +1372,11 @@ export function SpaceDashboard({
         )}
       >
         {mainSections.map((section) => renderSection(section, 'main'))}
-        {phone ? null : (
+        {phone ? (
+          <WhenInView>
+            <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
+          </WhenInView>
+        ) : (
           <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
         )}
       </div>

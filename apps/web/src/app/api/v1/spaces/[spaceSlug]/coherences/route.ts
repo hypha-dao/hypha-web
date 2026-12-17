@@ -18,8 +18,8 @@ import {
   type CoherencePriority,
 } from '@hypha-platform/ui-utils';
 import {
-  countAllCoherences,
   getAllCoherences,
+  getCoherencePage,
 } from '@hypha-platform/core/coherence/server/web3';
 import { db } from '@hypha-platform/storage-postgres';
 import { checkSpaceAccess } from '@web/utils/check-space-access';
@@ -183,18 +183,19 @@ export async function GET(
     };
 
     // Upvote order needs every row's tally before the page can be cut.
-    // Every other order is a single SQL page: the opening screen was waiting
-    // on a full-catalog read (and then another, once per page).
+    // Every other order is one SQL page. Its count shares that
+    // transaction, so a signal created mid-request cannot hide a row
+    // that was already there.
     if (orderBy !== 'mostupvoted') {
-      const [total, pageRows, viewerPersonId] = await Promise.all([
-        countAllCoherences(filters),
-        getAllCoherences({
-          ...filters,
-          limit: pageSize,
-          offset: (page - 1) * pageSize,
-        }),
-        resolveViewerPersonId(request),
-      ]);
+      const [{ total, coherences: pageRows }, viewerPersonId] =
+        await Promise.all([
+          getCoherencePage({
+            ...filters,
+            limit: pageSize,
+            offset: (page - 1) * pageSize,
+          }),
+          resolveViewerPersonId(request),
+        ]);
       const upvoteSummaries = await findCoherenceUpvoteSummaries(
         {
           coherenceIds: pageRows.map((coherence) => coherence.id),
