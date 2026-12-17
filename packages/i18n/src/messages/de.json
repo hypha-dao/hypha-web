@@ -7028,5 +7028,28 @@
     "stepConfirmBody": "Wir bestätigen den Eingang und senden HYPHA an deine Wallet.",
     "railEur": "EUR · SEPA",
     "railUsd": "USD · ACH"
+  },
+  "SpaceTheme": {
+    "title": "Thema",
+    "lead": "Farben und Knopfform für diesen Space. Die Seiten bleiben gleich.",
+    "hypha": "Hypha",
+    "hyphaDetail": "Eckige Knöpfe. Die Farbe kommt weiter aus deinen Bildern.",
+    "energy": "Energy",
+    "energyDetail": "Das Aussehen von Hypha Energy.",
+    "brand": "Deine Marke",
+    "brandDetail": "Füge einen Link, Screenshots oder deine Farben hinzu.",
+    "linkLabel": "Link",
+    "linkPlaceholder": "https://",
+    "noteLabel": "Farben oder eine kurze Markennotiz",
+    "notePlaceholder": "#1B7F4E, warmes Papier, weiche Knöpfe",
+    "screenshots": "Screenshots",
+    "propose": "Thema vorschlagen",
+    "proposing": "Marke wird gelesen…",
+    "apply": "Übernehmen",
+    "applying": "Wird übernommen…",
+    "reset": "Zurücksetzen",
+    "previewing": "Vorschau in diesem Space. Übernehmen behält sie. Schließen verwirft sie.",
+    "proposeError": "Daraus konnte kein Thema gemacht werden.",
+    "saveError": "Das Thema konnte nicht gespeichert werden."
   }
 }

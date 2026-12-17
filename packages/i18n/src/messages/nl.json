@@ -7031,5 +7031,28 @@
     "stepConfirmBody": "We bevestigen de ontvangst en sturen HYPHA naar je wallet.",
     "railEur": "EUR · SEPA",
     "railUsd": "USD · ACH"
+  },
+  "SpaceTheme": {
+    "title": "Thema",
+    "lead": "Kleuren en knopvorm voor deze space. De pagina’s blijven hetzelfde.",
+    "hypha": "Hypha",
+    "hyphaDetail": "Vierkante knoppen. De kleur komt nog uit je beelden.",
+    "energy": "Energy",
+    "energyDetail": "De Hypha Energy-look.",
+    "brand": "Jouw merk",
+    "brandDetail": "Voeg een link, screenshots of je kleuren toe.",
+    "linkLabel": "Link",
+    "linkPlaceholder": "https://",
+    "noteLabel": "Kleuren of een korte merknotitie",
+    "notePlaceholder": "#1B7F4E, warm papier, zachte knoppen",
+    "screenshots": "Screenshots",
+    "propose": "Thema voorstellen",
+    "proposing": "Je merk wordt gelezen…",
+    "apply": "Toepassen",
+    "applying": "Toepassen…",
+    "reset": "Herstellen",
+    "previewing": "Voorbeeld in deze space. Toepassen bewaart het. Sluiten verwijdert het.",
+    "proposeError": "Hier kon geen thema van gemaakt worden.",
+    "saveError": "Het thema kon niet worden opgeslagen."
   }
 }

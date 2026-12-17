@@ -7047,5 +7047,28 @@
     "stepConfirmBody": "We confirm receipt, then send HYPHA to your wallet.",
     "railEur": "EUR · SEPA",
     "railUsd": "USD · ACH"
+  },
+  "SpaceTheme": {
+    "title": "Theme",
+    "lead": "Colours and button shape for this space. The pages stay the same.",
+    "hypha": "Hypha",
+    "hyphaDetail": "Square buttons. Colour still comes from your images.",
+    "energy": "Energy",
+    "energyDetail": "The Hypha Energy look.",
+    "brand": "Your brand",
+    "brandDetail": "Add a link, screenshots, or your colours.",
+    "linkLabel": "Link",
+    "linkPlaceholder": "https://",
+    "noteLabel": "Colours or a short brand note",
+    "notePlaceholder": "#1B7F4E, warm paper, soft buttons",
+    "screenshots": "Screenshots",
+    "propose": "Propose a theme",
+    "proposing": "Looking at your brand…",
+    "apply": "Apply",
+    "applying": "Applying…",
+    "reset": "Reset",
+    "previewing": "Previewing on this space. Apply to keep it. Close to discard.",
+    "proposeError": "A theme could not be made from that.",
+    "saveError": "The theme could not be saved."
   }
 }

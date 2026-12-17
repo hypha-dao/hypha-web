@@ -13,6 +13,7 @@ import {
   SchemaCreateSpaceForm,
   ProposalOverlayShell,
   SpaceForm,
+  SpaceThemeControl,
   type SpaceCapitalSelection,
   getNetworkMapReturnPath,
   isNetworkAddLocationReturn,
@@ -220,8 +221,10 @@ export function SpaceConfigurationClient({
       return undefined;
     }
 
+    const spaceFields = { ...space };
+    delete spaceFields.theme;
     return {
-      ...space,
+      ...spaceFields,
       title: space.title || '',
       description: space.description || '',
       slug: space.slug || '',
@@ -359,30 +362,39 @@ export function SpaceConfigurationClient({
         }
       >
         {formValues && space ? (
-          <SpaceForm
-            submitLabel={tAgreementFlow('spaceConfiguration.update')}
-            submitLoadingLabel={tAgreementFlow('spaceConfiguration.updating')}
-            isLoading={isBusy}
-            closeUrl={resolvedCloseUrl}
-            backUrl={resolvedBackUrl}
-            backLabel={resolvedBackLabel}
-            creator={{
-              name: person?.name,
-              surname: person?.surname,
-            }}
-            onSubmit={submitForm}
-            slugIncorrectMessage={tSpaces('slugAlreadyExistsLong')}
-            values={formValues}
-            label="configure"
-            enableNetworkMap={enableNetworkMap}
-            initialParentSpaceId={space.parentId ?? null}
-            spaceId={space.id}
-            spaceSlug={spaceSlug}
-            capitals={capitals}
-            onCapitalsChange={setCapitals}
-            energyEnabled={isEnergyCommunity}
-            memoryEnabled={memoryEnabled}
-          />
+          <>
+            <SpaceThemeControl
+              spaceId={space.id}
+              spaceSlug={spaceSlug}
+              savedTheme={space.theme ?? null}
+              energyEnabled={isEnergyCommunity}
+              authToken={jwt}
+            />
+            <SpaceForm
+              submitLabel={tAgreementFlow('spaceConfiguration.update')}
+              submitLoadingLabel={tAgreementFlow('spaceConfiguration.updating')}
+              isLoading={isBusy}
+              closeUrl={resolvedCloseUrl}
+              backUrl={resolvedBackUrl}
+              backLabel={resolvedBackLabel}
+              creator={{
+                name: person?.name,
+                surname: person?.surname,
+              }}
+              onSubmit={submitForm}
+              slugIncorrectMessage={tSpaces('slugAlreadyExistsLong')}
+              values={formValues}
+              label="configure"
+              enableNetworkMap={enableNetworkMap}
+              initialParentSpaceId={space.parentId ?? null}
+              spaceId={space.id}
+              spaceSlug={spaceSlug}
+              capitals={capitals}
+              onCapitalsChange={setCapitals}
+              energyEnabled={isEnergyCommunity}
+              memoryEnabled={memoryEnabled}
+            />
+          </>
         ) : (
           <div aria-hidden="true" className="min-h-px" />
         )}

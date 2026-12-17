@@ -381,6 +381,30 @@ export const updateSpaceProps = {
   flags: createSpaceWeb2Props.flags.optional(),
   pipelineEnabled: z.boolean().optional(),
   chatRoomId: matrixRoomIdSchema.nullable().optional(),
+  theme: z
+    .object({
+      template: z.enum(['hypha', 'energy', 'brand']),
+      accent: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      accentDeep: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      paper: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      ink: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      button: z.enum(['square', 'soft']),
+      note: z.string().max(200).optional(),
+    })
+    .nullable()
+    .optional(),
 };
 
 export const schemaUpdateSpace = z

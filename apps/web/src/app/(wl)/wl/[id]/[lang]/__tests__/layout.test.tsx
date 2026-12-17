@@ -19,6 +19,9 @@ vi.mock('@hypha-platform/epics', () => ({
   SpaceCreatedOnText: () => null,
   isSafeImageUrl: () => true,
 }));
+vi.mock('@hypha-platform/core/space/theme', () => ({
+  resolveSpaceThemePaint: () => null,
+}));
 vi.mock('@hypha-platform/core/client', () => ({
   DEFAULT_SPACE_AVATAR_IMAGE: '/avatar.png',
   DEFAULT_SPACE_LEAD_IMAGE: '/lead.png',
@@ -78,7 +81,10 @@ async function shellProps(mode: 'host' | 'embed', auth?: string) {
     children: null,
     params: Promise.resolve({ id: 's', lang: 'en' }),
   })) as Element;
-  const shell = tree.props.children as Element;
+  let shell = tree;
+  while (shell.type !== WhiteLabelShell && shell.props?.children) {
+    shell = shell.props.children as Element;
+  }
   expect(shell.type).toBe(WhiteLabelShell);
   return shell.props;
 }

@@ -1,4 +1,5 @@
 export * from './actions';
+export { attachEnergyEnabled } from './attach-energy-enabled';
 export * from './authorize-space-panel-interaction';
 export * from './check-space-access-for-roster';
 export * from './read-space-on-chain-transparency';

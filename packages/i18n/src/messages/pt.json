@@ -7027,5 +7027,28 @@
     "stepConfirmBody": "Confirmamos a receção e enviamos o HYPHA para a sua carteira.",
     "railEur": "EUR · SEPA",
     "railUsd": "USD · ACH"
+  },
+  "SpaceTheme": {
+    "title": "Tema",
+    "lead": "Cores e forma dos botões deste espaço. As páginas ficam iguais.",
+    "hypha": "Hypha",
+    "hyphaDetail": "Botões quadrados. A cor continua a vir das suas imagens.",
+    "energy": "Energy",
+    "energyDetail": "O visual Hypha Energy.",
+    "brand": "A sua marca",
+    "brandDetail": "Adicione um link, capturas ou as suas cores.",
+    "linkLabel": "Link",
+    "linkPlaceholder": "https://",
+    "noteLabel": "Cores ou uma nota curta de marca",
+    "notePlaceholder": "#1B7F4E, papel quente, botões suaves",
+    "screenshots": "Capturas",
+    "propose": "Propor um tema",
+    "proposing": "A ler a sua marca…",
+    "apply": "Aplicar",
+    "applying": "A aplicar…",
+    "reset": "Repor",
+    "previewing": "Pré-visualização neste espaço. Aplicar guarda. Fechar descarta.",
+    "proposeError": "Não foi possível criar um tema a partir disso.",
+    "saveError": "Não foi possível guardar o tema."
   }
 }
