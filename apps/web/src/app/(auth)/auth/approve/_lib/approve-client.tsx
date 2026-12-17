@@ -188,6 +188,8 @@ export function ApproveClient({
 
   // While it waits, the page reads the operation again: the chain may be ahead of the server, or the
   // person may be signing in another tab. `unknown` is not an end: a late hash still moves it on.
+  const phaseNow = React.useRef(phase);
+  phaseNow.current = phase;
   const watching = ['waiting', 'elsewhere', 'unknown', 'unrecorded'].includes(
     phase,
   );
@@ -212,7 +214,8 @@ export function ApproveClient({
         return;
       }
       if (Date.now() - startedAt > POLL_LIMIT_MS) {
-        if (next?.status !== 'unknown') setNotice(t('lostTrack'));
+        // Only where the wallet sent it: an unsent or unknown one keeps its own message.
+        if (phaseNow.current === 'waiting') setNotice(t('lostTrack'));
         return;
       }
       schedule(count + 1);

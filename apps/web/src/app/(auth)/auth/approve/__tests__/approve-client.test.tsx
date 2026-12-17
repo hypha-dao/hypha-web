@@ -336,6 +336,23 @@ describe('the approval page', () => {
     });
   });
 
+  it('never says it was sent when the wallet refused and the report failed', async () => {
+    wallet.signer!.send = async () => {
+      throw new Error('rejected');
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    serve({
+      approve: () => ({ call: {}, signer: 'privy-smart-wallet' }),
+      wallet_error: () => ({ status: 503 }),
+      status: () => ({ view: view({ status: 'signing' }) }),
+    });
+    mount();
+    await approve();
+    await act(() => vi.advanceTimersByTimeAsync(13 * 60_000));
+    expect(screen.getByText('state.unknown')).toBeTruthy();
+    expect(screen.queryByText('lostTrack')).toBeNull();
+  });
+
   it('keeps the lost-track notice when a late answer is still submitted', async () => {
     let landed!: (value: { txHash: string }) => void;
     wallet.signer!.wait = () =>
