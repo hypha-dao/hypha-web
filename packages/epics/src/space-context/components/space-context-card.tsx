@@ -27,6 +27,7 @@ import {
   MemoryProse,
 } from '../../coherence/components/memory-prose';
 import { getProposalPath } from '../../common/get-path-function';
+import { useSpaceContextSectionTitle } from '../section-title';
 import { useCompassEditable } from '../hooks/use-compass-editable';
 import { useDiscussionEnabled } from '../../common/action-capabilities';
 import {
@@ -67,10 +68,13 @@ export function SpaceContextCard({
 }) {
   const t = useTranslations('SpaceContext');
   const locale = useLocale() as Locale;
-  const title = section.title;
+  const title = useSpaceContextSectionTitle(section);
   const official = officialSectionMarkdown(section);
   const unofficial = official == null;
-  const body = stripMatchingLeadingHeading(official ?? section.markdown, title);
+  const body = stripMatchingLeadingHeading(
+    stripMatchingLeadingHeading(official ?? section.markdown, section.title),
+    title,
+  );
   const empty = !body.trim();
   const { lead, rest } = splitLeadParagraph(body);
   const proposalHref =

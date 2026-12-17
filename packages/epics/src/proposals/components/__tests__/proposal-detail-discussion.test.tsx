@@ -26,6 +26,12 @@ vi.mock('next-intl', () => ({
 }));
 vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => ({ isAuthenticated: true }),
+  useAccessTokenReady: () => ({
+    getAccessToken: async () => null,
+    isAuthenticated: true,
+    isAuthLoading: false,
+    accessTokenReady: true,
+  }),
 }));
 vi.mock('@hypha-platform/core/client', async () => {
   const actual = await vi.importActual<

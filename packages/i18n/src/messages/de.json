@@ -6153,6 +6153,15 @@
   "SpaceContext": {
     "title": "Kompass",
     "propose": "Zur Abstimmung einreichen",
+    "sections": {
+      "mission": "Mission",
+      "vision": "Vision",
+      "strategy": "Strategie",
+      "objectives": "Kurzfristige Ziele",
+      "keyRepositories": "Wichtige Repositories",
+      "tools": "Werkzeuge, die wir nutzen",
+      "howWeDecide": "Wie wir entscheiden, woran wir arbeiten"
+    },
     "filters": {
       "all": "Alle",
       "proposed": "In Abstimmung",
@@ -6485,7 +6494,9 @@
     },
     "error": {
       "load": "Quests konnten nicht geladen werden.",
-      "retry": "Erneut versuchen"
+      "loadDetail": "Diese Quest konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "backToList": "Zurück zu den Quests"
     }
   },
   "AuthServer": {

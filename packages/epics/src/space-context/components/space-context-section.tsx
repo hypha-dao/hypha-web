@@ -25,6 +25,7 @@ import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
 import { useCompassEditable } from '../hooks/use-compass-editable';
 import { useSpaceContext } from '../hooks/use-space-context';
+import { localizedSpaceContextSectionTitle } from '../section-title';
 import { SpaceContextAddSectionDialog } from './space-context-add-section-dialog';
 import { SpaceContextCard } from './space-context-card';
 import { SpaceContextChatPanel } from './space-context-chat-panel';
@@ -359,7 +360,7 @@ export function SpaceContextSection({
           }}
           spaceSlug={spaceSlug}
           sectionKey={draftSection.sectionKey}
-          sectionTitle={draftSection.title}
+          sectionTitle={localizedSpaceContextSectionTitle(draftSection, t)}
           markdown={draftSection.markdown}
           canEdit={canMutate}
           onVoting={draftSection.status === 'proposed'}
