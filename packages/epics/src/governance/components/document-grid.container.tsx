@@ -8,7 +8,7 @@ import { cn } from '@hypha-platform/ui-utils';
 type DocumentGridContainerProps = {
   basePath: string;
   web3SpaceId: number;
-  /** Hosting space banner — used when a document has no leadImage. */
+  /** Hosting space banner — used when a document has no uploaded image. */
   spaceLeadImage?: string | null;
   pagination: {
     page: number;
@@ -49,6 +49,7 @@ export const DocumentGridContainer = ({
             label: doc.label,
             title: doc.title,
             spaceLeadImage,
+            attachments: doc.attachments,
           }) ?? doc.leadImage,
         interactions:
           doc && doc.web3ProposalId ? (

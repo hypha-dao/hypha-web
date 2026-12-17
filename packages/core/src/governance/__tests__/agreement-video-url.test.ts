@@ -59,6 +59,39 @@ describe('agreement video url', () => {
     ).toBe(true);
   });
 
+  it('copies the first uploaded image onto leadImage when the field is empty', () => {
+    expect(
+      agreementMediaUpdate({
+        attachments: [
+          { name: 'brief.pdf', url: 'https://cdn.example/brief.pdf' },
+          { name: 'city.png', url: 'https://utfs.io/f/abc' },
+        ],
+      }),
+    ).toEqual({
+      attachments: [
+        { name: 'brief.pdf', url: 'https://cdn.example/brief.pdf' },
+        { name: 'city.png', url: 'https://utfs.io/f/abc' },
+      ],
+      leadImage: 'https://utfs.io/f/abc',
+    });
+  });
+
+  it('keeps an explicit lead image ahead of attachments', () => {
+    expect(
+      agreementMediaUpdate({
+        leadImage: 'https://cdn.example/own.jpg',
+        attachments: [
+          { name: 'other.png', url: 'https://cdn.example/other.png' },
+        ],
+      }),
+    ).toEqual({
+      attachments: [
+        { name: 'other.png', url: 'https://cdn.example/other.png' },
+      ],
+      leadImage: 'https://cdn.example/own.jpg',
+    });
+  });
+
   it('treats a closed video control as no media', () => {
     expect(agreementHasMediaToUpload({ videoUrl: '   ' })).toBe(false);
     expect(agreementMediaUpdate({ videoUrl: '' })).toEqual({
