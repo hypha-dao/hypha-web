@@ -2959,7 +2959,7 @@
     "screenBannerTitle": "Banner superior",
     "screenBannerDescription": "Muestra la foto y la barra con el nombre del espacio. Desactivado, cada pantalla empieza en su título.",
     "nounQuestion": "¿Cómo preferís describir este espacio?",
-    "nounDescription": "Los textos dentro del espacio siguen esta elección.",
+    "nounDescription": "Los textos dentro del espacio siguen esta elección. Una palabra propia se traduce a los demás idiomas.",
     "nounSpace": "Espacio",
     "nounCommunity": "Comunidad",
     "nounOrganisation": "Organización",

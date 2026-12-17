@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SPACE_SCREEN_LABEL_LOCALES } from '../label-locales';
 import {
   normalizeSpaceScreenLayout,
   resolveSpaceNounCopy,
@@ -50,6 +51,46 @@ describe('resolveSpaceNounCopy', () => {
       resolveSpaceNounCopy({ kind: 'other', custom: { fr: 'cercle' } }, 'fr')
         .peopleHere,
     ).toBe('Dans ce cercle');
+  });
+
+  it('translates every preset noun in every language', () => {
+    for (const locale of SPACE_SCREEN_LABEL_LOCALES) {
+      const community = resolveSpaceNounCopy({ kind: 'community' }, locale);
+      const organisation = resolveSpaceNounCopy(
+        { kind: 'organisation' },
+        locale,
+      );
+      const ecosystem = resolveSpaceNounCopy({ kind: 'ecosystem' }, locale);
+      if (locale === 'en') {
+        expect(community.peopleHere).toBe('In this community');
+      } else {
+        expect(community.peopleHere).not.toBe('In this community');
+        expect(community.aroundTitle).not.toBe('Around the community.');
+        expect(organisation.peopleHere).not.toBe('In this organisation');
+        expect(ecosystem.aroundEyebrow).not.toBe('Ecosystem signals');
+      }
+      expect(community.askSpaceEyebrow).toContain('{name}');
+    }
+    expect(resolveSpaceNounCopy({ kind: 'community' }, 'nl').peopleHere).toBe(
+      'In deze community',
+    );
+    expect(
+      resolveSpaceNounCopy({ kind: 'community' }, 'nl').aroundEyebrow,
+    ).toBe('Signalen van de community');
+    expect(resolveSpaceNounCopy({ kind: 'organisation' }, 'es').yourSpace).toBe(
+      'Tu organización',
+    );
+  });
+
+  it('wraps a custom word in the language of the viewer', () => {
+    expect(
+      resolveSpaceNounCopy({ kind: 'other', custom: { nl: 'kring' } }, 'nl')
+        .peopleHere,
+    ).toBe('In deze kring');
+    expect(
+      resolveSpaceNounCopy({ kind: 'other', custom: { nl: 'kring' } }, 'de')
+        .aroundTitle,
+    ).toBe('Rund um den kring.');
   });
 });
 

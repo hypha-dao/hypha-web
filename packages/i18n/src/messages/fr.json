@@ -2160,7 +2160,7 @@
     "screenBannerTitle": "Bandeau du haut",
     "screenBannerDescription": "Affiche la photo et la barre avec le nom de l'espace. Désactivé, chaque écran commence à son titre.",
     "nounQuestion": "Comment préférez-vous décrire cet espace ?",
-    "nounDescription": "Les textes dans l'espace suivent ce choix.",
+    "nounDescription": "Les textes dans l'espace suivent ce choix. Un mot personnalisé est traduit dans les autres langues.",
     "nounSpace": "Espace",
     "nounCommunity": "Communauté",
     "nounOrganisation": "Organisation",

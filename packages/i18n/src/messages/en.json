@@ -2760,7 +2760,7 @@
     "screenBannerTitle": "Top banner",
     "screenBannerDescription": "Show the space photo and the name bar. Off starts each screen at its title.",
     "nounQuestion": "How would you prefer to describe this space?",
-    "nounDescription": "In-space wording follows this choice.",
+    "nounDescription": "In-space wording follows this choice. A custom word is translated into the other languages.",
     "nounSpace": "Space",
     "nounCommunity": "Community",
     "nounOrganisation": "Organisation",

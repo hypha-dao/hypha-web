@@ -371,13 +371,14 @@ export function SpaceScreenLayoutFields({
     const text = raw.slice(0, 48);
     setOtherDraft(text);
     const trimmed = text.trim();
-    const custom = { ...savedNoun.custom };
-    if (!trimmed) {
-      delete custom[localeCode];
-    } else {
-      custom[localeCode] = trimmed;
-    }
-    commit({ noun: { kind: 'other', custom } });
+    // Keep only the language being edited. Save fills the other languages,
+    // the same way a renamed screen does.
+    commit({
+      noun: {
+        kind: 'other',
+        custom: trimmed ? { [localeCode]: trimmed } : {},
+      },
+    });
   };
 
   const labelFor = (key: SpaceScreenLayoutKey): string => {
