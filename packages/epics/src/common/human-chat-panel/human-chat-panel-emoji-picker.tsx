@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Smile } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Popover, PopoverContent, PopoverTrigger } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
 import { HumanChatPanelEmojiMartSurface } from './human-chat-panel-emoji-mart-surface';
+import { HumanChatPanelGifBrowser } from './human-chat-panel-gif-browser';
 
 type HumanChatPanelEmojiPickerProps = {
   children: React.ReactNode;
@@ -24,6 +27,11 @@ type HumanChatPanelEmojiPickerProps = {
    * menu to emoji in one click). Defaults to true for message reaction pickers.
    */
   modal?: boolean;
+  /**
+   * Composer only. When set, the panel has an Emoji | GIF switch and a chosen
+   * GIF is handed back as a file to attach.
+   */
+  onGifFile?: (file: File) => void;
 };
 
 export function HumanChatPanelEmojiPicker({
@@ -36,9 +44,17 @@ export function HumanChatPanelEmojiPicker({
   side = 'top',
   className,
   modal = true,
+  onGifFile,
 }: HumanChatPanelEmojiPickerProps) {
+  const t = useTranslations('HumanChatPanel');
   const triggerWrapRef = useRef<HTMLDivElement>(null);
   const [boundary, setBoundary] = useState<Element | null>(null);
+  const [panel, setPanel] = useState<'emoji' | 'gif'>('emoji');
+  const gifsEnabled = typeof onGifFile === 'function';
+
+  useEffect(() => {
+    if (!open) setPanel('emoji');
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -113,13 +129,58 @@ export function HumanChatPanelEmojiPicker({
         }}
         onWheel={(event) => event.stopPropagation()}
       >
-        <HumanChatPanelEmojiMartSurface
-          ariaLabel={ariaLabel}
-          onEmojiSelect={(native) => {
-            onEmojiSelect(native);
-            onOpenChange(false);
-          }}
-        />
+        {panel === 'gif' && gifsEnabled && onGifFile ? (
+          <HumanChatPanelGifBrowser
+            onGifFile={(file) => {
+              onGifFile(file);
+              onOpenChange(false);
+            }}
+          />
+        ) : (
+          <HumanChatPanelEmojiMartSurface
+            ariaLabel={ariaLabel}
+            onEmojiSelect={(native) => {
+              onEmojiSelect(native);
+              onOpenChange(false);
+            }}
+          />
+        )}
+        {gifsEnabled ? (
+          <div className="flex justify-center border-t border-border bg-popover px-3 py-2">
+            <div
+              role="tablist"
+              aria-label={`${t('emoji')}, ${t('gifTab')}`}
+              className="inline-flex rounded-full bg-muted p-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={panel === 'emoji'}
+                className={cn(
+                  'inline-flex h-8 items-center justify-center rounded-full px-4 text-muted-foreground',
+                  panel === 'emoji' &&
+                    'bg-background text-foreground shadow-sm',
+                )}
+                onClick={() => setPanel('emoji')}
+              >
+                <Smile className="h-4 w-4" strokeWidth={2} aria-hidden />
+                <span className="sr-only">{t('emoji')}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={panel === 'gif'}
+                className={cn(
+                  'inline-flex h-8 items-center justify-center rounded-full px-4 text-xs font-semibold tracking-wide text-muted-foreground',
+                  panel === 'gif' && 'bg-background text-foreground shadow-sm',
+                )}
+                onClick={() => setPanel('gif')}
+              >
+                {t('gifTab')}
+              </button>
+            </div>
+          </div>
+        ) : null}
       </PopoverContent>
     </Popover>
   );

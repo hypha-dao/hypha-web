@@ -2460,6 +2460,14 @@ export function HumanChatPanelChatBar({
               open={emojiPickerOpen}
               onOpenChange={setEmojiPickerOpen}
               onEmojiSelect={insertEmoji}
+              onGifFile={
+                canAttachDrafts
+                  ? (file) => {
+                      setAttachError(null);
+                      pushDrafts([file], 'image');
+                    }
+                  : undefined
+              }
               ariaLabel={t('emojiPickerComposer')}
               align="start"
             >
