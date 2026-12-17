@@ -15,7 +15,6 @@ import type { TranslationValues } from 'next-intl';
 import {
   Compass,
   Smile,
-  SmilePlus,
   X,
   Pencil,
   Reply,
@@ -1694,8 +1693,6 @@ function ChatReactionCluster({
   hiddenCount,
   canReact,
   onReact,
-  pickerOpen,
-  onPickerOpenChange,
   roomId,
   resolveLabel,
   t,
@@ -1705,8 +1702,6 @@ function ChatReactionCluster({
   hiddenCount: number;
   canReact: boolean;
   onReact?: (emoji: string) => void | Promise<void>;
-  pickerOpen: boolean;
-  onPickerOpenChange: (open: boolean) => void;
   roomId?: string | null;
   resolveLabel?: (userId: string) => string;
   t: (key: string, values?: TranslationValues) => string;
@@ -1768,27 +1763,6 @@ function ChatReactionCluster({
           {t('reactionsOverflow', { count: hiddenCount })}
         </span>
       )}
-      {canReact && onReact && (
-        <HumanChatPanelEmojiPicker
-          open={pickerOpen}
-          onOpenChange={onPickerOpenChange}
-          onEmojiSelect={(native) => {
-            pushRecentChatReaction(native);
-            void onReact(native);
-          }}
-          ariaLabel={t('addReactionButton')}
-          align="start"
-        >
-          <button
-            type="button"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-black/10 bg-background text-foreground/70 shadow-md"
-            aria-label={t('addReactionButton')}
-            aria-expanded={pickerOpen}
-          >
-            <SmilePlus className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
-        </HumanChatPanelEmojiPicker>
-      )}
     </div>
   );
 }
@@ -1843,7 +1817,6 @@ export function HumanChatPanelMessageBubble({
       .filter((id): id is string => Boolean(id));
   }, [client, roomId]);
   const [hoverReactPickerOpen, setHoverReactPickerOpen] = useState(false);
-  const [inlineReactPickerOpen, setInlineReactPickerOpen] = useState(false);
   const [spoilerRevealed, setSpoilerRevealed] = useState(false);
   const textBodyRef = useRef<HTMLDivElement>(null);
   const messageIdRef = useRef(message.id);
@@ -2584,8 +2557,6 @@ export function HumanChatPanelMessageBubble({
                     hiddenCount={hiddenReactionCount}
                     canReact={canReact}
                     onReact={onReact}
-                    pickerOpen={inlineReactPickerOpen}
-                    onPickerOpenChange={setInlineReactPickerOpen}
                     roomId={roomId}
                     resolveLabel={resolveReactionReactorLabel}
                     t={t}
@@ -2739,8 +2710,6 @@ export function HumanChatPanelMessageBubble({
                     hiddenCount={hiddenReactionCount}
                     canReact={canReact}
                     onReact={onReact}
-                    pickerOpen={inlineReactPickerOpen}
-                    onPickerOpenChange={setInlineReactPickerOpen}
                     roomId={roomId}
                     resolveLabel={resolveReactionReactorLabel}
                     t={t}
@@ -2850,8 +2819,6 @@ export function HumanChatPanelMessageBubble({
               hiddenCount={hiddenReactionCount}
               canReact={canReact}
               onReact={onReact}
-              pickerOpen={inlineReactPickerOpen}
-              onPickerOpenChange={setInlineReactPickerOpen}
               roomId={roomId}
               resolveLabel={resolveReactionReactorLabel}
               t={t}
