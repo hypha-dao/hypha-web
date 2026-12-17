@@ -18,6 +18,7 @@ import {
 } from '@hypha-platform/core/client';
 import { Button } from '@hypha-platform/ui';
 import { useTranslations } from 'next-intl';
+import { namedSpaceScreen } from '../../common/space-section-nav';
 import { Download, Plus } from 'lucide-react';
 import { DealCreateFab } from './deal-create-fab';
 import { FilterBar } from './filter-bar';
@@ -49,6 +50,7 @@ type IntegratedBoardProps = {
 
 export function IntegratedBoard({
   spaceSlug,
+  lang,
   useMembers,
   activeDealId,
   onDealOpen,
@@ -56,13 +58,13 @@ export function IntegratedBoard({
   readOnly = false,
 }: IntegratedBoardProps) {
   const t = useTranslations('Pipeline');
+  const { space } = useSpaceBySlug(spaceSlug);
   const [filters, setFilters] = React.useState<DealFilters>({});
   const [newOpen, setNewOpen] = React.useState(false);
   const [newSwimlane, setNewSwimlane] = React.useState<PipelineSwimlane>('');
   const { deals, isLoading } = useDeals({ spaceSlug });
   const { moveDealToStatus } = useDealMutations(spaceSlug);
   const { countryFocus } = usePipelineSettings(spaceSlug);
-  const { space } = useSpaceBySlug(spaceSlug);
   const spaceLeadImage = space?.leadImage ?? null;
   const {
     pageTitle,
@@ -126,7 +128,12 @@ export function IntegratedBoard({
       <header className="craft-page-header">
         <div className="flex w-full flex-wrap items-center justify-between gap-3">
           <h1 className="craft-page-title text-6 font-medium">
-            {pageTitle || t('title')}
+            {namedSpaceScreen(
+              'pipeline',
+              pageTitle || t('title'),
+              space?.screenLayout,
+              lang,
+            )}
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             <Button

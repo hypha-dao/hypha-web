@@ -31,6 +31,23 @@
   }
 }
 
+/*
+ * Nested Ask SidebarProvider is a row dock (`flex` + --sidebar-width).
+ * On Overview that painted a hairline at the section's right edge, into
+ * the main/rail gutter. Keep this embed a single column. Standalone Ask
+ * is not under `.space-dashboard-surface` and keeps its icon-rail divider.
+ */
+.space-dashboard-surface [data-space-overview-ask] [data-sidebar='wrapper'] {
+  flex-direction: column;
+  width: 100%;
+  overflow-x: clip;
+  border-right-style: none;
+}
+
+.space-dashboard-surface [data-space-overview-ask] [data-collapsible='icon'] {
+  display: none;
+}
+
 .space-dashboard-surface :is(.craft-card, .craft-card-interactive) {
   background-color: transparent !important;
   border-color: var(--border);

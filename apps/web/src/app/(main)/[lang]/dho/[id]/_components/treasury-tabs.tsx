@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import {
   AssetsSection,
   BankingSection,
+  namedSpaceScreen,
   SpacePendingRewardsSection,
   TransactionsSection,
   VaultsSection,
@@ -14,6 +15,7 @@ import {
   useTransfers,
   useVaults,
 } from '@hypha-platform/epics';
+import { useSpaceBySlug } from '@hypha-platform/core/client';
 import {
   Button,
   Tabs,
@@ -40,6 +42,7 @@ export function TreasuryTabs({
   const tProfile = useTranslations('Profile');
   const format = useFormatter();
   const lang = useLocale();
+  const { space } = useSpaceBySlug(spaceSlug);
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState('balance');
   const [rewardCount, setRewardCount] = useState(0);
@@ -63,7 +66,15 @@ export function TreasuryTabs({
 
   return (
     <div className="flex w-full flex-col gap-4 py-4">
-      <TabScreenTitle title={tCommon('Treasury')} count={walletCount} />
+      <TabScreenTitle
+        title={namedSpaceScreen(
+          'treasury',
+          tCommon('Treasury'),
+          space?.screenLayout,
+          lang,
+        )}
+        count={walletCount}
+      />
       <Tabs
         value={activeTab}
         onValueChange={setActiveTab}

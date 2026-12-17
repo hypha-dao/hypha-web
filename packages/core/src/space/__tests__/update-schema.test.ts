@@ -79,4 +79,69 @@ describe('space update schemas', () => {
     expect(parsed).not.toHaveProperty('address');
     expect(parsed.title).toBe('Orchard');
   });
+
+  it('accepts a 12-key legacy overview payload and a full current payload', () => {
+    const legacyTwelve = [
+      'people',
+      'around',
+      'ask',
+      'needs',
+      'signals',
+      'quarter',
+      'activity',
+      'calendar',
+      'governance',
+      'ecosystem',
+      'treasury',
+      'token-holdings',
+    ] as const;
+    const fullCurrent = [
+      ...legacyTwelve,
+      'mission',
+      'stats',
+      'upcoming-calls',
+      'quests',
+      'top-signals',
+      'liquid-treasury',
+    ] as const;
+    expect(
+      schemaUpdateSpace.parse({
+        screenLayout: {
+          overview: { order: [...legacyTwelve], hidden: ['calendar'] },
+        },
+      }).screenLayout?.overview?.order,
+    ).toEqual([...legacyTwelve]);
+    expect(
+      schemaUpdateSpace.parse({
+        screenLayout: {
+          overview: { order: [...fullCurrent], hidden: [] },
+        },
+      }).screenLayout?.overview?.order,
+    ).toEqual([...fullCurrent]);
+    const savedSeventeen = [
+      ...legacyTwelve,
+      'mission',
+      'upcoming-calls',
+      'quests',
+      'top-signals',
+      'liquid-treasury',
+    ] as const;
+    expect(
+      schemaUpdateSpace.parse({
+        screenLayout: {
+          overview: { order: [...savedSeventeen], hidden: [] },
+        },
+      }).screenLayout?.overview?.order,
+    ).toEqual([...savedSeventeen]);
+  });
+
+  it('rejects unknown overview section keys', () => {
+    expect(() =>
+      schemaUpdateSpace.parse({
+        screenLayout: {
+          overview: { order: ['people', 'not-a-widget'] },
+        },
+      }),
+    ).toThrow();
+  });
 });

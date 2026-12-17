@@ -12,6 +12,7 @@ import { useSpaceEnergy } from '../../../hooks/use-space-energy';
 import { useSpaceEnergyTelemetry } from '../../../hooks/use-space-energy-telemetry';
 import { SpaceEnergySection } from '../space-energy-section';
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
+import { namedSpaceScreen } from '../../../../common/space-section-nav';
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyViewToggle, type EnergyView } from './energy-view-toggle';
 import { EnergySectionSkeleton } from './loading-skeletons';
@@ -120,7 +121,12 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
                 className={cn(TITLE, 'min-w-0 flex-1')}
                 style={{ fontFamily: 'var(--font-family-heading)' }}
               >
-                {t('collectiveTitle', { name: collectiveLabel })}
+                {namedSpaceScreen(
+                  'energy',
+                  t('collectiveTitle', { name: collectiveLabel }),
+                  space?.screenLayout,
+                  locale,
+                )}
               </h1>
               <EnergyViewToggle
                 value={view}

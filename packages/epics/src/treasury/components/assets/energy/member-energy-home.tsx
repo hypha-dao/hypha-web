@@ -14,6 +14,7 @@ import {
   type Timeframe,
 } from './dummy-data';
 import { telemetryPaint, telemetryRetryMessages } from './home-telemetry-view';
+import { namedSpaceScreen } from '../../../../common/space-section-nav';
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyTimeChart, type EnergyTimeSeries } from './energy-time-chart';
 import {
@@ -313,7 +314,12 @@ export function MemberEnergyHome({
               className={cn(TITLE, 'min-w-0')}
               style={{ fontFamily: 'var(--font-family-heading)' }}
             >
-              {t('title')}
+              {namedSpaceScreen(
+                'energy',
+                t('title'),
+                space?.screenLayout,
+                locale,
+              )}
             </h1>
             <EnergyViewToggle
               value="home"

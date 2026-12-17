@@ -25,6 +25,7 @@ import {
 } from '@hypha-platform/ui';
 import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
 import { useMemberEnergyCommunities } from '../../people/components/member-home-energy-panel';
+import { namedSpaceScreen } from '../../common/space-section-nav';
 import { SpaceAccessDenied } from '../../spaces/components/space-access-denied';
 import { UserSpaceState } from '../../spaces/hooks/use-user-space-state.web3.rpc';
 import { useDisplayCurrency } from '../../treasury/hooks/use-display-currency';
@@ -687,7 +688,12 @@ export function SpaceMemberWallet({
           {t('eyebrow')}
         </p>
         <h1 className="craft-page-title text-6 font-medium">
-          {energyEnabled ? t('energyTitle') : t('tokensTitle')}
+          {namedSpaceScreen(
+            'wallet',
+            energyEnabled ? t('energyTitle') : t('tokensTitle'),
+            space?.screenLayout,
+            locale,
+          )}
         </h1>
       </header>
       {assetsError || assetsIncomplete ? (

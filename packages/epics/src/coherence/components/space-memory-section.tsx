@@ -8,6 +8,7 @@ import { Empty } from '../../common';
 import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { ActionGate } from '../../common/action-capabilities';
+import { namedSpaceScreen } from '../../common/space-section-nav';
 import React from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -387,7 +388,12 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-2">
         <div className="craft-page-header">
           <h1 className="craft-page-title text-6 font-medium">
-            {t('spaceMemory')}
+            {namedSpaceScreen(
+              'memory',
+              t('spaceMemory'),
+              space?.screenLayout,
+              lang,
+            )}
             {typeof totalCount === 'number' ? (
               <span className="ml-2 text-4 font-normal text-muted-foreground">
                 | {Intl.NumberFormat(lang).format(totalCount)}

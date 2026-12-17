@@ -19,6 +19,8 @@ import {
   getSignalWorkflowReturnPath,
   isSignalWorkflowConfigurationReturn,
   navigateToLastSpaceScreen,
+  spaceConfigurationSlugMatches,
+  spaceConfigurationSlugMismatchActive,
   useSpaceEnergy,
 } from '@hypha-platform/epics';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
@@ -119,6 +121,7 @@ export function SpaceConfigurationClient({
     [searchParams],
   );
   const [isRefreshingCaches, setIsRefreshingCaches] = React.useState(false);
+  const [slugMismatch, setSlugMismatch] = React.useState(false);
   const [capitals, setCapitals] = React.useState<SpaceCapitalSelection>({
     seeks: [],
     offers: [],
@@ -150,12 +153,24 @@ export function SpaceConfigurationClient({
     };
   }, [jwt, spaceSlug]);
 
+  React.useEffect(() => {
+    if (space && spaceConfigurationSlugMatches(space.slug, spaceSlug)) {
+      setSlugMismatch(false);
+    }
+  }, [space, spaceSlug]);
+
+  const slugMismatchActive = spaceConfigurationSlugMismatchActive(
+    slugMismatch,
+    space?.slug,
+    spaceSlug,
+  );
+  const showError = isError || slugMismatchActive;
   const isBusy =
     isLoadingJwt ||
     isLoadingSpace ||
     isPending ||
     isRefreshingCaches ||
-    isError;
+    showError;
 
   const pathname = usePathname();
   const closeUrl = React.useMemo(() => {
@@ -236,6 +251,12 @@ export function SpaceConfigurationClient({
       }
 
       try {
+        // PATCH is keyed by numeric id. Refuse if the loaded row is not the
+        // space in the URL (stale SWR from a previous space).
+        if (!spaceConfigurationSlugMatches(space.slug, spaceSlug)) {
+          setSlugMismatch(true);
+          return;
+        }
         const willBeArchived =
           updatedSpace.flags?.includes('archived') ?? false;
         const normalizedUpdatedSpace = willBeArchived
@@ -307,7 +328,7 @@ export function SpaceConfigurationClient({
         progress={progress}
         isLoading={isBusy}
         message={
-          isError ? (
+          showError ? (
             <div className="flex flex-col gap-3">
               <div>{tSpaces('errorOhSnap')}</div>
               {errors.length > 0 ? (
@@ -319,7 +340,14 @@ export function SpaceConfigurationClient({
                   ))}
                 </div>
               ) : null}
-              <Button onClick={reset}>{tSpaces('reset')}</Button>
+              <Button
+                onClick={() => {
+                  setSlugMismatch(false);
+                  reset();
+                }}
+              >
+                {tSpaces('reset')}
+              </Button>
             </div>
           ) : (
             <div>
