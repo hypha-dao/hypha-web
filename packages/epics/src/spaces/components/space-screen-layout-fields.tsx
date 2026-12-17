@@ -7,7 +7,6 @@ import {
   moveVisibleSpaceScreen,
   normalizeSpaceOverviewLayout,
   resolveSpaceOverviewLabel,
-  resolveSpaceOverviewOrder,
   resolveSpaceScreenLabel,
   resolveSpaceScreenOrder,
   sanitizeSpaceNoun,
@@ -249,7 +248,6 @@ export function SpaceScreenLayoutFields({
   const hiddenMobileSet = new Set(
     sanitizeSpaceScreenHiddenMobile(hiddenMobile, hidden),
   );
-  const overviewRows = resolveSpaceOverviewOrder(overviewOrder);
   const savedOverview = normalizeSpaceOverviewLayout({
     order: overviewOrder,
     hidden: overviewHidden,
@@ -257,6 +255,7 @@ export function SpaceScreenLayoutFields({
     hiddenMobile: overviewHiddenMobile,
     labels: overviewLabels,
   });
+  const overviewRows = savedOverview.order;
   const overviewHiddenSet = new Set(savedOverview.hidden);
   const overviewRailSet = new Set(savedOverview.rail);
   const overviewHiddenMobileSet = new Set(savedOverview.hiddenMobile);
@@ -793,7 +792,7 @@ export function SpaceScreenLayoutFields({
                                   overview: {
                                     ...savedOverview,
                                     order: moveVisibleOverviewSection(
-                                      overviewOrder,
+                                      savedOverview.order,
                                       sectionKey,
                                       -1,
                                     ),
@@ -819,7 +818,7 @@ export function SpaceScreenLayoutFields({
                                   overview: {
                                     ...savedOverview,
                                     order: moveVisibleOverviewSection(
-                                      overviewOrder,
+                                      savedOverview.order,
                                       sectionKey,
                                       1,
                                     ),
