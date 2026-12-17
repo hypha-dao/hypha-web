@@ -3469,6 +3469,7 @@
     "you": "Você",
     "reactButton": "Reagir",
     "addReactionButton": "Adicionar reação",
+    "reactionBadgeLabel": "{emoji}, {count, plural, one {# reação} other {# reações}}",
     "replyButton": "Responder",
     "editButton": "Editar mensagem",
     "editingMessage": "Editando mensagem",

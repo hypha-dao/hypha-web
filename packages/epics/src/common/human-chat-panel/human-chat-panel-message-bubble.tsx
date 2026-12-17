@@ -1728,6 +1728,10 @@ function ChatReactionCluster({
                 void onReact(reaction.emoji);
               }
             }}
+            aria-label={t('reactionBadgeLabel', {
+              emoji: reaction.emoji,
+              count: reaction.count,
+            })}
             className={cn(
               'inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border border-black/10 bg-background text-base leading-none shadow-md',
               solo ? 'w-7 px-0' : 'gap-0.5 px-1.5',
@@ -2174,6 +2178,10 @@ export function HumanChatPanelMessageBubble({
     0,
     reactions.length - MAX_VISIBLE_REACTIONS,
   );
+  const pinsReactionOnImage =
+    (message.mediaSlots?.length === 1 &&
+      message.mediaSlots[0]?.msgtype === 'm.image') ||
+    (!message.mediaSlots?.length && message.media?.msgtype === 'm.image');
 
   const highlightMentionForViewer = Boolean(
     currentUserId &&
@@ -2657,70 +2665,86 @@ export function HumanChatPanelMessageBubble({
           {!message.mediaSlots?.length &&
             message.media &&
             message.media.msgtype === 'm.image' && (
-              <div
-                className={cn(
-                  'mt-0.5',
-                  timelineImageFrameClass(message.media.mediaInfo).frame,
-                )}
-                data-testid="chat-message-media-image"
-              >
-                {mediaPreviewUrl && mediaDownloadUrl ? (
-                  <>
-                    <a
-                      href={mediaDownloadUrl}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      tabIndex={
-                        message.media.spoiler && !spoilerRevealed ? -1 : 0
-                      }
-                      aria-hidden={message.media.spoiler && !spoilerRevealed}
-                      onKeyDown={(e) => {
-                        const m = message.media;
-                        if (
-                          m?.spoiler &&
-                          !spoilerRevealed &&
-                          (e.key === 'Enter' || e.key === ' ')
-                        ) {
-                          e.preventDefault();
-                          e.stopPropagation();
+              <div className="relative mt-0.5 w-fit">
+                <div
+                  className={
+                    timelineImageFrameClass(message.media.mediaInfo).frame
+                  }
+                  data-testid="chat-message-media-image"
+                >
+                  {mediaPreviewUrl && mediaDownloadUrl ? (
+                    <>
+                      <a
+                        href={mediaDownloadUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        tabIndex={
+                          message.media.spoiler && !spoilerRevealed ? -1 : 0
                         }
-                      }}
-                      className={cn(
-                        'block cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-                        message.media.spoiler &&
-                          !spoilerRevealed &&
-                          'pointer-events-none',
-                      )}
-                      aria-label={t('openAttachmentInNewTab')}
-                      title={t('openAttachmentInNewTab')}
-                    >
-                      <MatrixTimelineImage
-                        key={message.id}
-                        previewUrl={mediaPreviewUrl}
-                        downloadUrl={mediaDownloadUrl}
-                        alt={message.media.filename ?? ''}
+                        aria-hidden={message.media.spoiler && !spoilerRevealed}
+                        onKeyDown={(e) => {
+                          const m = message.media;
+                          if (
+                            m?.spoiler &&
+                            !spoilerRevealed &&
+                            (e.key === 'Enter' || e.key === ' ')
+                          ) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }
+                        }}
                         className={cn(
-                          timelineImageFrameClass(message.media.mediaInfo).img,
+                          'block cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
                           message.media.spoiler &&
                             !spoilerRevealed &&
-                            'blur-2xl',
+                            'pointer-events-none',
                         )}
-                      />
-                    </a>
-                    {!(message.media.spoiler && !spoilerRevealed) && (
-                      <ChatMediaAmbientOverlay />
-                    )}
-                    {message.media.spoiler && !spoilerRevealed && (
-                      <TimelineSpoilerRevealOverlay
-                        t={t}
-                        onReveal={() => setSpoilerRevealed(true)}
-                      />
-                    )}
-                  </>
-                ) : (
-                  <p className="p-3 text-sm text-muted-foreground">
-                    {message.media.filename ?? t('attachmentUnavailable')}
-                  </p>
+                        aria-label={t('openAttachmentInNewTab')}
+                        title={t('openAttachmentInNewTab')}
+                      >
+                        <MatrixTimelineImage
+                          key={message.id}
+                          previewUrl={mediaPreviewUrl}
+                          downloadUrl={mediaDownloadUrl}
+                          alt={message.media.filename ?? ''}
+                          className={cn(
+                            timelineImageFrameClass(message.media.mediaInfo)
+                              .img,
+                            message.media.spoiler &&
+                              !spoilerRevealed &&
+                              'blur-2xl',
+                          )}
+                        />
+                      </a>
+                      {!(message.media.spoiler && !spoilerRevealed) && (
+                        <ChatMediaAmbientOverlay />
+                      )}
+                      {message.media.spoiler && !spoilerRevealed && (
+                        <TimelineSpoilerRevealOverlay
+                          t={t}
+                          onReveal={() => setSpoilerRevealed(true)}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <p className="p-3 text-sm text-muted-foreground">
+                      {message.media.filename ?? t('attachmentUnavailable')}
+                    </p>
+                  )}
+                </div>
+                {visibleReactions.length > 0 && (
+                  <ChatReactionCluster
+                    className="absolute right-0 top-3 z-[2] translate-x-1/3"
+                    reactions={visibleReactions}
+                    hiddenCount={hiddenReactionCount}
+                    canReact={canReact}
+                    onReact={onReact}
+                    pickerOpen={inlineReactPickerOpen}
+                    onPickerOpenChange={setInlineReactPickerOpen}
+                    roomId={roomId}
+                    resolveLabel={resolveReactionReactorLabel}
+                    t={t}
+                  />
                 )}
               </div>
             )}
@@ -2819,24 +2843,20 @@ export function HumanChatPanelMessageBubble({
             </span>
           )}
 
-          {visibleReactions.length > 0 &&
-            !(
-              message.mediaSlots?.length === 1 &&
-              message.mediaSlots[0]?.msgtype === 'm.image'
-            ) && (
-              <ChatReactionCluster
-                className="relative z-[2] -mt-2"
-                reactions={visibleReactions}
-                hiddenCount={hiddenReactionCount}
-                canReact={canReact}
-                onReact={onReact}
-                pickerOpen={inlineReactPickerOpen}
-                onPickerOpenChange={setInlineReactPickerOpen}
-                roomId={roomId}
-                resolveLabel={resolveReactionReactorLabel}
-                t={t}
-              />
-            )}
+          {visibleReactions.length > 0 && !pinsReactionOnImage && (
+            <ChatReactionCluster
+              className="relative z-[2] mt-1"
+              reactions={visibleReactions}
+              hiddenCount={hiddenReactionCount}
+              canReact={canReact}
+              onReact={onReact}
+              pickerOpen={inlineReactPickerOpen}
+              onPickerOpenChange={setInlineReactPickerOpen}
+              roomId={roomId}
+              resolveLabel={resolveReactionReactorLabel}
+              t={t}
+            />
+          )}
         </div>
       </div>
 
