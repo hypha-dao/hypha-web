@@ -890,6 +890,13 @@
       "when": 1797070000006,
       "tag": "0126_app_operations_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1797070000007,
+      "tag": "0127_app_operations_shared_tx",
+      "breakpoints": true
     }
   ]
 }

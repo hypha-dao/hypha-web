@@ -29,6 +29,21 @@ export type ConfirmDeps = {
   now?: () => Date;
 };
 
+/** The wallet's hash reaches the server at most this long after the user operation was sent. */
+const HASH_REPORT_DELAY_MS = 10 * 60_000;
+
+/**
+ * Where the search for the user operation starts: the approval, or shortly before the hash was
+ * saved when the person signed long after approving.
+ */
+const searchFromOf = (approvedAt: Date, submittedAt: Date) =>
+  new Date(
+    Math.max(
+      approvedAt.getTime(),
+      submittedAt.getTime() - HASH_REPORT_DELAY_MS,
+    ),
+  );
+
 /** The failure the app sees for a refusal of the on-chain checks. */
 const failureCodeOf = (reason: SpaceCreateFailure): FailureCode =>
   reason === 'chain_failed' ? 'chain_failed' : 'verification_failed';
@@ -85,6 +100,7 @@ export async function confirmOperation(
       reportedTxHash: isHash(reportedTxHash) ? reportedTxHash : null,
       wallet: found.wallet.address,
       approvedAt: op.approvedAt,
+      searchFrom: searchFromOf(op.approvedAt, op.updatedAt),
       input,
     },
     deps.chain,
@@ -115,6 +131,7 @@ export async function confirmOperation(
         sandbox: input.sandbox,
         web3SpaceId: check.web3SpaceId,
         executor: check.executor,
+        creator: found.wallet.address,
         txHash: check.txHash,
       },
       { now },
@@ -130,13 +147,6 @@ export async function confirmOperation(
       await failOperation(request, op.id, {
         code: written.kind,
         txHash: check.txHash,
-        web3SpaceId: check.web3SpaceId,
-        now,
-      });
-    } else if (written.kind === 'tx_in_use') {
-      await failOperation(request, op.id, {
-        code: 'verification_failed',
-        txHash: null,
         web3SpaceId: check.web3SpaceId,
         now,
       });

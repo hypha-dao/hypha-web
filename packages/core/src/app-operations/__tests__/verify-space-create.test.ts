@@ -180,6 +180,7 @@ const run = (chain: Chain, extra: { reportedTxHash?: `0x${string}` } = {}) =>
       userOpHash: USER_OP,
       wallet: WALLET,
       approvedAt: APPROVED_AT,
+      searchFrom: APPROVED_AT,
       input: INPUT,
       ...extra,
     },
@@ -220,6 +221,7 @@ describe('verifySpaceCreate', () => {
         reportedTxHash: forged,
         wallet: WALLET,
         approvedAt: APPROVED_AT,
+        searchFrom: APPROVED_AT,
         input: INPUT,
       },
       c,
@@ -371,13 +373,49 @@ describe('verifySpaceCreate', () => {
     ).toEqual({ kind: 'unavailable' });
   });
 
-  it('searches the EntryPoints from just before the approval', async () => {
+  it("reads the factory at the Space's own block, so a node behind it errors instead of answering", async () => {
+    const c = client({ receipts: { [TX]: good() }, lookup: TX });
+    await verifySpaceCreate(
+      {
+        userOpHash: USER_OP,
+        wallet: WALLET,
+        approvedAt: APPROVED_AT,
+        searchFrom: APPROVED_AT,
+        input: INPUT,
+      },
+      c,
+    );
+    const reads = (c.readContract as ReturnType<typeof vi.fn>).mock.calls;
+    expect(reads).toHaveLength(5);
+    for (const [call] of reads) expect(call.blockNumber).toBe(100n);
+  });
+
+  it('verifies a second Space in the same transaction as another one (a bundle)', async () => {
+    const r = await run({
+      receipts: {
+        [TX]: {
+          status: 'success',
+          logs: [
+            spaceLog(0, { spaceId: 9n, creator: OTHER }),
+            userOpLog(1, { opHash: hash(0xcc), sender: OTHER }),
+            spaceLog(2),
+            userOpLog(3),
+          ],
+        },
+      },
+      lookup: TX,
+    });
+    expect(r).toMatchObject({ kind: 'verified', web3SpaceId: 7 });
+  });
+
+  it('searches the EntryPoints from just before the start it is given', async () => {
     const c = client({ receipts: {}, lookup: null, blockTime: AFTER + 40n });
     await verifySpaceCreate(
       {
         userOpHash: USER_OP,
         wallet: WALLET,
         approvedAt: APPROVED_AT,
+        searchFrom: APPROVED_AT,
         input: INPUT,
       },
       c,

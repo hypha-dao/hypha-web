@@ -6688,7 +6688,8 @@
         "cancelled": "Cancelado. No se creó nada.",
         "unknown": "No sabemos si tu billetera lo envió. Revisa la actividad de tu billetera antes de intentarlo de nuevo.",
         "failed": "No se pudo completar.",
-        "unrecorded": "Tu billetera lo envió, pero Hypha no pudo registrarlo, así que no se puede confirmar aquí. Revisa la actividad de tu billetera y no lo intentes de nuevo."
+        "unrecorded": "Tu billetera lo envió, pero Hypha no pudo registrarlo, así que no se puede confirmar aquí. Revisa la actividad de tu billetera y no lo intentes de nuevo.",
+        "elsewhere": "Esto se aprobó y está esperando a tu billetera, quizás en otra pestaña. Termínalo allí; esta página se actualiza sola."
       },
       "refused": {
         "notPending": "Esta solicitud ya no se puede aprobar. Vuelve a la app y empieza de nuevo.",

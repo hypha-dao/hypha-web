@@ -6677,7 +6677,8 @@
         "cancelled": "Geannuleerd. Er is niets gemaakt.",
         "unknown": "We weten niet of je wallet dit heeft verstuurd. Controleer je wallet-activiteit voordat je het opnieuw probeert.",
         "failed": "Dit kon niet worden voltooid.",
-        "unrecorded": "Je wallet heeft dit verzonden, maar Hypha kon het niet vastleggen, dus het kan hier niet worden bevestigd. Controleer je wallet-activiteit en probeer het niet opnieuw."
+        "unrecorded": "Je wallet heeft dit verzonden, maar Hypha kon het niet vastleggen, dus het kan hier niet worden bevestigd. Controleer je wallet-activiteit en probeer het niet opnieuw.",
+        "elsewhere": "Dit is goedgekeurd en wacht op je wallet, misschien in een ander tabblad. Rond het daar af; deze pagina werkt zichzelf bij."
       },
       "refused": {
         "notPending": "Dit verzoek kan niet meer worden goedgekeurd. Ga terug naar de app en begin opnieuw.",

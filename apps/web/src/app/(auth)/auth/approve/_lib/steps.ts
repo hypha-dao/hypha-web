@@ -2,6 +2,7 @@ import 'server-only';
 import {
   approveOperation,
   cancelOperation,
+  loadApproval,
   reportTransaction,
   reportUserOperation,
   reportWalletError,
@@ -15,14 +16,16 @@ import {
  * - `user_operation` with the hash the wallet returned, saved before anything waits;
  * - `transaction` with the hash of the transaction that included it: confirm now;
  * - `wallet_error` when the wallet failed before returning a hash;
- * - `cancel` while it waits for approval.
+ * - `cancel` while it waits for approval;
+ * - `status`: the page's view as it is now (a submitted operation is confirmed first).
  */
 export type StepBody =
   | { step: 'approve'; signerProof: string }
   | { step: 'user_operation'; userOpHash: string }
   | { step: 'transaction'; txHash: string }
   | { step: 'wallet_error' }
-  | { step: 'cancel' };
+  | { step: 'cancel' }
+  | { step: 'status' };
 
 const MAX_PROOF = 8_192;
 
@@ -56,6 +59,7 @@ export function parseStepBody(raw: unknown): StepBody | null {
     }
     case 'wallet_error':
     case 'cancel':
+    case 'status':
       return keys === 'step' ? { step: body.step } : null;
     default:
       return null;
@@ -105,6 +109,8 @@ export async function runStep(
       ? await reportTransaction({ ...where, txHash: body.txHash }, deps)
       : body.step === 'wallet_error'
       ? await reportWalletError(where, deps)
+      : body.step === 'status'
+      ? await loadApproval(where, deps)
       : await cancelOperation(where, deps);
   if (!r.ok) return { status: REFUSAL_STATUS[r.code], body: { code: r.code } };
   const body200: Record<string, unknown> = { ...r };

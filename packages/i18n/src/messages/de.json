@@ -6674,7 +6674,8 @@
         "cancelled": "Abgebrochen. Es wurde nichts erstellt.",
         "unknown": "Wir können nicht sagen, ob deine Wallet dies gesendet hat. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
         "failed": "Das konnte nicht abgeschlossen werden.",
-        "unrecorded": "Deine Wallet hat dies gesendet, aber Hypha konnte es nicht erfassen, daher kann es hier nicht bestätigt werden. Prüfe deine Wallet-Aktivität und versuche es nicht erneut."
+        "unrecorded": "Deine Wallet hat dies gesendet, aber Hypha konnte es nicht erfassen, daher kann es hier nicht bestätigt werden. Prüfe deine Wallet-Aktivität und versuche es nicht erneut.",
+        "elsewhere": "Dies wurde genehmigt und wartet auf deine Wallet, vielleicht in einem anderen Tab. Schließe es dort ab; diese Seite aktualisiert sich von selbst."
       },
       "refused": {
         "notPending": "Diese Anfrage kann nicht mehr genehmigt werden. Kehre zur App zurück und beginne neu.",

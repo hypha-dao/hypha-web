@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
 const features = vi.hoisted(() => ({
   approveOperation: vi.fn(),
   cancelOperation: vi.fn(),
+  loadApproval: vi.fn(),
   reportTransaction: vi.fn(),
   reportUserOperation: vi.fn(),
   reportWalletError: vi.fn(),
@@ -41,7 +42,11 @@ vi.mock('../../../../../lib/api-v2/wiring', () => ({
 
 import { POST } from '../[channel]/[operationId]/steps/route';
 import { parseStepBody, REFUSAL_STATUS } from '../_lib/steps';
-import { approvalPagePath, isApprovalPagePath } from '../_lib/paths';
+import {
+  approvalPagePath,
+  isApprovalPagePath,
+  switchAccountPath,
+} from '../_lib/paths';
 
 const post = (
   body: unknown,
@@ -100,6 +105,28 @@ describe('the approval steps route', () => {
       expect.objectContaining({ signerProof: 'privy-token', sub: SUB }),
       { sentinel: 'deps' },
     );
+  });
+
+  it('status reads the operation again for the signed-in person', async () => {
+    features.loadApproval.mockResolvedValue({
+      ok: true,
+      view: { status: 'confirmed' },
+    });
+    const r = await post({ step: 'status' });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ view: { status: 'confirmed' } });
+    expect(features.loadApproval).toHaveBeenCalledWith(
+      { channelSlug: 'argonauts', operationId: OP, sub: SUB },
+      { sentinel: 'deps' },
+    );
+  });
+
+  it('the switch-account link returns to the approval page', () => {
+    const url = new URL(switchAccountPath('argonauts', OP, 'es'), ISSUER);
+    expect(url.pathname).toBe('/auth/login');
+    expect(url.searchParams.get('switch')).toBe('1');
+    expect(url.searchParams.get('lang')).toBe('es');
+    expect(isApprovalPagePath(url.searchParams.get('next')!)).toBe(true);
   });
 
   it('maps refusals to their status', async () => {

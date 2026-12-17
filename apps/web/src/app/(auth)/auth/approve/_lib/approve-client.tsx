@@ -14,6 +14,7 @@ import type {
 import { AuthCard, AuthFrame, AuthTitle } from '../../_lib/frame';
 import { ClientMark } from '../../_lib/client-identity';
 import { usePrivySmartWalletSigner } from './privy-signer';
+import { SwitchAccount } from './switch-account';
 
 /** What the server's view gives the page (`ApprovalView`), as plain JSON. */
 export type ApproveView = {
@@ -44,6 +45,8 @@ type Phase =
   | 'approving'
   | 'signing'
   | 'waiting'
+  /** Opened on an operation that is being signed elsewhere (another tab, or before a reload). */
+  | 'elsewhere'
   | 'done'
   | 'cancelled'
   | 'unknown'
@@ -85,6 +88,13 @@ function useSigner(kind: SignerKind | null): OperationSigner | null {
 const JOIN_KEYS = ['open', 'token', 'invite', 'other'] as const;
 const LEVEL_KEYS = ['public', 'network', 'organisation', 'space'] as const;
 
+/** How often a waiting page reads the operation again: often at first, then less. */
+const POLL_FAST_MS = 4_000;
+const POLL_SLOW_MS = 15_000;
+const FAST_POLLS = 15;
+/** Then it stops and says so; the app and a reload still finish the operation. */
+const POLL_LIMIT_MS = 12 * 60_000;
+
 export function ApproveClient({
   view: initial,
   personName,
@@ -98,6 +108,7 @@ export function ApproveClient({
   const [view, setView] = React.useState(initial);
   const [phase, setPhase] = React.useState<Phase>(() => phaseOf(initial));
   const [notice, setNotice] = React.useState<string | null>(null);
+  const [otherWallet, setOtherWallet] = React.useState(false);
   const signer = useSigner(view.signer);
   const busy = React.useRef(false);
 
@@ -136,6 +147,45 @@ export function ApproveClient({
       tellApp(initial, initial.status);
   }, [initial]);
 
+  // While it waits, the page reads the operation again: the chain may be ahead of the server, or the
+  // person may be signing in another tab.
+  const watching = phase === 'waiting' || phase === 'elsewhere';
+  React.useEffect(() => {
+    if (!watching) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const startedAt = Date.now();
+    const poll = async (count: number) => {
+      const r = await step({ step: 'status' }).catch(() => null);
+      if (stopped) return;
+      const next = r?.ok ? (r.body.view as ApproveView | undefined) : undefined;
+      if (next?.status === 'submitted') setPhase('waiting');
+      else if (next && next.status !== 'signing') {
+        setNotice(null);
+        setView(next);
+        setPhase(phaseOf(next));
+        tellApp(next, next.status);
+        return;
+      }
+      if (Date.now() - startedAt > POLL_LIMIT_MS) {
+        setNotice(t('lostTrack'));
+        return;
+      }
+      schedule(count + 1);
+    };
+    const schedule = (count: number) => {
+      timer = setTimeout(
+        () => void poll(count),
+        count < FAST_POLLS ? POLL_FAST_MS : POLL_SLOW_MS,
+      );
+    };
+    schedule(0);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [watching, step, t]);
+
   /** Saves the hash, retrying a lost request: it must reach the server before anything waits. */
   const saveHash = async (handle: SignerHandle) => {
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -156,22 +206,53 @@ export function ApproveClient({
     return false;
   };
 
+  /**
+   * The answer to `approve` was lost, so the wallet was never asked. If the server did claim it,
+   * nothing can sign it any more: it is closed, and reads `unknown`. Else it can be tried again.
+   */
+  const approveLost = async () => {
+    const r = await step({ step: 'status' }).catch(() => null);
+    const now = r?.ok ? (r.body.view as ApproveView | undefined) : undefined;
+    if (now?.status === 'signing') {
+      await step({ step: 'wallet_error' }).catch(() => undefined);
+      setPhase('unknown');
+      tellApp(view, 'unknown');
+      return;
+    }
+    setNotice(t('refused.failed'));
+    setPhase('review');
+  };
+
   const approve = async () => {
-    if (busy.current || !signer) return;
+    if (busy.current) return;
+    // The wallet session can be over while this page's is not: sign in to the wallet first.
     if (!isAuthenticated) {
       openLoginModal();
       return;
     }
+    if (!signer) return;
     busy.current = true;
     setNotice(null);
+    setOtherWallet(false);
     setPhase('approving');
     try {
-      const proof = await getAccessToken();
-      if (!proof) throw new Error('no wallet session');
-      const r = await step({ step: 'approve', signerProof: proof });
+      const proof = await getAccessToken().catch(() => null);
+      if (!proof) {
+        setNotice(t('refused.signedOut'));
+        setPhase('review');
+        return;
+      }
+      let r: Awaited<ReturnType<typeof step>>;
+      try {
+        r = await step({ step: 'approve', signerProof: proof });
+      } catch {
+        await approveLost();
+        return;
+      }
       if (!r.ok) {
         const code = String(r.body.code ?? '');
         setNotice(t(refusalKey(code)));
+        setOtherWallet(code === 'signer_mismatch');
         setPhase(code === 'not_pending' ? 'refused' : 'review');
         return;
       }
@@ -272,10 +353,16 @@ export function ApproveClient({
           {t('onChain', { person: personName })}
         </p>
         {notice ? <Notice text={notice} /> : null}
+        {otherWallet ? (
+          <SwitchAccount
+            channel={view.channelSlug}
+            operationId={view.operationId}
+          />
+        ) : null}
         <Footer
           phase={phase}
           view={view}
-          ready={!isLoading && Boolean(signer)}
+          ready={!isLoading && (!isAuthenticated || Boolean(signer))}
           onApprove={approve}
           onCancel={cancel}
         />
@@ -289,6 +376,7 @@ function phaseOf(view: ApproveView): Phase {
     case 'pending':
       return 'review';
     case 'signing':
+      return 'elsewhere';
     case 'submitted':
       return 'waiting';
     case 'confirmed':
@@ -382,6 +470,8 @@ function Footer({
       return line(t('state.signing'));
     case 'waiting':
       return line(t('state.waiting'));
+    case 'elsewhere':
+      return line(t('state.elsewhere'));
     case 'done':
       return line(t('state.done'));
     case 'cancelled':

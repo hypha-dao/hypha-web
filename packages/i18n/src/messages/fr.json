@@ -6671,7 +6671,8 @@
         "cancelled": "Annulé. Rien n'a été créé.",
         "unknown": "Nous ne savons pas si ton portefeuille l'a envoyé. Vérifie l'activité de ton portefeuille avant de réessayer.",
         "failed": "Cela n'a pas pu être terminé.",
-        "unrecorded": "Ton portefeuille l'a envoyé, mais Hypha n'a pas pu l'enregistrer, donc il ne peut pas être confirmé ici. Vérifie l'activité de ton portefeuille et ne réessaie pas."
+        "unrecorded": "Ton portefeuille l'a envoyé, mais Hypha n'a pas pu l'enregistrer, donc il ne peut pas être confirmé ici. Vérifie l'activité de ton portefeuille et ne réessaie pas.",
+        "elsewhere": "Ceci a été approuvé et attend ton portefeuille, peut-être dans un autre onglet. Termine là-bas ; cette page se met à jour toute seule."
       },
       "refused": {
         "notPending": "Cette demande ne peut plus être approuvée. Reviens à l'app et recommence.",

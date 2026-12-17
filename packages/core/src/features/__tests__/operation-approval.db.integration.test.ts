@@ -22,6 +22,7 @@ const APP = `https://approve-app-${RUN}.example/cimd.json`;
 const PERSON_ID = 8_200_000 + Number(RUN);
 const OTHER_PERSON_ID = PERSON_ID + 1;
 const WEB3_ID = 900_000_000 + Number(RUN);
+const CREATOR = '0xAbC0000000000000000000000000000000000001' as const;
 const hex = (seed: string) =>
   `0x${Buffer.from(`${seed}-${RUN}`)
     .toString('hex')
@@ -101,6 +102,11 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         await pool.query(`delete from app_operations where client_id = $1`, [
           APP,
         ]);
+        await pool.query(
+          `delete from events where reference_entity = 'space' and reference_id in
+             (select id from spaces where slug like $1 or web3_space_id between $2 and $3)`,
+          [`approve-${RUN}-%`, WEB3_ID, WEB3_ID + 100],
+        );
         await pool.query(
           `delete from spaces where slug like $1 or web3_space_id between $2 and $3`,
           [`approve-${RUN}-%`, WEB3_ID, WEB3_ID + 100],
@@ -231,6 +237,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       executor: `0x${(WEB3_ID + k)
         .toString(16)
         .padStart(40, '0')}` as `0x${string}`,
+      creator: CREATOR,
       txHash: hex(`tx-${k}`),
     });
 
@@ -261,6 +268,14 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         spaceSlug: slug,
         web3SpaceId: WEB3_ID + 1,
       });
+      // The creator's join, as the Hypha app's create flow records it.
+      const joins = await source.query(
+        `select type, params from events where reference_entity = 'space' and reference_id = $1`,
+        [spaces.rows[0].id],
+      );
+      expect(joins.rows).toEqual([
+        { type: 'joinSpace', params: { memberAddress: CREATOR } },
+      ]);
       // Only in the channel's database.
       expect(
         (await platform.query(`select 1 from spaces where slug = $1`, [slug]))
@@ -277,7 +292,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       ).toBe(1);
     });
 
-    it('confirm writes nothing when the slug or the on-chain id is taken, or the tx is used', async () => {
+    it('confirm writes nothing when the slug or the on-chain id is taken', async () => {
       const a = await seed(source, {
         status: 'submitted',
         userOpHash: hex('userop-d'),
@@ -312,7 +327,9 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
           )
         ).kind,
       ).toBe('space_exists');
+    });
 
+    it('two operations in one transaction are both confirmed (a bundle)', async () => {
       const c = await seed(source, {
         status: 'submitted',
         userOpHash: hex('userop-f'),
@@ -332,11 +349,12 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
             db,
           )
         ).kind,
-      ).toBe('tx_in_use');
+      ).toBe('confirmed');
+      expect((await row(source, c.id)).tx_hash).toBe(confirmedTx);
       expect(
         (await source.query(`select 1 from spaces where slug = $1`, [c.slug]))
           .rowCount,
-      ).toBe(0);
+      ).toBe(1);
     });
 
     it('failOperation ends a submitted operation and keeps the on-chain id', async () => {

@@ -36,9 +36,9 @@ export const USER_OPERATION_EVENT = parseAbiItem(
 
 /** Base produces a block every two seconds. */
 const BLOCK_SECONDS = 2;
-/** Blocks searched before the estimated approval block (clock and estimate drift). */
+/** Blocks searched before the estimated first block (clock and estimate drift). */
 const LOOKBACK_BLOCKS = 60n;
-/** How far after the approval the user operation is looked for: one hour of blocks. */
+/** How far after that the user operation is looked for: one hour of blocks. */
 const SEARCH_BLOCKS = 1_800n;
 /** Blocks per log query, under common RPC range limits. */
 const LOG_CHUNK = 500n;
@@ -92,6 +92,8 @@ export type SpaceCreateCheckInput = {
   knownTxHash?: `0x${string}` | null;
   wallet: `0x${string}`;
   approvedAt: Date;
+  /** Where the search for the user operation starts: not before the approval. */
+  searchFrom: Date;
   input: SpaceCreateStoredInput;
 };
 
@@ -144,12 +146,12 @@ function userOperationEventIn(
 
 /**
  * The transaction that included the user operation, found by the EntryPoint's log, which is
- * indexed by the hash. Searched from just before the approval for an hour of blocks.
+ * indexed by the hash. Searched from just before `searchFrom` for an hour of blocks.
  */
 export async function findUserOperationTransaction(
   client: ChainClient,
   userOpHash: `0x${string}`,
-  approvedAt: Date,
+  searchFrom: Date,
 ): Promise<`0x${string}` | null> {
   const latest = await read(() => client.getBlockNumber());
   const head = await read(() => client.getBlock({ blockNumber: latest }));
@@ -157,7 +159,7 @@ export async function findUserOperationTransaction(
     Math.max(
       0,
       Math.ceil(
-        (Number(head.timestamp) * 1000 - approvedAt.getTime()) /
+        (Number(head.timestamp) * 1000 - searchFrom.getTime()) /
           1000 /
           BLOCK_SECONDS,
       ),
@@ -254,7 +256,7 @@ async function verify(
     const txHash = await findUserOperationTransaction(
       client,
       userOpHash,
-      check.approvedAt,
+      check.searchFrom,
     );
     if (!txHash) return { kind: 'pending' };
     receipt = await receiptOf(client, txHash);
@@ -290,9 +292,12 @@ async function verify(
   )
     return refused('before_approval', web3SpaceId);
 
+  // Every read is at the Space's own block: a node that does not have it yet errors (look again
+  // later) instead of answering with empty values, and later changes of the settings do not count.
   const factory = {
     address: SPACE_FACTORY_ADDRESS,
     abi: daoSpaceFactoryImplementationAbi,
+    blockNumber: receipt.blockNumber,
   } as const;
   const onChainExecutor = (await read(() =>
     client.readContract({

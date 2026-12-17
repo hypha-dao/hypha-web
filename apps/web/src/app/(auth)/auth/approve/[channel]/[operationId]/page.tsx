@@ -16,6 +16,7 @@ import {
   operationApprovalDeps,
 } from '../../../../../../lib/api-v2/wiring';
 import { approvalPagePath } from '../../_lib/paths';
+import { SwitchAccount } from '../../_lib/switch-account';
 import { ApproveClient } from '../../_lib/approve-client';
 
 export const dynamic = 'force-dynamic';
@@ -56,7 +57,12 @@ export default async function ApproveOperationPage({
     if (lang) login.set('lang', lang);
     redirect(`/auth/login?${login.toString()}`);
   }
-  const status = (title: string, message: string, detail?: string) => (
+  const status = (
+    title: string,
+    message: string,
+    detail?: string,
+    action?: React.ReactNode,
+  ) => (
     <AuthIntlProvider intl={intl}>
       <AuthFrame>
         <AuthCard>
@@ -66,7 +72,9 @@ export default async function ApproveOperationPage({
             title={title}
             message={message}
             detail={detail}
-          />
+          >
+            {action}
+          </AuthStatus>
         </AuthCard>
       </AuthFrame>
     </AuthIntlProvider>
@@ -95,6 +103,12 @@ export default async function ApproveOperationPage({
         withValues('operation.otherPerson', {
           name: clip(session.user.name, 80),
         }),
+        undefined,
+        <SwitchAccount
+          channel={channel}
+          operationId={operationId}
+          lang={lang}
+        />,
       );
     }
     return status(t('operation.title'), t('operation.refused.unavailable'));

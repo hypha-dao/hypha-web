@@ -6676,7 +6676,8 @@
         "cancelled": "Avbrutt. Ingenting ble opprettet.",
         "unknown": "Vi kan ikke si om lommeboken din sendte dette. Sjekk aktiviteten i lommeboken før du prøver igjen.",
         "failed": "Dette kunne ikke fullføres.",
-        "unrecorded": "Lommeboken din sendte dette, men Hypha klarte ikke å registrere det, så det kan ikke bekreftes her. Sjekk aktiviteten i lommeboken, og ikke prøv igjen."
+        "unrecorded": "Lommeboken din sendte dette, men Hypha klarte ikke å registrere det, så det kan ikke bekreftes her. Sjekk aktiviteten i lommeboken, og ikke prøv igjen.",
+        "elsewhere": "Dette er godkjent og venter på lommeboken din, kanskje i en annen fane. Fullfør det der; denne siden oppdateres av seg selv."
       },
       "refused": {
         "notPending": "Denne forespørselen kan ikke lenger godkjennes. Gå tilbake til appen og start på nytt.",

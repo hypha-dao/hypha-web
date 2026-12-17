@@ -27,7 +27,11 @@ export default async function AuthServerLoginPage({
       : null;
   return (
     <AuthIntlProvider intl={intl}>
-      <LoginClient next={next} />
+      <LoginClient
+        next={next}
+        // "Use a different account" on an approval page: ends the wallet session first.
+        switching={next !== null && raw.switch === '1'}
+      />
     </AuthIntlProvider>
   );
 }

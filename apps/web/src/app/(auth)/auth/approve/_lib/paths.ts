@@ -15,6 +15,20 @@ export function approvalPagePath(
   return `/auth/approve/${channel}/${operationId}`;
 }
 
+/** The login page that ends the wallet session first, then returns to the approval page. */
+export function switchAccountPath(
+  channel: string,
+  operationId: string,
+  lang?: string | null,
+): string {
+  const query = new URLSearchParams({
+    next: approvalPagePath(channel, operationId) ?? '',
+    switch: '1',
+  });
+  if (lang) query.set('lang', lang);
+  return `/auth/login?${query.toString()}`;
+}
+
 /** Whether a login `next` is an approval page (the login page returns there after signing in). */
 export function isApprovalPagePath(next: string): boolean {
   const m = /^\/auth\/approve\/([^/]+)\/([^/]+)$/.exec(next);

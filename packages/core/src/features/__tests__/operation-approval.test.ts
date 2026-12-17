@@ -82,6 +82,7 @@ const op = (over: Partial<StoredOperation> = {}): StoredOperation => ({
   result: null,
   errorCode: null,
   createdAt: new Date(NOW.getTime() - 60_000),
+  updatedAt: new Date(NOW.getTime() - 20_000),
   requestHash: 'h',
   ...over,
 });
@@ -390,6 +391,7 @@ describe('confirm', () => {
         slug: 'tidepool',
         sandbox: true,
         web3SpaceId: 42,
+        creator: WALLET,
         txHash: TX,
       }),
       { now: NOW },
@@ -472,13 +474,28 @@ describe('confirm', () => {
     });
   });
 
-  it('a transaction hash used by another operation fails it without that hash', async () => {
-    verify.mockResolvedValue(verified);
-    store.confirmSpaceCreate.mockResolvedValue({ kind: 'tx_in_use' });
-    await confirmOperation(submitted(), at, deps);
-    expect(store.failOperation).toHaveBeenCalledWith(
-      OP_ID,
-      expect.objectContaining({ code: 'verification_failed', txHash: null }),
+  it('searches from the approval, or from just before a hash saved long after it', async () => {
+    verify.mockResolvedValue({ kind: 'pending' });
+    const soon = submitted();
+    await confirmOperation(soon, at, deps);
+    expect(verify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ searchFrom: soon.approvedAt }),
+      deps.chain,
+    );
+    const savedAt = new Date(NOW.getTime() - 60_000);
+    await confirmOperation(
+      submitted({
+        approvedAt: new Date(NOW.getTime() - 3 * 3_600_000),
+        updatedAt: savedAt,
+      }),
+      at,
+      deps,
+    );
+    expect(verify).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        searchFrom: new Date(savedAt.getTime() - 10 * 60_000),
+      }),
+      deps.chain,
     );
   });
 

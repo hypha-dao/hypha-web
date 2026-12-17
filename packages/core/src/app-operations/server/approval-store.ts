@@ -1,5 +1,9 @@
 import { and, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
-import { appOperations, spaces } from '@hypha-platform/storage-postgres';
+import {
+  appOperations,
+  events,
+  spaces,
+} from '@hypha-platform/storage-postgres';
 import type { AppOperationResult } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
 import { isUniqueViolation } from '../../common/server/unique-violation';
@@ -30,6 +34,7 @@ const columns = {
   result: appOperations.result,
   errorCode: appOperations.errorCode,
   createdAt: appOperations.createdAt,
+  updatedAt: appOperations.updatedAt,
   requestHash: appOperations.requestHash,
 };
 
@@ -116,10 +121,7 @@ export async function recordUserOpHash(
     .where(
       and(
         ne(appOperations.id, where.id),
-        or(
-          eq(appOperations.userOpHash, lowered),
-          eq(appOperations.txHash, lowered),
-        ),
+        eq(appOperations.userOpHash, lowered),
       ),
     )
     .limit(1);
@@ -208,36 +210,27 @@ export async function failOperation(
         }
       : {}),
   };
-  const write = (withTx: boolean) =>
-    db
-      .update(appOperations)
-      .set(withTx && txHash ? { ...set, txHash: txHash.toLowerCase() } : set)
-      .where(
-        and(eq(appOperations.id, id), eq(appOperations.status, 'submitted')),
-      )
-      .returning();
-  try {
-    return (await write(true)).length === 1;
-  } catch (error) {
-    // The transaction hash is another operation's: fail without it.
-    if (isUniqueViolation(error)) return (await write(false)).length === 1;
-    throw error;
-  }
+  const rows = await db
+    .update(appOperations)
+    .set(txHash ? { ...set, txHash: txHash.toLowerCase() } : set)
+    .where(and(eq(appOperations.id, id), eq(appOperations.status, 'submitted')))
+    .returning();
+  return rows.length === 1;
 }
 
 export type ConfirmWrite =
   | { kind: 'confirmed'; result: AppOperationResult }
   | { kind: 'not_submitted' }
   | { kind: 'slug_taken' }
-  | { kind: 'space_exists' }
-  | { kind: 'tx_in_use' };
+  | { kind: 'space_exists' };
 
 /**
  * The verified Space, written: in one transaction of the channel's database, with the operation
- * row locked, the Space row is inserted and the operation becomes `confirmed`. Nothing is written
- * when the operation is no longer submitted, the slug or the on-chain id is taken in the channel,
- * or the transaction hash is another operation's; a failed write leaves it submitted, to be
- * confirmed again.
+ * row locked, the Space row and its creator's join event are inserted (as the Hypha app's create
+ * flow does) and the operation becomes `confirmed`. Nothing is written when the operation is no
+ * longer submitted, or the slug or the on-chain id is taken in the channel; a failed write leaves
+ * it submitted, to be confirmed again. Another operation may have the same transaction (a bundle):
+ * the on-chain id is what tells two Spaces apart.
  */
 export async function confirmSpaceCreate(
   op: { id: string },
@@ -248,6 +241,8 @@ export async function confirmSpaceCreate(
     sandbox: boolean;
     web3SpaceId: number;
     executor: `0x${string}`;
+    /** The person's wallet: the Space's first member on chain. */
+    creator: `0x${string}`;
     txHash: `0x${string}`;
   },
   { now }: { now: Date },
@@ -262,13 +257,6 @@ export async function confirmSpaceCreate(
     if (status !== 'submitted') return { kind: 'not_submitted' };
 
     const txHash = space.txHash.toLowerCase();
-    const [usedTx] = await tx
-      .select({ id: appOperations.id })
-      .from(appOperations)
-      .where(and(ne(appOperations.id, op.id), eq(appOperations.txHash, txHash)))
-      .limit(1);
-    if (usedTx) return { kind: 'tx_in_use' };
-
     const [existing] = await tx
       .select({ id: spaces.id })
       .from(spaces)
@@ -298,6 +286,13 @@ export async function confirmSpaceCreate(
     };
     const created = await createSpace(row, {
       db: tx as unknown as DbConfig['db'],
+    });
+    await tx.insert(events).values({
+      type: 'joinSpace',
+      referenceEntity: 'space',
+      referenceId: created.id,
+      parameters: { memberAddress: space.creator },
+      createdAt: now,
     });
     const result: AppOperationResult = {
       spaceId: created.id,
