@@ -150,6 +150,19 @@ describe('the approval page', () => {
     expect(wallet.signer!.send).not.toHaveBeenCalled();
   });
 
+  it('a lost approve on an operation that expired meanwhile does not offer Approve again', async () => {
+    serve({
+      approve: () => new Error('offline'),
+      status: () => ({ view: view({ status: 'expired' }) }),
+    });
+    mount();
+    await approve();
+    expect(screen.queryByText('approve')).toBeNull();
+    expect(screen.queryByText('refused.failed')).toBeNull();
+    expect(steps).toEqual(['approve', 'status']);
+    expect(wallet.signer!.send).not.toHaveBeenCalled();
+  });
+
   it('a lost approve that was claimed is closed, and the wallet is never asked', async () => {
     serve({
       approve: () => new Error('offline'),

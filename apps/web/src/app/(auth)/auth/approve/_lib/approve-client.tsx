@@ -289,6 +289,13 @@ export function ApproveClient({
       await closeUnsent();
       return;
     }
+    if (now && now.status !== 'pending') {
+      // It ended meanwhile (expired, cancelled in another tab): show that, not Approve.
+      setView(now);
+      setPhase(phaseOf(now));
+      tell(now, now.status);
+      return;
+    }
     setNotice(t('refused.failed'));
     setPhase('review');
   };
