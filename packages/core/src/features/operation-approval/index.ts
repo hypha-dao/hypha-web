@@ -14,6 +14,11 @@ import {
   selectOperationById,
 } from '../../data-access/operations';
 import {
+  allowSlugRetry,
+  releaseSlug,
+  reserveSlug,
+} from '../../data-access/space-index';
+import {
   APP_OPERATIONS_ACTOR,
   confirmOperation,
   type ConfirmDeps,
@@ -26,6 +31,7 @@ import type {
 import {
   OPERATION_ERROR_MESSAGES,
   SIGNING_WINDOW_MS,
+  SLUG_HOLD_MS,
   readOperationStatus,
   type OperationStatus,
 } from '../../app-operations/status';
@@ -269,11 +275,39 @@ export async function loadApproval(
   };
 }
 
+/** Who holds the slug of an opened operation in the Space-to-channel index. */
+const slugHolderOf = (opened: Opened, sub: string) => ({
+  channelId: opened.channel.id,
+  operationId: opened.op.id,
+  sub,
+});
+const slugOf = (opened: Opened) =>
+  (opened.op.input as unknown as SpaceCreateStoredInput).slug;
+
+/**
+ * A change to the slug's reservation that must not fail the step it follows: the step is already
+ * recorded, and the reservation's own times, or the confirm, settle it.
+ */
+async function bestEffort(
+  operationId: string,
+  what: string,
+  change: () => Promise<unknown>,
+): Promise<void> {
+  try {
+    await change();
+  } catch (error) {
+    console.warn(`[app-operations] ${what}: slug reservation not updated`, {
+      operationId,
+      name: (error as Error)?.name,
+    });
+  }
+}
+
 /**
  * Approve: checks the app may still have it approved, the person has a wallet, and the browser's
- * wallet session is the same person; then claims it (pending → signing, once) and returns the
- * call to sign and the signer to sign it with. The operation is `signing` before the wallet is
- * asked anything.
+ * wallet session is the same person; reserves the slug across all channels; then claims it
+ * (pending → signing, once) and returns the call to sign and the signer to sign it with. The slug
+ * is reserved and the operation is `signing` before the wallet is asked anything.
  */
 export async function approveOperation(
   where: ApprovalWhere & { signerProof: string },
@@ -302,15 +336,40 @@ export async function approveOperation(
     return { ok: false, code: 'slug_taken' };
   // The checks above take time: the expiry and the signing window count from the claim itself.
   const claimedAt = deps.now?.() ?? new Date();
+  const signingUntil = new Date(claimedAt.getTime() + SIGNING_WINDOW_MS);
+  const holder = slugHolderOf(opened, where.sub);
+  let reserved: boolean;
+  try {
+    reserved = await reserveSlug(input.slug, holder, {
+      now: claimedAt,
+      until: {
+        retryFrom: signingUntil,
+        expiresAt: new Date(claimedAt.getTime() + SLUG_HOLD_MS),
+      },
+    });
+  } catch (error) {
+    console.error('[app-operations] approve: slug not reserved', {
+      operationId: opened.op.id,
+      name: (error as Error)?.name,
+    });
+    return { ok: false, code: 'unavailable' };
+  }
+  if (!reserved) return { ok: false, code: 'slug_taken' };
   const claimed = await claimOperationForSigning(
     request,
     { id: opened.op.id, personId: opened.personId },
-    {
-      now: claimedAt,
-      signingUntil: new Date(claimedAt.getTime() + SIGNING_WINDOW_MS),
-    },
+    { now: claimedAt, signingUntil },
   );
-  if (!claimed) return { ok: false, code: 'not_pending' };
+  if (!claimed) {
+    // Approved twice at once: the other one has it, and the reservation is the operation's. Ended
+    // meanwhile (cancelled, expired): nothing will use the slug.
+    await bestEffort(opened.op.id, 'approve', async () => {
+      const current = await selectOperationById(request, opened.op.id);
+      if (current?.status === 'pending' || current?.status === 'rejected')
+        await releaseSlug(input.slug, holder);
+    });
+    return { ok: false, code: 'not_pending' };
+  }
   return {
     ok: true,
     call: spaceCreateCall(input),
@@ -349,6 +408,13 @@ export async function reportUserOperation(
       return { ok: true, status: readOperationStatus(current, now) };
     return { ok: false, code: 'not_signing' };
   }
+  // It may exist on chain from now on: the slug is held until the operation ends.
+  await bestEffort(opened.op.id, 'user operation', () =>
+    reserveSlug(slugOf(opened), slugHolderOf(opened, where.sub), {
+      now,
+      until: null,
+    }),
+  );
   return { ok: true, status: 'submitted' };
 }
 
@@ -400,6 +466,10 @@ export async function reportWalletError(
     { now },
   );
   if (!done) return { ok: false, code: 'not_signing' };
+  // Nobody else gets the slug yet (the wallet may have sent it), but the person can try again.
+  await bestEffort(opened.op.id, 'wallet error', () =>
+    allowSlugRetry(slugOf(opened), slugHolderOf(opened, where.sub), { now }),
+  );
   return { ok: true, status: 'unknown' };
 }
 

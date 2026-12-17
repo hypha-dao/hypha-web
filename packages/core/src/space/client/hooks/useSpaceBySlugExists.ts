@@ -3,6 +3,10 @@
 import React from 'react';
 import useSWR from 'swr';
 import { useDebounce } from 'use-debounce';
+import {
+  fetchSpaceSlugExists,
+  spaceSlugExistsEndpoint,
+} from './space-slug-exists';
 
 type UseSpaceBySlugExistsReturn = {
   exists?: boolean;
@@ -16,21 +20,13 @@ export const useSpaceBySlugExists = (
 ): UseSpaceBySlugExistsReturn => {
   const [debouncedSpaceSlug] = useDebounce(spaceSlug, 500);
   const endpoint = React.useMemo(
-    () => `/api/v1/spaces/${encodeURIComponent(debouncedSpaceSlug)}/exists`,
+    () => spaceSlugExistsEndpoint(debouncedSpaceSlug),
     [debouncedSpaceSlug],
   );
 
-  type FetchResult = { exists: boolean; spaceId?: number };
-
   const { data, isLoading, error } = useSWR(
     debouncedSpaceSlug ? endpoint : null,
-    async (endpoint: string) => {
-      const res = await fetch(endpoint);
-      if (!res.ok) {
-        throw new Error(`Failed to check slug existence: ${res.statusText}`);
-      }
-      return (await res.json()) as FetchResult;
-    },
+    (endpoint: string) => fetchSpaceSlugExists(endpoint),
   );
   const exists = data?.exists;
   const spaceId = data?.spaceId;

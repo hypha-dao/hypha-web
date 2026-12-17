@@ -4,9 +4,11 @@ import { Config } from '@wagmi/core';
 import { z } from 'zod';
 import { produce } from 'immer';
 import React, { useCallback } from 'react';
+import slugify from 'slugify';
 
 import { useSpaceMutationsWeb2Rsc } from './useSpaceMutations.web2.rsc';
 import { useSpaceMutationsWeb3Rpc } from './useSpaceMutations.web3.rpc';
+import { useSWRConfig } from 'swr';
 import useSWRMutation from 'swr/mutation';
 import {
   schemaCreateSpace,
@@ -20,6 +22,11 @@ import { publicClient } from '@hypha-platform/core/client';
 import { getSpaceFromLogs } from '../web3/dao-space-factory/get-space-created-event';
 import { useImageUpload } from '../../../assets/client';
 import { CreateSpaceInput } from '../../types';
+import {
+  SpaceSlugTakenError,
+  assertSpaceSlugFree,
+  spaceSlugExistsEndpoint,
+} from './space-slug-exists';
 import {
   clearExchangeCapitalsDraft,
   readExchangeCapitalsDraft,
@@ -155,6 +162,8 @@ export const useCreateSpaceOrchestrator = ({
     initialTaskState,
   );
 
+  const { mutate } = useSWRConfig();
+  const [slugError, setSlugError] = React.useState<SpaceSlugTakenError>();
   const progress = computeProgress(taskState);
   const [currentAction, setCurrentAction] = React.useState<string>();
 
@@ -198,6 +207,8 @@ export const useCreateSpaceOrchestrator = ({
         arg: CreateSpaceOrchestratorArg;
       },
     ) => {
+      // A new try: what the last one found about the slug no longer counts.
+      setSlugError(undefined);
       let web3SpaceIdResult: number | undefined = undefined;
       let web3Executor: string | undefined = undefined;
       const uploadedFileUrls: {
@@ -335,6 +346,19 @@ export const useCreateSpaceOrchestrator = ({
         discoverability,
       });
 
+      // The slug the server will use when none is given.
+      const slug = arg.slug || slugify(arg.title, { lower: true });
+      try {
+        await assertSpaceSlugFree(slug);
+      } catch (error) {
+        if (error instanceof SpaceSlugTakenError) {
+          setSlugError(error);
+          // The form asks this too: back on it, the link shows as taken.
+          void mutate(spaceSlugExistsEndpoint(slug));
+        }
+        throw error;
+      }
+
       const txHash = await web3.createSpace(inputCreateSpaceWeb3);
 
       const receipt = await publicClient.waitForTransactionReceipt({
@@ -403,11 +427,13 @@ export const useCreateSpaceOrchestrator = ({
 
   const errors = React.useMemo(() => {
     return [
+      slugError,
       web2.errorCreateSpaceMutation,
       web3.errorCreateSpace,
       web3.errorWaitSpaceFromTransaction,
     ].filter(Boolean);
   }, [
+    slugError,
     web2.errorCreateSpaceMutation,
     web3.errorCreateSpace,
     web3.errorWaitSpaceFromTransaction,
@@ -415,6 +441,7 @@ export const useCreateSpaceOrchestrator = ({
 
   const reset = useCallback(() => {
     resetTasks();
+    setSlugError(undefined);
     web2.resetCreateSpaceMutation();
     web3.resetCreateSpaceMutation();
   }, [resetTasks, web2, web3]);

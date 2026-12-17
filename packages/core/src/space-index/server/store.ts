@@ -1,0 +1,246 @@
+import { and, eq, sql } from 'drizzle-orm';
+import {
+  HYPHA_CHANNEL_ID,
+  spaceOwners,
+  spaceSlugs,
+} from '@hypha-platform/storage-postgres';
+import type { DbConfig } from '../../common/server/types';
+
+/**
+ * The Space-to-channel index (#2784), in the platform database: the one place a Space's slug is
+ * taken, for every channel, and the record of which channel owns an on-chain Space. Hypha's own
+ * Spaces are written by a database trigger (migration 0131); these functions are for a channel with
+ * its own database, whose app operations take a slug here before that database is written:
+ *
+ * approve ──reserve──▶ reserved, up to 24 hours ──hash known──▶ held ──confirm──▶ owned
+ *                          │                                     └──failed──▶ free
+ *                          └── no hash: the same person may take it again once the signing window
+ *                              is over, and anyone after the 24 hours
+ *
+ * Each step is one conditional write, so two channels asking at once get one answer.
+ */
+
+/** An app operation of a channel, and the person it is for. */
+export type SlugHolder = {
+  channelId: string;
+  operationId: string;
+  sub: string;
+};
+
+/** SQL: the reservation in `space_slugs` aliased by its table name may be taken by this holder. */
+const takeable = (by: SlugHolder | { sub: string | null }, now: Date) => {
+  const at = now.toISOString();
+  const operationId = 'operationId' in by ? by.operationId : null;
+  const channelId = 'channelId' in by ? by.channelId : null;
+  return sql`${spaceSlugs.state} = 'reserved' and (
+    (${operationId}::text is not null and ${spaceSlugs.operationId} = ${operationId}::text
+      and ${spaceSlugs.channelId} = ${channelId}::uuid)
+    or ${spaceSlugs.expiresAt} <= ${at}::timestamptz
+    or (${spaceSlugs.expiresAt} is not null
+      and ${spaceSlugs.retryFrom} <= ${at}::timestamptz
+      and ${spaceSlugs.reservedForSub} = ${by.sub}::text))`;
+};
+
+/**
+ * Whether the slug can be reserved now by this person (null: by anyone), in any channel. A hint for
+ * a form or a prepare: only `reserveSlug` takes it.
+ */
+export async function isSlugFree(
+  slug: string,
+  { sub, now }: { sub: string | null; now: Date },
+  { db }: DbConfig,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ free: sql<boolean>`${takeable({ sub }, now)}` })
+    .from(spaceSlugs)
+    .where(eq(spaceSlugs.slug, slug))
+    .limit(1);
+  return row ? row.free === true : true;
+}
+
+/**
+ * Reserve the slug for an approved operation; false when it is taken. `until` null holds it until
+ * the operation ends (its hash is known). Again for the same operation it is renewed, and a held
+ * one stays held.
+ */
+export async function reserveSlug(
+  slug: string,
+  holder: SlugHolder,
+  {
+    now,
+    until,
+  }: { now: Date; until: { retryFrom: Date; expiresAt: Date } | null },
+  { db }: DbConfig,
+): Promise<boolean> {
+  const same = sql`${spaceSlugs.operationId} = ${holder.operationId} and ${spaceSlugs.channelId} = ${holder.channelId}::uuid`;
+  const rows = await db
+    .insert(spaceSlugs)
+    .values({
+      slug,
+      channelId: holder.channelId,
+      state: 'reserved',
+      operationId: holder.operationId,
+      reservedForSub: holder.sub,
+      retryFrom: until?.retryFrom ?? null,
+      expiresAt: until?.expiresAt ?? null,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: spaceSlugs.slug,
+      set: {
+        channelId: holder.channelId,
+        operationId: holder.operationId,
+        reservedForSub: holder.sub,
+        web3SpaceId: null,
+        retryFrom: sql`case when ${same} and ${spaceSlugs.expiresAt} is null then null else excluded.retry_from end`,
+        expiresAt: sql`case when ${same} and ${spaceSlugs.expiresAt} is null then null else excluded.expires_at end`,
+        updatedAt: now,
+      },
+      setWhere: takeable(holder, now),
+    })
+    .returning();
+  return rows.length === 1;
+}
+
+/** The wallet failed before it returned a hash: the same person may take the slug again now. */
+export async function allowSlugRetry(
+  slug: string,
+  holder: SlugHolder,
+  { now }: { now: Date },
+  { db }: DbConfig,
+): Promise<void> {
+  await db
+    .update(spaceSlugs)
+    .set({ retryFrom: now, updatedAt: now })
+    .where(
+      and(
+        eq(spaceSlugs.slug, slug),
+        eq(spaceSlugs.state, 'reserved'),
+        eq(spaceSlugs.channelId, holder.channelId),
+        eq(spaceSlugs.operationId, holder.operationId),
+        sql`${spaceSlugs.expiresAt} is not null`,
+      ),
+    );
+}
+
+/**
+ * Give up what this operation has of the slug: its reservation, or its claim when the Space could
+ * not be saved in the channel after all. Another operation's, and any Space's, stays.
+ */
+export async function releaseSlug(
+  slug: string,
+  holder: SlugHolder,
+  { db }: DbConfig,
+): Promise<void> {
+  await db
+    .delete(spaceSlugs)
+    .where(
+      and(
+        eq(spaceSlugs.slug, slug),
+        eq(spaceSlugs.channelId, holder.channelId),
+        eq(spaceSlugs.operationId, holder.operationId),
+      ),
+    );
+}
+
+export type SpaceClaim = 'claimed' | 'slug_taken' | 'other_channel';
+
+class ClaimRefused extends Error {
+  constructor(readonly reason: Exclude<SpaceClaim, 'claimed'>) {
+    super(reason);
+  }
+}
+
+/**
+ * The Space is verified on chain: record its owner channel and its slug, both or neither, before
+ * the channel's own database is written. Repeated for the same operation it answers the same.
+ */
+export async function claimSpace(
+  slug: string,
+  holder: SlugHolder,
+  { web3SpaceId, now }: { web3SpaceId: number; now: Date },
+  { db }: DbConfig,
+): Promise<SpaceClaim> {
+  try {
+    return await db.transaction(async (tx): Promise<SpaceClaim> => {
+      const owner = await tx
+        .insert(spaceOwners)
+        .values({
+          web3SpaceId,
+          channelId: holder.channelId,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: spaceOwners.web3SpaceId,
+          set: { updatedAt: now },
+          setWhere: eq(spaceOwners.channelId, holder.channelId),
+        })
+        .returning();
+      if (owner.length !== 1) throw new ClaimRefused('other_channel');
+      const claimed = await tx
+        .insert(spaceSlugs)
+        .values({
+          slug,
+          channelId: holder.channelId,
+          state: 'owned',
+          web3SpaceId,
+          operationId: holder.operationId,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: spaceSlugs.slug,
+          set: {
+            channelId: holder.channelId,
+            state: 'owned',
+            web3SpaceId,
+            operationId: holder.operationId,
+            reservedForSub: null,
+            retryFrom: null,
+            expiresAt: null,
+            updatedAt: now,
+          },
+          setWhere: sql`(${takeable(holder, now)}) or (
+            ${spaceSlugs.state} = 'owned' and ${spaceSlugs.channelId} = ${
+            holder.channelId
+          }::uuid
+            and ${spaceSlugs.operationId} = ${holder.operationId}
+            and ${spaceSlugs.web3SpaceId} = ${web3SpaceId})`,
+        })
+        .returning();
+      if (claimed.length !== 1) throw new ClaimRefused('slug_taken');
+      return 'claimed';
+    });
+  } catch (error) {
+    if (error instanceof ClaimRefused) return error.reason;
+    throw error;
+  }
+}
+
+/**
+ * Whether a slug no Hypha Space has is taken all the same: by a Space of another channel, or by a
+ * live reservation. For the Hypha app's own check before a Space is created or renamed.
+ */
+export async function isSlugTakenBeyondHypha(
+  slug: string,
+  { now }: { now: Date },
+  { db }: DbConfig,
+): Promise<boolean> {
+  const [row] = await db
+    .select({
+      taken: sql<boolean>`(${spaceSlugs.state} = 'owned' and ${
+        spaceSlugs.channelId
+      } <> ${HYPHA_CHANNEL_ID}::uuid)
+        or (${spaceSlugs.state} = 'reserved' and (${
+        spaceSlugs.expiresAt
+      } is null or ${
+        spaceSlugs.expiresAt
+      } > ${now.toISOString()}::timestamptz))`,
+    })
+    .from(spaceSlugs)
+    .where(eq(spaceSlugs.slug, slug))
+    .limit(1);
+  return row?.taken === true;
+}
