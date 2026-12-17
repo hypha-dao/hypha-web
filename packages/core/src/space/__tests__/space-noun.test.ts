@@ -115,6 +115,24 @@ describe('resolveSpaceOverviewTitle', () => {
         'en',
       ),
     ).toBe('Circle overview');
+    expect(
+      resolveSpaceOverviewTitle(
+        { kind: 'other', custom: { fr: 'communauté' } },
+        'fr',
+      ),
+    ).toBe('Aperçu : Communauté');
+    expect(
+      resolveSpaceOverviewTitle(
+        { kind: 'other', custom: { es: 'comunidad' } },
+        'es',
+      ),
+    ).toBe('Resumen: Comunidad');
+    expect(
+      resolveSpaceOverviewTitle(
+        { kind: 'other', custom: { pt: 'comunidade' } },
+        'pt',
+      ),
+    ).toBe('Visão geral: Comunidade');
     expect(resolveSpaceOverviewTitle({ kind: 'other', custom: {} }, 'de')).toBe(
       'Space-Übersicht',
     );

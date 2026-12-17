@@ -847,13 +847,12 @@ function titleCaseWord(word: string): string {
 function otherOverviewTitle(locale: string, word: string): string {
   const w = word.trim();
   const titled = titleCaseWord(w);
-  if (locale === 'fr') {
-    return startsWithVowelSound(w) ? `Aperçu de l'${w}` : `Aperçu du ${w}`;
-  }
+  // Custom words have no grammatical gender, so these avoid du/del/do.
+  if (locale === 'fr') return `Aperçu : ${titled}`;
   if (locale === 'nl') return `${titled}-overzicht`;
   if (locale === 'de') return `${titled}-Übersicht`;
-  if (locale === 'es') return `Resumen del ${w}`;
-  if (locale === 'pt') return `Visão geral do ${w}`;
+  if (locale === 'es') return `Resumen: ${titled}`;
+  if (locale === 'pt') return `Visão geral: ${titled}`;
   if (locale === 'no') return `${titled}-oversikt`;
   if (locale === 'mk') return `Преглед на ${w}`;
   return `${titled} overview`;
