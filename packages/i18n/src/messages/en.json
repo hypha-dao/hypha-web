@@ -6624,9 +6624,9 @@
         },
         "compassWrite": {
           "title": "Write Compass",
-          "covers": "Add Compass sections, edit drafts, suggest removal, comment in their discussions.",
+          "covers": "Add Compass sections, edit drafts, suggest removal, withdraw suggested sections (which permanently deletes them), comment in their discussions.",
           "help": "Writes in your name, in the spaces below. It cannot submit a section for voting: you do that in Hypha with your wallet. Comments cannot be edited or removed. Not selected unless you tick it.",
-          "warning": "Hypha has not approved this app. If you allow this, it can add Compass sections, edit drafts and comment in their discussions in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+          "warning": "Hypha has not approved this app. If you allow this, it can add Compass sections, edit drafts, withdraw suggested sections (which permanently deletes them) and comment in their discussions in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
           "title": "Stay connected",

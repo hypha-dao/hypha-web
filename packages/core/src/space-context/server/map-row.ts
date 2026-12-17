@@ -81,6 +81,7 @@ export function mapSectionRow(
     proposalDocumentId: row.proposalDocumentId ?? null,
     ratifiedDocumentId: row.ratifiedDocumentId ?? null,
     ratifiedAt: toIso(row.ratifiedAt),
+    removedAt: toIso(row.removedAt),
     chatRoomId: row.chatRoomId?.trim() || null,
     updatedByPersonId: row.updatedByPersonId ?? null,
     createdAt,

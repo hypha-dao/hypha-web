@@ -92,6 +92,7 @@ const section = (
   proposalDocumentId: null,
   ratifiedDocumentId: null,
   ratifiedAt: null,
+  removedAt: null,
   chatRoomId: ROOM,
   updatedByPersonId: 7,
   createdAt: '2026-11-01T00:00:00.000Z',
@@ -245,6 +246,24 @@ describe('commentCompassSection', () => {
     });
     expect(await run()).toMatchObject({ field: 'room' });
     expect(mine.send).not.toHaveBeenCalled();
+  });
+
+  it('a room bound to two sections is refused before any Matrix read, join or send', async () => {
+    bindings.mockResolvedValue({
+      signalIds: [],
+      sectionIds: [42, 99],
+      elsewhere: false,
+    });
+    expect(await run()).toMatchObject({
+      field: 'room',
+      reason: 'room_not_bound',
+    });
+    expect(openPerson).not.toHaveBeenCalled();
+    expect(openBot).not.toHaveBeenCalled();
+    expect(join).not.toHaveBeenCalled();
+    expect(mine.send).not.toHaveBeenCalled();
+    expect(mine.membership).not.toHaveBeenCalled();
+    expect(mine.messages).not.toHaveBeenCalled();
   });
 
   it('a room of another kind is refused even for someone in it', async () => {

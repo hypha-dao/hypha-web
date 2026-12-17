@@ -6608,9 +6608,9 @@
         },
         "compassWrite": {
           "title": "Compass schrijven",
-          "covers": "Compass-secties toevoegen, concepten bewerken, verwijdering voorstellen, reageren in hun discussies.",
+          "covers": "Compass-secties toevoegen, concepten bewerken, verwijdering voorstellen, voorgestelde secties intrekken (wat ze permanent verwijdert), reageren in hun discussies.",
           "help": "Schrijft namens jou, in de spaces hieronder. Hij kan geen sectie ter stemming indienen: dat doe je in Hypha met je wallet. Reacties kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
-          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou Compass-secties toevoegen, concepten bewerken en reageren in hun discussies in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
+          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou Compass-secties toevoegen, concepten bewerken, voorgestelde secties intrekken (wat ze permanent verwijdert) en reageren in hun discussies in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "offlineAccess": {
           "title": "Verbonden blijven",

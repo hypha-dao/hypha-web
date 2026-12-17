@@ -94,7 +94,11 @@ export function presentCompassSection(
     contributorCount: section.contributorCount,
     title: section.title,
     officialMarkdown: official,
-    draftMarkdown: section.hasDraftChanges ? section.markdown : null,
+    draftMarkdown:
+      section.hasDraftChanges ||
+      (official == null && section.markdown.trim() !== '')
+        ? section.markdown
+        : null,
     lastEditorName: section.lastEditorName,
   };
 }

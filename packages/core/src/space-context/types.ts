@@ -23,6 +23,8 @@ export type SpaceContextSectionRecord = {
   proposalDocumentId: number | null;
   ratifiedDocumentId: number | null;
   ratifiedAt: string | null;
+  /** Set when a removal proposal passed; null while the section is live or a restore is pending. */
+  removedAt: string | null;
   chatRoomId: string | null;
   updatedByPersonId: number | null;
   createdAt: string;

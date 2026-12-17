@@ -6602,9 +6602,9 @@
         },
         "compassWrite": {
           "title": "Écrire Compass",
-          "covers": "Ajouter des sections Compass, modifier les brouillons, proposer leur retrait, commenter leurs discussions.",
+          "covers": "Ajouter des sections Compass, modifier les brouillons, proposer leur retrait, retirer des sections suggérées (ce qui les supprime définitivement), commenter leurs discussions.",
           "help": "Écrit en votre nom, dans les espaces ci-dessous. Elle ne peut pas soumettre une section au vote : vous le faites dans Hypha avec votre wallet. Les commentaires ne peuvent être ni modifiés ni supprimés. Non sélectionné sauf si vous cochez la case.",
-          "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra ajouter des sections Compass, modifier des brouillons et commenter leurs discussions en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
+          "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra ajouter des sections Compass, modifier des brouillons, retirer des sections suggérées (ce qui les supprime définitivement) et commenter leurs discussions en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
         "offlineAccess": {
           "title": "Rester connecté",

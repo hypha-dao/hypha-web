@@ -4,10 +4,7 @@ import { z } from 'zod';
 
 import type { WriteCtx } from '../../data-access/types';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
-import {
-  saveSpaceContextSectionDraft,
-  setSpaceContextSectionRemovalSuggested,
-} from '../../data-access/space-context';
+import { updateSpaceContextSection } from '../../data-access/space-context';
 import { failure, type Failure } from '../../access/failure';
 import {
   decideSpaceWrite,
@@ -25,7 +22,6 @@ import {
   type CompassSectionItem,
 } from '../list-compass-sections';
 import { spaceContextSectionKeySchema } from '../../space-context/validation';
-import type { SpaceContextSectionRecord } from '../../space-context/types';
 
 const MARKDOWN_MAX = 80_000;
 
@@ -74,7 +70,9 @@ export async function updateCompassSection(
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field =
-      issue?.code === 'custom' ? 'empty' : String(issue?.path[0] ?? '');
+      issue?.code === 'custom' && (issue.path?.length ?? 0) === 0
+        ? 'empty'
+        : String(issue?.path[0] ?? '');
     return failure(
       'invalid_input',
       field === 'empty'
@@ -112,31 +110,15 @@ export async function updateCompassSection(
     });
   }
 
-  let section: SpaceContextSectionRecord | null = null;
-
-  if (markdown !== undefined) {
-    const saved = await saveSpaceContextSectionDraft(ctx, {
-      spaceSlug,
-      sectionKey,
-      markdown,
-      personId: who.personId,
-    });
-    if (!saved.ok) return compassWriteFailure(saved.error);
-    section = saved.section;
-  }
-
-  if (pendingChange !== undefined) {
-    const suggested = await setSpaceContextSectionRemovalSuggested(ctx, {
-      spaceSlug,
-      sectionKey,
-      suggested: pendingChange === 'remove',
-      personId: who.personId,
-    });
-    if (!suggested.ok) return compassWriteFailure(suggested.error);
-    section = suggested.section;
-  }
-
-  if (!section) return failure('not_found', 'Not found');
+  const saved = await updateSpaceContextSection(ctx, {
+    spaceSlug,
+    sectionKey,
+    ...(markdown !== undefined ? { markdown } : {}),
+    ...(pendingChange !== undefined ? { pendingChange } : {}),
+    personId: who.personId,
+  });
+  if (!saved.ok) return compassWriteFailure(saved.error);
+  const section = saved.section;
 
   return {
     ok: true,

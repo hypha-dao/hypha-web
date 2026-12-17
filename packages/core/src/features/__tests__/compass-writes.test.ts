@@ -10,15 +10,11 @@ vi.mock('../../access/write-access', () => ({
   decideSpaceWrite: (...a: unknown[]) => decide(...a),
 }));
 const suggest = vi.fn();
-const saveDraft = vi.fn();
-const setRemoval = vi.fn();
+const patch = vi.fn();
 const discard = vi.fn();
 vi.mock('../../data-access/space-context', () => ({
   suggestSpaceContextSection: (_r: unknown, ...a: unknown[]) => suggest(...a),
-  saveSpaceContextSectionDraft: (_r: unknown, ...a: unknown[]) =>
-    saveDraft(...a),
-  setSpaceContextSectionRemovalSuggested: (_r: unknown, ...a: unknown[]) =>
-    setRemoval(...a),
+  updateSpaceContextSection: (_r: unknown, ...a: unknown[]) => patch(...a),
   discardSpaceContextSectionSuggestion: (_r: unknown, ...a: unknown[]) =>
     discard(...a),
 }));
@@ -72,6 +68,7 @@ const section = (
   proposalDocumentId: null,
   ratifiedDocumentId: null,
   ratifiedAt: null,
+  removedAt: null,
   chatRoomId: null,
   updatedByPersonId: 7,
   createdAt: '2026-12-15T00:00:00.000Z',
@@ -94,8 +91,7 @@ beforeEach(() => {
   decide.mockResolvedValue({ ok: true });
   take.mockResolvedValue({ ok: true });
   suggest.mockResolvedValue({ ok: true, section: section() });
-  saveDraft.mockResolvedValue({ ok: true, section: section() });
-  setRemoval.mockResolvedValue({
+  patch.mockResolvedValue({
     ok: true,
     section: section({ pendingChange: 'remove', sectionKey: 'mission' }),
   });
@@ -202,16 +198,11 @@ describe('updateCompassSection', () => {
       ctx(),
       deps(),
     );
-    expect(saveDraft).toHaveBeenCalledWith({
+    expect(patch).toHaveBeenCalledWith({
       spaceSlug: 'alpha',
       sectionKey: 'mission',
       markdown: 'New draft.',
-      personId: 7,
-    });
-    expect(setRemoval).toHaveBeenCalledWith({
-      spaceSlug: 'alpha',
-      sectionKey: 'mission',
-      suggested: true,
+      pendingChange: 'remove',
       personId: 7,
     });
     expect(take).toHaveBeenCalledWith('compass.edit:test-channel:7');
@@ -228,8 +219,27 @@ describe('updateCompassSection', () => {
         deps(),
       ),
     ).toMatchObject({ ok: false, code: 'invalid_input', field: 'empty' });
-    expect(saveDraft).not.toHaveBeenCalled();
-    expect(setRemoval).not.toHaveBeenCalled();
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it('an unknown section key is not treated as an empty patch', async () => {
+    expect(
+      await updateCompassSection(
+        {
+          spaceSlug: 'alpha',
+          sectionKey: 'unknown-key',
+          markdown: 'New draft.',
+        },
+        ctx(),
+        deps(),
+      ),
+    ).toMatchObject({
+      ok: false,
+      code: 'invalid_input',
+      field: 'sectionKey',
+      message: 'Unknown section.',
+    });
+    expect(patch).not.toHaveBeenCalled();
   });
 
   it('withdraws a removal suggestion with pendingChange null', async () => {
@@ -238,13 +248,29 @@ describe('updateCompassSection', () => {
       ctx(),
       deps(),
     );
-    expect(setRemoval).toHaveBeenCalledWith({
+    expect(patch).toHaveBeenCalledWith({
       spaceSlug: 'alpha',
       sectionKey: 'mission',
-      suggested: false,
+      pendingChange: null,
       personId: 7,
     });
-    expect(saveDraft).not.toHaveBeenCalled();
+  });
+
+  it('a refused combined patch does not report success', async () => {
+    patch.mockResolvedValue({ ok: false, error: 'not_allowed' });
+    expect(
+      await updateCompassSection(
+        {
+          spaceSlug: 'alpha',
+          sectionKey: 'custom-abc123',
+          markdown: 'Changed.',
+          pendingChange: 'remove',
+        },
+        ctx(),
+        deps(),
+      ),
+    ).toMatchObject({ ok: false, code: 'forbidden', field: 'section' });
+    expect(patch).toHaveBeenCalledTimes(1);
   });
 });
 

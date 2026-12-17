@@ -6604,9 +6604,9 @@
         },
         "compassWrite": {
           "title": "Escrever Compass",
-          "covers": "Adicionar secções de Compass, editar rascunhos, sugerir a sua remoção, comentar nas conversas.",
+          "covers": "Adicionar secções de Compass, editar rascunhos, sugerir a sua remoção, retirar secções sugeridas (o que as elimina de forma permanente), comentar nas conversas.",
           "help": "Escreve em seu nome, nos espaços abaixo. Não pode submeter uma secção a votação: isso faz-se no Hypha com a sua wallet. Os comentários não podem ser editados nem removidos. Só fica selecionado se o marcar.",
-          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode adicionar secções de Compass, editar rascunhos e comentar nas conversas em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
+          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode adicionar secções de Compass, editar rascunhos, retirar secções sugeridas (o que as elimina de forma permanente) e comentar nas conversas em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "offlineAccess": {
           "title": "Manter a ligação",

@@ -75,16 +75,19 @@ export async function getCompassSection(
   const live = overview.sections.some(
     (section) => section.sectionKey === sectionKey,
   );
-  const removed = overview.removedSections.some(
-    (section) => section.sectionKey === sectionKey,
-  );
+  // Same rule as listSpaceContextSections: a restore (`pendingChange: 'add'`)
+  // is live even if the overview still lists a stale removed card.
+  const removed =
+    detail.section.removedAt != null && detail.section.pendingChange !== 'add';
+  const presented = presentCompassSection(detail.section);
 
   return {
     ok: true,
     data: {
-      ...presentCompassSection(detail.section),
+      ...presented,
+      proposable: removed && !live ? false : presented.proposable,
       spaceSlug: overview.spaceSlug,
-      removed: removed && !live,
+      removed,
       markdown: detail.section.markdown,
       asOf: new Date().toISOString(),
     },

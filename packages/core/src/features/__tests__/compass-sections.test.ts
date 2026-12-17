@@ -52,6 +52,7 @@ const record = (
   proposalDocumentId: null,
   ratifiedDocumentId: null,
   ratifiedAt: null,
+  removedAt: null,
   chatRoomId: null,
   updatedByPersonId: 7,
   createdAt: '2026-11-01T00:00:00.000Z',
@@ -104,6 +105,22 @@ describe('presentCompassSection', () => {
     expect(presented.draftMarkdown).toBeNull();
     expect(presented.discussion).toBe('ready');
     expect(presented.proposable).toBe(false);
+  });
+
+  it('a never-ratified custom addition exposes its markdown as the working draft', () => {
+    const presented = presentCompassSection(
+      record({
+        sectionKey: 'custom-abc123',
+        title: 'Shared source',
+        isCustom: true,
+        pendingChange: 'add',
+        ratifiedMarkdown: null,
+        hasDraftChanges: false,
+        markdown: 'A new source.',
+      }),
+    );
+    expect(presented.officialMarkdown).toBeNull();
+    expect(presented.draftMarkdown).toBe('A new source.');
   });
 });
 
@@ -209,6 +226,7 @@ describe('getCompassSection', () => {
       sectionKey: 'custom-abc123',
       title: 'Old',
       isCustom: true,
+      removedAt: '2026-11-01T00:00:00.000Z',
     });
     sync.mockResolvedValue({
       spaceSlug: 'alpha',
@@ -229,6 +247,68 @@ describe('getCompassSection', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.data.removed).toBe(true);
+  });
+
+  it('a removed section with draft changes is not proposable', async () => {
+    const section = record({
+      sectionKey: 'custom-abc123',
+      title: 'Old',
+      isCustom: true,
+      status: 'ratified',
+      ratifiedMarkdown: 'Official.',
+      markdown: 'Working draft.',
+      hasDraftChanges: true,
+      removedAt: '2026-11-01T00:00:00.000Z',
+    });
+    sync.mockResolvedValue({
+      spaceSlug: 'alpha',
+      sections: [],
+      removedSections: [
+        {
+          sectionKey: 'custom-abc123',
+          title: 'Old',
+          removedAt: '2026-11-01T00:00:00.000Z',
+        },
+      ],
+    });
+    getSection.mockResolvedValue({ section, messages: [] });
+    const r = await getCompassSection(
+      { spaceSlug: 'alpha', sectionKey: 'custom-abc123' },
+      ctx,
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.removed).toBe(true);
+    expect(r.data.proposable).toBe(false);
+  });
+
+  it('a restored section is not removed even when the overview still lists it as removed', async () => {
+    const section = record({
+      sectionKey: 'custom-abc123',
+      title: 'Old',
+      isCustom: true,
+      pendingChange: 'add',
+      removedAt: null,
+    });
+    sync.mockResolvedValue({
+      spaceSlug: 'alpha',
+      sections: [],
+      removedSections: [
+        {
+          sectionKey: 'custom-abc123',
+          title: 'Old',
+          removedAt: '2026-11-01T00:00:00.000Z',
+        },
+      ],
+    });
+    getSection.mockResolvedValue({ section, messages: [] });
+    const r = await getCompassSection(
+      { spaceSlug: 'alpha', sectionKey: 'custom-abc123' },
+      ctx,
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.removed).toBe(false);
   });
 
   it('an unknown section key is invalid input', async () => {

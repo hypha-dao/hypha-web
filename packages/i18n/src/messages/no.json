@@ -6607,9 +6607,9 @@
         },
         "compassWrite": {
           "title": "Skrive Compass",
-          "covers": "Legge til Compass-avsnitt, redigere utkast, foreslå fjerning, kommentere i diskusjonene.",
+          "covers": "Legge til Compass-avsnitt, redigere utkast, foreslå fjerning, trekke tilbake foreslåtte avsnitt (som sletter dem permanent), kommentere i diskusjonene.",
           "help": "Skriver i ditt navn, i områdene nedenfor. Den kan ikke sende et avsnitt til avstemning: det gjør du i Hypha med wallet-en din. Kommentarer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
-          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den legge til Compass-avsnitt, redigere utkast og kommentere i diskusjonene i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den legge til Compass-avsnitt, redigere utkast, trekke tilbake foreslåtte avsnitt (som sletter dem permanent) og kommentere i diskusjonene i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "offlineAccess": {
           "title": "Forbli tilkoblet",

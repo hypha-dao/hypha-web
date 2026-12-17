@@ -99,7 +99,7 @@ export async function findRoomBindings(
       .select({ id: spaceContextSections.id })
       .from(spaceContextSections)
       .where(sql`btrim(${spaceContextSections.chatRoomId}) = ${roomId}`)
-      .limit(1),
+      .limit(2),
     db
       .select({ id: spaceQuests.id })
       .from(spaceQuests)

@@ -305,6 +305,82 @@ export async function setSpaceContextSectionRemovalSuggested(
   return toWriteResult(updated, db);
 }
 
+class SpaceContextWriteRefusal extends Error {
+  readonly result: Extract<SpaceContextWriteResult, { ok: false }>;
+  constructor(result: Extract<SpaceContextWriteResult, { ok: false }>) {
+    super(result.error);
+    this.name = 'SpaceContextWriteRefusal';
+    this.result = result;
+  }
+}
+
+/**
+ * Write the working draft and/or the removal flag. When both are given they
+ * run in one transaction (same pattern as ratification at 570), so a refused
+ * removal does not leave a draft change behind.
+ */
+export async function updateSpaceContextSection(
+  {
+    spaceSlug,
+    sectionKey,
+    markdown,
+    pendingChange,
+    personId,
+  }: {
+    spaceSlug: string;
+    sectionKey: SpaceContextSectionKey;
+    markdown?: string;
+    pendingChange?: 'remove' | null;
+    personId?: number | null;
+  },
+  { db }: DbConfig,
+): Promise<SpaceContextWriteResult> {
+  const apply = async (
+    tx: DbConfig['db'],
+  ): Promise<SpaceContextWriteResult> => {
+    let result: SpaceContextWriteResult | null = null;
+    if (markdown !== undefined) {
+      result = await saveSpaceContextSectionDraft(
+        { spaceSlug, sectionKey, markdown, personId },
+        { db: tx },
+      );
+      if (!result.ok) return result;
+    }
+    if (pendingChange !== undefined) {
+      result = await setSpaceContextSectionRemovalSuggested(
+        {
+          spaceSlug,
+          sectionKey,
+          suggested: pendingChange === 'remove',
+          personId,
+        },
+        { db: tx },
+      );
+    }
+    return result ?? { ok: false, error: 'not_found' };
+  };
+
+  const both = markdown !== undefined && pendingChange !== undefined;
+  const transactional = db as DbConfig['db'] & {
+    transaction?: (
+      fn: (tx: DbConfig['db']) => Promise<SpaceContextWriteResult>,
+    ) => Promise<SpaceContextWriteResult>;
+  };
+  if (both && typeof transactional.transaction === 'function') {
+    try {
+      return await transactional.transaction(async (tx) => {
+        const result = await apply(tx);
+        if (!result.ok) throw new SpaceContextWriteRefusal(result);
+        return result;
+      });
+    } catch (error) {
+      if (error instanceof SpaceContextWriteRefusal) return error.result;
+      throw error;
+    }
+  }
+  return apply(db);
+}
+
 /**
  * Withdraw a suggested addition. A new section that was never ratified is
  * deleted; a suggested restore leaves the section removed.

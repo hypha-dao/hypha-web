@@ -8,6 +8,7 @@ import {
   setSpaceContextSectionChatRoom as setSpaceContextSectionChatRoomQuery,
   setSpaceContextSectionRemovalSuggested as setSpaceContextSectionRemovalSuggestedQuery,
   suggestSpaceContextSection as suggestSpaceContextSectionQuery,
+  updateSpaceContextSection as updateSpaceContextSectionQuery,
   syncSpaceContextProposalStatuses as syncSpaceContextProposalStatusesQuery,
 } from '../space-context/server';
 import { connectionFor } from './connection';
@@ -67,6 +68,16 @@ export function setSpaceContextSectionRemovalSuggested(
   input: Parameters<typeof setSpaceContextSectionRemovalSuggestedQuery>[0],
 ) {
   return setSpaceContextSectionRemovalSuggestedQuery(input, {
+    db: connectionFor(request),
+  });
+}
+
+/** Write the working draft and/or the removal flag, in one transaction when both are given. */
+export function updateSpaceContextSection(
+  request: DataRequest,
+  input: Parameters<typeof updateSpaceContextSectionQuery>[0],
+) {
+  return updateSpaceContextSectionQuery(input, {
     db: connectionFor(request),
   });
 }

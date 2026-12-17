@@ -86,7 +86,10 @@ describe('consent text of compass:write', () => {
     const { title, covers, help, warning } = read('en');
     expect(title).toBe('Write Compass');
     expect(covers).toMatch(/Add Compass sections/i);
+    expect(covers).toMatch(/withdraw/i);
+    expect(covers).toMatch(/permanently deletes/i);
     expect(covers).toMatch(/comment/i);
+    expect(warning).toMatch(/withdraw/i);
     expect(help).toMatch(/in your name/i);
     expect(help).toMatch(/cannot submit a section for voting/i);
     expect(help).toMatch(/wallet/i);
