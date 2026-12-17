@@ -1,5 +1,6 @@
 'use client';
 
+import { CallAttentionNameResolver } from './human-chat-panel/call-attention-name-resolver';
 import { signalDetailPath } from '../coherence/lib/signal-detail-path';
 import React from 'react';
 import { createPortal } from 'react-dom';
@@ -7,16 +8,19 @@ import { useTranslations } from 'next-intl';
 import {
   AppWindow,
   ArrowUpRight,
+  CheckCircle2,
   Fullscreen,
   Loader2,
   Maximize2,
   Minimize,
   Minimize2,
+  X,
 } from 'lucide-react';
 import { getEnableCallDocumentPip } from '@hypha-platform/feature-flags/client';
 import {
   useMatrix,
   useMe,
+  useSpaceBySlug,
   type SpaceGroupCallCaptureMode,
 } from '@hypha-platform/core/client';
 import {
@@ -32,7 +36,6 @@ import {
   HumanChatPanelCallSwitchConfirmDialog,
   HumanChatPanelCallRefreshConfirmDialog,
   HumanChatPanelScreenshareTakeoverDialog,
-  HumanChatPanelCallRaisedHandsStrip,
   persistCallLayoutChoice,
   readCallLayoutChoices,
   type CallCameraLayoutId,
@@ -91,7 +94,9 @@ import {
 import { useScreenshareTabAudioPrompt } from './human-chat-panel/use-screenshare-tab-audio-prompt';
 import {
   buildCallSurfaceNotices,
+  CallAttentionChip,
   CallNoticeSlot,
+  useCallAttentionNotice,
   CALL_NOTICE_ID_RECORDING,
   CallRecordingChip,
   dismissCallSurfaceNoticeSource,
@@ -559,10 +564,19 @@ function persistDockGeometry(next: DockGeometry): void {
 
 type GlobalCallDockOverlayProps = {
   useMembers: UseMembers;
+  /**
+   * Follows "go to the call's Space" (a main-app path: the Space's Signals
+   * tab or a signal's page). Default: the router's `push`.
+   */
+  navigate?: (href: string) => void;
+  /** The recording and transcript menu is offered (default true). */
+  captureAvailable?: boolean;
 };
 
 export function GlobalCallDockOverlay({
   useMembers,
+  navigate,
+  captureAvailable = true,
 }: GlobalCallDockOverlayProps) {
   const t = useTranslations('GlobalCallDock');
   const tCapture = useTranslations('HumanChatPanel');
@@ -588,7 +602,7 @@ export function GlobalCallDockOverlay({
     activeRoomId,
     activeSpaceSlug,
     pinnedCallSpaceSlug,
-    showFloatingDock,
+    showFloatingDock: callDockInUse,
     dockMode,
     setDockMode,
     pendingRoomSwitchConfirm,
@@ -683,11 +697,15 @@ export function GlobalCallDockOverlay({
     sendReaction,
     toggleRaiseHand,
     raisedHands,
+    savedCapture,
+    dismissSavedCapture,
     getFloatingReactions,
     isHandRaised,
     getRaiseHandOrder,
     floatingReactionsVersion,
   } = useGlobalCallDock();
+  /** #2857: the dock also shows the "saved" screen for a moment after the call ended. */
+  const showFloatingDock = callDockInUse || savedCapture?.afterCall === true;
 
   const {
     onStartScreenshare,
@@ -1550,13 +1568,15 @@ export function GlobalCallDockOverlay({
     openHumanChatPanel();
 
     if (normalizedPath !== destinationHref) {
-      router.push(destinationHref);
+      if (navigate) navigate(destinationHref);
+      else router.push(destinationHref);
     }
   }, [
     activeRoomId,
     callSpaceSlug,
     locale,
     openCoherenceChat,
+    navigate,
     openHumanChatPanel,
     pathname,
     router,
@@ -1641,6 +1661,61 @@ export function GlobalCallDockOverlay({
     captureCardRef.current.label = captureActorLabel;
   }
   const captureCardLabel = captureCardRef.current?.label ?? captureActorLabel;
+  const raisedUserIds = React.useMemo(
+    () => (raisedHands ?? []).map((entry) => entry.userId),
+    [raisedHands],
+  );
+  const [raisedNames, setRaisedNames] = React.useState<
+    Readonly<Record<string, string>>
+  >({});
+  const onRaisedName = React.useCallback(
+    (userId: string, name: string) =>
+      setRaisedNames((current) =>
+        current[userId] === name ? current : { ...current, [userId]: name },
+      ),
+    [],
+  );
+  // A name is kept only while its hand is up: a later raise resolves it again.
+  React.useEffect(() => {
+    setRaisedNames((current) => {
+      const kept = Object.entries(current).filter(([userId]) =>
+        raisedUserIds.includes(userId),
+      );
+      return kept.length === Object.keys(current).length
+        ? current
+        : Object.fromEntries(kept);
+    });
+  }, [raisedUserIds]);
+  const attention = useCallAttentionNotice({
+    // The call itself, not the dock: the dock also stays up for an upload or the saved screen.
+    inCall: callMediaActive,
+    connected: noticesConnected,
+    namesReady: raisedUserIds.every((userId) => userId in raisedNames),
+    raised: raisedUserIds,
+    resolveName: (userId) =>
+      raisedNames[userId] ?? tCapture('callCaptureConsentActorFallback'),
+    title: tCapture('callRaisedHandsTitle'),
+  });
+  /** #2857: the name of the call's own space (the one the upload went to), never the browsed one. */
+  const { space: savedCaptureSpace, isLoading: savedCaptureSpaceLoading } =
+    useSpaceBySlug(savedCapture?.spaceSlug ?? '');
+  const savedCaptureName = savedCaptureSpace?.title?.trim() || null;
+  const savedCaptureWording = (saved: {
+    kind: 'recording' | 'transcript';
+    spaceName: string | null;
+  }) => {
+    const transcript = saved.kind === 'transcript';
+    return saved.spaceName
+      ? tCapture(
+          transcript ? 'callNoticeTranscriptSaved' : 'callNoticeRecordingSaved',
+          { space: saved.spaceName },
+        )
+      : tCapture(
+          transcript
+            ? 'callNoticeTranscriptSavedNoName'
+            : 'callNoticeRecordingSavedNoName',
+        );
+  };
   const surfaceNotices = buildCallSurfaceNotices(
     {
       visible: noticesVisible,
@@ -1676,6 +1751,11 @@ export function GlobalCallDockOverlay({
       recordingWarningCode: recordingWarning?.code ?? null,
       canRetryRecordingUpload,
       onRetryRecordingUpload: () => void retryRecordingUpload(),
+      // Held back while the name loads, so the notice does not change its wording on screen.
+      captureSaved:
+        savedCapture && !savedCapture.afterCall && !savedCaptureSpaceLoading
+          ? { kind: savedCapture.kind, spaceName: savedCaptureName }
+          : null,
     },
     {
       camera: (notice) => {
@@ -1823,6 +1903,7 @@ export function GlobalCallDockOverlay({
       recordingSaving: tCapture('callNoticeRecordingSaving'),
       recordingSaveFailed: tCapture('callNoticeRecordingSaveFailed'),
       retryUpload: tCapture('callCaptureRetryUpload'),
+      captureSaved: savedCaptureWording,
     },
   );
   const noticeSources = {
@@ -1832,14 +1913,18 @@ export function GlobalCallDockOverlay({
     dismissTabAudio: dismissScreenshareTabAudioHint,
     dismissCameraBlocked: dismissCameraAccessBlocked,
     dismissCallError,
+    dismissCaptureSaved: dismissSavedCapture,
   };
   /** A notice that faded also clears its source, so the same event can show it again. */
   const noticeQueue = useCallNoticeQueue(
-    connectionNotice.notice
-      ? [...surfaceNotices, connectionNotice.notice]
-      : surfaceNotices,
+    [
+      ...surfaceNotices,
+      ...(attention.notice ? [attention.notice] : []),
+      ...(connectionNotice.notice ? [connectionNotice.notice] : []),
+    ],
     {
       onExpire: (id) => {
+        attention.onGone(id);
         dismissCallSurfaceNoticeSource(id, noticeSources);
         connectionNotice.onExpire(id);
       },
@@ -1865,12 +1950,15 @@ export function GlobalCallDockOverlay({
     ...noticeQueue,
     dismiss: (id: string) => {
       noticeQueue.dismiss(id);
+      attention.onGone(id);
       dismissCallSurfaceNoticeSource(id, noticeSources);
       connectionNotice.onExpire(id);
     },
   };
 
-  if (!showFloatingDock || !activeRoomId) {
+  // After leaving, the page may have no room of its own: the confirmation keeps the call's.
+  const dockRoomId = activeRoomId || savedCapture?.roomId || null;
+  if (!showFloatingDock || !dockRoomId) {
     return (
       <>
         {callSwitchConfirmDialog}
@@ -1879,12 +1967,19 @@ export function GlobalCallDockOverlay({
     );
   }
 
-  const captureUploadFinalizing =
-    recordingStatus === 'uploading' &&
+  const outOfCall =
     callState !== 'connected' &&
     callState !== 'connecting' &&
     callState !== 'awaiting_media' &&
     callState !== 'initializing';
+  /** #2857: the call has ended and its recording was stored; shown for a moment before closing. */
+  const captureSavedFinal =
+    savedCapture?.afterCall === true &&
+    recordingStatus === 'idle' &&
+    outOfCall &&
+    callState !== 'disconnecting';
+  const captureUploadFinalizing =
+    (recordingStatus === 'uploading' && outOfCall) || captureSavedFinal;
   /** Where the host really is: the PiP layout applies only once the dock has moved there. */
   const inDocumentPip = dockHost.hostInPip;
   const dockCompact = inDocumentPip;
@@ -2155,11 +2250,9 @@ export function GlobalCallDockOverlay({
     />
   );
 
-  const showRaisedHandsStrip =
-    !captureUploadFinalizing && raisedHands.length > 0 && !inDocumentPip;
-  /** Raised hands and the upload-finalizing line; every notice is in the notice slot. */
-  const surfaceBanners = captureUploadFinalizing ? (
-    recordingError?.trim() ? (
+  /** The upload-finalizing error line; every notice is in the notice slot. */
+  const surfaceBanners =
+    captureUploadFinalizing && recordingError?.trim() ? (
       <p
         className={cn(
           'bg-black/55 px-3 py-1.5 text-[11px] backdrop-blur-md',
@@ -2168,16 +2261,7 @@ export function GlobalCallDockOverlay({
       >
         {recordingError}
       </p>
-    ) : null
-  ) : showRaisedHandsStrip ? (
-    <div className="flex max-h-[min(45vh,18rem)] flex-col overflow-y-auto text-foreground">
-      <HumanChatPanelCallRaisedHandsStrip
-        raisedHands={raisedHands}
-        resolveMemberLabel={resolveMemberLabel}
-        className={cn('border-x-0', isTouchDock && 'border-border bg-muted')}
-      />
-    </div>
-  ) : null;
+    ) : null;
 
   const surfaceControls: CallSurfaceControlsProps | null =
     captureUploadFinalizing
@@ -2212,6 +2296,7 @@ export function GlobalCallDockOverlay({
           recordingWarning,
           canRetryRecordingUpload,
           onRetryRecordingUpload: () => void retryRecordingUpload(),
+          captureAvailable,
           onLeave: () => {
             void leave();
           },
@@ -2241,6 +2326,16 @@ export function GlobalCallDockOverlay({
       )}
       style={{ ...spaceAccentStyles, ...containerStyle }}
     >
+      {raisedUserIds.map((userId) => (
+        <CallAttentionNameResolver
+          key={userId}
+          userId={userId}
+          room={client?.getRoom(dockRoomId) ?? null}
+          resolveMemberLabel={resolveMemberLabel}
+          fallback={tCapture('callCaptureConsentActorFallback')}
+          onName={onRaisedName}
+        />
+      ))}
       <CallSurface
         mode={surfaceMode}
         inPip={inDocumentPip}
@@ -2256,27 +2351,41 @@ export function GlobalCallDockOverlay({
         placement={controlsPlacement}
         onPlacementChange={onControlsPlacementChange}
         holdChromeVisible={noticeView.holdsControls}
-        recordingChip={
-          captureConsent && callState === 'connected' ? (
-            <CallRecordingChip
-              paused={captureConsent.paused}
-              onShowDetails={showRecordingDetails}
-              density={
-                surfaceNoticeDensity === 'large'
-                  ? 'default'
-                  : surfaceNoticeDensity
-              }
-              timeLeft={
-                surfaceNoticeDensity === 'phone' ||
-                surfaceNoticeDensity === 'pip' ||
-                !recordingWarning ||
-                !recordingWarning.code.startsWith('duration')
-                  ? undefined
-                  : tCapture('callRecordingChipEndsIn', {
-                      minutes: recordingWarning.remainingMinutes,
-                    })
-              }
-            />
+        topChips={
+          callState === 'connected' &&
+          (captureConsent || raisedUserIds.length > 0) ? (
+            <>
+              <CallAttentionChip
+                count={raisedUserIds.length}
+                onShowDetails={attention.announce}
+                density={
+                  surfaceNoticeDensity === 'large'
+                    ? 'default'
+                    : surfaceNoticeDensity
+                }
+              />
+              {captureConsent ? (
+                <CallRecordingChip
+                  paused={captureConsent.paused}
+                  onShowDetails={showRecordingDetails}
+                  density={
+                    surfaceNoticeDensity === 'large'
+                      ? 'default'
+                      : surfaceNoticeDensity
+                  }
+                  timeLeft={
+                    surfaceNoticeDensity === 'phone' ||
+                    surfaceNoticeDensity === 'pip' ||
+                    !recordingWarning ||
+                    !recordingWarning.code.startsWith('duration')
+                      ? undefined
+                      : tCapture('callRecordingChipEndsIn', {
+                          minutes: recordingWarning.remainingMinutes,
+                        })
+                  }
+                />
+              ) : null}
+            </>
           ) : undefined
         }
         wakeKey={ownStatusChange?.seq ?? 0}
@@ -2311,7 +2420,32 @@ export function GlobalCallDockOverlay({
             : undefined
         }
         stageOverride={
-          captureUploadFinalizing ? (
+          captureSavedFinal && savedCapture ? (
+            <div
+              role="status"
+              data-call-capture-saved=""
+              className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2 px-4 py-6 text-center"
+            >
+              <CheckCircle2 aria-hidden className="h-6 w-6 text-emerald-400" />
+              <p className="text-sm text-white">
+                {savedCaptureWording({
+                  kind: savedCapture.kind,
+                  // While the name loads, the generic wording: the screen is never empty.
+                  spaceName: savedCaptureSpaceLoading ? null : savedCaptureName,
+                })}
+              </p>
+              <button
+                type="button"
+                data-call-interactive=""
+                onClick={dismissSavedCapture}
+                aria-label={tCapture('callNoticeDismiss')}
+                title={tCapture('callNoticeDismiss')}
+                className="pointer-events-auto inline-flex h-[44px] w-[44px] items-center justify-center rounded-full text-white/70 outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+              >
+                <X aria-hidden className="h-5 w-5" />
+              </button>
+            </div>
+          ) : captureUploadFinalizing ? (
             <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2 px-4 py-6 text-center">
               <Loader2 className="h-5 w-5 animate-spin text-white/70 motion-reduce:animate-none" />
               <p className="text-sm text-white/70">
@@ -2322,7 +2456,7 @@ export function GlobalCallDockOverlay({
         }
         stage={{
           client,
-          roomId: activeRoomId,
+          roomId: dockRoomId,
           liveKitRoom: room,
           callKind,
           isLocalVideoMuted,

@@ -28,6 +28,7 @@ describe('signals:write in the scope vocabulary', () => {
     expect(ALWAYS_UNTICKED_SCOPES).toEqual([
       'signals:write',
       'quests:write',
+      'spaces:create',
       'compass:write',
     ]);
     expect(SCOPES_REQUIRING_SPACES_READ).toEqual([
@@ -78,11 +79,12 @@ describe('allowed scopes per channel', () => {
     ]);
   });
 
-  it('the API keeps what it accepted before, never signals:write, whatever the switch', () => {
+  it('the API keeps what it accepted before plus spaces:create, never signals:write, whatever the switch', () => {
     for (const options of [off, on]) {
       expect(allowedScopesForResource(API, options)).toEqual([
         'spaces:read',
         'agreements:vote',
+        'spaces:create',
         'offline_access',
       ]);
       expect(scopesForResourceKind('api', options)).not.toContain(

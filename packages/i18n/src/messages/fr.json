@@ -2374,6 +2374,10 @@
       "addAttachmentLabel": "Ajouter une pièce jointe (JPEG, PNG, WebP ou PDF — max 1 Go)",
       "proposalContent": "Contenu de la proposition",
       "proposalContentPlaceholder": "Saisissez ici le contenu de votre proposition...",
+      "errors": {
+        "memoryAttachmentsRequired": "Ajoutez une image, un document ou un lien vidéo pour ce souvenir.",
+        "videoLinkUnsupported": "Saisissez un lien YouTube, Vimeo ou un fichier vidéo direct."
+      },
       "editor": {
         "toolbar": {
           "blockTypes": {
@@ -3765,6 +3769,12 @@
     "callNoticeRecordingLimitDetail": "Arrêtez bientôt pour que le fichier soit enregistré",
     "callNoticeRecordingSaving": "Enregistrement en cours de sauvegarde…",
     "callNoticeRecordingSaveFailed": "Impossible de sauvegarder l'enregistrement",
+    "callAttentionChip": "{count, plural, one {# main levée} other {# mains levées}}",
+    "callAttentionChipShowDetails": "Afficher les mains levées",
+    "callNoticeRecordingSaved": "Enregistrement sauvegardé dans {space}",
+    "callNoticeTranscriptSaved": "Transcription sauvegardée dans {space}",
+    "callNoticeRecordingSavedNoName": "Enregistrement sauvegardé dans la mémoire de l'espace",
+    "callNoticeTranscriptSavedNoName": "Transcription sauvegardée dans la mémoire de l'espace",
     "callRecordingChipEndsIn": "Se termine dans {minutes} min",
     "callRecordingChipShowDetails": "Afficher les détails",
     "callSpeakerLabel": "Haut-parleur",
@@ -4121,7 +4131,7 @@
     "spaceMemoryOutline": "Sommaire",
     "newMemoryUploadDocumentsTitle": "Téléverser des documents",
     "newMemoryUploadingFiles": "Téléversement des souvenirs de l'espace...",
-    "newMemoryAttachmentsRequired": "Veuillez téléverser au moins un document pour ce souvenir.",
+    "newMemoryAttachmentsRequired": "Ajoutez une image, un document ou un lien vidéo pour ce souvenir.",
     "newMemory": "Nouvelle mémoire",
     "spaceMemoryEmptyTab": "Aucun élément trouvé dans cette vue.",
     "spaceMemoryAiChatEmpty": "Les mémoires du chat IA ne sont pas encore disponibles.",
@@ -5867,7 +5877,8 @@
       "validationRequired": "Titre, piste, région, statut d’exécution et prénom du contact sont requis.",
       "createFailed": "Impossible de créer la carte. Réessayez.",
       "noMembers": "Aucun membre trouvé.",
-      "noCountries": "Aucun pays trouvé."
+      "noCountries": "Aucun pays trouvé.",
+      "attachmentAuthRequired": "Connectez-vous pour téléverser des pièces jointes."
     },
     "fields": {
       "swimlane": "Swimlane",
@@ -6361,7 +6372,8 @@
       "hintFill": "Se remplit en direct pendant la discussion · cliquez sur une section pour la modifier",
       "hintEdit": "Cliquez sur une section pour la modifier",
       "notSetChat": "Pas encore défini — répondez dans le chat ou cliquez pour modifier",
-      "notSetEdit": "Pas encore défini — cliquez pour modifier"
+      "notSetEdit": "Pas encore défini — cliquez pour modifier",
+      "stillLoading": "Votre brouillon est encore en cours de chargement. Réessayez."
     },
     "updates": {
       "before": "Avant",
@@ -6581,6 +6593,12 @@
           "covers": "Créer des brouillons de quêtes, publier des mises à jour de quêtes.",
           "help": "Les brouillons sont à relire et soumettre par vous. Les mises à jour ne vont que sur les quêtes que vous menez ou dont vous faites partie, en votre nom. Les mises à jour ne peuvent être ni modifiées ni supprimées. Non sélectionné sauf si vous cochez la case.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra rédiger des brouillons de quêtes et publier des mises à jour de quêtes en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
+        },
+        "spacesCreate": {
+          "title": "Créer des Spaces",
+          "covers": "Préparer de nouveaux Spaces que vous approuvez.",
+          "help": "Rien n'est créé avant que vous approuviez chaque Space sur Hypha et le signiez avec votre portefeuille. Non sélectionné sauf si vous le cochez.",
+          "warning": "Hypha n'a pas approuvé cette application. Si vous l'autorisez, elle peut vous demander de créer des Spaces en votre nom. Autorisez-la seulement si vous lui faites confiance et que vous avez lancé ceci vous-même."
         },
         "compassWrite": {
           "title": "Écrire Compass",

@@ -33,6 +33,18 @@ export const getProposalFromLogs = (logs: any[]) => {
   return undefined;
 };
 
+/**
+ * Receipt wait for agreement create: a tx hash with no ProposalCreated log
+ * must fail so the orchestrator can show Reset instead of spinning forever.
+ */
+export function requireProposalFromLogs(logs: any[]) {
+  const proposal = getProposalFromLogs(logs);
+  if (!proposal) {
+    throw new Error('Transaction did not emit ProposalCreated');
+  }
+  return proposal;
+}
+
 /** Persist only when the on-chain id fits PostgreSQL integer / JS safe integer. */
 export function web3ProposalIdForDb(
   proposalId: bigint | undefined,

@@ -81,7 +81,7 @@ beforeEach(() => {
 });
 
 describe('space quest draft routes', () => {
-  it('lists every space draft for a member', async () => {
+  it('lists drafts visible to the signed-in viewer', async () => {
     mocks.listSpaceQuestDrafts.mockResolvedValueOnce([draft]);
     const res = await listDrafts(
       request('/api/v1/spaces/sandbox/quests/drafts'),
@@ -90,9 +90,27 @@ describe('space quest draft routes', () => {
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ drafts: [draft] });
     expect(mocks.listSpaceQuestDrafts).toHaveBeenCalledWith(
-      { spaceSlug: 'sandbox' },
+      { spaceSlug: 'sandbox', viewerPersonId: 7 },
       { db: {} },
     );
+  });
+
+  it('does not list drafts for a signed-out visitor', async () => {
+    mocks.authorizeQuestWrite.mockResolvedValueOnce({
+      ok: false as const,
+      response: new Response(
+        JSON.stringify({ error: 'Authentication is required.' }),
+        {
+          status: 401,
+        },
+      ),
+    });
+    const res = await listDrafts(
+      request('/api/v1/spaces/sandbox/quests/drafts'),
+      { params: Promise.resolve({ spaceSlug: 'sandbox' }) },
+    );
+    expect(res.status).toBe(401);
+    expect(mocks.listSpaceQuestDrafts).not.toHaveBeenCalled();
   });
 
   it('refuses list, save, get, and delete when the caller is not a member', async () => {
@@ -180,7 +198,7 @@ describe('space quest draft routes', () => {
     );
   });
 
-  it('opens another member draft by id', async () => {
+  it('opens a collaborator draft by id for the signed-in viewer', async () => {
     mocks.getSpaceQuestDraft.mockResolvedValueOnce(draft);
     const res = await getDraft(
       request('/api/v1/spaces/sandbox/quests/drafts/9'),
@@ -189,7 +207,20 @@ describe('space quest draft routes', () => {
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual(draft);
     expect(mocks.getSpaceQuestDraft).toHaveBeenCalledWith(
-      { spaceSlug: 'sandbox', draftId: 9 },
+      { spaceSlug: 'sandbox', draftId: 9, viewerPersonId: 7 },
+      { db: {} },
+    );
+  });
+
+  it('does not open an unshared draft the viewer cannot see', async () => {
+    mocks.getSpaceQuestDraft.mockResolvedValueOnce(null);
+    const res = await getDraft(
+      request('/api/v1/spaces/sandbox/quests/drafts/9'),
+      { params: Promise.resolve({ spaceSlug: 'sandbox', draftId: '9' }) },
+    );
+    expect(res.status).toBe(404);
+    expect(mocks.getSpaceQuestDraft).toHaveBeenCalledWith(
+      { spaceSlug: 'sandbox', draftId: 9, viewerPersonId: 7 },
       { db: {} },
     );
   });

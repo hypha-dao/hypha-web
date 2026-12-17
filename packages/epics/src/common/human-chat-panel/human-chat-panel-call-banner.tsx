@@ -124,6 +124,8 @@ type HumanChatPanelCallBannerProps = {
     | null;
   canRetryRecordingUpload?: boolean;
   onRetryRecordingUpload?: () => void;
+  /** The recording and transcript menu is offered (default true). */
+  captureAvailable?: boolean;
   captureConsent: SpaceGroupCallCaptureConsent | null;
   roomId?: string | null;
   onDismissScreenshareError: () => void;
@@ -232,6 +234,7 @@ export function HumanChatPanelCallBanner({
   recordingWarning = null,
   canRetryRecordingUpload = false,
   onRetryRecordingUpload,
+  captureAvailable = true,
   captureConsent,
   roomId = null,
   onDismissScreenshareError,
@@ -697,6 +700,7 @@ export function HumanChatPanelCallBanner({
                 recordingWarning={recordingWarning}
                 canRetryRecordingUpload={canRetryRecordingUpload}
                 onRetryRecordingUpload={onRetryRecordingUpload}
+                captureAvailable={captureAvailable}
                 onLeave={onLeave}
                 onRefresh={onRefresh}
                 variant="inBanner"

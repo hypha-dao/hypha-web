@@ -73,6 +73,12 @@ export async function PATCH(
       { db, origin: appOrigin() },
     );
     if (!result.ok) return questWriteErrorResponse(result.error);
+    if (typeof result.draftConsumed === 'boolean') {
+      return NextResponse.json({
+        ...result.quest,
+        draftConsumed: result.draftConsumed,
+      });
+    }
     return NextResponse.json(result.quest);
   } catch (error) {
     console.error('[space-quests.patch] failed', error);

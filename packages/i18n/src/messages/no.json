@@ -2946,7 +2946,8 @@
       "proposalContent": "Forslagsinnhold",
       "proposalContentPlaceholder": "Skriv forslagsinnholdet ditt her...",
       "errors": {
-        "memoryAttachmentsRequired": "Last opp minst ett dokument for dette minnet."
+        "memoryAttachmentsRequired": "Legg til et bilde, et dokument eller en videolenke for dette minnet.",
+        "videoLinkUnsupported": "Skriv inn en YouTube-, Vimeo- eller direkte videofilenke."
       },
       "editor": {
         "toolbar": {
@@ -4370,6 +4371,12 @@
     "callNoticeRecordingLimitDetail": "Stopp snart så filen blir lagret",
     "callNoticeRecordingSaving": "Lagrer opptaket …",
     "callNoticeRecordingSaveFailed": "Kunne ikke lagre opptaket",
+    "callAttentionChip": "{count, plural, one {# hånd oppe} other {# hender oppe}}",
+    "callAttentionChipShowDetails": "Vis hender som er oppe",
+    "callNoticeRecordingSaved": "Opptaket ble lagret i {space}",
+    "callNoticeTranscriptSaved": "Transkripsjonen ble lagret i {space}",
+    "callNoticeRecordingSavedNoName": "Opptaket ble lagret i områdets minne",
+    "callNoticeTranscriptSavedNoName": "Transkripsjonen ble lagret i områdets minne",
     "callRecordingChipEndsIn": "Slutter om {minutes} min",
     "callRecordingChipShowDetails": "Vis detaljer",
     "callSpeakerLabel": "Høyttaler",
@@ -4697,7 +4704,7 @@
     "spaceMemoryOutline": "Oversikt",
     "newMemoryUploadDocumentsTitle": "Last opp dokumenter",
     "newMemoryUploadingFiles": "Laster opp romminner...",
-    "newMemoryAttachmentsRequired": "Last opp minst ett dokument for dette minnet.",
+    "newMemoryAttachmentsRequired": "Legg til et bilde, et dokument eller en videolenke for dette minnet.",
     "newMemory": "Nytt minne",
     "tagGroup": {
       "purpose": "Formål og strategi",
@@ -5875,7 +5882,8 @@
       "validationRequired": "Tittel, swimlane, regio, uitvoeringsstatus og voornaam av het contact er obligatorisk.",
       "createFailed": "Kort kon ikke bli aangemaakt. Probeer opnieuw.",
       "noMembers": "Ingen medlemmer gevonden.",
-      "noCountries": "Ingen landen gevonden."
+      "noCountries": "Ingen landen gevonden.",
+      "attachmentAuthRequired": "Logg inn for å laste opp vedlegg."
     },
     "fields": {
       "swimlane": "Svømmebane",
@@ -6369,7 +6377,8 @@
       "hintFill": "Fylles ut live mens du chatter · klikk på en seksjon for å redigere",
       "hintEdit": "Klikk på en seksjon for å redigere",
       "notSetChat": "Ikke angitt ennå — svar i chatten eller klikk for å redigere",
-      "notSetEdit": "Ikke angitt ennå — klikk for å redigere"
+      "notSetEdit": "Ikke angitt ennå — klikk for å redigere",
+      "stillLoading": "Utkastet ditt lastes fortsatt. Prøv igjen."
     },
     "updates": {
       "before": "Før",
@@ -6589,6 +6598,12 @@
           "covers": "Lage quest-utkast, publisere quest-oppdateringer.",
           "help": "Utkastene går du selv gjennom og sender inn. Oppdateringer går bare på quester du leder eller er med i, i ditt navn. Oppdateringer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den skrive quest-utkast og publisere quest-oppdateringer i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
+        },
+        "spacesCreate": {
+          "title": "Opprette Spaces",
+          "covers": "Forbereder nye Spaces som du godkjenner.",
+          "help": "Ingenting opprettes før du godkjenner hver Space på Hypha og signerer den med lommeboken din. Ikke valgt med mindre du krysser av.",
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den be deg om å opprette Spaces i ditt navn. Tillat det bare hvis du stoler på appen og startet dette selv."
         },
         "compassWrite": {
           "title": "Skrive Compass",

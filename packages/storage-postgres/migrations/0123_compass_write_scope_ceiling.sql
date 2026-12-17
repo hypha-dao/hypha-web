@@ -1,6 +1,0 @@
--- Compass MCP write scope (`compass:write`) on channel grant ceilings.
--- Hand-authored (repo convention: IF NOT EXISTS; drizzle-kit generate/migrate/push are not used for authoring).
-
-ALTER TABLE "channel_client_grants" DROP CONSTRAINT IF EXISTS "channel_client_grants_scope_ceiling_check";
---> statement-breakpoint
-ALTER TABLE "channel_client_grants" ADD CONSTRAINT "channel_client_grants_scope_ceiling_check" CHECK (cardinality("scope_ceiling") > 0 AND 'spaces:read' = ANY ("scope_ceiling") AND "scope_ceiling" <@ ARRAY['spaces:read', 'agreements:vote', 'signals:write', 'quests:write', 'compass:write', 'offline_access']::text[]);

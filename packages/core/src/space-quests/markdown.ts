@@ -1,5 +1,6 @@
 import {
   isQuestMilestoneStatus,
+  isQuestTaskType,
   QUEST_PROPOSAL_DESCRIPTION_LIMIT,
   type QuestMilestoneStatus,
 } from './constants';
@@ -581,6 +582,159 @@ export function buildQuestProposalDescription(
   const summaryBudget = QUEST_PROPOSAL_DESCRIPTION_LIMIT - 100;
   const maxSummary = Math.max(120, summaryBudget - marker.length - 4);
   return `${summary.slice(0, maxSummary)}\n\n${marker}`;
+}
+
+export type QuestPublicationTaskTerms = {
+  milestoneId?: number;
+  title: string;
+  type?: string | null;
+  description?: string | null;
+  assigneePersonId?: number | null;
+  assigneeName?: string | null;
+  assigneeIds?: number[];
+  assignees?: Array<{ personId: number; name: string }>;
+};
+
+export type QuestPublicationTerms = {
+  name: string;
+  goal: string;
+  scopeIn: string[];
+  scopeOut: string[];
+  scopeInMarkdown: string;
+  scopeOutMarkdown: string;
+  successCriteria: string;
+  rewards: Array<{ amount: string; token: string }>;
+  targetDate: string | null;
+  leadPersonId: number | null;
+  leadName: string;
+  members: Array<{
+    personId?: number | null;
+    memberName: string;
+    roleLabel?: string | null;
+    responsibilities?: readonly string[] | null;
+  }>;
+  milestones?: Array<{
+    id?: number;
+    order?: number;
+    name: string;
+    description?: string | null;
+    dueDate?: string | null;
+    ownerName?: string | null;
+    tasks?: QuestPublicationTaskTerms[];
+  }>;
+  deliverables?: Array<{
+    order?: number;
+    name: string;
+    url?: string | null;
+    note?: string | null;
+  }>;
+  tasks?: QuestPublicationTaskTerms[];
+};
+
+function canonicalPublicationTask(task: QuestPublicationTaskTerms) {
+  const assigneePersonId = positivePersonId(
+    task.assigneePersonId ??
+      task.assigneeIds?.[0] ??
+      task.assignees?.[0]?.personId,
+  );
+  return {
+    title: task.title.trim(),
+    type: isQuestTaskType(task.type) ? task.type : 'engineering',
+    description: (task.description ?? '').trim(),
+    assigneePersonId,
+    assigneeName: (task.assigneeName ?? task.assignees?.[0]?.name ?? '').trim(),
+  };
+}
+
+function canonicalPublicationTasks(
+  tasks: readonly QuestPublicationTaskTerms[],
+) {
+  return tasks
+    .map(canonicalPublicationTask)
+    .filter((task) => task.title.length > 0);
+}
+
+function canonicalQuestPublicationMilestones(input: QuestPublicationTerms) {
+  const tasksByMilestoneId = new Map<number, QuestPublicationTaskTerms[]>();
+  for (const task of input.tasks ?? []) {
+    if (task.milestoneId == null) continue;
+    const list = tasksByMilestoneId.get(task.milestoneId) ?? [];
+    list.push(task);
+    tasksByMilestoneId.set(task.milestoneId, list);
+  }
+  return [...(input.milestones ?? [])]
+    .sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
+    .map((milestone) => ({
+      name: milestone.name.trim(),
+      description: (milestone.description ?? '').trim(),
+      dueDate: milestone.dueDate?.trim() || null,
+      ownerName: milestone.ownerName?.trim() || null,
+      tasks: canonicalPublicationTasks(
+        milestone.tasks ??
+          (milestone.id != null
+            ? tasksByMilestoneId.get(milestone.id) ?? []
+            : []),
+      ),
+    }))
+    .filter((milestone) => milestone.name.length > 0);
+}
+
+function canonicalQuestPublicationDeliverables(
+  deliverables: QuestPublicationTerms['deliverables'],
+) {
+  return [...(deliverables ?? [])]
+    .sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
+    .map((item) => ({
+      name: item.name.trim(),
+      url: item.url?.trim() || null,
+      note: item.note?.trim() || null,
+    }))
+    .filter((item) => item.name.length > 0);
+}
+
+function canonicalQuestPublicationTerms(input: QuestPublicationTerms) {
+  return {
+    name: input.name.trim(),
+    goal: input.goal.trim(),
+    scopeIn: input.scopeIn.map((item) => item.trim()).filter(Boolean),
+    scopeOut: input.scopeOut.map((item) => item.trim()).filter(Boolean),
+    scopeInMarkdown: input.scopeInMarkdown.trim(),
+    scopeOutMarkdown: input.scopeOutMarkdown.trim(),
+    successCriteria: input.successCriteria.trim(),
+    rewards: input.rewards
+      .map((reward) => ({
+        amount: reward.amount.trim(),
+        token: reward.token.trim(),
+      }))
+      .filter((reward) => reward.amount.length > 0 && reward.token.length > 0),
+    targetDate: input.targetDate?.trim() || null,
+    leadPersonId: positivePersonId(input.leadPersonId),
+    leadName: input.leadName.trim(),
+    members: withoutPlaceholderLeadDuplicates(input.members).map(
+      (member, index) => ({
+        personId: positivePersonId(member.personId),
+        memberName: member.memberName.trim(),
+        roleLabel:
+          member.roleLabel?.trim() || (index === 0 ? 'Lead' : 'Participant'),
+        responsibilities: (member.responsibilities ?? [])
+          .map((item) => item.trim())
+          .filter(Boolean),
+      }),
+    ),
+    milestones: canonicalQuestPublicationMilestones(input),
+    deliverables: canonicalQuestPublicationDeliverables(input.deliverables),
+  };
+}
+
+/** True when a retry would publish the same terms as the stored unlinked quest. */
+export function submittedPublicationTermsMatch(
+  stored: QuestPublicationTerms,
+  submitted: QuestPublicationTerms,
+): boolean {
+  return (
+    JSON.stringify(canonicalQuestPublicationTerms(stored)) ===
+    JSON.stringify(canonicalQuestPublicationTerms(submitted))
+  );
 }
 
 function canonicalQuestProposalPayload(payload: EmbeddedQuestProposalPayload) {

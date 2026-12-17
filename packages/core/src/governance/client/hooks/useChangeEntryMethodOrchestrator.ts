@@ -13,7 +13,11 @@ import {
   schemaCreateAgreementFiles,
 } from '../../validation';
 import { EntryMethodType, TokenBase } from '../../types';
-import { useAgreementFileUploads, useAgreementMutationsWeb2Rsc } from '.';
+import {
+  useAgreementFileUploads,
+  agreementMediaUpdate,
+  useAgreementMutationsWeb2Rsc,
+} from '.';
 
 type UseCreateChangeEntryMethodOrchestratorInput = {
   authToken?: string | null;
@@ -119,10 +123,9 @@ export const useChangeEntryMethodOrchestrator = ({
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
-      web2.updateAgreementBySlug({
+      return web2.updateAgreementBySlug({
         slug: slug ?? '',
-        attachments: uploadedFiles?.attachments,
-        leadImage: uploadedFiles?.leadImage,
+        ...agreementMediaUpdate(uploadedFiles),
       });
     },
   );
@@ -179,6 +182,7 @@ export const useChangeEntryMethodOrchestrator = ({
       const web3SpaceId = arg.web3SpaceId;
       const joinMethod = arg.entryMethod;
       const tokenBase = arg.tokenBase;
+      let chainSubmitted = false;
       try {
         if (config) {
           if (typeof web3SpaceId !== 'number') {
@@ -206,21 +210,38 @@ export const useChangeEntryMethodOrchestrator = ({
             tokenBase: tokenBase,
           });
           completeTask('CREATE_WEB3_CHANGE_ENTRY_METHOD');
+          chainSubmitted = true;
         }
       } catch (err) {
+        if (chainSubmitted) {
+          errorTask(
+            'UPLOAD_FILES',
+            err instanceof Error
+              ? err.message
+              : 'Failed to save proposal media',
+          );
+        }
         if (err instanceof Error) {
           errorTask('CREATE_WEB3_CHANGE_ENTRY_METHOD', err.message);
         }
-        if (web2Slug) {
+        if (web2Slug && !chainSubmitted) {
           await web2.deleteAgreementBySlug({ slug: web2Slug });
         }
         throw err;
       }
 
       startTask('UPLOAD_FILES');
-      const inputFiles = schemaCreateAgreementFiles.parse(arg);
-      await agreementFiles.upload(inputFiles, web2Slug);
-      completeTask('UPLOAD_FILES');
+      try {
+        const inputFiles = schemaCreateAgreementFiles.parse(arg);
+        await agreementFiles.upload(inputFiles, web2Slug);
+        completeTask('UPLOAD_FILES');
+      } catch (err) {
+        errorTask(
+          'UPLOAD_FILES',
+          err instanceof Error ? err.message : 'Failed to save proposal media',
+        );
+        throw err;
+      }
     },
   );
 
@@ -282,8 +303,15 @@ export const useChangeEntryMethodOrchestrator = ({
     taskState,
     currentAction,
     progress,
-    isPending: progress > 0 && progress < 100,
-    isError: errors.length > 0,
+    isPending:
+      progress > 0 &&
+      progress < 100 &&
+      !Object.values(taskState).some(
+        (task) => task.status === TaskStatus.ERROR,
+      ),
+    isError:
+      errors.length > 0 ||
+      Object.values(taskState).some((task) => task.status === TaskStatus.ERROR),
     errors,
   };
 };

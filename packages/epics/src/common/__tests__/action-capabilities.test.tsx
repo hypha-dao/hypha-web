@@ -261,11 +261,16 @@ describe('member card calls', () => {
     ).replace(/<!-- -->/g, '');
   };
 
-  it('on in the main app (no provider), off in any white-label tree', () => {
+  it('on in the main app (no provider), off in a white-label tree without calls', () => {
     expect(calls()).toContain('calls:true');
     expect(calls(value())).toContain('calls:false');
     expect(calls(value({ voteLive: true, pipelineData: true }))).toContain(
       'calls:false',
     );
+    expect(calls(value({ calls: false }))).toContain('calls:false');
+  });
+
+  it('on in a white-label tree that turns calls on', () => {
+    expect(calls(value({ calls: true }))).toContain('calls:true');
   });
 });

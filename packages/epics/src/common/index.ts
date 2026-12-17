@@ -230,6 +230,8 @@ export {
   mainAppChatLocation,
   mainAppChatRoutes,
 } from './main-app-chat-location';
+export { buildCallJoinHref } from './human-chat-panel/use-call-join-chime';
+export type { CallJoinNotificationTarget } from './human-chat-panel/use-call-join-chime';
 export { HumanSidebarTrigger } from './human-sidebar-trigger';
 export { resolveSidebarInsetPx } from './panel-scroll-insets';
 export type { ResolveSidebarInsetPxInput } from './panel-scroll-insets';

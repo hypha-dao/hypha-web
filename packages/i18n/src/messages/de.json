@@ -2947,6 +2947,10 @@
       "addAttachmentLabel": "Anhang hinzufügen (JPEG, PNG, WebP oder PDF — max. 1 GB)",
       "proposalContent": "Vorschlagsinhalt",
       "proposalContentPlaceholder": "Geben Sie hier Ihren Vorschlagsinhalt ein...",
+      "errors": {
+        "memoryAttachmentsRequired": "Fügen Sie ein Bild, ein Dokument oder einen Videolink für diese Erinnerung hinzu.",
+        "videoLinkUnsupported": "Geben Sie einen YouTube-, Vimeo- oder direkten Videodatei-Link ein."
+      },
       "editor": {
         "toolbar": {
           "blockTypes": {
@@ -4338,6 +4342,12 @@
     "callNoticeRecordingLimitDetail": "Beende bald, damit die Datei gespeichert wird",
     "callNoticeRecordingSaving": "Aufnahme wird gespeichert …",
     "callNoticeRecordingSaveFailed": "Aufnahme konnte nicht gespeichert werden",
+    "callAttentionChip": "{count, plural, one {# Hand gehoben} other {# Hände gehoben}}",
+    "callAttentionChipShowDetails": "Gehobene Hände anzeigen",
+    "callNoticeRecordingSaved": "Aufnahme in {space} gespeichert",
+    "callNoticeTranscriptSaved": "Transkript in {space} gespeichert",
+    "callNoticeRecordingSavedNoName": "Aufnahme im Gedächtnis des Space gespeichert",
+    "callNoticeTranscriptSavedNoName": "Transkript im Gedächtnis des Space gespeichert",
     "callRecordingChipEndsIn": "Endet in {minutes} Min.",
     "callRecordingChipShowDetails": "Details anzeigen",
     "callSpeakerLabel": "Lautsprecher",
@@ -4696,7 +4706,7 @@
     "spaceMemoryOutline": "Inhalt",
     "newMemoryUploadDocumentsTitle": "Dokumente hochladen",
     "newMemoryUploadingFiles": "Space-Memories werden hochgeladen...",
-    "newMemoryAttachmentsRequired": "Bitte laden Sie mindestens ein Dokument für diese Erinnerung hoch.",
+    "newMemoryAttachmentsRequired": "Fügen Sie ein Bild, ein Dokument oder einen Videolink für diese Erinnerung hinzu.",
     "newMemory": "Neue Erinnerung",
     "spaceMemoryEmptyTab": "In dieser Ansicht wurden keine Einträge gefunden.",
     "spaceMemoryAiChatEmpty": "AI-Chat-Erinnerungen sind noch nicht verfügbar.",
@@ -5870,7 +5880,8 @@
       "validationRequired": "Titel, Swimlane, Region, Ausführungsstatus und Vorname des Kontakts sind erforderlich.",
       "createFailed": "Karte konnte nicht erstellt werden. Bitte erneut versuchen.",
       "noMembers": "Keine Mitglieder gefunden.",
-      "noCountries": "Keine Länder gefunden."
+      "noCountries": "Keine Länder gefunden.",
+      "attachmentAuthRequired": "Melde dich an, um Anhänge hochzuladen."
     },
     "fields": {
       "swimlane": "Swimlane",
@@ -6364,7 +6375,8 @@
       "hintFill": "Wird live beim Chatten ausgefüllt · auf einen Abschnitt klicken, um ihn zu bearbeiten",
       "hintEdit": "Auf einen Abschnitt klicken, um ihn zu bearbeiten",
       "notSetChat": "Noch nicht festgelegt — im Chat antworten oder zum Bearbeiten klicken",
-      "notSetEdit": "Noch nicht festgelegt — zum Bearbeiten klicken"
+      "notSetEdit": "Noch nicht festgelegt — zum Bearbeiten klicken",
+      "stillLoading": "Dein Entwurf wird noch geladen. Versuche es erneut."
     },
     "updates": {
       "before": "Vorher",
@@ -6584,6 +6596,12 @@
           "covers": "Quest-Entwürfe erstellen, Quest-Updates posten.",
           "help": "Entwürfe prüfst und reichst du selbst ein. Updates gehen nur an Quests, die du leitest oder bei denen du mitmachst, in deinem Namen. Updates können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Quest-Entwürfe schreiben und Quest-Updates posten. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+        },
+        "spacesCreate": {
+          "title": "Spaces erstellen",
+          "covers": "Neue Spaces vorbereiten, die du freigibst.",
+          "help": "Nichts wird erstellt, bevor du jeden Space auf Hypha freigibst und mit deiner Wallet signierst. Nur ausgewählt, wenn du es ankreuzt.",
+          "warning": "Hypha hat diese App nicht geprüft. Wenn du das erlaubst, kann sie dich bitten, Spaces in deinem Namen zu erstellen. Erlaube es nur, wenn du dieser App vertraust und dies selbst gestartet hast."
         },
         "compassWrite": {
           "title": "Compass schreiben",

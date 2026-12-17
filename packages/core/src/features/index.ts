@@ -45,6 +45,8 @@ export {
   type DeleteQuestDeps,
 } from './delete-quest';
 export * from './get-me';
+export * from './prepare-operation';
+export * from './get-operation';
 export * from './list-compass-sections';
 export * from './get-compass-section';
 export * from './create-compass-section';

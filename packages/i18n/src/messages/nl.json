@@ -2947,7 +2947,8 @@
       "proposalContent": "Voorstel Inhoud",
       "proposalContentPlaceholder": "Typ hier de inhoud van uw voorstel...",
       "errors": {
-        "memoryAttachmentsRequired": "Upload ten minste één document voor dit geheugen."
+        "memoryAttachmentsRequired": "Voeg een afbeelding, een document of een videolink toe voor deze herinnering.",
+        "videoLinkUnsupported": "Voer een YouTube-, Vimeo- of directe videobestandslink in."
       },
       "editor": {
         "toolbar": {
@@ -4371,6 +4372,12 @@
     "callNoticeRecordingLimitDetail": "Stop binnenkort zodat het bestand wordt opgeslagen",
     "callNoticeRecordingSaving": "Opname wordt opgeslagen…",
     "callNoticeRecordingSaveFailed": "Kon de opname niet opslaan",
+    "callAttentionChip": "{count, plural, one {# hand opgestoken} other {# handen opgestoken}}",
+    "callAttentionChipShowDetails": "Opgestoken handen tonen",
+    "callNoticeRecordingSaved": "Opname opgeslagen in {space}",
+    "callNoticeTranscriptSaved": "Transcript opgeslagen in {space}",
+    "callNoticeRecordingSavedNoName": "Opname opgeslagen in het geheugen van de space",
+    "callNoticeTranscriptSavedNoName": "Transcript opgeslagen in het geheugen van de space",
     "callRecordingChipEndsIn": "Eindigt over {minutes} min",
     "callRecordingChipShowDetails": "Details tonen",
     "callSpeakerLabel": "Luidspreker",
@@ -4698,7 +4705,7 @@
     "spaceMemoryOutline": "Overzicht",
     "newMemoryUploadDocumentsTitle": "Documenten uploaden",
     "newMemoryUploadingFiles": "Ruimteherinneringen uploaden...",
-    "newMemoryAttachmentsRequired": "Upload ten minste één document voor dit geheugen.",
+    "newMemoryAttachmentsRequired": "Voeg een afbeelding, een document of een videolink toe voor deze herinnering.",
     "newMemory": "Nieuw geheugen",
     "tagGroup": {
       "purpose": "Doel & strategie",
@@ -5876,7 +5883,8 @@
       "validationRequired": "Titel, swimlane, regio, uitvoeringsstatus en voornaam van het contact zijn verplicht.",
       "createFailed": "Kaart kon niet worden aangemaakt. Probeer opnieuw.",
       "noMembers": "Geen leden gevonden.",
-      "noCountries": "Geen landen gevonden."
+      "noCountries": "Geen landen gevonden.",
+      "attachmentAuthRequired": "Log in om bijlagen te uploaden."
     },
     "fields": {
       "swimlane": "Swimlane",
@@ -6370,7 +6378,8 @@
       "hintFill": "Wordt live ingevuld terwijl je chat · klik op een sectie om te bewerken",
       "hintEdit": "Klik op een sectie om te bewerken",
       "notSetChat": "Nog niet ingesteld — antwoord in de chat of klik om te bewerken",
-      "notSetEdit": "Nog niet ingesteld — klik om te bewerken"
+      "notSetEdit": "Nog niet ingesteld — klik om te bewerken",
+      "stillLoading": "Je concept wordt nog geladen. Probeer het opnieuw."
     },
     "updates": {
       "before": "Voor",
@@ -6590,6 +6599,12 @@
           "covers": "Quest-concepten maken, quest-updates plaatsen.",
           "help": "Concepten kijk je zelf na en dien je zelf in. Updates gaan alleen naar quests die je leidt of waar je bij hoort, namens jou. Updates kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou quest-concepten schrijven en quest-updates plaatsen in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
+        },
+        "spacesCreate": {
+          "title": "Spaces aanmaken",
+          "covers": "Nieuwe Spaces voorbereiden die jij goedkeurt.",
+          "help": "Er wordt niets aangemaakt totdat je elke Space op Hypha goedkeurt en met je wallet ondertekent. Niet geselecteerd tenzij je het aanvinkt.",
+          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan de app je vragen Spaces op jouw naam aan te maken. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "compassWrite": {
           "title": "Compass schrijven",

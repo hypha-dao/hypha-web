@@ -1,4 +1,5 @@
 export * from './client';
+export * from './web3-proposal-id';
 export * from './document-label-badge-keys';
 export * from './proposal-document-label';
 export * from './space-memory-document-label';

@@ -156,7 +156,7 @@ describe.skipIf(!HAS_DB)('quest draft write store (database)', () => {
 
   it('the cap holds, also when calls race', async () => {
     const held = (await drafts.listSpaceQuestDrafts(
-      { spaceSlug: `${PREFIX}-space` },
+      { spaceSlug: `${PREFIX}-space`, viewerPersonId: person },
       { db },
     ))!.length;
     const cap = held + 2;
