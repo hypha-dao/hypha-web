@@ -583,9 +583,9 @@ export function SpaceDashboard({
     pageSize: OPENING_MEMBER_PAGE,
   });
   useBootHold('space-people', peopleVisible && membersLoading, OPENING_HOLD_MS);
-  // Faces are one page. Membership for the greeting comes from the viewer's
-  // own spaces, so someone past that page, or a layout that hides people,
-  // is not treated as a guest.
+  // Faces are one page. Membership for the greeting is an exact slug on the
+  // members route, which a signed-in white-label host already allows. The
+  // person's spaces list is refused there, so it cannot decide the greeting.
   const faceList = persons.data ?? [];
   const listedViewer =
     person?.id != null && faceList.some((member) => member.id === person.id);
@@ -595,22 +595,27 @@ export function SpaceDashboard({
     Boolean(person?.slug) &&
     rosterSettled &&
     !listedViewer;
-  const { data: viewerSpaces } = useSWR(
-    probeViewer && person?.slug
-      ? `/api/v1/people/${encodeURIComponent(person.slug)}/spaces`
+  const viewerSlug = person?.slug;
+  const { data: viewerOnRoster } = useSWR(
+    probeViewer && viewerSlug
+      ? `/api/v1/spaces/${spaceSlug}/members?page=1&pageSize=1&personSlug=${encodeURIComponent(viewerSlug)}`
       : null,
     async (endpoint) => {
       const token = await getAccessToken();
       const headers: HeadersInit = {};
       if (token) headers.Authorization = `Bearer ${token}`;
       const response = await fetch(endpoint, { headers });
-      if (!response.ok) return [] as { slug?: string | null }[];
-      return (await response.json()) as { slug?: string | null }[];
+      if (!response.ok) return false;
+      const body = (await response.json()) as {
+        persons?: { data?: { slug?: string | null }[] };
+      };
+      const slug = viewerSlug?.toLowerCase();
+      return (body.persons?.data ?? []).some(
+        (member) => (member.slug ?? '').toLowerCase() === slug,
+      );
     },
   );
-  const viewerBelongs =
-    listedViewer ||
-    (viewerSpaces ?? []).some((space) => space.slug === spaceSlug);
+  const viewerBelongs = listedViewer || viewerOnRoster === true;
   const { documents, isLoading: updatesLoading } =
     useSpaceDocumentsWithStatuses({
       spaceSlug,

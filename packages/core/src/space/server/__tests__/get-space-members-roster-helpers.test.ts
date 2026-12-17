@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendPersonEntries,
+  applyExactPersonSlugFilter,
   buildMemberEntriesFromAddresses,
   extraDelegateAddresses,
   mergeJoinEventTimesByAddress,
@@ -178,6 +179,39 @@ describe('retainEnergySharingMembers', () => {
       new Set(['0xabcdef0000000000000000000000000000000002']),
     );
     expect(kept).toHaveLength(1);
+  });
+});
+
+describe('applyExactPersonSlugFilter', () => {
+  const person = (id: number, slug: string, name: string) => ({
+    id,
+    name,
+    slug,
+    links: [] as string[],
+    createdAt: new Date('2020-01-01'),
+    updatedAt: new Date('2020-01-01'),
+  });
+
+  it('keeps only the person whose slug matches exactly', () => {
+    const entries = appendPersonEntries(
+      [],
+      [
+        person(1, 'ada-lovelace', 'Ada'),
+        person(2, 'ada', 'Ada Short'),
+        person(3, 'grace', 'Grace'),
+      ],
+    );
+
+    const kept = applyExactPersonSlugFilter(entries, ' Ada ');
+    expect(
+      kept.map((entry) => entry.member_kind === 'person' && entry.person.slug),
+    ).toEqual(['ada']);
+  });
+
+  it('leaves the roster unchanged when no slug is given', () => {
+    const entries = appendPersonEntries([], [person(2, 'ada', 'Ada')]);
+    expect(applyExactPersonSlugFilter(entries, '  ')).toBe(entries);
+    expect(applyExactPersonSlugFilter(entries, undefined)).toBe(entries);
   });
 });
 
