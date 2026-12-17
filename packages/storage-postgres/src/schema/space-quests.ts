@@ -9,7 +9,7 @@ import {
   uniqueIndex,
   index,
 } from 'drizzle-orm/pg-core';
-import { InferInsertModel, InferSelectModel } from 'drizzle-orm';
+import { InferInsertModel, InferSelectModel, sql } from 'drizzle-orm';
 import { commonDateFields } from './shared';
 import { originChecks, originColumns } from './origin';
 import { spaces } from './space';
@@ -81,6 +81,10 @@ export const spaceQuests = pgTable(
       () => documents.id,
       { onDelete: 'set null' },
     ),
+    /** Draft this proposed quest was created from. Null for quests created without a draft. */
+    sourceDraftId: integer('source_draft_id'),
+    /** `updatedAt` of that draft at create. Consume only this revision. */
+    sourceDraftUpdatedAt: timestamp('source_draft_updated_at'),
     acceptedAt: timestamp('accepted_at'),
     chatRoomId: text('chat_room_id'),
     healthState: text('health_state').notNull().default('on_track'),
@@ -103,6 +107,12 @@ export const spaceQuests = pgTable(
     uniqueIndex('space_quests_space_slug_unique').on(table.spaceId, table.slug),
     index('space_quests_space_id_idx').on(table.spaceId),
     index('space_quests_proposal_document_id_idx').on(table.proposalDocumentId),
+    index('space_quests_source_draft_id_idx').on(table.sourceDraftId),
+    uniqueIndex('space_quests_source_draft_proposed_unique')
+      .on(table.spaceId, table.sourceDraftId)
+      .where(
+        sql`${table.sourceDraftId} is not null and ${table.status} = 'proposed'`,
+      ),
   ],
 );
 
@@ -172,8 +182,8 @@ export const spaceQuestDeliverables = pgTable(
 );
 
 /**
- * Unfinished create-quest form for a space. Visible to space members so they
- * can shape it together. Not a quest row and not an agreement.
+ * Unfinished create-quest form for a space. Listed for the author and invited
+ * collaborators. Not a quest row and not an agreement.
  */
 export const spaceQuestDrafts = pgTable(
   'space_quest_drafts',

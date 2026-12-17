@@ -108,7 +108,7 @@ export function humanDiscussionEventFromMatrixWire(
   };
 }
 
-const DISCUSSION_PAGE_CAP = 40;
+export const DISCUSSION_PAGE_CAP = 40;
 
 /**
  * Walk `/messages?dir=b` until the homeserver omits the next token. A capped

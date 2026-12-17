@@ -167,6 +167,7 @@ vi.mock('../../hooks/use-space-quests', () => ({
   createSpaceQuestRequest: vi.fn(),
   deleteSpaceQuestRequest: vi.fn(),
   patchSpaceQuestRequest: vi.fn(),
+  revalidateDocumentBySlug: vi.fn(),
   getQuestDraftRequest: harness.getQuestDraftRequest,
   saveQuestDraftRequest: harness.saveQuestDraftRequest,
   deleteQuestDraftRequest: harness.deleteQuestDraftRequest,
@@ -609,7 +610,9 @@ describe('collaborative quest create drafts', () => {
     expect(screen.getByTestId('quest-draft-save-status').textContent).toContain(
       'This draft was updated by someone else. Your edits are still here.',
     );
-    expect(harness.getQuestDraftRequest).not.toHaveBeenCalled();
+    expect(harness.getQuestDraftRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ spaceSlug: SPACE, draftId: 9 }),
+    );
   });
 
   it('lets a non-author leave without deleting the shared draft', async () => {

@@ -34,6 +34,26 @@ export type DeleteQuestDraftResult =
   | { ok: true }
   | { ok: false; error: 'not_found' | 'forbidden' };
 
+/**
+ * A draft is listed for the person who created it and for space members they
+ * invited onto it (participants / selected lead). Unshared drafts stay private.
+ */
+export function questDraftVisibleToViewer(
+  viewerPersonId: number,
+  draft: {
+    authorPersonId: number;
+    payload?: unknown;
+  },
+): boolean {
+  if (draft.authorPersonId === viewerPersonId) return true;
+  const parsed = schemaQuestCreateDraftPayload.safeParse(draft.payload);
+  if (!parsed.success) return false;
+  if (parsed.data.draft.selectedLeadPersonId === viewerPersonId) return true;
+  return parsed.data.draft.members.some(
+    (member) => member.personId === viewerPersonId,
+  );
+}
+
 function authorDisplayName(row: {
   authorName: string | null;
   authorSurname: string | null;
@@ -110,7 +130,7 @@ const draftSelect = {
 };
 
 export async function listSpaceQuestDrafts(
-  { spaceSlug }: { spaceSlug: string },
+  { spaceSlug, viewerPersonId }: { spaceSlug: string; viewerPersonId: number },
   { db }: DbConfig,
 ): Promise<QuestDraftListItem[] | null> {
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
@@ -122,6 +142,7 @@ export async function listSpaceQuestDrafts(
       updatedAt: spaceQuestDrafts.updatedAt,
       authorPersonId: spaceQuestDrafts.authorPersonId,
       chatRoomId: spaceQuestDrafts.chatRoomId,
+      payload: spaceQuestDrafts.payload,
       authorName: people.name,
       authorSurname: people.surname,
       authorNickname: people.nickname,
@@ -130,16 +151,27 @@ export async function listSpaceQuestDrafts(
     .innerJoin(people, eq(people.id, spaceQuestDrafts.authorPersonId))
     .where(eq(spaceQuestDrafts.spaceId, space.id))
     .orderBy(desc(spaceQuestDrafts.updatedAt));
-  return rows.map(listItem);
+  return rows
+    .filter((row) =>
+      questDraftVisibleToViewer(viewerPersonId, {
+        authorPersonId: row.authorPersonId,
+        payload: row.payload,
+      }),
+    )
+    .map(listItem);
 }
 
 export async function getSpaceQuestDraft(
-  { spaceSlug, draftId }: { spaceSlug: string; draftId: number },
-  { db }: DbConfig,
+  {
+    spaceSlug,
+    draftId,
+    viewerPersonId,
+  }: { spaceSlug: string; draftId: number; viewerPersonId?: number },
+  { db, forUpdate }: DbConfig & { forUpdate?: boolean },
 ): Promise<QuestDraftRecord | null> {
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
   if (!space) return null;
-  const [row] = await db
+  const query = db
     .select(draftSelect)
     .from(spaceQuestDrafts)
     .innerJoin(people, eq(people.id, spaceQuestDrafts.authorPersonId))
@@ -150,10 +182,11 @@ export async function getSpaceQuestDraft(
       ),
     )
     .limit(1);
+  const [row] = forUpdate ? await query.for('update') : await query;
   if (!row) return null;
   const payload = schemaQuestCreateDraftPayload.safeParse(row.payload);
   if (!payload.success) return null;
-  return recordFromRow(
+  const record = recordFromRow(
     row,
     {
       name: row.authorName,
@@ -162,6 +195,13 @@ export async function getSpaceQuestDraft(
     },
     payload.data,
   );
+  if (
+    viewerPersonId != null &&
+    !questDraftVisibleToViewer(viewerPersonId, record)
+  ) {
+    return null;
+  }
+  return record;
 }
 
 export async function saveSpaceQuestDraft(
@@ -196,6 +236,9 @@ export async function saveSpaceQuestDraft(
       )
       .limit(1);
     if (!current) return { ok: false, error: 'not_found' };
+    if (!questDraftVisibleToViewer(authorPersonId, current)) {
+      return { ok: false, error: 'not_found' };
+    }
     if (!expectedUpdatedAt) {
       return { ok: false, error: 'invalid_input' };
     }
@@ -236,7 +279,7 @@ export async function saveSpaceQuestDraft(
       .returning();
     if (!updated) {
       const latest = await getSpaceQuestDraft(
-        { spaceSlug, draftId: id },
+        { spaceSlug, draftId: id, viewerPersonId: authorPersonId },
         { db },
       );
       if (!latest) return { ok: false, error: 'not_found' };
@@ -290,6 +333,7 @@ export async function deleteSpaceQuestDraft(
     .select({
       id: spaceQuestDrafts.id,
       authorPersonId: spaceQuestDrafts.authorPersonId,
+      payload: spaceQuestDrafts.payload,
     })
     .from(spaceQuestDrafts)
     .where(
@@ -301,6 +345,9 @@ export async function deleteSpaceQuestDraft(
     .limit(1);
   if (!current) return { ok: false, error: 'not_found' };
   if (current.authorPersonId !== actorPersonId) {
+    if (!questDraftVisibleToViewer(actorPersonId, current)) {
+      return { ok: false, error: 'not_found' };
+    }
     return { ok: false, error: 'forbidden' };
   }
   await db
@@ -313,4 +360,51 @@ export async function deleteSpaceQuestDraft(
       ),
     );
   return { ok: true };
+}
+
+/**
+ * Removes the draft the publisher saw. Returns its stored room, if any.
+ * A newer revision is left in place (`null`).
+ */
+export async function consumeSpaceQuestDraft(
+  {
+    spaceId,
+    draftId,
+    expectedUpdatedAt,
+  }: { spaceId: number; draftId: number; expectedUpdatedAt: string },
+  { db }: DbConfig,
+): Promise<{ chatRoomId: string | null } | null> {
+  const [current] = await db
+    .select({
+      chatRoomId: spaceQuestDrafts.chatRoomId,
+      updatedAt: spaceQuestDrafts.updatedAt,
+    })
+    .from(spaceQuestDrafts)
+    .where(
+      and(
+        eq(spaceQuestDrafts.id, draftId),
+        eq(spaceQuestDrafts.spaceId, spaceId),
+      ),
+    )
+    .limit(1);
+  if (!current) return null;
+  if (current.updatedAt.toISOString() !== expectedUpdatedAt) return null;
+  // DatabaseInstance is a driver union; Drizzle drops `.returning(fields)`.
+  const deleted = await (
+    db
+      .delete(spaceQuestDrafts)
+      .where(
+        and(
+          eq(spaceQuestDrafts.id, draftId),
+          eq(spaceQuestDrafts.spaceId, spaceId),
+          eq(spaceQuestDrafts.updatedAt, current.updatedAt),
+        ),
+      ) as unknown as {
+      returning(fields: {
+        chatRoomId: typeof spaceQuestDrafts.chatRoomId;
+      }): Promise<Array<{ chatRoomId: string | null }>>;
+    }
+  ).returning({ chatRoomId: spaceQuestDrafts.chatRoomId });
+  if (!deleted[0]) return null;
+  return { chatRoomId: storedQuestChatRoomId(deleted[0].chatRoomId) };
 }
