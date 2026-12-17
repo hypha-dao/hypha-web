@@ -123,43 +123,40 @@ type FindAllCoherencesInput = {
   board?: string;
   assigneeId?: number;
   overdue?: boolean;
+  /** When set, the database returns this page instead of every matching row. */
+  limit?: number;
+  offset?: number;
 };
 
-export const findAllCoherences = async (
-  { db }: DbConfig,
-  {
-    spaceId,
-    search,
-    type,
-    tags,
-    priority,
-    includeArchived = false,
-    orderBy,
-    progressStatus,
-    board,
-    assigneeId,
-    overdue,
-  }: FindAllCoherencesInput,
-) => {
-  if (spaceId === undefined) {
-    return [] as Coherence[];
+function coherenceListOrder(orderBy: FindAllCoherencesInput['orderBy']): SQL {
+  switch (orderBy) {
+    case 'mostrecent':
+      return desc(coherences.createdAt);
+    case 'mostmessages':
+      return desc(coherences.messages);
+    case 'mostviews':
+      return desc(coherences.views);
+    // 'mostupvoted' is resolved by the caller after aggregating upvote
+    // summaries; recency is only the SQL-level pre-sort.
+    default:
+      return desc(coherences.createdAt);
   }
-  const order = ((orderRaw): SQL => {
-    switch (orderRaw) {
-      case 'mostrecent':
-        return desc(coherences.createdAt);
-      case 'mostmessages':
-        return desc(coherences.messages);
-      case 'mostviews':
-        return desc(coherences.views);
-      // 'mostupvoted' is resolved by the caller after aggregating upvote
-      // summaries; recency is only the SQL-level pre-sort.
-      default:
-        return desc(coherences.createdAt);
-    }
-  })(orderBy);
-  const where = and(
-    eq(coherences.spaceId, spaceId),
+}
+
+function coherenceListWhere({
+  spaceId,
+  search,
+  type,
+  tags,
+  priority,
+  includeArchived = false,
+  progressStatus,
+  board,
+  assigneeId,
+  overdue,
+}: FindAllCoherencesInput) {
+  return and(
+    eq(coherences.spaceId, spaceId!),
     includeArchived ? undefined : eq(coherences.archived, false),
     search
       ? sql`(
@@ -186,9 +183,47 @@ export const findAllCoherences = async (
       ? and(isNotNull(coherences.dueAt), lte(coherences.dueAt, new Date()))
       : undefined,
   );
+}
+
+function coherenceListPage(limit?: number, offset?: number) {
+  if (limit == null || !Number.isFinite(limit) || limit <= 0) return null;
+  return {
+    limit: Math.floor(limit),
+    offset:
+      offset != null && Number.isFinite(offset) && offset > 0
+        ? Math.floor(offset)
+        : 0,
+  };
+}
+
+export const countCoherences = async (
+  { db }: DbConfig,
+  input: FindAllCoherencesInput,
+): Promise<number> => {
+  if (input.spaceId === undefined) return 0;
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(coherences)
+    .where(coherenceListWhere(input));
+  return Number(row?.count ?? 0);
+};
+
+export const findAllCoherences = async (
+  { db }: DbConfig,
+  input: FindAllCoherencesInput,
+) => {
+  if (input.spaceId === undefined) {
+    return [] as Coherence[];
+  }
+  const order = coherenceListOrder(input.orderBy);
+  const where = coherenceListWhere(input);
+  const page = coherenceListPage(input.limit, input.offset);
 
   try {
-    const rows = await db.select().from(coherences).where(where).orderBy(order);
+    const query = db.select().from(coherences).where(where).orderBy(order);
+    const rows = page
+      ? await query.offset(page.offset).limit(page.limit)
+      : await query;
     return attachCoherenceCapitals(db, rows);
   } catch (error) {
     // A full select asks for columns this database may not have yet, which
@@ -208,21 +243,27 @@ export const findAllCoherences = async (
     void originKind;
     void originClientId;
     void originClientLabel;
-    const rows = await db
+    const query = db
       .select(preOriginColumns)
       .from(coherences)
       .where(where)
       .orderBy(order);
+    const rows = page
+      ? await query.offset(page.offset).limit(page.limit)
+      : await query;
     return attachCoherenceCapitals(db, rows.map(withUnknownOrigin));
   } catch (error) {
     if (!isMissingColumnError(error)) throw error;
   }
 
-  const rows = await db
+  const query = db
     .select(coreCoherenceColumns)
     .from(coherences)
     .where(where)
     .orderBy(order);
+  const rows = page
+    ? await query.offset(page.offset).limit(page.limit)
+    : await query;
   return attachCoherenceCapitals(db, rows.map(completeCoherenceRow));
 };
 

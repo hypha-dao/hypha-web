@@ -20,6 +20,7 @@ import {
   useSpaceBySlug,
 } from '@hypha-platform/core/client';
 import {
+  overviewOpeningLoads,
   resolveSpaceOverviewLabel,
   visibleOverviewMainSections,
   visibleOverviewRailSections,
@@ -45,6 +46,7 @@ import {
 import type { Locale } from '@hypha-platform/i18n';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@hypha-platform/ui';
 import { EcosystemDiagram } from '@web/components/ecosystem-diagram';
+import { useBootHold } from '@hypha-platform/epics/boot-hold';
 import { useMembers } from '@web/hooks/use-members';
 
 import { ExportTokenHoldersButton } from './export-token-holders-button';
@@ -87,6 +89,10 @@ const SpaceTokenHolderDiagrams = dynamic(
 );
 
 const VISIBLE_MEMBERS = 8;
+/** One roster request. Walking every page recomputed the full roster each time. */
+const OPENING_MEMBER_PAGE = 48;
+/** Matches the signal strip: a hung roster must not pin the splash. */
+const OPENING_HOLD_MS = 20_000;
 /** Matches PersonAvatar size="chat" (h-10). */
 const PORTRAIT_PX = 40;
 /** Tailwind `gap-3` between faces. */
@@ -186,6 +192,7 @@ function SpaceMemberCircles({
   people,
   membersHref,
   title,
+  total,
   loading = false,
 }: {
   people: Array<{
@@ -198,6 +205,8 @@ function SpaceMemberCircles({
   }>;
   membersHref: string;
   title: string;
+  /** Full roster size, so +N is right without downloading every page. */
+  total?: number;
   /** Skeleton faces while the roster is loading. */
   loading?: boolean;
 }) {
@@ -235,7 +244,8 @@ function SpaceMemberCircles({
   }, [ordered.length]);
 
   const visible = ordered.slice(0, fitCount);
-  const rest = ordered.length - visible.length;
+  const rosterTotal = total ?? ordered.length;
+  const rest = Math.max(0, rosterTotal - visible.length);
 
   return (
     <section aria-label={title} className="min-w-0 max-w-full">
@@ -514,7 +524,19 @@ export function SpaceDashboard({
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
   const noun = useSpaceNoun(space);
-  const overviewVisibility = mobileLayout ? { mobile: true } : undefined;
+  // Phone sections until the real width is known. The server and the first
+  // client render agree, so a phone does not start the desktop catalog,
+  // agreement dump, or treasury read before paint.
+  const [phone, setPhone] = useState(true);
+  useLayoutEffect(() => {
+    const mq = window.matchMedia('(max-width: 1279px)');
+    const apply = () => setPhone(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+  const overviewVisibility =
+    phone || mobileLayout ? { mobile: true } : undefined;
   // The rail is a right column from `lg`. Below that it stacks under the
   // main column, and those sections should keep the main-panel look.
   const [railColumn, setRailColumn] = useState(false);
@@ -542,21 +564,27 @@ export function SpaceDashboard({
     const text = resolveSpaceOverviewLabel(labels, key, locale, '').trim();
     return text || undefined;
   };
+  const openingLoads = overviewOpeningLoads([...mainSections, ...railSections]);
+  const peopleVisible =
+    mainSections.includes('people') || railSections.includes('people');
   const { coherences, isLoading: signalsLoading } = useFindCoherences({
-    spaceSlug,
+    spaceSlug: openingLoads.catalog ? spaceSlug : undefined,
   });
   const {
     persons,
     spaces: memberSpaces,
     isLoading: membersLoading,
   } = useMembers({
-    spaceSlug,
-    paginationDisabled: true,
+    spaceSlug: peopleVisible ? spaceSlug : undefined,
+    page: 1,
+    pageSize: OPENING_MEMBER_PAGE,
   });
+  useBootHold('space-people', peopleVisible && membersLoading, OPENING_HOLD_MS);
   const { documents, isLoading: updatesLoading } =
     useSpaceDocumentsWithStatuses({
       spaceSlug,
       spaceId: space?.web3SpaceId,
+      enabled: openingLoads.documents,
     });
   const [visit, setVisit] = useState<{
     previous: Date | null;
@@ -595,7 +623,9 @@ export function SpaceDashboard({
   }, [person?.slug, spaceSlug]);
 
   const { data: treasury, isLoading: treasuryLoading } = useSWR(
-    spaceSlug ? [`/api/v1/spaces/${spaceSlug}/assets?bestEffort=true`] : null,
+    spaceSlug && openingLoads.treasury
+      ? [`/api/v1/spaces/${spaceSlug}/assets?bestEffort=true`]
+      : null,
     async ([endpoint]) => {
       const empty = { assets: [] as TreasuryAsset[], balance: 0 };
       const token = await getAccessToken();
@@ -663,11 +693,13 @@ export function SpaceDashboard({
   }, [openSignals]);
 
   const people = persons.data ?? [];
+  const memberTotal = persons.pagination?.total ?? people.length;
   const viewerBelongs =
     !membersLoading &&
     person?.id != null &&
     people.some((member) => member.id === person.id);
   const spaces = memberSpaces.data ?? [];
+  const memberSpaceTotal = memberSpaces.pagination?.total ?? spaces.length;
   const assets = treasury?.assets ?? [];
   const treasuryBalance = treasury?.balance ?? 0;
   const home = `/${locale}/dho/${spaceSlug}`;
@@ -784,7 +816,7 @@ export function SpaceDashboard({
     })
     .slice(0, 4);
   const showTreasury = treasuryLoading || assets.length > 0;
-  const showEcosystem = spaces.length > 0 || space?.parentId != null;
+  const showEcosystem = memberSpaceTotal > 0 || space?.parentId != null;
   const showSignals = signalsLoading || featuredSignals.length > 0;
 
   const greetingKey = GREETING[situation][turn % 2] ?? 'greetingQuietA';
@@ -864,6 +896,7 @@ export function SpaceDashboard({
           people={membersLoading ? [] : people}
           membersHref={`${home}/members`}
           title={peopleTitle}
+          total={memberTotal}
           loading={membersLoading}
         />
       );
@@ -1277,7 +1310,9 @@ export function SpaceDashboard({
         )}
       >
         {mainSections.map((section) => renderSection(section, 'main'))}
-        <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
+        {phone ? null : (
+          <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
+        )}
       </div>
       {showRail ? (
         <aside

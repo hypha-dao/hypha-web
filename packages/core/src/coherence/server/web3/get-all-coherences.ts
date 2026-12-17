@@ -4,7 +4,7 @@ import { db } from '@hypha-platform/storage-postgres';
 import { CoherenceType } from '../../coherence-types';
 import { CoherenceTag } from '../../coherence-tags';
 import { CoherencePriority } from '../../coherence-priorities';
-import { findAllCoherences } from '../queries';
+import { countCoherences, findAllCoherences } from '../queries';
 import { Coherence } from '../../types';
 import { normalizeCoherence } from './normalize-coherence';
 
@@ -20,7 +20,16 @@ type GetAllCoherencesInput = {
   board?: string;
   assigneeId?: number;
   overdue?: boolean;
+  limit?: number;
+  offset?: number;
 };
+
+/** Matching rows, without loading them. Used to paginate the list in SQL. */
+export async function countAllCoherences(
+  props: GetAllCoherencesInput = {},
+): Promise<number> {
+  return countCoherences({ db }, props);
+}
 
 export async function getAllCoherences(
   props: GetAllCoherencesInput = {},
