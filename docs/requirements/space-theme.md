@@ -30,7 +30,7 @@ Any space can use any of the three. Energy is the starting look for energy commu
 
 ## What a theme stores
 
-Four values. A template or the AI writes them. The member never edits them one by one.
+Five values. A template or the AI writes them. The member never edits them one by one.
 
 | Value        | Energy template | Hypha template                             |
 | ------------ | --------------- | ------------------------------------------ |
@@ -46,10 +46,11 @@ These Energy colours are the live tokens on the Energy Hub (`--hypha`, `--hypha-
 
 ## What else is required, and what is not
 
-These follow from the accent. They are not extra settings:
+These come with the theme. They are not extra settings:
 
-- Selected navigation, focus ring, and key figures use the accent.
-- Text on a solid accent button stays readable. On Energy that is ink `#0b1410` on `#6ccb3f`.
+- Solid buttons keep the accent fill. On Energy the label is ink `#0b1410` on `#6ccb3f`.
+- Selected navigation uses a pale tint of the accent as its fill. The label stays ink on paper, and paper on ink in dark mode.
+- Key figures and the focus ring use a contrast-adjusted shade of the accent for that surface. On Energy in light mode that is accent deep `#3d7821` on paper `#f4f1e8`, which clears 4.5:1. In dark mode they use the accent `#6ccb3f` on ink `#0b1410`. The bright accent is not used as text on the light paper.
 - The AI must pass a contrast check before the member sees a preview. If the brand colour fails, the AI adjusts the button fill or the text on it and says so in one line.
 - Preview paints the space behind the panel immediately. **Apply** saves. Closing without Apply discards.
 - **Reset** returns the space to its default (Energy if energy is enabled, otherwise Hypha).
@@ -69,10 +70,10 @@ Space colour today is not saved. `SpaceAccentFromImages` samples the banner and 
 Implementation stays inside that:
 
 1. Add one `theme` jsonb column on `spaces`. Empty means "use the default above".
-2. When a theme is saved, it replaces image sampling for that space.
+2. When an Energy or brand theme is saved, it replaces image sampling for that space. A saved Hypha look keeps sampling from the banner and logo, so its accent follows image changes.
 3. Paint it with the existing space-accent variables, scoped to the space. Generate the accent scale from one hex with the helpers in `extract-space-accent.ts`.
 4. Soft buttons are a space-scoped radius on the button, not a new button component. Cards, menus, and the page frame stay as they are.
-5. **Your brand** is one server action. It accepts the images, one `https` link, or the note, and returns the four values. The uploads are reference material for that call. They are not published and they do not replace the banner or logo. The link fetch allows public `https` only.
+5. **Your brand** is one server action. It accepts the images, one `https` link, or the note, and returns all five values in the table. Button shape is square or soft, chosen by matching the references. If they do not show a corner, it stays square. The uploads are reference material for that call. They are not published and they do not replace the banner or logo. The link fetch allows public `https` only.
 
 ## If this has to be split
 
@@ -89,5 +90,5 @@ If it must be cut:
 - **AC-2** Given any other space with no saved theme, when a member opens it, then it looks as it does today.
 - **AC-3** Given a member who can edit space configuration, when they choose Hypha or Energy and apply, then that look is saved and survives reload.
 - **AC-4** Given screenshots, one link, or a colour note, when the member asks for a brand theme, then they see one preview on the real space and can apply or discard it.
-- **AC-5** Given a brand colour that would fail contrast, when the AI proposes a theme, then the preview is already adjusted and buttons stay readable in light and dark.
+- **AC-5** Given a brand colour that would fail contrast, when the AI proposes a theme, then the preview is already adjusted, and buttons, key figures, and the focus ring stay readable in light and dark.
 - **AC-6** Given any theme, when the member moves through the space, then screen structure, type, and cards are unchanged.
