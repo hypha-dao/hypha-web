@@ -26,6 +26,7 @@ import { spaceThemeScopeStyle } from '../utils/space-theme-style';
 const DOCUMENT_ACCENT_MIRROR_PREFIXES = [
   '--color-accent',
   '--space-accent',
+  '--space-theme-',
 ] as const;
 const DOCUMENT_ACCENT_MIRROR_EXACT = new Set(['--space-tab-active-border']);
 

@@ -1,16 +1,21 @@
+import https from 'node:https';
+import { lookup as dnsLookup } from 'node:dns/promises';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
   authorizeSpacePanelInteraction,
+  connectionFor,
   findSpaceById,
 } from '@hypha-platform/core/server';
 import {
   fitBrandTheme,
+  isBlockedIp,
   isPublicHttpsUrl,
   type SpaceTheme,
 } from '@hypha-platform/core/space/theme';
-import { db } from '@hypha-platform/storage-postgres';
 import { parseBearerToken } from '@web/utils/parse-bearer-token';
+
+const db = connectionFor({ actor: { kind: 'service', name: 'space-theme' } });
 
 const IMAGE_TYPES = new Set([
   'image/png',
@@ -54,55 +59,138 @@ function parseThemeJson(text: string): SpaceTheme | null {
   }
 }
 
-async function readPublicReference(
-  link: string,
-): Promise<
+const REFERENCE_BYTE_LIMIT = 1_500_000;
+
+type ReferenceResult =
   | { kind: 'text'; text: string }
   | { kind: 'image'; image: ImagePart }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; code: string };
+
+async function pinnedAddress(
+  host: string,
+): Promise<{ address: string; family: 4 | 6 } | null> {
+  if (isBlockedIp(host)) return null;
+  if (host.includes(':') || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
+    return { address: host, family: host.includes(':') ? 6 : 4 };
+  }
+  let records: Array<{ address: string; family: number }>;
+  try {
+    records = await dnsLookup(host, { all: true, verbatim: true });
+  } catch {
+    return null;
+  }
+  if (
+    records.length === 0 ||
+    records.some((record) => isBlockedIp(record.address))
+  ) {
+    return null;
+  }
+  const chosen = records[0];
+  if (!chosen) return null;
+  return { address: chosen.address, family: chosen.family === 6 ? 6 : 4 };
+}
+
+function readPinned(
+  url: URL,
+  target: { address: string; family: 4 | 6 },
+): Promise<
+  { status: number; type: string; bytes: Uint8Array } | { code: string }
 > {
-  if (!isPublicHttpsUrl(link)) {
-    return { kind: 'error', message: 'Use a public https link.' };
-  }
-  const response = await fetch(link, {
-    redirect: 'manual',
-    signal: AbortSignal.timeout(8000),
-    headers: { Accept: 'text/html,image/*,*/*;q=0.1' },
-  });
-  if (response.status >= 300 && response.status < 400) {
-    return {
-      kind: 'error',
-      message: 'That link redirects. Paste the final https address.',
-    };
-  }
-  if (!response.ok) {
-    return { kind: 'error', message: 'That link could not be read.' };
-  }
-  const type = (response.headers.get('content-type') ?? '')
-    .split(';')[0]
-    .trim();
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > 1_500_000) {
-    return { kind: 'error', message: 'That link is too large.' };
-  }
-  if (IMAGE_TYPES.has(type)) {
-    return {
-      kind: 'image',
-      image: {
-        mediaType: type,
-        dataBase64: Buffer.from(bytes).toString('base64'),
+  return new Promise((resolve) => {
+    const req = https.request(
+      {
+        hostname: target.address,
+        servername: url.hostname,
+        path: `${url.pathname}${url.search}`,
+        method: 'GET',
+        headers: {
+          Host: url.host,
+          Accept: 'text/html,image/*,*/*;q=0.1',
+        },
+        timeout: 8000,
+        lookup: (_hostname, _options, callback) => {
+          callback(null, target.address, target.family);
+        },
       },
-    };
-  }
+      (response) => {
+        const status = response.statusCode ?? 0;
+        const type = String(response.headers['content-type'] ?? '')
+          .split(';')[0]
+          ?.trim();
+        const chunks: Buffer[] = [];
+        let total = 0;
+        let settled = false;
+        const finish = (
+          result:
+            | { status: number; type: string; bytes: Uint8Array }
+            | { code: string },
+        ) => {
+          if (settled) return;
+          settled = true;
+          resolve(result);
+        };
+        response.on('data', (chunk: Buffer) => {
+          total += chunk.length;
+          if (total > REFERENCE_BYTE_LIMIT) {
+            response.destroy();
+            finish({ code: 'link_too_large' });
+            return;
+          }
+          chunks.push(chunk);
+        });
+        response.on('end', () => {
+          finish({
+            status,
+            type: type ?? '',
+            bytes: Buffer.concat(chunks),
+          });
+        });
+        response.on('error', () => finish({ code: 'link_unread' }));
+      },
+    );
+    req.on('timeout', () => {
+      req.destroy();
+      resolve({ code: 'link_unread' });
+    });
+    req.on('error', () => resolve({ code: 'link_unread' }));
+    req.end();
+  });
+}
+
+function visibleText(bytes: Uint8Array): string {
   const raw = new TextDecoder().decode(bytes);
-  const text = raw
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+  return raw
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 8000);
-  return { kind: 'text', text };
+}
+
+async function readPublicReference(link: string): Promise<ReferenceResult> {
+  if (!isPublicHttpsUrl(link)) return { kind: 'error', code: 'link_private' };
+  const url = new URL(link);
+  const target = await pinnedAddress(url.hostname);
+  if (!target) return { kind: 'error', code: 'link_private' };
+  const read = await readPinned(url, target);
+  if ('code' in read) return { kind: 'error', code: read.code };
+  if (read.status >= 300 && read.status < 400) {
+    return { kind: 'error', code: 'link_redirect' };
+  }
+  if (read.status < 200 || read.status >= 300) {
+    return { kind: 'error', code: 'link_unread' };
+  }
+  if (IMAGE_TYPES.has(read.type)) {
+    return {
+      kind: 'image',
+      image: {
+        mediaType: read.type,
+        dataBase64: Buffer.from(read.bytes).toString('base64'),
+      },
+    };
+  }
+  return { kind: 'text', text: visibleText(read.bytes) };
 }
 
 export async function POST(request: NextRequest) {
@@ -143,10 +231,7 @@ export async function POST(request: NextRequest) {
 
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   if (!apiKey) {
-    return NextResponse.json(
-      { error: 'Theme proposals need Hypha AI, and it is not configured.' },
-      { status: 503 },
-    );
+    return NextResponse.json({ error: 'theme_unavailable' }, { status: 503 });
   }
 
   const images = (parsed.data.images ?? []).filter((image) =>
@@ -155,10 +240,7 @@ export async function POST(request: NextRequest) {
   const note = parsed.data.note?.trim() ?? '';
   const link = parsed.data.link?.trim() ?? '';
   if (!note && !link && images.length === 0) {
-    return NextResponse.json(
-      { error: 'Add a link, screenshots, or your colours.' },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: 'theme_empty' }, { status: 400 });
   }
 
   let reference = '';
@@ -170,7 +252,7 @@ export async function POST(request: NextRequest) {
   if (link) {
     const read = await readPublicReference(link);
     if (read.kind === 'error') {
-      return NextResponse.json({ error: read.message }, { status: 400 });
+      return NextResponse.json({ error: read.code }, { status: 400 });
     }
     if (read.kind === 'text') reference = read.text;
     else {
@@ -223,17 +305,11 @@ export async function POST(request: NextRequest) {
       }),
     });
   } catch {
-    return NextResponse.json(
-      { error: 'The theme proposal did not finish.' },
-      { status: 502 },
-    );
+    return NextResponse.json({ error: 'theme_failed' }, { status: 502 });
   }
 
   if (!completion.ok) {
-    return NextResponse.json(
-      { error: 'The theme proposal did not finish.' },
-      { status: 502 },
-    );
+    return NextResponse.json({ error: 'theme_failed' }, { status: 502 });
   }
 
   const payload = (await completion.json()) as {
@@ -242,10 +318,7 @@ export async function POST(request: NextRequest) {
   const text = payload.choices?.[0]?.message?.content ?? '';
   const theme = parseThemeJson(text);
   if (!theme) {
-    return NextResponse.json(
-      { error: 'A theme could not be read from that brand material.' },
-      { status: 422 },
-    );
+    return NextResponse.json({ error: 'theme_unreadable' }, { status: 422 });
   }
 
   return NextResponse.json({ theme });

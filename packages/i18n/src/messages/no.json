@@ -7052,6 +7052,15 @@
     "reset": "Tilbakestill",
     "previewing": "Forhåndsvisning i dette området. Bruk lagrer den. Lukk forkaster den.",
     "proposeError": "Kunne ikke lage et tema av det.",
-    "saveError": "Temaet kunne ikke lagres."
+    "saveError": "Temaet kunne ikke lagres.",
+    "adjusted": "Justert slik at teksten forblir lesbar.",
+    "linkInvalid": "Den lenken er ikke en offentlig nettadresse.",
+    "linkRedirect": "Den lenken videresender. Bruk den endelige offentlige adressen.",
+    "linkUnread": "Den siden kunne ikke leses.",
+    "linkTooLarge": "Den siden er for stor til å leses.",
+    "themeEmpty": "Legg til en lenke, skjermbilder eller et kort fargenotat.",
+    "themeUnavailable": "Temaforslag er ikke tilgjengelige nå.",
+    "themeFailed": "Kunne ikke lage et tema av det.",
+    "themeUnreadable": "Forslaget var ikke et brukbart tema."
   }
 }

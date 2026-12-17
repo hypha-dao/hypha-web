@@ -403,6 +403,18 @@ export const updateSpaceProps = {
       button: z.enum(['square', 'soft']),
       note: z.string().max(200).optional(),
     })
+    .superRefine((theme, ctx) => {
+      if (theme.template === 'hypha') return;
+      for (const key of ['accent', 'accentDeep', 'paper', 'ink'] as const) {
+        if (!theme[key]) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [key],
+            message: 'Energy and brand themes need all four colours',
+          });
+        }
+      }
+    })
     .nullable()
     .optional(),
 };

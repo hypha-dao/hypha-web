@@ -7047,6 +7047,15 @@
     "reset": "Réinitialiser",
     "previewing": "Aperçu dans cet espace. Appliquer le conserve. Fermer l'abandonne.",
     "proposeError": "Un thème n'a pas pu être créé à partir de cela.",
-    "saveError": "Le thème n'a pas pu être enregistré."
+    "saveError": "Le thème n'a pas pu être enregistré.",
+    "adjusted": "Ajusté pour que le texte reste lisible.",
+    "linkInvalid": "Ce lien n'est pas une adresse web publique.",
+    "linkRedirect": "Ce lien redirige. Utilisez l'adresse publique finale.",
+    "linkUnread": "Cette page n'a pas pu être lue.",
+    "linkTooLarge": "Cette page est trop grande pour être lue.",
+    "themeEmpty": "Ajoutez un lien, des captures ou une courte note de couleurs.",
+    "themeUnavailable": "Les propositions de thème ne sont pas disponibles pour le moment.",
+    "themeFailed": "Un thème n'a pas pu être créé à partir de cela.",
+    "themeUnreadable": "La proposition n'était pas un thème utilisable."
   }
 }

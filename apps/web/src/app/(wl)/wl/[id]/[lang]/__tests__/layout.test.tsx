@@ -16,6 +16,9 @@ vi.mock('@hypha-platform/i18n', () => ({ routing: { locales: ['en'] } }));
 vi.mock('@hypha-platform/epics', () => ({
   SpaceAccentPortalBridge: ({ children }: { children: React.ReactNode }) =>
     children,
+  SpaceThemePreviewProvider: ({ children }: { children: React.ReactNode }) =>
+    children,
+  SpaceThemeFrame: ({ children }: { children: React.ReactNode }) => children,
   SpaceCreatedOnText: () => null,
   isSafeImageUrl: () => true,
 }));

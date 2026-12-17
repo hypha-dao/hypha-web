@@ -223,6 +223,10 @@ export function SpaceConfigurationClient({
 
     const spaceFields = { ...space };
     delete spaceFields.theme;
+    // Saving a theme refreshes these. They are not form fields, and a new
+    // value here would wipe unsaved settings.
+    delete spaceFields.createdAt;
+    delete spaceFields.updatedAt;
     return {
       ...spaceFields,
       title: space.title || '',
@@ -246,6 +250,15 @@ export function SpaceConfigurationClient({
       locationSource: space.locationSource ?? null,
     };
   }, [space]);
+
+  const formValuesRef = React.useRef(formValues);
+  const formSignatureRef = React.useRef('');
+  const formSignature = formValues ? JSON.stringify(formValues) : '';
+  if (formSignature !== formSignatureRef.current) {
+    formSignatureRef.current = formSignature;
+    formValuesRef.current = formValues;
+  }
+  const stableFormValues = formValuesRef.current;
 
   const submitForm = React.useCallback(
     async (updatedSpace: SchemaCreateSpaceForm) => {
@@ -361,7 +374,7 @@ export function SpaceConfigurationClient({
           )
         }
       >
-        {formValues && space ? (
+        {stableFormValues && space ? (
           <>
             <SpaceThemeControl
               spaceId={space.id}
@@ -383,7 +396,7 @@ export function SpaceConfigurationClient({
               }}
               onSubmit={submitForm}
               slugIncorrectMessage={tSpaces('slugAlreadyExistsLong')}
-              values={formValues}
+              values={stableFormValues}
               label="configure"
               enableNetworkMap={enableNetworkMap}
               initialParentSpaceId={space.parentId ?? null}

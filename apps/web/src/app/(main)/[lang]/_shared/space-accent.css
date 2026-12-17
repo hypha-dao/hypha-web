@@ -272,6 +272,12 @@
  * bright accent. Figures and focus use the darker shade on the light page.
  */
 [data-space-theme='fixed'] {
+  --space-accent: var(--space-theme-deep);
+  --space-spot: var(--space-theme-deep);
+  --space-accent-fg: var(--space-theme-deep);
+  --space-accent-deep: var(--space-theme-deep);
+  --space-tab-active-border: var(--space-theme-deep);
+  --ring: var(--space-theme-deep);
   background-color: var(--space-theme-paper);
   color: var(--space-theme-ink);
 }
@@ -282,12 +288,31 @@
   --space-accent: var(--space-theme-accent);
   --space-spot: var(--space-theme-accent);
   --space-accent-fg: var(--space-theme-accent);
+  --space-accent-deep: var(--space-theme-accent);
+  --space-tab-active-border: var(--space-theme-accent);
   --ring: var(--space-theme-accent);
   background-color: var(--space-theme-ink);
   color: var(--space-theme-paper);
 }
 
-[data-space-button='soft'] button:not(.rounded-full) {
+/* Portaled UI sits outside the frame, so the same choice lives on the document. */
+html:has([data-space-theme='fixed']) {
+  --space-accent: var(--space-theme-deep);
+  --space-spot: var(--space-theme-deep);
+  --space-accent-fg: var(--space-theme-deep);
+  --ring: var(--space-theme-deep);
+}
+
+html.dark:has([data-space-theme='fixed']),
+html.dark-theme:has([data-space-theme='fixed']),
+html[data-theme='dark']:has([data-space-theme='fixed']) {
+  --space-accent: var(--space-theme-accent);
+  --space-spot: var(--space-theme-accent);
+  --space-accent-fg: var(--space-theme-accent);
+  --ring: var(--space-theme-accent);
+}
+
+[data-space-button='soft'] :is(button, a.inline-flex):not(.rounded-full) {
   border-radius: 8px;
 }
 

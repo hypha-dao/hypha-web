@@ -7069,6 +7069,15 @@
     "reset": "Reset",
     "previewing": "Previewing on this space. Apply to keep it. Close to discard.",
     "proposeError": "A theme could not be made from that.",
-    "saveError": "The theme could not be saved."
+    "saveError": "The theme could not be saved.",
+    "adjusted": "Adjusted so text stays readable.",
+    "linkInvalid": "That link is not a public web address.",
+    "linkRedirect": "That link redirects. Use the final public address.",
+    "linkUnread": "That page could not be read.",
+    "linkTooLarge": "That page is too large to read.",
+    "themeEmpty": "Add a link, screenshots, or a short colour note.",
+    "themeUnavailable": "Theme proposals are not available right now.",
+    "themeFailed": "A theme could not be made from that.",
+    "themeUnreadable": "The proposal was not a usable theme."
   }
 }

@@ -7050,6 +7050,15 @@
     "reset": "Zurücksetzen",
     "previewing": "Vorschau in diesem Space. Übernehmen behält sie. Schließen verwirft sie.",
     "proposeError": "Daraus konnte kein Thema gemacht werden.",
-    "saveError": "Das Thema konnte nicht gespeichert werden."
+    "saveError": "Das Thema konnte nicht gespeichert werden.",
+    "adjusted": "Angepasst, damit der Text lesbar bleibt.",
+    "linkInvalid": "Dieser Link ist keine öffentliche Webadresse.",
+    "linkRedirect": "Dieser Link leitet weiter. Nutze die endgültige öffentliche Adresse.",
+    "linkUnread": "Diese Seite konnte nicht gelesen werden.",
+    "linkTooLarge": "Diese Seite ist zu groß zum Lesen.",
+    "themeEmpty": "Füge einen Link, Screenshots oder eine kurze Farbnotiz hinzu.",
+    "themeUnavailable": "Themenvorschläge sind gerade nicht verfügbar.",
+    "themeFailed": "Daraus konnte kein Thema gemacht werden.",
+    "themeUnreadable": "Der Vorschlag war kein nutzbares Thema."
   }
 }

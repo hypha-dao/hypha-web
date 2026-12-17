@@ -71,7 +71,13 @@ describe('fitBrandTheme', () => {
       ink: '#ffffff',
       button: 'soft',
     });
-    expect(fitted.note).toBe('Adjusted so text stays readable.');
+    expect(fitted.note).toBe('adjusted');
+    expect(contrastRatio(fitted.ink!, fitted.paper!)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(contrastRatio(fitted.accent!, fitted.ink!)).toBeGreaterThanOrEqual(
+      4.5,
+    );
     expect(fitted.button).toBe('soft');
     expect(
       contrastRatio(fitted.accentDeep!, fitted.paper!),
@@ -88,6 +94,8 @@ describe('isPublicHttpsUrl', () => {
     expect(isPublicHttpsUrl('https://hypha-energy-hub.lovable.app/')).toBe(
       true,
     );
+    expect(isPublicHttpsUrl('https://[2001:4860:4860::8888]/')).toBe(true);
+    expect(isPublicHttpsUrl('https://[::ffff:8.8.8.8]/')).toBe(true);
   });
 
   it('refuses private and non-https targets', () => {
@@ -98,5 +106,10 @@ describe('isPublicHttpsUrl', () => {
     expect(isPublicHttpsUrl('https://192.168.0.2/brand')).toBe(false);
     expect(isPublicHttpsUrl('https://169.254.169.254/latest')).toBe(false);
     expect(isPublicHttpsUrl('https://space.local/brand')).toBe(false);
+    expect(isPublicHttpsUrl('https://[::1]/brand')).toBe(false);
+    expect(isPublicHttpsUrl('https://[fc00::1]/brand')).toBe(false);
+    expect(isPublicHttpsUrl('https://[fe80::1]/brand')).toBe(false);
+    expect(isPublicHttpsUrl('https://[::ffff:127.0.0.1]/brand')).toBe(false);
+    expect(isPublicHttpsUrl('https://[::ffff:7f00:1]/brand')).toBe(false);
   });
 });
