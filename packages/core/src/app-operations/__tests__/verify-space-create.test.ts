@@ -180,7 +180,6 @@ const run = (chain: Chain, extra: { reportedTxHash?: `0x${string}` } = {}) =>
       userOpHash: USER_OP,
       wallet: WALLET,
       approvedAt: APPROVED_AT,
-      searchFrom: APPROVED_AT,
       input: INPUT,
       ...extra,
     },
@@ -221,7 +220,6 @@ describe('verifySpaceCreate', () => {
         reportedTxHash: forged,
         wallet: WALLET,
         approvedAt: APPROVED_AT,
-        searchFrom: APPROVED_AT,
         input: INPUT,
       },
       c,
@@ -231,7 +229,7 @@ describe('verifySpaceCreate', () => {
   });
 
   it('is pending while the user operation is on no transaction yet', async () => {
-    expect(await run({ receipts: {}, lookup: null })).toEqual({
+    expect(await run({ receipts: {}, lookup: null })).toMatchObject({
       kind: 'pending',
     });
   });
@@ -380,7 +378,6 @@ describe('verifySpaceCreate', () => {
         userOpHash: USER_OP,
         wallet: WALLET,
         approvedAt: APPROVED_AT,
-        searchFrom: APPROVED_AT,
         input: INPUT,
       },
       c,
@@ -408,26 +405,65 @@ describe('verifySpaceCreate', () => {
     expect(r).toMatchObject({ kind: 'verified', web3SpaceId: 7 });
   });
 
-  it('searches the EntryPoints from just before the start it is given', async () => {
-    const c = client({ receipts: {}, lookup: null, blockTime: AFTER + 40n });
-    await verifySpaceCreate(
-      {
-        userOpHash: USER_OP,
-        wallet: WALLET,
-        approvedAt: APPROVED_AT,
-        searchFrom: APPROVED_AT,
-        input: INPUT,
-      },
-      c,
-    );
-    const call = c.getLogs.mock.calls[0]![0] as {
-      address: string[];
-      args: { userOpHash: string };
-      fromBlock: bigint;
+  describe('the search for the user operation', () => {
+    const search = async (
+      { head, searchBlock }: { head: bigint; searchBlock?: number },
+      c = client({ receipts: {}, lookup: null, blockTime: AFTER + 40n }),
+    ) => {
+      (c.getBlockNumber as ReturnType<typeof vi.fn>).mockResolvedValue(head);
+      const r = await verifySpaceCreate(
+        {
+          userOpHash: USER_OP,
+          wallet: WALLET,
+          approvedAt: APPROVED_AT,
+          searchBlock,
+          input: INPUT,
+        },
+        c,
+      );
+      const calls = c.getLogs.mock.calls.map(
+        ([call]) =>
+          call as {
+            address: string[];
+            args: { userOpHash: string };
+            fromBlock: bigint;
+            toBlock: bigint;
+          },
+      );
+      return { r, calls };
     };
-    expect(call.address).toEqual([...ENTRY_POINTS]);
-    expect(call.args.userOpHash).toBe(USER_OP);
-    // Head 120 at approval + 50 s: 25 blocks back, and 60 more.
-    expect(call.fromBlock).toBe(35n);
+
+    it('starts just before the approval, and rescans the newest blocks next time', async () => {
+      const { r, calls } = await search({ head: 1_000n });
+      expect(calls[0]!.address).toEqual([...ENTRY_POINTS]);
+      expect(calls[0]!.args.userOpHash).toBe(USER_OP);
+      // The head is 50 s after the approval: 25 blocks back, and 60 more.
+      expect(calls[0]!.fromBlock).toBe(915n);
+      expect(calls.at(-1)!.toBlock).toBe(1_000n);
+      expect(r).toEqual({ kind: 'pending', nextBlock: 940 });
+    });
+
+    it('goes on from where it stopped, a bounded range at a time, without a gap', async () => {
+      const { r, calls } = await search({ head: 50_000n, searchBlock: 10_000 });
+      expect(calls[0]!.fromBlock).toBe(10_000n);
+      for (let i = 1; i < calls.length; i++)
+        expect(calls[i]!.fromBlock).toBe(calls[i - 1]!.toBlock + 1n);
+      expect(calls.at(-1)!.toBlock).toBe(11_799n);
+      expect(r).toEqual({ kind: 'pending', nextBlock: 11_800 });
+    });
+
+    it('never moves back, also when a node is behind', async () => {
+      const { r, calls } = await search({ head: 9_000n, searchBlock: 10_000 });
+      expect(calls).toHaveLength(0);
+      expect(r).toEqual({ kind: 'pending', nextBlock: 10_000 });
+    });
+
+    it('finds one included hours after the approval', async () => {
+      const { r } = await search(
+        { head: 50_000n, searchBlock: 30_000 },
+        client({ receipts: { [TX]: good() }, lookup: TX }),
+      );
+      expect(r).toMatchObject({ kind: 'verified', web3SpaceId: 7 });
+    });
   });
 });

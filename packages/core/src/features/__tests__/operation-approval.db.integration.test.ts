@@ -165,7 +165,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       expect(await s.selectOperationById(id, platformDb)).toBeNull();
     });
 
-    it('saves the user operation hash once, and never for two operations', async () => {
+    it('saves the user operation hash once per operation', async () => {
       const a = await seed(source, { status: 'signing' });
       const b = await seed(source, { status: 'signing' });
       const hash = hex('userop-a');
@@ -187,11 +187,63 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       expect(
         await s.recordUserOpHash(
           { id: b.id, personId: PERSON_ID },
-          { hash, now: now() },
+          { hash: hex('userop-b'), now: now() },
           db,
         ),
-      ).toBe('hash_in_use');
-      expect((await row(source, b.id)).status).toBe('signing');
+      ).toBe('recorded');
+    });
+
+    it("a hash reported on the wrong operation does not keep it from the rightful one's", async () => {
+      const hash = hex('userop-shared');
+      const record = (id: string, personId: number) =>
+        s.recordUserOpHash({ id, personId }, { hash, now: now() }, db);
+      const wrong = await seed(source, {
+        status: 'signing',
+        personId: OTHER_PERSON_ID,
+      });
+      const right = await seed(source, { status: 'signing' });
+      expect(await record(wrong.id, OTHER_PERSON_ID)).toBe('recorded');
+      expect(await record(right.id, PERSON_ID)).toBe('recorded');
+      await s.failOperation(
+        wrong.id,
+        { code: 'verification_failed', txHash: hex('tx-30'), now: now() },
+        db,
+      );
+      expect(
+        (
+          await s.confirmSpaceCreate(
+            { id: right.id },
+            space(right.slug, 30),
+            { now: now() },
+            db,
+          )
+        ).kind,
+      ).toBe('confirmed');
+      // Confirmed: now it is that operation's alone.
+      const late = await seed(source, { status: 'signing' });
+      expect(await record(late.id, PERSON_ID)).toBe('hash_in_use');
+      expect((await row(source, late.id)).status).toBe('signing');
+    });
+
+    it('the search position only moves forward, and only while submitted', async () => {
+      const { id } = await seed(source, {
+        status: 'submitted',
+        userOpHash: hex('userop-search'),
+      });
+      const at = async () => Number((await row(source, id)).search_block);
+      await s.saveSearchBlock(id, 71_245_506, db);
+      expect(await at()).toBe(71_245_506);
+      await s.saveSearchBlock(id, 100, db);
+      expect(await at()).toBe(71_245_506);
+      expect((await s.selectOperationById(id, db))?.searchBlock).toBe(
+        71_245_506,
+      );
+      await source.query(
+        `update app_operations set status = 'failed' where id = $1`,
+        [id],
+      );
+      await s.saveSearchBlock(id, 71_300_000, db);
+      expect(await at()).toBe(71_245_506);
     });
 
     it('a wallet error closes the window without ending the operation', async () => {
@@ -313,6 +365,10 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       ).toBe('slug_taken');
       expect((await row(source, a.id)).status).toBe('submitted');
 
+      await source.query(
+        `insert into spaces (title, slug, description, web3_space_id) values ('Other', $1, 'x', $2)`,
+        [`approve-${RUN}-onchain`, WEB3_ID + 20],
+      );
       const b = await seed(source, {
         status: 'submitted',
         userOpHash: hex('userop-e'),
@@ -321,7 +377,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         (
           await s.confirmSpaceCreate(
             { id: b.id },
-            { ...space(b.slug, 3), web3SpaceId: WEB3_ID + 1 },
+            { ...space(b.slug, 3), web3SpaceId: WEB3_ID + 20 },
             { now: now() },
             db,
           )
@@ -330,31 +386,28 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
     });
 
     it('two operations in one transaction are both confirmed (a bundle)', async () => {
-      const c = await seed(source, {
-        status: 'submitted',
-        userOpHash: hex('userop-f'),
-      });
-      const confirmedTx = (
-        await source.query(
-          `select tx_hash from app_operations where client_id = $1 and status = 'confirmed' limit 1`,
-          [APP],
-        )
-      ).rows[0].tx_hash;
-      expect(
-        (
-          await s.confirmSpaceCreate(
-            { id: c.id },
-            { ...space(c.slug, 4), txHash: confirmedTx },
-            { now: now() },
-            db,
-          )
-        ).kind,
-      ).toBe('confirmed');
-      expect((await row(source, c.id)).tx_hash).toBe(confirmedTx);
-      expect(
-        (await source.query(`select 1 from spaces where slug = $1`, [c.slug]))
-          .rowCount,
-      ).toBe(1);
+      const txHash = hex('tx-bundle');
+      for (const k of [4, 5]) {
+        const c = await seed(source, {
+          status: 'submitted',
+          userOpHash: hex(`userop-bundle-${k}`),
+        });
+        expect(
+          (
+            await s.confirmSpaceCreate(
+              { id: c.id },
+              { ...space(c.slug, k), txHash },
+              { now: now() },
+              db,
+            )
+          ).kind,
+        ).toBe('confirmed');
+        expect((await row(source, c.id)).tx_hash).toBe(txHash.toLowerCase());
+        expect(
+          (await source.query(`select 1 from spaces where slug = $1`, [c.slug]))
+            .rowCount,
+        ).toBe(1);
+      }
     });
 
     it('failOperation ends a submitted operation and keeps the on-chain id', async () => {

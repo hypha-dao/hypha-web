@@ -38,8 +38,10 @@ export const USER_OPERATION_EVENT = parseAbiItem(
 const BLOCK_SECONDS = 2;
 /** Blocks searched before the estimated first block (clock and estimate drift). */
 const LOOKBACK_BLOCKS = 60n;
-/** How far after that the user operation is looked for: one hour of blocks. */
+/** Blocks searched per call (an hour of them): the next call goes on from there. */
 const SEARCH_BLOCKS = 1_800n;
+/** The newest blocks are searched again next time: a node may be a little behind its head. */
+const RESCAN_BLOCKS = 60n;
 /** Blocks per log query, under common RPC range limits. */
 const LOG_CHUNK = 500n;
 /** Server and chain clocks differ a little: a block this much before the approval still counts. */
@@ -74,7 +76,7 @@ export type SpaceCreateCheck =
       executor: `0x${string}`;
     }
   /** Not on chain yet (or not found yet): nothing decided, look again later. */
-  | { kind: 'pending' }
+  | { kind: 'pending'; nextBlock?: number }
   /** The chain could not be read: nothing decided, look again later. */
   | { kind: 'unavailable' }
   | {
@@ -92,8 +94,8 @@ export type SpaceCreateCheckInput = {
   knownTxHash?: `0x${string}` | null;
   wallet: `0x${string}`;
   approvedAt: Date;
-  /** Where the search for the user operation starts: not before the approval. */
-  searchFrom: Date;
+  /** Where the last search stopped; without it, the search starts at the approval. */
+  searchBlock?: number | null;
   input: SpaceCreateStoredInput;
 };
 
@@ -146,28 +148,31 @@ function userOperationEventIn(
 
 /**
  * The transaction that included the user operation, found by the EntryPoint's log, which is
- * indexed by the hash. Searched from just before `searchFrom` for an hour of blocks.
+ * indexed by the hash. Each call searches a bounded range, from just before the approval (nothing
+ * can be included earlier) or from where the last call stopped, and says where the next one
+ * starts: so a hash reported late, or a user operation included late, is still found.
  */
 export async function findUserOperationTransaction(
   client: ChainClient,
   userOpHash: `0x${string}`,
-  searchFrom: Date,
-): Promise<`0x${string}` | null> {
+  {
+    approvedAt,
+    searchBlock,
+  }: { approvedAt: Date; searchBlock?: number | null },
+): Promise<{ txHash: `0x${string}` } | { nextBlock: number }> {
   const latest = await read(() => client.getBlockNumber());
-  const head = await read(() => client.getBlock({ blockNumber: latest }));
-  const behindSeconds = BigInt(
-    Math.max(
-      0,
-      Math.ceil(
-        (Number(head.timestamp) * 1000 - searchFrom.getTime()) /
-          1000 /
-          BLOCK_SECONDS,
-      ),
-    ),
-  );
-  let from = latest - behindSeconds - LOOKBACK_BLOCKS;
-  if (from < 0n) from = 0n;
-  const until = from + SEARCH_BLOCKS < latest ? from + SEARCH_BLOCKS : latest;
+  let from: bigint;
+  if (searchBlock !== null && searchBlock !== undefined) {
+    from = BigInt(searchBlock);
+  } else {
+    const head = await read(() => client.getBlock({ blockNumber: latest }));
+    const behindSeconds = Number(head.timestamp) - approvedAt.getTime() / 1000;
+    const behind = Math.max(0, Math.ceil(behindSeconds / BLOCK_SECONDS));
+    from = latest - BigInt(behind) - LOOKBACK_BLOCKS;
+    if (from < 0n) from = 0n;
+  }
+  const last = from + SEARCH_BLOCKS - 1n;
+  const until = last < latest ? last : latest;
   for (let start = from; start <= until; start += LOG_CHUNK) {
     const end = start + LOG_CHUNK - 1n < until ? start + LOG_CHUNK - 1n : until;
     const logs = await read(() =>
@@ -180,9 +185,11 @@ export async function findUserOperationTransaction(
       }),
     );
     const found = logs.find((log) => log.transactionHash);
-    if (found?.transactionHash) return found.transactionHash;
+    if (found?.transactionHash) return { txHash: found.transactionHash };
   }
-  return null;
+  const settled = latest - RESCAN_BLOCKS;
+  const next = until + 1n < settled ? until + 1n : settled;
+  return { nextBlock: Number(next > from ? next : from) };
 }
 
 /**
@@ -253,13 +260,14 @@ async function verify(
     }
   }
   if (!receipt) {
-    const txHash = await findUserOperationTransaction(
+    const search = await findUserOperationTransaction(
       client,
       userOpHash,
-      check.searchFrom,
+      check,
     );
-    if (!txHash) return { kind: 'pending' };
-    receipt = await receiptOf(client, txHash);
+    if ('nextBlock' in search)
+      return { kind: 'pending', nextBlock: search.nextBlock };
+    receipt = await receiptOf(client, search.txHash);
     if (!receipt) return { kind: 'pending' };
   }
   const txHash = receipt.transactionHash;

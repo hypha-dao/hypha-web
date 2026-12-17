@@ -21,14 +21,14 @@ const columns = {
   result: appOperations.result,
   errorCode: appOperations.errorCode,
   createdAt: appOperations.createdAt,
-  updatedAt: appOperations.updatedAt,
+  searchBlock: appOperations.searchBlock,
   requestHash: appOperations.requestHash,
 };
 
 export type StoredOperation = OperationRow & {
   requestHash: string;
-  /** Once submitted: when the wallet's hash was saved. */
-  updatedAt: Date;
+  /** The next block to look for the user operation in; null before the first search. */
+  searchBlock: number | null;
 };
 
 /** The columns of a full row that the flow reads. */
@@ -47,7 +47,7 @@ function toStored(row: typeof appOperations.$inferSelect): StoredOperation {
     result: row.result,
     errorCode: row.errorCode,
     createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
+    searchBlock: row.searchBlock,
     requestHash: row.requestHash,
   };
 }

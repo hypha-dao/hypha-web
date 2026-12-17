@@ -4,6 +4,7 @@ import type { ServiceActor } from '../../data-access/types';
 import {
   confirmSpaceCreate,
   failOperation,
+  saveOperationSearchBlock,
   selectOperationById,
 } from '../../data-access/operations';
 import type { StoredOperation } from '../../app-operations/server/store';
@@ -28,21 +29,6 @@ export type ConfirmDeps = {
   chain: ChainClient;
   now?: () => Date;
 };
-
-/** The wallet's hash reaches the server at most this long after the user operation was sent. */
-const HASH_REPORT_DELAY_MS = 10 * 60_000;
-
-/**
- * Where the search for the user operation starts: the approval, or shortly before the hash was
- * saved when the person signed long after approving.
- */
-const searchFromOf = (approvedAt: Date, submittedAt: Date) =>
-  new Date(
-    Math.max(
-      approvedAt.getTime(),
-      submittedAt.getTime() - HASH_REPORT_DELAY_MS,
-    ),
-  );
 
 /** The failure the app sees for a refusal of the on-chain checks. */
 const failureCodeOf = (reason: SpaceCreateFailure): FailureCode =>
@@ -100,11 +86,22 @@ export async function confirmOperation(
       reportedTxHash: isHash(reportedTxHash) ? reportedTxHash : null,
       wallet: found.wallet.address,
       approvedAt: op.approvedAt,
-      searchFrom: searchFromOf(op.approvedAt, op.updatedAt),
+      searchBlock: op.searchBlock,
       input,
     },
     deps.chain,
   );
+  if (check.kind === 'pending' && check.nextBlock !== undefined) {
+    try {
+      await saveOperationSearchBlock(request, op.id, check.nextBlock);
+    } catch (error) {
+      // Not saved: the next read searches the same blocks again.
+      console.warn('[app-operations] confirm: search position not saved', {
+        operationId: op.id,
+        name: (error as Error)?.name,
+      });
+    }
+  }
   if (check.kind === 'pending' || check.kind === 'unavailable') return op;
   if (check.kind === 'refused') {
     console.warn('[app-operations] confirm: refused on chain', {

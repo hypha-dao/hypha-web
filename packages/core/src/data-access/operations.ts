@@ -13,6 +13,7 @@ import {
   recordUserOpHash as recordUserOpHashQuery,
   recordWalletError as recordWalletErrorQuery,
   rejectOperation as rejectOperationQuery,
+  saveSearchBlock as saveSearchBlockQuery,
   selectOperationById as selectOperationByIdQuery,
 } from '../app-operations/server/approval-store';
 import { connectionFor } from './connection';
@@ -93,6 +94,14 @@ export function failOperation(
   value: Parameters<typeof failOperationQuery>[1],
 ) {
   return failOperationQuery(id, value, { db: connectionFor(request) });
+}
+
+export function saveOperationSearchBlock(
+  request: DataRequest,
+  id: string,
+  block: number,
+) {
+  return saveSearchBlockQuery(id, block, { db: connectionFor(request) });
 }
 
 export function confirmSpaceCreate(

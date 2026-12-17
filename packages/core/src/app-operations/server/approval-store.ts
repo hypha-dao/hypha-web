@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import {
   appOperations,
   events,
@@ -6,7 +6,6 @@ import {
 } from '@hypha-platform/storage-postgres';
 import type { AppOperationResult } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
-import { isUniqueViolation } from '../../common/server/unique-violation';
 import { createSpace } from '../../space/server/mutations';
 import type { CreateSpaceInput } from '../../space/types';
 import type { StoredOperation } from './store';
@@ -34,7 +33,7 @@ const columns = {
   result: appOperations.result,
   errorCode: appOperations.errorCode,
   createdAt: appOperations.createdAt,
-  updatedAt: appOperations.updatedAt,
+  searchBlock: appOperations.searchBlock,
   requestHash: appOperations.requestHash,
 };
 
@@ -107,7 +106,8 @@ export type HashRecord = 'recorded' | 'not_signing' | 'hash_in_use';
 /**
  * The wallet returned its user operation hash: saved at once, before anything waits for the
  * receipt, and the operation becomes `submitted`. Accepted after the signing window too: a late
- * hash is still the truth. A hash another operation already holds is refused.
+ * hash is still the truth. It is a lookup handle, not a claim: the same hash on two operations is
+ * settled by the chain checks (sender and Space), and only a confirmed one keeps it for itself.
  */
 export async function recordUserOpHash(
   where: { id: string; personId: number },
@@ -122,29 +122,47 @@ export async function recordUserOpHash(
       and(
         ne(appOperations.id, where.id),
         eq(appOperations.userOpHash, lowered),
+        eq(appOperations.status, 'confirmed'),
       ),
     )
     .limit(1);
   if (other) return 'hash_in_use';
-  try {
-    const rows = await db
-      .update(appOperations)
-      .set({ status: 'submitted', userOpHash: lowered, updatedAt: now })
-      .where(
-        and(
-          eq(appOperations.id, where.id),
-          eq(appOperations.personId, where.personId),
-          eq(appOperations.status, 'signing'),
-          isNull(appOperations.userOpHash),
-          isNull(appOperations.txHash),
+  const rows = await db
+    .update(appOperations)
+    .set({ status: 'submitted', userOpHash: lowered, updatedAt: now })
+    .where(
+      and(
+        eq(appOperations.id, where.id),
+        eq(appOperations.personId, where.personId),
+        eq(appOperations.status, 'signing'),
+        isNull(appOperations.userOpHash),
+        isNull(appOperations.txHash),
+      ),
+    )
+    .returning();
+  return rows.length === 1 ? 'recorded' : 'not_signing';
+}
+
+/** Where the next search for the user operation starts. Only moves forward. */
+export async function saveSearchBlock(
+  id: string,
+  block: number,
+  { db }: DbConfig,
+): Promise<void> {
+  await db
+    .update(appOperations)
+    .set({ searchBlock: block })
+    .where(
+      and(
+        eq(appOperations.id, id),
+        eq(appOperations.status, 'submitted'),
+        or(
+          isNull(appOperations.searchBlock),
+          lt(appOperations.searchBlock, block),
         ),
-      )
-      .returning();
-    return rows.length === 1 ? 'recorded' : 'not_signing';
-  } catch (error) {
-    if (isUniqueViolation(error)) return 'hash_in_use';
-    throw error;
-  }
+      ),
+    )
+    .returning();
 }
 
 /**

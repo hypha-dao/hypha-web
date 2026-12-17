@@ -281,10 +281,15 @@ export async function approveOperation(
   // created on chain under a taken slug could not be recorded.
   if (await isSpaceSlugTaken(request, input.slug))
     return { ok: false, code: 'slug_taken' };
+  // The checks above take time: the expiry and the signing window count from the claim itself.
+  const claimedAt = deps.now?.() ?? new Date();
   const claimed = await claimOperationForSigning(
     request,
     { id: opened.op.id, personId: opened.personId },
-    { now, signingUntil: new Date(now.getTime() + SIGNING_WINDOW_MS) },
+    {
+      now: claimedAt,
+      signingUntil: new Date(claimedAt.getTime() + SIGNING_WINDOW_MS),
+    },
   );
   if (!claimed) return { ok: false, code: 'not_pending' };
   return {
@@ -296,7 +301,8 @@ export async function approveOperation(
 
 /**
  * The wallet returned its user operation hash: saved before the page waits for anything
- * (signing → submitted). Sent again with the same hash, it changes nothing.
+ * (signing → submitted). Sent again with the same hash, it changes nothing, also after the
+ * operation ended (the first answer was lost).
  */
 export async function reportUserOperation(
   where: ApprovalWhere & { userOpHash: string },
@@ -307,18 +313,23 @@ export async function reportUserOperation(
   if (!r.ok) return r;
   const { opened } = r;
   const now = deps.now?.() ?? new Date();
-  if (
-    opened.op.status === 'submitted' &&
-    opened.op.userOpHash === where.userOpHash.toLowerCase()
-  )
-    return { ok: true, status: 'submitted' };
+  const hash = where.userOpHash.toLowerCase();
+  if (opened.op.userOpHash === hash)
+    return { ok: true, status: readOperationStatus(opened.op, now) };
+  const request = { actor: APP_OPERATIONS_ACTOR, channelId: opened.channel.id };
   const recorded = await recordOperationUserOpHash(
-    { actor: APP_OPERATIONS_ACTOR, channelId: opened.channel.id },
+    request,
     { id: opened.op.id, personId: opened.personId },
     { hash: where.userOpHash, now },
   );
   if (recorded === 'hash_in_use') return { ok: false, code: 'hash_in_use' };
-  if (recorded === 'not_signing') return { ok: false, code: 'not_signing' };
+  if (recorded === 'not_signing') {
+    // The same report may have arrived twice at once.
+    const current = await selectOperationById(request, opened.op.id);
+    if (current?.userOpHash === hash)
+      return { ok: true, status: readOperationStatus(current, now) };
+    return { ok: false, code: 'not_signing' };
+  }
   return { ok: true, status: 'submitted' };
 }
 

@@ -97,6 +97,7 @@ const approve = async () => {
 beforeEach(() => {
   vi.useFakeTimers();
   steps.length = 0;
+  window.localStorage.clear();
   auth.isAuthenticated = true;
   auth.openLoginModal.mockReset();
   auth.getAccessToken.mockReset().mockResolvedValue('token');
@@ -193,6 +194,93 @@ describe('the approval page', () => {
     status = 'confirmed';
     await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(screen.getByText('state.done')).toBeTruthy();
+  });
+
+  it('a hash Hypha never got is handed over when the page is opened again, nothing sent', async () => {
+    serve({
+      approve: () => ({ call: {}, signer: 'privy-smart-wallet' }),
+      user_operation: () => new Error('offline'),
+      status: () => ({ view: view({ status: 'signing' }) }),
+    });
+    mount();
+    await approve();
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
+    expect(screen.getByText('state.unrecorded')).toBeTruthy();
+    cleanup();
+
+    const reported: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: { body: string }) => {
+        const body = JSON.parse(init.body) as { step: string };
+        if (body.step === 'user_operation') reported.push(body);
+        return new Response(
+          JSON.stringify(
+            body.step === 'status'
+              ? { view: view({ status: 'confirmed' }) }
+              : { status: 'submitted' },
+          ),
+        );
+      }),
+    );
+    mount({ status: 'unknown' });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(reported).toEqual([{ step: 'user_operation', userOpHash: '0xaa' }]);
+    expect(screen.getByText('state.waiting')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(screen.getByText('state.done')).toBeTruthy();
+    expect(wallet.signer!.send).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('a slow transaction answer does not replace the end that polling saw', async () => {
+    let answer!: (value: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: { body: string }) => {
+        const { step } = JSON.parse(init.body) as { step: string };
+        if (step === 'transaction')
+          return new Promise<Response>((resolve) => (answer = resolve));
+        const body =
+          step === 'status'
+            ? { view: view({ status: 'confirmed' }) }
+            : { call: {}, signer: 'privy-smart-wallet' };
+        return new Response(JSON.stringify(body));
+      }),
+    );
+    mount();
+    await approve();
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(screen.getByText('state.done')).toBeTruthy();
+    await act(async () => {
+      answer(
+        new Response(JSON.stringify({ view: view({ status: 'submitted' }) })),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText('state.done')).toBeTruthy();
+    expect(screen.queryByText('state.waiting')).toBeNull();
+  });
+
+  it('a late success clears the lost-track notice', async () => {
+    let landed!: (value: { txHash: string }) => void;
+    wallet.signer!.wait = () =>
+      new Promise((resolve) => (landed = resolve as typeof landed));
+    serve({
+      approve: () => ({ call: {}, signer: 'privy-smart-wallet' }),
+      status: () => ({ view: view({ status: 'submitted' }) }),
+      transaction: () => ({ view: view({ status: 'confirmed' }) }),
+    });
+    mount();
+    await approve();
+    await act(() => vi.advanceTimersByTimeAsync(13 * 60_000));
+    expect(screen.getByText('lostTrack')).toBeTruthy();
+    await act(async () => {
+      landed({ txHash: '0xbb' });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText('state.done')).toBeTruthy();
+    expect(screen.queryByText('lostTrack')).toBeNull();
   });
 
   it('stops reading after its limit and says it lost track', async () => {

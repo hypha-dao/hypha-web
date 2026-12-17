@@ -95,6 +95,35 @@ const FAST_POLLS = 15;
 /** Then it stops and says so; the app and a reload still finish the operation. */
 const POLL_LIMIT_MS = 12 * 60_000;
 
+/**
+ * The wallet's hash is kept in this browser until Hypha has it, so a page closed or cut off in
+ * between can hand it over when it is opened again. Nothing is ever sent again.
+ */
+const hashKey = (operationId: string) => `hypha:approve:${operationId}`;
+const keptHash = {
+  get(operationId: string): string | null {
+    try {
+      return window.localStorage.getItem(hashKey(operationId));
+    } catch {
+      return null;
+    }
+  },
+  set(operationId: string, hash: string) {
+    try {
+      window.localStorage.setItem(hashKey(operationId), hash);
+    } catch {
+      /* storage blocked: the page still reports it now */
+    }
+  },
+  clear(operationId: string) {
+    try {
+      window.localStorage.removeItem(hashKey(operationId));
+    } catch {
+      /* storage blocked */
+    }
+  },
+};
+
 export function ApproveClient({
   view: initial,
   personName,
@@ -111,6 +140,8 @@ export function ApproveClient({
   const [otherWallet, setOtherWallet] = React.useState(false);
   const signer = useSigner(view.signer);
   const busy = React.useRef(false);
+  /** Polling saw the end: a slower, older answer must not replace it. */
+  const ended = React.useRef(false);
 
   const step = React.useCallback(
     async (body: Record<string, unknown>) => {
@@ -161,6 +192,8 @@ export function ApproveClient({
       const next = r?.ok ? (r.body.view as ApproveView | undefined) : undefined;
       if (next?.status === 'submitted') setPhase('waiting');
       else if (next && next.status !== 'signing') {
+        // `unknown` is not an end: a late hash still moves it on.
+        ended.current = next.status !== 'unknown';
         setNotice(null);
         setView(next);
         setPhase(phaseOf(next));
@@ -187,24 +220,39 @@ export function ApproveClient({
   }, [watching, step, t]);
 
   /** Saves the hash, retrying a lost request: it must reach the server before anything waits. */
-  const saveHash = async (handle: SignerHandle) => {
-    for (let attempt = 0; attempt < 4; attempt++) {
-      try {
-        const r = await step({
-          step: 'user_operation',
-          userOpHash: handle.hash,
-        });
-        if (r.ok) return true;
-        if (r.status < 500) return false;
-      } catch {
-        /* network: try again */
+  const saveHash = React.useCallback(
+    async (hash: string) => {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          const r = await step({
+            step: 'user_operation',
+            userOpHash: hash,
+          });
+          if (r.ok || r.status === 400 || r.status === 409)
+            keptHash.clear(view.operationId);
+          if (r.ok) return true;
+          if (r.status < 500) return false;
+        } catch {
+          /* network: try again */
+        }
+        await new Promise((resolve) =>
+          setTimeout(resolve, 1_000 * (attempt + 1)),
+        );
       }
-      await new Promise((resolve) =>
-        setTimeout(resolve, 1_000 * (attempt + 1)),
-      );
-    }
-    return false;
-  };
+      return false;
+    },
+    [step, view.operationId],
+  );
+
+  // Opened again with a hash Hypha never got: hand it over, then follow the operation.
+  React.useEffect(() => {
+    if (initial.status !== 'signing' && initial.status !== 'unknown') return;
+    const hash = keptHash.get(initial.operationId);
+    if (!hash) return;
+    void saveHash(hash).then((saved) => {
+      if (saved && !ended.current) setPhase('waiting');
+    });
+  }, [initial, saveHash]);
 
   /**
    * The answer to `approve` was lost, so the wallet was never asked. If the server did claim it,
@@ -270,8 +318,10 @@ export function ApproveClient({
         tellApp(view, 'unknown');
         return;
       }
+      keptHash.set(view.operationId, handle.hash);
       setPhase('waiting');
-      if (!(await saveHash(handle))) {
+      if (!(await saveHash(handle.hash))) {
+        if (ended.current) return;
         // Sent, but its hash never reached Hypha: nothing can confirm it from here, and the
         // operation reads `unknown` for the app too.
         setPhase('unrecorded');
@@ -281,16 +331,19 @@ export function ApproveClient({
       tellApp(view, 'submitted');
       const { txHash } = await signer.wait(handle);
       const done = await step({ step: 'transaction', txHash });
+      if (ended.current) return;
       const next = (done.body.view as ApproveView | undefined) ?? null;
       if (!next) {
         // Refused (signed out, source down): the hash is saved, so the next read confirms it.
         setNotice(t('lostTrack'));
         return;
       }
+      setNotice(null);
       setView(next);
       setPhase(phaseOf(next));
       tellApp(next, next.status);
     } catch {
+      if (ended.current) return;
       // Sent, but the page lost track of it: the server finishes it from the chain when the app
       // or this page reads it again.
       setNotice(t('lostTrack'));
