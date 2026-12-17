@@ -146,9 +146,14 @@ describe('create-flow position', () => {
     expect(isCreateFlow(['calendar', 'new-scheduled-item'])).toBe(true);
     expect(isCreateFlow(['calendar', 'edit-scheduled-item', 'i1'])).toBe(true);
     expect(isCreateFlow(['space', 'create'])).toBe(true);
+    expect(isCreateFlow(['quests', 'new'])).toBe(true);
+    expect(isCreateFlow(['quests', 'select-create-action'])).toBe(true);
     // slugs that look like markers are details, not create flows
     expect(isCreateFlow(['agreements', 'proposal', 'create'])).toBe(false);
     expect(isCreateFlow(['coherence', 'signal', 'new-signal'])).toBe(false);
+    expect(isCreateFlow(['quests', 'quest', 'select-create-action'])).toBe(
+      false,
+    );
     expect(isCreateFlow(['members'])).toBe(false);
   });
 });

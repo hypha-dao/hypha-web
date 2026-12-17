@@ -15,7 +15,9 @@ describe('quest detail tabs', () => {
       'tasks',
       'settings',
     ]);
-    const links = spaceQuestDetailTabLinks('/en/dho/sandbox/quests/alpha');
+    const links = spaceQuestDetailTabLinks(
+      '/en/dho/sandbox/quests/quest/alpha',
+    );
     expect(links.map((tab) => tab.label)).toEqual([
       'OVERVIEW',
       'UPDATES',
@@ -29,10 +31,10 @@ describe('quest detail tabs', () => {
       'settings',
     ]);
     expect(links.map((tab) => tab.href)).toEqual([
-      '/en/dho/sandbox/quests/alpha',
-      '/en/dho/sandbox/quests/alpha/updates',
-      '/en/dho/sandbox/quests/alpha/tasks',
-      '/en/dho/sandbox/quests/alpha/settings',
+      '/en/dho/sandbox/quests/quest/alpha',
+      '/en/dho/sandbox/quests/quest/alpha/updates',
+      '/en/dho/sandbox/quests/quest/alpha/tasks',
+      '/en/dho/sandbox/quests/quest/alpha/settings',
     ]);
     expect(links.some((tab) => /participant/i.test(tab.label))).toBe(false);
     expect(links.some((tab) => tab.href.endsWith('/members'))).toBe(false);

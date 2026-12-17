@@ -115,13 +115,15 @@ export const WL_SERVED_DETAIL_PATTERNS: readonly (readonly string[])[] = [
   ['agreements', 'proposal', ':', 'voters'],
   ['coherence', 'signal', ':'],
   ['pipeline', 'track', ':'],
-  // Quest detail: Overview, Updates, and Tasks. The create page (`quests/new`,
-  // see `isCreateFlow`) is not served here; Settings is served only when the
-  // client enabled `quest` (`WL_SERVED_DETAIL_NEEDING`).
-  ['quests', ':'],
-  ['quests', ':', 'updates'],
-  ['quests', ':', 'tasks'],
-  ['quests', ':', 'tasks', ':'],
+  // Quest detail: Overview, Updates, and Tasks, namespaced under
+  // `quests/quest/` so shared `@aside/[tab]/*` drawers are not shadowed.
+  // The create page (`quests/new`, see `isCreateFlow`) is not served here;
+  // Settings is served only when the client enabled `quest`
+  // (`WL_SERVED_DETAIL_NEEDING`).
+  ['quests', 'quest', ':'],
+  ['quests', 'quest', ':', 'updates'],
+  ['quests', 'quest', ':', 'tasks'],
+  ['quests', 'quest', ':', 'tasks', ':'],
 ];
 
 /**
@@ -131,12 +133,17 @@ export const WL_SERVED_DETAIL_PATTERNS: readonly (readonly string[])[] = [
 export const WL_SERVED_DETAIL_NEEDING: readonly {
   pattern: readonly string[];
   needs: readonly CreateAction[];
-}[] = [{ pattern: ['quests', ':', 'settings'], needs: ['quest'] }];
+}[] = [
+  {
+    pattern: ['quests', 'quest', ':', 'settings'],
+    needs: ['quest'],
+  },
+];
 
 /**
  * Values a `:` segment of a served detail never takes: a path with one of them
- * at that position is a page of another kind (`quests/new`, the create flow;
- * `quests/drafts`, a route that is not served).
+ * at that position is a page of another kind. Quest details sit under
+ * `quests/quest/`, so this map no longer needs to reserve `new` there.
  * A `Map`, so only declared sections match (no inherited object keys).
  */
 const DETAIL_RESERVED: ReadonlyMap<string, readonly string[]> = new Map([
@@ -211,9 +218,8 @@ function mainAppPageOf(
  * proposal (`agreements/select-create-action`, `agreements/create/...`,
  * `treasury/create/...`), New signal, New memory, calendar new and edit. Only
  * that position is read, so a proposal or signal slug that happens to look
- * like one is not a create flow. Quest slugs sit at that position: under
- * `quests` only `new` marks one (New quest; see `isCreateFlow`), and `new` is
- * never a quest slug.
+ * like one is not a create flow. Quest details sit under `quests/quest/`;
+ * `isCreateFlow` treats `quests/new` and shared aside actions as create.
  */
 const CREATE_FLOW_SEGMENTS: readonly string[] = [
   'create',
@@ -268,10 +274,13 @@ export function isCreateFlow(own: readonly string[]): boolean {
   // which may look like a marker. The main-app branch reads it past the slug.
   if (own[0] === 'dho') return false;
   const marker = own[1];
-  // Quest slugs sit where the marker is read: only `quests/new` is a create
-  // flow there (a quest named like another marker is a detail page).
+  // Quest details are namespaced (`quests/quest/<slug>`), so the segment
+  // after `quests` is `new` (create) or a shared aside action.
   if (own[0] === 'quests') {
-    return marker !== undefined && decodeSegment(marker) === 'new';
+    if (marker === undefined) return false;
+    const decoded = decodeSegment(marker);
+    if (decoded === 'quest') return false;
+    return decoded === 'new' || CREATE_FLOW_SEGMENTS.includes(decoded);
   }
   // Decoded, as the pages see it: `%63reate` is still a create flow.
   return (

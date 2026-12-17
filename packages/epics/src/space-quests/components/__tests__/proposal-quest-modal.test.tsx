@@ -91,7 +91,7 @@ describe('quest proposal modal body', () => {
 
     const link = screen.getByRole('link', { name: /view quest overview/i });
     expect(link.getAttribute('href')).toBe(
-      '/en/dho/hypha/quests/onboarding-matcher',
+      '/en/dho/hypha/quests/quest/onboarding-matcher',
     );
     expect(
       screen

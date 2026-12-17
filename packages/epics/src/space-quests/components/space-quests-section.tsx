@@ -8,6 +8,7 @@ import {
   questHealthDisplay,
   questListBucket,
   resolveEffectiveBoard,
+  spaceQuestDetailHref,
   useSignalWorkflow,
   useSpaceProposalsWeb3Rpc,
   useWithdrawnProposalsWeb3Rpc,
@@ -945,9 +946,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
                   resolveEffectiveBoard(quest.domain, workflowConfig),
                 ) ?? null
               : null;
-            const href = `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
-              quest.slug,
-            )}`;
+            const href = spaceQuestDetailHref(locale, spaceSlug, quest.slug);
             return layout === 'list' ? (
               <QuestRow
                 key={quest.slug}

@@ -317,9 +317,9 @@ export function CreateAgreementBaseFields({
 
   const { space } = useSpaceBySlug(spaceSlug as string);
 
-  // Lead image is user-uploaded only (SignalImagePicker → attachments). List
-  // cards fall back to the space banner via resolveInviteLeadImage; detail
-  // never shows the space default as if it were proposal media.
+  // Lead image is user-uploaded only (SignalImagePicker → attachments).
+  // Cards read that attachment when leadImage was not stored, then the space
+  // banner. Detail never shows the space default as if it were proposal media.
 
   const spaceIdBigInt =
     typeof space?.web3SpaceId === 'number'

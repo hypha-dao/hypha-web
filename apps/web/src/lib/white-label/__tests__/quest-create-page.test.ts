@@ -122,7 +122,8 @@ describe('link guard for quests/new', () => {
 
   it('a quest named like a marker is still a detail page', () => {
     expect(
-      link('/pt/dho/s1/quests/select-create-action', host(['quest']))?.kind,
+      link('/pt/dho/s1/quests/quest/select-create-action', host(['quest']))
+        ?.kind,
     ).not.toBe('blocked');
   });
 });
@@ -155,7 +156,7 @@ describe('quest create destinations in the tree', () => {
   it('host: list, quest and proposal are host URLs, never the main-app shape', () => {
     const hrefs = questCreateHrefs((section) => sectionHref(hostCtx, section));
     expect(hrefs.list).toBe('/en/quests');
-    expect(hrefs.quest('my quest')).toBe('/en/quests/my%20quest');
+    expect(hrefs.quest('my quest')).toBe('/en/quests/quest/my%20quest');
     expect(hrefs.proposal('abc', 'q')).toBe('/en/agreements/proposal/abc');
     for (const href of [
       hrefs.list,
@@ -188,7 +189,9 @@ describe('quest create destinations in the tree', () => {
         tabs: ['overview', 'quests'],
       },
     );
-    expect(hidden.proposal('abc', 'my-quest')).toBe('/en/quests/my-quest');
+    expect(hidden.proposal('abc', 'my-quest')).toBe(
+      '/en/quests/quest/my-quest',
+    );
     const shown = questCreateHrefs((section) => sectionHref(hostCtx, section), {
       tabs: ['quests', 'agreements'],
     });

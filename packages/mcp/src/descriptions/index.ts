@@ -5,7 +5,7 @@
  * through a reviewed PR with a snapshot update (`__tests__/descriptions.snapshot.test.ts`),
  * a `DESCRIPTIONS_VERSION` bump and a line in `CHANGELOG.md`.
  */
-export const DESCRIPTIONS_VERSION = '1.23.0';
+export const DESCRIPTIONS_VERSION = '1.24.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -439,7 +439,7 @@ export const TOOLS = {
       'Each update has a `kind` (`post`, written by a person; `edit_event`, recorded by Hypha when someone changed the quest; `agent_post`, written by an assistant), the author’s display name, the milestone it is about if any, its text, the links attached to it and its `origin`. An attached link is returned only when it is a plain web link; people added it and Hypha does not check it.',
       'Updates come in pages: `updates.total` counts them all; pass `updates.nextCursor` as `updatesCursor` for the next page.',
       '`tasks` is a compact first page of up to 20 tasks (slug, status, type, milestone order, title, assignee names, checklist counts). `tasks.total` counts them all. Use `hypha_list_quest_tasks` for filters and further pages, and `hypha_get_quest_task` for one task’s description, checklist items and activity. Tasks cannot be deleted here.',
-      'Never guess a slug: use the one the user gave (in a Hypha quest link, the part after `/quests/`), or find the quest with `hypha_list_quests`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
+      'Never guess a slug: use the one the user gave (in a Hypha quest link, the part after `/quests/quest/`), or find the quest with `hypha_list_quests`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
       'Results depend on the user’s permissions: a quest of another space, or of a space the user may not see, is reported as not found. Drafts are never returned.',
       'Set `includeProposalStatus` to see how the vote on a still `proposed` quest is going; it costs one extra chain read.',
       '`viewer.isLead` and `viewer.isMember` say whether the user leads or belongs to the quest: only then can they post an update on it with `hypha_post_quest_update`, create and edit its tasks with `hypha_create_quest_task` and `hypha_update_quest_task`, or edit the quest with `hypha_update_quest`, where those tools are offered. Deleting a quest (`hypha_delete_quest`) is for the lead (or the creator of a still-proposed quest) and cannot be undone.',
@@ -458,7 +458,7 @@ export const TOOLS = {
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
       questSlug:
-        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/`.',
+        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/quest/`.',
       includeProposalStatus: INCLUDE_PROPOSAL_STATUS_PARAM,
       updatesCursor:
         'Paging cursor for the updates: the `updates.nextCursor` of the previous result.',
@@ -482,7 +482,7 @@ export const TOOLS = {
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
       questSlug:
-        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/`.',
+        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/quest/`.',
       milestone:
         'Optional: only tasks of this milestone, as its `order` from `hypha_get_quest`.',
       status:
@@ -499,7 +499,7 @@ export const TOOLS = {
     title: 'Get one quest task',
     description: [
       'Get one task of a quest of a Hypha space by its slug: title, description, status, type, the milestone it belongs to, assignee names, checklist items, and recent activity (created, assigned, status changed). Names only: no person id, address, avatar or chat room.',
-      'Never guess a slug: take the task slug from `hypha_list_quest_tasks` or `hypha_get_quest` `tasks`, and the quest slug from `hypha_list_quests` or a Hypha quest link after `/quests/` (the task slug is the part after `/tasks/`).',
+      'Never guess a slug: take the task slug from `hypha_list_quest_tasks` or `hypha_get_quest` `tasks`, and the quest slug from `hypha_list_quests` or a Hypha quest link after `/quests/quest/` (the task slug is the part after `/tasks/`).',
       'Results depend on the user’s permissions: a task of another quest or space, or of a space the user may not see, is reported as not found. Tasks cannot be deleted here.',
       '`viewer.isLead` and `viewer.isMember` on `hypha_get_quest` say whether the user can create or edit tasks with `hypha_create_quest_task` and `hypha_update_quest_task`, where those tools are offered.',
       'Read-only.',
@@ -514,7 +514,7 @@ export const TOOLS = {
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
       questSlug:
-        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/`.',
+        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/quest/`.',
       taskSlug:
         'The task slug, as returned by `hypha_list_quest_tasks` or `hypha_get_quest` `tasks`, or found in a Hypha task link after `/tasks/`.',
     },
@@ -722,7 +722,7 @@ export const TOOLS = {
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
       questSlug:
-        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/`.',
+        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/quest/`.',
       text: 'The update, 1 to 2,000 characters, exactly as the user confirmed it.',
       milestone:
         'Optional: the `order` of the milestone the update is about, from the quest’s `milestones` in `hypha_get_quest`.',
@@ -746,7 +746,7 @@ export const TOOLS = {
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
       questSlug:
-        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/`.',
+        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/quest/`.',
       title: 'The task title, 1 to 160 characters.',
       description: 'Optional: what the task is, up to 20,000 characters.',
       milestone:
@@ -777,7 +777,7 @@ export const TOOLS = {
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
       questSlug:
-        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/`.',
+        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/quest/`.',
       taskSlug:
         'The task slug, as returned by `hypha_list_quest_tasks` or `hypha_get_quest` `tasks`.',
       title: 'A new title, 1 to 160 characters.',
@@ -812,7 +812,7 @@ export const TOOLS = {
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
       questSlug:
-        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/`.',
+        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/quest/`.',
       title: 'A new title, 1 to 160 characters.',
       goal: 'A new goal, up to 20,000 characters; it replaces the whole text.',
       scopeIn:
@@ -854,7 +854,7 @@ export const TOOLS = {
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
       questSlug:
-        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/`.',
+        'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/quest/`.',
     },
   },
   hypha_list_compass_sections: {

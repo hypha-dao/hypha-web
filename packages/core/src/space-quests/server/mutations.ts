@@ -478,7 +478,7 @@ async function resolveUniqueQuestSlug(
     .select({ slug: spaceQuests.slug })
     .from(spaceQuests)
     .where(eq(spaceQuests.spaceId, spaceId));
-  // Static routes beside `quests/[questSlug]` would shadow these slugs.
+  // Static routes under `/quests/` (`new`) and the drafts API names.
   const taken = new Set([
     ...RESERVED_QUEST_SLUGS,
     ...existing.map((r) => r.slug.toLowerCase()),

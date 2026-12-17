@@ -1,7 +1,8 @@
-import type {
-  QuestTaskRecord,
-  QuestTaskStatus,
-  QuestTaskType,
+import {
+  SPACE_QUEST_DETAIL_SEGMENT,
+  type QuestTaskRecord,
+  type QuestTaskStatus,
+  type QuestTaskType,
 } from '@hypha-platform/core/client';
 
 export type QuestTaskBoardFilters = {
@@ -62,16 +63,19 @@ export function questTasksHref(
     return query ? `${path}?${query}` : path ?? hrefs.tasks;
   }
   const encoded = encodeURIComponent(questSlug);
+  const detailSegment = `/quests/${SPACE_QUEST_DETAIL_SEGMENT}/${encoded}`;
   const questHref = hrefs?.quest ?? fallbackHref;
   const [questPath, questQuery = ''] = questHref.split('?');
   const onQuestDetail =
-    (questPath ?? '').includes(`/quests/${encoded}`) ||
-    (questPath ?? '').endsWith(`/quests/${questSlug}`);
+    (questPath ?? '').includes(detailSegment) ||
+    (questPath ?? '').endsWith(
+      `/quests/${SPACE_QUEST_DETAIL_SEGMENT}/${questSlug}`,
+    );
   const detailPath = onQuestDetail
     ? questPath ?? fallbackHref
     : hrefs
     ? (hrefs.list.split('?')[0] ?? hrefs.list).replace(/\/$/, '') +
-      `/${encoded}`
+      `/${SPACE_QUEST_DETAIL_SEGMENT}/${encoded}`
     : fallbackHref.split('?')[0] ?? fallbackHref;
   const params = new URLSearchParams(
     onQuestDetail ? questQuery : hrefs?.list.split('?')[1] ?? questQuery,

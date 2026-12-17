@@ -5,9 +5,10 @@ const signalList = '/en/dho/hypha/coherence';
 const signalDetail = '/en/dho/hypha/coherence/signal/a-need';
 const newSignal = '/en/dho/hypha/coherence/new-signal';
 const questList = '/en/dho/hypha/quests';
-const questDetail = '/en/dho/hypha/quests/build-the-bridge';
-const questTab = '/en/dho/hypha/quests/build-the-bridge/updates';
+const questDetail = '/en/dho/hypha/quests/quest/build-the-bridge';
+const questTab = '/en/dho/hypha/quests/quest/build-the-bridge/updates';
 const newQuest = '/en/dho/hypha/quests/new';
+const questSettings = '/en/dho/hypha/quests/select-settings-action';
 
 describe('list detail slide', () => {
   it('treats a signal page as detail and the create route as the list', () => {
@@ -32,5 +33,7 @@ describe('list detail slide', () => {
     expect(listDetailMotion('quest', questDetail, questTab)).toBeNull();
     expect(listDetailMotion('quest', questTab, questList)).toBe('back');
     expect(listDetailMotion('quest', questList, newQuest)).toBe('forward');
+    expect(listDetailLayer('quest', questSettings)).toBe(0);
+    expect(listDetailMotion('quest', questList, questSettings)).toBeNull();
   });
 });

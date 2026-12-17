@@ -1,4 +1,5 @@
 export * from './constants';
+export * from './paths';
 export * from './calendar-date';
 export * from './detail-sections';
 export * from './guided-step';

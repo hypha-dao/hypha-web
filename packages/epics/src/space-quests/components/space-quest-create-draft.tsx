@@ -14,6 +14,7 @@ import {
   stripViewerYouMarker,
   withoutPlaceholderLeadDuplicates,
   resolveDefaultBoard,
+  spaceQuestDetailHref,
   useCreateAgreementOrchestrator,
   useJwt,
   useMe,
@@ -204,7 +205,7 @@ function proposalPageHref(
 }
 
 function questPageHref(locale: string, spaceSlug: string, questSlug: string) {
-  return `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(questSlug)}`;
+  return spaceQuestDetailHref(locale, spaceSlug, questSlug);
 }
 
 function chainProposalId(current: {

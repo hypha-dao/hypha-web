@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.24.0
+
+- Quest detail links are now `/quests/quest/<slug>` (and `/quests/quest/<slug>/tasks/<task>`). Tool text that tells the model where to find a quest slug in a Hypha link points at `/quests/quest/` instead of `/quests/`.
+
 ## 1.23.0
 
 - New read tool `hypha_get_compass_section_discussion`: the messages of a Compass section’s discussion, newest first, paged; edits applied, deleted messages left out, replies by `messageId`, attachments counted by kind, authors by profile name, mentions by name or `@member`. It reads as the user when they take part, else as a read-only preview for members and delegates; reading adds nobody to a discussion. No summary is made by Hypha. `hypha_list_compass_sections`, `hypha_get_compass_section` and `hypha_comment_compass_section` point to it. The comment timeout texts ask to check with this tool (`isMine`) before retrying.
