@@ -7053,6 +7053,15 @@
     "reset": "Herstellen",
     "previewing": "Voorbeeld in deze space. Toepassen bewaart het. Sluiten verwijdert het.",
     "proposeError": "Hier kon geen thema van gemaakt worden.",
-    "saveError": "Het thema kon niet worden opgeslagen."
+    "saveError": "Het thema kon niet worden opgeslagen.",
+    "adjusted": "Aangepast zodat de tekst leesbaar blijft.",
+    "linkInvalid": "Die link is geen openbaar webadres.",
+    "linkRedirect": "Die link verwijst door. Gebruik het uiteindelijke openbare adres.",
+    "linkUnread": "Die pagina kon niet worden gelezen.",
+    "linkTooLarge": "Die pagina is te groot om te lezen.",
+    "themeEmpty": "Voeg een link, screenshots of een korte kleurnotitie toe.",
+    "themeUnavailable": "Themavoorstellen zijn nu niet beschikbaar.",
+    "themeFailed": "Hier kon geen thema van gemaakt worden.",
+    "themeUnreadable": "Het voorstel was geen bruikbaar thema."
   }
 }

@@ -24,6 +24,34 @@ type SpaceThemeControlProps = {
 
 const CHOICES: SpaceThemeTemplate[] = ['hypha', 'energy', 'brand'];
 
+const PROPOSAL_ERRORS = {
+  link_private: 'linkInvalid',
+  link_redirect: 'linkRedirect',
+  link_unread: 'linkUnread',
+  link_too_large: 'linkTooLarge',
+  theme_empty: 'themeEmpty',
+  theme_unavailable: 'themeUnavailable',
+  theme_failed: 'themeFailed',
+  theme_unreadable: 'themeUnreadable',
+  propose_failed: 'proposeError',
+} as const;
+
+function savedThemeMatches(
+  saved: SpaceTheme | null | undefined,
+  wanted: SpaceTheme | null,
+): boolean {
+  if (wanted === null) return saved == null;
+  if (!saved) return false;
+  return (
+    saved.template === wanted.template &&
+    saved.button === wanted.button &&
+    (saved.accent ?? '') === (wanted.accent ?? '') &&
+    (saved.accentDeep ?? '') === (wanted.accentDeep ?? '') &&
+    (saved.paper ?? '') === (wanted.paper ?? '') &&
+    (saved.ink ?? '') === (wanted.ink ?? '')
+  );
+}
+
 async function readFiles(files: File[]) {
   const images = await Promise.all(
     files.slice(0, 4).map(
@@ -31,8 +59,7 @@ async function readFiles(files: File[]) {
         new Promise<{ mediaType: string; dataBase64: string }>(
           (resolve, reject) => {
             const reader = new FileReader();
-            reader.onerror = () =>
-              reject(new Error('Could not read that image.'));
+            reader.onerror = () => reject(new Error('propose_failed'));
             reader.onload = () => {
               const value =
                 typeof reader.result === 'string' ? reader.result : '';
@@ -58,27 +85,45 @@ export function SpaceThemeControl({
   const previewApi = useSpaceThemePreview();
   const setPreview = previewApi?.setPreview;
   const [choice, setChoice] = React.useState<SpaceThemeTemplate | null>(null);
-  const [draft, setDraft] = React.useState<SpaceTheme | null>(null);
+  const [brandDraft, setBrandDraft] = React.useState<SpaceTheme | null>(
+    savedTheme?.template === 'brand' ? savedTheme : null,
+  );
   const [link, setLink] = React.useState('');
   const [note, setNote] = React.useState('');
   const [files, setFiles] = React.useState<File[]>([]);
   const [busy, setBusy] = React.useState<'propose' | 'save' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const proposalTicket = React.useRef(0);
+
+  const brandTheme =
+    brandDraft ?? (savedTheme?.template === 'brand' ? savedTheme : null);
 
   React.useEffect(() => {
-    return () => setPreview?.(null);
+    return () => {
+      proposalTicket.current += 1;
+      setPreview?.(null);
+    };
   }, [setPreview]);
 
   const shown = choice ?? activeSpaceThemeChoice(savedTheme, energyEnabled);
 
-  function previewChoice(next: SpaceThemeTemplate, theme: SpaceTheme | null) {
-    setChoice(next);
-    setDraft(theme);
-    setError(null);
-    if (next === 'hypha') {
-      setPreview?.({ slug: spaceSlug, paint: null });
-      return;
+  function proposalError(code: string | undefined) {
+    if (code && code in PROPOSAL_ERRORS) {
+      return t(PROPOSAL_ERRORS[code as keyof typeof PROPOSAL_ERRORS]);
     }
+    return t('proposeError');
+  }
+
+  function previewChoice(next: SpaceThemeTemplate) {
+    proposalTicket.current += 1;
+    setChoice(next);
+    setError(null);
+    const theme =
+      next === 'energy'
+        ? ENERGY_SPACE_THEME
+        : next === 'hypha'
+        ? null
+        : brandTheme;
     setPreview?.({
       slug: spaceSlug,
       paint: resolveSpaceThemePaint(theme, false),
@@ -87,6 +132,7 @@ export function SpaceThemeControl({
 
   async function saveTheme(theme: SpaceTheme | null) {
     if (!authToken) return;
+    proposalTicket.current += 1;
     setBusy('save');
     setError(null);
     try {
@@ -101,10 +147,15 @@ export function SpaceThemeControl({
       if (!response.ok) {
         throw new Error(t('saveError'));
       }
-      const saved = (await response.json()) as { slug?: string };
+      const saved = (await response.json()) as {
+        slug?: string;
+        theme?: SpaceTheme | null;
+      };
+      if (!savedThemeMatches(saved.theme, theme)) {
+        throw new Error(t('saveError'));
+      }
       await mutate(`/api/v1/spaces/${saved.slug || spaceSlug}`);
       setChoice(null);
-      setDraft(null);
       setPreview?.(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('saveError'));
@@ -115,6 +166,7 @@ export function SpaceThemeControl({
 
   async function propose() {
     if (!authToken) return;
+    const ticket = proposalTicket.current;
     setBusy('propose');
     setError(null);
     try {
@@ -136,24 +188,32 @@ export function SpaceThemeControl({
         theme?: SpaceTheme;
         error?: string;
       } | null;
+      if (ticket !== proposalTicket.current) return;
       if (!response.ok || !body?.theme) {
-        throw new Error(body?.error || t('proposeError'));
+        throw new Error(body?.error || 'propose_failed');
       }
-      previewChoice('brand', body.theme);
+      setBrandDraft(body.theme);
+      setChoice('brand');
+      setPreview?.({
+        slug: spaceSlug,
+        paint: resolveSpaceThemePaint(body.theme, false),
+      });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('proposeError'));
+      if (ticket !== proposalTicket.current) return;
+      setError(
+        proposalError(cause instanceof Error ? cause.message : undefined),
+      );
     } finally {
-      setBusy(null);
+      if (ticket === proposalTicket.current) setBusy(null);
     }
   }
 
   const themeToSave =
-    draft ??
-    (shown === 'energy'
+    shown === 'energy'
       ? ENERGY_SPACE_THEME
       : shown === 'hypha'
       ? HYPHA_SAVED_THEME
-      : null);
+      : brandTheme;
 
   return (
     <section className="mb-6 flex flex-col gap-3 border border-border/70 p-3">
@@ -168,18 +228,7 @@ export function SpaceThemeControl({
             type="button"
             aria-pressed={shown === item}
             className="border border-border/70 px-3 py-2 text-left text-sm aria-pressed:border-foreground"
-            onClick={() =>
-              previewChoice(
-                item,
-                item === 'energy'
-                  ? ENERGY_SPACE_THEME
-                  : item === 'hypha'
-                  ? HYPHA_SAVED_THEME
-                  : draft?.template === 'brand'
-                  ? draft
-                  : null,
-              )
-            }
+            onClick={() => previewChoice(item)}
           >
             <span className="font-medium">{t(item)}</span>
             <span className="mt-0.5 block text-neutral-11">
@@ -231,8 +280,8 @@ export function SpaceThemeControl({
           </Button>
         </div>
       ) : null}
-      {draft?.note ? (
-        <p className="text-sm text-neutral-11">{draft.note}</p>
+      {shown === 'brand' && brandTheme?.note === 'adjusted' ? (
+        <p className="text-sm text-neutral-11">{t('adjusted')}</p>
       ) : null}
       {choice ? (
         <p className="text-sm text-neutral-11">{t('previewing')}</p>

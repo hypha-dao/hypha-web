@@ -7064,6 +7064,15 @@
     "reset": "Restablecer",
     "previewing": "Vista previa en este espacio. Aplicar la guarda. Cerrar la descarta.",
     "proposeError": "No se pudo crear un tema con eso.",
-    "saveError": "No se pudo guardar el tema."
+    "saveError": "No se pudo guardar el tema.",
+    "adjusted": "Ajustado para que el texto se lea bien.",
+    "linkInvalid": "Ese enlace no es una dirección web pública.",
+    "linkRedirect": "Ese enlace redirige. Usa la dirección pública final.",
+    "linkUnread": "No se pudo leer esa página.",
+    "linkTooLarge": "Esa página es demasiado grande para leerla.",
+    "themeEmpty": "Añade un enlace, capturas o una nota breve de color.",
+    "themeUnavailable": "Las propuestas de tema no están disponibles ahora.",
+    "themeFailed": "No se pudo crear un tema con eso.",
+    "themeUnreadable": "La propuesta no era un tema usable."
   }
 }

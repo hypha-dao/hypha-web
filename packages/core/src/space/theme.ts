@@ -133,17 +133,34 @@ function withLightness(hex: string, lightness: number): string {
   return hslToHex(h, s, Math.min(0.92, Math.max(0.08, lightness)));
 }
 
-/** Move lightness until `hex` clears 4.5:1 against `against`, keeping the hue. */
-function fitAgainst(hex: string, against: string): string {
+/**
+ * Move lightness until `hex` clears 4.5:1 against `against`, keeping the hue.
+ * Returns null when no stop in range is readable.
+ */
+function fitAgainst(hex: string, against: string): string | null {
   if (contrastRatio(hex, against) >= CONTRAST_MIN) return hex;
   const [r, g, b] = rgb(hex);
   const { l } = rgbToHsl(r, g, b);
-  const darker = l >= 0.5;
-  for (let step = 1; step <= 16; step += 1) {
-    const next = withLightness(hex, darker ? l - step * 0.04 : l + step * 0.04);
-    if (contrastRatio(next, against) >= CONTRAST_MIN) return next;
+  const directions = l >= 0.5 ? [-1, 1] : [1, -1];
+  for (const direction of directions) {
+    for (let step = 1; step <= 42; step += 1) {
+      const next = withLightness(hex, l + direction * step * 0.02);
+      if (contrastRatio(next, against) >= CONTRAST_MIN) return next;
+    }
   }
-  return withLightness(hex, darker ? 0.28 : 0.72);
+  return null;
+}
+
+/** A slightly shifted solid fill that still clears 4.5:1 against the label. */
+export function accentHoverFill(accent: string, ink: string): string {
+  const [r, g, b] = rgb(accent);
+  const { l } = rgbToHsl(r, g, b);
+  const direction = l >= 0.5 ? -1 : 1;
+  for (let step = 1; step <= 6; step += 1) {
+    const next = withLightness(accent, l + direction * step * 0.03);
+    if (contrastRatio(next, ink) >= CONTRAST_MIN) return next;
+  }
+  return accent;
 }
 
 function optionalHex(value: unknown): string | undefined {
@@ -239,19 +256,32 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   const deepIn = optionalHex(draft.accentDeep) ?? accentIn;
   const button: SpaceButtonShape = draft.button === 'soft' ? 'soft' : 'square';
 
-  const accent = fitAgainst(accentIn, inkIn);
-  const accentDeep = fitAgainst(deepIn, paperIn);
+  let paper = paperIn.toLowerCase();
+  let ink = inkIn.toLowerCase();
+  if (contrastRatio(ink, paper) < CONTRAST_MIN) {
+    ink = fitAgainst(ink, paper) ?? ENERGY_SPACE_THEME.ink!;
+    if (contrastRatio(ink, paper) < CONTRAST_MIN) {
+      paper = fitAgainst(paper, ink) ?? ENERGY_SPACE_THEME.paper!;
+    }
+  }
+
+  const accent = fitAgainst(accentIn, ink) ?? ENERGY_SPACE_THEME.accent!;
+  const accentDeep =
+    fitAgainst(deepIn, paper) ?? ENERGY_SPACE_THEME.accentDeep!;
   const adjusted =
-    accent !== accentIn.toLowerCase() || accentDeep !== deepIn.toLowerCase();
+    accent !== accentIn.toLowerCase() ||
+    accentDeep !== deepIn.toLowerCase() ||
+    ink !== inkIn.toLowerCase() ||
+    paper !== paperIn.toLowerCase();
 
   return {
     template: 'brand',
     accent,
     accentDeep,
-    paper: paperIn.toLowerCase(),
-    ink: inkIn.toLowerCase(),
+    paper,
+    ink,
     button,
-    note: adjusted ? 'Adjusted so text stays readable.' : undefined,
+    note: adjusted ? 'adjusted' : undefined,
   };
 }
 
@@ -262,13 +292,94 @@ function isBlockedIpv4(host: string): boolean {
   if (!match) return false;
   const parts = match.slice(1).map((part) => Number(part));
   if (parts.some((part) => part > 255)) return true;
-  const [a, b] = parts;
+  const a = parts[0] ?? 0;
+  const b = parts[1] ?? 0;
   if (a === 0 || a === 10 || a === 127) return true;
   if (a === 169 && b === 254) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
   return false;
+}
+
+function ipv6Hextets(host: string): number[] | null {
+  if (host.split('::').length > 2) return null;
+  const [head = '', tail = ''] = host.split('::');
+  const parse = (part: string): number[] | null => {
+    if (!part) return [];
+    const bits = part.split(':');
+    const out: number[] = [];
+    for (let index = 0; index < bits.length; index += 1) {
+      const bit = bits[index] ?? '';
+      if (bit.includes('.')) {
+        if (index !== bits.length - 1) return null;
+        const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(bit);
+        if (!match) return null;
+        const nums = match.slice(1).map((value) => Number(value));
+        if (nums.some((value) => value > 255)) return null;
+        const n0 = nums[0] ?? 0;
+        const n1 = nums[1] ?? 0;
+        const n2 = nums[2] ?? 0;
+        const n3 = nums[3] ?? 0;
+        out.push((n0 << 8) | n1, (n2 << 8) | n3);
+        continue;
+      }
+      if (!/^[0-9a-f]{1,4}$/i.test(bit)) return null;
+      out.push(Number.parseInt(bit, 16));
+    }
+    return out;
+  };
+  const left = parse(head);
+  if (!left) return null;
+  if (!host.includes('::')) return left.length === 8 ? left : null;
+  const right = parse(tail);
+  if (!right) return null;
+  const missing = 8 - left.length - right.length;
+  if (missing < 0) return null;
+  return [...left, ...Array<number>(missing).fill(0), ...right];
+}
+
+/** IPv4-mapped IPv6, dotted (`::ffff:127.0.0.1`) or hex (`::ffff:7f00:1`). */
+function mappedIpv4(host: string): string | null {
+  const parts = ipv6Hextets(host);
+  if (!parts) return null;
+  const prefix = parts.slice(0, 5);
+  if (prefix.some((part) => part !== 0) || parts[5] !== 0xffff) return null;
+  const hi = parts[6] ?? 0;
+  const lo = parts[7] ?? 0;
+  return `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+}
+
+function isBlockedIpv6(host: string): boolean {
+  if (
+    host === '::' ||
+    host === '::1' ||
+    host === '0:0:0:0:0:0:0:1' ||
+    host === '0:0:0:0:0:0:0:0'
+  ) {
+    return true;
+  }
+  const mappedV4 = mappedIpv4(host);
+  if (mappedV4) return isBlockedIpv4(mappedV4);
+  const first = host.startsWith('::') ? '0' : host.split(':')[0] ?? '0';
+  const value = Number.parseInt(first || '0', 16);
+  if (Number.isNaN(value)) return true;
+  if (value >= 0xfc00 && value <= 0xfdff) return true;
+  if (value >= 0xfe80 && value <= 0xfebf) return true;
+  if (value >= 0xff00) return true;
+  return false;
+}
+
+/** True for loopback, link-local, and private addresses, including IPv6. */
+export function isBlockedIp(address: string): boolean {
+  const host = address
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .split('%')[0];
+  if (!host) return true;
+  if (host.includes(':')) return isBlockedIpv6(host);
+  return isBlockedIpv4(host);
 }
 
 /** Public https only. Private hosts, localhost, and non-https are refused. */
@@ -284,7 +395,6 @@ export function isPublicHttpsUrl(value: string): boolean {
   const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (!host || BLOCKED_HOSTS.has(host)) return false;
   if (host.endsWith('.local') || host.endsWith('.internal')) return false;
-  if (host === '::1' || host === '0:0:0:0:0:0:0:1') return false;
-  if (isBlockedIpv4(host)) return false;
+  if (isBlockedIp(host)) return false;
   return true;
 }
