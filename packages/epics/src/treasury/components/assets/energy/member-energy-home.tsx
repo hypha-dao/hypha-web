@@ -30,6 +30,7 @@ import {
   EnergyTelemetryRetry,
 } from './energy-loading-status';
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
+import { TimeframeToggle } from './timeframe-toggle';
 import { useSpaceMenuLabel } from '../../../../common/use-named-space-screen';
 
 export type HomeTelemetryActivity = {
