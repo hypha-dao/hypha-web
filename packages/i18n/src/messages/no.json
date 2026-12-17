@@ -6578,7 +6578,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Lese områder",
-          "covers": "Detaljer om området, medlemmer, forslag, stemmene dine, signaler og diskusjoner, quester.",
+          "covers": "Detaljer om området, medlemmer, forslag, stemmene dine, signaler og diskusjoner, quester, Compass.",
           "help": "Det den leser, sendes til leverandøren av KI-appen."
         },
         "agreementsVote": {
@@ -6604,6 +6604,12 @@
           "covers": "Forbereder nye Spaces som du godkjenner.",
           "help": "Ingenting opprettes før du godkjenner hver Space på Hypha og signerer den med lommeboken din. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den be deg om å opprette Spaces i ditt navn. Tillat det bare hvis du stoler på appen og startet dette selv."
+        },
+        "compassWrite": {
+          "title": "Skrive Compass",
+          "covers": "Legge til Compass-avsnitt, redigere utkast, foreslå fjerning, trekke tilbake foreslåtte avsnitt (som sletter dem permanent), kommentere i diskusjonene.",
+          "help": "Skriver i ditt navn, i områdene nedenfor. Den kan ikke sende et avsnitt til avstemning: det gjør du i Hypha med wallet-en din. Kommentarer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den legge til Compass-avsnitt, redigere utkast, trekke tilbake foreslåtte avsnitt (som sletter dem permanent) og kommentere i diskusjonene i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "offlineAccess": {
           "title": "Forbli tilkoblet",

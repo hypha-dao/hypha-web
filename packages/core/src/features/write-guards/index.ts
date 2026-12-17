@@ -132,6 +132,45 @@ export const QUEST_EDIT_LIMITS: readonly RateWindow[] = [
 export const questEditRateKey = (personId: number) => `quests.edit:${personId}`;
 
 /**
+ * Compass section creates (suggest a section or restore a removed one): at most 10 a minute and
+ * 100 an hour per person, across all AI clients. A suggestion is a draft until the space votes.
+ */
+export const COMPASS_CREATE_LIMITS: readonly RateWindow[] = [
+  { limit: 10, windowMs: 60_000 },
+  { limit: 100, windowMs: 3_600_000 },
+];
+
+/** The key of one person's Compass-create budget. Ids only, never a name. */
+export const compassCreateRateKey = (channelId: string, personId: number) =>
+  `compass.create:${channelId}:${personId}`;
+
+/**
+ * Compass section edits and deletes: at most 30 a minute and 300 an hour per person, across all
+ * AI clients. Update and delete share one budget. Each write is visible to the space's members.
+ */
+export const COMPASS_EDIT_LIMITS: readonly RateWindow[] = [
+  { limit: 30, windowMs: 60_000 },
+  { limit: 300, windowMs: 3_600_000 },
+];
+
+/** The key of one person's Compass-edit budget. Ids only, never a name. */
+export const compassEditRateKey = (channelId: string, personId: number) =>
+  `compass.edit:${channelId}:${personId}`;
+
+/**
+ * Comments on Compass sections: at most 10 a minute and 60 an hour per person, across all AI
+ * clients. Each one is a message other people see.
+ */
+export const COMPASS_COMMENT_LIMITS: readonly RateWindow[] = [
+  { limit: 10, windowMs: 60_000 },
+  { limit: 60, windowMs: 3_600_000 },
+];
+
+/** The key of one person's Compass-comment budget. Ids only, never a name. */
+export const compassCommentRateKey = (channelId: string, personId: number) =>
+  `compass.comment:${channelId}:${personId}`;
+
+/**
  * A limiter held in memory with fixed windows; every window must allow the write, and a refused
  * write spends nothing. It is per server instance, so it is a safety net against a runaway client,
  * not an exact quota; a shared store can replace it behind `WriteRateLimiter`.

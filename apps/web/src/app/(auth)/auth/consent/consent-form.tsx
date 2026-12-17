@@ -31,6 +31,7 @@ const WRITE_COPY_KEYS = new Set<ScopeCopyKey>([
   'signalsWrite',
   'questsWrite',
   'spacesCreate',
+  'compassWrite',
   'agreementsVote',
 ]);
 

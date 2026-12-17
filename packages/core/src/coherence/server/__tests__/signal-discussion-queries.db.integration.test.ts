@@ -153,7 +153,7 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
     expect(await of('nobody')).toEqual([0, false]);
     const own = await signal('bound', room('bound'));
     expect(await q.findRoomBindings({ roomId: room('bound') }, { db })).toEqual(
-      { signalIds: [own], elsewhere: false },
+      { signalIds: [own], sectionIds: [], elsewhere: false },
     );
     expect(await of('space')).toEqual([0, true]);
     await signal('points-at-space', room('space'));
@@ -173,6 +173,25 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
       chatRoomId: room('proposal'),
     });
     expect(await of('proposal')).toEqual([1, true]);
+    const shared = room('shared-context');
+    await db.insert(t.spaceContextSections).values([
+      {
+        spaceId,
+        sectionKey: 'mission',
+        markdown: 'A',
+        chatRoomId: shared,
+      },
+      {
+        spaceId: otherSpaceId,
+        sectionKey: 'mission',
+        markdown: 'B',
+        chatRoomId: shared,
+      },
+    ]);
+    const sharedBindings = await q.findRoomBindings({ roomId: shared }, { db });
+    expect(sharedBindings.sectionIds).toHaveLength(2);
+    expect(sharedBindings.signalIds).toEqual([]);
+    expect(sharedBindings.elsewhere).toBe(false);
   });
 
   it('lists a person’s accounts in every environment, and the names of accounts', async () => {

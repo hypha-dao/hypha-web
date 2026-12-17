@@ -6573,7 +6573,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Lire les espaces",
-          "covers": "Détails de l’espace, membres, propositions, vos votes, signaux et discussions, quêtes.",
+          "covers": "Détails de l’espace, membres, propositions, vos votes, signaux et discussions, quêtes, Compass.",
           "help": "Ce qu’elle lit est envoyé au fournisseur de l’application d’IA."
         },
         "agreementsVote": {
@@ -6599,6 +6599,12 @@
           "covers": "Préparer de nouveaux Spaces que vous approuvez.",
           "help": "Rien n'est créé avant que vous approuviez chaque Space sur Hypha et le signiez avec votre portefeuille. Non sélectionné sauf si vous le cochez.",
           "warning": "Hypha n'a pas approuvé cette application. Si vous l'autorisez, elle peut vous demander de créer des Spaces en votre nom. Autorisez-la seulement si vous lui faites confiance et que vous avez lancé ceci vous-même."
+        },
+        "compassWrite": {
+          "title": "Écrire Compass",
+          "covers": "Ajouter des sections Compass, modifier les brouillons, proposer leur retrait, retirer des sections suggérées (ce qui les supprime définitivement), commenter leurs discussions.",
+          "help": "Écrit en votre nom, dans les espaces ci-dessous. Elle ne peut pas soumettre une section au vote : vous le faites dans Hypha avec votre wallet. Les commentaires ne peuvent être ni modifiés ni supprimés. Non sélectionné sauf si vous cochez la case.",
+          "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra ajouter des sections Compass, modifier des brouillons, retirer des sections suggérées (ce qui les supprime définitivement) et commenter leurs discussions en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
         "offlineAccess": {
           "title": "Rester connecté",

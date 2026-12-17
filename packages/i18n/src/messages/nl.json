@@ -6579,7 +6579,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lezen",
-          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests.",
+          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass.",
           "help": "Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app."
         },
         "agreementsVote": {
@@ -6605,6 +6605,12 @@
           "covers": "Nieuwe Spaces voorbereiden die jij goedkeurt.",
           "help": "Er wordt niets aangemaakt totdat je elke Space op Hypha goedkeurt en met je wallet ondertekent. Niet geselecteerd tenzij je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan de app je vragen Spaces op jouw naam aan te maken. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
+        },
+        "compassWrite": {
+          "title": "Compass schrijven",
+          "covers": "Compass-secties toevoegen, concepten bewerken, verwijdering voorstellen, voorgestelde secties intrekken (wat ze permanent verwijdert), reageren in hun discussies.",
+          "help": "Schrijft namens jou, in de spaces hieronder. Hij kan geen sectie ter stemming indienen: dat doe je in Hypha met je wallet. Reacties kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
+          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou Compass-secties toevoegen, concepten bewerken, voorgestelde secties intrekken (wat ze permanent verwijdert) en reageren in hun discussies in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "offlineAccess": {
           "title": "Verbonden blijven",
