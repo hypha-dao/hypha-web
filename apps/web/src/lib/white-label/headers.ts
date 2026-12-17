@@ -1,6 +1,7 @@
 import {
   CREATE_ACTIONS,
   WL_AGENT_REPLIES_HEADER,
+  WL_CALLS_HEADER,
   WL_REQUEST_HEADERS,
   WL_SPACE_HEADER,
 } from './constants';
@@ -26,18 +27,19 @@ export function stripWhiteLabelHeaders(headers: Headers): Headers {
  * Request headers for an `/api` route. Inbound white-label headers are always
  * dropped. A mapped-host request (`mappedSpaceSlug` given, already validated by
  * the allowlist) then carries the Space header, so a route can tell it from a
- * main-host request, which never has one, and the agent-replies header when
- * the host's client turned them on.
+ * main-host request, which never has one, and the agent-replies and calls
+ * headers when the host's client turned them on.
  */
 export function apiRequestHeaders(
   headers: Headers,
   mappedSpaceSlug?: string,
-  options: { agentReplies?: boolean } = {},
+  options: { agentReplies?: boolean; calls?: boolean } = {},
 ): Headers {
   const copy = stripWhiteLabelHeaders(headers);
   if (mappedSpaceSlug) {
     copy.set(WL_SPACE_HEADER, mappedSpaceSlug);
     if (options.agentReplies) copy.set(WL_AGENT_REPLIES_HEADER, 'on');
+    if (options.calls) copy.set(WL_CALLS_HEADER, 'on');
   }
   return copy;
 }

@@ -17,6 +17,13 @@ type CallDockSnapshot = Record<string, unknown>;
 const noop = (..._args: unknown[]) => undefined;
 const asyncNoop = async (..._args: unknown[]) => undefined;
 
+/**
+ * The last room a reader bound before the engine published. The engine gets it
+ * on its first publish: a reader binds once per room (the join banner), and may
+ * do so before the deferred engine has loaded.
+ */
+let bindBeforeEngine: unknown[] | null = null;
+
 const idleCallDock: CallDockSnapshot = {
   activeRoomId: null,
   showFloatingDock: false,
@@ -40,7 +47,9 @@ const idleCallDock: CallDockSnapshot = {
   pendingRefreshDeviceConfirm: null,
   backgroundUploads: [],
   // Methods the hero banner and panels invoke during the idle window.
-  bindRoomContext: noop,
+  bindRoomContext: (...args: unknown[]) => {
+    bindBeforeEngine = args;
+  },
   setDockMode: noop,
   startAudioForRoom: noop,
   startVideoForRoom: noop,
@@ -107,10 +116,23 @@ export function publishCallDock(value: object) {
   latest = value as CallDockSnapshot;
   version += 1;
   listeners.forEach((listener) => listener());
+  const bind = bindBeforeEngine;
+  if (!bind) return;
+  bindBeforeEngine = null;
+  readMethod('bindRoomContext')?.(...bind);
+}
+
+/** The published method of that name, if the engine has it. */
+function readMethod(name: string) {
+  const method = latest[name];
+  return typeof method === 'function'
+    ? (method as (...args: unknown[]) => unknown)
+    : undefined;
 }
 
 /** Test helper: restore the idle stub after a publish. */
 export function resetCallDockForTests() {
+  bindBeforeEngine = null;
   latest = idleCallDock;
   version += 1;
   listeners.forEach((listener) => listener());

@@ -49,6 +49,9 @@ vi.mock('@web/lib/white-label', () => ({
 vi.mock('@web/components/white-label/auth-control', () => ({
   WhiteLabelSignOutReload: () => null,
 }));
+vi.mock('@web/components/white-label/chat-panel', () => ({
+  WhiteLabelChatPanel: () => null,
+}));
 vi.mock('@web/components/white-label/shell', () => ({
   WhiteLabelShell: () => null,
 }));

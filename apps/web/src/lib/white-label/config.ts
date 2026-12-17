@@ -118,6 +118,15 @@ export function parseAgentReplies(value: unknown): { agentReplies?: boolean } {
 }
 
 /**
+ * `calls` of a host client record. Only the boolean `true` turns them on;
+ * absent is not set (off). Any other value is off (fail closed).
+ */
+export function parseCalls(value: unknown): { calls?: boolean } {
+  if (value === undefined) return {};
+  return { calls: value === true };
+}
+
+/**
  * `tabs` of a client record: the tabs to show, in the client's order. Absent,
  * not an array, empty, or with no known id: not set, which means all tabs in
  * product order (fail open: hiding a tab is presentation, not access control).
@@ -305,6 +314,7 @@ function parseHostClient(input: unknown): WhiteLabelHostClientRecord | null {
     createActions,
     tabs,
     agentReplies,
+    calls,
   } = input as Record<string, unknown>;
   if (typeof id !== 'string' || !CLIENT_ID_PATTERN.test(id)) return null;
   if (!Array.isArray(hosts)) return null;
@@ -319,6 +329,7 @@ function parseHostClient(input: unknown): WhiteLabelHostClientRecord | null {
     ...parseCreateActions(createActions),
     ...parseTabs(tabs),
     ...parseAgentReplies(agentReplies),
+    ...parseCalls(calls),
     hosts: parsed,
   };
 }

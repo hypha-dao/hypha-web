@@ -10,6 +10,7 @@ import {
   APP_CHROME_AVATAR_TRIGGER,
   APP_CHROME_ICON_TRIGGER,
   HumanSidebarTrigger,
+  useMemberCallsEnabled,
   PersonAvatar,
 } from '@hypha-platform/epics';
 import {
@@ -56,13 +57,15 @@ export function WhiteLabelTopBarControls({
 
 /**
  * The main app's chat button: opens the Messages list in the right-hand panel,
- * with the unread-mention dot. Signed in only; no call dot (hosts have no
- * calls). It hides itself while the panel is open, as in the main app.
+ * with the unread-mention dot. Signed in only; the call dot only where the
+ * partner site has calls on. It hides itself while the panel is open, as in
+ * the main app.
  */
 function ChatButton() {
   const { isAuthenticated } = useAuthentication();
+  const calls = useMemberCallsEnabled();
   if (!isAuthenticated) return null;
-  return <HumanSidebarTrigger calls={false} />;
+  return <HumanSidebarTrigger calls={calls} />;
 }
 
 function useThemeToggle() {

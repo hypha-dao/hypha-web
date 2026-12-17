@@ -569,6 +569,11 @@ type GlobalCallDockOverlayProps = {
    * tab or a signal's page). Default: the router's `push`.
    */
   navigate?: (href: string) => void;
+  /**
+   * The page's language, for the links above. Default: the language in the
+   * path (English without one); a path may not name it on a white-label host.
+   */
+  locale?: string;
   /** The recording and transcript menu is offered (default true). */
   captureAvailable?: boolean;
 };
@@ -576,6 +581,7 @@ type GlobalCallDockOverlayProps = {
 export function GlobalCallDockOverlay({
   useMembers,
   navigate,
+  locale: pageLocale,
   captureAvailable = true,
 }: GlobalCallDockOverlayProps) {
   const t = useTranslations('GlobalCallDock');
@@ -1509,7 +1515,10 @@ export function GlobalCallDockOverlay({
     setScreensharingEnabled,
   ]);
 
-  const locale = React.useMemo(() => getLocaleFromPath(pathname), [pathname]);
+  const locale = React.useMemo(
+    () => pageLocale ?? getLocaleFromPath(pathname),
+    [pageLocale, pathname],
+  );
   const callSpaceSlug = React.useMemo(
     () => readCallSpaceSlug(pinnedCallSpaceSlug, activeSpaceSlug, activeRoomId),
     [activeRoomId, activeSpaceSlug, pinnedCallSpaceSlug],
