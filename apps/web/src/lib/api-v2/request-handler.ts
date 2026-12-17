@@ -40,23 +40,37 @@ export type ApiV2Log = {
   channelId?: string;
 };
 
-/** What a route handler gets: the request, the person as the channel knows them, the channel. */
+/**
+ * What a route handler gets: the request, the person as the channel knows them, the channel, the
+ * link base of the authorization server's pages, and for a `POST` the parsed JSON body.
+ */
 export type ApiV2Context = {
   request: Request;
   caller: Extract<Caller, { kind: 'user' }>;
   channel: ResolvedChannel;
+  /** The authorization server's origin: where the person approves an operation. */
+  approvalBase: string;
+  /** The parsed JSON body of a `POST`; `undefined` for a `GET`. */
+  body?: unknown;
 };
 
 /** What a route handler returns: a core builder's result, never a response. */
 export type ApiV2Result =
-  | { ok: true; body: unknown }
+  | { ok: true; body: unknown; status?: 200 | 201 }
   | {
       ok: false;
       status: number;
       error: string;
       code: string;
       message?: string;
+      retryAfterSeconds?: number;
     };
+
+/** Options of one route: the scope its token must carry (default `spaces:read`). */
+export type ApiV2RouteOptions = { scope?: string };
+
+/** The largest JSON body a `POST` accepts, in bytes. */
+export const MAX_BODY_BYTES = 16 * 1024;
 
 const json = (
   status: number,
@@ -132,6 +146,75 @@ const unavailable = () =>
 
 type RouteContext<P> = { params: Promise<P> };
 
+type BodyRead =
+  | { ok: true; value: unknown }
+  | { ok: false; response: Response };
+
+/**
+ * The JSON body of a `POST`, read after authorization: `application/json` only (415), at most
+ * `MAX_BODY_BYTES` (413, also for a stream that runs past it), valid JSON (400).
+ */
+async function readJsonBody(request: Request): Promise<BodyRead> {
+  const type = (request.headers.get('content-type') ?? '').toLowerCase();
+  if (!/^application\/json(\s*;|$)/.test(type.trim()))
+    return {
+      ok: false,
+      response: error(415, {
+        error: 'Unsupported media type',
+        code: 'unsupported_media_type',
+        message: 'Send the body as application/json.',
+      }),
+    };
+  const tooLarge = (): BodyRead => ({
+    ok: false,
+    response: error(413, {
+      error: 'Body too large',
+      code: 'body_too_large',
+      message: `The body must be at most ${MAX_BODY_BYTES} bytes.`,
+    }),
+  });
+  const declared = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return tooLarge();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  if (request.body) {
+    const reader = request.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return tooLarge();
+      }
+      chunks.push(value);
+    }
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return {
+      ok: true,
+      value: JSON.parse(
+        new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+      ),
+    };
+  } catch {
+    return {
+      ok: false,
+      response: error(400, {
+        error: 'Invalid body',
+        code: 'invalid_body',
+        message: 'The body is not valid JSON.',
+      }),
+    };
+  }
+}
+
 /**
  * Builds the one route helper of the integration API v2. Every route goes through it, in a
  * fixed order a route cannot skip: the API exists here (404) and is switched on (503), then the
@@ -149,6 +232,7 @@ export function createApiV2(deps: ApiV2Deps) {
     request: Request,
     params: P,
     handler: (ctx: ApiV2Context, params: P) => Promise<ApiV2Result>,
+    options: ApiV2RouteOptions & { body: boolean },
   ): Promise<Response> => {
     const { active } = deps.getConfig();
     if (!active) return notFound();
@@ -156,7 +240,7 @@ export function createApiV2(deps: ApiV2Deps) {
 
     const surface: Surface = {
       audience: active.audience,
-      scope: API_V2_SCOPE,
+      scope: options.scope ?? API_V2_SCOPE,
       // No channel in the URL: the request is served on the app's own channel.
       allowedScopes: active.allowedScopes,
     };
@@ -182,19 +266,44 @@ export function createApiV2(deps: ApiV2Deps) {
       return refusalResponse(access.refusal);
     }
 
+    let body: unknown;
+    if (options.body) {
+      const read = await readJsonBody(request);
+      if (!read.ok) return read.response;
+      body = read.value;
+    }
+
     const result = await handler(
-      { request, caller: access.caller, channel: access.channel },
+      {
+        request,
+        caller: access.caller,
+        channel: access.channel,
+        approvalBase: active.issuer,
+        ...(options.body ? { body } : {}),
+      },
       params,
     );
     if (!result.ok) {
-      const { status, error: phrase, code, message } = result;
-      return error(status, {
+      const {
+        status,
         error: phrase,
         code,
-        ...(message ? { message } : {}),
-      });
+        message,
+        retryAfterSeconds,
+      } = result;
+      return error(
+        status,
+        {
+          error: phrase,
+          code,
+          ...(message ? { message } : {}),
+        },
+        retryAfterSeconds !== undefined
+          ? { 'retry-after': String(retryAfterSeconds) }
+          : {},
+      );
     }
-    return json(200, result.body);
+    return json(result.status ?? 200, result.body);
   };
 
   const unhandled = (cause: unknown) => {
@@ -203,18 +312,36 @@ export function createApiV2(deps: ApiV2Deps) {
     return error(500, { error: 'Internal error', code: 'server_error' });
   };
 
-  /** A route's `GET`: the handler gets the person, the channel and the URL's params. */
-  function route<P = Record<string, never>>(
+  const build = <P>(
     handler: (ctx: ApiV2Context, params: P) => Promise<ApiV2Result>,
-  ) {
-    return withV2Headers(
+    options: ApiV2RouteOptions & { body: boolean },
+  ) =>
+    withV2Headers(
       // The context is required: Next's build rejects a route export whose second argument
       // can be undefined.
       async (request: Request, context: RouteContext<P>) =>
-        serve(request, ((await context.params) ?? {}) as P, handler),
+        serve(request, ((await context.params) ?? {}) as P, handler, options),
       unhandled,
     );
+
+  /**
+   * A route's `GET`: the handler gets the person, the channel and the URL's params. The token
+   * must carry the route's scope (default `spaces:read`), within the grant's ceiling.
+   */
+  function get<P = Record<string, never>>(
+    handler: (ctx: ApiV2Context, params: P) => Promise<ApiV2Result>,
+    options: ApiV2RouteOptions = {},
+  ) {
+    return build(handler, { ...options, body: false });
   }
 
-  return { route };
+  /** A route's `POST`: as a `GET`, plus the JSON body, read only once the request is authorized. */
+  function post<P = Record<string, never>>(
+    handler: (ctx: ApiV2Context, params: P) => Promise<ApiV2Result>,
+    options: ApiV2RouteOptions = {},
+  ) {
+    return build(handler, { ...options, body: true });
+  }
+
+  return { route: Object.assign(get, { post }) };
 }

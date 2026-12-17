@@ -6596,6 +6596,12 @@
           "help": "Entwürfe prüfst und reichst du selbst ein. Updates gehen nur an Quests, die du leitest oder bei denen du mitmachst, in deinem Namen. Updates können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Quest-Entwürfe schreiben und Quest-Updates posten. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
+        "spacesCreate": {
+          "title": "Spaces erstellen",
+          "covers": "Neue Spaces vorbereiten, die du freigibst.",
+          "help": "Nichts wird erstellt, bevor du jeden Space auf Hypha freigibst und mit deiner Wallet signierst. Nur ausgewählt, wenn du es ankreuzt.",
+          "warning": "Hypha hat diese App nicht geprüft. Wenn du das erlaubst, kann sie dich bitten, Spaces in deinem Namen zu erstellen. Erlaube es nur, wenn du dieser App vertraust und dies selbst gestartet hast."
+        },
         "offlineAccess": {
           "title": "Verbunden bleiben",
           "covers": "Die App angemeldet halten, ohne dich erneut zu fragen.",

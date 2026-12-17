@@ -1,6 +1,9 @@
 import 'server-only';
 import {
+  OPERATION_PREPARE_LIMITS,
+  asWriteRateLimiter,
   bindCallerToChannel,
+  createMemoryWriteRateLimiter,
   resolveCaller,
   resolveChannelAccess,
 } from '@hypha-platform/core/server';
@@ -60,3 +63,12 @@ export const { route: apiV2Route } = createApiV2({
     bindCallerToChannel(caller, channelId, { onMissing: 'create' }),
   slot,
 });
+
+/**
+ * The person's budget for preparing operations (#3010), counted in memory on this instance: a
+ * safety net against a looping app. A shared limit (a firewall rule) comes before the API is on in
+ * production.
+ */
+export const operationPrepareLimiter = asWriteRateLimiter(
+  createMemoryWriteRateLimiter(OPERATION_PREPARE_LIMITS),
+);

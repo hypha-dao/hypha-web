@@ -6610,6 +6610,12 @@
           "help": "Los borradores son para que tú los revises y los envíes. Las actualizaciones solo van a quests que lideras o de las que formas parte, en tu nombre. Las actualizaciones no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede escribir borradores de quests y publicar actualizaciones de quests en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
+        "spacesCreate": {
+          "title": "Crear Spaces",
+          "covers": "Preparar nuevos Spaces para que los apruebes.",
+          "help": "No se crea nada hasta que apruebes cada Space en Hypha y lo firmes con tu billetera. No se selecciona a menos que lo marques.",
+          "warning": "Hypha no ha aprobado esta app. Si lo permites, podrá pedirte que crees Spaces en tu nombre. Permítelo solo si confías en esta app y tú mismo iniciaste esto."
+        },
         "offlineAccess": {
           "title": "Mantener la conexión",
           "covers": "Mantener la app con la sesión iniciada sin volver a pedírtelo.",
