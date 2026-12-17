@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import type { Room } from 'livekit-client';
 import { Track } from 'livekit-client';
@@ -585,8 +586,10 @@ describe('dock: the Space button', () => {
   });
 
   it('in the picture-in-picture window: there by default, left out when off', async () => {
+    // A frame's document has a window, which the role queries need.
+    const frame = document.body.appendChild(document.createElement('iframe'));
     const pipWindow = Object.assign(new EventTarget(), {
-      document: document.implementation.createHTMLDocument('pip'),
+      document: frame.contentDocument!,
       closed: false,
       innerWidth: 480,
       innerHeight: 320,
@@ -600,10 +603,8 @@ describe('dock: the Space button', () => {
     vi.stubGlobal('documentPictureInPicture', {
       requestWindow: async () => pipWindow,
     });
-    const pipButtons = () =>
-      Array.from(pipWindow.document.querySelectorAll('button')).map(
-        (b) => b.getAttribute('aria-label') ?? '',
-      );
+    const pipButton = (name: string) =>
+      within(pipWindow.document.body).queryByRole('button', { name });
     try {
       makeDock();
       const view = renderDock();
@@ -611,9 +612,9 @@ describe('dock: the Space button', () => {
         screen.getByRole('button', { name: 'openFloatingWindowLabel' }),
       );
       await waitFor(() =>
-        expect(pipButtons()).toContain('closeFloatingWindowLabel'),
+        expect(pipButton('closeFloatingWindowLabel')).not.toBeNull(),
       );
-      expect(pipButtons()).toContain('openSpaceLabel');
+      expect(pipButton('openSpaceLabel')).not.toBeNull();
 
       view.rerender(
         <GlobalCallDockOverlay
@@ -621,10 +622,11 @@ describe('dock: the Space button', () => {
           showSpaceButton={false}
         />,
       );
-      expect(pipButtons()).toContain('closeFloatingWindowLabel');
-      expect(pipButtons()).not.toContain('openSpaceLabel');
+      expect(pipButton('closeFloatingWindowLabel')).not.toBeNull();
+      expect(pipButton('openSpaceLabel')).toBeNull();
     } finally {
       cleanup();
+      frame.remove();
       vi.unstubAllGlobals();
     }
   });

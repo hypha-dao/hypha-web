@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import { SWRConfig } from 'swr';
@@ -299,24 +299,23 @@ describe('the window of a connected call on a host', () => {
       roomGroupCallDeviceCount: 1,
     };
   };
-  const callWindow = () =>
-    document.querySelector('[data-testid="global-call-dock"]');
-  const buttons = () =>
-    Array.from(callWindow()?.querySelectorAll('button') ?? []).map(
-      (button) => button.getAttribute('aria-label') ?? '',
-    );
-  const spaceLabel = MESSAGES.GlobalCallDock!.openSpaceLabel!;
-  const leaveLabel = MESSAGES.HumanChatPanel!.callLeave!;
-  const hasRecordMenu = () =>
-    buttons().some((label) =>
-      label.startsWith(`${MESSAGES.HumanChatPanel!.callCaptureLabel!}:`),
+  /** A button of the call window, as a visitor can reach it. */
+  const button = (name: string | ((name: string) => boolean)) =>
+    within(screen.getByTestId('global-call-dock')).queryByRole('button', {
+      name,
+    });
+  const spaceButton = () => button(MESSAGES.GlobalCallDock!.openSpaceLabel!);
+  const leaveButton = () => button(MESSAGES.HumanChatPanel!.callLeave!);
+  const recordMenu = () =>
+    button((name) =>
+      name.startsWith(`${MESSAGES.HumanChatPanel!.callCaptureLabel!}:`),
     );
 
   it('has no Space button; the main app’s window, in the same call, has it', async () => {
     inCall('thumbnail');
     expect(await mount(true)).toEqual([]);
-    expect(buttons()).toContain(leaveLabel);
-    expect(buttons()).not.toContain(spaceLabel);
+    expect(leaveButton()).not.toBeNull();
+    expect(spaceButton()).toBeNull();
     cleanup();
     resetCallDockForTests();
 
@@ -328,19 +327,19 @@ describe('the window of a connected call on a host', () => {
         </>
       ),
     });
-    expect(buttons()).toContain(spaceLabel);
+    expect(spaceButton()).not.toBeNull();
   });
 
   it('offers the record menu only where the partner site has recording on', async () => {
     inCall('fullscreen');
     expect(await mount(true, { callRecording: true })).toEqual([]);
-    expect(buttons()).toContain(leaveLabel);
-    expect(hasRecordMenu()).toBe(true);
+    expect(leaveButton()).not.toBeNull();
+    expect(recordMenu()).not.toBeNull();
     cleanup();
     resetCallDockForTests();
 
     expect(await mount(true, { callRecording: false })).toEqual([]);
-    expect(buttons()).toContain(leaveLabel);
-    expect(hasRecordMenu()).toBe(false);
+    expect(leaveButton()).not.toBeNull();
+    expect(recordMenu()).toBeNull();
   });
 });
