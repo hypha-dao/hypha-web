@@ -1956,13 +1956,15 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     showFloatingDock,
     canSendCallReactions,
     localHandRaised,
+    localMood,
     sendReaction,
+    sendMood,
     toggleRaiseHand,
     raisedHands,
-    getFloatingReactions,
+    getTileReactions,
     isHandRaised,
     getRaiseHandOrder,
-    floatingReactionsVersion,
+    reactionsVersion,
   } = useGlobalCallDock();
   const hasHumanMessages = hasHumanTimelineMessages(messages);
   const refusePersonPanelCall = shouldRefusePersonPanelCall({
@@ -7624,7 +7626,9 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
                   controlsMode="leave_only"
                   canSendCallReactions={canSendCallReactions}
                   localHandRaised={localHandRaised}
+                  localMood={localMood}
                   onSendReaction={sendReaction}
+                  onSendMood={sendMood}
                   onToggleRaiseHand={toggleRaiseHand}
                   includeReactionsWhenLeaveOnly={isTouchCallChrome}
                   onDismissScreenshareError={dismissSpaceCallScreenshareError}
@@ -7749,10 +7753,10 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
                           resolveMemberLabel={resolveMemberLabel}
                           layout="panel"
                           panelMobileLayout={isMobile || prefersCoarsePointer}
-                          getFloatingReactions={getFloatingReactions}
+                          getTileReactions={getTileReactions}
                           isHandRaised={isHandRaised}
                           getRaiseHandOrder={getRaiseHandOrder}
-                          floatingReactionsVersion={floatingReactionsVersion}
+                          reactionsVersion={reactionsVersion}
                         />
                       </div>
                     )}

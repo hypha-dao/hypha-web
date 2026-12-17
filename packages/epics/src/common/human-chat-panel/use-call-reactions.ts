@@ -9,7 +9,9 @@ import type {
   Room,
 } from 'matrix-js-sdk';
 import {
-  CALL_FLOATING_REACTION_MS,
+  CALL_EMOJI_REACTION_MAX,
+  CALL_EMOJI_REACTION_MS,
+  CALL_MOOD_MS,
   lowerCallHand,
   orderCallRaisedHands,
   parseCallRaisedHand,
@@ -18,16 +20,36 @@ import {
   sendCallReaction,
   type CallHandReaction,
   type CallMembershipRef,
+  type CallMood,
   type SpaceGroupCallState,
 } from '@hypha-platform/core/client';
-import type { CallFloatingReactionStyle } from './call-zoom-reaction-catalog';
 
-export type CallFloatingReaction = {
-  id: string;
-  emoji: string;
-  userId: string;
-  style?: CallFloatingReactionStyle;
+export type CallMoodReaction = {
+  id: number;
+  kind: CallMood;
+  /** This client's clock when the mood started here: at the click, or on arrival. */
+  startedAt: number;
 };
+
+export type CallEmojiReaction = { id: number; emoji: string; at: number };
+
+/** What one person's tile shows of their reactions right now. */
+export type CallTileReactions = {
+  mood: CallMoodReaction | null;
+  /** Oldest first. */
+  emoji: readonly CallEmojiReaction[];
+  /** Set for a moment after an emoji: the id of that emoji. */
+  flashId: number | null;
+};
+
+export const NO_CALL_TILE_REACTIONS: CallTileReactions = {
+  mood: null,
+  emoji: [],
+  flashId: null,
+};
+
+/** How long a tile's ring flashes after an emoji. */
+export const CALL_EMOJI_FLASH_MS = 900;
 
 export type UseCallReactionsOptions = {
   client: MatrixClient | null;
@@ -79,9 +101,12 @@ export function useCallReactions({
   const roomKeyRef = useRef(callRoomId);
   roomKeyRef.current = callRoomId;
   const togglingRef = useRef(false);
-  const floatingByUserRef = useRef(new Map<string, CallFloatingReaction>());
-  const floatingTimersRef = useRef(new Map<string, number>());
-  const [floatingReactionsVersion, bumpFloatingReactions] = useReducer(
+  const tileReactionsRef = useRef(new Map<string, CallTileReactions>());
+  const reactionTimersRef = useRef(new Set<number>());
+  const reactionIdRef = useRef(0);
+  /** When we sent each of our recent emoji. */
+  const emojiSendsRef = useRef<number[]>([]);
+  const [reactionsVersion, bumpReactions] = useReducer(
     (value: number) => value + 1,
     0,
   );
@@ -109,28 +134,83 @@ export function useCallReactions({
     });
   }, []);
 
-  /** One per person: a second one while the first floats is dropped. */
-  const float = useCallback(
-    (userId: string, emoji: string, style: CallFloatingReactionStyle) => {
-      if (floatingByUserRef.current.has(userId)) return false;
-      floatingByUserRef.current.set(userId, {
-        id: `${userId}:${Date.now()}`,
-        emoji,
-        userId,
-        style,
-      });
-      floatingTimersRef.current.set(
-        userId,
-        window.setTimeout(() => {
-          floatingByUserRef.current.delete(userId);
-          floatingTimersRef.current.delete(userId);
-          bumpFloatingReactions();
-        }, CALL_FLOATING_REACTION_MS),
-      );
-      bumpFloatingReactions();
-      return true;
+  const patchTileReactions = useCallback(
+    (
+      userId: string,
+      patch: (current: CallTileReactions) => CallTileReactions,
+    ) => {
+      const current =
+        tileReactionsRef.current.get(userId) ?? NO_CALL_TILE_REACTIONS;
+      const next = patch(current);
+      if (next === current) return;
+      if (!next.mood && next.emoji.length === 0 && next.flashId === null) {
+        tileReactionsRef.current.delete(userId);
+      } else {
+        tileReactionsRef.current.set(userId, next);
+      }
+      bumpReactions();
     },
     [],
+  );
+
+  const afterDelay = useCallback((ms: number, run: () => void) => {
+    const timer = window.setTimeout(() => {
+      reactionTimersRef.current.delete(timer);
+      run();
+    }, ms);
+    reactionTimersRef.current.add(timer);
+  }, []);
+
+  /** Takes one mood or emoji off a tile; anything newer stays. */
+  const dropReaction = useCallback(
+    (userId: string, id: number) => {
+      patchTileReactions(userId, (current) => {
+        const emoji = current.emoji.filter((entry) => entry.id !== id);
+        const mood = current.mood?.id === id ? null : current.mood;
+        const flashId = current.flashId === id ? null : current.flashId;
+        return emoji.length === current.emoji.length &&
+          mood === current.mood &&
+          flashId === current.flashId
+          ? current
+          : { mood, emoji, flashId };
+      });
+    },
+    [patchTileReactions],
+  );
+
+  /** Replaces a running mood: a sender waits out its own before the next. */
+  const showMood = useCallback(
+    (userId: string, kind: CallMood) => {
+      const id = ++reactionIdRef.current;
+      patchTileReactions(userId, (current) => ({
+        ...current,
+        mood: { id, kind, startedAt: Date.now() },
+      }));
+      afterDelay(CALL_MOOD_MS, () => dropReaction(userId, id));
+      return id;
+    },
+    [afterDelay, dropReaction, patchTileReactions],
+  );
+
+  const showEmoji = useCallback(
+    (userId: string, emoji: string) => {
+      const id = ++reactionIdRef.current;
+      patchTileReactions(userId, (current) => ({
+        ...current,
+        emoji: [...current.emoji, { id, emoji, at: Date.now() }].slice(
+          -CALL_EMOJI_REACTION_MAX,
+        ),
+        flashId: id,
+      }));
+      afterDelay(CALL_EMOJI_FLASH_MS, () =>
+        patchTileReactions(userId, (current) =>
+          current.flashId === id ? { ...current, flashId: null } : current,
+        ),
+      );
+      afterDelay(CALL_EMOJI_REACTION_MS, () => dropReaction(userId, id));
+      return id;
+    },
+    [afterDelay, dropReaction, patchTileReactions],
   );
 
   useEffect(() => {
@@ -161,13 +241,14 @@ export function useCallReactions({
         addHand(hand);
         return;
       }
-      /** Reactions are momentary: history and late arrivals never float. */
+      /** Reactions are momentary: history and late arrivals are never shown. */
       if (toStartOfTimeline || data?.liveEvent === false) return;
       /** The server's own measure; without it, never guess from our clock. */
       if ((event.getAge() ?? 0) > REACTION_STALE_MS) return;
       const reaction = parseCallReaction(event, membershipsRef.current);
       if (reaction && reaction.userId !== currentUserId) {
-        float(reaction.userId, reaction.emoji, 'default');
+        if (reaction.mood) showMood(reaction.userId, reaction.mood);
+        else showEmoji(reaction.userId, reaction.emoji);
       }
     };
     /** Our own events back from the server: a hand with its time, or a removal. */
@@ -194,12 +275,20 @@ export function useCallReactions({
       client.removeListener(RoomEvent.LocalEchoUpdated, onEcho);
       client.removeListener(RoomEvent.TimelineReset, onTimelineReset);
     };
-  }, [addHand, callRoomId, client, currentUserId, float, removeHands]);
+  }, [
+    addHand,
+    callRoomId,
+    client,
+    currentUserId,
+    removeHands,
+    showEmoji,
+    showMood,
+  ]);
 
   /** Nothing carries over to another room or client. */
   useEffect(() => {
-    const timers = floatingTimersRef.current;
-    const floating = floatingByUserRef.current;
+    const timers = reactionTimersRef.current;
+    const tileReactions = tileReactionsRef.current;
     const read = readRef.current;
     const lowered = loweredRef.current;
     const failures = readFailuresRef.current;
@@ -212,13 +301,14 @@ export function useCallReactions({
       failures.clear();
       latestRead.clear();
       removed.clear();
-      for (const timer of timers.values()) window.clearTimeout(timer);
+      for (const timer of timers) window.clearTimeout(timer);
       timers.clear();
-      floating.clear();
+      tileReactions.clear();
+      emojiSendsRef.current = [];
       read.clear();
       lowered.clear();
       setHands(new Map());
-      bumpFloatingReactions();
+      bumpReactions();
     };
   }, [callRoomId, client]);
 
@@ -287,7 +377,7 @@ export function useCallReactions({
   );
 
   const sendReaction = useCallback(
-    async (emoji: string, style: CallFloatingReactionStyle = 'default') => {
+    async (emoji: string) => {
       if (
         !canSendCallReactions ||
         !client ||
@@ -297,21 +387,70 @@ export function useCallReactions({
       ) {
         return;
       }
-      if (!float(currentUserId, emoji, style)) return;
-      await sendCallReaction({
-        client,
-        roomId: callRoomId,
-        membershipEventId: ownMembershipEventId,
-        emoji,
-      });
+      /** A click storm must not run into the homeserver's message rate limit. */
+      const now = Date.now();
+      const recent = emojiSendsRef.current.filter(
+        (at) => now - at < CALL_EMOJI_REACTION_MS,
+      );
+      if (recent.length >= CALL_EMOJI_REACTION_MAX) return;
+      emojiSendsRef.current = [...recent, now];
+      const id = showEmoji(currentUserId, emoji);
+      try {
+        await sendCallReaction({
+          client,
+          roomId: callRoomId,
+          membershipEventId: ownMembershipEventId,
+          emoji,
+        });
+      } catch (error) {
+        dropReaction(currentUserId, id);
+        console.warn('[call-reactions] reaction failed', error);
+      }
     },
     [
       callRoomId,
       canSendCallReactions,
       client,
       currentUserId,
-      float,
+      dropReaction,
       ownMembershipEventId,
+      showEmoji,
+    ],
+  );
+
+  const sendMood = useCallback(
+    async (mood: CallMood) => {
+      if (
+        !canSendCallReactions ||
+        !client ||
+        !callRoomId ||
+        !currentUserId ||
+        !ownMembershipEventId ||
+        tileReactionsRef.current.get(currentUserId)?.mood
+      ) {
+        return;
+      }
+      const id = showMood(currentUserId, mood);
+      try {
+        await sendCallReaction({
+          client,
+          roomId: callRoomId,
+          membershipEventId: ownMembershipEventId,
+          mood,
+        });
+      } catch (error) {
+        dropReaction(currentUserId, id);
+        console.warn('[call-reactions] mood failed', error);
+      }
+    },
+    [
+      callRoomId,
+      canSendCallReactions,
+      client,
+      currentUserId,
+      dropReaction,
+      ownMembershipEventId,
+      showMood,
     ],
   );
 
@@ -395,15 +534,13 @@ export function useCallReactions({
     removeHands,
   ]);
 
-  const getFloatingReactions = useCallback(
-    (userId: string | null | undefined) => {
-      const reaction = userId
-        ? floatingByUserRef.current.get(userId)
-        : undefined;
-      return reaction ? [reaction] : [];
-    },
-    [floatingReactionsVersion],
+  const getTileReactions = useCallback(
+    (userId: string | null | undefined): CallTileReactions =>
+      (userId ? tileReactionsRef.current.get(userId) : undefined) ??
+      NO_CALL_TILE_REACTIONS,
+    [reactionsVersion],
   );
+  const localMood = getTileReactions(currentUserId).mood?.kind ?? null;
 
   const isHandRaised = (userId: string | null | undefined) =>
     Boolean(userId) && raisedHands.some((entry) => entry.userId === userId);
@@ -417,11 +554,13 @@ export function useCallReactions({
     canSendCallReactions,
     raisedHands,
     localHandRaised,
+    localMood,
     sendReaction,
+    sendMood,
     toggleRaiseHand,
-    getFloatingReactions,
+    getTileReactions,
     isHandRaised,
     getRaiseHandOrder,
-    floatingReactionsVersion,
+    reactionsVersion,
   };
 }

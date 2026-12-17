@@ -16,7 +16,7 @@ async function openSpaceChat(page: Page, spaceSlug: string) {
 test.describe('Call in-call controls — react popover (WCUX-REACT-4)', () => {
   test.setTimeout(60_000);
 
-  test('dev harness opens popover with quick reactions and raise hand toggle', async ({
+  test('dev harness opens the menu with emoji, moods and the Attention toggle', async ({
     page,
   }) => {
     await gotoApp(page, E2E_HARNESS_PATH);
@@ -24,24 +24,27 @@ test.describe('Call in-call controls — react popover (WCUX-REACT-4)', () => {
 
     await expect(page.getByTestId('e2e-call-controls-harness')).toBeVisible();
 
-    const trigger = page.getByTestId('call-react-trigger');
+    const trigger = page.getByRole('button', { name: 'Open reactions menu' });
     await expect(trigger).toBeVisible();
     await trigger.click();
 
     const popover = page.getByTestId('call-react-popover-content');
     await expect(popover).toBeVisible();
-    await expect(popover.getByText('Quick reactions')).toBeVisible();
-
-    const raiseHand = page.getByTestId('call-raise-hand-button');
-    await expect(raiseHand).toBeVisible();
-    await expect(raiseHand).toHaveText(/Raise hand/i);
-
-    await raiseHand.click();
-    await expect(raiseHand).toHaveText(/Lower hand/i);
-
     await expect(
-      popover.getByRole('button', { name: /Send 👍 reaction/i }),
+      popover.getByRole('button', { name: 'Send 👍' }),
     ).toBeVisible();
+    for (const mood of ['Energized', 'Discouraged', 'Tension']) {
+      await expect(popover.getByRole('button', { name: mood })).toBeVisible();
+    }
+
+    const attention = page.getByTestId('call-raise-hand-button');
+    await expect(attention).toHaveText('Attention');
+
+    /** A choice closes the menu; it shows the other state when opened again. */
+    await attention.click();
+    await expect(popover).toBeHidden();
+    await trigger.click();
+    await expect(attention).toHaveText('Withdraw');
   });
 
   test.describe('live call chrome', () => {

@@ -1,0 +1,247 @@
+'use client';
+
+import type { CSSProperties } from 'react';
+import {
+  CALL_EMOJI_REACTION_MS,
+  CALL_MOOD_MS,
+  type CallMood,
+} from '@hypha-platform/core/client';
+import { cn } from '@hypha-platform/ui-utils';
+import { CallStateIcon } from './call-state-icons';
+import type { CallTileReactions } from './use-call-reactions';
+
+/**
+ * #2857: what a call tile shows of its person's reactions and statuses: the badge stack, the state
+ * ring and the sepia of Discouraged. Every animation is CSS; with reduced motion nothing moves and
+ * the badges, the ring colors and the sepia stay.
+ */
+
+/** A state that holds the tile: a running mood, or else Attention. */
+export type CallTileStateKind = CallMood | 'attention';
+
+export const CALL_TILE_STATE_COLORS: Readonly<
+  Record<CallTileStateKind, string>
+> = {
+  attention: '#fde047',
+  energized: '#4ade80',
+  discouraged: '#b8a48c',
+  tension: '#fb4d5f',
+};
+
+/** A mood shows over Attention for as long as it runs. */
+export function resolveCallTileStateKind(
+  reactions: CallTileReactions,
+  handRaised: boolean,
+): CallTileStateKind | null {
+  return reactions.mood?.kind ?? (handRaised ? 'attention' : null);
+}
+
+/**
+ * How strongly a mycelium edge glows for a state, without anybody talking. `tSeconds` is null
+ * where nothing may move (reduced motion).
+ */
+export function callTileStateLift(
+  kind: CallTileStateKind,
+  tSeconds: number | null,
+): number {
+  switch (kind) {
+    case 'energized':
+      return 0.42 + (tSeconds === null ? 0 : 0.06 * Math.sin(2.4 * tSeconds));
+    case 'tension':
+      return 0.6 + (tSeconds === null ? 0 : 0.06 * Math.sin(2.1 * tSeconds));
+    case 'discouraged':
+      return 0.08;
+    case 'attention':
+      return 0.3;
+  }
+}
+
+const CSS = `
+.hypha-call-state-badge { display:inline-flex; align-items:center; justify-content:center; gap:3px;
+  background:rgba(0,0,0,.7); border-radius:var(--call-tile-chip-radius,4px);
+  padding:4px; color:#fff; line-height:1; }
+.hypha-call-state-badge[data-compact] { padding:2px; }
+.hypha-call-state-badge[data-badge=attention] { color:#fde047; padding:3px 6px; }
+.hypha-call-state-badge[data-badge=attention][data-compact] { padding:2px 4px; }
+.hypha-call-state-badge[data-badge=attention] b { font-size:10px; font-weight:600; font-variant-numeric:tabular-nums; color:#fff; }
+.hypha-call-state-badge[data-badge=emoji] { width:24px; height:24px; padding:0; font-size:15px;
+  animation: hypha-call-badge-in 260ms cubic-bezier(.22,1,.36,1) both,
+             hypha-call-emoji-pulse 1.6s ease-in-out 260ms infinite,
+             hypha-call-badge-out 300ms ease-in ${
+               CALL_EMOJI_REACTION_MS - 300
+             }ms forwards; }
+.hypha-call-state-badge[data-badge=emoji][data-compact] { width:20px; height:20px; font-size:11px; }
+.hypha-call-state-badge[data-badge=mood] {
+  animation: hypha-call-badge-in 260ms cubic-bezier(.22,1,.36,1) both,
+             hypha-call-badge-out 300ms ease-in ${
+               CALL_MOOD_MS - 300
+             }ms forwards; }
+@keyframes hypha-call-badge-in  { from { opacity:0; transform:scale(.6) } to { opacity:1; transform:none } }
+@keyframes hypha-call-badge-out { to { opacity:0; transform:scale(.7) } }
+@keyframes hypha-call-emoji-pulse { 0%,100% { transform:scale(1) } 50% { transform:scale(1.12) } }
+
+.hypha-call-state-ring { position:absolute; inset:var(--ring-inset,0px); pointer-events:none; z-index:8;
+  border-radius:max(0px, calc(var(--call-tile-radius,0px) - var(--ring-inset,0px))); }
+.hypha-call-state-ring[data-speaking] { --ring-inset:3px; }
+.hypha-call-state-ring::before { content:''; position:absolute; inset:0; border-radius:inherit; padding:2px;
+  background:var(--ring-paint); background-size:100% 300%;
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.hypha-call-state-ring::after { content:''; position:absolute; inset:0; border-radius:inherit; }
+.hypha-call-state-ring[data-kind=attention] { --ring-paint:linear-gradient(#fde047,#fde047); }
+.hypha-call-state-ring[data-kind=attention]::after { box-shadow:inset 0 0 22px 0 color-mix(in srgb,#fde047 55%,transparent);
+  animation:hypha-call-ring-breathe 2.4s ease-in-out infinite; }
+.hypha-call-state-ring[data-kind=energized] { --ring-paint:linear-gradient(to top,#16a34a 0%,#4ade80 30%,#d9f99d 50%,#4ade80 70%,#16a34a 100%); }
+.hypha-call-state-ring[data-kind=energized]::before { animation:hypha-call-ring-up 2.2s linear infinite; }
+.hypha-call-state-ring[data-kind=energized]::after { box-shadow:inset 0 0 18px 0 color-mix(in srgb,#4ade80 40%,transparent);
+  animation:hypha-call-ring-breathe 2.2s ease-in-out infinite; }
+.hypha-call-state-ring[data-kind=discouraged] { --ring-paint:linear-gradient(to bottom,#6b5d4d 0%,#b8a48c 35%,#e0d3c0 50%,#b8a48c 65%,#6b5d4d 100%); }
+.hypha-call-state-ring[data-kind=discouraged]::before { animation:hypha-call-ring-down 6s linear infinite; }
+.hypha-call-state-ring[data-kind=tension] { --ring-paint:linear-gradient(#fb4d5f,#fb4d5f); }
+.hypha-call-state-ring[data-kind=tension]::before { animation:hypha-call-ring-flicker 900ms steps(1) infinite; }
+.hypha-call-state-ring[data-kind=tension]::after { box-shadow:inset 0 0 20px 0 color-mix(in srgb,#fb4d5f 55%,transparent);
+  animation:hypha-call-ring-throb 620ms ease-in-out infinite; }
+.hypha-call-state-ring[data-kind=emoji] { --ring-paint:linear-gradient(#fff,#fff); animation:hypha-call-ring-flash 900ms ease-out both; }
+@keyframes hypha-call-ring-breathe { 0%,100% { opacity:.35 } 50% { opacity:1 } }
+@keyframes hypha-call-ring-throb   { 0%,100% { opacity:.3 }  50% { opacity:1 } }
+@keyframes hypha-call-ring-up      { from { background-position:0 0% }   to { background-position:0 100% } }
+@keyframes hypha-call-ring-down    { from { background-position:0 100% } to { background-position:0 0% } }
+@keyframes hypha-call-ring-flicker { 0%{opacity:1} 12%{opacity:.55} 20%{opacity:1} 47%{opacity:.7} 55%{opacity:1} 78%{opacity:.5} 84%{opacity:1} }
+@keyframes hypha-call-ring-flash   { 0%{opacity:0} 20%{opacity:.9} 100%{opacity:0} }
+
+.hypha-call-state-sepia { position:absolute; inset:0; pointer-events:none; z-index:3; border-radius:inherit;
+  background:#8a5a2b; mix-blend-mode:color; opacity:0; transition:opacity 700ms ease; }
+.hypha-call-state-sepia[data-on] { opacity:.42; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hypha-call-state-badge[data-badge], .hypha-call-state-ring[data-kind],
+  .hypha-call-state-ring[data-kind]::before, .hypha-call-state-ring[data-kind]::after { animation:none; }
+  .hypha-call-state-sepia { transition:none; }
+}
+`;
+
+/** Once per stage, in the stage's own DOM, so it moves with it into the Document PiP window. */
+export function CallTileStateStyles() {
+  return <style data-call-tile-state-styles="">{CSS}</style>;
+}
+
+/** Top to bottom: Attention with its place in line, the mood, the emoji. */
+export function CallTileStateBadges({
+  reactions,
+  handRaised,
+  order,
+  compact,
+  className,
+  t,
+}: {
+  reactions: CallTileReactions;
+  handRaised: boolean;
+  order: number | null;
+  compact: boolean;
+  className?: string;
+  t: (key: string, values?: Record<string, string | number>) => string;
+}) {
+  const { mood, emoji } = reactions;
+  if (!handRaised && !mood && emoji.length === 0) return null;
+  const iconPx = compact ? 14 : 16;
+  const attentionLabel =
+    order != null
+      ? t('callRaiseHandBadgeOrder', { order })
+      : t('callRaiseHandBadge');
+  return (
+    <div
+      data-call-tile-state-badges=""
+      className={cn('flex shrink-0 flex-col items-end gap-[4px]', className)}
+    >
+      {handRaised ? (
+        <span
+          className="hypha-call-state-badge"
+          data-badge="attention"
+          data-compact={compact ? '' : undefined}
+          role="img"
+          aria-label={attentionLabel}
+          title={attentionLabel}
+        >
+          <CallStateIcon kind="attention" sizePx={iconPx} />
+          {order != null ? <b>{order}</b> : null}
+        </span>
+      ) : null}
+      {mood ? (
+        <span
+          /** A new mood is a new badge: its animations start over. */
+          key={`mood-${mood.id}`}
+          className="hypha-call-state-badge"
+          data-badge="mood"
+          data-mood={mood.kind}
+          data-compact={compact ? '' : undefined}
+          role="img"
+          aria-label={t(MOOD_LABEL_KEY[mood.kind])}
+          title={t(MOOD_LABEL_KEY[mood.kind])}
+        >
+          <CallStateIcon kind={mood.kind} sizePx={iconPx} />
+        </span>
+      ) : null}
+      {emoji.map((entry) => (
+        <span
+          key={`emoji-${entry.id}`}
+          className="hypha-call-state-badge"
+          data-badge="emoji"
+          data-compact={compact ? '' : undefined}
+          role="img"
+          aria-label={entry.emoji}
+        >
+          {entry.emoji}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export const MOOD_LABEL_KEY: Readonly<Record<CallMood, string>> = {
+  energized: 'callReactEnergized',
+  discouraged: 'callReactDiscouraged',
+  tension: 'callReactTension',
+};
+
+/**
+ * The tile's ring: its state, or a short white one right after an emoji. Beside the speaker ring
+ * it moves in, so both show.
+ */
+export function CallTileStateRing({
+  reactions,
+  handRaised,
+  speaking = false,
+  style,
+}: {
+  reactions: CallTileReactions;
+  handRaised: boolean;
+  speaking?: boolean;
+  style?: CSSProperties;
+}) {
+  const state = resolveCallTileStateKind(reactions, handRaised);
+  const kind = state ?? (reactions.flashId !== null ? 'emoji' : null);
+  if (!kind) return null;
+  return (
+    <div
+      /** Each emoji flashes anew. */
+      key={kind === 'emoji' ? `emoji-${reactions.flashId}` : kind}
+      aria-hidden
+      className="hypha-call-state-ring"
+      data-kind={kind}
+      data-speaking={speaking ? '' : undefined}
+      style={style}
+    />
+  );
+}
+
+/** Discouraged: over the picture or the camera-off scrim. Always mounted, so it can fade. */
+export function CallTileSepia({ reactions }: { reactions: CallTileReactions }) {
+  return (
+    <div
+      aria-hidden
+      className="hypha-call-state-sepia"
+      data-on={reactions.mood?.kind === 'discouraged' ? '' : undefined}
+    />
+  );
+}

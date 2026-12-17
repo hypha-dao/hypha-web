@@ -1,36 +1,25 @@
 'use client';
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Ellipsis,
   Heart,
+  Hourglass,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import type { CallMood } from '@hypha-platform/core/client';
 import { useIsMobile } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { HumanChatPanelEmojiMartSurface } from './human-chat-panel-emoji-mart-surface';
 import {
   CALL_BE_RIGHT_BACK_EMOJI,
-  CALL_FEEDBACK_REACTIONS,
-  CALL_SEND_WITH_EFFECT_EMOJIS,
-  CALL_STANDARD_REACTION_EMOJIS,
-  type CallFeedbackReactionId,
-  type CallFloatingReactionStyle,
+  CALL_REACTION_EMOJIS,
 } from './call-zoom-reaction-catalog';
-import {
-  callAccentToolbarHeartActive,
-  callAccentToolbarMenuRowActive,
-} from './call-accent-alert-styles';
+import { CallStateIcon } from './call-state-icons';
+import { MOOD_LABEL_KEY } from './call-tile-state';
+import { callAccentToolbarHeartActive } from './call-accent-alert-styles';
 import {
   callToolbarPopoverPositionClass,
   type CallToolbarPopoverSide,
@@ -54,10 +43,13 @@ const FLOATING_HEART_SIZE: Record<32 | 36 | 40 | 44, string> = {
 
 type HumanChatPanelCallReactPopoverProps = {
   disabled?: boolean;
-  /** Emoji reactions need the Matrix session anchor; raise hand does not. */
+  /** Emoji and moods need the own call membership to point at. */
   reactionsSendReady?: boolean;
   localHandRaised: boolean;
-  onSendReaction: (emoji: string, style?: CallFloatingReactionStyle) => void;
+  /** The own mood while it runs: the mood buttons wait it out. */
+  localMood?: CallMood | null;
+  onSendReaction: (emoji: string) => void;
+  onSendMood?: (mood: CallMood) => void;
   onToggleRaiseHand: () => void;
   /** `floating`: the call surface's bar (light glyphs on dark glass). */
   variant?: 'inBanner' | 'floating';
@@ -80,144 +72,28 @@ type HumanChatPanelCallReactPopoverProps = {
   hideTrigger?: boolean;
 };
 
-type EmojiPickerPanel = null | 'effects' | 'reactions';
+const MOODS: readonly CallMood[] = ['energized', 'discouraged', 'tension'];
 
-function ReactionEmojiButton({
-  emoji,
-  disabled,
-  label,
-  onPick,
-  isFull,
-  className,
-}: {
-  emoji: string;
-  disabled: boolean;
-  label: string;
-  onPick: () => void;
-  isFull: boolean;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      aria-label={label}
-      className={cn(
-        'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-base leading-none transition-colors disabled:opacity-50',
-        isFull
-          ? 'bg-zinc-800/90 hover:bg-zinc-700'
-          : 'border border-border/80 bg-muted/90 hover:bg-muted dark:border-zinc-600/50 dark:bg-zinc-800/90 dark:hover:bg-zinc-700',
-        className,
-      )}
-      onClick={onPick}
-    >
-      {emoji}
-    </button>
-  );
-}
+/** Explicit px throughout: the spacing tokens are remapped. */
+const menuButtonClass =
+  'border-0 text-[#f4f4f5] transition-colors hover:bg-[#3f3f46] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-not-allowed disabled:opacity-50';
+/** Last in `cn`: an active button keeps its look while it is disabled. */
+const menuButtonPressedClass =
+  'bg-[#3f3f46] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7)] disabled:opacity-100';
+const menuDividerClass = 'h-px shrink-0 bg-[rgba(63,63,70,0.6)]';
+const statusButtonClass = cn(
+  menuButtonClass,
+  'flex min-w-0 flex-1 items-center justify-center gap-[6px] whitespace-nowrap rounded-[8px] border border-solid border-[rgba(82,82,91,0.5)] px-[6px] py-[9px] text-[12px] leading-[16px] [@media(pointer:coarse)]:min-h-[44px]',
+);
 
-function MoreEmojiButton({
-  disabled,
-  label,
-  onClick,
-  isFull,
-}: {
-  disabled: boolean;
-  label: string;
-  onClick: () => void;
-  isFull: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      aria-label={label}
-      className={cn(
-        'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
-        isFull
-          ? 'bg-zinc-800/90 text-zinc-300 hover:bg-zinc-700'
-          : 'border border-border/80 bg-muted/90 text-muted-foreground hover:bg-muted dark:border-zinc-600/50 dark:bg-zinc-800/90 dark:text-zinc-200 dark:hover:bg-zinc-700',
-      )}
-      onClick={onClick}
-    >
-      <Ellipsis className="h-3.5 w-3.5" aria-hidden />
-    </button>
-  );
-}
-
-function FeedbackReactionButton({
-  id,
-  disabled,
-  label,
-  onPick,
-  isFull,
-}: {
-  id: CallFeedbackReactionId;
-  disabled: boolean;
-  label: string;
-  onPick: () => void;
-  isFull: boolean;
-}) {
-  const base =
-    'inline-flex h-7 min-w-0 flex-1 items-center justify-center rounded border text-sm transition-colors disabled:opacity-50';
-  /** Neutral chip — grey in light mode, dark zinc in dark mode (matches rewind / coffee). */
-  const unifiedStyle = isFull
-    ? 'border-zinc-600/50 bg-zinc-800/90 text-zinc-200 hover:bg-zinc-700/90'
-    : 'border-border/80 bg-muted/80 text-foreground hover:bg-muted dark:border-zinc-600/50 dark:bg-zinc-800/90 dark:text-zinc-200 dark:hover:bg-zinc-700/90';
-  const icons: Record<CallFeedbackReactionId, string> = {
-    yes: '✓',
-    no: '✕',
-    slower: '«',
-    faster: '»',
-    away: '☕',
-  };
-
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      aria-label={label}
-      className={cn(base, unifiedStyle)}
-      onClick={onPick}
-    >
-      <span aria-hidden>{icons[id]}</span>
-    </button>
-  );
-}
-
-function CallReactMenuSection({
-  title,
-  titleHint,
-  dividerClass,
-  sectionTitleClass,
-  children,
-}: {
-  title: string;
-  titleHint?: ReactNode;
-  dividerClass: string;
-  sectionTitleClass: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="min-h-0">
-      <div
-        className={cn('flex min-h-0 items-center gap-0.5', sectionTitleClass)}
-      >
-        <h3 className="min-w-0 flex-1 truncate">{title}</h3>
-        {titleHint}
-      </div>
-      <div className={cn('-mx-0 my-1 h-px', dividerClass)} />
-      <div className="min-h-0">{children}</div>
-    </section>
-  );
-}
-
-/** Zoom-style React menu — effects, reactions, feedback, raise hand, be right back. */
+/** The in-call reactions menu. From the bottom up: statuses, moods, emoji. */
 export function HumanChatPanelCallReactPopover({
   disabled = false,
   reactionsSendReady = true,
   localHandRaised,
+  localMood = null,
   onSendReaction,
+  onSendMood,
   onToggleRaiseHand,
   variant = 'inBanner',
   buttonPx = 36,
@@ -233,22 +109,21 @@ export function HumanChatPanelCallReactPopover({
   const t = useTranslations('HumanChatPanel');
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = openProp ?? uncontrolledOpen;
-  const [emojiPicker, setEmojiPicker] = useState<EmojiPickerPanel>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const isFull = variant === 'floating';
   const isPip = pip;
 
   /**
-   * PiP's panel has a small max-height, so raise-hand/be-right-back (the
-   * bottom row) start below the fold. They're the higher-value actions in a
+   * PiP's panel has a small max-height, so the statuses (the bottom row)
+   * start below the fold. They're the higher-value actions in a
    * floating window, so land there by default instead of the top section.
    */
   useEffect(() => {
-    if (!open || !isPip || emojiPicker) return;
+    if (!open || !isPip) return;
     const node = panelRef.current;
     if (!node) return;
     node.scrollTop = node.scrollHeight;
-  }, [emojiPicker, isPip, open]);
+  }, [isPip, open]);
 
   const setOpen = (next: boolean) => {
     onOpenChangeProp?.(next);
@@ -259,35 +134,10 @@ export function HumanChatPanelCallReactPopover({
   const isTouchToolbar = useIsMobile() ?? false;
   const strokeWidth = iconStrokeWidth ?? (isFull ? 2 : 1.75);
 
-  const handleSend = (
-    emoji: string,
-    style: CallFloatingReactionStyle = 'default',
-  ) => {
-    onSendReaction(emoji, style);
+  const handleSend = (emoji: string) => {
+    onSendReaction(emoji);
     setOpen(false);
-    setEmojiPicker(null);
   };
-
-  const popoverSurface = isFull
-    ? 'border-zinc-700 bg-zinc-950 text-zinc-100'
-    : 'border-border bg-popover text-popover-foreground';
-
-  /** Match capture/recording menu title spacing (`px-2 py-1.5 text-sm font-semibold`). */
-  const sectionTitle = cn(
-    'px-2 py-1.5 text-sm font-semibold',
-    isFull ? 'text-zinc-100' : 'text-foreground',
-  );
-
-  const sectionDivider = isFull ? 'bg-zinc-700/60' : 'bg-neutral-6';
-
-  const emojiRowClass = 'flex w-full min-h-0 flex-wrap items-center gap-1.5';
-
-  const actionRowBtn = cn(
-    'flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 py-1.5 text-xs font-medium leading-tight transition-colors disabled:opacity-50',
-    isFull
-      ? 'border-zinc-600/50 bg-zinc-800/90 text-zinc-100 hover:bg-zinc-700/90'
-      : 'border-border/80 bg-muted text-foreground hover:bg-neutral-3 dark:border-zinc-600/50 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:bg-zinc-700/90',
-  );
 
   const reactTriggerActive = open || localHandRaised;
   /** Points where the menu opens. */
@@ -324,42 +174,24 @@ export function HumanChatPanelCallReactPopover({
      * clipped with no way to scroll to the rest. Falls back to effectively
      * unset (9999px) wherever the dock doesn't set it (PiP, fullscreen).
      */
-    'z-[140] max-h-[min(70vh,calc(100dvh-8rem),var(--hypha-call-dock-popover-max-h,9999px))] overflow-y-auto overflow-x-hidden rounded-xl px-2 py-2 shadow-xl',
+    'z-[140] box-border max-h-[min(70vh,calc(100dvh-8rem),var(--hypha-call-dock-popover-max-h,9999px))] overflow-y-auto overflow-x-hidden rounded-[12px] border border-solid border-[#3f3f46] bg-[#09090b] p-[8px] text-[#f4f4f5] shadow-xl',
     isPip
       ? cn(
           /**
-           * `absolute` centered on the *trigger* doesn't clamp to the PiP
-           * window: these triggers sit toward one side of the toolbar, so
-           * centering on one can still push the menu past the opposite
-           * window edge. `fixed` anchors to the PiP window's own viewport
-           * instead (no transformed/filtered ancestor between here and the
-           * window redirects it — the dock root deliberately avoids
-           * `transform`, see its own comment), so centering is correct
-           * regardless of which button opened it. `bottom-14` is safe as a
-           * fixed offset (not the usual trigger-relative `bottom-full`)
-           * because the PiP footer height is now deterministic — fixed
-           * 32px buttons + fixed padding, no longer content-dependent.
+           * `fixed` anchors to the PiP window's own viewport: centering on the
+           * trigger would not clamp to the window, because the trigger sits
+           * toward one side of the toolbar.
            */
           callToolbarPopoverPositionClass({ side: popoverSide, pip: true }),
-          /**
-           * A concrete width, not shrink-to-fit (`w-max`): the feedback row
-           * and raise-hand/be-right-back row use `flex-1` children, whose
-           * used `flex-basis: 0%` contributes ~nothing to a max-content
-           * calculation — under `w-max` the panel collapsed far narrower
-           * than its content needed, squashing those rows. The full
-           * emoji-mart grid (below) is separately `w-full` up to 352px, so
-           * needs the same concrete-width treatment, just a larger cap.
-           */
-          emojiPicker
-            ? 'w-[min(calc(100dvw-1rem),22rem)]'
-            : 'w-[min(calc(100dvw-1rem),15.5rem)]',
         )
-      : cn(
-          /** Default (sidebar, bottom bar): `absolute bottom-full`, above the trigger. */
-          callToolbarPopoverPositionClass({ side: popoverSide, align: 'end' }),
-          'w-[min(100vw-2rem,15.5rem)] min-w-56',
-        ),
-    popoverSurface,
+      : /** Default (sidebar, bottom bar): `absolute bottom-full`, above the trigger. */
+        callToolbarPopoverPositionClass({ side: popoverSide, align: 'end' }),
+    /**
+     * A concrete width, not shrink-to-fit: the mood and status rows are
+     * `flex-1` children, which add nothing to a max-content width. Wider on
+     * touch, where the emoji cells are 44 px.
+     */
+    'w-[min(calc(100dvw-1rem),248px)] [@media(pointer:coarse)]:w-[min(calc(100dvw-1rem),264px)]',
   );
 
   return (
@@ -379,11 +211,7 @@ export function HumanChatPanelCallReactPopover({
           aria-label={t('callReactButtonAria')}
           aria-haspopup="menu"
           aria-expanded={open}
-          onClick={() => {
-            const next = !open;
-            setOpen(next);
-            if (!next) setEmojiPicker(null);
-          }}
+          onClick={() => setOpen(!open)}
         >
           <Heart
             className={cn(
@@ -423,140 +251,100 @@ export function HumanChatPanelCallReactPopover({
           data-call-interactive
           className={menuPanelClass}
         >
-          {emojiPicker ? (
-            <div className="space-y-1.5">
-              <button
-                type="button"
-                className={cn(
-                  'text-xs font-medium underline-offset-2 hover:underline',
-                  isFull ? 'text-zinc-400' : 'text-muted-foreground',
-                )}
-                onClick={() => setEmojiPicker(null)}
-              >
-                {t('callReactBackToMenu')}
-              </button>
-              <HumanChatPanelEmojiMartSurface
-                ariaLabel={t('callReactMoreEmoji')}
-                className="max-h-[min(320px,50vh)]"
-                onEmojiSelect={(emoji) => {
-                  handleSend(
-                    emoji,
-                    emojiPicker === 'effects' ? 'effect' : 'default',
-                  );
-                }}
-              />
-            </div>
-          ) : (
-            <div className="flex min-h-0 flex-col gap-1">
-              <CallReactMenuSection
-                title={t('callReactSendWithEffect')}
-                dividerClass={sectionDivider}
-                sectionTitleClass={sectionTitle}
-              >
-                <div className={emojiRowClass}>
-                  {CALL_SEND_WITH_EFFECT_EMOJIS.map((emoji) => (
-                    <ReactionEmojiButton
-                      key={`effect-${emoji}`}
-                      emoji={emoji}
-                      isFull={isFull}
-                      disabled={emojiActionsDisabled}
-                      label={t('callReactSendEmoji', { emoji })}
-                      onPick={() => handleSend(emoji, 'effect')}
-                    />
-                  ))}
-                  <MoreEmojiButton
-                    isFull={isFull}
-                    disabled={emojiActionsDisabled}
-                    label={t('callReactMore')}
-                    onClick={() => setEmojiPicker('effects')}
-                  />
-                </div>
-              </CallReactMenuSection>
-
-              <CallReactMenuSection
-                title={t('callReactReactionsSection')}
-                dividerClass={sectionDivider}
-                sectionTitleClass={sectionTitle}
-              >
-                <div className={emojiRowClass}>
-                  {CALL_STANDARD_REACTION_EMOJIS.map((emoji) => (
-                    <ReactionEmojiButton
-                      key={`reaction-${emoji}`}
-                      emoji={emoji}
-                      isFull={isFull}
-                      disabled={emojiActionsDisabled}
-                      label={t('callReactSendEmoji', { emoji })}
-                      onPick={() => handleSend(emoji, 'default')}
-                    />
-                  ))}
-                  <MoreEmojiButton
-                    isFull={isFull}
-                    disabled={emojiActionsDisabled}
-                    label={t('callReactMore')}
-                    onClick={() => setEmojiPicker('reactions')}
-                  />
-                </div>
-              </CallReactMenuSection>
-
-              <section className="min-h-0">
-                <h3 className="sr-only">{t('callReactFeedbackSection')}</h3>
-                <div className="flex w-full min-h-0 gap-1">
-                  {CALL_FEEDBACK_REACTIONS.map((item) => (
-                    <FeedbackReactionButton
-                      key={item.id}
-                      id={item.id}
-                      isFull={isFull}
-                      disabled={emojiActionsDisabled}
-                      label={t(`callReactFeedback_${item.id}`)}
-                      onPick={() => handleSend(item.emoji, 'default')}
-                    />
-                  ))}
-                </div>
-              </section>
-
-              <div
-                className={cn(
-                  'flex w-full min-h-0 gap-1 border-t pt-1',
-                  sectionDivider,
-                )}
-              >
+          <div className="flex min-h-0 flex-col gap-[8px]">
+            <div className="grid grid-cols-[repeat(5,32px)] justify-center gap-[6px] [@media(pointer:coarse)]:grid-cols-[repeat(5,44px)] [@media(pointer:coarse)]:gap-[4px]">
+              {CALL_REACTION_EMOJIS.map((emoji) => (
                 <button
+                  key={emoji}
                   type="button"
-                  disabled={disabled}
-                  data-testid="call-raise-hand-button"
+                  disabled={emojiActionsDisabled}
+                  aria-label={t('callReactSendEmoji', { emoji })}
                   className={cn(
-                    actionRowBtn,
-                    localHandRaised && callAccentToolbarMenuRowActive,
+                    menuButtonClass,
+                    'inline-flex h-[32px] w-[32px] items-center justify-center rounded-[6px] bg-[rgba(39,39,42,0.9)] p-0 text-[16px] leading-none [@media(pointer:coarse)]:h-[44px] [@media(pointer:coarse)]:w-[44px]',
+                  )}
+                  onClick={() => handleSend(emoji)}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+
+            <div className={menuDividerClass} />
+
+            <div className="flex gap-[6px]">
+              {MOODS.map((mood) => (
+                <button
+                  key={mood}
+                  type="button"
+                  data-testid={`call-mood-button-${mood}`}
+                  disabled={emojiActionsDisabled || localMood !== null}
+                  aria-pressed={localMood === mood}
+                  className={cn(
+                    menuButtonClass,
+                    'flex min-w-0 flex-1 basis-0 flex-col items-center gap-[5px] rounded-[8px] border border-solid border-[rgba(82,82,91,0.5)] px-[2px] pb-[7px] pt-[9px] text-[11px] font-medium leading-[13px]',
+                    localMood === mood && menuButtonPressedClass,
                   )}
                   onClick={() => {
-                    onToggleRaiseHand();
+                    onSendMood?.(mood);
                     setOpen(false);
                   }}
                 >
-                  <span className="text-sm leading-none" aria-hidden>
-                    ✋
-                  </span>
-                  <span>
-                    {localHandRaised ? t('callLowerHand') : t('callRaiseHand')}
+                  <CallStateIcon kind={mood} sizePx={24} />
+                  <span className="max-w-full break-words text-center [hyphens:auto]">
+                    {t(MOOD_LABEL_KEY[mood])}
                   </span>
                 </button>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  data-testid="call-be-right-back-button"
-                  className={actionRowBtn}
-                  onClick={() =>
-                    handleSend(CALL_BE_RIGHT_BACK_EMOJI, 'default')
-                  }
-                >
-                  <span className="text-sm leading-none" aria-hidden>
-                    {CALL_BE_RIGHT_BACK_EMOJI}
-                  </span>
-                  <span>{t('callReactBeRightBack')}</span>
-                </button>
-              </div>
+              ))}
             </div>
-          )}
+
+            <div className={menuDividerClass} />
+
+            <div className="flex gap-[6px]">
+              <button
+                type="button"
+                disabled={disabled}
+                data-testid="call-raise-hand-button"
+                aria-pressed={localHandRaised}
+                className={cn(
+                  statusButtonClass,
+                  localHandRaised && menuButtonPressedClass,
+                )}
+                onClick={() => {
+                  onToggleRaiseHand();
+                  setOpen(false);
+                }}
+              >
+                <CallStateIcon
+                  kind="attention"
+                  sizePx={18}
+                  className="shrink-0"
+                />
+                <span className="min-w-0 truncate">
+                  {localHandRaised ? t('callLowerHand') : t('callRaiseHand')}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={emojiActionsDisabled}
+                data-testid="call-be-right-back-button"
+                className={statusButtonClass}
+                title={t('callReactBeRightBack')}
+                onClick={() => handleSend(CALL_BE_RIGHT_BACK_EMOJI)}
+              >
+                <Hourglass
+                  width={18}
+                  height={18}
+                  className="shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
+                <span className="min-w-0 truncate">
+                  {t('callReactBeRightBack')}
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
       ) : null}
     </div>

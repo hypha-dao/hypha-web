@@ -13,6 +13,7 @@ import {
 import type {
   CallCameraDeviceNotice,
   CallMicrophoneDeviceNotice,
+  CallMood,
 } from '@hypha-platform/core/client';
 import { useTranslations } from 'next-intl';
 import { cn } from '@hypha-platform/ui-utils';
@@ -26,7 +27,6 @@ import {
 } from '@hypha-platform/core/client';
 import { HumanChatPanelInCallControls } from './human-chat-panel-in-call-controls';
 import { HumanChatPanelInCallStatusRow } from './human-chat-panel-in-call-status-row';
-import type { CallFloatingReactionStyle } from './call-zoom-reaction-catalog';
 import { HumanChatPanelCaptureConsentBanner } from './human-chat-panel-capture-consent-banner';
 import { useLocalCallConnectionLevel } from './call-connection-quality-context';
 import {
@@ -144,10 +144,10 @@ type HumanChatPanelCallBannerProps = {
   alertDensity?: 'default' | 'pip';
   canSendCallReactions?: boolean;
   localHandRaised?: boolean;
-  onSendReaction?: (
-    emoji: string,
-    style?: CallFloatingReactionStyle,
-  ) => void | Promise<void>;
+  /** The own mood while it runs. */
+  localMood?: CallMood | null;
+  onSendReaction?: (emoji: string) => void | Promise<void>;
+  onSendMood?: (mood: CallMood) => void | Promise<void>;
   onToggleRaiseHand?: () => void | Promise<void>;
   includeReactionsWhenLeaveOnly?: boolean;
 };
@@ -248,7 +248,9 @@ export function HumanChatPanelCallBanner({
   alertDensity = 'default',
   canSendCallReactions = false,
   localHandRaised = false,
+  localMood = null,
   onSendReaction,
+  onSendMood,
   onToggleRaiseHand,
   includeReactionsWhenLeaveOnly = false,
 }: HumanChatPanelCallBannerProps) {
@@ -707,7 +709,9 @@ export function HumanChatPanelCallBanner({
                 controlsMode={controlsMode}
                 canSendCallReactions={canSendCallReactions}
                 localHandRaised={localHandRaised}
+                localMood={localMood}
                 onSendReaction={onSendReaction}
+                onSendMood={onSendMood}
                 onToggleRaiseHand={onToggleRaiseHand}
                 includeReactionsWhenLeaveOnly={includeReactionsWhenLeaveOnly}
               />

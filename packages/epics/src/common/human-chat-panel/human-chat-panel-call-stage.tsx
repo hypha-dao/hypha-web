@@ -97,8 +97,14 @@ import {
   useRetainedCallAudioSinkEntries,
 } from './call-remote-audio-sinks';
 import { callAccentAlertOnDarkText } from './call-accent-alert-styles';
-import { CallFloatingReactionOverlay } from './call-floating-reaction-overlay';
-import { CallRaiseHandBadge } from './call-raise-hand-badge';
+import {
+  CallTileSepia,
+  CallTileStateBadges,
+  CallTileStateRing,
+  CallTileStateStyles,
+  resolveCallTileStateKind,
+  type CallTileStateKind,
+} from './call-tile-state';
 import { CallConnectionQualityBadge } from './call-connection-quality-badge';
 import {
   feedKeyForActive,
@@ -110,7 +116,10 @@ import {
 } from './call-livekit-feed-adapter';
 import { useCallFeeds } from './use-call-feeds';
 import type { CallFeedSnapshot } from './call-livekit-feed-adapter';
-import type { CallFloatingReaction } from './use-call-reactions';
+import {
+  NO_CALL_TILE_REACTIONS,
+  type CallTileReactions,
+} from './use-call-reactions';
 import {
   DEFAULT_CALL_LAYOUT_SPLIT,
   solveCallLayout,
@@ -168,16 +177,14 @@ type HumanChatPanelCallStageBaseProps = {
   inCallUserIds?: string[] | null;
   /** True when remote participant map has users but feeds never attached (show stall copy). */
   remoteMediaStall?: boolean;
-  getFloatingReactions?: (
-    userId: string | null | undefined,
-  ) => CallFloatingReaction[];
+  getTileReactions?: (userId: string | null | undefined) => CallTileReactions;
   isHandRaised?: (userId: string | null | undefined) => boolean;
   getRaiseHandOrder?: (userId: string | null | undefined) => number | null;
   /**
-   * Bumps when floating reaction overlays change. Only forces a stage re-render so tiles
-   * receive fresh reaction props; it must never be part of a tile `key` (remounts media).
+   * Bumps when moods or emoji change. Only forces a stage re-render so tiles receive fresh
+   * reaction props; it must never be part of a tile `key` (remounts media).
    */
-  floatingReactionsVersion?: number;
+  reactionsVersion?: number;
 };
 
 type HumanChatPanelCallStageProps = HumanChatPanelCallStageBaseProps & {
@@ -559,7 +566,7 @@ function HumanChatPanelCallStageMain({
   onFullViewPaneSplitChange,
   isDocumentPipOpen = false,
   panelMobileLayout: panelMobileLayoutProp,
-  getFloatingReactions,
+  getTileReactions,
   isHandRaised,
   getRaiseHandOrder,
   chromeObstacles = NO_OBSTACLES,
@@ -814,10 +821,25 @@ function HumanChatPanelCallStageMain({
   };
 
   const reactionPropsFor = (userId: string | undefined) => ({
-    floatingReactions: getFloatingReactions?.(userId) ?? [],
+    reactions: getTileReactions?.(userId) ?? NO_CALL_TILE_REACTIONS,
     handRaised: isHandRaised?.(userId) ?? false,
     raiseHandOrder: getRaiseHandOrder?.(userId) ?? null,
   });
+  /** A living mycelium edge stands in for the tile's rings (lattice drawn, tile big enough). */
+  const hasMyceliumEdge = (rect: CallLayoutRect | undefined) =>
+    myceliumLattice && rect != null && callMyceliumHasSoftEdge(rect);
+  /** States are per person, edges per slot: what each person's edge glows for. */
+  const edgeStates: Record<string, CallTileStateKind> = {};
+  if (myceliumLattice) {
+    for (const tile of tiles) {
+      if (tile.kind === 'share') continue;
+      const userId =
+        tile.kind === 'placeholder' ? tile.userId : tile.feed.userId;
+      const { reactions, handRaised } = reactionPropsFor(userId);
+      const state = resolveCallTileStateKind(reactions, handRaised);
+      if (state) edgeStates[tile.key] = state;
+    }
+  }
 
   const renderTile = (tile: StageTile, rect: CallLayoutRect | undefined) => {
     const offscreen = !rect || !rect.visible || size === null;
@@ -836,6 +858,7 @@ function HumanChatPanelCallStageMain({
           resolveMemberLabel={resolveMemberLabel}
           remoteMediaStall={remoteMediaStall}
           {...reactionPropsFor(tile.userId)}
+          showStateRing={!hasMyceliumEdge(rect)}
           panelMobileLayout={isPhonePanelLayout}
           smallTile={smallTile}
           t={t}
@@ -855,8 +878,7 @@ function HumanChatPanelCallStageMain({
         /** The person speaks, not their screen: a share tile never gets the speaker line. */
         isActiveSpeaker={
           !isShare &&
-          /** A living mycelium edge marks the speaker instead (lattice drawn, tile big enough). */
-          !(myceliumLattice && rect != null && callMyceliumHasSoftEdge(rect)) &&
+          !hasMyceliumEdge(rect) &&
           activeSpeakerKey != null &&
           activeSpeakerKey === feedKeyForActive(tile.feed)
         }
@@ -877,6 +899,7 @@ function HumanChatPanelCallStageMain({
         allowVideoSuspend={allowVideoSuspend}
         reconnecting={tile.kind === 'camera' && tile.reconnecting === true}
         {...(isShare ? {} : reactionPropsFor(tile.feed.userId))}
+        showStateRing={!hasMyceliumEdge(rect)}
         t={t}
       />
     );
@@ -969,6 +992,7 @@ function HumanChatPanelCallStageMain({
           </button>
         </div>
       )}
+      <CallTileStateStyles />
       <h2 id={labelId} className="sr-only">
         {isFull ? t('callFullView') : t('callStageLabel')}
       </h2>
@@ -994,6 +1018,7 @@ function HumanChatPanelCallStageMain({
         {result.resolved === 'mycelium' && size ? (
           <CallMyceliumLayer
             activeId={activeId}
+            states={edgeStates}
             room={liveKitRoom}
             tiles={tiles}
             animate={animate}
@@ -1250,9 +1275,10 @@ function CallParticipantPlaceholderTile({
   isPip,
   resolveMemberLabel,
   remoteMediaStall = false,
-  floatingReactions,
+  reactions,
   handRaised = false,
   raiseHandOrder = null,
+  showStateRing = true,
   panelMobileLayout = false,
   smallTile = false,
   t,
@@ -1266,9 +1292,11 @@ function CallParticipantPlaceholderTile({
   isPip: boolean;
   resolveMemberLabel: (userId: string | undefined) => string;
   remoteMediaStall?: boolean;
-  floatingReactions: CallFloatingReaction[];
+  reactions: CallTileReactions;
   handRaised?: boolean;
   raiseHandOrder?: number | null;
+  /** False on a tile with a living mycelium edge, which shows the state instead. */
+  showStateRing?: boolean;
   panelMobileLayout?: boolean;
   smallTile?: boolean;
   t: (key: string, values?: Record<string, string | number>) => string;
@@ -1317,7 +1345,10 @@ function CallParticipantPlaceholderTile({
       aria-label={`${label} — ${statusLine}`}
     >
       <CallTileThreadField seed={userId} />
-      <CallFloatingReactionOverlay reactions={floatingReactions} />
+      <CallTileSepia reactions={reactions} />
+      {showStateRing ? (
+        <CallTileStateRing reactions={reactions} handRaised={handRaised} />
+      ) : null}
       <div
         className="pointer-events-none absolute z-[9] flex items-start justify-end"
         style={{
@@ -1326,20 +1357,12 @@ function CallParticipantPlaceholderTile({
           insetInlineEnd: `calc(var(--call-tile-chrome-badge-end, 0px) + ${edge}px)`,
         }}
       >
-        <CallRaiseHandBadge
+        <CallTileStateBadges
+          reactions={reactions}
           handRaised={handRaised}
           order={raiseHandOrder}
-          positionClass="relative"
-          ariaLabel={
-            raiseHandOrder != null
-              ? t('callRaiseHandBadgeOrder', { order: raiseHandOrder })
-              : t('callRaiseHandBadge')
-          }
-          title={
-            raiseHandOrder != null
-              ? t('callRaiseHandBadgeOrder', { order: raiseHandOrder })
-              : t('callRaiseHandBadge')
-          }
+          compact={isPip || useMobilePlaceholderChrome}
+          t={t}
         />
       </div>
       <div
@@ -1579,9 +1602,10 @@ const CallFeedTile = ({
   isMicrophoneMuted,
   isLocalVideoMuted,
   isDocumentPipOpen = false,
-  floatingReactions = [],
+  reactions = NO_CALL_TILE_REACTIONS,
   handRaised = false,
   raiseHandOrder = null,
+  showStateRing = true,
   panelMobileLayout = false,
   offscreen = false,
   allowVideoSuspend = false,
@@ -1614,9 +1638,10 @@ const CallFeedTile = ({
   isMicrophoneMuted?: boolean;
   isLocalVideoMuted?: boolean;
   isDocumentPipOpen?: boolean;
-  floatingReactions?: CallFloatingReaction[];
+  reactions?: CallTileReactions;
   handRaised?: boolean;
   raiseHandOrder?: number | null;
+  showStateRing?: boolean;
   t: (key: string, values?: Record<string, string | number>) => string;
 }) => {
   const nameFallback = isShare
@@ -1641,9 +1666,10 @@ const CallFeedTile = ({
       isMicrophoneMuted={isMicrophoneMuted}
       isLocalVideoMuted={isLocalVideoMuted}
       isDocumentPipOpen={isDocumentPipOpen}
-      floatingReactions={floatingReactions}
+      reactions={reactions}
       handRaised={handRaised}
       raiseHandOrder={raiseHandOrder}
+      showStateRing={showStateRing}
       panelMobileLayout={panelMobileLayout}
       offscreen={offscreen}
       allowVideoSuspend={allowVideoSuspend}
@@ -1672,9 +1698,10 @@ const FeedContent = ({
   isMicrophoneMuted,
   isLocalVideoMuted,
   isDocumentPipOpen = false,
-  floatingReactions = [],
+  reactions = NO_CALL_TILE_REACTIONS,
   handRaised = false,
   raiseHandOrder = null,
+  showStateRing = true,
   panelMobileLayout = false,
   offscreen = false,
   allowVideoSuspend = false,
@@ -1700,9 +1727,10 @@ const FeedContent = ({
   isMicrophoneMuted?: boolean;
   isLocalVideoMuted?: boolean;
   isDocumentPipOpen?: boolean;
-  floatingReactions?: CallFloatingReaction[];
+  reactions?: CallTileReactions;
   handRaised?: boolean;
   raiseHandOrder?: number | null;
+  showStateRing?: boolean;
   offscreen?: boolean;
   allowVideoSuspend?: boolean;
   smallTile?: boolean;
@@ -2093,7 +2121,7 @@ const FeedContent = ({
           tileCornerClass,
         )}
       >
-        {/* One badge row: connection and share quality at the start, raised hand at the end. */}
+        {/* One badge row: connection and share quality at the start, the person's state at the end. */}
         <div
           data-call-tile-badges=""
           className="pointer-events-none absolute z-[9] flex items-start justify-between gap-1 transition-[top] duration-200 ease-out motion-reduce:transition-none"
@@ -2125,23 +2153,16 @@ const FeedContent = ({
               />
             ) : null}
           </div>
-          <CallRaiseHandBadge
+          <CallTileStateBadges
+            reactions={reactions}
             handRaised={handRaised}
             order={raiseHandOrder}
-            positionClass="relative shrink-0"
-            ariaLabel={
-              raiseHandOrder != null
-                ? t('callRaiseHandBadgeOrder', { order: raiseHandOrder })
-                : t('callRaiseHandBadge')
-            }
-            title={
-              raiseHandOrder != null
-                ? t('callRaiseHandBadgeOrder', { order: raiseHandOrder })
-                : t('callRaiseHandBadge')
-            }
+            compact={compactBadges}
+            className="ms-auto"
+            t={t}
           />
         </div>
-        <CallFloatingReactionOverlay reactions={floatingReactions} />
+        {isShare ? null : <CallTileSepia reactions={reactions} />}
         {mountVideoElement ? (
           <video
             ref={ref}
@@ -2243,6 +2264,13 @@ const FeedContent = ({
               <CallTileSpeakerThread compact={compactBadges} />
             </div>
           </div>
+        ) : null}
+        {!isShare && showStateRing ? (
+          <CallTileStateRing
+            reactions={reactions}
+            handRaised={handRaised}
+            speaking={isActiveSpeaker}
+          />
         ) : null}
         {/* The one label chip, bottom start: mic state, then the name. */}
         {!isPip ? (

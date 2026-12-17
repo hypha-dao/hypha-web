@@ -172,11 +172,15 @@ describe('call stage keeps media nodes and bindings', () => {
     const { update } = setup();
     const before = snapshot();
     update({
-      floatingReactionsVersion: 1,
-      getFloatingReactions: (userId) =>
+      reactionsVersion: 1,
+      getTileReactions: (userId) =>
         userId === ANA
-          ? [{ id: 'reaction-sentinel-1', emoji: 'x', key: 'k' } as never]
-          : [],
+          ? {
+              mood: { id: 1, kind: 'discouraged', startedAt: 0 },
+              emoji: [{ id: 2, emoji: 'x', at: 0 }],
+              flashId: 2,
+            }
+          : { mood: null, emoji: [], flashId: null },
       isHandRaised: (userId) => userId === ANA,
       getRaiseHandOrder: (userId) => (userId === ANA ? 1 : null),
     });
@@ -481,10 +485,11 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     setup({
       props: {
         inCallUserIds: [ME, ANA, BEN],
-        getFloatingReactions: (userId) =>
-          userId === BEN
-            ? [{ id: 'reaction-1', emoji: '🎉', userId: BEN }]
-            : [],
+        getTileReactions: (userId) => ({
+          mood: null,
+          emoji: userId === BEN ? [{ id: 1, emoji: '🎉', at: 0 }] : [],
+          flashId: null,
+        }),
       },
     });
     const placeholder = document.querySelector(

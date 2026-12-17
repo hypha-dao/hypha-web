@@ -387,14 +387,120 @@ describe('floating call bar', () => {
       screen.getByRole('menuitem', { name: /callRaiseHand/ }),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('menuitem', { name: 'callReactButton' }));
-    /** More closes; the picker opens with emoji, feedback and raise hand. */
+    /** More closes; the menu opens with emoji, moods and statuses. */
     const panel = screen.getByTestId('call-react-popover-content');
     expect(screen.getAllByRole('menu')).toEqual([panel]);
-    expect(panel.textContent).toContain('callReactFeedbackSection');
+    expect(screen.getByTestId('call-mood-button-energized')).toBeTruthy();
     expect(screen.getByTestId('call-raise-hand-button')).toBeTruthy();
     fireEvent.click(screen.getByTestId('call-be-right-back-button'));
     expect(onSendReaction).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('call-react-popover-content')).toBeNull();
+  });
+
+  describe('the reactions menu', () => {
+    const open = (
+      props: Partial<ComponentProps<typeof HumanChatPanelInCallControls>> = {},
+    ) => {
+      render(
+        <HumanChatPanelInCallControls
+          {...baseProps({ floating: floating(), ...props })}
+        />,
+      );
+      fireEvent.click(screen.getByTestId('call-react-trigger'));
+      return screen.getByTestId('call-react-popover-content');
+    };
+    const buttons = (panel: HTMLElement) =>
+      [...panel.querySelectorAll('button')].map((button) => button.textContent);
+
+    it('holds ten emoji, three moods and two statuses, in that order, and nothing else', () => {
+      expect(buttons(open())).toEqual([
+        '👍',
+        '👏',
+        '❤️',
+        '😂',
+        '😮',
+        '🎉',
+        '🙏',
+        '🤔',
+        '👋',
+        '🚀',
+        'callReactEnergized',
+        'callReactDiscouraged',
+        'callReactTension',
+        'callRaiseHand',
+        'callReactBeRightBack',
+      ]);
+    });
+
+    it('draws each mood and Attention with its own icon', () => {
+      const panel = open();
+      expect(
+        [...panel.querySelectorAll('[data-call-state-icon]')].map((icon) =>
+          icon.getAttribute('data-call-state-icon'),
+        ),
+      ).toEqual(['energized', 'discouraged', 'tension', 'attention']);
+    });
+
+    it('sends an emoji and closes', () => {
+      const onSendReaction = vi.fn();
+      const panel = open({ onSendReaction });
+      fireEvent.click(
+        [...panel.querySelectorAll('button')].find(
+          (button) => button.textContent === '🙏',
+        )!,
+      );
+      expect(onSendReaction).toHaveBeenCalledWith('🙏');
+      expect(screen.queryByTestId('call-react-popover-content')).toBeNull();
+    });
+
+    it('sends Be right back as an emoji', () => {
+      const onSendReaction = vi.fn();
+      open({ onSendReaction });
+      fireEvent.click(screen.getByTestId('call-be-right-back-button'));
+      expect(onSendReaction).toHaveBeenCalledWith('⏳');
+    });
+
+    it.each(['energized', 'discouraged', 'tension'])(
+      'sends the %s mood and closes',
+      (mood) => {
+        const onSendMood = vi.fn();
+        const onSendReaction = vi.fn();
+        open({ onSendMood, onSendReaction });
+        fireEvent.click(screen.getByTestId(`call-mood-button-${mood}`));
+        expect(onSendMood).toHaveBeenCalledWith(mood);
+        expect(onSendReaction).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('call-react-popover-content')).toBeNull();
+      },
+    );
+
+    it('while the own mood runs, the mood buttons wait and the running one is pressed; emoji do not wait', () => {
+      const panel = open({ localMood: 'discouraged' });
+      for (const mood of ['energized', 'discouraged', 'tension']) {
+        const button = screen.getByTestId(
+          `call-mood-button-${mood}`,
+        ) as HTMLButtonElement;
+        expect(button.disabled).toBe(true);
+        expect(button.getAttribute('aria-pressed')).toBe(
+          String(mood === 'discouraged'),
+        );
+      }
+      expect(panel.querySelector('button')!.disabled).toBe(false);
+    });
+
+    it('offers Attention, and Withdraw while the own Attention is up', () => {
+      open({ localHandRaised: true });
+      const button = screen.getByTestId('call-raise-hand-button');
+      expect(button.textContent).toBe('callLowerHand');
+      expect(button.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('before the own call membership is known, only Attention can be clicked', () => {
+      const panel = open({ canSendCallReactions: false });
+      const enabled = [...panel.querySelectorAll('button')].filter(
+        (button) => !button.disabled,
+      );
+      expect(enabled).toEqual([screen.getByTestId('call-raise-hand-button')]);
+    });
   });
 
   it('Reactions from More moves focus into the picker, and Escape returns it to More', () => {
