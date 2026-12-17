@@ -29,7 +29,7 @@ import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.
 import { useCanUpdateSignalTasks } from '../hooks/use-can-update-signal-tasks';
 import { getSignalPath } from '../../common/get-path-function';
 import { ActionGate } from '../../common/action-capabilities';
-import { namedSpaceScreen } from '../../common/space-section-nav';
+import { useSpaceMenuLabel } from '../../common/use-named-space-screen';
 import { signalSpaceMembership } from '../hooks/use-is-signal-space-non-member';
 import { useSignalProvisioningNotice } from '../hooks/use-signal-provisioning-notice';
 import { useSignalRoomActivity } from '../hooks/use-signal-room-activity';
@@ -175,6 +175,7 @@ export function CoherenceBlock({
   useMembers,
 }: CoherenceBlockProps) {
   const t = useTranslations('CoherenceTab');
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'coherence');
   const format = useFormatter();
   const { person } = useMe();
   const router = useRouter();
@@ -511,12 +512,7 @@ export function CoherenceBlock({
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="craft-page-title text-6 font-medium">
-          {namedSpaceScreen(
-            'coherence',
-            t('signals'),
-            space?.screenLayout,
-            lang,
-          )}
+          {screenTitle}
           {typeof signals?.length === 'number' && !loadFailed && !isLoading ? (
             <span className="ml-2 text-4 font-normal text-muted-foreground">
               | {format.number(ranked.length)}

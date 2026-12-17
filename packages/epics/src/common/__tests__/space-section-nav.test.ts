@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   SPACE_SECTION_NAV_GROUP,
   buildSpaceSectionNavItems,
+  namedSpaceScreen,
   partitionSpaceSectionNavForTabs,
+  spaceMenuLabel,
   type SpaceSectionNavKey,
 } from '../space-section-nav';
 
@@ -395,5 +397,60 @@ describe('partitionSpaceSectionNavForTabs', () => {
     expect(onOverview.primary.find((item) => item.active)?.key).toBe(
       'overview',
     );
+  });
+});
+
+describe('namedSpaceScreen', () => {
+  it('uses the saved name for this language', () => {
+    expect(
+      namedSpaceScreen(
+        'context',
+        'Kompas',
+        { labels: { context: { nl: 'Kompass' } } },
+        'nl',
+      ),
+    ).toBe('Kompass');
+  });
+
+  it('keeps the translated default when the space has no custom name', () => {
+    expect(namedSpaceScreen('context', 'Kompas', { labels: {} }, 'nl')).toBe(
+      'Kompas',
+    );
+    expect(namedSpaceScreen('context', 'Kompas', null, 'nl')).toBe('Kompas');
+  });
+});
+
+const menuText = {
+  overview: 'Overzicht',
+  agreements: 'Overeenkomsten',
+  quests: 'Quests',
+  members: 'Leden',
+  treasury: 'Schatkist',
+  wallet: 'Portemonnee',
+  messages: 'Chat',
+  calendar: 'Kalender',
+  signals: 'Signalen',
+  pipeline: 'Pipeline',
+  energy: 'Energie',
+  rewards: 'Beloningen',
+  memory: 'Geheugen',
+  context: 'Kompas',
+  ecosystem: 'Ecosysteem',
+};
+
+describe('spaceMenuLabel', () => {
+  it('uses the same saved name the left menu shows', () => {
+    expect(
+      spaceMenuLabel(
+        'context',
+        menuText,
+        { labels: { context: { nl: 'Kompass' } } },
+        'nl',
+      ),
+    ).toBe('Kompass');
+  });
+
+  it('uses the left menu default when the space has no custom name', () => {
+    expect(spaceMenuLabel('context', menuText, null, 'nl')).toBe('Kompas');
   });
 });

@@ -142,6 +142,7 @@ vi.mock('@hypha-platform/epics', async () => {
     focusNounTabLabel: layout.focusNounTabLabel,
     splitFocusMobileSections: layout.splitFocusMobileSections,
     namedSpaceScreen: nav.namedSpaceScreen,
+    spaceMenuLabel: nav.spaceMenuLabel,
     SPACE_DASHBOARD_BOARD_PARAM: nav.SPACE_DASHBOARD_BOARD_PARAM,
     SPACE_DASHBOARD_BOARD_VALUE: nav.SPACE_DASHBOARD_BOARD_VALUE,
     SPACE_SECTION_NAV_ICONS: new Proxy(

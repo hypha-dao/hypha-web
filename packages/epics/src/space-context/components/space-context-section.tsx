@@ -21,7 +21,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionGate } from '../../common/action-capabilities';
-import { namedSpaceScreen } from '../../common/space-section-nav';
+import { useSpaceMenuLabel } from '../../common/use-named-space-screen';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
 import { useCompassEditable } from '../hooks/use-compass-editable';
@@ -81,6 +81,7 @@ export function SpaceContextSection({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { space } = useSpaceBySlug(spaceSlug);
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'context');
   const { canMutate: isMember } = useCanMutateInSpace({ spaceSlug, space });
   // A signed-in member on a host with login is a member too; read-only offers
   // no edit control there unless the client enabled `compass`.
@@ -241,12 +242,7 @@ export function SpaceContextSection({
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <h1 className="craft-page-title text-6 font-medium">
-                {namedSpaceScreen(
-                  'context',
-                  t('title'),
-                  space?.screenLayout,
-                  locale,
-                )}
+                {screenTitle}
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-3 sm:justify-end">
@@ -289,7 +285,7 @@ export function SpaceContextSection({
           }}
           className="flex w-full flex-col gap-4"
         >
-          <ScrollableTabsList triggerVariant="switch" aria-label={t('title')}>
+          <ScrollableTabsList triggerVariant="switch" aria-label={screenTitle}>
             {FILTERS.map((item) => (
               <TabsTrigger key={item} value={item} variant="switch">
                 <span className="inline-flex items-center gap-1">

@@ -20,7 +20,8 @@ import { cn } from '@hypha-platform/ui-utils';
 import {
   SPACE_SECTION_NAV_ICONS,
   buildSpaceSectionNavItems,
-  namedSpaceScreen,
+  spaceMenuLabel,
+  type SpaceMenuLabelText,
   getActiveTabFromPath,
   partitionSpaceSectionNavForTabs,
   type SpaceSectionNavKey,
@@ -60,43 +61,24 @@ export function NavigationTabs({
 
   const labelFor = React.useCallback(
     (key: SpaceSectionNavKey): string => {
-      const fallback = (() => {
-        switch (key) {
-          case 'overview':
-            return t('overview');
-          case 'agreements':
-            return t('Agreements');
-          case 'quests':
-            return t('quests');
-          case 'members':
-            return t('Members');
-          case 'treasury':
-            return t('Treasury');
-          case 'wallet':
-            return tNavigation('myWallet');
-          case 'messages':
-            return tNavigation('chat');
-          case 'calendar':
-            return t('Calendar');
-          case 'coherence':
-            return t('Signals');
-          case 'pipeline':
-            return t('Pipeline');
-          case 'energy':
-            return t('Energy');
-          case 'rewards':
-            return tTreasury('rewardsSection.title');
-          case 'memory':
-            return tCoherence('spaceMemory');
-          case 'context':
-            return t('context');
-          case 'ecosystem-navigation':
-            return tNav('ecosystem');
-          default:
-            return key;
-        }
-      })();
-      return namedSpaceScreen(key, fallback, space?.screenLayout, lang);
+      const menuText: SpaceMenuLabelText = {
+        overview: t('overview'),
+        agreements: t('Agreements'),
+        quests: t('quests'),
+        members: t('Members'),
+        treasury: t('Treasury'),
+        wallet: tNavigation('myWallet'),
+        messages: tNavigation('chat'),
+        calendar: t('Calendar'),
+        signals: t('Signals'),
+        pipeline: t('Pipeline'),
+        energy: t('Energy'),
+        rewards: tTreasury('rewardsSection.title'),
+        memory: tCoherence('spaceMemory'),
+        context: t('context'),
+        ecosystem: tNav('ecosystem'),
+      };
+      return spaceMenuLabel(key, menuText, space?.screenLayout, lang);
     },
     [lang, space?.screenLayout, t, tNav, tNavigation, tTreasury, tCoherence],
   );

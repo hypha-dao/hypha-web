@@ -8,7 +8,7 @@ import { Empty } from '../../common';
 import { ExpandableToolbarSearch } from '../../common/expandable-toolbar-search';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { ActionGate } from '../../common/action-capabilities';
-import { namedSpaceScreen } from '../../common/space-section-nav';
+import { useSpaceMenuLabel } from '../../common/use-named-space-screen';
 import React from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -97,6 +97,7 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
   });
   const matrixChatRoomId = space?.chatRoomId?.trim() || null;
   const { lang, id } = useParams<{ lang: Locale; id: string }>();
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'memory');
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -383,17 +384,12 @@ export const SpaceMemorySection: FC<SpaceMemorySectionProps> = ({
   return (
     <section
       className="flex w-full min-w-0 flex-col gap-4 py-2"
-      aria-label={t('spaceMemory')}
+      aria-label={screenTitle}
     >
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-2">
         <div className="craft-page-header">
           <h1 className="craft-page-title text-6 font-medium">
-            {namedSpaceScreen(
-              'memory',
-              t('spaceMemory'),
-              space?.screenLayout,
-              lang,
-            )}
+            {screenTitle}
             {typeof totalCount === 'number' ? (
               <span className="ml-2 text-4 font-normal text-muted-foreground">
                 | {Intl.NumberFormat(lang).format(totalCount)}

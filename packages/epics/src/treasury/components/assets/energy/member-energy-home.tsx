@@ -14,7 +14,6 @@ import {
   type Timeframe,
 } from './dummy-data';
 import { telemetryPaint, telemetryRetryMessages } from './home-telemetry-view';
-import { namedSpaceScreen } from '../../../../common/space-section-nav';
 import { energySpaceNoun } from './energy-space-noun';
 import { EnergyTimeChart, type EnergyTimeSeries } from './energy-time-chart';
 import {
@@ -31,7 +30,7 @@ import {
   EnergyTelemetryRetry,
 } from './energy-loading-status';
 import { PRODUCTION_DEFAULT_TIMEFRAME } from './energy-constants';
-import { TimeframeToggle } from './timeframe-toggle';
+import { useSpaceMenuLabel } from '../../../../common/use-named-space-screen';
 
 export type HomeTelemetryActivity = {
   period: Timeframe;
@@ -145,6 +144,7 @@ export function MemberEnergyHome({
   const locale = useLocale();
   const isMobile = useIsMobile() ?? false;
   const t = useTranslations('Energy.home');
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'energy');
   const tSpaces = useTranslations('Spaces');
   const tProduction = useTranslations('Energy.productionConsumption');
   const { person } = useMe();
@@ -314,12 +314,7 @@ export function MemberEnergyHome({
               className={cn(TITLE, 'min-w-0')}
               style={{ fontFamily: 'var(--font-family-heading)' }}
             >
-              {namedSpaceScreen(
-                'energy',
-                t('title'),
-                space?.screenLayout,
-                locale,
-              )}
+              {screenTitle}
             </h1>
             <EnergyViewToggle
               value="home"
