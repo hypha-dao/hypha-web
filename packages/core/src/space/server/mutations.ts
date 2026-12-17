@@ -17,6 +17,7 @@ import {
   type SpaceScreenLayout,
 } from '../screen-layout';
 import {
+  translateMissingNoun,
   translateMissingOverviewLabels,
   translateMissingScreenLabels,
 } from './screen-label-translations';
@@ -65,6 +66,12 @@ export const createSpace = async (
     longitude: normalizedLocation.longitude,
   });
 
+  const screenLayout = await translateSpaceLayout(
+    incomingLayout != null
+      ? normalizeSpaceScreenLayout(incomingLayout)
+      : defaultNewSpaceScreenLayout(),
+  );
+
   const [newSpace] = await db
     .insert(spaces)
     .values({
@@ -73,10 +80,7 @@ export const createSpace = async (
       ...insertFields,
       ...normalizedLocation,
       ...locatedAtPatch,
-      screenLayout:
-        incomingLayout != null
-          ? normalizeSpaceScreenLayout(incomingLayout)
-          : defaultNewSpaceScreenLayout(),
+      screenLayout,
     })
     .returning();
 
@@ -153,38 +157,47 @@ function hasPatchValues(patch: object): boolean {
   return Object.values(patch).some((value) => value !== undefined);
 }
 
-async function prepareSpaceUpdate<T extends UpdateSpaceInput>(input: T) {
-  const normalized = withNormalizedScreenLayout(
-    withoutFixedSpaceIdentity(input),
-  );
-  const layout = normalized.screenLayout;
-  const hasScreenLabels = Boolean(
-    layout && Object.keys(layout.labels).length > 0,
-  );
-  const hasOverviewLabels = Boolean(
-    layout && Object.keys(layout.overview.labels).length > 0,
-  );
-  if (!layout || (!hasScreenLabels && !hasOverviewLabels)) {
-    return applyLocationFieldsIfPresent(normalized);
-  }
-  const [translated, overviewLabels] = await Promise.all([
+/** Fill blank locales on names a space typed. No key, or a failed request, keeps the saved text. */
+async function translateSpaceLayout(
+  layout: SpaceScreenLayout,
+): Promise<SpaceScreenLayout> {
+  const hasScreenLabels = Object.keys(layout.labels).length > 0;
+  const hasOverviewLabels = Object.keys(layout.overview.labels).length > 0;
+  const hasCustomNoun =
+    layout.noun.kind === 'other' && Object.keys(layout.noun.custom).length > 0;
+  if (!hasScreenLabels && !hasOverviewLabels && !hasCustomNoun) return layout;
+  const [labels, overviewLabels, noun] = await Promise.all([
     hasScreenLabels
       ? translateMissingScreenLabels(layout.labels)
       : Promise.resolve(layout.labels),
     hasOverviewLabels
       ? translateMissingOverviewLabels(layout.overview.labels)
       : Promise.resolve(layout.overview.labels),
+    hasCustomNoun
+      ? translateMissingNoun(layout.noun)
+      : Promise.resolve(layout.noun),
   ]);
+  return {
+    ...layout,
+    labels,
+    noun,
+    overview: {
+      ...layout.overview,
+      labels: overviewLabels,
+    },
+  };
+}
+
+async function prepareSpaceUpdate<T extends UpdateSpaceInput>(input: T) {
+  const normalized = withNormalizedScreenLayout(
+    withoutFixedSpaceIdentity(input),
+  );
+  if (!normalized.screenLayout) {
+    return applyLocationFieldsIfPresent(normalized);
+  }
   return applyLocationFieldsIfPresent({
     ...normalized,
-    screenLayout: {
-      ...layout,
-      labels: translated,
-      overview: {
-        ...layout.overview,
-        labels: overviewLabels,
-      },
-    },
+    screenLayout: await translateSpaceLayout(normalized.screenLayout),
   });
 }
 

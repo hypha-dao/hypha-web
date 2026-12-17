@@ -2732,7 +2732,7 @@
     "screenBannerTitle": "Toppbanner",
     "screenBannerDescription": "Vis bildet og linjen med navnet på rommet. Av starter hvert skjermbilde ved tittelen.",
     "nounQuestion": "Hvordan vil dere beskrive dette space?",
-    "nounDescription": "Tekster inne i space følger dette valget.",
+    "nounDescription": "Tekster inne i space følger dette valget. Et eget ord oversettes til de andre språkene.",
     "nounSpace": "Space",
     "nounCommunity": "Community",
     "nounOrganisation": "Organisasjon",

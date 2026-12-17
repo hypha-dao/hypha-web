@@ -44,6 +44,7 @@ export * from './get-root-space';
 export * from './get-path-function';
 export * from './outlined-list-tag';
 export * from './space-section-nav';
+export * from './use-named-space-screen';
 export * from './space-section-nav-icons';
 export * from './hypha-network-feedback-dialog';
 export * from './ecosystem-navigation-shell';

@@ -202,3 +202,50 @@ export function namedSpaceScreen(
   if (!isSpaceScreenLayoutKey(key)) return fallback;
   return resolveSpaceScreenLabel(layout?.labels, key, locale, fallback);
 }
+
+/** The same default strings the left menu uses for each screen. */
+export type SpaceMenuLabelText = {
+  overview: string;
+  agreements: string;
+  quests: string;
+  members: string;
+  treasury: string;
+  wallet: string;
+  messages: string;
+  calendar: string;
+  signals: string;
+  pipeline: string;
+  energy: string;
+  rewards: string;
+  memory: string;
+  context: string;
+  ecosystem: string;
+};
+
+const MENU_LABEL_FIELD: Record<SpaceSectionNavKey, keyof SpaceMenuLabelText> = {
+  overview: 'overview',
+  agreements: 'agreements',
+  quests: 'quests',
+  members: 'members',
+  treasury: 'treasury',
+  wallet: 'wallet',
+  messages: 'messages',
+  calendar: 'calendar',
+  coherence: 'signals',
+  pipeline: 'pipeline',
+  energy: 'energy',
+  rewards: 'rewards',
+  memory: 'memory',
+  context: 'context',
+  'ecosystem-navigation': 'ecosystem',
+};
+
+/** The left-menu name for a screen: saved label, or that menu's own default. */
+export function spaceMenuLabel(
+  key: SpaceSectionNavKey,
+  text: SpaceMenuLabelText,
+  layout: SpaceScreenLayoutInput | null | undefined,
+  locale: string,
+): string {
+  return namedSpaceScreen(key, text[MENU_LABEL_FIELD[key]], layout, locale);
+}

@@ -17,8 +17,8 @@ import {
   type PipelineSwimlane,
 } from '@hypha-platform/core/client';
 import { Button } from '@hypha-platform/ui';
-import { useTranslations } from 'next-intl';
-import { namedSpaceScreen } from '../../common/space-section-nav';
+import { isSpaceScreenLabelLocale } from '@hypha-platform/core/space/screen-layout';
+import { useLocale, useTranslations } from 'next-intl';
 import { Download, Plus } from 'lucide-react';
 import { DealCreateFab } from './deal-create-fab';
 import { FilterBar } from './filter-bar';
@@ -33,6 +33,7 @@ import { NewDealDialog } from './new-deal-dialog';
 import { PipelineEmpty } from './pipeline-empty';
 import { exportDealsToXlsx } from '../utils/export-deals';
 import type { UseMembers } from '../../spaces';
+import { useSpaceMenuLabel } from '../../common/use-named-space-screen';
 
 type IntegratedBoardProps = {
   spaceSlug: string;
@@ -50,7 +51,6 @@ type IntegratedBoardProps = {
 
 export function IntegratedBoard({
   spaceSlug,
-  lang,
   useMembers,
   activeDealId,
   onDealOpen,
@@ -58,6 +58,8 @@ export function IntegratedBoard({
   readOnly = false,
 }: IntegratedBoardProps) {
   const t = useTranslations('Pipeline');
+  const locale = useLocale();
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'pipeline');
   const { space } = useSpaceBySlug(spaceSlug);
   const [filters, setFilters] = React.useState<DealFilters>({});
   const [newOpen, setNewOpen] = React.useState(false);
@@ -80,6 +82,15 @@ export function IntegratedBoard({
   } = usePipelineConfig(spaceSlug);
   const { collapsedLanes, toggleLane } = useCollapsedPipelineLanes(spaceSlug);
   const defaultTrack = resolveDefaultTrackSlug(tracks);
+  const pipelineLabels = space?.screenLayout?.labels?.pipeline;
+  const savedMenuLabel =
+    pipelineLabels && isSpaceScreenLabelLocale(locale)
+      ? pipelineLabels[locale]?.trim()
+      : '';
+  // A renamed menu wins. Otherwise keep the title saved in pipeline settings.
+  const heading = savedMenuLabel
+    ? screenTitle
+    : pageTitle.trim() || screenTitle;
 
   const filtered = React.useMemo(
     () => filterDeals(deals, filters),
@@ -127,14 +138,7 @@ export function IntegratedBoard({
     <div className="relative flex min-w-0 flex-col gap-4 pb-16">
       <header className="craft-page-header">
         <div className="flex w-full flex-wrap items-center justify-between gap-3">
-          <h1 className="craft-page-title text-6 font-medium">
-            {namedSpaceScreen(
-              'pipeline',
-              pageTitle || t('title'),
-              space?.screenLayout,
-              lang,
-            )}
-          </h1>
+          <h1 className="craft-page-title text-6 font-medium">{heading}</h1>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"

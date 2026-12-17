@@ -24,8 +24,8 @@ import {
   Label,
 } from '@hypha-platform/ui';
 import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
+import { useSpaceMenuLabel } from '../../common/use-named-space-screen';
 import { useMemberEnergyCommunities } from '../../people/components/member-home-energy-panel';
-import { namedSpaceScreen } from '../../common/space-section-nav';
 import { SpaceAccessDenied } from '../../spaces/components/space-access-denied';
 import { UserSpaceState } from '../../spaces/hooks/use-user-space-state.web3.rpc';
 import { useDisplayCurrency } from '../../treasury/hooks/use-display-currency';
@@ -519,6 +519,7 @@ export function SpaceMemberWallet({
   readOnly = false,
 }: SpaceMemberWalletProps) {
   const t = useTranslations('SpaceWallet');
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'wallet');
   const tTypes = useTranslations('AgreementFlow');
   const locale = useLocale();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuthentication();
@@ -687,14 +688,7 @@ export function SpaceMemberWallet({
         <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
           {t('eyebrow')}
         </p>
-        <h1 className="craft-page-title text-6 font-medium">
-          {namedSpaceScreen(
-            'wallet',
-            energyEnabled ? t('energyTitle') : t('tokensTitle'),
-            space?.screenLayout,
-            locale,
-          )}
-        </h1>
+        <h1 className="craft-page-title text-6 font-medium">{screenTitle}</h1>
       </header>
       {assetsError || assetsIncomplete ? (
         <WalletNotice

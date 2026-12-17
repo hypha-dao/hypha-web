@@ -10,7 +10,8 @@ import {
   SPACE_DASHBOARD_BOARD_PARAM,
   SPACE_DASHBOARD_BOARD_VALUE,
   SPACE_SECTION_NAV_ICONS,
-  namedSpaceScreen,
+  spaceMenuLabel,
+  type SpaceMenuLabelText,
   type SpaceSectionNavKey,
 } from '@hypha-platform/epics';
 
@@ -60,6 +61,7 @@ export function useWhiteLabelMenuItems(
   const tNav = useTranslations('SelectNavigationAction');
   const tNavigation = useTranslations('Navigation');
   const tCoherence = useTranslations('CoherenceTab');
+  const tTreasury = useTranslations('TreasuryTab');
   const { available, settled } = useTabAvailability(spaceSlug, flags);
 
   const clientTabs = ctx?.tabs;
@@ -86,41 +88,24 @@ export function useWhiteLabelMenuItems(
     : '';
 
   const label = (key: SpaceSectionNavKey): string => {
-    const fallback = (() => {
-      switch (key) {
-        case 'overview':
-          return t('overview');
-        case 'context':
-          return t('context');
-        case 'agreements':
-          return t('Agreements');
-        case 'quests':
-          return t('quests');
-        case 'members':
-          return t('Members');
-        case 'wallet':
-          return tNavigation('myWallet');
-        case 'messages':
-          return tNavigation('chat');
-        case 'treasury':
-          return t('Treasury');
-        case 'calendar':
-          return t('Calendar');
-        case 'coherence':
-          return t('Signals');
-        case 'pipeline':
-          return t('Pipeline');
-        case 'energy':
-          return t('Energy');
-        case 'memory':
-          return tCoherence('spaceMemory');
-        case 'ecosystem-navigation':
-          return tNav('ecosystem');
-        default:
-          return key;
-      }
-    })();
-    return namedSpaceScreen(key, fallback, screenLayout, ctx.lang);
+    const menuText: SpaceMenuLabelText = {
+      overview: t('overview'),
+      agreements: t('Agreements'),
+      quests: t('quests'),
+      members: t('Members'),
+      treasury: t('Treasury'),
+      wallet: tNavigation('myWallet'),
+      messages: tNavigation('chat'),
+      calendar: t('Calendar'),
+      signals: t('Signals'),
+      pipeline: t('Pipeline'),
+      energy: t('Energy'),
+      rewards: tTreasury('rewardsSection.title'),
+      memory: tCoherence('spaceMemory'),
+      context: t('context'),
+      ecosystem: tNav('ecosystem'),
+    };
+    return spaceMenuLabel(key, menuText, screenLayout, ctx.lang);
   };
 
   // Rewards lives on the Overview dashboard and Banking under Treasury: their

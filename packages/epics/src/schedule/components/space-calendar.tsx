@@ -36,13 +36,12 @@ import {
   toCalendarEventsInRange,
   useScheduledItemMutations,
   useScheduledItems,
-  useSpaceBySlug,
   useSpaceHasScheduledItems,
   type ScheduledItem,
 } from '@hypha-platform/core/client';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { ActionGate, useActionStatus } from '../../common/action-capabilities';
-import { namedSpaceScreen } from '../../common/space-section-nav';
+import { useSpaceMenuLabel } from '../../common/use-named-space-screen';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -171,7 +170,7 @@ export function SpaceCalendar({
   embedded = false,
 }: SpaceCalendarProps) {
   const t = useTranslations('Calendar');
-  const { space } = useSpaceBySlug(spaceSlug);
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'calendar');
   const intlFormat = useFormatter();
   const router = useRouter();
   const pathname = usePathname();
@@ -549,12 +548,7 @@ export function SpaceCalendar({
       {embedded ? null : (
         <header className="flex w-full flex-nowrap items-center justify-between gap-3">
           <h1 className="craft-page-title min-w-0 text-6 font-medium">
-            {namedSpaceScreen(
-              'calendar',
-              t('title'),
-              space?.screenLayout,
-              lang,
-            )}
+            {screenTitle}
             {typeof itemCount === 'number' ? (
               <span className="ml-2 text-4 font-normal text-muted-foreground">
                 | {intlFormat.number(itemCount)}

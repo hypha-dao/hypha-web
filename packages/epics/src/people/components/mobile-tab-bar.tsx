@@ -52,7 +52,8 @@ import {
 } from '../../common/use-after-idle';
 import {
   buildSpaceSectionNavItems,
-  namedSpaceScreen,
+  spaceMenuLabel,
+  type SpaceMenuLabelText,
 } from '../../common/space-section-nav';
 import type { SpaceSectionNavKey } from '../../common/space-section-nav';
 import { SPACE_SECTION_NAV_ICONS } from '../../common/space-section-nav-icons';
@@ -206,45 +207,25 @@ export function MobileTabBar({
     icon: ReactNode;
   }> => {
     if (menuSlug) {
-      const labelFor = (key: SpaceSectionNavKey): string => {
-        const fallback = (() => {
-          switch (key) {
-            case 'overview':
-              return tCommon('overview');
-            case 'agreements':
-              return tCommon('Agreements');
-            case 'quests':
-              return tCommon('quests');
-            case 'members':
-              return tCommon('Members');
-            case 'treasury':
-              return tCommon('Treasury');
-            case 'wallet':
-              return t('myWallet');
-            case 'messages':
-              return t('chat');
-            case 'calendar':
-              return tCommon('Calendar');
-            case 'coherence':
-              return tCommon('Signals');
-            case 'pipeline':
-              return tCommon('Pipeline');
-            case 'energy':
-              return tCommon('Energy');
-            case 'rewards':
-              return tTreasury('rewardsSection.title');
-            case 'memory':
-              return tCoherence('spaceMemory');
-            case 'context':
-              return tCommon('context');
-            case 'ecosystem-navigation':
-              return tSelectNavigation('ecosystem');
-            default:
-              return key;
-          }
-        })();
-        return namedSpaceScreen(key, fallback, space?.screenLayout, lang);
+      const menuText: SpaceMenuLabelText = {
+        overview: tCommon('overview'),
+        agreements: tCommon('Agreements'),
+        quests: tCommon('quests'),
+        members: tCommon('Members'),
+        treasury: tCommon('Treasury'),
+        wallet: t('myWallet'),
+        messages: t('chat'),
+        calendar: tCommon('Calendar'),
+        signals: tCommon('Signals'),
+        pipeline: tCommon('Pipeline'),
+        energy: tCommon('Energy'),
+        rewards: tTreasury('rewardsSection.title'),
+        memory: tCoherence('spaceMemory'),
+        context: tCommon('context'),
+        ecosystem: tSelectNavigation('ecosystem'),
       };
+      const labelFor = (key: SpaceSectionNavKey): string =>
+        spaceMenuLabel(key, menuText, space?.screenLayout, lang);
       return buildSpaceSectionNavItems({
         lang,
         spaceSlug: menuSlug,
