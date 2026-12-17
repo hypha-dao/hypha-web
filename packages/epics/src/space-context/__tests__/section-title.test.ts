@@ -16,6 +16,15 @@ const t = ((key: string) =>
 >;
 
 describe('localizedSpaceContextSectionTitle', () => {
+  it('translates { sectionKey: mission, title: Mission } in nl to Missie', () => {
+    expect(
+      localizedSpaceContextSectionTitle(
+        { sectionKey: 'mission', title: 'Mission' },
+        t,
+      ),
+    ).toBe('Missie');
+  });
+
   it('translates default Compass section headings', () => {
     expect(
       localizedSpaceContextSectionTitle(

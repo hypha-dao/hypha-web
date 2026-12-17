@@ -172,10 +172,13 @@ export function spaceQuestDetailViewState(input: {
   isLoading: boolean;
   error: unknown;
   quest: unknown;
+  /** `null` when the route slug cannot be fetched (e.g. `draft:…`). */
+  questDetailSlug: string | null;
 }): 'loading' | 'error' | 'ready' {
   if (!input.fetchReady || input.isLoading) return 'loading';
   if (input.quest) return 'ready';
   if (input.error) return 'error';
+  if (input.questDetailSlug == null) return 'error';
   return 'loading';
 }
 
@@ -240,6 +243,7 @@ export function useSpaceQuestDetail(
       isLoading: loading,
       error,
       quest: data,
+      questDetailSlug: spaceQuestDetailSlug(questSlug),
     }),
     refresh,
   };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  spaceQuestDetailSlug,
   spaceQuestDetailSwrKey,
   spaceQuestDetailViewState,
 } from '../use-space-quests';
@@ -47,6 +48,7 @@ describe('spaceQuestDetailViewState', () => {
         isLoading: false,
         error: undefined,
         quest: undefined,
+        questDetailSlug: 'soil',
       }),
     ).toBe('loading');
   });
@@ -58,6 +60,7 @@ describe('spaceQuestDetailViewState', () => {
         isLoading: false,
         error: undefined,
         quest: undefined,
+        questDetailSlug: 'soil',
       }),
     ).toBe('loading');
   });
@@ -69,6 +72,7 @@ describe('spaceQuestDetailViewState', () => {
         isLoading: false,
         error: new Error('Failed to load quest'),
         quest: undefined,
+        questDetailSlug: 'soil',
       }),
     ).toBe('error');
   });
@@ -80,7 +84,21 @@ describe('spaceQuestDetailViewState', () => {
         isLoading: false,
         error: undefined,
         quest: { slug: 'soil' },
+        questDetailSlug: 'soil',
       }),
     ).toBe('ready');
+  });
+
+  it('shows the error banner when the slug cannot be fetched (draft chat)', () => {
+    expect(spaceQuestDetailSlug('draft:42')).toBeNull();
+    expect(
+      spaceQuestDetailViewState({
+        fetchReady: true,
+        isLoading: false,
+        error: undefined,
+        quest: undefined,
+        questDetailSlug: spaceQuestDetailSlug('draft:42'),
+      }),
+    ).toBe('error');
   });
 });
