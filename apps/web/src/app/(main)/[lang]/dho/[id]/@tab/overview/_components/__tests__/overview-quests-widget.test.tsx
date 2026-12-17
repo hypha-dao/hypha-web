@@ -39,7 +39,19 @@ vi.mock('@hypha-platform/core/client', () => ({
 }));
 
 vi.mock('@hypha-platform/epics', () => ({
-  PersonAvatar: () => null,
+  PersonAvatar: (props: {
+    shape?: string;
+    className?: string;
+    avatarSrc?: string;
+  }) => (
+    <img
+      data-testid="quest-lead-avatar"
+      data-shape={props.shape}
+      className={props.className}
+      src={props.avatarSrc}
+      alt=""
+    />
+  ),
   SPACE_SECTION_NAV_ICONS: {
     quests: (props: { className?: string }) => (
       <svg data-testid="quests-icon" className={props.className} />
@@ -120,5 +132,13 @@ describe('OverviewQuestsWidget', () => {
     expect(screen.getByText('On track')).toBeTruthy();
     expect(screen.queryByText('questsActive')).toBeNull();
     expect(screen.queryByText('Active')).toBeNull();
+  });
+
+  it('renders the lead portrait as a round avatar', () => {
+    render(<OverviewQuestsWidget spaceSlug="demo" home="/en/dho/demo" />);
+    const avatar = screen.getByTestId('quest-lead-avatar');
+    expect(avatar.getAttribute('data-shape')).toBe('circle');
+    expect(avatar.className).toMatch(/\brounded-full\b/);
+    expect(avatar.className).not.toMatch(/\brounded-none\b/);
   });
 });

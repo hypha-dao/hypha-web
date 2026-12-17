@@ -126,6 +126,10 @@ export const PersonAvatar = ({
           alt={`${userName}'s avatar`}
           pixelSize={pixelSize}
           priority={priority}
+          className={cn(
+            'aspect-square h-full w-full object-cover',
+            radiusClass,
+          )}
           fallback={<AvatarFallback>{getFallbackContent()}</AvatarFallback>}
         />
       </Avatar>

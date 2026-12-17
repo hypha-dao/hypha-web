@@ -97,12 +97,12 @@ function QuestOverviewCard({
         {leadName ? (
           <PersonAvatar
             size="sm"
-            shape="square"
+            shape="circle"
             showPresence={false}
             avatarSrc={quest.leadAvatarUrl ?? undefined}
             userName={leadName}
             personId={quest.leadPersonId ?? undefined}
-            className="!h-5 !w-5"
+            className="!h-5 !w-5 rounded-full"
           />
         ) : null}
         <p className="min-w-0 truncate text-[13px] text-foreground">

@@ -109,6 +109,9 @@ describe('Top signals empty-state copy', () => {
       'Active quests give the space a shared target, a lead, and a reward. Start one to rally members.',
     );
     expect(ops.questsLastUpdated).toBe('Last updated {when}');
+    expect(ops.topSignalsCreatedBy).toBe('Created by');
+    expect(ops).not.toHaveProperty('topSignalsCreated');
+    expect(ops).not.toHaveProperty('topSignalsUpdated');
     expect(ops).not.toHaveProperty('upcomingCallsRoom');
     expect(ops).not.toHaveProperty('upcomingCallsAddAll');
     expect(ops).not.toHaveProperty('upcomingCallsAddOne');
