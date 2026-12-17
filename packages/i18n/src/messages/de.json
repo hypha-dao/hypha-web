@@ -6153,6 +6153,15 @@
   "SpaceContext": {
     "title": "Kompass",
     "propose": "Zur Abstimmung einreichen",
+    "sections": {
+      "mission": "Mission",
+      "vision": "Vision",
+      "strategy": "Strategie",
+      "objectives": "Kurzfristige Ziele",
+      "keyRepositories": "Wichtige Repositories",
+      "tools": "Werkzeuge, die wir nutzen",
+      "howWeDecide": "Wie wir entscheiden, woran wir arbeiten"
+    },
     "filters": {
       "all": "Alle",
       "proposed": "In Abstimmung",
@@ -6375,7 +6384,8 @@
       "hintFill": "Wird live beim Chatten ausgefüllt · auf einen Abschnitt klicken, um ihn zu bearbeiten",
       "hintEdit": "Auf einen Abschnitt klicken, um ihn zu bearbeiten",
       "notSetChat": "Noch nicht festgelegt — im Chat antworten oder zum Bearbeiten klicken",
-      "notSetEdit": "Noch nicht festgelegt — zum Bearbeiten klicken"
+      "notSetEdit": "Noch nicht festgelegt — zum Bearbeiten klicken",
+      "stillLoading": "Dein Entwurf wird noch geladen. Versuche es erneut."
     },
     "updates": {
       "before": "Vorher",
@@ -6484,7 +6494,9 @@
     },
     "error": {
       "load": "Quests konnten nicht geladen werden.",
-      "retry": "Erneut versuchen"
+      "loadDetail": "Diese Quest konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "backToList": "Zurück zu den Quests"
     }
   },
   "AuthServer": {
@@ -6575,7 +6587,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lesen",
-          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests.",
+          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass.",
           "help": "Was sie liest, wird an den Anbieter der KI-App gesendet."
         },
         "agreementsVote": {
@@ -6601,6 +6613,12 @@
           "covers": "Neue Spaces vorbereiten, die du freigibst.",
           "help": "Nichts wird erstellt, bevor du jeden Space auf Hypha freigibst und mit deiner Wallet signierst. Nur ausgewählt, wenn du es ankreuzt.",
           "warning": "Hypha hat diese App nicht geprüft. Wenn du das erlaubst, kann sie dich bitten, Spaces in deinem Namen zu erstellen. Erlaube es nur, wenn du dieser App vertraust und dies selbst gestartet hast."
+        },
+        "compassWrite": {
+          "title": "Compass schreiben",
+          "covers": "Compass-Abschnitte hinzufügen, Entwürfe bearbeiten, Entfernen vorschlagen, vorgeschlagene Abschnitte zurückziehen (was sie dauerhaft löscht), in ihren Diskussionen kommentieren.",
+          "help": "Schreibt in deinem Namen, in den Spaces unten. Sie kann keinen Abschnitt zur Abstimmung einreichen: das machst du in Hypha mit deiner Wallet. Kommentare können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Compass-Abschnitte hinzufügen, Entwürfe bearbeiten, vorgeschlagene Abschnitte zurückziehen (was sie dauerhaft löscht) und in ihren Diskussionen kommentieren. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "offlineAccess": {
           "title": "Verbunden bleiben",

@@ -6156,6 +6156,15 @@
   "SpaceContext": {
     "title": "Kompas",
     "propose": "Indienen voor stemming",
+    "sections": {
+      "mission": "Missie",
+      "vision": "Visie",
+      "strategy": "Strategie",
+      "objectives": "Korte-termijndoelen",
+      "keyRepositories": "Belangrijke repositories",
+      "tools": "Hulpmiddelen die we gebruiken",
+      "howWeDecide": "Hoe we beslissen waar we aan werken"
+    },
     "filters": {
       "all": "Alle",
       "proposed": "In stemming",
@@ -6171,9 +6180,9 @@
       "notStarted": "Niet gestart"
     },
     "card": {
-      "emptyBody": "No draft yet.",
-      "proposalFallback": "Proposal",
-      "viewProposal": "View proposal",
+      "emptyBody": "Nog geen concept.",
+      "proposalFallback": "Voorstel",
+      "viewProposal": "Voorstel bekijken",
       "openDiscussion": "Discussie openen",
       "contributors": "{count, plural, one {# bijdrager} other {# bijdragers}}",
       "edited": "bewerkt {when}",
@@ -6186,13 +6195,13 @@
       "title": "Nog geen kompas",
       "description": "Bepaal wie deze space is — missie, visie, strategie en meer. Open een sectie om die met leden te bespreken, noem de agent wanneer je een concept wilt en bekrachtig haar met een voorstel wanneer ze klaar is.",
       "startMission": "Begin met Missie",
-      "filter": "No sections in this filter."
+      "filter": "Geen secties in dit filter."
     },
     "chat": {
       "title": "Sectiediscussie",
       "empty": "Start een gesprek om aan een concept voor {section} te werken.",
       "close": "Discussie sluiten",
-      "loadError": "Could not load this section chat.",
+      "loadError": "Deze sectiechat kon niet worden geladen.",
       "connecting": "Verbinden met de discussie…",
       "unavailable": "De discussie is nu niet beschikbaar. Probeer het later opnieuw.",
       "signInHint": "Log in om deze sectie met leden te bespreken.",
@@ -6204,7 +6213,7 @@
       "draftPlaceholder": "Plak of schrijf hier {section}…",
       "draftUpdated": "Een lid of de agent heeft een nieuwer concept opgeslagen.",
       "loadLatest": "Nieuwste laden",
-      "saveDraft": "Save draft",
+      "saveDraft": "Concept opslaan",
       "saving": "Opslaan…",
       "propose": "Indienen voor stemming",
       "skills": {
@@ -6221,12 +6230,12 @@
       "cancel": "Annuleren"
     },
     "proposeForm": {
-      "header": "Create a proposal",
+      "header": "Een voorstel maken",
       "title": "Kompas bekrachtigen: {sections}",
       "titleShort": "Kompassecties bekrachtigen",
-      "sections": "Sections to ratify",
+      "sections": "Te bekrachtigen secties",
       "alreadyVoting": "Al in stemming (Overeenkomst #{agreement})",
-      "noDraft": "No draft yet",
+      "noDraft": "Nog geen concept",
       "proposalType": "Type voorstel",
       "proposalTypeValue": "Kompassectie(s) bekrachtigen",
       "contentPrefilled": "vooraf ingevuld uit concepten",
@@ -6240,7 +6249,7 @@
     },
     "error": {
       "load": "Kompas kon niet worden geladen.",
-      "retry": "Try again",
+      "retry": "Opnieuw proberen",
       "save": "Dit concept kon niet worden opgeslagen.",
       "link": "Dit voorstel kon niet aan de Kompas-secties worden gekoppeld.",
       "change": "Deze sectie kon niet worden bijgewerkt. Probeer het opnieuw.",
@@ -6378,7 +6387,8 @@
       "hintFill": "Wordt live ingevuld terwijl je chat · klik op een sectie om te bewerken",
       "hintEdit": "Klik op een sectie om te bewerken",
       "notSetChat": "Nog niet ingesteld — antwoord in de chat of klik om te bewerken",
-      "notSetEdit": "Nog niet ingesteld — klik om te bewerken"
+      "notSetEdit": "Nog niet ingesteld — klik om te bewerken",
+      "stillLoading": "Je concept wordt nog geladen. Probeer het opnieuw."
     },
     "updates": {
       "before": "Voor",
@@ -6487,7 +6497,9 @@
     },
     "error": {
       "load": "Quests konden niet worden geladen.",
-      "retry": "Opnieuw proberen"
+      "loadDetail": "Deze quest kon niet worden geladen.",
+      "retry": "Opnieuw proberen",
+      "backToList": "Terug naar quests"
     }
   },
   "AuthServer": {
@@ -6578,7 +6590,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lezen",
-          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests.",
+          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass.",
           "help": "Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app."
         },
         "agreementsVote": {
@@ -6604,6 +6616,12 @@
           "covers": "Nieuwe Spaces voorbereiden die jij goedkeurt.",
           "help": "Er wordt niets aangemaakt totdat je elke Space op Hypha goedkeurt en met je wallet ondertekent. Niet geselecteerd tenzij je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan de app je vragen Spaces op jouw naam aan te maken. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
+        },
+        "compassWrite": {
+          "title": "Compass schrijven",
+          "covers": "Compass-secties toevoegen, concepten bewerken, verwijdering voorstellen, voorgestelde secties intrekken (wat ze permanent verwijdert), reageren in hun discussies.",
+          "help": "Schrijft namens jou, in de spaces hieronder. Hij kan geen sectie ter stemming indienen: dat doe je in Hypha met je wallet. Reacties kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
+          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou Compass-secties toevoegen, concepten bewerken, voorgestelde secties intrekken (wat ze permanent verwijdert) en reageren in hun discussies in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "offlineAccess": {
           "title": "Verbonden blijven",

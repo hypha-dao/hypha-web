@@ -143,6 +143,14 @@ export function makeDeps(
     questDraftUrl: (space, id) =>
       `https://app.example/en/dho/${space}/quests/new?draft=${id}`,
     personUrl: (slug) => `https://app.example/en/profile/${slug}`,
+    compassUrl: (space, key) =>
+      `https://app.example/en/dho/${space}/compass${
+        key ? `?section=${key}` : ''
+      }`,
+    compassProposeUrl: (space, keys) =>
+      `https://app.example/en/dho/${space}/compass/create${
+        keys && keys.length > 0 ? `?sections=${keys.join(',')}` : ''
+      }`,
     log: (entry) => logs.push(entry),
     ...over,
   };

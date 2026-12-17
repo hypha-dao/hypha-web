@@ -17,7 +17,10 @@ export async function GET(
   try {
     const auth = await authorizeQuestWrite(request, spaceSlug);
     if (!auth.ok) return auth.response;
-    const drafts = await listSpaceQuestDrafts({ spaceSlug }, { db });
+    const drafts = await listSpaceQuestDrafts(
+      { spaceSlug, viewerPersonId: auth.person.id },
+      { db },
+    );
     if (!drafts) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

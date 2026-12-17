@@ -29,7 +29,10 @@ export async function GET(
   try {
     const auth = await authorizeQuestWrite(request, spaceSlug);
     if (!auth.ok) return auth.response;
-    const draft = await getSpaceQuestDraft({ spaceSlug, draftId }, { db });
+    const draft = await getSpaceQuestDraft(
+      { spaceSlug, draftId, viewerPersonId: auth.person.id },
+      { db },
+    );
     if (!draft) {
       return NextResponse.json(
         { error: 'Quest draft not found.', code: 'not_found' },

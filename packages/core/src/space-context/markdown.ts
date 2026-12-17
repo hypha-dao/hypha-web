@@ -3,6 +3,7 @@ import {
   isSpaceContextSectionKey,
   SPACE_CONTEXT_SECTION_KEYS,
   SPACE_CONTEXT_SECTION_TITLE_MAX,
+  type BuiltinSpaceContextSectionKey,
   type SpaceContextPendingChange,
   type SpaceContextSectionKey,
 } from './constants';
@@ -93,6 +94,26 @@ export function headingForSectionKey(key: SpaceContextSectionKey): string {
     case 'how_we_decide':
       return 'How we decide what we work on';
   }
+}
+
+/**
+ * UI title for a Compass card. Built-in sections whose stored title is still
+ * the canonical English heading (or empty) are translated; custom titles and
+ * member-added sections keep the text members wrote.
+ */
+export function displaySpaceContextSectionTitle(
+  section: { sectionKey: SpaceContextSectionKey; title: string },
+  translateBuiltin: (key: BuiltinSpaceContextSectionKey) => string,
+): string {
+  const stored = section.title.trim();
+  if (!isBuiltinSpaceContextSectionKey(section.sectionKey)) {
+    return stored || headingForSectionKey(section.sectionKey);
+  }
+  const canonical = headingForSectionKey(section.sectionKey);
+  if (!stored || stored === canonical) {
+    return translateBuiltin(section.sectionKey);
+  }
+  return stored;
 }
 
 /** Drop a leading ATX heading that repeats the section card title. */

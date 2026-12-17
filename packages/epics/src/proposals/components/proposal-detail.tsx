@@ -87,6 +87,7 @@ import {
 import {
   ProposalQuestData,
   ProposalQuestOverviewLink,
+  useQuestProposalDiscussionRoom,
 } from '../../space-quests/components/proposal-quest-data';
 import { revalidateSpaceQuests } from '../../space-quests/hooks/use-space-quests';
 
@@ -565,6 +566,14 @@ export const ProposalDetail = ({
   const canAct = !readOnly || voteEnabled;
   const discussionEnabled = useDiscussionEnabled();
   const canDiscuss = !readOnly || discussionEnabled;
+  const discussion = useQuestProposalDiscussionRoom({
+    enabled: label === 'Quest',
+    spaceSlug,
+    documentId,
+    content,
+    documentChatRoomId: chatRoomId,
+    documentResolved: chatRoomResolved === true,
+  });
   const { documents: documentsArrays } = useSpaceDocumentsWithStatuses({
     spaceId: effectiveWeb3SpaceId,
     spaceSlug,
@@ -1449,8 +1458,8 @@ export const ProposalDetail = ({
         <ProposalDiscussionChat
           documentSlug={documentSlug}
           title={title}
-          initialChatRoomId={chatRoomId}
-          chatRoomResolved={chatRoomResolved}
+          initialChatRoomId={discussion.chatRoomId}
+          chatRoomResolved={discussion.chatRoomResolved}
           spaceSlug={spaceSlug}
         />
       ) : null}

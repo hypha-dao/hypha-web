@@ -48,6 +48,7 @@ import {
   parseQuestProposalFromDescription,
   slugifyQuestName,
   splitMarkdownLinesToBullets,
+  submittedPublicationTermsMatch,
   withoutPlaceholderLeadDuplicates,
 } from '../markdown';
 import { offRosterQuestPersonIds } from '../roster';
@@ -77,12 +78,20 @@ import type { z } from 'zod';
 import { getSpaceQuestBySlug } from './queries';
 import { insertDraftTasksForMilestones } from './task-mutations';
 import { originToColumns, type Origin } from '../../origin';
-import { getSpaceQuestDraft } from './drafts';
+import {
+  consumeSpaceQuestDraft,
+  getSpaceQuestDraft,
+  type QuestDraftRecord,
+} from './drafts';
 import {
   linkDocumentChatRoomIfNone,
   linkQuestRoomIfNone,
+  replaceDocumentChatRoom,
   replaceExpiredQuestRoomClaim,
+  replaceQuestChatRoom,
 } from './link-quest-room';
+import { isEmptyLeftoverDiscussionRoom } from './empty-leftover-discussion-room';
+import { isUniqueViolation } from '../../common/server/unique-violation';
 import {
   QUEST_ROOM_CLAIM_PREFIX,
   isExpiredQuestRoomClaim,
@@ -102,8 +111,362 @@ export type SpaceQuestWriteError =
   | 'invalid_input';
 
 export type SpaceQuestWriteResult =
-  | { ok: true; quest: QuestRecord }
+  | { ok: true; quest: QuestRecord; draftConsumed?: boolean }
   | { ok: false; error: SpaceQuestWriteError };
+
+export type CreateSpaceQuestResult =
+  | SpaceQuestWriteResult
+  | { ok: false; error: 'conflict'; draft: QuestDraftRecord }
+  | { ok: false; error: 'terms_mismatch' };
+
+const PROPOSAL_LINK_PATCH_KEYS = new Set([
+  'proposalDocumentId',
+  'draftId',
+  'expectedUpdatedAt',
+]);
+
+function isProposalDocumentLinkPatch(
+  patch: z.infer<typeof schemaPatchSpaceQuest>,
+): patch is z.infer<typeof schemaPatchSpaceQuest> & {
+  proposalDocumentId: number;
+} {
+  return (
+    patch.proposalDocumentId != null &&
+    Object.keys(patch).every((key) => PROPOSAL_LINK_PATCH_KEYS.has(key))
+  );
+}
+
+const QUEST_ROOM_HANDOFF_UNCONFIRMED = 'quest-room-handoff-unconfirmed';
+
+/** Partial unique index: one proposed quest per source draft per space. */
+const SOURCE_DRAFT_PROPOSED_UNIQUE =
+  'space_quests_source_draft_proposed_unique';
+
+function roomHandoffConfirmed(
+  result: { linked: boolean; roomId: string | null },
+  written: string,
+): boolean {
+  if (result.linked) return true;
+  return (
+    storedQuestChatRoomId(result.roomId) === storedQuestChatRoomId(written)
+  );
+}
+
+async function confirmQuestRoomHandoff(
+  {
+    questId,
+    spaceId,
+    roomId,
+  }: { questId: number; spaceId: number; roomId: string },
+  { db }: DbConfig,
+): Promise<void> {
+  const result = await linkQuestRoomIfNone(
+    { questId, spaceId, roomId },
+    { db },
+  );
+  if (!roomHandoffConfirmed(result, roomId)) {
+    throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+  }
+}
+
+async function confirmDocumentRoomHandoff(
+  { documentId, roomId }: { documentId: number; roomId: string },
+  { db }: DbConfig,
+): Promise<void> {
+  const result = await linkDocumentChatRoomIfNone(
+    { documentId, roomId },
+    { db },
+  );
+  if (!roomHandoffConfirmed(result, roomId)) {
+    throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+  }
+}
+
+async function replaceStoredRoomIfEmptyLeftover(
+  storedRoom: string,
+  replace: () => Promise<{ roomId: string | null }>,
+  draftRoom: string,
+): Promise<void> {
+  if (!(await isEmptyLeftoverDiscussionRoom(storedRoom))) {
+    throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+  }
+  const replaced = await replace();
+  if (storedQuestChatRoomId(replaced.roomId) !== draftRoom) {
+    throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+  }
+}
+
+/** Place the draft discussion on the quest and proposal, replacing empty leftovers only. */
+async function adoptDraftDiscussionRoom(
+  {
+    questId,
+    spaceId,
+    documentId,
+    draftRoom,
+    questRoom,
+    documentRoom,
+  }: {
+    questId: number;
+    spaceId: number;
+    documentId?: number | null;
+    draftRoom: string;
+    questRoom: string | null;
+    documentRoom: string | null;
+  },
+  { db }: DbConfig,
+): Promise<void> {
+  if (questRoom !== draftRoom) {
+    if (questRoom) {
+      await replaceStoredRoomIfEmptyLeftover(
+        questRoom,
+        () =>
+          replaceQuestChatRoom({ questId, spaceId, roomId: draftRoom }, { db }),
+        draftRoom,
+      );
+    } else {
+      await confirmQuestRoomHandoff(
+        { questId, spaceId, roomId: draftRoom },
+        { db },
+      );
+    }
+  }
+  if (documentId == null) return;
+  if (documentRoom === draftRoom) return;
+  if (documentRoom) {
+    await replaceStoredRoomIfEmptyLeftover(
+      documentRoom,
+      () => replaceDocumentChatRoom({ documentId, roomId: draftRoom }, { db }),
+      draftRoom,
+    );
+    return;
+  }
+  await confirmDocumentRoomHandoff({ documentId, roomId: draftRoom }, { db });
+}
+
+async function lockStoredChatRoomId(
+  {
+    table,
+    id,
+  }: {
+    table: typeof spaceQuests | typeof documents;
+    id: number;
+  },
+  { db }: DbConfig,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ chatRoomId: table.chatRoomId })
+    .from(table)
+    .where(eq(table.id, id))
+    .limit(1)
+    .for('update');
+  return storedQuestChatRoomId(row?.chatRoomId);
+}
+
+async function syncQuestAndDocumentRooms(
+  {
+    spaceId,
+    questId,
+    documentId,
+  }: {
+    spaceId: number;
+    questId: number;
+    documentId: number;
+  },
+  { db }: DbConfig,
+): Promise<boolean> {
+  try {
+    await db.transaction(async (tx) => {
+      const txDb = tx as DbConfig['db'];
+      const questRoom = await lockStoredChatRoomId(
+        { table: spaceQuests, id: questId },
+        { db: txDb },
+      );
+      const documentRoom = await lockStoredChatRoomId(
+        { table: documents, id: documentId },
+        { db: txDb },
+      );
+      if (questRoom && !documentRoom) {
+        await confirmDocumentRoomHandoff(
+          { documentId, roomId: questRoom },
+          { db: txDb },
+        );
+      } else if (documentRoom && !questRoom) {
+        await confirmQuestRoomHandoff(
+          { questId, spaceId, roomId: documentRoom },
+          { db: txDb },
+        );
+      }
+      const questAfter = await lockStoredChatRoomId(
+        { table: spaceQuests, id: questId },
+        { db: txDb },
+      );
+      const documentAfter = await lockStoredChatRoomId(
+        { table: documents, id: documentId },
+        { db: txDb },
+      );
+      if (questAfter || documentAfter) {
+        if (questAfter !== documentAfter) {
+          throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+        }
+      }
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function consumeSourceDraftIfUnchanged(
+  {
+    spaceId,
+    spaceSlug,
+    actorPersonId,
+    draftId,
+    sourceDraftId,
+    sourceDraftUpdatedAt,
+    questId,
+    documentId,
+  }: {
+    spaceId: number;
+    spaceSlug: string;
+    actorPersonId: number | null;
+    draftId?: number;
+    sourceDraftId?: number | null;
+    sourceDraftUpdatedAt?: string | null;
+    questId: number;
+    documentId?: number | null;
+  },
+  { db }: DbConfig,
+): Promise<boolean> {
+  if (
+    actorPersonId == null ||
+    draftId == null ||
+    sourceDraftId == null ||
+    draftId !== sourceDraftId ||
+    !sourceDraftUpdatedAt
+  ) {
+    return false;
+  }
+  try {
+    return await db.transaction(async (tx) => {
+      const txDb = tx as DbConfig['db'];
+      const questRoom = await lockStoredChatRoomId(
+        { table: spaceQuests, id: questId },
+        { db: txDb },
+      );
+      const documentRoom =
+        documentId != null
+          ? await lockStoredChatRoomId(
+              { table: documents, id: documentId },
+              { db: txDb },
+            )
+          : null;
+      const visible = await getSpaceQuestDraft(
+        { spaceSlug, draftId, viewerPersonId: actorPersonId },
+        { db: txDb, forUpdate: true },
+      );
+      if (!visible) return false;
+      const draftRoom = storedQuestChatRoomId(visible.chatRoomId);
+      if (draftRoom) {
+        // Empty overlay leftovers may be replaced even when a later autosave
+        // moved `updatedAt` and consume itself cannot run. A non-empty stored
+        // room is never replaced.
+        await adoptDraftDiscussionRoom(
+          {
+            questId,
+            spaceId,
+            documentId,
+            draftRoom,
+            questRoom,
+            documentRoom,
+          },
+          { db: txDb },
+        );
+      } else if (documentId != null) {
+        const synced = await syncQuestAndDocumentRooms(
+          { spaceId, questId, documentId },
+          { db: txDb },
+        );
+        if (!synced) return false;
+      }
+      if (visible.updatedAt !== sourceDraftUpdatedAt) return false;
+      if (draftRoom) {
+        const questAfter = await lockStoredChatRoomId(
+          { table: spaceQuests, id: questId },
+          { db: txDb },
+        );
+        const documentAfter =
+          documentId != null
+            ? await lockStoredChatRoomId(
+                { table: documents, id: documentId },
+                { db: txDb },
+              )
+            : questAfter;
+        if (questAfter !== draftRoom) {
+          throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+        }
+        if (documentId != null && documentAfter !== draftRoom) {
+          throw new Error(QUEST_ROOM_HANDOFF_UNCONFIRMED);
+        }
+      }
+      const consumed = await consumeSpaceQuestDraft(
+        {
+          spaceId,
+          draftId,
+          expectedUpdatedAt: sourceDraftUpdatedAt,
+        },
+        { db: txDb },
+      );
+      if (!consumed) throw new Error('quest-consume-aborted');
+      return true;
+    });
+  } catch {
+    return false;
+  }
+}
+
+async function syncProposalRoomsAndConsumeDraft(
+  {
+    current,
+    spaceSlug,
+    actorPersonId,
+    patch,
+    documentId,
+  }: {
+    current: QuestRecord;
+    spaceSlug: string;
+    actorPersonId: number | null;
+    patch: z.infer<typeof schemaPatchSpaceQuest>;
+    documentId: number | null;
+  },
+  { db }: DbConfig,
+): Promise<boolean> {
+  const draftConsumed = await consumeSourceDraftIfUnchanged(
+    {
+      spaceId: current.spaceId,
+      spaceSlug,
+      actorPersonId,
+      draftId: patch.draftId,
+      sourceDraftId: current.sourceDraftId ?? null,
+      sourceDraftUpdatedAt: current.sourceDraftUpdatedAt ?? null,
+      questId: current.id,
+      documentId,
+    },
+    { db },
+  );
+  if (documentId != null) {
+    const synced = await syncQuestAndDocumentRooms(
+      {
+        spaceId: current.spaceId,
+        questId: current.id,
+        documentId,
+      },
+      { db },
+    );
+    if (!synced && !draftConsumed) return false;
+  }
+  return draftConsumed;
+}
 
 async function resolveUniqueQuestSlug(
   spaceId: number,
@@ -370,7 +733,7 @@ export async function createSpaceQuest(
     } | null;
   },
   { db, origin }: QuestWriteConfig,
-): Promise<SpaceQuestWriteResult> {
+): Promise<CreateSpaceQuestResult> {
   // Checked before anything else: no origin, no write.
   const originColumns = originToColumns(origin);
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
@@ -398,14 +761,8 @@ export async function createSpaceQuest(
     return { ok: false, error: 'invalid_input' };
   }
 
-  let inheritedRoomId: string | null = null;
-  if (input.draftId) {
-    const draft = await getSpaceQuestDraft(
-      { spaceSlug, draftId: input.draftId },
-      { db },
-    );
-    if (!draft) return { ok: false, error: 'not_found' };
-    inheritedRoomId = storedQuestChatRoomId(draft.chatRoomId);
+  if (input.draftId && !input.expectedUpdatedAt) {
+    return { ok: false, error: 'invalid_input' };
   }
 
   const rosterError = await assertPersonIdsAreSpaceMembers({
@@ -425,12 +782,136 @@ export async function createSpaceQuest(
   });
   if (rosterError) return { ok: false, error: rosterError };
 
+  const membersForPublication = withoutPlaceholderLeadDuplicates(
+    input.members.length > 0
+      ? input.members
+      : [
+          {
+            personId: leadPersonId,
+            memberName: leadName,
+            memberAvatarUrl: actor?.avatarUrl ?? null,
+            roleLabel: 'Lead',
+            responsibilities: [],
+          },
+        ],
+  );
+  const submittedTerms = {
+    name: input.name.trim(),
+    goal: input.goal.trim(),
+    scopeIn,
+    scopeOut,
+    scopeInMarkdown,
+    scopeOutMarkdown,
+    successCriteria: input.successCriteria.trim(),
+    rewards: input.rewards.filter(
+      (reward) =>
+        reward.amount.trim().length > 0 && reward.token.trim().length > 0,
+    ),
+    targetDate: input.targetDate?.trim() || null,
+    leadPersonId,
+    leadName,
+    members: membersForPublication,
+    milestones: input.milestones,
+    deliverables: input.deliverables ?? [],
+  };
+
   let createdSlug: string | null = null;
   let createdId: number | null = null;
-  let createdChatRoomId: string | null = null;
+  let reusedExisting = false;
+  let inheritedRoomId: string | null = null;
   let writeError: SpaceQuestWriteError | null = null;
+  let writeConflictDraft: QuestDraftRecord | null = null;
+  let uniqueRace = false;
   await db
     .transaction(async (tx) => {
+      let sourceDraftId: number | null = null;
+      let sourceDraftUpdatedAt: Date | null = null;
+      if (input.draftId) {
+        const draft = await getSpaceQuestDraft(
+          {
+            spaceSlug,
+            draftId: input.draftId,
+            viewerPersonId: actor?.id ?? undefined,
+          },
+          { db: tx as DbConfig['db'], forUpdate: true },
+        );
+        if (!draft) {
+          writeError = 'not_found';
+          throw new Error('quest-create-aborted');
+        }
+        if (draft.updatedAt !== input.expectedUpdatedAt) {
+          writeConflictDraft = draft;
+          throw new Error('quest-create-aborted');
+        }
+        inheritedRoomId = storedQuestChatRoomId(draft.chatRoomId);
+        sourceDraftId = draft.id;
+        sourceDraftUpdatedAt = new Date(draft.updatedAt);
+        // Resume any unpublished quest from this draft, even if an autosave
+        // moved `updatedAt` after the first POST 201. Do not rewrite
+        // `sourceDraftUpdatedAt` — consume must still match the published
+        // revision.
+        const existingForDraft = await tx
+          .select({
+            id: spaceQuests.id,
+            slug: spaceQuests.slug,
+            chatRoomId: spaceQuests.chatRoomId,
+            sourceDraftUpdatedAt: spaceQuests.sourceDraftUpdatedAt,
+            creatorPersonId: spaceQuests.creatorPersonId,
+            leadPersonId: spaceQuests.leadPersonId,
+          })
+          .from(spaceQuests)
+          .where(
+            and(
+              eq(spaceQuests.spaceId, space.id),
+              eq(spaceQuests.sourceDraftId, draft.id),
+              eq(spaceQuests.status, 'proposed'),
+            ),
+          );
+        const existing =
+          existingForDraft.find(
+            (row) =>
+              row.sourceDraftUpdatedAt?.toISOString() === draft.updatedAt,
+          ) ?? existingForDraft[0];
+        if (existing) {
+          const memberRows = await tx
+            .select({
+              personId: spaceQuestMembers.personId,
+              roleLabel: spaceQuestMembers.roleLabel,
+            })
+            .from(spaceQuestMembers)
+            .where(eq(spaceQuestMembers.questId, existing.id));
+          if (
+            !actorMayResumeProposedQuest(actor, {
+              creatorPersonId: existing.creatorPersonId,
+              leadPersonId: existing.leadPersonId,
+              members: memberRows,
+            })
+          ) {
+            writeError = 'forbidden';
+            throw new Error('quest-create-aborted');
+          }
+          createdSlug = existing.slug;
+          createdId = existing.id;
+          reusedExisting = true;
+          if (
+            inheritedRoomId &&
+            storedQuestChatRoomId(existing.chatRoomId) !== inheritedRoomId
+          ) {
+            const txDb = tx as DbConfig['db'];
+            await adoptDraftDiscussionRoom(
+              {
+                questId: existing.id,
+                spaceId: space.id,
+                draftRoom: inheritedRoomId,
+                questRoom: storedQuestChatRoomId(existing.chatRoomId),
+                documentRoom: null,
+              },
+              { db: txDb },
+            );
+          }
+          return;
+        }
+      }
       const [created] = await tx
         .insert(spaceQuests)
         .values({
@@ -453,6 +934,8 @@ export async function createSpaceQuest(
           leadName,
           creatorPersonId: actor?.id ?? null,
           proposalDocumentId: null,
+          sourceDraftId,
+          sourceDraftUpdatedAt,
           chatRoomId: inheritedRoomId,
           healthState: NEW_QUEST_HEALTH_RECORD.healthState,
           healthMarker: NEW_QUEST_HEALTH_RECORD.healthMarker,
@@ -471,7 +954,6 @@ export async function createSpaceQuest(
       }
       createdSlug = created.slug;
       createdId = created.id;
-      createdChatRoomId = created.chatRoomId;
 
       const deliverables = input.deliverables ?? [];
       if (deliverables.length > 0) {
@@ -516,22 +998,8 @@ export async function createSpaceQuest(
         });
       }
 
-      const membersToInsert = withoutPlaceholderLeadDuplicates(
-        input.members.length > 0
-          ? input.members
-          : [
-              {
-                personId: leadPersonId,
-                memberName: leadName,
-                memberAvatarUrl: actor?.avatarUrl ?? null,
-                roleLabel: 'Lead',
-                responsibilities: [],
-              },
-            ],
-      );
-
       await tx.insert(spaceQuestMembers).values(
-        membersToInsert.map((m, idx) => ({
+        membersForPublication.map((m, idx) => ({
           questId: created.id,
           personId: m.personId ?? null,
           memberName: m.memberName.trim(),
@@ -562,34 +1030,136 @@ export async function createSpaceQuest(
       });
     })
     .catch((error: unknown) => {
-      if (!writeError) throw error;
+      if (writeError || writeConflictDraft) return;
+      if (isUniqueViolation(error, SOURCE_DRAFT_PROPOSED_UNIQUE)) {
+        uniqueRace = true;
+        return;
+      }
+      throw error;
     });
+  if (writeConflictDraft) {
+    return { ok: false, error: 'conflict', draft: writeConflictDraft };
+  }
   if (writeError) return { ok: false, error: writeError };
+  if (uniqueRace && input.draftId) {
+    const raced = await db
+      .select({
+        id: spaceQuests.id,
+        slug: spaceQuests.slug,
+        creatorPersonId: spaceQuests.creatorPersonId,
+        leadPersonId: spaceQuests.leadPersonId,
+      })
+      .from(spaceQuests)
+      .where(
+        and(
+          eq(spaceQuests.spaceId, space.id),
+          eq(spaceQuests.sourceDraftId, input.draftId),
+          eq(spaceQuests.status, 'proposed'),
+        ),
+      )
+      .limit(1);
+    if (raced[0]) {
+      createdSlug = raced[0].slug;
+      createdId = raced[0].id;
+      reusedExisting = true;
+    }
+  }
   if (!createdSlug || createdId == null) {
     return { ok: false, error: 'invalid_input' };
   }
 
-  // After the quest row and its related writes exist, copy a draft room that
-  // landed while we were inserting. Submission does not wait on Matrix.
-  if (input.draftId && !storedQuestChatRoomId(createdChatRoomId)) {
-    const latestDraft = await getSpaceQuestDraft(
-      { spaceSlug, draftId: input.draftId },
-      { db },
-    );
-    const draftRoom = storedQuestChatRoomId(latestDraft?.chatRoomId);
-    if (draftRoom) {
-      await linkQuestRoomIfNone(
-        { questId: createdId, spaceId: space.id, roomId: draftRoom },
-        { db },
-      );
-    }
-  }
-
-  const quest = await getSpaceQuestBySlug(
+  let quest = await getSpaceQuestBySlug(
     { spaceSlug, questSlug: createdSlug },
     { db },
   );
-  return quest ? { ok: true, quest } : { ok: false, error: 'not_found' };
+  if (!quest) return { ok: false, error: 'not_found' };
+  if (reusedExisting) {
+    if (!actorMayResumeProposedQuest(actor, quest)) {
+      return { ok: false, error: 'forbidden' };
+    }
+    if (
+      inheritedRoomId &&
+      storedQuestChatRoomId(quest.chatRoomId) !== inheritedRoomId
+    ) {
+      await adoptDraftDiscussionRoom(
+        {
+          questId: quest.id,
+          spaceId: space.id,
+          draftRoom: inheritedRoomId,
+          questRoom: storedQuestChatRoomId(quest.chatRoomId),
+          documentRoom: null,
+        },
+        { db },
+      );
+      quest = { ...quest, chatRoomId: inheritedRoomId };
+    }
+    if (!submittedPublicationTermsMatch(quest, submittedTerms)) {
+      return { ok: false, error: 'terms_mismatch' };
+    }
+    if (quest.proposalDocumentId != null && quest.proposalSlug) {
+      return { ok: true, quest };
+    }
+    const resumeProposal = await findUnlinkedQuestProposalDocument(
+      {
+        spaceId: space.id,
+        quest,
+        actorPersonId: actor?.id ?? null,
+      },
+      { db },
+    );
+    if (resumeProposal) {
+      return {
+        ok: true,
+        quest: {
+          ...quest,
+          proposalDocumentId: resumeProposal.id,
+          proposalSlug: resumeProposal.slug,
+        },
+      };
+    }
+  }
+  return { ok: true, quest };
+}
+
+async function findUnlinkedQuestProposalDocument(
+  {
+    spaceId,
+    quest,
+    actorPersonId,
+  }: {
+    spaceId: number;
+    quest: QuestRecord;
+    actorPersonId: number | null;
+  },
+  { db }: DbConfig,
+): Promise<{ id: number; slug: string } | null> {
+  if (actorPersonId == null) return null;
+  const rows = await db
+    .select({
+      id: documents.id,
+      slug: documents.slug,
+      description: documents.description,
+      label: documents.label,
+      spaceId: documents.spaceId,
+    })
+    .from(documents)
+    .where(eq(documents.spaceId, spaceId));
+  for (const row of rows) {
+    if (row.label !== QUEST_DOCUMENT_LABEL) continue;
+    const parsed = parseQuestProposalFromDescription(row.description);
+    if (!parsed || parsed.questSlug !== quest.slug) continue;
+    if (!embeddedQuestProposalMatchesQuest(parsed, quest)) continue;
+    const [linked] = await db
+      .select({ id: spaceQuests.id })
+      .from(spaceQuests)
+      .where(eq(spaceQuests.proposalDocumentId, row.id))
+      .limit(1);
+    if (linked && linked.id !== quest.id) continue;
+    const slug = row.slug?.trim();
+    if (!slug) continue;
+    return { id: row.id, slug };
+  }
+  return null;
 }
 
 function hasInvalidIds(
@@ -668,6 +1238,48 @@ async function assertPersonIdsAreSpaceMembers({
     : null;
 }
 
+function actorMayResumeProposedQuest(
+  actor: { id?: number | null } | null | undefined,
+  quest: {
+    creatorPersonId: number | null;
+    leadPersonId: number | null;
+    members?: Array<{
+      personId: number | null;
+      roleLabel?: string | null;
+      isLead?: boolean;
+    }>;
+  },
+): boolean {
+  return documentCreatorIsQuestCreatorOrLead(actor?.id ?? null, {
+    creatorPersonId: quest.creatorPersonId,
+    leadPersonId: quest.leadPersonId,
+    members: quest.members ?? [],
+  });
+}
+
+function documentCreatorIsQuestCreatorOrLead(
+  creatorId: number | null | undefined,
+  quest: {
+    creatorPersonId: number | null;
+    leadPersonId: number | null;
+    members: Array<{
+      personId: number | null;
+      roleLabel?: string | null;
+      isLead?: boolean;
+    }>;
+  },
+): boolean {
+  if (creatorId == null) return false;
+  if (quest.creatorPersonId === creatorId) return true;
+  if (quest.leadPersonId === creatorId) return true;
+  return quest.members.some(
+    (member) =>
+      member.personId === creatorId &&
+      (member.isLead === true ||
+        member.roleLabel?.trim().toLowerCase() === 'lead'),
+  );
+}
+
 export async function updateSpaceQuest(
   {
     spaceSlug,
@@ -692,10 +1304,7 @@ export async function updateSpaceQuest(
   if (!current) return { ok: false, error: 'not_found' };
 
   // Link proposalDocumentId right after CREATE QUEST submits the proposal
-  if (
-    patch.proposalDocumentId != null &&
-    Object.keys(patch).every((k) => k === 'proposalDocumentId')
-  ) {
+  if (isProposalDocumentLinkPatch(patch)) {
     const isCreator = actor.id != null && current.creatorPersonId === actor.id;
     if (!isCreator && !isViewerQuestLead(actor, current)) {
       return { ok: false, error: 'lead_only' };
@@ -704,9 +1313,34 @@ export async function updateSpaceQuest(
       return { ok: false, error: 'invalid_input' };
     }
     if (current.proposalDocumentId != null) {
-      return current.proposalDocumentId === patch.proposalDocumentId
-        ? { ok: true, quest: current }
-        : { ok: false, error: 'invalid_input' };
+      if (current.proposalDocumentId !== patch.proposalDocumentId) {
+        return { ok: false, error: 'invalid_input' };
+      }
+      const [linkedDoc] = await db
+        .select({
+          id: documents.id,
+          chatRoomId: documents.chatRoomId,
+        })
+        .from(documents)
+        .where(eq(documents.id, current.proposalDocumentId))
+        .limit(1);
+      const draftConsumed = await syncProposalRoomsAndConsumeDraft(
+        {
+          current,
+          spaceSlug,
+          actorPersonId: actor.id ?? null,
+          patch,
+          documentId: linkedDoc?.id ?? current.proposalDocumentId,
+        },
+        { db },
+      );
+      const refreshed = await getSpaceQuestBySlug(
+        { spaceSlug, questSlug },
+        { db },
+      );
+      return refreshed
+        ? { ok: true, quest: refreshed, draftConsumed }
+        : { ok: true, quest: current, draftConsumed };
     }
     const [doc] = await db
       .select()
@@ -718,12 +1352,20 @@ export async function updateSpaceQuest(
       .from(spaceQuests)
       .where(eq(spaceQuests.proposalDocumentId, patch.proposalDocumentId))
       .limit(1);
+    // First-link: the actor authored the document, or this is a resume of
+    // an unlinked quest whose document was created by the quest's creator
+    // or a lead. Matching Quest label / terms / unlinked still required.
+    const actorAuthored = actor.id != null && doc?.creatorId === actor.id;
+    const isResume =
+      current.sourceDraftId != null && current.proposalDocumentId == null;
+    const resumeByQuestLead =
+      isResume && documentCreatorIsQuestCreatorOrLead(doc?.creatorId, current);
     if (
       !doc ||
       doc.spaceId !== current.spaceId ||
       doc.label !== QUEST_DOCUMENT_LABEL ||
-      doc.creatorId !== actor.id ||
-      linked
+      linked ||
+      (!actorAuthored && !resumeByQuestLead)
     ) {
       return { ok: false, error: 'invalid_input' };
     }
@@ -746,41 +1388,53 @@ export async function updateSpaceQuest(
     ) {
       return { ok: false, error: 'invalid_input' };
     }
-    await db
-      .update(spaceQuests)
-      .set({
-        proposalDocumentId: patch.proposalDocumentId,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(spaceQuests.id, current.id),
-          isNull(spaceQuests.proposalDocumentId),
-        ),
-      );
-    const questRoom = storedQuestChatRoomId(current.chatRoomId);
-    const documentRoom = storedQuestChatRoomId(doc.chatRoomId);
-    if (questRoom && !documentRoom) {
-      await linkDocumentChatRoomIfNone(
-        { documentId: doc.id, roomId: questRoom },
+    // DatabaseInstance is a driver union; Drizzle drops `.returning(fields)`.
+    const [linkedRow] = await (
+      db
+        .update(spaceQuests)
+        .set({
+          proposalDocumentId: patch.proposalDocumentId,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(spaceQuests.id, current.id),
+            isNull(spaceQuests.proposalDocumentId),
+          ),
+        ) as unknown as {
+        returning(fields: {
+          id: typeof spaceQuests.id;
+        }): Promise<Array<{ id: number }>>;
+      }
+    ).returning({ id: spaceQuests.id });
+    let linkedQuest = current;
+    if (!linkedRow) {
+      const reloaded = await getSpaceQuestBySlug(
+        { spaceSlug, questSlug },
         { db },
       );
-    } else if (documentRoom && !questRoom) {
-      await linkQuestRoomIfNone(
-        {
-          questId: current.id,
-          spaceId: current.spaceId,
-          roomId: documentRoom,
-        },
-        { db },
-      );
+      if (!reloaded) return { ok: false, error: 'not_found' };
+      if (reloaded.proposalDocumentId !== patch.proposalDocumentId) {
+        return { ok: false, error: 'invalid_input' };
+      }
+      linkedQuest = reloaded;
     }
+    const draftConsumed = await syncProposalRoomsAndConsumeDraft(
+      {
+        current: linkedQuest,
+        spaceSlug,
+        actorPersonId: actor.id ?? null,
+        patch,
+        documentId: doc.id,
+      },
+      { db },
+    );
     const refreshed = await getSpaceQuestBySlug(
       { spaceSlug, questSlug },
       { db },
     );
     return refreshed
-      ? { ok: true, quest: refreshed }
+      ? { ok: true, quest: refreshed, draftConsumed }
       : { ok: false, error: 'not_found' };
   }
 

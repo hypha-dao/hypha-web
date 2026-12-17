@@ -65,6 +65,12 @@ vi.mock('@hypha-platform/authentication', () => ({
     user: null,
     isLoading: false,
   }),
+  useAccessTokenReady: () => ({
+    getAccessToken: async () => 'token',
+    isAuthenticated: false,
+    isAuthLoading: false,
+    accessTokenReady: true,
+  }),
 }));
 
 vi.mock('@hypha-platform/core/client', async () => {
@@ -115,6 +121,7 @@ vi.mock('../../hooks/use-space-quests', () => ({
   createSpaceQuestRequest: harness.createSpaceQuestRequest,
   deleteSpaceQuestRequest: harness.deleteSpaceQuestRequest,
   patchSpaceQuestRequest: harness.patchSpaceQuestRequest,
+  revalidateDocumentBySlug: vi.fn(),
   getQuestDraftRequest: harness.getQuestDraftRequest,
   saveQuestDraftRequest: harness.saveQuestDraftRequest,
   deleteQuestDraftRequest: harness.deleteQuestDraftRequest,

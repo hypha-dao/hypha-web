@@ -51,6 +51,12 @@ const ceilingSql = readFileSync(
   path.join(MIGRATIONS, `${TAG_CEILING}.sql`),
   'utf8',
 );
+// 0129 widened it again with `compass:write`.
+const TAG_COMPASS_CEILING = '0129_compass_write_scope_ceiling';
+const compassCeilingSql = readFileSync(
+  path.join(MIGRATIONS, `${TAG_COMPASS_CEILING}.sql`),
+  'utf8',
+);
 
 /** The values of `CHECK ("<column>" IN (...))` in the named constraint. */
 function checkList(
@@ -179,12 +185,47 @@ describe('migration 0115 matches the Drizzle schema', () => {
     expect(
       ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
     ).toEqual(
-      CHANNEL_GRANT_CEILING_SCOPES.filter((scope) => scope !== 'spaces:create'),
+      CHANNEL_GRANT_CEILING_SCOPES.filter(
+        (scope) => scope !== 'spaces:create' && scope !== 'compass:write',
+      ),
     );
   });
 
-  it('0125 lists the current ceiling scopes, in order', () => {
+  it('is in the migration journal', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string }[] };
+    const entry = journal.entries.find((item) => item.tag === TAG_GRANTS);
+    expect(entry?.idx).toBe(115);
+  });
+});
+
+describe('migration 0125 matches the Drizzle schema', () => {
+  it('0125 lists the ceiling scopes of its time, before compass:write', () => {
     const ceiling = ceilingSql.match(/"scope_ceiling" <@ ARRAY\[([^\]]+)\]/);
+    expect(ceiling).not.toBeNull();
+    expect(
+      ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
+    ).toEqual(
+      CHANNEL_GRANT_CEILING_SCOPES.filter((scope) => scope !== 'compass:write'),
+    );
+  });
+
+  it('is in the migration journal', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string }[] };
+    expect(journal.entries.find((item) => item.tag === TAG_CEILING)?.idx).toBe(
+      125,
+    );
+  });
+});
+
+describe('migration 0129 matches the Drizzle schema', () => {
+  it('lists the same grant ceiling scopes', () => {
+    const ceiling = compassCeilingSql.match(
+      /"scope_ceiling" <@ ARRAY\[([^\]]+)\]/,
+    );
     expect(ceiling).not.toBeNull();
     expect(
       ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
@@ -195,8 +236,9 @@ describe('migration 0115 matches the Drizzle schema', () => {
     const journal = JSON.parse(
       readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
     ) as { entries: { idx: number; tag: string }[] };
-    const entry = journal.entries.find((item) => item.tag === TAG_GRANTS);
-    expect(entry?.idx).toBe(115);
+    expect(
+      journal.entries.find((item) => item.tag === TAG_COMPASS_CEILING)?.idx,
+    ).toBe(129);
   });
 });
 

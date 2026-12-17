@@ -75,6 +75,12 @@ vi.mock('@hypha-platform/authentication', () => ({
     user: null,
     isLoading: false,
   }),
+  useAccessTokenReady: () => ({
+    getAccessToken: async () => null,
+    isAuthenticated: false,
+    isAuthLoading: false,
+    accessTokenReady: true,
+  }),
 }));
 
 vi.mock('@hypha-platform/core/client', async () => {

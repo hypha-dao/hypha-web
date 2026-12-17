@@ -22,6 +22,12 @@ vi.mock('@hypha-platform/authentication', () => ({
     user: { id: 'user-1' },
     isLoading: false,
   }),
+  useAccessTokenReady: () => ({
+    getAccessToken: async () => 'token',
+    isAuthenticated: true,
+    isAuthLoading: false,
+    accessTokenReady: true,
+  }),
 }));
 
 const drafts = [

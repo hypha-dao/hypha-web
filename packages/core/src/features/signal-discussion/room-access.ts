@@ -64,8 +64,13 @@ export async function checkRoomBinding(
   request: DataRequest,
   { roomId, signalId }: { roomId: string; signalId: number },
 ): Promise<{ ok: true } | Failure> {
-  const { signalIds, elsewhere } = await findRoomBindings(request, { roomId });
-  return !elsewhere && signalIds.length === 1 && signalIds[0] === signalId
+  const { signalIds, sectionIds, elsewhere } = await findRoomBindings(request, {
+    roomId,
+  });
+  return !elsewhere &&
+    sectionIds.length === 0 &&
+    signalIds.length === 1 &&
+    signalIds[0] === signalId
     ? { ok: true }
     : discussionUnavailable('room', 'room_not_bound');
 }

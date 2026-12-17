@@ -58,7 +58,12 @@ export async function findSignalRoom(
 export type RoomBindings = {
   /** Signals, archived ones included (at most two are listed). */
   signalIds: number[];
-  /** Whether a space, a proposal, a context section or a quest points at it. */
+  /** Compass (Space Context) sections that point at it. */
+  sectionIds: number[];
+  /**
+   * Whether a space, a proposal, a quest or a draft points at it. Context sections are
+   * `sectionIds`, not this flag, so a Compass room can be checked on its own.
+   */
   elsewhere: boolean;
 };
 
@@ -94,7 +99,7 @@ export async function findRoomBindings(
       .select({ id: spaceContextSections.id })
       .from(spaceContextSections)
       .where(sql`btrim(${spaceContextSections.chatRoomId}) = ${roomId}`)
-      .limit(1),
+      .limit(2),
     db
       .select({ id: spaceQuests.id })
       .from(spaceQuests)
@@ -108,10 +113,10 @@ export async function findRoomBindings(
   ]);
   return {
     signalIds: signalRows.map((row) => row.id),
+    sectionIds: sectionRows.map((row) => row.id),
     elsewhere:
       spaceRows.length +
         proposalRows.length +
-        sectionRows.length +
         questRows.length +
         draftRows.length >
       0,

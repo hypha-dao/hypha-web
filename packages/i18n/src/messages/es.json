@@ -6167,6 +6167,15 @@
   "SpaceContext": {
     "title": "Brújula",
     "propose": "Enviar a votación",
+    "sections": {
+      "mission": "Misión",
+      "vision": "Visión",
+      "strategy": "Estrategia",
+      "objectives": "Objetivos a corto plazo",
+      "keyRepositories": "Repositorios clave",
+      "tools": "Herramientas que usamos",
+      "howWeDecide": "Cómo decidimos en qué trabajamos"
+    },
     "filters": {
       "all": "Todas",
       "proposed": "En votación",
@@ -6182,9 +6191,9 @@
       "notStarted": "Sin empezar"
     },
     "card": {
-      "emptyBody": "No draft yet.",
-      "proposalFallback": "Proposal",
-      "viewProposal": "View proposal",
+      "emptyBody": "Aún no hay borrador.",
+      "proposalFallback": "Propuesta",
+      "viewProposal": "Ver propuesta",
       "openDiscussion": "Abrir debate",
       "contributors": "{count, plural, one {# colaborador} other {# colaboradores}}",
       "edited": "editada {when}",
@@ -6197,13 +6206,13 @@
       "title": "Aún no hay brújula",
       "description": "Define quién es este espacio: misión, visión, estrategia y más. Abre una sección para debatirla con los miembros, menciona a su agente cuando quieras un borrador y ratifícala con una propuesta cuando esté lista.",
       "startMission": "Empezar por la Misión",
-      "filter": "No sections in this filter."
+      "filter": "No hay secciones en este filtro."
     },
     "chat": {
       "title": "Debate de la sección",
       "empty": "Empieza una conversación para trabajar en un borrador de {section}.",
       "close": "Cerrar debate",
-      "loadError": "Could not load this section chat.",
+      "loadError": "No se pudo cargar el chat de esta sección.",
       "connecting": "Conectando con el debate…",
       "unavailable": "El debate no está disponible ahora. Inténtalo más tarde.",
       "signInHint": "Inicia sesión para debatir esta sección con los miembros.",
@@ -6215,7 +6224,7 @@
       "draftPlaceholder": "Pega o escribe aquí {section}…",
       "draftUpdated": "Un miembro o el agente guardó un borrador más reciente.",
       "loadLatest": "Cargar el último",
-      "saveDraft": "Save draft",
+      "saveDraft": "Guardar borrador",
       "saving": "Guardando…",
       "propose": "Enviar a votación",
       "skills": {
@@ -6235,9 +6244,9 @@
       "header": "Crear una propuesta",
       "title": "Ratificar brújula: {sections}",
       "titleShort": "Ratificar secciones de la brújula",
-      "sections": "Sections to ratify",
+      "sections": "Secciones a ratificar",
       "alreadyVoting": "Ya en votación (Acuerdo #{agreement})",
-      "noDraft": "No draft yet",
+      "noDraft": "Aún no hay borrador",
       "proposalType": "Tipo de propuesta",
       "proposalTypeValue": "Ratificar sección(es) de la brújula",
       "contentPrefilled": "rellenado a partir de los borradores",
@@ -6251,7 +6260,7 @@
     },
     "error": {
       "load": "No se pudo cargar la Brújula.",
-      "retry": "Try again",
+      "retry": "Intentar de nuevo",
       "save": "No se pudo guardar este borrador.",
       "link": "No se pudo vincular esta propuesta a las secciones de la Brújula.",
       "change": "No se pudo actualizar esta sección. Inténtalo de nuevo.",
@@ -6389,7 +6398,8 @@
       "hintFill": "Se completa en vivo mientras conversas · haz clic en cualquier sección para editar",
       "hintEdit": "Haz clic en cualquier sección para editar",
       "notSetChat": "Aún sin definir — responde en el chat o haz clic para editar",
-      "notSetEdit": "Aún sin definir — haz clic para editar"
+      "notSetEdit": "Aún sin definir — haz clic para editar",
+      "stillLoading": "Tu borrador todavía se está cargando. Inténtalo de nuevo."
     },
     "updates": {
       "before": "Antes",
@@ -6498,7 +6508,9 @@
     },
     "error": {
       "load": "No se pudieron cargar las misiones.",
-      "retry": "Reintentar"
+      "loadDetail": "No se pudo cargar esta misión.",
+      "retry": "Reintentar",
+      "backToList": "Volver a las misiones"
     }
   },
   "AuthServer": {
@@ -6589,7 +6601,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Leer espacios",
-          "covers": "Detalles del espacio, miembros, propuestas, tus votos, señales y conversaciones, quests.",
+          "covers": "Detalles del espacio, miembros, propuestas, tus votos, señales y conversaciones, quests, Compass.",
           "help": "Lo que lee se envía al proveedor de la app de IA."
         },
         "agreementsVote": {
@@ -6615,6 +6627,12 @@
           "covers": "Preparar nuevos Spaces para que los apruebes.",
           "help": "No se crea nada hasta que apruebes cada Space en Hypha y lo firmes con tu billetera. No se selecciona a menos que lo marques.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, podrá pedirte que crees Spaces en tu nombre. Permítelo solo si confías en esta app y tú mismo iniciaste esto."
+        },
+        "compassWrite": {
+          "title": "Escribir Compass",
+          "covers": "Añadir secciones de Compass, editar borradores, sugerir su eliminación, retirar secciones sugeridas (lo que las elimina de forma permanente), comentar en sus conversaciones.",
+          "help": "Escribe en tu nombre, en los espacios de abajo. No puede enviar una sección a votación: eso lo haces en Hypha con tu wallet. Los comentarios no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
+          "warning": "Hypha no ha aprobado esta app. Si lo permites, puede añadir secciones de Compass, editar borradores, retirar secciones sugeridas (lo que las elimina de forma permanente) y comentar en sus conversaciones en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "offlineAccess": {
           "title": "Mantener la conexión",
