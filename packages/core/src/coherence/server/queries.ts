@@ -7,6 +7,7 @@ import { DbConfig } from '../../server';
 import {
   and,
   arrayOverlaps,
+  asc,
   desc,
   eq,
   getTableColumns,
@@ -128,18 +129,20 @@ type FindAllCoherencesInput = {
   offset?: number;
 };
 
-function coherenceListOrder(orderBy: FindAllCoherencesInput['orderBy']): SQL {
+function coherenceListOrder(orderBy: FindAllCoherencesInput['orderBy']): SQL[] {
+  // id breaks ties so LIMIT/OFFSET pages cannot overlap when the rank is equal.
+  const tie = asc(coherences.id);
   switch (orderBy) {
     case 'mostrecent':
-      return desc(coherences.createdAt);
+      return [desc(coherences.createdAt), tie];
     case 'mostmessages':
-      return desc(coherences.messages);
+      return [desc(coherences.messages), tie];
     case 'mostviews':
-      return desc(coherences.views);
+      return [desc(coherences.views), tie];
     // 'mostupvoted' is resolved by the caller after aggregating upvote
     // summaries; recency is only the SQL-level pre-sort.
     default:
-      return desc(coherences.createdAt);
+      return [desc(coherences.createdAt), tie];
   }
 }
 
@@ -220,7 +223,11 @@ export const findAllCoherences = async (
   const page = coherenceListPage(input.limit, input.offset);
 
   try {
-    const query = db.select().from(coherences).where(where).orderBy(order);
+    const query = db
+      .select()
+      .from(coherences)
+      .where(where)
+      .orderBy(...order);
     const rows = page
       ? await query.offset(page.offset).limit(page.limit)
       : await query;
@@ -247,7 +254,7 @@ export const findAllCoherences = async (
       .select(preOriginColumns)
       .from(coherences)
       .where(where)
-      .orderBy(order);
+      .orderBy(...order);
     const rows = page
       ? await query.offset(page.offset).limit(page.limit)
       : await query;
@@ -260,7 +267,7 @@ export const findAllCoherences = async (
     .select(coreCoherenceColumns)
     .from(coherences)
     .where(where)
-    .orderBy(order);
+    .orderBy(...order);
   const rows = page
     ? await query.offset(page.offset).limit(page.limit)
     : await query;

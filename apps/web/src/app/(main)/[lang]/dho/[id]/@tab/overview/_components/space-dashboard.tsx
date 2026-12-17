@@ -567,6 +567,9 @@ export function SpaceDashboard({
   const openingLoads = overviewOpeningLoads([...mainSections, ...railSections]);
   const peopleVisible =
     mainSections.includes('people') || railSections.includes('people');
+  const ecosystemVisible =
+    mainSections.includes('ecosystem') || railSections.includes('ecosystem');
+  const rosterVisible = peopleVisible || ecosystemVisible;
   const { coherences, isLoading: signalsLoading } = useFindCoherences({
     spaceSlug: openingLoads.catalog ? spaceSlug : undefined,
   });
@@ -575,11 +578,33 @@ export function SpaceDashboard({
     spaces: memberSpaces,
     isLoading: membersLoading,
   } = useMembers({
-    spaceSlug: peopleVisible ? spaceSlug : undefined,
+    spaceSlug: rosterVisible ? spaceSlug : undefined,
     page: 1,
     pageSize: OPENING_MEMBER_PAGE,
   });
   useBootHold('space-people', peopleVisible && membersLoading, OPENING_HOLD_MS);
+  // Faces are one page. A member past that page, or a layout that hides
+  // people but still shows votes, still needs a yes/no for the greeting.
+  const faceList = persons.data ?? [];
+  const listedViewer =
+    person?.id != null && faceList.some((member) => member.id === person.id);
+  const rosterSettled = !rosterVisible || !membersLoading;
+  const probeViewer =
+    openingLoads.documents &&
+    Boolean(person?.slug) &&
+    rosterSettled &&
+    !listedViewer;
+  const { persons: viewerMatch, isLoading: viewerProbeLoading } = useMembers({
+    spaceSlug: probeViewer ? spaceSlug : undefined,
+    searchTerm: person?.slug ?? undefined,
+    page: 1,
+    pageSize: 100,
+  });
+  const viewerBelongs =
+    listedViewer ||
+    (!viewerProbeLoading &&
+      person?.id != null &&
+      (viewerMatch.data ?? []).some((member) => member.id === person.id));
   const { documents, isLoading: updatesLoading } =
     useSpaceDocumentsWithStatuses({
       spaceSlug,
@@ -692,12 +717,8 @@ export function SpaceDashboard({
       );
   }, [openSignals]);
 
-  const people = persons.data ?? [];
+  const people = faceList;
   const memberTotal = persons.pagination?.total ?? people.length;
-  const viewerBelongs =
-    !membersLoading &&
-    person?.id != null &&
-    people.some((member) => member.id === person.id);
   const spaces = memberSpaces.data ?? [];
   const memberSpaceTotal = memberSpaces.pagination?.total ?? spaces.length;
   const assets = treasury?.assets ?? [];

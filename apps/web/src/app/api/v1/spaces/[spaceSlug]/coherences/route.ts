@@ -230,9 +230,10 @@ export async function GET(
           toBigIntOrZero(b.upvotes?.totalVotingPower) -
           toBigIntOrZero(a.upvotes?.totalVotingPower);
         if (diff !== 0n) return diff > 0n ? 1 : -1;
-        return (
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        );
+        const created =
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        if (created !== 0) return created;
+        return a.id - b.id;
       });
 
     return NextResponse.json(paginateCoherences(enriched, page, pageSize));
