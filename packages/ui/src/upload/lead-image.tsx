@@ -55,6 +55,11 @@ export type UploadLeadImageProps = {
   outputMimeType?: 'image/jpeg' | 'image/png';
 };
 
+/** A GIF must stay the original file. Canvas crop keeps one frame and saves a JPEG. */
+export function isGifUpload(file: { type?: string; name?: string }): boolean {
+  return file.type === 'image/gif' || /\.gif$/i.test(file.name ?? '');
+}
+
 function dataURLtoFile(dataUrl: string, filename: string) {
   if (!dataUrl) throw new Error('dataUrl is undefined');
   const arr = dataUrl.split(',');
@@ -170,7 +175,7 @@ export const UploadLeadImage = ({
       const file = acceptedFiles[0];
       if (!file) return;
 
-      if (enableImageResizer) {
+      if (enableImageResizer && !isGifUpload(file)) {
         setImageSrc(replaceCrop(file));
       } else {
         setPreview(replacePreview(file));
@@ -234,6 +239,7 @@ export const UploadLeadImage = ({
     maxFiles: 1,
     maxSize: maxFileSize,
     accept: accept ?? {
+      'image/gif': [],
       'image/png': [],
       'image/jpg': [],
       'image/jpeg': [],
