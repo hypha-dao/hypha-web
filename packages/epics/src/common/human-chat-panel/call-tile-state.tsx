@@ -1,6 +1,11 @@
 'use client';
 
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import {
   CALL_EMOJI_REACTION_MS,
   CALL_MOOD_MS,
@@ -133,31 +138,37 @@ export function CallTileStateStyles() {
 }
 
 /**
- * A badge whose animations are timed from when its reaction started: one that mounts late (the
- * stage moved to another window, a placeholder became a video tile) picks up where it would be.
+ * A badge whose animations are timed from when its reaction started. CSS starts them over when the
+ * element mounts (a placeholder became a video tile) and when it is moved (the stage going into the
+ * Document PiP window, with no remount), so each start is put where the reaction is by now.
  */
 function TimedBadge({
   startedAt,
-  delaysMs,
   children,
   ...props
 }: {
   startedAt: number;
-  /** The delay of each of the badge's animations, in the order of the CSS. */
-  delaysMs: readonly number[];
   children: ReactNode;
 } & Record<string, unknown>) {
-  /** Read once: a delay that changed under a running animation would move it again. */
-  const [elapsed] = useState(() => Math.max(0, Date.now() - startedAt));
+  const ref = useRef<HTMLSpanElement | null>(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const sync = () => {
+      const elapsed = Date.now() - startedAt;
+      for (const animation of node.getAnimations?.() ?? []) {
+        const at = animation.currentTime;
+        if (typeof at === 'number' && Math.abs(at - elapsed) > 200) {
+          animation.currentTime = elapsed;
+        }
+      }
+    };
+    sync();
+    node.addEventListener('animationstart', sync);
+    return () => node.removeEventListener('animationstart', sync);
+  }, [startedAt]);
   return (
-    <span
-      {...props}
-      className="hypha-call-state-badge"
-      role="img"
-      style={{
-        animationDelay: delaysMs.map((ms) => `${ms - elapsed}ms`).join(', '),
-      }}
-    >
+    <span {...props} ref={ref} className="hypha-call-state-badge" role="img">
       {children}
     </span>
   );
@@ -242,7 +253,6 @@ export function CallTileStateBadges({
           /** A new mood is a new badge: its animations start over. */
           key={`mood-${mood.id}`}
           startedAt={mood.startedAt}
-          delaysMs={[0, CALL_MOOD_MS - 300]}
           data-badge="mood"
           data-mood={mood.kind}
           data-compact={compact ? '' : undefined}
@@ -256,7 +266,6 @@ export function CallTileStateBadges({
         <TimedBadge
           key={`emoji-${entry.id}`}
           startedAt={entry.at}
-          delaysMs={[0, 260, CALL_EMOJI_REACTION_MS - 300]}
           data-badge="emoji"
           data-compact={compact ? '' : undefined}
           aria-label={entry.emoji}

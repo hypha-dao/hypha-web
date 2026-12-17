@@ -197,12 +197,20 @@ describe('badges on a short tile', () => {
   });
 });
 
-describe('a badge that mounts late', () => {
+describe('a badge and its animations', () => {
+  const animations = [{ currentTime: 0 }, { currentTime: 0 }];
+  const proto = Element.prototype as unknown as { getAnimations?: unknown };
   afterEach(() => {
+    delete proto.getAnimations;
     vi.useRealTimers();
   });
-  const delays = (reactions: CallTileReactions) =>
-    render(
+
+  const badge = (reactions: CallTileReactions) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(10_000);
+    proto.getAnimations = () => animations;
+    for (const animation of animations) animation.currentTime = 0;
+    return render(
       <CallTileStateBadges
         reactions={reactions}
         handRaised={false}
@@ -210,29 +218,27 @@ describe('a badge that mounts late', () => {
         compact={false}
         t={(key) => key}
       />,
-    ).container.querySelector<HTMLElement>('[data-badge]')!.style
-      .animationDelay;
+    ).container.querySelector<HTMLElement>('[data-badge]')!;
+  };
+  const times = () => animations.map((animation) => animation.currentTime);
 
-  it('times a mood from when it started', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(10_000);
-    expect(
-      delays({
-        ...NO_CALL_TILE_REACTIONS,
-        mood: { id: 1, kind: 'tension', startedAt: 7_000 },
-      }),
-    ).toBe('-3000ms, 1700ms');
+  it('start where the mood is when the badge mounts late', () => {
+    badge({
+      ...NO_CALL_TILE_REACTIONS,
+      mood: { id: 1, kind: 'tension', startedAt: 7_000 },
+    });
+    expect(times()).toEqual([3_000, 3_000]);
   });
 
-  it('times an emoji from when it was sent', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(10_000);
-    expect(
-      delays({
-        ...NO_CALL_TILE_REACTIONS,
-        emoji: [{ id: 1, emoji: '🎉', at: 9_000 }],
-      }),
-    ).toBe('-1000ms, -740ms, 3200ms');
+  it('start where the emoji is when the badge is moved and CSS restarts them', () => {
+    const node = badge({
+      ...NO_CALL_TILE_REACTIONS,
+      emoji: [{ id: 1, emoji: '🎉', at: 10_000 }],
+    });
+    expect(times()).toEqual([0, 0]);
+    vi.setSystemTime(12_500);
+    node.dispatchEvent(new Event('animationstart'));
+    expect(times()).toEqual([2_500, 2_500]);
   });
 });
 

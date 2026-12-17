@@ -247,7 +247,7 @@ export function HumanChatPanelCallReactPopover({
           data-call-interactive
           className={menuPanelClass}
         >
-          <div className="flex min-h-0 flex-col gap-[8px]">
+          <div className="flex shrink-0 flex-col gap-[8px]">
             <div className="grid grid-cols-[repeat(5,32px)] justify-center gap-[6px] [@media(pointer:coarse)]:grid-cols-[repeat(5,44px)] [@media(pointer:coarse)]:gap-[4px]">
               {CALL_REACTION_EMOJIS.map((emoji) => (
                 <button
