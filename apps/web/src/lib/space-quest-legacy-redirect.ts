@@ -39,44 +39,56 @@ export type QuestLegacyRedirect = {
 /**
  * Permanent redirects from `/quests/<slug>` to `/quests/quest/<slug>` for
  * the main app, white-label hosts, and embed frames.
+ *
+ * Exclusions match a complete path segment (`name` followed by `/` or the
+ * end of the path) so slugs that only start with an excluded name, such as
+ * `new-community` or `quest-launch`, still redirect.
+ *
+ * `quest` is a valid generated slug, so an exact `/quests/quest` root is
+ * redirected to `/quests/quest/quest` without touching canonical
+ * `/quests/quest/<slug>` paths.
+ *
+ * Locale-less `/quests/<slug>` and `/embed/:id/quests/<slug>` cover mapped
+ * hosts and embed frames. Those prefixes never match main-app
+ * `/:lang/dho/:id/...` paths; the locale the white-label resolver would
+ * select is preserved because the public URL is rewritten after this
+ * redirect.
  */
 export function questLegacyRedirects(
   locales: readonly string[],
 ): QuestLegacyRedirect[] {
   const lang = `:lang(${locales.join('|')})`;
   const excluded = QUEST_LEGACY_REDIRECT_EXCLUDED_SLUGS.join('|');
-  const slug = `:slug((?!${excluded})[^/]+)`;
+  const slug = `:slug((?!(?:${excluded})(?:/|$))[^/]+)`;
   const namespaced = `${QUEST_DETAIL_SEGMENT}/:slug`;
-  return [
-    {
-      source: `/${lang}/dho/:id/quests/${slug}`,
-      destination: `/${lang}/dho/:id/quests/${namespaced}`,
-      permanent: true,
-    },
-    {
-      source: `/${lang}/dho/:id/quests/${slug}/:path*`,
-      destination: `/${lang}/dho/:id/quests/${namespaced}/:path*`,
-      permanent: true,
-    },
-    {
-      source: `/${lang}/quests/${slug}`,
-      destination: `/${lang}/quests/${namespaced}`,
-      permanent: true,
-    },
-    {
-      source: `/${lang}/quests/${slug}/:path*`,
-      destination: `/${lang}/quests/${namespaced}/:path*`,
-      permanent: true,
-    },
-    {
-      source: `/embed/:id/${lang}/quests/${slug}`,
-      destination: `/embed/:id/${lang}/quests/${namespaced}`,
-      permanent: true,
-    },
-    {
-      source: `/embed/:id/${lang}/quests/${slug}/:path*`,
-      destination: `/embed/:id/${lang}/quests/${namespaced}/:path*`,
-      permanent: true,
-    },
+  const exactRoot = QUEST_DETAIL_SEGMENT;
+  const exactNamespaced = `${QUEST_DETAIL_SEGMENT}/${QUEST_DETAIL_SEGMENT}`;
+
+  // Locale-required prefixes first, then locale-less host and embed prefixes
+  // that never overlap `/:lang/dho/:id/...`.
+  const prefixes = [
+    `/${lang}/dho/:id/quests`,
+    `/${lang}/quests`,
+    `/embed/:id/${lang}/quests`,
+    `/quests`,
+    `/embed/:id/quests`,
   ];
+
+  return prefixes.flatMap((prefix) => [
+    {
+      source: `${prefix}/${exactRoot}`,
+      destination: `${prefix}/${exactNamespaced}`,
+      permanent: true,
+    },
+    {
+      source: `${prefix}/${slug}`,
+      destination: `${prefix}/${namespaced}`,
+      permanent: true,
+    },
+    {
+      source: `${prefix}/${slug}/:path*`,
+      destination: `${prefix}/${namespaced}/:path*`,
+      permanent: true,
+    },
+  ]);
 }
