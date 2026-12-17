@@ -119,7 +119,8 @@ function BottomSheetMenuSeparator() {
 
 const RECENT_REACTIONS_STORAGE_KEY = 'hypha-chat-recent-reactions';
 const RECENT_REACTIONS_BUMP_EVENT = 'hypha-chat-recent-reactions-bump';
-const DEFAULT_QUICK_REACTIONS = ['👍', '🎵', '🙏', '✅'] as const;
+const QUICK_REACTION_COUNT = 6;
+const DEFAULT_QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
 
 type UIMessagePart =
   | { type: 'text'; text: string }
@@ -215,14 +216,14 @@ function useQuickReactions(): string[] {
   return useMemo(() => {
     const out: string[] = [];
     for (const e of recent) {
-      if (out.length >= 4) break;
+      if (out.length >= QUICK_REACTION_COUNT) break;
       if (!out.includes(e)) out.push(e);
     }
     for (const e of DEFAULT_QUICK_REACTIONS) {
-      if (out.length >= 4) break;
+      if (out.length >= QUICK_REACTION_COUNT) break;
       if (!out.includes(e)) out.push(e);
     }
-    return out.slice(0, 4);
+    return out.slice(0, QUICK_REACTION_COUNT);
   }, [recent]);
 }
 
