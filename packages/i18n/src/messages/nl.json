@@ -6599,6 +6599,12 @@
           "help": "Concepten kijk je zelf na en dien je zelf in. Updates gaan alleen naar quests die je leidt of waar je bij hoort, namens jou. Updates kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou quest-concepten schrijven en quest-updates plaatsen in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
+        "spacesCreate": {
+          "title": "Spaces aanmaken",
+          "covers": "Nieuwe Spaces voorbereiden die jij goedkeurt.",
+          "help": "Er wordt niets aangemaakt totdat je elke Space op Hypha goedkeurt en met je wallet ondertekent. Niet geselecteerd tenzij je het aanvinkt.",
+          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan de app je vragen Spaces op jouw naam aan te maken. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
+        },
         "offlineAccess": {
           "title": "Verbonden blijven",
           "covers": "De app ingelogd houden zonder het opnieuw te vragen.",

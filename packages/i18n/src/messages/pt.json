@@ -6595,6 +6595,12 @@
           "help": "Os rascunhos são para rever e enviar por si. As atualizações vão só para quests que lidera ou de que faz parte, em seu nome. As atualizações não podem ser editadas nem removidas. Só fica selecionado se o marcar.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode escrever rascunhos de quests e publicar atualizações de quests em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
+        "spacesCreate": {
+          "title": "Criar Spaces",
+          "covers": "Preparar novos Spaces para você aprovar.",
+          "help": "Nada é criado até você aprovar cada Space no Hypha e assiná-lo com sua carteira. Não selecionado a menos que você marque.",
+          "warning": "O Hypha não aprovou este app. Se você permitir, ele poderá pedir que você crie Spaces em seu nome. Permita apenas se confiar neste app e tiver iniciado isto você mesmo."
+        },
         "offlineAccess": {
           "title": "Manter a ligação",
           "covers": "Manter a app com sessão iniciada sem voltar a pedir.",

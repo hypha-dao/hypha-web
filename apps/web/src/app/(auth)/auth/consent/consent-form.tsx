@@ -30,6 +30,7 @@ const needsSpacesRead = (scope: string) =>
 const WRITE_COPY_KEYS = new Set<ScopeCopyKey>([
   'signalsWrite',
   'questsWrite',
+  'spacesCreate',
   'agreementsVote',
 ]);
 
