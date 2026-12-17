@@ -47,7 +47,10 @@ import {
 } from '@web/lib/white-label';
 import { isQuestHelperOn } from '@web/lib/white-label/quest-helper';
 import { isHostAgentRepliesOn } from '@web/lib/white-label/agent-replies';
-import { isHostCallsOn } from '@web/lib/white-label/calls';
+import {
+  isHostCallRecordingOn,
+  isHostCallsOn,
+} from '@web/lib/white-label/calls';
 import { DeferredWhiteLabelCallDock } from '@web/components/white-label/call-dock-deferred';
 
 import '@hypha-platform/ui-utils/global.css';
@@ -209,6 +212,11 @@ export default async function WhiteLabelRootLayout({
                       // The call buttons (panel, chat button, Members cards)
                       // and the call-started sender follow this one value.
                       calls: callsOn,
+                      // Recording and transcripts in those calls: a switch
+                      // of their own (`callRecording`), read by the panel
+                      // and the call window.
+                      callRecording:
+                        callsOn && isHostCallRecordingOn(requestHeaders),
                     }}
                   >
                     {/* Context providers the shared sections read. The Matrix

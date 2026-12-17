@@ -12,6 +12,7 @@ import {
   isApiGetOnlyAllowed,
   isApiAgentReplyAllowed,
   isApiCallAllowed,
+  isApiCallRecordingAllowed,
   isApiUploadAllowed,
   isApiWriteAllowed,
 } from './api-allowlist';
@@ -252,6 +253,8 @@ function resolveMappedHost(
   // Calls use media servers and send notifications: on only where the client
   // turned them on, and only for a host with login.
   const calls = Boolean(record.authConfig) && client.calls === true;
+  // Recording is part of a call: its switch does nothing without `calls`.
+  const callRecording = calls && client.callRecording === true;
   if (first === API_PREFIX) {
     if (!segments) return { kind: 'not-found', reason: 'malformed-path' };
     if (
@@ -277,6 +280,22 @@ function resolveMappedHost(
       )
     ) {
       return { kind: 'api-allow', spaceSlug: record.spaceSlug, calls: true };
+    }
+    if (
+      isApiCallRecordingAllowed(
+        options.method,
+        segments,
+        Boolean(record.authConfig),
+        calls,
+        callRecording,
+      )
+    ) {
+      return {
+        kind: 'api-allow',
+        spaceSlug: record.spaceSlug,
+        calls: true,
+        callRecording: true,
+      };
     }
     // Login is an option of the registration: derived from authConfig, so the
     // signed-in reads exist only on a host that has it.
@@ -362,6 +381,7 @@ function resolveMappedHost(
     ...(record.authConfig ? { authConfig: record.authConfig } : {}),
     agentReplies,
     calls,
+    callRecording,
   };
 }
 

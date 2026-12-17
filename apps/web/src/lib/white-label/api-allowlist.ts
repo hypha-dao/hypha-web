@@ -189,8 +189,8 @@ export function isApiAgentReplyAllowed(
 /**
  * Calls (#2670): a host with login whose client turned `calls` on may POST
  * here; every other host gets the 404. Both routes also refuse a host request
- * unless the switch is on (see `calls.ts`). Recording and transcripts are not
- * offered on a host: their upload route is not listed.
+ * unless the switch is on (see `calls.ts`). Recording has its own switch and
+ * list (`WL_API_CALL_RECORDING_ALLOWLIST`).
  * - `livekit/rejoin`: "Refresh call" removes the signed-in person's own
  *   stale call sessions from the call room in the body (never anyone else's).
  * - `room-call-permissions`: lets the Space's call events through in its
@@ -217,6 +217,38 @@ export function isApiCallAllowed(
   if (!loginEnabled || !calls) return false;
   if ((method ?? 'GET').toUpperCase() !== 'POST') return false;
   return WL_API_CALL_ALLOWLIST.some((pattern) =>
+    matches(pattern, segments, undefined),
+  );
+}
+
+/**
+ * Call recording (#2670): a host with login whose client turned `calls` and
+ * `callRecording` on may POST here; every other host gets the 404. The route
+ * also refuses a host request unless the switch is on (see `calls.ts`).
+ * - `call-artifacts/upload`: adds a call's recording and transcript to the
+ *   Space's memory. The path names no Space, so the handler compares the
+ *   `spaceSlug` query with the host's own Space. The recording file itself
+ *   goes through the upload route (`WL_API_SIGNED_IN_UPLOAD_ALLOWLIST`).
+ */
+export const WL_API_CALL_RECORDING_ALLOWLIST: readonly string[] = [
+  '/api/matrix/call-artifacts/upload',
+];
+
+/**
+ * Whether a host may make this recording POST. The values come from the
+ * host's own registration (resolved server side from config), never from the
+ * request.
+ */
+export function isApiCallRecordingAllowed(
+  method: string | undefined,
+  segments: readonly string[],
+  loginEnabled: boolean,
+  calls: boolean,
+  callRecording: boolean,
+): boolean {
+  if (!loginEnabled || !calls || !callRecording) return false;
+  if ((method ?? 'GET').toUpperCase() !== 'POST') return false;
+  return WL_API_CALL_RECORDING_ALLOWLIST.some((pattern) =>
     matches(pattern, segments, undefined),
   );
 }
