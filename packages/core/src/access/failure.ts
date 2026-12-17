@@ -50,6 +50,7 @@ export type DiscussionReason =
   | 'identity_mismatch'
   | 'room_not_bound'
   | 'room_not_signal'
+  | 'room_not_context'
   | 'bot_not_in_room'
   | 'removed'
   | 'join_failed'

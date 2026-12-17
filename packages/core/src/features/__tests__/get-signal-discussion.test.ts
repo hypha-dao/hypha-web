@@ -131,7 +131,11 @@ beforeEach(() => {
     archived: false,
     roomId: ROOM,
   });
-  bindings.mockResolvedValue({ signalIds: [1], elsewhere: false });
+  bindings.mockResolvedValue({
+    signalIds: [1],
+    sectionIds: [],
+    elsewhere: false,
+  });
   openPerson.mockResolvedValue(linked());
   openBot.mockResolvedValue({ matrixUserId: BOT, session: bot });
   readMembership.mockResolvedValue({ isMember: true, isDelegate: false });
@@ -339,14 +343,15 @@ describe('getSignalDiscussion: preview', () => {
 
 describe('getSignalDiscussion: refusals', () => {
   it.each([
-    ['nothing points at', [], false],
-    ['another signal alone points at', [2], false],
-    ['another signal points at too', [1, 2], false],
-    ['a space, proposal, section or quest points at too', [1], true],
+    ['nothing points at', [], [], false],
+    ['another signal alone points at', [2], [], false],
+    ['another signal points at too', [1, 2], [], false],
+    ['a compass section points at too', [1], [9], false],
+    ['a space, proposal or quest points at too', [1], [], true],
   ])(
     'a room that %s is refused, whoever asks',
-    async (_n, signalIds, elsewhere) => {
-      bindings.mockResolvedValue({ signalIds, elsewhere });
+    async (_n, signalIds, sectionIds, elsewhere) => {
+      bindings.mockResolvedValue({ signalIds, sectionIds, elsewhere });
       expect(await run()).toMatchObject({
         code: 'discussion_unavailable',
         field: 'room',

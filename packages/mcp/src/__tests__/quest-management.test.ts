@@ -165,14 +165,16 @@ describe('hypha_update_quest', () => {
 });
 
 describe('hypha_delete_quest', () => {
-  it('is listed last of the writes, as a destructive write', async () => {
+  it('is listed last of the quest writes, as a destructive write', async () => {
     const { deps } = enabled();
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     await close();
-    const writes = tools.filter((t) => t.annotations?.readOnlyHint === false);
-    expect(writes.at(-1)?.name).toBe('hypha_delete_quest');
-    expect(writes.at(-1)?.annotations).toEqual({
+    const questWrites = tools.filter(
+      (t) => t.annotations?.readOnlyHint === false && t.name.includes('_quest'),
+    );
+    expect(questWrites.at(-1)?.name).toBe('hypha_delete_quest');
+    expect(questWrites.at(-1)?.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: true,
       idempotentHint: false,

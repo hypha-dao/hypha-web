@@ -29,10 +29,12 @@ describe('signals:write in the scope vocabulary', () => {
       'signals:write',
       'quests:write',
       'spaces:create',
+      'compass:write',
     ]);
     expect(SCOPES_REQUIRING_SPACES_READ).toEqual([
       'signals:write',
       'quests:write',
+      'compass:write',
     ]);
   });
 
@@ -73,6 +75,7 @@ describe('allowed scopes per channel', () => {
       'offline_access',
       'signals:write',
       'quests:write',
+      'compass:write',
     ]);
   });
 
@@ -90,7 +93,10 @@ describe('allowed scopes per channel', () => {
     }
     expect([...API_RESOURCE_SCOPES].sort()).toEqual(
       AUTH_SERVER_SCOPES.filter(
-        (s) => s !== 'signals:write' && s !== 'quests:write',
+        (s) =>
+          s !== 'signals:write' &&
+          s !== 'quests:write' &&
+          s !== 'compass:write',
       ).sort(),
     );
   });

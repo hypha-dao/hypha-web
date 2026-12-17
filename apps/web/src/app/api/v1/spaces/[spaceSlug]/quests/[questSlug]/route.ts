@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   appOrigin,
   deleteSpaceQuest,
-  listQuestTasksForQuest,
+  loadSpaceQuestDetailForRead,
   questSchemaErrorPayload,
   schemaPatchSpaceQuest,
-  syncSpaceQuestProposalStatuses,
   updateSpaceQuest,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -26,17 +25,14 @@ export async function GET(
     const auth = await authorizeQuestRead(request, spaceSlug);
     if (!auth.ok) return auth.response;
 
-    const overview = await syncSpaceQuestProposalStatuses(
-      { spaceSlug },
+    const quest = await loadSpaceQuestDetailForRead(
+      { spaceSlug, questSlug },
       { db },
     );
-    const quest =
-      overview?.quests.find((item) => item.slug === questSlug) ?? null;
     if (!quest) {
       return NextResponse.json({ error: 'Quest not found' }, { status: 404 });
     }
-    const tasks = await listQuestTasksForQuest({ questId: quest.id }, { db });
-    return NextResponse.json({ ...quest, tasks });
+    return NextResponse.json(quest);
   } catch (error) {
     console.error('[space-quests.detail] failed', error);
     return NextResponse.json(

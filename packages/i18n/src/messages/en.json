@@ -6172,6 +6172,15 @@
   "SpaceContext": {
     "title": "Compass",
     "propose": "Submit for voting",
+    "sections": {
+      "mission": "Mission",
+      "vision": "Vision",
+      "strategy": "Strategy",
+      "objectives": "Short-term goals",
+      "keyRepositories": "Key repositories",
+      "tools": "Tools we use",
+      "howWeDecide": "How we decide what we work on"
+    },
     "filters": {
       "all": "All",
       "proposed": "On Voting",
@@ -6504,7 +6513,9 @@
     },
     "error": {
       "load": "Quests could not be loaded.",
-      "retry": "Retry"
+      "loadDetail": "This quest could not be loaded.",
+      "retry": "Retry",
+      "backToList": "Back to quests"
     }
   },
   "AuthServer": {
@@ -6595,7 +6606,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read spaces",
-          "covers": "Space details, members, proposals, your votes, signals and discussions, quests.",
+          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass.",
           "help": "What it reads is sent to the provider of the AI app."
         },
         "agreementsVote": {
@@ -6621,6 +6632,12 @@
           "covers": "Prepare new Spaces for you to approve.",
           "help": "Nothing is created until you approve each Space on Hypha and sign it with your wallet. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can ask you to create Spaces in your name. Allow it only if you trust this app and started this yourself."
+        },
+        "compassWrite": {
+          "title": "Write Compass",
+          "covers": "Add Compass sections, edit drafts, suggest removal, withdraw suggested sections (which permanently deletes them), comment in their discussions.",
+          "help": "Writes in your name, in the spaces below. It cannot submit a section for voting: you do that in Hypha with your wallet. Comments cannot be edited or removed. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can add Compass sections, edit drafts, withdraw suggested sections (which permanently deletes them) and comment in their discussions in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
           "title": "Stay connected",

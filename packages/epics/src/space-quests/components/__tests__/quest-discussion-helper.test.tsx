@@ -124,6 +124,13 @@ function HelperHost({
 vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => ({
     getAccessToken: async () => null,
+    isLoading: false,
+  }),
+  useAccessTokenReady: () => ({
+    getAccessToken: async () => null,
+    isAuthenticated: false,
+    isAuthLoading: false,
+    accessTokenReady: true,
   }),
 }));
 

@@ -46,6 +46,21 @@ import type {
   UpdatedQuest,
   DeleteQuestInput,
   DeletedQuest,
+  ListCompassSectionsInput,
+  ListCompassSectionsData,
+  GetCompassSectionInput,
+  CompassSectionDetail,
+  GetCompassSectionDiscussionInput,
+  CompassSectionDiscussion,
+  CreateCompassSectionInput,
+  CreatedCompassSection,
+  UpdateCompassSectionInput,
+  UpdatedCompassSection,
+  DeleteCompassSectionInput,
+  DeletedCompassSection,
+  CommentCompassSectionInput,
+  CommentedCompassSection,
+  CompassCommentFailure,
 } from '@hypha-platform/core/server';
 
 /**
@@ -179,6 +194,36 @@ export type McpFeatures = {
     input: DeleteQuestInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: DeletedQuest } | Failure>;
+  listCompassSections(
+    input: ListCompassSectionsInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListCompassSectionsData } | Failure>;
+  getCompassSection(
+    input: GetCompassSectionInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: CompassSectionDetail } | Failure>;
+  getCompassSectionDiscussion(
+    input: GetCompassSectionDiscussionInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: CompassSectionDiscussion } | Failure>;
+  createCompassSection(
+    input: CreateCompassSectionInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: CreatedCompassSection } | Failure>;
+  updateCompassSection(
+    input: UpdateCompassSectionInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: UpdatedCompassSection } | Failure>;
+  deleteCompassSection(
+    input: DeleteCompassSectionInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: DeletedCompassSection } | Failure>;
+  commentCompassSection(
+    input: CommentCompassSectionInput,
+    caller: UserCaller,
+  ): Promise<
+    { ok: true; data: CommentedCompassSection } | CompassCommentFailure
+  >;
 };
 
 /** The allow-listed fields of the one log line per tool call (see `log.ts`). */
@@ -199,6 +244,7 @@ export type ToolCallLog = {
     questId?: number;
     taskId?: number;
     draftId?: number;
+    sectionId?: number;
     duplicate?: boolean;
     action?:
       | 'create'
@@ -241,6 +287,10 @@ export type McpDeps = {
    * slug, the draft id and the app base URL, never from content.
    */
   questDraftUrl(spaceSlug: string, draftId: number): string;
+  /** Link to a space’s Compass tab, optionally opened on one section. */
+  compassUrl(spaceSlug: string, sectionKey?: string): string;
+  /** Link to the Compass propose form in Hypha, optionally with sections preselected. */
+  compassProposeUrl(spaceSlug: string, sectionKeys?: readonly string[]): string;
   log(entry: ToolCallLog): void;
   /**
    * Keep the function alive until `work` settles after the response was sent (the platform's

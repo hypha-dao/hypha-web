@@ -26,6 +26,7 @@ import {
   suggestSpaceContextSectionRequest,
   type SuggestSpaceContextSectionBody,
 } from '../hooks/use-space-context';
+import { localizedSpaceContextSectionTitle } from '../section-title';
 
 export function SpaceContextAddSectionDialog({
   open,
@@ -149,7 +150,7 @@ export function SpaceContextAddSectionDialog({
                   className="flex items-center justify-between gap-3 px-3 py-2"
                 >
                   <span className="min-w-0 truncate text-2">
-                    {removed.title}
+                    {localizedSpaceContextSectionTitle(removed, t)}
                   </span>
                   <Button
                     type="button"

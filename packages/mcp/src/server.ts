@@ -31,6 +31,13 @@ import { registerListQuests } from './tools/list-quests';
 import { registerListSignals } from './tools/list-signals';
 import { registerListSpaces } from './tools/list-spaces';
 import { registerListMembers } from './tools/list-members';
+import { registerListCompassSections } from './tools/list-compass-sections';
+import { registerGetCompassSection } from './tools/get-compass-section';
+import { registerGetCompassSectionDiscussion } from './tools/get-compass-section-discussion';
+import { registerCreateCompassSection } from './tools/create-compass-section';
+import { registerUpdateCompassSection } from './tools/update-compass-section';
+import { registerDeleteCompassSection } from './tools/delete-compass-section';
+import { registerCommentCompassSection } from './tools/comment-compass-section';
 
 const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
   {
@@ -47,6 +54,9 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_get_quest: registerGetQuest,
     hypha_list_quest_tasks: registerListQuestTasks,
     hypha_get_quest_task: registerGetQuestTask,
+    hypha_list_compass_sections: registerListCompassSections,
+    hypha_get_compass_section: registerGetCompassSection,
+    hypha_get_compass_section_discussion: registerGetCompassSectionDiscussion,
     hypha_create_signal: registerCreateSignal,
     hypha_update_signal: registerUpdateSignal,
     hypha_vote_signal: registerVoteSignal,
@@ -57,6 +67,10 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_update_quest_task: registerUpdateQuestTask,
     hypha_update_quest: registerUpdateQuest,
     hypha_delete_quest: registerDeleteQuest,
+    hypha_create_compass_section: registerCreateCompassSection,
+    hypha_update_compass_section: registerUpdateCompassSection,
+    hypha_delete_compass_section: registerDeleteCompassSection,
+    hypha_comment_compass_section: registerCommentCompassSection,
   };
 
 /**
@@ -74,6 +88,10 @@ export const WRITE_TOOL_SCOPES: Readonly<Partial<Record<ToolName, string>>> = {
   hypha_update_quest_task: 'quests:write',
   hypha_update_quest: 'quests:write',
   hypha_delete_quest: 'quests:write',
+  hypha_create_compass_section: 'compass:write',
+  hypha_update_compass_section: 'compass:write',
+  hypha_delete_compass_section: 'compass:write',
+  hypha_comment_compass_section: 'compass:write',
 };
 
 /**

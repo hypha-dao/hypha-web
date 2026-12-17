@@ -37,6 +37,7 @@ import {
   proposeSpaceContextSectionsRequest,
   useSpaceContext,
 } from '../hooks/use-space-context';
+import { localizedSpaceContextSectionTitle } from '../section-title';
 import { SpaceContextStatusChip } from './space-context-status-chip';
 import { agreementNumber } from './agreement-number';
 import { useAuthentication } from '@hypha-platform/authentication';
@@ -249,7 +250,9 @@ export function CreateContextRatifyForm({
       selected.includes(section.sectionKey),
     );
     if (chosen.length === 0) return;
-    const titles = chosen.map((section) => section.title);
+    const titles = chosen.map((section) =>
+      localizedSpaceContextSectionTitle(section, t),
+    );
     if (!titleTouchedRef.current) {
       const generated = t('proposeForm.title', {
         sections: titles.join(', '),
@@ -437,7 +440,7 @@ export function CreateContextRatifyForm({
                           />
                           <span className="flex min-w-0 flex-1 items-baseline gap-3">
                             <span className="shrink-0 text-2 font-medium text-foreground">
-                              {section.title}
+                              {localizedSpaceContextSectionTitle(section, t)}
                             </span>
                             <span className="craft-meta min-w-0 truncate">
                               {sectionMeta(section, t)}
