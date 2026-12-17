@@ -1,9 +1,12 @@
 'use client';
 
 import { useLayoutEffect, useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale } from 'next-intl';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
-import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
+import {
+  resolveSpaceOverviewTitle,
+  spaceScreenShowsBanner,
+} from '@hypha-platform/core/space/screen-layout';
 import { namedSpaceScreen } from '@hypha-platform/epics';
 import { cn } from '@hypha-platform/ui-utils';
 import { TabScreenTitle } from '../../_components/tab-screen-title';
@@ -21,7 +24,6 @@ import { SpaceDashboard } from './space-dashboard';
  * when the banner is off) — not again on the first dashboard tile.
  */
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
-  const t = useTranslations('OverviewOps');
   const locale = useLocale();
   const { space } = useSpaceBySlug(spaceSlug);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
@@ -48,7 +50,7 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
       <TabScreenTitle
         title={namedSpaceScreen(
           'overview',
-          t('pageTitle'),
+          resolveSpaceOverviewTitle(space?.screenLayout?.noun, locale),
           space?.screenLayout,
           locale,
         )}
