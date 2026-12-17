@@ -74,7 +74,11 @@ type HumanChatPanelCallReactPopoverProps = {
 
 const MOODS: readonly CallMood[] = ['energized', 'discouraged', 'tension'];
 
-/** Explicit px throughout: the spacing tokens are remapped. */
+/**
+ * Explicit px throughout: the spacing tokens are remapped. The mood and status
+ * buttons are never narrower than their longest word (statuses: their label);
+ * a row that doesn't fit wraps, so no locale truncates or splits a word.
+ */
 const menuButtonClass =
   'border-0 text-[#f4f4f5] transition-colors hover:bg-[#3f3f46] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-not-allowed disabled:opacity-50';
 /** Last in `cn`: an active button keeps its look while it is disabled. */
@@ -83,7 +87,7 @@ const menuButtonPressedClass =
 const menuDividerClass = 'h-px shrink-0 bg-[rgba(63,63,70,0.6)]';
 const statusButtonClass = cn(
   menuButtonClass,
-  'flex min-w-0 flex-1 items-center justify-center gap-[6px] whitespace-nowrap rounded-[8px] border border-solid border-[rgba(82,82,91,0.5)] px-[6px] py-[9px] text-[12px] leading-[16px] [@media(pointer:coarse)]:min-h-[44px]',
+  'flex min-w-[min-content] flex-1 items-center justify-center gap-[6px] whitespace-nowrap rounded-[8px] border border-solid border-[rgba(82,82,91,0.5)] px-[6px] py-[9px] text-[12px] leading-[16px] [@media(pointer:coarse)]:min-h-[44px]',
 );
 
 /** The in-call reactions menu. From the bottom up: statuses, moods, emoji. */
@@ -272,7 +276,7 @@ export function HumanChatPanelCallReactPopover({
 
             <div className={menuDividerClass} />
 
-            <div className="flex gap-[6px]">
+            <div className="flex flex-wrap gap-[6px]">
               {MOODS.map((mood) => (
                 <button
                   key={mood}
@@ -282,7 +286,7 @@ export function HumanChatPanelCallReactPopover({
                   aria-pressed={localMood === mood}
                   className={cn(
                     menuButtonClass,
-                    'flex min-w-0 flex-1 basis-0 flex-col items-center gap-[5px] rounded-[8px] border border-solid border-[rgba(82,82,91,0.5)] px-[2px] pb-[7px] pt-[9px] text-[11px] font-medium leading-[13px]',
+                    'flex min-w-[min-content] flex-1 basis-0 flex-col items-center gap-[5px] rounded-[8px] border border-solid border-[rgba(82,82,91,0.5)] px-[2px] pb-[7px] pt-[9px] text-[11px] font-medium leading-[13px]',
                     localMood === mood && menuButtonPressedClass,
                   )}
                   onClick={() => {
@@ -291,16 +295,14 @@ export function HumanChatPanelCallReactPopover({
                   }}
                 >
                   <CallStateIcon kind={mood} sizePx={24} />
-                  <span className="max-w-full break-words text-center [hyphens:auto]">
-                    {t(MOOD_LABEL_KEY[mood])}
-                  </span>
+                  <span className="text-center">{t(MOOD_LABEL_KEY[mood])}</span>
                 </button>
               ))}
             </div>
 
             <div className={menuDividerClass} />
 
-            <div className="flex gap-[6px]">
+            <div className="flex flex-wrap gap-[6px]">
               <button
                 type="button"
                 disabled={disabled}
@@ -320,7 +322,7 @@ export function HumanChatPanelCallReactPopover({
                   sizePx={18}
                   className="shrink-0"
                 />
-                <span className="min-w-0 truncate">
+                <span>
                   {localHandRaised ? t('callLowerHand') : t('callRaiseHand')}
                 </span>
               </button>
@@ -339,9 +341,7 @@ export function HumanChatPanelCallReactPopover({
                   strokeWidth={1.75}
                   aria-hidden
                 />
-                <span className="min-w-0 truncate">
-                  {t('callReactBeRightBack')}
-                </span>
+                <span>{t('callReactBeRightBack')}</span>
               </button>
             </div>
           </div>
