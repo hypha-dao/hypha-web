@@ -40,6 +40,7 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_quest_task',
       'hypha_list_compass_sections',
       'hypha_get_compass_section',
+      'hypha_get_compass_section_discussion',
     ]);
   });
 
@@ -67,7 +68,7 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_delete_compass_section',
       'hypha_comment_compass_section',
     ]);
-    expect(names).toHaveLength(29);
+    expect(names).toHaveLength(30);
   });
 
   it('with writes off, every tool is read-only and closed-world', async () => {
@@ -124,6 +125,7 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_quest_task',
       'hypha_list_compass_sections',
       'hypha_get_compass_section',
+      'hypha_get_compass_section_discussion',
       'hypha_create_signal',
       'hypha_comment_signal',
       'hypha_update_quest',

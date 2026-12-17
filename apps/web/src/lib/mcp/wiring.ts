@@ -14,6 +14,7 @@ import {
   getAbsoluteAppUrl,
   getMyMembership,
   getCompassSection,
+  getCompassSectionDiscussion,
   getMyVote,
   getQuest,
   getQuestTask,
@@ -242,6 +243,12 @@ export const mcpHandlers = createMcpRequestHandlers({
         listCompassSections(input, { actor: caller, channelId }),
       getCompassSection: (input, caller) =>
         getCompassSection(input, { actor: caller, channelId }),
+      getCompassSectionDiscussion: (input, caller) =>
+        getCompassSectionDiscussion(
+          input,
+          { actor: caller, channelId },
+          { environment: matrixEnvironment() },
+        ),
       createSignal: async (input, caller) => {
         const ctx = writeContext(caller, channelId);
         if (!ctx) return notAllowed();

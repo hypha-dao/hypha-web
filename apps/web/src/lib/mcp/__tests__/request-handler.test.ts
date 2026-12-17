@@ -317,6 +317,7 @@ describe('the real SDK client against the handler', () => {
       'hypha_get_quest_task',
       'hypha_list_compass_sections',
       'hypha_get_compass_section',
+      'hypha_get_compass_section_discussion',
     ]);
 
     const list = await client.callTool({
@@ -849,6 +850,7 @@ describe('the write tool and the step-up (#2744)', () => {
     expect(names).not.toContain('hypha_update_compass_section');
     expect(names).not.toContain('hypha_delete_compass_section');
     expect(names).not.toContain('hypha_comment_compass_section');
+    expect(names).toContain('hypha_get_compass_section_discussion');
     await client.close();
   });
 });
