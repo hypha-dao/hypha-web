@@ -154,8 +154,9 @@ async function blockBefore(
   time: Date,
 ): Promise<bigint> {
   const seconds = BigInt(Math.floor(time.getTime() / 1000));
+  // Strictly: several blocks share one second, and all of the first second counts.
   const isBefore = async (blockNumber: bigint) =>
-    (await read(() => client.getBlock({ blockNumber }))).timestamp <= seconds;
+    (await read(() => client.getBlock({ blockNumber }))).timestamp < seconds;
   if (await isBefore(latest)) return latest;
   let after = latest;
   let before = latest;

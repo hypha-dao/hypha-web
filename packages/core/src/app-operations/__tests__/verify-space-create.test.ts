@@ -509,6 +509,18 @@ describe('verifySpaceCreate', () => {
       });
     });
 
+    it('finds one in the very second the search starts from, shared with the head', async () => {
+      // The server clock is 30 s ahead: the head has the cut-off's own second.
+      const { c, timeOf } = chain({
+        head: 71_000_004n,
+        headAge: -29.2,
+        included: 71_000_001n,
+      });
+      expect(timeOf(71_000_004n)).toBe(BEFORE);
+      expect(timeOf(71_000_001n)).toBe(BEFORE);
+      expect((await search(c)).r).toMatchObject({ kind: 'verified' });
+    });
+
     it('rescans the newest minute next time', async () => {
       const { c } = chain({ head: 1_000_000n, headAge: 100 });
       const { r, calls } = await search(c);

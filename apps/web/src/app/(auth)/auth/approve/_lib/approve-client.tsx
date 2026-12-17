@@ -200,7 +200,7 @@ export function ApproveClient({
     const startedAt = Date.now();
     const poll = async (count: number) => {
       const r = await step({ step: 'status' }).catch(() => null);
-      if (stopped) return;
+      if (stopped || ended.current) return;
       const next = r?.ok ? (r.body.view as ApproveView | undefined) : undefined;
       if (next?.status === 'submitted') setPhase('waiting');
       else if (next?.status === 'unknown') {
