@@ -70,6 +70,11 @@ export type ApprovalClient = {
 };
 
 export type ApprovalDeps = ConfirmDeps & {
+  /**
+   * Whether the integration API is switched on now. Off, nothing new can be approved; what was
+   * already approved is still recorded and confirmed, as the wallet may have sent it.
+   */
+  apiEnabled(): Promise<boolean>;
   /** The channel a URL names, when it can be served (active, with an active source). */
   findChannel(slug: string): Promise<{ id: string; slug: string } | null>;
   /** Makes the channel's data reachable for the rest of the request. */
@@ -280,6 +285,7 @@ export async function approveOperation(
   const now = deps.now?.() ?? new Date();
   if (readOperationStatus(opened.op, now) !== 'pending')
     return { ok: false, code: 'not_pending' };
+  if (!(await deps.apiEnabled())) return { ok: false, code: 'unavailable' };
   if (!(await appAllowed(opened, deps)))
     return { ok: false, code: 'app_not_allowed' };
   const wallet = await deps.wallet(where.sub);

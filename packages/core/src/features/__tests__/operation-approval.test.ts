@@ -109,6 +109,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   deps = {
     now: vi.fn(() => NOW),
+    apiEnabled: vi.fn(async () => true),
     findChannel: vi.fn(async () => CHANNEL),
     openChannel: vi.fn(async () => true),
     findClient: vi.fn(async () => ({
@@ -281,6 +282,18 @@ describe('approve', () => {
     deps.signerProof.mockResolvedValueOnce('invalid');
     expect(await approve()).toEqual({ ok: false, code: 'signer_invalid' });
     expect(store.claimOperationForSigning).not.toHaveBeenCalled();
+  });
+
+  it('the live switch off: nothing new is approved, and what was approved is still recorded', async () => {
+    deps.apiEnabled.mockResolvedValue(false);
+    expect(await approve()).toEqual({ ok: false, code: 'unavailable' });
+    expect(store.claimOperationForSigning).not.toHaveBeenCalled();
+    store.selectOperationById.mockResolvedValue(
+      op({ status: 'signing', approvedAt: NOW }),
+    );
+    expect(
+      await reportUserOperation({ ...where, userOpHash: USER_OP }, deps),
+    ).toEqual({ ok: true, status: 'submitted' });
   });
 
   it('refuses when the app grant is paused or no longer allows spaces:create', async () => {

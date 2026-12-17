@@ -89,4 +89,8 @@ export const operationConfirmDeps = createConfirmDeps();
 /** The approval page's dependencies, on the same source environment as the API's requests. */
 export const operationApprovalDeps = createApprovalDeps({
   environment: SOURCE_ENVIRONMENT,
+  apiEnabled: async () => {
+    const { active } = getApiV2Config();
+    return active !== null && isAuthServerResourceEnabled(active.audience);
+  },
 });

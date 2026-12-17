@@ -25,11 +25,15 @@ import { privySignerProofCheck, privyWalletResolver } from './privy-ports';
  */
 export function createApprovalDeps({
   environment,
+  apiEnabled,
 }: {
   environment: string;
+  /** The API's live switch, the one its requests check. */
+  apiEnabled: ApprovalDeps['apiEnabled'];
 }): ApprovalDeps {
   return {
     ...createConfirmDeps(),
+    apiEnabled,
     findChannel: (slug) => findServedChannel({ slug, environment }),
     openChannel: (channelId) =>
       openChannelSource(channelId, {
