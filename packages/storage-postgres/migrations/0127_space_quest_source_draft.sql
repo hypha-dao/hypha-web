@@ -5,7 +5,7 @@
 -- draft does not block and later retries skip consume.
 -- Additive. Hand-authored (repo convention: IF NOT EXISTS; drizzle-kit
 -- generate/migrate/push are not used for authoring).
--- Numbered 0124 after main's 0123_document_video_url.
+-- Numbered 0127 after main's 0126_app_operations_rls.
 -- Rollback: ALTER TABLE space_quests DROP COLUMN IF EXISTS source_draft_updated_at;
 --           ALTER TABLE space_quests DROP COLUMN IF EXISTS source_draft_id;
 

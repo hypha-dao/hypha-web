@@ -6616,6 +6616,12 @@
           "help": "Drafts are for you to review and submit. Updates go only on quests you lead or belong to, in your name. Updates cannot be edited or removed. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can write quest drafts and post quest updates in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
+        "spacesCreate": {
+          "title": "Create Spaces",
+          "covers": "Prepare new Spaces for you to approve.",
+          "help": "Nothing is created until you approve each Space on Hypha and sign it with your wallet. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can ask you to create Spaces in your name. Allow it only if you trust this app and started this yourself."
+        },
         "offlineAccess": {
           "title": "Stay connected",
           "covers": "Keep the app signed in without asking you again.",

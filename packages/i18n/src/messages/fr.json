@@ -6594,6 +6594,12 @@
           "help": "Les brouillons sont à relire et soumettre par vous. Les mises à jour ne vont que sur les quêtes que vous menez ou dont vous faites partie, en votre nom. Les mises à jour ne peuvent être ni modifiées ni supprimées. Non sélectionné sauf si vous cochez la case.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra rédiger des brouillons de quêtes et publier des mises à jour de quêtes en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
+        "spacesCreate": {
+          "title": "Créer des Spaces",
+          "covers": "Préparer de nouveaux Spaces que vous approuvez.",
+          "help": "Rien n'est créé avant que vous approuviez chaque Space sur Hypha et le signiez avec votre portefeuille. Non sélectionné sauf si vous le cochez.",
+          "warning": "Hypha n'a pas approuvé cette application. Si vous l'autorisez, elle peut vous demander de créer des Spaces en votre nom. Autorisez-la seulement si vous lui faites confiance et que vous avez lancé ceci vous-même."
+        },
         "offlineAccess": {
           "title": "Rester connecté",
           "covers": "Garder l’application connectée sans vous le redemander.",
