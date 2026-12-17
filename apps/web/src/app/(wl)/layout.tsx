@@ -216,8 +216,9 @@ export default async function WhiteLabelRootLayout({
                       Messages (the panel mounts in the Space layout);
                       notifications are not mounted. The call engine and
                       window mount here, above the Space layout, so a call
-                      survives tab changes and a language switch; only where
-                      the partner site has calls on (elsewhere readers get the
+                      stays up across tab changes (a language change reloads
+                      the page and the engine rejoins the call); only where the
+                      partner site has calls on (elsewhere readers get the
                       dock's idle state). */}
                     <ConditionalMatrixProvider enabled={chatOn}>
                       <MemberPresenceProvider>

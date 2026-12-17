@@ -357,7 +357,11 @@ describe('the call routes on a host', () => {
     handler(
       new NextRequest(`https://x.example${path}`, {
         method: 'POST',
-        headers: { authorization: 'Bearer t', ...headers },
+        headers: {
+          authorization: 'Bearer t',
+          'x-correlation-id': 'correlation-1',
+          ...headers,
+        },
         body: JSON.stringify(body),
       }),
     );

@@ -506,6 +506,23 @@ describe("dock: go to the call's Space", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it('links in the given language when the path names none', async () => {
+    const navigate = vi.fn();
+    nav.pathname = '/overview';
+    makeDock();
+    render(
+      <GlobalCallDockOverlay
+        useMembers={vi.fn() as never}
+        navigate={navigate}
+        locale="pt"
+      />,
+    );
+    openSpace();
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith('/pt/dho/example-space/coherence'),
+    );
+  });
+
   it('stays put on the Signals tab itself', async () => {
     const push = vi.fn();
     nav.push = push;
