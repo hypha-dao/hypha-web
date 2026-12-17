@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   CallTileSepia,
@@ -154,6 +154,85 @@ describe('the badge stack', () => {
 
   it('renders nothing for a person with no state', () => {
     expect(badges(NO_CALL_TILE_REACTIONS, false).firstElementChild).toBeNull();
+  });
+});
+
+describe('badges on a short tile', () => {
+  const full: CallTileReactions = {
+    mood: { id: 1, kind: 'tension', startedAt: Date.now() },
+    emoji: ['👍', '👏', '🎉'].map((emoji, i) => ({
+      id: 10 + i,
+      emoji,
+      at: Date.now(),
+    })),
+    flashId: null,
+  };
+  const badges = (tileHeight?: number) =>
+    Array.from(
+      render(
+        <CallTileStateBadges
+          reactions={full}
+          handRaised
+          order={1}
+          compact
+          tileHeight={tileHeight}
+          t={(key) => key}
+        />,
+      ).container.querySelectorAll('[data-badge]'),
+    ).map((el) =>
+      el.getAttribute('data-badge') === 'emoji'
+        ? el.textContent
+        : el.getAttribute('data-badge'),
+    );
+
+  it.each([
+    [undefined, ['attention', 'mood', '👍', '👏', '🎉']],
+    [200, ['attention', 'mood', '👍', '👏', '🎉']],
+    [110, ['attention', 'mood', '👏', '🎉']],
+    [90, ['attention', 'mood', '🎉']],
+    [70, ['attention', '🎉']],
+    [40, ['🎉']],
+  ])('at %s px shows %j', (tileHeight, expected) => {
+    expect(badges(tileHeight)).toEqual(expected);
+  });
+});
+
+describe('a badge that mounts late', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const delays = (reactions: CallTileReactions) =>
+    render(
+      <CallTileStateBadges
+        reactions={reactions}
+        handRaised={false}
+        order={null}
+        compact={false}
+        t={(key) => key}
+      />,
+    ).container.querySelector<HTMLElement>('[data-badge]')!.style
+      .animationDelay;
+
+  it('times a mood from when it started', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(10_000);
+    expect(
+      delays({
+        ...NO_CALL_TILE_REACTIONS,
+        mood: { id: 1, kind: 'tension', startedAt: 7_000 },
+      }),
+    ).toBe('-3000ms, 1700ms');
+  });
+
+  it('times an emoji from when it was sent', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(10_000);
+    expect(
+      delays({
+        ...NO_CALL_TILE_REACTIONS,
+        emoji: [{ id: 1, emoji: '🎉', at: 9_000 }],
+      }),
+    ).toBe('-1000ms, -740ms, 3200ms');
   });
 });
 

@@ -30,6 +30,7 @@ const idleCallDock: CallDockSnapshot = {
   savedCapture: null,
   raisedHands: [],
   localMood: null,
+  localEmojiCapped: false,
   dismissSavedCapture: noop,
   boundRoomId: null,
   boundSpaceSlug: null,

@@ -103,6 +103,7 @@ import {
   CallTileStateRing,
   CallTileStateStyles,
   resolveCallTileStateKind,
+  type CallTileEdgeKind,
   type CallTileStateKind,
 } from './call-tile-state';
 import { CallConnectionQualityBadge } from './call-connection-quality-badge';
@@ -829,7 +830,7 @@ function HumanChatPanelCallStageMain({
   const hasMyceliumEdge = (rect: CallLayoutRect | undefined) =>
     myceliumLattice && rect != null && callMyceliumHasSoftEdge(rect);
   /** States are per person, edges per slot: what each person's edge glows for. */
-  const edgeStates: Record<string, CallTileStateKind> = {};
+  const edgeStates: Record<string, CallTileEdgeKind> = {};
   if (myceliumLattice) {
     for (const tile of tiles) {
       if (tile.kind === 'share') continue;
@@ -838,6 +839,7 @@ function HumanChatPanelCallStageMain({
       const { reactions, handRaised } = reactionPropsFor(userId);
       const state = resolveCallTileStateKind(reactions, handRaised);
       if (state) edgeStates[tile.key] = state;
+      else if (reactions.flashId !== null) edgeStates[tile.key] = 'emoji';
     }
   }
 
@@ -861,6 +863,7 @@ function HumanChatPanelCallStageMain({
           showStateRing={!hasMyceliumEdge(rect)}
           panelMobileLayout={isPhonePanelLayout}
           smallTile={smallTile}
+          tileHeight={rect?.h}
           t={t}
         />
       );
@@ -883,6 +886,7 @@ function HumanChatPanelCallStageMain({
           activeSpeakerKey === feedKeyForActive(tile.feed)
         }
         smallTile={smallTile}
+        tileHeight={rect?.h}
         /**
          * #2597: a camera fills its tile (the solver keeps tiles near 4:3..16:9, so little is
          * cropped); a screen share is never cropped.
@@ -1281,11 +1285,13 @@ function CallParticipantPlaceholderTile({
   showStateRing = true,
   panelMobileLayout = false,
   smallTile = false,
+  tileHeight,
   t,
 }: {
   client: MatrixClient | null;
   roomId: string | null;
   userId: string;
+  tileHeight?: number;
   currentUserId: string | null;
   currentUserProfileAvatarUrl?: string | null;
   isFullView: boolean;
@@ -1362,6 +1368,7 @@ function CallParticipantPlaceholderTile({
           handRaised={handRaised}
           order={raiseHandOrder}
           compact={isPip || useMobilePlaceholderChrome}
+          tileHeight={tileHeight}
           t={t}
         />
       </div>
@@ -1610,6 +1617,7 @@ const CallFeedTile = ({
   offscreen = false,
   allowVideoSuspend = false,
   smallTile = false,
+  tileHeight,
   reconnecting = false,
   t,
 }: {
@@ -1617,6 +1625,7 @@ const CallFeedTile = ({
   roomId: string | null;
   currentUserProfileAvatarUrl?: string | null;
   feed: CallFeed;
+  tileHeight?: number;
   /** The participant left within the slot grace: last feed plus a reconnecting state. */
   reconnecting?: boolean;
   panelMobileLayout?: boolean;
@@ -1674,6 +1683,7 @@ const CallFeedTile = ({
       offscreen={offscreen}
       allowVideoSuspend={allowVideoSuspend}
       smallTile={smallTile}
+      tileHeight={tileHeight}
       reconnecting={reconnecting}
       t={t}
     />
@@ -1706,11 +1716,13 @@ const FeedContent = ({
   offscreen = false,
   allowVideoSuspend = false,
   smallTile = false,
+  tileHeight,
   reconnecting = false,
   t,
 }: {
   client: MatrixClient | null;
   roomId: string | null;
+  tileHeight?: number;
   room: MatrixRoom | null;
   currentUserId: string | null;
   currentUserProfileAvatarUrl?: string | null;
@@ -2158,6 +2170,7 @@ const FeedContent = ({
             handRaised={handRaised}
             order={raiseHandOrder}
             compact={compactBadges}
+            tileHeight={tileHeight}
             className="ms-auto"
             t={t}
           />

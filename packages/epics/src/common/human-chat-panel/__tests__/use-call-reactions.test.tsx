@@ -493,6 +493,50 @@ describe('useCallReactions between two people who each joined on their own', () 
     expect(emojiOn(alice, ALICE)).toEqual(['🎉']);
   });
 
+  it('says when the cap is reached, and when it is over', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const capped = () => alice.hook.result.current.localEmojiCapped;
+
+    for (let i = 0; i < 4; i += 1) await react(alice, '👍');
+    expect(capped()).toBe(false);
+    await react(alice, '👍');
+    expect(capped()).toBe(true);
+    await advance(4_500);
+    expect(capped()).toBe(false);
+  });
+
+  it('sends Be right back past the emoji cap, once while it shows', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+
+    for (let i = 0; i < 5; i += 1) await react(alice, '👍');
+    await react(alice, '⏳');
+    expect(alice.client.sendEvent).toHaveBeenCalledTimes(6);
+    expect(emojiOn(bob, ALICE).at(-1)).toBe('⏳');
+    await react(alice, '⏳');
+    expect(alice.client.sendEvent).toHaveBeenCalledTimes(6);
+    await advance(4_500);
+    await react(alice, '⏳');
+    expect(alice.client.sendEvent).toHaveBeenCalledTimes(7);
+  });
+
+  it('does not count a failed send against the cap', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const server = createServer();
+    const alice = await server.join(ALICE);
+
+    for (let i = 0; i < 5; i += 1) {
+      alice.client.sendEvent.mockRejectedValueOnce(new Error('offline'));
+      await react(alice, '👍');
+    }
+    expect(alice.hook.result.current.localEmojiCapped).toBe(false);
+    await react(alice, '🎉');
+    expect(emojiOn(alice, ALICE)).toEqual(['🎉']);
+    warn.mockRestore();
+  });
+
   it('flashes for 900 ms after the newest emoji, and not for a mood', async () => {
     const server = createServer();
     const alice = await server.join(ALICE);

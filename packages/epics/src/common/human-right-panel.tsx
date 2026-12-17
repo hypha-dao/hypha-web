@@ -1957,6 +1957,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     canSendCallReactions,
     localHandRaised,
     localMood,
+    localEmojiCapped,
     sendReaction,
     sendMood,
     toggleRaiseHand,
@@ -7627,6 +7628,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
                   canSendCallReactions={canSendCallReactions}
                   localHandRaised={localHandRaised}
                   localMood={localMood}
+                  localEmojiCapped={localEmojiCapped}
                   onSendReaction={sendReaction}
                   onSendMood={sendMood}
                   onToggleRaiseHand={toggleRaiseHand}

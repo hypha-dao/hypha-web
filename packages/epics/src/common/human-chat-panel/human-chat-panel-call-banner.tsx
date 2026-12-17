@@ -146,6 +146,7 @@ type HumanChatPanelCallBannerProps = {
   localHandRaised?: boolean;
   /** The own mood while it runs. */
   localMood?: CallMood | null;
+  localEmojiCapped?: boolean;
   onSendReaction?: (emoji: string) => void | Promise<void>;
   onSendMood?: (mood: CallMood) => void | Promise<void>;
   onToggleRaiseHand?: () => void | Promise<void>;
@@ -249,6 +250,7 @@ export function HumanChatPanelCallBanner({
   canSendCallReactions = false,
   localHandRaised = false,
   localMood = null,
+  localEmojiCapped = false,
   onSendReaction,
   onSendMood,
   onToggleRaiseHand,
@@ -710,6 +712,7 @@ export function HumanChatPanelCallBanner({
                 canSendCallReactions={canSendCallReactions}
                 localHandRaised={localHandRaised}
                 localMood={localMood}
+                localEmojiCapped={localEmojiCapped}
                 onSendReaction={onSendReaction}
                 onSendMood={onSendMood}
                 onToggleRaiseHand={onToggleRaiseHand}

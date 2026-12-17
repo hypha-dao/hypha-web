@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import {
   CALL_EMOJI_REACTION_MS,
   CALL_MOOD_MS,
@@ -19,9 +19,13 @@ import type { CallTileReactions } from './use-call-reactions';
 /** A state that holds the tile: a running mood, or else Attention. */
 export type CallTileStateKind = CallMood | 'attention';
 
+/** What a mycelium edge can show: a state, or the short white flash after an emoji. */
+export type CallTileEdgeKind = CallTileStateKind | 'emoji';
+
 export const CALL_TILE_STATE_COLORS: Readonly<
-  Record<CallTileStateKind, string>
+  Record<CallTileEdgeKind, string>
 > = {
+  emoji: '#ffffff',
   attention: '#fde047',
   energized: '#4ade80',
   discouraged: '#b8a48c',
@@ -41,10 +45,12 @@ export function resolveCallTileStateKind(
  * where nothing may move (reduced motion).
  */
 export function callTileStateLift(
-  kind: CallTileStateKind,
+  kind: CallTileEdgeKind,
   tSeconds: number | null,
 ): number {
   switch (kind) {
+    case 'emoji':
+      return 0.5;
     case 'energized':
       return 0.42 + (tSeconds === null ? 0 : 0.06 * Math.sin(2.4 * tSeconds));
     case 'tension':
@@ -126,12 +132,73 @@ export function CallTileStateStyles() {
   return <style data-call-tile-state-styles="">{CSS}</style>;
 }
 
+/**
+ * A badge whose animations are timed from when its reaction started: one that mounts late (the
+ * stage moved to another window, a placeholder became a video tile) picks up where it would be.
+ */
+function TimedBadge({
+  startedAt,
+  delaysMs,
+  children,
+  ...props
+}: {
+  startedAt: number;
+  /** The delay of each of the badge's animations, in the order of the CSS. */
+  delaysMs: readonly number[];
+  children: ReactNode;
+} & Record<string, unknown>) {
+  /** Read once: a delay that changed under a running animation would move it again. */
+  const [elapsed] = useState(() => Math.max(0, Date.now() - startedAt));
+  return (
+    <span
+      {...props}
+      className="hypha-call-state-badge"
+      role="img"
+      style={{
+        animationDelay: delaysMs.map((ms) => `${ms - elapsed}ms`).join(', '),
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
+ * How many badges fit down a tile of this height. The newest emoji is kept first, then Attention,
+ * the mood, and older emoji while there is room.
+ */
+function badgesThatFit(
+  tileHeight: number | undefined,
+  compact: boolean,
+  handRaised: boolean,
+  { mood, emoji }: CallTileReactions,
+) {
+  if (tileHeight === undefined) return { handRaised, mood, emoji };
+  const gap = 4;
+  let slots = Math.max(
+    1,
+    Math.floor((tileHeight - 16 + gap) / ((compact ? 20 : 24) + gap)),
+  );
+  const newest = emoji.length > 0 ? 1 : 0;
+  slots -= newest;
+  const attentionFits = handRaised && slots > 0;
+  if (attentionFits) slots -= 1;
+  const moodFits = mood !== null && slots > 0;
+  if (moodFits) slots -= 1;
+  return {
+    handRaised: attentionFits,
+    mood: moodFits ? mood : null,
+    emoji: emoji.slice(Math.max(0, emoji.length - newest - slots)),
+  };
+}
+
 /** Top to bottom: Attention with its place in line, the mood, the emoji. */
 export function CallTileStateBadges({
   reactions,
   handRaised,
   order,
   compact,
+  tileHeight,
   className,
   t,
 }: {
@@ -139,11 +206,14 @@ export function CallTileStateBadges({
   handRaised: boolean;
   order: number | null;
   compact: boolean;
+  /** The tile's height in px, when known: badges that would not fit are left out. */
+  tileHeight?: number;
   className?: string;
   t: (key: string, values?: Record<string, string | number>) => string;
 }) {
-  const { mood, emoji } = reactions;
-  if (!handRaised && !mood && emoji.length === 0) return null;
+  const shown = badgesThatFit(tileHeight, compact, handRaised, reactions);
+  const { mood, emoji } = shown;
+  if (!shown.handRaised && !mood && emoji.length === 0) return null;
   const iconPx = compact ? 14 : 16;
   const attentionLabel =
     order != null
@@ -154,7 +224,7 @@ export function CallTileStateBadges({
       data-call-tile-state-badges=""
       className={cn('flex shrink-0 flex-col items-end gap-[4px]', className)}
     >
-      {handRaised ? (
+      {shown.handRaised ? (
         <span
           className="hypha-call-state-badge"
           data-badge="attention"
@@ -168,31 +238,31 @@ export function CallTileStateBadges({
         </span>
       ) : null}
       {mood ? (
-        <span
+        <TimedBadge
           /** A new mood is a new badge: its animations start over. */
           key={`mood-${mood.id}`}
-          className="hypha-call-state-badge"
+          startedAt={mood.startedAt}
+          delaysMs={[0, CALL_MOOD_MS - 300]}
           data-badge="mood"
           data-mood={mood.kind}
           data-compact={compact ? '' : undefined}
-          role="img"
           aria-label={t(MOOD_LABEL_KEY[mood.kind])}
           title={t(MOOD_LABEL_KEY[mood.kind])}
         >
           <CallStateIcon kind={mood.kind} sizePx={iconPx} />
-        </span>
+        </TimedBadge>
       ) : null}
       {emoji.map((entry) => (
-        <span
+        <TimedBadge
           key={`emoji-${entry.id}`}
-          className="hypha-call-state-badge"
+          startedAt={entry.at}
+          delaysMs={[0, 260, CALL_EMOJI_REACTION_MS - 300]}
           data-badge="emoji"
           data-compact={compact ? '' : undefined}
-          role="img"
           aria-label={entry.emoji}
         >
           {entry.emoji}
-        </span>
+        </TimedBadge>
       ))}
     </div>
   );

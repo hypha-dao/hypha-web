@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -48,6 +48,8 @@ type HumanChatPanelCallReactPopoverProps = {
   localHandRaised: boolean;
   /** The own mood while it runs: the mood buttons wait it out. */
   localMood?: CallMood | null;
+  /** The own emoji sends are at their limit for a moment. */
+  localEmojiCapped?: boolean;
   onSendReaction: (emoji: string) => void;
   onSendMood?: (mood: CallMood) => void;
   onToggleRaiseHand: () => void;
@@ -96,6 +98,7 @@ export function HumanChatPanelCallReactPopover({
   reactionsSendReady = true,
   localHandRaised,
   localMood = null,
+  localEmojiCapped = false,
   onSendReaction,
   onSendMood,
   onToggleRaiseHand,
@@ -113,21 +116,8 @@ export function HumanChatPanelCallReactPopover({
   const t = useTranslations('HumanChatPanel');
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = openProp ?? uncontrolledOpen;
-  const panelRef = useRef<HTMLDivElement | null>(null);
   const isFull = variant === 'floating';
   const isPip = pip;
-
-  /**
-   * PiP's panel has a small max-height, so the statuses (the bottom row)
-   * start below the fold. They're the higher-value actions in a
-   * floating window, so land there by default instead of the top section.
-   */
-  useEffect(() => {
-    if (!open || !isPip) return;
-    const node = panelRef.current;
-    if (!node) return;
-    node.scrollTop = node.scrollHeight;
-  }, [isPip, open]);
 
   const setOpen = (next: boolean) => {
     onOpenChangeProp?.(next);
@@ -181,6 +171,11 @@ export function HumanChatPanelCallReactPopover({
     'z-[140] box-border max-h-[min(70vh,calc(100dvh-8rem),var(--hypha-call-dock-popover-max-h,9999px))] overflow-y-auto overflow-x-hidden rounded-[12px] border border-solid border-[#3f3f46] bg-[#09090b] p-[8px] text-[#f4f4f5] shadow-xl',
     isPip
       ? cn(
+          /**
+           * A PiP window can be too short for the menu: a reversed column starts scrolled to the
+           * statuses at the bottom, whenever the height cap arrives.
+           */
+          'flex flex-col-reverse',
           /**
            * `fixed` anchors to the PiP window's own viewport: centering on the
            * trigger would not clamp to the window, because the trigger sits
@@ -246,10 +241,7 @@ export function HumanChatPanelCallReactPopover({
       )}
       {open ? (
         <div
-          ref={(node) => {
-            panelRef.current = node;
-            if (menuContentRef) menuContentRef.current = node;
-          }}
+          ref={menuContentRef}
           role="menu"
           data-testid="call-react-popover-content"
           data-call-interactive
@@ -261,7 +253,7 @@ export function HumanChatPanelCallReactPopover({
                 <button
                   key={emoji}
                   type="button"
-                  disabled={emojiActionsDisabled}
+                  disabled={emojiActionsDisabled || localEmojiCapped}
                   aria-label={t('callReactSendEmoji', { emoji })}
                   className={cn(
                     menuButtonClass,

@@ -231,6 +231,8 @@ type HumanChatPanelInCallControlsProps = {
   localHandRaised?: boolean;
   /** The own mood while it runs. */
   localMood?: CallMood | null;
+  /** The own emoji sends are at their limit for a moment. */
+  localEmojiCapped?: boolean;
   onSendReaction?: (emoji: string) => void | Promise<void>;
   onSendMood?: (mood: CallMood) => void | Promise<void>;
   onToggleRaiseHand?: () => void | Promise<void>;
@@ -281,6 +283,7 @@ export function HumanChatPanelInCallControls({
   canSendCallReactions = false,
   localHandRaised = false,
   localMood = null,
+  localEmojiCapped = false,
   onSendReaction,
   onSendMood,
   onToggleRaiseHand,
@@ -684,6 +687,7 @@ export function HumanChatPanelInCallControls({
     reactionsSendReady,
     localHandRaised,
     localMood,
+    localEmojiCapped,
     onSendReaction: (emoji: string) => {
       void onSendReaction?.(emoji);
     },

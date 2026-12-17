@@ -23,6 +23,7 @@ import {
   type CallMood,
   type SpaceGroupCallState,
 } from '@hypha-platform/core/client';
+import { CALL_BE_RIGHT_BACK_EMOJI } from './call-zoom-reaction-catalog';
 
 export type CallMoodReaction = {
   id: number;
@@ -387,13 +388,27 @@ export function useCallReactions({
       ) {
         return;
       }
-      /** A click storm must not run into the homeserver's message rate limit. */
+      /**
+       * A click storm must not run into the homeserver's message rate limit. Be right back is not
+       * held back by the emoji before it, only by one of itself that still shows.
+       */
       const now = Date.now();
-      const recent = emojiSendsRef.current.filter(
-        (at) => now - at < CALL_EMOJI_REACTION_MS,
-      );
-      if (recent.length >= CALL_EMOJI_REACTION_MAX) return;
-      emojiSendsRef.current = [...recent, now];
+      const counted = emoji !== CALL_BE_RIGHT_BACK_EMOJI;
+      if (counted) {
+        const recent = emojiSendsRef.current.filter(
+          (at) => now - at < CALL_EMOJI_REACTION_MS,
+        );
+        if (recent.length >= CALL_EMOJI_REACTION_MAX) return;
+        emojiSendsRef.current = [...recent, now];
+        /** The menu's emoji come back when this send leaves the window. */
+        afterDelay(CALL_EMOJI_REACTION_MS, bumpReactions);
+      } else if (
+        tileReactionsRef.current
+          .get(currentUserId)
+          ?.emoji.some((entry) => entry.emoji === emoji)
+      ) {
+        return;
+      }
       const id = showEmoji(currentUserId, emoji);
       try {
         await sendCallReaction({
@@ -404,10 +419,18 @@ export function useCallReactions({
         });
       } catch (error) {
         dropReaction(currentUserId, id);
+        const index = counted ? emojiSendsRef.current.indexOf(now) : -1;
+        if (index >= 0) {
+          emojiSendsRef.current = emojiSendsRef.current.filter(
+            (_, i) => i !== index,
+          );
+          bumpReactions();
+        }
         console.warn('[call-reactions] reaction failed', error);
       }
     },
     [
+      afterDelay,
       callRoomId,
       canSendCallReactions,
       client,
@@ -541,6 +564,10 @@ export function useCallReactions({
     [reactionsVersion],
   );
   const localMood = getTileReactions(currentUserId).mood?.kind ?? null;
+  const localEmojiCapped =
+    emojiSendsRef.current.filter(
+      (at) => Date.now() - at < CALL_EMOJI_REACTION_MS,
+    ).length >= CALL_EMOJI_REACTION_MAX;
 
   const isHandRaised = (userId: string | null | undefined) =>
     Boolean(userId) && raisedHands.some((entry) => entry.userId === userId);
@@ -555,6 +582,7 @@ export function useCallReactions({
     raisedHands,
     localHandRaised,
     localMood,
+    localEmojiCapped,
     sendReaction,
     sendMood,
     toggleRaiseHand,

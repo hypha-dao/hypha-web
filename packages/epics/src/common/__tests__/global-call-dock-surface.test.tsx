@@ -273,10 +273,13 @@ function makeDock(patch: Record<string, unknown> = {}) {
     sendReaction: vi.fn(),
     toggleRaiseHand: vi.fn(),
     raisedHands: [],
-    getFloatingReactions: () => [],
+    localMood: null,
+    localEmojiCapped: false,
+    sendMood: vi.fn(),
+    getTileReactions: () => ({ mood: null, emoji: [], flashId: null }),
     isHandRaised: () => false,
     getRaiseHandOrder: () => null,
-    floatingReactionsVersion: 0,
+    reactionsVersion: 0,
     ...patch,
   };
 }
@@ -425,6 +428,19 @@ describe('dock overlay renders the call surface', () => {
     expect(chip).toBeTruthy();
     fireEvent.click(chip!);
     await waitFor(() => expect(card()?.textContent).toContain('1. '));
+  });
+
+  it('the reactions menu sends a mood through the dock (#2857)', () => {
+    const sendMood = vi.fn();
+    makeDock({ dockMode: 'fullscreen', sendMood });
+    renderDock();
+    fireEvent.click(
+      document.querySelector('[data-testid="call-react-trigger"]')!,
+    );
+    fireEvent.click(
+      document.querySelector('[data-testid="call-mood-button-tension"]')!,
+    );
+    expect(sendMood).toHaveBeenCalledWith('tension');
   });
 
   it('remembers the bar edge in hypha.call.controlsPlacement', () => {

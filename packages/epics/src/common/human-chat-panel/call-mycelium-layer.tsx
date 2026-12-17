@@ -57,7 +57,7 @@ import { useCallMyceliumLoop } from './call-mycelium-loop';
 import {
   CALL_TILE_STATE_COLORS,
   callTileStateLift,
-  type CallTileStateKind,
+  type CallTileEdgeKind,
 } from './call-tile-state';
 import {
   CALL_MYCELIUM_SIGNAL_POOL,
@@ -110,7 +110,7 @@ export type CallMyceliumLayerProps = {
   /** Tile key of the active speaker; only the drawing reacts, tiles never move. */
   activeId?: string | null;
   /** In-call state per tile key: that tile's edge takes the state's color and glows without a voice. */
-  states?: Readonly<Record<string, CallTileStateKind>> | null;
+  states?: Readonly<Record<string, CallTileEdgeKind>> | null;
   /**
    * Where the voice levels come from: the LiveKit room and the stage tiles (key + feed, the feed
    * carries the participant identity). Without them the active speaker counts as "talking".
@@ -333,7 +333,7 @@ function Edge({
 }: {
   tileKey: string;
   moving: boolean;
-  state: CallTileStateKind | null;
+  state: CallTileEdgeKind | null;
 }) {
   return (
     <div
