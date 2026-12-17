@@ -37,7 +37,7 @@ export type CallEmojiReaction = { id: number; emoji: string; at: number };
 /** What one person's tile shows of their reactions right now. */
 export type CallTileReactions = {
   mood: CallMoodReaction | null;
-  /** Oldest first. */
+  /** Oldest first, the newest five. */
   emoji: readonly CallEmojiReaction[];
   /** Set for a moment after an emoji: the id of that emoji. */
   flashId: number | null;
@@ -48,6 +48,12 @@ export const NO_CALL_TILE_REACTIONS: CallTileReactions = {
   emoji: [],
   flashId: null,
 };
+
+/**
+ * One more than a tile shows: an own send that fails (Be right back on top of five emoji) gives the
+ * emoji it pushed out its place back.
+ */
+const KEPT_EMOJI = CALL_EMOJI_REACTION_MAX + 1;
 
 /** How long a tile's ring flashes after an emoji. */
 export const CALL_EMOJI_FLASH_MS = 900;
@@ -199,7 +205,7 @@ export function useCallReactions({
       patchTileReactions(userId, (current) => ({
         ...current,
         emoji: [...current.emoji, { id, emoji, at: Date.now() }].slice(
-          -CALL_EMOJI_REACTION_MAX,
+          -KEPT_EMOJI,
         ),
         flashId: id,
       }));
@@ -558,9 +564,14 @@ export function useCallReactions({
   ]);
 
   const getTileReactions = useCallback(
-    (userId: string | null | undefined): CallTileReactions =>
-      (userId ? tileReactionsRef.current.get(userId) : undefined) ??
-      NO_CALL_TILE_REACTIONS,
+    (userId: string | null | undefined): CallTileReactions => {
+      const kept =
+        (userId ? tileReactionsRef.current.get(userId) : undefined) ??
+        NO_CALL_TILE_REACTIONS;
+      return kept.emoji.length > CALL_EMOJI_REACTION_MAX
+        ? { ...kept, emoji: kept.emoji.slice(-CALL_EMOJI_REACTION_MAX) }
+        : kept;
+    },
     [reactionsVersion],
   );
   const localMood = getTileReactions(currentUserId).mood?.kind ?? null;

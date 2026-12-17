@@ -174,21 +174,40 @@ function TimedBadge({
   );
 }
 
+const BADGE_GAP_PX = 4;
+const BADGE_PX = 24;
+const COMPACT_BADGE_PX = 20;
+/** The stack's own inset in the tile, top and bottom together. */
+const BADGE_STACK_INSET_PX = 16;
+
+/** How far down its tile a person's badges reach, at most (px; 0 without any). */
+export function callTileBadgeColumnHeight(
+  { mood, emoji }: CallTileReactions,
+  handRaised: boolean,
+): number {
+  const count = (handRaised ? 1 : 0) + (mood ? 1 : 0) + emoji.length;
+  return count === 0
+    ? 0
+    : BADGE_STACK_INSET_PX / 2 + count * (BADGE_PX + BADGE_GAP_PX);
+}
+
 /**
- * How many badges fit down a tile of this height. The newest emoji is kept first, then Attention,
+ * How many badges fit in this room down a tile. The newest emoji is kept first, then Attention,
  * the mood, and older emoji while there is room.
  */
 function badgesThatFit(
-  tileHeight: number | undefined,
+  room: number | undefined,
   compact: boolean,
   handRaised: boolean,
   { mood, emoji }: CallTileReactions,
 ) {
-  if (tileHeight === undefined) return { handRaised, mood, emoji };
-  const gap = 4;
+  if (room === undefined) return { handRaised, mood, emoji };
   let slots = Math.max(
     1,
-    Math.floor((tileHeight - 16 + gap) / ((compact ? 20 : 24) + gap)),
+    Math.floor(
+      (room - BADGE_STACK_INSET_PX + BADGE_GAP_PX) /
+        ((compact ? COMPACT_BADGE_PX : BADGE_PX) + BADGE_GAP_PX),
+    ),
   );
   const newest = emoji.length > 0 ? 1 : 0;
   slots -= newest;
@@ -209,7 +228,7 @@ export function CallTileStateBadges({
   handRaised,
   order,
   compact,
-  tileHeight,
+  room,
   className,
   t,
 }: {
@@ -217,12 +236,15 @@ export function CallTileStateBadges({
   handRaised: boolean;
   order: number | null;
   compact: boolean;
-  /** The tile's height in px, when known: badges that would not fit are left out. */
-  tileHeight?: number;
+  /**
+   * The tile's height in px left by the chrome over it, when known: badges that would not fit are
+   * left out.
+   */
+  room?: number;
   className?: string;
   t: (key: string, values?: Record<string, string | number>) => string;
 }) {
-  const shown = badgesThatFit(tileHeight, compact, handRaised, reactions);
+  const shown = badgesThatFit(room, compact, handRaised, reactions);
   const { mood, emoji } = shown;
   if (!shown.handRaised && !mood && emoji.length === 0) return null;
   const iconPx = compact ? 14 : 16;

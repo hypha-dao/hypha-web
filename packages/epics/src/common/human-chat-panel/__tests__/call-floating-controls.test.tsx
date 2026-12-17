@@ -480,7 +480,7 @@ describe('floating call bar', () => {
           `call-mood-button-${mood}`,
         ) as HTMLButtonElement;
         expect(button.disabled).toBe(true);
-        expect(button.getAttribute('aria-pressed')).toBe(
+        expect(button.getAttribute('aria-checked')).toBe(
           String(mood === 'discouraged'),
         );
       }
@@ -491,7 +491,7 @@ describe('floating call bar', () => {
       open({ localHandRaised: true });
       const button = screen.getByTestId('call-raise-hand-button');
       expect(button.textContent).toBe('callLowerHand');
-      expect(button.getAttribute('aria-pressed')).toBe('true');
+      expect(button.getAttribute('aria-checked')).toBe('true');
     });
 
     it('before the own call membership is known, only Attention can be clicked', () => {

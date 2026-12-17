@@ -243,6 +243,7 @@ export function HumanChatPanelCallReactPopover({
         <div
           ref={menuContentRef}
           role="menu"
+          aria-label={t('callReactButton')}
           data-testid="call-react-popover-content"
           data-call-interactive
           className={menuPanelClass}
@@ -253,6 +254,7 @@ export function HumanChatPanelCallReactPopover({
                 <button
                   key={emoji}
                   type="button"
+                  role="menuitem"
                   disabled={emojiActionsDisabled || localEmojiCapped}
                   aria-label={t('callReactSendEmoji', { emoji })}
                   className={cn(
@@ -273,9 +275,10 @@ export function HumanChatPanelCallReactPopover({
                 <button
                   key={mood}
                   type="button"
+                  role="menuitemcheckbox"
                   data-testid={`call-mood-button-${mood}`}
                   disabled={emojiActionsDisabled || localMood !== null}
-                  aria-pressed={localMood === mood}
+                  aria-checked={localMood === mood}
                   className={cn(
                     menuButtonClass,
                     'flex min-w-[min-content] flex-1 basis-0 flex-col items-center gap-[5px] rounded-[8px] border border-solid border-[rgba(82,82,91,0.5)] px-[2px] pb-[7px] pt-[9px] text-[11px] font-medium leading-[13px]',
@@ -299,7 +302,8 @@ export function HumanChatPanelCallReactPopover({
                 type="button"
                 disabled={disabled}
                 data-testid="call-raise-hand-button"
-                aria-pressed={localHandRaised}
+                role="menuitemcheckbox"
+                aria-checked={localHandRaised}
                 className={cn(
                   statusButtonClass,
                   localHandRaised && menuButtonPressedClass,
@@ -320,6 +324,7 @@ export function HumanChatPanelCallReactPopover({
               </button>
               <button
                 type="button"
+                role="menuitem"
                 disabled={emojiActionsDisabled}
                 data-testid="call-be-right-back-button"
                 className={statusButtonClass}

@@ -522,6 +522,32 @@ describe('useCallReactions between two people who each joined on their own', () 
     expect(alice.client.sendEvent).toHaveBeenCalledTimes(7);
   });
 
+  it('gives the emoji a failed Be right back pushed out its place back', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const five = ['👍', '👏', '🎉', '😂', '🚀'];
+
+    for (const emoji of five) await react(alice, emoji);
+    let fail = (_: Error) => {};
+    alice.client.sendEvent.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          fail = reject;
+        }),
+    );
+    act(() => {
+      void alice.hook.result.current.sendReaction('⏳');
+    });
+    expect(emojiOn(alice, ALICE)).toEqual([...five.slice(1), '⏳']);
+    await act(async () => fail(new Error('offline')));
+    await settle();
+    expect(emojiOn(alice, ALICE)).toEqual(five);
+    await advance(4_500);
+    expect(emojiOn(alice, ALICE)).toEqual([]);
+    warn.mockRestore();
+  });
+
   it('does not count a failed send against the cap', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const server = createServer();

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
 import { HumanChatPanelPage } from './pages/human-chat-panel.page';
 import { gotoApp } from './utils/nav-url';
@@ -31,11 +32,17 @@ test.describe('Call in-call controls — react popover (WCUX-REACT-4)', () => {
     const popover = page.getByTestId('call-react-popover-content');
     await expect(popover).toBeVisible();
     await expect(
-      popover.getByRole('button', { name: 'Send 👍' }),
+      popover.getByRole('menuitem', { name: 'Send 👍' }),
     ).toBeVisible();
     for (const mood of ['Energized', 'Discouraged', 'Tension']) {
-      await expect(popover.getByRole('button', { name: mood })).toBeVisible();
+      await expect(
+        popover.getByRole('menuitemcheckbox', { name: mood }),
+      ).toBeVisible();
     }
+    const a11y = await new AxeBuilder({ page })
+      .include('[data-testid="call-react-popover-content"]')
+      .analyze();
+    expect(a11y.violations).toEqual([]);
 
     const attention = page.getByTestId('call-raise-hand-button');
     await expect(attention).toHaveText('Attention');

@@ -7,6 +7,7 @@ import {
   CallTileStateBadges,
   CallTileStateRing,
   CallTileStateStyles,
+  callTileBadgeColumnHeight,
   callTileStateLift,
   resolveCallTileStateKind,
 } from '../call-tile-state';
@@ -157,6 +158,19 @@ describe('the badge stack', () => {
   });
 });
 
+describe('how far down the badges reach', () => {
+  it('is nothing without badges, and counts every badge', () => {
+    expect(callTileBadgeColumnHeight(NO_CALL_TILE_REACTIONS, false)).toBe(0);
+    expect(callTileBadgeColumnHeight(NO_CALL_TILE_REACTIONS, true)).toBe(36);
+    expect(
+      callTileBadgeColumnHeight(
+        { ...afterEmoji, mood: withMood('tension').mood },
+        true,
+      ),
+    ).toBe(92);
+  });
+});
+
 describe('badges on a short tile', () => {
   const full: CallTileReactions = {
     mood: { id: 1, kind: 'tension', startedAt: Date.now() },
@@ -167,7 +181,7 @@ describe('badges on a short tile', () => {
     })),
     flashId: null,
   };
-  const badges = (tileHeight?: number) =>
+  const badges = (room?: number) =>
     Array.from(
       render(
         <CallTileStateBadges
@@ -175,7 +189,7 @@ describe('badges on a short tile', () => {
           handRaised
           order={1}
           compact
-          tileHeight={tileHeight}
+          room={room}
           t={(key) => key}
         />,
       ).container.querySelectorAll('[data-badge]'),
@@ -192,8 +206,8 @@ describe('badges on a short tile', () => {
     [90, ['attention', 'mood', '🎉']],
     [70, ['attention', '🎉']],
     [40, ['🎉']],
-  ])('at %s px shows %j', (tileHeight, expected) => {
-    expect(badges(tileHeight)).toEqual(expected);
+  ])('at %s px shows %j', (room, expected) => {
+    expect(badges(room)).toEqual(expected);
   });
 });
 

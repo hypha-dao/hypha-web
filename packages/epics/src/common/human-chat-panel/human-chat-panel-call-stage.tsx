@@ -101,6 +101,7 @@ import {
   CallTileSepia,
   CallTileStateBadges,
   CallTileStateRing,
+  callTileBadgeColumnHeight,
   CallTileStateStyles,
   resolveCallTileStateKind,
   type CallTileEdgeKind,
@@ -843,7 +844,19 @@ function HumanChatPanelCallStageMain({
     }
   }
 
-  const renderTile = (tile: StageTile, rect: CallLayoutRect | undefined) => {
+  const badgeColumnHeightOf = (tile: StageTile) => {
+    if (tile.kind === 'share') return 0;
+    const { reactions, handRaised } = reactionPropsFor(
+      tile.kind === 'placeholder' ? tile.userId : tile.feed.userId,
+    );
+    return callTileBadgeColumnHeight(reactions, handRaised);
+  };
+
+  const renderTile = (
+    tile: StageTile,
+    rect: CallLayoutRect | undefined,
+    badgeRoom: number | undefined,
+  ) => {
     const offscreen = !rect || !rect.visible || size === null;
     /** Strip and small grid tiles get the compact chrome whatever the window. */
     const smallTile = Boolean(rect && (rect.w < 220 || rect.h < 150));
@@ -863,7 +876,7 @@ function HumanChatPanelCallStageMain({
           showStateRing={!hasMyceliumEdge(rect)}
           panelMobileLayout={isPhonePanelLayout}
           smallTile={smallTile}
-          tileHeight={rect?.h}
+          badgeRoom={badgeRoom}
           t={t}
         />
       );
@@ -886,7 +899,7 @@ function HumanChatPanelCallStageMain({
           activeSpeakerKey === feedKeyForActive(tile.feed)
         }
         smallTile={smallTile}
-        tileHeight={rect?.h}
+        badgeRoom={badgeRoom}
         /**
          * #2597: a camera fills its tile (the solver keeps tiles near 4:3..16:9, so little is
          * cropped); a screen share is never cropped.
@@ -1038,7 +1051,11 @@ function HumanChatPanelCallStageMain({
           const rect = result.rects[tile.key];
           const offsets =
             size && rect && rect.visible
-              ? resolveCallTileChromeOffsets(rect, chromeObstacles)
+              ? resolveCallTileChromeOffsets(
+                  rect,
+                  chromeObstacles,
+                  badgeColumnHeightOf(tile),
+                )
               : NO_CALL_TILE_CHROME_OFFSETS;
           /** Drawn mycelium: the rim of the picture fades out, so labels and badges move in. */
           const rim =
@@ -1101,7 +1118,11 @@ function HumanChatPanelCallStageMain({
                 }px`,
               }}
             >
-              {renderTile(tile, rect)}
+              {renderTile(
+                tile,
+                rect,
+                rect && rect.h - offsets.top - offsets.bottom - 2 * rim,
+              )}
               {tileRadius > 0 ? (
                 /** 1 px inner hairline, drawn over the picture (an inset shadow takes no room). */
                 <span
@@ -1285,13 +1306,13 @@ function CallParticipantPlaceholderTile({
   showStateRing = true,
   panelMobileLayout = false,
   smallTile = false,
-  tileHeight,
+  badgeRoom,
   t,
 }: {
   client: MatrixClient | null;
   roomId: string | null;
   userId: string;
-  tileHeight?: number;
+  badgeRoom?: number;
   currentUserId: string | null;
   currentUserProfileAvatarUrl?: string | null;
   isFullView: boolean;
@@ -1368,7 +1389,7 @@ function CallParticipantPlaceholderTile({
           handRaised={handRaised}
           order={raiseHandOrder}
           compact={isPip || useMobilePlaceholderChrome}
-          tileHeight={tileHeight}
+          room={badgeRoom}
           t={t}
         />
       </div>
@@ -1617,7 +1638,7 @@ const CallFeedTile = ({
   offscreen = false,
   allowVideoSuspend = false,
   smallTile = false,
-  tileHeight,
+  badgeRoom,
   reconnecting = false,
   t,
 }: {
@@ -1625,7 +1646,7 @@ const CallFeedTile = ({
   roomId: string | null;
   currentUserProfileAvatarUrl?: string | null;
   feed: CallFeed;
-  tileHeight?: number;
+  badgeRoom?: number;
   /** The participant left within the slot grace: last feed plus a reconnecting state. */
   reconnecting?: boolean;
   panelMobileLayout?: boolean;
@@ -1683,7 +1704,7 @@ const CallFeedTile = ({
       offscreen={offscreen}
       allowVideoSuspend={allowVideoSuspend}
       smallTile={smallTile}
-      tileHeight={tileHeight}
+      badgeRoom={badgeRoom}
       reconnecting={reconnecting}
       t={t}
     />
@@ -1716,13 +1737,13 @@ const FeedContent = ({
   offscreen = false,
   allowVideoSuspend = false,
   smallTile = false,
-  tileHeight,
+  badgeRoom,
   reconnecting = false,
   t,
 }: {
   client: MatrixClient | null;
   roomId: string | null;
-  tileHeight?: number;
+  badgeRoom?: number;
   room: MatrixRoom | null;
   currentUserId: string | null;
   currentUserProfileAvatarUrl?: string | null;
@@ -2170,7 +2191,7 @@ const FeedContent = ({
             handRaised={handRaised}
             order={raiseHandOrder}
             compact={compactBadges}
-            tileHeight={tileHeight}
+            room={badgeRoom}
             className="ms-auto"
             t={t}
           />
