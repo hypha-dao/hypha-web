@@ -6,9 +6,10 @@ export function listDetailLayer(kind: SlideKind, pathname: string): 0 | 1 {
   if (kind === 'signal') {
     return /\/coherence\/signal(?:\/|$)/.test(pathname) ? 1 : 0;
   }
-  const rest = pathname.match(/\/quests(\/.*)?$/)?.[1] ?? '';
-  if (rest === '' || rest === '/') return 0;
-  return 1;
+  // Create is a full page. Details live under `/quests/quest/`. Shared aside
+  // actions (`select-settings-action`, …) stay on the list.
+  if (/\/quests\/new(?:\/|$)/.test(pathname)) return 1;
+  return /\/quests\/quest(?:\/|$)/.test(pathname) ? 1 : 0;
 }
 
 export function listDetailMotion(

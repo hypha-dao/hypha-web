@@ -93,6 +93,8 @@ vi.mock('@hypha-platform/authentication', () => ({
 vi.mock('@hypha-platform/core/client', () => ({
   DirectionType: { ASC: 'asc', DESC: 'desc' },
   POLL: { BACKGROUND: 0 },
+  spaceQuestDetailHref: (lang: string, space: string, slug: string) =>
+    `/${lang}/dho/${space}/quests/quest/${slug}`,
   QUEST_LIST_FILTERS: ['active', 'proposed', 'paused', 'completed', 'rejected'],
   questListBucket: (quest: {
     status: string;

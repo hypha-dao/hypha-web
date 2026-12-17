@@ -16,6 +16,7 @@ import {
   buildStaleAliasRedirectRule,
 } from './src/lib/non-canonical-hosts';
 import { CLIENT_ICON_CSP } from './src/lib/auth-pages-csp';
+import { questLegacyRedirects } from './src/lib/space-quest-legacy-redirect';
 
 const IMAGE_HOSTS = parseConfiguredImageHosts(
   process.env.NEXT_PUBLIC_IMAGE_HOSTS,
@@ -309,6 +310,9 @@ const nextConfig: NextConfig = {
         destination: '/:lang/dho/:id/compass/:path*',
         permanent: true,
       },
+      // Quest details moved from /quests/<slug> to /quests/quest/<slug> so
+      // shared @aside/[tab]/* drawers are not shadowed by [questSlug].
+      ...questLegacyRedirects(LOCALES),
     ];
   },
   rewrites: async () => {

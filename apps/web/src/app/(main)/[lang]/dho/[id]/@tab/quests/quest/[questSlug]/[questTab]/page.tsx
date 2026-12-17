@@ -1,3 +1,4 @@
+import { spaceQuestDetailHref } from '@hypha-platform/core/client';
 import {
   SpaceQuestDetail,
   SpaceTabAccessWrapper,
@@ -25,7 +26,7 @@ export default async function QuestTabPage(props: PageProps) {
     isRetiredQuestParticipantTab(questTab) ||
     questDetailSearchTargetsParticipantTab(searchParams)
   ) {
-    redirect(`/${lang}/dho/${id}/quests/${encodeURIComponent(questSlug)}`);
+    redirect(spaceQuestDetailHref(lang, id, decodeURIComponent(questSlug)));
   }
   if (!isSpaceQuestDetailTab(questTab)) {
     return notFound();

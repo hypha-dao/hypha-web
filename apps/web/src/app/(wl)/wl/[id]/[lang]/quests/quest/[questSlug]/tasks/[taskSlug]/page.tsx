@@ -3,7 +3,7 @@ import { SpaceTabAccessWrapper } from '@hypha-platform/epics';
 
 import { servedQuestSlug } from '@web/lib/white-label/quest';
 
-import { WhiteLabelQuestDetail } from '../../../quest-detail-client';
+import { WhiteLabelQuestDetail } from '../../../../quest-detail-client';
 
 type PageProps = {
   params: Promise<{

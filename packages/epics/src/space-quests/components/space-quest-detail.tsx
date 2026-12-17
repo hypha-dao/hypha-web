@@ -16,6 +16,7 @@ import {
   questListBucket,
   questOverviewVisibility,
   readableQuestErrorMessage,
+  spaceQuestDetailHref,
   bulletsToMarkdownList,
   useMe,
   ensureQuestRoom,
@@ -1419,9 +1420,7 @@ export function SpaceQuestDetail({
     [person],
   );
 
-  const baseHref = `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
-    questSlug,
-  )}`;
+  const baseHref = spaceQuestDetailHref(locale, spaceSlug, questSlug);
   const listHref = `/${locale}/dho/${spaceSlug}/quests`;
   const questNeighbors = useMemo(() => {
     const ordered = [...(questList?.quests ?? [])]
@@ -1439,9 +1438,7 @@ export function SpaceQuestDetail({
     const next =
       index >= 0 && index < ordered.length - 1 ? ordered[index + 1] : null;
     const hrefFor = (slug: string) => {
-      const base = `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
-        slug,
-      )}`;
+      const base = spaceQuestDetailHref(locale, spaceSlug, slug);
       return tab === 'overview' ? base : `${base}/${tab}`;
     };
     return {

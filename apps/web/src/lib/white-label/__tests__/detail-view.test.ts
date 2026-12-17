@@ -179,10 +179,10 @@ describe('link guard: served detail pages', () => {
       ['agreements', 'proposal', ':', 'voters'],
       ['coherence', 'signal', ':'],
       ['pipeline', 'track', ':'],
-      ['quests', ':'],
-      ['quests', ':', 'updates'],
-      ['quests', ':', 'tasks'],
-      ['quests', ':', 'tasks', ':'],
+      ['quests', 'quest', ':'],
+      ['quests', 'quest', ':', 'updates'],
+      ['quests', 'quest', ':', 'tasks'],
+      ['quests', 'quest', ':', 'tasks', ':'],
     ]);
   });
 

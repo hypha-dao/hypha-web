@@ -1295,7 +1295,7 @@ describe('inboxContextHref', () => {
       '/en/dho/hypha-platform/compass?section=mission',
     );
     expect(inboxContextHref('en', { ...place, kind: 'quest' })).toBe(
-      '/en/dho/hypha-platform/quests/onboarding-matcher',
+      '/en/dho/hypha-platform/quests/quest/onboarding-matcher',
     );
     expect(inboxCoherenceSlug({ ...place, kind: 'quest' })).toBe(
       'onboarding-matcher',

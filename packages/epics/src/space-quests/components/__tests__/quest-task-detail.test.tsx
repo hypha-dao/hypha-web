@@ -123,7 +123,7 @@ describe('QuestTaskDetail edit queue', () => {
         ]}
         spaceMembers={[]}
         canEdit
-        boardHref="/quests/garden/tasks"
+        boardHref="/quests/quest/garden/tasks"
         breadcrumb={{ space: 'Alpha', quest: 'Garden' }}
         onPatch={onPatch}
       />,
@@ -189,7 +189,7 @@ describe('QuestTaskDetail edit queue', () => {
         ]}
         spaceMembers={[]}
         canEdit
-        boardHref="/quests/garden/tasks"
+        boardHref="/quests/quest/garden/tasks"
         breadcrumb={{ space: 'Alpha', quest: 'Garden' }}
         onPatch={onPatch}
       />,
@@ -256,7 +256,7 @@ describe('QuestTaskDetail edit queue', () => {
         ]}
         spaceMembers={[]}
         canEdit
-        boardHref="/quests/garden/tasks"
+        boardHref="/quests/quest/garden/tasks"
         breadcrumb={{ space: 'Alpha', quest: 'Garden' }}
         onPatch={onPatch}
       />,

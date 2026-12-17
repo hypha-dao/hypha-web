@@ -23,6 +23,7 @@ import {
   getSpace,
   getSpaceDhoPath,
   signalPath,
+  spaceQuestDetailPath,
   listProposals,
   listQuests,
   listQuestTasks,
@@ -376,15 +377,13 @@ export const mcpHandlers = createMcpRequestHandlers({
     getAbsoluteAppUrl(`/en/profile/${encodeURIComponent(personSlug)}`),
   questUrl: (spaceSlug, questSlug) =>
     getAbsoluteAppUrl(
-      getSpaceDhoPath(spaceSlug, `quests/${encodeURIComponent(questSlug)}`),
+      getSpaceDhoPath(spaceSlug, spaceQuestDetailPath(questSlug)),
     ),
   questTaskUrl: (spaceSlug, questSlug, taskSlug) =>
     getAbsoluteAppUrl(
       getSpaceDhoPath(
         spaceSlug,
-        `quests/${encodeURIComponent(questSlug)}/tasks/${encodeURIComponent(
-          taskSlug,
-        )}`,
+        spaceQuestDetailPath(questSlug, 'tasks', encodeURIComponent(taskSlug)),
       ),
     ),
   compassUrl: (spaceSlug, sectionKey) =>

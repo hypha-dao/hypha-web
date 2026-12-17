@@ -3,6 +3,7 @@
 import {
   parseQuestProposalFromDescription,
   questHtmlHasVisibleText,
+  spaceQuestDetailHref,
   type QuestRecord,
 } from '@hypha-platform/core/client';
 import { Button } from '@hypha-platform/ui';
@@ -164,9 +165,11 @@ export function ProposalQuestOverviewLink({
 
   if (!matchedQuest) return null;
 
-  const overviewHref = `/${locale}/dho/${spaceSlug}/quests/${encodeURIComponent(
+  const overviewHref = spaceQuestDetailHref(
+    locale,
+    spaceSlug,
     matchedQuest.slug,
-  )}`;
+  );
 
   return (
     <div

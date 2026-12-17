@@ -7,7 +7,7 @@ import {
   requireEmbeddedDetail,
 } from '@web/lib/white-label/require-create-action';
 
-import { WhiteLabelQuestDetail } from '../../quest-detail-client';
+import { WhiteLabelQuestDetail } from '../../../quest-detail-client';
 
 type PageProps = {
   params: Promise<{

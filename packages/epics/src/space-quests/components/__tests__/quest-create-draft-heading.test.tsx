@@ -435,7 +435,7 @@ describe('quest create destinations', () => {
         spaceSlug="sandbox"
         hrefs={{
           list: '/en/quests',
-          quest: (slug) => `/en/quests/${slug}`,
+          quest: (slug) => `/en/quests/quest/${slug}`,
           proposal: (slug) => `/en/agreements/proposal/${slug}`,
         }}
       />,
