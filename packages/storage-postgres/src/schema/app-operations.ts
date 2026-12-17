@@ -1,5 +1,6 @@
 import { InferInsertModel, InferSelectModel, sql } from 'drizzle-orm';
 import {
+  bigint,
   check,
   index,
   integer,
@@ -72,6 +73,8 @@ export const appOperations = pgTable(
     userOpHash: text('user_op_hash'),
     /** Not unique: one transaction can carry several people's user operations. */
     txHash: text('tx_hash'),
+    /** The next block to look for the user operation in; null before the first search. */
+    searchBlock: bigint('search_block', { mode: 'number' }),
     result: jsonb('result').$type<AppOperationResult>(),
     errorCode: text('error_code'),
     createdAt: timestamp('created_at', { withTimezone: true })
@@ -87,9 +90,9 @@ export const appOperations = pgTable(
       table.personId,
       table.idempotencyKey,
     ),
-    uniqueIndex('app_operations_user_op_hash_unique')
+    uniqueIndex('app_operations_confirmed_user_op_unique')
       .on(table.userOpHash)
-      .where(sql`${table.userOpHash} is not null`),
+      .where(sql`${table.status} = 'confirmed'`),
     index('app_operations_open_idx').on(
       table.clientId,
       table.personId,

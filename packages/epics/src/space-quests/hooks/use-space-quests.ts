@@ -58,6 +58,33 @@ export function revalidateSpaceQuests(spaceSlug: string) {
   );
 }
 
+export function documentBySlugSwrKey(documentSlug: string) {
+  return [`/api/v1/documents/${encodeURIComponent(documentSlug)}/`];
+}
+
+/**
+ * Refetch the proposal overlay's document after the quest/proposal room
+ * handoff. Optionally write the room onto a cached row so a stale `null`
+ * cannot lazy-create a second discussion.
+ */
+export function revalidateDocumentBySlug(
+  documentSlug: string,
+  chatRoomId?: string | null,
+) {
+  const key = documentBySlugSwrKey(documentSlug);
+  const room = chatRoomId?.trim() || null;
+  if (!room) return mutate(key);
+  return mutate(
+    key,
+    (current: { chatRoomId?: string | null } | undefined) => {
+      if (!current || typeof current !== 'object') return current;
+      if (current.chatRoomId?.trim()) return current;
+      return { ...current, chatRoomId: room };
+    },
+    { revalidate: true },
+  );
+}
+
 async function authHeaders(
   getAccessToken?: () => Promise<string | null | undefined>,
 ): Promise<HeadersInit> {
@@ -104,6 +131,7 @@ export function useSpaceQuests(spaceSlug: string | undefined) {
     overview: data,
     error,
     isLoading,
+    authLoading,
     isValidating,
     refresh,
   };
@@ -431,6 +459,9 @@ export async function patchSpaceQuestRequest({
   }
   const updated = (await response.json()) as QuestRecord;
   await revalidateSpaceQuests(spaceSlug);
+  if (patch.draftId) {
+    await revalidateQuestDrafts(spaceSlug);
+  }
   return updated;
 }
 
@@ -488,8 +519,9 @@ export async function deleteSpaceQuestRequest({
 }
 
 /**
- * Space quest drafts visible to members. `enabled: false` (a delivery without
- * the create flow) fetches nothing and reports the list as not visible.
+ * Quest drafts the signed-in viewer created or was invited to collaborate on.
+ * `enabled: false` (a delivery without the create flow) fetches nothing and
+ * reports the list as not visible.
  */
 export function useMyQuestDrafts(
   spaceSlug: string | undefined,

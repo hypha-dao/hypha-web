@@ -15,6 +15,8 @@ vi.mock('../link-quest-room', () => ({
   linkQuestRoomIfNone,
   linkDocumentChatRoomIfNone,
   replaceExpiredQuestRoomClaim,
+  replaceQuestChatRoom: vi.fn(),
+  replaceDocumentChatRoom: vi.fn(),
 }));
 vi.mock('../../../matrix/server/matrix-http-client', () => ({
   getMatrixBotAsToken: vi.fn(() => null),

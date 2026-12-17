@@ -9,6 +9,7 @@ import {
 
 import type { DatabaseInstance } from '../../common/server/types';
 import { isExpiredQuestRoomClaim } from '../quest-room-id';
+import { isEmptyLeftoverDiscussionRoom } from './empty-leftover-discussion-room';
 
 async function linkIfNone<T extends { chatRoomId: string | null }>({
   update,
@@ -103,6 +104,139 @@ export async function linkQuestDraftRoomIfNone(
         .where(draft)
         .limit(1),
   });
+}
+
+/**
+ * Write this discussion room onto a quest, replacing an empty leftover id.
+ * A stored room with messages is left untouched.
+ */
+export async function replaceQuestChatRoom(
+  {
+    questId,
+    spaceId,
+    roomId,
+  }: { questId: number; spaceId: number; roomId: string },
+  { db }: { db: DatabaseInstance },
+): Promise<{ roomId: string | null }> {
+  const room = roomId.trim();
+  if (!room) throw new Error('A room id is required to link a quest room');
+  const quest = and(
+    eq(spaceQuests.id, questId),
+    eq(spaceQuests.spaceId, spaceId),
+  );
+  const [current] = await db
+    .select({ chatRoomId: spaceQuests.chatRoomId })
+    .from(spaceQuests)
+    .where(quest)
+    .limit(1);
+  const checkedRoomId = current?.chatRoomId?.trim() || null;
+  if (checkedRoomId === room) return { roomId: room };
+  if (checkedRoomId && !(await isEmptyLeftoverDiscussionRoom(checkedRoomId))) {
+    return { roomId: checkedRoomId };
+  }
+  if (!checkedRoomId) {
+    const linked = await linkIfNone({
+      roomId: room,
+      update: () =>
+        db
+          .update(spaceQuests)
+          .set({ chatRoomId: room })
+          .where(
+            and(
+              quest,
+              sql`(${spaceQuests.chatRoomId} is null or ${spaceQuests.chatRoomId} !~ '[^[:space:]]')`,
+            ),
+          )
+          .returning(),
+      read: () =>
+        db
+          .select({ chatRoomId: spaceQuests.chatRoomId })
+          .from(spaceQuests)
+          .where(quest)
+          .limit(1),
+    });
+    return { roomId: linked.roomId };
+  }
+  const replaced = await replaceExactChatRoomId({
+    expected: checkedRoomId,
+    roomId: room,
+    update: () =>
+      db
+        .update(spaceQuests)
+        .set({ chatRoomId: room })
+        .where(and(quest, eq(spaceQuests.chatRoomId, checkedRoomId)))
+        .returning(),
+    read: () =>
+      db
+        .select({ chatRoomId: spaceQuests.chatRoomId })
+        .from(spaceQuests)
+        .where(quest)
+        .limit(1),
+  });
+  return { roomId: replaced.roomId };
+}
+
+/**
+ * Write this discussion room onto a document, replacing an empty leftover id.
+ * A stored room with messages is left untouched.
+ */
+export async function replaceDocumentChatRoom(
+  { documentId, roomId }: { documentId: number; roomId: string },
+  { db }: { db: DatabaseInstance },
+): Promise<{ roomId: string | null }> {
+  const room = roomId.trim();
+  if (!room) throw new Error('A room id is required to link a document room');
+  const document = eq(documents.id, documentId);
+  const [current] = await db
+    .select({ chatRoomId: documents.chatRoomId })
+    .from(documents)
+    .where(document)
+    .limit(1);
+  const checkedRoomId = current?.chatRoomId?.trim() || null;
+  if (checkedRoomId === room) return { roomId: room };
+  if (checkedRoomId && !(await isEmptyLeftoverDiscussionRoom(checkedRoomId))) {
+    return { roomId: checkedRoomId };
+  }
+  if (!checkedRoomId) {
+    const linked = await linkIfNone({
+      roomId: room,
+      update: () =>
+        db
+          .update(documents)
+          .set({ chatRoomId: room })
+          .where(
+            and(
+              document,
+              sql`(${documents.chatRoomId} is null or ${documents.chatRoomId} !~ '[^[:space:]]')`,
+            ),
+          )
+          .returning(),
+      read: () =>
+        db
+          .select({ chatRoomId: documents.chatRoomId })
+          .from(documents)
+          .where(document)
+          .limit(1),
+    });
+    return { roomId: linked.roomId };
+  }
+  const replaced = await replaceExactChatRoomId({
+    expected: checkedRoomId,
+    roomId: room,
+    update: () =>
+      db
+        .update(documents)
+        .set({ chatRoomId: room })
+        .where(and(document, eq(documents.chatRoomId, checkedRoomId)))
+        .returning(),
+    read: () =>
+      db
+        .select({ chatRoomId: documents.chatRoomId })
+        .from(documents)
+        .where(document)
+        .limit(1),
+  });
+  return { roomId: replaced.roomId };
 }
 
 /** Link a discussion room to a governance document only if it has none. */

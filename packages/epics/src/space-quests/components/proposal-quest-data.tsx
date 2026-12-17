@@ -3,14 +3,138 @@
 import {
   parseQuestProposalFromDescription,
   questHtmlHasVisibleText,
+  type QuestRecord,
 } from '@hypha-platform/core/client';
 import { Button } from '@hypha-platform/ui';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useSpaceQuests } from '../hooks/use-space-quests';
 import { QuestSectionMarkdown } from './quest-section-markdown';
+
+/** Wait for the first settled overview only — later SWR polls must not flicker. */
+export function isEmbeddedQuestPending({
+  questSlug,
+  matched,
+  overviewSettledOnce,
+}: {
+  questSlug?: string | null;
+  matched: boolean;
+  overviewSettledOnce: boolean;
+}): boolean {
+  return Boolean(questSlug && !matched && !overviewSettledOnce);
+}
+
+export function matchQuestForProposal(
+  quests: readonly Pick<
+    QuestRecord,
+    'slug' | 'proposalDocumentId' | 'chatRoomId'
+  >[],
+  documentId?: number,
+  embeddedSlug?: string | null,
+) {
+  if (documentId != null) {
+    const byDoc = quests.find((q) => q.proposalDocumentId === documentId);
+    if (byDoc) return byDoc;
+  }
+  // The embedded slug only counts while that quest is not linked elsewhere.
+  if (embeddedSlug) {
+    return (
+      quests.find(
+        (q) => q.slug === embeddedSlug && q.proposalDocumentId == null,
+      ) ?? null
+    );
+  }
+  return null;
+}
+
+/**
+ * Quest overlays share the quest Matrix room. Prefer that id over a document
+ * room so a leftover proposal-type room cannot hide the draft thread. Until
+ * the quest list has settled — including while an embedded quest slug has
+ * not matched yet — ignore the document room so the overlay cannot lazy-create
+ * a second empty Proposal room. Once both the document and the quest list
+ * have settled with no room, resolve empty so one room can be created.
+ */
+export function questProposalDiscussionRoom({
+  documentChatRoomId,
+  documentResolved,
+  questsLoading,
+  questChatRoomId,
+  embeddedQuestPending = false,
+}: {
+  documentChatRoomId?: string | null;
+  documentResolved: boolean;
+  questsLoading: boolean;
+  questChatRoomId?: string | null;
+  /** True while the proposal names a quest that is not in the list yet. */
+  embeddedQuestPending?: boolean;
+}): { chatRoomId: string | null; chatRoomResolved: boolean } {
+  const fromDocument = documentChatRoomId?.trim() || null;
+  const fromQuest = questChatRoomId?.trim() || null;
+  const waiting = questsLoading || embeddedQuestPending;
+  const chatRoomId = fromQuest || (waiting ? null : fromDocument);
+  return {
+    chatRoomId,
+    chatRoomResolved: Boolean(chatRoomId) || (documentResolved && !waiting),
+  };
+}
+
+export function useQuestProposalDiscussionRoom({
+  enabled,
+  spaceSlug,
+  documentId,
+  content,
+  documentChatRoomId,
+  documentResolved = false,
+}: {
+  enabled: boolean;
+  spaceSlug: string;
+  documentId?: number;
+  content?: string;
+  documentChatRoomId?: string | null;
+  documentResolved?: boolean;
+}): { chatRoomId: string | null; chatRoomResolved: boolean } {
+  const { overview, isLoading, error, authLoading, isValidating } =
+    useSpaceQuests(enabled ? spaceSlug : undefined);
+  const parsed = useMemo(
+    () => (enabled ? parseQuestProposalFromDescription(content) : null),
+    [content, enabled],
+  );
+  const quest = useMemo(
+    () =>
+      enabled
+        ? matchQuestForProposal(
+            overview?.quests ?? [],
+            documentId,
+            parsed?.questSlug,
+          )
+        : null,
+    [documentId, enabled, overview?.quests, parsed?.questSlug],
+  );
+  const overviewSettledOnceRef = useRef(false);
+  const listSettling = isLoading || authLoading || (!overview && !error);
+  if ((overview || error) && !listSettling && !isValidating) {
+    overviewSettledOnceRef.current = true;
+  }
+  if (!enabled) {
+    const chatRoomId = documentChatRoomId?.trim() || null;
+    return { chatRoomId, chatRoomResolved: documentResolved };
+  }
+  const embeddedQuestPending = isEmbeddedQuestPending({
+    questSlug: parsed?.questSlug,
+    matched: Boolean(quest),
+    overviewSettledOnce: overviewSettledOnceRef.current,
+  });
+  return questProposalDiscussionRoom({
+    documentChatRoomId,
+    documentResolved,
+    questsLoading: listSettling,
+    questChatRoomId: quest?.chatRoomId,
+    embeddedQuestPending,
+  });
+}
 
 export function ProposalQuestOverviewLink({
   spaceSlug,
@@ -28,21 +152,15 @@ export function ProposalQuestOverviewLink({
     [content],
   );
 
-  const matchedQuest = useMemo(() => {
-    const quests = overview?.quests ?? [];
-    if (documentId != null) {
-      const byDoc = quests.find((q) => q.proposalDocumentId === documentId);
-      if (byDoc) return byDoc;
-    }
-    // The embedded slug only counts while that quest is not linked elsewhere.
-    if (parsed?.questSlug) {
-      const bySlug = quests.find(
-        (q) => q.slug === parsed.questSlug && q.proposalDocumentId == null,
-      );
-      if (bySlug) return bySlug;
-    }
-    return null;
-  }, [documentId, overview?.quests, parsed?.questSlug]);
+  const matchedQuest = useMemo(
+    () =>
+      matchQuestForProposal(
+        overview?.quests ?? [],
+        documentId,
+        parsed?.questSlug,
+      ),
+    [documentId, overview?.quests, parsed?.questSlug],
+  );
 
   if (!matchedQuest) return null;
 

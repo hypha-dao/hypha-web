@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SpaceQuestCreateDraft } from '../space-quest-create-draft';
+import { SpaceQuestRequestError } from '../../hooks/use-space-quests';
 import { questCreateSessionKey } from '../../utils/quest-create-session';
 
 const SPACE = 'sandbox';
@@ -23,13 +24,20 @@ const harness = vi.hoisted(() => ({
   createSpaceQuestRequest: vi.fn(),
   deleteSpaceQuestRequest: vi.fn(),
   patchSpaceQuestRequest: vi.fn(),
+  revalidateDocumentBySlug: vi.fn(),
   getQuestDraftRequest: vi.fn(),
   saveQuestDraftRequest: vi.fn(),
   deleteQuestDraftRequest: vi.fn(),
+  ensureQuestDraftRoom: vi.fn(),
   setSpaceQuestDraft: vi.fn(),
   closeAiPanel: vi.fn(),
   openHumanChatPanel: vi.fn(),
   push: vi.fn(),
+  agreement: null as {
+    slug?: string | null;
+    proposalId?: number | null;
+    web3ProposalId?: number | null;
+  } | null,
   spaceMembers: [] as Array<{
     person: {
       id: number;
@@ -73,6 +81,7 @@ vi.mock('next-intl', () => ({
         'drafts.notSetChat': 'Not set yet — reply in chat or click to edit',
         'drafts.hintFill':
           'Fills in live as you chat · click any section to edit',
+        'drafts.stillLoading': 'Your draft is still loading. Try again.',
       } as Record<string, string>
     )[key] ?? key),
 }));
@@ -129,7 +138,7 @@ vi.mock('@hypha-platform/core/client', async () => {
     useCreateAgreementOrchestrator: () => ({
       createAgreement: harness.createAgreement,
       updateAgreementBySlug: harness.updateAgreementBySlug,
-      agreement: null,
+      agreement: harness.agreement,
       isPending: false,
       progress: 0,
       currentAction: '',
@@ -142,6 +151,7 @@ vi.mock('@hypha-platform/core/client', async () => {
     useSpaceBySlug: () => ({
       space: { id: 3, title: 'Sandbox', slug: SPACE },
     }),
+    ensureQuestDraftRoom: harness.ensureQuestDraftRoom,
   };
 });
 
@@ -193,14 +203,29 @@ vi.mock('../../hooks/use-space-quests', () => ({
   createSpaceQuestRequest: harness.createSpaceQuestRequest,
   deleteSpaceQuestRequest: harness.deleteSpaceQuestRequest,
   patchSpaceQuestRequest: harness.patchSpaceQuestRequest,
+  revalidateDocumentBySlug: harness.revalidateDocumentBySlug,
   getQuestDraftRequest: harness.getQuestDraftRequest,
   saveQuestDraftRequest: harness.saveQuestDraftRequest,
   deleteQuestDraftRequest: harness.deleteQuestDraftRequest,
   SpaceQuestRequestError: class SpaceQuestRequestError extends Error {
-    status = 0;
-    code = null;
-    path = null;
-    draft = null;
+    status: number;
+    code: string | null;
+    path: Array<string | number> | null;
+    draft: unknown;
+    constructor(
+      message: string,
+      status = 0,
+      code: string | null = null,
+      path: Array<string | number> | null = null,
+      draft: unknown = null,
+    ) {
+      super(message);
+      this.name = 'SpaceQuestRequestError';
+      this.status = status;
+      this.code = code;
+      this.path = path;
+      this.draft = draft;
+    }
   },
 }));
 
@@ -223,7 +248,10 @@ function emptyDraft(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function seedSession(draftId: number | null = 4) {
+function seedSession(
+  draftId: number | null = 4,
+  updatedAt: string | null = draftId ? '2026-11-09T20:02:00.000Z' : null,
+) {
   window.sessionStorage.setItem(
     questCreateSessionKey(SPACE),
     JSON.stringify({
@@ -251,7 +279,7 @@ function seedSession(draftId: number | null = 4) {
       pending: null,
       checkpoint: null,
       draftId,
-      updatedAt: draftId ? '2026-11-09T20:02:00.000Z' : null,
+      updatedAt,
       authorPersonId: 7,
     }),
   );
@@ -268,11 +296,14 @@ beforeEach(() => {
   harness.createSpaceQuestRequest.mockReset();
   harness.deleteSpaceQuestRequest.mockReset();
   harness.patchSpaceQuestRequest.mockReset();
+  harness.revalidateDocumentBySlug.mockReset();
   harness.getQuestDraftRequest.mockReset();
   harness.saveQuestDraftRequest.mockReset();
   harness.deleteQuestDraftRequest.mockReset();
+  harness.ensureQuestDraftRoom.mockReset();
   harness.setSpaceQuestDraft.mockReset();
   harness.push.mockReset();
+  harness.agreement = null;
   harness.spaceMembers = [];
   harness.createSpaceQuestRequest.mockResolvedValue({
     slug: 'quest-test',
@@ -298,7 +329,10 @@ beforeEach(() => {
     ],
   });
   harness.deleteSpaceQuestRequest.mockResolvedValue(undefined);
-  harness.patchSpaceQuestRequest.mockResolvedValue(undefined);
+  harness.patchSpaceQuestRequest.mockResolvedValue({
+    chatRoomId: '!quest:example.org',
+  });
+  harness.revalidateDocumentBySlug.mockResolvedValue(undefined);
   harness.updateAgreementBySlug.mockResolvedValue(undefined);
   harness.deleteQuestDraftRequest.mockResolvedValue(undefined);
   harness.saveQuestDraftRequest.mockImplementation(
@@ -375,6 +409,663 @@ describe('quest create draft persistence', () => {
       window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
     );
     expect(stored.draftId).toBe(9);
+  });
+
+  it('does not show another draft or save when the ?draft= id is not found', async () => {
+    seedSession(98);
+    harness.getQuestDraftRequest.mockRejectedValue(
+      new SpaceQuestRequestError('Quest draft not found.', 404, 'not_found'),
+    );
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={97} />);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('quest-draft-loading')).toBeNull();
+    });
+    expect(screen.getByRole('heading', { name: 'New quest' })).toBeTruthy();
+    expect(screen.queryByText('Quest test')).toBeNull();
+    expect(screen.getByTestId('draft-section-name').textContent).not.toContain(
+      'Quest test',
+    );
+    expect(screen.queryByText("Couldn't save. Retry")).toBeNull();
+    expect(screen.queryByText('Draft saved automatically')).toBeNull();
+    expect(harness.getQuestDraftRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ spaceSlug: SPACE, draftId: 97 }),
+    );
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    });
+    expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
+    expect(window.location.search).not.toContain('draft=97');
+    expect(screen.queryByTestId('quest-draft-reload-theirs')).toBeNull();
+    expect(screen.queryByTestId('quest-draft-keep-mine')).toBeNull();
+  });
+
+  it('clears both session keys when the missing resume draft owned the shared cache', async () => {
+    seedSession(97);
+    window.sessionStorage.setItem(
+      questCreateSessionKey(SPACE, 97),
+      window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '',
+    );
+    harness.getQuestDraftRequest.mockRejectedValue(
+      new SpaceQuestRequestError('Quest draft not found.', 404, 'not_found'),
+    );
+
+    const view = render(
+      <SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={97} />,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('quest-draft-loading')).toBeNull();
+    });
+    expect(
+      window.sessionStorage.getItem(questCreateSessionKey(SPACE)),
+    ).toBeNull();
+    expect(
+      window.sessionStorage.getItem(questCreateSessionKey(SPACE, 97)),
+    ).toBeNull();
+
+    view.unmount();
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+
+    expect(screen.getByRole('heading', { name: 'New quest' })).toBeTruthy();
+    expect(screen.getByTestId('draft-section-name').textContent).not.toContain(
+      'Quest test',
+    );
+  });
+
+  it('keeps a shared session for another draft after a 404 on this resume id', async () => {
+    seedSession(98);
+    window.sessionStorage.setItem(
+      questCreateSessionKey(SPACE, 97),
+      JSON.stringify({
+        ...JSON.parse(
+          window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
+        ),
+        draftId: 97,
+      }),
+    );
+    harness.getQuestDraftRequest.mockRejectedValue(
+      new SpaceQuestRequestError('Quest draft not found.', 404, 'not_found'),
+    );
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={97} />);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('quest-draft-loading')).toBeNull();
+    });
+    expect(
+      window.sessionStorage.getItem(questCreateSessionKey(SPACE, 97)),
+    ).toBeNull();
+    expect(
+      JSON.parse(
+        window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
+      ).draftId,
+    ).toBe(98);
+  });
+
+  it('abandons a cached conflict when the resume draft is gone', async () => {
+    const conflictSession = JSON.stringify({
+      draft: emptyDraft({
+        name: 'Quest test',
+        goal: 'Verify that the quest flow works end-to-end.',
+      }),
+      messages: [],
+      step: 4,
+      pending: null,
+      checkpoint: null,
+      draftId: 97,
+      updatedAt: '2026-11-09T20:02:00.000Z',
+      authorPersonId: 7,
+      conflict: true,
+      conflictDraft: {
+        id: 97,
+        updatedAt: '2026-11-09T21:00:00.000Z',
+        payload: {
+          draft: emptyDraft({ name: 'Their quest' }),
+          messages: [],
+          step: 0,
+          pending: null,
+        },
+      },
+    });
+    window.sessionStorage.setItem(
+      questCreateSessionKey(SPACE),
+      conflictSession,
+    );
+    window.sessionStorage.setItem(
+      questCreateSessionKey(SPACE, 97),
+      conflictSession,
+    );
+    window.history.replaceState(null, '', '/quests/new?draft=97');
+    harness.getQuestDraftRequest.mockRejectedValue(
+      new SpaceQuestRequestError('Quest draft not found.', 404, 'not_found'),
+    );
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={97} />);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('quest-draft-loading')).toBeNull();
+    });
+    expect(screen.getByRole('heading', { name: 'New quest' })).toBeTruthy();
+    expect(screen.queryByTestId('quest-draft-reload-theirs')).toBeNull();
+    expect(screen.queryByTestId('quest-draft-keep-mine')).toBeNull();
+    expect(window.location.search).not.toContain('draft=97');
+  });
+
+  it('restores conflict controls when the cached conflict draft still exists', async () => {
+    const conflictSession = JSON.stringify({
+      draft: emptyDraft({
+        name: 'Quest test',
+        goal: 'Verify that the quest flow works end-to-end.',
+      }),
+      messages: [],
+      step: 4,
+      pending: null,
+      checkpoint: null,
+      draftId: 97,
+      updatedAt: '2026-11-09T20:02:00.000Z',
+      authorPersonId: 7,
+      conflict: true,
+      conflictDraft: {
+        id: 97,
+        updatedAt: '2026-11-09T21:00:00.000Z',
+        payload: {
+          draft: emptyDraft({ name: 'Their quest' }),
+          messages: [],
+          step: 0,
+          pending: null,
+        },
+      },
+    });
+    window.sessionStorage.setItem(
+      questCreateSessionKey(SPACE),
+      conflictSession,
+    );
+    window.sessionStorage.setItem(
+      questCreateSessionKey(SPACE, 97),
+      conflictSession,
+    );
+    harness.getQuestDraftRequest.mockResolvedValue({
+      id: 97,
+      name: 'Their quest',
+      updatedAt: '2026-11-09T21:00:00.000Z',
+      authorPersonId: 7,
+      authorName: 'Vlad Hramtsov',
+      chatRoomId: null,
+      payload: {
+        draft: emptyDraft({ name: 'Their quest' }),
+        messages: [],
+        step: 0,
+        pending: null,
+      },
+    });
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={97} />);
+
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+    expect(screen.getByTestId('quest-draft-reload-theirs')).toBeTruthy();
+    expect(screen.getByTestId('quest-draft-keep-mine')).toBeTruthy();
+    expect(harness.getQuestDraftRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ spaceSlug: SPACE, draftId: 97 }),
+    );
+  });
+
+  it('does not reattach a missing draft when an in-flight save finishes after abandon', async () => {
+    seedSession(97);
+    window.sessionStorage.setItem(
+      questCreateSessionKey(SPACE, 97),
+      window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '',
+    );
+    window.history.replaceState(null, '', '/quests/new?draft=97');
+    let finishSave:
+      | ((row: {
+          id: number;
+          name: string;
+          updatedAt: string;
+          authorPersonId: number;
+          payload: Record<string, unknown>;
+        }) => void)
+      | undefined;
+    harness.getQuestDraftRequest.mockResolvedValue({
+      id: 97,
+      name: 'Quest test',
+      updatedAt: '2026-11-09T20:02:00.000Z',
+      authorPersonId: 7,
+      authorName: 'Vlad Hramtsov',
+      chatRoomId: null,
+      payload: {
+        draft: emptyDraft({
+          name: 'Quest test',
+          goal: 'Verify that the quest flow works end-to-end.',
+        }),
+        messages: [],
+        step: 4,
+        pending: null,
+      },
+    });
+    harness.saveQuestDraftRequest.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+
+    const view = render(
+      <SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={97} />,
+    );
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+
+    fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
+    await waitFor(() => {
+      expect(harness.saveQuestDraftRequest).toHaveBeenCalled();
+    });
+
+    harness.getQuestDraftRequest.mockRejectedValue(
+      new SpaceQuestRequestError('Quest draft not found.', 404, 'not_found'),
+    );
+    view.rerender(
+      <SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={98} />,
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'New quest' })).toBeTruthy();
+    });
+
+    await act(async () => {
+      finishSave?.({
+        id: 97,
+        name: 'Quest test',
+        updatedAt: '2026-11-09T20:03:00.000Z',
+        authorPersonId: 7,
+        payload: {},
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(window.location.search).not.toContain('draft=97');
+    expect(window.location.search).not.toContain('draft=98');
+    expect(screen.queryByTestId('quest-draft-reload-theirs')).toBeNull();
+    const shared = window.sessionStorage.getItem(questCreateSessionKey(SPACE));
+    if (shared) {
+      expect(JSON.parse(shared).updatedAt).not.toBe('2026-11-09T20:03:00.000Z');
+    }
+  });
+
+  it('does not create a draft from a save whose version lookup outlives abandon', async () => {
+    const session = {
+      draft: emptyDraft({
+        name: 'Quest test',
+        goal: 'Verify that the quest flow works end-to-end.',
+      }),
+      messages: [],
+      step: 4,
+      pending: null,
+      checkpoint: null,
+      draftId: 97,
+      updatedAt: null,
+      authorPersonId: 7,
+    };
+    window.sessionStorage.setItem(
+      questCreateSessionKey(SPACE),
+      JSON.stringify(session),
+    );
+    window.sessionStorage.setItem(
+      questCreateSessionKey(SPACE, 97),
+      JSON.stringify(session),
+    );
+    window.history.replaceState(null, '', '/quests/new?draft=97');
+    let hangLookups = false;
+    const finishLookups: Array<
+      (row: {
+        id: number;
+        name: string;
+        updatedAt: string;
+        authorPersonId: number;
+        payload: Record<string, unknown>;
+      }) => void
+    > = [];
+    harness.getQuestDraftRequest.mockImplementation(
+      ({ draftId }: { draftId: number }) => {
+        if (draftId !== 97) {
+          return Promise.reject(
+            new SpaceQuestRequestError(
+              'Quest draft not found.',
+              404,
+              'not_found',
+            ),
+          );
+        }
+        if (!hangLookups) {
+          return Promise.reject(new Error('offline'));
+        }
+        return new Promise((resolve) => {
+          finishLookups.push(resolve);
+        });
+      },
+    );
+
+    const view = render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+
+    hangLookups = true;
+    fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
+    await waitFor(() => {
+      expect(finishLookups.length).toBeGreaterThan(0);
+    });
+    expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
+
+    view.rerender(
+      <SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={98} />,
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByTestId('draft-section-name').textContent,
+      ).not.toContain('Quest test');
+    });
+
+    await act(async () => {
+      const row = {
+        id: 97,
+        name: 'Quest test',
+        updatedAt: '2026-11-09T20:02:00.000Z',
+        authorPersonId: 7,
+        payload: {},
+      };
+      finishLookups.forEach((finish) => finish(row));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
+    expect(window.location.search).not.toContain('draft=97');
+    expect(window.location.search).not.toContain('draft=98');
+  });
+
+  it('keeps the local proposal checkpoint when restoring a matching server draft', async () => {
+    const scoped = JSON.stringify({
+      draft: emptyDraft({
+        name: 'Late checklist',
+        goal: 'Finish the checklist',
+      }),
+      messages: [],
+      step: 1,
+      pending: null,
+      checkpoint: {
+        questSlug: 'late-checklist',
+        agreementId: 44,
+        agreementSlug: 'late-checklist-proposal',
+        proposalTitle: 'Late checklist',
+      },
+      draftId: 9,
+      updatedAt: '2026-11-09T21:00:00.000Z',
+      authorPersonId: 7,
+    });
+    window.sessionStorage.setItem(questCreateSessionKey(SPACE, 9), scoped);
+    window.sessionStorage.setItem(questCreateSessionKey(SPACE), scoped);
+    harness.agreement = {
+      slug: 'late-checklist-proposal',
+      web3ProposalId: 12,
+    };
+    harness.getQuestDraftRequest.mockResolvedValue({
+      id: 9,
+      name: 'Late checklist',
+      updatedAt: '2026-11-09T21:00:00.000Z',
+      authorPersonId: 7,
+      authorName: 'Vlad Hramtsov',
+      chatRoomId: null,
+      payload: {
+        draft: emptyDraft({
+          name: 'Late checklist',
+          goal: 'Finish the checklist',
+        }),
+        messages: [],
+        step: 1,
+        pending: null,
+      },
+    });
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={9} />);
+
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Late checklist');
+    await waitFor(() => {
+      expect(
+        (screen.getByTestId('create-quest-button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('create-quest-button'));
+    fireEvent.click(
+      await screen.findByTestId('confirm-create-proposal-button'),
+    );
+
+    await waitFor(() => {
+      expect(harness.patchSpaceQuestRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          questSlug: 'late-checklist',
+          patch: expect.objectContaining({ proposalDocumentId: 44 }),
+        }),
+      );
+    });
+    expect(harness.revalidateDocumentBySlug).toHaveBeenCalledWith(
+      'late-checklist-proposal',
+      '!quest:example.org',
+    );
+    expect(harness.createSpaceQuestRequest).not.toHaveBeenCalled();
+  });
+
+  it('reuses a linked proposal instead of creating another agreement', async () => {
+    seedSession(4);
+    harness.createSpaceQuestRequest.mockResolvedValue({
+      slug: 'quest-test',
+      name: 'Quest test',
+      goal: 'Verify that the quest flow works end-to-end.',
+      scopeIn: ['Create the quest in this sandbox'],
+      scopeOut: [],
+      scopeInMarkdown: '',
+      scopeOutMarkdown: '',
+      successCriteria: '',
+      rewards: [],
+      targetDate: '2026-01-01',
+      leadName: 'Vlad Hramtsov',
+      milestones: [],
+      members: [],
+      proposalDocumentId: 44,
+      proposalSlug: 'quest-test-proposal',
+    });
+    harness.agreement = {
+      slug: 'quest-test-proposal',
+      web3ProposalId: 12,
+    };
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+    await waitFor(() => {
+      expect(
+        (screen.getByTestId('create-quest-button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('create-quest-button'));
+    fireEvent.click(
+      await screen.findByTestId('confirm-create-proposal-button'),
+    );
+
+    await waitFor(() => {
+      expect(harness.patchSpaceQuestRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          questSlug: 'quest-test',
+          patch: expect.objectContaining({ proposalDocumentId: 44 }),
+        }),
+      );
+    });
+    expect(harness.createAgreement).not.toHaveBeenCalled();
+    expect(harness.push).toHaveBeenCalledWith(
+      '/en/dho/sandbox/agreements/proposal/quest-test-proposal',
+    );
+  });
+
+  it('saves and retries publish when the reused quest terms are stale', async () => {
+    seedSession(4);
+    harness.createSpaceQuestRequest
+      .mockRejectedValueOnce(
+        new SpaceQuestRequestError(
+          'This quest changed since it was last saved. Save and try again.',
+          409,
+          'terms_mismatch',
+        ),
+      )
+      .mockResolvedValue({
+        slug: 'quest-test',
+        name: 'Quest test',
+        goal: 'Verify that the quest flow works end-to-end.',
+        scopeIn: ['Create the quest in this sandbox'],
+        scopeOut: [],
+        scopeInMarkdown: '',
+        scopeOutMarkdown: '',
+        successCriteria: '',
+        rewards: [],
+        targetDate: '2026-01-01',
+        leadName: 'Vlad Hramtsov',
+        milestones: [],
+        members: [],
+      });
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+    await waitFor(() => {
+      expect(
+        (screen.getByTestId('create-quest-button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('create-quest-button'));
+    fireEvent.click(
+      await screen.findByTestId('confirm-create-proposal-button'),
+    );
+
+    await waitFor(() => {
+      expect(harness.saveQuestDraftRequest).toHaveBeenCalled();
+      expect(harness.createSpaceQuestRequest).toHaveBeenCalledTimes(2);
+    });
+    expect(harness.createAgreement).toHaveBeenCalled();
+  });
+
+  it('keeps local pending only when the restored revision matches', async () => {
+    const localPendingGoal = 'local-pending-goal-sentinel';
+    const serverPendingGoal = 'server-pending-goal-sentinel';
+    const checkpoint = {
+      questSlug: 'quest-test',
+      agreementId: 44,
+      agreementSlug: 'quest-test-proposal',
+      proposalTitle: 'Quest test',
+    };
+    window.sessionStorage.setItem(
+      questCreateSessionKey(SPACE, 4),
+      JSON.stringify({
+        draft: emptyDraft({
+          name: 'Quest test',
+          goal: 'Verify that the quest flow works end-to-end.',
+        }),
+        messages: [],
+        step: 0,
+        pending: { step: 'goal', patch: { goal: localPendingGoal } },
+        checkpoint,
+        draftId: 4,
+        updatedAt: '2026-11-09T20:02:00.000Z',
+      }),
+    );
+    harness.getQuestDraftRequest.mockResolvedValue({
+      id: 4,
+      name: 'Quest test',
+      updatedAt: '2026-11-09T21:00:00.000Z',
+      authorPersonId: 7,
+      payload: {
+        draft: emptyDraft({
+          name: 'Quest test',
+          goal: 'Verify that the quest flow works end-to-end.',
+        }),
+        messages: [],
+        step: 0,
+        pending: { step: 'goal', patch: { goal: serverPendingGoal } },
+        checkpoint: null,
+      },
+    });
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={4} />);
+
+    await waitFor(() => {
+      const stored = JSON.parse(
+        window.sessionStorage.getItem(questCreateSessionKey(SPACE, 4)) ?? '{}',
+      );
+      expect(stored.pending?.patch?.goal).toBe(serverPendingGoal);
+      expect(stored.checkpoint).toEqual(checkpoint);
+    });
+  });
+
+  it('opens discussion as a new draft after a missing ?draft= id', async () => {
+    seedSession(98);
+    harness.getQuestDraftRequest.mockRejectedValue(
+      new SpaceQuestRequestError('Quest draft not found.', 404, 'not_found'),
+    );
+    harness.saveQuestDraftRequest.mockImplementation(
+      async ({ id }: { id?: number | null }) => ({
+        id: id ?? 201,
+        name: '',
+        updatedAt: '2026-11-15T12:00:01.000Z',
+        authorPersonId: 7,
+        payload: {},
+      }),
+    );
+    harness.ensureQuestDraftRoom.mockResolvedValue({
+      roomId: '!new:example.org',
+    });
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} resumeDraftId={97} />);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('quest-draft-loading')).toBeNull();
+    });
+    expect(screen.getByRole('heading', { name: 'New quest' })).toBeTruthy();
+    expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('open-quest-discussion-button'));
+
+    await waitFor(() => {
+      expect(harness.saveQuestDraftRequest).toHaveBeenCalled();
+    });
+    expect(harness.saveQuestDraftRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        spaceSlug: SPACE,
+        id: null,
+      }),
+    );
+    const savedIds = harness.saveQuestDraftRequest.mock.calls.map(
+      (call) => call[0]?.id,
+    );
+    expect(savedIds).not.toContain(97);
+    expect(savedIds).not.toContain(98);
+    await waitFor(() => {
+      expect(harness.ensureQuestDraftRoom).toHaveBeenCalledWith(
+        { spaceSlug: SPACE, draftId: 201 },
+        expect.any(Function),
+      );
+    });
+    expect(screen.queryByTestId('quest-draft-reload-theirs')).toBeNull();
+    expect(screen.queryByTestId('quest-draft-keep-mine')).toBeNull();
+    expect(window.location.search).not.toContain('draft=97');
+    expect(window.location.search).not.toContain('draft=98');
   });
 
   it('starts blank from New Quest and leaves the previous server draft alone', async () => {
@@ -506,6 +1197,81 @@ describe('quest create draft persistence', () => {
     ).toBeNull();
   });
 
+  it('stops submit when the draft is still hydrating after the wait', async () => {
+    seedSession(4, null);
+    harness.getQuestDraftRequest.mockImplementation(
+      () => new Promise(() => {}),
+    );
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+
+    await waitFor(() => {
+      expect(
+        screen
+          .getByTestId('quest-draft-save-status')
+          .getAttribute('data-state'),
+      ).toBe('loading');
+      expect(
+        (screen.getByTestId('create-quest-button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('create-quest-button'));
+    fireEvent.click(screen.getByTestId('confirm-create-proposal-button'));
+
+    expect(
+      await screen.findByText(
+        'Your draft is still loading. Try again.',
+        { exact: true },
+        { timeout: 15_000 },
+      ),
+    ).toBeTruthy();
+    expect(harness.createSpaceQuestRequest).not.toHaveBeenCalled();
+    expect(harness.saveQuestDraftRequest).not.toHaveBeenCalled();
+  }, 20_000);
+
+  it('flushes helper autosave before POST so expectedUpdatedAt is current', async () => {
+    seedSession(4);
+    harness.saveQuestDraftRequest.mockImplementation(async () => ({
+      id: 4,
+      name: 'Quest test',
+      updatedAt: '2026-11-09T20:05:00.000Z',
+      authorPersonId: 7,
+      payload: {},
+    }));
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+
+    await waitFor(() => {
+      expect(
+        (screen.getByTestId('create-quest-button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('create-quest-button'));
+    fireEvent.click(screen.getByTestId('confirm-create-proposal-button'));
+
+    await waitFor(() => {
+      expect(harness.createSpaceQuestRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          spaceSlug: SPACE,
+          body: expect.objectContaining({
+            draftId: 4,
+            expectedUpdatedAt: '2026-11-09T20:05:00.000Z',
+          }),
+        }),
+      );
+    });
+    expect(harness.saveQuestDraftRequest).toHaveBeenCalled();
+    const saveOrder = harness.saveQuestDraftRequest.mock.invocationCallOrder[0];
+    const createOrder =
+      harness.createSpaceQuestRequest.mock.invocationCallOrder[0];
+    expect(saveOrder).toEqual(expect.any(Number));
+    expect(createOrder).toEqual(expect.any(Number));
+    expect(saveOrder ?? 0).toBeLessThan(createOrder ?? 0);
+  });
+
   it('removes the server draft once the quest proposal exists', async () => {
     seedSession(4);
     harness.createAgreement.mockResolvedValue({
@@ -527,15 +1293,75 @@ describe('quest create draft persistence', () => {
     fireEvent.click(screen.getByTestId('confirm-create-proposal-button'));
 
     await waitFor(() => {
-      expect(harness.deleteQuestDraftRequest).toHaveBeenCalledWith(
-        expect.objectContaining({ spaceSlug: SPACE, draftId: 4 }),
+      expect(harness.createSpaceQuestRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          spaceSlug: SPACE,
+          body: expect.objectContaining({
+            draftId: 4,
+            expectedUpdatedAt: '2026-11-09T20:02:00.000Z',
+          }),
+        }),
       );
+      const stored = JSON.parse(
+        window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
+      );
+      expect(stored.checkpoint?.agreementId).toBe(44);
+      expect(stored.draftId).toBe(4);
     });
-    const stored = JSON.parse(
-      window.sessionStorage.getItem(questCreateSessionKey(SPACE)) ?? '{}',
+    expect(harness.deleteQuestDraftRequest).not.toHaveBeenCalled();
+  });
+
+  it('shows the conflict controls when publish hits a stale draft', async () => {
+    seedSession(4);
+    harness.createSpaceQuestRequest.mockRejectedValue(
+      new SpaceQuestRequestError(
+        'Quest draft was updated by someone else.',
+        409,
+        'conflict',
+        null,
+        {
+          id: 4,
+          name: 'Their quest',
+          updatedAt: '2026-11-09T21:00:00.000Z',
+          authorPersonId: 2,
+          authorName: 'Ada Lovelace',
+          chatRoomId: null,
+          payload: {
+            draft: emptyDraft({
+              name: 'Their quest',
+              goal: 'Ada wrote this goal',
+            }),
+            messages: [],
+            step: 0,
+            pending: null,
+          },
+        },
+      ),
     );
-    expect(stored.draftId).toBeNull();
-    expect(stored.checkpoint.agreementId).toBe(44);
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain('Quest test');
+
+    await waitFor(() => {
+      expect(
+        (screen.getByTestId('create-quest-button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('create-quest-button'));
+    fireEvent.click(screen.getByTestId('confirm-create-proposal-button'));
+
+    expect(await screen.findByTestId('quest-draft-reload-theirs')).toBeTruthy();
+    expect(screen.getByTestId('quest-draft-keep-mine')).toBeTruthy();
+    expect(screen.getByTestId('draft-section-name').textContent).toContain(
+      'Quest test',
+    );
+    expect(screen.getByTestId('draft-section-name').textContent).not.toContain(
+      'Their quest',
+    );
+    expect(harness.createAgreement).not.toHaveBeenCalled();
+    expect(harness.deleteQuestDraftRequest).not.toHaveBeenCalled();
   });
 
   it('does not save a member parsed from an either/or helper question', async () => {

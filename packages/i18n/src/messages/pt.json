@@ -6374,7 +6374,8 @@
       "hintFill": "Preenche em tempo real enquanto você conversa · clique em qualquer seção para editar",
       "hintEdit": "Clique em qualquer seção para editar",
       "notSetChat": "Ainda não definido — responda no chat ou clique para editar",
-      "notSetEdit": "Ainda não definido — clique para editar"
+      "notSetEdit": "Ainda não definido — clique para editar",
+      "stillLoading": "O rascunho ainda está carregando. Tente de novo."
     },
     "updates": {
       "before": "Antes",

@@ -34,6 +34,7 @@ import {
   replaceExpiredQuestRoomClaim,
 } from './link-quest-room';
 import { findSpaceBySlug } from '../../space/server/queries';
+import { questDraftVisibleToViewer } from './drafts';
 
 export type EnsureQuestRoomResult =
   | { ok: true; roomId: string; created: boolean }
@@ -514,7 +515,7 @@ export async function openQuestDiscussionRoom(
   return room;
 }
 
-/** Opens the draft room for a space member and invites the author and opener. */
+/** Opens the draft room for a viewer who can see it, and invites the author and opener. */
 export async function openQuestDraftDiscussionRoom(
   {
     spaceSlug,
@@ -523,6 +524,28 @@ export async function openQuestDraftDiscussionRoom(
   }: { spaceSlug: string; draftId: number; actorPersonId?: number },
   { db }: { db: DatabaseInstance },
 ): Promise<EnsureQuestRoomResult> {
+  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  if (!space) return { ok: false, reason: 'not_found' };
+  const [draft] = await db
+    .select({
+      authorPersonId: spaceQuestDrafts.authorPersonId,
+      payload: spaceQuestDrafts.payload,
+    })
+    .from(spaceQuestDrafts)
+    .where(
+      and(
+        eq(spaceQuestDrafts.id, draftId),
+        eq(spaceQuestDrafts.spaceId, space.id),
+      ),
+    )
+    .limit(1);
+  if (
+    !draft ||
+    actorPersonId == null ||
+    !questDraftVisibleToViewer(actorPersonId, draft)
+  ) {
+    return { ok: false, reason: 'not_found' };
+  }
   const room = await ensureQuestDraftRoom(
     {
       spaceSlug,
@@ -533,26 +556,12 @@ export async function openQuestDraftDiscussionRoom(
     { db },
   );
   if (!room.ok) return room;
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
-  if (!space) return room;
-  const [draft] = await db
-    .select({ authorPersonId: spaceQuestDrafts.authorPersonId })
-    .from(spaceQuestDrafts)
-    .where(
-      and(
-        eq(spaceQuestDrafts.id, draftId),
-        eq(spaceQuestDrafts.spaceId, space.id),
-      ),
-    )
-    .limit(1);
-  if (draft) {
-    await inviteQuestChatMembers(
-      {
-        roomId: room.roomId,
-        personIds: [draft.authorPersonId, actorPersonId ?? 0],
-      },
-      { db },
-    );
-  }
+  await inviteQuestChatMembers(
+    {
+      roomId: room.roomId,
+      personIds: [draft.authorPersonId, actorPersonId],
+    },
+    { db },
+  );
   return room;
 }
