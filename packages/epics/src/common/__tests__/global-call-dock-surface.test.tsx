@@ -68,8 +68,9 @@ vi.mock('@hypha-platform/i18n', () => ({
   routing: { locales: ['en', 'de', 'es', 'fr', 'pt', 'nl', 'no', 'mk'] },
 }));
 
+/** On, but offered only where the browser has it: a test that needs it stubs it. */
 vi.mock('@hypha-platform/feature-flags/client', () => ({
-  getEnableCallDocumentPip: () => false,
+  getEnableCallDocumentPip: () => true,
 }));
 
 vi.mock('@hypha-platform/core/client', async (importOriginal) => {
@@ -533,6 +534,99 @@ describe("dock: go to the call's Space", () => {
     openSpace();
     await new Promise((r) => setTimeout(r, 0));
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe('dock: the Space button', () => {
+  const spaceButton = () =>
+    screen.queryByRole('button', { name: 'openSpaceLabel' });
+  const renderWithout = () =>
+    render(
+      <GlobalCallDockOverlay
+        useMembers={vi.fn() as never}
+        showSpaceButton={false}
+      />,
+    );
+
+  it('is in the docked window by default, and only there', () => {
+    makeDock();
+    renderDock();
+    expect(surfaceMode()).toBe('dock');
+    expect(spaceButton()).not.toBeNull();
+    cleanup();
+
+    makeDock({ dockMode: 'fullscreen' });
+    renderDock();
+    expect(surfaceMode()).toBe('max');
+    expect(spaceButton()).toBeNull();
+  });
+
+  it('left out in every window; the other window buttons stay', () => {
+    makeDock();
+    renderWithout();
+    expect(surfaceMode()).toBe('dock');
+    expect(spaceButton()).toBeNull();
+    expect(screen.getByRole('button', { name: 'expandLabel' })).toBeTruthy();
+    cleanup();
+
+    makeDock({ dockMode: 'fullscreen' });
+    renderWithout();
+    expect(surfaceMode()).toBe('max');
+    expect(spaceButton()).toBeNull();
+    expect(screen.getByRole('button', { name: 'minimizeLabel' })).toBeTruthy();
+    cleanup();
+
+    viewport.mobile = true;
+    makeDock({ dockMode: 'fullscreen' });
+    renderWithout();
+    expect(surfaceMode()).toBe('phone');
+    expect(spaceButton()).toBeNull();
+    expect(barLabels()).toContain('callLeave');
+  });
+
+  it('in the picture-in-picture window: there by default, left out when off', async () => {
+    const pipWindow = Object.assign(new EventTarget(), {
+      document: document.implementation.createHTMLDocument('pip'),
+      closed: false,
+      innerWidth: 480,
+      innerHeight: 320,
+      resizeTo: () => undefined,
+      resizeBy: () => undefined,
+      close() {
+        pipWindow.closed = true;
+        pipWindow.dispatchEvent(new Event('pagehide'));
+      },
+    });
+    vi.stubGlobal('documentPictureInPicture', {
+      requestWindow: async () => pipWindow,
+    });
+    const pipButtons = () =>
+      Array.from(pipWindow.document.querySelectorAll('button')).map(
+        (b) => b.getAttribute('aria-label') ?? '',
+      );
+    try {
+      makeDock();
+      const view = renderDock();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'openFloatingWindowLabel' }),
+      );
+      await waitFor(() =>
+        expect(pipButtons()).toContain('closeFloatingWindowLabel'),
+      );
+      expect(pipButtons()).toContain('openSpaceLabel');
+
+      view.rerender(
+        <GlobalCallDockOverlay
+          useMembers={vi.fn() as never}
+          showSpaceButton={false}
+        />,
+      );
+      expect(pipButtons()).toContain('closeFloatingWindowLabel');
+      expect(pipButtons()).not.toContain('openSpaceLabel');
+    } finally {
+      cleanup();
+      vi.unstubAllGlobals();
+    }
   });
 });
 

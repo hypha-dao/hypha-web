@@ -12,7 +12,8 @@ import { SWRConfig } from 'swr';
  * layout mounts (see `app/(wl)/layout.tsx`), with the partner site's `calls`
  * switch on and off. Only the edges are replaced: the router, the network,
  * the media query and the notification sender. Nothing may fall into a crash
- * fallback or log a crash.
+ * fallback or log a crash. For the window's own controls, the engine's
+ * published value is overlaid with a connected call (no media servers here).
  */
 
 const navigation = vi.hoisted(() => {
@@ -56,6 +57,22 @@ vi.mock('@hypha-platform/notifications/client', async (importOriginal) => ({
   useSendNotifications: () => ({ notifyCallStarted: mainAppSend }),
 }));
 
+const connected = vi.hoisted(() => ({
+  call: null as Record<string, unknown> | null,
+}));
+vi.mock('@hypha-platform/epics/call-dock-api', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('@hypha-platform/epics/call-dock-api')
+  >();
+  return {
+    ...actual,
+    publishCallDock: (value: object) =>
+      actual.publishCallDock(
+        connected.call ? { ...value, ...connected.call } : value,
+      ),
+  };
+});
+
 import { defaultMessages } from '@hypha-platform/i18n/messages';
 import { AnonymousAuthProvider } from '@hypha-platform/authentication';
 import { TooltipProvider } from '@hypha-platform/ui';
@@ -75,10 +92,14 @@ import { resetCallDockForTests } from '@hypha-platform/epics/call-dock-api';
 import { WhiteLabelProvider } from '../white-label-provider';
 import { WhiteLabelChatPanel, useHostSendNotifications } from '../chat-panel';
 import { WhiteLabelCallDock } from '../call-dock';
+import { ConnectedGlobalCallDock } from '../../connected-global-call-dock';
+import { CallDockEngine } from '../../call-dock-engine';
 
-const CRASH_TEXT = (
-  defaultMessages as unknown as Record<string, Record<string, string>>
-).HumanChatPanel!.chatThreadCrashedDescription!;
+const MESSAGES = defaultMessages as unknown as Record<
+  string,
+  Record<string, string>
+>;
+const CRASH_TEXT = MESSAGES.HumanChatPanel!.chatThreadCrashedDescription!;
 
 /** What the probe saw. The live engine publishes its connection quality. */
 const seen: { engineLive?: boolean; calls?: boolean; sends?: boolean } = {};
@@ -100,7 +121,15 @@ function OpenOnMount() {
   return null;
 }
 
-function HostTree({ calls }: { calls: boolean }) {
+function HostTree({
+  calls,
+  callRecording = false,
+  dock = <WhiteLabelCallDock />,
+}: {
+  calls: boolean;
+  callRecording?: boolean;
+  dock?: React.ReactNode;
+}) {
   return (
     <AnonymousAuthProvider>
       <SWRConfig
@@ -141,6 +170,7 @@ function HostTree({ calls }: { calls: boolean }) {
                   discussion: true,
                   agentReplies: false,
                   calls,
+                  callRecording,
                 }}
               >
                 <MemberPresenceProvider>
@@ -160,7 +190,7 @@ function HostTree({ calls }: { calls: boolean }) {
                         ) : null}
                         <p>page</p>
                       </WhiteLabelChatPanel>
-                      {calls ? <WhiteLabelCallDock /> : null}
+                      {calls ? dock : null}
                     </SpacesRailProvider>
                   </PanelProviders>
                 </MemberPresenceProvider>
@@ -211,14 +241,18 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  connected.call = null;
   resetCallDockForTests();
   for (const key of Object.keys(seen)) delete seen[key as keyof typeof seen];
 });
 
-async function mount(calls: boolean) {
+async function mount(
+  calls: boolean,
+  options: { callRecording?: boolean; dock?: React.ReactNode } = {},
+) {
   const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
   await act(async () => {
-    render(<HostTree calls={calls} />);
+    render(<HostTree calls={calls} {...options} />);
   });
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -250,5 +284,63 @@ describe('calls on a host with login', () => {
     expect(seen.engineLive).toBe(false);
     expect(seen.calls).toBe(false);
     expect(seen.sends).toBe(false);
+  });
+});
+
+describe('the window of a connected call on a host', () => {
+  const inCall = (dockMode: 'thumbnail' | 'fullscreen') => {
+    connected.call = {
+      activeRoomId: '!room:matrix.example',
+      activeSpaceSlug: 'test-space',
+      showFloatingDock: true,
+      dockMode,
+      callState: 'connected',
+      callKind: 'video',
+      roomGroupCallDeviceCount: 1,
+    };
+  };
+  const callWindow = () =>
+    document.querySelector('[data-testid="global-call-dock"]');
+  const buttons = () =>
+    Array.from(callWindow()?.querySelectorAll('button') ?? []).map(
+      (button) => button.getAttribute('aria-label') ?? '',
+    );
+  const spaceLabel = MESSAGES.GlobalCallDock!.openSpaceLabel!;
+  const leaveLabel = MESSAGES.HumanChatPanel!.callLeave!;
+  const hasRecordMenu = () =>
+    buttons().some((label) =>
+      label.startsWith(`${MESSAGES.HumanChatPanel!.callCaptureLabel!}:`),
+    );
+
+  it('has no Space button; the main app’s window, in the same call, has it', async () => {
+    inCall('thumbnail');
+    expect(await mount(true)).toEqual([]);
+    expect(buttons()).toContain(leaveLabel);
+    expect(buttons()).not.toContain(spaceLabel);
+    cleanup();
+    resetCallDockForTests();
+
+    await mount(true, {
+      dock: (
+        <>
+          <CallDockEngine />
+          <ConnectedGlobalCallDock />
+        </>
+      ),
+    });
+    expect(buttons()).toContain(spaceLabel);
+  });
+
+  it('offers the record menu only where the partner site has recording on', async () => {
+    inCall('fullscreen');
+    expect(await mount(true, { callRecording: true })).toEqual([]);
+    expect(buttons()).toContain(leaveLabel);
+    expect(hasRecordMenu()).toBe(true);
+    cleanup();
+    resetCallDockForTests();
+
+    expect(await mount(true, { callRecording: false })).toEqual([]);
+    expect(buttons()).toContain(leaveLabel);
+    expect(hasRecordMenu()).toBe(false);
   });
 });
