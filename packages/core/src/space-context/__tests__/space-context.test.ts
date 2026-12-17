@@ -10,6 +10,7 @@ import {
   escapeUntrustedDataBoundary,
   firstMarkdownParagraph,
   headingForSectionKey,
+  displaySpaceContextSectionTitle,
   stripMatchingLeadingHeading,
   isSpaceContextSectionKey,
   sectionKeysFromProposalMarkdown,
@@ -273,6 +274,50 @@ describe('space context markdown', () => {
     expect(headingForSectionKey('how_we_decide')).toBe(
       'How we decide what we work on',
     );
+  });
+
+  it('localizes canonical built-in titles and keeps custom ones', () => {
+    const translate = (key: string) =>
+      ({
+        mission: 'Missie',
+        vision: 'Visie',
+        strategy: 'Strategie',
+        objectives: 'Korte-termijndoelen',
+        key_repositories: 'Belangrijke repositories',
+        tools: 'Hulpmiddelen die we gebruiken',
+        how_we_decide: 'Hoe we beslissen waar we aan werken',
+      }[key] ?? key);
+
+    expect(
+      displaySpaceContextSectionTitle(
+        { sectionKey: 'mission', title: 'Mission' },
+        translate,
+      ),
+    ).toBe('Missie');
+    expect(
+      displaySpaceContextSectionTitle(
+        { sectionKey: 'objectives', title: 'Short-term goals' },
+        translate,
+      ),
+    ).toBe('Korte-termijndoelen');
+    expect(
+      displaySpaceContextSectionTitle(
+        { sectionKey: 'vision', title: '' },
+        translate,
+      ),
+    ).toBe('Visie');
+    expect(
+      displaySpaceContextSectionTitle(
+        { sectionKey: 'mission', title: 'Restore the commons' },
+        translate,
+      ),
+    ).toBe('Restore the commons');
+    expect(
+      displaySpaceContextSectionTitle(
+        { sectionKey: 'custom-onboarding12', title: 'Onboarding' },
+        translate,
+      ),
+    ).toBe('Onboarding');
   });
 
   it('strips a leading heading that repeats the section title', () => {

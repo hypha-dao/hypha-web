@@ -6155,6 +6155,15 @@
   "SpaceContext": {
     "title": "Kompass",
     "propose": "Send til avstemning",
+    "sections": {
+      "mission": "Misjon",
+      "vision": "Visjon",
+      "strategy": "Strategi",
+      "objectives": "Kortsiktige mål",
+      "keyRepositories": "Nøkkelrepositorier",
+      "tools": "Verktøy vi bruker",
+      "howWeDecide": "Hvordan vi bestemmer hva vi jobber med"
+    },
     "filters": {
       "all": "Alle",
       "proposed": "Til avstemning",
@@ -6487,7 +6496,9 @@
     },
     "error": {
       "load": "Kunne ikke laste oppdrag.",
-      "retry": "Prøv igjen"
+      "loadDetail": "Dette oppdraget kunne ikke lastes.",
+      "retry": "Prøv igjen",
+      "backToList": "Tilbake til oppdrag"
     }
   },
   "AuthServer": {

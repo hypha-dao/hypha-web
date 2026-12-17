@@ -45,4 +45,17 @@ describe('syncSpaceQuestProposalStatuses origin (#2724)', () => {
       clientLabel: QUEST_PROPOSAL_STATUS_SYNC_SOURCE,
     });
   });
+
+  it('still returns the overview when Matrix room activation throws', async () => {
+    vi.mocked(activateSpaceQuestByDocumentId).mockRejectedValueOnce(
+      new Error('homeserver timeout'),
+    );
+    const overview = await syncSpaceQuestProposalStatuses(
+      { spaceSlug: 'alpha' },
+      { db: {} as never },
+    );
+    expect(overview?.quests).toEqual([
+      { status: 'active', proposalDocumentId: 9, chatRoomId: null },
+    ]);
+  });
 });

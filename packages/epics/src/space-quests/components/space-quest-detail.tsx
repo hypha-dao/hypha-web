@@ -1367,7 +1367,7 @@ export function SpaceQuestDetail({
     coherenceSlug: chatSlug,
     questChatRequested,
   } = useHumanChatPanel();
-  const { quest, isLoading, error, refresh } = useSpaceQuestDetail(
+  const { quest, isLoading, error, viewState, refresh } = useSpaceQuestDetail(
     spaceSlug,
     questSlug,
   );
@@ -1666,7 +1666,7 @@ export function SpaceQuestDetail({
     taskSlug,
   ]);
 
-  if (isLoading) {
+  if (viewState === 'loading' || isLoading) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-20 w-full" />
@@ -1678,10 +1678,10 @@ export function SpaceQuestDetail({
     );
   }
 
-  if (error || !quest) {
+  if (viewState === 'error' || error || !quest) {
     return (
       <div className="border border-error-6 bg-background-2 px-4 py-6">
-        <p className="text-2 text-error-11">This quest could not be loaded.</p>
+        <p className="text-2 text-error-11">{t('error.loadDetail')}</p>
         <div className="mt-3 flex gap-2">
           <Button
             type="button"
@@ -1689,10 +1689,10 @@ export function SpaceQuestDetail({
             colorVariant="neutral"
             onClick={() => void refresh()}
           >
-            Retry
+            {t('error.retry')}
           </Button>
           <Button asChild variant="ghost" colorVariant="neutral">
-            <Link href={listHref}>Back to quests</Link>
+            <Link href={listHref}>{t('error.backToList')}</Link>
           </Button>
         </div>
       </div>

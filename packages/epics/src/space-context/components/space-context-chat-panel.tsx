@@ -2,7 +2,6 @@
 
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
-  headingForSectionKey,
   HYPHA_ROOM_TYPES,
   officialSectionMarkdown,
   useMatrix,
@@ -29,6 +28,7 @@ import {
   useSpaceContextSection,
 } from '../hooks/use-space-context';
 import { useSpaceContextSectionAgent } from '../hooks/use-space-context-section-agent';
+import { useSpaceContextSectionTitle } from '../section-title';
 import { useCompassEditable } from '../hooks/use-compass-editable';
 import { useDiscussionEnabled } from '../../common/action-capabilities';
 import { spaceContextProposeHref } from './propose-href';
@@ -45,9 +45,9 @@ function useSectionTitle(
   sectionKey: SpaceContextSectionKey,
 ): string {
   const { detail } = useSpaceContextSection(spaceSlug, sectionKey);
-  return detail?.section.sectionKey === sectionKey
-    ? detail.section.title
-    : headingForSectionKey(sectionKey);
+  return useSpaceContextSectionTitle(
+    detail?.section.sectionKey === sectionKey ? detail.section : sectionKey,
+  );
 }
 
 /** A Context section inside the shared right panel, where signals and chats open. */
@@ -197,10 +197,9 @@ function SpaceContextSectionBody({
     spaceSlug,
     sectionKey,
   );
-  const sectionTitle =
-    detail?.section.sectionKey === sectionKey
-      ? detail.section.title
-      : headingForSectionKey(sectionKey);
+  const sectionTitle = useSpaceContextSectionTitle(
+    detail?.section.sectionKey === sectionKey ? detail.section : sectionKey,
+  );
   const [draftOpen, setDraftOpen] = useState(false);
 
   useEffect(() => {
