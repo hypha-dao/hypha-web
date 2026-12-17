@@ -220,7 +220,7 @@ export function HumanChatPanelGifBrowser({
               aria-label={t(item.labelKey)}
               title={t(item.labelKey)}
               className={cn(
-                'flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground',
+                'flex h-9 w-9 shrink-0 items-center justify-center rounded-none text-muted-foreground',
                 selected
                   ? 'text-primary shadow-[inset_0_-2px_0_0] shadow-primary'
                   : 'hover:bg-muted hover:text-foreground',
@@ -236,7 +236,7 @@ export function HumanChatPanelGifBrowser({
           );
         })}
       </div>
-      <label className="mx-2 mt-2 flex items-center gap-2 rounded-full border border-border px-3 py-1.5 focus-within:border-primary">
+      <label className="mx-2 mt-2 flex items-center gap-2 rounded-md border border-border px-3 py-1.5 focus-within:border-primary">
         <Search
           className="h-4 w-4 shrink-0 text-muted-foreground"
           aria-hidden

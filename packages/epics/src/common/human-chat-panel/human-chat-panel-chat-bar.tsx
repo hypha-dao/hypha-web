@@ -747,6 +747,7 @@ export function HumanChatPanelChatBar({
   const replyPreviewWasOpenRef = useRef(false);
   const editPreviewWasOpenRef = useRef(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [gifPickerOpen, setGifPickerOpen] = useState(false);
   const [colonOpen, setColonOpen] = useState(false);
   const [colonSuggestions, setColonSuggestions] = useState<EmojiIndexEntry[]>(
     [],
@@ -2460,14 +2461,6 @@ export function HumanChatPanelChatBar({
               open={emojiPickerOpen}
               onOpenChange={setEmojiPickerOpen}
               onEmojiSelect={insertEmoji}
-              onGifFile={
-                canAttachDrafts
-                  ? (file) => {
-                      setAttachError(null);
-                      pushDrafts([file], 'image');
-                    }
-                  : undefined
-              }
               ariaLabel={t('emojiPickerComposer')}
               align="start"
             >
@@ -2485,6 +2478,36 @@ export function HumanChatPanelChatBar({
                 <Smile className="h-4 w-4" />
               </button>
             </HumanChatPanelEmojiPicker>
+            {canAttachDrafts ? (
+              <HumanChatPanelEmojiPicker
+                modal={false}
+                gifOnly
+                open={gifPickerOpen}
+                onOpenChange={setGifPickerOpen}
+                onEmojiSelect={() => {}}
+                onGifFile={(file) => {
+                  setAttachError(null);
+                  pushDrafts([file], 'image');
+                }}
+                ariaLabel={t('gifTab')}
+                align="start"
+              >
+                <button
+                  type="button"
+                  disabled={composerLocked}
+                  className={cn(
+                    iconButtonClass,
+                    'text-[10px] font-semibold tracking-wide',
+                    composerLocked && 'cursor-not-allowed opacity-50',
+                  )}
+                  aria-label={t('gifTab')}
+                  title={t('gifTab')}
+                  aria-expanded={gifPickerOpen}
+                >
+                  GIF
+                </button>
+              </HumanChatPanelEmojiPicker>
+            ) : null}
             <button
               type="button"
               disabled={!atMentionInteractable}
