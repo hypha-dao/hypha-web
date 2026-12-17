@@ -180,6 +180,7 @@
     "members": "{count} members",
     "loadMoreFailed": "The rest of the list did not load. You can try again.",
     "archivedEmpty": "Archived groups show up here.",
+    "signInForSpaceMessages": "Sign in to see your conversations in this space and take part.",
     "inbox": {
       "allTitle": "All Messages",
       "tabAll": "All",
@@ -6851,6 +6852,7 @@
     "thisMonth": "This month",
     "savingsUnavailable": "Savings against the public price are not available yet.",
     "savingsPrice": "This space charges {price} per kWh.",
+    "signInForBalances": "Sign in to see your balances and move funds. Tokens this space has issued stay visible.",
     "loadFailed": "This wallet could not be loaded.",
     "catalogueFailed": "The token list could not be loaded.",
     "assetsFailed": "Your funds could not be loaded.",

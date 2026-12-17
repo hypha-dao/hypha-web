@@ -792,6 +792,7 @@
     "members": "{count} Mitglieder",
     "loadMoreFailed": "Der Rest der Liste wurde nicht geladen. Du kannst es erneut versuchen.",
     "archivedEmpty": "Archivierte Gruppen erscheinen hier.",
+    "signInForSpaceMessages": "Melden Sie sich an, um Ihre Unterhaltungen in diesem Space zu sehen und mitzumachen.",
     "inbox": {
       "allTitle": "Alle Nachrichten",
       "tabAll": "Alle",
@@ -6832,6 +6833,7 @@
     "thisMonth": "Dieser Monat",
     "savingsUnavailable": "Die Ersparnis gegenüber dem öffentlichen Preis ist noch nicht verfügbar.",
     "savingsPrice": "Dieser Space berechnet {price} pro kWh.",
+    "signInForBalances": "Melden Sie sich an, um Ihre Guthaben zu sehen und Geld zu bewegen. Die von diesem Space ausgegebenen Token bleiben sichtbar.",
     "loadFailed": "Diese Wallet konnte nicht geladen werden.",
     "catalogueFailed": "Die Tokenliste konnte nicht geladen werden.",
     "assetsFailed": "Deine Mittel konnten nicht geladen werden.",
