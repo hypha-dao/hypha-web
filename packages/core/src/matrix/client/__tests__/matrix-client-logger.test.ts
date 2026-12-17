@@ -11,7 +11,9 @@ describe('configureMatrixGlobalLogger', () => {
     vi.stubEnv('NEXT_PUBLIC_MATRIX_SDK_VERBOSE', '');
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
 
     configureMatrixGlobalLogger();
 
