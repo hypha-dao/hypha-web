@@ -7,12 +7,17 @@
  * other side and the wordmark reads backwards there only.
  */
 
+import type { CSSProperties } from 'react';
+
 import { toCanvasSampleSrc } from '../optimize-remote-image';
 import {
   sampleBannerReading,
   sampleImageToAccent,
 } from '../../spaces/components/space-accent-from-images';
-import { buildSpaceScopeStyleFromSampledAccents } from '../../spaces/utils/space-accent-scope-style';
+import {
+  buildSpaceScopeStyleFromSampledAccents,
+  DEFAULT_SPACE_SCOPE_STYLE,
+} from '../../spaces/utils/space-accent-scope-style';
 import { SPACE_ACCENT_FALLBACK } from '../../spaces/utils/extract-space-accent';
 
 export const SPACE_CALL_BACKGROUND_WIDTH = 1920;
@@ -223,26 +228,40 @@ function hexWithAlpha(hex: string, alpha: number): string {
   )},${alpha})`;
 }
 
-/** The space's accent stops, sampled exactly as the space pages do. */
-export async function sampleSpaceAccentStops({
-  leadImage,
-  logoUrl,
-}: {
+type SpaceAccentImages = {
   leadImage?: string | null;
   logoUrl?: string | null;
-}): Promise<SpaceAccentStops> {
+};
+
+/**
+ * The space's accent style, sampled exactly as the space pages do. Null when neither image gave a
+ * color, so a caller can tell a failed sample from a result.
+ */
+export async function sampleSpaceAccentStyle({
+  leadImage,
+  logoUrl,
+}: SpaceAccentImages): Promise<CSSProperties | null> {
   const [bannerReading, logoAccent] = await Promise.all([
     leadImage
       ? sampleBannerReading(leadImage)
       : Promise.resolve({ hex: null, profile: null }),
     logoUrl ? sampleImageToAccent(logoUrl) : Promise.resolve(null),
   ]);
-  const style = buildSpaceScopeStyleFromSampledAccents({
+  if (!bannerReading.hex && !bannerReading.profile && !logoAccent) return null;
+  return buildSpaceScopeStyleFromSampledAccents({
     bannerAccent: bannerReading.hex,
     logoAccent,
     bannerProfile: bannerReading.profile,
     overlayVars: null,
-  }) as Record<string, string | undefined>;
+  });
+}
+
+/** The space's accent stops; the fallback accent when nothing could be sampled. */
+export async function sampleSpaceAccentStops(
+  images: SpaceAccentImages,
+): Promise<SpaceAccentStops> {
+  const style = ((await sampleSpaceAccentStyle(images)) ??
+    DEFAULT_SPACE_SCOPE_STYLE) as Record<string, string | undefined>;
   const mid = style['--space-accent'] ?? SPACE_ACCENT_FALLBACK;
   return {
     deep: style['--space-accent-deep'] ?? mid,
