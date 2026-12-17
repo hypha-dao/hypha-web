@@ -598,7 +598,9 @@ export function SpaceDashboard({
   const viewerSlug = person?.slug;
   const { data: viewerOnRoster } = useSWR(
     probeViewer && viewerSlug
-      ? `/api/v1/spaces/${spaceSlug}/members?page=1&pageSize=1&personSlug=${encodeURIComponent(viewerSlug)}`
+      ? `/api/v1/spaces/${spaceSlug}/members?page=1&pageSize=1&personSlug=${encodeURIComponent(
+          viewerSlug,
+        )}`
       : null,
     async (endpoint) => {
       const token = await getAccessToken();
