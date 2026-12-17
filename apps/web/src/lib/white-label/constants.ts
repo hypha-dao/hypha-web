@@ -41,6 +41,12 @@ export const WL_AGENT_REPLIES_HEADER = 'x-hypha-wl-agent-replies';
  * page requests and on the call `/api` requests of that host; absent: off.
  */
 export const WL_CALLS_HEADER = 'x-hypha-wl-calls';
+/**
+ * `on` when the host's client turned call recording on and its calls are on.
+ * Set on page requests and on the recording `/api` request of that host;
+ * absent: off.
+ */
+export const WL_CALL_RECORDING_HEADER = 'x-hypha-wl-call-recording';
 /** `1` when the request path named no tab (the visitor is on the bare path). */
 export const WL_LANDING_HEADER = 'x-hypha-wl-landing';
 /**
@@ -62,6 +68,7 @@ export const WL_REQUEST_HEADERS = [
   WL_TABS_HEADER,
   WL_AGENT_REPLIES_HEADER,
   WL_CALLS_HEADER,
+  WL_CALL_RECORDING_HEADER,
   WL_LANDING_HEADER,
   WL_NOT_FOUND_HEADER,
 ] as const;

@@ -7,13 +7,14 @@ import { CallQualityBoundary } from './call-quality-boundary';
 
 type DockOptions = Pick<
   ComponentProps<typeof GlobalCallDockOverlay>,
-  'navigate' | 'locale' | 'captureAvailable'
+  'navigate' | 'locale' | 'captureAvailable' | 'showSpaceButton'
 >;
 
 export function ConnectedGlobalCallDock({
   navigate,
   locale,
   captureAvailable,
+  showSpaceButton,
 }: DockOptions = {}) {
   return (
     <CallQualityBoundary>
@@ -22,6 +23,7 @@ export function ConnectedGlobalCallDock({
         navigate={navigate}
         locale={locale}
         captureAvailable={captureAvailable}
+        showSpaceButton={showSpaceButton}
       />
     </CallQualityBoundary>
   );
