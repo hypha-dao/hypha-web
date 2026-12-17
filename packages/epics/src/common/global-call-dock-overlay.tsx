@@ -105,7 +105,7 @@ import {
 } from './human-chat-panel/call-notices';
 import { pickUserVisibleMemberLabel } from './human-chat-panel/matrix-room-member-display';
 import { useCallDocumentKeepalive } from './use-call-document-keepalive';
-import { useSpaceAccentPortalStyles } from '../spaces/components/space-accent-portal-context';
+import { useCallSpaceAccent } from './human-chat-panel/use-call-space-accent';
 import { callAccentAlertText } from './human-chat-panel/call-accent-alert-styles';
 import { useCallBrowserFullscreen } from './use-call-browser-fullscreen';
 import {
@@ -894,7 +894,6 @@ export function GlobalCallDockOverlay({
     /** Esc or the browser's own exit control. */
     onMemberExit: returnFromBrowserFullscreen,
   });
-  const spaceAccentStyles = useSpaceAccentPortalStyles();
   const callMediaActive =
     callState === 'connected' ||
     callState === 'connecting' ||
@@ -1523,6 +1522,8 @@ export function GlobalCallDockOverlay({
     () => readCallSpaceSlug(pinnedCallSpaceSlug, activeSpaceSlug, activeRoomId),
     [activeRoomId, activeSpaceSlug, pinnedCallSpaceSlug],
   );
+  /** #2857: the call's own space, whichever space is being browsed. */
+  const spaceAccentStyles = useCallSpaceAccent(callSpaceSlug);
   const resolveMemberLabel = useCallMemberLabelResolver({
     roomId: activeRoomId,
     spaceSlug: callSpaceSlug,

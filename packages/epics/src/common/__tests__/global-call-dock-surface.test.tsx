@@ -117,8 +117,10 @@ vi.mock('../human-chat-panel-context', () => ({
   }),
 }));
 
-vi.mock('../../spaces/components/space-accent-portal-context', () => ({
-  useSpaceAccentPortalStyles: () => ({}),
+/** By slug, so a test can tell the call's space from the browsed one. */
+vi.mock('../human-chat-panel/use-call-space-accent', () => ({
+  useCallSpaceAccent: (slug: string | null) =>
+    slug ? { '--space-accent': `accent-of-${slug}` } : {},
 }));
 
 vi.mock('../human-chat-panel/use-call-member-label-resolver', () => ({
@@ -556,5 +558,35 @@ describe('dock: call capture', () => {
     );
     expect(hasCapture()).toBe(false);
     expect(barLabels()).toContain('callLeave');
+  });
+});
+
+describe("dock: the call space's accent (#2857)", () => {
+  const accent = () =>
+    screen
+      .getByTestId('global-call-dock')
+      .style.getPropertyValue('--space-accent');
+
+  it("is the call space's, and does not change with the space being browsed", () => {
+    nav.pathname = '/en/dho/call-space/coherence';
+    makeDock({
+      activeSpaceSlug: 'call-space',
+      pinnedCallSpaceSlug: 'call-space',
+    });
+    const view = renderDock();
+    expect(accent()).toBe('accent-of-call-space');
+
+    nav.pathname = '/en/dho/browsed-space/members';
+    view.rerender(<GlobalCallDockOverlay useMembers={vi.fn() as never} />);
+    expect(accent()).toBe('accent-of-call-space');
+  });
+
+  it('takes the pinned space over the active one', () => {
+    makeDock({
+      activeSpaceSlug: 'browsed-space',
+      pinnedCallSpaceSlug: 'call-space',
+    });
+    renderDock();
+    expect(accent()).toBe('accent-of-call-space');
   });
 });
