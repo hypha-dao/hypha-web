@@ -1034,6 +1034,7 @@ describe('quest list cards', () => {
       'Target 20 November 2026',
     );
     expect(shortCard.textContent).not.toContain('Target');
+    expect(within(shortCard).getByText('Active')).toBeTruthy();
   });
 
   it('reserves the same slots so lead, progress, and footer line up', () => {

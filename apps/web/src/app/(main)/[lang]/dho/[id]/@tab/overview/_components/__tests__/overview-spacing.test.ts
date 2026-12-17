@@ -93,6 +93,7 @@ describe('overview section stack gaps', () => {
     expect(quests).toContain("t('questsLastUpdated'");
     expect(quests).not.toContain('stripMarkdownToPlain');
     expect(quests).not.toMatch(/quest\.goal/);
+    expect(quests).not.toContain("t('questsActive'");
   });
 
   it('uses the Proposals/Agreements title class on all five overview widgets', () => {

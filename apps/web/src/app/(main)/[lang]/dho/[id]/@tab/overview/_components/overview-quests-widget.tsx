@@ -77,16 +77,6 @@ function QuestOverviewCard({
   return (
     <article className="flex h-full min-w-0 flex-col gap-4 border border-border bg-background p-5 sm:p-6">
       <div className="flex min-w-0 items-center gap-2">
-        <span
-          className="inline-flex shrink-0 items-center gap-1.5 px-1.5 py-0.5 text-[12px] font-medium"
-          style={{
-            color: '#1f7a4c',
-            backgroundColor: 'color-mix(in srgb, #1f7a4c 12%, transparent)',
-          }}
-        >
-          <span className="size-1.5 rounded-full bg-current" aria-hidden />
-          {t('questsActive')}
-        </span>
         <span className={cn('text-1 font-medium', tone.text)}>
           {health.label}
         </span>
