@@ -583,8 +583,9 @@ export function SpaceDashboard({
     pageSize: OPENING_MEMBER_PAGE,
   });
   useBootHold('space-people', peopleVisible && membersLoading, OPENING_HOLD_MS);
-  // Faces are one page. A member past that page, or a layout that hides
-  // people but still shows votes, still needs a yes/no for the greeting.
+  // Faces are one page. Membership for the greeting comes from the viewer's
+  // own spaces, so someone past that page, or a layout that hides people,
+  // is not treated as a guest.
   const faceList = persons.data ?? [];
   const listedViewer =
     person?.id != null && faceList.some((member) => member.id === person.id);
@@ -594,17 +595,22 @@ export function SpaceDashboard({
     Boolean(person?.slug) &&
     rosterSettled &&
     !listedViewer;
-  const { persons: viewerMatch, isLoading: viewerProbeLoading } = useMembers({
-    spaceSlug: probeViewer ? spaceSlug : undefined,
-    searchTerm: person?.slug ?? undefined,
-    page: 1,
-    pageSize: 100,
-  });
+  const { data: viewerSpaces } = useSWR(
+    probeViewer && person?.slug
+      ? `/api/v1/people/${encodeURIComponent(person.slug)}/spaces`
+      : null,
+    async (endpoint) => {
+      const token = await getAccessToken();
+      const headers: HeadersInit = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const response = await fetch(endpoint, { headers });
+      if (!response.ok) return [] as { slug?: string | null }[];
+      return (await response.json()) as { slug?: string | null }[];
+    },
+  );
   const viewerBelongs =
     listedViewer ||
-    (!viewerProbeLoading &&
-      person?.id != null &&
-      (viewerMatch.data ?? []).some((member) => member.id === person.id));
+    (viewerSpaces ?? []).some((space) => space.slug === spaceSlug);
   const { documents, isLoading: updatesLoading } =
     useSpaceDocumentsWithStatuses({
       spaceSlug,
