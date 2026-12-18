@@ -437,10 +437,10 @@ describe('dock overlay renders the call surface', () => {
     makeDock({ dockMode: 'fullscreen', sendMood });
     renderDock();
     fireEvent.click(
-      document.querySelector('[data-testid="call-react-trigger"]')!,
+      screen.getByRole('button', { name: 'callReactButtonAria' }),
     );
     fireEvent.click(
-      document.querySelector('[data-testid="call-mood-button-tension"]')!,
+      screen.getByRole('menuitemcheckbox', { name: /callReactTension/ }),
     );
     expect(sendMood).toHaveBeenCalledWith('tension');
   });

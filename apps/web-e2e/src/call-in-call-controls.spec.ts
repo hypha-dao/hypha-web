@@ -44,14 +44,19 @@ test.describe('Call in-call controls — react popover (WCUX-REACT-4)', () => {
       .analyze();
     expect(a11y.violations).toEqual([]);
 
-    const attention = page.getByTestId('call-raise-hand-button');
-    await expect(attention).toHaveText('Attention');
+    const attention = popover.getByRole('menuitemcheckbox', {
+      name: 'Attention',
+      exact: true,
+    });
+    await expect(attention).toHaveAttribute('aria-checked', 'false');
 
     /** A choice closes the menu; it shows the other state when opened again. */
     await attention.click();
     await expect(popover).toBeHidden();
     await trigger.click();
-    await expect(attention).toHaveText('Withdraw');
+    await expect(
+      popover.getByRole('menuitemcheckbox', { name: 'Withdraw', exact: true }),
+    ).toHaveAttribute('aria-checked', 'true');
   });
 
   test.describe('live call chrome', () => {

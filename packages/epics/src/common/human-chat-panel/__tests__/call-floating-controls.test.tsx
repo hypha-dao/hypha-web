@@ -406,11 +406,22 @@ describe('floating call bar', () => {
           {...baseProps({ floating: floating(), ...props })}
         />,
       );
-      fireEvent.click(screen.getByTestId('call-react-trigger'));
-      return screen.getByTestId('call-react-popover-content');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'callReactButtonAria' }),
+      );
+      return screen.getByRole('menu', { name: 'callReactButton' });
     };
     const buttons = (panel: HTMLElement) =>
       [...panel.querySelectorAll('button')].map((button) => button.textContent);
+    /** By role and name, so the tests fail if an item loses its menu role. */
+    const moodItem = (mood: string) =>
+      screen.getByRole('menuitemcheckbox', {
+        name: new RegExp(`callReact${mood[0]!.toUpperCase()}${mood.slice(1)}`),
+      }) as HTMLButtonElement;
+    const attentionItem = (label: 'callRaiseHand' | 'callLowerHand') =>
+      screen.getByRole('menuitemcheckbox', { name: new RegExp(label) });
+    const beRightBackItem = () =>
+      screen.getByRole('menuitem', { name: /callReactBeRightBack/ });
 
     it('holds ten emoji, three moods and two statuses, in that order, and nothing else', () => {
       expect(buttons(open())).toEqual([
@@ -456,7 +467,7 @@ describe('floating call bar', () => {
     it('sends Be right back as an emoji', () => {
       const onSendReaction = vi.fn();
       open({ onSendReaction });
-      fireEvent.click(screen.getByTestId('call-be-right-back-button'));
+      fireEvent.click(beRightBackItem());
       expect(onSendReaction).toHaveBeenCalledWith('⏳');
     });
 
@@ -466,7 +477,7 @@ describe('floating call bar', () => {
         const onSendMood = vi.fn();
         const onSendReaction = vi.fn();
         open({ onSendMood, onSendReaction });
-        fireEvent.click(screen.getByTestId(`call-mood-button-${mood}`));
+        fireEvent.click(moodItem(mood));
         expect(onSendMood).toHaveBeenCalledWith(mood);
         expect(onSendReaction).not.toHaveBeenCalled();
         expect(screen.queryByTestId('call-react-popover-content')).toBeNull();
@@ -476,9 +487,7 @@ describe('floating call bar', () => {
     it('while the own mood runs, the mood buttons wait and the running one is pressed; emoji do not wait', () => {
       const panel = open({ localMood: 'discouraged' });
       for (const mood of ['energized', 'discouraged', 'tension']) {
-        const button = screen.getByTestId(
-          `call-mood-button-${mood}`,
-        ) as HTMLButtonElement;
+        const button = moodItem(mood);
         expect(button.disabled).toBe(true);
         expect(button.getAttribute('aria-checked')).toBe(
           String(mood === 'discouraged'),
@@ -489,7 +498,7 @@ describe('floating call bar', () => {
 
     it('offers Attention, and Withdraw while the own Attention is up', () => {
       open({ localHandRaised: true });
-      const button = screen.getByTestId('call-raise-hand-button');
+      const button = attentionItem('callLowerHand');
       expect(button.textContent).toBe('callLowerHand');
       expect(button.getAttribute('aria-checked')).toBe('true');
     });
@@ -499,7 +508,7 @@ describe('floating call bar', () => {
       const enabled = [...panel.querySelectorAll('button')].filter(
         (button) => !button.disabled,
       );
-      expect(enabled).toEqual([screen.getByTestId('call-raise-hand-button')]);
+      expect(enabled).toEqual([attentionItem('callRaiseHand')]);
     });
   });
 
