@@ -6778,7 +6778,7 @@
     "copyFailed": "Kopieren nicht möglich. Markiere den Text oben und kopiere ihn selbst.",
     "skip": "Weiter",
     "manage": "Verbundene Apps verwalten",
-    "afterTry": "Sobald deine App antwortet, ist sie verbunden. Freigegebene Apps erscheinen unter Verbundene Apps verwalten.",
+    "afterTry": "Sobald deine App antwortet, ist sie verbunden. Sie kann dann einen Quest-Entwurf für ein Projekt, regelmäßige Quest-Updates und eine Signals-Übersicht anbieten — und fragt dich immer zuerst. Freigegebene Apps erscheinen unter Verbundene Apps verwalten.",
     "actions": {
       "copyAddress": "Adresse kopieren",
       "copyCommand": "Befehl kopieren",

@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.25.0
+
+- Agent onboarding: the server instructions now ask a connected app, on first use, to offer a Quest draft for the current project, periodic Quest progress updates, and a Signals digest, and to wait for a yes. New static resource `hypha://guide/agent` (the step-by-step templates) and prompts `hypha-onboard`, `hypha-quest-from-project`, `hypha-quest-progress`, `hypha-signals-digest`. No new tools.
+
 ## 1.24.0
 
 - Quest detail links are now `/quests/quest/<slug>` (and `/quests/quest/<slug>/tasks/<task>`). Tool text that tells the model where to find a quest slug in a Hypha link points at `/quests/quest/` instead of `/quests/`.

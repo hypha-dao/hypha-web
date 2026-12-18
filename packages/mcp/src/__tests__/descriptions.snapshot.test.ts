@@ -14,9 +14,11 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
     const { deps } = makeDeps({ writesEnabled: true });
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
+    const { resources } = await client.listResources();
+    const { prompts } = await client.listPrompts();
     const instructions = client.getInstructions();
     await close();
-    expect({ instructions, tools }).toMatchSnapshot();
+    expect({ instructions, tools, resources, prompts }).toMatchSnapshot();
   });
 
   it('order is deterministic', async () => {

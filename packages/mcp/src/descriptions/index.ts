@@ -1,11 +1,14 @@
 /**
  * Every piece of model-facing text lives here and nowhere else (K31): server name and
- * instructions, tool titles and descriptions, parameter and output field text. It is static:
+ * instructions, tool titles and descriptions, parameter and output field text, and
+ * the agent guide in `agent-guide.ts`. It is static:
  * nothing in this file is computed from data, configuration or user content. A change goes
  * through a reviewed PR with a snapshot update (`__tests__/descriptions.snapshot.test.ts`),
  * a `DESCRIPTIONS_VERSION` bump and a line in `CHANGELOG.md`.
  */
-export const DESCRIPTIONS_VERSION = '1.24.0';
+import { AGENT_INSTRUCTIONS } from './agent-guide';
+
+export const DESCRIPTIONS_VERSION = '1.25.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -58,6 +61,7 @@ export const SERVER_INSTRUCTIONS = [
   'A quest draft is not a quest: space members can open and complete it together in Hypha, then submit it for the space to vote on.',
   'Compass is a space’s Mission, Vision, Strategy, Short-term goals, Key repositories and any sections members added. A draft is not official until the space votes on it in Hypha; an AI app cannot cast that vote.',
   'Every space, proposal, signal, quest and Compass section carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
+  AGENT_INSTRUCTIONS,
   BOARD_LINE,
   LINKS_LINE,
   UNTRUSTED_LINE,
@@ -1246,3 +1250,13 @@ export function writeScopeMessage(scope: string): string {
     ? WRITE_SCOPE_MESSAGES[scope]!
     : WRITE_SCOPE_MESSAGE;
 }
+
+export {
+  AGENT_GUIDE,
+  AGENT_GUIDE_URI,
+  AGENT_INSTRUCTIONS,
+  PROMPT_ORDER,
+  PROMPTS,
+  RESOURCES,
+} from './agent-guide';
+export type { PromptName } from './agent-guide';

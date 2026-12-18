@@ -38,6 +38,7 @@ import { registerCreateCompassSection } from './tools/create-compass-section';
 import { registerUpdateCompassSection } from './tools/update-compass-section';
 import { registerDeleteCompassSection } from './tools/delete-compass-section';
 import { registerCommentCompassSection } from './tools/comment-compass-section';
+import { registerAgentGuide } from './register-guide';
 
 const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
   {
@@ -105,11 +106,18 @@ export function createHyphaMcpServer(deps: McpDeps): McpServer {
     { name: SERVER_NAME, title: SERVER_TITLE, version: DESCRIPTIONS_VERSION },
     {
       instructions: SERVER_INSTRUCTIONS,
-      // The tool list never changes on a live connection (one server per request), so a
-      // `subscriptions/listen` request has nothing to wait for and ends at once (#2998).
-      capabilities: { tools: { listChanged: false } },
+      // The tool, resource and prompt lists never change on a live connection (one server
+      // per request), so a `subscriptions/listen` request has nothing to wait for and
+      // ends at once (#2998).
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false },
+        prompts: { listChanged: false },
+      },
       cacheHints: {
         'tools/list': { ttlMs: 0, cacheScope: 'private' },
+        'resources/list': { ttlMs: 0, cacheScope: 'private' },
+        'prompts/list': { ttlMs: 0, cacheScope: 'private' },
       },
     },
   );
@@ -117,5 +125,6 @@ export function createHyphaMcpServer(deps: McpDeps): McpServer {
     if (WRITE_TOOL_SCOPES[name] && deps.writesEnabled !== true) continue;
     REGISTRARS[name](server, deps);
   }
+  registerAgentGuide(server);
   return server;
 }

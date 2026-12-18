@@ -6775,7 +6775,7 @@
     "copyFailed": "Impossible de copier. Sélectionnez le texte ci-dessus et copiez-le vous-même.",
     "skip": "Suivant",
     "manage": "Gérer les applis connectées",
-    "afterTry": "Dès que votre appli répond, elle est connectée. Les applis approuvées apparaissent dans Gérer les applis connectées.",
+    "afterTry": "Dès que votre appli répond, elle est connectée. Elle peut alors proposer un brouillon de Quest pour un projet, des mises à jour régulières de Quest et un digest des Signals — toujours en vous demandant d’abord. Les applis approuvées apparaissent dans Gérer les applis connectées.",
     "actions": {
       "copyAddress": "Copier l’adresse",
       "copyCommand": "Copier la commande",
