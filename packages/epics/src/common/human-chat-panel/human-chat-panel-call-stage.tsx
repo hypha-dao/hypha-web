@@ -102,10 +102,10 @@ import {
   CallTileStateBadges,
   CallTileStateRing,
   callTileBadgeColumnHeight,
+  CALL_TILE_BADGE_EXTRA_INSET_PX,
   CallTileStateStyles,
   resolveCallTileStateKind,
   type CallTileEdgeKind,
-  type CallTileStateKind,
 } from './call-tile-state';
 import { CallConnectionQualityBadge } from './call-connection-quality-badge';
 import {
@@ -1379,9 +1379,13 @@ function CallParticipantPlaceholderTile({
       <div
         className="pointer-events-none absolute z-[9] flex items-start justify-end"
         style={{
-          top: `calc(var(--call-tile-chrome-top, 0px) + ${edge}px)`,
+          top: `calc(var(--call-tile-chrome-top, 0px) + ${
+            edge + CALL_TILE_BADGE_EXTRA_INSET_PX
+          }px)`,
           insetInlineStart: `calc(var(--call-tile-chrome-badge-start, 0px) + ${edge}px)`,
-          insetInlineEnd: `calc(var(--call-tile-chrome-badge-end, 0px) + ${edge}px)`,
+          insetInlineEnd: `calc(var(--call-tile-chrome-badge-end, 0px) + ${
+            edge + CALL_TILE_BADGE_EXTRA_INSET_PX
+          }px)`,
         }}
       >
         <CallTileStateBadges
@@ -2135,9 +2139,13 @@ const FeedContent = ({
   /** The chrome offsets come from the tile wrapper (CSS variables): no re-render to move. */
   const labelStyle: CSSProperties = callTileLabelChipStyle(chipEdge);
   const badgeRowStyle: CSSProperties = {
-    top: `calc(var(--call-tile-chrome-top, 0px) + ${chipEdge}px)`,
+    top: `calc(var(--call-tile-chrome-top, 0px) + ${
+      chipEdge + CALL_TILE_BADGE_EXTRA_INSET_PX
+    }px)`,
     insetInlineStart: `calc(var(--call-tile-chrome-badge-start, 0px) + ${chipEdge}px)`,
-    insetInlineEnd: `calc(var(--call-tile-chrome-badge-end, 0px) + ${chipEdge}px)`,
+    insetInlineEnd: `calc(var(--call-tile-chrome-badge-end, 0px) + ${
+      chipEdge + CALL_TILE_BADGE_EXTRA_INSET_PX
+    }px)`,
   };
   const compactBadges = compactTileLayout || audioScrimLayout.panelDockTile;
 
