@@ -4,7 +4,10 @@ import { EventType, RoomEvent } from 'matrix-js-sdk';
 import type { MatrixClient, MatrixEvent, Room } from 'matrix-js-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CallMood } from '@hypha-platform/core/client';
+import type {
+  CallMood,
+  SpaceGroupCallState,
+} from '@hypha-platform/core/client';
 
 import { useCallReactions } from '../use-call-reactions';
 
@@ -25,6 +28,11 @@ type StoredEvent = {
 };
 type Membership = { eventId: string; userId: string; deviceId: string };
 type Listener = (...args: unknown[]) => void;
+type ViewProps = {
+  memberships: Membership[];
+  callState: SpaceGroupCallState;
+  activeSpeakerKey: string | null;
+};
 
 function asMatrixEvent(
   stored: StoredEvent,
@@ -55,6 +63,7 @@ function createServer() {
   const listeners: { name: string; userId: string; listener: Listener }[] = [];
   const memberships: Membership[] = [];
   const views = new Set<() => void>();
+  const joined = new Set<string>();
   let counter = 0;
   const room = { roomId: ROOM_ID } as Room;
 
@@ -138,6 +147,19 @@ function createServer() {
           )
           .map((event) => asMatrixEvent(event)),
       })),
+      /** As a homeserver serves it: a redacted event keeps its id, not its content. */
+      fetchRoomEvent: vi.fn(async (_roomId: string, eventId: string) => {
+        const event = events.find((entry) => entry.id === eventId);
+        if (!event)
+          throw Object.assign(new Error('M_NOT_FOUND'), { httpStatus: 404 });
+        return event.redacted
+          ? {
+              event_id: eventId,
+              content: {},
+              unsigned: { redacted_because: {} },
+            }
+          : { event_id: eventId, content: event.content, unsigned: {} };
+      }),
       on: (name: string, listener: Listener) => {
         listeners.push({ name, userId, listener });
       },
@@ -157,28 +179,48 @@ function createServer() {
   /** A person joins the call on their own: a membership, a client, a hook. */
   const join = async (userId: string, client = createClient(userId)) => {
     const own = {
-      eventId: `$member-${userId}`,
+      /** A second join (a reload) is a new membership event. */
+      eventId: joined.has(userId)
+        ? `$member-${userId}-again`
+        : `$member-${userId}`,
       userId,
       deviceId: `${userId}-device`,
     };
+    joined.add(userId);
     act(() => {
       memberships.push(own);
       syncViews();
     });
+    const props: ViewProps = {
+      memberships: [...memberships],
+      callState: 'connected',
+      activeSpeakerKey: null,
+    };
     const hook = renderHook(
-      (props: { memberships: Membership[] }) =>
+      (current: ViewProps) =>
         useCallReactions({
           client: client as unknown as MatrixClient,
           roomId: ROOM_ID,
-          memberships: props.memberships,
-          callState: 'connected',
+          memberships: current.memberships,
+          callState: current.callState,
           currentUserId: userId,
+          activeSpeakerKey: current.activeSpeakerKey,
         }),
-      { initialProps: { memberships: [...memberships] } },
+      { initialProps: props },
     );
-    views.add(() => hook.rerender({ memberships: [...memberships] }));
+    const update = (patch: Partial<ViewProps> = {}) => {
+      Object.assign(props, patch, { memberships: [...memberships] });
+      hook.rerender({ ...props });
+    };
+    const view = () => update();
+    views.add(view);
+    /** The tab goes away without leaving the call. */
+    const closeTab = () => {
+      views.delete(view);
+      hook.unmount();
+    };
     await settle();
-    return { client, hook, own };
+    return { client, hook, own, update, closeTab };
   };
 
   const setMemberships = async (next: (current: Membership[]) => void) => {
@@ -246,6 +288,7 @@ const hands = (viewer: Member) =>
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-01-15T12:00:00Z'));
+  sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -265,7 +308,7 @@ describe('useCallReactions between two people who each joined on their own', () 
 
     for (const viewer of [alice, bob]) {
       expect(hands(viewer)).toEqual([ALICE, BOB]);
-      expect(viewer.hook.result.current.getRaiseHandOrder(BOB)).toBe(2);
+      expect(viewer.hook.result.current.getAttentionOrder(BOB)).toBe(2);
       expect(viewer.hook.result.current.localHandRaised).toBe(true);
     }
     expect(alice.client.sendEvent).toHaveBeenCalledWith(ROOM_ID, 'm.reaction', {
@@ -506,48 +549,6 @@ describe('useCallReactions between two people who each joined on their own', () 
     expect(capped()).toBe(false);
   });
 
-  it('sends Be right back past the emoji cap, once while it shows', async () => {
-    const server = createServer();
-    const alice = await server.join(ALICE);
-    const bob = await server.join(BOB);
-
-    for (let i = 0; i < 5; i += 1) await react(alice, '👍');
-    await react(alice, '⏳');
-    expect(alice.client.sendEvent).toHaveBeenCalledTimes(6);
-    expect(emojiOn(bob, ALICE).at(-1)).toBe('⏳');
-    await react(alice, '⏳');
-    expect(alice.client.sendEvent).toHaveBeenCalledTimes(6);
-    await advance(4_500);
-    await react(alice, '⏳');
-    expect(alice.client.sendEvent).toHaveBeenCalledTimes(7);
-  });
-
-  it('gives the emoji a failed Be right back pushed out its place back', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const server = createServer();
-    const alice = await server.join(ALICE);
-    const five = ['👍', '👏', '🎉', '😂', '🚀'];
-
-    for (const emoji of five) await react(alice, emoji);
-    let fail = (_: Error) => {};
-    alice.client.sendEvent.mockImplementationOnce(
-      () =>
-        new Promise((_, reject) => {
-          fail = reject;
-        }),
-    );
-    act(() => {
-      void alice.hook.result.current.sendReaction('⏳');
-    });
-    expect(emojiOn(alice, ALICE)).toEqual([...five.slice(1), '⏳']);
-    await act(async () => fail(new Error('offline')));
-    await settle();
-    expect(emojiOn(alice, ALICE)).toEqual(five);
-    await advance(4_500);
-    expect(emojiOn(alice, ALICE)).toEqual([]);
-    warn.mockRestore();
-  });
-
   it('does not count a failed send against the cap', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const server = createServer();
@@ -697,19 +698,11 @@ describe('useCallReactions between two people who each joined on their own', () 
     );
   });
 
-  it('drops a hand when its membership is replaced or gone', async () => {
+  it('drops a hand when its membership is gone', async () => {
     const server = createServer();
     const alice = await server.join(ALICE);
     const bob = await server.join(BOB);
-    await toggleHand(alice);
     await toggleHand(bob);
-
-    await server.setMemberships((memberships) => {
-      const index = memberships.findIndex((m) => m.userId === ALICE);
-      memberships[index] = { ...alice.own, eventId: '$member-alice-renewed' };
-    });
-    expect(hands(bob)).toEqual([BOB]);
-    expect(alice.hook.result.current.localHandRaised).toBe(false);
 
     await server.setMemberships((memberships) => {
       memberships.splice(
@@ -756,35 +749,54 @@ describe('useCallReactions between two people who each joined on their own', () 
     expect(emojiOn(bob, ALICE)).toEqual([]);
   });
 
-  it('takes one click at a time while a hand is being sent', async () => {
+  it('lets a withdraw win over a send still under way', async () => {
     const server = createServer();
     const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
 
     await act(async () => {
-      const first = alice.hook.result.current.toggleRaiseHand();
-      const second = alice.hook.result.current.toggleRaiseHand();
-      await Promise.all([first, second]);
+      alice.hook.result.current.toggleRaiseHand();
     });
+    /** Both clicks before the server has answered the first. */
+    let land = () => {};
+    const send = alice.client.sendEvent.getMockImplementation()!;
+    await toggleHand(alice);
+    alice.client.sendEvent.mockImplementationOnce(
+      (...args) =>
+        new Promise((resolve) => {
+          land = () => resolve(send(...args));
+        }),
+    );
+    await toggleHand(alice);
+    await toggleHand(alice);
+    expect(hands(alice)).toEqual([]);
+    await act(async () => land());
+    await settle();
 
-    expect(alice.client.sendEvent).toHaveBeenCalledTimes(1);
-    expect(alice.client.redactEvent).not.toHaveBeenCalled();
-    expect(hands(alice)).toEqual([ALICE]);
+    expect(hands(alice)).toEqual([]);
+    expect(hands(bob)).toEqual([]);
+    expect(alice.client.redactEvent).toHaveBeenCalledTimes(2);
   });
 
-  it('puts the hand back as it was when the send fails', async () => {
+  it('keeps the hand up and tries again when a send or a lower fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const server = createServer();
     const alice = await server.join(ALICE);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const bob = await server.join(BOB);
 
     alice.client.sendEvent.mockRejectedValueOnce(new Error('offline'));
     await toggleHand(alice);
-    expect(hands(alice)).toEqual([]);
+    expect(hands(alice)).toEqual([ALICE]);
+    expect(hands(bob)).toEqual([]);
+    await advance(1_000);
+    expect(hands(bob)).toEqual([ALICE]);
 
-    await toggleHand(alice);
     alice.client.redactEvent.mockRejectedValueOnce(new Error('offline'));
     await toggleHand(alice);
-    expect(hands(alice)).toEqual([ALICE]);
-    expect(warn).toHaveBeenCalledTimes(2);
+    expect(hands(alice)).toEqual([]);
+    expect(hands(bob)).toEqual([ALICE]);
+    await advance(1_000);
+    expect(hands(bob)).toEqual([]);
     warn.mockRestore();
   });
 
@@ -958,4 +970,319 @@ describe('useCallReactions between two people who each joined on their own', () 
       warn.mockRestore();
     },
   );
+});
+
+/** matrix-js-sdk sends a membership again: same device, new event id. */
+const renew = (
+  server: ReturnType<typeof createServer>,
+  member: Member,
+  eventId: string,
+) =>
+  server.setMemberships((memberships) => {
+    const index = memberships.findIndex((m) => m.userId === member.own.userId);
+    memberships[index] = { ...member.own, eventId };
+  });
+
+async function away(member: Member, value: boolean) {
+  await act(async () => {
+    member.hook.result.current.setAway(value);
+  });
+  await settle();
+}
+
+const sentKeys = (member: Member) =>
+  member.client.sendEvent.mock.calls.map(
+    (call) => (call[2]['m.relates_to'] as Content).key,
+  );
+
+const HAND = '\u{1F590}\u{FE0F}';
+const AWAY = 'io.hypha.call.away';
+
+describe('useCallReactions: Attention keeps its place, and Away', () => {
+  it('sends a hand again on a new membership, with the time of the first raise', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+    await toggleHand(alice);
+    const raisedAt = Date.now();
+    await advance(1_000);
+    await toggleHand(bob);
+    await advance(60_000);
+
+    await renew(server, alice, '$renewed');
+
+    expect(alice.client.sendEvent).toHaveBeenLastCalledWith(
+      ROOM_ID,
+      'm.reaction',
+      {
+        'm.relates_to': {
+          rel_type: 'm.annotation',
+          event_id: '$renewed',
+          key: HAND,
+        },
+        'io.hypha.call.raised_at': raisedAt,
+      },
+    );
+    for (const viewer of [alice, bob]) {
+      expect(hands(viewer)).toEqual([ALICE, BOB]);
+    }
+    await advance(20_000);
+    expect(hands(bob)).toEqual([ALICE, BOB]);
+  });
+
+  it('holds a hand over a new membership, then drops it if nothing is sent', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+    await toggleHand(alice);
+    /** As Element: it never sends the hand again. */
+    alice.client.sendEvent.mockImplementation(() => new Promise(() => {}));
+
+    await renew(server, alice, '$renewed');
+    expect(hands(bob)).toEqual([ALICE]);
+    await advance(14_000);
+    expect(hands(bob)).toEqual([ALICE]);
+    await advance(1_500);
+    expect(hands(bob)).toEqual([]);
+  });
+
+  it('drops a held hand when it is taken back during the hold', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+    await toggleHand(alice);
+    const send = alice.client.sendEvent.getMockImplementation()!;
+    alice.client.sendEvent.mockImplementation(() => new Promise(() => {}));
+    await renew(server, alice, '$renewed');
+    alice.client.sendEvent.mockImplementation(send);
+
+    await act(async () => {
+      await alice.client.redactEvent(
+        ROOM_ID,
+        server.events.find((event) => event.type === 'm.reaction')!.id,
+      );
+    });
+
+    expect(hands(bob)).toEqual([]);
+  });
+
+  it('keeps the place while Away, and shows no Attention', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+    await toggleHand(alice);
+    await advance(1_000);
+    await toggleHand(bob);
+
+    await away(alice, true);
+
+    for (const viewer of [alice, bob]) {
+      const value = viewer.hook.result.current;
+      expect(value.isAway(ALICE)).toBe(true);
+      expect(value.isAttentionShown(ALICE)).toBe(false);
+      expect(value.getAttentionOrder(ALICE)).toBe(1);
+      expect(value.raisedHands.map((entry) => entry.away)).toEqual([
+        true,
+        false,
+      ]);
+    }
+
+    await away(alice, false);
+    for (const viewer of [alice, bob]) {
+      expect(viewer.hook.result.current.isAway(ALICE)).toBe(false);
+      expect(viewer.hook.result.current.isAttentionShown(ALICE)).toBe(true);
+      expect(viewer.hook.result.current.getAttentionOrder(ALICE)).toBe(1);
+    }
+  });
+
+  it('puts Away on a new membership before the hand, and no hand without it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    await toggleHand(alice);
+    await away(alice, true);
+    alice.client.sendEvent.mockClear();
+    alice.client.sendEvent.mockRejectedValueOnce(new Error('offline'));
+
+    await renew(server, alice, '$renewed');
+    expect(sentKeys(alice)).toEqual([AWAY]);
+    await advance(1_000);
+    expect(sentKeys(alice)).toEqual([AWAY, AWAY, HAND]);
+    warn.mockRestore();
+  });
+
+  it('sends the hand again before taking Away down', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    await toggleHand(alice);
+    await away(alice, true);
+    const send = alice.client.sendEvent.getMockImplementation()!;
+    let land = () => {};
+    alice.client.sendEvent.mockImplementation(send);
+    await renew(server, alice, '$renewed');
+    await server.setMemberships((memberships) => {
+      memberships[0] = { ...alice.own, eventId: '$renewed-again' };
+    });
+    alice.client.redactEvent.mockClear();
+    alice.client.sendEvent.mockImplementationOnce(
+      (...args) =>
+        new Promise((resolve) => {
+          land = () => resolve(send(...args));
+        }),
+    );
+    await server.setMemberships((memberships) => {
+      memberships[0] = { ...alice.own, eventId: '$renewed-third' };
+    });
+
+    await away(alice, false);
+    /** The send under way is Away's: it lands, is not wanted, and the hand goes first. */
+    await act(async () => land());
+    await settle();
+
+    const redacted = alice.client.redactEvent.mock.calls.map((call) => call[1]);
+    const handAt = server.events.findIndex(
+      (event) =>
+        (event.content['m.relates_to'] as Content | undefined)?.event_id ===
+          '$renewed-third' &&
+        (event.content['m.relates_to'] as Content).key === HAND,
+    );
+    const firstAwayDown = server.events.findIndex(
+      (event) => event.redacts && redacted.includes(event.redacts),
+    );
+    expect(handAt).toBeGreaterThan(-1);
+    expect(firstAwayDown).toBeGreaterThan(handAt);
+    expect(alice.hook.result.current.localAway).toBe(false);
+  });
+
+  it('takes back hands and Aways of the person’s other device', async () => {
+    const server = createServer();
+    const phone = await server.join(ALICE);
+    const bob = await server.join(BOB);
+    act(() => {
+      for (const key of [HAND, AWAY]) {
+        server.publish({
+          type: 'm.reaction',
+          sender: ALICE,
+          content: {
+            'm.relates_to': {
+              rel_type: 'm.annotation',
+              event_id: phone.own.eventId,
+              key,
+            },
+          },
+        });
+      }
+    });
+    expect(phone.hook.result.current.isAway(ALICE)).toBe(true);
+
+    await away(phone, false);
+    await toggleHand(phone);
+
+    expect(bob.hook.result.current.isAway(ALICE)).toBe(false);
+    expect(hands(bob)).toEqual([]);
+  });
+
+  it('does not send again what was taken back from another device', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    await toggleHand(alice);
+    const hand = server.events.at(-1)!;
+
+    await act(async () => {
+      hand.redacted = true;
+      server.publish({
+        type: 'm.room.redaction',
+        sender: ALICE,
+        content: {},
+        redacts: hand.id,
+      });
+    });
+    alice.client.sendEvent.mockClear();
+    await renew(server, alice, '$renewed');
+
+    expect(alice.client.sendEvent).not.toHaveBeenCalled();
+    expect(alice.hook.result.current.localHandRaised).toBe(false);
+  });
+
+  it.each([
+    ['fresh', 60_000, true],
+    ['stale', 3 * 60_000, false],
+  ])('after a reload, a %s saved status', async (_, gap, restored) => {
+    const server = createServer();
+    const first = await server.join(ALICE);
+    await toggleHand(first);
+    await away(first, true);
+    first.closeTab();
+    await advance(gap);
+    await server.setMemberships((memberships) => memberships.splice(0));
+
+    const again = await server.join(ALICE);
+    await settle();
+
+    expect(again.hook.result.current.localAway).toBe(restored);
+    expect(again.hook.result.current.localHandRaised).toBe(restored);
+  });
+
+  it('forgets the status when the call ends', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    await toggleHand(alice);
+    await away(alice, true);
+
+    await act(async () => alice.update({ callState: 'idle' }));
+    await server.setMemberships((memberships) => memberships.splice(0));
+
+    expect(alice.hook.result.current.localAway).toBe(false);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it.each([
+    ['nobody else', false, false, true],
+    ['another present hand', true, false, false],
+    ['another hand that is Away', true, true, true],
+  ])(
+    'lowers the new main speaker’s hand with %s',
+    async (_, bobRaises, bobAway, lowers) => {
+      const server = createServer();
+      const alice = await server.join(ALICE);
+      const bob = await server.join(BOB);
+      await act(async () => alice.update({ activeSpeakerKey: BOB }));
+      await toggleHand(alice);
+      if (bobRaises) await toggleHand(bob);
+      if (bobAway) await away(bob, true);
+
+      await act(async () => alice.update({ activeSpeakerKey: ALICE }));
+      await settle();
+
+      expect(alice.hook.result.current.localHandRaised).toBe(!lowers);
+    },
+  );
+
+  it('keeps its own hand when a read after a sync gap misses it', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    await toggleHand(alice);
+    // The server has not indexed it yet.
+    alice.client.relations.mockImplementationOnce(async () => ({ events: [] }));
+
+    act(() => server.resetTimeline());
+    await settle();
+
+    expect(hands(alice)).toEqual([ALICE]);
+    const bob = await server.join(BOB);
+    expect(hands(bob)).toEqual([ALICE]);
+  });
+
+  it('goes Away while reconnecting, and sends it once connected', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    act(() => alice.update({ callState: 'connecting' }));
+    await away(alice, true);
+    expect(alice.hook.result.current.localAway).toBe(true);
+    expect(sentKeys(alice)).toEqual([]);
+
+    act(() => alice.update({ callState: 'connected' }));
+    await settle();
+    expect(sentKeys(alice)).toEqual([AWAY]);
+  });
 });

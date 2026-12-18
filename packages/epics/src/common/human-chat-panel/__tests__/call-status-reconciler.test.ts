@@ -1,0 +1,215 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  createCallStatusReconciler,
+  type CallStatusKind,
+  type CallStatusSent,
+} from '../call-status-reconciler';
+
+/** A device's reconciler against a fake server it can be made to hold or refuse. */
+function setup(membership: string | null = '$m1') {
+  const state = { membership, holdSends: false };
+  const known: CallStatusSent[] = [];
+  const log: string[] = [];
+  const waiting: (() => void)[] = [];
+  const refuse = new Map<string, unknown>();
+  let count = 0;
+  const send = vi.fn(
+    async (kind: CallStatusKind, on: string, raisedAt?: number) => {
+      log.push(
+        `send ${kind} ${on}${raisedAt === undefined ? '' : ` @${raisedAt}`}`,
+      );
+      if (state.holdSends) await new Promise<void>((go) => waiting.push(go));
+      count += 1;
+      return `$${kind}${count}`;
+    },
+  );
+  const redact = vi.fn(async (eventId: string) => {
+    log.push(`redact ${eventId}`);
+    const error = refuse.get(eventId);
+    if (error) throw error;
+  });
+  const reconciler = createCallStatusReconciler({
+    getMembershipEventId: () => state.membership,
+    getKnown: () => known,
+    send,
+    redact,
+    onSent: vi.fn(),
+    onRedacting: vi.fn(),
+  });
+  /** Lets the held sends finish, and everything they lead to. */
+  const release = async () => {
+    state.holdSends = false;
+    for (const go of waiting.splice(0)) go();
+    await vi.advanceTimersByTimeAsync(0);
+  };
+  return { state, known, log, refuse, send, redact, reconciler, release };
+}
+
+const settle = () => vi.advanceTimersByTimeAsync(0);
+const notFound = Object.assign(new Error('M_NOT_FOUND'), { httpStatus: 404 });
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('createCallStatusReconciler', () => {
+  it('sends Away before Attention, with the time of the first raise', async () => {
+    const { reconciler, log } = setup();
+    reconciler.restore({ raisedAt: 100, confirmed: true, away: true });
+    await settle();
+    expect(log).toEqual(['send away $m1', 'send hand $m1 @100']);
+  });
+
+  it('sends only to the latest membership when it is replaced twice fast', async () => {
+    const { reconciler, state, log, release } = setup();
+    state.holdSends = true;
+    reconciler.restore({ raisedAt: 100, confirmed: true, away: false });
+    await settle();
+    state.membership = '$m2';
+    void reconciler.run();
+    state.membership = '$m3';
+    void reconciler.run();
+    await release();
+    expect(log).toEqual(['send hand $m1 @100', 'send hand $m3 @100']);
+  });
+
+  it("takes Away back when I'm back comes during its send", async () => {
+    const { reconciler, state, log, release } = setup();
+    state.holdSends = true;
+    reconciler.setAway(true);
+    await settle();
+    reconciler.setAway(false);
+    await release();
+    expect(log).toEqual(['send away $m1', 'redact $away1']);
+    expect(reconciler.getDesired().away).toBe(false);
+  });
+
+  it('does not send again a hand another device withdrew from an older membership', async () => {
+    const { reconciler, state, known, log, release } = setup();
+    known.push({ kind: 'hand', eventId: '$old', membershipEventId: '$m0' });
+    state.holdSends = true;
+    reconciler.restore({ raisedAt: 100, confirmed: true, away: false });
+    await settle();
+
+    expect(reconciler.removedElsewhere('$old')).toBe('hand');
+    await release();
+
+    expect(log).toEqual(['send hand $m1 @100', 'redact $hand1']);
+    expect(reconciler.getDesired().raisedAt).toBeNull();
+  });
+
+  it('does not send again after a reconnect what was withdrawn meanwhile', async () => {
+    const { reconciler, state, known, send } = setup(null);
+    known.push({ kind: 'hand', eventId: '$h', membershipEventId: '$m1' });
+    reconciler.restore({ raisedAt: 100, confirmed: true, away: false });
+
+    expect(reconciler.removedElsewhere('$h')).toBe('hand');
+    state.membership = '$m2';
+    await reconciler.run();
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('does not count its own redaction as someone else’s', async () => {
+    const { reconciler, known } = setup();
+    known.push({ kind: 'hand', eventId: '$h', membershipEventId: '$m1' });
+    reconciler.restore({ raisedAt: 100, confirmed: true, away: false });
+    reconciler.withdraw();
+    expect(reconciler.removedElsewhere('$h')).toBeNull();
+  });
+
+  it('lets a redaction that keeps failing on an older membership wait behind Away, then gives up', async () => {
+    const { reconciler, known, refuse, redact, log } = setup();
+    known.push(
+      { kind: 'hand', eventId: '$current', membershipEventId: '$m1' },
+      { kind: 'hand', eventId: '$old', membershipEventId: '$m0' },
+    );
+    refuse.set('$old', new Error('timeout'));
+    reconciler.withdraw();
+    await settle();
+    reconciler.setAway(true);
+    await settle();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(log.slice(0, 4)).toEqual([
+      'redact $current',
+      'redact $old',
+      'send away $m1',
+      'redact $old',
+    ]);
+    expect(redact.mock.calls.filter(([id]) => id === '$old')).toHaveLength(3);
+  });
+
+  it('gives up at once on a redaction the server refuses, and goes on', async () => {
+    const { reconciler, known, refuse, log } = setup();
+    known.push({ kind: 'hand', eventId: '$gone', membershipEventId: '$m1' });
+    refuse.set('$gone', notFound);
+    reconciler.withdraw();
+    reconciler.setAway(true);
+    await settle();
+    expect(log).toEqual(['redact $gone', 'send away $m1']);
+  });
+
+  it('keeps trying to take down the hand everybody sees', async () => {
+    const { reconciler, known, refuse, redact } = setup();
+    known.push({ kind: 'hand', eventId: '$h', membershipEventId: '$m1' });
+    refuse.set('$h', new Error('offline'));
+    reconciler.withdraw();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(redact.mock.calls.length).toBeGreaterThan(5);
+  });
+
+  it('takes the current hand down first when given its own ids too, as the hook does', async () => {
+    const { reconciler, known, refuse, redact, log } = setup();
+    known.push(
+      { kind: 'hand', eventId: '$old', membershipEventId: '$m0' },
+      { kind: 'hand', eventId: '$current', membershipEventId: '$m1' },
+    );
+    refuse.set('$old', new Error('timeout'));
+    reconciler.withdraw(['$old', '$current', '$phone']);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(log[0]).toBe('redact $current');
+    expect(redact.mock.calls.filter(([id]) => id === '$old')).toHaveLength(3);
+  });
+
+  it("takes Away down on the current membership first after I'm back, given its own ids", async () => {
+    const { reconciler, known, log } = setup();
+    known.push(
+      { kind: 'away', eventId: '$oldAway', membershipEventId: '$m0' },
+      { kind: 'away', eventId: '$away', membershipEventId: '$m1' },
+    );
+    reconciler.restore({ raisedAt: null, confirmed: false, away: true });
+    reconciler.setAway(false, ['$oldAway', '$away']);
+    await settle();
+    expect(log).toEqual(['redact $away', 'redact $oldAway']);
+  });
+
+  it('does not send again a hand taken back before its send returned', async () => {
+    const { reconciler, state, log, release } = setup();
+    state.holdSends = true;
+    reconciler.raise(100);
+    await settle();
+    // Its echo is here and another device redacts it; the send has not returned yet.
+    expect(reconciler.removedElsewhere('$hand1')).toBeNull();
+    await release();
+
+    expect(log).toEqual(['send hand $m1']);
+    expect(reconciler.getDesired().raisedAt).toBeNull();
+  });
+
+  it('keeps trying to take down another device’s hand', async () => {
+    const { reconciler, refuse, redact } = setup();
+    refuse.set('$phone', new Error('offline'));
+    reconciler.withdraw(['$phone']);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(redact.mock.calls.length).toBeGreaterThan(5);
+  });
+});

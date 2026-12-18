@@ -16,6 +16,8 @@ import {
 } from '@hypha-platform/core/client';
 import { revalidateSpaceMemoryOrg } from '../coherence/hooks/use-space-memory-org';
 import { useCallReactions } from './human-chat-panel/use-call-reactions';
+import { useCallAwayControls } from './human-chat-panel/use-call-away-controls';
+import { readCallStatus } from './human-chat-panel/call-status-reconciler';
 import { useSpaceCallBackground } from './human-chat-panel/use-space-call-background';
 import { useCallBackgroundUploads } from './human-chat-panel/use-call-background-uploads';
 import { setCallPlaybackAudioOutput } from './human-chat-panel/call-playback-registry';
@@ -280,11 +282,18 @@ function useGlobalCallDockValue() {
     [],
   );
 
+  /** #2857: Away now, or Away when the page was reloaded: the join publishes no microphone. */
+  const localAwayRef = React.useRef(false);
   const call = useSpaceGroupCall(activeRoomId, {
     authToken: activeAuthToken,
     spaceSlug: activeSpaceSlug,
     onCallArtifactsUploaded,
     getCallLaunchContext: () => callLaunchContextRef.current,
+    shouldJoinMicMuted: (roomId) => {
+      if (localAwayRef.current) return true;
+      const userId = client?.getUserId();
+      return Boolean(userId && readCallStatus(roomId, userId)?.away);
+    },
   });
   /** #2797: every call audio element (and the join chime) plays on the member's speaker. */
   const speakerOutputDeviceId = call.speakerOutputDeviceId;
@@ -370,7 +379,19 @@ function useGlobalCallDockValue() {
     memberships: call.callMemberships,
     callState: call.callState,
     currentUserId,
+    activeSpeakerKey: call.activeSpeakerKey,
   });
+  localAwayRef.current = callReactions.localAway;
+
+  const { setMicrophoneMuted, setCameraMuted, toggleAway } =
+    useCallAwayControls({
+      callState: call.callState,
+      isMicrophoneMuted: call.isMicrophoneMuted,
+      localAway: callReactions.localAway,
+      setAway: callReactions.setAway,
+      setRoomMicrophoneMuted: call.setMicrophoneMuted,
+      setRoomCameraMuted: call.setCameraMuted,
+    });
 
   const inSession =
     call.callState === 'connecting' ||
@@ -1093,6 +1114,7 @@ function useGlobalCallDockValue() {
     setPendingRefreshDeviceConfirm(null);
   }, []);
 
+  const { clearCallStatus } = callReactions;
   const leaveCall = React.useCallback(
     async (options?: { markDismissed?: boolean }) => {
       const markDismissed = options?.markDismissed ?? true;
@@ -1111,9 +1133,10 @@ function useGlobalCallDockValue() {
       lastPersistedResumeSignatureRef.current = null;
       restoreInProgressRef.current = false;
       setPendingJoin(null);
+      clearCallStatus();
       await call.leave();
     },
-    [activeRoomId, boundRoomId, call],
+    [activeRoomId, boundRoomId, call, clearCallStatus],
   );
 
   /**
@@ -1267,6 +1290,9 @@ function useGlobalCallDockValue() {
     cancelRefreshDevice,
     ...call,
     ...callReactions,
+    setMicrophoneMuted,
+    setCameraMuted,
+    toggleAway,
     /** #2563: for the "This space" tile before its background is drawn. */
     callSpaceLogoUrl: callSpace?.logoUrl ?? null,
     onBackgroundMenuOpen,

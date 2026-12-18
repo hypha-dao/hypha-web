@@ -181,8 +181,8 @@ describe('call stage keeps media nodes and bindings', () => {
               flashId: 2,
             }
           : { mood: null, emoji: [], flashId: null },
-      isHandRaised: (userId) => userId === ANA,
-      getRaiseHandOrder: (userId) => (userId === ANA ? 1 : null),
+      isAttentionShown: (userId) => userId === ANA,
+      getAttentionOrder: (userId) => (userId === ANA ? 1 : null),
     });
     expectMediaUntouched(before);
   });

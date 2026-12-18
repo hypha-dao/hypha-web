@@ -229,6 +229,7 @@ type HumanChatPanelInCallControlsProps = {
   controlsMode?: 'full' | 'leave_only' | 'screenshare_essential';
   canSendCallReactions?: boolean;
   localHandRaised?: boolean;
+  localAway?: boolean;
   /** The own mood while it runs. */
   localMood?: CallMood | null;
   /** The own emoji sends are at their limit for a moment. */
@@ -236,6 +237,7 @@ type HumanChatPanelInCallControlsProps = {
   onSendReaction?: (emoji: string) => void | Promise<void>;
   onSendMood?: (mood: CallMood) => void | Promise<void>;
   onToggleRaiseHand?: () => void | Promise<void>;
+  onToggleAway?: () => void;
   /** Sidebar leave-only chrome on mobile still exposes reactions (WCUX-REACT-4). */
   includeReactionsWhenLeaveOnly?: boolean;
 };
@@ -282,11 +284,13 @@ export function HumanChatPanelInCallControls({
   controlsMode = 'full',
   canSendCallReactions = false,
   localHandRaised = false,
+  localAway = false,
   localMood = null,
   localEmojiCapped = false,
   onSendReaction,
   onSendMood,
   onToggleRaiseHand,
+  onToggleAway,
   includeReactionsWhenLeaveOnly = false,
 }: HumanChatPanelInCallControlsProps) {
   const t = useTranslations('HumanChatPanel');
@@ -686,6 +690,7 @@ export function HumanChatPanelInCallControls({
     triggerRef: reactMenuTriggerRef,
     reactionsSendReady,
     localHandRaised,
+    localAway,
     localMood,
     localEmojiCapped,
     onSendReaction: (emoji: string) => {
@@ -697,6 +702,7 @@ export function HumanChatPanelInCallControls({
     onToggleRaiseHand: () => {
       void onToggleRaiseHand?.();
     },
+    onToggleAway,
     variant,
     buttonPx: isFull ? floating.buttonPx : undefined,
     popoverSide,
