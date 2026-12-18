@@ -877,24 +877,29 @@ html:has([data-space-font='energy']) .hypha-control-outline[data-state='open'] {
 
 /*
  * Switches. Off is the ink at 70%. On is the accent. The knob is the paper.
- * The same treatment as the Energy Hub appearance switch.
+ * Keep an ink outline so the checked track stays distinct from the page
+ * (Energy accent on paper is below WCAG 1.4.11 without a boundary).
  */
 [data-space-theme='fixed'] [role='switch'],
 html:has([data-space-theme='fixed']) [role='switch'] {
-  border-width: 0;
+  border-width: 1px;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--space-theme-ink) 45%, transparent);
   background-color: color-mix(in srgb, var(--space-theme-ink) 70%, transparent);
   box-shadow: none;
 }
 
 [data-space-theme='fixed'] [role='switch'][data-state='checked'],
 html:has([data-space-theme='fixed']) [role='switch'][data-state='checked'] {
+  border-color: var(--space-theme-deep);
   background-color: var(--space-theme-accent);
 }
 
 [data-space-theme='fixed'] [role='switch'] > span,
 html:has([data-space-theme='fixed']) [role='switch'] > span {
   background-color: var(--space-theme-paper);
-  box-shadow: none;
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--space-theme-ink) 35%, transparent);
 }
 
 .dark [data-space-theme='fixed'] [role='switch']:not([data-state='checked']),
