@@ -18,6 +18,7 @@ vi.mock('@hypha-platform/epics', () => ({
     children,
   SpaceThemePreviewProvider: ({ children }: { children: React.ReactNode }) =>
     children,
+  SpaceThemeDocumentStyle: () => null,
   SpaceThemeFrame: ({ children }: { children: React.ReactNode }) => children,
   SpaceCreatedOnText: () => null,
   isSafeImageUrl: () => true,

@@ -6,6 +6,7 @@ import {
   SpaceMemberInviteButton,
   SubscriptionBadge,
   SpaceAccentPortalBridge,
+  SpaceThemeDocumentStyle,
   SpaceThemeFrame,
   SpaceThemePreviewProvider,
   SpaceCreatedOnText,
@@ -119,6 +120,7 @@ export default async function DhoLayout({
   return (
     <SpaceAccentPortalBridge>
       <SpaceThemePreviewProvider>
+        <SpaceThemeDocumentStyle paint={initialPaint} />
         {/*
         Same side inset as the wallet: `Container` centers the space and caps
         its width. The ground stays on the full column, behind that inset.
