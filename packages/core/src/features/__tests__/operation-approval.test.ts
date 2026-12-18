@@ -681,6 +681,7 @@ describe('the slug across channels (#2784)', () => {
 
   it('confirm records the owner before the channel is written, and keeps it when that fails', async () => {
     verify.mockResolvedValue(verified);
+    store.selectOperationById.mockResolvedValue(submitted());
     store.confirmSpaceCreate.mockRejectedValueOnce(new Error('down'));
     expect((await confirm()).status).toBe('submitted');
     expect(index.claimSpace).toHaveBeenCalledWith('tidepool', HOLDER, {
@@ -774,6 +775,16 @@ describe('the slug hold after review (#2784)', () => {
       await reportUserOperation({ ...where, userOpHash: USER_OP }, deps),
     ).toEqual({ ok: true, status: 'submitted' });
     expect(index.reserveSlug).toHaveBeenCalledWith('tidepool', HOLDER, held);
+    expect(index.releaseSlug).toHaveBeenCalledWith('tidepool', HOLDER);
+  });
+
+  it('a hold written after the operation was confirmed gives back only the reservation', async () => {
+    store.selectOperationById
+      .mockResolvedValueOnce(op({ status: 'signing' }))
+      .mockResolvedValue(submitted({ status: 'confirmed', txHash: TX }));
+    await reportUserOperation({ ...where, userOpHash: USER_OP }, deps);
+    expect(index.reserveSlug).toHaveBeenCalledWith('tidepool', HOLDER, held);
+    // Without an on-chain id, releaseSlug deletes a reservation only, never an owned slug.
     expect(index.releaseSlug).toHaveBeenCalledWith('tidepool', HOLDER);
   });
 

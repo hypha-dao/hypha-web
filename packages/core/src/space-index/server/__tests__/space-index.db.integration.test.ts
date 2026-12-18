@@ -471,6 +471,48 @@ describe.skipIf(!URL)('Space-to-channel index (database)', () => {
     );
   });
 
+  it('a repeat of the backfill gives a reused Hypha slug the on-chain id of its new Space', async () => {
+    await migrateAndUndo(
+      [
+        `insert into spaces (title, slug, description, web3_space_id) values ('T', '${slug(
+          'bf-reused',
+        )}', 'x', ${WEB3 + 17})`,
+        `drop trigger spaces_channel_index on spaces`,
+        `delete from spaces where slug = '${slug('bf-reused')}'`,
+        `insert into spaces (title, slug, description, web3_space_id) values ('T', '${slug(
+          'bf-reused',
+        )}', 'x', ${WEB3 + 18})`,
+      ],
+      async (read) => {
+        expect(
+          await read(
+            `select web3_space_id from space_slugs where slug = $1 and state = 'owned'`,
+            [slug('bf-reused')],
+          ),
+        ).toEqual([{ web3_space_id: WEB3 + 18 }]);
+      },
+    );
+  });
+
+  it('the trigger function refuses to run for any table but spaces', async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      await client.query(
+        'create temp table fake_spaces (slug text, web3_space_id integer)',
+      );
+      await client.query(
+        'create trigger t after insert on fake_spaces for each row execute function spaces_channel_index()',
+      );
+      await expect(
+        client.query(`insert into fake_spaces values ('x', 1)`),
+      ).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
+  });
+
   it('the backfill stops when a Space cannot be indexed as Hypha’s', async () => {
     await reserveSlug(slug('clash'), holder(A, 'clash'), held(), db);
     await expect(

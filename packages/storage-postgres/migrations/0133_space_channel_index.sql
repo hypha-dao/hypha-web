@@ -56,11 +56,15 @@ ALTER TABLE "space_owners" ENABLE ROW LEVEL SECURITY;
 -- Runs after the row is written, so the constraints of "spaces" itself answer first, as before. A
 -- slug or an on-chain Space of another channel is refused as a duplicate key. SECURITY DEFINER: the
 -- index has row level security and no policies, and the role that writes "spaces" may not own it.
+-- It refuses to run as the trigger of any other table.
 CREATE OR REPLACE FUNCTION "spaces_channel_index"() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
 	hypha constant uuid := '8bab779e-6b85-41e9-b62b-b39bfcebebc5';
 BEGIN
+	IF TG_RELID IS DISTINCT FROM 'public.spaces'::regclass THEN
+		RAISE EXCEPTION 'spaces_channel_index runs only on spaces' USING ERRCODE = 'insufficient_privilege';
+	END IF;
 	-- A deleted Space, or the old slug of a renamed one, frees the slug. The owner entry stays: the
 	-- Space still exists on chain.
 	IF TG_OP = 'DELETE' OR (TG_OP = 'UPDATE' AND OLD.slug IS DISTINCT FROM NEW.slug) THEN
@@ -116,6 +120,9 @@ CREATE TRIGGER "spaces_channel_index" AFTER INSERT OR DELETE OR UPDATE OF "slug"
 DELETE FROM "space_slugs" s WHERE s."channel_id" = '8bab779e-6b85-41e9-b62b-b39bfcebebc5' AND s."state" = 'owned' AND s."operation_id" IS NULL AND NOT EXISTS (SELECT 1 FROM "spaces" p WHERE p."slug" = s."slug");
 --> statement-breakpoint
 INSERT INTO "space_slugs" ("slug", "channel_id", "state", "web3_space_id") SELECT "slug", '8bab779e-6b85-41e9-b62b-b39bfcebebc5', 'owned', "web3_space_id" FROM "spaces" ON CONFLICT ("slug") DO NOTHING;
+--> statement-breakpoint
+-- A Hypha slug taken by another Space meanwhile gets that Space's on-chain id. App claims stay.
+UPDATE "space_slugs" s SET "web3_space_id" = p."web3_space_id", "updated_at" = now() FROM "spaces" p WHERE p."slug" = s."slug" AND s."channel_id" = '8bab779e-6b85-41e9-b62b-b39bfcebebc5' AND s."state" = 'owned' AND s."operation_id" IS NULL AND s."web3_space_id" IS DISTINCT FROM p."web3_space_id";
 --> statement-breakpoint
 INSERT INTO "space_owners" ("web3_space_id", "channel_id") SELECT DISTINCT "web3_space_id", '8bab779e-6b85-41e9-b62b-b39bfcebebc5'::uuid FROM "spaces" WHERE "web3_space_id" IS NOT NULL ON CONFLICT ("web3_space_id") DO NOTHING;
 --> statement-breakpoint
