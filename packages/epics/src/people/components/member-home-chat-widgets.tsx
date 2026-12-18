@@ -514,6 +514,7 @@ export function MemberHomeSendTokensWidget({
   memo: memoEnabled = true,
   topUp = true,
   checkSigner = false,
+  onTransferringChange,
 }: {
   personSlug: string;
   hasWallet: boolean;
@@ -541,6 +542,8 @@ export function MemberHomeSendTokensWidget({
    * profile (see `useTransferTokensMutation`'s `signerGuard`). Default off.
    */
   checkSigner?: boolean;
+  /** Told when a transfer starts and settles (a dialog keeps itself open meanwhile). */
+  onTransferringChange?: (pending: boolean) => void;
 }) {
   const t = useTranslations('MemberHome');
   const tWallet = useTranslations('MyWallet');
@@ -581,6 +584,12 @@ export function MemberHomeSendTokensWidget({
       : undefined,
   });
   const [addressDraft, setAddressDraft] = useState('');
+  useEffect(() => {
+    onTransferringChange?.(isTransferring);
+    return () => {
+      onTransferringChange?.(false);
+    };
+  }, [isTransferring, onTransferringChange]);
   const lineSeq = useRef(1);
   const recipientTouched = useRef(false);
   // Once the member or a scan picks a token, assets refreshes must not replace it.

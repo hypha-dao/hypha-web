@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   fundWallet: vi.fn(),
   useFundWallet: vi.fn(),
   transfer: vi.fn(),
+  isTransferring: false,
   dialogs: vi.fn(),
 }));
 
@@ -44,7 +45,7 @@ vi.mock('@hypha-platform/core/client', () => ({
   }),
   useTransferTokensMutation: (...args: unknown[]) => {
     h.transfer(...args);
-    return { transferTokens: vi.fn(), isTransferring: false };
+    return { transferTokens: vi.fn(), isTransferring: h.isTransferring };
   },
 }));
 vi.mock('../../../people/components/member-home-energy-panel', () => ({
@@ -161,6 +162,7 @@ const ACTIONS = ['addFunds', 'sendFunds', 'withdrawFunds', 'payInvoice'];
 
 beforeEach(() => {
   h.energyEnabled = false;
+  h.isTransferring = false;
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -322,5 +324,21 @@ describe('SpaceMemberWallet Pay invoice', () => {
         dialog,
       ).toBe('false');
     }
+  });
+});
+
+describe('Pay invoice while a transfer is pending', () => {
+  it('stays open on Escape and Cancel until the transfer settles', async () => {
+    h.energyEnabled = true;
+    h.isTransferring = true;
+    renderOnHost(['wallet']);
+    fireEvent.click(screen.getByText('payInvoice'));
+    expect(screen.getByText('payTitle')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('cancel'));
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    });
+    expect(screen.getByText('payTitle')).toBeTruthy();
   });
 });

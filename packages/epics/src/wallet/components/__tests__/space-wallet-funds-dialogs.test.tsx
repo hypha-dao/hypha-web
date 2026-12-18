@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   transferOptions: [] as unknown[],
   transferTokens: vi.fn(),
   transferError: null as unknown,
+  isTransferring: false,
   useFundWallet: vi.fn(),
   banking: vi.fn(),
   fetched: [] as string[],
@@ -54,7 +55,7 @@ vi.mock('@hypha-platform/core/client', async (importOriginal) => ({
     h.transferOptions.push(options);
     return {
       transferTokens: h.transferTokens,
-      isTransferring: false,
+      isTransferring: h.isTransferring,
       transferError: h.transferError,
     };
   },
@@ -129,6 +130,7 @@ const noop = () => undefined;
 beforeEach(() => {
   h.transferOptions = [];
   h.transferError = null;
+  h.isTransferring = false;
   h.fetched = [];
   h.transferTokens.mockReset();
   h.transferTokens.mockResolvedValue([{ token: HYPHA, txHash: '0xhash' }]);
@@ -295,5 +297,45 @@ describe('WithdrawFundsDialog in the main app (unchanged)', () => {
     for (const options of h.transferOptions) {
       expect(options).toEqual({ authToken: 'jwt', signerGuard: undefined });
     }
+  });
+});
+
+describe('a pending transfer keeps the dialog open', () => {
+  it.each([
+    ['Send', SendFundsDialog],
+    ['Withdraw', WithdrawFundsDialog],
+  ])('%s: Escape does not close it while signing', async (_name, Dialog) => {
+    h.isTransferring = true;
+    const onOpenChange = vi.fn();
+    onHost(
+      <Dialog
+        open
+        onOpenChange={onOpenChange}
+        personSlug="alice"
+        addressOnly
+      />,
+    );
+    await act(async () => undefined);
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    });
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+
+  it('Send closes as usual when nothing is pending', async () => {
+    const onOpenChange = vi.fn();
+    onHost(
+      <SendFundsDialog
+        open
+        onOpenChange={onOpenChange}
+        personSlug="alice"
+        addressOnly
+      />,
+    );
+    await act(async () => undefined);
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

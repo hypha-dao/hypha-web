@@ -456,11 +456,17 @@ export function SendFundsDialog({
   const t = useTranslations('SpaceWallet');
   const { person } = useMe();
   const name = [person?.name, person?.surname].filter(Boolean).join(' ');
+  const [transferPending, setTransferPending] = useState(false);
 
   return (
     <WalletDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        // Closing while a wallet signature is in flight would unmount the form
+        // that tracks it and let a reopened form submit again.
+        if (!next && transferPending) return;
+        onOpenChange(next);
+      }}
       title={t('sendTitle')}
       wide
     >
@@ -471,6 +477,7 @@ export function SendFundsDialog({
         spaces={[]}
         fallbackName={name || personSlug}
         framed={false}
+        onTransferringChange={setTransferPending}
         {...(addressOnly
           ? {
               recipients: 'address' as const,

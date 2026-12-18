@@ -229,6 +229,7 @@ function PayTreasuryForm({
   onTokenChange,
   onAmountChange,
   checkSigner,
+  onTransferringChange,
 }: {
   treasury: string;
   holdings: WalletHolding[];
@@ -237,6 +238,7 @@ function PayTreasuryForm({
   onTokenChange: (token: string) => void;
   onAmountChange: (amount: string) => void;
   checkSigner: boolean;
+  onTransferringChange: (pending: boolean) => void;
 }) {
   const t = useTranslations('SpaceWallet');
   const locale = useLocale();
@@ -250,6 +252,12 @@ function PayTreasuryForm({
         : undefined,
     });
   const [sent, setSent] = useState(false);
+  useEffect(() => {
+    onTransferringChange(isTransferring);
+    return () => {
+      onTransferringChange(false);
+    };
+  }, [isTransferring, onTransferringChange]);
   const stablecoins = holdings.filter(
     (holding) =>
       holding.address &&
@@ -415,13 +423,20 @@ function PayInvoiceDialog({
   });
 
   // Drop an edited amount that belonged to a coin holdings no longer include.
+  // Drop the selection too, so the fallback coin's later edits are kept.
   useEffect(() => {
     if (token == null) return;
     if (stablecoins.some((coin) => coin.address === token)) return;
+    setToken(null);
     setAmount(null);
   }, [token, stablecoins]);
 
+  const [transferPending, setTransferPending] = useState(false);
+
   function closeInvoice(next: boolean) {
+    // Closing while a wallet signature is in flight would unmount the form
+    // that tracks it and let a reopened form submit again.
+    if (!next && transferPending) return;
     if (!next) {
       setToken(null);
       setAmount(null);
@@ -519,6 +534,7 @@ function PayInvoiceDialog({
                 onTokenChange={changePayToken}
                 onAmountChange={setAmount}
                 checkSigner={checkSigner}
+                onTransferringChange={setTransferPending}
               />
             </>
           ) : treasuryLoading ? (
