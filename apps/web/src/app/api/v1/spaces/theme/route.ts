@@ -156,13 +156,13 @@ function readPinned(
       (response) => {
         const status = response.statusCode ?? 0;
         if (status >= 300 && status < 400) {
-          response.resume();
-          finish({
-            redirect:
-              typeof response.headers.location === 'string'
-                ? response.headers.location
-                : null,
-          });
+          const redirect =
+            typeof response.headers.location === 'string'
+              ? response.headers.location
+              : null;
+          // Destroy instead of resume — a large redirect body must not stay open.
+          response.destroy();
+          finish({ redirect });
           return;
         }
         const type = String(response.headers['content-type'] ?? '')
