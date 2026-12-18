@@ -874,3 +874,45 @@ html:has([data-space-font='energy']) .hypha-control-outline:hover,
 html:has([data-space-font='energy']) .hypha-control-outline[data-state='open'] {
   border-color: var(--space-theme-accent) !important;
 }
+
+/*
+ * Switches. Off is the ink at 70%. On is the accent. The knob is the paper.
+ * The same treatment as the Energy Hub appearance switch.
+ */
+[data-space-theme='fixed'] [role='switch'],
+html:has([data-space-theme='fixed']) [role='switch'] {
+  border-width: 0;
+  background-color: color-mix(in srgb, var(--space-theme-ink) 70%, transparent);
+  box-shadow: none;
+}
+
+[data-space-theme='fixed'] [role='switch'][data-state='checked'],
+html:has([data-space-theme='fixed']) [role='switch'][data-state='checked'] {
+  background-color: var(--space-theme-accent);
+}
+
+[data-space-theme='fixed'] [role='switch'] > span,
+html:has([data-space-theme='fixed']) [role='switch'] > span {
+  background-color: var(--space-theme-paper);
+  box-shadow: none;
+}
+
+.dark [data-space-theme='fixed'] [role='switch']:not([data-state='checked']),
+.dark-theme
+  [data-space-theme='fixed']
+  [role='switch']:not([data-state='checked']),
+[data-theme='dark']
+  [data-space-theme='fixed']
+  [role='switch']:not([data-state='checked']),
+html.dark:has([data-space-theme='fixed'])
+  [role='switch']:not([data-state='checked']),
+html.dark-theme:has([data-space-theme='fixed'])
+  [role='switch']:not([data-state='checked']),
+html[data-theme='dark']:has([data-space-theme='fixed'])
+  [role='switch']:not([data-state='checked']) {
+  background-color: color-mix(
+    in srgb,
+    var(--space-theme-paper) 70%,
+    transparent
+  );
+}
