@@ -4,6 +4,7 @@ import {
   ENERGY_SPACE_THEME,
   HYPHA_SAVED_THEME,
   activeSpaceThemeChoice,
+  fitBrandTheme,
   resolveSpaceThemePaint,
   type SpaceTheme,
   type SpaceThemeTemplate,
@@ -211,6 +212,15 @@ export function SpaceThemeControl({
     };
   }, [setPreview]);
 
+  // Editing references must not apply a stale proposal that was already in flight.
+  React.useEffect(() => {
+    setBusy((current) => {
+      if (current === 'save') return current;
+      proposalTicket.current += 1;
+      return current === 'propose' ? null : current;
+    });
+  }, [link, note, files, documents, showVideo, videoUrl]);
+
   const shown = choice ?? activeSpaceThemeChoice(savedTheme, energyEnabled);
 
   function proposalError(code: string | undefined) {
@@ -261,7 +271,9 @@ export function SpaceThemeControl({
         slug?: string;
         theme?: SpaceTheme | null;
       };
-      if (!savedThemeMatches(saved.theme, theme)) {
+      const expected =
+        theme?.template === 'brand' ? fitBrandTheme(theme) : theme;
+      if (!savedThemeMatches(saved.theme, expected)) {
         throw new Error(t('saveError'));
       }
       // Always refresh the shared cache — the write already landed even if this
@@ -296,10 +308,10 @@ export function SpaceThemeControl({
         },
         body: JSON.stringify({
           spaceId,
-          // Prefer the website link; a video link alone is still fetched.
-          link: siteLink || videoLink || undefined,
+          // Website only — a video URL is a note hint, not a page to fetch.
+          link: siteLink || undefined,
           note:
-            [note.trim(), siteLink && videoLink ? `Video: ${videoLink}` : '']
+            [note.trim(), videoLink ? `Video: ${videoLink}` : '']
               .filter(Boolean)
               .join('\n') || undefined,
           images,
