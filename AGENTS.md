@@ -281,6 +281,7 @@ See `packages/core/src/common/server/bridge-client.ts` (Bridge) and `packages/co
 3. Add queries to `packages/core/src/[domain]/server/queries.ts`, mutations to `mutations.ts`
 4. Export new functions from the domain's `server/index.ts` and from `packages/core/src/server.ts`
 5. Run `pnpm --filter @hypha-platform/storage-postgres run generate` + `migrate`
+6. Before opening or rebasing the PR, and when resolving a `_journal.json` conflict, follow "Migration ordering" in `packages/storage-postgres/README.md`
 
 ### Smart Contracts (`packages/storage-evm/contracts/`)
 

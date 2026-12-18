@@ -16,6 +16,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # `migrate` skips a migration whose `when` is older than the newest applied one (#3066). The
+  # merge queue run is the one that sees the order the migrations really merge in.
+  migration-order:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test the migration checks
+        run: node --test .github/scripts/check-migration-order.test.mjs
+
+      # A push to main has no base to compare with, so it only checks the file itself.
+      - name: Check migration order
+        env:
+          BASE: ${{ github.event_name == 'push' && '--whole-file' || github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: node .github/scripts/check-migration-order.mjs "$BASE"
+
   migrate-from-zero:
     name: migrate-from-zero (Postgres ${{ matrix.postgres }})
     runs-on: ubuntu-latest
