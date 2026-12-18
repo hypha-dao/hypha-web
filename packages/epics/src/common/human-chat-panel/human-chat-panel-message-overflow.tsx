@@ -119,7 +119,8 @@ function BottomSheetMenuSeparator() {
 
 const RECENT_REACTIONS_STORAGE_KEY = 'hypha-chat-recent-reactions';
 const RECENT_REACTIONS_BUMP_EVENT = 'hypha-chat-recent-reactions-bump';
-const DEFAULT_QUICK_REACTIONS = ['👍', '🎵', '🙏', '✅'] as const;
+const QUICK_REACTIONS_COUNT = 6;
+const DEFAULT_QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '✅'] as const;
 
 type UIMessagePart =
   | { type: 'text'; text: string }
@@ -215,14 +216,14 @@ function useQuickReactions(): string[] {
   return useMemo(() => {
     const out: string[] = [];
     for (const e of recent) {
-      if (out.length >= 4) break;
+      if (out.length >= QUICK_REACTIONS_COUNT) break;
       if (!out.includes(e)) out.push(e);
     }
     for (const e of DEFAULT_QUICK_REACTIONS) {
-      if (out.length >= 4) break;
+      if (out.length >= QUICK_REACTIONS_COUNT) break;
       if (!out.includes(e)) out.push(e);
     }
-    return out.slice(0, 4);
+    return out.slice(0, QUICK_REACTIONS_COUNT);
   }, [recent]);
 }
 
@@ -351,7 +352,7 @@ function MenuSections({
       <div
         className={cn(
           'flex gap-1 px-1 pb-1 pt-0.5',
-          sheetLayout && 'gap-2 px-2 pt-1',
+          sheetLayout && 'gap-1.5 px-2 pt-1',
         )}
       >
         {quickEmojis.map((emoji) => (
@@ -360,8 +361,8 @@ function MenuSections({
             type="button"
             disabled={!canReact || !onReact}
             className={cn(
-              'flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-lg transition-colors hover:bg-muted',
-              sheetLayout && 'h-11 w-auto flex-1 rounded-none text-xl',
+              'flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-base transition-colors hover:bg-muted',
+              sheetLayout && 'h-9 w-auto flex-1 rounded-md text-base',
               (!canReact || !onReact) && 'pointer-events-none opacity-40',
             )}
             aria-label={t('contextReactWith', { emoji })}
@@ -391,8 +392,9 @@ function MenuSections({
           </SubTrigger>
           <SubContent
             sideOffset={2}
+            collisionPadding={12}
             data-testid="hypha-emoji-picker-panel"
-            className="w-[min(calc(100vw-2rem),22rem)] max-w-[min(22rem,calc(100vw-1rem))] overflow-hidden border-border p-0 shadow-lg"
+            className="z-[110] w-[min(calc(100vw-2rem),22rem)] max-w-[min(22rem,calc(100vw-1rem))] max-h-[min(22.5rem,var(--radix-dropdown-menu-content-available-height),var(--radix-context-menu-content-available-height))] overflow-hidden border-border p-0 shadow-lg"
             onWheel={(event) => event.stopPropagation()}
             onEscapeKeyDown={(event) => {
               event.stopPropagation();
@@ -400,6 +402,7 @@ function MenuSections({
           >
             <HumanChatPanelEmojiMartSurface
               ariaLabel={t('addReactionButton')}
+              className="h-full max-h-full"
               onEmojiSelect={(native) => {
                 pushRecentChatReaction(native);
                 if (onReact) void onReact(native);
