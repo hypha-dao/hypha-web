@@ -53,31 +53,7 @@ type ImagePart = { mediaType: string; dataBase64: string };
 
 const PDF_TYPE = 'application/pdf';
 
-function asHexColor(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  if (/^#[0-9a-fA-F]{6}$/i.test(trimmed)) return trimmed;
-  if (/^[0-9a-fA-F]{6}$/i.test(trimmed)) return `#${trimmed}`;
-  return undefined;
-}
-
-/** OpenRouter / Gemini may return a string or an array of text parts. */
-function completionText(content: unknown): string {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content
-    .map((part) => {
-      if (typeof part === 'string') return part;
-      if (!part || typeof part !== 'object') return '';
-      const text = (part as { text?: unknown }).text;
-      return typeof text === 'string' ? text : '';
-    })
-    .filter(Boolean)
-    .join('\n');
-}
-
-function parseThemeJson(raw: unknown): SpaceTheme | null {
-  const text = completionText(raw);
+function parseThemeJson(text: string): SpaceTheme | null {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) return null;
@@ -89,19 +65,18 @@ function parseThemeJson(raw: unknown): SpaceTheme | null {
       ink?: string;
       button?: string;
     };
-    const accent = asHexColor(parsed.accent);
-    const accentDeep = asHexColor(parsed.accentDeep);
-    const paper = asHexColor(parsed.paper);
-    const ink = asHexColor(parsed.ink);
+    const hasColor = [
+      parsed.accent,
+      parsed.accentDeep,
+      parsed.paper,
+      parsed.ink,
+    ].some(
+      (value) =>
+        typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value.trim()),
+    );
     // Empty model JSON must not become the Energy fallback palette.
-    if (!accent && !accentDeep && !paper && !ink) return null;
-    return fitBrandTheme({
-      accent,
-      accentDeep,
-      paper,
-      ink,
-      button: parsed.button,
-    });
+    if (!hasColor) return null;
+    return fitBrandTheme(parsed);
   } catch {
     return null;
   }
@@ -454,13 +429,11 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Text first, then images — OpenRouter parses multimodal content that way.
   content.unshift({
     type: 'text',
     text: [
-      'Extract a brand theme from the references. Reply with JSON only:',
+      'Extract a brand theme. Reply with JSON only:',
       '{"accent":"#RRGGBB","accentDeep":"#RRGGBB","paper":"#RRGGBB","ink":"#RRGGBB","button":"square"}',
-      'If screenshots or images are attached, read their colours — that is enough.',
       'accent is the solid button colour. accentDeep is darker, for text on the light page.',
       'paper is the page background. ink is the text colour.',
       'button is "soft" only when the references show rounded corners. Otherwise "square".',
@@ -487,8 +460,7 @@ export async function POST(request: NextRequest) {
   try {
     completion = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
-      // Vision + JSON needs more headroom than a text-only chat turn.
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(30_000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
@@ -501,18 +473,11 @@ export async function POST(request: NextRequest) {
         messages: [{ role: 'user', content }],
       }),
     });
-  } catch (cause) {
-    console.error('theme propose openrouter request failed', cause);
+  } catch {
     return NextResponse.json({ error: 'theme_failed' }, { status: 502 });
   }
 
   if (!completion.ok) {
-    const detail = await completion.text().catch(() => '');
-    console.error(
-      'theme propose openrouter',
-      completion.status,
-      detail.slice(0, 500),
-    );
     // Auth / missing-key style failures are "not available", not "bad brand input".
     if (completion.status === 401 || completion.status === 403) {
       return NextResponse.json({ error: 'theme_unavailable' }, { status: 503 });
@@ -521,9 +486,10 @@ export async function POST(request: NextRequest) {
   }
 
   const payload = (await completion.json()) as {
-    choices?: Array<{ message?: { content?: unknown } }>;
+    choices?: Array<{ message?: { content?: string | null } }>;
   };
-  const theme = parseThemeJson(payload.choices?.[0]?.message?.content);
+  const text = payload.choices?.[0]?.message?.content ?? '';
+  const theme = parseThemeJson(text);
   if (!theme) {
     return NextResponse.json({ error: 'theme_unreadable' }, { status: 422 });
   }

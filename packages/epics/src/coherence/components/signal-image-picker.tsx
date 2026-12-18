@@ -44,7 +44,6 @@ export function SignalImagePicker({
 }: SignalImagePickerProps) {
   const attachmentRef = React.useRef<AddAttachmentHandle>(null);
   const hasImages = files.length > 0 || kept.length > 0;
-  const value = React.useMemo(() => [...kept, ...files], [kept, files]);
 
   return (
     <div className="flex flex-col gap-2" data-testid="signal-image-picker">
@@ -75,7 +74,7 @@ export function SignalImagePicker({
           maxFiles={maxFiles}
           maxBytes={maxBytes}
           label={hint}
-          value={value}
+          value={[...kept, ...files]}
           defaultAttachments={kept}
           disabled={disabled}
           onChange={onFilesChange}
