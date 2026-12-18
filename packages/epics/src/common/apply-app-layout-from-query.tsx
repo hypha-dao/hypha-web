@@ -53,15 +53,21 @@ export function ApplyAppLayoutFromQuery() {
       lang && !pathname.startsWith(`/${lang}/`) && pathname !== `/${lang}`
         ? lang
         : null;
-    const nextPath = nextLocale
-      ? replacePathLocale(pathname, nextLocale)
-      : pathname;
     const next = new URLSearchParams(searchParams.toString());
     if (layout) next.delete(SPACE_INVITE_LAYOUT_QUERY);
     if (theme) next.delete(SPACE_INVITE_THEME_QUERY);
     if (lang) next.delete(SPACE_INVITE_LANG_QUERY);
     const qs = next.toString();
-    router.replace(qs ? `${nextPath}?${qs}` : nextPath, { scroll: false });
+    // A language change has to navigate. Stripping the other params must not:
+    // router.replace suspends the overview and shows its loading mask over a
+    // page that has already painted.
+    if (nextLocale) {
+      const nextPath = replacePathLocale(pathname, nextLocale);
+      router.replace(qs ? `${nextPath}?${qs}` : nextPath, { scroll: false });
+      return;
+    }
+    const href = qs ? `${pathname}?${qs}` : pathname;
+    window.history.replaceState(window.history.state, '', href);
   }, [pathname, router, searchParams, setTheme]);
 
   return null;

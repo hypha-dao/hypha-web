@@ -148,7 +148,11 @@ function ShareLinkInviteArrival({
   const tNav = useTranslations('Navigation');
   const router = useRouter();
   const { resolvedTheme } = useTheme();
-  const { isAuthenticated, login } = useAuthentication();
+  const {
+    isAuthenticated,
+    isLoading: authLoading,
+    login,
+  } = useAuthentication();
   const { person, isLoading: isPersonLoading } = useMe();
   const { space, isLoading: isSpaceLoading } = useSpaceBySlug(spaceSlug);
   const web3SpaceId = space?.web3SpaceId;
@@ -161,7 +165,9 @@ function ShareLinkInviteArrival({
   });
 
   if (isSpaceLoading || !space) return null;
-  if (isAuthenticated && isPersonLoading) return null;
+  // Auth starts signed-out. Showing the banner in that gap, then removing it
+  // once the member is known, is the banner that appears and disappears.
+  if (authLoading || (isAuthenticated && isPersonLoading)) return null;
 
   if (!isAuthenticated || !person?.address) {
     const needsAccount = isAuthenticated && !person;
