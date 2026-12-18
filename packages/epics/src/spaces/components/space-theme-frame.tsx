@@ -1,6 +1,9 @@
 'use client';
 
-import type { SpaceThemePaint } from '@hypha-platform/core/space/theme';
+import {
+  isEnergySpacePaint,
+  type SpaceThemePaint,
+} from '@hypha-platform/core/space/theme';
 import { cn } from '@hypha-platform/ui-utils';
 import * as React from 'react';
 import {
@@ -59,6 +62,12 @@ export function SpaceThemeFrame({
 
   const soft =
     spaceThemeStyleValue(paintStyle, '--space-button-radius') === '8px';
+  const energyType = isEnergySpacePaint({
+    accent: spaceThemeStyleValue(paintStyle, '--space-theme-accent') ?? '',
+    accentDeep: spaceThemeStyleValue(paintStyle, '--space-theme-deep') ?? '',
+    paper: spaceThemeStyleValue(paintStyle, '--space-theme-paper') ?? '',
+    ink: spaceThemeStyleValue(paintStyle, '--space-theme-ink') ?? '',
+  });
 
   return (
     <div
@@ -66,6 +75,7 @@ export function SpaceThemeFrame({
       data-space-accent-scope=""
       data-space-theme="fixed"
       data-space-button={soft ? 'soft' : 'square'}
+      data-space-font={energyType ? 'energy' : undefined}
       style={paintStyle}
     >
       {children}

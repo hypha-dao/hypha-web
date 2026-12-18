@@ -228,6 +228,24 @@ export function resolveSpaceThemePaint(
   return null;
 }
 
+/** True when the painted colours are the Energy template, so it also uses that type. */
+export function isEnergySpacePaint(
+  paint: Pick<
+    SpaceThemePaint,
+    'accent' | 'accentDeep' | 'paper' | 'ink'
+  > | null,
+): boolean {
+  if (!paint) return false;
+  const same = (value: string, expected: string | undefined) =>
+    value.toLowerCase() === expected?.toLowerCase();
+  return (
+    same(paint.accent, ENERGY_SPACE_THEME.accent) &&
+    same(paint.accentDeep, ENERGY_SPACE_THEME.accentDeep) &&
+    same(paint.paper, ENERGY_SPACE_THEME.paper) &&
+    same(paint.ink, ENERGY_SPACE_THEME.ink)
+  );
+}
+
 export function activeSpaceThemeChoice(
   saved: unknown,
   energyEnabled: boolean,

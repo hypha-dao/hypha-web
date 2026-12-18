@@ -5,18 +5,33 @@ import {
   contrastRatio,
   fitBrandTheme,
   isPublicHttpsUrl,
+  isEnergySpacePaint,
   resolveSpaceThemePaint,
 } from '../theme';
 
 describe('resolveSpaceThemePaint', () => {
   it('paints Energy for an energy community with no saved theme', () => {
-    expect(resolveSpaceThemePaint(null, true)).toEqual({
+    const paint = resolveSpaceThemePaint(null, true);
+    expect(paint).toEqual({
       accent: '#6ccb3f',
       accentDeep: '#3d7821',
       paper: '#f4f1e8',
       ink: '#0b1410',
       button: 'soft',
     });
+    expect(isEnergySpacePaint(paint)).toBe(true);
+  });
+
+  it('keeps Hypha type for a brand theme', () => {
+    expect(
+      isEnergySpacePaint({
+        accent: '#1144aa',
+        accentDeep: '#0a2a66',
+        paper: '#ffffff',
+        ink: '#111111',
+      }),
+    ).toBe(false);
+    expect(isEnergySpacePaint(null)).toBe(false);
   });
 
   it('keeps image sampling when nothing is saved and energy is off', () => {

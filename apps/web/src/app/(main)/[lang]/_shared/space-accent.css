@@ -438,3 +438,30 @@ html[data-theme='dark']:has([data-space-theme='fixed'])
   :is(a, button)[aria-current='page'] {
   color: var(--space-theme-paper);
 }
+
+/*
+ * Energy type, from the Energy Hub. Text and titles are Hanken Grotesk.
+ * The small uppercase labels are Space Mono. Hypha and brand stay as they are.
+ * The families are restated here because the root tokens are already computed.
+ */
+[data-space-font='energy'],
+html:has([data-space-font='energy']) {
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-family-text: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-family-heading: var(--font-hanken), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-family-emphasis: var(--font-hanken), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-family-quote: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+  --font-family-code: var(--font-space-mono), ui-monospace, monospace;
+}
+
+[data-space-font='energy'] {
+  font-family: var(--font-family-text);
+}
+
+[data-space-font='energy'] .uppercase,
+html:has([data-space-font='energy']) .uppercase {
+  font-family: var(--font-space-mono), ui-monospace, monospace;
+}

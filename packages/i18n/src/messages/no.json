@@ -7033,11 +7033,11 @@
   },
   "SpaceTheme": {
     "title": "Tema",
-    "lead": "Farger og knappeform for dette området. Sidene forblir de samme.",
+    "lead": "Farger, skrift og knappeform for dette området. Sidene forblir de samme.",
     "hypha": "Hypha",
     "hyphaDetail": "Firkantede knapper. Fargen kommer fortsatt fra bildene dine.",
     "energy": "Energy",
-    "energyDetail": "Hypha Energy-utseendet.",
+    "energyDetail": "Hypha Energy-utseendet, inkludert skriften.",
     "brand": "Merkevaren din",
     "brandDetail": "Legg til en lenke, skjermbilder eller fargene dine.",
     "linkLabel": "Lenke",
