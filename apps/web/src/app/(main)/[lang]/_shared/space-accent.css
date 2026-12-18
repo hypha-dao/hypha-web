@@ -285,6 +285,9 @@ html:has([data-space-theme='fixed']) {
   --ring: var(--space-theme-deep);
   --page-background: var(--space-theme-paper);
   --color-page-background: var(--space-theme-paper);
+  /* The overview wash reads these directly. The menu gap shows them. */
+  --hypha-paper: var(--space-theme-paper);
+  --hypha-ink: var(--space-theme-ink);
   --background-2: var(--space-theme-paper);
   --color-background-2: var(--space-theme-paper);
   --background: color-mix(in srgb, white 8%, var(--space-theme-paper));
@@ -408,6 +411,8 @@ html[data-theme='dark']:has([data-space-theme='fixed']) {
   --ring: var(--space-theme-accent);
   --page-background: var(--space-theme-ink);
   --color-page-background: var(--space-theme-ink);
+  --hypha-paper: var(--space-theme-paper);
+  --hypha-ink: var(--space-theme-ink);
   --background-2: var(--space-theme-ink);
   --background-5: var(--space-theme-ink);
   --color-background-2: var(--space-theme-ink);
