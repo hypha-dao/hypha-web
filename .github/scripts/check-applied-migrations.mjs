@@ -11,8 +11,9 @@ import { pathToFileURL } from 'node:url';
 
 const PACKAGE = 'packages/storage-postgres';
 
-// Skipped in production on 2026-12-18 and re-applied by a later migration. Such an entry is
-// never recorded, so it counts as applied once its replacement is.
+// Migrations that production skipped, each mapped to the later migration that re-applies it.
+// A skipped entry is never recorded, so it counts as applied once its replacement is. A PR that
+// repairs a skipped migration adds it here (README, "Migration ordering").
 const REPLACED = { '0132_space_theme': '0134_space_theme_reapply' };
 
 export function findGaps(entries, recorded) {

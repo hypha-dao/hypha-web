@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { findGaps } from './check-applied-migrations.mjs';
-import { checkAgainstBase, checkWholeFile } from './check-migration-order.mjs';
+import {
+  checkAgainstBase,
+  checkWholeFile,
+  editedMergedSql,
+} from './check-migration-order.mjs';
 
 const NOW = Date.parse('2026-12-18T16:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -59,6 +63,35 @@ test('editing the `when` of a merged entry fails', () => {
   const edited = [first, second, { ...theme, when: WHEN_132 + 1 }, channel];
   const errors = checkAgainstBase(merged, edited, NOW);
   assert.match(errors.join(), /0002_space_theme .* was changed/);
+});
+
+test('editing any other field of a merged entry fails', () => {
+  for (const change of [{ breakpoints: false }, { version: '6' }]) {
+    const edited = [first, second, { ...theme, ...change }, channel];
+    const errors = checkAgainstBase(merged, edited, NOW);
+    assert.match(errors.join(), /0002_space_theme .* was changed/);
+  }
+});
+
+test('the suggested `when` sorts above every earlier new entry', () => {
+  const base = [entry(0, NOW - 10_000, 'old')];
+  const ahead = entry(1, NOW + 1000, 'ahead');
+  const behind = entry(2, NOW - 10_000, 'behind');
+  const errors = checkAgainstBase(base, [...base, ahead, behind], NOW);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], new RegExp(`set \`when\` to ${NOW + 1001}`));
+});
+
+test('an edited merged SQL file is reported, a new one is not', () => {
+  const dir = 'packages/storage-postgres/migrations';
+  const changed = [
+    `${dir}/${theme.tag}.sql`,
+    `${dir}/0004_new.sql`,
+    `${dir}/meta/_journal.json`,
+  ];
+  const warnings = editedMergedSql(changed, merged);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /0002_space_theme\.sql is already merged/);
 });
 
 test('removing a merged entry fails', () => {

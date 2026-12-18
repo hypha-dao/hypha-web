@@ -41,15 +41,20 @@ skips the rest, and still reports success. On 2026-12-18 that took production do
   `main`. Renumber instead.
 - Use `Date.now()` for `when` (what `drizzle-kit generate` does), or the newest on `main` plus 1 if
   that one is in the future. No round hand-picked values.
-- Never edit a merged entry: an applied migration does not run again. To fix a skipped one, add a
-  new idempotent migration, as #3065 did.
+- Never edit a merged journal entry. To fix a skipped one, add a new idempotent migration, as
+  #3065 did, and map the skipped tag to it in `REPLACED` in
+  `.github/scripts/check-applied-migrations.mjs`.
+- Editing the SQL of a merged migration changes new databases only: a database that applied it does
+  not run it again. The check warns about it.
 
-`.github/scripts/check-migration-order.mjs` enforces the order on each PR and in the merge queue:
+`.github/scripts/check-migration-order.mjs` enforces the order on each PR and in the merge queue.
+To run it yourself, commit (it reads committed files), rebase on the latest `main`, then run from the
+repository root:
 
 ```bash
 node .github/scripts/check-migration-order.mjs origin/main
 ```
 
-It reads committed files, so commit first. After `migrate`, the deploy workflows also run
+After `migrate`, the deploy workflows also run
 `.github/scripts/check-applied-migrations.mjs`, which warns about journal entries the database
 never recorded.

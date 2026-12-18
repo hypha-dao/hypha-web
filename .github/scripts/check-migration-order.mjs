@@ -12,6 +12,8 @@ const DIR = 'packages/storage-postgres/migrations';
 const JOURNAL = `${DIR}/meta/_journal.json`;
 const FUTURE_SLACK_MS = 10 * 60 * 1000;
 const BASE_FUTURE_SLACK_MS = 1000;
+// A merged entry must keep every one of these.
+const FIELDS = ['idx', 'version', 'when', 'breakpoints'];
 
 const iso = (when) => {
   const date = new Date(when);
@@ -54,13 +56,19 @@ export function checkAgainstBase(base, head, now) {
     baseMaxWhen + BASE_FUTURE_SLACK_MS,
   );
 
+  // The suggested `when` must also sort above the new entries before this one.
+  let floor = baseMaxWhen;
   head
     .filter((entry) => !baseTags.has(entry.tag))
     .forEach((entry, offset) => {
+      const suggested = Math.max(now, floor + 1);
       const fix = `Fix: renumber to ${
         baseMaxIdx + 1 + offset
-      }, set \`when\` to ${Math.max(now, baseMaxWhen + 1) + offset}.`;
-      if (!(entry.idx > baseMaxIdx && entry.when > baseMaxWhen))
+      }, set \`when\` to ${suggested}.`;
+      const above = entry.idx > baseMaxIdx && entry.when > baseMaxWhen;
+      const current = entry.when <= latestAllowed;
+      floor = above && current && entry.when > floor ? entry.when : suggested;
+      if (!above)
         errors.push(
           `${describe(entry)} is not above the newest migration on the base ` +
             `(idx ${baseMaxIdx}, when ${iso(
@@ -68,7 +76,7 @@ export function checkAgainstBase(base, head, now) {
             )}), so a database that has ` +
             `already applied that one would skip it. ${fix}`,
         );
-      else if (entry.when > latestAllowed)
+      else if (!current)
         errors.push(
           `${describe(
             entry,
@@ -88,11 +96,13 @@ export function checkAgainstBase(base, head, now) {
           entry,
         )} was removed or renamed. ${restore} add a new migration instead.`,
       );
-    else if (kept.idx !== entry.idx || kept.when !== entry.when)
+    else if (FIELDS.some((field) => kept[field] !== entry[field]))
       errors.push(
-        `${describe(entry)} was changed to idx ${kept.idx}, when ${iso(
-          kept.when,
-        )}. ` + `${restore} add a new migration instead.`,
+        `${describe(entry)} was changed (${FIELDS.filter(
+          (field) => kept[field] !== entry[field],
+        )
+          .map((field) => `${field} ${entry[field]} -> ${kept[field]}`)
+          .join(', ')}). ${restore} add a new migration instead.`,
       );
     else if (index !== position)
       errors.push(
@@ -104,6 +114,24 @@ export function checkAgainstBase(base, head, now) {
   });
 
   return errors;
+}
+
+/**
+ * Merged migrations whose SQL changed. A warning, not an error: a database that already applied
+ * one does not run it again, so the edit reaches new databases only. That is sometimes the point
+ * (#2782), and otherwise a new migration is needed.
+ */
+export function editedMergedSql(changedFiles, base) {
+  const tags = new Set(base.map((entry) => entry.tag));
+  return changedFiles
+    .filter((file) => file.startsWith(`${DIR}/`) && file.endsWith('.sql'))
+    .map((file) => file.slice(DIR.length + 1, -'.sql'.length))
+    .filter((tag) => tags.has(tag))
+    .map(
+      (tag) =>
+        `${DIR}/${tag}.sql is already merged and was edited. Databases that applied it will ` +
+        'not run it again: if they need the change, add a new idempotent migration.',
+    );
 }
 
 const git = (...args) =>
@@ -125,8 +153,15 @@ function main([base, head = 'HEAD']) {
   if (!base) throw new Error('Pass a base ref, or --whole-file.');
   const entries = readEntries(head);
   const errors = checkWholeFile(entries, readSqlTags(head));
-  if (base !== '--whole-file')
-    errors.unshift(...checkAgainstBase(readEntries(base), entries, Date.now()));
+  if (base !== '--whole-file') {
+    const baseEntries = readEntries(base);
+    errors.unshift(...checkAgainstBase(baseEntries, entries, Date.now()));
+    const changed = git('diff', '--name-only', base, head, '--', DIR).split(
+      '\n',
+    );
+    for (const warning of editedMergedSql(changed, baseEntries))
+      console.log(`::warning file=${DIR}::${warning}`);
+  }
 
   if (errors.length === 0) {
     console.log(`Migration order is fine (${entries.length} entries).`);
