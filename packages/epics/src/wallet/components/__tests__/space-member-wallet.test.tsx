@@ -9,6 +9,8 @@ const CREDITS = '0x4444444444444444444444444444444444444444';
 
 const h = vi.hoisted(() => ({
   energyEnabled: false,
+  authenticated: true,
+  canLogin: true,
   fundWallet: vi.fn(),
   useFundWallet: vi.fn(),
   transfer: vi.fn(),
@@ -25,7 +27,12 @@ vi.mock('qrcode.react', () => ({
   ),
 }));
 vi.mock('@hypha-platform/authentication', () => ({
-  useAuthentication: () => ({ isAuthenticated: true, isLoading: false }),
+  useAuthentication: () => ({
+    isAuthenticated: h.authenticated,
+    isLoading: false,
+    login: vi.fn(),
+    canLogin: h.canLogin,
+  }),
 }));
 vi.mock('@hypha-platform/core/client', () => ({
   bankQrPayload: () => null,
@@ -134,6 +141,8 @@ const ACTIONS = ['addFunds', 'sendFunds', 'withdrawFunds', 'payInvoice'];
 
 beforeEach(() => {
   h.energyEnabled = false;
+  h.authenticated = true;
+  h.canLogin = true;
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -178,6 +187,34 @@ describe.each([
       expect(screen.getByTestId(`dialog-${dialog}`), dialog).toBeTruthy();
     }
     expect(h.useFundWallet).toHaveBeenCalled();
+  });
+});
+
+describe('SpaceMemberWallet signed out, public activity', () => {
+  it('keeps the space tokens on screen and hides personal balances and payments', () => {
+    h.authenticated = false;
+    h.energyEnabled = false;
+    render(<SpaceMemberWallet lang="en" spaceSlug="space-one" />);
+
+    expect(screen.queryByText('denied')).toBeNull();
+    expect(screen.getByText('signInForBalances')).toBeTruthy();
+    expect(screen.getByText('SHR')).toBeTruthy();
+    expect(screen.queryByText('5')).toBeNull();
+    expect(screen.queryByText('$5')).toBeNull();
+    for (const label of ACTIONS) {
+      expect(screen.queryByText(label), label).toBeNull();
+    }
+    expect(h.useFundWallet).not.toHaveBeenCalled();
+  });
+
+  it('an energy Space still shows the treasury, not a locked section', () => {
+    h.authenticated = false;
+    h.energyEnabled = true;
+    render(<SpaceMemberWallet lang="en" spaceSlug="space-one" />);
+
+    expect(screen.queryByText('denied')).toBeNull();
+    expect(screen.getByText(TREASURY)).toBeTruthy();
+    expect(screen.queryByText('payInvoice')).toBeNull();
   });
 });
 

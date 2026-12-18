@@ -791,6 +791,7 @@
     "members": "{count} medlemmer",
     "loadMoreFailed": "Resten av listen ble ikke lastet. Du kan prøve igjen.",
     "archivedEmpty": "Arkiverte grupper vises her.",
+    "signInForSpaceMessages": "Logg inn for å se samtalene dine i dette området og delta.",
     "inbox": {
       "allTitle": "Alle meldinger",
       "tabAll": "Alle",
@@ -6969,6 +6970,7 @@
     "thisMonth": "Denne måneden",
     "savingsUnavailable": "Besparelsen mot den offentlige prisen er ikke tilgjengelig ennå.",
     "savingsPrice": "Dette området tar {price} per kWh.",
+    "signInForBalances": "Logg inn for å se saldoene dine og flytte penger. Tokener dette området har utstedt forblir synlige.",
     "loadFailed": "Denne lommeboken kunne ikke lastes.",
     "catalogueFailed": "Tokenlisten kunne ikke lastes.",
     "assetsFailed": "Midlene dine kunne ikke lastes.",

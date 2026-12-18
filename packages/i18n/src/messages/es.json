@@ -1577,6 +1577,7 @@
     "members": "{count} miembros",
     "loadMoreFailed": "El resto de la lista no se cargó. Puedes intentarlo de nuevo.",
     "archivedEmpty": "Los grupos archivados aparecen aquí.",
+    "signInForSpaceMessages": "Inicie sesión para ver sus conversaciones en este espacio y participar.",
     "inbox": {
       "allTitle": "Todos los mensajes",
       "tabAll": "Todos",
@@ -6981,6 +6982,7 @@
     "thisMonth": "Este mes",
     "savingsUnavailable": "El ahorro frente al precio público aún no está disponible.",
     "savingsPrice": "Este espacio cobra {price} por kWh.",
+    "signInForBalances": "Inicie sesión para ver sus saldos y mover fondos. Los tokens que este espacio ha emitido siguen visibles.",
     "loadFailed": "No se ha podido cargar esta cartera.",
     "catalogueFailed": "No se ha podido cargar la lista de tokens.",
     "assetsFailed": "No se han podido cargar tus fondos.",

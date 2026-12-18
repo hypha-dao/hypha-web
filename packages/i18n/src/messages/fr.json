@@ -792,6 +792,7 @@
     "members": "{count} membres",
     "loadMoreFailed": "Le reste de la liste ne s'est pas chargé. Tu peux réessayer.",
     "archivedEmpty": "Les groupes archivés apparaissent ici.",
+    "signInForSpaceMessages": "Connectez-vous pour voir vos conversations dans cet espace et y prendre part.",
     "inbox": {
       "allTitle": "Tous les messages",
       "tabAll": "Tous",
@@ -6964,6 +6965,7 @@
     "thisMonth": "Ce mois-ci",
     "savingsUnavailable": "Les économies par rapport au prix public ne sont pas encore disponibles.",
     "savingsPrice": "Cet espace facture {price} par kWh.",
+    "signInForBalances": "Connectez-vous pour voir vos soldes et déplacer des fonds. Les jetons émis par cet espace restent visibles.",
     "loadFailed": "Ce portefeuille n’a pas pu être chargé.",
     "catalogueFailed": "La liste des jetons n’a pas pu être chargée.",
     "assetsFailed": "Vos fonds n’ont pas pu être chargés.",
