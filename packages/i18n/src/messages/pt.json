@@ -7030,11 +7030,11 @@
   },
   "SpaceTheme": {
     "title": "Tema",
-    "lead": "Cores e forma dos botões deste espaço. As páginas ficam iguais.",
+    "lead": "Cores, tipo de letra e forma dos botões deste espaço. As páginas ficam iguais.",
     "hypha": "Hypha",
     "hyphaDetail": "Botões quadrados. A cor continua a vir das suas imagens.",
     "energy": "Energy",
-    "energyDetail": "O visual Hypha Energy.",
+    "energyDetail": "O visual Hypha Energy, incluindo o tipo de letra.",
     "brand": "A sua marca",
     "brandDetail": "Adicione um link, capturas ou as suas cores.",
     "linkLabel": "Link",

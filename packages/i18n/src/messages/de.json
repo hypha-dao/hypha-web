@@ -7031,11 +7031,11 @@
   },
   "SpaceTheme": {
     "title": "Thema",
-    "lead": "Farben und Knopfform für diesen Space. Die Seiten bleiben gleich.",
+    "lead": "Farben, Schrift und Knopfform für diesen Space. Die Seiten bleiben gleich.",
     "hypha": "Hypha",
     "hyphaDetail": "Eckige Knöpfe. Die Farbe kommt weiter aus deinen Bildern.",
     "energy": "Energy",
-    "energyDetail": "Das Aussehen von Hypha Energy.",
+    "energyDetail": "Das Aussehen von Hypha Energy, einschliesslich der Schrift.",
     "brand": "Deine Marke",
     "brandDetail": "Füge einen Link, Screenshots oder deine Farben hinzu.",
     "linkLabel": "Link",

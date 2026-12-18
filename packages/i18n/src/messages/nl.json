@@ -7034,11 +7034,11 @@
   },
   "SpaceTheme": {
     "title": "Thema",
-    "lead": "Kleuren en knopvorm voor deze space. De pagina’s blijven hetzelfde.",
+    "lead": "Kleuren, lettertype en knopvorm voor deze space. De pagina’s blijven hetzelfde.",
     "hypha": "Hypha",
     "hyphaDetail": "Vierkante knoppen. De kleur komt nog uit je beelden.",
     "energy": "Energy",
-    "energyDetail": "De Hypha Energy-look.",
+    "energyDetail": "De Hypha Energy-look, inclusief het lettertype.",
     "brand": "Jouw merk",
     "brandDetail": "Voeg een link, screenshots of je kleuren toe.",
     "linkLabel": "Link",
