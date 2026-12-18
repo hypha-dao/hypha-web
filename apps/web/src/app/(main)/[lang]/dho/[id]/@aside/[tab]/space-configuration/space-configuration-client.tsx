@@ -375,39 +375,39 @@ export function SpaceConfigurationClient({
         }
       >
         {stableFormValues && space ? (
-          <>
-            <SpaceThemeControl
-              spaceId={space.id}
-              spaceSlug={spaceSlug}
-              savedTheme={space.theme ?? null}
-              energyEnabled={isEnergyCommunity}
-              authToken={jwt}
-            />
-            <SpaceForm
-              submitLabel={tAgreementFlow('spaceConfiguration.update')}
-              submitLoadingLabel={tAgreementFlow('spaceConfiguration.updating')}
-              isLoading={isBusy}
-              closeUrl={resolvedCloseUrl}
-              backUrl={resolvedBackUrl}
-              backLabel={resolvedBackLabel}
-              creator={{
-                name: person?.name,
-                surname: person?.surname,
-              }}
-              onSubmit={submitForm}
-              slugIncorrectMessage={tSpaces('slugAlreadyExistsLong')}
-              values={stableFormValues}
-              label="configure"
-              enableNetworkMap={enableNetworkMap}
-              initialParentSpaceId={space.parentId ?? null}
-              spaceId={space.id}
-              spaceSlug={spaceSlug}
-              capitals={capitals}
-              onCapitalsChange={setCapitals}
-              energyEnabled={isEnergyCommunity}
-              memoryEnabled={memoryEnabled}
-            />
-          </>
+          <SpaceForm
+            submitLabel={tAgreementFlow('spaceConfiguration.update')}
+            submitLoadingLabel={tAgreementFlow('spaceConfiguration.updating')}
+            isLoading={isBusy}
+            closeUrl={resolvedCloseUrl}
+            backUrl={resolvedBackUrl}
+            backLabel={resolvedBackLabel}
+            creator={{
+              name: person?.name,
+              surname: person?.surname,
+            }}
+            onSubmit={submitForm}
+            slugIncorrectMessage={tSpaces('slugAlreadyExistsLong')}
+            values={stableFormValues}
+            label="configure"
+            enableNetworkMap={enableNetworkMap}
+            initialParentSpaceId={space.parentId ?? null}
+            spaceId={space.id}
+            spaceSlug={spaceSlug}
+            capitals={capitals}
+            onCapitalsChange={setCapitals}
+            energyEnabled={isEnergyCommunity}
+            memoryEnabled={memoryEnabled}
+            belowBanner={
+              <SpaceThemeControl
+                spaceId={space.id}
+                spaceSlug={spaceSlug}
+                savedTheme={space.theme ?? null}
+                energyEnabled={isEnergyCommunity}
+                authToken={jwt}
+              />
+            }
+          />
         ) : (
           <div aria-hidden="true" className="min-h-px" />
         )}
