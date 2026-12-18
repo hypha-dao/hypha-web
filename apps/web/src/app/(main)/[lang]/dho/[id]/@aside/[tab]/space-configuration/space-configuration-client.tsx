@@ -13,6 +13,7 @@ import {
   SchemaCreateSpaceForm,
   ProposalOverlayShell,
   SpaceForm,
+  SpaceThemeControl,
   type SpaceCapitalSelection,
   getNetworkMapReturnPath,
   isNetworkAddLocationReturn,
@@ -220,8 +221,14 @@ export function SpaceConfigurationClient({
       return undefined;
     }
 
+    const spaceFields = { ...space };
+    // Saving a theme refreshes these. They are not form fields, and a new
+    // value here would wipe unsaved settings.
+    Reflect.deleteProperty(spaceFields, 'theme');
+    Reflect.deleteProperty(spaceFields, 'createdAt');
+    Reflect.deleteProperty(spaceFields, 'updatedAt');
     return {
-      ...space,
+      ...spaceFields,
       title: space.title || '',
       description: space.description || '',
       slug: space.slug || '',
@@ -243,6 +250,15 @@ export function SpaceConfigurationClient({
       locationSource: space.locationSource ?? null,
     };
   }, [space]);
+
+  const formValuesRef = React.useRef(formValues);
+  const formSignatureRef = React.useRef('');
+  const formSignature = formValues ? JSON.stringify(formValues) : '';
+  if (formSignature !== formSignatureRef.current) {
+    formSignatureRef.current = formSignature;
+    formValuesRef.current = formValues;
+  }
+  const stableFormValues = formValuesRef.current;
 
   const submitForm = React.useCallback(
     async (updatedSpace: SchemaCreateSpaceForm) => {
@@ -358,7 +374,7 @@ export function SpaceConfigurationClient({
           )
         }
       >
-        {formValues && space ? (
+        {stableFormValues && space ? (
           <SpaceForm
             submitLabel={tAgreementFlow('spaceConfiguration.update')}
             submitLoadingLabel={tAgreementFlow('spaceConfiguration.updating')}
@@ -372,7 +388,7 @@ export function SpaceConfigurationClient({
             }}
             onSubmit={submitForm}
             slugIncorrectMessage={tSpaces('slugAlreadyExistsLong')}
-            values={formValues}
+            values={stableFormValues}
             label="configure"
             enableNetworkMap={enableNetworkMap}
             initialParentSpaceId={space.parentId ?? null}
@@ -382,6 +398,15 @@ export function SpaceConfigurationClient({
             onCapitalsChange={setCapitals}
             energyEnabled={isEnergyCommunity}
             memoryEnabled={memoryEnabled}
+            belowBanner={
+              <SpaceThemeControl
+                spaceId={space.id}
+                spaceSlug={spaceSlug}
+                savedTheme={space.theme ?? null}
+                energyEnabled={isEnergyCommunity}
+                authToken={jwt}
+              />
+            }
           />
         ) : (
           <div aria-hidden="true" className="min-h-px" />

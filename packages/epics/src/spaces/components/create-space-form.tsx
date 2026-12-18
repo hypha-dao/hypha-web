@@ -114,6 +114,8 @@ export type CreateSpaceFormProps = {
   energyEnabled?: boolean;
   /** Memory screen is listed only when that feature is on. */
   memoryEnabled?: boolean;
+  /** Sits after the banner. Used for the space theme on configuration. */
+  belowBanner?: React.ReactNode;
   onSubmit: (
     values: SchemaCreateSpaceForm,
     organisationSpaces?: Space[],
@@ -167,6 +169,7 @@ export const SpaceForm = ({
   onCapitalsChange,
   energyEnabled = false,
   memoryEnabled = false,
+  belowBanner,
 }: CreateSpaceFormProps) => {
   if (process.env.NODE_ENV !== 'production') {
     console.debug('SpaceForm', { defaultValues });
@@ -693,6 +696,12 @@ export const SpaceForm = ({
               </FormItem>
             )}
           />
+          {belowBanner ? (
+            <>
+              <Separator />
+              {belowBanner}
+            </>
+          ) : null}
           <FormField
             control={form.control}
             name="description"

@@ -20,6 +20,7 @@ import {
   spaceLocationSourceSchema,
   spaceLongitudeSchema,
 } from '../geo/validation';
+import { fitBrandTheme } from './theme';
 
 const RETIRED_OVERVIEW_KEY_SET = new Set<string>(RETIRED_OVERVIEW_SECTION_KEYS);
 
@@ -381,6 +382,46 @@ export const updateSpaceProps = {
   flags: createSpaceWeb2Props.flags.optional(),
   pipelineEnabled: z.boolean().optional(),
   chatRoomId: matrixRoomIdSchema.nullable().optional(),
+  theme: z
+    .object({
+      template: z.enum(['hypha', 'energy', 'brand']),
+      accent: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      accentDeep: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      paper: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      ink: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      button: z.enum(['square', 'soft']),
+      note: z.string().max(200).optional(),
+    })
+    .superRefine((theme, ctx) => {
+      if (theme.template === 'hypha') return;
+      for (const key of ['accent', 'accentDeep', 'paper', 'ink'] as const) {
+        if (!theme[key]) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [key],
+            message: 'Energy and brand themes need all four colours',
+          });
+        }
+      }
+    })
+    .transform((theme) => {
+      if (theme.template !== 'brand') return theme;
+      return fitBrandTheme(theme);
+    })
+    .nullable()
+    .optional(),
 };
 
 export const schemaUpdateSpace = z

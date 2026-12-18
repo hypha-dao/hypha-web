@@ -19,11 +19,14 @@ import { defaultSpacePortalStyles } from '../utils/space-accent-portal-styles';
 import { useSetSpaceAccentPortalStyles } from './space-accent-portal-context';
 import { toCanvasSampleSrc } from '../../common/optimize-remote-image';
 import { useAfterIdle } from '../../common/use-after-idle';
+import type { SpaceThemePaint } from '@hypha-platform/core/client';
+import { spaceThemeScopeStyle } from '../utils/space-theme-style';
 
 /** Keys mirrored to `document.documentElement` so portaled UI (e.g. Human Chat) uses space accent. */
 const DOCUMENT_ACCENT_MIRROR_PREFIXES = [
   '--color-accent',
   '--space-accent',
+  '--space-theme-',
 ] as const;
 const DOCUMENT_ACCENT_MIRROR_EXACT = new Set(['--space-tab-active-border']);
 
@@ -71,6 +74,11 @@ export type SpaceAccentFromImagesProps = {
   children: React.ReactNode;
   /** Optional class on the wrapping element that receives CSS variables */
   className?: string;
+  /**
+   * When set, skip image sampling and paint these colours.
+   * Null or omitted keeps today's sampling.
+   */
+  fixedTheme?: SpaceThemePaint | null;
 };
 
 /**
@@ -179,19 +187,91 @@ async function sampleBannerToneOverlayVars(
  * (`--space-accent`) plus deep and luminous stops for the identity-row wash.
  * The logo is used only when the cover has no chromatic family.
  */
+function applyScopeStyle(
+  scopeEl: HTMLElement | null,
+  style: Record<string, string | number | undefined>,
+  setPortalStyles: ((style: React.CSSProperties) => void) | null,
+  mirroredKeysRef: React.MutableRefObject<string[]>,
+) {
+  if (scopeEl) {
+    for (const [k, v] of Object.entries(style)) {
+      if (v === undefined || v === null) continue;
+      scopeEl.style.setProperty(k, String(v));
+    }
+  }
+  setPortalStyles?.(style as React.CSSProperties);
+  mirrorSpaceAccentVarsToDocument(style, mirroredKeysRef);
+}
+
 export function SpaceAccentFromImages({
   bannerSrc,
   logoSrc,
   children,
   className,
+  fixedTheme = null,
 }: SpaceAccentFromImagesProps) {
   const ref = React.useRef<HTMLDivElement>(null);
   const setPortalStyles = useSetSpaceAccentPortalStyles();
   const documentMirroredKeysRef = React.useRef<string[]>([]);
   const samplingReady = useAfterIdle(true);
+  const fixedAccent = fixedTheme?.accent;
+  const fixedDeep = fixedTheme?.accentDeep;
+  const fixedPaper = fixedTheme?.paper;
+  const fixedInk = fixedTheme?.ink;
+  const fixedButton = fixedTheme?.button;
+  const fixedTemplate = fixedTheme?.template;
+  const fixedStyle = React.useMemo(() => {
+    if (
+      !fixedAccent ||
+      !fixedDeep ||
+      !fixedPaper ||
+      !fixedInk ||
+      !fixedButton ||
+      !fixedTemplate
+    ) {
+      return null;
+    }
+    return spaceThemeScopeStyle({
+      accent: fixedAccent,
+      accentDeep: fixedDeep,
+      paper: fixedPaper,
+      ink: fixedInk,
+      button: fixedButton,
+      template: fixedTemplate,
+    });
+  }, [
+    fixedAccent,
+    fixedButton,
+    fixedDeep,
+    fixedInk,
+    fixedPaper,
+    fixedTemplate,
+  ]);
 
   React.useEffect(() => {
-    if (!samplingReady) return;
+    if (!fixedStyle) return;
+
+    documentAccentMirrorInstanceCount += 1;
+    applyScopeStyle(
+      ref.current,
+      fixedStyle as Record<string, string | number | undefined>,
+      setPortalStyles,
+      documentMirroredKeysRef,
+    );
+
+    return () => {
+      documentAccentMirrorInstanceCount -= 1;
+      if (documentAccentMirrorInstanceCount <= 0) {
+        documentAccentMirrorInstanceCount = 0;
+        clearDocumentAccentMirror(documentMirroredKeysRef);
+      } else {
+        documentMirroredKeysRef.current = [];
+      }
+    };
+  }, [fixedStyle, setPortalStyles]);
+
+  React.useEffect(() => {
+    if (fixedStyle || !samplingReady) return;
 
     let cancelled = false;
     documentAccentMirrorInstanceCount += 1;
@@ -261,14 +341,22 @@ export function SpaceAccentFromImages({
         documentMirroredKeysRef.current = [];
       }
     };
-  }, [bannerSrc, logoSrc, samplingReady, setPortalStyles]);
+  }, [bannerSrc, fixedStyle, logoSrc, samplingReady, setPortalStyles]);
 
   return (
     <div
       ref={ref}
       data-space-accent-scope
+      data-space-theme={fixedStyle ? 'fixed' : undefined}
+      data-space-button={
+        fixedTheme?.button === 'soft'
+          ? 'soft'
+          : fixedTheme
+          ? 'square'
+          : undefined
+      }
       className={cn(className)}
-      style={DEFAULT_SPACE_SCOPE_STYLE}
+      style={fixedStyle ?? DEFAULT_SPACE_SCOPE_STYLE}
     >
       {children}
     </div>
