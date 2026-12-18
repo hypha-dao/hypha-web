@@ -72,93 +72,51 @@ function savedThemeMatches(
 
 const THEME_IMAGE_LIMIT = 500_000;
 
-function canvasJpegFromBitmap(
-  bitmap: ImageBitmap,
+function canvasJpeg(
+  image: HTMLImageElement,
   maxEdge: number,
   quality: number,
 ): string {
-  const longest = Math.max(bitmap.width, bitmap.height);
+  const longest = Math.max(image.width, image.height);
   const scale = longest > 0 ? Math.min(1, maxEdge / longest) : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
   const context = canvas.getContext('2d');
   if (!context) return '';
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/jpeg', quality).split(',')[1] ?? '';
 }
 
-/** Prefer createImageBitmap — more reliable for large Mac screenshots than Image(). */
-async function readThemeImageViaBitmap(
-  file: File,
-): Promise<{ mediaType: string; dataBase64: string }> {
-  const bitmap = await createImageBitmap(file);
-  try {
-    let data = canvasJpegFromBitmap(bitmap, 1400, 0.72);
-    if (data.length > THEME_IMAGE_LIMIT) {
-      data = canvasJpegFromBitmap(bitmap, 960, 0.6);
-    }
-    if (data.length > THEME_IMAGE_LIMIT) {
-      data = canvasJpegFromBitmap(bitmap, 720, 0.5);
-    }
-    if (!data || data.length > THEME_IMAGE_LIMIT) {
-      throw new Error('propose_failed');
-    }
-    return { mediaType: 'image/jpeg', dataBase64: data };
-  } finally {
-    bitmap.close();
-  }
-}
-
-/** Fallback when the browser cannot decode into a bitmap. */
-function readThemeImageViaFileReader(
+/** A screenshot is shrunk so the proposal can carry it. */
+function readThemeImage(
   file: File,
 ): Promise<{ mediaType: string; dataBase64: string }> {
   return new Promise((resolve, reject) => {
-    const mediaType = file.type.startsWith('image/') ? file.type : 'image/jpeg';
-    if (!IMAGE_TYPES_CLIENT.has(mediaType)) {
-      reject(new Error('propose_failed'));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      const data = result.includes(',') ? result.split(',')[1] : result;
-      if (!data || data.length > 2_000_000) {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      let data = canvasJpeg(image, 1400, 0.72);
+      if (data.length > THEME_IMAGE_LIMIT) data = canvasJpeg(image, 960, 0.6);
+      if (data.length > THEME_IMAGE_LIMIT) data = canvasJpeg(image, 720, 0.5);
+      URL.revokeObjectURL(url);
+      if (!data || data.length > THEME_IMAGE_LIMIT) {
         reject(new Error('propose_failed'));
         return;
       }
-      resolve({ mediaType, dataBase64: data });
+      resolve({ mediaType: 'image/jpeg', dataBase64: data });
     };
-    reader.onerror = () => reject(new Error('propose_failed'));
-    reader.readAsDataURL(file);
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('propose_failed'));
+    };
+    image.src = url;
   });
-}
-
-const IMAGE_TYPES_CLIENT = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-]);
-
-/** A screenshot is shrunk so the proposal can carry it. */
-async function readThemeImage(
-  file: File,
-): Promise<{ mediaType: string; dataBase64: string }> {
-  try {
-    return await readThemeImageViaBitmap(file);
-  } catch {
-    return readThemeImageViaFileReader(file);
-  }
 }
 
 async function readFiles(files: File[]) {
   const images = await Promise.all(
-    files
-      .filter((file) => file instanceof File)
-      .slice(0, THEME_IMAGE_COUNT)
-      .map(readThemeImage),
+    files.slice(0, THEME_IMAGE_COUNT).map(readThemeImage),
   );
   return images.filter((image) => image.dataBase64);
 }
@@ -254,24 +212,6 @@ export function SpaceThemeControl({
     };
   }, [setPreview]);
 
-  // Fingerprint content, not array identity — a new File[] reference must not
-  // cancel an in-flight propose after setBusy re-renders the picker.
-  const referenceFingerprint = React.useMemo(
-    () =>
-      [
-        link,
-        note,
-        showVideo ? videoUrl : '',
-        files
-          .map((file) => `${file.name}:${file.size}:${file.lastModified}`)
-          .join('|'),
-        documents
-          .map((file) => `${file.name}:${file.size}:${file.lastModified}`)
-          .join('|'),
-      ].join('\n'),
-    [link, note, showVideo, videoUrl, files, documents],
-  );
-
   // Editing references must not apply a stale proposal that was already in flight.
   React.useEffect(() => {
     setBusy((current) => {
@@ -279,7 +219,7 @@ export function SpaceThemeControl({
       proposalTicket.current += 1;
       return current === 'propose' ? null : current;
     });
-  }, [referenceFingerprint]);
+  }, [link, note, files, documents, showVideo, videoUrl]);
 
   const shown = choice ?? activeSpaceThemeChoice(savedTheme, energyEnabled);
 
@@ -479,7 +419,7 @@ export function SpaceThemeControl({
                   onOversizedFiles={(tooLarge) => {
                     setError(tooLarge ? t('imagesTooLarge') : null);
                   }}
-                  disabled={busy !== null}
+                  disabled={busy === 'save'}
                   beside={
                     <button
                       type="button"
