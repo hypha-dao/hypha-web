@@ -52,25 +52,52 @@ function savedThemeMatches(
   );
 }
 
+const THEME_IMAGE_LIMIT = 500_000;
+
+function canvasJpeg(
+  image: HTMLImageElement,
+  maxEdge: number,
+  quality: number,
+): string {
+  const longest = Math.max(image.width, image.height);
+  const scale = longest > 0 ? Math.min(1, maxEdge / longest) : 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) return '';
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', quality).split(',')[1] ?? '';
+}
+
+/** A screenshot is shrunk so the proposal can carry it. */
+function readThemeImage(
+  file: File,
+): Promise<{ mediaType: string; dataBase64: string }> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      let data = canvasJpeg(image, 1400, 0.72);
+      if (data.length > THEME_IMAGE_LIMIT) data = canvasJpeg(image, 960, 0.6);
+      if (data.length > THEME_IMAGE_LIMIT) data = canvasJpeg(image, 720, 0.5);
+      URL.revokeObjectURL(url);
+      if (!data || data.length > THEME_IMAGE_LIMIT) {
+        reject(new Error('propose_failed'));
+        return;
+      }
+      resolve({ mediaType: 'image/jpeg', dataBase64: data });
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('propose_failed'));
+    };
+    image.src = url;
+  });
+}
+
 async function readFiles(files: File[]) {
-  const images = await Promise.all(
-    files.slice(0, 4).map(
-      (file) =>
-        new Promise<{ mediaType: string; dataBase64: string }>(
-          (resolve, reject) => {
-            const reader = new FileReader();
-            reader.onerror = () => reject(new Error('propose_failed'));
-            reader.onload = () => {
-              const value =
-                typeof reader.result === 'string' ? reader.result : '';
-              const dataBase64 = value.split(',')[1] ?? '';
-              resolve({ mediaType: file.type || 'image/png', dataBase64 });
-            };
-            reader.readAsDataURL(file);
-          },
-        ),
-    ),
-  );
+  const images = await Promise.all(files.slice(0, 4).map(readThemeImage));
   return images.filter((image) => image.dataBase64);
 }
 
@@ -91,6 +118,7 @@ export function SpaceThemeControl({
   const [link, setLink] = React.useState('');
   const [note, setNote] = React.useState('');
   const [files, setFiles] = React.useState<File[]>([]);
+  const screenshotInput = React.useRef<HTMLInputElement>(null);
   const [busy, setBusy] = React.useState<'propose' | 'save' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const proposalTicket = React.useRef(0);
@@ -220,8 +248,14 @@ export function SpaceThemeControl({
       ? HYPHA_SAVED_THEME
       : brandTheme;
 
+  function chooseScreenshots(event: React.ChangeEvent<HTMLInputElement>) {
+    const next = Array.from(event.target.files ?? []).slice(0, 4);
+    if (next.length > 0) setFiles(next);
+    event.target.value = '';
+  }
+
   return (
-    <section className="mb-6 flex flex-col gap-3 border border-border/70 p-3">
+    <section className="flex flex-col gap-3">
       <div>
         <h2 className="text-sm font-semibold">{t('title')}</h2>
         <p className="mt-1 text-sm text-neutral-11">{t('lead')}</p>
@@ -249,6 +283,9 @@ export function SpaceThemeControl({
             <input
               value={link}
               onChange={(event) => setLink(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.preventDefault();
+              }}
               placeholder={t('linkPlaceholder')}
               className="h-10 border border-border/70 bg-transparent px-3"
             />
@@ -264,17 +301,30 @@ export function SpaceThemeControl({
               className="border border-border/70 bg-transparent px-3 py-2"
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t('screenshots')}
+          <div className="flex flex-col gap-1 text-sm">
             <input
+              ref={screenshotInput}
               type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
+              accept="image/png,image/jpeg,image/webp,image/gif,image/*"
               multiple
-              onChange={(event) =>
-                setFiles(Array.from(event.target.files ?? []).slice(0, 4))
-              }
+              className="sr-only"
+              onChange={chooseScreenshots}
             />
-          </label>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => screenshotInput.current?.click()}
+            >
+              {t('screenshots')}
+            </Button>
+            {files.length > 0 ? (
+              <ul className="text-neutral-11">
+                {files.map((file, index) => (
+                  <li key={`${file.name}-${index}`}>{file.name}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
           <Button
             type="button"
             variant="outline"
