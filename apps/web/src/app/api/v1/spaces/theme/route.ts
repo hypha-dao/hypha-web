@@ -197,6 +197,8 @@ function tagName(tag: string): string {
 /** Drop tags, and the inside of script and style, without a tag expression. */
 function visibleText(bytes: Uint8Array): string {
   const raw = new TextDecoder().decode(bytes);
+  // One lowercased copy — skipUntilEndTag must not rescan the whole string.
+  const lower = raw.toLowerCase();
   let text = '';
   let index = 0;
   while (index < raw.length) {
@@ -212,14 +214,19 @@ function visibleText(bytes: Uint8Array): string {
     const selfClosing = raw[close - 1] === '/';
     index = close + 1;
     if (!selfClosing && (name === 'script' || name === 'style')) {
-      index = skipUntilEndTag(raw, index, name);
+      index = skipUntilEndTag(raw, lower, index, name);
     }
   }
   return text.replace(/\s+/g, ' ').trim().slice(0, 8000);
 }
 
-function skipUntilEndTag(raw: string, from: number, name: string): number {
-  const at = raw.toLowerCase().indexOf(`</${name}`, from);
+function skipUntilEndTag(
+  raw: string,
+  lower: string,
+  from: number,
+  name: string,
+): number {
+  const at = lower.indexOf(`</${name}`, from);
   if (at < 0) return raw.length;
   const close = raw.indexOf('>', at + name.length + 2);
   return close < 0 ? raw.length : close + 1;
