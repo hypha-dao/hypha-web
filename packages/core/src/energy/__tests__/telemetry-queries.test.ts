@@ -61,10 +61,15 @@ function windowDays() {
 }
 
 describe('energy telemetry Azure query cache', () => {
+  const previousEnergyApiKey = process.env.ENERGY_API_KEY;
+  const previousFallbackApiKey = process.env.X_API_KEY;
+
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     configureEnergyDb();
+    delete process.env.ENERGY_API_KEY;
+    delete process.env.X_API_KEY;
     clearEnergyTelemetryCache();
     pg.query.mockReset();
     pg.query.mockImplementation(async (sql: string) => {
@@ -83,7 +88,10 @@ describe('energy telemetry Azure query cache', () => {
 
   afterEach(() => {
     clearEnergyTelemetryCache();
-    delete process.env.ENERGY_API_KEY;
+    if (previousEnergyApiKey === undefined) delete process.env.ENERGY_API_KEY;
+    else process.env.ENERGY_API_KEY = previousEnergyApiKey;
+    if (previousFallbackApiKey === undefined) delete process.env.X_API_KEY;
+    else process.env.X_API_KEY = previousFallbackApiKey;
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
@@ -163,6 +171,8 @@ describe('energy telemetry Azure query cache', () => {
   });
 
   it('does not fall back to Azure when Ponta has no ENERGY_API_KEY', async () => {
+    delete process.env.ENERGY_API_KEY;
+    delete process.env.X_API_KEY;
     const telemetry = await fetchEnergyTelemetry({
       communityId: 2,
       period: '30d',

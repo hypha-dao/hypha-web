@@ -166,6 +166,27 @@ describe('mapHyphaEnergyMetricsToTelemetry', () => {
     expect(telemetry.dataTo).toBe('2026-03-01T00:00:00.000Z');
   });
 
+  it('skips invalid date-only points without throwing', () => {
+    let telemetry: ReturnType<typeof mapHyphaEnergyMetricsToTelemetry>;
+    expect(() => {
+      telemetry = mapHyphaEnergyMetricsToTelemetry({
+        body: {
+          chart_data: [
+            { date: '2026-13', production: 1, consumption: 1 },
+            { date: '2026-13-01', production: 2, consumption: 2 },
+            { date: '2026-12-11', production: 4, consumption: 2 },
+          ],
+        },
+        communityId: 2,
+        period: '7d',
+        configured: true,
+      });
+    }).not.toThrow();
+
+    expect(telemetry!.labels).toEqual(['2026-12-11']);
+    expect(telemetry!.consumptionKwh).toEqual([2]);
+  });
+
   it('keeps per-source and per-meter series when the API sends them', () => {
     const telemetry = mapHyphaEnergyMetricsToTelemetry({
       body: {
