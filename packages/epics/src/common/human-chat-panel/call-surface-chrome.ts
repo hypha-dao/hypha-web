@@ -301,7 +301,14 @@ export const NO_CALL_TILE_CHROME_OFFSETS: CallTileChromeOffsets = {
 
 /** Room the label chip and the badge row take inside a tile (px from the tile edge). */
 const LABEL_BAND = { width: 220, height: 36 };
-const BADGE_BAND_HEIGHT = 36;
+/**
+ * Space a tile's badge stack keeps from the tile's top and end edge, on top of the chips' edge, so
+ * it stands well inside the tile, clear of the ring and the corner.
+ */
+export const CALL_TILE_BADGE_EXTRA_INSET_PX = 10;
+const BADGE_BAND_HEIGHT = 36 + CALL_TILE_BADGE_EXTRA_INSET_PX;
+/** Width of the person's badge column at the end edge: Attention with a two-digit place. */
+const BADGE_COLUMN_WIDTH = 56 + CALL_TILE_BADGE_EXTRA_INSET_PX;
 
 function overlaps(a: CallRect, b: CallRect): boolean {
   return (
@@ -314,6 +321,9 @@ function overlaps(a: CallRect, b: CallRect): boolean {
  * by the overlap (or sideways when a side bar covers them and that is shorter); badges move down.
  * Never more than half the tile, so they stay inside it. Whole pixels.
  *
+ * `badgeColumnHeight`: how far down the end edge the person's badges reach. Chrome at that edge
+ * below the badge row (the settings drawer) then moves them in too.
+ *
  * The lifted label is checked again against every obstacle (a banner above the bar), lifting
  * further until it is clear. When no clear place exists within half the tile, the label stays
  * where it was (bottom 0): a label pushed halfway up under other chrome reads worse than one in
@@ -322,6 +332,7 @@ function overlaps(a: CallRect, b: CallRect): boolean {
 export function resolveCallTileChromeOffsets(
   tile: CallRect,
   obstacles: readonly CallRect[],
+  badgeColumnHeight = 0,
 ): CallTileChromeOffsets {
   if (obstacles.length === 0 || tile.w <= 0 || tile.h <= 0) {
     return NO_CALL_TILE_CHROME_OFFSETS;
@@ -383,6 +394,28 @@ export function resolveCallTileChromeOffsets(
   }
   const cap = (value: number, size: number) =>
     Math.max(0, Math.min(Math.round(value), Math.floor(size / 2)));
+  if (badgeColumnHeight > BADGE_BAND_HEIGHT) {
+    const top = tile.y + cap(drop, tile.h);
+    const width = Math.min(tile.w, BADGE_COLUMN_WIDTH);
+    const column: CallRect = {
+      x: tile.x + tile.w - width,
+      y: top,
+      w: width,
+      h: Math.min(badgeColumnHeight, tile.y + tile.h - top),
+    };
+    for (const o of solid) {
+      const moveIn = tile.x + tile.w - o.x;
+      /** Only chrome at the end edge, and only when there is room beside it. */
+      if (
+        !overlaps(badges, o) &&
+        overlaps(column, o) &&
+        o.x + o.w >= tile.x + tile.w - 8 &&
+        moveIn <= tile.w / 2
+      ) {
+        badgeEnd = Math.max(badgeEnd, moveIn);
+      }
+    }
+  }
   /**
    * Sideways only when it is the shorter way, the chip still fits, and the moved label is clear of
    * every obstacle (the settings drawer on the other side, for one), like the lifted label.

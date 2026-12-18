@@ -16,6 +16,7 @@ import {
 import { SPACE_SECTION_NAV_ICONS } from '@hypha-platform/epics';
 import { Button } from '@hypha-platform/ui';
 
+import { useOverviewOpeningHold } from './overview-opening-hold';
 import {
   isLocalCalendarDay,
   isUpcomingCallJoinable,
@@ -23,12 +24,11 @@ import {
   selectUpcomingCalls,
 } from './overview-ops-helpers';
 import {
-  OVERVIEW_HEADER_ICON,
-  OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
   OverviewSeeMoreButton,
+  OverviewSectionHeader,
   OverviewWidgetShell,
 } from './overview-ops-chrome';
 
@@ -67,6 +67,7 @@ export function OverviewUpcomingCallsWidget({
     () => selectUpcomingCalls(scheduledItems ?? [], now, 3),
     [scheduledItems, now],
   );
+  useOverviewOpeningHold('overview-calls', isLoading);
 
   useEffect(() => {
     const delay = nextNowRefreshDelayMs(
@@ -85,16 +86,10 @@ export function OverviewUpcomingCallsWidget({
 
   return (
     <OverviewWidgetShell className="flex flex-col gap-4">
-      <div className="flex min-w-0 items-center gap-2">
-        <CalendarIcon
-          className={OVERVIEW_HEADER_ICON}
-          strokeWidth={1.5}
-          aria-hidden
-        />
-        <h2 className={OVERVIEW_SECTION_TITLE}>
-          {title ?? t('upcomingCallsTitle')}
-        </h2>
-      </div>
+      <OverviewSectionHeader
+        icon={CalendarIcon}
+        title={title ?? t('upcomingCallsTitle')}
+      />
       {isLoading ? (
         <OverviewRowsSkeleton rows={3} />
       ) : error ? (

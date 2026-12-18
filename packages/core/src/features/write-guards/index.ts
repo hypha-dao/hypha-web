@@ -171,6 +171,32 @@ export const compassCommentRateKey = (channelId: string, personId: number) =>
   `compass.comment:${channelId}:${personId}`;
 
 /**
+ * Pipeline creates: at most 10 a minute and 100 an hour per person, across all AI clients.
+ * Same budget as Compass creates; each write is visible to the space's members.
+ */
+export const PIPELINE_CREATE_LIMITS: readonly RateWindow[] = [
+  { limit: 10, windowMs: 60_000 },
+  { limit: 100, windowMs: 3_600_000 },
+];
+
+/** The key of one person's Pipeline-create budget. Ids only, never a name. */
+export const pipelineCreateRateKey = (channelId: string, personId: number) =>
+  `pipeline.create:${channelId}:${personId}`;
+
+/**
+ * Pipeline edits and deletes: at most 30 a minute and 300 an hour per person, across all AI
+ * clients. Update and delete share one budget.
+ */
+export const PIPELINE_EDIT_LIMITS: readonly RateWindow[] = [
+  { limit: 30, windowMs: 60_000 },
+  { limit: 300, windowMs: 3_600_000 },
+];
+
+/** The key of one person's Pipeline-edit budget. Ids only, never a name. */
+export const pipelineEditRateKey = (channelId: string, personId: number) =>
+  `pipeline.edit:${channelId}:${personId}`;
+
+/**
  * A limiter held in memory with fixed windows; every window must allow the write, and a refused
  * write spends nothing. It is per server instance, so it is a safety net against a runaway client,
  * not an exact quota; a shared store can replace it behind `WriteRateLimiter`.

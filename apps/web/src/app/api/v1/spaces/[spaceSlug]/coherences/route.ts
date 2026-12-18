@@ -17,7 +17,10 @@ import {
   COHERENCE_PRIORITIES,
   type CoherencePriority,
 } from '@hypha-platform/ui-utils';
-import { getAllCoherences } from '@hypha-platform/core/coherence/server/web3';
+import {
+  getAllCoherences,
+  getCoherencePage,
+} from '@hypha-platform/core/coherence/server/web3';
 import { db } from '@hypha-platform/storage-postgres';
 import { checkSpaceAccess } from '@web/utils/check-space-access';
 import { canConvertToBigInt } from '@hypha-platform/ui-utils';
@@ -30,18 +33,15 @@ function parsePositiveInt(raw: string | null, fallback: number): number {
   return parsed;
 }
 
-function paginateCoherences(
-  items: Coherence[],
+function coherencePage(
+  data: Coherence[],
+  total: number,
   page: number,
   pageSize: number,
 ): PaginatedResponse<Coherence> {
-  const total = items.length;
   const safePageSize = Math.min(100, Math.max(1, pageSize));
   const totalPages = total === 0 ? 0 : Math.ceil(total / safePageSize);
   const safePage = Math.max(1, page);
-  const offset = (safePage - 1) * safePageSize;
-  const data = items.slice(offset, offset + safePageSize);
-
   return {
     data,
     pagination: {
@@ -53,6 +53,22 @@ function paginateCoherences(
       hasPreviousPage: totalPages > 0 && safePage > 1,
     },
   };
+}
+
+function paginateCoherences(
+  items: Coherence[],
+  page: number,
+  pageSize: number,
+): PaginatedResponse<Coherence> {
+  const safePageSize = Math.min(100, Math.max(1, pageSize));
+  const safePage = Math.max(1, page);
+  const offset = (safePage - 1) * safePageSize;
+  return coherencePage(
+    items.slice(offset, offset + safePageSize),
+    items.length,
+    safePage,
+    safePageSize,
+  );
 }
 
 function parseOrderBy(
@@ -151,8 +167,12 @@ export async function GET(
       includeArchivedRaw === 'yes';
 
     const orderBy = parseOrderBy(url.searchParams.get('orderBy'));
-
-    const coherences = await getAllCoherences({
+    const page = parsePositiveInt(url.searchParams.get('page'), 1);
+    const pageSize = Math.min(
+      100,
+      parsePositiveInt(url.searchParams.get('pageSize'), 100),
+    );
+    const filters = {
       spaceId: space.id,
       search: url.searchParams.get('search')?.trim() || undefined,
       type: parseType(url.searchParams.get('type')),
@@ -160,7 +180,37 @@ export async function GET(
       priority: parsePriority(url.searchParams.get('priority')),
       includeArchived,
       orderBy,
-    });
+    };
+
+    // Upvote order needs every row's tally before the page can be cut.
+    // Every other order is one SQL page. Its count shares that
+    // transaction, so a signal created mid-request cannot hide a row
+    // that was already there.
+    if (orderBy !== 'mostupvoted') {
+      const [{ total, coherences: pageRows }, viewerPersonId] =
+        await Promise.all([
+          getCoherencePage({
+            ...filters,
+            limit: pageSize,
+            offset: (page - 1) * pageSize,
+          }),
+          resolveViewerPersonId(request),
+        ]);
+      const upvoteSummaries = await findCoherenceUpvoteSummaries(
+        {
+          coherenceIds: pageRows.map((coherence) => coherence.id),
+          viewerPersonId,
+        },
+        { db },
+      );
+      const data = pageRows.map((coherence) => ({
+        ...coherence,
+        upvotes: upvoteSummaries[coherence.id] ?? emptyCoherenceUpvoteSummary(),
+      }));
+      return NextResponse.json(coherencePage(data, total, page, pageSize));
+    }
+
+    const coherences = await getAllCoherences(filters);
 
     const viewerPersonId = await resolveViewerPersonId(request);
     const upvoteSummaries = await findCoherenceUpvoteSummaries(
@@ -171,25 +221,21 @@ export async function GET(
       { db },
     );
 
-    let enriched: Coherence[] = coherences.map((coherence) => ({
-      ...coherence,
-      upvotes: upvoteSummaries[coherence.id] ?? emptyCoherenceUpvoteSummary(),
-    }));
-
-    if (orderBy === 'mostupvoted') {
-      enriched = [...enriched].sort((a, b) => {
+    const enriched: Coherence[] = coherences
+      .map((coherence) => ({
+        ...coherence,
+        upvotes: upvoteSummaries[coherence.id] ?? emptyCoherenceUpvoteSummary(),
+      }))
+      .sort((a, b) => {
         const diff =
           toBigIntOrZero(b.upvotes?.totalVotingPower) -
           toBigIntOrZero(a.upvotes?.totalVotingPower);
         if (diff !== 0n) return diff > 0n ? 1 : -1;
-        return (
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        );
+        const created =
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        if (created !== 0) return created;
+        return a.id - b.id;
       });
-    }
-
-    const page = parsePositiveInt(url.searchParams.get('page'), 1);
-    const pageSize = parsePositiveInt(url.searchParams.get('pageSize'), 100);
 
     return NextResponse.json(paginateCoherences(enriched, page, pageSize));
   } catch (error) {

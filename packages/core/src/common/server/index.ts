@@ -21,6 +21,15 @@ export * from './get-token-balances-by-address';
 
 export * from './alchemy-client';
 export * from './bridge-client';
+export {
+  clampGiphyQuery,
+  giphyGifId,
+  isGiphyCdnUrl,
+  mapGiphyGif,
+  mapGiphyGifList,
+  pickGiphyDownloadUrl,
+} from '../giphy-gif';
+export { downloadGiphyGif, listGiphyGifs } from './giphy-client';
 export * from './sign-bank-confirmation-jwt';
 export * from './bridge-sandbox';
 export * from './get-app-url';

@@ -56,6 +56,9 @@ export const GOOGLE_IMAGE_SOURCES = [
   'https://*.ggpht.com',
 ] as const;
 
+/** GIPHY CDN stills shown in the chat GIF picker. */
+export const GIPHY_IMAGE_SOURCES = ['https://*.giphy.com'] as const;
+
 /**
  * Source expressions for `img-src` in the main app's policy (middleware). The authorization
  * server pages (`/auth/*`) have their own, smaller list (apps/web/src/lib/auth-pages-csp.ts).
@@ -74,6 +77,7 @@ export function cspImageSrcSources({
     ...UPLOADTHING_MEDIA_SOURCES,
     ...(matrixOrigin ? [matrixOrigin] : []),
     ...GOOGLE_IMAGE_SOURCES,
+    ...GIPHY_IMAGE_SOURCES,
     ...imageHosts.map((host) => `https://${host}`),
   ];
 }

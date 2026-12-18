@@ -14,14 +14,13 @@ import {
 } from '@hypha-platform/epics';
 import '../../_shared/space-accent.css';
 import { Locale } from '@hypha-platform/i18n';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
+import { getSpaceShell } from '@web/lib/space-shell';
 import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
 import {
   DEFAULT_SPACE_AVATAR_IMAGE,
   DEFAULT_SPACE_LEAD_IMAGE,
 } from '@hypha-platform/core/client';
 import { notFound } from 'next/navigation';
-import { db } from '@hypha-platform/storage-postgres';
 import { getTranslations } from 'next-intl/server';
 import { Container } from '@hypha-platform/ui';
 import { LiveSpaceHeroBanner } from './_components/live-space-hero-with-counts';
@@ -76,7 +75,7 @@ export default async function DhoLayout({
   const lang = rawLang as Locale;
   const tCommon = await getTranslations('Common');
 
-  const spaceFromDb = await findSpaceBySlug({ slug: daoSlug }, { db });
+  const spaceFromDb = await getSpaceShell(daoSlug);
   if (!spaceFromDb) {
     return notFound();
   }
@@ -136,6 +135,7 @@ export default async function DhoLayout({
               : null}
             <DhoStickySpaceChrome
               showBanner={showSpaceBanner}
+              initialScreenLayout={spaceFromDb.screenLayout}
               title={spaceFromDb.title}
               logoUrl={accentLogoHref}
               logoAlt={spaceFromDb.title}
@@ -181,6 +181,7 @@ export default async function DhoLayout({
               banner={
                 <LiveSpaceHeroBanner
                   showBanner={showSpaceBanner}
+                  initialScreenLayout={spaceFromDb.screenLayout}
                   web3SpaceId={spaceFromDb.web3SpaceId}
                   spaceSlug={daoSlug}
                   title={spaceFromDb.title}

@@ -1,5 +1,11 @@
-import { TabLoadingSkeleton } from '../_components/tab-loading-skeleton';
+import { TabSegmentLoading } from '../_components/tab-segment-loading';
 
 export default function Loading() {
-  return <TabLoadingSkeleton layout="coherence" showTitle={false} />;
+  return (
+    <TabSegmentLoading
+      layout="coherence"
+      showTitle={false}
+      holdId="coherence-loading"
+    />
+  );
 }

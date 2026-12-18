@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type RefObject,
 } from 'react';
 import {
@@ -53,6 +54,11 @@ import {
   type CallMyceliumTileLike,
 } from './call-mycelium-levels';
 import { useCallMyceliumLoop } from './call-mycelium-loop';
+import {
+  CALL_TILE_STATE_COLORS,
+  callTileStateLift,
+  type CallTileEdgeKind,
+} from './call-tile-state';
 import {
   CALL_MYCELIUM_SIGNAL_POOL,
   callMyceliumThreadRoute,
@@ -103,6 +109,8 @@ export type CallMyceliumLayerProps = {
   height: number;
   /** Tile key of the active speaker; only the drawing reacts, tiles never move. */
   activeId?: string | null;
+  /** In-call state per tile key: that tile's edge takes the state's color and glows without a voice. */
+  states?: Readonly<Record<string, CallTileEdgeKind>> | null;
   /**
    * Where the voice levels come from: the LiveKit room and the stage tiles (key + feed, the feed
    * carries the participant identity). Without them the active speaker counts as "talking".
@@ -318,9 +326,29 @@ function Rim({ tileKey }: { tileKey: string }) {
  * The light of one tile's soft edge (glow, waves, motes). The engine keeps the box on the tile (it glides with it),
  * and writes the level, the waves and the motes.
  */
-function Edge({ tileKey, moving }: { tileKey: string; moving: boolean }) {
+function Edge({
+  tileKey,
+  moving,
+  state,
+}: {
+  tileKey: string;
+  moving: boolean;
+  state: CallTileEdgeKind | null;
+}) {
   return (
-    <div data-mycelium-edge={tileKey} className="hypha-call-mycelium-edge">
+    <div
+      data-mycelium-edge={tileKey}
+      data-call-tile-state={state ?? undefined}
+      className="hypha-call-mycelium-edge"
+      /** Glow, waves and motes read the accent: for this edge it is the state's color. */
+      style={
+        state
+          ? ({
+              '--space-accent': CALL_TILE_STATE_COLORS[state],
+            } as CSSProperties)
+          : undefined
+      }
+    >
       {moving
         ? WAVE_INDEXES.map((i) => (
             <div
@@ -399,6 +427,7 @@ function CallMyceliumLayerImpl({
   width,
   height,
   activeId = null,
+  states = null,
   room = null,
   tiles = null,
   levels = null,
@@ -468,6 +497,13 @@ function CallMyceliumLayerImpl({
     [levels, room, identitySignature],
   );
   const demo = useMemo(() => callMyceliumDemoLevelsRequested(), []);
+  /** The stage hands a new `states` object on every render; the engine reads the latest one. */
+  const statesRef = useRef(states);
+  statesRef.current = states;
+  const lift = useCallback((key: string, tSeconds: number | null) => {
+    const state = statesRef.current?.[key];
+    return state ? callTileStateLift(state, tSeconds) : 0;
+  }, []);
 
   const sparks = useMemo(
     () =>
@@ -509,6 +545,7 @@ function CallMyceliumLayerImpl({
       activeId,
       source,
       demo,
+      lift,
       reducedMotion,
       snap: !animate || resized,
     });
@@ -658,7 +695,12 @@ function CallMyceliumLayerImpl({
             <Rim key={tile.key} tileKey={tile.key} />
           ))}
           {edgeTiles.map((tile) => (
-            <Edge key={tile.key} tileKey={tile.key} moving={!reducedMotion} />
+            <Edge
+              key={tile.key}
+              tileKey={tile.key}
+              moving={!reducedMotion}
+              state={states?.[tile.key] ?? null}
+            />
           ))}
           {intro ? (
             /**

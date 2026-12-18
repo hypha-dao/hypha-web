@@ -783,3 +783,96 @@ export function resolveSpaceNounCopy(
   }
   return table[cleaned.kind];
 }
+
+const OVERVIEW_TITLE: Record<
+  string,
+  Record<Exclude<SpaceNounKind, 'other'>, string>
+> = {
+  en: {
+    space: 'Space overview',
+    community: 'Community overview',
+    organisation: 'Organisation overview',
+    ecosystem: 'Ecosystem overview',
+  },
+  fr: {
+    space: "Aperçu de l'espace",
+    community: 'Aperçu de la communauté',
+    organisation: "Aperçu de l'organisation",
+    ecosystem: "Aperçu de l'écosystème",
+  },
+  nl: {
+    space: 'Space-overzicht',
+    community: 'Community-overzicht',
+    organisation: 'Organisatie-overzicht',
+    ecosystem: 'Ecosysteem-overzicht',
+  },
+  de: {
+    space: 'Space-Übersicht',
+    community: 'Community-Übersicht',
+    organisation: 'Organisation-Übersicht',
+    ecosystem: 'Ökosystem-Übersicht',
+  },
+  es: {
+    space: 'Resumen del espacio',
+    community: 'Resumen de la comunidad',
+    organisation: 'Resumen de la organización',
+    ecosystem: 'Resumen del ecosistema',
+  },
+  pt: {
+    space: 'Visão geral do espaço',
+    community: 'Visão geral da comunidade',
+    organisation: 'Visão geral da organização',
+    ecosystem: 'Visão geral do ecossistema',
+  },
+  no: {
+    space: 'Space-oversikt',
+    community: 'Community-oversikt',
+    organisation: 'Organisasjon-oversikt',
+    ecosystem: 'Økosystem-oversikt',
+  },
+  mk: {
+    space: 'Преглед на просторот',
+    community: 'Преглед на заедницата',
+    organisation: 'Преглед на организацијата',
+    ecosystem: 'Преглед на екосистемот',
+  },
+};
+
+function titleCaseWord(word: string): string {
+  const trimmed = word.trim();
+  if (!trimmed) return trimmed;
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+function otherOverviewTitle(locale: string, word: string): string {
+  const w = word.trim();
+  const titled = titleCaseWord(w);
+  // Custom words have no grammatical gender, so these avoid du/del/do.
+  if (locale === 'fr') return `Aperçu : ${titled}`;
+  if (locale === 'nl') return `${titled}-overzicht`;
+  if (locale === 'de') return `${titled}-Übersicht`;
+  if (locale === 'es') return `Resumen: ${titled}`;
+  if (locale === 'pt') return `Visão geral: ${titled}`;
+  if (locale === 'no') return `${titled}-oversikt`;
+  if (locale === 'mk') return `Преглед на ${w}`;
+  return `${titled} overview`;
+}
+
+/** Page heading for the overview screen. Follows the naming choice. */
+export function resolveSpaceOverviewTitle(
+  noun: SpaceNounInput | null | undefined,
+  locale: string,
+): string {
+  const cleaned = sanitizeSpaceNoun(noun);
+  const titles = OVERVIEW_TITLE[locale] ?? OVERVIEW_TITLE.en!;
+  if (cleaned.kind !== 'other') return titles[cleaned.kind];
+  if (Object.keys(cleaned.custom).length === 0) return titles.space;
+  const table = PRESETS[locale] ?? PRESETS.en!;
+  const word = resolveSpaceNounLabel(cleaned, locale, {
+    space: table.space.singular,
+    community: table.community.singular,
+    organisation: table.organisation.singular,
+    ecosystem: table.ecosystem.singular,
+  });
+  return otherOverviewTitle(locale, word);
+}

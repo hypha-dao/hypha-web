@@ -101,7 +101,9 @@ export type HandleField =
   | 'assignees'
   | 'lead'
   | 'members'
-  | 'owner';
+  | 'owner'
+  | 'accountManager'
+  | 'teamMembers';
 
 const HANDLE_FIELDS: Record<
   HandleField,
@@ -131,6 +133,16 @@ const HANDLE_FIELDS: Record<
     missing: 'owner',
     roster: 'ownerRoster',
     ambiguous: 'ownerAmbiguous',
+  },
+  accountManager: {
+    missing: 'accountManager',
+    roster: 'accountManagerRoster',
+    ambiguous: 'accountManagerAmbiguous',
+  },
+  teamMembers: {
+    missing: 'teamMembers',
+    roster: 'teamMembersRoster',
+    ambiguous: 'teamMembersAmbiguous',
   },
 };
 

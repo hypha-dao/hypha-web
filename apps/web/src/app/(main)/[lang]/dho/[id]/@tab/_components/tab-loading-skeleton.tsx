@@ -1,7 +1,7 @@
 import { Wave } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
-type TabLoadingLayout =
+export type TabLoadingLayout =
   | 'overview'
   | 'members'
   | 'agreements'
@@ -66,22 +66,6 @@ function OverviewSkeleton() {
           <Pulse className="h-16 w-full" delayMs={80} />
           <Pulse className="h-24 w-full" delayMs={140} />
         </div>
-      </div>
-      <div className="flex gap-6 overflow-hidden">
-        {Array.from({ length: 2 }, (_, map) => (
-          <div key={map} className="w-52 shrink-0">
-            <Pulse className="h-3 w-20" delayMs={map * 80} />
-            <div className="mt-3 grid grid-cols-4 gap-1">
-              {Array.from({ length: 16 }, (__, cell) => (
-                <Pulse
-                  key={cell}
-                  className="aspect-square w-full"
-                  delayMs={map * 80 + cell * 20}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
       </div>
     </div>
   );

@@ -576,6 +576,11 @@ type GlobalCallDockOverlayProps = {
   locale?: string;
   /** The recording and transcript menu is offered (default true). */
   captureAvailable?: boolean;
+  /**
+   * The header has the "Space" button, which opens the call's Space (default
+   * true). Off on a white-label host: the visitor is already in the Space.
+   */
+  showSpaceButton?: boolean;
 };
 
 export function GlobalCallDockOverlay({
@@ -583,6 +588,7 @@ export function GlobalCallDockOverlay({
   navigate,
   locale: pageLocale,
   captureAvailable = true,
+  showSpaceButton = true,
 }: GlobalCallDockOverlayProps) {
   const t = useTranslations('GlobalCallDock');
   const tCapture = useTranslations('HumanChatPanel');
@@ -700,15 +706,18 @@ export function GlobalCallDockOverlay({
     leave,
     canSendCallReactions,
     localHandRaised,
+    localMood,
+    localEmojiCapped,
     sendReaction,
+    sendMood,
     toggleRaiseHand,
     raisedHands,
     savedCapture,
     dismissSavedCapture,
-    getFloatingReactions,
+    getTileReactions,
     isHandRaised,
     getRaiseHandOrder,
-    floatingReactionsVersion,
+    reactionsVersion,
   } = useGlobalCallDock();
   /** #2857: the dock also shows the "saved" screen for a moment after the call ended. */
   const showFloatingDock = callDockInUse || savedCapture?.afterCall === true;
@@ -2148,7 +2157,8 @@ export function GlobalCallDockOverlay({
             change={ownStatusChange}
           />
           {/* The space would open behind the maximized call, out of sight. */}
-          {callSpaceHref &&
+          {showSpaceButton &&
+          callSpaceHref &&
           (inDocumentPip || (!isMobile && !modeIsFullscreen)) ? (
             <button
               type="button"
@@ -2312,7 +2322,10 @@ export function GlobalCallDockOverlay({
           },
           canSendCallReactions,
           localHandRaised,
+          localMood,
+          localEmojiCapped,
           onSendReaction: sendReaction,
+          onSendMood: sendMood,
           onToggleRaiseHand: toggleRaiseHand,
           controlsMode: isScreensharing ? 'screenshare_essential' : 'full',
         };
@@ -2485,10 +2498,10 @@ export function GlobalCallDockOverlay({
           layoutSelectionNonce,
           fullViewPaneSplit: paneSplit,
           onFullViewPaneSplitChange: onPaneSplitChange,
-          getFloatingReactions,
+          getTileReactions,
           isHandRaised,
           getRaiseHandOrder,
-          floatingReactionsVersion,
+          reactionsVersion,
         }}
       />
 

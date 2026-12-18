@@ -11,6 +11,7 @@ import { Empty } from '../../../common';
 import { ExpandableToolbarSearch } from '../../../common/expandable-toolbar-search';
 import { SpaceEmptyCard } from '../../../common/space-empty-card';
 import { ActionGate } from '../../../common/action-capabilities';
+import { useBootCovering, useBootHold } from '../../../common/use-boot-hold';
 import { Input } from '@hypha-platform/ui';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useSpaceMember } from '../../../spaces';
@@ -28,6 +29,9 @@ import {
   writeStoredTreasuryFeedLayout,
   type TreasuryFeedLayout,
 } from '../../utils/treasury-feed-layout';
+
+/** First open must not uncover the splash onto the wallet skeleton. */
+const TREASURY_ASSETS_HOLD_MS = 20_000;
 
 type AssetSectionProps = {
   basePath: string;
@@ -63,6 +67,10 @@ export const AssetsSection: FC<AssetSectionProps> = ({
     visibleCount,
   } = useAssetsSection();
 
+  const bootCovering = useBootCovering();
+  const openingWallet = bootCovering && isLoading;
+  useBootHold('treasury-assets', openingWallet, TREASURY_ASSETS_HOLD_MS);
+
   const { isAuthenticated, canLogin } = useAuthentication();
   const [layout, setLayout] = useState<TreasuryFeedLayout>(
     readStoredTreasuryFeedLayout,
@@ -83,6 +91,9 @@ export const AssetsSection: FC<AssetSectionProps> = ({
     : !isMember && !isDelegate
     ? tCommon('joinSpaceToUse')
     : '';
+
+  // Splash is the only loader on first open. Soft tab switches still use the list mask.
+  if (openingWallet) return null;
 
   const renderFilterAndButtons = () => (
     <div className="flex w-full min-w-0 flex-col gap-3">

@@ -1,7 +1,6 @@
 import { SpaceTabAccessWrapper } from '@hypha-platform/epics';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
 import { Locale } from '@hypha-platform/i18n';
-import { db } from '@hypha-platform/storage-postgres';
+import { getSpaceShell } from '@web/lib/space-shell';
 import { notFound, redirect } from 'next/navigation';
 import { getDhoPathOverview } from '../overview/constants';
 import { PipelineBoardClient } from './pipeline-board-client';
@@ -14,7 +13,7 @@ export default async function PipelinePage(props: PageProps) {
   const params = await props.params;
   const { lang, id } = params;
 
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await getSpaceShell(id);
   if (!spaceFromDb) {
     return notFound();
   }

@@ -7,6 +7,7 @@ import {
   ActionGate,
   resolveActionStatus,
   useAiAskEnabled,
+  useCallRecordingEnabled,
   useMemberCallsEnabled,
   useQuestEditEnabled,
   type ActionCapabilitiesValue,
@@ -272,5 +273,41 @@ describe('member card calls', () => {
 
   it('on in a white-label tree that turns calls on', () => {
     expect(calls(value({ calls: true }))).toContain('calls:true');
+  });
+});
+
+describe('recording in calls', () => {
+  const recording = (provider?: ActionCapabilitiesValue) => {
+    function Probe() {
+      return <p>recording:{String(useCallRecordingEnabled())}</p>;
+    }
+    return renderToStaticMarkup(
+      provider ? (
+        <ActionCapabilitiesProvider value={provider}>
+          <Probe />
+        </ActionCapabilitiesProvider>
+      ) : (
+        <Probe />
+      ),
+    ).replace(/<!-- -->/g, '');
+  };
+
+  it('on in the main app (no provider)', () => {
+    expect(recording()).toContain('recording:true');
+  });
+
+  it('in a white-label tree, on only with both calls and recording on', () => {
+    expect(recording(value({ calls: true, callRecording: true }))).toContain(
+      'recording:true',
+    );
+    for (const off of [
+      value(),
+      value({ calls: true }),
+      value({ calls: true, callRecording: false }),
+      value({ callRecording: true }),
+      value({ calls: false, callRecording: true }),
+    ]) {
+      expect(recording(off)).toContain('recording:false');
+    }
   });
 });

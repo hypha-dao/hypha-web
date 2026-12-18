@@ -186,7 +186,10 @@ describe('migration 0115 matches the Drizzle schema', () => {
       ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
     ).toEqual(
       CHANNEL_GRANT_CEILING_SCOPES.filter(
-        (scope) => scope !== 'spaces:create' && scope !== 'compass:write',
+        (scope) =>
+          scope !== 'spaces:create' &&
+          scope !== 'compass:write' &&
+          scope !== 'pipeline:write',
       ),
     );
   });
@@ -201,13 +204,15 @@ describe('migration 0115 matches the Drizzle schema', () => {
 });
 
 describe('migration 0125 matches the Drizzle schema', () => {
-  it('0125 lists the ceiling scopes of its time, before compass:write', () => {
+  it('0125 lists the ceiling scopes of its time, before compass:write and pipeline:write', () => {
     const ceiling = ceilingSql.match(/"scope_ceiling" <@ ARRAY\[([^\]]+)\]/);
     expect(ceiling).not.toBeNull();
     expect(
       ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
     ).toEqual(
-      CHANNEL_GRANT_CEILING_SCOPES.filter((scope) => scope !== 'compass:write'),
+      CHANNEL_GRANT_CEILING_SCOPES.filter(
+        (scope) => scope !== 'compass:write' && scope !== 'pipeline:write',
+      ),
     );
   });
 
@@ -222,8 +227,39 @@ describe('migration 0125 matches the Drizzle schema', () => {
 });
 
 describe('migration 0129 matches the Drizzle schema', () => {
-  it('lists the same grant ceiling scopes', () => {
+  it('0129 lists the ceiling scopes of its time, before pipeline:write', () => {
     const ceiling = compassCeilingSql.match(
+      /"scope_ceiling" <@ ARRAY\[([^\]]+)\]/,
+    );
+    expect(ceiling).not.toBeNull();
+    expect(
+      ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
+    ).toEqual(
+      CHANNEL_GRANT_CEILING_SCOPES.filter(
+        (scope) => scope !== 'pipeline:write',
+      ),
+    );
+  });
+
+  it('is in the migration journal', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string }[] };
+    expect(
+      journal.entries.find((item) => item.tag === TAG_COMPASS_CEILING)?.idx,
+    ).toBe(129);
+  });
+});
+
+describe('migration 0131 matches the Drizzle schema', () => {
+  const TAG_PIPELINE_CEILING = '0131_pipeline_write_scope_ceiling';
+  const pipelineCeilingSql = readFileSync(
+    path.join(MIGRATIONS, `${TAG_PIPELINE_CEILING}.sql`),
+    'utf8',
+  );
+
+  it('lists the same grant ceiling scopes', () => {
+    const ceiling = pipelineCeilingSql.match(
       /"scope_ceiling" <@ ARRAY\[([^\]]+)\]/,
     );
     expect(ceiling).not.toBeNull();
@@ -237,8 +273,8 @@ describe('migration 0129 matches the Drizzle schema', () => {
       readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
     ) as { entries: { idx: number; tag: string }[] };
     expect(
-      journal.entries.find((item) => item.tag === TAG_COMPASS_CEILING)?.idx,
-    ).toBe(129);
+      journal.entries.find((item) => item.tag === TAG_PIPELINE_CEILING)?.idx,
+    ).toBe(131);
   });
 });
 
