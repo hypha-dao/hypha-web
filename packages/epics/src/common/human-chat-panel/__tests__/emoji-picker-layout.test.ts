@@ -21,7 +21,7 @@ describe('emoji picker layout', () => {
     expect(picker).toContain('HumanChatPanelEmojiGifPanel');
     const panel = read('human-chat-panel-emoji-gif-panel.tsx');
     expect(panel).toContain('EMOJI_GIF_PANEL_HEIGHT_CLASS');
-    expect(panel).toContain('h-[min(16rem');
+    expect(panel).toContain('h-[min(22.5rem');
     const overflow = read('human-chat-panel-message-overflow.tsx');
     expect(overflow).toContain('HumanChatPanelEmojiGifPanel');
     expect(overflow).toContain('requestAttachChatGif');

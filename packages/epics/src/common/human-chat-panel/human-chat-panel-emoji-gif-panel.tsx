@@ -7,9 +7,9 @@ import { cn } from '@hypha-platform/ui-utils';
 import { HumanChatPanelEmojiMartSurface } from './human-chat-panel-emoji-mart-surface';
 import { HumanChatPanelGifBrowser } from './human-chat-panel-gif-browser';
 
-/** Compact picker height so Emoji | GIF tabs stay on-screen. */
+/** Same height as main's emoji-mart surface; tabs sit inside that box. */
 export const EMOJI_GIF_PANEL_HEIGHT_CLASS =
-  'h-[min(16rem,calc(100dvh-14rem),var(--radix-popover-content-available-height,16rem),var(--radix-dropdown-menu-content-available-height,16rem),var(--radix-context-menu-content-available-height,16rem))]';
+  'h-[min(22.5rem,calc(100dvh-8rem),var(--radix-popover-content-available-height,22.5rem),var(--radix-dropdown-menu-content-available-height,22.5rem),var(--radix-context-menu-content-available-height,22.5rem))]';
 
 type HumanChatPanelEmojiGifPanelProps = {
   ariaLabel: string;
