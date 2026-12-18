@@ -1146,12 +1146,16 @@ describe('every tool: refusals, deadline, errors', () => {
 });
 
 describe('server capabilities', () => {
-  it('advertises a tool list that never changes, with tools registered (#2998)', async () => {
+  it('advertises tool, resource and prompt lists that never change, with them registered (#2998)', async () => {
     const { client, close } = await connect(makeDeps().deps);
-    expect(client.getServerCapabilities()?.tools).toEqual({
-      listChanged: false,
+    expect(client.getServerCapabilities()).toMatchObject({
+      tools: { listChanged: false },
+      resources: { listChanged: false },
+      prompts: { listChanged: false },
     });
     expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+    expect((await client.listResources()).resources.length).toBeGreaterThan(0);
+    expect((await client.listPrompts()).prompts.length).toBeGreaterThan(0);
     await close();
   });
 });

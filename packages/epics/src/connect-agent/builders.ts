@@ -92,7 +92,8 @@ export const agentPrompt = (mcpUrl: string) =>
     `If you can add MCP servers yourself, show me the change and make it only after I agree. If you cannot, tell me the shortest steps for this app.`,
     `In Cursor the sign-in needs the client id "${CURSOR_CLIENT_ID}"; for any other app do not invent a client id.`,
     `I sign in myself in my browser: never ask me for passwords, codes or tokens.`,
-    `When it works, ask me: ${TRY_QUESTION}`,
+    `When it works, follow Hypha's MCP server instructions: briefly offer a Quest draft for this project, periodic quest progress updates, and a daily Signals digest, and wait for me to opt in. Always confirm before writing anything to Hypha.`,
+    `Then ask me: ${TRY_QUESTION}`,
   ].join('\n');
 
 /** The connected-apps page on the authorization server, in the person's language. */

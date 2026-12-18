@@ -136,7 +136,7 @@
     "signIn": "Sign in",
     "getStarted": "Get started",
     "ecosystemLogo": "Ecosystem Logo",
-    "continueAdventure": "Continue your adventure",
+    "continueAdventure": "Create Space",
     "create": "Create",
     "settings": "Settings",
     "mobileSpacesEmpty": "You have no spaces yet.",
@@ -4178,6 +4178,21 @@
     "unknownMember": "Unknown",
     "failedToJoinRoom": "Failed to join conversation room",
     "emojiPickerComposer": "Choose emoji",
+    "gifTab": "GIF",
+    "gifCategories": "GIF categories",
+    "gifCategoryTrending": "Trending",
+    "gifCategoryHappy": "Happy",
+    "gifCategorySad": "Sad",
+    "gifCategoryLove": "Love",
+    "gifCategoryYes": "Yes",
+    "gifCategorySports": "Sports",
+    "gifCategoryTv": "TV",
+    "gifSearchPlaceholder": "Search GIFs via GIPHY",
+    "gifLoading": "Loading GIFs",
+    "gifUnconfigured": "GIFs are not available right now.",
+    "gifError": "Could not load GIFs. Try again.",
+    "gifEmpty": "No GIFs found.",
+    "gifAttachFailed": "Could not add that GIF. Try again.",
     "emojiPickerReactToMessage": "React with emoji",
     "emojiShortcodeListLabel": "Emoji shortcodes",
     "reactionsOverflow": "+{count} more",
@@ -6646,7 +6661,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read spaces",
-          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass.",
+          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass, Pipeline.",
           "help": "What it reads is sent to the provider of the AI app."
         },
         "agreementsVote": {
@@ -6678,6 +6693,12 @@
           "covers": "Add Compass sections, edit drafts, suggest removal, withdraw suggested sections (which permanently deletes them), comment in their discussions.",
           "help": "Writes in your name, in the spaces below. It cannot submit a section for voting: you do that in Hypha with your wallet. Comments cannot be edited or removed. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can add Compass sections, edit drafts, withdraw suggested sections (which permanently deletes them) and comment in their discussions in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+        },
+        "pipelineWrite": {
+          "title": "Write Pipeline",
+          "covers": "Create, edit and delete Pipeline opportunities.",
+          "help": "Writes in your name, in the spaces below. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can create, edit and delete Pipeline opportunities in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
           "title": "Stay connected",
@@ -6794,7 +6815,7 @@
     "copyFailed": "Could not copy. Select the text above and copy it yourself.",
     "skip": "Next",
     "manage": "Manage connected apps",
-    "afterTry": "Once your app answers, it is connected. Approved apps appear under Manage connected apps.",
+    "afterTry": "Once your app answers, it is connected. It can then offer a Quest draft for a project, periodic quest updates, and a Signals digest — always confirming with you first. Approved apps appear under Manage connected apps.",
     "actions": {
       "copyAddress": "Copy address",
       "copyCommand": "Copy command",

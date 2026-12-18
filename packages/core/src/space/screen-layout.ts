@@ -135,6 +135,7 @@ export {
   isSpaceNounKind,
   resolveSpaceNounCopy,
   resolveSpaceNounLabel,
+  resolveSpaceOverviewTitle,
   sanitizeSpaceNoun,
 } from './space-noun';
 

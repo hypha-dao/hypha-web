@@ -53,7 +53,22 @@ export type UploadLeadImageProps = {
     uploadFailed?: string;
   };
   outputMimeType?: 'image/jpeg' | 'image/png';
+  /**
+   * Keep an animated GIF as the original file. Cropping draws one frame.
+   * Off by default so logo uploads can still crop a GIF to PNG.
+   */
+  preserveAnimatedGif?: boolean;
 };
+
+const GENERIC_UPLOAD_MIME = new Set(['', 'application/octet-stream']);
+
+/** A GIF must stay the original file when the caller opts out of cropping. */
+export function isGifUpload(file: { type?: string; name?: string }): boolean {
+  const type = (file.type ?? '').trim().toLowerCase();
+  if (type === 'image/gif') return true;
+  if (type && !GENERIC_UPLOAD_MIME.has(type)) return false;
+  return /\.gif$/i.test(file.name ?? '');
+}
 
 function dataURLtoFile(dataUrl: string, filename: string) {
   if (!dataUrl) throw new Error('dataUrl is undefined');
@@ -81,6 +96,7 @@ export const UploadLeadImage = ({
   cropDialogLabels,
   messages: messagesProp,
   outputMimeType = 'image/jpeg',
+  preserveAnimatedGif = false,
 }: UploadLeadImageProps) => {
   const maxMb = React.useMemo(
     () => Math.max(0.1, Math.round((maxFileSize / (1024 * 1024)) * 10) / 10),
@@ -170,7 +186,7 @@ export const UploadLeadImage = ({
       const file = acceptedFiles[0];
       if (!file) return;
 
-      if (enableImageResizer) {
+      if (enableImageResizer && !(preserveAnimatedGif && isGifUpload(file))) {
         setImageSrc(replaceCrop(file));
       } else {
         setPreview(replacePreview(file));
@@ -185,6 +201,7 @@ export const UploadLeadImage = ({
       onChange,
       defaultImage,
       enableImageResizer,
+      preserveAnimatedGif,
     ],
   );
 
@@ -234,6 +251,7 @@ export const UploadLeadImage = ({
     maxFiles: 1,
     maxSize: maxFileSize,
     accept: accept ?? {
+      'image/gif': [],
       'image/png': [],
       'image/jpg': [],
       'image/jpeg': [],

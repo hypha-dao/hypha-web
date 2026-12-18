@@ -1533,7 +1533,7 @@
     "signIn": "Entrar",
     "getStarted": "Comece",
     "ecosystemLogo": "Logo do ecossistema",
-    "continueAdventure": "Continuar sua aventura",
+    "continueAdventure": "Criar espaço",
     "create": "Criar",
     "settings": "Definições",
     "mobileSpacesEmpty": "Você ainda não tem espaços.",
@@ -3576,6 +3576,21 @@
     "backToSpaceChat": "Voltar ao chat do espaço",
     "failedToJoinRoom": "Falha ao entrar na sala de conversa",
     "emojiPickerComposer": "Escolher emoji",
+    "gifTab": "GIF",
+    "gifCategories": "Categorias de GIF",
+    "gifCategoryTrending": "Em alta",
+    "gifCategoryHappy": "Feliz",
+    "gifCategorySad": "Triste",
+    "gifCategoryLove": "Amor",
+    "gifCategoryYes": "Sim",
+    "gifCategorySports": "Desporto",
+    "gifCategoryTv": "TV",
+    "gifSearchPlaceholder": "Pesquisar GIFs via GIPHY",
+    "gifLoading": "A carregar GIFs",
+    "gifUnconfigured": "Os GIF não estão disponíveis de momento.",
+    "gifError": "Não foi possível carregar os GIF. Tente novamente.",
+    "gifEmpty": "Nenhum GIF encontrado.",
+    "gifAttachFailed": "Não foi possível adicionar esse GIF. Tente novamente.",
     "emojiPickerReactToMessage": "Reagir com emoji",
     "emojiShortcodeListLabel": "Atalhos de emoji",
     "reactionsOverflow": "+{count} mais",
@@ -6626,7 +6641,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Ler espaços",
-          "covers": "Detalhes do espaço, membros, propostas, os seus votos, sinais e conversas, quests, Compass.",
+          "covers": "Detalhes do espaço, membros, propostas, os seus votos, sinais e conversas, quests, Compass, Pipeline.",
           "help": "O que lê é enviado ao fornecedor da app de IA."
         },
         "agreementsVote": {
@@ -6658,6 +6673,12 @@
           "covers": "Adicionar secções de Compass, editar rascunhos, sugerir a sua remoção, retirar secções sugeridas (o que as elimina de forma permanente), comentar nas conversas.",
           "help": "Escreve em seu nome, nos espaços abaixo. Não pode submeter uma secção a votação: isso faz-se no Hypha com a sua wallet. Os comentários não podem ser editados nem removidos. Só fica selecionado se o marcar.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode adicionar secções de Compass, editar rascunhos, retirar secções sugeridas (o que as elimina de forma permanente) e comentar nas conversas em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
+        },
+        "pipelineWrite": {
+          "title": "Escrever Pipeline",
+          "covers": "Criar, editar e eliminar oportunidades de Pipeline.",
+          "help": "Escreve em seu nome, nos espaços abaixo. Só fica selecionado se o marcar.",
+          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode criar, editar e eliminar oportunidades de Pipeline em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "offlineAccess": {
           "title": "Manter a ligação",
@@ -6774,7 +6795,7 @@
     "copyFailed": "Não foi possível copiar. Selecione o texto acima e copie você mesmo.",
     "skip": "Próximo",
     "manage": "Gerenciar apps conectados",
-    "afterTry": "Quando seu app responder, ele está conectado. Os apps aprovados aparecem em Gerenciar apps conectados.",
+    "afterTry": "Quando seu app responder, ele está conectado. Ele pode então oferecer um rascunho de Quest para um projeto, atualizações periódicas da Quest e um resumo de Signals — sempre confirmando com você primeiro. Os apps aprovados aparecem em Gerenciar apps conectados.",
     "actions": {
       "copyAddress": "Copiar endereço",
       "copyCommand": "Copiar comando",

@@ -66,6 +66,10 @@ import {
   visibleMatrixMemberName,
 } from './matrix-room-member-display';
 
+import {
+  HYPHA_CHAT_ATTACH_GIF_EVENT,
+  type HyphaChatAttachGifDetail,
+} from './chat-gif-attach';
 import { HumanChatPanelEmojiPicker } from './human-chat-panel-emoji-picker';
 import {
   filterEmojiShortcodes,
@@ -1241,6 +1245,19 @@ export function HumanChatPanelChatBar({
     },
     [composerLocked, draftAttachments, onDraftAttachmentsChange],
   );
+
+  useEffect(() => {
+    const onAttachGif = (event: Event) => {
+      const detail = (event as CustomEvent<HyphaChatAttachGifDetail>).detail;
+      if (!detail?.file) return;
+      setAttachError(null);
+      pushDrafts([detail.file], 'image');
+    };
+    window.addEventListener(HYPHA_CHAT_ATTACH_GIF_EVENT, onAttachGif);
+    return () => {
+      window.removeEventListener(HYPHA_CHAT_ATTACH_GIF_EVENT, onAttachGif);
+    };
+  }, [pushDrafts]);
 
   const removeDraft = useCallback(
     (id: string) => {
@@ -2460,6 +2477,14 @@ export function HumanChatPanelChatBar({
               open={emojiPickerOpen}
               onOpenChange={setEmojiPickerOpen}
               onEmojiSelect={insertEmoji}
+              onGifFile={
+                canAttachDrafts
+                  ? (file) => {
+                      setAttachError(null);
+                      pushDrafts([file], 'image');
+                    }
+                  : undefined
+              }
               ariaLabel={t('emojiPickerComposer')}
               align="start"
             >

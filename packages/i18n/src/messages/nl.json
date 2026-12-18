@@ -748,7 +748,7 @@
     "signIn": "Log in",
     "getStarted": "Ga aan de slag",
     "ecosystemLogo": "Ecosysteem-logo",
-    "continueAdventure": "Vervolg je avontuur",
+    "continueAdventure": "Space maken",
     "create": "Maken",
     "settings": "Instellingen",
     "mobileSpacesEmpty": "Je hebt nog geen spaces.",
@@ -4150,6 +4150,21 @@
     "unknownMember": "Onbekend",
     "failedToJoinRoom": "Kan niet deelnemen aan de gespreksruimte",
     "emojiPickerComposer": "Kies emoji",
+    "gifTab": "GIF",
+    "gifCategories": "GIF-categorieën",
+    "gifCategoryTrending": "Trending",
+    "gifCategoryHappy": "Blij",
+    "gifCategorySad": "Verdrietig",
+    "gifCategoryLove": "Liefde",
+    "gifCategoryYes": "Ja",
+    "gifCategorySports": "Sport",
+    "gifCategoryTv": "TV",
+    "gifSearchPlaceholder": "GIF's zoeken via GIPHY",
+    "gifLoading": "GIF's laden",
+    "gifUnconfigured": "GIF's zijn nu niet beschikbaar.",
+    "gifError": "GIF's konden niet worden geladen. Probeer het opnieuw.",
+    "gifEmpty": "Geen GIF's gevonden.",
+    "gifAttachFailed": "Die GIF kon niet worden toegevoegd. Probeer het opnieuw.",
     "emojiPickerReactToMessage": "Reageer met emoji",
     "emojiShortcodeListLabel": "Emoji-shortcodes",
     "reactionsOverflow": "+{count} meer",
@@ -6630,7 +6645,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lezen",
-          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass.",
+          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass, Pipeline.",
           "help": "Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app."
         },
         "agreementsVote": {
@@ -6662,6 +6677,12 @@
           "covers": "Compass-secties toevoegen, concepten bewerken, verwijdering voorstellen, voorgestelde secties intrekken (wat ze permanent verwijdert), reageren in hun discussies.",
           "help": "Schrijft namens jou, in de spaces hieronder. Hij kan geen sectie ter stemming indienen: dat doe je in Hypha met je wallet. Reacties kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou Compass-secties toevoegen, concepten bewerken, voorgestelde secties intrekken (wat ze permanent verwijdert) en reageren in hun discussies in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
+        },
+        "pipelineWrite": {
+          "title": "Pipeline schrijven",
+          "covers": "Pipeline-kansen aanmaken, bewerken en verwijderen.",
+          "help": "Schrijft namens jou, in de spaces hieronder. Niet geselecteerd tenzij je het aanvinkt.",
+          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou Pipeline-kansen aanmaken, bewerken en verwijderen in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "offlineAccess": {
           "title": "Verbonden blijven",
@@ -6778,7 +6799,7 @@
     "copyFailed": "Kopiëren lukte niet. Selecteer de tekst hierboven en kopieer hem zelf.",
     "skip": "Volgende",
     "manage": "Verbonden apps beheren",
-    "afterTry": "Zodra je app antwoordt, is hij verbonden. Goedgekeurde apps staan onder Verbonden apps beheren.",
+    "afterTry": "Zodra je app antwoordt, is hij verbonden. Hij kan dan een Quest-concept voor een project, periodieke quest-updates en een Signals-overzicht aanbieden — altijd eerst met jou overleggen. Goedgekeurde apps staan onder Verbonden apps beheren.",
     "actions": {
       "copyAddress": "Adres kopiëren",
       "copyCommand": "Opdracht kopiëren",

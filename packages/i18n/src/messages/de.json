@@ -748,7 +748,7 @@
     "signIn": "Anmelden",
     "getStarted": "Loslegen",
     "ecosystemLogo": "Ökosystem-Logo",
-    "continueAdventure": "Abenteuer fortsetzen",
+    "continueAdventure": "Space erstellen",
     "create": "Erstellen",
     "settings": "Einstellungen",
     "mobileSpacesEmpty": "Du hast noch keine Spaces.",
@@ -4149,6 +4149,21 @@
     "backToSpaceChat": "Zurück zum Space-Chat",
     "failedToJoinRoom": "Gesprächsraum konnte nicht beigetreten werden",
     "emojiPickerComposer": "Emoji wählen",
+    "gifTab": "GIF",
+    "gifCategories": "GIF-Kategorien",
+    "gifCategoryTrending": "Im Trend",
+    "gifCategoryHappy": "Fröhlich",
+    "gifCategorySad": "Traurig",
+    "gifCategoryLove": "Liebe",
+    "gifCategoryYes": "Ja",
+    "gifCategorySports": "Sport",
+    "gifCategoryTv": "TV",
+    "gifSearchPlaceholder": "GIFs über GIPHY suchen",
+    "gifLoading": "GIFs werden geladen",
+    "gifUnconfigured": "GIFs sind gerade nicht verfügbar.",
+    "gifError": "GIFs konnten nicht geladen werden. Versuch es noch einmal.",
+    "gifEmpty": "Keine GIFs gefunden.",
+    "gifAttachFailed": "Dieses GIF konnte nicht hinzugefügt werden. Versuch es noch einmal.",
     "emojiPickerReactToMessage": "Mit Emoji reagieren",
     "emojiShortcodeListLabel": "Emoji-Kurzcodes",
     "reactionsOverflow": "+{count} weitere",
@@ -6627,7 +6642,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lesen",
-          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass.",
+          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass, Pipeline.",
           "help": "Was sie liest, wird an den Anbieter der KI-App gesendet."
         },
         "agreementsVote": {
@@ -6659,6 +6674,12 @@
           "covers": "Compass-Abschnitte hinzufügen, Entwürfe bearbeiten, Entfernen vorschlagen, vorgeschlagene Abschnitte zurückziehen (was sie dauerhaft löscht), in ihren Diskussionen kommentieren.",
           "help": "Schreibt in deinem Namen, in den Spaces unten. Sie kann keinen Abschnitt zur Abstimmung einreichen: das machst du in Hypha mit deiner Wallet. Kommentare können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Compass-Abschnitte hinzufügen, Entwürfe bearbeiten, vorgeschlagene Abschnitte zurückziehen (was sie dauerhaft löscht) und in ihren Diskussionen kommentieren. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+        },
+        "pipelineWrite": {
+          "title": "Pipeline schreiben",
+          "covers": "Pipeline-Chancen erstellen, bearbeiten und löschen.",
+          "help": "Schreibt in deinem Namen, in den Spaces unten. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Pipeline-Chancen erstellen, bearbeiten und löschen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "offlineAccess": {
           "title": "Verbunden bleiben",
@@ -6775,7 +6796,7 @@
     "copyFailed": "Kopieren nicht möglich. Markiere den Text oben und kopiere ihn selbst.",
     "skip": "Weiter",
     "manage": "Verbundene Apps verwalten",
-    "afterTry": "Sobald deine App antwortet, ist sie verbunden. Freigegebene Apps erscheinen unter Verbundene Apps verwalten.",
+    "afterTry": "Sobald deine App antwortet, ist sie verbunden. Sie kann dann einen Quest-Entwurf für ein Projekt, regelmäßige Quest-Updates und eine Signals-Übersicht anbieten — und fragt dich immer zuerst. Freigegebene Apps erscheinen unter Verbundene Apps verwalten.",
     "actions": {
       "copyAddress": "Adresse kopieren",
       "copyCommand": "Befehl kopieren",

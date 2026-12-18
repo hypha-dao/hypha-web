@@ -747,7 +747,7 @@
     "signIn": "Logg inn",
     "getStarted": "Kom i gang",
     "ecosystemLogo": "Økosystemlogo",
-    "continueAdventure": "Fortsett eventyret ditt",
+    "continueAdventure": "Opprett rom",
     "create": "Opprett",
     "settings": "Innstillinger",
     "mobileSpacesEmpty": "Du har ingen spaces ennå.",
@@ -4149,6 +4149,21 @@
     "unknownMember": "Ukjent",
     "failedToJoinRoom": "Kunne ikke bli med i samtalerommet",
     "emojiPickerComposer": "Velg emoji",
+    "gifTab": "GIF",
+    "gifCategories": "GIF-kategorier",
+    "gifCategoryTrending": "Populært",
+    "gifCategoryHappy": "Glad",
+    "gifCategorySad": "Trist",
+    "gifCategoryLove": "Kjærlighet",
+    "gifCategoryYes": "Ja",
+    "gifCategorySports": "Sport",
+    "gifCategoryTv": "TV",
+    "gifSearchPlaceholder": "Søk i GIF-er via GIPHY",
+    "gifLoading": "Laster GIF-er",
+    "gifUnconfigured": "GIF-er er ikke tilgjengelige nå.",
+    "gifError": "Kunne ikke laste GIF-er. Prøv igjen.",
+    "gifEmpty": "Fant ingen GIF-er.",
+    "gifAttachFailed": "Kunne ikke legge til den GIF-en. Prøv igjen.",
     "emojiPickerReactToMessage": "Reager med emoji",
     "emojiShortcodeListLabel": "Emoji-kortkoder",
     "reactionsOverflow": "+{count} til",
@@ -6629,7 +6644,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Lese områder",
-          "covers": "Detaljer om området, medlemmer, forslag, stemmene dine, signaler og diskusjoner, quester, Compass.",
+          "covers": "Detaljer om området, medlemmer, forslag, stemmene dine, signaler og diskusjoner, quester, Compass, Pipeline.",
           "help": "Det den leser, sendes til leverandøren av KI-appen."
         },
         "agreementsVote": {
@@ -6661,6 +6676,12 @@
           "covers": "Legge til Compass-avsnitt, redigere utkast, foreslå fjerning, trekke tilbake foreslåtte avsnitt (som sletter dem permanent), kommentere i diskusjonene.",
           "help": "Skriver i ditt navn, i områdene nedenfor. Den kan ikke sende et avsnitt til avstemning: det gjør du i Hypha med wallet-en din. Kommentarer kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den legge til Compass-avsnitt, redigere utkast, trekke tilbake foreslåtte avsnitt (som sletter dem permanent) og kommentere i diskusjonene i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
+        },
+        "pipelineWrite": {
+          "title": "Skrive Pipeline",
+          "covers": "Opprette, redigere og slette Pipeline-muligheter.",
+          "help": "Skriver i ditt navn, i områdene nedenfor. Ikke valgt med mindre du krysser av.",
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den opprette, redigere og slette Pipeline-muligheter i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
         "offlineAccess": {
           "title": "Forbli tilkoblet",
@@ -6777,7 +6798,7 @@
     "copyFailed": "Kunne ikke kopiere. Marker teksten over og kopier den selv.",
     "skip": "Neste",
     "manage": "Administrer tilkoblede apper",
-    "afterTry": "Når appen svarer, er den koblet til. Godkjente apper vises under Administrer tilkoblede apper.",
+    "afterTry": "Når appen svarer, er den koblet til. Den kan da tilby et Quest-utkast for et prosjekt, jevnlige quest-oppdateringer og et Signals-sammendrag — og spør deg alltid først. Godkjente apper vises under Administrer tilkoblede apper.",
     "actions": {
       "copyAddress": "Kopier adressen",
       "copyCommand": "Kopier kommandoen",

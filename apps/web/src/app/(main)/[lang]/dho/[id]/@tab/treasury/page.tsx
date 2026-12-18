@@ -1,8 +1,7 @@
 import { Locale } from '@hypha-platform/i18n';
 import { SpaceTabAccessWrapper } from '@hypha-platform/epics';
 import { getDhoPathTreasury } from './constants';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
+import { getSpaceShell } from '@web/lib/space-shell';
 import { TreasuryTabs } from '../../_components/treasury-tabs';
 
 type PageProps = {
@@ -15,7 +14,7 @@ export default async function TreasuryPage(props: PageProps) {
   const { lang, id } = params;
 
   const basePath = getDhoPathTreasury(lang, id);
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await getSpaceShell(id);
 
   return (
     <SpaceTabAccessWrapper

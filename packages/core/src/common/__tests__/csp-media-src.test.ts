@@ -98,7 +98,7 @@ describe('cspImageSrcSources', () => {
         matrixOrigin: matrixHomeserverOrigin('matrix.hypha.earth'),
       }).join(' '),
     ).toBe(
-      "'self' data: blob: https://*.ufs.sh https://utfs.io https://*.utfs.io https://matrix.hypha.earth https://*.googleusercontent.com https://*.ggpht.com https://images.example.org https://cdn.example.net",
+      "'self' data: blob: https://*.ufs.sh https://utfs.io https://*.utfs.io https://matrix.hypha.earth https://*.googleusercontent.com https://*.ggpht.com https://*.giphy.com https://images.example.org https://cdn.example.net",
     );
   });
 });

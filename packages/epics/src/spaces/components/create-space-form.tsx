@@ -686,6 +686,7 @@ export const SpaceForm = ({
                       </>
                     }
                     enableImageResizer={true}
+                    preserveAnimatedGif
                   />
                 </FormControl>
                 <FormMessage />

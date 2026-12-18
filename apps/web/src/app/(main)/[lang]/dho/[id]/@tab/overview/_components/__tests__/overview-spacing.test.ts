@@ -130,6 +130,7 @@ describe('overview section stack gaps', () => {
     expect(home).toContain("tCommon('overview')");
     expect(home).not.toContain("t('pageTitle')");
     expect(home).not.toContain('OverviewOps');
+    expect(home).not.toContain('resolveSpaceOverviewTitle');
   });
 
   it('shows the people heading only when the widget is not first', () => {

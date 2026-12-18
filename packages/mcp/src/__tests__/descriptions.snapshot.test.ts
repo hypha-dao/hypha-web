@@ -14,9 +14,11 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
     const { deps } = makeDeps({ writesEnabled: true });
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
+    const { resources } = await client.listResources();
+    const { prompts } = await client.listPrompts();
     const instructions = client.getInstructions();
     await close();
-    expect({ instructions, tools }).toMatchSnapshot();
+    expect({ instructions, tools, resources, prompts }).toMatchSnapshot();
   });
 
   it('order is deterministic', async () => {
@@ -41,6 +43,9 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_list_compass_sections',
       'hypha_get_compass_section',
       'hypha_get_compass_section_discussion',
+      'hypha_get_pipeline_config',
+      'hypha_list_deals',
+      'hypha_get_deal',
     ]);
   });
 
@@ -67,8 +72,11 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_update_compass_section',
       'hypha_delete_compass_section',
       'hypha_comment_compass_section',
+      'hypha_create_deal',
+      'hypha_update_deal',
+      'hypha_delete_deal',
     ]);
-    expect(names).toHaveLength(30);
+    expect(names).toHaveLength(36);
   });
 
   it('with writes off, every tool is read-only and closed-world', async () => {
@@ -134,6 +142,12 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_update_compass_section',
       'hypha_delete_compass_section',
       'hypha_comment_compass_section',
+      'hypha_get_pipeline_config',
+      'hypha_list_deals',
+      'hypha_get_deal',
+      'hypha_create_deal',
+      'hypha_update_deal',
+      'hypha_delete_deal',
     ]) {
       expect(tools.find((t) => t.name === name)?.description, name).toMatch(
         /never guess a slug/i,
