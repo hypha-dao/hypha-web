@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { routing } from '@hypha-platform/i18n';
 import {
   SpaceAccentPortalBridge,
+  SpaceThemeDocumentStyle,
   SpaceThemeFrame,
   SpaceThemePreviewProvider,
   SpaceCallJoinHeroBanner,
@@ -153,6 +154,11 @@ export default async function WhiteLabelSpaceLayout({
     />
   );
 
+  const initialPaint = resolveSpaceThemePaint(
+    space.theme ?? null,
+    space.energyEnabled === true,
+  );
+
   const page = (
     <div className="mt-[2px] min-w-0 md:mt-[6px]">
       <Container className="relative z-[1]">
@@ -169,13 +175,8 @@ export default async function WhiteLabelSpaceLayout({
   return (
     <SpaceAccentPortalBridge>
       <SpaceThemePreviewProvider>
-        <SpaceThemeFrame
-          spaceSlug={slug}
-          initialPaint={resolveSpaceThemePaint(
-            space.theme ?? null,
-            space.energyEnabled === true,
-          )}
-        >
+        <SpaceThemeDocumentStyle paint={initialPaint} />
+        <SpaceThemeFrame spaceSlug={slug} initialPaint={initialPaint}>
           <WhiteLabelShell
             spaceSlug={slug}
             title={space.title}

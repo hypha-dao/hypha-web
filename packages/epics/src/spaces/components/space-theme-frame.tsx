@@ -72,3 +72,26 @@ export function SpaceThemeFrame({
     </div>
   );
 }
+
+const THEME_DOCUMENT_VALUE = /^(#[0-9a-fA-F]{6}|0px|8px)$/;
+
+/**
+ * Puts the saved colours on the document so the space menu and the phone bar
+ * can use them on the first paint. The frame itself only covers the column.
+ */
+export function SpaceThemeDocumentStyle({
+  paint,
+}: {
+  paint: SpaceThemePaint | null;
+}) {
+  if (!paint) return null;
+  const declarations = Object.entries(spaceThemeScopeStyle(paint))
+    .flatMap(([key, value]) => {
+      if (!key.startsWith('--') || typeof value !== 'string') return [];
+      if (!THEME_DOCUMENT_VALUE.test(value)) return [];
+      return [`${key}:${value}`];
+    })
+    .join(';');
+  if (!declarations) return null;
+  return <style>{`:root{${declarations}}`}</style>;
+}
