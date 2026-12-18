@@ -5514,7 +5514,7 @@
       "earnedFromSource": "{prefix}{amount} EURC verdiend uit deze bron in de afgelopen 7 dagen",
       "placeholderEstimate": "Placeholderschatting: live productietelemetrie is nog niet verbonden.",
       "liveEstimate": "Geschat op basis van live productietelemetrie × huidige prijs × eigendomsaandeel.",
-      "earningsHint": "De inkomsten worden over de afgelopen twaalf maanden geschat op basis van productiegegevens van {dataType}. Klik op een eigenaar voor dagelijkse, wekelijkse of maandelijkse details.",
+      "earningsHint": "De inkomsten worden geschat op basis van productiegegevens van {dataType}. Klik op een eigenaar voor dagelijkse, wekelijkse of maandelijkse details.",
       "placeholder": "tijdelijke aanduiding",
       "live": "live",
       "eurcSuffix": "EURC"

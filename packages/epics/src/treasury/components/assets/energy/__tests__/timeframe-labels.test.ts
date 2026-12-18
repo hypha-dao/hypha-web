@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildProductionSeries, timeframeLabels } from '../dummy-data';
-import { formatEnergyAxisLabels } from '../format';
+import { energyAxisUnitForPeriod, formatEnergyAxisLabels } from '../format';
 
 describe('timeframeLabels', () => {
   afterEach(() => {
@@ -68,5 +68,23 @@ describe('formatEnergyAxisLabels', () => {
 
     expect(label).toBe(utcLabel);
     expect(aucklandLabel).not.toBe(utcLabel);
+  });
+
+  it('formats calendar YTD month keys as short UTC month names', () => {
+    vi.stubGlobal('navigator', {
+      language: 'en-GB',
+      languages: ['en-GB'],
+    });
+
+    expect(energyAxisUnitForPeriod('12m')).toBe('month');
+    expect(energyAxisUnitForPeriod('2m')).toBe('month');
+    const fmt = new Intl.DateTimeFormat('en-GB', {
+      month: 'short',
+      timeZone: 'UTC',
+    });
+    expect(formatEnergyAxisLabels(['2026-01', '2026-12'], 'month')).toEqual([
+      fmt.format(new Date('2026-01-01T12:00:00.000Z')),
+      fmt.format(new Date('2026-12-01T12:00:00.000Z')),
+    ]);
   });
 });

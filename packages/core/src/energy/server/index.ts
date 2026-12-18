@@ -4,6 +4,15 @@ export * from './telemetry-types';
 export * from './telemetry-assemble';
 export * from './telemetry-cache-policy';
 export * from './telemetry-queries';
+export * from './hypha-energy-api';
+export {
+  HYPHA_ENERGY_METRICS_COMMUNITY_ID,
+  HYPHA_ENERGY_METRICS_PERIODS,
+  mapHyphaEnergyMetricsToTelemetry,
+  telemetryPeriodToHyphaMetricsPeriod,
+  usesHyphaEnergyMetricsApi,
+} from '../hypha-energy-metrics';
+export type { HyphaEnergyMetricsPeriod } from '../hypha-energy-metrics';
 export * from './resolve-energy-participants';
 export * from './read-ownership-token-name';
 export * from './read-member-addresses';
