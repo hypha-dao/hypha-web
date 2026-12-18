@@ -59,7 +59,7 @@ jobs:
           PREVIEW_ALIAS_DOMAIN="pr-${PR_NUMBER}.preview-app.hypha.earth"
 
           if ! out="$(npx --yes vercel@52 alias rm "${PREVIEW_ALIAS_DOMAIN}" --yes --token="${VERCEL_TOKEN}" 2>&1)"; then
-            if echo "${out}" | rg -i "not\\s*found|does not exist|404" >/dev/null; then
+            if echo "${out}" | grep -Eiq 'not[[:space:]]*found|does not exist|404'; then
               echo "Alias ${PREVIEW_ALIAS_DOMAIN} not found; nothing to remove."
             else
               echo "::error::Failed to remove alias ${PREVIEW_ALIAS_DOMAIN}"
