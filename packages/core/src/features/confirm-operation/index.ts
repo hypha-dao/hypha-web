@@ -144,6 +144,18 @@ export async function confirmOperation(
     }
   }
   if (check.kind === 'pending' || check.kind === 'unavailable') return op;
+  // Freed again once the operation has failed: a repeated report may have held the slug between
+  // the first release and the failure, while it still read the operation as submitted.
+  const releaseAfterFailure = async (which: { web3SpaceId?: number }) => {
+    try {
+      await releaseSlug(input.slug, holder, which);
+    } catch (error) {
+      console.error('[app-operations] confirm: slug not freed after failure', {
+        operationId: op.id,
+        name: (error as Error)?.name,
+      });
+    }
+  };
   if (check.kind === 'refused') {
     console.warn('[app-operations] confirm: refused on chain', {
       operationId: op.id,
@@ -166,6 +178,7 @@ export async function confirmOperation(
       });
       return op;
     }
+    await releaseAfterFailure({});
     return reread();
   }
 
@@ -184,6 +197,7 @@ export async function confirmOperation(
       web3SpaceId: check.web3SpaceId,
       now,
     });
+    await releaseAfterFailure({ web3SpaceId: check.web3SpaceId });
   };
   try {
     // The platform's index first, then the channel's database: if the second write fails, the index

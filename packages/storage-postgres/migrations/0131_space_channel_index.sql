@@ -13,11 +13,17 @@
 -- psql --single-transaction --set ON_ERROR_STOP=1 --file <this file>.
 --
 -- Rollback: DROP TRIGGER "spaces_channel_index" ON "spaces"; that alone restores the behavior of
--- before. To turn it on again, run this whole file again (every statement can be repeated). A
--- Hypha Space given a slug that an app holds, while the trigger was off, stops it; find those with
---   SELECT p.id, p.slug FROM spaces p JOIN space_slugs s ON s.slug = p.slug
---   WHERE s.channel_id <> '8bab779e-6b85-41e9-b62b-b39bfcebebc5' OR s.state = 'reserved';
--- and settle each one first.
+-- before. To turn it on again, run this whole file again (every statement can be repeated). First
+-- settle the slugs that Spaces changed while the trigger was off, listed by
+--   SELECT s.slug, s.channel_id, s.state, s.web3_space_id, p.id AS space_id
+--   FROM space_slugs s LEFT JOIN spaces p ON p.slug = s.slug
+--   WHERE (p.id IS NOT NULL AND (s.channel_id <> '8bab779e-6b85-41e9-b62b-b39bfcebebc5' OR s.state = 'reserved'
+--       OR (s.operation_id IS NOT NULL AND s.web3_space_id IS DISTINCT FROM p.web3_space_id)))
+--     OR (p.id IS NULL AND s.channel_id = '8bab779e-6b85-41e9-b62b-b39bfcebebc5' AND s.state = 'owned'
+--       AND s.operation_id IS NOT NULL);
+-- A row with a space_id: a Hypha Space took a slug an app holds; it stops the migration, or leaves
+-- the slug with the app's Space. A row without: an app's Space on Hypha gave the slug up (renamed
+-- or deleted), and the slug stays taken. Skip a row whose operation is still submitted.
 SET LOCAL lock_timeout = '10s';
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "space_slugs" (

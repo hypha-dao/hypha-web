@@ -356,16 +356,13 @@ export async function approveOperation(
     return { ok: false, code: 'unavailable' };
   }
   if (!reserved) return { ok: false, code: 'slug_taken' };
-  // Reserving takes time too: the claim counts from now, so an operation that expired meanwhile is
-  // refused.
-  const signingFrom = deps.now?.() ?? new Date();
+  // Reserving takes time too: the expiry is checked with the time from now, so an operation that
+  // expired meanwhile is refused. The signing window still ends when the reservation's retry
+  // starts, so the same person cannot try again while this one may still be signed.
   const claimed = await claimOperationForSigning(
     request,
     { id: opened.op.id, personId: opened.personId },
-    {
-      now: signingFrom,
-      signingUntil: new Date(signingFrom.getTime() + SIGNING_WINDOW_MS),
-    },
+    { now: deps.now?.() ?? new Date(), signingUntil },
   );
   if (!claimed) {
     // Approved twice at once: the other one has it, and the reservation is the operation's. Ended
