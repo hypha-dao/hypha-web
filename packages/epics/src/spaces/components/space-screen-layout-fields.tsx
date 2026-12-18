@@ -277,8 +277,6 @@ export function SpaceScreenLayoutFields({
         return tSpaces('overviewSectionQuarter');
       case 'activity':
         return tSpaces('overviewSectionActivity');
-      case 'calendar':
-        return tSpaces('overviewSectionCalendar');
       case 'governance':
         return tSpaces('overviewSectionGovernance');
       case 'ecosystem':

@@ -12,7 +12,12 @@ import {
 } from '@hypha-platform/core/client';
 import { hyphaTokenAddress } from '@hypha-platform/core/generated';
 import { cn, formatCurrencyValue } from '@hypha-platform/ui-utils';
-import { useDisplayCurrency } from '@hypha-platform/epics';
+import {
+  SPACE_SECTION_NAV_ICONS,
+  useDisplayCurrency,
+} from '@hypha-platform/epics';
+
+import { OverviewSectionHeader } from './overview-ops-chrome';
 
 import {
   SPACE_TREASURY_CARD_PREVIEW_LIMIT,
@@ -23,7 +28,6 @@ import {
 const HYPHA_TOKEN_FALLBACK =
   '0x8b93862835C36e9689E9bb1Ab21De3982e266CD3' as const;
 
-const TITLE = 'craft-page-title min-w-0 text-6 font-medium';
 const CARD_WIDTH =
   'w-[min(22rem,calc((100%-1rem)/2))] max-md:w-[min(100%,20rem)] min-w-[14rem]';
 const ARROW =
@@ -213,49 +217,55 @@ export function OverviewTreasuryStrip({
       className="flex min-w-0 flex-col gap-4"
       aria-labelledby="space-overview-treasury-title"
     >
-      <header className="flex w-full items-center justify-between gap-4">
-        <h2 id="space-overview-treasury-title" className={TITLE}>
-          {title}
-        </h2>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {showArrows ? (
-            <div
-              className={cn(
-                'shrink-0 items-center gap-1.5',
-                // Rail always shows arrows; main strip keeps them from md up.
-                summary ? 'flex' : 'hidden md:flex',
-              )}
+      <OverviewSectionHeader
+        icon={SPACE_SECTION_NAV_ICONS.treasury}
+        title={title}
+        titleId="space-overview-treasury-title"
+        actions={
+          <div className="flex shrink-0 items-center gap-1.5">
+            {showArrows ? (
+              <div
+                className={cn(
+                  'shrink-0 items-center gap-1.5',
+                  // Rail always shows arrows; main strip keeps them from md up.
+                  summary ? 'flex' : 'hidden md:flex',
+                )}
+              >
+                <button
+                  type="button"
+                  className={ARROW}
+                  aria-label={t('previousTreasuryCards')}
+                  onClick={() => scrollStrip(-1)}
+                >
+                  <ChevronLeft
+                    className="size-4"
+                    strokeWidth={1.5}
+                    aria-hidden
+                  />
+                </button>
+                <button
+                  type="button"
+                  className={ARROW}
+                  aria-label={t('nextTreasuryCards')}
+                  onClick={() => scrollStrip(1)}
+                >
+                  <ChevronRight
+                    className="size-4"
+                    strokeWidth={1.5}
+                    aria-hidden
+                  />
+                </button>
+              </div>
+            ) : null}
+            <Link
+              href={href}
+              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
             >
-              <button
-                type="button"
-                className={ARROW}
-                aria-label={t('previousTreasuryCards')}
-                onClick={() => scrollStrip(-1)}
-              >
-                <ChevronLeft className="size-4" strokeWidth={1.5} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className={ARROW}
-                aria-label={t('nextTreasuryCards')}
-                onClick={() => scrollStrip(1)}
-              >
-                <ChevronRight
-                  className="size-4"
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
-              </button>
-            </div>
-          ) : null}
-          <Link
-            href={href}
-            className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-          >
-            {openLabel}
-          </Link>
-        </div>
-      </header>
+              {openLabel}
+            </Link>
+          </div>
+        }
+      />
 
       {isLoading ? (
         <div

@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
+import { Bell } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   listSpaceAttentionLead,
-  useSpaceBySlug,
   type MemberHomeThreadItem,
   POLL,
 } from '@hypha-platform/core/client';
@@ -14,7 +14,6 @@ import type { Locale } from '@hypha-platform/i18n';
 import { getProposalPath, getSignalPath } from '../../common/get-path-function';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import { HOME_REFRESH_EVENT } from '../../people/components/member-home-resume';
-import { useSpaceNoun } from '../hooks/use-space-noun';
 
 function stripTags(value: string) {
   let out = '';
@@ -70,8 +69,6 @@ export function SpaceAttention({
 }) {
   const t = useTranslations('OverviewOps');
   const tCoherence = useTranslations('CoherenceTab');
-  const { space } = useSpaceBySlug(spaceSlug);
-  const noun = useSpaceNoun(space);
   const { data, isLoading, mutate } = useMemberIntelligence(null, {
     // Votes and signal status changes land elsewhere; keep this tile fresh.
     revalidateOnFocus: false,
@@ -107,12 +104,16 @@ export function SpaceAttention({
 
   return (
     <section>
-      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-        {noun.kind === 'space' ? t('nowEyebrow') : noun.nowEyebrow}
-      </p>
-      <h2 className="craft-page-title mt-2 min-w-0 text-6 font-medium">
-        {title?.trim() || t('nowTitle')}
-      </h2>
+      <div className="flex min-w-0 items-center gap-2">
+        <Bell
+          className="size-4 shrink-0 text-neutral-11"
+          strokeWidth={1.5}
+          aria-hidden
+        />
+        <h2 className="craft-page-title min-w-0 flex-1 truncate text-3 font-medium lg:!text-3">
+          {title?.trim() || t('nowTitle')}
+        </h2>
+      </div>
       <div className="mt-4 flex min-w-0 flex-col gap-4">
         {intro ? (
           <div className="min-w-0 border border-border bg-transparent px-4 py-4 sm:px-5 sm:py-5">

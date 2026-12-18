@@ -2753,10 +2753,9 @@
     "overviewSectionSignals": "Signaler",
     "overviewSectionQuarter": "Dette kvartalet",
     "overviewSectionActivity": "Siste aktivitet",
-    "overviewSectionCalendar": "Kalender",
     "overviewSectionGovernance": "Styring",
     "overviewSectionEcosystem": "Økosystem",
-    "overviewSectionTreasury": "Treasury",
+    "overviewSectionTreasury": "Treasury (versjon 1)",
     "overviewSectionTokenHoldings": "Holdings",
     "overviewSectionRightPanelUnavailable": "Slå på for å velge høyre panel",
     "screenToggleShown": "Vises",
@@ -2766,7 +2765,7 @@
     "overviewSectionUpcomingCalls": "Kommende samtaler",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Toppsignaler (siste 7 dager)",
-    "overviewSectionLiquidTreasury": "Treasury (likvid)"
+    "overviewSectionLiquidTreasury": "Treasury (versjon 2)"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "Forslaget ble ikke opprettet fordi dette rommet ennå ikke er satt opp på blokkjeden.",
@@ -6058,7 +6057,6 @@
     "nowActionSignal": "Svar",
     "openVotesTitle": "Åpne avstemninger",
     "noOpenVotesNow": "Ingen avstemning er åpen.",
-    "calendarEmpty": "Ingenting på vei.",
     "membersEmpty": "Ingen medlemmer ennå.",
     "peopleHere": "I dette space",
     "connectedNow": "Tilkoblet",
@@ -6120,7 +6118,6 @@
     "ecosystemNote": "{count} naborom.",
     "ecosystemEmpty": "Ingen andre rom ennå.",
     "tokenHoldingsTitle": "Holdings",
-    "pageTitle": "Space-oversikt",
     "missionLabel": "Oppdrag",
     "missionCheckCompass": "Åpne kompass",
     "missionStatMembers": "Medlemmer",

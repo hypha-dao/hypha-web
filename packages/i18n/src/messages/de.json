@@ -2754,10 +2754,9 @@
     "overviewSectionSignals": "Signale",
     "overviewSectionQuarter": "Dieses Quartal",
     "overviewSectionActivity": "Letzte Aktivität",
-    "overviewSectionCalendar": "Kalender",
     "overviewSectionGovernance": "Governance",
     "overviewSectionEcosystem": "Ökosystem",
-    "overviewSectionTreasury": "Treasury",
+    "overviewSectionTreasury": "Treasury (Version 1)",
     "mySpacesSupport": "Erstellen Sie einen Space oder öffnen Sie einen, dem Sie angehören.",
     "overviewSectionTokenHoldings": "Bestände",
     "overviewSectionRightPanelUnavailable": "Einschalten, um das rechte Panel zu wählen",
@@ -2768,7 +2767,7 @@
     "overviewSectionUpcomingCalls": "Bevorstehende Calls",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Top-Signale (letzte 7 Tage)",
-    "overviewSectionLiquidTreasury": "Treasury (liquide)"
+    "overviewSectionLiquidTreasury": "Treasury (Version 2)"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "Der Vorschlag wurde nicht erstellt, weil dieser Space noch nicht on-chain eingerichtet ist.",
@@ -6056,7 +6055,6 @@
     "nowActionSignal": "Antworten",
     "openVotesTitle": "Offene Abstimmungen",
     "noOpenVotesNow": "Keine Abstimmung ist offen.",
-    "calendarEmpty": "Nichts steht an.",
     "membersEmpty": "Noch keine Mitglieder.",
     "peopleHere": "In diesem Space",
     "connectedNow": "Verbunden",
@@ -6118,7 +6116,6 @@
     "ecosystemNote": "{count} benachbarte Spaces.",
     "ecosystemEmpty": "Noch keine weiteren Spaces.",
     "tokenHoldingsTitle": "Bestände",
-    "pageTitle": "Space-Übersicht",
     "missionLabel": "Mission",
     "missionCheckCompass": "Kompass öffnen",
     "missionStatMembers": "Mitglieder",

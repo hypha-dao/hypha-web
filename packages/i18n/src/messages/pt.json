@@ -2966,10 +2966,9 @@
     "overviewSectionSignals": "Sinais",
     "overviewSectionQuarter": "Este trimestre",
     "overviewSectionActivity": "Última atividade",
-    "overviewSectionCalendar": "Calendário",
     "overviewSectionGovernance": "Governação",
     "overviewSectionEcosystem": "Ecossistema",
-    "overviewSectionTreasury": "Tesouraria",
+    "overviewSectionTreasury": "Tesouraria (versão 1)",
     "mySpacesSupport": "Crie um espaço ou abra um ao qual você já pertence.",
     "overviewSectionTokenHoldings": "Participações",
     "overviewSectionRightPanelUnavailable": "Ative para escolher o painel direito",
@@ -2980,7 +2979,7 @@
     "overviewSectionUpcomingCalls": "Chamadas próximas",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Sinais em destaque (últimos 7 dias)",
-    "overviewSectionLiquidTreasury": "Tesouraria (líquida)"
+    "overviewSectionLiquidTreasury": "Tesouraria (versão 2)"
   },
   "ProposalDetails": {
     "investment": {
@@ -6055,7 +6054,6 @@
     "nowActionSignal": "Responder",
     "openVotesTitle": "Votações abertas",
     "noOpenVotesNow": "Nenhuma votação está aberta.",
-    "calendarEmpty": "Nada a seguir.",
     "membersEmpty": "Ainda sem membros.",
     "peopleHere": "Neste espaço",
     "connectedNow": "Ligado",
@@ -6117,7 +6115,6 @@
     "ecosystemNote": "{count} espaços vizinhos.",
     "ecosystemEmpty": "Ainda sem outros espaços.",
     "tokenHoldingsTitle": "Participações",
-    "pageTitle": "Visão geral do espaço",
     "missionLabel": "Missão",
     "missionCheckCompass": "Ver bússola",
     "missionStatMembers": "Membros",
