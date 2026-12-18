@@ -32,6 +32,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import type { Locale } from '@hypha-platform/i18n';
 import { useMembers } from '@web/hooks/use-members';
 
+import { useOverviewOpeningHold } from './overview-opening-hold';
 import { selectTopSignalsLast7Days } from './overview-ops-helpers';
 import {
   OVERVIEW_SECTION_HEADING_ICON,
@@ -203,6 +204,7 @@ export function OverviewTopSignalsWidget({
     !membersLoading &&
     person?.id != null &&
     (persons.data ?? []).some((member) => member.id === person.id);
+  useOverviewOpeningHold('overview-top-signals', isLoading);
   const rows = selectTopSignalsLast7Days(
     coherences ?? [],
     now.getTime(),

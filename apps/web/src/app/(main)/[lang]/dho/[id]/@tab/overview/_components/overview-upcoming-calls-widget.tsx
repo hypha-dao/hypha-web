@@ -16,6 +16,7 @@ import {
 import { SPACE_SECTION_NAV_ICONS } from '@hypha-platform/epics';
 import { Button } from '@hypha-platform/ui';
 
+import { useOverviewOpeningHold } from './overview-opening-hold';
 import {
   isLocalCalendarDay,
   isUpcomingCallJoinable,
@@ -67,6 +68,7 @@ export function OverviewUpcomingCallsWidget({
     () => selectUpcomingCalls(scheduledItems ?? [], now, 3),
     [scheduledItems, now],
   );
+  useOverviewOpeningHold('overview-calls', isLoading);
 
   useEffect(() => {
     const delay = nextNowRefreshDelayMs(

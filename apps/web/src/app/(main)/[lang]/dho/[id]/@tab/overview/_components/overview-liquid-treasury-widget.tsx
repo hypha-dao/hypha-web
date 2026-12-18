@@ -10,6 +10,7 @@ import {
 import { Image } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
+import { useOverviewOpeningHold } from './overview-opening-hold';
 import {
   LIQUID_TREASURY_LOGOS,
   liquidTreasuryRows,
@@ -52,6 +53,7 @@ export function OverviewLiquidTreasuryWidget({
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
 
+  useOverviewOpeningHold('overview-treasury', isLoading);
   const assets = data?.assets ?? [];
   const rows = liquidTreasuryRows(assets);
   const balance = liquidTreasuryTotalUsd(rows);

@@ -17,6 +17,7 @@ import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useMembers } from '@web/hooks/use-members';
 
+import { useOverviewOpeningHold } from './overview-opening-hold';
 import {
   formatQuestTargetShort,
   questMilestoneProgress,
@@ -165,6 +166,7 @@ export function OverviewQuestsWidget({
     person?.id != null &&
     (persons.data ?? []).some((member) => member.id === person.id);
   const quests = selectActiveQuests(overview?.quests ?? [], 2);
+  useOverviewOpeningHold('overview-quests', isLoading);
   const createHref = `${home}/quests/new?fresh=1`;
   const QuestsIcon = SPACE_SECTION_NAV_ICONS.quests;
 
