@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Popover, PopoverContent, PopoverTrigger } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -43,8 +44,15 @@ export function HumanChatPanelEmojiPicker({
   gifOnly = false,
   onGifFile,
 }: HumanChatPanelEmojiPickerProps) {
+  const t = useTranslations('HumanChatPanel');
   const triggerWrapRef = useRef<HTMLDivElement>(null);
   const [boundary, setBoundary] = useState<Element | null>(null);
+  const [panel, setPanel] = useState<'emoji' | 'gif'>('emoji');
+  const gifsEnabled = typeof onGifFile === 'function' && !gifOnly;
+
+  useEffect(() => {
+    if (!open) setPanel('emoji');
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -126,6 +134,13 @@ export function HumanChatPanelEmojiPicker({
               onOpenChange(false);
             }}
           />
+        ) : panel === 'gif' && gifsEnabled && onGifFile ? (
+          <HumanChatPanelGifBrowser
+            onGifFile={(file) => {
+              onGifFile(file);
+              onOpenChange(false);
+            }}
+          />
         ) : (
           <HumanChatPanelEmojiMartSurface
             ariaLabel={ariaLabel}
@@ -135,6 +150,38 @@ export function HumanChatPanelEmojiPicker({
             }}
           />
         )}
+        {gifsEnabled ? (
+          <div
+            role="tablist"
+            aria-label={`${t('emoji')}, ${t('gifTab')}`}
+            className="flex h-10 items-center gap-0.5 border-t border-border bg-popover px-2"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={panel === 'emoji'}
+              className={cn(
+                'inline-flex h-10 items-center justify-center rounded-none border-b border-transparent bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground',
+                panel === 'emoji' && 'border-accent-9 text-foreground',
+              )}
+              onClick={() => setPanel('emoji')}
+            >
+              {t('emoji')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={panel === 'gif'}
+              className={cn(
+                'inline-flex h-10 items-center justify-center rounded-none border-b border-transparent bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground',
+                panel === 'gif' && 'border-accent-9 text-foreground',
+              )}
+              onClick={() => setPanel('gif')}
+            >
+              {t('gifTab')}
+            </button>
+          </div>
+        ) : null}
       </PopoverContent>
     </Popover>
   );
