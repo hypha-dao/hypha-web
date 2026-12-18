@@ -85,6 +85,19 @@ export const spaces = pgTable(
       }>()
       .notNull()
       .default({}),
+    /**
+     * Saved look. Null keeps the default: Energy when the space has energy
+     * enabled, otherwise Hypha (accent sampled from the images).
+     */
+    theme: jsonb('theme').$type<{
+      template: 'hypha' | 'energy' | 'brand';
+      accent?: string;
+      accentDeep?: string;
+      paper?: string;
+      ink?: string;
+      button: 'square' | 'soft';
+      note?: string;
+    } | null>(),
     /** Space-scoped pipeline settings (e.g. configurable regions). */
     pipelineConfig: jsonb('pipeline_config')
       .$type<Record<string, unknown>>()

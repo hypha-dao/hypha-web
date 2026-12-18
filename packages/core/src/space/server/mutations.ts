@@ -265,99 +265,123 @@ function hasArchivedSpaceFlag(flags: unknown): boolean {
   return Array.isArray(flags) && flags.includes('archived');
 }
 
+/** One configuration write at a time per space (theme Apply across instances). */
+const configurationSaveBySpaceId = new Map<number, Promise<unknown>>();
+
+function enqueueSpaceConfigurationSave<T>(
+  spaceId: number,
+  work: () => Promise<T>,
+): Promise<T> {
+  const previous = configurationSaveBySpaceId.get(spaceId) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(work);
+  configurationSaveBySpaceId.set(
+    spaceId,
+    next.then(
+      () => undefined,
+      () => undefined,
+    ),
+  );
+  return next;
+}
+
 /** Atomically archive/reparent children and update space configuration. */
 export const updateSpaceConfigurationById = async (
   { id, ...rest }: { id: number } & UpdateSpaceInput,
   { db }: { db: DatabaseInstance },
-) => {
-  const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
-  const prepared = await prepareSpaceUpdate(spaceFields);
-  const result = await db.transaction(async (tx) => {
-    const [originalSpace] = await tx
-      .select()
-      .from(spaces)
-      .where(eq(spaces.id, id))
-      .limit(1);
+) =>
+  enqueueSpaceConfigurationSave(id, async () => {
+    const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
+    const prepared = await prepareSpaceUpdate(spaceFields);
+    const result = await db.transaction(async (tx) => {
+      const [originalSpace] = await tx
+        .select()
+        .from(spaces)
+        .where(eq(spaces.id, id))
+        .limit(1);
 
-    if (!originalSpace) {
-      throw new Error('Failed to update space: not found');
-    }
-
-    const nextFlags = spaceFields.flags ?? originalSpace.flags;
-    const wasArchived = hasArchivedSpaceFlag(originalSpace.flags);
-    const willBeArchived = hasArchivedSpaceFlag(nextFlags);
-    const patch = willBeArchived ? { ...prepared, parentId: null } : prepared;
-
-    await rejectSpaceSlugMatchingSignal(tx, {
-      spaceId: originalSpace.id,
-      currentSlug: originalSpace.slug,
-      nextSlug: patch.slug,
-    });
-
-    if (!wasArchived && willBeArchived) {
-      const reparentTo = originalSpace.parentId ?? null;
-      await tx
-        .update(spaces)
-        .set({ parentId: reparentTo })
-        .where(eq(spaces.parentId, id));
-    }
-
-    const nextParentId =
-      patch.parentId !== undefined ? patch.parentId : originalSpace.parentId;
-
-    if (nextParentId != null && nextParentId === id) {
-      throw new Error('A space cannot be its own parent');
-    }
-
-    if (nextParentId != null) {
-      let currentId: number | null = nextParentId;
-      const visited = new Set<number>();
-      while (currentId != null) {
-        if (currentId === id) {
-          throw new Error(
-            'A space cannot be assigned to one of its descendants',
-          );
-        }
-        if (visited.has(currentId)) {
-          break;
-        }
-        visited.add(currentId);
-        const [row] = await tx
-          .select({ parentId: spaces.parentId })
-          .from(spaces)
-          .where(eq(spaces.id, currentId))
-          .limit(1);
-        currentId = row?.parentId ?? null;
+      if (!originalSpace) {
+        throw new Error('Failed to update space: not found');
       }
+
+      const nextFlags = spaceFields.flags ?? originalSpace.flags;
+      const wasArchived = hasArchivedSpaceFlag(originalSpace.flags);
+      const willBeArchived = hasArchivedSpaceFlag(nextFlags);
+      const patch = willBeArchived ? { ...prepared, parentId: null } : prepared;
+
+      await rejectSpaceSlugMatchingSignal(tx, {
+        spaceId: originalSpace.id,
+        currentSlug: originalSpace.slug,
+        nextSlug: patch.slug,
+      });
+
+      if (!wasArchived && willBeArchived) {
+        const reparentTo = originalSpace.parentId ?? null;
+        await tx
+          .update(spaces)
+          .set({ parentId: reparentTo })
+          .where(eq(spaces.parentId, id));
+      }
+
+      const nextParentId =
+        patch.parentId !== undefined ? patch.parentId : originalSpace.parentId;
+
+      if (nextParentId != null && nextParentId === id) {
+        throw new Error('A space cannot be its own parent');
+      }
+
+      if (nextParentId != null) {
+        let currentId: number | null = nextParentId;
+        const visited = new Set<number>();
+        while (currentId != null) {
+          if (currentId === id) {
+            throw new Error(
+              'A space cannot be assigned to one of its descendants',
+            );
+          }
+          if (visited.has(currentId)) {
+            break;
+          }
+          visited.add(currentId);
+          const [row] = await tx
+            .select({ parentId: spaces.parentId })
+            .from(spaces)
+            .where(eq(spaces.id, currentId))
+            .limit(1);
+          currentId = row?.parentId ?? null;
+        }
+      }
+
+      if (
+        originalSpace.parentId == null &&
+        nextParentId != null &&
+        nextParentId !== originalSpace.parentId
+      ) {
+        await tx
+          .update(spaces)
+          .set({ parentId: null })
+          .where(eq(spaces.id, nextParentId));
+      }
+
+      // An archived space is detached from its parent, which is a write of its own.
+      const hasChange =
+        hasPatchValues(prepared) ||
+        (willBeArchived && originalSpace.parentId != null);
+      const [updatedSpace] = hasChange
+        ? await tx
+            .update(spaces)
+            .set(patch)
+            .where(eq(spaces.id, id))
+            .returning()
+        : [originalSpace];
+
+      if (!updatedSpace) {
+        throw new Error('Failed to update space');
+      }
+
+      return { originalSpace, updatedSpace };
+    });
+    if (capitals) {
+      await writeSpaceCapitals(db, id, capitals);
     }
-
-    if (
-      originalSpace.parentId == null &&
-      nextParentId != null &&
-      nextParentId !== originalSpace.parentId
-    ) {
-      await tx
-        .update(spaces)
-        .set({ parentId: null })
-        .where(eq(spaces.id, nextParentId));
-    }
-
-    // An archived space is detached from its parent, which is a write of its own.
-    const hasChange =
-      hasPatchValues(prepared) ||
-      (willBeArchived && originalSpace.parentId != null);
-    const [updatedSpace] = hasChange
-      ? await tx.update(spaces).set(patch).where(eq(spaces.id, id)).returning()
-      : [originalSpace];
-
-    if (!updatedSpace) {
-      throw new Error('Failed to update space');
-    }
-
-    return { originalSpace, updatedSpace };
+    return result;
   });
-  if (capitals) {
-    await writeSpaceCapitals(db, id, capitals);
-  }
-  return result;
-};

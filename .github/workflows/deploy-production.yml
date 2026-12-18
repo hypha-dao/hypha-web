@@ -14,7 +14,7 @@ on:
 
 jobs:
   deploy-production:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +34,16 @@ jobs:
           pnpm run migrate
         env:
           DEFAULT_DB_URL: ${{ secrets.POSTGRES_URL }}
+
+      # `migrate` reports success even when it skips a migration (#3066). A skipped one stops the
+      # deploy here, before the app that needs it ships. Checked against a copy of production on
+      # 2026-12-18: no other gaps.
+      - name: Check every migration was applied
+        timeout-minutes: 2
+        run: node .github/scripts/check-applied-migrations.mjs
+        env:
+          DEFAULT_DB_URL: ${{ secrets.POSTGRES_URL }}
+          FAIL_ON_GAPS: 'true'
 
       # Same exact version in both deploy workflows: the CLI decides how pages are grouped into
       # functions. Bump both together (#2937).
