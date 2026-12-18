@@ -15,6 +15,9 @@ describe('emoji picker layout', () => {
     );
     expect(picker).toContain('overflow-x-hidden');
     expect(picker).toContain('collisionBoundary');
+    expect(picker).toContain('MobileBottomMenu');
+    expect(picker).toContain('useBottomSheet');
+    expect(picker).toContain('touchComposerFromViewportFlags');
   });
 
   it('closes only the picker on Escape and lets the wheel scroll the grid', () => {
@@ -47,7 +50,8 @@ describe('emoji picker layout', () => {
   it('forces the emoji-mart host to the panel width, including the React wrapper', () => {
     const surface = read('human-chat-panel-emoji-mart-surface.tsx');
     expect(surface).toContain('w-full min-w-0');
-    expect(surface).toContain('h-[min(22.5rem,calc(100dvh-8rem))]');
+    expect(surface).toContain('h-[min(22.5rem,calc(100dvh-8rem)');
+    expect(surface).toContain('--radix-popover-content-available-height');
     expect(surface).toContain('[&>div]:w-full');
     expect(surface).toContain('[&_em-emoji-picker]:!w-full');
     expect(surface).toContain('data-hypha-emoji-picker');
@@ -60,6 +64,10 @@ describe('emoji picker layout', () => {
     expect(surface).toContain("if (event.key === 'Escape') return;");
     expect(surface).toContain('event.stopPropagation()');
     const picker = read('human-chat-panel-emoji-picker.tsx');
+    expect(picker).toContain(
+      'max-h-[var(--radix-popover-content-available-height)]',
+    );
+    expect(picker).toContain('shrink-0');
     expect(picker).toContain('container={');
     expect(picker).toContain('z-[100]');
     expect(picker).toContain('onPointerDownOutside');

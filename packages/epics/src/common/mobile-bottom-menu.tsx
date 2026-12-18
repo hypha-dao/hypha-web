@@ -17,6 +17,7 @@ export function MobileBottomMenu({
   title,
   testId,
   children,
+  bodyClassName,
   onPointerDownOutside,
   onInteractOutside,
   onFocusOutside,
@@ -31,6 +32,8 @@ export function MobileBottomMenu({
   title?: string;
   testId?: string;
   children: ReactNode;
+  /** Override the scrollable body (e.g. `overflow-hidden` for nested pickers). */
+  bodyClassName?: string;
   onPointerDownOutside?: SheetContentProps['onPointerDownOutside'];
   onInteractOutside?: SheetContentProps['onInteractOutside'];
   onFocusOutside?: SheetContentProps['onFocusOutside'];
@@ -62,7 +65,9 @@ export function MobileBottomMenu({
         <div className="flex shrink-0 justify-center pb-1 pt-2.5" aria-hidden>
           <span className="h-1 w-10 rounded-full bg-border" />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        <div className={cn('min-h-0 flex-1 overflow-y-auto', bodyClassName)}>
+          {children}
+        </div>
       </SheetContent>
     </Sheet>
   );

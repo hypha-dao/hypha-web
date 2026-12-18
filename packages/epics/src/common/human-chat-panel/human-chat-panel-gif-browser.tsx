@@ -198,7 +198,7 @@ export function HumanChatPanelGifBrowser({
   return (
     <div
       data-testid="chat-gif-picker"
-      className="flex h-[22rem] flex-col bg-popover text-popover-foreground"
+      className="flex h-full min-h-[16rem] max-h-[22rem] flex-col bg-popover text-popover-foreground"
       onKeyDown={(event) => {
         if (event.key === 'Escape') return;
         event.stopPropagation();
