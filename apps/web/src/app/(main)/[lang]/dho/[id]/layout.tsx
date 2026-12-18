@@ -136,6 +136,7 @@ export default async function DhoLayout({
               : null}
             <DhoStickySpaceChrome
               showBanner={showSpaceBanner}
+              initialScreenLayout={spaceFromDb.screenLayout}
               title={spaceFromDb.title}
               logoUrl={accentLogoHref}
               logoAlt={spaceFromDb.title}
@@ -181,6 +182,7 @@ export default async function DhoLayout({
               banner={
                 <LiveSpaceHeroBanner
                   showBanner={showSpaceBanner}
+                  initialScreenLayout={spaceFromDb.screenLayout}
                   web3SpaceId={spaceFromDb.web3SpaceId}
                   spaceSlug={daoSlug}
                   title={spaceFromDb.title}

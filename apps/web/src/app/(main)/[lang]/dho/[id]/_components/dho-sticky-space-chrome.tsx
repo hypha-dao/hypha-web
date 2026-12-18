@@ -27,7 +27,10 @@ import {
   subscribeMainColumnScroll,
 } from '@hypha-platform/epics';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
-import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
+import {
+  spaceScreenShowsBanner,
+  type SpaceScreenLayoutInput,
+} from '@hypha-platform/core/space/screen-layout';
 import { Avatar, Container } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -289,6 +292,11 @@ export type DhoStickySpaceChromeProps = {
   defaultLogoSrc: string;
   /** False hides the collapsed name bar as well as the photo banner. */
   showBanner?: boolean;
+  /**
+   * Screen layout as the server read it. The live record replaces it. Without
+   * this, a mobile-off banner stays on until that fetch returns.
+   */
+  initialScreenLayout?: SpaceScreenLayoutInput | null;
 };
 
 function useMenuTopOffsetPx(): number {
@@ -352,6 +360,7 @@ export function DhoStickySpaceChrome({
   logoAlt,
   defaultLogoSrc,
   showBanner = true,
+  initialScreenLayout,
 }: DhoStickySpaceChromeProps) {
   const params = useParams();
   const pathname = usePathname() ?? '';
@@ -387,7 +396,10 @@ export function DhoStickySpaceChrome({
   }, []);
   /** Live layout wins over the SSR snapshot once SWR has the space. */
   const bannerOn = (() => {
-    const layout = liveSpace?.screenLayout;
+    const layout =
+      liveSpace?.screenLayout !== undefined
+        ? liveSpace.screenLayout
+        : initialScreenLayout;
     if (layout === undefined) {
       return showBanner;
     }

@@ -41,9 +41,9 @@ export type LiveSpaceHeroBannerProps = Omit<
   /** False hides the photo and name. The space colour still comes from the images. */
   showBanner?: boolean;
   /**
-   * The Space's screen layout as the server read it: decides where the banner
-   * shows until the live record loads, so nothing moves
-   * on a cold load. Unset in the main app (the banner shows until then).
+   * The Space's screen layout as the server read it. The first paint uses it,
+   * including a mobile-off banner, so the cover is not shown and then removed
+   * when the live record arrives.
    */
   initialScreenLayout?: SpaceScreenLayoutInput | null;
 };
