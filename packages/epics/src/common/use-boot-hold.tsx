@@ -11,11 +11,26 @@ import {
 import {
   getBootVersion,
   holdBoot,
+  isBootDismissed,
   isBootMarked,
   markBootReady,
   releaseBoot,
   subscribeBootReady,
 } from './boot-ready';
+
+/**
+ * True until the opening splash has finished its exit. Nested skeletons must
+ * stay blank while this is true so the splash is the only loader.
+ */
+export function useBootCovering(): boolean {
+  const version = useSyncExternalStore(
+    subscribeBootReady,
+    getBootVersion,
+    () => 0,
+  );
+  void version;
+  return !isBootDismissed();
+}
 
 /**
  * Keep the opening frame up while `holding` is true.
