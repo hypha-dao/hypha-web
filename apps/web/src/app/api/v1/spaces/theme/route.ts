@@ -157,15 +157,39 @@ function readPinned(
   });
 }
 
+function tagName(tag: string): string {
+  return (tag.replace(/^\s*\/?/, '').split(/[\s/]/)[0] ?? '').toLowerCase();
+}
+
+/** Drop tags, and the inside of script and style, without a tag expression. */
 function visibleText(bytes: Uint8Array): string {
   const raw = new TextDecoder().decode(bytes);
-  return raw
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 8000);
+  let text = '';
+  let index = 0;
+  while (index < raw.length) {
+    const open = raw.indexOf('<', index);
+    if (open < 0) {
+      text += raw.slice(index);
+      break;
+    }
+    text += `${raw.slice(index, open)} `;
+    const close = raw.indexOf('>', open + 1);
+    if (close < 0) break;
+    const name = tagName(raw.slice(open + 1, close));
+    const selfClosing = raw[close - 1] === '/';
+    index = close + 1;
+    if (!selfClosing && (name === 'script' || name === 'style')) {
+      index = skipUntilEndTag(raw, index, name);
+    }
+  }
+  return text.replace(/\s+/g, ' ').trim().slice(0, 8000);
+}
+
+function skipUntilEndTag(raw: string, from: number, name: string): number {
+  const at = raw.toLowerCase().indexOf(`</${name}`, from);
+  if (at < 0) return raw.length;
+  const close = raw.indexOf('>', at + name.length + 2);
+  return close < 0 ? raw.length : close + 1;
 }
 
 async function readPublicReference(link: string): Promise<ReferenceResult> {
