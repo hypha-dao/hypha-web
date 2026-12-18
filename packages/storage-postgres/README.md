@@ -26,5 +26,30 @@ proxy (`src/db.ts`).
 
 CI applies every migration to an empty database (`.github/workflows/check-migrations.yml`), so a
 migration must not rely on existing rows or use a statement that cannot run in a transaction, such
-as `CREATE INDEX CONCURRENTLY`. The runner applies the journal entries newer than the last applied
-one, so editing an applied migration changes new databases only.
+as `CREATE INDEX CONCURRENTLY`.
+
+## Migration ordering
+
+Drizzle orders migrations by `when` in `migrations/meta/_journal.json`, not by file name or number.
+It applies only the entries whose `when` is later than the newest one the database has recorded,
+skips the rest, and still reports success. On 2026-12-18 that took production down (#3066).
+
+- When two open PRs both add a migration, whoever merges **second** renumbers theirs to the next
+  free `idx` (journal entry, `.sql` file and `meta` snapshot) and sets `when` above the newest on
+  `main`.
+- When resolving a `_journal.json` conflict, never insert an entry above one that is already on
+  `main`. Renumber instead.
+- Use `Date.now()` for `when` (what `drizzle-kit generate` does), or the newest on `main` plus 1 if
+  that one is in the future. No round hand-picked values.
+- Never edit a merged entry: an applied migration does not run again. To fix a skipped one, add a
+  new idempotent migration, as #3065 did.
+
+`.github/scripts/check-migration-order.mjs` enforces the order on each PR and in the merge queue:
+
+```bash
+node .github/scripts/check-migration-order.mjs origin/main
+```
+
+It reads committed files, so commit first. After `migrate`, the deploy workflows also run
+`.github/scripts/check-applied-migrations.mjs`, which warns about journal entries the database
+never recorded.

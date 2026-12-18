@@ -35,6 +35,17 @@ jobs:
         env:
           DEFAULT_DB_URL: ${{ secrets.POSTGRES_URL }}
 
+      # `migrate` reports success even when it skips a migration (#3066). Warning only until a
+      # real run shows no unexpected gaps; then set FAIL_ON_GAPS to 'true' and drop
+      # continue-on-error.
+      - name: Check every migration was applied
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node .github/scripts/check-applied-migrations.mjs
+        env:
+          DEFAULT_DB_URL: ${{ secrets.POSTGRES_URL }}
+          FAIL_ON_GAPS: 'false'
+
       # Same exact version in both deploy workflows: the CLI decides how pages are grouped into
       # functions. Bump both together (#2937).
       - name: Install Vercel CLI
