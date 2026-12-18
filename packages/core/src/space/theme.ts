@@ -41,7 +41,7 @@ export const ENERGY_SPACE_THEME: SpaceTheme = {
   accentDeep: '#3d7821',
   paper: '#f4f1e8',
   ink: '#0b1410',
-  button: 'soft',
+  button: 'square',
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;

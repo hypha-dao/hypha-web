@@ -626,3 +626,195 @@ html:has([data-space-font='energy']) {
 html:has([data-space-font='energy']) .uppercase {
   font-family: var(--font-space-mono), ui-monospace, monospace;
 }
+
+/*
+ * Energy Hub cards, panels, and buttons are square. A resting outline is the
+ * ink line (forest at 15%). A hovered outline uses the bright accent.
+ * Saved Energy themes may still say soft; the hub shape wins.
+ */
+[data-space-font='energy'] :is(button, a.inline-flex):not(.rounded-full),
+html:has([data-space-font='energy'])
+  :is(button, a.inline-flex):not(.rounded-full),
+[data-space-font='energy'] div.border:not(.rounded-full),
+html:has([data-space-font='energy']) div.border:not(.rounded-full),
+[data-space-font='energy'] .group\/upvote,
+html:has([data-space-font='energy']) .group\/upvote {
+  border-radius: 0;
+}
+
+[data-space-font='energy'],
+html:has([data-space-font='energy']) {
+  --border: color-mix(in srgb, var(--space-theme-ink) 15%, transparent);
+  --color-border: color-mix(in srgb, var(--space-theme-ink) 15%, transparent);
+}
+
+.dark [data-space-font='energy'],
+.dark-theme [data-space-font='energy'],
+[data-theme='dark'] [data-space-font='energy'],
+html.dark:has([data-space-font='energy']),
+html.dark-theme:has([data-space-font='energy']),
+html[data-theme='dark']:has([data-space-font='energy']) {
+  --border: color-mix(in srgb, var(--space-theme-paper) 15%, transparent);
+  --color-border: color-mix(in srgb, var(--space-theme-paper) 15%, transparent);
+}
+
+[data-space-font='energy']
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ),
+html:has([data-space-font='energy'])
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ) {
+  border-color: color-mix(
+    in srgb,
+    var(--space-theme-ink) 15%,
+    transparent
+  ) !important;
+}
+
+[data-space-font='energy']
+  :is(
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-success-8\/70,
+    .border-warning-8\/70
+  ),
+html:has([data-space-font='energy'])
+  :is(
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-success-8\/70,
+    .border-warning-8\/70
+  ) {
+  color: var(--foreground);
+}
+
+.dark
+  [data-space-font='energy']
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ),
+.dark-theme
+  [data-space-font='energy']
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ),
+[data-theme='dark']
+  [data-space-font='energy']
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ),
+html.dark:has([data-space-font='energy'])
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ),
+html.dark-theme:has([data-space-font='energy'])
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ),
+html[data-theme='dark']:has([data-space-font='energy'])
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ) {
+  border-color: color-mix(
+    in srgb,
+    var(--space-theme-paper) 15%,
+    transparent
+  ) !important;
+}
+
+[data-space-font='energy'] .hypha-control-outline:hover,
+[data-space-font='energy'] .hypha-control-outline[data-state='open'],
+html:has([data-space-font='energy']) .hypha-control-outline:hover,
+html:has([data-space-font='energy']) .hypha-control-outline[data-state='open'] {
+  border-color: var(--space-theme-accent) !important;
+}
