@@ -3,6 +3,7 @@ import type { SpaceLocationSource } from '../geo/validation';
 import type { Document } from '../governance/types';
 import type { Person } from '../people/types';
 import type { SpaceScreenLayoutInput } from './screen-layout';
+import type { SpaceTheme } from './theme';
 
 export interface Space {
   id: number;
@@ -49,6 +50,8 @@ export interface Space {
   energyEnabled?: boolean;
   /** Saved screen order and hidden screens. Empty means the default order. */
   screenLayout?: SpaceScreenLayoutInput | null;
+  /** Saved theme. Empty means Energy for an energy community, otherwise Hypha. */
+  theme?: SpaceTheme | null;
   flags: SpaceFlags[];
   parent?: Space | null;
   organisationSpaces?: Space[];
@@ -99,6 +102,8 @@ export interface UpdateSpaceInput {
   pipelineEnabled?: boolean;
   /** Screen order and hidden screens. Omitted leaves them unchanged. */
   screenLayout?: SpaceScreenLayoutInput;
+  /** Theme. Omitted leaves it unchanged. Null clears it back to the default. */
+  theme?: SpaceTheme | null;
   /** Forms of capital this space seeks and offers. Omitted leaves them unchanged. */
   exchangeCapitals?: {
     seeks: string[];

@@ -7,6 +7,7 @@ let liveSpace: { screenLayout?: { showBanner?: boolean } } | undefined;
 vi.mock('@hypha-platform/core/client', () => ({
   DEFAULT_SPACE_AVATAR_IMAGE: '',
   DEFAULT_SPACE_LEAD_IMAGE: '',
+  resolveSpaceThemePaint: () => null,
   useSpaceBySlug: () => ({ space: liveSpace }),
 }));
 vi.mock('@hypha-platform/epics', () => ({
@@ -15,6 +16,8 @@ vi.mock('@hypha-platform/epics', () => ({
   ),
   CompactSpaceBanner: () => <section data-testid="banner" />,
   isSafeImageUrl: () => true,
+  useSpaceEnergy: () => ({ data: undefined }),
+  useSpaceThemePreview: () => null,
 }));
 
 import { LiveSpaceHero } from '../live-space-hero';
