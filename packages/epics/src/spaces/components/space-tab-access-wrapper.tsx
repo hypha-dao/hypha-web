@@ -6,7 +6,7 @@ import { Skeleton } from '@hypha-platform/ui';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
 import { useSpaceDiscoverability } from '../hooks/use-space-discoverability';
 import { useUserSpaceState } from '../hooks/use-user-space-state.web3.rpc';
-import { useBootHold } from '../../common/use-boot-hold';
+import { useBootCovering, useBootHold } from '../../common/use-boot-hold';
 import { checkAccess } from '../utils/transparency-access';
 import { SpaceAccessDenied } from './space-access-denied';
 
@@ -53,6 +53,7 @@ export function SpaceTabAccessWrapper({
   const { isLoading: isAuthLoading } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug || '');
   const effectiveSpaceId = spaceId || space?.web3SpaceId || undefined;
+  const bootCovering = useBootCovering();
 
   const { access, isLoading: isDiscoverabilityLoading } =
     useSpaceDiscoverability({
@@ -81,14 +82,15 @@ export function SpaceTabAccessWrapper({
     isAuthLoading ||
     isDiscoverabilityLoading ||
     (isDirectAccessPending && !alreadyGranted);
+  const accessPending = isAccessLevelPending || !accessKnown;
+  // First open: keep the splash over a blank underlay. Soft tab switches after
+  // boot still show the skeleton. Overview can also opt in with holdWhilePending.
+  const holdAccess = (holdWhilePending || bootCovering) && accessPending;
 
-  useBootHold(
-    'space-access',
-    holdWhilePending && (isAccessLevelPending || !accessKnown),
-    ACCESS_HOLD_MS,
-  );
+  useBootHold('space-access', holdAccess, ACCESS_HOLD_MS);
 
-  if (isAccessLevelPending || !accessKnown) {
+  if (accessPending) {
+    if (holdAccess) return null;
     return (
       pendingFallback ?? (
         <div

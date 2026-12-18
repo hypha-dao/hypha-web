@@ -43,6 +43,7 @@ vi.mock('../../utils/transparency-access', () => ({
 }));
 vi.mock('../../../common/use-boot-hold', () => ({
   useBootHold: () => undefined,
+  useBootCovering: () => false,
 }));
 
 import { SpaceTabAccessWrapper } from '../space-tab-access-wrapper';
