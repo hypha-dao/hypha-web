@@ -14,7 +14,7 @@ on:
 
 jobs:
   deploy-production:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     environment: production
     steps:
       - uses: actions/checkout@v4

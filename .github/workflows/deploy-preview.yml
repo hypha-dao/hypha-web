@@ -25,7 +25,7 @@ permissions:
 
 jobs:
   detect-changes:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     outputs:
       has_migrations: ${{ steps.detect.outputs.has_migrations }}
       has_preview_deploy_changes: ${{ steps.detect.outputs.has_preview_deploy_changes }}
@@ -41,7 +41,7 @@ jobs:
         uses: ./.github/actions/detect-changes
 
   check-types:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -61,7 +61,7 @@ jobs:
         run: pnpm turbo run check-types --filter=web
 
   i18n-verify:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -82,7 +82,7 @@ jobs:
   # Deliberately no secrets: unit tests must not reach a real database or
   # chain, and database-backed tests skip themselves without DEFAULT_DB_URL.
   unit-tests:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -104,7 +104,7 @@ jobs:
     if: |
       (github.event_name == 'pull_request' && needs.detect-changes.outputs.has_preview_deploy_changes == 'true') ||
       (github.event_name == 'workflow_dispatch' && inputs.force_preview_deploy == true)
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     env:
       NEON_DATABASE_USERNAME: ${{ secrets.DB_USER_NAME }}
       NEON_DATABASE_NAME: ${{ secrets.DB_NAME }}
@@ -321,7 +321,7 @@ jobs:
 
   main:
     needs: [detect-changes]
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     env:
       NEON_DATABASE_USERNAME: ${{ secrets.DB_USER_NAME }}
       NEON_DATABASE_NAME: ${{ secrets.DB_NAME }}
