@@ -16,8 +16,32 @@ export const CALL_RAISE_HAND_KEY = '\u{1F590}\u{FE0F}';
 export const CALL_SESSION_ANCHOR_TYPE = 'io.hypha.call.session_anchor.v1';
 export const CALL_RAISE_HAND_NOTICE_TYPE = 'io.hypha.call.raise_hand.v1';
 
-/** One reaction per person at a time; extras are dropped. */
-export const CALL_FLOATING_REACTION_MS = 3_000;
+/** How long a mood shows on its sender's tile. */
+export const CALL_MOOD_MS = 5_000;
+/** How long one emoji shows on its sender's tile, and how many stack there. */
+export const CALL_EMOJI_REACTION_MS = 4_500;
+export const CALL_EMOJI_REACTION_MAX = 5;
+
+/** Top-level content field that makes a call reaction a mood. */
+export const CALL_MOOD_CONTENT_KEY = 'io.hypha.call.mood';
+
+export type CallMood = 'energized' | 'discouraged' | 'tension';
+
+/**
+ * The emoji each mood is sent with: the event type requires one, and it is
+ * what Element shows.
+ */
+export const CALL_MOOD_EMOJI: Readonly<Record<CallMood, string>> = {
+  energized: '\u{26A1}',
+  discouraged: '\u{1F614}',
+  tension: '\u{1F624}',
+};
+
+function parseCallMood(value: unknown): CallMood | null {
+  return value === 'energized' || value === 'discouraged' || value === 'tension'
+    ? value
+    : null;
+}
 
 /** A current call membership: what reactions point at. */
 export type CallMembershipRef = {
@@ -114,7 +138,7 @@ export function parseCallRaisedHand(
 export function parseCallReaction(
   event: MatrixEvent,
   memberships: readonly CallMembershipRef[],
-): { userId: string; emoji: string } | null {
+): { userId: string; emoji: string; mood: CallMood | null } | null {
   if (event.getType() !== CALL_REACTION_EVENT_TYPE || event.isRedacted()) {
     return null;
   }
@@ -123,11 +147,17 @@ export function parseCallReaction(
     RelationType.Reference,
     memberships,
   );
-  const emoji = (event.getContent() as { emoji?: unknown }).emoji;
+  const content = event.getContent() as Record<string, unknown>;
+  const emoji = content.emoji;
   if (!target || typeof emoji !== 'string' || !isValidReactionKey(emoji)) {
     return null;
   }
-  return { userId: target.userId, emoji };
+  return {
+    userId: target.userId,
+    emoji,
+    /** A mood this build does not know is shown as its emoji. */
+    mood: parseCallMood(content[CALL_MOOD_CONTENT_KEY]),
+  };
 }
 
 /**

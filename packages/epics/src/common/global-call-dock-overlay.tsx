@@ -706,15 +706,18 @@ export function GlobalCallDockOverlay({
     leave,
     canSendCallReactions,
     localHandRaised,
+    localMood,
+    localEmojiCapped,
     sendReaction,
+    sendMood,
     toggleRaiseHand,
     raisedHands,
     savedCapture,
     dismissSavedCapture,
-    getFloatingReactions,
+    getTileReactions,
     isHandRaised,
     getRaiseHandOrder,
-    floatingReactionsVersion,
+    reactionsVersion,
   } = useGlobalCallDock();
   /** #2857: the dock also shows the "saved" screen for a moment after the call ended. */
   const showFloatingDock = callDockInUse || savedCapture?.afterCall === true;
@@ -2319,7 +2322,10 @@ export function GlobalCallDockOverlay({
           },
           canSendCallReactions,
           localHandRaised,
+          localMood,
+          localEmojiCapped,
           onSendReaction: sendReaction,
+          onSendMood: sendMood,
           onToggleRaiseHand: toggleRaiseHand,
           controlsMode: isScreensharing ? 'screenshare_essential' : 'full',
         };
@@ -2492,10 +2498,10 @@ export function GlobalCallDockOverlay({
           layoutSelectionNonce,
           fullViewPaneSplit: paneSplit,
           onFullViewPaneSplitChange: onPaneSplitChange,
-          getFloatingReactions,
+          getTileReactions,
           isHandRaised,
           getRaiseHandOrder,
-          floatingReactionsVersion,
+          reactionsVersion,
         }}
       />
 
