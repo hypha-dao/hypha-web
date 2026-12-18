@@ -230,3 +230,54 @@ export function compassWriteFailureText(
       );
   }
 }
+
+/**
+ * The text of a refusal of the Pipeline tools. Pipeline-specific codes first; membership
+ * refusals use Pipeline wording.
+ */
+export function pipelineFailureText(
+  failure: Failure,
+  kind: 'read' | 'create' | 'update' | 'delete' = 'read',
+): string {
+  switch (failure.code) {
+    case 'forbidden':
+      return kind === 'read'
+        ? ERRORS.pipelineNotAllowed
+        : ERRORS.pipelineWriteNotAllowed;
+    case 'invalid_input':
+      return failure.field === 'track'
+        ? ERRORS.invalidTrack
+        : failure.field === 'stage'
+        ? ERRORS.invalidStage
+        : failure.field === 'owner' || failure.field === 'ownerRoster'
+        ? failure.field === 'ownerRoster'
+          ? ERRORS.peopleNoRoster
+          : ERRORS.invalidPipelineOwner
+        : failure.field === 'ownerAmbiguous'
+        ? ERRORS.peopleAmbiguous
+        : failure.field === 'accountManager' ||
+          failure.field === 'accountManagerRoster'
+        ? failure.field === 'accountManagerRoster'
+          ? ERRORS.peopleNoRoster
+          : ERRORS.invalidAccountManager
+        : failure.field === 'accountManagerAmbiguous'
+        ? ERRORS.peopleAmbiguous
+        : failure.field === 'teamMembers' ||
+          failure.field === 'teamMembersRoster'
+        ? failure.field === 'teamMembersRoster'
+          ? ERRORS.peopleNoRoster
+          : ERRORS.invalidTeamMembers
+        : failure.field === 'teamMembersAmbiguous'
+        ? ERRORS.peopleAmbiguous
+        : failure.field === 'empty'
+        ? ERRORS.pipelinePatchEmpty
+        : writeFailureText(failure);
+    default:
+      return writeFailureText(
+        failure,
+        kind === 'create'
+          ? ERRORS.pipelineCreateRateLimited
+          : ERRORS.pipelineEditRateLimited,
+      );
+  }
+}

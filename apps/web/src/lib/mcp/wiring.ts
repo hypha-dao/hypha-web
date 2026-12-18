@@ -8,6 +8,12 @@ import {
   createCompassSection,
   createQuestDraft,
   createSignal,
+  getDeal,
+  getPipelineConfig,
+  listDeals,
+  patchDeal,
+  removeDeal,
+  writeDeal,
   determineEnvironment,
   failure,
   findServedChannel,
@@ -64,6 +70,8 @@ import {
   compassCreateWindows,
   compassEditWindows,
   compassCommentWindows,
+  pipelineCreateWindows,
+  pipelineEditWindows,
   type FirewallWindow,
 } from '../write-rate-limit';
 import {
@@ -121,6 +129,10 @@ const getCompassEditLimiter = () =>
   limiterFor('compass.edit', compassEditWindows);
 const getCompassCommentLimiter = () =>
   limiterFor('compass.comment', compassCommentWindows);
+const getPipelineCreateLimiter = () =>
+  limiterFor('pipeline.create', pipelineCreateWindows);
+const getPipelineEditLimiter = () =>
+  limiterFor('pipeline.edit', pipelineEditWindows);
 
 /**
  * The Matrix environment of the person's account link: that of the configured MCP host, never of
@@ -355,6 +367,32 @@ export const mcpHandlers = createMcpRequestHandlers({
           keepAlive: (work) => after(work),
         });
       },
+      listDeals: (input, caller) =>
+        listDeals(input, { actor: caller, channelId }),
+      getDeal: (input, caller) => getDeal(input, { actor: caller, channelId }),
+      getPipelineConfig: (input, caller) =>
+        getPipelineConfig(input, { actor: caller, channelId }),
+      createDeal: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return writeDeal(input, ctx, {
+          rateLimiter: getPipelineCreateLimiter(),
+        });
+      },
+      updateDeal: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return patchDeal(input, ctx, {
+          rateLimiter: getPipelineEditLimiter(),
+        });
+      },
+      deleteDeal: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return removeDeal(input, ctx, {
+          rateLimiter: getPipelineEditLimiter(),
+        });
+      },
     };
   },
   spaceUrl: (slug) => getAbsoluteAppUrl(getSpaceDhoPath(slug, 'overview')),
@@ -399,6 +437,15 @@ export const mcpHandlers = createMcpRequestHandlers({
           ? `?sections=${encodeURIComponent(sectionKeys.join(','))}`
           : ''
       }`,
+    ),
+  pipelineUrl: (spaceSlug) =>
+    getAbsoluteAppUrl(getSpaceDhoPath(spaceSlug, 'pipeline')),
+  dealUrl: (spaceSlug, dealId) =>
+    getAbsoluteAppUrl(
+      getSpaceDhoPath(
+        spaceSlug,
+        `pipeline/deal/${encodeURIComponent(String(dealId))}`,
+      ),
     ),
   slot,
   // A write that outlives the tool deadline is still watched after the response, so its outcome

@@ -8,7 +8,7 @@
  */
 import { AGENT_INSTRUCTIONS } from './agent-guide';
 
-export const DESCRIPTIONS_VERSION = '1.25.0';
+export const DESCRIPTIONS_VERSION = '1.26.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -56,11 +56,12 @@ export const SERVER_INSTRUCTIONS = [
   'Never guess a slug. When the user gives a slug (for example `climate-lab`, or the part of a Hypha link after `/dho/`), use it directly. When they give a name, find the slug with `hypha_list_spaces` and its `query`, which searches titles and descriptions, not slugs.',
   'Members and delegates differ: a member belongs to the space, and a delegate can vote for members who delegated to them. A person can be one, both or neither.',
   'Everything here is personalised: "visible to you" means what the signed-in person may see in Hypha and has allowed this app to see, so another person gets different results.',
-  'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft`, `hypha_post_quest_update`, `hypha_create_quest_task`, `hypha_update_quest_task`, `hypha_update_quest`, `hypha_delete_quest`, `hypha_create_compass_section`, `hypha_update_compass_section`, `hypha_delete_compass_section` and `hypha_comment_compass_section` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
+  'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft`, `hypha_post_quest_update`, `hypha_create_quest_task`, `hypha_update_quest_task`, `hypha_update_quest`, `hypha_delete_quest`, `hypha_create_compass_section`, `hypha_update_compass_section`, `hypha_delete_compass_section`, `hypha_comment_compass_section`, `hypha_create_deal`, `hypha_update_deal` and `hypha_delete_deal` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
   'When you propose a signal, or a question for a space, name the people who need to respond (find them with `hypha_list_members`), show the user that list with the text, and pass them as `mention` when you create the signal or comment: they then see it first, as needing their response.',
   'A quest draft is not a quest: space members can open and complete it together in Hypha, then submit it for the space to vote on.',
   'Compass is a space’s Mission, Vision, Strategy, Short-term goals, Key repositories and any sections members added. A draft is not official until the space votes on it in Hypha; an AI app cannot cast that vote.',
-  'Every space, proposal, signal, quest and Compass section carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
+  'Pipeline is a space’s Kanban of opportunities (deals): tracks and stages the space configures. It is off until the space turns it on. Opportunities are identified by a numeric `dealId`, never guessed; list them with `hypha_list_deals`. People on a deal are named by the `handle` that `hypha_list_members` gives.',
+  'Every space, proposal, signal, quest, Compass section and Pipeline opportunity carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
   AGENT_INSTRUCTIONS,
   BOARD_LINE,
   LINKS_LINE,
@@ -85,6 +86,9 @@ export const TOOL_ORDER = [
   'hypha_list_compass_sections',
   'hypha_get_compass_section',
   'hypha_get_compass_section_discussion',
+  'hypha_get_pipeline_config',
+  'hypha_list_deals',
+  'hypha_get_deal',
   'hypha_create_signal',
   'hypha_update_signal',
   'hypha_vote_signal',
@@ -99,6 +103,9 @@ export const TOOL_ORDER = [
   'hypha_update_compass_section',
   'hypha_delete_compass_section',
   'hypha_comment_compass_section',
+  'hypha_create_deal',
+  'hypha_update_deal',
+  'hypha_delete_deal',
 ] as const;
 export type ToolName = (typeof TOOL_ORDER)[number];
 
@@ -1018,6 +1025,209 @@ export const TOOLS = {
         'True when this call started the discussion (the section had none).',
     },
   },
+  hypha_get_pipeline_config: {
+    title: 'Get Pipeline tracks and stages',
+    description: [
+      'Get the Pipeline configuration of a Hypha space: the tracks (columns of the Kanban) and stages, regions, labels, and default success rates per track and stage.',
+      'Use it before creating or moving an opportunity, so `track` and `stage` are slugs that exist in this space. Pipeline is off until the space turns it on; then it is reported as not found.',
+      'The user must be a member or a delegate of the space.',
+      SLUG_LINE,
+      'Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      tracks:
+        'The tracks (swimlanes) of this Pipeline, in order: `slug` (what `hypha_list_deals` and writes use as `track`) and the display name.',
+      stages:
+        'The stages, in order: `slug` (what list and writes use as `stage`), the display name, and `terminal` `won` or `lost` when that stage closes an opportunity.',
+      probabilities:
+        'Default success rate (0–100) per track slug and stage slug. An opportunity can override this with `successRate`.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+    },
+  },
+  hypha_list_deals: {
+    title: 'List Pipeline opportunities',
+    description: [
+      'List the Pipeline opportunities (deals) of a Hypha space, filtered by track, stage, status, owner or search.',
+      'Each item has a numeric `dealId` that the other Pipeline tools need; never guess one. People are named by `handle` from `hypha_list_members`, not by id.',
+      'Pipeline is off until the space turns it on; then it is reported as not found. The user must be a member or a delegate of the space.',
+      SLUG_LINE,
+      'Default order is most recently updated first.',
+      'Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      dealId:
+        'The numeric id of this opportunity. Pass it to `hypha_get_deal`, `hypha_update_deal` and `hypha_delete_deal`. Never guess it.',
+      track: 'The track slug, as in `hypha_get_pipeline_config` `tracks`.',
+      stage: 'The stage slug, as in `hypha_get_pipeline_config` `stages`.',
+      successRate:
+        'The success rate (0–100) used for weighted value: the opportunity’s override when set, otherwise the stage default.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      q: 'Keyword to search in titles, notes, tags, contacts and next actions. Omit to list every matching opportunity.',
+      track:
+        'Track slug, or a list of them, from `hypha_get_pipeline_config` `tracks`.',
+      stage:
+        'Stage slug, or a list of them, from `hypha_get_pipeline_config` `stages`.',
+      status:
+        'Record status: `active`, `on_hold`, `won`, `lost` or `rejected`. Not the Kanban stage.',
+      priority: '`low`, `medium`, `high` or `critical`.',
+      region: 'Territory / owning-team label, as configured for the space.',
+      country: 'ISO 3166-1 alpha-2 country code, for example `NL`.',
+      tag: 'A tag the opportunity carries.',
+      hasDeadline:
+        'Only opportunities with a submission deadline. Default unset.',
+      mine: 'Only opportunities the signed-in user owns. Default false.',
+      owner:
+        'Only opportunities owned by this member, named by the `handle` that `hypha_list_members` gives. Do not combine with `mine`.',
+      accountManager:
+        'Only opportunities whose account manager is this member, named by `handle`.',
+      cursor: 'Paging cursor: the `nextCursor` of the previous result.',
+      pageSize: 'Opportunities per page, 1 to 50. Default 20.',
+    },
+  },
+  hypha_get_deal: {
+    title: 'Get one Pipeline opportunity',
+    description: [
+      'Get one Pipeline opportunity of a Hypha space by `dealId`: track, stage, value, people, notes, contacts and grant fields.',
+      'Never guess a `dealId`: use one from `hypha_list_deals` or from a Hypha link `/pipeline/deal/<id>`. People are named by `handle`, not by id. Contact emails and phone numbers are omitted.',
+      'Pipeline is off until the space turns it on; then it is reported as not found. The user must be a member or a delegate of the space.',
+      SLUG_LINE,
+      'Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      notes: 'The opportunity’s notes as markdown, sanitised.',
+      contacts:
+        'Named contacts: first and last name, role, department and type. Emails and phone numbers are omitted.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      dealId:
+        'The numeric id from `hypha_list_deals` or from a Hypha link `/pipeline/deal/<id>`.',
+    },
+  },
+  hypha_create_deal: {
+    title: 'Create a Pipeline opportunity',
+    description: [
+      'Create a Pipeline opportunity in a Hypha space for the signed-in user. Use it only when the user asked, and get their confirmation first.',
+      'Take `track` and `stage` slugs from `hypha_get_pipeline_config`. The user becomes the owner. People on the team are named by the `handle` that `hypha_list_members` gives. The user must be a member or a delegate of the space and must have allowed this app to write Pipeline.',
+      SLUG_LINE,
+    ].join(' '),
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      title: 'The opportunity title, 1 to 200 characters.',
+      track:
+        'The track slug from `hypha_get_pipeline_config` `tracks`. Required.',
+      stage:
+        'The stage slug from `hypha_get_pipeline_config` `stages`. Required.',
+      status:
+        'Record status: `active` (default), `on_hold`, `won`, `lost` or `rejected`.',
+      priority: '`low`, `medium` (default), `high` or `critical`.',
+      value: 'Monetary value, 0 or more. Default 0.',
+      currency: 'Currency symbol, up to 8 characters. Default €.',
+      country: 'ISO 3166-1 alpha-2 country code, for example `NL`.',
+      region:
+        'Territory / owning-team label from the space’s configured regions.',
+      contacts:
+        'Named contacts (names, roles). Emails are stored if given but not returned.',
+      contactPerson: 'A free-text primary contact name.',
+      teamMembers:
+        'Members or delegates on the opportunity, each a `handle` from `hypha_list_members`.',
+      accountManager:
+        'The account manager, a `handle` from `hypha_list_members`.',
+      successRate:
+        'Per-opportunity success rate 0–100. Omit to use the stage default.',
+      nextAction: 'The next action to take, up to 2,000 characters.',
+      nextActionDate: 'Date of the next action, `YYYY-MM-DD`.',
+      notes: 'Markdown notes, up to 20,000 characters.',
+      tags: 'Short tags, each 1 to 50 characters.',
+      blocked: 'Whether work is blocked. Default false.',
+      blockerReason: 'Why it is blocked, when `blocked` is true.',
+      submissionDeadline: 'Submission deadline, `YYYY-MM-DD`.',
+      fundingRateSme: 'SME funding rate 0–100, for grant and tender tracks.',
+      maxProjectSize: 'Maximum project size, for grant and tender tracks.',
+      expectedPartners: 'Expected partners, for grant and tender tracks.',
+      isConsortiumLead: 'Whether this space leads a consortium.',
+      eligibleCountries: 'ISO country codes that may apply.',
+      callReference: 'Call or tender reference.',
+      programme: 'Funding programme name.',
+      eligibilityNotes: 'Eligibility notes.',
+      linkedinUrl: 'A web link for the organisation, http or https.',
+      contactUrl: 'A web link for the opportunity, http or https.',
+    },
+  },
+  hypha_update_deal: {
+    title: 'Edit a Pipeline opportunity',
+    description: [
+      'Edit one Pipeline opportunity of a Hypha space for the signed-in user, including moving it to another track or stage. Only the given fields change. Use it only when the user asked, and get their confirmation first.',
+      'Take `track` and `stage` slugs from `hypha_get_pipeline_config`. Changing the track without an explicit `stage` restarts the opportunity on the default open stage of that track. People are named by `handle`. The user must be a member or a delegate of the space and must have allowed this app to write Pipeline. Read it first with `hypha_get_deal`.',
+      SLUG_LINE,
+    ].join(' '),
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      dealId:
+        'The numeric id from `hypha_list_deals` or `hypha_get_deal`. Never guess it.',
+      title: 'The new title, 1 to 200 characters.',
+      track: 'Move to this track slug from `hypha_get_pipeline_config`.',
+      stage: 'Move to this stage slug from `hypha_get_pipeline_config`.',
+      status:
+        'Record status: `active`, `on_hold`, `won`, `lost` or `rejected`.',
+      priority: '`low`, `medium`, `high` or `critical`.',
+      value: 'Monetary value, 0 or more.',
+      currency: 'Currency symbol, up to 8 characters.',
+      country: 'ISO 3166-1 alpha-2 country code, or null to clear.',
+      region: 'Territory / owning-team label.',
+      contacts: 'Replace the named contacts.',
+      contactPerson: 'A free-text primary contact name, or null to clear.',
+      teamMembers:
+        'Replace the team with these `handle`s from `hypha_list_members`.',
+      accountManager: 'The account manager `handle`, or null to clear.',
+      owner: 'Transfer ownership to this member, named by `handle`.',
+      successRate:
+        'Per-opportunity success rate 0–100, or null to use the stage default.',
+      nextAction: 'The next action, or null to clear.',
+      nextActionDate:
+        'Date of the next action, `YYYY-MM-DD`, or null to clear.',
+      notes: 'Replace the markdown notes, or null to clear the text.',
+      tags: 'Replace the tags.',
+      blocked: 'Whether work is blocked.',
+      blockerReason: 'Why it is blocked, or null to clear.',
+      submissionDeadline:
+        'Submission deadline, `YYYY-MM-DD`, or null to clear.',
+      fundingRateSme: 'SME funding rate 0–100, or null to clear.',
+      maxProjectSize: 'Maximum project size, or null to clear.',
+      expectedPartners: 'Expected partners, or null to clear.',
+      isConsortiumLead:
+        'Whether this space leads a consortium, or null to clear.',
+      eligibleCountries: 'Replace eligible ISO country codes.',
+      callReference: 'Call or tender reference, or null to clear.',
+      programme: 'Funding programme name, or null to clear.',
+      eligibilityNotes: 'Eligibility notes, or null to clear.',
+      linkedinUrl: 'A web link for the organisation, or null to clear.',
+      contactUrl: 'A web link for the opportunity, or null to clear.',
+    },
+  },
+  hypha_delete_deal: {
+    title: 'Delete a Pipeline opportunity',
+    description: [
+      'Permanently delete one Pipeline opportunity of a Hypha space for the signed-in user. Use it only when the user asked, and get their confirmation first. There is no archive: the row is removed.',
+      'The user must be a member or a delegate of the space and must have allowed this app to write Pipeline.',
+      SLUG_LINE,
+    ].join(' '),
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      dealId:
+        'The numeric id from `hypha_list_deals` or `hypha_get_deal`. Never guess it.',
+    },
+    fields: {
+      deleted: 'True when the opportunity was deleted.',
+    },
+  },
 } as const;
 
 /** The `attention.text` of a signals list item, one sentence per reason (#2864). */
@@ -1224,6 +1434,30 @@ export const ERRORS = {
     unmatched:
       'Hypha could not use the user’s chat account from here, so nothing was sent. Opening the discussion in Hypha will not fix this: it is a problem on Hypha’s side that the Hypha team has to look at. Tell the user so, and do not try again.',
   },
+  pipelineNotAllowed:
+    'Only members and delegates of this space can read Pipeline here.',
+  pipelineWriteNotAllowed:
+    'You can create, edit and delete Pipeline opportunities only in spaces where you are a member or a delegate.',
+  pipelinePatchEmpty: 'Give at least one field to change. Nothing was changed.',
+  invalidTrack:
+    'That track is not one of this Pipeline. Use a `slug` from `hypha_get_pipeline_config` `tracks`. Nothing was written.',
+  invalidStage:
+    'That stage is not one of this Pipeline. Use a `slug` from `hypha_get_pipeline_config` `stages`. Nothing was written.',
+  invalidPipelineOwner:
+    'The owner must be a member or delegate of this space, named by the `handle` that `hypha_list_members` gives. Nothing was written.',
+  invalidAccountManager:
+    'The account manager must be a member or delegate of this space, named by the `handle` that `hypha_list_members` gives. Nothing was written.',
+  invalidTeamMembers:
+    'Each team member must be a member or delegate of this space, named by the `handle` that `hypha_list_members` gives. Nothing was written.',
+  pipelineCreateRateLimited:
+    'Too many Pipeline opportunities created in a short time.',
+  pipelineEditRateLimited: 'Too many Pipeline edits in a short time.',
+  pipelineCreateTimeout:
+    'The request took too long, so the opportunity may or may not have been created. Check with `hypha_list_deals` (`mine`) before trying again.',
+  pipelineUpdateTimeout:
+    'The request took too long, so the change may or may not have been made. Check with `hypha_get_deal` before trying again.',
+  pipelineDeleteTimeout:
+    'The request took too long, so the opportunity may or may not have been deleted. Check with `hypha_get_deal` before trying again.',
   writeTimeout:
     'The request took too long, so the signal may or may not have been created. Check with `hypha_list_signals` (`createdByMe`) before trying again; the same title and description within 10 minutes return the existing signal instead of a new one.',
   updateTimeout:
@@ -1243,6 +1477,8 @@ export const WRITE_SCOPE_MESSAGES: Readonly<Record<string, string>> = {
     'This app may not write quest drafts, post quest updates, create or edit quest tasks, or edit or delete quests yet. Reconnect it to Hypha and allow it to create quest drafts, post quest updates, create or edit quest tasks, and edit or delete quests.',
   'compass:write':
     'This app may not add Compass sections, edit drafts, withdraw suggestions or comment in their discussions yet. Reconnect it to Hypha and allow it to write Compass.',
+  'pipeline:write':
+    'This app may not create, edit or delete Pipeline opportunities yet. Reconnect it to Hypha and allow it to write Pipeline.',
 };
 
 export function writeScopeMessage(scope: string): string {

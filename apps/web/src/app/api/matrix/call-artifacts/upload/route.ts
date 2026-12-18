@@ -315,6 +315,7 @@ export async function POST(request: NextRequest) {
         parentId: spaces.parentId,
         web3SpaceId: spaces.web3SpaceId,
         chatRoomId: spaces.chatRoomId,
+        pipelineEnabled: spaces.pipelineEnabled,
       })
       .from(spaces)
       .leftJoin(coherences, eq(coherences.spaceId, spaces.id))

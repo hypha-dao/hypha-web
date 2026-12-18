@@ -11,6 +11,8 @@ import {
   COMPASS_CREATE_LIMITS,
   COMPASS_EDIT_LIMITS,
   COMPASS_COMMENT_LIMITS,
+  PIPELINE_CREATE_LIMITS,
+  PIPELINE_EDIT_LIMITS,
   asWriteRateLimiter,
   createMemoryWriteRateLimiter,
   type RateDecision,
@@ -254,6 +256,44 @@ export function compassCommentWindows(
     {
       name: 'compass-comment-hour',
       ruleId: env.WRITE_RATE_RULE_COMPASS_COMMENT_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of Pipeline creates. */
+export function pipelineCreateWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = PIPELINE_CREATE_LIMITS;
+  return [
+    {
+      name: 'pipeline-create-minute',
+      ruleId: env.WRITE_RATE_RULE_PIPELINE_CREATE_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'pipeline-create-hour',
+      ruleId: env.WRITE_RATE_RULE_PIPELINE_CREATE_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of Pipeline edits and deletes. */
+export function pipelineEditWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = PIPELINE_EDIT_LIMITS;
+  return [
+    {
+      name: 'pipeline-edit-minute',
+      ruleId: env.WRITE_RATE_RULE_PIPELINE_EDIT_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'pipeline-edit-hour',
+      ruleId: env.WRITE_RATE_RULE_PIPELINE_EDIT_HOUR,
       window: hour!,
     },
   ];

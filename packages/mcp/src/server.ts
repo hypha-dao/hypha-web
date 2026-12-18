@@ -38,6 +38,12 @@ import { registerCreateCompassSection } from './tools/create-compass-section';
 import { registerUpdateCompassSection } from './tools/update-compass-section';
 import { registerDeleteCompassSection } from './tools/delete-compass-section';
 import { registerCommentCompassSection } from './tools/comment-compass-section';
+import { registerGetPipelineConfig } from './tools/get-pipeline-config';
+import { registerListDeals } from './tools/list-deals';
+import { registerGetDeal } from './tools/get-deal';
+import { registerCreateDeal } from './tools/create-deal';
+import { registerUpdateDeal } from './tools/update-deal';
+import { registerDeleteDeal } from './tools/delete-deal';
 import { registerAgentGuide } from './register-guide';
 
 const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
@@ -58,6 +64,9 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_list_compass_sections: registerListCompassSections,
     hypha_get_compass_section: registerGetCompassSection,
     hypha_get_compass_section_discussion: registerGetCompassSectionDiscussion,
+    hypha_get_pipeline_config: registerGetPipelineConfig,
+    hypha_list_deals: registerListDeals,
+    hypha_get_deal: registerGetDeal,
     hypha_create_signal: registerCreateSignal,
     hypha_update_signal: registerUpdateSignal,
     hypha_vote_signal: registerVoteSignal,
@@ -72,6 +81,9 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_update_compass_section: registerUpdateCompassSection,
     hypha_delete_compass_section: registerDeleteCompassSection,
     hypha_comment_compass_section: registerCommentCompassSection,
+    hypha_create_deal: registerCreateDeal,
+    hypha_update_deal: registerUpdateDeal,
+    hypha_delete_deal: registerDeleteDeal,
   };
 
 /**
@@ -93,6 +105,9 @@ export const WRITE_TOOL_SCOPES: Readonly<Partial<Record<ToolName, string>>> = {
   hypha_update_compass_section: 'compass:write',
   hypha_delete_compass_section: 'compass:write',
   hypha_comment_compass_section: 'compass:write',
+  hypha_create_deal: 'pipeline:write',
+  hypha_update_deal: 'pipeline:write',
+  hypha_delete_deal: 'pipeline:write',
 };
 
 /**

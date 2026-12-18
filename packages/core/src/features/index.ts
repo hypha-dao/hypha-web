@@ -56,3 +56,30 @@ export * from './create-compass-section';
 export * from './update-compass-section';
 export * from './delete-compass-section';
 export * from './comment-compass-section';
+export * from './list-deals';
+export * from './get-deal';
+export * from './get-pipeline-config';
+export type {
+  PipelinePersonRef,
+  PipelineContact,
+  PresentedDeal,
+} from './pipeline-present';
+export {
+  createDeal as writeDeal,
+  type CreateDealInput as WriteDealInput,
+  type CreatedDeal,
+  type CreateDealDeps,
+  PIPELINE_WRITE_SCOPE,
+} from './create-deal';
+export {
+  updateDeal as patchDeal,
+  type UpdateDealInput as PatchDealInput,
+  type UpdatedDeal,
+  type UpdateDealDeps,
+} from './update-deal';
+export {
+  deleteDeal as removeDeal,
+  type DeleteDealInput,
+  type DeletedDeal,
+  type DeleteDealDeps,
+} from './delete-deal';
