@@ -222,11 +222,11 @@ export function SpaceConfigurationClient({
     }
 
     const spaceFields = { ...space };
-    delete spaceFields.theme;
     // Saving a theme refreshes these. They are not form fields, and a new
     // value here would wipe unsaved settings.
-    delete spaceFields.createdAt;
-    delete spaceFields.updatedAt;
+    Reflect.deleteProperty(spaceFields, 'theme');
+    Reflect.deleteProperty(spaceFields, 'createdAt');
+    Reflect.deleteProperty(spaceFields, 'updatedAt');
     return {
       ...spaceFields,
       title: space.title || '',
