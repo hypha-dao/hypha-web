@@ -20,6 +20,7 @@ import {
   useSpaceBySlug,
 } from '@hypha-platform/core/client';
 import {
+  overviewOpeningLoads,
   resolveSpaceOverviewLabel,
   visibleOverviewMainSections,
   visibleOverviewRailSections,
@@ -45,6 +46,7 @@ import {
 import type { Locale } from '@hypha-platform/i18n';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@hypha-platform/ui';
 import { EcosystemDiagram } from '@web/components/ecosystem-diagram';
+import { useBootHold } from '@hypha-platform/epics/boot-hold';
 import { useMembers } from '@web/hooks/use-members';
 
 import { ExportTokenHoldersButton } from './export-token-holders-button';
@@ -87,6 +89,11 @@ const SpaceTokenHolderDiagrams = dynamic(
 );
 
 const VISIBLE_MEMBERS = 8;
+/** One roster request. Walking every page recomputed the full roster each time. */
+const OPENING_MEMBER_PAGE = 48;
+const OPENING_SIGNAL_PAGE = 12;
+/** Matches the signal strip: a hung roster must not pin the splash. */
+const OPENING_HOLD_MS = 20_000;
 /** Matches PersonAvatar size="chat" (h-10). */
 const PORTRAIT_PX = 40;
 /** Tailwind `gap-3` between faces. */
@@ -186,6 +193,7 @@ function SpaceMemberCircles({
   people,
   membersHref,
   title,
+  total,
   loading = false,
 }: {
   people: Array<{
@@ -198,6 +206,8 @@ function SpaceMemberCircles({
   }>;
   membersHref: string;
   title: string;
+  /** Full roster size, so +N is right without downloading every page. */
+  total?: number;
   /** Skeleton faces while the roster is loading. */
   loading?: boolean;
 }) {
@@ -235,7 +245,8 @@ function SpaceMemberCircles({
   }, [ordered.length]);
 
   const visible = ordered.slice(0, fitCount);
-  const rest = ordered.length - visible.length;
+  const rosterTotal = total ?? ordered.length;
+  const rest = Math.max(0, rosterTotal - visible.length);
 
   return (
     <section aria-label={title} className="min-w-0 max-w-full">
@@ -493,6 +504,32 @@ function RowsSkeleton() {
   );
 }
 
+/** Mount children once they are near the viewport, so a phone opening skips them. */
+function WhenInView({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || shown) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setShown(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShown(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shown]);
+  return <div ref={ref}>{shown ? children : null}</div>;
+}
+
 export function SpaceDashboard({
   spaceSlug,
   showBanner = true,
@@ -514,7 +551,19 @@ export function SpaceDashboard({
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
   const noun = useSpaceNoun(space);
-  const overviewVisibility = mobileLayout ? { mobile: true } : undefined;
+  // Phone sections until the real width is known. The server and the first
+  // client render agree, so a phone does not start the desktop catalog,
+  // agreement dump, or treasury read before paint.
+  const [phone, setPhone] = useState(true);
+  useLayoutEffect(() => {
+    const mq = window.matchMedia('(max-width: 1279px)');
+    const apply = () => setPhone(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+  const overviewVisibility =
+    phone || mobileLayout ? { mobile: true } : undefined;
   // The rail is a right column from `lg`. Below that it stacks under the
   // main column, and those sections should keep the main-panel look.
   const [railColumn, setRailColumn] = useState(false);
@@ -542,21 +591,76 @@ export function SpaceDashboard({
     const text = resolveSpaceOverviewLabel(labels, key, locale, '').trim();
     return text || undefined;
   };
-  const { coherences, isLoading: signalsLoading } = useFindCoherences({
-    spaceSlug,
+  const openingLoads = overviewOpeningLoads([...mainSections, ...railSections]);
+  const peopleVisible =
+    mainSections.includes('people') || railSections.includes('people');
+  const ecosystemVisible =
+    mainSections.includes('ecosystem') || railSections.includes('ecosystem');
+  const rosterVisible = peopleVisible || ecosystemVisible;
+  const catalogSlug = openingLoads.catalog ? spaceSlug : undefined;
+  // The strip paints from one page. The full catalog still feeds the greeting
+  // counts and the quarter maps, and replaces the strip once it arrives so a
+  // higher-priority signal on a later page is not dropped.
+  const { coherences, isLoading: catalogLoading } = useFindCoherences({
+    spaceSlug: catalogSlug,
   });
+  const { coherences: signalPage, isLoading: signalPageLoading } =
+    useFindCoherences({
+      spaceSlug: catalogSlug,
+      pageSize: OPENING_SIGNAL_PAGE,
+    });
   const {
     persons,
     spaces: memberSpaces,
     isLoading: membersLoading,
   } = useMembers({
-    spaceSlug,
-    paginationDisabled: true,
+    spaceSlug: rosterVisible ? spaceSlug : undefined,
+    page: 1,
+    pageSize: OPENING_MEMBER_PAGE,
   });
+  useBootHold('space-people', peopleVisible && membersLoading, OPENING_HOLD_MS);
+  // Faces are one page. Membership for the greeting is an exact slug on the
+  // members route, which a signed-in white-label host already allows. The
+  // person's spaces list is refused there, so it cannot decide the greeting.
+  const faceList = persons.data ?? [];
+  const listedViewer =
+    person?.id != null && faceList.some((member) => member.id === person.id);
+  const rosterSettled = !rosterVisible || !membersLoading;
+  const probeViewer =
+    openingLoads.documents &&
+    Boolean(person?.slug) &&
+    rosterSettled &&
+    !listedViewer;
+  const viewerSlug = person?.slug;
+  const { data: viewerOnRoster } = useSWR(
+    probeViewer && viewerSlug
+      ? `/api/v1/spaces/${spaceSlug}/members?page=1&pageSize=1&personSlug=${encodeURIComponent(
+          viewerSlug,
+        )}`
+      : null,
+    async (endpoint) => {
+      const token = await getAccessToken();
+      const headers: HeadersInit = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const response = await fetch(endpoint, { headers });
+      if (!response.ok) {
+        throw new Error(`Membership lookup failed (${response.status})`);
+      }
+      const body = (await response.json()) as {
+        persons?: { data?: { slug?: string | null }[] };
+      };
+      const slug = viewerSlug?.toLowerCase();
+      return (body.persons?.data ?? []).some(
+        (member) => (member.slug ?? '').toLowerCase() === slug,
+      );
+    },
+  );
+  const viewerBelongs = listedViewer || viewerOnRoster === true;
   const { documents, isLoading: updatesLoading } =
     useSpaceDocumentsWithStatuses({
       spaceSlug,
       spaceId: space?.web3SpaceId,
+      enabled: openingLoads.documents,
     });
   const [visit, setVisit] = useState<{
     previous: Date | null;
@@ -595,7 +699,9 @@ export function SpaceDashboard({
   }, [person?.slug, spaceSlug]);
 
   const { data: treasury, isLoading: treasuryLoading } = useSWR(
-    spaceSlug ? [`/api/v1/spaces/${spaceSlug}/assets?bestEffort=true`] : null,
+    spaceSlug && openingLoads.treasury
+      ? [`/api/v1/spaces/${spaceSlug}/assets?bestEffort=true`]
+      : null,
     async ([endpoint]) => {
       const empty = { assets: [] as TreasuryAsset[], balance: 0 };
       const token = await getAccessToken();
@@ -628,6 +734,13 @@ export function SpaceDashboard({
     () => (coherences ?? []).filter((signal) => !signal.archived),
     [coherences],
   );
+  const stripSignals = useMemo(() => {
+    // A failed catalog leaves `coherences` undefined. Keep the page that
+    // already painted. An empty array is a successful catalog and wins.
+    const catalogReady = !catalogLoading && coherences != null;
+    const source = catalogReady ? coherences : signalPage ?? [];
+    return source.filter((signal) => !signal.archived);
+  }, [catalogLoading, coherences, signalPage]);
 
   const recentActivity = useMemo(() => {
     const rows = [
@@ -662,12 +775,10 @@ export function SpaceDashboard({
       );
   }, [openSignals]);
 
-  const people = persons.data ?? [];
-  const viewerBelongs =
-    !membersLoading &&
-    person?.id != null &&
-    people.some((member) => member.id === person.id);
+  const people = faceList;
+  const memberTotal = persons.pagination?.total ?? people.length;
   const spaces = memberSpaces.data ?? [];
+  const memberSpaceTotal = memberSpaces.pagination?.total ?? spaces.length;
   const assets = treasury?.assets ?? [];
   const treasuryBalance = treasury?.balance ?? 0;
   const home = `/${locale}/dho/${spaceSlug}`;
@@ -771,7 +882,7 @@ export function SpaceDashboard({
       signalSlug: signal.slug,
     };
   })();
-  const featuredSignals = [...openSignals]
+  const featuredSignals = [...stripSignals]
     .filter((signal): signal is typeof signal & { slug: string } =>
       Boolean(signal.slug),
     )
@@ -784,8 +895,10 @@ export function SpaceDashboard({
     })
     .slice(0, 4);
   const showTreasury = treasuryLoading || assets.length > 0;
-  const showEcosystem = spaces.length > 0 || space?.parentId != null;
-  const showSignals = signalsLoading || featuredSignals.length > 0;
+  const showEcosystem = memberSpaceTotal > 0 || space?.parentId != null;
+  const stripLoading =
+    signalPageLoading || (catalogLoading && featuredSignals.length === 0);
+  const showSignals = stripLoading || featuredSignals.length > 0;
 
   const greetingKey = GREETING[situation][turn % 2] ?? 'greetingQuietA';
   const greetingLine = (() => {
@@ -864,6 +977,7 @@ export function SpaceDashboard({
           people={membersLoading ? [] : people}
           membersHref={`${home}/members`}
           title={peopleTitle}
+          total={memberTotal}
           loading={membersLoading}
         />
       );
@@ -917,7 +1031,7 @@ export function SpaceDashboard({
             </Link>
           </div>
           <div className="mt-3 min-w-0 border border-border !bg-transparent">
-            {signalsLoading && featuredSignals.length === 0 ? (
+            {stripLoading && featuredSignals.length === 0 ? (
               <div className="flex flex-col divide-y divide-border">
                 <div className="p-4">
                   <RowsSkeleton />
@@ -955,7 +1069,7 @@ export function SpaceDashboard({
         </section>
       );
     }
-    if (section === 'quarter' && featuredSignals.length > 0) {
+    if (section === 'quarter' && openSignals.length > 0) {
       return (
         <SignalHeatMaps
           key="quarter"
@@ -963,7 +1077,7 @@ export function SpaceDashboard({
           href={`${home}/coherence`}
           openLabel={t('open')}
           signals={openSignals}
-          isLoading={signalsLoading}
+          isLoading={catalogLoading}
           empty={t('signalsEmpty')}
           hrefForType={(type) =>
             `${home}/coherence?type=${encodeURIComponent(type)}`
@@ -1277,7 +1391,13 @@ export function SpaceDashboard({
         )}
       >
         {mainSections.map((section) => renderSection(section, 'main'))}
-        <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
+        {phone ? (
+          <WhenInView>
+            <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
+          </WhenInView>
+        ) : (
+          <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
+        )}
       </div>
       {showRail ? (
         <aside

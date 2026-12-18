@@ -842,6 +842,23 @@ export function visibleOverviewRailSections(
   );
 }
 
+/**
+ * Which overview datasets the dashboard should start before paint.
+ * Needs, the signal list, and the quarter read the catalog. Needs and
+ * activity read agreements. Treasury and token holdings read balances.
+ * The default widgets load their own data and leave these off.
+ */
+export function overviewOpeningLoads(
+  sections: readonly SpaceOverviewSectionKey[],
+): { catalog: boolean; documents: boolean; treasury: boolean } {
+  const has = (key: SpaceOverviewSectionKey) => sections.includes(key);
+  return {
+    catalog: has('needs') || has('signals') || has('quarter'),
+    documents: has('needs') || has('activity'),
+    treasury: has('treasury') || has('token-holdings'),
+  };
+}
+
 export function moveVisibleOverviewSection(
   order: readonly string[] | null | undefined,
   key: SpaceOverviewSectionKey,

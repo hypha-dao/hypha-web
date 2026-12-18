@@ -38,6 +38,7 @@ export async function GET(
       pageSize: url.searchParams.get('pageSize') ?? undefined,
     });
     const searchTerm = url.searchParams.get('searchTerm') || undefined;
+    const personSlug = url.searchParams.get('personSlug') || undefined;
     const energySharingOnly =
       url.searchParams.get('energySharingOnly') === 'true';
     const includeDelegates =
@@ -62,6 +63,7 @@ export async function GET(
           page: pagination.page,
           pageSize: pagination.pageSize,
           searchTerm,
+          personSlug,
           energyMemberAddresses,
           includeDelegates,
         },

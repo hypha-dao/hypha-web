@@ -10,6 +10,7 @@ import {
 } from '@hypha-platform/epics';
 import { Button } from '@hypha-platform/ui';
 
+import { useOverviewOpeningHold } from './overview-opening-hold';
 import { firstTwoMarkdownParagraphs } from './overview-ops-helpers';
 import {
   OVERVIEW_HEADER_ICON,
@@ -49,6 +50,7 @@ export function OverviewMissionWidget({
     : '';
   const { heading, body } = firstTwoMarkdownParagraphs(missionText);
   const MissionIcon = SPACE_SECTION_NAV_ICONS.context;
+  useOverviewOpeningHold('overview-mission', contextLoading && !heading);
 
   return (
     <OverviewWidgetShell className="flex flex-col gap-3 p-4 sm:p-5">

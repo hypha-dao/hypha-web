@@ -232,6 +232,20 @@ export function appendPersonEntries(
   return extra.length === 0 ? [...entries] : [...entries, ...extra];
 }
 
+/** Exact slug match. A substring search can hide the viewer behind other names. */
+export function applyExactPersonSlugFilter(
+  entries: SpaceMemberRosterEntry[],
+  personSlug: string | undefined,
+): SpaceMemberRosterEntry[] {
+  if (!personSlug?.trim()) return entries;
+  const slug = personSlug.trim().toLowerCase();
+  return entries.filter(
+    (entry) =>
+      entry.member_kind === 'person' &&
+      (entry.person.slug ?? '').toLowerCase() === slug,
+  );
+}
+
 export function applySearchFilter(
   entries: SpaceMemberRosterEntry[],
   searchTerm: string | undefined,

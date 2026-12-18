@@ -42,7 +42,7 @@ export default async function OrganisationPage(props: PageProps) {
           />
         </div>
       ) : null}
-      <SpaceTabAccessWrapper spaceSlug={id}>
+      <SpaceTabAccessWrapper spaceSlug={id} holdWhilePending>
         <SpaceOpsHome spaceSlug={id} />
       </SpaceTabAccessWrapper>
     </>

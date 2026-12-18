@@ -83,25 +83,29 @@ export const useSpaceDocumentsWithStatuses = ({
   spaceSlug,
   spaceId,
   order,
+  enabled = true,
 }: {
   spaceSlug: string;
   spaceId: number | undefined | null;
   order?: Order<Document>;
+  /** Skip the chain read and the full agreement dump until this screen needs them. */
+  enabled?: boolean;
 }) => {
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { getAccessToken, isAuthenticated, isAuthLoading, accessTokenReady } =
     useAccessTokenReady();
+  const activeSpaceId = enabled ? spaceId : null;
   const {
     spaceProposalsIds,
     isLoading: isProposalsLoading,
     error: proposalsError,
-  } = useSpaceProposalsWeb3Rpc({ spaceId: spaceId });
+  } = useSpaceProposalsWeb3Rpc({ spaceId: activeSpaceId });
   const {
     withdrawnProposalsIds,
     isLoading: isWithdrawnLoading,
     error: withdrawnError,
   } = useWithdrawnProposalsWeb3Rpc({
-    spaceId: spaceId,
+    spaceId: activeSpaceId,
   });
 
   const getDirection = (dir: DirectionType) => {
@@ -130,7 +134,7 @@ export const useSpaceDocumentsWithStatuses = ({
   // + an actual access token, and key SWR by auth state so we refetch when
   // the session becomes usable.
   const shouldFetchDocuments =
-    Boolean(spaceSlug?.trim()) && !isAuthLoading && accessTokenReady;
+    enabled && Boolean(spaceSlug?.trim()) && !isAuthLoading && accessTokenReady;
 
   const {
     data: documentsFromDb,
@@ -167,7 +171,8 @@ export const useSpaceDocumentsWithStatuses = ({
     },
   );
 
-  const hasValidSpaceId = spaceId != null && Number.isFinite(Number(spaceId));
+  const hasValidSpaceId =
+    enabled && activeSpaceId != null && Number.isFinite(Number(activeSpaceId));
   const proposalsReady = !hasValidSpaceId || spaceProposalsIds != null;
   const documentsReady = Array.isArray(documentsFromDb);
 
@@ -250,18 +255,19 @@ export const useSpaceDocumentsWithStatuses = ({
   ]);
 
   const isLoading =
-    isAuthLoading ||
-    !accessTokenReady ||
-    (shouldFetchDocuments && isDocumentsLoading) ||
-    (hasValidSpaceId && isProposalsLoading) ||
-    isWithdrawnLoading ||
-    // Still assembling the intersection — keep the UI in a loading state so we
-    // never flash "List is empty" while chain proposal IDs are catching up.
-    (shouldFetchDocuments &&
-      !documentsError &&
-      !proposalsError &&
-      !withdrawnError &&
-      (!documentsReady || !proposalsReady));
+    enabled &&
+    (isAuthLoading ||
+      !accessTokenReady ||
+      (shouldFetchDocuments && isDocumentsLoading) ||
+      (hasValidSpaceId && isProposalsLoading) ||
+      isWithdrawnLoading ||
+      // Still assembling the intersection — keep the UI in a loading state so we
+      // never flash "List is empty" while chain proposal IDs are catching up.
+      (shouldFetchDocuments &&
+        !documentsError &&
+        !proposalsError &&
+        !withdrawnError &&
+        (!documentsReady || !proposalsReady)));
 
   return {
     documents: response,

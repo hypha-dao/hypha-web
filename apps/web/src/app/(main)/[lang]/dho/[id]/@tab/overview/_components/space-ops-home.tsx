@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
 import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
@@ -26,7 +26,7 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
   const { space } = useSpaceBySlug(spaceSlug);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mq = window.matchMedia('(max-width: 1279px)');
     const apply = () => setIsMobileViewport(mq.matches);
     apply();

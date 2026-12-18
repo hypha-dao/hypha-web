@@ -41,6 +41,10 @@ vi.mock('../space-access-denied', () => ({
 vi.mock('../../utils/transparency-access', () => ({
   checkAccess: () => gate.granted,
 }));
+vi.mock('../../../common/use-boot-hold', () => ({
+  useBootHold: () => undefined,
+  useBootCovering: () => false,
+}));
 
 import { SpaceTabAccessWrapper } from '../space-tab-access-wrapper';
 

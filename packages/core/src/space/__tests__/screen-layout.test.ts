@@ -27,6 +27,7 @@ import {
   SPACE_OVERVIEW_SECTION_KEYS,
   spaceScreenEditorKeys,
   spaceScreenShowsBanner,
+  overviewOpeningLoads,
   visibleOverviewMainSections,
   visibleOverviewRailSections,
   visibleOverviewSections,
@@ -273,6 +274,15 @@ describe('normalizeSpaceScreenLayout', () => {
       'upcoming-calls',
       'liquid-treasury',
     ]);
+    expect(
+      overviewOpeningLoads([
+        ...visibleOverviewMainSections(blank, { mobile: true }),
+        ...visibleOverviewRailSections(blank, { mobile: true }),
+      ]),
+    ).toEqual({ catalog: false, documents: false, treasury: false });
+    expect(
+      overviewOpeningLoads(['people', 'needs', 'treasury', 'activity']),
+    ).toEqual({ catalog: true, documents: true, treasury: true });
     // Saved screens but no overview → same shared dashboard defaults.
     const partial = normalizeSpaceScreenLayout({
       hidden: ['calendar'],
