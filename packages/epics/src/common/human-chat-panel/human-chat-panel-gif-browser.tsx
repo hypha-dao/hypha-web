@@ -205,7 +205,7 @@ export function HumanChatPanelGifBrowser({
       }}
     >
       <div
-        className="flex gap-1 overflow-x-auto px-2 pt-2"
+        className="flex items-stretch px-1 pt-1"
         role="toolbar"
         aria-label={t('gifCategories')}
       >
@@ -220,9 +220,9 @@ export function HumanChatPanelGifBrowser({
               aria-label={t(item.labelKey)}
               title={t(item.labelKey)}
               className={cn(
-                'flex h-9 w-9 shrink-0 items-center justify-center rounded-none text-muted-foreground',
+                'flex h-7 min-w-0 flex-1 items-center justify-center rounded-none text-muted-foreground',
                 selected
-                  ? 'text-primary shadow-[inset_0_-2px_0_0] shadow-primary'
+                  ? 'text-foreground shadow-[inset_0_-2px_0_0] shadow-foreground'
                   : 'hover:bg-muted hover:text-foreground',
               )}
               onClick={() => {
@@ -231,14 +231,14 @@ export function HumanChatPanelGifBrowser({
                 setDebouncedQuery('');
               }}
             >
-              <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
+              <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
             </button>
           );
         })}
       </div>
-      <label className="mx-2 mt-2 flex items-center gap-2 rounded-md border border-border px-3 py-1.5 focus-within:border-primary">
+      <label className="mx-1 mt-1 flex items-center gap-2 rounded-md border border-border px-2.5 py-1 focus-within:border-primary">
         <Search
-          className="h-4 w-4 shrink-0 text-muted-foreground"
+          className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
           aria-hidden
         />
         <input
@@ -249,7 +249,7 @@ export function HumanChatPanelGifBrowser({
           className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
         />
       </label>
-      <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <div className="mt-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">
         {load.status === 'loading' ? (
           <div className="flex h-full items-center justify-center text-muted-foreground">
             <Loader2
@@ -276,15 +276,14 @@ export function HumanChatPanelGifBrowser({
           </p>
         ) : null}
         {load.status === 'ready' ? (
-          <div className="grid grid-cols-2 gap-1">
+          <div className="columns-2 gap-0.5">
             {load.gifs.map((gif) => (
               <button
                 key={gif.id}
                 type="button"
                 disabled={attachingId !== null}
                 aria-label={gif.title || t('gifTab')}
-                className="relative overflow-hidden rounded-md bg-muted disabled:opacity-60"
-                style={{ aspectRatio: `${gif.width} / ${gif.height}` }}
+                className="relative mb-0.5 block w-full break-inside-avoid overflow-hidden rounded-none bg-muted disabled:opacity-60"
                 onClick={() => {
                   void attachGif(gif);
                 }}
@@ -293,7 +292,9 @@ export function HumanChatPanelGifBrowser({
                 <img
                   src={gif.previewUrl}
                   alt=""
-                  className="h-full w-full object-cover"
+                  width={gif.width}
+                  height={gif.height}
+                  className="block h-auto w-full"
                 />
                 {attachingId === gif.id ? (
                   <span className="absolute inset-0 flex items-center justify-center bg-background/60">

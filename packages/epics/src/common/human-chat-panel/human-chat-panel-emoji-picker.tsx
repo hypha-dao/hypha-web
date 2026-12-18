@@ -148,14 +148,14 @@ export function HumanChatPanelEmojiPicker({
           <div
             role="tablist"
             aria-label={`${t('emoji')}, ${t('gifTab')}`}
-            className="flex h-10 items-center gap-0.5 border-t border-border bg-popover px-2"
+            className="flex h-8 items-center gap-0.5 border-t border-border bg-popover px-2"
           >
             <button
               type="button"
               role="tab"
               aria-selected={panel === 'emoji'}
               className={cn(
-                'inline-flex h-10 items-center justify-center rounded-none border-b border-transparent bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground',
+                'inline-flex h-8 items-center justify-center rounded-none border-b border-transparent bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground',
                 panel === 'emoji' && 'border-accent-9 text-foreground',
               )}
               onClick={() => setPanel('emoji')}
@@ -167,7 +167,7 @@ export function HumanChatPanelEmojiPicker({
               role="tab"
               aria-selected={panel === 'gif'}
               className={cn(
-                'inline-flex h-10 items-center justify-center rounded-none border-b border-transparent bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground',
+                'inline-flex h-8 items-center justify-center rounded-none border-b border-transparent bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground',
                 panel === 'gif' && 'border-accent-9 text-foreground',
               )}
               onClick={() => setPanel('gif')}
