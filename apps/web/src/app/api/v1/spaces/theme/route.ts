@@ -206,11 +206,24 @@ function tagName(tag: string): string {
   return (tag.replace(/^\s*\/?/, '').split(/[\s/]/)[0] ?? '').toLowerCase();
 }
 
+/**
+ * ASCII-only fold so offsets stay aligned with `raw`. `toLowerCase()` can
+ * change length (e.g. Turkish İ), which breaks skipUntilEndTag.
+ */
+function asciiFold(raw: string): string {
+  let out = '';
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    out += code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : raw[i]!;
+  }
+  return out;
+}
+
 /** Drop tags, and the inside of script and style, without a tag expression. */
 function visibleText(bytes: Uint8Array): string {
   const raw = new TextDecoder().decode(bytes);
-  // One lowercased copy — skipUntilEndTag must not rescan the whole string.
-  const lower = raw.toLowerCase();
+  // One folded copy — skipUntilEndTag must not rescan the whole string.
+  const folded = asciiFold(raw);
   let text = '';
   let index = 0;
   while (index < raw.length) {
@@ -226,7 +239,7 @@ function visibleText(bytes: Uint8Array): string {
     const selfClosing = raw[close - 1] === '/';
     index = close + 1;
     if (!selfClosing && (name === 'script' || name === 'style')) {
-      index = skipUntilEndTag(raw, lower, index, name);
+      index = skipUntilEndTag(raw, folded, index, name);
     }
   }
   return text.replace(/\s+/g, ' ').trim().slice(0, 8000);
