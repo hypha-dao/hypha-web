@@ -469,6 +469,7 @@ export function SpaceThemeControl({
           <Button
             type="button"
             variant="outline"
+            className="self-start"
             disabled={!authToken || busy !== null}
             onClick={() => void propose()}
           >
