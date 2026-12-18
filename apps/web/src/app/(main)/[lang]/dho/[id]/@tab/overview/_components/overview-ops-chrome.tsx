@@ -1,7 +1,10 @@
+'use client';
+
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
+import { useBootCovering } from '@hypha-platform/epics/boot-hold';
 import type { ComponentType, ReactNode } from 'react';
 
 export function OverviewQuiet({ children }: { children: ReactNode }) {
@@ -9,6 +12,8 @@ export function OverviewQuiet({ children }: { children: ReactNode }) {
 }
 
 export function OverviewRowsSkeleton({ rows = 3 }: { rows?: number }) {
+  const covering = useBootCovering();
+  if (covering) return null;
   return (
     <div className="grid gap-3" aria-hidden>
       {Array.from({ length: rows }, (_, index) => (

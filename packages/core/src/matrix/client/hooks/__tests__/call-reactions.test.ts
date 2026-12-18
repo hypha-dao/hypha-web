@@ -80,13 +80,49 @@ describe('call reactions in Element Call’s format', () => {
   it('reads a reaction on the sender’s own current membership only', () => {
     expect(
       parseCallReaction(mockEvent(reaction('$alice', '🎉')), memberships),
-    ).toEqual({ userId: ALICE, emoji: '🎉' });
+    ).toEqual({ userId: ALICE, emoji: '🎉', mood: null });
     for (const event of [
       mockEvent(reaction('$bob', '🎉')),
       mockEvent(reaction('$alice', 'not an emoji')),
       mockEvent(reaction('$alice', undefined)),
     ]) {
       expect(parseCallReaction(event, memberships)).toBeNull();
+    }
+  });
+
+  const mood = (target: string, value: unknown) => ({
+    type: 'io.element.call.reaction',
+    content: {
+      'm.relates_to': { rel_type: 'm.reference', event_id: target },
+      emoji: '⚡',
+      name: 'generic',
+      'io.hypha.call.mood': value,
+    },
+  });
+
+  it.each(['energized', 'discouraged', 'tension'])(
+    'reads the %s mood',
+    (value) => {
+      expect(
+        parseCallReaction(mockEvent(mood('$alice', value)), memberships),
+      ).toEqual({ userId: ALICE, emoji: '⚡', mood: value });
+    },
+  );
+
+  it.each(['jubilant', '', 3, null])(
+    'reads an unknown mood (%j) as a plain emoji',
+    (value) => {
+      expect(
+        parseCallReaction(mockEvent(mood('$alice', value)), memberships),
+      ).toEqual({ userId: ALICE, emoji: '⚡', mood: null });
+    },
+  );
+
+  it('rejects a mood on somebody else’s or a replaced membership', () => {
+    for (const target of ['$bob', '$replaced']) {
+      expect(
+        parseCallReaction(mockEvent(mood(target, 'tension')), memberships),
+      ).toBeNull();
     }
   });
 

@@ -54,6 +54,46 @@ function sqlList(values: Array<number | string>) {
   );
 }
 
+function isOutsideTransaction(error: unknown): boolean {
+  const text = errorText(error);
+  return text.includes('transaction block') || text.includes('25P01');
+}
+
+/**
+ * A missing optional column aborts the surrounding transaction even when the
+ * caller catches it. Roll that statement back so the page read can still
+ * commit. Outside a transaction the savepoint is refused and the read runs
+ * as before.
+ */
+async function readOptionalColumn(
+  db: DatabaseInstance,
+  savepoint: string,
+  column: string,
+  read: () => unknown,
+): Promise<unknown> {
+  let hasSavepoint = false;
+  try {
+    await db.execute(sql.raw(`SAVEPOINT ${savepoint}`));
+    hasSavepoint = true;
+  } catch (error) {
+    if (!isOutsideTransaction(error)) throw error;
+  }
+  try {
+    const result = await read();
+    if (hasSavepoint) {
+      await db.execute(sql.raw(`RELEASE SAVEPOINT ${savepoint}`));
+    }
+    return result;
+  } catch (error) {
+    if (hasSavepoint) {
+      await db.execute(sql.raw(`ROLLBACK TO SAVEPOINT ${savepoint}`));
+      await db.execute(sql.raw(`RELEASE SAVEPOINT ${savepoint}`));
+    }
+    if (isMissingColumn(error, column)) return undefined;
+    throw error;
+  }
+}
+
 export async function readCoherenceCapitalsByIds(
   db: DatabaseInstance,
   ids: number[],
@@ -63,28 +103,32 @@ export async function readCoherenceCapitalsByIds(
   if (unique.length === 0 || coherenceCapitalsAvailable === false) {
     return capitals;
   }
-  try {
-    const result = await db.execute(
-      sql`select id, capitals from coherences where id in (${sqlList(unique)})`,
-    );
-    coherenceCapitalsAvailable = true;
-    for (const row of rowsOf(result)) {
-      if (!row || typeof row !== 'object') continue;
-      const id = Number((row as { id?: unknown }).id);
-      if (!Number.isInteger(id)) continue;
-      capitals.set(
-        id,
-        parseCapitalKeys((row as { capitals?: unknown }).capitals),
-      );
-    }
+  const result = await readOptionalColumn(
+    db,
+    'coherence_capitals_by_id',
+    'capitals',
+    () =>
+      db.execute(
+        sql`select id, capitals from coherences where id in (${sqlList(
+          unique,
+        )})`,
+      ),
+  );
+  if (result == null) {
+    coherenceCapitalsAvailable = false;
     return capitals;
-  } catch (error) {
-    if (isMissingColumn(error, 'capitals')) {
-      coherenceCapitalsAvailable = false;
-      return capitals;
-    }
-    throw error;
   }
+  coherenceCapitalsAvailable = true;
+  for (const row of rowsOf(result)) {
+    if (!row || typeof row !== 'object') continue;
+    const id = Number((row as { id?: unknown }).id);
+    if (!Number.isInteger(id)) continue;
+    capitals.set(
+      id,
+      parseCapitalKeys((row as { capitals?: unknown }).capitals),
+    );
+  }
+  return capitals;
 }
 
 export async function readCoherenceCapitalsBySlugs(
@@ -96,30 +140,32 @@ export async function readCoherenceCapitalsBySlugs(
   if (unique.length === 0 || coherenceCapitalsAvailable === false) {
     return capitals;
   }
-  try {
-    const result = await db.execute(
-      sql`select slug, capitals from coherences where slug in (${sqlList(
-        unique,
-      )})`,
-    );
-    coherenceCapitalsAvailable = true;
-    for (const row of rowsOf(result)) {
-      if (!row || typeof row !== 'object') continue;
-      const slug = (row as { slug?: unknown }).slug;
-      if (typeof slug !== 'string' || !slug) continue;
-      capitals.set(
-        slug,
-        parseCapitalKeys((row as { capitals?: unknown }).capitals),
-      );
-    }
+  const result = await readOptionalColumn(
+    db,
+    'coherence_capitals_by_slug',
+    'capitals',
+    () =>
+      db.execute(
+        sql`select slug, capitals from coherences where slug in (${sqlList(
+          unique,
+        )})`,
+      ),
+  );
+  if (result == null) {
+    coherenceCapitalsAvailable = false;
     return capitals;
-  } catch (error) {
-    if (isMissingColumn(error, 'capitals')) {
-      coherenceCapitalsAvailable = false;
-      return capitals;
-    }
-    throw error;
   }
+  coherenceCapitalsAvailable = true;
+  for (const row of rowsOf(result)) {
+    if (!row || typeof row !== 'object') continue;
+    const slug = (row as { slug?: unknown }).slug;
+    if (typeof slug !== 'string' || !slug) continue;
+    capitals.set(
+      slug,
+      parseCapitalKeys((row as { capitals?: unknown }).capitals),
+    );
+  }
+  return capitals;
 }
 
 export async function writeCoherenceCapitals(
@@ -128,21 +174,21 @@ export async function writeCoherenceCapitals(
   capitals: CapitalKey[],
 ): Promise<boolean> {
   if (coherenceCapitalsAvailable === false) return false;
-  try {
-    await db.execute(
-      sql`update coherences set capitals = ${JSON.stringify(
-        capitals,
-      )}::jsonb where id = ${coherenceId}`,
-    );
-    coherenceCapitalsAvailable = true;
-    return true;
-  } catch (error) {
-    if (isMissingColumn(error, 'capitals')) {
-      coherenceCapitalsAvailable = false;
-      return false;
-    }
-    throw error;
-  }
+  const wrote = await readOptionalColumn(
+    db,
+    'coherence_capitals_write',
+    'capitals',
+    async () => {
+      await db.execute(
+        sql`update coherences set capitals = ${JSON.stringify(
+          capitals,
+        )}::jsonb where id = ${coherenceId}`,
+      );
+      return true;
+    },
+  );
+  coherenceCapitalsAvailable = wrote === true;
+  return wrote === true;
 }
 
 export async function attachCoherenceCapitals<T extends { id: number }>(
@@ -169,25 +215,27 @@ export async function readTokenCapitals(
   const capitals = new Map<number, CapitalKey | null>();
   const unique = [...new Set(ids.filter((id) => Number.isInteger(id)))];
   if (unique.length === 0 || tokenCapitalAvailable === false) return capitals;
-  try {
-    const result = await db.execute(
-      sql`select id, capital from tokens where id in (${sqlList(unique)})`,
-    );
-    tokenCapitalAvailable = true;
-    for (const row of rowsOf(result)) {
-      if (!row || typeof row !== 'object') continue;
-      const id = Number((row as { id?: unknown }).id);
-      if (!Number.isInteger(id)) continue;
-      capitals.set(id, parseCapitalKey((row as { capital?: unknown }).capital));
-    }
+  const result = await readOptionalColumn(
+    db,
+    'token_capital_by_id',
+    'capital',
+    () =>
+      db.execute(
+        sql`select id, capital from tokens where id in (${sqlList(unique)})`,
+      ),
+  );
+  if (result == null) {
+    tokenCapitalAvailable = false;
     return capitals;
-  } catch (error) {
-    if (isMissingColumn(error, 'capital')) {
-      tokenCapitalAvailable = false;
-      return capitals;
-    }
-    throw error;
   }
+  tokenCapitalAvailable = true;
+  for (const row of rowsOf(result)) {
+    if (!row || typeof row !== 'object') continue;
+    const id = Number((row as { id?: unknown }).id);
+    if (!Number.isInteger(id)) continue;
+    capitals.set(id, parseCapitalKey((row as { capital?: unknown }).capital));
+  }
+  return capitals;
 }
 
 export async function writeTokenCapital(
@@ -196,23 +244,23 @@ export async function writeTokenCapital(
   capital: CapitalKey | null,
 ): Promise<boolean> {
   if (tokenCapitalAvailable === false) return false;
-  try {
-    if (capital == null) {
-      await db.execute(
-        sql`update tokens set capital = null where id = ${tokenId}`,
-      );
-    } else {
-      await db.execute(
-        sql`update tokens set capital = ${capital} where id = ${tokenId}`,
-      );
-    }
-    tokenCapitalAvailable = true;
-    return true;
-  } catch (error) {
-    if (isMissingColumn(error, 'capital')) {
-      tokenCapitalAvailable = false;
-      return false;
-    }
-    throw error;
-  }
+  const wrote = await readOptionalColumn(
+    db,
+    'token_capital_write',
+    'capital',
+    async () => {
+      if (capital == null) {
+        await db.execute(
+          sql`update tokens set capital = null where id = ${tokenId}`,
+        );
+      } else {
+        await db.execute(
+          sql`update tokens set capital = ${capital} where id = ${tokenId}`,
+        );
+      }
+      return true;
+    },
+  );
+  tokenCapitalAvailable = wrote === true;
+  return wrote === true;
 }

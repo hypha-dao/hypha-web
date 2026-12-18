@@ -9,7 +9,7 @@ import type { DbConfig } from '../../common/server/types';
 /**
  * The Space-to-channel index (#2784), in the platform database: the one place a Space's slug is
  * taken, for every channel, and the record of which channel owns an on-chain Space. Hypha's own
- * Spaces are written by a database trigger (migration 0131); these functions are for a channel with
+ * Spaces are written by a database trigger (migration 0133); these functions are for a channel with
  * its own database, whose app operations take a slug here before that database is written:
  *
  * approve ──reserve──▶ reserved, up to 24 hours ──hash known──▶ held ──confirm──▶ owned

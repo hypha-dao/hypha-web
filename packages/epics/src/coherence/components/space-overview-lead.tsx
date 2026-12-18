@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Radio, Sparkles } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -10,7 +11,7 @@ import { SidebarProvider } from '@hypha-platform/ui';
 import { cn, stripDescription } from '@hypha-platform/ui-utils';
 
 import { ActionGate } from '../../common/action-capabilities';
-import { AiLeftPanel } from '../../common/ai-left-panel';
+import { useBootHold } from '../../common/use-boot-hold';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { OptimizedAvatarImage } from '../../common/optimized-avatar-image';
 import {
@@ -40,6 +41,19 @@ const CARD_WIDTH =
 const CARD_IMAGE = 'mb-2.5 aspect-[16/9] w-full object-cover';
 const ARROW =
   'box-border grid h-[36px] w-[36px] min-h-[36px] min-w-[36px] shrink-0 place-items-center border border-border bg-transparent p-0 text-foreground transition-colors hover:bg-foreground/5';
+
+/** Enough cards to fill the opening strip. One page, then stop. */
+const OPENING_SIGNAL_PAGE = 12;
+/** A hung signal read must not pin the splash for the rest of the visit. */
+const OPENING_HOLD_MS = 20_000;
+
+const AiLeftPanel = dynamic(
+  () => import('../../common/ai-left-panel').then((mod) => mod.AiLeftPanel),
+  {
+    ssr: false,
+    loading: () => <div className="min-h-[24rem]" aria-hidden />,
+  },
+);
 
 const SPACE_ASK_ARTICLES = new Set([
   'a',
@@ -110,6 +124,7 @@ export function SpaceOverviewLead({
     spaceSlug,
     includeArchived: false,
     orderBy: 'mostrecent',
+    pageSize: OPENING_SIGNAL_PAGE,
   });
   const {
     votingMode,
@@ -134,7 +149,13 @@ export function SpaceOverviewLead({
       : null;
   const signals = (coherences ?? [])
     .filter((signal) => signal.title?.trim())
-    .slice(0, 12);
+    .slice(0, OPENING_SIGNAL_PAGE);
+  const stripWaiting =
+    part === 'around' &&
+    signals.length === 0 &&
+    !error &&
+    (isLoading || spaceLoading);
+  useBootHold('space-around', stripWaiting, OPENING_HOLD_MS);
 
   const scrollStrip = (direction: -1 | 1) => {
     const strip = stripRef.current;

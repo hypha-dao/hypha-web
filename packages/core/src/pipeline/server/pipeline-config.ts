@@ -9,6 +9,8 @@ import {
   type PipelineConfigPatch,
 } from '../pipeline-config';
 
+export { assertDealFitsPipelineConfig } from '../pipeline-config';
+
 export async function readPipelineConfig(
   { spaceId }: { spaceId: number },
   { db }: DbConfig,
@@ -113,25 +115,4 @@ export async function updatePipelineConfig(
 
     return normalizePipelineConfig(updated.pipelineConfig);
   });
-}
-
-export function assertDealFitsPipelineConfig(
-  input: {
-    pipelineSwimlane?: string;
-    pipelineStatus?: string;
-  },
-  config: PipelineConfig,
-): void {
-  if (
-    input.pipelineSwimlane &&
-    !config.tracks.some((track) => track.slug === input.pipelineSwimlane)
-  ) {
-    throw new Error(`Unknown track "${input.pipelineSwimlane}" for this space`);
-  }
-  if (
-    input.pipelineStatus &&
-    !config.stages.some((stage) => stage.slug === input.pipelineStatus)
-  ) {
-    throw new Error(`Unknown stage "${input.pipelineStatus}" for this space`);
-  }
 }

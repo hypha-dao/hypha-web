@@ -75,7 +75,12 @@ export {
 } from './call-pairwise-retry-env';
 export { isCallMobileViewport } from './call-mobile-screenshare-policy';
 export {
-  CALL_FLOATING_REACTION_MS,
+  CALL_EMOJI_REACTION_MAX,
+  CALL_EMOJI_REACTION_MS,
+  CALL_MOOD_CONTENT_KEY,
+  CALL_MOOD_EMOJI,
+  CALL_MOOD_MS,
+  type CallMood,
   CALL_RAISE_HAND_KEY,
   CALL_RAISE_HAND_NOTICE_TYPE,
   CALL_REACTION_EVENT_TYPE,

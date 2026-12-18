@@ -18,7 +18,7 @@ import { SLUG_HOLD_MS } from '../../../app-operations/status';
 /**
  * The Space-to-channel index (#2784) on a real database: one answer when two channels race for a
  * slug or an on-chain Space, Hypha's Spaces indexed by the trigger in the transaction that writes
- * them, and the backfill of migration 0131.
+ * them, and the backfill of migration 0133.
  *
  * Runs only when CHANNEL_TEST_PLATFORM_DATABASE_URL is set: a throwaway database with every
  * migration applied, never a shared, preview or production one.
@@ -30,7 +30,7 @@ const RUN = `${Date.now() % 1_000_000}`;
 const WEB3 = 910_000_000 + Number(RUN) * 20;
 const MIGRATION = resolve(
   __dirname,
-  '../../../../../storage-postgres/migrations/0131_space_channel_index.sql',
+  '../../../../../storage-postgres/migrations/0133_space_channel_index.sql',
 );
 
 describe.skipIf(!URL)('Space-to-channel index (database)', () => {

@@ -8,6 +8,7 @@ import { CoherenceType } from '../../coherence-types';
 import { CoherenceTag } from '../../coherence-tags';
 import { CoherencePriority } from '../../coherence-priorities';
 import type { Coherence, CoherenceUpvoteSummary } from '../../types';
+import { collectCoherencePages } from '../collect-coherence-pages';
 
 function dueAtTimeMs(value: Date | null | undefined): number | null {
   if (value == null) return null;
@@ -24,6 +25,11 @@ export interface CoherenceQuery {
   priority?: CoherencePriority;
   includeArchived?: boolean;
   orderBy?: 'mostrecent' | 'mostmessages' | 'mostviews' | 'mostupvoted';
+  /**
+   * Fetch this many rows and stop. The opening strip uses it so the screen
+   * does not walk every page of the catalog before it can paint.
+   */
+  pageSize?: number;
 }
 
 const COHERENCES_REFRESH_MS = 60_000;
@@ -352,6 +358,7 @@ function buildCoherencesUrl(
   spaceSlug: string,
   query: Omit<CoherenceQuery, 'spaceSlug'>,
   page: number,
+  pageSize: number,
 ): string {
   const params = new URLSearchParams();
   if (query.search?.trim()) params.set('search', query.search.trim());
@@ -365,7 +372,7 @@ function buildCoherencesUrl(
   if (query.includeArchived) params.set('includeArchived', 'true');
   if (query.orderBy) params.set('orderBy', query.orderBy);
   params.set('page', String(page));
-  params.set('pageSize', String(COHERENCES_PAGE_SIZE));
+  params.set('pageSize', String(pageSize));
   const qs = params.toString();
   return `/api/v1/spaces/${encodeURIComponent(spaceSlug)}/coherences${
     qs ? `?${qs}` : ''
@@ -383,20 +390,19 @@ async function fetchAllCoherences(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const all: Coherence[] = [];
-  let page = 1;
-
-  while (true) {
-    const url = buildCoherencesUrl(spaceSlug, query, page);
+  const pageSize = query.pageSize ?? COHERENCES_PAGE_SIZE;
+  const all = await collectCoherencePages(async (page) => {
+    const url = buildCoherencesUrl(spaceSlug, query, page, pageSize);
     const response = await fetch(url, { headers });
     if (!response.ok) {
       throw new Error(`Failed to fetch coherences: ${response.status}`);
     }
     const payload = (await response.json()) as PaginatedResponse<Coherence>;
-    all.push(...payload.data);
-    if (!payload.pagination.hasNextPage) break;
-    page += 1;
-  }
+    return {
+      data: payload.data,
+      hasNextPage: payload.pagination.hasNextPage,
+    };
+  }, query.pageSize != null);
 
   return mergePendingSignalUpvotes(
     spaceSlug,
@@ -413,6 +419,7 @@ export const useFindCoherences = ({
   priority,
   includeArchived,
   orderBy,
+  pageSize,
 }: CoherenceQuery) => {
   const { getAccessToken } = useAuthentication();
   const { cache } = useSWRConfig();
@@ -428,6 +435,7 @@ export const useFindCoherences = ({
         priority ?? '',
         includeArchived ? '1' : '0',
         orderBy ?? 'mostrecent',
+        pageSize ?? 'all',
       ] as const)
     : null;
 
@@ -448,6 +456,7 @@ export const useFindCoherences = ({
           priority,
           includeArchived,
           orderBy,
+          pageSize,
         },
         getAccessToken,
       ),

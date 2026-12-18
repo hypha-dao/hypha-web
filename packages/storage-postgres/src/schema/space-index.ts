@@ -18,7 +18,7 @@ export type SpaceSlugState = (typeof SPACE_SLUG_STATES)[number];
  * The Space-to-channel index (#2784): slugs are unique across all channels, and this table in the
  * platform database is the one place they are taken. Matched exactly as stored.
  *
- * - Hypha's own Spaces are written by a trigger on `spaces` (migration 0131), in the transaction
+ * - Hypha's own Spaces are written by a trigger on `spaces` (migration 0133), in the transaction
  *   that writes the Space: no code path can miss it.
  * - Another channel's slugs are reserved and claimed by the app operation flow, before the
  *   channel's own database is written (`space-index` in core).

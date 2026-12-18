@@ -4,6 +4,8 @@ import { EventType, RoomEvent } from 'matrix-js-sdk';
 import type { MatrixClient, MatrixEvent, Room } from 'matrix-js-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { CallMood } from '@hypha-platform/core/client';
+
 import { useCallReactions } from '../use-call-reactions';
 
 const ROOM_ID = '!call:example.org';
@@ -224,10 +226,19 @@ async function react(member: Member, emoji: string) {
   });
 }
 
-const floating = (viewer: Member, userId: string) =>
+async function mood(member: Member, kind: CallMood) {
+  await act(async () => {
+    await member.hook.result.current.sendMood(kind);
+  });
+}
+
+const emojiOn = (viewer: Member, userId: string) =>
   viewer.hook.result.current
-    .getFloatingReactions(userId)
-    .map((reaction) => reaction.emoji);
+    .getTileReactions(userId)
+    .emoji.map((reaction) => reaction.emoji);
+
+const moodOn = (viewer: Member, userId: string) =>
+  viewer.hook.result.current.getTileReactions(userId).mood?.kind ?? null;
 
 const hands = (viewer: Member) =>
   viewer.hook.result.current.raisedHands.map((entry) => entry.userId);
@@ -275,17 +286,156 @@ describe('useCallReactions between two people who each joined on their own', () 
     expect(alice.hook.result.current.localHandRaised).toBe(false);
   });
 
-  it('floats a reaction on the other screen for 3 s and drops extras meanwhile', async () => {
+  /** A reaction as another client would put it on the wire, without that client's own limits. */
+  const publishReaction = (
+    server: ReturnType<typeof createServer>,
+    from: Member,
+    content: Content,
+  ) =>
+    act(() => {
+      server.publish({
+        type: 'io.element.call.reaction',
+        sender: from.own.userId,
+        content: {
+          'm.relates_to': {
+            rel_type: 'm.reference',
+            event_id: from.own.eventId,
+          },
+          name: 'generic',
+          ...content,
+        },
+      });
+    });
+
+  it.each([
+    ['energized', '⚡'],
+    ['discouraged', '😔'],
+    ['tension', '😤'],
+  ] as const)(
+    'shows the %s mood on both screens for 5 s',
+    async (kind, emoji) => {
+      const server = createServer();
+      const alice = await server.join(ALICE);
+      const bob = await server.join(BOB);
+
+      await mood(alice, kind);
+
+      expect(alice.client.sendEvent).toHaveBeenCalledWith(
+        ROOM_ID,
+        'io.element.call.reaction',
+        {
+          'm.relates_to': {
+            rel_type: 'm.reference',
+            event_id: alice.own.eventId,
+          },
+          emoji,
+          name: 'generic',
+          'io.hypha.call.mood': kind,
+        },
+      );
+      for (const viewer of [alice, bob]) {
+        expect(moodOn(viewer, ALICE)).toBe(kind);
+        expect(emojiOn(viewer, ALICE)).toEqual([]);
+      }
+      expect(alice.hook.result.current.localMood).toBe(kind);
+      expect(bob.hook.result.current.localMood).toBeNull();
+
+      await advance(4_999);
+      expect(moodOn(bob, ALICE)).toBe(kind);
+      await advance(1);
+      for (const viewer of [alice, bob])
+        expect(moodOn(viewer, ALICE)).toBeNull();
+      expect(alice.hook.result.current.localMood).toBeNull();
+    },
+  );
+
+  it('makes the sender wait out its own mood', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+
+    await mood(alice, 'energized');
+    await advance(4_999);
+    await mood(alice, 'tension');
+
+    expect(alice.client.sendEvent).toHaveBeenCalledTimes(1);
+    expect(moodOn(alice, ALICE)).toBe('energized');
+
+    await advance(1);
+    await mood(alice, 'tension');
+    expect(moodOn(bob, ALICE)).toBe('tension');
+  });
+
+  it('takes one mood from two clicks in the same moment', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+
+    await act(async () => {
+      await Promise.all([
+        alice.hook.result.current.sendMood('energized'),
+        alice.hook.result.current.sendMood('tension'),
+      ]);
+    });
+
+    expect(alice.client.sendEvent).toHaveBeenCalledTimes(1);
+    expect(moodOn(alice, ALICE)).toBe('energized');
+  });
+
+  it('replaces a running mood on the receiver, for a full 5 s of its own', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+
+    await mood(alice, 'energized');
+    await advance(4_900);
+    publishReaction(server, alice, {
+      emoji: '😤',
+      'io.hypha.call.mood': 'tension',
+    });
+    expect(moodOn(bob, ALICE)).toBe('tension');
+
+    /** The first mood's timer is due now and must not end the second. */
+    await advance(4_999);
+    expect(moodOn(bob, ALICE)).toBe('tension');
+    await advance(1);
+    expect(moodOn(bob, ALICE)).toBeNull();
+  });
+
+  it('stamps a mood with the receiver’s own clock', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+
+    act(() => {
+      server.publish(
+        {
+          type: 'io.element.call.reaction',
+          sender: ALICE,
+          content: {
+            'm.relates_to': {
+              rel_type: 'm.reference',
+              event_id: alice.own.eventId,
+            },
+            emoji: '⚡',
+            name: 'generic',
+            'io.hypha.call.mood': 'energized',
+          },
+        },
+        { ownClock: 3_000 },
+      );
+    });
+
+    expect(
+      bob.hook.result.current.getTileReactions(ALICE).mood?.startedAt,
+    ).toBe(Date.parse('2026-01-15T12:00:00Z'));
+  });
+
+  it('stacks emoji on both screens, each for 4.5 s', async () => {
     const server = createServer();
     const alice = await server.join(ALICE);
     const bob = await server.join(BOB);
 
     await react(alice, '👍');
-    await react(alice, '🎉');
-
-    expect(floating(alice, ALICE)).toEqual(['👍']);
-    expect(floating(bob, ALICE)).toEqual(['👍']);
-    expect(alice.client.sendEvent).toHaveBeenCalledTimes(1);
     expect(alice.client.sendEvent).toHaveBeenCalledWith(
       ROOM_ID,
       'io.element.call.reaction',
@@ -298,29 +448,232 @@ describe('useCallReactions between two people who each joined on their own', () 
         name: 'thumbsup',
       },
     );
+    await advance(1_000);
+    await react(alice, '🎉');
 
-    // A sender that does not limit itself is limited by the receiver.
+    for (const viewer of [alice, bob]) {
+      expect(emojiOn(viewer, ALICE)).toEqual(['👍', '🎉']);
+      expect(moodOn(viewer, ALICE)).toBeNull();
+    }
+    await advance(3_500);
+    expect(emojiOn(bob, ALICE)).toEqual(['🎉']);
+    await advance(1_000);
+    expect(emojiOn(bob, ALICE)).toEqual([]);
+  });
+
+  it('pushes the oldest emoji out after five, even from a sender with no cap', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+
+    for (const emoji of ['👍', '👏', '❤️', '😂', '😮', '🎉']) {
+      publishReaction(server, alice, { emoji });
+    }
+
+    expect(emojiOn(bob, ALICE)).toEqual(['👏', '❤️', '😂', '😮', '🎉']);
+    const ids = bob.hook.result.current
+      .getTileReactions(ALICE)
+      .emoji.map((entry) => entry.id);
+    expect(new Set(ids).size).toBe(5);
+  });
+
+  it('caps its own sends at five emoji per 4.5 s', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+
+    for (let i = 0; i < 12; i += 1) await react(alice, '👍');
+    expect(alice.client.sendEvent).toHaveBeenCalledTimes(5);
+
+    await advance(4_499);
+    await react(alice, '🎉');
+    expect(alice.client.sendEvent).toHaveBeenCalledTimes(5);
+    await advance(1);
+    await react(alice, '🎉');
+    expect(alice.client.sendEvent).toHaveBeenCalledTimes(6);
+    expect(emojiOn(alice, ALICE)).toEqual(['🎉']);
+  });
+
+  it('says when the cap is reached, and when it is over', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const capped = () => alice.hook.result.current.localEmojiCapped;
+
+    for (let i = 0; i < 4; i += 1) await react(alice, '👍');
+    expect(capped()).toBe(false);
+    await react(alice, '👍');
+    expect(capped()).toBe(true);
+    await advance(4_500);
+    expect(capped()).toBe(false);
+  });
+
+  it('sends Be right back past the emoji cap, once while it shows', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+
+    for (let i = 0; i < 5; i += 1) await react(alice, '👍');
+    await react(alice, '⏳');
+    expect(alice.client.sendEvent).toHaveBeenCalledTimes(6);
+    expect(emojiOn(bob, ALICE).at(-1)).toBe('⏳');
+    await react(alice, '⏳');
+    expect(alice.client.sendEvent).toHaveBeenCalledTimes(6);
+    await advance(4_500);
+    await react(alice, '⏳');
+    expect(alice.client.sendEvent).toHaveBeenCalledTimes(7);
+  });
+
+  it('gives the emoji a failed Be right back pushed out its place back', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const five = ['👍', '👏', '🎉', '😂', '🚀'];
+
+    for (const emoji of five) await react(alice, emoji);
+    let fail = (_: Error) => {};
+    alice.client.sendEvent.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          fail = reject;
+        }),
+    );
     act(() => {
-      server.publish({
-        type: 'io.element.call.reaction',
-        sender: ALICE,
-        content: {
-          'm.relates_to': {
-            rel_type: 'm.reference',
-            event_id: alice.own.eventId,
-          },
-          emoji: '👏',
-          name: 'clapping',
-        },
-      });
+      void alice.hook.result.current.sendReaction('⏳');
     });
-    expect(floating(bob, ALICE)).toEqual(['👍']);
+    expect(emojiOn(alice, ALICE)).toEqual([...five.slice(1), '⏳']);
+    await act(async () => fail(new Error('offline')));
+    await settle();
+    expect(emojiOn(alice, ALICE)).toEqual(five);
+    await advance(4_500);
+    expect(emojiOn(alice, ALICE)).toEqual([]);
+    warn.mockRestore();
+  });
 
-    await advance(3_000);
-    expect(floating(bob, ALICE)).toEqual([]);
+  it('does not count a failed send against the cap', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const server = createServer();
+    const alice = await server.join(ALICE);
+
+    for (let i = 0; i < 5; i += 1) {
+      alice.client.sendEvent.mockRejectedValueOnce(new Error('offline'));
+      await react(alice, '👍');
+    }
+    expect(alice.hook.result.current.localEmojiCapped).toBe(false);
+    await react(alice, '🎉');
+    expect(emojiOn(alice, ALICE)).toEqual(['🎉']);
+    warn.mockRestore();
+  });
+
+  it('flashes for 900 ms after the newest emoji, and not for a mood', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+    const flash = () => bob.hook.result.current.getTileReactions(ALICE).flashId;
+
+    await mood(alice, 'energized');
+    expect(flash()).toBeNull();
+
+    await react(alice, '👍');
+    const first = flash();
+    expect(first).not.toBeNull();
+    await advance(600);
+    await react(alice, '🎉');
+    const second = flash();
+    expect(second).not.toBe(first);
+    await advance(600);
+    expect(flash()).toBe(second);
+    await advance(300);
+    expect(flash()).toBeNull();
+  });
+
+  it('keeps a mood and emoji independent of each other', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+
+    await mood(alice, 'discouraged');
+    await react(alice, '👍');
+    expect(moodOn(bob, ALICE)).toBe('discouraged');
+    expect(emojiOn(bob, ALICE)).toEqual(['👍']);
+
+    await advance(4_500);
+    expect(moodOn(bob, ALICE)).toBe('discouraged');
+    expect(emojiOn(bob, ALICE)).toEqual([]);
 
     await react(alice, '🎉');
-    expect(floating(bob, ALICE)).toEqual(['🎉']);
+    await advance(500);
+    expect(moodOn(bob, ALICE)).toBeNull();
+    expect(emojiOn(bob, ALICE)).toEqual(['🎉']);
+  });
+
+  it('shows an unknown mood as the emoji it was sent with', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+
+    publishReaction(server, alice, {
+      emoji: '🤠',
+      'io.hypha.call.mood': 'jubilant',
+    });
+
+    expect(moodOn(bob, ALICE)).toBeNull();
+    expect(emojiOn(bob, ALICE)).toEqual(['🤠']);
+  });
+
+  it('takes a mood or an emoji back off the tile when the send fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const server = createServer();
+    const alice = await server.join(ALICE);
+
+    alice.client.sendEvent.mockRejectedValueOnce(new Error('offline'));
+    await mood(alice, 'tension');
+    expect(moodOn(alice, ALICE)).toBeNull();
+    alice.client.sendEvent.mockRejectedValueOnce(new Error('offline'));
+    await react(alice, '👍');
+    expect(emojiOn(alice, ALICE)).toEqual([]);
+
+    /** And the failed mood does not make them wait. */
+    await mood(alice, 'tension');
+    expect(moodOn(alice, ALICE)).toBe('tension');
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  it('clears moods, emoji and the send cap on a room change', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const hookClient = alice.client as unknown as MatrixClient;
+    const view = renderHook(
+      (props: { roomId: string }) =>
+        useCallReactions({
+          client: hookClient,
+          roomId: props.roomId,
+          memberships: [alice.own],
+          callState: 'connected',
+          currentUserId: ALICE,
+        }),
+      { initialProps: { roomId: ROOM_ID } },
+    );
+    await settle();
+    await act(async () => {
+      await view.result.current.sendMood('energized');
+      for (let i = 0; i < 5; i += 1)
+        await view.result.current.sendReaction('👍');
+    });
+    expect(view.result.current.localMood).toBe('energized');
+
+    view.rerender({ roomId: '!other:example.org' });
+    await settle();
+
+    expect(view.result.current.getTileReactions(ALICE)).toEqual({
+      mood: null,
+      emoji: [],
+      flashId: null,
+    });
+    alice.client.sendEvent.mockClear();
+    await act(async () => {
+      await view.result.current.sendReaction('🎉');
+    });
+    expect(alice.client.sendEvent).toHaveBeenCalledTimes(1);
   });
 
   it('shows a late joiner the hands already raised, read from the server', async () => {
@@ -335,7 +688,7 @@ describe('useCallReactions between two people who each joined on their own', () 
     const carol = await server.join(CAROL);
 
     expect(hands(carol)).toEqual([ALICE]);
-    expect(floating(carol, ALICE)).toEqual([]);
+    expect(emojiOn(carol, ALICE)).toEqual([]);
     expect(carol.client.relations).toHaveBeenCalledWith(
       ROOM_ID,
       alice.own.eventId,
@@ -399,8 +752,8 @@ describe('useCallReactions between two people who each joined on their own', () 
     });
 
     expect(hands(bob)).toEqual([]);
-    expect(floating(bob, CAROL)).toEqual([]);
-    expect(floating(bob, ALICE)).toEqual([]);
+    expect(emojiOn(bob, CAROL)).toEqual([]);
+    expect(emojiOn(bob, ALICE)).toEqual([]);
   });
 
   it('takes one click at a time while a hand is being sent', async () => {
@@ -456,12 +809,12 @@ describe('useCallReactions between two people who each joined on their own', () 
       server.publish(reaction, { history: true });
       server.publish(reaction, { age: 60_000 });
     });
-    expect(floating(bob, ALICE)).toEqual([]);
+    expect(emojiOn(bob, ALICE)).toEqual([]);
 
     act(() => {
       server.publish(reaction, { age: 1_000 });
     });
-    expect(floating(bob, ALICE)).toEqual(['👍']);
+    expect(emojiOn(bob, ALICE)).toEqual(['👍']);
   });
 
   it('orders hands by the server’s time, not the clicker’s clock', async () => {
