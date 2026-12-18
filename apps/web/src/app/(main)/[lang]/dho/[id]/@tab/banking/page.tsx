@@ -1,7 +1,6 @@
 import { Locale } from '@hypha-platform/i18n';
 import { BankingSection, SpaceTabAccessWrapper } from '@hypha-platform/epics';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
+import { getSpaceShell } from '@web/lib/space-shell';
 import { canConvertToBigInt } from '@hypha-platform/ui-utils';
 
 type PageProps = {
@@ -11,7 +10,7 @@ type PageProps = {
 export default async function BankingPage(props: PageProps) {
   const params = await props.params;
   const { id } = params;
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await getSpaceShell(id);
 
   const web3SpaceId =
     spaceFromDb?.web3SpaceId != null &&

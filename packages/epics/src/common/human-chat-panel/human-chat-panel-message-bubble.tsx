@@ -77,6 +77,7 @@ import {
 import {
   type ChatPanelAttachmentMedia,
   isChatPanelAudioFile,
+  isChatPanelGifImage,
   isChatPanelVideoFile,
 } from './chat-panel-media-types';
 import {
@@ -202,6 +203,16 @@ function MatrixTimelineImage({
           }, 350 * next);
           return;
         }
+        // GIF path starts on full; if that fails after retries, show the thumb.
+        if (
+          stage === 'full' &&
+          skipThumbnail &&
+          previewUrl &&
+          previewUrl !== downloadUrl
+        ) {
+          setStage('thumb');
+          return;
+        }
         setStage('fail');
       }}
     />
@@ -274,6 +285,7 @@ function TimelineImageSlot({
     media.mxcUrl,
   );
   const frame = timelineImageFrameClass(media.mediaInfo);
+  const skipThumbnail = isChatPanelGifImage(media);
 
   return (
     <div className={cn('relative shrink-0', frame.frame)}>
@@ -310,6 +322,8 @@ function TimelineImageSlot({
                 frame.img,
                 media.spoiler && !spoilerRevealed && 'blur-2xl',
               )}
+              skipThumbnail={skipThumbnail}
+              errorRetries={skipThumbnail ? 2 : 0}
             />
           </a>
           {!(media.spoiler && !spoilerRevealed) && <ChatMediaAmbientOverlay />}
@@ -2587,6 +2601,10 @@ export function HumanChatPanelMessageBubble({
                             !spoilerRevealed &&
                             'blur-2xl',
                         )}
+                        skipThumbnail={isChatPanelGifImage(message.media)}
+                        errorRetries={
+                          isChatPanelGifImage(message.media) ? 2 : 0
+                        }
                       />
                     </a>
                     {!(message.media.spoiler && !spoilerRevealed) && (

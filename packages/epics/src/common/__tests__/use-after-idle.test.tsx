@@ -7,6 +7,7 @@ import { holdEnergySevenDaySettled } from '../energy-seven-day-settled';
 import {
   shouldFetchEnergyGatedIntelligence,
   toLinkPrefetch,
+  toScreenLinkPrefetch,
   useAfterIdle,
   useEnergyGatedSWRKey,
   useEnergyOverviewIdleGate,
@@ -89,6 +90,13 @@ describe('toLinkPrefetch', () => {
   it('uses viewport auto prefetch when ready and disables it while waiting', () => {
     expect(toLinkPrefetch(true)).toBeNull();
     expect(toLinkPrefetch(false)).toBe(false);
+  });
+});
+
+describe('toScreenLinkPrefetch', () => {
+  it('loads the full screen when ready and skips it while waiting', () => {
+    expect(toScreenLinkPrefetch(true)).toBe(true);
+    expect(toScreenLinkPrefetch(false)).toBe(false);
   });
 });
 

@@ -199,6 +199,21 @@ export const findSpaceBySlug = async (
   } as Space & { subspaces: Space[] };
 };
 
+/**
+ * Space row only. Screen changes and the space layout need the shell
+ * (title, banner, screen layout), not every member and document.
+ */
+export const findSpaceShellBySlug = async (
+  { slug }: FindSpaceBySlugInput,
+  { db }: DbConfig,
+): Promise<Space | null> => {
+  const response = await db.query.spaces.findFirst({
+    where: (spaces, { eq }) => eq(spaces.slug, slug),
+  });
+  if (!response) return null;
+  return mapDbSpaceToSpace(response);
+};
+
 type CheckSpaceSlugExistsInput = { slug: string };
 
 export const checkSpaceSlugExists = async (
