@@ -26,8 +26,10 @@ type HumanChatPanelEmojiPickerProps = {
    * menu to emoji in one click). Defaults to true for message reaction pickers.
    */
   modal?: boolean;
-  /** Composer only. Shows the GIF grid instead of the emoji list. */
-  gifOnly?: boolean;
+  /**
+   * Composer only. When set, the panel has an Emoji | GIF tab and a chosen
+   * GIF is handed back as a file to attach.
+   */
   onGifFile?: (file: File) => void;
 };
 
@@ -41,14 +43,13 @@ export function HumanChatPanelEmojiPicker({
   side = 'top',
   className,
   modal = true,
-  gifOnly = false,
   onGifFile,
 }: HumanChatPanelEmojiPickerProps) {
   const t = useTranslations('HumanChatPanel');
   const triggerWrapRef = useRef<HTMLDivElement>(null);
   const [boundary, setBoundary] = useState<Element | null>(null);
   const [panel, setPanel] = useState<'emoji' | 'gif'>('emoji');
-  const gifsEnabled = typeof onGifFile === 'function' && !gifOnly;
+  const gifsEnabled = typeof onGifFile === 'function';
 
   useEffect(() => {
     if (!open) setPanel('emoji');
@@ -127,14 +128,7 @@ export function HumanChatPanelEmojiPicker({
         }}
         onWheel={(event) => event.stopPropagation()}
       >
-        {gifOnly && onGifFile ? (
-          <HumanChatPanelGifBrowser
-            onGifFile={(file) => {
-              onGifFile(file);
-              onOpenChange(false);
-            }}
-          />
-        ) : panel === 'gif' && gifsEnabled && onGifFile ? (
+        {panel === 'gif' && gifsEnabled && onGifFile ? (
           <HumanChatPanelGifBrowser
             onGifFile={(file) => {
               onGifFile(file);
