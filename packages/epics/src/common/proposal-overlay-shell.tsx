@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { isEnergySpacePaint } from '@hypha-platform/core/space/theme';
 import { AsideOverlayLayoutProvider } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useTranslations } from 'next-intl';
@@ -79,16 +78,9 @@ export function ProposalOverlayShell({
     spaceAccentPortalStyle,
     '--space-theme-paper',
   );
-  const energyType = isEnergySpacePaint({
-    accent:
-      spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-accent') ??
-      '',
-    accentDeep:
-      spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-deep') ?? '',
-    paper: themePaper ?? '',
-    ink:
-      spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-ink') ?? '',
-  });
+  const energyType =
+    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-font') ===
+    'energy';
   const softButton =
     spaceThemeStyleValue(spaceAccentPortalStyle, '--space-button-radius') ===
     '8px';

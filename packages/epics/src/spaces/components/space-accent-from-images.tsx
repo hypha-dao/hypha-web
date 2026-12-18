@@ -219,13 +219,15 @@ export function SpaceAccentFromImages({
   const fixedPaper = fixedTheme?.paper;
   const fixedInk = fixedTheme?.ink;
   const fixedButton = fixedTheme?.button;
+  const fixedTemplate = fixedTheme?.template;
   const fixedStyle = React.useMemo(() => {
     if (
       !fixedAccent ||
       !fixedDeep ||
       !fixedPaper ||
       !fixedInk ||
-      !fixedButton
+      !fixedButton ||
+      !fixedTemplate
     ) {
       return null;
     }
@@ -235,8 +237,16 @@ export function SpaceAccentFromImages({
       paper: fixedPaper,
       ink: fixedInk,
       button: fixedButton,
+      template: fixedTemplate,
     });
-  }, [fixedAccent, fixedButton, fixedDeep, fixedInk, fixedPaper]);
+  }, [
+    fixedAccent,
+    fixedButton,
+    fixedDeep,
+    fixedInk,
+    fixedPaper,
+    fixedTemplate,
+  ]);
 
   React.useEffect(() => {
     if (!fixedStyle) return;

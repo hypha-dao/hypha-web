@@ -18,17 +18,20 @@ describe('resolveSpaceThemePaint', () => {
       paper: '#f4f1e8',
       ink: '#0b1410',
       button: 'square',
+      template: 'energy',
     });
     expect(isEnergySpacePaint(paint)).toBe(true);
   });
 
-  it('keeps Hypha type for a brand theme', () => {
+  it('keeps Hypha type for a brand theme, even with Energy colours', () => {
     expect(
       isEnergySpacePaint({
-        accent: '#1144aa',
-        accentDeep: '#0a2a66',
-        paper: '#ffffff',
-        ink: '#111111',
+        accent: '#6ccb3f',
+        accentDeep: '#3d7821',
+        paper: '#f4f1e8',
+        ink: '#0b1410',
+        button: 'soft',
+        template: 'brand',
       }),
     ).toBe(false);
     expect(isEnergySpacePaint(null)).toBe(false);
@@ -61,6 +64,8 @@ describe('resolveSpaceThemePaint', () => {
     );
     expect(paint?.accent).toBe('#1144aa');
     expect(paint?.button).toBe('square');
+    expect(paint?.template).toBe('brand');
+    expect(isEnergySpacePaint(paint)).toBe(false);
   });
 });
 

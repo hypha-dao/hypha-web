@@ -1,9 +1,6 @@
 'use client';
 
-import {
-  isEnergySpacePaint,
-  type SpaceThemePaint,
-} from '@hypha-platform/core/space/theme';
+import { type SpaceThemePaint } from '@hypha-platform/core/space/theme';
 import { cn } from '@hypha-platform/ui-utils';
 import * as React from 'react';
 import {
@@ -62,12 +59,8 @@ export function SpaceThemeFrame({
 
   const soft =
     spaceThemeStyleValue(paintStyle, '--space-button-radius') === '8px';
-  const energyType = isEnergySpacePaint({
-    accent: spaceThemeStyleValue(paintStyle, '--space-theme-accent') ?? '',
-    accentDeep: spaceThemeStyleValue(paintStyle, '--space-theme-deep') ?? '',
-    paper: spaceThemeStyleValue(paintStyle, '--space-theme-paper') ?? '',
-    ink: spaceThemeStyleValue(paintStyle, '--space-theme-ink') ?? '',
-  });
+  const energyType =
+    spaceThemeStyleValue(paintStyle, '--space-theme-font') === 'energy';
 
   return (
     <div
@@ -83,7 +76,7 @@ export function SpaceThemeFrame({
   );
 }
 
-const THEME_DOCUMENT_VALUE = /^(#[0-9a-fA-F]{6}|0px|8px)$/;
+const THEME_DOCUMENT_VALUE = /^(#[0-9a-fA-F]{6}|0px|8px|energy|default)$/;
 
 /**
  * Puts the saved colours on the document so the space menu and the phone bar
