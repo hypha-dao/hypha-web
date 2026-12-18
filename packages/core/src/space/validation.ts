@@ -7,6 +7,7 @@ import {
 import { isAddress } from 'viem';
 import { z } from 'zod';
 import {
+  RETIRED_OVERVIEW_SECTION_KEYS,
   SPACE_NOUN_KINDS,
   SPACE_OVERVIEW_SECTION_KEYS,
   SPACE_SCREEN_LABEL_LOCALES,
@@ -19,6 +20,35 @@ import {
   spaceLocationSourceSchema,
   spaceLongitudeSchema,
 } from '../geo/validation';
+
+const RETIRED_OVERVIEW_KEY_SET = new Set<string>(RETIRED_OVERVIEW_SECTION_KEYS);
+
+function withoutRetiredOverviewKeys(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.filter(
+    (key) => !(typeof key === 'string' && RETIRED_OVERVIEW_KEY_SET.has(key)),
+  );
+}
+
+function withoutRetiredOverviewLabels(value: unknown): unknown {
+  if (value == null || typeof value !== 'object' || Array.isArray(value)) {
+    return value;
+  }
+  const next: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (RETIRED_OVERVIEW_KEY_SET.has(key)) continue;
+    next[key] = entry;
+  }
+  return next;
+}
+
+const overviewSectionKeysField = z.preprocess(
+  withoutRetiredOverviewKeys,
+  z
+    .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
+    .max(SPACE_OVERVIEW_SECTION_KEYS.length)
+    .optional(),
+);
 
 /** Shared Hypha space slug rule (forms, APIs, MCP tools). */
 export const spaceSlugSchema = z
@@ -134,31 +164,22 @@ const createSpaceWeb2Props = {
       showBannerMobile: z.boolean().optional(),
       overview: z
         .object({
-          order: z
-            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
-            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
-            .optional(),
-          hidden: z
-            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
-            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
-            .optional(),
-          rail: z
-            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
-            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
-            .optional(),
-          hiddenMobile: z
-            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
-            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
-            .optional(),
-          labels: z
-            .record(
-              z.enum(SPACE_OVERVIEW_SECTION_KEYS),
-              z.record(
-                z.enum(SPACE_SCREEN_LABEL_LOCALES),
-                z.string().trim().min(1).max(48),
-              ),
-            )
-            .optional(),
+          order: overviewSectionKeysField,
+          hidden: overviewSectionKeysField,
+          rail: overviewSectionKeysField,
+          hiddenMobile: overviewSectionKeysField,
+          labels: z.preprocess(
+            withoutRetiredOverviewLabels,
+            z
+              .record(
+                z.enum(SPACE_OVERVIEW_SECTION_KEYS),
+                z.record(
+                  z.enum(SPACE_SCREEN_LABEL_LOCALES),
+                  z.string().trim().min(1).max(48),
+                ),
+              )
+              .optional(),
+          ),
         })
         .optional(),
       labels: z

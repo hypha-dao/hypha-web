@@ -22,13 +22,16 @@ import {
 import {
   overviewOpeningLoads,
   resolveSpaceOverviewLabel,
+  shouldShowOverviewPeopleTitle,
   visibleOverviewMainSections,
   visibleOverviewRailSections,
+  visibleOverviewSections,
   type SpaceOverviewSectionKey,
 } from '@hypha-platform/core/space/screen-layout';
 import { cn } from '@hypha-platform/ui-utils';
 import {
   PersonAvatar,
+  SPACE_SECTION_NAV_ICONS,
   getSignalPath,
   sortByMostRecentlyActive,
   useAiAskEnabled,
@@ -59,7 +62,7 @@ import {
 import { OverviewLiquidTreasuryWidget } from './overview-liquid-treasury-widget';
 import { OverviewMissionWidget } from './overview-mission-widget';
 import { OverviewStatsWidget } from './overview-stats-widget';
-import { OverviewMonth } from './overview-month';
+import { OverviewSectionHeader } from './overview-ops-chrome';
 import { OverviewQuestsWidget } from './overview-quests-widget';
 import { OverviewTopSignalsWidget } from './overview-top-signals-widget';
 import { OverviewTreasuryStrip } from './overview-treasury-strip';
@@ -195,6 +198,7 @@ function SpaceMemberCircles({
   title,
   total,
   loading = false,
+  showTitle = false,
 }: {
   people: Array<{
     id: number;
@@ -210,6 +214,8 @@ function SpaceMemberCircles({
   total?: number;
   /** Skeleton faces while the roster is loading. */
   loading?: boolean;
+  /** Visible heading when this widget is not first in the overview layout. */
+  showTitle?: boolean;
 }) {
   const t = useTranslations('OverviewOps');
   const { person: me } = useMe();
@@ -248,79 +254,92 @@ function SpaceMemberCircles({
   const rosterTotal = total ?? ordered.length;
   const rest = Math.max(0, rosterTotal - visible.length);
 
-  return (
-    <section aria-label={title} className="min-w-0 max-w-full">
-      {loading ? (
-        <div
-          className="flex max-w-full flex-nowrap gap-3 overflow-hidden"
-          aria-hidden
-        >
-          {Array.from({ length: 5 }, (_, index) => (
-            <span
-              key={index}
-              className="shrink-0 animate-pulse rounded-full bg-neutral-3"
-              style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-            />
-          ))}
-        </div>
-      ) : (
-        <ul
-          ref={listRef}
-          className="flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
-        >
-          {visible.map((person) => {
-            const name = personLabel(person);
-            const presence = presenceById.get(person.id) ?? 'offline';
-            const around = presence === 'active' || presence === 'idle';
-            const canChat = person.id !== me?.id;
-            return (
-              <li key={person.id} className="flex shrink-0 items-center">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex">
-                      <button
-                        type="button"
-                        disabled={!canChat}
-                        aria-label={name}
-                        className="inline-flex rounded-full disabled:cursor-default"
-                        onClick={() => {
-                          if (!canChat) return;
-                          void openChat(person);
-                        }}
-                      >
-                        <span className="inline-flex rounded-full">
-                          <PersonAvatar
-                            avatarSrc={person.avatarUrl ?? undefined}
-                            userName={name}
-                            size="chat"
-                            shape="circle"
-                            personId={person.id}
-                            presence={presence}
-                          />
-                        </span>
-                      </button>
+  const faces = loading ? (
+    <div
+      className="flex max-w-full flex-nowrap gap-3 overflow-hidden"
+      aria-hidden
+    >
+      {Array.from({ length: 5 }, (_, index) => (
+        <span
+          key={index}
+          className="shrink-0 animate-pulse rounded-full bg-neutral-3"
+          style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
+        />
+      ))}
+    </div>
+  ) : (
+    <ul
+      ref={listRef}
+      className="flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
+    >
+      {visible.map((person) => {
+        const name = personLabel(person);
+        const presence = presenceById.get(person.id) ?? 'offline';
+        const around = presence === 'active' || presence === 'idle';
+        const canChat = person.id !== me?.id;
+        return (
+          <li key={person.id} className="flex shrink-0 items-center">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <button
+                    type="button"
+                    disabled={!canChat}
+                    aria-label={name}
+                    className="inline-flex rounded-full disabled:cursor-default"
+                    onClick={() => {
+                      if (!canChat) return;
+                      void openChat(person);
+                    }}
+                  >
+                    <span className="inline-flex rounded-full">
+                      <PersonAvatar
+                        avatarSrc={person.avatarUrl ?? undefined}
+                        userName={name}
+                        size="chat"
+                        shape="circle"
+                        personId={person.id}
+                        presence={presence}
+                      />
                     </span>
-                  </TooltipTrigger>
-                  <TooltipContent side="top">
-                    {around ? `${name}. ${t('connectedNow')}` : name}
-                  </TooltipContent>
-                </Tooltip>
-              </li>
-            );
-          })}
-          {rest > 0 ? (
-            <li className="shrink-0">
-              <Link
-                href={membersHref}
-                className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
-                style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-              >
-                +{rest}
-              </Link>
-            </li>
-          ) : null}
-        </ul>
-      )}
+                  </button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {around ? `${name}. ${t('connectedNow')}` : name}
+              </TooltipContent>
+            </Tooltip>
+          </li>
+        );
+      })}
+      {rest > 0 ? (
+        <li className="shrink-0">
+          <Link
+            href={membersHref}
+            className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
+            style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
+          >
+            +{rest}
+          </Link>
+        </li>
+      ) : null}
+    </ul>
+  );
+
+  return (
+    <section
+      aria-label={showTitle ? undefined : title}
+      aria-labelledby={showTitle ? 'space-overview-people-title' : undefined}
+      className={cn('min-w-0 max-w-full', showTitle && 'flex flex-col gap-3')}
+    >
+      {showTitle ? (
+        <OverviewSectionHeader
+          icon={SPACE_SECTION_NAV_ICONS.members}
+          title={title}
+          titleId="space-overview-people-title"
+        />
+      ) : null}
+      {faces}
       {notice ? (
         <p className="mt-2 text-1 text-error-11" role="alert">
           {notice}
@@ -455,34 +474,37 @@ function FeaturedSignalCard({
   );
 }
 
-const SECTION_TITLE = 'craft-page-title min-w-0 text-6 font-medium';
-
 function Panel({
   title,
   href,
   openLabel,
   children,
   className,
+  icon: Icon,
 }: {
   title: string;
   href: string;
   openLabel: string;
   children: ReactNode;
   className?: string;
+  icon: (typeof SPACE_SECTION_NAV_ICONS)[keyof typeof SPACE_SECTION_NAV_ICONS];
   /** Kept so existing call sites still compile. Sections stay open. */
   bare?: boolean;
 }) {
   return (
     <section className={`flex min-w-0 flex-col gap-4 ${className ?? ''}`}>
-      <div className="flex w-full shrink-0 flex-wrap items-end justify-between gap-3">
-        <h2 className={SECTION_TITLE}>{title}</h2>
-        <Link
-          href={href}
-          className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-        >
-          {openLabel}
-        </Link>
-      </div>
+      <OverviewSectionHeader
+        icon={Icon}
+        title={title}
+        actions={
+          <Link
+            href={href}
+            className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {openLabel}
+          </Link>
+        }
+      />
       <div className="min-w-0">{children}</div>
     </section>
   );
@@ -544,7 +566,6 @@ export function SpaceDashboard({
   const locale = useLocale();
   const format = useFormatter();
   const t = useTranslations('OverviewOps');
-  const tCommon = useTranslations('Common');
   const tNav = useTranslations('SelectNavigationAction');
   const tCoherence = useTranslations('CoherenceTab');
   const { person } = useMe();
@@ -585,6 +606,11 @@ export function SpaceDashboard({
     space?.screenLayout,
     overviewVisibility,
   ).filter((section) => aiAskEnabled || section !== 'ask');
+  const visibleLayoutSections = visibleOverviewSections(
+    space?.screenLayout,
+    overviewVisibility,
+  ).filter((section) => aiAskEnabled || section !== 'ask');
+  const showPeopleTitle = shouldShowOverviewPeopleTitle(visibleLayoutSections);
   const overviewTitle = (key: SpaceOverviewSectionKey) => {
     const labels = space?.screenLayout?.overview?.labels;
     if (!labels?.[key]) return undefined;
@@ -979,6 +1005,7 @@ export function SpaceDashboard({
           title={peopleTitle}
           total={memberTotal}
           loading={membersLoading}
+          showTitle={showPeopleTitle}
         />
       );
     }
@@ -1019,17 +1046,18 @@ export function SpaceDashboard({
     if (section === 'signals' && showSignals) {
       return (
         <section key="signals" className="min-w-0">
-          <div className="flex w-full flex-wrap items-end justify-between gap-3">
-            <h2 className={SECTION_TITLE}>
-              {overviewTitle('signals') ?? t('signalsTitle')}
-            </h2>
-            <Link
-              href={`${home}/coherence`}
-              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {t('open')}
-            </Link>
-          </div>
+          <OverviewSectionHeader
+            icon={SPACE_SECTION_NAV_ICONS.coherence}
+            title={overviewTitle('signals') ?? t('signalsTitle')}
+            actions={
+              <Link
+                href={`${home}/coherence`}
+                className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {t('open')}
+              </Link>
+            }
+          />
           <div className="mt-3 min-w-0 border border-border !bg-transparent">
             {stripLoading && featuredSignals.length === 0 ? (
               <div className="flex flex-col divide-y divide-border">
@@ -1088,17 +1116,18 @@ export function SpaceDashboard({
     if (section === 'activity') {
       return (
         <section key="activity" className="min-w-0">
-          <div className="flex w-full flex-wrap items-end justify-between gap-3">
-            <h2 className={SECTION_TITLE}>
-              {overviewTitle('activity') ?? t('lastActivityTitle')}
-            </h2>
-            <Link
-              href={`${home}/agreements`}
-              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {t('open')}
-            </Link>
-          </div>
+          <OverviewSectionHeader
+            icon={SPACE_SECTION_NAV_ICONS.agreements}
+            title={overviewTitle('activity') ?? t('lastActivityTitle')}
+            actions={
+              <Link
+                href={`${home}/agreements`}
+                className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {t('open')}
+              </Link>
+            }
+          />
           <div className="mt-3">
             {updatesLoading ? (
               <RowsSkeleton />
@@ -1126,22 +1155,12 @@ export function SpaceDashboard({
         </section>
       );
     }
-    if (section === 'calendar') {
-      return (
-        <OverviewMonth
-          key="calendar"
-          spaceSlug={spaceSlug}
-          title={overviewTitle('calendar') ?? tCommon('Calendar')}
-          href={`${home}/calendar`}
-          openLabel={t('open')}
-        />
-      );
-    }
     if (section === 'governance') {
       return (
         <Panel
           key="governance"
           bare
+          icon={SPACE_SECTION_NAV_ICONS.agreements}
           title={overviewTitle('governance') ?? t('governanceTitle')}
           href={`${home}/agreements`}
           openLabel={t('open')}
@@ -1154,6 +1173,7 @@ export function SpaceDashboard({
       return (
         <Panel
           key="ecosystem"
+          icon={SPACE_SECTION_NAV_ICONS['ecosystem-navigation']}
           title={overviewTitle('ecosystem') ?? tNav('ecosystem')}
           href={`${home}/ecosystem-navigation`}
           openLabel={t('open')}
@@ -1262,26 +1282,25 @@ export function SpaceDashboard({
           stacked={placement === 'rail'}
           showExport={false}
           sectionHeader={
-            <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
-              <h2
-                id="space-overview-token-holdings-title"
-                className={SECTION_TITLE}
-              >
-                {holdingsTitle}
-              </h2>
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                <ExportTokenHoldersButton
-                  spaceSlug={spaceSlug}
-                  getAccessToken={getAccessToken}
-                />
-                <Link
-                  href={`${home}/treasury`}
-                  className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  {t('open')}
-                </Link>
-              </div>
-            </div>
+            <OverviewSectionHeader
+              icon={SPACE_SECTION_NAV_ICONS.wallet}
+              title={holdingsTitle}
+              titleId="space-overview-token-holdings-title"
+              actions={
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  <ExportTokenHoldersButton
+                    spaceSlug={spaceSlug}
+                    getAccessToken={getAccessToken}
+                  />
+                  <Link
+                    href={`${home}/treasury`}
+                    className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    {t('open')}
+                  </Link>
+                </div>
+              }
+            />
           }
         />
       );
