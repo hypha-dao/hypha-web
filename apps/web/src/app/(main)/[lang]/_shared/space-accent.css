@@ -290,18 +290,18 @@ html:has([data-space-theme='fixed']) {
   --hypha-ink: var(--space-theme-ink);
   --background-2: var(--space-theme-paper);
   --color-background-2: var(--space-theme-paper);
-  --background: color-mix(in srgb, white 8%, var(--space-theme-paper));
-  --background-1: color-mix(in srgb, white 8%, var(--space-theme-paper));
-  --color-background: color-mix(in srgb, white 8%, var(--space-theme-paper));
-  --color-background-1: color-mix(in srgb, white 8%, var(--space-theme-paper));
+  --background: var(--space-theme-paper);
+  --background-1: var(--space-theme-paper);
+  --color-background: var(--space-theme-paper);
+  --color-background-1: var(--space-theme-paper);
   --foreground: var(--space-theme-ink);
   --color-foreground: var(--space-theme-ink);
   --sidebar: var(--space-theme-paper);
   --color-sidebar: var(--space-theme-paper);
   --sidebar-foreground: var(--space-theme-ink);
   --color-sidebar-foreground: var(--space-theme-ink);
-  --card: color-mix(in srgb, white 8%, var(--space-theme-paper));
-  --color-card: color-mix(in srgb, white 8%, var(--space-theme-paper));
+  --card: var(--space-theme-paper);
+  --color-card: var(--space-theme-paper);
   --card-foreground: var(--space-theme-ink);
   --color-card-foreground: var(--space-theme-ink);
   --border: color-mix(in srgb, var(--space-theme-ink) 16%, transparent);
@@ -313,7 +313,11 @@ html:has([data-space-theme='fixed']) {
   --accent-contrast: var(--space-theme-ink);
   --color-accent-contrast: var(--space-theme-ink);
   --neutral-1: var(--space-theme-paper);
-  --neutral-2: color-mix(in srgb, white 35%, var(--space-theme-paper));
+  --neutral-2: color-mix(
+    in srgb,
+    var(--space-theme-ink) 4%,
+    var(--space-theme-paper)
+  );
   --neutral-3: color-mix(
     in srgb,
     var(--space-theme-ink) 7%,
