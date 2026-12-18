@@ -20,6 +20,7 @@ import {
   spaceLocationSourceSchema,
   spaceLongitudeSchema,
 } from '../geo/validation';
+import { fitBrandTheme } from './theme';
 
 const RETIRED_OVERVIEW_KEY_SET = new Set<string>(RETIRED_OVERVIEW_SECTION_KEYS);
 
@@ -414,6 +415,10 @@ export const updateSpaceProps = {
           });
         }
       }
+    })
+    .transform((theme) => {
+      if (theme.template !== 'brand') return theme;
+      return fitBrandTheme(theme);
     })
     .nullable()
     .optional(),
