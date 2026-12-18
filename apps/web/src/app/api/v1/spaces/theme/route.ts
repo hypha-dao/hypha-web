@@ -60,11 +60,21 @@ function parseThemeJson(text: string): SpaceTheme | null {
 }
 
 const REFERENCE_BYTE_LIMIT = 1_500_000;
+const MAX_REDIRECTS = 3;
+const USER_AGENT = 'HyphaAI/1.0 (+https://hypha.earth; space theme reader)';
 
 type ReferenceResult =
   | { kind: 'text'; text: string }
   | { kind: 'image'; image: ImagePart }
   | { kind: 'error'; code: string };
+
+/** Accept a pasted host by filling in https when the scheme is missing. */
+function normalizeThemeLink(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return trimmed;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
 
 async function pinnedAddress(
   host: string,
@@ -95,7 +105,9 @@ function readPinned(
   url: URL,
   target: { address: string; family: 4 | 6 },
 ): Promise<
-  { status: number; type: string; bytes: Uint8Array } | { code: string }
+  | { status: number; type: string; bytes: Uint8Array }
+  | { redirect: string | null }
+  | { code: string }
 > {
   return new Promise((resolve) => {
     let settled = false;
@@ -103,6 +115,7 @@ function readPinned(
     const finish = (
       result:
         | { status: number; type: string; bytes: Uint8Array }
+        | { redirect: string | null }
         | { code: string },
     ) => {
       if (settled) return;
@@ -119,7 +132,9 @@ function readPinned(
         method: 'GET',
         headers: {
           Host: url.host,
+          'User-Agent': USER_AGENT,
           Accept: 'text/html,image/*,*/*;q=0.1',
+          'Accept-Encoding': 'identity',
         },
         timeout: 8000,
         lookup: (_hostname, _options, callback) => {
@@ -128,6 +143,16 @@ function readPinned(
       },
       (response) => {
         const status = response.statusCode ?? 0;
+        if (status >= 300 && status < 400) {
+          response.resume();
+          finish({
+            redirect:
+              typeof response.headers.location === 'string'
+                ? response.headers.location
+                : null,
+          });
+          return;
+        }
         const type = String(response.headers['content-type'] ?? '')
           .split(';')[0]
           ?.trim();
@@ -201,28 +226,42 @@ function skipUntilEndTag(raw: string, from: number, name: string): number {
 }
 
 async function readPublicReference(link: string): Promise<ReferenceResult> {
-  if (!isPublicHttpsUrl(link)) return { kind: 'error', code: 'link_private' };
-  const url = new URL(link);
-  const target = await pinnedAddress(url.hostname);
-  if (!target) return { kind: 'error', code: 'link_private' };
-  const read = await readPinned(url, target);
-  if ('code' in read) return { kind: 'error', code: read.code };
-  if (read.status >= 300 && read.status < 400) {
-    return { kind: 'error', code: 'link_redirect' };
+  let current = normalizeThemeLink(link);
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    if (!isPublicHttpsUrl(current)) {
+      return { kind: 'error', code: 'link_private' };
+    }
+    const url = new URL(current);
+    const target = await pinnedAddress(url.hostname);
+    if (!target) return { kind: 'error', code: 'link_private' };
+    const read = await readPinned(url, target);
+    if ('code' in read) return { kind: 'error', code: read.code };
+    if ('redirect' in read) {
+      if (!read.redirect) return { kind: 'error', code: 'link_redirect' };
+      let next: URL;
+      try {
+        next = new URL(read.redirect, url);
+      } catch {
+        return { kind: 'error', code: 'link_redirect' };
+      }
+      current = next.toString();
+      continue;
+    }
+    if (read.status < 200 || read.status >= 300) {
+      return { kind: 'error', code: 'link_unread' };
+    }
+    if (IMAGE_TYPES.has(read.type)) {
+      return {
+        kind: 'image',
+        image: {
+          mediaType: read.type,
+          dataBase64: Buffer.from(read.bytes).toString('base64'),
+        },
+      };
+    }
+    return { kind: 'text', text: visibleText(read.bytes) };
   }
-  if (read.status < 200 || read.status >= 300) {
-    return { kind: 'error', code: 'link_unread' };
-  }
-  if (IMAGE_TYPES.has(read.type)) {
-    return {
-      kind: 'image',
-      image: {
-        mediaType: read.type,
-        dataBase64: Buffer.from(read.bytes).toString('base64'),
-      },
-    };
-  }
-  return { kind: 'text', text: visibleText(read.bytes) };
+  return { kind: 'error', code: 'link_redirect' };
 }
 
 export async function POST(request: NextRequest) {
@@ -270,7 +309,7 @@ export async function POST(request: NextRequest) {
     IMAGE_TYPES.has(image.mediaType),
   );
   const note = parsed.data.note?.trim() ?? '';
-  const link = parsed.data.link?.trim() ?? '';
+  const link = normalizeThemeLink(parsed.data.link?.trim() ?? '');
   if (!note && !link && images.length === 0) {
     return NextResponse.json({ error: 'theme_empty' }, { status: 400 });
   }

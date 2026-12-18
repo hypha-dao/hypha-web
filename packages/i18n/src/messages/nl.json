@@ -7058,7 +7058,7 @@
     "saveError": "Het thema kon niet worden opgeslagen.",
     "adjusted": "Aangepast zodat de tekst leesbaar blijft.",
     "linkInvalid": "Die link is geen openbaar webadres.",
-    "linkRedirect": "Die link verwijst door. Gebruik het uiteindelijke openbare adres.",
+    "linkRedirect": "Die link verwijst te vaak door, of naar een adres dat we niet kunnen openen.",
     "linkUnread": "Die pagina kon niet worden gelezen.",
     "linkTooLarge": "Die pagina is te groot om te lezen.",
     "videoUnread": "Die video kon niet worden gelezen.",

@@ -7054,7 +7054,7 @@
     "saveError": "Não foi possível guardar o tema.",
     "adjusted": "Ajustado para o texto continuar legível.",
     "linkInvalid": "Esse link não é um endereço web público.",
-    "linkRedirect": "Esse link redireciona. Use o endereço público final.",
+    "linkRedirect": "Esse link redireciona vezes demais, ou para um endereço que não conseguimos abrir.",
     "linkUnread": "Não foi possível ler essa página.",
     "linkTooLarge": "Essa página é grande demais para ler.",
     "videoUnread": "Não foi possível ler esse vídeo.",

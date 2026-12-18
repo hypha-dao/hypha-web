@@ -7055,7 +7055,7 @@
     "saveError": "Das Thema konnte nicht gespeichert werden.",
     "adjusted": "Angepasst, damit der Text lesbar bleibt.",
     "linkInvalid": "Dieser Link ist keine öffentliche Webadresse.",
-    "linkRedirect": "Dieser Link leitet weiter. Nutze die endgültige öffentliche Adresse.",
+    "linkRedirect": "Dieser Link leitet zu oft weiter, oder zu einer Adresse, die wir nicht öffnen können.",
     "linkUnread": "Diese Seite konnte nicht gelesen werden.",
     "linkTooLarge": "Diese Seite ist zu groß zum Lesen.",
     "videoUnread": "Dieses Video konnte nicht gelesen werden.",
