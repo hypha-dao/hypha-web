@@ -1,11 +1,14 @@
 /**
  * Every piece of model-facing text lives here and nowhere else (K31): server name and
- * instructions, tool titles and descriptions, parameter and output field text. It is static:
+ * instructions, tool titles and descriptions, parameter and output field text, and
+ * the agent guide in `agent-guide.ts`. It is static:
  * nothing in this file is computed from data, configuration or user content. A change goes
  * through a reviewed PR with a snapshot update (`__tests__/descriptions.snapshot.test.ts`),
  * a `DESCRIPTIONS_VERSION` bump and a line in `CHANGELOG.md`.
  */
-export const DESCRIPTIONS_VERSION = '1.25.0';
+import { AGENT_INSTRUCTIONS } from './agent-guide';
+
+export const DESCRIPTIONS_VERSION = '1.26.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -59,6 +62,7 @@ export const SERVER_INSTRUCTIONS = [
   'Compass is a space’s Mission, Vision, Strategy, Short-term goals, Key repositories and any sections members added. A draft is not official until the space votes on it in Hypha; an AI app cannot cast that vote.',
   'Pipeline is a space’s Kanban of opportunities (deals): tracks and stages the space configures. It is off until the space turns it on. Opportunities are identified by a numeric `dealId`, never guessed; list them with `hypha_list_deals`. People on a deal are named by the `handle` that `hypha_list_members` gives.',
   'Every space, proposal, signal, quest, Compass section and Pipeline opportunity carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
+  AGENT_INSTRUCTIONS,
   BOARD_LINE,
   LINKS_LINE,
   UNTRUSTED_LINE,
@@ -1482,3 +1486,13 @@ export function writeScopeMessage(scope: string): string {
     ? WRITE_SCOPE_MESSAGES[scope]!
     : WRITE_SCOPE_MESSAGE;
 }
+
+export {
+  AGENT_GUIDE,
+  AGENT_GUIDE_URI,
+  AGENT_INSTRUCTIONS,
+  PROMPT_ORDER,
+  PROMPTS,
+  RESOURCES,
+} from './agent-guide';
+export type { PromptName } from './agent-guide';

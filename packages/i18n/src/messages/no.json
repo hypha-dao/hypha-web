@@ -6786,7 +6786,7 @@
     "copyFailed": "Kunne ikke kopiere. Marker teksten over og kopier den selv.",
     "skip": "Neste",
     "manage": "Administrer tilkoblede apper",
-    "afterTry": "Når appen svarer, er den koblet til. Godkjente apper vises under Administrer tilkoblede apper.",
+    "afterTry": "Når appen svarer, er den koblet til. Den kan da tilby et Quest-utkast for et prosjekt, jevnlige quest-oppdateringer og et Signals-sammendrag — og spør deg alltid først. Godkjente apper vises under Administrer tilkoblede apper.",
     "actions": {
       "copyAddress": "Kopier adressen",
       "copyCommand": "Kopier kommandoen",

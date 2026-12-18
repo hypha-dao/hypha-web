@@ -6803,7 +6803,7 @@
     "copyFailed": "Could not copy. Select the text above and copy it yourself.",
     "skip": "Next",
     "manage": "Manage connected apps",
-    "afterTry": "Once your app answers, it is connected. Approved apps appear under Manage connected apps.",
+    "afterTry": "Once your app answers, it is connected. It can then offer a Quest draft for a project, periodic quest updates, and a Signals digest — always confirming with you first. Approved apps appear under Manage connected apps.",
     "actions": {
       "copyAddress": "Copy address",
       "copyCommand": "Copy command",

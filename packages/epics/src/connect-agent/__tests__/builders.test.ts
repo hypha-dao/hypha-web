@@ -87,6 +87,8 @@ describe('connect-agent builders', () => {
     expect(prompt).toContain(MCP);
     expect(prompt).toContain('hypha-cursor');
     expect(prompt).toContain('never ask me for passwords, codes or tokens');
+    expect(prompt).toContain('Quest draft');
+    expect(prompt).toContain('Signals digest');
     expect(prompt).not.toMatch(/@|did:privy|token=|Bearer/);
   });
 

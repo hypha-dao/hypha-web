@@ -6798,7 +6798,7 @@
     "copyFailed": "No se pudo copiar. Selecciona el texto de arriba y cópialo tú.",
     "skip": "Siguiente",
     "manage": "Gestionar apps conectadas",
-    "afterTry": "Cuando tu app responda, está conectada. Las apps aprobadas aparecen en Gestionar apps conectadas.",
+    "afterTry": "Cuando tu app responda, está conectada. Entonces puede ofrecer un borrador de Quest para un proyecto, actualizaciones periódicas de la Quest y un resumen de Signals — siempre confirmando contigo primero. Las apps aprobadas aparecen en Gestionar apps conectadas.",
     "actions": {
       "copyAddress": "Copiar dirección",
       "copyCommand": "Copiar comando",
