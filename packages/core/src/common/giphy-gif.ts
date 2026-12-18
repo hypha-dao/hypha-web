@@ -60,11 +60,19 @@ function pickPreview(
   };
 }
 
+/**
+ * Prefer a chat-sized file. `downsized` can still be ~2MB and makes Matrix
+ * upload feel stuck on “Sending…”.
+ */
 export function pickGiphyDownloadUrl(
   images: Record<string, GiphyImageRendition | undefined> | undefined,
 ): string | null {
   if (!images) return null;
-  const candidate = images.downsized ?? images.fixed_width ?? images.original;
+  const candidate =
+    images.fixed_width ??
+    images.downsized_small ??
+    images.downsized ??
+    images.original;
   if (!candidate?.url || !isGiphyCdnUrl(candidate.url)) return null;
   return candidate.url;
 }

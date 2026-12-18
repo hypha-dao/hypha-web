@@ -91,6 +91,22 @@ describe('giphy gif mapping', () => {
       }),
     ).toBeNull();
   });
+
+  it('prefers a chat-sized download over the large downsized file', () => {
+    expect(
+      pickGiphyDownloadUrl({
+        fixed_width: {
+          url: 'https://media.giphy.com/media/abc/200w.gif',
+        },
+        downsized: {
+          url: 'https://media.giphy.com/media/abc/downsized.gif',
+        },
+        original: {
+          url: 'https://media.giphy.com/media/abc/original.gif',
+        },
+      }),
+    ).toBe('https://media.giphy.com/media/abc/200w.gif');
+  });
 });
 
 describe('giphy client', () => {
@@ -114,7 +130,7 @@ describe('giphy client', () => {
     );
   });
 
-  it('downloads the downsized rendition and refuses an oversized file', async () => {
+  it('downloads a chat-sized rendition and refuses an oversized file', async () => {
     const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/v1/gifs/abc123?')) {
