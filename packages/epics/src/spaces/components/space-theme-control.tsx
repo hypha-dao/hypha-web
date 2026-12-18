@@ -31,7 +31,6 @@ const PROPOSAL_ERRORS = {
   link_redirect: 'linkRedirect',
   link_unread: 'linkUnread',
   link_too_large: 'linkTooLarge',
-  video_unread: 'videoUnread',
   theme_empty: 'themeEmpty',
   theme_unavailable: 'themeUnavailable',
   theme_failed: 'themeFailed',
@@ -71,75 +70,6 @@ function canvasJpeg(
   if (!context) return '';
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/jpeg', quality).split(',')[1] ?? '';
-}
-
-/** One still from a video, so it can sit with the screenshots. */
-async function frameFromVideo(file: File): Promise<File> {
-  // Copy into a fresh blob so the player never takes the file input URL.
-  const bytes = await file.arrayBuffer();
-  const blob = new Blob([bytes], {
-    type: file.type.startsWith('video/') ? file.type : 'video/mp4',
-  });
-  const url = URL.createObjectURL(blob);
-  try {
-    return await new Promise<File>((resolve, reject) => {
-      const video = document.createElement('video');
-      let settled = false;
-      video.muted = true;
-      video.playsInline = true;
-      video.preload = 'auto';
-      const fail = () => {
-        if (settled) return;
-        settled = true;
-        reject(new Error('video_unread'));
-      };
-      const paint = () => {
-        if (settled) return;
-        const width = video.videoWidth;
-        const height = video.videoHeight;
-        if (!width || !height) {
-          fail();
-          return;
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext('2d');
-        if (!context) {
-          fail();
-          return;
-        }
-        settled = true;
-        context.drawImage(video, 0, 0);
-        canvas.toBlob(
-          (frame) => {
-            if (!frame) {
-              reject(new Error('video_unread'));
-              return;
-            }
-            const name = file.name.replace(/\.[^.]+$/, '') || 'video';
-            resolve(new File([frame], `${name}.jpg`, { type: 'image/jpeg' }));
-          },
-          'image/jpeg',
-          0.85,
-        );
-      };
-      video.onerror = fail;
-      video.onloadeddata = () => {
-        const duration = Number.isFinite(video.duration) ? video.duration : 0;
-        const at = duration > 0.2 ? Math.min(0.5, duration / 2) : 0;
-        if (at === 0) {
-          paint();
-          return;
-        }
-        video.currentTime = at;
-      };
-      video.onseeked = paint;
-      video.src = url;
-    });
-  } finally {
-    URL.revokeObjectURL(url);
-  }
 }
 
 /** A screenshot is shrunk so the proposal can carry it. */
@@ -190,10 +120,9 @@ export function SpaceThemeControl({
   const [link, setLink] = React.useState('');
   const [note, setNote] = React.useState('');
   const [files, setFiles] = React.useState<File[]>([]);
-  const [videoFrame, setVideoFrame] = React.useState<File | null>(null);
-  const [videoName, setVideoName] = React.useState<string | null>(null);
+  const [showVideo, setShowVideo] = React.useState(false);
+  const [videoUrl, setVideoUrl] = React.useState('');
   const screenshotInput = React.useRef<HTMLInputElement>(null);
-  const videoInput = React.useRef<HTMLInputElement>(null);
   const [busy, setBusy] = React.useState<'propose' | 'save' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const proposalTicket = React.useRef(0);
@@ -278,9 +207,9 @@ export function SpaceThemeControl({
     setBusy('propose');
     setError(null);
     try {
-      const images = await readFiles(
-        videoFrame ? [...files.slice(0, 3), videoFrame] : files,
-      );
+      const images = await readFiles(files);
+      const siteLink = link.trim();
+      const videoLink = showVideo ? videoUrl.trim() : '';
       const response = await fetch('/api/v1/spaces/theme', {
         method: 'POST',
         headers: {
@@ -289,8 +218,12 @@ export function SpaceThemeControl({
         },
         body: JSON.stringify({
           spaceId,
-          link: link.trim() || undefined,
-          note: note.trim() || undefined,
+          // Prefer the website link; a video link alone is still fetched.
+          link: siteLink || videoLink || undefined,
+          note:
+            [note.trim(), siteLink && videoLink ? `Video: ${videoLink}` : '']
+              .filter(Boolean)
+              .join('\n') || undefined,
           images,
         }),
       });
@@ -331,20 +264,9 @@ export function SpaceThemeControl({
     event.target.value = '';
   }
 
-  async function chooseVideo(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    try {
-      const frame = await frameFromVideo(file);
-      setVideoFrame(frame);
-      setVideoName(file.name);
-      setError(null);
-    } catch (cause) {
-      setError(
-        proposalError(cause instanceof Error ? cause.message : undefined),
-      );
-    }
+  function toggleVideo() {
+    if (showVideo) setVideoUrl('');
+    setShowVideo((current) => !current);
   }
 
   const mediaButton =
@@ -406,13 +328,6 @@ export function SpaceThemeControl({
               className="sr-only"
               onChange={chooseScreenshots}
             />
-            <input
-              ref={videoInput}
-              type="file"
-              accept="video/*"
-              className="sr-only"
-              onChange={(event) => void chooseVideo(event)}
-            />
             <div
               className="flex gap-2"
               role="group"
@@ -438,13 +353,13 @@ export function SpaceThemeControl({
               </button>
               <button
                 type="button"
-                aria-pressed={videoFrame !== null}
+                aria-pressed={showVideo}
                 disabled={busy !== null}
-                onClick={() => videoInput.current?.click()}
+                onClick={toggleVideo}
                 style={{ width: 112, height: 112 }}
                 className={cn(
                   mediaButton,
-                  videoFrame
+                  showVideo
                     ? 'border-foreground bg-foreground text-background'
                     : 'border-border bg-background text-foreground hover:bg-neutral-2',
                 )}
@@ -455,12 +370,28 @@ export function SpaceThemeControl({
                 </span>
               </button>
             </div>
-            {files.length > 0 || videoName ? (
+            {showVideo ? (
+              <label className="flex flex-col gap-1 text-sm">
+                {t('videoLink')}
+                <input
+                  type="url"
+                  value={videoUrl}
+                  onChange={(event) => setVideoUrl(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.preventDefault();
+                  }}
+                  placeholder={t('linkPlaceholder')}
+                  disabled={busy !== null}
+                  className="h-10 border border-border/70 bg-transparent px-3"
+                />
+                <span className="text-neutral-11">{t('videoHint')}</span>
+              </label>
+            ) : null}
+            {files.length > 0 ? (
               <ul className="text-neutral-11">
                 {files.map((file, index) => (
                   <li key={`${file.name}-${index}`}>{file.name}</li>
                 ))}
-                {videoName ? <li>{videoName}</li> : null}
               </ul>
             ) : null}
           </div>
