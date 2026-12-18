@@ -203,6 +203,16 @@ function MatrixTimelineImage({
           }, 350 * next);
           return;
         }
+        // GIF path starts on full; if that fails after retries, show the thumb.
+        if (
+          stage === 'full' &&
+          skipThumbnail &&
+          previewUrl &&
+          previewUrl !== downloadUrl
+        ) {
+          setStage('thumb');
+          return;
+        }
         setStage('fail');
       }}
     />
@@ -313,6 +323,7 @@ function TimelineImageSlot({
                 media.spoiler && !spoilerRevealed && 'blur-2xl',
               )}
               skipThumbnail={skipThumbnail}
+              errorRetries={skipThumbnail ? 2 : 0}
             />
           </a>
           {!(media.spoiler && !spoilerRevealed) && <ChatMediaAmbientOverlay />}
@@ -2591,6 +2602,9 @@ export function HumanChatPanelMessageBubble({
                             'blur-2xl',
                         )}
                         skipThumbnail={isChatPanelGifImage(message.media)}
+                        errorRetries={
+                          isChatPanelGifImage(message.media) ? 2 : 0
+                        }
                       />
                     </a>
                     {!(message.media.spoiler && !spoilerRevealed) && (

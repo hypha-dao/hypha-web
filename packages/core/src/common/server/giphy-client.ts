@@ -65,19 +65,62 @@ export async function downloadGiphyGif(options: {
 
   const fileResponse = await fetchImpl(downloadUrl);
   if (!fileResponse.ok) return { ok: false, reason: 'upstream' };
-  const declaredLength = Number(fileResponse.headers.get('content-length'));
-  if (Number.isFinite(declaredLength) && declaredLength > GIPHY_MAX_GIF_BYTES) {
-    return { ok: false, reason: 'too_large' };
-  }
-  const bytes = new Uint8Array(await fileResponse.arrayBuffer());
-  if (bytes.byteLength > GIPHY_MAX_GIF_BYTES) {
-    return { ok: false, reason: 'too_large' };
-  }
   const contentType =
     fileResponse.headers.get('content-type')?.split(';')[0]?.trim() ||
     'image/gif';
   if (!contentType.startsWith('image/')) {
+    await fileResponse.body?.cancel().catch(() => undefined);
     return { ok: false, reason: 'invalid' };
   }
+  const declaredLength = Number(fileResponse.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > GIPHY_MAX_GIF_BYTES) {
+    await fileResponse.body?.cancel().catch(() => undefined);
+    return { ok: false, reason: 'too_large' };
+  }
+  const bytes = await readBodyUpToLimit(fileResponse, GIPHY_MAX_GIF_BYTES);
+  if (bytes === 'too_large') return { ok: false, reason: 'too_large' };
+  if (bytes === 'upstream') return { ok: false, reason: 'upstream' };
   return { ok: true, bytes, contentType };
+}
+
+async function readBodyUpToLimit(
+  response: Response,
+  maxBytes: number,
+): Promise<Uint8Array | 'too_large' | 'upstream'> {
+  if (!response.body) {
+    try {
+      const buffer = new Uint8Array(await response.arrayBuffer());
+      return buffer.byteLength > maxBytes ? 'too_large' : buffer;
+    } catch {
+      return 'upstream';
+    }
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return 'too_large';
+      }
+      chunks.push(value);
+    }
+  } catch {
+    await reader.cancel().catch(() => undefined);
+    return 'upstream';
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
 }

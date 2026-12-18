@@ -107,6 +107,19 @@ describe('giphy gif mapping', () => {
       }),
     ).toBe('https://media.giphy.com/media/abc/200w.gif');
   });
+
+  it('skips downsized_small (MP4-only) when picking a download URL', () => {
+    expect(
+      pickGiphyDownloadUrl({
+        downsized_small: {
+          url: 'https://media.giphy.com/media/abc/downsized_small.mp4',
+        },
+        downsized: {
+          url: 'https://media.giphy.com/media/abc/downsized.gif',
+        },
+      }),
+    ).toBe('https://media.giphy.com/media/abc/downsized.gif');
+  });
 });
 
 describe('giphy client', () => {
@@ -175,6 +188,29 @@ describe('giphy client', () => {
         apiKey: 'secret-key',
         id: 'abc123',
         fetchImpl: huge,
+      }),
+    ).toEqual({ ok: false, reason: 'too_large' });
+  });
+
+  it('refuses a streamed body that exceeds the size limit without content-length', async () => {
+    const oversized = new Uint8Array(9 * 1024 * 1024);
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/v1/gifs/abc123?')) {
+        return new Response(JSON.stringify({ data: gifPayload() }), {
+          status: 200,
+        });
+      }
+      return new Response(oversized, {
+        status: 200,
+        headers: { 'content-type': 'image/gif' },
+      });
+    });
+    expect(
+      await downloadGiphyGif({
+        apiKey: 'secret-key',
+        id: 'abc123',
+        fetchImpl,
       }),
     ).toEqual({ ok: false, reason: 'too_large' });
   });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   Frown,
@@ -109,6 +109,7 @@ export function HumanChatPanelGifBrowser({
   const [load, setLoad] = useState<GifLoadState>({ status: 'loading' });
   const [attachingId, setAttachingId] = useState<string | null>(null);
   const [attachError, setAttachError] = useState(false);
+  const attachControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const handle = window.setTimeout(
@@ -117,6 +118,13 @@ export function HumanChatPanelGifBrowser({
     );
     return () => window.clearTimeout(handle);
   }, [query]);
+
+  useEffect(() => {
+    return () => {
+      attachControllerRef.current?.abort();
+      attachControllerRef.current = null;
+    };
+  }, []);
 
   const category =
     CATEGORIES.find((item) => item.id === categoryId) ?? CATEGORIES[0];
@@ -168,30 +176,47 @@ export function HumanChatPanelGifBrowser({
 
   const attachGif = async (gif: GifTile) => {
     if (attachingId) return;
+    attachControllerRef.current?.abort();
+    const controller = new AbortController();
+    attachControllerRef.current = controller;
     setAttachingId(gif.id);
     setAttachError(false);
     try {
       const token = await getAccessToken?.();
       if (!token) {
-        setLoad({ status: 'unauthenticated' });
+        if (!controller.signal.aborted) {
+          setLoad({ status: 'unauthenticated' });
+        }
         return;
       }
       const response = await fetch(
         `/api/v1/chat/gifs/${encodeURIComponent(gif.id)}`,
-        { headers: { Authorization: `Bearer ${token}` } },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        },
       );
+      if (controller.signal.aborted) return;
       if (!response.ok) {
         setAttachError(true);
         return;
       }
       const blob = await response.blob();
+      if (controller.signal.aborted) return;
       const type = blob.type.startsWith('image/') ? blob.type : 'image/gif';
       const extension = type === 'image/webp' ? 'webp' : 'gif';
       onGifFile(new File([blob], `giphy-${gif.id}.${extension}`, { type }));
-    } catch {
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof DOMException && error.name === 'AbortError') return;
       setAttachError(true);
     } finally {
-      setAttachingId(null);
+      if (attachControllerRef.current === controller) {
+        attachControllerRef.current = null;
+      }
+      if (!controller.signal.aborted) {
+        setAttachingId(null);
+      }
     }
   };
 

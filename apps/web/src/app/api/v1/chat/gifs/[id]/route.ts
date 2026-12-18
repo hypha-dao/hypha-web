@@ -24,21 +24,26 @@ export async function GET(
   const apiKey = giphyApiKey();
   if (!apiKey) return gifError('gif_unconfigured', 503);
 
-  const result = await downloadGiphyGif({ apiKey, id });
-  if (!result.ok) {
-    if (result.reason === 'not_found') return gifError('gif_not_found', 404);
-    if (result.reason === 'too_large') return gifError('gif_too_large', 413);
-    if (result.reason === 'invalid') return gifError('invalid_gif', 400);
+  try {
+    const result = await downloadGiphyGif({ apiKey, id });
+    if (!result.ok) {
+      if (result.reason === 'not_found') return gifError('gif_not_found', 404);
+      if (result.reason === 'too_large') return gifError('gif_too_large', 413);
+      if (result.reason === 'invalid') return gifError('invalid_gif', 400);
+      return gifError('gif_upstream', 502);
+    }
+
+    const extension = EXTENSION_BY_TYPE[result.contentType] ?? 'gif';
+    return new NextResponse(Buffer.from(result.bytes), {
+      status: 200,
+      headers: {
+        'content-type': result.contentType,
+        'content-disposition': `inline; filename="giphy-${id}.${extension}"`,
+        'cache-control': 'private, max-age=3600',
+      },
+    });
+  } catch (error) {
+    console.error('[chat-gifs] download failed', error);
     return gifError('gif_upstream', 502);
   }
-
-  const extension = EXTENSION_BY_TYPE[result.contentType] ?? 'gif';
-  return new NextResponse(Buffer.from(result.bytes), {
-    status: 200,
-    headers: {
-      'content-type': result.contentType,
-      'content-disposition': `inline; filename="giphy-${id}.${extension}"`,
-      'cache-control': 'private, max-age=3600',
-    },
-  });
 }

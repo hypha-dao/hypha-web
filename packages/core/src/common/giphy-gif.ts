@@ -63,18 +63,22 @@ function pickPreview(
 /**
  * Prefer a chat-sized file. `downsized` can still be ~2MB and makes Matrix
  * upload feel stuck on “Sending…”.
+ * Skip `downsized_small` — GIPHY documents that rendition as MP4-only.
  */
 export function pickGiphyDownloadUrl(
   images: Record<string, GiphyImageRendition | undefined> | undefined,
 ): string | null {
   if (!images) return null;
-  const candidate =
-    images.fixed_width ??
-    images.downsized_small ??
-    images.downsized ??
-    images.original;
-  if (!candidate?.url || !isGiphyCdnUrl(candidate.url)) return null;
-  return candidate.url;
+  for (const candidate of [
+    images.fixed_width,
+    images.downsized,
+    images.original,
+  ]) {
+    if (candidate?.url && isGiphyCdnUrl(candidate.url)) {
+      return candidate.url;
+    }
+  }
+  return null;
 }
 
 export function mapGiphyGif(raw: unknown): ChatGifPreview | null {

@@ -121,7 +121,7 @@ function BottomSheetMenuSeparator() {
 const RECENT_REACTIONS_STORAGE_KEY = 'hypha-chat-recent-reactions';
 const RECENT_REACTIONS_BUMP_EVENT = 'hypha-chat-recent-reactions-bump';
 const QUICK_REACTIONS_COUNT = 6;
-const DEFAULT_QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '✅'] as const;
+const DEFAULT_QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
 
 type UIMessagePart =
   | { type: 'text'; text: string }
