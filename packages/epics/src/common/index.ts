@@ -329,6 +329,7 @@ export {
 export {
   shouldFetchEnergyGatedIntelligence,
   toLinkPrefetch,
+  toScreenLinkPrefetch,
   useAfterIdle,
   useEnergyGatedSWRKey,
   useEnergyOverviewIdleGate,

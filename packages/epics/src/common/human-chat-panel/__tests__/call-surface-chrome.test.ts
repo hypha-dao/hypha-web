@@ -438,6 +438,25 @@ describe('tile labels move out of the chrome', () => {
     expect(resolveCallTileChromeOffsets(tile, [bar, tall]).bottom).toBe(0);
   });
 
+  it('moves a tall badge column beside the drawer, which the badge row clears', () => {
+    const tall = { x: 0, y: 0, w: 800, h: 700 };
+    const drawer = { x: 740, y: 150, w: 60, h: 300 };
+    expect(resolveCallTileChromeOffsets(tall, [drawer]).badgeEnd).toBe(0);
+    expect(resolveCallTileChromeOffsets(tall, [drawer], 120).badgeEnd).toBe(0);
+    expect(resolveCallTileChromeOffsets(tall, [drawer], 200).badgeEnd).toBe(60);
+    /** Under a header the column starts lower, and reaches the drawer sooner. */
+    const header = { x: 0, y: 0, w: 800, h: 48 };
+    expect(
+      resolveCallTileChromeOffsets(tall, [header, drawer], 120),
+    ).toMatchObject({ top: 48, badgeEnd: 60 });
+  });
+
+  it('does not move the badge column for a bar across the tile', () => {
+    const narrow = { x: 0, y: 0, w: 300, h: 200 };
+    const bar = { x: 0, y: 150, w: 300, h: 50 };
+    expect(resolveCallTileChromeOffsets(narrow, [bar], 200).badgeEnd).toBe(0);
+  });
+
   it('never moves chrome by more than half the tile', () => {
     const small = { x: 0, y: 0, w: 120, h: 80 };
     const big = { x: 0, y: 10, w: 400, h: 200 };

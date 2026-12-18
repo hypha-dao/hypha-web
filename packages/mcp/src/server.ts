@@ -38,6 +38,13 @@ import { registerCreateCompassSection } from './tools/create-compass-section';
 import { registerUpdateCompassSection } from './tools/update-compass-section';
 import { registerDeleteCompassSection } from './tools/delete-compass-section';
 import { registerCommentCompassSection } from './tools/comment-compass-section';
+import { registerGetPipelineConfig } from './tools/get-pipeline-config';
+import { registerListDeals } from './tools/list-deals';
+import { registerGetDeal } from './tools/get-deal';
+import { registerCreateDeal } from './tools/create-deal';
+import { registerUpdateDeal } from './tools/update-deal';
+import { registerDeleteDeal } from './tools/delete-deal';
+import { registerAgentGuide } from './register-guide';
 
 const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
   {
@@ -57,6 +64,9 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_list_compass_sections: registerListCompassSections,
     hypha_get_compass_section: registerGetCompassSection,
     hypha_get_compass_section_discussion: registerGetCompassSectionDiscussion,
+    hypha_get_pipeline_config: registerGetPipelineConfig,
+    hypha_list_deals: registerListDeals,
+    hypha_get_deal: registerGetDeal,
     hypha_create_signal: registerCreateSignal,
     hypha_update_signal: registerUpdateSignal,
     hypha_vote_signal: registerVoteSignal,
@@ -71,6 +81,9 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_update_compass_section: registerUpdateCompassSection,
     hypha_delete_compass_section: registerDeleteCompassSection,
     hypha_comment_compass_section: registerCommentCompassSection,
+    hypha_create_deal: registerCreateDeal,
+    hypha_update_deal: registerUpdateDeal,
+    hypha_delete_deal: registerDeleteDeal,
   };
 
 /**
@@ -92,6 +105,9 @@ export const WRITE_TOOL_SCOPES: Readonly<Partial<Record<ToolName, string>>> = {
   hypha_update_compass_section: 'compass:write',
   hypha_delete_compass_section: 'compass:write',
   hypha_comment_compass_section: 'compass:write',
+  hypha_create_deal: 'pipeline:write',
+  hypha_update_deal: 'pipeline:write',
+  hypha_delete_deal: 'pipeline:write',
 };
 
 /**
@@ -105,11 +121,18 @@ export function createHyphaMcpServer(deps: McpDeps): McpServer {
     { name: SERVER_NAME, title: SERVER_TITLE, version: DESCRIPTIONS_VERSION },
     {
       instructions: SERVER_INSTRUCTIONS,
-      // The tool list never changes on a live connection (one server per request), so a
-      // `subscriptions/listen` request has nothing to wait for and ends at once (#2998).
-      capabilities: { tools: { listChanged: false } },
+      // The tool, resource and prompt lists never change on a live connection (one server
+      // per request), so a `subscriptions/listen` request has nothing to wait for and
+      // ends at once (#2998).
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false },
+        prompts: { listChanged: false },
+      },
       cacheHints: {
         'tools/list': { ttlMs: 0, cacheScope: 'private' },
+        'resources/list': { ttlMs: 0, cacheScope: 'private' },
+        'prompts/list': { ttlMs: 0, cacheScope: 'private' },
       },
     },
   );
@@ -117,5 +140,6 @@ export function createHyphaMcpServer(deps: McpDeps): McpServer {
     if (WRITE_TOOL_SCOPES[name] && deps.writesEnabled !== true) continue;
     REGISTRARS[name](server, deps);
   }
+  registerAgentGuide(server);
   return server;
 }

@@ -32,14 +32,14 @@ import { cn } from '@hypha-platform/ui-utils';
 import type { Locale } from '@hypha-platform/i18n';
 import { useMembers } from '@web/hooks/use-members';
 
+import { useOverviewOpeningHold } from './overview-opening-hold';
 import { selectTopSignalsLast7Days } from './overview-ops-helpers';
 import {
-  OVERVIEW_SECTION_HEADING_ICON,
-  OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
   OverviewSeeMoreButton,
+  OverviewSectionHeader,
 } from './overview-ops-chrome';
 
 type OverviewTopSignalsWidgetProps = {
@@ -203,6 +203,7 @@ export function OverviewTopSignalsWidget({
     !membersLoading &&
     person?.id != null &&
     (persons.data ?? []).some((member) => member.id === person.id);
+  useOverviewOpeningHold('overview-top-signals', isLoading);
   const rows = selectTopSignalsLast7Days(
     coherences ?? [],
     now.getTime(),
@@ -220,22 +221,16 @@ export function OverviewTopSignalsWidget({
 
   return (
     <section className="flex min-w-0 flex-col gap-5">
-      <div className="flex w-full min-w-0 flex-nowrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <SignalsIcon
-            className={OVERVIEW_SECTION_HEADING_ICON}
-            strokeWidth={1.5}
-            aria-hidden
+      <OverviewSectionHeader
+        icon={SignalsIcon}
+        title={title ?? t('topSignalsTitle')}
+        actions={
+          <OverviewSeeMoreButton
+            href={`${home}/coherence`}
+            label={t('topSignalsSeeMore')}
           />
-          <h2 className={OVERVIEW_SECTION_TITLE}>
-            {title ?? t('topSignalsTitle')}
-          </h2>
-        </div>
-        <OverviewSeeMoreButton
-          href={`${home}/coherence`}
-          label={t('topSignalsSeeMore')}
-        />
-      </div>
+        }
+      />
       {isLoading ? (
         <OverviewRowsSkeleton rows={4} />
       ) : error ? (

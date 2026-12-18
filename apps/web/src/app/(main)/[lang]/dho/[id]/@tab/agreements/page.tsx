@@ -5,7 +5,8 @@ import {
   SpaceTabAccessWrapper,
 } from '@hypha-platform/epics';
 import { DirectionType } from '@hypha-platform/core/client';
-import { getSpaceBySlug } from '@hypha-platform/core/server';
+import { getSpaceShell } from '@web/lib/space-shell';
+import { SpaceScreenCount } from '../_components/space-screen-count';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { TabScreenTitle } from '../_components/tab-screen-title';
@@ -21,7 +22,7 @@ export default async function AgreementsPage(props: PageProps) {
   const { lang, id } = params;
 
   // TODO: implement authorization
-  const spaceFromDb = await getSpaceBySlug({ slug: id });
+  const spaceFromDb = await getSpaceShell(id);
 
   if (!spaceFromDb) {
     return notFound();
@@ -42,8 +43,10 @@ export default async function AgreementsPage(props: PageProps) {
             spaceFromDb.screenLayout,
             lang,
           )}
-          count={spaceFromDb?.documentCount ?? null}
           lang={lang}
+          trailing={
+            <SpaceScreenCount slug={id} field="documentCount" lang={lang} />
+          }
         />
         <DocumentsSections
           lang={lang}

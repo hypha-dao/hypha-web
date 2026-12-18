@@ -4,6 +4,8 @@ export type AppLayoutMode = (typeof APP_LAYOUT_MODES)[number];
 
 export const APP_LAYOUT_MODE_KEY = 'hypha-app-layout-mode';
 export const APP_LAYOUT_MODE_EVENT = 'hypha:app-layout-mode';
+/** Fired after invite layout, theme, and language have been saved and stripped. */
+export const INVITE_QUERY_APPLIED_EVENT = 'hypha:invite-query-applied';
 /** URL query used to open a space already in Focus (e.g. member invites). */
 export const APP_LAYOUT_QUERY_KEY = 'layout';
 

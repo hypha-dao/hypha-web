@@ -1,23 +1,18 @@
 'use client';
 
 import { useRef } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Radio, Sparkles } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useTheme } from 'next-themes';
 import { useFindCoherences, useSpaceBySlug } from '@hypha-platform/core/client';
 import { SidebarProvider } from '@hypha-platform/ui';
 import { cn, stripDescription } from '@hypha-platform/ui-utils';
 
 import { ActionGate } from '../../common/action-capabilities';
-import { AiLeftPanel } from '../../common/ai-left-panel';
+import { useBootHold } from '../../common/use-boot-hold';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
-import { OptimizedAvatarImage } from '../../common/optimized-avatar-image';
-import {
-  fillSpaceNounTemplate,
-  useSpaceNoun,
-} from '../../spaces/hooks/use-space-noun';
-import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-display-logo-url';
+import { useSpaceNoun } from '../../spaces/hooks/use-space-noun';
 import { useSignalSpaceMembership } from '../hooks/use-is-signal-space-non-member';
 import {
   signalVotingSpaceId,
@@ -32,14 +27,27 @@ import {
   SPACE_OVERVIEW_ASK_SECTION_CLASS,
 } from './space-overview-ask-chrome';
 
-const EYEBROW =
-  'flex min-w-0 max-w-full items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground';
-const TITLE = 'craft-page-title min-w-0 text-6 font-medium';
+const SECTION_TITLE =
+  'craft-page-title min-w-0 flex-1 truncate text-3 font-medium lg:!text-3';
+const SECTION_ICON = 'size-4 shrink-0 text-neutral-11';
 const CARD_WIDTH =
   'w-[min(22rem,calc((100%-2rem)/2.2))] max-md:w-[78%] min-w-[14rem]';
 const CARD_IMAGE = 'mb-2.5 aspect-[16/9] w-full object-cover';
 const ARROW =
   'box-border grid h-[36px] w-[36px] min-h-[36px] min-w-[36px] shrink-0 place-items-center border border-border bg-transparent p-0 text-foreground transition-colors hover:bg-foreground/5';
+
+/** Enough cards to fill the opening strip. One page, then stop. */
+const OPENING_SIGNAL_PAGE = 12;
+/** A hung signal read must not pin the splash for the rest of the visit. */
+const OPENING_HOLD_MS = 20_000;
+
+const AiLeftPanel = dynamic(
+  () => import('../../common/ai-left-panel').then((mod) => mod.AiLeftPanel),
+  {
+    ssr: false,
+    loading: () => <div className="min-h-[24rem]" aria-hidden />,
+  },
+);
 
 const SPACE_ASK_ARTICLES = new Set([
   'a',
@@ -77,8 +85,8 @@ function plainText(value: string) {
 
 /**
  * The two sections from the space-board home: a horizontal signal strip,
- * then the space guide on the page. The rest of the overview uses the same
- * eyebrow and title.
+ * then the space guide on the page. Titles match the other overview widgets
+ * (text-3 heading with a left icon).
  */
 export function SpaceOverviewLead({
   spaceSlug,
@@ -102,7 +110,6 @@ export function SpaceOverviewLead({
   const stripRef = useRef<HTMLDivElement>(null);
   const rail = variant === 'rail';
   const cardWidthClass = rail ? 'w-full' : CARD_WIDTH;
-  const { resolvedTheme } = useTheme();
   const { open, mode, coherenceSlug, coherenceChannel, openCoherenceChat } =
     useHumanChatPanel();
   const { space, isLoading: spaceLoading } = useSpaceBySlug(spaceSlug);
@@ -110,6 +117,7 @@ export function SpaceOverviewLead({
     spaceSlug,
     includeArchived: false,
     orderBy: 'mostrecent',
+    pageSize: OPENING_SIGNAL_PAGE,
   });
   const {
     votingMode,
@@ -122,10 +130,6 @@ export function SpaceOverviewLead({
   const yourSpace = noun.kind === 'space' ? t('yourSpace') : noun.yourSpace;
   const spaceTitle = space?.title?.trim() || yourSpace;
   const askName = spaceAskShortName(spaceTitle) || yourSpace;
-  const spaceMarkUrl = resolveSpaceDisplayLogoUrl(
-    space,
-    resolvedTheme === 'dark' ? 'dark' : 'light',
-  );
   const activeSignalSlug =
     open &&
     mode === 'coherence' &&
@@ -134,7 +138,13 @@ export function SpaceOverviewLead({
       : null;
   const signals = (coherences ?? [])
     .filter((signal) => signal.title?.trim())
-    .slice(0, 12);
+    .slice(0, OPENING_SIGNAL_PAGE);
+  const stripWaiting =
+    part === 'around' &&
+    signals.length === 0 &&
+    !error &&
+    (isLoading || spaceLoading);
+  useBootHold('space-around', stripWaiting, OPENING_HOLD_MS);
 
   const scrollStrip = (direction: -1 | 1) => {
     const strip = stripRef.current;
@@ -152,12 +162,6 @@ export function SpaceOverviewLead({
   const aroundTitle =
     title?.trim() ||
     (noun.kind === 'space' ? t('aroundTitle') : noun.aroundTitle);
-  const askEyebrow =
-    noun.kind === 'space'
-      ? t('askSpaceEyebrow', { name: askName })
-      : fillSpaceNounTemplate(noun.askSpaceEyebrow, { name: askName });
-  const aroundEyebrow =
-    noun.kind === 'space' ? t('aroundEyebrow') : noun.aroundEyebrow;
   const noSignals = noun.kind === 'space' ? t('noSignals') : noun.noSignals;
 
   if (part === 'ask') {
@@ -167,16 +171,9 @@ export function SpaceOverviewLead({
         className={SPACE_OVERVIEW_ASK_SECTION_CLASS}
         data-space-overview-ask=""
       >
-        <header className="flex w-full flex-col items-start gap-2 text-left">
-          <p className={EYEBROW}>
-            <Sparkles
-              className="size-3.5 shrink-0"
-              strokeWidth={1.5}
-              aria-hidden
-            />
-            <span className="min-w-0 truncate">{askEyebrow}</span>
-          </p>
-          <h2 id="space-overview-ask-title" className={TITLE}>
+        <header className="flex w-full min-w-0 items-center gap-2">
+          <Sparkles className={SECTION_ICON} strokeWidth={1.5} aria-hidden />
+          <h2 id="space-overview-ask-title" className={SECTION_TITLE}>
             {askTitle}
           </h2>
         </header>
@@ -197,70 +194,38 @@ export function SpaceOverviewLead({
       aria-labelledby="space-overview-around-title"
       data-space-overview-around=""
     >
-      <header className="flex w-full flex-col items-start gap-2 text-left">
-        <div className="flex w-full min-w-0 items-center gap-2 sm:gap-4">
-          <p className={cn(EYEBROW, 'flex-1')}>
-            <span className="size-3.5 shrink-0 overflow-hidden rounded-full bg-foreground/10">
-              <OptimizedAvatarImage
-                src={spaceMarkUrl ?? undefined}
-                alt=""
-                pixelSize={14}
-                className="h-full w-full object-cover"
-                fallback={
-                  <span
-                    className="flex h-full w-full items-center justify-center text-[9px] font-medium text-muted-foreground"
-                    aria-hidden
-                  >
-                    {spaceTitle.trim().charAt(0).toUpperCase() || '?'}
-                  </span>
-                }
-              />
-            </span>
-            <span className="min-w-0 truncate">{spaceTitle}</span>
-          </p>
-          <p className={cn(EYEBROW, 'max-w-[45%] shrink-0 sm:max-w-[40%]')}>
-            <Radio
-              className="size-3.5 shrink-0"
-              strokeWidth={1.5}
-              aria-hidden
-            />
-            <span className="min-w-0 truncate">{aroundEyebrow}</span>
-          </p>
-        </div>
-        <div className="flex w-full items-center justify-between gap-4">
-          <h2 id="space-overview-around-title" className={TITLE}>
+      <header className="flex w-full items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <Radio className={SECTION_ICON} strokeWidth={1.5} aria-hidden />
+          <h2 id="space-overview-around-title" className={SECTION_TITLE}>
             {aroundTitle}
           </h2>
-          {signals.length > 0 ? (
-            <div
-              className={cn(
-                'shrink-0 items-center gap-1.5',
-                rail ? 'flex' : 'hidden md:flex',
-              )}
-            >
-              <button
-                type="button"
-                className={ARROW}
-                aria-label={t('previousSignals')}
-                onClick={() => scrollStrip(-1)}
-              >
-                <ChevronLeft className="size-4" strokeWidth={1.5} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className={ARROW}
-                aria-label={t('nextSignals')}
-                onClick={() => scrollStrip(1)}
-              >
-                <ChevronRight
-                  className="size-4"
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
-              </button>
-            </div>
-          ) : null}
         </div>
+        {signals.length > 0 ? (
+          <div
+            className={cn(
+              'shrink-0 items-center gap-1.5',
+              rail ? 'flex' : 'hidden md:flex',
+            )}
+          >
+            <button
+              type="button"
+              className={ARROW}
+              aria-label={t('previousSignals')}
+              onClick={() => scrollStrip(-1)}
+            >
+              <ChevronLeft className="size-4" strokeWidth={1.5} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className={ARROW}
+              aria-label={t('nextSignals')}
+              onClick={() => scrollStrip(1)}
+            >
+              <ChevronRight className="size-4" strokeWidth={1.5} aria-hidden />
+            </button>
+          </div>
+        ) : null}
       </header>
 
       {signals.length === 0 && (isLoading || spaceLoading) ? (

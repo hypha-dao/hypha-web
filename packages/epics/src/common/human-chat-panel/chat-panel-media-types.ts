@@ -69,6 +69,16 @@ export function looksLikeVideoMimeOrName(
   return VIDEO_FILE_EXTENSIONS.has(ext);
 }
 
+/** Matrix thumbnail for GIF is often a frozen/low-res still — prefer full download. */
+export function isChatPanelGifImage(
+  media: Pick<ChatPanelAttachmentMedia, 'msgtype' | 'mediaInfo' | 'filename'>,
+): boolean {
+  if (media.msgtype !== 'm.image') return false;
+  const mt = media.mediaInfo?.mimetype?.toLowerCase() ?? '';
+  if (mt === 'image/gif') return true;
+  return extensionFromFileNameHint(media.filename ?? '') === 'gif';
+}
+
 /** Treat Matrix `m.file` as inline video when MIME or filename indicates video. */
 export function isChatPanelVideoFile(
   media: Pick<ChatPanelAttachmentMedia, 'msgtype' | 'mediaInfo' | 'filename'>,

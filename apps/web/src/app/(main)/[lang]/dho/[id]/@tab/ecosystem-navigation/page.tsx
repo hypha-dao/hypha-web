@@ -1,7 +1,6 @@
 import { Locale } from '@hypha-platform/i18n';
 import { SpaceTabAccessWrapper } from '@hypha-platform/epics';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
+import { getSpaceShell } from '@web/lib/space-shell';
 import { notFound } from 'next/navigation';
 import { EcosystemNavigationMainPanel } from '../../_components/ecosystem-navigation-main-panel';
 
@@ -12,9 +11,9 @@ type PageProps = {
 export default async function EcosystemNavigationPage(props: PageProps) {
   const params = await props.params;
   const { lang, id } = params;
-  let spaceFromDb: Awaited<ReturnType<typeof findSpaceBySlug>> = null;
+  let spaceFromDb: Awaited<ReturnType<typeof getSpaceShell>> = null;
   try {
-    spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+    spaceFromDb = await getSpaceShell(id);
   } catch (error) {
     console.error('[ecosystem-navigation/page] Failed to load space by slug', {
       error,

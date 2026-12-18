@@ -4,18 +4,23 @@ import { EventType, RelationType } from 'matrix-js-sdk';
 import type { MatrixClient } from 'matrix-js-sdk';
 import { isValidReactionKey } from '../../reactions';
 import {
+  CALL_MOOD_CONTENT_KEY,
+  CALL_MOOD_EMOJI,
   CALL_RAISE_HAND_KEY,
   CALL_REACTION_EVENT_TYPE,
   callReactionName,
+  type CallMood,
 } from './call-reactions';
 
-export async function sendCallReaction(options: {
-  client: MatrixClient;
-  roomId: string;
-  membershipEventId: string;
-  emoji: string;
-}): Promise<void> {
-  if (!isValidReactionKey(options.emoji)) {
+export async function sendCallReaction(
+  options: {
+    client: MatrixClient;
+    roomId: string;
+    membershipEventId: string;
+  } & ({ emoji: string; mood?: undefined } | { mood: CallMood }),
+): Promise<void> {
+  const emoji = options.mood ? CALL_MOOD_EMOJI[options.mood] : options.emoji;
+  if (!isValidReactionKey(emoji)) {
     throw new Error('Invalid reaction key');
   }
   // Element Call's event type is not one matrix-js-sdk declares.
@@ -29,8 +34,9 @@ export async function sendCallReaction(options: {
       rel_type: RelationType.Reference,
       event_id: options.membershipEventId,
     },
-    emoji: options.emoji,
-    name: callReactionName(options.emoji),
+    emoji,
+    name: options.mood ? 'generic' : callReactionName(emoji),
+    ...(options.mood ? { [CALL_MOOD_CONTENT_KEY]: options.mood } : {}),
   });
 }
 

@@ -124,6 +124,11 @@ export type CallMyceliumEngineSync = {
   source: CallMyceliumLevelSource | null;
   /** Invented levels (local preview). */
   demo: boolean;
+  /**
+   * How strongly a tile's edge glows whatever its voice does (an in-call state), 0..1. `tSeconds`
+   * is null where nothing may move. Threads and signals keep following the real voice.
+   */
+  lift?: ((key: string, tSeconds: number | null) => number) | null;
   reducedMotion: boolean;
   /** Take new rectangles at once (the window is being resized: the tiles do not glide either). */
   snap: boolean;
@@ -160,8 +165,10 @@ type TileState = {
   key: string;
   order: number;
   seed: number;
-  /** What is shown: the voice, or the entrance while it lifts the tile above it. */
+  /** What is shown: the voice, or the entrance or a state while they lift the tile above it. */
   level: number;
+  /** `level` without the lift of a state: what the pulses on the threads run at. */
+  threadLevel: number;
   /** The envelope of the real voice. */
   voice: number;
   /** 0..1 from the centre of the stage to its far corner: when the entrance reaches the tile. */
@@ -252,7 +259,7 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
   let pulsePhase = 0;
   let config: Pick<
     CallMyceliumEngineSync,
-    'activeId' | 'source' | 'demo' | 'reducedMotion' | 'snap'
+    'activeId' | 'source' | 'demo' | 'lift' | 'reducedMotion' | 'snap'
   > = {
     activeId: null,
     source: null,
@@ -620,7 +627,7 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
     const speaker = config.activeId ? states.get(config.activeId) : undefined;
     /** A speaker whose tile is too small for a soft edge still has a measured voice. */
     const level =
-      speaker?.level ?? (config.activeId ? voiceOf(config.activeId) : 0);
+      speaker?.threadLevel ?? (config.activeId ? voiceOf(config.activeId) : 0);
     pulsePhase = (pulsePhase + dtS * (0.3 + 1.3 * level)) % 1000;
     const opacity = (0.3 + 0.7 * Math.min(1, level * 1.4)).toFixed(3);
     pulses.forEach((pulse, i) => {
@@ -650,7 +657,11 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
           target(state.key, state.order, nowMs),
           dt,
         );
-        state.level = state.voice;
+        state.threadLevel = state.voice;
+        state.level = Math.max(
+          state.voice,
+          config.lift?.(state.key, null) ?? 0,
+        );
         if (state.dirty) drawBox(state);
         if (write) writeLevel(state);
       }
@@ -698,6 +709,11 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
           state.waveCharge = state.waveFull;
         }
       }
+      state.threadLevel = state.level;
+      state.level = Math.max(
+        state.level,
+        config.lift?.(state.key, nowMs / 1000) ?? 0,
+      );
       writeLevel(state);
       /** Calm when quiet, quick with the voice. */
       state.flicker += dtS * (0.3 + 1.6 * state.level);
@@ -736,6 +752,7 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
       activeId: next.activeId,
       source: next.source,
       demo: next.demo,
+      lift: next.lift,
       reducedMotion: next.reducedMotion,
       snap: next.snap,
     };
@@ -801,6 +818,7 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
           order,
           seed,
           level: 0,
+          threadLevel: 0,
           voice: 0,
           reach: 0,
           introWaved: false,

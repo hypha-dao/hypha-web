@@ -870,3 +870,95 @@ describe('CallMyceliumLayer soft edges', () => {
     expect(talking).toBeGreaterThan(quiet * 2.5);
   });
 });
+
+describe('CallMyceliumLayer in-call states (#2857)', () => {
+  const silent = () => 0;
+  const layer = (
+    states: Parameters<typeof CallMyceliumLayer>[0]['states'],
+    activeId: string | null = null,
+  ) => (
+    <CallMyceliumLayer
+      rects={rectsFor(7)}
+      width={W}
+      height={H}
+      activeId={activeId}
+      states={states}
+      levels={silent}
+    />
+  );
+
+  it.each([
+    ['attention', '#fde047'],
+    ['energized', '#4ade80'],
+    ['discouraged', '#b8a48c'],
+    ['tension', '#fb4d5f'],
+  ] as const)('the edge of a person in %s takes %s', (state, color) => {
+    setReducedMotion(false);
+    const { container } = render(layer({ 'cam-2': state }));
+    expect(
+      edgeBox(container, 'cam-2').style.getPropertyValue('--space-accent'),
+    ).toBe(color);
+    expect(
+      edgeBox(container, 'cam-5').style.getPropertyValue('--space-accent'),
+    ).toBe('');
+  });
+
+  it('the edge glows without a voice, and settles when the state ends', () => {
+    setReducedMotion(false);
+    const { container, rerender } = render(layer({ 'cam-2': 'attention' }));
+    const now = run(1000, 10);
+    expect(levelOf(edgeBox(container, 'cam-2'))).toBeCloseTo(0.3);
+    expect(levelOf(edgeBox(container, 'cam-5'))).toBe(0);
+
+    rerender(layer({}));
+    run(now, 10);
+    expect(levelOf(edgeBox(container, 'cam-2'))).toBe(0);
+    expect(
+      edgeBox(container, 'cam-2').style.getPropertyValue('--space-accent'),
+    ).toBe('');
+  });
+
+  it('a voice louder than the state wins', () => {
+    setReducedMotion(false);
+    const { container } = render(
+      <CallMyceliumLayer
+        rects={rectsFor(7)}
+        width={W}
+        height={H}
+        states={{ 'cam-2': 'discouraged' }}
+        levels={(key) => (key === 'cam-2' ? 0.9 : 0)}
+      />,
+    );
+    run(1000, 40);
+    expect(levelOf(edgeBox(container, 'cam-2'))).toBeGreaterThan(0.8);
+  });
+
+  it('with reduced motion the glow holds still', () => {
+    setReducedMotion(true);
+    const { container } = render(layer({ 'cam-2': 'tension' }));
+    const now = run(1000, 60);
+    const box = edgeBox(container, 'cam-2');
+    expect(levelOf(box)).toBeCloseTo(0.6);
+    run(now, 120);
+    expect(levelOf(box)).toBeCloseTo(0.6);
+  });
+
+  it('the pulses on the threads keep the pace of the real voice', () => {
+    setReducedMotion(false);
+    const offsets = (states: Parameters<typeof layer>[0]) => {
+      const { container } = render(layer(states, 'cam-3'));
+      const pulse = container.querySelector<SVGElement>(
+        '[data-mycelium-pulse]',
+      )!;
+      const seen: string[] = [];
+      let now = 1000;
+      for (let i = 0; i < 40; i += 1) {
+        now = run(now, 1);
+        seen.push(pulse.style.strokeDashoffset);
+      }
+      cleanup();
+      return seen;
+    };
+    expect(offsets({ 'cam-3': 'tension' })).toEqual(offsets({}));
+  });
+});

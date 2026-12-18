@@ -4,8 +4,7 @@ import {
   EnergySectionSkeleton,
   SpaceTabAccessWrapper,
 } from '@hypha-platform/epics';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
+import { getSpaceShell } from '@web/lib/space-shell';
 import { notFound } from 'next/navigation';
 
 type PageProps = {
@@ -15,7 +14,7 @@ type PageProps = {
 export default async function EnergyPage(props: PageProps) {
   const params = await props.params;
   const { id } = params;
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await getSpaceShell(id);
   if (!spaceFromDb) notFound();
 
   return (

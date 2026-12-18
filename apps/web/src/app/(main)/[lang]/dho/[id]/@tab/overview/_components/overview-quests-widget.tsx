@@ -17,18 +17,18 @@ import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useMembers } from '@web/hooks/use-members';
 
+import { useOverviewOpeningHold } from './overview-opening-hold';
 import {
   formatQuestTargetShort,
   questMilestoneProgress,
   selectActiveQuests,
 } from './overview-ops-helpers';
 import {
-  OVERVIEW_SECTION_HEADING_ICON,
-  OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
   OverviewSeeMoreButton,
+  OverviewSectionHeader,
 } from './overview-ops-chrome';
 
 type OverviewQuestsWidgetProps = {
@@ -165,27 +165,22 @@ export function OverviewQuestsWidget({
     person?.id != null &&
     (persons.data ?? []).some((member) => member.id === person.id);
   const quests = selectActiveQuests(overview?.quests ?? [], 2);
+  useOverviewOpeningHold('overview-quests', isLoading);
   const createHref = `${home}/quests/new?fresh=1`;
   const QuestsIcon = SPACE_SECTION_NAV_ICONS.quests;
 
   return (
     <section className="flex min-w-0 flex-col gap-5">
-      <div className="flex w-full min-w-0 items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <QuestsIcon
-            className={OVERVIEW_SECTION_HEADING_ICON}
-            strokeWidth={1.5}
-            aria-hidden
+      <OverviewSectionHeader
+        icon={QuestsIcon}
+        title={title ?? t('questsTitle')}
+        actions={
+          <OverviewSeeMoreButton
+            href={`${home}/quests`}
+            label={t('questsSeeMore')}
           />
-          <h2 className={OVERVIEW_SECTION_TITLE}>
-            {title ?? t('questsTitle')}
-          </h2>
-        </div>
-        <OverviewSeeMoreButton
-          href={`${home}/quests`}
-          label={t('questsSeeMore')}
-        />
-      </div>
+        }
+      />
       {isLoading ? (
         <OverviewRowsSkeleton rows={4} />
       ) : error ? (

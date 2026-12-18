@@ -68,7 +68,11 @@ import {
   type AiPanelDraftAttachment,
 } from './ai-panel';
 import { OptimizedAvatarImage } from './optimized-avatar-image';
-import { toLinkPrefetch, useEnergyOverviewIdleGate } from './use-after-idle';
+import {
+  toLinkPrefetch,
+  toScreenLinkPrefetch,
+  useEnergyOverviewIdleGate,
+} from './use-after-idle';
 import { getDhoSpaceContextPath } from './get-dho-space-context-path';
 import { HYPHA_SPACE_SWITCH_LINK_ATTR } from './main-column-scroll';
 import { getDhoSpaceSlugFromPathname } from './get-dho-space-slug-from-pathname';
@@ -1128,7 +1132,7 @@ export function AiLeftPanel({
           <Link
             href={item.href}
             scroll={false}
-            prefetch={toLinkPrefetch(prefetchNav)}
+            prefetch={toScreenLinkPrefetch(prefetchNav)}
             onClick={mode === 'collapsed' ? undefined : closeIfExpanded}
             aria-label={item.label}
             aria-current={item.active ? 'page' : undefined}

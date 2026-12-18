@@ -61,6 +61,18 @@ import type {
   CommentCompassSectionInput,
   CommentedCompassSection,
   CompassCommentFailure,
+  ListDealsInput,
+  ListDealsData,
+  GetDealInput,
+  DealDetail,
+  GetPipelineConfigInput,
+  PipelineConfigDetail,
+  WriteDealInput,
+  CreatedDeal,
+  PatchDealInput,
+  UpdatedDeal,
+  DeleteDealInput,
+  DeletedDeal,
 } from '@hypha-platform/core/server';
 
 /**
@@ -224,6 +236,30 @@ export type McpFeatures = {
   ): Promise<
     { ok: true; data: CommentedCompassSection } | CompassCommentFailure
   >;
+  listDeals(
+    input: ListDealsInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListDealsData } | Failure>;
+  getDeal(
+    input: GetDealInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: DealDetail } | Failure>;
+  getPipelineConfig(
+    input: GetPipelineConfigInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: PipelineConfigDetail } | Failure>;
+  createDeal(
+    input: WriteDealInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: CreatedDeal } | Failure>;
+  updateDeal(
+    input: PatchDealInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: UpdatedDeal } | Failure>;
+  deleteDeal(
+    input: DeleteDealInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: DeletedDeal } | Failure>;
 };
 
 /** The allow-listed fields of the one log line per tool call (see `log.ts`). */
@@ -245,6 +281,7 @@ export type ToolCallLog = {
     taskId?: number;
     draftId?: number;
     sectionId?: number;
+    dealId?: number;
     duplicate?: boolean;
     action?:
       | 'create'
@@ -289,6 +326,10 @@ export type McpDeps = {
   questDraftUrl(spaceSlug: string, draftId: number): string;
   /** Link to a space’s Compass tab, optionally opened on one section. */
   compassUrl(spaceSlug: string, sectionKey?: string): string;
+  /** Link to a space’s Pipeline tab. */
+  pipelineUrl(spaceSlug: string): string;
+  /** Link to one Pipeline opportunity. */
+  dealUrl(spaceSlug: string, dealId: number): string;
   /** Link to the Compass propose form in Hypha, optionally with sections preselected. */
   compassProposeUrl(spaceSlug: string, sectionKeys?: readonly string[]): string;
   log(entry: ToolCallLog): void;

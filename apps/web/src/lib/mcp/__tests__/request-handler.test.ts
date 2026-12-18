@@ -60,6 +60,7 @@ function setup(
               'signals:write',
               'quests:write',
               'compass:write',
+              'pipeline:write',
               'offline_access',
             ]
           : ['spaces:read', 'offline_access'],
@@ -106,6 +107,7 @@ function setup(
         'signals:write',
         'quests:write',
         'compass:write',
+        'pipeline:write',
       ],
       publishVotesOnChain: true,
     }),
@@ -130,6 +132,9 @@ function setup(
       `https://app.example/en/dho/${space}/compass/create${
         keys && keys.length > 0 ? `?sections=${keys.join(',')}` : ''
       }`,
+    pipelineUrl: (space) => `https://app.example/en/dho/${space}/pipeline`,
+    dealUrl: (space, id) =>
+      `https://app.example/en/dho/${space}/pipeline/deal/${id}`,
     keys: issuer.keys as never,
     log: (e) => logs.push(e),
     ...over,
@@ -318,6 +323,9 @@ describe('the real SDK client against the handler', () => {
       'hypha_list_compass_sections',
       'hypha_get_compass_section',
       'hypha_get_compass_section_discussion',
+      'hypha_get_pipeline_config',
+      'hypha_list_deals',
+      'hypha_get_deal',
     ]);
 
     const list = await client.callTool({
@@ -691,6 +699,24 @@ describe('the write tool and the step-up (#2744)', () => {
     },
   );
 
+  it.each(['hypha_create_deal', 'hypha_update_deal', 'hypha_delete_deal'])(
+    '%s without pipeline:write gets a step-up for pipeline:write',
+    async (name) => {
+      const { handlers } = withWrite();
+      const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
+      const r = await handlers.mcp(
+        rpc(token, { ...callWrite, params: { name, arguments: {} } }),
+      );
+      expect(r.status).toBe(403);
+      expect(r.headers.get('www-authenticate') ?? '').toContain(
+        'scope="spaces:read pipeline:write"',
+      );
+      const body = (await r.json()) as { message: string };
+      expect(body.message).toContain('Pipeline');
+      expect(body.message).not.toContain('signals');
+    },
+  );
+
   it.each([
     'hypha_create_quest_draft',
     'hypha_post_quest_update',
@@ -806,6 +832,9 @@ describe('the write tool and the step-up (#2744)', () => {
       'hypha_update_compass_section',
       'hypha_delete_compass_section',
       'hypha_comment_compass_section',
+      'hypha_create_deal',
+      'hypha_update_deal',
+      'hypha_delete_deal',
     ]);
     const r = (await client.callTool({
       name: 'hypha_create_signal',
@@ -850,7 +879,11 @@ describe('the write tool and the step-up (#2744)', () => {
     expect(names).not.toContain('hypha_update_compass_section');
     expect(names).not.toContain('hypha_delete_compass_section');
     expect(names).not.toContain('hypha_comment_compass_section');
+    expect(names).not.toContain('hypha_create_deal');
+    expect(names).not.toContain('hypha_update_deal');
+    expect(names).not.toContain('hypha_delete_deal');
     expect(names).toContain('hypha_get_compass_section_discussion');
+    expect(names).toContain('hypha_list_deals');
     await client.close();
   });
 });

@@ -1,5 +1,5 @@
-import { TabLoadingSkeleton } from '../_components/tab-loading-skeleton';
+import { TabSegmentLoading } from '../_components/tab-segment-loading';
 
 export default function Loading() {
-  return <TabLoadingSkeleton layout="agreements" />;
+  return <TabSegmentLoading layout="agreements" holdId="agreements-loading" />;
 }

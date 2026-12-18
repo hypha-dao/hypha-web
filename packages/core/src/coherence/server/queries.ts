@@ -7,6 +7,7 @@ import { DbConfig } from '../../server';
 import {
   and,
   arrayOverlaps,
+  asc,
   desc,
   eq,
   getTableColumns,
@@ -123,43 +124,42 @@ type FindAllCoherencesInput = {
   board?: string;
   assigneeId?: number;
   overdue?: boolean;
+  /** When set, the database returns this page instead of every matching row. */
+  limit?: number;
+  offset?: number;
 };
 
-export const findAllCoherences = async (
-  { db }: DbConfig,
-  {
-    spaceId,
-    search,
-    type,
-    tags,
-    priority,
-    includeArchived = false,
-    orderBy,
-    progressStatus,
-    board,
-    assigneeId,
-    overdue,
-  }: FindAllCoherencesInput,
-) => {
-  if (spaceId === undefined) {
-    return [] as Coherence[];
+function coherenceListOrder(orderBy: FindAllCoherencesInput['orderBy']): SQL[] {
+  // id breaks ties so LIMIT/OFFSET pages cannot overlap when the rank is equal.
+  const tie = asc(coherences.id);
+  switch (orderBy) {
+    case 'mostrecent':
+      return [desc(coherences.createdAt), tie];
+    case 'mostmessages':
+      return [desc(coherences.messages), tie];
+    case 'mostviews':
+      return [desc(coherences.views), tie];
+    // 'mostupvoted' is resolved by the caller after aggregating upvote
+    // summaries; recency is only the SQL-level pre-sort.
+    default:
+      return [desc(coherences.createdAt), tie];
   }
-  const order = ((orderRaw): SQL => {
-    switch (orderRaw) {
-      case 'mostrecent':
-        return desc(coherences.createdAt);
-      case 'mostmessages':
-        return desc(coherences.messages);
-      case 'mostviews':
-        return desc(coherences.views);
-      // 'mostupvoted' is resolved by the caller after aggregating upvote
-      // summaries; recency is only the SQL-level pre-sort.
-      default:
-        return desc(coherences.createdAt);
-    }
-  })(orderBy);
-  const where = and(
-    eq(coherences.spaceId, spaceId),
+}
+
+function coherenceListWhere({
+  spaceId,
+  search,
+  type,
+  tags,
+  priority,
+  includeArchived = false,
+  progressStatus,
+  board,
+  assigneeId,
+  overdue,
+}: FindAllCoherencesInput) {
+  return and(
+    eq(coherences.spaceId, spaceId!),
     includeArchived ? undefined : eq(coherences.archived, false),
     search
       ? sql`(
@@ -186,10 +186,112 @@ export const findAllCoherences = async (
       ? and(isNotNull(coherences.dueAt), lte(coherences.dueAt, new Date()))
       : undefined,
   );
+}
+
+/**
+ * A non-finite offset, or one past the integers JavaScript can pass to
+ * Postgres, is not the first page. Callers return no rows. A value such as
+ * `1e20` is finite but `pg` sends it as scientific notation, which a bigint
+ * offset rejects.
+ */
+export function coherencePageOffset(
+  offset: number | undefined,
+): number | 'overflow' {
+  if (offset == null) return 0;
+  if (!Number.isFinite(offset) || offset > Number.MAX_SAFE_INTEGER) {
+    return 'overflow';
+  }
+  return offset > 0 ? Math.floor(offset) : 0;
+}
+
+function coherenceListPage(limit?: number, offset?: number) {
+  if (limit == null || !Number.isFinite(limit) || limit <= 0) return null;
+  const pageOffset = coherencePageOffset(offset);
+  if (pageOffset === 'overflow') return 'overflow' as const;
+  return {
+    limit: Math.floor(limit),
+    offset: pageOffset,
+  };
+}
+
+export const countCoherences = async (
+  { db }: DbConfig,
+  input: FindAllCoherencesInput,
+): Promise<number> => {
+  if (input.spaceId === undefined) return 0;
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(coherences)
+    .where(coherenceListWhere(input));
+  return Number(row?.count ?? 0);
+};
+
+function isOutsideTransaction(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  while (current && typeof current === 'object' && !seen.has(current)) {
+    seen.add(current);
+    const record = current as { message?: unknown; cause?: unknown };
+    const message = typeof record.message === 'string' ? record.message : '';
+    if (message.includes('transaction block') || message.includes('25P01')) {
+      return true;
+    }
+    current = record.cause;
+  }
+  return false;
+}
+
+/**
+ * A failed statement aborts the surrounding transaction. Save the point first
+ * so a missing-column retry can still run. Outside a transaction the savepoint
+ * is refused and the read runs as before.
+ */
+async function readInSavepoint<T>(
+  db: DbConfig['db'],
+  name: string,
+  read: () => Promise<T>,
+): Promise<T> {
+  try {
+    await db.execute(sql.raw(`SAVEPOINT ${name}`));
+  } catch (error) {
+    if (!isOutsideTransaction(error)) throw error;
+    return read();
+  }
+  try {
+    const result = await read();
+    await db.execute(sql.raw(`RELEASE SAVEPOINT ${name}`));
+    return result;
+  } catch (error) {
+    await db.execute(sql.raw(`ROLLBACK TO SAVEPOINT ${name}`));
+    await db.execute(sql.raw(`RELEASE SAVEPOINT ${name}`));
+    throw error;
+  }
+}
+
+export const findAllCoherences = async (
+  { db }: DbConfig,
+  input: FindAllCoherencesInput,
+) => {
+  if (input.spaceId === undefined) {
+    return [] as Coherence[];
+  }
+  const order = coherenceListOrder(input.orderBy);
+  const where = coherenceListWhere(input);
+  const page = coherenceListPage(input.limit, input.offset);
+  if (page === 'overflow') return [];
 
   try {
-    const rows = await db.select().from(coherences).where(where).orderBy(order);
-    return attachCoherenceCapitals(db, rows);
+    return await readInSavepoint(db, 'coherence_select_full', async () => {
+      const query = db
+        .select()
+        .from(coherences)
+        .where(where)
+        .orderBy(...order);
+      const rows = page
+        ? await query.offset(page.offset).limit(page.limit)
+        : await query;
+      return attachCoherenceCapitals(db, rows);
+    });
   } catch (error) {
     // A full select asks for columns this database may not have yet, which
     // fails the whole list and leaves every filter count at 0.
@@ -199,31 +301,45 @@ export const findAllCoherences = async (
   // First retry with every column that existed before the origin columns, so a database that
   // only lacks those keeps its other values (lead image, attachments, sharing flag).
   try {
-    const {
-      originKind,
-      originClientId,
-      originClientLabel,
-      ...preOriginColumns
-    } = getTableColumns(coherences);
-    void originKind;
-    void originClientId;
-    void originClientLabel;
-    const rows = await db
-      .select(preOriginColumns)
-      .from(coherences)
-      .where(where)
-      .orderBy(order);
-    return attachCoherenceCapitals(db, rows.map(withUnknownOrigin));
+    return await readInSavepoint(
+      db,
+      'coherence_select_pre_origin',
+      async () => {
+        const {
+          originKind,
+          originClientId,
+          originClientLabel,
+          ...preOriginColumns
+        } = getTableColumns(coherences);
+        void originKind;
+        void originClientId;
+        void originClientLabel;
+        const query = db
+          .select(preOriginColumns)
+          .from(coherences)
+          .where(where)
+          .orderBy(...order);
+        const rows = page
+          ? await query.offset(page.offset).limit(page.limit)
+          : await query;
+        return attachCoherenceCapitals(db, rows.map(withUnknownOrigin));
+      },
+    );
   } catch (error) {
     if (!isMissingColumnError(error)) throw error;
   }
 
-  const rows = await db
-    .select(coreCoherenceColumns)
-    .from(coherences)
-    .where(where)
-    .orderBy(order);
-  return attachCoherenceCapitals(db, rows.map(completeCoherenceRow));
+  return readInSavepoint(db, 'coherence_select_core', async () => {
+    const query = db
+      .select(coreCoherenceColumns)
+      .from(coherences)
+      .where(where)
+      .orderBy(...order);
+    const rows = page
+      ? await query.offset(page.offset).limit(page.limit)
+      : await query;
+    return attachCoherenceCapitals(db, rows.map(completeCoherenceRow));
+  });
 };
 
 export const findCoherenceById = async (

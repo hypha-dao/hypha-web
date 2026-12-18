@@ -421,3 +421,28 @@ export function findStageName(
 ): string {
   return stages.find((stage) => stage.slug === slug)?.name ?? slug;
 }
+
+/**
+ * Track and stage slugs on a deal must exist on the space's Pipeline config.
+ * Thrown messages are the same words the HTTP API returns.
+ */
+export function assertDealFitsPipelineConfig(
+  input: {
+    pipelineSwimlane?: string;
+    pipelineStatus?: string;
+  },
+  config: PipelineConfig,
+): void {
+  if (
+    input.pipelineSwimlane &&
+    !config.tracks.some((track) => track.slug === input.pipelineSwimlane)
+  ) {
+    throw new Error(`Unknown track "${input.pipelineSwimlane}" for this space`);
+  }
+  if (
+    input.pipelineStatus &&
+    !config.stages.some((stage) => stage.slug === input.pipelineStatus)
+  ) {
+    throw new Error(`Unknown stage "${input.pipelineStatus}" for this space`);
+  }
+}
