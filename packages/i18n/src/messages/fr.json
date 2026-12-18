@@ -7028,11 +7028,11 @@
   },
   "SpaceTheme": {
     "title": "Thème",
-    "lead": "Couleurs, caractères et forme des boutons de cet espace. Les pages restent les mêmes.",
+    "lead": "Couleurs, polices et forme des boutons de cet espace. Les pages restent les mêmes.",
     "hypha": "Hypha",
     "hyphaDetail": "Boutons carrés. La couleur vient toujours de vos images.",
     "energy": "Energy",
-    "energyDetail": "L'apparence Hypha Energy, y compris ses caractères.",
+    "energyDetail": "L'apparence Hypha Energy, y compris ses polices.",
     "brand": "Votre marque",
     "brandDetail": "Ajoutez un lien, des captures ou vos couleurs.",
     "linkLabel": "Lien",

@@ -8,7 +8,7 @@
 
 One control on **Space configuration**, called **Theme**.
 
-It changes the colours and the button shape inside that space. Energy also uses the Hypha Energy type. The page stays the same: same screens, same cards, same navigation.
+It changes the colours and the button shape inside that space. Energy also uses the Hypha Energy fonts. The page stays the same: same screens, same cards, same navigation.
 
 A member picks one of three looks:
 
@@ -88,9 +88,9 @@ If it must be cut:
 
 ## Acceptance
 
-- **AC-1** Given an energy community with no saved theme, when a member opens the space, then it uses the Energy colours, the Energy type, square buttons, and the Energy line on card outlines.
+- **AC-1** Given an energy community with no saved theme, when a member opens the space, then it uses the Energy colours, the Energy fonts, square buttons, and the Energy line on card outlines.
 - **AC-2** Given any other space with no saved theme, when a member opens it, then it looks as it does today.
 - **AC-3** Given a member who can edit space configuration, when they choose Hypha or Energy and apply, then that look is saved and survives reload.
 - **AC-4** Given screenshots, one link, or a colour note, when the member asks for a brand theme, then they see one preview on the real space and can apply or discard it.
 - **AC-5** Given a brand colour that would fail contrast, when the AI proposes a theme, then the preview is already adjusted, and buttons, key figures, and the focus ring stay readable in light and dark.
-- **AC-6** Given any theme, when the member moves through the space, then screen structure and cards are unchanged. Hypha and a brand theme keep today's type. Energy uses Hanken Grotesk, with Space Mono on the small uppercase labels. Energy cards stay square, and their resting outline is the Energy line.
+- **AC-6** Given any theme, when the member moves through the space, then screen structure and cards are unchanged. Hypha and a brand theme keep today's fonts. Energy uses Hanken Grotesk, with Space Mono on the small uppercase labels. Energy cards stay square, and their resting outline is the Energy line.

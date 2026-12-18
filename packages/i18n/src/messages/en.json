@@ -7050,11 +7050,11 @@
   },
   "SpaceTheme": {
     "title": "Theme",
-    "lead": "Colours, type, and button shape for this space. The pages stay the same.",
+    "lead": "Colours, fonts, and button shape for this space. The pages stay the same.",
     "hypha": "Hypha",
     "hyphaDetail": "Square buttons. Colour still comes from your images.",
     "energy": "Energy",
-    "energyDetail": "The Hypha Energy look, including its type.",
+    "energyDetail": "The Hypha Energy look, including its fonts.",
     "brand": "Your brand",
     "brandDetail": "Add a link, screenshots, or your colours.",
     "linkLabel": "Link",
