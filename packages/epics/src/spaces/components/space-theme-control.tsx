@@ -9,6 +9,8 @@ import {
   type SpaceThemeTemplate,
 } from '@hypha-platform/core/space/theme';
 import { Button } from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
+import { Camera, Video } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { mutate } from 'swr';
@@ -29,6 +31,7 @@ const PROPOSAL_ERRORS = {
   link_redirect: 'linkRedirect',
   link_unread: 'linkUnread',
   link_too_large: 'linkTooLarge',
+  video_unread: 'videoUnread',
   theme_empty: 'themeEmpty',
   theme_unavailable: 'themeUnavailable',
   theme_failed: 'themeFailed',
@@ -68,6 +71,68 @@ function canvasJpeg(
   if (!context) return '';
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/jpeg', quality).split(',')[1] ?? '';
+}
+
+/** One still from a video, so it can sit with the screenshots. */
+function frameFromVideo(file: File): Promise<File> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    let settled = false;
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      URL.revokeObjectURL(url);
+      reject(new Error('video_unread'));
+    };
+    const paint = () => {
+      if (settled) return;
+      const width = video.videoWidth;
+      const height = video.videoHeight;
+      if (!width || !height) {
+        fail();
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        fail();
+        return;
+      }
+      settled = true;
+      context.drawImage(video, 0, 0);
+      canvas.toBlob(
+        (blob) => {
+          URL.revokeObjectURL(url);
+          if (!blob) {
+            reject(new Error('video_unread'));
+            return;
+          }
+          const name = file.name.replace(/\.[^.]+$/, '') || 'video';
+          resolve(new File([blob], `${name}.jpg`, { type: 'image/jpeg' }));
+        },
+        'image/jpeg',
+        0.85,
+      );
+    };
+    video.onerror = fail;
+    video.onloadeddata = () => {
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      const at = duration > 0.2 ? Math.min(0.5, duration / 2) : 0;
+      if (at === 0) {
+        paint();
+        return;
+      }
+      video.currentTime = at;
+    };
+    video.onseeked = paint;
+    video.src = url;
+  });
 }
 
 /** A screenshot is shrunk so the proposal can carry it. */
@@ -118,7 +183,10 @@ export function SpaceThemeControl({
   const [link, setLink] = React.useState('');
   const [note, setNote] = React.useState('');
   const [files, setFiles] = React.useState<File[]>([]);
+  const [videoFrame, setVideoFrame] = React.useState<File | null>(null);
+  const [videoName, setVideoName] = React.useState<string | null>(null);
   const screenshotInput = React.useRef<HTMLInputElement>(null);
+  const videoInput = React.useRef<HTMLInputElement>(null);
   const [busy, setBusy] = React.useState<'propose' | 'save' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const proposalTicket = React.useRef(0);
@@ -203,7 +271,9 @@ export function SpaceThemeControl({
     setBusy('propose');
     setError(null);
     try {
-      const images = await readFiles(files);
+      const images = await readFiles(
+        videoFrame ? [...files.slice(0, 3), videoFrame] : files,
+      );
       const response = await fetch('/api/v1/spaces/theme', {
         method: 'POST',
         headers: {
@@ -254,6 +324,25 @@ export function SpaceThemeControl({
     event.target.value = '';
   }
 
+  async function chooseVideo(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const frame = await frameFromVideo(file);
+      setVideoFrame(frame);
+      setVideoName(file.name);
+      setError(null);
+    } catch (cause) {
+      setError(
+        proposalError(cause instanceof Error ? cause.message : undefined),
+      );
+    }
+  }
+
+  const mediaButton =
+    'flex flex-col items-center justify-center gap-2 border px-2';
+
   return (
     <section className="flex flex-col gap-3">
       <div>
@@ -301,7 +390,7 @@ export function SpaceThemeControl({
               className="border border-border/70 bg-transparent px-3 py-2"
             />
           </label>
-          <div className="flex flex-col gap-1 text-sm">
+          <div className="flex flex-col gap-2 text-sm">
             <input
               ref={screenshotInput}
               type="file"
@@ -310,18 +399,61 @@ export function SpaceThemeControl({
               className="sr-only"
               onChange={chooseScreenshots}
             />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => screenshotInput.current?.click()}
+            <input
+              ref={videoInput}
+              type="file"
+              accept="video/*"
+              className="sr-only"
+              onChange={(event) => void chooseVideo(event)}
+            />
+            <div
+              className="flex gap-2"
+              role="group"
+              aria-label={t('screenshots')}
             >
-              {t('screenshots')}
-            </Button>
-            {files.length > 0 ? (
+              <button
+                type="button"
+                aria-pressed={files.length > 0}
+                disabled={busy !== null}
+                onClick={() => screenshotInput.current?.click()}
+                style={{ width: 112, height: 112 }}
+                className={cn(
+                  mediaButton,
+                  files.length > 0
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-border bg-background text-foreground hover:bg-neutral-2',
+                )}
+              >
+                <Camera className="size-5" strokeWidth={1.5} aria-hidden />
+                <span className="text-center text-1 leading-tight">
+                  {t('images')}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={videoFrame !== null}
+                disabled={busy !== null}
+                onClick={() => videoInput.current?.click()}
+                style={{ width: 112, height: 112 }}
+                className={cn(
+                  mediaButton,
+                  videoFrame
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-border bg-background text-foreground hover:bg-neutral-2',
+                )}
+              >
+                <Video className="size-5" strokeWidth={1.5} aria-hidden />
+                <span className="text-center text-1 leading-tight">
+                  {t('video')}
+                </span>
+              </button>
+            </div>
+            {files.length > 0 || videoName ? (
               <ul className="text-neutral-11">
                 {files.map((file, index) => (
                   <li key={`${file.name}-${index}`}>{file.name}</li>
                 ))}
+                {videoName ? <li>{videoName}</li> : null}
               </ul>
             ) : null}
           </div>
