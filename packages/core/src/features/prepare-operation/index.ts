@@ -8,6 +8,7 @@ import {
   isSpaceSlugTaken,
   selectOperationByKey,
 } from '../../data-access/operations';
+import { isSlugFree } from '../../data-access/space-index';
 import { failure, type Failure } from '../../access/failure';
 import { encodeTypeIdSuffix } from '../../coherence/signal-id';
 import {
@@ -85,10 +86,10 @@ export type PrepareOperationDeps = {
  * with an app in the token and the `spaces:create` scope; the `Idempotency-Key`; the type and its
  * input (validated as the Hypha app validates a new Space, defaults applied); a key seen before
  * returns its operation for the same body and is refused for a different one; one prepare from the
- * person's budget; the slug free in this channel (interim: unique only within the channel until
- * the Space-to-channel index); then the record, which ends older pending operations of the same
- * type and keeps at most five open. Nothing touches the chain: the person approves and signs it on
- * the Hypha page.
+ * person's budget; the slug free in every channel (the Space-to-channel index, #2784); then the
+ * record, which ends older pending operations of the same type and keeps at most five open. The slug
+ * is only checked here and reserved when the person approves, so an app cannot hold slugs by
+ * preparing. Nothing touches the chain: the person approves and signs it on the Hypha page.
  */
 export async function prepareOperation(
   input: PrepareOperationInput,
@@ -152,13 +153,17 @@ export async function prepareOperation(
     });
   }
 
-  if (await isSpaceSlugTaken(request, parsed.input.slug)) {
+  const now = deps.now?.() ?? new Date();
+  const sub = caller.person.sub ?? null;
+  if (
+    (await isSpaceSlugTaken(request, parsed.input.slug)) ||
+    !(await isSlugFree(parsed.input.slug, { sub, now }))
+  ) {
     return failure('conflict', 'A Space with this slug exists already.', {
       field: 'slug',
     });
   }
 
-  const now = deps.now?.() ?? new Date();
   const written = await insertOperation(
     request,
     {
