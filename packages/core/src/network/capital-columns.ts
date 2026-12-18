@@ -65,12 +65,12 @@ function isOutsideTransaction(error: unknown): boolean {
  * commit. Outside a transaction the savepoint is refused and the read runs
  * as before.
  */
-async function readOptionalColumn<T>(
+async function readOptionalColumn(
   db: DatabaseInstance,
   savepoint: string,
   column: string,
-  read: () => Promise<T>,
-): Promise<T | undefined> {
+  read: () => unknown,
+): Promise<unknown> {
   let hasSavepoint = false;
   try {
     await db.execute(sql.raw(`SAVEPOINT ${savepoint}`));
