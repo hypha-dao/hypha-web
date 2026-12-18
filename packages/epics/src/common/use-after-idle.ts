@@ -51,10 +51,19 @@ export function useAfterIdle(wait: boolean, timeoutMs = 1_200): boolean {
 
 /**
  * `next/link` prefetch: `false` while waiting, `null` (viewport auto) when
- * ready. `true` is a full-route prefetch and would add background fetches.
+ * ready. Viewport auto stops at `loading.tsx`, so a tap still waits.
  */
 export function toLinkPrefetch(ready: boolean): boolean | null {
   return ready ? null : false;
+}
+
+/**
+ * Full prefetch for a screen the person can open next. Dynamic screens ship
+ * a `loading.tsx`, and the default prefetch stops there. `true` loads the
+ * page before the tap. Stays off while the energy overview is still painting.
+ */
+export function toScreenLinkPrefetch(ready: boolean): boolean {
+  return ready;
 }
 
 /** Background fetches wait until 7d telemetry has settled on `/energy`. */

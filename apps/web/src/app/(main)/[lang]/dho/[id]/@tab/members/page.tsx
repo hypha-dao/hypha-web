@@ -5,7 +5,8 @@ import {
   namedSpaceScreen,
   SpaceTabAccessWrapper,
 } from '@hypha-platform/epics';
-import { getSpaceBySlug } from '@hypha-platform/core/server';
+import { getSpaceShell } from '@web/lib/space-shell';
+import { SpaceScreenCount } from '../_components/space-screen-count';
 import { getTranslations } from 'next-intl/server';
 
 import { useMembers } from '@web/hooks/use-members';
@@ -23,7 +24,7 @@ export default async function MembershipPage(props: PageProps) {
 
   const { lang, id } = params;
 
-  const spaceFromDb = await getSpaceBySlug({ slug: id });
+  const spaceFromDb = await getSpaceShell(id);
   const web3SpaceId = spaceFromDb?.web3SpaceId;
 
   const basePath = getDhoPathMembers(lang as Locale, id as string);
@@ -38,8 +39,10 @@ export default async function MembershipPage(props: PageProps) {
             spaceFromDb?.screenLayout,
             lang,
           )}
-          count={spaceFromDb?.memberCount ?? null}
           lang={lang}
+          trailing={
+            <SpaceScreenCount slug={id} field="memberCount" lang={lang} />
+          }
         />
         <MembersSection
           basePath={`${basePath}/person`}

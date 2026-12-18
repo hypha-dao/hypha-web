@@ -6,6 +6,8 @@ type TabScreenTitleProps = {
   lang?: string;
   /** Primary actions aligned with the page title (e.g. create). */
   actions?: ReactNode;
+  /** Shown beside the title when `count` is not ready yet. */
+  trailing?: ReactNode;
   filters?: ReactNode;
 };
 
@@ -22,6 +24,7 @@ export function TabScreenTitle({
   lang,
   actions,
   filters,
+  trailing,
 }: TabScreenTitleProps) {
   const formattedCount = formatCount(count, lang);
   return (
@@ -33,7 +36,9 @@ export function TabScreenTitle({
             <span className="ml-2 text-4 font-normal text-muted-foreground">
               | {formattedCount}
             </span>
-          ) : null}
+          ) : (
+            trailing
+          )}
         </h1>
         {actions ? (
           <div className="flex shrink-0 items-center gap-2 pt-0.5">
