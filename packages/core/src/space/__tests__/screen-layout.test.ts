@@ -439,7 +439,9 @@ describe('overview sections inside screen layout', () => {
       order: ['people', 'calendar', 'treasury'],
       hidden: ['calendar'],
       rail: ['calendar', 'upcoming-calls'],
-      labels: { calendar: { en: 'Agenda' } },
+      labels: { calendar: { en: 'Agenda' } } as Parameters<
+        typeof sanitizeSpaceOverviewLabels
+      >[0],
     });
     expect(overview.order).not.toContain('calendar');
     expect(overview.hidden).not.toContain('calendar');
