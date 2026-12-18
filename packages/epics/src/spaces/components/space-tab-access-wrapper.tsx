@@ -6,8 +6,12 @@ import { Skeleton } from '@hypha-platform/ui';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
 import { useSpaceDiscoverability } from '../hooks/use-space-discoverability';
 import { useUserSpaceState } from '../hooks/use-user-space-state.web3.rpc';
+import { useBootHold } from '../../common/use-boot-hold';
 import { checkAccess } from '../utils/transparency-access';
 import { SpaceAccessDenied } from './space-access-denied';
+
+/** A hung access check must not pin the opening splash. */
+const ACCESS_HOLD_MS = 20_000;
 
 function subscribeHydration() {
   return () => {};
@@ -32,6 +36,11 @@ type SpaceTabAccessWrapperProps = {
   children: React.ReactNode;
   /** Shown while auth/on-chain access is unresolved. */
   pendingFallback?: React.ReactNode;
+  /**
+   * Keep the opening splash up until this check settles. Overview uses it.
+   * Other tabs leave it off so their own masks stay visible.
+   */
+  holdWhilePending?: boolean;
 };
 
 export function SpaceTabAccessWrapper({
@@ -39,6 +48,7 @@ export function SpaceTabAccessWrapper({
   spaceSlug,
   children,
   pendingFallback,
+  holdWhilePending = false,
 }: SpaceTabAccessWrapperProps) {
   const { isLoading: isAuthLoading } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug || '');
@@ -71,6 +81,12 @@ export function SpaceTabAccessWrapper({
     isAuthLoading ||
     isDiscoverabilityLoading ||
     (isDirectAccessPending && !alreadyGranted);
+
+  useBootHold(
+    'space-access',
+    holdWhilePending && (isAccessLevelPending || !accessKnown),
+    ACCESS_HOLD_MS,
+  );
 
   if (isAccessLevelPending || !accessKnown) {
     return (

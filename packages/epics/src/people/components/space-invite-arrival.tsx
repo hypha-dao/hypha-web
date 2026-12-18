@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
@@ -18,52 +19,48 @@ import {
 } from '@hypha-platform/core/client';
 import {
   isSpaceInviteShare,
-  parseSpaceInviteLayout,
-  parseSpaceInviteLocale,
-  parseSpaceInviteTheme,
   SPACE_INVITE_SHARE,
 } from '@hypha-platform/core/space/invite-link';
 
 import { ActionGate } from '../../common/action-capabilities';
-import { readAppLayoutMode } from '../../common/app-layout-mode';
+import {
+  INVITE_QUERY_APPLIED_EVENT,
+  readAppLayoutMode,
+  subscribeAppLayoutMode,
+  type AppLayoutMode,
+} from '../../common/app-layout-mode';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import { useSpaceMember } from '../../spaces';
+import { invitePresentation } from './invite-presentation';
 import { MemberHomeInviteBanners } from './member-home-invite-banner';
 
-/** URL choices win. After those params are applied and removed, the saved layout and theme remain. */
-function invitePresentation({
-  layout,
-  theme,
-  inviteLang,
-  lang,
-  storedLayout,
-  storedTheme,
-  storedLocale,
-  resolvedTheme,
-}: {
-  layout?: string | null;
-  theme?: string | null;
-  inviteLang?: string | null;
-  lang: string;
-  storedLayout?: string | null;
-  storedTheme?: string | null;
-  storedLocale?: string | null;
-  resolvedTheme?: string | null;
-}): { layout: string; theme: string | null; locale: string } {
-  return {
-    layout:
-      parseSpaceInviteLayout(layout) ??
-      parseSpaceInviteLayout(storedLayout) ??
-      readAppLayoutMode(),
-    theme:
-      parseSpaceInviteTheme(theme) ??
-      parseSpaceInviteTheme(storedTheme) ??
-      parseSpaceInviteTheme(resolvedTheme),
-    locale:
-      parseSpaceInviteLocale(inviteLang) ??
-      parseSpaceInviteLocale(storedLocale) ??
-      lang,
-  };
+function subscribeStoredLayout(onStoreChange: () => void) {
+  return subscribeAppLayoutMode(() => {
+    onStoreChange();
+  });
+}
+
+function useStoredLayout(): AppLayoutMode {
+  return useSyncExternalStore(
+    subscribeStoredLayout,
+    readAppLayoutMode,
+    () => 'complete',
+  );
+}
+
+/** True once the invite query has been applied, or was already gone. */
+function useInviteQueryApplied(): boolean {
+  const [applied, setApplied] = useState(false);
+  useEffect(() => {
+    const mark = () => setApplied(true);
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('layout') && !params.has('theme') && !params.has('lang')) {
+      mark();
+    }
+    window.addEventListener(INVITE_QUERY_APPLIED_EVENT, mark);
+    return () => window.removeEventListener(INVITE_QUERY_APPLIED_EVENT, mark);
+  }, []);
+  return applied;
 }
 
 /**
@@ -88,6 +85,8 @@ export function SpaceInviteArrival({
 }) {
   const trimmed = token.trim();
   const { resolvedTheme } = useTheme();
+  const liveLayout = useStoredLayout();
+  const preferLive = useInviteQueryApplied();
   const { data } = useMemberIntelligence(trimmed || null, {
     enabled: Boolean(trimmed) && !isSpaceInviteShare(trimmed),
   });
@@ -103,6 +102,8 @@ export function SpaceInviteArrival({
       storedTheme: invite.theme,
       storedLocale: invite.locale,
       resolvedTheme,
+      liveLayout,
+      preferLive,
     });
     return (
       <MemberHomeInviteBanners
@@ -127,6 +128,8 @@ export function SpaceInviteArrival({
       layout={layout}
       theme={theme}
       inviteLang={inviteLang}
+      liveLayout={liveLayout}
+      preferLive={preferLive}
     />
   );
 }
@@ -137,12 +140,16 @@ function ShareLinkInviteArrival({
   layout,
   theme,
   inviteLang,
+  liveLayout,
+  preferLive,
 }: {
   lang: Locale;
   spaceSlug: string;
   layout?: string;
   theme?: string;
   inviteLang?: string;
+  liveLayout: AppLayoutMode;
+  preferLive: boolean;
 }) {
   const t = useTranslations('MemberHome');
   const tNav = useTranslations('Navigation');
@@ -254,6 +261,8 @@ function ShareLinkInviteArrival({
     inviteLang,
     lang,
     resolvedTheme,
+    liveLayout,
+    preferLive,
   });
   const row: MemberSpaceInvite = {
     id: space.id,
