@@ -172,10 +172,10 @@ jobs:
       # Same guard as deploy-production.yml (#3066), against the preview branch.
       - name: Check every migration was applied
         if: needs.detect-changes.outputs.has_migrations == 'true'
-        continue-on-error: true
         timeout-minutes: 2
         env:
           BRANCH_DB_URL: ${{ steps.create-branch.outputs.db_url_with_pooler }}
+          FAIL_ON_GAPS: 'true'
         run: node .github/scripts/check-applied-migrations.mjs
 
       - name: Build Project Artifacts

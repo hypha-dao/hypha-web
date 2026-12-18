@@ -56,5 +56,5 @@ node .github/scripts/check-migration-order.mjs origin/main
 ```
 
 After `migrate`, the deploy workflows also run
-`.github/scripts/check-applied-migrations.mjs`, which warns about journal entries the database
-never recorded.
+`.github/scripts/check-applied-migrations.mjs`, which stops the deploy, before the build, when a
+journal entry was never recorded in the database.

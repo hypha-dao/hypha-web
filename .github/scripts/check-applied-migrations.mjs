@@ -2,7 +2,8 @@
 // after `migrate`, which exits successfully even when it skips one. Run from the repo root after
 // installing dependencies, with BRANCH_DB_URL or DEFAULT_DB_URL set.
 //
-// Reports a warning. Set FAIL_ON_GAPS=true to fail instead.
+// Gaps are a warning, or an error with FAIL_ON_GAPS=true. Not being able to read the database is
+// always a warning: `migrate` ran against it just before, so this is a passing problem.
 // Prints only journal tags and timestamps: never the connection string or database rows.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -63,8 +64,8 @@ async function main() {
     recorded = await readRecorded(url);
   } catch (error) {
     // Only the code: driver messages can name the database host.
-    report(
-      `Could not read the applied migrations (${
+    console.log(
+      `::warning::Could not read the applied migrations (${
         error.code ?? 'unknown error'
       }).`,
     );

@@ -35,16 +35,15 @@ jobs:
         env:
           DEFAULT_DB_URL: ${{ secrets.POSTGRES_URL }}
 
-      # `migrate` reports success even when it skips a migration (#3066). Warning only until a
-      # real run shows no unexpected gaps; then set FAIL_ON_GAPS to 'true' and drop
-      # continue-on-error.
+      # `migrate` reports success even when it skips a migration (#3066). A skipped one stops the
+      # deploy here, before the app that needs it ships. Checked against a copy of production on
+      # 2026-12-18: no other gaps.
       - name: Check every migration was applied
-        continue-on-error: true
         timeout-minutes: 2
         run: node .github/scripts/check-applied-migrations.mjs
         env:
           DEFAULT_DB_URL: ${{ secrets.POSTGRES_URL }}
-          FAIL_ON_GAPS: 'false'
+          FAIL_ON_GAPS: 'true'
 
       # Same exact version in both deploy workflows: the CLI decides how pages are grouped into
       # functions. Bump both together (#2937).
