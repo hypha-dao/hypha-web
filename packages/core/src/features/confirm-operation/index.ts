@@ -7,7 +7,12 @@ import {
   saveOperationSearchBlock,
   selectOperationById,
 } from '../../data-access/operations';
-import { claimSpace, releaseSlug } from '../../data-access/space-index';
+import {
+  claimSpace,
+  releaseSlug,
+  reserveSlug,
+  type SlugHolder,
+} from '../../data-access/space-index';
 import type { StoredOperation } from '../../app-operations/server/store';
 import type { FailureCode } from '../../app-operations/server/approval-store';
 import type { WalletResolver } from '../../app-operations/server/ports';
@@ -30,6 +35,33 @@ export type ConfirmDeps = {
   chain: ChainClient;
   now?: () => Date;
 };
+
+/**
+ * Holds the slug for a submitted operation until it ends: the wallet may have sent it. Never fails
+ * the step it runs in. Read again afterwards: an operation that failed meanwhile (a confirm ran
+ * between) gives the hold back, so a failed operation never keeps a slug.
+ */
+export async function holdSlugWhileSubmitted(
+  request: { actor: ServiceActor; channelId: string },
+  op: StoredOperation,
+  holder: SlugHolder,
+  now: Date,
+): Promise<void> {
+  const slug = (op.input as unknown as SpaceCreateStoredInput).slug;
+  try {
+    const held = await reserveSlug(slug, holder, { now, until: null });
+    const current = await selectOperationById(request, op.id);
+    if (current?.status === 'failed') await releaseSlug(slug, holder);
+    else if (!held && current?.status === 'submitted')
+      // Another operation has the slug: this one cannot be saved if it lands on chain.
+      console.warn('[app-operations] slug not held', { operationId: op.id });
+  } catch (error) {
+    console.warn('[app-operations] slug hold not updated', {
+      operationId: op.id,
+      name: (error as Error)?.name,
+    });
+  }
+}
 
 /** The failure the app sees for a refusal of the on-chain checks. */
 const failureCodeOf = (reason: SpaceCreateFailure): FailureCode =>
@@ -86,6 +118,8 @@ export async function confirmOperation(
   }
   const input = op.input as unknown as SpaceCreateStoredInput;
   const holder = { channelId, operationId: op.id, sub };
+  // Each confirm holds the slug again, so a hold that was lost (the report's write failed) comes back.
+  await holdSlugWhileSubmitted(request, op, holder, now);
   const check = await verifySpaceCreate(
     {
       userOpHash: op.userOpHash,
@@ -143,7 +177,7 @@ export async function confirmOperation(
       reason,
       web3SpaceId: check.web3SpaceId,
     });
-    await releaseSlug(input.slug, holder);
+    await releaseSlug(input.slug, holder, { web3SpaceId: check.web3SpaceId });
     await failOperation(request, op.id, {
       code: reason,
       txHash: check.txHash,

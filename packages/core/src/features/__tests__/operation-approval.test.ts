@@ -727,3 +727,91 @@ describe('the slug across channels (#2784)', () => {
     expect(store.failOperation).toHaveBeenCalled();
   });
 });
+
+describe('the slug hold after review (#2784)', () => {
+  const HOLDER = { channelId: CHANNEL.id, operationId: OP_ID, sub: SUB };
+  const held = { now: NOW, until: null };
+
+  it('approve claims with the time after the reservation, so an operation that expired meanwhile is refused', async () => {
+    const later = new Date(NOW.getTime() + 2_000);
+    deps
+      .now!.mockReturnValueOnce(NOW)
+      .mockReturnValueOnce(NOW)
+      .mockReturnValue(later);
+    expect(
+      (await approveOperation({ ...where, signerProof: 't' }, deps)).ok,
+    ).toBe(true);
+    expect(store.claimOperationForSigning).toHaveBeenCalledWith(
+      { id: OP_ID, personId: 7 },
+      { now: later, signingUntil: new Date(later.getTime() + 10 * 60_000) },
+    );
+  });
+
+  it('the same hash reported again holds the slug again while submitted, and not once it ended', async () => {
+    store.selectOperationById.mockResolvedValue(submitted());
+    await reportUserOperation({ ...where, userOpHash: USER_OP }, deps);
+    expect(index.reserveSlug).toHaveBeenCalledWith('tidepool', HOLDER, held);
+    index.reserveSlug.mockClear();
+    store.selectOperationById.mockResolvedValue(
+      submitted({ status: 'confirmed', txHash: TX }),
+    );
+    await reportUserOperation({ ...where, userOpHash: USER_OP }, deps);
+    expect(index.reserveSlug).not.toHaveBeenCalled();
+  });
+
+  it('a hold written after the operation failed is given back', async () => {
+    store.selectOperationById
+      .mockResolvedValueOnce(op({ status: 'signing' }))
+      .mockResolvedValue(submitted({ status: 'failed' }));
+    expect(
+      await reportUserOperation({ ...where, userOpHash: USER_OP }, deps),
+    ).toEqual({ ok: true, status: 'submitted' });
+    expect(index.reserveSlug).toHaveBeenCalledWith('tidepool', HOLDER, held);
+    expect(index.releaseSlug).toHaveBeenCalledWith('tidepool', HOLDER);
+  });
+
+  it('a hold another operation has is logged, and fails nothing', async () => {
+    store.selectOperationById
+      .mockResolvedValueOnce(op({ status: 'signing' }))
+      .mockResolvedValue(submitted());
+    index.reserveSlug.mockResolvedValueOnce(false);
+    expect(
+      await reportUserOperation({ ...where, userOpHash: USER_OP }, deps),
+    ).toEqual({ ok: true, status: 'submitted' });
+    expect(console.warn).toHaveBeenCalledWith(
+      '[app-operations] slug not held',
+      { operationId: OP_ID },
+    );
+    expect(index.releaseSlug).not.toHaveBeenCalled();
+  });
+
+  it('every confirm holds the slug again, so a lost hold comes back', async () => {
+    store.selectOperationById.mockResolvedValue(submitted());
+    verify.mockResolvedValue({ kind: 'pending' });
+    await confirmOperation(
+      submitted(),
+      { channelId: CHANNEL.id, sub: SUB },
+      deps,
+    );
+    expect(index.reserveSlug).toHaveBeenCalledWith('tidepool', HOLDER, held);
+  });
+
+  it('a Space that cannot be saved gives back only its own claim', async () => {
+    store.selectOperationById.mockResolvedValue(submitted());
+    verify.mockResolvedValue({
+      kind: 'verified',
+      txHash: TX,
+      web3SpaceId: 1242,
+      executor: '0x2222222222222222222222222222222222222222',
+    });
+    index.claimSpace.mockResolvedValueOnce('slug_taken');
+    await confirmOperation(
+      submitted(),
+      { channelId: CHANNEL.id, sub: SUB },
+      deps,
+    );
+    expect(index.releaseSlug).toHaveBeenCalledWith('tidepool', HOLDER, {
+      web3SpaceId: 1242,
+    });
+  });
+});

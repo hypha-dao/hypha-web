@@ -328,10 +328,60 @@ describe.skipIf(!URL)('Space-to-channel index (database)', () => {
     expect(await claimSpace(s, holder(A, 'other'), space, db)).toBe(
       'slug_taken',
     );
-    await releaseSlug(s, holder(A, 'other'), db);
+    await releaseSlug(s, holder(A, 'other'), { web3SpaceId: WEB3 + 7 }, db);
     expect((await slugRow(s)).state).toBe('owned');
-    await releaseSlug(s, h, db);
+    // Without the on-chain id only a reservation is given up, never a claim.
+    await releaseSlug(s, h, {}, db);
+    expect((await slugRow(s)).state).toBe('owned');
+    await releaseSlug(s, h, { web3SpaceId: WEB3 + 8 }, db);
+    expect((await slugRow(s)).state).toBe('owned');
+    await releaseSlug(s, h, { web3SpaceId: WEB3 + 7 }, db);
     expect(await slugRow(s)).toBeUndefined();
+  });
+
+  it('a late repeat of an approval keeps a retry the person already has, and never ends the hold earlier', async () => {
+    const s = slug('stale');
+    const h = holder(A, 'stale');
+    const at = now();
+    await reserveSlug(s, h, approved(at), db);
+    await allowSlugRetry(s, h, { now: new Date(at.getTime() - 1_000) }, db);
+    const before = await slugRow(s);
+    // The same operation's approval, delayed: an earlier hold end, a later retry.
+    expect(
+      await reserveSlug(s, h, approved(new Date(at.getTime() - 60_000)), db),
+    ).toBe(true);
+    const after = await slugRow(s);
+    expect(after.retry_from).toEqual(before.retry_from);
+    expect(after.expires_at).toEqual(before.expires_at);
+    expect(await isSlugFree(s, { sub: 'did:test:ann', now: now() }, db)).toBe(
+      true,
+    );
+  });
+
+  it("a claim on the Hypha channel is taken only by its own Space's row", async () => {
+    const s = slug('hypha-claim');
+    const h = holder(HYPHA_CHANNEL_ID, 'hypha-claim');
+    await reserveSlug(s, h, held(), db);
+    expect(
+      await claimSpace(s, h, { web3SpaceId: WEB3 + 15, now: now() }, db),
+    ).toBe('claimed');
+    // Its channel write is still to come: the Hypha app sees the slug as taken, and cannot take it.
+    expect(await isSlugTakenBeyondHypha(s, { now: now() }, db)).toBe(true);
+    await expect(hyphaSpace(s, WEB3 + 16)).rejects.toEqual(
+      duplicate('spaces_slug_unique'),
+    );
+    expect(await slugRow(s)).toMatchObject({
+      web3_space_id: WEB3 + 15,
+      operation_id: h.operationId,
+    });
+    // The operation's own write goes through, and keeps the operation's claim.
+    await hyphaSpace(s, WEB3 + 15);
+    expect(await slugRow(s)).toMatchObject({
+      channel_id: HYPHA_CHANNEL_ID,
+      state: 'owned',
+      web3_space_id: WEB3 + 15,
+      operation_id: h.operationId,
+    });
   });
 
   it("the Hypha app's check sees other channels' slugs and live reservations", async () => {

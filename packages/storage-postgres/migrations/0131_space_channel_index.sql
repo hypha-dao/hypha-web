@@ -8,8 +8,16 @@
 --
 -- In a channel's own database these tables and the trigger exist too, and are never read.
 --
+-- The whole file must run in one transaction, as the migrator runs it: statement by statement in
+-- autocommit, the lock ends with its own statement and the 10-second limit does not apply. By hand:
+-- psql --single-transaction --set ON_ERROR_STOP=1 --file <this file>.
+--
 -- Rollback: DROP TRIGGER "spaces_channel_index" ON "spaces"; that alone restores the behavior of
--- before. To turn it on again, run this file's statements again (every one can be repeated).
+-- before. To turn it on again, run this whole file again (every statement can be repeated). A
+-- Hypha Space given a slug that an app holds, while the trigger was off, stops it; find those with
+--   SELECT p.id, p.slug FROM spaces p JOIN space_slugs s ON s.slug = p.slug
+--   WHERE s.channel_id <> '8bab779e-6b85-41e9-b62b-b39bfcebebc5' OR s.state = 'reserved';
+-- and settle each one first.
 SET LOCAL lock_timeout = '10s';
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "space_slugs" (
@@ -60,14 +68,16 @@ BEGIN
 		RETURN NULL;
 	END IF;
 
-	-- Free, already Hypha's, or a reservation that has run out.
+	-- Free, already Hypha's, or a reservation that has run out. A claim of an app operation on the
+	-- Hypha channel is taken only by that Space's own row (the same on-chain id), never by another.
 	INSERT INTO space_slugs AS s (slug, channel_id, state, web3_space_id)
 	VALUES (NEW.slug, hypha, 'owned', NEW.web3_space_id)
 	ON CONFLICT (slug) DO UPDATE
 		SET channel_id = hypha, state = 'owned', web3_space_id = EXCLUDED.web3_space_id,
 			operation_id = CASE WHEN s.state = 'owned' THEN s.operation_id END,
 			reserved_for_sub = NULL, retry_from = NULL, expires_at = NULL, updated_at = now()
-		WHERE (s.state = 'owned' AND s.channel_id = hypha)
+		WHERE (s.state = 'owned' AND s.channel_id = hypha
+				AND (s.operation_id IS NULL OR s.web3_space_id IS NOT DISTINCT FROM EXCLUDED.web3_space_id))
 			OR (s.state = 'reserved' AND s.expires_at <= clock_timestamp());
 	IF NOT FOUND THEN
 		RAISE EXCEPTION 'duplicate key value violates unique constraint "spaces_slug_unique"'

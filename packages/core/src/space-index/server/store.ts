@@ -60,8 +60,8 @@ export async function isSlugFree(
 
 /**
  * Reserve the slug for an approved operation; false when it is taken. `until` null holds it until
- * the operation ends (its hash is known). Again for the same operation it is renewed, and a held
- * one stays held.
+ * the operation ends (its hash is known). Again for the same operation it is renewed: a held one
+ * stays held, and a late repeat never moves the person's retry later or the hold's end earlier.
  */
 export async function reserveSlug(
   slug: string,
@@ -93,8 +93,12 @@ export async function reserveSlug(
         operationId: holder.operationId,
         reservedForSub: holder.sub,
         web3SpaceId: null,
-        retryFrom: sql`case when ${same} and ${spaceSlugs.expiresAt} is null then null else excluded.retry_from end`,
-        expiresAt: sql`case when ${same} and ${spaceSlugs.expiresAt} is null then null else excluded.expires_at end`,
+        retryFrom: sql`case when ${same} and ${spaceSlugs.expiresAt} is null then null
+          when ${same} and excluded.retry_from is not null then least(${spaceSlugs.retryFrom}, excluded.retry_from)
+          else excluded.retry_from end`,
+        expiresAt: sql`case when ${same} and ${spaceSlugs.expiresAt} is null then null
+          when ${same} and excluded.expires_at is not null then greatest(${spaceSlugs.expiresAt}, excluded.expires_at)
+          else excluded.expires_at end`,
         updatedAt: now,
       },
       setWhere: takeable(holder, now),
@@ -125,12 +129,14 @@ export async function allowSlugRetry(
 }
 
 /**
- * Give up what this operation has of the slug: its reservation, or its claim when the Space could
- * not be saved in the channel after all. Another operation's, and any Space's, stays.
+ * Give up what this operation has of the slug: its reservation, or, given the Space's on-chain id,
+ * its claim when the Space could not be saved in the channel after all. Another operation's, and
+ * any other Space's, stays.
  */
 export async function releaseSlug(
   slug: string,
   holder: SlugHolder,
+  { web3SpaceId }: { web3SpaceId?: number },
   { db }: DbConfig,
 ): Promise<void> {
   await db
@@ -140,6 +146,9 @@ export async function releaseSlug(
         eq(spaceSlugs.slug, slug),
         eq(spaceSlugs.channelId, holder.channelId),
         eq(spaceSlugs.operationId, holder.operationId),
+        web3SpaceId === undefined
+          ? eq(spaceSlugs.state, 'reserved')
+          : sql`(${spaceSlugs.state} = 'reserved' or ${spaceSlugs.web3SpaceId} = ${web3SpaceId})`,
       ),
     );
 }
@@ -220,8 +229,9 @@ export async function claimSpace(
 }
 
 /**
- * Whether a slug no Hypha Space has is taken all the same: by a Space of another channel, or by a
- * live reservation. For the Hypha app's own check before a Space is created or renamed.
+ * Whether a slug no Hypha Space has is taken all the same: by a Space of another channel, by an
+ * app operation's claim whose Space is not saved yet, or by a live reservation. For the Hypha app's
+ * own check before a Space is created or renamed.
  */
 export async function isSlugTakenBeyondHypha(
   slug: string,
@@ -230,9 +240,9 @@ export async function isSlugTakenBeyondHypha(
 ): Promise<boolean> {
   const [row] = await db
     .select({
-      taken: sql<boolean>`(${spaceSlugs.state} = 'owned' and ${
+      taken: sql<boolean>`(${spaceSlugs.state} = 'owned' and (${
         spaceSlugs.channelId
-      } <> ${HYPHA_CHANNEL_ID}::uuid)
+      } <> ${HYPHA_CHANNEL_ID}::uuid or ${spaceSlugs.operationId} is not null))
         or (${spaceSlugs.state} = 'reserved' and (${
         spaceSlugs.expiresAt
       } is null or ${

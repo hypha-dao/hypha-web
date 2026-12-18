@@ -9,6 +9,8 @@ import {
   reserveSlug as reserveSlugQuery,
 } from '../space-index/server/store';
 import { connectionFor } from './connection';
+
+export type { SlugHolder } from '../space-index/server/store';
 import type { ServiceActor } from './types';
 
 /**
@@ -48,8 +50,9 @@ export function allowSlugRetry(
 export function releaseSlug(
   slug: string,
   holder: Parameters<typeof releaseSlugQuery>[1],
+  which: Parameters<typeof releaseSlugQuery>[2] = {},
 ) {
-  return releaseSlugQuery(slug, holder, platform());
+  return releaseSlugQuery(slug, holder, which, platform());
 }
 
 export function claimSpace(

@@ -22,6 +22,7 @@ import {
   APP_OPERATIONS_ACTOR,
   confirmOperation,
   type ConfirmDeps,
+  holdSlugWhileSubmitted,
 } from '../confirm-operation';
 import type { StoredOperation } from '../../app-operations/server/store';
 import type {
@@ -355,10 +356,16 @@ export async function approveOperation(
     return { ok: false, code: 'unavailable' };
   }
   if (!reserved) return { ok: false, code: 'slug_taken' };
+  // Reserving takes time too: the claim counts from now, so an operation that expired meanwhile is
+  // refused.
+  const signingFrom = deps.now?.() ?? new Date();
   const claimed = await claimOperationForSigning(
     request,
     { id: opened.op.id, personId: opened.personId },
-    { now: claimedAt, signingUntil },
+    {
+      now: signingFrom,
+      signingUntil: new Date(signingFrom.getTime() + SIGNING_WINDOW_MS),
+    },
   );
   if (!claimed) {
     // Approved twice at once: the other one has it, and the reservation is the operation's. Ended
@@ -392,9 +399,14 @@ export async function reportUserOperation(
   const { opened } = r;
   const now = deps.now?.() ?? new Date();
   const hash = where.userOpHash.toLowerCase();
-  if (opened.op.userOpHash === hash)
-    return { ok: true, status: readOperationStatus(opened.op, now) };
   const request = { actor: APP_OPERATIONS_ACTOR, channelId: opened.channel.id };
+  const holder = slugHolderOf(opened, where.sub);
+  if (opened.op.userOpHash === hash) {
+    // Reported again (the first answer was lost): hold the slug again too, in case that write failed.
+    if (opened.op.status === 'submitted')
+      await holdSlugWhileSubmitted(request, opened.op, holder, now);
+    return { ok: true, status: readOperationStatus(opened.op, now) };
+  }
   const recorded = await recordOperationUserOpHash(
     request,
     { id: opened.op.id, personId: opened.personId },
@@ -409,12 +421,7 @@ export async function reportUserOperation(
     return { ok: false, code: 'not_signing' };
   }
   // It may exist on chain from now on: the slug is held until the operation ends.
-  await bestEffort(opened.op.id, 'user operation', () =>
-    reserveSlug(slugOf(opened), slugHolderOf(opened, where.sub), {
-      now,
-      until: null,
-    }),
-  );
+  await holdSlugWhileSubmitted(request, opened.op, holder, now);
   return { ok: true, status: 'submitted' };
 }
 
