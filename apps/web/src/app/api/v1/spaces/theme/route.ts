@@ -69,13 +69,14 @@ type ReferenceResult =
 async function pinnedAddress(
   host: string,
 ): Promise<{ address: string; family: 4 | 6 } | null> {
-  if (isBlockedIp(host)) return null;
-  if (host.includes(':') || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
-    return { address: host, family: host.includes(':') ? 6 : 4 };
+  const bare = host.replace(/^\[|\]$/g, '');
+  if (isBlockedIp(bare)) return null;
+  if (bare.includes(':') || /^\d{1,3}(\.\d{1,3}){3}$/.test(bare)) {
+    return { address: bare, family: bare.includes(':') ? 6 : 4 };
   }
   let records: Array<{ address: string; family: number }>;
   try {
-    records = await dnsLookup(host, { all: true, verbatim: true });
+    records = await dnsLookup(bare, { all: true, verbatim: true });
   } catch {
     return null;
   }
@@ -97,10 +98,23 @@ function readPinned(
   { status: number; type: string; bytes: Uint8Array } | { code: string }
 > {
   return new Promise((resolve) => {
+    let settled = false;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const finish = (
+      result:
+        | { status: number; type: string; bytes: Uint8Array }
+        | { code: string },
+    ) => {
+      if (settled) return;
+      settled = true;
+      if (deadline) clearTimeout(deadline);
+      resolve(result);
+    };
     const req = https.request(
       {
         hostname: target.address,
-        servername: url.hostname,
+        port: url.port || 443,
+        servername: url.hostname.replace(/^\[|\]$/g, ''),
         path: `${url.pathname}${url.search}`,
         method: 'GET',
         headers: {
@@ -119,16 +133,6 @@ function readPinned(
           ?.trim();
         const chunks: Buffer[] = [];
         let total = 0;
-        let settled = false;
-        const finish = (
-          result:
-            | { status: number; type: string; bytes: Uint8Array }
-            | { code: string },
-        ) => {
-          if (settled) return;
-          settled = true;
-          resolve(result);
-        };
         response.on('data', (chunk: Buffer) => {
           total += chunk.length;
           if (total > REFERENCE_BYTE_LIMIT) {
@@ -148,11 +152,15 @@ function readPinned(
         response.on('error', () => finish({ code: 'link_unread' }));
       },
     );
+    deadline = setTimeout(() => {
+      req.destroy();
+      finish({ code: 'link_unread' });
+    }, 8000);
     req.on('timeout', () => {
       req.destroy();
-      resolve({ code: 'link_unread' });
+      finish({ code: 'link_unread' });
     });
-    req.on('error', () => resolve({ code: 'link_unread' }));
+    req.on('error', () => finish({ code: 'link_unread' }));
     req.end();
   });
 }

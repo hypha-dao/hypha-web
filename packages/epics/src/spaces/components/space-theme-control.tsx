@@ -116,6 +116,7 @@ export function SpaceThemeControl({
 
   function previewChoice(next: SpaceThemeTemplate) {
     proposalTicket.current += 1;
+    setBusy(null);
     setChoice(next);
     setError(null);
     const theme =
@@ -133,6 +134,7 @@ export function SpaceThemeControl({
   async function saveTheme(theme: SpaceTheme | null) {
     if (!authToken) return;
     proposalTicket.current += 1;
+    const ticket = proposalTicket.current;
     setBusy('save');
     setError(null);
     try {
@@ -151,16 +153,19 @@ export function SpaceThemeControl({
         slug?: string;
         theme?: SpaceTheme | null;
       };
+      if (ticket !== proposalTicket.current) return;
       if (!savedThemeMatches(saved.theme, theme)) {
         throw new Error(t('saveError'));
       }
       await mutate(`/api/v1/spaces/${saved.slug || spaceSlug}`);
+      if (ticket !== proposalTicket.current) return;
       setChoice(null);
       setPreview?.(null);
     } catch (cause) {
+      if (ticket !== proposalTicket.current) return;
       setError(cause instanceof Error ? cause.message : t('saveError'));
     } finally {
-      setBusy(null);
+      if (ticket === proposalTicket.current) setBusy(null);
     }
   }
 
