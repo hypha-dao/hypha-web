@@ -1,11 +1,11 @@
-import { TabLoadingSkeleton } from '../_components/tab-loading-skeleton';
-import { OverviewLoadingHold } from './_components/overview-loading-hold';
+import { TabSegmentLoading } from '../_components/tab-segment-loading';
 
 export default function Loading() {
   return (
-    <>
-      <OverviewLoadingHold />
-      <TabLoadingSkeleton layout="overview" showTitle={false} />
-    </>
+    <TabSegmentLoading
+      layout="overview"
+      showTitle={false}
+      holdId="overview-loading"
+    />
   );
 }

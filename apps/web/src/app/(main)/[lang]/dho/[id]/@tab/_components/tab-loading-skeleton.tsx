@@ -1,7 +1,7 @@
 import { Wave } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
-type TabLoadingLayout =
+export type TabLoadingLayout =
   | 'overview'
   | 'members'
   | 'agreements'
