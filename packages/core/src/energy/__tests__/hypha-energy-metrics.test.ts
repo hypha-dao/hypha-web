@@ -48,6 +48,134 @@ const YEAR_BODY = {
   ],
 };
 
+const LIVE_WEEK_PREVIEW_BODY = {
+  communityId: 2,
+  period: 'week',
+  unit: 'kWh',
+  collectiveSummary: {
+    totalProductionKwh: 1734.771,
+    totalConsumptionKwh: 1917.054,
+    netGridImpactKwh: 541.831,
+    avgSpotPriceEurPerKwh: 0.2055,
+  },
+  chartData: [
+    {
+      bucketStart: '2026-12-14T00:00:00+00:00',
+      collectiveProduction: 411.62,
+      collectiveConsumption: 394.443,
+      memberAllocatedProduction: 0,
+      memberConsumption: 0,
+      batterySocAvg: 33.309,
+      spotPriceEurPerKwh: 0.2262,
+    },
+  ],
+};
+
+const LIVE_WEEK_BODY = {
+  communityId: 2,
+  period: 'week',
+  unit: 'kWh',
+  collectiveSummary: {
+    totalProductionKwh: 1734.771,
+    totalConsumptionKwh: 1917.054,
+    netGridImpactKwh: 541.831,
+    avgSpotPriceEurPerKwh: 0.2055,
+  },
+  chartData: [
+    {
+      bucketStart: '2026-12-14T00:00:00+00:00',
+      collectiveProduction: 411.62,
+      collectiveConsumption: 394.443,
+      memberAllocatedProduction: 0,
+      memberConsumption: 0,
+      batterySocAvg: 33.309,
+      spotPriceEurPerKwh: 0.2262,
+    },
+    {
+      bucketStart: '2026-12-15T00:00:00+00:00',
+      collectiveProduction: 420.15,
+      collectiveConsumption: 410.2,
+      memberAllocatedProduction: 0,
+      memberConsumption: 0,
+      batterySocAvg: 34.1,
+      spotPriceEurPerKwh: 0.2,
+    },
+  ],
+};
+
+const LIVE_MONTH_BODY = {
+  communityId: 2,
+  period: 'month',
+  unit: 'kWh',
+  collectiveSummary: {
+    totalProductionKwh: 831.77,
+    totalConsumptionKwh: 804.643,
+    netGridImpactKwh: 100.1,
+    avgSpotPriceEurPerKwh: 0.21,
+  },
+  chartData: [
+    {
+      bucketStart: '2026-12-14T00:00:00+00:00',
+      collectiveProduction: 411.62,
+      collectiveConsumption: 394.443,
+      memberAllocatedProduction: 0,
+      memberConsumption: 0,
+      batterySocAvg: 33.309,
+      spotPriceEurPerKwh: 0.2262,
+    },
+    {
+      bucketStart: '2026-12-15T00:00:00+00:00',
+      collectiveProduction: 420.15,
+      collectiveConsumption: 410.2,
+      memberAllocatedProduction: 0,
+      memberConsumption: 0,
+      batterySocAvg: 34.1,
+      spotPriceEurPerKwh: 0.2,
+    },
+  ],
+};
+
+const LIVE_YEAR_BODY = {
+  communityId: 2,
+  period: 'year',
+  unit: 'kWh',
+  collectiveSummary: {
+    totalProductionKwh: 16495.986,
+    totalConsumptionKwh: 9712.568,
+    netGridImpactKwh: 200.5,
+    avgSpotPriceEurPerKwh: 0.12,
+  },
+  chartData: [
+    {
+      bucketStart: '2026-06-01T00:00:00+00:00',
+      collectiveProduction: 4000,
+      collectiveConsumption: 2500,
+      memberAllocatedProduction: 0,
+      memberConsumption: 0,
+      batterySocAvg: null,
+      spotPriceEurPerKwh: 0.11,
+    },
+    {
+      bucketStart: '2026-07-01T00:00:00+00:00',
+      collectiveProduction: 7497.986,
+      collectiveConsumption: 4712.568,
+      memberAllocatedProduction: 0,
+      memberConsumption: 0,
+      batterySocAvg: null,
+      spotPriceEurPerKwh: 0.10125,
+    },
+    {
+      bucketStart: '2026-08-01T00:00:00+00:00',
+      collectiveProduction: 4998,
+      collectiveConsumption: 2500,
+      memberAllocatedProduction: 0,
+      memberConsumption: 0,
+      batterySocAvg: null,
+      spotPriceEurPerKwh: 0.09,
+    },
+  ],
+};
+
 describe('Hypha.API metrics period mapping', () => {
   it('routes only Ponta community 2 onto the metrics API', () => {
     expect(usesHyphaEnergyMetricsApi(HYPHA_ENERGY_METRICS_COMMUNITY_ID)).toBe(
@@ -105,6 +233,102 @@ describe('mapHyphaEnergyMetricsToTelemetry', () => {
     });
     expect(telemetry.dataFrom).toBe('2026-12-11T00:00:00.000Z');
     expect(telemetry.dataTo).toBe('2026-12-12T00:00:00.000Z');
+  });
+
+  it('maps the preview week payload instead of an empty 0 kWh series', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: LIVE_WEEK_PREVIEW_BODY,
+      communityId: 2,
+      period: '7d',
+      configured: true,
+    });
+
+    expect(telemetry.enabled).toBe(true);
+    expect(telemetry.labels).toEqual(['2026-12-14']);
+    expect(telemetry.productionBySource[0]?.valuesKwh).toEqual([411.62]);
+    expect(telemetry.consumptionKwh).toEqual([394.44]);
+    expect(telemetry.totals.producedKwh).toBe(1734.77);
+    expect(telemetry.totals.consumedKwh).toBe(1917.05);
+    expect(telemetry.dataFrom).toBe('2026-12-14T00:00:00.000Z');
+    expect(telemetry.dataTo).toBe('2026-12-14T00:00:00.000Z');
+  });
+
+  it('maps live week bucketStart / collectiveProduction payloads', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: LIVE_WEEK_BODY,
+      communityId: 2,
+      period: '7d',
+      configured: true,
+    });
+
+    expect(telemetry.enabled).toBe(true);
+    expect(telemetry.labels).toEqual(['2026-12-14', '2026-12-15']);
+    expect(telemetry.productionBySource[0]?.valuesKwh).toEqual([
+      411.62, 420.15,
+    ]);
+    expect(telemetry.consumptionKwh).toEqual([394.44, 410.2]);
+    expect(telemetry.gridExportKwh[0]).toBe(17.18);
+    expect(telemetry.gridImportKwh[0]).toBe(0);
+    expect(telemetry.totals.producedKwh).toBe(1734.77);
+    expect(telemetry.totals.consumedKwh).toBe(1917.05);
+    expect(telemetry.totals.producedKwh).toBeGreaterThan(0);
+    expect(telemetry.totals.consumedKwh).toBeGreaterThan(0);
+    expect(telemetry.dataFrom).toBe('2026-12-14T00:00:00.000Z');
+    expect(telemetry.dataTo).toBe('2026-12-15T00:00:00.000Z');
+  });
+
+  it('maps live month bucketStart daily points and collectiveSummary totals', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: LIVE_MONTH_BODY,
+      communityId: 2,
+      period: '30d',
+      configured: true,
+    });
+
+    expect(telemetry.labels).toEqual(['2026-12-14', '2026-12-15']);
+    expect(telemetry.productionBySource[0]?.valuesKwh[0]).toBe(411.62);
+    expect(telemetry.consumptionKwh[0]).toBe(394.44);
+    expect(telemetry.totals.producedKwh).toBe(831.77);
+    expect(telemetry.totals.consumedKwh).toBe(804.64);
+    expect(telemetry.dataFrom).toBe('2026-12-14T00:00:00.000Z');
+    expect(telemetry.dataTo).toBe('2026-12-15T00:00:00.000Z');
+  });
+
+  it('maps live year monthly buckets from bucketStart', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: LIVE_YEAR_BODY,
+      communityId: 2,
+      period: '12m',
+      configured: true,
+    });
+
+    expect(telemetry.labels).toEqual(['2026-06', '2026-07', '2026-08']);
+    expect(telemetry.productionBySource[0]?.valuesKwh).toEqual([
+      4000, 7497.99, 4998,
+    ]);
+    expect(telemetry.consumptionKwh).toEqual([2500, 4712.57, 2500]);
+    expect(telemetry.totals.producedKwh).toBe(16495.99);
+    expect(telemetry.totals.consumedKwh).toBe(9712.57);
+    expect(telemetry.dataFrom).toBe('2026-06-01T00:00:00.000Z');
+    expect(telemetry.dataTo).toBe('2026-08-01T00:00:00.000Z');
+  });
+
+  it('slices live year monthly buckets for 2m', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: LIVE_YEAR_BODY,
+      communityId: 2,
+      period: '2m',
+      configured: true,
+    });
+
+    expect(telemetry.period).toBe('2m');
+    expect(telemetry.labels).toEqual(['2026-07', '2026-08']);
+    expect(telemetry.productionBySource[0]?.valuesKwh).toEqual([7497.99, 4998]);
+    expect(telemetry.consumptionKwh).toEqual([4712.57, 2500]);
+    expect(telemetry.totals.producedKwh).toBe(12495.99);
+    expect(telemetry.totals.consumedKwh).toBe(7212.57);
+    expect(telemetry.dataFrom).toBe('2026-07-01T00:00:00.000Z');
+    expect(telemetry.dataTo).toBe('2026-08-01T00:00:00.000Z');
   });
 
   it('maps camelCase month payloads the same as snake_case week payloads', () => {

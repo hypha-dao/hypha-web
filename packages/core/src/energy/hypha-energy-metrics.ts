@@ -105,7 +105,9 @@ function parsePointDate(raw: unknown): Date | null {
 
 function pointDate(record: Record<string, unknown>): Date | null {
   return parsePointDate(
-    record.date ??
+    record.bucketStart ??
+      record.bucket_start ??
+      record.date ??
       record.timestamp ??
       record.time ??
       record.bucket ??
@@ -179,6 +181,8 @@ function readKwhBlock(
   payload: Record<string, unknown>,
 ): Record<string, unknown> | null {
   return (
+    asRecord(payload.collectiveSummary) ??
+    asRecord(payload.collective_summary) ??
     asRecord(payload.kWh) ??
     asRecord(payload.kwh) ??
     asRecord(payload.KWh) ??
@@ -197,6 +201,8 @@ function totalsFromKwhBlock(block: Record<string, unknown> | null): {
   const producedKwh = kwhFrom(
     block,
     [
+      'totalProductionKwh',
+      'total_production_kwh',
       'produced',
       'production',
       'produced_kwh',
@@ -209,6 +215,8 @@ function totalsFromKwhBlock(block: Record<string, unknown> | null): {
   const consumedKwh = kwhFrom(
     block,
     [
+      'totalConsumptionKwh',
+      'total_consumption_kwh',
       'consumed',
       'consumption',
       'consumed_kwh',
@@ -276,6 +284,8 @@ function parseArrayPoints(rows: unknown[], monthly: boolean): ChartPoint[] {
     let productionKwh = kwhFrom(
       record,
       [
+        'collectiveProduction',
+        'collective_production',
         'production',
         'produced',
         'production_kwh',
@@ -296,6 +306,8 @@ function parseArrayPoints(rows: unknown[], monthly: boolean): ChartPoint[] {
     let consumptionKwh = kwhFrom(
       record,
       [
+        'collectiveConsumption',
+        'collective_consumption',
         'consumption',
         'consumed',
         'consumption_kwh',
@@ -602,8 +614,14 @@ export function mapHyphaEnergyMetricsToTelemetry(input: {
         (kwhTotals?.producedKwh ?? producedFromSeries) -
           (kwhTotals?.consumedKwh ?? consumedFromSeries),
       ),
-      gridImportedKwh: kwhTotals?.gridImportedKwh ?? importedFromSeries,
-      gridExportedKwh: kwhTotals?.gridExportedKwh ?? exportedFromSeries,
+      gridImportedKwh:
+        kwhTotals && kwhTotals.gridImportedKwh !== 0
+          ? kwhTotals.gridImportedKwh
+          : importedFromSeries,
+      gridExportedKwh:
+        kwhTotals && kwhTotals.gridExportedKwh !== 0
+          ? kwhTotals.gridExportedKwh
+          : exportedFromSeries,
     },
     dataFrom: first.date.toISOString(),
     dataTo: last.date.toISOString(),
