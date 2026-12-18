@@ -91,6 +91,7 @@ const SpaceTokenHolderDiagrams = dynamic(
 const VISIBLE_MEMBERS = 8;
 /** One roster request. Walking every page recomputed the full roster each time. */
 const OPENING_MEMBER_PAGE = 48;
+const OPENING_SIGNAL_PAGE = 12;
 /** Matches the signal strip: a hung roster must not pin the splash. */
 const OPENING_HOLD_MS = 20_000;
 /** Matches PersonAvatar size="chat" (h-10). */
@@ -596,9 +597,18 @@ export function SpaceDashboard({
   const ecosystemVisible =
     mainSections.includes('ecosystem') || railSections.includes('ecosystem');
   const rosterVisible = peopleVisible || ecosystemVisible;
-  const { coherences, isLoading: signalsLoading } = useFindCoherences({
-    spaceSlug: openingLoads.catalog ? spaceSlug : undefined,
+  const catalogSlug = openingLoads.catalog ? spaceSlug : undefined;
+  // The strip paints from one page. The full catalog still feeds the greeting
+  // counts and the quarter maps, and replaces the strip once it arrives so a
+  // higher-priority signal on a later page is not dropped.
+  const { coherences, isLoading: catalogLoading } = useFindCoherences({
+    spaceSlug: catalogSlug,
   });
+  const { coherences: signalPage, isLoading: signalPageLoading } =
+    useFindCoherences({
+      spaceSlug: catalogSlug,
+      pageSize: OPENING_SIGNAL_PAGE,
+    });
   const {
     persons,
     spaces: memberSpaces,
@@ -724,6 +734,10 @@ export function SpaceDashboard({
     () => (coherences ?? []).filter((signal) => !signal.archived),
     [coherences],
   );
+  const stripSignals = useMemo(() => {
+    const source = catalogLoading ? signalPage ?? [] : coherences ?? [];
+    return source.filter((signal) => !signal.archived);
+  }, [catalogLoading, coherences, signalPage]);
 
   const recentActivity = useMemo(() => {
     const rows = [
@@ -865,7 +879,7 @@ export function SpaceDashboard({
       signalSlug: signal.slug,
     };
   })();
-  const featuredSignals = [...openSignals]
+  const featuredSignals = [...stripSignals]
     .filter((signal): signal is typeof signal & { slug: string } =>
       Boolean(signal.slug),
     )
@@ -879,7 +893,9 @@ export function SpaceDashboard({
     .slice(0, 4);
   const showTreasury = treasuryLoading || assets.length > 0;
   const showEcosystem = memberSpaceTotal > 0 || space?.parentId != null;
-  const showSignals = signalsLoading || featuredSignals.length > 0;
+  const stripLoading =
+    signalPageLoading || (catalogLoading && featuredSignals.length === 0);
+  const showSignals = stripLoading || featuredSignals.length > 0;
 
   const greetingKey = GREETING[situation][turn % 2] ?? 'greetingQuietA';
   const greetingLine = (() => {
@@ -1012,7 +1028,7 @@ export function SpaceDashboard({
             </Link>
           </div>
           <div className="mt-3 min-w-0 border border-border !bg-transparent">
-            {signalsLoading && featuredSignals.length === 0 ? (
+            {stripLoading && featuredSignals.length === 0 ? (
               <div className="flex flex-col divide-y divide-border">
                 <div className="p-4">
                   <RowsSkeleton />
@@ -1050,7 +1066,7 @@ export function SpaceDashboard({
         </section>
       );
     }
-    if (section === 'quarter' && featuredSignals.length > 0) {
+    if (section === 'quarter' && openSignals.length > 0) {
       return (
         <SignalHeatMaps
           key="quarter"
@@ -1058,7 +1074,7 @@ export function SpaceDashboard({
           href={`${home}/coherence`}
           openLabel={t('open')}
           signals={openSignals}
-          isLoading={signalsLoading}
+          isLoading={catalogLoading}
           empty={t('signalsEmpty')}
           hrefForType={(type) =>
             `${home}/coherence?type=${encodeURIComponent(type)}`

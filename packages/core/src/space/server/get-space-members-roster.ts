@@ -112,6 +112,7 @@ async function fetchOnChainMemberAddresses(space: Space): Promise<{
 export async function computeSpaceMemberEntries(
   spaceSlug: string,
   { db }: DbConfig,
+  options?: { strictChainRead?: boolean },
 ): Promise<
   | { found: false }
   | {
@@ -146,7 +147,11 @@ export async function computeSpaceMemberEntries(
           typeof (err as { shortMessage?: unknown }).shortMessage === 'string'
         ? (err as { shortMessage: string }).shortMessage
         : String(err);
-    if (msg.includes('rate limit') || msg.includes('429')) {
+    if (
+      msg.includes('rate limit') ||
+      msg.includes('429') ||
+      options?.strictChainRead
+    ) {
       throw err;
     }
     memberAddresses = [];
@@ -326,7 +331,11 @@ export async function getSpaceMembersForHttpApi(
       spaces: PaginatedResponse<Space>;
     }
 > {
-  const computed = await computeSpaceMemberEntries(spaceSlug, { db });
+  const computed = await computeSpaceMemberEntries(
+    spaceSlug,
+    { db },
+    { strictChainRead: Boolean(personSlug?.trim()) },
+  );
   if (!computed.found) {
     return { found: false };
   }
