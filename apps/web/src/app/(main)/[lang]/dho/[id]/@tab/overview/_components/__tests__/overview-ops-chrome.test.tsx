@@ -127,6 +127,12 @@ describe('Top signals empty-state copy', () => {
     expect(spaces.overviewSectionLiquidTreasury).toBe('Treasury (Version 2)');
     expect(spaces).not.toHaveProperty('overviewSectionCalendar');
     expect(ops).not.toHaveProperty('calendarEmpty');
+    expect(ops).not.toHaveProperty('pageTitle');
+    const common = getLocaleMessagesSync('en').messages.Common as Record<
+      string,
+      string
+    >;
+    expect(common.overview).toBe('Overview');
     expect(ops.questsEmptyBody).toBe(
       'Active quests give the space a shared target, a lead, and a reward. Start one to rally members.',
     );

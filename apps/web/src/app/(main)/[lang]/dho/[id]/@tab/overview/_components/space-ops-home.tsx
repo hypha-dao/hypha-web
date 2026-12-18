@@ -21,7 +21,7 @@ import { SpaceDashboard } from './space-dashboard';
  * when the banner is off) — not again on the first dashboard tile.
  */
 export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
-  const t = useTranslations('OverviewOps');
+  const tCommon = useTranslations('Common');
   const locale = useLocale();
   const { space } = useSpaceBySlug(spaceSlug);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
@@ -48,7 +48,7 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
       <TabScreenTitle
         title={namedSpaceScreen(
           'overview',
-          t('pageTitle'),
+          tCommon('overview'),
           space?.screenLayout,
           locale,
         )}

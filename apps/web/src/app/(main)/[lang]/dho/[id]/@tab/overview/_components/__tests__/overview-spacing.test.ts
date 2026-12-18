@@ -127,6 +127,9 @@ describe('overview section stack gaps', () => {
     const home = read('../space-ops-home.tsx');
     expect(home).toContain('namedSpaceScreen(');
     expect(home).toContain("'overview'");
+    expect(home).toContain("tCommon('overview')");
+    expect(home).not.toContain("t('pageTitle')");
+    expect(home).not.toContain('OverviewOps');
   });
 
   it('shows the people heading only when the widget is not first', () => {
