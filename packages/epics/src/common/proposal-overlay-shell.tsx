@@ -3,10 +3,12 @@
 import type { ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { isEnergySpacePaint } from '@hypha-platform/core/space/theme';
 import { AsideOverlayLayoutProvider } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useTranslations } from 'next-intl';
 import { useSpaceAccentPortalStyles } from '../spaces/components/space-accent-portal-context';
+import { spaceThemeStyleValue } from '../spaces/utils/space-theme-style';
 import {
   popMainColumnOverlayScrollLock,
   pushMainColumnOverlayScrollLock,
@@ -50,6 +52,9 @@ type ProposalOverlayShellProps = {
  * **Portals:** `DialogPrimitive.Portal` renders under `document.body`. `--sidebar-*` and
  * `--main-column-scrollbar-width` are mirrored onto `document.documentElement` by
  * {@link PanelWrapLayout} so fixed positioning math matches the main column.
+ * A saved theme copies its paint onto the shell. The shell also carries
+ * `data-space-theme`, so inputs, selects, and the pin map read the space paper
+ * here instead of the Hypha surface computed on the document.
  *
  * **MenuTop:** `layout.tsx` uses `z-30` for the nav strip with AI/Human panel triggers.
  * The dialog **host** starts at **`--menu-top-height`** (not `top:0`) so it does not overlap the
@@ -70,6 +75,23 @@ export function ProposalOverlayShell({
 }: ProposalOverlayShellProps) {
   const tModalAside = useTranslations('ModalAside');
   const spaceAccentPortalStyle = useSpaceAccentPortalStyles();
+  const themePaper = spaceThemeStyleValue(
+    spaceAccentPortalStyle,
+    '--space-theme-paper',
+  );
+  const energyType = isEnergySpacePaint({
+    accent:
+      spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-accent') ??
+      '',
+    accentDeep:
+      spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-deep') ?? '',
+    paper: themePaper ?? '',
+    ink:
+      spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-ink') ?? '',
+  });
+  const softButton =
+    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-button-radius') ===
+    '8px';
   const overlayPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -217,6 +239,9 @@ export function ProposalOverlayShell({
             {/*
               Outer shell: overflow-hidden keeps the scroll region clipped.
               Square, flat — no rounded-xl / shadow lift on the modal surface.
+              Theme tokens are computed on the document, so this shell is marked
+              when a space paint is copied here. Settings fields and the pin map
+              then use that paper instead of the Hypha surface.
             */}
             <div
               className={cn(
@@ -229,6 +254,11 @@ export function ProposalOverlayShell({
               )}
               style={spaceAccentPortalStyle}
               data-space-accent-scope
+              data-space-theme={themePaper ? 'fixed' : undefined}
+              data-space-font={energyType ? 'energy' : undefined}
+              data-space-button={
+                themePaper ? (softButton ? 'soft' : 'square') : undefined
+              }
             >
               <div
                 ref={overlayPanelRef}
