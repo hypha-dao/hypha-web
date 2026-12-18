@@ -13,6 +13,7 @@ export function spaceThemeScopeStyle(
     '--space-theme-deep': paint.accentDeep,
     '--space-theme-paper': paint.paper,
     '--space-theme-ink': paint.ink,
+    '--space-theme-font': paint.template === 'energy' ? 'energy' : 'default',
     '--space-accent-solid': paint.accent,
     '--space-accent-solid-hover': accentHoverFill(paint.accent, paint.ink),
     '--space-accent-contrast': paint.ink,

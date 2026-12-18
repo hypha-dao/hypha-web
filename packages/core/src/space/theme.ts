@@ -27,6 +27,8 @@ export type SpaceThemePaint = {
   paper: string;
   ink: string;
   button: SpaceButtonShape;
+  /** Carries template identity so Energy fonts are not inferred from colours. */
+  template: 'energy' | 'brand';
 };
 
 export const HYPHA_SAVED_THEME: SpaceTheme = {
@@ -205,6 +207,7 @@ function paintFromTheme(theme: SpaceTheme): SpaceThemePaint | null {
     paper: theme.paper,
     ink: theme.ink,
     button: theme.button,
+    template: theme.template === 'energy' ? 'energy' : 'brand',
   };
 }
 
@@ -228,22 +231,11 @@ export function resolveSpaceThemePaint(
   return null;
 }
 
-/** True when the painted colours are the Energy template, so it also uses that type. */
+/** True when the paint is the Energy template (fonts + square Energy look). */
 export function isEnergySpacePaint(
-  paint: Pick<
-    SpaceThemePaint,
-    'accent' | 'accentDeep' | 'paper' | 'ink'
-  > | null,
+  paint: Pick<SpaceThemePaint, 'template'> | null | undefined,
 ): boolean {
-  if (!paint) return false;
-  const same = (value: string, expected: string | undefined) =>
-    value.toLowerCase() === expected?.toLowerCase();
-  return (
-    same(paint.accent, ENERGY_SPACE_THEME.accent) &&
-    same(paint.accentDeep, ENERGY_SPACE_THEME.accentDeep) &&
-    same(paint.paper, ENERGY_SPACE_THEME.paper) &&
-    same(paint.ink, ENERGY_SPACE_THEME.ink)
-  );
+  return paint?.template === 'energy';
 }
 
 export function activeSpaceThemeChoice(
