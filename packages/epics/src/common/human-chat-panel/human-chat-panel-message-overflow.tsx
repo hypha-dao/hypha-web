@@ -57,7 +57,8 @@ import { usePathname } from 'next/navigation';
 import { useOptionalChatPanelInputs } from '../chat-panel-inputs';
 
 import { MobileBottomMenu } from '../mobile-bottom-menu';
-import { HumanChatPanelEmojiMartSurface } from './human-chat-panel-emoji-mart-surface';
+import { requestAttachChatGif } from './chat-gif-attach';
+import { HumanChatPanelEmojiGifPanel } from './human-chat-panel-emoji-gif-panel';
 import type { ChatPanelAttachmentMedia } from './chat-panel-media-types';
 import { buildHyphaChatMessageUrl } from './human-chat-message-link';
 import { useHumanChatPanel } from '../human-chat-panel-context';
@@ -393,19 +394,21 @@ function MenuSections({
           <SubContent
             sideOffset={2}
             collisionPadding={12}
-            data-testid="hypha-emoji-picker-panel"
-            className="z-[110] w-[min(calc(100vw-2rem),22rem)] max-w-[min(22rem,calc(100vw-1rem))] max-h-[min(22.5rem,var(--radix-dropdown-menu-content-available-height),var(--radix-context-menu-content-available-height))] overflow-hidden border-border p-0 shadow-lg"
+            className="z-[110] w-[min(calc(100vw-2rem),22rem)] max-w-[min(22rem,calc(100vw-1rem))] overflow-hidden border-border p-0 shadow-lg"
             onWheel={(event) => event.stopPropagation()}
             onEscapeKeyDown={(event) => {
               event.stopPropagation();
             }}
           >
-            <HumanChatPanelEmojiMartSurface
+            <HumanChatPanelEmojiGifPanel
               ariaLabel={t('addReactionButton')}
-              className="h-full max-h-full"
               onEmojiSelect={(native) => {
                 pushRecentChatReaction(native);
                 if (onReact) void onReact(native);
+                onAfterAddReaction?.();
+              }}
+              onGifFile={(file) => {
+                requestAttachChatGif(file);
                 onAfterAddReaction?.();
               }}
             />
@@ -672,11 +675,15 @@ export function HumanChatPanelMessageOverflow({
 
   const actionMenu = touchComposer ? (
     reactionPickerOpen ? (
-      <HumanChatPanelEmojiMartSurface
+      <HumanChatPanelEmojiGifPanel
         ariaLabel={t('addReactionButton')}
         onEmojiSelect={(native) => {
           pushRecentChatReaction(native);
           if (onReact) void onReact(native);
+          dismissTouchMenu();
+        }}
+        onGifFile={(file) => {
+          requestAttachChatGif(file);
           dismissTouchMenu();
         }}
       />
