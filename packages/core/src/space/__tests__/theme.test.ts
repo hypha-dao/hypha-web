@@ -17,7 +17,7 @@ describe('resolveSpaceThemePaint', () => {
       accentDeep: '#3d7821',
       paper: '#f4f1e8',
       ink: '#0b1410',
-      button: 'soft',
+      button: 'square',
     });
     expect(isEnergySpacePaint(paint)).toBe(true);
   });

@@ -38,13 +38,13 @@ Five values. A template or the AI writes them. The member never edits them one b
 | Accent deep  | `#3d7821`       | Derived from that sample                   |
 | Paper        | `#f4f1e8`       | `#fbfaf8`                                  |
 | Ink          | `#0b1410`       | Today's ink                                |
-| Button shape | Soft, 8px       | Square, 0                                  |
+| Button shape | Square, 0       | Square, 0                                  |
 
 Dark mode is calculated from the same values (paper and ink swap, accent stays). The member does not set a second theme.
 
 Type is not a sixth value and not a separate control. The Energy template also sets it: Hanken Grotesk for text and titles, Space Mono for the small uppercase labels. Hypha and a brand theme keep Manrope, Sora, and IBM Plex Mono.
 
-These Energy colours are the live tokens on the Energy Hub (`--hypha`, `--hypha-deep`, `--bone`, `--forest`). The live site still sets `--radius: 0`. The soft button is there because the Rue Verte screenshots show a soft corner on the green actions and the selected nav item, and button shape is part of this feature. Hypha stays square.
+These Energy colours are the live tokens on the Energy Hub (`--hypha`, `--hypha-deep`, `--bone`, `--forest`). Cards, panels, and buttons are square (`--radius: 0`). A resting outline is the ink line, forest at 15% (`--line`). A selected or hovered outline uses the accent. Hypha stays square. A brand theme can still be soft when its references show a soft corner.
 
 ## What else is required, and what is not
 
@@ -88,9 +88,9 @@ If it must be cut:
 
 ## Acceptance
 
-- **AC-1** Given an energy community with no saved theme, when a member opens the space, then it uses the Energy colours, the Energy type, and soft buttons.
+- **AC-1** Given an energy community with no saved theme, when a member opens the space, then it uses the Energy colours, the Energy type, square buttons, and the Energy line on card outlines.
 - **AC-2** Given any other space with no saved theme, when a member opens it, then it looks as it does today.
 - **AC-3** Given a member who can edit space configuration, when they choose Hypha or Energy and apply, then that look is saved and survives reload.
 - **AC-4** Given screenshots, one link, or a colour note, when the member asks for a brand theme, then they see one preview on the real space and can apply or discard it.
 - **AC-5** Given a brand colour that would fail contrast, when the AI proposes a theme, then the preview is already adjusted, and buttons, key figures, and the focus ring stay readable in light and dark.
-- **AC-6** Given any theme, when the member moves through the space, then screen structure and cards are unchanged. Hypha and a brand theme keep today's type. Energy uses Hanken Grotesk, with Space Mono on the small uppercase labels.
+- **AC-6** Given any theme, when the member moves through the space, then screen structure and cards are unchanged. Hypha and a brand theme keep today's type. Energy uses Hanken Grotesk, with Space Mono on the small uppercase labels. Energy cards stay square, and their resting outline is the Energy line.
