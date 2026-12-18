@@ -10,6 +10,7 @@
  */
 export * from './types';
 export { connectionFor, type Connection } from './connection';
+export { isSlugTakenBeyondHypha } from './space-index';
 export {
   CHANNEL_POOLS_MAX,
   createChannelPools,

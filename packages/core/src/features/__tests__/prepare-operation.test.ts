@@ -22,6 +22,13 @@ vi.mock('../../data-access/operations', () => ({
   selectOperation: (_r: unknown, ...a: unknown[]) => select(...a),
 }));
 
+const slugFree = vi.fn();
+vi.mock('../../data-access/space-index', () => ({
+  isSlugFree: (...a: unknown[]) => slugFree(...a),
+  claimSpace: vi.fn(),
+  releaseSlug: vi.fn(),
+}));
+
 import {
   OPERATION_PREPARE_LIMITS,
   newOperationId,
@@ -102,6 +109,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   byKey.mockResolvedValue(null);
   slugTaken.mockResolvedValue(false);
+  slugFree.mockResolvedValue(true);
   take.mockResolvedValue({ ok: true });
   insert.mockImplementation(async (op: Record<string, unknown>) => ({
     kind: 'created',
@@ -476,5 +484,22 @@ describe('the v2 presentation', () => {
     expect(select).toHaveBeenLastCalledWith(
       expect.objectContaining({ clientId: 'other' }),
     );
+  });
+});
+
+describe('the slug across channels (#2784)', () => {
+  it('refuses a slug another channel has, and reserves nothing itself', async () => {
+    slugFree.mockResolvedValue(false);
+    const person = { id: 7, sub: 'did:test:ann' };
+    expect(await run({}, caller({ person }))).toMatchObject({
+      ok: false,
+      code: 'conflict',
+      field: 'slug',
+    });
+    expect(slugFree).toHaveBeenCalledWith('tidepool-commons', {
+      sub: 'did:test:ann',
+      now: NOW,
+    });
+    expect(insert).not.toHaveBeenCalled();
   });
 });

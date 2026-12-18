@@ -1,0 +1,432 @@
+/**
+ * A space theme is five values. Hypha keeps sampling its accent from images.
+ * Energy and brand themes replace that sampling.
+ */
+
+export const SPACE_THEME_TEMPLATES = ['hypha', 'energy', 'brand'] as const;
+export const SPACE_BUTTON_SHAPES = ['square', 'soft'] as const;
+
+export type SpaceThemeTemplate = (typeof SPACE_THEME_TEMPLATES)[number];
+export type SpaceButtonShape = (typeof SPACE_BUTTON_SHAPES)[number];
+
+export type SpaceTheme = {
+  template: SpaceThemeTemplate;
+  accent?: string;
+  accentDeep?: string;
+  paper?: string;
+  ink?: string;
+  button: SpaceButtonShape;
+  /** Set when contrast adjustment changed a brand colour. */
+  note?: string;
+};
+
+/** Colours a fixed theme paints. Hypha does not use this. */
+export type SpaceThemePaint = {
+  accent: string;
+  accentDeep: string;
+  paper: string;
+  ink: string;
+  button: SpaceButtonShape;
+  /** Carries template identity so Energy fonts are not inferred from colours. */
+  template: 'energy' | 'brand';
+};
+
+export const HYPHA_SAVED_THEME: SpaceTheme = {
+  template: 'hypha',
+  button: 'square',
+};
+
+/** Hypha Energy Hub tokens: --hypha, --hypha-deep, --bone, --forest. */
+export const ENERGY_SPACE_THEME: SpaceTheme = {
+  template: 'energy',
+  accent: '#6ccb3f',
+  accentDeep: '#3d7821',
+  paper: '#f4f1e8',
+  ink: '#0b1410',
+  button: 'square',
+};
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const CONTRAST_MIN = 4.5;
+
+export function isHexColor(value: string): boolean {
+  return HEX.test(value);
+}
+
+function channel(hex: string, start: number): number {
+  return parseInt(hex.slice(start, start + 2), 16);
+}
+
+function rgb(hex: string): [number, number, number] {
+  return [channel(hex, 1), channel(hex, 3), channel(hex, 5)];
+}
+
+function toHex(r: number, g: number, b: number): string {
+  const part = (n: number) =>
+    Math.min(255, Math.max(0, Math.round(n)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${part(r)}${part(g)}${part(b)}`;
+}
+
+function linear(channelValue: number): number {
+  const s = channelValue / 255;
+  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+}
+
+export function contrastRatio(a: string, b: string): number {
+  const [ar, ag, ab] = rgb(a);
+  const [br, bg, bb] = rgb(b);
+  const l1 = 0.2126 * linear(ar) + 0.7152 * linear(ag) + 0.0722 * linear(ab);
+  const l2 = 0.2126 * linear(br) + 0.7152 * linear(bg) + 0.0722 * linear(bb);
+  const hi = Math.max(l1, l2);
+  const lo = Math.min(l1, l2);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function rgbToHsl(
+  r: number,
+  g: number,
+  b: number,
+): { h: number; s: number; l: number } {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l };
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+  else if (max === gn) h = (bn - rn) / d + 2;
+  else h = (rn - gn) / d + 4;
+  return { h: h / 6, s, l };
+}
+
+function hueToRgb(p: number, q: number, t: number): number {
+  let next = t;
+  if (next < 0) next += 1;
+  if (next > 1) next -= 1;
+  if (next < 1 / 6) return p + (q - p) * 6 * next;
+  if (next < 1 / 2) return q;
+  if (next < 2 / 3) return p + (q - p) * (2 / 3 - next) * 6;
+  return p;
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  if (s === 0) {
+    const v = l * 255;
+    return toHex(v, v, v);
+  }
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  return toHex(
+    hueToRgb(p, q, h + 1 / 3) * 255,
+    hueToRgb(p, q, h) * 255,
+    hueToRgb(p, q, h - 1 / 3) * 255,
+  );
+}
+
+function withLightness(hex: string, lightness: number): string {
+  const [r, g, b] = rgb(hex);
+  const { h, s } = rgbToHsl(r, g, b);
+  return hslToHex(h, s, Math.min(0.92, Math.max(0.08, lightness)));
+}
+
+/**
+ * Move lightness until `hex` clears 4.5:1 against `against`, keeping the hue.
+ * Returns null when no stop in range is readable.
+ */
+function fitAgainst(hex: string, against: string): string | null {
+  if (contrastRatio(hex, against) >= CONTRAST_MIN) return hex;
+  const [r, g, b] = rgb(hex);
+  const { l } = rgbToHsl(r, g, b);
+  const directions = l >= 0.5 ? [-1, 1] : [1, -1];
+  for (const direction of directions) {
+    for (let step = 1; step <= 42; step += 1) {
+      const next = withLightness(hex, l + direction * step * 0.02);
+      if (contrastRatio(next, against) >= CONTRAST_MIN) return next;
+    }
+  }
+  return null;
+}
+
+/** A slightly shifted solid fill that still clears 4.5:1 against the label. */
+export function accentHoverFill(accent: string, ink: string): string {
+  const [r, g, b] = rgb(accent);
+  const { l } = rgbToHsl(r, g, b);
+  const direction = l >= 0.5 ? -1 : 1;
+  for (let step = 1; step <= 6; step += 1) {
+    const next = withLightness(accent, l + direction * step * 0.03);
+    if (contrastRatio(next, ink) >= CONTRAST_MIN) return next;
+  }
+  return accent;
+}
+
+function optionalHex(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return isHexColor(trimmed) ? trimmed.toLowerCase() : undefined;
+}
+
+export function parseSpaceTheme(value: unknown): SpaceTheme | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+  if (
+    record.template !== 'hypha' &&
+    record.template !== 'energy' &&
+    record.template !== 'brand'
+  ) {
+    return null;
+  }
+  if (record.button !== 'square' && record.button !== 'soft') return null;
+  const note =
+    typeof record.note === 'string' && record.note.trim()
+      ? record.note.trim().slice(0, 200)
+      : undefined;
+  return {
+    template: record.template,
+    button: record.button,
+    accent: optionalHex(record.accent),
+    accentDeep: optionalHex(record.accentDeep),
+    paper: optionalHex(record.paper),
+    ink: optionalHex(record.ink),
+    note,
+  };
+}
+
+function paintFromTheme(theme: SpaceTheme): SpaceThemePaint | null {
+  if (!theme.accent || !theme.accentDeep || !theme.paper || !theme.ink) {
+    return null;
+  }
+  return {
+    accent: theme.accent,
+    accentDeep: theme.accentDeep,
+    paper: theme.paper,
+    ink: theme.ink,
+    button: theme.button,
+    template: theme.template === 'energy' ? 'energy' : 'brand',
+  };
+}
+
+/**
+ * Null means keep sampling the banner and logo (Hypha).
+ * An empty theme on an energy community paints Energy without saving it.
+ */
+export function resolveSpaceThemePaint(
+  saved: unknown,
+  energyEnabled: boolean,
+): SpaceThemePaint | null {
+  const theme = parseSpaceTheme(saved);
+  if (theme?.template === 'hypha') return null;
+  if (theme?.template === 'energy' || theme?.template === 'brand') {
+    return (
+      paintFromTheme(theme) ??
+      (energyEnabled ? paintFromTheme(ENERGY_SPACE_THEME) : null)
+    );
+  }
+  if (energyEnabled) return paintFromTheme(ENERGY_SPACE_THEME);
+  return null;
+}
+
+/** True when the paint is the Energy template (fonts + square Energy look). */
+export function isEnergySpacePaint(
+  paint: Pick<SpaceThemePaint, 'template'> | null | undefined,
+): boolean {
+  return paint?.template === 'energy';
+}
+
+export function activeSpaceThemeChoice(
+  saved: unknown,
+  energyEnabled: boolean,
+): SpaceThemeTemplate {
+  const theme = parseSpaceTheme(saved);
+  if (theme) return theme.template;
+  return energyEnabled ? 'energy' : 'hypha';
+}
+
+export type BrandThemeDraft = {
+  accent?: string;
+  accentDeep?: string;
+  paper?: string;
+  ink?: string;
+  button?: string;
+};
+
+/**
+ * Keep the brand hue. Darken or lighten until button text and figures clear 4.5:1.
+ * Button text is the ink on the accent (the same pair reads on a dark page).
+ */
+export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
+  const accentIn = optionalHex(draft.accent) ?? ENERGY_SPACE_THEME.accent!;
+  const paperIn = optionalHex(draft.paper) ?? ENERGY_SPACE_THEME.paper!;
+  const inkIn = optionalHex(draft.ink) ?? ENERGY_SPACE_THEME.ink!;
+  const deepIn = optionalHex(draft.accentDeep) ?? accentIn;
+  const button: SpaceButtonShape = draft.button === 'soft' ? 'soft' : 'square';
+
+  let paper = paperIn.toLowerCase();
+  let ink = inkIn.toLowerCase();
+  if (contrastRatio(ink, paper) < CONTRAST_MIN) {
+    ink = fitAgainst(ink, paper) ?? ENERGY_SPACE_THEME.ink!;
+    if (contrastRatio(ink, paper) < CONTRAST_MIN) {
+      paper = fitAgainst(paper, ink) ?? ENERGY_SPACE_THEME.paper!;
+    }
+  }
+
+  let accent = fitAgainst(accentIn, ink) ?? ENERGY_SPACE_THEME.accent!;
+  let accentDeep = fitAgainst(deepIn, paper) ?? ENERGY_SPACE_THEME.accentDeep!;
+
+  // A single Energy fallback can leave another pair unreadable. Re-fit, then
+  // fall back to the Energy paper and ink if a pair still fails.
+  if (contrastRatio(accentDeep, paper) < CONTRAST_MIN) {
+    paper = fitAgainst(paper, accentDeep) ?? ENERGY_SPACE_THEME.paper!;
+  }
+  if (contrastRatio(ink, paper) < CONTRAST_MIN) {
+    ink = fitAgainst(ink, paper) ?? ENERGY_SPACE_THEME.ink!;
+  }
+  if (contrastRatio(accent, ink) < CONTRAST_MIN) {
+    accent = fitAgainst(accent, ink) ?? ENERGY_SPACE_THEME.accent!;
+  }
+  if (
+    contrastRatio(ink, paper) < CONTRAST_MIN ||
+    contrastRatio(accent, ink) < CONTRAST_MIN ||
+    contrastRatio(accentDeep, paper) < CONTRAST_MIN
+  ) {
+    paper = ENERGY_SPACE_THEME.paper!;
+    ink = ENERGY_SPACE_THEME.ink!;
+    accent = ENERGY_SPACE_THEME.accent!;
+    accentDeep = ENERGY_SPACE_THEME.accentDeep!;
+  }
+
+  const adjusted =
+    accent !== accentIn.toLowerCase() ||
+    accentDeep !== deepIn.toLowerCase() ||
+    ink !== inkIn.toLowerCase() ||
+    paper !== paperIn.toLowerCase();
+
+  return {
+    template: 'brand',
+    accent,
+    accentDeep,
+    paper,
+    ink,
+    button,
+    note: adjusted ? 'adjusted' : undefined,
+  };
+}
+
+const BLOCKED_HOSTS = new Set(['localhost', 'localhost.localdomain']);
+
+function isBlockedIpv4(host: string): boolean {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!match) return false;
+  const parts = match.slice(1).map((part) => Number(part));
+  if (parts.some((part) => part > 255)) return true;
+  const a = parts[0] ?? 0;
+  const b = parts[1] ?? 0;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  return false;
+}
+
+function ipv6Hextets(host: string): number[] | null {
+  if (host.split('::').length > 2) return null;
+  const [head = '', tail = ''] = host.split('::');
+  const parse = (part: string): number[] | null => {
+    if (!part) return [];
+    const bits = part.split(':');
+    const out: number[] = [];
+    for (let index = 0; index < bits.length; index += 1) {
+      const bit = bits[index] ?? '';
+      if (bit.includes('.')) {
+        if (index !== bits.length - 1) return null;
+        const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(bit);
+        if (!match) return null;
+        const nums = match.slice(1).map((value) => Number(value));
+        if (nums.some((value) => value > 255)) return null;
+        const n0 = nums[0] ?? 0;
+        const n1 = nums[1] ?? 0;
+        const n2 = nums[2] ?? 0;
+        const n3 = nums[3] ?? 0;
+        out.push((n0 << 8) | n1, (n2 << 8) | n3);
+        continue;
+      }
+      if (!/^[0-9a-f]{1,4}$/i.test(bit)) return null;
+      out.push(Number.parseInt(bit, 16));
+    }
+    return out;
+  };
+  const left = parse(head);
+  if (!left) return null;
+  if (!host.includes('::')) return left.length === 8 ? left : null;
+  const right = parse(tail);
+  if (!right) return null;
+  const missing = 8 - left.length - right.length;
+  if (missing < 0) return null;
+  return [...left, ...Array<number>(missing).fill(0), ...right];
+}
+
+/** IPv4-mapped IPv6, dotted (`::ffff:127.0.0.1`) or hex (`::ffff:7f00:1`). */
+function mappedIpv4(host: string): string | null {
+  const parts = ipv6Hextets(host);
+  if (!parts) return null;
+  const prefix = parts.slice(0, 5);
+  if (prefix.some((part) => part !== 0) || parts[5] !== 0xffff) return null;
+  const hi = parts[6] ?? 0;
+  const lo = parts[7] ?? 0;
+  return `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+}
+
+function isBlockedIpv6(host: string): boolean {
+  if (
+    host === '::' ||
+    host === '::1' ||
+    host === '0:0:0:0:0:0:0:1' ||
+    host === '0:0:0:0:0:0:0:0'
+  ) {
+    return true;
+  }
+  const mappedV4 = mappedIpv4(host);
+  if (mappedV4) return isBlockedIpv4(mappedV4);
+  const first = host.startsWith('::') ? '0' : host.split(':')[0] ?? '0';
+  const value = Number.parseInt(first || '0', 16);
+  if (Number.isNaN(value)) return true;
+  if (value >= 0xfc00 && value <= 0xfdff) return true;
+  if (value >= 0xfe80 && value <= 0xfebf) return true;
+  if (value >= 0xff00) return true;
+  return false;
+}
+
+/** True for loopback, link-local, and private addresses, including IPv6. */
+export function isBlockedIp(address: string): boolean {
+  const host = address
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .split('%')[0];
+  if (!host) return true;
+  if (host.includes(':')) return isBlockedIpv6(host);
+  return isBlockedIpv4(host);
+}
+
+/** Public https only. Private hosts, localhost, and non-https are refused. */
+export function isPublicHttpsUrl(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:') return false;
+  if (url.username || url.password) return false;
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || BLOCKED_HOSTS.has(host)) return false;
+  if (host.endsWith('.local') || host.endsWith('.internal')) return false;
+  if (isBlockedIp(host)) return false;
+  return true;
+}

@@ -266,3 +266,666 @@
     var(--space-accent, var(--color-accent-9)) 12%
   );
 }
+
+/*
+ * Fixed theme (Energy or brand). Page ground and ink change. Buttons keep the
+ * bright accent. Figures and focus use the darker shade on the light page.
+ *
+ * Surface tokens are computed on :root, so setting --hypha-paper on a child
+ * does not recolour cards, the space menu, or the phone bar. Restate the
+ * tokens those surfaces actually read.
+ */
+[data-space-theme='fixed'],
+html:has([data-space-theme='fixed']) {
+  --space-accent: var(--space-theme-deep);
+  --space-spot: var(--space-theme-deep);
+  --space-accent-fg: var(--space-theme-deep);
+  --space-accent-deep: var(--space-theme-deep);
+  --space-tab-active-border: var(--space-theme-deep);
+  --ring: var(--space-theme-deep);
+  --page-background: var(--space-theme-paper);
+  --color-page-background: var(--space-theme-paper);
+  /* The overview wash reads these directly. The menu gap shows them. */
+  --hypha-paper: var(--space-theme-paper);
+  --hypha-ink: var(--space-theme-ink);
+  --background-2: var(--space-theme-paper);
+  --color-background-2: var(--space-theme-paper);
+  --background: var(--space-theme-paper);
+  --background-1: var(--space-theme-paper);
+  --color-background: var(--space-theme-paper);
+  --color-background-1: var(--space-theme-paper);
+  --foreground: var(--space-theme-ink);
+  --color-foreground: var(--space-theme-ink);
+  --sidebar: var(--space-theme-paper);
+  --color-sidebar: var(--space-theme-paper);
+  --sidebar-foreground: var(--space-theme-ink);
+  --color-sidebar-foreground: var(--space-theme-ink);
+  --card: var(--space-theme-paper);
+  --color-card: var(--space-theme-paper);
+  --card-foreground: var(--space-theme-ink);
+  --color-card-foreground: var(--space-theme-ink);
+  --border: color-mix(in srgb, var(--space-theme-ink) 16%, transparent);
+  --color-border: color-mix(in srgb, var(--space-theme-ink) 16%, transparent);
+  --accent-9: var(--space-theme-deep);
+  --color-accent-9: var(--space-theme-deep);
+  --accent-11: var(--space-theme-deep);
+  --color-accent-11: var(--space-theme-deep);
+  --accent-contrast: var(--space-theme-ink);
+  --color-accent-contrast: var(--space-theme-ink);
+  --neutral-1: var(--space-theme-paper);
+  --neutral-2: color-mix(
+    in srgb,
+    var(--space-theme-ink) 4%,
+    var(--space-theme-paper)
+  );
+  --neutral-3: color-mix(
+    in srgb,
+    var(--space-theme-ink) 7%,
+    var(--space-theme-paper)
+  );
+  --neutral-4: color-mix(
+    in srgb,
+    var(--space-theme-ink) 11%,
+    var(--space-theme-paper)
+  );
+  --neutral-5: color-mix(
+    in srgb,
+    var(--space-theme-ink) 16%,
+    var(--space-theme-paper)
+  );
+  --neutral-6: color-mix(
+    in srgb,
+    var(--space-theme-ink) 24%,
+    var(--space-theme-paper)
+  );
+  --neutral-7: color-mix(
+    in srgb,
+    var(--space-theme-ink) 34%,
+    var(--space-theme-paper)
+  );
+  --neutral-8: color-mix(
+    in srgb,
+    var(--space-theme-ink) 48%,
+    var(--space-theme-paper)
+  );
+  --neutral-9: color-mix(
+    in srgb,
+    var(--space-theme-ink) 62%,
+    var(--space-theme-paper)
+  );
+  --neutral-10: color-mix(
+    in srgb,
+    var(--space-theme-ink) 74%,
+    var(--space-theme-paper)
+  );
+  --neutral-11: color-mix(
+    in srgb,
+    var(--space-theme-ink) 86%,
+    var(--space-theme-paper)
+  );
+  --neutral-12: var(--space-theme-ink);
+  --color-neutral-1: var(--neutral-1);
+  --color-neutral-2: var(--neutral-2);
+  --color-neutral-3: var(--neutral-3);
+  --color-neutral-4: var(--neutral-4);
+  --color-neutral-5: var(--neutral-5);
+  --color-neutral-6: var(--neutral-6);
+  --color-neutral-7: var(--neutral-7);
+  --color-neutral-8: var(--neutral-8);
+  --color-neutral-9: var(--neutral-9);
+  --color-neutral-10: var(--neutral-10);
+  --color-neutral-11: var(--neutral-11);
+  --color-neutral-12: var(--neutral-12);
+  --background-3: var(--neutral-3);
+  --background-4: var(--neutral-4);
+  --background-5: var(--neutral-5);
+  --color-background-3: var(--neutral-3);
+  --color-background-4: var(--neutral-4);
+  --color-background-5: var(--neutral-5);
+  --muted: var(--neutral-3);
+  --color-muted: var(--neutral-3);
+  --muted-foreground: var(--neutral-9);
+  --color-muted-foreground: var(--neutral-9);
+  --popover: var(--background);
+  --color-popover: var(--background);
+  --popover-foreground: var(--space-theme-ink);
+  --color-popover-foreground: var(--space-theme-ink);
+  --secondary: var(--neutral-3);
+  --color-secondary: var(--neutral-3);
+  --secondary-foreground: var(--space-theme-ink);
+  --color-secondary-foreground: var(--space-theme-ink);
+}
+
+[data-space-theme='fixed'] {
+  background-color: var(--space-theme-paper);
+  color: var(--space-theme-ink);
+}
+
+/*
+ * Fixed themes remap --hypha-paper. The Home/Overview mycelium field is tuned
+ * for Hypha paper; inverted threads on Energy/brand paper read as a pink cast.
+ */
+html:has([data-space-theme='fixed']) [data-page-mycelium-wash] {
+  display: none;
+}
+
+/* Loading bars read --foreground from the document, so they stay the Hypha gray. */
+[data-space-theme='fixed'] .hypha-wave,
+html:has([data-space-theme='fixed']) .hypha-wave {
+  background-color: color-mix(
+    in srgb,
+    var(--space-theme-ink) 8%,
+    var(--space-theme-paper)
+  );
+}
+
+[data-space-theme='fixed'] .hypha-wave::after,
+html:has([data-space-theme='fixed']) .hypha-wave::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--space-theme-ink) 16%, transparent),
+    transparent
+  );
+}
+
+.dark [data-space-theme='fixed'],
+.dark-theme [data-space-theme='fixed'],
+[data-theme='dark'] [data-space-theme='fixed'],
+html.dark:has([data-space-theme='fixed']),
+html.dark-theme:has([data-space-theme='fixed']),
+html[data-theme='dark']:has([data-space-theme='fixed']) {
+  --space-accent: var(--space-theme-accent);
+  --space-spot: var(--space-theme-accent);
+  --space-accent-fg: var(--space-theme-accent);
+  --space-accent-deep: var(--space-theme-accent);
+  --space-tab-active-border: var(--space-theme-accent);
+  --ring: var(--space-theme-accent);
+  --page-background: var(--space-theme-ink);
+  --color-page-background: var(--space-theme-ink);
+  --hypha-paper: var(--space-theme-paper);
+  --hypha-ink: var(--space-theme-ink);
+  --background-2: var(--space-theme-ink);
+  --background-5: var(--space-theme-ink);
+  --color-background-2: var(--space-theme-ink);
+  --color-background-5: var(--space-theme-ink);
+  --background: color-mix(
+    in srgb,
+    var(--space-theme-paper) 10%,
+    var(--space-theme-ink)
+  );
+  --background-1: color-mix(
+    in srgb,
+    var(--space-theme-paper) 10%,
+    var(--space-theme-ink)
+  );
+  --color-background: color-mix(
+    in srgb,
+    var(--space-theme-paper) 10%,
+    var(--space-theme-ink)
+  );
+  --color-background-1: color-mix(
+    in srgb,
+    var(--space-theme-paper) 10%,
+    var(--space-theme-ink)
+  );
+  --foreground: var(--space-theme-paper);
+  --color-foreground: var(--space-theme-paper);
+  --sidebar: var(--space-theme-ink);
+  --color-sidebar: var(--space-theme-ink);
+  --sidebar-foreground: var(--space-theme-paper);
+  --color-sidebar-foreground: var(--space-theme-paper);
+  --card: color-mix(
+    in srgb,
+    var(--space-theme-paper) 10%,
+    var(--space-theme-ink)
+  );
+  --color-card: color-mix(
+    in srgb,
+    var(--space-theme-paper) 10%,
+    var(--space-theme-ink)
+  );
+  --card-foreground: var(--space-theme-paper);
+  --color-card-foreground: var(--space-theme-paper);
+  --border: color-mix(in srgb, var(--space-theme-paper) 16%, transparent);
+  --color-border: color-mix(in srgb, var(--space-theme-paper) 16%, transparent);
+  --accent-9: var(--space-theme-accent);
+  --color-accent-9: var(--space-theme-accent);
+  --accent-11: var(--space-theme-accent);
+  --color-accent-11: var(--space-theme-accent);
+  --accent-contrast: var(--space-theme-ink);
+  --color-accent-contrast: var(--space-theme-ink);
+  --neutral-1: var(--space-theme-ink);
+  --neutral-2: color-mix(
+    in srgb,
+    var(--space-theme-paper) 6%,
+    var(--space-theme-ink)
+  );
+  --neutral-3: color-mix(
+    in srgb,
+    var(--space-theme-paper) 10%,
+    var(--space-theme-ink)
+  );
+  --neutral-4: color-mix(
+    in srgb,
+    var(--space-theme-paper) 16%,
+    var(--space-theme-ink)
+  );
+  --neutral-5: color-mix(
+    in srgb,
+    var(--space-theme-paper) 22%,
+    var(--space-theme-ink)
+  );
+  --neutral-6: color-mix(
+    in srgb,
+    var(--space-theme-paper) 32%,
+    var(--space-theme-ink)
+  );
+  --neutral-7: color-mix(
+    in srgb,
+    var(--space-theme-paper) 44%,
+    var(--space-theme-ink)
+  );
+  --neutral-8: color-mix(
+    in srgb,
+    var(--space-theme-paper) 56%,
+    var(--space-theme-ink)
+  );
+  --neutral-9: color-mix(
+    in srgb,
+    var(--space-theme-paper) 68%,
+    var(--space-theme-ink)
+  );
+  --neutral-10: color-mix(
+    in srgb,
+    var(--space-theme-paper) 78%,
+    var(--space-theme-ink)
+  );
+  --neutral-11: color-mix(
+    in srgb,
+    var(--space-theme-paper) 88%,
+    var(--space-theme-ink)
+  );
+  --neutral-12: var(--space-theme-paper);
+  --color-neutral-1: var(--neutral-1);
+  --color-neutral-2: var(--neutral-2);
+  --color-neutral-3: var(--neutral-3);
+  --color-neutral-4: var(--neutral-4);
+  --color-neutral-5: var(--neutral-5);
+  --color-neutral-6: var(--neutral-6);
+  --color-neutral-7: var(--neutral-7);
+  --color-neutral-8: var(--neutral-8);
+  --color-neutral-9: var(--neutral-9);
+  --color-neutral-10: var(--neutral-10);
+  --color-neutral-11: var(--neutral-11);
+  --color-neutral-12: var(--neutral-12);
+  --background-3: var(--neutral-3);
+  --background-4: var(--neutral-4);
+  --color-background-3: var(--neutral-3);
+  --color-background-4: var(--neutral-4);
+  --muted: var(--neutral-3);
+  --color-muted: var(--neutral-3);
+  --muted-foreground: var(--neutral-9);
+  --color-muted-foreground: var(--neutral-9);
+  --popover: var(--background);
+  --color-popover: var(--background);
+  --popover-foreground: var(--space-theme-paper);
+  --color-popover-foreground: var(--space-theme-paper);
+  --secondary: var(--neutral-3);
+  --color-secondary: var(--neutral-3);
+  --secondary-foreground: var(--space-theme-paper);
+  --color-secondary-foreground: var(--space-theme-paper);
+}
+
+.dark [data-space-theme='fixed'],
+.dark-theme [data-space-theme='fixed'],
+[data-theme='dark'] [data-space-theme='fixed'] {
+  background-color: var(--space-theme-ink);
+  color: var(--space-theme-paper);
+}
+
+.dark [data-space-theme='fixed'] .hypha-wave,
+.dark-theme [data-space-theme='fixed'] .hypha-wave,
+[data-theme='dark'] [data-space-theme='fixed'] .hypha-wave,
+html.dark:has([data-space-theme='fixed']) .hypha-wave,
+html.dark-theme:has([data-space-theme='fixed']) .hypha-wave,
+html[data-theme='dark']:has([data-space-theme='fixed']) .hypha-wave {
+  background-color: color-mix(
+    in srgb,
+    var(--space-theme-paper) 10%,
+    var(--space-theme-ink)
+  );
+}
+
+.dark [data-space-theme='fixed'] .hypha-wave::after,
+.dark-theme [data-space-theme='fixed'] .hypha-wave::after,
+[data-theme='dark'] [data-space-theme='fixed'] .hypha-wave::after,
+html.dark:has([data-space-theme='fixed']) .hypha-wave::after,
+html.dark-theme:has([data-space-theme='fixed']) .hypha-wave::after,
+html[data-theme='dark']:has([data-space-theme='fixed']) .hypha-wave::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--space-theme-paper) 18%, transparent),
+    transparent
+  );
+}
+
+/* Solid fills stay the bright accent, including buttons in the space menu. */
+html:has([data-space-theme='fixed']) .bg-accent-9 {
+  background-color: var(
+    --space-accent-solid,
+    var(--space-theme-accent)
+  ) !important;
+  background-image: none !important;
+}
+
+html:has([data-space-theme='fixed']) .hover\:bg-accent-10:hover {
+  background-color: var(
+    --space-accent-solid-hover,
+    var(--space-theme-accent)
+  ) !important;
+  background-image: none !important;
+}
+
+html:has([data-space-theme='fixed']) .text-accent-contrast {
+  color: var(--space-accent-contrast, var(--space-theme-ink)) !important;
+}
+
+[data-space-button='soft'] :is(button, a.inline-flex):not(.rounded-full),
+html:has([data-space-button='soft'])
+  :is(button, a.inline-flex):not(.rounded-full),
+[data-space-button='soft'] div.border:not(.rounded-full):not(:has(div)),
+html:has([data-space-button='soft'])
+  div.border:not(.rounded-full):not(:has(div)) {
+  border-radius: 8px;
+}
+
+[data-space-theme='fixed'] :is(a, button)[aria-current='page'],
+html:has([data-space-theme='fixed']) :is(a, button)[aria-current='page'] {
+  background-color: color-mix(
+    in srgb,
+    var(--space-theme-accent) 18%,
+    transparent
+  );
+  color: var(--space-theme-ink);
+}
+
+.dark [data-space-theme='fixed'] :is(a, button)[aria-current='page'],
+.dark-theme [data-space-theme='fixed'] :is(a, button)[aria-current='page'],
+[data-theme='dark']
+  [data-space-theme='fixed']
+  :is(a, button)[aria-current='page'],
+html.dark:has([data-space-theme='fixed']) :is(a, button)[aria-current='page'],
+html.dark-theme:has([data-space-theme='fixed'])
+  :is(a, button)[aria-current='page'],
+html[data-theme='dark']:has([data-space-theme='fixed'])
+  :is(a, button)[aria-current='page'] {
+  color: var(--space-theme-paper);
+}
+
+/*
+ * Energy type, from the Energy Hub. Text and titles are Hanken Grotesk.
+ * The small uppercase labels are Space Mono. Hypha and brand stay as they are.
+ * The families are restated here because the root tokens are already computed.
+ */
+[data-space-font='energy'],
+html:has([data-space-font='energy']) {
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-family-text: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-family-heading: var(--font-hanken), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-family-emphasis: var(--font-hanken), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-family-quote: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+  --font-family-code: var(--font-space-mono), ui-monospace, monospace;
+}
+
+[data-space-font='energy'] {
+  font-family: var(--font-family-text);
+}
+
+[data-space-font='energy'] .uppercase,
+html:has([data-space-font='energy']) .uppercase {
+  font-family: var(--font-space-mono), ui-monospace, monospace;
+}
+
+/*
+ * Energy Hub cards, panels, and buttons are square. A resting outline is the
+ * ink line (forest at 15%). A hovered outline uses the bright accent.
+ * Saved Energy themes may still say soft; the hub shape wins.
+ */
+[data-space-font='energy'] :is(button, a.inline-flex):not(.rounded-full),
+html:has([data-space-font='energy'])
+  :is(button, a.inline-flex):not(.rounded-full),
+[data-space-font='energy'] div.border:not(.rounded-full),
+html:has([data-space-font='energy']) div.border:not(.rounded-full),
+[data-space-font='energy'] .group\/upvote,
+html:has([data-space-font='energy']) .group\/upvote {
+  border-radius: 0;
+}
+
+[data-space-font='energy'],
+html:has([data-space-font='energy']) {
+  --border: color-mix(in srgb, var(--space-theme-ink) 15%, transparent);
+  --color-border: color-mix(in srgb, var(--space-theme-ink) 15%, transparent);
+}
+
+.dark [data-space-font='energy'],
+.dark-theme [data-space-font='energy'],
+[data-theme='dark'] [data-space-font='energy'],
+html.dark:has([data-space-font='energy']),
+html.dark-theme:has([data-space-font='energy']),
+html[data-theme='dark']:has([data-space-font='energy']) {
+  --border: color-mix(in srgb, var(--space-theme-paper) 15%, transparent);
+  --color-border: color-mix(in srgb, var(--space-theme-paper) 15%, transparent);
+}
+
+[data-space-font='energy']
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ),
+html:has([data-space-font='energy'])
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ) {
+  border-color: color-mix(
+    in srgb,
+    var(--space-theme-ink) 15%,
+    transparent
+  ) !important;
+}
+
+[data-space-font='energy']
+  :is(
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-success-8\/70,
+    .border-warning-8\/70
+  ),
+html:has([data-space-font='energy'])
+  :is(
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-success-8\/70,
+    .border-warning-8\/70
+  ) {
+  color: var(--foreground);
+}
+
+.dark
+  [data-space-font='energy']
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ),
+.dark-theme
+  [data-space-font='energy']
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ),
+[data-theme='dark']
+  [data-space-font='energy']
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ),
+html.dark:has([data-space-font='energy'])
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ),
+html.dark-theme:has([data-space-font='energy'])
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ),
+html[data-theme='dark']:has([data-space-font='energy'])
+  :is(
+    .border-border,
+    .border-border\/70,
+    .border-border\/75,
+    .border-border\/60,
+    .border-border\/50,
+    .border-border\/80,
+    .hypha-control-outline,
+    .border-accent-8\/70,
+    .border-accent-8\/80,
+    .border-success-8\/70,
+    .border-warning-8\/70,
+    .border-warning-7
+  ) {
+  border-color: color-mix(
+    in srgb,
+    var(--space-theme-paper) 15%,
+    transparent
+  ) !important;
+}
+
+[data-space-font='energy'] .hypha-control-outline:hover,
+[data-space-font='energy'] .hypha-control-outline[data-state='open'],
+html:has([data-space-font='energy']) .hypha-control-outline:hover,
+html:has([data-space-font='energy']) .hypha-control-outline[data-state='open'] {
+  border-color: var(--space-theme-accent) !important;
+}
+
+/*
+ * Switches. Off is the ink at 70%. On is the accent. The knob is the paper.
+ * Keep an ink outline so the checked track stays distinct from the page
+ * (Energy accent on paper is below WCAG 1.4.11 without a boundary).
+ */
+[data-space-theme='fixed'] [role='switch'],
+html:has([data-space-theme='fixed']) [role='switch'] {
+  border-width: 1px;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--space-theme-ink) 45%, transparent);
+  background-color: color-mix(in srgb, var(--space-theme-ink) 70%, transparent);
+  box-shadow: none;
+}
+
+[data-space-theme='fixed'] [role='switch'][data-state='checked'],
+html:has([data-space-theme='fixed']) [role='switch'][data-state='checked'] {
+  border-color: var(--space-theme-deep);
+  background-color: var(--space-theme-accent);
+}
+
+[data-space-theme='fixed'] [role='switch'] > span,
+html:has([data-space-theme='fixed']) [role='switch'] > span {
+  background-color: var(--space-theme-paper);
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--space-theme-ink) 35%, transparent);
+}
+
+.dark [data-space-theme='fixed'] [role='switch']:not([data-state='checked']),
+.dark-theme
+  [data-space-theme='fixed']
+  [role='switch']:not([data-state='checked']),
+[data-theme='dark']
+  [data-space-theme='fixed']
+  [role='switch']:not([data-state='checked']),
+html.dark:has([data-space-theme='fixed'])
+  [role='switch']:not([data-state='checked']),
+html.dark-theme:has([data-space-theme='fixed'])
+  [role='switch']:not([data-state='checked']),
+html[data-theme='dark']:has([data-space-theme='fixed'])
+  [role='switch']:not([data-state='checked']) {
+  background-color: color-mix(
+    in srgb,
+    var(--space-theme-paper) 70%,
+    transparent
+  );
+}
