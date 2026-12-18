@@ -10,6 +10,7 @@ import {
   useCallRecordingEnabled,
   useMemberCallsEnabled,
   useQuestEditEnabled,
+  useWalletTransfersEnabled,
   type ActionCapabilitiesValue,
   type ActionKind,
 } from '../action-capabilities';
@@ -309,5 +310,57 @@ describe('recording in calls', () => {
     ]) {
       expect(recording(off)).toContain('recording:false');
     }
+  });
+});
+
+describe('wallet transfers', () => {
+  const transfers = (provider?: ActionCapabilitiesValue) => {
+    function Probe() {
+      return <p>transfers:{String(useWalletTransfersEnabled())}</p>;
+    }
+    return renderToStaticMarkup(
+      provider ? (
+        <ActionCapabilitiesProvider value={provider}>
+          <Probe />
+        </ActionCapabilitiesProvider>
+      ) : (
+        <Probe />
+      ),
+    ).replace(/<!-- -->/g, '');
+  };
+
+  it('main app (no provider): not a capability (the wallet is not read-only there)', () => {
+    expect(transfers()).toContain('transfers:false');
+  });
+
+  it('follows the `wallet` create action only', () => {
+    expect(transfers(value({ createActions: ['wallet'] }))).toContain(
+      'transfers:true',
+    );
+    for (const createActions of [
+      undefined,
+      [],
+      ['signal', 'agreement', 'contribution', 'quest', 'compass'],
+    ]) {
+      expect(
+        transfers(value({ createActions, unsupportedActions: 'full-app' })),
+        String(createActions),
+      ).toContain('transfers:false');
+    }
+  });
+
+  it('`wallet` does not make the Treasury deposit action live', () => {
+    expect(
+      resolveActionStatus(
+        value({ createActions: ['wallet'] }),
+        'wallet-action',
+      ),
+    ).toBe('hidden');
+    expect(
+      resolveActionStatus(
+        value({ createActions: ['wallet'] }),
+        'wallet-transfer',
+      ),
+    ).toBe('live');
   });
 });

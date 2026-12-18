@@ -2,7 +2,10 @@
 
 import { SpaceMemberWallet } from '@hypha-platform/epics';
 
-/** Client side of the Wallet page: the shared wallet without its actions. */
+/**
+ * Client side of the Wallet page: the shared wallet, read-only. Its on-chain
+ * transfers come back where the host's capabilities list `wallet`.
+ */
 export function WhiteLabelWalletSection({
   lang,
   spaceSlug,
