@@ -85,12 +85,24 @@ async function shellProps(mode: 'host' | 'embed', auth?: string) {
     children: null,
     params: Promise.resolve({ id: 's', lang: 'en' }),
   })) as Element;
-  let shell = tree;
-  while (shell.type !== WhiteLabelShell && shell.props?.children) {
-    shell = shell.props.children as Element;
+  const shell = findShell(tree);
+  expect(shell?.type).toBe(WhiteLabelShell);
+  return shell?.props ?? {};
+}
+
+/** The theme style sits beside the frame, so the shell is not the only child. */
+function findShell(node: React.ReactNode): Element | undefined {
+  if (!node || typeof node !== 'object') return undefined;
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findShell(child);
+      if (found) return found;
+    }
+    return undefined;
   }
-  expect(shell.type).toBe(WhiteLabelShell);
-  return shell.props;
+  const element = node as Element;
+  if (element.type === WhiteLabelShell) return element;
+  return findShell(element.props?.children as React.ReactNode);
 }
 
 describe('white-label Space layout', () => {
