@@ -301,9 +301,14 @@ export const NO_CALL_TILE_CHROME_OFFSETS: CallTileChromeOffsets = {
 
 /** Room the label chip and the badge row take inside a tile (px from the tile edge). */
 const LABEL_BAND = { width: 220, height: 36 };
-const BADGE_BAND_HEIGHT = 36;
+/**
+ * Space a tile's badge stack keeps from the tile's top and end edge, on top of the chips' edge, so
+ * it stands well inside the tile, clear of the ring and the corner.
+ */
+export const CALL_TILE_BADGE_EXTRA_INSET_PX = 10;
+const BADGE_BAND_HEIGHT = 36 + CALL_TILE_BADGE_EXTRA_INSET_PX;
 /** Width of the person's badge column at the end edge: Attention with a two-digit place. */
-const BADGE_COLUMN_WIDTH = 56;
+const BADGE_COLUMN_WIDTH = 56 + CALL_TILE_BADGE_EXTRA_INSET_PX;
 
 function overlaps(a: CallRect, b: CallRect): boolean {
   return (

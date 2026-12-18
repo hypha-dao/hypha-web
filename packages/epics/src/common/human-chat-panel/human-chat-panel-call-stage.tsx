@@ -53,6 +53,7 @@ import {
   resolveCallPagerTop,
   resolveCallTileChromeOffsets,
   type CallRect,
+  CALL_TILE_BADGE_EXTRA_INSET_PX,
 } from './call-surface-chrome';
 import {
   CallTileSpeakerThread,
@@ -102,7 +103,6 @@ import {
   CallTileStateBadges,
   CallTileStateRing,
   callTileBadgeColumnHeight,
-  CALL_TILE_BADGE_EXTRA_INSET_PX,
   CallTileStateStyles,
   resolveCallTileStateKind,
   type CallTileEdgeKind,

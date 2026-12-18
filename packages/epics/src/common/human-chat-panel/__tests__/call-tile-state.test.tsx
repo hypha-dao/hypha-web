@@ -161,13 +161,13 @@ describe('the badge stack', () => {
 describe('how far down the badges reach', () => {
   it('is nothing without badges, and counts every badge', () => {
     expect(callTileBadgeColumnHeight(NO_CALL_TILE_REACTIONS, false)).toBe(0);
-    expect(callTileBadgeColumnHeight(NO_CALL_TILE_REACTIONS, true)).toBe(40);
+    expect(callTileBadgeColumnHeight(NO_CALL_TILE_REACTIONS, true)).toBe(46);
     expect(
       callTileBadgeColumnHeight(
         { ...afterEmoji, mood: withMood('tension').mood },
         true,
       ),
-    ).toBe(96);
+    ).toBe(102);
   });
 });
 
@@ -202,8 +202,8 @@ describe('badges on a short tile', () => {
   it.each([
     [undefined, ['attention', 'mood', '👍', '👏', '🎉']],
     [200, ['attention', 'mood', '👍', '👏', '🎉']],
-    [115, ['attention', 'mood', '👏', '🎉']],
-    [90, ['attention', 'mood', '🎉']],
+    [120, ['attention', 'mood', '👏', '🎉']],
+    [96, ['attention', 'mood', '🎉']],
     [70, ['attention', '🎉']],
     [40, ['🎉']],
   ])('at %s px shows %j', (room, expected) => {
@@ -263,14 +263,7 @@ describe('sepia', () => {
     ['tension', false],
   ] as const)('%s: on = %s', (kind, on) => {
     const { container } = render(<CallTileSepia reactions={withMood(kind)} />);
-    const layers = [...container.children];
-    expect(layers.map((layer) => layer.className)).toEqual([
-      'hypha-call-state-sepia',
-      'hypha-call-state-sepia-lift',
-    ]);
-    for (const layer of layers) {
-      expect(layer.hasAttribute('data-on')).toBe(on);
-    }
+    expect(container.firstElementChild!.hasAttribute('data-on')).toBe(on);
   });
 });
 

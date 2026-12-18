@@ -13,6 +13,7 @@ import {
 } from '@hypha-platform/core/client';
 import { cn } from '@hypha-platform/ui-utils';
 import { CallStateIcon } from './call-state-icons';
+import { CALL_TILE_BADGE_EXTRA_INSET_PX } from './call-surface-chrome';
 import type { CallTileReactions } from './use-call-reactions';
 
 /**
@@ -123,16 +124,12 @@ const CSS = `
 
 .hypha-call-state-sepia { position:absolute; inset:0; pointer-events:none; z-index:3; border-radius:inherit;
   background:#8a5a2b; mix-blend-mode:color; opacity:0; transition:opacity 700ms ease; }
-.hypha-call-state-sepia[data-on] { opacity:.6; }
-/* A light warm wash over the sepia: a faded photo, lighter rather than darker (Away goes darker). */
-.hypha-call-state-sepia-lift { position:absolute; inset:0; pointer-events:none; z-index:3; border-radius:inherit;
-  background:#fff1dc; mix-blend-mode:screen; opacity:0; transition:opacity 700ms ease; }
-.hypha-call-state-sepia-lift[data-on] { opacity:.16; }
+.hypha-call-state-sepia[data-on] { opacity:.65; }
 
 @media (prefers-reduced-motion: reduce) {
   .hypha-call-state-badge[data-badge], .hypha-call-state-ring[data-kind],
   .hypha-call-state-ring[data-kind]::before, .hypha-call-state-ring[data-kind]::after { animation:none; }
-  .hypha-call-state-sepia, .hypha-call-state-sepia-lift { transition:none; }
+  .hypha-call-state-sepia { transition:none; }
 }
 `;
 
@@ -181,11 +178,7 @@ function TimedBadge({
 const BADGE_GAP_PX = 4;
 const BADGE_PX = 24;
 const COMPACT_BADGE_PX = 20;
-/**
- * Space the badge stack keeps from the tile's top and end edge, on top of the chips' edge, so it
- * stands clear of the ring and the corner.
- */
-export const CALL_TILE_BADGE_EXTRA_INSET_PX = 4;
+
 /** The stack's inset from the top of the tile (the largest chip edge plus the extra). */
 const BADGE_STACK_TOP_INSET_PX = 8 + CALL_TILE_BADGE_EXTRA_INSET_PX;
 /** The stack's own inset in the tile, top and bottom together. */
@@ -349,11 +342,11 @@ export function CallTileStateRing({
 
 /** Discouraged: over the picture or the camera-off scrim. Always mounted, so it can fade. */
 export function CallTileSepia({ reactions }: { reactions: CallTileReactions }) {
-  const on = reactions.mood?.kind === 'discouraged' ? '' : undefined;
   return (
-    <>
-      <div aria-hidden className="hypha-call-state-sepia" data-on={on} />
-      <div aria-hidden className="hypha-call-state-sepia-lift" data-on={on} />
-    </>
+    <div
+      aria-hidden
+      className="hypha-call-state-sepia"
+      data-on={reactions.mood?.kind === 'discouraged' ? '' : undefined}
+    />
   );
 }
