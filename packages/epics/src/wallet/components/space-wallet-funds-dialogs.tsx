@@ -754,7 +754,15 @@ function WithdrawToAddress({
           id="withdraw-amount"
           inputMode="decimal"
           value={amount}
-          onChange={(event) => setAmount(event.target.value.replace(',', '.'))}
+          onChange={(event) => {
+            // Typing an amount pins the token shown, so a holdings refresh
+            // cannot move the amount to another token.
+            if (!tokenChosen && tokenAddress) {
+              setToken(tokenAddress);
+              setTokenChosen(true);
+            }
+            setAmount(event.target.value.replace(',', '.'));
+          }}
         />
         {chosenMissing ? null : tooMuch ? (
           <p className="text-1 text-error-11">{t('withdrawTooMuch')}</p>

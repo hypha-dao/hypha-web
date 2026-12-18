@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   transferOptions: [] as unknown[],
   transferTokens: vi.fn(),
   transferError: null as unknown,
+  stablecoins: [] as { address: string; symbol: string; value: number }[],
   isTransferring: false,
   useFundWallet: vi.fn(),
   banking: vi.fn(),
@@ -71,6 +72,12 @@ vi.mock('../../../treasury/hooks/use-user-assets', () => ({
         value: 10,
         usdEqual: 10,
       },
+      ...h.stablecoins.map((coin) => ({
+        ...coin,
+        name: coin.symbol,
+        type: 'utility',
+        usdEqual: coin.value,
+      })),
     ],
     isLoading: false,
     error: null,
@@ -131,6 +138,7 @@ beforeEach(() => {
   h.transferOptions = [];
   h.transferError = null;
   h.isTransferring = false;
+  h.stablecoins = [];
   h.fetched = [];
   h.transferTokens.mockReset();
   h.transferTokens.mockResolvedValue([{ token: HYPHA, txHash: '0xhash' }]);
@@ -337,5 +345,41 @@ describe('a pending transfer keeps the dialog open', () => {
       key: 'Escape',
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('Withdraw: a typed amount stays with its token', () => {
+  const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+  const EURC = '0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42';
+  const ui = () => (
+    <ActionCapabilitiesProvider value={HOST}>
+      <WithdrawFundsDialog
+        open
+        onOpenChange={noop}
+        personSlug="alice"
+        addressOnly
+      />
+    </ActionCapabilitiesProvider>
+  );
+
+  it('a refresh that puts another token first keeps the amount on the token it was typed for', () => {
+    h.stablecoins = [{ address: USDC, symbol: 'USDC', value: 50 }];
+    const view = render(ui());
+    fireEvent.change(screen.getByLabelText('amount'), {
+      target: { value: '7' },
+    });
+
+    h.stablecoins = [
+      { address: EURC, symbol: 'EURC', value: 50 },
+      { address: USDC, symbol: 'USDC', value: 50 },
+    ];
+    view.rerender(ui());
+
+    expect(
+      (document.getElementById('withdraw-token') as HTMLSelectElement).value,
+    ).toBe(USDC);
+    expect(
+      (document.getElementById('withdraw-amount') as HTMLInputElement).value,
+    ).toBe('7');
   });
 });
