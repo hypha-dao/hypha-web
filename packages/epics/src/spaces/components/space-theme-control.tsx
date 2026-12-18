@@ -74,65 +74,72 @@ function canvasJpeg(
 }
 
 /** One still from a video, so it can sit with the screenshots. */
-function frameFromVideo(file: File): Promise<File> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const video = document.createElement('video');
-    let settled = false;
-    video.muted = true;
-    video.playsInline = true;
-    video.preload = 'auto';
-    const fail = () => {
-      if (settled) return;
-      settled = true;
-      URL.revokeObjectURL(url);
-      reject(new Error('video_unread'));
-    };
-    const paint = () => {
-      if (settled) return;
-      const width = video.videoWidth;
-      const height = video.videoHeight;
-      if (!width || !height) {
-        fail();
-        return;
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const context = canvas.getContext('2d');
-      if (!context) {
-        fail();
-        return;
-      }
-      settled = true;
-      context.drawImage(video, 0, 0);
-      canvas.toBlob(
-        (blob) => {
-          URL.revokeObjectURL(url);
-          if (!blob) {
-            reject(new Error('video_unread'));
-            return;
-          }
-          const name = file.name.replace(/\.[^.]+$/, '') || 'video';
-          resolve(new File([blob], `${name}.jpg`, { type: 'image/jpeg' }));
-        },
-        'image/jpeg',
-        0.85,
-      );
-    };
-    video.onerror = fail;
-    video.onloadeddata = () => {
-      const duration = Number.isFinite(video.duration) ? video.duration : 0;
-      const at = duration > 0.2 ? Math.min(0.5, duration / 2) : 0;
-      if (at === 0) {
-        paint();
-        return;
-      }
-      video.currentTime = at;
-    };
-    video.onseeked = paint;
-    video.src = url;
+async function frameFromVideo(file: File): Promise<File> {
+  // Copy into a fresh blob so the player never takes the file input URL.
+  const bytes = await file.arrayBuffer();
+  const blob = new Blob([bytes], {
+    type: file.type.startsWith('video/') ? file.type : 'video/mp4',
   });
+  const url = URL.createObjectURL(blob);
+  try {
+    return await new Promise<File>((resolve, reject) => {
+      const video = document.createElement('video');
+      let settled = false;
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      const fail = () => {
+        if (settled) return;
+        settled = true;
+        reject(new Error('video_unread'));
+      };
+      const paint = () => {
+        if (settled) return;
+        const width = video.videoWidth;
+        const height = video.videoHeight;
+        if (!width || !height) {
+          fail();
+          return;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        if (!context) {
+          fail();
+          return;
+        }
+        settled = true;
+        context.drawImage(video, 0, 0);
+        canvas.toBlob(
+          (frame) => {
+            if (!frame) {
+              reject(new Error('video_unread'));
+              return;
+            }
+            const name = file.name.replace(/\.[^.]+$/, '') || 'video';
+            resolve(new File([frame], `${name}.jpg`, { type: 'image/jpeg' }));
+          },
+          'image/jpeg',
+          0.85,
+        );
+      };
+      video.onerror = fail;
+      video.onloadeddata = () => {
+        const duration = Number.isFinite(video.duration) ? video.duration : 0;
+        const at = duration > 0.2 ? Math.min(0.5, duration / 2) : 0;
+        if (at === 0) {
+          paint();
+          return;
+        }
+        video.currentTime = at;
+      };
+      video.onseeked = paint;
+      video.src = url;
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 /** A screenshot is shrunk so the proposal can carry it. */
