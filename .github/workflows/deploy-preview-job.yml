@@ -1,0 +1,250 @@
+# The preview deploy job, called by deploy-preview.yml once on Blacksmith and, if that runner
+# never starts, once more on a GitHub-hosted runner (#3068).
+name: Preview deploy (job)
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+      has_migrations:
+        required: true
+        type: boolean
+      pr_number:
+        description: 'From workflow_dispatch; used for the preview alias'
+        required: false
+        type: string
+        default: ''
+    outputs:
+      started:
+        description: "'true' once a runner picked the job up"
+        value: ${{ jobs.deploy.outputs.started }}
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  deploy:
+    runs-on: ${{ inputs.runner }}
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    env:
+      NEON_DATABASE_USERNAME: ${{ secrets.DB_USER_NAME }}
+      NEON_DATABASE_NAME: ${{ secrets.DB_NAME }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      DEFAULT_DB_URL: ${{ secrets.POSTGRES_URL }}
+      PRIVATE_KEY: ${{ secrets.EVM_SC_OWNER_PRIVATE_KEY }}
+      DEFAULT_DB_AUTHENTICATED_URL: ${{ secrets.POSTGRES_AUTHENTICATED_URL }}
+      DEFAULT_DB_ANONYMOUS_URL: ${{ secrets.POSTGRES_ANONYMOUS_URL }}
+      PR_OR_QUEUE_HEAD: ${{ github.event.pull_request.number || github.event.merge_group.head_sha || inputs.pr_number || github.run_id }}
+      PREVIEW_ALIAS_SUFFIX: ${{ github.event.pull_request.number || inputs.pr_number || github.run_id }}
+
+    steps:
+      # Read by deploy-preview.yml: a job that failed before this step never got a runner.
+      - name: Record that the runner started
+        id: started
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Get branch name
+        if: inputs.has_migrations
+        id: branch-name
+        uses: tj-actions/branch-names@v8
+
+      - name: Create Neon Branch
+        if: inputs.has_migrations
+        id: create-branch
+        uses: neondatabase/create-branch-action@v5
+        with:
+          project_id: ${{ env.NEON_PROJECT_ID }}
+          parent: main
+          branch_name: preview/pr-${{ env.PR_OR_QUEUE_HEAD }}-${{ steps.branch-name.outputs.current_branch }}
+          username: ${{ env.NEON_DATABASE_USERNAME }}
+          database: ${{ env.NEON_DATABASE_NAME }}
+          api_key: ${{ env.NEON_API_KEY }}
+
+      - name: Update branch variables
+        if: inputs.has_migrations
+        run: |
+          echo "BRANCH_DB_URL=${{ steps.create-branch.outputs.db_url_with_pooler }}" >> $GITHUB_ENV
+
+      # Same exact version in both deploy workflows: the CLI decides how pages are grouped into
+      # functions. Bump both together (#2937).
+      - name: Install Vercel CLI
+        run: npm install --global vercel@68.9.0
+
+      - name: Pull Vercel Environment Information
+        run: vercel pull --yes --environment=preview --token=${{ env.VERCEL_TOKEN }}
+
+      - name: Run Migrations
+        if: inputs.has_migrations
+        env:
+          BRANCH_DB_URL: ${{ steps.create-branch.outputs.db_url_with_pooler }}
+        run: |
+          vercel env pull --environment=preview --token=${{ env.VERCEL_TOKEN }}
+          pnpm run migrate
+
+      - name: Build Project Artifacts
+        env:
+          BRANCH_DB_URL: ${{ steps.create-branch.outputs.db_url_with_pooler }}
+          # Group pages into functions up to 230 MiB instead of 250, to keep margin under
+          # Vercel's 250 MB function limit (#2937). Same value in both deploy workflows.
+          MAX_UNCOMPRESSED_LAMBDA_SIZE: '241172480'
+        run: |
+          # Next.js loads env from apps/web — root .env.local is not picked up by the web build.
+          vercel env pull apps/web/.env.local --environment=preview --token=${{ env.VERCEL_TOKEN }}
+          # Build-time feature flags; enable on preview deploys for PR testing.
+          echo "NEXT_PUBLIC_ENABLE_NETWORK_MAP=true" >> apps/web/.env.local
+          echo "NEXT_PUBLIC_ENABLE_ONBOARDING_VOICE_REALTIME=true" >> apps/web/.env.local
+          # App origin for links built server-side (notification push/email links, KYC return URL).
+          # Must match the alias created in the "Alias" step below (pr-<suffix>.preview-app.hypha.earth),
+          # otherwise those links fall back to the per-deployment *.vercel.app host (no session there).
+          echo "NEXT_PUBLIC_APP_URL=https://pr-${PREVIEW_ALIAS_SUFFIX}.preview-app.hypha.earth" >> apps/web/.env.local
+          vercel build --token=${{ env.VERCEL_TOKEN }}
+
+      # Previews fail above 245 MiB so that growth is caught before production (#2937).
+      - name: Check function sizes
+        env:
+          FAIL_ABOVE_MIB: '245'
+        run: node .github/scripts/function-sizes.mjs
+
+      # Run after `vercel build`: Neon’s schema-diff API often returns HTTP 408 when
+      # called seconds after migrations; the build buys ~minutes for the branch to settle.
+      - name: Post Schema Diff Comment to PR
+        id: schema_diff
+        if: inputs.has_migrations
+        continue-on-error: true
+        uses: neondatabase/schema-diff-action@v1
+        with:
+          project_id: ${{ secrets.NEON_PROJECT_ID }}
+          compare_branch: preview/pr-${{ env.PR_OR_QUEUE_HEAD }}-${{ steps.branch-name.outputs.current_branch }}
+          base_branch: main
+          database: ${{ env.NEON_DATABASE_NAME }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          github-token: ${{ github.token }}
+
+      - name: Log Neon schema diff failure
+        if: always() && steps.schema_diff.outcome == 'failure'
+        run: |
+          echo "::warning::Neon schema-diff step failed (often HTTP 408). Preview deploy continues; re-run the workflow or check Neon status if you need the PR comment."
+
+      - name: Deploy Preview to Vercel
+        id: deploy
+        env:
+          BRANCH_DB_URL: ${{ steps.create-branch.outputs.db_url_with_pooler }}
+          VERCEL_TOKEN: ${{ env.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          # `vercel deploy` prints progress to stdout; a single-line `echo key=$(...)` into
+          # GITHUB_OUTPUT breaks when the capture is multiline, leaving preview_url empty and
+          # breaking `vercel alias`. Parse the deployment URL explicitly.
+          export CI=1 FORCE_COLOR=0 NO_COLOR=1
+          deploy_output=""
+          for attempt in 1 2 3; do
+            if deploy_output="$(
+              # --archive=tgz uploads one tarball so we stay under Vercel file
+              # upload limits (api-upload-paid / "Too many requests").
+              vercel deploy --prebuilt --archive=tgz --yes \
+                --token="${VERCEL_TOKEN}" \
+                --env "BRANCH_DB_URL=${BRANCH_DB_URL:-}" \
+                2>&1
+            )"; then
+              break
+            fi
+            if printf '%s\n' "${deploy_output}" | grep -Eq 'Too many requests|api-upload-paid'; then
+              printf '%s\n' "${deploy_output}"
+              echo '::error::Vercel upload limit hit (api-upload-paid). The PR code is not at fault; re-running will probably fail until the limit window clears.'
+              exit 1
+            fi
+            if [ "${attempt}" -eq 3 ]; then
+              printf '%s\n' "${deploy_output}"
+              exit 1
+            fi
+            echo "vercel deploy failed (attempt ${attempt}/3), retrying in 30s..."
+            sleep 30
+          done
+          preview_url="$(
+            set +o pipefail
+            printf '%s\n' "${deploy_output}" \
+              | grep -Eo 'https://[a-zA-Z0-9][a-zA-Z0-9.-]*\.vercel\.app' \
+              | tail -n 1
+          )"
+          if [ -z "${preview_url}" ]; then
+            echo '::error::Could not parse a *.vercel.app URL from vercel deploy output.'
+            printf '%s\n' "${deploy_output}"
+            exit 1
+          fi
+          echo "preview_url=${preview_url}" >> "${GITHUB_OUTPUT}"
+
+      - name: Alias preview to deterministic PR domain
+        id: alias
+        env:
+          VERCEL_TOKEN: ${{ env.VERCEL_TOKEN }}
+          PREVIEW_ALIAS_SUFFIX: ${{ env.PREVIEW_ALIAS_SUFFIX }}
+          PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}
+        run: |
+          set -euo pipefail
+          PREVIEW_ALIAS_DOMAIN="pr-${PREVIEW_ALIAS_SUFFIX}.preview-app.hypha.earth"
+          vercel alias set "${PREVIEW_URL}" "${PREVIEW_ALIAS_DOMAIN}" --token="${VERCEL_TOKEN}"
+          echo "preview_custom_url=https://${PREVIEW_ALIAS_DOMAIN}" >> "$GITHUB_OUTPUT"
+
+      - name: Comment custom preview URL on PR
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/github-script@v7
+        env:
+          PREVIEW_CUSTOM_URL: ${{ steps.alias.outputs.preview_custom_url }}
+        with:
+          retries: 3
+          retry-exempt-status-codes: 400,401,403,404,422
+          script: |
+            const marker = '<!-- custom-preview-domain -->';
+            const body = `${marker}
+            🔗 Custom preview URL: ${process.env.PREVIEW_CUSTOM_URL}`;
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+
+            const existing = comments.find(
+              (comment) =>
+                comment.user?.type === 'Bot' &&
+                comment.body?.includes(marker),
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
