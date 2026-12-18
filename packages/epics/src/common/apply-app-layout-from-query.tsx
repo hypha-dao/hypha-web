@@ -67,7 +67,10 @@ export function ApplyAppLayoutFromQuery() {
       return;
     }
     const href = qs ? `${pathname}?${qs}` : pathname;
-    window.history.replaceState(window.history.state, '', href);
+    // Null, not `history.state`. Next 16 marks that state with `__NA` and its
+    // patched replaceState then skips updating `useSearchParams`. Passing null
+    // lets Next copy its own markers and sync the query without a navigation.
+    window.history.replaceState(null, '', href);
   }, [pathname, router, searchParams, setTheme]);
 
   return null;

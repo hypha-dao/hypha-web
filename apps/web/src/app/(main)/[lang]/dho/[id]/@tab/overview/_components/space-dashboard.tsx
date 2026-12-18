@@ -735,7 +735,10 @@ export function SpaceDashboard({
     [coherences],
   );
   const stripSignals = useMemo(() => {
-    const source = catalogLoading ? signalPage ?? [] : coherences ?? [];
+    // A failed catalog leaves `coherences` undefined. Keep the page that
+    // already painted. An empty array is a successful catalog and wins.
+    const catalogReady = !catalogLoading && coherences != null;
+    const source = catalogReady ? coherences : signalPage ?? [];
     return source.filter((signal) => !signal.archived);
   }, [catalogLoading, coherences, signalPage]);
 

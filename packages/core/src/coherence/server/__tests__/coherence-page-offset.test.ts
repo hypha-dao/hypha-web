@@ -14,5 +14,7 @@ describe('coherencePageOffset', () => {
   it('does not turn an overflowed offset into the first page', () => {
     expect(coherencePageOffset(Number.POSITIVE_INFINITY)).toBe('overflow');
     expect(coherencePageOffset((1e308 - 1) * 100)).toBe('overflow');
+    expect(coherencePageOffset(1e20)).toBe('overflow');
+    expect(coherencePageOffset(Number.MAX_SAFE_INTEGER + 1)).toBe('overflow');
   });
 });

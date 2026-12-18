@@ -188,12 +188,19 @@ function coherenceListWhere({
   );
 }
 
-/** A non-finite offset is not the first page. Callers return no rows. */
+/**
+ * A non-finite offset, or one past the integers JavaScript can pass to
+ * Postgres, is not the first page. Callers return no rows. A value such as
+ * `1e20` is finite but `pg` sends it as scientific notation, which a bigint
+ * offset rejects.
+ */
 export function coherencePageOffset(
   offset: number | undefined,
 ): number | 'overflow' {
   if (offset == null) return 0;
-  if (!Number.isFinite(offset)) return 'overflow';
+  if (!Number.isFinite(offset) || offset > Number.MAX_SAFE_INTEGER) {
+    return 'overflow';
+  }
   return offset > 0 ? Math.floor(offset) : 0;
 }
 
