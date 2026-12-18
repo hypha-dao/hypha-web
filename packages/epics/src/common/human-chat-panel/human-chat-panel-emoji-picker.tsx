@@ -12,8 +12,8 @@ import {
 import { cn } from '@hypha-platform/ui-utils';
 
 import { MobileBottomMenu } from '../mobile-bottom-menu';
-import { HumanChatPanelEmojiMartSurface } from './human-chat-panel-emoji-mart-surface';
-import { HumanChatPanelGifBrowser } from './human-chat-panel-gif-browser';
+import { requestAttachChatGif } from './chat-gif-attach';
+import { HumanChatPanelEmojiGifPanel } from './human-chat-panel-emoji-gif-panel';
 import { touchComposerFromViewportFlags } from './touch-composer-flags';
 
 type HumanChatPanelEmojiPickerProps = {
@@ -35,106 +35,11 @@ type HumanChatPanelEmojiPickerProps = {
    */
   modal?: boolean;
   /**
-   * Composer only. When set, the panel has an Emoji | GIF tab and a chosen
-   * GIF is handed back as a file to attach.
+   * When set, a chosen GIF is handed back as a file to attach. Defaults to
+   * attaching through the composer via {@link requestAttachChatGif}.
    */
   onGifFile?: (file: File) => void;
 };
-
-function EmojiGifTabList({
-  panel,
-  onPanelChange,
-  emojiLabel,
-  gifLabel,
-}: {
-  panel: 'emoji' | 'gif';
-  onPanelChange: (panel: 'emoji' | 'gif') => void;
-  emojiLabel: string;
-  gifLabel: string;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label={`${emojiLabel}, ${gifLabel}`}
-      className="flex h-8 shrink-0 items-center gap-0.5 border-t border-border bg-popover px-2"
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={panel === 'emoji'}
-        className={cn(
-          'inline-flex h-8 items-center justify-center rounded-none border-b border-transparent bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground',
-          panel === 'emoji' && 'border-accent-9 text-foreground',
-        )}
-        onClick={() => onPanelChange('emoji')}
-      >
-        {emojiLabel}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={panel === 'gif'}
-        className={cn(
-          'inline-flex h-8 items-center justify-center rounded-none border-b border-transparent bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground',
-          panel === 'gif' && 'border-accent-9 text-foreground',
-        )}
-        onClick={() => onPanelChange('gif')}
-      >
-        {gifLabel}
-      </button>
-    </div>
-  );
-}
-
-function EmojiPickerBody({
-  ariaLabel,
-  panel,
-  gifsEnabled,
-  onGifFile,
-  onEmojiSelect,
-  onClose,
-  fillHeight,
-}: {
-  ariaLabel: string;
-  panel: 'emoji' | 'gif';
-  gifsEnabled: boolean;
-  onGifFile?: (file: File) => void;
-  onEmojiSelect: (native: string) => void;
-  onClose: () => void;
-  /** Stretch to the sheet/popover body instead of a fixed rem height. */
-  fillHeight?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        'flex min-h-0 flex-1 flex-col overflow-hidden',
-        fillHeight && 'h-[min(70dvh,32rem)]',
-      )}
-    >
-      <div className="min-h-0 flex-1 overflow-hidden">
-        {panel === 'gif' && gifsEnabled && onGifFile ? (
-          <HumanChatPanelGifBrowser
-            onGifFile={(file) => {
-              onGifFile(file);
-              onClose();
-            }}
-          />
-        ) : (
-          <HumanChatPanelEmojiMartSurface
-            ariaLabel={ariaLabel}
-            className={
-              gifsEnabled || fillHeight ? 'h-full max-h-full' : undefined
-            }
-            onEmojiSelect={(native) => {
-              onEmojiSelect(native);
-              onClose();
-            }}
-          />
-        )}
-      </div>
-    </div>
-  );
-}
 
 export function HumanChatPanelEmojiPicker({
   children,
@@ -148,12 +53,9 @@ export function HumanChatPanelEmojiPicker({
   modal = true,
   onGifFile,
 }: HumanChatPanelEmojiPickerProps) {
-  const t = useTranslations('HumanChatPanel');
   const tCommon = useTranslations('Common');
   const triggerWrapRef = useRef<HTMLDivElement>(null);
   const [boundary, setBoundary] = useState<Element | null>(null);
-  const [panel, setPanel] = useState<'emoji' | 'gif'>('emoji');
-  const gifsEnabled = typeof onGifFile === 'function';
   const isMobile = useIsMobile();
   const prefersCoarsePointer = usePrefersCoarsePointer();
   /**
@@ -166,9 +68,13 @@ export function HumanChatPanelEmojiPicker({
     touchComposerFromViewportFlags(isMobile, prefersCoarsePointer) ||
     (isMobile ?? false);
 
-  useEffect(() => {
-    if (!open) setPanel('emoji');
-  }, [open]);
+  const handleGifFile = (file: File) => {
+    if (onGifFile) {
+      onGifFile(file);
+      return;
+    }
+    requestAttachChatGif(file);
+  };
 
   useEffect(() => {
     if (!open || useBottomSheet) return;
@@ -194,14 +100,19 @@ export function HumanChatPanelEmojiPicker({
 
   const close = () => onOpenChange(false);
 
-  const tabList = gifsEnabled ? (
-    <EmojiGifTabList
-      panel={panel}
-      onPanelChange={setPanel}
-      emojiLabel={t('emoji')}
-      gifLabel={t('gifTab')}
+  const panel = (
+    <HumanChatPanelEmojiGifPanel
+      ariaLabel={ariaLabel}
+      onEmojiSelect={(native) => {
+        onEmojiSelect(native);
+        close();
+      }}
+      onGifFile={(file) => {
+        handleGifFile(file);
+        close();
+      }}
     />
-  ) : null;
+  );
 
   if (useBottomSheet) {
     return (
@@ -223,16 +134,7 @@ export function HumanChatPanelEmojiPicker({
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
-          <EmojiPickerBody
-            ariaLabel={ariaLabel}
-            panel={panel}
-            gifsEnabled={gifsEnabled}
-            onGifFile={onGifFile}
-            onEmojiSelect={onEmojiSelect}
-            onClose={close}
-            fillHeight
-          />
-          {tabList}
+          {panel}
         </MobileBottomMenu>
       </>
     );
@@ -252,8 +154,7 @@ export function HumanChatPanelEmojiPicker({
         collisionPadding={12}
         collisionBoundary={boundary ?? undefined}
         container={boundary instanceof HTMLElement ? boundary : undefined}
-        data-testid="hypha-emoji-picker-panel"
-        className="pointer-events-auto z-[100] flex max-h-[var(--radix-popover-content-available-height)] w-[min(22rem,var(--radix-popover-content-available-width),calc(100vw-2rem))] max-w-[min(22rem,var(--radix-popover-content-available-width),calc(100vw-2rem))] flex-col overflow-x-hidden overflow-hidden border-border p-0 shadow-lg"
+        className="pointer-events-auto z-[100] w-[min(22rem,var(--radix-popover-content-available-width),calc(100vw-2rem))] max-w-[min(22rem,var(--radix-popover-content-available-width),calc(100vw-2rem))] overflow-x-hidden overflow-hidden border-border p-0 shadow-lg"
         aria-label={ariaLabel}
         onOpenAutoFocus={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => {
@@ -289,15 +190,7 @@ export function HumanChatPanelEmojiPicker({
         }}
         onWheel={(event) => event.stopPropagation()}
       >
-        <EmojiPickerBody
-          ariaLabel={ariaLabel}
-          panel={panel}
-          gifsEnabled={gifsEnabled}
-          onGifFile={onGifFile}
-          onEmojiSelect={onEmojiSelect}
-          onClose={close}
-        />
-        {tabList}
+        {panel}
       </PopoverContent>
     </Popover>
   );

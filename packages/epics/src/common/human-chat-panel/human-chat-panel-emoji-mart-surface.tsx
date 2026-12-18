@@ -57,7 +57,7 @@ export function HumanChatPanelEmojiMartSurface({
          * Cap height to the Radix collision box when nested in a menu/popover
          * so the grid (and any footer tabs below) stay on-screen.
          */
-        'pointer-events-auto touch-manipulation flex h-[min(22.5rem,calc(100dvh-8rem),var(--radix-popover-content-available-height,22.5rem),var(--radix-dropdown-menu-content-available-height,22.5rem),var(--radix-context-menu-content-available-height,22.5rem))] w-full min-w-0 flex-col overflow-hidden [&>div]:h-full [&>div]:w-full [&>div]:min-w-0 [&_em-emoji-picker]:!h-full [&_em-emoji-picker]:!w-full [&_em-emoji-picker]:!max-w-none [&_em-emoji-picker]:!min-w-full',
+        'pointer-events-auto touch-manipulation flex h-full max-h-full w-full min-w-0 flex-col overflow-hidden [&>div]:h-full [&>div]:w-full [&>div]:min-w-0 [&_em-emoji-picker]:!h-full [&_em-emoji-picker]:!w-full [&_em-emoji-picker]:!max-w-none [&_em-emoji-picker]:!min-w-full',
         className,
       )}
       onWheel={(event) => event.stopPropagation()}
