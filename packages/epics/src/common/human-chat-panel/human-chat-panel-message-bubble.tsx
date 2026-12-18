@@ -77,6 +77,7 @@ import {
 import {
   type ChatPanelAttachmentMedia,
   isChatPanelAudioFile,
+  isChatPanelGifImage,
   isChatPanelVideoFile,
 } from './chat-panel-media-types';
 import {
@@ -274,6 +275,7 @@ function TimelineImageSlot({
     media.mxcUrl,
   );
   const frame = timelineImageFrameClass(media.mediaInfo);
+  const skipThumbnail = isChatPanelGifImage(media);
 
   return (
     <div className={cn('relative shrink-0', frame.frame)}>
@@ -310,6 +312,7 @@ function TimelineImageSlot({
                 frame.img,
                 media.spoiler && !spoilerRevealed && 'blur-2xl',
               )}
+              skipThumbnail={skipThumbnail}
             />
           </a>
           {!(media.spoiler && !spoilerRevealed) && <ChatMediaAmbientOverlay />}
@@ -2587,6 +2590,7 @@ export function HumanChatPanelMessageBubble({
                             !spoilerRevealed &&
                             'blur-2xl',
                         )}
+                        skipThumbnail={isChatPanelGifImage(message.media)}
                       />
                     </a>
                     {!(message.media.spoiler && !spoilerRevealed) && (
