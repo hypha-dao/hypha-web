@@ -397,6 +397,26 @@ html:has([data-space-theme='fixed']) {
   color: var(--space-theme-ink);
 }
 
+/* Loading bars read --foreground from the document, so they stay the Hypha gray. */
+[data-space-theme='fixed'] .hypha-wave,
+html:has([data-space-theme='fixed']) .hypha-wave {
+  background-color: color-mix(
+    in srgb,
+    var(--space-theme-ink) 8%,
+    var(--space-theme-paper)
+  );
+}
+
+[data-space-theme='fixed'] .hypha-wave::after,
+html:has([data-space-theme='fixed']) .hypha-wave::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--space-theme-ink) 16%, transparent),
+    transparent
+  );
+}
+
 .dark [data-space-theme='fixed'],
 .dark-theme [data-space-theme='fixed'],
 [data-theme='dark'] [data-space-theme='fixed'],
@@ -550,6 +570,33 @@ html[data-theme='dark']:has([data-space-theme='fixed']) {
 [data-theme='dark'] [data-space-theme='fixed'] {
   background-color: var(--space-theme-ink);
   color: var(--space-theme-paper);
+}
+
+.dark [data-space-theme='fixed'] .hypha-wave,
+.dark-theme [data-space-theme='fixed'] .hypha-wave,
+[data-theme='dark'] [data-space-theme='fixed'] .hypha-wave,
+html.dark:has([data-space-theme='fixed']) .hypha-wave,
+html.dark-theme:has([data-space-theme='fixed']) .hypha-wave,
+html[data-theme='dark']:has([data-space-theme='fixed']) .hypha-wave {
+  background-color: color-mix(
+    in srgb,
+    var(--space-theme-paper) 10%,
+    var(--space-theme-ink)
+  );
+}
+
+.dark [data-space-theme='fixed'] .hypha-wave::after,
+.dark-theme [data-space-theme='fixed'] .hypha-wave::after,
+[data-theme='dark'] [data-space-theme='fixed'] .hypha-wave::after,
+html.dark:has([data-space-theme='fixed']) .hypha-wave::after,
+html.dark-theme:has([data-space-theme='fixed']) .hypha-wave::after,
+html[data-theme='dark']:has([data-space-theme='fixed']) .hypha-wave::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--space-theme-paper) 18%, transparent),
+    transparent
+  );
 }
 
 /* Solid fills stay the bright accent, including buttons in the space menu. */
