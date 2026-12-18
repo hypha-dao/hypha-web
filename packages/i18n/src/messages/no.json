@@ -7057,7 +7057,7 @@
     "saveError": "Temaet kunne ikke lagres.",
     "adjusted": "Justert slik at teksten forblir lesbar.",
     "linkInvalid": "Den lenken er ikke en offentlig nettadresse.",
-    "linkRedirect": "Den lenken videresender. Bruk den endelige offentlige adressen.",
+    "linkRedirect": "Den lenken videresender for mange ganger, eller til en adresse vi ikke kan åpne.",
     "linkUnread": "Den siden kunne ikke leses.",
     "linkTooLarge": "Den siden er for stor til å leses.",
     "videoUnread": "Den videoen kunne ikke leses.",

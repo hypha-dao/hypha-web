@@ -7052,7 +7052,7 @@
     "saveError": "Le thème n'a pas pu être enregistré.",
     "adjusted": "Ajusté pour que le texte reste lisible.",
     "linkInvalid": "Ce lien n'est pas une adresse web publique.",
-    "linkRedirect": "Ce lien redirige. Utilisez l'adresse publique finale.",
+    "linkRedirect": "Ce lien redirige trop de fois, ou vers une adresse que nous ne pouvons pas ouvrir.",
     "linkUnread": "Cette page n'a pas pu être lue.",
     "linkTooLarge": "Cette page est trop grande pour être lue.",
     "videoUnread": "Cette vidéo n’a pas pu être lue.",

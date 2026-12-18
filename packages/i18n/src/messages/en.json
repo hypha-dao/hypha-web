@@ -7074,7 +7074,7 @@
     "saveError": "The theme could not be saved.",
     "adjusted": "Adjusted so text stays readable.",
     "linkInvalid": "That link is not a public web address.",
-    "linkRedirect": "That link redirects. Use the final public address.",
+    "linkRedirect": "That link redirects too many times, or to an address we cannot open.",
     "linkUnread": "That page could not be read.",
     "linkTooLarge": "That page is too large to read.",
     "videoUnread": "That video could not be read.",
