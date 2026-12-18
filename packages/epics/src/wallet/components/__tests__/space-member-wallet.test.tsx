@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   transfer: vi.fn(),
   isTransferring: false,
   dialogs: vi.fn(),
+  personAddress: '0xabc',
+  stablecoins: [] as { address: string; symbol: string; value: number }[],
 }));
 
 vi.mock('next-intl', () => ({
@@ -33,7 +35,7 @@ vi.mock('@hypha-platform/core/client', () => ({
   getEnergyCommunityTokensForSpace: () => [],
   useJwt: () => ({ jwt: 'jwt' }),
   useMe: () => ({
-    person: { slug: 'alice', address: '0xabc' },
+    person: { slug: 'alice', address: h.personAddress },
     isLoading: false,
     meError: null,
     revalidate: vi.fn(),
@@ -109,6 +111,14 @@ vi.mock('../../../treasury/hooks/use-user-assets', () => ({
         space: { slug: 'space-one' },
         supply: { total: 100 },
       },
+      ...h.stablecoins.map((coin) => ({
+        ...coin,
+        name: coin.symbol,
+        type: 'utility',
+        usdEqual: coin.value,
+        space: null,
+        supply: null,
+      })),
     ],
     isLoading: false,
     error: null,
@@ -151,18 +161,21 @@ const hostCapabilities = (
 });
 
 /** The wallet as a white-label host page renders it (`readOnly`). */
+const hostUi = (createActions: string[] | undefined) => (
+  <ActionCapabilitiesProvider value={hostCapabilities(createActions)}>
+    <SpaceMemberWallet readOnly lang="en" spaceSlug="space-one" />
+  </ActionCapabilitiesProvider>
+);
 const renderOnHost = (createActions: string[] | undefined) =>
-  render(
-    <ActionCapabilitiesProvider value={hostCapabilities(createActions)}>
-      <SpaceMemberWallet readOnly lang="en" spaceSlug="space-one" />
-    </ActionCapabilitiesProvider>,
-  );
+  render(hostUi(createActions));
 
 const ACTIONS = ['addFunds', 'sendFunds', 'withdrawFunds', 'payInvoice'];
 
 beforeEach(() => {
   h.energyEnabled = false;
   h.isTransferring = false;
+  h.stablecoins = [];
+  h.personAddress = '0xabc';
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -340,5 +353,48 @@ describe('Pay invoice while a transfer is pending', () => {
       key: 'Escape',
     });
     expect(screen.getByText('payTitle')).toBeTruthy();
+  });
+});
+
+describe('Pay invoice: an edited amount stays with its coin', () => {
+  const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+  const EURC = '0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42';
+  const usdc = { address: USDC, symbol: 'USDC', value: 50 };
+  const eurc = { address: EURC, symbol: 'EURC', value: 50 };
+  const amountInput = () =>
+    document.getElementById('pay-amount') as HTMLInputElement;
+
+  it('a refresh that adds EURC keeps the amount typed for USDC, in USDC', () => {
+    h.energyEnabled = true;
+    h.personAddress = OWNERSHIP;
+    h.stablecoins = [usdc];
+    const view = renderOnHost(['wallet']);
+    fireEvent.click(screen.getByText('payInvoice'));
+    fireEvent.change(amountInput(), { target: { value: '7' } });
+
+    h.stablecoins = [eurc, usdc];
+    view.rerender(hostUi(['wallet']));
+
+    expect(amountInput().value).toBe('7');
+    expect(
+      (document.getElementById('pay-token') as HTMLSelectElement).value,
+    ).toBe(USDC);
+  });
+
+  it('when the chosen coin drops out, the fallback coin does not inherit its amount, and its own edits stick', () => {
+    h.energyEnabled = true;
+    h.personAddress = OWNERSHIP;
+    h.stablecoins = [eurc, usdc];
+    const view = renderOnHost(['wallet']);
+    fireEvent.click(screen.getByText('payInvoice'));
+    fireEvent.change(amountInput(), { target: { value: '9' } });
+
+    h.stablecoins = [usdc];
+    view.rerender(hostUi(['wallet']));
+    expect(amountInput().value).toBe('');
+
+    fireEvent.change(amountInput(), { target: { value: '25' } });
+    view.rerender(hostUi(['wallet']));
+    expect(amountInput().value).toBe('25');
   });
 });

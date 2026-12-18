@@ -407,7 +407,10 @@ function PayInvoiceDialog({
       ? settleAmount
       : '';
   const [token, setToken] = useState<string | null>(null);
-  const [amount, setAmount] = useState<string | null>(null);
+  // An edited amount, kept with the coin it was typed for.
+  const [edit, setEdit] = useState<{ token: string; amount: string } | null>(
+    null,
+  );
   // A later refresh can drop the selected coin. Fall back to one the member holds.
   const payToken =
     stablecoins.find((coin) => coin.address === token)?.address ?? defaultToken;
@@ -415,21 +418,17 @@ function PayInvoiceDialog({
   const paySymbol = stablecoins.find(
     (coin) => coin.address === payToken,
   )?.symbol;
-  const payAmount = amount ?? (paySymbol === 'EURC' ? euroAmount : '');
+  const payAmount =
+    edit != null && edit.token === payToken
+      ? edit.amount
+      : paySymbol === 'EURC'
+      ? euroAmount
+      : '';
   const treasuryQr = basePaymentQr({
     treasury: treasuryAddress,
     token: payToken,
     amount: payAmount,
   });
-
-  // Drop an edited amount that belonged to a coin holdings no longer include.
-  // Drop the selection too, so the fallback coin's later edits are kept.
-  useEffect(() => {
-    if (token == null) return;
-    if (stablecoins.some((coin) => coin.address === token)) return;
-    setToken(null);
-    setAmount(null);
-  }, [token, stablecoins]);
 
   const [transferPending, setTransferPending] = useState(false);
 
@@ -439,7 +438,7 @@ function PayInvoiceDialog({
     if (!next && transferPending) return;
     if (!next) {
       setToken(null);
-      setAmount(null);
+      setEdit(null);
     }
     onOpenChange(next);
   }
@@ -447,7 +446,14 @@ function PayInvoiceDialog({
   function changePayToken(next: string) {
     setToken(next);
     // An edited amount belongs to the previous token.
-    setAmount(null);
+    setEdit(null);
+  }
+
+  // Typing an amount pins the coin shown, so a holdings refresh cannot move
+  // the amount to another coin.
+  function changePayAmount(next: string) {
+    setToken(payToken);
+    setEdit({ token: payToken, amount: next });
   }
 
   return (
@@ -532,7 +538,7 @@ function PayInvoiceDialog({
                 token={payToken}
                 amount={payAmount}
                 onTokenChange={changePayToken}
-                onAmountChange={setAmount}
+                onAmountChange={changePayAmount}
                 checkSigner={checkSigner}
                 onTransferringChange={setTransferPending}
               />
