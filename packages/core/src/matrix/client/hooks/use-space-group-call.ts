@@ -326,6 +326,11 @@ export type SpaceGroupCallOptions = {
   }) => void;
   /** Optional launch context (signal title, thread root) for Space Memory display. */
   getCallLaunchContext?: () => SpaceGroupCallLaunchContext | null;
+  /**
+   * #2857: asked at each join. True publishes the microphone muted (someone Away rejoining
+   * after a reload or "Reconnect video" must not be heard for a moment).
+   */
+  shouldJoinMicMuted?: (roomId: string) => boolean;
 };
 export type { SpaceGroupCallVoiceProcessingPreset } from './voice-processing-constraints';
 
@@ -462,6 +467,22 @@ function newCallSessionId(): string {
   );
 }
 
+/**
+ * #2857: the microphone published already muted. Others see it muted (no track at all would show
+ * no mic-off icon) and hear nothing; unmuting later finds this publication and unmutes it.
+ */
+async function publishMutedMicrophone(
+  lkRoom: LiveKitRoom,
+  audio: ReturnType<typeof constraintsForVoicePreset>,
+): Promise<void> {
+  const [track] = await lkRoom.localParticipant.createTracks({ audio });
+  if (!track) return;
+  await track.mute();
+  await lkRoom.localParticipant.publishTrack(track, {
+    source: Track.Source.Microphone,
+  });
+}
+
 export function useSpaceGroupCall(
   roomId: string | null,
   options: SpaceGroupCallOptions = {},
@@ -472,6 +493,7 @@ export function useSpaceGroupCall(
     spaceSlug = null,
     onCallArtifactsUploaded,
     getCallLaunchContext,
+    shouldJoinMicMuted,
   } = options;
   const latestAuthTokenRef = useRef<string | null>(authToken?.trim() || null);
   const latestSpaceSlugRef = useRef<string | null>(spaceSlug?.trim() || null);
@@ -483,6 +505,8 @@ export function useSpaceGroupCall(
   } | null>(null);
   const onCallArtifactsUploadedRef = useRef(onCallArtifactsUploaded);
   const getCallLaunchContextRef = useRef(getCallLaunchContext);
+  const shouldJoinMicMutedRef = useRef(shouldJoinMicMuted);
+  shouldJoinMicMutedRef.current = shouldJoinMicMuted;
 
   const [callState, setCallState] = useState<SpaceGroupCallState>('idle');
   const [errorCode, setErrorCode] = useState<SpaceGroupCallErrorCode | null>(
@@ -2391,11 +2415,18 @@ export function useSpaceGroupCall(
           abortStaleJoinAttempt(setCallState);
           return;
         }
+        const joinMicMuted =
+          shouldJoinMicMutedRef.current?.(activeRoomId) === true;
         await Promise.all([
-          lkRoom.localParticipant.setMicrophoneEnabled(
-            true,
-            constraintsForVoicePreset(voiceProcessingPresetRef.current),
-          ),
+          joinMicMuted
+            ? publishMutedMicrophone(
+                lkRoom,
+                constraintsForVoicePreset(voiceProcessingPresetRef.current),
+              )
+            : lkRoom.localParticipant.setMicrophoneEnabled(
+                true,
+                constraintsForVoicePreset(voiceProcessingPresetRef.current),
+              ),
           enableCamera
             ? enableLocalCamera(lkRoom)
             : lkRoom.localParticipant.setCameraEnabled(false),
@@ -2615,7 +2646,7 @@ export function useSpaceGroupCall(
   const setMicrophoneMuted = useCallback(
     async (muted: boolean) => {
       const lkRoom = liveKitRoomRef.current;
-      if (!lkRoom) return;
+      if (!lkRoom) return false;
       if (!muted) await prepareMicrophoneForEnable(lkRoom);
       await lkRoom.localParticipant.setMicrophoneEnabled(
         !muted,
@@ -2626,6 +2657,7 @@ export function useSpaceGroupCall(
       noteMicrophoneMuteRequest();
       syncLocalMuteState(lkRoom);
       scheduleFeedBatched();
+      return true;
     },
     [
       noteMicrophoneMuteRequest,
@@ -2638,7 +2670,7 @@ export function useSpaceGroupCall(
   const setCameraMuted = useCallback(
     async (muted: boolean) => {
       const lkRoom = liveKitRoomRef.current;
-      if (!lkRoom) return;
+      if (!lkRoom) return false;
       cameraRequestEpochRef.current += 1;
       const requestEpoch = cameraRequestEpochRef.current;
       cameraRequestedOnRef.current = !muted;
@@ -2656,7 +2688,7 @@ export function useSpaceGroupCall(
           ),
         );
         // A newer camera request (e.g. a mute while the permission prompt was open) wins.
-        if (cameraRequestEpochRef.current !== requestEpoch) return;
+        if (cameraRequestEpochRef.current !== requestEpoch) return false;
         if (!access.ok) {
           try {
             await lkRoom.localParticipant.setCameraEnabled(false);
@@ -2667,7 +2699,7 @@ export function useSpaceGroupCall(
           if (access.reason === 'permission_denied') {
             setCameraAccessBlocked(true);
           }
-          return;
+          return false;
         }
         setCameraAccessBlocked(false);
       }
@@ -2684,6 +2716,8 @@ export function useSpaceGroupCall(
       syncLocalMuteState(lkRoom);
       refreshLocalPreview();
       scheduleFeedBatched();
+      /** Whether the request took effect. */
+      return muted || cameraOn;
     },
     [
       enableLocalCamera,

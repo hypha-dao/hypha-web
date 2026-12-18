@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CallAttentionChip } from '../call-attention-chip';
 import {
   IDLE_CALL_ATTENTION,
+  type CallAttentionHand,
+  type CallAttentionState,
   buildCallAttentionNotice,
   nextCallAttentionState,
   useCallAttentionNotice,
@@ -21,61 +23,115 @@ vi.mock('next-intl', () => ({
     values ? `${key}:${JSON.stringify(values)}` : key,
 }));
 
+/** A hand as the line has it; the same name is the same raise unless told. */
+const hand = (
+  userId: string,
+  extra: Partial<CallAttentionHand> = {},
+): CallAttentionHand => ({ userId, raisedAt: 1, away: false, ...extra });
+const hands = (...ids: string[]) => ids.map((id) => hand(id));
+
 describe('nextCallAttentionState', () => {
-  const quiet = (seen: string[]) => ({ seen, announcing: false });
+  const after = (...lines: CallAttentionHand[][]) =>
+    lines.reduce(nextCallAttentionState, IDLE_CALL_ATTENTION);
+  /** The card has left the slot. */
+  const faded = (state: CallAttentionState) => ({
+    ...state,
+    announcing: false,
+  });
+  const then = (state: CallAttentionState, line: CallAttentionHand[]) =>
+    nextCallAttentionState(faded(state), line);
 
   it('announces a first and a later hand', () => {
-    expect(nextCallAttentionState(IDLE_CALL_ATTENTION, ['ana'])).toEqual({
-      seen: ['ana'],
-      announcing: true,
-    });
-    expect(nextCallAttentionState(quiet(['ana']), ['ana', 'ben'])).toEqual({
-      seen: ['ana', 'ben'],
-      announcing: true,
-    });
+    const first = after(hands('ana'));
+    expect(first.announcing).toBe(true);
+    expect(then(first, hands('ana', 'ben')).announcing).toBe(true);
   });
 
   it('does not announce a hand going down', () => {
-    expect(nextCallAttentionState(quiet(['ana', 'ben']), ['ben'])).toEqual(
-      quiet(['ben']),
+    expect(then(after(hands('ana', 'ben')), hands('ben')).announcing).toBe(
+      false,
     );
   });
 
   it('keeps a running announcement going when one of several goes down', () => {
-    expect(
-      nextCallAttentionState({ seen: ['ana', 'ben'], announcing: true }, [
-        'ben',
-      ]).announcing,
-    ).toBe(true);
+    expect(after(hands('ana', 'ben'), hands('ben')).announcing).toBe(true);
   });
 
   it('stops with the last hand', () => {
-    expect(
-      nextCallAttentionState({ seen: ['ana'], announcing: true }, []),
-    ).toEqual(IDLE_CALL_ATTENTION);
+    expect(after(hands('ana'), []).announcing).toBe(false);
   });
 
   it('returns the same state while nothing changed', () => {
-    const state = quiet(['ana', 'ben']);
-    expect(nextCallAttentionState(state, ['ana', 'ben'])).toBe(state);
+    const state = after(hands('ana', 'ben'));
+    expect(nextCallAttentionState(state, hands('ana', 'ben'))).toBe(state);
+  });
+
+  it('does not announce the same raise again, after a gap too', () => {
+    const state = after(hands('ana'), []);
+    expect(then(state, hands('ana')).announcing).toBe(false);
+  });
+
+  it('announces the same person raising at a new time', () => {
+    const state = after(hands('ana'), []);
+    expect(then(state, [hand('ana', { raisedAt: 2 })]).announcing).toBe(true);
+  });
+
+  it('takes the server’s time for our own raise without announcing twice', () => {
+    const state = after([hand('ana', { raisedAt: 5, pending: true })]);
+    const confirmed = then(state, [hand('ana', { raisedAt: 9 })]);
+    expect(confirmed.announcing).toBe(false);
+    expect(then(confirmed, [hand('ana', { raisedAt: 9 })]).announcing).toBe(
+      false,
+    );
+  });
+
+  it('announces our next raise after one withdrawn before the server confirmed it', () => {
+    const state = after([hand('ana', { raisedAt: 5, pending: true })], []);
+    expect(
+      then(state, [hand('ana', { raisedAt: 7, pending: true })]).announcing,
+    ).toBe(true);
+  });
+
+  it('does not announce going Away or coming back', () => {
+    const state = after(hands('ana'));
+    const away = then(state, [hand('ana', { away: true })]);
+    expect(away.announcing).toBe(false);
+    expect(then(away, hands('ana')).announcing).toBe(false);
+  });
+
+  it('does not announce to a late joiner when every hand is Away', () => {
+    const state = after([hand('ana', { away: true })]);
+    expect(state.announcing).toBe(false);
+    expect(then(state, hands('ana')).announcing).toBe(false);
   });
 });
 
 describe('buildCallAttentionNotice', () => {
   it('lists every name in order under one title', () => {
     expect(
-      buildCallAttentionNotice(['Ana', 'Ben'], 'Raised hands'),
+      buildCallAttentionNotice(
+        [{ name: 'Ana' }, { name: 'Ben', away: true }],
+        'Raised hands',
+        '(away)',
+      ),
     ).toMatchObject({
       severity: 'attention',
       title: 'Raised hands',
-      detail: '1. Ana · 2. Ben',
+      detail: '1. Ana · 2. Ben (away)',
+      detailParts: [
+        { text: '1. Ana' },
+        { text: ' · ' },
+        { text: '2. Ben (away)', dim: true },
+      ],
     });
     expect(buildCallAttentionNotice([], 'Raised hands')).toBeNull();
   });
 
   it('behaves like the recording card in the queue', () => {
     expect(
-      callNoticeRules(buildCallAttentionNotice(['Ana'], 'Raised hands')!),
+      callNoticeRules(
+        buildCallAttentionNotice([{ name: 'Ana' }], 'Raised hands')!,
+      ),
     ).toEqual({
       urgent: true,
       lifetimeMs: CALL_NOTICE_RECORDING_CARD_MS,
@@ -100,7 +156,7 @@ describe('raised-hands notice in the slot', () => {
     connected = true,
     namesReady = true,
   }: {
-    raised: string[];
+    raised: (string | CallAttentionHand)[];
     inCall?: boolean;
     connected?: boolean;
     namesReady?: boolean;
@@ -109,9 +165,12 @@ describe('raised-hands notice in the slot', () => {
       inCall,
       connected,
       namesReady,
-      raised,
+      raised: raised.map((entry) =>
+        typeof entry === 'string' ? hand(entry) : entry,
+      ),
       resolveName: (id) => id,
       title: 'Raised hands',
+      awaySuffix: '(away)',
     });
     const queue = useCallNoticeQueue(
       attention.notice ? [attention.notice] : [],
@@ -186,7 +245,7 @@ describe('raised-hands notice in the slot', () => {
     const view = render(<Harness raised={['Ana', 'Ben']} />);
     fade();
     view.rerender(<Harness raised={['Ana']} />);
-    view.rerender(<Harness raised={['Ana', 'Ben']} />);
+    view.rerender(<Harness raised={['Ana', hand('Ben', { raisedAt: 2 })]} />);
     expect(card()?.textContent).toContain('1. Ana · 2. Ben');
   });
 

@@ -144,12 +144,14 @@ type HumanChatPanelCallBannerProps = {
   alertDensity?: 'default' | 'pip';
   canSendCallReactions?: boolean;
   localHandRaised?: boolean;
+  localAway?: boolean;
   /** The own mood while it runs. */
   localMood?: CallMood | null;
   localEmojiCapped?: boolean;
   onSendReaction?: (emoji: string) => void | Promise<void>;
   onSendMood?: (mood: CallMood) => void | Promise<void>;
   onToggleRaiseHand?: () => void | Promise<void>;
+  onToggleAway?: () => void;
   includeReactionsWhenLeaveOnly?: boolean;
 };
 
@@ -249,11 +251,13 @@ export function HumanChatPanelCallBanner({
   alertDensity = 'default',
   canSendCallReactions = false,
   localHandRaised = false,
+  localAway = false,
   localMood = null,
   localEmojiCapped = false,
   onSendReaction,
   onSendMood,
   onToggleRaiseHand,
+  onToggleAway,
   includeReactionsWhenLeaveOnly = false,
 }: HumanChatPanelCallBannerProps) {
   const t = useTranslations('HumanChatPanel');
@@ -711,11 +715,13 @@ export function HumanChatPanelCallBanner({
                 controlsMode={controlsMode}
                 canSendCallReactions={canSendCallReactions}
                 localHandRaised={localHandRaised}
+                localAway={localAway}
                 localMood={localMood}
                 localEmojiCapped={localEmojiCapped}
                 onSendReaction={onSendReaction}
                 onSendMood={onSendMood}
                 onToggleRaiseHand={onToggleRaiseHand}
+                onToggleAway={onToggleAway}
                 includeReactionsWhenLeaveOnly={includeReactionsWhenLeaveOnly}
               />
             </div>

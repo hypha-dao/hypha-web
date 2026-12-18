@@ -341,8 +341,9 @@ function Edge({
       data-call-tile-state={state ?? undefined}
       className="hypha-call-mycelium-edge"
       /** Glow, waves and motes read the accent: for this edge it is the state's color. */
+      /** Away keeps the space accent and only dims (the state styles). */
       style={
-        state
+        state && state !== 'away'
           ? ({
               '--space-accent': CALL_TILE_STATE_COLORS[state],
             } as CSSProperties)

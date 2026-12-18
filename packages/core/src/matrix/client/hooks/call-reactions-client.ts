@@ -4,9 +4,11 @@ import { EventType, RelationType } from 'matrix-js-sdk';
 import type { MatrixClient } from 'matrix-js-sdk';
 import { isValidReactionKey } from '../../reactions';
 import {
+  CALL_AWAY_KEY,
   CALL_MOOD_CONTENT_KEY,
   CALL_MOOD_EMOJI,
   CALL_RAISE_HAND_KEY,
+  CALL_RAISED_AT_CONTENT_KEY,
   CALL_REACTION_EVENT_TYPE,
   callReactionName,
   type CallMood,
@@ -40,27 +42,58 @@ export async function sendCallReaction(
   });
 }
 
-/** Resolves to the reaction's event id, which lowering the hand redacts. */
-export async function raiseCallHand(options: {
+async function annotateCallMembership(
+  options: {
+    client: MatrixClient;
+    roomId: string;
+    membershipEventId: string;
+  },
+  key: string,
+  extra: Record<string, unknown> = {},
+): Promise<string> {
+  const send = options.client.sendEvent.bind(options.client) as (
+    roomId: string,
+    type: string,
+    content: Record<string, unknown>,
+  ) => Promise<{ event_id: string }>;
+  const response = await send(options.roomId, EventType.Reaction, {
+    'm.relates_to': {
+      rel_type: RelationType.Annotation,
+      event_id: options.membershipEventId,
+      key,
+    },
+    ...extra,
+  });
+  return response.event_id;
+}
+
+/**
+ * Resolves to the reaction's event id, which lowering the hand redacts.
+ * `raisedAt`: the server's time of the original raise, when sending it again.
+ */
+export function raiseCallHand(options: {
+  client: MatrixClient;
+  roomId: string;
+  membershipEventId: string;
+  raisedAt?: number;
+}): Promise<string> {
+  return annotateCallMembership(
+    options,
+    CALL_RAISE_HAND_KEY,
+    options.raisedAt ? { [CALL_RAISED_AT_CONTENT_KEY]: options.raisedAt } : {},
+  );
+}
+
+/** Resolves to the event id, which coming back redacts. */
+export function sendCallAway(options: {
   client: MatrixClient;
   roomId: string;
   membershipEventId: string;
 }): Promise<string> {
-  const response = await options.client.sendEvent(
-    options.roomId,
-    EventType.Reaction,
-    {
-      'm.relates_to': {
-        rel_type: RelationType.Annotation,
-        event_id: options.membershipEventId,
-        key: CALL_RAISE_HAND_KEY,
-      },
-    },
-  );
-  return response.event_id;
+  return annotateCallMembership(options, CALL_AWAY_KEY);
 }
 
-export async function lowerCallHand(options: {
+export async function redactCallStatus(options: {
   client: MatrixClient;
   roomId: string;
   eventId: string;

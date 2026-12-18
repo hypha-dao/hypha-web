@@ -26,7 +26,7 @@ import type { CallTileReactions } from './use-call-reactions';
 export type CallTileStateKind = CallMood | 'attention';
 
 /** What a mycelium edge can show: a state, or the short white flash after an emoji. */
-export type CallTileEdgeKind = CallTileStateKind | 'emoji';
+export type CallTileEdgeKind = CallTileStateKind | 'emoji' | 'away';
 
 export const CALL_TILE_STATE_COLORS: Readonly<
   Record<CallTileEdgeKind, string>
@@ -36,6 +36,7 @@ export const CALL_TILE_STATE_COLORS: Readonly<
   energized: '#4ade80',
   discouraged: '#b8a48c',
   tension: '#fb4d5f',
+  away: '#d4d4d8',
 };
 
 /** A mood shows over Attention for as long as it runs. */
@@ -65,6 +66,8 @@ export function callTileStateLift(
       return 0.08;
     case 'attention':
       return 0.3;
+    case 'away':
+      return 0;
   }
 }
 
@@ -83,6 +86,8 @@ const CSS = `
                CALL_EMOJI_REACTION_MS - 300
              }ms forwards; }
 .hypha-call-state-badge[data-badge=emoji][data-compact] { width:20px; height:20px; font-size:11px; }
+.hypha-call-state-badge[data-badge=away] { color:#d4d4d8;
+  animation: hypha-call-badge-in 260ms cubic-bezier(.22,1,.36,1) both; }
 .hypha-call-state-badge[data-badge=mood] {
   animation: hypha-call-badge-in 260ms cubic-bezier(.22,1,.36,1) both,
              hypha-call-badge-out 300ms ease-in ${
@@ -126,10 +131,22 @@ const CSS = `
   background:#8a5a2b; mix-blend-mode:color; opacity:0; transition:opacity 700ms ease; }
 .hypha-call-state-sepia[data-on] { opacity:.65; }
 
+/* Away: the color drains and the light goes off, clearly darker than anything Discouraged does. */
+.hypha-call-state-away-grey, .hypha-call-state-away-dim { position:absolute; inset:0; pointer-events:none;
+  border-radius:inherit; opacity:0; transition:opacity 500ms ease; }
+.hypha-call-state-away-grey { z-index:4; background:#6b6b6b; mix-blend-mode:saturation; }
+.hypha-call-state-away-dim { z-index:5; background:rgba(3,6,21,.55); }
+.hypha-call-state-away-grey[data-on], .hypha-call-state-away-dim[data-on] { opacity:1; }
+[data-call-tile-away] [data-call-tile-label] { color:rgba(250,250,250,.6); }
+[data-call-tile-away] [data-call-tile-avatar] { opacity:.4; }
+[data-mycelium-edge] { transition:opacity 500ms ease; }
+[data-mycelium-edge][data-call-tile-state=away] { opacity:.12 !important; }
+
 @media (prefers-reduced-motion: reduce) {
   .hypha-call-state-badge[data-badge], .hypha-call-state-ring[data-kind],
   .hypha-call-state-ring[data-kind]::before, .hypha-call-state-ring[data-kind]::after { animation:none; }
-  .hypha-call-state-sepia { transition:none; }
+  .hypha-call-state-sepia, .hypha-call-state-away-grey, .hypha-call-state-away-dim,
+  [data-mycelium-edge] { transition:none; }
 }
 `;
 
@@ -187,9 +204,10 @@ const BADGE_STACK_INSET_PX = BADGE_STACK_TOP_INSET_PX + 8;
 /** How far down its tile a person's badges reach, at most (px; 0 without any). */
 export function callTileBadgeColumnHeight(
   { mood, emoji }: CallTileReactions,
-  handRaised: boolean,
+  /** The person holds a status badge: Attention or Away, which never show together. */
+  hasStatus: boolean,
 ): number {
-  const count = (handRaised ? 1 : 0) + (mood ? 1 : 0) + emoji.length;
+  const count = (hasStatus ? 1 : 0) + (mood ? 1 : 0) + emoji.length;
   return count === 0
     ? 0
     : BADGE_STACK_TOP_INSET_PX + count * (BADGE_PX + BADGE_GAP_PX);
@@ -226,10 +244,11 @@ function badgesThatFit(
   };
 }
 
-/** Top to bottom: Attention with its place in line, the mood, the emoji. */
+/** Top to bottom: Attention with its place in line (or Away), the mood, the emoji. */
 export function CallTileStateBadges({
   reactions,
   handRaised,
+  away = false,
   order,
   compact,
   room,
@@ -238,6 +257,7 @@ export function CallTileStateBadges({
 }: {
   reactions: CallTileReactions;
   handRaised: boolean;
+  away?: boolean;
   order: number | null;
   compact: boolean;
   /**
@@ -248,7 +268,8 @@ export function CallTileStateBadges({
   className?: string;
   t: (key: string, values?: Record<string, string | number>) => string;
 }) {
-  const shown = badgesThatFit(room, compact, handRaised, reactions);
+  /** Away takes the Attention badge's place. */
+  const shown = badgesThatFit(room, compact, handRaised || away, reactions);
   const { mood, emoji } = shown;
   if (!shown.handRaised && !mood && emoji.length === 0) return null;
   const iconPx = compact ? 14 : 16;
@@ -261,7 +282,18 @@ export function CallTileStateBadges({
       data-call-tile-state-badges=""
       className={cn('flex shrink-0 flex-col items-end gap-[4px]', className)}
     >
-      {shown.handRaised ? (
+      {shown.handRaised && away ? (
+        <span
+          className="hypha-call-state-badge"
+          data-badge="away"
+          data-compact={compact ? '' : undefined}
+          role="img"
+          aria-label={t('callReactAway')}
+          title={t('callReactAway')}
+        >
+          <CallStateIcon kind="away" sizePx={iconPx} />
+        </span>
+      ) : shown.handRaised ? (
         <span
           className="hypha-call-state-badge"
           data-badge="attention"
@@ -316,17 +348,20 @@ export const MOOD_LABEL_KEY: Readonly<Record<CallMood, string>> = {
 export function CallTileStateRing({
   reactions,
   handRaised,
+  away = false,
   speaking = false,
   style,
 }: {
   reactions: CallTileReactions;
   handRaised: boolean;
+  /** An Away tile has no ring. */
+  away?: boolean;
   speaking?: boolean;
   style?: CSSProperties;
 }) {
   const state = resolveCallTileStateKind(reactions, handRaised);
   const kind = state ?? (reactions.flashId !== null ? 'emoji' : null);
-  if (!kind) return null;
+  if (!kind || away) return null;
   return (
     <div
       /** Each emoji flashes anew. */
@@ -348,5 +383,23 @@ export function CallTileSepia({ reactions }: { reactions: CallTileReactions }) {
       className="hypha-call-state-sepia"
       data-on={reactions.mood?.kind === 'discouraged' ? '' : undefined}
     />
+  );
+}
+
+/** Away: grey and dark over the picture or the camera-off scrim. Always mounted, so it can fade. */
+export function CallTileAwayShade({ away }: { away: boolean }) {
+  return (
+    <>
+      <div
+        aria-hidden
+        className="hypha-call-state-away-grey"
+        data-on={away ? '' : undefined}
+      />
+      <div
+        aria-hidden
+        className="hypha-call-state-away-dim"
+        data-on={away ? '' : undefined}
+      />
+    </>
   );
 }

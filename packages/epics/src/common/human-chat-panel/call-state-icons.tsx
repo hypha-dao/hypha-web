@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 export type CallStateIconKind =
   | 'attention'
@@ -24,41 +24,6 @@ function dots(n: number, r: number, size: number, rotate = -90): ReactNode[] {
       />
     );
   });
-}
-
-function AwayDrawing() {
-  /** Many of these are on one page: the clip ids are each icon's own. */
-  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const left = `call-away-l-${id}`;
-  const right = `call-away-r-${id}`;
-  const person = (
-    <>
-      <circle cx="12" cy="7.6" r="3.5" />
-      <path d="M4.6 20.5V19C4.6 15.8 7.4 13.9 12 13.9S19.4 15.8 19.4 19V20.5Z" />
-    </>
-  );
-  return (
-    <>
-      <defs>
-        <clipPath id={left}>
-          <rect x="0" y="0" width="12" height="24" />
-        </clipPath>
-        <clipPath id={right}>
-          <rect x="12" y="0" width="12" height="24" />
-        </clipPath>
-      </defs>
-      <g clipPath={`url(#${left})`} strokeLinejoin="round">
-        {person}
-      </g>
-      <g
-        clipPath={`url(#${right})`}
-        strokeDasharray="1.6 1.9"
-        strokeLinecap="butt"
-      >
-        {person}
-      </g>
-    </>
-  );
 }
 
 function drawing(kind: CallStateIconKind): ReactNode {
@@ -102,7 +67,19 @@ function drawing(kind: CallStateIconKind): ReactNode {
         </>
       );
     case 'away':
-      return <AwayDrawing />;
+      /** A split circle: half solid, half dotted, a long line through the middle. */
+      return (
+        <>
+          <path d="M12 4.5A7.5 7.5 0 0 0 12 19.5" strokeLinecap="butt" />
+          <path
+            d="M12 4.5A7.5 7.5 0 0 1 12 19.5"
+            strokeDasharray="1.7 2.2"
+            strokeDashoffset="-1"
+            strokeLinecap="butt"
+          />
+          <path d="M12 1V23" strokeLinecap="round" />
+        </>
+      );
   }
 }
 
