@@ -19,8 +19,13 @@ import { useSpaceThemePreview } from './space-theme-preview';
 
 const THEME_IMAGE_COUNT = 4;
 const THEME_DOCUMENT_COUNT = 4;
-/** Theme propose sends files in the request body, so keep them small. */
-const THEME_FILE_MAX_BYTES = 1_000_000;
+/**
+ * Screenshots are compressed before the propose call. Allow a generous pick
+ * size so several Mac screenshots can be added; documents stay smaller because
+ * they are sent as base64 in the request body.
+ */
+const THEME_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+const THEME_DOCUMENT_MAX_BYTES = 1_000_000;
 const THEME_IMAGE_ACCEPT =
   'image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif';
 const THEME_DOCUMENT_ACCEPT =
@@ -150,7 +155,7 @@ async function readThemeDocuments(files: File[]) {
     dataBase64: string;
   }> = [];
   for (const file of files.slice(0, THEME_DOCUMENT_COUNT)) {
-    if (file.size > THEME_FILE_MAX_BYTES) {
+    if (file.size > THEME_DOCUMENT_MAX_BYTES) {
       throw new Error('propose_failed');
     }
     if (isThemePdf(file)) {
@@ -390,11 +395,17 @@ export function SpaceThemeControl({
                   hint={t('imagesHint')}
                   accept={THEME_IMAGE_ACCEPT}
                   maxFiles={THEME_IMAGE_COUNT}
-                  maxBytes={THEME_FILE_MAX_BYTES}
+                  maxBytes={THEME_IMAGE_MAX_BYTES}
                   files={files}
                   kept={[]}
-                  onFilesChange={setFiles}
+                  onFilesChange={(next) => {
+                    setFiles(next);
+                    setError(null);
+                  }}
                   onKeptChange={() => undefined}
+                  onOversizedFiles={(tooLarge) => {
+                    if (tooLarge) setError(t('imagesTooLarge'));
+                  }}
                   disabled={busy !== null}
                   beside={
                     <button
@@ -441,10 +452,16 @@ export function SpaceThemeControl({
               <AddAttachment
                 accept={THEME_DOCUMENT_ACCEPT}
                 maxFiles={THEME_DOCUMENT_COUNT}
-                maxBytes={THEME_FILE_MAX_BYTES}
+                maxBytes={THEME_DOCUMENT_MAX_BYTES}
                 label={t('attachmentsHint')}
                 value={documents}
-                onChange={setDocuments}
+                onChange={(next) => {
+                  setDocuments(next);
+                  setError(null);
+                }}
+                onOversizedFiles={(tooLarge) => {
+                  if (tooLarge) setError(t('attachmentsTooLarge'));
+                }}
                 disabled={busy !== null}
               />
             </div>
