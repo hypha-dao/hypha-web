@@ -283,9 +283,31 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     }
   }
 
-  const accent = fitAgainst(accentIn, ink) ?? ENERGY_SPACE_THEME.accent!;
-  const accentDeep =
-    fitAgainst(deepIn, paper) ?? ENERGY_SPACE_THEME.accentDeep!;
+  let accent = fitAgainst(accentIn, ink) ?? ENERGY_SPACE_THEME.accent!;
+  let accentDeep = fitAgainst(deepIn, paper) ?? ENERGY_SPACE_THEME.accentDeep!;
+
+  // A single Energy fallback can leave another pair unreadable. Re-fit, then
+  // fall back to the Energy paper and ink if a pair still fails.
+  if (contrastRatio(accentDeep, paper) < CONTRAST_MIN) {
+    paper = fitAgainst(paper, accentDeep) ?? ENERGY_SPACE_THEME.paper!;
+  }
+  if (contrastRatio(ink, paper) < CONTRAST_MIN) {
+    ink = fitAgainst(ink, paper) ?? ENERGY_SPACE_THEME.ink!;
+  }
+  if (contrastRatio(accent, ink) < CONTRAST_MIN) {
+    accent = fitAgainst(accent, ink) ?? ENERGY_SPACE_THEME.accent!;
+  }
+  if (
+    contrastRatio(ink, paper) < CONTRAST_MIN ||
+    contrastRatio(accent, ink) < CONTRAST_MIN ||
+    contrastRatio(accentDeep, paper) < CONTRAST_MIN
+  ) {
+    paper = ENERGY_SPACE_THEME.paper!;
+    ink = ENERGY_SPACE_THEME.ink!;
+    accent = ENERGY_SPACE_THEME.accent!;
+    accentDeep = ENERGY_SPACE_THEME.accentDeep!;
+  }
+
   const adjusted =
     accent !== accentIn.toLowerCase() ||
     accentDeep !== deepIn.toLowerCase() ||

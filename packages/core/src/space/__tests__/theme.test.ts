@@ -102,6 +102,24 @@ describe('fitBrandTheme', () => {
   it('stays square when the references do not show a corner', () => {
     expect(fitBrandTheme({ accent: '#1144aa' }).button).toBe('square');
   });
+
+  it('keeps every pair readable when an Energy fallback would break the page', () => {
+    const fitted = fitBrandTheme({
+      accentDeep: '#666666',
+      paper: '#777777',
+      ink: '#000000',
+    });
+    expect(fitted.note).toBe('adjusted');
+    expect(contrastRatio(fitted.ink!, fitted.paper!)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(contrastRatio(fitted.accent!, fitted.ink!)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(
+      contrastRatio(fitted.accentDeep!, fitted.paper!),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe('isPublicHttpsUrl', () => {
