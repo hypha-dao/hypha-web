@@ -31,7 +31,7 @@ export function configureMatrixGlobalLogger(): void {
   if (matrixGlobalLoggerConfigured) return;
   matrixGlobalLoggerConfigured = true;
 
-  const originalWarn = matrixGlobalLogger.warn.bind(matrixGlobalLogger);
+  const originalWarn = matrixGlobalLogger.warn;
   matrixGlobalLogger.warn = (...args: unknown[]) => {
     const message = args.map((arg) => String(arg)).join(' ');
     if (
@@ -39,7 +39,8 @@ export function configureMatrixGlobalLogger(): void {
     ) {
       return;
     }
-    originalWarn(...args);
+    // The SDK types say `this: void`, but its log methods read `this.prefix`.
+    Reflect.apply(originalWarn, matrixGlobalLogger, args);
   };
 }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Ensures the resolved matrix-js-sdk major version is 40.x (Hypha policy: ^40.0.0; no v41+ in Next until upgraded).
+ * Ensures the resolved matrix-js-sdk major version is 43 (Hypha policy: 43.0.0, exact).
  * Also fails if `apps/web` vs `packages/*` resolve different `matrix-js-sdk` versions.
  * Run from repo root: node scripts/check-matrix-js-sdk-version.mjs (root `pnpm run lint` runs this first)
  */
@@ -58,11 +58,13 @@ if (!pkg) {
 const version = pkg.version || '';
 const major = Number.parseInt(version.split('.')[0] || '0', 10);
 
-if (Number.isNaN(major) || major !== 40) {
+if (Number.isNaN(major) || major !== 43) {
   console.error(
-    `check-matrix-js-sdk-version: expected matrix-js-sdk major 40 (got ${version || 'unknown'}).`,
+    `check-matrix-js-sdk-version: expected matrix-js-sdk major 43 (got ${
+      version || 'unknown'
+    }).`,
   );
-  console.error('See docs/requirements/voice-video-call-phase-0-runbook.md and package.json ^40.0.0.');
+  console.error('See docs/requirements/voice-video-call-phase-0-runbook.md.');
   process.exit(1);
 }
 

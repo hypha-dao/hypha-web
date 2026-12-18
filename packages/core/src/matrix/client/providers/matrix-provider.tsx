@@ -2,7 +2,6 @@
 
 import React from 'react';
 import * as MatrixSdk from 'matrix-js-sdk';
-import { TokenRefreshLogoutError } from 'matrix-js-sdk/lib/http-api/errors';
 import type { RoomMessageEventContent } from 'matrix-js-sdk/lib/@types/events';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { MatrixTokenData, useMatrixToken } from '../hooks';
@@ -49,6 +48,11 @@ import {
   configureMatrixGlobalLogger,
 } from '../matrix-client-logger';
 import { isTransientMatrixNetworkError } from '../matrix-network-errors';
+import {
+  createMatrixTokenRefresher,
+  createMatrixTokenRefreshFetch,
+  uploadWithMatrixTokenRefresh,
+} from '../matrix-token-refresh-fetch';
 import { publishMatrixValue } from './matrix-context';
 
 import { isScreenshareTakeoverEvent } from '../hooks/screenshare-takeover';
@@ -63,21 +67,6 @@ import {
   ensureNetworkChatRoomAction,
   ensurePublicChatRoomAction,
 } from '../../server/actions';
-
-/** Sentinel refresh token so matrix-js-sdk v40 invokes Hypha token rotation. */
-const HYPHA_MATRIX_REFRESH_TOKEN = 'hypha-managed-refresh';
-
-async function fetchHyphaMatrixAccessToken(
-  refreshMatrixToken: () => Promise<MatrixTokenData | undefined>,
-): Promise<MatrixTokenData> {
-  const data = await refreshMatrixToken();
-  if (!data?.accessToken?.trim()) {
-    throw new TokenRefreshLogoutError(
-      new Error('Hypha Matrix token refresh returned no access token'),
-    );
-  }
-  return data;
-}
 
 function retryMatrixClientSync(client: MatrixSdk.MatrixClient): void {
   const clientWithRetry = client as MatrixSdk.MatrixClient & {
@@ -456,11 +445,16 @@ async function prepareUploadedAttachmentMediaPayload(
   }, timeoutMs);
   let upload: { content_uri: string };
   try {
-    upload = await client.uploadContent(att.file, {
-      name: att.file.name,
-      type: att.file.type || undefined,
-      abortController,
-    });
+    upload = await uploadWithMatrixTokenRefresh(
+      client,
+      () =>
+        client.uploadContent(att.file, {
+          name: att.file.name,
+          type: att.file.type || undefined,
+          abortController,
+        }),
+      abortController.signal,
+    );
   } catch (e) {
     if (abortController.signal.aborted) {
       throw new MatrixUploadTimeoutError(
@@ -686,6 +680,11 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
   React.useEffect(() => {
     refreshMatrixTokenRef.current = refreshMatrixToken;
   }, [refreshMatrixToken]);
+  const [tokenRefresher] = React.useState(() =>
+    createMatrixTokenRefresher<MatrixTokenData>(() =>
+      refreshMatrixTokenRef.current(),
+    ),
+  );
 
   React.useEffect(() => {
     matrixTokenExpiresInSecRef.current =
@@ -705,6 +704,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       try {
         setClientInitFailed(false);
         const { accessToken, userId, homeserverUrl, deviceId } = matrixToken;
+        tokenRefresher.setCurrent(matrixToken);
         /**
          * Persist the Matrix store across reloads so Messages can paint from
          * IndexedDB rooms before live sync reaches Prepared. List-only — room
@@ -720,26 +720,25 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
             : undefined;
         // Voice and video (group calls): keep VoIP enabled; TURN/ICE for WebRTC. See
         // docs/requirements/voice-video-call-implementation-spec.md §2.1
-        const matrixClient = MatrixSdk.createClient({
+        const matrixFetch = createMatrixTokenRefreshFetch({
+          replaceToken: async (rejectedToken) => {
+            const token = await tokenRefresher.replace(rejectedToken);
+            // Never give this client the token of an account signed in since.
+            return token?.userId === userId ? token.accessToken : null;
+          },
+          onNewToken: (token) => matrixClient.setAccessToken(token),
+        });
+        const matrixClient: MatrixSdk.MatrixClient = MatrixSdk.createClient({
           baseUrl: homeserverUrl,
           accessToken,
           userId,
           deviceId,
           ...(indexedDbStore ? { store: indexedDbStore } : {}),
-          refreshToken: HYPHA_MATRIX_REFRESH_TOKEN,
-          tokenRefreshFunction: async () => {
-            const refreshed = await fetchHyphaMatrixAccessToken(() =>
-              refreshMatrixTokenRef.current(),
-            );
-            return {
-              accessToken: refreshed.accessToken,
-              refreshToken: HYPHA_MATRIX_REFRESH_TOKEN,
-            };
-          },
+          fetchFn: matrixFetch,
           /** Default matrix-js-sdk log level is extremely chatty in the browser. */
           logger: createHyphaMatrixClientLogger(),
           disableVoip: false,
-          /** matrix-js-sdk v40 Rust crypto path cannot send encrypted group-call to-device VoIP events. */
+          /** matrix-js-sdk Rust crypto path cannot send encrypted group-call to-device VoIP events. */
           useE2eForGroupCall: false,
           useLivekitForGroupCalls: true,
           forceTURN: matrixWebRtcForceTurnFromEnv(),
@@ -802,7 +801,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
         );
       }
     },
-    [],
+    [tokenRefresher],
   );
 
   const recoverMatrixSync = React.useCallback(async (): Promise<boolean> => {
@@ -869,74 +868,83 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
     setConnectionStatus('disconnected');
   }, []);
 
-  const recoverMatrixSession = React.useCallback(async (): Promise<boolean> => {
-    if (sessionRecoveryPromiseRef.current) {
-      return sessionRecoveryPromiseRef.current;
-    }
-    const recovery = (async () => {
-      try {
-        const refreshed = await refreshMatrixToken();
-        const freshToken =
-          refreshed &&
-          typeof refreshed === 'object' &&
-          'accessToken' in refreshed
-            ? (refreshed as MatrixTokenData)
-            : null;
-        if (!freshToken) {
-          return false;
-        }
-        matrixTokenExpiresInSecRef.current =
-          typeof freshToken.expiresInSec === 'number'
-            ? freshToken.expiresInSec
-            : undefined;
-        const existingClient = clientRef.current;
-        if (existingClient) {
-          if (isGroupCallSessionActive()) {
+  /** With `rejectedToken`, a recent failed refresh is not repeated. */
+  const recoverMatrixSession = React.useCallback(
+    async (rejectedToken?: string | null): Promise<boolean> => {
+      if (sessionRecoveryPromiseRef.current) {
+        return sessionRecoveryPromiseRef.current;
+      }
+      const recovery = (async () => {
+        try {
+          const freshToken = rejectedToken
+            ? await tokenRefresher.replace(rejectedToken)
+            : await tokenRefresher.refresh();
+          if (!freshToken) {
+            return false;
+          }
+          matrixTokenExpiresInSecRef.current =
+            typeof freshToken.expiresInSec === 'number'
+              ? freshToken.expiresInSec
+              : undefined;
+          const existingClient = clientRef.current;
+          if (existingClient) {
+            // Swap the token in place only for the same account; another one gets a new client.
+            if (
+              isGroupCallSessionActive() &&
+              freshToken.userId === existingClient.getUserId()
+            ) {
+              try {
+                existingClient.setAccessToken(freshToken.accessToken);
+                retryMatrixClientSync(existingClient);
+                await markMatrixPresenceOnline(existingClient);
+                recordMatrixCallTokenRefreshSuccess();
+                setSessionRefreshFailedDuringCall(false);
+                setConnectionStatus('connected');
+                setConnectionRetryFailed(false);
+                return true;
+              } catch (error) {
+                recordMatrixCallTokenRefreshFailure(error);
+                setSessionRefreshFailedDuringCall(true);
+                console.warn(
+                  '[MatrixProvider] In-call Matrix token refresh failed:',
+                  error,
+                );
+                return false;
+              }
+            }
             try {
-              existingClient.setAccessToken(freshToken.accessToken);
-              retryMatrixClientSync(existingClient);
-              await markMatrixPresenceOnline(existingClient);
-              recordMatrixCallTokenRefreshSuccess();
-              setSessionRefreshFailedDuringCall(false);
-              setConnectionStatus('connected');
-              setConnectionRetryFailed(false);
-              return true;
-            } catch (error) {
-              recordMatrixCallTokenRefreshFailure(error);
-              setSessionRefreshFailedDuringCall(true);
-              console.warn(
-                '[MatrixProvider] In-call Matrix token refresh failed:',
-                error,
-              );
-              return false;
+              existingClient.stopClient();
+            } catch {
+              // ignore stop errors during auth recovery
             }
           }
-          try {
-            existingClient.stopClient();
-          } catch {
-            // ignore stop errors during auth recovery
-          }
+          clientRef.current = null;
+          setClient(null);
+          setIsAuthenticated(false);
+          setIsMatrixAvailable(false);
+          setActiveMatrixUserId(null);
+          await initializeMatrixClient(freshToken);
+          return clientRef.current !== null;
+        } catch (error) {
+          console.error(
+            '[MatrixProvider] Failed to recover Matrix session:',
+            error,
+          );
+          return false;
+        } finally {
+          sessionRecoveryPromiseRef.current = null;
         }
-        clientRef.current = null;
-        setClient(null);
-        setIsAuthenticated(false);
-        setIsMatrixAvailable(false);
-        setActiveMatrixUserId(null);
-        await initializeMatrixClient(freshToken);
-        return clientRef.current !== null;
-      } catch (error) {
-        console.error(
-          '[MatrixProvider] Failed to recover Matrix session:',
-          error,
-        );
-        return false;
-      } finally {
-        sessionRecoveryPromiseRef.current = null;
-      }
-    })();
-    sessionRecoveryPromiseRef.current = recovery;
-    return recovery;
-  }, [initializeMatrixClient, refreshMatrixToken]);
+      })();
+      sessionRecoveryPromiseRef.current = recovery;
+      return recovery;
+    },
+    [initializeMatrixClient, tokenRefresher],
+  );
+
+  const refreshSession = React.useCallback(
+    () => recoverMatrixSession(),
+    [recoverMatrixSession],
+  );
 
   const retryMatrixConnection = React.useCallback(async (): Promise<void> => {
     if (connectionRetryPromiseRef.current) {
@@ -1079,7 +1087,8 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
     };
     const handleSessionLoggedOut = (event: unknown) => {
       if (!isMatrixUnknownTokenError(event)) return;
-      void recoverMatrixSession();
+      setConnectionStatus('disconnected');
+      void recoverMatrixSession(client.getAccessToken());
     };
     const handleSyncState = (
       state: unknown,
@@ -1099,6 +1108,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
         isMatrixUnknownTokenError(data?.error) ||
         isMatrixHttpUnauthorized(data?.error)
       ) {
+        setConnectionStatus('disconnected');
         const now = Date.now();
         if (now - lastSessionRecoveryAtRef.current < 15_000) {
           try {
@@ -1109,7 +1119,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
           return;
         }
         lastSessionRecoveryAtRef.current = now;
-        void recoverMatrixSession();
+        void recoverMatrixSession(client.getAccessToken());
         return;
       }
       if (isTransientMatrixNetworkError(data?.error)) {
@@ -2708,7 +2718,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
     unregisterRoomListener,
     registeredRoomListeners,
     markRoomRead,
-    refreshSession: recoverMatrixSession,
+    refreshSession,
     sessionRefreshFailedDuringCall,
   };
   React.useEffect(() => {
