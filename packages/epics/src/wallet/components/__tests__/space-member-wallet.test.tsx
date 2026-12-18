@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -117,9 +117,14 @@ vi.mock('../../../treasury/hooks/use-user-assets', () => ({
   }),
 }));
 vi.mock('../space-wallet-funds-dialogs', () => {
-  const stub = (name: string) => () => {
-    h.dialogs(name);
-    return <div data-testid={`dialog-${name}`} />;
+  const stub = (name: string) => (props: { addressOnly?: boolean }) => {
+    h.dialogs(name, props);
+    return (
+      <div
+        data-testid={`dialog-${name}`}
+        data-address-only={String(props.addressOnly === true)}
+      />
+    );
   };
   return {
     AddFundsDialog: stub('add'),
@@ -129,6 +134,28 @@ vi.mock('../space-wallet-funds-dialogs', () => {
 });
 
 import { SpaceMemberWallet } from '../space-member-wallet';
+import {
+  ActionCapabilitiesProvider,
+  type ActionCapabilitiesValue,
+} from '../../../common/action-capabilities';
+
+const hostCapabilities = (
+  createActions: string[] | undefined,
+): ActionCapabilitiesValue => ({
+  unsupportedActions: 'hide',
+  fullAppOrigin: 'https://app.example',
+  pipelineData: true,
+  voteLive: true,
+  createActions,
+});
+
+/** The wallet as a white-label host page renders it (`readOnly`). */
+const renderOnHost = (createActions: string[] | undefined) =>
+  render(
+    <ActionCapabilitiesProvider value={hostCapabilities(createActions)}>
+      <SpaceMemberWallet readOnly lang="en" spaceSlug="space-one" />
+    </ActionCapabilitiesProvider>,
+  );
 
 const ACTIONS = ['addFunds', 'sendFunds', 'withdrawFunds', 'payInvoice'];
 
@@ -200,5 +227,100 @@ describe('SpaceMemberWallet readOnly, energy Space: the treasury', () => {
     render(<SpaceMemberWallet readOnly lang="en" spaceSlug="space-one" />);
     expect(screen.queryByText(TREASURY)).toBeNull();
     expect(screen.queryByTestId('qr')).toBeNull();
+  });
+});
+
+describe.each([
+  ['a token Space', false],
+  ['an energy Space', true],
+])('SpaceMemberWallet on a host, %s', (_name, energy) => {
+  beforeEach(() => {
+    h.energyEnabled = energy;
+  });
+
+  it('without `wallet` the host wallet stays read-only, as before', () => {
+    for (const createActions of [
+      undefined,
+      [],
+      ['signal', 'agreement', 'contribution', 'quest', 'compass'],
+    ]) {
+      cleanup();
+      vi.clearAllMocks();
+      renderOnHost(createActions);
+      for (const label of ACTIONS) {
+        expect(screen.queryByText(label), label).toBeNull();
+      }
+      expect(h.dialogs).not.toHaveBeenCalled();
+      expect(h.useFundWallet).not.toHaveBeenCalled();
+      expect(h.transfer).not.toHaveBeenCalled();
+      if (energy) expect(screen.getByText(TREASURY)).toBeTruthy();
+    }
+  });
+
+  it('with `wallet`: Send and Withdraw by address only; no Add funds, no card hook', () => {
+    renderOnHost(['wallet']);
+
+    expect(screen.getByText('sendFunds')).toBeTruthy();
+    expect(screen.getByText('withdrawFunds')).toBeTruthy();
+    expect(screen.queryByText('addFunds')).toBeNull();
+    expect(screen.queryByTestId('dialog-add')).toBeNull();
+    for (const dialog of ['send', 'withdraw']) {
+      expect(
+        screen
+          .getByTestId(`dialog-${dialog}`)
+          .getAttribute('data-address-only'),
+        dialog,
+      ).toBe('true');
+    }
+    expect(h.useFundWallet).not.toHaveBeenCalled();
+    if (energy) {
+      // Pay invoice replaces the read-only treasury card.
+      expect(screen.getByText('payInvoice')).toBeTruthy();
+      expect(screen.queryByText(TREASURY)).toBeNull();
+    } else {
+      expect(screen.queryByText('payInvoice')).toBeNull();
+    }
+  });
+});
+
+describe('SpaceMemberWallet Pay invoice', () => {
+  beforeEach(() => {
+    h.energyEnabled = true;
+  });
+
+  it('on a host with `wallet`: the treasury transfer with the signer check, no bank details', () => {
+    renderOnHost(['wallet']);
+    fireEvent.click(screen.getByText('payInvoice'));
+
+    expect(screen.getByText('payTitle')).toBeTruthy();
+    expect(screen.queryByText('bankAccount')).toBeNull();
+    expect(screen.queryByText('bankMissing')).toBeNull();
+    expect(screen.getAllByText(TREASURY).length).toBeGreaterThan(0);
+    expect(h.transfer).toHaveBeenCalled();
+    for (const [options] of h.transfer.mock.calls) {
+      expect(options).toEqual({
+        authToken: 'jwt',
+        signerGuard: { profileAddress: '0xabc' },
+      });
+    }
+  });
+
+  it('in the main app: bank details shown, no signer check (unchanged)', () => {
+    render(<SpaceMemberWallet lang="en" spaceSlug="space-one" />);
+    fireEvent.click(screen.getByText('payInvoice'));
+
+    expect(screen.getByText('bankAccount')).toBeTruthy();
+    expect(h.transfer).toHaveBeenCalled();
+    for (const [options] of h.transfer.mock.calls) {
+      expect(options).toEqual({ authToken: 'jwt', signerGuard: undefined });
+    }
+    for (const dialog of ['send', 'withdraw']) {
+      expect(
+        screen
+          .getByTestId(`dialog-${dialog}`)
+          .getAttribute('data-address-only'),
+        dialog,
+      ).toBe('false');
+    }
   });
 });

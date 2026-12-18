@@ -46,6 +46,7 @@ describe('createActions in the config', () => {
       'contribution',
       'quest',
       'compass',
+      'wallet',
     ]);
   });
 

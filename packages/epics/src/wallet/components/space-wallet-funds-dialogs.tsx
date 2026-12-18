@@ -39,12 +39,24 @@ import {
   isFiatStablecoinAddress,
 } from './space-wallet-model';
 import { WalletQrScanButton } from './wallet-qr-scan-button';
+import { signerErrorMessage } from './signer-error';
 import type { WalletPaymentQr } from '../payment-qr';
 
 type DialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   personSlug: string;
+};
+
+type TransferDialogProps = DialogProps & {
+  /**
+   * The transfer by address only, for a delivery that offers the wallet's
+   * on-chain transfers and nothing else: Send takes a typed or scanned
+   * address (no directory, no memo, no top-up links), Withdraw has no bank
+   * choice. Every transfer is also refused unless the signing wallet is the
+   * wallet on the person's profile. Off by default (the main app).
+   */
+  addressOnly?: boolean;
 };
 
 function WalletDialog({
@@ -439,7 +451,8 @@ export function SendFundsDialog({
   open,
   onOpenChange,
   personSlug,
-}: DialogProps) {
+  addressOnly = false,
+}: TransferDialogProps) {
   const t = useTranslations('SpaceWallet');
   const { person } = useMe();
   const name = [person?.name, person?.surname].filter(Boolean).join(' ');
@@ -458,6 +471,14 @@ export function SendFundsDialog({
         spaces={[]}
         fallbackName={name || personSlug}
         framed={false}
+        {...(addressOnly
+          ? {
+              recipients: 'address' as const,
+              memo: false,
+              topUp: false,
+              checkSigner: true,
+            }
+          : {})}
       />
     </WalletDialog>
   );
@@ -517,8 +538,11 @@ const BASE_ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 
 function WithdrawToAddress({
   onTransferringChange,
+  checkSigner = false,
 }: {
   onTransferringChange?: (pending: boolean) => void;
+  /** Refuse unless the signing wallet is the profile's wallet. */
+  checkSigner?: boolean;
 }) {
   const t = useTranslations('SpaceWallet');
   const locale = useLocale();
@@ -531,7 +555,12 @@ function WithdrawToAddress({
     manualUpdate: reloadAssets,
   } = useUserAssets({ personSlug: person?.slug });
   const { transferTokens, isTransferring, transferError } =
-    useTransferTokensMutation({ authToken: jwt });
+    useTransferTokensMutation({
+      authToken: jwt,
+      signerGuard: checkSigner
+        ? { profileAddress: person?.address ?? null }
+        : undefined,
+    });
   const ownAddress = person?.address?.trim() ?? '';
   const stablecoins = assets.filter(
     (asset) =>
@@ -726,9 +755,10 @@ function WithdrawToAddress({
       </div>
       {transferError ? (
         <p className="text-1 text-error-11">
-          {transferError instanceof Error
-            ? transferError.message
-            : t('withdrawFailed')}
+          {signerErrorMessage(transferError, t) ??
+            (transferError instanceof Error
+              ? transferError.message
+              : t('withdrawFailed'))}
         </p>
       ) : null}
       <Button
@@ -754,9 +784,12 @@ export function WithdrawFundsDialog({
   open,
   onOpenChange,
   personSlug,
-}: DialogProps) {
+  addressOnly = false,
+}: TransferDialogProps) {
   const t = useTranslations('SpaceWallet');
-  const [step, setStep] = useState<'choose' | 'address' | 'bank'>('choose');
+  // By address only: the address form is the whole dialog (no bank choice).
+  const firstStep = addressOnly ? 'address' : 'choose';
+  const [step, setStep] = useState<'choose' | 'address' | 'bank'>(firstStep);
   const [transferPending, setTransferPending] = useState(false);
 
   return (
@@ -766,7 +799,7 @@ export function WithdrawFundsDialog({
         // Closing while a wallet signature is in flight would remount the form
         // and let a second submit race the first writeContract.
         if (!next && transferPending) return;
-        if (!next) setStep('choose');
+        if (!next) setStep(firstStep);
         onOpenChange(next);
       }}
       title={
@@ -790,15 +823,20 @@ export function WithdrawFundsDialog({
       ) : null}
       {/* Keep the address form mounted so a pending transfer is not reset by Back. */}
       <div className={step === 'address' ? 'flex flex-col gap-4' : 'hidden'}>
-        <BackButton
-          onClick={() => {
-            if (transferPending) return;
-            setStep('choose');
-          }}
+        {addressOnly ? null : (
+          <BackButton
+            onClick={() => {
+              if (transferPending) return;
+              setStep('choose');
+            }}
+          />
+        )}
+        <WithdrawToAddress
+          onTransferringChange={setTransferPending}
+          checkSigner={addressOnly}
         />
-        <WithdrawToAddress onTransferringChange={setTransferPending} />
       </div>
-      {step === 'bank' ? (
+      {step === 'bank' && !addressOnly ? (
         <div className="flex flex-col gap-4">
           <BackButton onClick={() => setStep('choose')} />
           <VirtualBankAccountFlow personSlug={personSlug} />

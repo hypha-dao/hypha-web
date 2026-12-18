@@ -24,6 +24,7 @@ import {
   Label,
 } from '@hypha-platform/ui';
 import { cn, copyToClipboard } from '@hypha-platform/ui-utils';
+import { useWalletTransfersEnabled } from '../../common/action-capabilities';
 import { useSpaceMenuLabel } from '../../common/use-named-space-screen';
 import { useMemberEnergyCommunities } from '../../people/components/member-home-energy-panel';
 import { SpaceAccessDenied } from '../../spaces/components/space-access-denied';
@@ -58,6 +59,7 @@ import {
   type WalletHolding,
   type WalletTokenRef,
 } from './space-wallet-model';
+import { signerErrorMessage } from './signer-error';
 
 type SpaceMemberWalletProps = {
   lang: string;
@@ -66,6 +68,13 @@ type SpaceMemberWalletProps = {
    * Show the balances only: no Add funds, Send, Withdraw or Pay buttons, none
    * of their dialogs and none of the wallet and funding hooks they use. For a
    * delivery that cannot offer those actions. Off by default (the main app).
+   *
+   * Where the delivery's capabilities enable wallet transfers (`wallet`, see
+   * `useWalletTransfersEnabled`), a read-only wallet still offers its
+   * on-chain transfers: Send and Withdraw to an address, and Pay to the
+   * Space's treasury. Adding funds, bank flows, the directory of recipients
+   * and the Space's bank details stay out, and every transfer is refused
+   * unless the signing wallet is the wallet on the person's profile.
    */
   readOnly?: boolean;
 };
@@ -219,6 +228,7 @@ function PayTreasuryForm({
   amount,
   onTokenChange,
   onAmountChange,
+  checkSigner,
 }: {
   treasury: string;
   holdings: WalletHolding[];
@@ -226,13 +236,19 @@ function PayTreasuryForm({
   amount: string;
   onTokenChange: (token: string) => void;
   onAmountChange: (amount: string) => void;
+  checkSigner: boolean;
 }) {
   const t = useTranslations('SpaceWallet');
   const locale = useLocale();
   const { person } = useMe();
   const { jwt } = useJwt();
   const { transferTokens, isTransferring, transferError } =
-    useTransferTokensMutation({ authToken: jwt });
+    useTransferTokensMutation({
+      authToken: jwt,
+      signerGuard: checkSigner
+        ? { profileAddress: person?.address ?? null }
+        : undefined,
+    });
   const [sent, setSent] = useState(false);
   const stablecoins = holdings.filter(
     (holding) =>
@@ -316,9 +332,10 @@ function PayTreasuryForm({
       </div>
       {transferError ? (
         <p className="text-1 text-error-11">
-          {transferError instanceof Error
-            ? transferError.message
-            : t('withdrawFailed')}
+          {signerErrorMessage(transferError, t) ??
+            (transferError instanceof Error
+              ? transferError.message
+              : t('withdrawFailed'))}
         </p>
       ) : null}
       <Button
@@ -343,6 +360,8 @@ function PayInvoiceDialog({
   treasuryAddress,
   treasuryLoading,
   holdings,
+  bankDetails,
+  checkSigner,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -354,6 +373,10 @@ function PayInvoiceDialog({
   treasuryAddress: string | null;
   treasuryLoading: boolean;
   holdings: WalletHolding[];
+  /** Show the Space's bank account block (lines and bank QR). */
+  bankDetails: boolean;
+  /** Refuse the treasury transfer unless the signer is the profile's wallet. */
+  checkSigner: boolean;
 }) {
   const t = useTranslations('SpaceWallet');
   const lines = bankLines(bank);
@@ -425,40 +448,42 @@ function PayInvoiceDialog({
             ? '…'
             : t('billUnavailable')}
         </p>
-        <div className="flex flex-col gap-1">
-          <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
-            {t('bankAccount')}
-          </p>
-          {lines.length > 0 ? (
-            lines.map((line) => (
-              <button
-                key={line}
-                type="button"
-                className="break-all text-left text-2 underline-offset-2 hover:underline"
-                onClick={() => copyToClipboard(line)}
-              >
-                {line}
-              </button>
-            ))
-          ) : (
-            <p className="text-1 text-neutral-11">{t('bankMissing')}</p>
-          )}
-          {!treasuryAddress && !treasuryLoading && bankQr ? (
-            <>
-              <p className="text-1 text-neutral-11">{t('scanHint')}</p>
-              <div className="flex justify-center bg-white p-4">
-                <QRCodeSVG
-                  value={bankQr}
-                  size={180}
-                  bgColor="#ffffff"
-                  fgColor="#111111"
-                  level="M"
-                  title={spaceTitle || t('payTitle')}
-                />
-              </div>
-            </>
-          ) : null}
-        </div>
+        {bankDetails ? (
+          <div className="flex flex-col gap-1">
+            <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
+              {t('bankAccount')}
+            </p>
+            {lines.length > 0 ? (
+              lines.map((line) => (
+                <button
+                  key={line}
+                  type="button"
+                  className="break-all text-left text-2 underline-offset-2 hover:underline"
+                  onClick={() => copyToClipboard(line)}
+                >
+                  {line}
+                </button>
+              ))
+            ) : (
+              <p className="text-1 text-neutral-11">{t('bankMissing')}</p>
+            )}
+            {!treasuryAddress && !treasuryLoading && bankQr ? (
+              <>
+                <p className="text-1 text-neutral-11">{t('scanHint')}</p>
+                <div className="flex justify-center bg-white p-4">
+                  <QRCodeSVG
+                    value={bankQr}
+                    size={180}
+                    bgColor="#ffffff"
+                    fgColor="#111111"
+                    level="M"
+                    title={spaceTitle || t('payTitle')}
+                  />
+                </div>
+              </>
+            ) : null}
+          </div>
+        ) : null}
         <div className="flex flex-col gap-2">
           <p className="text-1 tracking-[0.12em] text-neutral-11 uppercase">
             {t('treasury')}
@@ -493,6 +518,7 @@ function PayInvoiceDialog({
                 amount={payAmount}
                 onTokenChange={changePayToken}
                 onAmountChange={setAmount}
+                checkSigner={checkSigner}
               />
             </>
           ) : treasuryLoading ? (
@@ -519,6 +545,11 @@ export function SpaceMemberWallet({
   readOnly = false,
 }: SpaceMemberWalletProps) {
   const t = useTranslations('SpaceWallet');
+  const walletTransfers = useWalletTransfersEnabled();
+  // Read-only, with the on-chain transfers lifted by the delivery's
+  // capabilities (see `readOnly`).
+  const transfersOnly = readOnly && walletTransfers;
+  const canTransfer = !readOnly || transfersOnly;
   const screenTitle = useSpaceMenuLabel(spaceSlug, 'wallet');
   const tTypes = useTranslations('AgreementFlow');
   const locale = useLocale();
@@ -728,9 +759,11 @@ export function SpaceMemberWallet({
           billAmount={community?.settleAmount ?? null}
           billLoading={isBillLoading}
           onAdd={readOnly ? undefined : openFunds('add')}
-          onSend={readOnly ? undefined : openFunds('send')}
-          onWithdraw={readOnly ? undefined : openFunds('withdraw')}
-          readOnly={readOnly}
+          onSend={canTransfer ? openFunds('send') : undefined}
+          onWithdraw={canTransfer ? openFunds('withdraw') : undefined}
+          canPay={canTransfer}
+          bankDetails={!readOnly}
+          checkSigner={transfersOnly}
           spaceTitle={space?.title || community?.spaceTitle || spaceSlug}
           bank={community?.bank ?? null}
           treasuryAddress={treasuryAddress}
@@ -745,8 +778,8 @@ export function SpaceMemberWallet({
           locale={locale}
           fundsLabel={fundsLabel}
           onAdd={readOnly ? undefined : openFunds('add')}
-          onSend={readOnly ? undefined : openFunds('send')}
-          onWithdraw={readOnly ? undefined : openFunds('withdraw')}
+          onSend={canTransfer ? openFunds('send') : undefined}
+          onWithdraw={canTransfer ? openFunds('withdraw') : undefined}
           catalogueLoading={isCatalogueLoading}
           catalogueFailed={Boolean(catalogueError)}
           typeLabel={(type, part) =>
@@ -759,25 +792,29 @@ export function SpaceMemberWallet({
         />
       )}
       {readOnly ? null : (
+        <AddFundsWithCard
+          open={fundsDialog === 'add'}
+          onOpenChange={(open) => setFundsDialog(open ? 'add' : null)}
+          personSlug={person.slug}
+          address={fundAddress}
+        />
+      )}
+      {canTransfer ? (
         <>
-          <AddFundsWithCard
-            open={fundsDialog === 'add'}
-            onOpenChange={(open) => setFundsDialog(open ? 'add' : null)}
-            personSlug={person.slug}
-            address={fundAddress}
-          />
           <SendFundsDialog
             open={fundsDialog === 'send'}
             onOpenChange={(open) => setFundsDialog(open ? 'send' : null)}
             personSlug={person.slug}
+            addressOnly={transfersOnly}
           />
           <WithdrawFundsDialog
             open={fundsDialog === 'withdraw'}
             onOpenChange={(open) => setFundsDialog(open ? 'withdraw' : null)}
             personSlug={person.slug}
+            addressOnly={transfersOnly}
           />
         </>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -828,7 +865,9 @@ function EnergyWallet({
   onAdd,
   onSend,
   onWithdraw,
-  readOnly,
+  canPay,
+  bankDetails,
+  checkSigner,
   spaceTitle,
   bank,
   treasuryAddress,
@@ -847,7 +886,12 @@ function EnergyWallet({
   onAdd?: () => void;
   onSend?: () => void;
   onWithdraw?: () => void;
-  readOnly: boolean;
+  /** Offer Pay invoice (the treasury transfer); otherwise a treasury card. */
+  canPay: boolean;
+  /** Show the Space's bank details in Pay invoice. */
+  bankDetails: boolean;
+  /** Refuse the treasury transfer unless the signer is the profile's wallet. */
+  checkSigner: boolean;
   spaceTitle: string;
   bank: MemberEnergyBankPay | null;
   treasuryAddress: string | null;
@@ -908,7 +952,7 @@ function EnergyWallet({
                 : t('billHint')
             }
           />
-          {readOnly ? null : (
+          {canPay ? (
             <Button
               type="button"
               variant="outline"
@@ -918,7 +962,7 @@ function EnergyWallet({
             >
               {t('payInvoice')}
             </Button>
-          )}
+          ) : null}
         </WalletCard>
 
         <WalletCard label={t('savings')} meta={t('thisMonth')}>
@@ -949,7 +993,7 @@ function EnergyWallet({
           />
         ) : null}
 
-        {readOnly ? (
+        {!canPay ? (
           <TreasuryCard
             spaceTitle={spaceTitle}
             treasuryAddress={treasuryAddress}
@@ -957,7 +1001,7 @@ function EnergyWallet({
           />
         ) : null}
       </div>
-      {readOnly ? null : (
+      {canPay ? (
         <PayInvoiceDialog
           open={payOpen}
           onOpenChange={onPayOpenChange}
@@ -969,8 +1013,10 @@ function EnergyWallet({
           treasuryAddress={treasuryAddress}
           treasuryLoading={treasuryLoading}
           holdings={holdings}
+          bankDetails={bankDetails}
+          checkSigner={checkSigner}
         />
-      )}
+      ) : null}
     </>
   );
 }
@@ -1038,43 +1084,55 @@ function FundsCard({
   onWithdraw?: () => void;
 }) {
   const t = useTranslations('SpaceWallet');
-  // Without handlers (a read-only wallet) the card shows the figure only.
-  const actionable = Boolean(onAdd && onSend && onWithdraw);
+  // Each action shows only with its handler; without any (a read-only
+  // wallet) the card shows the figure only.
+  const actionable = Boolean(onAdd || onSend || onWithdraw);
 
   return (
     <WalletCard label={t('funds')} meta={t('available')}>
       <Amount value={fundsLabel} hint={t('fundsHint')} />
       {actionable ? (
         <div className="flex flex-col gap-2">
-          <Button type="button" className="w-full" onClick={onAdd}>
-            <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
-            {t('addFunds')}
-          </Button>
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              colorVariant="neutral"
-              className="w-full"
-              onClick={onSend}
-            >
-              <ArrowUpFromLine
-                className="size-3.5"
-                strokeWidth={1.5}
-                aria-hidden
-              />
-              {t('sendFunds')}
+          {onAdd ? (
+            <Button type="button" className="w-full" onClick={onAdd}>
+              <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
+              {t('addFunds')}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              colorVariant="neutral"
-              className="w-full"
-              onClick={onWithdraw}
-            >
-              <Landmark className="size-3.5" strokeWidth={1.5} aria-hidden />
-              {t('withdrawFunds')}
-            </Button>
+          ) : null}
+          <div
+            className={cn(
+              'grid gap-2',
+              onSend && onWithdraw ? 'grid-cols-2' : 'grid-cols-1',
+            )}
+          >
+            {onSend ? (
+              <Button
+                type="button"
+                variant="outline"
+                colorVariant="neutral"
+                className="w-full"
+                onClick={onSend}
+              >
+                <ArrowUpFromLine
+                  className="size-3.5"
+                  strokeWidth={1.5}
+                  aria-hidden
+                />
+                {t('sendFunds')}
+              </Button>
+            ) : null}
+            {onWithdraw ? (
+              <Button
+                type="button"
+                variant="outline"
+                colorVariant="neutral"
+                className="w-full"
+                onClick={onWithdraw}
+              >
+                <Landmark className="size-3.5" strokeWidth={1.5} aria-hidden />
+                {t('withdrawFunds')}
+              </Button>
+            ) : null}
           </div>
         </div>
       ) : null}
