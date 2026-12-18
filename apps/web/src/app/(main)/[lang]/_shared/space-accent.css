@@ -287,18 +287,18 @@ html:has([data-space-theme='fixed']) {
   --color-page-background: var(--space-theme-paper);
   --background-2: var(--space-theme-paper);
   --color-background-2: var(--space-theme-paper);
-  --background: color-mix(in srgb, white 22%, var(--space-theme-paper));
-  --background-1: color-mix(in srgb, white 22%, var(--space-theme-paper));
-  --color-background: color-mix(in srgb, white 22%, var(--space-theme-paper));
-  --color-background-1: color-mix(in srgb, white 22%, var(--space-theme-paper));
+  --background: color-mix(in srgb, white 8%, var(--space-theme-paper));
+  --background-1: color-mix(in srgb, white 8%, var(--space-theme-paper));
+  --color-background: color-mix(in srgb, white 8%, var(--space-theme-paper));
+  --color-background-1: color-mix(in srgb, white 8%, var(--space-theme-paper));
   --foreground: var(--space-theme-ink);
   --color-foreground: var(--space-theme-ink);
   --sidebar: var(--space-theme-paper);
   --color-sidebar: var(--space-theme-paper);
   --sidebar-foreground: var(--space-theme-ink);
   --color-sidebar-foreground: var(--space-theme-ink);
-  --card: color-mix(in srgb, white 22%, var(--space-theme-paper));
-  --color-card: color-mix(in srgb, white 22%, var(--space-theme-paper));
+  --card: color-mix(in srgb, white 8%, var(--space-theme-paper));
+  --color-card: color-mix(in srgb, white 8%, var(--space-theme-paper));
   --card-foreground: var(--space-theme-ink);
   --color-card-foreground: var(--space-theme-ink);
   --border: color-mix(in srgb, var(--space-theme-ink) 16%, transparent);
@@ -309,6 +309,84 @@ html:has([data-space-theme='fixed']) {
   --color-accent-11: var(--space-theme-deep);
   --accent-contrast: var(--space-theme-ink);
   --color-accent-contrast: var(--space-theme-ink);
+  --neutral-1: var(--space-theme-paper);
+  --neutral-2: color-mix(in srgb, white 35%, var(--space-theme-paper));
+  --neutral-3: color-mix(
+    in srgb,
+    var(--space-theme-ink) 7%,
+    var(--space-theme-paper)
+  );
+  --neutral-4: color-mix(
+    in srgb,
+    var(--space-theme-ink) 11%,
+    var(--space-theme-paper)
+  );
+  --neutral-5: color-mix(
+    in srgb,
+    var(--space-theme-ink) 16%,
+    var(--space-theme-paper)
+  );
+  --neutral-6: color-mix(
+    in srgb,
+    var(--space-theme-ink) 24%,
+    var(--space-theme-paper)
+  );
+  --neutral-7: color-mix(
+    in srgb,
+    var(--space-theme-ink) 34%,
+    var(--space-theme-paper)
+  );
+  --neutral-8: color-mix(
+    in srgb,
+    var(--space-theme-ink) 48%,
+    var(--space-theme-paper)
+  );
+  --neutral-9: color-mix(
+    in srgb,
+    var(--space-theme-ink) 62%,
+    var(--space-theme-paper)
+  );
+  --neutral-10: color-mix(
+    in srgb,
+    var(--space-theme-ink) 74%,
+    var(--space-theme-paper)
+  );
+  --neutral-11: color-mix(
+    in srgb,
+    var(--space-theme-ink) 86%,
+    var(--space-theme-paper)
+  );
+  --neutral-12: var(--space-theme-ink);
+  --color-neutral-1: var(--neutral-1);
+  --color-neutral-2: var(--neutral-2);
+  --color-neutral-3: var(--neutral-3);
+  --color-neutral-4: var(--neutral-4);
+  --color-neutral-5: var(--neutral-5);
+  --color-neutral-6: var(--neutral-6);
+  --color-neutral-7: var(--neutral-7);
+  --color-neutral-8: var(--neutral-8);
+  --color-neutral-9: var(--neutral-9);
+  --color-neutral-10: var(--neutral-10);
+  --color-neutral-11: var(--neutral-11);
+  --color-neutral-12: var(--neutral-12);
+  --background-3: var(--neutral-3);
+  --background-4: var(--neutral-4);
+  --background-5: var(--neutral-5);
+  --color-background-3: var(--neutral-3);
+  --color-background-4: var(--neutral-4);
+  --color-background-5: var(--neutral-5);
+  --muted: var(--neutral-3);
+  --color-muted: var(--neutral-3);
+  --muted-foreground: var(--neutral-9);
+  --color-muted-foreground: var(--neutral-9);
+  --popover: var(--background);
+  --color-popover: var(--background);
+  --popover-foreground: var(--space-theme-ink);
+  --color-popover-foreground: var(--space-theme-ink);
+  --secondary: var(--neutral-3);
+  --color-secondary: var(--neutral-3);
+  --secondary-foreground: var(--space-theme-ink);
+  --color-secondary-foreground: var(--space-theme-ink);
 }
 
 [data-space-theme='fixed'] {
@@ -380,6 +458,86 @@ html[data-theme='dark']:has([data-space-theme='fixed']) {
   --color-accent-11: var(--space-theme-accent);
   --accent-contrast: var(--space-theme-ink);
   --color-accent-contrast: var(--space-theme-ink);
+  --neutral-1: var(--space-theme-ink);
+  --neutral-2: color-mix(
+    in srgb,
+    var(--space-theme-paper) 6%,
+    var(--space-theme-ink)
+  );
+  --neutral-3: color-mix(
+    in srgb,
+    var(--space-theme-paper) 10%,
+    var(--space-theme-ink)
+  );
+  --neutral-4: color-mix(
+    in srgb,
+    var(--space-theme-paper) 16%,
+    var(--space-theme-ink)
+  );
+  --neutral-5: color-mix(
+    in srgb,
+    var(--space-theme-paper) 22%,
+    var(--space-theme-ink)
+  );
+  --neutral-6: color-mix(
+    in srgb,
+    var(--space-theme-paper) 32%,
+    var(--space-theme-ink)
+  );
+  --neutral-7: color-mix(
+    in srgb,
+    var(--space-theme-paper) 44%,
+    var(--space-theme-ink)
+  );
+  --neutral-8: color-mix(
+    in srgb,
+    var(--space-theme-paper) 56%,
+    var(--space-theme-ink)
+  );
+  --neutral-9: color-mix(
+    in srgb,
+    var(--space-theme-paper) 68%,
+    var(--space-theme-ink)
+  );
+  --neutral-10: color-mix(
+    in srgb,
+    var(--space-theme-paper) 78%,
+    var(--space-theme-ink)
+  );
+  --neutral-11: color-mix(
+    in srgb,
+    var(--space-theme-paper) 88%,
+    var(--space-theme-ink)
+  );
+  --neutral-12: var(--space-theme-paper);
+  --color-neutral-1: var(--neutral-1);
+  --color-neutral-2: var(--neutral-2);
+  --color-neutral-3: var(--neutral-3);
+  --color-neutral-4: var(--neutral-4);
+  --color-neutral-5: var(--neutral-5);
+  --color-neutral-6: var(--neutral-6);
+  --color-neutral-7: var(--neutral-7);
+  --color-neutral-8: var(--neutral-8);
+  --color-neutral-9: var(--neutral-9);
+  --color-neutral-10: var(--neutral-10);
+  --color-neutral-11: var(--neutral-11);
+  --color-neutral-12: var(--neutral-12);
+  --background-3: var(--neutral-3);
+  --background-4: var(--neutral-4);
+  --color-background-3: var(--neutral-3);
+  --color-background-4: var(--neutral-4);
+  --muted: var(--neutral-3);
+  --color-muted: var(--neutral-3);
+  --muted-foreground: var(--neutral-9);
+  --color-muted-foreground: var(--neutral-9);
+  --popover: var(--background);
+  --color-popover: var(--background);
+  --popover-foreground: var(--space-theme-paper);
+  --color-popover-foreground: var(--space-theme-paper);
+  --secondary: var(--neutral-3);
+  --color-secondary: var(--neutral-3);
+  --secondary-foreground: var(--space-theme-paper);
+  --color-secondary-foreground: var(--space-theme-paper);
 }
 
 .dark [data-space-theme='fixed'],
@@ -412,7 +570,10 @@ html:has([data-space-theme='fixed']) .text-accent-contrast {
 
 [data-space-button='soft'] :is(button, a.inline-flex):not(.rounded-full),
 html:has([data-space-button='soft'])
-  :is(button, a.inline-flex):not(.rounded-full) {
+  :is(button, a.inline-flex):not(.rounded-full),
+[data-space-button='soft'] div.border:not(.rounded-full):not(:has(div)),
+html:has([data-space-button='soft'])
+  div.border:not(.rounded-full):not(:has(div)) {
   border-radius: 8px;
 }
 
