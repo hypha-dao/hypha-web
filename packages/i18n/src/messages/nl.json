@@ -4042,7 +4042,6 @@
     "you": "Jij",
     "reactButton": "Reageren",
     "addReactionButton": "Reactie toevoegen",
-    "reactionBadgeLabel": "{emoji}, {count, plural, one {# reactie} other {# reacties}}",
     "replyButton": "Antwoord",
     "editButton": "Bericht bewerken",
     "editingMessage": "Bericht bewerken",

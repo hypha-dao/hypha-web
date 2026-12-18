@@ -15,6 +15,7 @@ import type { TranslationValues } from 'next-intl';
 import {
   Compass,
   Smile,
+  SmilePlus,
   X,
   Pencil,
   Reply,
@@ -1687,86 +1688,6 @@ function ReactionReactorsTooltip({
   );
 }
 
-function ChatReactionCluster({
-  className,
-  reactions,
-  hiddenCount,
-  canReact,
-  onReact,
-  roomId,
-  resolveLabel,
-  t,
-}: {
-  className?: string;
-  reactions: Reaction[];
-  hiddenCount: number;
-  canReact: boolean;
-  onReact?: (emoji: string) => void | Promise<void>;
-  roomId?: string | null;
-  resolveLabel?: (userId: string) => string;
-  t: (key: string, values?: TranslationValues) => string;
-}) {
-  return (
-    <div
-      data-testid="chat-message-reactions"
-      className={cn('flex w-fit flex-wrap items-center gap-1', className)}
-    >
-      {reactions.map((reaction) => {
-        const solo = reaction.count <= 1;
-        const pill = (
-          <button
-            type="button"
-            disabled={!canReact}
-            aria-pressed={Boolean(reaction.includesCurrentUser)}
-            onClick={() => {
-              if (canReact && onReact) {
-                void onReact(reaction.emoji);
-              }
-            }}
-            aria-label={t('reactionBadgeLabel', {
-              emoji: reaction.emoji,
-              count: reaction.count,
-            })}
-            className={cn(
-              'inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border border-black/10 bg-background text-base leading-none shadow-md',
-              solo ? 'w-7 px-0' : 'gap-0.5 px-1.5',
-              reaction.includesCurrentUser && 'ring-2 ring-accent-9/50',
-              canReact ? 'cursor-pointer' : 'cursor-default',
-            )}
-          >
-            <span aria-hidden>{reaction.emoji}</span>
-            {solo ? null : (
-              <span className="text-[11px] font-medium tabular-nums text-foreground/70">
-                {reaction.count}
-              </span>
-            )}
-          </button>
-        );
-
-        if (resolveLabel && reaction.reactorUserIds?.length) {
-          return (
-            <ReactionReactorsTooltip
-              key={reaction.emoji}
-              reaction={reaction}
-              roomId={roomId}
-              resolveLabel={resolveLabel}
-              t={t}
-            >
-              {pill}
-            </ReactionReactorsTooltip>
-          );
-        }
-        return <Fragment key={reaction.emoji}>{pill}</Fragment>;
-      })}
-      {hiddenCount > 0 && (
-        <span className="text-xs text-muted-foreground">
-          {t('reactionsOverflow', { count: hiddenCount })}
-        </span>
-      )}
-    </div>
-  );
-}
-
 export function HumanChatPanelMessageBubble({
   resolveReactionReactorLabel,
   resolveMatrixMemberLabel,
@@ -1817,6 +1738,7 @@ export function HumanChatPanelMessageBubble({
       .filter((id): id is string => Boolean(id));
   }, [client, roomId]);
   const [hoverReactPickerOpen, setHoverReactPickerOpen] = useState(false);
+  const [inlineReactPickerOpen, setInlineReactPickerOpen] = useState(false);
   const [spoilerRevealed, setSpoilerRevealed] = useState(false);
   const textBodyRef = useRef<HTMLDivElement>(null);
   const messageIdRef = useRef(message.id);
@@ -2151,10 +2073,6 @@ export function HumanChatPanelMessageBubble({
     0,
     reactions.length - MAX_VISIBLE_REACTIONS,
   );
-  const pinsReactionOnImage =
-    (message.mediaSlots?.length === 1 &&
-      message.mediaSlots[0]?.msgtype === 'm.image') ||
-    (!message.mediaSlots?.length && message.media?.msgtype === 'm.image');
 
   const highlightMentionForViewer = Boolean(
     currentUserId &&
@@ -2545,23 +2463,8 @@ export function HumanChatPanelMessageBubble({
 
           {message.mediaSlots?.length === 1 &&
             message.mediaSlots[0]?.msgtype === 'm.image' && (
-              <div
-                className="relative mt-0.5 w-fit"
-                data-testid="chat-message-media-image"
-              >
+              <div className="mt-0.5" data-testid="chat-message-media-image">
                 <TimelineImageSlot media={message.mediaSlots[0]} tOpen={t} />
-                {visibleReactions.length > 0 && (
-                  <ChatReactionCluster
-                    className="absolute right-0 top-3 z-[2] translate-x-1/3"
-                    reactions={visibleReactions}
-                    hiddenCount={hiddenReactionCount}
-                    canReact={canReact}
-                    onReact={onReact}
-                    roomId={roomId}
-                    resolveLabel={resolveReactionReactorLabel}
-                    t={t}
-                  />
-                )}
               </div>
             )}
 
@@ -2636,84 +2539,70 @@ export function HumanChatPanelMessageBubble({
           {!message.mediaSlots?.length &&
             message.media &&
             message.media.msgtype === 'm.image' && (
-              <div className="relative mt-0.5 w-fit">
-                <div
-                  className={
-                    timelineImageFrameClass(message.media.mediaInfo).frame
-                  }
-                  data-testid="chat-message-media-image"
-                >
-                  {mediaPreviewUrl && mediaDownloadUrl ? (
-                    <>
-                      <a
-                        href={mediaDownloadUrl}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        tabIndex={
-                          message.media.spoiler && !spoilerRevealed ? -1 : 0
+              <div
+                className={cn(
+                  'mt-0.5',
+                  timelineImageFrameClass(message.media.mediaInfo).frame,
+                )}
+                data-testid="chat-message-media-image"
+              >
+                {mediaPreviewUrl && mediaDownloadUrl ? (
+                  <>
+                    <a
+                      href={mediaDownloadUrl}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      tabIndex={
+                        message.media.spoiler && !spoilerRevealed ? -1 : 0
+                      }
+                      aria-hidden={message.media.spoiler && !spoilerRevealed}
+                      onKeyDown={(e) => {
+                        const m = message.media;
+                        if (
+                          m?.spoiler &&
+                          !spoilerRevealed &&
+                          (e.key === 'Enter' || e.key === ' ')
+                        ) {
+                          e.preventDefault();
+                          e.stopPropagation();
                         }
-                        aria-hidden={message.media.spoiler && !spoilerRevealed}
-                        onKeyDown={(e) => {
-                          const m = message.media;
-                          if (
-                            m?.spoiler &&
-                            !spoilerRevealed &&
-                            (e.key === 'Enter' || e.key === ' ')
-                          ) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                          }
-                        }}
+                      }}
+                      className={cn(
+                        'block cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+                        message.media.spoiler &&
+                          !spoilerRevealed &&
+                          'pointer-events-none',
+                      )}
+                      aria-label={t('openAttachmentInNewTab')}
+                      title={t('openAttachmentInNewTab')}
+                    >
+                      <MatrixTimelineImage
+                        key={message.id}
+                        previewUrl={mediaPreviewUrl}
+                        downloadUrl={mediaDownloadUrl}
+                        alt={message.media.filename ?? ''}
                         className={cn(
-                          'block cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+                          timelineImageFrameClass(message.media.mediaInfo).img,
                           message.media.spoiler &&
                             !spoilerRevealed &&
-                            'pointer-events-none',
+                            'blur-2xl',
                         )}
-                        aria-label={t('openAttachmentInNewTab')}
-                        title={t('openAttachmentInNewTab')}
-                      >
-                        <MatrixTimelineImage
-                          key={message.id}
-                          previewUrl={mediaPreviewUrl}
-                          downloadUrl={mediaDownloadUrl}
-                          alt={message.media.filename ?? ''}
-                          className={cn(
-                            timelineImageFrameClass(message.media.mediaInfo)
-                              .img,
-                            message.media.spoiler &&
-                              !spoilerRevealed &&
-                              'blur-2xl',
-                          )}
-                        />
-                      </a>
-                      {!(message.media.spoiler && !spoilerRevealed) && (
-                        <ChatMediaAmbientOverlay />
-                      )}
-                      {message.media.spoiler && !spoilerRevealed && (
-                        <TimelineSpoilerRevealOverlay
-                          t={t}
-                          onReveal={() => setSpoilerRevealed(true)}
-                        />
-                      )}
-                    </>
-                  ) : (
-                    <p className="p-3 text-sm text-muted-foreground">
-                      {message.media.filename ?? t('attachmentUnavailable')}
-                    </p>
-                  )}
-                </div>
-                {visibleReactions.length > 0 && (
-                  <ChatReactionCluster
-                    className="absolute right-0 top-3 z-[2] translate-x-1/3"
-                    reactions={visibleReactions}
-                    hiddenCount={hiddenReactionCount}
-                    canReact={canReact}
-                    onReact={onReact}
-                    roomId={roomId}
-                    resolveLabel={resolveReactionReactorLabel}
-                    t={t}
-                  />
+                      />
+                    </a>
+                    {!(message.media.spoiler && !spoilerRevealed) && (
+                      <ChatMediaAmbientOverlay />
+                    )}
+                    {message.media.spoiler && !spoilerRevealed && (
+                      <TimelineSpoilerRevealOverlay
+                        t={t}
+                        onReveal={() => setSpoilerRevealed(true)}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <p className="p-3 text-sm text-muted-foreground">
+                    {message.media.filename ?? t('attachmentUnavailable')}
+                  </p>
                 )}
               </div>
             )}
@@ -2812,17 +2701,96 @@ export function HumanChatPanelMessageBubble({
             </span>
           )}
 
-          {visibleReactions.length > 0 && !pinsReactionOnImage && (
-            <ChatReactionCluster
-              className="relative z-[2] mt-1"
-              reactions={visibleReactions}
-              hiddenCount={hiddenReactionCount}
-              canReact={canReact}
-              onReact={onReact}
-              roomId={roomId}
-              resolveLabel={resolveReactionReactorLabel}
-              t={t}
-            />
+          {/* Reactions — craft hairline chips; inline add-reaction only when ≥1 reaction exists */}
+          {visibleReactions.length > 0 && (
+            <div
+              data-testid="chat-message-reactions"
+              className="mt-0.5 flex flex-wrap items-center gap-0.5"
+            >
+              {visibleReactions.map((reaction) => {
+                const pill = (
+                  <button
+                    type="button"
+                    disabled={!canReact}
+                    aria-pressed={Boolean(reaction.includesCurrentUser)}
+                    onClick={() => {
+                      if (canReact && onReact) {
+                        void onReact(reaction.emoji);
+                      }
+                    }}
+                    className={cn(
+                      /* Quiet Mentions-adjacent chips: hairline border, compact height */
+                      'inline-flex h-[18px] min-w-0 shrink-0 items-center gap-0.5 rounded-md border px-1 text-[11px] tabular-nums leading-none transition-colors',
+                      reaction.includesCurrentUser
+                        ? 'border-accent-9/40 bg-accent-9/10 hover:bg-accent-9/15 dark:border-accent-10/35 dark:bg-accent-9/14'
+                        : 'border-border/50 bg-transparent hover:bg-muted/40',
+                      canReact ? 'cursor-pointer' : 'cursor-default opacity-80',
+                    )}
+                  >
+                    <span className="text-xs leading-none" aria-hidden>
+                      {reaction.emoji}
+                    </span>
+                    <span
+                      className={cn(
+                        'text-[10px] font-medium leading-none',
+                        reaction.includesCurrentUser
+                          ? 'text-accent-11'
+                          : 'text-foreground/60',
+                      )}
+                    >
+                      {reaction.count}
+                    </span>
+                  </button>
+                );
+
+                if (
+                  resolveReactionReactorLabel &&
+                  reaction.reactorUserIds?.length
+                ) {
+                  return (
+                    <ReactionReactorsTooltip
+                      key={reaction.emoji}
+                      reaction={reaction}
+                      roomId={roomId}
+                      resolveLabel={resolveReactionReactorLabel}
+                      t={t}
+                    >
+                      {pill}
+                    </ReactionReactorsTooltip>
+                  );
+                }
+                return <Fragment key={reaction.emoji}>{pill}</Fragment>;
+              })}
+              {hiddenReactionCount > 0 && (
+                <span className="text-xs text-muted-foreground">
+                  {t('reactionsOverflow', { count: hiddenReactionCount })}
+                </span>
+              )}
+              {canReact && onReact && (
+                <HumanChatPanelEmojiPicker
+                  open={inlineReactPickerOpen}
+                  onOpenChange={setInlineReactPickerOpen}
+                  onEmojiSelect={(native) => {
+                    pushRecentChatReaction(native);
+                    void onReact(native);
+                  }}
+                  ariaLabel={t('addReactionButton')}
+                  align="start"
+                >
+                  <button
+                    type="button"
+                    className={cn(
+                      'inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-md border border-border/50',
+                      'bg-transparent text-foreground/60 transition-colors hover:bg-muted/40 hover:text-foreground',
+                    )}
+                    aria-label={t('addReactionButton')}
+                    aria-expanded={inlineReactPickerOpen}
+                  >
+                    <SmilePlus className="h-2.5 w-2.5" strokeWidth={2} />
+                  </button>
+                </HumanChatPanelEmojiPicker>
+              )}
+            </div>
           )}
         </div>
       </div>

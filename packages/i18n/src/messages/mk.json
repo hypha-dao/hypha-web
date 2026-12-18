@@ -4022,7 +4022,6 @@
     "you": "Ти",
     "reactButton": "Реагирај",
     "addReactionButton": "Додај реакција",
-    "reactionBadgeLabel": "{emoji}, {count, plural, one {# реакција} other {# реакции}}",
     "replyButton": "Одговори",
     "editButton": "Уреди порака",
     "editingMessage": "Уредување порака",

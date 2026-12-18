@@ -4070,7 +4070,6 @@
     "you": "You",
     "reactButton": "React",
     "addReactionButton": "Add reaction",
-    "reactionBadgeLabel": "{emoji}, {count, plural, one {# reaction} other {# reactions}}",
     "replyButton": "Reply",
     "editButton": "Edit message",
     "editingMessage": "Editing message",
