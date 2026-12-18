@@ -8,13 +8,23 @@ import {
   type SpaceTheme,
   type SpaceThemeTemplate,
 } from '@hypha-platform/core/space/theme';
-import { Button } from '@hypha-platform/ui';
+import { AddAttachment, Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { Camera, Video } from 'lucide-react';
+import { Video } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { mutate } from 'swr';
+import { SignalImagePicker } from '../../coherence/components/signal-image-picker';
 import { useSpaceThemePreview } from './space-theme-preview';
+
+const THEME_IMAGE_COUNT = 4;
+const THEME_DOCUMENT_COUNT = 4;
+/** Theme propose sends files in the request body, so keep them small. */
+const THEME_FILE_MAX_BYTES = 1_000_000;
+const THEME_IMAGE_ACCEPT =
+  'image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif';
+const THEME_DOCUMENT_ACCEPT =
+  '.pdf,.txt,.csv,.md,application/pdf,text/plain,text/csv,text/markdown';
 
 type SpaceThemeControlProps = {
   spaceId: number;
@@ -99,8 +109,67 @@ function readThemeImage(
 }
 
 async function readFiles(files: File[]) {
-  const images = await Promise.all(files.slice(0, 4).map(readThemeImage));
+  const images = await Promise.all(
+    files.slice(0, THEME_IMAGE_COUNT).map(readThemeImage),
+  );
   return images.filter((image) => image.dataBase64);
+}
+
+function fileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const data = result.includes(',') ? result.split(',')[1] : result;
+      if (!data) {
+        reject(new Error('propose_failed'));
+        return;
+      }
+      resolve(data);
+    };
+    reader.onerror = () => reject(new Error('propose_failed'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function isThemePdf(file: File) {
+  return (
+    file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+  );
+}
+
+function isThemeText(file: File) {
+  return file.type.startsWith('text/') || /\.(txt|csv|md)$/i.test(file.name);
+}
+
+/** PDF and text brand guides go with the screenshots in the propose call. */
+async function readThemeDocuments(files: File[]) {
+  const documents: Array<{
+    name: string;
+    mediaType: string;
+    dataBase64: string;
+  }> = [];
+  for (const file of files.slice(0, THEME_DOCUMENT_COUNT)) {
+    if (file.size > THEME_FILE_MAX_BYTES) {
+      throw new Error('propose_failed');
+    }
+    if (isThemePdf(file)) {
+      documents.push({
+        name: file.name,
+        mediaType: 'application/pdf',
+        dataBase64: await fileAsBase64(file),
+      });
+      continue;
+    }
+    if (isThemeText(file)) {
+      documents.push({
+        name: file.name,
+        mediaType: file.type.startsWith('text/') ? file.type : 'text/plain',
+        dataBase64: await fileAsBase64(file),
+      });
+    }
+  }
+  return documents;
 }
 
 export function SpaceThemeControl({
@@ -120,9 +189,9 @@ export function SpaceThemeControl({
   const [link, setLink] = React.useState('');
   const [note, setNote] = React.useState('');
   const [files, setFiles] = React.useState<File[]>([]);
+  const [documents, setDocuments] = React.useState<File[]>([]);
   const [showVideo, setShowVideo] = React.useState(false);
   const [videoUrl, setVideoUrl] = React.useState('');
-  const screenshotInput = React.useRef<HTMLInputElement>(null);
   const [busy, setBusy] = React.useState<'propose' | 'save' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const proposalTicket = React.useRef(0);
@@ -208,6 +277,7 @@ export function SpaceThemeControl({
     setError(null);
     try {
       const images = await readFiles(files);
+      const attachmentDocs = await readThemeDocuments(documents);
       const siteLink = link.trim();
       const videoLink = showVideo ? videoUrl.trim() : '';
       const response = await fetch('/api/v1/spaces/theme', {
@@ -225,6 +295,7 @@ export function SpaceThemeControl({
               .filter(Boolean)
               .join('\n') || undefined,
           images,
+          documents: attachmentDocs.length > 0 ? attachmentDocs : undefined,
         }),
       });
       const body = (await response.json().catch(() => null)) as {
@@ -258,19 +329,10 @@ export function SpaceThemeControl({
       ? HYPHA_SAVED_THEME
       : brandTheme;
 
-  function chooseScreenshots(event: React.ChangeEvent<HTMLInputElement>) {
-    const next = Array.from(event.target.files ?? []).slice(0, 4);
-    if (next.length > 0) setFiles(next);
-    event.target.value = '';
-  }
-
   function toggleVideo() {
     if (showVideo) setVideoUrl('');
     setShowVideo((current) => !current);
   }
-
-  const mediaButton =
-    'flex flex-col items-center justify-center gap-2 border px-2';
 
   return (
     <section className="flex flex-col gap-3">
@@ -319,56 +381,43 @@ export function SpaceThemeControl({
               className="border border-border/70 bg-transparent px-3 py-2"
             />
           </label>
-          <div className="flex flex-col gap-2 text-sm">
-            <input
-              ref={screenshotInput}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif,image/*"
-              multiple
-              className="sr-only"
-              onChange={chooseScreenshots}
-            />
-            <div
-              className="flex gap-2"
-              role="group"
-              aria-label={t('screenshots')}
-            >
-              <button
-                type="button"
-                aria-pressed={files.length > 0}
-                disabled={busy !== null}
-                onClick={() => screenshotInput.current?.click()}
-                style={{ width: 112, height: 112 }}
-                className={cn(
-                  mediaButton,
-                  files.length > 0
-                    ? 'border-foreground bg-foreground text-background'
-                    : 'border-border bg-background text-foreground hover:bg-neutral-2',
-                )}
-              >
-                <Camera className="size-5" strokeWidth={1.5} aria-hidden />
-                <span className="text-center text-1 leading-tight">
-                  {t('images')}
-                </span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={showVideo}
-                disabled={busy !== null}
-                onClick={toggleVideo}
-                style={{ width: 112, height: 112 }}
-                className={cn(
-                  mediaButton,
-                  showVideo
-                    ? 'border-foreground bg-foreground text-background'
-                    : 'border-border bg-background text-foreground hover:bg-neutral-2',
-                )}
-              >
-                <Video className="size-5" strokeWidth={1.5} aria-hidden />
-                <span className="text-center text-1 leading-tight">
-                  {t('video')}
-                </span>
-              </button>
+          <div className="flex flex-col gap-3 text-sm">
+            <div className="flex flex-col gap-2">
+              <p className="font-medium text-foreground">{t('screenshots')}</p>
+              <div role="group" aria-label={t('screenshots')}>
+                <SignalImagePicker
+                  label={t('images')}
+                  hint={t('imagesHint')}
+                  accept={THEME_IMAGE_ACCEPT}
+                  maxFiles={THEME_IMAGE_COUNT}
+                  maxBytes={THEME_FILE_MAX_BYTES}
+                  files={files}
+                  kept={[]}
+                  onFilesChange={setFiles}
+                  onKeptChange={() => undefined}
+                  disabled={busy !== null}
+                  beside={
+                    <button
+                      type="button"
+                      aria-pressed={showVideo}
+                      disabled={busy !== null}
+                      onClick={toggleVideo}
+                      style={{ width: 112, height: 112 }}
+                      className={cn(
+                        'flex flex-col items-center justify-center gap-2 border px-2',
+                        showVideo
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-border bg-background text-foreground hover:bg-neutral-2',
+                      )}
+                    >
+                      <Video className="size-5" strokeWidth={1.5} aria-hidden />
+                      <span className="text-center text-1 leading-tight">
+                        {t('video')}
+                      </span>
+                    </button>
+                  }
+                />
+              </div>
             </div>
             {showVideo ? (
               <label className="flex flex-col gap-1 text-sm">
@@ -387,13 +436,18 @@ export function SpaceThemeControl({
                 <span className="text-neutral-11">{t('videoHint')}</span>
               </label>
             ) : null}
-            {files.length > 0 ? (
-              <ul className="text-neutral-11">
-                {files.map((file, index) => (
-                  <li key={`${file.name}-${index}`}>{file.name}</li>
-                ))}
-              </ul>
-            ) : null}
+            <div className="flex flex-col gap-2">
+              <p className="font-medium text-foreground">{t('attachments')}</p>
+              <AddAttachment
+                accept={THEME_DOCUMENT_ACCEPT}
+                maxFiles={THEME_DOCUMENT_COUNT}
+                maxBytes={THEME_FILE_MAX_BYTES}
+                label={t('attachmentsHint')}
+                value={documents}
+                onChange={setDocuments}
+                disabled={busy !== null}
+              />
+            </div>
           </div>
           <Button
             type="button"

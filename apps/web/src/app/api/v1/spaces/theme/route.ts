@@ -27,7 +27,7 @@ const IMAGE_TYPES = new Set([
 const schemaProposeTheme = z.object({
   spaceId: z.number().int().positive(),
   link: z.string().max(2000).optional(),
-  note: z.string().max(1000).optional(),
+  note: z.string().max(8000).optional(),
   images: z
     .array(
       z.object({
@@ -37,9 +37,21 @@ const schemaProposeTheme = z.object({
     )
     .max(4)
     .optional(),
+  documents: z
+    .array(
+      z.object({
+        name: z.string().max(200),
+        mediaType: z.string().max(80),
+        dataBase64: z.string().max(2_000_000),
+      }),
+    )
+    .max(4)
+    .optional(),
 });
 
 type ImagePart = { mediaType: string; dataBase64: string };
+
+const PDF_TYPE = 'application/pdf';
 
 function parseThemeJson(text: string): SpaceTheme | null {
   const start = text.indexOf('{');
@@ -315,9 +327,15 @@ export async function POST(request: NextRequest) {
   const images = (parsed.data.images ?? []).filter((image) =>
     IMAGE_TYPES.has(image.mediaType),
   );
+  const documents = (parsed.data.documents ?? []).filter(
+    (document) =>
+      document.mediaType === PDF_TYPE ||
+      document.mediaType.startsWith('text/') ||
+      document.name.toLowerCase().endsWith('.pdf'),
+  );
   const note = parsed.data.note?.trim() ?? '';
   const link = normalizeThemeLink(parsed.data.link?.trim() ?? '');
-  if (!note && !link && images.length === 0) {
+  if (!note && !link && images.length === 0 && documents.length === 0) {
     return NextResponse.json({ error: 'theme_empty' }, { status: 400 });
   }
 
@@ -325,6 +343,10 @@ export async function POST(request: NextRequest) {
   const content: Array<
     | { type: 'text'; text: string }
     | { type: 'image_url'; image_url: { url: string } }
+    | {
+        type: 'file';
+        file: { filename: string; file_data: string };
+      }
   > = [];
 
   if (link) {
@@ -350,6 +372,35 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  const attachmentText: string[] = [];
+  for (const document of documents) {
+    const isPdf =
+      document.mediaType === PDF_TYPE ||
+      document.name.toLowerCase().endsWith('.pdf');
+    if (isPdf) {
+      content.push({
+        type: 'file',
+        file: {
+          filename: document.name || 'brand.pdf',
+          file_data: `data:${PDF_TYPE};base64,${document.dataBase64}`,
+        },
+      });
+      continue;
+    }
+    try {
+      const text = Buffer.from(document.dataBase64, 'base64')
+        .toString('utf8')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 8000);
+      if (text) {
+        attachmentText.push(`Attachment ${document.name}: ${text}`);
+      }
+    } catch {
+      // Skip a document that is not readable text.
+    }
+  }
+
   content.unshift({
     type: 'text',
     text: [
@@ -360,6 +411,7 @@ export async function POST(request: NextRequest) {
       'button is "soft" only when the references show rounded corners. Otherwise "square".',
       note ? `Note from the member: ${note}` : '',
       reference ? `Text from the link: ${reference}` : '',
+      ...attachmentText,
     ]
       .filter(Boolean)
       .join('\n'),
