@@ -401,6 +401,14 @@ html:has([data-space-theme='fixed']) {
   color: var(--space-theme-ink);
 }
 
+/*
+ * Fixed themes remap --hypha-paper. The Home/Overview mycelium field is tuned
+ * for Hypha paper; inverted threads on Energy/brand paper read as a pink cast.
+ */
+html:has([data-space-theme='fixed']) [data-page-mycelium-wash] {
+  display: none;
+}
+
 /* Loading bars read --foreground from the document, so they stay the Hypha gray. */
 [data-space-theme='fixed'] .hypha-wave,
 html:has([data-space-theme='fixed']) .hypha-wave {
