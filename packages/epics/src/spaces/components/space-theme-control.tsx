@@ -221,6 +221,8 @@ export function SpaceThemeControl({
   }
 
   function previewChoice(next: SpaceThemeTemplate) {
+    // A pending save must finish alone — clearing busy here allowed a second Apply.
+    if (busy === 'save') return;
     proposalTicket.current += 1;
     setBusy(null);
     setChoice(next);
@@ -259,10 +261,11 @@ export function SpaceThemeControl({
         slug?: string;
         theme?: SpaceTheme | null;
       };
-      if (ticket !== proposalTicket.current) return;
       if (!savedThemeMatches(saved.theme, theme)) {
         throw new Error(t('saveError'));
       }
+      // Always refresh the shared cache — the write already landed even if this
+      // panel unmounted or the member picked another template while saving.
       await mutate(`/api/v1/spaces/${saved.slug || spaceSlug}`);
       if (ticket !== proposalTicket.current) return;
       setChoice(null);
@@ -351,7 +354,8 @@ export function SpaceThemeControl({
             key={item}
             type="button"
             aria-pressed={shown === item}
-            className="border border-border/70 px-3 py-2 text-left text-sm aria-pressed:border-foreground"
+            disabled={busy === 'save'}
+            className="border border-border/70 px-3 py-2 text-left text-sm aria-pressed:border-foreground disabled:opacity-50"
             onClick={() => previewChoice(item)}
           >
             <span className="font-medium">{t(item)}</span>
@@ -398,15 +402,12 @@ export function SpaceThemeControl({
                   maxBytes={THEME_IMAGE_MAX_BYTES}
                   files={files}
                   kept={[]}
-                  onFilesChange={(next) => {
-                    setFiles(next);
-                    setError(null);
-                  }}
+                  onFilesChange={setFiles}
                   onKeptChange={() => undefined}
                   onOversizedFiles={(tooLarge) => {
-                    if (tooLarge) setError(t('imagesTooLarge'));
+                    setError(tooLarge ? t('imagesTooLarge') : null);
                   }}
-                  disabled={busy !== null}
+                  disabled={busy === 'save'}
                   beside={
                     <button
                       type="button"
@@ -455,14 +456,11 @@ export function SpaceThemeControl({
                 maxBytes={THEME_DOCUMENT_MAX_BYTES}
                 label={t('attachmentsHint')}
                 value={documents}
-                onChange={(next) => {
-                  setDocuments(next);
-                  setError(null);
-                }}
+                onChange={setDocuments}
                 onOversizedFiles={(tooLarge) => {
-                  if (tooLarge) setError(t('attachmentsTooLarge'));
+                  setError(tooLarge ? t('attachmentsTooLarge') : null);
                 }}
-                disabled={busy !== null}
+                disabled={busy === 'save'}
               />
             </div>
           </div>
