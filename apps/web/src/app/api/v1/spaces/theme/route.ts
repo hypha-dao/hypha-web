@@ -367,6 +367,15 @@ export async function POST(request: NextRequest) {
 
   const model =
     process.env.OPENROUTER_THEME_MODEL?.trim() || 'google/gemini-2.5-flash';
+  // Same attribution headers as chat — many OpenRouter keys reject calls without them.
+  const referer =
+    process.env.OPENROUTER_HTTP_REFERER?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    (process.env.VERCEL_URL?.trim()
+      ? `https://${process.env.VERCEL_URL.replace(/^https?:\/\//, '')}`
+      : '') ||
+    'https://hypha.earth';
+  const title = process.env.OPENROUTER_APP_TITLE?.trim() || 'Hypha Platform';
   let completion: Response;
   try {
     completion = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -375,6 +384,8 @@ export async function POST(request: NextRequest) {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
+        'HTTP-Referer': referer,
+        'X-Title': title,
       },
       body: JSON.stringify({
         model,
@@ -387,6 +398,10 @@ export async function POST(request: NextRequest) {
   }
 
   if (!completion.ok) {
+    // Auth / missing-key style failures are "not available", not "bad brand input".
+    if (completion.status === 401 || completion.status === 403) {
+      return NextResponse.json({ error: 'theme_unavailable' }, { status: 503 });
+    }
     return NextResponse.json({ error: 'theme_failed' }, { status: 502 });
   }
 
