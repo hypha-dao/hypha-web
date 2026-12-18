@@ -86,7 +86,7 @@ Space members use the right-hand **group chat panel** to converse in the Matrix 
 
 **NFR-2** **Performance:** Entering reply mode SHALL not trigger full timeline refetch; use already-loaded `Message` / event data from the current room timeline.
 
-**NFR-3** **SDK version:** Implementation SHALL remain compatible with project constraints for `matrix-js-sdk` (see Hypha Matrix engineer role: **`^40.0.0`**, avoid `^41` in Next.js). Use `client.sendEvent(roomId, EventType.RoomMessage, content)` with the rich-reply payload; do not require a newer major unless explicitly upgraded project-wide.
+**NFR-3** **SDK version:** Implementation SHALL remain compatible with project constraints for `matrix-js-sdk` (see Hypha Matrix engineer role: **`43.0.0`**). Use `client.sendEvent(roomId, EventType.RoomMessage, content)` with the rich-reply payload; do not require a newer major unless explicitly upgraded project-wide.
 
 ---
 

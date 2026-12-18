@@ -31,7 +31,7 @@
 | ---- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | 0.1  | Confirm **homeserver** supports Matrix VoIP / group calls and **TURN** (or `getTurnServers` returns usable ICE servers).  | [voice-video-call-phase-0-runbook.md](./voice-video-call-phase-0-runbook.md) §0.1 checklist run per environment; HS version recorded. |
 | 0.2  | Staging: **two browsers**, two users, same Space — verify **TURN** path (e.g. force relay in dev to simulate strict NAT). | Procedure in runbook §0.1; **ICE + audio** after Phase 1+ UI.                                                                         |
-| 0.3  | Lock **`matrix-js-sdk@^40`** in all consumers; **no v41** in Next until platform upgrade (existing project rule).         | **`pnpm run check:matrix-sdk`** passes; lockfile resolves to **40.x** (e.g. `40.2.0`).                                                |
+| 0.3  | Lock **`matrix-js-sdk@43.0.0`** in all consumers (existing project rule).         | **`pnpm run check:matrix-sdk`** passes; lockfile resolves to `43.0.0`.                                                |
 | 0.4  | Review **CSP** and headers for `getUserMedia`, workers if any, and **media** domains used later for recording.            | Runbook §0.3 + `apps/web/next.config.ts` comment; security re-review when CSP tightens.                                               |
 
 ### Phase 1 — Core client: `createClient` + `useSpaceGroupCall`
