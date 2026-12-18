@@ -65,6 +65,17 @@ function parseThemeJson(text: string): SpaceTheme | null {
       ink?: string;
       button?: string;
     };
+    const hasColor = [
+      parsed.accent,
+      parsed.accentDeep,
+      parsed.paper,
+      parsed.ink,
+    ].some(
+      (value) =>
+        typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value.trim()),
+    );
+    // Empty model JSON must not become the Energy fallback palette.
+    if (!hasColor) return null;
     return fitBrandTheme(parsed);
   } catch {
     return null;
@@ -84,6 +95,10 @@ type ReferenceResult =
 function normalizeThemeLink(value: string): string {
   const trimmed = value.trim();
   if (!trimmed) return trimmed;
+  // host:port looks like a scheme to the check below — treat it as a host first.
+  if (/^(?:\[[\da-fA-F:]+\]|[\w.-]+):\d{1,5}(?:[/?#].*)?$/i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
 }
