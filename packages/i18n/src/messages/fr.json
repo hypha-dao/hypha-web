@@ -2181,10 +2181,9 @@
     "overviewSectionSignals": "Signaux",
     "overviewSectionQuarter": "Ce trimestre",
     "overviewSectionActivity": "Dernière activité",
-    "overviewSectionCalendar": "Calendrier",
     "overviewSectionGovernance": "Gouvernance",
     "overviewSectionEcosystem": "Écosystème",
-    "overviewSectionTreasury": "Trésorerie",
+    "overviewSectionTreasury": "Trésorerie (version 1)",
     "mySpacesSupport": "Créez un espace ou ouvrez-en un auquel vous appartenez déjà.",
     "overviewSectionTokenHoldings": "Détentions",
     "overviewSectionRightPanelUnavailable": "Activez pour choisir le panneau droit",
@@ -2195,7 +2194,7 @@
     "overviewSectionUpcomingCalls": "Appels à venir",
     "overviewSectionQuests": "Quêtes",
     "overviewSectionTopSignals": "Signaux du moment (7 derniers jours)",
-    "overviewSectionLiquidTreasury": "Trésorerie (liquide)"
+    "overviewSectionLiquidTreasury": "Trésorerie (version 2)"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "La proposition n’a pas été créée, car cet espace n’est pas encore configuré sur la blockchain.",
@@ -6038,7 +6037,6 @@
     "nowActionSignal": "Répondre",
     "openVotesTitle": "Votes ouverts",
     "noOpenVotesNow": "Aucun vote n'est ouvert.",
-    "calendarEmpty": "Rien à venir.",
     "membersEmpty": "Pas encore de membres.",
     "peopleHere": "Dans cet espace",
     "connectedNow": "Connecté",

@@ -13,12 +13,11 @@ import { Button } from '@hypha-platform/ui';
 import { useOverviewOpeningHold } from './overview-opening-hold';
 import { firstTwoMarkdownParagraphs } from './overview-ops-helpers';
 import {
-  OVERVIEW_HEADER_ICON,
-  OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewMissionCopy,
   OverviewQuiet,
   OverviewRowsSkeleton,
+  OverviewSectionHeader,
   OverviewWidgetShell,
 } from './overview-ops-chrome';
 
@@ -54,25 +53,23 @@ export function OverviewMissionWidget({
 
   return (
     <OverviewWidgetShell className="flex flex-col gap-3 p-4 sm:p-5">
-      <div className="flex min-w-0 items-center gap-2">
-        <MissionIcon
-          className={OVERVIEW_HEADER_ICON}
-          strokeWidth={1.5}
-          aria-hidden
-        />
-        <h2 className={OVERVIEW_SECTION_TITLE}>{title ?? t('missionLabel')}</h2>
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="h-7 min-h-7 shrink-0 whitespace-nowrap px-2.5"
-        >
-          <Link href={`${home}/compass`}>
-            {t('missionCheckCompass')}
-            <ArrowRight className="size-3.5" strokeWidth={1.5} aria-hidden />
-          </Link>
-        </Button>
-      </div>
+      <OverviewSectionHeader
+        icon={MissionIcon}
+        title={title ?? t('missionLabel')}
+        actions={
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-7 min-h-7 shrink-0 whitespace-nowrap px-2.5"
+          >
+            <Link href={`${home}/compass`}>
+              {t('missionCheckCompass')}
+              <ArrowRight className="size-3.5" strokeWidth={1.5} aria-hidden />
+            </Link>
+          </Button>
+        }
+      />
       {contextLoading && !heading ? (
         <OverviewRowsSkeleton rows={2} />
       ) : contextError && !heading ? (

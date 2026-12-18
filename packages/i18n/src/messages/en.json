@@ -2781,10 +2781,9 @@
     "overviewSectionSignals": "Signals",
     "overviewSectionQuarter": "This quarter",
     "overviewSectionActivity": "Last activity",
-    "overviewSectionCalendar": "Calendar",
     "overviewSectionGovernance": "Governance",
     "overviewSectionEcosystem": "Ecosystem",
-    "overviewSectionTreasury": "Treasury",
+    "overviewSectionTreasury": "Treasury (Version 1)",
     "overviewSectionTokenHoldings": "Holdings",
     "mySpacesSupport": "Create a space or open one you already belong to.",
     "overviewSectionRightPanelUnavailable": "Turn on to choose the right panel",
@@ -2795,7 +2794,7 @@
     "overviewSectionUpcomingCalls": "Upcoming calls",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Top signals (last 7 days)",
-    "overviewSectionLiquidTreasury": "Treasury (liquid)"
+    "overviewSectionLiquidTreasury": "Treasury (Version 2)"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "The proposal was not created because this space is not set up on chain yet.",
@@ -6074,7 +6073,6 @@
     "nowActionSignal": "Respond",
     "openVotesTitle": "Open votes",
     "noOpenVotesNow": "No vote is open.",
-    "calendarEmpty": "Nothing coming up.",
     "membersEmpty": "No members yet.",
     "peopleHere": "In this space",
     "connectedNow": "Connected",

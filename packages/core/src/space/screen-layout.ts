@@ -69,7 +69,6 @@ export const SPACE_OVERVIEW_SECTION_KEYS = [
   'signals',
   'quarter',
   'activity',
-  'calendar',
   'governance',
   'ecosystem',
   'treasury',
@@ -84,6 +83,17 @@ export const SPACE_OVERVIEW_SECTION_KEYS = [
 
 export type SpaceOverviewSectionKey =
   (typeof SPACE_OVERVIEW_SECTION_KEYS)[number];
+
+/**
+ * Overview widgets that used to be in {@link SPACE_OVERVIEW_SECTION_KEYS}.
+ * Saved `screen_layout.overview` JSON may still list them; runtime
+ * sanitizers drop them so old layouts do not crash or leave empty slots.
+ * Calendar duplicated Upcoming Calls and was removed from Space Overview.
+ */
+export const RETIRED_OVERVIEW_SECTION_KEYS = ['calendar'] as const;
+
+export type RetiredOverviewSectionKey =
+  (typeof RETIRED_OVERVIEW_SECTION_KEYS)[number];
 
 export type SpaceOverviewLabelMap = Partial<
   Record<
@@ -192,7 +202,6 @@ export const DEFAULT_OVERVIEW_ORDER = [
   'signals',
   'quarter',
   'activity',
-  'calendar',
   'governance',
   'ecosystem',
   'treasury',
@@ -204,7 +213,7 @@ export const DEFAULT_OVERVIEW_ORDER = [
  *
  * Main (web + mobile): people, mission, stats, quests, top-signals, ask.
  * Right panel: upcoming-calls, liquid-treasury.
- * Hidden: around, needs, signals, quarter, activity, calendar, governance,
+ * Hidden: around, needs, signals, quarter, activity, governance,
  * ecosystem, treasury, token-holdings.
  * A section is never on both — rail membership removes it from main.
  */
@@ -268,7 +277,8 @@ export const EXISTING_SPACE_OPT_IN_SCREENS = [
 
 /**
  * Overview widgets added after spaces already had a saved `overview` layout.
- * Saved layouts only stored `hidden` for the original 12 keys. Appending these
+ * Saved layouts only stored `hidden` for the original keys (calendar was
+ * later retired). Appending these
  * to `order` would turn them on unless they are treated as hidden until the
  * space lists them in saved `order` and not in `hidden`.
  * Blank / unconfigured spaces and newly created spaces use
@@ -811,6 +821,16 @@ export function visibleOverviewSections(
     if (hiddenMobile?.has(key)) return false;
     return true;
   });
+}
+
+/**
+ * People ("In this space") shows a title only when it is not the first
+ * visible widget in the Space Overview layout.
+ */
+export function shouldShowOverviewPeopleTitle(
+  visibleSections: readonly SpaceOverviewSectionKey[],
+): boolean {
+  return visibleSections[0] !== 'people';
 }
 
 /** Visible overview sections that stay in the main column (never also on rail). */

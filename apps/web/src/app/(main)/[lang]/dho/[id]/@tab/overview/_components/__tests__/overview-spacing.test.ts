@@ -105,18 +105,22 @@ describe('overview section stack gaps', () => {
       '../overview-top-signals-widget.tsx',
     ]) {
       const source = read(file);
-      expect(source).toContain('OVERVIEW_SECTION_TITLE');
+      expect(source).toContain('OverviewSectionHeader');
       expect(source).not.toContain('OVERVIEW_CARD_TITLE');
+      expect(source).not.toMatch(/text-6 font-medium/);
     }
   });
 
-  it('puts nav icons on quests and top-signals headings', () => {
-    const quests = read('../overview-quests-widget.tsx');
-    const signals = read('../overview-top-signals-widget.tsx');
-    expect(quests).toContain('OVERVIEW_SECTION_HEADING_ICON');
-    expect(quests).toContain('SPACE_SECTION_NAV_ICONS.quests');
-    expect(signals).toContain('OVERVIEW_SECTION_HEADING_ICON');
-    expect(signals).toContain('SPACE_SECTION_NAV_ICONS.coherence');
+  it('puts the shared section header on the reference overview widgets', () => {
+    for (const file of [
+      '../overview-mission-widget.tsx',
+      '../overview-upcoming-calls-widget.tsx',
+      '../overview-liquid-treasury-widget.tsx',
+      '../overview-quests-widget.tsx',
+      '../overview-top-signals-widget.tsx',
+    ]) {
+      expect(read(file)).toContain('OverviewSectionHeader');
+    }
   });
 
   it('uses the custom sidebar name for the overview page heading', () => {
@@ -125,13 +129,21 @@ describe('overview section stack gaps', () => {
     expect(home).toContain("'overview'");
   });
 
-  it('drops the people heading above member avatars', () => {
+  it('shows the people heading only when the widget is not first', () => {
     const dashboard = read('../space-dashboard.tsx');
+    expect(dashboard).toContain('shouldShowOverviewPeopleTitle');
+    expect(dashboard).toContain('showTitle={showPeopleTitle}');
     const start = dashboard.indexOf('function SpaceMemberCircles');
     const next = dashboard.indexOf('\nfunction ', start + 1);
     const circles = dashboard.slice(start, next);
-    expect(circles).toContain('aria-label={title}');
+    expect(circles).toContain('OverviewSectionHeader');
+    expect(circles).toContain('showTitle ?');
     expect(circles).not.toContain('SECTION_TITLE');
-    expect(circles).not.toMatch(/<h2\b/);
+  });
+
+  it('does not mount the retired Calendar overview widget', () => {
+    const dashboard = read('../space-dashboard.tsx');
+    expect(dashboard).not.toContain('OverviewMonth');
+    expect(dashboard).not.toContain("section === 'calendar'");
   });
 });

@@ -24,12 +24,11 @@ import {
   selectActiveQuests,
 } from './overview-ops-helpers';
 import {
-  OVERVIEW_SECTION_HEADING_ICON,
-  OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
   OverviewSeeMoreButton,
+  OverviewSectionHeader,
 } from './overview-ops-chrome';
 
 type OverviewQuestsWidgetProps = {
@@ -172,22 +171,16 @@ export function OverviewQuestsWidget({
 
   return (
     <section className="flex min-w-0 flex-col gap-5">
-      <div className="flex w-full min-w-0 items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <QuestsIcon
-            className={OVERVIEW_SECTION_HEADING_ICON}
-            strokeWidth={1.5}
-            aria-hidden
+      <OverviewSectionHeader
+        icon={QuestsIcon}
+        title={title ?? t('questsTitle')}
+        actions={
+          <OverviewSeeMoreButton
+            href={`${home}/quests`}
+            label={t('questsSeeMore')}
           />
-          <h2 className={OVERVIEW_SECTION_TITLE}>
-            {title ?? t('questsTitle')}
-          </h2>
-        </div>
-        <OverviewSeeMoreButton
-          href={`${home}/quests`}
-          label={t('questsSeeMore')}
-        />
-      </div>
+        }
+      />
       {isLoading ? (
         <OverviewRowsSkeleton rows={4} />
       ) : error ? (

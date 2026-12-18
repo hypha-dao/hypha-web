@@ -2733,10 +2733,9 @@
     "overviewSectionSignals": "Сигнали",
     "overviewSectionQuarter": "Овој квартал",
     "overviewSectionActivity": "Последна активност",
-    "overviewSectionCalendar": "Календар",
     "overviewSectionGovernance": "Управување",
     "overviewSectionEcosystem": "Екосистем",
-    "overviewSectionTreasury": "Ризница",
+    "overviewSectionTreasury": "Ризница (верзија 1)",
     "mySpacesSupport": "Креирај простор или отвори еден во кој веќе членуваш.",
     "overviewSectionTokenHoldings": "Холдинзи",
     "overviewSectionRightPanelUnavailable": "Вклучете за да го изберете десниот панел",
@@ -2747,7 +2746,7 @@
     "overviewSectionUpcomingCalls": "Претстојни повици",
     "overviewSectionQuests": "Квестови",
     "overviewSectionTopSignals": "Врвни сигнали (последни 7 дена)",
-    "overviewSectionLiquidTreasury": "Ризница (ликвидна)"
+    "overviewSectionLiquidTreasury": "Ризница (верзија 2)"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "Предлогот не е креиран бидејќи овој простор сè уште не е поставен на блокчејнот.",
@@ -6025,7 +6024,6 @@
     "nowActionSignal": "Одговори",
     "openVotesTitle": "Отворени гласања",
     "noOpenVotesNow": "Нема отворено гласање.",
-    "calendarEmpty": "Нема ништо наскоро.",
     "membersEmpty": "Сè уште нема членови.",
     "peopleHere": "Во овој простор",
     "connectedNow": "Поврзан",

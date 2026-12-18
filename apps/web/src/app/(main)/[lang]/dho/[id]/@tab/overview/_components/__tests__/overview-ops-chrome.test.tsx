@@ -11,9 +11,27 @@ import {
   OverviewEmptyState,
   OverviewMissionCopy,
   OverviewMissionStatCard,
+  OverviewSectionHeader,
 } from '../overview-ops-chrome';
 
 afterEach(cleanup);
+
+describe('OverviewSectionHeader', () => {
+  it('renders a left icon and the shared title class', () => {
+    render(
+      <OverviewSectionHeader
+        icon={(props) => <svg data-testid="section-icon" {...props} />}
+        title="Mission"
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Mission' }).className).toBe(
+      OVERVIEW_SECTION_TITLE,
+    );
+    expect(screen.getByTestId('section-icon').getAttribute('class')).toBe(
+      OVERVIEW_SECTION_HEADING_ICON,
+    );
+  });
+});
 
 describe('OVERVIEW_SECTION_TITLE', () => {
   it('truncates long titles beside the see-more control', () => {
@@ -105,6 +123,10 @@ describe('Top signals empty-state copy', () => {
     >;
     expect(spaces.overviewSectionMission).toBe('Mission');
     expect(spaces.overviewSectionStats).toBe('Stats');
+    expect(spaces.overviewSectionTreasury).toBe('Treasury (Version 1)');
+    expect(spaces.overviewSectionLiquidTreasury).toBe('Treasury (Version 2)');
+    expect(spaces).not.toHaveProperty('overviewSectionCalendar');
+    expect(ops).not.toHaveProperty('calendarEmpty');
     expect(ops.questsEmptyBody).toBe(
       'Active quests give the space a shared target, a lead, and a reward. Start one to rally members.',
     );

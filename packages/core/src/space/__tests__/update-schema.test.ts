@@ -96,7 +96,7 @@ describe('space update schemas', () => {
       'token-holdings',
     ] as const;
     const fullCurrent = [
-      ...legacyTwelve,
+      ...legacyTwelve.filter((key) => key !== 'calendar'),
       'mission',
       'stats',
       'upcoming-calls',
@@ -110,7 +110,24 @@ describe('space update schemas', () => {
           overview: { order: [...legacyTwelve], hidden: ['calendar'] },
         },
       }).screenLayout?.overview?.order,
-    ).toEqual([...legacyTwelve]);
+    ).toEqual(legacyTwelve.filter((key) => key !== 'calendar'));
+    expect(
+      schemaUpdateSpace.parse({
+        screenLayout: {
+          overview: {
+            order: ['people', 'calendar', 'treasury'],
+            hidden: ['calendar'],
+            rail: ['calendar'],
+            labels: { calendar: { en: 'Agenda' } },
+          },
+        },
+      }).screenLayout?.overview,
+    ).toEqual({
+      order: ['people', 'treasury'],
+      hidden: [],
+      rail: [],
+      labels: {},
+    });
     expect(
       schemaUpdateSpace.parse({
         screenLayout: {
@@ -118,7 +135,7 @@ describe('space update schemas', () => {
         },
       }).screenLayout?.overview?.order,
     ).toEqual([...fullCurrent]);
-    const savedSeventeen = [
+    const savedWithRetiredCalendar = [
       ...legacyTwelve,
       'mission',
       'upcoming-calls',
@@ -129,10 +146,10 @@ describe('space update schemas', () => {
     expect(
       schemaUpdateSpace.parse({
         screenLayout: {
-          overview: { order: [...savedSeventeen], hidden: [] },
+          overview: { order: [...savedWithRetiredCalendar], hidden: [] },
         },
       }).screenLayout?.overview?.order,
-    ).toEqual([...savedSeventeen]);
+    ).toEqual(savedWithRetiredCalendar.filter((key) => key !== 'calendar'));
   });
 
   it('rejects unknown overview section keys', () => {

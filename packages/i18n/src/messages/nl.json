@@ -2753,10 +2753,9 @@
     "overviewSectionSignals": "Signalen",
     "overviewSectionQuarter": "Dit kwartaal",
     "overviewSectionActivity": "Laatste activiteit",
-    "overviewSectionCalendar": "Kalender",
     "overviewSectionGovernance": "Governance",
     "overviewSectionEcosystem": "Ecosysteem",
-    "overviewSectionTreasury": "Treasury",
+    "overviewSectionTreasury": "Treasury (versie 1)",
     "mySpacesSupport": "Maak een ruimte of open er een waar je al lid van bent.",
     "overviewSectionTokenHoldings": "Holdings",
     "overviewSectionRightPanelUnavailable": "Zet aan om het rechterpaneel te kiezen",
@@ -2767,7 +2766,7 @@
     "overviewSectionUpcomingCalls": "Aankomende calls",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Top signalen (laatste 7 dagen)",
-    "overviewSectionLiquidTreasury": "Treasury (liquide)"
+    "overviewSectionLiquidTreasury": "Treasury (versie 2)"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "Het voorstel is niet aangemaakt omdat deze space nog niet on-chain is ingesteld.",
@@ -6044,7 +6043,6 @@
     "nowActionSignal": "Reageren",
     "openVotesTitle": "Open stemmingen",
     "noOpenVotesNow": "Er is geen stemming open.",
-    "calendarEmpty": "Niets op komst.",
     "membersEmpty": "Nog geen leden.",
     "peopleHere": "In deze space",
     "connectedNow": "Verbonden",
