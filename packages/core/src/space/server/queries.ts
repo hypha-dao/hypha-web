@@ -145,6 +145,7 @@ export const findSpaceHostFieldsBySlug = async (
       parentId: true,
       web3SpaceId: true,
       chatRoomId: true,
+      pipelineEnabled: true,
     },
     where: (spaces, { eq }) => eq(spaces.slug, slug),
   });

@@ -12,6 +12,7 @@ export const AUTH_SERVER_SCOPES = [
   'quests:write',
   'spaces:create',
   'compass:write',
+  'pipeline:write',
   'offline_access',
 ] as const;
 export type AuthServerScope = (typeof AUTH_SERVER_SCOPES)[number];
@@ -26,6 +27,7 @@ export const AUTH_SERVER_WRITE_SCOPES: readonly AuthServerScope[] = [
   'quests:write',
   'spaces:create',
   'compass:write',
+  'pipeline:write',
 ];
 /**
  * Scopes a dynamically registered client may carry: the vocabulary as it was before
@@ -48,6 +50,7 @@ export const CIMD_ALLOWED_SCOPES: readonly AuthServerScope[] = [
   'signals:write',
   'quests:write',
   'compass:write',
+  'pipeline:write',
   'offline_access',
 ];
 /**
@@ -79,6 +82,7 @@ export const ALWAYS_UNTICKED_SCOPES: readonly AuthServerScope[] = [
   'quests:write',
   'spaces:create',
   'compass:write',
+  'pipeline:write',
 ];
 /**
  * Scopes that act in the spaces chosen under `spaces:read` (the same per-space grant), so an
@@ -88,6 +92,7 @@ export const SCOPES_REQUIRING_SPACES_READ: readonly AuthServerScope[] = [
   'signals:write',
   'quests:write',
   'compass:write',
+  'pipeline:write',
 ];
 
 /**
@@ -187,6 +192,7 @@ export const MCP_WRITE_SCOPES: readonly AuthServerScope[] = [
   'signals:write',
   'quests:write',
   'compass:write',
+  'pipeline:write',
 ];
 /**
  * Scopes the API resource accepts: what it accepted before the MCP write scopes existed, and

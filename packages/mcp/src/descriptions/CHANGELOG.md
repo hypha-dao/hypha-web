@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.25.0
+
+- Pipeline: new read tools `hypha_get_pipeline_config`, `hypha_list_deals` and `hypha_get_deal` (tracks and stages the space configures; opportunities filtered by track, stage, status, owner or search; full details including notes and contacts without emails or person ids). New write tools, offered only while writes are on and with `pipeline:write`: `hypha_create_deal`, `hypha_update_deal` (including moving between tracks and stages) and `hypha_delete_deal`. Pipeline must be on in the space; the user must be a member or a delegate. People are named by `hypha_list_members` `handle`. New error texts and a step-up text for `pipeline:write`.
+
 ## 1.24.0
 
 - Quest detail links are now `/quests/quest/<slug>` (and `/quests/quest/<slug>/tasks/<task>`). Tool text that tells the model where to find a quest slug in a Hypha link points at `/quests/quest/` instead of `/quests/`.

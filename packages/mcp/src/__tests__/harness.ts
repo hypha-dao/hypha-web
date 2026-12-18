@@ -151,6 +151,9 @@ export function makeDeps(
       `https://app.example/en/dho/${space}/compass/create${
         keys && keys.length > 0 ? `?sections=${keys.join(',')}` : ''
       }`,
+    pipelineUrl: (space) => `https://app.example/en/dho/${space}/pipeline`,
+    dealUrl: (space, id) =>
+      `https://app.example/en/dho/${space}/pipeline/deal/${id}`,
     log: (entry) => logs.push(entry),
     ...over,
   };
