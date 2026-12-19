@@ -243,6 +243,7 @@ export function SpaceThemeControl({
   const [busy, setBusy] = React.useState<'propose' | 'save' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const proposalTicket = React.useRef(0);
+  const saveTicket = React.useRef(0);
 
   const brandTheme =
     brandDraft ?? (savedTheme?.template === 'brand' ? savedTheme : null);
@@ -272,13 +273,10 @@ export function SpaceThemeControl({
     [link, note, showVideo, videoUrl, files, documents],
   );
 
-  // Editing references must not apply a stale proposal that was already in flight.
+  // Editing references invalidates a proposal only. A save keeps its own ticket.
   React.useEffect(() => {
     proposalTicket.current += 1;
-    setBusy((current) => {
-      if (current === 'save') return current;
-      return current === 'propose' ? null : current;
-    });
+    setBusy((current) => (current === 'propose' ? null : current));
   }, [referenceFingerprint]);
 
   const shown = choice ?? activeSpaceThemeChoice(savedTheme, energyEnabled);
@@ -312,7 +310,8 @@ export function SpaceThemeControl({
   async function saveTheme(theme: SpaceTheme | null) {
     if (!authToken) return;
     proposalTicket.current += 1;
-    const ticket = proposalTicket.current;
+    saveTicket.current += 1;
+    const ticket = saveTicket.current;
     setBusy('save');
     setError(null);
     try {
@@ -339,14 +338,14 @@ export function SpaceThemeControl({
       // Always refresh the shared cache — the write already landed even if this
       // panel unmounted or the member picked another template while saving.
       await mutate(`/api/v1/spaces/${saved.slug || spaceSlug}`);
-      if (ticket !== proposalTicket.current) return;
+      if (ticket !== saveTicket.current) return;
       setChoice(null);
       setPreview?.(null);
     } catch (cause) {
-      if (ticket !== proposalTicket.current) return;
+      if (ticket !== saveTicket.current) return;
       setError(cause instanceof Error ? cause.message : t('saveError'));
     } finally {
-      if (ticket === proposalTicket.current) setBusy(null);
+      if (ticket === saveTicket.current) setBusy(null);
     }
   }
 
