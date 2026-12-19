@@ -19,7 +19,16 @@ import {
 } from '../../space-quests/constants';
 import { bulletsToMarkdownList } from '../../space-quests/markdown';
 import { schemaQuestCreateDraftPayload } from '../../space-quests/validation';
-import { resolveHandlesToPeople, type HandleField } from '../mention-people';
+import {
+  QUEST_WEB_LINK_MAX,
+  blankToNull,
+  isSafeWebLink,
+} from '../../space-quests/web-link';
+import {
+  resolveHandlesToPeople,
+  visibleHandle,
+  type HandleField,
+} from '../mention-people';
 
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const BOARD_SLUG = /^[a-z0-9_]+$/;
@@ -59,13 +68,16 @@ export const rewardInput = z.object({
 
 export const deliverableInput = z.object({
   name: z.string().trim().min(1).max(200),
-  url: z
-    .string()
-    .trim()
-    .max(1000)
-    .refine((value) => value.length === 0 || /^https?:\/\//i.test(value))
-    .nullable()
-    .optional(),
+  url: z.preprocess(
+    blankToNull,
+    z
+      .string()
+      .trim()
+      .max(QUEST_WEB_LINK_MAX)
+      .refine(isSafeWebLink)
+      .nullable()
+      .optional(),
+  ),
   note: z.string().trim().max(1000).nullable().optional(),
 });
 
@@ -177,6 +189,17 @@ export function personDisplayName(person: {
   return full || person.nickname?.trim() || null;
 }
 
+const STORED_LABEL_LIMIT = 120;
+
+/** Profile labels stored on a draft, cut to the payload's 120-character limit. */
+export function boundDraftLabel(
+  value: string | null | undefined,
+  fallback = '',
+): string {
+  const text = (value?.trim() || fallback).trim();
+  return Array.from(text).slice(0, STORED_LABEL_LIMIT).join('');
+}
+
 export type DraftTaskContent = {
   title: string;
   type?: QuestTaskType;
@@ -259,10 +282,18 @@ async function resolveHandleMap(
     field,
   });
   if (!resolved.ok) return resolved;
+  const byVisible = new Map<string, ResolvedPerson>();
+  for (const person of resolved.people) {
+    if (!person.slug) continue;
+    byVisible.set(visibleHandle(person.slug), {
+      id: person.id,
+      name: personDisplayName(person),
+      slug: person.slug,
+    });
+  }
   const byHandle = new Map<string, ResolvedPerson>();
-  for (let i = 0; i < unique.length; i += 1) {
-    const handle = unique[i]!;
-    const person = resolved.people[i];
+  for (const handle of unique) {
+    const person = byVisible.get(visibleHandle(handle));
     if (!person) {
       return failure(
         'invalid_input',
@@ -270,11 +301,7 @@ async function resolveHandleMap(
         { field },
       );
     }
-    byHandle.set(handle, {
-      id: person.id,
-      name: personDisplayName(person),
-      slug: person.slug,
-    });
+    byHandle.set(handle, person);
   }
   return { ok: true, byHandle };
 }
@@ -370,7 +397,7 @@ export async function resolveDraftPeople(
     const person = namedPerson(membersByHandle, row.handle);
     return {
       personId: person?.id ?? 0,
-      memberName: person?.name ?? person?.slug ?? row.handle,
+      memberName: boundDraftLabel(person?.name ?? person?.slug, row.handle),
       roleLabel: row.roleLabel ?? null,
       responsibilities: row.responsibilities ?? [],
     };
@@ -393,7 +420,7 @@ export async function resolveDraftPeople(
         });
       }
       ownerPersonId = person.id;
-      ownerName = person.name ?? person.slug ?? item.owner;
+      ownerName = boundDraftLabel(person.name ?? person.slug, item.owner);
     }
     const tasks: BuiltDraftTask[] | undefined = item.tasks
       ? item.tasks.map((task) => {
@@ -414,7 +441,10 @@ export async function resolveDraftPeople(
             description: task.description,
             status: task.status,
             assigneePersonId: person?.id ?? 0,
-            assigneeName: person?.name ?? person?.slug ?? task.assignee,
+            assigneeName: boundDraftLabel(
+              person?.name ?? person?.slug,
+              task.assignee,
+            ),
           };
         })
       : undefined;
@@ -439,7 +469,10 @@ export async function resolveDraftPeople(
     people: {
       leadPersonId: leadPerson?.id ?? null,
       leadName: leadPerson
-        ? leadPerson.name ?? leadPerson.slug ?? content.lead ?? ''
+        ? boundDraftLabel(
+            leadPerson.name ?? leadPerson.slug,
+            content.lead ?? '',
+          )
         : '',
       members,
       milestones,
@@ -595,8 +628,102 @@ export function buildQuestDraftPayload(
  * Copy people already stored on a draft, used when an update does not patch
  * lead, members or milestones so a previously valid person is not re-checked.
  */
+export type StoredQuestDraft = z.infer<
+  typeof schemaQuestCreateDraftPayload
+>['draft'];
+
+export type QuestDraftPatchFields = {
+  title?: string;
+  goal?: string;
+  scopeIn?: string[];
+  scopeOut?: string[];
+  successCriteria?: string;
+  rewards?: Array<{ amount: string; token: string }>;
+  targetDate?: string | null;
+  board?: string | null;
+  deliverables?: Array<{
+    name: string;
+    url?: string | null;
+    note?: string | null;
+  }>;
+  lead?: string | null;
+  members?: DraftMemberContent[];
+  milestones?: DraftMilestoneContent[];
+};
+
+/**
+ * Apply only the fields the caller named onto a stored draft. Scope markdown is
+ * rebuilt only when that scope list is patched, so a title-only edit keeps the
+ * Helper's numbered list and any stored member or milestone metadata.
+ */
+export function applyQuestDraftPatch(
+  stored: StoredQuestDraft,
+  patch: QuestDraftPatchFields,
+  people: BuiltDraftPeople,
+): StoredQuestDraft {
+  const next: StoredQuestDraft = { ...stored };
+  if (patch.title !== undefined) next.name = patch.title;
+  if (patch.goal !== undefined) next.goal = patch.goal;
+  if (patch.scopeIn !== undefined) {
+    next.scopeIn = patch.scopeIn;
+    next.scopeInMarkdown = bulletsToMarkdownList(patch.scopeIn);
+  }
+  if (patch.scopeOut !== undefined) {
+    next.scopeOut = patch.scopeOut;
+    next.scopeOutMarkdown = bulletsToMarkdownList(patch.scopeOut);
+  }
+  if (patch.successCriteria !== undefined) {
+    next.successCriteria = patch.successCriteria;
+  }
+  if (patch.rewards !== undefined) next.rewards = patch.rewards;
+  if (patch.targetDate !== undefined) next.targetDate = patch.targetDate;
+  if (patch.board !== undefined) next.domain = patch.board;
+  if (patch.deliverables !== undefined) {
+    next.deliverables = patch.deliverables.map((item) => ({
+      name: item.name,
+      url: item.url ?? null,
+      note: item.note ?? null,
+    }));
+  }
+  if (patch.lead !== undefined) {
+    next.leadName = people.leadName;
+    next.selectedLeadPersonId = people.leadPersonId;
+  }
+  if (patch.members !== undefined) {
+    next.members = people.members.map((member) => ({
+      personId: member.personId,
+      memberName: member.memberName,
+      roleLabel: member.roleLabel,
+      responsibilities: member.responsibilities,
+    }));
+  }
+  if (patch.milestones !== undefined) {
+    next.milestones = people.milestones.map((item) => ({
+      name: item.name,
+      description: item.description,
+      dueDate: item.dueDate,
+      ownerPersonId: item.ownerPersonId,
+      ownerName: item.ownerName,
+      status: item.status,
+      ...(item.tasks
+        ? {
+            tasks: item.tasks.map((task) => ({
+              title: task.title,
+              type: task.type,
+              description: task.description,
+              status: task.status,
+              assigneePersonId: task.assigneePersonId,
+              assigneeName: task.assigneeName,
+            })),
+          }
+        : {}),
+    }));
+  }
+  return next;
+}
+
 export function peopleFromStoredDraft(
-  stored: z.infer<typeof schemaQuestCreateDraftPayload>['draft'],
+  stored: StoredQuestDraft,
 ): BuiltDraftPeople {
   return {
     leadPersonId: stored.selectedLeadPersonId,

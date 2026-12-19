@@ -173,7 +173,7 @@ export function presentQuestDraftDetail(
     rewards: item.rewards.map((reward) => ({
       amount: sanitiseUserText(reward.amount, QUEST_TEXT_CAPS.amount).text,
       token: reward.token
-        ? sanitiseUserText(reward.token, QUEST_TEXT_CAPS.symbol).text
+        ? sanitiseUserText(reward.token, QUEST_TEXT_CAPS.draftSymbol).text
         : null,
     })),
     userText: {

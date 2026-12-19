@@ -35,6 +35,7 @@ vi.mock('../../data-access/signals', () => ({
 }));
 const resolveHandles = vi.fn();
 vi.mock('../mention-people', () => ({
+  visibleHandle: (slug: string) => slug.trim().toLowerCase(),
   resolveHandlesToPeople: (...a: unknown[]) => resolveHandles(...a),
 }));
 
@@ -70,28 +71,32 @@ const storedPayload = {
   draft: {
     name: 'Clean water',
     goal: 'Every home has clean water.',
-    scopeIn: ['Map the wells'],
+    scopeIn: ['Survey', 'Install'],
     scopeOut: [],
-    scopeInMarkdown: '- Map the wells',
+    scopeInMarkdown: '1. Survey\n2. Install',
     scopeOutMarkdown: '',
     successCriteria: '',
     rewards: [],
     milestones: [
       {
+        id: 99,
         name: 'Survey',
         description: '',
         dueDate: '2027-01-15',
         ownerPersonId: 8,
         ownerName: 'Ana Wells',
         status: 'not_started' as const,
+        insertedNew: true,
       },
     ],
     leadName: 'Ana Wells',
     selectedLeadPersonId: 8,
     members: [
       {
+        id: 11,
         personId: 9,
         memberName: 'Bob Rivers',
+        memberAvatarUrl: 'https://example.org/bob.png',
         roleLabel: 'Engineer',
         responsibilities: [],
       },
@@ -169,14 +174,31 @@ beforeEach(() => {
     statuses: [],
   });
   resolveHandles.mockImplementation(
-    async (_ctx: unknown, args: { slugs: string[] }) => ({
-      ok: true,
-      people: args.slugs.map((slug) =>
-        slug === 'ana'
-          ? { id: 8, slug: 'ana', name: 'Ana', surname: 'Wells' }
-          : { id: 9, slug: 'bob', name: 'Bob', surname: 'Rivers' },
-      ),
-    }),
+    async (_ctx: unknown, args: { slugs: string[] }) => {
+      const people = [];
+      const seen = new Set<string>();
+      for (const slug of args.slugs) {
+        const key = slug.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') || slug;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (key === 'ana') {
+          people.push({
+            id: 8,
+            slug: 'ana',
+            name: 'Ana',
+            surname: 'Wells',
+          });
+        } else if (key === 'bob') {
+          people.push({
+            id: 9,
+            slug: 'bob',
+            name: 'Bob',
+            surname: 'Rivers',
+          });
+        }
+      }
+      return { ok: true, people };
+    },
   );
 });
 
@@ -270,10 +292,56 @@ describe('updateQuestDraft', () => {
     });
     const saved = saveDraft.mock.calls[0]![1];
     expect(saved.payload.draft.name).toBe('Cleaner water');
+    expect(saved.payload.draft.scopeInMarkdown).toBe('1. Survey\n2. Install');
+    expect(saved.payload.draft.milestones[0]).toMatchObject({
+      id: 99,
+      insertedNew: true,
+    });
+    expect(saved.payload.draft.members[0]).toMatchObject({
+      id: 11,
+      memberAvatarUrl: 'https://example.org/bob.png',
+    });
     expect(saved.payload.messages[0].text).toBe('keep this helper thread');
     expect(saved.payload.step).toBe(4);
     expect(saved.expectedUpdatedAt).toBe('2026-12-01T00:00:00.000Z');
     expect(take).toHaveBeenCalledWith('quests.draft:test-channel:7');
+  });
+
+  it('maps the same person named twice with different casing', async () => {
+    const r = await updateQuestDraft(
+      {
+        spaceSlug: 'alpha',
+        draftId: 42,
+        milestones: [
+          {
+            name: 'Survey',
+            owner: 'ana',
+            tasks: [
+              { title: 'Walk', assignee: 'ana' },
+              { title: 'Write', assignee: 'Ana' },
+            ],
+          },
+        ],
+      },
+      writeCtx as never,
+      writeDeps(),
+    );
+    expect(r).toMatchObject({ ok: true, data: { changed: ['milestones'] } });
+    expect(
+      saveDraft.mock.calls[0]![1].payload.draft.milestones[0],
+    ).toMatchObject({
+      ownerPersonId: 8,
+      tasks: [
+        expect.objectContaining({
+          title: 'Walk',
+          assigneePersonId: 8,
+        }),
+        expect.objectContaining({
+          title: 'Write',
+          assigneePersonId: 8,
+        }),
+      ],
+    });
   });
 
   it('resolves a new lead by handle', async () => {

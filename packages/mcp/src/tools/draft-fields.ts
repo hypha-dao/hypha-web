@@ -3,6 +3,7 @@ import {
   QUEST_TASK_STATUSES,
   QUEST_TASK_TYPES,
 } from '../presentation/quest-tasks';
+import { QUEST_TEXT_CAPS, safeWebLink } from '../presentation/quests';
 
 export const SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,13 +37,17 @@ export const rewardItem = z
 export const deliverableItem = z
   .object({
     name: z.string().trim().min(1).max(200),
-    url: z
-      .string()
-      .trim()
-      .max(1000)
-      .regex(/^https?:\/\//i)
-      .nullable()
-      .optional(),
+    url: z.preprocess(
+      (value) =>
+        typeof value === 'string' && value.trim() === '' ? null : value,
+      z
+        .string()
+        .trim()
+        .max(QUEST_TEXT_CAPS.url)
+        .refine((value) => safeWebLink(value) !== null)
+        .nullable()
+        .optional(),
+    ),
     note: z.string().trim().max(1000).nullable().optional(),
   })
   .strict();

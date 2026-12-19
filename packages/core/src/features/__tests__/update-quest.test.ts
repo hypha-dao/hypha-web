@@ -240,6 +240,36 @@ describe('updateQuest', () => {
     });
   });
 
+  it('refuses deliverablesEnabled false when the same change adds deliverables', async () => {
+    expect(
+      await run({
+        spaceSlug: 'alpha',
+        questSlug: 'clean-water',
+        deliverablesEnabled: false,
+        deliverables: [{ name: 'Map', url: 'https://example.org/map' }],
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: 'invalid_input',
+      field: 'deliverablesEnabled',
+    });
+    expect(updateRecord).not.toHaveBeenCalled();
+  });
+
+  it('allows deliverablesEnabled false with an empty deliverables list', async () => {
+    expect(
+      await run({
+        spaceSlug: 'alpha',
+        questSlug: 'clean-water',
+        deliverablesEnabled: false,
+        deliverables: [],
+      }),
+    ).toMatchObject({
+      ok: true,
+      data: { changed: ['deliverables', 'settings'] },
+    });
+  });
+
   it('refuses an empty patch', async () => {
     expect(
       await run({ spaceSlug: 'alpha', questSlug: 'clean-water' }),

@@ -15,11 +15,12 @@ import {
   type WriteAccessDeps,
 } from '../../access/write-access';
 import { QUEST_GOAL_LIMIT } from '../../space-quests/constants';
+import { schemaQuestCreateDraftPayload } from '../../space-quests/validation';
 import { QUESTS_WRITE_SCOPE } from '../create-quest-draft/scope';
 import {
   BOARD_SLUG,
   DRAFT_FIELD_RULES,
-  buildQuestDraftPayload,
+  applyQuestDraftPatch,
   deliverableInput,
   draftFieldError,
   draftMemberInput,
@@ -199,29 +200,17 @@ export async function updateQuestDraft(
     people = { ...people, milestones: resolved.people.milestones };
   }
 
-  const merged = {
-    title: data.title ?? stored.name,
-    goal: data.goal ?? stored.goal,
-    scopeIn: data.scopeIn ?? stored.scopeIn,
-    scopeOut: data.scopeOut ?? stored.scopeOut,
-    successCriteria: data.successCriteria ?? stored.successCriteria,
-    rewards: data.rewards ?? stored.rewards,
-    targetDate:
-      data.targetDate === undefined ? stored.targetDate : data.targetDate,
-    board: data.board === undefined ? stored.domain : data.board,
-    deliverables: data.deliverables ?? stored.deliverables ?? [],
-  };
-
-  const built = buildQuestDraftPayload(merged, people);
-  if (!built.ok) return failure('invalid_input', 'Invalid input.');
+  const nextDraft = applyQuestDraftPatch(stored, data, people);
+  const parsedPayload = schemaQuestCreateDraftPayload.safeParse({
+    ...record.payload,
+    draft: nextDraft,
+  });
+  if (!parsedPayload.success) {
+    return failure('invalid_input', 'Invalid input.');
+  }
   // Keep the Helper thread, its current step, and any waiting suggestion the
   // app stored; this path only changes the draft fields the caller named.
-  const payload = {
-    ...built.payload,
-    messages: record.payload.messages,
-    pending: record.payload.pending,
-    step: record.payload.step,
-  };
+  const payload = parsedPayload.data;
 
   const changed: QuestDraftUpdateChanged[] = [];
   if (data.title !== undefined) changed.push('title');

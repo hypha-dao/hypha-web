@@ -8241,8 +8241,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
                 "url": {
                   "anyOf": [
                     {
-                      "maxLength": 1000,
-                      "pattern": "^https?:\\/\\/",
+                      "maxLength": 500,
                       "type": "string",
                     },
                     {
@@ -8558,8 +8557,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
                 "url": {
                   "anyOf": [
                     {
-                      "maxLength": 1000,
-                      "pattern": "^https?:\\/\\/",
+                      "maxLength": 500,
                       "type": "string",
                     },
                     {
@@ -9699,8 +9697,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
                 "url": {
                   "anyOf": [
                     {
-                      "maxLength": 1000,
-                      "pattern": "^https?:\\/\\/",
+                      "maxLength": 500,
                       "type": "string",
                     },
                     {

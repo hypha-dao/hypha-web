@@ -42,6 +42,7 @@ export { QUESTS_WRITE_SCOPE };
 export {
   BOARD_SLUG,
   DRAFT_FIELD_RULES,
+  applyQuestDraftPatch,
   buildQuestDraftPayload,
   deliverableInput,
   draftFieldError,

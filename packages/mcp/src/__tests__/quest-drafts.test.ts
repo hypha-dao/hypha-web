@@ -172,6 +172,28 @@ describe('hypha_get_quest_draft', () => {
     expect(JSON.stringify(r)).not.toMatch(/personId|selectedLead/);
   });
 
+  it('returns a 40-character draft reward token without truncating it', async () => {
+    const token = 'T'.repeat(40);
+    const { deps } = makeDeps(
+      {},
+      {
+        getQuestDraft: vi.fn(async () => ({
+          ok: true as const,
+          data: detail({ rewards: [{ amount: '1', token }] }),
+        })),
+      },
+    );
+    const r = await call(deps, 'hypha_get_quest_draft', {
+      spaceSlug: 'alpha',
+      draftId: 42,
+    });
+    expect(r.isError).toBeFalsy();
+    expect(
+      (r.structuredContent!.rewards as Array<{ token: string | null }>)[0]
+        ?.token,
+    ).toBe(token);
+  });
+
   it('refuses a non-positive draft id before the feature', async () => {
     const getQuestDraft = vi.fn();
     const { deps } = makeDeps({}, { getQuestDraft });
@@ -223,6 +245,22 @@ describe('hypha_update_quest_draft', () => {
     expect(JSON.stringify(r.structuredContent)).not.toContain('Secret');
   });
 
+  it('accepts a blank deliverable url as null', async () => {
+    const { deps, updateQuestDraft } = enabled();
+    const r = await call(deps, 'hypha_update_quest_draft', {
+      spaceSlug: 'alpha',
+      draftId: 42,
+      deliverables: [{ name: 'Map', url: '' }],
+    });
+    expect(r.isError).toBeFalsy();
+    expect(updateQuestDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        deliverables: [expect.objectContaining({ name: 'Map', url: null })],
+      }),
+      expect.anything(),
+    );
+  });
+
   it('the audit line has ids and field names only', async () => {
     const { deps, logs } = enabled(
       vi.fn(async () => ({
@@ -250,6 +288,10 @@ describe('hypha_update_quest_draft', () => {
   it.each([
     ['people are not accepted by person id', { leadPersonId: 3 }],
     ['a title over 200', { title: 'x'.repeat(201) }],
+    [
+      'a deliverable url that is only a scheme',
+      { deliverables: [{ name: 'Map', url: 'https://' }] },
+    ],
   ])('refuses invalid input before the feature: %s', async (_, over) => {
     const { deps, updateQuestDraft } = enabled();
     const r = await call(deps, 'hypha_update_quest_draft', {

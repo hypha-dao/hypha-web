@@ -21,6 +21,7 @@ vi.mock('../../data-access/signals', () => ({
 }));
 const resolveHandles = vi.fn();
 vi.mock('../mention-people', () => ({
+  visibleHandle: (slug: string) => slug.trim().toLowerCase(),
   resolveHandlesToPeople: (...a: unknown[]) => resolveHandles(...a),
 }));
 
@@ -28,6 +29,7 @@ import {
   QUEST_DRAFTS_PER_SPACE_MAX,
   buildQuestDraftPayload,
   createQuestDraft,
+  deliverableInput,
   draftListName,
   firstOpenStep,
   isCalendarDate,
@@ -272,14 +274,31 @@ describe('createQuestDraft', () => {
 
   it('stores named people as person ids in the payload the form reads back', async () => {
     resolveHandles.mockImplementation(
-      async (_ctx: unknown, args: { slugs: string[] }) => ({
-        ok: true,
-        people: args.slugs.map((slug) =>
-          slug === 'ana'
-            ? { id: 8, slug: 'ana', name: 'Ana', surname: 'Wells' }
-            : { id: 9, slug: 'bob', name: 'Bob', surname: 'Rivers' },
-        ),
-      }),
+      async (_ctx: unknown, args: { slugs: string[] }) => {
+        const people = [];
+        const seen = new Set<string>();
+        for (const slug of args.slugs) {
+          const key = slug.trim().toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          if (key === 'ana') {
+            people.push({
+              id: 8,
+              slug: 'ana',
+              name: 'Ana',
+              surname: 'Wells',
+            });
+          } else if (key === 'bob') {
+            people.push({
+              id: 9,
+              slug: 'bob',
+              name: 'Bob',
+              surname: 'Rivers',
+            });
+          }
+        }
+        return { ok: true, people };
+      },
     );
     const r = await run({
       ...input,
@@ -335,6 +354,65 @@ describe('createQuestDraft', () => {
     expect(payload.draft.members[0]).not.toHaveProperty('handle');
   });
 
+  it('maps the same person named as ana and Ana onto one resolved row', async () => {
+    resolveHandles.mockImplementation(
+      async (_ctx: unknown, args: { slugs: string[] }) => {
+        const people = [];
+        const seen = new Set<string>();
+        for (const slug of args.slugs) {
+          const key = slug.trim().toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          if (key === 'ana') {
+            people.push({
+              id: 8,
+              slug: 'ana',
+              name: 'Ana',
+              surname: 'Wells',
+            });
+          }
+        }
+        return { ok: true, people };
+      },
+    );
+    const r = await run({
+      ...input,
+      milestones: [
+        {
+          name: 'Survey',
+          tasks: [
+            { title: 'Walk', assignee: 'ana' },
+            { title: 'Write', assignee: 'Ana' },
+          ],
+        },
+      ],
+    });
+    expect(r).toMatchObject({ ok: true });
+    expect(store.mock.calls[0]![1].payload.draft.milestones[0].tasks).toEqual([
+      expect.objectContaining({ title: 'Walk', assigneePersonId: 8 }),
+      expect.objectContaining({ title: 'Write', assigneePersonId: 8 }),
+    ]);
+  });
+
+  it('cuts a 121-character display name to the stored 120-character label', async () => {
+    resolveHandles.mockResolvedValue({
+      ok: true,
+      people: [
+        {
+          id: 8,
+          slug: 'ana',
+          name: 'A'.repeat(60),
+          surname: 'B'.repeat(60),
+        },
+      ],
+    });
+    const r = await run({ ...input, lead: 'ana' });
+    expect(r).toMatchObject({ ok: true });
+    const leadName = store.mock.calls[0]![1].payload.draft.leadName as string;
+    expect(leadName).toHaveLength(120);
+    expect(store.mock.calls[0]![1].payload.draft.selectedLeadPersonId).toBe(8);
+  });
+
   it('refuses a lead handle that is not on the space roster', async () => {
     resolveHandles.mockResolvedValue({
       ok: false,
@@ -385,6 +463,27 @@ describe('createQuestDraft', () => {
     expect(r).toMatchObject({ ok: false, code: 'invalid_input' });
     expect(findSpace).not.toHaveBeenCalled();
     expect(store).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['blank', '', null],
+    ['whitespace', '   ', null],
+    [
+      'a complete https link',
+      'https://example.org/map',
+      'https://example.org/map',
+    ],
+  ] as const)(
+    'accepts a deliverable url that is %s',
+    async (_, url, stored) => {
+      expect(deliverableInput.parse({ name: 'Map', url }).url).toBe(stored);
+    },
+  );
+
+  it('refuses a deliverable url that is only a scheme', async () => {
+    expect(
+      deliverableInput.safeParse({ name: 'Map', url: 'https://' }).success,
+    ).toBe(false);
   });
 
   it('not found when the space does not exist', async () => {

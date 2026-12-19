@@ -4,6 +4,7 @@ import { ERRORS, TOOLS } from '../descriptions';
 import type { McpDeps } from '../deps';
 import { runTool } from './run-tool';
 import { questWriteFailureText } from './write-errors';
+import { deliverableItem } from './draft-fields';
 
 const T = TOOLS.hypha_update_quest;
 const P = T.params;
@@ -142,21 +143,7 @@ export const updateQuestInput = z
       .optional()
       .describe(P.members),
     deliverables: z
-      .array(
-        z
-          .object({
-            name: z.string().trim().min(1).max(200),
-            url: z
-              .string()
-              .trim()
-              .max(1000)
-              .regex(/^https?:\/\//i)
-              .nullable()
-              .optional(),
-            note: z.string().trim().max(1000).nullable().optional(),
-          })
-          .strict(),
-      )
+      .array(deliverableItem)
       .max(40)
       .optional()
       .describe(P.deliverables),

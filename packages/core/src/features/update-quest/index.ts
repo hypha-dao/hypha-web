@@ -25,6 +25,11 @@ import {
 } from '../../space-quests/constants';
 import { bulletsToMarkdownList } from '../../space-quests/markdown';
 import type { schemaPatchSpaceQuest } from '../../space-quests/validation';
+import {
+  QUEST_WEB_LINK_MAX,
+  blankToNull,
+  isSafeWebLink,
+} from '../../space-quests/web-link';
 import { isCalendarDate } from '../create-quest-draft';
 import { QUESTS_WRITE_SCOPE } from '../create-quest-draft/scope';
 import { resolveHandlesToPeople, type HandleField } from '../mention-people';
@@ -65,13 +70,16 @@ const memberInput = z.object({
 
 const deliverableInput = z.object({
   name: z.string().trim().min(1).max(200),
-  url: z
-    .string()
-    .trim()
-    .max(1000)
-    .refine((value) => value.length === 0 || /^https?:\/\//i.test(value))
-    .nullable()
-    .optional(),
+  url: z.preprocess(
+    blankToNull,
+    z
+      .string()
+      .trim()
+      .max(QUEST_WEB_LINK_MAX)
+      .refine(isSafeWebLink)
+      .nullable()
+      .optional(),
+  ),
   note: z.string().trim().max(1000).nullable().optional(),
 });
 
@@ -532,6 +540,17 @@ export async function updateQuest(
       note: item.note ?? null,
     }));
     changed.push('deliverables');
+  }
+
+  if (
+    data.deliverablesEnabled === false &&
+    (data.deliverables?.length ?? 0) > 0
+  ) {
+    return failure(
+      'invalid_input',
+      'Deliverables cannot be disabled while the same change adds deliverables.',
+      { field: 'deliverablesEnabled' },
+    );
   }
 
   if (

@@ -173,6 +173,31 @@ describe('hypha_create_quest_draft', () => {
     expect(r.structuredContent).toMatchObject({ id: 42, duplicate: true });
   });
 
+  it.each([
+    ['blank', '', null],
+    [
+      'a complete https link',
+      'https://example.org/map',
+      'https://example.org/map',
+    ],
+  ] as const)(
+    'passes a deliverable url that is %s on to the feature',
+    async (_, url, stored) => {
+      const { deps, createQuestDraft } = enabled();
+      const r = await call(deps, 'hypha_create_quest_draft', {
+        ...draftArgs,
+        deliverables: [{ name: 'Map', url }],
+      });
+      expect(r.isError).toBeFalsy();
+      expect(createQuestDraft).toHaveBeenCalledWith(
+        expect.objectContaining({
+          deliverables: [expect.objectContaining({ name: 'Map', url: stored })],
+        }),
+        expect.anything(),
+      );
+    },
+  );
+
   it('passes named people on, by handle, never person id', async () => {
     const { deps, createQuestDraft } = enabled();
     const people = {
@@ -215,6 +240,10 @@ describe('hypha_create_quest_draft', () => {
       { scopeIn: Array.from({ length: 25 }, () => 'x'.repeat(1000)) },
     ],
     ['a board that is not a board slug', { board: 'Not-A-Board' }],
+    [
+      'a deliverable url that is only a scheme',
+      { deliverables: [{ name: 'Map', url: 'https://' }] },
+    ],
   ])('refuses invalid input before the feature: %s', async (_, over) => {
     const { deps, createQuestDraft } = enabled();
     const r = await call(deps, 'hypha_create_quest_draft', {

@@ -409,6 +409,7 @@ describe('hypha_list_quests', () => {
       'https://example.org/a b',
       'https://example.org/<x>',
       `https://example.org/${'a'.repeat(600)}`,
+      'https://',
       'not a url',
       '',
     ]) {
