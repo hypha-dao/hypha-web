@@ -4,6 +4,7 @@ import {
   RoomEvent,
   setLogLevel,
   Track,
+  type AudioCaptureOptions,
   type LocalParticipant,
   type Participant,
   type RemoteParticipant,
@@ -371,4 +372,26 @@ export function participantHasLiveCamera(
 ): boolean {
   const pub = participant.getTrackPublication(Track.Source.Camera);
   return Boolean(pub?.track && !pub.isMuted);
+}
+
+/**
+ * #2857: the microphone published already muted. Others see it muted (no track at all would show
+ * no mic-off icon) and hear nothing; unmuting later finds this publication and unmutes it.
+ */
+export async function publishMutedMicrophone(
+  lkRoom: Pick<Room, 'localParticipant'>,
+  audio: AudioCaptureOptions,
+): Promise<void> {
+  const [track] = await lkRoom.localParticipant.createTracks({ audio });
+  if (!track) return;
+  try {
+    await track.mute();
+    await lkRoom.localParticipant.publishTrack(track, {
+      source: Track.Source.Microphone,
+    });
+  } catch (error) {
+    /** Never published, so disconnecting the room would leave the capture running. */
+    track.stop();
+    throw error;
+  }
 }

@@ -813,6 +813,11 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     });
     expect(resolved()).toBe('mycelium');
     expect(ring()).not.toBeNull();
+    /** The call stays on the last speaker through silence, so also while they are Away. */
+    update({ isAway: (userId) => userId === ANA });
+    expect(ring()).toBeNull();
+    update({ isAway: undefined });
+    expect(ring()).not.toBeNull();
     update({ activeSpeakerKey: null });
     expect(ring()).toBeNull();
   });

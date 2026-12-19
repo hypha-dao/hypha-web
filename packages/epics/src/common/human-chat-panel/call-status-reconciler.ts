@@ -44,6 +44,8 @@ export type CallStatusReconcilerDeps = {
   /** An annotation landed, or one is being taken back: the display follows. */
   onSent: (sent: CallStatusSent) => void;
   onRedacting: (eventId: string) => void;
+  /** What is wanted changed here, not through a call of the hook. */
+  onDesiredChanged: () => void;
 };
 
 const RETRY_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
@@ -76,6 +78,10 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
    * still in flight): when the send returns that id, it was taken back.
    */
   const removedUnknown = new Set<string>();
+  /** Bumped when a raise ends: a send it started must not stand for the next raise. */
+  let raiseTurn = 0;
+  /** The raise whose hand is being sent now. */
+  let sendingTurn: number | null = null;
   let running = false;
   /** Bumped on reset: a running loop of the call before stops. */
   let generation = 0;
@@ -163,22 +169,28 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
             step.send === 'hand' && desired.confirmed
               ? desired.raisedAt ?? undefined
               : undefined;
-          const eventId = await deps.send(
-            step.send,
-            step.membershipEventId,
-            raisedAt,
-          );
+          const turn = raiseTurn;
+          if (step.send === 'hand') sendingTurn = turn;
+          const eventId = await deps
+            .send(step.send, step.membershipEventId, raisedAt)
+            .finally(() => {
+              if (mine === generation) sendingTurn = null;
+            });
           if (mine !== generation) return;
+          const withdrawn = step.send === 'hand' && turn !== raiseTurn;
           const entry = {
             kind: step.send,
             eventId,
             membershipEventId: step.membershipEventId,
           };
           if (removedUnknown.delete(eventId)) {
-            desired =
-              step.send === 'hand'
-                ? { ...desired, raisedAt: null, confirmed: false }
-                : { ...desired, away: false };
+            if (!withdrawn) {
+              desired = without(step.send);
+              deps.onDesiredChanged();
+            }
+          } else if (withdrawn && !gone.has(eventId)) {
+            doomed.set(eventId, entry);
+            deps.onRedacting(eventId);
           } else if (!gone.has(eventId)) {
             sent.set(eventId, entry);
             deps.onSent(entry);
@@ -221,6 +233,12 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
     }
   };
 
+  const without = (kind: CallStatusKind): CallStatusDesired => {
+    if (kind === 'away') return { ...desired, away: false };
+    raiseTurn += 1;
+    return { ...desired, raisedAt: null, confirmed: false };
+  };
+
   const forget = (eventId: string) => {
     gone.add(eventId);
     sent.delete(eventId);
@@ -254,7 +272,7 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
       void run();
     },
     withdraw(others: readonly string[] = []) {
-      desired = { ...desired, raisedAt: null, confirmed: false };
+      desired = without('hand');
       doom('hand', others);
       failures = 0;
       void run();
@@ -287,6 +305,8 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
     /** The server's time of this device's hand, from its echo. */
     confirmRaisedAt(raisedAt: number) {
       if (desired.raisedAt === null || desired.confirmed) return;
+      /** The echo of a raise already withdrawn, not of this one. */
+      if (sendingTurn !== null && sendingTurn !== raiseTurn) return;
       desired = { ...desired, raisedAt, confirmed: true };
     },
     /**
@@ -309,16 +329,14 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
         removedUnknown.add(eventId);
         return null;
       }
-      desired =
-        entry.kind === 'hand'
-          ? { ...desired, raisedAt: null, confirmed: false }
-          : { ...desired, away: false };
+      desired = without(entry.kind);
       void run();
       return entry.kind;
     },
     reset() {
       generation += 1;
       running = false;
+      sendingTurn = null;
       failures = 0;
       clearRetry();
       desired = NO_CALL_STATUS;

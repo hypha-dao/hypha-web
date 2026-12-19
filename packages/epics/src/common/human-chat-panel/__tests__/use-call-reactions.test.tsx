@@ -1154,10 +1154,14 @@ describe('useCallReactions: Attention keeps its place, and Away', () => {
     expect(alice.hook.result.current.localAway).toBe(false);
   });
 
-  it('takes back hands and Aways of the person’s other device', async () => {
-    const server = createServer();
-    const phone = await server.join(ALICE);
-    const bob = await server.join(BOB);
+  /** Alice's second device, with a hand and an Away of its own. */
+  const addTablet = async (server: ReturnType<typeof createServer>) => {
+    const tablet = {
+      userId: ALICE,
+      deviceId: 'alice-tablet',
+      eventId: '$member-alice-tablet',
+    };
+    await server.setMemberships((memberships) => memberships.push(tablet));
     act(() => {
       for (const key of [HAND, AWAY]) {
         server.publish({
@@ -1166,20 +1170,71 @@ describe('useCallReactions: Attention keeps its place, and Away', () => {
           content: {
             'm.relates_to': {
               rel_type: 'm.annotation',
-              event_id: phone.own.eventId,
+              event_id: tablet.eventId,
               key,
             },
           },
         });
       }
     });
+    return tablet;
+  };
+
+  it('takes back hands and Aways of the person’s other device', async () => {
+    const server = createServer();
+    const phone = await server.join(ALICE);
+    const bob = await server.join(BOB);
+    await addTablet(server);
     expect(phone.hook.result.current.isAway(ALICE)).toBe(true);
+    expect(hands(bob)).toEqual([ALICE]);
 
     await away(phone, false);
     await toggleHand(phone);
+    await settle();
 
     expect(bob.hook.result.current.isAway(ALICE)).toBe(false);
     expect(hands(bob)).toEqual([]);
+  });
+
+  it('raises on the first click after the other device left with a hand up', async () => {
+    const server = createServer();
+    const phone = await server.join(ALICE);
+    const tablet = await addTablet(server);
+    await server.setMemberships((memberships) =>
+      memberships.splice(
+        memberships.findIndex((m) => m.eventId === tablet.eventId),
+        1,
+      ),
+    );
+    expect(phone.hook.result.current.localHandRaised).toBe(false);
+
+    await toggleHand(phone);
+    expect(phone.hook.result.current.localHandRaised).toBe(true);
+    expect(sentKeys(phone)).toEqual([HAND]);
+  });
+
+  it('does not lower the hand while another’s hand is still being read', async () => {
+    const server = createServer();
+    const bob = await server.join(BOB);
+    await toggleHand(bob);
+    const client = server.createClient(ALICE);
+    const read = client.relations.getMockImplementation()!;
+    let land = () => {};
+    const landed = new Promise<void>((resolve) => (land = resolve));
+    client.relations.mockImplementation(async (...args) => {
+      await landed;
+      return read(...args);
+    });
+    const alice = await server.join(ALICE, client);
+    await toggleHand(alice);
+
+    act(() => alice.update({ activeSpeakerKey: ALICE }));
+    await advance(2_000);
+    expect(alice.hook.result.current.localHandRaised).toBe(true);
+
+    await act(async () => land());
+    await advance(2_000);
+    expect(hands(alice)).toEqual([BOB, ALICE]);
   });
 
   it('does not send again what was taken back from another device', async () => {

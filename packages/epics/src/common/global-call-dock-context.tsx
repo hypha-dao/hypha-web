@@ -380,6 +380,7 @@ function useGlobalCallDockValue() {
     callState: call.callState,
     currentUserId,
     activeSpeakerKey: call.activeSpeakerKey,
+    isSpeakingNow: call.isSpeakingNow,
   });
   localAwayRef.current = callReactions.localAway;
 

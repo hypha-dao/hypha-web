@@ -29,6 +29,7 @@ function setup(membership: string | null = '$m1') {
     const error = refuse.get(eventId);
     if (error) throw error;
   });
+  const onDesiredChanged = vi.fn();
   const reconciler = createCallStatusReconciler({
     getMembershipEventId: () => state.membership,
     getKnown: () => known,
@@ -36,6 +37,7 @@ function setup(membership: string | null = '$m1') {
     redact,
     onSent: vi.fn(),
     onRedacting: vi.fn(),
+    onDesiredChanged,
   });
   /** Lets the held sends finish, and everything they lead to. */
   const release = async () => {
@@ -43,7 +45,17 @@ function setup(membership: string | null = '$m1') {
     for (const go of waiting.splice(0)) go();
     await vi.advanceTimersByTimeAsync(0);
   };
-  return { state, known, log, refuse, send, redact, reconciler, release };
+  return {
+    state,
+    known,
+    log,
+    refuse,
+    send,
+    redact,
+    reconciler,
+    release,
+    onDesiredChanged,
+  };
 }
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -193,7 +205,7 @@ describe('createCallStatusReconciler', () => {
   });
 
   it('does not send again a hand taken back before its send returned', async () => {
-    const { reconciler, state, log, release } = setup();
+    const { reconciler, state, log, release, onDesiredChanged } = setup();
     state.holdSends = true;
     reconciler.raise(100);
     await settle();
@@ -203,6 +215,22 @@ describe('createCallStatusReconciler', () => {
 
     expect(log).toEqual(['send hand $m1']);
     expect(reconciler.getDesired().raisedAt).toBeNull();
+    expect(onDesiredChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not let the send of a withdrawn raise stand for the next one', async () => {
+    const { reconciler, state, log, release } = setup();
+    state.holdSends = true;
+    reconciler.raise(100);
+    await settle();
+    reconciler.withdraw();
+    reconciler.raise(200);
+    // The first raise's echo, before its send returns.
+    reconciler.confirmRaisedAt(101);
+    await release();
+
+    expect(log).toEqual(['send hand $m1', 'redact $hand1', 'send hand $m1']);
+    expect(reconciler.getDesired().raisedAt).toBe(200);
   });
 
   it('keeps trying to take down another device’s hand', async () => {

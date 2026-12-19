@@ -137,7 +137,7 @@ const CSS = `
 .hypha-call-state-away-grey { z-index:4; background:#6b6b6b; mix-blend-mode:saturation; }
 .hypha-call-state-away-dim { z-index:5; background:rgba(3,6,21,.55); }
 .hypha-call-state-away-grey[data-on], .hypha-call-state-away-dim[data-on] { opacity:1; }
-[data-call-tile-away] [data-call-tile-label] { color:rgba(250,250,250,.6); }
+[data-call-tile-away] [data-call-tile-name] { opacity:.6; }
 [data-call-tile-away] [data-call-tile-avatar] { opacity:.4; }
 [data-mycelium-edge] { transition:opacity 500ms ease; }
 [data-mycelium-edge][data-call-tile-state=away] { opacity:.12 !important; }

@@ -9,9 +9,8 @@ export const CALL_STATUS_HOLD_MS = 15_000;
 
 export type CallStatusHold = {
   eventId: string;
-  /** Replaced events whose annotations may still count. */
-  previous: readonly string[];
-  until: number;
+  /** Replaced events whose annotations may still count, each until its own time. */
+  previous: readonly { eventId: string; until: number }[];
 };
 
 /** By `userId|deviceId`. */
@@ -33,7 +32,6 @@ export function nextCallStatusHolds(
       next.set(key, {
         eventId: membership.eventId,
         previous: [],
-        until: 0,
       });
     } else if (hold.eventId === membership.eventId) {
       next.set(key, hold);
@@ -41,10 +39,9 @@ export function nextCallStatusHolds(
       next.set(key, {
         eventId: membership.eventId,
         previous: [
-          hold.eventId,
-          ...(hold.until > now ? hold.previous : []),
+          { eventId: hold.eventId, until: now + CALL_STATUS_HOLD_MS },
+          ...hold.previous.filter((entry) => entry.until > now),
         ].slice(0, 4),
-        until: now + CALL_STATUS_HOLD_MS,
       });
     }
   }
@@ -66,8 +63,11 @@ export function countedCallStatus<T extends { membershipEventId: string }>(
   );
   if (current.length > 0) return current;
   const hold = holds.get(deviceKey(membership));
-  if (!hold || hold.until <= now) return current;
+  if (!hold) return current;
   return annotations.filter((entry) =>
-    hold.previous.includes(entry.membershipEventId),
+    hold.previous.some(
+      ({ eventId, until }) =>
+        eventId === entry.membershipEventId && until > now,
+    ),
   );
 }

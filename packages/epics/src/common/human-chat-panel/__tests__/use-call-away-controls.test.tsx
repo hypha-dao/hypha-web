@@ -95,6 +95,44 @@ describe('useCallAwayControls', () => {
     expect(setAway).not.toHaveBeenCalled();
   });
 
+  it('keeps a newer Away when an earlier unmute lands, and mutes after it', async () => {
+    const { hook, setAway, mic } = mount({ isMicrophoneMuted: true });
+    let land = (_applied: boolean) => {};
+    mic.mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => (land = resolve)),
+    );
+    let unmute: Promise<void>;
+    await act(async () => {
+      unmute = hook.result.current.setMicrophoneMuted(false);
+      hook.result.current.toggleAway();
+    });
+    expect(mic.mock.calls).toEqual([[false]]);
+    await act(async () => {
+      land(true);
+      await unmute;
+    });
+    expect(mic.mock.calls).toEqual([[false], [true]]);
+    expect(setAway.mock.calls).toEqual([[true]]);
+  });
+
+  it('keeps a newer Away when an earlier camera start lands', async () => {
+    const { hook, setAway, camera } = mount({ isMicrophoneMuted: true });
+    let land = (_applied: boolean) => {};
+    camera.mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => (land = resolve)),
+    );
+    let start: Promise<void>;
+    await act(async () => {
+      start = hook.result.current.setCameraMuted(false);
+      hook.result.current.toggleAway();
+    });
+    await act(async () => {
+      land(true);
+      await start;
+    });
+    expect(setAway.mock.calls).toEqual([[true]]);
+  });
+
   it('mutes once when a join completes while Away', async () => {
     const { hook, mic } = mount({ localAway: false });
     hook.rerender({ callState: 'connecting', localAway: true });

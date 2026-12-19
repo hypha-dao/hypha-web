@@ -98,7 +98,11 @@ export type UseCallReactionsOptions = {
   currentUserId: string | null;
   /** The call's main speaker, for a hand that lowers itself. */
   activeSpeakerKey?: string | null;
+  /** Whether a person is heard right now. */
+  isSpeakingNow?: (userId: string) => boolean;
 };
+
+const ALWAYS_SPEAKING = () => true;
 
 /** How often the saved status says it is still in the call. */
 const STATUS_HEARTBEAT_MS = 20_000;
@@ -114,6 +118,7 @@ export function useCallReactions({
   callState,
   currentUserId,
   activeSpeakerKey = null,
+  isSpeakingNow = ALWAYS_SPEAKING,
 }: UseCallReactionsOptions) {
   const callRoomId = roomId?.trim() || null;
   /** Hands and Aways, by annotation event id. */
@@ -126,6 +131,10 @@ export function useCallReactions({
   const loweredRef = useRef(new Set<string>());
   /** Membership ids whose hands were already read from the server. */
   const readRef = useRef(new Set<string>());
+  /** Membership ids whose read came back: what hands are on them is known. */
+  const [settledReads, setSettledReads] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   /** The latest read of each membership: an older answer is out of date. */
   const latestReadRef = useRef(new Map<string, number>());
   const readCountRef = useRef(0);
@@ -233,6 +242,7 @@ export function useCallReactions({
       removeStatuses([eventId]);
       bumpStatus();
     },
+    onDesiredChanged: bumpStatus,
   };
   const reconcilerRef = useRef<CallStatusReconciler | null>(null);
   if (!reconcilerRef.current) {
@@ -244,6 +254,7 @@ export function useCallReactions({
       redact: (eventId) => reconcilerDepsRef.current!.redact(eventId),
       onSent: (sent) => reconcilerDepsRef.current!.onSent(sent),
       onRedacting: (eventId) => reconcilerDepsRef.current!.onRedacting(eventId),
+      onDesiredChanged: () => reconcilerDepsRef.current!.onDesiredChanged(),
     });
   }
   const reconciler = reconcilerRef.current;
@@ -408,6 +419,7 @@ export function useCallReactions({
     const onTimelineReset = (room: Room | undefined) => {
       if (room?.roomId !== callRoomId) return;
       readRef.current.clear();
+      setSettledReads(new Set());
       readAgain();
     };
     client.on(RoomEvent.Timeline, onTimeline);
@@ -458,6 +470,7 @@ export function useCallReactions({
       restoredRef.current = false;
       holdsRef.current = new Map();
       setStatuses(new Map());
+      setSettledReads(new Set());
       bumpReactions();
     };
   }, [callRoomId, client, reconciler]);
@@ -473,6 +486,10 @@ export function useCallReactions({
       /** Seen again later, it is read again: live events were not matched meanwhile. */
       if (!current.has(eventId)) readRef.current.delete(eventId);
     }
+    setSettledReads((prev) => {
+      const kept = [...prev].filter((eventId) => current.has(eventId));
+      return kept.length === prev.size ? prev : new Set(kept);
+    });
     for (const { eventId } of memberships) {
       if (readRef.current.has(eventId)) continue;
       readRef.current.add(eventId);
@@ -495,6 +512,7 @@ export function useCallReactions({
         .then(({ events }) => {
           if (superseded()) return;
           readFailuresRef.current.delete(eventId);
+          setSettledReads((prev) => new Set(prev).add(eventId));
           const found = new Set(
             events.map((event) => receiveStatus(event)?.eventId),
           );
@@ -552,13 +570,19 @@ export function useCallReactions({
     return holdsRef.current;
   }, [memberships]);
   const [holdTick, endHold] = useReducer((value: number) => value + 1, 0);
+  /** The time holds are counted at below: one ending before the effect still needs its render. */
+  const now = Date.now();
+  const countedAtRef = useRef(now);
+  countedAtRef.current = now;
   useEffect(() => {
-    const now = Date.now();
     const ends = [...holds.values()]
-      .map((hold) => hold.until)
-      .filter((until) => until > now);
+      .flatMap((hold) => hold.previous.map(({ until }) => until))
+      .filter((until) => until > countedAtRef.current);
     if (ends.length === 0) return;
-    const timer = window.setTimeout(endHold, Math.min(...ends) - now);
+    const timer = window.setTimeout(
+      endHold,
+      Math.max(0, Math.min(...ends) - Date.now()),
+    );
     return () => window.clearTimeout(timer);
   }, [holds, holdTick]);
 
@@ -624,7 +648,6 @@ export function useCallReactions({
   }, [callState, clearCallStatus, inCall]);
 
   /** Who holds a place or is Away, as counted now. */
-  const now = Date.now();
   const entries = [...statuses.values()];
   const raisedByUser = new Map<string, number>();
   const awayUsers = new Set<string>();
@@ -785,14 +808,22 @@ export function useCallReactions({
     if (!canSendCallReactions) return;
     if (
       reconciler.getDesired().raisedAt !== null ||
-      ownStatusIds('hand').some((id) => !reconciler.isGoing(id))
+      /** As the button shows it: a hand of a device that left no longer counts. */
+      (localHandRaised &&
+        ownStatusIds('hand').some((id) => !reconciler.isGoing(id)))
     ) {
       lowerHand();
       return;
     }
     reconciler.raise(Date.now());
     bumpStatus();
-  }, [canSendCallReactions, lowerHand, ownStatusIds, reconciler]);
+  }, [
+    canSendCallReactions,
+    localHandRaised,
+    lowerHand,
+    ownStatusIds,
+    reconciler,
+  ]);
 
   /**
    * Coming back always works. Going Away needs a call: one that is reconnecting sends it once
@@ -812,6 +843,11 @@ export function useCallReactions({
   useCallAutoLower({
     activeSpeakerKey,
     currentUserId,
+    isSpeakingNow,
+    lineKnown: memberships.every(
+      ({ userId, eventId }) =>
+        userId === currentUserId || settledReads.has(eventId),
+    ),
     callState,
     handRaised: localHandRaised,
     away: localAway,

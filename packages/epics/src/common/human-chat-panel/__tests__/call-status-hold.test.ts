@@ -60,6 +60,17 @@ describe('call status hold', () => {
     ]);
   });
 
+  it('does not give an older event more time on the next replacement', () => {
+    let holds = nextCallStatusHolds(new Map(), [laptop], 0);
+    holds = nextCallStatusHolds(holds, [{ ...laptop, eventId: '$l2' }], 0);
+    const laptop3 = { ...laptop, eventId: '$l3' };
+    holds = nextCallStatusHolds(holds, [laptop3], 10_000);
+    const counted = (id: string) =>
+      countedCallStatus([on(id)], laptop3, holds, 16_000);
+    expect(counted('$l1')).toEqual([]);
+    expect(counted('$l2')).toEqual([on('$l2')]);
+  });
+
   it('forgets a device that left: coming back is not a replacement', () => {
     let holds = nextCallStatusHolds(new Map(), [laptop, phone], 0);
     holds = nextCallStatusHolds(holds, [phone], 1_000);

@@ -37,6 +37,7 @@ describe('useCallAutoLower', () => {
 
   function mount(speaker: string | null, state: Partial<typeof base> = {}) {
     const lower = vi.fn();
+    const room = { speaking: true, lineKnown: true };
     const hook = renderHook(
       (props: { speaker: string | null; handRaised: boolean }) =>
         useCallAutoLower({
@@ -45,13 +46,15 @@ describe('useCallAutoLower', () => {
           handRaised: props.handRaised,
           activeSpeakerKey: props.speaker,
           currentUserId: ME,
+          isSpeakingNow: () => room.speaking,
+          lineKnown: room.lineKnown,
           lower,
         }),
       { initialProps: { speaker, handRaised: state.handRaised ?? true } },
     );
     const speak = (next: string | null, handRaised = true) =>
       hook.rerender({ speaker: next, handRaised });
-    return { lower, speak };
+    return { lower, speak, room };
   }
 
   it('lowers on becoming the main speaker', () => {
@@ -83,6 +86,43 @@ describe('useCallAutoLower', () => {
     speak(null);
     vi.advanceTimersByTime(2_000);
     expect(lower).not.toHaveBeenCalled();
+  });
+
+  it('does not lower on a cough, which keeps the main speaker, until they really talk', () => {
+    const { lower, speak, room } = mount(null);
+    speak(ME);
+    vi.advanceTimersByTime(300);
+    room.speaking = false;
+    vi.advanceTimersByTime(10_000);
+    expect(lower).not.toHaveBeenCalled();
+    room.speaking = true;
+    vi.advanceTimersByTime(1_200);
+    expect(lower).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a hand raised, or raised again, after becoming the first speaker', () => {
+    const late = mount(null, { handRaised: false });
+    late.speak(ME, false);
+    late.speak(ME, true);
+    const again = mount(null);
+    again.speak(ME);
+    again.speak(ME, false);
+    again.speak(ME, true);
+    vi.advanceTimersByTime(5_000);
+    expect(late.lower).not.toHaveBeenCalled();
+    expect(again.lower).not.toHaveBeenCalled();
+  });
+
+  it('waits until everyone’s hands are known', () => {
+    const { lower, speak, room } = mount(OTHER);
+    room.lineKnown = false;
+    speak(ME);
+    vi.advanceTimersByTime(5_000);
+    expect(lower).not.toHaveBeenCalled();
+    room.lineKnown = true;
+    speak(ME);
+    vi.advanceTimersByTime(300);
+    expect(lower).toHaveBeenCalledTimes(1);
   });
 
   it('lowers after a second as the first speaker', () => {

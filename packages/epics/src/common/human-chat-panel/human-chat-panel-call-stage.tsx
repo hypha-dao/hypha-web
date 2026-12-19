@@ -1515,6 +1515,7 @@ function CallParticipantPlaceholderTile({
         style={callTileLabelChipStyle(edge)}
       >
         <span
+          data-call-tile-name=""
           className={cn(
             'min-w-0 max-w-[min(14rem,60vw)] truncate',
             CALL_FEED_VIDEO_LABEL_NAME_CLASS,
@@ -2339,7 +2340,7 @@ const FeedContent = ({
             </span>
           </div>
         ) : null}
-        {isActiveSpeaker ? (
+        {isActiveSpeaker && !away ? (
           <div
             data-call-active-speaker=""
             className={cn(
@@ -2386,6 +2387,7 @@ const FeedContent = ({
               </span>
             ) : null}
             <span
+              data-call-tile-name=""
               className={cn(
                 'min-w-0 max-w-[min(14rem,60vw)] truncate',
                 CALL_FEED_VIDEO_LABEL_NAME_CLASS,

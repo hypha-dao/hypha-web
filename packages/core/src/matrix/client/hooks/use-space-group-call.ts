@@ -158,6 +158,7 @@ import {
   localPreviewStreamFromRoom,
   sameLocalPreviewTracks,
   matrixUserIdFromLiveKitParticipant,
+  publishMutedMicrophone,
   readParticipantsFromLiveKitRoom,
   readParticipantsFromRtcMemberships,
   syncLocalMuteStateFromRoom,
@@ -465,22 +466,6 @@ function newCallSessionId(): string {
   throw new Error(
     'crypto.getRandomValues is not available (required for call session id)',
   );
-}
-
-/**
- * #2857: the microphone published already muted. Others see it muted (no track at all would show
- * no mic-off icon) and hear nothing; unmuting later finds this publication and unmutes it.
- */
-async function publishMutedMicrophone(
-  lkRoom: LiveKitRoom,
-  audio: ReturnType<typeof constraintsForVoicePreset>,
-): Promise<void> {
-  const [track] = await lkRoom.localParticipant.createTracks({ audio });
-  if (!track) return;
-  await track.mute();
-  await lkRoom.localParticipant.publishTrack(track, {
-    source: Track.Source.Microphone,
-  });
 }
 
 export function useSpaceGroupCall(
@@ -915,6 +900,16 @@ export function useSpaceGroupCall(
       }
     },
     [clearActiveSpeakerCommitTimer, commitActiveSpeakerFocus],
+  );
+
+  /** Heard right now, unlike `activeSpeakerKey`, which stays on the last speaker through silence. */
+  const isSpeakingNow = useCallback(
+    (userId: string) =>
+      liveKitRoomRef.current?.activeSpeakers.some(
+        (participant) =>
+          matrixUserIdFromLiveKitParticipant(participant) === userId,
+      ) ?? false,
+    [],
   );
 
   const scheduleFeedBatched = useCallback(() => {
@@ -4138,6 +4133,7 @@ export function useSpaceGroupCall(
     tabBackgroundWhileInCall,
     isCallRecovering,
     activeSpeakerKey,
+    isSpeakingNow,
     threadContext,
     callKind,
     enterAudio,
