@@ -512,7 +512,8 @@ export async function POST(request: NextRequest) {
   });
 
   const model =
-    process.env.OPENROUTER_THEME_MODEL?.trim() || 'google/gemini-2.5-flash';
+    process.env.OPENROUTER_THEME_MODEL?.trim() ||
+    'google/gemini-3.5-flash-lite';
   // Same attribution headers as chat — many OpenRouter keys reject calls without them.
   const referer =
     process.env.OPENROUTER_HTTP_REFERER?.trim() ||
