@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|--------|
 | **Status** | Architecture & requirements — **implementation:** [voice-video-call-implementation-spec.md](./voice-video-call-implementation-spec.md) — **plan & quality bar:** [voice-video-call-implementation-plan.md](./voice-video-call-implementation-plan.md) — **Phase 0:** [voice-video-call-phase-0-runbook.md](./voice-video-call-phase-0-runbook.md) |
-| **Scope** | Enable **audio and video calling** initiated from a **Signal** conversation in a **Space**, using **`matrix-js-sdk@^40.0.0`** and Hypha’s existing **Space = Room**, **Signal = Thread** mapping |
+| **Scope** | Enable **audio and video calling** initiated from a **Signal** conversation in a **Space**, using **`matrix-js-sdk@43.0.0`** and Hypha’s existing **Space = Room**, **Signal = Thread** mapping |
 | **Normative references** | [Matrix JS SDK `MatrixClient`](https://matrix-org.github.io/matrix-js-sdk/classes/matrix.MatrixClient.html), [`GroupCall`](https://matrix-org.github.io/matrix-js-sdk/classes/matrix.GroupCall.html), [`ICreateClientOpts`](https://matrix-org.github.io/matrix-js-sdk/interfaces/matrix.ICreateClientOpts.html); Hypha: [`hypha-matrix-mapping.md`](../../.agents/references/domain/hypha-matrix-mapping.md) |
-| **SDK version constraint** | Remain on **`matrix-js-sdk@^40.0.0`**; do **not** upgrade to v41+ in Next.js until the project-wide “multiple entrypoints” issue is resolved (see existing chat requirements and matrix engineer role). |
+| **SDK version constraint** | **`matrix-js-sdk@43.0.0`**, exact, in every package. Load it from one bundle only, or it throws “Multiple matrix-js-sdk entrypoints detected” (any version). |
 
 ---
 
@@ -24,7 +24,7 @@ So the engineering task is to choose an architecture that is **honest about Matr
 
 ---
 
-## 2) What the Matrix JS SDK provides (v40)
+## 2) What the Matrix JS SDK provides (v43)
 
 The SDK exposes a **full VoIP / WebRTC stack** tied to **`MatrixClient`** and **`Room`**, not to **`Thread`**.
 
@@ -38,7 +38,7 @@ Relevant options (see [ICreateClientOpts](https://matrix-org.github.io/matrix-js
 | **`forceTURN`** | Force relay via TURN (stricter NAT/firewall behavior). |
 | **`fallbackICEServerAllowed`** | Allow SDK fallback ICE if the homeserver offers none. |
 | **`iceCandidatePoolSize`** | Pre-gather candidates for faster setup (privacy/battery tradeoff). |
-| **`useE2eForGroupCall`** | Encrypt **to-device** signaling for group calls where supported. Keep **false** on `matrix-js-sdk@40.x`; its Rust crypto path throws `Unimplemented` for encrypted group-call VoIP signaling. |
+| **`useE2eForGroupCall`** | Encrypt **to-device** signaling for group calls where supported. Keep **false** on `matrix-js-sdk@43.x`; its Rust crypto path throws `Unimplemented` for encrypted group-call VoIP signaling. |
 | **`useLivekitForGroupCalls`** | If **true**, the SDK **does not** establish WebRTC media for group calls; it creates **signaling** only so the app can attach **LiveKit** (or similar) for media. |
 | **`livekitServiceURL`** | Service URL used when integrating LiveKit-style flows. |
 | **`isVoipWithNoMediaAllowed`** | Allow joining group call **without** local A/V (interpretation per SDK docs). |
@@ -55,7 +55,7 @@ From the public API (see [MatrixClient](https://matrix-org.github.io/matrix-js-s
 | **`createGroupCall`**, **`getGroupCallForRoom`** | **Multi-party / group call** model bound to a **`Room`**. |
 | **`waitUntilRoomReadyForGroupCalls`** | Readiness gate before entering group calls (room state / capabilities). |
 | **`getTurnServers`** / TURN expiry | ICE / relay; required for reliable NAT traversal. |
-| **`matrixRTC`** | Newer RTC-related client surface (check current SDK docs for exact capabilities in v40). |
+| **`matrixRTC`** | Newer RTC-related client surface (check current SDK docs for exact capabilities in v43). |
 | **Flags** | `disableVoip`, `useLivekitForGroupCalls`, `livekitServiceURL`, `canSupportVoip`, etc. |
 
 ### 2.3 `GroupCall` (multi-party)
@@ -163,7 +163,7 @@ Choose **one** primary model (secondary patterns may coexist for edge cases).
 
 | ID | Requirement |
 |----|----------------|
-| **FR-1** | From a **Signal thread** view inside a **Space**, the user SHALL be able to start an **audio** and/or **video** call using **`matrix-js-sdk`** VoIP capabilities **without** upgrading the SDK beyond **`^40.0.0`** unless a separate platform epic approves. |
+| **FR-1** | From a **Signal thread** view inside a **Space**, the user SHALL be able to start an **audio** and/or **video** call using **`matrix-js-sdk`** VoIP capabilities at the version pinned in the SDK constraint above (**`43.0.0`**), **without** upgrading further unless a separate platform epic approves. |
 | **FR-2** | The implementation SHALL treat **Matrix `Room` = Hypha Space** as the **only** supported scope for **native** `GroupCall` / `createCall` signaling (see §2.4). |
 | **FR-3** | The UI SHALL accept a **`threadRootEventId`** (Signal identity) for **context** (which signal initiated the call) even if the underlying VoIP session is **room-scoped**. |
 | **FR-4** | When a call is active, the user SHALL be able to **mute** microphone and **disable** camera per **`GroupCall`** capabilities (or documented equivalent). |
@@ -184,7 +184,7 @@ Choose **one** primary model (secondary patterns may coexist for edge cases).
 
 1. **Semantic gap:** “Call **in** thread” vs “call **for** thread participants” — must be resolved in product; Matrix implements **room** calls.
 2. **Homeserver capability:** VoIP requires a server that supports the needed **VoIP / RTC** features and **TURN**.
-3. **SDK evolution:** **`matrixRTC`** and group-call APIs evolve; lock requirements to **v40** behavior until upgrade epic lands.
+3. **SDK evolution:** **`matrixRTC`** and group-call APIs evolve; requirements follow the pinned version (**43.0.0**).
 4. **Element parity:** Element Web’s calling stack is a useful **reference implementation** but not a drop-in; Hypha still owns UI and lifecycle.
 
 ---

@@ -160,7 +160,7 @@ await client.sendEvent(roomId, 'm.reaction', {
 
 - **Always use real room IDs** (`!abc123:server`) for API calls, never aliases (`#name:server`). Aliases are for human discovery only.
 - **Store room IDs and thread root event IDs** in the database alongside Hypha entities (spaces, cards, signals).
-- **Use `matrix-js-sdk@^40.0.0`** — version 41+ has a "Multiple entrypoints detected" crash in Next.js/Turbopack environments.
+- **Use `matrix-js-sdk@43.0.0`** — the exact version, the same in every package (`pnpm run check:matrix-sdk`).
 - **Store Matrix callbacks in refs** (not in React dependency arrays) to prevent infinite re-render loops from `useCallback` identity changes.
 - **Check `isMatrixAvailable` and `isAuthenticated`** before any Matrix operation.
 - **Handle room join failures gracefully** — rooms may not exist, user may lack permissions, or the server may be unreachable.
@@ -170,7 +170,7 @@ await client.sendEvent(roomId, 'm.reaction', {
 
 - **Do NOT use room aliases as room IDs** for `sendEvent`, `joinRoom` (after initial resolution), or any API call. The Matrix server rejects operations on alias strings.
 - **Do NOT put Matrix SDK callbacks** (`joinRoom`, `sendMessage`, `getRoomMessages`) directly in React `useEffect` dependency arrays — they change identity on every render when `client` state updates, causing infinite loops.
-- **Do NOT use `matrix-js-sdk@^41`** in Next.js projects — it throws "Multiple matrix-js-sdk entrypoints detected" during SSR.
+- **Do NOT load `matrix-js-sdk` from more than one bundle** — it throws "Multiple matrix-js-sdk entrypoints detected", in every version. Keep `serverExternalPackages` and the aliases in `apps/web/next.config.ts`.
 - **Do NOT assume rooms exist** — always handle the case where `joinRoom` fails and fall back to `createRoom`.
 - **Do NOT store room state only in `localStorage`** for production — use database persistence for room ID ↔ space slug mappings.
 - **Do NOT mix thread messages with room-level messages** in the same view without clear visual separation.
@@ -183,7 +183,7 @@ await client.sendEvent(roomId, 'm.reaction', {
 
 1. **Check SDK Docs** — Reference `https://matrix-org.github.io/matrix-js-sdk/index.html` for class APIs, method signatures, and type definitions.
 2. **Check Matrix Spec** — Reference `https://spec.matrix.org/latest/` for protocol semantics, event schemas, and server behavior.
-3. **Verify SDK Version** — Confirm the `matrix-js-sdk` version in use; APIs and behavior differ across major versions (especially v40 vs v41+).
+3. **Verify SDK Version** — Confirm the `matrix-js-sdk` version in use; APIs and behavior differ across major versions (43 removed `tokenRefreshFunction`; our refresh is in `matrix-token-refresh-fetch.ts`).
 4. **Note Server Constraints** — Identify homeserver-specific limitations (Dendrite vs Synapse behavior differences, missing endpoints, room version support).
 5. **Cite Sources** — Reference relevant SDK doc pages or spec sections when providing recommendations.
 
@@ -199,7 +199,7 @@ Before delivering Matrix SDK guidance or implementation plans, verify:
 - [ ] Thread relations use the correct `m.relates_to` structure with `rel_type: "m.thread"`.
 - [ ] Error handling covers: room not found, permission denied, server unreachable, sync not ready.
 - [ ] React integration avoids infinite re-render loops (refs for callbacks, stable dependency arrays).
-- [ ] SDK version constraints are respected (`^40.0.0`, not `^41`).
+- [ ] SDK version constraints are respected (`43.0.0`, exact).
 - [ ] Real-time listeners are properly registered and cleaned up on unmount.
 
 ---

@@ -295,7 +295,7 @@ Phase column lists the **primary delivery phase** for each requirement family (s
 
 - Coherence-mode (`mode === 'coherence'`) call UI unless extended explicitly
 - Thread-isolated calls (parallel calls per Signal in same Space)
-- E2E encrypted group calls (`useE2eForGroupCall: true`) on SDK v40
+- E2E encrypted group calls (`useE2eForGroupCall: true`)
 - Legal/consent workflow beyond existing capture consent banner (product follow-up)
 
 ---

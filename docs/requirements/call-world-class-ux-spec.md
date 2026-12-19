@@ -238,7 +238,7 @@ video: {
 }
 ```
 
-**WCUX-QUALITY-2:** When simulcast is available in `matrix-js-sdk@40` group calls, **SHALL** enable highest layer for ≤4 participants; degrade to mid layer for 5–8; lowest for 9+ (exact API per SDK capability audit in implementation PR).
+**WCUX-QUALITY-2:** When simulcast is available in `matrix-js-sdk@43` group calls, **SHALL** enable highest layer for ≤4 participants; degrade to mid layer for 5–8; lowest for 9+ (exact API per SDK capability audit in implementation PR).
 
 ### 8.2 Receive path
 
