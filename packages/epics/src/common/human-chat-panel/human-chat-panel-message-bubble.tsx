@@ -2236,7 +2236,7 @@ export function HumanChatPanelMessageBubble({
       data-testid="chat-message"
       data-message-group={groupedContinuation ? 'continuation' : 'start'}
       className={cn(
-        'group relative -mx-4 flex flex-col overflow-visible rounded-none px-4 py-1 transition-colors',
+        'group/message relative -mx-4 flex flex-col overflow-visible rounded-none px-4 py-1 transition-colors',
         'hover:bg-foreground/[0.04] focus-within:bg-foreground/[0.04]',
         groupedContinuation && 'py-0 pt-px',
         // Keep the floating action bar above neighbouring rows while it is open.
@@ -2293,10 +2293,8 @@ export function HumanChatPanelMessageBubble({
                 dateTime={safeTimestamp?.toISOString()}
                 aria-hidden
                 className={cn(
-                  'whitespace-nowrap text-center text-[10px] tabular-nums leading-none text-muted-foreground',
-                  isTouchComposer
-                    ? 'pt-px'
-                    : 'pointer-events-none absolute inset-x-0 top-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none',
+                  'pointer-events-none absolute inset-x-0 top-0.5 whitespace-nowrap text-center text-[10px] tabular-nums leading-none text-muted-foreground',
+                  'opacity-0 transition-opacity duration-150 group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none',
                 )}
               >
                 {clockTime}
@@ -2305,9 +2303,8 @@ export function HumanChatPanelMessageBubble({
             {receiptNode ? (
               <span
                 className={cn(
-                  !isTouchComposer &&
-                    clockTime &&
-                    'transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0 motion-reduce:transition-none',
+                  clockTime &&
+                    'transition-opacity duration-150 group-hover/message:opacity-0 group-focus-within/message:opacity-0 motion-reduce:transition-none',
                 )}
               >
                 {receiptNode}

@@ -94,7 +94,10 @@ describe('HumanChatPanelMessageBubble grouping', () => {
     expect(screen.getByText('grouped-body-sentinel')).toBeTruthy();
 
     const gutter = screen.getByTestId('chat-message-group-time');
-    expect(gutter.textContent).toMatch(/32/);
+    const clock = gutter.querySelector('time');
+    expect(clock?.textContent).toMatch(/32/);
+    expect(clock?.className).toContain('opacity-0');
+    expect(clock?.className).toContain('group-hover/message:opacity-100');
     expect(
       gutter.querySelector('[data-testid="chat-message-receipt-read"]'),
     ).toBeTruthy();
