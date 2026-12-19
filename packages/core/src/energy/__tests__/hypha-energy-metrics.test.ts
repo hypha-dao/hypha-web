@@ -190,9 +190,9 @@ describe('Hypha.API metrics period mapping', () => {
     expect(telemetryPeriodToHyphaMetricsPeriod('30d')).toBe('month');
     expect(telemetryPeriodToHyphaMetricsPeriod('12m')).toBe('year');
     expect(telemetryPeriodToHyphaMetricsPeriod('2m')).toBe('year');
-    expect(telemetryPeriodToHyphaMetricsPeriod('1d')).toBeNull();
+    expect(telemetryPeriodToHyphaMetricsPeriod('1d')).toBe('day');
+    expect(telemetryPeriodToHyphaMetricsPeriod('12w')).toBe('month');
     expect(telemetryPeriodToHyphaMetricsPeriod('90d')).toBeNull();
-    expect(telemetryPeriodToHyphaMetricsPeriod('12w')).toBeNull();
   });
 });
 
@@ -273,8 +273,83 @@ describe('mapHyphaEnergyMetricsToTelemetry', () => {
     expect(telemetry.totals.consumedKwh).toBe(1917.05);
     expect(telemetry.totals.producedKwh).toBeGreaterThan(0);
     expect(telemetry.totals.consumedKwh).toBeGreaterThan(0);
+    expect(telemetry.consumptionByMeter).toEqual([]);
+    expect(telemetry.productionBySource[0]?.meterId).toBe(0);
+    expect(telemetry.productionBySource[0]?.label).toBe('Community');
     expect(telemetry.dataFrom).toBe('2026-12-14T00:00:00.000Z');
     expect(telemetry.dataTo).toBe('2026-12-15T00:00:00.000Z');
+  });
+
+  it('maps day hourly points for the 1d Home Today chart', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        communityId: 2,
+        period: 'day',
+        unit: 'kWh',
+        collectiveSummary: {
+          totalProductionKwh: 12.5,
+          totalConsumptionKwh: 9.25,
+        },
+        chartData: [
+          {
+            bucketStart: '2026-12-19T08:00:00+00:00',
+            collectiveProduction: 5.5,
+            collectiveConsumption: 4,
+          },
+          {
+            bucketStart: '2026-12-19T09:00:00+00:00',
+            collectiveProduction: 7,
+            collectiveConsumption: 5.25,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '1d',
+      configured: true,
+    });
+
+    expect(telemetry.period).toBe('1d');
+    expect(telemetry.labels).toEqual(['2026-12-19T08', '2026-12-19T09']);
+    expect(telemetry.productionBySource[0]?.valuesKwh).toEqual([5.5, 7]);
+    expect(telemetry.consumptionKwh).toEqual([4, 5.25]);
+    expect(telemetry.totals.producedKwh).toBe(12.5);
+    expect(telemetry.dataFrom).toBe('2026-12-19T08:00:00.000Z');
+  });
+
+  it('rolls month daily points into ISO weeks for Overview WEEKLY (12w)', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        communityId: 2,
+        period: 'month',
+        chartData: [
+          {
+            bucketStart: '2026-12-07T00:00:00+00:00',
+            collectiveProduction: 10,
+            collectiveConsumption: 4,
+          },
+          {
+            bucketStart: '2026-12-08T00:00:00+00:00',
+            collectiveProduction: 20,
+            collectiveConsumption: 6,
+          },
+          {
+            bucketStart: '2026-12-14T00:00:00+00:00',
+            collectiveProduction: 30,
+            collectiveConsumption: 8,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '12w',
+      configured: true,
+    });
+
+    expect(telemetry.period).toBe('12w');
+    expect(telemetry.labels).toEqual(['2026-12-07', '2026-12-14']);
+    expect(telemetry.productionBySource[0]?.valuesKwh).toEqual([30, 30]);
+    expect(telemetry.consumptionKwh).toEqual([10, 8]);
+    expect(telemetry.dataFrom).toBe('2026-12-07T00:00:00.000Z');
+    expect(telemetry.dataTo).toBe('2026-12-14T00:00:00.000Z');
   });
 
   it('maps live month bucketStart daily points and collectiveSummary totals', () => {

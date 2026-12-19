@@ -45,6 +45,24 @@ const sourceKind = (source: {
 const scaleByBps = (values: number[], bps: number) =>
   values.map((value) => (value * bps) / 10000);
 
+function isCommunityProductionLabel(label: string | undefined): boolean {
+  const text = (label ?? '').trim().toLowerCase();
+  return text === 'community' || text === 'community grid';
+}
+
+/** Same share as `ownershipProductionShare` — average bps across sources. */
+function averageOwnershipShare(
+  ownership: Map<string, number>,
+  sourceCount: number,
+): number {
+  if (sourceCount <= 0 || ownership.size === 0) return 0;
+  let bps = 0;
+  for (const value of ownership.values()) {
+    if (Number.isFinite(value) && value > 0) bps += value;
+  }
+  return Math.min(1, bps / (10_000 * sourceCount));
+}
+
 /**
  * Each production reading is scaled by the member's ownership of that source.
  * A named series is scaled by the source of that name, even when other
@@ -89,17 +107,27 @@ function memberMakeSeries(
       unmatched.push(item);
     }
   }
-  if (unmatched.length === 0) return exact;
+  const communityShare = averageOwnershipShare(ownership, list.length);
+  const community: number[][] = [];
+  const rest: ProductionSeries[] = [];
+  for (const item of unmatched) {
+    if (isCommunityProductionLabel(item.label)) {
+      community.push(
+        (item.values ?? []).map((value) => value * communityShare),
+      );
+    } else {
+      rest.push(item);
+    }
+  }
+  if (rest.length === 0) return [...exact, ...community];
 
   // Unmatched meters have no per-source output. Scale each kind by the
   // member's average ownership of that kind, which equals their share only
   // when those sources produce about the same amount.
-  const length = Math.max(0, ...unmatched.map((item) => item.values.length));
+  const length = Math.max(0, ...rest.map((item) => item.values.length));
   const made = Array.from({ length }, () => 0);
   for (const kind of ['solar', 'battery', 'other'] as const) {
-    const meters = unmatched.filter(
-      (item) => labelKind(item.label ?? '') === kind,
-    );
+    const meters = rest.filter((item) => labelKind(item.label ?? '') === kind);
     const owned = list.filter((source) => sourceKind(source) === kind);
     if (meters.length === 0 || owned.length === 0) continue;
     const bps = owned.reduce(
@@ -115,17 +143,18 @@ function memberMakeSeries(
       made[index] = (made[index] ?? 0) + bucket * share;
     }
   }
-  return [...exact, made];
+  return [...exact, ...community, made];
 }
 
 /**
  * Personal energy series for the signed-in member.
  *
- * Make = ownership share of each production source.
- * Use = meters linked to that member.
- * Never fall back to community totals for "You …" figures. A member with no
- * ownership or no meters stays at zero. A failed ownership or meter read is
- * unknown (`makeKnown` / `useKnown` false), not a zero.
+ * Make = ownership share of each production source. A collective "Community"
+ * series (Hypha.API meter 0) is scaled by average ownership across sources.
+ * Use = meters linked to that member. Never use unscaled community consumption
+ * for "You …" figures. A member with no ownership or no meters stays at zero.
+ * A failed ownership or meter read, or live telemetry with no meter breakdown,
+ * is unknown (`makeKnown` / `useKnown` false), not a zero.
  */
 export function homeTotals(
   data: SpaceEnergyResponse,
@@ -163,7 +192,11 @@ export function homeTotals(
   }
 
   const makeKnown = member.ownershipsOk !== false;
-  const useKnown = member.deviceIds !== null;
+  // Linked meters with no per-meter telemetry (Hypha.API community totals)
+  // are unknown usage, not a live 0 kWh reading.
+  const useKnown =
+    member.deviceIds !== null &&
+    (member.deviceIds.length === 0 || consumptionByMeter.length > 0);
   const ownership = new Map(
     (member.ownerships ?? []).map((item) => [
       item.sourceId.toLowerCase(),

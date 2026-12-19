@@ -187,9 +187,24 @@ describe('homeTotals', () => {
     expect(home.makeIsHome).toBe(true);
     expect(home.useIsHome).toBe(false);
     expect(home.makeKnown).toBe(true);
-    expect(home.useKnown).toBe(true);
+    expect(home.useKnown).toBe(false);
     expect(home.make).toEqual([22]);
     expect(home.use).toEqual([0]);
+  });
+
+  it('scales a Community production series by average ownership share', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [{ label: 'Community', values: [100, 200] }],
+      [],
+    );
+
+    // 25% of Roof + 10% of Battery = 3500 / 20000
+    expect(home.make).toEqual([17.5, 35]);
+    expect(home.makeIsHome).toBe(true);
+    expect(home.useKnown).toBe(false);
+    expect(home.useIsHome).toBe(false);
   });
 
   it('treats a failed ownership read as unknown, not zero ownership', () => {

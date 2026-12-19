@@ -112,6 +112,9 @@ export function memberConsumptionKwh(
   index: number,
 ): number | null {
   if (deviceIds == null || index < 0) return null;
+  // Collective Hypha.API payloads have no per-meter series. Treat that as
+  // unknown usage, not 0 kWh, when this member still has linked meters.
+  if (deviceIds.length > 0 && meters.length === 0) return null;
   const wanted = new Set(deviceIds);
   let total = 0;
   for (const meter of meters) {
