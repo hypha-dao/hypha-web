@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  readSpaceThemeDraft,
+  writeSpaceThemeDraft,
+} from '../space-theme-draft';
+
+const SPACE = 'localscale-draft-test';
+
+afterEach(() => {
+  window.sessionStorage.clear();
+  writeSpaceThemeDraft(SPACE, {
+    link: '',
+    note: '',
+    videoUrl: '',
+    showVideo: false,
+    choice: null,
+    brandDraft: null,
+    files: [],
+    documents: [],
+  });
+});
+
+describe('space theme draft', () => {
+  it('restores the link and note after the panel remounts', () => {
+    writeSpaceThemeDraft(SPACE, {
+      link: 'https://localscale.org/',
+      note: 'Accent orange: #F58B39',
+      videoUrl: '',
+      showVideo: false,
+      choice: 'brand',
+      brandDraft: null,
+      files: [],
+      documents: [],
+    });
+
+    expect(readSpaceThemeDraft(SPACE)).toMatchObject({
+      link: 'https://localscale.org/',
+      note: 'Accent orange: #F58B39',
+      choice: 'brand',
+    });
+  });
+
+  it('keeps selected screenshots in memory for the same space', () => {
+    const screenshot = new File(['shot'], 'brand.png', {
+      type: 'image/png',
+      lastModified: 1,
+    });
+    writeSpaceThemeDraft(SPACE, {
+      link: '',
+      note: '',
+      videoUrl: '',
+      showVideo: false,
+      choice: null,
+      brandDraft: null,
+      files: [screenshot],
+      documents: [],
+    });
+
+    expect(readSpaceThemeDraft(SPACE).files).toEqual([screenshot]);
+  });
+
+  it('does not restore a draft stored for another space', () => {
+    writeSpaceThemeDraft(SPACE, {
+      link: 'https://localscale.org/',
+      note: 'keep me',
+      videoUrl: '',
+      showVideo: false,
+      choice: null,
+      brandDraft: null,
+      files: [],
+      documents: [],
+    });
+
+    expect(readSpaceThemeDraft('other-space-sentinel')).toMatchObject({
+      link: '',
+      note: '',
+    });
+  });
+});

@@ -16,6 +16,10 @@ import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { mutate } from 'swr';
 import { SignalImagePicker } from '../../coherence/components/signal-image-picker';
+import {
+  readSpaceThemeDraft,
+  writeSpaceThemeDraft,
+} from '../utils/space-theme-draft';
 import { useSpaceThemePreview } from './space-theme-preview';
 
 const THEME_IMAGE_COUNT = 4;
@@ -242,9 +246,63 @@ export function SpaceThemeControl({
   const [error, setError] = React.useState<string | null>(null);
   const proposalTicket = React.useRef(0);
   const saveTicket = React.useRef(0);
+  const skipDraftWrite = React.useRef(true);
 
   const brandTheme =
     brandDraft ?? (savedTheme?.template === 'brand' ? savedTheme : null);
+
+  React.useLayoutEffect(() => {
+    skipDraftWrite.current = true;
+    const draft = readSpaceThemeDraft(spaceSlug);
+    setLink(draft.link);
+    setNote(draft.note);
+    setVideoUrl(draft.videoUrl);
+    setShowVideo(draft.showVideo);
+    setFiles(draft.files);
+    setDocuments(draft.documents);
+    setChoice(draft.choice);
+    if (draft.brandDraft) setBrandDraft(draft.brandDraft);
+    if (draft.choice) {
+      const theme =
+        draft.choice === 'energy'
+          ? ENERGY_SPACE_THEME
+          : draft.choice === 'hypha'
+          ? null
+          : draft.brandDraft ??
+            (savedTheme?.template === 'brand' ? savedTheme : null);
+      setPreview?.({
+        slug: spaceSlug,
+        paint: resolveSpaceThemePaint(theme, false),
+      });
+    }
+  }, [spaceSlug, setPreview]);
+
+  React.useEffect(() => {
+    if (skipDraftWrite.current) {
+      skipDraftWrite.current = false;
+      return;
+    }
+    writeSpaceThemeDraft(spaceSlug, {
+      link,
+      note,
+      videoUrl,
+      showVideo,
+      choice,
+      brandDraft,
+      files,
+      documents,
+    });
+  }, [
+    spaceSlug,
+    link,
+    note,
+    videoUrl,
+    showVideo,
+    choice,
+    brandDraft,
+    files,
+    documents,
+  ]);
 
   React.useEffect(() => {
     return () => {
