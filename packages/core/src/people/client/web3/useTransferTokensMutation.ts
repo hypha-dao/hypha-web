@@ -10,6 +10,7 @@ import {
 import { transferHelperAbi, transferHelperAddress } from '../../../generated';
 import { CreateTransferInput } from '@hypha-platform/core/client';
 import { createTransferAction } from '../../../transaction/server/actions';
+import { assertSignerIsProfileWallet } from './signer-guard';
 
 interface TransferTokensInput {
   recipient: string;
@@ -23,10 +24,18 @@ interface TransferTokensInput {
 
 interface UseTransferTokensProps {
   authToken?: string | null;
+  /**
+   * When given, a transfer is refused (`SignerMismatchError`) before anything
+   * is built or signed unless the signing wallet's address equals
+   * `profileAddress` (the signed-in person's wallet on their profile) and
+   * both are known. Absent: no check (the main app).
+   */
+  signerGuard?: { profileAddress: string | null | undefined };
 }
 
 export const useTransferTokensMutation = ({
   authToken,
+  signerGuard,
 }: UseTransferTokensProps) => {
   const { client } = useSmartWallets();
 
@@ -51,6 +60,12 @@ export const useTransferTokensMutation = ({
   } = useSWRMutation(
     'transferTokens',
     async (_, { arg }: { arg: TransferTokensInput }) => {
+      if (signerGuard) {
+        assertSignerIsProfileWallet(
+          client?.account?.address,
+          signerGuard.profileAddress,
+        );
+      }
       if (!client) {
         throw new Error('Smart wallet client not available');
       }

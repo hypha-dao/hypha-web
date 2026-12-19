@@ -199,7 +199,7 @@ Today `computeHumanChatUnreadState` prefers **highlight** count when &gt; 0. For
 - **Unread notifications:** `Room.getUnreadNotificationCount(NotificationCountType.Highlight | Total)` — already referenced in `matrix-chat-unread.ts`.
 - **Listeners:** Continue `RoomEvent.UnreadNotifications`, `RoomEvent.Timeline`, `RoomEvent.Receipt` for badge refresh.
 - **Intentional mentions:** Emit `m.mentions`; verify against project SDK typings—extend local content types if needed.
-- **Version constraint:** Maintain Hypha standard (`^40.x`, per existing Matrix requirements docs in this repo); avoid APIs exclusive to newer majors unless the repo upgrades globally.
+- **Version constraint:** Maintain Hypha standard (`43.0.0`, per existing Matrix requirements docs in this repo); avoid APIs exclusive to newer majors unless the repo upgrades globally.
 
 ---
 
@@ -216,7 +216,7 @@ Today `computeHumanChatUnreadState` prefers **highlight** count when &gt; 0. For
 
 ### 8.2 Implementation approaches (pick one in implementation PR)
 
-**Option A — Push rules API:** `MatrixClient` push rule helpers to add **room-specific** conditions (`room_id` matching) or toggle **rule enabled**—exact API surface depends on SDK v40 docs.
+**Option A — Push rules API:** `MatrixClient` push rule helpers to add **room-specific** conditions (`room_id` matching) or toggle **rule enabled**—exact API surface depends on the SDK 43 docs.
 
 **Option B — Account data:** Some clients mirror mute state in account data; prefer **spec-aligned** push rules.
 

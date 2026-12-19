@@ -28,4 +28,4 @@ Hypha uses Matrix as its real-time communication layer. The mapping between Hyph
 
 ## Version Constraint
 
-Use `matrix-js-sdk@^40.0.0`. Version 41+ has a "Multiple entrypoints detected" runtime crash in Next.js/Turbopack.
+Use `matrix-js-sdk@43.0.0` (exact version in every `package.json`). The "Multiple matrix-js-sdk entrypoints detected" error is not about the version: the SDK throws it, in 40.x as well, when it is loaded from more than one bundle. `apps/web/next.config.ts` keeps it to one path.

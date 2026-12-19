@@ -8,7 +8,7 @@
 | **Parent**       | [voice-video-call-matrix-tech-spec.md](./voice-video-call-matrix-tech-spec.md)                                                                             |
 | **Plan**         | [voice-video-call-implementation-plan.md](./voice-video-call-implementation-plan.md) — phased steps, world-class acceptance criteria, recording/transcript |
 | **Phase 0**      | [voice-video-call-phase-0-runbook.md](./voice-video-call-phase-0-runbook.md) — HS/TURN, `pnpm run check:matrix-sdk`, CSP                                   |
-| **SDK**          | `matrix-js-sdk@^40.0.0` (no v41+ in Next.js until platform upgrade)                                                                                        |
+| **SDK**          | `matrix-js-sdk@43.0.0`                                                                                        |
 | **Architecture** | **Option A** — `GroupCall` on **Space `roomId`**; **`threadRootEventId`** is **app context + optional timeline notice** only                               |
 
 ---
@@ -100,7 +100,7 @@ Extend `MatrixSdk.createClient({ ... })` with **explicit** VoIP-related options 
 | Option                     | Value (v1 recommendation)                                           | Rationale                                                    |
 | -------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `disableVoip`              | `false`                                                             | Enable TURN fetch and VoIP stack.                            |
-| `useE2eForGroupCall`       | `false` for `matrix-js-sdk@40.x`                                    | SDK v40 Rust crypto path throws `Unimplemented` for encrypted group-call to-device VoIP signaling; WebRTC media remains encrypted. |
+| `useE2eForGroupCall`       | `false` for `matrix-js-sdk@43.x`                                    | SDK Rust crypto path throws `Unimplemented` for encrypted group-call to-device VoIP signaling; WebRTC media remains encrypted. |
 | `useLivekitForGroupCalls`  | `false`                                                             | Native WebRTC via SDK for v1; LiveKit is a later epic.       |
 | `forceTURN`                | `false` initially; expose env/feature flag if enterprise NAT issues | Stricter relay; test in staging.                             |
 | `fallbackICEServerAllowed` | align with security review                                          | Only enable if HS provides no TURN and product approves.     |
@@ -153,7 +153,7 @@ Expose a **narrow** API on `MatrixContextType` (same provider file) or a **dedic
 
 **If** product enables FR-5 (parent doc): add **`sendThreadCallNotice(roomId, threadRootEventId, body)`** using existing thread send pattern (`m.relates_to` with `rel_type: m.thread`) — mirror **`sendMessage`** thread logic from matrix engineer role / `sendEvent` helpers. **Gate** behind a boolean `postThreadCallNoticeOnCallStart` in config or constant for v1.
 
-### 2.4 `GroupCall` in-call capabilities (matrix-js-sdk v40)
+### 2.4 `GroupCall` in-call capabilities (matrix-js-sdk 43)
 
 The spec below maps **[`GroupCall`](https://matrix-org.github.io/matrix-js-sdk/classes/matrix.GroupCall.html)** methods and feeds to product/UI. Implementers SHALL verify exact signatures in the installed SDK.
 
