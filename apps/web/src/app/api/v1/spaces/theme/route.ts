@@ -15,6 +15,8 @@ import {
 } from '@hypha-platform/core/space/theme';
 import { parseBearerToken } from '@web/utils/parse-bearer-token';
 
+export const maxDuration = 90;
+
 const db = connectionFor({ actor: { kind: 'service', name: 'space-theme' } });
 
 const IMAGE_TYPES = new Set([
@@ -544,12 +546,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (!completion.ok) {
-    const detail = await completion.text().catch(() => '');
-    console.error(
-      'theme propose openrouter',
-      completion.status,
-      detail.slice(0, 500),
-    );
+    console.error('theme propose openrouter', completion.status);
     // Auth / missing-key style failures are "not available", not "bad brand input".
     if (completion.status === 401 || completion.status === 403) {
       return NextResponse.json({ error: 'theme_unavailable' }, { status: 503 });

@@ -74,20 +74,40 @@ const THEME_IMAGE_LIMIT = 500_000;
 /** Matches the propose API note cap. The box stays three rows and scrolls. */
 const THEME_NOTE_MAX = 8000;
 
-function canvasJpegFromBitmap(
-  bitmap: ImageBitmap,
+function canvasJpegFromSource(
+  source: CanvasImageSource,
+  width: number,
+  height: number,
   maxEdge: number,
   quality: number,
 ): string {
-  const longest = Math.max(bitmap.width, bitmap.height);
+  const longest = Math.max(width, height);
   const scale = longest > 0 ? Math.min(1, maxEdge / longest) : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
   const context = canvas.getContext('2d');
   if (!context) return '';
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/jpeg', quality).split(',')[1] ?? '';
+}
+
+function jpegFromDrawnSource(
+  source: CanvasImageSource,
+  width: number,
+  height: number,
+): { mediaType: string; dataBase64: string } {
+  let data = canvasJpegFromSource(source, width, height, 1400, 0.72);
+  if (data.length > THEME_IMAGE_LIMIT) {
+    data = canvasJpegFromSource(source, width, height, 960, 0.6);
+  }
+  if (data.length > THEME_IMAGE_LIMIT) {
+    data = canvasJpegFromSource(source, width, height, 720, 0.5);
+  }
+  if (!data || data.length > THEME_IMAGE_LIMIT) {
+    throw new Error('propose_failed');
+  }
+  return { mediaType: 'image/jpeg', dataBase64: data };
 }
 
 /** Prefer createImageBitmap — more reliable for large Mac screenshots than Image(). */
@@ -96,53 +116,29 @@ async function readThemeImageViaBitmap(
 ): Promise<{ mediaType: string; dataBase64: string }> {
   const bitmap = await createImageBitmap(file);
   try {
-    let data = canvasJpegFromBitmap(bitmap, 1400, 0.72);
-    if (data.length > THEME_IMAGE_LIMIT) {
-      data = canvasJpegFromBitmap(bitmap, 960, 0.6);
-    }
-    if (data.length > THEME_IMAGE_LIMIT) {
-      data = canvasJpegFromBitmap(bitmap, 720, 0.5);
-    }
-    if (!data || data.length > THEME_IMAGE_LIMIT) {
-      throw new Error('propose_failed');
-    }
-    return { mediaType: 'image/jpeg', dataBase64: data };
+    return jpegFromDrawnSource(bitmap, bitmap.width, bitmap.height);
   } finally {
     bitmap.close();
   }
 }
 
-/** Fallback when the browser cannot decode into a bitmap. */
-function readThemeImageViaFileReader(
+/** Fallback still re-encodes to JPEG so original bytes never leave the panel. */
+async function readThemeImageViaHtmlImage(
   file: File,
 ): Promise<{ mediaType: string; dataBase64: string }> {
-  return new Promise((resolve, reject) => {
-    const mediaType = file.type.startsWith('image/') ? file.type : 'image/jpeg';
-    if (!IMAGE_TYPES_CLIENT.has(mediaType)) {
-      reject(new Error('propose_failed'));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      const data = result.includes(',') ? result.split(',')[1] : result;
-      if (!data || data.length > 2_000_000) {
-        reject(new Error('propose_failed'));
-        return;
-      }
-      resolve({ mediaType, dataBase64: data });
-    };
-    reader.onerror = () => reject(new Error('propose_failed'));
-    reader.readAsDataURL(file);
-  });
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error('propose_failed'));
+      element.src = url;
+    });
+    return jpegFromDrawnSource(image, image.naturalWidth, image.naturalHeight);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
-
-const IMAGE_TYPES_CLIENT = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-]);
 
 /** A screenshot is shrunk so the proposal can carry it. */
 async function readThemeImage(
@@ -151,7 +147,7 @@ async function readThemeImage(
   try {
     return await readThemeImageViaBitmap(file);
   } catch {
-    return readThemeImageViaFileReader(file);
+    return readThemeImageViaHtmlImage(file);
   }
 }
 
@@ -253,6 +249,7 @@ export function SpaceThemeControl({
   React.useEffect(() => {
     return () => {
       proposalTicket.current += 1;
+      saveTicket.current += 1;
       setPreview?.(null);
     };
   }, [setPreview]);
@@ -362,6 +359,12 @@ export function SpaceThemeControl({
       if (ticket !== proposalTicket.current) return;
       const siteLink = link.trim();
       const videoLink = showVideo ? videoUrl.trim() : '';
+      const composedNote = [note.trim(), videoLink ? `Video: ${videoLink}` : '']
+        .filter(Boolean)
+        .join('\n');
+      if (composedNote.length > THEME_NOTE_MAX) {
+        throw new Error('propose_failed');
+      }
       const response = await fetch('/api/v1/spaces/theme', {
         method: 'POST',
         headers: {
@@ -372,10 +375,7 @@ export function SpaceThemeControl({
           spaceId,
           // Website only — a video URL is a note hint, not a page to fetch.
           link: siteLink || undefined,
-          note:
-            [note.trim(), videoLink ? `Video: ${videoLink}` : '']
-              .filter(Boolean)
-              .join('\n') || undefined,
+          note: composedNote || undefined,
           images,
           documents: attachmentDocs.length > 0 ? attachmentDocs : undefined,
         }),
