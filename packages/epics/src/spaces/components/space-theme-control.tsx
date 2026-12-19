@@ -71,6 +71,8 @@ function savedThemeMatches(
 }
 
 const THEME_IMAGE_LIMIT = 500_000;
+/** Matches the propose API note cap. The box stays three rows and scrolls. */
+const THEME_NOTE_MAX = 8000;
 
 function canvasJpegFromBitmap(
   bitmap: ImageBitmap,
@@ -457,9 +459,9 @@ export function SpaceThemeControl({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder={t('notePlaceholder')}
-              maxLength={1000}
+              maxLength={THEME_NOTE_MAX}
               rows={3}
-              className="border border-border/70 bg-transparent px-3 py-2"
+              className="h-[calc(3lh+1rem)] max-h-[calc(3lh+1rem)] resize-none overflow-y-auto overscroll-contain border border-border/70 bg-transparent px-3 py-2"
             />
           </label>
           <div className="flex flex-col gap-3 text-sm">
