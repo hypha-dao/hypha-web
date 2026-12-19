@@ -2,10 +2,12 @@
  * Map Hypha.API community metrics onto the space-energy telemetry payload.
  *
  * Ponta do Sol (`factoryCommunityId` 2) is served from
- * `GET /v1/communities/{id}/metrics?period=week|month|year` instead of Azure
- * `accounting.interval_readings`. Week and month are daily points; year is
- * calendar year-to-date monthly points from 1 January UTC (not a rolling
- * 12 months).
+ * `GET /v1/communities/{id}/metrics?period=day|week|month|year` instead of Azure
+ * `accounting.interval_readings`. Day is hourly points for today UTC; week and
+ * month are daily points; year is calendar year-to-date monthly points from
+ * 1 January UTC (not a rolling 12 months). The API does not currently return
+ * per-meter `consumptionByMeter` or per-source production — those stay empty
+ * until upstream sends them.
  */
 
 import { emptyEnergyTelemetryResponse } from './server/telemetry-assemble';
@@ -20,7 +22,12 @@ import type {
 /** On-chain / Azure `community_id` for Ponta do Sol. */
 export const HYPHA_ENERGY_METRICS_COMMUNITY_ID = 2;
 
-export const HYPHA_ENERGY_METRICS_PERIODS = ['week', 'month', 'year'] as const;
+export const HYPHA_ENERGY_METRICS_PERIODS = [
+  'day',
+  'week',
+  'month',
+  'year',
+] as const;
 
 export type HyphaEnergyMetricsPeriod =
   (typeof HYPHA_ENERGY_METRICS_PERIODS)[number];
@@ -30,15 +37,23 @@ export function usesHyphaEnergyMetricsApi(communityId: number): boolean {
 }
 
 /**
- * Chart periods the metrics endpoint can serve. `2m` (member-home this/last
- * month) reuses calendar-year monthly points. Unmapped periods stay off Azure
- * for Ponta so a 90s `interval_readings` scan cannot block the UI.
+ * Chart periods the metrics endpoint can serve. Allowed upstream values are
+ * `day|week|month|year`.
+ *
+ * - `1d` → `day` (hourly points for today UTC)
+ * - `7d` → `week` (daily points)
+ * - `30d` / `12w` → `month` (daily points; `12w` is then rolled into ISO weeks)
+ * - `12m` / `2m` → `year` (calendar YTD months; `2m` keeps the last two)
+ *
+ * `90d` has no daily-90-day or weekly-12-week upstream window, so it stays
+ * unmapped (empty live series, never Azure).
  */
 export function telemetryPeriodToHyphaMetricsPeriod(
   period: EnergyTelemetryPeriod,
 ): HyphaEnergyMetricsPeriod | null {
+  if (period === '1d') return 'day';
   if (period === '7d') return 'week';
-  if (period === '30d') return 'month';
+  if (period === '30d' || period === '12w') return 'month';
   if (period === '12m' || period === '2m') return 'year';
   return null;
 }
@@ -118,14 +133,48 @@ function pointDate(record: Record<string, unknown>): Date | null {
   );
 }
 
-function labelForDate(date: Date, monthly: boolean): string {
-  return monthly
-    ? date.toISOString().slice(0, 7)
-    : date.toISOString().slice(0, 10);
+function labelForDate(date: Date, period: EnergyTelemetryPeriod): string {
+  if (isMonthlyPeriod(period)) return date.toISOString().slice(0, 7);
+  if (period === '1d') return date.toISOString().slice(0, 13);
+  return date.toISOString().slice(0, 10);
 }
 
 function isMonthlyPeriod(period: EnergyTelemetryPeriod): boolean {
   return period === '12m' || period === '2m';
+}
+
+function utcMonday(date: Date): Date {
+  const day = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  return day;
+}
+
+function addSourceMaps(
+  left: Map<number, { label?: string; kwh: number }>,
+  right: Map<number, { label?: string; kwh: number }>,
+): Map<number, { label?: string; kwh: number }> {
+  const merged = new Map(left);
+  for (const [meterId, series] of right) {
+    const previous = merged.get(meterId);
+    merged.set(meterId, {
+      label: series.label ?? previous?.label,
+      kwh: roundKwh((previous?.kwh ?? 0) + series.kwh),
+    });
+  }
+  return merged;
+}
+
+function addMeterMaps(
+  left: Map<number, number>,
+  right: Map<number, number>,
+): Map<number, number> {
+  const merged = new Map(left);
+  for (const [meterId, kwh] of right) {
+    merged.set(meterId, roundKwh((merged.get(meterId) ?? 0) + kwh));
+  }
+  return merged;
 }
 
 type ChartPoint = {
@@ -138,6 +187,52 @@ type ChartPoint = {
   productionBySource: Map<number, { label?: string; kwh: number }>;
   consumptionByMeter: Map<number, number>;
 };
+
+/** Roll daily month points into ISO-week buckets for Overview WEEKLY (`12w`). */
+function aggregatePointsByIsoWeek(points: ChartPoint[]): ChartPoint[] {
+  const weeks = new Map<string, ChartPoint>();
+  for (const point of points) {
+    const monday = utcMonday(point.date);
+    const key = monday.toISOString().slice(0, 10);
+    const existing = weeks.get(key);
+    if (!existing) {
+      weeks.set(key, {
+        date: monday,
+        label: key,
+        productionKwh: point.productionKwh,
+        consumptionKwh: point.consumptionKwh,
+        gridImportKwh: point.gridImportKwh,
+        gridExportKwh: point.gridExportKwh,
+        productionBySource: new Map(point.productionBySource),
+        consumptionByMeter: new Map(point.consumptionByMeter),
+      });
+      continue;
+    }
+    existing.productionKwh = roundKwh(
+      existing.productionKwh + point.productionKwh,
+    );
+    existing.consumptionKwh = roundKwh(
+      existing.consumptionKwh + point.consumptionKwh,
+    );
+    existing.gridImportKwh = roundKwh(
+      existing.gridImportKwh + point.gridImportKwh,
+    );
+    existing.gridExportKwh = roundKwh(
+      existing.gridExportKwh + point.gridExportKwh,
+    );
+    existing.productionBySource = addSourceMaps(
+      existing.productionBySource,
+      point.productionBySource,
+    );
+    existing.consumptionByMeter = addMeterMaps(
+      existing.consumptionByMeter,
+      point.consumptionByMeter,
+    );
+  }
+  return [...weeks.values()].sort(
+    (left, right) => left.date.getTime() - right.date.getTime(),
+  );
+}
 
 function readSeriesList(value: unknown): Record<string, unknown>[] {
   if (!Array.isArray(value)) return [];
@@ -263,7 +358,10 @@ function totalsFromKwhBlock(block: Record<string, unknown> | null): {
   return { producedKwh, consumedKwh, gridImportedKwh, gridExportedKwh };
 }
 
-function parseArrayPoints(rows: unknown[], monthly: boolean): ChartPoint[] {
+function parseArrayPoints(
+  rows: unknown[],
+  period: EnergyTelemetryPeriod,
+): ChartPoint[] {
   const points: ChartPoint[] = [];
   for (const row of rows) {
     const record = asRecord(row);
@@ -355,7 +453,7 @@ function parseArrayPoints(rows: unknown[], monthly: boolean): ChartPoint[] {
     }
     points.push({
       date,
-      label: labelForDate(date, monthly),
+      label: labelForDate(date, period),
       productionKwh,
       consumptionKwh,
       gridImportKwh,
@@ -370,7 +468,7 @@ function parseArrayPoints(rows: unknown[], monthly: boolean): ChartPoint[] {
 
 function parseSeriesObject(
   chart: Record<string, unknown>,
-  monthly: boolean,
+  period: EnergyTelemetryPeriod,
 ): ChartPoint[] {
   const labels = chart.labels;
   if (!Array.isArray(labels) || labels.length === 0) return [];
@@ -441,7 +539,7 @@ function parseSeriesObject(
     return [
       {
         date,
-        label: labelForDate(date, monthly),
+        label: labelForDate(date, period),
         productionKwh,
         consumptionKwh,
         gridImportKwh,
@@ -467,17 +565,17 @@ function numberAt(values: unknown[], index: number): number {
 
 function parseChartPoints(
   payload: Record<string, unknown>,
-  monthly: boolean,
+  period: EnergyTelemetryPeriod,
 ): ChartPoint[] {
   const raw =
     payload.chart_data ?? payload.chartData ?? payload.chart ?? payload.points;
-  if (Array.isArray(raw)) return parseArrayPoints(raw, monthly);
+  if (Array.isArray(raw)) return parseArrayPoints(raw, period);
   const record = asRecord(raw);
   if (!record) return [];
   if (Array.isArray(record.points)) {
-    return parseArrayPoints(record.points, monthly);
+    return parseArrayPoints(record.points, period);
   }
-  return parseSeriesObject(record, monthly);
+  return parseSeriesObject(record, period);
 }
 
 function sliceLastMonths(points: ChartPoint[], count: number): ChartPoint[] {
@@ -527,8 +625,10 @@ export function mapHyphaEnergyMetricsToTelemetry(input: {
   const payload = unwrapPayload(input.body);
   if (!payload) return empty;
 
-  const monthly = isMonthlyPeriod(input.period);
-  let points = parseChartPoints(payload, monthly);
+  let points = parseChartPoints(payload, input.period);
+  if (input.period === '12w') {
+    points = aggregatePointsByIsoWeek(points);
+  }
   if (input.period === '2m') {
     points = sliceLastMonths(points, 2);
   }

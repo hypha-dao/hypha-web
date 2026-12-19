@@ -16,8 +16,8 @@ export const ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE = 2048;
 export const ENERGY_TELEMETRY_SWR_FRESH_MS = 5 * 60_000;
 export const ENERGY_TELEMETRY_SWR_MAX_STALE_MS = 24 * 60 * 60_000;
 export const ENERGY_TELEMETRY_SWR_TTL_SECONDS = 7 * 24 * 60 * 60;
-/** Bumped when Ponta (community 2) moved from Azure scans to Hypha.API metrics. */
-export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v4';
+/** Bumped when Ponta (community 2) mapped 1d/12w onto Hypha.API day/month. */
+export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v5';
 
 export function energyTelemetrySwrCacheKey(
   communityId: number,

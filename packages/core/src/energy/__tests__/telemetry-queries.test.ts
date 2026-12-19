@@ -144,15 +144,15 @@ describe('energy telemetry Azure query cache', () => {
 
   it('does not query interval_readings for Ponta community 2', async () => {
     process.env.ENERGY_API_KEY = 'secret-sentinel';
-    const fetchImpl = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          kWh: { produced: 1, consumed: 1 },
-          chart_data: [{ date: '2026-12-11', production: 1, consumption: 1 }],
-        }),
-        { status: 200 },
-      ),
-    );
+    const metricsBody = JSON.stringify({
+      kWh: { produced: 1, consumed: 1 },
+      chart_data: [{ date: '2026-12-11', production: 1, consumption: 1 }],
+    });
+    const fetchImpl = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(
+        async () => new Response(metricsBody, { status: 200 }),
+      );
 
     const telemetry = await fetchEnergyTelemetry({
       communityId: 2,
@@ -166,6 +166,21 @@ describe('energy telemetry Azure query cache', () => {
     expect(String(fetchImpl.mock.calls[0]?.[0])).toContain(
       '/v1/communities/2/metrics?period=week',
     );
+
+    await fetchEnergyTelemetry({ communityId: 2, period: '1d' });
+    expect(String(fetchImpl.mock.calls[1]?.[0])).toContain('period=day');
+    await fetchEnergyTelemetry({ communityId: 2, period: '12w' });
+    expect(String(fetchImpl.mock.calls[2]?.[0])).toContain('period=month');
+
+    fetchImpl.mockClear();
+    const emptyNinety = await fetchEnergyTelemetry({
+      communityId: 2,
+      period: '90d',
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(emptyNinety.dataFrom).toBeNull();
+    expect(latestQueryCount()).toBe(0);
+    expect(windowDays()).toEqual([]);
     fetchImpl.mockRestore();
     delete process.env.ENERGY_API_KEY;
   });

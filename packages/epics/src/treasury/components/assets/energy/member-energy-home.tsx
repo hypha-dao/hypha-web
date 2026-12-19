@@ -217,6 +217,7 @@ export function MemberEnergyHome({
   const placeholder = paint === 'example' ? dummy : empty;
   const production = live
     ? matchingTelemetry!.productionBySource.map((source) => ({
+        meterId: source.meterId,
         label: source.label,
         values: source.valuesKwh,
       }))

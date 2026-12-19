@@ -17,6 +17,7 @@ import { EnergyChartSkeleton, EnergyTextSkeleton } from './loading-skeletons';
 import { EnergyTelemetryRetry } from './energy-loading-status';
 import { consumerChartFooter } from './consumer-chart-footer';
 import { telemetryPaint } from './home-telemetry-view';
+import { memberLiveConsumption } from './member-live-consumption';
 
 export const ConsumerConsumptionChart = ({
   address,
@@ -50,23 +51,23 @@ export const ConsumerConsumptionChart = ({
   const useLiveTelemetry = paint === 'live';
 
   const { labels, values, isPlaceholder } = React.useMemo(() => {
-    if (useLiveTelemetry && deviceIds) {
-      const meterSet = new Set(deviceIds);
-      const matched = (matchingTelemetry!.consumptionByMeter ?? []).filter(
-        (series) => meterSet.has(series.meterId),
-      );
-      const values = matchingTelemetry!.labels.map((_, i) =>
-        matched.reduce((acc, series) => acc + (series.valuesKwh[i] ?? 0), 0),
-      );
-      return {
-        labels: formatEnergyAxisLabels(
-          matchingTelemetry!.labels,
-          energyAxisUnitForPeriod(cfg.period),
-          locale,
-        ),
-        values,
-        isPlaceholder: false,
-      };
+    if (useLiveTelemetry && matchingTelemetry) {
+      const live = memberLiveConsumption({
+        labels: matchingTelemetry.labels,
+        consumptionByMeter: matchingTelemetry.consumptionByMeter ?? [],
+        deviceIds,
+      });
+      if (live) {
+        return {
+          labels: formatEnergyAxisLabels(
+            matchingTelemetry.labels,
+            energyAxisUnitForPeriod(cfg.period),
+            locale,
+          ),
+          values: live.values,
+          isPlaceholder: false,
+        };
+      }
     }
     const labels = granularityLabels(granularity, locale);
     const values =

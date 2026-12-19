@@ -42,6 +42,42 @@ describe('buildMemberEnergyFigures', () => {
     expect(figures.settleAmount).toBe('18.40');
   });
 
+  it('leaves usage unknown when meters exist but telemetry has no meter series', () => {
+    const figures = buildMemberEnergyFigures({
+      telemetryEnabled: true,
+      consumptionKwh: [200, 90],
+      consumptionByMeter: [],
+      productionBySource: [{ valuesKwh: [40, 20] }],
+      deviceIds: [1],
+      ownerships: [{ ownershipBps: '2500' }],
+      sourceCount: 2,
+      pricePerKwhCt: 10n,
+      debtMicro: '0',
+    });
+
+    expect(figures.youUsedKwh).toBeNull();
+    expect(figures.oweThisMonth).toBeNull();
+    expect(figures.youMadeKwh).toBe(2.5);
+    expect(figures.communityUsedKwh).toBe(90);
+  });
+
+  it('leaves usage unknown when telemetry only has other members meters', () => {
+    const figures = buildMemberEnergyFigures({
+      telemetryEnabled: true,
+      consumptionKwh: [200, 90],
+      consumptionByMeter: [{ meterId: 9, valuesKwh: [80, 40] }],
+      productionBySource: [{ valuesKwh: [40, 20] }],
+      deviceIds: [1],
+      ownerships: [{ ownershipBps: '10000' }],
+      sourceCount: 1,
+      pricePerKwhCt: 10n,
+      debtMicro: '0',
+    });
+
+    expect(figures.youUsedKwh).toBeNull();
+    expect(figures.oweThisMonth).toBeNull();
+  });
+
   it('leaves usage empty when telemetry is off and still reports the debt', () => {
     const figures = buildMemberEnergyFigures({
       telemetryEnabled: false,

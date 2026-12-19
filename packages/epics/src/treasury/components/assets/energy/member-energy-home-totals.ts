@@ -19,7 +19,11 @@ const sumBuckets = (series: { values: number[] }[]) => {
   );
 };
 
-type ProductionSeries = { values: number[]; label?: string };
+type ProductionSeries = {
+  values: number[];
+  label?: string;
+  meterId?: number;
+};
 type SourceKind = 'solar' | 'battery' | 'other';
 
 const labelKind = (label: string): SourceKind => {
@@ -44,6 +48,24 @@ const sourceKind = (source: {
 
 const scaleByBps = (values: number[], bps: number) =>
   values.map((value) => (value * bps) / 10000);
+
+function isCommunityProductionLabel(label: string | undefined): boolean {
+  const text = (label ?? '').trim().toLowerCase();
+  return text === 'community' || text === 'community grid';
+}
+
+/** Same share as `ownershipProductionShare` — average bps across sources. */
+function averageOwnershipShare(
+  ownership: Map<string, number>,
+  sourceCount: number,
+): number {
+  if (sourceCount <= 0 || ownership.size === 0) return 0;
+  let bps = 0;
+  for (const value of ownership.values()) {
+    if (Number.isFinite(value) && value > 0) bps += value;
+  }
+  return Math.min(1, bps / (10_000 * sourceCount));
+}
 
 /**
  * Each production reading is scaled by the member's ownership of that source.
@@ -79,9 +101,17 @@ function memberMakeSeries(
     );
   }
 
+  const communityShare = averageOwnershipShare(ownership, list.length);
   const exact: number[][] = [];
+  const community: number[][] = [];
   const unmatched: ProductionSeries[] = [];
   for (const item of production) {
+    if (item.meterId === 0 || isCommunityProductionLabel(item.label)) {
+      community.push(
+        (item.values ?? []).map((value) => value * communityShare),
+      );
+      continue;
+    }
     const source = item.label?.trim() ? sourceForName(item.label) : undefined;
     if (source) {
       exact.push(scaleByBps(item.values ?? [], bpsOf(source.sourceId)));
@@ -89,7 +119,7 @@ function memberMakeSeries(
       unmatched.push(item);
     }
   }
-  if (unmatched.length === 0) return exact;
+  if (unmatched.length === 0) return [...exact, ...community];
 
   // Unmatched meters have no per-source output. Scale each kind by the
   // member's average ownership of that kind, which equals their share only
@@ -115,17 +145,18 @@ function memberMakeSeries(
       made[index] = (made[index] ?? 0) + bucket * share;
     }
   }
-  return [...exact, made];
+  return [...exact, ...community, made];
 }
 
 /**
  * Personal energy series for the signed-in member.
  *
- * Make = ownership share of each production source.
- * Use = meters linked to that member.
- * Never fall back to community totals for "You …" figures. A member with no
- * ownership or no meters stays at zero. A failed ownership or meter read is
- * unknown (`makeKnown` / `useKnown` false), not a zero.
+ * Make = ownership share of each production source. A collective "Community"
+ * series (Hypha.API meter 0) is scaled by average ownership across sources.
+ * Use = meters linked to that member. Never use unscaled community consumption
+ * for "You …" figures. A member with no ownership or no meters stays at zero.
+ * A failed ownership or meter read, or live telemetry with no meter breakdown,
+ * is unknown (`makeKnown` / `useKnown` false), not a zero.
  */
 export function homeTotals(
   data: SpaceEnergyResponse,
@@ -163,7 +194,15 @@ export function homeTotals(
   }
 
   const makeKnown = member.ownershipsOk !== false;
-  const useKnown = member.deviceIds !== null;
+  const meterIds = new Set(member.deviceIds ?? []);
+  const usedBuckets = consumptionByMeter.filter((meter) =>
+    meterIds.has(meter.meterId),
+  );
+  // Linked meters with no matching series (Hypha.API community totals, or
+  // only other members' meters) are unknown usage, not a live 0 kWh reading.
+  const useKnown =
+    member.deviceIds !== null &&
+    (member.deviceIds.length === 0 || usedBuckets.length > 0);
   const ownership = new Map(
     (member.ownerships ?? []).map((item) => [
       item.sourceId.toLowerCase(),
@@ -177,11 +216,6 @@ export function homeTotals(
         })),
       )
     : empty;
-
-  const meterIds = new Set(member.deviceIds ?? []);
-  const usedBuckets = useKnown
-    ? consumptionByMeter.filter((meter) => meterIds.has(meter.meterId))
-    : [];
   const used = sumBuckets(
     usedBuckets.map((meter) => ({ values: meter.valuesKwh })),
   );

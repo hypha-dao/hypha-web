@@ -113,6 +113,14 @@ export function memberConsumptionKwh(
 ): number | null {
   if (deviceIds == null || index < 0) return null;
   const wanted = new Set(deviceIds);
+  // No matching meter series (empty Hypha.API breakdown, or only other
+  // members' meters) is unknown usage, not 0 kWh.
+  if (
+    deviceIds.length > 0 &&
+    !meters.some((meter) => wanted.has(meter.meterId))
+  ) {
+    return null;
+  }
   let total = 0;
   for (const meter of meters) {
     if (!wanted.has(meter.meterId)) continue;
