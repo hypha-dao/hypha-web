@@ -448,6 +448,7 @@ export async function POST(request: NextRequest) {
   }
 
   let reference = '';
+  let unreadLink = false;
   const content: Array<
     | { type: 'text'; text: string }
     | { type: 'image_url'; image_url: { url: string } }
@@ -456,14 +457,21 @@ export async function POST(request: NextRequest) {
         file: { filename: string; file_data: string };
       }
   > = [];
+  const hasOtherReference =
+    Boolean(note) || images.length > 0 || documents.length > 0;
 
   if (link) {
     const read = await readPublicReference(link);
     if (read.kind === 'error') {
-      return NextResponse.json({ error: read.code }, { status: 400 });
-    }
-    if (read.kind === 'text') reference = read.text;
-    else {
+      // A private or non-public address is still refused. An unread public
+      // page must not block a proposal that already has another reference.
+      if (read.code === 'link_private' || !hasOtherReference) {
+        return NextResponse.json({ error: read.code }, { status: 400 });
+      }
+      unreadLink = true;
+    } else if (read.kind === 'text') {
+      reference = read.text;
+    } else {
       content.push({
         type: 'image_url',
         image_url: {
@@ -520,6 +528,9 @@ export async function POST(request: NextRequest) {
       'paper is the page background. ink is the text colour.',
       'button is "soft" only when the references show rounded corners. Otherwise "square".',
       note ? `Note from the member: ${note}` : '',
+      unreadLink
+        ? 'The supplied link could not be read. Use the other references.'
+        : '',
       reference ? `Text from the link: ${reference}` : '',
       ...attachmentText,
     ]
