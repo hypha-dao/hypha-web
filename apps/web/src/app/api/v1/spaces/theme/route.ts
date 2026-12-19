@@ -568,11 +568,11 @@ export async function POST(request: NextRequest) {
   }
   const choices = (payload as { choices?: unknown }).choices;
   const first = Array.isArray(choices) ? choices[0] : undefined;
-  const content =
+  const reply =
     first && typeof first === 'object'
       ? (first as { message?: { content?: unknown } }).message?.content
       : undefined;
-  const theme = parseThemeJson(content);
+  const theme = parseThemeJson(reply);
   if (!theme) {
     return NextResponse.json({ error: 'theme_unreadable' }, { status: 422 });
   }
