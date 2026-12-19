@@ -180,6 +180,8 @@ export async function getCompassSectionDiscussion(
     const bound = await checkContextRoomBinding(ctx, {
       roomId,
       sectionId: section.id,
+      proposalDocumentId: section.proposalDocumentId,
+      ratifiedDocumentId: section.ratifiedDocumentId,
     });
     if (!bound.ok) return bound;
 

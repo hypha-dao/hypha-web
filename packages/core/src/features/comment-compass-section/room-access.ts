@@ -14,6 +14,10 @@ import {
 } from '../signal-discussion/room-access';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 import type { Failure } from '../../access/failure';
+import {
+  compassLinkedDocumentIds,
+  isCompassRoomBinding,
+} from '../../space-context/discussion-room';
 
 export type { RoomAccess };
 
@@ -21,18 +25,50 @@ const isNoView = (error: unknown) =>
   error instanceof MatrixRequestError &&
   (error.status === 403 || error.status === 404);
 
-/** Rule 1: the room belongs to this Compass section and to nothing else. */
+/**
+ * A Compass room, or a leftover proposal-type room from before they were unified.
+ * Untyped rooms are only readable by someone already in them (same as signals).
+ */
+function isAllowedCompassRoomType(
+  type: string | null,
+  { allowUntyped }: { allowUntyped: boolean },
+): boolean {
+  if (type === HYPHA_ROOM_TYPES.context || type === HYPHA_ROOM_TYPES.proposal) {
+    return true;
+  }
+  return allowUntyped && type === null;
+}
+
+/** Rule 1: the room belongs to this Compass section, and may also sit on its proposal. */
 export async function checkContextRoomBinding(
   request: DataRequest,
-  { roomId, sectionId }: { roomId: string; sectionId: number },
-): Promise<{ ok: true } | Failure> {
-  const { signalIds, sectionIds, elsewhere } = await findRoomBindings(request, {
+  {
     roomId,
-  });
-  return !elsewhere &&
-    signalIds.length === 0 &&
-    sectionIds.length === 1 &&
-    sectionIds[0] === sectionId
+    sectionId,
+    proposalDocumentId,
+    ratifiedDocumentId,
+  }: {
+    roomId: string;
+    sectionId: number;
+    proposalDocumentId?: number | null;
+    ratifiedDocumentId?: number | null;
+  },
+): Promise<{ ok: true } | Failure> {
+  const { signalIds, sectionIds, documentIds, elsewhere } =
+    await findRoomBindings(request, {
+      roomId,
+    });
+  return isCompassRoomBinding({
+    sectionId,
+    linkedDocumentIds: compassLinkedDocumentIds({
+      proposalDocumentId,
+      ratifiedDocumentId,
+    }),
+    signalIds,
+    sectionIds,
+    documentIds,
+    elsewhere,
+  })
     ? { ok: true }
     : discussionUnavailable('room', 'room_not_bound');
 }
@@ -53,7 +89,7 @@ export async function personContextRoomAccess(
     throw error;
   }
   const type = await session.roomType(roomId);
-  if (type !== null && type !== HYPHA_ROOM_TYPES.context) {
+  if (!isAllowedCompassRoomType(type, { allowUntyped: true })) {
     return discussionUnavailable('room', 'room_not_context');
   }
   return { as: 'person', matrixUserId, session };
@@ -70,7 +106,11 @@ export async function botContextRoomAccess(
     if ((await bot.session.membership(roomId, bot.matrixUserId)) !== 'join') {
       return discussionUnavailable('not_joined', 'bot_not_in_room');
     }
-    if ((await bot.session.roomType(roomId)) !== HYPHA_ROOM_TYPES.context) {
+    if (
+      !isAllowedCompassRoomType(await bot.session.roomType(roomId), {
+        allowUntyped: false,
+      })
+    ) {
       return discussionUnavailable('not_joined', 'room_not_context');
     }
     for (const matrixUserId of person.matrixUserIds) {
