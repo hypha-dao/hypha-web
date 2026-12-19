@@ -152,7 +152,7 @@ This section is **normative for product direction** on PR [#2141](https://github
 ### 8.3 Matrix SDK / security notes (for implementers of §8.1)
 
 - Use **real room IDs** (`!…:server`) for catalogue correlation, not aliases.
-- **`matrix-js-sdk@^40`** in this monorepo for any server-side sync worker.
+- **`matrix-js-sdk@43.0.0`** in this monorepo for any server-side sync worker.
 - **E2EE rooms:** org memory including encrypted attachments may require **client-assisted** registration (§4.6) — MCP must not leak media the user cannot decrypt.
 
 ---
