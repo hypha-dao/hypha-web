@@ -133,9 +133,9 @@ export function HumanChatPanelCallReactPopover({
     setOpen(false);
   };
 
-  /** Yellow while our own Attention is up, which Away hides. */
-  const attentionShown = localHandRaised && !localAway;
-  const reactTriggerActive = open || attentionShown;
+  /** Yellow while our own Attention or Away is on: the menu behind it is where to end it. */
+  const statusOn = localHandRaised || localAway;
+  const reactTriggerActive = open || statusOn;
   /** Points where the menu opens. */
   const Chevron =
     popoverSide === 'bottom'
@@ -218,8 +218,8 @@ export function HumanChatPanelCallReactPopover({
             className={cn(
               isFull ? FLOATING_HEART_SIZE[buttonPx] : 'h-4 w-4',
               isFull
-                ? /** Bar glyph: yellow and filled while the hand is raised, white otherwise. */
-                  attentionShown
+                ? /** Bar glyph: yellow and filled while a status is on, white otherwise. */
+                  statusOn
                   ? 'fill-yellow-300/40 stroke-yellow-300 text-yellow-300'
                   : 'fill-none stroke-white text-white'
                 : reactTriggerActive
