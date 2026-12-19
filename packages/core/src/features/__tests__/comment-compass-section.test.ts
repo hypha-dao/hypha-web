@@ -11,10 +11,13 @@ vi.mock('../../access/write-access', () => ({
 }));
 const sync = vi.fn();
 const getSection = vi.fn();
+const setRoom = vi.fn();
 vi.mock('../../data-access/space-context', () => ({
   syncSpaceContextProposalStatuses: (_r: unknown, ...a: unknown[]) =>
     sync(...a),
   getSpaceContextSection: (_r: unknown, ...a: unknown[]) => getSection(...a),
+  setSpaceContextSectionChatRoom: (_r: unknown, ...a: unknown[]) =>
+    setRoom(...a),
 }));
 const bindings = vi.fn();
 vi.mock('../../data-access/signal-discussions', () => ({
@@ -154,9 +157,13 @@ beforeEach(() => {
     removedSections: [],
   });
   getSection.mockResolvedValue({ section: section(), messages: [] });
+  setRoom.mockImplementation(
+    async (input: { chatRoomId: string }) => input.chatRoomId,
+  );
   bindings.mockResolvedValue({
     signalIds: [],
     sectionIds: [42],
+    documentIds: [],
     elsewhere: false,
   });
   openPerson.mockResolvedValue(linked());
@@ -184,6 +191,13 @@ describe('commentCompassSection', () => {
     });
     expect(take).toHaveBeenCalledWith('compass.comment:test-channel:7');
     expect(ensure).not.toHaveBeenCalled();
+    expect(setRoom).toHaveBeenCalledWith(
+      expect.objectContaining({
+        spaceSlug: 'alpha',
+        sectionKey: 'mission',
+        chatRoomId: ROOM,
+      }),
+    );
     expect(r).toEqual({
       ok: true,
       data: {
@@ -223,6 +237,32 @@ describe('commentCompassSection', () => {
       ok: true,
       data: { started: true, messageId: '$sent' },
     });
+    expect(setRoom).not.toHaveBeenCalled();
+  });
+
+  it('adopts a leftover exclusive proposal room instead of creating another', async () => {
+    getSection.mockResolvedValue({
+      section: section({
+        chatRoomId: ROOM,
+        proposalDocumentId: 44,
+        status: 'proposed',
+      }),
+      messages: [],
+    });
+    bindings.mockResolvedValue({
+      signalIds: [],
+      sectionIds: [],
+      documentIds: [44],
+      elsewhere: false,
+    });
+    mine.roomType.mockResolvedValue(HYPHA_ROOM_TYPES.proposal);
+    const r = await run();
+    expect(ensure).not.toHaveBeenCalled();
+    expect(setRoom).toHaveBeenCalled();
+    expect(r).toMatchObject({
+      ok: true,
+      data: { messageId: '$sent', started: false },
+    });
   });
 
   it('the same text within 10 minutes is not sent twice', async () => {
@@ -242,6 +282,7 @@ describe('commentCompassSection', () => {
     bindings.mockResolvedValue({
       signalIds: [],
       sectionIds: [99],
+      documentIds: [],
       elsewhere: false,
     });
     expect(await run()).toMatchObject({ field: 'room' });
@@ -252,6 +293,7 @@ describe('commentCompassSection', () => {
     bindings.mockResolvedValue({
       signalIds: [],
       sectionIds: [42, 99],
+      documentIds: [],
       elsewhere: false,
     });
     expect(await run()).toMatchObject({

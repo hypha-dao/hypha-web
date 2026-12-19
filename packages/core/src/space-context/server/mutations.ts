@@ -20,6 +20,8 @@ import { listSpaceContextSections } from './queries';
 import { mapSectionRow } from './map-row';
 import { firstMarkdownParagraph, normalizeSectionTitle } from '../markdown';
 import { isPersistedWeb3ProposalId } from '../../governance/web3-proposal-id';
+import { storedChatRoomId } from '../discussion-room';
+import { unifyCompassDiscussionRoomsForDocument } from './link-discussion-room';
 
 async function requireSpaceId(spaceSlug: string, db: DbConfig['db']) {
   const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
@@ -523,14 +525,30 @@ export async function setSpaceContextSectionChatRoom(
     .set({ chatRoomId })
     .where(and(sectionWhere, isNull(spaceContextSections.chatRoomId)))
     .returning();
-  if (claimed?.chatRoomId) return claimed.chatRoomId;
 
-  const [existing] = await db
-    .select({ chatRoomId: spaceContextSections.chatRoomId })
-    .from(spaceContextSections)
-    .where(sectionWhere)
-    .limit(1);
-  return existing?.chatRoomId ?? null;
+  const [existing] = claimed
+    ? [claimed]
+    : await db
+        .select({
+          chatRoomId: spaceContextSections.chatRoomId,
+          proposalDocumentId: spaceContextSections.proposalDocumentId,
+          ratifiedDocumentId: spaceContextSections.ratifiedDocumentId,
+        })
+        .from(spaceContextSections)
+        .where(sectionWhere)
+        .limit(1);
+  const kept =
+    storedChatRoomId(existing?.chatRoomId) ?? storedChatRoomId(chatRoomId);
+  if (kept && existing) {
+    const documentIds = [
+      existing.proposalDocumentId,
+      existing.ratifiedDocumentId,
+    ].filter((id): id is number => typeof id === 'number');
+    for (const documentId of [...new Set(documentIds)]) {
+      await unifyCompassDiscussionRoomsForDocument({ documentId }, { db });
+    }
+  }
+  return kept;
 }
 
 export async function saveSpaceContextAgentMemory(
@@ -630,6 +648,8 @@ export async function markSpaceContextSectionsProposed(
     })
     .where(inArray(spaceContextSections.id, ids))
     .returning();
+
+  await unifyCompassDiscussionRoomsForDocument({ documentId }, { db });
 
   return updated
     .map((row) => mapSectionRow(row))
@@ -733,6 +753,13 @@ export async function ratifySpaceContextSectionsByDocumentId(
     await transactional.transaction(apply);
   } else {
     await apply(db);
+  }
+
+  if (document?.id != null) {
+    await unifyCompassDiscussionRoomsForDocument(
+      { documentId: document.id },
+      { db },
+    );
   }
 
   return ids.length;

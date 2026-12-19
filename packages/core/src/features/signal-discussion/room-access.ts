@@ -64,11 +64,13 @@ export async function checkRoomBinding(
   request: DataRequest,
   { roomId, signalId }: { roomId: string; signalId: number },
 ): Promise<{ ok: true } | Failure> {
-  const { signalIds, sectionIds, elsewhere } = await findRoomBindings(request, {
-    roomId,
-  });
+  const { signalIds, sectionIds, documentIds, elsewhere } =
+    await findRoomBindings(request, {
+      roomId,
+    });
   return !elsewhere &&
     sectionIds.length === 0 &&
+    (documentIds?.length ?? 0) === 0 &&
     signalIds.length === 1 &&
     signalIds[0] === signalId
     ? { ok: true }
