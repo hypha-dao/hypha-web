@@ -129,8 +129,12 @@ export function useCallAwayControls({
     const epoch = callEpochRef.current;
     const turn = awayTurnRef.current;
     const attempt = (autoMuteRef.current += 1);
-    void setRoomMicrophoneMuted(true).catch((error: unknown) => {
-      console.warn('[call-status] could not mute after rejoining Away', error);
+    const ownMute = async () => {
+      try {
+        if (await setRoomMicrophoneMuted(true)) return;
+      } catch (error) {
+        console.warn('[call-status] could not mute after rejoining', error);
+      }
       /** As in `goAway`: a mic that won't mute keeps the person here, unless they chose since. */
       if (
         callEpochRef.current === epoch &&
@@ -139,7 +143,8 @@ export function useCallAwayControls({
       ) {
         setAway(false);
       }
-    });
+    };
+    void ownMute();
   }, [callState, deviceAway, setAway, setRoomMicrophoneMuted]);
 
   return { setMicrophoneMuted, setCameraMuted, toggleAway };

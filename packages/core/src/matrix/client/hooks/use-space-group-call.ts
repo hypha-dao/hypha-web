@@ -161,6 +161,7 @@ import {
   participantHasLiveCamera,
   publishMutedMicrophone,
   requestMicrophoneMuted,
+  type MicrophoneRequests,
   readParticipantsFromLiveKitRoom,
   readParticipantsFromRtcMemberships,
   syncLocalMuteStateFromRoom,
@@ -561,8 +562,11 @@ export function useSpaceGroupCall(
   const uploadedBackgroundImagesRef = useRef<Readonly<
     Record<string, string>
   > | null>(null);
-  /** #2857: what the latest microphone request asked for; one still starting follows it. */
-  const microphoneWantedMutedRef = useRef(false);
+  /** #2857: the member's microphone requests; one still starting follows the latest. */
+  const microphoneRequestsRef = useRef<MicrophoneRequests>({
+    wantedMuted: false,
+    starting: new Set(),
+  });
   /** Bumped on every camera on/off request and on cleanup; a pending effect start checks it. */
   const cameraRequestEpochRef = useRef(0);
   /** The camera state the latest request asked for; recovery follows it (#2563). */
@@ -2654,7 +2658,7 @@ export function useSpaceGroupCall(
       const applied = await requestMicrophoneMuted(
         lkRoom.localParticipant,
         muted,
-        microphoneWantedMutedRef,
+        microphoneRequestsRef.current,
         () => prepareMicrophoneForEnable(lkRoom),
         constraintsForVoicePreset(voiceProcessingPresetRef.current),
       );
@@ -2723,7 +2727,9 @@ export function useSpaceGroupCall(
       refreshLocalPreview();
       scheduleFeedBatched();
       /** Whether the request took effect. */
-      return muted || cameraOn;
+      return muted
+        ? !participantHasLiveCamera(lkRoom.localParticipant)
+        : cameraOn;
     },
     [
       enableLocalCamera,

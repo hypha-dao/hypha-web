@@ -384,11 +384,18 @@ export function participantHasLiveMicrophone(
   return Boolean(pub?.track && !pub.isMuted);
 }
 
+export type MicrophoneRequests = {
+  /** What the latest request asked for. */
+  wantedMuted: boolean;
+  /** Requests still turning the microphone on. */
+  starting: Set<Promise<unknown>>;
+};
+
 /**
  * #2857: turns the microphone on or off; the latest request wins. A microphone still starting (a
  * permission prompt left open) can't be muted yet: LiveKit stops waiting for it after 10 s and
- * publishes it live once allowed, so the request that started it mutes it. Resolves to whether
- * the request took effect.
+ * publishes it live once allowed, so the request that started it mutes it, and the mute waits for
+ * that. Resolves to whether the request took effect.
  */
 export async function requestMicrophoneMuted(
   participant: Pick<
@@ -396,25 +403,35 @@ export async function requestMicrophoneMuted(
     'getTrackPublication' | 'setMicrophoneEnabled'
   >,
   muted: boolean,
-  wantedMuted: { current: boolean },
+  requests: MicrophoneRequests,
   /** Before turning it on: the device list, the saved microphone. */
   prepare: () => Promise<unknown>,
   options?: AudioCaptureOptions,
 ): Promise<boolean> {
-  wantedMuted.current = muted;
+  requests.wantedMuted = muted;
   if (muted) {
     await participant.setMicrophoneEnabled(false);
+    await Promise.allSettled(requests.starting);
     return !participantHasLiveMicrophone(participant);
   }
-  await prepare();
-  if (wantedMuted.current) return false;
-  await participant.setMicrophoneEnabled(true, options);
-  if (wantedMuted.current) {
-    await participant.setMicrophoneEnabled(false);
-    return false;
+  const start = async () => {
+    await prepare();
+    if (requests.wantedMuted) return false;
+    await participant.setMicrophoneEnabled(true, options);
+    if (requests.wantedMuted) {
+      await participant.setMicrophoneEnabled(false);
+      return false;
+    }
+    /** LiveKit can resolve with nothing published. */
+    return participantHasLiveMicrophone(participant);
+  };
+  const starting = start();
+  requests.starting.add(starting);
+  try {
+    return await starting;
+  } finally {
+    requests.starting.delete(starting);
   }
-  /** LiveKit can resolve with nothing published. */
-  return participantHasLiveMicrophone(participant);
 }
 
 /**

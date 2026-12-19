@@ -199,6 +199,16 @@ describe('useCallAwayControls', () => {
     expect(setAway).not.toHaveBeenCalledWith(true);
   });
 
+  it('ends Away when the mic is still live after the mute of a join', async () => {
+    const { hook, setAway, mic } = mount();
+    hook.rerender({ callState: 'connecting', localAway: true });
+    mic.mockResolvedValueOnce(false);
+    await act(async () =>
+      hook.rerender({ callState: 'connected', localAway: true }),
+    );
+    expect(setAway.mock.calls).toEqual([[false]]);
+  });
+
   it('waits for every unmute under way before going Away', async () => {
     const { hook, setAway, mic } = mount({ isMicrophoneMuted: true });
     const land: (() => void)[] = [];

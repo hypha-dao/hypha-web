@@ -69,9 +69,12 @@ describe('requestMicrophoneMuted', () => {
         }
       }),
     } as unknown as Parameters<typeof requestMicrophoneMuted>[0];
-    const wanted = { current: false };
+    const requests = {
+      wantedMuted: false,
+      starting: new Set<Promise<unknown>>(),
+    };
     const request = (muted: boolean, prepare = async () => {}) =>
-      requestMicrophoneMuted(participant, muted, wanted, prepare);
+      requestMicrophoneMuted(participant, muted, requests, prepare);
     const allow = () => prompts.splice(0).forEach((go) => go());
     const tick = () => new Promise((resolve) => setTimeout(resolve));
     const live = () => participantHasLiveMicrophone(participant);
@@ -93,18 +96,36 @@ describe('requestMicrophoneMuted', () => {
     const { request, allow, tick, live } = setupMic();
     const on = request(false);
     await tick();
-    expect(await request(true)).toBe(true);
+    const off = request(true);
+    await tick();
     allow();
+    expect(await off).toBe(true);
     expect(await on).toBe(false);
     expect(live()).toBe(false);
+  });
+
+  it('says a mute failed when the microphone started and would not mute', async () => {
+    const { participant, request, allow, tick, live } = setupMic();
+    const on = request(false);
+    await tick();
+    const off = request(true);
+    await tick();
+    vi.mocked(participant.setMicrophoneEnabled).mockRejectedValueOnce(
+      new Error('busy'),
+    );
+    allow();
+    await expect(on).rejects.toThrow('busy');
+    expect(live()).toBe(true);
+    expect(await off).toBe(false);
   });
 
   it('does not start a microphone muted before its turn came', async () => {
     const { participant, request } = setupMic();
     let ready = () => {};
     const on = request(false, () => new Promise<void>((go) => (ready = go)));
-    await request(true);
+    const off = request(true);
     ready();
+    expect(await off).toBe(true);
     expect(await on).toBe(false);
     expect(participant.setMicrophoneEnabled).not.toHaveBeenCalledWith(
       true,
