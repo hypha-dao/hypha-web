@@ -87,6 +87,8 @@ describe('quest writes: listing', () => {
       const names = (await client.listTools()).tools.map((t) => t.name);
       await close();
       expect(names).not.toContain('hypha_create_quest_draft');
+      expect(names).not.toContain('hypha_update_quest_draft');
+      expect(names).not.toContain('hypha_delete_quest_draft');
       expect(names).not.toContain('hypha_post_quest_update');
       expect(names).not.toContain('hypha_create_quest_task');
       expect(names).not.toContain('hypha_update_quest_task');
@@ -104,6 +106,8 @@ describe('quest writes: listing', () => {
     const questWrites = writes.filter((t) => t.name.includes('_quest'));
     expect(questWrites.map((t) => t.name)).toEqual([
       'hypha_create_quest_draft',
+      'hypha_update_quest_draft',
+      'hypha_delete_quest_draft',
       'hypha_post_quest_update',
       'hypha_create_quest_task',
       'hypha_update_quest_task',
@@ -113,8 +117,12 @@ describe('quest writes: listing', () => {
     for (const t of questWrites) {
       expect(t.annotations).toEqual({
         readOnlyHint: false,
-        destructiveHint: t.name === 'hypha_delete_quest',
-        idempotentHint: t.name === 'hypha_update_quest',
+        destructiveHint:
+          t.name === 'hypha_delete_quest' ||
+          t.name === 'hypha_delete_quest_draft',
+        idempotentHint:
+          t.name === 'hypha_update_quest' ||
+          t.name === 'hypha_update_quest_draft',
         openWorldHint: false,
       });
     }
@@ -165,11 +173,35 @@ describe('hypha_create_quest_draft', () => {
     expect(r.structuredContent).toMatchObject({ id: 42, duplicate: true });
   });
 
+  it('passes named people on, by handle, never person id', async () => {
+    const { deps, createQuestDraft } = enabled();
+    const people = {
+      lead: 'ana',
+      members: [{ handle: 'bob', roleLabel: 'Engineer' }],
+      milestones: [
+        {
+          name: 'Survey',
+          dueDate: '2027-01-15',
+          owner: 'ana',
+          tasks: [{ title: 'Map', assignee: 'bob' }],
+        },
+      ],
+    };
+    const r = await call(deps, 'hypha_create_quest_draft', {
+      ...draftArgs,
+      ...people,
+    });
+    expect(r.isError).toBeFalsy();
+    expect(createQuestDraft).toHaveBeenCalledWith(
+      expect.objectContaining(people),
+      expect.anything(),
+    );
+  });
+
   it.each([
-    ['people are not accepted', { leadPersonId: 3 }],
-    ['a member list is not accepted', { members: [{ handle: 'ana' }] }],
+    ['people are not accepted by person id', { leadPersonId: 3 }],
     [
-      'a milestone owner is not accepted',
+      'a milestone owner is not accepted by person id',
       { milestones: [{ name: 'A', ownerPersonId: 3 }] },
     ],
     ['a date must be YYYY-MM-DD', { targetDate: 'next week' }],

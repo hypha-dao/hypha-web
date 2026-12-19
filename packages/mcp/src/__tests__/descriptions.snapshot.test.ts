@@ -40,6 +40,8 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_quest',
       'hypha_list_quest_tasks',
       'hypha_get_quest_task',
+      'hypha_list_quest_drafts',
+      'hypha_get_quest_draft',
       'hypha_list_compass_sections',
       'hypha_get_compass_section',
       'hypha_get_compass_section_discussion',
@@ -63,6 +65,8 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_vote_signal',
       'hypha_comment_signal',
       'hypha_create_quest_draft',
+      'hypha_update_quest_draft',
+      'hypha_delete_quest_draft',
       'hypha_post_quest_update',
       'hypha_create_quest_task',
       'hypha_update_quest_task',
@@ -76,7 +80,7 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_update_deal',
       'hypha_delete_deal',
     ]);
-    expect(names).toHaveLength(36);
+    expect(names).toHaveLength(40);
   });
 
   it('with writes off, every tool is read-only and closed-world', async () => {
@@ -131,6 +135,10 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_quest',
       'hypha_list_quest_tasks',
       'hypha_get_quest_task',
+      'hypha_list_quest_drafts',
+      'hypha_get_quest_draft',
+      'hypha_update_quest_draft',
+      'hypha_delete_quest_draft',
       'hypha_list_compass_sections',
       'hypha_get_compass_section',
       'hypha_get_compass_section_discussion',
@@ -171,7 +179,9 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
         t.name === 'hypha_list_quests' ||
         t.name === 'hypha_get_quest' ||
         t.name === 'hypha_list_quest_tasks' ||
-        t.name === 'hypha_get_quest_task'
+        t.name === 'hypha_get_quest_task' ||
+        t.name === 'hypha_list_quest_drafts' ||
+        t.name === 'hypha_get_quest_draft'
       ) {
         continue;
       }

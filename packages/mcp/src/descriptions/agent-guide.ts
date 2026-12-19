@@ -53,8 +53,8 @@ export const PROMPTS: Record<
       'Suggest creating a Quest draft on Hypha for that project so the space can see it. Wait for a yes.',
       'If they agree: find the space with the slug they gave, or `hypha_list_spaces` (`query` by name, or `mine: true`). Never guess a slug.',
       'Check `hypha_list_quests` with `mine: true` on that space. If they already lead or belong to a matching `active` or `paused` quest, offer that instead of a new draft.',
-      'Otherwise draft `title` and `goal` (optional `scopeIn`, `scopeOut`, `successCriteria`, `milestones`) from the project, show them, and call `hypha_create_quest_draft` only after they confirm.',
-      'A draft is not a quest: share the `url` so they open it in Hypha, complete it with others, and submit it for a vote. The draft names no people.',
+      'Otherwise draft `title` and `goal` (optional `scopeIn`, `scopeOut`, `successCriteria`, `milestones`, `lead`, `members`) from the project, show them, and call `hypha_create_quest_draft` only after they confirm. People are named by the `handle` from `hypha_list_members`.',
+      'A draft is not a quest: share the `url` so they open it in Hypha, complete it with others, and submit it for a vote.',
       'If `hypha_create_quest_draft` is not in the tool list, say they need to reconnect this app with quest writes allowed. Do not invent tools.',
     ].join(' '),
   },
@@ -90,7 +90,7 @@ export const PROMPTS: Record<
  */
 export const AGENT_INSTRUCTIONS = [
   'On first use, briefly say you can help with their spaces, Signals (what people raised; they commit nobody) and Quests (commitments), then offer these optional workflows and wait for a yes: a Quest draft for the current project; short Quest progress updates while work continues; a Signals digest.',
-  'Quest draft: if they agree, find the space (`hypha_list_spaces` with `mine` or `query`; never guess a slug), show the drafted `title` and `goal`, then call `hypha_create_quest_draft` only after they confirm. A draft is not a quest: share its `url` so they submit it in Hypha. If they already have a matching quest (`hypha_list_quests` with `mine: true`), offer that instead.',
+  'Quest draft: if they agree, find the space (`hypha_list_spaces` with `mine` or `query`; never guess a slug), show the drafted `title` and `goal` (and people named by `hypha_list_members` `handle` when they asked), then call `hypha_create_quest_draft` only after they confirm. A draft is not a quest: share its `url` so they submit it in Hypha. If they already have a matching quest (`hypha_list_quests` with `mine: true`), offer that instead.',
   'Progress updates: at a natural break, suggest a short update. Post with `hypha_post_quest_update` only after they confirm the exact `text`, and only on an `active` or `paused` quest they lead or belong to (`viewer` on `hypha_get_quest`). Drafts take no updates.',
   'Signals digest: `hypha_list_spaces` with `mine: true`, then `hypha_list_signals` per space (`order: relevance`; `updatedSince` for what is new). Summarise what needs their response and what is new; if there is nothing, say so in one line. Do not vote or comment unless they ask.',
   `Full templates: resource \`${AGENT_GUIDE_URI}\` and prompts \`${PROMPT_ORDER.join(
@@ -115,8 +115,8 @@ When they start a project with you (Claude Project, Cursor workspace, or similar
 1. Suggest a Quest draft on Hypha for that project. Wait for a yes.
 2. Space slug: use the one they gave, or \`hypha_list_spaces\` with \`query\` (name) or \`mine: true\`. Never guess a slug.
 3. \`hypha_list_quests\` with \`mine: true\`. If they already have a matching \`active\` or \`paused\` quest, offer that instead of a draft.
-4. Show drafted \`title\` and \`goal\` (optional \`scopeIn\`, \`scopeOut\`, \`successCriteria\`, \`milestones\` with \`name\`, optional \`description\` and \`dueDate\` as YYYY-MM-DD). Then \`hypha_create_quest_draft\`.
-5. Share \`url\`. A draft is not a quest: space members open it in Hypha, complete it, and submit it for a vote. The draft names no people.
+4. Show drafted \`title\` and \`goal\` (optional \`scopeIn\`, \`scopeOut\`, \`successCriteria\`, \`milestones\` with \`name\`, optional \`description\`, \`dueDate\` as YYYY-MM-DD and \`owner\` handle, optional \`lead\` and \`members\` named by the \`handle\` from \`hypha_list_members\`). Then \`hypha_create_quest_draft\`.
+5. Share \`url\`. A draft is not a quest: space members open it in Hypha, complete it, and submit it for a vote.
 
 ## Quest progress updates
 

@@ -82,6 +82,8 @@ export const questItemSchema = z.object({
   url: z.string(),
   /** The stored status. A read never changes it. */
   status: z.enum(QUEST_STATUSES),
+  /** The board (domain in Hypha), or `null`. */
+  board: z.string().nullable(),
   targetDate: z.string().nullable(),
   rewards: z.array(
     z.object({ amount: z.string(), token: z.string().nullable() }),
@@ -186,6 +188,13 @@ const questUpdateSchema = z.object({
 
 /** One quest (`hypha_get_quest`): the list item in `full` text mode, plus a page of its updates. */
 export const questDetailSchema = questItemSchema.extend({
+  settings: z
+    .object({
+      stewardHealthSummaries: z.boolean(),
+      memberUpdateAlerts: z.boolean(),
+      deliverablesEnabled: z.boolean(),
+    })
+    .describe(G.settings),
   updates: z
     .object({
       items: z.array(questUpdateSchema),
@@ -258,6 +267,7 @@ export function presentQuest(
     slug: item.slug,
     url: ctx.url,
     status: item.status,
+    board: item.board ?? null,
     targetDate: item.targetDate,
     rewards: item.rewards.map((reward) => ({
       amount: clean(reward.amount, QUEST_TEXT_CAPS.amount),
@@ -395,6 +405,11 @@ export function presentQuestDetail(
       total: item.updates.total,
     },
     asOf: item.asOf,
+    settings: {
+      stewardHealthSummaries: item.settings?.stewardHealthSummaries ?? true,
+      memberUpdateAlerts: item.settings?.memberUpdateAlerts ?? true,
+      deliverablesEnabled: item.settings?.deliverablesEnabled ?? false,
+    },
     tasks: {
       items: item.tasks.items.map(presentQuestTaskSummary),
       showing: Math.min(item.tasks.items.length, 20),
