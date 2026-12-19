@@ -882,6 +882,12 @@ describe('storing a room on a record', () => {
     expect(await check(ROOM, proposal)).toBe('linked');
   });
 
+  it('keeps a room that only a draft holds away from a proposal', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.quest });
+    link('questDraft', SUB.id);
+    expect(await check(ROOM, { kind: 'proposal', slug: 'p' })).toBe('linked');
+  });
+
   it('keeps a quest room away from a Space and a Context section', async () => {
     seedRoom({ type: HYPHA_ROOM_TYPES.quest });
     link('quest');

@@ -235,7 +235,7 @@ export type RoomLinkCheck = 'ok' | 'linked' | 'unfit';
 /**
  * May the browser store this room on this record? A room already stored there stays as it is.
  * A new one must be made by the bot, be of the record's type, and belong to no other record
- * (a quest's proposal may take the quest's room).
+ * (a quest's proposal may take the quest's room, though not while only a draft holds it).
  */
 export async function checkRoomLink(
   { roomId, owner }: { roomId: string; owner: RoomOwner },
@@ -252,7 +252,8 @@ export async function checkRoomLink(
   );
   const sharesQuest =
     owner.kind === 'proposal' &&
-    others.length > 0 &&
+    // A draft alone would open its private room to the whole space.
+    others.some((record) => record.kind === 'quest') &&
     others.every(
       (record) =>
         (record.kind === 'quest' || record.kind === 'questDraft') &&
