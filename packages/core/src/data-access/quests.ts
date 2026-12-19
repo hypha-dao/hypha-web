@@ -7,6 +7,12 @@ import {
 } from '../space-quests/server/list-quests-read';
 import { createQuestDraftUnlessDuplicate as createQuestDraftUnlessDuplicateQuery } from '../space-quests/server/draft-write-store';
 import {
+  deleteSpaceQuestDraft as deleteSpaceQuestDraftQuery,
+  getSpaceQuestDraft as getSpaceQuestDraftQuery,
+  listSpaceQuestDrafts as listSpaceQuestDraftsQuery,
+  saveSpaceQuestDraft as saveSpaceQuestDraftQuery,
+} from '../space-quests/server/drafts';
+import {
   deleteSpaceQuest as deleteSpaceQuestQuery,
   postSpaceQuestUpdate as postSpaceQuestUpdateQuery,
   updateSpaceQuest as updateSpaceQuestQuery,
@@ -44,6 +50,38 @@ export function selectQuestProposalDocuments(
     { db: connectionFor(request) },
     documentIds,
   );
+}
+
+/** Drafts visible to this person in the space (author, invited lead, invited members). */
+export function listSpaceQuestDraftsForViewer(
+  request: DataRequest,
+  args: Parameters<typeof listSpaceQuestDraftsQuery>[0],
+) {
+  return listSpaceQuestDraftsQuery(args, { db: connectionFor(request) });
+}
+
+/** One draft, or null when it is missing or not visible to this person. */
+export function getSpaceQuestDraftForViewer(
+  request: DataRequest,
+  args: Parameters<typeof getSpaceQuestDraftQuery>[0],
+) {
+  return getSpaceQuestDraftQuery(args, { db: connectionFor(request) });
+}
+
+/** The app's own draft save, with the collaborative `expectedUpdatedAt` check. */
+export function saveSpaceQuestDraftRecord(
+  ctx: WriteCtx,
+  args: Parameters<typeof saveSpaceQuestDraftQuery>[0],
+) {
+  return saveSpaceQuestDraftQuery(args, { db: connectionFor(ctx) });
+}
+
+/** The app's own draft delete: author only. */
+export function deleteSpaceQuestDraftRecord(
+  ctx: WriteCtx,
+  args: Parameters<typeof deleteSpaceQuestDraftQuery>[0],
+) {
+  return deleteSpaceQuestDraftQuery(args, { db: connectionFor(ctx) });
 }
 
 /** A quest draft of an AI client (#2610 batch 4b): one per content within the window, capped. */

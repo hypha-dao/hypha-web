@@ -223,6 +223,53 @@ describe('updateQuest', () => {
     ).toMatchObject({ ok: false, code: 'not_active' });
   });
 
+  it('patches the settings flags as a single changed field', async () => {
+    expect(
+      await run({
+        spaceSlug: 'alpha',
+        questSlug: 'clean-water',
+        stewardHealthSummaries: false,
+        memberUpdateAlerts: false,
+        deliverablesEnabled: true,
+      }),
+    ).toMatchObject({ ok: true, data: { changed: ['settings'] } });
+    expect(updateRecord.mock.calls[0]![1].patch).toEqual({
+      stewardHealthSummaries: false,
+      memberUpdateAlerts: false,
+      deliverablesEnabled: true,
+    });
+  });
+
+  it('refuses deliverablesEnabled false when the same change adds deliverables', async () => {
+    expect(
+      await run({
+        spaceSlug: 'alpha',
+        questSlug: 'clean-water',
+        deliverablesEnabled: false,
+        deliverables: [{ name: 'Map', url: 'https://example.org/map' }],
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: 'invalid_input',
+      field: 'deliverablesEnabled',
+    });
+    expect(updateRecord).not.toHaveBeenCalled();
+  });
+
+  it('allows deliverablesEnabled false with an empty deliverables list', async () => {
+    expect(
+      await run({
+        spaceSlug: 'alpha',
+        questSlug: 'clean-water',
+        deliverablesEnabled: false,
+        deliverables: [],
+      }),
+    ).toMatchObject({
+      ok: true,
+      data: { changed: ['deliverables', 'settings'] },
+    });
+  });
+
   it('refuses an empty patch', async () => {
     expect(
       await run({ spaceSlug: 'alpha', questSlug: 'clean-water' }),

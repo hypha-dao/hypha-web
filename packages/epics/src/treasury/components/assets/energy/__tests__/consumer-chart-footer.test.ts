@@ -44,6 +44,17 @@ describe('consumerChartFooter', () => {
     });
   });
 
+  it('shows placeholder copy when live community data has no member meters', () => {
+    expect(
+      consumerChartFooter({
+        paint: 'live',
+        error: undefined,
+        matching,
+        isPlaceholder: true,
+      }),
+    ).toEqual({ kind: 'status', message: 'placeholder' });
+  });
+
   it('keeps live meter copy for a complete cached window with no error', () => {
     expect(
       consumerChartFooter({

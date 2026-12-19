@@ -61,6 +61,8 @@ export type QuestItem = {
   rewards: { amount: string; token: string | null }[];
   /** A calendar date as stored, or `null`. */
   targetDate: string | null;
+  /** The board (domain in Hypha) the quest is grouped under, or `null`. */
+  board?: string | null;
   /** Display names only. */
   lead: string;
   members: {
@@ -270,6 +272,7 @@ export async function buildQuestItems(
         token: ADDRESS.test(reward.token.trim()) ? null : reward.token,
       })),
       targetDate: quest.targetDate,
+      board: quest.domain ?? null,
       lead: quest.leadName,
       members: quest.members.map((member) => ({
         name: member.memberName,

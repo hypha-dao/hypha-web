@@ -99,7 +99,8 @@ const useSourceProduction = (
     const liveSeries = live
       ? telemetry!.productionBySource[sourceIndex]
       : undefined;
-    if (liveSeries) {
+    // Meter 0 is a community-level Hypha.API total, not a per-source series.
+    if (liveSeries && liveSeries.meterId !== 0) {
       const period = telemetryPeriodForOwnershipWindow(window);
       return {
         labels: formatEnergyAxisLabels(

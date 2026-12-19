@@ -11,9 +11,12 @@ import {
 import { Loader2 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 
-import { Button } from '@hypha-platform/ui';
-
-import { useIsMobile, usePrefersCoarsePointer } from '@hypha-platform/ui';
+import {
+  Button,
+  useIsMobile,
+  usePrefersCoarsePointer,
+} from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
 
 import { HumanChatPanelDateSeparator } from './human-chat-panel-date-separator';
 import { HumanChatPanelUnreadDivider } from './human-chat-panel-unread-divider';
@@ -26,6 +29,7 @@ import {
   shouldStickChatTimelineToBottom,
   sortMessagesChronologically,
 } from './human-chat-timeline-order';
+import { messageGroupContinuations } from './message-group';
 
 /**
  * Scroll a row inside the timeline scroller only — never call `scrollIntoView`,
@@ -153,13 +157,24 @@ type TimelineRow =
       key: string;
       message: UIMessage;
       isFirstUnread: boolean;
+      /** Hides the avatar and name; this row continues the previous block. */
+      grouped: boolean;
     };
 
 function buildTimelineRows(
   messages: UIMessage[],
   firstUnreadMessageId: string | null | undefined,
 ): TimelineRow[] {
-  const rows: TimelineRow[] = [];
+  const drafts: Array<
+    | { kind: 'date'; key: string; date: Date }
+    | { kind: 'unread'; key: 'unread-divider' }
+    | {
+        kind: 'message';
+        key: string;
+        message: UIMessage;
+        isFirstUnread: boolean;
+      }
+  > = [];
   let prevDay: string | null = null;
   let insertedUnread = !firstUnreadMessageId;
   const ordered = sortMessagesChronologically(messages);
@@ -169,7 +184,7 @@ function buildTimelineRows(
     if (ts) {
       const dk = dayKeyLocal(ts);
       if (dk && dk !== prevDay) {
-        rows.push({
+        drafts.push({
           kind: 'date',
           key: `day-${dk}`,
           date: new Date(ts.getFullYear(), ts.getMonth(), ts.getDate()),
@@ -183,11 +198,11 @@ function buildTimelineRows(
       firstUnreadMessageId &&
       msg.id === firstUnreadMessageId
     ) {
-      rows.push({ kind: 'unread', key: 'unread-divider' });
+      drafts.push({ kind: 'unread', key: 'unread-divider' });
       insertedUnread = true;
     }
 
-    rows.push({
+    drafts.push({
       kind: 'message',
       key: msg.id,
       message: msg,
@@ -197,7 +212,17 @@ function buildTimelineRows(
     });
   }
 
-  return rows;
+  const grouped = messageGroupContinuations(
+    drafts.map((row) =>
+      row.kind === 'message'
+        ? { kind: 'message' as const, message: row.message }
+        : { kind: 'break' as const },
+    ),
+  );
+
+  return drafts.map((row, index) =>
+    row.kind === 'message' ? { ...row, grouped: grouped[index] === true } : row,
+  );
 }
 
 type HumanChatPanelMessagesProps = {
@@ -872,105 +897,110 @@ export function HumanChatPanelMessages({
                   lockActionMessageId == null));
 
             return (
-              <HumanChatPanelMessageBubble
-                key={row.key}
-                message={msg}
-                welcomeMark={msg.id === 'welcome' ? welcomeMark : undefined}
-                textExpanded={expandedMessageIds.has(msg.id)}
-                onToggleTextExpanded={toggleMessageExpanded}
-                roomId={roomId}
-                currentUserId={currentUserId}
-                currentUserAvatarUrl={currentUserAvatarUrl}
-                resolveReactionReactorLabel={resolveReactionReactorLabel}
-                resolveMatrixMemberLabel={resolveMatrixMemberLabel}
-                resolveSenderDisplayLabel={resolveSenderDisplayLabel}
-                isActionBarVisible={isActionBarVisible}
-                jumpFlash={jumpFlashMessageId === msg.id}
-                unreadBoundary={row.isFirstUnread}
-                isTouchComposer={isTouchComposer}
-                onRowPointerEnter={
-                  isTouchComposer
-                    ? undefined
-                    : () => {
-                        leaveWhileLockedRef.current = null;
-                        setHoverActionMessageId(msg.id);
-                      }
-                }
-                onRowPointerLeave={
-                  isTouchComposer
-                    ? undefined
-                    : () => {
-                        if (lockActionMessageIdRef.current === msg.id) {
-                          leaveWhileLockedRef.current = msg.id;
-                          return;
+              // The list uses gap-2. A continuation cancels that gap so the block stays one turn.
+              <div key={row.key} className={cn(row.grouped && '-mt-2')}>
+                <HumanChatPanelMessageBubble
+                  message={msg}
+                  welcomeMark={msg.id === 'welcome' ? welcomeMark : undefined}
+                  textExpanded={expandedMessageIds.has(msg.id)}
+                  onToggleTextExpanded={toggleMessageExpanded}
+                  roomId={roomId}
+                  currentUserId={currentUserId}
+                  currentUserAvatarUrl={currentUserAvatarUrl}
+                  resolveReactionReactorLabel={resolveReactionReactorLabel}
+                  resolveMatrixMemberLabel={resolveMatrixMemberLabel}
+                  resolveSenderDisplayLabel={resolveSenderDisplayLabel}
+                  isActionBarVisible={isActionBarVisible}
+                  jumpFlash={jumpFlashMessageId === msg.id}
+                  unreadBoundary={row.isFirstUnread}
+                  grouped={row.grouped}
+                  isTouchComposer={isTouchComposer}
+                  onRowPointerEnter={
+                    isTouchComposer
+                      ? undefined
+                      : () => {
+                          leaveWhileLockedRef.current = null;
+                          setHoverActionMessageId(msg.id);
                         }
-                        setHoverActionMessageId((current) =>
-                          current === msg.id ? null : current,
-                        );
-                      }
-                }
-                onHoverReactPickerOpenChange={(open) => {
-                  if (open) {
-                    setLockActionMessageId(msg.id);
-                    return;
                   }
-                  setLockActionMessageId((cur) =>
-                    cur === msg.id ? null : cur,
-                  );
-                  if (leaveWhileLockedRef.current === msg.id) {
-                    leaveWhileLockedRef.current = null;
-                    setHoverActionMessageId((current) =>
-                      current === msg.id ? null : current,
+                  onRowPointerLeave={
+                    isTouchComposer
+                      ? undefined
+                      : () => {
+                          if (lockActionMessageIdRef.current === msg.id) {
+                            leaveWhileLockedRef.current = msg.id;
+                            return;
+                          }
+                          setHoverActionMessageId((current) =>
+                            current === msg.id ? null : current,
+                          );
+                        }
+                  }
+                  onHoverReactPickerOpenChange={(open) => {
+                    if (open) {
+                      setLockActionMessageId(msg.id);
+                      return;
+                    }
+                    setLockActionMessageId((cur) =>
+                      cur === msg.id ? null : cur,
                     );
+                    if (leaveWhileLockedRef.current === msg.id) {
+                      leaveWhileLockedRef.current = null;
+                      setHoverActionMessageId((current) =>
+                        current === msg.id ? null : current,
+                      );
+                    }
+                  }}
+                  isStreaming={
+                    msg.role === 'member' &&
+                    isStreaming &&
+                    index === messageIndexForStreaming
                   }
-                }}
-                isStreaming={
-                  msg.role === 'member' &&
-                  isStreaming &&
-                  index === messageIndexForStreaming
-                }
-                onReply={
-                  canInteract && onReply ? () => onReply(msg.id) : undefined
-                }
-                onJumpToOriginal={
-                  canInteract && onJumpToOriginalMessage && msg.replyTo?.eventId
-                    ? () => onJumpToOriginalMessage(msg.replyTo!.eventId!)
-                    : undefined
-                }
-                onEdit={
-                  canInteract &&
-                  onEditMessage &&
-                  msg.role === 'user' &&
-                  !msg.sendPending
-                    ? () => onEditMessage(msg.id)
-                    : undefined
-                }
-                onDeleteMessage={
-                  canInteract && onDeleteMessage ? onDeleteMessage : undefined
-                }
-                onReact={
-                  canInteract && onToggleReaction
-                    ? (emoji: string) => onToggleReaction(msg.id, emoji)
-                    : undefined
-                }
-                onCancelSendPending={
-                  msg.sendPending && onCancelSendPending
-                    ? onCancelSendPending
-                    : undefined
-                }
-                receiptStatus={
-                  !dmPeerUserId ||
-                  msg.role !== 'user' ||
-                  msg.isSynthetic ||
-                  msg.sendPending ||
-                  msg.sendAcknowledged === false
-                    ? null
-                    : isMessageReadByPeer?.(msg.id) ||
-                      peerReadUpToEventId === msg.id
-                    ? 'read'
-                    : 'sent'
-                }
-              />
+                  onReply={
+                    canInteract && onReply ? () => onReply(msg.id) : undefined
+                  }
+                  onJumpToOriginal={
+                    canInteract &&
+                    onJumpToOriginalMessage &&
+                    msg.replyTo?.eventId
+                      ? () => onJumpToOriginalMessage(msg.replyTo!.eventId!)
+                      : undefined
+                  }
+                  onEdit={
+                    canInteract &&
+                    onEditMessage &&
+                    msg.role === 'user' &&
+                    !msg.sendPending
+                      ? () => onEditMessage(msg.id)
+                      : undefined
+                  }
+                  onDeleteMessage={
+                    canInteract && onDeleteMessage ? onDeleteMessage : undefined
+                  }
+                  onReact={
+                    canInteract && onToggleReaction
+                      ? (emoji: string) => onToggleReaction(msg.id, emoji)
+                      : undefined
+                  }
+                  onCancelSendPending={
+                    msg.sendPending && onCancelSendPending
+                      ? onCancelSendPending
+                      : undefined
+                  }
+                  receiptStatus={
+                    !dmPeerUserId ||
+                    msg.role !== 'user' ||
+                    msg.isSynthetic ||
+                    msg.sendPending ||
+                    msg.sendAcknowledged === false
+                      ? null
+                      : isMessageReadByPeer?.(msg.id) ||
+                        peerReadUpToEventId === msg.id
+                      ? 'read'
+                      : 'sent'
+                  }
+                />
+              </div>
             );
           })}
         </div>

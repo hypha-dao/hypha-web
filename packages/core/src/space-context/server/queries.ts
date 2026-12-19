@@ -31,6 +31,7 @@ import {
   mapSectionRow,
   sectionTitleFromRow,
 } from './map-row';
+import { compassSectionDiscussionRoom } from '../discussion-room';
 
 async function ensureSectionsForSpace(
   spaceId: number,
@@ -74,6 +75,51 @@ function sortSections(
   );
 }
 
+function countLinkedDocuments(
+  sections: readonly Pick<
+    SpaceContextSectionRecord,
+    'proposalDocumentId' | 'ratifiedDocumentId'
+  >[],
+  field: 'proposalDocumentId' | 'ratifiedDocumentId',
+): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const section of sections) {
+    const id = section[field];
+    if (id == null) continue;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Fill `chatRoomId` from an exclusive linked proposal/agreement when the section has none. */
+function withResolvedDiscussionRooms(
+  rows: readonly {
+    section: SpaceContextSectionRecord;
+    proposalChatRoomId?: string | null;
+    ratifiedChatRoomId?: string | null;
+  }[],
+): SpaceContextSectionRecord[] {
+  const sections = rows.map((row) => row.section);
+  const proposalCounts = countLinkedDocuments(sections, 'proposalDocumentId');
+  const ratifiedCounts = countLinkedDocuments(sections, 'ratifiedDocumentId');
+  return rows.map(({ section, proposalChatRoomId, ratifiedChatRoomId }) => ({
+    ...section,
+    chatRoomId: compassSectionDiscussionRoom({
+      sectionChatRoomId: section.chatRoomId,
+      proposalChatRoomId,
+      ratifiedChatRoomId,
+      proposalSectionCount:
+        section.proposalDocumentId == null
+          ? 0
+          : proposalCounts.get(section.proposalDocumentId) ?? 0,
+      ratifiedSectionCount:
+        section.ratifiedDocumentId == null
+          ? 0
+          : ratifiedCounts.get(section.ratifiedDocumentId) ?? 0,
+    }),
+  }));
+}
+
 /** Part of the official Context (not a suggested addition, not removed). */
 export function isOfficialSpaceContextSection(
   section: Pick<SpaceContextSectionRecord, 'pendingChange'>,
@@ -97,9 +143,11 @@ export async function listSpaceContextSections(
       proposalTitle: documents.title,
       proposalSlug: documents.slug,
       proposalWeb3Id: documents.web3ProposalId,
+      proposalChatRoomId: documents.chatRoomId,
       ratifiedTitle: ratifiedDocuments.title,
       ratifiedSlug: ratifiedDocuments.slug,
       ratifiedWeb3Id: ratifiedDocuments.web3ProposalId,
+      ratifiedChatRoomId: ratifiedDocuments.chatRoomId,
       lastEditorName: sql<
         string | null
       >`trim(concat_ws(' ', ${people.name}, ${people.surname}))`,
@@ -180,22 +228,31 @@ export async function listSpaceContextSections(
     contributorRows.map((row) => [row.sectionId, Number(row.count) || 0]),
   );
 
-  const sections = sortSections(
-    liveRows
-      .map((row) =>
-        mapSectionRow(row.section, {
-          proposalTitle: row.proposalTitle,
-          proposalSlug: row.proposalSlug,
-          proposalWeb3Id: row.proposalWeb3Id,
-          ratifiedTitle: row.ratifiedTitle,
-          ratifiedSlug: row.ratifiedSlug,
-          ratifiedWeb3Id: row.ratifiedWeb3Id,
-          contributorCount: contributorBySection.get(row.section.id) ?? 0,
-          lastEditorName: row.lastEditorName,
-        }),
-      )
-      .filter((row): row is SpaceContextSectionRecord => row != null),
-  );
+  const mappedLive = liveRows
+    .map((row) => ({
+      section: mapSectionRow(row.section, {
+        proposalTitle: row.proposalTitle,
+        proposalSlug: row.proposalSlug,
+        proposalWeb3Id: row.proposalWeb3Id,
+        ratifiedTitle: row.ratifiedTitle,
+        ratifiedSlug: row.ratifiedSlug,
+        ratifiedWeb3Id: row.ratifiedWeb3Id,
+        contributorCount: contributorBySection.get(row.section.id) ?? 0,
+        lastEditorName: row.lastEditorName,
+      }),
+      proposalChatRoomId: row.proposalChatRoomId,
+      ratifiedChatRoomId: row.ratifiedChatRoomId,
+    }))
+    .filter(
+      (
+        row,
+      ): row is {
+        section: SpaceContextSectionRecord;
+        proposalChatRoomId: string | null;
+        ratifiedChatRoomId: string | null;
+      } => row.section != null,
+    );
+  const sections = sortSections(withResolvedDiscussionRooms(mappedLive));
 
   const official = sections.filter(isOfficialSpaceContextSection);
   return {
@@ -302,9 +359,22 @@ async function findRemovedSection(
   ) {
     return null;
   }
+  const ratifiedDocuments = alias(documents, 'ratified_documents');
   const [row] = await db
-    .select()
+    .select({
+      section: spaceContextSections,
+      proposalChatRoomId: documents.chatRoomId,
+      ratifiedChatRoomId: ratifiedDocuments.chatRoomId,
+    })
     .from(spaceContextSections)
+    .leftJoin(
+      documents,
+      eq(documents.id, spaceContextSections.proposalDocumentId),
+    )
+    .leftJoin(
+      ratifiedDocuments,
+      eq(ratifiedDocuments.id, spaceContextSections.ratifiedDocumentId),
+    )
     .where(
       and(
         eq(spaceContextSections.spaceId, spaceId),
@@ -312,7 +382,17 @@ async function findRemovedSection(
       ),
     )
     .limit(1);
-  return row ? mapSectionRow(row) : null;
+  const mapped = row ? mapSectionRow(row.section) : null;
+  if (!mapped) return null;
+  return (
+    withResolvedDiscussionRooms([
+      {
+        section: mapped,
+        proposalChatRoomId: row?.proposalChatRoomId,
+        ratifiedChatRoomId: row?.ratifiedChatRoomId,
+      },
+    ])[0] ?? null
+  );
 }
 
 export async function findSpaceContextSectionsByProposalDocumentId(

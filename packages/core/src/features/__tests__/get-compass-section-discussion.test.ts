@@ -162,6 +162,7 @@ beforeEach(() => {
   bindings.mockResolvedValue({
     signalIds: [],
     sectionIds: [42],
+    documentIds: [],
     elsewhere: false,
   });
   openPerson.mockResolvedValue(linked());
@@ -411,17 +412,71 @@ describe('getCompassSectionDiscussion: preview', () => {
   });
 });
 
+describe('getCompassSectionDiscussion: unified proposal room', () => {
+  it('reads a leftover proposal room that is also stored on this section’s proposal', async () => {
+    getSection.mockResolvedValue({
+      section: section({
+        chatRoomId: ROOM,
+        proposalDocumentId: 44,
+        status: 'proposed',
+      }),
+      messages: [],
+    });
+    bindings.mockResolvedValue({
+      signalIds: [],
+      sectionIds: [42],
+      documentIds: [44],
+      elsewhere: false,
+    });
+    mine.roomType.mockResolvedValue(HYPHA_ROOM_TYPES.proposal);
+    const r = await run();
+    expect(r).toMatchObject({
+      ok: true,
+      data: { hasDiscussion: true, participant: true },
+    });
+    expect(mine.messages).toHaveBeenCalled();
+  });
+
+  it('reads a leftover proposal room that is not yet stored on the section', async () => {
+    getSection.mockResolvedValue({
+      section: section({
+        chatRoomId: ROOM,
+        proposalDocumentId: 44,
+        status: 'proposed',
+      }),
+      messages: [],
+    });
+    bindings.mockResolvedValue({
+      signalIds: [],
+      sectionIds: [],
+      documentIds: [44],
+      elsewhere: false,
+    });
+    mine.roomType.mockResolvedValue(HYPHA_ROOM_TYPES.proposal);
+    expect(await run()).toMatchObject({
+      ok: true,
+      data: { hasDiscussion: true },
+    });
+  });
+});
+
 describe('getCompassSectionDiscussion: refusals', () => {
   it.each([
-    ['nothing points at', [], [], false],
-    ['another section alone points at', [], [99], false],
-    ['another section points at too', [], [42, 99], false],
-    ['a signal points at too', [1], [42], false],
-    ['a space, proposal or quest points at too', [], [42], true],
+    ['nothing points at', [], [], [], false],
+    ['another section alone points at', [], [99], [], false],
+    ['another section points at too', [], [42, 99], [], false],
+    ['a signal points at too', [1], [42], [], false],
+    ['an unrelated proposal points at too', [], [42], [77], false],
+    ['a space or quest points at too', [], [42], [], true],
   ])(
     'a room that %s is refused, whoever asks',
-    async (_n, signalIds, sectionIds, elsewhere) => {
-      bindings.mockResolvedValue({ signalIds, sectionIds, elsewhere });
+    async (_n, signalIds, sectionIds, documentIds, elsewhere) => {
+      bindings.mockResolvedValue({
+        signalIds,
+        sectionIds,
+        documentIds,
+        elsewhere,
+      });
       expect(await run()).toMatchObject({
         code: 'discussion_unavailable',
         field: 'room',

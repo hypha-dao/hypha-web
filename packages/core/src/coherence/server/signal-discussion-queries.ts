@@ -60,9 +60,12 @@ export type RoomBindings = {
   signalIds: number[];
   /** Compass (Space Context) sections that point at it. */
   sectionIds: number[];
+  /** Governance documents (proposal overlay) that point at it. */
+  documentIds: number[];
   /**
-   * Whether a space, a proposal, a quest or a draft points at it. Context sections are
-   * `sectionIds`, not this flag, so a Compass room can be checked on its own.
+   * Whether a space, a quest or a draft points at it. Context sections are
+   * `sectionIds` and proposals are `documentIds`, not this flag, so a Compass
+   * room can be shared with the proposal that carries the same discussion.
    */
   elsewhere: boolean;
 };
@@ -94,7 +97,7 @@ export async function findRoomBindings(
       .select({ id: documents.id })
       .from(documents)
       .where(sql`btrim(${documents.chatRoomId}) = ${roomId}`)
-      .limit(1),
+      .limit(2),
     db
       .select({ id: spaceContextSections.id })
       .from(spaceContextSections)
@@ -114,12 +117,8 @@ export async function findRoomBindings(
   return {
     signalIds: signalRows.map((row) => row.id),
     sectionIds: sectionRows.map((row) => row.id),
-    elsewhere:
-      spaceRows.length +
-        proposalRows.length +
-        questRows.length +
-        draftRows.length >
-      0,
+    documentIds: proposalRows.map((row) => row.id),
+    elsewhere: spaceRows.length + questRows.length + draftRows.length > 0,
   };
 }
 

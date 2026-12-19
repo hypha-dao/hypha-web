@@ -5546,7 +5546,7 @@
       "earnedFromSource": "{prefix}{amount} EURC earned from this source in the last 7 days",
       "placeholderEstimate": "Placeholder estimate — live production telemetry is not connected yet.",
       "liveEstimate": "Estimated from live production telemetry × base price × ownership share.",
-      "earningsHint": "Earnings are estimated over the last 12 months from {dataType} production data. Click an owner for daily, weekly or monthly detail.",
+      "earningsHint": "Earnings are estimated from {dataType} production data. Click an owner for daily, weekly or monthly detail.",
       "placeholder": "placeholder",
       "live": "live",
       "eurcSuffix": " EURC"

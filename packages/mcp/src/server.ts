@@ -13,6 +13,10 @@ import { registerUpdateSignal } from './tools/update-signal';
 import { registerVoteSignal } from './tools/vote-signal';
 import { registerCommentSignal } from './tools/comment-signal';
 import { registerCreateQuestDraft } from './tools/create-quest-draft';
+import { registerListQuestDrafts } from './tools/list-quest-drafts';
+import { registerGetQuestDraft } from './tools/get-quest-draft';
+import { registerUpdateQuestDraft } from './tools/update-quest-draft';
+import { registerDeleteQuestDraft } from './tools/delete-quest-draft';
 import { registerPostQuestUpdate } from './tools/post-quest-update';
 import { registerCreateQuestTask } from './tools/create-quest-task';
 import { registerUpdateQuestTask } from './tools/update-quest-task';
@@ -61,6 +65,8 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_get_quest: registerGetQuest,
     hypha_list_quest_tasks: registerListQuestTasks,
     hypha_get_quest_task: registerGetQuestTask,
+    hypha_list_quest_drafts: registerListQuestDrafts,
+    hypha_get_quest_draft: registerGetQuestDraft,
     hypha_list_compass_sections: registerListCompassSections,
     hypha_get_compass_section: registerGetCompassSection,
     hypha_get_compass_section_discussion: registerGetCompassSectionDiscussion,
@@ -72,6 +78,8 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_vote_signal: registerVoteSignal,
     hypha_comment_signal: registerCommentSignal,
     hypha_create_quest_draft: registerCreateQuestDraft,
+    hypha_update_quest_draft: registerUpdateQuestDraft,
+    hypha_delete_quest_draft: registerDeleteQuestDraft,
     hypha_post_quest_update: registerPostQuestUpdate,
     hypha_create_quest_task: registerCreateQuestTask,
     hypha_update_quest_task: registerUpdateQuestTask,
@@ -96,6 +104,8 @@ export const WRITE_TOOL_SCOPES: Readonly<Partial<Record<ToolName, string>>> = {
   hypha_vote_signal: 'signals:write',
   hypha_comment_signal: 'signals:write',
   hypha_create_quest_draft: 'quests:write',
+  hypha_update_quest_draft: 'quests:write',
+  hypha_delete_quest_draft: 'quests:write',
   hypha_post_quest_update: 'quests:write',
   hypha_create_quest_task: 'quests:write',
   hypha_update_quest_task: 'quests:write',
