@@ -814,7 +814,44 @@ type HumanChatPanelMessageBubbleProps = {
    * Omit for other people's messages and for space/group rooms.
    */
   receiptStatus?: 'sent' | 'read' | null;
+  /**
+   * Continuation of the previous message from the same author. The avatar and
+   * name stay on the first row of the block; this row keeps the time for
+   * hover and screen readers.
+   */
+  grouped?: boolean;
 };
+
+function MessageReceipt({
+  status,
+  sentLabel,
+  readLabel,
+}: {
+  status: 'sent' | 'read';
+  sentLabel: string;
+  readLabel: string;
+}) {
+  const read = status === 'read';
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center',
+        read ? 'text-accent-11' : 'text-muted-foreground',
+      )}
+      data-testid={
+        read ? 'chat-message-receipt-read' : 'chat-message-receipt-sent'
+      }
+      aria-label={read ? readLabel : sentLabel}
+      title={read ? readLabel : sentLabel}
+    >
+      {read ? (
+        <CheckCheck className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
+      ) : (
+        <Check className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
+      )}
+    </span>
+  );
+}
 
 const MAX_VISIBLE_REACTIONS = 12;
 
@@ -903,6 +940,16 @@ function getEmojiOnlyJumboLayout(
   return { mode: 'jumbo', graphemes, sizeClass };
 }
 
+/** Clock only — the gutter time on a grouped row. The header keeps the full label. */
+function formatClockTime(date: Date): string {
+  const safe = asTimelineDate(date);
+  if (!safe) return '';
+  return safe.toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 /**
  * Discord-style relative timestamp: browser locale + user's timezone (default).
  * Today: time only; yesterday: label + time; older: localized date + time.
@@ -929,10 +976,7 @@ function formatTimestamp(
       (24 * 60 * 60 * 1000),
   );
 
-  const timeStr = safe.toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const timeStr = formatClockTime(safe);
 
   if (dayDiff === 0) {
     return t('timestampToday', { time: timeStr });
@@ -1728,6 +1772,7 @@ export function HumanChatPanelMessageBubble({
   unreadBoundary = false,
   jumpFlash = false,
   receiptStatus = null,
+  grouped = false,
 }: HumanChatPanelMessageBubbleProps) {
   const t = useTranslations('HumanChatPanel');
   const tCoherence = useTranslations('CoherenceTab');
@@ -2048,6 +2093,17 @@ export function HumanChatPanelMessageBubble({
   const timestamp = safeTimestamp
     ? formatTimestamp(safeTimestamp, t)
     : undefined;
+  const clockTime = safeTimestamp ? formatClockTime(safeTimestamp) : '';
+  const groupedContinuation =
+    grouped && !message.replyTo && !message.isSynthetic;
+  const receiptNode =
+    receiptStatus === 'sent' || receiptStatus === 'read' ? (
+      <MessageReceipt
+        status={receiptStatus}
+        sentLabel={t('messageSentAria')}
+        readLabel={t('messageReadAria')}
+      />
+    ) : null;
   const reactions = message.reactions ?? [];
   const isSendPendingRow = Boolean(message.sendPending);
   const canReply = Boolean(onReply) && !isSendPendingRow;
@@ -2178,9 +2234,11 @@ export function HumanChatPanelMessageBubble({
       ref={messageRowRef}
       data-matrix-event-id={message.id}
       data-testid="chat-message"
+      data-message-group={groupedContinuation ? 'continuation' : 'start'}
       className={cn(
-        'group relative -mx-4 flex flex-col overflow-visible rounded-none px-4 py-1 transition-colors',
+        'group/message relative -mx-4 flex flex-col overflow-visible rounded-none px-4 py-1 transition-colors',
         'hover:bg-foreground/[0.04] focus-within:bg-foreground/[0.04]',
+        groupedContinuation && 'py-0 pt-px',
         // Keep the floating action bar above neighbouring rows while it is open.
         isActionBarVisible && 'z-20',
         jumpFlash && 'bg-accent-3',
@@ -2225,102 +2283,102 @@ export function HumanChatPanelMessageBubble({
       ) : null}
 
       <div className="flex items-start gap-2">
-        {/* Main avatar: first row in this column is sender name — aligns with "You" */}
-        <div
-          className="relative z-[1] flex w-10 shrink-0 flex-col items-center pt-px"
-          data-testid="chat-message-avatar"
-        >
-          <div ref={mainAvatarMeasureRef} className="relative">
-            {message.id === 'welcome' ? (
-              welcomeMark === 'context' ? (
-                <Compass
-                  className="h-10 w-10 text-foreground"
-                  strokeWidth={1.25}
-                  aria-hidden
-                />
-              ) : (
-                <MemberHomeMark className="h-10 w-10" />
-              )
-            ) : senderIsAgent ? (
-              <AgentInitialsAvatar name={senderName} />
-            ) : (
-              <PersonAvatar
-                size="chat"
-                className="rounded-full"
-                avatarSrc={mainAvatarSrc}
-                userName={senderName}
-                isLoading={mainAvatarLoading}
-                personId={senderPerson?.id}
-                matrixUserId={senderMatrixId}
-              />
-            )}
-          </div>
-        </div>
-
-        {/* Content — compact stack; production type scale on name/body */}
-        <div className="relative z-[1] flex min-w-0 flex-1 flex-col gap-0.5">
-          {/* Name + Timestamp — time stays after name for hover bar */}
-          <div className="flex min-w-0 items-baseline gap-1.5">
-            {senderNamePending ? (
-              <MessageNameMask label={t('loading')} />
-            ) : (
-              <span className="truncate text-sm font-semibold text-foreground">
-                {senderName}
-              </span>
-            )}
-            {timestamp && (
-              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                {timestamp}
-              </span>
-            )}
-            {receiptStatus === 'sent' || receiptStatus === 'read' ? (
+        {groupedContinuation ? (
+          <div
+            className="relative z-[1] flex w-10 shrink-0 flex-col items-center self-stretch pt-0.5"
+            data-testid="chat-message-group-time"
+          >
+            {clockTime ? (
+              <time
+                dateTime={safeTimestamp?.toISOString()}
+                aria-hidden
+                className={cn(
+                  'pointer-events-none absolute inset-x-0 top-0.5 whitespace-nowrap text-center text-[10px] tabular-nums leading-none text-muted-foreground',
+                  'opacity-0 transition-opacity duration-150 group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none',
+                )}
+              >
+                {clockTime}
+              </time>
+            ) : null}
+            {receiptNode ? (
               <span
                 className={cn(
-                  'inline-flex shrink-0 items-center',
-                  receiptStatus === 'read'
-                    ? 'text-accent-11'
-                    : 'text-muted-foreground',
+                  clockTime &&
+                    'transition-opacity duration-150 group-hover/message:opacity-0 group-focus-within/message:opacity-0 motion-reduce:transition-none',
                 )}
-                data-testid={
-                  receiptStatus === 'read'
-                    ? 'chat-message-receipt-read'
-                    : 'chat-message-receipt-sent'
-                }
-                aria-label={
-                  receiptStatus === 'read'
-                    ? t('messageReadAria')
-                    : t('messageSentAria')
-                }
-                title={
-                  receiptStatus === 'read'
-                    ? t('messageReadAria')
-                    : t('messageSentAria')
-                }
               >
-                {receiptStatus === 'read' ? (
-                  <CheckCheck
-                    className="h-3.5 w-3.5"
-                    strokeWidth={2.25}
+                {receiptNode}
+              </span>
+            ) : null}
+          </div>
+        ) : (
+          /* Main avatar: first row in this column is sender name — aligns with "You" */
+          <div
+            className="relative z-[1] flex w-10 shrink-0 flex-col items-center pt-px"
+            data-testid="chat-message-avatar"
+          >
+            <div ref={mainAvatarMeasureRef} className="relative">
+              {message.id === 'welcome' ? (
+                welcomeMark === 'context' ? (
+                  <Compass
+                    className="h-10 w-10 text-foreground"
+                    strokeWidth={1.25}
                     aria-hidden
                   />
                 ) : (
-                  <Check
-                    className="h-3.5 w-3.5"
-                    strokeWidth={2.25}
-                    aria-hidden
-                  />
-                )}
-              </span>
-            ) : null}
-            {message.edited ? (
-              <span
-                className="shrink-0 text-xs text-muted-foreground/80"
-                data-testid="chat-message-edited"
-              >
-                {t('messageEdited')}
-              </span>
-            ) : null}
+                  <MemberHomeMark className="h-10 w-10" />
+                )
+              ) : senderIsAgent ? (
+                <AgentInitialsAvatar name={senderName} />
+              ) : (
+                <PersonAvatar
+                  size="chat"
+                  className="rounded-full"
+                  avatarSrc={mainAvatarSrc}
+                  userName={senderName}
+                  isLoading={mainAvatarLoading}
+                  personId={senderPerson?.id}
+                  matrixUserId={senderMatrixId}
+                />
+              )}
+            </div>
           </div>
+        )}
+
+        {/* Content — compact stack; production type scale on name/body */}
+        <div className="relative z-[1] flex min-w-0 flex-1 flex-col gap-0.5">
+          {groupedContinuation ? (
+            <span className="sr-only">
+              {[senderNamePending ? t('loading') : senderName, timestamp]
+                .filter(Boolean)
+                .join(', ')}
+            </span>
+          ) : (
+            /* Name + Timestamp — time stays after name for hover bar */
+            <div className="flex min-w-0 items-baseline gap-1.5">
+              {senderNamePending ? (
+                <MessageNameMask label={t('loading')} />
+              ) : (
+                <span className="truncate text-sm font-semibold text-foreground">
+                  {senderName}
+                </span>
+              )}
+              {timestamp && (
+                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                  {timestamp}
+                </span>
+              )}
+              {receiptNode}
+              {message.edited ? (
+                <span
+                  className="shrink-0 text-xs text-muted-foreground/80"
+                  data-testid="chat-message-edited"
+                >
+                  {t('messageEdited')}
+                </span>
+              ) : null}
+            </div>
+          )}
 
           {message.sendPending && (
             <div
@@ -2473,6 +2531,14 @@ export function HumanChatPanelMessageBubble({
             >
               {textExpanded ? t('messageShowLess') : t('messageReadMore')}
             </button>
+          ) : null}
+          {groupedContinuation && message.edited ? (
+            <span
+              className="text-xs text-muted-foreground/80"
+              data-testid="chat-message-edited"
+            >
+              {t('messageEdited')}
+            </span>
           ) : null}
 
           {message.mediaSlots?.length === 1 &&
@@ -2818,7 +2884,8 @@ export function HumanChatPanelMessageBubble({
         <div
           data-chat-message-actions=""
           className={cn(
-            'absolute right-3 z-10 flex h-6 -translate-y-1/2 items-center gap-0 rounded-md border border-border bg-popover px-0 py-0 leading-none text-popover-foreground shadow-md ring-1 ring-black/5 transition-opacity duration-150 dark:ring-white/10',
+            'absolute right-3 z-10 flex h-6 items-center gap-0 rounded-md border border-border bg-popover px-0 py-0 leading-none text-popover-foreground shadow-md ring-1 ring-black/5 transition-opacity duration-150 dark:ring-white/10',
+            groupedContinuation ? 'top-0 translate-y-0' : '-translate-y-1/2',
             replyTo ? 'top-[calc(1.25rem+0.125rem)]' : 'top-0',
             isActionBarVisible
               ? 'opacity-100'
