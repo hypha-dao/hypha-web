@@ -12,8 +12,9 @@ export type CallerVia = {
   clientId: string | null;
   scopes: string[];
   /**
-   * Spaces the person granted to this client, as DB space ids. `null` = every space the
-   * person can see (no per-space restriction). An empty array grants nothing.
+   * Spaces the person chose for this client, as DB space ids. `null` = every space the person
+   * can see. In any other space the client gets only what is public, and never writes (the rule
+   * is in `policy.ts`); an empty array chooses nothing.
    */
   spaceGrants: number[] | null;
   /**

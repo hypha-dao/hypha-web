@@ -232,11 +232,7 @@ export function ConsentForm({
         {showPicker ? (
           <SpacePicker
             name="space-mode"
-            title={
-              [...granted].some(needsSpacesRead)
-                ? t('consent.spaces.titleWithWrite')
-                : t('consent.spaces.title')
-            }
+            title={t('consent.spaces.title')}
             pickerSpaces={pickerSpaces}
             mode={mode}
             onModeChange={setMode}

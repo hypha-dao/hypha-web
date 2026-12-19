@@ -34,10 +34,12 @@ vi.mock('../../../data-access/connection', () => ({
 // Space visibility is read from the chain; every test Space is public here.
 vi.mock('../../../access/policy', () => ({
   decideSpaceAccess: async () => ({ outcome: 'full' }),
+  isSpaceChosen: () => true,
   filterSpacesForCaller: async (spaces: unknown[]) => ({
     visible: spaces,
     levels: new Map(),
     levelsUnreadable: false,
+    publicUnreadable: false,
   }),
 }));
 vi.mock('../../../access/chain-reads', async (importOriginal) => ({

@@ -135,7 +135,9 @@ export async function listMembers(
       slug: input.spaceSlug,
     });
     if (!space) return failure('not_found', 'Space not found');
-    const decision = await decideSpaceAccess(space, ctx);
+    const decision = await decideSpaceAccess(space, ctx, {
+      publicData: 'open',
+    });
     if (decision.outcome === 'none') {
       return decision.failure.code === 'access_check_failed'
         ? decision.failure
@@ -192,7 +194,9 @@ export async function listMembers(
     );
     const visibleSpaceIds = new Set<number>();
     if (candidateSpaces.length > 0) {
-      const filteredSpaces = await filterSpacesForCaller(candidateSpaces, ctx);
+      const filteredSpaces = await filterSpacesForCaller(candidateSpaces, ctx, {
+        publicData: true,
+      });
       if (filteredSpaces.levelsUnreadable) {
         // Not "hidden": nobody could check.
         return failure(

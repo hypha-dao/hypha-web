@@ -6693,11 +6693,13 @@
         }
       },
       "spaces": {
-        "title": "Welche Spaces darf diese App lesen?",
-        "titleWithWrite": "In welchen Spaces darf diese App lesen und für dich handeln?",
+        "title": "Auf welche deiner Spaces darf diese App zugreifen?",
         "explicit": {
           "title": "Nur die Spaces, die ich auswähle",
-          "detail": "Spaces, denen du später beitrittst, sind nicht enthalten."
+          "detail": "Spaces, denen du später beitrittst, sind nicht enthalten.",
+          "meaning": "Die Spaces, die du auswählst, nicht die, denen du später beitrittst.",
+          "publicToo": "Die App kann weiterhin lesen, was in nicht ausgewählten Spaces öffentlich ist.",
+          "publicDetails": "In Spaces, die du nicht auswählst, liest die App nur, was öffentlich ist, auch deine eigene öffentliche Aktivität. Für manche Informationen und alle Änderungen muss der Space ausgewählt sein."
         },
         "all": {
           "title": "Alle meine Spaces",
@@ -6785,8 +6787,8 @@
     "button": "Meinen Agenten verbinden",
     "buttonAria": "Meinen KI-Agenten mit Hypha verbinden",
     "title": "Meinen Agenten verbinden",
-    "subtitle": "Verbinde mit reinem Lesezugriff oder mit Schreibzugriff, begrenzt auf die Spaces deiner Wahl.",
-    "info": "Deine KI-App liest, was du in Hypha siehst, erst nach deiner Freigabe. Du wählst die Spaces. Schreiben ist eine separate Entscheidung bei der Freigabe; erlaubst du es, kann die App schreiben, ohne erneut zu fragen. Du kannst die Verbindung jederzeit unter Verbundene Apps verwalten trennen.",
+    "subtitle": "Verbinde mit reinem Lesezugriff oder mit Schreibzugriff. Du wählst, welche deiner Spaces die App nutzen darf.",
+    "info": "Deine KI-App liest, was du in Hypha siehst, erst nach deiner Freigabe. Du wählst, welche deiner Spaces sie nutzen darf; öffentliche Spaces kann sie ebenfalls lesen. Schreiben ist eine separate Entscheidung bei der Freigabe; erlaubst du es, kann die App schreiben, ohne erneut zu fragen. Du kannst die Verbindung jederzeit unter Verbundene Apps verwalten trennen.",
     "moreInfo": "Mehr Informationen",
     "chooseApp": "Wähle deine KI-App",
     "apps": {
@@ -6948,6 +6950,9 @@
     "confirmWithdraw": "Abheben",
     "withdrawSent": "Gesendet.",
     "withdrawFailed": "Die Überweisung ist nicht durchgegangen.",
+    "signerMismatch": "Die signierende Wallet ist nicht die Wallet in deinem Profil, daher wurde nichts gesendet. Melde dich ab, wieder an und versuche es erneut, oder nutze die Hypha-App.",
+    "signerMissing": "Deine Wallet ist noch nicht bereit zum Signieren, daher wurde nichts gesendet. Warte kurz und versuche es erneut.",
+    "signerProfileMissing": "Dein Profil hat keine Wallet-Adresse, daher wurde nichts gesendet.",
     "withdrawTooMuch": "Das ist mehr, als du hast.",
     "noStablecoins": "Du hast kein Guthaben zum Abheben.",
     "back": "Zurück",

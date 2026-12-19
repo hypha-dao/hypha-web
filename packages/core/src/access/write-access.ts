@@ -17,8 +17,9 @@ export type WriteAccessDeps = {
  * needs ALL of the following, checked in this order; the first that fails decides:
  *
  *   1. the token carries the write `scope` (fail closed: a caller without `via` holds none);
- *   2. the person granted this client the space explicitly or through "all spaces". Unlike the
- *      read path's grant check, a caller without `via` is refused here;
+ *   2. the person chose the space for this client, explicitly or through "all spaces". A public
+ *      space they did not choose can be read but never written (#2785). Unlike the read path's
+ *      check, a caller without `via` is refused here;
  *   3. the read rule (`decideSpaceAccess`): the space has an on-chain id and the caller may see it;
  *   4. the person is a member or a delegate of the space ON CHAIN, the same rule the app uses to
  *      let a person act in a space. The database membership table is not used: it is not kept

@@ -38,10 +38,12 @@ import {
   isHyphaAsset,
 } from '../../wallet/components/wallet-asset-action';
 import { WalletQrScanButton } from '../../wallet/components/wallet-qr-scan-button';
+import { signerErrorMessage } from '../../wallet/components/signer-error';
 import type { WalletPaymentQr } from '../../wallet/payment-qr';
 import type { Locale } from '@hypha-platform/i18n';
 import {
   Button,
+  Input,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -474,6 +476,31 @@ function tokenSpendable(
   return { balance, creditLeft, spendable: balance + creditLeft };
 }
 
+/**
+ * Top up with the card on-ramp. The Privy funding hook lives here, so a send
+ * form without top-up links never mounts it.
+ */
+function CardTopUpButton({
+  address,
+  label,
+}: {
+  address: `0x${string}` | undefined;
+  label: string;
+}) {
+  const { fundWallet } = useFundWallet({ address });
+  return (
+    <button
+      type="button"
+      className="font-bold text-accent-9 underline"
+      onClick={() => {
+        void fundWallet();
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
 export function MemberHomeSendTokensWidget({
   personSlug,
   hasWallet,
@@ -483,6 +510,11 @@ export function MemberHomeSendTokensWidget({
   framed = true,
   initialTokenAddress,
   initialRecipient,
+  recipients = 'directory',
+  memo: memoEnabled = true,
+  topUp = true,
+  checkSigner = false,
+  onTransferringChange,
 }: {
   personSlug: string;
   hasWallet: boolean;
@@ -495,9 +527,28 @@ export function MemberHomeSendTokensWidget({
   initialTokenAddress?: string;
   /** Prefill the space being funded (`?to=` + `?name=`). */
   initialRecipient?: { address: string; name: string };
+  /**
+   * `directory` (default): pick from close connections and the directory of
+   * people and Spaces. `address`: type or scan an address only; neither list
+   * is requested.
+   */
+  recipients?: 'directory' | 'address';
+  /** Offer the memo field (stored after the transfer). Default on. */
+  memo?: boolean;
+  /** Offer top-up links (card funding, buying HYPHA) when funds are short. Default on. */
+  topUp?: boolean;
+  /**
+   * Refuse to send unless the signing wallet is the wallet on the person's
+   * profile (see `useTransferTokensMutation`'s `signerGuard`). Default off.
+   */
+  checkSigner?: boolean;
+  /** Told when a transfer starts and settles (a dialog keeps itself open meanwhile). */
+  onTransferringChange?: (pending: boolean) => void;
 }) {
   const t = useTranslations('MemberHome');
   const tWallet = useTranslations('MyWallet');
+  const tSpaceWallet = useTranslations('SpaceWallet');
+  const addressOnly = recipients === 'address';
   const { resolvedTheme } = useTheme();
   const { client } = useMatrix();
   const [conversationRows, setConversationRows] = useState<ConversationRow[]>(
@@ -523,15 +574,22 @@ export function MemberHomeSendTokensWidget({
   const { jwt: authToken, isLoadingJwt } = useJwt();
   const locale = useLocale();
   const { person } = useMe();
-  const { fundWallet } = useFundWallet({
-    address: person?.address as `0x${string}` | undefined,
-  });
   const { assets, isLoading, manualUpdate } = useUserAssets({
     personSlug,
   });
   const { transferTokens, isTransferring } = useTransferTokensMutation({
     authToken,
+    signerGuard: checkSigner
+      ? { profileAddress: person?.address ?? null }
+      : undefined,
   });
+  const [addressDraft, setAddressDraft] = useState('');
+  useEffect(() => {
+    onTransferringChange?.(isTransferring);
+    return () => {
+      onTransferringChange?.(false);
+    };
+  }, [isTransferring, onTransferringChange]);
   const lineSeq = useRef(1);
   const recipientTouched = useRef(false);
   // Once the member or a scan picks a token, assets refreshes must not replace it.
@@ -690,14 +748,18 @@ export function MemberHomeSendTokensWidget({
 
   /** Wallet send passes no connections — load the payable directory for "see more". */
   useEffect(() => {
-    if (people.length > 0) return;
+    if (addressOnly || people.length > 0) return;
     void loadTransferRecipients();
-  }, [loadTransferRecipients, people.length]);
+  }, [addressOnly, loadTransferRecipients, people.length]);
 
   /** Closest people are shared-space connections. The wallet page does not pass them. */
   useEffect(() => {
     if (people.length > 0) {
       setClosestPeople(null);
+      return;
+    }
+    if (addressOnly) {
+      setClosestPeople([]);
       return;
     }
     if (isLoadingJwt) return;
@@ -722,7 +784,7 @@ export function MemberHomeSendTokensWidget({
     return () => {
       cancelled = true;
     };
-  }, [authToken, isLoadingJwt, people.length]);
+  }, [addressOnly, authToken, isLoadingJwt, people.length]);
 
   const targets = useMemo(() => {
     const passedConnections = people.length > 0;
@@ -842,7 +904,7 @@ export function MemberHomeSendTokensWidget({
     }
     return [target, ...preview].slice(0, RECIPIENT_PREVIEW);
   }, [target, visibleTargets]);
-  const memo = memoDraft.trim();
+  const memo = memoEnabled ? memoDraft.trim() : '';
   const readyLines = lines.flatMap((line) => {
     const token = tokens.find((item) => item.address === line.tokenAddress);
     const amount = Number(line.amount);
@@ -945,7 +1007,10 @@ export function MemberHomeSendTokensWidget({
       }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : '';
-      if (message.includes('Smart wallet client not available')) {
+      const signerError = signerErrorMessage(cause, tSpaceWallet);
+      if (signerError) {
+        setError(signerError);
+      } else if (message.includes('Smart wallet client not available')) {
         setError(t('sendTokensNoWallet'));
       } else if (message.toLowerCase().includes('user rejected')) {
         setError(t('sendTokensRejected'));
@@ -988,6 +1053,7 @@ export function MemberHomeSendTokensWidget({
       return;
     }
     setScanError(null);
+    if (addressOnly) setAddressDraft(payment.recipient);
     chooseFromDirectory({ address: payment.recipient });
     // Recipient-only codes leave the draft payouts alone.
     if (!matched?.address && payment.amount == null) return;
@@ -1000,6 +1066,20 @@ export function MemberHomeSendTokensWidget({
         amount: payment.amount != null ? payment.amount : '1',
       },
     ]);
+  }
+
+  /** Address mode: the typed address is the recipient once it is valid. */
+  function chooseAddress(value: string) {
+    setAddressDraft(value);
+    setError(null);
+    const address = value.trim();
+    if (/^0x[a-fA-F0-9]{40}$/.test(address)) {
+      chooseFromDirectory({ address });
+    } else {
+      recipientTouched.current = true;
+      setPicked(null);
+      setTargetId(null);
+    }
   }
 
   function chooseFromDirectory(choice: Person | Space | { address: string }) {
@@ -1092,120 +1172,154 @@ export function MemberHomeSendTokensWidget({
             {scanError ? (
               <p className="mt-2 text-1 text-error-11">{scanError}</p>
             ) : null}
-            {previewTargets.length === 0 ? (
-              <p className="mt-2 text-2 text-neutral-11">
-                {people.length === 0 &&
-                (directoryLoading || closestPeople == null)
-                  ? t('loading')
-                  : t('sendTokensNoOne')}
-              </p>
+            {addressOnly ? (
+              <div className="mt-2 flex flex-col gap-1">
+                <label className="sr-only" htmlFor="send-tokens-address">
+                  {tSpaceWallet('baseAddress')}
+                </label>
+                <Input
+                  id="send-tokens-address"
+                  value={addressDraft}
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  placeholder="0x"
+                  disabled={isTransferring}
+                  onChange={(event) => chooseAddress(event.target.value)}
+                />
+                {addressDraft.trim() &&
+                !/^0x[a-fA-F0-9]{40}$/.test(addressDraft.trim()) ? (
+                  <p className="text-1 text-error-11">
+                    {tSpaceWallet('invalidAddress')}
+                  </p>
+                ) : (
+                  <p className="text-1 text-neutral-11">
+                    {tSpaceWallet('baseNetworkNote')}
+                  </p>
+                )}
+              </div>
             ) : (
-              <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4">
-                {previewTargets.map((item) => {
-                  const active = item.id === target?.id;
-                  const person =
-                    people.find((entry) => `person-${entry.id}` === item.id) ??
-                    closestPeople?.find(
-                      (entry) => `person-${entry.id}` === item.id,
-                    ) ??
-                    directoryPeople?.find(
-                      (entry) => `person-${entry.id}` === item.id,
-                    );
-                  const space =
-                    spaces.find((entry) => `space-${entry.id}` === item.id) ??
-                    directorySpaces?.find(
-                      (entry) => `space-${entry.id}` === item.id,
-                    );
-                  const icon = space
-                    ? resolveSpaceDisplayLogoUrl(space, logoVariant)
-                    : null;
-                  return (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        aria-pressed={active}
-                        className={cn(
-                          'flex w-full flex-col items-center gap-2 border px-2 py-2 text-foreground',
-                          active
-                            ? 'border-border bg-background'
-                            : 'border-transparent hover:bg-accent-2',
-                        )}
-                        onClick={() => {
-                          recipientTouched.current = true;
-                          setTargetId(item.id);
-                        }}
-                      >
-                        <span className="relative inline-flex rounded-full border border-border">
-                          {person ? (
-                            <PersonAvatar
-                              avatarSrc={person.avatarUrl ?? undefined}
-                              userName={item.name}
-                              size="md"
-                              shape="circle"
-                              personId={person.id}
-                            />
-                          ) : (
-                            <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-background-2 text-foreground">
-                              {icon ? (
-                                <img
-                                  src={icon}
-                                  alt=""
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : /^0x[a-fA-F0-9]{40}$/i.test(
-                                  item.address.trim(),
-                                ) ? (
-                                <Wallet
-                                  className="size-4"
-                                  strokeWidth={1.75}
-                                  aria-hidden
+              <>
+                {previewTargets.length === 0 ? (
+                  <p className="mt-2 text-2 text-neutral-11">
+                    {people.length === 0 &&
+                    (directoryLoading || closestPeople == null)
+                      ? t('loading')
+                      : t('sendTokensNoOne')}
+                  </p>
+                ) : (
+                  <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4">
+                    {previewTargets.map((item) => {
+                      const active = item.id === target?.id;
+                      const person =
+                        people.find(
+                          (entry) => `person-${entry.id}` === item.id,
+                        ) ??
+                        closestPeople?.find(
+                          (entry) => `person-${entry.id}` === item.id,
+                        ) ??
+                        directoryPeople?.find(
+                          (entry) => `person-${entry.id}` === item.id,
+                        );
+                      const space =
+                        spaces.find(
+                          (entry) => `space-${entry.id}` === item.id,
+                        ) ??
+                        directorySpaces?.find(
+                          (entry) => `space-${entry.id}` === item.id,
+                        );
+                      const icon = space
+                        ? resolveSpaceDisplayLogoUrl(space, logoVariant)
+                        : null;
+                      return (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            aria-pressed={active}
+                            className={cn(
+                              'flex w-full flex-col items-center gap-2 border px-2 py-2 text-foreground',
+                              active
+                                ? 'border-border bg-background'
+                                : 'border-transparent hover:bg-accent-2',
+                            )}
+                            onClick={() => {
+                              recipientTouched.current = true;
+                              setTargetId(item.id);
+                            }}
+                          >
+                            <span className="relative inline-flex rounded-full border border-border">
+                              {person ? (
+                                <PersonAvatar
+                                  avatarSrc={person.avatarUrl ?? undefined}
+                                  userName={item.name}
+                                  size="md"
+                                  shape="circle"
+                                  personId={person.id}
                                 />
                               ) : (
-                                <span className="text-1">
-                                  {item.name.trim().charAt(0).toUpperCase()}
+                                <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-background-2 text-foreground">
+                                  {icon ? (
+                                    <img
+                                      src={icon}
+                                      alt=""
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : /^0x[a-fA-F0-9]{40}$/i.test(
+                                      item.address.trim(),
+                                    ) ? (
+                                    <Wallet
+                                      className="size-4"
+                                      strokeWidth={1.75}
+                                      aria-hidden
+                                    />
+                                  ) : (
+                                    <span className="text-1">
+                                      {item.name.trim().charAt(0).toUpperCase()}
+                                    </span>
+                                  )}
                                 </span>
                               )}
+                              {active ? (
+                                <span
+                                  className="absolute -right-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full border border-border bg-background text-foreground"
+                                  aria-hidden
+                                >
+                                  <Check className="size-2.5" strokeWidth={3} />
+                                </span>
+                              ) : null}
                             </span>
-                          )}
-                          {active ? (
-                            <span
-                              className="absolute -right-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full border border-border bg-background text-foreground"
-                              aria-hidden
-                            >
-                              <Check className="size-2.5" strokeWidth={3} />
+                            <span className="line-clamp-2 w-full text-center text-[11px] leading-tight">
+                              {shortenWalletAddress(item.name)}
                             </span>
-                          ) : null}
-                        </span>
-                        <span className="line-clamp-2 w-full text-center text-[11px] leading-tight">
-                          {shortenWalletAddress(item.name)}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-3 w-full"
+                  disabled={directoryLoading || isTransferring}
+                  onClick={() => {
+                    void openDirectory();
+                  }}
+                >
+                  {t('sendTokensSeeMore')}
+                </Button>
+                {directoryOpen && directoryPeople && directorySpaces ? (
+                  <div className="mt-3 border border-border p-3">
+                    <Recipient
+                      members={directoryPeople}
+                      spaces={directorySpaces}
+                      value={target?.address}
+                      onChange={chooseFromDirectory}
+                    />
+                  </div>
+                ) : null}
+              </>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-3 w-full"
-              disabled={directoryLoading || isTransferring}
-              onClick={() => {
-                void openDirectory();
-              }}
-            >
-              {t('sendTokensSeeMore')}
-            </Button>
-            {directoryOpen && directoryPeople && directorySpaces ? (
-              <div className="mt-3 border border-border p-3">
-                <Recipient
-                  members={directoryPeople}
-                  spaces={directorySpaces}
-                  value={target?.address}
-                  onChange={chooseFromDirectory}
-                />
-              </div>
-            ) : null}
           </div>
 
           <div className="flex flex-col gap-3">
@@ -1390,18 +1504,20 @@ export function MemberHomeSendTokensWidget({
             ) : null}
           </div>
 
-          <label className="flex flex-col gap-2" htmlFor="send-tokens-memo">
-            <span className="text-[11px] tracking-[0.16em] text-neutral-11 uppercase">
-              {t('sendTokensMemo')}
-            </span>
-            <input
-              id="send-tokens-memo"
-              value={memoDraft}
-              placeholder={t('sendTokensMemoPlaceholder')}
-              onChange={(event) => setMemoDraft(event.target.value)}
-              className="h-10 w-full border border-border bg-background px-3 text-2 text-foreground outline-none placeholder:text-neutral-9 focus:border-foreground"
-            />
-          </label>
+          {memoEnabled ? (
+            <label className="flex flex-col gap-2" htmlFor="send-tokens-memo">
+              <span className="text-[11px] tracking-[0.16em] text-neutral-11 uppercase">
+                {t('sendTokensMemo')}
+              </span>
+              <input
+                id="send-tokens-memo"
+                value={memoDraft}
+                placeholder={t('sendTokensMemoPlaceholder')}
+                onChange={(event) => setMemoDraft(event.target.value)}
+                className="h-10 w-full border border-border bg-background px-3 text-2 text-foreground outline-none placeholder:text-neutral-9 focus:border-foreground"
+              />
+            </label>
+          ) : null}
 
           <Button
             type="button"
@@ -1435,8 +1551,9 @@ export function MemberHomeSendTokensWidget({
           ) : null}
           {error === 'insufficient' ? (
             <p className="text-2 text-foreground" role="alert">
-              {t('sendTokensInsufficient')}{' '}
-              {fundingKind === 'hypha' ? (
+              {t('sendTokensInsufficient')}
+              {topUp ? ' ' : null}
+              {!topUp ? null : fundingKind === 'hypha' ? (
                 <Link
                   href={`/${locale}/my-wallet/actions/purchase-hypha-tokens`}
                   className="font-bold text-accent-9 underline"
@@ -1444,15 +1561,10 @@ export function MemberHomeSendTokensWidget({
                   {t('sendTokensTopUp')}
                 </Link>
               ) : (
-                <button
-                  type="button"
-                  className="font-bold text-accent-9 underline"
-                  onClick={() => {
-                    void fundWallet();
-                  }}
-                >
-                  {t('sendTokensTopUp')}
-                </button>
+                <CardTopUpButton
+                  address={person?.address as `0x${string}` | undefined}
+                  label={t('sendTokensTopUp')}
+                />
               )}
             </p>
           ) : error ? (

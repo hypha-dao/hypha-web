@@ -6692,11 +6692,13 @@
         }
       },
       "spaces": {
-        "title": "Que espaços este app pode ler?",
-        "titleWithWrite": "Em que espaços esta app pode ler e agir por você?",
+        "title": "Quais dos seus espaços este app pode acessar?",
         "explicit": {
           "title": "Apenas os espaços que eu escolher",
-          "detail": "Espaços em que você entrar mais tarde não estão incluídos."
+          "detail": "Espaços em que você entrar mais tarde não estão incluídos.",
+          "meaning": "Os espaços que você selecionar, e não aqueles em que entrar mais tarde.",
+          "publicToo": "O app ainda pode ler o que é público nos espaços que você não escolher.",
+          "publicDetails": "Nos espaços que você não escolher, o app lê apenas o que é público, incluindo a sua própria atividade pública. Algumas informações e todas as alterações exigem um espaço escolhido."
         },
         "all": {
           "title": "Todos os meus espaços",
@@ -6784,8 +6786,8 @@
     "button": "Conectar meu agente",
     "buttonAria": "Conectar meu agente de IA ao Hypha",
     "title": "Conectar meu agente",
-    "subtitle": "Conecte com acesso somente leitura ou de escrita, limitado aos espaços que você escolher.",
-    "info": "Seu app de IA lê o que você vê no Hypha, só depois que você o aprova. Você escolhe os espaços. Escrever é uma escolha à parte ao aprovar; se você permitir, o app pode escrever sem perguntar de novo. Você pode desconectá-lo quando quiser em Gerenciar apps conectados.",
+    "subtitle": "Conecte com acesso somente leitura ou de escrita. Você escolhe quais dos seus espaços ele pode usar.",
+    "info": "Seu app de IA lê o que você vê no Hypha, só depois que você o aprova. Você escolhe quais dos seus espaços ele pode usar; ele também pode ler espaços públicos. Escrever é uma escolha à parte ao aprovar; se você permitir, o app pode escrever sem perguntar de novo. Você pode desconectá-lo quando quiser em Gerenciar apps conectados.",
     "moreInfo": "Mais informações",
     "chooseApp": "Escolha seu app de IA",
     "apps": {
@@ -6947,6 +6949,9 @@
     "confirmWithdraw": "Levantar",
     "withdrawSent": "Enviado.",
     "withdrawFailed": "A transferência não foi concluída.",
+    "signerMismatch": "A carteira que assina não é a carteira do seu perfil, por isso nada foi enviado. Saia, entre novamente e tente de novo, ou use a app Hypha.",
+    "signerMissing": "A sua carteira ainda não está pronta para assinar, por isso nada foi enviado. Aguarde um momento e tente novamente.",
+    "signerProfileMissing": "O seu perfil não tem endereço de carteira, por isso nada foi enviado.",
     "withdrawTooMuch": "É mais do que tens.",
     "noStablecoins": "Não tens fundos para levantar.",
     "back": "Voltar",
