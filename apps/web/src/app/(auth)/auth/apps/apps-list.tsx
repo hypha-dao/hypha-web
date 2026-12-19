@@ -44,7 +44,6 @@ export type AppView = {
   reads: boolean;
   /** Whether "Change spaces" is offered (every channel since #2781 PR 4). */
   spacesEditable: boolean;
-  writes: boolean;
   /** A Space's title is null when it is not in `pickerSpaces` (see `AppCard`). */
   spaces: 'all' | { id: number; title: string | null }[] | null;
   /**
@@ -424,11 +423,7 @@ function AppCard({
         <div className="flex flex-col gap-3 border-t border-border/70 pt-3">
           <SpacePicker
             name={`spaces-${app.id}`}
-            title={
-              app.writes
-                ? t('consent.spaces.titleWithWrite')
-                : t('consent.spaces.title')
-            }
+            title={t('consent.spaces.title')}
             pickerSpaces={pickerSpaces}
             mode={mode}
             onModeChange={setMode}

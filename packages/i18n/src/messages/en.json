@@ -6710,8 +6710,7 @@
         }
       },
       "spaces": {
-        "title": "Which of your spaces can this app read?",
-        "titleWithWrite": "In which of your spaces can this app read and act for you?",
+        "title": "Which of your spaces can this app access?",
         "explicit": {
           "title": "Only the spaces I choose",
           "detail": "Spaces you join later are not included.",

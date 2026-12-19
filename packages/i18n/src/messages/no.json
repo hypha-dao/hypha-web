@@ -6693,8 +6693,7 @@
         }
       },
       "spaces": {
-        "title": "Hvilke av områdene dine kan denne appen lese?",
-        "titleWithWrite": "Hvilke av områdene dine kan denne appen lese i og handle for deg i?",
+        "title": "Hvilke av områdene dine kan denne appen få tilgang til?",
         "explicit": {
           "title": "Bare områdene jeg velger",
           "detail": "Områder du blir med i senere, er ikke inkludert.",

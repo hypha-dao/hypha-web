@@ -6688,8 +6688,7 @@
         }
       },
       "spaces": {
-        "title": "Lesquels de vos espaces cette application peut-elle lire ?",
-        "titleWithWrite": "Dans lesquels de vos espaces cette application peut-elle lire et agir pour vous ?",
+        "title": "À quels espaces, parmi les vôtres, cette application peut-elle accéder ?",
         "explicit": {
           "title": "Seulement les espaces que je choisis",
           "detail": "Les espaces que vous rejoindrez plus tard ne sont pas inclus.",

@@ -6705,8 +6705,7 @@
         }
       },
       "spaces": {
-        "title": "¿Cuáles de tus espacios puede leer esta app?",
-        "titleWithWrite": "¿En cuáles de tus espacios puede esta app leer y actuar por ti?",
+        "title": "¿A cuáles de tus espacios puede acceder esta app?",
         "explicit": {
           "title": "Solo los espacios que elija",
           "detail": "Los espacios a los que te unas más adelante no se incluyen.",

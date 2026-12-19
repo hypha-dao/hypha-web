@@ -142,8 +142,10 @@ export async function listSpaces(
     const candidates = spaces;
     const { visible, levels, levelsUnreadable, publicUnreadable } =
       await filterSpacesForCaller(spaces, ctx, { publicData: true });
-    // Without the public spaces the list, `mine` included, would be short without saying so.
-    if (levelsUnreadable || (publicUnreadable && !input.chosen)) {
+    // Without the public spaces the list would be short without saying so. `mine` with
+    // `authoritative` has its own check below, on the person's spaces only.
+    const publicNeeded = !input.chosen && !(input.mine && input.authoritative);
+    if (levelsUnreadable || (publicUnreadable && publicNeeded)) {
       return failure(
         'access_check_failed',
         'Spaces could not be listed right now.',

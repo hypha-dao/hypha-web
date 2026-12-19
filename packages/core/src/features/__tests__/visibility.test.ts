@@ -600,6 +600,24 @@ describe('visibility: list spaces', () => {
       expect(await slugsOf(mcpUser())).toEqual(['s1', 's3', 's4', 's5']);
     });
 
+    it('public spaces that cannot be read fail it only when one of them is theirs', async () => {
+      // Only S1, the chosen one, can be read.
+      chain.readSpaceVisibilityBatch.mockImplementation(async (ids: number[]) =>
+        ids.includes(1) ? levelsOf({ 1: 0 }) : new Map(),
+      );
+      const strict = { mine: true, authoritative: true };
+      memberOf(1);
+      expect(await slugsOf(mcpUser([1]), strict)).toEqual(['s1']);
+      clearChainFactsCaches();
+      memberOf(1, 2);
+      expect(
+        await listSpaces(strict, {
+          actor: mcpUser([1]),
+          channelId: TEST_CHANNEL_ID,
+        }),
+      ).toMatchObject({ ok: false, code: 'access_check_failed' });
+    });
+
     it('an unreadable level of somebody else’s space does not fail it', async () => {
       memberOf(1);
       chain.readSpaceVisibilityBatch.mockImplementation(async (ids: number[]) =>

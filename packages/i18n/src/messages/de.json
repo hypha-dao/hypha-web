@@ -6691,8 +6691,7 @@
         }
       },
       "spaces": {
-        "title": "Welche deiner Spaces darf diese App lesen?",
-        "titleWithWrite": "In welchen deiner Spaces darf diese App lesen und für dich handeln?",
+        "title": "Auf welche deiner Spaces darf diese App zugreifen?",
         "explicit": {
           "title": "Nur die Spaces, die ich auswähle",
           "detail": "Spaces, denen du später beitrittst, sind nicht enthalten.",

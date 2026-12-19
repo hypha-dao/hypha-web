@@ -91,8 +91,10 @@ const asGuest = (ctx: ReadCtx): ReadCtx => ({
 });
 
 /**
- * An unchosen space: its public settings or nothing, and a refusal never says which. Only a level
- * that cannot be read right now answers `access_check_failed`, as it does for any visitor.
+ * An unchosen space: its public settings or nothing, and a refusal never says which.
+ * One accepted exception: while its level cannot be read it answers `access_check_failed`, as for
+ * any visitor, and an unknown slug answers `not_found`. So for that time an app can tell that the
+ * space exists, and nothing else about it. `not_found` would report public spaces as missing.
  */
 async function decideUnchosenSpace(
   space: SpaceRef,
