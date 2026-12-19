@@ -6698,7 +6698,8 @@
         "explicit": {
           "title": "Bare områdene jeg velger",
           "detail": "Områder du blir med i senere, er ikke inkludert.",
-          "publicToo": "Appen kan også lese offentlige områder, inkludert rollen og aktiviteten din i dem."
+          "publicToo": "Appen kan også lese offentlige områder, inkludert rollen og aktiviteten din i dem.",
+          "whyChoosePublic": "Det er fortsatt nyttig å velge et offentlig område: da kan appen lese diskusjonene der, skrive der hvis du tillater det, og ta det med når du bare ber om områdene du har valgt."
         },
         "all": {
           "title": "Alle områdene mine",

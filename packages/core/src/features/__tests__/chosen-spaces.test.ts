@@ -27,6 +27,8 @@ const recorders = vi.hoisted(
 );
 
 const levels = vi.hoisted(() => ({ discoverability: 0, access: 0 }));
+/** On-chain ids whose level cannot be read now. */
+const unreadable = vi.hoisted(() => new Set<number>());
 const MEMBER = '0xabc0000000000000000000000000000000000001';
 const CHOSEN = { id: 1, slug: 'chosen', web3SpaceId: 101 };
 const UNCHOSEN = { id: 2, slug: 'unchosen', web3SpaceId: 102 };
@@ -42,7 +44,9 @@ vi.mock('../../access/chain-reads', () => ({
   ]),
   readChainClock: async () => ({ nowSeconds: 1, asOf: 'now', asOfBlock: 1 }),
   readSpaceVisibilityBatch: async (ids: number[]) =>
-    new Map(ids.map((id) => [id, { ...levels }])),
+    new Map(
+      ids.filter((id) => !unreadable.has(id)).map((id) => [id, { ...levels }]),
+    ),
   readMemberSpaceIds: async () => [101, 102],
   readDelegateSpaceIds: async () => [],
   readSpaceMembersBatch: async (ids: number[]) =>
@@ -113,6 +117,7 @@ vi.mock('../../data-access/pipeline', () =>
   recorders(['readPipelineConfig', 'findDealsBySpaceId', 'findDealById']),
 );
 
+import { filterSpacesForCaller } from '../../access/policy';
 import { decideSpaceWrite } from '../../access/write-access';
 import { clearChainFactsCaches } from '../../access/viewer-access';
 import type { ReadCtx } from '../../data-access/types';
@@ -228,6 +233,7 @@ const ALL_LEVELS = [0, 1, 2, 3].flatMap((d) =>
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  unreadable.clear();
   setLevels(0, 0);
 });
 
@@ -315,6 +321,34 @@ describe('a space the person did not choose, and is a member of', () => {
       expect(await write([2])).toEqual({ ok: true });
       expect(await write(null)).toEqual({ ok: true });
     }
+  });
+});
+
+describe('levels that cannot be read now', () => {
+  const filter = (spaces: (typeof CHOSEN)[]) =>
+    filterSpacesForCaller(spaces, ctxOf([CHOSEN.id]), { publicData: true });
+
+  it('an unchosen space is reported apart, so a chosen one still opens without it', async () => {
+    unreadable.add(UNCHOSEN.web3SpaceId);
+    // Only unchosen rows: the sub-spaces or member spaces of a chosen space.
+    expect(await filter([UNCHOSEN])).toMatchObject({
+      visible: [],
+      levelsUnreadable: false,
+      publicUnreadable: true,
+    });
+    expect(await filter([CHOSEN, UNCHOSEN])).toMatchObject({
+      visible: [CHOSEN],
+      levelsUnreadable: false,
+      publicUnreadable: true,
+    });
+  });
+
+  it('a chosen space fails the read', async () => {
+    unreadable.add(CHOSEN.web3SpaceId);
+    expect(await filter([CHOSEN, UNCHOSEN])).toMatchObject({
+      levelsUnreadable: true,
+      publicUnreadable: false,
+    });
   });
 });
 

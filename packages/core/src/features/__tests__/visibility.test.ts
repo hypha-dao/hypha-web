@@ -358,6 +358,25 @@ describe('visibility: list spaces', () => {
     ).toMatchObject({ ok: false, code: 'access_check_failed' });
   });
 
+  it('fails when the public spaces cannot be read, so the list is never short without saying so', async () => {
+    chain.readSpaceVisibilityBatch.mockImplementation(async (ids: number[]) =>
+      ids.includes(2) ? levelsOf({ 2: 0 }) : new Map(),
+    );
+    const list = (input: object) =>
+      listSpaces(input, { actor: mcpUser([2]), channelId: TEST_CHANNEL_ID });
+    for (const input of [{}, { mine: true }]) {
+      expect(await list(input)).toMatchObject({
+        ok: false,
+        code: 'access_check_failed',
+      });
+    }
+    // Only the chosen ones were asked for, and they can be read.
+    expect(await list({ chosen: true })).toMatchObject({
+      ok: true,
+      data: { items: [{ slug: 's2' }] },
+    });
+  });
+
   it('total and pages describe only what the caller may see (aggregates after the gate)', async () => {
     const data = await listed(mcpUser(), { paging: { offset: 0, limit: 1 } });
     expect(data.total).toBe(2);

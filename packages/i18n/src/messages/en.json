@@ -6715,7 +6715,8 @@
         "explicit": {
           "title": "Only the spaces I choose",
           "detail": "Spaces you join later are not included.",
-          "publicToo": "The app can also read public spaces, including your role and activity in them."
+          "publicToo": "The app can also read public spaces, including your role and activity in them.",
+          "whyChoosePublic": "Choosing a public space is still useful: the app can then read its discussions, write there if you allow it, and include it when you ask for your chosen spaces only."
         },
         "all": {
           "title": "All my spaces",

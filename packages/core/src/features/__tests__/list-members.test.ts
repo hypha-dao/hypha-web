@@ -85,6 +85,7 @@ beforeEach(() => {
     visible: spaces,
     levels: new Map(),
     levelsUnreadable: false,
+    publicUnreadable: false,
   }));
 });
 
@@ -144,6 +145,7 @@ describe('listMembers', () => {
       visible: [],
       levels: new Map(),
       levelsUnreadable: false,
+      publicUnreadable: false,
     });
     const r = await run();
     if (!r.ok) throw new Error('expected ok');
@@ -156,6 +158,7 @@ describe('listMembers', () => {
       visible: [],
       levels: new Map(),
       levelsUnreadable: true,
+      publicUnreadable: false,
     });
     expect(await run()).toMatchObject({ code: 'access_check_failed' });
   });

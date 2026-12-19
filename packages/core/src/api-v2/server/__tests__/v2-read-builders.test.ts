@@ -37,6 +37,7 @@ vi.mock('../../../access/policy', () => ({
     visible: spaces,
     levels: new Map(),
     levelsUnreadable: false,
+    publicUnreadable: false,
   }),
 }));
 vi.mock('../../../coherence/server/web3/get-member-voting-power', () => ({

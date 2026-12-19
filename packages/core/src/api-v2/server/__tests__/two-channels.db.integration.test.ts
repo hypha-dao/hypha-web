@@ -39,6 +39,7 @@ vi.mock('../../../access/policy', () => ({
     visible: spaces,
     levels: new Map(),
     levelsUnreadable: false,
+    publicUnreadable: false,
   }),
 }));
 vi.mock('../../../access/chain-reads', async (importOriginal) => ({

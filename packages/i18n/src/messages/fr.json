@@ -6693,7 +6693,8 @@
         "explicit": {
           "title": "Seulement les espaces que je choisis",
           "detail": "Les espaces que vous rejoindrez plus tard ne sont pas inclus.",
-          "publicToo": "L'application peut aussi lire les espaces publics, y compris votre rôle et votre activité dans ces espaces."
+          "publicToo": "L'application peut aussi lire les espaces publics, y compris votre rôle et votre activité dans ces espaces.",
+          "whyChoosePublic": "Choisir un espace public reste utile : l'application peut alors lire ses discussions, y écrire si vous l'autorisez et l'inclure lorsque vous demandez uniquement vos espaces choisis."
         },
         "all": {
           "title": "Tous mes espaces",

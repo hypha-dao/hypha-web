@@ -139,12 +139,10 @@ export async function listSpaces(
       spaces = spaces.filter((space) => space.memberCount !== 0);
     }
 
-    const { visible, levels, levelsUnreadable } = await filterSpacesForCaller(
-      spaces,
-      ctx,
-      { publicData: true },
-    );
-    if (levelsUnreadable) {
+    const { visible, levels, levelsUnreadable, publicUnreadable } =
+      await filterSpacesForCaller(spaces, ctx, { publicData: true });
+    // Without the public spaces the list, `mine` included, would be short without saying so.
+    if (levelsUnreadable || (publicUnreadable && !input.chosen)) {
       return failure(
         'access_check_failed',
         'Spaces could not be listed right now.',

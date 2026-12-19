@@ -54,6 +54,7 @@ const NEW_TEXTS = [
   'consent.spaces.title',
   'consent.spaces.titleWithWrite',
   'consent.spaces.explicit.publicToo',
+  'consent.spaces.explicit.whyChoosePublic',
   'apps.intro',
   'apps.signInIntro',
 ];

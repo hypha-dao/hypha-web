@@ -90,7 +90,10 @@ const asGuest = (ctx: ReadCtx): ReadCtx => ({
   actor: { kind: 'guest' },
 });
 
-/** An unchosen space: its public settings or nothing, and a refusal never says which. */
+/**
+ * An unchosen space: its public settings or nothing, and a refusal never says which. Only a level
+ * that cannot be read right now answers `access_check_failed`, as it does for any visitor.
+ */
 async function decideUnchosenSpace(
   space: SpaceRef,
   ctx: ReadCtx,
@@ -152,6 +155,9 @@ export async function filterSpacesForCaller<
   /** True when spaces were considered but NO access level could be read: the list is not
    *  "empty", the check failed (and everything stayed hidden). */
   levelsUnreadable: boolean;
+  /** The same for the spaces the person did not choose. A feature about one chosen space goes on
+   *  without them; a list must fail, or it would come back short without saying so. */
+  publicUnreadable: boolean;
 }> {
   const chosen = spaces.filter((space) => isSpaceChosen(ctx.actor, space.id));
   const unchosen =
@@ -174,10 +180,7 @@ export async function filterSpacesForCaller<
   return {
     visible: spaces.filter((space) => visible.has(space)),
     levels,
-    // The chosen spaces alone, or everything: public extras that cannot be read do not take the
-    // person's own spaces down with them.
-    levelsUnreadable:
-      unreadable(chosen, own.levels) ||
-      unreadable([...chosen, ...unchosen], levels),
+    levelsUnreadable: unreadable(chosen, own.levels),
+    publicUnreadable: unreadable(unchosen, open.levels),
   };
 }

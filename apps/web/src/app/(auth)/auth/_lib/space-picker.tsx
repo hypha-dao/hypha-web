@@ -195,7 +195,8 @@ export function SpacePicker({
       {!all ? (
         <p className="text-2 text-neutral-11">
           {t('consent.spaces.explicit.detail')}{' '}
-          {t('consent.spaces.explicit.publicToo')}
+          {t('consent.spaces.explicit.publicToo')}{' '}
+          {t('consent.spaces.explicit.whyChoosePublic')}
         </p>
       ) : null}
     </section>
