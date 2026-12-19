@@ -59,6 +59,38 @@ describe('fetchHyphaEnergyMetricsTelemetry', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('requests day metrics for 1d and month metrics for 12w', async () => {
+    const fetchImpl = vi.fn(
+      async (_url: string) =>
+        new Response(
+          JSON.stringify({
+            chart_data: [
+              {
+                date: '2026-12-19T08:00:00.000Z',
+                production: 1,
+                consumption: 1,
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+    );
+
+    await fetchHyphaEnergyMetricsTelemetry({
+      communityId: 2,
+      period: '1d',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain('period=day');
+
+    await fetchHyphaEnergyMetricsTelemetry({
+      communityId: 2,
+      period: '12w',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(String(fetchImpl.mock.calls[1]?.[0])).toContain('period=month');
+  });
+
   it('requests year metrics for calendar YTD 12m charts', async () => {
     const fetchImpl = vi.fn(
       async () =>
