@@ -196,7 +196,7 @@ describe('homeTotals', () => {
     const home = homeTotals(
       space,
       me,
-      [{ label: 'Community', values: [100, 200] }],
+      [{ meterId: 0, label: 'Community', values: [100, 200] }],
       [],
     );
 
@@ -205,6 +205,32 @@ describe('homeTotals', () => {
     expect(home.makeIsHome).toBe(true);
     expect(home.useKnown).toBe(false);
     expect(home.useIsHome).toBe(false);
+  });
+
+  it('scales meter 0 as community production even when the label matches a source', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [{ meterId: 0, label: 'Roof', values: [100, 200] }],
+      [{ meterId: 10, valuesKwh: [0, 0] }],
+    );
+
+    expect(home.make).toEqual([17.5, 35]);
+    expect(home.useKnown).toBe(true);
+    expect(home.use).toEqual([0, 0]);
+  });
+
+  it('treats other members meters as unknown usage, not a measured zero', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [{ label: 'Community', values: [100] }],
+      [{ meterId: 9, valuesKwh: [40] }],
+    );
+
+    expect(home.useKnown).toBe(false);
+    expect(home.useIsHome).toBe(false);
+    expect(home.use).toEqual([0]);
   });
 
   it('treats a failed ownership read as unknown, not zero ownership', () => {
