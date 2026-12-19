@@ -1228,6 +1228,24 @@ describe('useCallReactions: Attention keeps its place, and Away', () => {
     expect(hands(alice)).toEqual([BOB]);
   });
 
+  it('does not lower the hand when others’ hands could not all be read', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const server = createServer();
+    await server.join(BOB);
+    const client = server.createClient(ALICE);
+    let page = 0;
+    client.relations.mockImplementation((async () => ({
+      events: [],
+      nextBatch: `page${(page += 1)}`,
+    })) as never);
+    const alice = await server.join(ALICE, client);
+    await toggleHand(alice);
+    act(() => alice.update({ activeSpeakerKey: ALICE }));
+    await advance(5_000);
+    expect(alice.hook.result.current.localHandRaised).toBe(true);
+    warn.mockRestore();
+  });
+
   it('keeps a hand down that was taken back right after a renewal', async () => {
     const server = createServer();
     const alice = await server.join(ALICE);

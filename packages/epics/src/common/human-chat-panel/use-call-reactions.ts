@@ -524,17 +524,19 @@ export function useCallReactions({
           );
           events.push(...result.events);
           const next = result.nextBatch ?? undefined;
-          if (!next || next === from || superseded()) return events;
+          if (!next) return { events, complete: true };
+          if (next === from || superseded()) break;
           from = next;
         }
-        console.warn('[call-reactions] stopped reading at', events.length);
-        return events;
+        return { events, complete: false };
       };
       void readAll()
-        .then((events) => {
+        .then(({ events, complete }) => {
           if (superseded()) return;
           readFailuresRef.current.delete(eventId);
-          setSettledReads((prev) => new Set(prev).add(eventId));
+          /** Cut short, a hand may be missing: nobody's is lowered for them on that. */
+          if (complete) setSettledReads((prev) => new Set(prev).add(eventId));
+          else console.warn('[call-reactions] read only part of the hands');
           const found = new Set(
             events.map((event) => receiveStatus(event)?.eventId),
           );
