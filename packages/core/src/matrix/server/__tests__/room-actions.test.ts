@@ -26,6 +26,8 @@ const world = vi.hoisted(() => ({
   >(),
   /** Author and invited people of the quest draft a test links. */
   draft: { authorPersonId: 1, invited: [] as number[] },
+  /** Who created the proposal; null when a space made it. */
+  proposalCreatorId: 3 as number | null,
   /** Stored memberships as `spaceId:personId`. */
   stored: new Set<string>(),
   onChain: {
@@ -166,10 +168,11 @@ vi.mock('../room-records', async (importOriginal) => ({
       payload: { invited: world.draft.invited },
     },
   ]),
-  findProposalOwner: vi.fn(async ({ documentSlug }) =>
-    documentSlug === 'the-proposal'
-      ? { spaceId: SUB.id, creatorId: PEOPLE.peer!.id }
-      : null,
+  findProposalOwner: vi.fn(
+    async (proposal: { documentSlug?: string; documentId?: number }) =>
+      proposal.documentSlug === 'the-proposal' || proposal.documentId === 1
+        ? { spaceId: SUB.id, creatorId: world.proposalCreatorId }
+        : null,
   ),
 }));
 
@@ -329,6 +332,7 @@ beforeEach(() => {
   world.created.length = 0;
   world.draft.authorPersonId = PEOPLE.member!.id;
   world.draft.invited = [];
+  world.proposalCreatorId = PEOPLE.peer!.id;
   world.stored.add(`${SUB.id}:${PEOPLE.member!.id}`);
   world.stored.add(`${SUB.id}:${PEOPLE.peer!.id}`);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -579,6 +583,31 @@ describe('creating a room', () => {
     },
   );
 
+  it('proposal: a creator who is not a member opens its room and joins it', async () => {
+    world.proposalCreatorId = PEOPLE.outsider!.id;
+    const result = await create('outsider', {
+      title: 't',
+      roomType: HYPHA_ROOM_TYPES.proposal,
+      documentSlug: 'the-proposal',
+    });
+    expect(membership('outsider', result!.roomId!)).toBe('join');
+    expect(world.created[0]!.admin).toBe(mxid('outsider'));
+
+    seedRoom({ type: HYPHA_ROOM_TYPES.proposal });
+    link('proposal');
+    expect(await join('outsider')).toEqual({ joined: true });
+  });
+
+  it('proposal made by a space: no person gets full rights', async () => {
+    world.proposalCreatorId = null;
+    await create('member', {
+      title: 't',
+      roomType: HYPHA_ROOM_TYPES.proposal,
+      documentSlug: 'the-proposal',
+    });
+    expect(world.created[0]!.admin).toBeUndefined();
+  });
+
   it('refuses non-members and creates nothing', async () => {
     for (const request of [
       { title: 't', roomType: HYPHA_ROOM_TYPES.space, spaceSlug: 'sub' },
@@ -780,7 +809,19 @@ describe('quest rooms', () => {
     expect(membership('member')).toBeUndefined();
   });
 
-  it('the browser adds nobody to a quest room', async () => {
+  it('a proposed quest: a member adds members to the discussion', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.quest });
+    link('quest');
+    link('proposal');
+    const { failed } = await addRoomMembersAction(
+      { roomId: ROOM, matrixUserIds: [mxid('peer'), mxid('outsider')] },
+      as('member'),
+    );
+    expect(failed).toEqual([mxid('outsider')]);
+    expect(membership('peer')).toBe('join');
+  });
+
+  it('the browser adds nobody to a quest room without a proposal', async () => {
     seedRoom({
       type: HYPHA_ROOM_TYPES.quest,
       members: { member: 'join' },

@@ -35,6 +35,7 @@ import {
 import {
   findMemberPersonIds,
   findPeopleByMatrixUserIds,
+  findProposalOwner,
   findQuestDraftAudiences,
   findRoomOwner,
   findRoomRecords,
@@ -194,16 +195,35 @@ export type RoomJoinDecision =
 
 const REFUSED = { allowed: false, reason: 'refused' } as const;
 
+/** A proposal's own room is open to its creator, who may not be a member (yet). */
+async function isOwnProposal(
+  records: RoomRecord[],
+  personId: number | undefined,
+  { db }: DbConfig,
+): Promise<boolean> {
+  const [record] = records;
+  if (personId === undefined) return false;
+  if (records.length !== 1 || record?.kind !== 'proposal') return false;
+  const proposal = await findProposalOwner({ documentId: record.id }, { db });
+  return proposal?.creatorId === personId;
+}
+
 /**
- * May the signed-in caller be put into this room? `matrixUserId` and `authToken` belong to the
- * same verified session: the action derives the first from the second.
+ * May the signed-in caller be put into this room? `matrixUserId`, `authToken` and `personId`
+ * belong to the same verified session. Without `personId`, no creator is recognised.
  */
 export async function decideRoomJoin(
   {
     roomIdOrAlias,
+    personId,
     matrixUserId,
     authToken,
-  }: { roomIdOrAlias: string; matrixUserId: string; authToken: string },
+  }: {
+    roomIdOrAlias: string;
+    personId?: number;
+    matrixUserId: string;
+    authToken: string;
+  },
   { db }: DbConfig,
 ): Promise<RoomJoinDecision> {
   const room = await readRoomSnapshot(roomIdOrAlias);
@@ -222,7 +242,10 @@ export async function decideRoomJoin(
   }
   const space = await spaceOfRecords(room, records, { db });
   if (!space) return REFUSED;
-  if (!(await isSpaceMember(space.slug, authToken))) {
+  if (
+    !(await isSpaceMember(space.slug, authToken)) &&
+    !(await isOwnProposal(records, personId, { db }))
+  ) {
     return { allowed: false, reason: 'members_only' };
   }
   return (await draftsVisibleTo(records, matrixUserId, { db }))
@@ -353,9 +376,14 @@ async function addableInvitees(
     );
     return new Set(people.map((p) => p.matrixUserId));
   }
-  // Space, quest, deal and the shared rooms are filled by their own server paths.
-  if (records.length > 1) return none;
-  if (!['signal', 'proposal', 'context'].includes(record.kind)) return none;
+  // Space, quest and deal rooms are filled by their own server paths. A proposed quest's room is
+  // also its proposal's discussion; while only a draft holds a room, nobody is added from here.
+  const isDiscussion =
+    records.length === 1
+      ? ['signal', 'proposal', 'context'].includes(record.kind)
+      : records.some((r) => r.kind === 'proposal') &&
+        records.some((r) => r.kind === 'quest');
+  if (!isDiscussion) return none;
   const space = await spaceOfRecords(room, records, { db });
   if (!space || !(await isSpaceMember(space.slug, caller.authToken))) {
     return none;

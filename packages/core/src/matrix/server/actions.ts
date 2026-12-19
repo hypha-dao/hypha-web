@@ -227,6 +227,7 @@ export async function ensureMemberJoinedRoomAction(
     const decision = await decideRoomJoin(
       {
         roomIdOrAlias: roomId,
+        personId: person.id,
         matrixUserId,
         authToken: authToken as string,
       },
@@ -314,7 +315,7 @@ export type CreateRoomRequest =
  */
 async function planNewRoom(
   request: CreateRoomRequest,
-  caller: { matrixUserId: string; authToken: string },
+  caller: { personId: number; matrixUserId: string; authToken: string },
 ): Promise<{ allowed: false } | { allowed: true; admin?: string }> {
   const refused = { allowed: false } as const;
   const isMemberOf = async (spaceSlug: string) =>
@@ -340,11 +341,17 @@ async function planNewRoom(
       );
       if (proposal?.spaceId == null) return refused;
       const space = await findSpaceById({ id: proposal.spaceId }, { db });
-      if (!space || !(await isMemberOf(space.slug))) return refused;
-      const admin = await resolvePersonMatrixUserId(
-        { personId: proposal.creatorId },
-        { db },
-      );
+      if (!space) return refused;
+      // The creator may not be a member (yet): an applicant discussing their own request.
+      const isCreator = proposal.creatorId === caller.personId;
+      if (!isCreator && !(await isMemberOf(space.slug))) return refused;
+      const admin =
+        proposal.creatorId === null
+          ? null
+          : await resolvePersonMatrixUserId(
+              { personId: proposal.creatorId },
+              { db },
+            );
       return { allowed: true, admin: admin ?? undefined };
     }
     default:
@@ -362,6 +369,7 @@ export async function createBotOwnedRoomAction(
     const { matrixUserId } = await roomCaller(person);
     if (!matrixUserId) return null;
     const plan = await planNewRoom(request, {
+      personId: person.id,
       matrixUserId,
       authToken: authToken as string,
     });

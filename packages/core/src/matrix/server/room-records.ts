@@ -214,17 +214,30 @@ export async function findMemberPersonIds(
   return rows.map((row) => row.personId);
 }
 
-/** A proposal's space and creator, by document slug. */
+/** A space asking to join another is stored with its own id, not a person's, as the creator. */
+const SPACE_MADE_PROPOSAL_TITLE = 'Invite Space';
+
+/** A proposal's space and the person who created it; no person when a space made it. */
 export async function findProposalOwner(
-  { documentSlug }: { documentSlug: string },
+  proposal: { documentSlug: string } | { documentId: number },
   { db }: DbConfig,
-): Promise<{ spaceId: number | null; creatorId: number } | null> {
+): Promise<{ spaceId: number | null; creatorId: number | null } | null> {
   const [row] = await db
-    .select({ spaceId: documents.spaceId, creatorId: documents.creatorId })
+    .select({
+      spaceId: documents.spaceId,
+      creatorId: documents.creatorId,
+      title: documents.title,
+    })
     .from(documents)
-    .where(eq(documents.slug, documentSlug))
+    .where(
+      'documentId' in proposal
+        ? eq(documents.id, proposal.documentId)
+        : eq(documents.slug, proposal.documentSlug),
+    )
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  const spaceMade = row.title === SPACE_MADE_PROPOSAL_TITLE;
+  return { spaceId: row.spaceId, creatorId: spaceMade ? null : row.creatorId };
 }
 
 export const ROOM_ALREADY_LINKED_MESSAGE =
