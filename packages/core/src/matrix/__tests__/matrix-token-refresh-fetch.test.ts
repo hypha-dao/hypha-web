@@ -134,6 +134,18 @@ describe('a failed refresh', () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 
+  it('can be asked again when the request throws at once', async () => {
+    const request = vi
+      .fn<[], Promise<Token>>()
+      .mockImplementationOnce(() => {
+        throw new Error('not ready');
+      })
+      .mockResolvedValue({ accessToken: 'new' });
+    const refresher = createMatrixTokenRefresher(request);
+    await expect(refresher.refresh()).rejects.toThrow('not ready');
+    await expect(refresher.refresh()).resolves.toEqual({ accessToken: 'new' });
+  });
+
   it('does not hold back a refresh the user or a timer asks for', async () => {
     const { client, request, refresher } = setup(offline);
     await expect(client.whoami()).rejects.toThrow();
@@ -162,34 +174,78 @@ describe('a failed refresh', () => {
 });
 
 describe('a 401 without M_UNKNOWN_TOKEN', () => {
-  const plain = { errcode: 'M_UNAUTHORIZED', error: 'No' };
-
-  it('also refreshes the token and retries', async () => {
-    const { client, request } = setup(
+  it.each([
+    ['a refusal', { errcode: 'M_UNAUTHORIZED', error: 'No' }],
+    ['a password prompt', { flows: [{ stages: ['m.login.password'] }] }],
+  ])('reaches the caller as it is: %s', async (_name, rejection) => {
+    const { client, sent, request, loggedOut } = setup(
       async () => ({ accessToken: 'new' }),
-      plain,
+      rejection,
     );
-    await expect(client.whoami()).resolves.toEqual({ user_id: '@a:test' });
-    expect(request).toHaveBeenCalledTimes(1);
-  });
-
-  it('reaches the caller unchanged when the token was fine, without a loop', async () => {
-    const { client, request, loggedOut } = setup(
-      async () => ({ accessToken: 'old' }),
-      plain,
-    );
-    await expect(client.whoami()).rejects.toMatchObject(plain);
-    await expect(client.whoami()).rejects.toMatchObject(plain);
-    expect(request).toHaveBeenCalledTimes(1);
+    await expect(client.whoami()).rejects.toMatchObject({ httpStatus: 401 });
+    expect(sent).toHaveLength(1);
+    expect(request).not.toHaveBeenCalled();
     expect(loggedOut).not.toHaveBeenCalled();
   });
+});
 
-  it('does not refresh when the homeserver asks for a password', async () => {
-    const { client, request } = setup(async () => ({ accessToken: 'new' }), {
-      flows: [{ stages: ['m.login.password'] }],
+describe('a homeserver that rejects every new token', () => {
+  it('gets two refreshes per 15 s, not a loop', async () => {
+    let issued = 0;
+    const { client, request, loggedOut } = setup(async () => ({
+      accessToken: `bad-${++issued}`,
+    }));
+    await expect(client.whoami()).rejects.toThrow('token refresh failed');
+    await expect(client.whoami()).rejects.toThrow('token refresh failed');
+    expect(request).toHaveBeenCalledTimes(2);
+
+    vi.advanceTimersByTime(MATRIX_TOKEN_REFRESH_COOLDOWN_MS);
+    request.mockResolvedValue({ accessToken: 'new' });
+    await expect(client.whoami()).resolves.toEqual({ user_id: '@a:test' });
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(loggedOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('an account switch while a refresh is running', () => {
+  const tokenA = { accessToken: 'a1', userId: '@a:test' };
+  const tokenB = { accessToken: 'b1', userId: '@b:test' };
+
+  it('drops the late answer and refreshes for the new account', async () => {
+    let answerA!: (token: typeof tokenA) => void;
+    const request = vi
+      .fn<[], Promise<typeof tokenA>>()
+      .mockImplementationOnce(() => new Promise((r) => (answerA = r)))
+      .mockResolvedValue({ ...tokenB, accessToken: 'b2' });
+    const refresher = createMatrixTokenRefresher(request);
+    refresher.setCurrent(tokenA);
+    const late = refresher.replace('a1');
+    refresher.setCurrent(tokenB);
+    answerA({ ...tokenA, accessToken: 'a2' });
+    await expect(late).rejects.toThrow('another account');
+
+    await expect(refresher.replace('b1')).resolves.toMatchObject({
+      accessToken: 'b2',
+      userId: '@b:test',
     });
-    await expect(client.whoami()).rejects.toMatchObject({ httpStatus: 401 });
-    expect(request).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not hold the new account back when the old refresh fails', async () => {
+    let failA!: (error: Error) => void;
+    const request = vi
+      .fn<[], Promise<typeof tokenA>>()
+      .mockImplementationOnce(() => new Promise((_, r) => (failA = r)))
+      .mockResolvedValue({ ...tokenB, accessToken: 'b2' });
+    const refresher = createMatrixTokenRefresher(request);
+    refresher.setCurrent(tokenA);
+    const late = refresher.replace('a1');
+    refresher.setCurrent(tokenB);
+    failA(new Error('offline'));
+    await expect(late).rejects.toThrow('offline');
+    await expect(refresher.replace('b1')).resolves.toMatchObject({
+      accessToken: 'b2',
+    });
   });
 });
 
@@ -230,6 +286,18 @@ describe('uploadWithMatrixTokenRefresh', () => {
     await expect(
       uploadWithMatrixTokenRefresh(client, upload, abort.signal),
     ).rejects.toBe(rejected);
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops waiting for a slow refresh as soon as the upload is aborted', async () => {
+    const abort = new AbortController();
+    const { client, request } = setup(() => new Promise(() => undefined));
+    const upload = vi.fn(() => Promise.reject(rejected));
+    const result = uploadWithMatrixTokenRefresh(client, upload, abort.signal);
+    const settled = expect(result).rejects.toBe(rejected);
+    await vi.waitFor(() => expect(request).toHaveBeenCalled());
+    abort.abort();
+    await settled;
     expect(upload).toHaveBeenCalledTimes(1);
   });
 

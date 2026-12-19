@@ -62,7 +62,6 @@ async function requestMatrixToken(
 }
 
 export const useMatrixToken = () => {
-  const [error, setError] = React.useState<string | null>(null);
   const { jwt, isLoadingJwt } = useJwt();
 
   const endpoint = isLoadingJwt ? null : '/api/matrix/token';
@@ -71,6 +70,7 @@ export const useMatrixToken = () => {
 
   const {
     data: matrixToken,
+    error: tokenError,
     isLoading,
     mutate: mutateMatrixToken,
   } = useSWR(
@@ -78,12 +78,6 @@ export const useMatrixToken = () => {
     ([endpoint, authToken]) => requestMatrixToken(endpoint, authToken),
     {
       errorRetryInterval: 2000,
-      onSuccess: () => {
-        setError(null);
-      },
-      onError: (err: unknown) => {
-        setError(err instanceof Error ? err.message : `${err}`);
-      },
     },
   );
 
@@ -97,6 +91,14 @@ export const useMatrixToken = () => {
       revalidate: false,
     });
   }, [endpoint, jwt, mutateMatrixToken]);
+
+  // SWR's own error: a successful `refreshMatrixToken` clears it too.
+  const error =
+    tokenError == null
+      ? null
+      : tokenError instanceof Error
+      ? tokenError.message
+      : `${tokenError}`;
 
   return {
     isLoading: isLoading || isLoadingJwt,

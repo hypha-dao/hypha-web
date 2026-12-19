@@ -437,8 +437,13 @@ function loadImageDimensions(
 async function prepareUploadedAttachmentMediaPayload(
   client: MatrixSdk.MatrixClient,
   att: SendAttachmentInput,
+  /** The user cancelled the send or edit. */
+  signal?: AbortSignal,
 ): Promise<HyphaMediaEventContent> {
+  throwIfAborted(signal);
   const abortController = new AbortController();
+  const cancelUpload = () => abortController.abort();
+  signal?.addEventListener('abort', cancelUpload, { once: true });
   const timeoutMs = MATRIX_UPLOAD_TIMEOUT_MS;
   const timeoutId = setTimeout(() => {
     abortController.abort();
@@ -456,6 +461,7 @@ async function prepareUploadedAttachmentMediaPayload(
       abortController.signal,
     );
   } catch (e) {
+    throwIfAborted(signal);
     if (abortController.signal.aborted) {
       throw new MatrixUploadTimeoutError(
         `Matrix media upload timed out after ${timeoutMs}ms`,
@@ -464,6 +470,7 @@ async function prepareUploadedAttachmentMediaPayload(
     throw e;
   } finally {
     clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', cancelUpload);
   }
   const mxc = upload.content_uri;
   const msgtype =
@@ -1102,6 +1109,8 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       ) {
         setConnectionStatus('connected');
         setConnectionRetryFailed(false);
+        // The homeserver accepts the token, so there is nothing left to reconnect.
+        setSessionRefreshFailedDuringCall(false);
       }
       if (state !== MatrixSdk.SyncState.Error) return;
       if (
@@ -1583,7 +1592,11 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
           while (true) {
             try {
               mediaPayloads.push(
-                await prepareUploadedAttachmentMediaPayload(client, att),
+                await prepareUploadedAttachmentMediaPayload(
+                  client,
+                  att,
+                  signal,
+                ),
               );
               onUploadProgress?.({
                 completed: mediaPayloads.length,
@@ -1906,6 +1919,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
                 await prepareUploadedAttachmentMediaPayload(
                   client,
                   newList[i]!,
+                  signal,
                 ),
               );
               break;

@@ -163,7 +163,7 @@ Choose **one** primary model (secondary patterns may coexist for edge cases).
 
 | ID | Requirement |
 |----|----------------|
-| **FR-1** | From a **Signal thread** view inside a **Space**, the user SHALL be able to start an **audio** and/or **video** call using **`matrix-js-sdk`** VoIP capabilities **without** upgrading the SDK beyond **`^40.0.0`** unless a separate platform epic approves. |
+| **FR-1** | From a **Signal thread** view inside a **Space**, the user SHALL be able to start an **audio** and/or **video** call using **`matrix-js-sdk`** VoIP capabilities at the version pinned in the SDK constraint above (**`43.0.0`**), **without** upgrading further unless a separate platform epic approves. |
 | **FR-2** | The implementation SHALL treat **Matrix `Room` = Hypha Space** as the **only** supported scope for **native** `GroupCall` / `createCall` signaling (see §2.4). |
 | **FR-3** | The UI SHALL accept a **`threadRootEventId`** (Signal identity) for **context** (which signal initiated the call) even if the underlying VoIP session is **room-scoped**. |
 | **FR-4** | When a call is active, the user SHALL be able to **mute** microphone and **disable** camera per **`GroupCall`** capabilities (or documented equivalent). |

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Ensures the resolved matrix-js-sdk major version is 43 (Hypha policy: 43.0.0, exact).
+ * Ensures matrix-js-sdk is exactly 43.0.0, both resolved and declared in each package.json.
  * Also fails if `apps/web` vs `packages/*` resolve different `matrix-js-sdk` versions.
  * Run from repo root: node scripts/check-matrix-js-sdk-version.mjs (root `pnpm run lint` runs this first)
  */
@@ -11,12 +11,16 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
-/** `matrix-js-sdk` is a direct dep of `apps/web` and workspace packages, not the root. */
-const requireResolvers = [
-  createRequire(join(root, 'apps', 'web', 'package.json')),
-  createRequire(join(root, 'packages', 'epics', 'package.json')),
-  createRequire(join(root, 'packages', 'core', 'package.json')),
+const EXPECTED_VERSION = '43.0.0';
+const PACKAGE_JSON_PATHS = [
+  'apps/web/package.json',
+  'packages/epics/package.json',
+  'packages/core/package.json',
 ];
+/** `matrix-js-sdk` is a direct dep of `apps/web` and workspace packages, not the root. */
+const requireResolvers = PACKAGE_JSON_PATHS.map((path) =>
+  createRequire(join(root, path)),
+);
 
 function readMatrixPackageJson() {
   const byVersion = new Map();
@@ -56,13 +60,20 @@ if (!pkg) {
 }
 
 const version = pkg.version || '';
-const major = Number.parseInt(version.split('.')[0] || '0', 10);
+const wrong = PACKAGE_JSON_PATHS.flatMap((path) => {
+  const { dependencies } = JSON.parse(readFileSync(join(root, path), 'utf8'));
+  const declared = dependencies?.['matrix-js-sdk'];
+  return declared === EXPECTED_VERSION ? [] : [`${path}: ${declared}`];
+});
+if (version !== EXPECTED_VERSION) {
+  wrong.push(`installed: ${version || 'unknown'}`);
+}
 
-if (Number.isNaN(major) || major !== 43) {
+if (wrong.length > 0) {
   console.error(
-    `check-matrix-js-sdk-version: expected matrix-js-sdk major 43 (got ${
-      version || 'unknown'
-    }).`,
+    `check-matrix-js-sdk-version: expected matrix-js-sdk exactly ${EXPECTED_VERSION}, got:\n  ${wrong.join(
+      '\n  ',
+    )}`,
   );
   console.error('See docs/requirements/voice-video-call-phase-0-runbook.md.');
   process.exit(1);
