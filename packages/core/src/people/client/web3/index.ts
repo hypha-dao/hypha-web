@@ -1,4 +1,5 @@
 export * from './useTransferTokensMutation';
+export * from './signer-guard';
 export * from './useInvestInHyphaMutation';
 export * from './useBuySpaceTokensMutation';
 export * from './useActivateSpacesMutation';

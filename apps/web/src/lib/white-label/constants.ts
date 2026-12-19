@@ -78,7 +78,11 @@ export const WL_REQUEST_HEADERS = [
  * are separate values on purpose: a single `proposal` value would widen for
  * every client when a type is added. New types get new values. `compass`
  * covers the Compass section writes (edit a draft, suggest or withdraw a
- * section, suggest a removal) and its ratify proposal.
+ * section, suggest a removal) and its ratify proposal. `wallet` covers the
+ * Wallet tab's transfers signed by the visitor (send to an address, withdraw
+ * to an address, pay the Space's treasury); it adds no page and no `/api`
+ * route, and `WHITE_LABEL_WALLET_ACTIONS=off` turns it off on every host (see
+ * `wallet.ts`). List it only for a client whose Space shows its Wallet screen.
  */
 export const CREATE_ACTIONS = [
   'signal',
@@ -86,6 +90,7 @@ export const CREATE_ACTIONS = [
   'contribution',
   'quest',
   'compass',
+  'wallet',
 ] as const;
 
 /** Section shown when `/embed/<slug>` or the host root has no section segment. */

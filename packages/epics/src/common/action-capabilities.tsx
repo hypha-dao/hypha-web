@@ -49,6 +49,12 @@ export type ActionKind =
   | 'compass-write'
   /** New proposal entry and its menu: live when any proposal type is. */
   | 'create-proposal'
+  /**
+   * The Space wallet's transfers signed by the visitor: send to an address,
+   * withdraw to an address, pay the Space's treasury (a host with login that
+   * lists `wallet`). Card and bank flows stay out.
+   */
+  | 'wallet-transfer'
   /** Opening a pipeline deal (a link to the deal page of the full app). */
   | 'deal-link'
   /** The pipeline (members only; needs a signed-in visitor). */
@@ -74,7 +80,7 @@ export type ActionCapabilitiesValue = {
   voteLive: boolean;
   /**
    * Create flows on offer (`signal`, `agreement`, `contribution`, `quest`,
-   * `compass`); set only on a
+   * `compass`, `wallet`); set only on a
    * host with login. Absent or empty: none are live, they stay hidden (or a
    * full-app link) as before.
    */
@@ -116,6 +122,7 @@ const CREATE_KIND_VALUES: Partial<Record<ActionKind, readonly string[]>> = {
   'create-quest': ['quest'],
   'compass-write': ['compass'],
   'create-proposal': ['agreement', 'contribution'],
+  'wallet-transfer': ['wallet'],
 };
 
 /** Kinds that never become a link to the full app: they are hidden. */
@@ -228,6 +235,19 @@ export function useCompassWriteEnabled(): boolean {
 export function useQuestEditEnabled(): boolean {
   const value = React.useContext(ActionCapabilitiesContext);
   return value != null && resolveActionStatus(value, 'create-quest') === 'live';
+}
+
+/**
+ * True only inside a white-label tree whose client enabled `wallet` (a host
+ * with login). Without a provider it is false, like `useQuestEditEnabled`: a
+ * `readOnly` wallet is lifted for its transfers only where a capability says
+ * so (the main app does not pass `readOnly`).
+ */
+export function useWalletTransfersEnabled(): boolean {
+  const value = React.useContext(ActionCapabilitiesContext);
+  return (
+    value != null && resolveActionStatus(value, 'wallet-transfer') === 'live'
+  );
 }
 
 /**
