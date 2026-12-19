@@ -6715,8 +6715,8 @@
         "explicit": {
           "title": "Only the spaces I choose",
           "detail": "Spaces you join later are not included.",
-          "publicToo": "The app can also read public spaces, including your role and activity in them.",
-          "whyChoosePublic": "Choosing a public space is still useful: the app can then read its discussions, write there if you allow it, and include it when you ask for your chosen spaces only."
+          "publicToo": "The app can still read public spaces you don't choose, but choosing one lets it do more there.",
+          "publicDetails": "In a public space you don't choose, the app reads only what is public, and it can see whether you belong to it, your votes and your quests there. If you choose it, the app can also read its discussions and quest drafts, write there if you allow it, and include it when you ask only for your chosen spaces."
         },
         "all": {
           "title": "All my spaces",

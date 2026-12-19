@@ -6695,8 +6695,8 @@
         "explicit": {
           "title": "Apenas os espaços que eu escolher",
           "detail": "Espaços em que você entrar mais tarde não estão incluídos.",
-          "publicToo": "O app também pode ler espaços públicos, incluindo a sua função e a sua atividade neles.",
-          "whyChoosePublic": "Escolher um espaço público continua a ser útil: assim o app pode ler as discussões dele, escrever nele se você permitir e incluí-lo quando você pedir apenas os espaços escolhidos."
+          "publicToo": "O app ainda pode ler espaços públicos que você não escolher, mas escolher um permite que ele faça mais nesse espaço.",
+          "publicDetails": "Em um espaço público que você não escolher, o app lê apenas o que é público e pode ver se você pertence a ele, os seus votos e as suas quests ali. Se você o escolher, o app também pode ler as discussões e os rascunhos de quests, escrever nele se você permitir e incluí-lo quando você pedir apenas os espaços escolhidos."
         },
         "all": {
           "title": "Todos os meus espaços",

@@ -6699,8 +6699,8 @@
         "explicit": {
           "title": "Alleen de spaces die ik kies",
           "detail": "Spaces waar je later lid van wordt, zijn niet inbegrepen.",
-          "publicToo": "De app kan ook openbare spaces lezen, inclusief jouw rol en activiteit daarin.",
-          "whyChoosePublic": "Een openbare space kiezen is nog steeds nuttig: de app kan dan de discussies lezen, er schrijven als je dat toestaat, en de space meenemen als je alleen om je gekozen spaces vraagt."
+          "publicToo": "De app kan openbare spaces die je niet kiest toch lezen, maar als je er een kiest, kan de app daar meer doen.",
+          "publicDetails": "In een openbare space die je niet kiest, leest de app alleen wat openbaar is en ziet de app of je erbij hoort, en je stemmen en quests daar. Als je de space kiest, kan de app ook de discussies en concept-quests lezen, er schrijven als je dat toestaat, en de space meenemen als je alleen om je gekozen spaces vraagt."
         },
         "all": {
           "title": "Al mijn spaces",

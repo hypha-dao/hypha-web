@@ -6696,8 +6696,8 @@
         "explicit": {
           "title": "Nur die Spaces, die ich auswähle",
           "detail": "Spaces, denen du später beitrittst, sind nicht enthalten.",
-          "publicToo": "Die App kann auch öffentliche Spaces lesen, einschließlich deiner Rolle und deiner Aktivität darin.",
-          "whyChoosePublic": "Einen öffentlichen Space auszuwählen ist trotzdem sinnvoll: Die App kann dann seine Diskussionen lesen, dort schreiben, wenn du es erlaubst, und ihn einbeziehen, wenn du nur nach deinen ausgewählten Spaces fragst."
+          "publicToo": "Die App kann öffentliche Spaces, die du nicht auswählst, trotzdem lesen. Wählst du einen aus, kann sie dort mehr tun.",
+          "publicDetails": "In einem öffentlichen Space, den du nicht auswählst, liest die App nur, was öffentlich ist, und sieht, ob du dazugehörst, sowie deine Abstimmungen und Quests dort. Wählst du ihn aus, kann sie auch seine Diskussionen und Quest-Entwürfe lesen, dort schreiben, wenn du es erlaubst, und ihn einbeziehen, wenn du nur nach deinen ausgewählten Spaces fragst."
         },
         "all": {
           "title": "Alle meine Spaces",

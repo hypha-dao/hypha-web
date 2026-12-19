@@ -6693,8 +6693,8 @@
         "explicit": {
           "title": "Seulement les espaces que je choisis",
           "detail": "Les espaces que vous rejoindrez plus tard ne sont pas inclus.",
-          "publicToo": "L'application peut aussi lire les espaces publics, y compris votre rôle et votre activité dans ces espaces.",
-          "whyChoosePublic": "Choisir un espace public reste utile : l'application peut alors lire ses discussions, y écrire si vous l'autorisez et l'inclure lorsque vous demandez uniquement vos espaces choisis."
+          "publicToo": "L'application peut quand même lire les espaces publics que vous ne choisissez pas, mais en choisir un lui permet d'y faire davantage.",
+          "publicDetails": "Dans un espace public que vous ne choisissez pas, l'application lit uniquement ce qui est public et peut voir si vous en faites partie, vos votes et vos quêtes. Si vous le choisissez, elle peut aussi lire ses discussions et ses brouillons de quêtes, y écrire si vous l'autorisez et l'inclure lorsque vous demandez uniquement vos espaces choisis."
         },
         "all": {
           "title": "Tous mes espaces",
