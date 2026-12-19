@@ -393,6 +393,11 @@ function AppCard({
           <span className="text-neutral-11">{t('apps.spaces')}: </span>
           {spacesText}
         </p>
+        {chosenList && !editing ? (
+          <p className="text-1 text-neutral-11">
+            {t('consent.spaces.explicit.publicToo')}
+          </p>
+        ) : null}
         {gone.length > 0 ? (
           <p
             className="text-1 text-neutral-11"

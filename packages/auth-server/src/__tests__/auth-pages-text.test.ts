@@ -51,6 +51,9 @@ const NEW_TEXTS = [
   'consent.sharedWithProvider',
   'consent.backTo',
   'consent.onlyYours',
+  'consent.spaces.title',
+  'consent.spaces.titleWithWrite',
+  'consent.spaces.explicit.publicToo',
   'apps.intro',
   'apps.signInIntro',
 ];

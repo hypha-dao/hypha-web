@@ -308,11 +308,54 @@ describe('visibility: list spaces', () => {
     expect(await slugsOf(mcpUser())).not.toContain('s6');
   });
 
-  it('grants: only the granted spaces, even if the person can see more', async () => {
-    expect(await slugsOf(mcpUser([2]))).toEqual(['s2']);
-    expect(await slugsOf(mcpUser([]))).toEqual([]);
-    // a grant never widens what the person may see
-    expect(await slugsOf(mcpUser([4]))).toEqual([]);
+  it('a choice adds access: the chosen spaces, plus what anyone may see listed', async () => {
+    expect(await slugsOf(mcpUser([2]))).toEqual(['s1', 's2']);
+    expect(await slugsOf(mcpUser([]))).toEqual(['s1']);
+    // choosing a space never widens what the person may see in it
+    expect(await slugsOf(mcpUser([4]))).toEqual(['s1']);
+  });
+
+  it('an unchosen space is never listed through the person’s own relation to it', async () => {
+    chain.readMemberSpaceIds.mockResolvedValue([1, 2, 3, 4, 5]);
+    chain.readSpaceMembersBatch.mockResolvedValue(
+      new Map(
+        [1, 2, 3, 4, 5].map((id) => [id, { members: [ADDR], executor: '0xe' }]),
+      ),
+    );
+    expect(await slugsOf(mcpUser([4]))).toEqual(['s1', 's4']);
+    expect(await slugsOf(mcpUser())).toEqual(['s1', 's2', 's3', 's4', 's5']);
+  });
+
+  it('says which spaces were chosen, and `chosen` narrows to them before the count and the pages', async () => {
+    const flags = async (caller: unknown, input = {}) =>
+      (await listed(caller, input)).items.map((s) => [s.slug, s.chosen]);
+    expect(await flags(mcpUser([2]))).toEqual([
+      ['s1', false],
+      ['s2', true],
+    ]);
+    const narrowed = await listed(mcpUser([2]), {
+      chosen: true,
+      paging: { offset: 0, limit: 1 },
+    });
+    expect(narrowed.items.map((s) => s.slug)).toEqual(['s2']);
+    expect(narrowed.total).toBe(1);
+    expect(await slugsOf(mcpUser([]), { chosen: true })).toEqual([]);
+    // it only narrows: a chosen space the person may not see stays hidden
+    expect(await slugsOf(mcpUser([4]), { chosen: true })).toEqual([]);
+    // "all my spaces": nothing changes
+    expect(await flags(mcpUser(), { chosen: true })).toEqual(
+      await flags(mcpUser()),
+    );
+    expect(await slugsOf(mcpUser(), { chosen: true })).toEqual(['s1', 's2']);
+  });
+
+  it('fails when the chosen spaces cannot be read, even if public ones can', async () => {
+    chain.readSpaceVisibilityBatch.mockImplementation(async (ids: number[]) =>
+      ids.includes(1) ? levelsOf({ 1: 0 }) : new Map(),
+    );
+    expect(
+      await listSpaces({}, { actor: mcpUser([2]), channelId: TEST_CHANNEL_ID }),
+    ).toMatchObject({ ok: false, code: 'access_check_failed' });
   });
 
   it('total and pages describe only what the caller may see (aggregates after the gate)', async () => {
@@ -423,6 +466,14 @@ describe('visibility: list spaces', () => {
       clearChainFactsCaches();
       memberOf(1, 99);
       expect(await slugsOf(mcpUser(), { mine: true })).toEqual(['s1']);
+    });
+
+    it('covers the person’s publicly listed spaces they did not choose; `chosen` leaves them out', async () => {
+      memberOf(1, 2, 4);
+      expect(await slugsOf(mcpUser([4]), { mine: true })).toEqual(['s1', 's4']);
+      expect(await slugsOf(mcpUser([4]), { mine: true, chosen: true })).toEqual(
+        ['s4'],
+      );
     });
 
     it('combines with the archived and empty switches and with ordering', async () => {
@@ -596,7 +647,7 @@ describe('visibility: get my membership', () => {
   });
 
   it('a space outside the grants: not found, no chain read', async () => {
-    expect(await ask('s1', mcpUser([2]))).toMatchObject({
+    expect(await ask('s2', mcpUser([1]))).toMatchObject({
       ok: false,
       code: 'not_found',
     });
@@ -742,7 +793,7 @@ describe('visibility: get space', () => {
   });
 
   it('grants: a space outside them is not found', async () => {
-    expect(await ask('s1', mcpUser([2]))).toMatchObject({
+    expect(await ask('s2', mcpUser([1]))).toMatchObject({
       ok: false,
       code: 'not_found',
     });
@@ -961,7 +1012,7 @@ describe('visibility: list proposals', () => {
   });
 
   it('grants: a space outside them is not found', async () => {
-    expect(await ask('s1', mcpUser([2]))).toMatchObject({
+    expect(await ask('s2', mcpUser([1]))).toMatchObject({
       ok: false,
       code: 'not_found',
     });
@@ -1205,7 +1256,7 @@ describe('visibility: get my vote', () => {
   });
 
   it('grants: a space outside them is not found, and nothing is read', async () => {
-    expect(await ask('s1', mcpUser([2]))).toMatchObject({
+    expect(await ask('s2', mcpUser([1]))).toMatchObject({
       ok: false,
       code: 'not_found',
     });
@@ -1408,7 +1459,7 @@ describe('visibility: list signals', () => {
   });
 
   it('grants: a space outside them is not found and nothing is read', async () => {
-    expect(await ask('s1', mcpUser([2]))).toMatchObject({
+    expect(await ask('s2', mcpUser([1]))).toMatchObject({
       ok: false,
       code: 'not_found',
     });
@@ -1999,7 +2050,7 @@ describe('visibility: list quests', () => {
   });
 
   it('grants: a space outside them is not found and nothing is read', async () => {
-    expect(await ask('s1', mcpUser([2]))).toMatchObject({
+    expect(await ask('s2', mcpUser([1]))).toMatchObject({
       ok: false,
       code: 'not_found',
     });
@@ -2065,7 +2116,7 @@ describe('visibility: list quests', () => {
   });
 
   it('mine never widens: a grant to another space leaves nothing', async () => {
-    expect(await ask('s1', mcpUser([2]), { mine: true })).toMatchObject({
+    expect(await ask('s2', mcpUser([1]), { mine: true })).toMatchObject({
       ok: false,
       code: 'not_found',
     });

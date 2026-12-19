@@ -8,7 +8,7 @@
  */
 import { AGENT_INSTRUCTIONS } from './agent-guide';
 
-export const DESCRIPTIONS_VERSION = '1.27.0';
+export const DESCRIPTIONS_VERSION = '1.28.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -56,6 +56,7 @@ export const SERVER_INSTRUCTIONS = [
   'Never guess a slug. When the user gives a slug (for example `climate-lab`, or the part of a Hypha link after `/dho/`), use it directly. When they give a name, find the slug with `hypha_list_spaces` and its `query`, which searches titles and descriptions, not slugs.',
   'Members and delegates differ: a member belongs to the space, and a delegate can vote for members who delegated to them. A person can be one, both or neither.',
   'Everything here is personalised: "visible to you" means what the signed-in person may see in Hypha and has allowed this app to see, so another person gets different results.',
+  'The user chose the spaces for this app: all of theirs, or specific ones. In a space they did not choose (`chosen: false`) you can read only what is public, the user’s own role and activity in it included; discussions, quest drafts, Pipeline and every write need a chosen space. The user can change the choice in Hypha, under connected apps.',
   'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft`, `hypha_update_quest_draft`, `hypha_delete_quest_draft`, `hypha_post_quest_update`, `hypha_create_quest_task`, `hypha_update_quest_task`, `hypha_update_quest`, `hypha_delete_quest`, `hypha_create_compass_section`, `hypha_update_compass_section`, `hypha_delete_compass_section`, `hypha_comment_compass_section`, `hypha_create_deal`, `hypha_update_deal` and `hypha_delete_deal` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
   'When you propose a signal, or a question for a space, name the people who need to respond (find them with `hypha_list_members`), show the user that list with the text, and pass them as `mention` when you create the signal or comment: they then see it first, as needing their response.',
   'A quest draft is not a quest: space members can open and complete it together in Hypha, then submit it for the space to vote on.',
@@ -119,13 +120,18 @@ export const TOOLS = {
     description: [
       'List the Hypha spaces the signed-in user can see, or search them by keyword.',
       'To find a space by name, pass `query` (it searches titles and descriptions, not slugs). If several spaces match, show them and ask the user which one they mean. The `slug` in each result is what the other tools need; when the user already gave a slug, use it directly instead.',
-      'To answer which spaces the user belongs to, pass `mine: true` instead of checking spaces one by one: it returns only the spaces where the user is a member or a delegate.',
+      'To answer which spaces the user belongs to, pass `mine: true` instead of checking spaces one by one: it returns only the spaces where the user is a member or a delegate. Their spaces that are neither chosen for this app nor publicly listed are left out without notice, so do not present the list as complete.',
+      'Spaces the user did not choose for this app appear too when they are publicly listed, with `chosen: false`. Many of those are listed but not open, and then the other tools report them as not found. Pass `chosen: true` for the chosen ones only, for example before a write.',
       'Results are personalised to the user’s permissions. `total` counts the spaces visible to the user, without archived and empty ones unless asked for; with `mine: true` it counts only the user’s own spaces among them.',
       'Returns all levels (sub-spaces too) unless `parentOnly` is set. The `visibility` block is hidden unless asked for.',
       'Default order is by title.',
       'Read-only.',
       UNTRUSTED_LINE,
     ].join(' '),
+    fields: {
+      chosen:
+        'Whether the user chose this space for this app (always true when they allowed all their spaces). `false`: only what is public can be read, and nothing can be written.',
+    },
     params: {
       query:
         'Keyword to search in space titles and descriptions, not slugs. Omit to list every visible space.',
@@ -134,7 +140,9 @@ export const TOOLS = {
         'Leave out sandbox spaces. Default false (sandbox spaces are shown).',
       includeArchived: 'Also return archived spaces. Default false.',
       includeEmpty: 'Also return spaces with no members. Default false.',
-      mine: 'Only the spaces where the signed-in user is a member or a delegate (a delegate votes for members who delegated to them). Still limited to spaces the user can see. Default false.',
+      mine: 'Only the spaces where the signed-in user is a member or a delegate (a delegate votes for members who delegated to them). Still limited to spaces the user can see. Combine with `chosen: true` for the user’s own spaces this app can fully use. Default false.',
+      chosen:
+        'Only the spaces the user chose for this app. It only narrows; when the user allowed all their spaces it changes nothing. Default false.',
       include:
         'Extra blocks per space. `visibility` adds the space’s discoverability and access levels, for reference only. Governance is always included.',
       order: 'Sort order. Only `title` is supported. Default title ascending.',
@@ -1350,7 +1358,8 @@ export const ATTENTION_TEXT = {
 
 /** Text of the tool errors the server returns (isError results). Static on purpose. */
 export const ERRORS = {
-  notFound: 'Not found, or you do not have access to it. Check the slugs.',
+  notFound:
+    'Not found, or this app has no access to it: the user may not see it, or did not choose this space for this app. Check the slugs.',
   unavailable: 'Hypha could not check access right now. Try again later.',
   timeout: 'The request took too long. Try again, with a narrower search.',
   internal: 'Something went wrong on the Hypha side. Try again later.',
@@ -1409,6 +1418,9 @@ export const ERRORS = {
     unmatched:
       'Hypha could not use the user’s chat account from here, so it cannot tell what needs their response. Opening a discussion in Hypha will not fix this: it is a problem on Hypha’s side that the Hypha team has to look at. Tell the user so, and do not try again. `order: relevance` without `needsMyResponse` still works, only without mentions.',
   },
+  /** `needsMyResponse` in a space the person did not choose: mentions come from their own chat. */
+  attentionNotChosen:
+    'The user did not choose this space for this app, so their mentions there cannot be read. `order: relevance` without `needsMyResponse` still works, only without mentions.',
   noWallet:
     'Hypha could not find a wallet linked to your profile, so it cannot check your membership or voting power. Link a wallet in Hypha first.',
   creatorOnly: {

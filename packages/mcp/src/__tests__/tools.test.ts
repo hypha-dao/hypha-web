@@ -153,6 +153,37 @@ describe('hypha_list_spaces', () => {
     expect(t.truncated).toEqual(['description']);
   });
 
+  it('says whether the user chose the space, in the list and alone', async () => {
+    const open = rawSpace({ chosen: false });
+    const { deps } = makeDeps();
+    const { deps: unchosen } = makeDeps({}, {
+      listSpaces: async () => ({
+        ok: true,
+        data: { ...emptyData, items: [open], total: 1 },
+      }),
+      getSpace: async () => ({
+        ok: true,
+        data: {
+          ...open,
+          subspaces: [],
+          parentSlug: null,
+          signalBoards: [],
+          asOf: 'x',
+          asOfBlock: null,
+        },
+      }),
+    } as never);
+    for (const [from, chosen] of [
+      [deps, true],
+      [unchosen, false],
+    ] as const) {
+      const list = await call(from, 'hypha_list_spaces');
+      expect(list.structuredContent).toMatchObject({ items: [{ chosen }] });
+      const one = await call(from, 'hypha_get_space', { slug: 'alpha' });
+      expect(one.structuredContent).toMatchObject({ chosen });
+    }
+  });
+
   it('maps arguments to the feature function with the documented defaults', async () => {
     const listSpaces = vi.fn(async () => ({
       ok: true as const,
@@ -168,6 +199,7 @@ describe('hypha_list_spaces', () => {
         omitFlagArchived: true,
         omitEmpty: true,
         mine: false,
+        chosen: false,
         authoritative: false,
         titleOrder: 'asc',
         paging: { offset: 0, limit: 20 },
@@ -181,6 +213,7 @@ describe('hypha_list_spaces', () => {
       includeArchived: true,
       includeEmpty: true,
       mine: true,
+      chosen: true,
       include: ['visibility'],
       order: [{ field: 'title', direction: 'desc' }],
       pageSize: 5,
@@ -192,6 +225,7 @@ describe('hypha_list_spaces', () => {
         omitFlagArchived: false,
         omitEmpty: false,
         mine: true,
+        chosen: true,
         authoritative: true,
         titleOrder: 'desc',
         paging: { offset: 0, limit: 5 },

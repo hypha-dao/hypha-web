@@ -206,7 +206,9 @@ describe('consent text of signals:write', () => {
     expect(warning).toMatch(/has not approved this app/i);
     expect(warning).toMatch(/post, edit, vote on and comment on signals/i);
     // #2610 batch 4b: the picker title covers every write scope, so it names none.
-    expect(picker).toBe('In which spaces can this app read and act for you?');
+    expect(picker).toBe(
+      'In which of your spaces can this app read and act for you?',
+    );
   });
 
   it('spaces:read names the discussions', () => {

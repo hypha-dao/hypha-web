@@ -6691,11 +6691,12 @@
         }
       },
       "spaces": {
-        "title": "Welche Spaces darf diese App lesen?",
-        "titleWithWrite": "In welchen Spaces darf diese App lesen und für dich handeln?",
+        "title": "Welche deiner Spaces darf diese App lesen?",
+        "titleWithWrite": "In welchen deiner Spaces darf diese App lesen und für dich handeln?",
         "explicit": {
           "title": "Nur die Spaces, die ich auswähle",
-          "detail": "Spaces, denen du später beitrittst, sind nicht enthalten."
+          "detail": "Spaces, denen du später beitrittst, sind nicht enthalten.",
+          "publicToo": "Die App kann auch öffentliche Spaces lesen, einschließlich deiner Rolle und deiner Aktivität darin."
         },
         "all": {
           "title": "Alle meine Spaces",
@@ -6783,8 +6784,8 @@
     "button": "Meinen Agenten verbinden",
     "buttonAria": "Meinen KI-Agenten mit Hypha verbinden",
     "title": "Meinen Agenten verbinden",
-    "subtitle": "Verbinde mit reinem Lesezugriff oder mit Schreibzugriff, begrenzt auf die Spaces deiner Wahl.",
-    "info": "Deine KI-App liest, was du in Hypha siehst, erst nach deiner Freigabe. Du wählst die Spaces. Schreiben ist eine separate Entscheidung bei der Freigabe; erlaubst du es, kann die App schreiben, ohne erneut zu fragen. Du kannst die Verbindung jederzeit unter Verbundene Apps verwalten trennen.",
+    "subtitle": "Verbinde mit reinem Lesezugriff oder mit Schreibzugriff. Du wählst, welche deiner Spaces die App nutzen darf.",
+    "info": "Deine KI-App liest, was du in Hypha siehst, erst nach deiner Freigabe. Du wählst, welche deiner Spaces sie nutzen darf; öffentliche Spaces kann sie ebenfalls lesen. Schreiben ist eine separate Entscheidung bei der Freigabe; erlaubst du es, kann die App schreiben, ohne erneut zu fragen. Du kannst die Verbindung jederzeit unter Verbundene Apps verwalten trennen.",
     "moreInfo": "Mehr Informationen",
     "chooseApp": "Wähle deine KI-App",
     "apps": {

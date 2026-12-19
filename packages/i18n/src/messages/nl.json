@@ -6694,11 +6694,12 @@
         }
       },
       "spaces": {
-        "title": "Welke spaces mag deze app lezen?",
-        "titleWithWrite": "In welke spaces mag deze app lezen en voor jou handelen?",
+        "title": "Welke van je spaces mag deze app lezen?",
+        "titleWithWrite": "In welke van je spaces mag deze app lezen en voor jou handelen?",
         "explicit": {
           "title": "Alleen de spaces die ik kies",
-          "detail": "Spaces waar je later lid van wordt, zijn niet inbegrepen."
+          "detail": "Spaces waar je later lid van wordt, zijn niet inbegrepen.",
+          "publicToo": "De app kan ook openbare spaces lezen, inclusief jouw rol en activiteit daarin."
         },
         "all": {
           "title": "Al mijn spaces",
@@ -6786,8 +6787,8 @@
     "button": "Verbind mijn agent",
     "buttonAria": "Verbind mijn AI-agent met Hypha",
     "title": "Verbind mijn agent",
-    "subtitle": "Verbind met alleen-lezen of schrijftoegang, beperkt tot de spaces die je kiest.",
-    "info": "Je AI-app leest wat jij in Hypha ziet, pas nadat je hem goedkeurt. Jij kiest de spaces. Schrijven is een aparte keuze bij het goedkeuren; als je het toestaat, kan de app schrijven zonder opnieuw te vragen. Je kunt de app altijd loskoppelen via Verbonden apps beheren.",
+    "subtitle": "Verbind met alleen-lezen of schrijftoegang. Jij kiest welke van je spaces de app mag gebruiken.",
+    "info": "Je AI-app leest wat jij in Hypha ziet, pas nadat je hem goedkeurt. Jij kiest welke van je spaces hij mag gebruiken; openbare spaces kan hij ook lezen. Schrijven is een aparte keuze bij het goedkeuren; als je het toestaat, kan de app schrijven zonder opnieuw te vragen. Je kunt de app altijd loskoppelen via Verbonden apps beheren.",
     "moreInfo": "Meer informatie",
     "chooseApp": "Kies je AI-app",
     "apps": {

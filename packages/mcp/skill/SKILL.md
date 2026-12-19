@@ -14,7 +14,7 @@ On first use, briefly introduce Signals (input; they commit nobody) and Quests (
 When they start a project with you (Claude Project, Cursor workspace, or similar):
 
 1. Suggest a Quest draft on Hypha for that project. Wait for a yes.
-2. Space slug: use the one they gave, or `hypha_list_spaces` with `query` (name) or `mine: true`. Never guess a slug.
+2. Space slug: use the one they gave, or `hypha_list_spaces` with `chosen: true` and `query` (name) or `mine: true`; a draft can be written only in a space they chose for this app. Never guess a slug.
 3. `hypha_list_quests` with `mine: true`. If they already have a matching `active` or `paused` quest, offer that instead of a draft.
 4. Show drafted `title` and `goal` (optional `scopeIn`, `scopeOut`, `successCriteria`, `milestones` with `name`, optional `description`, `dueDate` as YYYY-MM-DD and `owner` handle, optional `lead` and `members` named by the `handle` from `hypha_list_members`). Then `hypha_create_quest_draft`.
 5. Share `url`. A draft is not a quest: space members open it in Hypha, complete it, and submit it for a vote.
@@ -31,7 +31,7 @@ While they keep working on that project, at a natural break (end of a session, a
 
 A simple daily (or on-demand) routine:
 
-1. `hypha_list_spaces` with `mine: true` (follow `cursor` while `hasMore`).
+1. `hypha_list_spaces` with `mine: true` and `chosen: true` (follow `cursor` while `hasMore`).
 2. For each space, `hypha_list_signals` with `order: relevance` and `updatedSince` (start of today UTC, or the moment they name, ISO 8601). `description: none` unless a title is not enough.
 3. Summarise what needs their response (`attention`) and what is new, with each `url`. If none, one line. Do not vote or comment unless they ask.
 

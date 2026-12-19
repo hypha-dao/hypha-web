@@ -6705,11 +6705,12 @@
         }
       },
       "spaces": {
-        "title": "¿Qué espacios puede leer esta app?",
-        "titleWithWrite": "¿En qué espacios puede esta app leer y actuar por ti?",
+        "title": "¿Cuáles de tus espacios puede leer esta app?",
+        "titleWithWrite": "¿En cuáles de tus espacios puede esta app leer y actuar por ti?",
         "explicit": {
           "title": "Solo los espacios que elija",
-          "detail": "Los espacios a los que te unas más adelante no se incluyen."
+          "detail": "Los espacios a los que te unas más adelante no se incluyen.",
+          "publicToo": "La app también puede leer los espacios públicos, incluidos tu rol y tu actividad en ellos."
         },
         "all": {
           "title": "Todos mis espacios",
@@ -6797,8 +6798,8 @@
     "button": "Conectar mi agente",
     "buttonAria": "Conectar mi agente de IA a Hypha",
     "title": "Conectar mi agente",
-    "subtitle": "Conecta con acceso de solo lectura o de escritura, limitado a los espacios que elijas.",
-    "info": "Tu app de IA lee lo que ves en Hypha, solo después de que la apruebes. Tú eliges los espacios. Escribir es una decisión aparte al aprobar; si lo permites, la app puede escribir sin volver a preguntarte. Puedes desconectarla cuando quieras en Gestionar apps conectadas.",
+    "subtitle": "Conecta con acceso de solo lectura o de escritura. Tú eliges cuáles de tus espacios puede usar.",
+    "info": "Tu app de IA lee lo que ves en Hypha, solo después de que la apruebes. Tú eliges cuáles de tus espacios puede usar; también puede leer los espacios públicos. Escribir es una decisión aparte al aprobar; si lo permites, la app puede escribir sin volver a preguntarte. Puedes desconectarla cuando quieras en Gestionar apps conectadas.",
     "moreInfo": "Más información",
     "chooseApp": "Elige tu app de IA",
     "apps": {

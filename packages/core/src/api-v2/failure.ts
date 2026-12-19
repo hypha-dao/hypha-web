@@ -32,6 +32,8 @@ export function toV2Failure(f: Failure): V2Failure {
       return base(403, 'A Hypha profile is required');
     case 'forbidden':
       return base(403, 'Access denied');
+    case 'not_chosen':
+      return base(403, 'The space was not chosen for this app');
     case 'not_found':
       return base(404, 'Not found');
     case 'chain_read_failed':

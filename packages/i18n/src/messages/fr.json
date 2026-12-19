@@ -6688,11 +6688,12 @@
         }
       },
       "spaces": {
-        "title": "Quels espaces cette application peut-elle lire ?",
-        "titleWithWrite": "Dans quels espaces cette application peut-elle lire et agir pour vous ?",
+        "title": "Lesquels de vos espaces cette application peut-elle lire ?",
+        "titleWithWrite": "Dans lesquels de vos espaces cette application peut-elle lire et agir pour vous ?",
         "explicit": {
           "title": "Seulement les espaces que je choisis",
-          "detail": "Les espaces que vous rejoindrez plus tard ne sont pas inclus."
+          "detail": "Les espaces que vous rejoindrez plus tard ne sont pas inclus.",
+          "publicToo": "L'application peut aussi lire les espaces publics, y compris votre rôle et votre activité dans ces espaces."
         },
         "all": {
           "title": "Tous mes espaces",
@@ -6780,8 +6781,8 @@
     "button": "Connecter mon agent",
     "buttonAria": "Connecter mon agent IA à Hypha",
     "title": "Connecter mon agent",
-    "subtitle": "Connectez votre agent avec un accès en lecture seule ou en écriture, limité aux espaces que vous choisissez.",
-    "info": "Votre appli d’IA lit ce que vous voyez dans Hypha, uniquement après votre approbation. Vous choisissez les espaces. L’écriture est un choix distinct au moment d’approuver ; si vous l’autorisez, l’appli peut écrire sans redemander. Vous pouvez la déconnecter à tout moment dans Gérer les applis connectées.",
+    "subtitle": "Connectez votre agent avec un accès en lecture seule ou en écriture. Vous choisissez lesquels de vos espaces il peut utiliser.",
+    "info": "Votre appli d’IA lit ce que vous voyez dans Hypha, uniquement après votre approbation. Vous choisissez lesquels de vos espaces elle peut utiliser ; elle peut aussi lire les espaces publics. L’écriture est un choix distinct au moment d’approuver ; si vous l’autorisez, l’appli peut écrire sans redemander. Vous pouvez la déconnecter à tout moment dans Gérer les applis connectées.",
     "moreInfo": "Plus d’informations",
     "chooseApp": "Choisissez votre appli d’IA",
     "apps": {

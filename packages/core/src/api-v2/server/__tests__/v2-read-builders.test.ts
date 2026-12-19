@@ -32,6 +32,7 @@ vi.mock('../../../data-access/signals', () => ({
 }));
 vi.mock('../../../access/policy', () => ({
   decideSpaceAccess: async () => ({ outcome: 'full' }),
+  isSpaceChosen: () => true,
   filterSpacesForCaller: async (spaces: unknown[]) => ({
     visible: spaces,
     levels: new Map(),

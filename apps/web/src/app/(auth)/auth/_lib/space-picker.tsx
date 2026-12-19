@@ -81,7 +81,7 @@ export function SpacePicker({
               )}`,
               `${t('consent.spaces.explicit.title')}: ${t(
                 'consent.spaces.explicit.detail',
-              )}`,
+              )} ${t('consent.spaces.explicit.publicToo')}`,
               t('consent.spaces.note'),
             ]}
           />
@@ -190,6 +190,14 @@ export function SpacePicker({
             : t('consent.spaces.unavailable')}
         </p>
       )}
+
+      {/* The choice adds access and does not hide what is public: said without opening Details. */}
+      {!all ? (
+        <p className="text-2 text-neutral-11">
+          {t('consent.spaces.explicit.detail')}{' '}
+          {t('consent.spaces.explicit.publicToo')}
+        </p>
+      ) : null}
     </section>
   );
 }

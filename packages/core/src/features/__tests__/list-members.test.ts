@@ -335,15 +335,17 @@ describe('listMembers', () => {
     expect(findSpace).not.toHaveBeenCalled();
   });
 
-  it('applies the grants through the access policy', async () => {
+  it('applies the person’s choice through the access policy, serving public data', async () => {
     await run();
     expect(decide).toHaveBeenCalledWith(
       { id: 5, slug: 'alpha', web3SpaceId: 50 },
       expect.objectContaining({ actor: expect.anything() }),
+      { publicData: 'open' },
     );
     expect(filterSpaces).toHaveBeenCalledWith(
       [expect.objectContaining({ id: 30 })],
       expect.objectContaining({ actor: expect.anything() }),
+      { publicData: true },
     );
   });
 });

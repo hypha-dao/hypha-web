@@ -140,7 +140,9 @@ export async function listSignals(
     });
     if (!host) return failure('not_found', 'Space not found');
 
-    const decision = await decideSpaceAccess(host, ctx);
+    const decision = await decideSpaceAccess(host, ctx, {
+      publicData: 'open',
+    });
     if (decision.outcome === 'none') {
       return decision.failure.code === 'access_check_failed'
         ? decision.failure
@@ -161,12 +163,23 @@ export async function listSignals(
       return failure('unauthenticated', 'This needs a signed-in user.');
     }
 
+    // Mentions come from the person's own chat, so they are read only for a space they chose.
+    const publicOnly = decision.publicOnly === true;
+    if (publicOnly && input.needsMyResponse) {
+      return failure(
+        'not_chosen',
+        'Mentions are read only in spaces chosen for this app.',
+      );
+    }
+
     // "Needs my response" (#2864): read only when the order or the filter uses it, with the
     // caller's own Matrix session, alongside the workflow read. Without it (no environment, no
     // usable session, Matrix not answering) mentions are left out: the order is as before and the
     // filter matches nothing.
     const wantsAttention =
-      personId !== null && (order === 'relevance' || input.needsMyResponse);
+      !publicOnly &&
+      personId !== null &&
+      (order === 'relevance' || input.needsMyResponse);
     const [config, read] = await Promise.all([
       readSignalWorkflowConfig(ctx, { spaceId: host.id }),
       wantsAttention && personId !== null

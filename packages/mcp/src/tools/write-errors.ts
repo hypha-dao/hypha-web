@@ -69,6 +69,7 @@ export function writeFailureText(
  * them says why, by cause; anything else reads as for any read.
  */
 export function listSignalsFailureText(failure: Failure): string {
+  if (failure.code === 'not_chosen') return ERRORS.attentionNotChosen;
   if (
     failure.code === 'discussion_unavailable' &&
     failure.field === 'not_linked'
