@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  CALL_STATUS_RESTORE_MS,
   createCallStatusReconciler,
+  readCallStatus,
   type CallStatusKind,
   type CallStatusSent,
 } from '../call-status-reconciler';
@@ -239,5 +241,76 @@ describe('createCallStatusReconciler', () => {
     reconciler.withdraw(['$phone']);
     await vi.advanceTimersByTimeAsync(120_000);
     expect(redact.mock.calls.length).toBeGreaterThan(5);
+  });
+
+  it('sends Away while the hand’s withdrawal keeps failing, and keeps trying it', async () => {
+    const { reconciler, refuse, log } = setup();
+    reconciler.raise(100);
+    await settle();
+    refuse.set('$hand1', new Error('offline'));
+    reconciler.withdraw();
+    await settle();
+    log.length = 0;
+    reconciler.setAway(true);
+    await settle();
+    expect(log).toEqual(['send away $m1', 'redact $hand1']);
+
+    refuse.clear();
+    log.length = 0;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(log).toEqual(['redact $hand1']);
+  });
+
+  it('takes Away down while sending the hand again keeps failing', async () => {
+    const { reconciler, state, send, log } = setup();
+    reconciler.raise(100);
+    reconciler.setAway(true);
+    await settle();
+    const sendNow = send.getMockImplementation()!;
+    send.mockImplementation(async (kind, ...rest) => {
+      const id = await sendNow(kind, ...rest);
+      if (kind === 'hand') throw new Error('offline');
+      return id;
+    });
+    state.membership = '$m2';
+    await reconciler.run();
+    const away = await send.mock.results
+      .filter((_, i) => send.mock.calls[i]![0] === 'away')
+      .at(-1)!.value;
+    log.length = 0;
+    reconciler.setAway(false);
+    await settle();
+    expect(log[0]).toBe(`redact ${away}`);
+
+    send.mockImplementation(sendNow);
+    log.length = 0;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(log[0]).toMatch(/^send hand \$m2/);
+  });
+});
+
+describe('readCallStatus', () => {
+  const NOW = 1_800_000_000_000;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['just saved', NOW, true],
+    ['almost too old', NOW - CALL_STATUS_RESTORE_MS + 1, true],
+    ['too old', NOW - CALL_STATUS_RESTORE_MS, false],
+    ['from the future: the clock was set back', NOW + 1, false],
+    ['not a number', 'soon', false],
+    ['missing', undefined, false],
+  ])('%s', (_name, savedAt, restored) => {
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => JSON.stringify({ raisedAt: null, away: true, savedAt }),
+    });
+    expect(readCallStatus('!r', '@a')?.away ?? false).toBe(restored);
   });
 });

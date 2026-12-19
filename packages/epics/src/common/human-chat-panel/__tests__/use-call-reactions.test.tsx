@@ -695,6 +695,7 @@ describe('useCallReactions between two people who each joined on their own', () 
       alice.own.eventId,
       'm.annotation',
       'm.reaction',
+      expect.objectContaining({ limit: 50 }),
     );
   });
 
@@ -1193,6 +1194,66 @@ describe('useCallReactions: Attention keeps its place, and Away', () => {
     await settle();
 
     expect(bob.hook.result.current.isAway(ALICE)).toBe(false);
+    expect(hands(bob)).toEqual([]);
+  });
+
+  it('shows the other device’s Away without being Away on this one', async () => {
+    const server = createServer();
+    const phone = await server.join(ALICE);
+    await addTablet(server);
+    expect(phone.hook.result.current.localAway).toBe(true);
+    expect(phone.hook.result.current.deviceAway).toBe(false);
+    await away(phone, false);
+    await away(phone, true);
+    expect(phone.hook.result.current.deviceAway).toBe(true);
+  });
+
+  it('finds a hand behind many newer emoji', async () => {
+    const server = createServer();
+    const bob = await server.join(BOB);
+    await toggleHand(bob);
+    const client = server.createClient(ALICE);
+    const read = client.relations.getMockImplementation()!;
+    client.relations.mockImplementation((async (
+      roomId: string,
+      eventId: string,
+      _rel: string,
+      _type: string,
+      opts: { from?: string },
+    ) =>
+      opts.from === 'older'
+        ? read(roomId, eventId)
+        : { events: [], nextBatch: 'older' }) as never);
+    const alice = await server.join(ALICE, client);
+    expect(hands(alice)).toEqual([BOB]);
+  });
+
+  it('keeps a hand down that was taken back right after a renewal', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+    await toggleHand(alice);
+    // The old copy stays: only the new one is taken back, by another device.
+    alice.client.redactEvent.mockImplementation(
+      () => new Promise<never>(() => {}),
+    );
+    await renew(server, alice, '$renewed');
+    const copy = server.events.filter(
+      (event) =>
+        (event.content['m.relates_to'] as Content | undefined)?.event_id ===
+        '$renewed',
+    );
+    expect(copy).toHaveLength(1);
+    expect(hands(bob)).toEqual([ALICE]);
+    act(() => {
+      copy[0]!.redacted = true;
+      server.publish({
+        type: EventType.RoomRedaction,
+        content: {},
+        sender: ALICE,
+        redacts: copy[0]!.id,
+      });
+    });
     expect(hands(bob)).toEqual([]);
   });
 

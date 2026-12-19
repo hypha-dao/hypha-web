@@ -12,13 +12,17 @@ export function useCallAwayControls({
   callState,
   isMicrophoneMuted,
   localAway,
+  deviceAway,
   setAway,
   setRoomMicrophoneMuted,
   setRoomCameraMuted,
 }: {
   callState: SpaceGroupCallState;
   isMicrophoneMuted: boolean;
+  /** Away on any of the person's devices, as their tile shows it. */
   localAway: boolean;
+  /** Away on this device: another one's Away must not mute it. */
+  deviceAway: boolean;
   setAway: (away: boolean) => void;
   /** Both resolve to whether the request took effect. */
   setRoomMicrophoneMuted: (muted: boolean) => Promise<boolean>;
@@ -81,6 +85,14 @@ export function useCallAwayControls({
     /** An unmute under way still reads as muted: let it land, then mute. */
     const unmuting = unmutingRef.current;
     if (unmuting) await unmuting;
+    /** Anything the person clicked meanwhile wins, and must not be muted over. */
+    if (
+      ownUnmuteRef.current !== unmutes ||
+      callEpochRef.current !== epoch ||
+      awayTurnRef.current !== turn
+    ) {
+      return;
+    }
     if (unmuting || !mutedRef.current) {
       try {
         if (!(await setRoomMicrophoneMuted(true))) return;
@@ -112,12 +124,15 @@ export function useCallAwayControls({
       muteDueRef.current = true;
       return;
     }
-    if (!localAway || !muteDueRef.current) return;
+    if (!deviceAway || !muteDueRef.current) return;
     muteDueRef.current = false;
+    const epoch = callEpochRef.current;
     void setRoomMicrophoneMuted(true).catch((error: unknown) => {
       console.warn('[call-status] could not mute after rejoining Away', error);
+      /** As in `goAway`: a mic that won't mute keeps the person here. */
+      if (callEpochRef.current === epoch) setAway(false);
     });
-  }, [callState, localAway, setRoomMicrophoneMuted]);
+  }, [callState, deviceAway, setAway, setRoomMicrophoneMuted]);
 
   return { setMicrophoneMuted, setCameraMuted, toggleAway };
 }

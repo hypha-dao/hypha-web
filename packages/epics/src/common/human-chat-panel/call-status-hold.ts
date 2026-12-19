@@ -50,22 +50,26 @@ export function nextCallStatusHolds(
 
 /**
  * The annotations that count for a device: those on its current membership, or, for a moment
- * after a replacement and until one arrives there, those on the events before it.
+ * after a replacement and until one arrives there, those on the events before it. `arrived` says
+ * whether an event ever had one: taken back there, an older copy must not bring it back.
  */
 export function countedCallStatus<T extends { membershipEventId: string }>(
   annotations: readonly T[],
   membership: CallMembershipRef,
   holds: CallStatusHolds,
   now: number,
+  arrived: (membershipEventId: string) => boolean = () => false,
 ): T[] {
   const current = annotations.filter(
     (entry) => entry.membershipEventId === membership.eventId,
   );
-  if (current.length > 0) return current;
+  if (current.length > 0 || arrived(membership.eventId)) return current;
   const hold = holds.get(deviceKey(membership));
   if (!hold) return current;
+  const newest = hold.previous.findIndex(({ eventId }) => arrived(eventId));
+  const held = newest < 0 ? hold.previous : hold.previous.slice(0, newest + 1);
   return annotations.filter((entry) =>
-    hold.previous.some(
+    held.some(
       ({ eventId, until }) =>
         eventId === entry.membershipEventId && until > now,
     ),

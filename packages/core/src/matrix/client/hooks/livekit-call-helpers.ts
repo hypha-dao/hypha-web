@@ -374,6 +374,16 @@ export function participantHasLiveCamera(
   return Boolean(pub?.track && !pub.isMuted);
 }
 
+export function participantHasLiveMicrophone(
+  participant: Pick<
+    LocalParticipant | RemoteParticipant,
+    'getTrackPublication'
+  >,
+): boolean {
+  const pub = participant.getTrackPublication(Track.Source.Microphone);
+  return Boolean(pub?.track && !pub.isMuted);
+}
+
 /**
  * #2857: the microphone published already muted. Others see it muted (no track at all would show
  * no mic-off icon) and hear nothing; unmuting later finds this publication and unmutes it.

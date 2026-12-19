@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { publishMutedMicrophone } from '../livekit-call-helpers';
+import {
+  participantHasLiveMicrophone,
+  publishMutedMicrophone,
+} from '../livekit-call-helpers';
 
 type MicRoom = Parameters<typeof publishMutedMicrophone>[0];
 
@@ -32,5 +35,20 @@ describe('publishMutedMicrophone', () => {
     publishTrack.mockRejectedValueOnce(new Error('refused'));
     await expect(publishMutedMicrophone(room, {})).rejects.toThrow('refused');
     expect(track.stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('participantHasLiveMicrophone', () => {
+  type Mic = Parameters<typeof participantHasLiveMicrophone>[0];
+  it.each([
+    ['published and unmuted', { track: {}, isMuted: false }, true],
+    ['muted', { track: {}, isMuted: true }, false],
+    ['without a track', { track: undefined, isMuted: false }, false],
+    ['not published', undefined, false],
+  ])('%s', (_name, publication, live) => {
+    const participant = {
+      getTrackPublication: () => publication,
+    } as unknown as Mic;
+    expect(participantHasLiveMicrophone(participant)).toBe(live);
   });
 });

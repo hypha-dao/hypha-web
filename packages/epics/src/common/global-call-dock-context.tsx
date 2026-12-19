@@ -282,15 +282,18 @@ function useGlobalCallDockValue() {
     [],
   );
 
-  /** #2857: Away now, or Away when the page was reloaded: the join publishes no microphone. */
-  const localAwayRef = React.useRef(false);
+  /**
+   * #2857: this device Away now, or when the page was reloaded: the join publishes no microphone.
+   * Away on another device doesn't count: joining from here is being here.
+   */
+  const deviceAwayRef = React.useRef(false);
   const call = useSpaceGroupCall(activeRoomId, {
     authToken: activeAuthToken,
     spaceSlug: activeSpaceSlug,
     onCallArtifactsUploaded,
     getCallLaunchContext: () => callLaunchContextRef.current,
     shouldJoinMicMuted: (roomId) => {
-      if (localAwayRef.current) return true;
+      if (deviceAwayRef.current) return true;
       const userId = client?.getUserId();
       return Boolean(userId && readCallStatus(roomId, userId)?.away);
     },
@@ -382,13 +385,14 @@ function useGlobalCallDockValue() {
     activeSpeakerKey: call.activeSpeakerKey,
     isSpeakingNow: call.isSpeakingNow,
   });
-  localAwayRef.current = callReactions.localAway;
+  deviceAwayRef.current = callReactions.deviceAway;
 
   const { setMicrophoneMuted, setCameraMuted, toggleAway } =
     useCallAwayControls({
       callState: call.callState,
       isMicrophoneMuted: call.isMicrophoneMuted,
       localAway: callReactions.localAway,
+      deviceAway: callReactions.deviceAway,
       setAway: callReactions.setAway,
       setRoomMicrophoneMuted: call.setMicrophoneMuted,
       setRoomCameraMuted: call.setCameraMuted,

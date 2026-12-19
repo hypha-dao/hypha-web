@@ -78,4 +78,20 @@ describe('call status hold', () => {
     holds = nextCallStatusHolds(holds, [back, phone], 2_000);
     expect(countedCallStatus([on('$l1')], back, holds, 3_000)).toEqual([]);
   });
+
+  it('does not go back to an older copy once a newer one was taken back', () => {
+    let holds = nextCallStatusHolds(new Map(), [laptop], 0);
+    const laptop2 = { ...laptop, eventId: '$l2' };
+    holds = nextCallStatusHolds(holds, [laptop2], 0);
+    const arrived = (id: string) => id !== '$l3';
+    const old = [on('$l1')];
+    expect(countedCallStatus(old, laptop2, holds, 1_000, arrived)).toEqual([]);
+
+    const laptop3 = { ...laptop, eventId: '$l3' };
+    holds = nextCallStatusHolds(holds, [laptop3], 2_000);
+    expect(countedCallStatus(old, laptop3, holds, 3_000, arrived)).toEqual([]);
+    expect(
+      countedCallStatus([on('$l2')], laptop3, holds, 3_000, arrived),
+    ).toEqual([on('$l2')]);
+  });
 });

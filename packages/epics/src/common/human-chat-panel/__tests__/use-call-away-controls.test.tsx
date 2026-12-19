@@ -8,13 +8,26 @@ import { useCallAwayControls } from '../use-call-away-controls';
 
 afterEach(cleanup);
 
-function mount({ localAway = false, isMicrophoneMuted = false } = {}) {
+function mount({
+  localAway = false,
+  deviceAway = localAway,
+  isMicrophoneMuted = false,
+}: {
+  localAway?: boolean;
+  deviceAway?: boolean;
+  isMicrophoneMuted?: boolean;
+} = {}) {
   const setAway = vi.fn();
   const mic = vi.fn(async (_muted: boolean) => true);
   const camera = vi.fn(async (_muted: boolean) => true);
   const hook = renderHook(
-    (props: { callState: SpaceGroupCallState; localAway: boolean }) =>
+    (props: {
+      callState: SpaceGroupCallState;
+      localAway: boolean;
+      deviceAway?: boolean;
+    }) =>
       useCallAwayControls({
+        deviceAway: props.localAway,
         ...props,
         isMicrophoneMuted,
         setAway,
@@ -25,6 +38,11 @@ function mount({ localAway = false, isMicrophoneMuted = false } = {}) {
       initialProps: {
         callState: 'connected' as SpaceGroupCallState,
         localAway,
+        deviceAway,
+      } as {
+        callState: SpaceGroupCallState;
+        localAway: boolean;
+        deviceAway?: boolean;
       },
     },
   );
@@ -140,5 +158,44 @@ describe('useCallAwayControls', () => {
     hook.rerender({ callState: 'connected', localAway: true });
     hook.rerender({ callState: 'connected', localAway: true });
     expect(mic.mock.calls).toEqual([[true]]);
+  });
+
+  it('does not mute for an Away on the person’s other device', async () => {
+    const { hook, mic } = mount();
+    hook.rerender({ callState: 'connecting', localAway: false });
+    hook.rerender({
+      callState: 'connected',
+      localAway: true,
+      deviceAway: false,
+    });
+    expect(mic).not.toHaveBeenCalled();
+  });
+
+  it('ends Away when the mic will not mute after a join', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { hook, setAway, mic } = mount();
+    hook.rerender({ callState: 'connecting', localAway: true });
+    mic.mockRejectedValueOnce(new Error('busy'));
+    await act(async () =>
+      hook.rerender({ callState: 'connected', localAway: true }),
+    );
+    expect(setAway.mock.calls).toEqual([[false]]);
+    warn.mockRestore();
+  });
+
+  it('does not mute over an unmute newer than Away', async () => {
+    const { hook, setAway, mic } = mount({ isMicrophoneMuted: true });
+    const land: (() => void)[] = [];
+    mic.mockImplementation(
+      () => new Promise<boolean>((resolve) => land.push(() => resolve(true))),
+    );
+    await act(async () => {
+      void hook.result.current.setMicrophoneMuted(false);
+      hook.result.current.toggleAway();
+      void hook.result.current.setMicrophoneMuted(false);
+      for (const go of land) go();
+    });
+    expect(mic.mock.calls).toEqual([[false], [false]]);
+    expect(setAway).not.toHaveBeenCalledWith(true);
   });
 });

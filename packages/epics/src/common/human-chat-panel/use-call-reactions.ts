@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { EventType, RelationType, RoomEvent } from 'matrix-js-sdk';
+import { Direction, EventType, RelationType, RoomEvent } from 'matrix-js-sdk';
 import type {
   IRoomTimelineData,
   MatrixClient,
@@ -110,6 +110,9 @@ const STATUS_HEARTBEAT_MS = 20_000;
 const REACTION_STALE_MS = 10_000;
 /** Waits before reading hands again after a failed read. */
 const READ_RETRY_MS = [2_000, 10_000, 30_000];
+/** Emoji annotate the membership too, so a hand can be pages back. */
+const READ_PAGE_SIZE = 50;
+const READ_MAX_PAGES = 20;
 
 export function useCallReactions({
   client,
@@ -129,6 +132,8 @@ export function useCallReactions({
   membershipsRef.current = memberships;
   /** Redacted annotations: a relations read may still return one. */
   const loweredRef = useRef(new Set<string>());
+  /** `kind|membership id` that ever had an annotation, taken back or not. */
+  const arrivedRef = useRef(new Set<string>());
   /** Membership ids whose hands were already read from the server. */
   const readRef = useRef(new Set<string>());
   /** Membership ids whose read came back: what hands are on them is known. */
@@ -179,6 +184,7 @@ export function useCallReactions({
   );
 
   const addStatus = useCallback((entry: StatusEntry) => {
+    arrivedRef.current.add(`${entry.kind}|${entry.membershipEventId}`);
     if (loweredRef.current.has(entry.eventId)) return;
     setStatuses((prev) => new Map(prev).set(entry.eventId, entry));
   }, []);
@@ -222,6 +228,7 @@ export function useCallReactions({
         : Promise.reject(new Error('Not in a call')),
     onSent: (sent) => {
       if (!currentUserId || !ownDeviceId) return;
+      arrivedRef.current.add(`${sent.kind}|${sent.membershipEventId}`);
       /** The echo may be here first, with the server's time. */
       setStatuses((prev) =>
         prev.has(sent.eventId) || loweredRef.current.has(sent.eventId)
@@ -450,6 +457,7 @@ export function useCallReactions({
     const tileReactions = tileReactionsRef.current;
     const read = readRef.current;
     const lowered = loweredRef.current;
+    const arrived = arrivedRef.current;
     const failures = readFailuresRef.current;
     const latestRead = latestReadRef.current;
     const removed = removedRef.current;
@@ -466,6 +474,7 @@ export function useCallReactions({
       emojiSendsRef.current = [];
       read.clear();
       lowered.clear();
+      arrived.clear();
       reconciler.reset();
       restoredRef.current = false;
       holdsRef.current = new Map();
@@ -502,14 +511,27 @@ export function useCallReactions({
       const superseded = () =>
         roomKeyRef.current !== callRoomId ||
         latestReadRef.current.get(eventId) !== read;
-      void client
-        .relations(
-          callRoomId,
-          eventId,
-          RelationType.Annotation,
-          EventType.Reaction,
-        )
-        .then(({ events }) => {
+      const readAll = async () => {
+        const events: MatrixEvent[] = [];
+        let from: string | undefined;
+        for (let page = 0; page < READ_MAX_PAGES; page += 1) {
+          const result = await client.relations(
+            callRoomId,
+            eventId,
+            RelationType.Annotation,
+            EventType.Reaction,
+            { dir: Direction.Backward, limit: READ_PAGE_SIZE, from },
+          );
+          events.push(...result.events);
+          const next = result.nextBatch ?? undefined;
+          if (!next || next === from || superseded()) return events;
+          from = next;
+        }
+        console.warn('[call-reactions] stopped reading at', events.length);
+        return events;
+      };
+      void readAll()
+        .then((events) => {
           if (superseded()) return;
           readFailuresRef.current.delete(eventId);
           setSettledReads((prev) => new Set(prev).add(eventId));
@@ -663,6 +685,7 @@ export function useCallReactions({
         membership,
         holds,
         now,
+        (eventId) => arrivedRef.current.has(`${kind}|${eventId}`),
       );
     for (const { userId, raisedAt } of counted('hand')) {
       const earlier = raisedByUser.get(userId);
@@ -699,6 +722,8 @@ export function useCallReactions({
     .sort((a, b) => a.raisedAt - b.raisedAt);
   const localHandRaised = line.some((entry) => entry.userId === currentUserId);
   const localAway = Boolean(currentUserId && awayUsers.has(currentUserId));
+  /** Gone Away on this device, as opposed to another one of theirs. */
+  const deviceAway = inCall && desired.away;
 
   const sendReaction = useCallback(
     async (emoji: string) => {
@@ -890,6 +915,7 @@ export function useCallReactions({
     raisedHands: line,
     localHandRaised,
     localAway,
+    deviceAway,
     localMood,
     localEmojiCapped,
     sendReaction,

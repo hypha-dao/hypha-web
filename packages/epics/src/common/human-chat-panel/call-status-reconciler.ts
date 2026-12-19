@@ -65,6 +65,9 @@ type Step =
   | { redact: CallStatusSent }
   | { send: CallStatusKind; membershipEventId: string };
 
+const kindOf = (step: Step): CallStatusKind =>
+  'redact' in step ? step.redact.kind : step.send;
+
 export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
   let desired = NO_CALL_STATUS;
   /** Sent from here and not yet taken back. */
@@ -86,6 +89,8 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
   /** Bumped on reset: a running loop of the call before stops. */
   let generation = 0;
   let failures = 0;
+  /** The last try at the hand failed: Away goes first on the next one, so neither waits forever. */
+  let handFailed = false;
   /** Failed redactions, by event id. */
   const redactFailures = new Map<string, number>();
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -120,7 +125,14 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
       ].filter((entry) => entry.kind === kind);
     const hands = unwanted('hand');
     const aways = unwanted('away');
+    const away = aways.find(isCurrent);
 
+    if (handFailed) {
+      if (desired.away && !on('away')) {
+        return { send: 'away', membershipEventId };
+      }
+      if (away) return { redact: away };
+    }
     /** The hand others count comes down first: nothing else may hold it up. */
     const hand = hands.find(isCurrent);
     if (hand) return { redact: hand };
@@ -132,7 +144,6 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
       return { send: 'hand', membershipEventId };
     }
     /** Away after: by now the hand is on the current membership. */
-    const away = aways.find(isCurrent);
     if (away) return { redact: away };
     /**
      * Last, this device's older memberships (counted at most for the hold) and other devices'
@@ -197,12 +208,14 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
           }
         }
         failures = 0;
+        if (kindOf(step) === 'hand') handFailed = false;
       }
     } catch (error) {
       if (mine !== generation) return;
       console.warn('[call-status] could not update Attention or Away', error);
       let wait = RETRY_MS[Math.min(failures, RETRY_MS.length - 1)];
       failures += 1;
+      handFailed = step !== null && kindOf(step) === 'hand';
       if (step && 'redact' in step) {
         const { eventId } = step.redact;
         const tries = (redactFailures.get(eventId) ?? 0) + 1;
@@ -338,6 +351,7 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
       running = false;
       sendingTurn = null;
       failures = 0;
+      handFailed = false;
       clearRetry();
       desired = NO_CALL_STATUS;
       sent.clear();
@@ -387,8 +401,10 @@ export function readCallStatus(
     const saved = JSON.parse(
       sessionStorage.getItem(storageKey(roomId, userId)) ?? 'null',
     ) as (CallStatusDesired & { savedAt?: number }) | null;
-    if (!saved || !(Date.now() - (saved.savedAt ?? 0) < CALL_STATUS_RESTORE_MS))
-      return null;
+    if (!saved || typeof saved.savedAt !== 'number') return null;
+    const age = Date.now() - saved.savedAt;
+    /** Negative: the clock was set back, so how old it is can't be told. */
+    if (!(age >= 0 && age < CALL_STATUS_RESTORE_MS)) return null;
     const raisedAt =
       typeof saved.raisedAt === 'number' && Number.isFinite(saved.raisedAt)
         ? saved.raisedAt

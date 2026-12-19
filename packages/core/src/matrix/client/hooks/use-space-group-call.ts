@@ -158,6 +158,8 @@ import {
   localPreviewStreamFromRoom,
   sameLocalPreviewTracks,
   matrixUserIdFromLiveKitParticipant,
+  participantHasLiveCamera,
+  participantHasLiveMicrophone,
   publishMutedMicrophone,
   readParticipantsFromLiveKitRoom,
   readParticipantsFromRtcMemberships,
@@ -1869,7 +1871,7 @@ export function useSpaceGroupCall(
       // Permission is granted now: the picker gets ids and labels (#2789).
       void refreshCameraDevices();
       void readActiveCameraDeviceId(lkRoom);
-      return true;
+      return participantHasLiveCamera(participant);
     },
     [
       prepareCameraDeviceForEnable,
@@ -2652,7 +2654,8 @@ export function useSpaceGroupCall(
       noteMicrophoneMuteRequest();
       syncLocalMuteState(lkRoom);
       scheduleFeedBatched();
-      return true;
+      /** LiveKit can resolve with nothing published (a permission prompt left open). */
+      return muted || participantHasLiveMicrophone(lkRoom.localParticipant);
     },
     [
       noteMicrophoneMuteRequest,
