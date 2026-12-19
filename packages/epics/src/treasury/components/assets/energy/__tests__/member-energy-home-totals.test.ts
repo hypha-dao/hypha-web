@@ -187,8 +187,49 @@ describe('homeTotals', () => {
     expect(home.makeIsHome).toBe(true);
     expect(home.useIsHome).toBe(false);
     expect(home.makeKnown).toBe(true);
-    expect(home.useKnown).toBe(true);
+    expect(home.useKnown).toBe(false);
     expect(home.make).toEqual([22]);
+    expect(home.use).toEqual([0]);
+  });
+
+  it('scales a Community production series by average ownership share', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [{ meterId: 0, label: 'Community', values: [100, 200] }],
+      [],
+    );
+
+    // 25% of Roof + 10% of Battery = 3500 / 20000
+    expect(home.make).toEqual([17.5, 35]);
+    expect(home.makeIsHome).toBe(true);
+    expect(home.useKnown).toBe(false);
+    expect(home.useIsHome).toBe(false);
+  });
+
+  it('scales meter 0 as community production even when the label matches a source', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [{ meterId: 0, label: 'Roof', values: [100, 200] }],
+      [{ meterId: 10, valuesKwh: [0, 0] }],
+    );
+
+    expect(home.make).toEqual([17.5, 35]);
+    expect(home.useKnown).toBe(true);
+    expect(home.use).toEqual([0, 0]);
+  });
+
+  it('treats other members meters as unknown usage, not a measured zero', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [{ label: 'Community', values: [100] }],
+      [{ meterId: 9, valuesKwh: [40] }],
+    );
+
+    expect(home.useKnown).toBe(false);
+    expect(home.useIsHome).toBe(false);
     expect(home.use).toEqual([0]);
   });
 

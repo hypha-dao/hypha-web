@@ -343,15 +343,21 @@ describe('getSignalDiscussion: preview', () => {
 
 describe('getSignalDiscussion: refusals', () => {
   it.each([
-    ['nothing points at', [], [], false],
-    ['another signal alone points at', [2], [], false],
-    ['another signal points at too', [1, 2], [], false],
-    ['a compass section points at too', [1], [9], false],
-    ['a space, proposal or quest points at too', [1], [], true],
+    ['nothing points at', [], [], [], false],
+    ['another signal alone points at', [2], [], [], false],
+    ['another signal points at too', [1, 2], [], [], false],
+    ['a compass section points at too', [1], [9], [], false],
+    ['a proposal points at too', [1], [], [9], false],
+    ['a space or quest points at too', [1], [], [], true],
   ])(
     'a room that %s is refused, whoever asks',
-    async (_n, signalIds, sectionIds, elsewhere) => {
-      bindings.mockResolvedValue({ signalIds, sectionIds, elsewhere });
+    async (_n, signalIds, sectionIds, documentIds, elsewhere) => {
+      bindings.mockResolvedValue({
+        signalIds,
+        sectionIds,
+        documentIds,
+        elsewhere,
+      });
       expect(await run()).toMatchObject({
         code: 'discussion_unavailable',
         field: 'room',

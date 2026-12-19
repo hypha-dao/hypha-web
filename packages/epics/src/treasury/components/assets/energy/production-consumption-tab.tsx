@@ -112,7 +112,11 @@ export const ProductionConsumptionTab = ({
   // index: production series are sorted by meter id / activation order.
   const perSource = useLiveTelemetry
     ? matchingTelemetry!.productionBySource.map((s, i) => ({
-        label: metadataSourceLabels[i] ?? s.label,
+        label:
+          matchingTelemetry!.productionBySource.length ===
+          metadataSourceLabels.length
+            ? metadataSourceLabels[i] ?? s.label
+            : s.label,
         values: s.valuesKwh,
       }))
     : placeholder.perSource;

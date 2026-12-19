@@ -65,9 +65,9 @@ export function EnergyScreen({ spaceSlug }: { spaceSlug: string }) {
     refreshInterval: 0,
   });
 
-  // Hourly 1d is a separate Azure path and stalls when it races the default
-  // 7d scan. Only fetch it when the user opens Today — MemberEnergyHome
-  // already requests the selected period.
+  // Hourly 1d is a separate period key. On Ponta it hits Hypha.API `day`;
+  // elsewhere it is still an Azure hourly scan. Only fetch it when the user
+  // opens Today — MemberEnergyHome already requests the selected period.
   useSpaceEnergyTelemetry('1d', spaceSlug, {
     enabled: energyOn && homeTelemetry.period === '1d',
     refreshInterval: 0,

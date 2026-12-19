@@ -94,6 +94,9 @@ export type QuestListingRecord = {
   acceptedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  stewardHealthSummaries: boolean;
+  memberUpdateAlerts: boolean;
+  deliverablesEnabled: boolean;
 };
 
 export type QuestListingCounts = Record<QuestStatus, number>;
@@ -432,6 +435,9 @@ export async function readQuestsListing(
       acceptedAt: toIso(row.acceptedAt),
       createdAt: toIso(row.createdAt) ?? '',
       updatedAt: toIso(row.updatedAt) ?? '',
+      stewardHealthSummaries: row.stewardHealthSummaries ?? true,
+      memberUpdateAlerts: row.memberUpdateAlerts ?? true,
+      deliverablesEnabled: row.deliverablesEnabled ?? false,
     };
   });
 

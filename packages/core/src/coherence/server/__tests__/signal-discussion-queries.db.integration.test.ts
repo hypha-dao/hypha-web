@@ -153,7 +153,7 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
     expect(await of('nobody')).toEqual([0, false]);
     const own = await signal('bound', room('bound'));
     expect(await q.findRoomBindings({ roomId: room('bound') }, { db })).toEqual(
-      { signalIds: [own], sectionIds: [], elsewhere: false },
+      { signalIds: [own], sectionIds: [], documentIds: [], elsewhere: false },
     );
     expect(await of('space')).toEqual([0, true]);
     await signal('points-at-space', room('space'));
@@ -172,7 +172,13 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
       title: 'P',
       chatRoomId: room('proposal'),
     });
-    expect(await of('proposal')).toEqual([1, true]);
+    const proposalBindings = await q.findRoomBindings(
+      { roomId: room('proposal') },
+      { db },
+    );
+    expect(proposalBindings.signalIds).toHaveLength(1);
+    expect(proposalBindings.documentIds).toHaveLength(1);
+    expect(proposalBindings.elsewhere).toBe(false);
     const shared = room('shared-context');
     await db.insert(t.spaceContextSections).values([
       {
@@ -191,6 +197,7 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
     const sharedBindings = await q.findRoomBindings({ roomId: shared }, { db });
     expect(sharedBindings.sectionIds).toHaveLength(2);
     expect(sharedBindings.signalIds).toEqual([]);
+    expect(sharedBindings.documentIds).toEqual([]);
     expect(sharedBindings.elsewhere).toBe(false);
   });
 

@@ -65,7 +65,7 @@ const INVISIBLE_IN_HANDLE =
   /[\p{Cf}\p{Cc}\u115f\u1160\u3164\uffa0]|\u034f|\u17b4|\u17b5|\u180b|\u180c|\u180d/gu;
 
 /** A handle as the member list shows it, compared without case. */
-const visibleHandle = (slug: string): string =>
+export const visibleHandle = (slug: string): string =>
   slug.replace(INVISIBLE_IN_HANDLE, '').trim().toLowerCase();
 
 /**
@@ -75,7 +75,7 @@ const visibleHandle = (slug: string): string =>
  * handle, so naming one of them cannot tell them apart. A slug with no letter or digit (symbols
  * or emoji only) falls back to its visible form.
  */
-const handleKey = (slug: string): string => {
+export const handleKey = (slug: string): string => {
   // Normalising can turn one invisible character into another (U+3164 into U+1160), so they are
   // removed before and after it.
   const stripped = slug

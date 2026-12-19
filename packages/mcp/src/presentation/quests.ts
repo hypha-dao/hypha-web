@@ -30,6 +30,8 @@ export const QUEST_TEXT_CAPS = {
   fullMilestone: 10_000,
   amount: 40,
   symbol: 24,
+  /** Draft rewards accept a 40-character token; published quests cap at `symbol`. */
+  draftSymbol: 40,
   url: 500,
   /** An update post; longer posts are cut and flagged. */
   updateText: 4_000,
@@ -51,13 +53,16 @@ const clean = (value: string, max: number): string =>
 export function safeWebLink(value: string | null): string | null {
   if (!value) return null;
   const trimmed = value.trim();
-  if (trimmed.length === 0 || trimmed.length > QUEST_TEXT_CAPS.url) return null;
+  if (trimmed.length === 0 || trimmed.length > QUEST_TEXT_CAPS.url) {
+    return null;
+  }
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f\s<>"'`\\]/.test(trimmed)) return null;
   try {
     const url = new URL(trimmed);
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
     if (url.username || url.password) return null;
+    if (!url.hostname) return null;
     return url.toString();
   } catch {
     return null;
@@ -82,6 +87,8 @@ export const questItemSchema = z.object({
   url: z.string(),
   /** The stored status. A read never changes it. */
   status: z.enum(QUEST_STATUSES),
+  /** The board (domain in Hypha), or `null`. */
+  board: z.string().nullable(),
   targetDate: z.string().nullable(),
   rewards: z.array(
     z.object({ amount: z.string(), token: z.string().nullable() }),
@@ -186,6 +193,13 @@ const questUpdateSchema = z.object({
 
 /** One quest (`hypha_get_quest`): the list item in `full` text mode, plus a page of its updates. */
 export const questDetailSchema = questItemSchema.extend({
+  settings: z
+    .object({
+      stewardHealthSummaries: z.boolean(),
+      memberUpdateAlerts: z.boolean(),
+      deliverablesEnabled: z.boolean(),
+    })
+    .describe(G.settings),
   updates: z
     .object({
       items: z.array(questUpdateSchema),
@@ -258,6 +272,7 @@ export function presentQuest(
     slug: item.slug,
     url: ctx.url,
     status: item.status,
+    board: item.board ?? null,
     targetDate: item.targetDate,
     rewards: item.rewards.map((reward) => ({
       amount: clean(reward.amount, QUEST_TEXT_CAPS.amount),
@@ -395,6 +410,11 @@ export function presentQuestDetail(
       total: item.updates.total,
     },
     asOf: item.asOf,
+    settings: {
+      stewardHealthSummaries: item.settings?.stewardHealthSummaries ?? true,
+      memberUpdateAlerts: item.settings?.memberUpdateAlerts ?? true,
+      deliverablesEnabled: item.settings?.deliverablesEnabled ?? false,
+    },
     tasks: {
       items: item.tasks.items.map(presentQuestTaskSummary),
       showing: Math.min(item.tasks.items.length, 20),

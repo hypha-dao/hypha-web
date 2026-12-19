@@ -8,6 +8,7 @@ import {
   useAgreementMutationsWeb2Rsc,
   useJwt,
   useMatrix,
+  type SpaceContextSectionKey,
 } from '@hypha-platform/core/client';
 import { Separator } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -17,7 +18,8 @@ import { MatrixDiscussionThread } from '../../common/matrix-discussion-thread';
 
 /**
  * In-context Matrix discussion under proposal content in the overlay.
- * Mirrors signal rooms: one Matrix room per document, created lazily.
+ * Compass proposals reuse the section room (`io.hypha.room.context`);
+ * other proposals still create one room per document.
  */
 export function ProposalDiscussionChat({
   documentSlug,
@@ -25,6 +27,8 @@ export function ProposalDiscussionChat({
   initialChatRoomId,
   chatRoomResolved = false,
   spaceSlug,
+  shareCompassRoom = false,
+  compassSectionKey,
   className,
 }: {
   documentSlug: string;
@@ -33,6 +37,9 @@ export function ProposalDiscussionChat({
   /** False while the document is still loading, so a missing room id is not "none". */
   chatRoomResolved?: boolean;
   spaceSlug?: string;
+  /** Compass proposals reuse the section discussion, created as a context room. */
+  shareCompassRoom?: boolean;
+  compassSectionKey?: SpaceContextSectionKey | null;
   className?: string;
 }) {
   const t = useTranslations('ProposalDetails');
@@ -71,13 +78,24 @@ export function ProposalDiscussionChat({
     [tChat],
   );
   const agentContext = React.useMemo(
-    () => ({
-      kind: 'proposal' as const,
-      documentSlug,
-      documentTitle: title,
-    }),
-    [documentSlug, title],
+    () =>
+      shareCompassRoom
+        ? {
+            kind: 'space_context' as const,
+            sectionKey: compassSectionKey,
+            documentSlug,
+            documentTitle: title,
+          }
+        : {
+            kind: 'proposal' as const,
+            documentSlug,
+            documentTitle: title,
+          },
+    [compassSectionKey, documentSlug, shareCompassRoom, title],
   );
+  const roomType = shareCompassRoom
+    ? HYPHA_ROOM_TYPES.context
+    : HYPHA_ROOM_TYPES.proposal;
 
   if (!isMatrixAvailable) {
     return (
@@ -120,7 +138,7 @@ export function ProposalDiscussionChat({
         initialChatRoomId={initialChatRoomId}
         chatRoomResolved={chatRoomResolved}
         roomTitle={roomTitle}
-        roomType={HYPHA_ROOM_TYPES.proposal}
+        roomType={roomType}
         persistRoomId={persistRoomId}
         spaceSlug={spaceSlug}
         agent={agent}

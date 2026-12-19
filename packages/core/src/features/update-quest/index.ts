@@ -25,6 +25,11 @@ import {
 } from '../../space-quests/constants';
 import { bulletsToMarkdownList } from '../../space-quests/markdown';
 import type { schemaPatchSpaceQuest } from '../../space-quests/validation';
+import {
+  QUEST_WEB_LINK_MAX,
+  blankToNull,
+  isSafeWebLink,
+} from '../../space-quests/web-link';
 import { isCalendarDate } from '../create-quest-draft';
 import { QUESTS_WRITE_SCOPE } from '../create-quest-draft/scope';
 import { resolveHandlesToPeople, type HandleField } from '../mention-people';
@@ -65,20 +70,23 @@ const memberInput = z.object({
 
 const deliverableInput = z.object({
   name: z.string().trim().min(1).max(200),
-  url: z
-    .string()
-    .trim()
-    .max(1000)
-    .refine((value) => value.length === 0 || /^https?:\/\//i.test(value))
-    .nullable()
-    .optional(),
+  url: z.preprocess(
+    blankToNull,
+    z
+      .string()
+      .trim()
+      .max(QUEST_WEB_LINK_MAX)
+      .refine(isSafeWebLink)
+      .nullable()
+      .optional(),
+  ),
   note: z.string().trim().max(1000).nullable().optional(),
 });
 
 /**
  * What an AI client may change on a quest: the app's patch fields, named as the other quest
  * MCP tools name them (title, board, handles, milestone `order`). No person ids, avatars,
- * proposal-document link, or settings flags that get-quest does not show.
+ * or proposal-document link.
  */
 const updateQuestSchema = z
   .object({
@@ -124,6 +132,9 @@ const updateQuestSchema = z
     milestones: z.array(milestoneInput).max(30).optional(),
     members: z.array(memberInput).max(50).optional(),
     deliverables: z.array(deliverableInput).max(40).optional(),
+    stewardHealthSummaries: z.boolean().optional(),
+    memberUpdateAlerts: z.boolean().optional(),
+    deliverablesEnabled: z.boolean().optional(),
   })
   .refine(
     (value) =>
@@ -142,7 +153,10 @@ const updateQuestSchema = z
       value.healthSummary !== undefined ||
       value.milestones !== undefined ||
       value.members !== undefined ||
-      value.deliverables !== undefined,
+      value.deliverables !== undefined ||
+      value.stewardHealthSummaries !== undefined ||
+      value.memberUpdateAlerts !== undefined ||
+      value.deliverablesEnabled !== undefined,
     { message: 'empty', path: ['empty'] },
   );
 
@@ -163,6 +177,7 @@ export const QUEST_UPDATE_CHANGED = [
   'milestones',
   'members',
   'deliverables',
+  'settings',
 ] as const;
 export type QuestUpdateChanged = (typeof QUEST_UPDATE_CHANGED)[number];
 
@@ -205,6 +220,9 @@ const FIELD_RULES: Record<string, string> = {
     'At most 50 members, each a member or delegate named by the handle from hypha_list_members. The list replaces the current members.',
   deliverables:
     'At most 40 deliverables, each a name of 1 to 200 characters and an optional http or https link.',
+  stewardHealthSummaries: 'stewardHealthSummaries must be true or false.',
+  memberUpdateAlerts: 'memberUpdateAlerts must be true or false.',
+  deliverablesEnabled: 'deliverablesEnabled must be true or false.',
   empty: 'Give at least one field to change.',
 };
 
@@ -522,6 +540,34 @@ export async function updateQuest(
       note: item.note ?? null,
     }));
     changed.push('deliverables');
+  }
+
+  if (
+    data.deliverablesEnabled === false &&
+    (data.deliverables?.length ?? 0) > 0
+  ) {
+    return failure(
+      'invalid_input',
+      'Deliverables cannot be disabled while the same change adds deliverables.',
+      { field: 'deliverablesEnabled' },
+    );
+  }
+
+  if (
+    data.stewardHealthSummaries !== undefined ||
+    data.memberUpdateAlerts !== undefined ||
+    data.deliverablesEnabled !== undefined
+  ) {
+    if (data.stewardHealthSummaries !== undefined) {
+      patch.stewardHealthSummaries = data.stewardHealthSummaries;
+    }
+    if (data.memberUpdateAlerts !== undefined) {
+      patch.memberUpdateAlerts = data.memberUpdateAlerts;
+    }
+    if (data.deliverablesEnabled !== undefined) {
+      patch.deliverablesEnabled = data.deliverablesEnabled;
+    }
+    changed.push('settings');
   }
 
   const slot = await rateLimiter.take(questEditRateKey(personId));

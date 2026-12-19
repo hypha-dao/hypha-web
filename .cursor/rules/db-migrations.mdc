@@ -17,6 +17,10 @@ alwaysApply: false
 
 Do not bundle unrelated schema changes into one migration. Each PR should have at most one logical migration intent.
 
+## Ordering
+
+A migration whose journal `when` is older than one already applied is silently skipped. Before adding one, or resolving a `_journal.json` conflict, read "Migration ordering" in `packages/storage-postgres/README.md`.
+
 ## meta/ snapshots
 
 The `migrations/meta/` directory is internal bookkeeping for `drizzle-kit generate` only. Never edit snapshot files manually. `drizzle-kit migrate` (used in CI/CD) never reads them — it only reads `_journal.json` + the `.sql` files.
