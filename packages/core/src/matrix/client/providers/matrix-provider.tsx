@@ -1109,7 +1109,10 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       ) {
         setConnectionStatus('connected');
         setConnectionRetryFailed(false);
-        // The homeserver accepts the token, so there is nothing left to reconnect.
+      }
+      // Only a successful /sync gives `Syncing`. `Prepared` can come from the cache, and `Catchup`
+      // from a request without a token.
+      if (state === MatrixSdk.SyncState.Syncing) {
         setSessionRefreshFailedDuringCall(false);
       }
       if (state !== MatrixSdk.SyncState.Error) return;

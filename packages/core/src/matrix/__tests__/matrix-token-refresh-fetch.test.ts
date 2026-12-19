@@ -252,8 +252,15 @@ describe('an account switch while a refresh is running', () => {
 describe('uploadWithMatrixTokenRefresh', () => {
   const rejected = { httpStatus: 401, errcode: 'M_UNKNOWN_TOKEN' };
 
+  /** `setup`, with the client marked as started. */
+  function setupRunning(...args: Parameters<typeof setup>) {
+    const result = setup(...args);
+    result.client.clientRunning = true;
+    return result;
+  }
+
   it('refreshes through a normal request and repeats the upload once', async () => {
-    const { client } = setup(async () => ({ accessToken: 'new' }));
+    const { client } = setupRunning(async () => ({ accessToken: 'new' }));
     const upload = vi.fn(async () => {
       if (client.getAccessToken() !== 'new') throw rejected;
       return 'mxc://test/1';
@@ -265,7 +272,7 @@ describe('uploadWithMatrixTokenRefresh', () => {
   });
 
   it('gives the upload error back when the refresh fails', async () => {
-    const { client } = setup(offline);
+    const { client } = setupRunning(offline);
     const upload = vi.fn(() => Promise.reject(rejected));
     await expect(uploadWithMatrixTokenRefresh(client, upload)).rejects.toBe(
       rejected,
@@ -275,7 +282,7 @@ describe('uploadWithMatrixTokenRefresh', () => {
 
   it('does not repeat an upload aborted while the token was refreshed', async () => {
     const abort = new AbortController();
-    const { client } = setup(async () => {
+    const { client } = setupRunning(async () => {
       abort.abort();
       return { accessToken: 'new' };
     });
@@ -291,7 +298,9 @@ describe('uploadWithMatrixTokenRefresh', () => {
 
   it('stops waiting for a slow refresh as soon as the upload is aborted', async () => {
     const abort = new AbortController();
-    const { client, request } = setup(() => new Promise(() => undefined));
+    const { client, request } = setupRunning(
+      () => new Promise(() => undefined),
+    );
     const upload = vi.fn(() => Promise.reject(rejected));
     const result = uploadWithMatrixTokenRefresh(client, upload, abort.signal);
     const settled = expect(result).rejects.toBe(rejected);
@@ -301,14 +310,34 @@ describe('uploadWithMatrixTokenRefresh', () => {
     expect(upload).toHaveBeenCalledTimes(1);
   });
 
-  it('does not repeat an upload that failed for another reason', async () => {
-    const { client, request } = setup(async () => ({ accessToken: 'new' }));
-    const tooLarge = { httpStatus: 413 };
-    const upload = vi.fn(() => Promise.reject(tooLarge));
+  it('does not repeat an upload on a client stopped in the meantime', async () => {
+    const { client } = setupRunning(async () => {
+      client.stopClient();
+      return { accessToken: 'new' };
+    });
+    const upload = vi.fn(async () => {
+      if (client.getAccessToken() !== 'new') throw rejected;
+      return 'mxc://test/1';
+    });
     await expect(uploadWithMatrixTokenRefresh(client, upload)).rejects.toBe(
-      tooLarge,
+      rejected,
     );
     expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['is too large', { httpStatus: 413, errcode: 'M_TOO_LARGE' }],
+    ['is refused', { httpStatus: 401, errcode: 'M_UNAUTHORIZED' }],
+  ])('does not repeat an upload that %s', async (_name, failure) => {
+    const { client, sent, request } = setupRunning(async () => ({
+      accessToken: 'new',
+    }));
+    const upload = vi.fn(() => Promise.reject(failure));
+    await expect(uploadWithMatrixTokenRefresh(client, upload)).rejects.toBe(
+      failure,
+    );
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(sent).toHaveLength(0);
     expect(request).not.toHaveBeenCalled();
   });
 });

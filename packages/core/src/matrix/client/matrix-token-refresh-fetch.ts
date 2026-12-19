@@ -158,7 +158,7 @@ export function createMatrixTokenRefreshFetch({
 
 /** Run an upload, which skips `fetchFn`, and repeat it once if the token was rejected. */
 export async function uploadWithMatrixTokenRefresh<R>(
-  client: { whoami: () => Promise<unknown> },
+  client: { whoami: () => Promise<unknown>; clientRunning: boolean },
   upload: () => Promise<R>,
   /** The upload's own abort signal: once it fires, stop waiting and do not repeat the upload. */
   signal?: AbortSignal,
@@ -166,7 +166,7 @@ export async function uploadWithMatrixTokenRefresh<R>(
   try {
     return await upload();
   } catch (error) {
-    if ((error as { httpStatus?: number } | null)?.httpStatus !== 401) {
+    if ((error as { errcode?: string } | null)?.errcode !== 'M_UNKNOWN_TOKEN') {
       throw error;
     }
     // A cheap request through `fetchFn` leaves the client with a working token.
@@ -177,7 +177,8 @@ export async function uploadWithMatrixTokenRefresh<R>(
       signal?.addEventListener('abort', giveUp, { once: true });
       client.whoami().then(() => resolve(), giveUp);
     });
-    if (signal?.aborted) throw error;
+    // A stopped client was replaced, perhaps by another account's: do not upload as the old one.
+    if (signal?.aborted || !client.clientRunning) throw error;
     return upload();
   }
 }
