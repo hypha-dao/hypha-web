@@ -15,7 +15,7 @@ import {
 } from '@hypha-platform/core/space/theme';
 import { parseBearerToken } from '@web/utils/parse-bearer-token';
 
-export const maxDuration = 90;
+export const maxDuration = 120;
 
 const db = connectionFor({ actor: { kind: 'service', name: 'space-theme' } });
 
@@ -111,6 +111,7 @@ function parseThemeJson(raw: unknown): SpaceTheme | null {
 
 const REFERENCE_BYTE_LIMIT = 1_500_000;
 const REFERENCE_DEADLINE_MS = 8_000;
+const AUTH_DEADLINE_MS = 20_000;
 const MAX_REDIRECTS = 3;
 const USER_AGENT = 'HyphaAI/1.0 (+https://hypha.earth; space theme reader)';
 
@@ -396,14 +397,29 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const space = await findSpaceById({ id: parsed.data.spaceId }, { db });
+  const authDeadlineAt = Date.now() + AUTH_DEADLINE_MS;
+  const spaceLookup = await withDeadline(
+    findSpaceById({ id: parsed.data.spaceId }, { db }),
+    remainingMs(authDeadlineAt),
+  );
+  if (!spaceLookup.ok) {
+    return NextResponse.json({ error: 'theme_failed' }, { status: 504 });
+  }
+  const space = spaceLookup.value;
   if (!space) {
     return NextResponse.json({ error: 'Space not found' }, { status: 404 });
   }
-  const interactionAuth = await authorizeSpacePanelInteraction({
-    spaceSlug: space.slug,
-    authToken,
-  });
+  const authLookup = await withDeadline(
+    authorizeSpacePanelInteraction({
+      spaceSlug: space.slug,
+      authToken,
+    }),
+    remainingMs(authDeadlineAt),
+  );
+  if (!authLookup.ok) {
+    return NextResponse.json({ error: 'theme_failed' }, { status: 504 });
+  }
+  const interactionAuth = authLookup.value;
   if (!interactionAuth.authorized) {
     return NextResponse.json(
       { error: interactionAuth.message },
