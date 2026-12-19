@@ -6693,11 +6693,13 @@
         }
       },
       "spaces": {
-        "title": "Hvilke områder kan denne appen lese?",
-        "titleWithWrite": "Hvilke områder kan denne appen lese i og handle for deg i?",
+        "title": "Hvilke av områdene dine kan denne appen få tilgang til?",
         "explicit": {
           "title": "Bare områdene jeg velger",
-          "detail": "Områder du blir med i senere, er ikke inkludert."
+          "detail": "Områder du blir med i senere, er ikke inkludert.",
+          "meaning": "Områdene du velger, og ikke de du blir med i senere.",
+          "publicToo": "Appen kan fortsatt lese det som er offentlig i områder du ikke velger.",
+          "publicDetails": "I områder du ikke velger, leser appen bare det som er offentlig, også din egen offentlige aktivitet. Noe informasjon og alle endringer krever at området er valgt."
         },
         "all": {
           "title": "Alle områdene mine",
@@ -6785,8 +6787,8 @@
     "button": "Koble til agenten min",
     "buttonAria": "Koble AI-agenten min til Hypha",
     "title": "Koble til agenten min",
-    "subtitle": "Koble til med skrivebeskyttet tilgang eller skrivetilgang, begrenset til områdene du velger.",
-    "info": "AI-appen din leser det du ser i Hypha, først etter at du har godkjent den. Du velger områdene (spaces). Skriving er et eget valg når du godkjenner; hvis du tillater det, kan appen skrive uten å spørre igjen. Du kan koble den fra når som helst under Administrer tilkoblede apper.",
+    "subtitle": "Koble til med skrivebeskyttet tilgang eller skrivetilgang. Du velger hvilke av områdene dine den kan bruke.",
+    "info": "AI-appen din leser det du ser i Hypha, først etter at du har godkjent den. Du velger hvilke av områdene (spaces) dine den kan bruke; den kan også lese offentlige områder. Skriving er et eget valg når du godkjenner; hvis du tillater det, kan appen skrive uten å spørre igjen. Du kan koble den fra når som helst under Administrer tilkoblede apper.",
     "moreInfo": "Mer informasjon",
     "chooseApp": "Velg AI-appen din",
     "apps": {

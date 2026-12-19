@@ -5,10 +5,7 @@ import {
   isPersonAllowed,
   listConnectedApps,
 } from '@hypha-platform/auth-server/server';
-import {
-  describeScope,
-  SCOPES_REQUIRING_SPACES_READ,
-} from '@hypha-platform/auth-server/client';
+import { describeScope } from '@hypha-platform/auth-server/client';
 import { requireAuthServerHost } from '../_lib/host-gate';
 import { getAuthServer } from '../_lib/server';
 import {
@@ -152,10 +149,6 @@ export default async function ConnectedAppsPage({
       })),
       reads: app.readsSpaces,
       spacesEditable: app.spacesEditable,
-      // Any scope that acts in the chosen spaces (signals, quests) gives the picker its write title.
-      writes: app.scopes.some((scope) =>
-        (SCOPES_REQUIRING_SPACES_READ as readonly string[]).includes(scope),
-      ),
       spaces:
         app.spaces === null || app.spaces === 'all'
           ? app.spaces

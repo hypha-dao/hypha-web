@@ -18,6 +18,8 @@ export type SpacesListQuery = {
   parentOnly?: boolean;
   omitArchived?: boolean;
   omitSandbox?: boolean;
+  /** Only the spaces the person chose for this app; it narrows, never widens. */
+  chosen?: boolean;
   /** Both absent = the full list, as v1. */
   page?: number;
   pageSize?: number;
@@ -69,6 +71,7 @@ export async function buildSpacesListV2(
       parentOnly: query.parentOnly,
       omitArchived: query.omitArchived,
       omitSandbox: query.omitSandbox,
+      chosen: query.chosen,
       paging: paginated
         ? { offset: (page - 1) * pageSize, limit: pageSize }
         : undefined,

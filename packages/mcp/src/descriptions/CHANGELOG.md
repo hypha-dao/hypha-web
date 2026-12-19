@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.28.0
+
+- The user's choice of spaces adds access and no longer hides what is public (#2785). In a space the user did not choose, the read tools serve what is publicly listed or open, with the user's own membership, votes and quests there; discussions, quest drafts, Pipeline, `needsMyResponse` and every write still need a chosen space. `hypha_list_spaces`: new `chosen` input (only the chosen spaces) and a `chosen` field on each space, also on `hypha_get_space`; `mine` now includes the user's publicly listed spaces they did not choose. The server instructions, the not-found text and the guide's quest-draft and digest steps say so. `hiddenSpaces` of `hypha_list_members` also counts spaces that could not be checked. New error text for `needsMyResponse` in an unchosen space.
+
 ## 1.27.0
 
 - Quest UI parity: `hypha_create_quest_draft` now takes people (`lead`, `members` by `hypha_list_members` `handle`), milestone `owner`/`status`/`tasks` (nested draft tasks with optional `assignee`) and `deliverables`. New read tools `hypha_list_quest_drafts` and `hypha_get_quest_draft` (drafts the user wrote or was invited onto; people by handle, never person ids). New write tools, offered only while writes are on and with `quests:write`: `hypha_update_quest_draft` and `hypha_delete_quest_draft` (delete is author-only). `hypha_update_quest` and `hypha_get_quest` cover the quest settings flags (`stewardHealthSummaries`, `memberUpdateAlerts`, `deliverablesEnabled`); list and get now include the quest’s `board`. Submitting a draft for a vote stays in Hypha (wallet). New error texts for draft conflict, author-only delete, and draft edit/delete timeouts.

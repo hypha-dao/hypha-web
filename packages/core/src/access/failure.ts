@@ -32,6 +32,8 @@ export type FailureCode =
   | 'discussion_unavailable'
   /** A cap on how many items a person may hold was reached (for example quest drafts). */
   | 'limit_reached'
+  /** Needs something private to the person, in a space they did not choose for this client. */
+  | 'not_chosen'
   /** The item is not open for this change in its current state (a quest that is not active). */
   | 'not_active';
 

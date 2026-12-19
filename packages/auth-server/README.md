@@ -85,6 +85,9 @@ person's own computer and never shows its port; an https redirect shows its host
 scheme its scheme. When the page is shown again for an app that is already connected (it asks for a
 new scope), the space picker opens on the spaces the app has now, never on "all my spaces" by default.
 
+The chosen spaces add access, they do not hide what is public: in any other space an app reads only what is
+publicly listed or open, and never writes. The rule is the access policy in `packages/core/src/access/policy.ts`.
+
 Access tokens carry `space_grants` (the chosen spaces) and `client_name` (the name the client
 declared for itself, cleaned and capped at 120 characters, unverified). Access tokens last 10 minutes; refresh tokens
 slide over 90 days. The approval link lasts 10 minutes, the authorization code 60 seconds.

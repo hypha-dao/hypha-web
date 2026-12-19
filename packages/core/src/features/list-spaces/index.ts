@@ -13,7 +13,7 @@ import {
   type SpaceVisibility,
 } from '../../access/chain-reads';
 import { failure, type Failure } from '../../access/failure';
-import { filterSpacesForCaller } from '../../access/policy';
+import { filterSpacesForCaller, isSpaceChosen } from '../../access/policy';
 import { getViewerSpaceIds } from '../../access/viewer-access';
 import type { Space } from '../../space/types';
 import { isSpaceArchived } from '../../space/utils';
@@ -41,7 +41,13 @@ export type ListSpacesInput = {
   /** Hide spaces with a zero member count. */
   omitEmpty?: boolean;
   /**
+   * Keep only the spaces the person chose for this client. It only ever narrows, after the access
+   * policy and before ordering and paging; with "all my spaces" it changes nothing.
+   */
+  chosen?: boolean;
+  /**
    * Keep only the spaces where the caller is a member, or a delegate with a member delegator.
+   * Unchosen spaces count too when they are publicly listed; `chosen` narrows to the chosen ones.
    * Applied AFTER the access policy (it narrows what the caller may see, never widens it) and
    * before ordering and paging, so `total` counts the narrowed set. Needs a verified user with
    * a wallet address; unreadable membership fails the call.
@@ -62,6 +68,8 @@ export type ListSpacesInput = {
 
 /** The same space model as `getSpace` (`SpaceFacts`), with the blocks asked for. */
 export type ListedSpace = SpaceFacts & {
+  /** The person chose this space for the client; `false` = it is listed because it is public. */
+  chosen: boolean;
   visibility?: SpaceVisibilityFacts | null;
   governance?: SpaceGovernanceFacts | null;
 };
@@ -131,11 +139,13 @@ export async function listSpaces(
       spaces = spaces.filter((space) => space.memberCount !== 0);
     }
 
-    const { visible, levels, levelsUnreadable } = await filterSpacesForCaller(
-      spaces,
-      ctx,
-    );
-    if (levelsUnreadable) {
+    const candidates = spaces;
+    const { visible, levels, levelsUnreadable, publicUnreadable } =
+      await filterSpacesForCaller(spaces, ctx, { publicData: true });
+    // Without the public spaces the list would be short without saying so. `mine` with
+    // `authoritative` has its own check below, on the person's spaces only.
+    const publicNeeded = !input.chosen && !(input.mine && input.authoritative);
+    if (levelsUnreadable || (publicUnreadable && publicNeeded)) {
       return failure(
         'access_check_failed',
         'Spaces could not be listed right now.',
@@ -145,6 +155,9 @@ export async function listSpaces(
     // `slugById` stays the whole visible set: a visible parent can be named even when only a
     // child is "mine".
     const slugById = new Map(spaces.map((s) => [s.id, s.slug] as const));
+    if (input.chosen) {
+      spaces = spaces.filter((space) => isSpaceChosen(caller, space.id));
+    }
     if (input.mine) {
       if (caller.kind !== 'user') {
         return failure('unauthenticated', 'A verified user is required.');
@@ -162,6 +175,23 @@ export async function listSpaces(
       // could not be read: an error, never an empty list that looks like "no memberships".
       const viewer = await getViewerSpaceIds(caller.address);
       if (!viewer || (input.authoritative && !viewer.complete)) {
+        return failure(
+          'access_check_failed',
+          'Spaces could not be listed right now.',
+        );
+      }
+      // One of the person's own spaces whose level could not be read was left out by the policy:
+      // with `authoritative` that is a failure too, not a shorter list.
+      if (
+        input.authoritative &&
+        candidates.some(
+          ({ id, web3SpaceId }) =>
+            typeof web3SpaceId === 'number' &&
+            viewer.ids.has(web3SpaceId) &&
+            !levels.has(web3SpaceId) &&
+            (!input.chosen || isSpaceChosen(caller, id)),
+        )
+      ) {
         return failure(
           'access_check_failed',
           'Spaces could not be listed right now.',
@@ -207,7 +237,10 @@ export async function listSpaces(
     ]);
 
     const items = spaces.map((space) => {
-      const out: ListedSpace = toSpaceFacts(space);
+      const out: ListedSpace = {
+        ...toSpaceFacts(space),
+        chosen: isSpaceChosen(caller, space.id),
+      };
       const id = space.web3SpaceId;
       if (input.with?.visibility) {
         const v = typeof id === 'number' ? levels.get(id) : undefined;

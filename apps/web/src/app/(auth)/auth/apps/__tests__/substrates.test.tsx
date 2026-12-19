@@ -68,7 +68,6 @@ const view = (over: Partial<AppView>): AppView => ({
   scopes: [{ scope: 'spaces:read', copyKey: describeScope('spaces:read').key }],
   reads: true,
   spacesEditable: true,
-  writes: false,
   spaces: 'all',
   channelId: 'ch-hypha',
   channelName: 'Hypha',

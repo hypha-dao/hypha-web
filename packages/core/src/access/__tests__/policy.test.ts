@@ -5,7 +5,10 @@ const gate = vi.fn();
 vi.mock('../space-read-gate', () => ({
   authorizeSpaceRead: (...a: unknown[]) => gate(...a),
 }));
-vi.mock('../viewer-access', () => ({ filterSpacesForViewer: vi.fn() }));
+const viewerFilter = vi.fn();
+vi.mock('../viewer-access', () => ({
+  filterSpacesForViewer: (...a: unknown[]) => viewerFilter(...a),
+}));
 
 import { decideSpaceAccess, hasScope } from '../policy';
 
@@ -51,7 +54,31 @@ describe('AccessPolicy: decideSpaceAccess', () => {
     expect(gate).not.toHaveBeenCalled();
   });
 
-  it('an empty grant list grants nothing; null means no restriction', async () => {
+  it('an unchosen space is decided as for a guest, and only for a feature marked public', async () => {
+    const ctx = { actor: mcp([1]), channelId: TEST_CHANNEL_ID };
+    expect(await decideSpaceAccess(space, ctx, { publicData: 'open' })).toEqual(
+      { outcome: 'full', publicOnly: true },
+    );
+    expect(gate).toHaveBeenCalledTimes(1);
+    expect(gate.mock.calls[0]![1]).toEqual({
+      actor: { kind: 'guest' },
+      channelId: TEST_CHANNEL_ID,
+    });
+    // refused: one answer, whatever the level's own refusal says
+    gate.mockResolvedValue({ ok: false, code: 'unauthenticated' });
+    expect(
+      await decideSpaceAccess(space, ctx, { publicData: 'open' }),
+    ).toMatchObject({ outcome: 'none', failure: { code: 'not_found' } });
+    expect(viewerFilter).not.toHaveBeenCalled();
+    // only listed: `minimal`, and only for the feature that asks for it
+    viewerFilter.mockResolvedValue({ visible: [space], levels: new Map() });
+    expect(
+      await decideSpaceAccess(space, ctx, { publicData: 'listed' }),
+    ).toEqual({ outcome: 'minimal', publicOnly: true });
+    expect(viewerFilter.mock.calls[0]![1].actor).toEqual({ kind: 'guest' });
+  });
+
+  it('an empty choice opens nothing that is not public; null means no restriction', async () => {
     expect(
       (
         await decideSpaceAccess(space, {
@@ -122,7 +149,7 @@ describe('AccessPolicy: decideSpaceAccess', () => {
     });
   });
 
-  it('never returns minimal in this release', async () => {
+  it('never returns minimal for a chosen space or an unmarked feature', async () => {
     for (const g of [null, [5], []] as const) {
       const d = await decideSpaceAccess(space, {
         actor: mcp(g as never),

@@ -19,6 +19,7 @@ export const listSpacesInput = z.object({
   includeArchived: z.boolean().optional().describe(P.includeArchived),
   includeEmpty: z.boolean().optional().describe(P.includeEmpty),
   mine: z.boolean().optional().describe(P.mine),
+  chosen: z.boolean().optional().describe(P.chosen),
   include: z
     .array(z.enum(['visibility']))
     .max(1)
@@ -85,6 +86,7 @@ export function registerListSpaces(server: McpServer, deps: McpDeps): void {
             omitFlagArchived: !(args.includeArchived ?? false),
             omitEmpty: !(args.includeEmpty ?? false),
             mine: args.mine ?? false,
+            chosen: args.chosen ?? false,
             // "Which spaces are mine" is a completeness question: never a shorter list.
             authoritative: args.mine ?? false,
             titleOrder: args.order?.[0]?.direction ?? 'asc',

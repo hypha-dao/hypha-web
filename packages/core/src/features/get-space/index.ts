@@ -31,7 +31,12 @@ export type GetSpaceInput = {
 export type { SpaceFacts };
 
 export type SpaceDetail = SpaceFacts & {
-  /** Only the sub-spaces this caller may see (the list rule, applied here). */
+  /** The person chose this space for the client; `false` = only what is public is served. */
+  chosen: boolean;
+  /**
+   * Only the sub-spaces this caller may see (the list rule, applied here). One whose level cannot
+   * be read now is left out.
+   */
   subspaces: SpaceFacts[];
   /** Slug of the parent, only when the caller may see the parent; otherwise `null`. */
   parentSlug: string | null;
@@ -72,7 +77,9 @@ async function visibleParentSlug(
   try {
     const parent = await findSpaceById(ctx, { id: parentId });
     if (!parent) return null;
-    const { visible } = await filterSpacesForCaller([parent], ctx);
+    const { visible } = await filterSpacesForCaller([parent], ctx, {
+      publicData: true,
+    });
     return visible[0]?.slug ?? null;
   } catch (error) {
     console.error('[features] parent lookup failed', error);
@@ -93,7 +100,9 @@ export async function getSpace(
     const host = await findSpaceHostFieldsBySlug(ctx, { slug });
     if (!host) return failure('not_found', 'Space not found');
 
-    const decision = await decideSpaceAccess(host, ctx);
+    const decision = await decideSpaceAccess(host, ctx, {
+      publicData: 'open',
+    });
     if (decision.outcome === 'none') {
       return decision.failure.code === 'access_check_failed'
         ? decision.failure
@@ -126,7 +135,9 @@ export async function getSpace(
           ? optional(readSpaceGovernanceBatch([id]))
           : Promise.resolve(null),
         readChainClock(),
-        filterSpacesForCaller(space.subspaces ?? [], ctx),
+        filterSpacesForCaller(space.subspaces ?? [], ctx, {
+          publicData: true,
+        }),
         visibleParentSlug(space.parentId, ctx),
         // A database read on the checked space: if it fails, the call fails.
         readSignalWorkflowConfig(ctx, { spaceId: host.id }),
@@ -141,6 +152,7 @@ export async function getSpace(
 
     const out: SpaceDetail = {
       ...toFacts(space),
+      chosen: decision.publicOnly !== true,
       subspaces: siblings.visible.map(toFacts),
       parentSlug,
       signalBoards: signalBoardsOf(workflow),

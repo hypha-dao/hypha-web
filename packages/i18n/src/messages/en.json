@@ -6710,11 +6710,13 @@
         }
       },
       "spaces": {
-        "title": "Which spaces can this app read?",
-        "titleWithWrite": "In which spaces can this app read and act for you?",
+        "title": "Which of your spaces can this app access?",
         "explicit": {
           "title": "Only the spaces I choose",
-          "detail": "Spaces you join later are not included."
+          "detail": "Spaces you join later are not included.",
+          "meaning": "The spaces you select, and not the ones you join later.",
+          "publicToo": "The app can still read what is public in spaces you don't choose.",
+          "publicDetails": "In spaces you don't choose, the app reads only what is public, including your own public activity. Some information and all changes need a chosen space."
         },
         "all": {
           "title": "All my spaces",
@@ -6802,8 +6804,8 @@
     "button": "Connect my agent",
     "buttonAria": "Connect my AI agent to Hypha",
     "title": "Connect my agent",
-    "subtitle": "Connect with read-only or write access, limited to the spaces you choose.",
-    "info": "Your AI app reads what you can see in Hypha, only after you approve it. You choose the spaces. Writing is a separate choice when you approve; if you allow it, the app can write without asking again. You can disconnect it any time under Manage connected apps.",
+    "subtitle": "Connect with read-only or write access. You choose which of your spaces it can use.",
+    "info": "Your AI app reads what you can see in Hypha, only after you approve it. You choose which of your spaces it can use; it can also read public spaces. Writing is a separate choice when you approve; if you allow it, the app can write without asking again. You can disconnect it any time under Manage connected apps.",
     "moreInfo": "More information",
     "chooseApp": "Choose your AI app",
     "apps": {

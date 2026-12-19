@@ -35,7 +35,9 @@ export async function getSignal(
     });
     if (!host) return failure('not_found', 'Space not found');
 
-    const decision = await decideSpaceAccess(host, ctx);
+    const decision = await decideSpaceAccess(host, ctx, {
+      publicData: 'open',
+    });
     if (decision.outcome === 'none') {
       return decision.failure.code === 'access_check_failed'
         ? decision.failure

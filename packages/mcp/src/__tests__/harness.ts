@@ -17,6 +17,7 @@ export const rawSpace = (over: Record<string, unknown> = {}) => ({
   description: 'A space',
   parentId: null,
   web3SpaceId: 11,
+  chosen: true,
   flags: [],
   memberCount: 3,
   links: [],
