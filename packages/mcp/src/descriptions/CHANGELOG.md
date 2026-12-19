@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.27.0
+
+- Quest UI parity: `hypha_create_quest_draft` now takes people (`lead`, `members` by `hypha_list_members` `handle`), milestone `owner`/`status`/`tasks` (nested draft tasks with optional `assignee`) and `deliverables`. New read tools `hypha_list_quest_drafts` and `hypha_get_quest_draft` (drafts the user wrote or was invited onto; people by handle, never person ids). New write tools, offered only while writes are on and with `quests:write`: `hypha_update_quest_draft` and `hypha_delete_quest_draft` (delete is author-only). `hypha_update_quest` and `hypha_get_quest` cover the quest settings flags (`stewardHealthSummaries`, `memberUpdateAlerts`, `deliverablesEnabled`); list and get now include the quest’s `board`. Submitting a draft for a vote stays in Hypha (wallet). New error texts for draft conflict, author-only delete, and draft edit/delete timeouts.
+
 ## 1.26.0
 
 - Pipeline: new read tools `hypha_get_pipeline_config`, `hypha_list_deals` and `hypha_get_deal` (tracks and stages the space configures; opportunities filtered by track, stage, status, owner or search; full details including notes and contacts without emails or person ids). New write tools, offered only while writes are on and with `pipeline:write`: `hypha_create_deal`, `hypha_update_deal` (including moving between tracks and stages) and `hypha_delete_deal`. Pipeline must be on in the space; the user must be a member or a delegate. People are named by `hypha_list_members` `handle`. New error texts and a step-up text for `pipeline:write`.

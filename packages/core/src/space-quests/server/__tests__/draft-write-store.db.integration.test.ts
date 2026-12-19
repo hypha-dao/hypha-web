@@ -104,18 +104,20 @@ describe.skipIf(!HAS_DB)('quest draft write store (database)', () => {
 
   it('a repeated call matches the draft as stored in jsonb (key order not kept)', async () => {
     const feature = await import('../../../features/create-quest-draft');
-    const built = feature.buildQuestDraftPayload({
-      spaceSlug: `${PREFIX}-space`,
-      title: 'Stored twice',
-      goal: 'Every home has clean water.',
-      scopeIn: ['Wells'],
-      successCriteria: 'Water flows',
-      milestones: [
-        { name: 'Survey', description: 'Map', dueDate: '2027-01-15' },
-      ],
-      rewards: [{ amount: '500', token: 'HYPHA' }],
-      targetDate: '2027-03-01',
-    } as never);
+    const milestones = [
+      { name: 'Survey', description: 'Map', dueDate: '2027-01-15' },
+    ];
+    const built = feature.buildQuestDraftPayload(
+      {
+        title: 'Stored twice',
+        goal: 'Every home has clean water.',
+        scopeIn: ['Wells'],
+        successCriteria: 'Water flows',
+        rewards: [{ amount: '500', token: 'HYPHA' }],
+        targetDate: '2027-03-01',
+      },
+      feature.peopleWithoutHandles(milestones),
+    );
     if (!built.ok) throw new Error('payload not built');
     const call = () =>
       store.createQuestDraftUnlessDuplicate(

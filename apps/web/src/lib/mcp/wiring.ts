@@ -23,7 +23,9 @@ import {
   getCompassSectionDiscussion,
   getMyVote,
   getQuest,
+  getQuestDraft,
   getQuestTask,
+  listQuestDrafts,
   getSignal,
   getSignalDiscussion,
   getSpace,
@@ -39,9 +41,11 @@ import {
   listSpaces,
   mcpClientOrigin,
   patchQuest,
+  patchQuestDraft,
   patchQuestTask,
   postQuestUpdate,
   removeQuest,
+  removeQuestDraft,
   recordSignalUpvoteOnChain,
   resolveCaller,
   bindCallerToChannel,
@@ -246,6 +250,10 @@ export const mcpHandlers = createMcpRequestHandlers({
         listQuestTasks(input, { actor: caller, channelId }),
       getQuestTask: (input, caller) =>
         getQuestTask(input, { actor: caller, channelId }),
+      listQuestDrafts: (input, caller) =>
+        listQuestDrafts(input, { actor: caller, channelId }),
+      getQuestDraft: (input, caller) =>
+        getQuestDraft(input, { actor: caller, channelId }),
       getMyVote: ({ spaceSlug, documentSlug }, caller) =>
         getMyVote({ spaceSlug, documentSlug }, { actor: caller, channelId }),
       getMyMembership: ({ spaceSlug }, caller) =>
@@ -299,6 +307,20 @@ export const mcpHandlers = createMcpRequestHandlers({
         const ctx = writeContext(caller, channelId);
         if (!ctx) return notAllowed();
         return createQuestDraft(input, ctx, {
+          rateLimiter: getQuestDraftLimiter(),
+        });
+      },
+      updateQuestDraft: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return patchQuestDraft(input, ctx, {
+          rateLimiter: getQuestDraftLimiter(),
+        });
+      },
+      deleteQuestDraft: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return removeQuestDraft(input, ctx, {
           rateLimiter: getQuestDraftLimiter(),
         });
       },

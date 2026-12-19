@@ -38,6 +38,14 @@ import type {
   ListQuestTasksData,
   GetQuestTaskInput,
   QuestTaskDetail,
+  ListQuestDraftsInput,
+  ListQuestDraftsData,
+  GetQuestDraftInput,
+  QuestDraftDetail,
+  UpdateQuestDraftInput,
+  UpdatedQuestDraft,
+  DeleteQuestDraftInput,
+  DeletedQuestDraft,
   CreateQuestTaskInput,
   CreatedQuestTask,
   UpdateQuestTaskInput,
@@ -156,6 +164,14 @@ export type McpFeatures = {
     input: GetQuestTaskInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: QuestTaskDetail } | Failure>;
+  listQuestDrafts(
+    input: ListQuestDraftsInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListQuestDraftsData } | Failure>;
+  getQuestDraft(
+    input: GetQuestDraftInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: QuestDraftDetail } | Failure>;
   getMyMembership(
     input: { spaceSlug: string },
     caller: UserCaller,
@@ -186,6 +202,14 @@ export type McpFeatures = {
     input: CreateQuestDraftInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: CreatedQuestDraft } | Failure>;
+  updateQuestDraft(
+    input: UpdateQuestDraftInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: UpdatedQuestDraft } | Failure>;
+  deleteQuestDraft(
+    input: DeleteQuestDraftInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: DeletedQuestDraft } | Failure>;
   postQuestUpdate(
     input: PostQuestUpdateInput,
     caller: UserCaller,

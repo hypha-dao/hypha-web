@@ -320,6 +320,8 @@ describe('the real SDK client against the handler', () => {
       'hypha_get_quest',
       'hypha_list_quest_tasks',
       'hypha_get_quest_task',
+      'hypha_list_quest_drafts',
+      'hypha_get_quest_draft',
       'hypha_list_compass_sections',
       'hypha_get_compass_section',
       'hypha_get_compass_section_discussion',
@@ -719,6 +721,8 @@ describe('the write tool and the step-up (#2744)', () => {
 
   it.each([
     'hypha_create_quest_draft',
+    'hypha_update_quest_draft',
+    'hypha_delete_quest_draft',
     'hypha_post_quest_update',
     'hypha_create_quest_task',
     'hypha_update_quest_task',
@@ -823,6 +827,8 @@ describe('the write tool and the step-up (#2744)', () => {
       'hypha_vote_signal',
       'hypha_comment_signal',
       'hypha_create_quest_draft',
+      'hypha_update_quest_draft',
+      'hypha_delete_quest_draft',
       'hypha_post_quest_update',
       'hypha_create_quest_task',
       'hypha_update_quest_task',
@@ -870,6 +876,8 @@ describe('the write tool and the step-up (#2744)', () => {
     expect(names).not.toContain('hypha_vote_signal');
     expect(names).not.toContain('hypha_comment_signal');
     expect(names).not.toContain('hypha_create_quest_draft');
+    expect(names).not.toContain('hypha_update_quest_draft');
+    expect(names).not.toContain('hypha_delete_quest_draft');
     expect(names).not.toContain('hypha_post_quest_update');
     expect(names).not.toContain('hypha_create_quest_task');
     expect(names).not.toContain('hypha_update_quest_task');
