@@ -77,7 +77,7 @@ export function energyAxisUnitForPeriod(
   period: string,
 ): 'hour' | 'day' | 'week' | 'month' {
   if (period === '1d') return 'hour';
-  if (period === '12m') return 'month';
+  if (period === '12m' || period === '2m') return 'month';
   if (period === '12w') return 'week';
   return 'day';
 }
