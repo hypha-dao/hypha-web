@@ -173,7 +173,7 @@ describe('a failed refresh', () => {
   });
 });
 
-describe('a 401 without M_UNKNOWN_TOKEN', () => {
+describe('a 401 that is a refusal or a password prompt', () => {
   it.each([
     ['a refusal', { errcode: 'M_UNAUTHORIZED', error: 'No' }],
     ['a password prompt', { flows: [{ stages: ['m.login.password'] }] }],
@@ -186,6 +186,18 @@ describe('a 401 without M_UNKNOWN_TOKEN', () => {
     expect(sent).toHaveLength(1);
     expect(request).not.toHaveBeenCalled();
     expect(loggedOut).not.toHaveBeenCalled();
+  });
+
+  it('is not repeated for a password prompt with M_UNKNOWN_TOKEN', async () => {
+    const { client, sent, request, loggedOut } = setup(
+      async () => ({ accessToken: 'new' }),
+      { ...UNKNOWN_TOKEN, flows: [{ stages: ['m.login.password'] }] },
+    );
+    await expect(client.whoami()).rejects.toMatchObject(UNKNOWN_TOKEN);
+    expect(sent).toHaveLength(1);
+    expect(request).not.toHaveBeenCalled();
+    // The SDK reports this code as a logout, and the provider then recovers the session.
+    expect(loggedOut).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Ensures matrix-js-sdk is exactly 43.0.0, both resolved and declared in each package.json.
- * Also fails if `apps/web` vs `packages/*` resolve different `matrix-js-sdk` versions.
+ * Also fails if a package cannot resolve it, or if packages resolve different versions.
  * Run from repo root: node scripts/check-matrix-js-sdk-version.mjs (root `pnpm run lint` runs this first)
  */
 import { readFileSync } from 'node:fs';
@@ -18,13 +18,15 @@ const PACKAGE_JSON_PATHS = [
   'packages/core/package.json',
 ];
 /** `matrix-js-sdk` is a direct dep of `apps/web` and workspace packages, not the root. */
-const requireResolvers = PACKAGE_JSON_PATHS.map((path) =>
-  createRequire(join(root, path)),
-);
+const requireResolvers = PACKAGE_JSON_PATHS.map((path) => ({
+  path,
+  req: createRequire(join(root, path)),
+}));
 
 function readMatrixPackageJson() {
   const byVersion = new Map();
-  for (const req of requireResolvers) {
+  const unresolved = [];
+  for (const { path, req } of requireResolvers) {
     try {
       const entry = req.resolve('matrix-js-sdk');
       const installRoot = resolve(dirname(entry), '..');
@@ -33,10 +35,17 @@ function readMatrixPackageJson() {
       );
       byVersion.set(pkg.version || 'unknown', installRoot);
     } catch {
-      /* try next */
+      unresolved.push(path);
     }
   }
-  if (byVersion.size === 0) return null;
+  if (unresolved.length > 0) {
+    console.error(
+      `check-matrix-js-sdk-version: matrix-js-sdk not found from:\n  ${unresolved.join(
+        '\n  ',
+      )}\nRun \`pnpm install\` from the repo root.`,
+    );
+    process.exit(1);
+  }
   if (byVersion.size > 1) {
     const lines = [...byVersion.entries()].map(
       ([v, root]) => `  ${v} — ${root}`,
@@ -52,13 +61,6 @@ function readMatrixPackageJson() {
 }
 
 const pkg = readMatrixPackageJson();
-if (!pkg) {
-  console.error(
-    'check-matrix-js-sdk-version: matrix-js-sdk not found. Run `pnpm install` from the repo root (expect hoisted or apps/web link).',
-  );
-  process.exit(1);
-}
-
 const version = pkg.version || '';
 const wrong = PACKAGE_JSON_PATHS.flatMap((path) => {
   const { dependencies } = JSON.parse(readFileSync(join(root, path), 'utf8'));

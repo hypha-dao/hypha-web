@@ -31,7 +31,7 @@ Use the table below and record **server name**, **date**, and **result** in your
 
 **Enforcement:**
 
-- **Script:** `scripts/check-matrix-js-sdk-version.mjs` — run from repo root; exits **0** only if the **resolved** `matrix-js-sdk` is **43.x**, the same in every package.
+- **Script:** `scripts/check-matrix-js-sdk-version.mjs` — run from repo root; exits **0** only if every package declares and resolves `matrix-js-sdk` **43.0.0**. A package where it cannot be resolved fails the check.
 - **npm script:** `pnpm run check:matrix-sdk` (root `package.json`).
 
 **CI:** The root `pnpm run lint` script runs `check:matrix-sdk` first, so any workflow that uses the monorepo lint task enforces the version policy.

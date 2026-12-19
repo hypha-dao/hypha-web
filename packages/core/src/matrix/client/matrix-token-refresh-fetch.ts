@@ -115,7 +115,8 @@ export function createMatrixTokenRefresher<T extends MatrixToken>(
  * Hypha issues Matrix tokens itself, and matrix-js-sdk 43 only refreshes tokens over OAuth2. This
  * `fetchFn` keeps our refresh: when the homeserver rejects the token, get a new one and retry once.
  *
- * - A 401 without M_UNKNOWN_TOKEN (a refusal, or a request for a password): left as it is.
+ * - A 401 without M_UNKNOWN_TOKEN (a refusal), or with `flows` (a request for a password): left as
+ *   it is.
  * - No session to refresh: the 401 goes to the SDK, which stops syncing and reports the logout.
  * - The refresh failed: throw, so the SDK sees a lost connection and `/sync` keeps retrying. With
  *   the 401 it would stop for good, and a call in progress could not recover.
@@ -140,8 +141,8 @@ export function createMatrixTokenRefreshFetch({
     const body = (await response
       .clone()
       .json()
-      .catch(() => null)) as { errcode?: string } | null;
-    if (body?.errcode !== 'M_UNKNOWN_TOKEN') return response;
+      .catch(() => null)) as { errcode?: string; flows?: unknown } | null;
+    if (body?.errcode !== 'M_UNKNOWN_TOKEN' || body.flows) return response;
 
     let token: string | null | undefined;
     try {
