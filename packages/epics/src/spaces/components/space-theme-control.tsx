@@ -274,9 +274,9 @@ export function SpaceThemeControl({
 
   // Editing references must not apply a stale proposal that was already in flight.
   React.useEffect(() => {
+    proposalTicket.current += 1;
     setBusy((current) => {
       if (current === 'save') return current;
-      proposalTicket.current += 1;
       return current === 'propose' ? null : current;
     });
   }, [referenceFingerprint]);
@@ -358,6 +358,7 @@ export function SpaceThemeControl({
     try {
       const images = await readFiles(files);
       const attachmentDocs = await readThemeDocuments(documents);
+      if (ticket !== proposalTicket.current) return;
       const siteLink = link.trim();
       const videoLink = showVideo ? videoUrl.trim() : '';
       const response = await fetch('/api/v1/spaces/theme', {

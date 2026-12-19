@@ -108,8 +108,31 @@ function parseThemeJson(raw: unknown): SpaceTheme | null {
 }
 
 const REFERENCE_BYTE_LIMIT = 1_500_000;
+const REFERENCE_DEADLINE_MS = 8_000;
 const MAX_REDIRECTS = 3;
 const USER_AGENT = 'HyphaAI/1.0 (+https://hypha.earth; space theme reader)';
+
+function remainingMs(deadlineAt: number): number {
+  return Math.max(0, deadlineAt - Date.now());
+}
+
+async function withDeadline<T>(
+  work: Promise<T>,
+  ms: number,
+): Promise<{ ok: true; value: T } | { ok: false }> {
+  if (ms <= 0) return { ok: false };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work.then((value) => ({ ok: true as const, value })),
+      new Promise<{ ok: false }>((resolve) => {
+        timer = setTimeout(() => resolve({ ok: false }), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 type ReferenceResult =
   | { kind: 'text'; text: string }
@@ -156,12 +179,17 @@ async function pinnedAddress(
 function readPinned(
   url: URL,
   target: { address: string; family: 4 | 6 },
+  timeoutMs: number,
 ): Promise<
   | { status: number; type: string; bytes: Uint8Array }
   | { redirect: string | null }
   | { code: string }
 > {
   return new Promise((resolve) => {
+    if (timeoutMs <= 0) {
+      resolve({ code: 'link_unread' });
+      return;
+    }
     let settled = false;
     let deadline: ReturnType<typeof setTimeout> | undefined;
     const finish = (
@@ -188,7 +216,7 @@ function readPinned(
           Accept: 'text/html,image/*,*/*;q=0.1',
           'Accept-Encoding': 'identity',
         },
-        timeout: 8000,
+        timeout: timeoutMs,
         lookup: (_hostname, _options, callback) => {
           callback(null, target.address, target.family);
         },
@@ -232,7 +260,7 @@ function readPinned(
     deadline = setTimeout(() => {
       req.destroy();
       finish({ code: 'link_unread' });
-    }, 8000);
+    }, timeoutMs);
     req.on('timeout', () => {
       req.destroy();
       finish({ code: 'link_unread' });
@@ -298,15 +326,24 @@ function skipUntilEndTag(
 }
 
 async function readPublicReference(link: string): Promise<ReferenceResult> {
+  const deadlineAt = Date.now() + REFERENCE_DEADLINE_MS;
   let current = normalizeThemeLink(link);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    if (remainingMs(deadlineAt) <= 0) {
+      return { kind: 'error', code: 'link_unread' };
+    }
     if (!isPublicHttpsUrl(current)) {
       return { kind: 'error', code: 'link_private' };
     }
     const url = new URL(current);
-    const target = await pinnedAddress(url.hostname);
+    const looked = await withDeadline(
+      pinnedAddress(url.hostname),
+      remainingMs(deadlineAt),
+    );
+    if (!looked.ok) return { kind: 'error', code: 'link_unread' };
+    const target = looked.value;
     if (!target) return { kind: 'error', code: 'link_private' };
-    const read = await readPinned(url, target);
+    const read = await readPinned(url, target, remainingMs(deadlineAt));
     if ('code' in read) return { kind: 'error', code: read.code };
     if ('redirect' in read) {
       if (!read.redirect) return { kind: 'error', code: 'link_redirect' };
@@ -520,10 +557,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'theme_failed' }, { status: 502 });
   }
 
-  const payload = (await completion.json()) as {
-    choices?: Array<{ message?: { content?: unknown } }>;
-  };
-  const theme = parseThemeJson(payload.choices?.[0]?.message?.content);
+  let payload: unknown;
+  try {
+    payload = await completion.json();
+  } catch {
+    return NextResponse.json({ error: 'theme_failed' }, { status: 502 });
+  }
+  if (!payload || typeof payload !== 'object') {
+    return NextResponse.json({ error: 'theme_failed' }, { status: 502 });
+  }
+  const choices = (payload as { choices?: unknown }).choices;
+  const first = Array.isArray(choices) ? choices[0] : undefined;
+  const content =
+    first && typeof first === 'object'
+      ? (first as { message?: { content?: unknown } }).message?.content
+      : undefined;
+  const theme = parseThemeJson(content);
   if (!theme) {
     return NextResponse.json({ error: 'theme_unreadable' }, { status: 422 });
   }
