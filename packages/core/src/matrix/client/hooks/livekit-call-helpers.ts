@@ -385,6 +385,39 @@ export function participantHasLiveMicrophone(
 }
 
 /**
+ * #2857: turns the microphone on or off; the latest request wins. A microphone still starting (a
+ * permission prompt left open) can't be muted yet: LiveKit stops waiting for it after 10 s and
+ * publishes it live once allowed, so the request that started it mutes it. Resolves to whether
+ * the request took effect.
+ */
+export async function requestMicrophoneMuted(
+  participant: Pick<
+    LocalParticipant,
+    'getTrackPublication' | 'setMicrophoneEnabled'
+  >,
+  muted: boolean,
+  wantedMuted: { current: boolean },
+  /** Before turning it on: the device list, the saved microphone. */
+  prepare: () => Promise<unknown>,
+  options?: AudioCaptureOptions,
+): Promise<boolean> {
+  wantedMuted.current = muted;
+  if (muted) {
+    await participant.setMicrophoneEnabled(false);
+    return !participantHasLiveMicrophone(participant);
+  }
+  await prepare();
+  if (wantedMuted.current) return false;
+  await participant.setMicrophoneEnabled(true, options);
+  if (wantedMuted.current) {
+    await participant.setMicrophoneEnabled(false);
+    return false;
+  }
+  /** LiveKit can resolve with nothing published. */
+  return participantHasLiveMicrophone(participant);
+}
+
+/**
  * #2857: the microphone published already muted. Others see it muted (no track at all would show
  * no mic-off icon) and hear nothing; unmuting later finds this publication and unmutes it.
  */

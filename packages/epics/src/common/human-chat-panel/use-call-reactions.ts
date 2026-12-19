@@ -184,8 +184,14 @@ export function useCallReactions({
   );
 
   const addStatus = useCallback((entry: StatusEntry) => {
-    arrivedRef.current.add(`${entry.kind}|${entry.membershipEventId}`);
-    if (loweredRef.current.has(entry.eventId)) return;
+    const arrival = `${entry.kind}|${entry.membershipEventId}`;
+    const first = !arrivedRef.current.has(arrival);
+    arrivedRef.current.add(arrival);
+    if (loweredRef.current.has(entry.eventId)) {
+      /** Not shown, but it ends the hold of an older copy, which may be on screen. */
+      if (first) bumpStatus();
+      return;
+    }
     setStatuses((prev) => new Map(prev).set(entry.eventId, entry));
   }, []);
 
@@ -531,12 +537,8 @@ export function useCallReactions({
         return { events, complete: false };
       };
       void readAll()
-        .then(({ events, complete }) => {
+        .then(async ({ events, complete }) => {
           if (superseded()) return;
-          readFailuresRef.current.delete(eventId);
-          /** Cut short, a hand may be missing: nobody's is lowered for them on that. */
-          if (complete) setSettledReads((prev) => new Set(prev).add(eventId));
-          else console.warn('[call-reactions] read only part of the hands');
           const found = new Set(
             events.map((event) => receiveStatus(event)?.eventId),
           );
@@ -544,11 +546,11 @@ export function useCallReactions({
            * Missing from a read is not removed: the server may not have indexed a just-sent one
            * yet. Only the event itself, redacted, says it is gone.
            */
-          for (const id of known) {
-            if (found.has(id) || loweredRef.current.has(id)) continue;
-            void client
-              .fetchRoomEvent(callRoomId, id)
-              .then((raw) => {
+          const checks = await Promise.allSettled(
+            known
+              .filter((id) => !found.has(id) && !loweredRef.current.has(id))
+              .map(async (id) => {
+                const raw = await client.fetchRoomEvent(callRoomId, id);
                 if (roomKeyRef.current !== callRoomId) return;
                 const content = raw.content as
                   | Record<string, unknown>
@@ -560,12 +562,16 @@ export function useCallReactions({
                   removedRef.current.add(id);
                   dropStatus(id);
                 }
-              })
-              .catch((error: unknown) => {
-                /** Unknown: kept until a redaction or the next read says otherwise. */
-                console.warn('[call-reactions] could not check a hand', error);
-              });
-          }
+              }),
+          );
+          if (superseded()) return;
+          /** Unknown: kept for now, and the retry below reads and checks again. */
+          const failed = checks.find((check) => check.status === 'rejected');
+          if (failed) throw failed.reason;
+          readFailuresRef.current.delete(eventId);
+          /** Cut short, a hand may be missing: nobody's is lowered for them on that. */
+          if (complete) setSettledReads((prev) => new Set(prev).add(eventId));
+          else console.warn('[call-reactions] read only part of the hands');
         })
         .catch((error: unknown) => {
           console.warn('[call-reactions] could not read raised hands', error);

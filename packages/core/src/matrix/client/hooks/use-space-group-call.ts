@@ -159,8 +159,8 @@ import {
   sameLocalPreviewTracks,
   matrixUserIdFromLiveKitParticipant,
   participantHasLiveCamera,
-  participantHasLiveMicrophone,
   publishMutedMicrophone,
+  requestMicrophoneMuted,
   readParticipantsFromLiveKitRoom,
   readParticipantsFromRtcMemberships,
   syncLocalMuteStateFromRoom,
@@ -561,6 +561,8 @@ export function useSpaceGroupCall(
   const uploadedBackgroundImagesRef = useRef<Readonly<
     Record<string, string>
   > | null>(null);
+  /** #2857: what the latest microphone request asked for; one still starting follows it. */
+  const microphoneWantedMutedRef = useRef(false);
   /** Bumped on every camera on/off request and on cleanup; a pending effect start checks it. */
   const cameraRequestEpochRef = useRef(0);
   /** The camera state the latest request asked for; recovery follows it (#2563). */
@@ -1867,6 +1869,11 @@ export function useSpaceGroupCall(
         setBackgroundEffectStatus('failed');
         return cameraOn;
       }
+      /** #2857: turned off while it was starting, when LiveKit may have had nothing to mute yet. */
+      if (!cameraRequestedOnRef.current) {
+        await participant.setCameraEnabled(false);
+        return false;
+      }
       void reconcileBackgroundEffect('camera-on');
       // Permission is granted now: the picker gets ids and labels (#2789).
       void refreshCameraDevices();
@@ -2644,18 +2651,19 @@ export function useSpaceGroupCall(
     async (muted: boolean) => {
       const lkRoom = liveKitRoomRef.current;
       if (!lkRoom) return false;
-      if (!muted) await prepareMicrophoneForEnable(lkRoom);
-      await lkRoom.localParticipant.setMicrophoneEnabled(
-        !muted,
+      const applied = await requestMicrophoneMuted(
+        lkRoom.localParticipant,
+        muted,
+        microphoneWantedMutedRef,
+        () => prepareMicrophoneForEnable(lkRoom),
         constraintsForVoicePreset(voiceProcessingPresetRef.current),
       );
       // #2797: counted once it took effect. A failed unmute (mic just unplugged) must not stop
       // the unplug recovery from bringing the microphone back, which is what the member asked.
-      noteMicrophoneMuteRequest();
+      if (applied) noteMicrophoneMuteRequest();
       syncLocalMuteState(lkRoom);
       scheduleFeedBatched();
-      /** LiveKit can resolve with nothing published (a permission prompt left open). */
-      return muted || participantHasLiveMicrophone(lkRoom.localParticipant);
+      return applied;
     },
     [
       noteMicrophoneMuteRequest,

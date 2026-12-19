@@ -253,7 +253,7 @@ describe('createCallStatusReconciler', () => {
     log.length = 0;
     reconciler.setAway(true);
     await settle();
-    expect(log).toEqual(['send away $m1', 'redact $hand1']);
+    expect(log).toEqual(['send away $m1']);
 
     refuse.clear();
     log.length = 0;
@@ -286,6 +286,65 @@ describe('createCallStatusReconciler', () => {
     log.length = 0;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(log[0]).toMatch(/^send hand \$m2/);
+  });
+
+  it('takes another device’s Away down while taking its hand down keeps failing', async () => {
+    const { reconciler, refuse, log } = setup();
+    refuse.set('$phoneHand', new Error('offline'));
+    reconciler.withdraw(['$phoneHand']);
+    reconciler.setAway(false, ['$phoneAway']);
+    await settle();
+    expect(log).toContain('redact $phoneAway');
+
+    refuse.clear();
+    log.length = 0;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(log).toEqual(['redact $phoneHand']);
+  });
+
+  it('takes another device’s hand down while sending Away keeps failing, and never sends a hand without it', async () => {
+    const { reconciler, send, log } = setup();
+    send.mockRejectedValue(new Error('offline'));
+    reconciler.setAway(true);
+    await settle();
+    reconciler.withdraw(['$phone']);
+    reconciler.raise(100);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(log).toEqual(['redact $phone']);
+    expect(send.mock.calls.every(([kind]) => kind === 'away')).toBe(true);
+  });
+
+  it('keeps a newer Away when the send of an earlier one was taken back elsewhere', async () => {
+    const { reconciler, state, log, release } = setup();
+    state.holdSends = true;
+    reconciler.setAway(true);
+    await settle();
+    reconciler.setAway(false);
+    reconciler.setAway(true);
+    expect(reconciler.removedElsewhere('$away1')).toBeNull();
+    await release();
+
+    expect(log).toEqual(['send away $m1', 'send away $m1']);
+    expect(reconciler.getDesired().away).toBe(true);
+  });
+
+  it('waits longer between tries of what keeps failing, and stops on a reset', async () => {
+    const { reconciler, refuse, redact } = setup();
+    refuse.set('$phone', new Error('offline'));
+    reconciler.withdraw(['$phone']);
+    await settle();
+    for (const [wait, tries] of [
+      [999, 1],
+      [1, 2],
+      [1_999, 2],
+      [1, 3],
+    ] as const) {
+      await vi.advanceTimersByTimeAsync(wait);
+      expect(redact).toHaveBeenCalledTimes(tries);
+    }
+    reconciler.reset();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(redact).toHaveBeenCalledTimes(3);
   });
 });
 

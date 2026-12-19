@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   participantHasLiveMicrophone,
   publishMutedMicrophone,
+  requestMicrophoneMuted,
 } from '../livekit-call-helpers';
 
 type MicRoom = Parameters<typeof publishMutedMicrophone>[0];
@@ -50,5 +51,64 @@ describe('participantHasLiveMicrophone', () => {
       getTrackPublication: () => publication,
     } as unknown as Mic;
     expect(participantHasLiveMicrophone(participant)).toBe(live);
+  });
+});
+
+describe('requestMicrophoneMuted', () => {
+  /** As LiveKit: turning off what is not published yet does nothing. */
+  function setupMic() {
+    const mic: { publication?: { track: object; isMuted: boolean } } = {};
+    const prompts: (() => void)[] = [];
+    const participant = {
+      getTrackPublication: () => mic.publication,
+      setMicrophoneEnabled: vi.fn(async (enabled: boolean) => {
+        if (mic.publication) mic.publication.isMuted = !enabled;
+        else if (enabled) {
+          await new Promise<void>((allow) => prompts.push(allow));
+          mic.publication = { track: {}, isMuted: false };
+        }
+      }),
+    } as unknown as Parameters<typeof requestMicrophoneMuted>[0];
+    const wanted = { current: false };
+    const request = (muted: boolean, prepare = async () => {}) =>
+      requestMicrophoneMuted(participant, muted, wanted, prepare);
+    const allow = () => prompts.splice(0).forEach((go) => go());
+    const tick = () => new Promise((resolve) => setTimeout(resolve));
+    const live = () => participantHasLiveMicrophone(participant);
+    return { participant, request, allow, tick, live };
+  }
+
+  it('turns the microphone on and off', async () => {
+    const { request, allow, tick, live } = setupMic();
+    const on = request(false);
+    await tick();
+    allow();
+    expect(await on).toBe(true);
+    expect(live()).toBe(true);
+    expect(await request(true)).toBe(true);
+    expect(live()).toBe(false);
+  });
+
+  it('ends muted when muted while the microphone was still starting', async () => {
+    const { request, allow, tick, live } = setupMic();
+    const on = request(false);
+    await tick();
+    expect(await request(true)).toBe(true);
+    allow();
+    expect(await on).toBe(false);
+    expect(live()).toBe(false);
+  });
+
+  it('does not start a microphone muted before its turn came', async () => {
+    const { participant, request } = setupMic();
+    let ready = () => {};
+    const on = request(false, () => new Promise<void>((go) => (ready = go)));
+    await request(true);
+    ready();
+    expect(await on).toBe(false);
+    expect(participant.setMicrophoneEnabled).not.toHaveBeenCalledWith(
+      true,
+      undefined,
+    );
   });
 });

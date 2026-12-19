@@ -1275,6 +1275,93 @@ describe('useCallReactions: Attention keeps its place, and Away', () => {
     expect(hands(bob)).toEqual([]);
   });
 
+  it('drops a held hand when its new copy turns out to be taken back already', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const server = createServer();
+    const bob = await server.join(BOB);
+    const alice = await server.join(ALICE);
+    await toggleHand(bob);
+    bob.closeTab();
+    // The read of the renewed membership sees the copy before its removal, and is cut short.
+    let land = () => {};
+    const landed = new Promise<void>((resolve) => (land = resolve));
+    alice.client.relations.mockImplementation((async () => {
+      await landed;
+      return {
+        events: [
+          asMatrixEvent({
+            id: '$copy',
+            type: EventType.Reaction,
+            sender: BOB,
+            ts: Date.now(),
+            content: {
+              'm.relates_to': {
+                rel_type: 'm.annotation',
+                event_id: '$renewed',
+                key: HAND,
+              },
+            },
+          }),
+        ],
+        nextBatch: 'more',
+      };
+    }) as never);
+    await server.setMemberships((memberships) => {
+      const own = memberships.find((m) => m.userId === BOB)!;
+      memberships.splice(memberships.indexOf(own), 1, {
+        ...own,
+        eventId: '$renewed',
+      });
+    });
+    expect(hands(alice)).toEqual([BOB]);
+    act(() => {
+      server.publish({
+        type: EventType.RoomRedaction,
+        content: {},
+        sender: BOB,
+        redacts: '$copy',
+      });
+    });
+    expect(hands(alice)).toEqual([BOB]);
+    await act(async () => land());
+    await settle();
+    expect(hands(alice)).toEqual([]);
+    warn.mockRestore();
+  });
+
+  it('does not lower the hand for someone whose Away could not be checked yet', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const server = createServer();
+    const bob = await server.join(BOB);
+    const alice = await server.join(ALICE);
+    await toggleHand(bob);
+    await away(bob, true);
+    await toggleHand(alice);
+    // In the gap Bob comes back, and the first check of the missing Away fails.
+    server.events.find(
+      (event) =>
+        (event.content['m.relates_to'] as Content | undefined)?.key === AWAY,
+    )!.redacted = true;
+    const read = alice.client.relations.getMockImplementation()!;
+    alice.client.relations.mockImplementation(async (...args) => ({
+      events: (await read(...args)).events.filter(
+        (event) => !event.isRedacted(),
+      ),
+    }));
+    alice.client.fetchRoomEvent.mockRejectedValueOnce(new Error('offline'));
+    act(() => alice.update({ activeSpeakerKey: ALICE }));
+    act(() => server.resetTimeline());
+    await advance(1_900);
+    expect(alice.hook.result.current.localHandRaised).toBe(true);
+    await advance(10_000);
+    expect(alice.client.fetchRoomEvent.mock.calls.length).toBeGreaterThan(1);
+    expect(alice.hook.result.current.raisedHands).toMatchObject([
+      { userId: BOB, away: false },
+      { userId: ALICE },
+    ]);
+    warn.mockRestore();
+  });
+
   it('raises on the first click after the other device left with a hand up', async () => {
     const server = createServer();
     const phone = await server.join(ALICE);

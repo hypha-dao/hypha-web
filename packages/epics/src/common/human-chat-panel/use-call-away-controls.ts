@@ -32,8 +32,8 @@ export function useCallAwayControls({
   const ownUnmuteRef = useRef(0);
   /** Bumped by each Away or "I'm back" click: an earlier unmute or camera gives in to it. */
   const awayTurnRef = useRef(0);
-  /** The person's unmute still under way. */
-  const unmutingRef = useRef<Promise<unknown> | null>(null);
+  /** The person's unmutes still under way: two quick clicks make two. */
+  const unmutingRef = useRef(new Set<Promise<unknown>>());
   const mutedRef = useRef(isMicrophoneMuted);
   mutedRef.current = isMicrophoneMuted;
   /** Bumped when the call ends: a going Away still muting belongs to the call before. */
@@ -53,10 +53,8 @@ export function useCallAwayControls({
           () => undefined,
           () => undefined,
         );
-        unmutingRef.current = settled;
-        void settled.then(() => {
-          if (unmutingRef.current === settled) unmutingRef.current = null;
-        });
+        unmutingRef.current.add(settled);
+        void settled.then(() => unmutingRef.current.delete(settled));
       }
       const applied = await request;
       if (!muted && applied && awayTurnRef.current === turn) setAway(false);
@@ -83,8 +81,8 @@ export function useCallAwayControls({
     const epoch = callEpochRef.current;
     const turn = (awayTurnRef.current += 1);
     /** An unmute under way still reads as muted: let it land, then mute. */
-    const unmuting = unmutingRef.current;
-    if (unmuting) await unmuting;
+    const unmuting = [...unmutingRef.current];
+    if (unmuting.length > 0) await Promise.all(unmuting);
     /** Anything the person clicked meanwhile wins, and must not be muted over. */
     if (
       ownUnmuteRef.current !== unmutes ||
@@ -93,7 +91,7 @@ export function useCallAwayControls({
     ) {
       return;
     }
-    if (unmuting || !mutedRef.current) {
+    if (unmuting.length > 0 || !mutedRef.current) {
       try {
         if (!(await setRoomMicrophoneMuted(true))) return;
       } catch (error) {
@@ -119,6 +117,8 @@ export function useCallAwayControls({
 
   /** A join turns the mic on by itself: a restored or kept Away mutes it again, once. */
   const muteDueRef = useRef(true);
+  /** Bumped by each of these mutes: only the latest one's failure counts. */
+  const autoMuteRef = useRef(0);
   useEffect(() => {
     if (callState !== 'connected') {
       muteDueRef.current = true;
@@ -127,10 +127,18 @@ export function useCallAwayControls({
     if (!deviceAway || !muteDueRef.current) return;
     muteDueRef.current = false;
     const epoch = callEpochRef.current;
+    const turn = awayTurnRef.current;
+    const attempt = (autoMuteRef.current += 1);
     void setRoomMicrophoneMuted(true).catch((error: unknown) => {
       console.warn('[call-status] could not mute after rejoining Away', error);
-      /** As in `goAway`: a mic that won't mute keeps the person here. */
-      if (callEpochRef.current === epoch) setAway(false);
+      /** As in `goAway`: a mic that won't mute keeps the person here, unless they chose since. */
+      if (
+        callEpochRef.current === epoch &&
+        awayTurnRef.current === turn &&
+        autoMuteRef.current === attempt
+      ) {
+        setAway(false);
+      }
     });
   }, [callState, deviceAway, setAway, setRoomMicrophoneMuted]);
 

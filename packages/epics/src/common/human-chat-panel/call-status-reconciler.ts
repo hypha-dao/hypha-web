@@ -4,7 +4,8 @@
  * annotated to the old event stops counting.
  *
  * One serialized loop: each step looks at what is wanted now and does the one next thing, so a
- * change made while a send is in flight wins.
+ * change made while a send is in flight wins. A step that fails waits for its own retry while the
+ * others go on.
  */
 
 export type CallStatusKind = 'hand' | 'away';
@@ -65,8 +66,17 @@ type Step =
   | { redact: CallStatusSent }
   | { send: CallStatusKind; membershipEventId: string };
 
-const kindOf = (step: Step): CallStatusKind =>
-  'redact' in step ? step.redact.kind : step.send;
+/** What a failed step waits under. A send to a newer membership is another step. */
+const keyOf = (step: Step) =>
+  'redact' in step
+    ? step.redact.eventId
+    : `${step.send}|${step.membershipEventId}`;
+
+type Retry = {
+  kind: CallStatusKind;
+  tries: number;
+  timer: ReturnType<typeof setTimeout> | null;
+};
 
 export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
   let desired = NO_CALL_STATUS;
@@ -81,19 +91,18 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
    * still in flight): when the send returns that id, it was taken back.
    */
   const removedUnknown = new Set<string>();
-  /** Bumped when a raise ends: a send it started must not stand for the next raise. */
-  let raiseTurn = 0;
+  /**
+   * Bumped when a raise, or an Away, ends: what becomes of a send it started must not decide the
+   * next one.
+   */
+  const turns: Record<CallStatusKind, number> = { hand: 0, away: 0 };
   /** The raise whose hand is being sent now. */
   let sendingTurn: number | null = null;
   let running = false;
   /** Bumped on reset: a running loop of the call before stops. */
   let generation = 0;
-  let failures = 0;
-  /** The last try at the hand failed: Away goes first on the next one, so neither waits forever. */
-  let handFailed = false;
-  /** Failed redactions, by event id. */
-  const redactFailures = new Map<string, number>();
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Steps that failed, by `keyOf`; with a timer, one still waits for its next try. */
+  const retries = new Map<string, Retry>();
 
   const all = () => {
     const map = new Map<string, CallStatusSent>();
@@ -103,153 +112,180 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
     return map;
   };
 
-  const nextStep = (): Step | null => {
+  /** Everything still to do, most pressing first. */
+  const plan = (): Step[] => {
     const membershipEventId = deps.getMembershipEventId();
-    if (!membershipEventId) return null;
-    const present = all();
+    if (!membershipEventId) return [];
+    const present = [...all().values()];
     const on = (kind: CallStatusKind) =>
-      [...present.values()].some(
+      present.some(
         (entry) =>
           entry.kind === kind &&
           entry.membershipEventId === membershipEventId &&
           !doomed.has(entry.eventId),
       );
-    const isCurrent = (entry: CallStatusSent) =>
-      entry.membershipEventId === membershipEventId;
-    const unwanted = (kind: CallStatusKind) =>
-      [
-        ...doomed.values(),
-        ...[...sent.values()].filter((entry) =>
-          entry.kind === 'hand' ? desired.raisedAt === null : !desired.away,
-        ),
-      ].filter((entry) => entry.kind === kind);
-    const hands = unwanted('hand');
-    const aways = unwanted('away');
-    const away = aways.find(isCurrent);
+    const unwanted = new Map(doomed);
+    for (const entry of sent.values()) {
+      const wanted =
+        entry.kind === 'hand' ? desired.raisedAt !== null : desired.away;
+      if (!wanted) unwanted.set(entry.eventId, entry);
+    }
+    const redactions = (kind: CallStatusKind, current: boolean): Step[] =>
+      [...unwanted.values()]
+        .filter(
+          (entry) =>
+            entry.kind === kind &&
+            (entry.membershipEventId === membershipEventId) === current,
+        )
+        .map((entry) => ({ redact: entry }));
+    const awayDue = desired.away && !on('away');
 
-    if (handFailed) {
-      if (desired.away && !on('away')) {
-        return { send: 'away', membershipEventId };
+    /** The hand others count comes down first. */
+    const steps = redactions('hand', true);
+    if (awayDue) {
+      /**
+       * Away before Attention: an away person must never show a yellow hand. So the hand, and
+       * taking an earlier Away down, wait for it.
+       */
+      steps.push({ send: 'away', membershipEventId });
+    } else {
+      if (desired.raisedAt !== null && !on('hand')) {
+        steps.push({ send: 'hand', membershipEventId });
       }
-      if (away) return { redact: away };
+      /** Away after: by now the hand is on the current membership. */
+      steps.push(...redactions('away', true));
     }
-    /** The hand others count comes down first: nothing else may hold it up. */
-    const hand = hands.find(isCurrent);
-    if (hand) return { redact: hand };
-    /** Away before Attention: an away person must never show a yellow hand. */
-    if (desired.away && !on('away')) {
-      return { send: 'away', membershipEventId };
-    }
-    if (desired.raisedAt !== null && !on('hand')) {
-      return { send: 'hand', membershipEventId };
-    }
-    /** Away after: by now the hand is on the current membership. */
-    if (away) return { redact: away };
     /**
-     * Last, this device's older memberships (counted at most for the hold) and other devices'
-     * (an explicit withdraw; nothing of this device waits on them).
+     * Last, this device's older memberships (counted at most for the hold) and other devices' (an
+     * explicit withdraw).
      */
-    const stale = hands[0] ?? aways[0];
-    return stale ? { redact: stale } : null;
+    steps.push(...redactions('hand', false));
+    if (!awayDue) steps.push(...redactions('away', false));
+    return steps;
   };
 
-  const clearRetry = () => {
-    if (retryTimer !== null) clearTimeout(retryTimer);
-    retryTimer = null;
+  const nextStep = () =>
+    plan().find((step) => !retries.get(keyOf(step))?.timer) ?? null;
+
+  const clearRetries = (only?: CallStatusKind) => {
+    for (const [key, { kind, timer }] of retries) {
+      if (only && kind !== only) continue;
+      if (timer !== null) clearTimeout(timer);
+      retries.delete(key);
+    }
   };
 
-  const run = async (): Promise<void> => {
+  const loop = async (): Promise<void> => {
     if (running) return;
-    clearRetry();
     running = true;
     const mine = generation;
-    let step: Step | null = null;
-    try {
-      for (step = nextStep(); step; step = nextStep()) {
-        if ('redact' in step) {
-          const { eventId } = step.redact;
-          /** Marked first: its removal must not read as someone else's. */
-          doomed.set(eventId, step.redact);
-          deps.onRedacting(eventId);
-          await deps.redact(eventId);
-          if (mine !== generation) return;
-          redactFailures.delete(eventId);
-          forget(eventId);
-        } else {
-          const raisedAt =
-            step.send === 'hand' && desired.confirmed
-              ? desired.raisedAt ?? undefined
-              : undefined;
-          const turn = raiseTurn;
-          if (step.send === 'hand') sendingTurn = turn;
-          const eventId = await deps
-            .send(step.send, step.membershipEventId, raisedAt)
-            .finally(() => {
-              if (mine === generation) sendingTurn = null;
-            });
-          if (mine !== generation) return;
-          const withdrawn = step.send === 'hand' && turn !== raiseTurn;
-          const entry = {
-            kind: step.send,
-            eventId,
-            membershipEventId: step.membershipEventId,
-          };
-          if (removedUnknown.delete(eventId)) {
-            if (!withdrawn) {
-              desired = without(step.send);
-              deps.onDesiredChanged();
-            }
-          } else if (withdrawn && !gone.has(eventId)) {
-            doomed.set(eventId, entry);
-            deps.onRedacting(eventId);
-          } else if (!gone.has(eventId)) {
-            sent.set(eventId, entry);
-            deps.onSent(entry);
-          }
-        }
-        failures = 0;
-        if (kindOf(step) === 'hand') handFailed = false;
+    for (let step = nextStep(); step; step = nextStep()) {
+      try {
+        await perform(step, mine);
+        if (mine !== generation) return;
+        const retry = retries.get(keyOf(step));
+        if (retry?.timer) clearTimeout(retry.timer);
+        retries.delete(keyOf(step));
+      } catch (error) {
+        if (mine !== generation) return;
+        console.warn('[call-status] could not update Attention or Away', error);
+        failed(step, error);
       }
-    } catch (error) {
-      if (mine !== generation) return;
-      console.warn('[call-status] could not update Attention or Away', error);
-      let wait = RETRY_MS[Math.min(failures, RETRY_MS.length - 1)];
-      failures += 1;
-      handFailed = step !== null && kindOf(step) === 'hand';
-      if (step && 'redact' in step) {
-        const { eventId } = step.redact;
-        const tries = (redactFailures.get(eventId) ?? 0) + 1;
-        redactFailures.set(eventId, tries);
-        /** Another device's (no membership known here) may be what everybody sees. */
-        const stale =
-          step.redact.membershipEventId !== '' &&
-          step.redact.membershipEventId !== deps.getMembershipEventId();
-        /** Giving up must not hold back the steps after it. */
-        if (
-          isFinalRedactError(error) ||
-          (stale && tries >= STALE_REDACT_TRIES)
-        ) {
-          console.warn('[call-status] gave up taking back', eventId);
-          redactFailures.delete(eventId);
-          forget(eventId);
-          failures = 0;
-          wait = 0;
-        }
-      }
-      clearRetry();
-      retryTimer = setTimeout(() => {
-        retryTimer = null;
-        void run();
-      }, wait);
-    } finally {
-      if (mine === generation) running = false;
     }
+    running = false;
+  };
+
+  const perform = async (step: Step, mine: number): Promise<void> => {
+    if ('redact' in step) {
+      const { eventId } = step.redact;
+      /** Marked first: its removal must not read as someone else's. */
+      doomed.set(eventId, step.redact);
+      deps.onRedacting(eventId);
+      await deps.redact(eventId);
+      if (mine === generation) forget(eventId);
+      return;
+    }
+    const kind = step.send;
+    const raisedAt =
+      kind === 'hand' && desired.confirmed
+        ? desired.raisedAt ?? undefined
+        : undefined;
+    const turn = turns[kind];
+    if (kind === 'hand') sendingTurn = turn;
+    const eventId = await deps
+      .send(kind, step.membershipEventId, raisedAt)
+      .finally(() => {
+        if (mine === generation) sendingTurn = null;
+      });
+    if (mine !== generation) return;
+    const ended = turn !== turns[kind];
+    const entry = { kind, eventId, membershipEventId: step.membershipEventId };
+    if (removedUnknown.delete(eventId)) {
+      if (!ended) {
+        desired = without(kind);
+        deps.onDesiredChanged();
+      }
+    } else if (gone.has(eventId)) {
+      return;
+    } else if (kind === 'hand' && ended) {
+      /** Its time is the earlier raise's. An Away has none: it can stand for the next. */
+      doomed.set(eventId, entry);
+      deps.onRedacting(eventId);
+    } else {
+      sent.set(eventId, entry);
+      deps.onSent(entry);
+    }
+  };
+
+  /** Puts a step aside until its next try, or for good. */
+  const failed = (step: Step, error: unknown) => {
+    const key = keyOf(step);
+    const tries = (retries.get(key)?.tries ?? 0) + 1;
+    if ('redact' in step) {
+      const { eventId, membershipEventId } = step.redact;
+      /** Another device's (no membership known here) may be what everybody sees. */
+      const stale =
+        membershipEventId !== '' &&
+        membershipEventId !== deps.getMembershipEventId();
+      if (isFinalRedactError(error) || (stale && tries >= STALE_REDACT_TRIES)) {
+        console.warn('[call-status] gave up taking back', eventId);
+        retries.delete(key);
+        forget(eventId);
+        return;
+      }
+    }
+    const retry: Retry = {
+      kind: 'redact' in step ? step.redact.kind : step.send,
+      tries,
+      timer: null,
+    };
+    retry.timer = setTimeout(() => {
+      retry.timer = null;
+      void loop();
+    }, RETRY_MS[Math.min(tries, RETRY_MS.length) - 1]);
+    retries.set(key, retry);
+  };
+
+  /** A new membership or connection: everything waiting for a retry is tried now. */
+  const run = (): Promise<void> => {
+    clearRetries();
+    return loop();
+  };
+
+  /**
+   * A click tries its own kind now. The other kind keeps its wait: a request that is failing, or
+   * hanging, must not go ahead of what was just clicked.
+   */
+  const clicked = (kind: CallStatusKind) => {
+    clearRetries(kind);
+    void loop();
   };
 
   const without = (kind: CallStatusKind): CallStatusDesired => {
-    if (kind === 'away') return { ...desired, away: false };
-    raiseTurn += 1;
-    return { ...desired, raisedAt: null, confirmed: false };
+    turns[kind] += 1;
+    return kind === 'away'
+      ? { ...desired, away: false }
+      : { ...desired, raisedAt: null, confirmed: false };
   };
 
   const forget = (eventId: string) => {
@@ -281,19 +317,17 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
     run,
     raise(at: number) {
       desired = { ...desired, raisedAt: at, confirmed: false };
-      failures = 0;
-      void run();
+      clicked('hand');
     },
     withdraw(others: readonly string[] = []) {
       desired = without('hand');
       doom('hand', others);
-      failures = 0;
-      void run();
+      clicked('hand');
     },
     setAway(away: boolean, others: readonly string[] = []) {
-      desired = { ...desired, away };
+      desired = away ? { ...desired, away } : without('away');
       if (!away) {
-        /** Not announced as going: it stays up until the hand is back (see `nextStep`). */
+        /** Not announced as going: it stays up until the hand is back (see `plan`). */
         for (const entry of all().values()) {
           if (entry.kind === 'away') doomed.set(entry.eventId, entry);
         }
@@ -307,8 +341,7 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
           }
         }
       }
-      failures = 0;
-      void run();
+      clicked('away');
     },
     /** What a reload or "Refresh call" brings back. */
     restore(saved: CallStatusDesired) {
@@ -319,7 +352,7 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
     confirmRaisedAt(raisedAt: number) {
       if (desired.raisedAt === null || desired.confirmed) return;
       /** The echo of a raise already withdrawn, not of this one. */
-      if (sendingTurn !== null && sendingTurn !== raiseTurn) return;
+      if (sendingTurn !== null && sendingTurn !== turns.hand) return;
       desired = { ...desired, raisedAt, confirmed: true };
     },
     /**
@@ -343,22 +376,19 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
         return null;
       }
       desired = without(entry.kind);
-      void run();
+      void loop();
       return entry.kind;
     },
     reset() {
       generation += 1;
       running = false;
       sendingTurn = null;
-      failures = 0;
-      handFailed = false;
-      clearRetry();
+      clearRetries();
       desired = NO_CALL_STATUS;
       sent.clear();
       doomed.clear();
       gone.clear();
       removedUnknown.clear();
-      redactFailures.clear();
     },
   };
 }

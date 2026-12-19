@@ -198,4 +198,64 @@ describe('useCallAwayControls', () => {
     expect(mic.mock.calls).toEqual([[false], [false]]);
     expect(setAway).not.toHaveBeenCalledWith(true);
   });
+
+  it('waits for every unmute under way before going Away', async () => {
+    const { hook, setAway, mic } = mount({ isMicrophoneMuted: true });
+    const land: (() => void)[] = [];
+    const held = () =>
+      new Promise<boolean>((resolve) => land.push(() => resolve(true)));
+    mic.mockImplementationOnce(held).mockImplementationOnce(held);
+    await act(async () => {
+      void hook.result.current.setMicrophoneMuted(false);
+      void hook.result.current.setMicrophoneMuted(false);
+      hook.result.current.toggleAway();
+    });
+    await act(async () => land[1]!());
+    expect(mic.mock.calls).toEqual([[false], [false]]);
+    await act(async () => land[0]!());
+    expect(mic.mock.calls).toEqual([[false], [false], [true]]);
+    expect(setAway.mock.calls).toEqual([[true]]);
+  });
+
+  it('keeps a newer Away when the mute of an earlier join fails late', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { hook, setAway, mic } = mount();
+    let fail = () => {};
+    mic.mockImplementationOnce(
+      () =>
+        new Promise<boolean>(
+          (_, reject) => (fail = () => reject(new Error('busy'))),
+        ),
+    );
+    hook.rerender({ callState: 'connecting', localAway: true });
+    hook.rerender({ callState: 'connected', localAway: true });
+    await act(async () => hook.result.current.toggleAway());
+    hook.rerender({ callState: 'connected', localAway: false });
+    await act(async () => hook.result.current.toggleAway());
+    await act(async () => fail());
+    expect(setAway.mock.calls).toEqual([[false], [true]]);
+    warn.mockRestore();
+  });
+
+  it('keeps Away when the mute from before a reconnect fails after it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { hook, setAway, mic } = mount();
+    let fail = () => {};
+    mic.mockImplementationOnce(
+      () =>
+        new Promise<boolean>(
+          (_, reject) => (fail = () => reject(new Error('busy'))),
+        ),
+    );
+    for (const callState of ['connecting', 'connected'] as const) {
+      hook.rerender({ callState, localAway: true });
+    }
+    for (const callState of ['connecting', 'connected'] as const) {
+      hook.rerender({ callState, localAway: true });
+    }
+    expect(mic).toHaveBeenCalledTimes(2);
+    await act(async () => fail());
+    expect(setAway).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
 });
