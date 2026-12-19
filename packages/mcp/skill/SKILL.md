@@ -16,8 +16,8 @@ When they start a project with you (Claude Project, Cursor workspace, or similar
 1. Suggest a Quest draft on Hypha for that project. Wait for a yes.
 2. Space slug: use the one they gave, or `hypha_list_spaces` with `query` (name) or `mine: true`. Never guess a slug.
 3. `hypha_list_quests` with `mine: true`. If they already have a matching `active` or `paused` quest, offer that instead of a draft.
-4. Show drafted `title` and `goal` (optional `scopeIn`, `scopeOut`, `successCriteria`, `milestones` with `name`, optional `description` and `dueDate` as YYYY-MM-DD). Then `hypha_create_quest_draft`.
-5. Share `url`. A draft is not a quest: space members open it in Hypha, complete it, and submit it for a vote. The draft names no people.
+4. Show drafted `title` and `goal` (optional `scopeIn`, `scopeOut`, `successCriteria`, `milestones` with `name`, optional `description`, `dueDate` as YYYY-MM-DD and `owner` handle, optional `lead` and `members` named by the `handle` from `hypha_list_members`). Then `hypha_create_quest_draft`.
+5. Share `url`. A draft is not a quest: space members open it in Hypha, complete it, and submit it for a vote.
 
 ## Quest progress updates
 

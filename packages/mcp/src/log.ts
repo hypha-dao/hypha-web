@@ -96,6 +96,7 @@ const AUDIT_FIELDS = new Set([
   'milestones',
   'members',
   'deliverables',
+  'settings',
   'markdown',
   'pendingChange',
   'track',

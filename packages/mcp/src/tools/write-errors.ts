@@ -96,6 +96,8 @@ export function questWriteFailureText(
     case 'forbidden':
       return failure.field === 'lead'
         ? ERRORS.questLeadOnly
+        : failure.field === 'draft'
+        ? ERRORS.questDraftAuthorOnly
         : failure.field === 'quest'
         ? kind === 'task'
           ? ERRORS.questTaskMemberOnly
@@ -118,6 +120,8 @@ export function questWriteFailureText(
     case 'conflict':
       return failure.field === 'ratified'
         ? ERRORS.questDeleteBlocked
+        : failure.field === 'draft'
+        ? ERRORS.questDraftConflict
         : writeFailureText(failure);
     case 'limit_reached':
       return ERRORS.questDraftLimit;

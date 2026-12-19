@@ -8,7 +8,7 @@
  */
 import { AGENT_INSTRUCTIONS } from './agent-guide';
 
-export const DESCRIPTIONS_VERSION = '1.26.0';
+export const DESCRIPTIONS_VERSION = '1.27.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -56,7 +56,7 @@ export const SERVER_INSTRUCTIONS = [
   'Never guess a slug. When the user gives a slug (for example `climate-lab`, or the part of a Hypha link after `/dho/`), use it directly. When they give a name, find the slug with `hypha_list_spaces` and its `query`, which searches titles and descriptions, not slugs.',
   'Members and delegates differ: a member belongs to the space, and a delegate can vote for members who delegated to them. A person can be one, both or neither.',
   'Everything here is personalised: "visible to you" means what the signed-in person may see in Hypha and has allowed this app to see, so another person gets different results.',
-  'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft`, `hypha_post_quest_update`, `hypha_create_quest_task`, `hypha_update_quest_task`, `hypha_update_quest`, `hypha_delete_quest`, `hypha_create_compass_section`, `hypha_update_compass_section`, `hypha_delete_compass_section`, `hypha_comment_compass_section`, `hypha_create_deal`, `hypha_update_deal` and `hypha_delete_deal` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
+  'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft`, `hypha_update_quest_draft`, `hypha_delete_quest_draft`, `hypha_post_quest_update`, `hypha_create_quest_task`, `hypha_update_quest_task`, `hypha_update_quest`, `hypha_delete_quest`, `hypha_create_compass_section`, `hypha_update_compass_section`, `hypha_delete_compass_section`, `hypha_comment_compass_section`, `hypha_create_deal`, `hypha_update_deal` and `hypha_delete_deal` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
   'When you propose a signal, or a question for a space, name the people who need to respond (find them with `hypha_list_members`), show the user that list with the text, and pass them as `mention` when you create the signal or comment: they then see it first, as needing their response.',
   'A quest draft is not a quest: space members can open and complete it together in Hypha, then submit it for the space to vote on.',
   'Compass is a space’s Mission, Vision, Strategy, Short-term goals, Key repositories and any sections members added. A draft is not official until the space votes on it in Hypha; an AI app cannot cast that vote.',
@@ -83,6 +83,8 @@ export const TOOL_ORDER = [
   'hypha_get_quest',
   'hypha_list_quest_tasks',
   'hypha_get_quest_task',
+  'hypha_list_quest_drafts',
+  'hypha_get_quest_draft',
   'hypha_list_compass_sections',
   'hypha_get_compass_section',
   'hypha_get_compass_section_discussion',
@@ -94,6 +96,8 @@ export const TOOL_ORDER = [
   'hypha_vote_signal',
   'hypha_comment_signal',
   'hypha_create_quest_draft',
+  'hypha_update_quest_draft',
+  'hypha_delete_quest_draft',
   'hypha_post_quest_update',
   'hypha_create_quest_task',
   'hypha_update_quest_task',
@@ -408,7 +412,7 @@ export const TOOLS = {
       'To find quests that need attention, use `notUpdatedSince` (quests that have gone quiet) and `hasOverdueMilestone`; `updatedSince` returns those updated recently. A quest counts as updated when it is changed or someone posts an update on it.',
       'The default order is by recent activity: the later of the latest update post and the quest’s own last change, newest first. `order` also sorts by creation date or by target date.',
       'The long texts (goal, scope, success criteria and the milestone descriptions) default to a short excerpt of about 500 characters; use `full` only when you need the whole text, which lowers the page size to 5, and `none` when names and structure are enough. Milestones, deliverables and members always come in full. A cut text is flagged in `truncated`. To read one quest with its update posts and a compact first page of its tasks, use `hypha_get_quest`.',
-      '`total` counts the quests the user may see that match the filters, before paging; `counts` gives the stored statuses over all the quests of the space (or all of the user’s own with `mine`), whatever the other filters. Archived quests are left out unless asked for. Drafts that people have not committed yet are never included.',
+      '`total` counts the quests the user may see that match the filters, before paging; `counts` gives the stored statuses over all the quests of the space (or all of the user’s own with `mine`), whatever the other filters. Archived quests are left out unless asked for. Drafts that people have not committed yet are never included; list those with `hypha_list_quest_drafts`.',
       SLUG_LINE,
       'Results depend on the user’s permissions; a space the user may not see is reported as not found.',
       ORIGIN_LINE,
@@ -445,13 +449,13 @@ export const TOOLS = {
   hypha_get_quest: {
     title: 'Get one quest and its updates',
     description: [
-      'Get one quest of a Hypha space by its slug: everything `hypha_list_quests` gives for it, with the long texts in full, plus its update posts, newest first, and a compact first page of its tasks.',
+      'Get one quest of a Hypha space by its slug: everything `hypha_list_quests` gives for it, with the long texts in full, plus its update posts, newest first, a compact first page of its tasks, its board, and its settings.',
       'A quest is a commitment someone is accountable for, made through the space’s agreement process.',
       'Each update has a `kind` (`post`, written by a person; `edit_event`, recorded by Hypha when someone changed the quest; `agent_post`, written by an assistant), the author’s display name, the milestone it is about if any, its text, the links attached to it and its `origin`. An attached link is returned only when it is a plain web link; people added it and Hypha does not check it.',
       'Updates come in pages: `updates.total` counts them all; pass `updates.nextCursor` as `updatesCursor` for the next page.',
       '`tasks` is a compact first page of up to 20 tasks (slug, status, type, milestone order, title, assignee names, checklist counts). `tasks.total` counts them all. Use `hypha_list_quest_tasks` for filters and further pages, and `hypha_get_quest_task` for one task’s description, checklist items and activity. Tasks cannot be deleted here.',
       'Never guess a slug: use the one the user gave (in a Hypha quest link, the part after `/quests/quest/`), or find the quest with `hypha_list_quests`. For the space, use the slug the user gave, or find it by name with `hypha_list_spaces` and `query`.',
-      'Results depend on the user’s permissions: a quest of another space, or of a space the user may not see, is reported as not found. Drafts are never returned.',
+      'Results depend on the user’s permissions: a quest of another space, or of a space the user may not see, is reported as not found. Drafts are never returned; list and read those with `hypha_list_quest_drafts` and `hypha_get_quest_draft`.',
       'Set `includeProposalStatus` to see how the vote on a still `proposed` quest is going; it costs one extra chain read.',
       '`viewer.isLead` and `viewer.isMember` say whether the user leads or belongs to the quest: only then can they post an update on it with `hypha_post_quest_update`, create and edit its tasks with `hypha_create_quest_task` and `hypha_update_quest_task`, or edit the quest with `hypha_update_quest`, where those tools are offered. Deleting a quest (`hypha_delete_quest`) is for the lead (or the creator of a still-proposed quest) and cannot be undone.',
       ORIGIN_LINE,
@@ -465,6 +469,8 @@ export const TOOLS = {
         'The path that wrote this update, recorded by Hypha and never editable. `clientName` is self-declared by the client and unverified; null when there is no client.',
       tasks:
         'A compact first page of the quest’s tasks, up to 20. `total` counts all of them. Use `hypha_list_quest_tasks` for the rest.',
+      settings:
+        'The quest’s own settings, as the settings panel in Hypha shows them: `stewardHealthSummaries`, `memberUpdateAlerts` and `deliverablesEnabled`.',
     },
     params: {
       spaceSlug: SPACE_SLUG_PARAM,
@@ -528,6 +534,43 @@ export const TOOLS = {
         'The quest slug, as returned by `hypha_list_quests` or found in a Hypha quest link after `/quests/quest/`.',
       taskSlug:
         'The task slug, as returned by `hypha_list_quest_tasks` or `hypha_get_quest` `tasks`, or found in a Hypha task link after `/tasks/`.',
+    },
+  },
+  hypha_list_quest_drafts: {
+    title: 'List quest drafts visible to the user',
+    description: [
+      'List the quest drafts of one Hypha space that the signed-in user may see: the ones they wrote, and the ones they were invited onto as lead or member. A draft is not a quest: it has not been submitted for a vote.',
+      'Each item has its `id` (what `hypha_get_quest_draft` needs), its title, when it was last changed, the author’s display name, and `viewer.isAuthor`. People are not listed here; read one draft with `hypha_get_quest_draft` for lead, members, milestone owners and task assignees, named by `handle`.',
+      'Never guess a slug: use the one the user gave, or find it by name with `hypha_list_spaces` and `query`. A space the user may not see is reported as not found.',
+      'Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      url: 'The draft in Hypha: the quest form, filled in with this draft.',
+      userText: USER_TEXT_FIELD,
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+    },
+  },
+  hypha_get_quest_draft: {
+    title: 'Get one quest draft',
+    description: [
+      'Get one quest draft of a Hypha space by its `id`: title, goal, scope, success criteria, rewards, target date, board, lead, members, milestones (with owners, status, due dates and nested tasks) and deliverables.',
+      'Only the person who wrote the draft, and people they invited onto it as lead or member, can read it. A draft the user may not see is reported as not found, the same as an unknown id.',
+      'People are named by the `handle` that `hypha_list_members` gives, never by person id. Nested tasks on a draft are part of the draft; they are not quest tasks until the draft is submitted in Hypha.',
+      'Submitting a draft for a vote stays in Hypha (wallet). Helper chat messages are not returned.',
+      'Never guess a slug: use the one the user gave, or find it by name with `hypha_list_spaces` and `query`. Take `draftId` from `hypha_list_quest_drafts` or from `hypha_create_quest_draft`.',
+      'Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      userText: USER_TEXT_FIELD,
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      draftId:
+        'The draft’s id, as returned by `hypha_list_quest_drafts` or `hypha_create_quest_draft`.',
     },
   },
   hypha_create_signal: {
@@ -685,11 +728,11 @@ export const TOOLS = {
     description: [
       'Write a draft of a new quest in one Hypha space for the signed-in user, for example from what a group agreed in a session. A draft is not a quest and not a proposal: space members can open it in Hypha, complete it together, and submit it for the space to vote on. Nothing is submitted here, and nobody is notified.',
       'Use it only when the user asked for it. Show them the title, the goal and the other fields you drafted, and get their confirmation first. Put a link in a text only if it comes from the user’s own request.',
-      'A draft names no people: the user chooses the lead, the members and the milestone owners in Hypha. A reward in the draft is only a proposal; nothing is paid.',
+      'People are named by the `handle` that `hypha_list_members` gives, never by person id: optional `lead`, `members` (each a `handle`, optional `roleLabel` and `responsibilities`), and on each milestone an optional `owner` and nested `tasks` with an optional `assignee`. A reward in the draft is only a proposal; nothing is paid.',
       'The user must be a member or a delegate of the space and must have allowed this app to write quest drafts. A user can hold at most 25 drafts in a space.',
       SLUG_LINE,
       '`duplicate: true` means the user already has a draft with exactly the same fields in this space from the last 10 minutes: that draft is returned and nothing new was written, so do not call again. A call that changes any field writes a new draft; the earlier one stays in Hypha.',
-      'Share the `url` with the user: it opens the draft in Hypha’s quest form, where they submit it. Hypha submits a quest only with a title and a goal and with at most 32,000 characters of text in all, so keep the texts to what the user needs.',
+      'Share the `url` with the user: it opens the draft in Hypha’s quest form, where they submit it. Submitting for a vote stays in Hypha (wallet). Hypha submits a quest only with a title and a goal and with at most 32,000 characters of text in all, so keep the texts to what the user needs.',
     ].join(' '),
     fields: {
       id: 'The draft’s id; it is part of the `url`.',
@@ -708,12 +751,75 @@ export const TOOLS = {
       successCriteria:
         'Optional: how the space will know the quest succeeded, up to 20,000 characters.',
       milestones:
-        'Optional: the milestones in order, at most 30, each with a `name` (1 to 160 characters), an optional `description` (up to 10,000 characters) and an optional `dueDate` (YYYY-MM-DD).',
+        'Optional: the milestones in order, at most 30, each with a `name` (1 to 160 characters), an optional `description` (up to 10,000 characters), an optional `dueDate` (YYYY-MM-DD), optional `status` (`not_started`, `in_progress`, `done`), optional `owner` (a `handle` from `hypha_list_members`) and optional `tasks` (at most 50, each a `title`, optional `type`, `description`, `status` and `assignee` handle).',
       rewards:
         'Optional: the reward proposed for the work, at most 12, each an `amount` as a plain number (for example `500` or `12.5`) and a `token` symbol (for example `HYPHA`). Nothing is paid by a draft.',
       targetDate: 'Optional: when the quest should be done, as YYYY-MM-DD.',
       board:
         'Optional: the board (domain in Hypha) of the quest, a `slug` from `hypha_get_space` `signalBoards`.',
+      lead: 'Optional: the proposed quest lead, a member or delegate named by the `handle` that `hypha_list_members` gives.',
+      members:
+        'Optional: proposed quest members, at most 50, each a `handle` from `hypha_list_members`, optional `roleLabel` and `responsibilities`.',
+      deliverables:
+        'Optional: proposed deliverables, at most 40, each a `name`, optional http or https `url`, and optional `note`.',
+    },
+  },
+  hypha_update_quest_draft: {
+    title: 'Edit a quest draft',
+    description: [
+      'Change one quest draft of a Hypha space for the signed-in user: its title, goal, scope, success criteria, rewards, target date, board, lead, members, milestones or deliverables.',
+      'Change only what the user asked for, and give only those fields: a field you leave out stays as it is. `milestones`, `members` and `deliverables` replace the whole list. If you drafted new text yourself, show it to the user and get their confirmation first.',
+      'The person who wrote the draft, and people they invited onto it as lead or member, can edit it. The user must also be a member or a delegate of the space and must have allowed this app to write quest drafts.',
+      'People are named by the `handle` from `hypha_list_members`, not by id. Pass `lead: null` to clear the lead. Nested tasks on a draft are part of the draft.',
+      'Read the draft first with `hypha_get_quest_draft`. Never guess a slug: use the one the user gave, or find it by name with `hypha_list_spaces` and `query`. Take `draftId` from `hypha_list_quest_drafts` or `hypha_create_quest_draft`.',
+      'Share the `url` with the user. Submitting for a vote stays in Hypha (wallet).',
+    ].join(' '),
+    fields: {
+      url: 'The draft in Hypha: the quest form, filled in with this draft.',
+      updatedAt: 'When the draft was last changed.',
+      changed: 'The fields this call changed.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      draftId:
+        'The draft’s id, as returned by `hypha_list_quest_drafts` or `hypha_create_quest_draft`.',
+      title: 'A new title, 1 to 200 characters.',
+      goal: 'A new goal, up to 20,000 characters; it replaces the whole text.',
+      scopeIn:
+        'What the quest includes, replacing the current in-scope list: at most 50 items, each up to 1,000 characters and about 20,000 characters in all.',
+      scopeOut:
+        'What the quest leaves out, replacing the current out-of-scope list: at most 50 items, each up to 1,000 characters and about 20,000 characters in all.',
+      successCriteria:
+        'How the space will know the quest succeeded, up to 20,000 characters; it replaces the whole text.',
+      milestones:
+        'The new list of milestones, replacing the current one: at most 30, each with a `name`, optional `description`, `dueDate` (YYYY-MM-DD), `status`, `owner` (a `handle` from `hypha_list_members`) and `tasks`. Array order is the new order.',
+      rewards:
+        'The reward proposed for the work, replacing the current list: at most 12, each an `amount` as a plain number and a `token` symbol.',
+      targetDate:
+        'When the quest should be done, as YYYY-MM-DD, or `null` to clear it.',
+      board:
+        'The board (domain in Hypha) of the quest, a `slug` from `hypha_get_space` `signalBoards`, or `null` to clear it.',
+      lead: 'The proposed quest lead, a member or delegate named by the `handle` that `hypha_list_members` gives, or `null` to clear it.',
+      members:
+        'The new list of proposed members, replacing the current one: at most 50, each a `handle` from `hypha_list_members`, optional `roleLabel` and `responsibilities`. An empty list clears members.',
+      deliverables:
+        'The new list of deliverables, replacing the current one: at most 40, each a `name`, optional http or https `url`, and optional `note`. An empty list clears deliverables.',
+    },
+  },
+  hypha_delete_quest_draft: {
+    title: 'Delete a quest draft',
+    description: [
+      'Delete one quest draft of a Hypha space for the signed-in user. It is removed and cannot be undone. Use it only when the user asked to delete that draft, and get their confirmation first.',
+      'Only the person who created the draft can delete it. An invited lead or member who can see it cannot delete it. The user must also be a member or a delegate of the space and must have allowed this app to write quest drafts.',
+      'Read the draft first with `hypha_get_quest_draft`. Never guess a slug: use the one the user gave, or find it by name with `hypha_list_spaces` and `query`. Take `draftId` from `hypha_list_quest_drafts`.',
+    ].join(' '),
+    fields: {
+      deleted: 'True when the draft was deleted.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      draftId:
+        'The draft’s id, as returned by `hypha_list_quest_drafts` or `hypha_create_quest_draft`.',
     },
   },
   hypha_post_quest_update: {
@@ -807,7 +913,7 @@ export const TOOLS = {
   hypha_update_quest: {
     title: 'Edit a quest',
     description: [
-      'Change one quest of a Hypha space for the signed-in user: its title, goal, scope, success criteria, rewards, target date, board, lead, status, health, milestones, members or deliverables.',
+      'Change one quest of a Hypha space for the signed-in user: its title, goal, scope, success criteria, rewards, target date, board, lead, status, health, milestones, members, deliverables or settings.',
       'Change only what the user asked for, and give only those fields: a field you leave out stays as it is. `milestones`, `members` and `deliverables` replace the whole list. If you drafted new text yourself, show it to the user and get their confirmation first.',
       'Only the quest’s lead and its members can edit it, and only after it is no longer `proposed`; a still-proposed quest cannot be edited here. Status and lead are lead-only. `viewer.isLead` and `viewer.isMember` in `hypha_get_quest` say whether the user can. The user must also be a member or a delegate of the space and must have allowed this app to write quests.',
       'People are named by the `handle` from `hypha_list_members`, not by id. Milestones are identified by `order` from `hypha_get_quest`; omit `order` to add a milestone; the array order is the new order. Status cannot be set back to `proposed`.',
@@ -850,6 +956,12 @@ export const TOOLS = {
         'The new list of quest members, replacing the current one: at most 50, each a `handle` from `hypha_list_members`, optional `roleLabel` and `responsibilities`. An empty list clears members.',
       deliverables:
         'The new list of deliverables, replacing the current one: at most 40, each a `name`, optional http or https `url`, and optional `note`. An empty list clears deliverables.',
+      stewardHealthSummaries:
+        'Whether the quest lead gets health summaries. A setting of the quest, as the settings panel in Hypha shows it.',
+      memberUpdateAlerts:
+        'Whether quest members get alerts when an update is posted. A setting of the quest, as the settings panel in Hypha shows it.',
+      deliverablesEnabled:
+        'Whether the deliverables section is shown on the quest. A setting of the quest, as the settings panel in Hypha shows it.',
     },
   },
   hypha_delete_quest: {
@@ -1356,6 +1468,14 @@ export const ERRORS = {
   questUpdateRateLimited: 'Too many quest updates posted in a short time.',
   questDraftTimeout:
     'The request took too long, so the draft may or may not have been written. Calling again with exactly the same fields within 10 minutes returns the existing draft instead of a new one.',
+  questDraftConflict:
+    'The draft changed while this edit ran, so nothing was written. Read it again with `hypha_get_quest_draft`, then retry.',
+  questDraftAuthorOnly:
+    'Only the person who created this draft can delete it. Nothing was changed.',
+  questDraftEditTimeout:
+    'The request took too long, so the change may or may not have been made. Check with `hypha_get_quest_draft` before trying again.',
+  questDraftDeleteTimeout:
+    'The request took too long, so the draft may or may not have been deleted. Check with `hypha_get_quest_draft` before trying again.',
   questUpdateTimeout:
     'The request took too long, so the update may or may not have been posted. Check the quest’s updates with `hypha_get_quest` before trying again: an update cannot be removed.',
   questTaskRateLimited: 'Too many quest task writes in a short time.',

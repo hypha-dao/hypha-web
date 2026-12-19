@@ -40,10 +40,18 @@ export type QuestUpdateItem = {
   createdAt: string;
 };
 
+export type QuestSettings = {
+  stewardHealthSummaries: boolean;
+  memberUpdateAlerts: boolean;
+  deliverablesEnabled: boolean;
+};
+
 export type QuestDetail = QuestItem & {
   updates: { items: QuestUpdateItem[]; total: number };
   /** Compact first page of the quest's tasks; use `listQuestTasks` for the rest. */
   tasks: { items: QuestTaskSummary[]; total: number };
+  /** The quest's own settings, as the settings panel in Hypha shows them. */
+  settings?: QuestSettings;
   asOf: string;
 };
 
@@ -134,6 +142,11 @@ export async function getQuest(
           items: tasks
             .slice(0, TASKS_ON_QUEST)
             .map((task) => presentQuestTaskSummary(task, milestones)),
+        },
+        settings: {
+          stewardHealthSummaries: quest.stewardHealthSummaries,
+          memberUpdateAlerts: quest.memberUpdateAlerts,
+          deliverablesEnabled: quest.deliverablesEnabled,
         },
         asOf: new Date().toISOString(),
       },

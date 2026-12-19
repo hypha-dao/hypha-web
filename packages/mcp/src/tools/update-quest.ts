@@ -46,6 +46,7 @@ const CHANGED = [
   'milestones',
   'members',
   'deliverables',
+  'settings',
 ] as const;
 
 export const updateQuestInput = z
@@ -159,6 +160,12 @@ export const updateQuestInput = z
       .max(40)
       .optional()
       .describe(P.deliverables),
+    stewardHealthSummaries: z
+      .boolean()
+      .optional()
+      .describe(P.stewardHealthSummaries),
+    memberUpdateAlerts: z.boolean().optional().describe(P.memberUpdateAlerts),
+    deliverablesEnabled: z.boolean().optional().describe(P.deliverablesEnabled),
   })
   .strict();
 
@@ -211,6 +218,9 @@ export function registerUpdateQuest(server: McpServer, deps: McpDeps): void {
               milestones: args.milestones,
               members: args.members,
               deliverables: args.deliverables,
+              stewardHealthSummaries: args.stewardHealthSummaries,
+              memberUpdateAlerts: args.memberUpdateAlerts,
+              deliverablesEnabled: args.deliverablesEnabled,
             },
             caller,
           );
