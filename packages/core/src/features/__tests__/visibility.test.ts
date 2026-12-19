@@ -574,6 +574,44 @@ describe('visibility: list spaces', () => {
       expect(await slugsOf(mcpUser())).toEqual(['s1', 's2']);
     });
 
+    it('with authoritative, fails when the level of one of their own spaces cannot be read', async () => {
+      memberOf(1, 2);
+      // S2 is theirs and unreadable; S1 can be read, so nothing else reports it.
+      chain.readSpaceVisibilityBatch.mockImplementation(async (ids: number[]) =>
+        levelsOf(
+          Object.fromEntries(ids.filter((id) => id !== 2).map((id) => [id, 0])),
+        ),
+      );
+      const strict = (grants: number[] | null, input: object = {}) =>
+        listSpaces(
+          { mine: true, authoritative: true, ...input },
+          { actor: mcpUser(grants), channelId: TEST_CHANNEL_ID },
+        );
+      const failed = { ok: false, code: 'access_check_failed' };
+      expect(await strict(null)).toMatchObject(failed);
+      // also when they did not choose it: it may be publicly listed
+      expect(await strict([1])).toMatchObject(failed);
+      // not asked for: only the chosen ones
+      expect(await strict([1], { chosen: true })).toMatchObject({
+        ok: true,
+        data: { items: [{ slug: 's1' }] },
+      });
+      // the plain list keeps leaving out what it cannot read
+      expect(await slugsOf(mcpUser())).toEqual(['s1', 's3', 's4', 's5']);
+    });
+
+    it('an unreadable level of somebody else’s space does not fail it', async () => {
+      memberOf(1);
+      chain.readSpaceVisibilityBatch.mockImplementation(async (ids: number[]) =>
+        levelsOf(
+          Object.fromEntries(ids.filter((id) => id !== 2).map((id) => [id, 0])),
+        ),
+      );
+      expect(
+        await slugsOf(mcpUser(), { mine: true, authoritative: true }),
+      ).toEqual(['s1']);
+    });
+
     it('an explicit empty delegator list is a valid non-membership, not a failure', async () => {
       memberOf(1);
       chain.readDelegateSpaceIds.mockResolvedValue([2]);

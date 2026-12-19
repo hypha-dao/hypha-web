@@ -33,7 +33,10 @@ export type { SpaceFacts };
 export type SpaceDetail = SpaceFacts & {
   /** The person chose this space for the client; `false` = only what is public is served. */
   chosen: boolean;
-  /** Only the sub-spaces this caller may see (the list rule, applied here). */
+  /**
+   * Only the sub-spaces this caller may see (the list rule, applied here). One whose level cannot
+   * be read now is left out.
+   */
   subspaces: SpaceFacts[];
   /** Slug of the parent, only when the caller may see the parent; otherwise `null`. */
   parentSlug: string | null;

@@ -53,6 +53,7 @@ const NEW_TEXTS = [
   'consent.onlyYours',
   'consent.spaces.title',
   'consent.spaces.titleWithWrite',
+  'consent.spaces.explicit.meaning',
   'consent.spaces.explicit.publicToo',
   'consent.spaces.explicit.publicDetails',
   'apps.intro',

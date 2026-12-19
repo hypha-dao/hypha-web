@@ -6693,8 +6693,9 @@
         "explicit": {
           "title": "Seulement les espaces que je choisis",
           "detail": "Les espaces que vous rejoindrez plus tard ne sont pas inclus.",
-          "publicToo": "L'application peut quand même lire les espaces publics que vous ne choisissez pas, mais en choisir un lui permet d'y faire davantage.",
-          "publicDetails": "Dans un espace public que vous ne choisissez pas, l'application lit uniquement ce qui est public et peut voir si vous en faites partie, vos votes et vos quêtes. Si vous le choisissez, elle peut aussi lire ses discussions et ses brouillons de quêtes, y écrire si vous l'autorisez et l'inclure lorsque vous demandez uniquement vos espaces choisis."
+          "meaning": "Les espaces que vous sélectionnez, et non ceux que vous rejoindrez plus tard.",
+          "publicToo": "L'application peut quand même lire ce qui est public dans les espaces que vous ne choisissez pas.",
+          "publicDetails": "Dans les espaces que vous ne choisissez pas, l'application lit uniquement ce qui est public, y compris votre propre activité publique. Certaines informations et toutes les modifications nécessitent un espace choisi."
         },
         "all": {
           "title": "Tous mes espaces",

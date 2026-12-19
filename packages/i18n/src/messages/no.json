@@ -6698,8 +6698,9 @@
         "explicit": {
           "title": "Bare områdene jeg velger",
           "detail": "Områder du blir med i senere, er ikke inkludert.",
-          "publicToo": "Appen kan fortsatt lese offentlige områder du ikke velger, men velger du et, kan den gjøre mer der.",
-          "publicDetails": "I et offentlig område du ikke velger, leser appen bare det som er offentlig, og den kan se om du hører til der, og stemmene og questene dine der. Velger du det, kan den også lese diskusjoner og questutkast, skrive der hvis du tillater det, og ta det med når du bare ber om områdene du har valgt."
+          "meaning": "Områdene du velger, og ikke de du blir med i senere.",
+          "publicToo": "Appen kan fortsatt lese det som er offentlig i områder du ikke velger.",
+          "publicDetails": "I områder du ikke velger, leser appen bare det som er offentlig, også din egen offentlige aktivitet. Noe informasjon og alle endringer krever at området er valgt."
         },
         "all": {
           "title": "Alle områdene mine",

@@ -6710,8 +6710,9 @@
         "explicit": {
           "title": "Solo los espacios que elija",
           "detail": "Los espacios a los que te unas más adelante no se incluyen.",
-          "publicToo": "La app puede leer igualmente los espacios públicos que no elijas, pero si eliges uno podrá hacer más en él.",
-          "publicDetails": "En un espacio público que no elijas, la app solo lee lo que es público, y puede ver si perteneces a él, tus votos y tus quests allí. Si lo eliges, también puede leer sus conversaciones y borradores de quests, escribir en él si lo permites e incluirlo cuando pidas solo tus espacios elegidos."
+          "meaning": "Los espacios que selecciones, y no aquellos a los que te unas más adelante.",
+          "publicToo": "La app puede leer igualmente lo que es público en los espacios que no elijas.",
+          "publicDetails": "En los espacios que no elijas, la app solo lee lo que es público, incluida tu propia actividad pública. Para ver cierta información y hacer cualquier cambio, el espacio tiene que estar elegido."
         },
         "all": {
           "title": "Todos mis espacios",

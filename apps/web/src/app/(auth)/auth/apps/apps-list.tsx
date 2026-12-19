@@ -393,7 +393,8 @@ function AppCard({
           <span className="text-neutral-11">{t('apps.spaces')}: </span>
           {spacesText}
         </p>
-        {chosenList && !editing ? (
+        {/* Also with an empty choice (public spaces can be read), not without a grant (`null`). */}
+        {app.reads && Array.isArray(app.spaces) && !editing ? (
           <p className="text-1 text-neutral-11">
             {t('consent.spaces.explicit.publicToo')}
           </p>

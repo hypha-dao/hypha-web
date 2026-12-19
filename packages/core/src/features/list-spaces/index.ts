@@ -139,6 +139,7 @@ export async function listSpaces(
       spaces = spaces.filter((space) => space.memberCount !== 0);
     }
 
+    const candidates = spaces;
     const { visible, levels, levelsUnreadable, publicUnreadable } =
       await filterSpacesForCaller(spaces, ctx, { publicData: true });
     // Without the public spaces the list, `mine` included, would be short without saying so.
@@ -172,6 +173,23 @@ export async function listSpaces(
       // could not be read: an error, never an empty list that looks like "no memberships".
       const viewer = await getViewerSpaceIds(caller.address);
       if (!viewer || (input.authoritative && !viewer.complete)) {
+        return failure(
+          'access_check_failed',
+          'Spaces could not be listed right now.',
+        );
+      }
+      // One of the person's own spaces whose level could not be read was left out by the policy:
+      // with `authoritative` that is a failure too, not a shorter list.
+      if (
+        input.authoritative &&
+        candidates.some(
+          ({ id, web3SpaceId }) =>
+            typeof web3SpaceId === 'number' &&
+            viewer.ids.has(web3SpaceId) &&
+            !levels.has(web3SpaceId) &&
+            (!input.chosen || isSpaceChosen(caller, id)),
+        )
+      ) {
         return failure(
           'access_check_failed',
           'Spaces could not be listed right now.',
