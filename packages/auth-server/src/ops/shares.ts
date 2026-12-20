@@ -14,6 +14,9 @@ import type { ChannelRow } from './channels';
  * A pair has an effect only while both rows and both channels are active. Either side may act
  * first. Repeating a command changes nothing and writes no audit row; a side that ended can start
  * again, on the same row.
+ *
+ * The one exception to "never the other's row": `channel revoke` ends every row that names the
+ * channel, on both sides. A revoked channel cannot come back, so there is no choice left to keep.
  */
 export type SideResult = {
   /** The channel whose side was written. */
@@ -228,6 +231,66 @@ export async function removeInclusion(
     });
     return { ...result, changed: true };
   });
+}
+
+/**
+ * Ends every active share and inclusion that names a channel being revoked, on both sides, with an
+ * audit row on the channel whose side each one is. The caller holds the channel's lock, which the
+ * share and include commands need too, so none can start a pair with it meanwhile. Rows are locked
+ * in one order, so two channels of the same pairs can be revoked at once.
+ */
+export async function endPairsOf(
+  ctx: OpsContext,
+  tx: Tx,
+  channelId: string,
+): Promise<number> {
+  let ended = 0;
+  for (const side of [
+    {
+      table: 'channel_shares',
+      other: 'shared_with_channel_id',
+      action: 'share.end',
+      flag: 'with',
+    },
+    {
+      table: 'channel_inclusions',
+      other: 'included_channel_id',
+      action: 'include.remove',
+      flag: 'from',
+    },
+  ] as const) {
+    const { rows } = await tx.query<{
+      id: string;
+      channel_id: string;
+      slug: string;
+      other_slug: string;
+    }>(
+      `select x.id, x.channel_id, a.slug, b.slug as other_slug
+         from ${side.table} x
+         join channels a on a.id = x.channel_id
+         join channels b on b.id = x.${side.other}
+        where x.status = 'active' and (x.channel_id = $1 or x.${side.other} = $1)
+        order by x.id for update of x`,
+      [channelId],
+    );
+    for (const row of rows) {
+      await tx.query(
+        `update ${side.table} set status = 'ended', ended_at = now(), updated_at = now() where id = $1`,
+        [row.id],
+      );
+      await writeAudit(tx, ctx.actor, {
+        action: side.action,
+        channelId: row.channel_id,
+        detail: {
+          channel: row.slug,
+          [side.flag]: row.other_slug,
+          via: 'channel.revoke',
+        },
+      });
+    }
+    ended += rows.length;
+  }
+  return ended;
 }
 
 export type SharePair = {

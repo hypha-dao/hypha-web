@@ -265,6 +265,81 @@ run('shares and inclusions', () => {
     await addInclusion(ctx, INCLUSION);
     await unchangedBy(() => endShare(failing, SHARE));
     await unchangedBy(() => removeInclusion(failing, INCLUSION));
+    await unchangedBy(() => revokeChannel(failing, { slug: 'argonauts' }));
+  });
+
+  it('channel revoke ends both sides of every pair with that channel, and no other pair', async () => {
+    await createChannel(ctx, { slug: 'third', displayName: 'Third' });
+    await createShare(ctx, SHARE);
+    await addInclusion(ctx, INCLUSION);
+    await createShare(ctx, { channelSlug: 'argonauts', withSlug: 'third' });
+    await addInclusion(ctx, { channelSlug: 'third', fromSlug: 'argonauts' });
+    await createShare(ctx, { channelSlug: 'hypha', withSlug: 'third' });
+    await addInclusion(ctx, { channelSlug: 'third', fromSlug: 'hypha' });
+    // Already ended: not ended, or audited, a second time.
+    const back = { channelSlug: 'argonauts', withSlug: 'hypha' };
+    await createShare(ctx, back);
+    await endShare(ctx, back);
+    const mark = await t.auditMark(s.pool);
+
+    expect(await revokeChannel(ctx, { slug: 'argonauts' })).toMatchObject({
+      pairsEnded: 4,
+    });
+    expect((await listShares(ctx)).pairs).toMatchObject([
+      { from: 'argonauts', to: 'hypha', share: 'ended', inclusion: 'none' },
+      { from: 'argonauts', to: 'third', share: 'ended', inclusion: 'ended' },
+      { from: 'hypha', to: 'argonauts', share: 'ended', inclusion: 'ended' },
+      { from: 'hypha', to: 'third', share: 'active', inclusion: 'active' },
+    ]);
+    for (const row of [...(await shares()), ...(await inclusions())])
+      expect(row.ended_at !== null).toBe(row.status === 'ended');
+
+    // Each audit row is on the channel whose side ended, and says why.
+    const audit = (await t.auditSince(s.pool, mark)).filter((row) =>
+      /^(share|include)/.test(row.action),
+    );
+    expect(audit).toHaveLength(4);
+    const via = 'channel.revoke';
+    expect(audit).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: 'share.end',
+          channel_id: HYPHA_CHANNEL_ID,
+          detail: { channel: 'hypha', with: 'argonauts', via },
+        }),
+        expect.objectContaining({
+          action: 'include.remove',
+          channel_id: argonauts,
+          detail: { channel: 'argonauts', from: 'hypha', via },
+        }),
+        expect.objectContaining({
+          action: 'share.end',
+          channel_id: argonauts,
+          detail: { channel: 'argonauts', with: 'third', via },
+        }),
+        expect.objectContaining({
+          action: 'include.remove',
+          detail: { channel: 'third', from: 'argonauts', via },
+        }),
+      ]),
+    );
+  });
+
+  it('two channels that share with each other can be revoked at once', async () => {
+    await createChannel(ctx, { slug: 'third', displayName: 'Third' });
+    for (const [a, b] of [
+      ['argonauts', 'third'],
+      ['third', 'argonauts'],
+    ] as const) {
+      await createShare(ctx, { channelSlug: a, withSlug: b });
+      await addInclusion(ctx, { channelSlug: a, fromSlug: b });
+    }
+    const results = await Promise.all([
+      revokeChannel(ctx, { slug: 'argonauts' }),
+      revokeChannel(ctx, { slug: 'third' }),
+    ]);
+    expect(results[0].pairsEnded + results[1].pairsEnded).toBe(4);
+    expect((await reconcile(ctx)).findings).toEqual([]);
   });
 
   it('both directions at once do not deadlock and write one row each', async () => {
@@ -419,7 +494,11 @@ run('shares and inclusions', () => {
       },
     ]);
 
+    // Revoke ends the rows itself, so only a hand edit leaves an active one.
     await revokeChannel(ctx, { slug: 'argonauts' });
+    expect(await reconcile(ctx)).toEqual({ findings: [], drift: 0 });
+    for (const table of ['channel_shares', 'channel_inclusions'])
+      await s.pool.query(`update ${table} set status = 'active'`);
     const before = await t.snapshot(s.pool);
     const revoked = await reconcile(ctx);
     expect(await t.snapshot(s.pool)).toBe(before);

@@ -10,7 +10,9 @@
 -- RLS is on with no policies (as 0104, 0108): not exposed.
 -- Works with the previous version live: it never names these tables or the new actions.
 -- Rollback: DROP TABLE channel_inclusions, channel_shares; DROP the channels_slug_reserved_check constraint.
---   Keep the widened audit list: audit rows of the new actions may exist (append-only).
+--   Keep the widened audit list: audit rows of the new actions may exist (append-only). The shares and
+--   inclusions are lost (the audit trail keeps what was set). The migrator still counts this file as applied,
+--   so to have the tables back run it by hand (every statement can be repeated), before code that needs them.
 -- Hand-authored (repo convention: IF NOT EXISTS; drizzle-kit generate/migrate/push are not used for authoring).
 
 CREATE TABLE IF NOT EXISTS "channel_shares" ("id" uuid PRIMARY KEY DEFAULT gen_random_uuid(), "channel_id" uuid NOT NULL REFERENCES "channels" ("id") ON DELETE RESTRICT, "shared_with_channel_id" uuid NOT NULL REFERENCES "channels" ("id") ON DELETE RESTRICT, "scope_ceiling" text[] NOT NULL, "status" text NOT NULL DEFAULT 'active', "created_at" timestamptz NOT NULL DEFAULT now(), "updated_at" timestamptz NOT NULL DEFAULT now(), "ended_at" timestamptz, CONSTRAINT "channel_shares_pair_unique" UNIQUE ("channel_id", "shared_with_channel_id"), CONSTRAINT "channel_shares_not_self_check" CHECK ("channel_id" <> "shared_with_channel_id"), CONSTRAINT "channel_shares_status_check" CHECK ("status" IN ('active', 'ended')), CONSTRAINT "channel_shares_scope_ceiling_check" CHECK ("scope_ceiling" = ARRAY['spaces:read']::text[]));

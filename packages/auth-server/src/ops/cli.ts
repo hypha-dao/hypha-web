@@ -350,7 +350,7 @@ ${USAGE}`);
         const r = await revokeChannel(ctx, { slug: need(v.slug, 'slug') });
         emit(
           r,
-          `channel "${r.slug}" is revoked: ${r.clients.length} client(s) revoked, ${r.sources} source(s) suspended (data kept)`,
+          `channel "${r.slug}" is revoked: ${r.clients.length} client(s) revoked, ${r.sources} source(s) suspended (data kept), ${r.pairsEnded} share(s) and inclusion(s) ended`,
         );
         break;
       }

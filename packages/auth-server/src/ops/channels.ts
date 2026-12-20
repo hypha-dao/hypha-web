@@ -23,6 +23,7 @@ import {
   ensureChannelResource,
   type ResourceChange,
 } from './resources';
+import { endPairsOf } from './shares';
 
 /**
  * Channel commands (#2781, S12, S15, S17). A channel is the tenant: it owns a source (database),
@@ -353,8 +354,8 @@ export async function reactivateChannel(
  * Revokes a channel (final), in one transaction: the channel becomes `revoked`; each of its
  * clients is revoked as `client revoke` does (profile `revoked`, AS client disabled, refresh and
  * access tokens deleted); every grant on the channel (other channels' clients included) is revoked
- * as `grant revoke` does; its MCP resource row is disabled; its sources are `suspended`. Data is
- * kept: deleting a database is a separate manual step (S17). Not Hypha.
+ * as `grant revoke` does; every share and inclusion that names it ends, the other channel's side
+ * included; its MCP resource row is disabled; its sources are `suspended`. Data is kept: deleting a database is a separate manual step (S17). Not Hypha.
  */
 export async function revokeChannel(
   ctx: OpsContext,
@@ -364,6 +365,8 @@ export async function revokeChannel(
   status: 'revoked';
   clients: string[];
   sources: number;
+  /** Shares and inclusions ended, on both sides. */
+  pairsEnded: number;
 }> {
   return inTransaction(ctx, async (tx) => {
     const channel = await lockChannel(tx, input.slug);
@@ -400,6 +403,7 @@ export async function revokeChannel(
     );
     for (const grant of grants)
       await revokeGrantIn(ctx, tx, channel, grant, 'channel.revoke');
+    const pairsEnded = await endPairsOf(ctx, tx, channel.id);
     for (const identifier of await disableChannelResources(tx, channel.slug))
       await auditResource(ctx, tx, channel, identifier, 'disabled');
     const { rowCount: sources } = await tx.query(
@@ -419,6 +423,7 @@ export async function revokeChannel(
         clients: clients.length,
         grantsRevoked: grants.length,
         sourcesSuspended: sources ?? 0,
+        pairsEnded,
       },
     });
     return {
@@ -426,6 +431,7 @@ export async function revokeChannel(
       status: 'revoked' as const,
       clients: clients.map((c) => c.client_id),
       sources: sources ?? 0,
+      pairsEnded,
     };
   });
 }

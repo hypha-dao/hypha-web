@@ -441,8 +441,8 @@ async function scan(db: Db): Promise<Finding[]> {
     });
 
   // Shares and inclusions (#2785): an active row is of use only while both channels are active. A
-  // channel that may come back is information; with a revoked one (final) the row is left over:
-  // `channel revoke` does not touch these rows, because each belongs to one side.
+  // channel that may come back is information; with a revoked one (final) it is drift:
+  // `channel revoke` ends every row that names the channel.
   for (const side of [
     {
       code: 'share_channel_not_active',
@@ -494,7 +494,6 @@ async function scan(db: Db): Promise<Finding[]> {
  * command that puts it right where one exists (audited, with the workflow rules), otherwise what a
  * person should look at. These findings come only from hand edits or a bug, since every command
  * changes both sides in one transaction, so each is worth a look rather than an automatic repair.
- * The exception: a share or an inclusion left over after one of its channels was revoked.
  */
 export async function reconcile(
   ctx: Pick<OpsContext, 'pool'>,
