@@ -160,6 +160,7 @@ import {
   matrixUserIdFromLiveKitParticipant,
   participantHasLiveCamera,
   publishMutedMicrophone,
+  newMicrophoneRequests,
   requestMicrophoneMuted,
   type MicrophoneRequests,
   readParticipantsFromLiveKitRoom,
@@ -562,11 +563,13 @@ export function useSpaceGroupCall(
   const uploadedBackgroundImagesRef = useRef<Readonly<
     Record<string, string>
   > | null>(null);
-  /** #2857: the member's microphone requests; one still starting follows the latest. */
-  const microphoneRequestsRef = useRef<MicrophoneRequests>({
-    wantedMuted: false,
-    starting: new Set(),
-  });
+  /**
+   * #2857: the member's microphone requests in each room; one still starting follows the latest.
+   * By room: one the call before left unanswered must not hold up the next call's.
+   */
+  const microphoneRequestsRef = useRef(
+    new WeakMap<LiveKitRoom, MicrophoneRequests>(),
+  );
   /** Bumped on every camera on/off request and on cleanup; a pending effect start checks it. */
   const cameraRequestEpochRef = useRef(0);
   /** The camera state the latest request asked for; recovery follows it (#2563). */
@@ -2655,10 +2658,13 @@ export function useSpaceGroupCall(
     async (muted: boolean) => {
       const lkRoom = liveKitRoomRef.current;
       if (!lkRoom) return false;
+      const requests =
+        microphoneRequestsRef.current.get(lkRoom) ?? newMicrophoneRequests();
+      microphoneRequestsRef.current.set(lkRoom, requests);
       const applied = await requestMicrophoneMuted(
         lkRoom.localParticipant,
         muted,
-        microphoneRequestsRef.current,
+        requests,
         () => prepareMicrophoneForEnable(lkRoom),
         constraintsForVoicePreset(voiceProcessingPresetRef.current),
       );

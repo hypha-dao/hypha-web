@@ -1101,7 +1101,9 @@ describe('useCallReactions: Attention keeps its place, and Away', () => {
     const server = createServer();
     const alice = await server.join(ALICE);
     await toggleHand(alice);
+    const raisedAt = alice.hook.result.current.raisedHands[0]!.raisedAt;
     await away(alice, true);
+    await advance(5_000);
     alice.client.sendEvent.mockClear();
     alice.client.sendEvent.mockRejectedValueOnce(new Error('offline'));
 
@@ -1109,6 +1111,10 @@ describe('useCallReactions: Attention keeps its place, and Away', () => {
     expect(sentKeys(alice)).toEqual([AWAY]);
     await advance(1_000);
     expect(sentKeys(alice)).toEqual([AWAY, AWAY, HAND]);
+    expect(raisedAt).toBeLessThan(Date.now() - 5_000);
+    expect(alice.client.sendEvent.mock.lastCall![2]).toMatchObject({
+      'io.hypha.call.raised_at': raisedAt,
+    });
     warn.mockRestore();
   });
 
@@ -1401,6 +1407,73 @@ describe('useCallReactions: Attention keeps its place, and Away', () => {
     await act(async () => land());
     await advance(2_000);
     expect(hands(alice)).toEqual([BOB, ALICE]);
+  });
+
+  it('reads again someone who dropped out while being read, before lowering for them', async () => {
+    const server = createServer();
+    const bob = await server.join(BOB);
+    await toggleHand(bob);
+    await advance(1_000);
+    const client = server.createClient(ALICE);
+    const read = client.relations.getMockImplementation()!;
+    const reads: (() => void)[] = [];
+    client.relations.mockImplementation(async (...args) => {
+      await new Promise<void>((resolve) => reads.push(resolve));
+      return read(...args);
+    });
+    const alice = await server.join(ALICE, client);
+    await toggleHand(alice);
+
+    // The first read of Bob answers while Bob is out of the call: the hand matches nobody.
+    const gone: Membership[] = [];
+    await server.setMemberships((memberships) => {
+      gone.push(
+        ...memberships.splice(
+          memberships.findIndex((m) => m.userId === BOB),
+          1,
+        ),
+      );
+    });
+    await act(async () => reads.splice(0).forEach((go) => go()));
+    await server.setMemberships((memberships) => memberships.push(...gone));
+    expect(hands(alice)).toEqual([ALICE]);
+
+    act(() => alice.update({ activeSpeakerKey: ALICE }));
+    await advance(3_000);
+    expect(alice.hook.result.current.localHandRaised).toBe(true);
+    await act(async () => reads.splice(0).forEach((go) => go()));
+    await settle();
+    expect(hands(alice)).toEqual([BOB, ALICE]);
+  });
+
+  it('keeps a new call’s hand when the one of the call before is taken back late', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    await toggleHand(alice);
+    const earlier = server.events.find(
+      (event) => event.type === EventType.Reaction,
+    )!;
+    await server.setMemberships((memberships) => memberships.splice(0));
+    act(() => alice.update({ callState: 'idle' }));
+    await server.setMemberships((memberships) =>
+      memberships.push({ ...alice.own, eventId: '$next-call' }),
+    );
+    act(() => alice.update({ callState: 'connected' }));
+    await settle();
+    await toggleHand(alice);
+    expect(alice.hook.result.current.localHandRaised).toBe(true);
+
+    act(() => {
+      earlier.redacted = true;
+      server.publish({
+        type: EventType.RoomRedaction,
+        content: {},
+        sender: ALICE,
+        redacts: earlier.id,
+      });
+    });
+    await settle();
+    expect(alice.hook.result.current.localHandRaised).toBe(true);
   });
 
   it('does not send again what was taken back from another device', async () => {

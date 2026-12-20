@@ -3,9 +3,9 @@
  * sends the membership again every hour (and a reload or "Refresh call" does too), and everything
  * annotated to the old event stops counting.
  *
- * One serialized loop: each step looks at what is wanted now and does the one next thing, so a
- * change made while a send is in flight wins. A step that fails waits for its own retry while the
- * others go on.
+ * Each step looks at what is wanted now and does the one next thing, so a change made while a send
+ * is in flight wins. Steps go one at a time, but for taking a hand down, which waits for nothing.
+ * A step that fails waits for its own retry while the others go on.
  */
 
 export type CallStatusKind = 'hand' | 'away';
@@ -98,8 +98,11 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
   const turns: Record<CallStatusKind, number> = { hand: 0, away: 0 };
   /** The raise whose hand is being sent now. */
   let sendingTurn: number | null = null;
-  let running = false;
-  /** Bumped on reset: a running loop of the call before stops. */
+  /** Steps under way, by `keyOf`. */
+  const active = new Set<string>();
+  /** One of them is a step that goes one at a time (all but taking a hand down). */
+  let orderedBusy = false;
+  /** Bumped on reset: what the call before still has under way stops counting. */
   let generation = 0;
   /** Steps that failed, by `keyOf`; with a timer, one still waits for its next try. */
   const retries = new Map<string, Retry>();
@@ -164,8 +167,30 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
     return steps;
   };
 
-  const nextStep = () =>
-    plan().find((step) => !retries.get(keyOf(step))?.timer) ?? null;
+  /** Waits for nothing: taking a hand down depends on no other request. */
+  const isFree = (step: Step) =>
+    'redact' in step && step.redact.kind === 'hand';
+
+  const nextStep = (): Step | null => {
+    const steps = plan();
+    const membershipEventId = deps.getMembershipEventId();
+    /** A hand going up waits for an earlier one of this membership that is coming down. */
+    const handComingDown = [...doomed.values()].some(
+      (entry) =>
+        entry.kind === 'hand' &&
+        entry.membershipEventId === membershipEventId &&
+        active.has(entry.eventId),
+    );
+    return (
+      steps.find((step) => {
+        const key = keyOf(step);
+        if (active.has(key) || retries.get(key)?.timer) return false;
+        if (isFree(step)) return true;
+        if (orderedBusy) return false;
+        return !('send' in step && step.send === 'hand' && handComingDown);
+      }) ?? null
+    );
+  };
 
   const clearRetries = (only?: CallStatusKind) => {
     for (const [key, { kind, timer }] of retries) {
@@ -175,24 +200,34 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
     }
   };
 
+  /** Starts every step that can go now; each one looks again when it ends. */
   const loop = async (): Promise<void> => {
-    if (running) return;
-    running = true;
-    const mine = generation;
+    const started: Promise<void>[] = [];
     for (let step = nextStep(); step; step = nextStep()) {
-      try {
-        await perform(step, mine);
-        if (mine !== generation) return;
-        const retry = retries.get(keyOf(step));
-        if (retry?.timer) clearTimeout(retry.timer);
-        retries.delete(keyOf(step));
-      } catch (error) {
-        if (mine !== generation) return;
-        console.warn('[call-status] could not update Attention or Away', error);
-        failed(step, error);
-      }
+      started.push(start(step));
     }
-    running = false;
+    await Promise.all(started);
+  };
+
+  const start = async (step: Step): Promise<void> => {
+    const mine = generation;
+    const key = keyOf(step);
+    active.add(key);
+    if (!isFree(step)) orderedBusy = true;
+    try {
+      await perform(step, mine);
+      if (mine !== generation) return;
+      const retry = retries.get(key);
+      if (retry?.timer) clearTimeout(retry.timer);
+      retries.delete(key);
+    } catch (error) {
+      if (mine !== generation) return;
+      console.warn('[call-status] could not update Attention or Away', error);
+      failed(step, error);
+    }
+    active.delete(key);
+    if (!isFree(step)) orderedBusy = false;
+    await loop();
   };
 
   const perform = async (step: Step, mine: number): Promise<void> => {
@@ -381,7 +416,8 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
     },
     reset() {
       generation += 1;
-      running = false;
+      active.clear();
+      orderedBusy = false;
       sendingTurn = null;
       clearRetries();
       desired = NO_CALL_STATUS;

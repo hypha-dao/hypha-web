@@ -499,7 +499,10 @@ export function useCallReactions({
     const current = new Set(memberships.map((m) => m.eventId));
     for (const eventId of readRef.current) {
       /** Seen again later, it is read again: live events were not matched meanwhile. */
-      if (!current.has(eventId)) readRef.current.delete(eventId);
+      if (current.has(eventId)) continue;
+      readRef.current.delete(eventId);
+      /** A read still under way found nobody there: it must not settle the membership. */
+      latestReadRef.current.delete(eventId);
     }
     setSettledReads((prev) => {
       const kept = [...prev].filter((eventId) => current.has(eventId));
@@ -661,11 +664,19 @@ export function useCallReactions({
   const clearCallStatus = useCallback(() => {
     reconciler.reset();
     restoredRef.current = false;
+    /** This device's of the call just left: their removal must not touch the next call's. */
+    setStatuses((prev) => {
+      const kept = [...prev].filter(
+        ([, entry]) =>
+          entry.userId !== currentUserId || entry.deviceId !== ownDeviceId,
+      );
+      return kept.length === prev.size ? prev : new Map(kept);
+    });
     if (callRoomId && currentUserId) {
       saveCallStatus(callRoomId, currentUserId, reconciler.getDesired());
     }
     bumpStatus();
-  }, [callRoomId, currentUserId, reconciler]);
+  }, [callRoomId, currentUserId, ownDeviceId, reconciler]);
 
   const wasInCallRef = useRef(false);
   useEffect(() => {

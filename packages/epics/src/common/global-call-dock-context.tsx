@@ -287,6 +287,11 @@ function useGlobalCallDockValue() {
    * Away on another device doesn't count: joining from here is being here.
    */
   const deviceAwayRef = React.useRef(false);
+  /**
+   * The room being rejoined by itself after a call left Away, maybe in another tab: nobody clicked
+   * to be heard, so it starts muted.
+   */
+  const resumedAwayRoomRef = React.useRef<string | null>(null);
   const call = useSpaceGroupCall(activeRoomId, {
     authToken: activeAuthToken,
     spaceSlug: activeSpaceSlug,
@@ -294,6 +299,7 @@ function useGlobalCallDockValue() {
     getCallLaunchContext: () => callLaunchContextRef.current,
     shouldJoinMicMuted: (roomId) => {
       if (deviceAwayRef.current) return true;
+      if (resumedAwayRoomRef.current === roomId) return true;
       const userId = client?.getUserId();
       return Boolean(userId && readCallStatus(roomId, userId)?.away);
     },
@@ -623,6 +629,7 @@ function useGlobalCallDockValue() {
     if (resumeAttemptKeyRef.current === attemptKey) return;
     resumeAttemptKeyRef.current = attemptKey;
     resumeAttemptAtRef.current = snapshot.updatedAt;
+    resumedAwayRoomRef.current = snapshot.away ? snapshot.roomId : null;
     applyCallResumeSnapshot(snapshot, {
       setBoundRoomId,
       setBoundSpaceSlug,
@@ -638,6 +645,7 @@ function useGlobalCallDockValue() {
         // Only this resume's own pending join and context; a join the user started since stays.
         if (inSessionRef.current || isCallRecoveringRef.current) return;
         abandonedResumeRoomRef.current = roomId;
+        resumedAwayRoomRef.current = null;
         setPendingJoin((prev) =>
           prev && prev.roomId === roomId && prev.mode !== 'refresh'
             ? null
@@ -709,6 +717,7 @@ function useGlobalCallDockValue() {
       restoreInProgressRef.current = false;
       cancelRestoreGiveUp();
     }
+    if (call.callState === 'connected') resumedAwayRoomRef.current = null;
   }, [call.callState, cancelRestoreGiveUp]);
 
   React.useEffect(() => {
@@ -738,12 +747,15 @@ function useGlobalCallDockValue() {
     const launchContext = callLaunchContextRef.current;
     const threadRootEventId =
       pendingJoin?.threadRootEventId ?? call.threadContext?.threadRootEventId;
+    const away =
+      callReactions.deviceAway || resumedAwayRoomRef.current === activeRoomId;
     const persistSignature = [
       activeRoomId,
       callKind,
       activeSpaceSlug ?? '',
       dockMode,
       threadRootEventId ?? '',
+      away ? 'away' : '',
     ].join('|');
     if (lastPersistedResumeSignatureRef.current === persistSignature) {
       return;
@@ -757,6 +769,7 @@ function useGlobalCallDockValue() {
       threadRootEventId,
       dockMode,
       updatedAt: Date.now(),
+      away: away || undefined,
       signalTitle: launchContext?.signalTitle?.trim() || undefined,
       signalSlug: launchContext?.signalSlug?.trim() || undefined,
       roomTitle: launchContext?.roomTitle?.trim() || undefined,
@@ -767,6 +780,7 @@ function useGlobalCallDockValue() {
     call.callKind,
     call.callState,
     call.threadContext?.threadRootEventId,
+    callReactions.deviceAway,
     dockMode,
     pendingJoin,
   ]);
@@ -820,6 +834,8 @@ function useGlobalCallDockValue() {
           ? { threadRootEventId: threadRootEventId.trim() }
           : null;
       cancelRestoreGiveUp();
+      /** Their own click: an ordinary join. */
+      resumedAwayRoomRef.current = null;
       // #2955: the call belongs to this room and space from now until it ends.
       setCallContext(
         contextOnJoin(
@@ -1137,6 +1153,7 @@ function useGlobalCallDockValue() {
       resumeAttemptKeyRef.current = null;
       lastPersistedResumeSignatureRef.current = null;
       restoreInProgressRef.current = false;
+      resumedAwayRoomRef.current = null;
       setPendingJoin(null);
       clearCallStatus();
       await call.leave();

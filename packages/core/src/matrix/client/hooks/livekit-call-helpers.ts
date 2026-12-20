@@ -389,7 +389,28 @@ export type MicrophoneRequests = {
   wantedMuted: boolean;
   /** Requests still turning the microphone on. */
   starting: Set<Promise<unknown>>;
+  /** Mutes LiveKit has not finished. */
+  stopping: Set<Promise<unknown>>;
 };
+
+export const newMicrophoneRequests = (): MicrophoneRequests => ({
+  wantedMuted: false,
+  starting: new Set(),
+  stopping: new Set(),
+});
+
+/** Keeps a request in `pending` until it ends. */
+async function tracked<T>(
+  pending: Set<Promise<unknown>>,
+  request: Promise<T>,
+): Promise<T> {
+  pending.add(request);
+  try {
+    return await request;
+  } finally {
+    pending.delete(request);
+  }
+}
 
 /**
  * #2857: turns the microphone on or off; the latest request wins. A microphone still starting (a
@@ -410,7 +431,7 @@ export async function requestMicrophoneMuted(
 ): Promise<boolean> {
   requests.wantedMuted = muted;
   if (muted) {
-    await participant.setMicrophoneEnabled(false);
+    await tracked(requests.stopping, participant.setMicrophoneEnabled(false));
     await Promise.allSettled(requests.starting);
     return !participantHasLiveMicrophone(participant);
   }
@@ -418,20 +439,20 @@ export async function requestMicrophoneMuted(
     await prepare();
     if (requests.wantedMuted) return false;
     await participant.setMicrophoneEnabled(true, options);
+    await Promise.allSettled(requests.stopping);
     if (requests.wantedMuted) {
       await participant.setMicrophoneEnabled(false);
       return false;
     }
+    /** An earlier mute landed after this: the person wants it on. */
+    const mic = participant.getTrackPublication(Track.Source.Microphone);
+    if (mic?.track && mic.isMuted) {
+      await participant.setMicrophoneEnabled(true, options);
+    }
     /** LiveKit can resolve with nothing published. */
     return participantHasLiveMicrophone(participant);
   };
-  const starting = start();
-  requests.starting.add(starting);
-  try {
-    return await starting;
-  } finally {
-    requests.starting.delete(starting);
-  }
+  return tracked(requests.starting, start());
 }
 
 /**

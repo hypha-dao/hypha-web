@@ -314,6 +314,40 @@ describe('createCallStatusReconciler', () => {
     expect(send.mock.calls.every(([kind]) => kind === 'away')).toBe(true);
   });
 
+  it('takes a hand down while an Away send is still under way', async () => {
+    const { reconciler, state, known, log, release } = setup();
+    known.push({ kind: 'hand', eventId: '$current', membershipEventId: '$m1' });
+    state.holdSends = true;
+    reconciler.setAway(true);
+    await settle();
+    reconciler.withdraw(['$phone']);
+    await settle();
+    expect(log).toEqual(['send away $m1', 'redact $current', 'redact $phone']);
+
+    // A new hand still waits for Away.
+    reconciler.raise(100);
+    await settle();
+    expect(log).toHaveLength(3);
+    await release();
+    expect(log.at(-1)).toBe('send hand $m1');
+  });
+
+  it('raises again only after the earlier hand came down', async () => {
+    const { reconciler, known, redact, log } = setup();
+    known.push({ kind: 'hand', eventId: '$current', membershipEventId: '$m1' });
+    let land = () => {};
+    redact.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (land = resolve)),
+    );
+    reconciler.withdraw();
+    reconciler.raise(100);
+    await settle();
+    expect(log).toEqual([]);
+    land();
+    await settle();
+    expect(log).toEqual(['send hand $m1']);
+  });
+
   it('keeps a newer Away when the send of an earlier one was taken back elsewhere', async () => {
     const { reconciler, state, log, release } = setup();
     state.holdSends = true;

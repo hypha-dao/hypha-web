@@ -71,9 +71,23 @@ describe('useCallAwayControls', () => {
 
   it('mutes before going Away', async () => {
     const { hook, setAway, mic } = mount();
+    let land = (_applied: boolean) => {};
+    mic.mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => (land = resolve)),
+    );
     await act(async () => hook.result.current.toggleAway());
     expect(mic).toHaveBeenCalledWith(true);
-    expect(setAway).toHaveBeenCalledWith(true);
+    expect(setAway).not.toHaveBeenCalled();
+    await act(async () => land(true));
+    expect(setAway.mock.calls).toEqual([[true]]);
+  });
+
+  it('stays when the mic is still live after muting', async () => {
+    const { hook, setAway, mic } = mount();
+    mic.mockResolvedValueOnce(false);
+    await act(async () => hook.result.current.toggleAway());
+    expect(mic).toHaveBeenCalledWith(true);
+    expect(setAway).not.toHaveBeenCalled();
   });
 
   it('stays when the mic will not mute', async () => {

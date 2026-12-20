@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   participantHasLiveMicrophone,
+  newMicrophoneRequests,
   publishMutedMicrophone,
   requestMicrophoneMuted,
 } from '../livekit-call-helpers';
@@ -69,10 +70,7 @@ describe('requestMicrophoneMuted', () => {
         }
       }),
     } as unknown as Parameters<typeof requestMicrophoneMuted>[0];
-    const requests = {
-      wantedMuted: false,
-      starting: new Set<Promise<unknown>>(),
-    };
+    const requests = newMicrophoneRequests();
     const request = (muted: boolean, prepare = async () => {}) =>
       requestMicrophoneMuted(participant, muted, requests, prepare);
     const allow = () => prompts.splice(0).forEach((go) => go());
@@ -115,6 +113,28 @@ describe('requestMicrophoneMuted', () => {
     );
     allow();
     await expect(on).rejects.toThrow('busy');
+    expect(live()).toBe(true);
+    expect(await off).toBe(false);
+  });
+
+  it('ends on when an earlier mute lands after the newest unmute', async () => {
+    const { participant, request, allow, tick, live } = setupMic();
+    const first = request(false);
+    await tick();
+    allow();
+    await first;
+    const setEnabled = vi.mocked(participant.setMicrophoneEnabled);
+    const now = setEnabled.getMockImplementation()!;
+    let land = () => {};
+    setEnabled.mockImplementationOnce(async (enabled) => {
+      await new Promise<void>((resolve) => (land = resolve));
+      return now(enabled);
+    });
+    const off = request(true);
+    const on = request(false);
+    await tick();
+    land();
+    expect(await on).toBe(true);
     expect(live()).toBe(true);
     expect(await off).toBe(false);
   });
