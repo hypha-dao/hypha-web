@@ -64,6 +64,14 @@ export async function snapshot(pool: h.Harness['pool']): Promise<string> {
       'select id, channel_id, client_id, scope_ceiling, status, note, revoked_at is null as live from channel_client_grants order by id',
     ],
     [
+      'channel_shares',
+      'select id, channel_id, shared_with_channel_id, scope_ceiling, status, created_at, updated_at, ended_at from channel_shares order by id',
+    ],
+    [
+      'channel_inclusions',
+      'select id, channel_id, included_channel_id, status, created_at, updated_at, ended_at from channel_inclusions order by id',
+    ],
+    [
       'as_oauth_resource',
       'select identifier, disabled, "allowedScopes" from as_oauth_resource order by identifier',
     ],
@@ -101,6 +109,8 @@ export async function resetOps(s: h.Harness) {
   await s.pool.query('delete from channel_sources where channel_id <> $1', [
     HYPHA_CHANNEL_ID,
   ]);
+  await s.pool.query('delete from channel_shares');
+  await s.pool.query('delete from channel_inclusions');
   await s.pool.query('delete from channels where id <> $1', [HYPHA_CHANNEL_ID]);
   await s.pool.query(
     `update channels set status = 'active', revoked_at = null where id = $1`,

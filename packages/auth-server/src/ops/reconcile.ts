@@ -38,7 +38,9 @@ export type FindingCode =
   | 'grant_for_unknown_client'
   | 'grant_ceiling_wider_than_client'
   | 'space_grant_without_channel_grant'
-  | 'space_grant_unknown_space';
+  | 'space_grant_unknown_space'
+  | 'share_channel_not_active'
+  | 'inclusion_channel_not_active';
 
 /** A grant for a client the authorization server has not seen is reported after this many days. */
 export const UNKNOWN_CLIENT_GRANT_DAYS = 30;
@@ -438,6 +440,52 @@ async function scan(db: Db): Promise<Finding[]> {
       hint: `optional, by hand: delete those as_client_grant_space rows (client "${r.client_id}", Hypha channel); the person's next "Change spaces" also drops them`,
     });
 
+  // Shares and inclusions (#2785): an active row is of use only while both channels are active. A
+  // channel that may come back is information; with a revoked one (final) the row is left over:
+  // `channel revoke` does not touch these rows, because each belongs to one side.
+  for (const side of [
+    {
+      code: 'share_channel_not_active',
+      table: 'channel_shares',
+      other: 'shared_with_channel_id',
+      says: 'shares with',
+      command: (a: string, b: string) => `share end --channel ${a} --with ${b}`,
+    },
+    {
+      code: 'inclusion_channel_not_active',
+      table: 'channel_inclusions',
+      other: 'included_channel_id',
+      says: 'includes',
+      command: (a: string, b: string) =>
+        `include remove --channel ${a} --from ${b}`,
+    },
+  ] as const)
+    for (const r of await q<{
+      slug: string;
+      status: string;
+      other_slug: string;
+      other_status: string;
+    }>(
+      `select a.slug, a.status, b.slug as other_slug, b.status as other_status
+         from ${side.table} x
+         join channels a on a.id = x.channel_id
+         join channels b on b.id = x.${side.other}
+        where x.status = 'active' and (a.status <> 'active' or b.status <> 'active')
+        order by 1, 3`,
+    )) {
+      const revoked = [r.status, r.other_status].includes('revoked');
+      const command = side.command(r.slug, r.other_slug);
+      add({
+        code: side.code,
+        severity: revoked ? 'drift' : 'info',
+        subject: r.slug,
+        note: `channel "${r.slug}" (${r.status}) ${side.says} "${r.other_slug}" (${r.other_status}): no effect while either is not active`,
+        hint: revoked
+          ? command
+          : `nothing to do if the channel will be active again; otherwise: ${command}`,
+      });
+    }
+
   return findings;
 }
 
@@ -446,6 +494,7 @@ async function scan(db: Db): Promise<Finding[]> {
  * command that puts it right where one exists (audited, with the workflow rules), otherwise what a
  * person should look at. These findings come only from hand edits or a bug, since every command
  * changes both sides in one transaction, so each is worth a look rather than an automatic repair.
+ * The exception: a share or an inclusion left over after one of its channels was revoked.
  */
 export async function reconcile(
   ctx: Pick<OpsContext, 'pool'>,

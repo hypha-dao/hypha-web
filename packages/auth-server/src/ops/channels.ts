@@ -5,6 +5,7 @@ import {
   DISPLAY_NAME_MAX,
   MAIN_SOURCE_PURPOSE,
   REQUEST_READABLE_SOURCE_SQL,
+  RESERVED_CHANNEL_SLUGS,
   type ChannelStatus,
 } from './constants';
 import {
@@ -49,6 +50,8 @@ export function validateSlug(slug: string): string {
       'invalid',
       'slug must be 2-63 characters: lowercase letters, digits and "-", starting with a letter or digit',
     );
+  if ((RESERVED_CHANNEL_SLUGS as readonly string[]).includes(slug))
+    throw new OpsError('invalid', `slug "${slug}" is reserved`);
   return slug;
 }
 

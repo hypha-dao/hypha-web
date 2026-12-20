@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   CHANNEL_GRANT_CEILING_SCOPES,
   CHANNEL_GRANT_STATUSES,
+  CHANNEL_SHARE_CEILING_SCOPES,
+  CHANNEL_SHARE_STATUSES,
   CHANNEL_SLUG_PATTERN,
   CHANNEL_SOURCE_LEVELS,
   CHANNEL_SOURCE_PROVIDERS,
@@ -19,6 +21,7 @@ import {
   SECRET_PAYLOAD_PATTERN,
   HYPHA_CHANNEL_ID,
   HYPHA_CHANNEL_SLUG,
+  RESERVED_CHANNEL_SLUGS,
   SOURCE_ENVIRONMENT_PATTERN,
 } from '@hypha-platform/storage-postgres';
 
@@ -285,10 +288,15 @@ describe('migration 0119 matches the Drizzle schema', () => {
     'utf8',
   );
 
-  it('lists the same audit actions as the schema', () => {
+  it('lists the audit actions of its time, in the order of the current list', () => {
+    const listed = checkList(
+      'control_plane_audit_action_check',
+      'action',
+      votesSql,
+    );
     expect(
-      checkList('control_plane_audit_action_check', 'action', votesSql),
-    ).toEqual([...CONTROL_PLANE_AUDIT_ACTIONS]);
+      CONTROL_PLANE_AUDIT_ACTIONS.filter((action) => listed.includes(action)),
+    ).toEqual(listed);
   });
 
   it('adds the channel setting on by default', () => {
@@ -304,5 +312,54 @@ describe('migration 0119 matches the Drizzle schema', () => {
     expect(journal.entries.find((item) => item.tag === TAG_VOTES)?.idx).toBe(
       119,
     );
+  });
+});
+
+describe('migration 0135 matches the Drizzle schema', () => {
+  const TAG_SHARES = '0135_channel_shares';
+  const sharesSql = readFileSync(
+    path.join(MIGRATIONS, `${TAG_SHARES}.sql`),
+    'utf8',
+  );
+  const quoted = (values: readonly string[]) =>
+    values.map((value) => `'${value}'`).join(', ');
+
+  it('lists the same audit actions as the schema', () => {
+    expect(
+      checkList('control_plane_audit_action_check', 'action', sharesSql),
+    ).toEqual([...CONTROL_PLANE_AUDIT_ACTIONS]);
+  });
+
+  it('lists the same statuses on both sides', () => {
+    for (const constraint of [
+      'channel_shares_status_check',
+      'channel_inclusions_status_check',
+    ])
+      expect(checkList(constraint, 'status', sharesSql)).toEqual([
+        ...CHANNEL_SHARE_STATUSES,
+      ]);
+  });
+
+  it('allows exactly the one ceiling, and reserves the same slugs', () => {
+    expect(sharesSql).toContain(
+      `CHECK ("scope_ceiling" = ARRAY[${quoted(
+        CHANNEL_SHARE_CEILING_SCOPES,
+      )}]::text[])`,
+    );
+    expect(sharesSql).toContain(
+      `CONSTRAINT "channels_slug_reserved_check" CHECK ("slug" NOT IN (${quoted(
+        RESERVED_CHANNEL_SLUGS,
+      )}))`,
+    );
+  });
+
+  it('is in the migration journal, later than every entry before it', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string; when: number }[] };
+    const entry = journal.entries.find((item) => item.tag === TAG_SHARES)!;
+    expect(entry.idx).toBe(135);
+    for (const earlier of journal.entries.filter((e) => e.idx < entry.idx))
+      expect(entry.when).toBeGreaterThan(earlier.when);
   });
 });
