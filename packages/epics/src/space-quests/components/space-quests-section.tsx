@@ -843,6 +843,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
             <Button
               asChild
               className="shrink-0 bg-foreground text-background hover:bg-foreground/90"
+              data-space-primary=""
               data-testid="new-quest-button"
             >
               <Link href={newQuestHref}>{t('newQuest')}</Link>
@@ -922,6 +923,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
                 <Button
                   asChild
                   className="bg-foreground text-background hover:bg-foreground/90"
+                  data-space-primary=""
                 >
                   <Link href={newQuestHref}>{t('newQuest')}</Link>
                 </Button>
@@ -1003,6 +1005,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
                 type="button"
                 className="bg-foreground text-background hover:bg-foreground/90"
                 onClick={confirmDeleteDraft}
+                data-space-danger=""
                 data-testid="confirm-delete-quest-draft"
               >
                 {t('drafts.deleteConfirm')}

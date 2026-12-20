@@ -437,10 +437,13 @@ html.dark-theme:has([data-space-theme='fixed']),
 html[data-theme='dark']:has([data-space-theme='fixed']) {
   --space-accent: var(--space-theme-accent);
   --space-spot: var(--space-theme-accent);
-  --space-accent-fg: var(--space-theme-accent);
+  --space-accent-fg: var(--space-theme-accent-text, var(--space-theme-accent));
   --space-accent-deep: var(--space-theme-accent);
-  --space-tab-active-border: var(--space-theme-accent);
-  --ring: var(--space-theme-accent);
+  --space-tab-active-border: var(
+    --space-theme-accent-text,
+    var(--space-theme-accent)
+  );
+  --ring: var(--space-theme-accent-text, var(--space-theme-accent));
   --page-background: var(--space-theme-ink);
   --color-page-background: var(--space-theme-ink);
   --hypha-paper: var(--space-theme-paper);
@@ -491,8 +494,8 @@ html[data-theme='dark']:has([data-space-theme='fixed']) {
   --color-border: color-mix(in srgb, var(--space-theme-paper) 16%, transparent);
   --accent-9: var(--space-theme-accent);
   --color-accent-9: var(--space-theme-accent);
-  --accent-11: var(--space-theme-accent);
-  --color-accent-11: var(--space-theme-accent);
+  --accent-11: var(--space-theme-accent-text, var(--space-theme-accent));
+  --color-accent-11: var(--space-theme-accent-text, var(--space-theme-accent));
   --accent-contrast: var(--space-theme-ink);
   --color-accent-contrast: var(--space-theme-ink);
   --neutral-1: var(--space-theme-ink);
@@ -592,8 +595,8 @@ html.dark-theme:has([data-space-theme='fixed']) .hypha-wave,
 html[data-theme='dark']:has([data-space-theme='fixed']) .hypha-wave {
   background-color: color-mix(
     in srgb,
-    var(--space-theme-paper) 10%,
-    var(--space-theme-ink)
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
   );
 }
 
@@ -606,7 +609,11 @@ html[data-theme='dark']:has([data-space-theme='fixed']) .hypha-wave::after {
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--space-theme-paper) 18%, transparent),
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 18%,
+      transparent
+    ),
     transparent
   );
 }
@@ -632,13 +639,138 @@ html:has([data-space-theme='fixed']) .text-accent-contrast {
   color: var(--space-accent-contrast, var(--space-theme-ink)) !important;
 }
 
-[data-space-button='soft'] :is(button, a.inline-flex):not(.rounded-full),
+/*
+ * Button shape is for compact controls. Stacked tiles and choice cards
+ * (Images, Video, voting-method templates) are buttons too; a pill radius
+ * turns a square tile into a circle and a template card into an oval.
+ * Portaled space UI is marked with data-space-accent-scope. Application
+ * chrome outside that mark stays square. The white-label header, side
+ * menu, and phone bar sit inside the space frame, so they carry
+ * data-app-chrome and the shape rules skip them.
+ */
+[data-space-button='soft']
+  :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full):not(
+    [data-app-chrome] *
+  ),
 html:has([data-space-button='soft'])
-  :is(button, a.inline-flex):not(.rounded-full),
-[data-space-button='soft'] div.border:not(.rounded-full):not(:has(div)),
+  [data-space-accent-scope]
+  :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full):not(
+    [data-app-chrome] *
+  ),
+[data-space-button='soft']
+  div.border:not(.rounded-full):not(:has(div)):not([data-app-chrome] *),
 html:has([data-space-button='soft'])
-  div.border:not(.rounded-full):not(:has(div)) {
+  [data-space-accent-scope]
+  div.border:not(.rounded-full):not(:has(div)):not([data-app-chrome] *) {
   border-radius: 8px;
+}
+
+[data-space-button='pill']
+  :is(
+    button:not(.flex-col):not(.h-full),
+    a.inline-flex,
+    [role='tab'],
+    .inline-flex.rounded-none.border
+  ):not(.rounded-full):not([data-app-chrome] *),
+html:has([data-space-button='pill'])
+  [data-space-accent-scope]
+  :is(
+    button:not(.flex-col):not(.h-full),
+    a.inline-flex,
+    [role='tab'],
+    .inline-flex.rounded-none.border
+  ):not(.rounded-full):not([data-app-chrome] *) {
+  border-radius: 999px;
+}
+
+[data-space-card='soft']
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .rounded-none.border.bg-background-2.text-card-foreground,
+    button.flex-col.border,
+    button.h-full.border
+  ),
+html:has([data-space-card='soft'])
+  [data-space-accent-scope]
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .rounded-none.border.bg-background-2.text-card-foreground,
+    button.flex-col.border,
+    button.h-full.border
+  ) {
+  border-radius: 16px;
+}
+
+/*
+ * Soft cards keep the 16 px corner. Hypha radius tokens are 0, so a lead
+ * image stays square and paints over that curve unless the media clips.
+ * Do not clip the card itself: focus rings sit outside the border, and a
+ * space-card logo overlaps the lead.
+ */
+[data-space-card='soft']
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .rounded-none.border.bg-background-2.text-card-foreground
+  )
+  > :first-child:has(img, video),
+html:has([data-space-card='soft'])
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .rounded-none.border.bg-background-2.text-card-foreground
+  )
+  > :first-child:has(img, video),
+[data-space-card='soft']
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .rounded-none.border.bg-background-2.text-card-foreground
+  )
+  :is(img.object-cover, video.object-cover, .overflow-hidden:has(img, video)),
+html:has([data-space-card='soft'])
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .rounded-none.border.bg-background-2.text-card-foreground
+  )
+  :is(img.object-cover, video.object-cover, .overflow-hidden:has(img, video)) {
+  overflow: hidden;
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+}
+
+[data-space-card='soft'] .group\/hero,
+html:has([data-space-card='soft']) .group\/hero {
+  border-radius: 16px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+[data-space-label='sentence']
+  :is(.uppercase, button, [role='tab'], a.inline-flex),
+html:has([data-space-label='sentence'])
+  :is(.uppercase, button, [role='tab'], a.inline-flex) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+html:has([data-space-fill='gradient']) .bg-accent-9 {
+  background-image: linear-gradient(
+    90deg,
+    var(--space-theme-accent),
+    var(--space-theme-accent-end, var(--space-theme-accent))
+  ) !important;
+}
+
+html:has([data-space-fill='gradient']) .hover\:bg-accent-10:hover {
+  background-image: linear-gradient(
+    90deg,
+    var(--space-accent-solid-hover, var(--space-theme-accent)),
+    var(--space-theme-accent-end, var(--space-theme-accent))
+  ) !important;
 }
 
 [data-space-theme='fixed'] :is(a, button)[aria-current='page'],
@@ -665,8 +797,25 @@ html[data-theme='dark']:has([data-space-theme='fixed'])
 }
 
 /*
+ * Brand type. Heading and body faces come from the saved theme.
+ * The families are restated here because the root tokens are already computed.
+ */
+[data-space-font='brand'],
+html:has([data-space-font='brand']) {
+  --font-sans: var(--space-theme-font-body);
+  --font-family-text: var(--space-theme-font-body);
+  --font-family-heading: var(--space-theme-font-heading);
+  --font-family-emphasis: var(--space-theme-font-body);
+  --font-family-quote: var(--space-theme-font-body);
+}
+
+[data-space-font='brand'] {
+  font-family: var(--font-family-text);
+}
+
+/*
  * Energy type, from the Energy Hub. Text and titles are Hanken Grotesk.
- * The small uppercase labels are Space Mono. Hypha and brand stay as they are.
+ * The small uppercase labels are Space Mono. Hypha stays as it is.
  * The families are restated here because the root tokens are already computed.
  */
 [data-space-font='energy'],
@@ -702,7 +851,9 @@ html:has([data-space-font='energy'])
 [data-space-font='energy'] div.border:not(.rounded-full),
 html:has([data-space-font='energy']) div.border:not(.rounded-full),
 [data-space-font='energy'] .group\/upvote,
-html:has([data-space-font='energy']) .group\/upvote {
+html:has([data-space-font='energy']) .group\/upvote,
+[data-space-font='energy'] .group\/hero,
+html:has([data-space-font='energy']) .group\/hero {
   border-radius: 0;
 }
 
@@ -910,6 +1061,20 @@ html:has([data-space-theme='fixed']) [role='switch'] > span {
     color-mix(in srgb, var(--space-theme-ink) 35%, transparent);
 }
 
+/* Dark mode follows the swapped paper and ink, or a brand dark palette. */
+.dark [data-space-theme='fixed'] [role='switch'],
+.dark-theme [data-space-theme='fixed'] [role='switch'],
+[data-theme='dark'] [data-space-theme='fixed'] [role='switch'],
+html.dark:has([data-space-theme='fixed']) [role='switch'],
+html.dark-theme:has([data-space-theme='fixed']) [role='switch'],
+html[data-theme='dark']:has([data-space-theme='fixed']) [role='switch'] {
+  border-color: color-mix(
+    in srgb,
+    var(--space-theme-paper-dark, var(--space-theme-ink)) 45%,
+    transparent
+  );
+}
+
 .dark [data-space-theme='fixed'] [role='switch']:not([data-state='checked']),
 .dark-theme
   [data-space-theme='fixed']
@@ -925,7 +1090,510 @@ html[data-theme='dark']:has([data-space-theme='fixed'])
   [role='switch']:not([data-state='checked']) {
   background-color: color-mix(
     in srgb,
-    var(--space-theme-paper) 70%,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 70%,
     transparent
   );
+}
+
+.dark [data-space-theme='fixed'] [role='switch'][data-state='checked'],
+.dark-theme [data-space-theme='fixed'] [role='switch'][data-state='checked'],
+[data-theme='dark']
+  [data-space-theme='fixed']
+  [role='switch'][data-state='checked'],
+html.dark:has([data-space-theme='fixed']) [role='switch'][data-state='checked'],
+html.dark-theme:has([data-space-theme='fixed'])
+  [role='switch'][data-state='checked'],
+html[data-theme='dark']:has([data-space-theme='fixed'])
+  [role='switch'][data-state='checked'] {
+  border-color: var(--space-theme-deep);
+  background-color: var(--space-theme-accent);
+}
+
+.dark [data-space-theme='fixed'] [role='switch'] > span,
+.dark-theme [data-space-theme='fixed'] [role='switch'] > span,
+[data-theme='dark'] [data-space-theme='fixed'] [role='switch'] > span,
+html.dark:has([data-space-theme='fixed']) [role='switch'] > span,
+html.dark-theme:has([data-space-theme='fixed']) [role='switch'] > span,
+html[data-theme='dark']:has([data-space-theme='fixed']) [role='switch'] > span {
+  background-color: var(--space-theme-ink-dark, var(--space-theme-paper));
+  box-shadow: 0 0 0 1px
+    color-mix(
+      in srgb,
+      var(--space-theme-paper-dark, var(--space-theme-ink)) 35%,
+      transparent
+    );
+}
+
+/*
+ * Custom dark palette. When a brand theme names paperDark and inkDark, those
+ * replace the swapped light values. Defaults keep the swap: paper-dark is the
+ * light ink, ink-dark is the light paper.
+ */
+.dark [data-space-theme='fixed'],
+.dark-theme [data-space-theme='fixed'],
+[data-theme='dark'] [data-space-theme='fixed'],
+html.dark:has([data-space-theme='fixed']),
+html.dark-theme:has([data-space-theme='fixed']),
+html[data-theme='dark']:has([data-space-theme='fixed']) {
+  --page-background: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --color-page-background: var(
+    --space-theme-paper-dark,
+    var(--space-theme-ink)
+  );
+  /* Call screens and the dark banner wash read these as the saved ink canvas. */
+  --hypha-paper: var(--space-theme-paper);
+  --hypha-ink: var(--space-theme-ink);
+  --background-2: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --background-5: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --color-background-2: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --color-background-5: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --background: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --background-1: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --color-background: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --color-background-1: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --foreground: var(--space-theme-ink-dark, var(--space-theme-paper));
+  --color-foreground: var(--space-theme-ink-dark, var(--space-theme-paper));
+  --sidebar: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --color-sidebar: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --sidebar-foreground: var(--space-theme-ink-dark, var(--space-theme-paper));
+  --color-sidebar-foreground: var(
+    --space-theme-ink-dark,
+    var(--space-theme-paper)
+  );
+  --card: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --color-card: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --card-foreground: var(--space-theme-ink-dark, var(--space-theme-paper));
+  --color-card-foreground: var(
+    --space-theme-ink-dark,
+    var(--space-theme-paper)
+  );
+  --border: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 16%,
+    transparent
+  );
+  --color-border: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 16%,
+    transparent
+  );
+  --neutral-1: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --neutral-2: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 6%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --neutral-3: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --neutral-4: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 16%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --neutral-5: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 22%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --neutral-6: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 32%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --neutral-7: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 44%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --neutral-8: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 56%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --neutral-9: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 68%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --neutral-10: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 78%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --neutral-11: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 88%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --neutral-12: var(--space-theme-ink-dark, var(--space-theme-paper));
+  --color-neutral-1: var(--neutral-1);
+  --color-neutral-2: var(--neutral-2);
+  --color-neutral-3: var(--neutral-3);
+  --color-neutral-4: var(--neutral-4);
+  --color-neutral-5: var(--neutral-5);
+  --color-neutral-6: var(--neutral-6);
+  --color-neutral-7: var(--neutral-7);
+  --color-neutral-8: var(--neutral-8);
+  --color-neutral-9: var(--neutral-9);
+  --color-neutral-10: var(--neutral-10);
+  --color-neutral-11: var(--neutral-11);
+  --color-neutral-12: var(--neutral-12);
+  --background-3: var(--neutral-3);
+  --background-4: var(--neutral-4);
+  --color-background-3: var(--neutral-3);
+  --color-background-4: var(--neutral-4);
+  --muted: var(--neutral-3);
+  --color-muted: var(--neutral-3);
+  --muted-foreground: var(--neutral-9);
+  --color-muted-foreground: var(--neutral-9);
+  --popover-foreground: var(--space-theme-ink-dark, var(--space-theme-paper));
+  --color-popover-foreground: var(
+    --space-theme-ink-dark,
+    var(--space-theme-paper)
+  );
+  --secondary-foreground: var(--space-theme-ink-dark, var(--space-theme-paper));
+  --color-secondary-foreground: var(
+    --space-theme-ink-dark,
+    var(--space-theme-paper)
+  );
+  background-color: var(--space-theme-paper-dark, var(--space-theme-ink));
+  color: var(--space-theme-ink-dark, var(--space-theme-paper));
+}
+
+.dark [data-space-theme='fixed'] :is(a, button)[aria-current='page'],
+.dark-theme [data-space-theme='fixed'] :is(a, button)[aria-current='page'],
+[data-theme='dark']
+  [data-space-theme='fixed']
+  :is(a, button)[aria-current='page'],
+html.dark:has([data-space-theme='fixed']) :is(a, button)[aria-current='page'],
+html.dark-theme:has([data-space-theme='fixed'])
+  :is(a, button)[aria-current='page'],
+html[data-theme='dark']:has([data-space-theme='fixed'])
+  :is(a, button)[aria-current='page'] {
+  color: var(--space-theme-ink-dark, var(--space-theme-paper));
+}
+
+/*
+ * Named selection marks the current page with an underline. Light mode uses
+ * the light selection. Dark mode uses the dark selection.
+ */
+html:has([data-space-selection]) :is(a, button)[aria-current='page'] {
+  background-color: transparent;
+  box-shadow: inset 0 -2px 0 var(--space-theme-selection);
+  color: var(--space-theme-ink);
+}
+
+html.dark:has([data-space-selection]) :is(a, button)[aria-current='page'],
+html.dark-theme:has([data-space-selection]) :is(a, button)[aria-current='page'],
+html[data-theme='dark']:has([data-space-selection])
+  :is(a, button)[aria-current='page'] {
+  box-shadow: inset 0 -2px 0 var(--space-theme-selection-dark, var(--space-theme-selection));
+  color: var(--space-theme-ink-dark, var(--space-theme-paper));
+}
+
+html:has([data-space-selection])
+  :is(
+    [role='tab'][data-state='active'],
+    [data-sidebar='menu-button'][data-active='true'],
+    button.border-b.border-accent-9
+  ) {
+  border-color: var(--space-theme-selection) !important;
+}
+
+html.dark:has([data-space-selection])
+  :is(
+    [role='tab'][data-state='active'],
+    [data-sidebar='menu-button'][data-active='true'],
+    button.border-b.border-accent-9
+  ),
+html.dark-theme:has([data-space-selection])
+  :is(
+    [role='tab'][data-state='active'],
+    [data-sidebar='menu-button'][data-active='true'],
+    button.border-b.border-accent-9
+  ),
+html[data-theme='dark']:has([data-space-selection])
+  :is(
+    [role='tab'][data-state='active'],
+    [data-sidebar='menu-button'][data-active='true'],
+    button.border-b.border-accent-9
+  ) {
+  border-color: var(
+    --space-theme-selection-dark,
+    var(--space-theme-selection)
+  ) !important;
+}
+
+/*
+ * Quest and other space actions that still use the inverted ink fill.
+ * A brand look paints those main actions with the accent. Hypha and Energy
+ * keep the inverted fill.
+ */
+html:has([data-space-look='brand']) [data-space-primary] {
+  background-color: var(
+    --space-accent-solid,
+    var(--space-theme-accent)
+  ) !important;
+  background-image: none !important;
+  color: var(--space-accent-contrast, var(--space-theme-ink)) !important;
+  border-color: transparent !important;
+}
+
+html:has([data-space-look='brand']) [data-space-primary]:hover {
+  background-color: var(
+    --space-accent-solid-hover,
+    var(--space-theme-accent)
+  ) !important;
+  background-image: none !important;
+}
+
+html:has([data-space-look='brand']):has([data-space-fill='gradient'])
+  [data-space-primary] {
+  background-image: linear-gradient(
+    90deg,
+    var(--space-theme-accent),
+    var(--space-theme-accent-end, var(--space-theme-accent))
+  ) !important;
+}
+
+html:has([data-space-look='brand']):has([data-space-fill='gradient'])
+  [data-space-primary]:hover {
+  background-image: linear-gradient(
+    90deg,
+    var(--space-accent-solid-hover, var(--space-theme-accent)),
+    var(--space-theme-accent-end, var(--space-theme-accent))
+  ) !important;
+}
+
+/*
+ * Brand surfaces. Named colours replace cards, lines, muted text, search, and
+ * selected toggles. Missing names keep the current brand page. Hypha and
+ * Energy do not read these rules.
+ */
+html:has([data-space-look='brand']),
+[data-space-look='brand'] {
+  --card: var(--space-theme-panel, var(--space-theme-paper));
+  --color-card: var(--space-theme-panel, var(--space-theme-paper));
+  --popover: var(--space-theme-panel, var(--space-theme-paper));
+  --color-popover: var(--space-theme-panel, var(--space-theme-paper));
+  --border: var(
+    --space-theme-line,
+    color-mix(in srgb, var(--space-theme-ink) 16%, transparent)
+  );
+  --color-border: var(
+    --space-theme-line,
+    color-mix(in srgb, var(--space-theme-ink) 16%, transparent)
+  );
+  --muted-foreground: var(
+    --space-theme-muted,
+    color-mix(in srgb, var(--space-theme-ink) 62%, var(--space-theme-paper))
+  );
+  --color-muted-foreground: var(
+    --space-theme-muted,
+    color-mix(in srgb, var(--space-theme-ink) 62%, var(--space-theme-paper))
+  );
+  --neutral-1: var(--space-theme-input, var(--space-theme-paper));
+  --color-neutral-1: var(--space-theme-input, var(--space-theme-paper));
+}
+
+.dark html:has([data-space-look='brand']),
+.dark-theme html:has([data-space-look='brand']),
+[data-theme='dark'] html:has([data-space-look='brand']),
+html.dark:has([data-space-look='brand']),
+html.dark-theme:has([data-space-look='brand']),
+html[data-theme='dark']:has([data-space-look='brand']),
+.dark [data-space-look='brand'],
+.dark-theme [data-space-look='brand'],
+[data-theme='dark'] [data-space-look='brand'] {
+  --card: var(
+    --space-theme-panel-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  );
+  --color-card: var(
+    --space-theme-panel-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  );
+  --popover: var(
+    --space-theme-panel-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  );
+  --color-popover: var(
+    --space-theme-panel-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  );
+  --border: var(
+    --space-theme-line-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 16%,
+      transparent
+    )
+  );
+  --color-border: var(
+    --space-theme-line-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 16%,
+      transparent
+    )
+  );
+  --muted-foreground: var(
+    --space-theme-muted-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 68%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  );
+  --color-muted-foreground: var(
+    --space-theme-muted-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 68%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  );
+  --neutral-1: var(
+    --space-theme-input-dark,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --color-neutral-1: var(
+    --space-theme-input-dark,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+}
+
+html:has([data-space-look='brand'])
+  :is(button, [role='button'])[aria-pressed='true']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full) {
+  background-color: var(
+    --space-theme-toggle,
+    color-mix(
+      in srgb,
+      var(--space-theme-selection, var(--space-theme-deep)) 22%,
+      var(--space-theme-paper)
+    )
+  ) !important;
+  color: var(--space-theme-ink) !important;
+  border-color: var(
+    --space-theme-selection,
+    var(--space-theme-deep)
+  ) !important;
+}
+
+html.dark:has([data-space-look='brand'])
+  :is(button, [role='button'])[aria-pressed='true']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full),
+html.dark-theme:has([data-space-look='brand'])
+  :is(button, [role='button'])[aria-pressed='true']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full),
+html[data-theme='dark']:has([data-space-look='brand'])
+  :is(button, [role='button'])[aria-pressed='true']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full) {
+  background-color: var(
+    --space-theme-toggle-dark,
+    color-mix(
+      in srgb,
+      var(
+          --space-theme-selection-dark,
+          var(--space-theme-selection, var(--space-theme-accent))
+        )
+        28%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  ) !important;
+  color: var(--space-theme-ink-dark, var(--space-theme-paper)) !important;
+  border-color: var(
+    --space-theme-selection-dark,
+    var(--space-theme-selection, var(--space-theme-accent))
+  ) !important;
+}
+
+html:has([data-space-look='brand'][data-space-raised])
+  :is(button, [role='button'])[aria-pressed='false']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full) {
+  background-color: var(--space-theme-raised) !important;
+  color: var(--space-theme-ink) !important;
+}
+
+html.dark:has([data-space-look='brand'][data-space-raised])
+  :is(button, [role='button'])[aria-pressed='false']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full),
+html.dark-theme:has([data-space-look='brand'][data-space-raised])
+  :is(button, [role='button'])[aria-pressed='false']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full),
+html[data-theme='dark']:has([data-space-look='brand'][data-space-raised])
+  :is(button, [role='button'])[aria-pressed='false']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full) {
+  background-color: var(
+    --space-theme-raised-dark,
+    var(--space-theme-raised)
+  ) !important;
+  color: var(--space-theme-ink-dark, var(--space-theme-paper)) !important;
+}
+
+html:has([data-space-look='brand']) [data-space-danger] {
+  background-color: var(--card) !important;
+  background-image: none !important;
+  color: var(--foreground) !important;
+  border: 1px solid var(--border) !important;
+}
+
+html:has([data-space-theme='fixed']:not([data-space-font='energy']))
+  [data-space-status] {
+  border-radius: var(--space-button-radius, 0px) !important;
+  background-color: var(--card) !important;
+  color: var(--foreground) !important;
+  border-color: var(--border) !important;
 }

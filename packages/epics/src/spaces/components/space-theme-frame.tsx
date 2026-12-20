@@ -1,6 +1,9 @@
 'use client';
 
-import { type SpaceThemePaint } from '@hypha-platform/core/space/theme';
+import {
+  brandGoogleFontsHref,
+  type SpaceThemePaint,
+} from '@hypha-platform/core/space/theme';
 import { cn } from '@hypha-platform/ui-utils';
 import * as React from 'react';
 import {
@@ -57,26 +60,98 @@ export function SpaceThemeFrame({
     return <div className={className}>{children}</div>;
   }
 
-  const soft =
-    spaceThemeStyleValue(paintStyle, '--space-button-radius') === '8px';
-  const energyType =
-    spaceThemeStyleValue(paintStyle, '--space-theme-font') === 'energy';
+  const buttonRadius = spaceThemeStyleValue(
+    paintStyle,
+    '--space-button-radius',
+  );
+  const button =
+    buttonRadius === '999px'
+      ? 'pill'
+      : buttonRadius === '8px'
+      ? 'soft'
+      : 'square';
+  const fontKind = spaceThemeStyleValue(paintStyle, '--space-theme-font');
+  const energyType = fontKind === 'energy';
+  const brandType = fontKind === 'brand';
+  const look = spaceThemeStyleValue(paintStyle, '--space-theme-look');
+  const cardSoft =
+    spaceThemeStyleValue(paintStyle, '--space-card-radius') === '16px';
+  const gradient = Boolean(
+    spaceThemeStyleValue(paintStyle, '--space-theme-accent-end'),
+  );
+  const sentence =
+    spaceThemeStyleValue(paintStyle, '--space-theme-label') === 'sentence';
+  const darkPage =
+    spaceThemeStyleValue(paintStyle, '--space-theme-page') === 'dark';
+  const selection = Boolean(
+    spaceThemeStyleValue(paintStyle, '--space-theme-selection'),
+  );
+  const raised = Boolean(
+    spaceThemeStyleValue(paintStyle, '--space-theme-raised') ||
+      spaceThemeStyleValue(paintStyle, '--space-theme-raised-dark'),
+  );
 
   return (
     <div
       className={cn(className)}
       data-space-accent-scope=""
       data-space-theme="fixed"
-      data-space-button={soft ? 'soft' : 'square'}
-      data-space-font={energyType ? 'energy' : undefined}
+      data-space-look={look === 'brand' || look === 'energy' ? look : undefined}
+      data-space-button={button}
+      data-space-card={cardSoft ? 'soft' : undefined}
+      data-space-label={sentence ? 'sentence' : undefined}
+      data-space-fill={gradient ? 'gradient' : undefined}
+      data-space-page={darkPage ? 'dark' : undefined}
+      data-space-selection={selection ? '' : undefined}
+      data-space-raised={raised ? '' : undefined}
+      data-space-font={energyType ? 'energy' : brandType ? 'brand' : undefined}
       style={paintStyle}
     >
+      <SpaceThemeBrandFonts paintStyle={paintStyle} />
       {children}
     </div>
   );
 }
 
-const THEME_DOCUMENT_VALUE = /^(#[0-9a-fA-F]{6}|0px|8px|energy|default)$/;
+const THEME_DOCUMENT_VALUE =
+  /^(#[0-9a-fA-F]{6}|0px|8px|16px|999px|energy|brand|default|sentence|dark)$/;
+const THEME_FONT_NAME = /^[A-Za-z][A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/;
+const THEME_FONT_STACK =
+  /^(?:var\(--font-(?:body|heading|code-face|hanken|space-mono)\)|"[A-Za-z][A-Za-z0-9]+(?: [A-Za-z0-9]+)*"), ui-sans-serif, system-ui, sans-serif$/;
+const BRAND_FONT_LINK_ID = 'hypha-space-brand-fonts';
+
+function SpaceThemeBrandFonts({
+  paintStyle,
+}: {
+  paintStyle: React.CSSProperties;
+}) {
+  const heading = spaceThemeStyleValue(
+    paintStyle,
+    '--space-theme-font-heading-name',
+  );
+  const body = spaceThemeStyleValue(paintStyle, '--space-theme-font-body-name');
+
+  React.useEffect(() => {
+    const href = brandGoogleFontsHref(heading, body);
+    const existing = document.getElementById(
+      BRAND_FONT_LINK_ID,
+    ) as HTMLLinkElement | null;
+    if (!href) {
+      existing?.remove();
+      return;
+    }
+    const link = existing ?? document.createElement('link');
+    link.id = BRAND_FONT_LINK_ID;
+    link.rel = 'stylesheet';
+    if (link.href !== href) link.href = href;
+    if (!existing) document.head.appendChild(link);
+    return () => {
+      document.getElementById(BRAND_FONT_LINK_ID)?.remove();
+    };
+  }, [heading, body]);
+
+  return null;
+}
 
 /**
  * Puts the saved colours on the document so the space menu and the phone bar
@@ -91,10 +166,28 @@ export function SpaceThemeDocumentStyle({
   const declarations = Object.entries(spaceThemeScopeStyle(paint))
     .flatMap(([key, value]) => {
       if (!key.startsWith('--') || typeof value !== 'string') return [];
+      if (
+        key === '--space-theme-font-heading' ||
+        key === '--space-theme-font-body'
+      ) {
+        return THEME_FONT_STACK.test(value) ? [`${key}:${value}`] : [];
+      }
+      if (
+        key === '--space-theme-font-heading-name' ||
+        key === '--space-theme-font-body-name'
+      ) {
+        return THEME_FONT_NAME.test(value) ? [`${key}:${value}`] : [];
+      }
       if (!THEME_DOCUMENT_VALUE.test(value)) return [];
       return [`${key}:${value}`];
     })
     .join(';');
-  if (!declarations) return null;
-  return <style>{`:root{${declarations}}`}</style>;
+  const fontHref = brandGoogleFontsHref(paint.fontHeading, paint.fontBody);
+  if (!declarations && !fontHref) return null;
+  return (
+    <>
+      {declarations ? <style>{`:root{${declarations}}`}</style> : null}
+      {fontHref ? <link rel="stylesheet" href={fontHref} /> : null}
+    </>
+  );
 }

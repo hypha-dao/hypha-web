@@ -1,13 +1,18 @@
 /**
- * A space theme is five values. Hypha keeps sampling its accent from images.
+ * A space theme is colours, button shape, and optional brand extras.
+ * Hypha keeps sampling its accent from images.
  * Energy and brand themes replace that sampling.
  */
 
 export const SPACE_THEME_TEMPLATES = ['hypha', 'energy', 'brand'] as const;
-export const SPACE_BUTTON_SHAPES = ['square', 'soft'] as const;
+export const SPACE_BUTTON_SHAPES = ['square', 'soft', 'pill'] as const;
+export const SPACE_CARD_SHAPES = ['square', 'soft'] as const;
+export const SPACE_LABEL_CASES = ['upper', 'sentence'] as const;
 
 export type SpaceThemeTemplate = (typeof SPACE_THEME_TEMPLATES)[number];
 export type SpaceButtonShape = (typeof SPACE_BUTTON_SHAPES)[number];
+export type SpaceCardShape = (typeof SPACE_CARD_SHAPES)[number];
+export type SpaceLabelCase = (typeof SPACE_LABEL_CASES)[number];
 
 export type SpaceTheme = {
   template: SpaceThemeTemplate;
@@ -16,6 +21,48 @@ export type SpaceTheme = {
   paper?: string;
   ink?: string;
   button: SpaceButtonShape;
+  /** Brand heading face. Omitted keeps Hypha titles. */
+  fontHeading?: string;
+  /** Brand body and label face. Omitted keeps Hypha text. */
+  fontBody?: string;
+  /** Soft cards are 16 px. Omitted keeps square cards. */
+  card?: SpaceCardShape;
+  /** Sentence case drops the Hypha uppercase labels. */
+  labelCase?: SpaceLabelCase;
+  /** Dark-mode page. Omitted swaps light paper and ink in dark mode. */
+  paperDark?: string;
+  /** Dark-mode text. Omitted swaps light paper and ink. */
+  inkDark?: string;
+  /** Second stop of a primary-button gradient. Omitted keeps a solid fill. */
+  accentEnd?: string;
+  /** Selected navigation. Omitted tints selection with the accent. */
+  selection?: string;
+  /** Dark-mode selected navigation. Omitted uses selection. */
+  selectionDark?: string;
+  /** Light-mode card and panel. Omitted keeps the light page. */
+  panel?: string;
+  /** Dark-mode card and panel. Omitted lifts the dark page. */
+  panelDark?: string;
+  /** Light-mode line. Omitted mixes the light ink. */
+  line?: string;
+  /** Dark-mode line. Omitted mixes the dark text. */
+  lineDark?: string;
+  /** Light-mode muted text. Omitted mixes the light ink. */
+  muted?: string;
+  /** Dark-mode muted text. Omitted mixes the dark text. */
+  mutedDark?: string;
+  /** Light-mode input and search. Omitted keeps the light page. */
+  input?: string;
+  /** Dark-mode input and search. Omitted keeps the dark page. */
+  inputDark?: string;
+  /** Light-mode raised control. Omitted keeps the light panel. */
+  raised?: string;
+  /** Dark-mode raised control. Omitted lifts the dark panel. */
+  raisedDark?: string;
+  /** Light-mode selected toggle. Omitted tints the light selection. */
+  toggle?: string;
+  /** Dark-mode selected toggle. Omitted tints the dark selection. */
+  toggleDark?: string;
   /** Set when contrast adjustment changed a brand colour. */
   note?: string;
 };
@@ -27,9 +74,48 @@ export type SpaceThemePaint = {
   paper: string;
   ink: string;
   button: SpaceButtonShape;
+  fontHeading?: string;
+  fontBody?: string;
+  card?: SpaceCardShape;
+  labelCase?: SpaceLabelCase;
+  paperDark?: string;
+  inkDark?: string;
+  accentEnd?: string;
+  selection?: string;
+  selectionDark?: string;
+  panel?: string;
+  panelDark?: string;
+  line?: string;
+  lineDark?: string;
+  muted?: string;
+  mutedDark?: string;
+  input?: string;
+  inputDark?: string;
+  raised?: string;
+  raisedDark?: string;
+  toggle?: string;
+  toggleDark?: string;
   /** Carries template identity so Energy fonts are not inferred from colours. */
   template: 'energy' | 'brand';
 };
+
+const BRAND_SURFACE_KEYS = [
+  'selectionDark',
+  'panel',
+  'panelDark',
+  'line',
+  'lineDark',
+  'muted',
+  'mutedDark',
+  'input',
+  'inputDark',
+  'raised',
+  'raisedDark',
+  'toggle',
+  'toggleDark',
+] as const;
+
+type BrandSurfaceKey = (typeof BRAND_SURFACE_KEYS)[number];
 
 export const HYPHA_SAVED_THEME: SpaceTheme = {
   template: 'hypha',
@@ -48,6 +134,8 @@ export const ENERGY_SPACE_THEME: SpaceTheme = {
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const CONTRAST_MIN = 4.5;
+/** Call screens keep white labels on the ink canvas. */
+const CALL_CANVAS_TEXT = '#ffffff';
 
 export function isHexColor(value: string): boolean {
   return HEX.test(value);
@@ -171,6 +259,88 @@ function optionalHex(value: unknown): string | undefined {
   return isHexColor(trimmed) ? trimmed.toLowerCase() : undefined;
 }
 
+function mixHex(a: string, b: string, amount: number): string {
+  const from = rgb(a);
+  const to = rgb(b);
+  return toHex(
+    from[0] + (to[0] - from[0]) * amount,
+    from[1] + (to[1] - from[1]) * amount,
+    from[2] + (to[2] - from[2]) * amount,
+  );
+}
+
+/** True when every sampled stop of a two-stop fill stays readable on `ink`. */
+export function gradientLabelReadable(
+  start: string,
+  end: string,
+  ink: string,
+): boolean {
+  for (let step = 0; step <= 8; step += 1) {
+    if (contrastRatio(mixHex(start, end, step / 8), ink) < CONTRAST_MIN) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Accent text on a custom dark page. Falls back to the dark ink when needed. */
+export function darkAccentText(
+  accent: string,
+  paperDark: string,
+  fallback: string,
+): string {
+  if (contrastRatio(accent, paperDark) >= CONTRAST_MIN) return accent;
+  const fitted = fitAgainst(accent, paperDark);
+  if (fitted && contrastRatio(fitted, paperDark) >= CONTRAST_MIN) return fitted;
+  return fallback;
+}
+
+const FONT_NAME = /^[A-Za-z][A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/;
+
+/** Faces already loaded with the app. Other brand faces come from Google Fonts. */
+const LOCAL_BRAND_FONTS: Record<string, string> = {
+  manrope: 'var(--font-body)',
+  sora: 'var(--font-heading)',
+  'ibm plex mono': 'var(--font-code-face)',
+  'hanken grotesk': 'var(--font-hanken)',
+  'space mono': 'var(--font-space-mono)',
+};
+
+export function optionalFontName(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim().replace(/\s+/g, ' ');
+  if (trimmed.length > 40 || !FONT_NAME.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+export function brandFontStack(name: string): string {
+  const local = LOCAL_BRAND_FONTS[name.toLowerCase()];
+  if (local) return `${local}, ui-sans-serif, system-ui, sans-serif`;
+  return `"${name}", ui-sans-serif, system-ui, sans-serif`;
+}
+
+export function brandGoogleFontsHref(
+  heading?: string,
+  body?: string,
+): string | null {
+  const names = [heading, body]
+    .map((name) => optionalFontName(name))
+    .filter((name): name is string => Boolean(name))
+    .filter((name) => !LOCAL_BRAND_FONTS[name.toLowerCase()]);
+  const unique = [...new Set(names)];
+  if (unique.length === 0) return null;
+  const families = unique
+    .map(
+      (name) =>
+        `family=${encodeURIComponent(name).replace(
+          /%20/g,
+          '+',
+        )}:wght@400;500;600;700`,
+    )
+    .join('&');
+  return `https://fonts.googleapis.com/css2?${families}&display=swap`;
+}
+
 export function parseSpaceTheme(value: unknown): SpaceTheme | null {
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;
@@ -181,7 +351,13 @@ export function parseSpaceTheme(value: unknown): SpaceTheme | null {
   ) {
     return null;
   }
-  if (record.button !== 'square' && record.button !== 'soft') return null;
+  if (
+    record.button !== 'square' &&
+    record.button !== 'soft' &&
+    record.button !== 'pill'
+  ) {
+    return null;
+  }
   const note =
     typeof record.note === 'string' && record.note.trim()
       ? record.note.trim().slice(0, 200)
@@ -193,7 +369,86 @@ export function parseSpaceTheme(value: unknown): SpaceTheme | null {
     accentDeep: optionalHex(record.accentDeep),
     paper: optionalHex(record.paper),
     ink: optionalHex(record.ink),
+    fontHeading: optionalFontName(record.fontHeading),
+    fontBody: optionalFontName(record.fontBody),
+    card: optionalCardShape(record.card),
+    labelCase: optionalLabelCase(record.labelCase),
+    paperDark: optionalHex(record.paperDark),
+    inkDark: optionalHex(record.inkDark),
+    accentEnd: optionalHex(record.accentEnd),
+    selection: optionalHex(record.selection),
+    ...(record.template === 'brand' ? brandSurfacesFrom(record) : {}),
     note,
+  };
+}
+
+function brandSurfacesFrom(
+  record: Record<string, unknown>,
+): Partial<Pick<SpaceTheme, BrandSurfaceKey>> {
+  const surfaces: Partial<Pick<SpaceTheme, BrandSurfaceKey>> = {};
+  for (const key of BRAND_SURFACE_KEYS) {
+    const colour = optionalHex(record[key]);
+    if (colour) surfaces[key] = colour;
+  }
+  return surfaces;
+}
+
+function optionalCardShape(value: unknown): SpaceCardShape | undefined {
+  if (typeof value === 'number' && value >= 12) return 'soft';
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim().toLowerCase();
+  if (
+    trimmed === 'soft' ||
+    trimmed === 'rounded' ||
+    trimmed === '16' ||
+    trimmed === '16px'
+  ) {
+    return 'soft';
+  }
+  if (trimmed === 'square' || trimmed === '0' || trimmed === '0px') {
+    return 'square';
+  }
+  return undefined;
+}
+
+function optionalLabelCase(value: unknown): SpaceLabelCase | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, '');
+  if (trimmed === 'sentence' || trimmed === 'sentencecase') return 'sentence';
+  if (trimmed === 'upper' || trimmed === 'uppercase') return 'upper';
+  return undefined;
+}
+
+function brandPaintExtras(
+  theme: SpaceTheme,
+): Pick<
+  SpaceThemePaint,
+  | 'fontHeading'
+  | 'fontBody'
+  | 'card'
+  | 'labelCase'
+  | 'paperDark'
+  | 'inkDark'
+  | 'accentEnd'
+  | 'selection'
+  | BrandSurfaceKey
+> {
+  if (theme.template !== 'brand') return {};
+  return {
+    ...(theme.fontHeading ? { fontHeading: theme.fontHeading } : {}),
+    ...(theme.fontBody ? { fontBody: theme.fontBody } : {}),
+    ...(theme.card === 'soft' ? { card: 'soft' as const } : {}),
+    ...(theme.labelCase === 'sentence'
+      ? { labelCase: 'sentence' as const }
+      : {}),
+    ...(theme.paperDark ? { paperDark: theme.paperDark } : {}),
+    ...(theme.inkDark ? { inkDark: theme.inkDark } : {}),
+    ...(theme.accentEnd ? { accentEnd: theme.accentEnd } : {}),
+    ...(theme.selection ? { selection: theme.selection } : {}),
+    ...brandSurfacesFrom(theme as unknown as Record<string, unknown>),
   };
 }
 
@@ -208,6 +463,7 @@ function paintFromTheme(theme: SpaceTheme): SpaceThemePaint | null {
     ink: theme.ink,
     button: theme.button,
     template: theme.template === 'energy' ? 'energy' : 'brand',
+    ...brandPaintExtras(theme),
   };
 }
 
@@ -221,9 +477,19 @@ export function resolveSpaceThemePaint(
 ): SpaceThemePaint | null {
   const theme = parseSpaceTheme(saved);
   if (theme?.template === 'hypha') return null;
-  if (theme?.template === 'energy' || theme?.template === 'brand') {
+  if (theme?.template === 'energy') {
     return (
       paintFromTheme(theme) ??
+      (energyEnabled ? paintFromTheme(ENERGY_SPACE_THEME) : null)
+    );
+  }
+  if (theme?.template === 'brand') {
+    const fitted =
+      theme.accent && theme.accentDeep && theme.paper && theme.ink
+        ? fitBrandTheme(theme)
+        : theme;
+    return (
+      paintFromTheme(fitted) ??
       (energyEnabled ? paintFromTheme(ENERGY_SPACE_THEME) : null)
     );
   }
@@ -253,18 +519,55 @@ export type BrandThemeDraft = {
   paper?: string;
   ink?: string;
   button?: string;
+  fontHeading?: string;
+  fontBody?: string;
+  card?: string | number;
+  labelCase?: string;
+  paperDark?: string;
+  inkDark?: string;
+  accentEnd?: string;
+  selection?: string;
+  selectionDark?: string;
+  panel?: string;
+  panelDark?: string;
+  line?: string;
+  lineDark?: string;
+  muted?: string;
+  mutedDark?: string;
+  input?: string;
+  inputDark?: string;
+  raised?: string;
+  raisedDark?: string;
+  toggle?: string;
+  toggleDark?: string;
 };
 
 /**
  * Keep the brand hue. Darken or lighten until button text and figures clear 4.5:1.
  * Button text is the ink on the accent (the same pair reads on a dark page).
+ * Ink is also the call canvas, so it must stay dark enough for white labels.
  */
 export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   const accentIn = optionalHex(draft.accent) ?? ENERGY_SPACE_THEME.accent!;
   const paperIn = optionalHex(draft.paper) ?? ENERGY_SPACE_THEME.paper!;
   const inkIn = optionalHex(draft.ink) ?? ENERGY_SPACE_THEME.ink!;
   const deepIn = optionalHex(draft.accentDeep) ?? accentIn;
-  const button: SpaceButtonShape = draft.button === 'soft' ? 'soft' : 'square';
+  const requested =
+    typeof draft.button === 'string'
+      ? draft.button.trim().toLowerCase()
+      : undefined;
+  const button: SpaceButtonShape =
+    requested === 'pill' ? 'pill' : requested === 'soft' ? 'soft' : 'square';
+  const fontHeading = optionalFontName(draft.fontHeading);
+  const fontBody = optionalFontName(draft.fontBody) ?? fontHeading;
+  const headingFace = fontHeading ?? fontBody;
+  const card = optionalCardShape(draft.card);
+  const labelCase = optionalLabelCase(draft.labelCase);
+  const paperDarkIn = optionalHex(draft.paperDark);
+  const inkDarkIn = optionalHex(draft.inkDark);
+  const accentEndIn = optionalHex(draft.accentEnd);
+  const selectionIn = optionalHex(draft.selection);
+  const selectionDarkIn = optionalHex(draft.selectionDark);
 
   let paper = paperIn.toLowerCase();
   let ink = inkIn.toLowerCase();
@@ -273,6 +576,12 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     if (contrastRatio(ink, paper) < CONTRAST_MIN) {
       paper = fitAgainst(paper, ink) ?? ENERGY_SPACE_THEME.paper!;
     }
+  }
+  if (contrastRatio(ink, CALL_CANVAS_TEXT) < CONTRAST_MIN) {
+    ink = fitAgainst(ink, CALL_CANVAS_TEXT) ?? ENERGY_SPACE_THEME.ink!;
+  }
+  if (contrastRatio(ink, paper) < CONTRAST_MIN) {
+    paper = fitAgainst(paper, ink) ?? ENERGY_SPACE_THEME.paper!;
   }
 
   let accent = fitAgainst(accentIn, ink) ?? ENERGY_SPACE_THEME.accent!;
@@ -286,11 +595,15 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   if (contrastRatio(ink, paper) < CONTRAST_MIN) {
     ink = fitAgainst(ink, paper) ?? ENERGY_SPACE_THEME.ink!;
   }
+  if (contrastRatio(ink, CALL_CANVAS_TEXT) < CONTRAST_MIN) {
+    ink = fitAgainst(ink, CALL_CANVAS_TEXT) ?? ENERGY_SPACE_THEME.ink!;
+  }
   if (contrastRatio(accent, ink) < CONTRAST_MIN) {
     accent = fitAgainst(accent, ink) ?? ENERGY_SPACE_THEME.accent!;
   }
   if (
     contrastRatio(ink, paper) < CONTRAST_MIN ||
+    contrastRatio(ink, CALL_CANVAS_TEXT) < CONTRAST_MIN ||
     contrastRatio(accent, ink) < CONTRAST_MIN ||
     contrastRatio(accentDeep, paper) < CONTRAST_MIN
   ) {
@@ -300,11 +613,81 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     accentDeep = ENERGY_SPACE_THEME.accentDeep!;
   }
 
+  let paperDark = paperDarkIn?.toLowerCase();
+  let inkDark = inkDarkIn?.toLowerCase();
+  if (paperDark || inkDark) {
+    paperDark = paperDark ?? ink;
+    inkDark = inkDark ?? paper;
+    if (contrastRatio(paperDark, CALL_CANVAS_TEXT) < CONTRAST_MIN) {
+      paperDark = fitAgainst(paperDark, CALL_CANVAS_TEXT) ?? ink;
+    }
+    if (contrastRatio(inkDark, paperDark) < CONTRAST_MIN) {
+      inkDark = fitAgainst(inkDark, paperDark) ?? paper;
+      if (contrastRatio(inkDark, paperDark) < CONTRAST_MIN) {
+        paperDark = fitAgainst(paperDark, inkDark) ?? ink;
+      }
+    }
+    if (
+      contrastRatio(inkDark, paperDark) < CONTRAST_MIN ||
+      contrastRatio(paperDark, CALL_CANVAS_TEXT) < CONTRAST_MIN
+    ) {
+      paperDark = undefined;
+      inkDark = undefined;
+    }
+  }
+
+  let accentEnd = accentEndIn?.toLowerCase();
+  if (accentEnd) {
+    accentEnd = fitAgainst(accentEnd, ink) ?? undefined;
+    if (
+      accentEnd &&
+      (contrastRatio(accentEnd, ink) < CONTRAST_MIN ||
+        !gradientLabelReadable(accent, accentEnd, ink))
+    ) {
+      accentEnd = undefined;
+    }
+  }
+
+  const selectionGround = selectionDarkIn ? paper : paperDark ?? paper;
+  let selection = selectionIn?.toLowerCase();
+  if (selection && contrastRatio(selection, selectionGround) < 3) {
+    selection = fitAgainst(selection, selectionGround) ?? undefined;
+    if (selection && contrastRatio(selection, selectionGround) < 3) {
+      selection = undefined;
+    }
+  }
+
+  const darkGround = paperDark ?? ink;
+  const darkText = inkDark ?? paper;
+  let selectionDark = selectionDarkIn?.toLowerCase();
+  if (selectionDark && contrastRatio(selectionDark, darkGround) < 3) {
+    selectionDark = fitAgainst(selectionDark, darkGround) ?? undefined;
+    if (selectionDark && contrastRatio(selectionDark, darkGround) < 3) {
+      selectionDark = undefined;
+    }
+  }
+
+  const surfaces = fitBrandSurfaces(draft, {
+    paper,
+    ink,
+    paperDark: darkGround,
+    inkDark: darkText,
+  });
+
   const adjusted =
     accent !== accentIn.toLowerCase() ||
     accentDeep !== deepIn.toLowerCase() ||
     ink !== inkIn.toLowerCase() ||
-    paper !== paperIn.toLowerCase();
+    paper !== paperIn.toLowerCase() ||
+    (paperDarkIn !== undefined && paperDark !== paperDarkIn.toLowerCase()) ||
+    (inkDarkIn !== undefined && inkDark !== inkDarkIn.toLowerCase()) ||
+    (accentEndIn !== undefined && accentEnd !== accentEndIn.toLowerCase()) ||
+    (selectionIn !== undefined && selection !== selectionIn.toLowerCase()) ||
+    (selectionDarkIn !== undefined &&
+      selectionDark !== selectionDarkIn.toLowerCase()) ||
+    surfaces.dropped ||
+    ((paperDarkIn !== undefined || inkDarkIn !== undefined) &&
+      paperDark === undefined);
 
   return {
     template: 'brand',
@@ -313,8 +696,60 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     paper,
     ink,
     button,
+    ...(headingFace ? { fontHeading: headingFace } : {}),
+    ...(fontBody ? { fontBody } : {}),
+    ...(card === 'soft' ? { card } : {}),
+    ...(labelCase === 'sentence' ? { labelCase } : {}),
+    ...(paperDark ? { paperDark } : {}),
+    ...(inkDark ? { inkDark } : {}),
+    ...(accentEnd ? { accentEnd } : {}),
+    ...(selection ? { selection } : {}),
+    ...(selectionDark ? { selectionDark } : {}),
+    ...surfaces.kept,
     note: adjusted ? 'adjusted' : undefined,
   };
+}
+
+function fitBrandSurfaces(
+  draft: BrandThemeDraft,
+  ground: { paper: string; ink: string; paperDark: string; inkDark: string },
+): {
+  kept: Partial<Pick<SpaceTheme, BrandSurfaceKey>>;
+  dropped: boolean;
+} {
+  const kept: Partial<Pick<SpaceTheme, BrandSurfaceKey>> = {};
+  let dropped = false;
+  const rules: Array<{
+    key: BrandSurfaceKey;
+    text?: string;
+    against?: string;
+  }> = [
+    { key: 'panel', text: ground.ink },
+    { key: 'panelDark', text: ground.inkDark },
+    { key: 'line' },
+    { key: 'lineDark' },
+    { key: 'muted', against: ground.paper },
+    { key: 'mutedDark', against: ground.paperDark },
+    { key: 'input', text: ground.ink },
+    { key: 'inputDark', text: ground.inkDark },
+    { key: 'raised', text: ground.ink },
+    { key: 'raisedDark', text: ground.inkDark },
+    { key: 'toggle', text: ground.ink },
+    { key: 'toggleDark', text: ground.inkDark },
+  ];
+  for (const rule of rules) {
+    const named = optionalHex(draft[rule.key])?.toLowerCase();
+    if (!named) continue;
+    const readable =
+      (!rule.text || contrastRatio(rule.text, named) >= CONTRAST_MIN) &&
+      (!rule.against || contrastRatio(named, rule.against) >= CONTRAST_MIN);
+    if (!readable) {
+      dropped = true;
+      continue;
+    }
+    kept[rule.key] = named;
+  }
+  return { kept, dropped };
 }
 
 const BLOCKED_HOSTS = new Set(['localhost', 'localhost.localdomain']);

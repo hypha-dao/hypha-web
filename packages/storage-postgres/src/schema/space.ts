@@ -95,7 +95,15 @@ export const spaces = pgTable(
       accentDeep?: string;
       paper?: string;
       ink?: string;
-      button: 'square' | 'soft';
+      button: 'square' | 'soft' | 'pill';
+      fontHeading?: string;
+      fontBody?: string;
+      card?: 'square' | 'soft';
+      labelCase?: 'upper' | 'sentence';
+      paperDark?: string;
+      inkDark?: string;
+      accentEnd?: string;
+      selection?: string;
       note?: string;
     } | null>(),
     /** Space-scoped pipeline settings (e.g. configurable regions). */

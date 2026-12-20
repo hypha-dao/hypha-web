@@ -266,7 +266,10 @@ export function WhiteLabelShell({
       ) : null}
       {/* Out of reach of keyboard and screen reader while the menu covers it. */}
       <div className="flex min-w-0 flex-1 flex-col" inert={overlaid}>
-        <div className="sticky top-0 z-40 shrink-0 bg-page-background">
+        <div
+          data-app-chrome
+          className="sticky top-0 z-40 shrink-0 bg-page-background"
+        >
           <MenuTop
             logoHref={homeHref}
             logoNode={
@@ -413,6 +416,7 @@ function WhiteLabelSidebar({
       collapsible="icon"
       railBreakpoint={framed ? 'md' : 'xl'}
       data-wl-sidebar
+      data-app-chrome
       className={cn('z-[50] border-border', SURFACE_CLASS)}
     >
       <SidebarHeader
@@ -574,6 +578,7 @@ function WhiteLabelBottomBar({
   return (
     <nav
       data-wl-bottom-bar
+      data-app-chrome
       aria-label={tAside('spaceNavigation')}
       className={cn(
         'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-page-background',
