@@ -692,6 +692,52 @@ html:has([data-space-card='soft'])
   border-radius: 16px;
 }
 
+/*
+ * Soft cards keep the 16 px corner. Hypha radius tokens are 0, so a lead
+ * image stays square and paints over that curve unless the media clips.
+ * Do not clip the card itself: focus rings sit outside the border, and a
+ * space-card logo overlaps the lead.
+ */
+[data-space-card='soft']
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .rounded-none.border.bg-background-2.text-card-foreground
+  )
+  > :first-child:has(img, video),
+html:has([data-space-card='soft'])
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .rounded-none.border.bg-background-2.text-card-foreground
+  )
+  > :first-child:has(img, video),
+[data-space-card='soft']
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .rounded-none.border.bg-background-2.text-card-foreground
+  )
+  :is(img.object-cover, video.object-cover, .overflow-hidden:has(img, video)),
+html:has([data-space-card='soft'])
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .rounded-none.border.bg-background-2.text-card-foreground
+  )
+  :is(img.object-cover, video.object-cover, .overflow-hidden:has(img, video)) {
+  overflow: hidden;
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+}
+
+[data-space-card='soft'] .group\/hero,
+html:has([data-space-card='soft']) .group\/hero {
+  border-radius: 16px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
 [data-space-label='sentence'] .uppercase,
 html:has([data-space-label='sentence']) .uppercase {
   text-transform: none;
@@ -792,7 +838,9 @@ html:has([data-space-font='energy'])
 [data-space-font='energy'] div.border:not(.rounded-full),
 html:has([data-space-font='energy']) div.border:not(.rounded-full),
 [data-space-font='energy'] .group\/upvote,
-html:has([data-space-font='energy']) .group\/upvote {
+html:has([data-space-font='energy']) .group\/upvote,
+[data-space-font='energy'] .group\/hero,
+html:has([data-space-font='energy']) .group\/hero {
   border-radius: 0;
 }
 
