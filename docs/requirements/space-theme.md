@@ -42,7 +42,7 @@ Five values. A template or the AI writes them. The member never edits them one b
 
 Dark mode is calculated from the same values (paper and ink swap, accent stays). The member does not set a second theme.
 
-Type is not a sixth value and not a separate control. The Energy template also sets it: Hanken Grotesk for text and titles, Space Mono for the small uppercase labels. Hypha and a brand theme keep Manrope, Sora, and IBM Plex Mono.
+The Energy template also sets type: Hanken Grotesk for text and titles, Space Mono for the small uppercase labels. Hypha keeps Manrope, Sora, and IBM Plex Mono. A brand theme can set a heading face and a body face from its references. If the references name no font, Hypha type stays.
 
 These Energy colours are the live tokens on the Energy Hub (`--hypha`, `--hypha-deep`, `--bone`, `--forest`). Cards, panels, and buttons are square (`--radius: 0`). A resting outline is the ink line, forest at 15% (`--line`). A selected or hovered outline uses the accent. Hypha stays square. A brand theme can be soft when its references show a modest corner, or pill when they show fully rounded ends.
 
@@ -59,7 +59,7 @@ These come with the theme. They are not extra settings:
 
 Left out, on purpose:
 
-- A font picker, layout, card structure, navigation items
+- A manual font picker, layout, card structure, navigation items
 - Logo and banner (already on space configuration)
 - A colour picker, a radius slider, custom CSS, per-screen themes
 - A separate mobile palette
@@ -93,4 +93,4 @@ If it must be cut:
 - **AC-3** Given a member who can edit space configuration, when they choose Hypha or Energy and apply, then that look is saved and survives reload.
 - **AC-4** Given screenshots, one link, or a colour note, when the member asks for a brand theme, then they see one preview on the real space and can apply or discard it.
 - **AC-5** Given a brand colour that would fail contrast, when the AI proposes a theme, then the preview is already adjusted, and buttons, key figures, and the focus ring stay readable in light and dark.
-- **AC-6** Given any theme, when the member moves through the space, then screen structure and cards are unchanged. Hypha and a brand theme keep today's fonts. Energy uses Hanken Grotesk, with Space Mono on the small uppercase labels. Energy cards stay square, and their resting outline is the Energy line.
+- **AC-6** Given any theme, when the member moves through the space, then screen structure and cards are unchanged. Hypha keeps today's fonts. A brand theme uses the heading and body faces from its references when those are named. Energy uses Hanken Grotesk, with Space Mono on the small uppercase labels. Energy cards stay square, and their resting outline is the Energy line.

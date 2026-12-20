@@ -7,6 +7,8 @@ import {
   isPublicHttpsUrl,
   isEnergySpacePaint,
   resolveSpaceThemePaint,
+  brandGoogleFontsHref,
+  optionalFontName,
 } from '../theme';
 
 describe('resolveSpaceThemePaint', () => {
@@ -82,6 +84,24 @@ describe('resolveSpaceThemePaint', () => {
     );
     expect(paint?.button).toBe('pill');
   });
+
+  it('keeps saved brand fonts on the paint', () => {
+    const paint = resolveSpaceThemePaint(
+      {
+        template: 'brand',
+        accent: '#f58b39',
+        accentDeep: '#367650',
+        paper: '#fafbf5',
+        ink: '#153b32',
+        button: 'pill',
+        fontHeading: 'Manrope',
+        fontBody: 'DM Sans',
+      },
+      false,
+    );
+    expect(paint?.fontHeading).toBe('Manrope');
+    expect(paint?.fontBody).toBe('DM Sans');
+  });
 });
 
 describe('fitBrandTheme', () => {
@@ -130,6 +150,37 @@ describe('fitBrandTheme', () => {
     expect(fitBrandTheme({ accent: '#1144aa', button: 'Pill' }).button).toBe(
       'pill',
     );
+  });
+
+  it('keeps heading and body faces named by the references', () => {
+    const fitted = fitBrandTheme({
+      accent: '#f58b39',
+      paper: '#fafbf5',
+      ink: '#153b32',
+      fontHeading: 'Manrope',
+      fontBody: 'DM Sans',
+    });
+    expect(fitted.fontHeading).toBe('Manrope');
+    expect(fitted.fontBody).toBe('DM Sans');
+  });
+
+  it('drops a font name that is not a plain typeface', () => {
+    expect(
+      optionalFontName('DM Sans; } body { background: red'),
+    ).toBeUndefined();
+    expect(
+      fitBrandTheme({
+        accent: '#1144aa',
+        fontBody: 'DM Sans; } body { background: red',
+      }).fontBody,
+    ).toBeUndefined();
+  });
+
+  it('loads a Google face that the app does not already ship', () => {
+    expect(brandGoogleFontsHref('Manrope', 'DM Sans')).toBe(
+      'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap',
+    );
+    expect(brandGoogleFontsHref('Manrope', 'Sora')).toBeNull();
   });
 
   it('keeps every pair readable when an Energy fallback would break the page', () => {

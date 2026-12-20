@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import {
   accentHoverFill,
+  brandFontStack,
   type SpaceThemePaint,
 } from '@hypha-platform/core/space/theme';
 
@@ -13,7 +14,26 @@ export function spaceThemeScopeStyle(
     '--space-theme-deep': paint.accentDeep,
     '--space-theme-paper': paint.paper,
     '--space-theme-ink': paint.ink,
-    '--space-theme-font': paint.template === 'energy' ? 'energy' : 'default',
+    '--space-theme-font':
+      paint.template === 'energy'
+        ? 'energy'
+        : paint.fontHeading || paint.fontBody
+        ? 'brand'
+        : 'default',
+    ...(paint.template === 'brand' && (paint.fontHeading || paint.fontBody)
+      ? {
+          '--space-theme-font-heading': brandFontStack(
+            paint.fontHeading ?? paint.fontBody ?? 'Manrope',
+          ),
+          '--space-theme-font-body': brandFontStack(
+            paint.fontBody ?? paint.fontHeading ?? 'Manrope',
+          ),
+          '--space-theme-font-heading-name':
+            paint.fontHeading ?? paint.fontBody ?? 'Manrope',
+          '--space-theme-font-body-name':
+            paint.fontBody ?? paint.fontHeading ?? 'Manrope',
+        }
+      : {}),
     '--space-accent-solid': paint.accent,
     '--space-accent-solid-hover': accentHoverFill(paint.accent, paint.ink),
     '--space-accent-contrast': paint.ink,

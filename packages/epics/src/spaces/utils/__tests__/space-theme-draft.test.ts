@@ -83,6 +83,30 @@ describe('space theme draft', () => {
     expect(readSpaceThemeDraft(SPACE).brandDraft?.button).toBe('pill');
   });
 
+  it('restores brand fonts on a saved brand draft', () => {
+    writeSpaceThemeDraft(SPACE, {
+      link: '',
+      note: '',
+      videoUrl: '',
+      showVideo: false,
+      choice: 'brand',
+      brandDraft: {
+        template: 'brand',
+        accent: '#f58b39',
+        accentDeep: '#367650',
+        paper: '#fafbf5',
+        ink: '#153b32',
+        button: 'pill',
+        fontHeading: 'Manrope',
+        fontBody: 'DM Sans',
+      },
+      files: [],
+      documents: [],
+    });
+
+    expect(readSpaceThemeDraft(SPACE).brandDraft?.fontBody).toBe('DM Sans');
+  });
+
   it('does not restore a draft stored for another space', () => {
     writeSpaceThemeDraft(SPACE, {
       link: 'https://localscale.org/',

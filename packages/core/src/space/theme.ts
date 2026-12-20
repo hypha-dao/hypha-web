@@ -1,5 +1,6 @@
 /**
- * A space theme is five values. Hypha keeps sampling its accent from images.
+ * A space theme is colours, button shape, and optional brand fonts.
+ * Hypha keeps sampling its accent from images.
  * Energy and brand themes replace that sampling.
  */
 
@@ -16,6 +17,10 @@ export type SpaceTheme = {
   paper?: string;
   ink?: string;
   button: SpaceButtonShape;
+  /** Brand heading face. Omitted keeps Hypha titles. */
+  fontHeading?: string;
+  /** Brand body and label face. Omitted keeps Hypha text. */
+  fontBody?: string;
   /** Set when contrast adjustment changed a brand colour. */
   note?: string;
 };
@@ -27,6 +32,8 @@ export type SpaceThemePaint = {
   paper: string;
   ink: string;
   button: SpaceButtonShape;
+  fontHeading?: string;
+  fontBody?: string;
   /** Carries template identity so Energy fonts are not inferred from colours. */
   template: 'energy' | 'brand';
 };
@@ -171,6 +178,52 @@ function optionalHex(value: unknown): string | undefined {
   return isHexColor(trimmed) ? trimmed.toLowerCase() : undefined;
 }
 
+const FONT_NAME = /^[A-Za-z][A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/;
+
+/** Faces already loaded with the app. Other brand faces come from Google Fonts. */
+const LOCAL_BRAND_FONTS: Record<string, string> = {
+  manrope: 'var(--font-body)',
+  sora: 'var(--font-heading)',
+  'ibm plex mono': 'var(--font-code-face)',
+  'hanken grotesk': 'var(--font-hanken)',
+  'space mono': 'var(--font-space-mono)',
+};
+
+export function optionalFontName(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim().replace(/\s+/g, ' ');
+  if (trimmed.length > 40 || !FONT_NAME.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+export function brandFontStack(name: string): string {
+  const local = LOCAL_BRAND_FONTS[name.toLowerCase()];
+  if (local) return `${local}, ui-sans-serif, system-ui, sans-serif`;
+  return `"${name}", ui-sans-serif, system-ui, sans-serif`;
+}
+
+export function brandGoogleFontsHref(
+  heading?: string,
+  body?: string,
+): string | null {
+  const names = [heading, body]
+    .map((name) => optionalFontName(name))
+    .filter((name): name is string => Boolean(name))
+    .filter((name) => !LOCAL_BRAND_FONTS[name.toLowerCase()]);
+  const unique = [...new Set(names)];
+  if (unique.length === 0) return null;
+  const families = unique
+    .map(
+      (name) =>
+        `family=${encodeURIComponent(name).replace(
+          /%20/g,
+          '+',
+        )}:wght@400;500;600;700`,
+    )
+    .join('&');
+  return `https://fonts.googleapis.com/css2?${families}&display=swap`;
+}
+
 export function parseSpaceTheme(value: unknown): SpaceTheme | null {
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;
@@ -199,6 +252,8 @@ export function parseSpaceTheme(value: unknown): SpaceTheme | null {
     accentDeep: optionalHex(record.accentDeep),
     paper: optionalHex(record.paper),
     ink: optionalHex(record.ink),
+    fontHeading: optionalFontName(record.fontHeading),
+    fontBody: optionalFontName(record.fontBody),
     note,
   };
 }
@@ -214,6 +269,12 @@ function paintFromTheme(theme: SpaceTheme): SpaceThemePaint | null {
     ink: theme.ink,
     button: theme.button,
     template: theme.template === 'energy' ? 'energy' : 'brand',
+    ...(theme.template === 'brand' && theme.fontHeading
+      ? { fontHeading: theme.fontHeading }
+      : {}),
+    ...(theme.template === 'brand' && theme.fontBody
+      ? { fontBody: theme.fontBody }
+      : {}),
   };
 }
 
@@ -259,6 +320,8 @@ export type BrandThemeDraft = {
   paper?: string;
   ink?: string;
   button?: string;
+  fontHeading?: string;
+  fontBody?: string;
 };
 
 /**
@@ -273,6 +336,9 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   const requested = draft.button?.trim().toLowerCase();
   const button: SpaceButtonShape =
     requested === 'pill' ? 'pill' : requested === 'soft' ? 'soft' : 'square';
+  const fontHeading = optionalFontName(draft.fontHeading);
+  const fontBody = optionalFontName(draft.fontBody) ?? fontHeading;
+  const headingFace = fontHeading ?? fontBody;
 
   let paper = paperIn.toLowerCase();
   let ink = inkIn.toLowerCase();
@@ -321,6 +387,8 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     paper,
     ink,
     button,
+    ...(headingFace ? { fontHeading: headingFace } : {}),
+    ...(fontBody ? { fontBody } : {}),
     note: adjusted ? 'adjusted' : undefined,
   };
 }

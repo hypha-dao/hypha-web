@@ -96,6 +96,8 @@ export const spaces = pgTable(
       paper?: string;
       ink?: string;
       button: 'square' | 'soft' | 'pill';
+      fontHeading?: string;
+      fontBody?: string;
       note?: string;
     } | null>(),
     /** Space-scoped pipeline settings (e.g. configurable regions). */

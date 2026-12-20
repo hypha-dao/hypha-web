@@ -671,8 +671,25 @@ html[data-theme='dark']:has([data-space-theme='fixed'])
 }
 
 /*
+ * Brand type. Heading and body faces come from the saved theme.
+ * The families are restated here because the root tokens are already computed.
+ */
+[data-space-font='brand'],
+html:has([data-space-font='brand']) {
+  --font-sans: var(--space-theme-font-body);
+  --font-family-text: var(--space-theme-font-body);
+  --font-family-heading: var(--space-theme-font-heading);
+  --font-family-emphasis: var(--space-theme-font-body);
+  --font-family-quote: var(--space-theme-font-body);
+}
+
+[data-space-font='brand'] {
+  font-family: var(--font-family-text);
+}
+
+/*
  * Energy type, from the Energy Hub. Text and titles are Hanken Grotesk.
- * The small uppercase labels are Space Mono. Hypha and brand stay as they are.
+ * The small uppercase labels are Space Mono. Hypha stays as it is.
  * The families are restated here because the root tokens are already computed.
  */
 [data-space-font='energy'],

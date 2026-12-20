@@ -70,7 +70,9 @@ function savedThemeMatches(
     (saved.accent ?? '') === (wanted.accent ?? '') &&
     (saved.accentDeep ?? '') === (wanted.accentDeep ?? '') &&
     (saved.paper ?? '') === (wanted.paper ?? '') &&
-    (saved.ink ?? '') === (wanted.ink ?? '')
+    (saved.ink ?? '') === (wanted.ink ?? '') &&
+    (saved.fontHeading ?? '') === (wanted.fontHeading ?? '') &&
+    (saved.fontBody ?? '') === (wanted.fontBody ?? '')
   );
 }
 

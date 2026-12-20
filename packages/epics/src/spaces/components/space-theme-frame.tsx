@@ -1,6 +1,9 @@
 'use client';
 
-import { type SpaceThemePaint } from '@hypha-platform/core/space/theme';
+import {
+  brandGoogleFontsHref,
+  type SpaceThemePaint,
+} from '@hypha-platform/core/space/theme';
 import { cn } from '@hypha-platform/ui-utils';
 import * as React from 'react';
 import {
@@ -67,8 +70,9 @@ export function SpaceThemeFrame({
       : buttonRadius === '8px'
       ? 'soft'
       : 'square';
-  const energyType =
-    spaceThemeStyleValue(paintStyle, '--space-theme-font') === 'energy';
+  const fontKind = spaceThemeStyleValue(paintStyle, '--space-theme-font');
+  const energyType = fontKind === 'energy';
+  const brandType = fontKind === 'brand';
 
   return (
     <div
@@ -76,15 +80,54 @@ export function SpaceThemeFrame({
       data-space-accent-scope=""
       data-space-theme="fixed"
       data-space-button={button}
-      data-space-font={energyType ? 'energy' : undefined}
+      data-space-font={energyType ? 'energy' : brandType ? 'brand' : undefined}
       style={paintStyle}
     >
+      <SpaceThemeBrandFonts paintStyle={paintStyle} />
       {children}
     </div>
   );
 }
 
-const THEME_DOCUMENT_VALUE = /^(#[0-9a-fA-F]{6}|0px|8px|999px|energy|default)$/;
+const THEME_DOCUMENT_VALUE =
+  /^(#[0-9a-fA-F]{6}|0px|8px|999px|energy|brand|default)$/;
+const THEME_FONT_NAME = /^[A-Za-z][A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/;
+const THEME_FONT_STACK =
+  /^(?:var\(--font-(?:body|heading|code-face|hanken|space-mono)\)|"[A-Za-z][A-Za-z0-9]+(?: [A-Za-z0-9]+)*"), ui-sans-serif, system-ui, sans-serif$/;
+const BRAND_FONT_LINK_ID = 'hypha-space-brand-fonts';
+
+function SpaceThemeBrandFonts({
+  paintStyle,
+}: {
+  paintStyle: React.CSSProperties;
+}) {
+  const heading = spaceThemeStyleValue(
+    paintStyle,
+    '--space-theme-font-heading-name',
+  );
+  const body = spaceThemeStyleValue(paintStyle, '--space-theme-font-body-name');
+
+  React.useEffect(() => {
+    const href = brandGoogleFontsHref(heading, body);
+    const existing = document.getElementById(
+      BRAND_FONT_LINK_ID,
+    ) as HTMLLinkElement | null;
+    if (!href) {
+      existing?.remove();
+      return;
+    }
+    const link = existing ?? document.createElement('link');
+    link.id = BRAND_FONT_LINK_ID;
+    link.rel = 'stylesheet';
+    if (link.href !== href) link.href = href;
+    if (!existing) document.head.appendChild(link);
+    return () => {
+      document.getElementById(BRAND_FONT_LINK_ID)?.remove();
+    };
+  }, [heading, body]);
+
+  return null;
+}
 
 /**
  * Puts the saved colours on the document so the space menu and the phone bar
@@ -99,10 +142,28 @@ export function SpaceThemeDocumentStyle({
   const declarations = Object.entries(spaceThemeScopeStyle(paint))
     .flatMap(([key, value]) => {
       if (!key.startsWith('--') || typeof value !== 'string') return [];
+      if (
+        key === '--space-theme-font-heading' ||
+        key === '--space-theme-font-body'
+      ) {
+        return THEME_FONT_STACK.test(value) ? [`${key}:${value}`] : [];
+      }
+      if (
+        key === '--space-theme-font-heading-name' ||
+        key === '--space-theme-font-body-name'
+      ) {
+        return THEME_FONT_NAME.test(value) ? [`${key}:${value}`] : [];
+      }
       if (!THEME_DOCUMENT_VALUE.test(value)) return [];
       return [`${key}:${value}`];
     })
     .join(';');
-  if (!declarations) return null;
-  return <style>{`:root{${declarations}}`}</style>;
+  const fontHref = brandGoogleFontsHref(paint.fontHeading, paint.fontBody);
+  if (!declarations && !fontHref) return null;
+  return (
+    <>
+      {declarations ? <style>{`:root{${declarations}}`}</style> : null}
+      {fontHref ? <link rel="stylesheet" href={fontHref} /> : null}
+    </>
+  );
 }

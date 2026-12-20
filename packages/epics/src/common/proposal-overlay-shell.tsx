@@ -78,9 +78,12 @@ export function ProposalOverlayShell({
     spaceAccentPortalStyle,
     '--space-theme-paper',
   );
-  const energyType =
-    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-font') ===
-    'energy';
+  const fontKind = spaceThemeStyleValue(
+    spaceAccentPortalStyle,
+    '--space-theme-font',
+  );
+  const energyType = fontKind === 'energy';
+  const brandType = fontKind === 'brand';
   const buttonRadius = spaceThemeStyleValue(
     spaceAccentPortalStyle,
     '--space-button-radius',
@@ -254,7 +257,9 @@ export function ProposalOverlayShell({
               style={spaceAccentPortalStyle}
               data-space-accent-scope
               data-space-theme={themePaper ? 'fixed' : undefined}
-              data-space-font={energyType ? 'energy' : undefined}
+              data-space-font={
+                energyType ? 'energy' : brandType ? 'brand' : undefined
+              }
               data-space-button={themePaper ? buttonShape : undefined}
             >
               <div

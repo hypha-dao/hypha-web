@@ -402,6 +402,8 @@ export const updateSpaceProps = {
         .regex(/^#[0-9a-fA-F]{6}$/)
         .optional(),
       button: z.enum(['square', 'soft', 'pill']),
+      fontHeading: z.string().max(40).optional(),
+      fontBody: z.string().max(40).optional(),
       note: z.string().max(200).optional(),
     })
     .superRefine((theme, ctx) => {
