@@ -67,6 +67,21 @@ describe('resolveSpaceThemePaint', () => {
     expect(paint?.template).toBe('brand');
     expect(isEnergySpacePaint(paint)).toBe(false);
   });
+
+  it('keeps a saved pill button on a brand theme', () => {
+    const paint = resolveSpaceThemePaint(
+      {
+        template: 'brand',
+        accent: '#f58b39',
+        accentDeep: '#c45e12',
+        paper: '#fbfaf8',
+        ink: '#1a1a1a',
+        button: 'pill',
+      },
+      false,
+    );
+    expect(paint?.button).toBe('pill');
+  });
 });
 
 describe('fitBrandTheme', () => {
@@ -106,6 +121,15 @@ describe('fitBrandTheme', () => {
 
   it('stays square when the references do not show a corner', () => {
     expect(fitBrandTheme({ accent: '#1144aa' }).button).toBe('square');
+  });
+
+  it('keeps a pill when the references show fully rounded ends', () => {
+    expect(fitBrandTheme({ accent: '#1144aa', button: 'pill' }).button).toBe(
+      'pill',
+    );
+    expect(fitBrandTheme({ accent: '#1144aa', button: 'Pill' }).button).toBe(
+      'pill',
+    );
   });
 
   it('keeps every pair readable when an Energy fallback would break the page', () => {

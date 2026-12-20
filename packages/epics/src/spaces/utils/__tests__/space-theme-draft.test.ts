@@ -61,6 +61,28 @@ describe('space theme draft', () => {
     expect(readSpaceThemeDraft(SPACE).files).toEqual([screenshot]);
   });
 
+  it('restores a pill button on a saved brand draft', () => {
+    writeSpaceThemeDraft(SPACE, {
+      link: '',
+      note: '',
+      videoUrl: '',
+      showVideo: false,
+      choice: 'brand',
+      brandDraft: {
+        template: 'brand',
+        accent: '#f58b39',
+        accentDeep: '#c45e12',
+        paper: '#fbfaf8',
+        ink: '#1a1a1a',
+        button: 'pill',
+      },
+      files: [],
+      documents: [],
+    });
+
+    expect(readSpaceThemeDraft(SPACE).brandDraft?.button).toBe('pill');
+  });
+
   it('does not restore a draft stored for another space', () => {
     writeSpaceThemeDraft(SPACE, {
       link: 'https://localscale.org/',

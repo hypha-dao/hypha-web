@@ -44,7 +44,7 @@ Dark mode is calculated from the same values (paper and ink swap, accent stays).
 
 Type is not a sixth value and not a separate control. The Energy template also sets it: Hanken Grotesk for text and titles, Space Mono for the small uppercase labels. Hypha and a brand theme keep Manrope, Sora, and IBM Plex Mono.
 
-These Energy colours are the live tokens on the Energy Hub (`--hypha`, `--hypha-deep`, `--bone`, `--forest`). Cards, panels, and buttons are square (`--radius: 0`). A resting outline is the ink line, forest at 15% (`--line`). A selected or hovered outline uses the accent. Hypha stays square. A brand theme can still be soft when its references show a soft corner.
+These Energy colours are the live tokens on the Energy Hub (`--hypha`, `--hypha-deep`, `--bone`, `--forest`). Cards, panels, and buttons are square (`--radius: 0`). A resting outline is the ink line, forest at 15% (`--line`). A selected or hovered outline uses the accent. Hypha stays square. A brand theme can be soft when its references show a modest corner, or pill when they show fully rounded ends.
 
 ## What else is required, and what is not
 
@@ -75,7 +75,7 @@ Implementation stays inside that:
 2. When an Energy or brand theme is saved, it replaces image sampling for that space. A saved Hypha look keeps sampling from the banner and logo, so its accent follows image changes.
 3. Paint it with the existing space-accent variables, scoped to the space. Generate the accent scale from one hex with the helpers in `extract-space-accent.ts`.
 4. Soft buttons are a space-scoped radius on the button, not a new button component. Cards, menus, and the page frame stay as they are.
-5. **Your brand** is one server action. It accepts the images, one `https` link, or the note, and returns all five values in the table. Button shape is square or soft, chosen by matching the references. If they do not show a corner, it stays square. The uploads are reference material for that call. They are not published and they do not replace the banner or logo. The link fetch allows public `https` only.
+5. **Your brand** is one server action. It accepts the images, one `https` link, or the note, and returns all five values in the table. Button shape is square, soft, or pill, chosen by matching the references. Pill is fully rounded ends. If they do not show a corner, it stays square. The uploads are reference material for that call. They are not published and they do not replace the banner or logo. The link fetch allows public `https` only.
 
 ## If this has to be split
 

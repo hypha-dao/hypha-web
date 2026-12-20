@@ -4,7 +4,7 @@
  */
 
 export const SPACE_THEME_TEMPLATES = ['hypha', 'energy', 'brand'] as const;
-export const SPACE_BUTTON_SHAPES = ['square', 'soft'] as const;
+export const SPACE_BUTTON_SHAPES = ['square', 'soft', 'pill'] as const;
 
 export type SpaceThemeTemplate = (typeof SPACE_THEME_TEMPLATES)[number];
 export type SpaceButtonShape = (typeof SPACE_BUTTON_SHAPES)[number];
@@ -181,7 +181,13 @@ export function parseSpaceTheme(value: unknown): SpaceTheme | null {
   ) {
     return null;
   }
-  if (record.button !== 'square' && record.button !== 'soft') return null;
+  if (
+    record.button !== 'square' &&
+    record.button !== 'soft' &&
+    record.button !== 'pill'
+  ) {
+    return null;
+  }
   const note =
     typeof record.note === 'string' && record.note.trim()
       ? record.note.trim().slice(0, 200)
@@ -264,7 +270,9 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   const paperIn = optionalHex(draft.paper) ?? ENERGY_SPACE_THEME.paper!;
   const inkIn = optionalHex(draft.ink) ?? ENERGY_SPACE_THEME.ink!;
   const deepIn = optionalHex(draft.accentDeep) ?? accentIn;
-  const button: SpaceButtonShape = draft.button === 'soft' ? 'soft' : 'square';
+  const requested = draft.button?.trim().toLowerCase();
+  const button: SpaceButtonShape =
+    requested === 'pill' ? 'pill' : requested === 'soft' ? 'soft' : 'square';
 
   let paper = paperIn.toLowerCase();
   let ink = inkIn.toLowerCase();

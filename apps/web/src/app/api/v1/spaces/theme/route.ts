@@ -522,11 +522,11 @@ export async function POST(request: NextRequest) {
     type: 'text',
     text: [
       'Extract a brand theme from the references. Reply with JSON only:',
-      '{"accent":"#RRGGBB","accentDeep":"#RRGGBB","paper":"#RRGGBB","ink":"#RRGGBB","button":"square"}',
+      '{"accent":"#RRGGBB","accentDeep":"#RRGGBB","paper":"#RRGGBB","ink":"#RRGGBB","button":"square|soft|pill"}',
       'If screenshots or images are attached, read their colours — that is enough.',
       'accent is the solid button colour. accentDeep is darker, for text on the light page.',
       'paper is the page background. ink is the text colour.',
-      'button is "soft" only when the references show rounded corners. Otherwise "square".',
+      'button is "pill" when the references show fully rounded ends, "soft" when they show a modest corner, otherwise "square".',
       note ? `Note from the member: ${note}` : '',
       unreadLink
         ? 'The supplied link could not be read. Use the other references.'

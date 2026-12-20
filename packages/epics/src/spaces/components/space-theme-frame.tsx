@@ -57,8 +57,16 @@ export function SpaceThemeFrame({
     return <div className={className}>{children}</div>;
   }
 
-  const soft =
-    spaceThemeStyleValue(paintStyle, '--space-button-radius') === '8px';
+  const buttonRadius = spaceThemeStyleValue(
+    paintStyle,
+    '--space-button-radius',
+  );
+  const button =
+    buttonRadius === '999px'
+      ? 'pill'
+      : buttonRadius === '8px'
+      ? 'soft'
+      : 'square';
   const energyType =
     spaceThemeStyleValue(paintStyle, '--space-theme-font') === 'energy';
 
@@ -67,7 +75,7 @@ export function SpaceThemeFrame({
       className={cn(className)}
       data-space-accent-scope=""
       data-space-theme="fixed"
-      data-space-button={soft ? 'soft' : 'square'}
+      data-space-button={button}
       data-space-font={energyType ? 'energy' : undefined}
       style={paintStyle}
     >
@@ -76,7 +84,7 @@ export function SpaceThemeFrame({
   );
 }
 
-const THEME_DOCUMENT_VALUE = /^(#[0-9a-fA-F]{6}|0px|8px|energy|default)$/;
+const THEME_DOCUMENT_VALUE = /^(#[0-9a-fA-F]{6}|0px|8px|999px|energy|default)$/;
 
 /**
  * Puts the saved colours on the document so the space menu and the phone bar

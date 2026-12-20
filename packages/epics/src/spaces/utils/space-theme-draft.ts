@@ -43,7 +43,13 @@ function asBrandDraft(value: unknown): SpaceTheme | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const draft = value as SpaceTheme;
   if (draft.template !== 'brand') return null;
-  if (draft.button !== 'square' && draft.button !== 'soft') return null;
+  if (
+    draft.button !== 'square' &&
+    draft.button !== 'soft' &&
+    draft.button !== 'pill'
+  ) {
+    return null;
+  }
   return draft;
 }
 

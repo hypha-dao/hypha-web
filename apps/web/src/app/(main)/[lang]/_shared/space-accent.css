@@ -641,6 +641,12 @@ html:has([data-space-button='soft'])
   border-radius: 8px;
 }
 
+[data-space-button='pill'] :is(button, a.inline-flex):not(.rounded-full),
+html:has([data-space-button='pill'])
+  :is(button, a.inline-flex):not(.rounded-full) {
+  border-radius: 999px;
+}
+
 [data-space-theme='fixed'] :is(a, button)[aria-current='page'],
 html:has([data-space-theme='fixed']) :is(a, button)[aria-current='page'] {
   background-color: color-mix(

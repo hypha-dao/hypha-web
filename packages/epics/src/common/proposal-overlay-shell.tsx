@@ -81,9 +81,16 @@ export function ProposalOverlayShell({
   const energyType =
     spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-font') ===
     'energy';
-  const softButton =
-    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-button-radius') ===
-    '8px';
+  const buttonRadius = spaceThemeStyleValue(
+    spaceAccentPortalStyle,
+    '--space-button-radius',
+  );
+  const buttonShape =
+    buttonRadius === '999px'
+      ? 'pill'
+      : buttonRadius === '8px'
+      ? 'soft'
+      : 'square';
   const overlayPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -248,9 +255,7 @@ export function ProposalOverlayShell({
               data-space-accent-scope
               data-space-theme={themePaper ? 'fixed' : undefined}
               data-space-font={energyType ? 'energy' : undefined}
-              data-space-button={
-                themePaper ? (softButton ? 'soft' : 'square') : undefined
-              }
+              data-space-button={themePaper ? buttonShape : undefined}
             >
               <div
                 ref={overlayPanelRef}

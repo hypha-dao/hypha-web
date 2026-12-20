@@ -18,7 +18,12 @@ export function spaceThemeScopeStyle(
     '--space-accent-solid-hover': accentHoverFill(paint.accent, paint.ink),
     '--space-accent-contrast': paint.ink,
     '--space-accent-luminous': paint.accent,
-    '--space-button-radius': paint.button === 'soft' ? '8px' : '0px',
+    '--space-button-radius':
+      paint.button === 'pill'
+        ? '999px'
+        : paint.button === 'soft'
+        ? '8px'
+        : '0px',
   } as React.CSSProperties;
 }
 
