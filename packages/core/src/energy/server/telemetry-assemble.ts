@@ -160,6 +160,7 @@ export function emptyEnergyTelemetryResponse(
     consumptionKwh: keys.map(() => 0),
     consumptionByMeter: [],
     productionBySource: [],
+    batteryDischargeBySource: [],
     gridImportKwh: keys.map(() => 0),
     gridExportKwh: keys.map(() => 0),
     totals: {
@@ -311,6 +312,7 @@ export function assembleEnergyTelemetry(input: {
     consumptionKwh,
     consumptionByMeter,
     productionBySource,
+    batteryDischargeBySource: [],
     gridImportKwh,
     gridExportKwh,
     totals: {

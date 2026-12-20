@@ -3,6 +3,7 @@ import {
   findSpaceBySlug,
   findEnergyCommunityBySpaceId,
   fetchEnergyTelemetry,
+  hyphaEnergyMemberQuery,
   isEnergyDbConfigured,
   isHyphaEnergyApiConfigured,
   isTransientEnergyTelemetryError,
@@ -44,6 +45,7 @@ const disabledTelemetryPayload = (
   consumptionKwh: [],
   consumptionByMeter: [],
   productionBySource: [],
+  batteryDischargeBySource: [],
   gridImportKwh: [],
   gridExportKwh: [],
   totals: {
@@ -65,6 +67,9 @@ export async function GET(
   const { spaceSlug } = await params;
   const period = parseEnergyTelemetryPeriod(
     request.nextUrl.searchParams.get('period'),
+  );
+  const member = hyphaEnergyMemberQuery(
+    request.nextUrl.searchParams.get('member'),
   );
 
   try {
@@ -106,11 +111,11 @@ export async function GET(
     }
 
     const telemetry = await readStaleWhileRevalidate({
-      key: energyTelemetrySwrCacheKey(communityId, period),
+      key: energyTelemetrySwrCacheKey(communityId, period, member),
       freshMs: ENERGY_TELEMETRY_SWR_FRESH_MS,
       maxStaleMs: ENERGY_TELEMETRY_SWR_MAX_STALE_MS,
       ttlSeconds: ENERGY_TELEMETRY_SWR_TTL_SECONDS,
-      load: () => fetchEnergyTelemetry({ communityId, period }),
+      load: () => fetchEnergyTelemetry({ communityId, period, member }),
       // Partial fills keep day-cache progress but must not pin incomplete
       // totals in the shared aggregate cache.
       shouldStore: (value) => value.partial !== true,

@@ -539,16 +539,19 @@ export async function fetchEnergyTelemetry(input: {
   communityId: number;
   period?: string | null;
   sourceLabels?: Record<number, string>;
+  member?: string | null;
 }): Promise<EnergyTelemetryResponse> {
   const period = parseEnergyTelemetryPeriod(input.period);
 
   if (usesHyphaEnergyMetricsApi(input.communityId)) {
-    const cacheKey = `hypha-api:${input.communityId}:${period}`;
+    const memberKey = input.member?.trim().toLowerCase() || 'community';
+    const cacheKey = `hypha-api:${input.communityId}:${period}:${memberKey}`;
     const telemetry = await telemetryCache.getOrLoad(cacheKey, () =>
       fetchHyphaEnergyMetricsTelemetry({
         communityId: input.communityId,
         period,
         sourceLabels: input.sourceLabels,
+        member: input.member,
       }),
     );
     return structuredClone(telemetry);

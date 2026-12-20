@@ -42,13 +42,20 @@ vi.mock('@hypha-platform/core/server', () => ({
   ENERGY_TELEMETRY_SWR_MAX_STALE_MS: 24 * 60 * 60_000,
   ENERGY_TELEMETRY_SWR_TTL_SECONDS: 7 * 24 * 60 * 60,
   MEMBER_ENERGY_HOME_TELEMETRY_PERIOD: '2m',
-  energyTelemetrySwrCacheKey: (communityId: number, period: string) =>
-    `energy-telemetry:v5:${communityId}:${period}`,
+  energyTelemetrySwrCacheKey: (
+    communityId: number,
+    period: string,
+    member?: string | null,
+  ) =>
+    member
+      ? `energy-telemetry:v6:${communityId}:${period}:m:${member.toLowerCase()}`
+      : `energy-telemetry:v6:${communityId}:${period}`,
   findPersonBySlug,
   getDb,
   findAllSpacesByWeb3SpaceIds: findSpaces,
   findEnergyCommunityBySpaceId: findCommunity,
   fetchEnergyTelemetry,
+  decodeEnergySourceId: (value: string) => value,
   web3Client: { readContract },
   findBankCustomerBySpaceAndProvider: vi.fn(),
   getSpaceBankVirtualAccounts: vi.fn(),
@@ -141,10 +148,11 @@ describe('GET people/:personSlug/energy/home', () => {
     expect(readStaleWhileRevalidate).toHaveBeenCalledTimes(1);
     expect(
       (readStaleWhileRevalidate.mock.calls[0]?.[0] as { key: string }).key,
-    ).toBe('energy-telemetry:v5:2:2m');
+    ).toBe(`energy-telemetry:v6:2:2m:m:${PERSON}`);
     expect(fetchEnergyTelemetry).toHaveBeenCalledWith({
       communityId: 2,
       period: '2m',
+      member: PERSON,
     });
   });
 

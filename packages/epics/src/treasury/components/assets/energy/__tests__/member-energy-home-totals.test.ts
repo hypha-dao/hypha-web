@@ -158,22 +158,52 @@ describe('homeTotals', () => {
     expect(home.make).toEqual([100]);
   });
 
-  it('pools telemetry meters by solar and battery when names do not match sources', () => {
+  it('scales each named Ponta source by that source ownership bps', () => {
+    const ponta = {
+      ...space,
+      sources: [
+        {
+          ...space.sources![0]!,
+          sourceLabel: 'PONTA_SCHOOL_PV',
+          sourceDisplayName: 'Ponta do Sol School Solar',
+        },
+        {
+          ...space.sources![1]!,
+          sourceLabel: 'PONTA_COMMUNITY_BATTERY',
+          sourceDisplayName: 'Ponta Community Battery',
+        },
+      ],
+    };
+    const home = homeTotals(
+      ponta,
+      me,
+      [{ label: 'Ponta do Sol School Solar', values: [100, 200] }],
+      [{ meterId: 10, valuesKwh: [20, 30] }],
+      {
+        batteryDischarge: [
+          { label: 'Ponta Community Battery', values: [40, 60] },
+        ],
+      },
+    );
+
+    // 25% of school solar + 10% of battery discharge
+    expect(home.make).toEqual([29, 56]);
+    expect(home.use).toEqual([20, 30]);
+  });
+
+  it('uses member-scoped consumption when meter breakdown is missing', () => {
     const home = homeTotals(
       space,
       me,
-      [
-        { label: 'Solar park', values: [100, 200] },
-        { label: 'Battery 1', values: [40, 60] },
-        { label: 'Battery 2', values: [10, 20] },
-      ],
-      [{ meterId: 10, valuesKwh: [20, 30] }],
+      [{ label: 'Roof', values: [100, 200] }],
+      [],
+      { memberConsumptionKwh: [8, 3] },
     );
 
-    // Solar source is 25% of the only solar-kind source (Roof).
-    // Battery source is 10% of Battery 1 + Battery 2.
-    expect(home.make).toEqual([30, 58]);
-    expect(home.use).toEqual([20, 30]);
+    expect(home.useKnown).toBe(true);
+    expect(home.useIsHome).toBe(true);
+    expect(home.use).toEqual([8, 3]);
+    expect(home.make).toEqual([25, 50]);
   });
 
   it('still computes ownership when meter readings are missing', () => {

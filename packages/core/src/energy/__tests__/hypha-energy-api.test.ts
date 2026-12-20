@@ -40,7 +40,7 @@ describe('fetchHyphaEnergyMetricsTelemetry', () => {
   it('calls the community metrics endpoint with X-Api-Key', async () => {
     const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
       expect(url).toBe(
-        'https://api.hypha.energy/v1/communities/2/metrics?period=week',
+        'https://api.hypha.energy/v1/communities/2/metrics?period=7d',
       );
       const headers = new Headers(init?.headers);
       expect(headers.get('X-Api-Key')).toBe('secret-sentinel');
@@ -59,7 +59,7 @@ describe('fetchHyphaEnergyMetricsTelemetry', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('requests day metrics for 1d and month metrics for 12w', async () => {
+  it('requests day metrics for 1d and 12w metrics for 12w', async () => {
     const fetchImpl = vi.fn(
       async (_url: string) =>
         new Response(
@@ -88,10 +88,10 @@ describe('fetchHyphaEnergyMetricsTelemetry', () => {
       period: '12w',
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
-    expect(String(fetchImpl.mock.calls[1]?.[0])).toContain('period=month');
+    expect(String(fetchImpl.mock.calls[1]?.[0])).toContain('period=12w');
   });
 
-  it('requests year metrics for calendar YTD 12m charts', async () => {
+  it('requests rolling 12m metrics for 12m charts', async () => {
     const fetchImpl = vi.fn(
       async () =>
         new Response(
@@ -108,20 +108,46 @@ describe('fetchHyphaEnergyMetricsTelemetry', () => {
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
 
-    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain('period=year');
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain('period=12m');
   });
 
-  it('does not call the API for unmapped periods', async () => {
-    const fetchImpl = vi.fn();
+  it('requests 90d metrics for the 90-day chart', async () => {
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            chart_data: [{ date: '2026-09-21', production: 1, consumption: 1 }],
+          }),
+          { status: 200 },
+        ),
+    );
+
     const telemetry = await fetchHyphaEnergyMetricsTelemetry({
       communityId: 2,
       period: '90d',
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
 
-    expect(fetchImpl).not.toHaveBeenCalled();
-    expect(telemetry.enabled).toBe(true);
-    expect(telemetry.dataFrom).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain('period=90d');
+    expect(telemetry.labels).toEqual(['2026-09-21']);
+  });
+
+  it('passes a member wallet on the metrics query', async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      expect(url).toContain('period=30d');
+      expect(url).toContain(
+        'member=0x1111111111111111111111111111111111111111',
+      );
+      return new Response(JSON.stringify(WEEK_BODY), { status: 200 });
+    });
+
+    await fetchHyphaEnergyMetricsTelemetry({
+      communityId: 2,
+      period: '30d',
+      member: '0x1111111111111111111111111111111111111111',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
   });
 
   it('throws on a non-2xx metrics response', async () => {

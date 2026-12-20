@@ -109,12 +109,18 @@ export const ProductionConsumptionTab = ({
   }, [locale, matchingTelemetry, timeframe, useLiveTelemetry]);
   // Prefer readable on-chain metadata (e.g. "School PV") over telemetry meter
   // labels. Skip generated sourceCardLabel fallbacks ("Source 1"). Match by
-  // index: production series are sorted by meter id / activation order.
+  // index across solar + battery series: production series are sorted by
+  // meter id / activation order. Battery discharge stays its own series.
+  const liveProduction = useLiveTelemetry
+    ? [
+        ...matchingTelemetry!.productionBySource,
+        ...(matchingTelemetry!.batteryDischargeBySource ?? []),
+      ]
+    : [];
   const perSource = useLiveTelemetry
-    ? matchingTelemetry!.productionBySource.map((s, i) => ({
+    ? liveProduction.map((s, i) => ({
         label:
-          matchingTelemetry!.productionBySource.length ===
-          metadataSourceLabels.length
+          liveProduction.length === metadataSourceLabels.length
             ? metadataSourceLabels[i] ?? s.label
             : s.label,
         values: s.valuesKwh,

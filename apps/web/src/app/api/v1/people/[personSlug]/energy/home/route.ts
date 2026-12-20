@@ -13,6 +13,7 @@ import {
   getDb,
   getSpaceBankVirtualAccounts,
   resolveSpaceExecutorAddress,
+  decodeEnergySourceId,
   web3Client,
   DEFAULT_BANK_PROVIDER,
 } from '@hypha-platform/core/server';
@@ -136,7 +137,12 @@ async function loadCommunity({
         readonly [number, `0x${string}`, bigint, boolean]
       >(proxy, 'getSource', [sourceId]);
       if (!row) return null;
-      return { sourceId, price: row[2], active: row[3] };
+      return {
+        sourceId,
+        sourceLabel: decodeEnergySourceId(sourceId),
+        price: row[2],
+        active: row[3],
+      };
     }),
   );
   const sources = sourceRows.filter(
@@ -146,6 +152,7 @@ async function loadCommunity({
   const ownedBps = ownerships?.[1] ?? [];
   const ownershipRows = ownedIds.map((sourceId, index) => ({
     sourceId,
+    sourceLabel: decodeEnergySourceId(sourceId),
     ownershipBps: (ownedBps[index] ?? 0n).toString(),
   }));
 
@@ -180,6 +187,7 @@ async function loadCommunity({
           key: energyTelemetrySwrCacheKey(
             communityId,
             MEMBER_ENERGY_HOME_TELEMETRY_PERIOD,
+            memberAddress,
           ),
           freshMs: ENERGY_TELEMETRY_SWR_FRESH_MS,
           maxStaleMs: ENERGY_TELEMETRY_SWR_MAX_STALE_MS,
@@ -188,6 +196,7 @@ async function loadCommunity({
             fetchEnergyTelemetry({
               communityId,
               period: MEMBER_ENERGY_HOME_TELEMETRY_PERIOD,
+              member: memberAddress,
             }),
           shouldStore: (value) => value.partial !== true,
           coalesce: { waitMs: 55_000, lockSeconds: 90 },
@@ -243,8 +252,14 @@ async function loadCommunity({
     consumptionKwh: telemetry?.consumptionKwh ?? [],
     consumptionByMeter: telemetry?.consumptionByMeter ?? [],
     productionBySource: telemetry?.productionBySource ?? [],
+    batteryDischargeBySource: telemetry?.batteryDischargeBySource ?? [],
+    memberConsumptionKwh: telemetry?.memberConsumptionKwh,
     deviceIds: deviceIdsOf(memberRecord),
     ownerships: ownershipRows,
+    sources: sources.map((source) => ({
+      sourceId: source.sourceId,
+      sourceLabel: source.sourceLabel,
+    })),
     sourceCount: sourceIdList.length,
     pricePerKwhCt,
     debtMicro: debt == null ? null : debt.toString(),

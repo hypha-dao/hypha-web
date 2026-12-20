@@ -16,14 +16,17 @@ export const ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE = 2048;
 export const ENERGY_TELEMETRY_SWR_FRESH_MS = 5 * 60_000;
 export const ENERGY_TELEMETRY_SWR_MAX_STALE_MS = 24 * 60 * 60_000;
 export const ENERGY_TELEMETRY_SWR_TTL_SECONDS = 7 * 24 * 60 * 60;
-/** Bumped when Ponta (community 2) mapped 1d/12w onto Hypha.API day/month. */
-export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v5';
+/** Bumped when Ponta rolling 7d/30d/90d/12w/12m and per-source series went live. */
+export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v6';
 
 export function energyTelemetrySwrCacheKey(
   communityId: number,
   period: string,
+  member?: string | null,
 ): string {
-  return `energy-telemetry:${ENERGY_TELEMETRY_SWR_KEY_VERSION}:${communityId}:${period}`;
+  const base = `energy-telemetry:${ENERGY_TELEMETRY_SWR_KEY_VERSION}:${communityId}:${period}`;
+  const scoped = member?.trim().toLowerCase();
+  return scoped ? `${base}:m:${scoped}` : base;
 }
 
 export function telemetryDayTtlMs(dayKey: string, now = new Date()): number {

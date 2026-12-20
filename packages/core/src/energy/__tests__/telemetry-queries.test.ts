@@ -164,21 +164,17 @@ describe('energy telemetry Azure query cache', () => {
     expect(latestQueryCount()).toBe(0);
     expect(windowDays()).toEqual([]);
     expect(String(fetchImpl.mock.calls[0]?.[0])).toContain(
-      '/v1/communities/2/metrics?period=week',
+      '/v1/communities/2/metrics?period=7d',
     );
 
     await fetchEnergyTelemetry({ communityId: 2, period: '1d' });
     expect(String(fetchImpl.mock.calls[1]?.[0])).toContain('period=day');
     await fetchEnergyTelemetry({ communityId: 2, period: '12w' });
-    expect(String(fetchImpl.mock.calls[2]?.[0])).toContain('period=month');
+    expect(String(fetchImpl.mock.calls[2]?.[0])).toContain('period=12w');
 
     fetchImpl.mockClear();
-    const emptyNinety = await fetchEnergyTelemetry({
-      communityId: 2,
-      period: '90d',
-    });
-    expect(fetchImpl).not.toHaveBeenCalled();
-    expect(emptyNinety.dataFrom).toBeNull();
+    await fetchEnergyTelemetry({ communityId: 2, period: '90d' });
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain('period=90d');
     expect(latestQueryCount()).toBe(0);
     expect(windowDays()).toEqual([]);
     fetchImpl.mockRestore();

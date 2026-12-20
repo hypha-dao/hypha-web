@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { stringToHex } from 'viem';
+
 import {
   MEMBER_ENERGY_MEMBERSHIP_SWR,
   bankQrPayload,
@@ -7,11 +9,34 @@ import {
   formatStablecoinMicro,
   memberEnergyHomeIncludeTelemetry,
   memberEnergyHomePath,
+  memberProductionFromSources,
   membershipOnlyEnergyCommunity,
   oweEurosFromKwh,
   pickActivatedBankAccount,
   walletQrPayload,
 } from '../member-home-energy';
+
+const schoolId = stringToHex('PONTA_SCHOOL_PV', { size: 32 });
+const aptId = stringToHex('PONTA_APT_PV', { size: 32 });
+const batteryId = stringToHex('PONTA_COMMUNITY_BATTERY', { size: 32 });
+
+const pontaSources = [
+  {
+    sourceId: schoolId,
+    sourceLabel: 'PONTA_SCHOOL_PV',
+    sourceDisplayName: 'Ponta do Sol School Solar',
+  },
+  {
+    sourceId: aptId,
+    sourceLabel: 'PONTA_APT_PV',
+    sourceDisplayName: 'Ponta Apartment Solar',
+  },
+  {
+    sourceId: batteryId,
+    sourceLabel: 'PONTA_COMMUNITY_BATTERY',
+    sourceDisplayName: 'Ponta Community Battery',
+  },
+];
 
 const meters = [
   { meterId: 1, valuesKwh: [10, 4] },
@@ -78,6 +103,25 @@ describe('buildMemberEnergyFigures', () => {
     expect(figures.oweThisMonth).toBeNull();
   });
 
+  it('uses member-scoped consumption when meter series are missing', () => {
+    const figures = buildMemberEnergyFigures({
+      telemetryEnabled: true,
+      consumptionKwh: [200, 90],
+      consumptionByMeter: [],
+      productionBySource: [{ valuesKwh: [40, 20] }],
+      memberConsumptionKwh: [12.5, 4.25],
+      deviceIds: [1],
+      ownerships: [{ ownershipBps: '2500' }],
+      sourceCount: 2,
+      pricePerKwhCt: 10n,
+      debtMicro: '0',
+    });
+
+    expect(figures.youUsedKwh).toBe(4.25);
+    expect(figures.oweThisMonth).toBe('0.42');
+    expect(figures.oweLastMonth).toBe('1.25');
+  });
+
   it('leaves usage empty when telemetry is off and still reports the debt', () => {
     const figures = buildMemberEnergyFigures({
       telemetryEnabled: false,
@@ -94,6 +138,77 @@ describe('buildMemberEnergyFigures', () => {
     expect(figures.youUsedKwh).toBeNull();
     expect(figures.oweThisMonth).toBeNull();
     expect(figures.settleAmount).toBe('0.00');
+  });
+});
+
+describe('memberProductionFromSources', () => {
+  it('applies different bps to school solar vs apartment solar', () => {
+    const schoolHeavy = memberProductionFromSources({
+      productionBySource: [
+        {
+          meterId: 9001,
+          label: 'Ponta do Sol School Solar',
+          valuesKwh: [100, 40],
+        },
+        {
+          meterId: 9002,
+          label: 'Ponta Apartment Solar',
+          valuesKwh: [200, 80],
+        },
+      ],
+      batteryDischargeBySource: [
+        {
+          meterId: 9003,
+          label: 'Ponta Community Battery',
+          valuesKwh: [50, 10],
+        },
+      ],
+      ownerships: [
+        { sourceId: schoolId, ownershipBps: '5000' },
+        { sourceId: aptId, ownershipBps: '1000' },
+        { sourceId: batteryId, ownershipBps: '3000' },
+      ],
+      sources: pontaSources,
+      sourceCount: 3,
+    });
+
+    // 50% of 100/40 + 10% of 200/80 + 30% of 50/10
+    expect(schoolHeavy.usedPerSource).toBe(true);
+    expect(schoolHeavy.values).toEqual([85, 31]);
+
+    const apartmentHeavy = memberProductionFromSources({
+      productionBySource: [
+        {
+          meterId: 9001,
+          label: 'Ponta do Sol School Solar',
+          valuesKwh: [100],
+        },
+        {
+          meterId: 9002,
+          label: 'Ponta Apartment Solar',
+          valuesKwh: [200],
+        },
+      ],
+      ownerships: [
+        { sourceId: schoolId, ownershipBps: '0' },
+        { sourceId: aptId, ownershipBps: '2500' },
+      ],
+      sources: pontaSources,
+      sourceCount: 3,
+    });
+
+    expect(apartmentHeavy.values).toEqual([50]);
+  });
+
+  it('falls back to average bps of community production when series are unlabeled', () => {
+    const produced = memberProductionFromSources({
+      productionBySource: [{ valuesKwh: [40, 20] }],
+      ownerships: [{ ownershipBps: '2500' }],
+      sourceCount: 2,
+    });
+
+    expect(produced.usedPerSource).toBe(false);
+    expect(produced.values).toEqual([5, 2.5]);
   });
 });
 

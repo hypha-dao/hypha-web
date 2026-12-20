@@ -8,6 +8,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import { PersonAvatar } from '../../../../people/components/person-avatar';
 import type { EnergyParticipantProfile } from '../../../hooks/use-space-energy';
 import { useEnergySevenDaySettled } from '../../../../common/energy-seven-day-settled';
+import { energySourceNamesMatch } from '@hypha-platform/core/client';
 import { useSpaceEnergyTelemetry } from '../../../hooks/use-space-energy-telemetry';
 import { BarChart, type ChartSeries } from './charts';
 import { buildProductionSeries, timeframeLabels } from './dummy-data';
@@ -58,9 +59,9 @@ type SourceGroup = {
 /**
  * Production series for one source under a daily/weekly/monthly granularity,
  * or the collapsed-row 7d window. Live interval telemetry when available;
- * deterministic placeholder otherwise. Production meters are reported sorted
- * by meter id, which matches the order sources are registered on-chain
- * (9001 -> first source, 9002 -> second, …).
+ * deterministic placeholder otherwise. Solar series come from
+ * `productionBySource`; battery discharge is a separate list. Match by
+ * source name, then by index across the combined lists.
  */
 const useSourceProduction = (
   sourceIndex: number,
@@ -97,7 +98,21 @@ const useSourceProduction = (
       };
     }
     const liveSeries = live
-      ? telemetry!.productionBySource[sourceIndex]
+      ? (() => {
+          const all = [
+            ...telemetry!.productionBySource,
+            ...(telemetry!.batteryDischargeBySource ?? []),
+          ].filter((series) => series.meterId !== 0);
+          return (
+            all.find((series) =>
+              energySourceNamesMatch(series.label, {
+                sourceId: `${sourceIndex}`,
+                sourceLabel: sourceName,
+                sourceDisplayName: sourceName,
+              }),
+            ) ?? all[sourceIndex]
+          );
+        })()
       : undefined;
     // Meter 0 is a community-level Hypha.API total, not a per-source series.
     if (liveSeries && liveSeries.meterId !== 0) {

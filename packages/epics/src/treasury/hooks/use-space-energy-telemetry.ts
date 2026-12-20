@@ -29,6 +29,8 @@ export type SpaceEnergyTelemetryResponse = {
   /** Consumption broken down by meter id; join with member deviceIds for per-user views. */
   consumptionByMeter: EnergyTelemetryMeterSeries[];
   productionBySource: EnergyTelemetrySourceSeries[];
+  batteryDischargeBySource?: EnergyTelemetrySourceSeries[];
+  memberConsumptionKwh?: number[];
   gridImportKwh: number[];
   gridExportKwh: number[];
   totals: {
@@ -180,16 +182,25 @@ export const useSpaceEnergyTelemetry = (
   {
     enabled = true,
     refreshInterval = TELEMETRY_REFRESH_INTERVAL_MS,
-  }: { enabled?: boolean; refreshInterval?: number } = {},
+    member,
+  }: {
+    enabled?: boolean;
+    refreshInterval?: number;
+    member?: string | null;
+  } = {},
 ) => {
   const { getAccessToken, isLoading: isAuthLoading } = useAuthentication();
 
   const endpoint = React.useMemo(() => {
     if (!enabled || isAuthLoading || !spaceSlug?.trim()) return null;
+    const memberQuery =
+      member && /^0x[a-fA-F0-9]{40}$/.test(member)
+        ? `&member=${encodeURIComponent(member.toLowerCase())}`
+        : '';
     return `/api/v1/spaces/${encodeURIComponent(
       spaceSlug,
-    )}/energy/telemetry?period=${encodeURIComponent(period)}`;
-  }, [enabled, isAuthLoading, period, spaceSlug]);
+    )}/energy/telemetry?period=${encodeURIComponent(period)}${memberQuery}`;
+  }, [enabled, isAuthLoading, member, period, spaceSlug]);
 
   React.useEffect(() => {
     if (!endpoint) return;
