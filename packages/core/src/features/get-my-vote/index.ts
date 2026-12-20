@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { ReadCtx, SharedReadCtx } from '../../data-access/types';
+import { loggableError } from '../../data-access/shared-context';
 import { findProposalVoteRefBySlug } from '../../data-access/proposals';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import {
@@ -134,7 +135,7 @@ export async function getMyVote(
       );
     }
   } catch (error) {
-    console.error('[features] get my vote failed', error);
+    console.error('[features] get my vote failed', loggableError(ctx, error));
     return failure(
       'access_check_failed',
       'The vote could not be read right now.',

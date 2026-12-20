@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { ReadCtx, SharedReadCtx } from '../../data-access/types';
+import { loggableError } from '../../data-access/shared-context';
 import { findProposalDocumentsPage } from '../../data-access/proposals';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import {
@@ -196,7 +197,10 @@ export async function listProposals(
       },
     };
   } catch (error) {
-    console.error('[features] list proposals failed', error);
+    console.error(
+      '[features] list proposals failed',
+      loggableError(ctx, error),
+    );
     return failure(
       'access_check_failed',
       'Proposals could not be listed right now.',

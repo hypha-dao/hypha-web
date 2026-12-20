@@ -21,3 +21,17 @@ export function createSharedReadCtx(
 export function isOpenedSharedReadCtx(ctx: object): ctx is SharedReadCtx {
   return opened.has(ctx);
 }
+
+/**
+ * What to log when a read fails. For a shared source only the error's name and code: a driver's
+ * message can carry the statement or the host of the sharing channel's database.
+ */
+export function loggableError(ctx: object, error: unknown): unknown {
+  if (!isOpenedSharedReadCtx(ctx)) return error;
+  const e = error as {
+    name?: string;
+    code?: string;
+    cause?: { code?: string };
+  } | null;
+  return { name: e?.name, code: e?.code ?? e?.cause?.code };
+}

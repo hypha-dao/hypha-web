@@ -104,3 +104,28 @@ describe('connectionFor (the one resolver)', () => {
     }).toThrow();
   });
 });
+
+describe('what is logged when a read fails', () => {
+  const error = Object.assign(new Error('select secret from host.example'), {
+    cause: { code: '08006' },
+  });
+
+  it('is the name and code only for a shared source', async () => {
+    const { createSharedReadCtx, loggableError } = await import(
+      '../shared-context'
+    );
+    const shared = createSharedReadCtx({
+      channelId: 'channel-a',
+      actor: { kind: 'visitor', address: null },
+    } as unknown as Parameters<typeof createSharedReadCtx>[0]);
+    expect(loggableError(shared, error)).toEqual({
+      name: 'Error',
+      code: '08006',
+    });
+  });
+
+  it('is the whole error for the own channel', async () => {
+    const { loggableError } = await import('../shared-context');
+    expect(loggableError({ channelId: 'channel-a' }, error)).toBe(error);
+  });
+});

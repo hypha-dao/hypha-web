@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { ReadCtx, SharedReadCtx } from '../../data-access/types';
+import { loggableError } from '../../data-access/shared-context';
 import {
   findSpaceById,
   findSpaceHostFieldsBySlug,
@@ -102,7 +103,7 @@ async function visibleParentSlug(
           .visible;
     return visible[0]?.slug ?? null;
   } catch (error) {
-    console.error('[features] parent lookup failed', error);
+    console.error('[features] parent lookup failed', loggableError(ctx, error));
     return null;
   }
 }
@@ -224,7 +225,7 @@ export async function getSpace(
     }
     return { ok: true, data: out };
   } catch (error) {
-    console.error('[features] get space failed', error);
+    console.error('[features] get space failed', loggableError(ctx, error));
     return failure(
       'access_check_failed',
       'The space could not be read right now.',
