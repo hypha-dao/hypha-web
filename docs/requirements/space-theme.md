@@ -74,7 +74,7 @@ Implementation stays inside that:
 1. Add one `theme` jsonb column on `spaces`. Empty means "use the default above".
 2. When an Energy or brand theme is saved, it replaces image sampling for that space. A saved Hypha look keeps sampling from the banner and logo, so its accent follows image changes.
 3. Paint it with the existing space-accent variables, scoped to the space. Generate the accent scale from one hex with the helpers in `extract-space-accent.ts`.
-4. Soft and pill radii are space-scoped, not a new button component. Menus and the page frame stay as they are.
+4. Soft and pill radii are space-scoped, not a new button component. They apply inside the space and on themed portals marked with the space accent. Application chrome, including the header, the side menu, and the phone bar, stays square. Menus and the page frame stay as they are.
 5. **Your brand** is one server action. It accepts the images, one `https` link, or the note, and returns the colours, button shape, and any brand extras named in the references. Button shape is square, soft, or pill. Pill is fully rounded ends. If they do not show a corner, it stays square. The uploads are reference material for that call. They are not published and they do not replace the banner or logo. The link fetch allows public `https` only.
 
 ## If this has to be split
