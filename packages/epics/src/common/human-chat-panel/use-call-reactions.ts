@@ -358,11 +358,14 @@ export function useCallReactions({
     [patchTileReactions],
   );
 
+  const feedEnergy = useCallback((kind: CallMood) => {
+    energyRef.current = addCallEnergy(energyRef.current, kind, Date.now());
+  }, []);
+
   /** Replaces a running mood: a sender waits out its own before the next. */
   const showMood = useCallback(
     (userId: string, kind: CallMood) => {
       const id = ++reactionIdRef.current;
-      energyRef.current = addCallEnergy(energyRef.current, kind, Date.now());
       patchTileReactions(userId, (current) => ({
         ...current,
         mood: { id, kind, startedAt: Date.now() },
@@ -423,8 +426,10 @@ export function useCallReactions({
       if ((event.getAge() ?? 0) > REACTION_STALE_MS) return;
       const reaction = parseCallReaction(event, membershipsRef.current);
       if (reaction && reaction.userId !== currentUserId) {
-        if (reaction.mood) showMood(reaction.userId, reaction.mood);
-        else showEmoji(reaction.userId, reaction.emoji);
+        if (reaction.mood) {
+          showMood(reaction.userId, reaction.mood);
+          feedEnergy(reaction.mood);
+        } else showEmoji(reaction.userId, reaction.emoji);
       }
     };
     /** Our own events back from the server: a status with its time, or a removal. */
@@ -456,6 +461,7 @@ export function useCallReactions({
     client,
     currentUserId,
     dropStatus,
+    feedEnergy,
     receiveStatus,
     showEmoji,
     showMood,
@@ -826,6 +832,8 @@ export function useCallReactions({
           membershipEventId: ownMembershipEventId,
           mood,
         });
+        /** Our own counts once it is out: a failed send must not move the call. */
+        if (roomKeyRef.current === callRoomId) feedEnergy(mood);
       } catch (error) {
         dropReaction(currentUserId, id);
         console.warn('[call-reactions] mood failed', error);
@@ -837,6 +845,7 @@ export function useCallReactions({
       client,
       currentUserId,
       dropReaction,
+      feedEnergy,
       ownMembershipEventId,
       showMood,
     ],

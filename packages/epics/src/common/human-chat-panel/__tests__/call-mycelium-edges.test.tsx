@@ -17,6 +17,10 @@ import {
   CALL_MYCELIUM_LEVEL_PROPERTY,
   CALL_MYCELIUM_RADIUS_PROPERTY,
 } from '../call-mycelium-engine';
+import {
+  createCallMyceliumIntroGate,
+  createCallMyceliumIntroSession,
+} from '../call-mycelium-intro';
 import { CallMyceliumLayer } from '../call-mycelium-layer';
 import {
   installManualFrames,
@@ -998,6 +1002,9 @@ describe('CallMyceliumLayer in-call states (#2857)', () => {
   it('Tension holds its waves back only where the full effects are on', () => {
     setReducedMotion(false);
     const mostWaves = (energy: (() => number) | null) => {
+      /** With the entrance, which hands every tile a wave. */
+      const gate = createCallMyceliumIntroGate();
+      gate.enter();
       const { container } = render(
         <CallMyceliumLayer
           rects={rectsFor(7)}
@@ -1005,6 +1012,9 @@ describe('CallMyceliumLayer in-call states (#2857)', () => {
           height={H}
           states={{ 'cam-2': 'tension' }}
           energy={energy}
+          introGate={gate}
+          introEntry={1}
+          introSession={createCallMyceliumIntroSession()}
           levels={silent}
         />,
       );

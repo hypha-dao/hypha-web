@@ -639,6 +639,16 @@ describe('useCallReactions between two people who each joined on their own', () 
     warn.mockRestore();
   });
 
+  it('a mood that fails to send does not move the energy of the call', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    alice.client.sendEvent.mockRejectedValueOnce(new Error('offline'));
+    await mood(alice, 'energized');
+    expect(alice.hook.result.current.getCallEnergy()).toBe(0);
+    warn.mockRestore();
+  });
+
   it('keeps the energy of the call from the moods each one sees', async () => {
     const server = createServer();
     const alice = await server.join(ALICE);

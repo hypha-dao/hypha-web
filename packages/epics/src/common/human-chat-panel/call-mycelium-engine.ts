@@ -615,10 +615,10 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
       }
       drawWave(state, wave);
     }
-    state.waveCharge +=
-      dtS *
-      callMyceliumWaveRate(state.level) *
-      (config.waveGate?.(state.key) ?? 1);
+    const gate = config.waveGate?.(state.key) ?? 1;
+    /** Closed also to the wave the entrance hands every tile. */
+    if (gate === 0) return;
+    state.waveCharge += dtS * callMyceliumWaveRate(state.level) * gate;
     if (state.waveCharge < state.waveFull) return;
     const free = state.waves.find((wave) => !wave.alive);
     /** Every wave is still on its way: the next one waits. */

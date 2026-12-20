@@ -256,6 +256,43 @@ function Canvases({
   );
 }
 
+/** One white pulse from the tile, for one emoji. */
+function Pulse({
+  tileKey,
+  rect,
+  at,
+}: {
+  tileKey: string;
+  rect: CallMyceliumStateTile['rect'];
+  at: number;
+}) {
+  /**
+   * Mounted late (the effects came back on), it goes on from the emoji's age. Set once: a delay
+   * that changes would move a running animation.
+   */
+  const [delayMs] = useState(() => Math.min(0, at - Date.now()));
+  const { feather, radius } = callMyceliumFeather(rect);
+  const inset = 0.4 * feather;
+  return (
+    <div
+      aria-hidden
+      className="hypha-call-fx-pulse"
+      data-fx-pulse={tileKey}
+      style={
+        {
+          left: rect.x + inset,
+          top: rect.y + inset,
+          width: rect.w - inset * 2,
+          height: rect.h - inset * 2,
+          animationDelay: `${delayMs}ms`,
+          '--r': `${radius}px`,
+          '--b': `${1.6 * feather}px`,
+        } as CSSProperties
+      }
+    />
+  );
+}
+
 function StateEffects({
   tiles,
   people,
@@ -329,29 +366,15 @@ function StateEffects({
       {tiles.flatMap(({ key, rect, emoji }) =>
         emoji
           .filter(({ at }) => now - at < PULSE_MS)
-          .map(({ id }) => {
-            const { feather, radius } = callMyceliumFeather(rect);
-            const inset = 0.4 * feather;
-            return (
-              <div
-                /** One person on two devices has two tiles with the same reaction. */
-                key={`pulse-${key}-${id}`}
-                aria-hidden
-                className="hypha-call-fx-pulse"
-                data-fx-pulse={key}
-                style={
-                  {
-                    left: rect.x + inset,
-                    top: rect.y + inset,
-                    width: rect.w - inset * 2,
-                    height: rect.h - inset * 2,
-                    '--r': `${radius}px`,
-                    '--b': `${1.6 * feather}px`,
-                  } as CSSProperties
-                }
-              />
-            );
-          }),
+          .map(({ id, at }) => (
+            /** One person on two devices has two tiles with the same reaction. */
+            <Pulse
+              key={`pulse-${key}-${id}`}
+              tileKey={key}
+              rect={rect}
+              at={at}
+            />
+          )),
       )}
     </>
   );

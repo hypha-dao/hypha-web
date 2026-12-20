@@ -28,6 +28,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(10_000);
   setReducedMotion(false);
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
   frames = installManualFrames();
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
     setTransform: vi.fn(),
@@ -140,6 +141,18 @@ describe('CallMyceliumStateLayer (#2857)', () => {
       'b:attention',
       'c:attention:leaving',
     ]);
+  });
+
+  it('a pulse mounted late goes on from its age, and a redraw leaves it alone', () => {
+    const tiles = [tile('a', { emoji: [{ id: 1, emoji: '👍', at: 9_700 }] })];
+    const { container, rerender } = render(layer(tiles));
+    const delay = () =>
+      container.querySelector<HTMLElement>('[data-fx-pulse]')!.style
+        .animationDelay;
+    expect(delay()).toBe('-300ms');
+    vi.setSystemTime(10_200);
+    rerender(layer([...tiles]));
+    expect(delay()).toBe('-300ms');
   });
 
   it('one person on two devices: a pulse on each tile', () => {
