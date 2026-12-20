@@ -18,6 +18,7 @@ import {
   useClearResubmitOnSuccess,
   useResubmitProposalData,
   useScrollToErrors,
+  useSyncProposalFormIds,
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useTranslations } from 'next-intl';
@@ -99,6 +100,7 @@ export const TokenBurningForm = ({
     },
     mode: 'onChange',
   });
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
   const burnAmountExceedsBalanceMessage = tAgreementFlow(
     'plugins.tokenBurning.burnAmountExceedsBalance',
   );
