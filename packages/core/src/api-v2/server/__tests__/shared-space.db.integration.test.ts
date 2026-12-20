@@ -293,6 +293,8 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       setLevel(WEB3 + 2, 2, 0);
       setLevel(WEB3 + 3, 0, 2);
       setLevel(WEB3 + 5, 3, 3);
+      // An open Space that is not the one behind the slug.
+      setLevel(WEB3 + 7, 0, 0);
     });
 
     type Person = Extract<
@@ -579,6 +581,24 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
           ok: false,
           code: 'access_check_failed',
         });
+    });
+
+    it('while the sharing database cannot be opened, only an open Space says "try later"', async () => {
+      const shared = await import('../../../control-plane/shared-source');
+      const prepare = vi
+        .spyOn(shared, 'prepareSharedSource')
+        .mockRejectedValue(new Error('down'));
+      try {
+        for (const read of reads)
+          expect(await read(SHARED)).toMatchObject({
+            ok: false,
+            code: 'access_check_failed',
+          });
+        setLevel(WEB3, 0, 2);
+        await expectUnknown(SHARED);
+      } finally {
+        prepare.mockRestore();
+      }
     });
 
     it('sharing has one direction', async () => {

@@ -8,6 +8,7 @@ import { createSharedReadCtx } from '../data-access/shared-context';
 import { findSpaceHostFieldsBySlug } from '../data-access/spaces';
 import type { ReadCtx, SharedReadCtx } from '../data-access/types';
 import { failure, type Failure } from './failure';
+import { isPubliclyOpen } from './space-read-gate';
 
 /** The scope every shared read needs, in the token and in the share's ceiling. */
 const READ_SCOPE = 'spaces:read';
@@ -28,8 +29,7 @@ export type SharedSpace = {
  * - The share is read now, on every request (`findSharedSpaceSource`).
  * - The row in the sharer's database must be the on-chain Space the index recorded for the slug.
  *
- * It does not decide access: each feature asks the policy, which decides a shared Space as for a
- * visitor. A source that is active but cannot be read is `access_check_failed`, like a level that
+ * Each feature still asks the policy, which decides a shared Space as for a visitor. A source that is active but cannot be read is `access_check_failed`, like a level that
  * cannot be read.
  */
 export async function openSharedSpace(
@@ -47,6 +47,11 @@ export async function openSharedSpace(
     });
     if (!found || found.web3SpaceId === null) return null;
     if (!found.ceiling.includes(READ_SCOPE)) return null;
+
+    // Asked of the chain before the source is opened: while the source cannot be read, a Space that
+    // is not open must still answer like an unknown one.
+    const open = await isPubliclyOpen(found.web3SpaceId);
+    if (open !== true) return open === false ? null : open;
 
     await prepareSharedSource(found.source);
     const shared = createSharedReadCtx({
