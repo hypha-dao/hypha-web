@@ -217,6 +217,13 @@ describe('white-label shell', () => {
     expect(within(top).getByTestId('controls')).toBeTruthy();
     expect(container.querySelector('[data-wl-sidebar]')).not.toBeNull();
     expect(container.querySelector('[data-wl-bottom-bar]')).not.toBeNull();
+    expect(top.closest('[data-app-chrome]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-wl-sidebar][data-app-chrome]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-wl-bottom-bar][data-app-chrome]'),
+    ).not.toBeNull();
     expect(screen.getByText('page')).toBeTruthy();
   });
 
