@@ -125,6 +125,28 @@ describe('buildMemberEnergyFigures', () => {
     expect(figures.oweLastMonth).toBe('1.25');
   });
 
+  it('keeps Azure youMade at the all-sources share when battery is in production', () => {
+    const figures = buildMemberEnergyFigures({
+      telemetryEnabled: true,
+      consumptionKwh: [0, 0],
+      consumptionByMeter: meters,
+      productionBySource: [
+        { meterId: 1, label: 'Source 1', valuesKwh: [0, 100] },
+        { meterId: 2, label: 'Source 2', valuesKwh: [0, 50] },
+      ],
+      deviceIds: [1, 2],
+      ownerships: [{ ownershipBps: '2500' }, { ownershipBps: '2500' }],
+      sources: [pontaSources[0]!, pontaSources[2]!],
+      sourceCount: 2,
+      provider: 'azure',
+      pricePerKwhCt: 10n,
+      debtMicro: '0',
+    });
+
+    expect(figures.youMadeKwh).toBe(37.5);
+    expect(figures.communityMadeKwh).toBe(150);
+  });
+
   it('leaves usage empty when telemetry is off and still reports the debt', () => {
     const figures = buildMemberEnergyFigures({
       telemetryEnabled: false,
@@ -173,6 +195,7 @@ describe('memberProductionFromSources', () => {
       ],
       sources: pontaSources,
       sourceCount: 3,
+      provider: 'hypha-api',
     });
 
     // 50% of school 100/40 + 10% of apartment 200/80. Battery discharge is
@@ -199,6 +222,7 @@ describe('memberProductionFromSources', () => {
       ],
       sources: pontaSources,
       sourceCount: 3,
+      provider: 'hypha-api',
     });
 
     expect(apartmentHeavy.values).toEqual([50]);
@@ -209,6 +233,7 @@ describe('memberProductionFromSources', () => {
       productionBySource: [{ valuesKwh: [40, 20] }],
       ownerships: [{ ownershipBps: '2500' }],
       sourceCount: 2,
+      provider: 'hypha-api',
     });
 
     expect(produced.usedPerSource).toBe(false);
@@ -237,6 +262,7 @@ describe('memberProductionFromSources', () => {
       ],
       sources: pontaSources,
       sourceCount: 3,
+      provider: 'hypha-api',
     });
 
     expect(produced.usedPerSource).toBe(true);
@@ -263,11 +289,47 @@ describe('memberProductionFromSources', () => {
       ],
       sources: pontaSources,
       sourceCount: 3,
+      provider: 'hypha-api',
     });
 
     expect(produced.usedPerSource).toBe(false);
     // Solar-only average: (5000+1000) / (10_000 * 2) * (100+200)
     expect(produced.values).toEqual([90]);
+  });
+
+  it('keeps all-sources share for Azure Source N production that includes battery', () => {
+    const azureSources = [pontaSources[0]!, pontaSources[2]!];
+    const produced = memberProductionFromSources({
+      productionBySource: [
+        { meterId: 1, label: 'Source 1', valuesKwh: [100] },
+        { meterId: 2, label: 'Source 2', valuesKwh: [50] },
+      ],
+      ownerships: [{ ownershipBps: '2500' }, { ownershipBps: '2500' }],
+      sources: azureSources,
+      sourceCount: 2,
+      provider: 'azure',
+    });
+
+    expect(produced.usedPerSource).toBe(false);
+    // (2500+2500) / (10_000 * 2) * 150
+    expect(produced.values).toEqual([37.5]);
+  });
+
+  it('does not drop battery from the Azure ownership denominator', () => {
+    const azureSources = [pontaSources[0]!, pontaSources[2]!];
+    const inflated = memberProductionFromSources({
+      productionBySource: [
+        { meterId: 1, label: 'Source 1', valuesKwh: [100] },
+        { meterId: 2, label: 'Source 2', valuesKwh: [50] },
+      ],
+      ownerships: [{ ownershipBps: '2500' }, { ownershipBps: '2500' }],
+      sources: azureSources,
+      sourceCount: 2,
+      provider: 'hypha-api',
+    });
+
+    // Solar-only shareCount 1 keeps both bps: 5000/10_000 * 150
+    expect(inflated.values).toEqual([75]);
   });
 });
 

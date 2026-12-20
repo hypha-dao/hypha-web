@@ -55,43 +55,6 @@ function isCommunityProductionLabel(label: string | undefined): boolean {
   return text === 'community' || text === 'community grid';
 }
 
-/** Azure `interval_readings` fallback names from PRODUCTION_METER_LABELS. */
-const AZURE_FALLBACK_PRODUCTION_LABELS = new Set([
-  'solar park',
-  'battery 1',
-  'battery 2',
-]);
-
-function isAzureFallbackProductionLabel(label: string | undefined): boolean {
-  return AZURE_FALLBACK_PRODUCTION_LABELS.has(
-    (label ?? '').trim().toLowerCase(),
-  );
-}
-
-/**
- * Hypha.API payloads get per-source name matching. Legacy Azure series keep
- * `memberMakeSeries` so "Battery 1" is not substring-matched onto "Battery".
- */
-function usesHyphaPerSourceProduction(
-  production: ProductionSeries[],
-  batteryDischarge: ProductionSeries[],
-): boolean {
-  if (batteryDischarge.length > 0) return true;
-  if (
-    production.some(
-      (item) => item.meterId === 0 || isCommunityProductionLabel(item.label),
-    )
-  ) {
-    return true;
-  }
-  const labeled = production.filter((item) => item.label?.trim());
-  if (labeled.length === 0) return false;
-  if (labeled.every((item) => isAzureFallbackProductionLabel(item.label))) {
-    return false;
-  }
-  return true;
-}
-
 /** Same share as `ownershipProductionShare` — average bps across sources. */
 function averageOwnershipShare(
   ownership: Map<string, number>,
@@ -204,6 +167,7 @@ export function homeTotals(
   extras?: {
     batteryDischarge?: ProductionSeries[];
     memberConsumptionKwh?: number[];
+    provider?: 'hypha-api' | 'azure';
   },
 ): HomeEnergySeries {
   const batteryDischarge = extras?.batteryDischarge ?? [];
@@ -261,11 +225,8 @@ export function homeTotals(
       item.ownershipBps,
     ]),
   );
-  const unlabeled = production.every((item) => !item.label?.trim());
-  const useHyphaPerSource =
-    !unlabeled && usesHyphaPerSourceProduction(production, batteryDischarge);
   const made = makeKnown
-    ? useHyphaPerSource
+    ? extras?.provider === 'hypha-api'
       ? memberProductionFromSources({
           productionBySource: production.map((item) => ({
             meterId: item.meterId,
@@ -280,6 +241,7 @@ export function homeTotals(
             sourceType: source.sourceType,
           })),
           sourceCount: data.sources?.length ?? data.overview?.sourceCount ?? 0,
+          provider: 'hypha-api',
         }).values
       : sumBuckets(
           memberMakeSeries(data.sources, ownership, production).map(

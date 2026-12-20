@@ -155,6 +155,7 @@ export function emptyEnergyTelemetryResponse(
   return {
     enabled: false,
     configured,
+    provider: 'azure',
     period,
     labels,
     consumptionKwh: keys.map(() => 0),
@@ -307,6 +308,7 @@ export function assembleEnergyTelemetry(input: {
   return {
     enabled: true,
     configured: input.configured,
+    provider: 'azure',
     period: input.period,
     labels,
     consumptionKwh,

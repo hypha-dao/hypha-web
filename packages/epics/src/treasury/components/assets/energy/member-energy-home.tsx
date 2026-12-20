@@ -245,6 +245,7 @@ export function MemberEnergyHome({
       memberConsumptionKwh: live
         ? matchingTelemetry!.memberConsumptionKwh
         : undefined,
+      provider: live ? matchingTelemetry!.provider : undefined,
     },
   );
   const youMake = sum(home.make);

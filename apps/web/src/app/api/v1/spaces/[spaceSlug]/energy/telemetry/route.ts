@@ -40,6 +40,7 @@ const disabledTelemetryPayload = (
 ) => ({
   enabled: false,
   configured: isEnergyDbConfigured(),
+  provider: 'azure' as const,
   period,
   labels: [],
   consumptionKwh: [],

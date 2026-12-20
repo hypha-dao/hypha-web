@@ -19,9 +19,13 @@ export type EnergyTelemetryMeterSeries = {
   valuesKwh: number[];
 };
 
+/** Which feed assembled this payload. Charts must not infer this from labels. */
+export type EnergyTelemetryProvider = 'hypha-api' | 'azure';
+
 export type EnergyTelemetryResponse = {
   enabled: boolean;
   configured: boolean;
+  provider: EnergyTelemetryProvider;
   period: EnergyTelemetryPeriod;
   labels: string[];
   consumptionKwh: number[];

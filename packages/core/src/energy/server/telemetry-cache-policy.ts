@@ -22,8 +22,8 @@ export const ENERGY_TELEMETRY_CACHE_MAX_SIZE =
 export const ENERGY_TELEMETRY_SWR_FRESH_MS = 5 * 60_000;
 export const ENERGY_TELEMETRY_SWR_MAX_STALE_MS = 24 * 60 * 60_000;
 export const ENERGY_TELEMETRY_SWR_TTL_SECONDS = 7 * 24 * 60 * 60;
-/** Bumped when Ponta rolling 7d/30d/90d/12w/12m and per-source series went live. */
-export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v6';
+/** Bumped when the explicit `provider` field landed on telemetry payloads. */
+export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v7';
 
 export function energyTelemetrySwrCacheKey(
   communityId: number,

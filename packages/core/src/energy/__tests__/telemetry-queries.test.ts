@@ -105,6 +105,7 @@ describe('energy telemetry Azure query cache', () => {
       fetchEnergyTelemetry({ communityId: 7, period: '1d' }),
     ]);
     expect(first.communityId).toBe(7);
+    expect(first.provider).toBe('azure');
     expect(second.communityId).toBe(7);
     expect(latestQueryCount()).toBe(1);
     expect(peekEnergyTelemetryLatest(7)?.toISOString()).toBe(
@@ -163,6 +164,7 @@ describe('energy telemetry Azure query cache', () => {
     });
 
     expect(telemetry.communityId).toBe(2);
+    expect(telemetry.provider).toBe('hypha-api');
     expect(telemetry.totals.producedKwh).toBe(1);
     expect(latestQueryCount()).toBe(0);
     expect(windowDays()).toEqual([]);

@@ -48,8 +48,8 @@ vi.mock('@hypha-platform/core/server', () => ({
     member?: string | null,
   ) =>
     member
-      ? `energy-telemetry:v6:${communityId}:${period}:m:${member.toLowerCase()}`
-      : `energy-telemetry:v6:${communityId}:${period}`,
+      ? `energy-telemetry:v7:${communityId}:${period}:m:${member.toLowerCase()}`
+      : `energy-telemetry:v7:${communityId}:${period}`,
   findPersonBySlug,
   getDb,
   findAllSpacesByWeb3SpaceIds: findSpaces,
@@ -148,7 +148,7 @@ describe('GET people/:personSlug/energy/home', () => {
     expect(readStaleWhileRevalidate).toHaveBeenCalledTimes(1);
     expect(
       (readStaleWhileRevalidate.mock.calls[0]?.[0] as { key: string }).key,
-    ).toBe(`energy-telemetry:v6:2:2m:m:${PERSON}`);
+    ).toBe(`energy-telemetry:v7:2:2m:m:${PERSON}`);
     expect(fetchEnergyTelemetry).toHaveBeenCalledWith({
       communityId: 2,
       period: '2m',

@@ -23,6 +23,8 @@ export type EnergyTelemetryMeterSeries = {
 export type SpaceEnergyTelemetryResponse = {
   enabled: boolean;
   configured: boolean;
+  /** Server-set feed. Missing on older cached payloads — treat as Azure. */
+  provider?: 'hypha-api' | 'azure';
   period: TelemetryPeriod;
   labels: string[];
   consumptionKwh: number[];

@@ -557,11 +557,17 @@ export async function fetchEnergyTelemetry(input: {
         member: input.member,
       }),
     );
-    return structuredClone(telemetry);
+    return {
+      ...structuredClone(telemetry),
+      provider: 'hypha-api',
+    };
   }
 
   if (!getEnergyDbConfigFromEnv()) {
-    return emptyEnergyTelemetryResponse(period, input.communityId, false);
+    return {
+      ...emptyEnergyTelemetryResponse(period, input.communityId, false),
+      provider: 'azure',
+    };
   }
 
   const cacheKey = `${input.communityId}:${period}`;
@@ -575,7 +581,10 @@ export async function fetchEnergyTelemetry(input: {
       }),
     (value) => value.partial !== true,
   );
-  return structuredClone(telemetry);
+  return {
+    ...structuredClone(telemetry),
+    provider: 'azure',
+  };
 }
 
 /** Test helper. */

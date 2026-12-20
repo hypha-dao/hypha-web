@@ -187,6 +187,8 @@ type KeyedSourceSeries = {
   label?: string;
   byLabel: Map<string, number>;
   totalKwh: number;
+  /** API `totalKwh` for the full period; null when only chart buckets exist. */
+  declaredTotalKwh: number | null;
 };
 
 function parseKeyedSourceSeries(
@@ -203,6 +205,7 @@ function parseKeyedSourceSeries(
       label,
       byLabel: new Map<string, number>(),
       totalKwh: 0,
+      declaredTotalKwh: null,
     };
     existing.label = label ?? existing.label;
     const series = readSeriesList(item.series ?? item.points ?? item.values);
@@ -233,7 +236,10 @@ function parseKeyedSourceSeries(
       ],
       ['wh', 'energy_wh', 'energyWh', 'total_wh'],
     );
-    if (declaredTotal > 0) existing.totalKwh = declaredTotal;
+    if (declaredTotal > 0) {
+      existing.totalKwh = declaredTotal;
+      existing.declaredTotalKwh = declaredTotal;
+    }
     mapped.set(meterId, existing);
   }
   for (const series of mapped.values()) {
@@ -691,6 +697,13 @@ function sum(values: number[]): number {
   return roundKwh(values.reduce((total, value) => total + value, 0));
 }
 
+/** Full-period solar totals from API `totalKwh`, not the (possibly partial) chart buckets. */
+function declaredSolarProducedKwh(series: KeyedSourceSeries[]): number | null {
+  if (series.length === 0) return null;
+  if (series.some((item) => item.declaredTotalKwh == null)) return null;
+  return sum(series.map((item) => item.declaredTotalKwh ?? 0));
+}
+
 function sourceLabel(
   meterId: number,
   label: string | undefined,
@@ -728,6 +741,7 @@ export function mapHyphaEnergyMetricsToTelemetry(input: {
       input.configured,
     ),
     enabled: input.configured,
+    provider: 'hypha-api' as const,
   };
   if (!input.configured) return empty;
 
@@ -849,11 +863,16 @@ export function mapHyphaEnergyMetricsToTelemetry(input: {
   const exportedFromSeries = sum(gridExportKwh);
   const kwhTotals =
     input.period === '2m' ? null : totalsFromKwhBlock(readKwhBlock(payload));
+  const declaredProduced = declaredSolarProducedKwh(productionSeries);
   // Hypha.API `kWh.produced` / collective production can include battery
   // discharge. Community "produced" is generation only (`productionBySource`).
+  // Declared per-source totals span the same window as `consumedKwh`; chart
+  // buckets can be a partial slice (and `2m` always is).
   const producedKwh =
     batteryFromSeries > 0
-      ? producedFromSeries
+      ? input.period !== '2m' && declaredProduced != null
+        ? declaredProduced
+        : producedFromSeries
       : kwhTotals?.producedKwh ?? producedFromSeries;
   const consumedKwh = kwhTotals?.consumedKwh ?? consumedFromSeries;
 
@@ -863,6 +882,7 @@ export function mapHyphaEnergyMetricsToTelemetry(input: {
   return {
     enabled: true,
     configured: input.configured,
+    provider: 'hypha-api',
     period: input.period,
     labels,
     consumptionKwh,

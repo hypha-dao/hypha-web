@@ -120,6 +120,8 @@ type NamedProductionSeries = {
   valuesKwh: number[];
 };
 
+export type EnergyTelemetryProvider = 'hypha-api' | 'azure';
+
 export function seriesAt(
   values: number[] | undefined,
   index: number,
@@ -230,6 +232,10 @@ function solarSourcesOf(
  * production, so `batteryDischargeBySource` is ignored here (Ownership
  * still reads it separately). Falls back to average solar bps × community
  * solar when a named series cannot be matched to every owned solar source.
+ *
+ * Solar-only share applies only to Hypha.API payloads. Azure still keeps
+ * battery in `productionBySource`, so dropping it from the denominator while
+ * multiplying by all production inflates You produce.
  */
 export function memberProductionFromSources(input: {
   productionBySource: NamedProductionSeries[];
@@ -238,11 +244,13 @@ export function memberProductionFromSources(input: {
   ownerships: OwnershipBps[];
   sources?: EnergySourceMatchMeta[];
   sourceCount: number;
+  provider?: EnergyTelemetryProvider;
 }): { values: number[]; usedPerSource: boolean } {
   const solar = input.productionBySource;
   const length = Math.max(0, ...solar.map((series) => series.valuesKwh.length));
   const sources = input.sources ?? [];
-  const solarSources = solarSourcesOf(sources);
+  const solarOnly = input.provider === 'hypha-api';
+  const solarSources = solarOnly ? solarSourcesOf(sources) : sources;
   const shareOwnerships =
     solarSources.length > 0
       ? input.ownerships.filter((row) => {
@@ -351,6 +359,7 @@ export function buildMemberEnergyFigures(input: {
   ownerships: OwnershipBps[];
   sources?: EnergySourceMatchMeta[];
   sourceCount: number;
+  provider?: EnergyTelemetryProvider;
   pricePerKwhCt: bigint | null;
   debtMicro: string | null;
 }): Pick<
@@ -385,6 +394,7 @@ export function buildMemberEnergyFigures(input: {
     ownerships: input.ownerships,
     sources: input.sources,
     sourceCount: input.sourceCount,
+    provider: input.provider,
   });
   const youUsedFromMember = seriesAt(input.memberConsumptionKwh, current);
   const youUsedLastFromMember = seriesAt(input.memberConsumptionKwh, previous);

@@ -261,6 +261,7 @@ async function loadCommunity({
       sourceLabel: source.sourceLabel,
     })),
     sourceCount: sourceIdList.length,
+    provider: telemetry?.provider,
     pricePerKwhCt,
     debtMicro: debt == null ? null : debt.toString(),
   });

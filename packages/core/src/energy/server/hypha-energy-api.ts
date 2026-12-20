@@ -109,6 +109,7 @@ export async function fetchHyphaEnergyMetricsTelemetry(input: {
         configured,
       ),
       enabled: configured,
+      provider: 'hypha-api',
     };
   }
 
