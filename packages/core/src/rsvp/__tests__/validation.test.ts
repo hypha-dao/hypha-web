@@ -76,6 +76,15 @@ describe('RSVP body', () => {
     expect(value({ utm: {} }).utm).toBeUndefined();
   });
 
+  it('never stores half an emoji, which the database refuses', () => {
+    const body = value({
+      utm: { campaign: 'x'.repeat(199) + '🌱' },
+      answers: { why_here: 'a\ud83db 🌱' },
+    });
+    expect(body.utm).toEqual({ campaign: 'x'.repeat(199) });
+    expect(body.answers).toEqual({ why_here: 'ab 🌱' });
+  });
+
   it('removes the NUL character, which the database refuses', () => {
     const body = value({
       firstName: 'A\0da',

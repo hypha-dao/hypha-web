@@ -1,10 +1,11 @@
 /**
  * Loads the form of a webinar event from a JSON file (#3086), until there is an editor. With
- * --test-space it first creates the event, open and with a made-up link, to try the RSVP locally.
+ * --test-space it first creates the event, with a made-up link, to try the RSVP.
  *
  * It writes only when --host repeats the database host, so a person always reads and types the
- * target. Run it without --host to check the file and see which host is set. Never use
- * --test-space on production.
+ * target. Run it without --host to check the file and see which host is set. A test event is
+ * open only on a local host. Elsewhere it is a draft, which nobody can see: the script cannot tell
+ * a test database from production, so a person opens it.
  *
  * Usage, from packages/core:
  *   pnpm exec tsx scripts/rsvp-event.ts --event=<slug> --form=scripts/rsvp-forms/opt-in.json
@@ -57,8 +58,9 @@ async function main() {
     return;
   }
   const testSpace = option('test-space');
-  if (testSpace && process.env.VERCEL_ENV === 'production')
-    throw new Error('refused: no test events in a production environment');
+  const status = ['localhost', '127.0.0.1', '::1'].includes(client.host)
+    ? 'open'
+    : 'draft';
 
   await client.connect();
   try {
@@ -69,12 +71,12 @@ async function main() {
            (slug, space_id, title, starts_at, ends_at, time_zone, join_url, status, form)
          SELECT $1, id, 'Test episode', now() + interval '7 days',
            now() + interval '7 days 75 minutes', 'Europe/Lisbon',
-           'https://meet.example.com/test-episode', 'open', $3
+           'https://meet.example.com/test-episode', $4, $3
          FROM spaces WHERE slug = $2
          ON CONFLICT (slug) DO NOTHING`,
-        [slug, testSpace, JSON.stringify(form)],
+        [slug, testSpace, JSON.stringify(form), status],
       );
-      if (rowCount) console.log(`Created the test event ${slug}`);
+      if (rowCount) console.log(`Created the test event ${slug} (${status})`);
     }
     // The lock holds off new RSVPs, so none can arrive between the check and the update.
     const { rows } = await client.query(

@@ -354,6 +354,26 @@ describe('saveMyRsvp', () => {
     expect(mocks.upsertRsvpRegistration).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['has no email any more', { ok: true, email: null }],
+    ['cannot be looked up', { ok: false, reason: 'timeout' }],
+  ])(
+    'lets a registered guest withdraw a consent when the account %s',
+    async (_name, account) => {
+      mocks.findRsvpRegistration.mockResolvedValue(
+        row({ email: 'stored@example.test', contactConsentAt: NOW }),
+      );
+      mocks.findPrivyVerifiedEmail.mockResolvedValue(account);
+      expect(await save({ ...body, contactConsent: false })).toMatchObject({
+        ok: true,
+      });
+      expect(savedInput()).toMatchObject({
+        email: 'stored@example.test',
+        contactConsentAt: null,
+      });
+    },
+  );
+
   it('still answers when the invite code fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     mocks.findRsvpPerson.mockResolvedValue(person);

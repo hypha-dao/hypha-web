@@ -144,7 +144,7 @@ export async function getMyRsvp(
     findRsvpRegistration({ eventId: event.id, sub }, { db }),
     findRsvpPerson({ sub }, { db }),
   ]);
-  if (registration && person && registration.personId === null) {
+  if (person) {
     await linkRsvpsToPerson({ sub, personId: person.id }, { db });
   }
   return {
@@ -167,10 +167,11 @@ export async function saveMyRsvp(
 
   const now = new Date();
   const state = eventState(event, now);
-  if (
-    state !== 'open' &&
-    !(await findRsvpRegistration({ eventId: event.id, sub }, { db }))
-  ) {
+  const existing = await findRsvpRegistration(
+    { eventId: event.id, sub },
+    { db },
+  );
+  if (state !== 'open' && !existing) {
     return fail(state === 'ended' ? 'event_ended' : 'rsvp_closed');
   }
 
@@ -193,8 +194,10 @@ export async function saveMyRsvp(
   if (!firstName || !lastName) return fail('name_required');
 
   const account = await findPrivyVerifiedEmail(sub);
-  if (!account.ok) return fail('account_lookup_failed');
-  if (!account.email) return fail('email_required');
+  // A guest already registered can always change the RSVP: the stored email was verified too.
+  const email = (account.ok && account.email) || existing?.email;
+  if (!email)
+    return fail(account.ok ? 'email_required' : 'account_lookup_failed');
 
   const referrerPersonId = input.ref
     ? await findReferrerPersonId({ ref: input.ref }, { db })
@@ -205,7 +208,7 @@ export async function saveMyRsvp(
       eventId: event.id,
       sub,
       personId: person?.id ?? null,
-      email: account.email,
+      email,
       firstName,
       lastName,
       attendance: input.attendance,
@@ -221,7 +224,8 @@ export async function saveMyRsvp(
     },
     { db },
   );
-  if (person && saved.personId === null) {
+  // Also the RSVPs of other events, made before the profile.
+  if (person) {
     await linkRsvpsToPerson({ sub, personId: person.id }, { db });
   }
   return { ok: true, value: await toMyRsvp(event, saved, person, { db }) };

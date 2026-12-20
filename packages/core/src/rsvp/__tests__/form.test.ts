@@ -146,6 +146,15 @@ describe('languages', () => {
     expect(pickRsvpLang(base(), wanted)).toBe(lang);
   });
 
+  it('takes another region of a wanted language before the default', () => {
+    const form = changed((f) => {
+      f.texts = { en: f.texts.en!, 'pt-br': f.texts.pt! };
+    });
+    expect(pickRsvpLang(form, ['pt'])).toBe('pt-br');
+    expect(pickRsvpLang(form, ['pt-PT'])).toBe('pt-br');
+    expect(pickRsvpLang(form, ['p'])).toBe('en');
+  });
+
   it('puts the texts of one language on the shared questions', () => {
     expect(localiseRsvpForm(base(), 'pt')).toEqual({
       title: 'Episódio',

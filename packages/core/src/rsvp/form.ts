@@ -159,8 +159,8 @@ export function rsvpFormChangeProblems(
 }
 
 /**
- * The language to show: the first wanted one the form has, else its default. `pt-BR` also
- * matches `pt`.
+ * The language to show: the first wanted one the form has, else its default. A region is only a
+ * preference: `pt-BR` also takes `pt`, and `pt` or `pt-PT` takes `pt-br` when there is no `pt`.
  */
 export function pickRsvpLang(
   form: RsvpForm,
@@ -168,8 +168,13 @@ export function pickRsvpLang(
 ): string {
   for (const value of wanted) {
     const lang = value.trim().toLowerCase();
-    for (const candidate of [lang, lang.split('-')[0]!])
-      if (Object.hasOwn(form.texts, candidate)) return candidate;
+    const base = lang.split('-')[0]!;
+    const has = Object.keys(form.texts);
+    const found =
+      has.find((own) => own === lang) ??
+      has.find((own) => own === base) ??
+      has.find((own) => own.split('-')[0] === base);
+    if (found) return found;
   }
   return form.defaultLang;
 }

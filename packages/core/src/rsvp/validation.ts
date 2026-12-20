@@ -2,11 +2,11 @@ import { z } from 'zod';
 import type { RsvpQuestion } from './form';
 import { RSVP_ATTENDANCE_OPTIONS, type RsvpAnswers } from './types';
 
-/** Postgres text and jsonb refuse the NUL character. */
-const withoutNul = (value: string) => value.replace(/\0/g, '');
+/** Postgres refuses the NUL character, and jsonb also half of a surrogate pair (a cut emoji). */
+const storable = (value: string) => value.replace(/\0|\p{Surrogate}/gu, '');
 
 const text = (max: number) =>
-  z.string().transform(withoutNul).pipe(z.string().trim().max(max));
+  z.string().transform(storable).pipe(z.string().trim().max(max));
 
 /**
  * Where the guest came from. It never blocks an RSVP: a value of another type is dropped and a
@@ -15,7 +15,9 @@ const text = (max: number) =>
 const tracking = (max: number) =>
   z
     .string()
-    .transform((value) => withoutNul(value).trim().slice(0, max) || undefined)
+    .transform(
+      (value) => storable(value.trim().slice(0, max)).trim() || undefined,
+    )
     .optional()
     .catch(undefined);
 

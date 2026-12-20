@@ -161,6 +161,21 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
     ]);
   });
 
+  it('completes earlier RSVPs from a first RSVP to another event', async () => {
+    await addEvent('episode-2');
+    await save('next');
+    const personId = await addPerson('next');
+    await save(
+      'next',
+      { utm: { campaign: 'x'.repeat(199) + '🌱' } },
+      'episode-2',
+    );
+    expect(await rowsOf('next')).toMatchObject([
+      { person_id: personId, created_account: true },
+      { person_id: personId, created_account: false },
+    ]);
+  });
+
   it('does not count a profile that is older than the RSVP as created by it', async () => {
     await addPerson('member');
     await save('member');
