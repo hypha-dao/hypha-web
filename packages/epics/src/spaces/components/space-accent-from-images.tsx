@@ -325,6 +325,8 @@ export function SpaceAccentFromImages({
         fixedTheme?.labelCase === 'sentence' ? 'sentence' : undefined
       }
       data-space-fill={fixedTheme?.accentEnd ? 'gradient' : undefined}
+      data-space-page={fixedTheme?.paperDark ? 'dark' : undefined}
+      data-space-selection={fixedTheme?.selection ? '' : undefined}
       className={cn(className)}
       style={fixedStyle ?? DEFAULT_SPACE_SCOPE_STYLE}
     >

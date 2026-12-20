@@ -102,6 +102,7 @@ describe('space theme draft', () => {
         card: 'soft',
         labelCase: 'sentence',
         paperDark: '#0e221d',
+        selection: '#7fbf94',
       },
       files: [],
       documents: [],
@@ -110,6 +111,7 @@ describe('space theme draft', () => {
     expect(readSpaceThemeDraft(SPACE).brandDraft?.fontBody).toBe('DM Sans');
     expect(readSpaceThemeDraft(SPACE).brandDraft?.card).toBe('soft');
     expect(readSpaceThemeDraft(SPACE).brandDraft?.paperDark).toBe('#0e221d');
+    expect(readSpaceThemeDraft(SPACE).brandDraft?.selection).toBe('#7fbf94');
   });
 
   it('does not restore a draft stored for another space', () => {

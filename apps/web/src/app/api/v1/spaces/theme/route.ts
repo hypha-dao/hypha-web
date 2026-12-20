@@ -97,6 +97,7 @@ function parseThemeJson(raw: unknown): SpaceTheme | null {
       paperDark?: string;
       inkDark?: string;
       accentEnd?: string;
+      selection?: string;
     };
     const accent = asHexColor(parsed.accent);
     const accentDeep = asHexColor(parsed.accentDeep);
@@ -117,6 +118,7 @@ function parseThemeJson(raw: unknown): SpaceTheme | null {
       paperDark: asHexColor(parsed.paperDark),
       inkDark: asHexColor(parsed.inkDark),
       accentEnd: asHexColor(parsed.accentEnd),
+      selection: asHexColor(parsed.selection),
     });
   } catch {
     return null;
@@ -551,7 +553,7 @@ export async function POST(request: NextRequest) {
     type: 'text',
     text: [
       'Extract a brand theme from the references. Reply with JSON only:',
-      '{"accent":"#RRGGBB","accentDeep":"#RRGGBB","paper":"#RRGGBB","ink":"#RRGGBB","button":"square|soft|pill","fontHeading":"Manrope","fontBody":"DM Sans","card":"square|soft","labelCase":"upper|sentence","paperDark":"#RRGGBB","inkDark":"#RRGGBB","accentEnd":"#RRGGBB"}',
+      '{"accent":"#RRGGBB","accentDeep":"#RRGGBB","paper":"#RRGGBB","ink":"#RRGGBB","button":"square|soft|pill","fontHeading":"Manrope","fontBody":"DM Sans","card":"square|soft","labelCase":"upper|sentence","paperDark":"#RRGGBB","inkDark":"#RRGGBB","accentEnd":"#RRGGBB","selection":"#RRGGBB"}',
       'If screenshots or images are attached, read their colours — that is enough.',
       'accent is the solid button colour. accentDeep is darker, for text on the light page.',
       'paper is the page background. ink is the text colour.',
@@ -559,8 +561,9 @@ export async function POST(request: NextRequest) {
       'fontHeading is the heading typeface name. fontBody is the body and label typeface name. Use the names in the references. Omit both when no font is named.',
       'card is "soft" when cards have rounded corners around 16 px, otherwise "square".',
       'labelCase is "sentence" when labels stay in sentence case. Otherwise "upper".',
-      'paperDark and inkDark are the dark-mode page and text when the references name them. Omit both to swap the light paper and ink.',
+      'paperDark and inkDark are the dark page and text when the references name them. A named paperDark is the space page. Omit both to swap the light paper and ink.',
       'accentEnd is the second stop when the primary button is a gradient. Omit it for a solid fill.',
+      'selection is the selected-navigation colour when the references name one. Omit it to tint selection with the accent. Keep the accent for the main action.',
       'Button text stays readable. Do not use white on a light accent.',
       note ? `Note from the member: ${note}` : '',
       unreadLink

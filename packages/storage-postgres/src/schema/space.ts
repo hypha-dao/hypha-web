@@ -103,6 +103,7 @@ export const spaces = pgTable(
       paperDark?: string;
       inkDark?: string;
       accentEnd?: string;
+      selection?: string;
       note?: string;
     } | null>(),
     /** Space-scoped pipeline settings (e.g. configurable regions). */

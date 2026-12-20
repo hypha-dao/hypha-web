@@ -80,6 +80,11 @@ export function SpaceThemeFrame({
   );
   const sentence =
     spaceThemeStyleValue(paintStyle, '--space-theme-label') === 'sentence';
+  const darkPage =
+    spaceThemeStyleValue(paintStyle, '--space-theme-page') === 'dark';
+  const selection = Boolean(
+    spaceThemeStyleValue(paintStyle, '--space-theme-selection'),
+  );
 
   return (
     <div
@@ -90,6 +95,8 @@ export function SpaceThemeFrame({
       data-space-card={cardSoft ? 'soft' : undefined}
       data-space-label={sentence ? 'sentence' : undefined}
       data-space-fill={gradient ? 'gradient' : undefined}
+      data-space-page={darkPage ? 'dark' : undefined}
+      data-space-selection={selection ? '' : undefined}
       data-space-font={energyType ? 'energy' : brandType ? 'brand' : undefined}
       style={paintStyle}
     >
@@ -100,7 +107,7 @@ export function SpaceThemeFrame({
 }
 
 const THEME_DOCUMENT_VALUE =
-  /^(#[0-9a-fA-F]{6}|0px|8px|16px|999px|energy|brand|default|sentence)$/;
+  /^(#[0-9a-fA-F]{6}|0px|8px|16px|999px|energy|brand|default|sentence|dark)$/;
 const THEME_FONT_NAME = /^[A-Za-z][A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/;
 const THEME_FONT_STACK =
   /^(?:var\(--font-(?:body|heading|code-face|hanken|space-mono)\)|"[A-Za-z][A-Za-z0-9]+(?: [A-Za-z0-9]+)*"), ui-sans-serif, system-ui, sans-serif$/;

@@ -77,7 +77,8 @@ function savedThemeMatches(
     (saved.labelCase ?? '') === (wanted.labelCase ?? '') &&
     (saved.paperDark ?? '') === (wanted.paperDark ?? '') &&
     (saved.inkDark ?? '') === (wanted.inkDark ?? '') &&
-    (saved.accentEnd ?? '') === (wanted.accentEnd ?? '')
+    (saved.accentEnd ?? '') === (wanted.accentEnd ?? '') &&
+    (saved.selection ?? '') === (wanted.selection ?? '')
   );
 }
 

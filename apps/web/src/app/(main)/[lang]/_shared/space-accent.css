@@ -738,8 +738,10 @@ html:has([data-space-card='soft']) .group\/hero {
   isolation: isolate;
 }
 
-[data-space-label='sentence'] .uppercase,
-html:has([data-space-label='sentence']) .uppercase {
+[data-space-label='sentence']
+  :is(.uppercase, button, [role='tab'], a.inline-flex),
+html:has([data-space-label='sentence'])
+  :is(.uppercase, button, [role='tab'], a.inline-flex) {
   text-transform: none;
   letter-spacing: normal;
 }
@@ -1285,4 +1287,126 @@ html.dark-theme:has([data-space-theme='fixed'])
 html[data-theme='dark']:has([data-space-theme='fixed'])
   :is(a, button)[aria-current='page'] {
   color: var(--space-theme-ink-dark, var(--space-theme-paper));
+}
+
+/*
+ * A brand that names paperDark uses that page even when the app is light.
+ * Call screens keep reading --hypha-paper and --hypha-ink as the saved light
+ * canvas. Cards lift off the page so they are not the same fill.
+ */
+[data-space-page='dark'][data-space-theme='fixed'],
+html:has([data-space-page='dark']) {
+  --space-accent: var(--space-theme-accent);
+  --space-spot: var(--space-theme-accent);
+  --space-accent-fg: var(--space-theme-accent-text, var(--space-theme-accent));
+  --space-accent-deep: var(--space-theme-accent);
+  --space-tab-active-border: var(
+    --space-theme-accent-text,
+    var(--space-theme-accent)
+  );
+  --ring: var(--space-theme-accent-text, var(--space-theme-accent));
+  --page-background: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --color-page-background: var(
+    --space-theme-paper-dark,
+    var(--space-theme-ink)
+  );
+  --hypha-paper: var(--space-theme-paper);
+  --hypha-ink: var(--space-theme-ink);
+  --background-2: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --background-5: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --color-background-2: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --color-background-5: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --background: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --background-1: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --color-background: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --color-background-1: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --foreground: var(--space-theme-ink-dark, var(--space-theme-paper));
+  --color-foreground: var(--space-theme-ink-dark, var(--space-theme-paper));
+  --sidebar: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --color-sidebar: var(--space-theme-paper-dark, var(--space-theme-ink));
+  --sidebar-foreground: var(--space-theme-ink-dark, var(--space-theme-paper));
+  --color-sidebar-foreground: var(
+    --space-theme-ink-dark,
+    var(--space-theme-paper)
+  );
+  --card: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --color-card: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --card-foreground: var(--space-theme-ink-dark, var(--space-theme-paper));
+  --color-card-foreground: var(
+    --space-theme-ink-dark,
+    var(--space-theme-paper)
+  );
+  --border: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 16%,
+    transparent
+  );
+  --color-border: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 16%,
+    transparent
+  );
+  --accent-9: var(--space-theme-accent);
+  --color-accent-9: var(--space-theme-accent);
+  --accent-11: var(--space-theme-accent-text, var(--space-theme-accent));
+  --color-accent-11: var(--space-theme-accent-text, var(--space-theme-accent));
+  --accent-contrast: var(--space-theme-ink);
+  --color-accent-contrast: var(--space-theme-ink);
+  background-color: var(--space-theme-paper-dark, var(--space-theme-ink));
+  color: var(--space-theme-ink-dark, var(--space-theme-paper));
+}
+
+[data-space-page='dark'][data-space-theme='fixed']
+  :is(a, button)[aria-current='page'],
+html:has([data-space-page='dark']) :is(a, button)[aria-current='page'] {
+  color: var(--space-theme-ink-dark, var(--space-theme-paper));
+}
+
+html:has([data-space-selection]) :is(a, button)[aria-current='page'] {
+  background-color: color-mix(
+    in srgb,
+    var(--space-theme-selection) 28%,
+    transparent
+  );
+}
+
+html:has([data-space-selection])
+  :is(
+    [role='tab'][data-state='active'],
+    [data-sidebar='menu-button'][data-active='true'],
+    button.border-b.border-accent-9
+  ) {
+  border-color: var(--space-theme-selection) !important;
+}
+
+html:has([data-space-theme='fixed']:not([data-space-font='energy']))
+  [data-space-status] {
+  border-radius: var(--space-button-radius, 0px) !important;
+  background-color: var(--card) !important;
+  color: var(--foreground) !important;
+  border-color: var(--border) !important;
 }

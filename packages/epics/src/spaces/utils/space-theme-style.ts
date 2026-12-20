@@ -40,6 +40,8 @@ export function spaceThemeScopeStyle(
         }
       : {}),
     ...(paint.accentEnd ? { '--space-theme-accent-end': paint.accentEnd } : {}),
+    ...(paint.selection ? { '--space-theme-selection': paint.selection } : {}),
+    ...(paint.paperDark ? { '--space-theme-page': 'dark' } : {}),
     ...(paint.paperDark
       ? {
           '--space-theme-accent-text': darkAccentText(

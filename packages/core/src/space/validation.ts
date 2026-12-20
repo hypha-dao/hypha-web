@@ -418,6 +418,10 @@ export const updateSpaceProps = {
         .string()
         .regex(/^#[0-9a-fA-F]{6}$/)
         .optional(),
+      selection: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
       note: z.string().max(200).optional(),
     })
     .superRefine((theme, ctx) => {

@@ -29,12 +29,14 @@ export type SpaceTheme = {
   card?: SpaceCardShape;
   /** Sentence case drops the Hypha uppercase labels. */
   labelCase?: SpaceLabelCase;
-  /** Dark page. Omitted swaps light paper and ink. */
+  /** Dark page. When named, this is the space page. Omitted swaps light paper and ink in dark mode. */
   paperDark?: string;
   /** Dark text. Omitted swaps light paper and ink. */
   inkDark?: string;
   /** Second stop of a primary-button gradient. Omitted keeps a solid fill. */
   accentEnd?: string;
+  /** Selected navigation. Omitted tints selection with the accent. */
+  selection?: string;
   /** Set when contrast adjustment changed a brand colour. */
   note?: string;
 };
@@ -53,6 +55,7 @@ export type SpaceThemePaint = {
   paperDark?: string;
   inkDark?: string;
   accentEnd?: string;
+  selection?: string;
   /** Carries template identity so Energy fonts are not inferred from colours. */
   template: 'energy' | 'brand';
 };
@@ -316,6 +319,7 @@ export function parseSpaceTheme(value: unknown): SpaceTheme | null {
     paperDark: optionalHex(record.paperDark),
     inkDark: optionalHex(record.inkDark),
     accentEnd: optionalHex(record.accentEnd),
+    selection: optionalHex(record.selection),
     note,
   };
 }
@@ -360,6 +364,7 @@ function brandPaintExtras(
   | 'paperDark'
   | 'inkDark'
   | 'accentEnd'
+  | 'selection'
 > {
   if (theme.template !== 'brand') return {};
   return {
@@ -372,6 +377,7 @@ function brandPaintExtras(
     ...(theme.paperDark ? { paperDark: theme.paperDark } : {}),
     ...(theme.inkDark ? { inkDark: theme.inkDark } : {}),
     ...(theme.accentEnd ? { accentEnd: theme.accentEnd } : {}),
+    ...(theme.selection ? { selection: theme.selection } : {}),
   };
 }
 
@@ -449,6 +455,7 @@ export type BrandThemeDraft = {
   paperDark?: string;
   inkDark?: string;
   accentEnd?: string;
+  selection?: string;
 };
 
 /**
@@ -475,6 +482,7 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   const paperDarkIn = optionalHex(draft.paperDark);
   const inkDarkIn = optionalHex(draft.inkDark);
   const accentEndIn = optionalHex(draft.accentEnd);
+  const selectionIn = optionalHex(draft.selection);
 
   let paper = paperIn.toLowerCase();
   let ink = inkIn.toLowerCase();
@@ -555,6 +563,15 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     }
   }
 
+  const selectionGround = paperDark ?? paper;
+  let selection = selectionIn?.toLowerCase();
+  if (selection && contrastRatio(selection, selectionGround) < 3) {
+    selection = fitAgainst(selection, selectionGround) ?? undefined;
+    if (selection && contrastRatio(selection, selectionGround) < 3) {
+      selection = undefined;
+    }
+  }
+
   const adjusted =
     accent !== accentIn.toLowerCase() ||
     accentDeep !== deepIn.toLowerCase() ||
@@ -563,6 +580,7 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     (paperDarkIn !== undefined && paperDark !== paperDarkIn.toLowerCase()) ||
     (inkDarkIn !== undefined && inkDark !== inkDarkIn.toLowerCase()) ||
     (accentEndIn !== undefined && accentEnd !== accentEndIn.toLowerCase()) ||
+    (selectionIn !== undefined && selection !== selectionIn.toLowerCase()) ||
     ((paperDarkIn !== undefined || inkDarkIn !== undefined) &&
       paperDark === undefined);
 
@@ -580,6 +598,7 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     ...(paperDark ? { paperDark } : {}),
     ...(inkDark ? { inkDark } : {}),
     ...(accentEnd ? { accentEnd } : {}),
+    ...(selection ? { selection } : {}),
     note: adjusted ? 'adjusted' : undefined,
   };
 }

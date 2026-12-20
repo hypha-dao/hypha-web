@@ -119,6 +119,7 @@ describe('resolveSpaceThemePaint', () => {
         paperDark: '#0e221d',
         inkDark: '#fafbf5',
         accentEnd: '#f6971e',
+        selection: '#7fbf94',
       },
       false,
     );
@@ -127,6 +128,7 @@ describe('resolveSpaceThemePaint', () => {
     expect(paint?.paperDark).toBe('#0e221d');
     expect(paint?.inkDark).toBe('#fafbf5');
     expect(paint?.accentEnd).toBe('#f6971e');
+    expect(paint?.selection).toBe('#7fbf94');
   });
 
   it('darkens a saved brand ink so call labels stay readable', () => {
@@ -252,12 +254,17 @@ describe('fitBrandTheme', () => {
       paperDark: '#0E221D',
       inkDark: '#FAFBF5',
       accentEnd: '#F6971E',
+      selection: '#7FBF94',
     });
     expect(fitted.card).toBe('soft');
     expect(fitted.labelCase).toBe('sentence');
     expect(fitted.paperDark).toBe('#0e221d');
     expect(fitted.inkDark).toBe('#fafbf5');
     expect(fitted.accentEnd).toBe('#f6971e');
+    expect(fitted.selection).toBe('#7fbf94');
+    expect(
+      contrastRatio(fitted.selection!, fitted.paperDark!),
+    ).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(fitted.accent!, fitted.ink!)).toBeGreaterThanOrEqual(
       4.5,
     );
@@ -285,6 +292,24 @@ describe('fitBrandTheme', () => {
       accentEnd: '#ffffff',
     });
     expect(fitted.accentEnd).toBeUndefined();
+    expect(fitted.note).toBe('adjusted');
+  });
+
+  it('fits a selection that disappears into the page', () => {
+    const fitted = fitBrandTheme({
+      accent: '#f58b39',
+      accentDeep: '#367650',
+      paper: '#fafbf5',
+      ink: '#153b32',
+      paperDark: '#0e221d',
+      inkDark: '#fafbf5',
+      selection: '#0e221d',
+    });
+    expect(fitted.selection).toBeDefined();
+    expect(fitted.selection).not.toBe('#0e221d');
+    expect(
+      contrastRatio(fitted.selection!, fitted.paperDark!),
+    ).toBeGreaterThanOrEqual(3);
     expect(fitted.note).toBe('adjusted');
   });
 
