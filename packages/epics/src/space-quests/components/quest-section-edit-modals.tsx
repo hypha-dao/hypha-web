@@ -441,6 +441,7 @@ function ModalFooter({
         colorVariant="neutral"
         disabled={disabled}
         className="bg-foreground text-background hover:bg-foreground/90"
+        data-space-primary=""
         onClick={onSave}
       >
         Save
@@ -1266,6 +1267,7 @@ export function EditQuestMilestonesModal({
                           type="button"
                           className="rounded-none bg-foreground text-background hover:bg-foreground/90"
                           onClick={() => removeAt(idx)}
+                          data-space-danger=""
                           data-testid="confirm-remove-milestone"
                         >
                           {t('milestones.removeConfirm')}
@@ -1803,6 +1805,7 @@ export function EditQuestMembersModal({
             onClick={handleAddMemberToQuest}
             disabled={!selectedPerson}
             className="bg-foreground text-background hover:bg-foreground/90"
+            data-space-primary=""
           >
             Add to quest
           </Button>

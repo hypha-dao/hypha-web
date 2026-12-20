@@ -114,6 +114,7 @@ export function SpaceMemoryCallTranscriptDialog({
           'border-l-[3px] border-l-[var(--space-accent)]',
         )}
         style={spaceAccentPortalStyle}
+        data-space-accent-scope
       >
         <DialogHeader className="shrink-0 space-y-1.5 border-b border-border/60 px-6 pb-4 pt-6">
           <DialogTitle className="pr-10 text-balance text-4 font-medium leading-snug tracking-tight">
