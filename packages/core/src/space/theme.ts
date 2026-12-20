@@ -74,6 +74,8 @@ export const ENERGY_SPACE_THEME: SpaceTheme = {
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const CONTRAST_MIN = 4.5;
+/** Call screens keep white labels on the ink canvas. */
+const CALL_CANVAS_TEXT = '#ffffff';
 
 export function isHexColor(value: string): boolean {
   return HEX.test(value);
@@ -362,9 +364,19 @@ export function resolveSpaceThemePaint(
 ): SpaceThemePaint | null {
   const theme = parseSpaceTheme(saved);
   if (theme?.template === 'hypha') return null;
-  if (theme?.template === 'energy' || theme?.template === 'brand') {
+  if (theme?.template === 'energy') {
     return (
       paintFromTheme(theme) ??
+      (energyEnabled ? paintFromTheme(ENERGY_SPACE_THEME) : null)
+    );
+  }
+  if (theme?.template === 'brand') {
+    const fitted =
+      theme.accent && theme.accentDeep && theme.paper && theme.ink
+        ? fitBrandTheme(theme)
+        : theme;
+    return (
+      paintFromTheme(fitted) ??
       (energyEnabled ? paintFromTheme(ENERGY_SPACE_THEME) : null)
     );
   }
@@ -406,6 +418,7 @@ export type BrandThemeDraft = {
 /**
  * Keep the brand hue. Darken or lighten until button text and figures clear 4.5:1.
  * Button text is the ink on the accent (the same pair reads on a dark page).
+ * Ink is also the call canvas, so it must stay dark enough for white labels.
  */
 export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   const accentIn = optionalHex(draft.accent) ?? ENERGY_SPACE_THEME.accent!;
@@ -432,6 +445,12 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
       paper = fitAgainst(paper, ink) ?? ENERGY_SPACE_THEME.paper!;
     }
   }
+  if (contrastRatio(ink, CALL_CANVAS_TEXT) < CONTRAST_MIN) {
+    ink = fitAgainst(ink, CALL_CANVAS_TEXT) ?? ENERGY_SPACE_THEME.ink!;
+  }
+  if (contrastRatio(ink, paper) < CONTRAST_MIN) {
+    paper = fitAgainst(paper, ink) ?? ENERGY_SPACE_THEME.paper!;
+  }
 
   let accent = fitAgainst(accentIn, ink) ?? ENERGY_SPACE_THEME.accent!;
   let accentDeep = fitAgainst(deepIn, paper) ?? ENERGY_SPACE_THEME.accentDeep!;
@@ -444,11 +463,15 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   if (contrastRatio(ink, paper) < CONTRAST_MIN) {
     ink = fitAgainst(ink, paper) ?? ENERGY_SPACE_THEME.ink!;
   }
+  if (contrastRatio(ink, CALL_CANVAS_TEXT) < CONTRAST_MIN) {
+    ink = fitAgainst(ink, CALL_CANVAS_TEXT) ?? ENERGY_SPACE_THEME.ink!;
+  }
   if (contrastRatio(accent, ink) < CONTRAST_MIN) {
     accent = fitAgainst(accent, ink) ?? ENERGY_SPACE_THEME.accent!;
   }
   if (
     contrastRatio(ink, paper) < CONTRAST_MIN ||
+    contrastRatio(ink, CALL_CANVAS_TEXT) < CONTRAST_MIN ||
     contrastRatio(accent, ink) < CONTRAST_MIN ||
     contrastRatio(accentDeep, paper) < CONTRAST_MIN
   ) {
@@ -463,13 +486,19 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   if (paperDark || inkDark) {
     paperDark = paperDark ?? ink;
     inkDark = inkDark ?? paper;
+    if (contrastRatio(paperDark, CALL_CANVAS_TEXT) < CONTRAST_MIN) {
+      paperDark = fitAgainst(paperDark, CALL_CANVAS_TEXT) ?? ink;
+    }
     if (contrastRatio(inkDark, paperDark) < CONTRAST_MIN) {
       inkDark = fitAgainst(inkDark, paperDark) ?? paper;
       if (contrastRatio(inkDark, paperDark) < CONTRAST_MIN) {
         paperDark = fitAgainst(paperDark, inkDark) ?? ink;
       }
     }
-    if (contrastRatio(inkDark, paperDark) < CONTRAST_MIN) {
+    if (
+      contrastRatio(inkDark, paperDark) < CONTRAST_MIN ||
+      contrastRatio(paperDark, CALL_CANVAS_TEXT) < CONTRAST_MIN
+    ) {
       paperDark = undefined;
       inkDark = undefined;
     }
@@ -490,7 +519,9 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     paper !== paperIn.toLowerCase() ||
     (paperDarkIn !== undefined && paperDark !== paperDarkIn.toLowerCase()) ||
     (inkDarkIn !== undefined && inkDark !== inkDarkIn.toLowerCase()) ||
-    (accentEndIn !== undefined && accentEnd !== accentEndIn.toLowerCase());
+    (accentEndIn !== undefined && accentEnd !== accentEndIn.toLowerCase()) ||
+    ((paperDarkIn !== undefined || inkDarkIn !== undefined) &&
+      paperDark === undefined);
 
   return {
     template: 'brand',

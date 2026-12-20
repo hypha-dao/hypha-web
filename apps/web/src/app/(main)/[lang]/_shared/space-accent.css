@@ -592,8 +592,8 @@ html.dark-theme:has([data-space-theme='fixed']) .hypha-wave,
 html[data-theme='dark']:has([data-space-theme='fixed']) .hypha-wave {
   background-color: color-mix(
     in srgb,
-    var(--space-theme-paper) 10%,
-    var(--space-theme-ink)
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
   );
 }
 
@@ -606,7 +606,11 @@ html[data-theme='dark']:has([data-space-theme='fixed']) .hypha-wave::after {
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--space-theme-paper) 18%, transparent),
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 18%,
+      transparent
+    ),
     transparent
   );
 }
@@ -973,6 +977,20 @@ html:has([data-space-theme='fixed']) [role='switch'] > span {
     color-mix(in srgb, var(--space-theme-ink) 35%, transparent);
 }
 
+/* Dark mode follows the swapped paper and ink, or a brand dark palette. */
+.dark [data-space-theme='fixed'] [role='switch'],
+.dark-theme [data-space-theme='fixed'] [role='switch'],
+[data-theme='dark'] [data-space-theme='fixed'] [role='switch'],
+html.dark:has([data-space-theme='fixed']) [role='switch'],
+html.dark-theme:has([data-space-theme='fixed']) [role='switch'],
+html[data-theme='dark']:has([data-space-theme='fixed']) [role='switch'] {
+  border-color: color-mix(
+    in srgb,
+    var(--space-theme-paper-dark, var(--space-theme-ink)) 45%,
+    transparent
+  );
+}
+
 .dark [data-space-theme='fixed'] [role='switch']:not([data-state='checked']),
 .dark-theme
   [data-space-theme='fixed']
@@ -988,9 +1006,41 @@ html[data-theme='dark']:has([data-space-theme='fixed'])
   [role='switch']:not([data-state='checked']) {
   background-color: color-mix(
     in srgb,
-    var(--space-theme-paper) 70%,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 70%,
     transparent
   );
+}
+
+.dark [data-space-theme='fixed'] [role='switch'][data-state='checked'],
+.dark-theme
+  [data-space-theme='fixed']
+  [role='switch'][data-state='checked'],
+[data-theme='dark']
+  [data-space-theme='fixed']
+  [role='switch'][data-state='checked'],
+html.dark:has([data-space-theme='fixed'])
+  [role='switch'][data-state='checked'],
+html.dark-theme:has([data-space-theme='fixed'])
+  [role='switch'][data-state='checked'],
+html[data-theme='dark']:has([data-space-theme='fixed'])
+  [role='switch'][data-state='checked'] {
+  border-color: var(--space-theme-deep);
+  background-color: var(--space-theme-accent);
+}
+
+.dark [data-space-theme='fixed'] [role='switch'] > span,
+.dark-theme [data-space-theme='fixed'] [role='switch'] > span,
+[data-theme='dark'] [data-space-theme='fixed'] [role='switch'] > span,
+html.dark:has([data-space-theme='fixed']) [role='switch'] > span,
+html.dark-theme:has([data-space-theme='fixed']) [role='switch'] > span,
+html[data-theme='dark']:has([data-space-theme='fixed']) [role='switch'] > span {
+  background-color: var(--space-theme-ink-dark, var(--space-theme-paper));
+  box-shadow: 0 0 0 1px
+    color-mix(
+      in srgb,
+      var(--space-theme-paper-dark, var(--space-theme-ink)) 35%,
+      transparent
+    );
 }
 
 /*

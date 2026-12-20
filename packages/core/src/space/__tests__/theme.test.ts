@@ -56,15 +56,15 @@ describe('resolveSpaceThemePaint', () => {
     const paint = resolveSpaceThemePaint(
       {
         template: 'brand',
-        accent: '#1144aa',
-        accentDeep: '#0a2a66',
-        paper: '#f7f7f4',
-        ink: '#111111',
+        accent: '#f58b39',
+        accentDeep: '#367650',
+        paper: '#fafbf5',
+        ink: '#153b32',
         button: 'square',
       },
       true,
     );
-    expect(paint?.accent).toBe('#1144aa');
+    expect(paint?.accent).toBe('#f58b39');
     expect(paint?.button).toBe('square');
     expect(paint?.template).toBe('brand');
     expect(isEnergySpacePaint(paint)).toBe(false);
@@ -126,6 +126,23 @@ describe('resolveSpaceThemePaint', () => {
     expect(paint?.inkDark).toBe('#fafbf5');
     expect(paint?.accentEnd).toBe('#f6971e');
   });
+
+  it('darkens a saved brand ink so call labels stay readable', () => {
+    const paint = resolveSpaceThemePaint(
+      {
+        template: 'brand',
+        accent: '#1144aa',
+        accentDeep: '#0a2a66',
+        paper: '#ffffff',
+        ink: '#fafbf5',
+        button: 'square',
+      },
+      false,
+    );
+    expect(paint?.ink).not.toBe('#fafbf5');
+    expect(contrastRatio(paint!.ink, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(paint!.ink, paint!.paper)).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe('fitBrandTheme', () => {
@@ -161,6 +178,7 @@ describe('fitBrandTheme', () => {
     expect(
       contrastRatio(fitted.accentDeep!, fitted.paper!),
     ).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(fitted.ink!, '#ffffff')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('stays square when the references do not show a corner', () => {
@@ -186,6 +204,8 @@ describe('fitBrandTheme', () => {
     });
     expect(fitted.fontHeading).toBe('Manrope');
     expect(fitted.fontBody).toBe('DM Sans');
+    expect(fitted.ink).toBe('#153b32');
+    expect(contrastRatio(fitted.ink!, '#ffffff')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('drops a font name that is not a plain typeface', () => {
@@ -236,6 +256,44 @@ describe('fitBrandTheme', () => {
     expect(
       contrastRatio(fitted.inkDark!, fitted.paperDark!),
     ).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(fitted.ink!, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(fitted.paperDark!, '#ffffff')).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
+
+  it('darkens a light brand ink so white call labels stay readable', () => {
+    const fitted = fitBrandTheme({
+      accent: '#1144aa',
+      accentDeep: '#0a2a66',
+      paper: '#ffffff',
+      ink: '#fafbf5',
+    });
+    expect(fitted.note).toBe('adjusted');
+    expect(fitted.ink).not.toBe('#fafbf5');
+    expect(contrastRatio(fitted.ink!, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(fitted.ink!, fitted.paper!)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
+
+  it('darkens a light dark-page colour so call labels stay readable', () => {
+    const fitted = fitBrandTheme({
+      accent: '#f58b39',
+      accentDeep: '#367650',
+      paper: '#fafbf5',
+      ink: '#153b32',
+      paperDark: '#e8efe8',
+      inkDark: '#153b32',
+    });
+    expect(fitted.note).toBe('adjusted');
+    expect(fitted.paperDark).not.toBe('#e8efe8');
+    expect(contrastRatio(fitted.paperDark!, '#ffffff')).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(
+      contrastRatio(fitted.inkDark!, fitted.paperDark!),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 
   it('keeps every pair readable when an Energy fallback would break the page', () => {
@@ -254,6 +312,7 @@ describe('fitBrandTheme', () => {
     expect(
       contrastRatio(fitted.accentDeep!, fitted.paper!),
     ).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(fitted.ink!, '#ffffff')).toBeGreaterThanOrEqual(4.5);
   });
 });
 
