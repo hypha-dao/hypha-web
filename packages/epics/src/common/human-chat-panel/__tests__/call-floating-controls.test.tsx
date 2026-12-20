@@ -372,11 +372,11 @@ describe('floating call bar', () => {
   });
 
   it('reactions overflow last; More then offers the full reaction picker and raise hand', () => {
-    const onSendReaction = vi.fn();
+    const onToggleAway = vi.fn();
     render(
       <HumanChatPanelInCallControls
         {...baseProps({
-          onSendReaction,
+          onToggleAway,
           floating: floating({ buttonPx: 36, availablePx: 230 }),
         })}
       />,
@@ -392,8 +392,8 @@ describe('floating call bar', () => {
     expect(screen.getAllByRole('menu')).toEqual([panel]);
     expect(screen.getByTestId('call-mood-button-energized')).toBeTruthy();
     expect(screen.getByTestId('call-raise-hand-button')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('call-be-right-back-button'));
-    expect(onSendReaction).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('call-away-button'));
+    expect(onToggleAway).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('call-react-popover-content')).toBeNull();
   });
 
@@ -420,8 +420,8 @@ describe('floating call bar', () => {
       }) as HTMLButtonElement;
     const attentionItem = (label: 'callRaiseHand' | 'callLowerHand') =>
       screen.getByRole('menuitemcheckbox', { name: new RegExp(label) });
-    const beRightBackItem = () =>
-      screen.getByRole('menuitem', { name: /callReactBeRightBack/ });
+    const awayItem = (label: 'callReactAway' | 'callReactImBack') =>
+      screen.getByRole('menuitemcheckbox', { name: new RegExp(label) });
 
     it('holds ten emoji, three moods and two statuses, in that order, and nothing else', () => {
       expect(buttons(open())).toEqual([
@@ -439,7 +439,7 @@ describe('floating call bar', () => {
         'callReactDiscouraged',
         'callReactTension',
         'callRaiseHand',
-        'callReactBeRightBack',
+        'callReactAway',
       ]);
     });
 
@@ -449,7 +449,7 @@ describe('floating call bar', () => {
         [...panel.querySelectorAll('[data-call-state-icon]')].map((icon) =>
           icon.getAttribute('data-call-state-icon'),
         ),
-      ).toEqual(['energized', 'discouraged', 'tension', 'attention']);
+      ).toEqual(['energized', 'discouraged', 'tension', 'attention', 'away']);
     });
 
     it('sends an emoji and closes', () => {
@@ -464,11 +464,18 @@ describe('floating call bar', () => {
       expect(screen.queryByTestId('call-react-popover-content')).toBeNull();
     });
 
-    it('sends Be right back as an emoji', () => {
-      const onSendReaction = vi.fn();
-      open({ onSendReaction });
-      fireEvent.click(beRightBackItem());
-      expect(onSendReaction).toHaveBeenCalledWith('⏳');
+    it.each([
+      ['callReactAway', false],
+      ['callReactImBack', true],
+    ] as const)('offers %s and toggles Away', (label, localAway) => {
+      const onToggleAway = vi.fn();
+      open({ onToggleAway, localAway });
+      expect(awayItem(label).getAttribute('aria-checked')).toBe(
+        String(localAway),
+      );
+      fireEvent.click(awayItem(label));
+      expect(onToggleAway).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('call-react-popover-content')).toBeNull();
     });
 
     it.each(['energized', 'discouraged', 'tension'])(

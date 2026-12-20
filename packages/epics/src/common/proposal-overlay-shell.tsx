@@ -78,12 +78,45 @@ export function ProposalOverlayShell({
     spaceAccentPortalStyle,
     '--space-theme-paper',
   );
-  const energyType =
-    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-font') ===
-    'energy';
-  const softButton =
-    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-button-radius') ===
-    '8px';
+  const fontKind = spaceThemeStyleValue(
+    spaceAccentPortalStyle,
+    '--space-theme-font',
+  );
+  const look = spaceThemeStyleValue(
+    spaceAccentPortalStyle,
+    '--space-theme-look',
+  );
+  const energyType = fontKind === 'energy';
+  const brandType = fontKind === 'brand';
+  const buttonRadius = spaceThemeStyleValue(
+    spaceAccentPortalStyle,
+    '--space-button-radius',
+  );
+  const buttonShape =
+    buttonRadius === '999px'
+      ? 'pill'
+      : buttonRadius === '8px'
+      ? 'soft'
+      : 'square';
+  const cardSoft =
+    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-card-radius') ===
+    '16px';
+  const gradient = Boolean(
+    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-accent-end'),
+  );
+  const sentence =
+    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-label') ===
+    'sentence';
+  const darkPage =
+    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-page') ===
+    'dark';
+  const selection = Boolean(
+    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-selection'),
+  );
+  const raised = Boolean(
+    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-raised') ||
+      spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-raised-dark'),
+  );
   const overlayPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -247,10 +280,21 @@ export function ProposalOverlayShell({
               style={spaceAccentPortalStyle}
               data-space-accent-scope
               data-space-theme={themePaper ? 'fixed' : undefined}
-              data-space-font={energyType ? 'energy' : undefined}
-              data-space-button={
-                themePaper ? (softButton ? 'soft' : 'square') : undefined
+              data-space-look={
+                themePaper && (look === 'brand' || look === 'energy')
+                  ? look
+                  : undefined
               }
+              data-space-font={
+                energyType ? 'energy' : brandType ? 'brand' : undefined
+              }
+              data-space-button={themePaper ? buttonShape : undefined}
+              data-space-card={themePaper && cardSoft ? 'soft' : undefined}
+              data-space-label={themePaper && sentence ? 'sentence' : undefined}
+              data-space-fill={themePaper && gradient ? 'gradient' : undefined}
+              data-space-page={themePaper && darkPage ? 'dark' : undefined}
+              data-space-selection={themePaper && selection ? '' : undefined}
+              data-space-raised={themePaper && raised ? '' : undefined}
             >
               <div
                 ref={overlayPanelRef}

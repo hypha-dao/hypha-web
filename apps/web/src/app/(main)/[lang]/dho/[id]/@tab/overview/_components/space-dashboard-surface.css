@@ -55,6 +55,18 @@
   backdrop-filter: none;
 }
 
+html.dark:has([data-space-page='dark'])
+  .space-dashboard-surface
+  :is(.craft-card, .craft-card-interactive),
+html.dark-theme:has([data-space-page='dark'])
+  .space-dashboard-surface
+  :is(.craft-card, .craft-card-interactive),
+html[data-theme='dark']:has([data-space-page='dark'])
+  .space-dashboard-surface
+  :is(.craft-card, .craft-card-interactive) {
+  background-color: var(--card) !important;
+}
+
 .space-dashboard-surface .craft-card-interactive:hover,
 .space-dashboard-surface :is(a, button):focus-visible > .craft-card-interactive,
 .space-dashboard-surface .craft-card-interactive:focus-visible,

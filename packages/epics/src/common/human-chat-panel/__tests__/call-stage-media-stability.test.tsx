@@ -181,8 +181,8 @@ describe('call stage keeps media nodes and bindings', () => {
               flashId: 2,
             }
           : { mood: null, emoji: [], flashId: null },
-      isHandRaised: (userId) => userId === ANA,
-      getRaiseHandOrder: (userId) => (userId === ANA ? 1 : null),
+      isAttentionShown: (userId) => userId === ANA,
+      getAttentionOrder: (userId) => (userId === ANA ? 1 : null),
     });
     expectMediaUntouched(before);
   });
@@ -812,6 +812,11 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
       media.resizeStage(470, 290);
     });
     expect(resolved()).toBe('mycelium');
+    expect(ring()).not.toBeNull();
+    /** The call stays on the last speaker through silence, so also while they are Away. */
+    update({ isAway: (userId) => userId === ANA });
+    expect(ring()).toBeNull();
+    update({ isAway: undefined });
     expect(ring()).not.toBeNull();
     update({ activeSpeakerKey: null });
     expect(ring()).toBeNull();

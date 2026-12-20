@@ -398,6 +398,7 @@ function EditHealthDialog({
                   setState(s);
                   setMarker(defaultMarkerForState(s));
                 }}
+                aria-pressed={state === s}
                 className={cn(
                   'px-2.5 py-1 text-[11px] font-semibold',
                   state === s
@@ -859,6 +860,7 @@ function UpdatesTab({
           <button
             type="button"
             onClick={() => setAuthorFilter(null)}
+            aria-pressed={authorFilter === null}
             className={cn(
               'px-2.5 py-1 text-[11px] font-semibold',
               authorFilter === null
@@ -873,6 +875,7 @@ function UpdatesTab({
               key={author}
               type="button"
               onClick={() => setAuthorFilter(author)}
+              aria-pressed={authorFilter === author}
               className={cn(
                 'px-2.5 py-1 text-[11px] font-semibold',
                 authorFilter === author
@@ -2490,6 +2493,7 @@ export function SpaceQuestDetail({
                 key={status}
                 type="button"
                 onClick={() => setNextStatus(status)}
+                aria-pressed={nextStatus === status}
                 className={cn(
                   'px-2.5 py-1 text-[11px] font-semibold',
                   nextStatus === status

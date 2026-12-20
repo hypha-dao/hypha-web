@@ -16,6 +16,10 @@ import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { mutate } from 'swr';
 import { SignalImagePicker } from '../../coherence/components/signal-image-picker';
+import {
+  readSpaceThemeDraft,
+  writeSpaceThemeDraft,
+} from '../utils/space-theme-draft';
 import { useSpaceThemePreview } from './space-theme-preview';
 
 const THEME_IMAGE_COUNT = 4;
@@ -66,57 +70,118 @@ function savedThemeMatches(
     (saved.accent ?? '') === (wanted.accent ?? '') &&
     (saved.accentDeep ?? '') === (wanted.accentDeep ?? '') &&
     (saved.paper ?? '') === (wanted.paper ?? '') &&
-    (saved.ink ?? '') === (wanted.ink ?? '')
+    (saved.ink ?? '') === (wanted.ink ?? '') &&
+    (saved.fontHeading ?? '') === (wanted.fontHeading ?? '') &&
+    (saved.fontBody ?? '') === (wanted.fontBody ?? '') &&
+    (saved.card ?? '') === (wanted.card ?? '') &&
+    (saved.labelCase ?? '') === (wanted.labelCase ?? '') &&
+    (saved.paperDark ?? '') === (wanted.paperDark ?? '') &&
+    (saved.inkDark ?? '') === (wanted.inkDark ?? '') &&
+    (saved.accentEnd ?? '') === (wanted.accentEnd ?? '') &&
+    (saved.selection ?? '') === (wanted.selection ?? '') &&
+    (saved.selectionDark ?? '') === (wanted.selectionDark ?? '') &&
+    (saved.panel ?? '') === (wanted.panel ?? '') &&
+    (saved.panelDark ?? '') === (wanted.panelDark ?? '') &&
+    (saved.line ?? '') === (wanted.line ?? '') &&
+    (saved.lineDark ?? '') === (wanted.lineDark ?? '') &&
+    (saved.muted ?? '') === (wanted.muted ?? '') &&
+    (saved.mutedDark ?? '') === (wanted.mutedDark ?? '') &&
+    (saved.input ?? '') === (wanted.input ?? '') &&
+    (saved.inputDark ?? '') === (wanted.inputDark ?? '') &&
+    (saved.raised ?? '') === (wanted.raised ?? '') &&
+    (saved.raisedDark ?? '') === (wanted.raisedDark ?? '') &&
+    (saved.toggle ?? '') === (wanted.toggle ?? '') &&
+    (saved.toggleDark ?? '') === (wanted.toggleDark ?? '')
   );
 }
 
 const THEME_IMAGE_LIMIT = 500_000;
+/** Matches the propose API note cap. The box stays three rows and scrolls. */
+const THEME_NOTE_MAX = 8000;
 
-function canvasJpeg(
-  image: HTMLImageElement,
+function canvasJpegFromSource(
+  source: CanvasImageSource,
+  width: number,
+  height: number,
   maxEdge: number,
   quality: number,
 ): string {
-  const longest = Math.max(image.width, image.height);
+  const longest = Math.max(width, height);
   const scale = longest > 0 ? Math.min(1, maxEdge / longest) : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(image.width * scale));
-  canvas.height = Math.max(1, Math.round(image.height * scale));
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
   const context = canvas.getContext('2d');
   if (!context) return '';
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/jpeg', quality).split(',')[1] ?? '';
 }
 
-/** A screenshot is shrunk so the proposal can carry it. */
-function readThemeImage(
+function jpegFromDrawnSource(
+  source: CanvasImageSource,
+  width: number,
+  height: number,
+): { mediaType: string; dataBase64: string } {
+  let data = canvasJpegFromSource(source, width, height, 1400, 0.72);
+  if (data.length > THEME_IMAGE_LIMIT) {
+    data = canvasJpegFromSource(source, width, height, 960, 0.6);
+  }
+  if (data.length > THEME_IMAGE_LIMIT) {
+    data = canvasJpegFromSource(source, width, height, 720, 0.5);
+  }
+  if (!data || data.length > THEME_IMAGE_LIMIT) {
+    throw new Error('propose_failed');
+  }
+  return { mediaType: 'image/jpeg', dataBase64: data };
+}
+
+/** Prefer createImageBitmap — more reliable for large Mac screenshots than Image(). */
+async function readThemeImageViaBitmap(
   file: File,
 ): Promise<{ mediaType: string; dataBase64: string }> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => {
-      let data = canvasJpeg(image, 1400, 0.72);
-      if (data.length > THEME_IMAGE_LIMIT) data = canvasJpeg(image, 960, 0.6);
-      if (data.length > THEME_IMAGE_LIMIT) data = canvasJpeg(image, 720, 0.5);
-      URL.revokeObjectURL(url);
-      if (!data || data.length > THEME_IMAGE_LIMIT) {
-        reject(new Error('propose_failed'));
-        return;
-      }
-      resolve({ mediaType: 'image/jpeg', dataBase64: data });
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('propose_failed'));
-    };
-    image.src = url;
-  });
+  const bitmap = await createImageBitmap(file);
+  try {
+    return jpegFromDrawnSource(bitmap, bitmap.width, bitmap.height);
+  } finally {
+    bitmap.close();
+  }
+}
+
+/** Fallback still re-encodes to JPEG so original bytes never leave the panel. */
+async function readThemeImageViaHtmlImage(
+  file: File,
+): Promise<{ mediaType: string; dataBase64: string }> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error('propose_failed'));
+      element.src = url;
+    });
+    return jpegFromDrawnSource(image, image.naturalWidth, image.naturalHeight);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** A screenshot is shrunk so the proposal can carry it. */
+async function readThemeImage(
+  file: File,
+): Promise<{ mediaType: string; dataBase64: string }> {
+  try {
+    return await readThemeImageViaBitmap(file);
+  } catch {
+    return readThemeImageViaHtmlImage(file);
+  }
 }
 
 async function readFiles(files: File[]) {
   const images = await Promise.all(
-    files.slice(0, THEME_IMAGE_COUNT).map(readThemeImage),
+    files
+      .filter((file) => file instanceof File)
+      .slice(0, THEME_IMAGE_COUNT)
+      .map(readThemeImage),
   );
   return images.filter((image) => image.dataBase64);
 }
@@ -201,25 +266,96 @@ export function SpaceThemeControl({
   const [busy, setBusy] = React.useState<'propose' | 'save' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const proposalTicket = React.useRef(0);
+  const saveTicket = React.useRef(0);
+  const skipDraftWrite = React.useRef(true);
 
   const brandTheme =
     brandDraft ?? (savedTheme?.template === 'brand' ? savedTheme : null);
 
+  React.useLayoutEffect(() => {
+    skipDraftWrite.current = true;
+    const draft = readSpaceThemeDraft(spaceSlug);
+    setLink(draft.link);
+    setNote(draft.note);
+    setVideoUrl(draft.videoUrl);
+    setShowVideo(draft.showVideo);
+    setFiles(draft.files);
+    setDocuments(draft.documents);
+    setChoice(draft.choice);
+    if (draft.brandDraft) setBrandDraft(draft.brandDraft);
+    if (draft.choice) {
+      const theme =
+        draft.choice === 'energy'
+          ? ENERGY_SPACE_THEME
+          : draft.choice === 'hypha'
+          ? null
+          : draft.brandDraft ??
+            (savedTheme?.template === 'brand' ? savedTheme : null);
+      setPreview?.({
+        slug: spaceSlug,
+        paint: resolveSpaceThemePaint(theme, false),
+      });
+    }
+  }, [spaceSlug, setPreview]);
+
+  React.useEffect(() => {
+    if (skipDraftWrite.current) {
+      skipDraftWrite.current = false;
+      return;
+    }
+    writeSpaceThemeDraft(spaceSlug, {
+      link,
+      note,
+      videoUrl,
+      showVideo,
+      choice,
+      brandDraft,
+      files,
+      documents,
+    });
+  }, [
+    spaceSlug,
+    link,
+    note,
+    videoUrl,
+    showVideo,
+    choice,
+    brandDraft,
+    files,
+    documents,
+  ]);
+
   React.useEffect(() => {
     return () => {
       proposalTicket.current += 1;
+      saveTicket.current += 1;
       setPreview?.(null);
     };
   }, [setPreview]);
 
-  // Editing references must not apply a stale proposal that was already in flight.
+  // Fingerprint content, not array identity — a new File[] reference must not
+  // cancel an in-flight propose after setBusy re-renders the picker.
+  const referenceFingerprint = React.useMemo(
+    () =>
+      [
+        link,
+        note,
+        showVideo ? videoUrl : '',
+        files
+          .map((file) => `${file.name}:${file.size}:${file.lastModified}`)
+          .join('|'),
+        documents
+          .map((file) => `${file.name}:${file.size}:${file.lastModified}`)
+          .join('|'),
+      ].join('\n'),
+    [link, note, showVideo, videoUrl, files, documents],
+  );
+
+  // Editing references invalidates a proposal only. A save keeps its own ticket.
   React.useEffect(() => {
-    setBusy((current) => {
-      if (current === 'save') return current;
-      proposalTicket.current += 1;
-      return current === 'propose' ? null : current;
-    });
-  }, [link, note, files, documents, showVideo, videoUrl]);
+    proposalTicket.current += 1;
+    setBusy((current) => (current === 'propose' ? null : current));
+  }, [referenceFingerprint]);
 
   const shown = choice ?? activeSpaceThemeChoice(savedTheme, energyEnabled);
 
@@ -252,7 +388,8 @@ export function SpaceThemeControl({
   async function saveTheme(theme: SpaceTheme | null) {
     if (!authToken) return;
     proposalTicket.current += 1;
-    const ticket = proposalTicket.current;
+    saveTicket.current += 1;
+    const ticket = saveTicket.current;
     setBusy('save');
     setError(null);
     try {
@@ -279,14 +416,14 @@ export function SpaceThemeControl({
       // Always refresh the shared cache — the write already landed even if this
       // panel unmounted or the member picked another template while saving.
       await mutate(`/api/v1/spaces/${saved.slug || spaceSlug}`);
-      if (ticket !== proposalTicket.current) return;
+      if (ticket !== saveTicket.current) return;
       setChoice(null);
       setPreview?.(null);
     } catch (cause) {
-      if (ticket !== proposalTicket.current) return;
+      if (ticket !== saveTicket.current) return;
       setError(cause instanceof Error ? cause.message : t('saveError'));
     } finally {
-      if (ticket === proposalTicket.current) setBusy(null);
+      if (ticket === saveTicket.current) setBusy(null);
     }
   }
 
@@ -298,8 +435,15 @@ export function SpaceThemeControl({
     try {
       const images = await readFiles(files);
       const attachmentDocs = await readThemeDocuments(documents);
+      if (ticket !== proposalTicket.current) return;
       const siteLink = link.trim();
       const videoLink = showVideo ? videoUrl.trim() : '';
+      const composedNote = [note.trim(), videoLink ? `Video: ${videoLink}` : '']
+        .filter(Boolean)
+        .join('\n');
+      if (composedNote.length > THEME_NOTE_MAX) {
+        throw new Error('propose_failed');
+      }
       const response = await fetch('/api/v1/spaces/theme', {
         method: 'POST',
         headers: {
@@ -310,10 +454,7 @@ export function SpaceThemeControl({
           spaceId,
           // Website only — a video URL is a note hint, not a page to fetch.
           link: siteLink || undefined,
-          note:
-            [note.trim(), videoLink ? `Video: ${videoLink}` : '']
-              .filter(Boolean)
-              .join('\n') || undefined,
+          note: composedNote || undefined,
           images,
           documents: attachmentDocs.length > 0 ? attachmentDocs : undefined,
         }),
@@ -367,7 +508,7 @@ export function SpaceThemeControl({
             type="button"
             aria-pressed={shown === item}
             disabled={busy === 'save'}
-            className="border border-border/70 px-3 py-2 text-left text-sm aria-pressed:border-foreground disabled:opacity-50"
+            className="flex flex-col border border-border/70 px-3 py-2 text-left text-sm aria-pressed:border-foreground disabled:opacity-50"
             onClick={() => previewChoice(item)}
           >
             <span className="font-medium">{t(item)}</span>
@@ -397,9 +538,9 @@ export function SpaceThemeControl({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder={t('notePlaceholder')}
-              maxLength={1000}
+              maxLength={THEME_NOTE_MAX}
               rows={3}
-              className="border border-border/70 bg-transparent px-3 py-2"
+              className="h-[calc(3lh+1rem)] max-h-[calc(3lh+1rem)] resize-none overflow-y-auto overscroll-contain border border-border/70 bg-transparent px-3 py-2"
             />
           </label>
           <div className="flex flex-col gap-3 text-sm">
@@ -419,7 +560,7 @@ export function SpaceThemeControl({
                   onOversizedFiles={(tooLarge) => {
                     setError(tooLarge ? t('imagesTooLarge') : null);
                   }}
-                  disabled={busy === 'save'}
+                  disabled={busy !== null}
                   beside={
                     <button
                       type="button"

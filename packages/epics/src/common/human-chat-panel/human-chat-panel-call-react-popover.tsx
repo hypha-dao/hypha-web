@@ -7,16 +7,12 @@ import {
   ChevronRight,
   ChevronUp,
   Heart,
-  Hourglass,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { CallMood } from '@hypha-platform/core/client';
 import { useIsMobile } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import {
-  CALL_BE_RIGHT_BACK_EMOJI,
-  CALL_REACTION_EMOJIS,
-} from './call-zoom-reaction-catalog';
+import { CALL_REACTION_EMOJIS } from './call-zoom-reaction-catalog';
 import { CallStateIcon } from './call-state-icons';
 import { MOOD_LABEL_KEY } from './call-tile-state';
 import { callAccentToolbarHeartActive } from './call-accent-alert-styles';
@@ -46,6 +42,7 @@ type HumanChatPanelCallReactPopoverProps = {
   /** Emoji and moods need the own call membership to point at. */
   reactionsSendReady?: boolean;
   localHandRaised: boolean;
+  localAway?: boolean;
   /** The own mood while it runs: the mood buttons wait it out. */
   localMood?: CallMood | null;
   /** The own emoji sends are at their limit for a moment. */
@@ -53,6 +50,7 @@ type HumanChatPanelCallReactPopoverProps = {
   onSendReaction: (emoji: string) => void;
   onSendMood?: (mood: CallMood) => void;
   onToggleRaiseHand: () => void;
+  onToggleAway?: () => void;
   /** `floating`: the call surface's bar (light glyphs on dark glass). */
   variant?: 'inBanner' | 'floating';
   /** Floating bar button size. */
@@ -97,11 +95,13 @@ export function HumanChatPanelCallReactPopover({
   disabled = false,
   reactionsSendReady = true,
   localHandRaised,
+  localAway = false,
   localMood = null,
   localEmojiCapped = false,
   onSendReaction,
   onSendMood,
   onToggleRaiseHand,
+  onToggleAway,
   variant = 'inBanner',
   buttonPx = 36,
   popoverSide = 'top',
@@ -133,7 +133,9 @@ export function HumanChatPanelCallReactPopover({
     setOpen(false);
   };
 
-  const reactTriggerActive = open || localHandRaised;
+  /** Yellow while our own Attention or Away is on: the menu behind it is where to end it. */
+  const statusOn = localHandRaised || localAway;
+  const reactTriggerActive = open || statusOn;
   /** Points where the menu opens. */
   const Chevron =
     popoverSide === 'bottom'
@@ -216,8 +218,8 @@ export function HumanChatPanelCallReactPopover({
             className={cn(
               isFull ? FLOATING_HEART_SIZE[buttonPx] : 'h-4 w-4',
               isFull
-                ? /** Bar glyph: yellow and filled while the hand is raised, white otherwise. */
-                  localHandRaised
+                ? /** Bar glyph: yellow and filled while a status is on, white otherwise. */
+                  statusOn
                   ? 'fill-yellow-300/40 stroke-yellow-300 text-yellow-300'
                   : 'fill-none stroke-white text-white'
                 : reactTriggerActive
@@ -324,21 +326,24 @@ export function HumanChatPanelCallReactPopover({
               </button>
               <button
                 type="button"
-                role="menuitem"
-                disabled={emojiActionsDisabled}
-                data-testid="call-be-right-back-button"
-                className={statusButtonClass}
-                title={t('callReactBeRightBack')}
-                onClick={() => handleSend(CALL_BE_RIGHT_BACK_EMOJI)}
+                role="menuitemcheckbox"
+                aria-checked={localAway}
+                /** Coming back always works; going Away needs the call. */
+                disabled={localAway ? disabled : emojiActionsDisabled}
+                data-testid="call-away-button"
+                className={cn(
+                  statusButtonClass,
+                  localAway && menuButtonPressedClass,
+                )}
+                onClick={() => {
+                  onToggleAway?.();
+                  setOpen(false);
+                }}
               >
-                <Hourglass
-                  width={18}
-                  height={18}
-                  className="shrink-0"
-                  strokeWidth={1.75}
-                  aria-hidden
-                />
-                <span>{t('callReactBeRightBack')}</span>
+                <CallStateIcon kind="away" sizePx={18} className="shrink-0" />
+                <span>
+                  {localAway ? t('callReactImBack') : t('callReactAway')}
+                </span>
               </button>
             </div>
           </div>

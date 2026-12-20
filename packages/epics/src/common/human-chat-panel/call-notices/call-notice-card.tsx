@@ -204,7 +204,16 @@ export const CallNoticeCard = forwardRef<
           </p>
           {notice.detail ? (
             <p className={cn(size.detail, 'leading-snug text-white/80')}>
-              {notice.detail}
+              {notice.detailParts
+                ? notice.detailParts.map((part, index) => (
+                    <span
+                      key={index}
+                      className={part.dim ? 'text-white/50' : undefined}
+                    >
+                      {part.text}
+                    </span>
+                  ))
+                : notice.detail}
             </p>
           ) : null}
         </div>
