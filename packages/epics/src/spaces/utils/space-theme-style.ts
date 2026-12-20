@@ -9,11 +9,15 @@ import {
 export function spaceThemeScopeStyle(
   paint: SpaceThemePaint,
 ): React.CSSProperties {
+  const paperDark = paint.paperDark ?? paint.ink;
+  const inkDark = paint.inkDark ?? paint.paper;
   return {
     '--space-theme-accent': paint.accent,
     '--space-theme-deep': paint.accentDeep,
     '--space-theme-paper': paint.paper,
     '--space-theme-ink': paint.ink,
+    '--space-theme-paper-dark': paperDark,
+    '--space-theme-ink-dark': inkDark,
     '--space-theme-font':
       paint.template === 'energy'
         ? 'energy'
@@ -34,6 +38,7 @@ export function spaceThemeScopeStyle(
             paint.fontBody ?? paint.fontHeading ?? 'Manrope',
         }
       : {}),
+    ...(paint.accentEnd ? { '--space-theme-accent-end': paint.accentEnd } : {}),
     '--space-accent-solid': paint.accent,
     '--space-accent-solid-hover': accentHoverFill(paint.accent, paint.ink),
     '--space-accent-contrast': paint.ink,
@@ -44,6 +49,10 @@ export function spaceThemeScopeStyle(
         : paint.button === 'soft'
         ? '8px'
         : '0px',
+    '--space-card-radius': paint.card === 'soft' ? '16px' : '0px',
+    ...(paint.labelCase === 'sentence'
+      ? { '--space-theme-label': 'sentence' }
+      : {}),
   } as React.CSSProperties;
 }
 

@@ -1,6 +1,7 @@
-import type {
-  SpaceTheme,
-  SpaceThemeTemplate,
+import {
+  parseSpaceTheme,
+  type SpaceTheme,
+  type SpaceThemeTemplate,
 } from '@hypha-platform/core/space/theme';
 
 const DRAFT_PREFIX = 'hypha.space-theme-draft:';
@@ -40,17 +41,8 @@ function asTemplate(value: unknown): SpaceThemeTemplate | null {
 }
 
 function asBrandDraft(value: unknown): SpaceTheme | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const draft = value as SpaceTheme;
-  if (draft.template !== 'brand') return null;
-  if (
-    draft.button !== 'square' &&
-    draft.button !== 'soft' &&
-    draft.button !== 'pill'
-  ) {
-    return null;
-  }
-  return draft;
+  const draft = parseSpaceTheme(value);
+  return draft?.template === 'brand' ? draft : null;
 }
 
 function readStoredText(

@@ -214,39 +214,10 @@ export function SpaceAccentFromImages({
   const setPortalStyles = useSetSpaceAccentPortalStyles();
   const documentMirroredKeysRef = React.useRef<string[]>([]);
   const samplingReady = useAfterIdle(true);
-  const fixedAccent = fixedTheme?.accent;
-  const fixedDeep = fixedTheme?.accentDeep;
-  const fixedPaper = fixedTheme?.paper;
-  const fixedInk = fixedTheme?.ink;
-  const fixedButton = fixedTheme?.button;
-  const fixedTemplate = fixedTheme?.template;
   const fixedStyle = React.useMemo(() => {
-    if (
-      !fixedAccent ||
-      !fixedDeep ||
-      !fixedPaper ||
-      !fixedInk ||
-      !fixedButton ||
-      !fixedTemplate
-    ) {
-      return null;
-    }
-    return spaceThemeScopeStyle({
-      accent: fixedAccent,
-      accentDeep: fixedDeep,
-      paper: fixedPaper,
-      ink: fixedInk,
-      button: fixedButton,
-      template: fixedTemplate,
-    });
-  }, [
-    fixedAccent,
-    fixedButton,
-    fixedDeep,
-    fixedInk,
-    fixedPaper,
-    fixedTemplate,
-  ]);
+    if (!fixedTheme) return null;
+    return spaceThemeScopeStyle(fixedTheme);
+  }, [fixedTheme]);
 
   React.useEffect(() => {
     if (!fixedStyle) return;
@@ -349,6 +320,11 @@ export function SpaceAccentFromImages({
       data-space-accent-scope
       data-space-theme={fixedStyle ? 'fixed' : undefined}
       data-space-button={fixedTheme ? fixedTheme.button : undefined}
+      data-space-card={fixedTheme?.card === 'soft' ? 'soft' : undefined}
+      data-space-label={
+        fixedTheme?.labelCase === 'sentence' ? 'sentence' : undefined
+      }
+      data-space-fill={fixedTheme?.accentEnd ? 'gradient' : undefined}
       className={cn(className)}
       style={fixedStyle ?? DEFAULT_SPACE_SCOPE_STYLE}
     >

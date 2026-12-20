@@ -8,7 +8,7 @@
 
 One control on **Space configuration**, called **Theme**.
 
-It changes the colours and the button shape inside that space. Energy also uses the Hypha Energy fonts. The page stays the same: same screens, same cards, same navigation.
+It changes the colours and the button shape inside that space. Energy also uses the Hypha Energy fonts. A brand theme can also take fonts, card corners, label case, a button gradient, and a dark palette from its references. The screens and the navigation stay.
 
 A member picks one of three looks:
 
@@ -30,7 +30,7 @@ Any space can use any of the three. Energy is the starting look for energy commu
 
 ## What a theme stores
 
-Five values. A template or the AI writes them. The member never edits them one by one.
+A template or the AI writes the stored values. The member never edits them one by one.
 
 | Value        | Energy template | Hypha template                             |
 | ------------ | --------------- | ------------------------------------------ |
@@ -40,17 +40,17 @@ Five values. A template or the AI writes them. The member never edits them one b
 | Ink          | `#0b1410`       | Today's ink                                |
 | Button shape | Square, 0       | Square, 0                                  |
 
-Dark mode is calculated from the same values (paper and ink swap, accent stays). The member does not set a second theme.
+Dark mode swaps paper and ink unless a brand theme names a dark page and dark text. The member does not edit those by hand.
 
 The Energy template also sets type: Hanken Grotesk for text and titles, Space Mono for the small uppercase labels. Hypha keeps Manrope, Sora, and IBM Plex Mono. A brand theme can set a heading face and a body face from its references. If the references name no font, Hypha type stays.
 
-These Energy colours are the live tokens on the Energy Hub (`--hypha`, `--hypha-deep`, `--bone`, `--forest`). Cards, panels, and buttons are square (`--radius: 0`). A resting outline is the ink line, forest at 15% (`--line`). A selected or hovered outline uses the accent. Hypha stays square. A brand theme can be soft when its references show a modest corner, or pill when they show fully rounded ends.
+These Energy colours are the live tokens on the Energy Hub (`--hypha`, `--hypha-deep`, `--bone`, `--forest`). Cards, panels, and buttons are square (`--radius: 0`). A resting outline is the ink line, forest at 15% (`--line`). A selected or hovered outline uses the accent. Hypha stays square. A brand theme can be soft when its references show a modest corner, or pill when they show fully rounded ends. A pill brand also rounds tabs, tags, and badges. Soft cards are 16 px. Sentence case drops the uppercase labels. A primary button can be a gradient when the references show one. Button text stays the ink, so it remains readable.
 
 ## What else is required, and what is not
 
 These come with the theme. They are not extra settings:
 
-- Solid buttons keep the accent fill. On Energy the label is ink `#0b1410` on `#6ccb3f`.
+- Solid buttons keep the accent fill, or a brand gradient when the references show one. The label is the ink. On Energy that is `#0b1410` on `#6ccb3f`.
 - Selected navigation uses a pale tint of the accent as its fill. The label stays ink on paper, and paper on ink in dark mode.
 - Key figures and the focus ring use a contrast-adjusted shade of the accent for that surface. On Energy in light mode that is accent deep `#3d7821` on paper `#f4f1e8`, which clears 4.5:1. In dark mode they use the accent `#6ccb3f` on ink `#0b1410`. The bright accent is not used as text on the light paper.
 - The AI must pass a contrast check before the member sees a preview. If the brand colour fails, the AI adjusts the button fill or the text on it and says so in one line.
@@ -59,7 +59,7 @@ These come with the theme. They are not extra settings:
 
 Left out, on purpose:
 
-- A manual font picker, layout, card structure, navigation items
+- A manual font picker, layout, navigation items
 - Logo and banner (already on space configuration)
 - A colour picker, a radius slider, custom CSS, per-screen themes
 - A separate mobile palette
@@ -74,8 +74,8 @@ Implementation stays inside that:
 1. Add one `theme` jsonb column on `spaces`. Empty means "use the default above".
 2. When an Energy or brand theme is saved, it replaces image sampling for that space. A saved Hypha look keeps sampling from the banner and logo, so its accent follows image changes.
 3. Paint it with the existing space-accent variables, scoped to the space. Generate the accent scale from one hex with the helpers in `extract-space-accent.ts`.
-4. Soft buttons are a space-scoped radius on the button, not a new button component. Cards, menus, and the page frame stay as they are.
-5. **Your brand** is one server action. It accepts the images, one `https` link, or the note, and returns all five values in the table. Button shape is square, soft, or pill, chosen by matching the references. Pill is fully rounded ends. If they do not show a corner, it stays square. The uploads are reference material for that call. They are not published and they do not replace the banner or logo. The link fetch allows public `https` only.
+4. Soft and pill radii are space-scoped, not a new button component. Menus and the page frame stay as they are.
+5. **Your brand** is one server action. It accepts the images, one `https` link, or the note, and returns the colours, button shape, and any brand extras named in the references. Button shape is square, soft, or pill. Pill is fully rounded ends. If they do not show a corner, it stays square. The uploads are reference material for that call. They are not published and they do not replace the banner or logo. The link fetch allows public `https` only.
 
 ## If this has to be split
 
@@ -93,4 +93,4 @@ If it must be cut:
 - **AC-3** Given a member who can edit space configuration, when they choose Hypha or Energy and apply, then that look is saved and survives reload.
 - **AC-4** Given screenshots, one link, or a colour note, when the member asks for a brand theme, then they see one preview on the real space and can apply or discard it.
 - **AC-5** Given a brand colour that would fail contrast, when the AI proposes a theme, then the preview is already adjusted, and buttons, key figures, and the focus ring stay readable in light and dark.
-- **AC-6** Given any theme, when the member moves through the space, then screen structure and cards are unchanged. Hypha keeps today's fonts. A brand theme uses the heading and body faces from its references when those are named. Energy uses Hanken Grotesk, with Space Mono on the small uppercase labels. Energy cards stay square, and their resting outline is the Energy line.
+- **AC-6** Given any theme, when the member moves through the space, then screen structure and navigation stay. Hypha keeps today's fonts, square cards, and uppercase labels. A brand theme uses the heading and body faces, card corners, label case, button gradient, and dark palette from its references when those are named. Energy uses Hanken Grotesk, with Space Mono on the small uppercase labels. Energy cards stay square, and their resting outline is the Energy line. Banner and logo stay the space images.

@@ -94,6 +94,15 @@ export function ProposalOverlayShell({
       : buttonRadius === '8px'
       ? 'soft'
       : 'square';
+  const cardSoft =
+    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-card-radius') ===
+    '16px';
+  const gradient = Boolean(
+    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-accent-end'),
+  );
+  const sentence =
+    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-label') ===
+    'sentence';
   const overlayPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -261,6 +270,9 @@ export function ProposalOverlayShell({
                 energyType ? 'energy' : brandType ? 'brand' : undefined
               }
               data-space-button={themePaper ? buttonShape : undefined}
+              data-space-card={themePaper && cardSoft ? 'soft' : undefined}
+              data-space-label={themePaper && sentence ? 'sentence' : undefined}
+              data-space-fill={themePaper && gradient ? 'gradient' : undefined}
             >
               <div
                 ref={overlayPanelRef}

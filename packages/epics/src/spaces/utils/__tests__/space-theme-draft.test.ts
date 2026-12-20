@@ -99,12 +99,17 @@ describe('space theme draft', () => {
         button: 'pill',
         fontHeading: 'Manrope',
         fontBody: 'DM Sans',
+        card: 'soft',
+        labelCase: 'sentence',
+        paperDark: '#0e221d',
       },
       files: [],
       documents: [],
     });
 
     expect(readSpaceThemeDraft(SPACE).brandDraft?.fontBody).toBe('DM Sans');
+    expect(readSpaceThemeDraft(SPACE).brandDraft?.card).toBe('soft');
+    expect(readSpaceThemeDraft(SPACE).brandDraft?.paperDark).toBe('#0e221d');
   });
 
   it('does not restore a draft stored for another space', () => {

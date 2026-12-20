@@ -1,14 +1,18 @@
 /**
- * A space theme is colours, button shape, and optional brand fonts.
+ * A space theme is colours, button shape, and optional brand extras.
  * Hypha keeps sampling its accent from images.
  * Energy and brand themes replace that sampling.
  */
 
 export const SPACE_THEME_TEMPLATES = ['hypha', 'energy', 'brand'] as const;
 export const SPACE_BUTTON_SHAPES = ['square', 'soft', 'pill'] as const;
+export const SPACE_CARD_SHAPES = ['square', 'soft'] as const;
+export const SPACE_LABEL_CASES = ['upper', 'sentence'] as const;
 
 export type SpaceThemeTemplate = (typeof SPACE_THEME_TEMPLATES)[number];
 export type SpaceButtonShape = (typeof SPACE_BUTTON_SHAPES)[number];
+export type SpaceCardShape = (typeof SPACE_CARD_SHAPES)[number];
+export type SpaceLabelCase = (typeof SPACE_LABEL_CASES)[number];
 
 export type SpaceTheme = {
   template: SpaceThemeTemplate;
@@ -21,6 +25,16 @@ export type SpaceTheme = {
   fontHeading?: string;
   /** Brand body and label face. Omitted keeps Hypha text. */
   fontBody?: string;
+  /** Soft cards are 16 px. Omitted keeps square cards. */
+  card?: SpaceCardShape;
+  /** Sentence case drops the Hypha uppercase labels. */
+  labelCase?: SpaceLabelCase;
+  /** Dark page. Omitted swaps light paper and ink. */
+  paperDark?: string;
+  /** Dark text. Omitted swaps light paper and ink. */
+  inkDark?: string;
+  /** Second stop of a primary-button gradient. Omitted keeps a solid fill. */
+  accentEnd?: string;
   /** Set when contrast adjustment changed a brand colour. */
   note?: string;
 };
@@ -34,6 +48,11 @@ export type SpaceThemePaint = {
   button: SpaceButtonShape;
   fontHeading?: string;
   fontBody?: string;
+  card?: SpaceCardShape;
+  labelCase?: SpaceLabelCase;
+  paperDark?: string;
+  inkDark?: string;
+  accentEnd?: string;
   /** Carries template identity so Energy fonts are not inferred from colours. */
   template: 'energy' | 'brand';
 };
@@ -254,7 +273,67 @@ export function parseSpaceTheme(value: unknown): SpaceTheme | null {
     ink: optionalHex(record.ink),
     fontHeading: optionalFontName(record.fontHeading),
     fontBody: optionalFontName(record.fontBody),
+    card: optionalCardShape(record.card),
+    labelCase: optionalLabelCase(record.labelCase),
+    paperDark: optionalHex(record.paperDark),
+    inkDark: optionalHex(record.inkDark),
+    accentEnd: optionalHex(record.accentEnd),
     note,
+  };
+}
+
+function optionalCardShape(value: unknown): SpaceCardShape | undefined {
+  if (typeof value === 'number' && value >= 12) return 'soft';
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim().toLowerCase();
+  if (
+    trimmed === 'soft' ||
+    trimmed === 'rounded' ||
+    trimmed === '16' ||
+    trimmed === '16px'
+  ) {
+    return 'soft';
+  }
+  if (trimmed === 'square' || trimmed === '0' || trimmed === '0px') {
+    return 'square';
+  }
+  return undefined;
+}
+
+function optionalLabelCase(value: unknown): SpaceLabelCase | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, '');
+  if (trimmed === 'sentence' || trimmed === 'sentencecase') return 'sentence';
+  if (trimmed === 'upper' || trimmed === 'uppercase') return 'upper';
+  return undefined;
+}
+
+function brandPaintExtras(
+  theme: SpaceTheme,
+): Pick<
+  SpaceThemePaint,
+  | 'fontHeading'
+  | 'fontBody'
+  | 'card'
+  | 'labelCase'
+  | 'paperDark'
+  | 'inkDark'
+  | 'accentEnd'
+> {
+  if (theme.template !== 'brand') return {};
+  return {
+    ...(theme.fontHeading ? { fontHeading: theme.fontHeading } : {}),
+    ...(theme.fontBody ? { fontBody: theme.fontBody } : {}),
+    ...(theme.card === 'soft' ? { card: 'soft' as const } : {}),
+    ...(theme.labelCase === 'sentence'
+      ? { labelCase: 'sentence' as const }
+      : {}),
+    ...(theme.paperDark ? { paperDark: theme.paperDark } : {}),
+    ...(theme.inkDark ? { inkDark: theme.inkDark } : {}),
+    ...(theme.accentEnd ? { accentEnd: theme.accentEnd } : {}),
   };
 }
 
@@ -269,12 +348,7 @@ function paintFromTheme(theme: SpaceTheme): SpaceThemePaint | null {
     ink: theme.ink,
     button: theme.button,
     template: theme.template === 'energy' ? 'energy' : 'brand',
-    ...(theme.template === 'brand' && theme.fontHeading
-      ? { fontHeading: theme.fontHeading }
-      : {}),
-    ...(theme.template === 'brand' && theme.fontBody
-      ? { fontBody: theme.fontBody }
-      : {}),
+    ...brandPaintExtras(theme),
   };
 }
 
@@ -322,6 +396,11 @@ export type BrandThemeDraft = {
   button?: string;
   fontHeading?: string;
   fontBody?: string;
+  card?: string | number;
+  labelCase?: string;
+  paperDark?: string;
+  inkDark?: string;
+  accentEnd?: string;
 };
 
 /**
@@ -339,6 +418,11 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   const fontHeading = optionalFontName(draft.fontHeading);
   const fontBody = optionalFontName(draft.fontBody) ?? fontHeading;
   const headingFace = fontHeading ?? fontBody;
+  const card = optionalCardShape(draft.card);
+  const labelCase = optionalLabelCase(draft.labelCase);
+  const paperDarkIn = optionalHex(draft.paperDark);
+  const inkDarkIn = optionalHex(draft.inkDark);
+  const accentEndIn = optionalHex(draft.accentEnd);
 
   let paper = paperIn.toLowerCase();
   let ink = inkIn.toLowerCase();
@@ -374,11 +458,39 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     accentDeep = ENERGY_SPACE_THEME.accentDeep!;
   }
 
+  let paperDark = paperDarkIn?.toLowerCase();
+  let inkDark = inkDarkIn?.toLowerCase();
+  if (paperDark || inkDark) {
+    paperDark = paperDark ?? ink;
+    inkDark = inkDark ?? paper;
+    if (contrastRatio(inkDark, paperDark) < CONTRAST_MIN) {
+      inkDark = fitAgainst(inkDark, paperDark) ?? paper;
+      if (contrastRatio(inkDark, paperDark) < CONTRAST_MIN) {
+        paperDark = fitAgainst(paperDark, inkDark) ?? ink;
+      }
+    }
+    if (contrastRatio(inkDark, paperDark) < CONTRAST_MIN) {
+      paperDark = undefined;
+      inkDark = undefined;
+    }
+  }
+
+  let accentEnd = accentEndIn?.toLowerCase();
+  if (accentEnd) {
+    accentEnd = fitAgainst(accentEnd, ink) ?? undefined;
+    if (accentEnd && contrastRatio(accentEnd, ink) < CONTRAST_MIN) {
+      accentEnd = undefined;
+    }
+  }
+
   const adjusted =
     accent !== accentIn.toLowerCase() ||
     accentDeep !== deepIn.toLowerCase() ||
     ink !== inkIn.toLowerCase() ||
-    paper !== paperIn.toLowerCase();
+    paper !== paperIn.toLowerCase() ||
+    (paperDarkIn !== undefined && paperDark !== paperDarkIn.toLowerCase()) ||
+    (inkDarkIn !== undefined && inkDark !== inkDarkIn.toLowerCase()) ||
+    (accentEndIn !== undefined && accentEnd !== accentEndIn.toLowerCase());
 
   return {
     template: 'brand',
@@ -389,6 +501,11 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     button,
     ...(headingFace ? { fontHeading: headingFace } : {}),
     ...(fontBody ? { fontBody } : {}),
+    ...(card === 'soft' ? { card } : {}),
+    ...(labelCase === 'sentence' ? { labelCase } : {}),
+    ...(paperDark ? { paperDark } : {}),
+    ...(inkDark ? { inkDark } : {}),
+    ...(accentEnd ? { accentEnd } : {}),
     note: adjusted ? 'adjusted' : undefined,
   };
 }

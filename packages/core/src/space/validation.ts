@@ -404,6 +404,20 @@ export const updateSpaceProps = {
       button: z.enum(['square', 'soft', 'pill']),
       fontHeading: z.string().max(40).optional(),
       fontBody: z.string().max(40).optional(),
+      card: z.enum(['square', 'soft']).optional(),
+      labelCase: z.enum(['upper', 'sentence']).optional(),
+      paperDark: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      inkDark: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      accentEnd: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
       note: z.string().max(200).optional(),
     })
     .superRefine((theme, ctx) => {

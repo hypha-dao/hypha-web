@@ -72,7 +72,12 @@ function savedThemeMatches(
     (saved.paper ?? '') === (wanted.paper ?? '') &&
     (saved.ink ?? '') === (wanted.ink ?? '') &&
     (saved.fontHeading ?? '') === (wanted.fontHeading ?? '') &&
-    (saved.fontBody ?? '') === (wanted.fontBody ?? '')
+    (saved.fontBody ?? '') === (wanted.fontBody ?? '') &&
+    (saved.card ?? '') === (wanted.card ?? '') &&
+    (saved.labelCase ?? '') === (wanted.labelCase ?? '') &&
+    (saved.paperDark ?? '') === (wanted.paperDark ?? '') &&
+    (saved.inkDark ?? '') === (wanted.inkDark ?? '') &&
+    (saved.accentEnd ?? '') === (wanted.accentEnd ?? '')
   );
 }
 

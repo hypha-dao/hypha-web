@@ -92,6 +92,11 @@ function parseThemeJson(raw: unknown): SpaceTheme | null {
       button?: string;
       fontHeading?: string;
       fontBody?: string;
+      card?: string;
+      labelCase?: string;
+      paperDark?: string;
+      inkDark?: string;
+      accentEnd?: string;
     };
     const accent = asHexColor(parsed.accent);
     const accentDeep = asHexColor(parsed.accentDeep);
@@ -107,6 +112,11 @@ function parseThemeJson(raw: unknown): SpaceTheme | null {
       button: parsed.button,
       fontHeading: parsed.fontHeading,
       fontBody: parsed.fontBody,
+      card: parsed.card,
+      labelCase: parsed.labelCase,
+      paperDark: parsed.paperDark,
+      inkDark: parsed.inkDark,
+      accentEnd: parsed.accentEnd,
     });
   } catch {
     return null;
@@ -526,12 +536,17 @@ export async function POST(request: NextRequest) {
     type: 'text',
     text: [
       'Extract a brand theme from the references. Reply with JSON only:',
-      '{"accent":"#RRGGBB","accentDeep":"#RRGGBB","paper":"#RRGGBB","ink":"#RRGGBB","button":"square|soft|pill","fontHeading":"Manrope","fontBody":"DM Sans"}',
+      '{"accent":"#RRGGBB","accentDeep":"#RRGGBB","paper":"#RRGGBB","ink":"#RRGGBB","button":"square|soft|pill","fontHeading":"Manrope","fontBody":"DM Sans","card":"square|soft","labelCase":"upper|sentence","paperDark":"#RRGGBB","inkDark":"#RRGGBB","accentEnd":"#RRGGBB"}',
       'If screenshots or images are attached, read their colours — that is enough.',
       'accent is the solid button colour. accentDeep is darker, for text on the light page.',
       'paper is the page background. ink is the text colour.',
       'button is "pill" when the references show fully rounded ends, "soft" when they show a modest corner, otherwise "square".',
       'fontHeading is the heading typeface name. fontBody is the body and label typeface name. Use the names in the references. Omit both when no font is named.',
+      'card is "soft" when cards have rounded corners around 16 px, otherwise "square".',
+      'labelCase is "sentence" when labels stay in sentence case. Otherwise "upper".',
+      'paperDark and inkDark are the dark-mode page and text when the references name them. Omit both to swap the light paper and ink.',
+      'accentEnd is the second stop when the primary button is a gradient. Omit it for a solid fill.',
+      'Button text stays readable. Do not use white on a light accent.',
       note ? `Note from the member: ${note}` : '',
       unreadLink
         ? 'The supplied link could not be read. Use the other references.'

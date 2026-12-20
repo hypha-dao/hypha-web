@@ -102,6 +102,30 @@ describe('resolveSpaceThemePaint', () => {
     expect(paint?.fontHeading).toBe('Manrope');
     expect(paint?.fontBody).toBe('DM Sans');
   });
+
+  it('keeps saved brand extras on the paint', () => {
+    const paint = resolveSpaceThemePaint(
+      {
+        template: 'brand',
+        accent: '#f58b39',
+        accentDeep: '#367650',
+        paper: '#fafbf5',
+        ink: '#153b32',
+        button: 'pill',
+        card: 'soft',
+        labelCase: 'sentence',
+        paperDark: '#0e221d',
+        inkDark: '#fafbf5',
+        accentEnd: '#f6971e',
+      },
+      false,
+    );
+    expect(paint?.card).toBe('soft');
+    expect(paint?.labelCase).toBe('sentence');
+    expect(paint?.paperDark).toBe('#0e221d');
+    expect(paint?.inkDark).toBe('#fafbf5');
+    expect(paint?.accentEnd).toBe('#f6971e');
+  });
 });
 
 describe('fitBrandTheme', () => {
@@ -181,6 +205,37 @@ describe('fitBrandTheme', () => {
       'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap',
     );
     expect(brandGoogleFontsHref('Manrope', 'Sora')).toBeNull();
+  });
+
+  it('keeps LocalScale extras and a readable button label', () => {
+    const fitted = fitBrandTheme({
+      accent: '#f58b39',
+      accentDeep: '#367650',
+      paper: '#fafbf5',
+      ink: '#153b32',
+      button: 'pill',
+      fontHeading: 'Manrope',
+      fontBody: 'DM Sans',
+      card: '16px',
+      labelCase: 'sentence case',
+      paperDark: '#0E221D',
+      inkDark: '#FAFBF5',
+      accentEnd: '#F6971E',
+    });
+    expect(fitted.card).toBe('soft');
+    expect(fitted.labelCase).toBe('sentence');
+    expect(fitted.paperDark).toBe('#0e221d');
+    expect(fitted.inkDark).toBe('#fafbf5');
+    expect(fitted.accentEnd).toBe('#f6971e');
+    expect(contrastRatio(fitted.accent!, fitted.ink!)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(
+      contrastRatio(fitted.accentEnd!, fitted.ink!),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(fitted.inkDark!, fitted.paperDark!),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 
   it('keeps every pair readable when an Energy fallback would break the page', () => {

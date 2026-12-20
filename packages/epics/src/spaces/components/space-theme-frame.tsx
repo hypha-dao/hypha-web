@@ -73,6 +73,13 @@ export function SpaceThemeFrame({
   const fontKind = spaceThemeStyleValue(paintStyle, '--space-theme-font');
   const energyType = fontKind === 'energy';
   const brandType = fontKind === 'brand';
+  const cardSoft =
+    spaceThemeStyleValue(paintStyle, '--space-card-radius') === '16px';
+  const gradient = Boolean(
+    spaceThemeStyleValue(paintStyle, '--space-theme-accent-end'),
+  );
+  const sentence =
+    spaceThemeStyleValue(paintStyle, '--space-theme-label') === 'sentence';
 
   return (
     <div
@@ -80,6 +87,9 @@ export function SpaceThemeFrame({
       data-space-accent-scope=""
       data-space-theme="fixed"
       data-space-button={button}
+      data-space-card={cardSoft ? 'soft' : undefined}
+      data-space-label={sentence ? 'sentence' : undefined}
+      data-space-fill={gradient ? 'gradient' : undefined}
       data-space-font={energyType ? 'energy' : brandType ? 'brand' : undefined}
       style={paintStyle}
     >
@@ -90,7 +100,7 @@ export function SpaceThemeFrame({
 }
 
 const THEME_DOCUMENT_VALUE =
-  /^(#[0-9a-fA-F]{6}|0px|8px|999px|energy|brand|default)$/;
+  /^(#[0-9a-fA-F]{6}|0px|8px|16px|999px|energy|brand|default|sentence)$/;
 const THEME_FONT_NAME = /^[A-Za-z][A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/;
 const THEME_FONT_STACK =
   /^(?:var\(--font-(?:body|heading|code-face|hanken|space-mono)\)|"[A-Za-z][A-Za-z0-9]+(?: [A-Za-z0-9]+)*"), ui-sans-serif, system-ui, sans-serif$/;
