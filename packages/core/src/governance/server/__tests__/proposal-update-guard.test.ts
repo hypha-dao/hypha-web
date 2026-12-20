@@ -80,6 +80,7 @@ describe('updating a proposal', () => {
       input({
         slug: 'p',
         leadImage: 'a.png',
+        videoUrl: 'https://youtu.be/a',
         attachments: [],
         web3ProposalId: 5,
         spaceId: 9,
@@ -92,7 +93,13 @@ describe('updating a proposal', () => {
     );
 
     expect(mocks.updateAgreementBySlug).toHaveBeenCalledWith(
-      { slug: 'p', leadImage: 'a.png', attachments: [], web3ProposalId: 5 },
+      {
+        slug: 'p',
+        leadImage: 'a.png',
+        videoUrl: 'https://youtu.be/a',
+        attachments: [],
+        web3ProposalId: 5,
+      },
       { db },
     );
   });
@@ -156,6 +163,7 @@ describe('updating a proposal', () => {
       {
         roomId: '!room:example.org',
         owner: { kind: 'proposal', slug: 'p' },
+        personId: 7,
       },
       { db },
     );

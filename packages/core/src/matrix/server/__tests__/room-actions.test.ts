@@ -17,17 +17,28 @@ const world = vi.hoisted(() => ({
   aliases: new Map<string, string>(),
   records: new Map<
     string,
-    Array<{ kind: string; id: number; spaceId: number | null }>
+    Array<{
+      kind: string;
+      id: number;
+      spaceId: number | null;
+      status?: string;
+    }>
   >(),
   /** The record a browser stores a room on, by `kind:slug` (a context section: `context:key`). */
   owners: new Map<
     string,
-    { id: number; spaceId: number | null; chatRoomId: string | null }
+    {
+      id: number;
+      spaceId: number | null;
+      chatRoomId: string | null;
+      label?: string;
+    }
   >(),
   /** Author and invited people of the quest draft a test links. */
   draft: { authorPersonId: 1, invited: [] as number[] },
   /** Who created the proposal; null when a space made it. */
   proposalCreatorId: 3 as number | null,
+  joinRequest: false,
   /** Documents the Compass section a test links is linked to. */
   sectionDocuments: [] as number[],
   /** Stored memberships as `spaceId:personId`. */
@@ -174,7 +185,11 @@ vi.mock('../room-records', async (importOriginal) => ({
   findProposalOwner: vi.fn(
     async (proposal: { documentSlug?: string; documentId?: number }) =>
       proposal.documentSlug === 'the-proposal' || proposal.documentId === 1
-        ? { spaceId: SUB.id, creatorId: world.proposalCreatorId }
+        ? {
+            spaceId: SUB.id,
+            creatorId: world.proposalCreatorId,
+            joinRequest: world.joinRequest,
+          }
         : null,
   ),
 }));
@@ -311,10 +326,14 @@ function seedRoom(
   });
 }
 
-const link = (kind: string, spaceId = SUB.id, roomId = ROOM) =>
-  world.records.set(roomId, [
-    ...(world.records.get(roomId) ?? []),
-    { kind, id: 1, spaceId },
+const link = (
+  kind: string,
+  spaceId = SUB.id,
+  { id = 1, status = 'proposed' }: { id?: number; status?: string } = {},
+) =>
+  world.records.set(ROOM, [
+    ...(world.records.get(ROOM) ?? []),
+    { kind, id, spaceId, ...(kind === 'quest' ? { status } : {}) },
   ]);
 
 const membership = (name: string, roomId = ROOM) =>
@@ -336,6 +355,7 @@ beforeEach(() => {
   world.draft.authorPersonId = PEOPLE.member!.id;
   world.draft.invited = [];
   world.proposalCreatorId = PEOPLE.peer!.id;
+  world.joinRequest = false;
   world.sectionDocuments = [];
   world.stored.add(`${SUB.id}:${PEOPLE.member!.id}`);
   world.stored.add(`${SUB.id}:${PEOPLE.peer!.id}`);
@@ -587,8 +607,9 @@ describe('creating a room', () => {
     },
   );
 
-  it('proposal: a creator who is not a member opens its room and joins it', async () => {
+  it('join request: the person asking opens its room and adds members', async () => {
     world.proposalCreatorId = PEOPLE.outsider!.id;
+    world.joinRequest = true;
     const result = await create('outsider', {
       title: 't',
       roomType: HYPHA_ROOM_TYPES.proposal,
@@ -600,6 +621,27 @@ describe('creating a room', () => {
     seedRoom({ type: HYPHA_ROOM_TYPES.proposal });
     link('proposal');
     expect(await join('outsider')).toEqual({ joined: true });
+    const { failed } = await addRoomMembersAction(
+      { roomId: ROOM, matrixUserIds: [mxid('peer'), mxid('chain')] },
+      as('outsider'),
+    );
+    expect(failed).toEqual([mxid('chain')]);
+    expect(membership('peer')).toBe('join');
+  });
+
+  it('other proposals: a creator who is not a member stays out', async () => {
+    world.proposalCreatorId = PEOPLE.outsider!.id;
+    const refused = { reason: 'members_only' };
+    expect(
+      await create('outsider', {
+        title: 't',
+        roomType: HYPHA_ROOM_TYPES.proposal,
+        documentSlug: 'the-proposal',
+      }),
+    ).toEqual({ roomId: null, ...refused });
+    seedRoom({ type: HYPHA_ROOM_TYPES.proposal });
+    link('proposal');
+    expect(await join('outsider')).toEqual({ joined: false, ...refused });
   });
 
   it('proposal made by a space: no person gets full rights', async () => {
@@ -825,6 +867,21 @@ describe('quest rooms', () => {
     expect(membership('peer')).toBe('join');
   });
 
+  it.each(['active', 'paused', 'completed'])(
+    'an %s quest: opening its proposal adds nobody, members still join',
+    async (status) => {
+      seedRoom({ type: HYPHA_ROOM_TYPES.quest });
+      link('quest', SUB.id, { status });
+      link('proposal');
+      const { failed } = await addRoomMembersAction(
+        { roomId: ROOM, matrixUserIds: [mxid('peer')] },
+        as('member'),
+      );
+      expect(failed).toEqual([mxid('peer')]);
+      expect(await join('member')).toEqual({ joined: true });
+    },
+  );
+
   it('the browser adds nobody to a quest room without a proposal', async () => {
     seedRoom({
       type: HYPHA_ROOM_TYPES.quest,
@@ -871,6 +928,13 @@ describe('Compass section rooms', () => {
     },
   );
 
+  it('a section revised many times still admits members', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.context });
+    link('context');
+    for (let id = 1; id <= 30; id++) link('proposal', SUB.id, { id });
+    expect(await join('member')).toEqual({ joined: true });
+  });
+
   it('refuses a room two sections share', async () => {
     seedRoom({ type: HYPHA_ROOM_TYPES.context });
     link('context');
@@ -891,10 +955,12 @@ describe('Compass section rooms', () => {
       chatRoomId: null,
     });
   };
-  const storeOn = (kind: 'proposal' | 'context') =>
-    checkRoomLink(
+  const storeOn = (kind: 'proposal' | 'context') => {
+    world.rooms.get(ROOM)!.members.set(mxid('member'), 'join');
+    return checkRoomLink(
       {
         roomId: ROOM,
+        personId: PEOPLE.member!.id,
         owner:
           kind === 'proposal'
             ? { kind, slug: 'p' }
@@ -902,6 +968,7 @@ describe('Compass section rooms', () => {
       },
       { db: {} as never },
     );
+  };
 
   it("lets a linked proposal take its section's room, and no other", async () => {
     owners();
@@ -921,9 +988,11 @@ describe('Compass section rooms', () => {
     expect(await storeOn('context')).toBe('ok');
   });
 
-  it('lets a Compass proposal keep the Context room made for it', async () => {
+  it('lets only a Compass proposal keep a Context room made for it', async () => {
     owners();
     seedRoom({ type: HYPHA_ROOM_TYPES.context });
+    expect(await storeOn('proposal')).toBe('unfit');
+    world.owners.get('proposal:p')!.label = 'Space Context';
     expect(await storeOn('proposal')).toBe('ok');
   });
 });
@@ -933,7 +1002,14 @@ describe('storing a room on a record', () => {
   const check = (
     roomId = ROOM,
     who: Parameters<typeof checkRoomLink>[0]['owner'] = owner,
-  ) => checkRoomLink({ roomId, owner: who }, { db: {} as never });
+    inRoom = true,
+  ) => {
+    if (inRoom) world.rooms.get(roomId)?.members.set(mxid('member'), 'join');
+    return checkRoomLink(
+      { roomId, owner: who, personId: PEOPLE.member!.id },
+      { db: {} as never },
+    );
+  };
 
   beforeEach(() => {
     world.owners.set('space:sub', {
@@ -970,6 +1046,16 @@ describe('storing a room on a record', () => {
     expect(await check()).toBe('unfit');
   });
 
+  it('refuses a room the person storing it is not in', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.space });
+    expect(await check(ROOM, owner, false)).toBe('unfit');
+  });
+
+  it('counts only the known bot accounts as the bot', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.space, creator: mxid('my_hypha_bot') });
+    expect(await check()).toBe('unfit');
+  });
+
   it('refuses a room that cannot be read, and an alias', async () => {
     expect(await check('!missing:matrix.hypha.earth')).toBe('unfit');
     world.aliases.set('#hypha-network:matrix.hypha.earth', ROOM);
@@ -999,6 +1085,9 @@ describe('storing a room on a record', () => {
     seedRoom({ type: HYPHA_ROOM_TYPES.quest });
     link('quest', SUB.id);
     link('questDraft', SUB.id);
+    expect(await check(ROOM, proposal)).toBe('ok');
+    // Proposed again: the earlier proposal holds the room too.
+    link('proposal', SUB.id, { id: 39 });
     expect(await check(ROOM, proposal)).toBe('ok');
 
     world.records.set(ROOM, []);

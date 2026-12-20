@@ -36,9 +36,9 @@ import {
   pickAgreementUpdateFields,
   pickChangeEntryMethodUpdateFields,
 } from '../agreement-update-fields';
+import { findProposalOwner } from '../../matrix/server/room-records';
 import { assertCanEditProposal } from './assert-can-edit-proposal';
 import {
-  findDocumentBySlug,
   findExchangeDepositEscrowIdsBySpaceId,
   findTokenUpdateByAddress,
   findTokenUpdateByDocumentId,
@@ -68,11 +68,12 @@ export async function createAgreementAction(
 async function assertProposalRoomFits(
   slug: string,
   chatRoomId: string | null | undefined,
+  personId: number,
 ) {
   if (!chatRoomId) return;
   const refusal = roomLinkRefusal(
     await checkRoomLink(
-      { roomId: chatRoomId, owner: { kind: 'proposal', slug } },
+      { roomId: chatRoomId, owner: { kind: 'proposal', slug }, personId },
       { db },
     ),
   );
@@ -90,7 +91,7 @@ export async function updateAgreementBySlugAction(
   );
   // Only the fields a proposal update may carry are written.
   const fields = pickAgreementUpdateFields(data);
-  await assertProposalRoomFits(data.slug, fields.chatRoomId);
+  await assertProposalRoomFits(data.slug, fields.chatRoomId, person.id);
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
   return updateAgreementBySlug({ slug: data.slug, ...fields }, { db });
@@ -101,8 +102,9 @@ export async function deleteAgreementBySlugAction(
   { authToken }: { authToken?: string },
 ) {
   const person = await requireSignedInPerson(authToken, { db });
-  const document = await findDocumentBySlug({ slug: data.slug }, { db });
-  if (!document || document.creatorId !== person.id) {
+  // No person is the creator of a request a space made.
+  const proposal = await findProposalOwner({ documentSlug: data.slug }, { db });
+  if (proposal?.creatorId !== person.id) {
     throw new Error('Failed to delete agreement');
   }
   return deleteAgreementBySlug(data, { db });

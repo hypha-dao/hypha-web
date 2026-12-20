@@ -97,6 +97,7 @@ describe('updateSpaceBySlugAction', () => {
       {
         roomId: '!room:example.org',
         owner: { kind: 'space', slug: 'garden' },
+        personId: expect.any(Number),
       },
       { db },
     );

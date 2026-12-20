@@ -1357,10 +1357,12 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       }
       const failed: string[] = [];
       const invitees = [...ids];
-      // In batches, so a large space does not run into the request time limit.
-      for (let from = 0; from < invitees.length; from += ROOM_ADD_BATCH) {
+      // In batches, so a large space does not run into the request time limit. One by one when
+      // the caller can cancel, so nobody else is joined after that.
+      const batchSize = options?.signal ? 1 : ROOM_ADD_BATCH;
+      for (let from = 0; from < invitees.length; from += batchSize) {
         throwIfAborted(options?.signal);
-        const batch = invitees.slice(from, from + ROOM_ADD_BATCH);
+        const batch = invitees.slice(from, from + batchSize);
         try {
           const added = await addRoomMembersAction(
             { roomId: trimmedRoomId, matrixUserIds: batch },

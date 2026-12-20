@@ -11,6 +11,7 @@ import type {
  */
 const AGREEMENT_UPDATE_KEYS = [
   'leadImage',
+  'videoUrl',
   'attachments',
   'web3ProposalId',
   'chatRoomId',

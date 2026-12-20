@@ -276,7 +276,11 @@ export async function addRoomMembersAction(
       {
         roomId,
         matrixUserIds: invitees,
-        caller: { matrixUserId, authToken: authToken as string },
+        caller: {
+          personId: person.id,
+          matrixUserId,
+          authToken: authToken as string,
+        },
       },
       { db },
     );
@@ -342,9 +346,10 @@ async function planNewRoom(
       if (proposal?.spaceId == null) return refused;
       const space = await findSpaceById({ id: proposal.spaceId }, { db });
       if (!space) return refused;
-      // The creator may not be a member (yet): an applicant discussing their own request.
-      const isCreator = proposal.creatorId === caller.personId;
-      if (!isCreator && !(await isMemberOf(space.slug))) return refused;
+      // Someone asking to join is not a member yet, and may discuss their own request.
+      const isApplicant =
+        proposal.joinRequest && proposal.creatorId === caller.personId;
+      if (!isApplicant && !(await isMemberOf(space.slug))) return refused;
       const admin =
         proposal.creatorId === null
           ? null

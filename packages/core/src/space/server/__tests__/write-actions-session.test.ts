@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   createSpace: vi.fn(),
   updateSpaceBySlug: vi.fn(),
   authorizeSpacePanelInteraction: vi.fn(),
+  checkRoomLink: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -24,7 +25,7 @@ vi.mock('../create-verified-space', () => ({
   createVerifiedSpace: mocks.createSpace,
 }));
 vi.mock('../../../matrix/server/room-access', () => ({
-  checkRoomLink: vi.fn(async () => 'ok'),
+  checkRoomLink: mocks.checkRoomLink,
   roomLinkRefusal: () => null,
 }));
 vi.mock('../authorize-space-panel-interaction', () => ({
@@ -53,9 +54,14 @@ describeSessionGuard(
   {
     verifyPrivyAuthToken: mocks.verifyPrivyAuthToken,
     findPersonBySub: mocks.findPersonBySub,
-    dataAccess: [mocks.createSpace, mocks.updateSpaceBySlug],
+    dataAccess: [
+      mocks.createSpace,
+      mocks.updateSpaceBySlug,
+      mocks.checkRoomLink,
+    ],
     reset: () => {
       vi.clearAllMocks();
+      mocks.checkRoomLink.mockResolvedValue('ok');
       mocks.authorizeSpacePanelInteraction.mockResolvedValue({
         authorized: true,
         person: { id: 7 },

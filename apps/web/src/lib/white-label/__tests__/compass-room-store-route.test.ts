@@ -58,6 +58,7 @@ describe('POST context/:key/room', () => {
       {
         roomId: '!room:server',
         owner: { kind: 'context', spaceSlug: 's1', sectionKey: 'vision' },
+        personId: 1,
       },
       { db: { name: 'db' } },
     );

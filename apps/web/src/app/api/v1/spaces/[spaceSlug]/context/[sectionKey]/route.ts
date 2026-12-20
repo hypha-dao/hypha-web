@@ -101,6 +101,7 @@ export async function PATCH(
           {
             roomId: chatRoomId,
             owner: { kind: 'context', spaceSlug, sectionKey },
+            personId: auth.person.id,
           },
           { db },
         )

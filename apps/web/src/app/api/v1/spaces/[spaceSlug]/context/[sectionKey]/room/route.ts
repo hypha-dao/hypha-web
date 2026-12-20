@@ -51,6 +51,7 @@ export async function POST(
       {
         roomId: parsed.data.chatRoomId,
         owner: { kind: 'context', spaceSlug, sectionKey },
+        personId: auth.person.id,
       },
       { db },
     );

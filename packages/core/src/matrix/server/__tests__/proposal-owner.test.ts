@@ -14,10 +14,10 @@ const dbWith = (rows: object[]) =>
     }),
   } as never);
 
-const owner = (title: string | null) =>
+const owner = (title: string | null, label = 'Invite') =>
   findProposalOwner(
     { documentSlug: 'p' },
-    { db: dbWith([{ spaceId: 3, creatorId: 42, title }]) },
+    { db: dbWith([{ spaceId: 3, creatorId: 42, title, label }]) },
   );
 
 describe('findProposalOwner', () => {
@@ -25,13 +25,16 @@ describe('findProposalOwner', () => {
     expect(await owner('Invite Member')).toEqual({
       spaceId: 3,
       creatorId: 42,
+      joinRequest: true,
     });
+    expect((await owner('Plan', 'Funding'))!.joinRequest).toBe(false);
   });
 
   it('names no person for a request a space made', async () => {
     expect(await owner('Invite Space')).toEqual({
       spaceId: 3,
       creatorId: null,
+      joinRequest: true,
     });
   });
 

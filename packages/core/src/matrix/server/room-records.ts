@@ -80,14 +80,19 @@ export async function findSectionDocumentIds(
   );
 }
 
-/** How many records of one sharing kind are read for a room. A room at the cap admits nobody. */
-export const SHARED_RECORD_CAP = 10;
+/**
+ * How many records of one sharing kind are read for a room. A room at the cap admits nobody, so it
+ * is far above what a section or quest gathers: one proposal each time it is proposed again.
+ */
+export const SHARED_RECORD_CAP = 200;
 
 /** One stored record that names a room as its own. */
 export type RoomRecord = {
   kind: RoomRecordKind;
   id: number;
   spaceId: number | null;
+  /** A quest's status; not read for other kinds. */
+  status?: string;
 };
 
 /**
@@ -133,7 +138,11 @@ export async function findRoomRecords(
       .where(sql`btrim(${spaceContextSections.chatRoomId}) = ${roomId}`)
       .limit(2),
     db
-      .select({ id: spaceQuests.id, spaceId: spaceQuests.spaceId })
+      .select({
+        id: spaceQuests.id,
+        spaceId: spaceQuests.spaceId,
+        status: spaceQuests.status,
+      })
       .from(spaceQuests)
       .where(sql`btrim(${spaceQuests.chatRoomId}) = ${roomId}`)
       .limit(SHARED_RECORD_CAP),
@@ -159,7 +168,7 @@ export async function findRoomRecords(
   ]);
   const tagged = (
     kind: RoomRecordKind,
-    rows: Array<{ id: number; spaceId: number | null }>,
+    rows: Array<Omit<RoomRecord, 'kind'>>,
   ): RoomRecord[] => rows.map((row) => ({ kind, ...row }));
   return [
     ...tagged('space', spaceRows),
@@ -235,17 +244,26 @@ export async function findMemberPersonIds(
 
 /** A space asking to join another is stored with its own id, not a person's, as the creator. */
 const SPACE_MADE_PROPOSAL_TITLE = 'Invite Space';
+const JOIN_REQUEST_LABEL = 'Invite';
 
-/** A proposal's space and the person who created it; no person when a space made it. */
+/**
+ * A proposal's space and the person who created it; no person when a space made it.
+ * `joinRequest`: it asks for someone to become a member.
+ */
 export async function findProposalOwner(
   proposal: { documentSlug: string } | { documentId: number },
   { db }: DbConfig,
-): Promise<{ spaceId: number | null; creatorId: number | null } | null> {
+): Promise<{
+  spaceId: number | null;
+  creatorId: number | null;
+  joinRequest: boolean;
+} | null> {
   const [row] = await db
     .select({
       spaceId: documents.spaceId,
       creatorId: documents.creatorId,
       title: documents.title,
+      label: documents.label,
     })
     .from(documents)
     .where(
@@ -256,7 +274,11 @@ export async function findProposalOwner(
     .limit(1);
   if (!row) return null;
   const spaceMade = row.title === SPACE_MADE_PROPOSAL_TITLE;
-  return { spaceId: row.spaceId, creatorId: spaceMade ? null : row.creatorId };
+  return {
+    spaceId: row.spaceId,
+    creatorId: spaceMade ? null : row.creatorId,
+    joinRequest: row.label === JOIN_REQUEST_LABEL,
+  };
 }
 
 export const ROOM_ALREADY_LINKED_MESSAGE =
@@ -269,7 +291,7 @@ export type RoomOwner =
   | { kind: 'proposal'; slug: string }
   | { kind: 'context'; spaceSlug: string; sectionKey: string };
 
-/** The owner's id, its space and the room it holds now. */
+/** The owner's id, its space and the room it holds now; for a proposal also its label. */
 export async function findRoomOwner(
   owner: RoomOwner,
   { db }: DbConfig,
@@ -277,6 +299,7 @@ export async function findRoomOwner(
   id: number;
   spaceId: number | null;
   chatRoomId: string | null;
+  label?: string | null;
 } | null> {
   if (owner.kind === 'space') {
     const [row] = await db
@@ -292,6 +315,7 @@ export async function findRoomOwner(
         id: documents.id,
         spaceId: documents.spaceId,
         chatRoomId: documents.chatRoomId,
+        label: documents.label,
       })
       .from(documents)
       .where(eq(documents.slug, owner.slug))

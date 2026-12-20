@@ -14,6 +14,7 @@ import {
   findSpaceById,
 } from '../../space/server/queries';
 import { getSpaceDetails } from '../../space/shared/web3/get-space-details';
+import { SPACE_CONTEXT_DOCUMENT_LABEL } from '../../space-context/constants';
 import { questDraftVisibleToViewer } from '../../space-quests/server/drafts';
 import {
   GROUP_ROOM_ARCHIVED_STATE,
@@ -21,8 +22,8 @@ import {
   isPeopleGroupRoomType,
 } from '../group-room';
 import {
+  configuredHyphaBotUserIds,
   countHumanMatrixMembers,
-  isHyphaBotMatrixIdentity,
 } from '../matrix-member-display';
 import { HYPHA_ROOM_TYPES, type HyphaRoomType } from '../room-types';
 import {
@@ -32,6 +33,7 @@ import {
   matrixResolveRoomAlias,
   matrixWhoAmI,
 } from './matrix-http-client';
+import { resolvePersonMatrixUserId } from './person-matrix-user-id';
 import {
   findMemberPersonIds,
   findPeopleByMatrixUserIds,
@@ -56,6 +58,9 @@ import {
  * that cannot be established admits nobody.
  */
 
+/** The signed-in person; all three belong to the same verified session. */
+type RoomCaller = { personId: number; matrixUserId: string; authToken: string };
+
 type BotAccess = { homeserver: string; botToken: string };
 
 export type RoomSnapshot = {
@@ -76,7 +81,7 @@ function botAccess(): BotAccess | null {
 
 async function isBotSender(sender: string, bot: BotAccess): Promise<boolean> {
   if (!sender) return false;
-  if (isHyphaBotMatrixIdentity(sender)) return true;
+  if (configuredHyphaBotUserIds().includes(sender)) return true;
   return sender === (await matrixWhoAmI(bot.botToken, bot.homeserver));
 }
 
@@ -207,8 +212,8 @@ export type RoomJoinDecision =
 
 const REFUSED = { allowed: false, reason: 'refused' } as const;
 
-/** A proposal's own room is open to its creator, who may not be a member (yet). */
-async function isOwnProposal(
+/** The discussion of a request to join is open to the person who made it, not a member yet. */
+async function isOwnJoinRequest(
   records: RoomRecord[],
   personId: number | undefined,
   { db }: DbConfig,
@@ -217,7 +222,7 @@ async function isOwnProposal(
   if (personId === undefined) return false;
   if (records.length !== 1 || record?.kind !== 'proposal') return false;
   const proposal = await findProposalOwner({ documentId: record.id }, { db });
-  return proposal?.creatorId === personId;
+  return proposal?.joinRequest === true && proposal.creatorId === personId;
 }
 
 /**
@@ -256,7 +261,7 @@ export async function decideRoomJoin(
   if (!space) return REFUSED;
   if (
     !(await isSpaceMember(space.slug, authToken)) &&
-    !(await isOwnProposal(records, personId, { db }))
+    !(await isOwnJoinRequest(records, personId, { db }))
   ) {
     return { allowed: false, reason: 'members_only' };
   }
@@ -302,10 +307,15 @@ async function sharesCompassRoom(
  * May the browser store this room on this record? A room already stored there stays as it is.
  * A new one must be made by the bot, be of the record's type, and belong to no other record
  * (a quest's proposal may take the quest's room, though not while only a draft holds it; a
- * Compass section and its linked proposal may take each other's).
+ * Compass section and its linked proposal may take each other's). The person storing it must be in
+ * the room.
  */
 export async function checkRoomLink(
-  { roomId, owner }: { roomId: string; owner: RoomOwner },
+  {
+    roomId,
+    owner,
+    personId,
+  }: { roomId: string; owner: RoomOwner; personId: number },
   { db }: DbConfig,
 ): Promise<RoomLinkCheck> {
   const target = roomId.trim();
@@ -323,7 +333,7 @@ export async function checkRoomLink(
     others.some((record) => record.kind === 'quest') &&
     others.every(
       (record) =>
-        (record.kind === 'quest' || record.kind === 'questDraft') &&
+        QUEST_SHARING_KINDS.includes(record.kind) &&
         record.spaceId === holder.spaceId,
     );
   const sharesCompass =
@@ -334,19 +344,25 @@ export async function checkRoomLink(
 
   const { proposal, quest, context } = HYPHA_ROOM_TYPES;
   // A Compass proposal's room is made as a Context room.
+  const isCompassProposal = holder.label === SPACE_CONTEXT_DOCUMENT_LABEL;
   const allowedTypes: HyphaRoomType[] = sharesQuest
     ? [proposal, quest]
     : sharesCompass
     ? [context, proposal]
-    : owner.kind === 'proposal'
+    : owner.kind === 'proposal' && isCompassProposal
     ? [proposal, context]
     : [ROOM_TYPE_OF_RECORD[owner.kind]];
 
   const room = target.startsWith('!')
     ? await readRoomSnapshot(target).catch(() => null)
     : null;
+  const matrixUserId = room
+    ? await resolvePersonMatrixUserId({ personId }, { db })
+    : null;
   const fits =
     room?.createdByBot &&
+    matrixUserId !== null &&
+    room.memberships.get(matrixUserId) === 'join' &&
     room.type !== null &&
     allowedTypes.includes(room.type as HyphaRoomType);
   return fits ? 'ok' : 'unfit';
@@ -412,11 +428,25 @@ function isOpenGroup(room: RoomSnapshot, callerMatrixUserId: string): boolean {
   );
 }
 
+/**
+ * A quest's room is the discussion of its proposal only until the vote passes. From then on it is
+ * the quest's own chat, and opening the proposal brings nobody into it.
+ */
+function isProposedQuest(records: RoomRecord[]): boolean {
+  const quests = records.filter((record) => record.kind === 'quest');
+  return (
+    quests.some((quest) => quest.status === 'proposed') &&
+    quests.every(
+      (quest) => quest.status === 'proposed' || quest.status === 'archived',
+    )
+  );
+}
+
 /** The invitees the caller may add to this room. */
 async function addableInvitees(
   room: RoomSnapshot,
   invitees: string[],
-  caller: { matrixUserId: string; authToken: string },
+  caller: RoomCaller,
   { db }: DbConfig,
 ): Promise<Set<string>> {
   const none = new Set<string>();
@@ -436,10 +466,14 @@ async function addableInvitees(
     records.length === 1
       ? ['signal', 'proposal', 'context'].includes(record.kind)
       : records.some((r) => r.kind === 'proposal') &&
-        records.some((r) => r.kind === 'quest' || r.kind === 'context');
+        (records.some((r) => r.kind === 'context') || isProposedQuest(records));
   if (!isDiscussion) return none;
   const space = await spaceOfRecords(room, records, { db });
-  if (!space || !(await isSpaceMember(space.slug, caller.authToken))) {
+  if (!space) return none;
+  if (
+    !(await isSpaceMember(space.slug, caller.authToken)) &&
+    !(await isOwnJoinRequest(records, caller.personId, { db }))
+  ) {
     return none;
   }
   const people = await findPeopleByMatrixUserIds(
@@ -461,7 +495,7 @@ export async function decideRoomAdditions(
   }: {
     roomId: string;
     matrixUserIds: string[];
-    caller: { matrixUserId: string; authToken: string };
+    caller: RoomCaller;
   },
   { db }: DbConfig,
 ): Promise<{ roomId: string; join: string[]; refused: string[] }> {

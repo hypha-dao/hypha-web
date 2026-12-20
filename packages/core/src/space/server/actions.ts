@@ -59,7 +59,7 @@ export async function updateSpaceBySlugAction(
   data: UpdateSpaceBySlugInput,
   { authToken }: { authToken?: string },
 ) {
-  await requireSignedInPerson(authToken, { db });
+  const person = await requireSignedInPerson(authToken, { db });
 
   const input = schemaUpdateSpaceBySlug.parse(data);
 
@@ -77,6 +77,7 @@ export async function updateSpaceBySlugAction(
           {
             roomId: input.chatRoomId,
             owner: { kind: 'space', slug: input.slug },
+            personId: person.id,
           },
           { db },
         ),
