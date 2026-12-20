@@ -555,6 +555,7 @@ export function SpaceVisualization({
     if (!svgRef.current) return;
 
     const namedDark =
+      themeRef.current === 'dark' &&
       getComputedStyle(document.documentElement)
         .getPropertyValue('--space-theme-page')
         .trim() === 'dark';
@@ -1138,6 +1139,7 @@ export function SpaceVisualization({
       // on paper; dark is a slight lift off ink. The edge is the same hairline
       // as the rings inside.
       const namedDark =
+        themeRef.current === 'dark' &&
         getComputedStyle(document.documentElement)
           .getPropertyValue('--space-theme-page')
           .trim() === 'dark';

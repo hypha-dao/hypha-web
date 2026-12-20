@@ -55,7 +55,13 @@
   backdrop-filter: none;
 }
 
-html:has([data-space-page='dark'])
+html.dark:has([data-space-page='dark'])
+  .space-dashboard-surface
+  :is(.craft-card, .craft-card-interactive),
+html.dark-theme:has([data-space-page='dark'])
+  .space-dashboard-surface
+  :is(.craft-card, .craft-card-interactive),
+html[data-theme='dark']:has([data-space-page='dark'])
   .space-dashboard-surface
   :is(.craft-card, .craft-card-interactive) {
   background-color: var(--card) !important;

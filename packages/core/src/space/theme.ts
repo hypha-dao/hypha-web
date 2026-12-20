@@ -29,9 +29,9 @@ export type SpaceTheme = {
   card?: SpaceCardShape;
   /** Sentence case drops the Hypha uppercase labels. */
   labelCase?: SpaceLabelCase;
-  /** Dark page. When named, this is the space page. Omitted swaps light paper and ink in dark mode. */
+  /** Dark-mode page. Omitted swaps light paper and ink in dark mode. */
   paperDark?: string;
-  /** Dark text. Omitted swaps light paper and ink. */
+  /** Dark-mode text. Omitted swaps light paper and ink. */
   inkDark?: string;
   /** Second stop of a primary-button gradient. Omitted keeps a solid fill. */
   accentEnd?: string;

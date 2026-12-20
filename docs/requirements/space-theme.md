@@ -40,7 +40,7 @@ A template or the AI writes the stored values. The member never edits them one b
 | Ink          | `#0b1410`       | Today's ink                                |
 | Button shape | Square, 0       | Square, 0                                  |
 
-Dark mode swaps paper and ink unless a brand theme names a dark page and dark text. A named dark page is the space page, including when the app is light. Cards lift off that page. The member does not edit those by hand. Brand ink, and a named dark page, stay dark enough for the white labels on call screens. In dark mode, switches and loading bars follow that dark page and dark text.
+Light mode uses the light paper and ink. Dark mode swaps paper and ink unless a brand theme names a dark page and dark text. A named dark page is used only in dark mode. Cards lift off that dark page. The member does not edit those by hand. Brand ink, and a named dark page, stay dark enough for the white labels on call screens. In dark mode, switches and loading bars follow that dark page and dark text.
 
 The Energy template also sets type: Hanken Grotesk for text and titles, Space Mono for the small uppercase labels. Hypha keeps Manrope, Sora, and IBM Plex Mono. A brand theme can set a heading face and a body face from its references. If the references name no font, Hypha type stays.
 
