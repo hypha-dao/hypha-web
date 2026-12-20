@@ -31,6 +31,7 @@ vi.mock('../../../data-access/signals', () => ({
     data.readSignalWorkflowConfig(i),
 }));
 vi.mock('../../../access/policy', () => ({
+  isSharedRead: () => false,
   decideSpaceAccess: async () => ({ outcome: 'full' }),
   isSpaceChosen: () => true,
   filterSpacesForCaller: async (spaces: unknown[]) => ({
@@ -39,6 +40,10 @@ vi.mock('../../../access/policy', () => ({
     levelsUnreadable: false,
     publicUnreadable: false,
   }),
+}));
+// No space is shared here; `shared-space.db.integration.test.ts` has the shared reads.
+vi.mock('../../../access/shared-sources', () => ({
+  openSharedSpace: async () => null,
 }));
 vi.mock('../../../coherence/server/web3/get-member-voting-power', () => ({
   getMemberVotingPower: vi.fn(),

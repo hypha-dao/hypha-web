@@ -178,6 +178,23 @@ describe('data-access boundary guard', () => {
   });
 });
 
+describe('spaces shared from another channel (#2785)', () => {
+  it('one module opens a shared source', () => {
+    const makers = listFiles(['packages', 'apps'])
+      .filter((file) => !isTestFile(file))
+      .filter((file) =>
+        /\b(createSharedReadCtx|prepareSharedSource|findSharedSpaceSource)\b/.test(
+          codeOf(readFileSync(path.join(REPO_ROOT, file), 'utf8')),
+        ),
+      );
+    expect(makers.sort()).toEqual([
+      `${CORE_SRC}/access/shared-sources.ts`,
+      `${CORE_SRC}/control-plane/shared-source.ts`,
+      `${CORE_SRC}/data-access/shared-context.ts`,
+    ]);
+  });
+});
+
 describe('db import ratchet', () => {
   function currentImporters(): string[] {
     return listFiles(['packages', 'apps'])

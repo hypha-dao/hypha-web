@@ -3,6 +3,7 @@ import 'server-only';
 import {
   allowSlugRetry as allowSlugRetryQuery,
   claimSpace as claimSpaceQuery,
+  findOwnedSlugs as findOwnedSlugsQuery,
   isSlugFree as isSlugFreeQuery,
   isSlugTakenBeyondHypha as isSlugTakenBeyondHyphaQuery,
   releaseSlug as releaseSlugQuery,
@@ -68,4 +69,8 @@ export function isSlugTakenBeyondHypha(
   at: Parameters<typeof isSlugTakenBeyondHyphaQuery>[1],
 ) {
   return isSlugTakenBeyondHyphaQuery(slug, at, platform());
+}
+
+export function findOwnedSlugs(channelId: string, slugs: readonly string[]) {
+  return findOwnedSlugsQuery(channelId, slugs, platform());
 }

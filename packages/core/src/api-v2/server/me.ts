@@ -5,6 +5,7 @@ import { getMyVote, type MyVote } from '../../features/get-my-vote';
 import { ME_INCLUDE_BLOCKS, parseInclude } from '../include';
 import { toV2Failure, type V2Caller, type V2Failure } from '../failure';
 import { badInclude, type V2BadRequest } from './request';
+import { readOwnOrShared } from './shared';
 
 export type MeV2 = Me;
 
@@ -39,7 +40,14 @@ export async function buildMyVoteV2(
   caller: V2Caller,
   channelId: string,
 ): Promise<{ ok: true; body: MyVoteV2 } | V2Failure> {
-  const r = await getMyVote(query, { actor: caller, channelId });
+  const r = await readOwnOrShared(
+    query.spaceSlug,
+    { actor: caller, channelId },
+    {
+      own: (ctx) => getMyVote(query, ctx),
+      shared: (ctx) => getMyVote(query, ctx),
+    },
+  );
   if (!r.ok) return toV2Failure(r);
   return { ok: true, body: r.data };
 }

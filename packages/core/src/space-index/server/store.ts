@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   HYPHA_CHANNEL_ID,
   spaceOwners,
@@ -253,4 +253,24 @@ export async function isSlugTakenBeyondHypha(
     .where(eq(spaceSlugs.slug, slug))
     .limit(1);
   return row?.taken === true;
+}
+
+/** Which of the slugs a Space of the channel has, with the on-chain id recorded for it. */
+export async function findOwnedSlugs(
+  channelId: string,
+  slugs: readonly string[],
+  { db }: DbConfig,
+): Promise<Map<string, number | null>> {
+  if (slugs.length === 0) return new Map();
+  const rows = await db
+    .select({ slug: spaceSlugs.slug, web3SpaceId: spaceSlugs.web3SpaceId })
+    .from(spaceSlugs)
+    .where(
+      and(
+        inArray(spaceSlugs.slug, [...slugs]),
+        eq(spaceSlugs.channelId, channelId),
+        eq(spaceSlugs.state, 'owned'),
+      ),
+    );
+  return new Map(rows.map((row) => [row.slug, row.web3SpaceId]));
 }

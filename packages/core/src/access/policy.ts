@@ -1,6 +1,7 @@
 import 'server-only';
 
-import type { ReadCtx } from '../data-access/types';
+import { findOwnedSlugs } from '../data-access/space-index';
+import type { ReadCtx, SharedReadCtx } from '../data-access/types';
 import type { Caller } from './caller';
 import { failure, type Failure } from './failure';
 import { authorizeSpaceRead } from './space-read-gate';
@@ -24,6 +25,11 @@ import type { SpaceVisibility } from './chain-reads';
  *   3. the TRANSPARENCY MATRIX (the existing four-level rule: PUBLIC, NETWORK,
  *      ORGANISATION, SPACE);
  *   4. later, the CHANNEL level (K54, #2558): which clients may list a space.
+ *
+ * A space SHARED from another channel (#2785) arrives with its own context (`SharedReadCtx`), made
+ * only after the share was checked. It is decided like an unchosen space, as for a guest, and only
+ * for a feature that says it serves shared spaces (`sharedData`; `publicData` is not enough). Its
+ * ids belong to the other channel's database, so the person's choice is never compared with them.
  *
  * Three outcomes: `full`, `minimal`, `none`. The default is `none`: anything the policy
  * cannot establish is refused. `minimal` is reserved for a named feature function with an
@@ -85,10 +91,17 @@ export function isSpaceChosen(caller: Caller, spaceId: number): boolean {
 }
 
 /** The request as a stranger would make it: what an unchosen space is decided on. */
-const asGuest = (ctx: ReadCtx): ReadCtx => ({
-  ...ctx,
+const asGuest = ({ channelId }: ReadCtx | SharedReadCtx): ReadCtx => ({
+  channelId,
   actor: { kind: 'guest' },
 });
+
+/** True when the read is of a space another channel shares. */
+export function isSharedRead(
+  ctx: ReadCtx | SharedReadCtx,
+): ctx is SharedReadCtx {
+  return ctx.actor.kind === 'visitor';
+}
 
 /**
  * An unchosen space: its public settings or nothing, and a refusal never says which.
@@ -98,7 +111,7 @@ const asGuest = (ctx: ReadCtx): ReadCtx => ({
  */
 async function decideUnchosenSpace(
   space: SpaceRef,
-  ctx: ReadCtx,
+  ctx: ReadCtx | SharedReadCtx,
   publicData: PublicData | undefined,
 ): Promise<SpaceAccessDecision> {
   if (!publicData || space.web3SpaceId == null) return DENY;
@@ -119,14 +132,25 @@ async function decideUnchosenSpace(
  * Decide access to one space.
  * `publicData` marks a feature that also serves spaces the person did not choose, when they are
  * public; without it such a space is `not_found`.
+ * `sharedData` marks one that also serves spaces shared from another channel, when they are publicly
+ * open; being publicly listed is never enough there.
  * `matrix: false` skips the transparency matrix for features whose answer is about the
  * caller (a membership read for the API), while grants and the on-chain id rule still apply.
  */
 export async function decideSpaceAccess(
   space: SpaceRef,
-  ctx: ReadCtx,
-  options: { matrix?: boolean; publicData?: PublicData } = {},
+  ctx: ReadCtx | SharedReadCtx,
+  options: {
+    matrix?: boolean;
+    publicData?: PublicData;
+    sharedData?: true;
+  } = {},
 ): Promise<SpaceAccessDecision> {
+  if (isSharedRead(ctx)) {
+    return options.sharedData === true
+      ? decideUnchosenSpace(space, ctx, 'open')
+      : DENY;
+  }
   const caller = ctx.actor;
   if (!isSpaceChosen(caller, space.id)) {
     return decideUnchosenSpace(space, ctx, options.publicData);
@@ -185,4 +209,24 @@ export async function filterSpacesForCaller<
     levelsUnreadable: unreadable(chosen, own.levels),
     publicUnreadable: unreadable(unchosen, open.levels),
   };
+}
+
+/**
+ * The spaces around a shared one (sub-spaces, parent) that may be named with it: each must be
+ * publicly listed, and be the space the index says the sharing channel owns under that slug. One
+ * whose level cannot be read now is left out.
+ */
+export async function filterSharedSpaces<
+  T extends { slug: string; web3SpaceId?: number | null },
+>(spaces: T[], ctx: SharedReadCtx): Promise<T[]> {
+  if (spaces.length === 0) return [];
+  const owned = await findOwnedSlugs(
+    ctx.channelId,
+    spaces.map((space) => space.slug),
+  );
+  const indexed = spaces.filter(
+    ({ slug, web3SpaceId }) =>
+      web3SpaceId != null && owned.get(slug) === web3SpaceId,
+  );
+  return (await filterSpacesForViewer(indexed, asGuest(ctx))).visible;
 }

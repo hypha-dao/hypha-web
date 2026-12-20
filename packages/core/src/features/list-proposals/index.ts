@@ -1,6 +1,7 @@
 import 'server-only';
 
-import type { ReadCtx } from '../../data-access/types';
+import type { ReadCtx, SharedReadCtx } from '../../data-access/types';
+import { loggableError } from '../../data-access/shared-context';
 import { findProposalDocumentsPage } from '../../data-access/proposals';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import {
@@ -78,7 +79,7 @@ export type ListProposalsData = {
  */
 export async function listProposals(
   input: ListProposalsInput,
-  ctx: ReadCtx,
+  ctx: ReadCtx | SharedReadCtx,
 ): Promise<{ ok: true; data: ListProposalsData } | Failure> {
   try {
     const host = await findSpaceHostFieldsBySlug(ctx, {
@@ -88,6 +89,7 @@ export async function listProposals(
 
     const decision = await decideSpaceAccess(host, ctx, {
       publicData: 'open',
+      sharedData: true,
     });
     if (decision.outcome === 'none') {
       return decision.failure.code === 'access_check_failed'
@@ -113,7 +115,10 @@ export async function listProposals(
       try {
         outcomes = await readProposalOutcomeIds(web3SpaceId);
       } catch (error) {
-        console.error('[features] proposal outcome read failed', error);
+        console.error(
+          '[features] proposal outcome read failed',
+          loggableError(ctx, error),
+        );
         return failure(
           'chain_read_failed',
           'Proposal status could not be read from the chain.',
@@ -129,7 +134,10 @@ export async function listProposals(
     // Tally reads are optional: a rejected read gives `null` for the affected proposals.
     const optional = <T>(read: Promise<T>): Promise<T | null> =>
       read.catch((error) => {
-        console.error('[features] optional chain read failed', error);
+        console.error(
+          '[features] optional chain read failed',
+          loggableError(ctx, error),
+        );
         return null;
       });
     const [cores, governance, clock] = await Promise.all([
@@ -195,7 +203,10 @@ export async function listProposals(
       },
     };
   } catch (error) {
-    console.error('[features] list proposals failed', error);
+    console.error(
+      '[features] list proposals failed',
+      loggableError(ctx, error),
+    );
     return failure(
       'access_check_failed',
       'Proposals could not be listed right now.',
