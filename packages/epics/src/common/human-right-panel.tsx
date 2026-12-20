@@ -1969,6 +1969,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     getAttentionOrder,
     isAway,
     reactionsVersion,
+    getCallEnergy,
   } = useGlobalCallDock();
   const hasHumanMessages = hasHumanTimelineMessages(messages);
   const refusePersonPanelCall = shouldRefusePersonPanelCall({
@@ -7765,6 +7766,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
                           isAway={isAway}
                           getAttentionOrder={getAttentionOrder}
                           reactionsVersion={reactionsVersion}
+                          getCallEnergy={getCallEnergy}
                         />
                       </div>
                     )}

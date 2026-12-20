@@ -33,6 +33,11 @@ import {
 } from '@hypha-platform/core/client';
 import { useCallAutoLower } from './call-auto-lower';
 import {
+  addCallEnergy,
+  CALM_CALL_ENERGY,
+  readCallEnergy,
+} from './call-mycelium-state-effects';
+import {
   countedCallStatus,
   nextCallStatusHolds,
   type CallStatusHolds,
@@ -157,6 +162,8 @@ export function useCallReactions({
   const tileReactionsRef = useRef(new Map<string, CallTileReactions>());
   const reactionTimersRef = useRef(new Set<number>());
   const reactionIdRef = useRef(0);
+  /** How lively the call has been here: fed by the moods shown, fading on its own. */
+  const energyRef = useRef(CALM_CALL_ENERGY);
   /** When we sent each of our recent emoji. */
   const emojiSendsRef = useRef<number[]>([]);
   const [reactionsVersion, bumpReactions] = useReducer(
@@ -355,6 +362,7 @@ export function useCallReactions({
   const showMood = useCallback(
     (userId: string, kind: CallMood) => {
       const id = ++reactionIdRef.current;
+      energyRef.current = addCallEnergy(energyRef.current, kind, Date.now());
       patchTileReactions(userId, (current) => ({
         ...current,
         mood: { id, kind, startedAt: Date.now() },
@@ -477,6 +485,7 @@ export function useCallReactions({
       for (const timer of timers) window.clearTimeout(timer);
       timers.clear();
       tileReactions.clear();
+      energyRef.current = CALM_CALL_ENERGY;
       emojiSendsRef.current = [];
       read.clear();
       lowered.clear();
@@ -664,6 +673,7 @@ export function useCallReactions({
   const clearCallStatus = useCallback(() => {
     reconciler.reset();
     restoredRef.current = false;
+    energyRef.current = CALM_CALL_ENERGY;
     /** This device's of the call just left: their removal must not touch the next call's. */
     setStatuses((prev) => {
       const kept = [...prev].filter(
@@ -929,7 +939,13 @@ export function useCallReactions({
   const isAttentionShown = (userId: string | null | undefined) =>
     getAttentionOrder(userId) !== null && !isAway(userId);
 
+  const getCallEnergy = useCallback(
+    () => readCallEnergy(energyRef.current, Date.now()),
+    [],
+  );
+
   return {
+    getCallEnergy,
     canSendCallReactions,
     raisedHands: line,
     localHandRaised,

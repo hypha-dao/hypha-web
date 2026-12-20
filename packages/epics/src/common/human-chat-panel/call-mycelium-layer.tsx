@@ -60,6 +60,11 @@ import {
   type CallTileEdgeKind,
 } from './call-tile-state';
 import {
+  callMyceliumSlowedNeighbours,
+  callMyceliumTempo,
+  callMyceliumWaveGate,
+} from './call-mycelium-state-effects';
+import {
   CALL_MYCELIUM_SIGNAL_POOL,
   callMyceliumThreadRoute,
 } from './call-mycelium-signals';
@@ -111,6 +116,11 @@ export type CallMyceliumLayerProps = {
   activeId?: string | null;
   /** In-call state per tile key: that tile's edge takes the state's color and glows without a voice. */
   states?: Readonly<Record<string, CallTileEdgeKind>> | null;
+  /**
+   * The energy of the call, -1..1, read every frame. With it the full state effects are on: an
+   * emoji is a pulse of the state layer, not a colored edge.
+   */
+  energy?: (() => number) | null;
   /**
    * Where the voice levels come from: the LiveKit room and the stage tiles (key + feed, the feed
    * carries the participant identity). Without them the active speaker counts as "talking".
@@ -220,6 +230,15 @@ function subscribeReducedMotion(onChange: () => void): () => void {
 function readReducedMotion(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
   return window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
+
+/** For the state layer, which draws beside this one. */
+export function useCallMyceliumReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    readReducedMotion,
+    () => false,
+  );
 }
 
 function line(points: readonly MyceliumPoint[]): string {
@@ -429,6 +448,7 @@ function CallMyceliumLayerImpl({
   height,
   activeId = null,
   states = null,
+  energy = null,
   room = null,
   tiles = null,
   levels = null,
@@ -440,11 +460,7 @@ function CallMyceliumLayerImpl({
   /** Dev replay without a stage around it. */
   const [ownSession] = useState(createCallMyceliumIntroSession);
   const gradientId = `mycelium-intro-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const reducedMotion = useSyncExternalStore(
-    subscribeReducedMotion,
-    readReducedMotion,
-    () => false,
-  );
+  const reducedMotion = useCallMyceliumReducedMotion();
 
   /** The stage hands a new `rects` object on every render: the network follows its content. */
   const signature = Object.keys(rects)
@@ -499,12 +515,44 @@ function CallMyceliumLayerImpl({
   );
   const demo = useMemo(() => callMyceliumDemoLevelsRequested(), []);
   /** The stage hands a new `states` object on every render; the engine reads the latest one. */
-  const statesRef = useRef(states);
-  statesRef.current = states;
+  /** With the state layer on, an emoji is its pulse and the edge keeps its own color. */
+  const edgeStates = useMemo(() => {
+    if (!energy || reducedMotion || !states) return states;
+    return Object.fromEntries(
+      Object.entries(states).filter(([, state]) => state !== 'emoji'),
+    );
+  }, [energy, reducedMotion, states]);
+  const statesRef = useRef(edgeStates);
+  statesRef.current = edgeStates;
+  const energyRef = useRef(energy);
+  energyRef.current = energy;
   const lift = useCallback((key: string, tSeconds: number | null) => {
     const state = statesRef.current?.[key];
-    return state ? callTileStateLift(state, tSeconds) : 0;
+    if (state) return callTileStateLift(state, tSeconds);
+    /** A lively call glows a little; nothing of its energy where nothing moves. */
+    return tSeconds === null
+      ? 0
+      : Math.max(0, 0.1 * (energyRef.current?.() ?? 0));
   }, []);
+  const slowed = useMemo(
+    () => callMyceliumSlowedNeighbours(edgeTiles, edgeStates),
+    [edgeTiles, edgeStates],
+  );
+  const slowedRef = useRef(slowed);
+  slowedRef.current = slowed;
+  const tempo = useCallback(
+    (key: string) =>
+      callMyceliumTempo(
+        statesRef.current?.[key] ?? null,
+        energyRef.current?.() ?? 0,
+        slowedRef.current.has(key),
+      ),
+    [],
+  );
+  const waveGate = useCallback(
+    (key: string) => callMyceliumWaveGate(statesRef.current?.[key] ?? null),
+    [],
+  );
 
   const sparks = useMemo(
     () =>
@@ -547,6 +595,9 @@ function CallMyceliumLayerImpl({
       source,
       demo,
       lift,
+      /** Without the full effects nothing stands in for the waves a state holds back. */
+      tempo: energy ? tempo : null,
+      waveGate: energy ? waveGate : null,
       reducedMotion,
       snap: !animate || resized,
     });
@@ -700,7 +751,7 @@ function CallMyceliumLayerImpl({
               key={tile.key}
               tileKey={tile.key}
               moving={!reducedMotion}
-              state={states?.[tile.key] ?? null}
+              state={edgeStates?.[tile.key] ?? null}
             />
           ))}
           {intro ? (

@@ -961,4 +961,67 @@ describe('CallMyceliumLayer in-call states (#2857)', () => {
     };
     expect(offsets({ 'cam-3': 'tension' })).toEqual(offsets({}));
   });
+
+  it('with the state layer on, an emoji leaves the edge its own color', () => {
+    setReducedMotion(false);
+    const { container } = render(
+      <CallMyceliumLayer
+        rects={rectsFor(7)}
+        width={W}
+        height={H}
+        states={{ 'cam-2': 'emoji' }}
+        energy={() => 0}
+        levels={silent}
+      />,
+    );
+    run(1000, 10);
+    const box = edgeBox(container, 'cam-2');
+    expect(box.style.getPropertyValue('--space-accent')).toBe('');
+    expect(levelOf(box)).toBe(0);
+  });
+
+  it('a lively call lifts the quiet edges a little', () => {
+    setReducedMotion(false);
+    const { container } = render(
+      <CallMyceliumLayer
+        rects={rectsFor(7)}
+        width={W}
+        height={H}
+        energy={() => 1}
+        levels={silent}
+      />,
+    );
+    run(1000, 10);
+    expect(levelOf(edgeBox(container, 'cam-5'))).toBeCloseTo(0.1);
+  });
+
+  it('Tension holds its waves back only where the full effects are on', () => {
+    setReducedMotion(false);
+    const mostWaves = (energy: (() => number) | null) => {
+      const { container } = render(
+        <CallMyceliumLayer
+          rects={rectsFor(7)}
+          width={W}
+          height={H}
+          states={{ 'cam-2': 'tension' }}
+          energy={energy}
+          levels={silent}
+        />,
+      );
+      const waves = edgeBox(container, 'cam-2').querySelectorAll<HTMLElement>(
+        '[data-mycelium-wave]',
+      );
+      let most = 0;
+      let now = 1000;
+      for (let i = 0; i < 200; i += 1) {
+        now = run(now, 1);
+        const lit = [...waves].filter((w) => Number(w.style.opacity) > 0);
+        most = Math.max(most, lit.length);
+      }
+      cleanup();
+      return most;
+    };
+    expect(mostWaves(() => 0)).toBe(0);
+    expect(mostWaves(null)).toBeGreaterThan(0);
+  });
 });

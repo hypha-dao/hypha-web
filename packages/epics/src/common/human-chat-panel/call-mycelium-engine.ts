@@ -129,6 +129,10 @@ export type CallMyceliumEngineSync = {
    * is null where nothing may move. Threads and signals keep following the real voice.
    */
   lift?: ((key: string, tSeconds: number | null) => number) | null;
+  /** How fast a tile's motes and waves live (an in-call state, the call's energy): 1 normal. */
+  tempo?: ((key: string) => number) | null;
+  /** How readily a tile sends waves: 0 none, 1 as ever. */
+  waveGate?: ((key: string) => number) | null;
   reducedMotion: boolean;
   /** Take new rectangles at once (the window is being resized: the tiles do not glide either). */
   snap: boolean;
@@ -259,7 +263,14 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
   let pulsePhase = 0;
   let config: Pick<
     CallMyceliumEngineSync,
-    'activeId' | 'source' | 'demo' | 'lift' | 'reducedMotion' | 'snap'
+    | 'activeId'
+    | 'source'
+    | 'demo'
+    | 'lift'
+    | 'tempo'
+    | 'waveGate'
+    | 'reducedMotion'
+    | 'snap'
   > = {
     activeId: null,
     source: null,
@@ -604,7 +615,10 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
       }
       drawWave(state, wave);
     }
-    state.waveCharge += dtS * callMyceliumWaveRate(state.level);
+    state.waveCharge +=
+      dtS *
+      callMyceliumWaveRate(state.level) *
+      (config.waveGate?.(state.key) ?? 1);
     if (state.waveCharge < state.waveFull) return;
     const free = state.waves.find((wave) => !wave.alive);
     /** Every wave is still on its way: the next one waits. */
@@ -716,7 +730,8 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
       );
       writeLevel(state);
       /** Calm when quiet, quick with the voice. */
-      state.flicker += dtS * (0.3 + 1.6 * state.level);
+      const paced = dtS * (config.tempo?.(state.key) ?? 1);
+      state.flicker += paced * (0.3 + 1.6 * state.level);
 
       if (state.moving) {
         if (state.moveStart === null) state.moveStart = nowMs;
@@ -734,8 +749,8 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
         state.dirty = true;
       }
       if (state.dirty) drawBox(state);
-      drawMotes(state, dtS);
-      drawWaves(state, dtS);
+      drawMotes(state, paced);
+      drawWaves(state, paced);
     }
     /** The real voices: the entrance lifts the edges, it does not make anybody talk. */
     stepLoose(nowMs, dt);
@@ -753,6 +768,8 @@ export function createCallMyceliumEngine(): CallMyceliumEngine {
       source: next.source,
       demo: next.demo,
       lift: next.lift,
+      tempo: next.tempo,
+      waveGate: next.waveGate,
       reducedMotion: next.reducedMotion,
       snap: next.snap,
     };

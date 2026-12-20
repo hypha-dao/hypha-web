@@ -639,6 +639,19 @@ describe('useCallReactions between two people who each joined on their own', () 
     warn.mockRestore();
   });
 
+  it('keeps the energy of the call from the moods each one sees', async () => {
+    const server = createServer();
+    const alice = await server.join(ALICE);
+    const bob = await server.join(BOB);
+    await mood(alice, 'energized');
+    await settle();
+    const energy = (who: Member) => who.hook.result.current.getCallEnergy();
+    expect(energy(alice)).toBeCloseTo(0.5);
+    expect(energy(bob)).toBeCloseTo(0.5);
+    await advance(12_000);
+    expect(energy(bob)).toBe(0);
+  });
+
   it('clears moods, emoji and the send cap on a room change', async () => {
     const server = createServer();
     const alice = await server.join(ALICE);
