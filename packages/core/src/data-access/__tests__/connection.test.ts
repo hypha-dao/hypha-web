@@ -13,7 +13,7 @@ const pools = vi.hoisted(() => ({
 vi.mock('../sources/instance', () => ({ getChannelPools: () => pools }));
 
 import { connectionFor } from '../connection';
-import { createSharedReadCtx } from '../shared-context';
+import { createSharedReadCtx, loggableError } from '../shared-context';
 
 const personOn = (channelId?: string) =>
   ({ kind: 'user', person: { id: 1 }, address: null, channelId } as never);
@@ -90,6 +90,7 @@ describe('connectionFor (the one resolver)', () => {
     const shared = createSharedReadCtx({
       channelId: HYPHA,
       actor: { kind: 'visitor', address: '0x1' },
+      web3SpaceId: 7,
     });
     expect(connectionFor(shared)).toBe(sentinel);
     for (const forged of [
@@ -110,22 +111,19 @@ describe('what is logged when a read fails', () => {
     cause: { code: '08006' },
   });
 
-  it('is the name and code only for a shared source', async () => {
-    const { createSharedReadCtx, loggableError } = await import(
-      '../shared-context'
-    );
+  it('is the name and code only for a shared source', () => {
     const shared = createSharedReadCtx({
       channelId: 'channel-a',
       actor: { kind: 'visitor', address: null },
-    } as unknown as Parameters<typeof createSharedReadCtx>[0]);
+      web3SpaceId: 7,
+    });
     expect(loggableError(shared, error)).toEqual({
       name: 'Error',
       code: '08006',
     });
   });
 
-  it('is the whole error for the own channel', async () => {
-    const { loggableError } = await import('../shared-context');
+  it('is the whole error for the own channel', () => {
     expect(loggableError({ channelId: 'channel-a' }, error)).toBe(error);
   });
 });

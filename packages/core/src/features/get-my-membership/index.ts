@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { ReadCtx, SharedReadCtx } from '../../data-access/types';
+import { loggableError } from '../../data-access/shared-context';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import {
   readChainClock,
@@ -38,7 +39,19 @@ export async function getMyMembership(
     return failure('invalid_identity', 'Could not verify your identity.');
   }
 
-  const host = await findSpaceHostFieldsBySlug(ctx, { slug: spaceSlug });
+  let host: Awaited<ReturnType<typeof findSpaceHostFieldsBySlug>>;
+  try {
+    host = await findSpaceHostFieldsBySlug(ctx, { slug: spaceSlug });
+  } catch (error) {
+    console.error(
+      '[features] membership space lookup failed',
+      loggableError(ctx, error),
+    );
+    return failure(
+      'access_check_failed',
+      'The space could not be read right now.',
+    );
+  }
   if (!host) return failure('not_found', 'Space not found');
 
   // Grants and the on-chain id rule always apply to a grant-aware caller; the transparency
@@ -91,7 +104,10 @@ export async function getMyMembership(
       },
     };
   } catch (error) {
-    console.error('[features] membership chain read failed', error);
+    console.error(
+      '[features] membership chain read failed',
+      loggableError(ctx, error),
+    );
     return failure(
       'chain_read_failed',
       'Membership could not be read from the chain.',

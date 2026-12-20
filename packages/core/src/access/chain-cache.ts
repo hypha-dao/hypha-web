@@ -1,3 +1,5 @@
+import { errorCodes } from '../common/error-codes';
+
 /**
  * Short-lived cache of CHAIN FACTS for `/api/v2` (levels, a viewer's spaces,
  * space members/executors). Never used for per-viewer responses.
@@ -73,7 +75,7 @@ export class ChainFactsCache<V> {
     try {
       loaded = await loadMissing(stale);
     } catch (error) {
-      console.error('[api-v2] chain facts reload failed', error);
+      console.error('[api-v2] chain facts reload failed', errorCodes(error));
     }
 
     for (const key of stale) {

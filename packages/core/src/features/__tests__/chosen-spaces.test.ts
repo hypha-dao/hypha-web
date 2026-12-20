@@ -373,6 +373,7 @@ describe('a space shared from another channel, which the person is a member of',
     const ctx = createSharedReadCtx({
       channelId: 'sharing-channel',
       actor: { kind: 'visitor', address: MEMBER },
+      web3SpaceId: 1,
     });
     const result = await read(spaceSlug, ctx as unknown as ReadCtx).catch(
       () => null,

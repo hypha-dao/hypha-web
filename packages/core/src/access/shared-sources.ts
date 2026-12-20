@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { errorCodes } from '../common/error-codes';
 import {
   findSharedSpaceSource,
   prepareSharedSource,
@@ -29,8 +30,8 @@ export type SharedSpace = {
  * - The share is read now, on every request (`findSharedSpaceSource`).
  * - The row in the sharer's database must be the on-chain Space the index recorded for the slug.
  *
- * Each feature still asks the policy, which decides a shared Space as for a visitor. A source that is active but cannot be read is `access_check_failed`, like a level that
- * cannot be read.
+ * Each feature still asks the policy, which decides a shared Space as for a visitor. A source that
+ * is active but cannot be read is `access_check_failed`, like a level that cannot be read.
  */
 export async function openSharedSpace(
   slug: string,
@@ -57,20 +58,18 @@ export async function openSharedSpace(
     const shared = createSharedReadCtx({
       channelId: found.channel.id,
       actor: { kind: 'visitor', address: caller.address },
+      web3SpaceId: found.web3SpaceId,
     });
-    const host = await findSpaceHostFieldsBySlug(shared, { slug });
-    if (!host || host.web3SpaceId !== found.web3SpaceId) return null;
+    // Answers only with the Space the index recorded, here and in every lookup the features make.
+    if (!(await findSpaceHostFieldsBySlug(shared, { slug }))) return null;
     return {
       ctx: shared,
       channel: { slug: found.channel.slug, name: found.channel.name },
     };
   } catch (error) {
-    // Codes only: a driver's message can carry the statement or the host.
-    const e = error as { name?: string; code?: string };
     console.error('[access] shared source could not be read', {
       channelId: ctx.channelId,
-      name: e?.name,
-      code: e?.code,
+      ...errorCodes(error),
     });
     return failure(
       'access_check_failed',

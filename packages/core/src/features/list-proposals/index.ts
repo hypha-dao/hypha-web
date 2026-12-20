@@ -115,7 +115,10 @@ export async function listProposals(
       try {
         outcomes = await readProposalOutcomeIds(web3SpaceId);
       } catch (error) {
-        console.error('[features] proposal outcome read failed', error);
+        console.error(
+          '[features] proposal outcome read failed',
+          loggableError(ctx, error),
+        );
         return failure(
           'chain_read_failed',
           'Proposal status could not be read from the chain.',
@@ -131,7 +134,10 @@ export async function listProposals(
     // Tally reads are optional: a rejected read gives `null` for the affected proposals.
     const optional = <T>(read: Promise<T>): Promise<T | null> =>
       read.catch((error) => {
-        console.error('[features] optional chain read failed', error);
+        console.error(
+          '[features] optional chain read failed',
+          loggableError(ctx, error),
+        );
         return null;
       });
     const [cores, governance, clock] = await Promise.all([

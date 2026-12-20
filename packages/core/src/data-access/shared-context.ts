@@ -1,3 +1,4 @@
+import { errorCodes } from '../common/error-codes';
 import type { SharedReadCtx } from './types';
 
 /**
@@ -8,10 +9,11 @@ import type { SharedReadCtx } from './types';
 const opened = new WeakSet<object>();
 
 export function createSharedReadCtx(
-  ctx: Pick<SharedReadCtx, 'actor' | 'channelId'>,
+  ctx: Pick<SharedReadCtx, 'actor' | 'channelId' | 'web3SpaceId'>,
 ): SharedReadCtx {
   const shared = Object.freeze({
     channelId: ctx.channelId,
+    web3SpaceId: ctx.web3SpaceId,
     actor: Object.freeze({ kind: 'visitor', address: ctx.actor.address }),
   }) as SharedReadCtx;
   opened.add(shared);
@@ -23,15 +25,9 @@ export function isOpenedSharedReadCtx(ctx: object): ctx is SharedReadCtx {
 }
 
 /**
- * What to log when a read fails. For a shared source only the error's name and code: a driver's
- * message can carry the statement or the host of the sharing channel's database.
+ * What to log when a read fails: for a shared source only the error's name and code, so nothing
+ * about the sharing channel's database reaches the log.
  */
 export function loggableError(ctx: object, error: unknown): unknown {
-  if (!isOpenedSharedReadCtx(ctx)) return error;
-  const e = error as {
-    name?: string;
-    code?: string;
-    cause?: { code?: string };
-  } | null;
-  return { name: e?.name, code: e?.code ?? e?.cause?.code };
+  return isOpenedSharedReadCtx(ctx) ? errorCodes(error) : error;
 }

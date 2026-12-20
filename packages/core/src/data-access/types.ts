@@ -47,6 +47,8 @@ export type SharedVisitor = {
 export type SharedReadCtx = {
   readonly actor: SharedVisitor;
   readonly channelId: string;
+  /** The on-chain id of the Space that was checked: a lookup by slug answers with no other. */
+  readonly web3SpaceId: number;
   readonly [sharedRead]: true;
 };
 

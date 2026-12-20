@@ -153,7 +153,10 @@ export async function getSpace(
     // (unknown), never a failed request and never a silent 0.
     const optional = <T>(read: Promise<T>): Promise<T | null> =>
       read.catch((error) => {
-        console.error('[features] optional chain read failed', error);
+        console.error(
+          '[features] optional chain read failed',
+          loggableError(ctx, error),
+        );
         return null;
       });
     const [visibility, governance, clock, siblings, parentSlug, workflow] =

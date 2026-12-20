@@ -128,7 +128,10 @@ export async function getMyVote(
         },
       };
     } catch (error) {
-      console.error('[features] vote chain read failed', error);
+      console.error(
+        '[features] vote chain read failed',
+        loggableError(ctx, error),
+      );
       return failure(
         'chain_read_failed',
         'Vote state could not be read from the chain.',

@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { errorCodes } from '../common/error-codes';
 import type { ReadCtx } from '../data-access/types';
 import { isOnChainMemberOrDelegate } from '../space/server/is-on-chain-member-or-delegate';
 import { failure, type Failure } from './failure';
@@ -90,7 +91,7 @@ export async function isPubliclyOpen(
     const level = (await getSpaceLevels([web3SpaceId])).get(web3SpaceId);
     return level ? level.access === 0 : CHECK_FAILED;
   } catch (error) {
-    console.error('[access] access level read failed', error);
+    console.error('[access] access level read failed', errorCodes(error));
     return CHECK_FAILED;
   }
 }

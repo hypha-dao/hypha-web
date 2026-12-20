@@ -543,6 +543,49 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       );
     });
 
+    it('a Space that takes the slug after the check is not read', async () => {
+      const { openSharedSpace } = await import(
+        '../../../access/shared-sources'
+      );
+      const features = await Promise.all([
+        import('../../../features/get-space'),
+        import('../../../features/list-proposals'),
+        import('../../../features/get-my-membership'),
+        import('../../../features/get-my-vote'),
+      ]);
+      const opened = await as(APP, null, (caller, channelId) =>
+        openSharedSpace(SHARED, { actor: caller, channelId }),
+      );
+      if (!opened || 'ok' in opened) throw new Error('not open');
+      const [space, proposals, membership, vote] = features;
+      const all = () =>
+        Promise.all([
+          space.getSpace({ slug: SHARED }, opened.ctx),
+          proposals.listProposals(
+            { spaceSlug: SHARED, paging: { offset: 0, limit: 10 } },
+            opened.ctx,
+          ),
+          membership.getMyMembership({ spaceSlug: SHARED }, opened.ctx),
+          vote.getMyVote(
+            { spaceSlug: SHARED, documentSlug: PROPOSAL },
+            opened.ctx,
+          ),
+        ]);
+      for (const result of await all()) expect(result.ok).toBe(true);
+      // The new one is publicly open too, so only its on-chain id tells it apart.
+      await during(
+        [
+          `update spaces set web3_space_id = ${WEB3 + 7} where slug = $1`,
+          `update spaces set web3_space_id = ${WEB3} where slug = $1`,
+        ],
+        [SHARED],
+        async () => {
+          for (const result of await all())
+            expect(result).toMatchObject({ ok: false, code: 'not_found' });
+        },
+      );
+    });
+
     const giveToSecond = (): [string, string] => [
       `update space_slugs set channel_id = '${second}' where slug = $1`,
       `update space_slugs set channel_id = '${hypha}' where slug = $1`,
