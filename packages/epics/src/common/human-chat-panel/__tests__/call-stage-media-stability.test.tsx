@@ -822,6 +822,36 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     expect(ring()).toBeNull();
   });
 
+  it('full state effects only where the lattice is drawn, and never in the PiP (#2857)', () => {
+    const { update } = setup({
+      extraRemotes: 1,
+      props: {
+        layout: 'fullView',
+        panelFlush: false,
+        layoutChoice: { camera: 'mycelium', share: 'auto' },
+        isAttentionShown: (userId) => userId === ANA,
+        getAttentionOrder: (userId) => (userId === ANA ? 1 : null),
+      },
+    });
+    const effect = () => document.querySelector('[data-fx="attention"]');
+    act(() => {
+      media.resizeStage(1280, 720);
+    });
+    expect(effect()).not.toBeNull();
+    /** Beside the tiles, never around a video. */
+    expect(effect()!.querySelector('video')).toBeNull();
+    for (const video of videos()) {
+      expect(video.closest('[data-fx]')).toBeNull();
+    }
+    update({ isDocumentPipOpen: true });
+    expect(document.querySelector('[data-fx-canvas]')).toBeNull();
+    update({ isDocumentPipOpen: false });
+    act(() => {
+      media.resizeStage(470, 290);
+    });
+    expect(effect()).toBeNull();
+  });
+
   /** #2856: the grid fallback looks like the grid (soft tiles, chips at the grid's place). */
   it('the mycelium grid fallback on a small canvas keeps soft tiles and the grid chip inset', () => {
     const { update } = setup({

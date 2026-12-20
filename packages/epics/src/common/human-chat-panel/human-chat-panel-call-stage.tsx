@@ -153,6 +153,10 @@ import {
   CallMyceliumLayer,
   useCallMyceliumIntroEntry,
 } from './call-mycelium-layer';
+import {
+  CallMyceliumStateLayer,
+  type CallMyceliumStateTile,
+} from './call-mycelium-state-layer';
 
 export type HumanChatPanelCallStageLayout = 'panel' | 'fullView' | 'hidden';
 
@@ -191,6 +195,8 @@ type HumanChatPanelCallStageBaseProps = {
    * reaction props; it must never be part of a tile `key` (remounts media).
    */
   reactionsVersion?: number;
+  /** The energy of the call, -1..1, from the moods seen here (drives the mycelium). */
+  getCallEnergy?: () => number;
 };
 
 type HumanChatPanelCallStageProps = HumanChatPanelCallStageBaseProps & {
@@ -576,6 +582,7 @@ function HumanChatPanelCallStageMain({
   isAttentionShown,
   getAttentionOrder,
   isAway,
+  getCallEnergy,
   chromeObstacles = NO_OBSTACLES,
   reservedInsets,
 }: HumanChatPanelCallStageMainProps) {
@@ -874,6 +881,29 @@ function HumanChatPanelCallStageMain({
     }
   }
 
+  /** The full effects: only where the lattice is drawn, never in the PiP or on a phone. */
+  const fullEffects =
+    myceliumLattice && !isDocumentPipOpen && !isPhonePanelLayout;
+  const effectTiles: CallMyceliumStateTile[] = [];
+  const peopleInCall = new Set(inCallUserIds?.filter(Boolean));
+  for (const tile of tiles) {
+    if (tile.kind === 'share') continue;
+    const userId = tile.kind === 'placeholder' ? tile.userId : tile.feed.userId;
+    if (userId) peopleInCall.add(userId);
+    const rect = result.rects[tile.key];
+    if (!fullEffects || !rect?.visible || !hasMyceliumEdge(rect)) continue;
+    const { reactions, handRaised, raiseHandOrder, away } =
+      reactionPropsFor(userId);
+    effectTiles.push({
+      key: tile.key,
+      rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h },
+      mood: reactions.mood,
+      attentionOrder: handRaised ? raiseHandOrder ?? 0 : null,
+      away,
+      emoji: reactions.emoji,
+    });
+  }
+
   const badgeColumnHeightOf = (tile: StageTile) => {
     if (tile.kind === 'share') return 0;
     const { reactions, handRaised, away } = reactionPropsFor(
@@ -1066,6 +1096,7 @@ function HumanChatPanelCallStageMain({
           <CallMyceliumLayer
             activeId={activeId}
             states={edgeStates}
+            energy={fullEffects ? getCallEnergy : null}
             room={liveKitRoom}
             tiles={tiles}
             animate={animate}
@@ -1075,6 +1106,16 @@ function HumanChatPanelCallStageMain({
             rects={result.rects}
             width={size.w}
             height={size.h}
+          />
+        ) : null}
+        {/* After the edges and before the tiles: under their badges and labels. */}
+        {fullEffects && size ? (
+          <CallMyceliumStateLayer
+            tiles={effectTiles}
+            people={peopleInCall.size}
+            width={size.w}
+            height={size.h}
+            animate={animate}
           />
         ) : null}
         {tiles.map((tile) => {

@@ -33,6 +33,11 @@ import {
 } from '@hypha-platform/core/client';
 import { useCallAutoLower } from './call-auto-lower';
 import {
+  addCallEnergy,
+  CALM_CALL_ENERGY,
+  readCallEnergy,
+} from './call-mycelium-state-effects';
+import {
   countedCallStatus,
   nextCallStatusHolds,
   type CallStatusHolds,
@@ -157,6 +162,8 @@ export function useCallReactions({
   const tileReactionsRef = useRef(new Map<string, CallTileReactions>());
   const reactionTimersRef = useRef(new Set<number>());
   const reactionIdRef = useRef(0);
+  /** How lively the call has been here: fed by the moods shown, fading on its own. */
+  const energyRef = useRef(CALM_CALL_ENERGY);
   /** When we sent each of our recent emoji. */
   const emojiSendsRef = useRef<number[]>([]);
   const [reactionsVersion, bumpReactions] = useReducer(
@@ -351,6 +358,10 @@ export function useCallReactions({
     [patchTileReactions],
   );
 
+  const feedEnergy = useCallback((kind: CallMood) => {
+    energyRef.current = addCallEnergy(energyRef.current, kind, Date.now());
+  }, []);
+
   /** Replaces a running mood: a sender waits out its own before the next. */
   const showMood = useCallback(
     (userId: string, kind: CallMood) => {
@@ -415,8 +426,10 @@ export function useCallReactions({
       if ((event.getAge() ?? 0) > REACTION_STALE_MS) return;
       const reaction = parseCallReaction(event, membershipsRef.current);
       if (reaction && reaction.userId !== currentUserId) {
-        if (reaction.mood) showMood(reaction.userId, reaction.mood);
-        else showEmoji(reaction.userId, reaction.emoji);
+        if (reaction.mood) {
+          showMood(reaction.userId, reaction.mood);
+          feedEnergy(reaction.mood);
+        } else showEmoji(reaction.userId, reaction.emoji);
       }
     };
     /** Our own events back from the server: a status with its time, or a removal. */
@@ -448,6 +461,7 @@ export function useCallReactions({
     client,
     currentUserId,
     dropStatus,
+    feedEnergy,
     receiveStatus,
     showEmoji,
     showMood,
@@ -477,6 +491,7 @@ export function useCallReactions({
       for (const timer of timers) window.clearTimeout(timer);
       timers.clear();
       tileReactions.clear();
+      energyRef.current = CALM_CALL_ENERGY;
       emojiSendsRef.current = [];
       read.clear();
       lowered.clear();
@@ -664,6 +679,7 @@ export function useCallReactions({
   const clearCallStatus = useCallback(() => {
     reconciler.reset();
     restoredRef.current = false;
+    energyRef.current = CALM_CALL_ENERGY;
     /** This device's of the call just left: their removal must not touch the next call's. */
     setStatuses((prev) => {
       const kept = [...prev].filter(
@@ -816,6 +832,8 @@ export function useCallReactions({
           membershipEventId: ownMembershipEventId,
           mood,
         });
+        /** Our own counts once it is out: a failed send must not move the call. */
+        if (roomKeyRef.current === callRoomId) feedEnergy(mood);
       } catch (error) {
         dropReaction(currentUserId, id);
         console.warn('[call-reactions] mood failed', error);
@@ -827,6 +845,7 @@ export function useCallReactions({
       client,
       currentUserId,
       dropReaction,
+      feedEnergy,
       ownMembershipEventId,
       showMood,
     ],
@@ -929,7 +948,13 @@ export function useCallReactions({
   const isAttentionShown = (userId: string | null | undefined) =>
     getAttentionOrder(userId) !== null && !isAway(userId);
 
+  const getCallEnergy = useCallback(
+    () => readCallEnergy(energyRef.current, Date.now()),
+    [],
+  );
+
   return {
+    getCallEnergy,
     canSendCallReactions,
     raisedHands: line,
     localHandRaised,
