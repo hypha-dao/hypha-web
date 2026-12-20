@@ -24,12 +24,12 @@ function proposalFormFiles(): string[] {
 }
 
 describe('proposal form creatorId / spaceId sync guard', () => {
-  it('syncs person.id after mount when defaultValues seed creatorId from useMe', () => {
+  it('passes person.id into the sync hook when defaultValues seed creatorId from useMe', () => {
     const offenders: string[] = [];
     for (const relative of proposalFormFiles()) {
       const text = readFileSync(path.join(REPO_ROOT, relative), 'utf8');
       if (!text.includes('creatorId: person?.id')) continue;
-      if (!text.includes('useSyncProposalFormIds')) {
+      if (!/useSyncProposalFormIds\(\s*form,\s*\{[^}]*creatorId:/.test(text)) {
         offenders.push(relative);
       }
     }
