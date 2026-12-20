@@ -673,15 +673,39 @@ describe('call surface floating header', () => {
   it('the dock drags by its top zone and the title chip', () => {
     const onDragStart = vi.fn();
     setup({ mode: 'dock', header: header(true, onDragStart) });
-    const root = document.querySelector<HTMLElement>(
-      '[data-call-surface-header]',
+    const zone = document.querySelector<HTMLElement>(
+      '[data-call-surface-drag-zone]',
     )!;
-    expect(root.className).toContain('pointer-events-auto');
-    fireEvent.pointerDown(root);
+    expect(zone.className).toContain('pointer-events-auto');
+    fireEvent.pointerDown(zone);
     fireEvent.pointerDown(
       document.querySelector('[data-call-surface-glass="title"]')!,
     );
     expect(onDragStart).toHaveBeenCalledTimes(2);
+  });
+
+  it('the chips stay clickable over the drag zone, and under the title and tools', () => {
+    setup({
+      mode: 'dock',
+      header: header(true),
+      topChips: <button type="button">chip</button>,
+    });
+    const zone = document.querySelector<HTMLElement>(
+      '[data-call-surface-drag-zone]',
+    )!;
+    const chips = document.querySelector<HTMLElement>(
+      '[data-call-surface-recording]',
+    )!;
+    expect(Number(zone.style.zIndex)).toBeLessThan(Number(chips.style.zIndex));
+    expect(Number(chips.style.zIndex)).toBeLessThan(30);
+    for (const piece of document.querySelectorAll(
+      '[data-call-surface-glass]',
+    )) {
+      expect(piece.className).toContain('z-30');
+    }
+    /** A z-index on the header's wrapper would lift the drag zone over the chips again. */
+    const wrapper = zone.parentElement!.parentElement!;
+    expect(wrapper.className).not.toMatch(/(^| )z-/);
   });
 
   it('the own-share panel keeps the header strip in flow', () => {

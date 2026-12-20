@@ -12,6 +12,14 @@ export const CALL_REACTION_EVENT_TYPE = 'io.element.call.reaction';
 /** `m.reaction` key of a raised hand (U+1F590 U+FE0F). */
 export const CALL_RAISE_HAND_KEY = '\u{1F590}\u{FE0F}';
 
+/** `m.reaction` key of Away: on the sender's own membership, redacted to end it. */
+export const CALL_AWAY_KEY = 'io.hypha.call.away';
+/**
+ * Top-level content field of a hand sent again on a new membership: the server's
+ * time of the original raise, which keeps the person's place in line.
+ */
+export const CALL_RAISED_AT_CONTENT_KEY = 'io.hypha.call.raised_at';
+
 /** Room notices older builds sent; kept so history stays hidden. */
 export const CALL_SESSION_ANCHOR_TYPE = 'io.hypha.call.session_anchor.v1';
 export const CALL_RAISE_HAND_NOTICE_TYPE = 'io.hypha.call.raise_hand.v1';
@@ -55,10 +63,15 @@ export type CallRaisedHandEntry = {
   raisedAt: number;
 };
 
-export type CallHandReaction = CallRaisedHandEntry & {
+/** One of the two annotations on a membership: a raised hand, or Away. */
+export type CallStatusAnnotation = {
   eventId: string;
   membershipEventId: string;
+  userId: string;
+  deviceId: string;
 };
+
+export type CallHandReaction = CallStatusAnnotation & CallRaisedHandEntry;
 
 /** Element Call's names for the emojis it has a sound for; others are `generic`. */
 const ELEMENT_REACTION_NAMES: Readonly<Record<string, string>> = {
@@ -113,13 +126,14 @@ function ownMembershipTarget(
   );
 }
 
-export function parseCallRaisedHand(
+function parseCallStatusAnnotation(
   event: MatrixEvent,
+  key: string,
   memberships: readonly CallMembershipRef[],
-): CallHandReaction | null {
+): CallStatusAnnotation | null {
   if (event.getType() !== EventType.Reaction || event.isRedacted()) return null;
   const relates = event.getContent()?.['m.relates_to'] as Relation | undefined;
-  if (relates?.key !== CALL_RAISE_HAND_KEY) return null;
+  if (relates?.key !== key) return null;
   const target = ownMembershipTarget(
     event,
     RelationType.Annotation,
@@ -131,8 +145,39 @@ export function parseCallRaisedHand(
     eventId,
     membershipEventId: target.eventId,
     userId: target.userId,
-    raisedAt: event.getTs(),
+    deviceId: target.deviceId,
   };
+}
+
+export function parseCallRaisedHand(
+  event: MatrixEvent,
+  memberships: readonly CallMembershipRef[],
+): CallHandReaction | null {
+  const hand = parseCallStatusAnnotation(
+    event,
+    CALL_RAISE_HAND_KEY,
+    memberships,
+  );
+  if (!hand) return null;
+  const sentAt = event.getTs();
+  const original = (event.getContent() as Record<string, unknown>)[
+    CALL_RAISED_AT_CONTENT_KEY
+  ];
+  return {
+    ...hand,
+    /** A field from the future cannot move a hand back in the line. */
+    raisedAt:
+      typeof original === 'number' && Number.isFinite(original) && original > 0
+        ? Math.min(original, sentAt)
+        : sentAt,
+  };
+}
+
+export function parseCallAway(
+  event: MatrixEvent,
+  memberships: readonly CallMembershipRef[],
+): CallStatusAnnotation | null {
+  return parseCallStatusAnnotation(event, CALL_AWAY_KEY, memberships);
 }
 
 export function parseCallReaction(

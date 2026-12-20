@@ -9,6 +9,8 @@ export type CallResumeSnapshot = {
   threadRootEventId?: string;
   dockMode: GlobalCallDockMode;
   updatedAt: number;
+  /** #2857: Away on the device that was in the call: rejoining by itself starts muted. */
+  away?: boolean;
   signalTitle?: string;
   signalSlug?: string;
   roomTitle?: string;
@@ -78,6 +80,7 @@ export function readCallResumeSnapshot(): CallResumeSnapshot | null {
       threadRootEventId: parsed.threadRootEventId?.trim() || undefined,
       dockMode: parsed.dockMode,
       updatedAt: parsed.updatedAt,
+      away: parsed.away === true || undefined,
       signalTitle: parsed.signalTitle?.trim() || undefined,
       signalSlug: parsed.signalSlug?.trim() || undefined,
       roomTitle: parsed.roomTitle?.trim() || undefined,

@@ -553,7 +553,6 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     expect(source).toContain('data-testid="call-react-trigger"');
     expect(source).toContain('data-testid="call-react-popover-content"');
     expect(source).toContain('data-testid="call-raise-hand-button"');
-    expect(source).toContain('data-testid="call-be-right-back-button"');
     expect(source).not.toContain('PopoverTrigger');
   });
 
@@ -686,7 +685,9 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
       'callReactEnergized',
       'callReactDiscouraged',
       'callReactTension',
-      'callReactBeRightBack',
+      'callReactAway',
+      'callReactImBack',
+      'callAwaySuffix',
       'callRaiseHand',
       'callRaisedHandsTitle',
     ];

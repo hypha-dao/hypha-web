@@ -89,13 +89,18 @@ export {
   isCallEphemeralRoomMessageEvent,
   orderCallRaisedHands,
   parseCallRaisedHand,
+  parseCallAway,
+  CALL_AWAY_KEY,
+  CALL_RAISED_AT_CONTENT_KEY,
+  type CallStatusAnnotation,
   parseCallReaction,
   type CallHandReaction,
   type CallMembershipRef,
   type CallRaisedHandEntry,
 } from './call-reactions';
 export {
-  lowerCallHand,
+  redactCallStatus,
+  sendCallAway,
   raiseCallHand,
   sendCallReaction,
 } from './call-reactions-client';

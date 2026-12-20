@@ -99,4 +99,21 @@ describe('global-call-resume-storage', () => {
     expect(isCallDismissedByUser('!other:example.org')).toBe(false);
     expect(isCallDismissedByUser(ROOM)).toBe(true);
   });
+
+  it('remembers that the call was left Away, and nothing else as Away', () => {
+    const snapshot = {
+      version: 1,
+      roomId: ROOM,
+      spaceSlug: null,
+      callKind: 'video',
+      dockMode: 'thumbnail',
+      updatedAt: Date.now(),
+    } as const;
+    persistCallResumeSnapshot({ ...snapshot, away: true });
+    expect(readCallResumeSnapshot()?.away).toBe(true);
+    persistCallResumeSnapshot(snapshot);
+    expect(readCallResumeSnapshot()?.away).toBeUndefined();
+    persistCallResumeSnapshot({ ...snapshot, away: 'yes' as never });
+    expect(readCallResumeSnapshot()?.away).toBeUndefined();
+  });
 });

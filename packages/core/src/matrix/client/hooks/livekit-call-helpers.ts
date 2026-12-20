@@ -4,6 +4,7 @@ import {
   RoomEvent,
   setLogLevel,
   Track,
+  type AudioCaptureOptions,
   type LocalParticipant,
   type Participant,
   type RemoteParticipant,
@@ -371,4 +372,107 @@ export function participantHasLiveCamera(
 ): boolean {
   const pub = participant.getTrackPublication(Track.Source.Camera);
   return Boolean(pub?.track && !pub.isMuted);
+}
+
+export function participantHasLiveMicrophone(
+  participant: Pick<
+    LocalParticipant | RemoteParticipant,
+    'getTrackPublication'
+  >,
+): boolean {
+  const pub = participant.getTrackPublication(Track.Source.Microphone);
+  return Boolean(pub?.track && !pub.isMuted);
+}
+
+export type MicrophoneRequests = {
+  /** What the latest request asked for. */
+  wantedMuted: boolean;
+  /** Requests still turning the microphone on. */
+  starting: Set<Promise<unknown>>;
+  /** Mutes LiveKit has not finished. */
+  stopping: Set<Promise<unknown>>;
+};
+
+export const newMicrophoneRequests = (): MicrophoneRequests => ({
+  wantedMuted: false,
+  starting: new Set(),
+  stopping: new Set(),
+});
+
+/** Keeps a request in `pending` until it ends. */
+async function tracked<T>(
+  pending: Set<Promise<unknown>>,
+  request: Promise<T>,
+): Promise<T> {
+  pending.add(request);
+  try {
+    return await request;
+  } finally {
+    pending.delete(request);
+  }
+}
+
+/**
+ * #2857: turns the microphone on or off; the latest request wins. A microphone still starting (a
+ * permission prompt left open) can't be muted yet: LiveKit stops waiting for it after 10 s and
+ * publishes it live once allowed, so the request that started it mutes it, and the mute waits for
+ * that. Resolves to whether the request took effect.
+ */
+export async function requestMicrophoneMuted(
+  participant: Pick<
+    LocalParticipant,
+    'getTrackPublication' | 'setMicrophoneEnabled'
+  >,
+  muted: boolean,
+  requests: MicrophoneRequests,
+  /** Before turning it on: the device list, the saved microphone. */
+  prepare: () => Promise<unknown>,
+  options?: AudioCaptureOptions,
+): Promise<boolean> {
+  requests.wantedMuted = muted;
+  if (muted) {
+    await tracked(requests.stopping, participant.setMicrophoneEnabled(false));
+    await Promise.allSettled(requests.starting);
+    return !participantHasLiveMicrophone(participant);
+  }
+  const start = async () => {
+    await prepare();
+    if (requests.wantedMuted) return false;
+    await participant.setMicrophoneEnabled(true, options);
+    await Promise.allSettled(requests.stopping);
+    if (requests.wantedMuted) {
+      await participant.setMicrophoneEnabled(false);
+      return false;
+    }
+    /** An earlier mute landed after this: the person wants it on. */
+    const mic = participant.getTrackPublication(Track.Source.Microphone);
+    if (mic?.track && mic.isMuted) {
+      await participant.setMicrophoneEnabled(true, options);
+    }
+    /** LiveKit can resolve with nothing published. */
+    return participantHasLiveMicrophone(participant);
+  };
+  return tracked(requests.starting, start());
+}
+
+/**
+ * #2857: the microphone published already muted. Others see it muted (no track at all would show
+ * no mic-off icon) and hear nothing; unmuting later finds this publication and unmutes it.
+ */
+export async function publishMutedMicrophone(
+  lkRoom: Pick<Room, 'localParticipant'>,
+  audio: AudioCaptureOptions,
+): Promise<void> {
+  const [track] = await lkRoom.localParticipant.createTracks({ audio });
+  if (!track) return;
+  try {
+    await track.mute();
+    await lkRoom.localParticipant.publishTrack(track, {
+      source: Track.Source.Microphone,
+    });
+  } catch (error) {
+    /** Never published, so disconnecting the room would leave the capture running. */
+    track.stop();
+    throw error;
+  }
 }
