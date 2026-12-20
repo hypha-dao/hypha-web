@@ -32,3 +32,41 @@ export function toSpaceFacts(space: Space): SpaceFacts {
   void [_a, _m, _p, _d, _c, _r, _s];
   return facts;
 }
+
+/**
+ * The fields of a space that another channel's apps may read when it is shared (#2785): a list of
+ * what is allowed, so a new field stays here until someone adds it. Without `id` and `parentId`
+ * (numbers of the sharing channel's database, which mean another space in the reader's), the
+ * location, and the settings of the sharing channel's own app.
+ */
+export const SHARED_SPACE_FIELDS = [
+  'slug',
+  'title',
+  'description',
+  'logoUrl',
+  'ecosystemLogoUrlLight',
+  'ecosystemLogoUrlDark',
+  'leadImage',
+  'links',
+  'categories',
+  'flags',
+  'web3SpaceId',
+  'address',
+  'memberCount',
+  'documentCount',
+  'createdAt',
+  'updatedAt',
+] as const satisfies readonly (keyof SpaceFacts)[];
+
+export type SharedSpaceFacts = Pick<
+  SpaceFacts,
+  (typeof SHARED_SPACE_FIELDS)[number]
+>;
+
+export function toSharedSpaceFacts(space: Space): SharedSpaceFacts {
+  return Object.fromEntries(
+    SHARED_SPACE_FIELDS.filter((field) => space[field] !== undefined).map(
+      (field) => [field, space[field]],
+    ),
+  ) as SharedSpaceFacts;
+}

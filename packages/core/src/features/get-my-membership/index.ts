@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { ReadCtx } from '../../data-access/types';
+import type { ReadCtx, SharedReadCtx } from '../../data-access/types';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import {
   readChainClock,
@@ -22,15 +22,16 @@ export type MyMembership = {
  * answer is about the caller, so a verified user who is not a member gets
  * `{isMember:false, isDelegate:false}`, not a refusal. A delegate who is not a member is a
  * valid state. In a space the person did not choose for this client it answers when the space is
- * publicly listed or open, so it agrees with the `mine` list. Uses the same
+ * publicly listed or open, so it agrees with the `mine` list; in one shared from another
+ * channel, only when it is open. Uses the same
  * `readMemberAndDelegate` as the vote read so the two cannot drift.
  */
 export async function getMyMembership(
   { spaceSlug }: { spaceSlug: string },
-  ctx: ReadCtx,
+  ctx: ReadCtx | SharedReadCtx,
 ): Promise<{ ok: true; data: MyMembership } | Failure> {
   const caller = ctx.actor;
-  if (caller.kind !== 'user') {
+  if (caller.kind === 'guest') {
     return failure('unauthenticated', 'A verified user is required.');
   }
   if (!caller.address) {
@@ -43,8 +44,9 @@ export async function getMyMembership(
   // Grants and the on-chain id rule always apply to a grant-aware caller; the transparency
   // matrix applies to it too (the API keeps its no-gate answer about the caller).
   const decision = await decideSpaceAccess(host, ctx, {
-    matrix: caller.via !== undefined,
+    matrix: caller.kind === 'user' && caller.via !== undefined,
     publicData: 'listed',
+    sharedData: true,
   });
   if (decision.outcome === 'none') {
     return decision.failure.code === 'access_check_failed'

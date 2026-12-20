@@ -13,23 +13,26 @@ const pools = vi.hoisted(() => ({
 vi.mock('../sources/instance', () => ({ getChannelPools: () => pools }));
 
 import { connectionFor } from '../connection';
+import { createSharedReadCtx } from '../shared-context';
 
-const person = {
-  kind: 'user',
-  person: { id: 1 },
-  address: null,
-} as never;
+const personOn = (channelId?: string) =>
+  ({ kind: 'user', person: { id: 1 }, address: null, channelId } as never);
 
 describe('connectionFor (the one resolver)', () => {
   beforeEach(() => {
     pools.connection = vi.fn();
   });
 
-  it('gives the Hypha channel the app database, whoever acts', () => {
-    expect(connectionFor({ actor: person, channelId: HYPHA })).toBe(sentinel);
-    expect(connectionFor({ actor: { kind: 'guest' }, channelId: HYPHA })).toBe(
+  it('gives the Hypha channel the app database', () => {
+    expect(connectionFor({ actor: personOn(HYPHA), channelId: HYPHA })).toBe(
       sentinel,
     );
+    expect(
+      connectionFor({
+        actor: { kind: 'service', name: 'job' },
+        channelId: HYPHA,
+      }),
+    ).toBe(sentinel);
     expect(pools.connection).not.toHaveBeenCalled();
   });
 
@@ -42,9 +45,9 @@ describe('connectionFor (the one resolver)', () => {
   it("gives another channel its own source's pool", () => {
     const other = { name: 'amsterdam pool' };
     pools.connection = vi.fn(() => other);
-    expect(connectionFor({ actor: person, channelId: 'channel-2' })).toBe(
-      other,
-    );
+    expect(
+      connectionFor({ actor: personOn('channel-2'), channelId: 'channel-2' }),
+    ).toBe(other);
     expect(pools.connection).toHaveBeenCalledWith('channel-2');
   });
 
@@ -53,13 +56,51 @@ describe('connectionFor (the one resolver)', () => {
       throw new Error('not open');
     };
     expect(() =>
-      connectionFor({ actor: person, channelId: 'channel-2' }),
-    ).toThrow();
+      connectionFor({ actor: personOn('channel-2'), channelId: 'channel-2' }),
+    ).toThrow('not open');
   });
 
   it('refuses a person request without a channel (a typed hole at run time)', () => {
-    expect(() => connectionFor({ actor: person } as never)).toThrow(
+    expect(() => connectionFor({ actor: personOn(HYPHA) } as never)).toThrow(
       /must name its channel/,
     );
+  });
+
+  it('refuses a person any channel but the one they were bound to, Hypha included', () => {
+    for (const [bound, asked] of [
+      ['channel-2', HYPHA],
+      [HYPHA, 'channel-2'],
+      ['channel-2', 'channel-3'],
+      [undefined, HYPHA],
+    ] as const) {
+      expect(() =>
+        connectionFor({ actor: personOn(bound), channelId: asked }),
+      ).toThrow(/stay in its own channel/);
+    }
+    expect(pools.connection).not.toHaveBeenCalled();
+  });
+
+  it('refuses a guest: a visitor decision reads only the chain', () => {
+    expect(() =>
+      connectionFor({ actor: { kind: 'guest' }, channelId: HYPHA }),
+    ).toThrow(/guest/);
+  });
+
+  it('accepts a shared read only when it was opened, and only as it was opened', () => {
+    const shared = createSharedReadCtx({
+      channelId: HYPHA,
+      actor: { kind: 'visitor', address: '0x1' },
+    });
+    expect(connectionFor(shared)).toBe(sentinel);
+    for (const forged of [
+      { ...shared },
+      { ...shared, channelId: 'channel-2' },
+      { actor: { kind: 'visitor', address: '0x1' }, channelId: HYPHA },
+    ]) {
+      expect(() => connectionFor(forged as never)).toThrow(/must be opened/);
+    }
+    expect(() => {
+      (shared as { channelId: string }).channelId = 'channel-2';
+    }).toThrow();
   });
 });

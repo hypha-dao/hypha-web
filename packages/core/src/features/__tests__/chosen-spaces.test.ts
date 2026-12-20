@@ -120,6 +120,7 @@ vi.mock('../../data-access/pipeline', () =>
 import { filterSpacesForCaller } from '../../access/policy';
 import { decideSpaceWrite } from '../../access/write-access';
 import { clearChainFactsCaches } from '../../access/viewer-access';
+import { createSharedReadCtx } from '../../data-access/shared-context';
 import type { ReadCtx } from '../../data-access/types';
 import type { Failure } from '../../access/failure';
 import { getCompassSection } from '../get-compass-section';
@@ -352,6 +353,49 @@ describe('levels that cannot be read now', () => {
   });
 });
 
+/** Serve a space another channel shares (#2785); everything else is closed to it. */
+const SHARED = [
+  'get-space',
+  'list-proposals',
+  'get-my-vote',
+  'get-my-membership',
+];
+
+describe('a space shared from another channel, which the person is a member of', () => {
+  const READS: Record<string, Read> = {
+    ...OPEN,
+    ...CLOSED,
+    'get-my-membership': (slug, ctx) =>
+      getMyMembership({ spaceSlug: slug }, ctx),
+  };
+  const readShared = async (read: Read) => {
+    content.reads.length = 0;
+    const ctx = createSharedReadCtx({
+      channelId: 'sharing-channel',
+      actor: { kind: 'visitor', address: MEMBER },
+    });
+    const result = await read(spaceSlug, ctx as unknown as ReadCtx).catch(
+      () => null,
+    );
+    return { result, opened: content.reads.length > 0 };
+  };
+
+  it.each(Object.entries(READS))('%s', async (name, read) => {
+    for (const [discoverability, access] of ALL_LEVELS) {
+      setLevels(discoverability, access);
+      const at = `discoverability ${discoverability}, access ${access}`;
+      const { result, opened } = await readShared(read);
+      if (SHARED.includes(name) && access === 0) {
+        expect(opened || result?.ok === true, at).toBe(true);
+      } else {
+        expect(opened, at).toBe(false);
+        // Some refuse before they look: they need the person's own account here.
+        expect(result, at).toMatchObject({ ok: false });
+      }
+    }
+  });
+});
+
 describe('a feature is closed for unchosen spaces until it is marked', () => {
   const FEATURES = path.resolve(__dirname, '..');
   const folders = readdirSync(FEATURES, { withFileTypes: true })
@@ -366,6 +410,20 @@ describe('a feature is closed for unchosen spaces until it is marked', () => {
         ...ELSEWHERE,
         ...NO_SPACE,
       ].sort(),
+    );
+  });
+
+  it('only these files serve shared spaces', () => {
+    const marked = readdirSync(FEATURES, { recursive: true, encoding: 'utf8' })
+      .map((file) => file.replaceAll('\\', '/'))
+      .filter((file) => file.endsWith('.ts') && !file.includes('__tests__'))
+      .filter((file) =>
+        /\b(sharedData|SharedReadCtx)\b/.test(
+          readFileSync(path.join(FEATURES, file), 'utf8'),
+        ),
+      );
+    expect(marked.sort()).toEqual(
+      SHARED.map((name) => `${name}/index.ts`).sort(),
     );
   });
 

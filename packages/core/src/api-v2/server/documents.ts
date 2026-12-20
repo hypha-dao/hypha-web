@@ -4,6 +4,7 @@ import { buildPaginatedResponse } from '../../common/pagination';
 import type { PaginationMetadata } from '../../common/types';
 import {
   listProposals,
+  type ListProposalsInput,
   type ProposalListItem,
 } from '../../features/list-proposals';
 import { DOCUMENT_INCLUDE_BLOCKS, parseInclude } from '../include';
@@ -15,6 +16,7 @@ import {
   pageOf,
   type V2BadRequest,
 } from './request';
+import { readOwnOrShared } from './shared';
 
 const STATES = ['proposal', 'agreement', 'both'] as const;
 type DocumentState = (typeof STATES)[number];
@@ -60,16 +62,21 @@ export async function buildDocumentsListV2(
   if (limits) return limits;
 
   const { page, pageSize } = pageOf(query);
-  const r = await listProposals(
-    {
-      spaceSlug: query.spaceSlug,
-      state: state as DocumentState | undefined,
-      searchTerm: query.searchTerm,
-      direction,
-      paging: { offset: (page - 1) * pageSize, limit: pageSize },
-      with: { tally: include.blocks.has('tally') },
-    },
+  const input: ListProposalsInput = {
+    spaceSlug: query.spaceSlug,
+    state: state as DocumentState | undefined,
+    searchTerm: query.searchTerm,
+    direction,
+    paging: { offset: (page - 1) * pageSize, limit: pageSize },
+    with: { tally: include.blocks.has('tally') },
+  };
+  const r = await readOwnOrShared(
+    query.spaceSlug,
     { actor: caller, channelId },
+    {
+      own: (ctx) => listProposals(input, ctx),
+      shared: (ctx) => listProposals(input, ctx),
+    },
   );
   if (!r.ok) return toV2Failure(r);
   const { items, total, asOf, asOfBlock } = r.data;

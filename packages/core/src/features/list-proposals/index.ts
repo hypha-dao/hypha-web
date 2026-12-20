@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { ReadCtx } from '../../data-access/types';
+import type { ReadCtx, SharedReadCtx } from '../../data-access/types';
 import { findProposalDocumentsPage } from '../../data-access/proposals';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import {
@@ -78,7 +78,7 @@ export type ListProposalsData = {
  */
 export async function listProposals(
   input: ListProposalsInput,
-  ctx: ReadCtx,
+  ctx: ReadCtx | SharedReadCtx,
 ): Promise<{ ok: true; data: ListProposalsData } | Failure> {
   try {
     const host = await findSpaceHostFieldsBySlug(ctx, {
@@ -88,6 +88,7 @@ export async function listProposals(
 
     const decision = await decideSpaceAccess(host, ctx, {
       publicData: 'open',
+      sharedData: true,
     });
     if (decision.outcome === 'none') {
       return decision.failure.code === 'access_check_failed'

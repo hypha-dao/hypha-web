@@ -34,5 +34,10 @@ export type Caller =
       kind: 'user';
       person: Person;
       address: `0x${string}` | null;
+      /**
+       * The channel `person.id` and `via.spaceGrants` belong to: both are numbers of one database.
+       * Set by `bindCallerToChannel`; `connectionFor` refuses this caller any other channel.
+       */
+      channelId: string;
       via?: CallerVia;
     };

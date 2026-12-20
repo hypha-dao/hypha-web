@@ -27,6 +27,29 @@ export type ReadCtx = {
   channelId: string;
 };
 
+declare const sharedRead: unique symbol;
+
+/**
+ * A person reading one Space that another channel shares with theirs (#2785): decided as a visitor
+ * of the sharing channel. It carries no person id and no chosen Space ids, because both are numbers
+ * of the person's own channel and would name someone or something else in this one. Only the wallet
+ * address is the same everywhere; the person's own membership and vote are read by it.
+ */
+export type SharedVisitor = {
+  kind: 'visitor';
+  address: `0x${string}` | null;
+};
+
+/**
+ * The context of a read in a shared source; `channelId` is the sharing channel. Not a `ReadCtx`, so
+ * a feature does not accept it until it is written to. Only `access/shared-sources.ts` makes one.
+ */
+export type SharedReadCtx = {
+  readonly actor: SharedVisitor;
+  readonly channelId: string;
+  readonly [sharedRead]: true;
+};
+
 /**
  * What a write feature receives: the person, the channel, and the origin the edge built for the
  * path the write came through. The feature checks that the origin matches the actor.

@@ -9,24 +9,24 @@ import { getAllSpaces } from '../space/server/web3/get-all-spaces';
 import { getSpacesBySlugs } from '../space/server/web3/get-spaces-by-slugs';
 import { getSpacesByWeb3Ids } from '../space/server/web3/get-spaces-by-web3-ids';
 import { connectionFor } from './connection';
-import type { DataRequest } from './types';
+import type { DataRequest, SharedReadCtx } from './types';
 
 export function findSpaceHostFieldsBySlug(
-  request: DataRequest,
+  request: DataRequest | SharedReadCtx,
   input: Parameters<typeof findSpaceHostFieldsBySlugQuery>[0],
 ) {
   return findSpaceHostFieldsBySlugQuery(input, { db: connectionFor(request) });
 }
 
 export function findSpaceById(
-  request: DataRequest,
+  request: DataRequest | SharedReadCtx,
   input: Parameters<typeof findSpaceByIdQuery>[0],
 ) {
   return findSpaceByIdQuery(input, { db: connectionFor(request) });
 }
 
 export function findSpaceWithSubspacesBySlug(
-  request: DataRequest,
+  request: DataRequest | SharedReadCtx,
   input: Parameters<typeof findSpaceWithSubspacesBySlugQuery>[0],
 ) {
   return findSpaceWithSubspacesBySlugQuery(input, {

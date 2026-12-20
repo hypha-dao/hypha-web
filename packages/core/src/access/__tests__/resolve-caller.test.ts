@@ -110,7 +110,11 @@ describe('bindCallerToChannel (K155)', () => {
       );
       expect(r).toMatchObject({
         ok: true,
-        caller: { address: '0xAbC', person: { id: 41, name: 'Alice' } },
+        caller: {
+          address: '0xAbC',
+          person: { id: 41, name: 'Alice' },
+          channelId,
+        },
       });
     },
   );
