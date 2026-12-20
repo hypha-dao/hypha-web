@@ -174,12 +174,13 @@ export function createCallStatusReconciler(deps: CallStatusReconcilerDeps) {
   const nextStep = (): Step | null => {
     const steps = plan();
     const membershipEventId = deps.getMembershipEventId();
-    /** A hand going up waits for an earlier one of this membership that is coming down. */
+    /**
+     * A hand going up waits until an earlier one of this membership is down, also while taking it
+     * down is being retried.
+     */
     const handComingDown = [...doomed.values()].some(
       (entry) =>
-        entry.kind === 'hand' &&
-        entry.membershipEventId === membershipEventId &&
-        active.has(entry.eventId),
+        entry.kind === 'hand' && entry.membershipEventId === membershipEventId,
     );
     return (
       steps.find((step) => {

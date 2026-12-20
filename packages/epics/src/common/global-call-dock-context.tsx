@@ -32,6 +32,7 @@ import {
   type CallResumeSnapshot,
   type GlobalCallDockMode,
 } from './global-call-resume-storage';
+import { useResumedAwayUntilUnmuted } from './use-resumed-away-room';
 import {
   adoptMissingSlug,
   contextOnJoin,
@@ -289,7 +290,7 @@ function useGlobalCallDockValue() {
   const deviceAwayRef = React.useRef(false);
   /**
    * The room being rejoined by itself after a call left Away, maybe in another tab: nobody clicked
-   * to be heard, so it starts muted.
+   * to be heard, so it starts muted, and so does the next such rejoin until they unmute.
    */
   const resumedAwayRoomRef = React.useRef<string | null>(null);
   const call = useSpaceGroupCall(activeRoomId, {
@@ -717,8 +718,14 @@ function useGlobalCallDockValue() {
       restoreInProgressRef.current = false;
       cancelRestoreGiveUp();
     }
-    if (call.callState === 'connected') resumedAwayRoomRef.current = null;
   }, [call.callState, cancelRestoreGiveUp]);
+
+  /** Before the resume record is saved below. */
+  useResumedAwayUntilUnmuted(
+    resumedAwayRoomRef,
+    call.callState,
+    call.isMicrophoneMuted,
+  );
 
   React.useEffect(() => {
     if (restoreInProgressRef.current) {
@@ -779,6 +786,7 @@ function useGlobalCallDockValue() {
     activeSpaceSlug,
     call.callKind,
     call.callState,
+    call.isMicrophoneMuted,
     call.threadContext?.threadRootEventId,
     callReactions.deviceAway,
     dockMode,

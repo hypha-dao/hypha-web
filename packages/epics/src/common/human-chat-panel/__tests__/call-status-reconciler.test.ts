@@ -348,6 +348,21 @@ describe('createCallStatusReconciler', () => {
     expect(log).toEqual(['send hand $m1']);
   });
 
+  it('raises again only after the earlier hand came down, also when that has to be retried', async () => {
+    const { reconciler, known, refuse, log } = setup();
+    known.push({ kind: 'hand', eventId: '$current', membershipEventId: '$m1' });
+    refuse.set('$current', new Error('offline'));
+    reconciler.withdraw();
+    reconciler.raise(100);
+    await settle();
+    expect(log.length).toBeGreaterThan(0);
+    expect(new Set(log)).toEqual(new Set(['redact $current']));
+
+    refuse.clear();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(log.slice(-2)).toEqual(['redact $current', 'send hand $m1']);
+  });
+
   it('keeps a newer Away when the send of an earlier one was taken back elsewhere', async () => {
     const { reconciler, state, log, release } = setup();
     state.holdSends = true;
