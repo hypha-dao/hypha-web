@@ -81,6 +81,12 @@ export type QuestUpdateKind = (typeof QUEST_UPDATE_KINDS)[number];
 export const QUEST_DOCUMENT_LABEL = 'Quest' as const;
 
 /**
+ * Published quest name. Quest documents on Agreements use the same cap
+ * instead of the shared 50-character proposal title.
+ */
+export const QUEST_NAME_LIMIT = 160;
+
+/**
  * Visible quest fields. Draft save and create/patch share these caps.
  * Goal is sized for a long written brief. Scope, success criteria, and
  * responsibilities scale with it so a long quest can still name its work.

@@ -116,8 +116,8 @@ export const ProposalHead = ({
   }, [label, tAgreementFlow]);
 
   return (
-    <div className="flex gap-3 w-full">
-      <div className="flex items-center space-x-3">
+    <div className="flex min-w-0 w-full gap-3">
+      <div className="flex min-w-0 w-full items-start space-x-3">
         <PersonAvatar
           size="lg"
           isLoading={isLoading}
@@ -125,8 +125,8 @@ export const ProposalHead = ({
           userName={displayName}
           personId={creator?.type === 'space' ? undefined : creator?.id}
         />
-        <div className="flex justify-between items-center w-full">
-          <div className="grid">
+        <div className="flex min-w-0 flex-1 items-center">
+          <div className="grid min-w-0">
             <div className="flex gap-x-1">
               <Badge
                 variant="outline"
@@ -170,7 +170,7 @@ export const ProposalHead = ({
               loading={isLoading}
               className="my-1"
             >
-              <Text className="text-4 text-ellipsis overflow-hidden text-nowrap mr-3">
+              <Text className="text-4 mr-3 min-w-0 whitespace-normal break-words [overflow-wrap:anywhere]">
                 {title}
               </Text>
             </Skeleton>
