@@ -78,7 +78,20 @@ function savedThemeMatches(
     (saved.paperDark ?? '') === (wanted.paperDark ?? '') &&
     (saved.inkDark ?? '') === (wanted.inkDark ?? '') &&
     (saved.accentEnd ?? '') === (wanted.accentEnd ?? '') &&
-    (saved.selection ?? '') === (wanted.selection ?? '')
+    (saved.selection ?? '') === (wanted.selection ?? '') &&
+    (saved.selectionDark ?? '') === (wanted.selectionDark ?? '') &&
+    (saved.panel ?? '') === (wanted.panel ?? '') &&
+    (saved.panelDark ?? '') === (wanted.panelDark ?? '') &&
+    (saved.line ?? '') === (wanted.line ?? '') &&
+    (saved.lineDark ?? '') === (wanted.lineDark ?? '') &&
+    (saved.muted ?? '') === (wanted.muted ?? '') &&
+    (saved.mutedDark ?? '') === (wanted.mutedDark ?? '') &&
+    (saved.input ?? '') === (wanted.input ?? '') &&
+    (saved.inputDark ?? '') === (wanted.inputDark ?? '') &&
+    (saved.raised ?? '') === (wanted.raised ?? '') &&
+    (saved.raisedDark ?? '') === (wanted.raisedDark ?? '') &&
+    (saved.toggle ?? '') === (wanted.toggle ?? '') &&
+    (saved.toggleDark ?? '') === (wanted.toggleDark ?? '')
   );
 }
 
@@ -495,7 +508,7 @@ export function SpaceThemeControl({
             type="button"
             aria-pressed={shown === item}
             disabled={busy === 'save'}
-            className="border border-border/70 px-3 py-2 text-left text-sm aria-pressed:border-foreground disabled:opacity-50"
+            className="flex flex-col border border-border/70 px-3 py-2 text-left text-sm aria-pressed:border-foreground disabled:opacity-50"
             onClick={() => previewChoice(item)}
           >
             <span className="font-medium">{t(item)}</span>

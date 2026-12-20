@@ -113,6 +113,10 @@ export function ProposalOverlayShell({
   const selection = Boolean(
     spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-selection'),
   );
+  const raised = Boolean(
+    spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-raised') ||
+      spaceThemeStyleValue(spaceAccentPortalStyle, '--space-theme-raised-dark'),
+  );
   const overlayPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -290,6 +294,7 @@ export function ProposalOverlayShell({
               data-space-fill={themePaper && gradient ? 'gradient' : undefined}
               data-space-page={themePaper && darkPage ? 'dark' : undefined}
               data-space-selection={themePaper && selection ? '' : undefined}
+              data-space-raised={themePaper && raised ? '' : undefined}
             >
               <div
                 ref={overlayPanelRef}

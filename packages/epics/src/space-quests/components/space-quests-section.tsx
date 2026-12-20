@@ -1005,6 +1005,7 @@ export function SpaceQuestsSection({ spaceSlug }: { spaceSlug: string }) {
                 type="button"
                 className="bg-foreground text-background hover:bg-foreground/90"
                 onClick={confirmDeleteDraft}
+                data-space-danger=""
                 data-testid="confirm-delete-quest-draft"
               >
                 {t('drafts.deleteConfirm')}

@@ -373,6 +373,7 @@ export function NewQuestTaskModal({
                     type="button"
                     variant={type === item ? 'default' : 'outline'}
                     colorVariant="neutral"
+                    aria-pressed={type === item}
                     className={cn(
                       type === item &&
                         'bg-foreground text-background hover:bg-foreground/90',

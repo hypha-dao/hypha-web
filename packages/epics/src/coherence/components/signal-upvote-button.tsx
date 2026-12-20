@@ -434,6 +434,7 @@ export function SignalUpvoteButton({
           size="sm"
           className="!h-8 !min-h-0 !bg-foreground !py-0 !text-background hover:!bg-foreground/90"
           disabled={isMutating}
+          data-space-primary=""
           data-testid="signal-vote-confirm"
           onClick={handleConfirmAllocation}
         >

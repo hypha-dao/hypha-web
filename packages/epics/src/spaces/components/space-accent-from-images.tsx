@@ -327,7 +327,12 @@ export function SpaceAccentFromImages({
       }
       data-space-fill={fixedTheme?.accentEnd ? 'gradient' : undefined}
       data-space-page={fixedTheme?.paperDark ? 'dark' : undefined}
-      data-space-selection={fixedTheme?.selection ? '' : undefined}
+      data-space-selection={
+        fixedTheme?.selection || fixedTheme?.selectionDark ? '' : undefined
+      }
+      data-space-raised={
+        fixedTheme?.raised || fixedTheme?.raisedDark ? '' : undefined
+      }
       className={cn(className)}
       style={fixedStyle ?? DEFAULT_SPACE_SCOPE_STYLE}
     >

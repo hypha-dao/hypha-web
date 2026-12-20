@@ -86,6 +86,10 @@ export function SpaceThemeFrame({
   const selection = Boolean(
     spaceThemeStyleValue(paintStyle, '--space-theme-selection'),
   );
+  const raised = Boolean(
+    spaceThemeStyleValue(paintStyle, '--space-theme-raised') ||
+      spaceThemeStyleValue(paintStyle, '--space-theme-raised-dark'),
+  );
 
   return (
     <div
@@ -99,6 +103,7 @@ export function SpaceThemeFrame({
       data-space-fill={gradient ? 'gradient' : undefined}
       data-space-page={darkPage ? 'dark' : undefined}
       data-space-selection={selection ? '' : undefined}
+      data-space-raised={raised ? '' : undefined}
       data-space-font={energyType ? 'energy' : brandType ? 'brand' : undefined}
       style={paintStyle}
     >

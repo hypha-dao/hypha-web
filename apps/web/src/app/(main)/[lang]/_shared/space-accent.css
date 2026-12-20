@@ -1307,8 +1307,7 @@ html.dark:has([data-space-selection]) :is(a, button)[aria-current='page'],
 html.dark-theme:has([data-space-selection]) :is(a, button)[aria-current='page'],
 html[data-theme='dark']:has([data-space-selection])
   :is(a, button)[aria-current='page'] {
-  box-shadow: inset 0 -2px 0
-    var(--space-theme-selection-dark, var(--space-theme-selection));
+  box-shadow: inset 0 -2px 0 var(--space-theme-selection-dark, var(--space-theme-selection));
   color: var(--space-theme-ink-dark, var(--space-theme-paper));
 }
 
@@ -1384,6 +1383,204 @@ html:has([data-space-look='brand']):has([data-space-fill='gradient'])
     var(--space-accent-solid-hover, var(--space-theme-accent)),
     var(--space-theme-accent-end, var(--space-theme-accent))
   ) !important;
+}
+
+/*
+ * Brand surfaces. Named colours replace cards, lines, muted text, search, and
+ * selected toggles. Missing names keep the current brand page. Hypha and
+ * Energy do not read these rules.
+ */
+html:has([data-space-look='brand']),
+[data-space-look='brand'] {
+  --card: var(--space-theme-panel, var(--space-theme-paper));
+  --color-card: var(--space-theme-panel, var(--space-theme-paper));
+  --popover: var(--space-theme-panel, var(--space-theme-paper));
+  --color-popover: var(--space-theme-panel, var(--space-theme-paper));
+  --border: var(
+    --space-theme-line,
+    color-mix(in srgb, var(--space-theme-ink) 16%, transparent)
+  );
+  --color-border: var(
+    --space-theme-line,
+    color-mix(in srgb, var(--space-theme-ink) 16%, transparent)
+  );
+  --muted-foreground: var(
+    --space-theme-muted,
+    color-mix(in srgb, var(--space-theme-ink) 62%, var(--space-theme-paper))
+  );
+  --color-muted-foreground: var(
+    --space-theme-muted,
+    color-mix(in srgb, var(--space-theme-ink) 62%, var(--space-theme-paper))
+  );
+  --neutral-1: var(--space-theme-input, var(--space-theme-paper));
+  --color-neutral-1: var(--space-theme-input, var(--space-theme-paper));
+}
+
+.dark html:has([data-space-look='brand']),
+.dark-theme html:has([data-space-look='brand']),
+[data-theme='dark'] html:has([data-space-look='brand']),
+html.dark:has([data-space-look='brand']),
+html.dark-theme:has([data-space-look='brand']),
+html[data-theme='dark']:has([data-space-look='brand']),
+.dark [data-space-look='brand'],
+.dark-theme [data-space-look='brand'],
+[data-theme='dark'] [data-space-look='brand'] {
+  --card: var(
+    --space-theme-panel-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  );
+  --color-card: var(
+    --space-theme-panel-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  );
+  --popover: var(
+    --space-theme-panel-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  );
+  --color-popover: var(
+    --space-theme-panel-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 10%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  );
+  --border: var(
+    --space-theme-line-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 16%,
+      transparent
+    )
+  );
+  --color-border: var(
+    --space-theme-line-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 16%,
+      transparent
+    )
+  );
+  --muted-foreground: var(
+    --space-theme-muted-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 68%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  );
+  --color-muted-foreground: var(
+    --space-theme-muted-dark,
+    color-mix(
+      in srgb,
+      var(--space-theme-ink-dark, var(--space-theme-paper)) 68%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  );
+  --neutral-1: var(
+    --space-theme-input-dark,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+  --color-neutral-1: var(
+    --space-theme-input-dark,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+}
+
+html:has([data-space-look='brand'])
+  :is(button, [role='button'])[aria-pressed='true']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full) {
+  background-color: var(
+    --space-theme-toggle,
+    color-mix(
+      in srgb,
+      var(--space-theme-selection, var(--space-theme-deep)) 22%,
+      var(--space-theme-paper)
+    )
+  ) !important;
+  color: var(--space-theme-ink) !important;
+  border-color: var(
+    --space-theme-selection,
+    var(--space-theme-deep)
+  ) !important;
+}
+
+html.dark:has([data-space-look='brand'])
+  :is(button, [role='button'])[aria-pressed='true']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full),
+html.dark-theme:has([data-space-look='brand'])
+  :is(button, [role='button'])[aria-pressed='true']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full),
+html[data-theme='dark']:has([data-space-look='brand'])
+  :is(button, [role='button'])[aria-pressed='true']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full) {
+  background-color: var(
+    --space-theme-toggle-dark,
+    color-mix(
+      in srgb,
+      var(
+          --space-theme-selection-dark,
+          var(--space-theme-selection, var(--space-theme-accent))
+        )
+        28%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  ) !important;
+  color: var(--space-theme-ink-dark, var(--space-theme-paper)) !important;
+  border-color: var(
+    --space-theme-selection-dark,
+    var(--space-theme-selection, var(--space-theme-accent))
+  ) !important;
+}
+
+html:has([data-space-look='brand'][data-space-raised])
+  :is(button, [role='button'])[aria-pressed='false']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full) {
+  background-color: var(--space-theme-raised) !important;
+  color: var(--space-theme-ink) !important;
+}
+
+html.dark:has([data-space-look='brand'][data-space-raised])
+  :is(button, [role='button'])[aria-pressed='false']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full),
+html.dark-theme:has([data-space-look='brand'][data-space-raised])
+  :is(button, [role='button'])[aria-pressed='false']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full),
+html[data-theme='dark']:has([data-space-look='brand'][data-space-raised])
+  :is(button, [role='button'])[aria-pressed='false']:not(
+    [data-space-primary]
+  ):not(.flex-col):not(.h-full) {
+  background-color: var(
+    --space-theme-raised-dark,
+    var(--space-theme-raised)
+  ) !important;
+  color: var(--space-theme-ink-dark, var(--space-theme-paper)) !important;
+}
+
+html:has([data-space-look='brand']) [data-space-danger] {
+  background-color: var(--card) !important;
+  background-image: none !important;
+  color: var(--foreground) !important;
+  border: 1px solid var(--border) !important;
 }
 
 html:has([data-space-theme='fixed']:not([data-space-font='energy']))

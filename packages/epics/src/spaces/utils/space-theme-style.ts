@@ -51,7 +51,7 @@ export function spaceThemeScopeStyle(
         }
       : {}),
     ...(paint.accentEnd ? { '--space-theme-accent-end': paint.accentEnd } : {}),
-    ...(paint.selection
+    ...(paint.selection || paint.selectionDark
       ? {
           '--space-theme-selection': selectionOn(
             paint.selection,
@@ -59,11 +59,27 @@ export function spaceThemeScopeStyle(
             paint.accentDeep,
           ),
           '--space-theme-selection-dark': selectionOn(
-            paint.selection,
+            paint.selectionDark ?? paint.selection,
             paperDark,
             paint.accent,
           ),
         }
+      : {}),
+    ...(paint.panel ? { '--space-theme-panel': paint.panel } : {}),
+    ...(paint.panelDark ? { '--space-theme-panel-dark': paint.panelDark } : {}),
+    ...(paint.line ? { '--space-theme-line': paint.line } : {}),
+    ...(paint.lineDark ? { '--space-theme-line-dark': paint.lineDark } : {}),
+    ...(paint.muted ? { '--space-theme-muted': paint.muted } : {}),
+    ...(paint.mutedDark ? { '--space-theme-muted-dark': paint.mutedDark } : {}),
+    ...(paint.input ? { '--space-theme-input': paint.input } : {}),
+    ...(paint.inputDark ? { '--space-theme-input-dark': paint.inputDark } : {}),
+    ...(paint.raised ? { '--space-theme-raised': paint.raised } : {}),
+    ...(paint.raisedDark
+      ? { '--space-theme-raised-dark': paint.raisedDark }
+      : {}),
+    ...(paint.toggle ? { '--space-theme-toggle': paint.toggle } : {}),
+    ...(paint.toggleDark
+      ? { '--space-theme-toggle-dark': paint.toggleDark }
       : {}),
     ...(paint.paperDark ? { '--space-theme-page': 'dark' } : {}),
     ...(paint.paperDark

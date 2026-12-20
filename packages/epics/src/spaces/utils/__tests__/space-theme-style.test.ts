@@ -24,6 +24,22 @@ describe('space theme scope style', () => {
     expect(style['--space-theme-look']).toBe('brand');
   });
 
+  it('emits named brand surfaces', () => {
+    const style = spaceThemeScopeStyle({
+      ...LOCALSCALE,
+      panel: '#ffffff',
+      panelDark: '#122820',
+      input: '#ffffff',
+      toggle: '#dcefe3',
+      selectionDark: '#9ad4ad',
+    }) as Record<string, string>;
+    expect(style['--space-theme-panel']).toBe('#ffffff');
+    expect(style['--space-theme-panel-dark']).toBe('#122820');
+    expect(style['--space-theme-input']).toBe('#ffffff');
+    expect(style['--space-theme-toggle']).toBe('#dcefe3');
+    expect(style['--space-theme-selection-dark']).toBe('#9ad4ad');
+  });
+
   it('marks an Energy paint so brand button rules stay off', () => {
     const style = spaceThemeScopeStyle({
       template: 'energy',
@@ -34,5 +50,7 @@ describe('space theme scope style', () => {
       button: 'square',
     }) as Record<string, string>;
     expect(style['--space-theme-look']).toBe('energy');
+    expect(style['--space-theme-panel']).toBeUndefined();
+    expect(style['--space-theme-toggle']).toBeUndefined();
   });
 });
