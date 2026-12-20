@@ -92,10 +92,16 @@ export function scoreEnergySourceMatch(
   const normalizedLabel = normalizeEnergySourceName(label);
   if (!normalizedLabel) return 0;
 
-  for (const name of namesOf(source)) {
-    const normalizedName = normalizeEnergySourceName(name);
-    if (!normalizedName) continue;
+  const names = namesOf(source)
+    .map((name) => normalizeEnergySourceName(name))
+    .filter((name) => name.length > 0);
+  // Exact matches must win over a substring on an earlier alias (e.g. display
+  // name "Solar" vs label "Ponta Apartment Solar"), or two sources both score
+  // 80 and `matchEnergySourceByName` returns a tie.
+  for (const normalizedName of names) {
     if (normalizedName === normalizedLabel) return 100;
+  }
+  for (const normalizedName of names) {
     if (
       normalizedName.length >= 4 &&
       (normalizedLabel.includes(normalizedName) ||

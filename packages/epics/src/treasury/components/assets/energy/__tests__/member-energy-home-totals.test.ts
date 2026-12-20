@@ -207,6 +207,41 @@ describe('homeTotals', () => {
     expect(home.make).toEqual([25, 50]);
   });
 
+  it('treats measured member consumption as known when device ids are missing', () => {
+    const member = space.memberDetails?.[0];
+    const home = homeTotals(
+      {
+        ...space,
+        memberDetails: member ? [{ ...member, deviceIds: null }] : [],
+      },
+      me,
+      [{ label: 'Roof', values: [100] }],
+      [],
+      { memberConsumptionKwh: [8] },
+    );
+
+    expect(home.useKnown).toBe(true);
+    expect(home.useIsHome).toBe(true);
+    expect(home.use).toEqual([8]);
+  });
+
+  it('keeps Azure Solar park / Battery series on the legacy ownership path', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [
+        { meterId: 9001, label: 'Solar park', values: [100, 200] },
+        { meterId: 9002, label: 'Battery 1', values: [40, 60] },
+      ],
+      [{ meterId: 10, valuesKwh: [20, 30] }],
+    );
+
+    // memberMakeSeries: 25% of unmatched solar + 10% of unmatched battery.
+    // Hypha name-matching would drop Battery 1 onto "Battery" and hide it.
+    expect(home.make).toEqual([29, 56]);
+    expect(home.use).toEqual([20, 30]);
+  });
+
   it('still computes ownership when meter readings are missing', () => {
     const home = homeTotals(
       space,

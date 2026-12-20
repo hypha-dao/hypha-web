@@ -22,9 +22,9 @@ import {
   energyAxisUnitForPeriod,
   formatEnergyAxisLabels,
   formatEnergyDate,
-  readableSourceMetadataLabel,
   sourceCardLabel,
 } from './format';
+import { labelTelemetrySourceSeries } from './label-telemetry-source-series';
 import {
   EnergyLoadingStatus,
   EnergyTelemetryRetry,
@@ -71,11 +71,6 @@ export const ProductionConsumptionTab = ({
     );
   }, [data.sources, sourceFallback, tShared]);
 
-  const metadataSourceLabels = React.useMemo(
-    () => (data.sources ?? []).map((s) => readableSourceMetadataLabel(s)),
-    [data.sources],
-  );
-
   const chartSources = React.useMemo(
     () => (sourceLabels.length ? sourceLabels : [t('communityGrid')]),
     [sourceLabels, t],
@@ -108,9 +103,8 @@ export const ProductionConsumptionTab = ({
       : raw;
   }, [locale, matchingTelemetry, timeframe, useLiveTelemetry]);
   // Prefer readable on-chain metadata (e.g. "School PV") over telemetry meter
-  // labels. Skip generated sourceCardLabel fallbacks ("Source 1"). Match by
-  // index across solar + battery series: production series are sorted by
-  // meter id / activation order. Battery discharge stays its own series.
+  // labels. Match each series by name; keep the telemetry label when nothing
+  // matches so order differences cannot swap titles.
   const liveProduction = useLiveTelemetry
     ? [
         ...matchingTelemetry!.productionBySource,
@@ -118,13 +112,7 @@ export const ProductionConsumptionTab = ({
       ]
     : [];
   const perSource = useLiveTelemetry
-    ? liveProduction.map((s, i) => ({
-        label:
-          liveProduction.length === metadataSourceLabels.length
-            ? metadataSourceLabels[i] ?? s.label
-            : s.label,
-        values: s.valuesKwh,
-      }))
+    ? labelTelemetrySourceSeries(liveProduction, data.sources ?? [])
     : placeholder.perSource;
   const consumption = useLiveTelemetry
     ? matchingTelemetry!.consumptionKwh

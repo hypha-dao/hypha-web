@@ -6,6 +6,7 @@ import {
   isBatteryEnergySource,
   matchEnergySourceByName,
   normalizeEnergySourceName,
+  scoreEnergySourceMatch,
 } from '../energy-source-match';
 
 const school = {
@@ -83,5 +84,27 @@ describe('energy source name matching', () => {
         { ...apartment, sourceDisplayName: 'Solar B' },
       ]),
     ).toBeNull();
+  });
+
+  it('scores an exact later alias above a substring on an earlier name', () => {
+    const source = {
+      ...apartment,
+      sourceDisplayName: 'Solar',
+      sourceLabel: 'Ponta Apartment Solar',
+    };
+    expect(scoreEnergySourceMatch('Ponta Apartment Solar', source)).toBe(100);
+    expect(scoreEnergySourceMatch('Ponta Apartment Solar', school)).toBe(0);
+
+    const genericSolar = {
+      ...school,
+      sourceDisplayName: 'Solar',
+      sourceLabel: 'SOLAR',
+    };
+    expect(
+      matchEnergySourceByName('Ponta Apartment Solar', [
+        genericSolar,
+        apartment,
+      ]),
+    ).toEqual(apartment);
   });
 });

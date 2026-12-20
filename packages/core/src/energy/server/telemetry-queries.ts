@@ -15,6 +15,7 @@ import {
   type EnergyTelemetryAggregateRow,
 } from './telemetry-assemble';
 import {
+  ENERGY_TELEMETRY_CACHE_MAX_SIZE,
   ENERGY_TELEMETRY_CACHE_TTL_MS,
   ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE,
   ENERGY_TELEMETRY_LATEST_TTL_MS,
@@ -37,6 +38,7 @@ import {
 import { createTtlCache } from './ttl-cache';
 
 export {
+  ENERGY_TELEMETRY_CACHE_MAX_SIZE,
   ENERGY_TELEMETRY_CACHE_TTL_MS,
   ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE,
   ENERGY_TELEMETRY_HISTORICAL_DAY_TTL_MS,
@@ -47,6 +49,7 @@ export {
 
 const telemetryCache = createTtlCache<EnergyTelemetryResponse>(
   ENERGY_TELEMETRY_CACHE_TTL_MS,
+  { maxSize: ENERGY_TELEMETRY_CACHE_MAX_SIZE },
 );
 const telemetryDayCache = createTtlCache<EnergyTelemetryAggregateRow[]>(
   ENERGY_TELEMETRY_RECENT_DAY_TTL_MS,
@@ -588,6 +591,11 @@ export function peekEnergyTelemetryDay(
   dayKey: string,
 ): EnergyTelemetryAggregateRow[] | undefined {
   return telemetryDayCache.get(dayCacheKey(communityId, dayKey));
+}
+
+/** Test helper. */
+export function peekEnergyTelemetryCacheSize(): number {
+  return telemetryCache.size();
 }
 
 /** Test helper. */

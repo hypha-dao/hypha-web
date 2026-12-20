@@ -11,6 +11,12 @@ export const ENERGY_TELEMETRY_RECENT_DAY_TTL_MS = 10 * 60_000;
 export const ENERGY_TELEMETRY_HISTORICAL_DAY_TTL_MS = 12 * 60 * 60_000;
 /** Cap process memory when many communities share the day cache. */
 export const ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE = 2048;
+/**
+ * Assembled period payloads, including per-member Hypha.API keys. Same cap as
+ * the day cache so member-scoped entries cannot grow without bound.
+ */
+export const ENERGY_TELEMETRY_CACHE_MAX_SIZE =
+  ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE;
 
 /** Shared runtime-cache policy used by space telemetry and energy/home. */
 export const ENERGY_TELEMETRY_SWR_FRESH_MS = 5 * 60_000;

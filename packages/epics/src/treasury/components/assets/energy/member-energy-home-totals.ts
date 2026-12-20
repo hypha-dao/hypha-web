@@ -55,6 +55,43 @@ function isCommunityProductionLabel(label: string | undefined): boolean {
   return text === 'community' || text === 'community grid';
 }
 
+/** Azure `interval_readings` fallback names from PRODUCTION_METER_LABELS. */
+const AZURE_FALLBACK_PRODUCTION_LABELS = new Set([
+  'solar park',
+  'battery 1',
+  'battery 2',
+]);
+
+function isAzureFallbackProductionLabel(label: string | undefined): boolean {
+  return AZURE_FALLBACK_PRODUCTION_LABELS.has(
+    (label ?? '').trim().toLowerCase(),
+  );
+}
+
+/**
+ * Hypha.API payloads get per-source name matching. Legacy Azure series keep
+ * `memberMakeSeries` so "Battery 1" is not substring-matched onto "Battery".
+ */
+function usesHyphaPerSourceProduction(
+  production: ProductionSeries[],
+  batteryDischarge: ProductionSeries[],
+): boolean {
+  if (batteryDischarge.length > 0) return true;
+  if (
+    production.some(
+      (item) => item.meterId === 0 || isCommunityProductionLabel(item.label),
+    )
+  ) {
+    return true;
+  }
+  const labeled = production.filter((item) => item.label?.trim());
+  if (labeled.length === 0) return false;
+  if (labeled.every((item) => isAzureFallbackProductionLabel(item.label))) {
+    return false;
+  }
+  return true;
+}
+
 /** Same share as `ownershipProductionShare` — average bps across sources. */
 function averageOwnershipShare(
   ownership: Map<string, number>,
@@ -212,12 +249,12 @@ export function homeTotals(
       : null;
   // Linked meters with no matching series (Hypha.API community totals, or
   // only other members' meters) are unknown usage, not a live 0 kWh reading
-  // — unless a member-scoped metrics series was returned.
+  // — unless a member-scoped metrics series was returned. Measured member
+  // consumption is known even when the snapshot has no device ids.
   const useKnown =
-    member.deviceIds !== null &&
-    (member.deviceIds.length === 0 ||
-      usedBuckets.length > 0 ||
-      memberUse != null);
+    memberUse != null ||
+    (member.deviceIds !== null &&
+      (member.deviceIds.length === 0 || usedBuckets.length > 0));
   const ownership = new Map(
     (member.ownerships ?? []).map((item) => [
       item.sourceId.toLowerCase(),
@@ -225,16 +262,11 @@ export function homeTotals(
     ]),
   );
   const unlabeled = production.every((item) => !item.label?.trim());
+  const useHyphaPerSource =
+    !unlabeled && usesHyphaPerSourceProduction(production, batteryDischarge);
   const made = makeKnown
-    ? unlabeled
-      ? sumBuckets(
-          memberMakeSeries(data.sources, ownership, production).map(
-            (values) => ({
-              values,
-            }),
-          ),
-        )
-      : memberProductionFromSources({
+    ? useHyphaPerSource
+      ? memberProductionFromSources({
           productionBySource: production.map((item) => ({
             meterId: item.meterId,
             label: item.label,
@@ -249,6 +281,13 @@ export function homeTotals(
           })),
           sourceCount: data.sources?.length ?? data.overview?.sourceCount ?? 0,
         }).values
+      : sumBuckets(
+          memberMakeSeries(data.sources, ownership, production).map(
+            (values) => ({
+              values,
+            }),
+          ),
+        )
     : empty;
   const used = memberUse
     ? memberUse
