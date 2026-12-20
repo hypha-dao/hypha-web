@@ -4571,7 +4571,7 @@
     "mentionOpenFallbackRoom": "We konden die kamer niet oplossen vanuit uw lokale context. Open de gerelateerde ruimte en probeer het opnieuw.",
     "mentionOpenFallbackMissingMessage": "Dat vermeldingsbericht is nog niet beschikbaar in de geladen tijdlijn. Probeer het zo nog eens.",
     "signalMentionNotNotified": "{names} kon niet aan deze signaalchat worden toegevoegd en heeft dus geen melding gekregen.",
-    "discussionMentionNotNotified": "{names} kon niet aan deze chat worden toegevoegd en heeft dus geen melding gekregen.",
+    "discussionMentionNotNotified": "Niet toegevoegd aan deze chat en dus niet op de hoogte gebracht: {names}.",
     "groupChatMenu": "Groepschatopties",
     "renameGroup": "Groep hernoemen",
     "renameGroupTitle": "Deze groep hernoemen",

@@ -4013,7 +4013,7 @@
     "mentionOpenFallbackRoom": "No pudimos resolver esa sala desde tu contexto local. Abre el espacio correspondiente e inténtalo de nuevo.",
     "mentionOpenFallbackMissingMessage": "Ese mensaje de mención aún no está disponible en la cronología cargada. Vuelve a intentarlo en un momento.",
     "signalMentionNotNotified": "No se pudo añadir a {names} a este chat de la señal, así que no recibieron la notificación.",
-    "discussionMentionNotNotified": "No se pudo añadir a {names} a este chat, así que no recibieron la notificación.",
+    "discussionMentionNotNotified": "Sin añadir a este chat y, por tanto, sin notificar: {names}.",
     "groupChatMenu": "Opciones del chat de grupo",
     "renameGroup": "Renombrar grupo",
     "renameGroupTitle": "Renombrar este grupo",
