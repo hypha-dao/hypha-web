@@ -1,6 +1,7 @@
 import 'server-only';
 
-import type { ReadCtx } from '../../data-access/types';
+import type { ReadCtx, SharedReadCtx } from '../../data-access/types';
+import { loggableError } from '../../data-access/shared-context';
 import {
   findSpaceById,
   findSpaceHostFieldsBySlug,
@@ -19,8 +20,18 @@ import {
   type SpaceVisibility,
 } from '../../access/chain-reads';
 import { failure, type Failure } from '../../access/failure';
-import { decideSpaceAccess, filterSpacesForCaller } from '../../access/policy';
-import { toSpaceFacts as toFacts, type SpaceFacts } from '../space-facts';
+import {
+  decideSpaceAccess,
+  filterSharedSpaces,
+  filterSpacesForCaller,
+  isSharedRead,
+} from '../../access/policy';
+import {
+  toSharedSpaceFacts,
+  toSpaceFacts,
+  type SharedSpaceFacts,
+  type SpaceFacts,
+} from '../space-facts';
 
 export type GetSpaceInput = {
   slug: string;
@@ -30,14 +41,14 @@ export type GetSpaceInput = {
 
 export type { SpaceFacts };
 
-export type SpaceDetail = SpaceFacts & {
+type SpaceDetailOf<Facts> = Facts & {
   /** The person chose this space for the client; `false` = only what is public is served. */
   chosen: boolean;
   /**
    * Only the sub-spaces this caller may see (the list rule, applied here). One whose level cannot
    * be read now is left out.
    */
-  subspaces: SpaceFacts[];
+  subspaces: Facts[];
   /** Slug of the parent, only when the caller may see the parent; otherwise `null`. */
   parentSlug: string | null;
   visibility?: Pick<SpaceVisibility, 'discoverability' | 'access'> | null;
@@ -53,6 +64,15 @@ export type SpaceDetail = SpaceFacts & {
   asOf: string;
   asOfBlock: number | null;
 };
+
+export type SpaceDetail = SpaceDetailOf<SpaceFacts>;
+
+/**
+ * A space shared from another channel (#2785): the same model with the fields that may leave the
+ * sharing channel. `chosen` is always `false`, and its signals are not shared, so `signalBoards` is
+ * empty. Sub-spaces and the parent are named when they are publicly listed themselves.
+ */
+export type SharedSpaceDetail = SpaceDetailOf<SharedSpaceFacts>;
 
 function signalBoardsOf(
   config: SignalWorkflowConfig,
@@ -71,18 +91,19 @@ function signalBoardsOf(
 /** A parent the caller cannot see (or that cannot be read) is reported as no parent. */
 async function visibleParentSlug(
   parentId: number | null | undefined,
-  ctx: ReadCtx,
+  ctx: ReadCtx | SharedReadCtx,
 ): Promise<string | null> {
   if (parentId == null) return null;
   try {
     const parent = await findSpaceById(ctx, { id: parentId });
     if (!parent) return null;
-    const { visible } = await filterSpacesForCaller([parent], ctx, {
-      publicData: true,
-    });
+    const visible = isSharedRead(ctx)
+      ? await filterSharedSpaces([parent], ctx)
+      : (await filterSpacesForCaller([parent], ctx, { publicData: true }))
+          .visible;
     return visible[0]?.slug ?? null;
   } catch (error) {
-    console.error('[features] parent lookup failed', error);
+    console.error('[features] parent lookup failed', loggableError(ctx, error));
     return null;
   }
 }
@@ -92,16 +113,25 @@ async function visibleParentSlug(
  * light host lookup BEFORE the heavy load; a space the caller may not see is `not_found`,
  * the same answer as an unknown slug.
  */
+export function getSpace(
+  input: GetSpaceInput,
+  ctx: ReadCtx,
+): Promise<{ ok: true; data: SpaceDetail } | Failure>;
+export function getSpace(
+  input: GetSpaceInput,
+  ctx: SharedReadCtx,
+): Promise<{ ok: true; data: SharedSpaceDetail } | Failure>;
 export async function getSpace(
   { slug, with: blocks = {} }: GetSpaceInput,
-  ctx: ReadCtx,
-): Promise<{ ok: true; data: SpaceDetail } | Failure> {
+  ctx: ReadCtx | SharedReadCtx,
+): Promise<{ ok: true; data: SpaceDetail | SharedSpaceDetail } | Failure> {
   try {
     const host = await findSpaceHostFieldsBySlug(ctx, { slug });
     if (!host) return failure('not_found', 'Space not found');
 
     const decision = await decideSpaceAccess(host, ctx, {
       publicData: 'open',
+      sharedData: true,
     });
     if (decision.outcome === 'none') {
       return decision.failure.code === 'access_check_failed'
@@ -123,7 +153,10 @@ export async function getSpace(
     // (unknown), never a failed request and never a silent 0.
     const optional = <T>(read: Promise<T>): Promise<T | null> =>
       read.catch((error) => {
-        console.error('[features] optional chain read failed', error);
+        console.error(
+          '[features] optional chain read failed',
+          loggableError(ctx, error),
+        );
         return null;
       });
     const [visibility, governance, clock, siblings, parentSlug, workflow] =
@@ -135,12 +168,19 @@ export async function getSpace(
           ? optional(readSpaceGovernanceBatch([id]))
           : Promise.resolve(null),
         readChainClock(),
-        filterSpacesForCaller(space.subspaces ?? [], ctx, {
-          publicData: true,
-        }),
+        isSharedRead(ctx)
+          ? filterSharedSpaces(space.subspaces ?? [], ctx).then((visible) => ({
+              visible,
+              levelsUnreadable: false,
+            }))
+          : filterSpacesForCaller(space.subspaces ?? [], ctx, {
+              publicData: true,
+            }),
         visibleParentSlug(space.parentId, ctx),
         // A database read on the checked space: if it fails, the call fails.
-        readSignalWorkflowConfig(ctx, { spaceId: host.id }),
+        isSharedRead(ctx)
+          ? Promise.resolve(null)
+          : readSignalWorkflowConfig(ctx, { spaceId: host.id }),
       ]);
     // The sub-spaces leave the feature filtered per caller, like any list.
     if (siblings.levelsUnreadable) {
@@ -150,12 +190,20 @@ export async function getSpace(
       );
     }
 
-    const out: SpaceDetail = {
-      ...toFacts(space),
+    const facts = isSharedRead(ctx)
+      ? {
+          ...toSharedSpaceFacts(space),
+          subspaces: siblings.visible.map(toSharedSpaceFacts),
+        }
+      : {
+          ...toSpaceFacts(space),
+          subspaces: siblings.visible.map(toSpaceFacts),
+        };
+    const out: SpaceDetail | SharedSpaceDetail = {
+      ...facts,
       chosen: decision.publicOnly !== true,
-      subspaces: siblings.visible.map(toFacts),
       parentSlug,
-      signalBoards: signalBoardsOf(workflow),
+      signalBoards: workflow ? signalBoardsOf(workflow) : [],
       asOf: clock.asOf,
       asOfBlock: clock.asOfBlock,
     };
@@ -180,7 +228,7 @@ export async function getSpace(
     }
     return { ok: true, data: out };
   } catch (error) {
-    console.error('[features] get space failed', error);
+    console.error('[features] get space failed', loggableError(ctx, error));
     return failure(
       'access_check_failed',
       'The space could not be read right now.',

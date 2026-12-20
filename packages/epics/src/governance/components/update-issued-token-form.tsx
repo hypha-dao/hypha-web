@@ -24,6 +24,7 @@ import {
   useDbTokens,
   useScrollToErrors,
   useResubmitProposalData,
+  useSyncProposalFormIds,
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useRouter } from 'next/navigation';
@@ -427,6 +428,7 @@ export const UpdateIssuedTokenForm = ({
     defaultValues: formDefaultValues,
     mode: 'onChange',
   });
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
   const { refetchDbTokens } = useDbTokens();
 
   React.useEffect(() => {
@@ -441,20 +443,6 @@ export const UpdateIssuedTokenForm = ({
   React.useEffect(() => {
     refetchDbTokens();
   }, [refetchDbTokens]);
-
-  React.useEffect(() => {
-    if (!person?.id) {
-      return;
-    }
-    form.setValue('creatorId', person?.id);
-  }, [person, form]);
-
-  React.useEffect(() => {
-    if (spaceId === undefined || spaceId === null) {
-      return;
-    }
-    form.setValue('spaceId', spaceId);
-  }, [spaceId, form]);
 
   const handleCreate = async (data: FormValues) => {
     setFormError(null);

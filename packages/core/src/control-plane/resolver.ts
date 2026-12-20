@@ -27,7 +27,7 @@ import { CONTROL_PLANE_ACTOR } from './queries';
  * The same test as the ops script's `REQUEST_READABLE_SOURCE_SQL`, so activation, `reconcile` and
  * requests agree.
  */
-const REQUEST_READABLE_SOURCE = sql.raw(`(
+export const REQUEST_READABLE_SOURCE = sql.raw(`(
   (s.secret_ref ~ '^env:[A-Z][A-Z0-9_]{0,127}$' and s.secret_ref ~ '_(DB|DATABASE)_URL$')
   or exists (select 1 from control_plane_secrets k
               where 'enc:' || k.id::text = s.secret_ref and k.tier = 'app'))`);

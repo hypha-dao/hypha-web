@@ -1,6 +1,7 @@
 import 'server-only';
 
-import type { ReadCtx } from '../../data-access/types';
+import type { ReadCtx, SharedReadCtx } from '../../data-access/types';
+import { loggableError } from '../../data-access/shared-context';
 import { findProposalVoteRefBySlug } from '../../data-access/proposals';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import {
@@ -43,10 +44,10 @@ export type MyVote = {
  */
 export async function getMyVote(
   { spaceSlug, documentSlug }: { spaceSlug: string; documentSlug: string },
-  ctx: ReadCtx,
+  ctx: ReadCtx | SharedReadCtx,
 ): Promise<{ ok: true; data: MyVote } | Failure> {
   const caller = ctx.actor;
-  if (caller.kind !== 'user') {
+  if (caller.kind === 'guest') {
     return failure('unauthenticated', 'A verified user is required.');
   }
   if (!caller.address) {
@@ -60,6 +61,7 @@ export async function getMyVote(
 
     const decision = await decideSpaceAccess(host, ctx, {
       publicData: 'open',
+      sharedData: true,
     });
     if (decision.outcome === 'none') {
       return decision.failure.code === 'access_check_failed'
@@ -126,14 +128,17 @@ export async function getMyVote(
         },
       };
     } catch (error) {
-      console.error('[features] vote chain read failed', error);
+      console.error(
+        '[features] vote chain read failed',
+        loggableError(ctx, error),
+      );
       return failure(
         'chain_read_failed',
         'Vote state could not be read from the chain.',
       );
     }
   } catch (error) {
-    console.error('[features] get my vote failed', error);
+    console.error('[features] get my vote failed', loggableError(ctx, error));
     return failure(
       'access_check_failed',
       'The vote could not be read right now.',

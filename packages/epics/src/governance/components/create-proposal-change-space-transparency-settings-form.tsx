@@ -17,6 +17,7 @@ import {
   useClearResubmitOnSuccess,
   useResubmitProposalData,
   useScrollToErrors,
+  useSyncProposalFormIds,
 } from '../../hooks';
 import { TransparencyLevel } from '../../spaces/components/transparency-level';
 import { useSpaceDiscoverability } from '../../spaces/hooks/use-space-discoverability';
@@ -92,6 +93,8 @@ export const CreateProposalChangeSpaceTransparencySettingsForm = ({
       label: 'Space Transparency',
     },
   });
+
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
 
   React.useEffect(() => {
     if (skipLiveTransparencySyncForResubmit) {

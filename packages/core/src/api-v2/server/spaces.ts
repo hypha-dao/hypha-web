@@ -3,7 +3,11 @@ import 'server-only';
 import { buildPaginatedResponse } from '../../common/pagination';
 import type { PaginationMetadata } from '../../common/types';
 import { listSpaces, type ListedSpace } from '../../features/list-spaces';
-import { getSpace, type SpaceDetail } from '../../features/get-space';
+import {
+  getSpace,
+  type SharedSpaceDetail,
+  type SpaceDetail,
+} from '../../features/get-space';
 import {
   SPACES_LIST_INCLUDE_BLOCKS,
   SPACE_INCLUDE_BLOCKS,
@@ -11,6 +15,7 @@ import {
 } from '../include';
 import { toV2Failure, type V2Caller, type V2Failure } from '../failure';
 import { badInclude, badLimits, pageOf, type V2BadRequest } from './request';
+import { readOwnOrShared } from './shared';
 
 export type SpacesListQuery = {
   web3SpaceIds?: number[];
@@ -98,7 +103,13 @@ export async function buildSpacesListV2(
   };
 }
 
-export type SpaceV2 = SpaceDetail;
+/**
+ * `channel` is there only for a space another channel shares (#2785) and names that channel; it is
+ * added here and stored nowhere.
+ */
+export type SpaceV2 =
+  | SpaceDetail
+  | (SharedSpaceDetail & { channel: { slug: string; name: string } });
 
 /**
  * API presentation of the "get space" feature function: the body is the feature's data as is;
@@ -111,16 +122,26 @@ export async function buildSpaceV2(
 ): Promise<{ ok: true; body: SpaceV2 } | V2BadRequest | V2Failure> {
   const include = parseInclude(query.include, SPACE_INCLUDE_BLOCKS);
   if (!include.ok) return badInclude(include.unknown, include.allowed);
-  const r = await getSpace(
+  const input = {
+    slug: query.slug,
+    with: {
+      visibility: include.blocks.has('visibility'),
+      governance: include.blocks.has('governance'),
+      counts: include.blocks.has('counts'),
+    },
+  };
+  const r = await readOwnOrShared<SpaceV2, SpaceV2>(
+    query.slug,
+    { actor: caller, channelId },
     {
-      slug: query.slug,
-      with: {
-        visibility: include.blocks.has('visibility'),
-        governance: include.blocks.has('governance'),
-        counts: include.blocks.has('counts'),
+      own: (ctx) => getSpace(input, ctx),
+      shared: async (ctx, channel) => {
+        const found = await getSpace(input, ctx);
+        return found.ok
+          ? { ok: true, data: { ...found.data, channel } }
+          : found;
       },
     },
-    { actor: caller, channelId },
   );
   if (!r.ok) return toV2Failure(r);
   return { ok: true, body: r.data };

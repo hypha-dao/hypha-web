@@ -17,6 +17,7 @@ import {
   useClearResubmitOnSuccess,
   useResubmitProposalData,
   useScrollToErrors,
+  useSyncProposalFormIds,
 } from '../../hooks';
 import { SpaceLoadingBackdrop } from '../../spaces/components/space-loading-backdrop';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
@@ -124,6 +125,8 @@ export const CreateEnergyProposalForm = <T extends EnergyProposalBaseFields>({
       ...(defaultValues ?? {}),
     } as DefaultValues<T>,
   });
+
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
 
   React.useEffect(() => {
     if (externalFormRef) {
