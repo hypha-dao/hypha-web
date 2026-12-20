@@ -69,6 +69,7 @@ import { channelInclusions, channelShares } from './channel-shares';
 import { investorBankTransfers } from './investor-bank-transfers';
 import { appOperations } from './app-operations';
 import { spaceOwners, spaceSlugs } from './space-index';
+import { referralCodes, rsvpEvents, rsvpRegistrations } from './rsvp';
 
 export { SPACE_FLAGS } from './flags';
 export { CATEGORIES } from './categories';
@@ -78,6 +79,7 @@ export { CATEGORIES } from './categories';
 export * from './document';
 export * from './membership';
 export * from './people';
+export * from './rsvp';
 export * from './space';
 export * from './tokens';
 export * from './event';
@@ -177,4 +179,7 @@ export const schema = {
   appOperations,
   spaceSlugs,
   spaceOwners,
+  rsvpEvents,
+  rsvpRegistrations,
+  referralCodes,
 };
