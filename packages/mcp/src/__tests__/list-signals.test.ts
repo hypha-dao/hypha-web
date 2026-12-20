@@ -463,6 +463,15 @@ describe('hypha_list_signals', () => {
     expect(JSON.stringify(first!.attention)).not.toMatch(/[@!$]|0x/);
   });
 
+  it('needsMyResponse in a space the user did not choose says so (#2785)', async () => {
+    const { deps } = makeDeps({}, {
+      listSignals: async () => ({ ok: false, code: 'not_chosen' }),
+    } as never);
+    const r = await call(deps, { spaceSlug: 'alpha', needsMyResponse: true });
+    expect(r.isError).toBe(true);
+    expect(JSON.stringify(r.content)).toContain('did not choose this space');
+  });
+
   it('needsMyResponse that cannot read the mentions says why, by cause, and never answers an empty list (#2864)', async () => {
     const text = async (reason: string) => {
       const { deps } = makeDeps(

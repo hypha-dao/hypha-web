@@ -7,6 +7,7 @@ let liveSpace: { screenLayout?: { showBanner?: boolean } } | undefined;
 vi.mock('@hypha-platform/core/client', () => ({
   DEFAULT_SPACE_AVATAR_IMAGE: '',
   DEFAULT_SPACE_LEAD_IMAGE: '',
+  resolveSpaceThemePaint: () => null,
   useSpaceBySlug: () => ({ space: liveSpace }),
 }));
 vi.mock('@hypha-platform/epics', () => ({
@@ -15,11 +16,16 @@ vi.mock('@hypha-platform/epics', () => ({
   ),
   CompactSpaceBanner: () => <section data-testid="banner" />,
   isSafeImageUrl: () => true,
+  useSpaceEnergy: () => ({ data: undefined }),
+  useSpaceThemePreview: () => null,
 }));
 
 import { LiveSpaceHero } from '../live-space-hero';
 
-const hero = (initial?: { showBanner?: boolean }) => (
+const hero = (initial?: {
+  showBanner?: boolean;
+  showBannerMobile?: boolean;
+}) => (
   <LiveSpaceHero
     spaceSlug="s"
     title="t"
@@ -51,6 +57,13 @@ describe('LiveSpaceHero initialScreenLayout', () => {
     liveSpace = undefined;
     const r = render(hero());
     expect(r.getByTestId('banner')).toBeTruthy();
+  });
+
+  it('hides an inactivated mobile banner from the first paint', () => {
+    liveSpace = undefined;
+    const r = render(hero({ showBanner: true, showBannerMobile: false }));
+    const banner = r.getByTestId('banner');
+    expect(banner.parentElement?.className).toContain('max-xl:hidden');
   });
 
   it('the live record wins once loaded', () => {

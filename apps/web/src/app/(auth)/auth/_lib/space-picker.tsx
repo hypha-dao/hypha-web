@@ -7,7 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage, Input } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { MAX_SPACE_GRANTS } from '@hypha-platform/auth-server/client';
 import { ChoiceTile } from './choice';
-import { Info, InfoPoints } from './info';
+import { Info } from './info';
 
 export type PickerSpace = {
   id: number;
@@ -74,17 +74,25 @@ export function SpacePicker({
           {title}
         </h2>
         <Info className="-mr-1.5" subject={title}>
-          <InfoPoints
-            texts={[
-              `${t('consent.spaces.all.title')}: ${t(
-                'consent.spaces.all.detail',
-              )}`,
-              `${t('consent.spaces.explicit.title')}: ${t(
-                'consent.spaces.explicit.detail',
-              )}`,
-              t('consent.spaces.note'),
-            ]}
-          />
+          {/* Only the two options are a list; the rest reads as short paragraphs. */}
+          <div className="flex flex-col gap-2">
+            <ul className="flex list-disc flex-col gap-1.5 pl-4 marker:text-neutral-9">
+              <li>
+                <span className="font-medium">
+                  {t('consent.spaces.all.title')}:
+                </span>{' '}
+                {t('consent.spaces.all.detail')}
+              </li>
+              <li>
+                <span className="font-medium">
+                  {t('consent.spaces.explicit.title')}:
+                </span>{' '}
+                {t('consent.spaces.explicit.meaning')}
+              </li>
+            </ul>
+            <p>{t('consent.spaces.explicit.publicDetails')}</p>
+            <p>{t('consent.spaces.note')}</p>
+          </div>
         </Info>
       </div>
 
@@ -190,6 +198,14 @@ export function SpacePicker({
             : t('consent.spaces.unavailable')}
         </p>
       )}
+
+      {/* The choice adds access and does not hide what is public: said without opening Details. */}
+      {!all ? (
+        <p className="text-2 text-neutral-11">
+          {t('consent.spaces.explicit.detail')}{' '}
+          {t('consent.spaces.explicit.publicToo')}
+        </p>
+      ) : null}
     </section>
   );
 }

@@ -8,6 +8,7 @@ import {
   HumanRightPanel,
   mainAppChatRoutes,
   useAgentRepliesEnabled,
+  useCallRecordingEnabled,
   useHumanChatPanel,
   useMemberCallsEnabled,
   type ChatPanelCapabilities,
@@ -73,10 +74,10 @@ function usePublishedPanelWidth(
  * What a host leaves out of the chat: what makes no sense inside one Space
  * (the Everywhere scope, the ecosystem room, people search across the whole
  * network: a host finds people who share a Space with the visitor) and what
- * a host does not offer yet (call recording and transcripts, notification
- * settings). Agent replies and calls are off here and follow the partner
- * site's switches in the panel (see `useAgentRepliesEnabled` and
- * `useMemberCallsEnabled`).
+ * a host does not offer yet (notification settings). Agent replies, calls and
+ * call recording are off here and follow the partner site's switches in the
+ * panel (see `useAgentRepliesEnabled`, `useMemberCallsEnabled` and
+ * `useCallRecordingEnabled`).
  */
 export const WHITE_LABEL_CHAT_CAPABILITIES: Partial<ChatPanelCapabilities> = {
   everywhereScope: false,
@@ -199,12 +200,18 @@ export function WhiteLabelChatPanel({
   // The partner site's switch, set by the white-label layout: the panel and
   // the item discussions follow the same value.
   const agentReplies = useAgentRepliesEnabled();
-  // Calls follow the partner site's switch the same way; recording and
-  // transcripts stay off.
+  // Calls follow the partner site's switch the same way, and so do recording
+  // and transcripts in them.
   const calls = useMemberCallsEnabled();
+  const callCapture = useCallRecordingEnabled();
   const capabilities = React.useMemo(
-    () => ({ ...WHITE_LABEL_CHAT_CAPABILITIES, agentReplies, calls }),
-    [agentReplies, calls],
+    () => ({
+      ...WHITE_LABEL_CHAT_CAPABILITIES,
+      agentReplies,
+      calls,
+      callCapture,
+    }),
+    [agentReplies, calls, callCapture],
   );
   const joinCallRequested = useJoinCallRequested(calls && isAuthenticated);
   const [hasOpened, setHasOpened] = React.useState(false);

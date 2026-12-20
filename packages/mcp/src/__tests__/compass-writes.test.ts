@@ -136,7 +136,9 @@ describe('Compass writes: listing', () => {
     const writes = tools.filter((t) => t.annotations?.readOnlyHint === false);
     const compass = writes.filter((t) => t.name.includes('_compass_'));
     expect(compass.map((t) => t.name)).toEqual([...WRITE_NAMES]);
-    expect(writes.at(-1)?.name).toBe('hypha_comment_compass_section');
+    expect(
+      writes.filter((t) => t.name.includes('_compass_')).at(-1)?.name,
+    ).toBe('hypha_comment_compass_section');
     for (const t of compass) {
       expect(t.annotations).toEqual({
         readOnlyHint: false,

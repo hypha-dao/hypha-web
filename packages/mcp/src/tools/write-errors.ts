@@ -69,6 +69,7 @@ export function writeFailureText(
  * them says why, by cause; anything else reads as for any read.
  */
 export function listSignalsFailureText(failure: Failure): string {
+  if (failure.code === 'not_chosen') return ERRORS.attentionNotChosen;
   if (
     failure.code === 'discussion_unavailable' &&
     failure.field === 'not_linked'
@@ -96,6 +97,8 @@ export function questWriteFailureText(
     case 'forbidden':
       return failure.field === 'lead'
         ? ERRORS.questLeadOnly
+        : failure.field === 'draft'
+        ? ERRORS.questDraftAuthorOnly
         : failure.field === 'quest'
         ? kind === 'task'
           ? ERRORS.questTaskMemberOnly
@@ -118,6 +121,8 @@ export function questWriteFailureText(
     case 'conflict':
       return failure.field === 'ratified'
         ? ERRORS.questDeleteBlocked
+        : failure.field === 'draft'
+        ? ERRORS.questDraftConflict
         : writeFailureText(failure);
     case 'limit_reached':
       return ERRORS.questDraftLimit;
@@ -227,6 +232,57 @@ export function compassWriteFailureText(
           : kind === 'comment'
           ? ERRORS.commentRateLimited
           : ERRORS.compassEditRateLimited,
+      );
+  }
+}
+
+/**
+ * The text of a refusal of the Pipeline tools. Pipeline-specific codes first; membership
+ * refusals use Pipeline wording.
+ */
+export function pipelineFailureText(
+  failure: Failure,
+  kind: 'read' | 'create' | 'update' | 'delete' = 'read',
+): string {
+  switch (failure.code) {
+    case 'forbidden':
+      return kind === 'read'
+        ? ERRORS.pipelineNotAllowed
+        : ERRORS.pipelineWriteNotAllowed;
+    case 'invalid_input':
+      return failure.field === 'track'
+        ? ERRORS.invalidTrack
+        : failure.field === 'stage'
+        ? ERRORS.invalidStage
+        : failure.field === 'owner' || failure.field === 'ownerRoster'
+        ? failure.field === 'ownerRoster'
+          ? ERRORS.peopleNoRoster
+          : ERRORS.invalidPipelineOwner
+        : failure.field === 'ownerAmbiguous'
+        ? ERRORS.peopleAmbiguous
+        : failure.field === 'accountManager' ||
+          failure.field === 'accountManagerRoster'
+        ? failure.field === 'accountManagerRoster'
+          ? ERRORS.peopleNoRoster
+          : ERRORS.invalidAccountManager
+        : failure.field === 'accountManagerAmbiguous'
+        ? ERRORS.peopleAmbiguous
+        : failure.field === 'teamMembers' ||
+          failure.field === 'teamMembersRoster'
+        ? failure.field === 'teamMembersRoster'
+          ? ERRORS.peopleNoRoster
+          : ERRORS.invalidTeamMembers
+        : failure.field === 'teamMembersAmbiguous'
+        ? ERRORS.peopleAmbiguous
+        : failure.field === 'empty'
+        ? ERRORS.pipelinePatchEmpty
+        : writeFailureText(failure);
+    default:
+      return writeFailureText(
+        failure,
+        kind === 'create'
+          ? ERRORS.pipelineCreateRateLimited
+          : ERRORS.pipelineEditRateLimited,
       );
   }
 }

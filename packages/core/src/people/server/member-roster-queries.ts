@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, asc, isNull, notLike, or, sql } from 'drizzle-orm';
+import { and, asc, inArray, isNull, notLike, or, sql } from 'drizzle-orm';
 import { people, spaces } from '@hypha-platform/storage-postgres';
 
 import type { DbConfig } from '../../server';
@@ -51,6 +51,48 @@ export async function findPeopleByAddresses(
     .where(
       and(
         sql`lower(btrim(${people.address})) in (${addressList(addresses)})`,
+        or(
+          isNull(people.sub),
+          notLike(people.sub, `${SPACE_ACTOR_SUB_PREFIX}%`),
+        ),
+      ),
+    )
+    .orderBy(asc(people.id));
+  return rows.map((row) => ({
+    id: row.id,
+    address: (row.address ?? '').trim().toLowerCase(),
+    slug: row.slug,
+    name: row.name,
+    surname: row.surname,
+    nickname: row.nickname,
+  }));
+}
+
+/**
+ * People by id, for showing owners and team members of a Pipeline deal. Same columns as the
+ * roster lookup; space actors are not people.
+ */
+export async function findPeopleByIds(
+  { ids }: { ids: readonly number[] },
+  { db }: DbConfig,
+): Promise<RosterPersonRow[]> {
+  const unique = [
+    ...new Set(ids.filter((id) => Number.isInteger(id) && id > 0)),
+  ];
+  if (unique.length === 0) return [];
+  const rows = await db
+    .select({
+      id: people.id,
+      address: people.address,
+      slug: people.slug,
+      name: people.name,
+      surname: people.surname,
+      nickname: people.nickname,
+    })
+    .from(people)
+    .where(
+      and(
+        inArray(people.id, unique),
         or(
           isNull(people.sub),
           notLike(people.sub, `${SPACE_ACTOR_SUB_PREFIX}%`),

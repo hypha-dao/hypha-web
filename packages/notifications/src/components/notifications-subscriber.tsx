@@ -171,8 +171,22 @@ export function NotificationSubscriber({
         setPushActive(isPushActive());
       } catch (err) {
         oneSignalInitPromise = null;
-        hasInitAttemptRef.current = false;
+        const message = err instanceof Error ? err.message : String(err);
+        // The OneSignal app is locked to one site origin. Preview deploys
+        // each have their own host, so init throws there every time. Retrying
+        // cannot succeed, and it is not an application failure.
+        const siteMismatch = message.includes('Can only be used on');
+        if (!siteMismatch) {
+          hasInitAttemptRef.current = false;
+        }
         setInitFailed(true);
+        if (siteMismatch) {
+          console.warn(
+            '[notifications-subscriber] Push is off on this site. OneSignal is registered for a different origin.',
+            err,
+          );
+          return;
+        }
         console.error(
           '[notifications-subscriber] OneSignal initialization error:',
           err,

@@ -20,6 +20,9 @@ import {
   verifyMatrixMediaUriAccessible,
   verifyPrivyToken,
 } from '../../room-call-permissions/_lib';
+import { isWhiteLabelRequest } from '@web/lib/white-label/agent-replies';
+import { isHostCallRecordingOn } from '@web/lib/white-label/calls';
+import { WL_SPACE_HEADER } from '@web/lib/white-label/constants';
 
 function normalizeTranscriptForIngest(text: string | undefined): string | null {
   const trimmed = text?.trim() ?? '';
@@ -190,6 +193,19 @@ async function persistTranscriptOnly(params: {
 }
 
 export async function POST(request: NextRequest) {
+  // A request through a white-label host (the Space header, set by
+  // middleware, never by the caller) is answered only where that host's
+  // client turned call recording on, and only for that host's own Space
+  // (below). The main app never reads the switch.
+  const hostSpaceSlug = isWhiteLabelRequest(request.headers)
+    ? request.headers.get(WL_SPACE_HEADER)
+    : null;
+  if (hostSpaceSlug !== null && !isHostCallRecordingOn(request.headers)) {
+    return NextResponse.json(
+      { error: 'Call recording is not available here.' },
+      { status: 404 },
+    );
+  }
   const humanChatEnabled = await getEnableHumanChat();
   const authHeader = request.headers.get('Authorization');
   if (!humanChatEnabled || !authHeader?.startsWith('Bearer ')) {
@@ -208,6 +224,9 @@ export async function POST(request: NextRequest) {
       { error: 'spaceSlug is required' },
       { status: 400 },
     );
+  }
+  if (hostSpaceSlug !== null && spaceSlug !== hostSpaceSlug) {
+    return NextResponse.json({ error: 'Space not found' }, { status: 404 });
   }
 
   const form = await request.formData().catch(() => null);
@@ -296,6 +315,7 @@ export async function POST(request: NextRequest) {
         parentId: spaces.parentId,
         web3SpaceId: spaces.web3SpaceId,
         chatRoomId: spaces.chatRoomId,
+        pipelineEnabled: spaces.pipelineEnabled,
       })
       .from(spaces)
       .leftJoin(coherences, eq(coherences.spaceId, spaces.id))
@@ -311,7 +331,8 @@ export async function POST(request: NextRequest) {
       });
     }
   }
-  if (!space) {
+  // The room may name the Space (above): on a host, still only its own.
+  if (!space || (hostSpaceSlug !== null && space.slug !== hostSpaceSlug)) {
     logCallArtifactsUpload('space_not_found', {
       spaceSlug,
       roomId,

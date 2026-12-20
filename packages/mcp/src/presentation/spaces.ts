@@ -31,6 +31,7 @@ export const spaceItemSchema = z.object({
     description: z.string().nullable(),
     truncated: z.array(z.enum(['title', 'description'])),
   }),
+  chosen: z.boolean().describe(TOOLS.hypha_list_spaces.fields.chosen),
   parentSlug: z.string().nullable(),
   memberCount: z.number().nullable(),
   lifecycle: z.enum(['sandbox', 'demo', 'live']),
@@ -93,6 +94,7 @@ export function presentSpace(
         max: USER_TEXT_CAPS.description,
       },
     }),
+    chosen: space.chosen,
     // A parent the caller cannot see is reported as no parent, not by name.
     parentSlug:
       space.parentId != null
@@ -161,6 +163,7 @@ export function presentSpaceDetail(
         max: USER_TEXT_CAPS.description,
       },
     }),
+    chosen: space.chosen,
     parentSlug: space.parentSlug,
     lifecycle: flags.includes('sandbox')
       ? 'sandbox'

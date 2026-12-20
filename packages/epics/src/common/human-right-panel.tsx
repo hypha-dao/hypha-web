@@ -1957,13 +1957,19 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     showFloatingDock,
     canSendCallReactions,
     localHandRaised,
+    localMood,
+    localEmojiCapped,
     sendReaction,
+    sendMood,
     toggleRaiseHand,
+    localAway,
+    toggleAway,
     raisedHands,
-    getFloatingReactions,
-    isHandRaised,
-    getRaiseHandOrder,
-    floatingReactionsVersion,
+    getTileReactions,
+    isAttentionShown,
+    getAttentionOrder,
+    isAway,
+    reactionsVersion,
   } = useGlobalCallDock();
   const hasHumanMessages = hasHumanTimelineMessages(messages);
   const refusePersonPanelCall = shouldRefusePersonPanelCall({
@@ -7632,8 +7638,13 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
                   controlsMode="leave_only"
                   canSendCallReactions={canSendCallReactions}
                   localHandRaised={localHandRaised}
+                  localAway={localAway}
+                  localMood={localMood}
+                  localEmojiCapped={localEmojiCapped}
                   onSendReaction={sendReaction}
+                  onSendMood={sendMood}
                   onToggleRaiseHand={toggleRaiseHand}
+                  onToggleAway={toggleAway}
                   includeReactionsWhenLeaveOnly={isTouchCallChrome}
                   onDismissScreenshareError={dismissSpaceCallScreenshareError}
                   onRetryCall={handleRetrySpaceCall}
@@ -7757,10 +7768,11 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
                           resolveMemberLabel={resolveMemberLabel}
                           layout="panel"
                           panelMobileLayout={isMobile || prefersCoarsePointer}
-                          getFloatingReactions={getFloatingReactions}
-                          isHandRaised={isHandRaised}
-                          getRaiseHandOrder={getRaiseHandOrder}
-                          floatingReactionsVersion={floatingReactionsVersion}
+                          getTileReactions={getTileReactions}
+                          isAttentionShown={isAttentionShown}
+                          isAway={isAway}
+                          getAttentionOrder={getAttentionOrder}
+                          reactionsVersion={reactionsVersion}
                         />
                       </div>
                     )}

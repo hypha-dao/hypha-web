@@ -96,6 +96,12 @@ export type WhiteLabelHostClientRecord = {
    * (calls use media servers and send notifications).
    */
   calls?: boolean;
+  /**
+   * Recording and transcripts in those calls. Only `true` turns them on, and
+   * only where `calls` is on; absent or anything else is off (recordings are
+   * stored in the Space's memory).
+   */
+  callRecording?: boolean;
   hosts: WhiteLabelHostRecord[];
 };
 
@@ -193,6 +199,8 @@ export type ResolvedHost = Omit<ResolvedSpace, 'mode'> & {
   agentReplies: boolean;
   /** The client turned calls on and the host has login. */
   calls: boolean;
+  /** The client turned call recording on, and `calls` is on. */
+  callRecording: boolean;
 };
 
 export type NotFoundReason =
@@ -222,6 +230,8 @@ export type ResolveDecision =
       agentReplies?: true;
       /** The host's client turned calls on (host with login only). */
       calls?: true;
+      /** The host's client turned call recording on (with `calls` only). */
+      callRecording?: true;
     }
   /** Not served: unapproved slug, internal prefix reached from outside, odd path. */
   | { kind: 'not-found'; reason: NotFoundReason };

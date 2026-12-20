@@ -27,11 +27,11 @@ Use the table below and record **server name**, **date**, and **result** in your
 
 ## 0.2 `matrix-js-sdk` version lock (automated)
 
-**Policy:** All packages that depend on `matrix-js-sdk` MUST use **`^40.0.0`**. **Do not** upgrade to **v41+** in Next.js until the monorepo explicitly supports it (see `.agents/references/domain/hypha-matrix-mapping.md`).
+**Policy:** All packages that depend on `matrix-js-sdk` MUST use **`43.0.0`**, exact (see `.agents/references/domain/hypha-matrix-mapping.md`). Versions before 43.0.0 can show a finished call as active (#3042).
 
 **Enforcement:**
 
-- **Script:** `scripts/check-matrix-js-sdk-version.mjs` — run from repo root; exits **0** only if the **resolved** `matrix-js-sdk` is **40.x** (matches `^40.0.0` lockfile resolution).
+- **Script:** `scripts/check-matrix-js-sdk-version.mjs` — run from repo root; exits **0** only if every package declares and resolves `matrix-js-sdk` **43.0.0**. A package where it cannot be resolved fails the check.
 - **npm script:** `pnpm run check:matrix-sdk` (root `package.json`).
 
 **CI:** The root `pnpm run lint` script runs `check:matrix-sdk` first, so any workflow that uses the monorepo lint task enforces the version policy.
@@ -59,7 +59,7 @@ Use the table below and record **server name**, **date**, and **result** in your
 |------|--------|
 | 0.1 Runbook for HS / TURN | **Documented** (this file) — operators fill checklist per environment |
 | 0.2 Two-browser / TURN | **Procedure** above — full execution after Phase 1+ UI |
-| 0.3 `matrix-js-sdk@^40` | **Enforced** via `pnpm run check:matrix-sdk` + lockfile `40.2.0` |
+| 0.3 `matrix-js-sdk@43.0.0` | **Enforced** via `pnpm run check:matrix-sdk` + lockfile `43.0.0` |
 | 0.4 CSP / media | **Documented** (this file) + comment in `apps/web/next.config.ts` |
 
 ---

@@ -1,11 +1,11 @@
 import { SpaceTabAccessWrapper } from '@hypha-platform/epics';
 import {
-  findSpaceBySlug,
   readPipelineConfig,
   type PipelineSwimlane,
 } from '@hypha-platform/core/server';
 import { Locale } from '@hypha-platform/i18n';
 import { db } from '@hypha-platform/storage-postgres';
+import { getSpaceShell } from '@web/lib/space-shell';
 import { notFound, redirect } from 'next/navigation';
 import { getDhoPathOverview } from '../../../overview/constants';
 import { getDhoPathPipeline } from '../../constants';
@@ -21,7 +21,7 @@ export default async function PipelineTrackPage(props: PageProps) {
 
   const swimlane = decodeURIComponent(swimlaneRaw) as PipelineSwimlane;
 
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await getSpaceShell(id);
   if (!spaceFromDb) {
     return notFound();
   }

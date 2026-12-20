@@ -6,26 +6,38 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const harness = vi.hoisted(() => ({
   isAuthenticated: true,
   setPanelAvailable: vi.fn(),
+  open: false,
+  calls: false,
+  callRecording: false,
+  panel: vi.fn((_props: { capabilities: Record<string, boolean> }) => null),
 }));
 
 vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => ({ isAuthenticated: harness.isAuthenticated }),
 }));
 vi.mock('@hypha-platform/epics', () => ({
-  ChatSidePanel: ({ children }: { children: React.ReactNode }) => (
+  ChatSidePanel: ({
+    children,
+    panel,
+  }: {
+    children: React.ReactNode;
+    panel: React.ReactNode;
+  }) => (
     <div>
       {children}
+      {panel}
       <div data-side="right">
         <div data-sidebar-gap data-testid="gap" />
       </div>
     </div>
   ),
-  HumanRightPanel: () => null,
+  HumanRightPanel: harness.panel,
   mainAppChatRoutes: () => ({}),
   useAgentRepliesEnabled: () => false,
-  useMemberCallsEnabled: () => false,
+  useCallRecordingEnabled: () => harness.callRecording,
+  useMemberCallsEnabled: () => harness.calls,
   useHumanChatPanel: () => ({
-    open: false,
+    open: harness.open,
     openHumanChatPanel: () => {},
     closeHumanChatPanel: () => {},
     setPanelAvailable: harness.setPanelAvailable,
@@ -72,6 +84,10 @@ afterEach(() => {
   cleanup();
   harness.isAuthenticated = true;
   harness.setPanelAvailable.mockReset();
+  harness.open = false;
+  harness.calls = false;
+  harness.callRecording = false;
+  harness.panel.mockClear();
   vi.restoreAllMocks();
 });
 
@@ -87,6 +103,25 @@ describe('the right panel on a host', () => {
     harness.isAuthenticated = false;
     render(tree);
     expect(harness.setPanelAvailable).not.toHaveBeenCalledWith(true);
+  });
+
+  it("offers calls and their recording by the partner site's switches", () => {
+    harness.open = true;
+    for (const [calls, callRecording] of [
+      [false, false],
+      [true, false],
+      [true, true],
+    ] as const) {
+      harness.calls = calls;
+      harness.callRecording = callRecording;
+      harness.panel.mockClear();
+      render(tree);
+      expect(harness.panel.mock.calls[0]?.[0].capabilities).toMatchObject({
+        calls,
+        callCapture: callRecording,
+      });
+      cleanup();
+    }
   });
 
   it('publishes the width it takes for overlays, and clears it on unmount', () => {

@@ -546,18 +546,6 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     expect(dockMount).toBeGreaterThan(panelEnd);
   });
 
-  it('floating reactions and raised-hand badge render on call tiles', () => {
-    const source = readCommonSource(
-      'human-chat-panel/human-chat-panel-call-stage.tsx',
-    );
-    expect(source).toContain('CallFloatingReactionOverlay');
-    expect(source).toContain('callRaiseHandBadge');
-    expect(source).toContain('CallRaiseHandBadge');
-    expect(source).toContain('callRaiseHandBadgeOrder');
-    expect(source).toContain('getRaiseHandOrder');
-    expect(source).toContain('hyphaAvatarUrl');
-  });
-
   it('react popover exposes stable e2e test ids', () => {
     const source = readCommonSource(
       'human-chat-panel/human-chat-panel-call-react-popover.tsx',
@@ -565,8 +553,6 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     expect(source).toContain('data-testid="call-react-trigger"');
     expect(source).toContain('data-testid="call-react-popover-content"');
     expect(source).toContain('data-testid="call-raise-hand-button"');
-    expect(source).toContain('data-testid="call-be-right-back-button"');
-    expect(source).toContain('absolute bottom-full');
     expect(source).not.toContain('PopoverTrigger');
   });
 
@@ -575,14 +561,6 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
 
   // Capture and audio settings offered in the PiP: call-floating-controls.test.tsx
   // ("a wide PiP offers the record menu and the audio settings").
-
-  it('react popover menu panel uses a concrete width, not shrink-to-fit, in PiP', () => {
-    const reactPopover = readCommonSource(
-      'human-chat-panel/human-chat-panel-call-react-popover.tsx',
-    );
-    // flex-1 rows (feedback, raise-hand/be-right-back) collapse under `w-max`.
-    expect(reactPopover).not.toContain("'w-max");
-  });
 
   it('PiP toolbar buttons are not forced to a fixed square footprint by global CSS', () => {
     // The toolbar now renders through the same grid+flex-wrapper JSX as the
@@ -655,23 +633,6 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
     expect(controls).toContain('menuChevronClass(isAudioMenuOpen)');
   });
 
-  it('react popover follows Zoom-style sections', () => {
-    const source = readCommonSource(
-      'human-chat-panel/human-chat-panel-call-react-popover.tsx',
-    );
-    expect(source).toContain('rounded-xl');
-    expect(source).toContain('CallReactMenuSection');
-    expect(source).toContain('sectionDivider');
-    expect(source).toContain('callReactSendWithEffect');
-    expect(source).toContain('callReactReactionsSection');
-    expect(source).toContain('CALL_SEND_WITH_EFFECT_EMOJIS');
-    expect(source).toContain('min-w-56');
-    expect(source).toContain('px-2 py-1.5 text-sm font-semibold');
-    expect(source).toContain('CALL_FEEDBACK_REACTIONS');
-    expect(source).not.toContain('callReactQuickReactions');
-    expect(source).not.toContain('callRaiseHandDescription');
-  });
-
   it('call banner alert i18n keys exist in all locales', () => {
     const keys = [
       'callRemoteMediaWarmingHint',
@@ -721,8 +682,12 @@ describe('WCUX-REACT in-call reactions and raise hand (W8)', () => {
   it('reaction i18n keys exist in all locales', () => {
     const keys = [
       'callReactButton',
-      'callReactSendWithEffect',
-      'callReactBeRightBack',
+      'callReactEnergized',
+      'callReactDiscouraged',
+      'callReactTension',
+      'callReactAway',
+      'callReactImBack',
+      'callAwaySuffix',
       'callRaiseHand',
       'callRaisedHandsTitle',
     ];

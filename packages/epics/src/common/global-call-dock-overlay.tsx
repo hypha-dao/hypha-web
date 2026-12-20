@@ -116,6 +116,8 @@ import {
 import { useCallAutoPip, useCallAutoPipSupported } from './use-call-auto-pip';
 import { shouldKeepCallBrowserFullscreen } from './call-browser-fullscreen';
 
+const NO_CALL_LINE: readonly never[] = [];
+
 type DockGeometry = {
   x: number;
   y: number;
@@ -576,6 +578,11 @@ type GlobalCallDockOverlayProps = {
   locale?: string;
   /** The recording and transcript menu is offered (default true). */
   captureAvailable?: boolean;
+  /**
+   * The header has the "Space" button, which opens the call's Space (default
+   * true). Off on a white-label host: the visitor is already in the Space.
+   */
+  showSpaceButton?: boolean;
 };
 
 export function GlobalCallDockOverlay({
@@ -583,6 +590,7 @@ export function GlobalCallDockOverlay({
   navigate,
   locale: pageLocale,
   captureAvailable = true,
+  showSpaceButton = true,
 }: GlobalCallDockOverlayProps) {
   const t = useTranslations('GlobalCallDock');
   const tCapture = useTranslations('HumanChatPanel');
@@ -700,15 +708,21 @@ export function GlobalCallDockOverlay({
     leave,
     canSendCallReactions,
     localHandRaised,
+    localMood,
+    localEmojiCapped,
     sendReaction,
+    sendMood,
     toggleRaiseHand,
+    localAway,
+    toggleAway,
     raisedHands,
     savedCapture,
     dismissSavedCapture,
-    getFloatingReactions,
-    isHandRaised,
-    getRaiseHandOrder,
-    floatingReactionsVersion,
+    getTileReactions,
+    isAttentionShown,
+    getAttentionOrder,
+    isAway,
+    reactionsVersion,
   } = useGlobalCallDock();
   /** #2857: the dock also shows the "saved" screen for a moment after the call ended. */
   const showFloatingDock = callDockInUse || savedCapture?.afterCall === true;
@@ -1701,7 +1715,8 @@ export function GlobalCallDockOverlay({
     inCall: callMediaActive,
     connected: noticesConnected,
     namesReady: raisedUserIds.every((userId) => userId in raisedNames),
-    raised: raisedUserIds,
+    raised: raisedHands ?? NO_CALL_LINE,
+    awaySuffix: tCapture('callAwaySuffix'),
     resolveName: (userId) =>
       raisedNames[userId] ?? tCapture('callCaptureConsentActorFallback'),
     title: tCapture('callRaisedHandsTitle'),
@@ -2148,7 +2163,8 @@ export function GlobalCallDockOverlay({
             change={ownStatusChange}
           />
           {/* The space would open behind the maximized call, out of sight. */}
-          {callSpaceHref &&
+          {showSpaceButton &&
+          callSpaceHref &&
           (inDocumentPip || (!isMobile && !modeIsFullscreen)) ? (
             <button
               type="button"
@@ -2312,8 +2328,13 @@ export function GlobalCallDockOverlay({
           },
           canSendCallReactions,
           localHandRaised,
+          localAway,
+          localMood,
+          localEmojiCapped,
           onSendReaction: sendReaction,
+          onSendMood: sendMood,
           onToggleRaiseHand: toggleRaiseHand,
+          onToggleAway: toggleAway,
           controlsMode: isScreensharing ? 'screenshare_essential' : 'full',
         };
 
@@ -2485,10 +2506,11 @@ export function GlobalCallDockOverlay({
           layoutSelectionNonce,
           fullViewPaneSplit: paneSplit,
           onFullViewPaneSplitChange: onPaneSplitChange,
-          getFloatingReactions,
-          isHandRaised,
-          getRaiseHandOrder,
-          floatingReactionsVersion,
+          getTileReactions,
+          isAttentionShown,
+          getAttentionOrder,
+          isAway,
+          reactionsVersion,
         }}
       />
 

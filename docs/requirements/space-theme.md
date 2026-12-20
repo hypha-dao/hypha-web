@@ -1,0 +1,96 @@
+# Space theme
+
+**Status:** Implementing  
+**Related:** [#675](https://github.com/hypha-dao/hypha-web/issues/675) (colour fields on space configuration — this replaces that approach)  
+**Reference:** [Hypha Energy Hub](https://hypha-energy-hub.lovable.app/) and the Rue Verte screenshots
+
+## The feature
+
+One control on **Space configuration**, called **Theme**.
+
+It changes the colours and the button shape inside that space. Energy also uses the Hypha Energy fonts. The page stays the same: same screens, same cards, same navigation.
+
+A member picks one of three looks:
+
+| Look           | What it is                                                                                                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Hypha**      | Today's look. Square buttons. Accent still comes from the space images.                                                                                               |
+| **Energy**     | The Hypha Energy look, for any space.                                                                                                                                 |
+| **Your brand** | The member adds a link, up to four screenshots, or a short note with colours or a brand guide. AI proposes the theme. They preview it on the real space and apply it. |
+
+That is the whole interface. There is no colour picker, no radius slider, and no list of hues.
+
+## Defaults
+
+- A space with energy enabled, and no saved theme, opens on **Energy**.
+- Every other space with no saved theme stays on **Hypha** (today's image-sampled accent).
+- Choosing a look saves it. An energy community that picks Hypha or a brand theme is not switched back.
+
+Any space can use any of the three. Energy is the starting look for energy communities, not a feature locked to them.
+
+## What a theme stores
+
+Five values. A template or the AI writes them. The member never edits them one by one.
+
+| Value        | Energy template | Hypha template                             |
+| ------------ | --------------- | ------------------------------------------ |
+| Accent       | `#6ccb3f`       | Sampled from the banner and logo, as today |
+| Accent deep  | `#3d7821`       | Derived from that sample                   |
+| Paper        | `#f4f1e8`       | `#fbfaf8`                                  |
+| Ink          | `#0b1410`       | Today's ink                                |
+| Button shape | Square, 0       | Square, 0                                  |
+
+Dark mode is calculated from the same values (paper and ink swap, accent stays). The member does not set a second theme.
+
+Type is not a sixth value and not a separate control. The Energy template also sets it: Hanken Grotesk for text and titles, Space Mono for the small uppercase labels. Hypha and a brand theme keep Manrope, Sora, and IBM Plex Mono.
+
+These Energy colours are the live tokens on the Energy Hub (`--hypha`, `--hypha-deep`, `--bone`, `--forest`). Cards, panels, and buttons are square (`--radius: 0`). A resting outline is the ink line, forest at 15% (`--line`). A selected or hovered outline uses the accent. Hypha stays square. A brand theme can still be soft when its references show a soft corner.
+
+## What else is required, and what is not
+
+These come with the theme. They are not extra settings:
+
+- Solid buttons keep the accent fill. On Energy the label is ink `#0b1410` on `#6ccb3f`.
+- Selected navigation uses a pale tint of the accent as its fill. The label stays ink on paper, and paper on ink in dark mode.
+- Key figures and the focus ring use a contrast-adjusted shade of the accent for that surface. On Energy in light mode that is accent deep `#3d7821` on paper `#f4f1e8`, which clears 4.5:1. In dark mode they use the accent `#6ccb3f` on ink `#0b1410`. The bright accent is not used as text on the light paper.
+- The AI must pass a contrast check before the member sees a preview. If the brand colour fails, the AI adjusts the button fill or the text on it and says so in one line.
+- Preview paints the space behind the panel immediately. **Apply** saves. Closing without Apply discards.
+- **Reset** returns the space to its default (Energy if energy is enabled, otherwise Hypha).
+
+Left out, on purpose:
+
+- A font picker, layout, card structure, navigation items
+- Logo and banner (already on space configuration)
+- A colour picker, a radius slider, custom CSS, per-screen themes
+- A separate mobile palette
+- Making this a proposal. The same people who can edit space configuration can set the theme, and it applies immediately.
+
+## How it fits the current app
+
+Space colour today is not saved. `SpaceAccentFromImages` samples the banner and logo in the browser and sets `--space-accent*` on `[data-space-accent-scope]`. Buttons are `rounded-none` in `packages/ui/src/button.tsx`. Radius tokens in `packages/ui-utils` are `0`.
+
+Implementation stays inside that:
+
+1. Add one `theme` jsonb column on `spaces`. Empty means "use the default above".
+2. When an Energy or brand theme is saved, it replaces image sampling for that space. A saved Hypha look keeps sampling from the banner and logo, so its accent follows image changes.
+3. Paint it with the existing space-accent variables, scoped to the space. Generate the accent scale from one hex with the helpers in `extract-space-accent.ts`.
+4. Soft buttons are a space-scoped radius on the button, not a new button component. Cards, menus, and the page frame stay as they are.
+5. **Your brand** is one server action. It accepts the images, one `https` link, or the note, and returns all five values in the table. Button shape is square or soft, chosen by matching the references. If they do not show a corner, it stays square. The uploads are reference material for that call. They are not published and they do not replace the banner or logo. The link fetch allows public `https` only.
+
+## If this has to be split
+
+Ship the whole control. The save path is the same for a template and for a brand theme.
+
+If it must be cut:
+
+1. **Hypha** and **Energy** only, with the energy-community default.
+2. **Your brand** after that.
+
+## Acceptance
+
+- **AC-1** Given an energy community with no saved theme, when a member opens the space, then it uses the Energy colours, the Energy fonts, square buttons, and the Energy line on card outlines.
+- **AC-2** Given any other space with no saved theme, when a member opens it, then it looks as it does today.
+- **AC-3** Given a member who can edit space configuration, when they choose Hypha or Energy and apply, then that look is saved and survives reload.
+- **AC-4** Given screenshots, one link, or a colour note, when the member asks for a brand theme, then they see one preview on the real space and can apply or discard it.
+- **AC-5** Given a brand colour that would fail contrast, when the AI proposes a theme, then the preview is already adjusted, and buttons, key figures, and the focus ring stay readable in light and dark.
+- **AC-6** Given any theme, when the member moves through the space, then screen structure and cards are unchanged. Hypha and a brand theme keep today's fonts. Energy uses Hanken Grotesk, with Space Mono on the small uppercase labels. Energy cards stay square, and their resting outline is the Energy line.

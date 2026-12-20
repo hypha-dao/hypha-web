@@ -20,14 +20,18 @@ import {
   useSpaceBySlug,
 } from '@hypha-platform/core/client';
 import {
+  overviewOpeningLoads,
   resolveSpaceOverviewLabel,
+  shouldShowOverviewPeopleTitle,
   visibleOverviewMainSections,
   visibleOverviewRailSections,
+  visibleOverviewSections,
   type SpaceOverviewSectionKey,
 } from '@hypha-platform/core/space/screen-layout';
 import { cn } from '@hypha-platform/ui-utils';
 import {
   PersonAvatar,
+  SPACE_SECTION_NAV_ICONS,
   getSignalPath,
   sortByMostRecentlyActive,
   useAiAskEnabled,
@@ -45,6 +49,7 @@ import {
 import type { Locale } from '@hypha-platform/i18n';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@hypha-platform/ui';
 import { EcosystemDiagram } from '@web/components/ecosystem-diagram';
+import { useBootHold } from '@hypha-platform/epics/boot-hold';
 import { useMembers } from '@web/hooks/use-members';
 
 import { ExportTokenHoldersButton } from './export-token-holders-button';
@@ -57,7 +62,7 @@ import {
 import { OverviewLiquidTreasuryWidget } from './overview-liquid-treasury-widget';
 import { OverviewMissionWidget } from './overview-mission-widget';
 import { OverviewStatsWidget } from './overview-stats-widget';
-import { OverviewMonth } from './overview-month';
+import { OverviewSectionHeader } from './overview-ops-chrome';
 import { OverviewQuestsWidget } from './overview-quests-widget';
 import { OverviewTopSignalsWidget } from './overview-top-signals-widget';
 import { OverviewTreasuryStrip } from './overview-treasury-strip';
@@ -87,6 +92,11 @@ const SpaceTokenHolderDiagrams = dynamic(
 );
 
 const VISIBLE_MEMBERS = 8;
+/** One roster request. Walking every page recomputed the full roster each time. */
+const OPENING_MEMBER_PAGE = 48;
+const OPENING_SIGNAL_PAGE = 12;
+/** Matches the signal strip: a hung roster must not pin the splash. */
+const OPENING_HOLD_MS = 20_000;
 /** Matches PersonAvatar size="chat" (h-10). */
 const PORTRAIT_PX = 40;
 /** Tailwind `gap-3` between faces. */
@@ -186,7 +196,9 @@ function SpaceMemberCircles({
   people,
   membersHref,
   title,
+  total,
   loading = false,
+  showTitle = false,
 }: {
   people: Array<{
     id: number;
@@ -198,8 +210,12 @@ function SpaceMemberCircles({
   }>;
   membersHref: string;
   title: string;
+  /** Full roster size, so +N is right without downloading every page. */
+  total?: number;
   /** Skeleton faces while the roster is loading. */
   loading?: boolean;
+  /** Visible heading when this widget is not first in the overview layout. */
+  showTitle?: boolean;
 }) {
   const t = useTranslations('OverviewOps');
   const { person: me } = useMe();
@@ -235,81 +251,95 @@ function SpaceMemberCircles({
   }, [ordered.length]);
 
   const visible = ordered.slice(0, fitCount);
-  const rest = ordered.length - visible.length;
+  const rosterTotal = total ?? ordered.length;
+  const rest = Math.max(0, rosterTotal - visible.length);
+
+  const faces = loading ? (
+    <div
+      className="flex max-w-full flex-nowrap gap-3 overflow-hidden"
+      aria-hidden
+    >
+      {Array.from({ length: 5 }, (_, index) => (
+        <span
+          key={index}
+          className="shrink-0 animate-pulse rounded-full bg-neutral-3"
+          style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
+        />
+      ))}
+    </div>
+  ) : (
+    <ul
+      ref={listRef}
+      className="flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
+    >
+      {visible.map((person) => {
+        const name = personLabel(person);
+        const presence = presenceById.get(person.id) ?? 'offline';
+        const around = presence === 'active' || presence === 'idle';
+        const canChat = person.id !== me?.id;
+        return (
+          <li key={person.id} className="flex shrink-0 items-center">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <button
+                    type="button"
+                    disabled={!canChat}
+                    aria-label={name}
+                    className="inline-flex rounded-full disabled:cursor-default"
+                    onClick={() => {
+                      if (!canChat) return;
+                      void openChat(person);
+                    }}
+                  >
+                    <span className="inline-flex rounded-full">
+                      <PersonAvatar
+                        avatarSrc={person.avatarUrl ?? undefined}
+                        userName={name}
+                        size="chat"
+                        shape="circle"
+                        personId={person.id}
+                        presence={presence}
+                      />
+                    </span>
+                  </button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {around ? `${name}. ${t('connectedNow')}` : name}
+              </TooltipContent>
+            </Tooltip>
+          </li>
+        );
+      })}
+      {rest > 0 ? (
+        <li className="shrink-0">
+          <Link
+            href={membersHref}
+            className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
+            style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
+          >
+            +{rest}
+          </Link>
+        </li>
+      ) : null}
+    </ul>
+  );
 
   return (
-    <section aria-label={title} className="min-w-0 max-w-full">
-      {loading ? (
-        <div
-          className="flex max-w-full flex-nowrap gap-3 overflow-hidden"
-          aria-hidden
-        >
-          {Array.from({ length: 5 }, (_, index) => (
-            <span
-              key={index}
-              className="shrink-0 animate-pulse rounded-full bg-neutral-3"
-              style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-            />
-          ))}
-        </div>
-      ) : (
-        <ul
-          ref={listRef}
-          className="flex max-w-full flex-nowrap items-center gap-3 overflow-hidden"
-        >
-          {visible.map((person) => {
-            const name = personLabel(person);
-            const presence = presenceById.get(person.id) ?? 'offline';
-            const around = presence === 'active' || presence === 'idle';
-            const canChat = person.id !== me?.id;
-            return (
-              <li key={person.id} className="flex shrink-0 items-center">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex">
-                      <button
-                        type="button"
-                        disabled={!canChat}
-                        aria-label={name}
-                        className="inline-flex rounded-full disabled:cursor-default"
-                        onClick={() => {
-                          if (!canChat) return;
-                          void openChat(person);
-                        }}
-                      >
-                        <span className="inline-flex rounded-full">
-                          <PersonAvatar
-                            avatarSrc={person.avatarUrl ?? undefined}
-                            userName={name}
-                            size="chat"
-                            shape="circle"
-                            personId={person.id}
-                            presence={presence}
-                          />
-                        </span>
-                      </button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent side="top">
-                    {around ? `${name}. ${t('connectedNow')}` : name}
-                  </TooltipContent>
-                </Tooltip>
-              </li>
-            );
-          })}
-          {rest > 0 ? (
-            <li className="shrink-0">
-              <Link
-                href={membersHref}
-                className="flex items-center justify-center rounded-full bg-neutral-3 text-2 text-neutral-12"
-                style={{ width: PORTRAIT_PX, height: PORTRAIT_PX }}
-              >
-                +{rest}
-              </Link>
-            </li>
-          ) : null}
-        </ul>
-      )}
+    <section
+      aria-label={showTitle ? undefined : title}
+      aria-labelledby={showTitle ? 'space-overview-people-title' : undefined}
+      className={cn('min-w-0 max-w-full', showTitle && 'flex flex-col gap-3')}
+    >
+      {showTitle ? (
+        <OverviewSectionHeader
+          icon={SPACE_SECTION_NAV_ICONS.members}
+          title={title}
+          titleId="space-overview-people-title"
+        />
+      ) : null}
+      {faces}
       {notice ? (
         <p className="mt-2 text-1 text-error-11" role="alert">
           {notice}
@@ -444,34 +474,37 @@ function FeaturedSignalCard({
   );
 }
 
-const SECTION_TITLE = 'craft-page-title min-w-0 text-6 font-medium';
-
 function Panel({
   title,
   href,
   openLabel,
   children,
   className,
+  icon: Icon,
 }: {
   title: string;
   href: string;
   openLabel: string;
   children: ReactNode;
   className?: string;
+  icon: (typeof SPACE_SECTION_NAV_ICONS)[keyof typeof SPACE_SECTION_NAV_ICONS];
   /** Kept so existing call sites still compile. Sections stay open. */
   bare?: boolean;
 }) {
   return (
     <section className={`flex min-w-0 flex-col gap-4 ${className ?? ''}`}>
-      <div className="flex w-full shrink-0 flex-wrap items-end justify-between gap-3">
-        <h2 className={SECTION_TITLE}>{title}</h2>
-        <Link
-          href={href}
-          className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-        >
-          {openLabel}
-        </Link>
-      </div>
+      <OverviewSectionHeader
+        icon={Icon}
+        title={title}
+        actions={
+          <Link
+            href={href}
+            className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {openLabel}
+          </Link>
+        }
+      />
       <div className="min-w-0">{children}</div>
     </section>
   );
@@ -493,6 +526,32 @@ function RowsSkeleton() {
   );
 }
 
+/** Mount children once they are near the viewport, so a phone opening skips them. */
+function WhenInView({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || shown) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setShown(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShown(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shown]);
+  return <div ref={ref}>{shown ? children : null}</div>;
+}
+
 export function SpaceDashboard({
   spaceSlug,
   showBanner = true,
@@ -507,14 +566,25 @@ export function SpaceDashboard({
   const locale = useLocale();
   const format = useFormatter();
   const t = useTranslations('OverviewOps');
-  const tCommon = useTranslations('Common');
   const tNav = useTranslations('SelectNavigationAction');
   const tCoherence = useTranslations('CoherenceTab');
   const { person } = useMe();
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
   const noun = useSpaceNoun(space);
-  const overviewVisibility = mobileLayout ? { mobile: true } : undefined;
+  // Phone sections until the real width is known. The server and the first
+  // client render agree, so a phone does not start the desktop catalog,
+  // agreement dump, or treasury read before paint.
+  const [phone, setPhone] = useState(true);
+  useLayoutEffect(() => {
+    const mq = window.matchMedia('(max-width: 1279px)');
+    const apply = () => setPhone(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+  const overviewVisibility =
+    phone || mobileLayout ? { mobile: true } : undefined;
   // The rail is a right column from `lg`. Below that it stacks under the
   // main column, and those sections should keep the main-panel look.
   const [railColumn, setRailColumn] = useState(false);
@@ -536,27 +606,87 @@ export function SpaceDashboard({
     space?.screenLayout,
     overviewVisibility,
   ).filter((section) => aiAskEnabled || section !== 'ask');
+  const visibleLayoutSections = visibleOverviewSections(
+    space?.screenLayout,
+    overviewVisibility,
+  ).filter((section) => aiAskEnabled || section !== 'ask');
+  const showPeopleTitle = shouldShowOverviewPeopleTitle(visibleLayoutSections);
   const overviewTitle = (key: SpaceOverviewSectionKey) => {
     const labels = space?.screenLayout?.overview?.labels;
     if (!labels?.[key]) return undefined;
     const text = resolveSpaceOverviewLabel(labels, key, locale, '').trim();
     return text || undefined;
   };
-  const { coherences, isLoading: signalsLoading } = useFindCoherences({
-    spaceSlug,
+  const openingLoads = overviewOpeningLoads([...mainSections, ...railSections]);
+  const peopleVisible =
+    mainSections.includes('people') || railSections.includes('people');
+  const ecosystemVisible =
+    mainSections.includes('ecosystem') || railSections.includes('ecosystem');
+  const rosterVisible = peopleVisible || ecosystemVisible;
+  const catalogSlug = openingLoads.catalog ? spaceSlug : undefined;
+  // The strip paints from one page. The full catalog still feeds the greeting
+  // counts and the quarter maps, and replaces the strip once it arrives so a
+  // higher-priority signal on a later page is not dropped.
+  const { coherences, isLoading: catalogLoading } = useFindCoherences({
+    spaceSlug: catalogSlug,
   });
+  const { coherences: signalPage, isLoading: signalPageLoading } =
+    useFindCoherences({
+      spaceSlug: catalogSlug,
+      pageSize: OPENING_SIGNAL_PAGE,
+    });
   const {
     persons,
     spaces: memberSpaces,
     isLoading: membersLoading,
   } = useMembers({
-    spaceSlug,
-    paginationDisabled: true,
+    spaceSlug: rosterVisible ? spaceSlug : undefined,
+    page: 1,
+    pageSize: OPENING_MEMBER_PAGE,
   });
+  useBootHold('space-people', peopleVisible && membersLoading, OPENING_HOLD_MS);
+  // Faces are one page. Membership for the greeting is an exact slug on the
+  // members route, which a signed-in white-label host already allows. The
+  // person's spaces list is refused there, so it cannot decide the greeting.
+  const faceList = persons.data ?? [];
+  const listedViewer =
+    person?.id != null && faceList.some((member) => member.id === person.id);
+  const rosterSettled = !rosterVisible || !membersLoading;
+  const probeViewer =
+    openingLoads.documents &&
+    Boolean(person?.slug) &&
+    rosterSettled &&
+    !listedViewer;
+  const viewerSlug = person?.slug;
+  const { data: viewerOnRoster } = useSWR(
+    probeViewer && viewerSlug
+      ? `/api/v1/spaces/${spaceSlug}/members?page=1&pageSize=1&personSlug=${encodeURIComponent(
+          viewerSlug,
+        )}`
+      : null,
+    async (endpoint) => {
+      const token = await getAccessToken();
+      const headers: HeadersInit = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const response = await fetch(endpoint, { headers });
+      if (!response.ok) {
+        throw new Error(`Membership lookup failed (${response.status})`);
+      }
+      const body = (await response.json()) as {
+        persons?: { data?: { slug?: string | null }[] };
+      };
+      const slug = viewerSlug?.toLowerCase();
+      return (body.persons?.data ?? []).some(
+        (member) => (member.slug ?? '').toLowerCase() === slug,
+      );
+    },
+  );
+  const viewerBelongs = listedViewer || viewerOnRoster === true;
   const { documents, isLoading: updatesLoading } =
     useSpaceDocumentsWithStatuses({
       spaceSlug,
       spaceId: space?.web3SpaceId,
+      enabled: openingLoads.documents,
     });
   const [visit, setVisit] = useState<{
     previous: Date | null;
@@ -595,7 +725,9 @@ export function SpaceDashboard({
   }, [person?.slug, spaceSlug]);
 
   const { data: treasury, isLoading: treasuryLoading } = useSWR(
-    spaceSlug ? [`/api/v1/spaces/${spaceSlug}/assets?bestEffort=true`] : null,
+    spaceSlug && openingLoads.treasury
+      ? [`/api/v1/spaces/${spaceSlug}/assets?bestEffort=true`]
+      : null,
     async ([endpoint]) => {
       const empty = { assets: [] as TreasuryAsset[], balance: 0 };
       const token = await getAccessToken();
@@ -628,6 +760,13 @@ export function SpaceDashboard({
     () => (coherences ?? []).filter((signal) => !signal.archived),
     [coherences],
   );
+  const stripSignals = useMemo(() => {
+    // A failed catalog leaves `coherences` undefined. Keep the page that
+    // already painted. An empty array is a successful catalog and wins.
+    const catalogReady = !catalogLoading && coherences != null;
+    const source = catalogReady ? coherences : signalPage ?? [];
+    return source.filter((signal) => !signal.archived);
+  }, [catalogLoading, coherences, signalPage]);
 
   const recentActivity = useMemo(() => {
     const rows = [
@@ -662,12 +801,10 @@ export function SpaceDashboard({
       );
   }, [openSignals]);
 
-  const people = persons.data ?? [];
-  const viewerBelongs =
-    !membersLoading &&
-    person?.id != null &&
-    people.some((member) => member.id === person.id);
+  const people = faceList;
+  const memberTotal = persons.pagination?.total ?? people.length;
   const spaces = memberSpaces.data ?? [];
+  const memberSpaceTotal = memberSpaces.pagination?.total ?? spaces.length;
   const assets = treasury?.assets ?? [];
   const treasuryBalance = treasury?.balance ?? 0;
   const home = `/${locale}/dho/${spaceSlug}`;
@@ -771,7 +908,7 @@ export function SpaceDashboard({
       signalSlug: signal.slug,
     };
   })();
-  const featuredSignals = [...openSignals]
+  const featuredSignals = [...stripSignals]
     .filter((signal): signal is typeof signal & { slug: string } =>
       Boolean(signal.slug),
     )
@@ -784,8 +921,10 @@ export function SpaceDashboard({
     })
     .slice(0, 4);
   const showTreasury = treasuryLoading || assets.length > 0;
-  const showEcosystem = spaces.length > 0 || space?.parentId != null;
-  const showSignals = signalsLoading || featuredSignals.length > 0;
+  const showEcosystem = memberSpaceTotal > 0 || space?.parentId != null;
+  const stripLoading =
+    signalPageLoading || (catalogLoading && featuredSignals.length === 0);
+  const showSignals = stripLoading || featuredSignals.length > 0;
 
   const greetingKey = GREETING[situation][turn % 2] ?? 'greetingQuietA';
   const greetingLine = (() => {
@@ -864,7 +1003,9 @@ export function SpaceDashboard({
           people={membersLoading ? [] : people}
           membersHref={`${home}/members`}
           title={peopleTitle}
+          total={memberTotal}
           loading={membersLoading}
+          showTitle={showPeopleTitle}
         />
       );
     }
@@ -905,19 +1046,20 @@ export function SpaceDashboard({
     if (section === 'signals' && showSignals) {
       return (
         <section key="signals" className="min-w-0">
-          <div className="flex w-full flex-wrap items-end justify-between gap-3">
-            <h2 className={SECTION_TITLE}>
-              {overviewTitle('signals') ?? t('signalsTitle')}
-            </h2>
-            <Link
-              href={`${home}/coherence`}
-              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {t('open')}
-            </Link>
-          </div>
+          <OverviewSectionHeader
+            icon={SPACE_SECTION_NAV_ICONS.coherence}
+            title={overviewTitle('signals') ?? t('signalsTitle')}
+            actions={
+              <Link
+                href={`${home}/coherence`}
+                className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {t('open')}
+              </Link>
+            }
+          />
           <div className="mt-3 min-w-0 border border-border !bg-transparent">
-            {signalsLoading && featuredSignals.length === 0 ? (
+            {stripLoading && featuredSignals.length === 0 ? (
               <div className="flex flex-col divide-y divide-border">
                 <div className="p-4">
                   <RowsSkeleton />
@@ -955,7 +1097,7 @@ export function SpaceDashboard({
         </section>
       );
     }
-    if (section === 'quarter' && featuredSignals.length > 0) {
+    if (section === 'quarter' && openSignals.length > 0) {
       return (
         <SignalHeatMaps
           key="quarter"
@@ -963,7 +1105,7 @@ export function SpaceDashboard({
           href={`${home}/coherence`}
           openLabel={t('open')}
           signals={openSignals}
-          isLoading={signalsLoading}
+          isLoading={catalogLoading}
           empty={t('signalsEmpty')}
           hrefForType={(type) =>
             `${home}/coherence?type=${encodeURIComponent(type)}`
@@ -974,17 +1116,18 @@ export function SpaceDashboard({
     if (section === 'activity') {
       return (
         <section key="activity" className="min-w-0">
-          <div className="flex w-full flex-wrap items-end justify-between gap-3">
-            <h2 className={SECTION_TITLE}>
-              {overviewTitle('activity') ?? t('lastActivityTitle')}
-            </h2>
-            <Link
-              href={`${home}/agreements`}
-              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {t('open')}
-            </Link>
-          </div>
+          <OverviewSectionHeader
+            icon={SPACE_SECTION_NAV_ICONS.agreements}
+            title={overviewTitle('activity') ?? t('lastActivityTitle')}
+            actions={
+              <Link
+                href={`${home}/agreements`}
+                className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {t('open')}
+              </Link>
+            }
+          />
           <div className="mt-3">
             {updatesLoading ? (
               <RowsSkeleton />
@@ -1012,22 +1155,12 @@ export function SpaceDashboard({
         </section>
       );
     }
-    if (section === 'calendar') {
-      return (
-        <OverviewMonth
-          key="calendar"
-          spaceSlug={spaceSlug}
-          title={overviewTitle('calendar') ?? tCommon('Calendar')}
-          href={`${home}/calendar`}
-          openLabel={t('open')}
-        />
-      );
-    }
     if (section === 'governance') {
       return (
         <Panel
           key="governance"
           bare
+          icon={SPACE_SECTION_NAV_ICONS.agreements}
           title={overviewTitle('governance') ?? t('governanceTitle')}
           href={`${home}/agreements`}
           openLabel={t('open')}
@@ -1040,6 +1173,7 @@ export function SpaceDashboard({
       return (
         <Panel
           key="ecosystem"
+          icon={SPACE_SECTION_NAV_ICONS['ecosystem-navigation']}
           title={overviewTitle('ecosystem') ?? tNav('ecosystem')}
           href={`${home}/ecosystem-navigation`}
           openLabel={t('open')}
@@ -1148,26 +1282,25 @@ export function SpaceDashboard({
           stacked={placement === 'rail'}
           showExport={false}
           sectionHeader={
-            <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
-              <h2
-                id="space-overview-token-holdings-title"
-                className={SECTION_TITLE}
-              >
-                {holdingsTitle}
-              </h2>
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                <ExportTokenHoldersButton
-                  spaceSlug={spaceSlug}
-                  getAccessToken={getAccessToken}
-                />
-                <Link
-                  href={`${home}/treasury`}
-                  className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  {t('open')}
-                </Link>
-              </div>
-            </div>
+            <OverviewSectionHeader
+              icon={SPACE_SECTION_NAV_ICONS.wallet}
+              title={holdingsTitle}
+              titleId="space-overview-token-holdings-title"
+              actions={
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  <ExportTokenHoldersButton
+                    spaceSlug={spaceSlug}
+                    getAccessToken={getAccessToken}
+                  />
+                  <Link
+                    href={`${home}/treasury`}
+                    className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    {t('open')}
+                  </Link>
+                </div>
+              }
+            />
           }
         />
       );
@@ -1277,7 +1410,13 @@ export function SpaceDashboard({
         )}
       >
         {mainSections.map((section) => renderSection(section, 'main'))}
-        <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
+        {phone ? (
+          <WhenInView>
+            <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
+          </WhenInView>
+        ) : (
+          <HomeTokenHoldingsDashboardLazy spaceSlug={spaceSlug} />
+        )}
       </div>
       {showRail ? (
         <aside

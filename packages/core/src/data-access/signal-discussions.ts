@@ -27,7 +27,7 @@ export function linkSignalRoomIfNone(
   return linkSignalRoomIfNoneQuery(input, { db: connectionFor(request) });
 }
 
-/** Which records point at a room; a signal's own room has that signal and nothing else. */
+/** Which records point at a room; a signal's own room has that signal and nothing else. Compass rooms may also sit on their proposal document. */
 export function findRoomBindings(
   request: DataRequest,
   input: Parameters<typeof findRoomBindingsQuery>[0],

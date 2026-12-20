@@ -47,7 +47,7 @@ import {
   useRecentSpaceSlug,
 } from '../../common/use-app-layout-mode';
 import {
-  toLinkPrefetch,
+  toScreenLinkPrefetch,
   useEnergyOverviewIdleGate,
 } from '../../common/use-after-idle';
 import {
@@ -559,7 +559,7 @@ export function MobileTabBar({
                     <Link
                       key={item.key}
                       href={item.href}
-                      prefetch={toLinkPrefetch(prefetchNav)}
+                      prefetch={toScreenLinkPrefetch(prefetchNav)}
                       aria-current={item.active ? 'page' : undefined}
                       className={className}
                     >
@@ -602,7 +602,7 @@ export function MobileTabBar({
                       label={item.label}
                       active={!createOpen && item.active}
                       badge={item.key === 'messages' ? unreadCount : 0}
-                      prefetch={toLinkPrefetch(prefetchNav)}
+                      prefetch={toScreenLinkPrefetch(prefetchNav)}
                       onClick={() => setCreateOpen(false)}
                       icon={<Icon className={iconClass} strokeWidth={1.25} />}
                     />
@@ -614,7 +614,7 @@ export function MobileTabBar({
                 href={focusMenu.more[0]?.href ?? '#'}
                 label={nounLabel}
                 active={!createOpen && focusMoreActive}
-                prefetch={toLinkPrefetch(prefetchNav)}
+                prefetch={toScreenLinkPrefetch(prefetchNav)}
                 onClick={() => setCreateOpen(false)}
                 icon={
                   <FocusNounIcon className={iconClass} strokeWidth={1.25} />
@@ -626,7 +626,7 @@ export function MobileTabBar({
                 href={dashboardHref}
                 label={t('myDashboard')}
                 active={dashboardActive}
-                prefetch={toLinkPrefetch(prefetchNav)}
+                prefetch={toScreenLinkPrefetch(prefetchNav)}
                 onClick={() => {
                   writeHomeView('ai');
                   setCreateOpen(false);
@@ -639,7 +639,7 @@ export function MobileTabBar({
                 href={dashboardHref}
                 label={tEnergy('title')}
                 active={energyActive}
-                prefetch={toLinkPrefetch(prefetchNav)}
+                prefetch={toScreenLinkPrefetch(prefetchNav)}
                 onClick={() => {
                   writeHomeView('energy');
                   setCreateOpen(false);
@@ -653,7 +653,7 @@ export function MobileTabBar({
                 label={t('chat')}
                 active={connectionsActive}
                 badge={unreadCount}
-                prefetch={toLinkPrefetch(prefetchNav)}
+                prefetch={toScreenLinkPrefetch(prefetchNav)}
                 onClick={() => setCreateOpen(false)}
                 icon={
                   <MessagesSquare className={iconClass} strokeWidth={1.25} />
@@ -665,7 +665,7 @@ export function MobileTabBar({
                 href={walletHref}
                 label={t('myWallet')}
                 active={walletActive}
-                prefetch={toLinkPrefetch(prefetchNav)}
+                prefetch={toScreenLinkPrefetch(prefetchNav)}
                 onClick={() => setCreateOpen(false)}
                 icon={<Wallet className={iconClass} strokeWidth={1.25} />}
               />
@@ -688,7 +688,7 @@ export function MobileTabBar({
                 href={networkHref}
                 label={t('network')}
                 active={networkActive}
-                prefetch={toLinkPrefetch(prefetchNav)}
+                prefetch={toScreenLinkPrefetch(prefetchNav)}
                 onClick={() => setCreateOpen(false)}
                 icon={<Globe2 className={iconClass} strokeWidth={1.25} />}
               />

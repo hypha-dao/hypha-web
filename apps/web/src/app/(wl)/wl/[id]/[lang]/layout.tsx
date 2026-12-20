@@ -4,6 +4,9 @@ import { getTranslations } from 'next-intl/server';
 import { routing } from '@hypha-platform/i18n';
 import {
   SpaceAccentPortalBridge,
+  SpaceThemeDocumentStyle,
+  SpaceThemeFrame,
+  SpaceThemePreviewProvider,
   SpaceCallJoinHeroBanner,
   SpaceCreatedOnText,
   isSafeImageUrl,
@@ -33,6 +36,7 @@ import { WhiteLabelSignOutReload } from '@web/components/white-label/auth-contro
 import { WhiteLabelShell } from '@web/components/white-label/shell';
 import { WhiteLabelChatPanel } from '@web/components/white-label/chat-panel';
 import { isWhiteLabelCallsOn, isWhiteLabelChatOn } from '../../../_lib/chat';
+import { resolveSpaceThemePaint } from '@hypha-platform/core/space/theme';
 import { getWhiteLabelSpace } from '../../../_lib/space';
 import { getSpaceTabs } from '../../../_lib/tabs';
 
@@ -126,6 +130,8 @@ export default async function WhiteLabelSpaceLayout({
       memberCount={counts.members}
       agreementCount={counts.agreements}
       initialScreenLayout={space.screenLayout}
+      initialTheme={space.theme ?? null}
+      initialEnergyEnabled={space.energyEnabled === true}
       createdOnText={<SpaceCreatedOnText createdAt={space.createdAt} />}
       membersLabel={tCommon('Members')}
       agreementsLabel={tCommon('Agreements')}
@@ -148,6 +154,11 @@ export default async function WhiteLabelSpaceLayout({
     />
   );
 
+  const initialPaint = resolveSpaceThemePaint(
+    space.theme ?? null,
+    space.energyEnabled === true,
+  );
+
   const page = (
     <div className="mt-[2px] min-w-0 md:mt-[6px]">
       <Container className="relative z-[1]">
@@ -163,25 +174,30 @@ export default async function WhiteLabelSpaceLayout({
   // page sits beside the right-hand chat panel.
   return (
     <SpaceAccentPortalBridge>
-      <WhiteLabelShell
-        spaceSlug={slug}
-        title={space.title}
-        logoUrl={logo}
-        initialScreenLayout={space.screenLayout}
-        showAuthControl={showAuthControl}
-        chatOn={chatOn}
-        hasMenu={hasMenu}
-        coherenceEnabled={coherenceEnabled}
-        memoryEnabled={memoryEnabled}
-      >
-        {chatOn ? (
-          <WhiteLabelChatPanel spaceSlug={slug} lang={lang}>
-            {page}
-          </WhiteLabelChatPanel>
-        ) : (
-          page
-        )}
-      </WhiteLabelShell>
+      <SpaceThemePreviewProvider>
+        <SpaceThemeDocumentStyle paint={initialPaint} />
+        <SpaceThemeFrame spaceSlug={slug} initialPaint={initialPaint}>
+          <WhiteLabelShell
+            spaceSlug={slug}
+            title={space.title}
+            logoUrl={logo}
+            initialScreenLayout={space.screenLayout}
+            showAuthControl={showAuthControl}
+            chatOn={chatOn}
+            hasMenu={hasMenu}
+            coherenceEnabled={coherenceEnabled}
+            memoryEnabled={memoryEnabled}
+          >
+            {chatOn ? (
+              <WhiteLabelChatPanel spaceSlug={slug} lang={lang}>
+                {page}
+              </WhiteLabelChatPanel>
+            ) : (
+              page
+            )}
+          </WhiteLabelShell>
+        </SpaceThemeFrame>
+      </SpaceThemePreviewProvider>
     </SpaceAccentPortalBridge>
   );
 }

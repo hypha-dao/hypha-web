@@ -55,6 +55,7 @@ export const findAllSpaces = async (
       chatRoomId: spaces.chatRoomId,
       pipelineEnabled: spaces.pipelineEnabled,
       screenLayout: spaces.screenLayout,
+      theme: spaces.theme,
       latitude: spaces.latitude,
       longitude: spaces.longitude,
       locationLabel: spaces.locationLabel,
@@ -145,6 +146,7 @@ export const findSpaceHostFieldsBySlug = async (
       parentId: true,
       web3SpaceId: true,
       chatRoomId: true,
+      pipelineEnabled: true,
     },
     where: (spaces, { eq }) => eq(spaces.slug, slug),
   });
@@ -196,6 +198,21 @@ export const findSpaceBySlug = async (
     members,
     documents,
   } as Space & { subspaces: Space[] };
+};
+
+/**
+ * Space row only. Screen changes and the space layout need the shell
+ * (title, banner, screen layout), not every member and document.
+ */
+export const findSpaceShellBySlug = async (
+  { slug }: FindSpaceBySlugInput,
+  { db }: DbConfig,
+): Promise<Space | null> => {
+  const response = await db.query.spaces.findFirst({
+    where: (spaces, { eq }) => eq(spaces.slug, slug),
+  });
+  if (!response) return null;
+  return mapDbSpaceToSpace(response);
 };
 
 type CheckSpaceSlugExistsInput = { slug: string };

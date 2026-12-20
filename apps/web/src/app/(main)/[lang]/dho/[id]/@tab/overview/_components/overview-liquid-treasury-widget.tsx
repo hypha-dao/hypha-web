@@ -10,18 +10,18 @@ import {
 import { Image } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
+import { useOverviewOpeningHold } from './overview-opening-hold';
 import {
   LIQUID_TREASURY_LOGOS,
   liquidTreasuryRows,
   liquidTreasuryTotalUsd,
 } from './overview-ops-helpers';
 import {
-  OVERVIEW_HEADER_ICON,
-  OVERVIEW_SECTION_TITLE,
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
   OverviewSeeMoreButton,
+  OverviewSectionHeader,
   OverviewWidgetShell,
 } from './overview-ops-chrome';
 import {
@@ -52,6 +52,7 @@ export function OverviewLiquidTreasuryWidget({
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
 
+  useOverviewOpeningHold('overview-treasury', isLoading);
   const assets = data?.assets ?? [];
   const rows = liquidTreasuryRows(assets);
   const balance = liquidTreasuryTotalUsd(rows);
@@ -71,16 +72,10 @@ export function OverviewLiquidTreasuryWidget({
       )}
     >
       <div className="flex min-w-0 flex-col gap-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <TreasuryIcon
-            className={OVERVIEW_HEADER_ICON}
-            strokeWidth={1.5}
-            aria-hidden
-          />
-          <h2 className={OVERVIEW_SECTION_TITLE}>
-            {title ?? t('liquidTreasuryTitle')}
-          </h2>
-        </div>
+        <OverviewSectionHeader
+          icon={TreasuryIcon}
+          title={title ?? t('liquidTreasuryTitle')}
+        />
         {isLoading ? (
           <OverviewRowsSkeleton rows={2} />
         ) : error ? (

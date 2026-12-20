@@ -172,13 +172,17 @@ describe('call stage keeps media nodes and bindings', () => {
     const { update } = setup();
     const before = snapshot();
     update({
-      floatingReactionsVersion: 1,
-      getFloatingReactions: (userId) =>
+      reactionsVersion: 1,
+      getTileReactions: (userId) =>
         userId === ANA
-          ? [{ id: 'reaction-sentinel-1', emoji: 'x', key: 'k' } as never]
-          : [],
-      isHandRaised: (userId) => userId === ANA,
-      getRaiseHandOrder: (userId) => (userId === ANA ? 1 : null),
+          ? {
+              mood: { id: 1, kind: 'discouraged', startedAt: 0 },
+              emoji: [{ id: 2, emoji: 'x', at: 0 }],
+              flashId: 2,
+            }
+          : { mood: null, emoji: [], flashId: null },
+      isAttentionShown: (userId) => userId === ANA,
+      getAttentionOrder: (userId) => (userId === ANA ? 1 : null),
     });
     expectMediaUntouched(before);
   });
@@ -481,10 +485,11 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
     setup({
       props: {
         inCallUserIds: [ME, ANA, BEN],
-        getFloatingReactions: (userId) =>
-          userId === BEN
-            ? [{ id: 'reaction-1', emoji: '🎉', userId: BEN }]
-            : [],
+        getTileReactions: (userId) => ({
+          mood: null,
+          emoji: userId === BEN ? [{ id: 1, emoji: '🎉', at: 0 }] : [],
+          flashId: null,
+        }),
       },
     });
     const placeholder = document.querySelector(
@@ -807,6 +812,11 @@ describe('call stage layouts never remount media (#2597 Step B)', () => {
       media.resizeStage(470, 290);
     });
     expect(resolved()).toBe('mycelium');
+    expect(ring()).not.toBeNull();
+    /** The call stays on the last speaker through silence, so also while they are Away. */
+    update({ isAway: (userId) => userId === ANA });
+    expect(ring()).toBeNull();
+    update({ isAway: undefined });
     expect(ring()).not.toBeNull();
     update({ activeSpeakerKey: null });
     expect(ring()).toBeNull();

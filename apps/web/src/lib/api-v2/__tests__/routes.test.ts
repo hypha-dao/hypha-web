@@ -125,7 +125,7 @@ const ROUTES: Route[] = [
   {
     name: 'GET /spaces',
     file: 'spaces/route.ts',
-    path: '/spaces?include=visibility,governance&parentOnly=false&omitArchived=true&omitSandbox=true&pageSize=5&web3SpaceIds=7,x,9',
+    path: '/spaces?include=visibility,governance&parentOnly=false&omitArchived=true&omitSandbox=true&chosen=true&pageSize=5&web3SpaceIds=7,x,9',
     params: {},
     builder: 'buildSpacesListV2',
     expected: [
@@ -135,6 +135,7 @@ const ROUTES: Route[] = [
         parentOnly: false,
         omitArchived: true,
         omitSandbox: true,
+        chosen: true,
         page: undefined,
         pageSize: 5,
         include: 'visibility,governance',

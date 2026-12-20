@@ -32,10 +32,12 @@ vi.mock('../../../data-access/signals', () => ({
 }));
 vi.mock('../../../access/policy', () => ({
   decideSpaceAccess: async () => ({ outcome: 'full' }),
+  isSpaceChosen: () => true,
   filterSpacesForCaller: async (spaces: unknown[]) => ({
     visible: spaces,
     levels: new Map(),
     levelsUnreadable: false,
+    publicUnreadable: false,
   }),
 }));
 vi.mock('../../../coherence/server/web3/get-member-voting-power', () => ({

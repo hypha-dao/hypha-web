@@ -7,6 +7,7 @@ import {
 import { isAddress } from 'viem';
 import { z } from 'zod';
 import {
+  RETIRED_OVERVIEW_SECTION_KEYS,
   SPACE_NOUN_KINDS,
   SPACE_OVERVIEW_SECTION_KEYS,
   SPACE_SCREEN_LABEL_LOCALES,
@@ -19,6 +20,36 @@ import {
   spaceLocationSourceSchema,
   spaceLongitudeSchema,
 } from '../geo/validation';
+import { fitBrandTheme } from './theme';
+
+const RETIRED_OVERVIEW_KEY_SET = new Set<string>(RETIRED_OVERVIEW_SECTION_KEYS);
+
+function withoutRetiredOverviewKeys(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.filter(
+    (key) => !(typeof key === 'string' && RETIRED_OVERVIEW_KEY_SET.has(key)),
+  );
+}
+
+function withoutRetiredOverviewLabels(value: unknown): unknown {
+  if (value == null || typeof value !== 'object' || Array.isArray(value)) {
+    return value;
+  }
+  const next: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (RETIRED_OVERVIEW_KEY_SET.has(key)) continue;
+    next[key] = entry;
+  }
+  return next;
+}
+
+const overviewSectionKeysField = z.preprocess(
+  withoutRetiredOverviewKeys,
+  z
+    .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
+    .max(SPACE_OVERVIEW_SECTION_KEYS.length)
+    .optional(),
+);
 
 /** Shared Hypha space slug rule (forms, APIs, MCP tools). */
 export const spaceSlugSchema = z
@@ -134,31 +165,22 @@ const createSpaceWeb2Props = {
       showBannerMobile: z.boolean().optional(),
       overview: z
         .object({
-          order: z
-            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
-            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
-            .optional(),
-          hidden: z
-            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
-            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
-            .optional(),
-          rail: z
-            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
-            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
-            .optional(),
-          hiddenMobile: z
-            .array(z.enum(SPACE_OVERVIEW_SECTION_KEYS))
-            .max(SPACE_OVERVIEW_SECTION_KEYS.length)
-            .optional(),
-          labels: z
-            .record(
-              z.enum(SPACE_OVERVIEW_SECTION_KEYS),
-              z.record(
-                z.enum(SPACE_SCREEN_LABEL_LOCALES),
-                z.string().trim().min(1).max(48),
-              ),
-            )
-            .optional(),
+          order: overviewSectionKeysField,
+          hidden: overviewSectionKeysField,
+          rail: overviewSectionKeysField,
+          hiddenMobile: overviewSectionKeysField,
+          labels: z.preprocess(
+            withoutRetiredOverviewLabels,
+            z
+              .record(
+                z.enum(SPACE_OVERVIEW_SECTION_KEYS),
+                z.record(
+                  z.enum(SPACE_SCREEN_LABEL_LOCALES),
+                  z.string().trim().min(1).max(48),
+                ),
+              )
+              .optional(),
+          ),
         })
         .optional(),
       labels: z
@@ -360,6 +382,46 @@ export const updateSpaceProps = {
   flags: createSpaceWeb2Props.flags.optional(),
   pipelineEnabled: z.boolean().optional(),
   chatRoomId: matrixRoomIdSchema.nullable().optional(),
+  theme: z
+    .object({
+      template: z.enum(['hypha', 'energy', 'brand']),
+      accent: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      accentDeep: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      paper: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      ink: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      button: z.enum(['square', 'soft']),
+      note: z.string().max(200).optional(),
+    })
+    .superRefine((theme, ctx) => {
+      if (theme.template === 'hypha') return;
+      for (const key of ['accent', 'accentDeep', 'paper', 'ink'] as const) {
+        if (!theme[key]) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [key],
+            message: 'Energy and brand themes need all four colours',
+          });
+        }
+      }
+    })
+    .transform((theme) => {
+      if (theme.template !== 'brand') return theme;
+      return fitBrandTheme(theme);
+    })
+    .nullable()
+    .optional(),
 };
 
 export const schemaUpdateSpace = z

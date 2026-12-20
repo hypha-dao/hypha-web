@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import type { Room } from 'livekit-client';
 import { Track } from 'livekit-client';
@@ -68,8 +69,9 @@ vi.mock('@hypha-platform/i18n', () => ({
   routing: { locales: ['en', 'de', 'es', 'fr', 'pt', 'nl', 'no', 'mk'] },
 }));
 
+/** On, but offered only where the browser has it: a test that needs it stubs it. */
 vi.mock('@hypha-platform/feature-flags/client', () => ({
-  getEnableCallDocumentPip: () => false,
+  getEnableCallDocumentPip: () => true,
 }));
 
 vi.mock('@hypha-platform/core/client', async (importOriginal) => {
@@ -273,10 +275,13 @@ function makeDock(patch: Record<string, unknown> = {}) {
     sendReaction: vi.fn(),
     toggleRaiseHand: vi.fn(),
     raisedHands: [],
-    getFloatingReactions: () => [],
+    localMood: null,
+    localEmojiCapped: false,
+    sendMood: vi.fn(),
+    getTileReactions: () => ({ mood: null, emoji: [], flashId: null }),
     isHandRaised: () => false,
     getRaiseHandOrder: () => null,
-    floatingReactionsVersion: 0,
+    reactionsVersion: 0,
     ...patch,
   };
 }
@@ -427,6 +432,19 @@ describe('dock overlay renders the call surface', () => {
     await waitFor(() => expect(card()?.textContent).toContain('1. '));
   });
 
+  it('the reactions menu sends a mood through the dock (#2857)', () => {
+    const sendMood = vi.fn();
+    makeDock({ dockMode: 'fullscreen', sendMood });
+    renderDock();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'callReactButtonAria' }),
+    );
+    fireEvent.click(
+      screen.getByRole('menuitemcheckbox', { name: /callReactTension/ }),
+    );
+    expect(sendMood).toHaveBeenCalledWith('tension');
+  });
+
   it('remembers the bar edge in hypha.call.controlsPlacement', () => {
     makeDock({ dockMode: 'fullscreen' });
     renderDock();
@@ -533,6 +551,100 @@ describe("dock: go to the call's Space", () => {
     openSpace();
     await new Promise((r) => setTimeout(r, 0));
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe('dock: the Space button', () => {
+  const spaceButton = () =>
+    screen.queryByRole('button', { name: 'openSpaceLabel' });
+  const renderWithout = () =>
+    render(
+      <GlobalCallDockOverlay
+        useMembers={vi.fn() as never}
+        showSpaceButton={false}
+      />,
+    );
+
+  it('is in the docked window by default, and only there', () => {
+    makeDock();
+    renderDock();
+    expect(surfaceMode()).toBe('dock');
+    expect(spaceButton()).not.toBeNull();
+    cleanup();
+
+    makeDock({ dockMode: 'fullscreen' });
+    renderDock();
+    expect(surfaceMode()).toBe('max');
+    expect(spaceButton()).toBeNull();
+  });
+
+  it('left out in every window; the other window buttons stay', () => {
+    makeDock();
+    renderWithout();
+    expect(surfaceMode()).toBe('dock');
+    expect(spaceButton()).toBeNull();
+    expect(screen.getByRole('button', { name: 'expandLabel' })).toBeTruthy();
+    cleanup();
+
+    makeDock({ dockMode: 'fullscreen' });
+    renderWithout();
+    expect(surfaceMode()).toBe('max');
+    expect(spaceButton()).toBeNull();
+    expect(screen.getByRole('button', { name: 'minimizeLabel' })).toBeTruthy();
+    cleanup();
+
+    viewport.mobile = true;
+    makeDock({ dockMode: 'fullscreen' });
+    renderWithout();
+    expect(surfaceMode()).toBe('phone');
+    expect(spaceButton()).toBeNull();
+    expect(barLabels()).toContain('callLeave');
+  });
+
+  it('in the picture-in-picture window: there by default, left out when off', async () => {
+    // A frame's document has a window, which the role queries need.
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const pipWindow = Object.assign(new EventTarget(), {
+      document: frame.contentDocument!,
+      closed: false,
+      innerWidth: 480,
+      innerHeight: 320,
+      resizeTo: () => undefined,
+      resizeBy: () => undefined,
+      close() {
+        pipWindow.closed = true;
+        pipWindow.dispatchEvent(new Event('pagehide'));
+      },
+    });
+    vi.stubGlobal('documentPictureInPicture', {
+      requestWindow: async () => pipWindow,
+    });
+    const pipButton = (name: string) =>
+      within(pipWindow.document.body).queryByRole('button', { name });
+    try {
+      makeDock();
+      const view = renderDock();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'openFloatingWindowLabel' }),
+      );
+      await waitFor(() =>
+        expect(pipButton('closeFloatingWindowLabel')).not.toBeNull(),
+      );
+      expect(pipButton('openSpaceLabel')).not.toBeNull();
+
+      view.rerender(
+        <GlobalCallDockOverlay
+          useMembers={vi.fn() as never}
+          showSpaceButton={false}
+        />,
+      );
+      expect(pipButton('closeFloatingWindowLabel')).not.toBeNull();
+      expect(pipButton('openSpaceLabel')).toBeNull();
+    } finally {
+      cleanup();
+      frame.remove();
+      vi.unstubAllGlobals();
+    }
   });
 });
 

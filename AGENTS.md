@@ -208,7 +208,7 @@ Never reverse this direction. Circular deps are a build failure.
 ### AI / Coherence Features
 
 - `packages/chat-server` — AI chat using Vercel AI SDK with OpenRouter provider.
-- `packages/mcp` — hosted MCP server (`mcp.hypha.earth`) exposing Hypha platform data as AI context tools; tool list in `packages/mcp/src/descriptions/`.
+- `packages/mcp` — hosted MCP server (`mcp.hypha.earth`) exposing Hypha platform data as AI context tools; tool list in `packages/mcp/src/descriptions/`. Connected agents get onboarding via the server `instructions`, resource `hypha://guide/agent`, prompts in that folder, and the copyable skill at `packages/mcp/skill/SKILL.md`.
 - **Authorization server tables are off limits:** code outside `packages/auth-server` never reads or writes the `as_*` tables. What the app needs about a client or a grant comes from the claims of the verified access token (`space_grants`, `client_name`); the authorization server reaches app data only through the interfaces it is given. Guarded by `packages/auth-server/src/__tests__/as-tables-guard.test.ts`.
 - Coherence (under `packages/epics/src/coherence/`) — Matrix-based human chat rooms per space. Uses `matrix-js-sdk` pinned version (checked by `scripts/check-matrix-js-sdk-version.mjs`).
 
@@ -281,6 +281,7 @@ See `packages/core/src/common/server/bridge-client.ts` (Bridge) and `packages/co
 3. Add queries to `packages/core/src/[domain]/server/queries.ts`, mutations to `mutations.ts`
 4. Export new functions from the domain's `server/index.ts` and from `packages/core/src/server.ts`
 5. Run `pnpm --filter @hypha-platform/storage-postgres run generate` + `migrate`
+6. Before opening or rebasing the PR, and when resolving a `_journal.json` conflict, follow "Migration ordering" in `packages/storage-postgres/README.md`
 
 ### Smart Contracts (`packages/storage-evm/contracts/`)
 

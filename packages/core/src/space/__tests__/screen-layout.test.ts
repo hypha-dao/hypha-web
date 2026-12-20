@@ -24,9 +24,11 @@ import {
   setSpaceOverviewRail,
   setSpaceScreenHidden,
   setSpaceScreenHiddenMobile,
+  shouldShowOverviewPeopleTitle,
   SPACE_OVERVIEW_SECTION_KEYS,
   spaceScreenEditorKeys,
   spaceScreenShowsBanner,
+  overviewOpeningLoads,
   visibleOverviewMainSections,
   visibleOverviewRailSections,
   visibleOverviewSections,
@@ -273,6 +275,15 @@ describe('normalizeSpaceScreenLayout', () => {
       'upcoming-calls',
       'liquid-treasury',
     ]);
+    expect(
+      overviewOpeningLoads([
+        ...visibleOverviewMainSections(blank, { mobile: true }),
+        ...visibleOverviewRailSections(blank, { mobile: true }),
+      ]),
+    ).toEqual({ catalog: false, documents: false, treasury: false });
+    expect(
+      overviewOpeningLoads(['people', 'needs', 'treasury', 'activity']),
+    ).toEqual({ catalog: true, documents: true, treasury: true });
     // Saved screens but no overview → same shared dashboard defaults.
     const partial = normalizeSpaceScreenLayout({
       hidden: ['calendar'],
@@ -423,13 +434,42 @@ describe('overview sections inside screen layout', () => {
     ]);
   });
 
+  it('drops a retired calendar overview widget from saved layouts', () => {
+    const overview = normalizeSpaceOverviewLayout({
+      order: ['people', 'calendar', 'treasury'],
+      hidden: ['calendar'],
+      rail: ['calendar', 'upcoming-calls'],
+      labels: { calendar: { en: 'Agenda' } } as Parameters<
+        typeof sanitizeSpaceOverviewLabels
+      >[0],
+    });
+    expect(overview.order).not.toContain('calendar');
+    expect(overview.hidden).not.toContain('calendar');
+    expect(overview.rail).not.toContain('calendar');
+    expect(overview.labels).not.toHaveProperty('calendar');
+    expect(
+      visibleOverviewSections({
+        overview: {
+          order: ['people', 'calendar', 'mission'],
+          hidden: [],
+          rail: ['calendar'],
+        },
+      }),
+    ).not.toContain('calendar');
+    expect(
+      visibleOverviewRailSections({
+        overview: { rail: ['calendar', 'upcoming-calls'] },
+      }),
+    ).not.toContain('calendar');
+  });
+
   it('moves and hides a section without a new column', () => {
     const order = moveVisibleOverviewSection(
       SPACE_OVERVIEW_SECTION_KEYS,
       'treasury',
       -1,
     );
-    expect(order.slice(8, 12)).toEqual([
+    expect(order.slice(7, 11)).toEqual([
       'governance',
       'treasury',
       'ecosystem',
@@ -476,28 +516,24 @@ describe('overview sections inside screen layout', () => {
       overview: {
         hidden: ['needs', 'signals', 'quarter', 'governance', 'ecosystem'],
         // Membership only — display order follows overview.order (around
-        // before activity/calendar), not this array's sequence.
+        // before activity), not this array's sequence.
         rail: ['activity', 'calendar', 'around', 'nope', 'activity'],
       },
     };
-    expect(visibleOverviewRailSections(layout)).toEqual([
-      'around',
-      'activity',
-      'calendar',
-    ]);
+    expect(visibleOverviewRailSections(layout)).toEqual(['around', 'activity']);
     expect(visibleOverviewMainSections(layout)).toEqual([
       'people',
       'ask',
       'treasury',
       'token-holdings',
     ]);
-    expect(setSpaceOverviewRail(['activity'], 'calendar', true)).toEqual([
+    expect(setSpaceOverviewRail(['activity'], 'quests', true)).toEqual([
       'activity',
-      'calendar',
+      'quests',
     ]);
     expect(
-      setSpaceOverviewRail(['activity', 'calendar'], 'activity', false),
-    ).toEqual(['calendar']);
+      setSpaceOverviewRail(['activity', 'quests'], 'activity', false),
+    ).toEqual(['quests']);
   });
 
   it('keeps rail tile order aligned with overview order', () => {
@@ -510,7 +546,6 @@ describe('overview sections inside screen layout', () => {
           'ask',
           'signals',
           'activity',
-          'calendar',
           'governance',
           'ecosystem',
           'treasury',
@@ -532,7 +567,7 @@ describe('overview sections inside screen layout', () => {
   it('puts a section on the rail or main, never both', () => {
     const layout = {
       overview: {
-        rail: ['needs', 'treasury', 'calendar'],
+        rail: ['needs', 'treasury'],
         hidden: ['quarter'],
       },
     };
@@ -554,8 +589,8 @@ describe('overview sections inside screen layout', () => {
     expect(
       visibleOverviewRailSections({
         overview: {
-          hidden: ['activity', 'calendar'],
-          rail: ['activity', 'calendar'],
+          hidden: ['activity'],
+          rail: ['activity'],
         },
       }),
     ).toEqual([]);
@@ -642,7 +677,7 @@ describe('overview section titles', () => {
 });
 
 describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
-  it('lists the original twelve then the new widgets as the insert sequence', () => {
+  it('lists the original widgets then the new widgets as the insert sequence', () => {
     expect(SPACE_OVERVIEW_SECTION_KEYS).toEqual([
       'people',
       'around',
@@ -651,7 +686,6 @@ describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
       'signals',
       'quarter',
       'activity',
-      'calendar',
       'governance',
       'ecosystem',
       'treasury',
@@ -663,7 +697,7 @@ describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
       'top-signals',
       'liquid-treasury',
     ]);
-    expect(SPACE_OVERVIEW_SECTION_KEYS).toHaveLength(18);
+    expect(SPACE_OVERVIEW_SECTION_KEYS).toHaveLength(17);
     expect([...DEFAULT_OVERVIEW_ORDER].sort()).toEqual(
       [...SPACE_OVERVIEW_SECTION_KEYS].sort(),
     );
@@ -683,7 +717,6 @@ describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
       'signals',
       'quarter',
       'activity',
-      'calendar',
       'governance',
       'ecosystem',
       'treasury',
@@ -718,7 +751,6 @@ describe('existing-space overview opt-in', () => {
       hidden: ['calendar'],
     });
     expect(overview.hidden).toEqual([
-      'calendar',
       ...EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS,
     ]);
     expect(
@@ -839,5 +871,20 @@ describe('existing-space overview opt-in', () => {
     expect(visibleOverviewRailSections(defaultNewSpaceScreenLayout())).toEqual(
       visibleOverviewRailSections(undefined),
     );
+  });
+});
+
+describe('shouldShowOverviewPeopleTitle', () => {
+  it('hides the title when people is the first visible widget', () => {
+    expect(shouldShowOverviewPeopleTitle(['people', 'mission'])).toBe(false);
+    expect(
+      shouldShowOverviewPeopleTitle(DEFAULT_OVERVIEW_VISIBLE_SECTIONS),
+    ).toBe(false);
+  });
+
+  it('shows the title when people is anywhere else', () => {
+    expect(shouldShowOverviewPeopleTitle(['mission', 'people'])).toBe(true);
+    expect(shouldShowOverviewPeopleTitle(['ask'])).toBe(true);
+    expect(shouldShowOverviewPeopleTitle([])).toBe(true);
   });
 });

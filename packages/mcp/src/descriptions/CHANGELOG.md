@@ -3,6 +3,22 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.28.0
+
+- The user's choice of spaces adds access and no longer hides what is public (#2785). In a space the user did not choose, the read tools serve what is publicly listed or open, with the user's own membership, votes and quests there; discussions, quest drafts, Pipeline, `needsMyResponse` and every write still need a chosen space. `hypha_list_spaces`: new `chosen` input (only the chosen spaces) and a `chosen` field on each space, also on `hypha_get_space`; `mine` now includes the user's publicly listed spaces they did not choose. The server instructions, the not-found text and the guide's quest-draft and digest steps say so. `hiddenSpaces` of `hypha_list_members` also counts spaces that could not be checked. New error text for `needsMyResponse` in an unchosen space.
+
+## 1.27.0
+
+- Quest UI parity: `hypha_create_quest_draft` now takes people (`lead`, `members` by `hypha_list_members` `handle`), milestone `owner`/`status`/`tasks` (nested draft tasks with optional `assignee`) and `deliverables`. New read tools `hypha_list_quest_drafts` and `hypha_get_quest_draft` (drafts the user wrote or was invited onto; people by handle, never person ids). New write tools, offered only while writes are on and with `quests:write`: `hypha_update_quest_draft` and `hypha_delete_quest_draft` (delete is author-only). `hypha_update_quest` and `hypha_get_quest` cover the quest settings flags (`stewardHealthSummaries`, `memberUpdateAlerts`, `deliverablesEnabled`); list and get now include the quest’s `board`. Submitting a draft for a vote stays in Hypha (wallet). New error texts for draft conflict, author-only delete, and draft edit/delete timeouts.
+
+## 1.26.0
+
+- Pipeline: new read tools `hypha_get_pipeline_config`, `hypha_list_deals` and `hypha_get_deal` (tracks and stages the space configures; opportunities filtered by track, stage, status, owner or search; full details including notes and contacts without emails or person ids). New write tools, offered only while writes are on and with `pipeline:write`: `hypha_create_deal`, `hypha_update_deal` (including moving between tracks and stages) and `hypha_delete_deal`. Pipeline must be on in the space; the user must be a member or a delegate. People are named by `hypha_list_members` `handle`. New error texts and a step-up text for `pipeline:write`.
+
+## 1.25.0
+
+- Agent onboarding: the server instructions now ask a connected app, on first use, to offer a Quest draft for the current project, periodic Quest progress updates, and a Signals digest, and to wait for a yes. New static resource `hypha://guide/agent` (the step-by-step templates) and prompts `hypha-onboard`, `hypha-quest-from-project`, `hypha-quest-progress`, `hypha-signals-digest`. No new tools.
+
 ## 1.24.0
 
 - Quest detail links are now `/quests/quest/<slug>` (and `/quests/quest/<slug>/tasks/<task>`). Tool text that tells the model where to find a quest slug in a Hypha link points at `/quests/quest/` instead of `/quests/`.

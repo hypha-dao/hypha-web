@@ -17,6 +17,7 @@ import { findSpaceBySlug } from './queries';
 import type { DbConfig } from '../../server';
 import {
   appendPersonEntries,
+  applyExactPersonSlugFilter,
   applySearchFilter,
   buildMemberEntriesFromAddresses,
   extraDelegateAddresses,
@@ -111,6 +112,7 @@ async function fetchOnChainMemberAddresses(space: Space): Promise<{
 export async function computeSpaceMemberEntries(
   spaceSlug: string,
   { db }: DbConfig,
+  options?: { strictChainRead?: boolean },
 ): Promise<
   | { found: false }
   | {
@@ -145,7 +147,11 @@ export async function computeSpaceMemberEntries(
           typeof (err as { shortMessage?: unknown }).shortMessage === 'string'
         ? (err as { shortMessage: string }).shortMessage
         : String(err);
-    if (msg.includes('rate limit') || msg.includes('429')) {
+    if (
+      msg.includes('rate limit') ||
+      msg.includes('429') ||
+      options?.strictChainRead
+    ) {
       throw err;
     }
     memberAddresses = [];
@@ -301,6 +307,7 @@ export async function getSpaceMembersForHttpApi(
     page = 1,
     pageSize = 10,
     searchTerm,
+    personSlug,
     energyMemberAddresses,
     includeDelegates = false,
   }: {
@@ -308,6 +315,8 @@ export async function getSpaceMembersForHttpApi(
     page?: number;
     pageSize?: number;
     searchTerm?: string;
+    /** Exact person slug. Independent of the substring `searchTerm`. */
+    personSlug?: string;
     /** When set, only these on-chain energy-community wallets stay in the roster. */
     energyMemberAddresses?: ReadonlySet<string>;
     /** Include on-chain space delegates who are not already members. */
@@ -322,7 +331,11 @@ export async function getSpaceMembersForHttpApi(
       spaces: PaginatedResponse<Space>;
     }
 > {
-  const computed = await computeSpaceMemberEntries(spaceSlug, { db });
+  const computed = await computeSpaceMemberEntries(
+    spaceSlug,
+    { db },
+    { strictChainRead: Boolean(personSlug?.trim()) },
+  );
   if (!computed.found) {
     return { found: false };
   }
@@ -353,7 +366,10 @@ export async function getSpaceMembersForHttpApi(
   const rosterEntries = energyMemberAddresses
     ? retainEnergySharingMembers(entries, energyMemberAddresses)
     : entries;
-  const filtered = applySearchFilter(rosterEntries, searchTerm);
+  const filtered = applyExactPersonSlugFilter(
+    applySearchFilter(rosterEntries, searchTerm),
+    personSlug,
+  );
   const personRows = filtered.filter((e) => e.member_kind === 'person');
   const spaceRowsFiltered = filtered.filter((e) => e.member_kind === 'space');
 

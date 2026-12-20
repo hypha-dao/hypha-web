@@ -1,5 +1,5 @@
 import { namedSpaceScreen, SpaceTabAccessWrapper } from '@hypha-platform/epics';
-import { getSpaceBySlug } from '@hypha-platform/core/server';
+import { getSpaceShell } from '@web/lib/space-shell';
 import { Locale } from '@hypha-platform/i18n';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -14,7 +14,7 @@ type PageProps = {
 export default async function SpaceMessagesPage(props: PageProps) {
   const params = await props.params;
   const { lang, id } = params;
-  const spaceFromDb = await getSpaceBySlug({ slug: id });
+  const spaceFromDb = await getSpaceShell(id);
   if (!spaceFromDb) notFound();
   const t = await getTranslations('Navigation');
 

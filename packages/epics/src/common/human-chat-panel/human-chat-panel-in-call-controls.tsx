@@ -75,7 +75,8 @@ import {
   type SpaceGroupCallState,
 } from '@hypha-platform/core/client';
 import { HumanChatPanelCallReactPopover } from './human-chat-panel-call-react-popover';
-import type { CallFloatingReactionStyle } from './call-zoom-reaction-catalog';
+import type { CallMood } from '@hypha-platform/core/client';
+import { CallStateIcon } from './call-state-icons';
 import { HumanChatPanelCallScreenshareMenu } from './human-chat-panel-call-screenshare-menu';
 import { HumanChatPanelCallShareQualityMenu } from './human-chat-panel-call-share-quality-menu';
 import {
@@ -228,11 +229,15 @@ type HumanChatPanelInCallControlsProps = {
   controlsMode?: 'full' | 'leave_only' | 'screenshare_essential';
   canSendCallReactions?: boolean;
   localHandRaised?: boolean;
-  onSendReaction?: (
-    emoji: string,
-    style?: CallFloatingReactionStyle,
-  ) => void | Promise<void>;
+  localAway?: boolean;
+  /** The own mood while it runs. */
+  localMood?: CallMood | null;
+  /** The own emoji sends are at their limit for a moment. */
+  localEmojiCapped?: boolean;
+  onSendReaction?: (emoji: string) => void | Promise<void>;
+  onSendMood?: (mood: CallMood) => void | Promise<void>;
   onToggleRaiseHand?: () => void | Promise<void>;
+  onToggleAway?: () => void;
   /** Sidebar leave-only chrome on mobile still exposes reactions (WCUX-REACT-4). */
   includeReactionsWhenLeaveOnly?: boolean;
 };
@@ -279,8 +284,13 @@ export function HumanChatPanelInCallControls({
   controlsMode = 'full',
   canSendCallReactions = false,
   localHandRaised = false,
+  localAway = false,
+  localMood = null,
+  localEmojiCapped = false,
   onSendReaction,
+  onSendMood,
   onToggleRaiseHand,
+  onToggleAway,
   includeReactionsWhenLeaveOnly = false,
 }: HumanChatPanelInCallControlsProps) {
   const t = useTranslations('HumanChatPanel');
@@ -680,12 +690,19 @@ export function HumanChatPanelInCallControls({
     triggerRef: reactMenuTriggerRef,
     reactionsSendReady,
     localHandRaised,
-    onSendReaction: (emoji: string, style?: CallFloatingReactionStyle) => {
-      void onSendReaction?.(emoji, style);
+    localAway,
+    localMood,
+    localEmojiCapped,
+    onSendReaction: (emoji: string) => {
+      void onSendReaction?.(emoji);
+    },
+    onSendMood: (mood: CallMood) => {
+      void onSendMood?.(mood);
     },
     onToggleRaiseHand: () => {
       void onToggleRaiseHand?.();
     },
+    onToggleAway,
     variant,
     buttonPx: isFull ? floating.buttonPx : undefined,
     popoverSide,
@@ -1679,9 +1696,7 @@ export function HumanChatPanelInCallControls({
                   className={moreMenuItemClass}
                 >
                   <span className="inline-flex items-center gap-2">
-                    <span className="text-sm leading-none" aria-hidden>
-                      ✋
-                    </span>
+                    <CallStateIcon kind="attention" sizePx={16} />
                     {localHandRaised ? t('callLowerHand') : t('callRaiseHand')}
                   </span>
                 </button>

@@ -85,6 +85,9 @@ person's own computer and never shows its port; an https redirect shows its host
 scheme its scheme. When the page is shown again for an app that is already connected (it asks for a
 new scope), the space picker opens on the spaces the app has now, never on "all my spaces" by default.
 
+The chosen spaces add access, they do not hide what is public: in any other space an app reads only what is
+publicly listed or open, and never writes. The rule is the access policy in `packages/core/src/access/policy.ts`.
+
 Access tokens carry `space_grants` (the chosen spaces) and `client_name` (the name the client
 declared for itself, cleaned and capped at 120 characters, unverified). Access tokens last 10 minutes; refresh tokens
 slide over 90 days. The approval link lasts 10 minutes, the authorization code 60 seconds.
@@ -154,11 +157,14 @@ npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit
 | `channel onchain-votes --slug --set on\|off`                                          | Whether the channel's signal votes are also recorded on chain (the Signals contract). On by default; votes made while it is off are not recorded later. Audited as `channel.option`.                                                                                                                                                                                                                                                                                                                            |
 | `channel activate --slug`                                                             | `pending` → `active`; needs at least one active `main` source (any environment) with an eligible reference: an `env:` name ending in `_DB_URL` or `_DATABASE_URL`, or an app-tier secret. That is all it checks: it cannot see whether the deployed app holds that variable or key. A source whose key the app never held, or no longer holds, passes activation and fails closed at request time (`keyring_missing`); if a key is removed from the app while its secrets are in use, putting it back fixes it. |
 | `channel suspend` / `reactivate --slug`                                               | Channel status only (clients untouched). Reactivate needs an active source.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `channel revoke --slug`                                                               | Final. Revokes its clients (as `client revoke`), suspends its sources, keeps the data.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `channel revoke --slug`                                                               | Final. Revokes its clients (as `client revoke`), suspends its sources, ends its shares and inclusions on both sides, keeps the data.                                                                                                                                                                                                                                                                                                                                                                            |
 | `client create --channel --kind --auth --name --redirect-uri ...`                     | The authorization-server client and its profile, together. See the table below.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `client rotate --client-id [--jwks-file]`                                             | New secret (shown once) or new public key set. Works on a suspended client.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `client suspend` / `reactivate` / `revoke --client-id`                                | Profile and AS client together. Suspend keeps grants and tokens; revoke deletes tokens and is final.                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `client classify --client-id [--kind] [--name] [--owner-person-id \| --clear-owner]`  | Kind, display name and owner of an existing profile (for example the default one written for a metadata-document client).                                                                                                                                                                                                                                                                                                                                                                                       |
+| `share create` / `end --channel A --with B`                                           | A opens its Spaces to B, read only, or stops (`channel_shares`). Only A's row changes.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `include add` / `remove --channel B --from A`                                         | B's apps show the Spaces A shares with it, or stop (`channel_inclusions`). Only B's row changes.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `share list`                                                                          | Read-only. Both sides of every pair, and whether it is effective: both rows and both channels are active.                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `add-source --channel --level (--secret-stdin \| --secret-env NAME) [--purpose main]` | A source row (always `active`) and its encrypted connection string. `--purpose` names what it is for (`main`, the one requests read, or e.g. `matrix`); one per channel, purpose and environment.                                                                                                                                                                                                                                                                                                               |
 | `source check --channel`                                                              | Reads the secret (audited), connects, reports ok or the failing stage.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `reconcile`                                                                           | Read-only drift report (exit 2 when there is drift). Each finding says what to do: the script command that puts it right where one exists, otherwise what a person should check. It never repairs anything itself: drift only comes from hand edits or a bug, so each case is looked at.                                                                                                                                                                                                                        |
@@ -191,6 +197,10 @@ before the value is returned. A new client secret is printed once to the termina
 `people` table has row-level security with policies for the app's signed-in role only, and every request looks the
 person up in it by `sub` and adds their row at their first authorized request; under any other role the lookup finds no one and the insert is
 refused, so every request on that channel fails.
+
+**Sharing between channels** takes both sides, in any order. Repeating a command changes nothing and writes no audit
+row; a side that ended can start again. No request reads these rows yet (#2785). Each command changes one
+side only, except `channel revoke`: it is final, so it ends both sides of every pair with that channel. `all` is reserved: no channel can have it as its slug.
 
 **Workflow rules** (which status may follow which, the slug fixed after `pending`, no way back to `pending`, the Hypha
 channel refused for suspend/revoke/rename) live in the commands, with tests; the database holds only data rules.
@@ -237,7 +247,8 @@ with a password from the vault (never in a file, a ticket or a chat):
 ```sql
 CREATE ROLE hypha_reconcile LOGIN PASSWORD '<from the vault>' BYPASSRLS;
 GRANT USAGE ON SCHEMA public TO hypha_reconcile;
-GRANT SELECT ON channels, client_profiles, channel_client_grants, channel_sources, control_plane_audit,
+GRANT SELECT ON channels, client_profiles, channel_client_grants, channel_shares, channel_inclusions,
+  channel_sources, control_plane_audit,
   as_oauth_resource, as_oauth_client_resource, as_client_grant, as_client_grant_space TO hypha_reconcile;
 GRANT SELECT ("clientId", "disabled", "scopes") ON as_oauth_client TO hypha_reconcile;
 GRANT SELECT (id, tier, key_id) ON control_plane_secrets TO hypha_reconcile;
@@ -246,6 +257,14 @@ GRANT SELECT (id) ON spaces TO hypha_reconcile;
 
 Only what `reconcile` reads: never a client secret, a signing key, a token or an encrypted connection string. When
 `reconcile` starts reading another table or column, add it here and to the role.
+
+A role made before migration 0135 needs this once, after that migration; without it `reconcile` stops with `failed: 42501`.
+Where the role uses policies instead of `BYPASSRLS`, also add a `FOR SELECT` policy on both tables: without one,
+`reconcile` sees no rows there and reports nothing.
+
+```sql
+GRANT SELECT ON channel_shares, channel_inclusions TO hypha_reconcile;
+```
 
 Then set `OPS_DATABASE_URL` to a connection string with that role for `reconcile` only; every other command needs the
 owner role.

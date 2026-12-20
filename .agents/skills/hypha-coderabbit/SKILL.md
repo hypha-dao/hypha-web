@@ -16,6 +16,11 @@ feedback", "respond to coderabbit", "coderabbit left comments".
 exactly. Find it at `hypha_context_root` from `.hypha-context.local/pointers.md` (fallback:
 `../hypha-context`). Don't duplicate it here.
 
+**Don't stop at inline threads.** CodeRabbit also puts findings, often Major, in the body of each
+review ("Architecture Findings", "Outside diff"...) and in the summary comment. Step 3 of the
+procedure reads all three (with `workflow/scripts/coderabbit-findings.py` from `hypha-context`)
+and keeps a ledger; never report "all done" from open threads alone.
+
 **In this repo:**
 - PR repo: `hypha-dao/hypha-web`. CodeRabbit config lives in [`.coderabbit.yaml`](../../../.coderabbit.yaml).
 - Before committing fixes, follow the root [`AGENTS.md`](../../../AGENTS.md) for lint/format/test and

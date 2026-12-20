@@ -90,6 +90,10 @@ import {
   useQuestProposalDiscussionRoom,
 } from '../../space-quests/components/proposal-quest-data';
 import { revalidateSpaceQuests } from '../../space-quests/hooks/use-space-quests';
+import {
+  isCompassProposalLabel,
+  useCompassProposalDiscussionRoom,
+} from '../../space-context/components/proposal-compass-discussion';
 
 /** Markdown body shown in the proposal view (strip embedded JSON / markers so MDX does not parse `{` from payloads as JSX). */
 function markdownBodyForProposalView(
@@ -566,13 +570,21 @@ export const ProposalDetail = ({
   const canAct = !readOnly || voteEnabled;
   const discussionEnabled = useDiscussionEnabled();
   const canDiscuss = !readOnly || discussionEnabled;
+  const isCompassProposal = isCompassProposalLabel(label);
+  const compassDiscussion = useCompassProposalDiscussionRoom({
+    enabled: isCompassProposal,
+    spaceSlug,
+    documentId,
+    documentChatRoomId: chatRoomId,
+    documentResolved: chatRoomResolved === true,
+  });
   const discussion = useQuestProposalDiscussionRoom({
     enabled: label === 'Quest',
     spaceSlug,
     documentId,
     content,
-    documentChatRoomId: chatRoomId,
-    documentResolved: chatRoomResolved === true,
+    documentChatRoomId: compassDiscussion.chatRoomId,
+    documentResolved: compassDiscussion.chatRoomResolved,
   });
   const { documents: documentsArrays } = useSpaceDocumentsWithStatuses({
     spaceId: effectiveWeb3SpaceId,
@@ -1461,6 +1473,8 @@ export const ProposalDetail = ({
           initialChatRoomId={discussion.chatRoomId}
           chatRoomResolved={discussion.chatRoomResolved}
           spaceSlug={spaceSlug}
+          shareCompassRoom={isCompassProposal}
+          compassSectionKey={compassDiscussion.sectionKey}
         />
       ) : null}
       <FormVoting

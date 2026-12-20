@@ -17,6 +17,7 @@ export const rawSpace = (over: Record<string, unknown> = {}) => ({
   description: 'A space',
   parentId: null,
   web3SpaceId: 11,
+  chosen: true,
   flags: [],
   memberCount: 3,
   links: [],
@@ -151,6 +152,9 @@ export function makeDeps(
       `https://app.example/en/dho/${space}/compass/create${
         keys && keys.length > 0 ? `?sections=${keys.join(',')}` : ''
       }`,
+    pipelineUrl: (space) => `https://app.example/en/dho/${space}/pipeline`,
+    dealUrl: (space, id) =>
+      `https://app.example/en/dho/${space}/pipeline/deal/${id}`,
     log: (entry) => logs.push(entry),
     ...over,
   };

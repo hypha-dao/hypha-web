@@ -17,6 +17,7 @@ export type {
 } from './network-growth';
 export * from './overview-ops';
 export * from './screen-layout';
+export * from './theme';
 export * from './types';
 export * from './space-identity-codes';
 export * from './utils';

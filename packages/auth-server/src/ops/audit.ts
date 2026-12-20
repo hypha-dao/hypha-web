@@ -2,7 +2,7 @@ import type { Tx } from './context';
 import { OpsError } from './context';
 import type { AuthDbPool } from '../db';
 
-/** The closed list of the `control_plane_audit_action_check` constraint (migration 0115). */
+/** The closed list of the `control_plane_audit_action_check` constraint (migration 0135). */
 export type AuditAction =
   | 'channel.create'
   | 'channel.rename'
@@ -25,6 +25,10 @@ export type AuditAction =
   | 'grant.suspend'
   | 'grant.reactivate'
   | 'grant.revoke'
+  | 'share.create'
+  | 'share.end'
+  | 'include.add'
+  | 'include.remove'
   | 'source.add'
   | 'source.check'
   | 'secret.read'

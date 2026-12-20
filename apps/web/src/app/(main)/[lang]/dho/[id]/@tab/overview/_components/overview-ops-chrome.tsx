@@ -1,7 +1,10 @@
+'use client';
+
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
+import { useBootCovering } from '@hypha-platform/epics/boot-hold';
 import type { ComponentType, ReactNode } from 'react';
 
 export function OverviewQuiet({ children }: { children: ReactNode }) {
@@ -9,6 +12,8 @@ export function OverviewQuiet({ children }: { children: ReactNode }) {
 }
 
 export function OverviewRowsSkeleton({ rows = 3 }: { rows?: number }) {
+  const covering = useBootCovering();
+  if (covering) return null;
   return (
     <div className="grid gap-3" aria-hidden>
       {Array.from({ length: rows }, (_, index) => (
@@ -46,10 +51,11 @@ export function OverviewWidgetShell({
   );
 }
 
-export const OVERVIEW_HEADER_ICON = 'size-3.5 shrink-0 text-neutral-11';
-
 /** Same size as the Agreements proposal-card title (`text-3` = 16px = `size-4`). */
 export const OVERVIEW_SECTION_HEADING_ICON = 'size-4 shrink-0 text-neutral-11';
+
+/** Alias kept for widgets that imported the older 14px header icon token. */
+export const OVERVIEW_HEADER_ICON = OVERVIEW_SECTION_HEADING_ICON;
 
 /**
  * Same size as the proposal title inside the Agreements `DocumentCard`
@@ -57,6 +63,35 @@ export const OVERVIEW_SECTION_HEADING_ICON = 'size-4 shrink-0 text-neutral-11';
  */
 export const OVERVIEW_SECTION_TITLE =
   'craft-page-title min-w-0 flex-1 truncate text-3 font-medium lg:!text-3';
+
+/** Shared Space Overview widget title: left nav icon + `text-3` heading. */
+export function OverviewSectionHeader({
+  icon: Icon,
+  title,
+  titleId,
+  actions,
+}: {
+  icon: ComponentType<{ className?: string; strokeWidth?: number }>;
+  title: string;
+  titleId?: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="flex w-full min-w-0 items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <Icon
+          className={OVERVIEW_SECTION_HEADING_ICON}
+          strokeWidth={1.5}
+          aria-hidden
+        />
+        <h2 id={titleId} className={OVERVIEW_SECTION_TITLE}>
+          {title}
+        </h2>
+      </div>
+      {actions ?? null}
+    </div>
+  );
+}
 
 /**
  * Same body copy as OverviewQuiet, calendar empty, and Compass unofficial

@@ -85,6 +85,7 @@ beforeEach(() => {
     visible: spaces,
     levels: new Map(),
     levelsUnreadable: false,
+    publicUnreadable: false,
   }));
 });
 
@@ -144,6 +145,7 @@ describe('listMembers', () => {
       visible: [],
       levels: new Map(),
       levelsUnreadable: false,
+      publicUnreadable: false,
     });
     const r = await run();
     if (!r.ok) throw new Error('expected ok');
@@ -156,6 +158,7 @@ describe('listMembers', () => {
       visible: [],
       levels: new Map(),
       levelsUnreadable: true,
+      publicUnreadable: false,
     });
     expect(await run()).toMatchObject({ code: 'access_check_failed' });
   });
@@ -335,15 +338,17 @@ describe('listMembers', () => {
     expect(findSpace).not.toHaveBeenCalled();
   });
 
-  it('applies the grants through the access policy', async () => {
+  it('applies the person’s choice through the access policy, serving public data', async () => {
     await run();
     expect(decide).toHaveBeenCalledWith(
       { id: 5, slug: 'alpha', web3SpaceId: 50 },
       expect.objectContaining({ actor: expect.anything() }),
+      { publicData: 'open' },
     );
     expect(filterSpaces).toHaveBeenCalledWith(
       [expect.objectContaining({ id: 30 })],
       expect.objectContaining({ actor: expect.anything() }),
+      { publicData: true },
     );
   });
 });

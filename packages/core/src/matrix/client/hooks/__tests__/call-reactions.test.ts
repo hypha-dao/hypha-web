@@ -2,11 +2,13 @@ import type { MatrixEvent } from 'matrix-js-sdk';
 import { describe, expect, it } from 'vitest';
 import {
   callReactionName,
+  CALL_AWAY_KEY,
   CALL_RAISE_HAND_KEY,
   CALL_RAISE_HAND_NOTICE_TYPE,
   CALL_SESSION_ANCHOR_TYPE,
   isCallEphemeralRoomMessageEvent,
   orderCallRaisedHands,
+  parseCallAway,
   parseCallRaisedHand,
   parseCallReaction,
 } from '../call-reactions';
@@ -64,6 +66,7 @@ describe('call reactions in Element Call’s format', () => {
         eventId: '$event',
         membershipEventId: '$alice',
         userId: ALICE,
+        deviceId: 'A',
         raisedAt: 1000,
       },
     );
@@ -80,13 +83,49 @@ describe('call reactions in Element Call’s format', () => {
   it('reads a reaction on the sender’s own current membership only', () => {
     expect(
       parseCallReaction(mockEvent(reaction('$alice', '🎉')), memberships),
-    ).toEqual({ userId: ALICE, emoji: '🎉' });
+    ).toEqual({ userId: ALICE, emoji: '🎉', mood: null });
     for (const event of [
       mockEvent(reaction('$bob', '🎉')),
       mockEvent(reaction('$alice', 'not an emoji')),
       mockEvent(reaction('$alice', undefined)),
     ]) {
       expect(parseCallReaction(event, memberships)).toBeNull();
+    }
+  });
+
+  const mood = (target: string, value: unknown) => ({
+    type: 'io.element.call.reaction',
+    content: {
+      'm.relates_to': { rel_type: 'm.reference', event_id: target },
+      emoji: '⚡',
+      name: 'generic',
+      'io.hypha.call.mood': value,
+    },
+  });
+
+  it.each(['energized', 'discouraged', 'tension'])(
+    'reads the %s mood',
+    (value) => {
+      expect(
+        parseCallReaction(mockEvent(mood('$alice', value)), memberships),
+      ).toEqual({ userId: ALICE, emoji: '⚡', mood: value });
+    },
+  );
+
+  it.each(['jubilant', '', 3, null])(
+    'reads an unknown mood (%j) as a plain emoji',
+    (value) => {
+      expect(
+        parseCallReaction(mockEvent(mood('$alice', value)), memberships),
+      ).toEqual({ userId: ALICE, emoji: '⚡', mood: null });
+    },
+  );
+
+  it('rejects a mood on somebody else’s or a replaced membership', () => {
+    for (const target of ['$bob', '$replaced']) {
+      expect(
+        parseCallReaction(mockEvent(mood(target, 'tension')), memberships),
+      ).toBeNull();
     }
   });
 
@@ -108,6 +147,7 @@ describe('call reactions in Element Call’s format', () => {
       eventId: `$${raisedAt}`,
       membershipEventId,
       userId,
+      deviceId: `${userId}-device`,
       raisedAt,
     });
     expect(
@@ -136,6 +176,47 @@ describe('call reactions in Element Call’s format', () => {
           mockEvent({ type: 'm.room.message', content: { [marker]: true } }),
         ),
       ).toBe(true);
+    }
+  });
+});
+
+describe('a hand sent again, and Away', () => {
+  const resent = (raisedAt: unknown) => ({
+    ...hand('$alice'),
+    content: {
+      ...hand('$alice').content,
+      'io.hypha.call.raised_at': raisedAt,
+    },
+  });
+
+  it.each([
+    ['the original time', 400, 400],
+    ['nothing', undefined, 1000],
+    ['text', '400', 1000],
+    ['zero', 0, 1000],
+    ['not a number', Number.NaN, 1000],
+    ['a time after the event', 5000, 1000],
+  ])('takes %s as %s → raised at %s', (_, field, expected) => {
+    expect(
+      parseCallRaisedHand(mockEvent(resent(field)), memberships)?.raisedAt,
+    ).toBe(expected);
+  });
+
+  it('reads Away on the sender’s own membership only, and not as a hand', () => {
+    const away = mockEvent(hand('$alice', CALL_AWAY_KEY));
+    expect(parseCallAway(away, memberships)).toEqual({
+      eventId: '$event',
+      membershipEventId: '$alice',
+      userId: ALICE,
+      deviceId: 'A',
+    });
+    expect(parseCallRaisedHand(away, memberships)).toBeNull();
+    for (const event of [
+      mockEvent(hand('$bob', CALL_AWAY_KEY)),
+      mockEvent({ ...hand('$alice', CALL_AWAY_KEY), redacted: true }),
+      mockEvent(hand('$alice')),
+    ]) {
+      expect(parseCallAway(event, memberships)).toBeNull();
     }
   });
 });

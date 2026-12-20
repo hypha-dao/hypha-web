@@ -9,6 +9,7 @@ import {
 } from '@hypha-platform/epics';
 import { useMembers } from '@web/hooks/use-members';
 
+import { useOverviewOpeningHold } from './overview-opening-hold';
 import { missionStatAmount } from './overview-ops-helpers';
 import { OverviewMissionStatCard } from './overview-ops-chrome';
 
@@ -82,6 +83,7 @@ export function OverviewStatsWidget({
 
   const loading =
     membersLoading || questsLoading || signalsLoading || documentsLoading;
+  useOverviewOpeningHold('overview-stats', loading);
   const statsGrid =
     placement === 'rail'
       ? 'grid grid-cols-2 gap-3 sm:gap-4'

@@ -22,6 +22,11 @@ type Response = {
   isError?: boolean;
   content: { type: string; text: string }[];
   structuredContent?: Record<string, unknown> & {
+    settings: {
+      stewardHealthSummaries: boolean;
+      memberUpdateAlerts: boolean;
+      deliverablesEnabled: boolean;
+    };
     userText: Record<string, unknown>;
     updates: {
       items: Update[];
@@ -82,6 +87,11 @@ const detail = (over: Record<string, unknown> = {}) => ({
   createdAt: '2026-11-01T00:00:00.000Z',
   updatedAt: '2026-11-02T00:00:00.000Z',
   viewer: { isLead: false, isMember: false },
+  settings: {
+    stewardHealthSummaries: false,
+    memberUpdateAlerts: true,
+    deliverablesEnabled: true,
+  },
   origin: { kind: 'app', clientLabel: null },
   updates: { total: 12, items: [update()] },
   tasks: {
@@ -162,6 +172,11 @@ describe('hypha_get_quest', () => {
       },
     });
     expect(JSON.parse(r.content[0]!.text)).toEqual(r.structuredContent);
+    expect(s.settings).toEqual({
+      stewardHealthSummaries: false,
+      memberUpdateAlerts: true,
+      deliverablesEnabled: true,
+    });
     expect(s.tasks).toMatchObject({
       total: 2,
       showing: 1,

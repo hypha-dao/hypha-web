@@ -4,8 +4,10 @@ import {
   findEnergyCommunityBySpaceId,
   fetchEnergyTelemetry,
   isEnergyDbConfigured,
-  isTransientEnergyDbError,
+  isHyphaEnergyApiConfigured,
+  isTransientEnergyTelemetryError,
   parseEnergyTelemetryPeriod,
+  usesHyphaEnergyMetricsApi,
   ENERGY_TELEMETRY_SWR_FRESH_MS,
   ENERGY_TELEMETRY_SWR_MAX_STALE_MS,
   ENERGY_TELEMETRY_SWR_TTL_SECONDS,
@@ -94,7 +96,10 @@ export async function GET(
 
     const communityId = mapping.factoryCommunityId;
 
-    if (!isEnergyDbConfigured()) {
+    const useHyphaMetrics =
+      usesHyphaEnergyMetricsApi(communityId) && isHyphaEnergyApiConfigured();
+
+    if (!isEnergyDbConfigured() && !useHyphaMetrics) {
       return NextResponse.json(
         await fetchEnergyTelemetry({ communityId, period }),
       );
@@ -130,7 +135,7 @@ export async function GET(
     }
     // Azure connect/query cutoffs and cancelled statements are transient —
     // surface 503 so the client retries instead of treating it as a hard fail.
-    if (isTransientEnergyDbError(error)) {
+    if (isTransientEnergyTelemetryError(error)) {
       const message = error instanceof Error ? error.message : String(error);
       console.warn('[spaces/energy/telemetry] transient:', message);
       return NextResponse.json(

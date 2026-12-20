@@ -69,7 +69,6 @@ export const SPACE_OVERVIEW_SECTION_KEYS = [
   'signals',
   'quarter',
   'activity',
-  'calendar',
   'governance',
   'ecosystem',
   'treasury',
@@ -84,6 +83,17 @@ export const SPACE_OVERVIEW_SECTION_KEYS = [
 
 export type SpaceOverviewSectionKey =
   (typeof SPACE_OVERVIEW_SECTION_KEYS)[number];
+
+/**
+ * Overview widgets that used to be in {@link SPACE_OVERVIEW_SECTION_KEYS}.
+ * Saved `screen_layout.overview` JSON may still list them; runtime
+ * sanitizers drop them so old layouts do not crash or leave empty slots.
+ * Calendar duplicated Upcoming Calls and was removed from Space Overview.
+ */
+export const RETIRED_OVERVIEW_SECTION_KEYS = ['calendar'] as const;
+
+export type RetiredOverviewSectionKey =
+  (typeof RETIRED_OVERVIEW_SECTION_KEYS)[number];
 
 export type SpaceOverviewLabelMap = Partial<
   Record<
@@ -125,6 +135,7 @@ export {
   isSpaceNounKind,
   resolveSpaceNounCopy,
   resolveSpaceNounLabel,
+  resolveSpaceOverviewTitle,
   sanitizeSpaceNoun,
 } from './space-noun';
 
@@ -192,7 +203,6 @@ export const DEFAULT_OVERVIEW_ORDER = [
   'signals',
   'quarter',
   'activity',
-  'calendar',
   'governance',
   'ecosystem',
   'treasury',
@@ -204,7 +214,7 @@ export const DEFAULT_OVERVIEW_ORDER = [
  *
  * Main (web + mobile): people, mission, stats, quests, top-signals, ask.
  * Right panel: upcoming-calls, liquid-treasury.
- * Hidden: around, needs, signals, quarter, activity, calendar, governance,
+ * Hidden: around, needs, signals, quarter, activity, governance,
  * ecosystem, treasury, token-holdings.
  * A section is never on both — rail membership removes it from main.
  */
@@ -268,7 +278,8 @@ export const EXISTING_SPACE_OPT_IN_SCREENS = [
 
 /**
  * Overview widgets added after spaces already had a saved `overview` layout.
- * Saved layouts only stored `hidden` for the original 12 keys. Appending these
+ * Saved layouts only stored `hidden` for the original keys (calendar was
+ * later retired). Appending these
  * to `order` would turn them on unless they are treated as hidden until the
  * space lists them in saved `order` and not in `hidden`.
  * Blank / unconfigured spaces and newly created spaces use
@@ -813,6 +824,16 @@ export function visibleOverviewSections(
   });
 }
 
+/**
+ * People ("In this space") shows a title only when it is not the first
+ * visible widget in the Space Overview layout.
+ */
+export function shouldShowOverviewPeopleTitle(
+  visibleSections: readonly SpaceOverviewSectionKey[],
+): boolean {
+  return visibleSections[0] !== 'people';
+}
+
 /** Visible overview sections that stay in the main column (never also on rail). */
 export function visibleOverviewMainSections(
   layout?: SpaceScreenLayoutInput | null,
@@ -840,6 +861,23 @@ export function visibleOverviewRailSections(
   return visibleOverviewSections(layout, options).filter((key) =>
     rail.has(key),
   );
+}
+
+/**
+ * Which overview datasets the dashboard should start before paint.
+ * Needs, the signal list, and the quarter read the catalog. Needs and
+ * activity read agreements. Treasury and token holdings read balances.
+ * The default widgets load their own data and leave these off.
+ */
+export function overviewOpeningLoads(
+  sections: readonly SpaceOverviewSectionKey[],
+): { catalog: boolean; documents: boolean; treasury: boolean } {
+  const has = (key: SpaceOverviewSectionKey) => sections.includes(key);
+  return {
+    catalog: has('needs') || has('signals') || has('quarter'),
+    documents: has('needs') || has('activity'),
+    treasury: has('treasury') || has('token-holdings'),
+  };
 }
 
 export function moveVisibleOverviewSection(

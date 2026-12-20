@@ -47,7 +47,11 @@ import {
 } from '@web/lib/white-label';
 import { isQuestHelperOn } from '@web/lib/white-label/quest-helper';
 import { isHostAgentRepliesOn } from '@web/lib/white-label/agent-replies';
-import { isHostCallsOn } from '@web/lib/white-label/calls';
+import {
+  isHostCallRecordingOn,
+  isHostCallsOn,
+} from '@web/lib/white-label/calls';
+import { withWalletKillSwitch } from '@web/lib/white-label/wallet';
 import { DeferredWhiteLabelCallDock } from '@web/components/white-label/call-dock-deferred';
 
 import '@hypha-platform/ui-utils/global.css';
@@ -103,9 +107,12 @@ export default async function WhiteLabelRootLayout({
       : null;
 
   // Create flows need a host with login (fail closed: known values only).
+  // Wallet transfers (`wallet`) also follow their kill switch, per request.
   const createActions =
     authKindFor(whiteLabelMode, authConfig) === 'privy'
-      ? readCreateActionsHeader(requestHeaders.get(WL_CREATE_ACTIONS_HEADER))
+      ? withWalletKillSwitch(
+          readCreateActionsHeader(requestHeaders.get(WL_CREATE_ACTIONS_HEADER)),
+        )
       : [];
 
   // The client's tabs minus what the Space hides, or the Space's own order when
@@ -209,6 +216,11 @@ export default async function WhiteLabelRootLayout({
                       // The call buttons (panel, chat button, Members cards)
                       // and the call-started sender follow this one value.
                       calls: callsOn,
+                      // Recording and transcripts in those calls: a switch
+                      // of their own (`callRecording`), read by the panel
+                      // and the call window.
+                      callRecording:
+                        callsOn && isHostCallRecordingOn(requestHeaders),
                     }}
                   >
                     {/* Context providers the shared sections read. The Matrix

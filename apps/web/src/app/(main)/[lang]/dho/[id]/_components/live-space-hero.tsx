@@ -3,7 +3,9 @@
 import {
   DEFAULT_SPACE_AVATAR_IMAGE,
   DEFAULT_SPACE_LEAD_IMAGE,
+  resolveSpaceThemePaint,
   useSpaceBySlug,
+  type SpaceTheme,
 } from '@hypha-platform/core/client';
 import {
   spaceScreenShowsBanner,
@@ -12,6 +14,8 @@ import {
 import {
   CompactSpaceBanner,
   SpaceAccentFromImages,
+  useSpaceEnergy,
+  useSpaceThemePreview,
   isSafeImageUrl,
   type CompactSpaceBannerWithStatsProps,
 } from '@hypha-platform/epics';
@@ -41,11 +45,15 @@ export type LiveSpaceHeroBannerProps = Omit<
   /** False hides the photo and name. The space colour still comes from the images. */
   showBanner?: boolean;
   /**
-   * The Space's screen layout as the server read it: decides where the banner
-   * shows until the live record loads, so nothing moves
-   * on a cold load. Unset in the main app (the banner shows until then).
+   * The Space's screen layout as the server read it. The first paint uses it,
+   * including a mobile-off banner, so the cover is not shown and then removed
+   * when the live record arrives.
    */
   initialScreenLayout?: SpaceScreenLayoutInput | null;
+  /** Theme saved on the space, used until the live record loads. */
+  initialTheme?: SpaceTheme | null;
+  /** True when this space already has energy enabled. */
+  initialEnergyEnabled?: boolean;
 };
 
 function resolveSafeImageUrl(
@@ -72,10 +80,14 @@ export function LiveSpaceHero({
   children,
   showBanner = true,
   initialScreenLayout,
+  initialTheme = null,
+  initialEnergyEnabled = false,
   logoAlt: _logoAlt,
   ...bannerRest
 }: LiveSpaceHeroBannerProps) {
   const { space: liveSpace } = useSpaceBySlug(spaceSlug);
+  const { data: spaceEnergy } = useSpaceEnergy(spaceSlug);
+  const themePreview = useSpaceThemePreview();
   // The server can already hold this space in the SWR cache while the browser
   // starts empty. Using that cache on the first paint makes the title and
   // description differ, which is React error #418.
@@ -106,11 +118,19 @@ export function LiveSpaceHero({
     layout !== undefined
       ? spaceScreenShowsBanner(layout, { mobile: true })
       : showBanner;
+  const savedTheme = live?.theme !== undefined ? live.theme : initialTheme;
+  const energyEnabled = spaceEnergy?.enabled ?? initialEnergyEnabled;
+  const preview =
+    themePreview?.preview?.slug === spaceSlug ? themePreview.preview : null;
+  const fixedTheme = preview
+    ? preview.paint
+    : resolveSpaceThemePaint(savedTheme, energyEnabled);
 
   return (
     <SpaceAccentFromImages
       bannerSrc={resolvedLeadImageUrl}
       logoSrc={resolvedLogoUrl}
+      fixedTheme={fixedTheme}
       className="pt-0"
     >
       {beforeBanner}

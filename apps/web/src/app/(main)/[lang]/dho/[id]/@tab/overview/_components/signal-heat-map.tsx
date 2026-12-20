@@ -5,14 +5,15 @@ import { useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { COHERENCE_TYPES } from '@hypha-platform/core/client';
+import { SPACE_SECTION_NAV_ICONS } from '@hypha-platform/epics';
 
+import { OverviewSectionHeader } from './overview-ops-chrome';
 import './signal-heat-map.css';
 
 const BUCKETS = 4;
 /** Attention bands — where energy is gathering vs fading (replaces priority). */
 const ATTENTION = ['hot', 'rising', 'quiet', 'cold'] as const;
 type Attention = (typeof ATTENTION)[number];
-const TITLE = 'craft-page-title min-w-0 text-6 font-medium';
 const ARROW =
   'box-border grid h-[36px] w-[36px] min-h-[36px] min-w-[36px] shrink-0 place-items-center border border-border bg-transparent p-0 text-foreground transition-colors hover:bg-foreground/5';
 
@@ -325,41 +326,48 @@ export function SignalHeatMaps({
 
   return (
     <section className="flex min-w-0 flex-col gap-4 border border-border !bg-transparent p-4">
-      <header className="flex w-full items-center justify-between gap-4">
-        <h2 className={TITLE}>{title}</h2>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {showArrows ? (
-            <div className="hidden items-center gap-1.5 md:flex">
-              <button
-                type="button"
-                className={ARROW}
-                aria-label={tOps('previousHeatMaps')}
-                onClick={() => scrollStrip(-1)}
-              >
-                <ChevronLeft className="size-4" strokeWidth={1.5} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className={ARROW}
-                aria-label={tOps('nextHeatMaps')}
-                onClick={() => scrollStrip(1)}
-              >
-                <ChevronRight
-                  className="size-4"
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
-              </button>
-            </div>
-          ) : null}
-          <Link
-            href={href!}
-            className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
-          >
-            {openLabel}
-          </Link>
-        </div>
-      </header>
+      <OverviewSectionHeader
+        icon={SPACE_SECTION_NAV_ICONS.coherence}
+        title={title!}
+        actions={
+          <div className="flex shrink-0 items-center gap-1.5">
+            {showArrows ? (
+              <div className="hidden items-center gap-1.5 md:flex">
+                <button
+                  type="button"
+                  className={ARROW}
+                  aria-label={tOps('previousHeatMaps')}
+                  onClick={() => scrollStrip(-1)}
+                >
+                  <ChevronLeft
+                    className="size-4"
+                    strokeWidth={1.5}
+                    aria-hidden
+                  />
+                </button>
+                <button
+                  type="button"
+                  className={ARROW}
+                  aria-label={tOps('nextHeatMaps')}
+                  onClick={() => scrollStrip(1)}
+                >
+                  <ChevronRight
+                    className="size-4"
+                    strokeWidth={1.5}
+                    aria-hidden
+                  />
+                </button>
+              </div>
+            ) : null}
+            <Link
+              href={href!}
+              className="shrink-0 text-1 text-neutral-11 underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {openLabel}
+            </Link>
+          </div>
+        }
+      />
       <div className="min-w-0">{maps}</div>
     </section>
   );

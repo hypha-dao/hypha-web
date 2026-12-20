@@ -50,6 +50,15 @@ describe('ops constants mirror the schema', () => {
     expect(c.CHANNEL_SLUG_PATTERN.source).toBe(
       patternOf(schema('channels.ts'), 'CHANNEL_SLUG_PATTERN'),
     );
+    expect(c.RESERVED_CHANNEL_SLUGS).toEqual(
+      listOf(schema('channels.ts'), 'RESERVED_CHANNEL_SLUGS'),
+    );
+    expect(c.CHANNEL_SHARE_STATUSES).toEqual(
+      listOf(schema('channel-shares.ts'), 'CHANNEL_SHARE_STATUSES'),
+    );
+    expect(c.SHARE_CEILING_SCOPES).toEqual(
+      listOf(schema('channel-shares.ts'), 'CHANNEL_SHARE_CEILING_SCOPES'),
+    );
     expect(c.SOURCE_ENVIRONMENT_PATTERN.source).toBe(
       patternOf(schema('channel-sources.ts'), 'SOURCE_ENVIRONMENT_PATTERN'),
     );
@@ -67,6 +76,7 @@ describe('ops constants mirror the schema', () => {
       'channels.ts',
       'clients.ts',
       'grants.ts',
+      'shares.ts',
       'sources.ts',
       'reconcile.ts',
     ])
@@ -93,6 +103,10 @@ describe('ops constants mirror the schema', () => {
       'grant.suspend',
       'grant.reactivate',
       'grant.revoke',
+      'share.create',
+      'share.end',
+      'include.add',
+      'include.remove',
     ])
       expect(used, action).toContain(action);
     expect(used.size).toBeGreaterThan(10);

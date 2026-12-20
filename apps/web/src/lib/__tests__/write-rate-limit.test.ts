@@ -11,6 +11,8 @@ import {
   compassCommentWindows,
   compassCreateWindows,
   compassEditWindows,
+  pipelineCreateWindows,
+  pipelineEditWindows,
   createFirewallWriteRateLimiter,
   signalCommentWindows,
   signalCreateWindows,
@@ -381,6 +383,58 @@ describe('compass write windows', () => {
       ...compassCreateWindows(env),
       ...compassEditWindows(env),
       ...compassCommentWindows(env),
+    ]) {
+      expect(w.ruleId).toBeUndefined();
+    }
+  });
+});
+
+describe('pipeline write windows', () => {
+  it('read their own rule ids by name and keep their own limits', () => {
+    expect(
+      pipelineCreateWindows({
+        WRITE_RATE_RULE_PIPELINE_CREATE_MINUTE: 'a',
+        WRITE_RATE_RULE_PIPELINE_CREATE_HOUR: 'b',
+      }),
+    ).toEqual([
+      {
+        name: 'pipeline-create-minute',
+        ruleId: 'a',
+        window: { limit: 10, windowMs: 60_000 },
+      },
+      {
+        name: 'pipeline-create-hour',
+        ruleId: 'b',
+        window: { limit: 100, windowMs: 3_600_000 },
+      },
+    ]);
+    expect(
+      pipelineEditWindows({
+        WRITE_RATE_RULE_PIPELINE_EDIT_MINUTE: 'c',
+        WRITE_RATE_RULE_PIPELINE_EDIT_HOUR: 'd',
+      }),
+    ).toEqual([
+      {
+        name: 'pipeline-edit-minute',
+        ruleId: 'c',
+        window: { limit: 30, windowMs: 60_000 },
+      },
+      {
+        name: 'pipeline-edit-hour',
+        ruleId: 'd',
+        window: { limit: 300, windowMs: 3_600_000 },
+      },
+    ]);
+  });
+
+  it('never read the signal rules, so each budget stays separate', () => {
+    const env = {
+      WRITE_RATE_RULE_SIGNALS_CREATE_MINUTE: 'x',
+      WRITE_RATE_RULE_SIGNALS_CREATE_HOUR: 'y',
+    };
+    for (const w of [
+      ...pipelineCreateWindows(env),
+      ...pipelineEditWindows(env),
     ]) {
       expect(w.ruleId).toBeUndefined();
     }

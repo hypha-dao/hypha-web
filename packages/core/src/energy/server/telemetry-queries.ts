@@ -3,6 +3,11 @@ import 'server-only';
 import { Pool, type PoolClient } from 'pg';
 
 import { getEnergyDbConfigFromEnv } from './azure-db-config';
+import { usesHyphaEnergyMetricsApi } from '../hypha-energy-metrics';
+import {
+  HyphaEnergyApiError,
+  fetchHyphaEnergyMetricsTelemetry,
+} from './hypha-energy-api';
 import {
   assembleEnergyTelemetry,
   emptyEnergyTelemetryResponse,
@@ -168,6 +173,15 @@ export function isTransientEnergyDbError(error: unknown): boolean {
   return /timeout|timed out|canceling statement|ECONNRESET|ETIMEDOUT|Connection terminated/i.test(
     message,
   );
+}
+
+/** Azure timeouts plus Hypha.API 5xx / hung metrics calls. */
+export function isTransientEnergyTelemetryError(error: unknown): boolean {
+  if (isTransientEnergyDbError(error)) return true;
+  if (error instanceof HyphaEnergyApiError) {
+    return error.status == null || error.status >= 500;
+  }
+  return false;
 }
 
 /**
@@ -527,6 +541,19 @@ export async function fetchEnergyTelemetry(input: {
   sourceLabels?: Record<number, string>;
 }): Promise<EnergyTelemetryResponse> {
   const period = parseEnergyTelemetryPeriod(input.period);
+
+  if (usesHyphaEnergyMetricsApi(input.communityId)) {
+    const cacheKey = `hypha-api:${input.communityId}:${period}`;
+    const telemetry = await telemetryCache.getOrLoad(cacheKey, () =>
+      fetchHyphaEnergyMetricsTelemetry({
+        communityId: input.communityId,
+        period,
+        sourceLabels: input.sourceLabels,
+      }),
+    );
+    return structuredClone(telemetry);
+  }
+
   if (!getEnergyDbConfigFromEnv()) {
     return emptyEnergyTelemetryResponse(period, input.communityId, false);
   }

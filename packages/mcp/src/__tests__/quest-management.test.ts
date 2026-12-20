@@ -90,6 +90,24 @@ describe('hypha_update_quest', () => {
     });
   });
 
+  it('passes the settings flags on', async () => {
+    const { deps, updateQuest } = enabled();
+    const r = await call(deps, 'hypha_update_quest', {
+      spaceSlug: 'alpha',
+      questSlug: 'clean-water',
+      stewardHealthSummaries: false,
+      deliverablesEnabled: true,
+    });
+    expect(r.isError).toBeFalsy();
+    expect(updateQuest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stewardHealthSummaries: false,
+        deliverablesEnabled: true,
+      }),
+      expect.anything(),
+    );
+  });
+
   it('the audit line has ids and field names only', async () => {
     const { deps, logs } = enabled(
       vi.fn(async () => ({

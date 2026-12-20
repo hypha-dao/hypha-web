@@ -14,6 +14,7 @@ import {
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import {
   getSpaceContextSection,
+  setSpaceContextSectionChatRoom,
   syncSpaceContextProposalStatuses,
 } from '../../data-access/space-context';
 import { failure, type Failure } from '../../access/failure';
@@ -254,8 +255,19 @@ async function postComment(
     const bound = await checkContextRoomBinding(ctx, {
       roomId,
       sectionId: section.id,
+      proposalDocumentId: section.proposalDocumentId,
+      ratifiedDocumentId: section.ratifiedDocumentId,
     });
     if (!bound.ok) return bound;
+
+    if (!started) {
+      const kept = await setSpaceContextSectionChatRoom(ctx, {
+        spaceSlug,
+        sectionKey: section.sectionKey,
+        chatRoomId: roomId,
+      });
+      if (kept) roomId = kept;
+    }
 
     person ??= await openPersonMatrix(ctx, {
       personId: who.personId,

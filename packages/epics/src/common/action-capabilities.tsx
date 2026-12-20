@@ -49,6 +49,12 @@ export type ActionKind =
   | 'compass-write'
   /** New proposal entry and its menu: live when any proposal type is. */
   | 'create-proposal'
+  /**
+   * The Space wallet's transfers signed by the visitor: send to an address,
+   * withdraw to an address, pay the Space's treasury (a host with login that
+   * lists `wallet`). Card and bank flows stay out.
+   */
+  | 'wallet-transfer'
   /** Opening a pipeline deal (a link to the deal page of the full app). */
   | 'deal-link'
   /** The pipeline (members only; needs a signed-in visitor). */
@@ -74,7 +80,7 @@ export type ActionCapabilitiesValue = {
   voteLive: boolean;
   /**
    * Create flows on offer (`signal`, `agreement`, `contribution`, `quest`,
-   * `compass`); set only on a
+   * `compass`, `wallet`); set only on a
    * host with login. Absent or empty: none are live, they stay hidden (or a
    * full-app link) as before.
    */
@@ -101,6 +107,11 @@ export type ActionCapabilitiesValue = {
    * The main app has no provider and never reads it.
    */
   calls?: boolean;
+  /**
+   * Recording and transcripts are offered in calls; only where `calls` is on.
+   * Absent: off. The main app has no provider and never reads it.
+   */
+  callRecording?: boolean;
 };
 
 /** Create kinds and the `createActions` values that make each live. */
@@ -111,6 +122,7 @@ const CREATE_KIND_VALUES: Partial<Record<ActionKind, readonly string[]>> = {
   'create-quest': ['quest'],
   'compass-write': ['compass'],
   'create-proposal': ['agreement', 'contribution'],
+  'wallet-transfer': ['wallet'],
 };
 
 /** Kinds that never become a link to the full app: they are hidden. */
@@ -151,6 +163,7 @@ export function ActionCapabilitiesProvider({
   const discussion = value.discussion === true;
   const agentReplies = value.agentReplies !== false;
   const calls = value.calls === true;
+  const callRecording = value.callRecording === true;
   const createKey = (value.createActions ?? []).join(',');
   const memo = React.useMemo(
     () => ({
@@ -163,6 +176,7 @@ export function ActionCapabilitiesProvider({
       discussion,
       agentReplies,
       calls,
+      callRecording,
     }),
     [
       unsupportedActions,
@@ -174,6 +188,7 @@ export function ActionCapabilitiesProvider({
       discussion,
       agentReplies,
       calls,
+      callRecording,
     ],
   );
   return (
@@ -223,6 +238,19 @@ export function useQuestEditEnabled(): boolean {
 }
 
 /**
+ * True only inside a white-label tree whose client enabled `wallet` (a host
+ * with login). Without a provider it is false, like `useQuestEditEnabled`: a
+ * `readOnly` wallet is lifted for its transfers only where a capability says
+ * so (the main app does not pass `readOnly`).
+ */
+export function useWalletTransfersEnabled(): boolean {
+  const value = React.useContext(ActionCapabilitiesContext);
+  return (
+    value != null && resolveActionStatus(value, 'wallet-transfer') === 'live'
+  );
+}
+
+/**
  * Whether the Space assistant ("Ask") may appear: always in the main app
  * (no provider), never in a white-label tree, which mounts none of the AI
  * panel's shell.
@@ -238,6 +266,18 @@ export function useAiAskEnabled(): boolean {
 export function useMemberCallsEnabled(): boolean {
   const value = React.useContext(ActionCapabilitiesContext);
   return value == null || value.calls === true;
+}
+
+/**
+ * Whether a call offers recording and transcripts: always in the main app (no
+ * provider); in a white-label tree only where `calls` and `callRecording` are
+ * on.
+ */
+export function useCallRecordingEnabled(): boolean {
+  const value = React.useContext(ActionCapabilitiesContext);
+  return (
+    value == null || (value.calls === true && value.callRecording === true)
+  );
 }
 
 /**

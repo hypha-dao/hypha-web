@@ -30,11 +30,13 @@ describe('signals:write in the scope vocabulary', () => {
       'quests:write',
       'spaces:create',
       'compass:write',
+      'pipeline:write',
     ]);
     expect(SCOPES_REQUIRING_SPACES_READ).toEqual([
       'signals:write',
       'quests:write',
       'compass:write',
+      'pipeline:write',
     ]);
   });
 
@@ -76,6 +78,7 @@ describe('allowed scopes per channel', () => {
       'signals:write',
       'quests:write',
       'compass:write',
+      'pipeline:write',
     ]);
   });
 
@@ -96,7 +99,8 @@ describe('allowed scopes per channel', () => {
         (s) =>
           s !== 'signals:write' &&
           s !== 'quests:write' &&
-          s !== 'compass:write',
+          s !== 'compass:write' &&
+          s !== 'pipeline:write',
       ).sort(),
     );
   });
@@ -185,7 +189,7 @@ describe('consent text of signals:write', () => {
         help: string;
         warning: string;
       }),
-      picker: consent.spaces.titleWithWrite as string,
+      picker: consent.spaces.title as string,
     };
   };
 
@@ -201,8 +205,8 @@ describe('consent text of signals:write', () => {
     expect(help).toMatch(/not selected unless you tick it/i);
     expect(warning).toMatch(/has not approved this app/i);
     expect(warning).toMatch(/post, edit, vote on and comment on signals/i);
-    // #2610 batch 4b: the picker title covers every write scope, so it names none.
-    expect(picker).toBe('In which spaces can this app read and act for you?');
+    // #2610 batch 4b: one picker title for every scope, so it names none.
+    expect(picker).toBe('Which of your spaces can this app access?');
   });
 
   it('spaces:read names the discussions', () => {

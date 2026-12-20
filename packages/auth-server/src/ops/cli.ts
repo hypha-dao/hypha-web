@@ -21,6 +21,7 @@ import {
   CLIENT_PROFILE_KINDS,
   OpsError,
   activateChannel,
+  addInclusion,
   addSource,
   approveGrant,
   checkSource,
@@ -28,10 +29,14 @@ import {
   createChannel,
   createClient,
   createGrant,
+  createShare,
+  endShare,
+  listShares,
   reactivateChannel,
   reactivateClient,
   reactivateGrant,
   reconcile,
+  removeInclusion,
   renameChannel,
   revokeChannel,
   setChannelOnchainVotes,
@@ -75,6 +80,10 @@ const USAGE = `Usage: ops <command> [options]
   grant update-ceiling --channel <slug> --client-id <id> --scope <s> [--scope ...]
   grant suspend|reactivate|revoke --channel <slug> --client-id <id>
 
+  share create|end   --channel <slug> --with <slug>   (--channel opens its spaces to --with, read only)
+  include add|remove --channel <slug> --from <slug>   (--channel's apps show the spaces --from shares)
+  share list         (read-only: both sides of every pair, and whether it is effective)
+
   add-source   --channel <slug> --level <L0|L1|L2> (--secret-stdin | --secret-env <NAME>)
                [--environment production] [--purpose main] [--provider neon] [--region <r>]
                [--schema-version <v>] [--tier app|ops]
@@ -96,6 +105,8 @@ const OPTIONS = {
   environment: { type: 'string' },
   purpose: { type: 'string' },
   channel: { type: 'string' },
+  with: { type: 'string' },
+  from: { type: 'string' },
   kind: { type: 'string' },
   auth: { type: 'string' },
   'redirect-uri': { type: 'string', multiple: true },
@@ -233,7 +244,7 @@ ${USAGE}`);
     return 64;
   }
   // `source check` decrypts a secret and writes audit rows, so it needs --yes on a remote target.
-  const readOnly = command === 'reconcile';
+  const readOnly = command === 'reconcile' || command === 'share list';
   // The driver lets a `host` query parameter override the URL's host, so the guard cannot trust it.
   if (target.searchParams.has('host') || target.searchParams.has('hostaddr')) {
     io.err('OPS_DATABASE_URL must not use a host or hostaddr query parameter.');
@@ -339,7 +350,7 @@ ${USAGE}`);
         const r = await revokeChannel(ctx, { slug: need(v.slug, 'slug') });
         emit(
           r,
-          `channel "${r.slug}" is revoked: ${r.clients.length} client(s) revoked, ${r.sources} source(s) suspended (data kept)`,
+          `channel "${r.slug}" is revoked: ${r.clients.length} client(s) revoked, ${r.sources} source(s) suspended (data kept), ${r.pairsEnded} share(s) and inclusion(s) ended`,
         );
         break;
       }
@@ -484,6 +495,48 @@ ${USAGE}`);
           }, ceiling ${r.ceiling.join(' ')}${linkRetryWarning(r)}`,
         );
         break;
+      }
+      case 'share create':
+      case 'share end': {
+        const run = command === 'share create' ? createShare : endShare;
+        const r = await run(ctx, {
+          channelSlug: need(v.channel, 'channel'),
+          withSlug: need(v.with, 'with'),
+        });
+        emit(
+          r,
+          `share of "${r.channel}" with "${r.other}": ${r.status}${
+            r.changed ? '' : ' (no change)'
+          }`,
+        );
+        break;
+      }
+      case 'include add':
+      case 'include remove': {
+        const run = command === 'include add' ? addInclusion : removeInclusion;
+        const r = await run(ctx, {
+          channelSlug: need(v.channel, 'channel'),
+          fromSlug: need(v.from, 'from'),
+        });
+        emit(
+          r,
+          `inclusion of "${r.other}" in "${r.channel}": ${r.status}${
+            r.changed ? '' : ' (no change)'
+          }`,
+        );
+        break;
+      }
+      case 'share list': {
+        const r = await listShares(ctx);
+        const lines = r.pairs.map((p) => {
+          const ceiling = p.ceiling ? ` (${p.ceiling.join(' ')})` : '';
+          const effect = p.effective
+            ? 'effective'
+            : `not effective (${p.blockedBy.join(', ')})`;
+          return `${p.from} -> ${p.to}: share ${p.share}${ceiling}, inclusion ${p.inclusion}, ${effect}`;
+        });
+        emit(r, lines.join('\n') || 'no shares or inclusions');
+        return 0;
       }
       case 'add-source': {
         if (!!v['secret-stdin'] === !!v['secret-env'])

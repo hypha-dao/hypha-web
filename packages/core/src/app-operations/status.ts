@@ -26,6 +26,8 @@ export type OperationStatus = AppOperationStatus | 'expired' | 'unknown';
 export const PENDING_TTL_MS = 10 * 60_000;
 /** How long after approval the page has to report the wallet's hash. */
 export const SIGNING_WINDOW_MS = 10 * 60_000;
+/** How long the slug stays reserved for an approved operation whose hash never arrives (#2784). */
+export const SLUG_HOLD_MS = 24 * 60 * 60_000;
 
 /** At most this many open operations (pending or signing) per app and person. */
 export const MAX_OPEN_OPERATIONS = 5;

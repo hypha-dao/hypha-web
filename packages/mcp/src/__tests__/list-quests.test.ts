@@ -11,6 +11,7 @@ type Presented = {
   slug: string;
   url: string;
   status: string;
+  board: string | null;
   rewards: { amount: string; token: string | null }[];
   userText: Record<string, unknown> & { truncated: string[] };
   members: {
@@ -66,6 +67,7 @@ const quest = (over: Record<string, unknown> = {}) => ({
   successCriteria: 'It grows',
   rewards: [{ amount: '10', token: 'USDC' }],
   targetDate: '2026-12-31',
+  board: 'general',
   lead: 'Ada Lovelace',
   members: [
     {
@@ -165,6 +167,7 @@ describe('hypha_list_quests', () => {
       'https://app.example/en/dho/alpha/quests/quest/garden',
     );
     expect(first.status).toBe('active');
+    expect(first.board).toBe('general');
     expect(first.proposal).toEqual({
       slug: 'garden-proposal',
       url: 'https://app.example/en/dho/alpha/agreements/proposal/garden-proposal',
@@ -406,6 +409,7 @@ describe('hypha_list_quests', () => {
       'https://example.org/a b',
       'https://example.org/<x>',
       `https://example.org/${'a'.repeat(600)}`,
+      'https://',
       'not a url',
       '',
     ]) {

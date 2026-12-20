@@ -4,6 +4,7 @@ import {
   normalizeSpaceScreenLayout,
   resolveSpaceNounCopy,
   resolveSpaceNounLabel,
+  resolveSpaceOverviewTitle,
   sanitizeSpaceNoun,
 } from '../screen-layout';
 
@@ -91,6 +92,50 @@ describe('resolveSpaceNounCopy', () => {
       resolveSpaceNounCopy({ kind: 'other', custom: { nl: 'kring' } }, 'de')
         .aroundTitle,
     ).toBe('Rund um den kring.');
+  });
+});
+
+describe('resolveSpaceOverviewTitle', () => {
+  it('replaces Space with the selected name', () => {
+    expect(resolveSpaceOverviewTitle({ kind: 'space' }, 'en')).toBe(
+      'Space overview',
+    );
+    expect(resolveSpaceOverviewTitle({ kind: 'community' }, 'en')).toBe(
+      'Community overview',
+    );
+    expect(resolveSpaceOverviewTitle({ kind: 'organisation' }, 'en')).toBe(
+      'Organisation overview',
+    );
+    expect(resolveSpaceOverviewTitle({ kind: 'ecosystem' }, 'fr')).toBe(
+      "Aperçu de l'écosystème",
+    );
+    expect(
+      resolveSpaceOverviewTitle(
+        { kind: 'other', custom: { en: 'circle' } },
+        'en',
+      ),
+    ).toBe('Circle overview');
+    expect(
+      resolveSpaceOverviewTitle(
+        { kind: 'other', custom: { fr: 'communauté' } },
+        'fr',
+      ),
+    ).toBe('Aperçu : Communauté');
+    expect(
+      resolveSpaceOverviewTitle(
+        { kind: 'other', custom: { es: 'comunidad' } },
+        'es',
+      ),
+    ).toBe('Resumen: Comunidad');
+    expect(
+      resolveSpaceOverviewTitle(
+        { kind: 'other', custom: { pt: 'comunidade' } },
+        'pt',
+      ),
+    ).toBe('Visão geral: Comunidade');
+    expect(resolveSpaceOverviewTitle({ kind: 'other', custom: {} }, 'de')).toBe(
+      'Space-Übersicht',
+    );
   });
 });
 
