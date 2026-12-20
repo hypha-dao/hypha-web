@@ -28,6 +28,8 @@ const world = vi.hoisted(() => ({
   draft: { authorPersonId: 1, invited: [] as number[] },
   /** Who created the proposal; null when a space made it. */
   proposalCreatorId: 3 as number | null,
+  /** Documents the Compass section a test links is linked to. */
+  sectionDocuments: [] as number[],
   /** Stored memberships as `spaceId:personId`. */
   stored: new Set<string>(),
   onChain: {
@@ -168,6 +170,7 @@ vi.mock('../room-records', async (importOriginal) => ({
       payload: { invited: world.draft.invited },
     },
   ]),
+  findSectionDocumentIds: vi.fn(async () => world.sectionDocuments),
   findProposalOwner: vi.fn(
     async (proposal: { documentSlug?: string; documentId?: number }) =>
       proposal.documentSlug === 'the-proposal' || proposal.documentId === 1
@@ -333,6 +336,7 @@ beforeEach(() => {
   world.draft.authorPersonId = PEOPLE.member!.id;
   world.draft.invited = [];
   world.proposalCreatorId = PEOPLE.peer!.id;
+  world.sectionDocuments = [];
   world.stored.add(`${SUB.id}:${PEOPLE.member!.id}`);
   world.stored.add(`${SUB.id}:${PEOPLE.peer!.id}`);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -842,6 +846,85 @@ describe('quest rooms', () => {
     );
     expect(single.failed).toEqual([mxid('peer')]);
     expect(membership('peer')).toBeUndefined();
+  });
+});
+
+describe('Compass section rooms', () => {
+  it.each([HYPHA_ROOM_TYPES.context, HYPHA_ROOM_TYPES.proposal])(
+    'a section and its proposals share a %s room with members',
+    async (type) => {
+      seedRoom({ type });
+      link('context');
+      link('proposal');
+      link('proposal');
+      expect(await join('outsider')).toEqual({
+        joined: false,
+        reason: 'members_only',
+      });
+      expect(await join('member')).toEqual({ joined: true });
+      const { failed } = await addRoomMembersAction(
+        { roomId: ROOM, matrixUserIds: [mxid('peer'), mxid('outsider')] },
+        as('member'),
+      );
+      expect(failed).toEqual([mxid('outsider')]);
+      expect(membership('peer')).toBe('join');
+    },
+  );
+
+  it('refuses a room two sections share', async () => {
+    seedRoom({ type: HYPHA_ROOM_TYPES.context });
+    link('context');
+    link('context');
+    link('proposal');
+    expect((await join('member')).joined).toBe(false);
+  });
+
+  const owners = () => {
+    world.owners.set('proposal:p', {
+      id: 1,
+      spaceId: SUB.id,
+      chatRoomId: null,
+    });
+    world.owners.set('context:mission', {
+      id: 7,
+      spaceId: SUB.id,
+      chatRoomId: null,
+    });
+  };
+  const storeOn = (kind: 'proposal' | 'context') =>
+    checkRoomLink(
+      {
+        roomId: ROOM,
+        owner:
+          kind === 'proposal'
+            ? { kind, slug: 'p' }
+            : { kind, spaceSlug: 'sub', sectionKey: 'mission' },
+      },
+      { db: {} as never },
+    );
+
+  it("lets a linked proposal take its section's room, and no other", async () => {
+    owners();
+    seedRoom({ type: HYPHA_ROOM_TYPES.context });
+    link('context');
+    expect(await storeOn('proposal')).toBe('linked');
+    world.sectionDocuments = [1];
+    expect(await storeOn('proposal')).toBe('ok');
+  });
+
+  it("lets a section take its linked proposal's room, and no other", async () => {
+    owners();
+    seedRoom({ type: HYPHA_ROOM_TYPES.proposal });
+    link('proposal');
+    expect(await storeOn('context')).toBe('linked');
+    world.sectionDocuments = [1];
+    expect(await storeOn('context')).toBe('ok');
+  });
+
+  it('lets a Compass proposal keep the Context room made for it', async () => {
+    owners();
+    seedRoom({ type: HYPHA_ROOM_TYPES.context });
+    expect(await storeOn('proposal')).toBe('ok');
   });
 });
 

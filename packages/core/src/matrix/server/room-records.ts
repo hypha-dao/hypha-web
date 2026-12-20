@@ -41,14 +41,15 @@ export const ROOM_TYPE_OF_RECORD: Record<RoomRecordKind, HyphaRoomType> = {
 };
 
 /**
- * The types a record's room may carry. A quest's proposal shares the quest's room, so a proposal
- * may also hold one of the quest type.
+ * The types a record's room may carry. A proposal shares the room of its quest or of its Compass
+ * section, and each of those may hold the proposal's.
  */
 export function roomTypesOfRecord(kind: RoomRecordKind): HyphaRoomType[] {
-  // A quest takes the room of its proposal, and the proposal that of its quest.
-  return kind === 'proposal' || kind === 'quest' || kind === 'questDraft'
-    ? [HYPHA_ROOM_TYPES.proposal, HYPHA_ROOM_TYPES.quest]
-    : [ROOM_TYPE_OF_RECORD[kind]];
+  const { proposal, quest, context } = HYPHA_ROOM_TYPES;
+  if (kind === 'proposal') return [proposal, quest, context];
+  if (kind === 'quest' || kind === 'questDraft') return [proposal, quest];
+  if (kind === 'context') return [context, proposal];
+  return [ROOM_TYPE_OF_RECORD[kind]];
 }
 
 /**
@@ -61,6 +62,24 @@ export const QUEST_SHARING_KINDS: readonly RoomRecordKind[] = [
   'proposal',
 ];
 
+/** The proposal and ratified agreement a Compass section is linked to. */
+export async function findSectionDocumentIds(
+  { sectionId }: { sectionId: number },
+  { db }: DbConfig,
+): Promise<number[]> {
+  const [row] = await db
+    .select({
+      proposalId: spaceContextSections.proposalDocumentId,
+      ratifiedId: spaceContextSections.ratifiedDocumentId,
+    })
+    .from(spaceContextSections)
+    .where(eq(spaceContextSections.id, sectionId))
+    .limit(1);
+  return [row?.proposalId, row?.ratifiedId].filter(
+    (id): id is number => id != null,
+  );
+}
+
 /** How many records of one sharing kind are read for a room. A room at the cap admits nobody. */
 export const SHARED_RECORD_CAP = 10;
 
@@ -72,9 +91,9 @@ export type RoomRecord = {
 };
 
 /**
- * Every record that names this room. A room belongs to one record, or to a quest with its draft
- * and its proposal (all in one space); a caller that gets any other mix must treat the room as
- * belonging to none.
+ * Every record that names this room. A room belongs to one record, to a quest with its draft
+ * and its proposal, or to a Compass section with its proposals (all in one space); a caller that
+ * gets any other mix must treat the room as belonging to none.
  */
 export async function findRoomRecords(
   { roomId }: { roomId: string },

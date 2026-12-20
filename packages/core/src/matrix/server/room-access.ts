@@ -39,6 +39,7 @@ import {
   findQuestDraftAudiences,
   findRoomOwner,
   findRoomRecords,
+  findSectionDocumentIds,
   QUEST_SHARING_KINDS,
   ROOM_TYPE_OF_RECORD,
   ROOM_ALREADY_LINKED_MESSAGE,
@@ -133,11 +134,22 @@ function matchesRecord(room: RoomSnapshot, record: RoomRecord): boolean {
   );
 }
 
-/** One record, or a quest's records: the quest or its draft, with any of its proposals. */
+/**
+ * One record; a quest's records (the quest or its draft, with any of its proposals); or a
+ * Compass section with the proposals that carried its discussion.
+ */
 function isOneRoomOwner(records: RoomRecord[]): boolean {
   if (records.length === 1) return true;
   const count = (kind: RoomRecord['kind']) =>
     records.filter((record) => record.kind === kind).length;
+  const proposals = count('proposal');
+  if (
+    count('context') === 1 &&
+    proposals === records.length - 1 &&
+    proposals < SHARED_RECORD_CAP
+  ) {
+    return true;
+  }
   return (
     records.every((record) => QUEST_SHARING_KINDS.includes(record.kind)) &&
     QUEST_SHARING_KINDS.every((kind) => count(kind) < SHARED_RECORD_CAP) &&
@@ -255,10 +267,42 @@ export async function decideRoomJoin(
 
 export type RoomLinkCheck = 'ok' | 'linked' | 'unfit';
 
+/** A Compass section and the proposal or agreement it is linked to may share one room. */
+async function sharesCompassRoom(
+  kind: RoomOwner['kind'],
+  holder: { id: number; spaceId: number | null },
+  others: RoomRecord[],
+  { db }: DbConfig,
+): Promise<boolean> {
+  if (!others.every((record) => record.spaceId === holder.spaceId)) {
+    return false;
+  }
+  const sections = others.filter((record) => record.kind === 'context');
+  const proposals = others.filter((record) => record.kind === 'proposal');
+  if (sections.length + proposals.length !== others.length) return false;
+
+  if (kind === 'context') {
+    if (sections.length > 0) return false;
+    const linked = await findSectionDocumentIds(
+      { sectionId: holder.id },
+      { db },
+    );
+    return proposals.every((record) => linked.includes(record.id));
+  }
+  const [section] = sections;
+  if (kind !== 'proposal' || !section || sections.length > 1) return false;
+  const linked = await findSectionDocumentIds(
+    { sectionId: section.id },
+    { db },
+  );
+  return linked.includes(holder.id);
+}
+
 /**
  * May the browser store this room on this record? A room already stored there stays as it is.
  * A new one must be made by the bot, be of the record's type, and belong to no other record
- * (a quest's proposal may take the quest's room, though not while only a draft holds it).
+ * (a quest's proposal may take the quest's room, though not while only a draft holds it; a
+ * Compass section and its linked proposal may take each other's).
  */
 export async function checkRoomLink(
   { roomId, owner }: { roomId: string; owner: RoomOwner },
@@ -282,7 +326,21 @@ export async function checkRoomLink(
         (record.kind === 'quest' || record.kind === 'questDraft') &&
         record.spaceId === holder.spaceId,
     );
-  if (others.length > 0 && !sharesQuest) return 'linked';
+  const sharesCompass =
+    !sharesQuest &&
+    others.length > 0 &&
+    (await sharesCompassRoom(owner.kind, holder, others, { db }));
+  if (others.length > 0 && !sharesQuest && !sharesCompass) return 'linked';
+
+  const { proposal, quest, context } = HYPHA_ROOM_TYPES;
+  // A Compass proposal's room is made as a Context room.
+  const allowedTypes: HyphaRoomType[] = sharesQuest
+    ? [proposal, quest]
+    : sharesCompass
+    ? [context, proposal]
+    : owner.kind === 'proposal'
+    ? [proposal, context]
+    : [ROOM_TYPE_OF_RECORD[owner.kind]];
 
   const room = target.startsWith('!')
     ? await readRoomSnapshot(target).catch(() => null)
@@ -290,11 +348,7 @@ export async function checkRoomLink(
   const fits =
     room?.createdByBot &&
     room.type !== null &&
-    // Only a room shared with its quest may be of the quest type; otherwise the record's own.
-    (sharesQuest
-      ? roomTypesOfRecord(owner.kind)
-      : [ROOM_TYPE_OF_RECORD[owner.kind]]
-    ).includes(room.type as HyphaRoomType);
+    allowedTypes.includes(room.type as HyphaRoomType);
   return fits ? 'ok' : 'unfit';
 }
 
@@ -382,7 +436,7 @@ async function addableInvitees(
     records.length === 1
       ? ['signal', 'proposal', 'context'].includes(record.kind)
       : records.some((r) => r.kind === 'proposal') &&
-        records.some((r) => r.kind === 'quest');
+        records.some((r) => r.kind === 'quest' || r.kind === 'context');
   if (!isDiscussion) return none;
   const space = await spaceOfRecords(room, records, { db });
   if (!space || !(await isSpaceMember(space.slug, caller.authToken))) {
