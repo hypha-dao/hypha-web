@@ -37,7 +37,7 @@ export default function VotersOverlay() {
           closeUrl={proposalShell}
           backUrl={backToProposal}
         />
-        <div className="flex gap-5 justify-between">
+        <div className="flex min-w-0 gap-5 justify-between">
           <ProposalHead
             creator={{
               id: document?.creator?.id ?? document?.creatorId,
