@@ -39,9 +39,20 @@ export class HyphaEnergyApiError extends Error {
   }
 }
 
+export function hyphaEnergyMemberQuery(
+  member?: string | null,
+): string | undefined {
+  const value = member?.trim();
+  if (!value) return undefined;
+  if (/^0x[a-fA-F0-9]{40}$/.test(value)) return value.toLowerCase();
+  if (/^\d+$/.test(value)) return value;
+  return undefined;
+}
+
 export async function fetchHyphaCommunityMetrics(input: {
   communityId: number;
   metricsPeriod: HyphaEnergyMetricsPeriod;
+  member?: string | null;
   fetchImpl?: typeof fetch;
 }): Promise<unknown> {
   const apiKey = getHyphaEnergyApiKey();
@@ -50,9 +61,11 @@ export async function fetchHyphaCommunityMetrics(input: {
   }
 
   const fetchImpl = input.fetchImpl ?? fetch;
+  const member = hyphaEnergyMemberQuery(input.member);
+  const memberQuery = member ? `&member=${encodeURIComponent(member)}` : '';
   const url = `${getHyphaEnergyApiBaseUrl()}/v1/communities/${
     input.communityId
-  }/metrics?period=${encodeURIComponent(input.metricsPeriod)}`;
+  }/metrics?period=${encodeURIComponent(input.metricsPeriod)}${memberQuery}`;
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Api-Key': apiKey,
@@ -83,6 +96,7 @@ export async function fetchHyphaEnergyMetricsTelemetry(input: {
   communityId: number;
   period: EnergyTelemetryPeriod;
   sourceLabels?: Record<number, string>;
+  member?: string | null;
   fetchImpl?: typeof fetch;
 }): Promise<EnergyTelemetryResponse> {
   const configured = isHyphaEnergyApiConfigured();
@@ -95,12 +109,14 @@ export async function fetchHyphaEnergyMetricsTelemetry(input: {
         configured,
       ),
       enabled: configured,
+      provider: 'hypha-api',
     };
   }
 
   const body = await fetchHyphaCommunityMetrics({
     communityId: input.communityId,
     metricsPeriod,
+    member: input.member,
     fetchImpl: input.fetchImpl,
   });
 
@@ -110,5 +126,6 @@ export async function fetchHyphaEnergyMetricsTelemetry(input: {
     period: input.period,
     configured: true,
     sourceLabels: input.sourceLabels,
+    member: hyphaEnergyMemberQuery(input.member),
   });
 }

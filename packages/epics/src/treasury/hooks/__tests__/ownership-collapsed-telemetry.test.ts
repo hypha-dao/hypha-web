@@ -37,10 +37,10 @@ describe('ownership collapsed telemetry', () => {
   it('collapsed owner rows request 7d production, not monthly/12m', () => {
     expect(ownershipTab).toContain('OWNERSHIP_COLLAPSED_PERIOD');
     expect(ownershipTab).toMatch(
-      /useSourceProduction\(\s*group\.sourceIndex,\s*group\.name,\s*OWNERSHIP_COLLAPSED_PERIOD/,
+      /useSourceProduction\(\s*group\.sourceIndex,\s*group\.name,\s*group\.sourceCount,\s*OWNERSHIP_COLLAPSED_PERIOD/,
     );
     expect(ownershipTab).not.toMatch(
-      /useSourceProduction\(\s*group\.sourceIndex,\s*group\.name,\s*'monthly'/,
+      /useSourceProduction\(\s*group\.sourceIndex,\s*group\.name,\s*group\.sourceCount,\s*'monthly'/,
     );
     // Disabled (7d not settled) and in-flight must keep the skeleton, not
     // flash placeholder EURC amounts on the earned-from-source line.

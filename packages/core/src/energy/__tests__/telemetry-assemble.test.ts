@@ -35,6 +35,7 @@ describe('assembleEnergyTelemetry', () => {
     });
 
     expect(telemetry.enabled).toBe(true);
+    expect(telemetry.provider).toBe('azure');
     expect(telemetry.communityId).toBe(2);
     expect(telemetry.productionBySource[0]).toMatchObject({
       meterId: 9001,

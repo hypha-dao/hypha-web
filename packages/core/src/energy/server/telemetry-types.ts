@@ -19,15 +19,31 @@ export type EnergyTelemetryMeterSeries = {
   valuesKwh: number[];
 };
 
+/** Which feed assembled this payload. Charts must not infer this from labels. */
+export type EnergyTelemetryProvider = 'hypha-api' | 'azure';
+
 export type EnergyTelemetryResponse = {
   enabled: boolean;
   configured: boolean;
+  provider: EnergyTelemetryProvider;
   period: EnergyTelemetryPeriod;
   labels: string[];
   consumptionKwh: number[];
   /** Consumption broken down by individual meter, for per-member views. */
   consumptionByMeter: EnergyTelemetryMeterSeries[];
   productionBySource: EnergyTelemetrySourceSeries[];
+  /**
+   * Battery discharge, kept separate from solar generation so community
+   * production totals are not double-counted. Empty when the feed has none.
+   */
+  batteryDischargeBySource: EnergyTelemetrySourceSeries[];
+  /**
+   * Signed-in member consumption from a member-scoped Hypha.API metrics
+   * query. Absent when the request was community-wide or the API omitted it.
+   * `consumptionByMeter` stays the community per-meter breakdown (still a
+   * placeholder on Ponta until that field is deployed).
+   */
+  memberConsumptionKwh?: number[];
   /** Grid energy bought from the external grid per bucket (kWh). */
   gridImportKwh: number[];
   /** Surplus grid energy exported per bucket (kWh). */
@@ -66,8 +82,19 @@ export const ENERGY_TELEMETRY_PERIODS: EnergyTelemetryPeriod[] = [
  */
 export const MEMBER_ENERGY_HOME_TELEMETRY_PERIOD: EnergyTelemetryPeriod = '2m';
 
+/**
+ * Azure `interval_readings` fallback names (legacy demo meters). Hypha.API
+ * Ponta payloads prefer `sourceName` from the metrics response.
+ */
 export const PRODUCTION_METER_LABELS: Record<number, string> = {
   9001: 'Solar park',
   9002: 'Battery 1',
   9003: 'Battery 2',
+};
+
+/** Ponta do Sol Hypha.API meters — used only when `sourceName` is absent. */
+export const PONTA_PRODUCTION_METER_LABELS: Record<number, string> = {
+  9001: 'Ponta do Sol School Solar',
+  9002: 'Ponta Apartment Solar',
+  9003: 'Ponta Community Battery',
 };

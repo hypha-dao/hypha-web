@@ -7,6 +7,20 @@
  * stablecoin debt on the energy contract, which is what a payment should cover.
  */
 
+import {
+  isBatteryEnergySource,
+  matchEnergySourceByName,
+  type EnergySourceMatchMeta,
+} from './energy-source-match';
+
+export {
+  energySourceNamesMatch,
+  isBatteryEnergySource,
+  matchEnergySourceByName,
+  normalizeEnergySourceName,
+} from './energy-source-match';
+export type { EnergySourceMatchMeta } from './energy-source-match';
+
 export type MemberEnergyBankPay = {
   paymentRail: string;
   currency: string;
@@ -95,7 +109,18 @@ export function membershipOnlyEnergyCommunity(input: {
 }
 
 type MeterSeries = { meterId: number; valuesKwh: number[] };
-type OwnershipBps = { ownershipBps: string };
+type OwnershipBps = {
+  sourceId?: string;
+  sourceLabel?: string;
+  ownershipBps: string | number;
+};
+type NamedProductionSeries = {
+  meterId?: number;
+  label?: string;
+  valuesKwh: number[];
+};
+
+export type EnergyTelemetryProvider = 'hypha-api' | 'azure';
 
 export function seriesAt(
   values: number[] | undefined,
@@ -172,6 +197,120 @@ export function memberProductionKwh(
   return Math.round(communityKwh * Math.min(1, share) * 100) / 100;
 }
 
+function roundKwhValue(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function ownershipBpsBySourceId(
+  ownerships: OwnershipBps[],
+): Map<string, number> {
+  const mapped = new Map<string, number>();
+  for (const row of ownerships) {
+    const parsed = Number(row.ownershipBps);
+    if (!Number.isFinite(parsed) || parsed <= 0 || !row.sourceId) continue;
+    mapped.set(row.sourceId.toLowerCase(), parsed);
+  }
+  return mapped;
+}
+
+function isCommunitySeries(series: NamedProductionSeries): boolean {
+  if (series.meterId === 0) return true;
+  const label = (series.label ?? '').trim().toLowerCase();
+  return label === 'community' || label === 'community grid';
+}
+
+function solarSourcesOf(
+  sources: EnergySourceMatchMeta[],
+): EnergySourceMatchMeta[] {
+  const solar = sources.filter((source) => !isBatteryEnergySource(source));
+  return solar.length > 0 ? solar : sources;
+}
+
+/**
+ * Per-source "You produce": Σ (ownershipBps / 10_000) * sourceKwh over
+ * solar generation only. Battery discharge is stored energy, not new
+ * production, so `batteryDischargeBySource` is ignored here (Ownership
+ * still reads it separately). Falls back to average solar bps × community
+ * solar when a named series cannot be matched to every owned solar source.
+ *
+ * Solar-only share applies only to Hypha.API payloads. Azure still keeps
+ * battery in `productionBySource`, so dropping it from the denominator while
+ * multiplying by all production inflates You produce.
+ */
+export function memberProductionFromSources(input: {
+  productionBySource: NamedProductionSeries[];
+  /** Parsed for other views; never counted as You produce. */
+  batteryDischargeBySource?: NamedProductionSeries[];
+  ownerships: OwnershipBps[];
+  sources?: EnergySourceMatchMeta[];
+  sourceCount: number;
+  provider?: EnergyTelemetryProvider;
+}): { values: number[]; usedPerSource: boolean } {
+  const solar = input.productionBySource;
+  const length = Math.max(0, ...solar.map((series) => series.valuesKwh.length));
+  const sources = input.sources ?? [];
+  const solarOnly = input.provider === 'hypha-api';
+  const solarSources = solarOnly ? solarSourcesOf(sources) : sources;
+  const shareOwnerships =
+    solarSources.length > 0
+      ? input.ownerships.filter((row) => {
+          if (!row.sourceId) return true;
+          return solarSources.some(
+            (source) =>
+              source.sourceId.toLowerCase() === row.sourceId!.toLowerCase(),
+          );
+        })
+      : input.ownerships;
+  const shareCount =
+    solarSources.length > 0 ? solarSources.length : input.sourceCount;
+  const share = ownershipProductionShare(shareOwnerships, shareCount);
+  const fallbackValues = Array.from({ length }, (_, index) => {
+    const communityKwh = productionKwhAt(solar, index);
+    return memberProductionKwh(communityKwh, share) ?? 0;
+  });
+  if (!solarOnly) {
+    return { values: fallbackValues, usedPerSource: false };
+  }
+
+  const bpsById = ownershipBpsBySourceId(input.ownerships);
+  const matchPool = solarSources.length > 0 ? solarSources : sources;
+  const hasNamedSeries = solar.some(
+    (series) => !isCommunitySeries(series) && Boolean(series.label?.trim()),
+  );
+  if (!hasNamedSeries || matchPool.length === 0 || bpsById.size === 0) {
+    return { values: fallbackValues, usedPerSource: false };
+  }
+
+  const made = Array.from({ length }, () => 0);
+  const matchedIds = new Set<string>();
+  for (const series of solar) {
+    if (isCommunitySeries(series)) continue;
+    const source = matchEnergySourceByName(series.label, matchPool);
+    if (!source) continue;
+    const id = source.sourceId.toLowerCase();
+    const bps = bpsById.get(id) ?? 0;
+    if (bps <= 0) continue;
+    matchedIds.add(id);
+    for (let index = 0; index < length; index++) {
+      made[index] =
+        (made[index] ?? 0) + ((series.valuesKwh[index] ?? 0) * bps) / 10_000;
+    }
+  }
+  const ownedSolar = matchPool.filter(
+    (source) => (bpsById.get(source.sourceId.toLowerCase()) ?? 0) > 0,
+  );
+  const allOwnedSolarMatched =
+    ownedSolar.length > 0 &&
+    ownedSolar.every((source) => matchedIds.has(source.sourceId.toLowerCase()));
+  if (!allOwnedSolarMatched) {
+    return { values: fallbackValues, usedPerSource: false };
+  }
+  return {
+    values: made.map(roundKwhValue),
+    usedPerSource: true,
+  };
+}
+
 function formatCents(cents: bigint): string {
   const whole = cents / 100n;
   const frac = cents % 100n;
@@ -216,10 +355,14 @@ export function buildMemberEnergyFigures(input: {
   telemetryEnabled: boolean;
   consumptionKwh: number[];
   consumptionByMeter: MeterSeries[];
-  productionBySource: Array<{ valuesKwh: number[] }>;
+  productionBySource: NamedProductionSeries[];
+  batteryDischargeBySource?: NamedProductionSeries[];
+  memberConsumptionKwh?: number[];
   deviceIds: number[] | null;
   ownerships: OwnershipBps[];
+  sources?: EnergySourceMatchMeta[];
   sourceCount: number;
+  provider?: EnergyTelemetryProvider;
   pricePerKwhCt: bigint | null;
   debtMicro: string | null;
 }): Pick<
@@ -249,21 +392,25 @@ export function buildMemberEnergyFigures(input: {
   const previous = current - 1;
   const communityUsedKwh = seriesAt(input.consumptionKwh, current);
   const communityMadeKwh = productionKwhAt(input.productionBySource, current);
-  const share = ownershipProductionShare(input.ownerships, input.sourceCount);
-  const youUsedKwh = memberConsumptionKwh(
-    input.consumptionByMeter,
-    input.deviceIds,
-    current,
-  );
-  const youUsedLast = memberConsumptionKwh(
-    input.consumptionByMeter,
-    input.deviceIds,
-    previous,
-  );
+  const produced = memberProductionFromSources({
+    productionBySource: input.productionBySource,
+    ownerships: input.ownerships,
+    sources: input.sources,
+    sourceCount: input.sourceCount,
+    provider: input.provider,
+  });
+  const youUsedFromMember = seriesAt(input.memberConsumptionKwh, current);
+  const youUsedLastFromMember = seriesAt(input.memberConsumptionKwh, previous);
+  const youUsedKwh =
+    youUsedFromMember ??
+    memberConsumptionKwh(input.consumptionByMeter, input.deviceIds, current);
+  const youUsedLast =
+    youUsedLastFromMember ??
+    memberConsumptionKwh(input.consumptionByMeter, input.deviceIds, previous);
 
   return {
     youUsedKwh,
-    youMadeKwh: memberProductionKwh(communityMadeKwh, share),
+    youMadeKwh: seriesAt(produced.values, current) ?? 0,
     communityUsedKwh,
     communityMadeKwh,
     oweThisMonth: oweEurosFromKwh(youUsedKwh, input.pricePerKwhCt),

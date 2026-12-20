@@ -1,3 +1,4 @@
+import { memberProductionFromSources } from '@hypha-platform/core/client';
 import type { SpaceEnergyResponse } from '../../../hooks/use-space-energy';
 
 export type HomeEnergySeries = {
@@ -163,13 +164,21 @@ export function homeTotals(
   address: string | undefined,
   production: ProductionSeries[],
   consumptionByMeter: { meterId: number; valuesKwh: number[] }[],
+  extras?: {
+    batteryDischarge?: ProductionSeries[];
+    memberConsumptionKwh?: number[];
+    provider?: 'hypha-api' | 'azure';
+  },
 ): HomeEnergySeries {
+  const batteryDischarge = extras?.batteryDischarge ?? [];
   const empty = Array.from(
     {
       length: Math.max(
         0,
         ...production.map((item) => item.values.length),
+        ...batteryDischarge.map((item) => item.values.length),
         ...consumptionByMeter.map((item) => item.valuesKwh.length),
+        extras?.memberConsumptionKwh?.length ?? 0,
       ),
     },
     () => 0,
@@ -198,11 +207,18 @@ export function homeTotals(
   const usedBuckets = consumptionByMeter.filter((meter) =>
     meterIds.has(meter.meterId),
   );
+  const memberUse =
+    extras?.memberConsumptionKwh && extras.memberConsumptionKwh.length > 0
+      ? extras.memberConsumptionKwh
+      : null;
   // Linked meters with no matching series (Hypha.API community totals, or
-  // only other members' meters) are unknown usage, not a live 0 kWh reading.
+  // only other members' meters) are unknown usage, not a live 0 kWh reading
+  // — unless a member-scoped metrics series was returned. Measured member
+  // consumption is known even when the snapshot has no device ids.
   const useKnown =
-    member.deviceIds !== null &&
-    (member.deviceIds.length === 0 || usedBuckets.length > 0);
+    memberUse != null ||
+    (member.deviceIds !== null &&
+      (member.deviceIds.length === 0 || usedBuckets.length > 0));
   const ownership = new Map(
     (member.ownerships ?? []).map((item) => [
       item.sourceId.toLowerCase(),
@@ -210,19 +226,38 @@ export function homeTotals(
     ]),
   );
   const made = makeKnown
-    ? sumBuckets(
-        memberMakeSeries(data.sources, ownership, production).map((values) => ({
-          values,
-        })),
-      )
+    ? extras?.provider === 'hypha-api'
+      ? memberProductionFromSources({
+          productionBySource: production.map((item) => ({
+            meterId: item.meterId,
+            label: item.label,
+            valuesKwh: item.values ?? [],
+          })),
+          ownerships: member.ownerships ?? [],
+          sources: (data.sources ?? []).map((source) => ({
+            sourceId: source.sourceId,
+            sourceLabel: source.sourceLabel,
+            sourceDisplayName: source.sourceDisplayName,
+            sourceType: source.sourceType,
+          })),
+          sourceCount: data.sources?.length ?? data.overview?.sourceCount ?? 0,
+          provider: 'hypha-api',
+        }).values
+      : sumBuckets(
+          memberMakeSeries(data.sources, ownership, production).map(
+            (values) => ({
+              values,
+            }),
+          ),
+        )
     : empty;
-  const used = sumBuckets(
-    usedBuckets.map((meter) => ({ values: meter.valuesKwh })),
-  );
+  const used = memberUse
+    ? memberUse
+    : sumBuckets(usedBuckets.map((meter) => ({ values: meter.valuesKwh })));
 
   const hasMake =
     makeKnown && (made.some((value) => value > 0) || ownership.size > 0);
-  const hasUse = useKnown && usedBuckets.length > 0;
+  const hasUse = useKnown && (usedBuckets.length > 0 || memberUse != null);
 
   return {
     makeIsHome: hasMake,

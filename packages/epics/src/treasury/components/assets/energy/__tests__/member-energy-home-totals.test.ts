@@ -102,9 +102,11 @@ describe('homeTotals', () => {
         { label: 'Roof', values: [100, 200] },
       ],
       [],
+      { provider: 'hypha-api' },
     );
 
-    expect(home.make).toEqual([29, 56]);
+    // 25% of Roof. Battery readings are discharge, not generation.
+    expect(home.make).toEqual([25, 50]);
   });
 
   it('keeps an exact source match when another reading does not match', () => {
@@ -151,6 +153,7 @@ describe('homeTotals', () => {
         { label: 'Battery 1', values: [0] },
       ],
       [],
+      { provider: 'hypha-api' },
     );
 
     // Roof is owned at 100% of this reading. Field is not owned.
@@ -158,22 +161,105 @@ describe('homeTotals', () => {
     expect(home.make).toEqual([100]);
   });
 
-  it('pools telemetry meters by solar and battery when names do not match sources', () => {
+  it('scales each named Ponta source by that source ownership bps', () => {
+    const ponta = {
+      ...space,
+      sources: [
+        {
+          ...space.sources![0]!,
+          sourceLabel: 'PONTA_SCHOOL_PV',
+          sourceDisplayName: 'Ponta do Sol School Solar',
+        },
+        {
+          ...space.sources![1]!,
+          sourceLabel: 'PONTA_COMMUNITY_BATTERY',
+          sourceDisplayName: 'Ponta Community Battery',
+        },
+      ],
+    };
+    const home = homeTotals(
+      ponta,
+      me,
+      [{ label: 'Ponta do Sol School Solar', values: [100, 200] }],
+      [{ meterId: 10, valuesKwh: [20, 30] }],
+      {
+        batteryDischarge: [
+          { label: 'Ponta Community Battery', values: [40, 60] },
+        ],
+        provider: 'hypha-api',
+      },
+    );
+
+    // 25% of school solar. Battery discharge is not new generation.
+    expect(home.make).toEqual([25, 50]);
+    expect(home.use).toEqual([20, 30]);
+  });
+
+  it('uses member-scoped consumption when meter breakdown is missing', () => {
+    const home = homeTotals(
+      space,
+      me,
+      [{ label: 'Roof', values: [100, 200] }],
+      [],
+      { memberConsumptionKwh: [8, 3], provider: 'hypha-api' },
+    );
+
+    expect(home.useKnown).toBe(true);
+    expect(home.useIsHome).toBe(true);
+    expect(home.use).toEqual([8, 3]);
+    expect(home.make).toEqual([25, 50]);
+  });
+
+  it('treats measured member consumption as known when device ids are missing', () => {
+    const member = space.memberDetails?.[0];
+    const home = homeTotals(
+      {
+        ...space,
+        memberDetails: member ? [{ ...member, deviceIds: null }] : [],
+      },
+      me,
+      [{ label: 'Roof', values: [100] }],
+      [],
+      { memberConsumptionKwh: [8], provider: 'hypha-api' },
+    );
+
+    expect(home.useKnown).toBe(true);
+    expect(home.useIsHome).toBe(true);
+    expect(home.use).toEqual([8]);
+  });
+
+  it('keeps Azure Solar park / Battery series on the legacy ownership path', () => {
     const home = homeTotals(
       space,
       me,
       [
-        { label: 'Solar park', values: [100, 200] },
-        { label: 'Battery 1', values: [40, 60] },
-        { label: 'Battery 2', values: [10, 20] },
+        { meterId: 9001, label: 'Solar park', values: [100, 200] },
+        { meterId: 9002, label: 'Battery 1', values: [40, 60] },
       ],
       [{ meterId: 10, valuesKwh: [20, 30] }],
+      { provider: 'azure' },
     );
 
-    // Solar source is 25% of the only solar-kind source (Roof).
-    // Battery source is 10% of Battery 1 + Battery 2.
-    expect(home.make).toEqual([30, 58]);
+    // memberMakeSeries: 25% of unmatched solar + 10% of unmatched battery.
+    // Hypha name-matching would drop Battery 1 onto "Battery" and hide it.
+    expect(home.make).toEqual([29, 56]);
     expect(home.use).toEqual([20, 30]);
+  });
+
+  it('does not treat Azure Source N meters as Hypha per-source production', () => {
+    const production = [
+      { meterId: 1, label: 'Source 1', values: [100] },
+      { meterId: 2, label: 'Source 2', values: [50] },
+    ];
+    const azure = homeTotals(space, me, production, [], { provider: 'azure' });
+    const hypha = homeTotals(space, me, production, [], {
+      provider: 'hypha-api',
+    });
+
+    // Legacy unmatched "other" meters contribute nothing. Hypha solar-only
+    // fallback would be 25% of 150 = 37.5.
+    expect(azure.make).toEqual([0]);
+    expect(hypha.make).toEqual([37.5]);
   });
 
   it('still computes ownership when meter readings are missing', () => {
@@ -192,30 +278,64 @@ describe('homeTotals', () => {
     expect(home.use).toEqual([0]);
   });
 
-  it('scales a Community production series by average ownership share', () => {
+  it('scales a Community production series by average solar ownership share', () => {
     const home = homeTotals(
       space,
       me,
       [{ meterId: 0, label: 'Community', values: [100, 200] }],
       [],
+      { provider: 'hypha-api' },
     );
 
-    // 25% of Roof + 10% of Battery = 3500 / 20000
-    expect(home.make).toEqual([17.5, 35]);
+    // Solar-only average: 25% of Roof. Battery bps are not generation.
+    expect(home.make).toEqual([25, 50]);
     expect(home.makeIsHome).toBe(true);
     expect(home.useKnown).toBe(false);
     expect(home.useIsHome).toBe(false);
   });
 
   it('scales meter 0 as community production even when the label matches a source', () => {
+    const member = space.memberDetails?.[0];
+    const fieldId = '0x5555555555555555555555555555555555555555';
     const home = homeTotals(
-      space,
+      {
+        ...space,
+        sources: [
+          ...(space.sources ?? []),
+          {
+            sourceId: fieldId,
+            sourceType: 'SOLAR',
+            sourceLabel: 'Field',
+            sourceDisplayName: 'Field',
+            ownershipToken: '0x6666666666666666666666666666666666666666',
+            basePricePerKwh: '0',
+            active: true,
+          },
+        ],
+        memberDetails: member
+          ? [
+              {
+                ...member,
+                ownerships: [
+                  ...(member.ownerships ?? []),
+                  {
+                    sourceId: fieldId,
+                    sourceLabel: 'Field',
+                    ownershipBps: 7500,
+                  },
+                ],
+              },
+            ]
+          : [],
+      },
       me,
       [{ meterId: 0, label: 'Roof', values: [100, 200] }],
       [{ meterId: 10, valuesKwh: [0, 0] }],
+      { provider: 'hypha-api' },
     );
 
-    expect(home.make).toEqual([17.5, 35]);
+    // Community series, not 25% Roof: (2500+7500) / (10_000 * 2 solar) = 50%.
+    expect(home.make).toEqual([50, 100]);
     expect(home.useKnown).toBe(true);
     expect(home.use).toEqual([0, 0]);
   });
@@ -226,6 +346,7 @@ describe('homeTotals', () => {
       me,
       [{ label: 'Community', values: [100] }],
       [{ meterId: 9, valuesKwh: [40] }],
+      { provider: 'hypha-api' },
     );
 
     expect(home.useKnown).toBe(false);
