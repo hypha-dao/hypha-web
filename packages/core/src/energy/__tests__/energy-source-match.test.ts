@@ -3,6 +3,7 @@ import { stringToHex } from 'viem';
 
 import {
   energySourceNamesMatch,
+  isBatteryEnergySource,
   matchEnergySourceByName,
   normalizeEnergySourceName,
 } from '../energy-source-match';
@@ -62,6 +63,17 @@ describe('energy source name matching', () => {
     expect(matchEnergySourceByName('Ponta Community Battery', sources)).toEqual(
       battery,
     );
+  });
+
+  it('treats BATTERY type and battery names as discharge, not generation', () => {
+    expect(isBatteryEnergySource(battery)).toBe(true);
+    expect(isBatteryEnergySource({ ...battery, sourceType: 'BATTERY' })).toBe(
+      true,
+    );
+    expect(isBatteryEnergySource({ ...school, sourceType: 'SOLAR' })).toBe(
+      false,
+    );
+    expect(isBatteryEnergySource(school)).toBe(false);
   });
 
   it('does not match a series onto two equally likely sources', () => {

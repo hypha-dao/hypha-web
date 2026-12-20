@@ -8,12 +8,14 @@
  */
 
 import {
+  isBatteryEnergySource,
   matchEnergySourceByName,
   type EnergySourceMatchMeta,
 } from './energy-source-match';
 
 export {
   energySourceNamesMatch,
+  isBatteryEnergySource,
   matchEnergySourceByName,
   normalizeEnergySourceName,
 } from './energy-source-match';
@@ -215,55 +217,81 @@ function isCommunitySeries(series: NamedProductionSeries): boolean {
   return label === 'community' || label === 'community grid';
 }
 
+function solarSourcesOf(
+  sources: EnergySourceMatchMeta[],
+): EnergySourceMatchMeta[] {
+  const solar = sources.filter((source) => !isBatteryEnergySource(source));
+  return solar.length > 0 ? solar : sources;
+}
+
 /**
- * Per-source "You produce": Σ (ownershipBps / 10_000) * sourceKwh, matching
- * each telemetry series to `sources[]` by name. Falls back to average bps ×
- * community production when per-source series cannot be matched.
+ * Per-source "You produce": Σ (ownershipBps / 10_000) * sourceKwh over
+ * solar generation only. Battery discharge is stored energy, not new
+ * production, so `batteryDischargeBySource` is ignored here (Ownership
+ * still reads it separately). Falls back to average solar bps × community
+ * solar when a named series cannot be matched to every owned solar source.
  */
 export function memberProductionFromSources(input: {
   productionBySource: NamedProductionSeries[];
+  /** Parsed for other views; never counted as You produce. */
   batteryDischargeBySource?: NamedProductionSeries[];
   ownerships: OwnershipBps[];
   sources?: EnergySourceMatchMeta[];
   sourceCount: number;
 }): { values: number[]; usedPerSource: boolean } {
   const solar = input.productionBySource;
-  const battery = input.batteryDischargeBySource ?? [];
-  const combined = [...solar, ...battery];
-  const length = Math.max(
-    0,
-    ...combined.map((series) => series.valuesKwh.length),
-  );
-  const share = ownershipProductionShare(input.ownerships, input.sourceCount);
+  const length = Math.max(0, ...solar.map((series) => series.valuesKwh.length));
+  const sources = input.sources ?? [];
+  const solarSources = solarSourcesOf(sources);
+  const shareOwnerships =
+    solarSources.length > 0
+      ? input.ownerships.filter((row) => {
+          if (!row.sourceId) return true;
+          return solarSources.some(
+            (source) =>
+              source.sourceId.toLowerCase() === row.sourceId!.toLowerCase(),
+          );
+        })
+      : input.ownerships;
+  const shareCount =
+    solarSources.length > 0 ? solarSources.length : input.sourceCount;
+  const share = ownershipProductionShare(shareOwnerships, shareCount);
   const fallbackValues = Array.from({ length }, (_, index) => {
     const communityKwh = productionKwhAt(solar, index);
     return memberProductionKwh(communityKwh, share) ?? 0;
   });
 
-  const sources = input.sources ?? [];
   const bpsById = ownershipBpsBySourceId(input.ownerships);
-  const hasNamedSeries = combined.some(
+  const matchPool = solarSources.length > 0 ? solarSources : sources;
+  const hasNamedSeries = solar.some(
     (series) => !isCommunitySeries(series) && Boolean(series.label?.trim()),
   );
-  if (!hasNamedSeries || sources.length === 0 || bpsById.size === 0) {
+  if (!hasNamedSeries || matchPool.length === 0 || bpsById.size === 0) {
     return { values: fallbackValues, usedPerSource: false };
   }
 
   const made = Array.from({ length }, () => 0);
-  let matched = false;
-  for (const series of combined) {
+  const matchedIds = new Set<string>();
+  for (const series of solar) {
     if (isCommunitySeries(series)) continue;
-    const source = matchEnergySourceByName(series.label, sources);
+    const source = matchEnergySourceByName(series.label, matchPool);
     if (!source) continue;
-    const bps = bpsById.get(source.sourceId.toLowerCase()) ?? 0;
+    const id = source.sourceId.toLowerCase();
+    const bps = bpsById.get(id) ?? 0;
     if (bps <= 0) continue;
-    matched = true;
+    matchedIds.add(id);
     for (let index = 0; index < length; index++) {
       made[index] =
         (made[index] ?? 0) + ((series.valuesKwh[index] ?? 0) * bps) / 10_000;
     }
   }
-  if (!matched) {
+  const ownedSolar = matchPool.filter(
+    (source) => (bpsById.get(source.sourceId.toLowerCase()) ?? 0) > 0,
+  );
+  const allOwnedSolarMatched =
+    ownedSolar.length > 0 &&
+    ownedSolar.every((source) => matchedIds.has(source.sourceId.toLowerCase()));
+  if (!allOwnedSolarMatched) {
     return { values: fallbackValues, usedPerSource: false };
   }
   return {
@@ -354,7 +382,6 @@ export function buildMemberEnergyFigures(input: {
   const communityMadeKwh = productionKwhAt(input.productionBySource, current);
   const produced = memberProductionFromSources({
     productionBySource: input.productionBySource,
-    batteryDischargeBySource: input.batteryDischargeBySource,
     ownerships: input.ownerships,
     sources: input.sources,
     sourceCount: input.sourceCount,

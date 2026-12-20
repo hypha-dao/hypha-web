@@ -104,7 +104,8 @@ describe('homeTotals', () => {
       [],
     );
 
-    expect(home.make).toEqual([29, 56]);
+    // 25% of Roof. Battery readings are discharge, not generation.
+    expect(home.make).toEqual([25, 50]);
   });
 
   it('keeps an exact source match when another reading does not match', () => {
@@ -186,8 +187,8 @@ describe('homeTotals', () => {
       },
     );
 
-    // 25% of school solar + 10% of battery discharge
-    expect(home.make).toEqual([29, 56]);
+    // 25% of school solar. Battery discharge is not new generation.
+    expect(home.make).toEqual([25, 50]);
     expect(home.use).toEqual([20, 30]);
   });
 
@@ -222,7 +223,7 @@ describe('homeTotals', () => {
     expect(home.use).toEqual([0]);
   });
 
-  it('scales a Community production series by average ownership share', () => {
+  it('scales a Community production series by average solar ownership share', () => {
     const home = homeTotals(
       space,
       me,
@@ -230,22 +231,54 @@ describe('homeTotals', () => {
       [],
     );
 
-    // 25% of Roof + 10% of Battery = 3500 / 20000
-    expect(home.make).toEqual([17.5, 35]);
+    // Solar-only average: 25% of Roof. Battery bps are not generation.
+    expect(home.make).toEqual([25, 50]);
     expect(home.makeIsHome).toBe(true);
     expect(home.useKnown).toBe(false);
     expect(home.useIsHome).toBe(false);
   });
 
   it('scales meter 0 as community production even when the label matches a source', () => {
+    const member = space.memberDetails?.[0];
+    const fieldId = '0x5555555555555555555555555555555555555555';
     const home = homeTotals(
-      space,
+      {
+        ...space,
+        sources: [
+          ...(space.sources ?? []),
+          {
+            sourceId: fieldId,
+            sourceType: 'SOLAR',
+            sourceLabel: 'Field',
+            sourceDisplayName: 'Field',
+            ownershipToken: '0x6666666666666666666666666666666666666666',
+            basePricePerKwh: '0',
+            active: true,
+          },
+        ],
+        memberDetails: member
+          ? [
+              {
+                ...member,
+                ownerships: [
+                  ...(member.ownerships ?? []),
+                  {
+                    sourceId: fieldId,
+                    sourceLabel: 'Field',
+                    ownershipBps: 7500,
+                  },
+                ],
+              },
+            ]
+          : [],
+      },
       me,
       [{ meterId: 0, label: 'Roof', values: [100, 200] }],
       [{ meterId: 10, valuesKwh: [0, 0] }],
     );
 
-    expect(home.make).toEqual([17.5, 35]);
+    // Community series, not 25% Roof: (2500+7500) / (10_000 * 2 solar) = 50%.
+    expect(home.make).toEqual([50, 100]);
     expect(home.useKnown).toBe(true);
     expect(home.use).toEqual([0, 0]);
   });

@@ -8,7 +8,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import { PersonAvatar } from '../../../../people/components/person-avatar';
 import type { EnergyParticipantProfile } from '../../../hooks/use-space-energy';
 import { useEnergySevenDaySettled } from '../../../../common/energy-seven-day-settled';
-import { energySourceNamesMatch } from '@hypha-platform/core/client';
+import { matchEnergySourceByName } from '@hypha-platform/core/client';
 import { useSpaceEnergyTelemetry } from '../../../hooks/use-space-energy-telemetry';
 import { BarChart, type ChartSeries } from './charts';
 import { buildProductionSeries, timeframeLabels } from './dummy-data';
@@ -103,14 +103,20 @@ const useSourceProduction = (
             ...telemetry!.productionBySource,
             ...(telemetry!.batteryDischargeBySource ?? []),
           ].filter((series) => series.meterId !== 0);
+          const matched = matchEnergySourceByName(
+            sourceName,
+            all.map((series) => ({
+              sourceId: String(series.meterId),
+              sourceLabel: series.label,
+              sourceDisplayName: series.label,
+            })),
+          );
           return (
-            all.find((series) =>
-              energySourceNamesMatch(series.label, {
-                sourceId: `${sourceIndex}`,
-                sourceLabel: sourceName,
-                sourceDisplayName: sourceName,
-              }),
-            ) ?? all[sourceIndex]
+            (matched
+              ? all.find(
+                  (series) => String(series.meterId) === matched.sourceId,
+                )
+              : undefined) ?? all[sourceIndex]
           );
         })()
       : undefined;

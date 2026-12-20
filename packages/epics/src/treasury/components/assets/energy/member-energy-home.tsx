@@ -234,7 +234,7 @@ export function MemberEnergyHome({
   const spaceConsumption = live
     ? matchingTelemetry!.consumptionKwh
     : placeholder.consumption;
-  const spaceProduction = bucketSum([...production, ...batteryDischarge]);
+  const spaceProduction = bucketSum(production);
   const home = homeTotals(
     data ?? { enabled: false },
     person?.address,

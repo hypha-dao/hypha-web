@@ -25,16 +25,19 @@ const pontaSources = [
     sourceId: schoolId,
     sourceLabel: 'PONTA_SCHOOL_PV',
     sourceDisplayName: 'Ponta do Sol School Solar',
+    sourceType: 'SOLAR',
   },
   {
     sourceId: aptId,
     sourceLabel: 'PONTA_APT_PV',
     sourceDisplayName: 'Ponta Apartment Solar',
+    sourceType: 'SOLAR',
   },
   {
     sourceId: batteryId,
     sourceLabel: 'PONTA_COMMUNITY_BATTERY',
     sourceDisplayName: 'Ponta Community Battery',
+    sourceType: 'BATTERY',
   },
 ];
 
@@ -172,9 +175,10 @@ describe('memberProductionFromSources', () => {
       sourceCount: 3,
     });
 
-    // 50% of 100/40 + 10% of 200/80 + 30% of 50/10
+    // 50% of school 100/40 + 10% of apartment 200/80. Battery discharge is
+    // stored energy, not new generation, so 30% of 50/10 is not counted.
     expect(schoolHeavy.usedPerSource).toBe(true);
-    expect(schoolHeavy.values).toEqual([85, 31]);
+    expect(schoolHeavy.values).toEqual([70, 28]);
 
     const apartmentHeavy = memberProductionFromSources({
       productionBySource: [
@@ -209,6 +213,61 @@ describe('memberProductionFromSources', () => {
 
     expect(produced.usedPerSource).toBe(false);
     expect(produced.values).toEqual([5, 2.5]);
+  });
+
+  it('excludes battery discharge from You produce', () => {
+    const produced = memberProductionFromSources({
+      productionBySource: [
+        {
+          meterId: 9001,
+          label: 'Ponta do Sol School Solar',
+          valuesKwh: [100, 40],
+        },
+      ],
+      batteryDischargeBySource: [
+        {
+          meterId: 9003,
+          label: 'Ponta Community Battery',
+          valuesKwh: [50, 10],
+        },
+      ],
+      ownerships: [
+        { sourceId: schoolId, ownershipBps: '10000' },
+        { sourceId: batteryId, ownershipBps: '10000' },
+      ],
+      sources: pontaSources,
+      sourceCount: 3,
+    });
+
+    expect(produced.usedPerSource).toBe(true);
+    expect(produced.values).toEqual([100, 40]);
+  });
+
+  it('falls back when an owned solar source does not match by name', () => {
+    const produced = memberProductionFromSources({
+      productionBySource: [
+        {
+          meterId: 9001,
+          label: 'Ponta do Sol School Solar',
+          valuesKwh: [100],
+        },
+        {
+          meterId: 9002,
+          label: 'Unlisted rooftop array',
+          valuesKwh: [200],
+        },
+      ],
+      ownerships: [
+        { sourceId: schoolId, ownershipBps: '5000' },
+        { sourceId: aptId, ownershipBps: '1000' },
+      ],
+      sources: pontaSources,
+      sourceCount: 3,
+    });
+
+    expect(produced.usedPerSource).toBe(false);
+    // Solar-only average: (5000+1000) / (10_000 * 2) * (100+200)
+    expect(produced.values).toEqual([90]);
   });
 });
 

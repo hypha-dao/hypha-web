@@ -224,9 +224,7 @@ export function homeTotals(
       item.ownershipBps,
     ]),
   );
-  const unlabeled =
-    production.every((item) => !item.label?.trim()) &&
-    batteryDischarge.length === 0;
+  const unlabeled = production.every((item) => !item.label?.trim());
   const made = makeKnown
     ? unlabeled
       ? sumBuckets(
@@ -242,16 +240,12 @@ export function homeTotals(
             label: item.label,
             valuesKwh: item.values ?? [],
           })),
-          batteryDischargeBySource: batteryDischarge.map((item) => ({
-            meterId: item.meterId,
-            label: item.label,
-            valuesKwh: item.values ?? [],
-          })),
           ownerships: member.ownerships ?? [],
           sources: (data.sources ?? []).map((source) => ({
             sourceId: source.sourceId,
             sourceLabel: source.sourceLabel,
             sourceDisplayName: source.sourceDisplayName,
+            sourceType: source.sourceType,
           })),
           sourceCount: data.sources?.length ?? data.overview?.sourceCount ?? 0,
         }).values

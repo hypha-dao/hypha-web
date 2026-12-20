@@ -51,7 +51,19 @@ export type EnergySourceMatchMeta = {
   sourceId: string;
   sourceLabel: string;
   sourceDisplayName?: string;
+  sourceType?: string;
 };
+
+/** Battery sources are discharge, not new generation — excluded from You produce. */
+export function isBatteryEnergySource(source: EnergySourceMatchMeta): boolean {
+  const type = source.sourceType?.trim().toUpperCase();
+  if (type === 'BATTERY') return true;
+  if (type === 'SOLAR') return false;
+  const text = `${source.sourceDisplayName ?? ''} ${source.sourceLabel}`
+    .trim()
+    .toLowerCase();
+  return text.includes('battery');
+}
 
 function namesOf(source: EnergySourceMatchMeta): string[] {
   return [source.sourceDisplayName, source.sourceLabel].filter(
