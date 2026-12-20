@@ -968,6 +968,72 @@ describe('quest create draft persistence', () => {
     expect(harness.createAgreement).toHaveBeenCalled();
   });
 
+  it('publishes the full quest name as the proposal title', async () => {
+    const longName = 'Ponta do Sol demo community works well on live Hypha';
+    expect(longName.length).toBeGreaterThan(50);
+
+    window.sessionStorage.setItem(
+      questCreateSessionKey(SPACE),
+      JSON.stringify({
+        draft: emptyDraft({
+          name: longName,
+          goal: 'Verify that the quest flow works end-to-end.',
+          scopeIn: ['Create the quest in this sandbox'],
+        }),
+        messages: [],
+        step: 4,
+        pending: null,
+        checkpoint: null,
+        draftId: 4,
+        updatedAt: '2026-11-09T20:02:00.000Z',
+        authorPersonId: 7,
+      }),
+    );
+    harness.createSpaceQuestRequest.mockResolvedValue({
+      slug: 'quest-test',
+      name: longName,
+      goal: 'Verify that the quest flow works end-to-end.',
+      scopeIn: ['Create the quest in this sandbox'],
+      scopeOut: [],
+      scopeInMarkdown: '',
+      scopeOutMarkdown: '',
+      successCriteria: '',
+      rewards: [],
+      targetDate: '2026-01-01',
+      leadName: 'Vlad Hramtsov',
+      milestones: [],
+      members: [],
+    });
+    harness.createAgreement.mockResolvedValue({
+      id: 44,
+      slug: 'quest-test-proposal',
+    });
+
+    render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+    expect(
+      (await screen.findByTestId('draft-section-name')).textContent,
+    ).toContain(longName);
+    await waitFor(() => {
+      expect(
+        (screen.getByTestId('create-quest-button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('create-quest-button'));
+    fireEvent.click(
+      await screen.findByTestId('confirm-create-proposal-button'),
+    );
+
+    await waitFor(() => {
+      expect(harness.createAgreement).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: longName,
+          label: 'Quest',
+        }),
+      );
+    });
+  });
+
   it('keeps local pending only when the restored revision matches', async () => {
     const localPendingGoal = 'local-pending-goal-sentinel';
     const serverPendingGoal = 'server-pending-goal-sentinel';

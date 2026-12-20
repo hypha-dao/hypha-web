@@ -3,6 +3,7 @@ import {
   QUEST_GOAL_LIMIT,
   QUEST_HEALTH_STATES,
   QUEST_MILESTONE_STATUSES,
+  QUEST_NAME_LIMIT,
   QUEST_PATCH_STATUSES,
   QUEST_RESPONSIBILITY_LIMIT,
   QUEST_SCOPE_ITEM_LIMIT,
@@ -216,7 +217,7 @@ export const schemaQuestDeliverableInput = z.object({
 
 export const schemaCreateSpaceQuest = z
   .object({
-    name: z.string().trim().min(1).max(160),
+    name: z.string().trim().min(1).max(QUEST_NAME_LIMIT),
     goal: z.string().max(QUEST_GOAL_LIMIT).default(''),
     scopeIn: z
       .array(z.string().trim().max(QUEST_SCOPE_ITEM_LIMIT))
@@ -257,7 +258,7 @@ export const schemaCreateSpaceQuest = z
   });
 
 export const schemaPatchSpaceQuest = z.object({
-  name: z.string().trim().min(1).max(160).optional(),
+  name: z.string().trim().min(1).max(QUEST_NAME_LIMIT).optional(),
   goal: z.string().max(QUEST_GOAL_LIMIT).optional(),
   scopeIn: z
     .array(z.string().trim().max(QUEST_SCOPE_ITEM_LIMIT))

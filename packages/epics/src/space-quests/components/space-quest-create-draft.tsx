@@ -1899,7 +1899,7 @@ export function SpaceQuestCreateDraft({
       let createdAgreement: Awaited<ReturnType<typeof createAgreement>>;
       try {
         createdAgreement = await createAgreement({
-          title: draftPayload.name.slice(0, 50),
+          title: createdQuest.name,
           description,
           label: QUEST_DOCUMENT_LABEL,
           creatorId: person.id,

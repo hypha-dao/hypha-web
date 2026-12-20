@@ -3,10 +3,12 @@ import 'server-only';
 import { after } from 'next/server';
 import { getCache } from '@vercel/functions';
 
+import { createSwrLocalCache } from './swr-local-cache';
+
 type Entry<T> = { value: T; storedAt: number };
 
 const sharedCache = getCache({ namespace: 'hypha-swr' });
-const localEntries = new Map<string, Entry<unknown>>();
+const localEntries = createSwrLocalCache();
 const refreshing = new Map<string, Promise<unknown>>();
 
 const LOADING_SUFFIX = ':loading';
@@ -111,8 +113,13 @@ function refresh<T>({
     }
     const value = await load();
     if (!shouldStore || shouldStore(value)) {
-      const entry: Entry<T> = { value, storedAt: Date.now() };
-      localEntries.set(key, entry);
+      const storedAt = Date.now();
+      const entry: Entry<T> = { value, storedAt };
+      localEntries.set(key, {
+        value,
+        storedAt,
+        ttlMs: ttlSeconds * 1000,
+      });
       await sharedCache
         .set(key, entry, { ttl: ttlSeconds })
         .catch((error: unknown) => {
@@ -197,16 +204,29 @@ export async function readStaleWhileRevalidate<T>(
     }
   };
 
-  let entry = localEntries.get(key);
+  const rememberLocal = (candidate: Entry<unknown>) => {
+    localEntries.set(key, {
+      value: candidate.value,
+      storedAt: candidate.storedAt,
+      ttlMs: ttlSeconds * 1000,
+    });
+  };
+  const fromLocal = (
+    stored: { value: unknown; storedAt: number } | undefined,
+  ): Entry<unknown> | undefined =>
+    stored ? { value: stored.value, storedAt: stored.storedAt } : undefined;
+
+  let local = localEntries.get(key);
   // Local entries expire like shared ones, so an instance whose refreshes
   // keep failing stops serving data past its TTL.
-  if (entry && entryAgeMs(entry) >= ttlSeconds * 1000) {
+  if (local && entryAgeMs(local) >= ttlSeconds * 1000) {
     localEntries.delete(key);
-    entry = undefined;
+    local = undefined;
   }
+  let entry: Entry<unknown> | undefined = fromLocal(local);
   if (entry && (!isWithinMaxStale(entry) || !valueIsUsable(entry))) {
     dropRejected(entry);
-    entry = localEntries.get(key);
+    entry = fromLocal(localEntries.get(key));
   }
   if (!entry || !isFresh(entry)) {
     const shared = await readShared(
@@ -220,13 +240,13 @@ export async function readStaleWhileRevalidate<T>(
       (!entry || shared.storedAt > entry.storedAt)
     ) {
       entry = shared;
-      localEntries.set(key, shared);
+      rememberLocal(shared);
     } else if (
       shared &&
       (!isWithinMaxStale(shared) || !valueIsUsable(shared))
     ) {
       dropRejected(shared);
-      entry = localEntries.get(key) ?? entry;
+      entry = fromLocal(localEntries.get(key)) ?? entry;
     }
   }
 
@@ -236,7 +256,7 @@ export async function readStaleWhileRevalidate<T>(
       coalesce.waitMs,
       (candidate) => isWithinMaxStale(candidate) && valueIsUsable(candidate),
     );
-    if (entry) localEntries.set(key, entry);
+    if (entry) rememberLocal(entry);
   }
 
   if (!entry) {

@@ -12,6 +12,7 @@ export type TtlCache<T> = {
     shouldStore?: (value: T) => boolean,
     entryTtlMs?: number,
   ): Promise<T>;
+  size(): number;
   clear(): void;
 };
 
@@ -79,6 +80,9 @@ export function createTtlCache<T>(
 
       pending.set(key, read);
       return read;
+    },
+    size() {
+      return values.size;
     },
     clear() {
       values.clear();

@@ -1409,7 +1409,7 @@ export const ProposalDetail = ({
           />
         </div>
       </div>
-      <div className="flex gap-2 justify-between">
+      <div className="flex min-w-0 gap-2 justify-between">
         <ProposalHead
           creator={creator}
           title={title}

@@ -9,6 +9,7 @@ import { PersonAvatar } from '../../../../people/components/person-avatar';
 import type { EnergyParticipantProfile } from '../../../hooks/use-space-energy';
 import { useEnergySevenDaySettled } from '../../../../common/energy-seven-day-settled';
 import { useSpaceEnergyTelemetry } from '../../../hooks/use-space-energy-telemetry';
+import { liveOwnershipSourceSeries } from './live-ownership-source-series';
 import { BarChart, type ChartSeries } from './charts';
 import { buildProductionSeries, timeframeLabels } from './dummy-data';
 import { OWNERSHIP_COLLAPSED_PERIOD } from './energy-constants';
@@ -47,6 +48,8 @@ type SourceGroup = {
   name: string;
   /** Index of this source in the registered source list (`data.sources`). */
   sourceIndex: number;
+  /** Length of the registered source list, for Azure index fallback. */
+  sourceCount: number;
   /**
    * On-chain internal price units: value / 100 = stablecoin per kWh.
    * Null when this source was not in the loaded source list.
@@ -58,13 +61,14 @@ type SourceGroup = {
 /**
  * Production series for one source under a daily/weekly/monthly granularity,
  * or the collapsed-row 7d window. Live interval telemetry when available;
- * deterministic placeholder otherwise. Production meters are reported sorted
- * by meter id, which matches the order sources are registered on-chain
- * (9001 -> first source, 9002 -> second, …).
+ * deterministic placeholder otherwise. Solar series come from
+ * `productionBySource`; battery discharge is a separate list. Match by
+ * source name; Azure-only index fallback on unfiltered production.
  */
 const useSourceProduction = (
   sourceIndex: number,
   sourceName: string,
+  sourceCount: number,
   window: OwnershipProductionWindow,
   locale: string,
   spaceSlug: string,
@@ -97,7 +101,14 @@ const useSourceProduction = (
       };
     }
     const liveSeries = live
-      ? telemetry!.productionBySource[sourceIndex]
+      ? liveOwnershipSourceSeries({
+          sourceIndex,
+          sourceName,
+          sourceCount,
+          provider: telemetry!.provider,
+          productionBySource: telemetry!.productionBySource,
+          batteryDischargeBySource: telemetry!.batteryDischargeBySource,
+        })
       : undefined;
     // Meter 0 is a community-level Hypha.API total, not a per-source series.
     if (liveSeries && liveSeries.meterId !== 0) {
@@ -135,6 +146,7 @@ const useSourceProduction = (
     telemetry,
     sourceIndex,
     sourceName,
+    sourceCount,
     window,
     isLoading,
     locale,
@@ -171,6 +183,7 @@ const OwnerEarningsChart = ({
   const production = useSourceProduction(
     group.sourceIndex,
     group.name,
+    group.sourceCount,
     granularity,
     locale,
     spaceSlug,
@@ -353,6 +366,7 @@ const SourceOwnershipCard = ({
   const production = useSourceProduction(
     group.sourceIndex,
     group.name,
+    group.sourceCount,
     OWNERSHIP_COLLAPSED_PERIOD,
     locale,
     spaceSlug,
@@ -504,12 +518,13 @@ export const OwnershipTab = ({
             meta?.displayName,
           ),
           sourceIndex: meta?.index ?? index,
+          sourceCount: data.sources?.length ?? 0,
           basePricePerKwh: meta ? meta.basePricePerKwh : null,
           owners: value.owners.sort((a, b) => b.bps - a.bps),
         };
       });
     return { groups };
-  }, [details, sourceMeta, tShared]);
+  }, [data.sources, details, sourceMeta, tShared]);
 
   const participantProfiles = data.participantProfiles;
   const groupList = useEnergyListReveal(groups);

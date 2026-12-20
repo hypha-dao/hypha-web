@@ -166,7 +166,9 @@ export function MemberEnergyHome({
     isLoading: telemetryLoading,
     error: telemetryError,
     refresh: refreshTelemetry,
-  } = useSpaceEnergyTelemetry(timeframe, spaceSlug);
+  } = useSpaceEnergyTelemetry(timeframe, spaceSlug, {
+    member: person?.address,
+  });
 
   const sourceLabels = React.useMemo(
     () =>
@@ -222,6 +224,13 @@ export function MemberEnergyHome({
         values: source.valuesKwh,
       }))
     : placeholder.perSource;
+  const batteryDischarge = live
+    ? (matchingTelemetry!.batteryDischargeBySource ?? []).map((source) => ({
+        meterId: source.meterId,
+        label: source.label,
+        values: source.valuesKwh,
+      }))
+    : [];
   const spaceConsumption = live
     ? matchingTelemetry!.consumptionKwh
     : placeholder.consumption;
@@ -231,6 +240,13 @@ export function MemberEnergyHome({
     person?.address,
     production,
     live ? matchingTelemetry!.consumptionByMeter : [],
+    {
+      batteryDischarge,
+      memberConsumptionKwh: live
+        ? matchingTelemetry!.memberConsumptionKwh
+        : undefined,
+      provider: live ? matchingTelemetry!.provider : undefined,
+    },
   );
   const youMake = sum(home.make);
   const youUse = sum(home.use);
@@ -246,9 +262,12 @@ export function MemberEnergyHome({
   const spaceUsed = live
     ? matchingTelemetry!.totals.consumedKwh
     : sum(spaceConsumption);
-  const labelledBattery = production.filter((series) =>
-    (series.label ?? '').toLowerCase().includes('battery'),
-  );
+  const labelledBattery =
+    batteryDischarge.length > 0
+      ? batteryDischarge
+      : production.filter((series) =>
+          (series.label ?? '').toLowerCase().includes('battery'),
+        );
   const batterySeries =
     labelledBattery.length > 0
       ? labelledBattery
