@@ -639,9 +639,17 @@ html:has([data-space-theme='fixed']) .text-accent-contrast {
   color: var(--space-accent-contrast, var(--space-theme-ink)) !important;
 }
 
-[data-space-button='soft'] :is(button, a.inline-flex):not(.rounded-full),
+/*
+ * Button shape is for compact controls. Stacked tiles and choice cards
+ * (Images, Video, voting-method templates) are buttons too; a pill radius
+ * turns a square tile into a circle and a template card into an oval.
+ */
+[data-space-button='soft']
+  :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full),
 html:has([data-space-button='soft'])
-  :is(button, a.inline-flex):not(.rounded-full):not(header *),
+  :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full):not(
+    header *
+  ),
 [data-space-button='soft'] div.border:not(.rounded-full):not(:has(div)),
 html:has([data-space-button='soft'])
   div.border:not(.rounded-full):not(:has(div)):not(header *) {
@@ -650,14 +658,14 @@ html:has([data-space-button='soft'])
 
 [data-space-button='pill']
   :is(
-    button,
+    button:not(.flex-col):not(.h-full),
     a.inline-flex,
     [role='tab'],
     .inline-flex.rounded-none.border
   ):not(.rounded-full),
 html:has([data-space-button='pill'])
   :is(
-    button,
+    button:not(.flex-col):not(.h-full),
     a.inline-flex,
     [role='tab'],
     .inline-flex.rounded-none.border
@@ -669,13 +677,17 @@ html:has([data-space-button='pill'])
   :is(
     .craft-card,
     .craft-card-interactive,
-    .rounded-none.border.bg-background-2.text-card-foreground
+    .rounded-none.border.bg-background-2.text-card-foreground,
+    button.flex-col.border,
+    button.h-full.border
   ),
 html:has([data-space-card='soft'])
   :is(
     .craft-card,
     .craft-card-interactive,
-    .rounded-none.border.bg-background-2.text-card-foreground
+    .rounded-none.border.bg-background-2.text-card-foreground,
+    button.flex-col.border,
+    button.h-full.border
   ):not(header *) {
   border-radius: 16px;
 }
@@ -1023,14 +1035,11 @@ html[data-theme='dark']:has([data-space-theme='fixed'])
 }
 
 .dark [data-space-theme='fixed'] [role='switch'][data-state='checked'],
-.dark-theme
-  [data-space-theme='fixed']
-  [role='switch'][data-state='checked'],
+.dark-theme [data-space-theme='fixed'] [role='switch'][data-state='checked'],
 [data-theme='dark']
   [data-space-theme='fixed']
   [role='switch'][data-state='checked'],
-html.dark:has([data-space-theme='fixed'])
-  [role='switch'][data-state='checked'],
+html.dark:has([data-space-theme='fixed']) [role='switch'][data-state='checked'],
 html.dark-theme:has([data-space-theme='fixed'])
   [role='switch'][data-state='checked'],
 html[data-theme='dark']:has([data-space-theme='fixed'])
