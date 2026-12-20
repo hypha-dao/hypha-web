@@ -29,6 +29,7 @@ export function spaceThemeScopeStyle(
     '--space-theme-ink': paint.ink,
     '--space-theme-paper-dark': paperDark,
     '--space-theme-ink-dark': inkDark,
+    '--space-theme-look': paint.template,
     '--space-theme-font':
       paint.template === 'energy'
         ? 'energy'

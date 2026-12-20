@@ -319,6 +319,7 @@ export function SpaceAccentFromImages({
       ref={ref}
       data-space-accent-scope
       data-space-theme={fixedStyle ? 'fixed' : undefined}
+      data-space-look={fixedTheme ? fixedTheme.template : undefined}
       data-space-button={fixedTheme ? fixedTheme.button : undefined}
       data-space-card={fixedTheme?.card === 'soft' ? 'soft' : undefined}
       data-space-label={

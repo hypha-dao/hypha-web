@@ -21,5 +21,18 @@ describe('space theme scope style', () => {
     expect(style['--space-theme-paper-dark']).toBe('#0e221d');
     expect(style['--space-theme-selection']).toBe('#367650');
     expect(style['--space-theme-selection-dark']).toBe('#7fbf94');
+    expect(style['--space-theme-look']).toBe('brand');
+  });
+
+  it('marks an Energy paint so brand button rules stay off', () => {
+    const style = spaceThemeScopeStyle({
+      template: 'energy',
+      accent: '#6ccb3f',
+      accentDeep: '#3d7821',
+      paper: '#f4f1e8',
+      ink: '#0b1410',
+      button: 'square',
+    }) as Record<string, string>;
+    expect(style['--space-theme-look']).toBe('energy');
   });
 });

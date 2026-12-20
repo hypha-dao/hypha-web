@@ -560,6 +560,7 @@ export function NewQuestTaskModal({
               type="button"
               colorVariant="neutral"
               className="bg-foreground text-background hover:bg-foreground/90"
+              data-space-primary=""
               disabled={saving}
               onClick={() => void handleCreate()}
               data-testid="new-task-create"

@@ -1345,6 +1345,47 @@ html[data-theme='dark']:has([data-space-selection])
   ) !important;
 }
 
+/*
+ * Quest and other space actions that still use the inverted ink fill.
+ * A brand look paints those main actions with the accent. Hypha and Energy
+ * keep the inverted fill.
+ */
+html:has([data-space-look='brand']) [data-space-primary] {
+  background-color: var(
+    --space-accent-solid,
+    var(--space-theme-accent)
+  ) !important;
+  background-image: none !important;
+  color: var(--space-accent-contrast, var(--space-theme-ink)) !important;
+  border-color: transparent !important;
+}
+
+html:has([data-space-look='brand']) [data-space-primary]:hover {
+  background-color: var(
+    --space-accent-solid-hover,
+    var(--space-theme-accent)
+  ) !important;
+  background-image: none !important;
+}
+
+html:has([data-space-look='brand']):has([data-space-fill='gradient'])
+  [data-space-primary] {
+  background-image: linear-gradient(
+    90deg,
+    var(--space-theme-accent),
+    var(--space-theme-accent-end, var(--space-theme-accent))
+  ) !important;
+}
+
+html:has([data-space-look='brand']):has([data-space-fill='gradient'])
+  [data-space-primary]:hover {
+  background-image: linear-gradient(
+    90deg,
+    var(--space-accent-solid-hover, var(--space-theme-accent)),
+    var(--space-theme-accent-end, var(--space-theme-accent))
+  ) !important;
+}
+
 html:has([data-space-theme='fixed']:not([data-space-font='energy']))
   [data-space-status] {
   border-radius: var(--space-button-radius, 0px) !important;

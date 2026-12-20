@@ -441,6 +441,7 @@ function ModalFooter({
         colorVariant="neutral"
         disabled={disabled}
         className="bg-foreground text-background hover:bg-foreground/90"
+        data-space-primary=""
         onClick={onSave}
       >
         Save
@@ -1803,6 +1804,7 @@ export function EditQuestMembersModal({
             onClick={handleAddMemberToQuest}
             disabled={!selectedPerson}
             className="bg-foreground text-background hover:bg-foreground/90"
+            data-space-primary=""
           >
             Add to quest
           </Button>

@@ -2307,6 +2307,7 @@ export function SpaceQuestCreateDraft({
                     disabled={submitting || createProposalBlocked}
                     onClick={() => setConfirmOpen(true)}
                     data-testid="create-quest-button"
+                    data-space-primary=""
                     className="bg-foreground text-background hover:bg-foreground/90"
                   >
                     {tDrafts('confirm.submit')}
@@ -2822,6 +2823,7 @@ export function SpaceQuestCreateDraft({
                   disabled={createProposalBlocked}
                   onClick={() => void handleConfirmCreateProposal()}
                   data-testid="confirm-create-proposal-button"
+                  data-space-primary=""
                   className="bg-foreground text-background hover:bg-foreground/90"
                 >
                   {tDrafts('confirm.submit')}
@@ -2871,6 +2873,7 @@ export function SpaceQuestCreateDraft({
                   type="button"
                   onClick={() => void keepDraftAndLeave()}
                   data-testid="keep-quest-draft-button"
+                  data-space-primary=""
                   className="bg-foreground text-background hover:bg-foreground/90"
                 >
                   {tDrafts('drafts.keep')}

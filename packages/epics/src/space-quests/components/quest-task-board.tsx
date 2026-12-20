@@ -300,6 +300,7 @@ export function QuestTaskBoard({
             <Button
               type="button"
               className="shrink-0 bg-foreground text-background hover:bg-foreground/90"
+              data-space-primary=""
               onClick={() => onNewTask()}
               data-testid="quest-new-task"
             >

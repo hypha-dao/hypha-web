@@ -73,6 +73,7 @@ export function SpaceThemeFrame({
   const fontKind = spaceThemeStyleValue(paintStyle, '--space-theme-font');
   const energyType = fontKind === 'energy';
   const brandType = fontKind === 'brand';
+  const look = spaceThemeStyleValue(paintStyle, '--space-theme-look');
   const cardSoft =
     spaceThemeStyleValue(paintStyle, '--space-card-radius') === '16px';
   const gradient = Boolean(
@@ -91,6 +92,7 @@ export function SpaceThemeFrame({
       className={cn(className)}
       data-space-accent-scope=""
       data-space-theme="fixed"
+      data-space-look={look === 'brand' || look === 'energy' ? look : undefined}
       data-space-button={button}
       data-space-card={cardSoft ? 'soft' : undefined}
       data-space-label={sentence ? 'sentence' : undefined}
