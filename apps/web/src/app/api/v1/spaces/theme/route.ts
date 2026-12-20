@@ -114,9 +114,9 @@ function parseThemeJson(raw: unknown): SpaceTheme | null {
       fontBody: parsed.fontBody,
       card: parsed.card,
       labelCase: parsed.labelCase,
-      paperDark: parsed.paperDark,
-      inkDark: parsed.inkDark,
-      accentEnd: parsed.accentEnd,
+      paperDark: asHexColor(parsed.paperDark),
+      inkDark: asHexColor(parsed.inkDark),
+      accentEnd: asHexColor(parsed.accentEnd),
     });
   } catch {
     return null;
@@ -170,27 +170,37 @@ function normalizeThemeLink(value: string): string {
 
 async function pinnedAddress(
   host: string,
-): Promise<{ address: string; family: 4 | 6 } | null> {
+): Promise<
+  | { status: 'ok'; address: string; family: 4 | 6 }
+  | { status: 'blocked' }
+  | { status: 'unresolved' }
+> {
   const bare = host.replace(/^\[|\]$/g, '');
-  if (isBlockedIp(bare)) return null;
+  if (isBlockedIp(bare)) return { status: 'blocked' };
   if (bare.includes(':') || /^\d{1,3}(\.\d{1,3}){3}$/.test(bare)) {
-    return { address: bare, family: bare.includes(':') ? 6 : 4 };
+    return {
+      status: 'ok',
+      address: bare,
+      family: bare.includes(':') ? 6 : 4,
+    };
   }
   let records: Array<{ address: string; family: number }>;
   try {
     records = await dnsLookup(bare, { all: true, verbatim: true });
   } catch {
-    return null;
+    return { status: 'unresolved' };
   }
-  if (
-    records.length === 0 ||
-    records.some((record) => isBlockedIp(record.address))
-  ) {
-    return null;
+  if (records.length === 0) return { status: 'unresolved' };
+  if (records.some((record) => isBlockedIp(record.address))) {
+    return { status: 'blocked' };
   }
   const chosen = records[0];
-  if (!chosen) return null;
-  return { address: chosen.address, family: chosen.family === 6 ? 6 : 4 };
+  if (!chosen) return { status: 'unresolved' };
+  return {
+    status: 'ok',
+    address: chosen.address,
+    family: chosen.family === 6 ? 6 : 4,
+  };
 }
 
 function readPinned(
@@ -359,7 +369,12 @@ async function readPublicReference(link: string): Promise<ReferenceResult> {
     );
     if (!looked.ok) return { kind: 'error', code: 'link_unread' };
     const target = looked.value;
-    if (!target) return { kind: 'error', code: 'link_private' };
+    if (target.status === 'blocked') {
+      return { kind: 'error', code: 'link_private' };
+    }
+    if (target.status !== 'ok') {
+      return { kind: 'error', code: 'link_unread' };
+    }
     const read = await readPinned(url, target, remainingMs(deadlineAt));
     if ('code' in read) return { kind: 'error', code: read.code };
     if ('redirect' in read) {

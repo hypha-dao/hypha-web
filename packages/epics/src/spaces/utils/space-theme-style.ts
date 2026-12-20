@@ -2,6 +2,7 @@ import type * as React from 'react';
 import {
   accentHoverFill,
   brandFontStack,
+  darkAccentText,
   type SpaceThemePaint,
 } from '@hypha-platform/core/space/theme';
 
@@ -39,6 +40,15 @@ export function spaceThemeScopeStyle(
         }
       : {}),
     ...(paint.accentEnd ? { '--space-theme-accent-end': paint.accentEnd } : {}),
+    ...(paint.paperDark
+      ? {
+          '--space-theme-accent-text': darkAccentText(
+            paint.accent,
+            paint.paperDark,
+            inkDark,
+          ),
+        }
+      : {}),
     '--space-accent-solid': paint.accent,
     '--space-accent-solid-hover': accentHoverFill(paint.accent, paint.ink),
     '--space-accent-contrast': paint.ink,

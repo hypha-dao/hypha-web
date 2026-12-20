@@ -437,10 +437,13 @@ html.dark-theme:has([data-space-theme='fixed']),
 html[data-theme='dark']:has([data-space-theme='fixed']) {
   --space-accent: var(--space-theme-accent);
   --space-spot: var(--space-theme-accent);
-  --space-accent-fg: var(--space-theme-accent);
+  --space-accent-fg: var(--space-theme-accent-text, var(--space-theme-accent));
   --space-accent-deep: var(--space-theme-accent);
-  --space-tab-active-border: var(--space-theme-accent);
-  --ring: var(--space-theme-accent);
+  --space-tab-active-border: var(
+    --space-theme-accent-text,
+    var(--space-theme-accent)
+  );
+  --ring: var(--space-theme-accent-text, var(--space-theme-accent));
   --page-background: var(--space-theme-ink);
   --color-page-background: var(--space-theme-ink);
   --hypha-paper: var(--space-theme-paper);
@@ -491,8 +494,8 @@ html[data-theme='dark']:has([data-space-theme='fixed']) {
   --color-border: color-mix(in srgb, var(--space-theme-paper) 16%, transparent);
   --accent-9: var(--space-theme-accent);
   --color-accent-9: var(--space-theme-accent);
-  --accent-11: var(--space-theme-accent);
-  --color-accent-11: var(--space-theme-accent);
+  --accent-11: var(--space-theme-accent-text, var(--space-theme-accent));
+  --color-accent-11: var(--space-theme-accent-text, var(--space-theme-accent));
   --accent-contrast: var(--space-theme-ink);
   --color-accent-contrast: var(--space-theme-ink);
   --neutral-1: var(--space-theme-ink);
@@ -638,10 +641,10 @@ html:has([data-space-theme='fixed']) .text-accent-contrast {
 
 [data-space-button='soft'] :is(button, a.inline-flex):not(.rounded-full),
 html:has([data-space-button='soft'])
-  :is(button, a.inline-flex):not(.rounded-full),
+  :is(button, a.inline-flex):not(.rounded-full):not(header *),
 [data-space-button='soft'] div.border:not(.rounded-full):not(:has(div)),
 html:has([data-space-button='soft'])
-  div.border:not(.rounded-full):not(:has(div)) {
+  div.border:not(.rounded-full):not(:has(div)):not(header *) {
   border-radius: 8px;
 }
 
@@ -658,14 +661,22 @@ html:has([data-space-button='pill'])
     a.inline-flex,
     [role='tab'],
     .inline-flex.rounded-none.border
-  ):not(.rounded-full) {
+  ):not(.rounded-full):not(header *) {
   border-radius: 999px;
 }
 
 [data-space-card='soft']
-  :is(.craft-card, .craft-card-interactive, .rounded-none.shadow-none.border),
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .rounded-none.border.bg-background-2.text-card-foreground
+  ),
 html:has([data-space-card='soft'])
-  :is(.craft-card, .craft-card-interactive, .rounded-none.shadow-none.border) {
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .rounded-none.border.bg-background-2.text-card-foreground
+  ):not(header *) {
   border-radius: 16px;
 }
 

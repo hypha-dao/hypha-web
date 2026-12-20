@@ -199,6 +199,42 @@ function optionalHex(value: unknown): string | undefined {
   return isHexColor(trimmed) ? trimmed.toLowerCase() : undefined;
 }
 
+function mixHex(a: string, b: string, amount: number): string {
+  const from = rgb(a);
+  const to = rgb(b);
+  return toHex(
+    from[0] + (to[0] - from[0]) * amount,
+    from[1] + (to[1] - from[1]) * amount,
+    from[2] + (to[2] - from[2]) * amount,
+  );
+}
+
+/** True when every sampled stop of a two-stop fill stays readable on `ink`. */
+export function gradientLabelReadable(
+  start: string,
+  end: string,
+  ink: string,
+): boolean {
+  for (let step = 0; step <= 8; step += 1) {
+    if (contrastRatio(mixHex(start, end, step / 8), ink) < CONTRAST_MIN) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Accent text on a custom dark page. Falls back to the dark ink when needed. */
+export function darkAccentText(
+  accent: string,
+  paperDark: string,
+  fallback: string,
+): string {
+  if (contrastRatio(accent, paperDark) >= CONTRAST_MIN) return accent;
+  const fitted = fitAgainst(accent, paperDark);
+  if (fitted && contrastRatio(fitted, paperDark) >= CONTRAST_MIN) return fitted;
+  return fallback;
+}
+
 const FONT_NAME = /^[A-Za-z][A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/;
 
 /** Faces already loaded with the app. Other brand faces come from Google Fonts. */
@@ -425,7 +461,10 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   const paperIn = optionalHex(draft.paper) ?? ENERGY_SPACE_THEME.paper!;
   const inkIn = optionalHex(draft.ink) ?? ENERGY_SPACE_THEME.ink!;
   const deepIn = optionalHex(draft.accentDeep) ?? accentIn;
-  const requested = draft.button?.trim().toLowerCase();
+  const requested =
+    typeof draft.button === 'string'
+      ? draft.button.trim().toLowerCase()
+      : undefined;
   const button: SpaceButtonShape =
     requested === 'pill' ? 'pill' : requested === 'soft' ? 'soft' : 'square';
   const fontHeading = optionalFontName(draft.fontHeading);
@@ -507,7 +546,11 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   let accentEnd = accentEndIn?.toLowerCase();
   if (accentEnd) {
     accentEnd = fitAgainst(accentEnd, ink) ?? undefined;
-    if (accentEnd && contrastRatio(accentEnd, ink) < CONTRAST_MIN) {
+    if (
+      accentEnd &&
+      (contrastRatio(accentEnd, ink) < CONTRAST_MIN ||
+        !gradientLabelReadable(accent, accentEnd, ink))
+    ) {
       accentEnd = undefined;
     }
   }

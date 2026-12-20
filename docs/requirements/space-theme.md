@@ -53,7 +53,7 @@ These come with the theme. They are not extra settings:
 - Solid buttons keep the accent fill, or a brand gradient when the references show one. The label is the ink. On Energy that is `#0b1410` on `#6ccb3f`.
 - Selected navigation uses a pale tint of the accent as its fill. The label stays ink on paper, and paper on ink in dark mode.
 - Key figures and the focus ring use a contrast-adjusted shade of the accent for that surface. On Energy in light mode that is accent deep `#3d7821` on paper `#f4f1e8`, which clears 4.5:1. In dark mode they use the accent `#6ccb3f` on ink `#0b1410`. The bright accent is not used as text on the light paper.
-- The AI must pass a contrast check before the member sees a preview. If the brand colour fails, the AI adjusts the button fill or the text on it and says so in one line. Brand ink is also the call canvas, so white call labels must clear 4.5:1 on it.
+- The AI must pass a contrast check before the member sees a preview. If the brand colour fails, the AI adjusts the button fill or the text on it and says so in one line. Brand ink is also the call canvas, so white call labels must clear 4.5:1 on it. A button gradient is kept only when the label stays readable across the fill. On a custom dark page, accent text is adjusted when the bright accent fails 4.5:1.
 - Preview paints the space behind the panel immediately. **Apply** saves. Closing without Apply discards.
 - **Reset** returns the space to its default (Energy if energy is enabled, otherwise Hypha).
 

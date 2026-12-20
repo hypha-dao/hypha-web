@@ -9,6 +9,8 @@ import {
   resolveSpaceThemePaint,
   brandGoogleFontsHref,
   optionalFontName,
+  darkAccentText,
+  gradientLabelReadable,
 } from '../theme';
 
 describe('resolveSpaceThemePaint', () => {
@@ -185,6 +187,15 @@ describe('fitBrandTheme', () => {
     expect(fitBrandTheme({ accent: '#1144aa' }).button).toBe('square');
   });
 
+  it('falls back to square when the model button is not text', () => {
+    expect(
+      fitBrandTheme({
+        accent: '#1144aa',
+        button: 4 as unknown as string,
+      }).button,
+    ).toBe('square');
+  });
+
   it('keeps a pill when the references show fully rounded ends', () => {
     expect(fitBrandTheme({ accent: '#1144aa', button: 'pill' }).button).toBe(
       'pill',
@@ -260,6 +271,26 @@ describe('fitBrandTheme', () => {
     expect(contrastRatio(fitted.paperDark!, '#ffffff')).toBeGreaterThanOrEqual(
       4.5,
     );
+    expect(
+      gradientLabelReadable(fitted.accent!, fitted.accentEnd!, fitted.ink!),
+    ).toBe(true);
+  });
+
+  it('drops a gradient whose middle fails the button label', () => {
+    const fitted = fitBrandTheme({
+      accent: '#000000',
+      accentDeep: '#000000',
+      paper: '#ffffff',
+      ink: '#767676',
+      accentEnd: '#ffffff',
+    });
+    expect(fitted.accentEnd).toBeUndefined();
+    expect(fitted.note).toBe('adjusted');
+  });
+
+  it('fits accent text against a custom dark page', () => {
+    const text = darkAccentText('#6ccb3f', '#336633', '#ffffff');
+    expect(contrastRatio(text, '#336633')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('darkens a light brand ink so white call labels stay readable', () => {
