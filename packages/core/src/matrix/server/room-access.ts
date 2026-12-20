@@ -58,8 +58,8 @@ import {
  * that cannot be established admits nobody.
  */
 
-/** The signed-in person; all three belong to the same verified session. */
-type RoomCaller = { personId: number; matrixUserId: string; authToken: string };
+/** The signed-in person; both belong to the same verified session. */
+type RoomCaller = { matrixUserId: string; authToken: string };
 
 type BotAccess = { homeserver: string; botToken: string };
 
@@ -470,12 +470,8 @@ async function addableInvitees(
   if (!isDiscussion) return none;
   const space = await spaceOfRecords(room, records, { db });
   if (!space) return none;
-  if (
-    !(await isSpaceMember(space.slug, caller.authToken)) &&
-    !(await isOwnJoinRequest(records, caller.personId, { db }))
-  ) {
-    return none;
-  }
+  // Someone asking to join may discuss their request, but only members bring others in.
+  if (!(await isSpaceMember(space.slug, caller.authToken))) return none;
   const people = await findPeopleByMatrixUserIds(
     { matrixUserIds: invitees },
     { db },

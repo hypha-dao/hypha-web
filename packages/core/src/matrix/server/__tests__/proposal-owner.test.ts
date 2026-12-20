@@ -38,6 +38,10 @@ describe('findProposalOwner', () => {
     });
   });
 
+  it('keeps the person when only the title matches', async () => {
+    expect((await owner('Invite Space', 'Funding'))!.creatorId).toBe(42);
+  });
+
   it('answers null for a proposal that is not there', async () => {
     expect(
       await findProposalOwner({ documentId: 1 }, { db: dbWith([]) }),

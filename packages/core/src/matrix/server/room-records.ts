@@ -273,11 +273,12 @@ export async function findProposalOwner(
     )
     .limit(1);
   if (!row) return null;
-  const spaceMade = row.title === SPACE_MADE_PROPOSAL_TITLE;
+  const joinRequest = row.label === JOIN_REQUEST_LABEL;
+  const spaceMade = joinRequest && row.title === SPACE_MADE_PROPOSAL_TITLE;
   return {
     spaceId: row.spaceId,
     creatorId: spaceMade ? null : row.creatorId,
-    joinRequest: row.label === JOIN_REQUEST_LABEL,
+    joinRequest,
   };
 }
 

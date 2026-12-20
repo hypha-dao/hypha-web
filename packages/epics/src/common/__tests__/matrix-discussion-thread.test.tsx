@@ -4,7 +4,7 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMentionCandidate } from '../human-chat-panel';
 
@@ -38,6 +38,10 @@ const matrix = vi.hoisted(() => {
   };
   return {
     chatBarMentions: [] as ChatMentionCandidate[][],
+    chatBar: null as null | {
+      onChange: (value: string) => void;
+      onSend: () => Promise<void>;
+    },
     kick,
     ensureRoomMembers,
     client,
@@ -121,9 +125,14 @@ vi.mock('@hypha-platform/core/client', async () => {
 vi.mock('../human-chat-panel', () => ({
   HumanChatPanelChatBar: ({
     mentionCandidates,
+    onChange,
+    onSend,
   }: {
     mentionCandidates?: ChatMentionCandidate[];
+    onChange: (value: string) => void;
+    onSend: () => Promise<void>;
   }) => {
+    matrix.chatBar = { onChange, onSend };
     matrix.chatBarMentions.push(mentionCandidates ?? []);
     return <div data-testid="chat-bar" />;
   },
@@ -139,6 +148,7 @@ vi.mock('../human-chat-panel/use-chat-room-typing', () => ({
 }));
 
 import { HYPHA_ROOM_TYPES } from '@hypha-platform/core/client';
+import { formatComposerMentionToken } from '../human-chat-panel/human-chat-display-mention';
 import { MatrixDiscussionThread } from '../matrix-discussion-thread';
 import {
   ActionCapabilitiesProvider,
@@ -210,6 +220,47 @@ describe('MatrixDiscussionThread agent row', () => {
     expect(
       lastMentions().some((c) => c.userId === '@hypha-bot:example.org'),
     ).toBe(false);
+  });
+});
+
+describe('MatrixDiscussionThread mentions', () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    ['tells the author when a mentioned person was not added', true],
+    ['says nothing when everyone mentioned was added', false],
+  ])('%s', async (_name, refused) => {
+    render(thread());
+    await waitFor(() => {
+      expect(lastMentions().some((c) => c.userId === '@ada:example.org')).toBe(
+        true,
+      );
+      expect(matrix.ensureRoomMembers).toHaveBeenCalled();
+    });
+    matrix.ensureRoomMembers.mockClear();
+    if (refused) {
+      matrix.ensureRoomMembers.mockResolvedValueOnce([
+        '@ada:example.org',
+      ] as never);
+    }
+    const ada = lastMentions().find((c) => c.userId === '@ada:example.org')!;
+    act(() =>
+      matrix.chatBar!.onChange(
+        `${formatComposerMentionToken(ada.displayLabel)}can you check?`,
+      ),
+    );
+    await act(() => matrix.chatBar!.onSend());
+
+    expect(matrix.ensureRoomMembers).toHaveBeenCalledWith(
+      '!proposal:example.org',
+      ['@ada:example.org'],
+    );
+    expect(screen.queryByText('discussionMentionNotNotified') !== null).toBe(
+      refused,
+    );
   });
 });
 

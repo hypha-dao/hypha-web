@@ -276,11 +276,7 @@ export async function addRoomMembersAction(
       {
         roomId,
         matrixUserIds: invitees,
-        caller: {
-          personId: person.id,
-          matrixUserId,
-          authToken: authToken as string,
-        },
+        caller: { matrixUserId, authToken: authToken as string },
       },
       { db },
     );

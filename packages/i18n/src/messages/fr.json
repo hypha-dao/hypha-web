@@ -3997,6 +3997,7 @@
     "mentionOpenFallbackRoom": "Impossible de résoudre ce salon depuis votre contexte local. Ouvrez l'espace concerné puis réessayez.",
     "mentionOpenFallbackMissingMessage": "Ce message de mention n'est pas encore disponible dans la chronologie chargée. Réessayez dans un instant.",
     "signalMentionNotNotified": "{names} n’a pas pu être ajouté à ce chat du signal et n’a donc pas été notifié.",
+    "discussionMentionNotNotified": "{names} n’a pas pu être ajouté à ce chat et n’a donc pas été notifié.",
     "groupChatMenu": "Options du groupe",
     "renameGroup": "Renommer le groupe",
     "renameGroupTitle": "Renommer ce groupe",

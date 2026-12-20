@@ -607,7 +607,7 @@ describe('creating a room', () => {
     },
   );
 
-  it('join request: the person asking opens its room and adds members', async () => {
+  it('join request: the person asking opens its room, and adds nobody', async () => {
     world.proposalCreatorId = PEOPLE.outsider!.id;
     world.joinRequest = true;
     const result = await create('outsider', {
@@ -622,11 +622,12 @@ describe('creating a room', () => {
     link('proposal');
     expect(await join('outsider')).toEqual({ joined: true });
     const { failed } = await addRoomMembersAction(
-      { roomId: ROOM, matrixUserIds: [mxid('peer'), mxid('chain')] },
+      { roomId: ROOM, matrixUserIds: [mxid('peer')] },
       as('outsider'),
     );
-    expect(failed).toEqual([mxid('chain')]);
-    expect(membership('peer')).toBe('join');
+    expect(failed).toEqual([mxid('peer')]);
+    expect(membership('peer')).toBeUndefined();
+    expect(await join('peer')).toEqual({ joined: true });
   });
 
   it('other proposals: a creator who is not a member stays out', async () => {

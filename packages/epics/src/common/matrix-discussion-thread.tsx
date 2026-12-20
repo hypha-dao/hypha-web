@@ -1107,7 +1107,21 @@ export function MatrixDiscussionThread({
           }
         }
         if (mentionUserIds.length > 0) {
-          void ensureRoomMembers(targetRoom, mentionUserIds);
+          void ensureRoomMembers(targetRoom, mentionUserIds).then((failed) => {
+            if (roomIdRef.current !== targetRoom) return;
+            const room = client?.getRoom(targetRoom);
+            const missed = mentionUserIds.filter(
+              (id) =>
+                failed.includes(id) &&
+                room?.getMember(id)?.membership !== 'join',
+            );
+            if (missed.length === 0) return;
+            setComposerError(
+              tChat('discussionMentionNotNotified', {
+                names: missed.map(resolveTypingName).join(', '),
+              }),
+            );
+          });
         }
         if (agentReplies) {
           await inviteMatrixAgentIfNeeded(client, targetRoom, mentionUserIds);
@@ -1146,6 +1160,7 @@ export function MatrixDiscussionThread({
     persistRoomId,
     refreshRoomMessages,
     replyDraft,
+    resolveTypingName,
     roomId,
     sendMatrixMessage,
     setComposerTyping,
