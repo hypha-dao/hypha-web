@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   requireSignedInPerson: vi.fn(),
   updateSpaceBySlug: vi.fn(),
   authorizeSpacePanelInteraction: vi.fn(),
+  checkRoomLink: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -20,6 +21,16 @@ vi.mock('../authorize-space-panel-interaction', () => ({
   authorizeSpacePanelInteraction: mocks.authorizeSpacePanelInteraction,
 }));
 
+vi.mock('../../../matrix/server/room-access', () => ({
+  checkRoomLink: mocks.checkRoomLink,
+  roomLinkRefusal: (check: string) =>
+    check === 'linked'
+      ? 'This chat room is already used elsewhere.'
+      : check === 'unfit'
+      ? 'This chat room cannot be used here.'
+      : null,
+}));
+
 import { updateSpaceBySlugAction } from '../actions';
 
 const db = { name: 'db' };
@@ -28,6 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.requireSignedInPerson.mockResolvedValue({ id: 7 });
   mocks.updateSpaceBySlug.mockResolvedValue({ id: 1, slug: 'garden' });
+  mocks.checkRoomLink.mockResolvedValue('ok');
 });
 
 describe('updateSpaceBySlugAction', () => {
@@ -66,6 +78,46 @@ describe('updateSpaceBySlugAction', () => {
       { slug: 'garden', chatRoomId: '!room:example.org' },
       { db },
     );
+  });
+
+  it('refuses a room another record already uses', async () => {
+    mocks.authorizeSpacePanelInteraction.mockResolvedValue({
+      authorized: true,
+      person: { id: 7 },
+    });
+    mocks.checkRoomLink.mockResolvedValueOnce('linked');
+
+    await expect(
+      updateSpaceBySlugAction(
+        { slug: 'garden', chatRoomId: '!room:example.org' },
+        { authToken: 'token' },
+      ),
+    ).rejects.toThrow('This chat room is already used elsewhere.');
+    expect(mocks.checkRoomLink).toHaveBeenCalledWith(
+      {
+        roomId: '!room:example.org',
+        owner: { kind: 'space', slug: 'garden' },
+        personId: expect.any(Number),
+      },
+      { db },
+    );
+    expect(mocks.updateSpaceBySlug).not.toHaveBeenCalled();
+  });
+
+  it('refuses a room that was not made for a Space', async () => {
+    mocks.authorizeSpacePanelInteraction.mockResolvedValue({
+      authorized: true,
+      person: { id: 7 },
+    });
+    mocks.checkRoomLink.mockResolvedValueOnce('unfit');
+
+    await expect(
+      updateSpaceBySlugAction(
+        { slug: 'garden', chatRoomId: '!room:example.org' },
+        { authToken: 'token' },
+      ),
+    ).rejects.toThrow('This chat room cannot be used here.');
+    expect(mocks.updateSpaceBySlug).not.toHaveBeenCalled();
   });
 
   it('drops the on-chain id and address from the input before writing', async () => {

@@ -76,6 +76,7 @@ import {
   headingForSectionKey,
   QUEST_HELPER_AUTHOR_ID,
   QUEST_HELPER_NAME,
+  MatrixRoomMembersOnlyError,
 } from '@hypha-platform/core/client';
 import {
   isChatPanelAudioFile,
@@ -4292,8 +4293,6 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     ) {
       return;
     }
-    const ecosystemSlug =
-      (rootSpace?.slug?.trim() || spaceSlug).trim() || spaceSlug;
     const joinedKey = openingEcosystem
       ? `ecosystem:${spaceSlug}`
       : openingPublic
@@ -4331,7 +4330,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
 
         if (openingEcosystem) {
           const { roomId: ecosystemRoomId } = await ensureEcosystemRoom(
-            ecosystemSlug,
+            spaceSlug,
           );
           targetRoomId = ecosystemRoomId;
         } else if (openingPublic) {
@@ -4405,7 +4404,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
             }
             const { roomId: newRoomId } = await createRoom(
               `space-${spaceSlug}`,
-              { roomType: HYPHA_ROOM_TYPES.space },
+              { roomType: HYPHA_ROOM_TYPES.space, spaceSlug },
             );
             if (!newRoomId) {
               throw new Error('Failed to create room: empty roomId returned');
@@ -4441,7 +4440,11 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
       } catch (err) {
         if (!cancelled && joinEpochRef.current === joinEpoch) {
           console.error('[HumanRightPanel] Failed to join room:', err);
-          setError('Failed to join chat room');
+          setError(
+            err instanceof MatrixRoomMembersOnlyError
+              ? t('membersOnlyRoom')
+              : 'Failed to join chat room',
+          );
           setIsJoining(false);
         }
       }
@@ -4829,6 +4832,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
           const { roomId: newRoomId } = await promiseWithTimeout(
             matrixRef.current.createRoom(`space-${openingSpaceSlug}`, {
               roomType: HYPHA_ROOM_TYPES.space,
+              spaceSlug: openingSpaceSlug,
             }),
             COHERENCE_ROOM_JOIN_TIMEOUT_MS,
             'Space room create timed out',
@@ -5048,7 +5052,11 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
             '[HumanRightPanel] Failed to join coherence room:',
             err,
           );
-          setError(t('failedToJoinRoom'));
+          setError(
+            err instanceof MatrixRoomMembersOnlyError
+              ? t('membersOnlyRoom')
+              : t('failedToJoinRoom'),
+          );
           setIsJoining(false);
         }
       }

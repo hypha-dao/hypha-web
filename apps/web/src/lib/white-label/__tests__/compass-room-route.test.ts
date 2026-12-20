@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { authorize, storeRoom, saveDraft } = vi.hoisted(() => ({
+const { authorize, storeRoom, saveDraft, linkedElsewhere } = vi.hoisted(() => ({
   authorize: vi.fn(),
+  linkedElsewhere: vi.fn(),
   storeRoom: vi.fn(),
   saveDraft: vi.fn(),
 }));
@@ -9,6 +10,13 @@ const { authorize, storeRoom, saveDraft } = vi.hoisted(() => ({
 vi.mock('@hypha-platform/core/server', () => ({
   discardSpaceContextSectionSuggestion: vi.fn(),
   getSpaceContextSection: vi.fn(),
+  checkRoomLink: linkedElsewhere,
+  roomLinkRefusal: (check: string) =>
+    check === 'linked'
+      ? 'This chat room is already used elsewhere.'
+      : check === 'unfit'
+      ? 'This chat room cannot be used here.'
+      : null,
   isSpaceContextSectionKey: () => true,
   saveSpaceContextSectionDraft: saveDraft,
   schemaPatchSpaceContextSection: {
@@ -41,6 +49,7 @@ const patch = (host: boolean, body: Record<string, unknown>) =>
 
 describe('PATCH context/:key and the discussion room on a host', () => {
   beforeEach(() => {
+    linkedElsewhere.mockReset().mockResolvedValue('ok');
     authorize.mockReset().mockResolvedValue({
       ok: true,
       person: { id: 1 },
@@ -54,6 +63,20 @@ describe('PATCH context/:key and the discussion room on a host', () => {
 
   it('a host request never stores a room', async () => {
     const res = await patch(true, { chatRoomId: '!other:server' });
+    expect(res.status).toBe(400);
+    expect(storeRoom).not.toHaveBeenCalled();
+  });
+
+  it('a room another record already uses is not stored', async () => {
+    linkedElsewhere.mockResolvedValueOnce('linked');
+    const res = await patch(false, { chatRoomId: '!other:server' });
+    expect(res.status).toBe(409);
+    expect(storeRoom).not.toHaveBeenCalled();
+  });
+
+  it('a room that was not made for a section is not stored', async () => {
+    linkedElsewhere.mockResolvedValueOnce('unfit');
+    const res = await patch(false, { chatRoomId: '!other:server' });
     expect(res.status).toBe(400);
     expect(storeRoom).not.toHaveBeenCalled();
   });

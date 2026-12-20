@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { ensureMemberJoinedRoomAction } from '../../matrix/server/actions';
+import { joinMatrixUserToRoom } from '../../matrix/server/room-membership';
 import { resolvePersonMatrixUserId } from '../../matrix/server/person-matrix-user-id';
 import type { DatabaseInstance } from '../../server';
 
@@ -26,7 +26,7 @@ export async function inviteDealChatMembers(
           { db },
         );
         if (!matrixUserId) return;
-        await ensureMemberJoinedRoomAction({ roomId: room, matrixUserId });
+        await joinMatrixUserToRoom({ roomId: room, matrixUserId });
       } catch (error) {
         console.warn('[pipeline-room] member was not added', {
           personId,

@@ -15,6 +15,7 @@ import {
 import {
   firstLineForReplyPreview,
   HYPHA_ROOM_TYPES,
+  MatrixRoomMembersOnlyError,
   Message,
   stripMatrixReplyFallback,
   useJwt,
@@ -332,6 +333,12 @@ export function MatrixDiscussionThread({
   roomTypeRef.current = roomType;
   const unavailableLabelRef = React.useRef(unavailableLabel);
   unavailableLabelRef.current = unavailableLabel;
+  const membersOnlyLabelRef = React.useRef('');
+  membersOnlyLabelRef.current = tChat('membersOnlyRoom');
+  // The room as stored on its owner: the server only lets people be added once it is.
+  const [savedRoomId, setSavedRoomId] = React.useState<string | null>(
+    initialChatRoomId?.trim() || null,
+  );
   const logLabelRef = React.useRef(logLabel);
   logLabelRef.current = logLabel;
   const onAgentMessageRef = React.useRef(onAgentMessage);
@@ -546,10 +553,17 @@ export function MatrixDiscussionThread({
         setProvisionError(null);
         provisioning = true;
         setIsLoading(true);
-        const created = await createRoomRef.current(roomTitleRef.current, {
-          grantCreatorPl100: true,
-          roomType: roomTypeRef.current,
-        });
+        const kind = roomTypeRef.current;
+        // The server needs to know whose room this is to decide who may create it.
+        const created = await createRoomRef.current(
+          roomTitleRef.current,
+          kind === HYPHA_ROOM_TYPES.proposal
+            ? { roomType: kind, documentSlug: threadKey }
+            : {
+                roomType: HYPHA_ROOM_TYPES.context,
+                spaceSlug: spaceSlug ?? '',
+              },
+        );
         const canonicalId = await joinRoomRef.current(created.roomId);
         roomIdRef.current = canonicalId;
         setRoomId(canonicalId);
@@ -559,7 +573,11 @@ export function MatrixDiscussionThread({
           `[${logLabelRef.current}] room provisioning failed`,
           error,
         );
-        setProvisionError(unavailableLabelRef.current);
+        setProvisionError(
+          error instanceof MatrixRoomMembersOnlyError
+            ? membersOnlyLabelRef.current
+            : unavailableLabelRef.current,
+        );
         return null;
       } finally {
         if (provisioning) setIsLoading(false);
@@ -568,12 +586,13 @@ export function MatrixDiscussionThread({
     })();
     pendingRoomRef.current = task;
     return task;
-  }, [threadKey]);
+  }, [spaceSlug, threadKey]);
 
   React.useEffect(() => {
     const next = initialChatRoomId?.trim() || null;
     if (!next) return;
     persistedRoomRef.current = next;
+    setSavedRoomId(next);
     if (next !== roomIdRef.current) {
       roomIdRef.current = next;
       setRoomId(next);
@@ -591,6 +610,7 @@ export function MatrixDiscussionThread({
       .then((kept) => {
         if (cancelled || !kept) return;
         persistedRoomRef.current = kept;
+        setSavedRoomId(kept);
         if (kept !== roomIdRef.current) {
           roomIdRef.current = kept;
           setRoomId(kept);
@@ -725,7 +745,11 @@ export function MatrixDiscussionThread({
           hydratedRoomIdRef.current = null;
         }
         if (!cancelled) {
-          setProvisionError(unavailableLabelRef.current);
+          setProvisionError(
+            error instanceof MatrixRoomMembersOnlyError
+              ? membersOnlyLabelRef.current
+              : unavailableLabelRef.current,
+          );
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -844,11 +868,18 @@ export function MatrixDiscussionThread({
 
   React.useEffect(() => {
     if (!roomId || memberMatrixIds.length === 0 || matrixIdsLoading) return;
+    if (savedRoomId !== roomId) return;
     const key = `${roomId}:${memberMatrixIds.join(',')}`;
     if (invitedMembersKeyRef.current === key) return;
     invitedMembersKeyRef.current = key;
     void ensureRoomMembers(roomId, memberMatrixIds);
-  }, [ensureRoomMembers, matrixIdsLoading, memberMatrixIds, roomId]);
+  }, [
+    ensureRoomMembers,
+    matrixIdsLoading,
+    memberMatrixIds,
+    roomId,
+    savedRoomId,
+  ]);
 
   const mentionLabelByUserId = React.useMemo(
     () =>
@@ -1061,19 +1092,36 @@ export function MatrixDiscussionThread({
               }
             : {}),
         });
-        if (mentionUserIds.length > 0) {
-          void ensureRoomMembers(targetRoom, mentionUserIds);
-        }
         if (persistedRoomRef.current !== targetRoom) {
           try {
             const kept = await persistRoomId(targetRoom);
-            if (kept) persistedRoomRef.current = kept;
+            if (kept) {
+              persistedRoomRef.current = kept;
+              setSavedRoomId(kept);
+            }
           } catch (error) {
             console.warn(
               `[${logLabelRef.current}] failed to store the room before the agent`,
               error,
             );
           }
+        }
+        if (mentionUserIds.length > 0) {
+          void ensureRoomMembers(targetRoom, mentionUserIds).then((failed) => {
+            if (roomIdRef.current !== targetRoom) return;
+            const room = client?.getRoom(targetRoom);
+            const missed = mentionUserIds.filter(
+              (id) =>
+                failed.includes(id) &&
+                room?.getMember(id)?.membership !== 'join',
+            );
+            if (missed.length === 0) return;
+            setComposerError(
+              tChat('discussionMentionNotNotified', {
+                names: missed.map(resolveTypingName).join(', '),
+              }),
+            );
+          });
         }
         if (agentReplies) {
           await inviteMatrixAgentIfNeeded(client, targetRoom, mentionUserIds);
@@ -1112,6 +1160,7 @@ export function MatrixDiscussionThread({
     persistRoomId,
     refreshRoomMessages,
     replyDraft,
+    resolveTypingName,
     roomId,
     sendMatrixMessage,
     setComposerTyping,

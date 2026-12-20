@@ -12,6 +12,10 @@ import type { CreateSpaceActionResult } from '../space-identity-codes';
 import { CreateSpaceInput, UpdateSpaceBySlugInput } from '../types';
 import { schemaCreateSpaceInput, schemaUpdateSpaceBySlug } from '../validation';
 import { authorizeSpacePanelInteraction } from './authorize-space-panel-interaction';
+import {
+  checkRoomLink,
+  roomLinkRefusal,
+} from '../../matrix/server/room-access';
 import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 // TODO: #602 Define RLS Policies for Spaces Table
 import { db } from '@hypha-platform/storage-postgres';
@@ -55,7 +59,7 @@ export async function updateSpaceBySlugAction(
   data: UpdateSpaceBySlugInput,
   { authToken }: { authToken?: string },
 ) {
-  await requireSignedInPerson(authToken, { db });
+  const person = await requireSignedInPerson(authToken, { db });
 
   const input = schemaUpdateSpaceBySlug.parse(data);
 
@@ -66,6 +70,20 @@ export async function updateSpaceBySlugAction(
   if (!interactionAuth.authorized) {
     throw new Error(interactionAuth.message);
   }
+
+  const roomRefusal = input.chatRoomId
+    ? roomLinkRefusal(
+        await checkRoomLink(
+          {
+            roomId: input.chatRoomId,
+            owner: { kind: 'space', slug: input.slug },
+            personId: person.id,
+          },
+          { db },
+        ),
+      )
+    : null;
+  if (roomRefusal) throw new Error(roomRefusal);
 
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });

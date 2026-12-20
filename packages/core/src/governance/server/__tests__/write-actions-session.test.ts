@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   createTokenUpdate: vi.fn(),
   applyTokenUpdate: vi.fn(),
   deleteTokenUpdate: vi.fn(),
-  findDocumentBySlug: vi.fn(),
+  findProposalOwner: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -34,8 +34,17 @@ vi.mock('../mutations', () => ({
   applyTokenUpdate: mocks.applyTokenUpdate,
   deleteTokenUpdate: mocks.deleteTokenUpdate,
 }));
+vi.mock('../assert-can-edit-proposal', () => ({
+  assertCanEditProposal: vi.fn(async () => undefined),
+}));
+vi.mock('../../../matrix/server/room-access', () => ({
+  checkRoomLink: vi.fn(async () => 'ok'),
+  roomLinkRefusal: () => null,
+}));
+vi.mock('../../../matrix/server/room-records', () => ({
+  findProposalOwner: mocks.findProposalOwner,
+}));
 vi.mock('../queries', () => ({
-  findDocumentBySlug: mocks.findDocumentBySlug,
   findExchangeDepositEscrowIdsBySpaceId: vi.fn(),
   findTokenUpdateByAddress: vi.fn(),
   findTokenUpdateByDocumentId: vi.fn(),
@@ -75,12 +84,12 @@ describeSessionGuard(
       mocks.createTokenUpdate,
       mocks.applyTokenUpdate,
       mocks.deleteTokenUpdate,
-      mocks.findDocumentBySlug,
+      mocks.findProposalOwner,
     ],
     reset: () => {
       vi.clearAllMocks();
-      mocks.findDocumentBySlug.mockResolvedValue({
-        id: 1,
+      mocks.findProposalOwner.mockResolvedValue({
+        spaceId: 1,
         creatorId: SIGNED_IN_PERSON.id,
       });
     },
@@ -89,11 +98,15 @@ describeSessionGuard(
     {
       name: 'createAgreementAction',
       call: (authToken) =>
-        createAgreementAction(input({ title: 'T', slug: 't' }), { authToken }),
+        createAgreementAction(
+          input({ title: 'T', slug: 't', chatRoomId: '!room:server' }),
+          { authToken },
+        ),
       write: mocks.createAgreement,
       expectWrite: (write) =>
         expect(write).toHaveBeenCalledWith(
-          expect.objectContaining({ slug: 't' }),
+          // A room sent with a new document is dropped.
+          expect.not.objectContaining({ chatRoomId: expect.anything() }),
           { db },
         ),
     },
@@ -171,16 +184,19 @@ describeSessionGuard(
 );
 
 describe('deleteAgreementBySlugAction creator', () => {
-  it('refuses a signed-in person who is not the document creator', async () => {
+  it.each([
+    ['another person created it', 99],
+    ['a space made it', null],
+  ])('refuses a signed-in person when %s', async (_name, creatorId) => {
     vi.clearAllMocks();
     mocks.verifyPrivyAuthToken.mockResolvedValue({
       ok: true,
       userId: SIGNED_IN_PERSON.sub,
     });
     mocks.findPersonBySub.mockResolvedValue(SIGNED_IN_PERSON);
-    mocks.findDocumentBySlug.mockResolvedValue({
-      id: 1,
-      creatorId: 99,
+    mocks.findProposalOwner.mockResolvedValue({
+      spaceId: 1,
+      creatorId,
     });
 
     await expect(

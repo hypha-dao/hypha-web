@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-vi.mock('../../../matrix/server/actions', () => ({
-  createBotOwnedRoomAction: vi.fn(),
+vi.mock('../../../matrix/server/room-membership', () => ({
+  createBotOwnedRoom: vi.fn(),
 }));
 vi.mock('../link-deal-room', () => ({
   linkDealRoomIfNone: vi.fn(),
@@ -17,13 +17,13 @@ vi.mock('../../../matrix/server/person-matrix-user-id', () => ({
   resolvePersonMatrixUserId: vi.fn(),
 }));
 
-import { createBotOwnedRoomAction } from '../../../matrix/server/actions';
+import { createBotOwnedRoom } from '../../../matrix/server/room-membership';
 import { HYPHA_ROOM_TYPES } from '../../../matrix/room-types';
 import { ensureDealRoom } from '../ensure-deal-room';
 import { linkDealRoomIfNone } from '../link-deal-room';
 import type { DatabaseInstance } from '../../../server';
 
-const createRoom = vi.mocked(createBotOwnedRoomAction);
+const createRoom = vi.mocked(createBotOwnedRoom);
 const link = vi.mocked(linkDealRoomIfNone);
 
 const DEAL = {

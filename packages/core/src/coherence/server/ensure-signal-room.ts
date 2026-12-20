@@ -3,7 +3,7 @@ import 'server-only';
 import { eq } from 'drizzle-orm';
 import { coherences } from '@hypha-platform/storage-postgres';
 
-import { createBotOwnedRoomAction } from '../../matrix/server/actions';
+import { createBotOwnedRoom } from '../../matrix/server/room-membership';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 import type { DatabaseInstance } from '../../server';
 import { linkSignalRoomIfNone } from './link-signal-room';
@@ -75,7 +75,7 @@ export async function ensureSignalRoom(
     });
     return { ok: false, reason: 'admin_lookup_failed' };
   }
-  const created = await createBotOwnedRoomAction({
+  const created = await createBotOwnedRoom({
     title: signal.title?.trim() || 'Conversation',
     grantPl100ToMatrixUserId: admin,
     roomType: HYPHA_ROOM_TYPES.signal,

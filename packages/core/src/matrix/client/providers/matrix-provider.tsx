@@ -4,6 +4,7 @@ import React from 'react';
 import * as MatrixSdk from 'matrix-js-sdk';
 import type { RoomMessageEventContent } from 'matrix-js-sdk/lib/@types/events';
 import { useAuthentication } from '@hypha-platform/authentication';
+import { MatrixRoomMembersOnlyError } from '../../room-errors';
 import { MatrixTokenData, useMatrixToken } from '../hooks';
 import {
   isGroupCallSessionActive,
@@ -58,9 +59,10 @@ import { publishMatrixValue } from './matrix-context';
 import { isScreenshareTakeoverEvent } from '../hooks/screenshare-takeover';
 import { isHiddenHumanChatRoomMessage } from '../../human-chat-timeline-message';
 import { isAutoJoinGroupInvite } from '../../group-room';
-import type { HyphaRoomType } from '../../room-types';
 import {
+  addRoomMembersAction,
   createBotOwnedRoomAction,
+  type CreateRoomRequest,
   ensureDirectPairRoomAction,
   ensureEcosystemChatRoomAction,
   ensureMemberJoinedRoomAction,
@@ -170,6 +172,14 @@ export class SendMessageCancelledError extends Error {
     this.name = 'SendMessageCancelledError';
   }
 }
+
+type CreateRoomOptions = CreateRoomRequest extends infer Request
+  ? Request extends CreateRoomRequest
+    ? Omit<Request, 'title'>
+    : never
+  : never;
+
+const ROOM_ADD_BATCH = 50;
 
 function throwIfAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted) {
@@ -564,7 +574,7 @@ export interface MatrixContextType {
   connectionRetryFailed: boolean;
   createRoom: (
     title: string,
-    options?: { grantCreatorPl100?: boolean; roomType?: HyphaRoomType },
+    options: CreateRoomOptions,
   ) => Promise<{ roomId: string }>;
   /**
    * Open the one direct room for this pair. Both people are joined into the
@@ -589,7 +599,7 @@ export interface MatrixContextType {
   /** Join the single network-wide room, creating it on first use. */
   ensureNetworkRoom: () => Promise<{ roomId: string }>;
   /** Join this ecosystem’s shared room (not the root space member room). */
-  ensureEcosystemRoom: (ecosystemSlug: string) => Promise<{ roomId: string }>;
+  ensureEcosystemRoom: (spaceSlug: string) => Promise<{ roomId: string }>;
   /** Join this space’s public room (network connect); not the member room. */
   ensurePublicRoom: (
     spaceSlug: string,
@@ -641,7 +651,14 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
     configureMatrixGlobalLogger();
   }, []);
 
-  const { user } = useAuthentication();
+  const { user, getAccessToken } = useAuthentication();
+  // Read through a ref so the room functions keep their identity across auth renders.
+  const getAccessTokenRef = React.useRef(getAccessToken);
+  getAccessTokenRef.current = getAccessToken;
+  const readAuthToken = React.useCallback(
+    async () => (await getAccessTokenRef.current()) ?? undefined,
+    [],
+  );
   const [client, setClient] = React.useState<MatrixSdk.MatrixClient | null>(
     null,
   );
@@ -1219,12 +1236,19 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
           continue;
         }
         acceptedGroupInvitesRef.current.add(room.roomId);
-        void ensureMemberJoinedRoomAction({
-          roomId: room.roomId,
-          matrixUserId: selfId,
-        }).then(({ joined }) => {
-          if (!joined) acceptedGroupInvitesRef.current.delete(room.roomId);
-        });
+        void readAuthToken()
+          .then((authToken) =>
+            ensureMemberJoinedRoomAction(
+              { roomId: room.roomId },
+              { authToken },
+            ),
+          )
+          .then(({ joined }) => {
+            if (!joined) acceptedGroupInvitesRef.current.delete(room.roomId);
+          })
+          .catch(() => {
+            acceptedGroupInvitesRef.current.delete(room.roomId);
+          });
       }
     };
     acceptGroupInvites();
@@ -1232,7 +1256,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
     return () => {
       client.removeListener(MatrixSdk.ClientEvent.Sync, acceptGroupInvites);
     };
-  }, [client]);
+  }, [client, readAuthToken]);
 
   React.useEffect(() => {
     return () => {
@@ -1247,35 +1271,21 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
   }, [client]);
 
   const createRoom = React.useCallback(
-    async (
-      title: string,
-      options?: { grantCreatorPl100?: boolean; roomType?: HyphaRoomType },
-    ) => {
+    async (title: string, options: CreateRoomOptions) => {
       if (!client) {
         throw new Error('Client should be specified');
       }
-      const userId = client.getUserId();
-      if (!userId) {
-        throw new Error('Matrix user id is not available');
+      const created = await createBotOwnedRoomAction(
+        { title, ...options },
+        { authToken: await readAuthToken() },
+      );
+      if (created && created.roomId === null) {
+        throw new MatrixRoomMembersOnlyError();
       }
-      const created = await createBotOwnedRoomAction({
-        title,
-        grantPl100ToMatrixUserId: options?.grantCreatorPl100
-          ? userId
-          : undefined,
-        roomType: options?.roomType,
-      });
       if (!created) {
         throw new Error('Failed to create room');
       }
       const { roomId } = created;
-      const { joined } = await ensureMemberJoinedRoomAction({
-        roomId,
-        matrixUserId: userId,
-      });
-      if (!joined) {
-        throw new Error('Failed to join the newly created room');
-      }
       // The bot creates the room server-side (#2428); this client only learns about it on
       // the next sync, so `getRoom` can still return null for a few seconds after the puppet
       // join above resolves. Wait for it the same way `joinRoom` does, so callers that
@@ -1288,7 +1298,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       }
       throw new Error('Room not available in Matrix client after creation');
     },
-    [client],
+    [client, readAuthToken],
   );
 
   const ensureRoomMembers = React.useCallback(
@@ -1346,18 +1356,23 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
         }
       }
       const failed: string[] = [];
-      for (const matrixUserId of ids) {
+      const invitees = [...ids];
+      // In batches, so a large space does not run into the request time limit. One by one when
+      // the caller can cancel, so nobody else is joined after that.
+      const batchSize = options?.signal ? 1 : ROOM_ADD_BATCH;
+      for (let from = 0; from < invitees.length; from += batchSize) {
         throwIfAborted(options?.signal);
+        const batch = invitees.slice(from, from + batchSize);
         try {
-          const { joined } = await ensureMemberJoinedRoomAction({
-            roomId: trimmedRoomId,
-            matrixUserId,
-          });
-          if (!joined) failed.push(matrixUserId);
+          const added = await addRoomMembersAction(
+            { roomId: trimmedRoomId, matrixUserIds: batch },
+            { authToken: await readAuthToken() },
+          );
+          failed.push(...added.failed);
         } catch (error) {
-          failed.push(matrixUserId);
+          failed.push(...batch);
           console.warn(
-            '[Matrix] Failed to include a group member:',
+            '[Matrix] Failed to include group members:',
             trimmedRoomId,
             error instanceof Error ? error.message : error,
           );
@@ -1365,7 +1380,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       }
       return failed;
     },
-    [client],
+    [client, readAuthToken],
   );
 
   const ensureDirectRoom = React.useCallback(
@@ -1373,15 +1388,10 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       if (!client) {
         throw new Error('Client should be specified');
       }
-      const userId = client.getUserId();
-      if (!userId) {
-        throw new Error('Matrix user id is not available');
-      }
-      const ensured = await ensureDirectPairRoomAction({
-        matrixUserId: userId,
-        otherMatrixUserId: otherUserId,
-        title,
-      });
+      const ensured = await ensureDirectPairRoomAction(
+        { otherMatrixUserId: otherUserId, title },
+        { authToken: await readAuthToken() },
+      );
       if (!ensured) {
         throw new Error('Failed to open the direct room');
       }
@@ -1394,19 +1404,15 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       }
       throw new Error('Room not available in Matrix client after creation');
     },
-    [client],
+    [client, readAuthToken],
   );
 
   const ensureNetworkRoom = React.useCallback(async () => {
     if (!client) {
       throw new Error('Client should be specified');
     }
-    const userId = client.getUserId();
-    if (!userId) {
-      throw new Error('Matrix user id is not available');
-    }
     const ensured = await ensureNetworkChatRoomAction({
-      matrixUserId: userId,
+      authToken: await readAuthToken(),
     });
     if (!ensured) {
       throw new Error('Failed to open the network room');
@@ -1419,21 +1425,20 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       await new Promise((r) => setTimeout(r, 50));
     }
     throw new Error('Room not available in Matrix client after creation');
-  }, [client]);
+  }, [client, readAuthToken]);
 
   const ensureEcosystemRoom = React.useCallback(
-    async (ecosystemSlug: string) => {
+    async (spaceSlug: string) => {
       if (!client) {
         throw new Error('Client should be specified');
       }
-      const userId = client.getUserId();
-      if (!userId) {
-        throw new Error('Matrix user id is not available');
+      const ensured = await ensureEcosystemChatRoomAction(
+        { spaceSlug },
+        { authToken: await readAuthToken() },
+      );
+      if (ensured && ensured.roomId === null) {
+        throw new MatrixRoomMembersOnlyError();
       }
-      const ensured = await ensureEcosystemChatRoomAction({
-        matrixUserId: userId,
-        ecosystemSlug,
-      });
       if (!ensured) {
         throw new Error('Failed to open the ecosystem room');
       }
@@ -1446,7 +1451,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       }
       throw new Error('Room not available in Matrix client after creation');
     },
-    [client],
+    [client, readAuthToken],
   );
 
   const ensurePublicRoom = React.useCallback(
@@ -1454,15 +1459,10 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       if (!client) {
         throw new Error('Client should be specified');
       }
-      const userId = client.getUserId();
-      if (!userId) {
-        throw new Error('Matrix user id is not available');
-      }
-      const ensured = await ensurePublicChatRoomAction({
-        matrixUserId: userId,
-        spaceSlug,
-        memberRoomId,
-      });
+      const ensured = await ensurePublicChatRoomAction(
+        { spaceSlug, memberRoomId },
+        { authToken: await readAuthToken() },
+      );
       if (!ensured) {
         throw new Error('Failed to open the public room');
       }
@@ -1475,7 +1475,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       }
       throw new Error('Room not available in Matrix client after creation');
     },
-    [client],
+    [client, readAuthToken],
   );
 
   const toggleReaction = React.useCallback(
@@ -2401,12 +2401,15 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
         // Get the AS to invite+puppet-accept us first (#2428) — required for bot-owned
         // invite-only rooms; a no-op/soft-fail on legacy open-join rooms, where the plain
         // `client.joinRoom` call below still works on its own.
-        const userId = client.getUserId();
-        if (userId) {
-          await ensureMemberJoinedRoomAction({
-            roomId: roomIdOrAlias,
-            matrixUserId: userId,
-          });
+        const authToken = await readAuthToken();
+        if (authToken) {
+          const { reason } = await ensureMemberJoinedRoomAction(
+            { roomId: roomIdOrAlias },
+            { authToken },
+          );
+          if (reason === 'members_only') {
+            throw new MatrixRoomMembersOnlyError();
+          }
         }
         const joined = await client.joinRoom(roomIdOrAlias);
         const resolvedId = joined.roomId;

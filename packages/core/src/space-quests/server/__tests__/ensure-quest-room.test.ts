@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-vi.mock('../../../matrix/server/actions', () => ({
-  createBotOwnedRoomAction: vi.fn(),
-  ensureMemberJoinedRoomAction: vi.fn(),
+vi.mock('../../../matrix/server/room-membership', () => ({
+  createBotOwnedRoom: vi.fn(),
+  joinMatrixUserToRoom: vi.fn(),
 }));
 vi.mock('../../../matrix/server/matrix-http-client', () => ({
   getMatrixBotAsToken: vi.fn(() => null),
@@ -27,9 +27,9 @@ vi.mock('../../../matrix/server/person-matrix-user-id', () => ({
 }));
 
 import {
-  createBotOwnedRoomAction,
-  ensureMemberJoinedRoomAction,
-} from '../../../matrix/server/actions';
+  createBotOwnedRoom,
+  joinMatrixUserToRoom,
+} from '../../../matrix/server/room-membership';
 import { resolvePersonMatrixUserId } from '../../../matrix/server/person-matrix-user-id';
 import {
   documents,
@@ -52,8 +52,8 @@ import {
 } from '../link-quest-room';
 import type { DatabaseInstance } from '../../../common/server/types';
 
-const createRoom = vi.mocked(createBotOwnedRoomAction);
-const joinRoom = vi.mocked(ensureMemberJoinedRoomAction);
+const createRoom = vi.mocked(createBotOwnedRoom);
+const joinRoom = vi.mocked(joinMatrixUserToRoom);
 const resolveMatrix = vi.mocked(resolvePersonMatrixUserId);
 const linkQuest = vi.mocked(linkQuestRoomIfNone);
 const linkDraft = vi.mocked(linkQuestDraftRoomIfNone);
