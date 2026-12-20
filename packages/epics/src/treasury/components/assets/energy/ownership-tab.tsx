@@ -105,6 +105,7 @@ const useSourceProduction = (
           sourceIndex,
           sourceName,
           sourceCount,
+          provider: telemetry!.provider,
           productionBySource: telemetry!.productionBySource,
           batteryDischargeBySource: telemetry!.batteryDischargeBySource,
         })

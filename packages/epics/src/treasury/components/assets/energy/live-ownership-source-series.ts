@@ -8,14 +8,16 @@ export type OwnershipTelemetrySeries = {
 
 /**
  * Live production for one registered source. Name-match solar generation and
- * battery discharge. Index fallback is Azure-only: unfiltered
- * `productionBySource` with no meter-0 community series and length equal to
- * the registered source list. Never pick a battery discharge series by index.
+ * battery discharge. Index fallback never picks a battery discharge series.
+ * Azure indexes reporting production meters (no length check — only meters
+ * that reported are returned). Hypha.API requires no meter-0 series and
+ * `productionBySource.length === sourceCount`.
  */
 export function liveOwnershipSourceSeries(input: {
   sourceIndex: number;
   sourceName: string;
   sourceCount: number;
+  provider?: 'hypha-api' | 'azure';
   productionBySource: OwnershipTelemetrySeries[];
   batteryDischargeBySource?: OwnershipTelemetrySeries[];
 }): OwnershipTelemetrySeries | undefined {
@@ -36,15 +38,20 @@ export function liveOwnershipSourceSeries(input: {
     return named.find((series) => String(series.meterId) === matched.sourceId);
   }
 
-  const hasMeter0 = production.some((series) => series.meterId === 0);
-  if (
-    hasMeter0 ||
-    production.length !== input.sourceCount ||
-    input.sourceIndex < 0 ||
-    input.sourceIndex >= production.length
-  ) {
-    return undefined;
+  const productionMeters = production.filter((series) => series.meterId !== 0);
+  if (input.provider === 'hypha-api') {
+    const hasMeter0 = production.some((series) => series.meterId === 0);
+    if (
+      hasMeter0 ||
+      production.length !== input.sourceCount ||
+      input.sourceIndex < 0 ||
+      input.sourceIndex >= production.length
+    ) {
+      return undefined;
+    }
+    const byIndex = production[input.sourceIndex];
+    return byIndex && byIndex.meterId !== 0 ? byIndex : undefined;
   }
-  const byIndex = production[input.sourceIndex];
-  return byIndex && byIndex.meterId !== 0 ? byIndex : undefined;
+
+  return productionMeters[input.sourceIndex];
 }

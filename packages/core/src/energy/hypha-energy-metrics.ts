@@ -96,11 +96,19 @@ function kwhFrom(
   kwhKeys: string[],
   whKeys: string[],
 ): number {
+  return kwhFromOptional(record, kwhKeys, whKeys) ?? 0;
+}
+
+function kwhFromOptional(
+  record: Record<string, unknown>,
+  kwhKeys: string[],
+  whKeys: string[],
+): number | null {
   const kwh = readNumber(record, ...kwhKeys);
   if (kwh !== undefined) return roundKwh(kwh);
   const wh = readNumber(record, ...whKeys);
   if (wh !== undefined) return roundKwh(wh / 1000);
-  return 0;
+  return null;
 }
 
 function parsePointDate(raw: unknown): Date | null {
@@ -223,7 +231,7 @@ function parseKeyedSourceSeries(
         roundKwh((existing.byLabel.get(key) ?? 0) + kwh),
       );
     }
-    const declaredTotal = kwhFrom(
+    const declaredTotal = kwhFromOptional(
       item,
       [
         'totalKwh',
@@ -236,7 +244,7 @@ function parseKeyedSourceSeries(
       ],
       ['wh', 'energy_wh', 'energyWh', 'total_wh'],
     );
-    if (declaredTotal > 0) {
+    if (declaredTotal != null) {
       existing.totalKwh = declaredTotal;
       existing.declaredTotalKwh = declaredTotal;
     }
@@ -697,8 +705,8 @@ function sum(values: number[]): number {
   return roundKwh(values.reduce((total, value) => total + value, 0));
 }
 
-/** Full-period solar totals from API `totalKwh`, not the (possibly partial) chart buckets. */
-function declaredSolarProducedKwh(series: KeyedSourceSeries[]): number | null {
+/** Full-period totals from API `totalKwh`, not the (possibly partial) chart buckets. */
+function declaredSourceTotalsKwh(series: KeyedSourceSeries[]): number | null {
   if (series.length === 0) return null;
   if (series.some((item) => item.declaredTotalKwh == null)) return null;
   return sum(series.map((item) => item.declaredTotalKwh ?? 0));
@@ -863,17 +871,19 @@ export function mapHyphaEnergyMetricsToTelemetry(input: {
   const exportedFromSeries = sum(gridExportKwh);
   const kwhTotals =
     input.period === '2m' ? null : totalsFromKwhBlock(readKwhBlock(payload));
-  const declaredProduced = declaredSolarProducedKwh(productionSeries);
+  const declaredProduced = declaredSourceTotalsKwh(productionSeries);
+  const declaredBattery = declaredSourceTotalsKwh(batterySeries);
+  const hasBatteryDischarge =
+    batteryFromSeries > 0 || (declaredBattery ?? 0) > 0;
   // Hypha.API `kWh.produced` / collective production can include battery
   // discharge. Community "produced" is generation only (`productionBySource`).
   // Declared per-source totals span the same window as `consumedKwh`; chart
   // buckets can be a partial slice (and `2m` always is).
-  const producedKwh =
-    batteryFromSeries > 0
-      ? input.period !== '2m' && declaredProduced != null
-        ? declaredProduced
-        : producedFromSeries
-      : kwhTotals?.producedKwh ?? producedFromSeries;
+  const producedKwh = hasBatteryDischarge
+    ? input.period !== '2m' && declaredProduced != null
+      ? declaredProduced
+      : producedFromSeries
+    : kwhTotals?.producedKwh ?? producedFromSeries;
   const consumedKwh = kwhTotals?.consumedKwh ?? consumedFromSeries;
 
   const first = points[0]!;

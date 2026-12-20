@@ -42,6 +42,7 @@ describe('liveOwnershipSourceSeries', () => {
       sourceIndex: 2,
       sourceName: 'Unknown Field Array',
       sourceCount: 3,
+      provider: 'hypha-api',
       productionBySource: [community, school, apartment],
       batteryDischargeBySource: [battery],
     });
@@ -54,6 +55,7 @@ describe('liveOwnershipSourceSeries', () => {
       sourceIndex: 1,
       sourceName: 'Ownership token name',
       sourceCount: 2,
+      provider: 'azure',
       productionBySource: [
         { meterId: 9001, label: 'Solar park', valuesKwh: [100] },
         { meterId: 9002, label: 'Battery 1', valuesKwh: [40] },
@@ -62,5 +64,33 @@ describe('liveOwnershipSourceSeries', () => {
 
     expect(series?.meterId).toBe(9002);
     expect(series?.valuesKwh).toEqual([40]);
+  });
+
+  it('falls back by index on Azure when fewer meters reported than sources', () => {
+    const series = liveOwnershipSourceSeries({
+      sourceIndex: 0,
+      sourceName: 'Ownership token name',
+      sourceCount: 3,
+      provider: 'azure',
+      productionBySource: [
+        { meterId: 9001, label: 'Solar park', valuesKwh: [100] },
+      ],
+    });
+
+    expect(series?.meterId).toBe(9001);
+    expect(series?.valuesKwh).toEqual([100]);
+  });
+
+  it('does not index-fallback Hypha.API when production length does not match sources', () => {
+    const series = liveOwnershipSourceSeries({
+      sourceIndex: 0,
+      sourceName: 'Unknown Field Array',
+      sourceCount: 3,
+      provider: 'hypha-api',
+      productionBySource: [school, apartment],
+      batteryDischargeBySource: [battery],
+    });
+
+    expect(series).toBeUndefined();
   });
 });

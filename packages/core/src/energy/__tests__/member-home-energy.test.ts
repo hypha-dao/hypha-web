@@ -331,6 +331,35 @@ describe('memberProductionFromSources', () => {
     // Solar-only shareCount 1 keeps both bps: 5000/10_000 * 150
     expect(inflated.values).toEqual([75]);
   });
+
+  it('does not apply per-source name matching for Azure even when labels match', () => {
+    const produced = memberProductionFromSources({
+      productionBySource: [
+        {
+          meterId: 1,
+          label: 'Ponta do Sol School Solar',
+          valuesKwh: [100],
+        },
+        {
+          meterId: 2,
+          label: 'Ponta Community Battery',
+          valuesKwh: [50],
+        },
+      ],
+      ownerships: [
+        { sourceId: schoolId, ownershipBps: '5000' },
+        { sourceId: batteryId, ownershipBps: '0' },
+      ],
+      sources: [pontaSources[0]!, pontaSources[2]!],
+      sourceCount: 2,
+      provider: 'azure',
+    });
+
+    expect(produced.usedPerSource).toBe(false);
+    // All-sources share: 5000 / (10_000 * 2) * 150. Per-source matching
+    // would be 50% of school only = 50.
+    expect(produced.values).toEqual([37.5]);
+  });
 });
 
 describe('money and payment codes', () => {

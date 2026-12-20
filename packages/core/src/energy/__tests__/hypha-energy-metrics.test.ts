@@ -691,6 +691,94 @@ describe('mapHyphaEnergyMetricsToTelemetry', () => {
     expect(telemetry.totals.netKwh).toBe(100);
   });
 
+  it('treats a declared 0 kWh solar total as present, not missing', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        kWh: { produced: 800, consumed: 200 },
+        productionBySource: [
+          {
+            meterId: 9001,
+            sourceName: 'Ponta do Sol School Solar',
+            totalKwh: 0,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 50 }],
+          },
+          {
+            meterId: 9002,
+            sourceName: 'Ponta Apartment Solar',
+            totalKwh: 100,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 20 }],
+          },
+        ],
+        batteryDischargeBySource: [
+          {
+            meterId: 9003,
+            sourceName: 'Ponta Community Battery',
+            totalKwh: 700,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 10 }],
+          },
+        ],
+        chartData: [
+          {
+            bucketStart: '2026-12-14T00:00:00+00:00',
+            collectiveConsumption: 200,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+    });
+
+    expect(telemetry.totals.producedKwh).toBe(100);
+    expect(telemetry.totals.consumedKwh).toBe(200);
+    expect(telemetry.totals.netKwh).toBe(-100);
+  });
+
+  it('uses declared solar totals when battery buckets are 0 but a total is declared', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        kWh: { produced: 2343.56, consumed: 2200 },
+        productionBySource: [
+          {
+            meterId: 9001,
+            sourceName: 'Ponta do Sol School Solar',
+            totalKwh: 1377.34,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 0 }],
+          },
+          {
+            meterId: 9002,
+            sourceName: 'Ponta Apartment Solar',
+            totalKwh: 330.56,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 0 }],
+          },
+        ],
+        batteryDischargeBySource: [
+          {
+            meterId: 9003,
+            sourceName: 'Ponta Community Battery',
+            totalKwh: 635.68,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 0 }],
+          },
+        ],
+        chartData: [
+          {
+            bucketStart: '2026-12-14T00:00:00+00:00',
+            collectiveProduction: 2343.56,
+            collectiveConsumption: 2200,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+    });
+
+    expect(telemetry.totals.producedKwh).toBe(1707.9);
+    expect(telemetry.totals.consumedKwh).toBe(2200);
+    expect(telemetry.totals.netKwh).toBe(-492.1);
+    expect(telemetry.batteryDischargeBySource[0]?.valuesKwh).toEqual([0]);
+  });
+
   it('reads memberConsumption only when a member was requested', () => {
     const body = {
       chartData: [

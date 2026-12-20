@@ -268,6 +268,9 @@ export function memberProductionFromSources(input: {
     const communityKwh = productionKwhAt(solar, index);
     return memberProductionKwh(communityKwh, share) ?? 0;
   });
+  if (!solarOnly) {
+    return { values: fallbackValues, usedPerSource: false };
+  }
 
   const bpsById = ownershipBpsBySourceId(input.ownerships);
   const matchPool = solarSources.length > 0 ? solarSources : sources;
