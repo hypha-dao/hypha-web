@@ -15,6 +15,7 @@ import {
   useClearResubmitOnSuccess,
   useResubmitProposalData,
   useScrollToErrors,
+  useSyncProposalFormIds,
 } from '../../hooks';
 import { useConfig } from 'wagmi';
 import { Button, Form, Separator } from '@hypha-platform/ui';
@@ -48,7 +49,7 @@ export const MembershipExitForm = ({
   const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
   const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
-  const { person, isLoading: isPersonLoading } = useMe();
+  const { person } = useMe();
   const resolver = useLocalizedProposalResolver(
     combinedSchemaMembershipExit,
     tAgreementFlow,
@@ -71,13 +72,7 @@ export const MembershipExitForm = ({
     },
   });
 
-  React.useEffect(() => {
-    if (isPersonLoading || !person) {
-      return;
-    }
-    form.setValue('creatorId', person.id);
-  }, [isPersonLoading, person, form]);
-
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
   useScrollToErrors(form, formRef);
   const { resubmitKey } = useResubmitProposalData(
     form,

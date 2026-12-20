@@ -25,6 +25,7 @@ import {
   useResubmitProposalData,
   useProposalFormSectionFocus,
   useScrollToErrors,
+  useSyncProposalFormIds,
 } from '../../hooks';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
@@ -128,6 +129,7 @@ export const CreateProposalChangeEntryMethodForm = ({
     defaultValues: defaultValues,
   });
 
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
   useScrollToErrors(form, formRef);
   useProposalFormSectionFocus();
   const { resubmitKey } = useResubmitProposalData(
