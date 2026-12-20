@@ -576,8 +576,61 @@ describe('mapHyphaEnergyMetricsToTelemetry', () => {
         valuesKwh: [152.9],
       },
     ]);
-    expect(telemetry.totals.producedKwh).toBe(1665.91);
+    // Generation only — collectiveSummary / kWh.produced can include discharge.
+    expect(telemetry.totals.producedKwh).toBe(258.72);
+    expect(telemetry.totals.netKwh).toBe(-1658.33);
     expect(telemetry.consumptionByMeter).toEqual([]);
+  });
+
+  it('excludes battery discharge from produced totals when kWh.produced includes it', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        kWh: { produced: 2343.56, consumed: 2200 },
+        productionBySource: [
+          {
+            meterId: 9001,
+            sourceName: 'Ponta do Sol School Solar',
+            totalKwh: 1377.34,
+            series: [
+              { bucketStart: '2026-12-14T00:00:00+00:00', kwh: 1377.34 },
+            ],
+          },
+          {
+            meterId: 9002,
+            sourceName: 'Ponta Apartment Solar',
+            totalKwh: 330.56,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 330.56 }],
+          },
+        ],
+        batteryDischargeBySource: [
+          {
+            meterId: 9003,
+            sourceName: 'Ponta Community Battery',
+            totalKwh: 635.68,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 635.68 }],
+          },
+        ],
+        chartData: [
+          {
+            bucketStart: '2026-12-14T00:00:00+00:00',
+            collectiveProduction: 2343.56,
+            collectiveConsumption: 2200,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+    });
+
+    expect(telemetry.totals.producedKwh).toBe(1707.9);
+    expect(telemetry.totals.consumedKwh).toBe(2200);
+    expect(telemetry.totals.netKwh).toBe(-492.1);
+    expect(telemetry.batteryDischargeBySource[0]?.valuesKwh).toEqual([635.68]);
+    expect(telemetry.productionBySource.map((row) => row.valuesKwh)).toEqual([
+      [1377.34],
+      [330.56],
+    ]);
   });
 
   it('reads memberConsumption only when a member was requested', () => {

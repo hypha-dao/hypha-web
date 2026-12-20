@@ -30,3 +30,17 @@ export function labelTelemetrySourceSeries(
     };
   });
 }
+
+/** Per-bucket sum of generation (or any) series — used for Produced bars. */
+export function sumSeriesByBucket(
+  series: readonly { values: number[] }[],
+  length: number,
+): number[] {
+  return Array.from({ length }, (_, index) => {
+    const total = series.reduce(
+      (sum, item) => sum + (item.values[index] ?? 0),
+      0,
+    );
+    return Math.round(total * 100) / 100;
+  });
+}

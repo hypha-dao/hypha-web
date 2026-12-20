@@ -24,7 +24,10 @@ import {
   formatEnergyDate,
   sourceCardLabel,
 } from './format';
-import { labelTelemetrySourceSeries } from './label-telemetry-source-series';
+import {
+  labelTelemetrySourceSeries,
+  sumSeriesByBucket,
+} from './label-telemetry-source-series';
 import {
   EnergyLoadingStatus,
   EnergyTelemetryRetry,
@@ -104,16 +107,24 @@ export const ProductionConsumptionTab = ({
   }, [locale, matchingTelemetry, timeframe, useLiveTelemetry]);
   // Prefer readable on-chain metadata (e.g. "School PV") over telemetry meter
   // labels. Match each series by name; keep the telemetry label when nothing
-  // matches so order differences cannot swap titles.
-  const liveProduction = useLiveTelemetry
-    ? [
-        ...matchingTelemetry!.productionBySource,
-        ...(matchingTelemetry!.batteryDischargeBySource ?? []),
-      ]
+  // matches so order differences cannot swap titles. Battery discharge stays
+  // on Energy by source only — Produced bars and totals are generation.
+  const sources = data.sources ?? [];
+  const liveGeneration = useLiveTelemetry
+    ? labelTelemetrySourceSeries(matchingTelemetry!.productionBySource, sources)
+    : [];
+  const liveDischarge = useLiveTelemetry
+    ? labelTelemetrySourceSeries(
+        matchingTelemetry!.batteryDischargeBySource ?? [],
+        sources,
+      )
     : [];
   const perSource = useLiveTelemetry
-    ? labelTelemetrySourceSeries(liveProduction, data.sources ?? [])
+    ? [...liveGeneration, ...liveDischarge]
     : placeholder.perSource;
+  const producedBars = useLiveTelemetry
+    ? sumSeriesByBucket(liveGeneration, labels.length)
+    : sumSeriesByBucket(placeholder.perSource, labels.length);
   const consumption = useLiveTelemetry
     ? matchingTelemetry!.consumptionKwh
     : placeholder.consumption;
@@ -149,9 +160,7 @@ export const ProductionConsumptionTab = ({
       key: 'produced',
       label: t('produced'),
       color: ENERGY_PALETTE[0]!,
-      values: labels.map((_, i) =>
-        perSource.reduce((acc, s) => acc + (s.values[i] ?? 0), 0),
-      ),
+      values: producedBars,
     },
     {
       key: 'consumed',

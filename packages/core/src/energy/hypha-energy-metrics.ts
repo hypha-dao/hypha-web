@@ -841,11 +841,21 @@ export function mapHyphaEnergyMetricsToTelemetry(input: {
   const producedFromSeries = sum(
     productionBySource.map((series) => sum(series.valuesKwh)),
   );
+  const batteryFromSeries = sum(
+    batteryDischargeBySource.map((series) => sum(series.valuesKwh)),
+  );
   const consumedFromSeries = sum(consumptionKwh);
   const importedFromSeries = sum(gridImportKwh);
   const exportedFromSeries = sum(gridExportKwh);
   const kwhTotals =
     input.period === '2m' ? null : totalsFromKwhBlock(readKwhBlock(payload));
+  // Hypha.API `kWh.produced` / collective production can include battery
+  // discharge. Community "produced" is generation only (`productionBySource`).
+  const producedKwh =
+    batteryFromSeries > 0
+      ? producedFromSeries
+      : kwhTotals?.producedKwh ?? producedFromSeries;
+  const consumedKwh = kwhTotals?.consumedKwh ?? consumedFromSeries;
 
   const first = points[0]!;
   const last = points[points.length - 1]!;
@@ -863,12 +873,9 @@ export function mapHyphaEnergyMetricsToTelemetry(input: {
     gridImportKwh,
     gridExportKwh,
     totals: {
-      producedKwh: kwhTotals?.producedKwh ?? producedFromSeries,
-      consumedKwh: kwhTotals?.consumedKwh ?? consumedFromSeries,
-      netKwh: roundKwh(
-        (kwhTotals?.producedKwh ?? producedFromSeries) -
-          (kwhTotals?.consumedKwh ?? consumedFromSeries),
-      ),
+      producedKwh,
+      consumedKwh,
+      netKwh: roundKwh(producedKwh - consumedKwh),
       gridImportedKwh:
         kwhTotals && kwhTotals.gridImportedKwh !== 0
           ? kwhTotals.gridImportedKwh
