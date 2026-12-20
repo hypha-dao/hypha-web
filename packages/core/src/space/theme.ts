@@ -37,6 +37,32 @@ export type SpaceTheme = {
   accentEnd?: string;
   /** Selected navigation. Omitted tints selection with the accent. */
   selection?: string;
+  /** Dark-mode selected navigation. Omitted uses selection. */
+  selectionDark?: string;
+  /** Light-mode card and panel. Omitted keeps the light page. */
+  panel?: string;
+  /** Dark-mode card and panel. Omitted lifts the dark page. */
+  panelDark?: string;
+  /** Light-mode line. Omitted mixes the light ink. */
+  line?: string;
+  /** Dark-mode line. Omitted mixes the dark text. */
+  lineDark?: string;
+  /** Light-mode muted text. Omitted mixes the light ink. */
+  muted?: string;
+  /** Dark-mode muted text. Omitted mixes the dark text. */
+  mutedDark?: string;
+  /** Light-mode input and search. Omitted keeps the light page. */
+  input?: string;
+  /** Dark-mode input and search. Omitted keeps the dark page. */
+  inputDark?: string;
+  /** Light-mode raised control. Omitted keeps the light panel. */
+  raised?: string;
+  /** Dark-mode raised control. Omitted lifts the dark panel. */
+  raisedDark?: string;
+  /** Light-mode selected toggle. Omitted tints the light selection. */
+  toggle?: string;
+  /** Dark-mode selected toggle. Omitted tints the dark selection. */
+  toggleDark?: string;
   /** Set when contrast adjustment changed a brand colour. */
   note?: string;
 };
@@ -56,9 +82,40 @@ export type SpaceThemePaint = {
   inkDark?: string;
   accentEnd?: string;
   selection?: string;
+  selectionDark?: string;
+  panel?: string;
+  panelDark?: string;
+  line?: string;
+  lineDark?: string;
+  muted?: string;
+  mutedDark?: string;
+  input?: string;
+  inputDark?: string;
+  raised?: string;
+  raisedDark?: string;
+  toggle?: string;
+  toggleDark?: string;
   /** Carries template identity so Energy fonts are not inferred from colours. */
   template: 'energy' | 'brand';
 };
+
+const BRAND_SURFACE_KEYS = [
+  'selectionDark',
+  'panel',
+  'panelDark',
+  'line',
+  'lineDark',
+  'muted',
+  'mutedDark',
+  'input',
+  'inputDark',
+  'raised',
+  'raisedDark',
+  'toggle',
+  'toggleDark',
+] as const;
+
+type BrandSurfaceKey = (typeof BRAND_SURFACE_KEYS)[number];
 
 export const HYPHA_SAVED_THEME: SpaceTheme = {
   template: 'hypha',
@@ -320,8 +377,20 @@ export function parseSpaceTheme(value: unknown): SpaceTheme | null {
     inkDark: optionalHex(record.inkDark),
     accentEnd: optionalHex(record.accentEnd),
     selection: optionalHex(record.selection),
+    ...(record.template === 'brand' ? brandSurfacesFrom(record) : {}),
     note,
   };
+}
+
+function brandSurfacesFrom(
+  record: Record<string, unknown>,
+): Partial<Pick<SpaceTheme, BrandSurfaceKey>> {
+  const surfaces: Partial<Pick<SpaceTheme, BrandSurfaceKey>> = {};
+  for (const key of BRAND_SURFACE_KEYS) {
+    const colour = optionalHex(record[key]);
+    if (colour) surfaces[key] = colour;
+  }
+  return surfaces;
 }
 
 function optionalCardShape(value: unknown): SpaceCardShape | undefined {
@@ -365,6 +434,7 @@ function brandPaintExtras(
   | 'inkDark'
   | 'accentEnd'
   | 'selection'
+  | BrandSurfaceKey
 > {
   if (theme.template !== 'brand') return {};
   return {
@@ -378,6 +448,7 @@ function brandPaintExtras(
     ...(theme.inkDark ? { inkDark: theme.inkDark } : {}),
     ...(theme.accentEnd ? { accentEnd: theme.accentEnd } : {}),
     ...(theme.selection ? { selection: theme.selection } : {}),
+    ...brandSurfacesFrom(theme as unknown as Record<string, unknown>),
   };
 }
 
@@ -456,6 +527,19 @@ export type BrandThemeDraft = {
   inkDark?: string;
   accentEnd?: string;
   selection?: string;
+  selectionDark?: string;
+  panel?: string;
+  panelDark?: string;
+  line?: string;
+  lineDark?: string;
+  muted?: string;
+  mutedDark?: string;
+  input?: string;
+  inputDark?: string;
+  raised?: string;
+  raisedDark?: string;
+  toggle?: string;
+  toggleDark?: string;
 };
 
 /**
@@ -483,6 +567,7 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
   const inkDarkIn = optionalHex(draft.inkDark);
   const accentEndIn = optionalHex(draft.accentEnd);
   const selectionIn = optionalHex(draft.selection);
+  const selectionDarkIn = optionalHex(draft.selectionDark);
 
   let paper = paperIn.toLowerCase();
   let ink = inkIn.toLowerCase();
@@ -563,7 +648,7 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     }
   }
 
-  const selectionGround = paperDark ?? paper;
+  const selectionGround = selectionDarkIn ? paper : paperDark ?? paper;
   let selection = selectionIn?.toLowerCase();
   if (selection && contrastRatio(selection, selectionGround) < 3) {
     selection = fitAgainst(selection, selectionGround) ?? undefined;
@@ -571,6 +656,23 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
       selection = undefined;
     }
   }
+
+  const darkGround = paperDark ?? ink;
+  const darkText = inkDark ?? paper;
+  let selectionDark = selectionDarkIn?.toLowerCase();
+  if (selectionDark && contrastRatio(selectionDark, darkGround) < 3) {
+    selectionDark = fitAgainst(selectionDark, darkGround) ?? undefined;
+    if (selectionDark && contrastRatio(selectionDark, darkGround) < 3) {
+      selectionDark = undefined;
+    }
+  }
+
+  const surfaces = fitBrandSurfaces(draft, {
+    paper,
+    ink,
+    paperDark: darkGround,
+    inkDark: darkText,
+  });
 
   const adjusted =
     accent !== accentIn.toLowerCase() ||
@@ -581,6 +683,9 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     (inkDarkIn !== undefined && inkDark !== inkDarkIn.toLowerCase()) ||
     (accentEndIn !== undefined && accentEnd !== accentEndIn.toLowerCase()) ||
     (selectionIn !== undefined && selection !== selectionIn.toLowerCase()) ||
+    (selectionDarkIn !== undefined &&
+      selectionDark !== selectionDarkIn.toLowerCase()) ||
+    surfaces.dropped ||
     ((paperDarkIn !== undefined || inkDarkIn !== undefined) &&
       paperDark === undefined);
 
@@ -599,8 +704,52 @@ export function fitBrandTheme(draft: BrandThemeDraft): SpaceTheme {
     ...(inkDark ? { inkDark } : {}),
     ...(accentEnd ? { accentEnd } : {}),
     ...(selection ? { selection } : {}),
+    ...(selectionDark ? { selectionDark } : {}),
+    ...surfaces.kept,
     note: adjusted ? 'adjusted' : undefined,
   };
+}
+
+function fitBrandSurfaces(
+  draft: BrandThemeDraft,
+  ground: { paper: string; ink: string; paperDark: string; inkDark: string },
+): {
+  kept: Partial<Pick<SpaceTheme, BrandSurfaceKey>>;
+  dropped: boolean;
+} {
+  const kept: Partial<Pick<SpaceTheme, BrandSurfaceKey>> = {};
+  let dropped = false;
+  const rules: Array<{
+    key: BrandSurfaceKey;
+    text?: string;
+    against?: string;
+  }> = [
+    { key: 'panel', text: ground.ink },
+    { key: 'panelDark', text: ground.inkDark },
+    { key: 'line' },
+    { key: 'lineDark' },
+    { key: 'muted', against: ground.paper },
+    { key: 'mutedDark', against: ground.paperDark },
+    { key: 'input', text: ground.ink },
+    { key: 'inputDark', text: ground.inkDark },
+    { key: 'raised', text: ground.ink },
+    { key: 'raisedDark', text: ground.inkDark },
+    { key: 'toggle', text: ground.ink },
+    { key: 'toggleDark', text: ground.inkDark },
+  ];
+  for (const rule of rules) {
+    const named = optionalHex(draft[rule.key])?.toLowerCase();
+    if (!named) continue;
+    const readable =
+      (!rule.text || contrastRatio(rule.text, named) >= CONTRAST_MIN) &&
+      (!rule.against || contrastRatio(named, rule.against) >= CONTRAST_MIN);
+    if (!readable) {
+      dropped = true;
+      continue;
+    }
+    kept[rule.key] = named;
+  }
+  return { kept, dropped };
 }
 
 const BLOCKED_HOSTS = new Set(['localhost', 'localhost.localdomain']);

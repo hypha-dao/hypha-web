@@ -98,6 +98,19 @@ function parseThemeJson(raw: unknown): SpaceTheme | null {
       inkDark?: string;
       accentEnd?: string;
       selection?: string;
+      selectionDark?: string;
+      panel?: string;
+      panelDark?: string;
+      line?: string;
+      lineDark?: string;
+      muted?: string;
+      mutedDark?: string;
+      input?: string;
+      inputDark?: string;
+      raised?: string;
+      raisedDark?: string;
+      toggle?: string;
+      toggleDark?: string;
     };
     const accent = asHexColor(parsed.accent);
     const accentDeep = asHexColor(parsed.accentDeep);
@@ -119,6 +132,19 @@ function parseThemeJson(raw: unknown): SpaceTheme | null {
       inkDark: asHexColor(parsed.inkDark),
       accentEnd: asHexColor(parsed.accentEnd),
       selection: asHexColor(parsed.selection),
+      selectionDark: asHexColor(parsed.selectionDark),
+      panel: asHexColor(parsed.panel),
+      panelDark: asHexColor(parsed.panelDark),
+      line: asHexColor(parsed.line),
+      lineDark: asHexColor(parsed.lineDark),
+      muted: asHexColor(parsed.muted),
+      mutedDark: asHexColor(parsed.mutedDark),
+      input: asHexColor(parsed.input),
+      inputDark: asHexColor(parsed.inputDark),
+      raised: asHexColor(parsed.raised),
+      raisedDark: asHexColor(parsed.raisedDark),
+      toggle: asHexColor(parsed.toggle),
+      toggleDark: asHexColor(parsed.toggleDark),
     });
   } catch {
     return null;
@@ -553,7 +579,7 @@ export async function POST(request: NextRequest) {
     type: 'text',
     text: [
       'Extract a brand theme from the references. Reply with JSON only:',
-      '{"accent":"#RRGGBB","accentDeep":"#RRGGBB","paper":"#RRGGBB","ink":"#RRGGBB","button":"square|soft|pill","fontHeading":"Manrope","fontBody":"DM Sans","card":"square|soft","labelCase":"upper|sentence","paperDark":"#RRGGBB","inkDark":"#RRGGBB","accentEnd":"#RRGGBB","selection":"#RRGGBB"}',
+      '{"accent":"#RRGGBB","accentDeep":"#RRGGBB","paper":"#RRGGBB","ink":"#RRGGBB","button":"square|soft|pill","fontHeading":"Manrope","fontBody":"DM Sans","card":"square|soft","labelCase":"upper|sentence","paperDark":"#RRGGBB","inkDark":"#RRGGBB","accentEnd":"#RRGGBB","selection":"#RRGGBB","selectionDark":"#RRGGBB","panel":"#RRGGBB","panelDark":"#RRGGBB","line":"#RRGGBB","lineDark":"#RRGGBB","muted":"#RRGGBB","mutedDark":"#RRGGBB","input":"#RRGGBB","inputDark":"#RRGGBB","raised":"#RRGGBB","raisedDark":"#RRGGBB","toggle":"#RRGGBB","toggleDark":"#RRGGBB"}',
       'If screenshots or images are attached, read their colours — that is enough.',
       'accent is the solid button colour. accentDeep is darker, for text on the light page.',
       'paper is the light-mode page background. ink is the light-mode text colour.',
@@ -563,7 +589,8 @@ export async function POST(request: NextRequest) {
       'labelCase is "sentence" when labels stay in sentence case. Otherwise "upper".',
       'paperDark and inkDark are the dark-mode page and text when the references name them. Light mode uses paper and ink. Omit both to swap the light paper and ink in dark mode.',
       'accentEnd is the second stop when the primary button is a gradient. Omit it for a solid fill.',
-      'selection is the selected-navigation colour when the references name one. Use the colour that belongs to that mode. Omit it to tint selection with the accent. Keep the accent for the main action.',
+      'selection is the light-mode selected-navigation colour. selectionDark is the dark-mode selected-navigation colour. Omit either to tint that mode with the accent. Keep the accent for the main action.',
+      'panel and panelDark are card and drawer surfaces. line and lineDark are borders. muted and mutedDark are secondary text. input and inputDark are search and field surfaces. raised and raisedDark are unselected control surfaces. toggle and toggleDark are selected control surfaces. Name each when the references show it. Omit a colour the references do not name.',
       'Button text stays readable. Do not use white on a light accent.',
       note ? `Note from the member: ${note}` : '',
       unreadLink

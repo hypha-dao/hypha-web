@@ -6,6 +6,7 @@ import {
   fitBrandTheme,
   isPublicHttpsUrl,
   isEnergySpacePaint,
+  parseSpaceTheme,
   resolveSpaceThemePaint,
   brandGoogleFontsHref,
   optionalFontName,
@@ -129,6 +130,58 @@ describe('resolveSpaceThemePaint', () => {
     expect(paint?.inkDark).toBe('#fafbf5');
     expect(paint?.accentEnd).toBe('#f6971e');
     expect(paint?.selection).toBe('#7fbf94');
+  });
+
+  it('keeps saved brand surfaces and drops them from an Energy paint', () => {
+    const brand = resolveSpaceThemePaint(
+      {
+        template: 'brand',
+        accent: '#f58b39',
+        accentDeep: '#367650',
+        paper: '#fafbf5',
+        ink: '#153b32',
+        button: 'pill',
+        paperDark: '#0b1c18',
+        inkDark: '#fafbf5',
+        selection: '#367650',
+        selectionDark: '#7fbf94',
+        panel: '#ffffff',
+        panelDark: '#122820',
+        input: '#ffffff',
+        toggle: '#dcefe3',
+      },
+      false,
+    );
+    expect(brand?.selection).toBe('#367650');
+    expect(brand?.selectionDark).toBe('#7fbf94');
+    expect(brand?.panel).toBe('#ffffff');
+    expect(brand?.panelDark).toBe('#122820');
+    expect(brand?.input).toBe('#ffffff');
+    expect(brand?.toggle).toBe('#dcefe3');
+
+    const energy = resolveSpaceThemePaint(
+      {
+        template: 'energy',
+        accent: '#6ccb3f',
+        accentDeep: '#3d7821',
+        paper: '#f4f1e8',
+        ink: '#0b1410',
+        button: 'square',
+        panel: '#ffffff',
+        selectionDark: '#7fbf94',
+      },
+      true,
+    );
+    expect(energy?.template).toBe('energy');
+    expect(energy?.panel).toBeUndefined();
+    expect(energy?.selectionDark).toBeUndefined();
+    expect(
+      parseSpaceTheme({
+        template: 'energy',
+        button: 'square',
+        panel: '#ffffff',
+      })?.panel,
+    ).toBeUndefined();
   });
 
   it('darkens a saved brand ink so call labels stay readable', () => {
@@ -292,6 +345,47 @@ describe('fitBrandTheme', () => {
       accentEnd: '#ffffff',
     });
     expect(fitted.accentEnd).toBeUndefined();
+    expect(fitted.note).toBe('adjusted');
+  });
+
+  it('keeps a light selection when a dark selection is named', () => {
+    const fitted = fitBrandTheme({
+      accent: '#f58b39',
+      accentDeep: '#367650',
+      paper: '#fafbf5',
+      ink: '#153b32',
+      paperDark: '#0b1c18',
+      inkDark: '#fafbf5',
+      selection: '#367650',
+      selectionDark: '#7FBF94',
+    });
+    expect(fitted.selection).toBe('#367650');
+    expect(fitted.selectionDark).toBe('#7fbf94');
+    expect(
+      contrastRatio(fitted.selection!, fitted.paper!),
+    ).toBeGreaterThanOrEqual(3);
+    expect(
+      contrastRatio(fitted.selectionDark!, fitted.paperDark!),
+    ).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps readable brand surfaces and drops one the page cannot read', () => {
+    const fitted = fitBrandTheme({
+      accent: '#f58b39',
+      accentDeep: '#367650',
+      paper: '#fafbf5',
+      ink: '#153b32',
+      paperDark: '#0b1c18',
+      inkDark: '#fafbf5',
+      panel: '#FFFFFF',
+      muted: '#fafbf5',
+      input: '#ffffff',
+      toggle: '#dcefe3',
+    });
+    expect(fitted.panel).toBe('#ffffff');
+    expect(fitted.input).toBe('#ffffff');
+    expect(fitted.toggle).toBe('#dcefe3');
+    expect(fitted.muted).toBeUndefined();
     expect(fitted.note).toBe('adjusted');
   });
 
