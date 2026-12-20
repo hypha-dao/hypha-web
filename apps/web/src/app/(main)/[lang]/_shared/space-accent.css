@@ -644,17 +644,24 @@ html:has([data-space-theme='fixed']) .text-accent-contrast {
  * (Images, Video, voting-method templates) are buttons too; a pill radius
  * turns a square tile into a circle and a template card into an oval.
  * Portaled space UI is marked with data-space-accent-scope. Application
- * chrome outside that mark stays square.
+ * chrome outside that mark stays square. The white-label header, side
+ * menu, and phone bar sit inside the space frame, so they carry
+ * data-app-chrome and the shape rules skip them.
  */
 [data-space-button='soft']
-  :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full),
+  :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full):not(
+    [data-app-chrome] *
+  ),
 html:has([data-space-button='soft'])
   [data-space-accent-scope]
-  :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full),
-[data-space-button='soft'] div.border:not(.rounded-full):not(:has(div)),
+  :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full):not(
+    [data-app-chrome] *
+  ),
+[data-space-button='soft']
+  div.border:not(.rounded-full):not(:has(div)):not([data-app-chrome] *),
 html:has([data-space-button='soft'])
   [data-space-accent-scope]
-  div.border:not(.rounded-full):not(:has(div)) {
+  div.border:not(.rounded-full):not(:has(div)):not([data-app-chrome] *) {
   border-radius: 8px;
 }
 
@@ -664,7 +671,7 @@ html:has([data-space-button='soft'])
     a.inline-flex,
     [role='tab'],
     .inline-flex.rounded-none.border
-  ):not(.rounded-full),
+  ):not(.rounded-full):not([data-app-chrome] *),
 html:has([data-space-button='pill'])
   [data-space-accent-scope]
   :is(
@@ -672,7 +679,7 @@ html:has([data-space-button='pill'])
     a.inline-flex,
     [role='tab'],
     .inline-flex.rounded-none.border
-  ):not(.rounded-full) {
+  ):not(.rounded-full):not([data-app-chrome] *) {
   border-radius: 999px;
 }
 
