@@ -12,7 +12,11 @@ import { Button, Form, Separator } from '@hypha-platform/ui';
 import React from 'react';
 import { SpaceLoadingBackdrop } from '../../spaces/components/space-loading-backdrop';
 import { useConfig } from 'wagmi';
-import { useScrollToErrors, useResubmitProposalData } from '../../hooks';
+import {
+  useScrollToErrors,
+  useResubmitProposalData,
+  useSyncProposalFormIds,
+} from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
@@ -104,18 +108,7 @@ export const CreateExchangeStakesAndTokensForm = ({
     },
   });
 
-  React.useEffect(() => {
-    if (person?.id) {
-      form.setValue('creatorId', person.id);
-    }
-  }, [person?.id, form]);
-
-  React.useEffect(() => {
-    if (typeof spaceId === 'number') {
-      form.setValue('spaceId', spaceId);
-    }
-  }, [spaceId, form]);
-
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
   useScrollToErrors(form, formRef);
   const { resubmitKey } = useResubmitProposalData(form, spaceId, person?.id);
 

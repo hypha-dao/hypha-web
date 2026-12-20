@@ -17,6 +17,7 @@ import {
   useClearResubmitOnSuccess,
   useResubmitProposalData,
   useScrollToErrors,
+  useSyncProposalFormIds,
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useTranslations } from 'next-intl';
@@ -84,6 +85,7 @@ export const CreateDeployFundsForm = ({
     },
   });
 
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
   useScrollToErrors(form, formRef);
   const { resubmitKey } = useResubmitProposalData(
     form,

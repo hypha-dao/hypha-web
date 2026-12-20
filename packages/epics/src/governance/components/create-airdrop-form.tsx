@@ -19,6 +19,7 @@ import {
   useClearResubmitOnSuccess,
   useResubmitProposalData,
   useScrollToErrors,
+  useSyncProposalFormIds,
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
 import { airdropSchema } from '../../agreements/plugins/airdrop/airdrop.validation';
@@ -96,6 +97,7 @@ export const CreateAirdropForm = ({
     },
   });
 
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
   useScrollToErrors(form, formRef);
   const { resubmitKey } = useResubmitProposalData(
     form,

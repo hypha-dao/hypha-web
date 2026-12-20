@@ -20,6 +20,7 @@ import {
   useClearResubmitOnSuccess,
   useResubmitProposalData,
   useScrollToErrors,
+  useSyncProposalFormIds,
 } from '../../hooks';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
@@ -72,12 +73,7 @@ export const ChangeSpaceDelegateForm = ({
     },
   });
 
-  React.useEffect(() => {
-    if (person?.id) {
-      form.setValue('creatorId', person.id, { shouldValidate: true });
-    }
-  }, [person?.id, form]);
-
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
   useScrollToErrors(form, formRef);
   const { resubmitKey } = useResubmitProposalData(
     form,

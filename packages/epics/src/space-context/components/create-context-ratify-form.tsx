@@ -31,7 +31,11 @@ import { useTranslations } from 'next-intl';
 import { SpaceLoadingBackdrop } from '../../spaces/components/space-loading-backdrop';
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useLocalizedProposalResolver } from '../../governance/hooks/use-localized-proposal-resolver';
-import { useResubmitProposalData, useScrollToErrors } from '../../hooks';
+import {
+  useResubmitProposalData,
+  useScrollToErrors,
+  useSyncProposalFormIds,
+} from '../../hooks';
 import { getResubmitPayloadForTemplate } from '../../utils/resubmit-proposal-template';
 import {
   proposeSpaceContextSectionsRequest,
@@ -208,12 +212,7 @@ export function CreateContextRatifyForm({
   );
 
   useScrollToErrors(form, formRef);
-
-  React.useEffect(() => {
-    if (person?.id) {
-      form.setValue('creatorId', person.id);
-    }
-  }, [form, person?.id]);
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
 
   React.useEffect(() => {
     const restored = getResubmitPayloadForTemplate('ratify-context');

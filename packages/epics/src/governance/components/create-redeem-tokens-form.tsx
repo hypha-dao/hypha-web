@@ -25,6 +25,7 @@ import {
   useClearResubmitOnSuccess,
   useResubmitProposalData,
   useScrollToErrors,
+  useSyncProposalFormIds,
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
 import { schemaRedeemTokens } from '../../agreements/plugins/redeem-tokens/validation';
@@ -108,11 +109,7 @@ const CreateRedeemTokensFormInner = ({
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
 
-  React.useEffect(() => {
-    if (person?.id) {
-      form.setValue('creatorId', person.id);
-    }
-  }, [person]);
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
 
   const handleCreate = async (data: FormValues) => {
     if (!ensureSpaceOnChain(web3SpaceId)) return;
