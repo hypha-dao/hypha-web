@@ -10,6 +10,7 @@ import {
   callTileBadgeColumnHeight,
   callTileStateLift,
   resolveCallTileStateKind,
+  CallTileAwayShade,
 } from '../call-tile-state';
 import {
   NO_CALL_TILE_REACTIONS,
@@ -326,5 +327,43 @@ describe('mycelium lift', () => {
       'attention',
     );
     expect(resolveCallTileStateKind(afterEmoji, false)).toBeNull();
+  });
+});
+
+describe('an Away person’s tile', () => {
+  it('has no ring, also with Attention in line or a mood running', () => {
+    const view = render(
+      <CallTileStateRing reactions={withMood('tension')} handRaised away />,
+    );
+    expect(view.container.firstChild).toBeNull();
+  });
+
+  it('shows the Away badge where Attention would be, without a number', () => {
+    const view = render(
+      <CallTileStateBadges
+        reactions={withMood('energized')}
+        handRaised={false}
+        away
+        order={2}
+        compact={false}
+        t={(key) => key}
+      />,
+    );
+    expect(
+      [...view.container.querySelectorAll('[data-badge]')].map((badge) => [
+        badge.getAttribute('data-badge'),
+        badge.textContent,
+      ]),
+    ).toEqual([
+      ['away', ''],
+      ['mood', ''],
+    ]);
+  });
+
+  it('turns on both the grey and the dark layer', () => {
+    const view = render(<CallTileAwayShade away />);
+    expect(view.container.querySelectorAll('[data-on]')).toHaveLength(2);
+    view.rerender(<CallTileAwayShade away={false} />);
+    expect(view.container.querySelectorAll('[data-on]')).toHaveLength(0);
   });
 });

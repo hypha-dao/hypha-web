@@ -293,7 +293,11 @@ describe('state colours', () => {
     );
   });
 
-  it('a raised hand makes the reactions glyph yellow', () => {
+  it.each([
+    ['a raised hand', { localHandRaised: true }],
+    ['Away', { localAway: true }],
+    ['Away with a place in line', { localHandRaised: true, localAway: true }],
+  ])('%s makes the reactions glyph yellow', (_name, status) => {
     const { rerender } = render(
       <HumanChatPanelInCallControls {...baseProps({ floating: floating() })} />,
     );
@@ -305,7 +309,7 @@ describe('state colours', () => {
     expect(heart()).not.toContain('yellow');
     rerender(
       <HumanChatPanelInCallControls
-        {...baseProps({ floating: floating(), localHandRaised: true })}
+        {...baseProps({ floating: floating(), ...status })}
       />,
     );
     expect(heart()).toContain('text-yellow-300');

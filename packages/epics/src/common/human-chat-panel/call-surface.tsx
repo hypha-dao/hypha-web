@@ -1042,9 +1042,12 @@ export function CallSurface({
           <div
             ref={headerRef}
             data-call-surface-header-below-bar={headerBelowBar ? '' : undefined}
-            /** Transparent: only its glass pieces (and the dock's drag zone) take the pointer. */
+            /**
+             * Transparent: only its glass pieces (and the dock's drag zone) take the pointer. No
+             * z-index of its own: the pieces go over the notices and chips, the drag zone under.
+             */
             className={cn(
-              'pointer-events-none absolute left-0 z-30',
+              'pointer-events-none absolute left-0',
               chromeFade,
               hidden && '-translate-y-1 motion-reduce:translate-y-0',
             )}
@@ -1232,20 +1235,28 @@ export function CallSurfaceHeader({
       <div
         data-call-surface-header="floating"
         className={cn(
-          'flex items-start justify-between touch-manipulation',
+          'pointer-events-none relative flex items-start justify-between touch-manipulation',
           compact ? 'gap-[4px] p-[4px]' : 'gap-[8px] p-[8px]',
           safeAreaTop && 'pt-[max(8px,env(safe-area-inset-top))]',
-          /** The dock: the whole top zone drags it (transparent, over the picture). */
-          draggable
-            ? 'pointer-events-auto cursor-grab active:cursor-grabbing'
-            : 'pointer-events-none',
+          draggable && 'cursor-grab active:cursor-grabbing',
         )}
         onPointerDown={onDragStart}
       >
+        {draggable ? (
+          /**
+           * The dock: the whole top zone drags it (transparent, over the picture), under the
+           * notices and chips, which stay clickable.
+           */
+          <div
+            data-call-surface-drag-zone=""
+            className="pointer-events-auto absolute inset-0"
+            style={{ zIndex: NOTICE_LAYER - 1 }}
+          />
+        ) : null}
         <p
           data-call-surface-glass="title"
           className={cn(
-            'pointer-events-auto min-w-0 truncate font-medium text-white/90',
+            'pointer-events-auto relative z-30 min-w-0 truncate font-medium text-white/90',
             CALL_SURFACE_GLASS_CLASS,
             compact
               ? 'h-[22px] max-w-[45%] px-[6px] text-[10px] leading-[20px]'
@@ -1260,7 +1271,7 @@ export function CallSurfaceHeader({
           <div
             data-call-surface-glass="tools"
             className={cn(
-              'pointer-events-auto flex shrink-0 items-center empty:hidden',
+              'pointer-events-auto relative z-30 flex shrink-0 items-center empty:hidden',
               CALL_SURFACE_GLASS_CLASS,
               compact ? 'h-[22px] gap-px px-px' : 'h-[28px] gap-[2px] px-[2px]',
             )}

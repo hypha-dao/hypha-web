@@ -99,6 +99,7 @@ import {
 } from './call-remote-audio-sinks';
 import { callAccentAlertOnDarkText } from './call-accent-alert-styles';
 import {
+  CallTileAwayShade,
   CallTileSepia,
   CallTileStateBadges,
   CallTileStateRing,
@@ -180,8 +181,11 @@ type HumanChatPanelCallStageBaseProps = {
   /** True when remote participant map has users but feeds never attached (show stall copy). */
   remoteMediaStall?: boolean;
   getTileReactions?: (userId: string | null | undefined) => CallTileReactions;
-  isHandRaised?: (userId: string | null | undefined) => boolean;
-  getRaiseHandOrder?: (userId: string | null | undefined) => number | null;
+  /** Attention as the tile shows it: in line and not Away. */
+  isAttentionShown?: (userId: string | null | undefined) => boolean;
+  /** Place in line, Away people included. */
+  getAttentionOrder?: (userId: string | null | undefined) => number | null;
+  isAway?: (userId: string | null | undefined) => boolean;
   /**
    * Bumps when moods or emoji change. Only forces a stage re-render so tiles receive fresh
    * reaction props; it must never be part of a tile `key` (remounts media).
@@ -569,8 +573,9 @@ function HumanChatPanelCallStageMain({
   isDocumentPipOpen = false,
   panelMobileLayout: panelMobileLayoutProp,
   getTileReactions,
-  isHandRaised,
-  getRaiseHandOrder,
+  isAttentionShown,
+  getAttentionOrder,
+  isAway,
   chromeObstacles = NO_OBSTACLES,
   reservedInsets,
 }: HumanChatPanelCallStageMainProps) {
@@ -775,7 +780,7 @@ function HumanChatPanelCallStageMain({
    * The floating chrome reserves nothing (#2597 review): the tiles use the whole canvas and the
    * header and bar float on top; labels, badges and the pager move out of their way.
    */
-  const result = solveCallLayout(layoutInput);
+  let result = solveCallLayout(layoutInput);
   /**
    * The mycelium lattice is really drawn (every visible tile a `main` of the lattice), not its grid
    * fallback on a small canvas: only then do tiles get a living edge instead of the speaker line.
@@ -785,6 +790,28 @@ function HumanChatPanelCallStageMain({
     Object.values(result.rects)
       .filter((r) => r.visible && r.w > 0 && r.h > 0)
       .every((r) => r.role === 'main');
+  /**
+   * Outside the drawn mycelium, Away people's tiles come after the others. Only the order the
+   * solver sees changes: tiles keep their keys and slots.
+   */
+  const awayKeys = new Set(
+    tiles
+      .filter(
+        (tile) =>
+          tile.kind !== 'share' &&
+          isAway?.(
+            tile.kind === 'placeholder' ? tile.userId : tile.feed.userId,
+          ),
+      )
+      .map((tile) => tile.key),
+  );
+  if (!myceliumLattice && awayKeys.size > 0) {
+    layoutInput.items = [
+      ...layoutInput.items.filter((item) => !awayKeys.has(item.id)),
+      ...layoutInput.items.filter((item) => awayKeys.has(item.id)),
+    ];
+    result = solveCallLayout(layoutInput);
+  }
   /**
    * Soft tiles (8 px large, 6 px compact), not on the drawn mycelium (its own look). Its grid
    * fallback on a small canvas looks like the grid (#2856).
@@ -824,8 +851,9 @@ function HumanChatPanelCallStageMain({
 
   const reactionPropsFor = (userId: string | undefined) => ({
     reactions: getTileReactions?.(userId) ?? NO_CALL_TILE_REACTIONS,
-    handRaised: isHandRaised?.(userId) ?? false,
-    raiseHandOrder: getRaiseHandOrder?.(userId) ?? null,
+    handRaised: isAttentionShown?.(userId) ?? false,
+    raiseHandOrder: getAttentionOrder?.(userId) ?? null,
+    away: isAway?.(userId) ?? false,
   });
   /** A living mycelium edge stands in for the tile's rings (lattice drawn, tile big enough). */
   const hasMyceliumEdge = (rect: CallLayoutRect | undefined) =>
@@ -837,8 +865,10 @@ function HumanChatPanelCallStageMain({
       if (tile.kind === 'share') continue;
       const userId =
         tile.kind === 'placeholder' ? tile.userId : tile.feed.userId;
-      const { reactions, handRaised } = reactionPropsFor(userId);
-      const state = resolveCallTileStateKind(reactions, handRaised);
+      const { reactions, handRaised, away } = reactionPropsFor(userId);
+      const state = away
+        ? 'away'
+        : resolveCallTileStateKind(reactions, handRaised);
       if (state) edgeStates[tile.key] = state;
       else if (reactions.flashId !== null) edgeStates[tile.key] = 'emoji';
     }
@@ -846,10 +876,10 @@ function HumanChatPanelCallStageMain({
 
   const badgeColumnHeightOf = (tile: StageTile) => {
     if (tile.kind === 'share') return 0;
-    const { reactions, handRaised } = reactionPropsFor(
+    const { reactions, handRaised, away } = reactionPropsFor(
       tile.kind === 'placeholder' ? tile.userId : tile.feed.userId,
     );
-    return callTileBadgeColumnHeight(reactions, handRaised);
+    return callTileBadgeColumnHeight(reactions, handRaised || away);
   };
 
   const renderTile = (
@@ -1066,6 +1096,7 @@ function HumanChatPanelCallStageMain({
             <div
               key={tile.key}
               data-call-tile={tile.kind}
+              data-call-tile-away={awayKeys.has(tile.key) ? '' : undefined}
               data-call-tile-role={size && rect ? rect.role : 'unmeasured'}
               /** A click shows only this tile (local); Esc or the picker leaves it. */
               data-call-interactive={canFocusTiles ? '' : undefined}
@@ -1303,6 +1334,7 @@ function CallParticipantPlaceholderTile({
   reactions,
   handRaised = false,
   raiseHandOrder = null,
+  away = false,
   showStateRing = true,
   panelMobileLayout = false,
   smallTile = false,
@@ -1322,6 +1354,7 @@ function CallParticipantPlaceholderTile({
   reactions: CallTileReactions;
   handRaised?: boolean;
   raiseHandOrder?: number | null;
+  away?: boolean;
   /** False on a tile with a living mycelium edge, which shows the state instead. */
   showStateRing?: boolean;
   panelMobileLayout?: boolean;
@@ -1373,8 +1406,13 @@ function CallParticipantPlaceholderTile({
     >
       <CallTileThreadField seed={userId} />
       <CallTileSepia reactions={reactions} />
+      <CallTileAwayShade away={away} />
       {showStateRing ? (
-        <CallTileStateRing reactions={reactions} handRaised={handRaised} />
+        <CallTileStateRing
+          reactions={reactions}
+          handRaised={handRaised}
+          away={away}
+        />
       ) : null}
       <div
         className="pointer-events-none absolute z-[9] flex items-start justify-end"
@@ -1391,6 +1429,7 @@ function CallParticipantPlaceholderTile({
         <CallTileStateBadges
           reactions={reactions}
           handRaised={handRaised}
+          away={away}
           order={raiseHandOrder}
           compact={isPip || useMobilePlaceholderChrome}
           room={badgeRoom}
@@ -1398,6 +1437,7 @@ function CallParticipantPlaceholderTile({
         />
       </div>
       <div
+        data-call-tile-avatar=""
         className={cn(
           'relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/8 text-zinc-300 ring-1 ring-white/15 max-h-[34cqmin] max-w-[34cqmin]',
           isPip || useMobilePlaceholderChrome
@@ -1475,6 +1515,7 @@ function CallParticipantPlaceholderTile({
         style={callTileLabelChipStyle(edge)}
       >
         <span
+          data-call-tile-name=""
           className={cn(
             'min-w-0 max-w-[min(14rem,60vw)] truncate',
             CALL_FEED_VIDEO_LABEL_NAME_CLASS,
@@ -1637,6 +1678,7 @@ const CallFeedTile = ({
   reactions = NO_CALL_TILE_REACTIONS,
   handRaised = false,
   raiseHandOrder = null,
+  away = false,
   showStateRing = true,
   panelMobileLayout = false,
   offscreen = false,
@@ -1675,6 +1717,7 @@ const CallFeedTile = ({
   reactions?: CallTileReactions;
   handRaised?: boolean;
   raiseHandOrder?: number | null;
+  away?: boolean;
   showStateRing?: boolean;
   t: (key: string, values?: Record<string, string | number>) => string;
 }) => {
@@ -1703,6 +1746,7 @@ const CallFeedTile = ({
       reactions={reactions}
       handRaised={handRaised}
       raiseHandOrder={raiseHandOrder}
+      away={away}
       showStateRing={showStateRing}
       panelMobileLayout={panelMobileLayout}
       offscreen={offscreen}
@@ -1736,6 +1780,7 @@ const FeedContent = ({
   reactions = NO_CALL_TILE_REACTIONS,
   handRaised = false,
   raiseHandOrder = null,
+  away = false,
   showStateRing = true,
   panelMobileLayout = false,
   offscreen = false,
@@ -1767,6 +1812,7 @@ const FeedContent = ({
   reactions?: CallTileReactions;
   handRaised?: boolean;
   raiseHandOrder?: number | null;
+  away?: boolean;
   showStateRing?: boolean;
   offscreen?: boolean;
   allowVideoSuspend?: boolean;
@@ -2197,6 +2243,7 @@ const FeedContent = ({
           <CallTileStateBadges
             reactions={reactions}
             handRaised={handRaised}
+            away={away}
             order={raiseHandOrder}
             compact={compactBadges}
             room={badgeRoom}
@@ -2205,6 +2252,7 @@ const FeedContent = ({
           />
         </div>
         {isShare ? null : <CallTileSepia reactions={reactions} />}
+        {isShare ? null : <CallTileAwayShade away={away} />}
         {mountVideoElement ? (
           <video
             ref={ref}
@@ -2237,7 +2285,10 @@ const FeedContent = ({
             {/* Camera off: the avatar on a quiet ground with a very faint thread field. */}
             <CallTileThreadField seed={feed.userId ?? ''} />
             <div className={audioScrimLayout.contentClass}>
-              <div className={audioScrimLayout.avatarClass}>
+              <div
+                className={audioScrimLayout.avatarClass}
+                data-call-tile-avatar=""
+              >
                 {tileAvatarUrl ? (
                   <img
                     src={tileAvatarUrl}
@@ -2289,7 +2340,7 @@ const FeedContent = ({
             </span>
           </div>
         ) : null}
-        {isActiveSpeaker ? (
+        {isActiveSpeaker && !away ? (
           <div
             data-call-active-speaker=""
             className={cn(
@@ -2311,6 +2362,7 @@ const FeedContent = ({
           <CallTileStateRing
             reactions={reactions}
             handRaised={handRaised}
+            away={away}
             speaking={isActiveSpeaker}
           />
         ) : null}
@@ -2335,6 +2387,7 @@ const FeedContent = ({
               </span>
             ) : null}
             <span
+              data-call-tile-name=""
               className={cn(
                 'min-w-0 max-w-[min(14rem,60vw)] truncate',
                 CALL_FEED_VIDEO_LABEL_NAME_CLASS,

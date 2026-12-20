@@ -116,6 +116,8 @@ import {
 import { useCallAutoPip, useCallAutoPipSupported } from './use-call-auto-pip';
 import { shouldKeepCallBrowserFullscreen } from './call-browser-fullscreen';
 
+const NO_CALL_LINE: readonly never[] = [];
+
 type DockGeometry = {
   x: number;
   y: number;
@@ -711,12 +713,15 @@ export function GlobalCallDockOverlay({
     sendReaction,
     sendMood,
     toggleRaiseHand,
+    localAway,
+    toggleAway,
     raisedHands,
     savedCapture,
     dismissSavedCapture,
     getTileReactions,
-    isHandRaised,
-    getRaiseHandOrder,
+    isAttentionShown,
+    getAttentionOrder,
+    isAway,
     reactionsVersion,
   } = useGlobalCallDock();
   /** #2857: the dock also shows the "saved" screen for a moment after the call ended. */
@@ -1710,7 +1715,8 @@ export function GlobalCallDockOverlay({
     inCall: callMediaActive,
     connected: noticesConnected,
     namesReady: raisedUserIds.every((userId) => userId in raisedNames),
-    raised: raisedUserIds,
+    raised: raisedHands ?? NO_CALL_LINE,
+    awaySuffix: tCapture('callAwaySuffix'),
     resolveName: (userId) =>
       raisedNames[userId] ?? tCapture('callCaptureConsentActorFallback'),
     title: tCapture('callRaisedHandsTitle'),
@@ -2322,11 +2328,13 @@ export function GlobalCallDockOverlay({
           },
           canSendCallReactions,
           localHandRaised,
+          localAway,
           localMood,
           localEmojiCapped,
           onSendReaction: sendReaction,
           onSendMood: sendMood,
           onToggleRaiseHand: toggleRaiseHand,
+          onToggleAway: toggleAway,
           controlsMode: isScreensharing ? 'screenshare_essential' : 'full',
         };
 
@@ -2499,8 +2507,9 @@ export function GlobalCallDockOverlay({
           fullViewPaneSplit: paneSplit,
           onFullViewPaneSplitChange: onPaneSplitChange,
           getTileReactions,
-          isHandRaised,
-          getRaiseHandOrder,
+          isAttentionShown,
+          getAttentionOrder,
+          isAway,
           reactionsVersion,
         }}
       />

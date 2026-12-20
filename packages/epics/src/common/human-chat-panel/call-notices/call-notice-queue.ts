@@ -49,6 +49,8 @@ export interface CallNotice {
   title: string;
   /** At most one softer line. */
   detail?: string;
+  /** `detail` in pieces, for drawing; `dim` ones are quieter. `detail` stays the full text. */
+  detailParts?: readonly { text: string; dim?: boolean }[];
   action?: CallNoticeAction;
   /** Something is in progress ("Reconnecting…"): a spinner replaces the severity icon. */
   busy?: boolean;
