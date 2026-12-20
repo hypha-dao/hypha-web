@@ -13,6 +13,7 @@ import {
   COMPASS_COMMENT_LIMITS,
   PIPELINE_CREATE_LIMITS,
   PIPELINE_EDIT_LIMITS,
+  RSVP_WRITE_LIMITS,
   asWriteRateLimiter,
   createMemoryWriteRateLimiter,
   type RateDecision,
@@ -294,6 +295,25 @@ export function pipelineEditWindows(
     {
       name: 'pipeline-edit-hour',
       ruleId: env.WRITE_RATE_RULE_PIPELINE_EDIT_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of webinar RSVPs (#3086), with their rule ids read from the environment. */
+export function rsvpWriteWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = RSVP_WRITE_LIMITS;
+  return [
+    {
+      name: 'rsvp-write-minute',
+      ruleId: env.WRITE_RATE_RULE_RSVP_WRITE_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'rsvp-write-hour',
+      ruleId: env.WRITE_RATE_RULE_RSVP_WRITE_HOUR,
       window: hour!,
     },
   ];

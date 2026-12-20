@@ -1,0 +1,261 @@
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { Pool } from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+
+/**
+ * The RSVP on a real Postgres (#3086): one row per account, what a repeat keeps and replaces,
+ * and the link to a profile made later are SQL, so the unit tests cannot check them.
+ *
+ * Runs only when RSVP_TEST_DATABASE_URL is set: a throwaway database of its own that has run the
+ * migrations, never a shared, preview or production one. It empties the RSVP tables and removes
+ * its own people and space (slugs prefixed `rsvp-test-`).
+ */
+vi.mock('server-only', () => ({}));
+vi.mock('../../../common/server/privy-verified-email', () => ({
+  findPrivyVerifiedEmail: async (sub: string) => ({
+    ok: true,
+    email: `${sub}@verified.example.test`,
+  }),
+}));
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
+
+import { getMyRsvp, saveMyRsvp } from '../rsvp';
+
+const TEST_DB_URL = process.env.RSVP_TEST_DATABASE_URL;
+const JOIN_URL = 'https://meet.example.com/join-link-sentinel';
+const body = { firstName: 'Guest', lastName: 'Example', attendance: 'live' };
+
+describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
+  let pool: Pool;
+  let ctx: { db: never };
+
+  const cleanUp = async () => {
+    await pool.query(
+      'TRUNCATE rsvp_registrations, rsvp_events, referral_codes RESTART IDENTITY',
+    );
+    await pool.query(`DELETE FROM people WHERE sub LIKE 'rsvp-test-%'`);
+    await pool.query(`DELETE FROM spaces WHERE slug = 'rsvp-test-space'`);
+  };
+
+  beforeAll(() => {
+    pool = new Pool({ connectionString: TEST_DB_URL });
+    ctx = { db: drizzle(pool) as never };
+  });
+  afterAll(async () => {
+    await cleanUp();
+    await pool.end();
+  });
+  beforeEach(async () => {
+    await cleanUp();
+    await pool.query(
+      `INSERT INTO spaces (slug, title, description)
+       VALUES ('rsvp-test-space', 'RSVP test', 'RSVP test')`,
+    );
+    await addEvent('episode');
+  });
+
+  const addEvent = (slug: string) =>
+    pool.query(
+      `INSERT INTO rsvp_events
+         (slug, space_id, title, starts_at, ends_at, time_zone, join_url, status)
+       SELECT $1, id, 'Episode', now() + interval '1 day', now() + interval '2 days',
+         'Europe/Lisbon', $2, 'open' FROM spaces WHERE slug = 'rsvp-test-space'`,
+      [slug, JOIN_URL],
+    );
+  const addPerson = async (
+    name: string,
+    nickname = name,
+    createdAt = 'now()',
+  ) => {
+    const { rows } = await pool.query(
+      `INSERT INTO people (sub, slug, name, surname, nickname, created_at)
+       VALUES ($1, $1, $2, 'Test', $3, ${createdAt}) RETURNING id`,
+      [`rsvp-test-${name}`, name, nickname],
+    );
+    return rows[0].id as number;
+  };
+  const save = async (name: string, over: object = {}, eventSlug = 'episode') =>
+    valueOf(
+      await saveMyRsvp(
+        { eventSlug, sub: `rsvp-test-${name}`, body: { ...body, ...over } },
+        ctx,
+      ),
+    );
+  const mine = async (name: string) =>
+    valueOf(
+      await getMyRsvp({ eventSlug: 'episode', sub: `rsvp-test-${name}` }, ctx),
+    );
+  const valueOf = <T>(
+    result: { ok: true; value: T } | { ok: false; error: string },
+  ) => {
+    if (!result.ok) throw new Error(result.error);
+    return result.value;
+  };
+  const rowsOf = async (name: string) =>
+    (
+      await pool.query(
+        'SELECT * FROM rsvp_registrations WHERE sub = $1 ORDER BY event_id',
+        [`rsvp-test-${name}`],
+      )
+    ).rows;
+
+  it('keeps a guest without a profile, then completes every RSVP of theirs', async () => {
+    await addEvent('episode-2');
+    await save('new', { email: 'sent@example.test' });
+    await save('new', {}, 'episode-2');
+    expect(await rowsOf('new')).toMatchObject([
+      {
+        person_id: null,
+        created_account: false,
+        email: 'rsvp-test-new@verified.example.test',
+      },
+      { person_id: null },
+    ]);
+
+    const personId = await addPerson('new');
+    expect(await mine('new')).toMatchObject({
+      hasProfile: true,
+      inviteCode: 'new',
+      joinUrl: JOIN_URL,
+    });
+    expect(await rowsOf('new')).toMatchObject([
+      { person_id: personId, created_account: true },
+      { person_id: personId, created_account: true },
+    ]);
+  });
+
+  it('completes the row on a repeat RSVP too', async () => {
+    await save('late');
+    const personId = await addPerson('late');
+    await save('late');
+    expect(await rowsOf('late')).toMatchObject([
+      { person_id: personId, created_account: true },
+    ]);
+  });
+
+  it('does not count a profile that is older than the RSVP as created by it', async () => {
+    await addPerson('member');
+    await save('member');
+    expect(await rowsOf('member')).toMatchObject([{ created_account: false }]);
+
+    await save('old');
+    await addPerson('old', 'old', `now() - interval '1 day'`);
+    await mine('old');
+    expect(await rowsOf('old')).toMatchObject([{ created_account: false }]);
+  });
+
+  it('leaves one row after simultaneous first RSVPs', async () => {
+    await addPerson('twice');
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () => save('twice')),
+    );
+    expect(await rowsOf('twice')).toHaveLength(1);
+    expect(new Set(results.map((result) => result.inviteCode))).toEqual(
+      new Set(['twice']),
+    );
+  });
+
+  it('replaces the answers on a repeat, and keeps the first time of a consent', async () => {
+    await save('guest', {
+      contactConsent: true,
+      participantsConsent: true,
+      answers: { journey: 3, why_here: 'first' },
+    });
+    const [first] = await rowsOf('guest');
+    await save('guest', {
+      attendance: 'recording',
+      contactConsent: true,
+      answers: { journey: 4 },
+    });
+    const [second] = await rowsOf('guest');
+    expect(second).toMatchObject({
+      id: first.id,
+      created_at: first.created_at,
+      attendance: 'recording',
+      answers: { journey: 4 },
+      contact_consent_at: first.contact_consent_at,
+      participants_consent_at: null,
+    });
+    expect(second.contact_consent_at).not.toBeNull();
+  });
+
+  it('keeps the first referrer and UTM values on later edits', async () => {
+    const [ada, bob] = [await addPerson('ada'), await addPerson('bob')];
+    await save('ada');
+    await save('bob');
+
+    await save('guest', { ref: 'nobody', utm: { source: 'first' } });
+    expect(await rowsOf('guest')).toMatchObject([
+      { raw_ref: 'nobody', referrer_person_id: null },
+    ]);
+    await save('guest', { ref: ' ADA ', utm: { source: 'second' } });
+    const kept = { raw_ref: 'ADA', referrer_person_id: ada };
+    expect(await rowsOf('guest')).toMatchObject([kept]);
+    for (const ref of ['bob', 'nobody', undefined]) {
+      await save('guest', { ref });
+      expect(await rowsOf('guest')).toMatchObject([
+        { ...kept, utm: { source: 'first' } },
+      ]);
+    }
+    expect(bob).not.toBe(ada);
+  });
+
+  it('removes a referrer who turns out to be the person themself', async () => {
+    const ada = await addPerson('ada');
+    await save('ada');
+    await save('other', { ref: 'ada' });
+    expect(await rowsOf('other')).toMatchObject([{ referrer_person_id: ada }]);
+
+    // The account is attached to the existing profile afterwards.
+    await pool.query('UPDATE people SET sub = $1 WHERE id = $2', [
+      'rsvp-test-other',
+      ada,
+    ]);
+    await mine('other');
+    expect(await rowsOf('other')).toMatchObject([
+      { person_id: ada, raw_ref: 'ada', referrer_person_id: null },
+    ]);
+  });
+
+  it('gives people with the same nickname different codes that survive a rename', async () => {
+    await addPerson('one', 'Same');
+    await addPerson('two', 'same');
+    expect((await save('one')).inviteCode).toBe('same');
+    expect((await save('two')).inviteCode).toBe('same-2');
+    await pool.query(
+      `UPDATE people SET nickname = 'other' WHERE sub = 'rsvp-test-one'`,
+    );
+    expect((await mine('one')).inviteCode).toBe('same');
+  });
+
+  it("does not show another account's RSVP", async () => {
+    await save('guest');
+    expect(await mine('stranger')).toEqual({
+      hasProfile: false,
+      registration: null,
+      joinUrl: null,
+      inviteCode: null,
+    });
+  });
+
+  it('has row level security on and no policies', async () => {
+    const tables = ['referral_codes', 'rsvp_events', 'rsvp_registrations'];
+    const { rows } = await pool.query(
+      `SELECT c.relname, c.relrowsecurity,
+         (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies
+       FROM pg_class c WHERE c.relname = ANY($1) ORDER BY c.relname`,
+      [tables],
+    );
+    expect(rows).toEqual(
+      tables.map((relname) => ({ relname, relrowsecurity: true, policies: 0 })),
+    );
+  });
+});

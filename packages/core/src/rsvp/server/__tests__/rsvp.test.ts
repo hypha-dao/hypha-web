@@ -1,0 +1,307 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+
+const mocks = vi.hoisted(() => ({
+  findRsvpEventBySlug: vi.fn(),
+  findRsvpRegistration: vi.fn(),
+  findRsvpPerson: vi.fn(),
+  findReferrerPersonId: vi.fn(),
+  upsertRsvpRegistration: vi.fn(),
+  linkRsvpsToPerson: vi.fn(),
+  ensureReferralCode: vi.fn(),
+  findPrivyVerifiedEmail: vi.fn(),
+}));
+vi.mock('../queries', () => mocks);
+vi.mock('../mutations', () => mocks);
+vi.mock('../../../common/server/privy-verified-email', () => mocks);
+
+import { getMyRsvp, getPublicRsvpEvent, saveMyRsvp } from '../rsvp';
+
+/**
+ * The decisions around an RSVP. What the SQL itself guarantees (one row, the first referrer,
+ * the consent times) is in `rsvp.db.integration.test.ts`.
+ */
+const NOW = new Date('2026-01-10T12:00:00Z');
+const JOIN_URL = 'https://meet.example.com/join-link-sentinel';
+const SUB = 'did:privy:guest';
+const ctx = { db: {} as never };
+
+const event = {
+  id: 7,
+  slug: 'episode',
+  spaceId: 1,
+  title: 'Episode',
+  startsAt: new Date('2026-01-20T14:00:00Z'),
+  endsAt: new Date('2026-01-20T15:15:00Z'),
+  timeZone: 'Europe/Lisbon',
+  joinUrl: JOIN_URL,
+  status: 'open',
+  organiserPersonIds: [9],
+  scheduledItemId: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+};
+const ended = { ...event, endsAt: new Date('2026-01-10T12:00:00Z') };
+const person = { id: 42, name: 'Ada', surname: 'Test', nickname: 'ada' };
+const body = { firstName: 'Guest', lastName: 'Example', attendance: 'live' };
+
+const row = (over: Record<string, unknown> = {}) => ({
+  id: 'row-id-sentinel',
+  eventId: 7,
+  sub: SUB,
+  personId: null,
+  email: 'verified@example.test',
+  firstName: 'Guest',
+  lastName: 'Example',
+  attendance: 'live',
+  answers: {},
+  contactConsentAt: null,
+  participantsConsentAt: null,
+  rawRef: null,
+  referrerPersonId: null,
+  utm: null,
+  createdAccount: false,
+  confirmationSentAt: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+  ...over,
+});
+
+const save = (sent: unknown = body) =>
+  saveMyRsvp({ eventSlug: 'episode', sub: SUB, body: sent }, ctx);
+const savedInput = () => mocks.upsertRsvpRegistration.mock.calls[0]![0];
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  mocks.findRsvpEventBySlug.mockResolvedValue(event);
+  mocks.findRsvpRegistration.mockResolvedValue(null);
+  mocks.findRsvpPerson.mockResolvedValue(null);
+  mocks.findReferrerPersonId.mockResolvedValue(null);
+  mocks.upsertRsvpRegistration.mockImplementation(async (input) => row(input));
+  mocks.ensureReferralCode.mockResolvedValue('ada');
+  mocks.findPrivyVerifiedEmail.mockResolvedValue({
+    ok: true,
+    email: 'verified@example.test',
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('getPublicRsvpEvent', () => {
+  it('returns the event without the join link or the organisers', async () => {
+    const result = await getPublicRsvpEvent({ eventSlug: 'episode' }, ctx);
+    if (!result.ok) throw new Error(result.error);
+    expect(Object.keys(result.value).sort()).toEqual([
+      'endsAt',
+      'questions',
+      'slug',
+      'startsAt',
+      'state',
+      'timeZone',
+      'title',
+    ]);
+    expect(result.value.state).toBe('open');
+    expect(JSON.stringify(result.value)).not.toContain('join-link-sentinel');
+  });
+
+  it('says when the event is closed or over', async () => {
+    mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, status: 'closed' });
+    expect(
+      await getPublicRsvpEvent({ eventSlug: 'episode' }, ctx),
+    ).toMatchObject({ value: { state: 'closed' } });
+    mocks.findRsvpEventBySlug.mockResolvedValue(ended);
+    expect(
+      await getPublicRsvpEvent({ eventSlug: 'episode' }, ctx),
+    ).toMatchObject({ value: { state: 'ended' } });
+  });
+
+  it.each([
+    ['draft', { ...event, status: 'draft' }],
+    ['missing', null],
+  ])('does not find a %s event', async (_name, found) => {
+    mocks.findRsvpEventBySlug.mockResolvedValue(found);
+    const refused = { ok: false, error: 'event_not_found' };
+    expect(await getPublicRsvpEvent({ eventSlug: 'episode' }, ctx)).toEqual(
+      refused,
+    );
+    expect(await getMyRsvp({ eventSlug: 'episode', sub: SUB }, ctx)).toEqual(
+      refused,
+    );
+    expect(await save()).toEqual(refused);
+    expect(mocks.upsertRsvpRegistration).not.toHaveBeenCalled();
+  });
+});
+
+describe('getMyRsvp', () => {
+  const mine = () => getMyRsvp({ eventSlug: 'episode', sub: SUB }, ctx);
+
+  it('gives no join link or invite code before the RSVP', async () => {
+    mocks.findRsvpPerson.mockResolvedValue(person);
+    expect(await mine()).toEqual({
+      ok: true,
+      value: {
+        hasProfile: true,
+        registration: null,
+        joinUrl: null,
+        inviteCode: null,
+      },
+    });
+  });
+
+  it('gives the link to a registered guest, without internal fields', async () => {
+    mocks.findRsvpRegistration.mockResolvedValue(
+      row({ contactConsentAt: NOW, rawRef: 'ref-sentinel' }),
+    );
+    const result = await mine();
+    expect(result).toMatchObject({
+      value: {
+        hasProfile: false,
+        joinUrl: JOIN_URL,
+        inviteCode: null,
+        registration: { contactConsent: true, participantsConsent: false },
+      },
+    });
+    const text = JSON.stringify(result);
+    for (const hidden of ['row-id-sentinel', 'ref-sentinel', SUB])
+      expect(text).not.toContain(hidden);
+    expect(mocks.linkRsvpsToPerson).not.toHaveBeenCalled();
+  });
+
+  it('completes the RSVP once the profile exists', async () => {
+    mocks.findRsvpRegistration.mockResolvedValue(row());
+    mocks.findRsvpPerson.mockResolvedValue(person);
+    expect(await mine()).toMatchObject({
+      value: { hasProfile: true, inviteCode: 'ada' },
+    });
+    expect(mocks.linkRsvpsToPerson).toHaveBeenCalledWith(
+      { sub: SUB, personId: 42 },
+      ctx,
+    );
+  });
+});
+
+describe('saveMyRsvp', () => {
+  it('saves a guest without a profile, with the verified email', async () => {
+    const result = await save({ ...body, email: 'sent@example.test' });
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        hasProfile: false,
+        joinUrl: JOIN_URL,
+        inviteCode: null,
+        registration: { email: 'verified@example.test' },
+      },
+    });
+    expect(mocks.findPrivyVerifiedEmail).toHaveBeenCalledWith(SUB);
+    expect(savedInput()).toMatchObject({
+      sub: SUB,
+      personId: null,
+      email: 'verified@example.test',
+      contactConsentAt: null,
+      participantsConsentAt: null,
+    });
+  });
+
+  it("uses a member's profile name when none is sent", async () => {
+    mocks.findRsvpPerson.mockResolvedValue(person);
+    expect(await save({ attendance: 'both' })).toMatchObject({
+      value: { hasProfile: true, inviteCode: 'ada' },
+    });
+    expect(savedInput()).toMatchObject({
+      personId: 42,
+      firstName: 'Ada',
+      lastName: 'Test',
+    });
+  });
+
+  it('asks a guest without a profile for the name', async () => {
+    expect(await save({ attendance: 'live' })).toEqual({
+      ok: false,
+      error: 'name_required',
+    });
+  });
+
+  it('stores when each consent was given', async () => {
+    await save({ ...body, contactConsent: true });
+    expect(savedInput()).toMatchObject({
+      contactConsentAt: NOW,
+      participantsConsentAt: null,
+    });
+  });
+
+  it('resolves a ref and keeps one it does not know', async () => {
+    mocks.findReferrerPersonId.mockResolvedValueOnce(5);
+    await save({ ...body, ref: 'known' });
+    expect(savedInput()).toMatchObject({
+      rawRef: 'known',
+      referrerPersonId: 5,
+    });
+    mocks.upsertRsvpRegistration.mockClear();
+    await save({ ...body, ref: 'unknown' });
+    expect(savedInput()).toMatchObject({
+      rawRef: 'unknown',
+      referrerPersonId: null,
+    });
+  });
+
+  it('does not let anyone refer themself', async () => {
+    mocks.findRsvpPerson.mockResolvedValue(person);
+    mocks.findReferrerPersonId.mockResolvedValue(42);
+    await save({ ...body, ref: 'ada' });
+    expect(savedInput()).toMatchObject({
+      rawRef: 'ada',
+      referrerPersonId: null,
+    });
+  });
+
+  it.each([
+    ['closed', { ...event, status: 'closed' }, 'rsvp_closed'],
+    ['past', ended, 'event_ended'],
+  ])('takes no new RSVP for a %s event', async (_name, found, error) => {
+    mocks.findRsvpEventBySlug.mockResolvedValue(found);
+    expect(await save()).toEqual({ ok: false, error });
+    expect(mocks.upsertRsvpRegistration).not.toHaveBeenCalled();
+
+    // Someone already registered can still change theirs, such as withdrawing a consent.
+    mocks.findRsvpRegistration.mockResolvedValue(row());
+    expect(await save()).toMatchObject({ ok: true });
+  });
+
+  it('names the wrong answers and saves nothing', async () => {
+    expect(await save({ ...body, answers: { journey: 99 } })).toMatchObject({
+      ok: false,
+      error: 'invalid_rsvp',
+      issues: [{ path: 'answers.journey' }],
+    });
+    expect(await save(null)).toMatchObject({ error: 'invalid_rsvp' });
+    expect(mocks.upsertRsvpRegistration).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing without a verified email', async () => {
+    mocks.findPrivyVerifiedEmail.mockResolvedValueOnce({
+      ok: true,
+      email: null,
+    });
+    expect(await save()).toEqual({ ok: false, error: 'email_required' });
+    mocks.findPrivyVerifiedEmail.mockResolvedValueOnce({
+      ok: false,
+      reason: 'timeout',
+    });
+    expect(await save()).toEqual({ ok: false, error: 'account_lookup_failed' });
+    expect(mocks.upsertRsvpRegistration).not.toHaveBeenCalled();
+  });
+
+  it('still answers when the invite code fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mocks.findRsvpPerson.mockResolvedValue(person);
+    mocks.ensureReferralCode.mockRejectedValue(new Error('down'));
+    expect(await save()).toMatchObject({
+      ok: true,
+      value: { inviteCode: null, joinUrl: JOIN_URL },
+    });
+  });
+});

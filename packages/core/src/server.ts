@@ -107,5 +107,7 @@ export { SPACE_ORDERS, type SpaceOrder } from './categories/types';
 export * from './origin';
 export * from './buy-hypha/server';
 export { HYPHA_PLATFORM_SLUGS } from './buy-hypha/platform';
+export * from './rsvp';
+export * from './rsvp/server';
 
 export type { DiscussionReason } from './access/failure';
