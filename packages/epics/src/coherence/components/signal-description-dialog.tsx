@@ -98,6 +98,7 @@ export function SignalDescriptionButton({
             'border-l-[3px] border-l-[var(--space-accent)]',
           )}
           style={spaceAccentPortalStyle}
+          data-space-accent-scope
           onClick={(event) => event.stopPropagation()}
           onPointerDownOutside={(event) => event.stopPropagation()}
         >

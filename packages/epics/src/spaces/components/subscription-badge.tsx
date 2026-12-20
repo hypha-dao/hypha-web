@@ -169,6 +169,7 @@ export function SubscriptionBadge({
         variant="outline"
         size={1}
         colorVariant={colorVariant}
+        data-space-status=""
         className={cn(
           onHeroBackground
             ? heroBannerClassByStatus[status]

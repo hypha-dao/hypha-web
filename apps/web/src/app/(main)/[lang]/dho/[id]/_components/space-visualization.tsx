@@ -554,12 +554,27 @@ export function SpaceVisualization({
   useEffect(() => {
     if (!svgRef.current) return;
 
-    const dark = themeRef.current === 'dark';
-    const ink = dark ? 'var(--hypha-text)' : 'var(--hypha-ink)';
-    const paper = dark ? 'var(--hypha-ink)' : 'var(--hypha-paper)';
+    const namedDark =
+      themeRef.current === 'dark' &&
+      getComputedStyle(document.documentElement)
+        .getPropertyValue('--space-theme-page')
+        .trim() === 'dark';
+    const dark = namedDark || themeRef.current === 'dark';
+    const ink = namedDark
+      ? 'var(--space-theme-ink-dark, var(--hypha-text))'
+      : dark
+      ? 'var(--hypha-text)'
+      : 'var(--hypha-ink)';
+    const paper = namedDark
+      ? 'var(--space-theme-paper-dark, var(--hypha-ink))'
+      : dark
+      ? 'var(--hypha-ink)'
+      : 'var(--hypha-paper)';
     // Opaque mix of the same hairline. A translucent stroke darkens where
     // the ring's ends meet; on the diagram ground this is the same colour.
-    const hairline = dark
+    const hairline = namedDark
+      ? 'color-mix(in srgb, var(--space-theme-ink-dark, var(--hypha-text)) 32%, var(--space-theme-paper-dark, var(--hypha-ink)))'
+      : dark
       ? 'color-mix(in srgb, var(--hypha-text) 32%, var(--hypha-ink))'
       : 'color-mix(in srgb, var(--hypha-ink) 26%, var(--hypha-paper))';
     const spaceAccent = 'var(--space-accent, var(--color-accent-9))';
@@ -1123,7 +1138,14 @@ export function SpaceVisualization({
       // Outer circle stays in the paper and ink family. Light is a warm wash
       // on paper; dark is a slight lift off ink. The edge is the same hairline
       // as the rings inside.
-      const enclosureFill = dark
+      const namedDark =
+        themeRef.current === 'dark' &&
+        getComputedStyle(document.documentElement)
+          .getPropertyValue('--space-theme-page')
+          .trim() === 'dark';
+      const enclosureFill = namedDark
+        ? 'color-mix(in srgb, var(--space-theme-ink-dark, var(--hypha-text)) 8%, var(--space-theme-paper-dark, var(--hypha-ink)))'
+        : dark
         ? 'color-mix(in srgb, var(--hypha-text) 8%, var(--hypha-ink))'
         : 'color-mix(in srgb, var(--hypha-wash) 6%, var(--hypha-paper))';
       const enclosure =
