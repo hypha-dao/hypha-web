@@ -2,9 +2,19 @@ import type * as React from 'react';
 import {
   accentHoverFill,
   brandFontStack,
+  contrastRatio,
   darkAccentText,
   type SpaceThemePaint,
 } from '@hypha-platform/core/space/theme';
+
+function selectionOn(
+  colour: string | undefined,
+  ground: string,
+  fallback: string,
+): string {
+  if (colour && contrastRatio(colour, ground) >= 3) return colour;
+  return fallback;
+}
 
 /** CSS variables for a saved Energy or brand theme. Hypha does not use these. */
 export function spaceThemeScopeStyle(
@@ -40,7 +50,20 @@ export function spaceThemeScopeStyle(
         }
       : {}),
     ...(paint.accentEnd ? { '--space-theme-accent-end': paint.accentEnd } : {}),
-    ...(paint.selection ? { '--space-theme-selection': paint.selection } : {}),
+    ...(paint.selection
+      ? {
+          '--space-theme-selection': selectionOn(
+            paint.selection,
+            paint.paper,
+            paint.accentDeep,
+          ),
+          '--space-theme-selection-dark': selectionOn(
+            paint.selection,
+            paperDark,
+            paint.accent,
+          ),
+        }
+      : {}),
     ...(paint.paperDark ? { '--space-theme-page': 'dark' } : {}),
     ...(paint.paperDark
       ? {

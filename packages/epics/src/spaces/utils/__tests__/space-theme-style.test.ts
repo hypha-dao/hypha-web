@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { spaceThemeScopeStyle } from '../space-theme-style';
+
+const LOCALSCALE = {
+  template: 'brand' as const,
+  accent: '#f58b39',
+  accentDeep: '#367650',
+  paper: '#fafbf5',
+  ink: '#153b32',
+  button: 'pill' as const,
+  paperDark: '#0e221d',
+  inkDark: '#fafbf5',
+  selection: '#7fbf94',
+};
+
+describe('space theme scope style', () => {
+  it('keeps a dark-only selection off the light page', () => {
+    const style = spaceThemeScopeStyle(LOCALSCALE) as Record<string, string>;
+    expect(style['--space-theme-paper']).toBe('#fafbf5');
+    expect(style['--space-theme-ink']).toBe('#153b32');
+    expect(style['--space-theme-paper-dark']).toBe('#0e221d');
+    expect(style['--space-theme-selection']).toBe('#367650');
+    expect(style['--space-theme-selection-dark']).toBe('#7fbf94');
+  });
+});

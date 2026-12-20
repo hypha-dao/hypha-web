@@ -563,7 +563,7 @@ export async function POST(request: NextRequest) {
       'labelCase is "sentence" when labels stay in sentence case. Otherwise "upper".',
       'paperDark and inkDark are the dark-mode page and text when the references name them. Light mode uses paper and ink. Omit both to swap the light paper and ink in dark mode.',
       'accentEnd is the second stop when the primary button is a gradient. Omit it for a solid fill.',
-      'selection is the selected-navigation colour when the references name one. Omit it to tint selection with the accent. Keep the accent for the main action.',
+      'selection is the selected-navigation colour when the references name one. Use the colour that belongs to that mode. Omit it to tint selection with the accent. Keep the accent for the main action.',
       'Button text stays readable. Do not use white on a light accent.',
       note ? `Note from the member: ${note}` : '',
       unreadLink

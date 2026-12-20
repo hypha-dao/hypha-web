@@ -1293,12 +1293,23 @@ html[data-theme='dark']:has([data-space-theme='fixed'])
   color: var(--space-theme-ink-dark, var(--space-theme-paper));
 }
 
+/*
+ * Named selection marks the current page with an underline. Light mode uses
+ * the light selection. Dark mode uses the dark selection.
+ */
 html:has([data-space-selection]) :is(a, button)[aria-current='page'] {
-  background-color: color-mix(
-    in srgb,
-    var(--space-theme-selection) 28%,
-    transparent
-  );
+  background-color: transparent;
+  box-shadow: inset 0 -2px 0 var(--space-theme-selection);
+  color: var(--space-theme-ink);
+}
+
+html.dark:has([data-space-selection]) :is(a, button)[aria-current='page'],
+html.dark-theme:has([data-space-selection]) :is(a, button)[aria-current='page'],
+html[data-theme='dark']:has([data-space-selection])
+  :is(a, button)[aria-current='page'] {
+  box-shadow: inset 0 -2px 0
+    var(--space-theme-selection-dark, var(--space-theme-selection));
+  color: var(--space-theme-ink-dark, var(--space-theme-paper));
 }
 
 html:has([data-space-selection])
@@ -1308,6 +1319,30 @@ html:has([data-space-selection])
     button.border-b.border-accent-9
   ) {
   border-color: var(--space-theme-selection) !important;
+}
+
+html.dark:has([data-space-selection])
+  :is(
+    [role='tab'][data-state='active'],
+    [data-sidebar='menu-button'][data-active='true'],
+    button.border-b.border-accent-9
+  ),
+html.dark-theme:has([data-space-selection])
+  :is(
+    [role='tab'][data-state='active'],
+    [data-sidebar='menu-button'][data-active='true'],
+    button.border-b.border-accent-9
+  ),
+html[data-theme='dark']:has([data-space-selection])
+  :is(
+    [role='tab'][data-state='active'],
+    [data-sidebar='menu-button'][data-active='true'],
+    button.border-b.border-accent-9
+  ) {
+  border-color: var(
+    --space-theme-selection-dark,
+    var(--space-theme-selection)
+  ) !important;
 }
 
 html:has([data-space-theme='fixed']:not([data-space-font='energy']))
