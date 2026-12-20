@@ -31,6 +31,9 @@ export type ChannelStatus = (typeof CHANNEL_STATUSES)[number];
 /** Lowercase letters, digits and hyphens, 2 to 63 characters, not starting with a hyphen. */
 export const CHANNEL_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
+/** No channel may have these slugs: in a request, `all` means every channel (#2785). */
+export const RESERVED_CHANNEL_SLUGS = ['all'] as const;
+
 /**
  * A channel is a tenant of the platform (Hypha, a white-label partner): it owns its data source,
  * its spaces and, later, its sharing (#2781, #2785). Clients belong to a channel through
@@ -71,6 +74,10 @@ export const channels = pgTable(
     check(
       'channels_slug_check',
       sql`${table.slug} ~ ${sql.raw(`'${CHANNEL_SLUG_PATTERN.source}'`)}`,
+    ),
+    check(
+      'channels_slug_reserved_check',
+      sql`${table.slug} NOT IN (${sqlLiteralList(RESERVED_CHANNEL_SLUGS)})`,
     ),
     check(
       'channels_display_name_check',

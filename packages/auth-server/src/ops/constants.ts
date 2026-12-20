@@ -1,9 +1,11 @@
 /**
  * Closed lists and patterns the ops commands check before they write. They mirror the CHECK
- * constraints of migrations 0108 and 0113 (the database refuses anything else); a test compares
+ * constraints of migrations 0108, 0113 and 0135 (the database refuses anything else); a test compares
  * them with the Drizzle schema files, so the two cannot drift apart.
  */
 export const CHANNEL_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
+/** No channel may have these slugs: in a request, `all` means every channel (#2785). */
+export const RESERVED_CHANNEL_SLUGS = ['all'] as const;
 export const SOURCE_ENVIRONMENT_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 export const DEFAULT_SOURCE_ENVIRONMENT = 'production';
 /** What a source is for (`channel_sources.purpose`, migration 0116): `main` is the one requests read. */
@@ -41,6 +43,12 @@ export type SourceProvider = (typeof SOURCE_PROVIDERS)[number];
 /** A source can be added as `provisioning` (database being made) or `active` (ready). */
 export const ADD_SOURCE_STATUSES = ['provisioning', 'active'] as const;
 export type AddSourceStatus = (typeof ADD_SOURCE_STATUSES)[number];
+
+/** The two states of a share or an inclusion between channels (#2785). */
+export const CHANNEL_SHARE_STATUSES = ['active', 'ended'] as const;
+export type ChannelShareStatus = (typeof CHANNEL_SHARE_STATUSES)[number];
+/** The ceiling every share gets: read only until writes across channels exist (#2805). */
+export const SHARE_CEILING_SCOPES = ['spaces:read'] as const;
 
 /** Display names, as the CHECKs: 1-120 characters after trimming. */
 export const DISPLAY_NAME_MAX = 120;

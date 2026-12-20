@@ -1,5 +1,5 @@
 /**
- * Channel, client, grant and source operations (#2781 PR 3, PR 3b). Every function takes an `OpsContext`, runs
+ * Channel, client, grant, share and source operations (#2781 PR 3, PR 3b; #2785). Every function takes an `OpsContext`, runs
  * in one transaction, writes its audit row in that transaction, and returns plain data. No HTTP
  * surface: the entry point is `cli.ts`; self-service registration (#2792) will reuse these.
  */
@@ -40,6 +40,17 @@ export {
   type CreateGrantInput,
   type GrantResult,
 } from './grants';
+export {
+  addInclusion,
+  createShare,
+  endShare,
+  listShares,
+  removeInclusion,
+  type InclusionInput,
+  type ShareInput,
+  type SharePair,
+  type SideResult,
+} from './shares';
 export {
   addSource,
   checkSource,
