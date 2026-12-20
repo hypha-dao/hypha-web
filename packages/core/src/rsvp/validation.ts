@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { RsvpQuestion } from './questions';
+import type { RsvpQuestion } from './form';
 import { RSVP_ATTENDANCE_OPTIONS, type RsvpAnswers } from './types';
 
 /** Postgres text and jsonb refuse the NUL character. */
@@ -90,6 +90,8 @@ export function rsvpBodySchema(questions: readonly RsvpQuestion[]) {
     answers: rsvpAnswersSchema(questions).default({}),
     contactConsent: z.boolean().default(false),
     participantsConsent: z.boolean().default(false),
+    /** The language the guest saw the form in. */
+    lang: tracking(20),
     ref: tracking(100),
     utm: utmSchema,
   });
@@ -103,6 +105,7 @@ export type RsvpBodyInput = {
   answers?: RsvpAnswers;
   contactConsent?: boolean;
   participantsConsent?: boolean;
+  lang?: string;
   ref?: string;
   utm?: {
     source?: string;

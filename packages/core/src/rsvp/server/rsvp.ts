@@ -4,7 +4,12 @@ import type {
 } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
 import { findPrivyVerifiedEmail } from '../../common/server/privy-verified-email';
-import { rsvpQuestionsFor } from '../questions';
+import {
+  localiseRsvpForm,
+  pickRsvpLang,
+  rsvpFormSchema,
+  type RsvpForm,
+} from '../form';
 import type {
   MyRsvp,
   PublicRsvpEvent,
@@ -46,23 +51,36 @@ async function findVisibleEvent(slug: string, { db }: DbConfig) {
   return event && event.status !== 'draft' ? event : null;
 }
 
-/** The event for anyone. Built field by field, so a new column is never exposed by accident. */
+/** The stored form, checked again: it is JSON that a person wrote. */
+function formOf(event: RsvpEvent): RsvpForm {
+  const parsed = rsvpFormSchema.safeParse(event.form);
+  if (!parsed.success)
+    throw new Error(`The form of ${event.slug} is not valid`);
+  return parsed.data;
+}
+
+/** The event for anyone. Built field by field, so a new column is never exposed by accident. `langs` are the wanted languages, best first. */
 export async function getPublicRsvpEvent(
-  { eventSlug }: { eventSlug: string },
+  { eventSlug, langs }: { eventSlug: string; langs: readonly string[] },
   { db }: DbConfig,
 ): Promise<RsvpResult<PublicRsvpEvent>> {
   const event = await findVisibleEvent(eventSlug, { db });
   if (!event) return fail('event_not_found');
+  const form = formOf(event);
+  const lang = pickRsvpLang(form, langs);
+  const { title, questions } = localiseRsvpForm(form, lang);
   return {
     ok: true,
     value: {
       slug: event.slug,
-      title: event.title,
+      title,
       startsAt: event.startsAt.toISOString(),
       endsAt: event.endsAt.toISOString(),
       timeZone: event.timeZone,
       state: eventState(event, new Date()),
-      questions: rsvpQuestionsFor(event.slug),
+      lang,
+      availableLangs: Object.keys(form.texts),
+      questions,
     },
   };
 }
@@ -156,7 +174,8 @@ export async function saveMyRsvp(
     return fail(state === 'ended' ? 'event_ended' : 'rsvp_closed');
   }
 
-  const parsed = rsvpBodySchema(rsvpQuestionsFor(event.slug)).safeParse(body);
+  const form = formOf(event);
+  const parsed = rsvpBodySchema(form.questions).safeParse(body);
   if (!parsed.success) {
     return {
       ...fail('invalid_rsvp'),
@@ -191,6 +210,7 @@ export async function saveMyRsvp(
       lastName,
       attendance: input.attendance,
       answers: input.answers,
+      lang: pickRsvpLang(form, input.lang ? [input.lang] : []),
       contactConsentAt: input.contactConsent ? now : null,
       participantsConsentAt: input.participantsConsent ? now : null,
       rawRef: input.ref ?? null,

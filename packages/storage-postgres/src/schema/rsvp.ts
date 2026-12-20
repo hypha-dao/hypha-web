@@ -41,6 +41,7 @@ export const rsvpEvents = pgTable(
     spaceId: integer('space_id')
       .notNull()
       .references(() => spaces.id, { onDelete: 'restrict' }),
+    /** For the organisers. Guests see the title of their language, in `form`. */
     title: text('title').notNull(),
     startsAt: timestamptz('starts_at').notNull(),
     endsAt: timestamptz('ends_at').notNull(),
@@ -49,6 +50,11 @@ export const rsvpEvents = pgTable(
     /** Returned only to an account with a registration for the event. */
     joinUrl: text('join_url'),
     status: text('status').$type<RsvpEventStatus>().notNull().default('draft'),
+    /**
+     * The questions and their texts per language (`RsvpForm` in core, which validates it).
+     * Only a draft may have none.
+     */
+    form: jsonb('form').$type<unknown>(),
     organiserPersonIds: integer('organiser_person_ids')
       .array()
       .notNull()
@@ -70,6 +76,10 @@ export const rsvpEvents = pgTable(
     check(
       'rsvp_events_status_check',
       sql`${table.status} IN (${sqlLiteralList(RSVP_EVENT_STATUSES)})`,
+    ),
+    check(
+      'rsvp_events_form_check',
+      sql`${table.status} = 'draft' OR ${table.form} IS NOT NULL`,
     ),
     check('rsvp_events_dates_check', sql`${table.endsAt} > ${table.startsAt}`),
   ],
@@ -97,6 +107,8 @@ export const rsvpRegistrations = pgTable(
       .$type<Record<string, string | number | string[]>>()
       .notNull()
       .default({}),
+    /** The language the guest saw the form in. */
+    lang: text('lang').notNull(),
     /** When each consent was given. Null means it was not given. */
     contactConsentAt: timestamptz('contact_consent_at'),
     participantsConsentAt: timestamptz('participants_consent_at'),

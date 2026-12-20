@@ -54,6 +54,18 @@ describe('GET /api/v1/rsvp/[eventSlug]', () => {
     expect(mocks.verifyPrivyAuthToken).not.toHaveBeenCalled();
   });
 
+  it('passes the wanted languages in order', async () => {
+    mocks.getPublicRsvpEvent.mockResolvedValue({ ok: true, value: {} });
+    await getEvent(
+      new NextRequest('http://localhost/api/v1/rsvp/episode?lang=fr,pt'),
+      context,
+    );
+    expect(mocks.getPublicRsvpEvent).toHaveBeenCalledWith(
+      { eventSlug: 'episode', langs: ['fr', 'pt'] },
+      { db: 'db-sentinel' },
+    );
+  });
+
   it('answers 404 for an event it does not find', async () => {
     mocks.getPublicRsvpEvent.mockResolvedValue({
       ok: false,

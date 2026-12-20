@@ -1,4 +1,4 @@
-import type { RsvpQuestion } from './questions';
+import type { LocalisedRsvpQuestion } from './form';
 
 export const RSVP_ATTENDANCE_OPTIONS = ['live', 'recording', 'both'] as const;
 export type RsvpAttendanceOption = (typeof RSVP_ATTENDANCE_OPTIONS)[number];
@@ -16,7 +16,10 @@ export type PublicRsvpEvent = {
   endsAt: string;
   timeZone: string;
   state: RsvpEventState;
-  questions: readonly RsvpQuestion[];
+  /** The language of `title` and `questions`: a wanted one, else the form's default. */
+  lang: string;
+  availableLangs: string[];
+  questions: LocalisedRsvpQuestion[];
 };
 
 /** The signed-in account's own RSVP. */

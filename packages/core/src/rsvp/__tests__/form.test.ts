@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest';
+import {
+  localiseRsvpForm,
+  pickRsvpLang,
+  rsvpFormChangeProblems,
+  rsvpFormSchema,
+  type RsvpForm,
+} from '../form';
+
+const base = (): RsvpForm => ({
+  defaultLang: 'en',
+  questions: [
+    { key: 'domain', type: 'single', options: ['energy', 'care'] },
+    { key: 'journey', type: 'scale', min: 0, max: 10 },
+    { key: 'why', type: 'text', maxLength: 100 },
+  ],
+  texts: {
+    en: {
+      title: 'Episode',
+      questions: {
+        domain: {
+          label: 'Domain',
+          help: 'Pick one',
+          options: { energy: 'Energy', care: 'Care' },
+        },
+        journey: { label: 'Journey' },
+        why: { label: 'Why' },
+      },
+    },
+    pt: {
+      title: 'Episódio',
+      questions: {
+        domain: {
+          label: 'Domínio',
+          options: { energy: 'Energia', care: 'Cuidado' },
+        },
+        journey: { label: 'Percurso' },
+        why: { label: 'Porquê' },
+      },
+    },
+  },
+});
+const changed = (change: (form: RsvpForm) => void) => {
+  const form = base();
+  change(form);
+  return form;
+};
+const messages = (form: unknown) =>
+  rsvpFormSchema.safeParse(form).error?.issues.map(({ message }) => message);
+
+describe('rsvpFormSchema', () => {
+  it('accepts a complete form, also one without questions', () => {
+    expect(messages(base())).toBeUndefined();
+    expect(
+      messages({
+        defaultLang: 'en',
+        questions: [],
+        texts: { en: { title: 'Episode', questions: {} } },
+      }),
+    ).toBeUndefined();
+  });
+
+  it.each<[string, (form: RsvpForm) => void, string]>([
+    ['a default without texts', (f) => (f.defaultLang = 'fr'), 'has no texts'],
+    [
+      'a language missing a question',
+      (f) => delete f.texts.pt!.questions.why,
+      'no text for why',
+    ],
+    [
+      'a language missing an option',
+      (f) => delete f.texts.pt!.questions.domain!.options!.care,
+      'no text for domain.care',
+    ],
+    [
+      'a text for a question it does not have',
+      (f) => (f.texts.en!.questions.other = { label: 'Other' }),
+      'unknown other',
+    ],
+    [
+      'a repeated question',
+      (f) => f.questions.push({ key: 'why', type: 'text', maxLength: 1 }),
+      'repeated question why',
+    ],
+    [
+      'a missing text whose key is an inherited name',
+      (f) =>
+        f.questions.push({ key: 'constructor', type: 'text', maxLength: 1 }),
+      'no text for constructor',
+    ],
+    [
+      'a scale upside down',
+      (f) =>
+        (f.questions[1] = { key: 'journey', type: 'scale', min: 5, max: 1 }),
+      'max must be above min',
+    ],
+  ])('refuses %s', (_name, change, message) => {
+    expect(messages(changed(change))).toContain(message);
+  });
+});
+
+describe('rsvpFormChangeProblems', () => {
+  it('allows new wording, languages, questions and options', () => {
+    const next = changed((form) => {
+      form.texts.en!.questions.why!.label = 'Why are you here?';
+      delete form.texts.pt;
+      form.questions[0] = {
+        key: 'domain',
+        type: 'single',
+        options: ['care', 'arts', 'energy'],
+      };
+      form.questions.unshift({ key: 'new', type: 'text', maxLength: 5 });
+    });
+    expect(rsvpFormChangeProblems(base(), next)).toEqual([]);
+  });
+
+  it('names what would make stored answers lose their meaning', () => {
+    const next = changed((form) => {
+      form.questions = [
+        { key: 'domain', type: 'single', options: ['care'] },
+        { key: 'journey', type: 'scale', min: 0, max: 5 },
+      ];
+    });
+    expect(rsvpFormChangeProblems(base(), next)).toEqual([
+      'option domain.energy was removed',
+      'question journey changed its scale',
+      'question why was removed',
+    ]);
+    next.questions[0] = { key: 'domain', type: 'text', maxLength: 5 };
+    expect(rsvpFormChangeProblems(base(), next)).toContain(
+      'question domain changed type',
+    );
+  });
+});
+
+describe('languages', () => {
+  it.each([
+    [['pt'], 'pt'],
+    [['pt-BR'], 'pt'],
+    [['fr', 'pt'], 'pt'],
+    [['fr'], 'en'],
+    [['constructor'], 'en'],
+    [[''], 'en'],
+    [[], 'en'],
+  ])('for %j shows %s', (wanted, lang) => {
+    expect(pickRsvpLang(base(), wanted)).toBe(lang);
+  });
+
+  it('puts the texts of one language on the shared questions', () => {
+    expect(localiseRsvpForm(base(), 'pt')).toEqual({
+      title: 'Episódio',
+      questions: [
+        {
+          key: 'domain',
+          type: 'single',
+          label: 'Domínio',
+          options: [
+            { id: 'energy', label: 'Energia' },
+            { id: 'care', label: 'Cuidado' },
+          ],
+        },
+        {
+          key: 'journey',
+          type: 'scale',
+          label: 'Percurso',
+          min: 0,
+          max: 10,
+        },
+        { key: 'why', type: 'text', label: 'Porquê', maxLength: 100 },
+      ],
+    });
+    expect(localiseRsvpForm(base(), 'en').questions[0]!.help).toBe('Pick one');
+  });
+});

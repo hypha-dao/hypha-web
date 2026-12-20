@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RSVP_QUESTIONS } from '../questions';
+import optInForm from '../../../scripts/rsvp-forms/opt-in.json';
+import { rsvpFormSchema } from '../form';
 import { referralCodeBase, referralCodeCandidates } from '../referral-code';
 import { rsvpBodySchema } from '../validation';
 
-const schema = rsvpBodySchema(DEFAULT_RSVP_QUESTIONS);
+const schema = rsvpBodySchema(rsvpFormSchema.parse(optInForm).questions);
 const parse = (body: Record<string, unknown>) =>
   schema.safeParse({ attendance: 'live', ...body });
 const value = (body: Record<string, unknown>) =>

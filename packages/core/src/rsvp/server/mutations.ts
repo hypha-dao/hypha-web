@@ -21,6 +21,7 @@ export type UpsertRsvpInput = Pick<
   | 'lastName'
   | 'attendance'
   | 'answers'
+  | 'lang'
   | 'contactConsentAt'
   | 'participantsConsentAt'
   | 'rawRef'
@@ -44,7 +45,7 @@ const keepFirst = (column: AnyColumn) =>
 /**
  * Save the one RSVP of an account for an event. One statement, so two simultaneous first
  * requests leave one row and neither fails. On a repeat:
- *   - the answers, names, email and attendance are replaced, and so are the consents;
+ *   - the answers, names, email, attendance and language are replaced, and so are the consents;
  *   - the first referrer stays, with the `ref` that named them. While there is no referrer, a
  *     `ref` that resolves to one is taken. The first UTM values stay;
  *   - `person_id` is left alone: `linkRsvpsToPerson` fills it.
@@ -65,6 +66,7 @@ export async function upsertRsvpRegistration(
         lastName: incoming(t.lastName),
         attendance: incoming(t.attendance),
         answers: incoming(t.answers),
+        lang: incoming(t.lang),
         contactConsentAt: keepConsentTime(t.contactConsentAt),
         participantsConsentAt: keepConsentTime(t.participantsConsentAt),
         rawRef: sql`CASE WHEN ${t.referrerPersonId} IS NULL AND ${incoming(

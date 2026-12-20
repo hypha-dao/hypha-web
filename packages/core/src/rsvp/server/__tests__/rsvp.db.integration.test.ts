@@ -31,6 +31,26 @@ import { getMyRsvp, saveMyRsvp } from '../rsvp';
 
 const TEST_DB_URL = process.env.RSVP_TEST_DATABASE_URL;
 const JOIN_URL = 'https://meet.example.com/join-link-sentinel';
+const form = {
+  defaultLang: 'en',
+  questions: [
+    { key: 'journey', type: 'scale', min: 0, max: 10 },
+    { key: 'why_here', type: 'text', maxLength: 500 },
+  ],
+  texts: {
+    en: {
+      title: 'Episode',
+      questions: { journey: { label: 'Journey' }, why_here: { label: 'Why' } },
+    },
+    pt: {
+      title: 'Episódio',
+      questions: {
+        journey: { label: 'Percurso' },
+        why_here: { label: 'Porquê' },
+      },
+    },
+  },
+};
 const body = { firstName: 'Guest', lastName: 'Example', attendance: 'live' };
 
 describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
@@ -65,10 +85,10 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
   const addEvent = (slug: string) =>
     pool.query(
       `INSERT INTO rsvp_events
-         (slug, space_id, title, starts_at, ends_at, time_zone, join_url, status)
+         (slug, space_id, title, starts_at, ends_at, time_zone, join_url, status, form)
        SELECT $1, id, 'Episode', now() + interval '1 day', now() + interval '2 days',
-         'Europe/Lisbon', $2, 'open' FROM spaces WHERE slug = 'rsvp-test-space'`,
-      [slug, JOIN_URL],
+         'Europe/Lisbon', $2, 'open', $3 FROM spaces WHERE slug = 'rsvp-test-space'`,
+      [slug, JOIN_URL, JSON.stringify(form)],
     );
   const addPerson = async (
     name: string,
@@ -172,6 +192,7 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
     const [first] = await rowsOf('guest');
     await save('guest', {
       attendance: 'recording',
+      lang: 'pt',
       contactConsent: true,
       answers: { journey: 4 },
     });
@@ -180,6 +201,7 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       id: first.id,
       created_at: first.created_at,
       attendance: 'recording',
+      lang: 'pt',
       answers: { journey: 4 },
       contact_consent_at: first.contact_consent_at,
       participants_consent_at: null,
@@ -244,6 +266,15 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       joinUrl: null,
       inviteCode: null,
     });
+  });
+
+  it('opens no event without a form', async () => {
+    await expect(
+      pool.query('UPDATE rsvp_events SET form = NULL'),
+    ).rejects.toThrow('rsvp_events_form_check');
+    await expect(
+      pool.query(`UPDATE rsvp_events SET status = 'draft', form = NULL`),
+    ).resolves.toBeDefined();
   });
 
   it('has row level security on and no policies', async () => {

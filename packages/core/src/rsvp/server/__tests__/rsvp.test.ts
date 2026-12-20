@@ -27,11 +27,33 @@ const JOIN_URL = 'https://meet.example.com/join-link-sentinel';
 const SUB = 'did:privy:guest';
 const ctx = { db: {} as never };
 
+const form = {
+  defaultLang: 'en',
+  questions: [
+    { key: 'journey', type: 'scale', min: 0, max: 10 },
+    { key: 'why_here', type: 'text', maxLength: 500 },
+  ],
+  texts: {
+    en: {
+      title: 'Episode',
+      questions: { journey: { label: 'Journey' }, why_here: { label: 'Why' } },
+    },
+    pt: {
+      title: 'Episódio',
+      questions: {
+        journey: { label: 'Percurso' },
+        why_here: { label: 'Porquê' },
+      },
+    },
+  },
+};
+
 const event = {
   id: 7,
   slug: 'episode',
   spaceId: 1,
-  title: 'Episode',
+  title: 'internal-title-sentinel',
+  form,
   startsAt: new Date('2026-01-20T14:00:00Z'),
   endsAt: new Date('2026-01-20T15:15:00Z'),
   timeZone: 'Europe/Lisbon',
@@ -56,6 +78,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   lastName: 'Example',
   attendance: 'live',
   answers: {},
+  lang: 'en',
   contactConsentAt: null,
   participantsConsentAt: null,
   rawRef: null,
@@ -93,10 +116,15 @@ afterEach(() => {
 
 describe('getPublicRsvpEvent', () => {
   it('returns the event without the join link or the organisers', async () => {
-    const result = await getPublicRsvpEvent({ eventSlug: 'episode' }, ctx);
+    const result = await getPublicRsvpEvent(
+      { eventSlug: 'episode', langs: [] },
+      ctx,
+    );
     if (!result.ok) throw new Error(result.error);
     expect(Object.keys(result.value).sort()).toEqual([
+      'availableLangs',
       'endsAt',
+      'lang',
       'questions',
       'slug',
       'startsAt',
@@ -108,14 +136,37 @@ describe('getPublicRsvpEvent', () => {
     expect(JSON.stringify(result.value)).not.toContain('join-link-sentinel');
   });
 
+  it('answers in the first wanted language it has, else in the default', async () => {
+    const get = (langs: string[]) =>
+      getPublicRsvpEvent({ eventSlug: 'episode', langs }, ctx);
+    expect(await get(['fr', 'pt'])).toMatchObject({
+      value: {
+        lang: 'pt',
+        availableLangs: ['en', 'pt'],
+        title: 'Episódio',
+        questions: [{ label: 'Percurso' }, { label: 'Porquê' }],
+      },
+    });
+    expect(await get(['fr'])).toMatchObject({
+      value: { lang: 'en', title: 'Episode' },
+    });
+  });
+
+  it('fails on a stored form that is not valid', async () => {
+    mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, form: {} });
+    await expect(
+      getPublicRsvpEvent({ eventSlug: 'episode', langs: [] }, ctx),
+    ).rejects.toThrow('episode');
+  });
+
   it('says when the event is closed or over', async () => {
     mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, status: 'closed' });
     expect(
-      await getPublicRsvpEvent({ eventSlug: 'episode' }, ctx),
+      await getPublicRsvpEvent({ eventSlug: 'episode', langs: [] }, ctx),
     ).toMatchObject({ value: { state: 'closed' } });
     mocks.findRsvpEventBySlug.mockResolvedValue(ended);
     expect(
-      await getPublicRsvpEvent({ eventSlug: 'episode' }, ctx),
+      await getPublicRsvpEvent({ eventSlug: 'episode', langs: [] }, ctx),
     ).toMatchObject({ value: { state: 'ended' } });
   });
 
@@ -125,9 +176,9 @@ describe('getPublicRsvpEvent', () => {
   ])('does not find a %s event', async (_name, found) => {
     mocks.findRsvpEventBySlug.mockResolvedValue(found);
     const refused = { ok: false, error: 'event_not_found' };
-    expect(await getPublicRsvpEvent({ eventSlug: 'episode' }, ctx)).toEqual(
-      refused,
-    );
+    expect(
+      await getPublicRsvpEvent({ eventSlug: 'episode', langs: [] }, ctx),
+    ).toEqual(refused);
     expect(await getMyRsvp({ eventSlug: 'episode', sub: SUB }, ctx)).toEqual(
       refused,
     );
@@ -223,6 +274,14 @@ describe('saveMyRsvp', () => {
       ok: false,
       error: 'name_required',
     });
+  });
+
+  it('stores the language the guest saw', async () => {
+    await save({ ...body, lang: 'pt-BR' });
+    expect(savedInput()).toMatchObject({ lang: 'pt' });
+    mocks.upsertRsvpRegistration.mockClear();
+    await save({ ...body, lang: 'xx' });
+    expect(savedInput()).toMatchObject({ lang: 'en' });
   });
 
   it('stores when each consent was given', async () => {
