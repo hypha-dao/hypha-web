@@ -1,0 +1,567 @@
+import type { CoherenceUpvoteSummary } from '../coherence/types';
+import { isJoinableScheduledItem } from '../schedule/meeting-url';
+import type { ScheduledItemType } from '../schedule/scheduled-item-types';
+import { parseQuestCalendarDate } from '../space-quests/calendar-date';
+import { isLocalCalendarDay } from '../space/overview-ops';
+import type { MemberSpaceLogo } from './member-intelligence';
+
+/** One of the viewer's member spaces, as the Home "Your spaces" rail shows it. */
+export type MemberHomeSpace = {
+  id: number;
+  slug: string;
+  title: string;
+  logo: MemberSpaceLogo;
+  web3SpaceId: number | null;
+  /** Latest change anyone made in the space: proposals, signals, quests, calls. */
+  lastActivityAt: string | null;
+  /** Latest thing the viewer did in the space: wrote, raised, voted, posted. */
+  viewerInteractedAt: string | null;
+};
+
+type SpaceRef = {
+  spaceSlug: string;
+  spaceTitle: string;
+  spaceLogo: MemberSpaceLogo;
+};
+
+/** An open on-chain proposal in a member space that the viewer has not voted on. */
+export type MemberHomeProposal = SpaceRef & {
+  id: number;
+  slug: string;
+  title: string;
+  label: string | null;
+  web3ProposalId: number;
+  /** When the vote closes. Null when the chain could not be read. */
+  endsAt: string | null;
+};
+
+/** One occurrence of a call or meeting in a member space. */
+export type MemberHomeCall = SpaceRef & {
+  /** Occurrence id: the item id, or `itemId:startMs` for a recurring series. */
+  id: string;
+  itemId: number;
+  title: string;
+  description: string | null;
+  type: ScheduledItemType;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  location: string | null;
+  meetingUrl: string | null;
+  matrixAutoLink: boolean;
+};
+
+export type MemberHomeSignal = SpaceRef & {
+  id: number;
+  slug: string;
+  roomId: string | null;
+  title: string;
+  description: string;
+  type: string;
+  messages: number;
+  archived: boolean;
+  createdAt: string;
+  web3SpaceId: number | null;
+  upvotes: CoherenceUpvoteSummary;
+};
+
+export type MemberHomeQuestGroup = 'active' | 'proposed' | 'completed';
+
+export type MemberHomeQuest = SpaceRef & {
+  id: number;
+  slug: string;
+  name: string;
+  /** Stored quest status (`active`, `paused`, `proposed`, `completed`). */
+  status: string;
+  role: 'lead' | 'member';
+  targetDate: string | null;
+  milestones: Array<{ status: string; dueDate: string | null }>;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MemberHomeFeedSection =
+  | 'spaces'
+  | 'proposals'
+  | 'calls'
+  | 'signals'
+  | 'quests';
+
+export type MemberHomeFeed = {
+  person: {
+    id: number;
+    slug: string;
+    name: string | null;
+    nickname: string | null;
+  };
+  spaces: MemberHomeSpace[];
+  proposals: MemberHomeProposal[];
+  calls: MemberHomeCall[];
+  signals: { total: number; items: MemberHomeSignal[] };
+  quests: MemberHomeQuest[];
+  /** Sections whose read failed. Each one shows its own retry; the rest still render. */
+  failed: MemberHomeFeedSection[];
+};
+
+/** A space a new member could join. Discoverable, with members on chain. */
+export type MemberHomeRecommendedSpace = {
+  id: number;
+  slug: string;
+  title: string;
+  description: string;
+  logo: MemberSpaceLogo;
+  leadImage: string | null;
+  memberCount: number;
+  openQuestCount: number;
+};
+
+export type MemberHomeRecommendedQuest = SpaceRef & {
+  id: number;
+  slug: string;
+  name: string;
+  goal: string;
+  rewards: Array<{ amount: string; symbol: string }>;
+  milestoneCount: number;
+};
+
+export type MemberHomeRecommendations = {
+  spaces: MemberHomeRecommendedSpace[];
+  quests: MemberHomeRecommendedQuest[];
+};
+
+function stamp(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : null;
+}
+
+function newestFirst(left: number | null, right: number | null): number {
+  if (left === right) return 0;
+  if (left == null) return 1;
+  if (right == null) return -1;
+  return right - left;
+}
+
+/**
+ * Most recently interacted first. Spaces the viewer opened on this device lead,
+ * in visit order. Then the viewer's own latest action in each space, then the
+ * latest activity of anyone in it.
+ */
+export function sortMemberHomeSpaces<
+  T extends Pick<
+    MemberHomeSpace,
+    'slug' | 'title' | 'viewerInteractedAt' | 'lastActivityAt'
+  >,
+>(spaces: readonly T[], recentSlugs: readonly string[] = []): T[] {
+  const visitRank = new Map<string, number>();
+  recentSlugs.forEach((slug, index) => {
+    if (!visitRank.has(slug)) visitRank.set(slug, index);
+  });
+  return [...spaces].sort((left, right) => {
+    const leftRank = visitRank.get(left.slug) ?? Number.POSITIVE_INFINITY;
+    const rightRank = visitRank.get(right.slug) ?? Number.POSITIVE_INFINITY;
+    if (leftRank !== rightRank) return leftRank < rightRank ? -1 : 1;
+    const viewer = newestFirst(
+      stamp(left.viewerInteractedAt),
+      stamp(right.viewerInteractedAt),
+    );
+    if (viewer !== 0) return viewer;
+    const activity = newestFirst(
+      stamp(left.lastActivityAt),
+      stamp(right.lastActivityAt),
+    );
+    if (activity !== 0) return activity;
+    return left.title.localeCompare(right.title);
+  });
+}
+
+/** Least time left first. A proposal whose close time could not be read goes last. */
+export function sortMemberHomeProposals<
+  T extends Pick<MemberHomeProposal, 'id' | 'endsAt'>,
+>(proposals: readonly T[]): T[] {
+  return [...proposals].sort((left, right) => {
+    const leftEnd = stamp(left.endsAt);
+    const rightEnd = stamp(right.endsAt);
+    if (leftEnd !== rightEnd) {
+      if (leftEnd == null) return 1;
+      if (rightEnd == null) return -1;
+      return leftEnd - rightEnd;
+    }
+    return left.id - right.id;
+  });
+}
+
+/** What the chain says about one proposal. A missing entry is a failed read. */
+export type MemberHomeProposalChainState = {
+  endTime: Date | null;
+  executed: boolean;
+  expired: boolean;
+};
+
+/**
+ * Proposals still open for a vote that this wallet has not voted on: not
+ * voted, not withdrawn, not executed or expired, and not past the end time.
+ * A failed chain read keeps the proposal, with no close time. Least time left first.
+ */
+export function selectOpenUnvotedProposals<
+  T extends { id: number; web3ProposalId: number },
+>(
+  rows: readonly T[],
+  chain: {
+    voted: ReadonlySet<number>;
+    withdrawn: ReadonlySet<number>;
+    cores: ReadonlyMap<number, MemberHomeProposalChainState>;
+  },
+  now: Date,
+): Array<T & { endsAt: string | null }> {
+  const open = rows.flatMap((row) => {
+    const id = row.web3ProposalId;
+    if (chain.voted.has(id) || chain.withdrawn.has(id)) return [];
+    const core = chain.cores.get(id);
+    if (core?.executed || core?.expired) return [];
+    if (core?.endTime && core.endTime.getTime() <= now.getTime()) return [];
+    return [{ ...row, endsAt: core?.endTime?.toISOString() ?? null }];
+  });
+  return sortMemberHomeProposals(open);
+}
+
+export type ProposalTimeLeft = { days: number; hours: number; minutes: number };
+
+/** Whole days, hours and minutes until the vote closes. Null once it has closed. */
+export function proposalTimeLeft(
+  endsAt: string | null | undefined,
+  now: Date,
+): ProposalTimeLeft | null {
+  const end = stamp(endsAt);
+  if (end == null) return null;
+  const remaining = end - now.getTime();
+  if (remaining <= 0) return null;
+  const totalMinutes = Math.floor(remaining / 60_000);
+  return {
+    days: Math.floor(totalMinutes / (24 * 60)),
+    hours: Math.floor((totalMinutes % (24 * 60)) / 60),
+    minutes: totalMinutes % 60,
+  };
+}
+
+export type MemberHomeCallPhase = 'live' | 'upcoming' | 'ended';
+
+export function memberHomeCallPhase(
+  call: Pick<MemberHomeCall, 'startsAt' | 'endsAt'>,
+  now: Date,
+): MemberHomeCallPhase {
+  const start = stamp(call.startsAt) ?? 0;
+  const end = stamp(call.endsAt) ?? 0;
+  const at = now.getTime();
+  if (at >= end) return 'ended';
+  if (at >= start) return 'live';
+  return 'upcoming';
+}
+
+/**
+ * `join` only while the call is live and has a room or link to join.
+ * Upcoming calls only offer the calendar file. An ended call offers nothing.
+ */
+export function memberHomeCallAction(
+  call: Pick<
+    MemberHomeCall,
+    'startsAt' | 'endsAt' | 'type' | 'matrixAutoLink' | 'meetingUrl'
+  >,
+  now: Date,
+): 'join' | 'add-to-calendar' | null {
+  const phase = memberHomeCallPhase(call, now);
+  if (phase === 'live') return isJoinableScheduledItem(call) ? 'join' : null;
+  if (phase === 'upcoming') return 'add-to-calendar';
+  return null;
+}
+
+/** Calls that have not ended: live first, then by start time. */
+export function orderMemberHomeCalls<
+  T extends Pick<MemberHomeCall, 'id' | 'startsAt' | 'endsAt'>,
+>(calls: readonly T[], now: Date): T[] {
+  return calls
+    .filter((call) => memberHomeCallPhase(call, now) !== 'ended')
+    .sort((left, right) => {
+      const leftLive = memberHomeCallPhase(left, now) === 'live' ? 0 : 1;
+      const rightLive = memberHomeCallPhase(right, now) === 'live' ? 0 : 1;
+      if (leftLive !== rightLive) return leftLive - rightLive;
+      const byStart =
+        (stamp(left.startsAt) ?? 0) - (stamp(right.startsAt) ?? 0);
+      if (byStart !== 0) return byStart;
+      return left.id.localeCompare(right.id);
+    });
+}
+
+/** Today (live calls included) and the rest of the coming week, each in Home order. */
+export function splitMemberHomeCalls<
+  T extends Pick<MemberHomeCall, 'id' | 'startsAt' | 'endsAt'>,
+>(
+  calls: readonly T[],
+  now: Date,
+  timeZone?: string,
+): { today: T[]; thisWeek: T[] } {
+  const ordered = orderMemberHomeCalls(calls, now);
+  const today: T[] = [];
+  const thisWeek: T[] = [];
+  for (const call of ordered) {
+    const live = memberHomeCallPhase(call, now) === 'live';
+    const start = new Date(stamp(call.startsAt) ?? 0);
+    if (live || isLocalCalendarDay(start, now, timeZone)) today.push(call);
+    else thisWeek.push(call);
+  }
+  return { today, thisWeek };
+}
+
+/** From the start of the viewer's day to the start of the same weekday next week. */
+export function memberHomeCallsWindow(now: Date): { from: Date; to: Date } {
+  const from = new Date(now);
+  from.setHours(0, 0, 0, 0);
+  const to = new Date(from);
+  to.setDate(from.getDate() + 7);
+  return { from, to };
+}
+
+export type MemberHomeQuestDate =
+  | { kind: 'due'; date: string }
+  | { kind: 'target'; date: string }
+  | { kind: 'proposed'; at: string }
+  | { kind: 'completed'; at: string };
+
+export function memberHomeQuestGroup(
+  status: string,
+): MemberHomeQuestGroup | null {
+  if (status === 'active' || status === 'paused') return 'active';
+  if (status === 'proposed') return 'proposed';
+  if (status === 'completed') return 'completed';
+  return null;
+}
+
+/**
+ * The one calendar date a quest row shows. Active quests show the next open
+ * milestone's due date, else the quest target. Proposed quests show when they
+ * were proposed, completed quests when they were completed.
+ */
+export function memberHomeQuestDate(
+  quest: Pick<
+    MemberHomeQuest,
+    'status' | 'targetDate' | 'milestones' | 'createdAt' | 'updatedAt'
+  >,
+): MemberHomeQuestDate | null {
+  const group = memberHomeQuestGroup(quest.status);
+  if (group === 'proposed') return { kind: 'proposed', at: quest.createdAt };
+  if (group === 'completed') return { kind: 'completed', at: quest.updatedAt };
+  const next = quest.milestones.find(
+    (milestone) =>
+      milestone.status !== 'done' && parseQuestCalendarDate(milestone.dueDate),
+  );
+  if (next?.dueDate) return { kind: 'due', date: next.dueDate };
+  if (parseQuestCalendarDate(quest.targetDate) && quest.targetDate) {
+    return { kind: 'target', date: quest.targetDate };
+  }
+  return null;
+}
+
+/** Milestone X of Y and the bar fill. Proposed quests have not started. */
+export function memberHomeQuestProgress(
+  quest: Pick<MemberHomeQuest, 'status' | 'milestones'>,
+): { current: number; total: number; percent: number; notStarted: boolean } {
+  const total = quest.milestones.length;
+  if (quest.status === 'proposed') {
+    return { current: 0, total, percent: 0, notStarted: true };
+  }
+  if (total === 0)
+    return { current: 0, total: 0, percent: 0, notStarted: false };
+  const done = quest.milestones.filter((m) => m.status === 'done').length;
+  if (quest.status === 'completed' || done === total) {
+    return { current: total, total, percent: 100, notStarted: false };
+  }
+  const inProgress = quest.milestones.findIndex(
+    (m) => m.status === 'in_progress',
+  );
+  const current = inProgress >= 0 ? inProgress + 1 : Math.min(total, done + 1);
+  return {
+    current,
+    total,
+    percent: Math.round((current / total) * 100),
+    notStarted: false,
+  };
+}
+
+function questDateStamp(quest: MemberHomeQuest): number | null {
+  const date = memberHomeQuestDate(quest);
+  if (!date) return null;
+  if ('date' in date) {
+    const parsed = parseQuestCalendarDate(date.date);
+    return parsed ? Date.UTC(parsed.year, parsed.month - 1, parsed.day) : null;
+  }
+  return stamp(date.at);
+}
+
+/** Active soonest date first, proposed and completed newest first. */
+export function groupMemberHomeQuests<T extends MemberHomeQuest>(
+  quests: readonly T[],
+): Record<MemberHomeQuestGroup, T[]> {
+  const groups: Record<MemberHomeQuestGroup, T[]> = {
+    active: [],
+    proposed: [],
+    completed: [],
+  };
+  for (const quest of quests) {
+    const group = memberHomeQuestGroup(quest.status);
+    if (group) groups[group].push(quest);
+  }
+  const byName = (left: T, right: T) => left.name.localeCompare(right.name);
+  groups.active.sort((left, right) => {
+    const leftAt = questDateStamp(left);
+    const rightAt = questDateStamp(right);
+    if (leftAt !== rightAt) {
+      if (leftAt == null) return 1;
+      if (rightAt == null) return -1;
+      return leftAt - rightAt;
+    }
+    return byName(left, right);
+  });
+  const newest = (left: T, right: T) =>
+    newestFirst(questDateStamp(left), questDateStamp(right)) ||
+    byName(left, right);
+  groups.proposed.sort(newest);
+  groups.completed.sort(newest);
+  return groups;
+}
+
+/** The spaces that have rows in a list, in first-seen order, for the filter chips. */
+export function memberHomeSpaceChips<T extends SpaceRef>(
+  items: readonly T[],
+): Array<{ slug: string; title: string }> {
+  const seen = new Set<string>();
+  const chips: Array<{ slug: string; title: string }> = [];
+  for (const item of items) {
+    if (seen.has(item.spaceSlug)) continue;
+    seen.add(item.spaceSlug);
+    chips.push({ slug: item.spaceSlug, title: item.spaceTitle });
+  }
+  return chips.sort((left, right) => left.title.localeCompare(right.title));
+}
+
+export function filterMemberHomeBySpace<T extends Pick<SpaceRef, 'spaceSlug'>>(
+  items: readonly T[],
+  spaceSlug: string | null | undefined,
+): T[] {
+  if (!spaceSlug) return [...items];
+  return items.filter((item) => item.spaceSlug === spaceSlug);
+}
+
+/** Two letters for a space without a logo: initials of the first two words. */
+export function memberHomeSpaceMonogram(title: string): string {
+  const words = title
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.replace(/[^\p{L}\p{N}]/gu, ''))
+    .filter(Boolean);
+  if (words.length === 0) return '?';
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return `${words[0]![0]}${words[1]![0]}`.toUpperCase();
+}
+
+function icsText(value: string): string {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
+}
+
+function icsUtc(value: string | Date): string {
+  const date = value instanceof Date ? value : new Date(value);
+  return date
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}/, '');
+}
+
+function icsDate(value: string): string {
+  return new Date(value).toISOString().slice(0, 10).replace(/-/g, '');
+}
+
+/** RFC 5545 folding: lines over 75 octets continue on the next line after a space. */
+function foldIcsLine(line: string): string {
+  const encoder = new TextEncoder();
+  if (encoder.encode(line).length <= 75) return line;
+  const parts: string[] = [];
+  let current = '';
+  let size = 0;
+  for (const char of line) {
+    const charSize = encoder.encode(char).length;
+    const limit = parts.length === 0 ? 75 : 74;
+    if (size + charSize > limit) {
+      parts.push(current);
+      current = '';
+      size = 0;
+    }
+    current += char;
+    size += charSize;
+  }
+  parts.push(current);
+  return parts.join('\r\n ');
+}
+
+/** A one-event calendar file for an upcoming call, built in the browser. */
+export function buildMemberHomeCallIcs({
+  call,
+  joinUrl,
+  now,
+}: {
+  call: Pick<
+    MemberHomeCall,
+    | 'id'
+    | 'title'
+    | 'description'
+    | 'startsAt'
+    | 'endsAt'
+    | 'allDay'
+    | 'location'
+    | 'spaceTitle'
+  >;
+  joinUrl?: string | null;
+  now: Date;
+}): string {
+  const description = [call.description?.trim(), joinUrl?.trim()]
+    .filter(Boolean)
+    .join('\n\n');
+  const location = call.location?.trim() || joinUrl?.trim() || '';
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Hypha//Home//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:hypha-call-${call.id.replace(/[^0-9A-Za-z-]/g, '-')}@hypha.earth`,
+    `DTSTAMP:${icsUtc(now)}`,
+    call.allDay
+      ? `DTSTART;VALUE=DATE:${icsDate(call.startsAt)}`
+      : `DTSTART:${icsUtc(call.startsAt)}`,
+    call.allDay
+      ? `DTEND;VALUE=DATE:${icsDate(call.endsAt)}`
+      : `DTEND:${icsUtc(call.endsAt)}`,
+    `SUMMARY:${icsText(call.title)}`,
+    description ? `DESCRIPTION:${icsText(description)}` : null,
+    location ? `LOCATION:${icsText(location)}` : null,
+    joinUrl?.trim() ? `URL:${joinUrl.trim()}` : null,
+    `CATEGORIES:${icsText(call.spaceTitle)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].filter((line): line is string => line != null);
+  return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
+}
+
+/** A safe download name for the calendar file: `title.ics`. */
+export function memberHomeCallIcsFileName(title: string): string {
+  const base = title
+    .normalize('NFKD')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase()
+    .slice(0, 60);
+  return `${base || 'call'}.ics`;
+}
