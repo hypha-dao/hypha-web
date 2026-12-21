@@ -5,12 +5,14 @@ import { useNow, useTranslations } from 'next-intl';
 import {
   filterMemberHomeBySpace,
   groupMemberHomeQuests,
-  memberHomeSpaceChips,
+  matchesMemberHomeQuery,
+  memberHomeSpaceFilterOptions,
   splitMemberHomeCalls,
   type MemberHomeFeed,
   type MemberHomeFeedSection,
   type MemberHomeProposal,
 } from '@hypha-platform/core/member-home-feed';
+import type { MemberSpaceLogo } from '@hypha-platform/core/member-intelligence';
 import type { Locale } from '@hypha-platform/i18n';
 
 import { HomeCallList } from './home-calls';
@@ -28,16 +30,72 @@ import {
   HomeGroupTitle,
   HomeRowsSkeleton,
   HomeSectionError,
+  HomeSeeAllFilters,
   HomeSeeAllHeader,
 } from './home-ui';
 
+type SeeAllRow = {
+  /** Proposals, calls and signals have a title; quests a name. */
+  title?: string;
+  name?: string;
+  spaceSlug: string;
+  spaceTitle: string;
+  spaceLogo: MemberSpaceLogo;
+};
+
+type SeeAllFilter = {
+  /** True while a space is chosen or the search has text. */
+  active: boolean;
+  /** Rows in the chosen space whose title or space name match the search. */
+  apply: <T extends SeeAllRow>(rows: readonly T[]) => T[];
+  /** Search and space picker; counts are of the rows that match the search. */
+  toolbar: (rows: readonly SeeAllRow[], searchPlaceholder: string) => ReactNode;
+};
+
 type SeeAllBody = (input: {
   feed: MemberHomeFeed;
-  space: string | null;
-  setSpace: (slug: string | null) => void;
+  filter: SeeAllFilter;
   refresh: () => void;
   markVoted: (proposalId: number) => void;
 }) => ReactNode;
+
+function matchesSearch(row: SeeAllRow, query: string): boolean {
+  return matchesMemberHomeQuery([row.title, row.name, row.spaceTitle], query);
+}
+
+function useSeeAllFilter(feed: MemberHomeFeed | null): SeeAllFilter {
+  const [space, setSpace] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  return {
+    active: space !== null || query.trim().length > 0,
+    apply: (rows) =>
+      filterMemberHomeBySpace(rows, space).filter((row) =>
+        matchesSearch(row, query),
+      ),
+    toolbar: (rows, searchPlaceholder) => {
+      const matched = rows.filter((row) => matchesSearch(row, query));
+      const known = rows.map((row) => ({
+        slug: row.spaceSlug,
+        title: row.spaceTitle,
+        logo: row.spaceLogo,
+      }));
+      return (
+        <HomeSeeAllFilters
+          query={query}
+          onQueryChange={setQuery}
+          searchPlaceholder={searchPlaceholder}
+          spaces={memberHomeSpaceFilterOptions(
+            [...(feed?.spaces ?? []), ...known],
+            matched,
+          )}
+          total={matched.length}
+          selected={space}
+          onSelect={setSpace}
+        />
+      );
+    },
+  };
+}
 
 /** Shared frame for 04a–04d: Home chrome, the gate, then the page body. */
 function HomeSeeAllPage({
@@ -57,7 +115,7 @@ function HomeSeeAllPage({
   const { phase, feed, retry, refreshFeed, markVoted, greetingName } =
     useHomeGate(lang);
   const greetingKey = useHomeGreetingKey();
-  const [space, setSpace] = useState<string | null>(null);
+  const filter = useSeeAllFilter(feed);
   if (
     phase === 'signed-out' ||
     phase === 'signup' ||
@@ -79,23 +137,11 @@ function HomeSeeAllPage({
         </div>
       ) : feed.failed.includes(section) ? (
         <div className="flex min-w-0 flex-col gap-8">
-          {children({
-            feed,
-            space,
-            setSpace,
-            refresh: refreshFeed,
-            markVoted,
-          })}
+          {children({ feed, filter, refresh: refreshFeed, markVoted })}
           <HomeSectionError section={sectionLabel} onRetry={refreshFeed} />
         </div>
       ) : (
-        children({
-          feed,
-          space,
-          setSpace,
-          refresh: refreshFeed,
-          markVoted,
-        })
+        children({ feed, filter, refresh: refreshFeed, markVoted })
       )}
     </HomeShell>
   );
@@ -120,21 +166,21 @@ export function HomeProposalsAll({ lang }: { lang: Locale }) {
       sectionLabel={t('sectionProposals')}
       rowHeight={111}
     >
-      {({ feed, space, setSpace, refresh, markVoted }) => {
-        const rows = filterMemberHomeBySpace(feed.proposals, space);
+      {({ feed, filter, refresh, markVoted }) => {
+        const rows = filter.apply(feed.proposals);
         return (
           <div className="flex min-w-0 flex-col gap-8">
             <HomeSeeAllHeader
               lang={lang}
               title={t('proposalsPageTitle', { count: feed.proposals.length })}
               subtitle={t('proposalsPageSubtitle')}
-              chips={memberHomeSpaceChips(feed.proposals)}
-              selected={space}
-              onSelect={setSpace}
+              toolbar={filter.toolbar(feed.proposals, t('searchProposals'))}
             />
             {feed.failed.includes('proposals') ? null : rows.length === 0 ? (
               <EmptyLine>
-                {space ? t('listEmptyFiltered') : t('proposalsEmptyBody')}
+                {filter.active
+                  ? t('listEmptyFiltered')
+                  : t('proposalsEmptyBody')}
               </EmptyLine>
             ) : (
               <HomeProposalList proposals={rows} onOpen={setOpen} />
@@ -162,13 +208,11 @@ export function HomeProposalsAll({ lang }: { lang: Locale }) {
 function CallsBody({
   lang,
   feed,
-  space,
-  setSpace,
+  filter,
 }: {
   lang: Locale;
   feed: MemberHomeFeed;
-  space: string | null;
-  setSpace: (slug: string | null) => void;
+  filter: SeeAllFilter;
 }) {
   const t = useTranslations('HomeFeed');
   const now = useNow({ updateInterval: 30_000 });
@@ -177,24 +221,24 @@ function CallsBody({
     [feed.calls, now],
   );
   const visible = [...all.today, ...all.thisWeek];
-  const today = filterMemberHomeBySpace(all.today, space);
-  const thisWeek = filterMemberHomeBySpace(all.thisWeek, space);
+  const today = filter.apply(all.today);
+  const thisWeek = filter.apply(all.thisWeek);
   return (
     <div className="flex min-w-0 flex-col gap-8">
       <HomeSeeAllHeader
         lang={lang}
         title={t('callsPageTitle', { count: visible.length })}
         subtitle={t('callsPageSubtitle')}
-        chips={memberHomeSpaceChips(visible)}
-        selected={space}
-        onSelect={setSpace}
+        toolbar={filter.toolbar(visible, t('searchCalls'))}
       />
       {feed.failed.includes('calls') ? null : (
         <>
           <section className="flex min-w-0 flex-col gap-3">
             <HomeGroupTitle title={t('today')} count={today.length} />
             {today.length === 0 ? (
-              <EmptyLine>{t('callsEmpty')}</EmptyLine>
+              <EmptyLine>
+                {filter.active ? t('listEmptyFiltered') : t('callsEmpty')}
+              </EmptyLine>
             ) : (
               <HomeCallList calls={today} lang={lang} now={now} />
             )}
@@ -202,7 +246,9 @@ function CallsBody({
           <section className="flex min-w-0 flex-col gap-3">
             <HomeGroupTitle title={t('thisWeek')} count={thisWeek.length} />
             {thisWeek.length === 0 ? (
-              <EmptyLine>{t('callsWeekEmpty')}</EmptyLine>
+              <EmptyLine>
+                {filter.active ? t('listEmptyFiltered') : t('callsWeekEmpty')}
+              </EmptyLine>
             ) : (
               <HomeCallList
                 calls={thisWeek}
@@ -228,8 +274,8 @@ export function HomeCallsAll({ lang }: { lang: Locale }) {
       sectionLabel={t('sectionCalls')}
       rowHeight={82}
     >
-      {({ feed, space, setSpace }) => (
-        <CallsBody lang={lang} feed={feed} space={space} setSpace={setSpace} />
+      {({ feed, filter }) => (
+        <CallsBody lang={lang} feed={feed} filter={filter} />
       )}
     </HomeSeeAllPage>
   );
@@ -245,21 +291,19 @@ export function HomeSignalsAll({ lang }: { lang: Locale }) {
       sectionLabel={t('sectionSignals')}
       rowHeight={159}
     >
-      {({ feed, space, setSpace, refresh }) => {
-        const rows = filterMemberHomeBySpace(feed.signals.items, space);
+      {({ feed, filter, refresh }) => {
+        const rows = filter.apply(feed.signals.items);
         return (
           <div className="flex min-w-0 flex-col gap-8">
             <HomeSeeAllHeader
               lang={lang}
               title={t('signalsPageTitle', { count: feed.signals.total })}
               subtitle={t('signalsPageSubtitle')}
-              chips={memberHomeSpaceChips(feed.signals.items)}
-              selected={space}
-              onSelect={setSpace}
+              toolbar={filter.toolbar(feed.signals.items, t('searchSignals'))}
             />
             {feed.failed.includes('signals') ? null : rows.length === 0 ? (
               <EmptyLine>
-                {space ? t('listEmptyFiltered') : t('signalsEmpty')}
+                {filter.active ? t('listEmptyFiltered') : t('signalsEmpty')}
               </EmptyLine>
             ) : (
               <HomeSignalList
@@ -285,12 +329,10 @@ export function HomeQuestsAll({ lang }: { lang: Locale }) {
       sectionLabel={t('sectionQuests')}
       rowHeight={113}
     >
-      {({ feed, space, setSpace }) => {
+      {({ feed, filter }) => {
         const all = groupMemberHomeQuests(feed.quests);
         const listed = [...all.active, ...all.proposed, ...all.completed];
-        const groups = groupMemberHomeQuests(
-          filterMemberHomeBySpace(listed, space),
-        );
+        const groups = groupMemberHomeQuests(filter.apply(listed));
         const sections = [
           { key: 'active', title: t('groupActive'), quests: groups.active },
           {
@@ -310,9 +352,7 @@ export function HomeQuestsAll({ lang }: { lang: Locale }) {
               lang={lang}
               title={t('questsPageTitle', { count: listed.length })}
               subtitle={t('questsPageSubtitle')}
-              chips={memberHomeSpaceChips(listed)}
-              selected={space}
-              onSelect={setSpace}
+              toolbar={filter.toolbar(listed, t('searchQuests'))}
             />
             {feed.failed.includes('quests')
               ? null
@@ -326,7 +366,11 @@ export function HomeQuestsAll({ lang }: { lang: Locale }) {
                       count={group.quests.length}
                     />
                     {group.quests.length === 0 ? (
-                      <EmptyLine>{t('groupEmpty')}</EmptyLine>
+                      <EmptyLine>
+                        {filter.active
+                          ? t('listEmptyFiltered')
+                          : t('groupEmpty')}
+                      </EmptyLine>
                     ) : (
                       <HomeQuestList quests={group.quests} lang={lang} />
                     )}

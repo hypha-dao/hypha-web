@@ -5,16 +5,21 @@ import {
   type ComponentType,
   type ReactNode,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import Link from 'next/link';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, LayoutGrid } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useTranslations } from 'next-intl';
-import { memberHomeSpaceMonogram } from '@hypha-platform/core/member-home-feed';
+import {
+  memberHomeSpaceMonogram,
+  type MemberHomeSpaceFilterOption,
+} from '@hypha-platform/core/member-home-feed';
 import type { MemberSpaceLogo } from '@hypha-platform/core/member-intelligence';
 import { resolveSpaceDisplayLogoUrl } from '@hypha-platform/epics';
+import { Combobox, ExpandableToolbarSearch } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
 import './home-feed.css';
@@ -373,22 +378,18 @@ export function HomeOutlineLink({
   );
 }
 
-/** BACK TO HOME, the page title with its count, a subtitle and space filter chips. */
+/** BACK TO HOME, the page title with its count, a subtitle and the filters. */
 export function HomeSeeAllHeader({
   lang,
   title,
   subtitle,
-  chips,
-  selected,
-  onSelect,
+  toolbar,
   backHref,
 }: {
   lang: string;
   title: string;
   subtitle: string;
-  chips?: Array<{ slug: string; title: string }>;
-  selected?: string | null;
-  onSelect?: (slug: string | null) => void;
+  toolbar?: ReactNode;
   backHref?: string;
 }) {
   const t = useTranslations('HomeFeed');
@@ -411,53 +412,109 @@ export function HomeSeeAllHeader({
         {title}
       </h1>
       <p className="text-[13px] text-muted-foreground">{subtitle}</p>
-      {chips && onSelect ? (
-        <div
-          className="flex flex-wrap gap-2 pt-1"
-          role="group"
-          aria-label={t('filterBySpace')}
-        >
-          <HomeChip active={!selected} onClick={() => onSelect(null)}>
-            {t('allSpaces')}
-          </HomeChip>
-          {chips.map((chip) => (
-            <HomeChip
-              key={chip.slug}
-              active={selected === chip.slug}
-              onClick={() => onSelect(chip.slug)}
-            >
-              {chip.title}
-            </HomeChip>
-          ))}
-        </div>
-      ) : null}
+      {toolbar ? <div className="pt-1">{toolbar}</div> : null}
     </header>
   );
 }
 
-function HomeChip({
-  active,
-  onClick,
-  children,
+const ALL_SPACES = '__all-spaces__';
+
+/**
+ * Search and space filter for the SEE ALL pages: the toolbar search used on
+ * Signals, Quests and Agreements, and a searchable space picker that lists
+ * every member space with its row count, so it stays usable with 80+ spaces.
+ */
+export function HomeSeeAllFilters({
+  query,
+  onQueryChange,
+  searchPlaceholder,
+  spaces,
+  total,
+  selected,
+  onSelect,
 }: {
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
+  query: string;
+  onQueryChange: (query: string) => void;
+  searchPlaceholder: string;
+  spaces: MemberHomeSpaceFilterOption[];
+  total: number;
+  selected: string | null;
+  onSelect: (slug: string | null) => void;
 }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'h-7 border px-2.5 text-[11px] text-foreground transition-colors',
-        active
-          ? 'border-foreground/40 bg-secondary'
-          : 'border-border bg-card hover:border-foreground/40',
+  const t = useTranslations('HomeFeed');
+  const tCommon = useTranslations('Common');
+  const options = useMemo(
+    () => [
+      { value: ALL_SPACES, label: t('allSpaces'), count: total, logo: null },
+      ...spaces.map((space) => ({
+        value: space.slug,
+        label: space.title,
+        searchText: `${space.title} ${space.slug}`,
+        count: space.count,
+        logo: space.logo,
+      })),
+    ],
+    [spaces, t, total],
+  );
+  const renderOption = (option: {
+    value: string;
+    label: string;
+    count?: number;
+    logo?: MemberSpaceLogo | null;
+  }) => (
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      {option.value === ALL_SPACES ? (
+        <LayoutGrid
+          className="size-5 shrink-0 p-0.5 text-muted-foreground"
+          strokeWidth={1.5}
+          aria-hidden
+        />
+      ) : (
+        <HomeSpaceLogo logo={option.logo} title={option.label} size={20} />
       )}
+      <span className="min-w-0 flex-1 truncate text-left">{option.label}</span>
+      <span
+        className={cn(
+          'shrink-0 text-[11px] tabular-nums',
+          option.count ? 'text-foreground' : 'text-muted-foreground',
+        )}
+      >
+        {option.count ?? 0}
+      </span>
+    </span>
+  );
+  return (
+    <div
+      className="relative flex w-full min-w-0 items-center gap-3"
+      data-testid="home-see-all-toolbar"
     >
-      {children}
-    </button>
+      <ExpandableToolbarSearch
+        value={query}
+        onChange={onQueryChange}
+        placeholder={searchPlaceholder}
+        ariaLabel={searchPlaceholder}
+        closeLabel={tCommon('close')}
+        testId="home-see-all-search"
+      />
+      <div
+        role="group"
+        aria-label={t('filterBySpace')}
+        className="min-w-0 flex-1 sm:w-72 sm:flex-none sm:shrink-0"
+        data-testid="home-see-all-space-filter"
+      >
+        <Combobox
+          options={options}
+          initialValue={selected ?? ALL_SPACES}
+          onChange={(value) => onSelect(value === ALL_SPACES ? null : value)}
+          allowEmptyChoice={false}
+          searchPlaceholder={t('searchSpaces')}
+          emptyListMessage={t('noSpacesFound')}
+          className="h-10 min-h-10 w-full md:w-full"
+          renderOption={renderOption}
+          renderValue={(option) => (option ? renderOption(option) : null)}
+        />
+      </div>
+    </div>
   );
 }
 

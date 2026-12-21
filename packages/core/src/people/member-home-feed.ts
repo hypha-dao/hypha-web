@@ -438,18 +438,66 @@ export function groupMemberHomeQuests<T extends MemberHomeQuest>(
   return groups;
 }
 
-/** The spaces that have rows in a list, in first-seen order, for the filter chips. */
-export function memberHomeSpaceChips<T extends SpaceRef>(
-  items: readonly T[],
-): Array<{ slug: string; title: string }> {
-  const seen = new Set<string>();
-  const chips: Array<{ slug: string; title: string }> = [];
-  for (const item of items) {
-    if (seen.has(item.spaceSlug)) continue;
-    seen.add(item.spaceSlug);
-    chips.push({ slug: item.spaceSlug, title: item.spaceTitle });
+export type MemberHomeSpaceFilterOption = {
+  slug: string;
+  title: string;
+  logo: MemberSpaceLogo;
+  /** Rows of the list in this space. */
+  count: number;
+};
+
+/**
+ * Every member space for the SEE ALL space filter, plus any other space a row
+ * sits in, with how many rows of the list are in each. Spaces with rows come
+ * first, then by title, so the useful choices lead even for a member of many
+ * spaces.
+ */
+export function memberHomeSpaceFilterOptions(
+  spaces: ReadonlyArray<Pick<MemberHomeSpace, 'slug' | 'title' | 'logo'>>,
+  items: ReadonlyArray<SpaceRef>,
+): MemberHomeSpaceFilterOption[] {
+  const options = new Map<string, MemberHomeSpaceFilterOption>();
+  for (const space of spaces) {
+    if (options.has(space.slug)) continue;
+    options.set(space.slug, {
+      slug: space.slug,
+      title: space.title,
+      logo: space.logo,
+      count: 0,
+    });
   }
-  return chips.sort((left, right) => left.title.localeCompare(right.title));
+  for (const item of items) {
+    const option = options.get(item.spaceSlug);
+    if (option) {
+      option.count += 1;
+    } else {
+      options.set(item.spaceSlug, {
+        slug: item.spaceSlug,
+        title: item.spaceTitle,
+        logo: item.spaceLogo,
+        count: 1,
+      });
+    }
+  }
+  return [...options.values()].sort(
+    (left, right) =>
+      Number(right.count > 0) - Number(left.count > 0) ||
+      left.title.localeCompare(right.title),
+  );
+}
+
+/** Case-insensitive: every word of the query appears in one of the fields. */
+export function matchesMemberHomeQuery(
+  fields: ReadonlyArray<string | null | undefined>,
+  query: string,
+): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = fields
+    .filter((field): field is string => Boolean(field))
+    .join(' ')
+    .toLowerCase();
+  return words.every((word) => haystack.includes(word));
 }
 
 export function filterMemberHomeBySpace<T extends Pick<SpaceRef, 'spaceSlug'>>(

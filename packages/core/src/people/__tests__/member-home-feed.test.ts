@@ -9,7 +9,8 @@ import {
   memberHomeCallPhase,
   memberHomeQuestDate,
   memberHomeQuestProgress,
-  memberHomeSpaceChips,
+  matchesMemberHomeQuery,
+  memberHomeSpaceFilterOptions,
   memberHomeSpaceMonogram,
   orderMemberHomeCalls,
   proposalTimeLeft,
@@ -384,11 +385,59 @@ describe('space chips and filter', () => {
     },
   ];
 
-  it('lists each space with rows once, by title', () => {
-    expect(memberHomeSpaceChips(rows)).toEqual([
-      { slug: 'hypha', title: 'Hypha' },
-      { slug: 'tokenomics', title: 'Hypha Tokenomics' },
+  it('offers every member space with its row count, spaces with rows first', () => {
+    const spaces = [
+      { slug: 'zeta', title: 'Zeta Lab', logo },
+      { slug: 'tokenomics', title: 'Hypha Tokenomics', logo },
+      { slug: 'alpha', title: 'Alpha Guild', logo },
+      { slug: 'hypha', title: 'Hypha', logo },
+    ];
+    expect(
+      memberHomeSpaceFilterOptions(spaces, rows).map((option) => [
+        option.slug,
+        option.count,
+      ]),
+    ).toEqual([
+      ['hypha', 1],
+      ['tokenomics', 2],
+      ['alpha', 0],
+      ['zeta', 0],
     ]);
+  });
+
+  it('scales to many spaces without dropping the ones with no rows', () => {
+    const spaces = Array.from({ length: 85 }, (_, index) => ({
+      slug: `space-${index}`,
+      title: `Space ${String(index).padStart(2, '0')}`,
+      logo,
+    }));
+    const options = memberHomeSpaceFilterOptions(spaces, [
+      { spaceSlug: 'space-84', spaceTitle: 'Space 84', spaceLogo: logo },
+    ]);
+    expect(options).toHaveLength(85);
+    expect(options[0]).toMatchObject({ slug: 'space-84', count: 1 });
+  });
+
+  it('adds a space that only a row sits in, using the row’s title', () => {
+    const options = memberHomeSpaceFilterOptions(
+      [{ slug: 'hypha', title: 'Hypha', logo }],
+      rows,
+    );
+    expect(
+      options.map((option) => [option.slug, option.title, option.count]),
+    ).toEqual([
+      ['hypha', 'Hypha', 1],
+      ['tokenomics', 'Hypha Tokenomics', 2],
+    ]);
+  });
+
+  it('matches every word of a search across the given fields', () => {
+    const fields = ['Publish the Q4 platform roadmap', 'Hypha Platform'];
+    expect(matchesMemberHomeQuery(fields, '')).toBe(true);
+    expect(matchesMemberHomeQuery(fields, '  ROADMAP  ')).toBe(true);
+    expect(matchesMemberHomeQuery(fields, 'q4 hypha')).toBe(true);
+    expect(matchesMemberHomeQuery(fields, 'roadmap tokenomics')).toBe(false);
+    expect(matchesMemberHomeQuery([null, undefined], 'x')).toBe(false);
   });
 
   it('keeps every row for All spaces and only that space’s rows otherwise', () => {
