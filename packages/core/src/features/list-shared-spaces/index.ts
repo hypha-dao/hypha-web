@@ -46,13 +46,17 @@ export type ListedSharedSpace = SharedSpaceFacts & {
 };
 
 /**
- * A sharing channel that takes longer than this to open, or then to give its page, counts as one that
- * cannot be read.
+ * A sharing channel whose database takes longer than this to open, or then to give its spaces, counts
+ * as one that cannot be read. Only its own database is timed: the person's channel, the platform and
+ * the chain are not its doing, and have the limits they have everywhere.
  */
 export const SOURCE_TIMEOUT_MS = 5_000;
 
-/** What the counts shown on the items may still take when that time is nearly over. */
-const COUNTS_MIN_MS = 1_000;
+/** Checking a long list goes on in the next page once it has taken this and found something. */
+export const CHECK_BUDGET_MS = 5_000;
+
+/** The counts shown on the items are left out when they take longer than this. */
+const COUNTS_TIMEOUT_MS = 5_000;
 
 /** How many spaces are checked at a time until the page is full. */
 const CHUNK = 100;
@@ -62,6 +66,9 @@ const CHUNK = 100;
  * that shares with the person's, by title and slug. `source` reads the sharing channel, `own` the
  * person's. Only what the page needs is read from the chain. A slug the person's channel has is left
  * out, as opening it answers with that channel's space.
+ *
+ * `hasMore` = the next page goes on after the last item. A page that ends early ends at a listed space,
+ * so that a cursor never names one that may not be listed.
  *
  * `incomplete` = some space was left out because its level or member count could not be read.
  *
@@ -93,15 +100,13 @@ export async function listSharedSpaces(
     );
     return null;
   };
-  const deadline = Date.now() + SOURCE_TIMEOUT_MS;
-  const inTime = <T>(work: Promise<T>, atLeast = 0) =>
-    withinTime(work, Math.max(deadline - Date.now(), atLeast));
-  const rows = await inTime(
+  const rows = await withinTime(
     listSharedSourceSpaces(source, {
       web3SpaceIds: input.web3SpaceIds,
       slugs: input.slugs,
       parentOnly: input.parentOnly,
     }),
+    SOURCE_TIMEOUT_MS,
   ).catch(failed);
   if (!rows) return unavailable;
   const candidates = spacesAfter(
@@ -117,6 +122,8 @@ export async function listSharedSpaces(
   const levels = new Map<number, SpaceVisibility>();
   const governance = new Map<number, SpaceGovernance>();
   let incomplete = false;
+  let endedEarly = false;
+  const checksFrom = Date.now();
   for (
     let start = 0;
     start < candidates.length && found.length <= input.limit;
@@ -127,26 +134,17 @@ export async function listSharedSpaces(
       own,
       chunk.map((space) => space.slug),
     );
-    const checked = await inTime(
-      filterSharedList(
-        chunk.filter((space) => !taken.has(space.slug)),
-        source,
-      ),
-    ).catch((error) => {
-      if (error instanceof Error && error.name === 'TimeoutError') {
-        return failed(error);
-      }
-      throw error;
-    });
+    const checked = await filterSharedList(
+      chunk.filter((space) => !taken.has(space.slug)),
+      source,
+    );
     // Without the levels of these, the list would be short without saying so.
-    if (!checked || checked.levelsUnreadable) return unavailable;
+    if (checked.levelsUnreadable) return unavailable;
     incomplete ||= checked.levelsIncomplete;
     for (const [id, level] of checked.levels) levels.set(id, level);
     let { visible } = checked;
     if (input.omitArchived && visible.length > 0) {
-      const read = await inTime(readSpaceGovernanceBatch(idsOf(visible))).catch(
-        failed,
-      );
+      const read = await readSpaceGovernanceBatch(idsOf(visible)).catch(failed);
       // Without any count the filter cannot be applied: that is not "no archived spaces".
       if (!read || read.size === 0) return unavailable;
       for (const [id, facts] of read) governance.set(id, facts);
@@ -156,13 +154,18 @@ export async function listSharedSpaces(
       );
     }
     found.push(...visible);
+    endedEarly =
+      found.length > 0 &&
+      start + CHUNK < candidates.length &&
+      Date.now() - checksFrom >= CHECK_BUDGET_MS;
+    if (endedEarly) break;
   }
 
   const page = found.slice(0, input.limit);
   const missing = idsOf(page).filter((id) => !governance.has(id));
   // Shown on each item: one that cannot be read is left out, never a failed list.
   const optional = <T>(read: Promise<Map<number, T>>) =>
-    inTime(read, COUNTS_MIN_MS).catch((error) => {
+    withinTime(read, COUNTS_TIMEOUT_MS).catch((error) => {
       console.error(
         '[features] optional chain read failed',
         loggableError(source, error),
@@ -201,7 +204,11 @@ export async function listSharedSpaces(
   });
   return {
     ok: true,
-    data: { items, hasMore: found.length > input.limit, incomplete },
+    data: {
+      items,
+      hasMore: endedEarly || found.length > input.limit,
+      incomplete,
+    },
   };
 }
 

@@ -145,6 +145,81 @@ it('chosen spaces only: the shares are not looked at', async () => {
   );
 });
 
+describe('what takes long', () => {
+  const after = <T>(ms: number, value: T) =>
+    new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
+  /** The page, while time passes. */
+  const slowPage = async (query?: SpacesListQuery) => {
+    const result = page(query);
+    await vi.advanceTimersByTimeAsync(60_000);
+    return result;
+  };
+  /** Every 100 spaces take 3 s to check, and only `listed` may be listed. */
+  const slowChecks = (listed: string[]) =>
+    fakes.levels.mockImplementation((rows: Row[]) =>
+      after(3_000, {
+        visible: rows.filter(({ slug }) => listed.includes(slug)),
+        levels: new Map(
+          rows.map((row) => [
+            row.web3SpaceId,
+            { discoverability: 0, access: 0 },
+          ]),
+        ),
+      }),
+    );
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it('a long list goes on in the next page, and nothing is lost', async () => {
+    share({ c0: spaces('c0', 250), c1: spaces('c1', 1) });
+    slowChecks(['c0-010', 'c0-150', 'c0-240', 'c1-000']);
+    const first = await slowPage();
+    expect(first.data.map(({ slug }) => slug)).toEqual([
+      'mine',
+      'c0-010',
+      'c0-150',
+    ]);
+    // The cursor names the last listed space, not the last one that was checked.
+    const cursor = first.pagination.nextCursor!;
+    const inside = Buffer.from(cursor, 'base64url').toString();
+    expect(inside).toContain('c0-150');
+    expect(inside).not.toContain('c0-199');
+    const second = await slowPage({ cursor });
+    expect(second.data.map(({ slug }) => slug)).toEqual(['c0-240', 'c1-000']);
+    expect(second.pagination.nextCursor).toBeNull();
+    expect(first.unavailableChannels).toEqual([]);
+    expect(second.unavailableChannels).toEqual([]);
+  });
+
+  it('a page does not end before it has found something', async () => {
+    share({ c0: spaces('c0', 450) });
+    slowChecks(['c0-350', 'c0-440']);
+    const first = await slowPage();
+    expect(first.data.map(({ slug }) => slug)).toEqual(['mine', 'c0-350']);
+    const second = await slowPage({ cursor: first.pagination.nextCursor! });
+    expect(second.data.map(({ slug }) => slug)).toEqual(['c0-440']);
+    expect(second.pagination.nextCursor).toBeNull();
+  });
+
+  it.each([
+    ["the app's own database", fakes.existing],
+    ['the space index', fakes.owned],
+    ['the chain', fakes.levels],
+  ])('%s: no sharing channel is blamed', async (_name, read) => {
+    share({ c0: spaces('c0', 1) });
+    const answer = read.getMockImplementation()!;
+    read.mockImplementation(async (...args: unknown[]) => {
+      await after(SOURCE_TIMEOUT_MS * 2, null);
+      return answer(...args);
+    });
+    const body = await slowPage();
+    expect(body.unavailableChannels).toEqual([]);
+    expect(body.data.map(({ slug }) => slug)).toEqual(['mine', 'c0-000']);
+  });
+});
+
 describe('what cannot be read', () => {
   it('levels of a later batch: the channel is named, not cut short', async () => {
     share({ c0: spaces('c0', 150), c1: spaces('c1', 1) });
@@ -227,7 +302,7 @@ describe('what cannot be read', () => {
     },
   );
 
-  it.each(['open', 'read', 'check'])(
+  it.each(['open', 'read'])(
     'a channel that does not answer to %s is named after a while',
     async (step) => {
       vi.useFakeTimers();
@@ -236,11 +311,6 @@ describe('what cannot be read', () => {
       if (step === 'open') {
         const found = await fakes.findSharingChannels();
         found.sharing[0].open = () => never;
-      } else if (step === 'check') {
-        const readable = fakes.levels.getMockImplementation()!;
-        fakes.levels.mockImplementation((rows: Row[]) =>
-          rows[0]!.slug.startsWith('c0') ? never : readable(rows),
-        );
       } else {
         fakes.rows.mockImplementation(({ channelId }: { channelId: string }) =>
           channelId === 'c0' ? never : Promise.resolve(source[channelId]),
