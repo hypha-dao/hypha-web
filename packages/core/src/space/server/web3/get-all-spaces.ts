@@ -2,7 +2,7 @@
 
 import { db } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../../common/server/types';
-import { findAllSpaces } from '@hypha-platform/core/server';
+import { findAllSpaces } from '../queries';
 import type { Space } from '../../types';
 import { isSpaceArchived } from '../../utils';
 import { fetchSpaceDetails } from '../../shared/web3/fetch-space-details';
