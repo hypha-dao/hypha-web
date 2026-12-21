@@ -37,6 +37,9 @@ export const ButtonNavItem = ({
     Boolean(href && pathname.includes(href)) ||
     (isSpacesHref && /\/[^/]+\/dho(?:\/|$)/.test(pathname)) ||
     (isSpacesHref && /\/[^/]+\/my-spaces(?:\/|$)/.test(pathname));
+  const isCurrentPage = Boolean(
+    href && (pathname === href || pathname.startsWith(`${href}/`)),
+  );
   const badgeLabel = badge > 99 ? '99+' : String(badge);
   const content = (
     <>
@@ -71,7 +74,7 @@ export const ButtonNavItem = ({
       asChild={!disabled && !!href}
       disabled={disabled}
       aria-busy={disabled}
-      aria-current={isActive ? 'page' : undefined}
+      aria-current={isCurrentPage ? 'page' : undefined}
       aria-label={
         badge > 0 ? ariaLabel ?? `${label}, ${badgeLabel}` : undefined
       }
