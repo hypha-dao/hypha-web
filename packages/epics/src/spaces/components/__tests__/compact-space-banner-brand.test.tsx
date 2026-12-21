@@ -94,3 +94,35 @@ describe('CompactSpaceBanner brand cover', () => {
     ).toBeNull();
   });
 });
+
+describe('CompactSpaceBanner energy cover', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  const energyFill = (container: HTMLElement) =>
+    [...container.querySelectorAll('div')].some((node) =>
+      node.getAttribute('style')?.includes('space-theme-accent'),
+    );
+
+  it('keeps an uploaded cover photo on an Energy banner', () => {
+    const view = renderBanner({
+      title: 'Hypha Energy',
+      themeBanner: true,
+      leadImageUrl: UPLOADED,
+    });
+    const photo = view.getByTestId('lead-photo');
+    expect(photo.getAttribute('data-src')).toBe(UPLOADED);
+    expect(photo.getAttribute('data-plain')).toBe('no');
+    expect(energyFill(view.container)).toBe(false);
+  });
+
+  it('paints the Energy theme fill when the space has no uploaded cover', () => {
+    const view = renderBanner({
+      title: 'Hypha Energy',
+      themeBanner: true,
+    });
+    expect(view.queryByTestId('lead-photo')).toBeNull();
+    expect(energyFill(view.container)).toBe(true);
+  });
+});

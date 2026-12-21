@@ -67,8 +67,9 @@ type CompactSpaceBannerCommon = {
   footerTrailing?: React.ReactNode;
   className?: string;
   /**
-   * Energy keeps the saved theme on the banner, including over a lead image.
-   * Hypha keeps the image, including a plate sampled from the avatar.
+   * Energy: an uploaded cover photo stays visible. With no upload, the banner
+   * uses the Energy theme fill. Hypha keeps the image, including a plate
+   * sampled from the avatar.
    */
   themeBanner?: boolean;
   /**
@@ -142,7 +143,9 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
     defaultLeadImageSrc,
   );
   const brandThemeFill = brandBanner && !uploadedLead;
-  const showLeadPhoto = Boolean(textureSrc) && !themeBanner && !brandThemeFill;
+  const energyThemeFill = themeBanner && !uploadedLead;
+  const showLeadPhoto =
+    Boolean(textureSrc) && !energyThemeFill && !brandThemeFill;
 
   const safeLinks =
     links?.filter((l) => typeof l === 'string' && isSafeExternalUrl(l)) ?? [];
@@ -247,7 +250,7 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
       }
     >
       {/* Lead image — next/image with sized srcset; overlays unchanged */}
-      {themeBanner ? (
+      {energyThemeFill ? (
         <div
           className="pointer-events-none absolute inset-0 z-0"
           style={{
