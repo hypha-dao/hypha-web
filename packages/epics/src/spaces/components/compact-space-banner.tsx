@@ -6,7 +6,11 @@ import { Avatar } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { OptimizedAvatarImage } from '../../common/optimized-avatar-image';
 import { CompactSpaceBannerLead } from './compact-space-banner-lead';
-import { isSafeExternalUrl, isSafeImageUrl } from '../utils/safe-image-url';
+import {
+  isSafeExternalUrl,
+  isSafeImageUrl,
+  isUploadedSpaceLeadImage,
+} from '../utils/safe-image-url';
 import { APP_CHROME_SUBTLE_SQUARE_RADIUS } from '../../common/chrome-radius';
 
 export { APP_CHROME_SUBTLE_SQUARE_RADIUS };
@@ -63,11 +67,15 @@ type CompactSpaceBannerCommon = {
   footerTrailing?: React.ReactNode;
   className?: string;
   /**
-   * When a saved theme is painting the space, the banner uses that theme
-   * instead of the stored lead image. Hypha keeps the image, including a
-   * plate sampled from the avatar.
+   * Energy keeps the saved theme on the banner, including over a lead image.
+   * Hypha keeps the image, including a plate sampled from the avatar.
    */
   themeBanner?: boolean;
+  /**
+   * Brand: an uploaded cover photo stays visible. With no upload, the banner
+   * uses the theme fill for the current mode.
+   */
+  brandBanner?: boolean;
 };
 
 export type CompactSpaceBannerWithStatsProps = CompactSpaceBannerCommon & {
@@ -110,6 +118,7 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
     footerTrailing,
     className,
     themeBanner = false,
+    brandBanner = false,
   } = props;
   const showSpaceStats = isSpaceWithStats(props);
   const footerLeading = !showSpaceStats
@@ -128,6 +137,12 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
     if (fallback && isSafeImageUrl(fallback)) return fallback;
     return '';
   })();
+  const uploadedLead = isUploadedSpaceLeadImage(
+    leadImageUrl,
+    defaultLeadImageSrc,
+  );
+  const brandThemeFill = brandBanner && !uploadedLead;
+  const showLeadPhoto = Boolean(textureSrc) && !themeBanner && !brandThemeFill;
 
   const safeLinks =
     links?.filter((l) => typeof l === 'string' && isSafeExternalUrl(l)) ?? [];
@@ -223,6 +238,13 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
         className,
       )}
       aria-label={title}
+      data-space-banner={
+        brandThemeFill
+          ? 'theme'
+          : brandBanner && showLeadPhoto
+          ? 'photo'
+          : undefined
+      }
     >
       {/* Lead image — next/image with sized srcset; overlays unchanged */}
       {themeBanner ? (
@@ -234,9 +256,15 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
           }}
           aria-hidden
         />
-      ) : textureSrc ? (
+      ) : brandThemeFill ? (
+        <div
+          className="pointer-events-none absolute inset-0 z-0"
+          data-space-theme-banner-fill=""
+          aria-hidden
+        />
+      ) : showLeadPhoto ? (
         <>
-          <CompactSpaceBannerLead src={textureSrc} />
+          <CompactSpaceBannerLead src={textureSrc} plain={brandBanner} />
         </>
       ) : (
         <>

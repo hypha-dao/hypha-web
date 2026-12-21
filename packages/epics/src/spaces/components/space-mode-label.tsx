@@ -44,6 +44,8 @@ const LabelButton = ({
       colorVariant={colorVariant}
       variant="outline"
       size={1}
+      data-space-label=""
+      data-space-status=""
       role="link"
       title={t('changeSpaceConfiguration')}
       onClick={(e) => {
@@ -78,6 +80,8 @@ const LabelBadge = ({
     colorVariant={colorVariant}
     variant="outline"
     size={1}
+    data-space-label=""
+    data-space-status=""
   >
     {caption}
   </Badge>

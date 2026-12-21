@@ -24,7 +24,7 @@ export function SignalEmpty({ action }: { action?: ReactNode }) {
 export function SignalEmptyCreateButton({ href }: { href: string }) {
   const t = useTranslations('CoherenceTab');
   return (
-    <Button asChild>
+    <Button asChild data-space-match-primary="">
       <Link href={href} scroll={false}>
         {t('newSignal')}
       </Link>

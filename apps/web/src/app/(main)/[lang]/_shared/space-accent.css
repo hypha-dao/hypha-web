@@ -1641,10 +1641,172 @@ html:has([data-space-look='brand']) [data-space-trial-banner] {
 
 html.dark:has([data-space-look='brand']) [data-space-trial-banner],
 html.dark-theme:has([data-space-look='brand']) [data-space-trial-banner],
-html[data-theme='dark']:has([data-space-look='brand']) [data-space-trial-banner] {
+html[data-theme='dark']:has([data-space-look='brand'])
+  [data-space-trial-banner] {
   border-color: color-mix(
     in srgb,
     var(--space-theme-ink-dark, var(--space-theme-paper)) 22%,
     transparent
   ) !important;
+}
+
+/*
+ * Brand cards read the page token today, so they match the ground. The saved
+ * panel is the card fill. Hypha and Energy keep bg-background-2.
+ */
+html:has([data-space-look='brand'])
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .bg-background-2.text-card-foreground
+  ) {
+  background-color: var(--card) !important;
+}
+
+/*
+ * Pill buttons already round compact controls. Search fields and outlined
+ * labels stay square because they are inputs or badges with a forced
+ * square corner.
+ */
+html:has([data-space-button='pill'])
+  :is(
+    input:not([type='checkbox']):not([type='radio']):not([type='file']):not(
+        [type='hidden']
+      ):not([type='range']),
+    textarea,
+    select,
+    [data-space-status],
+    [data-space-label]
+  ):not([data-app-chrome] *),
+html:has([data-space-button='pill'])
+  [data-space-accent-scope]
+  :is(
+    input:not([type='checkbox']):not([type='radio']):not([type='file']):not(
+        [type='hidden']
+      ):not([type='range']),
+    textarea,
+    select,
+    [data-space-status],
+    [data-space-label]
+  ):not([data-app-chrome] *) {
+  border-radius: 999px !important;
+}
+
+/*
+ * Selected list/grid toggles paint themselves with the ink fill. Brand uses
+ * the saved toggle colour, lime in the LocalScale light palette.
+ */
+html:has([data-space-look='brand'])
+  button[aria-pressed='true'].bg-foreground:not([data-space-primary]) {
+  background-color: var(
+    --space-theme-toggle,
+    color-mix(
+      in srgb,
+      var(--space-theme-selection, var(--space-theme-deep)) 22%,
+      var(--space-theme-paper)
+    )
+  ) !important;
+  color: var(--space-theme-ink) !important;
+}
+
+html.dark:has([data-space-look='brand'])
+  button[aria-pressed='true'].bg-foreground:not([data-space-primary]),
+html.dark-theme:has([data-space-look='brand'])
+  button[aria-pressed='true'].bg-foreground:not([data-space-primary]),
+html[data-theme='dark']:has([data-space-look='brand'])
+  button[aria-pressed='true'].bg-foreground:not([data-space-primary]) {
+  background-color: var(
+    --space-theme-toggle-dark,
+    color-mix(
+      in srgb,
+      var(
+          --space-theme-selection-dark,
+          var(--space-theme-selection, var(--space-theme-accent))
+        )
+        28%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  ) !important;
+  color: var(--space-theme-ink-dark, var(--space-theme-paper)) !important;
+}
+
+/*
+ * New signal is an accent button. On a brand look it uses the same primary
+ * fill as Activate now. Hypha and Energy keep the accent button.
+ */
+html:has([data-space-look='brand']) [data-space-match-primary] {
+  background-color: var(--primary) !important;
+  background-image: none !important;
+  color: var(--primary-foreground) !important;
+  border-color: transparent !important;
+}
+
+html:has([data-space-look='brand']) [data-space-match-primary]:hover {
+  background-color: color-mix(
+    in srgb,
+    var(--primary) 88%,
+    var(--primary-foreground)
+  ) !important;
+  background-image: none !important;
+}
+
+/*
+ * Brand header with no uploaded cover. Light uses the pale raised fill,
+ * dark uses the deep panel. An uploaded photo keeps the photo.
+ */
+html:has([data-space-look='brand']) [data-space-theme-banner-fill] {
+  background-color: var(
+    --space-theme-raised,
+    var(--space-theme-panel, var(--space-theme-paper))
+  );
+}
+
+html.dark:has([data-space-look='brand']) [data-space-theme-banner-fill],
+html.dark-theme:has([data-space-look='brand']) [data-space-theme-banner-fill],
+html[data-theme='dark']:has([data-space-look='brand'])
+  [data-space-theme-banner-fill] {
+  background-color: var(
+    --space-theme-panel-dark,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+}
+
+html:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is(h1, p, a, button, span, time) {
+  color: var(--space-theme-ink) !important;
+  text-shadow: none !important;
+}
+
+html.dark:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is(h1, p, a, button, span, time),
+html.dark-theme:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is(h1, p, a, button, span, time),
+html[data-theme='dark']:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is(h1, p, a, button, span, time) {
+  color: var(--space-theme-ink-dark, var(--space-theme-paper)) !important;
+  text-shadow: none !important;
+}
+
+html:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is([data-space-status], [data-space-label]) {
+  border-color: var(--space-theme-line, var(--border)) !important;
+  color: var(--space-theme-ink) !important;
+}
+
+html.dark:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is([data-space-status], [data-space-label]),
+html.dark-theme:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is([data-space-status], [data-space-label]),
+html[data-theme='dark']:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is([data-space-status], [data-space-label]) {
+  border-color: var(--space-theme-line-dark, var(--border)) !important;
+  color: var(--space-theme-ink-dark, var(--space-theme-paper)) !important;
 }
