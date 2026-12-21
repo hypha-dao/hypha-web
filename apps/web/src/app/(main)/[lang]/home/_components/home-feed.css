@@ -1,0 +1,37 @@
+/* Thin craft scrollbar for the Home list viewports: 8% ink track, 40% ink thumb. */
+.home-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 40%, transparent)
+    color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.home-scroll::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+
+.home-scroll::-webkit-scrollbar-track {
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.home-scroll::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--foreground) 40%, transparent);
+}
+
+/* The rail scrolls sideways; the peeking card already says so. */
+.home-rail {
+  scrollbar-width: none;
+}
+
+.home-rail::-webkit-scrollbar {
+  display: none;
+}
+
+/* Paper fade at the bottom of a clipped list, so the next row reads as more. */
+.home-scroll-fade {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--page-background) 0%, transparent),
+    var(--page-background)
+  );
+}

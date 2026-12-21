@@ -1,7 +1,7 @@
 import { Locale } from '@hypha-platform/i18n';
 import { getTranslations } from 'next-intl/server';
 
-import { MemberHomePage } from '../my-dashboard/member-home-page';
+import { HomeFeedPage } from './_components/home-feed-page';
 
 export async function generateMetadata({
   params,
@@ -22,5 +22,5 @@ type PageProps = {
 
 export default async function HomePage(props: PageProps) {
   const { lang } = await props.params;
-  return <MemberHomePage lang={lang} />;
+  return <HomeFeedPage lang={lang} />;
 }

@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+import * as React from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FIXED_NOW, MockLink, homeCall, translate } from './home-test-utils';
+
+vi.mock('next-intl', () => ({
+  useTranslations: () => translate,
+  useFormatter: () => ({
+    dateTime: () => '5:30 PM',
+    dateTimeRange: () => '4:00–5:00 PM',
+  }),
+}));
+vi.mock('next/link', () => ({ default: MockLink }));
+vi.mock('next-themes', () => ({
+  useTheme: () => ({ resolvedTheme: 'light' }),
+}));
+vi.mock('@hypha-platform/epics', () => ({
+  resolveSpaceDisplayLogoUrl: () => null,
+}));
+
+import { HomeCallsSection } from '../home-calls';
+
+const live = homeCall({
+  id: 'live-call',
+  title: 'Build Council',
+  startsAt: '2026-11-15T16:00:00.000Z',
+  endsAt: '2026-11-15T17:00:00.000Z',
+  matrixAutoLink: true,
+});
+const upcoming = homeCall({
+  id: 'upcoming-call',
+  itemId: 902,
+  title: 'Tokenomics office hours',
+  startsAt: '2026-11-15T17:30:00.000Z',
+  endsAt: '2026-11-15T18:30:00.000Z',
+  matrixAutoLink: false,
+  meetingUrl: 'https://meet.example.org/office-hours',
+});
+
+function renderSection(calls = [live, upcoming]) {
+  return render(
+    <HomeCallsSection
+      lang="en"
+      calls={calls}
+      now={FIXED_NOW}
+      loading={false}
+      failed={false}
+      onRetry={() => undefined}
+    />,
+  );
+}
+
+describe('HomeCallsSection', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(FIXED_NOW);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('titles the section with the total and the calls-today anchor', () => {
+    renderSection();
+    const heading = screen.getByRole('heading', { level: 2 });
+    expect(heading.id).toBe('calls-today');
+    expect(heading.textContent).toContain('callsTodayTitle:{"count":2}');
+    expect(
+      screen.getByRole('link', { name: 'seeAll' }).getAttribute('href'),
+    ).toBe('/en/home/calls');
+  });
+
+  it('shows JOIN only on the live call and ADD TO CALENDAR only on the upcoming one', () => {
+    renderSection();
+    const [liveRow, upcomingRow] = screen.getAllByTestId('home-call-row');
+    expect(liveRow?.getAttribute('data-call-phase')).toBe('live');
+    expect(liveRow?.textContent).toContain('liveNow');
+    expect(liveRow?.querySelector('a')?.getAttribute('href')).toBe(
+      '/en/dho/hypha-platform?joinCall=1',
+    );
+    expect(liveRow?.textContent).not.toContain('addToCalendar');
+
+    expect(upcomingRow?.getAttribute('data-call-phase')).toBe('upcoming');
+    expect(upcomingRow?.textContent).toContain('addToCalendar');
+    expect(upcomingRow?.textContent).not.toContain('join');
+    expect(upcomingRow?.querySelector('a')).toBeNull();
+  });
+
+  it('downloads a .ics file for an upcoming call', () => {
+    const createObjectURL = vi.fn(
+      (_blob: Blob) => 'blob:sentinel-ics-987654321',
+    );
+    const revokeObjectURL = vi.fn();
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    const clicks: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicks.push(this.download);
+    });
+    renderSection([upcoming]);
+    fireEvent.click(screen.getByRole('button', { name: /addToCalendar/ }));
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    const blob = createObjectURL.mock.calls[0]?.[0];
+    expect(blob?.type).toBe('text/calendar;charset=utf-8');
+    expect(clicks).toEqual(['tokenomics-office-hours.ics']);
+  });
+
+  it('drops JOIN once the live call has ended', () => {
+    const ended = homeCall({
+      startsAt: '2026-11-15T15:00:00.000Z',
+      endsAt: '2026-11-15T16:00:00.000Z',
+    });
+    renderSection([ended]);
+    const row = screen.getByTestId('home-call-row');
+    expect(row.querySelector('a')).toBeNull();
+    expect(row.querySelector('button')).toBeNull();
+  });
+
+  it('shows the empty state with a (0) count', () => {
+    renderSection([]);
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain(
+      'callsTodayTitle:{"count":0}',
+    );
+    expect(screen.getByText('callsEmpty')).toBeTruthy();
+  });
+});

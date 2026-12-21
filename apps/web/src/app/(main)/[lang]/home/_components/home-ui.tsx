@@ -1,0 +1,449 @@
+'use client';
+
+import {
+  type CSSProperties,
+  type ComponentType,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import Link from 'next/link';
+import { ChevronLeft } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { useTranslations } from 'next-intl';
+import { memberHomeSpaceMonogram } from '@hypha-platform/core/member-home-feed';
+import type { MemberSpaceLogo } from '@hypha-platform/core/member-intelligence';
+import { resolveSpaceDisplayLogoUrl } from '@hypha-platform/epics';
+import { cn } from '@hypha-platform/ui-utils';
+
+import './home-feed.css';
+
+export const HOME_HEADING_FONT: CSSProperties = {
+  fontFamily: 'var(--font-family-heading)',
+};
+
+/** Uppercase 11px tracked label used by SEE ALL, OPEN QUEST, ADD TO CALENDAR. */
+export const HOME_ACTION_TEXT =
+  'text-[11px] font-semibold uppercase leading-none tracking-[0.12em]';
+
+/** Same width as the 1440 mock: 1312px content inside the main column. */
+export const HOME_CONTENT = 'mx-auto w-full min-w-0 max-w-[1312px]';
+
+const MONOGRAM_TONES = [
+  '#1c4a38',
+  '#2b3a55',
+  '#5a3a2e',
+  '#3a3f4b',
+  '#4a3a5c',
+  '#2e4a4a',
+] as const;
+
+function monogramTone(title: string): string {
+  let hash = 0;
+  for (const char of title) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return MONOGRAM_TONES[Math.abs(hash) % MONOGRAM_TONES.length]!;
+}
+
+/** The space's own mark, or a square craft monogram when it has none. */
+export function HomeSpaceLogo({
+  logo,
+  title,
+  size,
+  className,
+}: {
+  logo: MemberSpaceLogo | null | undefined;
+  title: string;
+  size: number;
+  className?: string;
+}) {
+  const { resolvedTheme } = useTheme();
+  const url = resolveSpaceDisplayLogoUrl(
+    logo
+      ? {
+          logoUrl: logo.logoUrl,
+          ecosystemLogoUrlLight: logo.ecosystemLogoUrlLight,
+          ecosystemLogoUrlDark: logo.ecosystemLogoUrlDark,
+        }
+      : null,
+    resolvedTheme === 'dark' ? 'dark' : 'light',
+  );
+  const [failed, setFailed] = useState(false);
+  if (url && !failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={url}
+        alt=""
+        aria-hidden
+        className={cn('shrink-0 object-contain', className)}
+        style={{ width: size, height: size }}
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center font-semibold uppercase leading-none tracking-[0.04em] text-white',
+        className,
+      )}
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.max(7, Math.round(size * 0.36)),
+        backgroundColor: monogramTone(title),
+      }}
+    >
+      {memberHomeSpaceMonogram(title)}
+    </span>
+  );
+}
+
+/** Space mark and name, the identity line on every Home row. */
+export function HomeSpaceLine({
+  logo,
+  title,
+  size,
+  className,
+  textClassName,
+}: {
+  logo: MemberSpaceLogo | null | undefined;
+  title: string;
+  size: number;
+  className?: string;
+  textClassName?: string;
+}) {
+  return (
+    <span className={cn('flex min-w-0 items-center gap-2', className)}>
+      <HomeSpaceLogo logo={logo} title={title} size={size} />
+      <span
+        className={cn(
+          'min-w-0 truncate text-[12px] text-muted-foreground',
+          textClassName,
+        )}
+      >
+        {title}
+      </span>
+    </span>
+  );
+}
+
+/** Small hairline tag: proposal type, quest role, quest status. */
+export function HomeTag({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex shrink-0 items-center border border-border px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-[0.12em] text-muted-foreground">
+      {children}
+    </span>
+  );
+}
+
+/**
+ * Section title with its total count in brackets. The heading carries the
+ * section's stable id so `#proposals` and the rest link straight to it.
+ */
+export function HomeSectionHeader({
+  id,
+  title,
+  icon: Icon,
+  seeAllHref,
+}: {
+  id: string;
+  title: string;
+  icon?: ComponentType<{ className?: string; strokeWidth?: number }>;
+  seeAllHref?: string;
+}) {
+  const t = useTranslations('HomeFeed');
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <h2
+        id={id}
+        className="flex min-w-0 flex-1 scroll-mt-24 items-center gap-2 text-[20px] font-normal leading-tight text-foreground"
+        style={HOME_HEADING_FONT}
+      >
+        {Icon ? (
+          <Icon className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
+        ) : null}
+        <span className="min-w-0 truncate">{title}</span>
+      </h2>
+      {seeAllHref ? (
+        <Link
+          href={seeAllHref}
+          className={cn(
+            HOME_ACTION_TEXT,
+            'shrink-0 text-foreground hover:underline',
+          )}
+        >
+          {t('seeAll')}
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * A clipped list with a paper fade at the bottom and a thin scrollbar. The
+ * fade hides once the list is scrolled to its end or does not overflow.
+ */
+export function HomeScrollList({
+  maxHeight,
+  children,
+  className,
+  label,
+}: {
+  maxHeight: number;
+  children: ReactNode;
+  className?: string;
+  label: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const update = () => {
+      setMore(node.scrollTop + node.clientHeight < node.scrollHeight - 2);
+    };
+    update();
+    node.addEventListener('scroll', update, { passive: true });
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    observer?.observe(node);
+    if (node.firstElementChild) observer?.observe(node.firstElementChild);
+    return () => {
+      node.removeEventListener('scroll', update);
+      observer?.disconnect();
+    };
+  }, []);
+  return (
+    <div className={cn('relative min-w-0', className)}>
+      <div
+        ref={ref}
+        role="region"
+        aria-label={label}
+        tabIndex={0}
+        className="home-scroll overflow-y-auto focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        style={{ maxHeight }}
+      >
+        {children}
+      </div>
+      {more ? (
+        <div
+          aria-hidden
+          className="home-scroll-fade pointer-events-none absolute inset-x-0 bottom-0 h-9"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Written default for a list that failed: the section stays, with a retry. */
+export function HomeSectionError({
+  section,
+  onRetry,
+}: {
+  section: string;
+  onRetry: () => void;
+}) {
+  const t = useTranslations('HomeFeed');
+  return (
+    <div
+      role="alert"
+      className="flex min-w-0 flex-wrap items-center justify-between gap-3 border border-border bg-card px-5 py-4"
+    >
+      <p className="text-[13px] text-muted-foreground">
+        {t('couldNotLoad', { section })}
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className={cn(HOME_ACTION_TEXT, 'text-foreground hover:underline')}
+      >
+        {t('retry')}
+      </button>
+    </div>
+  );
+}
+
+/** Three skeleton rows at the section's row height. */
+export function HomeRowsSkeleton({
+  rows = 3,
+  rowHeight,
+}: {
+  rows?: number;
+  rowHeight: number;
+}) {
+  return (
+    <div className="flex flex-col border border-border bg-card" aria-hidden>
+      {Array.from({ length: rows }, (_, index) => (
+        <div
+          key={index}
+          className="flex flex-col justify-center gap-2 border-b border-border px-5 last:border-b-0"
+          style={{ height: rowHeight }}
+        >
+          <div className="h-3 w-1/4 animate-pulse bg-muted" />
+          <div className="h-3.5 w-1/2 animate-pulse bg-muted" />
+          <div className="h-3 w-1/3 animate-pulse bg-muted" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Centered empty state inside the list frame (designed for Proposals on frame 02). */
+export function HomeEmptyCard({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-3 border border-border bg-card px-6 py-8 text-center">
+      <p className="text-[16px] text-foreground" style={HOME_HEADING_FONT}>
+        {title}
+      </p>
+      {body ? (
+        <p className="max-w-[56ch] text-[12px] text-muted-foreground">{body}</p>
+      ) : null}
+      {action ? <div className="pt-1">{action}</div> : null}
+    </div>
+  );
+}
+
+/** Outline square button with tracked uppercase text, as a link. */
+export function HomeOutlineLink({
+  href,
+  children,
+  target,
+}: {
+  href: string;
+  children: ReactNode;
+  target?: '_blank';
+}) {
+  return (
+    <Link
+      href={href}
+      target={target}
+      rel={target ? 'noopener noreferrer' : undefined}
+      className={cn(
+        HOME_ACTION_TEXT,
+        'inline-flex h-10 items-center justify-center border border-border bg-card px-4 text-foreground transition-colors hover:border-foreground',
+      )}
+    >
+      {children}
+    </Link>
+  );
+}
+
+/** BACK TO HOME, the page title with its count, a subtitle and space filter chips. */
+export function HomeSeeAllHeader({
+  lang,
+  title,
+  subtitle,
+  chips,
+  selected,
+  onSelect,
+  backHref,
+}: {
+  lang: string;
+  title: string;
+  subtitle: string;
+  chips?: Array<{ slug: string; title: string }>;
+  selected?: string | null;
+  onSelect?: (slug: string | null) => void;
+  backHref?: string;
+}) {
+  const t = useTranslations('HomeFeed');
+  return (
+    <header className="flex min-w-0 flex-col gap-3">
+      <Link
+        href={backHref ?? `/${lang}/home`}
+        className={cn(
+          HOME_ACTION_TEXT,
+          'inline-flex w-fit items-center gap-1.5 text-foreground hover:underline',
+        )}
+      >
+        <ChevronLeft className="size-3.5" strokeWidth={1.5} aria-hidden />
+        {t('backToHome')}
+      </Link>
+      <h1
+        className="mt-3 text-[28px] font-normal leading-tight text-foreground sm:text-[32px]"
+        style={HOME_HEADING_FONT}
+      >
+        {title}
+      </h1>
+      <p className="text-[13px] text-muted-foreground">{subtitle}</p>
+      {chips && onSelect ? (
+        <div
+          className="flex flex-wrap gap-2 pt-1"
+          role="group"
+          aria-label={t('filterBySpace')}
+        >
+          <HomeChip active={!selected} onClick={() => onSelect(null)}>
+            {t('allSpaces')}
+          </HomeChip>
+          {chips.map((chip) => (
+            <HomeChip
+              key={chip.slug}
+              active={selected === chip.slug}
+              onClick={() => onSelect(chip.slug)}
+            >
+              {chip.title}
+            </HomeChip>
+          ))}
+        </div>
+      ) : null}
+    </header>
+  );
+}
+
+function HomeChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        'h-7 border px-2.5 text-[11px] text-foreground transition-colors',
+        active
+          ? 'border-foreground/40 bg-secondary'
+          : 'border-border bg-card hover:border-foreground/40',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Group title on SEE ALL pages: "Today 4", "Active 5". */
+export function HomeGroupTitle({
+  title,
+  count,
+}: {
+  title: string;
+  count: number;
+}) {
+  return (
+    <h2
+      className="flex items-baseline gap-2 text-[20px] font-normal leading-tight text-foreground"
+      style={HOME_HEADING_FONT}
+    >
+      {title}
+      <span className="text-[11px] tabular-nums text-muted-foreground">
+        {count}
+      </span>
+    </h2>
+  );
+}
