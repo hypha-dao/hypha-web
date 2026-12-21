@@ -3,7 +3,6 @@
 import { useCallback, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Person, PersonFiles, useJwt } from '@hypha-platform/core/client';
-import { writeHomeView } from '@hypha-platform/epics';
 import { usePeopleFileUploads } from './use-people-file-uploads';
 import type { ProfileFormData } from './profile-form-data';
 import { useSWRConfig } from 'swr';
@@ -133,7 +132,6 @@ export const useCreateProfile = (
         await mutate(['/api/v1/people/me', token], createdProfile, {
           revalidate: false,
         });
-        writeHomeView('ai');
         // Clear this before navigating. Left set, the space page replaces the
         // URL with the path alone and an invite banner unmounts.
         setLoggingIn(false);

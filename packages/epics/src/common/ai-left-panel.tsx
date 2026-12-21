@@ -25,9 +25,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelRightClose,
-  Rows3,
   Settings,
-  Sparkles,
   Target,
   Volume2,
   VolumeX,
@@ -93,12 +91,6 @@ import {
   isMessagesSectionNavActive,
   isMessagesSectionPath,
 } from '../people/components/messages-section-nav';
-import {
-  HOME_VIEW_EVENT,
-  readHomeView,
-  writeHomeView,
-  type HomeView,
-} from '../people/components/member-home-view';
 import { MobileSpacesSubnav } from '../people/components/mobile-spaces-subnav';
 import { useSpaceEnergy } from '../treasury/hooks/use-space-energy';
 import type { Locale } from '@hypha-platform/i18n';
@@ -483,20 +475,8 @@ export function AiLeftPanel({
   const tMyWallet = useTranslations('MyWallet');
   const tConnections = useTranslations('Connections');
   const tNavigation = useTranslations('Navigation');
-  const tHome = useTranslations('MemberHome');
-  const [homeView, setHomeView] = useState<HomeView>('ai');
   const [mySpacesListing, setMySpacesListing] =
     useState<MySpacesListing>('spaces');
-  useEffect(() => {
-    const sync = () => setHomeView(readHomeView());
-    sync();
-    window.addEventListener(HOME_VIEW_EVENT, sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener(HOME_VIEW_EVENT, sync);
-      window.removeEventListener('storage', sync);
-    };
-  }, []);
   useEffect(() => {
     const sync = () => setMySpacesListing(readMySpacesListing());
     sync();
@@ -876,28 +856,6 @@ export function AiLeftPanel({
     }));
   }, [lang, pathname, spaceSlug, tMyWallet]);
 
-  const homeNavItems = useMemo<NavItem[]>(() => {
-    if (spaceSlug || !isMemberHomePath(pathname)) return [];
-    return [
-      {
-        key: 'home-ai',
-        label: tHome('viewAi'),
-        icon: Sparkles,
-        href: '',
-        active: homeView === 'ai',
-        onSelect: () => writeHomeView('ai'),
-      },
-      {
-        key: 'home-classic',
-        label: tHome('viewClassic'),
-        icon: Rows3,
-        href: '',
-        active: homeView === 'classic',
-        onSelect: () => writeHomeView('classic'),
-      },
-    ];
-  }, [homeView, pathname, spaceSlug, tHome]);
-
   const spacesNavItems = useMemo<NavItem[]>(() => {
     if (spaceSlug || !isMySpacesPath(pathname)) return [];
     return [
@@ -940,8 +898,6 @@ export function AiLeftPanel({
       ? networkNavItems
       : walletNavItems.length > 0
       ? walletNavItems
-      : homeNavItems.length > 0
-      ? homeNavItems
       : spacesNavItems.length > 0
       ? spacesNavItems
       : messagesNavItems;
