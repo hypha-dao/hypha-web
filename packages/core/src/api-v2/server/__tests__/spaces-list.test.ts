@@ -13,6 +13,8 @@ const fakes = vi.hoisted(() => ({
   existing: vi.fn(),
   owned: vi.fn(),
   levels: vi.fn(),
+  governance: vi.fn(),
+  documents: vi.fn(),
 }));
 vi.mock('../../../features/list-spaces', () => ({
   listSpaces: fakes.listSpaces,
@@ -33,8 +35,8 @@ vi.mock('../../../access/viewer-access', () => ({
 }));
 vi.mock('../../../access/chain-reads', () => ({
   readChainClock: async () => ({ asOf: 'now', asOfBlock: 1 }),
-  readSpaceGovernanceBatch: async () => new Map(),
-  readAcceptedCountBatch: async () => new Map(),
+  readSpaceGovernanceBatch: fakes.governance,
+  readAcceptedCountBatch: fakes.documents,
 }));
 
 import { SOURCE_TIMEOUT_MS } from '../../../features/list-shared-spaces';
@@ -91,6 +93,8 @@ beforeEach(() => {
     async ({ channelId }: { channelId: string }) => source[channelId],
   );
   fakes.existing.mockResolvedValue(new Set());
+  fakes.governance.mockResolvedValue(new Map());
+  fakes.documents.mockResolvedValue(new Map());
   fakes.owned.mockImplementation(
     async (channelId: string) =>
       new Map(source[channelId]!.map((row) => [row.slug, row.web3SpaceId])),
@@ -132,6 +136,15 @@ describe('many sharing channels', () => {
   });
 });
 
+it('chosen spaces only: the shares are not looked at', async () => {
+  share({ c0: spaces('c0', 1) });
+  await page({ chosen: true });
+  expect(fakes.findSharingChannels).toHaveBeenLastCalledWith(
+    expect.anything(),
+    { ownOnly: true },
+  );
+});
+
 describe('what cannot be read', () => {
   it('levels of a later batch: the channel is named, not cut short', async () => {
     share({ c0: spaces('c0', 150), c1: spaces('c1', 1) });
@@ -145,6 +158,54 @@ describe('what cannot be read', () => {
     const body = await page();
     expect(body.unavailableChannels).toEqual([{ slug: 'c0', name: 'c0' }]);
     expect(body.data.map(({ slug }) => slug)).toEqual(['mine', 'c1-000']);
+  });
+
+  it('the level of one space: it is left out and the channel is named', async () => {
+    share({ c0: spaces('c0', 3) });
+    fakes.levels.mockImplementation(async (rows: Row[]) => {
+      const read = rows.filter(({ web3SpaceId }) => web3SpaceId !== 2);
+      return {
+        visible: read,
+        levels: new Map(
+          read.map((row) => [
+            row.web3SpaceId,
+            { discoverability: 0, access: 0 },
+          ]),
+        ),
+      };
+    });
+    const body = await page();
+    expect(body.unavailableChannels).toEqual([{ slug: 'c0', name: 'c0' }]);
+    expect(body.data.map(({ slug }) => slug)).toEqual([
+      'mine',
+      'c0-000',
+      'c0-002',
+    ]);
+  });
+
+  it('the member count of one space: it is not taken for one that is not archived', async () => {
+    share({ c0: spaces('c0', 3) });
+    fakes.governance.mockResolvedValue(
+      new Map([
+        [1, { memberCount: 4 }],
+        [3, { memberCount: 0 }],
+      ]),
+    );
+    const body = await page({ omitArchived: true });
+    expect(body.unavailableChannels).toEqual([{ slug: 'c0', name: 'c0' }]);
+    expect(body.data.map(({ slug }) => slug)).toEqual(['mine', 'c0-000']);
+  });
+
+  it('counts that do not come: the spaces are listed without them', async () => {
+    vi.useFakeTimers();
+    share({ c0: spaces('c0', 1) });
+    fakes.documents.mockReturnValue(new Promise<never>(() => undefined));
+    const result = page();
+    await vi.advanceTimersByTimeAsync(SOURCE_TIMEOUT_MS);
+    const body = await result;
+    expect(body.unavailableChannels).toEqual([]);
+    expect(body.data.map(({ slug }) => slug)).toEqual(['mine', 'c0-000']);
+    expect(body.data[1]).not.toHaveProperty('documentCount');
   });
 
   it.each([
@@ -166,7 +227,7 @@ describe('what cannot be read', () => {
     },
   );
 
-  it.each(['open', 'read'])(
+  it.each(['open', 'read', 'check'])(
     'a channel that does not answer to %s is named after a while',
     async (step) => {
       vi.useFakeTimers();
@@ -175,6 +236,11 @@ describe('what cannot be read', () => {
       if (step === 'open') {
         const found = await fakes.findSharingChannels();
         found.sharing[0].open = () => never;
+      } else if (step === 'check') {
+        const readable = fakes.levels.getMockImplementation()!;
+        fakes.levels.mockImplementation((rows: Row[]) =>
+          rows[0]!.slug.startsWith('c0') ? never : readable(rows),
+        );
       } else {
         fakes.rows.mockImplementation(({ channelId }: { channelId: string }) =>
           channelId === 'c0' ? never : Promise.resolve(source[channelId]),

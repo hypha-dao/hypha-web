@@ -220,7 +220,8 @@ export async function filterSpacesForCaller<
 /**
  * The spaces of a sharing channel that may be listed: each must be publicly listed, and be the
  * space the index says that channel owns under that slug. One whose level cannot be read now is
- * left out; `levelsUnreadable` = none could be, so the answer is not "none", the check failed.
+ * left out: `levelsIncomplete` = this happened to some, `levelsUnreadable` = to all, so the answer is
+ * not "none", the check failed.
  */
 export async function filterSharedList<
   T extends { slug: string; web3SpaceId?: number | null },
@@ -231,9 +232,15 @@ export async function filterSharedList<
   visible: T[];
   levels: Map<number, SpaceVisibility>;
   levelsUnreadable: boolean;
+  levelsIncomplete: boolean;
 }> {
   if (spaces.length === 0) {
-    return { visible: [], levels: new Map(), levelsUnreadable: false };
+    return {
+      visible: [],
+      levels: new Map(),
+      levelsUnreadable: false,
+      levelsIncomplete: false,
+    };
   }
   const owned = await findOwnedSlugs(
     ctx.channelId,
@@ -251,6 +258,7 @@ export async function filterSharedList<
     visible,
     levels,
     levelsUnreadable: indexed.length > 0 && levels.size === 0,
+    levelsIncomplete: indexed.some((space) => !levels.has(space.web3SpaceId!)),
   };
 }
 

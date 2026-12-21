@@ -84,8 +84,8 @@ export const SHARING_CHANNELS_PER_PAGE = 4;
  * comes first; with `channels=all` the channels that share with it follow, by channel slug, each
  * only when the page still has room (#2785). In a channel the order is title, then slug.
  *
- * The app's own channel failing fails the list. A sharing channel failing is named in
- * `unavailableChannels`.
+ * The app's own channel failing fails the list. A sharing channel that could not be read, or not
+ * completely, is named in `unavailableChannels`.
  */
 export async function buildSpacesListV2(
   query: SpacesListQuery,
@@ -145,10 +145,10 @@ export async function buildSpacesListV2(
   let sharing: SharingChannel[] = [];
   if (allChannels) {
     try {
-      const found = await findSharingChannels(ctx);
-      own = found.own;
       // The person chooses only among their app's own spaces.
-      sharing = query.chosen ? [] : found.sharing;
+      const found = await findSharingChannels(ctx, { ownOnly: query.chosen });
+      own = found.own;
+      sharing = found.sharing;
     } catch (error) {
       console.error('[api-v2] sharing channels could not be read', {
         channelId,
@@ -227,7 +227,8 @@ export async function buildSpacesListV2(
       unavailable.push(channel);
       continue;
     }
-    const { items, hasMore } = r.data;
+    const { items, hasMore, incomplete } = r.data;
+    if (incomplete) unavailable.push(channel);
     data.push(...items.map((item) => ({ ...item, channel })));
     if (hasMore) {
       next = { channel: channel.slug, after: last(items) };

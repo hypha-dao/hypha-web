@@ -104,13 +104,17 @@ export type SharingChannel = {
 /**
  * The caller's channel and those that share with it, for a list across channels (#2785). The shares
  * are read now, on every request; no source is opened yet. Throws when they cannot be read.
+ * `ownOnly`: the shares are not looked at.
  */
 export async function findSharingChannels(
   ctx: ReadCtx,
+  { ownOnly = false }: { ownOnly?: boolean } = {},
 ): Promise<{ own: ChannelLabel; sharing: SharingChannel[] }> {
   const caller = ctx.actor;
   const mayRead =
-    caller.kind === 'user' && caller.via?.scopes.includes(READ_SCOPE) === true;
+    !ownOnly &&
+    caller.kind === 'user' &&
+    caller.via?.scopes.includes(READ_SCOPE) === true;
   const [own, sources] = await Promise.all([
     findChannelLabel(ctx.channelId),
     mayRead
