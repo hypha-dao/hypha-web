@@ -30,11 +30,13 @@ const LabelButton = ({
   configPath,
   colorVariant = 'accent',
   className,
+  onHero = false,
 }: {
   caption: string;
   configPath: string;
   colorVariant?: 'accent' | 'error';
   className?: string;
+  onHero?: boolean;
 }) => {
   const t = useTranslations('Spaces');
   const router = useRouter();
@@ -45,7 +47,7 @@ const LabelButton = ({
       variant="outline"
       size={1}
       data-space-label=""
-      data-space-status=""
+      data-space-status={onHero ? undefined : ''}
       role="link"
       title={t('changeSpaceConfiguration')}
       onClick={(e) => {
@@ -70,10 +72,12 @@ const LabelBadge = ({
   caption,
   colorVariant = 'accent',
   className,
+  onHero = false,
 }: {
   caption: string;
   colorVariant?: 'accent' | 'error';
   className?: string;
+  onHero?: boolean;
 }) => (
   <Badge
     className={clsx('flex', className)}
@@ -81,7 +85,7 @@ const LabelBadge = ({
     variant="outline"
     size={1}
     data-space-label=""
-    data-space-status=""
+    data-space-status={onHero ? undefined : ''}
   >
     {caption}
   </Badge>
@@ -93,12 +97,14 @@ const MemberLabel = ({
   configPath,
   colorVariant = 'accent',
   className,
+  onHero = false,
 }: {
   caption: string;
   web3SpaceId: number;
   configPath: string;
   colorVariant?: 'accent' | 'error';
   className?: string;
+  onHero?: boolean;
 }) => {
   const { isMember } = useSpaceMember({ spaceId: web3SpaceId });
   return isMember ? (
@@ -107,12 +113,14 @@ const MemberLabel = ({
       configPath={configPath}
       colorVariant={colorVariant}
       className={className}
+      onHero={onHero}
     />
   ) : (
     <LabelBadge
       caption={caption}
       colorVariant={colorVariant}
       className={className}
+      onHero={onHero}
     />
   );
 };
@@ -159,12 +167,14 @@ export const SpaceModeLabel = ({
           configPath={resolvedConfigPath}
           colorVariant={colorVariant}
           className={labelClassName}
+          onHero={onHeroBackground}
         />
       ) : (
         <LabelBadge
           caption={caption}
           colorVariant={colorVariant}
           className={labelClassName}
+          onHero={onHeroBackground}
         />
       )}
     </div>
