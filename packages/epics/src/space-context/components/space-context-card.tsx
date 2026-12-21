@@ -269,9 +269,10 @@ function SuggestRemovalButton({
         'inline-flex size-7 shrink-0 items-center justify-center border border-transparent bg-transparent text-neutral-11 hover:border-foreground/25 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50',
         failed && 'border-error-8 text-error-11',
       )}
-      aria-label={failed ? errorLabel : label}
+      aria-label={failed ? errorLabel : t('reader.suggestRemoval')}
       title={failed ? errorLabel : label}
       aria-pressed={suggested}
+      data-compass-failed={failed ? '' : undefined}
       disabled={busy}
       onClick={() => void toggle()}
     >

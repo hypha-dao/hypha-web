@@ -1532,7 +1532,7 @@ html[data-theme='dark']:has([data-space-look='brand']),
 html:has([data-space-look='brand'])
   :is(button, [role='button'])[aria-pressed='true']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full):not(.inset-0) {
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0) {
   background-color: var(
     --space-theme-toggle,
     color-mix(
@@ -1551,15 +1551,15 @@ html:has([data-space-look='brand'])
 html.dark:has([data-space-look='brand'])
   :is(button, [role='button'])[aria-pressed='true']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full):not(.inset-0),
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0),
 html.dark-theme:has([data-space-look='brand'])
   :is(button, [role='button'])[aria-pressed='true']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full):not(.inset-0),
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0),
 html[data-theme='dark']:has([data-space-look='brand'])
   :is(button, [role='button'])[aria-pressed='true']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full):not(.inset-0) {
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0) {
   background-color: var(
     --space-theme-toggle-dark,
     color-mix(
@@ -1582,7 +1582,9 @@ html[data-theme='dark']:has([data-space-look='brand'])
 html:has([data-space-look='brand'][data-space-raised])
   :is(button, [role='button'])[aria-pressed='false']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full):not(.inset-0):not([data-upvote-cell] *) {
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0):not(
+    [data-upvote-cell] *
+  ) {
   background-color: var(--space-theme-raised) !important;
   color: var(--space-theme-ink) !important;
 }
@@ -1590,15 +1592,21 @@ html:has([data-space-look='brand'][data-space-raised])
 html.dark:has([data-space-look='brand'][data-space-raised])
   :is(button, [role='button'])[aria-pressed='false']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full):not(.inset-0):not([data-upvote-cell] *),
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0):not(
+    [data-upvote-cell] *
+  ),
 html.dark-theme:has([data-space-look='brand'][data-space-raised])
   :is(button, [role='button'])[aria-pressed='false']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full):not(.inset-0):not([data-upvote-cell] *),
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0):not(
+    [data-upvote-cell] *
+  ),
 html[data-theme='dark']:has([data-space-look='brand'][data-space-raised])
   :is(button, [role='button'])[aria-pressed='false']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full):not(.inset-0):not([data-upvote-cell] *) {
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0):not(
+    [data-upvote-cell] *
+  ) {
   background-color: var(
     --space-theme-raised-dark,
     var(--space-theme-raised)
@@ -1854,4 +1862,15 @@ html:has([data-space-look='brand'])
     0 0 1px rgb(0 0 0 / 0.95),
     0 1px 2px rgb(0 0 0 / 0.9),
     0 2px 12px rgb(0 0 0 / 0.65) !important;
+}
+
+/*
+ * A failed Compass removal keeps its error colours. The selected-toggle fill
+ * would otherwise paint over that failure state.
+ */
+html:has([data-space-look='brand']) button[data-compass-failed] {
+  background-color: transparent !important;
+  background-image: none !important;
+  color: var(--color-error-11, var(--error-11)) !important;
+  border-color: var(--color-error-8, var(--error-8)) !important;
 }
