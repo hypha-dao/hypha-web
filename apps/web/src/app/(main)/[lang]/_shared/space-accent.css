@@ -647,8 +647,9 @@ html:has([data-space-theme='fixed']) .text-accent-contrast {
  * overlay hit-targets (`inset-0` on a card) are buttons as well: 999px
  * turns those into giant pills or circles. Vote arrows are square icon
  * buttons inside a square cell; 999px turns the selected arrow into a
- * circle and the stacked list control into a circle. Tabs and menus keep
- * their shape. Portaled space UI is marked with data-space-accent-scope.
+ * circle and the stacked list control into a circle. A pill brand still
+ * rounds tabs, so the active underline keeps its curved ends. Portaled
+ * space UI is marked with data-space-accent-scope.
  * Application chrome outside that mark stays square. The white-label
  * header, side menu, and phone bar sit inside the space frame, so they
  * carry data-app-chrome and the shape rules skip them.
@@ -656,16 +657,12 @@ html:has([data-space-theme='fixed']) .text-accent-contrast {
 [data-space-button='soft']
   :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full):not(
     .w-full
-  ):not(.inset-0):not([role='tab']):not([data-upvote-cell] *):not(
-    [data-app-chrome] *
-  ),
+  ):not(.inset-0):not([data-upvote-cell] *):not([data-app-chrome] *),
 html:has([data-space-button='soft'])
   [data-space-accent-scope]
   :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full):not(
     .w-full
-  ):not(.inset-0):not([role='tab']):not([data-upvote-cell] *):not(
-    [data-app-chrome] *
-  ),
+  ):not(.inset-0):not([data-upvote-cell] *):not([data-app-chrome] *),
 [data-space-button='soft']
   div.border:not(.rounded-full):not(:has(div)):not([data-app-chrome] *),
 html:has([data-space-button='soft'])
@@ -680,6 +677,7 @@ html:has([data-space-button='soft'])
         [role='tab']
       ):not([data-upvote-cell] *),
     a.inline-flex:not(.w-full):not(.inset-0):not([role='tab']),
+    [role='tab'],
     .inline-flex.rounded-none.border:not(.w-full):not([role='tab']):not(
         [data-upvote-cell]
       )
@@ -691,6 +689,7 @@ html:has([data-space-button='pill'])
         [role='tab']
       ):not([data-upvote-cell] *),
     a.inline-flex:not(.w-full):not(.inset-0):not([role='tab']),
+    [role='tab'],
     .inline-flex.rounded-none.border:not(.w-full):not([role='tab']):not(
         [data-upvote-cell]
       )
