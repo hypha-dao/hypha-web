@@ -40,22 +40,28 @@ export function createQueuedPersonAction() {
  * Wraps person actions so `onHandedOff` runs once an action resolves with the
  * person's conversation open beside the caller: the action reported it with
  * `mark()` (including Start a conversation, which resolves false) or resolved
- * true. A failed action leaves the caller as it was.
+ * true. A failed action leaves the caller as it was. `invalidate()` (the
+ * caller closed or unmounted) stops actions already running from handing off,
+ * so one that finishes after a reopen cannot close it.
  */
 export function createPersonHandoff(onHandedOff: () => void) {
-  let handedOff = false;
+  let generation = 0;
+  let markedIn: number | null = null;
   return {
     mark() {
-      handedOff = true;
+      markedIn = generation;
+    },
+    invalidate() {
+      generation += 1;
     },
     wrap(action: MemberHomeOpenChat): MemberHomeOpenChat {
       return async (person) => {
-        handedOff = false;
+        const started = generation;
+        markedIn = null;
         const opened = await action(person);
-        if (opened || handedOff) {
-          handedOff = false;
-          onHandedOff();
-        }
+        const handedOff = opened || markedIn === started;
+        if (handedOff) markedIn = null;
+        if (handedOff && generation === started) onHandedOff();
         return opened;
       };
     },

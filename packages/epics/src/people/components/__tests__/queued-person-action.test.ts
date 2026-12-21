@@ -134,4 +134,47 @@ describe('createPersonHandoff', () => {
     await reach(person(987_654_321));
     expect(closed).toBe(0);
   });
+
+  it('does not hand off an action that was still running when invalidated', async () => {
+    let closed = 0;
+    const handoff = createPersonHandoff(() => {
+      closed += 1;
+    });
+    let finish: (opened: boolean) => void = () => undefined;
+    const reach = handoff.wrap(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finish = (opened) => {
+            handoff.mark();
+            resolve(opened);
+          };
+        }),
+    );
+
+    const opened = reach(person(987_654_321));
+    handoff.invalidate();
+    finish(true);
+    await expect(opened).resolves.toBe(true);
+
+    const fallback = reach(person(987_654_322));
+    handoff.invalidate();
+    finish(false);
+    await expect(fallback).resolves.toBe(false);
+    expect(closed).toBe(0);
+  });
+
+  it('still hands off actions started after an invalidate', async () => {
+    let closed = 0;
+    const handoff = createPersonHandoff(() => {
+      closed += 1;
+    });
+    handoff.invalidate();
+    const reach = handoff.wrap(async () => {
+      handoff.mark();
+      return false;
+    });
+
+    await reach(person(987_654_321));
+    expect(closed).toBe(1);
+  });
 });

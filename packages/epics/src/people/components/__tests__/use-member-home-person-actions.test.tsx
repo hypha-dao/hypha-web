@@ -86,4 +86,73 @@ describe('useMemberHomePersonActions', () => {
     });
     expect(closes).toHaveLength(0);
   });
+
+  function deferredHandler(
+    result: ReturnType<typeof renderActions>['result'],
+    opened: boolean,
+  ) {
+    let finish = () => undefined as void;
+    const handler: MemberHomeOpenChat = () =>
+      new Promise<boolean>((resolve) => {
+        finish = () => {
+          result.current.markHandoff();
+          resolve(opened);
+        };
+      });
+    return { handler, finish: () => finish() };
+  }
+
+  it.each([
+    ['chat', true],
+    ['call', true],
+    ['video', true],
+    ['chat', false],
+  ] as const)(
+    'does not close a reopened modal when a %s handoff (opened: %s) finishes late',
+    async (kind, opened) => {
+      const { result, rerender, closes } = renderActions({ open: true });
+      const slow = deferredHandler(result, opened);
+      act(() => {
+        result.current[kind].register(slow.handler);
+      });
+      const pending = result.current.reach[kind](PERSON);
+
+      rerender({ open: false });
+      rerender({ open: true });
+      await act(async () => {
+        slow.finish();
+        await pending;
+      });
+      expect(closes).toHaveLength(0);
+    },
+  );
+
+  it('does not hand off after the modal unmounts', async () => {
+    const { result, unmount, closes } = renderActions({ open: true });
+    const slow = deferredHandler(result, true);
+    act(() => {
+      result.current.chat.register(slow.handler);
+    });
+    const pending = result.current.reach.chat(PERSON);
+    unmount();
+    slow.finish();
+    await pending;
+    expect(closes).toHaveLength(0);
+  });
+
+  it('hands off a new action after the modal reopens', async () => {
+    const { result, rerender, closes } = renderActions({ open: true });
+    rerender({ open: false });
+    rerender({ open: true });
+    act(() => {
+      result.current.call.register(async () => {
+        result.current.markHandoff();
+        return true;
+      });
+    });
+    await act(async () => {
+      await result.current.reach.call(PERSON);
+    });
+    expect(closes).toHaveLength(1);
+  });
 });
