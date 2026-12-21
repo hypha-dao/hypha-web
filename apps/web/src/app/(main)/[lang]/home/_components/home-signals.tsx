@@ -28,6 +28,9 @@ import {
 
 export const NEW_SIGNALS_ID = 'new-signals';
 
+/** Three 159px cards, their 8px gaps and a 48px peek, until the rows are measured. */
+const SIGNALS_VIEWPORT_FALLBACK = 3 * 159 + 2 * 8 + 48;
+
 /**
  * Space, type, title, excerpt, and the production vote control. The arrows
  * vote in place; the rest of the card opens the signal in a new tab.
@@ -210,7 +213,11 @@ export function HomeSignalsSection({
           {t('signalsEmpty')}
         </p>
       ) : (
-        <HomeScrollList maxHeight={388} label={t('signalsList')}>
+        <HomeScrollList
+          maxHeight={SIGNALS_VIEWPORT_FALLBACK}
+          visibleItems={3}
+          label={t('signalsList')}
+        >
           <HomeSignalList signals={signals} lang={lang} onVoted={onVoted} />
         </HomeScrollList>
       )}

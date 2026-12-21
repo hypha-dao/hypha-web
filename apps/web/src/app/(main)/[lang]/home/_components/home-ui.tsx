@@ -183,26 +183,60 @@ export function HomeSectionHeader({
 }
 
 /**
+ * Viewport height that shows `visible` whole items and `peek` pixels of the
+ * next one. Null when the list has no more items than that, so it shows whole.
+ */
+export function homeScrollViewportHeight(
+  items: ReadonlyArray<{ top: number; height: number }>,
+  visible: number,
+  peek: number,
+): number | null {
+  if (visible < 1 || items.length <= visible) return null;
+  const last = items[visible - 1]!;
+  return Math.ceil(last.top + last.height + peek);
+}
+
+/**
  * A clipped list with a paper fade at the bottom and a thin scrollbar. The
  * fade hides once the list is scrolled to its end or does not overflow.
+ * With `visibleItems`, the height follows the rendered rows so exactly that
+ * many show whole, with the next one peeking.
  */
 export function HomeScrollList({
   maxHeight,
+  visibleItems,
+  peek = 48,
   children,
   className,
   label,
 }: {
   maxHeight: number;
+  visibleItems?: number;
+  peek?: number;
   children: ReactNode;
   className?: string;
   label: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
+  const [measured, setMeasured] = useState<number | null>(null);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
     const update = () => {
+      if (visibleItems) {
+        const list = node.firstElementChild as HTMLElement | null;
+        const rows = list ? (Array.from(list.children) as HTMLElement[]) : [];
+        const height = homeScrollViewportHeight(
+          rows.map((row) => ({
+            top: row.offsetTop - (list?.offsetTop ?? 0),
+            height: row.offsetHeight,
+          })),
+          visibleItems,
+          peek,
+        );
+        setMeasured(height && height > 0 ? height : null);
+      }
       setMore(node.scrollTop + node.clientHeight < node.scrollHeight - 2);
     };
     update();
@@ -215,7 +249,7 @@ export function HomeScrollList({
       node.removeEventListener('scroll', update);
       observer?.disconnect();
     };
-  }, []);
+  }, [peek, visibleItems]);
   return (
     <div className={cn('relative min-w-0', className)}>
       <div
@@ -223,8 +257,8 @@ export function HomeScrollList({
         role="region"
         aria-label={label}
         tabIndex={0}
-        className="home-scroll overflow-y-auto focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        style={{ maxHeight }}
+        className="home-scroll relative overflow-y-auto focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        style={{ maxHeight: measured ?? maxHeight }}
       >
         {children}
       </div>
