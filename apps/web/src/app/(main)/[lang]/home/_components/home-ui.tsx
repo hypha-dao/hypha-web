@@ -249,10 +249,31 @@ export function HomeScrollList({
     const observer =
       typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
     observer?.observe(node);
-    if (node.firstElementChild) observer?.observe(node.firstElementChild);
+    const list = node.firstElementChild;
+    if (list) observer?.observe(list);
+    // Polling can swap rows without changing the list's height, so the rows
+    // are watched one by one, and added or removed rows trigger a measure.
+    const rows = visibleItems && list ? list.children : null;
+    if (rows) for (const row of Array.from(rows)) observer?.observe(row);
+    const swaps =
+      rows && list && typeof MutationObserver !== 'undefined'
+        ? new MutationObserver((records) => {
+            for (const record of records) {
+              for (const added of Array.from(record.addedNodes)) {
+                if (added instanceof Element) observer?.observe(added);
+              }
+              for (const removed of Array.from(record.removedNodes)) {
+                if (removed instanceof Element) observer?.unobserve(removed);
+              }
+            }
+            update();
+          })
+        : null;
+    if (list) swaps?.observe(list, { childList: true });
     return () => {
       node.removeEventListener('scroll', update);
       observer?.disconnect();
+      swaps?.disconnect();
     };
   }, [peek, visibleItems]);
   return (

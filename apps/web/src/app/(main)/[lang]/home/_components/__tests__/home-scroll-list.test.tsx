@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import {
   afterAll,
   afterEach,
@@ -115,6 +115,39 @@ describe('HomeScrollList with visibleItems', () => {
   it('sizes the viewport to the rendered rows', () => {
     expect(renderList(5).style.maxHeight).toBe(
       `${2 * (CARD + GAP) + CARD + 48}px`,
+    );
+  });
+
+  it('re-measures when polling swaps in a taller row', async () => {
+    const list = (rows: Array<{ id: string; height: number }>) => {
+      let top = 0;
+      return (
+        <HomeScrollList maxHeight={999} visibleItems={3} label="signals">
+          <div>
+            {rows.map((row) => {
+              const card = (
+                <article key={row.id} data-top={top} data-height={row.height} />
+              );
+              top += row.height + GAP;
+              return card;
+            })}
+          </div>
+        </HomeScrollList>
+      );
+    };
+    const before = ['a', 'b', 'c', 'd', 'e'].map((id) => ({
+      id,
+      height: CARD,
+    }));
+    const { rerender } = render(list(before));
+    const region = screen.getByRole('region', { name: 'signals' });
+    expect(region.style.maxHeight).toBe(`${2 * (CARD + GAP) + CARD + 48}px`);
+
+    rerender(list([{ id: 'new', height: 200 }, ...before.slice(0, 4)]));
+    await waitFor(() =>
+      expect(region.style.maxHeight).toBe(
+        `${200 + GAP + CARD + GAP + CARD + 48}px`,
+      ),
     );
   });
 
