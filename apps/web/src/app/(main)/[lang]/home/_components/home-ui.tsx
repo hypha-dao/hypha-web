@@ -205,7 +205,8 @@ export function homeScrollViewportHeight(
  * A clipped list with a paper fade at the bottom and a thin scrollbar. The
  * fade hides once the list is scrolled to its end or does not overflow.
  * With `visibleItems`, the height follows the rendered rows so exactly that
- * many show whole, with the next one peeking.
+ * many show whole, with the next one peeking; when no more rows than that
+ * render, the list is not capped. `maxHeight` holds until the rows are measured.
  */
 export function HomeScrollList({
   maxHeight,
@@ -224,7 +225,7 @@ export function HomeScrollList({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
-  const [measured, setMeasured] = useState<number | null>(null);
+  const [measured, setMeasured] = useState<number | 'fits' | null>(null);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
@@ -240,7 +241,7 @@ export function HomeScrollList({
           visibleItems,
           peek,
         );
-        setMeasured(height && height > 0 ? height : null);
+        setMeasured(height === null ? 'fits' : height > 0 ? height : null);
       }
       setMore(node.scrollTop + node.clientHeight < node.scrollHeight - 2);
     };
@@ -284,7 +285,9 @@ export function HomeScrollList({
         aria-label={label}
         tabIndex={0}
         className="home-scroll relative overflow-y-auto focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        style={{ maxHeight: measured ?? maxHeight }}
+        style={{
+          maxHeight: measured === 'fits' ? undefined : measured ?? maxHeight,
+        }}
       >
         {children}
       </div>

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import * as React from 'react';
+import { renderToString } from 'react-dom/server';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import {
   afterAll,
@@ -151,7 +152,65 @@ describe('HomeScrollList with visibleItems', () => {
     );
   });
 
-  it('keeps the fallback height when every row already fits', () => {
-    expect(renderList(3).style.maxHeight).toBe('999px');
+  it('does not cap a list whose rows all fit, however tall they are', () => {
+    render(
+      <HomeScrollList maxHeight={541} visibleItems={3} label="signals">
+        <div>
+          {[0, 1, 2].map((index) => (
+            <article
+              key={index}
+              data-top={index * (250 + GAP)}
+              data-height={250}
+            />
+          ))}
+        </div>
+      </HomeScrollList>,
+    );
+    expect(
+      screen.getByRole('region', { name: 'signals' }).style.maxHeight,
+    ).toBe('');
+  });
+
+  it('drops the cap when polling leaves three rows', async () => {
+    const list = (count: number) => (
+      <HomeScrollList maxHeight={999} visibleItems={3} label="signals">
+        <div>
+          {cards(count).map((card, index) => (
+            <article
+              key={index}
+              data-top={card.top}
+              data-height={card.height}
+            />
+          ))}
+        </div>
+      </HomeScrollList>
+    );
+    const { rerender } = render(list(5));
+    const region = screen.getByRole('region', { name: 'signals' });
+    expect(region.style.maxHeight).toBe(`${2 * (CARD + GAP) + CARD + 48}px`);
+    rerender(list(3));
+    await waitFor(() => expect(region.style.maxHeight).toBe(''));
+  });
+
+  it('holds the fallback height until the rows are measured', () => {
+    const html = renderToString(
+      <HomeScrollList maxHeight={541} visibleItems={3} label="signals">
+        <div />
+      </HomeScrollList>,
+    );
+    expect(html).toContain('max-height:541px');
+  });
+
+  it('keeps maxHeight for a list without visibleItems', () => {
+    render(
+      <HomeScrollList maxHeight={300} label="proposals">
+        <div>
+          <article data-top={0} data-height={CARD} />
+        </div>
+      </HomeScrollList>,
+    );
+    expect(
+      screen.getByRole('region', { name: 'proposals' }).style.maxHeight,
+    ).toBe('300px');
   });
 });
