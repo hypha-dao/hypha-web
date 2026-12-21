@@ -2,10 +2,8 @@
 
 import { Flag, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { spaceQuestDetailHref } from '@hypha-platform/core/client';
 import type {
   MemberHomeRecommendations,
-  MemberHomeRecommendedQuest,
   MemberHomeRecommendedSpace,
 } from '@hypha-platform/core/member-home-feed';
 import { getDhoPathOverview } from '@hypha-platform/epics';
@@ -14,20 +12,17 @@ import type { Locale } from '@hypha-platform/i18n';
 
 import {
   HOME_HEADING_FONT,
+  HomeComingSoon,
+  HomeEmptyCard,
   HomeOutlineLink,
   HomeSectionError,
   HomeSectionHeader,
-  HomeSpaceLine,
   HomeSpaceLogo,
 } from './home-ui';
 import { useHomeRecommendations } from './use-home-feed';
 
 export const SPACES_FOR_YOU_ID = 'spaces-for-you';
 export const QUESTS_FOR_YOU_ID = 'quests-for-you';
-
-export function openQuestsPath(lang: Locale) {
-  return `/${lang}/network/quests`;
-}
 
 function GettingStarted({
   lang,
@@ -37,7 +32,14 @@ function GettingStarted({
   personSlug: string;
 }) {
   const t = useTranslations('HomeFeed');
-  const steps = [
+  const steps: Array<{
+    key: string;
+    title: string;
+    body: string;
+    action: string;
+    /** No link while the feature is not built: the step shows Coming soon. */
+    href: string | null;
+  }> = [
     {
       key: 'profile',
       title: t('stepProfileTitle'),
@@ -56,8 +58,8 @@ function GettingStarted({
       key: 'quests',
       title: t('stepQuestsTitle'),
       body: t('stepQuestsBody'),
-      action: t('stepQuestsAction'),
-      href: openQuestsPath(lang),
+      action: t('comingSoon'),
+      href: null,
     },
   ];
   return (
@@ -77,7 +79,13 @@ function GettingStarted({
             </h3>
             <p className="text-[12px] text-muted-foreground">{step.body}</p>
             <div className="mt-auto pt-2">
-              <HomeOutlineLink href={step.href}>{step.action}</HomeOutlineLink>
+              {step.href ? (
+                <HomeOutlineLink href={step.href}>
+                  {step.action}
+                </HomeOutlineLink>
+              ) : (
+                <HomeComingSoon>{step.action}</HomeComingSoon>
+              )}
             </div>
           </li>
         ))}
@@ -138,54 +146,6 @@ function RecommendedSpaceCard({
   );
 }
 
-export function RecommendedQuestCard({
-  quest,
-  lang,
-}: {
-  quest: MemberHomeRecommendedQuest;
-  lang: Locale;
-}) {
-  const t = useTranslations('HomeFeed');
-  return (
-    <article className="flex min-w-0 flex-col gap-2 border border-border bg-card p-3">
-      <h3 className="text-[15px] font-medium text-foreground">{quest.name}</h3>
-      <HomeSpaceLine
-        logo={quest.spaceLogo}
-        title={quest.spaceTitle}
-        size={16}
-      />
-      {quest.rewards.length > 0 ? (
-        <ul className="flex flex-wrap gap-1.5">
-          {quest.rewards.map((reward, index) => (
-            <li
-              key={`${reward.symbol}-${index}`}
-              className="border border-border px-1.5 py-0.5 text-[10px] font-medium text-foreground"
-            >
-              {reward.symbol} {reward.amount}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {quest.goal ? (
-        <p className="line-clamp-2 text-[12px] text-muted-foreground">
-          {quest.goal}
-        </p>
-      ) : null}
-      <p className="text-[11px] text-muted-foreground">
-        {t('milestoneCount', { count: quest.milestoneCount })}
-      </p>
-      <div className="mt-auto pt-1">
-        <HomeOutlineLink
-          href={spaceQuestDetailHref(lang, quest.spaceSlug, quest.slug)}
-          target="_blank"
-        >
-          {t('viewQuest')}
-        </HomeOutlineLink>
-      </div>
-    </article>
-  );
-}
-
 function CardsSkeleton({ height }: { height: number }) {
   return (
     <div className="grid gap-4 md:grid-cols-3" aria-hidden>
@@ -201,8 +161,9 @@ function CardsSkeleton({ height }: { height: number }) {
 }
 
 /**
- * Frame 03: a signed-in person in no space. Getting started, then spaces and
- * open quests they could join. No Your spaces, calls, proposals, signals or quests.
+ * Frame 03: a signed-in person in no space. Getting started, then spaces they
+ * could join, and Quests for you as Coming soon until quest discovery exists.
+ * No Your spaces, calls, proposals, signals or quests.
  */
 export function HomeNewUser({
   lang,
@@ -211,7 +172,7 @@ export function HomeNewUser({
   lang: Locale;
   personSlug: string;
 }) {
-  const state = useHomeRecommendations({ enabled: true });
+  const state = useHomeRecommendations({ enabled: true, quests: 0 });
   return <HomeNewUserView lang={lang} personSlug={personSlug} {...state} />;
 }
 
@@ -232,7 +193,6 @@ export function HomeNewUserView({
 }) {
   const t = useTranslations('HomeFeed');
   const spaces = recommendations?.spaces ?? [];
-  const quests = recommendations?.quests ?? [];
   return (
     <div className="flex min-w-0 flex-col gap-10">
       <GettingStarted lang={lang} personSlug={personSlug} />
@@ -268,29 +228,12 @@ export function HomeNewUserView({
         className="flex min-w-0 flex-col gap-3"
         aria-labelledby={QUESTS_FOR_YOU_ID}
       >
-        <HomeSectionHeader
-          id={QUESTS_FOR_YOU_ID}
-          title={t('questsForYou', { count: quests.length })}
-          seeAllHref={openQuestsPath(lang)}
+        <HomeSectionHeader id={QUESTS_FOR_YOU_ID} title={t('questsForYou')} />
+        <HomeEmptyCard
+          title={t('questsComingSoonTitle')}
+          body={t('questsComingSoonBody')}
+          action={<HomeComingSoon>{t('comingSoon')}</HomeComingSoon>}
         />
-        {isLoading ? (
-          <CardsSkeleton height={168} />
-        ) : error ? (
-          <HomeSectionError
-            section={t('sectionRecommendations')}
-            onRetry={retry}
-          />
-        ) : quests.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">
-            {t('recommendationsEmpty')}
-          </p>
-        ) : (
-          <div className="grid min-w-0 gap-4 md:grid-cols-3">
-            {quests.map((quest) => (
-              <RecommendedQuestCard key={quest.id} quest={quest} lang={lang} />
-            ))}
-          </div>
-        )}
       </section>
     </div>
   );

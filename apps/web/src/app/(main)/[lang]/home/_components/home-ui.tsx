@@ -353,6 +353,24 @@ export function HomeEmptyCard({
   );
 }
 
+/**
+ * Takes the place of a Home button for a feature that is not built yet: the
+ * same size as `HomeOutlineLink`, muted, and not interactive.
+ */
+export function HomeComingSoon({ children }: { children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        HOME_ACTION_TEXT,
+        'inline-flex h-10 cursor-default select-none items-center justify-center border border-border bg-muted/50 px-4 text-muted-foreground',
+      )}
+      data-testid="home-coming-soon"
+    >
+      {children}
+    </span>
+  );
+}
+
 /** Outline square button with tracked uppercase text, as a link. */
 export function HomeOutlineLink({
   href,
