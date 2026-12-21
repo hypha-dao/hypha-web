@@ -4,18 +4,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { CircleCheck } from 'lucide-react';
 import { useNow, useTranslations } from 'next-intl';
 import {
-  groupMemberHomeQuests,
+  memberHomeAdventures,
   splitMemberHomeCalls,
   type MemberHomeFeed,
   type MemberHomeProposal,
 } from '@hypha-platform/core/member-home-feed';
 import type { Locale } from '@hypha-platform/i18n';
 
+import { HomeAdventuresSection, MY_ADVENTURES_ID } from './home-adventures';
 import { HomeCallsSection } from './home-calls';
 import { HomeNewUser } from './home-new-user';
 import { HomeProposalModal } from './home-proposal-modal';
 import { HomeProposalsSection } from './home-proposals';
-import { HomeQuestsSection } from './home-quests';
 import {
   HomeGateFallback,
   HomeShell,
@@ -28,23 +28,36 @@ import { HomeYourSpaces } from './home-your-spaces';
 
 export const WAITING_ON_YOU_ID = 'waiting-on-you';
 
-/** The parts of Home that need the viewer, and whether all three are empty. */
+/**
+ * The parts of Home that need the viewer, and whether all three (proposals,
+ * signals and My adventures) are empty with none of them failing to load.
+ */
 export function homeWaitingState(
-  feed: Pick<MemberHomeFeed, 'proposals' | 'signals' | 'quests' | 'failed'>,
+  feed: Pick<
+    MemberHomeFeed,
+    'proposals' | 'signals' | 'quests' | 'milestones' | 'tasks' | 'failed'
+  >,
 ) {
-  const activeQuests = groupMemberHomeQuests(feed.quests).active;
+  const adventures = memberHomeAdventures(feed);
   const allEmpty =
     feed.proposals.length === 0 &&
     feed.signals.total === 0 &&
-    activeQuests.length === 0 &&
+    adventures.total === 0 &&
     !feed.failed.some(
       (section) =>
         section === 'proposals' ||
         section === 'signals' ||
-        section === 'quests',
+        section === 'quests' ||
+        section === 'milestones' ||
+        section === 'tasks',
     );
-  return { activeQuests, allEmpty };
+  return { adventures, allEmpty };
 }
+
+/** Addresses of sections that were renamed, so older links still land. */
+const RENAMED_SECTION_IDS: Record<string, string> = {
+  'my-quests': MY_ADVENTURES_ID,
+};
 
 function HomeGreeting({
   title,
@@ -84,10 +97,11 @@ function HomeGreeting({
 function useHashTarget(ready: boolean) {
   useEffect(() => {
     if (!ready) return;
-    const id = window.location.hash.slice(1);
-    if (!id) return;
+    const hash = decodeURIComponent(window.location.hash.slice(1));
+    if (!hash) return;
+    const id = RENAMED_SECTION_IDS[hash] ?? hash;
     const frame = window.requestAnimationFrame(() => {
-      document.getElementById(decodeURIComponent(id))?.scrollIntoView({
+      document.getElementById(id)?.scrollIntoView({
         block: 'start',
       });
     });
@@ -114,7 +128,7 @@ export function HomeMemberSections({
     () => splitMemberHomeCalls(feed.calls, now).today,
     [feed.calls, now],
   );
-  const { activeQuests, allEmpty } = homeWaitingState(feed);
+  const { adventures, allEmpty } = homeWaitingState(feed);
   const failed = new Set(feed.failed);
   return (
     <>
@@ -150,11 +164,15 @@ export function HomeMemberSections({
         )}
       </section>
       {allEmpty ? null : (
-        <HomeQuestsSection
+        <HomeAdventuresSection
           lang={lang}
-          quests={activeQuests}
+          adventures={adventures}
+          failed={{
+            quests: failed.has('quests'),
+            milestones: failed.has('milestones'),
+            tasks: failed.has('tasks'),
+          }}
           loading={false}
-          failed={failed.has('quests')}
           onRetry={onRetry}
         />
       )}
@@ -214,9 +232,9 @@ function HomeSkeleton() {
 }
 
 /**
- * Signed-in Home (01d): greeting, your spaces, what is waiting on you, your
- * quests, calls today and signals this week, all from spaces you belong to. A
- * person in no space gets the new-user Home (03).
+ * Signed-in Home (01d): greeting, your spaces, what is waiting on you, My
+ * adventures, calls today and signals this week, all from spaces you belong
+ * to. A person in no space gets the new-user Home (03).
  */
 export function HomeFeedPage({ lang }: { lang: Locale }) {
   const tMember = useTranslations('MemberHome');

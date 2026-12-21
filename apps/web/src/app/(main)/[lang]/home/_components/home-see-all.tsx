@@ -3,18 +3,26 @@
 import { type ReactNode, useMemo, useState } from 'react';
 import { useNow, useTranslations } from 'next-intl';
 import {
+  MEMBER_HOME_ADVENTURE_KINDS,
   filterMemberHomeBySpace,
-  groupMemberHomeQuests,
   matchesMemberHomeQuery,
   memberHomeSpaceFilterOptions,
+  orderMemberHomeLedQuests,
   splitMemberHomeCalls,
+  type MemberHomeAdventureKind,
   type MemberHomeFeed,
   type MemberHomeFeedSection,
   type MemberHomeProposal,
 } from '@hypha-platform/core/member-home-feed';
 import type { MemberSpaceLogo } from '@hypha-platform/core/member-intelligence';
 import type { Locale } from '@hypha-platform/i18n';
+import { ScrollableTabsList, Tabs, TabsTrigger } from '@hypha-platform/ui';
 
+import {
+  HomeAdventureGroup,
+  HomeMilestoneList,
+  HomeTaskList,
+} from './home-adventures';
 import { HomeCallList } from './home-calls';
 import { HomeProposalModal } from './home-proposal-modal';
 import { HomeProposalList } from './home-proposals';
@@ -35,9 +43,11 @@ import {
 } from './home-ui';
 
 type SeeAllRow = {
-  /** Proposals, calls and signals have a title; quests a name. */
+  /** Proposals, calls, signals and tasks have a title; quests and milestones a name. */
   title?: string;
   name?: string;
+  /** The quest a milestone or task belongs to. */
+  questName?: string;
   spaceSlug: string;
   spaceTitle: string;
   spaceLogo: MemberSpaceLogo;
@@ -60,7 +70,10 @@ type SeeAllBody = (input: {
 }) => ReactNode;
 
 function matchesSearch(row: SeeAllRow, query: string): boolean {
-  return matchesMemberHomeQuery([row.title, row.name, row.spaceTitle], query);
+  return matchesMemberHomeQuery(
+    [row.title, row.name, row.questName, row.spaceTitle],
+    query,
+  );
 }
 
 function useSeeAllFilter(feed: MemberHomeFeed | null): SeeAllFilter {
@@ -106,8 +119,9 @@ function HomeSeeAllPage({
   children,
 }: {
   lang: Locale;
-  section: MemberHomeFeedSection;
-  sectionLabel: string;
+  /** The feed section the page lists; a page that shows its own retries omits it. */
+  section?: MemberHomeFeedSection;
+  sectionLabel?: string;
   rowHeight: number;
   children: SeeAllBody;
 }) {
@@ -135,10 +149,13 @@ function HomeSeeAllPage({
           <div className="h-24 w-full max-w-md animate-pulse bg-muted" />
           <HomeRowsSkeleton rowHeight={rowHeight} />
         </div>
-      ) : feed.failed.includes(section) ? (
+      ) : section && feed.failed.includes(section) ? (
         <div className="flex min-w-0 flex-col gap-8">
           {children({ feed, filter, refresh: refreshFeed, markVoted })}
-          <HomeSectionError section={sectionLabel} onRetry={refreshFeed} />
+          <HomeSectionError
+            section={sectionLabel ?? section}
+            onRetry={refreshFeed}
+          />
         </div>
       ) : (
         children({ feed, filter, refresh: refreshFeed, markVoted })
@@ -330,66 +347,159 @@ export function HomeSignalsAll({ lang }: { lang: Locale }) {
   );
 }
 
-/** 04d: the viewer's quests, grouped Active, Proposed, Completed. */
-export function HomeQuestsAll({ lang }: { lang: Locale }) {
+type AdventureFilter = 'all' | MemberHomeAdventureKind;
+
+function AdventuresBody({
+  lang,
+  feed,
+  filter,
+  refresh,
+}: {
+  lang: Locale;
+  feed: MemberHomeFeed;
+  filter: SeeAllFilter;
+  refresh: () => void;
+}) {
   const t = useTranslations('HomeFeed');
+  const [kind, setKind] = useState<AdventureFilter>('all');
+  const listed = {
+    quests: orderMemberHomeLedQuests(feed.quests),
+    milestones: feed.milestones,
+    tasks: feed.tasks,
+  };
+  const shown = {
+    quests: filter.apply(listed.quests),
+    milestones: filter.apply(listed.milestones),
+    tasks: filter.apply(listed.tasks),
+  };
+  const total =
+    listed.quests.length + listed.milestones.length + listed.tasks.length;
+  const tabs: Array<{ key: AdventureFilter; label: string; count: number }> = [
+    {
+      key: 'all',
+      label: t('filterAll'),
+      count: shown.quests.length + shown.milestones.length + shown.tasks.length,
+    },
+    { key: 'quests', label: t('filterQuests'), count: shown.quests.length },
+    {
+      key: 'milestones',
+      label: t('filterMilestones'),
+      count: shown.milestones.length,
+    },
+    { key: 'tasks', label: t('filterTasks'), count: shown.tasks.length },
+  ];
+  const groups = {
+    quests: {
+      title: t('groupQuestsLeading'),
+      section: t('sectionQuests'),
+      empty: t('questsLeadingEmpty'),
+      list: <HomeQuestList quests={shown.quests} lang={lang} />,
+    },
+    milestones: {
+      title: t('groupMilestonesResponsible'),
+      section: t('sectionMilestones'),
+      empty: t('milestonesResponsibleEmpty'),
+      list: <HomeMilestoneList milestones={shown.milestones} lang={lang} />,
+    },
+    tasks: {
+      title: t('groupTasksAssigned'),
+      section: t('sectionTasks'),
+      empty: t('tasksAssignedEmpty'),
+      list: <HomeTaskList tasks={shown.tasks} lang={lang} />,
+    },
+  } as const;
   return (
-    <HomeSeeAllPage
-      lang={lang}
-      section="quests"
-      sectionLabel={t('sectionQuests')}
-      rowHeight={113}
-    >
-      {({ feed, filter }) => {
-        const all = groupMemberHomeQuests(feed.quests);
-        const listed = [...all.active, ...all.proposed, ...all.completed];
-        const groups = groupMemberHomeQuests(filter.apply(listed));
-        const sections = [
-          { key: 'active', title: t('groupActive'), quests: groups.active },
-          {
-            key: 'proposed',
-            title: t('groupProposed'),
-            quests: groups.proposed,
-          },
-          {
-            key: 'completed',
-            title: t('groupCompleted'),
-            quests: groups.completed,
-          },
-        ] as const;
-        return (
-          <div className="flex min-w-0 flex-col gap-8">
-            <HomeSeeAllHeader
-              lang={lang}
-              title={t('questsPageTitle', { count: listed.length })}
-              subtitle={t('questsPageSubtitle')}
-              toolbar={filter.toolbar(listed, t('searchQuests'))}
-            />
-            {feed.failed.includes('quests')
-              ? null
-              : sections.map((group) => (
-                  <section
-                    key={group.key}
-                    className="flex min-w-0 flex-col gap-3"
+    <div className="flex min-w-0 flex-col gap-8">
+      <HomeSeeAllHeader
+        lang={lang}
+        title={t('adventuresPageTitle', { count: total })}
+        subtitle={t('adventuresPageSubtitle')}
+        toolbar={
+          <div className="flex min-w-0 flex-col gap-3">
+            {filter.toolbar(
+              [...listed.quests, ...listed.milestones, ...listed.tasks],
+              t('searchAdventures'),
+            )}
+            <Tabs
+              value={kind}
+              onValueChange={(value) => {
+                if (
+                  value === 'all' ||
+                  (MEMBER_HOME_ADVENTURE_KINDS as readonly string[]).includes(
+                    value,
+                  )
+                ) {
+                  setKind(value as AdventureFilter);
+                }
+              }}
+              className="w-full"
+            >
+              <ScrollableTabsList
+                triggerVariant="switch"
+                aria-label={t('adventuresFilterLabel')}
+                data-testid="home-adventures-kind-tabs"
+              >
+                {tabs.map((tab) => (
+                  <TabsTrigger
+                    key={tab.key}
+                    value={tab.key}
+                    variant="switch"
+                    data-testid={`home-adventures-kind-${tab.key}`}
                   >
-                    <HomeGroupTitle
-                      title={group.title}
-                      count={group.quests.length}
-                    />
-                    {group.quests.length === 0 ? (
-                      <EmptyLine>
-                        {filter.active
-                          ? t('listEmptyFiltered')
-                          : t('groupEmpty')}
-                      </EmptyLine>
-                    ) : (
-                      <HomeQuestList quests={group.quests} lang={lang} />
-                    )}
-                  </section>
+                    <span className="inline-flex items-center gap-1">
+                      <span>{tab.label}</span>
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        ({tab.count})
+                      </span>
+                    </span>
+                  </TabsTrigger>
                 ))}
+              </ScrollableTabsList>
+            </Tabs>
           </div>
-        );
-      }}
+        }
+      />
+      {MEMBER_HOME_ADVENTURE_KINDS.filter(
+        (group) => kind === 'all' || kind === group,
+      ).map((group) => (
+        <HomeAdventureGroup
+          key={group}
+          id={`adventures-${group}`}
+          level={2}
+          title={groups[group].title}
+          count={shown[group].length}
+          failed={feed.failed.includes(group)}
+          sectionLabel={groups[group].section}
+          onRetry={refresh}
+          empty={
+            filter.active && listed[group].length > 0
+              ? t('listEmptyFiltered')
+              : groups[group].empty
+          }
+        >
+          {groups[group].list}
+        </HomeAdventureGroup>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 04d: My adventures in full. Quests the viewer leads (any status but
+ * archived), open milestones they are responsible for and open tasks assigned
+ * to them, with search, the space picker and a type filter.
+ */
+export function HomeAdventuresAll({ lang }: { lang: Locale }) {
+  return (
+    <HomeSeeAllPage lang={lang} rowHeight={113}>
+      {({ feed, filter, refresh }) => (
+        <AdventuresBody
+          lang={lang}
+          feed={feed}
+          filter={filter}
+          refresh={refresh}
+        />
+      )}
     </HomeSeeAllPage>
   );
 }

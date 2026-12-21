@@ -8,6 +8,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  ne,
   notInArray,
   or,
   sql,
@@ -19,6 +20,8 @@ import {
   people,
   spaceQuestMembers,
   spaceQuestMilestones,
+  spaceQuestTaskAssignees,
+  spaceQuestTasks,
   spaceQuests,
   spaceScheduledItems,
   spaces,
@@ -42,10 +45,12 @@ import type {
   MemberHomeFeedSection,
   MemberHomeProposal,
   MemberHomeProposalChainState,
+  MemberHomeMilestone,
   MemberHomeQuest,
   MemberHomeRecommendations,
   MemberHomeSignal,
   MemberHomeSpace,
+  MemberHomeTask,
 } from '../member-home-feed';
 import {
   MEMBER_HOME_PINNED_SPACE_SLUGS,
@@ -72,6 +77,10 @@ const SIGNAL_LIST_LIMIT = 100;
 /** Cards show a two-line excerpt; the full text stays on the signal page. */
 const SIGNAL_EXCERPT_CHARS = 600;
 const QUEST_LIST_LIMIT = 200;
+const MILESTONE_LIST_LIMIT = 200;
+const TASK_LIST_LIMIT = 200;
+/** Quests whose milestones and tasks are still work: under way or on hold. */
+const WORKING_QUEST_STATUSES = ['active', 'paused'];
 const RECOMMENDATION_CANDIDATES = 12;
 const RECOMMENDATION_MAX_PAGES = 5;
 const CALL_TYPES = ['call', 'meeting'] as const;
@@ -436,7 +445,10 @@ async function readSignals(
   return { total: Number(counted?.value) || items.length, items };
 }
 
-/** Quests in member spaces where the viewer is the lead or a member. */
+/**
+ * Quests in member spaces the viewer leads: `lead_person_id` is theirs, or,
+ * when no lead person is set, their member row is labelled lead.
+ */
 async function readQuests(
   spaceIds: number[],
   personId: number,
@@ -450,7 +462,6 @@ async function readQuests(
       name: spaceQuests.name,
       status: spaceQuests.status,
       targetDate: spaceQuests.targetDate,
-      leadPersonId: spaceQuests.leadPersonId,
       createdAt: spaceQuests.createdAt,
       updatedAt: spaceQuests.updatedAt,
       spaceSlug: spaces.slug,
@@ -472,63 +483,180 @@ async function readQuests(
         ]),
         or(
           eq(spaceQuests.leadPersonId, personId),
-          sql`exists (select 1 from ${spaceQuestMembers}
-            where ${spaceQuestMembers.questId} = ${spaceQuests.id}
-              and ${spaceQuestMembers.personId} = ${personId})`,
+          and(
+            isNull(spaceQuests.leadPersonId),
+            sql`exists (select 1 from ${spaceQuestMembers}
+              where ${spaceQuestMembers.questId} = ${spaceQuests.id}
+                and ${spaceQuestMembers.personId} = ${personId}
+                and lower(trim(${spaceQuestMembers.roleLabel})) = 'lead')`,
+          ),
         ),
       ),
     )
     .orderBy(desc(spaceQuests.updatedAt))
     .limit(QUEST_LIST_LIMIT);
   if (rows.length === 0) return [];
-  const ids = rows.map((row) => row.id);
-  const [milestoneRows, memberRows] = await Promise.all([
-    db
-      .select({
-        questId: spaceQuestMilestones.questId,
-        status: spaceQuestMilestones.status,
-        dueDate: spaceQuestMilestones.dueDate,
-      })
-      .from(spaceQuestMilestones)
-      .where(inArray(spaceQuestMilestones.questId, ids))
-      .orderBy(asc(spaceQuestMilestones.order), asc(spaceQuestMilestones.id)),
-    db
-      .select({
-        questId: spaceQuestMembers.questId,
-        roleLabel: spaceQuestMembers.roleLabel,
-      })
-      .from(spaceQuestMembers)
-      .where(
-        and(
-          inArray(spaceQuestMembers.questId, ids),
-          eq(spaceQuestMembers.personId, personId),
-        ),
+  const milestoneRows = await db
+    .select({
+      questId: spaceQuestMilestones.questId,
+      status: spaceQuestMilestones.status,
+      dueDate: spaceQuestMilestones.dueDate,
+    })
+    .from(spaceQuestMilestones)
+    .where(
+      inArray(
+        spaceQuestMilestones.questId,
+        rows.map((row) => row.id),
       ),
-  ]);
+    )
+    .orderBy(asc(spaceQuestMilestones.order), asc(spaceQuestMilestones.id));
   const milestonesBy = new Map<number, MemberHomeQuest['milestones']>();
   for (const row of milestoneRows) {
     const bucket = milestonesBy.get(row.questId) ?? [];
     bucket.push({ status: row.status, dueDate: row.dueDate ?? null });
     milestonesBy.set(row.questId, bucket);
   }
-  const leadByRole = new Set(
-    memberRows
-      .filter((row) => row.roleLabel?.trim().toLowerCase() === 'lead')
-      .map((row) => row.questId),
-  );
   return rows.map((row) => ({
     id: row.id,
     slug: row.slug,
     name: row.name,
     status: row.status,
-    role:
-      row.leadPersonId === personId ||
-      (row.leadPersonId == null && leadByRole.has(row.id))
-        ? 'lead'
-        : 'member',
     targetDate: row.targetDate ?? null,
     milestones: milestonesBy.get(row.id) ?? [],
     createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    spaceSlug: row.spaceSlug,
+    spaceTitle: row.spaceTitle,
+    spaceLogo: logoOf(row),
+  }));
+}
+
+/**
+ * Open milestones the viewer is responsible for (`owner_person_id`), in
+ * active or paused quests of member spaces, soonest due first.
+ */
+async function readMilestones(
+  spaceIds: number[],
+  personId: number,
+  { db }: DbConfig,
+): Promise<MemberHomeMilestone[]> {
+  if (spaceIds.length === 0) return [];
+  const rows = await db
+    .select({
+      id: spaceQuestMilestones.id,
+      name: spaceQuestMilestones.name,
+      status: spaceQuestMilestones.status,
+      dueDate: spaceQuestMilestones.dueDate,
+      taskTotal: sql<number>`(select cast(count(*) as integer) from ${spaceQuestTasks}
+        where ${spaceQuestTasks.milestoneId} = ${spaceQuestMilestones.id})`,
+      taskDone: sql<number>`(select cast(count(*) as integer) from ${spaceQuestTasks}
+        where ${spaceQuestTasks.milestoneId} = ${spaceQuestMilestones.id}
+          and ${spaceQuestTasks.status} = 'done')`,
+      questSlug: spaceQuests.slug,
+      questName: spaceQuests.name,
+      spaceSlug: spaces.slug,
+      spaceTitle: spaces.title,
+      logoUrl: spaces.logoUrl,
+      ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
+      ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
+    })
+    .from(spaceQuestMilestones)
+    .innerJoin(spaceQuests, eq(spaceQuestMilestones.questId, spaceQuests.id))
+    .innerJoin(spaces, eq(spaceQuests.spaceId, spaces.id))
+    .where(
+      and(
+        inArray(spaceQuests.spaceId, spaceIds),
+        inArray(spaceQuests.status, WORKING_QUEST_STATUSES),
+        eq(spaceQuestMilestones.ownerPersonId, personId),
+        ne(spaceQuestMilestones.status, 'done'),
+      ),
+    )
+    .orderBy(
+      sql`${spaceQuestMilestones.dueDate} asc nulls last`,
+      asc(spaceQuests.name),
+      asc(spaceQuestMilestones.order),
+      asc(spaceQuestMilestones.id),
+    )
+    .limit(MILESTONE_LIST_LIMIT);
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    status: row.status,
+    dueDate: row.dueDate ?? null,
+    questSlug: row.questSlug,
+    questName: row.questName,
+    tasks: {
+      total: Number(row.taskTotal) || 0,
+      done: Number(row.taskDone) || 0,
+    },
+    spaceSlug: row.spaceSlug,
+    spaceTitle: row.spaceTitle,
+    spaceLogo: logoOf(row),
+  }));
+}
+
+/**
+ * Open tasks assigned to the viewer (`space_quest_task_assignees`), in active
+ * or paused quests of member spaces: soonest milestone due first, then the
+ * most recently changed.
+ */
+async function readTasks(
+  spaceIds: number[],
+  personId: number,
+  { db }: DbConfig,
+): Promise<MemberHomeTask[]> {
+  if (spaceIds.length === 0) return [];
+  const rows = await db
+    .select({
+      id: spaceQuestTasks.id,
+      slug: spaceQuestTasks.slug,
+      title: spaceQuestTasks.title,
+      status: spaceQuestTasks.status,
+      updatedAt: spaceQuestTasks.updatedAt,
+      milestoneName: spaceQuestMilestones.name,
+      milestoneDueDate: spaceQuestMilestones.dueDate,
+      questSlug: spaceQuests.slug,
+      questName: spaceQuests.name,
+      spaceSlug: spaces.slug,
+      spaceTitle: spaces.title,
+      logoUrl: spaces.logoUrl,
+      ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
+      ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
+    })
+    .from(spaceQuestTaskAssignees)
+    .innerJoin(
+      spaceQuestTasks,
+      eq(spaceQuestTaskAssignees.taskId, spaceQuestTasks.id),
+    )
+    .innerJoin(
+      spaceQuestMilestones,
+      eq(spaceQuestTasks.milestoneId, spaceQuestMilestones.id),
+    )
+    .innerJoin(spaceQuests, eq(spaceQuestTasks.questId, spaceQuests.id))
+    .innerJoin(spaces, eq(spaceQuests.spaceId, spaces.id))
+    .where(
+      and(
+        eq(spaceQuestTaskAssignees.personId, personId),
+        inArray(spaceQuests.spaceId, spaceIds),
+        inArray(spaceQuests.status, WORKING_QUEST_STATUSES),
+        ne(spaceQuestTasks.status, 'done'),
+      ),
+    )
+    .orderBy(
+      sql`${spaceQuestMilestones.dueDate} asc nulls last`,
+      desc(spaceQuestTasks.updatedAt),
+      desc(spaceQuestTasks.id),
+    )
+    .limit(TASK_LIST_LIMIT);
+  return rows.map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    status: row.status,
+    milestoneName: row.milestoneName,
+    milestoneDueDate: row.milestoneDueDate ?? null,
+    questSlug: row.questSlug,
+    questName: row.questName,
     updatedAt: row.updatedAt.toISOString(),
     spaceSlug: row.spaceSlug,
     spaceTitle: row.spaceTitle,
@@ -586,42 +714,55 @@ export async function getMemberHomeFeed(
   const spaceRows = await loadChainMemberSpaces(person.address, { db });
   const spaceIds = spaceRows.map((space) => space.id);
   const failed: MemberHomeFeedSection[] = [];
-  const [activity, proposals, calls, signals, quests] = await Promise.all([
-    readSection(
-      'spaces',
-      failed,
-      () => readSpaceActivity(spaceIds, person.id, { db }),
-      new Map<
-        number,
-        { lastActivityAt: string | null; viewerInteractedAt: string | null }
-      >(),
-    ),
-    readSection(
-      'proposals',
-      failed,
-      () => readUnvotedProposals(spaceIds, person.address, now, { db }),
-      [] as MemberHomeProposal[],
-    ),
-    readSection(
-      'calls',
-      failed,
-      () => readCalls(spaceRows, { from: callsFrom, to: callsTo }, { db }),
-      [] as MemberHomeCall[],
-    ),
-    readSection(
-      'signals',
-      failed,
-      () =>
-        readSignals(spaceIds, person.id, memberHomeSignalsSince(now), { db }),
-      { total: 0, items: [] } as MemberHomeFeed['signals'],
-    ),
-    readSection(
-      'quests',
-      failed,
-      () => readQuests(spaceIds, person.id, { db }),
-      [] as MemberHomeQuest[],
-    ),
-  ]);
+  const [activity, proposals, calls, signals, quests, milestones, tasks] =
+    await Promise.all([
+      readSection(
+        'spaces',
+        failed,
+        () => readSpaceActivity(spaceIds, person.id, { db }),
+        new Map<
+          number,
+          { lastActivityAt: string | null; viewerInteractedAt: string | null }
+        >(),
+      ),
+      readSection(
+        'proposals',
+        failed,
+        () => readUnvotedProposals(spaceIds, person.address, now, { db }),
+        [] as MemberHomeProposal[],
+      ),
+      readSection(
+        'calls',
+        failed,
+        () => readCalls(spaceRows, { from: callsFrom, to: callsTo }, { db }),
+        [] as MemberHomeCall[],
+      ),
+      readSection(
+        'signals',
+        failed,
+        () =>
+          readSignals(spaceIds, person.id, memberHomeSignalsSince(now), { db }),
+        { total: 0, items: [] } as MemberHomeFeed['signals'],
+      ),
+      readSection(
+        'quests',
+        failed,
+        () => readQuests(spaceIds, person.id, { db }),
+        [] as MemberHomeQuest[],
+      ),
+      readSection(
+        'milestones',
+        failed,
+        () => readMilestones(spaceIds, person.id, { db }),
+        [] as MemberHomeMilestone[],
+      ),
+      readSection(
+        'tasks',
+        failed,
+        () => readTasks(spaceIds, person.id, { db }),
+        [] as MemberHomeTask[],
+      ),
+    ]);
 
   const memberSpaces: MemberHomeSpace[] = spaceRows.map((space) => ({
     id: space.id,
@@ -649,6 +790,8 @@ export async function getMemberHomeFeed(
     calls,
     signals,
     quests,
+    milestones,
+    tasks,
     failed,
   };
 }

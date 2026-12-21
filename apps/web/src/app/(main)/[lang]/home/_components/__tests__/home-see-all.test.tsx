@@ -9,10 +9,12 @@ import {
   MockLink,
   homeCall,
   homeFeed,
+  homeMilestone,
   homeProposal,
   homeQuest,
   homeSignal,
   homeSpace,
+  homeTask,
   translate,
 } from './home-test-utils';
 
@@ -40,14 +42,53 @@ vi.mock('@hypha-platform/epics', () => ({
 vi.mock('@hypha-platform/core/client', () => ({
   DOCUMENT_LABEL_BADGE_KEYS: {},
   normalizeProposalDocumentLabel: (label?: string) => label ?? null,
-  spaceQuestDetailHref: (lang: string, space: string, quest: string) =>
-    `/${lang}/dho/${space}/quests/quest/${quest}`,
+  spaceQuestDetailHref: (
+    lang: string,
+    space: string,
+    quest: string,
+    ...rest: string[]
+  ) => [`/${lang}/dho/${space}/quests/quest/${quest}`, ...rest].join('/'),
 }));
 
 type StubOption = { value: string; label: string; count?: number };
 
-/** The toolbar search and space picker, reduced to native controls. */
+/** The toolbar search, space picker and type tabs, reduced to native controls. */
 vi.mock('@hypha-platform/ui', () => ({
+  Tabs: ({
+    value,
+    onValueChange,
+    children,
+  }: {
+    value: string;
+    onValueChange: (value: string) => void;
+    children: React.ReactNode;
+  }) => (
+    <div
+      data-value={value}
+      onClick={(event) => {
+        const next = (event.target as HTMLElement)
+          .closest('[data-tab-value]')
+          ?.getAttribute('data-tab-value');
+        if (next) onValueChange(next);
+      }}
+    >
+      {children}
+    </div>
+  ),
+  ScrollableTabsList: ({ children }: { children: React.ReactNode }) => (
+    <div role="tablist">{children}</div>
+  ),
+  TabsTrigger: ({
+    value,
+    children,
+  }: {
+    value: string;
+    children: React.ReactNode;
+  }) => (
+    <button type="button" role="tab" data-tab-value={value}>
+      {children}
+    </button>
+  ),
   ExpandableToolbarSearch: ({
     value,
     onChange,
@@ -113,9 +154,9 @@ vi.mock('../home-signals', () => ({
 vi.mock('../home-proposal-modal', () => ({ HomeProposalModal: () => null }));
 
 import {
+  HomeAdventuresAll,
   HomeCallsAll,
   HomeProposalsAll,
-  HomeQuestsAll,
   HomeSignalsAll,
 } from '../home-see-all';
 
@@ -316,23 +357,120 @@ describe('SEE ALL search and space filter', () => {
     expect(screen.getByText('signalsEmpty')).toBeTruthy();
   });
 
-  it('applies the same filter to 04d quests, searching quest names', () => {
-    gate.feed = homeFeed({
-      spaces,
-      quests: [
-        homeQuest(),
-        homeQuest({
-          id: 402,
-          slug: 'treasury',
-          name: 'Rebalance the treasury',
-          spaceSlug: 'hypha-tokenomics',
-          spaceTitle: 'Hypha Tokenomics',
-        }),
-      ],
+  describe('04d My adventures', () => {
+    function adventuresFeed() {
+      return homeFeed({
+        spaces,
+        quests: [
+          homeQuest(),
+          homeQuest({
+            id: 402,
+            slug: 'treasury',
+            name: 'Rebalance the treasury',
+            status: 'proposed',
+            spaceSlug: 'hypha-tokenomics',
+            spaceTitle: 'Hypha Tokenomics',
+          }),
+        ],
+        milestones: [homeMilestone()],
+        tasks: [
+          homeTask(),
+          homeTask({
+            id: 602,
+            slug: 'tariff-review',
+            title: 'Review the tariff sheet',
+            spaceSlug: 'hypha-tokenomics',
+            spaceTitle: 'Hypha Tokenomics',
+          }),
+        ],
+      });
+    }
+
+    function groupTitles() {
+      return screen
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent);
+    }
+
+    function tab(label: string) {
+      return screen
+        .getAllByRole('tab')
+        .find((entry) => entry.textContent?.startsWith(label))!;
+    }
+
+    it('lists the three parts in order, with every led quest', () => {
+      gate.feed = adventuresFeed();
+      render(<HomeAdventuresAll lang="en" />);
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+        'adventuresPageTitle:{"count":5}',
+      );
+      expect(groupTitles()).toEqual([
+        'groupQuestsLeading2',
+        'groupMilestonesResponsible1',
+        'groupTasksAssigned2',
+      ]);
+      expect(screen.getByText('Rebalance the treasury')).toBeTruthy();
+      expect(
+        screen
+          .getAllByRole('link')
+          .map((link) => link.getAttribute('href'))
+          .filter((href) => href?.includes('/tasks/')),
+      ).toEqual([
+        '/en/dho/hypha-energy/quests/quest/solar-pilot/tasks/meter-survey',
+        '/en/dho/hypha-tokenomics/quests/quest/solar-pilot/tasks/tariff-review',
+      ]);
     });
-    render(<HomeQuestsAll lang="en" />);
-    search('searchQuests', 'treasury');
-    expect(screen.getByText('Rebalance the treasury')).toBeTruthy();
-    expect(screen.queryByText('Ship the waiting-on-you home feed')).toBeNull();
+
+    it('shows one kind at a time from the type tabs, with counts', () => {
+      gate.feed = adventuresFeed();
+      render(<HomeAdventuresAll lang="en" />);
+      expect(
+        screen.getAllByRole('tab').map((entry) => entry.textContent),
+      ).toEqual([
+        'filterAll(5)',
+        'filterQuests(2)',
+        'filterMilestones(1)',
+        'filterTasks(2)',
+      ]);
+      fireEvent.click(tab('filterTasks'));
+      expect(groupTitles()).toEqual(['groupTasksAssigned2']);
+      expect(screen.queryByTestId('home-quest-row')).toBeNull();
+      fireEvent.click(tab('filterAll'));
+      expect(groupTitles()).toHaveLength(3);
+    });
+
+    it('applies search and the space picker across all three parts', () => {
+      gate.feed = adventuresFeed();
+      render(<HomeAdventuresAll lang="en" />);
+      search('searchAdventures', 'tariff');
+      expect(screen.getByText('Review the tariff sheet')).toBeTruthy();
+      expect(screen.queryByText('Survey the meters')).toBeNull();
+      expect(screen.getAllByText('listEmptyFiltered')).toHaveLength(2);
+
+      search('searchAdventures', '');
+      pickSpace('hypha-tokenomics');
+      expect(screen.getByText('Rebalance the treasury')).toBeTruthy();
+      expect(
+        screen.queryByText('Ship the waiting-on-you home feed'),
+      ).toBeNull();
+      expect(screen.queryByTestId('home-milestone-row')).toBeNull();
+    });
+
+    it('finds milestones and tasks by the quest they belong to', () => {
+      gate.feed = adventuresFeed();
+      render(<HomeAdventuresAll lang="en" />);
+      search('searchAdventures', 'solar pilot');
+      expect(screen.getAllByTestId('home-milestone-row')).toHaveLength(1);
+      expect(screen.getAllByTestId('home-task-row')).toHaveLength(2);
+      expect(screen.queryByTestId('home-quest-row')).toBeNull();
+    });
+
+    it('says each part is empty when the viewer has nothing there', () => {
+      gate.feed = homeFeed({ spaces, quests: [], milestones: [], tasks: [] });
+      render(<HomeAdventuresAll lang="en" />);
+      expect(screen.getByText('questsLeadingEmpty')).toBeTruthy();
+      expect(screen.getByText('milestonesResponsibleEmpty')).toBeTruthy();
+      expect(screen.getByText('tasksAssignedEmpty')).toBeTruthy();
+    });
   });
 });

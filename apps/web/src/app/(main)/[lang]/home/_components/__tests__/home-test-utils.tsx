@@ -2,10 +2,12 @@ import * as React from 'react';
 import type {
   MemberHomeCall,
   MemberHomeFeed,
+  MemberHomeMilestone,
   MemberHomeProposal,
   MemberHomeQuest,
   MemberHomeSignal,
   MemberHomeSpace,
+  MemberHomeTask,
 } from '@hypha-platform/core/member-home-feed';
 
 export const FIXED_NOW = new Date('2026-11-15T16:20:00.000Z');
@@ -121,7 +123,6 @@ export function homeQuest(overrides: Partial<MemberHomeQuest> = {}) {
     slug: 'waiting-feed',
     name: 'Ship the waiting-on-you home feed',
     status: 'active',
-    role: 'lead',
     targetDate: '2026-11-28',
     milestones: [
       { status: 'done', dueDate: '2026-11-01' },
@@ -137,6 +138,40 @@ export function homeQuest(overrides: Partial<MemberHomeQuest> = {}) {
   } satisfies MemberHomeQuest;
 }
 
+export function homeMilestone(overrides: Partial<MemberHomeMilestone> = {}) {
+  return {
+    id: 501,
+    name: 'Draft the energy-sharing pilot',
+    status: 'in_progress',
+    dueDate: '2026-11-20',
+    questSlug: 'solar-pilot',
+    questName: 'Solar pilot',
+    tasks: { total: 4, done: 1 },
+    spaceSlug: 'hypha-energy',
+    spaceTitle: 'Hypha Energy',
+    spaceLogo: logo,
+    ...overrides,
+  } satisfies MemberHomeMilestone;
+}
+
+export function homeTask(overrides: Partial<MemberHomeTask> = {}) {
+  return {
+    id: 601,
+    slug: 'meter-survey',
+    title: 'Survey the meters',
+    status: 'todo',
+    milestoneName: 'Draft the energy-sharing pilot',
+    milestoneDueDate: '2026-11-20',
+    questSlug: 'solar-pilot',
+    questName: 'Solar pilot',
+    updatedAt: '2026-11-14T10:00:00.000Z',
+    spaceSlug: 'hypha-energy',
+    spaceTitle: 'Hypha Energy',
+    spaceLogo: logo,
+    ...overrides,
+  } satisfies MemberHomeTask;
+}
+
 export function homeFeed(
   overrides: Partial<MemberHomeFeed> = {},
 ): MemberHomeFeed {
@@ -147,6 +182,8 @@ export function homeFeed(
     calls: [homeCall()],
     signals: { total: 1, items: [homeSignal()] },
     quests: [homeQuest()],
+    milestones: [],
+    tasks: [],
     failed: [],
     ...overrides,
   };

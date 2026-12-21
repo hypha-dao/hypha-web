@@ -8,8 +8,10 @@ import {
   FIXED_NOW,
   MockLink,
   homeFeed,
+  homeMilestone,
   homeQuest,
   homeSignal,
+  homeTask,
   translate,
 } from './home-test-utils';
 
@@ -45,8 +47,12 @@ vi.mock('@hypha-platform/epics/safe-image-url', () => ({
 vi.mock('@hypha-platform/core/client', () => ({
   DOCUMENT_LABEL_BADGE_KEYS: {},
   normalizeProposalDocumentLabel: (label?: string) => label ?? null,
-  spaceQuestDetailHref: (lang: string, space: string, quest: string) =>
-    `/${lang}/dho/${space}/quests/quest/${quest}`,
+  spaceQuestDetailHref: (
+    lang: string,
+    space: string,
+    quest: string,
+    ...rest: string[]
+  ) => [`/${lang}/dho/${space}/quests/quest/${quest}`, ...rest].join('/'),
 }));
 vi.mock('../home-shell', () => ({
   useHomeGate: () => ({
@@ -112,7 +118,7 @@ describe('HomeFeedPage', () => {
   });
   afterEach(cleanup);
 
-  it('renders the member Home with My quests right after Proposals and no opportunities', () => {
+  it('renders the member Home with My adventures right after Proposals and no opportunities', () => {
     render(<HomeFeedPage lang="en" />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'greetingAfternoon:{"name":"Vlad"}',
@@ -122,7 +128,7 @@ describe('HomeFeedPage', () => {
       'your-spaces',
       'waiting-on-you',
       'proposals',
-      'my-quests',
+      'my-adventures',
       'calls-today',
       'new-signals',
     ]);
@@ -145,7 +151,7 @@ describe('HomeFeedPage', () => {
       'your-spaces',
       'waiting-on-you',
       'proposals',
-      'my-quests',
+      'my-adventures',
       'calls-today',
       'new-signals',
     ]);
@@ -168,26 +174,92 @@ describe('HomeFeedPage', () => {
     ]);
   });
 
-  it('keeps each empty state in place when only some lists are empty', () => {
+  it('splits My adventures into quests led, milestones owned and tasks assigned', () => {
+    gate.feed = homeFeed({
+      quests: [homeQuest()],
+      milestones: [homeMilestone()],
+      tasks: [homeTask()],
+    });
+    render(<HomeFeedPage lang="en" />);
+    const adventures = screen
+      .getByRole('heading', { level: 2, name: /myAdventuresTitle/ })
+      .closest('section')!;
+    expect(
+      within(adventures).getByRole('heading', { level: 2 }).textContent,
+    ).toBe('myAdventuresTitle:{"count":3}');
+    expect(
+      within(adventures)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      'groupQuestsLeading1',
+      'groupMilestonesResponsible1',
+      'groupTasksAssigned1',
+    ]);
+    expect(
+      within(adventures)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/en/home/adventures',
+      '/en/dho/hypha-platform/quests/quest/waiting-feed',
+      '/en/dho/hypha-energy/quests/quest/solar-pilot',
+      '/en/dho/hypha-energy/quests/quest/solar-pilot/tasks/meter-survey',
+    ]);
+  });
+
+  it('keeps the three parts with a quiet line for each empty one', () => {
+    gate.feed = homeFeed({
+      quests: [homeQuest({ status: 'completed' })],
+      milestones: [],
+      tasks: [homeTask()],
+    });
+    render(<HomeFeedPage lang="en" />);
+    expect(screen.getByText('questsLeadingEmpty')).toBeTruthy();
+    expect(screen.getByText('milestonesResponsibleEmpty')).toBeTruthy();
+    expect(screen.queryByText('tasksAssignedEmpty')).toBeNull();
+    expect(screen.getAllByTestId('home-task-row')).toHaveLength(1);
+    expect(screen.queryByTestId('home-quest-row')).toBeNull();
+  });
+
+  it('shows one My adventures empty card when there is nothing in any part', () => {
     gate.feed = homeFeed({
       proposals: [],
       signals: { total: 1, items: [homeSignal()] },
       quests: [],
+      milestones: [],
+      tasks: [],
     });
     render(<HomeFeedPage lang="en" />);
     expect(screen.queryByTestId('home-nothing-waiting')).toBeNull();
-    expect(screen.getByText('questsEmpty')).toBeTruthy();
-    const myQuests = screen
-      .getByRole('heading', { level: 2, name: /myQuestsTitle/ })
+    const adventures = screen
+      .getByRole('heading', { level: 2, name: /myAdventuresTitle/ })
       .closest('section')!;
-    expect(within(myQuests).getByTestId('home-coming-soon').textContent).toBe(
+    expect(within(adventures).getByText('adventuresEmpty')).toBeTruthy();
+    expect(within(adventures).getByTestId('home-coming-soon').textContent).toBe(
       'browseQuestsComingSoon',
     );
+    expect(within(adventures).queryAllByRole('heading', { level: 3 })).toEqual(
+      [],
+    );
     expect(
-      within(myQuests)
+      within(adventures)
         .queryAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/en/home/quests']);
+    ).toEqual(['/en/home/adventures']);
+  });
+
+  it('counts milestones and tasks when deciding nothing is waiting', () => {
+    gate.feed = homeFeed({
+      proposals: [],
+      signals: { total: 0, items: [] },
+      quests: [],
+      milestones: [homeMilestone()],
+      tasks: [],
+    });
+    render(<HomeFeedPage lang="en" />);
+    expect(screen.queryByTestId('home-nothing-waiting')).toBeNull();
+    expect(sectionIds()).toContain('my-adventures');
   });
 
   it('shows the new-user Home (03) to a person in no space', () => {

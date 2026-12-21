@@ -561,23 +561,33 @@ export function HomeSeeAllFilters({
   );
 }
 
-/** Group title on SEE ALL pages: "Today 4", "Active 5". */
+/** Group title with its count: "Today 4", "Quests I'm leading 2". */
 export function HomeGroupTitle({
   title,
   count,
+  level = 2,
+  id,
 }: {
   title: string;
   count: number;
+  /** 3 for a group inside a Home section, which has its own h2. */
+  level?: 2 | 3;
+  id?: string;
 }) {
+  const Heading = level === 3 ? 'h3' : 'h2';
   return (
-    <h2
-      className="flex items-baseline gap-2 text-[20px] font-normal leading-tight text-foreground"
+    <Heading
+      id={id}
+      className={cn(
+        'flex items-baseline gap-2 font-normal leading-tight text-foreground',
+        level === 3 ? 'text-[15px]' : 'text-[20px]',
+      )}
       style={HOME_HEADING_FONT}
     >
       {title}
       <span className="text-[11px] tabular-nums text-muted-foreground">
         {count}
       </span>
-    </h2>
+    </Heading>
   );
 }

@@ -69,16 +69,49 @@ export type MemberHomeSignal = SpaceRef & {
 
 export type MemberHomeQuestGroup = 'active' | 'proposed' | 'completed';
 
+/** A quest the viewer leads (`space_quests.lead_person_id`). */
 export type MemberHomeQuest = SpaceRef & {
   id: number;
   slug: string;
   name: string;
   /** Stored quest status (`active`, `paused`, `proposed`, `completed`). */
   status: string;
-  role: 'lead' | 'member';
   targetDate: string | null;
   milestones: Array<{ status: string; dueDate: string | null }>;
   createdAt: string;
+  updatedAt: string;
+};
+
+/**
+ * An open milestone the viewer is responsible for
+ * (`space_quest_milestones.owner_person_id`), in an active or paused quest.
+ */
+export type MemberHomeMilestone = SpaceRef & {
+  id: number;
+  name: string;
+  /** `not_started` or `in_progress`; done milestones are not listed. */
+  status: string;
+  dueDate: string | null;
+  questSlug: string;
+  questName: string;
+  /** Tasks under the milestone, and how many of them are done. */
+  tasks: { total: number; done: number };
+};
+
+/**
+ * An open task assigned to the viewer (`space_quest_task_assignees`), in an
+ * active or paused quest.
+ */
+export type MemberHomeTask = SpaceRef & {
+  id: number;
+  slug: string;
+  title: string;
+  /** `todo`, `in_progress` or `in_review`; done tasks are not listed. */
+  status: string;
+  milestoneName: string;
+  milestoneDueDate: string | null;
+  questSlug: string;
+  questName: string;
   updatedAt: string;
 };
 
@@ -87,7 +120,9 @@ export type MemberHomeFeedSection =
   | 'proposals'
   | 'calls'
   | 'signals'
-  | 'quests';
+  | 'quests'
+  | 'milestones'
+  | 'tasks';
 
 export type MemberHomeFeed = {
   person: {
@@ -104,7 +139,10 @@ export type MemberHomeFeed = {
    * window; `items` stops at the server's list limit.
    */
   signals: { total: number; items: MemberHomeSignal[] };
+  /** Quests the viewer leads, any status but archived. */
   quests: MemberHomeQuest[];
+  milestones: MemberHomeMilestone[];
+  tasks: MemberHomeTask[];
   /** Sections whose read failed. Each one shows its own retry; the rest still render. */
   failed: MemberHomeFeedSection[];
 };
@@ -442,6 +480,56 @@ export function groupMemberHomeQuests<T extends MemberHomeQuest>(
   groups.proposed.sort(newest);
   groups.completed.sort(newest);
   return groups;
+}
+
+export const MEMBER_HOME_ADVENTURE_KINDS = [
+  'quests',
+  'milestones',
+  'tasks',
+] as const;
+
+export type MemberHomeAdventureKind =
+  (typeof MEMBER_HOME_ADVENTURE_KINDS)[number];
+
+export type MemberHomeAdventures = {
+  quests: MemberHomeQuest[];
+  milestones: MemberHomeMilestone[];
+  tasks: MemberHomeTask[];
+  total: number;
+};
+
+/**
+ * My adventures on Home, in its order: quests the viewer leads that are under
+ * way (active or paused), open milestones they are responsible for, and open
+ * tasks assigned to them.
+ */
+export function memberHomeAdventures(
+  feed: Pick<MemberHomeFeed, 'quests' | 'milestones' | 'tasks'>,
+): MemberHomeAdventures {
+  const quests = groupMemberHomeQuests(feed.quests).active;
+  return {
+    quests,
+    milestones: [...feed.milestones],
+    tasks: [...feed.tasks],
+    total: quests.length + feed.milestones.length + feed.tasks.length,
+  };
+}
+
+/** Quests the viewer leads for SEE ALL: under way, then proposed, then completed. */
+export function orderMemberHomeLedQuests<T extends MemberHomeQuest>(
+  quests: readonly T[],
+): T[] {
+  const groups = groupMemberHomeQuests(quests);
+  return [...groups.active, ...groups.proposed, ...groups.completed];
+}
+
+/** Share of a milestone's tasks that are done, 0 when it has none. */
+export function memberHomeMilestoneProgress(
+  milestone: Pick<MemberHomeMilestone, 'tasks'>,
+): number {
+  const { total, done } = milestone.tasks;
+  if (total <= 0) return 0;
+  return Math.round((Math.min(done, total) / total) * 100);
 }
 
 export type MemberHomeSpaceFilterOption = {

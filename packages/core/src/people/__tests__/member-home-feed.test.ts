@@ -11,6 +11,8 @@ import {
   memberHomeQuestProgress,
   matchesMemberHomeQuery,
   memberHomeSpaceFilterOptions,
+  memberHomeAdventures,
+  memberHomeMilestoneProgress,
   memberHomeSignalsSince,
   memberHomeSpaceMonogram,
   orderMemberHomeCalls,
@@ -20,8 +22,11 @@ import {
   sortMemberHomeProposals,
   sortMemberHomeSpaces,
   splitMemberHomeCalls,
+  orderMemberHomeLedQuests,
   type MemberHomeCall,
+  type MemberHomeMilestone,
   type MemberHomeQuest,
+  type MemberHomeTask,
 } from '../member-home-feed';
 
 const NOW = new Date('2026-11-15T16:20:00.000Z');
@@ -58,7 +63,6 @@ function quest(overrides: Partial<MemberHomeQuest>): MemberHomeQuest {
     slug: 'quest',
     name: 'Quest',
     status: 'active',
-    role: 'member',
     targetDate: null,
     milestones: [],
     createdAt: '2026-11-01T10:00:00.000Z',
@@ -625,6 +629,78 @@ describe('memberHomeSignalsSince', () => {
   it('starts the signals window exactly 7 days before now', () => {
     expect(memberHomeSignalsSince(NOW).toISOString()).toBe(
       '2026-11-08T16:20:00.000Z',
+    );
+  });
+});
+
+describe('My adventures', () => {
+  const milestone: MemberHomeMilestone = {
+    id: 987_654_321,
+    name: 'Draft the energy-sharing pilot',
+    status: 'in_progress',
+    dueDate: '2026-11-20',
+    questSlug: 'solar-pilot',
+    questName: 'Solar pilot',
+    tasks: { total: 4, done: 1 },
+    spaceSlug: 'hypha-energy',
+    spaceTitle: 'Hypha Energy',
+    spaceLogo: logo,
+  };
+  const task: MemberHomeTask = {
+    id: 987_654_322,
+    slug: 'meter-survey',
+    title: 'Survey the meters',
+    status: 'todo',
+    milestoneName: 'Draft the energy-sharing pilot',
+    milestoneDueDate: '2026-11-20',
+    questSlug: 'solar-pilot',
+    questName: 'Solar pilot',
+    updatedAt: '2026-11-14T10:00:00.000Z',
+    spaceSlug: 'hypha-energy',
+    spaceTitle: 'Hypha Energy',
+    spaceLogo: logo,
+  };
+
+  it('lists quests under way, then milestones, then tasks, and counts all three', () => {
+    const adventures = memberHomeAdventures({
+      quests: [
+        quest({ id: 1, status: 'active' }),
+        quest({ id: 2, status: 'paused' }),
+        quest({ id: 3, status: 'proposed' }),
+        quest({ id: 4, status: 'completed' }),
+      ],
+      milestones: [milestone],
+      tasks: [task],
+    });
+    expect(adventures.quests.map((entry) => entry.id).sort()).toEqual([1, 2]);
+    expect(adventures.milestones).toEqual([milestone]);
+    expect(adventures.tasks).toEqual([task]);
+    expect(adventures.total).toBe(4);
+  });
+
+  it('counts nothing when the viewer has no adventures', () => {
+    expect(
+      memberHomeAdventures({ quests: [], milestones: [], tasks: [] }).total,
+    ).toBe(0);
+  });
+
+  it('orders led quests under way first, then proposed, then completed', () => {
+    expect(
+      orderMemberHomeLedQuests([
+        quest({ id: 4, status: 'completed' }),
+        quest({ id: 3, status: 'proposed' }),
+        quest({ id: 1, status: 'active' }),
+      ]).map((entry) => entry.id),
+    ).toEqual([1, 3, 4]);
+  });
+
+  it('measures milestone progress from its done tasks', () => {
+    expect(memberHomeMilestoneProgress(milestone)).toBe(25);
+    expect(memberHomeMilestoneProgress({ tasks: { total: 0, done: 0 } })).toBe(
+      0,
+    );
+    expect(memberHomeMilestoneProgress({ tasks: { total: 2, done: 5 } })).toBe(
+      100,
     );
   });
 });

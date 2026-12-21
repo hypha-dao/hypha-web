@@ -14,18 +14,7 @@ import { formatQuestTargetShort } from '@hypha-platform/core/space/overview-ops'
 import type { Locale } from '@hypha-platform/i18n';
 import { cn } from '@hypha-platform/ui-utils';
 
-import {
-  HOME_ACTION_TEXT,
-  HomeComingSoon,
-  HomeRowsSkeleton,
-  HomeScrollList,
-  HomeSectionError,
-  HomeSectionHeader,
-  HomeSpaceLine,
-  HomeTag,
-} from './home-ui';
-
-export const MY_QUESTS_ID = 'my-quests';
+import { HOME_ACTION_TEXT, HomeSpaceLine, HomeTag } from './home-ui';
 
 function useQuestDateLabel() {
   const t = useTranslations('HomeFeed');
@@ -56,7 +45,7 @@ function useQuestDateLabel() {
 }
 
 /**
- * Title, space, role (or status on SEE ALL), one calendar date and the
+ * A quest the viewer leads: title, space, status, one calendar date and the
  * milestone bar. The row and its CTA open the quest in a new tab.
  */
 export function HomeQuestRow({
@@ -76,9 +65,9 @@ export function HomeQuestRow({
       ? t('statusProposed')
       : group === 'completed'
       ? t('statusCompleted')
-      : quest.role === 'lead'
-      ? t('roleLead')
-      : t('roleMember');
+      : quest.status === 'paused'
+      ? t('statusPaused')
+      : t('statusActive');
   return (
     <div
       className="relative flex min-w-0 items-center gap-6 border-b border-border bg-card px-5 py-4 transition-colors last:border-b-0 hover:bg-secondary/60"
@@ -157,50 +146,5 @@ export function HomeQuestList({
         <HomeQuestRow key={quest.id} quest={quest} lang={lang} />
       ))}
     </div>
-  );
-}
-
-/** Active quests the viewer leads or is a member of. */
-export function HomeQuestsSection({
-  lang,
-  quests,
-  loading,
-  failed,
-  onRetry,
-}: {
-  lang: Locale;
-  quests: MemberHomeQuest[];
-  loading: boolean;
-  failed: boolean;
-  onRetry: () => void;
-}) {
-  const t = useTranslations('HomeFeed');
-  return (
-    <section
-      className="flex min-w-0 flex-col gap-3"
-      aria-labelledby={MY_QUESTS_ID}
-    >
-      <HomeSectionHeader
-        id={MY_QUESTS_ID}
-        title={t('myQuestsTitle', { count: quests.length })}
-        seeAllHref={`/${lang}/home/quests`}
-      />
-      {loading ? (
-        <HomeRowsSkeleton rowHeight={113} />
-      ) : failed ? (
-        <HomeSectionError section={t('sectionQuests')} onRetry={onRetry} />
-      ) : quests.length === 0 ? (
-        <div className="flex min-w-0 flex-col items-center gap-3 border border-border bg-card px-5 py-7 text-center">
-          <p className="text-[13px] text-muted-foreground">
-            {t('questsEmpty')}
-          </p>
-          <HomeComingSoon>{t('browseQuestsComingSoon')}</HomeComingSoon>
-        </div>
-      ) : (
-        <HomeScrollList maxHeight={334} label={t('questsList')}>
-          <HomeQuestList quests={quests} lang={lang} />
-        </HomeScrollList>
-      )}
-    </section>
   );
 }
