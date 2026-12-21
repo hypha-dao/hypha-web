@@ -124,4 +124,19 @@ describe('space route collisions', () => {
   it('finds no first-level dynamic collisions in any @tab/@aside tree', () => {
     expect(findParallelSlotDynamicCollisions(APP_ROOT)).toEqual([]);
   });
+
+  it('gives every space tab an aside page that clears overlays', () => {
+    const tabs = listRouteSegmentDirs(path.join(DHO_ROOT, '@tab'));
+    expect(tabs.length).toBeGreaterThan(0);
+    expect(
+      fs.existsSync(path.join(DHO_ROOT, '@aside', '[tab]', 'page.tsx')),
+    ).toBe(true);
+
+    for (const tab of tabs) {
+      expect(
+        fs.existsSync(path.join(DHO_ROOT, '@aside', tab, 'page.tsx')),
+        `${tab} needs @aside/${tab}/page.tsx so a soft navigation can clear overlays`,
+      ).toBe(true);
+    }
+  });
 });
