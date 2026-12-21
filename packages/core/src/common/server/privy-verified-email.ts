@@ -3,7 +3,10 @@ import 'server-only';
 import { PrivyClient } from '@privy-io/node';
 
 /** The part of the Privy user lookup this module reads. */
-export type PrivyEmailLookup = (userId: string) => Promise<{
+export type PrivyEmailLookup = (
+  userId: string,
+  signal: AbortSignal,
+) => Promise<{
   linked_accounts?: Array<{
     type: string;
     address?: unknown;
@@ -14,6 +17,9 @@ export type PrivyEmailLookup = (userId: string) => Promise<{
 export type PrivyVerifiedEmailResult =
   | { ok: true; email: string | null }
   | { ok: false; reason: string };
+
+/** For the whole lookup: the SDK's own timeout ends when the response headers arrive. */
+const LOOKUP_DEADLINE_MS = 10_000;
 
 function defaultLookup(): PrivyEmailLookup | null {
   const appId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
@@ -27,7 +33,27 @@ function defaultLookup(): PrivyEmailLookup | null {
     maxRetries: 1,
   });
   // `users().get()` reads an identity token; the lookup by user id is `_get`.
-  return (userId) => privy.users()._get(userId);
+  return (userId, signal) => privy.users()._get(userId, { signal });
+}
+
+/** Rejects at the deadline even when the lookup ignores the signal. */
+async function withDeadline<T>(
+  run: (signal: AbortSignal) => Promise<T>,
+  ms: number,
+): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`no answer after ${ms} ms`));
+      controller.abort();
+    }, ms);
+  });
+  try {
+    return await Promise.race([run(controller.signal), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -38,6 +64,7 @@ function defaultLookup(): PrivyEmailLookup | null {
 export async function findPrivyVerifiedEmail(
   userId: string,
   lookup: PrivyEmailLookup | null = defaultLookup(),
+  deadlineMs = LOOKUP_DEADLINE_MS,
 ): Promise<PrivyVerifiedEmailResult> {
   if (!lookup) {
     return {
@@ -47,7 +74,11 @@ export async function findPrivyVerifiedEmail(
     };
   }
   try {
-    const accounts = (await lookup(userId)).linked_accounts ?? [];
+    const user = await withDeadline(
+      (signal) => lookup(userId, signal),
+      deadlineMs,
+    );
+    const accounts = user.linked_accounts ?? [];
     const find = (type: string) =>
       accounts.find((account) => account.type === type);
     const email = [

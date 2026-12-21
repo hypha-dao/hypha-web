@@ -49,4 +49,19 @@ describe('findPrivyVerifiedEmail', () => {
       ok: false,
     });
   });
+
+  it('gives up on a lookup that never ends, and cancels it', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let signal: AbortSignal | undefined;
+    const result = await findPrivyVerifiedEmail(
+      'did:privy:abc',
+      (_userId, given) => {
+        signal = given;
+        return new Promise(() => undefined);
+      },
+      20,
+    );
+    expect(result).toEqual({ ok: false, reason: 'no answer after 20 ms' });
+    expect(signal?.aborted).toBe(true);
+  });
 });

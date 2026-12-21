@@ -1,49 +1,94 @@
 /**
- * Loads the form of a webinar event from a JSON file (#3086), until there is an editor. With
- * --test-space it first creates the event, with a made-up link, to try the RSVP.
- *
- * It writes only when --host repeats the database host, so a person always reads and types the
- * target. Run it without --host to check the file and see which host is set. A test event is
- * open only on a local host. Elsewhere it is a draft, which nobody can see: the script cannot tell
- * a test database from production, so a person opens it.
+ * Creates or changes a webinar event from one JSON file (#3086), until there is a screen. To
+ * edit, open or close an event, change its file and run this again. `rsvp-events/example.json`
+ * shows the format. A real file holds the join link, so keep it out of the repo.
  *
  * Usage, from packages/core:
- *   pnpm exec tsx scripts/rsvp-event.ts --event=<slug> --form=scripts/rsvp-forms/opt-in.json
- *   ... --host=<host>                        sets the form of an existing event
- *   ... --host=<host> --test-space=<slug>    creates the test event if it is missing
+ *   pnpm exec tsx scripts/rsvp-event.ts --file=<event.json>                shows what would change
+ *   pnpm exec tsx scripts/rsvp-event.ts --file=<event.json> --host=<host>  writes it
  *
- * Once an event has RSVPs, a form that removes a question or an option, or changes what one
- * means, is refused. Requires BRANCH_DB_URL or DEFAULT_DB_URL in the environment.
+ * It writes only when --host repeats the database host, so a person always reads and types the
+ * target. Questions and options cannot be removed while the event is open, nor once it has
+ * RSVPs. Requires BRANCH_DB_URL or DEFAULT_DB_URL in the environment.
  */
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import pg from 'pg';
-import { rsvpFormChangeProblems, rsvpFormSchema } from '../src/rsvp/form';
+import {
+  rsvpEventChangeProblems,
+  rsvpEventFileSchema,
+  type RsvpEventFile,
+} from '../src/rsvp/event-file';
+import { rsvpFormSchema } from '../src/rsvp/form';
 
 const option = (name: string) =>
   process.argv
     .find((arg) => arg.startsWith(`--${name}=`))
     ?.slice(name.length + 3);
 
-async function main() {
-  const slug = option('event');
-  const file = option('form');
-  if (!slug || !file) throw new Error('--event and --form are required');
+const list = (problems: string[]) => problems.map((p) => `\n- ${p}`).join('');
 
-  const parsed = rsvpFormSchema.safeParse(
+function readEvent(file: string): RsvpEventFile {
+  const parsed = rsvpEventFileSchema.safeParse(
     JSON.parse(readFileSync(file, 'utf8')),
   );
   if (!parsed.success)
     throw new Error(
-      `The form is not valid:\n${parsed.error.issues
-        .map((issue) => `- ${issue.path.join('.')}: ${issue.message}`)
-        .join('\n')}`,
+      `The file is not valid:${list(
+        parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`),
+      )}`,
     );
-  const form = parsed.data;
-  console.log(
-    `Form: ${form.questions.length} questions, languages ${Object.keys(
-      form.texts,
-    ).join(', ')} (default ${form.defaultLang})`,
+  return parsed.data;
+}
+
+/** The ids of these slugs, in order. */
+async function idsOf(
+  client: pg.Client,
+  table: 'spaces' | 'people',
+  slugs: string[],
+): Promise<number[]> {
+  const { rows } = await client.query<{ id: number; slug: string }>(
+    `SELECT id, slug FROM ${table} WHERE slug = ANY($1)`,
+    [slugs],
   );
+  return slugs.map((slug) => {
+    const row = rows.find((found) => found.slug === slug);
+    if (!row) throw new Error(`Not found in ${table}: ${slug}`);
+    return row.id;
+  });
+}
+
+/** The columns of the event, as the file wants them. */
+async function columnsOf(client: pg.Client, event: RsvpEventFile) {
+  const [spaceId] = await idsOf(client, 'spaces', [event.space]);
+  return {
+    space_id: spaceId,
+    title: event.title,
+    starts_at: event.startsAt,
+    ends_at: event.endsAt,
+    time_zone: event.timeZone,
+    join_url: event.joinUrl,
+    organiser_person_ids: await idsOf(client, 'people', event.organisers),
+    status: event.status,
+    form: event.form,
+  };
+}
+type Columns = Awaited<ReturnType<typeof columnsOf>>;
+
+/** For the terminal. The join link and the form are only named. */
+function show(column: string, value: unknown, timeZone: string): string {
+  if (value === null || value === undefined) return 'none';
+  if (column === 'join_url') return '(link)';
+  if (column === 'form') return '(form)';
+  if (value instanceof Date)
+    return `${value.toLocaleString('en-GB', { timeZone })} (${timeZone})`;
+  return Array.isArray(value) ? `[${value.join(', ')}]` : String(value);
+}
+
+async function main() {
+  const file = option('file');
+  if (!file) throw new Error('--file is required');
+  const event = readEvent(file);
 
   const url = process.env.BRANCH_DB_URL || process.env.DEFAULT_DB_URL;
   if (!url)
@@ -51,61 +96,90 @@ async function main() {
       'db connectionString (BRANCH_DB_URL or DEFAULT_DB_URL) is not set',
     );
   const client = new pg.Client({ connectionString: url });
-  if (option('host') !== client.host) {
-    console.log(
-      `Nothing written. The database is ${client.database} on ${client.host}. To write there: --host=${client.host}`,
-    );
-    return;
-  }
-  const testSpace = option('test-space');
-  const status = ['localhost', '127.0.0.1', '::1'].includes(client.host)
-    ? 'open'
-    : 'draft';
+  const typedHost = option('host');
+  if (typedHost !== undefined && typedHost !== client.host)
+    throw new Error(`The database host is ${client.host}, not ${typedHost}`);
+  const write = typedHost !== undefined;
 
   await client.connect();
   try {
-    await client.query('BEGIN');
-    if (testSpace) {
-      const { rowCount } = await client.query(
-        `INSERT INTO rsvp_events
-           (slug, space_id, title, starts_at, ends_at, time_zone, join_url, status, form)
-         SELECT $1, id, 'Test episode', now() + interval '7 days',
-           now() + interval '7 days 75 minutes', 'Europe/Lisbon',
-           'https://meet.example.com/test-episode', $4, $3
-         FROM spaces WHERE slug = $2
-         ON CONFLICT (slug) DO NOTHING`,
-        [slug, testSpace, JSON.stringify(form), status],
-      );
-      if (rowCount) console.log(`Created the test event ${slug} (${status})`);
-    }
+    await client.query(write ? 'BEGIN' : 'BEGIN READ ONLY');
+    const next = await columnsOf(client, event);
     // The lock holds off new RSVPs, so none can arrive between the check and the update.
     const { rows } = await client.query(
-      'SELECT id, form FROM rsvp_events WHERE slug = $1 FOR UPDATE',
-      [slug],
+      `SELECT e.*, s.slug AS space, e.updated_at < now() - interval '1 minute' AS settled
+       FROM rsvp_events e JOIN spaces s ON s.id = e.space_id
+       WHERE e.slug = $1 ${write ? 'FOR UPDATE OF e' : ''}`,
+      [event.slug],
     );
-    if (!rows[0]) throw new Error(`no event or space with that slug`);
-    const { rowCount: hasRsvps } = await client.query(
-      'SELECT 1 FROM rsvp_registrations WHERE event_id = $1 LIMIT 1',
-      [rows[0].id],
-    );
-    if (hasRsvps && rows[0].form) {
-      const problems = rsvpFormChangeProblems(
-        rsvpFormSchema.parse(rows[0].form),
-        form,
+    const current = rows[0];
+    if (current) {
+      const { rowCount } = await client.query(
+        'SELECT 1 FROM rsvp_registrations WHERE event_id = $1 LIMIT 1',
+        [current.id],
+      );
+      const problems = rsvpEventChangeProblems(
+        {
+          space: current.space,
+          status: current.status,
+          form: current.form && rsvpFormSchema.parse(current.form),
+          hasRsvps: Boolean(rowCount),
+          settled: current.settled,
+        },
+        event,
       );
       if (problems.length > 0)
-        throw new Error(
-          `The event has RSVPs, so this form is refused:\n- ${problems.join(
-            '\n- ',
-          )}`,
-        );
+        throw new Error(`${event.slug} cannot change:${list(problems)}`);
     }
-    await client.query(
-      'UPDATE rsvp_events SET form = $2, updated_at = now() WHERE id = $1',
-      [rows[0].id, JSON.stringify(form)],
+
+    const changed = (Object.keys(next) as (keyof Columns)[]).filter(
+      (column) => !current || !isDeepStrictEqual(current[column], next[column]),
     );
+    console.log(
+      `${current ? 'Change' : 'Create'} ${event.slug}, in ${
+        client.database
+      } on ${client.host}:`,
+    );
+    for (const column of changed) {
+      const before =
+        current && show(column, current[column], current.time_zone);
+      const after = show(column, next[column], event.timeZone);
+      console.log(
+        `  ${column}: ${
+          before === after
+            ? 'changed'
+            : before
+            ? `${before} -> ${after}`
+            : after
+        }`,
+      );
+    }
+    if (changed.length === 0) return console.log('  nothing');
+    if (!write)
+      return console.log(`Nothing written. To write: --host=${client.host}`);
+
+    const values = changed.map((column) =>
+      column === 'form' ? JSON.stringify(next.form) : next[column],
+    );
+    if (current) {
+      const set = changed.map((column, index) => `${column} = $${index + 2}`);
+      await client.query(
+        `UPDATE rsvp_events SET ${set.join(
+          ', ',
+        )}, updated_at = now() WHERE id = $1`,
+        [current.id, ...values],
+      );
+    } else {
+      const places = changed.map((_, index) => `$${index + 2}`);
+      await client.query(
+        `INSERT INTO rsvp_events (slug, ${changed.join(
+          ', ',
+        )}) VALUES ($1, ${places.join(', ')})`,
+        [event.slug, ...values],
+      );
+    }
     await client.query('COMMIT');
-    console.log(`Saved the form of ${slug}`);
+    console.log('Written.');
   } finally {
     // An open transaction is rolled back when the connection closes.
     await client.end();

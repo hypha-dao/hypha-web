@@ -54,9 +54,15 @@ function answerSchema(question: RsvpQuestion) {
   }
 }
 
+/** Without inherited names, so an unanswered question called `constructor` reads as missing. */
+const ownKeysOnly = (value: unknown) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.assign(Object.create(null), value)
+    : value;
+
 /** The answers to one question list. Keys outside it are refused; empty answers are left out. */
 export function rsvpAnswersSchema(questions: readonly RsvpQuestion[]) {
-  return z
+  const answers = z
     .object(
       Object.fromEntries(
         questions.map((question): [string, z.ZodTypeAny] => [
@@ -77,6 +83,7 @@ export function rsvpAnswersSchema(questions: readonly RsvpQuestion[]) {
           ),
         ) as RsvpAnswers,
     );
+  return z.preprocess(ownKeysOnly, answers);
 }
 
 /**

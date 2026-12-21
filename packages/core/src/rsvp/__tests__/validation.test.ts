@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import optInForm from '../../../scripts/rsvp-forms/opt-in.json';
+import example from '../../../scripts/rsvp-events/example.json';
 import { rsvpFormSchema } from '../form';
 import { referralCodeBase, referralCodeCandidates } from '../referral-code';
 import { rsvpBodySchema } from '../validation';
 
-const schema = rsvpBodySchema(rsvpFormSchema.parse(optInForm).questions);
+const schema = rsvpBodySchema(rsvpFormSchema.parse(example.form).questions);
 const parse = (body: Record<string, unknown>) =>
   schema.safeParse({ attendance: 'live', ...body });
 const value = (body: Record<string, unknown>) =>
@@ -63,6 +63,21 @@ describe('RSVP body', () => {
     ['an object where text goes', { why_here: { a: 1 } }],
   ])('refuses %s', (_name, answers) => {
     expect(parse({ answers }).success).toBe(false);
+  });
+
+  it('keeps a question with an inherited name optional', () => {
+    const named = rsvpBodySchema([
+      { key: 'constructor', type: 'text', maxLength: 10 },
+    ]);
+    const answersOf = (body: object) =>
+      named.parse({ attendance: 'live', ...body }).answers;
+    expect(answersOf({})).toEqual({});
+    expect(answersOf({ answers: {} })).toEqual({});
+    expect(answersOf({ answers: { constructor: 'x' } })).toEqual({
+      constructor: 'x',
+    });
+    for (const answers of [[], 'x', null])
+      expect(parse({ answers }).success).toBe(false);
   });
 
   it('never refuses an RSVP over its ref or UTM values', () => {

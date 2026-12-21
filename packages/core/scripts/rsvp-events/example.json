@@ -1,0 +1,134 @@
+{
+  "slug": "test-episode",
+  "space": "your-space-slug",
+  "title": "Test episode",
+  "startsAt": "2030-01-15T14:00:00+00:00",
+  "endsAt": "2030-01-15T15:15:00+00:00",
+  "timeZone": "Europe/Lisbon",
+  "joinUrl": "https://meet.example.com/test-episode",
+  "organisers": [],
+  "status": "draft",
+  "form": {
+    "defaultLang": "en",
+    "questions": [
+      {
+        "key": "domains",
+        "type": "multiple",
+        "options": [
+          "community_commons",
+          "business_teams",
+          "cooperatives_daos",
+          "energy_regeneration",
+          "civic_local_government",
+          "culture_arts_festivals",
+          "wellbeing_care",
+          "capital_philanthropy",
+          "something_else"
+        ]
+      },
+      {
+        "key": "why_here",
+        "type": "text",
+        "maxLength": 500
+      },
+      {
+        "key": "earlier_spaces",
+        "type": "text",
+        "maxLength": 300
+      },
+      {
+        "key": "frontiers",
+        "type": "multiple",
+        "options": [
+          "signals",
+          "collective_intelligence",
+          "sense_making",
+          "open_agreements",
+          "value_flows",
+          "human_judgment",
+          "action_realization",
+          "impact_feedback"
+        ]
+      },
+      {
+        "key": "journey",
+        "type": "scale",
+        "min": 0,
+        "max": 10
+      },
+      {
+        "key": "whats_next",
+        "type": "single",
+        "options": [
+          "gathering_information",
+          "ready_to_experiment",
+          "explore_deploying"
+        ]
+      },
+      {
+        "key": "invited_by",
+        "type": "text",
+        "maxLength": 200
+      }
+    ],
+    "texts": {
+      "en": {
+        "title": "Test episode",
+        "questions": {
+          "domains": {
+            "label": "Which domain are you working in?",
+            "help": "Pick any.",
+            "options": {
+              "community_commons": "Community & commons",
+              "business_teams": "Business & teams",
+              "cooperatives_daos": "Cooperatives & DAOs",
+              "energy_regeneration": "Energy & regeneration",
+              "civic_local_government": "Civic & local government",
+              "culture_arts_festivals": "Culture, arts & festivals",
+              "wellbeing_care": "Wellbeing & care",
+              "capital_philanthropy": "Capital & philanthropy",
+              "something_else": "Something else"
+            }
+          },
+          "why_here": {
+            "label": "Why are you here?",
+            "help": "A sentence is plenty"
+          },
+          "earlier_spaces": {
+            "label": "Which Spaces or organizations did you create or join?",
+            "help": "e.g. the Space name, or the org you set up"
+          },
+          "frontiers": {
+            "label": "Which frontiers would you like to experiment with first?",
+            "help": "Pick any that speak to you.",
+            "options": {
+              "signals": "Signals arise",
+              "collective_intelligence": "Collective intelligence",
+              "sense_making": "Sense making together",
+              "open_agreements": "Agreements in the open",
+              "value_flows": "Value flows fairly",
+              "human_judgment": "Human judgment",
+              "action_realization": "Action and realization",
+              "impact_feedback": "Impact that feeds back"
+            }
+          },
+          "journey": {
+            "label": "Where are you on your Hypha journey?",
+            "help": "0 = I see the vision, 10 = power builder"
+          },
+          "whats_next": {
+            "label": "What’s next for your journey?",
+            "options": {
+              "gathering_information": "I’m information gathering",
+              "ready_to_experiment": "I’m ready to try an experiment",
+              "explore_deploying": "I’d like to explore deploying"
+            }
+          },
+          "invited_by": {
+            "label": "Who invited you?"
+          }
+        }
+      }
+    }
+  }
+}

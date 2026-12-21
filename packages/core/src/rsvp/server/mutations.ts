@@ -48,6 +48,7 @@ const keepFirst = (column: AnyColumn) =>
  *   - the answers, names, email, attendance and language are replaced, and so are the consents;
  *   - the first referrer stays, with the `ref` that named them. While there is no referrer, a
  *     `ref` that resolves to one is taken. The first UTM values stay;
+ *   - nobody becomes their own referrer: the profile may have been linked after the caller read it;
  *   - `person_id` is left alone: `linkRsvpsToPerson` fills it.
  */
 export async function upsertRsvpRegistration(
@@ -55,6 +56,10 @@ export async function upsertRsvpRegistration(
   { db }: DbConfig,
 ): Promise<RsvpRegistration> {
   const t = rsvpRegistrations;
+  /** The new referrer, unless it is the guest: `person_id` here is the row's latest value. */
+  const newReferrer = sql`NULLIF(${incoming(t.referrerPersonId)}, ${
+    t.personId
+  })`;
   const [row] = await db
     .insert(t)
     .values(input)
@@ -69,12 +74,12 @@ export async function upsertRsvpRegistration(
         lang: incoming(t.lang),
         contactConsentAt: keepConsentTime(t.contactConsentAt),
         participantsConsentAt: keepConsentTime(t.participantsConsentAt),
-        rawRef: sql`CASE WHEN ${t.referrerPersonId} IS NULL AND ${incoming(
-          t.referrerPersonId,
-        )} IS NOT NULL THEN ${incoming(t.rawRef)} ELSE ${keepFirst(
+        rawRef: sql`CASE WHEN ${
+          t.referrerPersonId
+        } IS NULL AND ${newReferrer} IS NOT NULL THEN ${incoming(
           t.rawRef,
-        )} END`,
-        referrerPersonId: keepFirst(t.referrerPersonId),
+        )} ELSE ${keepFirst(t.rawRef)} END`,
+        referrerPersonId: sql`COALESCE(${t.referrerPersonId}, ${newReferrer})`,
         utm: keepFirst(t.utm),
         updatedAt: sql`now()`,
       },

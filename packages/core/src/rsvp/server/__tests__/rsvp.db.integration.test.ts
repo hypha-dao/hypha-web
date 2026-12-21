@@ -27,6 +27,7 @@ vi.mock('../../../common/server/privy-verified-email', () => ({
 }));
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
+import { upsertRsvpRegistration } from '../mutations';
 import { getMyRsvp, saveMyRsvp } from '../rsvp';
 
 const TEST_DB_URL = process.env.RSVP_TEST_DATABASE_URL;
@@ -260,6 +261,46 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
     expect(await rowsOf('other')).toMatchObject([
       { person_id: ada, raw_ref: 'ada', referrer_person_id: null },
     ]);
+  });
+
+  it('names nobody as their own referrer when the profile was linked during the save', async () => {
+    const [ada, bob] = [await addPerson('ada'), await addPerson('bob')];
+    await save('ada');
+    const [linked] = await rowsOf('ada');
+    // A save that read the account before it had a profile, and the ref of that same person.
+    const late = (rawRef: string, referrerPersonId: number) =>
+      upsertRsvpRegistration(
+        {
+          eventId: linked.event_id,
+          sub: 'rsvp-test-ada',
+          personId: null,
+          email: 'ada@example.test',
+          firstName: 'Ada',
+          lastName: 'Test',
+          attendance: 'live',
+          answers: {},
+          lang: 'en',
+          contactConsentAt: null,
+          participantsConsentAt: null,
+          rawRef,
+          referrerPersonId,
+          utm: null,
+        },
+        ctx,
+      );
+    expect(await late('ada', ada)).toMatchObject({
+      personId: ada,
+      rawRef: 'ada',
+      referrerPersonId: null,
+    });
+    expect(await late('bob', bob)).toMatchObject({
+      rawRef: 'bob',
+      referrerPersonId: bob,
+    });
+    expect(await late('ada', ada)).toMatchObject({
+      rawRef: 'bob',
+      referrerPersonId: bob,
+    });
   });
 
   it('gives people with the same nickname different codes that survive a rename', async () => {

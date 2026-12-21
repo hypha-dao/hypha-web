@@ -101,6 +101,24 @@ async function inviteCodeFor(person: RsvpPerson, { db }: DbConfig) {
   }
 }
 
+/**
+ * Complete the RSVPs of an account that has a profile. A failure never hides a saved RSVP: the
+ * account's next request tries again. Only the error's code or name is logged.
+ */
+async function tryLinkRsvps(
+  sub: string,
+  person: RsvpPerson | null,
+  { db }: DbConfig,
+) {
+  if (!person) return;
+  try {
+    await linkRsvpsToPerson({ sub, personId: person.id }, { db });
+  } catch (error) {
+    const { code, name } = (error ?? {}) as { code?: string; name?: string };
+    console.error('rsvp: could not link the RSVPs:', code ?? name);
+  }
+}
+
 async function toMyRsvp(
   event: RsvpEvent,
   registration: RsvpRegistration | null,
@@ -144,9 +162,7 @@ export async function getMyRsvp(
     findRsvpRegistration({ eventId: event.id, sub }, { db }),
     findRsvpPerson({ sub }, { db }),
   ]);
-  if (person) {
-    await linkRsvpsToPerson({ sub, personId: person.id }, { db });
-  }
+  await tryLinkRsvps(sub, person, { db });
   return {
     ok: true,
     value: await toMyRsvp(event, registration, person, { db }),
@@ -225,8 +241,6 @@ export async function saveMyRsvp(
     { db },
   );
   // Also the RSVPs of other events, made before the profile.
-  if (person) {
-    await linkRsvpsToPerson({ sub, personId: person.id }, { db });
-  }
+  await tryLinkRsvps(sub, person, { db });
   return { ok: true, value: await toMyRsvp(event, saved, person, { db }) };
 }

@@ -374,6 +374,23 @@ describe('saveMyRsvp', () => {
     },
   );
 
+  it('still answers when linking the profile fails, and logs no details', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mocks.findRsvpPerson.mockResolvedValue(person);
+    mocks.findRsvpRegistration.mockResolvedValue(row());
+    mocks.linkRsvpsToPerson.mockRejectedValue(
+      Object.assign(new Error('detail-sentinel'), { code: '57014' }),
+    );
+    const answered = { ok: true, value: { joinUrl: JOIN_URL } };
+    expect(await save()).toMatchObject(answered);
+    expect(
+      await getMyRsvp({ eventSlug: 'episode', sub: SUB }, ctx),
+    ).toMatchObject(answered);
+    expect(mocks.linkRsvpsToPerson).toHaveBeenCalledTimes(2);
+    expect(log.mock.calls.flat().join()).toContain('57014');
+    expect(log.mock.calls.flat().join()).not.toContain('detail-sentinel');
+  });
+
   it('still answers when the invite code fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     mocks.findRsvpPerson.mockResolvedValue(person);
