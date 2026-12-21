@@ -7,6 +7,7 @@ import { usePeopleFileUploads } from './use-people-file-uploads';
 import type { ProfileFormData } from './profile-form-data';
 import { useSWRConfig } from 'swr';
 import {
+  clearPendingLoginEntry,
   resolveSignupDestination,
   useAuthentication,
 } from '@hypha-platform/authentication';
@@ -121,8 +122,8 @@ export const useCreateProfile = (
         }
 
         const lang = params?.lang;
-        // Space/invite return path wins. Otherwise /{lang} (last space →
-        // membership → Network) so phone Focus is not left on Home.
+        // Space/invite return path wins. Otherwise Home, which greets a person
+        // in no space with Getting started and spaces to join.
         const nextPath = resolveSignupDestination({
           lang: typeof lang === 'string' ? lang : undefined,
         });
@@ -132,9 +133,11 @@ export const useCreateProfile = (
         await mutate(['/api/v1/people/me', token], createdProfile, {
           revalidate: false,
         });
-        // Clear this before navigating. Left set, the space page replaces the
-        // URL with the path alone and an invite banner unmounts.
+        // Clear these before navigating. Left set, the header's sign-in
+        // redirect sends Home on to the last space or Network, and a space
+        // page replaces the URL with the path alone so an invite banner unmounts.
         setLoggingIn(false);
+        clearPendingLoginEntry();
         router.replace(nextPath);
         return createdProfile;
       } catch (err) {

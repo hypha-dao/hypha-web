@@ -117,28 +117,28 @@ export function resolvePostAuthRedirectPathOrDefault(
 }
 
 /**
- * Finished signup destination (phone Focus included):
+ * Finished signup destination:
  * 1. Stored space/invite return path — always followed (`saveAuthReturnPath`
  *    only stores `/dho/...`, so invites and plain space links both win).
- * 2. Otherwise bare `/{lang}` (last space → membership → Network), not Home.
+ * 2. Otherwise Home, which greets a person in no space with Getting started
+ *    and spaces to join.
  */
 export function resolveSignupDestination({
   lang,
-  homePath: _homePath,
+  homePath,
 }: {
   lang?: string;
-  /** Kept for callers; unused. Entry path replaced Home. */
   homePath?: string;
 }): string {
-  const entryPath = accountLoginEntryPath(lang);
+  const destination = homePath ?? accountHomePath(lang);
   const returnPath = resolvePostAuthRedirectPath({
     pathname: '',
     lang,
-    baseRedirectPath: entryPath,
+    baseRedirectPath: destination,
   });
   // Only DHO paths are ever stored; follow every one (invite or space link).
   if (returnPath) return returnPath;
-  return entryPath;
+  return destination;
 }
 
 /**
@@ -156,8 +156,9 @@ export function keepSpaceInviteSearch(path: string, search: string): string {
 /**
  * Authenticated entry. A Privy session with no `people` row opens the welcome
  * flow. A session that already has a profile opens Home (explicit home links).
- * Returning sign-in and finished signup (when no space/invite return) use
- * {@link accountLoginEntryPath} — last space → membership → Network.
+ * Returning sign-in (when no space/invite return) uses
+ * {@link accountLoginEntryPath} — last space → membership → Network; finished
+ * signup opens Home ({@link resolveSignupDestination}).
  * Never `/interactive-create` (space AI) and never `/my-spaces`.
  */
 export function resolveAccountEntryPath({
