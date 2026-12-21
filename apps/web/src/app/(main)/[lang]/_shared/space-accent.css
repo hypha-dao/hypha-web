@@ -645,8 +645,10 @@ html:has([data-space-theme='fixed']) .text-accent-contrast {
  * turns a square tile into a circle and a template card into an oval.
  * Full-width rows (memory menu, message filters, conversation list) and
  * overlay hit-targets (`inset-0` on a card) are buttons as well: 999px
- * turns those into giant pills or circles. Tabs and menus keep their
- * shape. Portaled space UI is marked with data-space-accent-scope.
+ * turns those into giant pills or circles. Vote arrows are square icon
+ * buttons inside a square cell; 999px turns the selected arrow into a
+ * circle and the stacked list control into a circle. Tabs and menus keep
+ * their shape. Portaled space UI is marked with data-space-accent-scope.
  * Application chrome outside that mark stays square. The white-label
  * header, side menu, and phone bar sit inside the space frame, so they
  * carry data-app-chrome and the shape rules skip them.
@@ -654,12 +656,16 @@ html:has([data-space-theme='fixed']) .text-accent-contrast {
 [data-space-button='soft']
   :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full):not(
     .w-full
-  ):not(.inset-0):not([role='tab']):not([data-app-chrome] *),
+  ):not(.inset-0):not([role='tab']):not([data-upvote-cell] *):not(
+    [data-app-chrome] *
+  ),
 html:has([data-space-button='soft'])
   [data-space-accent-scope]
   :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full):not(
     .w-full
-  ):not(.inset-0):not([role='tab']):not([data-app-chrome] *),
+  ):not(.inset-0):not([role='tab']):not([data-upvote-cell] *):not(
+    [data-app-chrome] *
+  ),
 [data-space-button='soft']
   div.border:not(.rounded-full):not(:has(div)):not([data-app-chrome] *),
 html:has([data-space-button='soft'])
@@ -672,18 +678,22 @@ html:has([data-space-button='soft'])
   :is(
     button:not(.flex-col):not(.h-full):not(.w-full):not(.inset-0):not(
         [role='tab']
-      ),
+      ):not([data-upvote-cell] *),
     a.inline-flex:not(.w-full):not(.inset-0):not([role='tab']),
-    .inline-flex.rounded-none.border:not(.w-full):not([role='tab'])
+    .inline-flex.rounded-none.border:not(.w-full):not([role='tab']):not(
+        [data-upvote-cell]
+      )
   ):not(.rounded-full):not([data-app-chrome] *),
 html:has([data-space-button='pill'])
   [data-space-accent-scope]
   :is(
     button:not(.flex-col):not(.h-full):not(.w-full):not(.inset-0):not(
         [role='tab']
-      ),
+      ):not([data-upvote-cell] *),
     a.inline-flex:not(.w-full):not(.inset-0):not([role='tab']),
-    .inline-flex.rounded-none.border:not(.w-full):not([role='tab'])
+    .inline-flex.rounded-none.border:not(.w-full):not([role='tab']):not(
+        [data-upvote-cell]
+      )
   ):not(.rounded-full):not([data-app-chrome] *) {
   border-radius: 999px;
 }
@@ -1511,10 +1521,15 @@ html[data-theme='dark']:has([data-space-look='brand']),
   );
 }
 
+/*
+ * Overlay hit-targets are buttons too. A raised or selected fill on that
+ * button paints over the card image. Vote arrows keep their own selected
+ * fill; an unselected raised fill turns each arrow into a tile.
+ */
 html:has([data-space-look='brand'])
   :is(button, [role='button'])[aria-pressed='true']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full) {
+  ):not(.flex-col):not(.h-full):not(.inset-0) {
   background-color: var(
     --space-theme-toggle,
     color-mix(
@@ -1533,15 +1548,15 @@ html:has([data-space-look='brand'])
 html.dark:has([data-space-look='brand'])
   :is(button, [role='button'])[aria-pressed='true']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full),
+  ):not(.flex-col):not(.h-full):not(.inset-0),
 html.dark-theme:has([data-space-look='brand'])
   :is(button, [role='button'])[aria-pressed='true']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full),
+  ):not(.flex-col):not(.h-full):not(.inset-0),
 html[data-theme='dark']:has([data-space-look='brand'])
   :is(button, [role='button'])[aria-pressed='true']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full) {
+  ):not(.flex-col):not(.h-full):not(.inset-0) {
   background-color: var(
     --space-theme-toggle-dark,
     color-mix(
@@ -1564,7 +1579,7 @@ html[data-theme='dark']:has([data-space-look='brand'])
 html:has([data-space-look='brand'][data-space-raised])
   :is(button, [role='button'])[aria-pressed='false']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full) {
+  ):not(.flex-col):not(.h-full):not(.inset-0):not([data-upvote-cell] *) {
   background-color: var(--space-theme-raised) !important;
   color: var(--space-theme-ink) !important;
 }
@@ -1572,15 +1587,15 @@ html:has([data-space-look='brand'][data-space-raised])
 html.dark:has([data-space-look='brand'][data-space-raised])
   :is(button, [role='button'])[aria-pressed='false']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full),
+  ):not(.flex-col):not(.h-full):not(.inset-0):not([data-upvote-cell] *),
 html.dark-theme:has([data-space-look='brand'][data-space-raised])
   :is(button, [role='button'])[aria-pressed='false']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full),
+  ):not(.flex-col):not(.h-full):not(.inset-0):not([data-upvote-cell] *),
 html[data-theme='dark']:has([data-space-look='brand'][data-space-raised])
   :is(button, [role='button'])[aria-pressed='false']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full) {
+  ):not(.flex-col):not(.h-full):not(.inset-0):not([data-upvote-cell] *) {
   background-color: var(
     --space-theme-raised-dark,
     var(--space-theme-raised)
