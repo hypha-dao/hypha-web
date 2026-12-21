@@ -146,6 +146,8 @@ export function LiveSpaceHero({
             logoAlt={resolvedTitle}
             links={resolvedLinks}
             leadImageUrl={resolvedLeadImageUrl}
+            themeBanner={fixedTheme?.template === 'energy'}
+            brandBanner={fixedTheme?.template === 'brand'}
           />
         </div>
       ) : null}

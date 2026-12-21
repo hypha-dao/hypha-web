@@ -248,6 +248,7 @@ export function SignalUpvoteCellChrome({
       data-testid="signal-upvote-cell"
       data-vote-direction={selected ?? 'none'}
       {...groupProps}
+      data-upvote-cell=""
       className={cn(
         'inline-flex rounded-none border bg-transparent',
         layout === 'stack'

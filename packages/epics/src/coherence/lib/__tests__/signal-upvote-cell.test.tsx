@@ -38,6 +38,7 @@ describe('SignalUpvoteCellChrome', () => {
     expect(down.getAttribute('title')).toBeNull();
     expect(cell.className).toContain('rounded-none');
     expect(cell.className).not.toContain('rounded-full');
+    expect(cell.getAttribute('data-upvote-cell')).toBe('');
     expect(cell.textContent).not.toContain('Net');
     expect(up.compareDocumentPosition(figure)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
