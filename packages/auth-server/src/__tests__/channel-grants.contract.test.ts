@@ -1044,7 +1044,12 @@ run('channel grants and channel MCP resources', () => {
         )
       )[0]!.id;
       const onAms = await connect(AMS);
-      const onHypha = await connect(t.MCP_HYPHA, READ, [1]);
+      // A Space of its own: a grant on the Hypha channel names Spaces that exist there.
+      const [space] = await q<{ id: number }>(
+        `insert into spaces (title, slug) values ('grants-disconnect', 'grants-disconnect')
+         on conflict (slug) do update set title = excluded.title returning id`,
+      );
+      const onHypha = await connect(t.MCP_HYPHA, READ, [space!.id]);
       expect(onAms.token?.status).toBe(200);
       expect(onHypha.token?.status).toBe(200);
       // Each token row carries its channel (the consent reference).
@@ -1073,7 +1078,7 @@ run('channel grants and channel MCP resources', () => {
       const r = await refresh(onHypha.token!.body.refresh_token, [t.MCP_HYPHA]);
       expect(r.status).toBe(200);
       expect(await readGrant(s.pool, h.PERSON, APP, HYPHA_CHANNEL_ID)).toEqual([
-        1,
+        space!.id,
       ]);
       const left = await listConnectedApps(s.pool, h.PERSON);
       expect(left.map((a) => a.channelId)).toEqual([HYPHA_CHANNEL_ID]);
