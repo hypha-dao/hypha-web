@@ -14,6 +14,8 @@ type Props = {
   src: string;
   /** Brand covers stay uncovered: no scrim, wash, or fade to black. */
   plain?: boolean;
+  /** Fired when the cover request fails, so the banner can restore its fill. */
+  onError?: () => void;
 };
 
 /**
@@ -38,7 +40,7 @@ function clampParallaxScrollY(scrollY: number): number {
  * Visual stack matches production (photo + light/dark overlays, accent wash,
  * skylight). Geometry stays craft-densify (compact plate coverage).
  */
-export function CompactSpaceBannerLead({ src, plain = false }: Props) {
+export function CompactSpaceBannerLead({ src, plain = false, onError }: Props) {
   const [ready, setReady] = React.useState(false);
   const [imageFailed, setImageFailed] = React.useState(false);
   const mainScrollY = useMainColumnScrollY();
@@ -157,6 +159,7 @@ export function CompactSpaceBannerLead({ src, plain = false }: Props) {
                 );
               }
               setImageFailed(true);
+              onError?.();
             }}
           />
         </div>

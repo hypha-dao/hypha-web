@@ -11,6 +11,11 @@ import {
   isSafeImageUrl,
   isUploadedSpaceLeadImage,
 } from '../utils/safe-image-url';
+import {
+  parseHexColor,
+  sampleBrandBannerTextTone,
+  type BrandBannerCoverTone,
+} from '../utils/brand-banner-text-tone';
 import { APP_CHROME_SUBTLE_SQUARE_RADIUS } from '../../common/chrome-radius';
 
 export { APP_CHROME_SUBTLE_SQUARE_RADIUS };
@@ -67,8 +72,9 @@ type CompactSpaceBannerCommon = {
   footerTrailing?: React.ReactNode;
   className?: string;
   /**
-   * Energy keeps the saved theme on the banner, including over a lead image.
-   * Hypha keeps the image, including a plate sampled from the avatar.
+   * Energy: an uploaded cover photo stays visible. With no upload, the banner
+   * uses the Energy theme fill. Hypha keeps the image, including a plate
+   * sampled from the avatar.
    */
   themeBanner?: boolean;
   /**
@@ -141,8 +147,40 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
     leadImageUrl,
     defaultLeadImageSrc,
   );
+  const [leadFailed, setLeadFailed] = React.useState(false);
+  React.useEffect(() => {
+    setLeadFailed(false);
+  }, [textureSrc]);
   const brandThemeFill = brandBanner && !uploadedLead;
-  const showLeadPhoto = Boolean(textureSrc) && !themeBanner && !brandThemeFill;
+  const energyThemeFill = themeBanner && (!uploadedLead || leadFailed);
+  const showLeadPhoto =
+    Boolean(textureSrc) && !energyThemeFill && !brandThemeFill;
+  const brandPhoto = brandBanner && showLeadPhoto;
+  const sectionRef = React.useRef<HTMLElement>(null);
+  const [brandPhotoTone, setBrandPhotoTone] =
+    React.useState<BrandBannerCoverTone | null>(null);
+
+  React.useEffect(() => {
+    if (!brandPhoto || !textureSrc) {
+      setBrandPhotoTone(null);
+      return;
+    }
+    let cancelled = false;
+    const inkRaw = sectionRef.current
+      ? getComputedStyle(sectionRef.current)
+          .getPropertyValue('--space-theme-ink')
+          .trim()
+      : '';
+    const ink = parseHexColor(inkRaw) ?? undefined;
+    void sampleBrandBannerTextTone(textureSrc, ink ?? undefined).then(
+      (tone) => {
+        if (!cancelled) setBrandPhotoTone(tone);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [brandPhoto, textureSrc]);
 
   const safeLinks =
     links?.filter((l) => typeof l === 'string' && isSafeExternalUrl(l)) ?? [];
@@ -225,6 +263,7 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
 
   return (
     <section
+      ref={sectionRef}
       className={cn(
         /*
          * Light paper: the cover ends at its own edge, then #fbfaf8. A border
@@ -245,9 +284,12 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
           ? 'photo'
           : undefined
       }
+      data-space-banner-tone={
+        brandPhoto && brandPhotoTone ? brandPhotoTone : undefined
+      }
     >
       {/* Lead image — next/image with sized srcset; overlays unchanged */}
-      {themeBanner ? (
+      {energyThemeFill ? (
         <div
           className="pointer-events-none absolute inset-0 z-0"
           style={{
@@ -264,7 +306,11 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
         />
       ) : showLeadPhoto ? (
         <>
-          <CompactSpaceBannerLead src={textureSrc} plain={brandBanner} />
+          <CompactSpaceBannerLead
+            src={textureSrc}
+            plain={brandBanner}
+            onError={() => setLeadFailed(true)}
+          />
         </>
       ) : (
         <>
