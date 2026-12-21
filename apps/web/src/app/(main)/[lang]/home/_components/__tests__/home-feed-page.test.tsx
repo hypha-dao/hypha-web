@@ -54,6 +54,7 @@ vi.mock('../home-shell', () => ({
     feed: gate.feed,
     retry: () => undefined,
     refreshFeed: () => undefined,
+    markVoted: () => undefined,
     greetingName: 'Vlad',
     personSlug: 'vlad',
   }),
@@ -74,7 +75,6 @@ vi.mock('../home-signals', () => ({
 }));
 vi.mock('../home-proposal-modal', () => ({ HomeProposalModal: () => null }));
 vi.mock('../use-home-feed', () => ({
-  markProposalVoted: () => undefined,
   useHomeRecommendations: () => ({
     recommendations: {
       spaces: [

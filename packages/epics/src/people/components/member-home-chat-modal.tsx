@@ -58,6 +58,8 @@ type MemberHomeChatModalProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   greeting: string;
+  /** Where focus goes once the modal closes; the page has no Radix trigger. */
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 /**
@@ -70,6 +72,7 @@ export function MemberHomeChatModal({
   open,
   onOpenChange,
   greeting,
+  onCloseAutoFocus,
 }: MemberHomeChatModalProps) {
   const t = useTranslations('MemberHome');
   const tHome = useTranslations('HomeFeed');
@@ -90,6 +93,7 @@ export function MemberHomeChatModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         hideCloseButton
+        onCloseAutoFocus={onCloseAutoFocus}
         overlayClassName="bg-[color-mix(in_srgb,var(--hypha-ink)_45%,transparent)]"
         className={cn(
           '@container/home flex flex-col gap-0 overflow-hidden border-foreground bg-page-background p-0',

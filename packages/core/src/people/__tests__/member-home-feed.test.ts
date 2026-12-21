@@ -13,6 +13,7 @@ import {
   memberHomeSpaceMonogram,
   orderMemberHomeCalls,
   proposalTimeLeft,
+  rollMemberHomeCallsWindow,
   selectOpenUnvotedProposals,
   sortMemberHomeProposals,
   sortMemberHomeSpaces,
@@ -238,6 +239,20 @@ describe('call actions', () => {
       NOW,
     );
     expect(ordered.map((item) => item.id)).toEqual(['live', 'soon', 'later']);
+  });
+
+  it('keeps the calls window until the local day rolls over', () => {
+    const local = (day: number, hour: number) =>
+      new Date(2026, 10, day, hour, 0, 0, 0);
+    const current = {
+      from: local(15, 0),
+      to: local(22, 0),
+    };
+    expect(rollMemberHomeCallsWindow(current, local(15, 23))).toBe(current);
+    expect(rollMemberHomeCallsWindow(current, local(16, 0))).toEqual({
+      from: local(16, 0),
+      to: local(23, 0),
+    });
   });
 
   it('splits today from the rest of the week in the viewer’s zone', () => {

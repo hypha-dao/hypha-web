@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -11,6 +12,7 @@ import useSWR from 'swr';
 import { useAuthentication } from '@hypha-platform/authentication';
 import {
   memberHomeCallsWindow,
+  rollMemberHomeCallsWindow,
   type MemberHomeFeed,
   type MemberHomeRecommendations,
 } from '@hypha-platform/core/member-home-feed';
@@ -38,18 +40,25 @@ async function fetchWithToken<T>(url: string, token: string): Promise<T> {
 }
 
 /**
- * Proposals voted on in this session. The chain read behind the feed can lag a
- * just-mined vote; this keeps the voted row off Home and the SEE ALL list.
+ * Proposals each member voted on in this tab. The chain read behind the feed
+ * can lag a just-mined vote; this keeps the voted row off Home and the SEE ALL
+ * list. Keyed by member, so another account signing in here sees its own list.
  */
-const votedProposalIds = new Set<number>();
+const votedByMember = new Map<string, ReadonlySet<number>>();
 const votedListeners = new Set<() => void>();
-let votedSnapshot: ReadonlySet<number> = new Set();
+const NO_VOTES: ReadonlySet<number> = new Set();
 
-export function markProposalVoted(id: number) {
-  if (votedProposalIds.has(id)) return;
-  votedProposalIds.add(id);
-  votedSnapshot = new Set(votedProposalIds);
+export function markProposalVoted(memberId: string, id: number) {
+  const current = votedByMember.get(memberId) ?? NO_VOTES;
+  if (current.has(id)) return;
+  votedByMember.set(memberId, new Set([...current, id]));
   for (const listener of votedListeners) listener();
+}
+
+export function readVotedProposalIds(
+  memberId: string | null,
+): ReadonlySet<number> {
+  return (memberId && votedByMember.get(memberId)) || NO_VOTES;
 }
 
 function subscribeVoted(listener: () => void) {
@@ -59,12 +68,34 @@ function subscribeVoted(listener: () => void) {
   };
 }
 
-export function useVotedProposalIds(): ReadonlySet<number> {
+export function useVotedProposalIds(
+  memberId: string | null,
+): ReadonlySet<number> {
   return useSyncExternalStore(
     subscribeVoted,
-    () => votedSnapshot,
-    () => votedSnapshot,
+    () => readVotedProposalIds(memberId),
+    () => NO_VOTES,
   );
+}
+
+/** Today plus the coming week, moved forward when the local day rolls over. */
+export function useHomeCallsWindow(): { from: Date; to: Date } {
+  const [callsWindow, setCallsWindow] = useState(() =>
+    memberHomeCallsWindow(new Date()),
+  );
+  useEffect(() => {
+    const roll = () =>
+      setCallsWindow((current) =>
+        rollMemberHomeCallsWindow(current, new Date()),
+      );
+    const id = window.setInterval(roll, 60_000);
+    document.addEventListener('visibilitychange', roll);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', roll);
+    };
+  }, []);
+  return callsWindow;
 }
 
 function useHomeToken() {
@@ -89,7 +120,7 @@ function useHomeToken() {
 export function useHomeFeed() {
   const { memberId, ready, authLoading, authenticated, jwtRef } =
     useHomeToken();
-  const [callsWindow] = useState(() => memberHomeCallsWindow(new Date()));
+  const callsWindow = useHomeCallsWindow();
   const key = ready
     ? ([
         '/api/v1/people/me/home',
@@ -100,13 +131,15 @@ export function useHomeFeed() {
     : null;
   const { data, error, isLoading, mutate } = useSWR<MemberHomeFeed | null>(
     key,
-    async () => {
+    async ([, , from, to]: readonly [
+      string,
+      string | null,
+      string,
+      string,
+    ]) => {
       const token = jwtRef.current;
       if (!token) throw new Error('Access token not ready');
-      const params = new URLSearchParams({
-        from: callsWindow.from.toISOString(),
-        to: callsWindow.to.toISOString(),
-      });
+      const params = new URLSearchParams({ from, to });
       try {
         return await fetchWithToken<MemberHomeFeed>(
           `/api/v1/people/me/home?${params.toString()}`,
@@ -125,7 +158,7 @@ export function useHomeFeed() {
       keepPreviousData: true,
     },
   );
-  const voted = useVotedProposalIds();
+  const voted = useVotedProposalIds(memberId);
   const feed = useMemo(() => {
     if (!data) return data;
     if (voted.size === 0) return data;
@@ -137,6 +170,12 @@ export function useHomeFeed() {
   const retry = useCallback(() => {
     void mutate();
   }, [mutate]);
+  const markVoted = useCallback(
+    (proposalId: number) => {
+      if (memberId) markProposalVoted(memberId, proposalId);
+    },
+    [memberId],
+  );
   return {
     feed,
     error,
@@ -144,6 +183,7 @@ export function useHomeFeed() {
     authenticated,
     authLoading,
     retry,
+    markVoted,
   };
 }
 
@@ -179,6 +219,7 @@ export function useHomeRecommendations({
         spaces: String(spaces),
         quests: String(quests),
       });
+      if (includeMemberSpaces) params.set('include', 'member-spaces');
       return fetchWithToken<MemberHomeRecommendations>(
         `/api/v1/people/me/home/recommendations?${params.toString()}`,
         token,

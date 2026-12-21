@@ -25,7 +25,6 @@ import {
 import { HomeSignalsSection } from './home-signals';
 import { HOME_HEADING_FONT, HomeRowsSkeleton } from './home-ui';
 import { HomeYourSpaces } from './home-your-spaces';
-import { markProposalVoted } from './use-home-feed';
 
 export const WAITING_ON_YOU_ID = 'waiting-on-you';
 
@@ -101,10 +100,12 @@ export function HomeMemberSections({
   lang,
   feed,
   onRetry,
+  onProposalVoted,
 }: {
   lang: Locale;
   feed: MemberHomeFeed;
   onRetry: () => void;
+  onProposalVoted: (proposalId: number) => void;
 }) {
   const t = useTranslations('HomeFeed');
   const now = useNow({ updateInterval: 30_000 });
@@ -183,7 +184,7 @@ export function HomeMemberSections({
           documentSlug={open.slug}
           onClose={() => setOpen(null)}
           onVoted={() => {
-            markProposalVoted(open.id);
+            onProposalVoted(open.id);
             setOpen(null);
             onRetry();
           }}
@@ -220,8 +221,15 @@ function HomeSkeleton() {
 export function HomeFeedPage({ lang }: { lang: Locale }) {
   const tMember = useTranslations('MemberHome');
   const t = useTranslations('HomeFeed');
-  const { phase, feed, retry, refreshFeed, greetingName, personSlug } =
-    useHomeGate(lang);
+  const {
+    phase,
+    feed,
+    retry,
+    refreshFeed,
+    markVoted,
+    greetingName,
+    personSlug,
+  } = useHomeGate(lang);
   const greetingKey = useHomeGreetingKey();
   const name = greetingName || tMember('fallbackName');
   const isNewUser = Boolean(feed && feed.spaces.length === 0);
@@ -258,7 +266,12 @@ export function HomeFeedPage({ lang }: { lang: Locale }) {
             personSlug={personSlug ?? feed.person.slug}
           />
         ) : (
-          <HomeMemberSections lang={lang} feed={feed} onRetry={refreshFeed} />
+          <HomeMemberSections
+            lang={lang}
+            feed={feed}
+            onRetry={refreshFeed}
+            onProposalVoted={markVoted}
+          />
         )}
       </div>
     </HomeShell>

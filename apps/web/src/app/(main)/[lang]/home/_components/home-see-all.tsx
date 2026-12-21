@@ -30,13 +30,13 @@ import {
   HomeSectionError,
   HomeSeeAllHeader,
 } from './home-ui';
-import { markProposalVoted } from './use-home-feed';
 
 type SeeAllBody = (input: {
   feed: MemberHomeFeed;
   space: string | null;
   setSpace: (slug: string | null) => void;
   refresh: () => void;
+  markVoted: (proposalId: number) => void;
 }) => ReactNode;
 
 /** Shared frame for 04a–04d: Home chrome, the gate, then the page body. */
@@ -54,7 +54,8 @@ function HomeSeeAllPage({
   children: SeeAllBody;
 }) {
   const tMember = useTranslations('MemberHome');
-  const { phase, feed, retry, refreshFeed, greetingName } = useHomeGate(lang);
+  const { phase, feed, retry, refreshFeed, markVoted, greetingName } =
+    useHomeGate(lang);
   const greetingKey = useHomeGreetingKey();
   const [space, setSpace] = useState<string | null>(null);
   if (
@@ -78,11 +79,23 @@ function HomeSeeAllPage({
         </div>
       ) : feed.failed.includes(section) ? (
         <div className="flex min-w-0 flex-col gap-8">
-          {children({ feed, space, setSpace, refresh: refreshFeed })}
+          {children({
+            feed,
+            space,
+            setSpace,
+            refresh: refreshFeed,
+            markVoted,
+          })}
           <HomeSectionError section={sectionLabel} onRetry={refreshFeed} />
         </div>
       ) : (
-        children({ feed, space, setSpace, refresh: refreshFeed })
+        children({
+          feed,
+          space,
+          setSpace,
+          refresh: refreshFeed,
+          markVoted,
+        })
       )}
     </HomeShell>
   );
@@ -107,7 +120,7 @@ export function HomeProposalsAll({ lang }: { lang: Locale }) {
       sectionLabel={t('sectionProposals')}
       rowHeight={111}
     >
-      {({ feed, space, setSpace, refresh }) => {
+      {({ feed, space, setSpace, refresh, markVoted }) => {
         const rows = filterMemberHomeBySpace(feed.proposals, space);
         return (
           <div className="flex min-w-0 flex-col gap-8">
@@ -133,7 +146,7 @@ export function HomeProposalsAll({ lang }: { lang: Locale }) {
                 documentSlug={open.slug}
                 onClose={() => setOpen(null)}
                 onVoted={() => {
-                  markProposalVoted(open.id);
+                  markVoted(open.id);
                   setOpen(null);
                   refresh();
                 }}

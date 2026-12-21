@@ -321,6 +321,15 @@ export function memberHomeCallsWindow(now: Date): { from: Date; to: Date } {
   return { from, to };
 }
 
+/** The same window while the local day holds, a new one once it rolls over. */
+export function rollMemberHomeCallsWindow(
+  current: { from: Date; to: Date },
+  now: Date,
+): { from: Date; to: Date } {
+  const next = memberHomeCallsWindow(now);
+  return next.from.getTime() === current.from.getTime() ? current : next;
+}
+
 export type MemberHomeQuestDate =
   | { kind: 'due'; date: string }
   | { kind: 'target'; date: string }

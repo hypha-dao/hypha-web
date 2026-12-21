@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { PanelLeft } from 'lucide-react';
@@ -71,7 +71,7 @@ export function useHomeGate(lang: Locale) {
   const { isAuthenticated, isLoading: authLoading, user } = useAuthentication();
   const { isLoadingJwt } = useJwt();
   const { person, isLoading: personLoading, meError, revalidate } = useMe();
-  const { feed, error, isLoading, retry } = useHomeFeed();
+  const { feed, error, isLoading, retry, markVoted } = useHomeFeed();
   const resolved: MemberHomePhase = resolveMemberHomePhase({
     authLoading,
     jwtLoading: isLoadingJwt,
@@ -105,6 +105,7 @@ export function useHomeGate(lang: Locale) {
       retry();
     },
     refreshFeed: retry,
+    markVoted,
     greetingName,
     personSlug: feed?.person.slug ?? person?.slug ?? null,
   };
@@ -185,10 +186,17 @@ export function HomeShell({
 }) {
   const t = useTranslations('HomeFeed');
   const [chatOpen, setChatOpen] = useState(false);
+  // Mounted from the first open, so Radix can run its close focus step.
+  const [chatMounted, setChatMounted] = useState(false);
+  const opener = useRef<HTMLButtonElement | null>(null);
   const trigger = (className?: string) => (
     <button
       type="button"
-      onClick={() => setChatOpen(true)}
+      onClick={(event) => {
+        opener.current = event.currentTarget;
+        setChatMounted(true);
+        setChatOpen(true);
+      }}
       aria-haspopup="dialog"
       aria-expanded={chatOpen}
       aria-label={t('openChat')}
@@ -221,12 +229,16 @@ export function HomeShell({
           {children}
         </div>
       </div>
-      {chatOpen ? (
+      {chatMounted ? (
         <MemberHomeChatModal
           lang={lang}
           open={chatOpen}
           onOpenChange={setChatOpen}
           greeting={chatGreeting}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            opener.current?.focus();
+          }}
         />
       ) : null}
     </div>

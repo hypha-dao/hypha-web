@@ -32,8 +32,6 @@ import { web3Client } from '../../common/server/web3-rpc/client';
 import { createGovernancePublicClient } from '../../common/web3/governance-public-client';
 import { getGovernanceChainId } from '../../governance/client/governance-chain-id';
 import { proposalIdsWithdrawn } from '../../governance/server/proposal-ids-withdrawn';
-import { toCalendarEventsInRange } from '../../schedule/calendar-events';
-import { getEventDurationMs } from '../../schedule/recurrence';
 import { mapScheduledItemRow } from '../../schedule/server/queries';
 import { getSpaceVisibility } from '../../space/client/web3/dao-space-factory/get-space-visibility';
 import { directoryCensusFromCalls } from '../../space/server/network-directory-census';
@@ -50,21 +48,27 @@ import type {
   MemberHomeSignal,
   MemberHomeSpace,
 } from '../member-home-feed';
-import { selectOpenUnvotedProposals } from '../member-home-feed';
+import {
+  selectOpenUnvotedProposals,
+  sortMemberHomeProposals,
+} from '../member-home-feed';
 import type { MemberSpaceLogo, MemberSpaceRow } from '../member-intelligence';
 import {
   loadChainMemberSpaces,
   proposalIdsAlreadyVoted,
 } from './member-intelligence';
+import { callOccurrencesInWindow, collectPages } from './member-home-feed-scan';
 
 /** Upper bounds so one request cannot read a whole network. */
-const PROPOSAL_SCAN_LIMIT = 200;
+const PROPOSAL_PAGE_SIZE = 200;
+const PROPOSAL_MAX_PAGES = 10;
 const CALL_SCAN_LIMIT = 500;
 const SIGNAL_LIST_LIMIT = 100;
 /** Cards show a two-line excerpt; the full text stays on the signal page. */
 const SIGNAL_EXCERPT_CHARS = 600;
 const QUEST_LIST_LIMIT = 200;
 const RECOMMENDATION_CANDIDATES = 12;
+const RECOMMENDATION_MAX_PAGES = 5;
 const CALL_TYPES = ['call', 'meeting'] as const;
 
 type LogoRow = {
@@ -208,60 +212,71 @@ async function readUnvotedProposals(
   { db }: DbConfig,
 ): Promise<MemberHomeProposal[]> {
   if (spaceIds.length === 0) return [];
-  const rows = await db
-    .select({
-      id: documents.id,
-      slug: documents.slug,
-      title: documents.title,
-      label: documents.label,
-      web3ProposalId: documents.web3ProposalId,
-      spaceSlug: spaces.slug,
-      spaceTitle: spaces.title,
-      logoUrl: spaces.logoUrl,
-      ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
-      ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
-    })
-    .from(documents)
-    .innerJoin(spaces, eq(documents.spaceId, spaces.id))
-    .where(
-      and(
-        inArray(documents.spaceId, spaceIds),
-        eq(documents.state, 'proposal'),
-        isNotNull(documents.web3ProposalId),
-        isNotNull(documents.slug),
-      ),
-    )
-    .orderBy(desc(documents.createdAt))
-    .limit(PROPOSAL_SCAN_LIMIT);
-  const chainIds = rows.flatMap((row) =>
-    row.web3ProposalId != null ? [row.web3ProposalId] : [],
-  );
-  const [voted, cores, withdrawn] = await Promise.all([
-    proposalIdsAlreadyVoted(address, chainIds),
-    readProposalCores(chainIds),
-    proposalIdsWithdrawn(chainIds),
-  ]);
-  const candidates = rows.flatMap((row) =>
-    row.web3ProposalId != null && row.slug
-      ? [
-          {
-            id: row.id,
-            slug: row.slug,
-            title: row.title?.trim() || '',
-            label: row.label,
-            web3ProposalId: row.web3ProposalId,
-            spaceSlug: row.spaceSlug,
-            spaceTitle: row.spaceTitle,
-            spaceLogo: logoOf(row),
-          },
-        ]
-      : [],
-  );
-  return selectOpenUnvotedProposals(
-    candidates,
-    { voted, withdrawn, cores },
-    now,
-  );
+  // Closed or voted proposals can stay in `proposal` state, so one page of the
+  // newest rows can be all settled. Keep reading older pages.
+  const open = await collectPages({
+    pageSize: PROPOSAL_PAGE_SIZE,
+    maxPages: PROPOSAL_MAX_PAGES,
+    readPage: (offset, limit) =>
+      db
+        .select({
+          id: documents.id,
+          slug: documents.slug,
+          title: documents.title,
+          label: documents.label,
+          web3ProposalId: documents.web3ProposalId,
+          spaceSlug: spaces.slug,
+          spaceTitle: spaces.title,
+          logoUrl: spaces.logoUrl,
+          ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
+          ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
+        })
+        .from(documents)
+        .innerJoin(spaces, eq(documents.spaceId, spaces.id))
+        .where(
+          and(
+            inArray(documents.spaceId, spaceIds),
+            eq(documents.state, 'proposal'),
+            isNotNull(documents.web3ProposalId),
+            isNotNull(documents.slug),
+          ),
+        )
+        .orderBy(desc(documents.createdAt), desc(documents.id))
+        .limit(limit)
+        .offset(offset),
+    keep: async (rows) => {
+      const chainIds = rows.flatMap((row) =>
+        row.web3ProposalId != null ? [row.web3ProposalId] : [],
+      );
+      const [voted, cores, withdrawn] = await Promise.all([
+        proposalIdsAlreadyVoted(address, chainIds),
+        readProposalCores(chainIds),
+        proposalIdsWithdrawn(chainIds),
+      ]);
+      const candidates = rows.flatMap((row) =>
+        row.web3ProposalId != null && row.slug
+          ? [
+              {
+                id: row.id,
+                slug: row.slug,
+                title: row.title?.trim() || '',
+                label: row.label,
+                web3ProposalId: row.web3ProposalId,
+                spaceSlug: row.spaceSlug,
+                spaceTitle: row.spaceTitle,
+                spaceLogo: logoOf(row),
+              },
+            ]
+          : [],
+      );
+      return selectOpenUnvotedProposals(
+        candidates,
+        { voted, withdrawn, cores },
+        now,
+      );
+    },
+  });
+  return sortMemberHomeProposals(open);
 }
 
 /** Every call and meeting occurrence in member spaces inside the window. */
@@ -291,7 +306,12 @@ async function readCalls(
             lte(spaceScheduledItems.startsAt, to),
             or(
               isNull(spaceScheduledItems.recurrenceUntil),
-              gte(spaceScheduledItems.recurrenceUntil, from),
+              // The last occurrence can start before the cutoff and run past the window start.
+              sql`${spaceScheduledItems.recurrenceUntil} + (${
+                spaceScheduledItems.endsAt
+              } - ${
+                spaceScheduledItems.startsAt
+              }) >= ${from.toISOString()}::timestamptz`,
             ),
           ),
         ),
@@ -305,13 +325,7 @@ async function readCalls(
     const item = mapScheduledItemRow(row);
     const space = spaceById.get(item.spaceId);
     if (!space) continue;
-    const duration = getEventDurationMs(item.startsAt, item.endsAt);
-    // Reach back one duration so a call that started before the window and is still running stays in.
-    const range = { from: new Date(from.getTime() - duration), to };
-    for (const occurrence of toCalendarEventsInRange(item, range, {
-      exclusiveEnd: true,
-    })) {
-      if (occurrence.end.getTime() <= from.getTime()) continue;
+    for (const occurrence of callOccurrencesInWindow(item, window)) {
       calls.push({
         id: occurrence.id,
         itemId: item.id,
@@ -651,64 +665,93 @@ export async function getMemberHomeRecommendations(
 ): Promise<MemberHomeRecommendations> {
   const openQuests = sql<number>`(select cast(count(*) as integer) from ${spaceQuests}
     where ${spaceQuests.spaceId} = ${spaces.id} and ${spaceQuests.status} = 'active')`;
-  const candidates = await db
-    .select({
-      id: spaces.id,
-      slug: spaces.slug,
-      title: spaces.title,
-      description: spaces.description,
-      leadImage: spaces.leadImage,
-      web3SpaceId: spaces.web3SpaceId,
-      logoUrl: spaces.logoUrl,
-      ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
-      ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
-      openQuestCount: openQuests,
-    })
-    .from(spaces)
-    .where(
-      and(
-        eq(spaces.isArchived, false),
-        isNotNull(spaces.web3SpaceId),
-        sql`not (${spaces.flags} @> '["sandbox"]'::jsonb
-          or ${spaces.flags} @> '["demo"]'::jsonb
-          or ${spaces.flags} @> '["archived"]'::jsonb)`,
-        excludeSpaceIds.length > 0
-          ? notInArray(spaces.id, excludeSpaceIds)
-          : undefined,
-      ),
-    )
-    .orderBy(desc(openQuests), desc(spaces.updatedAt))
-    .limit(Math.max(RECOMMENDATION_CANDIDATES, spaceLimit * 3, questLimit * 3));
-  if (candidates.length === 0) return { spaces: [], quests: [] };
-
-  const reads = await web3Client.multicall({
-    allowFailure: true,
-    contracts: candidates.flatMap((space) => [
-      getSpaceDetails({ spaceId: BigInt(space.web3SpaceId ?? 0) }),
-      getSpaceVisibility({ spaceId: BigInt(space.web3SpaceId ?? 0) }),
-    ]),
+  const target = {
+    spaces: Math.max(0, spaceLimit),
+    quests: Math.max(0, questLimit),
+  };
+  // Visibility is read on chain after each page, so a page can lose every
+  // candidate. Keep reading until both lists can be filled.
+  const open = await collectPages({
+    pageSize: Math.max(
+      RECOMMENDATION_CANDIDATES,
+      target.spaces * 3,
+      target.quests * 3,
+    ),
+    maxPages: RECOMMENDATION_MAX_PAGES,
+    readPage: (offset, limit) =>
+      db
+        .select({
+          id: spaces.id,
+          slug: spaces.slug,
+          title: spaces.title,
+          description: spaces.description,
+          leadImage: spaces.leadImage,
+          web3SpaceId: spaces.web3SpaceId,
+          logoUrl: spaces.logoUrl,
+          ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
+          ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
+          openQuestCount: openQuests,
+        })
+        .from(spaces)
+        .where(
+          and(
+            eq(spaces.isArchived, false),
+            isNotNull(spaces.web3SpaceId),
+            sql`not (${spaces.flags} @> '["sandbox"]'::jsonb
+              or ${spaces.flags} @> '["demo"]'::jsonb
+              or ${spaces.flags} @> '["archived"]'::jsonb)`,
+            excludeSpaceIds.length > 0
+              ? notInArray(spaces.id, excludeSpaceIds)
+              : undefined,
+          ),
+        )
+        .orderBy(desc(openQuests), desc(spaces.updatedAt), desc(spaces.id))
+        .limit(limit)
+        .offset(offset),
+    keep: async (candidates) => {
+      const reads = await web3Client.multicall({
+        allowFailure: true,
+        contracts: candidates.flatMap((space) => [
+          getSpaceDetails({ spaceId: BigInt(space.web3SpaceId ?? 0) }),
+          getSpaceVisibility({ spaceId: BigInt(space.web3SpaceId ?? 0) }),
+        ]),
+      });
+      return candidates.flatMap((space, index) => {
+        const census = directoryCensusFromCalls(
+          space.web3SpaceId ?? 0,
+          reads[index * 2],
+          undefined,
+        );
+        const visibility = reads[index * 2 + 1];
+        if (visibility?.status !== 'success') return [];
+        const value = visibility.result as unknown;
+        const discoverability = Number(coreValue(value, 0, 'discoverability'));
+        const access = Number(coreValue(value, 1, 'access'));
+        if (!census.memberCount) return [];
+        return [
+          {
+            space,
+            memberCount: census.memberCount,
+            discoverable: discoverability <= SpaceTransparencyLevel.NETWORK,
+            readable: access <= SpaceTransparencyLevel.NETWORK,
+          },
+        ];
+      });
+    },
+    enough: (entries) => {
+      const discoverable = entries.filter((entry) => entry.discoverable);
+      const reachableQuests = discoverable
+        .filter((entry) => entry.readable)
+        .reduce(
+          (sum, entry) => sum + (Number(entry.space.openQuestCount) || 0),
+          0,
+        );
+      return (
+        discoverable.length >= target.spaces && reachableQuests >= target.quests
+      );
+    },
   });
-  const open = candidates.flatMap((space, index) => {
-    const census = directoryCensusFromCalls(
-      space.web3SpaceId ?? 0,
-      reads[index * 2],
-      undefined,
-    );
-    const visibility = reads[index * 2 + 1];
-    if (visibility?.status !== 'success') return [];
-    const value = visibility.result as unknown;
-    const discoverability = Number(coreValue(value, 0, 'discoverability'));
-    const access = Number(coreValue(value, 1, 'access'));
-    if (!census.memberCount) return [];
-    return [
-      {
-        space,
-        memberCount: census.memberCount,
-        discoverable: discoverability <= SpaceTransparencyLevel.NETWORK,
-        readable: access <= SpaceTransparencyLevel.NETWORK,
-      },
-    ];
-  });
+  if (open.length === 0) return { spaces: [], quests: [] };
 
   const recommendedSpaces = open
     .filter((entry) => entry.discoverable)
