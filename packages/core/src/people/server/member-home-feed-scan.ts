@@ -30,6 +30,44 @@ export async function collectPages<Row, Kept>({
 }
 
 /**
+ * The rows for `pinned` keys first, in that order, then rows from `readFill`
+ * that are not listed yet, up to `limit`. `readFill` is only read when pinned
+ * rows leave room, and is told how many more rows are wanted.
+ */
+export async function pinThenFill<Row>({
+  pinned,
+  limit,
+  keyOf,
+  readPinned,
+  readFill,
+}: {
+  pinned: readonly string[];
+  limit: number;
+  keyOf: (row: Row) => string;
+  readPinned: () => Promise<Row[]>;
+  readFill: (wanted: number) => Promise<Row[]>;
+}): Promise<Row[]> {
+  if (limit <= 0) return [];
+  const found = new Map<string, Row>();
+  for (const row of await readPinned()) found.set(keyOf(row), row);
+  const rows: Row[] = [];
+  for (const key of pinned) {
+    if (rows.length >= limit) return rows;
+    if (found.has(key)) rows.push(found.get(key) as Row);
+  }
+  if (rows.length >= limit) return rows;
+  const listed = new Set(rows.map(keyOf));
+  for (const row of await readFill(limit - rows.length)) {
+    const key = keyOf(row);
+    if (listed.has(key)) continue;
+    listed.add(key);
+    rows.push(row);
+    if (rows.length >= limit) break;
+  }
+  return rows;
+}
+
+/**
  * Occurrences of a call that overlap the window, recurring or not. Reaches
  * back one call length, so an occurrence that started before the window and
  * is still running (an overnight call, or the last one of a series) stays in.

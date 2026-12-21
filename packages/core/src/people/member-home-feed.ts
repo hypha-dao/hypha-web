@@ -109,6 +109,16 @@ export type MemberHomeFeed = {
   failed: MemberHomeFeedSection[];
 };
 
+/**
+ * Spaces a person in no space sees first under Spaces for you, in this order.
+ * Hypha Flywheel is a sub-space of Hypha Collective.
+ */
+export const MEMBER_HOME_PINNED_SPACE_SLUGS = [
+  'hypha-collective',
+  'hypha-flywheel',
+  'hypha-energy',
+] as const;
+
 /** A space a new member could join. Discoverable, with members on chain. */
 export type MemberHomeRecommendedSpace = {
   id: number;

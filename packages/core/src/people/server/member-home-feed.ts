@@ -48,6 +48,7 @@ import type {
   MemberHomeSpace,
 } from '../member-home-feed';
 import {
+  MEMBER_HOME_PINNED_SPACE_SLUGS,
   memberHomeSignalsSince,
   selectOpenUnvotedProposals,
   sortMemberHomeProposals,
@@ -57,7 +58,11 @@ import {
   loadChainMemberSpaces,
   proposalIdsAlreadyVoted,
 } from './member-intelligence';
-import { callOccurrencesInWindow, collectPages } from './member-home-feed-scan';
+import {
+  callOccurrencesInWindow,
+  collectPages,
+  pinThenFill,
+} from './member-home-feed-scan';
 
 /** Upper bounds so one request cannot read a whole network. */
 const PROPOSAL_PAGE_SIZE = 200;
@@ -650,8 +655,9 @@ export async function getMemberHomeFeed(
 
 /**
  * Spaces a person outside them could join: discoverable to a signed-in member,
- * not archived, sandbox or demo, with members on chain. Ranked by open quests,
- * then by latest activity.
+ * not archived, sandbox or demo, with members on chain. The pinned Hypha
+ * spaces come first in their set order (sub-spaces included); remaining slots
+ * go to other spaces ranked by open quests, then by latest activity.
  */
 export async function getMemberHomeRecommendations(
   {
@@ -667,69 +673,99 @@ export async function getMemberHomeRecommendations(
   if (target === 0) return { spaces: [] };
   const openQuests = sql<number>`(select cast(count(*) as integer) from ${spaceQuests}
     where ${spaceQuests.spaceId} = ${spaces.id} and ${spaceQuests.status} = 'active')`;
-  // Visibility is read on chain after each page, so a page can lose every
-  // candidate. Keep reading until the list can be filled.
-  const discoverable = await collectPages({
-    pageSize: Math.max(RECOMMENDATION_CANDIDATES, target * 3),
-    maxPages: RECOMMENDATION_MAX_PAGES,
-    readPage: (offset, limit) =>
-      db
-        .select({
-          id: spaces.id,
-          slug: spaces.slug,
-          title: spaces.title,
-          description: spaces.description,
-          leadImage: spaces.leadImage,
-          web3SpaceId: spaces.web3SpaceId,
-          logoUrl: spaces.logoUrl,
-          ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
-          ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
-          openQuestCount: openQuests,
-        })
-        .from(spaces)
-        .where(
-          and(
-            eq(spaces.isArchived, false),
-            isNotNull(spaces.web3SpaceId),
-            sql`not (${spaces.flags} @> '["sandbox"]'::jsonb
-              or ${spaces.flags} @> '["demo"]'::jsonb
-              or ${spaces.flags} @> '["archived"]'::jsonb)`,
-            excludeSpaceIds.length > 0
-              ? notInArray(spaces.id, excludeSpaceIds)
-              : undefined,
+  const columns = {
+    id: spaces.id,
+    slug: spaces.slug,
+    title: spaces.title,
+    description: spaces.description,
+    leadImage: spaces.leadImage,
+    web3SpaceId: spaces.web3SpaceId,
+    logoUrl: spaces.logoUrl,
+    ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
+    ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
+    openQuestCount: openQuests,
+  };
+  const listable = and(
+    eq(spaces.isArchived, false),
+    isNotNull(spaces.web3SpaceId),
+    sql`not (${spaces.flags} @> '["sandbox"]'::jsonb
+      or ${spaces.flags} @> '["demo"]'::jsonb
+      or ${spaces.flags} @> '["archived"]'::jsonb)`,
+    excludeSpaceIds.length > 0
+      ? notInArray(spaces.id, excludeSpaceIds)
+      : undefined,
+  );
+  const discoverableOnChain = async <
+    Space extends { web3SpaceId: number | null },
+  >(
+    candidates: Space[],
+  ) => {
+    if (candidates.length === 0) return [];
+    const reads = await web3Client.multicall({
+      allowFailure: true,
+      contracts: candidates.flatMap((space) => [
+        getSpaceDetails({ spaceId: BigInt(space.web3SpaceId ?? 0) }),
+        getSpaceVisibility({ spaceId: BigInt(space.web3SpaceId ?? 0) }),
+      ]),
+    });
+    return candidates.flatMap((space, index) => {
+      const census = directoryCensusFromCalls(
+        space.web3SpaceId ?? 0,
+        reads[index * 2],
+        undefined,
+      );
+      const visibility = reads[index * 2 + 1];
+      if (visibility?.status !== 'success') return [];
+      const value = visibility.result as unknown;
+      const discoverability = Number(coreValue(value, 0, 'discoverability'));
+      if (!census.memberCount) return [];
+      if (discoverability > SpaceTransparencyLevel.NETWORK) return [];
+      return [{ space, memberCount: census.memberCount }];
+    });
+  };
+
+  const picked = await pinThenFill({
+    pinned: MEMBER_HOME_PINNED_SPACE_SLUGS,
+    limit: target,
+    keyOf: (entry) => entry.space.slug,
+    readPinned: async () =>
+      discoverableOnChain(
+        await db
+          .select(columns)
+          .from(spaces)
+          .where(
+            and(
+              listable,
+              inArray(spaces.slug, [...MEMBER_HOME_PINNED_SPACE_SLUGS]),
+            ),
           ),
-        )
-        .orderBy(desc(openQuests), desc(spaces.updatedAt), desc(spaces.id))
-        .limit(limit)
-        .offset(offset),
-    keep: async (candidates) => {
-      const reads = await web3Client.multicall({
-        allowFailure: true,
-        contracts: candidates.flatMap((space) => [
-          getSpaceDetails({ spaceId: BigInt(space.web3SpaceId ?? 0) }),
-          getSpaceVisibility({ spaceId: BigInt(space.web3SpaceId ?? 0) }),
-        ]),
-      });
-      return candidates.flatMap((space, index) => {
-        const census = directoryCensusFromCalls(
-          space.web3SpaceId ?? 0,
-          reads[index * 2],
-          undefined,
-        );
-        const visibility = reads[index * 2 + 1];
-        if (visibility?.status !== 'success') return [];
-        const value = visibility.result as unknown;
-        const discoverability = Number(coreValue(value, 0, 'discoverability'));
-        if (!census.memberCount) return [];
-        if (discoverability > SpaceTransparencyLevel.NETWORK) return [];
-        return [{ space, memberCount: census.memberCount }];
-      });
-    },
-    enough: (entries) => entries.length >= target,
+      ),
+    // Visibility is read on chain after each page, so a page can lose every
+    // candidate. Keep reading until the list can be filled.
+    readFill: (wanted) =>
+      collectPages({
+        pageSize: Math.max(RECOMMENDATION_CANDIDATES, wanted * 3),
+        maxPages: RECOMMENDATION_MAX_PAGES,
+        readPage: (offset, limit) =>
+          db
+            .select(columns)
+            .from(spaces)
+            .where(
+              and(
+                listable,
+                notInArray(spaces.slug, [...MEMBER_HOME_PINNED_SPACE_SLUGS]),
+              ),
+            )
+            .orderBy(desc(openQuests), desc(spaces.updatedAt), desc(spaces.id))
+            .limit(limit)
+            .offset(offset),
+        keep: discoverableOnChain,
+        enough: (entries) => entries.length >= wanted,
+      }),
   });
 
   return {
-    spaces: discoverable.slice(0, target).map(({ space, memberCount }) => ({
+    spaces: picked.map(({ space, memberCount }) => ({
       id: space.id,
       slug: space.slug,
       title: space.title,
