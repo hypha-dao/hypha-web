@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { MemberHomeOpenChat } from '../member-home-people';
-import { createQueuedPersonAction } from '../queued-person-action';
+import {
+  createPersonHandoff,
+  createQueuedPersonAction,
+} from '../queued-person-action';
 
 type Person = Parameters<MemberHomeOpenChat>[0];
 
@@ -77,5 +80,58 @@ describe('createQueuedPersonAction', () => {
     });
     await expect(queue.invoke(person(987_654_322))).resolves.toBe(true);
     expect(seen).toEqual([987_654_322]);
+  });
+});
+
+describe('createPersonHandoff', () => {
+  it('hands off once an action opens the conversation', async () => {
+    let closed = 0;
+    const handoff = createPersonHandoff(() => {
+      closed += 1;
+    });
+    const reach = handoff.wrap(async () => {
+      handoff.mark();
+      return true;
+    });
+
+    await expect(reach(person(987_654_321))).resolves.toBe(true);
+    expect(closed).toBe(1);
+  });
+
+  it('hands off for Start a conversation, which resolves false', async () => {
+    let closed = 0;
+    const handoff = createPersonHandoff(() => {
+      closed += 1;
+    });
+    const reach = handoff.wrap(async () => {
+      handoff.mark();
+      return false;
+    });
+
+    await expect(reach(person(987_654_321))).resolves.toBe(false);
+    expect(closed).toBe(1);
+  });
+
+  it('stays put when the action fails without opening anything', async () => {
+    let closed = 0;
+    const handoff = createPersonHandoff(() => {
+      closed += 1;
+    });
+    const reach = handoff.wrap(async () => false);
+
+    await expect(reach(person(987_654_321))).resolves.toBe(false);
+    expect(closed).toBe(0);
+  });
+
+  it('does not carry a handoff mark over to the next action', async () => {
+    let closed = 0;
+    const handoff = createPersonHandoff(() => {
+      closed += 1;
+    });
+    handoff.mark();
+    const reach = handoff.wrap(async () => false);
+
+    await reach(person(987_654_321));
+    expect(closed).toBe(0);
   });
 });

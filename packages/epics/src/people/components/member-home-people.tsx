@@ -38,6 +38,8 @@ type MemberHomePeopleProps = {
   onOpenChatReady?: (openChat: MemberHomeOpenChat) => void;
   onOpenCallReady?: (openCall: MemberHomeOpenChat) => void;
   onOpenVideoReady?: (openVideo: MemberHomeOpenChat) => void;
+  /** The person's conversation opened in the sidebar (a room, Start a conversation, or a started call). */
+  onHandoff?: () => void;
   onNotice?: (notice: string | null) => void;
 };
 
@@ -55,6 +57,7 @@ export function MemberHomePeople({
   onOpenChatReady,
   onOpenCallReady,
   onOpenVideoReady,
+  onHandoff,
   onNotice,
 }: MemberHomePeopleProps) {
   const t = useTranslations('MemberHome');
@@ -66,6 +69,8 @@ export function MemberHomePeople({
   const openPersonChatRef = useRef<MemberHomeOpenChat>(async () => false);
   const openPersonCallRef = useRef<MemberHomeOpenChat>(async () => false);
   const openPersonVideoRef = useRef<MemberHomeOpenChat>(async () => false);
+  const onHandoffRef = useRef(onHandoff);
+  onHandoffRef.current = onHandoff;
 
   const personIds = useMemo(() => {
     const ids = new Set<number>(extraPersonIds ?? []);
@@ -169,11 +174,13 @@ export function MemberHomePeople({
       if (result.status === 'ready') {
         rememberPersonDirectRoom(person.id, result.roomId);
         showRoom(result.roomId, title, person);
+        onHandoffRef.current?.();
         return true;
       }
       // Listed people still open Start-a-conversation when no mxid/room yet.
       // Never surface "That person does not have chat yet." for a list tap.
       showRoom(null, title, person);
+      onHandoffRef.current?.();
       return false;
     } catch {
       setNotice(t('matrixFailed'));
@@ -205,6 +212,7 @@ export function MemberHomePeople({
       await start(result.roomId, null, undefined, jwt, {
         roomTitle: title,
       });
+      onHandoffRef.current?.();
       return true;
     } catch {
       setNotice(t('callFailed'));

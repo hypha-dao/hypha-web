@@ -35,3 +35,29 @@ export function createQueuedPersonAction() {
     },
   };
 }
+
+/**
+ * Wraps person actions so `onHandedOff` runs once an action resolves with the
+ * person's conversation open beside the caller: the action reported it with
+ * `mark()` (including Start a conversation, which resolves false) or resolved
+ * true. A failed action leaves the caller as it was.
+ */
+export function createPersonHandoff(onHandedOff: () => void) {
+  let handedOff = false;
+  return {
+    mark() {
+      handedOff = true;
+    },
+    wrap(action: MemberHomeOpenChat): MemberHomeOpenChat {
+      return async (person) => {
+        handedOff = false;
+        const opened = await action(person);
+        if (opened || handedOff) {
+          handedOff = false;
+          onHandedOff();
+        }
+        return opened;
+      };
+    },
+  };
+}

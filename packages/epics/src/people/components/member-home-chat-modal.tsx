@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
@@ -18,8 +17,8 @@ import { cn } from '@hypha-platform/ui-utils';
 
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import { MemberHomeMark } from './member-home-mark';
-import { createQueuedPersonAction } from './queued-person-action';
 import { HomeWave } from './member-home-wave';
+import { useMemberHomePersonActions } from './use-member-home-person-actions';
 import './member-home-banner.css';
 
 const MemberHomeChat = dynamic(
@@ -40,17 +39,6 @@ function ChatPulse() {
       <HomeWave className="h-3 w-2/3" delayMs={120} />
     </div>
   );
-}
-
-/** A tap that lands before the people chunk registers its handler waits for it. */
-function usePersonAction() {
-  const queue = useRef<ReturnType<typeof createQueuedPersonAction> | null>(
-    null,
-  );
-  if (!queue.current) queue.current = createQueuedPersonAction();
-  const current = queue.current;
-  useEffect(() => () => current.cancel(), [current]);
-  return current;
 }
 
 type MemberHomeChatModalProps = {
@@ -77,9 +65,11 @@ export function MemberHomeChatModal({
   const t = useTranslations('MemberHome');
   const tHome = useTranslations('HomeFeed');
   const tCommon = useTranslations('Common');
-  const chat = usePersonAction();
-  const call = usePersonAction();
-  const video = usePersonAction();
+  // A person's conversation opens in the sidebar; close so focus can reach it.
+  const people = useMemberHomePersonActions({
+    open,
+    onHandedOff: () => onOpenChange(false),
+  });
   // Same key as the spaces rail, so an open Home usually has it cached.
   const {
     data: intelligence,
@@ -132,16 +122,17 @@ export function MemberHomeChatModal({
                 people={intelligence.connections}
                 chatSpaceSlug={intelligence.chatSpaceSlug}
                 fallbackName={t('fallbackMember')}
-                onOpenChatReady={chat.register}
-                onOpenCallReady={call.register}
-                onOpenVideoReady={video.register}
+                onOpenChatReady={people.chat.register}
+                onOpenCallReady={people.call.register}
+                onOpenVideoReady={people.video.register}
+                onHandoff={people.markHandoff}
               />
               <MemberHomeChat
                 lang={lang}
                 intelligence={intelligence}
-                onChatPerson={chat.invoke}
-                onCallPerson={call.invoke}
-                onVideoPerson={video.invoke}
+                onChatPerson={people.reach.chat}
+                onCallPerson={people.reach.call}
+                onVideoPerson={people.reach.video}
               />
             </>
           ) : error || intelligence === null ? (
