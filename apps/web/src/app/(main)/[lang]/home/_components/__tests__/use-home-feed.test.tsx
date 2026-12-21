@@ -49,35 +49,8 @@ describe('useHomeRecommendations', () => {
     vi.unstubAllGlobals();
   });
 
-  it('asks the API to include member spaces when the caller wants them', async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({ spaces: [], quests: [] }),
-    );
-    vi.stubGlobal('fetch', fetchMock);
-    renderHook(
-      () =>
-        useHomeRecommendations({
-          enabled: true,
-          spaces: 0,
-          quests: 24,
-          includeMemberSpaces: true,
-        }),
-      { wrapper },
-    );
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    const url = new URL(
-      String((fetchMock.mock.calls[0] as unknown[])[0]),
-      'http://localhost',
-    );
-    expect(url.pathname).toBe('/api/v1/people/me/home/recommendations');
-    expect(url.searchParams.get('include')).toBe('member-spaces');
-    expect(url.searchParams.get('quests')).toBe('24');
-  });
-
-  it('leaves member spaces out by default', async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({ spaces: [], quests: [] }),
-    );
+  it("asks the API for spaces only, outside the viewer's own", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ spaces: [] }));
     vi.stubGlobal('fetch', fetchMock);
     renderHook(() => useHomeRecommendations({ enabled: true }), { wrapper });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
@@ -85,7 +58,9 @@ describe('useHomeRecommendations', () => {
       String((fetchMock.mock.calls[0] as unknown[])[0]),
       'http://localhost',
     );
-    expect(url.searchParams.has('include')).toBe(false);
+    expect(url.pathname).toBe('/api/v1/people/me/home/recommendations');
+    expect([...url.searchParams.keys()]).toEqual(['spaces']);
+    expect(url.searchParams.get('spaces')).toBe('3');
   });
 });
 

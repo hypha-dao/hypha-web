@@ -16,7 +16,6 @@ import {
 const gate = vi.hoisted(() => ({
   phase: 'ready' as string,
   feed: null as MemberHomeFeed | null,
-  recommendationArgs: [] as unknown[],
 }));
 
 vi.mock('next-intl', () => ({
@@ -76,41 +75,25 @@ vi.mock('../home-signals', () => ({
 }));
 vi.mock('../home-proposal-modal', () => ({ HomeProposalModal: () => null }));
 vi.mock('../use-home-feed', () => ({
-  useHomeRecommendations: (args: unknown) => {
-    gate.recommendationArgs.push(args);
-    return {
-      recommendations: {
-        spaces: [
-          {
-            id: 801,
-            slug: 'commons-finance-lab',
-            title: 'Commons Finance Lab',
-            description: 'Shared treasuries.',
-            logo: null,
-            leadImage: null,
-            memberCount: 27,
-            openQuestCount: 4,
-          },
-        ],
-        quests: [
-          {
-            id: 802,
-            slug: 'treasury-dashboard',
-            name: 'Prototype a shared-treasury dashboard',
-            goal: 'A clear view of pooled funds.',
-            rewards: [{ amount: '400', symbol: 'USDC' }],
-            milestoneCount: 3,
-            spaceSlug: 'commons-finance-lab',
-            spaceTitle: 'Commons Finance Lab',
-            spaceLogo: null,
-          },
-        ],
-      },
-      error: null,
-      isLoading: false,
-      retry: () => undefined,
-    };
-  },
+  useHomeRecommendations: () => ({
+    recommendations: {
+      spaces: [
+        {
+          id: 801,
+          slug: 'commons-finance-lab',
+          title: 'Commons Finance Lab',
+          description: 'Shared treasuries.',
+          logo: null,
+          leadImage: null,
+          memberCount: 27,
+          openQuestCount: 4,
+        },
+      ],
+    },
+    error: null,
+    isLoading: false,
+    retry: () => undefined,
+  }),
 }));
 
 import { HomeFeedPage } from '../home-feed-page';
@@ -126,7 +109,6 @@ describe('HomeFeedPage', () => {
   beforeEach(() => {
     gate.phase = 'ready';
     gate.feed = homeFeed();
-    gate.recommendationArgs = [];
   });
   afterEach(cleanup);
 
@@ -189,9 +171,17 @@ describe('HomeFeedPage', () => {
     render(<HomeFeedPage lang="en" />);
     expect(screen.queryByTestId('home-nothing-waiting')).toBeNull();
     expect(screen.getByText('questsEmpty')).toBeTruthy();
+    const myQuests = screen
+      .getByRole('heading', { level: 2, name: /myQuestsTitle/ })
+      .closest('section')!;
+    expect(within(myQuests).getByTestId('home-coming-soon').textContent).toBe(
+      'browseQuestsComingSoon',
+    );
     expect(
-      screen.getByRole('link', { name: 'browseQuests' }).getAttribute('href'),
-    ).toBe('/en/network/quests');
+      within(myQuests)
+        .queryAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/en/home/quests']);
   });
 
   it('shows the new-user Home (03) to a person in no space', () => {
@@ -242,13 +232,7 @@ describe('HomeFeedPage', () => {
       'comingSoon',
     );
     expect(within(section).queryAllByRole('link')).toHaveLength(0);
-    expect(
-      screen.queryByText('Prototype a shared-treasury dashboard'),
-    ).toBeNull();
     expect(document.body.textContent).not.toContain('viewQuest');
-    expect(gate.recommendationArgs).toContainEqual(
-      expect.objectContaining({ quests: 0 }),
-    );
   });
 
   it('hands a signed-out visitor to the gate instead of Home', () => {

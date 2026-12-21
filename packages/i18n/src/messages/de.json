@@ -401,7 +401,7 @@
     "myQuestsTitle": "Meine Quests ({count})",
     "questsList": "Meine Quests",
     "questsEmpty": "Du bist in keiner aktiven Quest",
-    "browseQuests": "Quests durchsuchen",
+    "browseQuestsComingSoon": "Quests durchsuchen · Demnächst",
     "roleLead": "Leitung",
     "roleMember": "Mitglied",
     "statusProposed": "Vorgeschlagen",
@@ -455,16 +455,12 @@
     "questsComingSoonBody": "Bald findest du hier offene Quests aus ganz Hypha. Bis dahin tritt einem Space bei, um bei seinen Quests mitzumachen.",
     "memberCount": "{count, plural, one {# Mitglied} other {# Mitglieder}}",
     "openQuestCount": "{count, plural, one {# offene Quest} other {# offene Quests}}",
-    "milestoneCount": "{count, plural, one {# Meilenstein} other {# Meilensteine}}",
     "viewSpace": "Space ansehen",
     "recommendationsEmpty": "Noch nichts zu zeigen. Schau bald wieder vorbei.",
-    "openQuestsTitle": "Offene Quests ({count})",
-    "openQuestsSubtitle": "Aktive Quests in Spaces, die für das Netzwerk offen sind, zuletzt aktualisierte zuerst.",
     "metaProposals": "Vorschläge | Hypha",
     "metaCalls": "Calls | Hypha",
     "metaSignals": "Signale dieser Woche | Hypha",
-    "metaQuests": "Meine Quests | Hypha",
-    "metaOpenQuests": "Offene Quests | Hypha"
+    "metaQuests": "Meine Quests | Hypha"
   },
   "WelcomeFlow": {
     "offer": {

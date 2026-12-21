@@ -893,7 +893,7 @@
     "myQuestsTitle": "My quests ({count})",
     "questsList": "My quests",
     "questsEmpty": "You're not on any active quests",
-    "browseQuests": "Browse quests",
+    "browseQuestsComingSoon": "Browse quests · Coming soon",
     "roleLead": "Lead",
     "roleMember": "Member",
     "statusProposed": "Proposed",
@@ -947,16 +947,12 @@
     "questsComingSoonBody": "Soon you'll find open quests from across Hypha here. Until then, join a space to take part in its quests.",
     "memberCount": "{count, plural, one {# member} other {# members}}",
     "openQuestCount": "{count, plural, one {# open quest} other {# open quests}}",
-    "milestoneCount": "{count, plural, one {# milestone} other {# milestones}}",
     "viewSpace": "View space",
     "recommendationsEmpty": "Nothing to show yet. Check back soon.",
-    "openQuestsTitle": "Open quests ({count})",
-    "openQuestsSubtitle": "Active quests in spaces open to the network, most recently updated first.",
     "metaProposals": "Proposals | Hypha",
     "metaCalls": "Calls | Hypha",
     "metaSignals": "Signals this week | Hypha",
-    "metaQuests": "My quests | Hypha",
-    "metaOpenQuests": "Open quests | Hypha"
+    "metaQuests": "My quests | Hypha"
   },
   "Marketplace": {
     "metaTitle": "Network marketplace | Hypha",

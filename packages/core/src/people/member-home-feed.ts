@@ -119,18 +119,8 @@ export type MemberHomeRecommendedSpace = {
   openQuestCount: number;
 };
 
-export type MemberHomeRecommendedQuest = SpaceRef & {
-  id: number;
-  slug: string;
-  name: string;
-  goal: string;
-  rewards: Array<{ amount: string; symbol: string }>;
-  milestoneCount: number;
-};
-
 export type MemberHomeRecommendations = {
   spaces: MemberHomeRecommendedSpace[];
-  quests: MemberHomeRecommendedQuest[];
 };
 
 function stamp(value: string | null | undefined): number | null {

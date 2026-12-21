@@ -401,7 +401,7 @@
     "myQuestsTitle": "Mijn quests ({count})",
     "questsList": "Mijn quests",
     "questsEmpty": "Je zit niet in een actieve quest",
-    "browseQuests": "Quests verkennen",
+    "browseQuestsComingSoon": "Quests verkennen · Binnenkort",
     "roleLead": "Leiding",
     "roleMember": "Lid",
     "statusProposed": "Voorgesteld",
@@ -455,16 +455,12 @@
     "questsComingSoonBody": "Binnenkort vind je hier open quests uit heel Hypha. Sluit je tot die tijd aan bij een space om mee te doen aan de quests daar.",
     "memberCount": "{count, plural, one {# lid} other {# leden}}",
     "openQuestCount": "{count, plural, one {# open quest} other {# open quests}}",
-    "milestoneCount": "{count, plural, one {# mijlpaal} other {# mijlpalen}}",
     "viewSpace": "Space bekijken",
     "recommendationsEmpty": "Nog niets om te tonen. Kom snel terug.",
-    "openQuestsTitle": "Open quests ({count})",
-    "openQuestsSubtitle": "Actieve quests in spaces die open zijn voor het netwerk, meest recent bijgewerkt eerst.",
     "metaProposals": "Voorstellen | Hypha",
     "metaCalls": "Calls | Hypha",
     "metaSignals": "Signalen deze week | Hypha",
-    "metaQuests": "Mijn quests | Hypha",
-    "metaOpenQuests": "Open quests | Hypha"
+    "metaQuests": "Mijn quests | Hypha"
   },
   "WelcomeFlow": {
     "offer": {

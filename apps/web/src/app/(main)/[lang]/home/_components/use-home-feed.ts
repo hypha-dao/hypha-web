@@ -187,39 +187,25 @@ export function useHomeFeed() {
   };
 }
 
-/** Spaces and open quests outside the viewer's spaces. */
+/** Spaces outside the viewer's spaces, for the new-member Home. */
 export function useHomeRecommendations({
   enabled,
   spaces = 3,
-  quests = 3,
-  includeMemberSpaces = false,
 }: {
   enabled: boolean;
   spaces?: number;
-  quests?: number;
-  includeMemberSpaces?: boolean;
 }) {
   const { memberId, ready, jwtRef } = useHomeToken();
   const key =
     enabled && ready
-      ? ([
-          '/api/v1/people/me/home/recommendations',
-          memberId,
-          spaces,
-          quests,
-          includeMemberSpaces,
-        ] as const)
+      ? (['/api/v1/people/me/home/recommendations', memberId, spaces] as const)
       : null;
   const { data, error, isLoading, mutate } = useSWR<MemberHomeRecommendations>(
     key,
     async () => {
       const token = jwtRef.current;
       if (!token) throw new Error('Access token not ready');
-      const params = new URLSearchParams({
-        spaces: String(spaces),
-        quests: String(quests),
-      });
-      if (includeMemberSpaces) params.set('include', 'member-spaces');
+      const params = new URLSearchParams({ spaces: String(spaces) });
       return fetchWithToken<MemberHomeRecommendations>(
         `/api/v1/people/me/home/recommendations?${params.toString()}`,
         token,

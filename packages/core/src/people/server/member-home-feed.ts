@@ -27,7 +27,6 @@ import { daoProposalsImplementationConfig } from '@hypha-platform/core/generated
 
 import type { DbConfig } from '../../server';
 import { findCoherenceUpvoteSummaries } from '../../coherence/server/coherence-upvotes';
-import { selectTokenSymbolsByAddress } from '../../coherence/server/list-signals-queries';
 import { web3Client } from '../../common/server/web3-rpc/client';
 import { createGovernancePublicClient } from '../../common/web3/governance-public-client';
 import { getGovernanceChainId } from '../../governance/client/governance-chain-id';
@@ -648,42 +647,29 @@ export async function getMemberHomeFeed(
   };
 }
 
-function rewardSymbol(token: string, symbols: Map<string, string>): string {
-  const trimmed = token.trim();
-  return symbols.get(trimmed.toLowerCase()) ?? trimmed;
-}
-
 /**
- * Spaces and open quests a person outside them could join: discoverable to a
- * signed-in member, not archived, sandbox or demo, with members on chain.
- * Ranked by open quests, then by latest activity.
+ * Spaces a person outside them could join: discoverable to a signed-in member,
+ * not archived, sandbox or demo, with members on chain. Ranked by open quests,
+ * then by latest activity.
  */
 export async function getMemberHomeRecommendations(
   {
     excludeSpaceIds = [],
     spaceLimit = 3,
-    questLimit = 3,
   }: {
     excludeSpaceIds?: number[];
     spaceLimit?: number;
-    questLimit?: number;
   },
   { db }: DbConfig,
 ): Promise<MemberHomeRecommendations> {
+  const target = Math.max(0, spaceLimit);
+  if (target === 0) return { spaces: [] };
   const openQuests = sql<number>`(select cast(count(*) as integer) from ${spaceQuests}
     where ${spaceQuests.spaceId} = ${spaces.id} and ${spaceQuests.status} = 'active')`;
-  const target = {
-    spaces: Math.max(0, spaceLimit),
-    quests: Math.max(0, questLimit),
-  };
   // Visibility is read on chain after each page, so a page can lose every
-  // candidate. Keep reading until both lists can be filled.
-  const open = await collectPages({
-    pageSize: Math.max(
-      RECOMMENDATION_CANDIDATES,
-      target.spaces * 3,
-      target.quests * 3,
-    ),
+  // candidate. Keep reading until the list can be filled.
+  const discoverable = await collectPages({
+    pageSize: Math.max(RECOMMENDATION_CANDIDATES, target * 3),
     maxPages: RECOMMENDATION_MAX_PAGES,
     readPage: (offset, limit) =>
       db
@@ -733,37 +719,16 @@ export async function getMemberHomeRecommendations(
         if (visibility?.status !== 'success') return [];
         const value = visibility.result as unknown;
         const discoverability = Number(coreValue(value, 0, 'discoverability'));
-        const access = Number(coreValue(value, 1, 'access'));
         if (!census.memberCount) return [];
-        return [
-          {
-            space,
-            memberCount: census.memberCount,
-            discoverable: discoverability <= SpaceTransparencyLevel.NETWORK,
-            readable: access <= SpaceTransparencyLevel.NETWORK,
-          },
-        ];
+        if (discoverability > SpaceTransparencyLevel.NETWORK) return [];
+        return [{ space, memberCount: census.memberCount }];
       });
     },
-    enough: (entries) => {
-      const discoverable = entries.filter((entry) => entry.discoverable);
-      const reachableQuests = discoverable
-        .filter((entry) => entry.readable)
-        .reduce(
-          (sum, entry) => sum + (Number(entry.space.openQuestCount) || 0),
-          0,
-        );
-      return (
-        discoverable.length >= target.spaces && reachableQuests >= target.quests
-      );
-    },
+    enough: (entries) => entries.length >= target,
   });
-  if (open.length === 0) return { spaces: [], quests: [] };
 
-  const recommendedSpaces = open
-    .filter((entry) => entry.discoverable)
-    .slice(0, Math.max(0, spaceLimit))
-    .map(({ space, memberCount }) => ({
+  return {
+    spaces: discoverable.slice(0, target).map(({ space, memberCount }) => ({
       id: space.id,
       slug: space.slug,
       title: space.title,
@@ -772,65 +737,6 @@ export async function getMemberHomeRecommendations(
       leadImage: space.leadImage,
       memberCount,
       openQuestCount: Number(space.openQuestCount) || 0,
-    }));
-
-  const readable = open.filter((entry) => entry.discoverable && entry.readable);
-  const readableIds = readable.map((entry) => entry.space.id);
-  const questRows =
-    readableIds.length === 0 || questLimit <= 0
-      ? []
-      : await db
-          .select({
-            id: spaceQuests.id,
-            slug: spaceQuests.slug,
-            name: spaceQuests.name,
-            goal: spaceQuests.goal,
-            rewards: spaceQuests.rewards,
-            spaceId: spaceQuests.spaceId,
-            milestoneCount: sql<number>`(select cast(count(*) as integer) from ${spaceQuestMilestones}
-              where ${spaceQuestMilestones.questId} = ${spaceQuests.id})`,
-          })
-          .from(spaceQuests)
-          .where(
-            and(
-              inArray(spaceQuests.spaceId, readableIds),
-              eq(spaceQuests.status, 'active'),
-            ),
-          )
-          .orderBy(desc(spaceQuests.updatedAt), desc(spaceQuests.id))
-          .limit(questLimit);
-  const tokens = questRows.flatMap((row) =>
-    (Array.isArray(row.rewards) ? row.rewards : []).map((reward) =>
-      String(reward.token ?? ''),
-    ),
-  );
-  const symbols = await selectTokenSymbolsByAddress(
-    { db },
-    tokens.filter((token) => /^0x[0-9a-fA-F]{40}$/.test(token.trim())),
-  );
-  const spaceById = new Map(readable.map((entry) => [entry.space.id, entry]));
-  const quests = questRows.flatMap((row) => {
-    const entry = spaceById.get(row.spaceId);
-    if (!entry) return [];
-    return [
-      {
-        id: row.id,
-        slug: row.slug,
-        name: row.name,
-        goal: row.goal,
-        rewards: (Array.isArray(row.rewards) ? row.rewards : [])
-          .filter((reward) => reward?.token && reward?.amount)
-          .map((reward) => ({
-            amount: String(reward.amount),
-            symbol: rewardSymbol(String(reward.token), symbols),
-          })),
-        milestoneCount: Number(row.milestoneCount) || 0,
-        spaceSlug: entry.space.slug,
-        spaceTitle: entry.space.title,
-        spaceLogo: logoOf(entry.space),
-      },
-    ];
-  });
-
-  return { spaces: recommendedSpaces, quests };
+    })),
+  };
 }

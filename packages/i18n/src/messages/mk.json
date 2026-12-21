@@ -401,7 +401,7 @@
     "myQuestsTitle": "Мои мисии ({count})",
     "questsList": "Мои мисии",
     "questsEmpty": "Не учествуваш во ниту една активна мисија",
-    "browseQuests": "Прелистај мисии",
+    "browseQuestsComingSoon": "Прелистај мисии · Наскоро",
     "roleLead": "Водач",
     "roleMember": "Член",
     "statusProposed": "Предложена",
@@ -455,16 +455,12 @@
     "questsComingSoonBody": "Наскоро тука ќе најдеш отворени мисии од целиот Hypha. Дотогаш, приклучи се на простор за да учествуваш во неговите мисии.",
     "memberCount": "{count, plural, one {# член} other {# членови}}",
     "openQuestCount": "{count, plural, one {# отворена мисија} other {# отворени мисии}}",
-    "milestoneCount": "{count, plural, one {# пресвртница} other {# пресвртници}}",
     "viewSpace": "Види простор",
     "recommendationsEmpty": "Сè уште нема што да се прикаже. Врати се наскоро.",
-    "openQuestsTitle": "Отворени мисии ({count})",
-    "openQuestsSubtitle": "Активни мисии во простори отворени за мрежата, прво последно ажурираните.",
     "metaProposals": "Предлози | Hypha",
     "metaCalls": "Повици | Hypha",
     "metaSignals": "Сигнали оваа недела | Hypha",
-    "metaQuests": "Мои мисии | Hypha",
-    "metaOpenQuests": "Отворени мисии | Hypha"
+    "metaQuests": "Мои мисии | Hypha"
   },
   "WelcomeFlow": {
     "offer": {

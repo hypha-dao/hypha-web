@@ -401,7 +401,7 @@
     "myQuestsTitle": "Mine oppdrag ({count})",
     "questsList": "Mine oppdrag",
     "questsEmpty": "Du er ikke med i noen aktive oppdrag",
-    "browseQuests": "Utforsk oppdrag",
+    "browseQuestsComingSoon": "Utforsk oppdrag · Kommer snart",
     "roleLead": "Leder",
     "roleMember": "Medlem",
     "statusProposed": "Foreslått",
@@ -455,16 +455,12 @@
     "questsComingSoonBody": "Snart finner du åpne oppdrag fra hele Hypha her. Inntil da kan du bli med i et space for å delta i oppdragene der.",
     "memberCount": "{count, plural, one {# medlem} other {# medlemmer}}",
     "openQuestCount": "{count, plural, one {# åpent oppdrag} other {# åpne oppdrag}}",
-    "milestoneCount": "{count, plural, one {# milepæl} other {# milepæler}}",
     "viewSpace": "Se space",
     "recommendationsEmpty": "Ingenting å vise ennå. Kom tilbake snart.",
-    "openQuestsTitle": "Åpne oppdrag ({count})",
-    "openQuestsSubtitle": "Aktive oppdrag i spaces som er åpne for nettverket, sist oppdatert først.",
     "metaProposals": "Forslag | Hypha",
     "metaCalls": "Samtaler | Hypha",
     "metaSignals": "Signaler denne uken | Hypha",
-    "metaQuests": "Mine oppdrag | Hypha",
-    "metaOpenQuests": "Åpne oppdrag | Hypha"
+    "metaQuests": "Mine oppdrag | Hypha"
   },
   "WelcomeFlow": {
     "offer": {

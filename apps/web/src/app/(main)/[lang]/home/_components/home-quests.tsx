@@ -16,7 +16,7 @@ import { cn } from '@hypha-platform/ui-utils';
 
 import {
   HOME_ACTION_TEXT,
-  HomeOutlineLink,
+  HomeComingSoon,
   HomeRowsSkeleton,
   HomeScrollList,
   HomeSectionError,
@@ -194,9 +194,7 @@ export function HomeQuestsSection({
           <p className="text-[13px] text-muted-foreground">
             {t('questsEmpty')}
           </p>
-          <HomeOutlineLink href={`/${lang}/network/quests`}>
-            {t('browseQuests')}
-          </HomeOutlineLink>
+          <HomeComingSoon>{t('browseQuestsComingSoon')}</HomeComingSoon>
         </div>
       ) : (
         <HomeScrollList maxHeight={334} label={t('questsList')}>

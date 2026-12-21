@@ -172,7 +172,7 @@ export function HomeNewUser({
   lang: Locale;
   personSlug: string;
 }) {
-  const state = useHomeRecommendations({ enabled: true, quests: 0 });
+  const state = useHomeRecommendations({ enabled: true });
   return <HomeNewUserView lang={lang} personSlug={personSlug} {...state} />;
 }
 
