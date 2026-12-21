@@ -149,6 +149,15 @@ export function HomeMemberSections({
           />
         )}
       </section>
+      {allEmpty ? null : (
+        <HomeQuestsSection
+          lang={lang}
+          quests={activeQuests}
+          loading={false}
+          failed={failed.has('quests')}
+          onRetry={onRetry}
+        />
+      )}
       <HomeCallsSection
         lang={lang}
         calls={callsToday}
@@ -158,24 +167,15 @@ export function HomeMemberSections({
         onRetry={onRetry}
       />
       {allEmpty ? null : (
-        <>
-          <HomeSignalsSection
-            lang={lang}
-            signals={feed.signals.items}
-            total={feed.signals.total}
-            loading={false}
-            failed={failed.has('signals')}
-            onRetry={onRetry}
-            onVoted={async () => onRetry()}
-          />
-          <HomeQuestsSection
-            lang={lang}
-            quests={activeQuests}
-            loading={false}
-            failed={failed.has('quests')}
-            onRetry={onRetry}
-          />
-        </>
+        <HomeSignalsSection
+          lang={lang}
+          signals={feed.signals.items}
+          total={feed.signals.total}
+          loading={false}
+          failed={failed.has('signals')}
+          onRetry={onRetry}
+          onVoted={async () => onRetry()}
+        />
       )}
       {open ? (
         <HomeProposalModal
@@ -206,17 +206,17 @@ function HomeSkeleton() {
         ))}
       </div>
       <HomeRowsSkeleton rowHeight={111} />
+      <HomeRowsSkeleton rowHeight={113} />
       <HomeRowsSkeleton rowHeight={82} />
       <HomeRowsSkeleton rowHeight={159} />
-      <HomeRowsSkeleton rowHeight={113} />
     </div>
   );
 }
 
 /**
- * Signed-in Home (01d): greeting, your spaces, what is waiting on you, calls
- * today, new signals and your quests, all from spaces you belong to. A person
- * in no space gets the new-user Home (03).
+ * Signed-in Home (01d): greeting, your spaces, what is waiting on you, your
+ * quests, calls today and signals this week, all from spaces you belong to. A
+ * person in no space gets the new-user Home (03).
  */
 export function HomeFeedPage({ lang }: { lang: Locale }) {
   const tMember = useTranslations('MemberHome');

@@ -112,7 +112,7 @@ describe('HomeFeedPage', () => {
   });
   afterEach(cleanup);
 
-  it('renders the member Home in the 01d order with no opportunities', () => {
+  it('renders the member Home with My quests right after Proposals and no opportunities', () => {
     render(<HomeFeedPage lang="en" />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'greetingAfternoon:{"name":"Vlad"}',
@@ -122,9 +122,9 @@ describe('HomeFeedPage', () => {
       'your-spaces',
       'waiting-on-you',
       'proposals',
+      'my-quests',
       'calls-today',
       'new-signals',
-      'my-quests',
     ]);
     expect(document.body.textContent).not.toMatch(/opportunit/i);
   });
@@ -141,8 +141,14 @@ describe('HomeFeedPage', () => {
     gate.feed = homeFeed({ proposals: [] });
     render(<HomeFeedPage lang="en" />);
     expect(screen.getByText('proposalsEmptyTitle')).toBeTruthy();
-    expect(sectionIds()).toContain('new-signals');
-    expect(sectionIds()).toContain('my-quests');
+    expect(sectionIds()).toEqual([
+      'your-spaces',
+      'waiting-on-you',
+      'proposals',
+      'my-quests',
+      'calls-today',
+      'new-signals',
+    ]);
   });
 
   it('collapses to one line when proposals, signals and quests are all empty', () => {
