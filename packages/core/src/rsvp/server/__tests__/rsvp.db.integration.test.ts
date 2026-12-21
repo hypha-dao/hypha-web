@@ -19,15 +19,20 @@ import { drizzle } from 'drizzle-orm/node-postgres';
  * its own people and space (slugs prefixed `rsvp-test-`).
  */
 vi.mock('server-only', () => ({}));
+/** What else happens, once, while a save waits for the email lookup. */
+const lookup = vi.hoisted(() => ({
+  during: null as (() => Promise<unknown>) | null,
+}));
 vi.mock('../../../common/server/privy-verified-email', () => ({
-  findPrivyVerifiedEmail: async (sub: string) => ({
-    ok: true,
-    email: `${sub}@verified.example.test`,
-  }),
+  findPrivyVerifiedEmail: async (sub: string) => {
+    const { during } = lookup;
+    lookup.during = null;
+    await during?.();
+    return { ok: true, email: `${sub}@verified.example.test` };
+  },
 }));
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
-import { upsertRsvpRegistration } from '../mutations';
 import { getMyRsvp, saveMyRsvp } from '../rsvp';
 
 const TEST_DB_URL = process.env.RSVP_TEST_DATABASE_URL;
@@ -270,44 +275,60 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
     ]);
   });
 
-  it('names nobody as their own referrer when the profile was linked during the save', async () => {
-    const [ada, bob] = [await addPerson('ada'), await addPerson('bob')];
-    await save('ada');
-    const [linked] = await rowsOf('ada');
-    // A save that read the account before it had a profile, and the ref of that same person.
-    const late = (rawRef: string, referrerPersonId: number) =>
-      upsertRsvpRegistration(
-        {
-          eventId: linked.event_id,
-          sub: 'rsvp-test-ada',
-          personId: null,
-          email: 'ada@example.test',
-          firstName: 'Ada',
-          lastName: 'Test',
-          attendance: 'live',
-          answers: {},
-          lang: 'en',
-          contactConsentAt: null,
-          participantsConsentAt: null,
-          rawRef,
-          referrerPersonId,
-          utm: null,
-        },
-        ctx,
-      );
-    expect(await late('ada', ada)).toMatchObject({
-      personId: ada,
-      rawRef: 'ada',
-      referrerPersonId: null,
+  it('names nobody as their own referrer, also with a profile made during the save', async () => {
+    const ada = await addPerson('ada');
+    await save('ada', { ref: 'ada' });
+    await save('ada', { ref: 'ada' });
+    expect(await rowsOf('ada')).toMatchObject([
+      { person_id: ada, raw_ref: 'ada', referrer_person_id: null },
+    ]);
+
+    await addEvent('episode-2');
+    lookup.during = async () => {
+      await addPerson('eve');
+      await save('eve', {}, 'episode-2');
+    };
+    await save('eve', { ref: 'eve' });
+    expect((await rowsOf('eve'))[0]).toMatchObject({
+      raw_ref: 'eve',
+      referrer_person_id: null,
     });
-    expect(await late('bob', bob)).toMatchObject({
-      rawRef: 'bob',
-      referrerPersonId: bob,
-    });
-    expect(await late('ada', ada)).toMatchObject({
-      rawRef: 'bob',
-      referrerPersonId: bob,
-    });
+  });
+
+  it.each([
+    ['closes', `status = 'closed'`, 'rsvp_closed'],
+    [
+      'loses a question',
+      `form = form #- '{questions,1}' #- '{texts,en,questions,why_here}' #- '{texts,pt,questions,why_here}'`,
+      'invalid_rsvp',
+    ],
+    [
+      'gets a shorter text limit',
+      `form = jsonb_set(form, '{questions,1,maxLength}', '2')`,
+      'invalid_rsvp',
+    ],
+  ])(
+    'saves no first RSVP when the event %s during it',
+    async (_name, change, error) => {
+      lookup.during = () => pool.query(`UPDATE rsvp_events SET ${change}`);
+      expect(
+        await saveMyRsvp(
+          {
+            eventSlug: 'episode',
+            sub: 'rsvp-test-guest',
+            body: { ...body, answers: { why_here: 'to learn' } },
+          },
+          ctx,
+        ),
+      ).toMatchObject({ ok: false, error });
+      expect(await rowsOf('guest')).toEqual([]);
+    },
+  );
+
+  it('saves against the new version when the change still fits the answers', async () => {
+    lookup.during = () => pool.query(`UPDATE rsvp_events SET title = 'New'`);
+    await save('guest', { answers: { journey: 3 } });
+    expect(await rowsOf('guest')).toMatchObject([{ answers: { journey: 3 } }]);
   });
 
   it('gives people with the same nickname different codes that survive a rename', async () => {

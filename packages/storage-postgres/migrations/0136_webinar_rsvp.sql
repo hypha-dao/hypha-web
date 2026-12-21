@@ -7,9 +7,10 @@
 -- RLS is on with no policies (as 0104, 0108, 0135): read and written by the server only, over the owner
 -- connection.
 -- Works with the previous version live: it never names these tables.
--- Rollback: DROP TABLE rsvp_registrations, rsvp_events, referral_codes. The registrations are lost, so export
---   them first. The migrator still counts this file as applied, so to have the tables back run it by hand
---   (every statement can be repeated).
+-- Rollback: go back in code only and leave the tables: nothing else uses them. To remove them, first back up
+--   all three with their data (the answers need the event's form, and the invite codes are fixed), then
+--   DROP TABLE rsvp_registrations, rsvp_events, referral_codes. The migrator still counts this file as
+--   applied, so to have them back restore that backup.
 -- Hand-authored (repo convention: IF NOT EXISTS; drizzle-kit generate/migrate/push are not used for authoring).
 
 CREATE TABLE IF NOT EXISTS "rsvp_events" ("id" serial PRIMARY KEY, "slug" text NOT NULL, "space_id" integer NOT NULL REFERENCES "spaces" ("id") ON DELETE RESTRICT, "title" text NOT NULL, "starts_at" timestamptz NOT NULL, "ends_at" timestamptz NOT NULL, "time_zone" text NOT NULL, "join_url" text, "status" text NOT NULL DEFAULT 'draft', "form" jsonb, "organiser_person_ids" integer[] NOT NULL DEFAULT '{}', "scheduled_item_id" integer REFERENCES "space_scheduled_items" ("id") ON DELETE SET NULL, "created_at" timestamptz NOT NULL DEFAULT now(), "updated_at" timestamptz NOT NULL DEFAULT now(), CONSTRAINT "rsvp_events_slug_unique" UNIQUE ("slug"), CONSTRAINT "rsvp_events_slug_check" CHECK ("slug" ~ '^[a-z0-9][a-z0-9-]{0,79}$'), CONSTRAINT "rsvp_events_status_check" CHECK ("status" IN ('draft', 'open', 'closed')), CONSTRAINT "rsvp_events_form_check" CHECK ("status" = 'draft' OR "form" IS NOT NULL), CONSTRAINT "rsvp_events_dates_check" CHECK ("ends_at" > "starts_at"));

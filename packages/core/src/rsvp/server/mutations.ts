@@ -1,10 +1,13 @@
 import { randomBytes } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { and, eq, isNull, sql, type AnyColumn } from 'drizzle-orm';
 import {
   people,
   referralCodes,
+  rsvpEvents,
   rsvpRegistrations,
   type ReferralCode,
+  type RsvpEvent,
   type RsvpRegistration,
 } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
@@ -13,7 +16,6 @@ import { findReferralCode } from './queries';
 
 export type UpsertRsvpInput = Pick<
   RsvpRegistration,
-  | 'eventId'
   | 'sub'
   | 'personId'
   | 'email'
@@ -43,26 +45,46 @@ const keepFirst = (column: AnyColumn) =>
   sql`COALESCE(${column}, ${incoming(column)})`;
 
 /**
- * Save the one RSVP of an account for an event. One statement, so two simultaneous first
- * requests leave one row and neither fails. On a repeat:
+ * Save the one RSVP of an account for an event, checked against `event`. Null, and nothing
+ * saved, when the event is no longer the one the caller read: the caller starts again. The lock
+ * holds off changes to the event until this commits.
+ *
+ * One statement writes the row, so two simultaneous first requests leave one row and neither
+ * fails. Nobody becomes their own referrer, also when their profile is newer than the caller's
+ * read. On a repeat:
  *   - the answers, names, email, attendance and language are replaced, and so are the consents;
  *   - the first referrer stays, with the `ref` that named them. While there is no referrer, a
  *     `ref` that resolves to one is taken. The first UTM values stay;
- *   - nobody becomes their own referrer: the profile may have been linked after the caller read it;
  *   - `person_id` is left alone: `linkRsvpsToPerson` fills it.
  */
 export async function upsertRsvpRegistration(
-  input: UpsertRsvpInput,
+  { event, input }: { event: RsvpEvent; input: UpsertRsvpInput },
   { db }: DbConfig,
+): Promise<RsvpRegistration | null> {
+  return db.transaction(async (tx) => {
+    const [latest] = await tx
+      .select()
+      .from(rsvpEvents)
+      .where(eq(rsvpEvents.id, event.id))
+      .for('share');
+    if (!isDeepStrictEqual(latest, event)) return null;
+    return writeRegistration(event.id, input, { db: tx });
+  });
+}
+
+async function writeRegistration(
+  eventId: number,
+  input: UpsertRsvpInput,
+  { db }: { db: Pick<DbConfig['db'], 'insert'> },
 ): Promise<RsvpRegistration> {
   const t = rsvpRegistrations;
-  /** The new referrer, unless it is the guest: `person_id` here is the row's latest value. */
-  const newReferrer = sql`NULLIF(${incoming(t.referrerPersonId)}, ${
-    t.personId
-  })`;
   const [row] = await db
     .insert(t)
-    .values(input)
+    .values({
+      ...input,
+      eventId,
+      referrerPersonId: sql`(SELECT ${people.id} FROM ${people} WHERE ${people.id} = ${input.referrerPersonId}::integer AND ${people.sub} IS DISTINCT FROM ${input.sub})`,
+    })
     .onConflictDoUpdate({
       target: [t.eventId, t.sub],
       set: {
@@ -74,12 +96,12 @@ export async function upsertRsvpRegistration(
         lang: incoming(t.lang),
         contactConsentAt: keepConsentTime(t.contactConsentAt),
         participantsConsentAt: keepConsentTime(t.participantsConsentAt),
-        rawRef: sql`CASE WHEN ${
-          t.referrerPersonId
-        } IS NULL AND ${newReferrer} IS NOT NULL THEN ${incoming(
+        rawRef: sql`CASE WHEN ${t.referrerPersonId} IS NULL AND ${incoming(
+          t.referrerPersonId,
+        )} IS NOT NULL THEN ${incoming(t.rawRef)} ELSE ${keepFirst(
           t.rawRef,
-        )} ELSE ${keepFirst(t.rawRef)} END`,
-        referrerPersonId: sql`COALESCE(${t.referrerPersonId}, ${newReferrer})`,
+        )} END`,
+        referrerPersonId: keepFirst(t.referrerPersonId),
         utm: keepFirst(t.utm),
         updatedAt: sql`now()`,
       },
@@ -92,7 +114,8 @@ export async function upsertRsvpRegistration(
 /**
  * Complete the RSVPs an account made before it had a profile, for every event. The account
  * counts as created by the RSVP when the profile is newer than it. A referrer who turns out to
- * be the person themself is removed. Safe to repeat: only rows without a person change.
+ * be the person themself is removed. `updated_at` stays: it is the guest's own last change. Safe
+ * to repeat: only rows without a person change.
  */
 export async function linkRsvpsToPerson(
   { sub, personId }: { sub: string; personId: number },
@@ -105,7 +128,6 @@ export async function linkRsvpsToPerson(
       personId,
       createdAccount: sql`COALESCE((SELECT ${people.createdAt} >= ${t.createdAt} FROM ${people} WHERE ${people.id} = ${personId}), false)`,
       referrerPersonId: sql`NULLIF(${t.referrerPersonId}, ${personId}::integer)`,
-      updatedAt: sql`now()`,
     })
     .where(and(eq(t.sub, sub), isNull(t.personId)));
 }

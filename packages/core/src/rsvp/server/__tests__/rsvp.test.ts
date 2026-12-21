@@ -93,7 +93,7 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 const save = (sent: unknown = body) =>
   saveMyRsvp({ eventSlug: 'episode', sub: SUB, body: sent }, ctx);
-const savedInput = () => mocks.upsertRsvpRegistration.mock.calls[0]![0];
+const savedInput = () => mocks.upsertRsvpRegistration.mock.calls[0]![0].input;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -103,7 +103,9 @@ beforeEach(() => {
   mocks.findRsvpRegistration.mockResolvedValue(null);
   mocks.findRsvpPerson.mockResolvedValue(null);
   mocks.findReferrerPersonId.mockResolvedValue(null);
-  mocks.upsertRsvpRegistration.mockImplementation(async (input) => row(input));
+  mocks.upsertRsvpRegistration.mockImplementation(async ({ input }) =>
+    row(input),
+  );
   mocks.ensureReferralCode.mockResolvedValue('ada');
   mocks.findPrivyVerifiedEmail.mockResolvedValue({
     ok: true,
@@ -314,14 +316,15 @@ describe('saveMyRsvp', () => {
     });
   });
 
-  it('does not let anyone refer themself', async () => {
-    mocks.findRsvpPerson.mockResolvedValue(person);
-    mocks.findReferrerPersonId.mockResolvedValue(42);
-    await save({ ...body, ref: 'ada' });
-    expect(savedInput()).toMatchObject({
-      rawRef: 'ada',
-      referrerPersonId: null,
-    });
+  it('checks everything again when the event changes during the save', async () => {
+    mocks.upsertRsvpRegistration.mockResolvedValue(null);
+    mocks.findRsvpEventBySlug
+      .mockResolvedValueOnce(event)
+      .mockResolvedValueOnce({ ...event, status: 'closed' });
+    expect(await save()).toEqual({ ok: false, error: 'rsvp_closed' });
+    expect(mocks.upsertRsvpRegistration).toHaveBeenCalledTimes(1);
+
+    await expect(save()).rejects.toThrow('kept changing');
   });
 
   it.each([

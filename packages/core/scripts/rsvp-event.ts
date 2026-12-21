@@ -107,7 +107,7 @@ async function main() {
     const next = await columnsOf(client, event);
     // The lock holds off new RSVPs, so none can arrive between the check and the update.
     const { rows } = await client.query(
-      `SELECT e.*, s.slug AS space, e.updated_at < now() - interval '1 minute' AS settled
+      `SELECT e.*, s.slug AS space
        FROM rsvp_events e JOIN spaces s ON s.id = e.space_id
        WHERE e.slug = $1 ${write ? 'FOR UPDATE OF e' : ''}`,
       [event.slug],
@@ -124,7 +124,6 @@ async function main() {
           status: current.status,
           form: current.form && rsvpFormSchema.parse(current.form),
           hasRsvps: Boolean(rowCount),
-          settled: current.settled,
         },
         event,
       );

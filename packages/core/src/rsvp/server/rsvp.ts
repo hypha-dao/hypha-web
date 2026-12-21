@@ -172,12 +172,25 @@ export async function getMyRsvp(
 /**
  * Save the account's RSVP, new or repeated. `sub` must come from a verified token; the email is
  * read from that account, never from the body. A closed or past event takes no new RSVP, but a
- * guest who has one can still change it, so a consent can always be withdrawn.
+ * guest who has one can still change it, so a consent can always be withdrawn. When the event
+ * changes during the save, everything is checked again against the new version.
  */
 export async function saveMyRsvp(
-  { eventSlug, sub, body }: { eventSlug: string; sub: string; body: unknown },
+  request: { eventSlug: string; sub: string; body: unknown },
   { db }: DbConfig,
 ): Promise<RsvpResult<MyRsvp>> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const result = await trySaveMyRsvp(request, { db });
+    if (result) return result;
+  }
+  throw new Error('The event kept changing during the save');
+}
+
+/** Null when the event changed after it was read here. */
+async function trySaveMyRsvp(
+  { eventSlug, sub, body }: { eventSlug: string; sub: string; body: unknown },
+  { db }: DbConfig,
+): Promise<RsvpResult<MyRsvp> | null> {
   const event = await findVisibleEvent(eventSlug, { db });
   if (!event) return fail('event_not_found');
 
@@ -221,25 +234,26 @@ export async function saveMyRsvp(
 
   const saved = await upsertRsvpRegistration(
     {
-      eventId: event.id,
-      sub,
-      personId: person?.id ?? null,
-      email,
-      firstName,
-      lastName,
-      attendance: input.attendance,
-      answers: input.answers,
-      lang: pickRsvpLang(form, input.lang ? [input.lang] : []),
-      contactConsentAt: input.contactConsent ? now : null,
-      participantsConsentAt: input.participantsConsent ? now : null,
-      rawRef: input.ref ?? null,
-      // Nobody refers themself.
-      referrerPersonId:
-        referrerPersonId === person?.id ? null : referrerPersonId,
-      utm: input.utm ?? null,
+      event,
+      input: {
+        sub,
+        personId: person?.id ?? null,
+        email,
+        firstName,
+        lastName,
+        attendance: input.attendance,
+        answers: input.answers,
+        lang: pickRsvpLang(form, input.lang ? [input.lang] : []),
+        contactConsentAt: input.contactConsent ? now : null,
+        participantsConsentAt: input.participantsConsent ? now : null,
+        rawRef: input.ref ?? null,
+        referrerPersonId,
+        utm: input.utm ?? null,
+      },
     },
     { db },
   );
+  if (!saved) return null;
   // Also the RSVPs of other events, made before the profile.
   await tryLinkRsvps(sub, person, { db });
   return { ok: true, value: await toMyRsvp(event, saved, person, { db }) };

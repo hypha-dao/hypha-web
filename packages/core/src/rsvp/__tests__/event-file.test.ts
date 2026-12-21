@@ -34,7 +34,6 @@ describe('changing an RSVP event', () => {
     status: 'open' as const,
     form: file.form,
     hasRsvps: false,
-    settled: true,
   };
   const reworded = { ...file, status: 'open' as const };
   const shorter = {
@@ -46,9 +45,6 @@ describe('changing an RSVP event', () => {
 
   it('removes no question while someone may be answering, or has', () => {
     expect(problems({})[0]).toContain('it is open');
-    expect(problems({ status: 'closed', settled: false })[0]).toContain(
-      'less than a minute ago',
-    );
     expect(problems({ status: 'closed', hasRsvps: true })[0]).toContain(
       'it has RSVPs',
     );
@@ -61,12 +57,12 @@ describe('changing an RSVP event', () => {
   });
 
   it('removes a question from a draft, or once closed without RSVPs', () => {
-    expect(problems({ status: 'draft', settled: false })).toEqual([]);
+    expect(problems({ status: 'draft' })).toEqual([]);
     expect(problems({ status: 'closed' })).toEqual([]);
   });
 
   it('takes other changes at any time', () => {
-    expect(problems({ hasRsvps: true, settled: false }, reworded)).toEqual([]);
+    expect(problems({ hasRsvps: true }, reworded)).toEqual([]);
   });
 
   it('keeps the space, and never hides an event that was open', () => {

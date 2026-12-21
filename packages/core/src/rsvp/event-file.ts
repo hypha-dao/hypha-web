@@ -50,9 +50,9 @@ export const rsvpEventFileSchema = z
 export type RsvpEventFile = z.infer<typeof rsvpEventFileSchema>;
 
 /**
- * Why a file cannot replace the stored event. A guest may be sending answers to the form they
- * see, so a question or an option only goes away while nobody can: before the event opens, or
- * once it has been closed for a while without any RSVP.
+ * Why a file cannot replace the stored event. A question or an option goes away only when no
+ * guest has answered it or is filling in the form: before the event opens, or once it is closed
+ * without any RSVP.
  */
 export function rsvpEventChangeProblems(
   current: {
@@ -60,8 +60,6 @@ export function rsvpEventChangeProblems(
     status: RsvpEventFile['status'];
     form: RsvpForm | null;
     hasRsvps: boolean;
-    /** Unchanged for long enough that no request that saw it open is still running. */
-    settled: boolean;
   },
   next: Pick<RsvpEventFile, 'space' | 'status' | 'form'>,
 ): string[] {
@@ -75,8 +73,6 @@ export function rsvpEventChangeProblems(
     ? 'it has RSVPs'
     : current.status === 'open'
     ? 'it is open: close it first, without changing the form'
-    : current.status === 'closed' && !current.settled
-    ? 'it changed less than a minute ago: try again shortly'
     : null;
   if (reason && current.form)
     for (const change of rsvpFormChangeProblems(current.form, next.form))
