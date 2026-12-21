@@ -1810,3 +1810,34 @@ html[data-theme='dark']:has([data-space-look='brand'])
   border-color: var(--space-theme-line-dark, var(--border)) !important;
   color: var(--space-theme-ink-dark, var(--space-theme-paper)) !important;
 }
+
+/*
+ * A Close button is full width on a phone and compact from the sm breakpoint.
+ * The w-full class stays on the element, so the compact shape has to be
+ * restored above that breakpoint. Full-width rows stay square.
+ */
+@media (min-width: 40rem) {
+  [data-space-button='soft']
+    :is(button, a.inline-flex).w-full.sm\:w-auto:not(.flex-col):not(.h-full):not(
+      .inset-0
+    ):not([data-app-chrome] *),
+  html:has([data-space-button='soft'])
+    [data-space-accent-scope]
+    :is(button, a.inline-flex).w-full.sm\:w-auto:not(.flex-col):not(.h-full):not(
+      .inset-0
+    ):not([data-app-chrome] *) {
+    border-radius: 8px;
+  }
+
+  [data-space-button='pill']
+    :is(button, a.inline-flex).w-full.sm\:w-auto:not(.flex-col):not(.h-full):not(
+      .inset-0
+    ):not([data-app-chrome] *),
+  html:has([data-space-button='pill'])
+    [data-space-accent-scope]
+    :is(button, a.inline-flex).w-full.sm\:w-auto:not(.flex-col):not(.h-full):not(
+      .inset-0
+    ):not([data-app-chrome] *) {
+    border-radius: 999px;
+  }
+}
