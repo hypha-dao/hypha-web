@@ -1851,11 +1851,22 @@ html[data-theme='dark']:has([data-space-look='brand'])
 }
 
 /*
- * Brand photo banners keep the uploaded cover uncovered. Title and purpose
- * stay white with no shadow, so the purpose field keeps the banner colour.
+ * Brand photo banners keep the uploaded cover uncovered. Dark covers use
+ * white title and purpose. Light covers use the theme ink. Neither paints a
+ * shadow, so the purpose field keeps the banner colour.
  */
-html:has([data-space-look='brand']) [data-space-banner='photo'] :is(h1, p) {
+html:has([data-space-look='brand'])
+  [data-space-banner='photo']:not([data-space-banner-tone='light'])
+  :is(h1, p) {
   color: #fff !important;
+  text-shadow: none !important;
+  background-color: transparent !important;
+}
+
+html:has([data-space-look='brand'])
+  [data-space-banner='photo'][data-space-banner-tone='light']
+  :is(h1, p) {
+  color: var(--space-theme-ink) !important;
   text-shadow: none !important;
   background-color: transparent !important;
 }

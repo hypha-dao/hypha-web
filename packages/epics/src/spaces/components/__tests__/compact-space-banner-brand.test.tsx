@@ -1,23 +1,41 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const sampleBrandBannerTextTone = vi.hoisted(() =>
+  vi.fn(async () => 'dark' as 'dark' | 'light' | null),
+);
 
 vi.mock('../compact-space-banner-lead', () => ({
   CompactSpaceBannerLead: ({
     src,
     plain,
+    onError,
   }: {
     src: string;
     plain?: boolean;
+    onError?: () => void;
   }) => (
-    <div
+    <button
+      type="button"
       data-testid="lead-photo"
       data-src={src}
       data-plain={plain ? 'yes' : 'no'}
+      onClick={() => onError?.()}
     />
   ),
 }));
+
+vi.mock('../../utils/brand-banner-text-tone', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('../../utils/brand-banner-text-tone')
+  >();
+  return {
+    ...actual,
+    sampleBrandBannerTextTone,
+  };
+});
 
 vi.mock('../../../common/optimized-avatar-image', () => ({
   OptimizedAvatarImage: () => <span data-testid="logo" />,
@@ -53,11 +71,15 @@ function renderBanner(
 }
 
 describe('CompactSpaceBanner brand cover', () => {
+  beforeEach(() => {
+    sampleBrandBannerTextTone.mockResolvedValue('dark');
+  });
+
   afterEach(() => {
     cleanup();
   });
 
-  it('keeps an uploaded cover photo on a brand banner', () => {
+  it('keeps an uploaded cover photo on a brand banner', async () => {
     const view = renderBanner({
       brandBanner: true,
       leadImageUrl: UPLOADED,
@@ -68,6 +90,27 @@ describe('CompactSpaceBanner brand cover', () => {
     expect(view.container.querySelector('[data-space-theme-banner-fill]')).toBe(
       null,
     );
+    expect(
+      view.container.querySelector('[data-space-banner="photo"]'),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(
+        view.container.querySelector('[data-space-banner-tone="dark"]'),
+      ).toBeTruthy();
+    });
+  });
+
+  it('marks a light brand cover so the title and purpose can use ink', async () => {
+    sampleBrandBannerTextTone.mockResolvedValue('light');
+    const view = renderBanner({
+      brandBanner: true,
+      leadImageUrl: UPLOADED,
+    });
+    await waitFor(() => {
+      expect(
+        view.container.querySelector('[data-space-banner-tone="light"]'),
+      ).toBeTruthy();
+    });
     expect(
       view.container.querySelector('[data-space-banner="photo"]'),
     ).toBeTruthy();
@@ -114,6 +157,50 @@ describe('CompactSpaceBanner energy cover', () => {
     const photo = view.getByTestId('lead-photo');
     expect(photo.getAttribute('data-src')).toBe(UPLOADED);
     expect(photo.getAttribute('data-plain')).toBe('no');
+    expect(energyFill(view.container)).toBe(false);
+  });
+
+  it('restores the Energy fill when an uploaded cover fails to load', () => {
+    const view = renderBanner({
+      title: 'Hypha Energy',
+      themeBanner: true,
+      leadImageUrl: UPLOADED,
+    });
+    fireEvent.click(view.getByTestId('lead-photo'));
+    expect(view.queryByTestId('lead-photo')).toBeNull();
+    expect(energyFill(view.container)).toBe(true);
+  });
+
+  it('shows a replacement Energy cover after a failed load', () => {
+    const replacement =
+      'https://bovzk9ehhu.ufs.sh/f/6MiOwFUJuAcoReplacementEnergyCover987654321';
+    const view = renderBanner({
+      title: 'Hypha Energy',
+      themeBanner: true,
+      leadImageUrl: UPLOADED,
+    });
+    fireEvent.click(view.getByTestId('lead-photo'));
+    view.rerender(
+      <CompactSpaceBanner
+        title="Hypha Energy"
+        description={null}
+        logoUrl=""
+        logoAlt="Hypha Energy"
+        defaultLogoSrc="/placeholder/space-avatar-image.svg"
+        leadImageUrl={replacement}
+        defaultLeadImageSrc={PLACEHOLDER}
+        descriptionLabel="About"
+        memberCount={null}
+        agreementCount={null}
+        createdOnText=""
+        membersLabel="Members"
+        agreementsLabel="Agreements"
+        themeBanner
+      />,
+    );
+    expect(view.getByTestId('lead-photo').getAttribute('data-src')).toBe(
+      replacement,
+    );
     expect(energyFill(view.container)).toBe(false);
   });
 
