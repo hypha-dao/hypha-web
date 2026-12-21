@@ -583,11 +583,16 @@ function zonedDayKey(time: number, timeZone: string): string | null {
   }
 }
 
-/** The calendar day an all-day bound stands for, in the stored zone if any. */
+/**
+ * The calendar day that starts at the local midnight nearest `time`, in the
+ * stored zone if any. A recurring all-day series whose first occurrence spans
+ * a DST change keeps that occurrence's length, so later bounds can sit an hour
+ * either side of midnight; the nearest midnight is still the intended one.
+ */
 function allDayKey(time: number, timeZone: string | null | undefined): string {
   const zone = timeZone?.trim();
   return (
-    (zone ? zonedDayKey(time, zone) : null) ??
+    (zone ? zonedDayKey(time + DAY_MS / 2, zone) : null) ??
     utcDayKey(Math.floor((time + ALL_DAY_SHIFT_MS) / DAY_MS) * DAY_MS)
   );
 }
@@ -601,7 +606,10 @@ function nextDayKey(key: string): string {
   return utcDayKey(time);
 }
 
-/** DTSTART and the exclusive DTEND for an all-day call: the day after its last day. */
+/**
+ * DTSTART and the exclusive DTEND for an all-day call. The end bound is just
+ * before (or at) the midnight after the last day, so that midnight dates DTEND.
+ */
 function icsAllDayRange(
   startsAt: string,
   endsAt: string,

@@ -550,6 +550,37 @@ describe('buildMemberHomeCallIcs', () => {
     ).toEqual(['DTSTART;VALUE=DATE:20261120', 'DTEND;VALUE=DATE:20261122']);
   });
 
+  it('keeps the last day when a DST shift moves the end an hour either way', () => {
+    // 1–3 July in Los Angeles (UTC−7), from a series whose first occurrence
+    // spanned a DST change: the end sits at 22:59:59.999 or 00:59:59.999.
+    for (const zone of ['America/Los_Angeles', null]) {
+      expect(
+        allDayLines(
+          '2026-07-01T07:00:00.000Z',
+          '2026-07-04T05:59:59.999Z',
+          zone,
+        ),
+      ).toEqual(['DTSTART;VALUE=DATE:20260701', 'DTEND;VALUE=DATE:20260704']);
+      expect(
+        allDayLines(
+          '2026-07-01T07:00:00.000Z',
+          '2026-07-04T07:59:59.999Z',
+          zone,
+        ),
+      ).toEqual(['DTSTART;VALUE=DATE:20260701', 'DTEND;VALUE=DATE:20260704']);
+    }
+  });
+
+  it('dates a stored-zone call whose end is the next midnight', () => {
+    expect(
+      allDayLines(
+        '2026-07-01T07:00:00.000Z',
+        '2026-07-02T07:00:00.000Z',
+        'America/Los_Angeles',
+      ),
+    ).toEqual(['DTSTART;VALUE=DATE:20260701', 'DTEND;VALUE=DATE:20260702']);
+  });
+
   it('falls back to the UTC reading when the stored zone is not a real zone', () => {
     expect(
       allDayLines(
