@@ -438,5 +438,9 @@ describe('buildMemberHomeCallIcs', () => {
       'build-council-weekly.ics',
     );
     expect(memberHomeCallIcsFileName('***')).toBe('call.ics');
+    expect(memberHomeCallIcsFileName(`--${'-'.repeat(50_000)}x`)).toBe('x.ics');
+    expect(memberHomeCallIcsFileName(`${'a'.repeat(59)} b`)).toBe(
+      `${'a'.repeat(59)}.ics`,
+    );
   });
 });

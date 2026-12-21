@@ -555,13 +555,22 @@ export function buildMemberHomeCallIcs({
   return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
 }
 
+function trimDashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === '-') start += 1;
+  while (end > start && value[end - 1] === '-') end -= 1;
+  return value.slice(start, end);
+}
+
 /** A safe download name for the calendar file: `title.ics`. */
 export function memberHomeCallIcsFileName(title: string): string {
-  const base = title
-    .normalize('NFKD')
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '')
-    .toLowerCase()
-    .slice(0, 60);
+  const slug = trimDashes(
+    title
+      .normalize('NFKD')
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .toLowerCase(),
+  );
+  const base = trimDashes(slug.slice(0, 60));
   return `${base || 'call'}.ics`;
 }
