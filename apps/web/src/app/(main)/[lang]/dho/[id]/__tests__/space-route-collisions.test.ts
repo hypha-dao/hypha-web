@@ -7,9 +7,11 @@ import { QUEST_LEGACY_REDIRECT_EXCLUDED_SLUGS } from '@web/lib/space-quest-legac
 import {
   findFirstLevelDynamicCollisions,
   findParallelSlotDynamicCollisions,
+  hasUrlRoutePage,
   isDynamicRouteSegment,
   listRouteSegmentDirs,
   listSharedAsideActionSegments,
+  listUrlRouteSegments,
 } from './space-route-tree';
 
 const DHO_ROOT = path.resolve(
@@ -126,7 +128,7 @@ describe('space route collisions', () => {
   });
 
   it('gives every space tab an aside page that clears overlays', () => {
-    const tabs = listRouteSegmentDirs(path.join(DHO_ROOT, '@tab'));
+    const tabs = listUrlRouteSegments(path.join(DHO_ROOT, '@tab'));
     expect(tabs.length).toBeGreaterThan(0);
     expect(
       fs.existsSync(path.join(DHO_ROOT, '@aside', '[tab]', 'page.tsx')),
@@ -134,9 +136,38 @@ describe('space route collisions', () => {
 
     for (const tab of tabs) {
       expect(
-        fs.existsSync(path.join(DHO_ROOT, '@aside', tab, 'page.tsx')),
-        `${tab} needs @aside/${tab}/page.tsx so a soft navigation can clear overlays`,
+        hasUrlRoutePage(path.join(DHO_ROOT, '@aside'), tab),
+        `${tab} needs an @aside page so a soft navigation can clear overlays`,
       ).toBe(true);
+    }
+  });
+
+  it('lists a tab that lives inside a route group', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'space-route-group-'));
+    try {
+      fs.mkdirSync(path.join(root, '@tab', '(group)', 'profile'), {
+        recursive: true,
+      });
+      fs.writeFileSync(
+        path.join(root, '@tab', '(group)', 'profile', 'page.tsx'),
+        'export default function Page() { return null; }\n',
+      );
+      expect(listRouteSegmentDirs(path.join(root, '@tab'))).toEqual([]);
+      expect(listUrlRouteSegments(path.join(root, '@tab'))).toEqual([
+        'profile',
+      ]);
+      expect(hasUrlRoutePage(path.join(root, '@aside'), 'profile')).toBe(false);
+
+      fs.mkdirSync(path.join(root, '@aside', '(group)', 'profile'), {
+        recursive: true,
+      });
+      fs.writeFileSync(
+        path.join(root, '@aside', '(group)', 'profile', 'page.tsx'),
+        'export default function Page() { return null; }\n',
+      );
+      expect(hasUrlRoutePage(path.join(root, '@aside'), 'profile')).toBe(true);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
     }
   });
 });
