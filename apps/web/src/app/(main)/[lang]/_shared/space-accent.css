@@ -1336,7 +1336,8 @@ html:has([data-space-selection])
   :is(
     [role='tab'][data-state='active'],
     [data-sidebar='menu-button'][data-active='true'],
-    button.border-b.border-accent-9
+    button.border-b.border-accent-9,
+    a.border-b.border-accent-9
   ) {
   border-color: var(--space-theme-selection) !important;
 }
@@ -1345,19 +1346,22 @@ html.dark:has([data-space-selection])
   :is(
     [role='tab'][data-state='active'],
     [data-sidebar='menu-button'][data-active='true'],
-    button.border-b.border-accent-9
+    button.border-b.border-accent-9,
+    a.border-b.border-accent-9
   ),
 html.dark-theme:has([data-space-selection])
   :is(
     [role='tab'][data-state='active'],
     [data-sidebar='menu-button'][data-active='true'],
-    button.border-b.border-accent-9
+    button.border-b.border-accent-9,
+    a.border-b.border-accent-9
   ),
 html[data-theme='dark']:has([data-space-selection])
   :is(
     [role='tab'][data-state='active'],
     [data-sidebar='menu-button'][data-active='true'],
-    button.border-b.border-accent-9
+    button.border-b.border-accent-9,
+    a.border-b.border-accent-9
   ) {
   border-color: var(
     --space-theme-selection-dark,
@@ -1615,4 +1619,32 @@ html:has([data-space-theme='fixed']:not([data-space-font='energy']))
   background-color: var(--card) !important;
   color: var(--foreground) !important;
   border-color: var(--border) !important;
+}
+
+/*
+ * Search icons and the trial banner were picking up the primary button and
+ * line colours. Those surfaces were not part of the theme request. Brand
+ * keeps the muted icon and a quiet ink outline. Hypha and Energy stay as
+ * they are.
+ */
+html:has([data-space-look='brand']) [data-space-search-icon] {
+  color: var(--muted-foreground) !important;
+}
+
+html:has([data-space-look='brand']) [data-space-trial-banner] {
+  border-color: color-mix(
+    in srgb,
+    var(--space-theme-ink) 22%,
+    transparent
+  ) !important;
+}
+
+html.dark:has([data-space-look='brand']) [data-space-trial-banner],
+html.dark-theme:has([data-space-look='brand']) [data-space-trial-banner],
+html[data-theme='dark']:has([data-space-look='brand']) [data-space-trial-banner] {
+  border-color: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 22%,
+    transparent
+  ) !important;
 }

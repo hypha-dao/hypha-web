@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Button } from './button';
 import { usePathname } from 'next/navigation';
-import clsx from 'clsx';
+import { cn } from '@hypha-platform/ui-utils';
 
 export type ButtonNavItemProps = {
   href?: string;
@@ -61,14 +61,17 @@ export const ButtonNavItem = ({
       key={label}
       variant="ghost"
       colorVariant="neutral"
-      className={clsx(
-        'overflow-visible rounded-none border-b border-transparent shadow-none hover:bg-transparent hover:border-foreground/25',
+      className={cn(
+        // Ghost draws a full border. Keep only the bottom edge so the active
+        // mark is an underline, matching tabs and the side menu.
+        'overflow-visible rounded-none border-0 border-b border-transparent bg-transparent shadow-none hover:border-b hover:border-foreground/25 hover:bg-transparent',
         isActive && 'border-accent-9 text-foreground hover:border-accent-9',
         classNames,
       )}
       asChild={!disabled && !!href}
       disabled={disabled}
       aria-busy={disabled}
+      aria-current={isActive ? 'page' : undefined}
       aria-label={
         badge > 0 ? ariaLabel ?? `${label}, ${badgeLabel}` : undefined
       }

@@ -62,6 +62,12 @@ type CompactSpaceBannerCommon = {
   revealMetaLabel?: string;
   footerTrailing?: React.ReactNode;
   className?: string;
+  /**
+   * When a saved theme is painting the space, the banner uses that theme
+   * instead of the stored lead image. Hypha keeps the image, including a
+   * plate sampled from the avatar.
+   */
+  themeBanner?: boolean;
 };
 
 export type CompactSpaceBannerWithStatsProps = CompactSpaceBannerCommon & {
@@ -103,6 +109,7 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
     revealMetaLabel = 'Details',
     footerTrailing,
     className,
+    themeBanner = false,
   } = props;
   const showSpaceStats = isSpaceWithStats(props);
   const footerLeading = !showSpaceStats
@@ -218,7 +225,16 @@ export function CompactSpaceBanner(props: CompactSpaceBannerProps) {
       aria-label={title}
     >
       {/* Lead image — next/image with sized srcset; overlays unchanged */}
-      {textureSrc ? (
+      {themeBanner ? (
+        <div
+          className="pointer-events-none absolute inset-0 z-0"
+          style={{
+            backgroundColor:
+              'color-mix(in srgb, var(--space-theme-accent) 58%, var(--space-theme-ink))',
+          }}
+          aria-hidden
+        />
+      ) : textureSrc ? (
         <>
           <CompactSpaceBannerLead src={textureSrc} />
         </>

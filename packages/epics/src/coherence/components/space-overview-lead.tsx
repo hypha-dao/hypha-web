@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Radio, Sparkles } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useFindCoherences, useSpaceBySlug } from '@hypha-platform/core/client';
 import { SidebarProvider } from '@hypha-platform/ui';
-import { cn, stripDescription } from '@hypha-platform/ui-utils';
+import { cn } from '@hypha-platform/ui-utils';
 
 import { ActionGate } from '../../common/action-capabilities';
 import { useBootHold } from '../../common/use-boot-hold';
@@ -20,6 +20,7 @@ import {
 } from '../hooks/use-signal-voting-mode';
 import { signalDetailPath } from '../lib/signal-detail-path';
 import { signalListImage } from '../utils/signal-media';
+import { signalOneLiner } from './signal-feed-row';
 import { SignalUpvoteButton } from './signal-upvote-button';
 import {
   SPACE_OVERVIEW_ASK_PROVIDER_CLASS,
@@ -74,13 +75,6 @@ function spaceAskShortName(title: string | null | undefined): string {
   const second = words[1];
   if (second && SPACE_ASK_ARTICLES.has(first.toLowerCase())) return second;
   return first;
-}
-
-function plainText(value: string) {
-  return stripDescription(value)
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 /**
@@ -343,7 +337,7 @@ export function SpaceOverviewLead({
                     {signal.title}
                   </h3>
                   <p className="mb-3 mt-1.5 line-clamp-2 min-w-0 text-[12px] leading-[1.45] text-muted-foreground">
-                    {plainText(signal.description ?? '')}
+                    {signalOneLiner(signal.description)}
                   </p>
                   <div className="pointer-events-auto mt-auto flex w-full min-w-0 flex-nowrap items-center gap-2 border-t border-border pt-3">
                     <div

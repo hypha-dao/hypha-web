@@ -69,7 +69,10 @@ export const SalesBanner = ({ web3SpaceId }: SalesBannerProps) => {
   const { title, subtitle, actionText } = bannerStates[status];
 
   return (
-    <div className="flex flex-col items-stretch gap-3 rounded-lg border border-border/80 bg-background-2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+    <div
+      data-space-trial-banner=""
+      className="flex flex-col items-stretch gap-3 rounded-lg border border-border/80 bg-background-2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+    >
       <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
         <ExclamationTriangleIcon
           width={14}
