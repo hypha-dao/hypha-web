@@ -1851,17 +1851,13 @@ html[data-theme='dark']:has([data-space-look='brand'])
 }
 
 /*
- * Brand photo banners keep the uploaded cover uncovered. White title and
- * description stay readable through a local shadow, without a scrim.
+ * Brand photo banners keep the uploaded cover uncovered. Title and purpose
+ * stay white with no shadow, so the purpose field keeps the banner colour.
  */
-html:has([data-space-look='brand'])
-  [data-space-banner='photo']
-  :is(h1, p) {
+html:has([data-space-look='brand']) [data-space-banner='photo'] :is(h1, p) {
   color: #fff !important;
-  text-shadow:
-    0 0 1px rgb(0 0 0 / 0.95),
-    0 1px 2px rgb(0 0 0 / 0.9),
-    0 2px 12px rgb(0 0 0 / 0.65) !important;
+  text-shadow: none !important;
+  background-color: transparent !important;
 }
 
 /*
