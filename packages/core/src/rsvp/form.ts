@@ -135,7 +135,8 @@ export type RsvpForm = z.infer<typeof rsvpFormSchema>;
 
 /**
  * Why `next` cannot replace `current` once there are RSVPs: the stored answers would lose their
- * meaning. Wording, languages, order, text limits, and new questions or options are free.
+ * meaning, or be refused when a guest saves again. Wording, languages, order, longer texts, and
+ * new questions or options are free.
  */
 export function rsvpFormChangeProblems(
   current: RsvpForm,
@@ -152,6 +153,12 @@ export function rsvpFormChangeProblems(
       (before.min !== after.min || before.max !== after.max)
     )
       return [`question ${before.key} changed its scale`];
+    if (
+      before.type === 'text' &&
+      after.type === 'text' &&
+      after.maxLength < before.maxLength
+    )
+      return [`question ${before.key} got a shorter limit`];
     return optionsOf(before)
       .filter((id) => !optionsOf(after).includes(id))
       .map((id) => `option ${before.key}.${id} was removed`);

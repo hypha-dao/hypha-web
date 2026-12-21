@@ -92,9 +92,9 @@ export function rsvpAnswersSchema(questions: readonly RsvpQuestion[]) {
  */
 export function rsvpBodySchema(questions: readonly RsvpQuestion[]) {
   return z.object({
-    /** May be left out by someone with a profile: the profile's name is used. */
+    /** Left out by someone with a profile: the profile's name is used, last name included. */
     firstName: text(100).optional(),
-    /** Optional for everyone. */
+    /** Optional. Without it, a sent first name is the whole name. */
     lastName: text(100).optional(),
     attendance: z.enum(RSVP_ATTENDANCE_OPTIONS),
     answers: rsvpAnswersSchema(questions).default({}),

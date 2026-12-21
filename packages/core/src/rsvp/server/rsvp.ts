@@ -218,8 +218,10 @@ async function trySaveMyRsvp(
   const input = parsed.data;
 
   const person = await findRsvpPerson({ sub }, { db });
-  const firstName = input.firstName || person?.name?.trim();
-  const lastName = input.lastName || person?.surname?.trim() || null;
+  // One source for the whole name: a sent first name without a last name means there is none.
+  const [firstName, lastName] = input.firstName
+    ? [input.firstName, input.lastName]
+    : [person?.name?.trim(), person?.surname?.trim()];
   if (!firstName) return fail('name_required');
 
   const account = await findPrivyVerifiedEmail(sub);
@@ -240,7 +242,7 @@ async function trySaveMyRsvp(
         personId: person?.id ?? null,
         email,
         firstName,
-        lastName,
+        lastName: lastName || null,
         attendance: input.attendance,
         answers: input.answers,
         lang: pickRsvpLang(form, input.lang ? [input.lang] : []),

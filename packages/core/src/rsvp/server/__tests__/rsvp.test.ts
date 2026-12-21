@@ -271,6 +271,15 @@ describe('saveMyRsvp', () => {
     });
   });
 
+  it.each([[undefined], ['']])(
+    'does not add the profile surname to a sent first name (last name %j)',
+    async (lastName) => {
+      mocks.findRsvpPerson.mockResolvedValue(person);
+      await save({ ...body, firstName: 'Ada', lastName });
+      expect(savedInput()).toMatchObject({ firstName: 'Ada', lastName: null });
+    },
+  );
+
   it('asks a guest without a profile only for the first name', async () => {
     for (const sent of [{}, { lastName: 'Example' }, { firstName: ' ' }])
       expect(await save({ attendance: 'live', ...sent })).toEqual({

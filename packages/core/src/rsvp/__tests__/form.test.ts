@@ -109,6 +109,7 @@ describe('rsvpFormChangeProblems', () => {
         type: 'single',
         options: ['care', 'arts', 'energy'],
       };
+      form.questions[2] = { key: 'why', type: 'text', maxLength: 200 };
       form.questions.unshift({ key: 'new', type: 'text', maxLength: 5 });
     });
     expect(rsvpFormChangeProblems(base(), next)).toEqual([]);
@@ -130,6 +131,15 @@ describe('rsvpFormChangeProblems', () => {
     expect(rsvpFormChangeProblems(base(), next)).toContain(
       'question domain changed type',
     );
+  });
+
+  it('does not shorten a text: a guest could no longer save the answer they gave', () => {
+    const next = changed((form) => {
+      form.questions[2] = { key: 'why', type: 'text', maxLength: 99 };
+    });
+    expect(rsvpFormChangeProblems(base(), next)).toEqual([
+      'question why got a shorter limit',
+    ]);
   });
 });
 
