@@ -84,68 +84,80 @@ describe('createQueuedPersonAction', () => {
 });
 
 describe('createPersonHandoff', () => {
-  it('hands off once an action opens the conversation', async () => {
-    let closed = 0;
+  function counter() {
+    const state = { closed: 0 };
     const handoff = createPersonHandoff(() => {
-      closed += 1;
+      state.closed += 1;
     });
-    const reach = handoff.wrap(async () => {
-      handoff.mark();
+    return { state, handoff };
+  }
+
+  it('hands off once an action opens the conversation', async () => {
+    const { state, handoff } = counter();
+    const reach = handoff.wrap(async (_person, call) => {
+      call?.onHandoff?.();
       return true;
     });
 
     await expect(reach(person(987_654_321))).resolves.toBe(true);
-    expect(closed).toBe(1);
+    expect(state.closed).toBe(1);
   });
 
   it('hands off for Start a conversation, which resolves false', async () => {
-    let closed = 0;
-    const handoff = createPersonHandoff(() => {
-      closed += 1;
-    });
-    const reach = handoff.wrap(async () => {
-      handoff.mark();
+    const { state, handoff } = counter();
+    const reach = handoff.wrap(async (_person, call) => {
+      call?.onHandoff?.();
       return false;
     });
 
     await expect(reach(person(987_654_321))).resolves.toBe(false);
-    expect(closed).toBe(1);
+    expect(state.closed).toBe(1);
   });
 
   it('stays put when the action fails without opening anything', async () => {
-    let closed = 0;
-    const handoff = createPersonHandoff(() => {
-      closed += 1;
-    });
+    const { state, handoff } = counter();
     const reach = handoff.wrap(async () => false);
 
     await expect(reach(person(987_654_321))).resolves.toBe(false);
-    expect(closed).toBe(0);
+    expect(state.closed).toBe(0);
   });
 
-  it('does not carry a handoff mark over to the next action', async () => {
-    let closed = 0;
-    const handoff = createPersonHandoff(() => {
-      closed += 1;
-    });
-    handoff.mark();
-    const reach = handoff.wrap(async () => false);
+  it("does not count an earlier call's handoff for a later failing call", async () => {
+    const { state, handoff } = counter();
+    const calls: Array<{
+      report: () => void;
+      finish: (opened: boolean) => void;
+    }> = [];
+    const reach = handoff.wrap(
+      (_person, call) =>
+        new Promise<boolean>((resolve) => {
+          calls.push({
+            report: () => call?.onHandoff?.(),
+            finish: resolve,
+          });
+        }),
+    );
 
-    await reach(person(987_654_321));
-    expect(closed).toBe(0);
+    const fallback = reach(person(987_654_321));
+    const failing = reach(person(987_654_322));
+    calls[0]!.report();
+    calls[1]!.finish(false);
+    await expect(failing).resolves.toBe(false);
+    expect(state.closed).toBe(0);
+
+    calls[0]!.finish(false);
+    await expect(fallback).resolves.toBe(false);
+    expect(state.closed).toBe(1);
   });
 
   it('does not hand off an action that was still running when invalidated', async () => {
-    let closed = 0;
-    const handoff = createPersonHandoff(() => {
-      closed += 1;
-    });
+    const { state, handoff } = counter();
     let finish: (opened: boolean) => void = () => undefined;
     const reach = handoff.wrap(
-      () =>
+      (_person, call) =>
         new Promise<boolean>((resolve) => {
           finish = (opened) => {
-            handoff.mark();
+            call?.onHandoff?.();
             resolve(opened);
           };
         }),
@@ -160,21 +172,37 @@ describe('createPersonHandoff', () => {
     handoff.invalidate();
     finish(false);
     await expect(fallback).resolves.toBe(false);
-    expect(closed).toBe(0);
+    expect(state.closed).toBe(0);
   });
 
   it('still hands off actions started after an invalidate', async () => {
-    let closed = 0;
-    const handoff = createPersonHandoff(() => {
-      closed += 1;
-    });
+    const { state, handoff } = counter();
     handoff.invalidate();
-    const reach = handoff.wrap(async () => {
-      handoff.mark();
+    const reach = handoff.wrap(async (_person, call) => {
+      call?.onHandoff?.();
       return false;
     });
 
     await reach(person(987_654_321));
-    expect(closed).toBe(1);
+    expect(state.closed).toBe(1);
+  });
+});
+
+describe('createQueuedPersonAction with a handoff', () => {
+  it("passes each call's handoff to the handler, queued or not", async () => {
+    const queue = createQueuedPersonAction();
+    const reported: number[] = [];
+    const pending = queue.invoke(person(987_654_321), {
+      onHandoff: () => reported.push(987_654_321),
+    });
+    queue.register(async (_next, call) => {
+      call?.onHandoff?.();
+      return true;
+    });
+    await pending;
+    await queue.invoke(person(987_654_322), {
+      onHandoff: () => reported.push(987_654_322),
+    });
+    expect(reported).toEqual([987_654_321, 987_654_322]);
   });
 });

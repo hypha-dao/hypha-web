@@ -125,7 +125,6 @@ export function MemberHomeChatModal({
                 onOpenChatReady={people.chat.register}
                 onOpenCallReady={people.call.register}
                 onOpenVideoReady={people.video.register}
-                onHandoff={people.markHandoff}
               />
               <MemberHomeChat
                 lang={lang}

@@ -54,8 +54,8 @@ describe('useMemberHomePersonActions', () => {
     const { result } = renderActions({ open: true });
     const pending = result.current.reach.chat(PERSON);
     act(() => {
-      result.current.chat.register(async () => {
-        result.current.markHandoff();
+      result.current.chat.register(async (_person, call) => {
+        call?.onHandoff?.();
         return true;
       });
     });
@@ -65,8 +65,8 @@ describe('useMemberHomePersonActions', () => {
   it('closes the modal after a chat opens the Start a conversation fallback', async () => {
     const { result, closes } = renderActions({ open: true });
     act(() => {
-      result.current.chat.register(async () => {
-        result.current.markHandoff();
+      result.current.chat.register(async (_person, call) => {
+        call?.onHandoff?.();
         return false;
       });
     });
@@ -87,15 +87,12 @@ describe('useMemberHomePersonActions', () => {
     expect(closes).toHaveLength(0);
   });
 
-  function deferredHandler(
-    result: ReturnType<typeof renderActions>['result'],
-    opened: boolean,
-  ) {
+  function deferredHandler(opened: boolean) {
     let finish = () => undefined as void;
-    const handler: MemberHomeOpenChat = () =>
+    const handler: MemberHomeOpenChat = (_person, call) =>
       new Promise<boolean>((resolve) => {
         finish = () => {
-          result.current.markHandoff();
+          call?.onHandoff?.();
           resolve(opened);
         };
       });
@@ -111,7 +108,7 @@ describe('useMemberHomePersonActions', () => {
     'does not close a reopened modal when a %s handoff (opened: %s) finishes late',
     async (kind, opened) => {
       const { result, rerender, closes } = renderActions({ open: true });
-      const slow = deferredHandler(result, opened);
+      const slow = deferredHandler(opened);
       act(() => {
         result.current[kind].register(slow.handler);
       });
@@ -129,7 +126,7 @@ describe('useMemberHomePersonActions', () => {
 
   it('does not hand off after the modal unmounts', async () => {
     const { result, unmount, closes } = renderActions({ open: true });
-    const slow = deferredHandler(result, true);
+    const slow = deferredHandler(true);
     act(() => {
       result.current.chat.register(slow.handler);
     });
@@ -145,8 +142,8 @@ describe('useMemberHomePersonActions', () => {
     rerender({ open: false });
     rerender({ open: true });
     act(() => {
-      result.current.call.register(async () => {
-        result.current.markHandoff();
+      result.current.call.register(async (_person, call) => {
+        call?.onHandoff?.();
         return true;
       });
     });

@@ -58,5 +58,5 @@ export function useMemberHomePersonActions({
     }),
     [handoff, chat, call, video],
   );
-  return { chat, call, video, reach, markHandoff: handoff.mark };
+  return { chat, call, video, reach };
 }
