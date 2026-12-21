@@ -145,7 +145,7 @@ describe('pinThenFill with the pinned Spaces for you', () => {
     fillRows: Space[],
     limit = 3,
   ): { result: Promise<Space[]>; readFill: ReturnType<typeof vi.fn> } {
-    const readFill = vi.fn(async (_wanted: number) => fillRows);
+    const readFill = vi.fn(async () => fillRows);
     const result = pinThenFill({
       pinned: MEMBER_HOME_PINNED_SPACE_SLUGS,
       limit,
