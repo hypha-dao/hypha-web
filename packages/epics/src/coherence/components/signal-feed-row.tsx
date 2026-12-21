@@ -23,8 +23,11 @@ import type { SignalVotingModeStatus } from '../hooks/use-signal-voting-mode';
 import { useSignalCreatorMeta } from '../hooks/use-signal-creator-meta';
 
 export function signalOneLiner(description?: string | null): string {
+  const source = (description ?? '')
+    .replace(/```[^\n]*\n?([\s\S]*?)```/g, '$1')
+    .replace(/<[^>]+>/g, ' ');
   return stripDescription(
-    stripMarkdown(description ?? '', {
+    stripMarkdown(source, {
       orderedListMarkers: false,
       unorderedListMarkers: false,
     }),

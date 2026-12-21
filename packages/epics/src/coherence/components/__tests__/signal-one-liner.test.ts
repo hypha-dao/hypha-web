@@ -14,4 +14,13 @@ describe('signalOneLiner', () => {
     expect(signalOneLiner(null)).toBe('');
     expect(signalOneLiner(undefined)).toBe('');
   });
+
+  it('keeps fenced-block text and drops HTML tags', () => {
+    expect(signalOneLiner('```\nMeet by the river.\n```')).toBe(
+      'Meet by the river.',
+    );
+    expect(signalOneLiner('<p>Keep the orchard path open.</p>')).toBe(
+      'Keep the orchard path open.',
+    );
+  });
 });
