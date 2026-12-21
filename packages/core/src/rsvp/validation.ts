@@ -1,0 +1,127 @@
+import { z } from 'zod';
+import type { RsvpQuestion } from './form';
+import { RSVP_ATTENDANCE_OPTIONS, type RsvpAnswers } from './types';
+
+/** Postgres refuses the NUL character, and jsonb also half of a surrogate pair (a cut emoji). */
+const storable = (value: string) => value.replace(/\0|\p{Surrogate}/gu, '');
+
+const text = (max: number) =>
+  z.string().transform(storable).pipe(z.string().trim().max(max));
+
+/**
+ * Where the guest came from. It never blocks an RSVP: a value of another type is dropped and a
+ * long one is cut.
+ */
+const tracking = (max: number) =>
+  z
+    .string()
+    .transform(
+      (value) => storable(value.trim().slice(0, max)).trim() || undefined,
+    )
+    .optional()
+    .catch(undefined);
+
+const utmSchema = z
+  .object({
+    source: tracking(200),
+    medium: tracking(200),
+    campaign: tracking(200),
+    term: tracking(200),
+    content: tracking(200),
+  })
+  .transform((value): Record<string, string> | undefined => {
+    const entries = Object.entries(value).filter(
+      (entry): entry is [string, string] => Boolean(entry[1]),
+    );
+    return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+  })
+  .optional()
+  .catch(undefined);
+
+function answerSchema(question: RsvpQuestion) {
+  switch (question.type) {
+    case 'text':
+      return text(question.maxLength);
+    case 'single':
+      return z.enum(question.options as [string, ...string[]]);
+    case 'multiple':
+      return z
+        .array(z.enum(question.options as [string, ...string[]]))
+        .max(question.options.length)
+        .transform((values) => [...new Set(values)]);
+    case 'scale':
+      return z.number().int().min(question.min).max(question.max);
+  }
+}
+
+/** Without inherited names, so an unanswered question called `constructor` reads as missing. */
+const ownKeysOnly = (value: unknown) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.assign(Object.create(null), value)
+    : value;
+
+/** The answers to one question list. Keys outside it are refused; empty answers are left out. */
+export function rsvpAnswersSchema(questions: readonly RsvpQuestion[]) {
+  const answers = z
+    .object(
+      Object.fromEntries(
+        questions.map((question): [string, z.ZodTypeAny] => [
+          question.key,
+          answerSchema(question).optional(),
+        ]),
+      ),
+    )
+    .strict()
+    .transform(
+      (answers) =>
+        Object.fromEntries(
+          Object.entries(answers).filter(
+            ([, value]) =>
+              value !== undefined &&
+              value !== '' &&
+              !(Array.isArray(value) && value.length === 0),
+          ),
+        ) as RsvpAnswers,
+    );
+  return z.preprocess(ownKeysOnly, answers);
+}
+
+/**
+ * The body of `PUT /api/v1/rsvp/[eventSlug]/me`. Other top-level keys are dropped, `email`
+ * included: the server reads it from the verified account.
+ */
+export function rsvpBodySchema(questions: readonly RsvpQuestion[]) {
+  return z.object({
+    /** Left out by someone with a profile: the profile's name is used, last name included. */
+    firstName: text(100).optional(),
+    /** Optional. Without it, a sent first name is the whole name. */
+    lastName: text(100).optional(),
+    attendance: z.enum(RSVP_ATTENDANCE_OPTIONS),
+    answers: rsvpAnswersSchema(questions).default({}),
+    contactConsent: z.boolean().default(false),
+    participantsConsent: z.boolean().default(false),
+    /** The language the guest saw the form in. */
+    lang: tracking(20),
+    ref: tracking(100),
+    utm: utmSchema,
+  });
+}
+
+/** What the page sends. */
+export type RsvpBodyInput = {
+  firstName?: string;
+  lastName?: string;
+  attendance: (typeof RSVP_ATTENDANCE_OPTIONS)[number];
+  answers?: RsvpAnswers;
+  contactConsent?: boolean;
+  participantsConsent?: boolean;
+  lang?: string;
+  ref?: string;
+  utm?: {
+    source?: string;
+    medium?: string;
+    campaign?: string;
+    term?: string;
+    content?: string;
+  };
+};
