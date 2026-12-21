@@ -361,6 +361,9 @@ const SHARED = [
   'get-my-membership',
 ];
 
+/** Lists only the spaces other channels share; tested on real databases with the v2 list. */
+const SHARED_LIST = 'list-shared-spaces';
+
 describe('a space shared from another channel, which the person is a member of', () => {
   const READS: Record<string, Read> = {
     ...OPEN,
@@ -410,6 +413,7 @@ describe('a feature is closed for unchosen spaces until it is marked', () => {
         ...Object.keys(CLOSED),
         ...ELSEWHERE,
         ...NO_SPACE,
+        SHARED_LIST,
       ].sort(),
     );
   });
@@ -419,12 +423,12 @@ describe('a feature is closed for unchosen spaces until it is marked', () => {
       .map((file) => file.replaceAll('\\', '/'))
       .filter((file) => file.endsWith('.ts') && !file.includes('__tests__'))
       .filter((file) =>
-        /\b(sharedData|SharedReadCtx)\b/.test(
+        /\b(sharedData|SharedReadCtx|SharedSourceCtx)\b/.test(
           readFileSync(path.join(FEATURES, file), 'utf8'),
         ),
       );
     expect(marked.sort()).toEqual(
-      SHARED.map((name) => `${name}/index.ts`).sort(),
+      [...SHARED, SHARED_LIST].map((name) => `${name}/index.ts`).sort(),
     );
   });
 

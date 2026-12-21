@@ -1,8 +1,8 @@
 import 'server-only';
 
 import { db, HYPHA_CHANNEL_ID } from '@hypha-platform/storage-postgres';
-import { isOpenedSharedReadCtx } from './shared-context';
-import type { DataRequest, SharedReadCtx } from './types';
+import { isOpenedSharedCtx } from './shared-context';
+import type { DataRequest, SharedReadCtx, SharedSourceCtx } from './types';
 import { getChannelPools } from './sources/instance';
 
 /** A connection that supports transactions (the pool driver). */
@@ -26,7 +26,7 @@ export type Connection = typeof db;
  * Synchronous on purpose: data functions take a connection, never a promise of one.
  */
 export function connectionFor(
-  request: DataRequest | SharedReadCtx,
+  request: DataRequest | SharedReadCtx | SharedSourceCtx,
 ): Connection {
   const { actor, channelId } = request;
   if (channelId === undefined) {
@@ -35,7 +35,7 @@ export function connectionFor(
       throw new Error('a person request must name its channel');
     return db;
   }
-  if (actor.kind === 'visitor' && !isOpenedSharedReadCtx(request))
+  if (actor.kind === 'visitor' && !isOpenedSharedCtx(request))
     throw new Error('a shared read must be opened for its request');
   if (actor.kind === 'guest')
     throw new Error('a guest request reads no database');

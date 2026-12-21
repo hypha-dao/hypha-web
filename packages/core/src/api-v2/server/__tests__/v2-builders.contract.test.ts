@@ -32,11 +32,13 @@ vi.mock('../../../data-access/spaces', () => ({
   listAllSpaces: (_request: unknown, ...a: unknown[]) => getAllSpaces(...a),
   listSpacesBySlugs: vi.fn(),
   listSpacesByWeb3Ids: vi.fn(),
+  findExistingSlugs: vi.fn(),
+  listSharedSourceSpaces: vi.fn(),
 }));
 
-// The space detail builder lives next to the list (signal boards are not under test here).
-vi.mock('../../../data-access/signals', () => ({
-  readSignalWorkflowConfig: vi.fn(),
+const findSharingChannels = vi.fn();
+vi.mock('../../../access/shared-sources', () => ({
+  findSharingChannels: (...a: unknown[]) => findSharingChannels(...a),
 }));
 
 vi.mock('../../../coherence/server/web3/get-member-voting-power', () => ({
@@ -67,7 +69,7 @@ const chain = vi.hoisted(() => ({
 }));
 vi.mock('../../../access/chain-reads', () => chain);
 
-import { buildSpacesListV2 } from '../spaces';
+import { buildSpacesListV2 } from '../spaces-list';
 const list = (q: Parameters<typeof buildSpacesListV2>[0]) =>
   buildSpacesListV2(q, { kind: 'guest' }, 'test-channel');
 import {
@@ -151,6 +153,10 @@ describe('GET /api/v2/spaces (twin: GET /api/v1/spaces)', () => {
       address: '0x000000000000000000000000000000000000a1fa',
       chatRoomId: '!room-sentinel:matrix.example',
       creatorAddress: '0xcreator-sentinel',
+      // Settings and a flag of the database row: v1 can carry them, v2 does not.
+      isArchived: false,
+      signalWorkflow: { key: 'workflow-sentinel' },
+      pipelineConfig: { key: 'pipeline-sentinel' },
     },
     {
       id: 2,
@@ -166,14 +172,13 @@ describe('GET /api/v2/spaces (twin: GET /api/v1/spaces)', () => {
 
     const plain = await list({});
     if (!plain.ok) throw new Error('unexpected');
-    expect(plain.body.pagination).toBeNull();
+    expect(plain.body.pagination).toEqual({ pageSize: 20, nextCursor: null });
     plain.body.data.forEach((item, i) => {
       expect(item).toMatchObject(
         minus(v1Body[i]!, V2_EXPLICIT_OMISSIONS.spacesListItem),
       );
-      expect(item).not.toHaveProperty('memberAddresses');
-      expect(item).not.toHaveProperty('chatRoomId');
-      expect(item).not.toHaveProperty('creatorAddress');
+      for (const omitted of V2_EXPLICIT_OMISSIONS.spacesListItem)
+        expect(item).not.toHaveProperty(omitted);
     });
     expect(plain.body.data[0]).toHaveProperty('address', v1Body[0]!.address);
     expect(JSON.stringify(plain.body)).not.toContain('sentinel');
@@ -202,7 +207,7 @@ describe('GET /api/v2/spaces (twin: GET /api/v1/spaces)', () => {
     });
   });
 
-  it('filters before paginating: totals describe what the viewer may see', async () => {
+  it('filters before paginating: a page holds only what the viewer may see', async () => {
     getAllSpaces.mockResolvedValue(structuredClone(v1Body));
     viewer.filterSpacesForViewer.mockImplementation(
       async (all: Array<{ slug: string }>) => ({
@@ -210,10 +215,10 @@ describe('GET /api/v2/spaces (twin: GET /api/v1/spaces)', () => {
         levels: new Map([[7, { discoverability: 0, access: 1 }]]),
       }),
     );
-    const r = await list({ page: 1, pageSize: 10 });
+    const r = await list({ pageSize: 1 });
     if (!r.ok) throw new Error('unexpected');
     expect(r.body.data.map((s) => s.slug)).toEqual(['alpha']);
-    expect(r.body.pagination).toMatchObject({ total: 1 });
+    expect(r.body.pagination.nextCursor).toBeNull();
     // the filter received the caller, not a pre-filtered list
     expect(viewer.filterSpacesForViewer).toHaveBeenCalledWith(
       expect.any(Array),
@@ -232,16 +237,36 @@ describe('GET /api/v2/spaces (twin: GET /api/v1/spaces)', () => {
     });
   });
 
-  it('applies omit filters and optional pagination', async () => {
+  it('applies omit filters, and a cursor goes on where the page ended', async () => {
     getAllSpaces.mockResolvedValue(structuredClone(v1Body));
-    const r = await list({
-      omitSandbox: true,
-      page: 1,
-      pageSize: 1,
-    });
+    const r = await list({ omitSandbox: true, pageSize: 1 });
     if (!r.ok) throw new Error('unexpected');
     expect(r.body.data.map((s) => s.slug)).toEqual(['alpha']);
-    expect(r.body.pagination).toMatchObject({ total: 1, page: 1, pageSize: 1 });
+    expect(r.body.pagination).toEqual({ pageSize: 1, nextCursor: null });
+
+    const first = await list({ pageSize: 1 });
+    if (!first.ok) throw new Error('unexpected');
+    const second = await list({
+      pageSize: 1,
+      cursor: first.body.pagination.nextCursor!,
+    });
+    if (!second.ok) throw new Error('unexpected');
+    expect(second.body.data.map((s) => s.slug)).toEqual(['beta']);
+    expect(second.body.pagination.nextCursor).toBeNull();
+    // The shares are not even looked at without `channels=all`.
+    expect(findSharingChannels).not.toHaveBeenCalled();
+  });
+
+  it('shares that cannot be read fail the list, and only their code is logged', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    findSharingChannels.mockRejectedValue(new Error('select at host.example'));
+    expect(await list({ channels: 'all' })).toMatchObject({
+      ok: false,
+      status: 500,
+      code: 'access_check_failed',
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain('host.example');
+    log.mockRestore();
   });
 });
 

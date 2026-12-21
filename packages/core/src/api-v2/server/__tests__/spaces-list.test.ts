@@ -1,0 +1,190 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * The space list across channels (#2785) when something fails or there are many channels. The list
+ * on real databases is `shared-space-list.db.integration.test.ts`.
+ */
+vi.mock('server-only', () => ({}));
+
+const fakes = vi.hoisted(() => ({
+  listSpaces: vi.fn(),
+  findSharingChannels: vi.fn(),
+  rows: vi.fn(),
+  existing: vi.fn(),
+  owned: vi.fn(),
+  levels: vi.fn(),
+}));
+vi.mock('../../../features/list-spaces', () => ({
+  listSpaces: fakes.listSpaces,
+}));
+vi.mock('../../../access/shared-sources', () => ({
+  findSharingChannels: fakes.findSharingChannels,
+}));
+vi.mock('../../../data-access/spaces', () => ({
+  listSharedSourceSpaces: fakes.rows,
+  findExistingSlugs: fakes.existing,
+}));
+vi.mock('../../../data-access/space-index', () => ({
+  findOwnedSlugs: fakes.owned,
+}));
+vi.mock('../../../access/space-read-gate', () => ({}));
+vi.mock('../../../access/viewer-access', () => ({
+  filterSpacesForViewer: fakes.levels,
+}));
+vi.mock('../../../access/chain-reads', () => ({
+  readChainClock: async () => ({ asOf: 'now', asOfBlock: 1 }),
+  readSpaceGovernanceBatch: async () => new Map(),
+  readAcceptedCountBatch: async () => new Map(),
+}));
+
+import { SOURCE_TIMEOUT_MS } from '../../../features/list-shared-spaces';
+import {
+  buildSpacesListV2,
+  SHARING_CHANNELS_PER_PAGE,
+  type SpacesListQuery,
+} from '../spaces-list';
+
+type Row = { slug: string; title: string; web3SpaceId: number };
+const spaces = (channel: string, count: number): Row[] =>
+  Array.from({ length: count }, (_, index) => ({
+    slug: `${channel}-${String(index).padStart(3, '0')}`,
+    title: 'Same',
+    web3SpaceId: index + 1,
+  }));
+
+/** Channels `c0`, `c1`, … with their rows. */
+let source: Record<string, Row[]>;
+const opened: string[] = [];
+const share = (channels: Record<string, Row[]>) => {
+  source = channels;
+  fakes.findSharingChannels.mockResolvedValue({
+    own: { slug: 'own', name: 'Own' },
+    sharing: Object.keys(channels).map((slug) => ({
+      channel: { slug, name: slug },
+      open: async () => {
+        opened.push(slug);
+        return { channelId: slug, actor: { kind: 'visitor' } };
+      },
+    })),
+  });
+};
+const list = (query: SpacesListQuery = {}) =>
+  buildSpacesListV2(
+    { channels: 'all', pageSize: 100, ...query },
+    { kind: 'guest' },
+    'own-id',
+  );
+const page = async (query?: SpacesListQuery) => {
+  const result = await list(query);
+  if (!result.ok) throw new Error(result.code);
+  return result.body;
+};
+
+beforeEach(() => {
+  opened.length = 0;
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  fakes.listSpaces.mockResolvedValue({
+    ok: true,
+    data: { items: [{ slug: 'mine', title: 'Mine' }], hasMore: false },
+  });
+  fakes.rows.mockImplementation(
+    async ({ channelId }: { channelId: string }) => source[channelId],
+  );
+  fakes.existing.mockResolvedValue(new Set());
+  fakes.owned.mockImplementation(
+    async (channelId: string) =>
+      new Map(source[channelId]!.map((row) => [row.slug, row.web3SpaceId])),
+  );
+  fakes.levels.mockImplementation(async (rows: Row[]) => ({
+    visible: rows,
+    levels: new Map(
+      rows.map((row) => [row.web3SpaceId, { discoverability: 0, access: 0 }]),
+    ),
+  }));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('many sharing channels', () => {
+  it('one page reads a few of them, and the next pages the others', async () => {
+    const count = SHARING_CHANNELS_PER_PAGE * 2 + 1;
+    share(
+      Object.fromEntries(
+        Array.from({ length: count }, (_, i) => [`c${i}`, spaces(`c${i}`, 1)]),
+      ),
+    );
+    const slugs: string[] = [];
+    let cursor: string | undefined;
+    do {
+      opened.length = 0;
+      const body = await page({ cursor });
+      expect(opened.length).toBeLessThanOrEqual(SHARING_CHANNELS_PER_PAGE);
+      expect(body.unavailableChannels).toEqual([]);
+      slugs.push(...body.data.map(({ slug }) => slug));
+      cursor = body.pagination.nextCursor ?? undefined;
+    } while (cursor);
+    expect(slugs).toEqual([
+      'mine',
+      ...Array.from({ length: count }, (_, i) => `c${i}-000`),
+    ]);
+  });
+});
+
+describe('what cannot be read', () => {
+  it('levels of a later batch: the channel is named, not cut short', async () => {
+    share({ c0: spaces('c0', 150), c1: spaces('c1', 1) });
+    const readable = fakes.levels.getMockImplementation()!;
+    // Few of the first batch are listed, so the page needs the second one.
+    fakes.levels.mockImplementation(async (rows: Row[]) => {
+      if (rows[0]!.slug === 'c0-100') return { visible: [], levels: new Map() };
+      const read = await readable(rows);
+      return { ...read, visible: read.visible.slice(0, 2) };
+    });
+    const body = await page();
+    expect(body.unavailableChannels).toEqual([{ slug: 'c0', name: 'c0' }]);
+    expect(body.data.map(({ slug }) => slug)).toEqual(['mine', 'c1-000']);
+  });
+
+  it.each([
+    ["the app's own database", fakes.existing],
+    ['the space index', fakes.owned],
+  ])(
+    '%s fails the list, and no sharing channel is blamed',
+    async (_n, read) => {
+      share({ c0: spaces('c0', 1) });
+      read.mockRejectedValue(new Error('connect host.example'));
+      expect(await list()).toMatchObject({
+        ok: false,
+        status: 500,
+        code: 'access_check_failed',
+      });
+      expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
+        'host.example',
+      );
+    },
+  );
+
+  it.each(['open', 'read'])(
+    'a channel that does not answer to %s is named after a while',
+    async (step) => {
+      vi.useFakeTimers();
+      share({ c0: spaces('c0', 1), c1: spaces('c1', 1) });
+      const never = new Promise<never>(() => undefined);
+      if (step === 'open') {
+        const found = await fakes.findSharingChannels();
+        found.sharing[0].open = () => never;
+      } else {
+        fakes.rows.mockImplementation(({ channelId }: { channelId: string }) =>
+          channelId === 'c0' ? never : Promise.resolve(source[channelId]),
+        );
+      }
+      const result = page();
+      await vi.advanceTimersByTimeAsync(SOURCE_TIMEOUT_MS);
+      const body = await result;
+      expect(body.unavailableChannels).toEqual([{ slug: 'c0', name: 'c0' }]);
+      expect(body.data.map(({ slug }) => slug)).toEqual(['mine', 'c1-000']);
+    },
+  );
+});

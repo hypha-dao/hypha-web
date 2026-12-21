@@ -1,7 +1,11 @@
 import 'server-only';
 
 import { findOwnedSlugs } from '../data-access/space-index';
-import type { ReadCtx, SharedReadCtx } from '../data-access/types';
+import type {
+  ReadCtx,
+  SharedReadCtx,
+  SharedSourceCtx,
+} from '../data-access/types';
 import type { Caller } from './caller';
 import { failure, type Failure } from './failure';
 import { authorizeSpaceRead } from './space-read-gate';
@@ -91,7 +95,9 @@ export function isSpaceChosen(caller: Caller, spaceId: number): boolean {
 }
 
 /** The request as a stranger would make it: what an unchosen space is decided on. */
-const asGuest = ({ channelId }: ReadCtx | SharedReadCtx): ReadCtx => ({
+const asGuest = ({
+  channelId,
+}: ReadCtx | SharedReadCtx | SharedSourceCtx): ReadCtx => ({
   channelId,
   actor: { kind: 'guest' },
 });
@@ -212,14 +218,23 @@ export async function filterSpacesForCaller<
 }
 
 /**
- * The spaces around a shared one (sub-spaces, parent) that may be named with it: each must be
- * publicly listed, and be the space the index says the sharing channel owns under that slug. One
- * whose level cannot be read now is left out.
+ * The spaces of a sharing channel that may be listed: each must be publicly listed, and be the
+ * space the index says that channel owns under that slug. One whose level cannot be read now is
+ * left out; `levelsUnreadable` = none could be, so the answer is not "none", the check failed.
  */
-export async function filterSharedSpaces<
+export async function filterSharedList<
   T extends { slug: string; web3SpaceId?: number | null },
->(spaces: T[], ctx: SharedReadCtx): Promise<T[]> {
-  if (spaces.length === 0) return [];
+>(
+  spaces: T[],
+  ctx: SharedReadCtx | SharedSourceCtx,
+): Promise<{
+  visible: T[];
+  levels: Map<number, SpaceVisibility>;
+  levelsUnreadable: boolean;
+}> {
+  if (spaces.length === 0) {
+    return { visible: [], levels: new Map(), levelsUnreadable: false };
+  }
   const owned = await findOwnedSlugs(
     ctx.channelId,
     spaces.map((space) => space.slug),
@@ -228,5 +243,20 @@ export async function filterSharedSpaces<
     ({ slug, web3SpaceId }) =>
       web3SpaceId != null && owned.get(slug) === web3SpaceId,
   );
-  return (await filterSpacesForViewer(indexed, asGuest(ctx))).visible;
+  const { visible, levels } = await filterSpacesForViewer(
+    indexed,
+    asGuest(ctx),
+  );
+  return {
+    visible,
+    levels,
+    levelsUnreadable: indexed.length > 0 && levels.size === 0,
+  };
+}
+
+/** The same for the spaces around a shared one (sub-spaces, parent) that may be named with it. */
+export async function filterSharedSpaces<
+  T extends { slug: string; web3SpaceId?: number | null },
+>(spaces: T[], ctx: SharedReadCtx): Promise<T[]> {
+  return (await filterSharedList(spaces, ctx)).visible;
 }

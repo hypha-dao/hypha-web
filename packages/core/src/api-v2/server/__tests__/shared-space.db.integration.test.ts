@@ -194,7 +194,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       ) =>
         db.query(
           `insert into spaces (id, title, slug, web3_space_id, parent_id, chat_room_id, location_label)
-           values ($1, $2, $2, $3, $4, $5, 'location-sentinel')`,
+           values ($1, $2, $2, $3, $4, $5, 'Shared place')`,
           [id, slug, web3, parent, `!room-sentinel-${web3}`],
         );
       // Hypha's slugs are indexed by the trigger on `spaces`.
@@ -402,6 +402,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         channel: { slug: 'hypha', name: expect.any(String) },
         parentSlug: PARENT,
         signalBoards: [],
+        locationLabel: 'Shared place',
       });
       // A sub-space is named when it is publicly listed itself.
       expect(space.body.subspaces.map((child) => child.slug)).toEqual([

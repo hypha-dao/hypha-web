@@ -52,6 +52,19 @@ export type SharedReadCtx = {
   readonly [sharedRead]: true;
 };
 
+declare const sharedSource: unique symbol;
+
+/**
+ * The context for listing the Spaces of a channel that shares with the person's (#2785). Not a
+ * `SharedReadCtx`: no Space was checked, so nothing about one Space can be read with it, only the
+ * list. Only `access/shared-sources.ts` makes one.
+ */
+export type SharedSourceCtx = {
+  readonly actor: SharedVisitor;
+  readonly channelId: string;
+  readonly [sharedSource]: true;
+};
+
 /**
  * What a write feature receives: the person, the channel, and the origin the edge built for the
  * path the write came through. The feature checks that the origin matches the actor.

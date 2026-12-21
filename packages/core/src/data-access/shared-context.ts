@@ -1,5 +1,5 @@
 import { errorCodes } from '../common/error-codes';
-import type { SharedReadCtx } from './types';
+import type { SharedReadCtx, SharedSourceCtx } from './types';
 
 /**
  * The contexts made for a shared source (#2785). `connectionFor` accepts no other, so an object
@@ -20,7 +20,19 @@ export function createSharedReadCtx(
   return shared;
 }
 
-export function isOpenedSharedReadCtx(ctx: object): ctx is SharedReadCtx {
+/** The context for listing the Spaces of a sharing channel; same caller, same rule. */
+export function createSharedSourceCtx(
+  ctx: Pick<SharedSourceCtx, 'actor' | 'channelId'>,
+): SharedSourceCtx {
+  const shared = Object.freeze({
+    channelId: ctx.channelId,
+    actor: Object.freeze({ kind: 'visitor', address: ctx.actor.address }),
+  }) as SharedSourceCtx;
+  opened.add(shared);
+  return shared;
+}
+
+export function isOpenedSharedCtx(ctx: object): boolean {
   return opened.has(ctx);
 }
 
@@ -29,5 +41,5 @@ export function isOpenedSharedReadCtx(ctx: object): ctx is SharedReadCtx {
  * about the sharing channel's database reaches the log.
  */
 export function loggableError(ctx: object, error: unknown): unknown {
-  return isOpenedSharedReadCtx(ctx) ? errorCodes(error) : error;
+  return isOpenedSharedCtx(ctx) ? errorCodes(error) : error;
 }
