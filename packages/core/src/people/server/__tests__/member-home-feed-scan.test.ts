@@ -140,11 +140,7 @@ describe('pinThenFill with the pinned Spaces for you', () => {
     parentId: null,
   });
 
-  function pick(
-    pinnedRows: Space[],
-    fillRows: Space[],
-    limit = 3,
-  ): { result: Promise<Space[]>; readFill: ReturnType<typeof vi.fn> } {
+  function pick(pinnedRows: Space[], fillRows: Space[], limit = 3) {
     const readFill = vi.fn(async () => fillRows);
     const result = pinThenFill({
       pinned: MEMBER_HOME_PINNED_SPACE_SLUGS,
