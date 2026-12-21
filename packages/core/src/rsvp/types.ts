@@ -26,7 +26,7 @@ export type PublicRsvpEvent = {
 export type MyRsvpRegistration = {
   email: string;
   firstName: string;
-  lastName: string;
+  lastName: string | null;
   attendance: RsvpAttendanceOption;
   answers: RsvpAnswers;
   contactConsent: boolean;

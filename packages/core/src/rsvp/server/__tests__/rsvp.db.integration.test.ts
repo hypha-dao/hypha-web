@@ -153,6 +153,13 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
     ]);
   });
 
+  it('saves a guest who gives only a first name', async () => {
+    await save('short', { lastName: undefined });
+    expect(await rowsOf('short')).toMatchObject([
+      { first_name: 'Guest', last_name: null },
+    ]);
+  });
+
   it('completes the row on a repeat RSVP too', async () => {
     await save('late');
     const personId = await addPerson('late');

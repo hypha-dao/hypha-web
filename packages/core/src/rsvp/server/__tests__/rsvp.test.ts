@@ -269,10 +269,17 @@ describe('saveMyRsvp', () => {
     });
   });
 
-  it('asks a guest without a profile for the name', async () => {
-    expect(await save({ attendance: 'live' })).toEqual({
-      ok: false,
-      error: 'name_required',
+  it('asks a guest without a profile only for the first name', async () => {
+    for (const sent of [{}, { lastName: 'Example' }, { firstName: ' ' }])
+      expect(await save({ attendance: 'live', ...sent })).toEqual({
+        ok: false,
+        error: 'name_required',
+      });
+    expect(
+      await save({ attendance: 'live', firstName: 'Guest' }),
+    ).toMatchObject({
+      ok: true,
+      value: { registration: { firstName: 'Guest', lastName: null } },
     });
   });
 

@@ -206,8 +206,8 @@ export async function saveMyRsvp(
 
   const person = await findRsvpPerson({ sub }, { db });
   const firstName = input.firstName || person?.name?.trim();
-  const lastName = input.lastName || person?.surname?.trim();
-  if (!firstName || !lastName) return fail('name_required');
+  const lastName = input.lastName || person?.surname?.trim() || null;
+  if (!firstName) return fail('name_required');
 
   const account = await findPrivyVerifiedEmail(sub);
   // A guest already registered can always change the RSVP: the stored email was verified too.

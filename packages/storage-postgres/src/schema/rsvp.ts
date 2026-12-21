@@ -101,7 +101,8 @@ export const rsvpRegistrations = pgTable(
     /** From the verified account, never from the request. */
     email: text('email').notNull(),
     firstName: text('first_name').notNull(),
-    lastName: text('last_name').notNull(),
+    /** Optional: the form may ask only for the first name. */
+    lastName: text('last_name'),
     attendance: text('attendance').$type<RsvpAttendance>().notNull(),
     answers: jsonb('answers')
       .$type<Record<string, string | number | string[]>>()
