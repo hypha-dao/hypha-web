@@ -1676,7 +1676,7 @@ html:has([data-space-button='pill'])
     textarea,
     select,
     [data-space-status],
-    [data-space-label]
+    [data-space-label='']
   ):not([data-app-chrome] *),
 html:has([data-space-button='pill'])
   [data-space-accent-scope]
@@ -1687,7 +1687,7 @@ html:has([data-space-button='pill'])
     textarea,
     select,
     [data-space-status],
-    [data-space-label]
+    [data-space-label='']
   ):not([data-app-chrome] *) {
   border-radius: 999px !important;
 }
@@ -1793,20 +1793,20 @@ html[data-theme='dark']:has([data-space-look='brand'])
 
 html:has([data-space-look='brand'])
   [data-space-banner='theme']
-  :is([data-space-status], [data-space-label]) {
+  :is([data-space-status], [data-space-label='']) {
   border-color: var(--space-theme-line, var(--border)) !important;
   color: var(--space-theme-ink) !important;
 }
 
 html.dark:has([data-space-look='brand'])
   [data-space-banner='theme']
-  :is([data-space-status], [data-space-label]),
+  :is([data-space-status], [data-space-label='']),
 html.dark-theme:has([data-space-look='brand'])
   [data-space-banner='theme']
-  :is([data-space-status], [data-space-label]),
+  :is([data-space-status], [data-space-label='']),
 html[data-theme='dark']:has([data-space-look='brand'])
   [data-space-banner='theme']
-  :is([data-space-status], [data-space-label]) {
+  :is([data-space-status], [data-space-label='']) {
   border-color: var(--space-theme-line-dark, var(--border)) !important;
   color: var(--space-theme-ink-dark, var(--space-theme-paper)) !important;
 }
