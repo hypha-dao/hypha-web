@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { PanelLeft } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useBootHold } from '@hypha-platform/epics/boot-hold';
@@ -172,8 +172,8 @@ export function HomeGateFallback({
 }
 
 /**
- * Home chrome inside the app layout: a 48px left rail whose panel-left
- * control opens Hypha AI, and the 1312px content column.
+ * Home chrome inside the app layout: a 48px left rail whose Sparkles control
+ * (the app's Hypha AI mark) opens Hypha AI, and the 1312px content column.
  */
 export function HomeShell({
   lang,
@@ -208,7 +208,7 @@ export function HomeShell({
       )}
       data-testid="home-chat-trigger"
     >
-      <PanelLeft className="size-4" strokeWidth={1.25} aria-hidden />
+      <Sparkles className="craft-icon" aria-hidden />
     </button>
   );
   return (

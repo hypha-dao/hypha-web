@@ -73,6 +73,20 @@ import { HomeShell } from '../home-shell';
 describe('HomeShell chat trigger', () => {
   afterEach(cleanup);
 
+  it('shows the Hypha AI Sparkles mark on the rail and inline triggers', () => {
+    render(
+      <HomeShell lang="en" chatGreeting="greeting">
+        <p>content</p>
+      </HomeShell>,
+    );
+    const triggers = screen.getAllByTestId('home-chat-trigger');
+    expect(triggers).toHaveLength(2);
+    for (const trigger of triggers) {
+      expect(trigger.querySelector('svg.lucide-sparkles')).not.toBeNull();
+      expect(trigger.querySelector('svg.lucide-panel-left')).toBeNull();
+    }
+  });
+
   it('returns focus to the control that opened Hypha AI', () => {
     render(
       <HomeShell lang="en" chatGreeting="greeting">
