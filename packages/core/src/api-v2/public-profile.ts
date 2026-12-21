@@ -59,6 +59,9 @@ const SPACE_OMISSIONS = [
   'documents',
   'creatorAddress',
   'chatRoomId',
+  'isArchived',
+  'signalWorkflow',
+  'pipelineConfig',
 ] as const;
 
 /**

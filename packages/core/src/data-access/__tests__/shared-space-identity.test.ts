@@ -13,7 +13,7 @@ vi.mock('../../space/server/queries', async (importOriginal) => ({
 }));
 
 import { getMyMembership } from '../../features/get-my-membership';
-import { createSharedReadCtx } from '../shared-context';
+import { createSharedReadCtx, createSharedSourceCtx } from '../shared-context';
 import {
   findSpaceHostFieldsBySlug,
   findSpaceWithSubspacesBySlug,
@@ -47,6 +47,19 @@ describe('a slug in a shared read', () => {
       expect((await find(shared, { slug: 's' })) !== null).toBe(found);
       // The own channel has no such limit.
       expect(await find(own, { slug: 's' })).not.toBeNull();
+    }
+  });
+
+  it('the context of a list finds no space by slug', async () => {
+    const source = createSharedSourceCtx({
+      channelId: 'sharing-channel',
+      actor: { kind: 'visitor', address: '0x1' },
+    });
+    for (const web3SpaceId of [7, null]) {
+      rows.read.mockResolvedValue({ id: 1, web3SpaceId });
+      expect(
+        await findSpaceHostFieldsBySlug(source as never, { slug: 's' }),
+      ).toBeNull();
     }
   });
 

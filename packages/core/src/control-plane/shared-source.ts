@@ -13,15 +13,19 @@ import { getChannelPools } from '../data-access/sources/instance';
 import { CONTROL_PLANE_ACTOR } from './queries';
 import { REQUEST_READABLE_SOURCE } from './resolver';
 
-/** A Space another channel shares with the asking one, and the source it is read from. */
-export type SharedSpaceSource = {
+/** A channel that shares with the asking one, and the source it is read from. */
+export type SharedSource = {
   /** The sharing channel. */
   channel: { id: string; slug: string; name: string };
   /** What the share allows at most. */
   ceiling: string[];
+  source: ChannelSource;
+};
+
+/** A Space another channel shares with the asking one, and the source it is read from. */
+export type SharedSpaceSource = SharedSource & {
   /** The on-chain id the index has for the slug. */
   web3SpaceId: number | null;
-  source: ChannelSource;
 };
 
 export type FindSharedSpaceSourceInput = {
@@ -30,6 +34,29 @@ export type FindSharedSpaceSourceInput = {
   receiverChannelId: string;
   environment?: string;
 };
+
+const SHARED_SOURCE_COLUMNS = sql.raw(`
+  sharer.id as channel_id, sharer.slug as channel_slug, sharer.display_name as channel_name,
+  sh.scope_ceiling, s.id as source_id, s.source_type, s.provider, s.secret_ref,
+  sec.key_id as secret_key_id, extract(epoch from s.updated_at)::float8 as source_version`);
+
+/**
+ * What must hold besides the share itself (`sh`): the receiver includes the sharer, both channels
+ * are active, and the sharer's main source is active.
+ */
+const sharedSourceJoins = (environment: string) => sql`
+  join channel_inclusions i
+    on i.channel_id = sh.shared_with_channel_id and i.included_channel_id = sh.channel_id
+   and i.status = 'active'
+  join channels sharer on sharer.id = sh.channel_id and sharer.status = 'active'
+  join channels receiver
+    on receiver.id = sh.shared_with_channel_id and receiver.status = 'active'
+  join channel_sources s
+    on s.channel_id = sharer.id and s.source_type = 'postgres'
+   and s.purpose = ${MAIN_SOURCE_PURPOSE} and s.environment = ${environment}
+   and s.status = 'active' and ${REQUEST_READABLE_SOURCE}
+  left join control_plane_secrets sec
+    on s.secret_ref like 'enc:%' and sec.id::text = substr(s.secret_ref, 5)`;
 
 /**
  * Where a slug of another channel is read from, when that channel shares with the asking one
@@ -43,33 +70,26 @@ export async function findSharedSpaceSource(
   { db }: DbConfig = { db: connectionFor({ actor: CONTROL_PLANE_ACTOR }) },
 ): Promise<SharedSpaceSource | null> {
   const result = await db.execute(sql`
-    select sharer.id as channel_id, sharer.slug as channel_slug,
-           sharer.display_name as channel_name, sh.scope_ceiling, x.web3_space_id,
-           s.id as source_id, s.source_type, s.provider, s.secret_ref,
-           sec.key_id as secret_key_id,
-           extract(epoch from s.updated_at)::float8 as source_version
+    select ${SHARED_SOURCE_COLUMNS}, x.web3_space_id
       from space_slugs x
       join channel_shares sh
         on sh.channel_id = x.channel_id and sh.shared_with_channel_id = ${receiverChannelId}::uuid
        and sh.status = 'active'
-      join channel_inclusions i
-        on i.channel_id = sh.shared_with_channel_id and i.included_channel_id = sh.channel_id
-       and i.status = 'active'
-      join channels sharer on sharer.id = sh.channel_id and sharer.status = 'active'
-      join channels receiver
-        on receiver.id = sh.shared_with_channel_id and receiver.status = 'active'
-      join channel_sources s
-        on s.channel_id = sharer.id and s.source_type = 'postgres'
-       and s.purpose = ${MAIN_SOURCE_PURPOSE}
-       and s.environment = ${environment ?? DEFAULT_SOURCE_ENVIRONMENT}
-       and s.status = 'active' and ${REQUEST_READABLE_SOURCE}
-      left join control_plane_secrets sec
-        on s.secret_ref like 'enc:%' and sec.id::text = substr(s.secret_ref, 5)
+      ${sharedSourceJoins(environment ?? DEFAULT_SOURCE_ENVIRONMENT)}
      where x.slug = ${slug} and x.state = 'owned'
      limit 1`);
-  const [row] = ((result as { rows?: Record<string, unknown>[] }).rows ??
-    []) as Record<string, unknown>[];
+  const [row] = rowsOf(result);
   if (!row) return null;
+  return {
+    ...toSharedSource(row),
+    web3SpaceId: row.web3_space_id == null ? null : Number(row.web3_space_id),
+  };
+}
+
+type Row = Record<string, unknown>;
+const rowsOf = (result: unknown) => (result as { rows?: Row[] }).rows ?? [];
+
+function toSharedSource(row: Row): SharedSource {
   const channelId = String(row.channel_id);
   return {
     channel: {
@@ -78,7 +98,6 @@ export async function findSharedSpaceSource(
       name: String(row.channel_name),
     },
     ceiling: (row.scope_ceiling as string[] | null) ?? [],
-    web3SpaceId: row.web3_space_id == null ? null : Number(row.web3_space_id),
     source: {
       id: String(row.source_id),
       channelId,
@@ -89,6 +108,42 @@ export async function findSharedSpaceSource(
       version: Number(row.source_version),
     },
   };
+}
+
+/**
+ * Every channel that shares with the asking one, and the source each is read from (#2785). The same
+ * conditions as `findSharedSpaceSource`, without a slug, read on every request and never cached. A
+ * channel missing one of them is not in the answer. In the order lists read them: by channel slug.
+ */
+export async function findSharedSources(
+  input: {
+    /** The channel of the request: the one that includes. */
+    receiverChannelId: string;
+    environment: string;
+  },
+  { db }: DbConfig = { db: connectionFor({ actor: CONTROL_PLANE_ACTOR }) },
+): Promise<SharedSource[]> {
+  const result = await db.execute(sql`
+    select ${SHARED_SOURCE_COLUMNS}
+      from channel_shares sh
+      ${sharedSourceJoins(input.environment)}
+     where sh.shared_with_channel_id = ${input.receiverChannelId}::uuid
+       and sh.status = 'active'
+     order by sharer.slug collate "C"`);
+  return rowsOf(result).map(toSharedSource);
+}
+
+/** How a response names a channel. */
+export async function findChannelLabel(
+  channelId: string,
+  { db }: DbConfig = { db: connectionFor({ actor: CONTROL_PLANE_ACTOR }) },
+): Promise<{ slug: string; name: string } | null> {
+  const result = await db.execute(sql`
+    select slug, display_name from channels where id = ${channelId}::uuid limit 1`);
+  const [row] = rowsOf(result);
+  return row
+    ? { slug: String(row.slug), name: String(row.display_name) }
+    : null;
 }
 
 /** Opens the source, so `connectionFor` can answer; Hypha's is the app's own database. */
