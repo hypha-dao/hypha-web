@@ -56,12 +56,14 @@ export function SpaceThemeFrame({
     ? spaceThemeScopeStyle(initialPaint)
     : null;
 
-  if (!paintStyle) {
-    return <div className={className}>{children}</div>;
-  }
-
+  // Keep one tree whether the space is painted or not. Inserting the font
+  // helper only on the painted branch remounts every child, including space
+  // configuration. That remount cancelled the preview and could crash the
+  // live space while a theme was being applied.
+  const painted = Boolean(paintStyle);
+  const scopeStyle = paintStyle ?? {};
   const buttonRadius = spaceThemeStyleValue(
-    paintStyle,
+    scopeStyle,
     '--space-button-radius',
   );
   const button =
@@ -70,44 +72,54 @@ export function SpaceThemeFrame({
       : buttonRadius === '8px'
       ? 'soft'
       : 'square';
-  const fontKind = spaceThemeStyleValue(paintStyle, '--space-theme-font');
+  const fontKind = spaceThemeStyleValue(scopeStyle, '--space-theme-font');
   const energyType = fontKind === 'energy';
   const brandType = fontKind === 'brand';
-  const look = spaceThemeStyleValue(paintStyle, '--space-theme-look');
+  const look = spaceThemeStyleValue(scopeStyle, '--space-theme-look');
   const cardSoft =
-    spaceThemeStyleValue(paintStyle, '--space-card-radius') === '16px';
+    spaceThemeStyleValue(scopeStyle, '--space-card-radius') === '16px';
   const gradient = Boolean(
-    spaceThemeStyleValue(paintStyle, '--space-theme-accent-end'),
+    spaceThemeStyleValue(scopeStyle, '--space-theme-accent-end'),
   );
   const sentence =
-    spaceThemeStyleValue(paintStyle, '--space-theme-label') === 'sentence';
+    spaceThemeStyleValue(scopeStyle, '--space-theme-label') === 'sentence';
   const darkPage =
-    spaceThemeStyleValue(paintStyle, '--space-theme-page') === 'dark';
+    spaceThemeStyleValue(scopeStyle, '--space-theme-page') === 'dark';
   const selection = Boolean(
-    spaceThemeStyleValue(paintStyle, '--space-theme-selection'),
+    spaceThemeStyleValue(scopeStyle, '--space-theme-selection'),
   );
   const raised = Boolean(
-    spaceThemeStyleValue(paintStyle, '--space-theme-raised') ||
-      spaceThemeStyleValue(paintStyle, '--space-theme-raised-dark'),
+    spaceThemeStyleValue(scopeStyle, '--space-theme-raised') ||
+      spaceThemeStyleValue(scopeStyle, '--space-theme-raised-dark'),
   );
 
   return (
     <div
-      className={cn(className)}
-      data-space-accent-scope=""
-      data-space-theme="fixed"
-      data-space-look={look === 'brand' || look === 'energy' ? look : undefined}
-      data-space-button={button}
-      data-space-card={cardSoft ? 'soft' : undefined}
-      data-space-label={sentence ? 'sentence' : undefined}
-      data-space-fill={gradient ? 'gradient' : undefined}
-      data-space-page={darkPage ? 'dark' : undefined}
-      data-space-selection={selection ? '' : undefined}
-      data-space-raised={raised ? '' : undefined}
-      data-space-font={energyType ? 'energy' : brandType ? 'brand' : undefined}
-      style={paintStyle}
+      className={painted ? cn(className) : className}
+      data-space-accent-scope={painted ? '' : undefined}
+      data-space-theme={painted ? 'fixed' : undefined}
+      data-space-look={
+        painted && (look === 'brand' || look === 'energy') ? look : undefined
+      }
+      data-space-button={painted ? button : undefined}
+      data-space-card={painted && cardSoft ? 'soft' : undefined}
+      data-space-label={painted && sentence ? 'sentence' : undefined}
+      data-space-fill={painted && gradient ? 'gradient' : undefined}
+      data-space-page={painted && darkPage ? 'dark' : undefined}
+      data-space-selection={painted && selection ? '' : undefined}
+      data-space-raised={painted && raised ? '' : undefined}
+      data-space-font={
+        painted
+          ? energyType
+            ? 'energy'
+            : brandType
+            ? 'brand'
+            : undefined
+          : undefined
+      }
+      style={paintStyle ?? undefined}
     >
-      <SpaceThemeBrandFonts paintStyle={paintStyle} />
+      <SpaceThemeBrandFonts paintStyle={scopeStyle} />
       {children}
     </div>
   );
