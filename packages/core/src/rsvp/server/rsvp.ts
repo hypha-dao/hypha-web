@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type {
   RsvpEvent,
   RsvpRegistration,
@@ -59,6 +60,16 @@ function formOf(event: RsvpEvent): RsvpForm {
   return parsed.data;
 }
 
+/**
+ * Names the stored form, texts included: a new wording can change what an answer means. Postgres
+ * keeps the keys of a jsonb value in one order, so the same form always gives the same version.
+ */
+export const rsvpFormVersion = (event: Pick<RsvpEvent, 'form'>): string =>
+  createHash('sha256')
+    .update(JSON.stringify(event.form))
+    .digest('hex')
+    .slice(0, 16);
+
 /** The event for anyone. Built field by field, so a new column is never exposed by accident. `langs` are the wanted languages, best first. */
 export async function getPublicRsvpEvent(
   { eventSlug, langs }: { eventSlug: string; langs: readonly string[] },
@@ -80,6 +91,7 @@ export async function getPublicRsvpEvent(
       state: eventState(event, new Date()),
       lang,
       availableLangs: Object.keys(form.texts),
+      formVersion: rsvpFormVersion(event),
       questions,
     },
   };
@@ -205,6 +217,14 @@ async function trySaveMyRsvp(
   }
 
   const form = formOf(event);
+  // Before the answers are checked: those to an old form can look wrong against the new one.
+  const { formVersion } = (body ?? {}) as { formVersion?: unknown };
+  if (
+    typeof formVersion === 'string' &&
+    formVersion !== rsvpFormVersion(event)
+  ) {
+    return fail('form_changed');
+  }
   const parsed = rsvpBodySchema(form.questions).safeParse(body);
   if (!parsed.success) {
     return {
