@@ -73,8 +73,9 @@ export function HomeSpaceLogo({
       : null,
     resolvedTheme === 'dark' ? 'dark' : 'light',
   );
-  const [failed, setFailed] = useState(false);
-  if (url && !failed) {
+  // A failure only rules out that URL; a theme switch or new logo is tried.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  if (url && url !== failedUrl) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
@@ -83,7 +84,7 @@ export function HomeSpaceLogo({
         aria-hidden
         className={cn('shrink-0 object-contain', className)}
         style={{ width: size, height: size }}
-        onError={() => setFailed(true)}
+        onError={() => setFailedUrl(url)}
       />
     );
   }
