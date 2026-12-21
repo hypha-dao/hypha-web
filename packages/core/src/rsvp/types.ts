@@ -19,6 +19,8 @@ export type PublicRsvpEvent = {
   /** The language of `title` and `questions`: a wanted one, else the form's default. */
   lang: string;
   availableLangs: string[];
+  /** Sent back with the RSVP. It changes when the form does, texts included. */
+  formVersion: string;
   questions: LocalisedRsvpQuestion[];
 };
 
@@ -49,6 +51,7 @@ export type RsvpErrorCode =
   | 'event_not_found'
   | 'rsvp_closed'
   | 'event_ended'
+  | 'form_changed'
   | 'invalid_rsvp'
   | 'name_required'
   | 'email_required'

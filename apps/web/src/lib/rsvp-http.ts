@@ -10,6 +10,7 @@ const STATUS: Record<RsvpErrorCode, number> = {
   event_not_found: 404,
   rsvp_closed: 409,
   event_ended: 409,
+  form_changed: 409,
   invalid_rsvp: 400,
   name_required: 400,
   email_required: 422,

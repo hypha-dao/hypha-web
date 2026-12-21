@@ -6,19 +6,20 @@ import { rsvpBodySchema } from '../validation';
 
 const schema = rsvpBodySchema(rsvpFormSchema.parse(example.form).questions);
 const parse = (body: Record<string, unknown>) =>
-  schema.safeParse({ attendance: 'live', ...body });
+  schema.safeParse({ formVersion: 'v1', attendance: 'live', ...body });
 const value = (body: Record<string, unknown>) =>
-  schema.parse({ attendance: 'live', ...body });
+  schema.parse({ formVersion: 'v1', attendance: 'live', ...body });
 
 describe('RSVP body', () => {
-  it('needs only the attendance; consents default to false', () => {
+  it('needs only the form version and the attendance; consents default to false', () => {
     expect(value({})).toMatchObject({
       attendance: 'live',
       answers: {},
       contactConsent: false,
       participantsConsent: false,
     });
-    expect(schema.safeParse({}).success).toBe(false);
+    expect(schema.safeParse({ formVersion: 'v1' }).success).toBe(false);
+    expect(schema.safeParse({ attendance: 'live' }).success).toBe(false);
     expect(parse({ attendance: 'maybe' }).success).toBe(false);
   });
 
@@ -70,7 +71,7 @@ describe('RSVP body', () => {
       { key: 'constructor', type: 'text', maxLength: 10 },
     ]);
     const answersOf = (body: object) =>
-      named.parse({ attendance: 'live', ...body }).answers;
+      named.parse({ formVersion: 'v1', attendance: 'live', ...body }).answers;
     expect(answersOf({})).toEqual({});
     expect(answersOf({ answers: {} })).toEqual({});
     expect(answersOf({ answers: { constructor: 'x' } })).toEqual({
