@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const actions = readFileSync(
-  resolve(__dirname, '../server/actions.ts'),
-  'utf8',
-);
+// The public-room action and the room mechanics it calls.
+const actions = ['../server/actions.ts', '../server/room-membership.ts']
+  .map((file) => readFileSync(resolve(__dirname, file), 'utf8'))
+  .join('\n');
 
 describe('ensurePublicChatRoomAction type bind', () => {
   it('requires the public alias to be a space-public room, not the member type', () => {

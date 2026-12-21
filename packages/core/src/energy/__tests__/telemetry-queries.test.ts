@@ -18,12 +18,15 @@ vi.mock('pg', () => ({
 }));
 
 import {
+  ENERGY_TELEMETRY_CACHE_MAX_SIZE,
+  ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE,
   ENERGY_TELEMETRY_HISTORICAL_DAY_TTL_MS,
   ENERGY_TELEMETRY_LATEST_TTL_MS,
   ENERGY_TELEMETRY_RECENT_DAY_TTL_MS,
   clearEnergyTelemetryCache,
   fetchEnergyTelemetry,
   isTransientEnergyTelemetryError,
+  peekEnergyTelemetryCacheSize,
   peekEnergyTelemetryDay,
   peekEnergyTelemetryLatest,
 } from '../server/telemetry-queries';
@@ -102,6 +105,7 @@ describe('energy telemetry Azure query cache', () => {
       fetchEnergyTelemetry({ communityId: 7, period: '1d' }),
     ]);
     expect(first.communityId).toBe(7);
+    expect(first.provider).toBe('azure');
     expect(second.communityId).toBe(7);
     expect(latestQueryCount()).toBe(1);
     expect(peekEnergyTelemetryLatest(7)?.toISOString()).toBe(
@@ -160,25 +164,22 @@ describe('energy telemetry Azure query cache', () => {
     });
 
     expect(telemetry.communityId).toBe(2);
+    expect(telemetry.provider).toBe('hypha-api');
     expect(telemetry.totals.producedKwh).toBe(1);
     expect(latestQueryCount()).toBe(0);
     expect(windowDays()).toEqual([]);
     expect(String(fetchImpl.mock.calls[0]?.[0])).toContain(
-      '/v1/communities/2/metrics?period=week',
+      '/v1/communities/2/metrics?period=7d',
     );
 
     await fetchEnergyTelemetry({ communityId: 2, period: '1d' });
     expect(String(fetchImpl.mock.calls[1]?.[0])).toContain('period=day');
     await fetchEnergyTelemetry({ communityId: 2, period: '12w' });
-    expect(String(fetchImpl.mock.calls[2]?.[0])).toContain('period=month');
+    expect(String(fetchImpl.mock.calls[2]?.[0])).toContain('period=12w');
 
     fetchImpl.mockClear();
-    const emptyNinety = await fetchEnergyTelemetry({
-      communityId: 2,
-      period: '90d',
-    });
-    expect(fetchImpl).not.toHaveBeenCalled();
-    expect(emptyNinety.dataFrom).toBeNull();
+    await fetchEnergyTelemetry({ communityId: 2, period: '90d' });
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain('period=90d');
     expect(latestQueryCount()).toBe(0);
     expect(windowDays()).toEqual([]);
     fetchImpl.mockRestore();
@@ -196,6 +197,37 @@ describe('energy telemetry Azure query cache', () => {
     expect(telemetry.configured).toBe(false);
     expect(latestQueryCount()).toBe(0);
   });
+
+  it('evicts oldest assembled telemetry when the cache hits maxSize', async () => {
+    process.env.ENERGY_API_KEY = 'secret-sentinel';
+    const metricsBody = JSON.stringify({
+      kWh: { produced: 1, consumed: 1 },
+      chart_data: [{ date: '2026-12-11', production: 1, consumption: 1 }],
+    });
+    const fetchImpl = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(
+        async () => new Response(metricsBody, { status: 200 }),
+      );
+
+    expect(ENERGY_TELEMETRY_CACHE_MAX_SIZE).toBe(
+      ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE,
+    );
+
+    for (let index = 0; index < ENERGY_TELEMETRY_CACHE_MAX_SIZE + 1; index++) {
+      await fetchEnergyTelemetry({
+        communityId: 2,
+        period: '7d',
+        member: `0x${(index + 1).toString(16).padStart(40, '0')}`,
+      });
+    }
+
+    expect(peekEnergyTelemetryCacheSize()).toBe(
+      ENERGY_TELEMETRY_CACHE_MAX_SIZE,
+    );
+    fetchImpl.mockRestore();
+    delete process.env.ENERGY_API_KEY;
+  }, 30_000);
 
   it('retries Hypha.API 5xx and timeouts as transient telemetry errors', () => {
     expect(

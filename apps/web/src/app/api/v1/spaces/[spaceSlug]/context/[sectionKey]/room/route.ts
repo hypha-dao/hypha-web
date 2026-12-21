@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   connectionFor,
+  checkRoomLink,
   getSpaceContextSection,
   isSpaceContextSectionKey,
+  roomLinkRefusal,
   schemaPatchSpaceContextSection,
   setSpaceContextSectionChatRoom,
 } from '@hypha-platform/core/server';
@@ -43,6 +45,23 @@ export async function POST(
     const db = connectionFor({
       actor: { kind: 'service', name: 'space-context-discussion' },
     });
+    // The section rows are made on first read, so they exist before the check.
+    await getSpaceContextSection({ spaceSlug, sectionKey }, { db });
+    const check = await checkRoomLink(
+      {
+        roomId: parsed.data.chatRoomId,
+        owner: { kind: 'context', spaceSlug, sectionKey },
+        personId: auth.person.id,
+      },
+      { db },
+    );
+    const refusal = roomLinkRefusal(check);
+    if (refusal) {
+      return NextResponse.json(
+        { error: refusal },
+        { status: check === 'linked' ? 409 : 400 },
+      );
+    }
     const stored = await setSpaceContextSectionChatRoom(
       { spaceSlug, sectionKey, chatRoomId: parsed.data.chatRoomId },
       { db },

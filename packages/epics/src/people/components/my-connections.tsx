@@ -3622,7 +3622,6 @@ export function MyConnections({
     }));
     try {
       const { roomId } = await createRoom(title, {
-        grantCreatorPl100: true,
         roomType: HYPHA_ROOM_TYPES.group,
       });
       rememberGroupChatMembers(roomId, memberIds);

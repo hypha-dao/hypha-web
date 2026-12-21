@@ -34,6 +34,10 @@ vi.mock('../../../common/server/verify-privy-auth-token', () => ({
 vi.mock('../../../people/server/queries', () => ({
   findPersonBySub: mocks.findPersonBySub,
 }));
+// Who may edit a proposal is checked in its own test.
+vi.mock('../assert-can-edit-proposal', () => ({
+  assertCanEditProposal: vi.fn(async () => undefined),
+}));
 
 import {
   createAgreementAction,

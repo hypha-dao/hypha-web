@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ENERGY_TELEMETRY_CACHE_MAX_SIZE,
+  ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE,
   ENERGY_TELEMETRY_HISTORICAL_DAY_TTL_MS,
   ENERGY_TELEMETRY_RECENT_DAY_TTL_MS,
   energyTelemetrySwrCacheKey,
@@ -56,9 +58,25 @@ describe('isEnergyTelemetryCacheUsable', () => {
     );
   });
 
+  it('caps assembled telemetry the same way as the day cache', () => {
+    expect(ENERGY_TELEMETRY_CACHE_MAX_SIZE).toBe(
+      ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE,
+    );
+    expect(ENERGY_TELEMETRY_CACHE_MAX_SIZE).toBeGreaterThan(0);
+  });
+
   it('builds the shared space/home telemetry cache key', () => {
     expect(energyTelemetrySwrCacheKey(2, '2m')).toBe(
-      'energy-telemetry:v5:2:2m',
+      'energy-telemetry:v7:2:2m',
+    );
+    expect(
+      energyTelemetrySwrCacheKey(
+        2,
+        '30d',
+        '0x1111111111111111111111111111111111111111',
+      ),
+    ).toBe(
+      'energy-telemetry:v7:2:30d:m:0x1111111111111111111111111111111111111111',
     );
   });
 

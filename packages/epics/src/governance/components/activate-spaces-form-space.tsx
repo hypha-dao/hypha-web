@@ -24,6 +24,7 @@ import {
   useClearResubmitOnSuccess,
   useResubmitProposalData,
   useScrollToErrors,
+  useSyncProposalFormIds,
 } from '../../hooks';
 import { Locale } from '@hypha-platform/i18n';
 import { useTranslations } from 'next-intl';
@@ -110,6 +111,7 @@ export const ActivateSpacesFormSpace = ({
     },
   });
 
+  useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
   useScrollToErrors(form, formRef);
   const { resubmitKey } = useResubmitProposalData(
     form,

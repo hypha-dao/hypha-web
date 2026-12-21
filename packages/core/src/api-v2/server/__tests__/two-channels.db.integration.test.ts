@@ -33,6 +33,7 @@ vi.mock('../../../data-access/connection', () => ({
 }));
 // Space visibility is read from the chain; every test Space is public here.
 vi.mock('../../../access/policy', () => ({
+  isSharedRead: () => false,
   decideSpaceAccess: async () => ({ outcome: 'full' }),
   isSpaceChosen: () => true,
   filterSpacesForCaller: async (spaces: unknown[]) => ({

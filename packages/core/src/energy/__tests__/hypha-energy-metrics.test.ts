@@ -185,14 +185,14 @@ describe('Hypha.API metrics period mapping', () => {
     expect(usesHyphaEnergyMetricsApi(7)).toBe(false);
   });
 
-  it('maps week and month to daily periods and year to calendar YTD', () => {
-    expect(telemetryPeriodToHyphaMetricsPeriod('7d')).toBe('week');
-    expect(telemetryPeriodToHyphaMetricsPeriod('30d')).toBe('month');
-    expect(telemetryPeriodToHyphaMetricsPeriod('12m')).toBe('year');
-    expect(telemetryPeriodToHyphaMetricsPeriod('2m')).toBe('year');
+  it('maps chart periods onto live rolling Hypha.API windows', () => {
     expect(telemetryPeriodToHyphaMetricsPeriod('1d')).toBe('day');
-    expect(telemetryPeriodToHyphaMetricsPeriod('12w')).toBe('month');
-    expect(telemetryPeriodToHyphaMetricsPeriod('90d')).toBeNull();
+    expect(telemetryPeriodToHyphaMetricsPeriod('7d')).toBe('7d');
+    expect(telemetryPeriodToHyphaMetricsPeriod('30d')).toBe('30d');
+    expect(telemetryPeriodToHyphaMetricsPeriod('90d')).toBe('90d');
+    expect(telemetryPeriodToHyphaMetricsPeriod('12w')).toBe('12w');
+    expect(telemetryPeriodToHyphaMetricsPeriod('12m')).toBe('12m');
+    expect(telemetryPeriodToHyphaMetricsPeriod('2m')).toBe('12m');
   });
 });
 
@@ -316,21 +316,16 @@ describe('mapHyphaEnergyMetricsToTelemetry', () => {
     expect(telemetry.dataFrom).toBe('2026-12-19T08:00:00.000Z');
   });
 
-  it('rolls month daily points into ISO weeks for Overview WEEKLY (12w)', () => {
+  it('keeps 12w weekly buckets from the API without rolling daily points', () => {
     const telemetry = mapHyphaEnergyMetricsToTelemetry({
       body: {
         communityId: 2,
-        period: 'month',
+        period: '12w',
         chartData: [
           {
             bucketStart: '2026-12-07T00:00:00+00:00',
-            collectiveProduction: 10,
-            collectiveConsumption: 4,
-          },
-          {
-            bucketStart: '2026-12-08T00:00:00+00:00',
-            collectiveProduction: 20,
-            collectiveConsumption: 6,
+            collectiveProduction: 30,
+            collectiveConsumption: 10,
           },
           {
             bucketStart: '2026-12-14T00:00:00+00:00',
@@ -350,6 +345,35 @@ describe('mapHyphaEnergyMetricsToTelemetry', () => {
     expect(telemetry.consumptionKwh).toEqual([10, 8]);
     expect(telemetry.dataFrom).toBe('2026-12-07T00:00:00.000Z');
     expect(telemetry.dataTo).toBe('2026-12-14T00:00:00.000Z');
+  });
+
+  it('maps 90d daily buckets instead of an empty series', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        communityId: 2,
+        period: '90d',
+        chartData: [
+          {
+            bucketStart: '2026-09-21T00:00:00+00:00',
+            collectiveProduction: 12,
+            collectiveConsumption: 9,
+          },
+          {
+            bucketStart: '2026-12-19T00:00:00+00:00',
+            collectiveProduction: 18,
+            collectiveConsumption: 11,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '90d',
+      configured: true,
+    });
+
+    expect(telemetry.period).toBe('90d');
+    expect(telemetry.labels).toEqual(['2026-09-21', '2026-12-19']);
+    expect(telemetry.productionBySource[0]?.valuesKwh).toEqual([12, 18]);
+    expect(telemetry.consumptionKwh).toEqual([9, 11]);
   });
 
   it('maps live month bucketStart daily points and collectiveSummary totals', () => {
@@ -484,6 +508,311 @@ describe('mapHyphaEnergyMetricsToTelemetry', () => {
 
     expect(telemetry!.labels).toEqual(['2026-12-11']);
     expect(telemetry!.consumptionKwh).toEqual([2]);
+  });
+
+  it('parses top-level productionBySource and batteryDischargeBySource separately', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        communityId: 2,
+        period: '7d',
+        collectiveSummary: {
+          totalProductionKwh: 1665.906,
+          totalConsumptionKwh: 1917.054,
+        },
+        chartData: [
+          {
+            bucketStart: '2026-12-14T00:00:00+00:00',
+            collectiveProduction: 411.62,
+            collectiveConsumption: 394.443,
+          },
+        ],
+        productionBySource: [
+          {
+            meterId: 9001,
+            sourceName: 'Ponta do Sol School Solar',
+            totalKwh: 1343.474,
+            series: [
+              { bucketStart: '2026-12-14T00:00:00+00:00', kwh: 208.642 },
+            ],
+          },
+          {
+            meterId: 9002,
+            sourceName: 'Ponta Apartment Solar',
+            totalKwh: 322.432,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 50.075 }],
+          },
+        ],
+        batteryDischargeBySource: [
+          {
+            meterId: 9003,
+            sourceName: 'Ponta Community Battery',
+            totalKwh: 635.666,
+            series: [
+              { bucketStart: '2026-12-14T00:00:00+00:00', kwh: 152.903 },
+            ],
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+    });
+
+    expect(telemetry.productionBySource.map((row) => row.meterId)).toEqual([
+      9001, 9002,
+    ]);
+    expect(telemetry.productionBySource[0]).toMatchObject({
+      label: 'Ponta do Sol School Solar',
+      valuesKwh: [208.64],
+    });
+    expect(telemetry.productionBySource[1]).toMatchObject({
+      label: 'Ponta Apartment Solar',
+      valuesKwh: [50.08],
+    });
+    expect(telemetry.batteryDischargeBySource).toEqual([
+      {
+        meterId: 9003,
+        label: 'Ponta Community Battery',
+        valuesKwh: [152.9],
+      },
+    ]);
+    // Generation declared totals span the same window as consumedKwh (not the
+    // single chart bucket). collectiveSummary / kWh.produced can include discharge.
+    expect(telemetry.totals.producedKwh).toBe(1665.9);
+    expect(telemetry.totals.consumedKwh).toBe(1917.05);
+    expect(telemetry.totals.netKwh).toBe(-251.15);
+    expect(telemetry.consumptionByMeter).toEqual([]);
+  });
+
+  it('excludes battery discharge from produced totals when kWh.produced includes it', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        kWh: { produced: 2343.56, consumed: 2200 },
+        productionBySource: [
+          {
+            meterId: 9001,
+            sourceName: 'Ponta do Sol School Solar',
+            totalKwh: 1377.34,
+            series: [
+              { bucketStart: '2026-12-14T00:00:00+00:00', kwh: 1377.34 },
+            ],
+          },
+          {
+            meterId: 9002,
+            sourceName: 'Ponta Apartment Solar',
+            totalKwh: 330.56,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 330.56 }],
+          },
+        ],
+        batteryDischargeBySource: [
+          {
+            meterId: 9003,
+            sourceName: 'Ponta Community Battery',
+            totalKwh: 635.68,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 635.68 }],
+          },
+        ],
+        chartData: [
+          {
+            bucketStart: '2026-12-14T00:00:00+00:00',
+            collectiveProduction: 2343.56,
+            collectiveConsumption: 2200,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+    });
+
+    expect(telemetry.provider).toBe('hypha-api');
+    expect(telemetry.totals.producedKwh).toBe(1707.9);
+    expect(telemetry.totals.consumedKwh).toBe(2200);
+    expect(telemetry.totals.netKwh).toBe(-492.1);
+    expect(telemetry.batteryDischargeBySource[0]?.valuesKwh).toEqual([635.68]);
+    expect(telemetry.productionBySource.map((row) => row.valuesKwh)).toEqual([
+      [1377.34],
+      [330.56],
+    ]);
+  });
+
+  it('uses sliced 2m buckets instead of full-period declared solar totals', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        kWh: { produced: 3000, consumed: 2000 },
+        productionBySource: [
+          {
+            meterId: 9001,
+            sourceName: 'Ponta do Sol School Solar',
+            totalKwh: 2000,
+            series: [
+              { bucketStart: '2026-01-01T00:00:00.000Z', kwh: 800 },
+              { bucketStart: '2026-02-01T00:00:00.000Z', kwh: 700 },
+              { bucketStart: '2026-03-01T00:00:00.000Z', kwh: 500 },
+            ],
+          },
+        ],
+        batteryDischargeBySource: [
+          {
+            meterId: 9003,
+            sourceName: 'Ponta Community Battery',
+            totalKwh: 400,
+            series: [
+              { bucketStart: '2026-01-01T00:00:00.000Z', kwh: 100 },
+              { bucketStart: '2026-02-01T00:00:00.000Z', kwh: 150 },
+              { bucketStart: '2026-03-01T00:00:00.000Z', kwh: 150 },
+            ],
+          },
+        ],
+        chartData: [
+          {
+            bucketStart: '2026-01-01T00:00:00.000Z',
+            collectiveConsumption: 900,
+          },
+          {
+            bucketStart: '2026-02-01T00:00:00.000Z',
+            collectiveConsumption: 600,
+          },
+          {
+            bucketStart: '2026-03-01T00:00:00.000Z',
+            collectiveConsumption: 500,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '2m',
+      configured: true,
+    });
+
+    expect(telemetry.period).toBe('2m');
+    expect(telemetry.productionBySource[0]?.valuesKwh).toEqual([700, 500]);
+    expect(telemetry.totals.producedKwh).toBe(1200);
+    expect(telemetry.totals.consumedKwh).toBe(1100);
+    expect(telemetry.totals.netKwh).toBe(100);
+  });
+
+  it('treats a declared 0 kWh solar total as present, not missing', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        kWh: { produced: 800, consumed: 200 },
+        productionBySource: [
+          {
+            meterId: 9001,
+            sourceName: 'Ponta do Sol School Solar',
+            totalKwh: 0,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 50 }],
+          },
+          {
+            meterId: 9002,
+            sourceName: 'Ponta Apartment Solar',
+            totalKwh: 100,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 20 }],
+          },
+        ],
+        batteryDischargeBySource: [
+          {
+            meterId: 9003,
+            sourceName: 'Ponta Community Battery',
+            totalKwh: 700,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 10 }],
+          },
+        ],
+        chartData: [
+          {
+            bucketStart: '2026-12-14T00:00:00+00:00',
+            collectiveConsumption: 200,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+    });
+
+    expect(telemetry.totals.producedKwh).toBe(100);
+    expect(telemetry.totals.consumedKwh).toBe(200);
+    expect(telemetry.totals.netKwh).toBe(-100);
+  });
+
+  it('uses declared solar totals when battery buckets are 0 but a total is declared', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        kWh: { produced: 2343.56, consumed: 2200 },
+        productionBySource: [
+          {
+            meterId: 9001,
+            sourceName: 'Ponta do Sol School Solar',
+            totalKwh: 1377.34,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 0 }],
+          },
+          {
+            meterId: 9002,
+            sourceName: 'Ponta Apartment Solar',
+            totalKwh: 330.56,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 0 }],
+          },
+        ],
+        batteryDischargeBySource: [
+          {
+            meterId: 9003,
+            sourceName: 'Ponta Community Battery',
+            totalKwh: 635.68,
+            series: [{ bucketStart: '2026-12-14T00:00:00+00:00', kwh: 0 }],
+          },
+        ],
+        chartData: [
+          {
+            bucketStart: '2026-12-14T00:00:00+00:00',
+            collectiveProduction: 2343.56,
+            collectiveConsumption: 2200,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+    });
+
+    expect(telemetry.totals.producedKwh).toBe(1707.9);
+    expect(telemetry.totals.consumedKwh).toBe(2200);
+    expect(telemetry.totals.netKwh).toBe(-492.1);
+    expect(telemetry.batteryDischargeBySource[0]?.valuesKwh).toEqual([0]);
+  });
+
+  it('reads memberConsumption only when a member was requested', () => {
+    const body = {
+      chartData: [
+        {
+          bucketStart: '2026-12-14T00:00:00+00:00',
+          collectiveProduction: 10,
+          collectiveConsumption: 8,
+          memberConsumption: 3.25,
+        },
+        {
+          bucketStart: '2026-12-15T00:00:00+00:00',
+          collectiveProduction: 11,
+          collectiveConsumption: 7,
+          memberConsumption: 1.5,
+        },
+      ],
+    };
+
+    const community = mapHyphaEnergyMetricsToTelemetry({
+      body,
+      communityId: 2,
+      period: '7d',
+      configured: true,
+    });
+    expect(community.memberConsumptionKwh).toBeUndefined();
+
+    const member = mapHyphaEnergyMetricsToTelemetry({
+      body,
+      communityId: 2,
+      period: '7d',
+      configured: true,
+      member: '0x1111111111111111111111111111111111111111',
+    });
+    expect(member.memberConsumptionKwh).toEqual([3.25, 1.5]);
   });
 
   it('keeps per-source and per-meter series when the API sends them', () => {

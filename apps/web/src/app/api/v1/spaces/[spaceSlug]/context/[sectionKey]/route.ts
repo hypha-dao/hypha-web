@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   discardSpaceContextSectionSuggestion,
   getSpaceContextSection,
+  checkRoomLink,
   isSpaceContextSectionKey,
+  roomLinkRefusal,
   saveSpaceContextSectionDraft,
   schemaPatchSpaceContextSection,
   setSpaceContextSectionChatRoom,
@@ -89,6 +91,26 @@ export async function PATCH(
       return NextResponse.json(
         { error: 'Send a removal suggestion and a draft as separate requests' },
         { status: 400 },
+      );
+    }
+    // The section rows are made on first read, so they exist before the check.
+    if (chatRoomId)
+      await getSpaceContextSection({ spaceSlug, sectionKey }, { db });
+    const check = chatRoomId
+      ? await checkRoomLink(
+          {
+            roomId: chatRoomId,
+            owner: { kind: 'context', spaceSlug, sectionKey },
+            personId: auth.person.id,
+          },
+          { db },
+        )
+      : 'ok';
+    const refusal = roomLinkRefusal(check);
+    if (refusal) {
+      return NextResponse.json(
+        { error: refusal },
+        { status: check === 'linked' ? 409 : 400 },
       );
     }
     if (chatRoomId) {

@@ -123,6 +123,12 @@ export async function bindCallerToChannel(
     );
   return {
     ok: true,
-    caller: { kind: 'user', person: { ...identity, id }, address, via },
+    caller: {
+      kind: 'user',
+      person: { ...identity, id },
+      address,
+      channelId,
+      via,
+    },
   };
 }

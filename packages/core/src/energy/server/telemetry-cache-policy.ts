@@ -11,19 +11,28 @@ export const ENERGY_TELEMETRY_RECENT_DAY_TTL_MS = 10 * 60_000;
 export const ENERGY_TELEMETRY_HISTORICAL_DAY_TTL_MS = 12 * 60 * 60_000;
 /** Cap process memory when many communities share the day cache. */
 export const ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE = 2048;
+/**
+ * Assembled period payloads, including per-member Hypha.API keys. Same cap as
+ * the day cache so member-scoped entries cannot grow without bound.
+ */
+export const ENERGY_TELEMETRY_CACHE_MAX_SIZE =
+  ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE;
 
 /** Shared runtime-cache policy used by space telemetry and energy/home. */
 export const ENERGY_TELEMETRY_SWR_FRESH_MS = 5 * 60_000;
 export const ENERGY_TELEMETRY_SWR_MAX_STALE_MS = 24 * 60 * 60_000;
 export const ENERGY_TELEMETRY_SWR_TTL_SECONDS = 7 * 24 * 60 * 60;
-/** Bumped when Ponta (community 2) mapped 1d/12w onto Hypha.API day/month. */
-export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v5';
+/** Bumped when the explicit `provider` field landed on telemetry payloads. */
+export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v7';
 
 export function energyTelemetrySwrCacheKey(
   communityId: number,
   period: string,
+  member?: string | null,
 ): string {
-  return `energy-telemetry:${ENERGY_TELEMETRY_SWR_KEY_VERSION}:${communityId}:${period}`;
+  const base = `energy-telemetry:${ENERGY_TELEMETRY_SWR_KEY_VERSION}:${communityId}:${period}`;
+  const scoped = member?.trim().toLowerCase();
+  return scoped ? `${base}:m:${scoped}` : base;
 }
 
 export function telemetryDayTtlMs(dayKey: string, now = new Date()): number {

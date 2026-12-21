@@ -35,3 +35,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# written by `next dev`; the repo's own instructions are in the root AGENTS.md
+/AGENTS.md

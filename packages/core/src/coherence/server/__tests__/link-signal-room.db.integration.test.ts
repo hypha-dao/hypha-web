@@ -9,10 +9,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
  * `room-once-`) and deletes them after. Matrix is not used: room creation is faked.
  */
 vi.mock('server-only', () => ({}));
-vi.mock('../../../matrix/server/actions', () => {
+vi.mock('../../../matrix/server/room-membership', () => {
   let n = 0;
   return {
-    createBotOwnedRoomAction: vi.fn(async () => {
+    createBotOwnedRoom: vi.fn(async () => {
       // Taken before the pause, so concurrent calls get different rooms.
       const made = ++n;
       // A short pause so concurrent calls all reach the link step together.

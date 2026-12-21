@@ -22,9 +22,12 @@ import {
   energyAxisUnitForPeriod,
   formatEnergyAxisLabels,
   formatEnergyDate,
-  readableSourceMetadataLabel,
   sourceCardLabel,
 } from './format';
+import {
+  labelTelemetrySourceSeries,
+  sumSeriesByBucket,
+} from './label-telemetry-source-series';
 import {
   EnergyLoadingStatus,
   EnergyTelemetryRetry,
@@ -71,11 +74,6 @@ export const ProductionConsumptionTab = ({
     );
   }, [data.sources, sourceFallback, tShared]);
 
-  const metadataSourceLabels = React.useMemo(
-    () => (data.sources ?? []).map((s) => readableSourceMetadataLabel(s)),
-    [data.sources],
-  );
-
   const chartSources = React.useMemo(
     () => (sourceLabels.length ? sourceLabels : [t('communityGrid')]),
     [sourceLabels, t],
@@ -108,18 +106,25 @@ export const ProductionConsumptionTab = ({
       : raw;
   }, [locale, matchingTelemetry, timeframe, useLiveTelemetry]);
   // Prefer readable on-chain metadata (e.g. "School PV") over telemetry meter
-  // labels. Skip generated sourceCardLabel fallbacks ("Source 1"). Match by
-  // index: production series are sorted by meter id / activation order.
+  // labels. Match each series by name; keep the telemetry label when nothing
+  // matches so order differences cannot swap titles. Battery discharge stays
+  // on Energy by source only — Produced bars and totals are generation.
+  const sources = data.sources ?? [];
+  const liveGeneration = useLiveTelemetry
+    ? labelTelemetrySourceSeries(matchingTelemetry!.productionBySource, sources)
+    : [];
+  const liveDischarge = useLiveTelemetry
+    ? labelTelemetrySourceSeries(
+        matchingTelemetry!.batteryDischargeBySource ?? [],
+        sources,
+      )
+    : [];
   const perSource = useLiveTelemetry
-    ? matchingTelemetry!.productionBySource.map((s, i) => ({
-        label:
-          matchingTelemetry!.productionBySource.length ===
-          metadataSourceLabels.length
-            ? metadataSourceLabels[i] ?? s.label
-            : s.label,
-        values: s.valuesKwh,
-      }))
+    ? [...liveGeneration, ...liveDischarge]
     : placeholder.perSource;
+  const producedBars = useLiveTelemetry
+    ? sumSeriesByBucket(liveGeneration, labels.length)
+    : sumSeriesByBucket(placeholder.perSource, labels.length);
   const consumption = useLiveTelemetry
     ? matchingTelemetry!.consumptionKwh
     : placeholder.consumption;
@@ -155,9 +160,7 @@ export const ProductionConsumptionTab = ({
       key: 'produced',
       label: t('produced'),
       color: ENERGY_PALETTE[0]!,
-      values: labels.map((_, i) =>
-        perSource.reduce((acc, s) => acc + (s.values[i] ?? 0), 0),
-      ),
+      values: producedBars,
     },
     {
       key: 'consumed',

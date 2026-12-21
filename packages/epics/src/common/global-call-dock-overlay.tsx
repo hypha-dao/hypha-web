@@ -723,6 +723,7 @@ export function GlobalCallDockOverlay({
     getAttentionOrder,
     isAway,
     reactionsVersion,
+    getCallEnergy,
   } = useGlobalCallDock();
   /** #2857: the dock also shows the "saved" screen for a moment after the call ended. */
   const showFloatingDock = callDockInUse || savedCapture?.afterCall === true;
@@ -2511,6 +2512,7 @@ export function GlobalCallDockOverlay({
           getAttentionOrder,
           isAway,
           reactionsVersion,
+          getCallEnergy,
         }}
       />
 

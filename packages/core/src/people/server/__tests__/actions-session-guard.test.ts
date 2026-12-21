@@ -18,16 +18,28 @@ function isExported(statement: ts.Statement): boolean {
   );
 }
 
-/** True when the body's first statement is `await requireSignedInPerson(...)`. */
+/**
+ * True when the body's first statement is `await requireSignedInPerson(...)`, alone or kept in a
+ * single constant.
+ */
 function startsWithGuard(body: ts.ConciseBody | undefined): boolean {
   if (!body || !ts.isBlock(body)) return false;
   const first = body.statements[0];
+  if (first === undefined) return false;
+  let expression: ts.Expression | undefined;
+  if (ts.isExpressionStatement(first)) {
+    expression = first.expression;
+  } else if (
+    ts.isVariableStatement(first) &&
+    first.declarationList.declarations.length === 1
+  ) {
+    expression = first.declarationList.declarations[0]!.initializer;
+  }
   return (
-    first !== undefined &&
-    ts.isExpressionStatement(first) &&
-    ts.isAwaitExpression(first.expression) &&
-    ts.isCallExpression(first.expression.expression) &&
-    first.expression.expression.expression.getText() === GUARD
+    expression !== undefined &&
+    ts.isAwaitExpression(expression) &&
+    ts.isCallExpression(expression.expression) &&
+    expression.expression.expression.getText() === GUARD
   );
 }
 
@@ -197,6 +209,17 @@ async function internal() { return 1; }
 export async function d(t?: string) {
   await ${GUARD}(t, { db });
 }`;
+    const kept = `'use server';
+export async function k(t?: string) {
+  const person = await ${GUARD}(t, { db });
+  return person;
+}
+export async function unawaited(t?: string) {
+  const person = ${GUARD}(t, { db });
+}
+export async function second(t?: string) {
+  const x = 1, person = await ${GUARD}(t, { db });
+}`;
     const notServer = `export async function e() { return 1; }`;
     const exportList = `'use server';
 async function guardedWrite(t?: string) {
@@ -248,6 +271,7 @@ export default guardedWrite;`;
     expect(unguardedActions(file, late)).toEqual(['b']);
     expect(unguardedActions(file, bare)).toEqual(['c']);
     expect(unguardedActions(file, helper)).toEqual([]);
+    expect(unguardedActions(file, kept)).toEqual(['unawaited', 'second']);
     expect(unguardedActions(file, notServer)).toEqual([]);
     expect(unguardedActions(file, exportList)).toEqual(['newWrite', 'renamed']);
     expect(unguardedActions(file, reExports)).toEqual([

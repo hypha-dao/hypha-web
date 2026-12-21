@@ -3,7 +3,7 @@ import 'server-only';
 import { and, eq } from 'drizzle-orm';
 import { deals } from '@hypha-platform/storage-postgres';
 
-import { createBotOwnedRoomAction } from '../../matrix/server/actions';
+import { createBotOwnedRoom } from '../../matrix/server/room-membership';
 import { resolvePersonMatrixUserId } from '../../matrix/server/person-matrix-user-id';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 import type { DatabaseInstance } from '../../server';
@@ -68,7 +68,7 @@ export async function ensureDealRoom(
     return { ok: false, reason: 'admin_lookup_failed' };
   }
 
-  const created = await createBotOwnedRoomAction({
+  const created = await createBotOwnedRoom({
     title: deal.title?.trim() || 'Pipeline',
     grantPl100ToMatrixUserId: admin,
     roomType: HYPHA_ROOM_TYPES.pipeline,
