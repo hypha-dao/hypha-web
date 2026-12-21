@@ -29,7 +29,7 @@ export function isUploadedSpaceLeadImage(
   const fallback = defaultSrc?.trim() || DEFAULT_SPACE_LEAD_PATH;
   if (value === fallback) return false;
   const path = value.startsWith('/')
-    ? value.split('?')[0]
+    ? value.split('?')[0] ?? ''
     : (() => {
         try {
           return new URL(value).pathname;
