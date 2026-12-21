@@ -276,6 +276,8 @@ const MAIN_COLUMN_SCROLLBAR_WIDTH_CSS = '0px';
 const PANEL_COMPACT_ATTR = 'data-compact-panels';
 const PANEL_OPEN_ATTR = 'data-side-panels-open';
 const LEFT_PANEL_EXPANDED_ATTR = 'data-left-panel-expanded';
+/** The AI icon rail is mounted on this route (desktop shows it from xl). */
+const LEFT_RAIL_ATTR = 'data-app-left-rail';
 const LEFT_SIDEBAR_EXPANDED_WIDTH = '320px';
 const LEFT_AI_PANEL_WIDTH_PX = 320;
 const LEFT_SIDEBAR_ICON_WIDTH_PX = 72;
@@ -495,6 +497,7 @@ export function PanelWrapLayout({
       root.removeAttribute('data-mutually-exclusive-panels');
       root.removeAttribute(PANEL_OPEN_ATTR);
       root.removeAttribute(LEFT_PANEL_EXPANDED_ATTR);
+      root.removeAttribute(LEFT_RAIL_ATTR);
     };
   }, [isCompactPanels, isMutuallyExclusivePanels]);
 
@@ -509,6 +512,7 @@ export function PanelWrapLayout({
       LEFT_PANEL_EXPANDED_ATTR,
       effectiveLeft && leftExpanded ? 'true' : 'false',
     );
+    root.setAttribute(LEFT_RAIL_ATTR, effectiveLeft ? 'true' : 'false');
   }, [effectiveLeft, leftExpanded, effectiveRight, rightOpen]);
 
   useEffect(() => {

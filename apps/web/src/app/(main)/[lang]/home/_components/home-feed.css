@@ -35,3 +35,17 @@
     var(--page-background)
   );
 }
+
+/*
+ * With AI chat on, the app's own icon rail already sits at the left edge from
+ * xl. Home then drops its rail and keeps the in-page chat trigger instead.
+ */
+@media (min-width: 1280px) {
+  :root[data-app-left-rail='true'] .home-chat-rail {
+    display: none;
+  }
+
+  :root[data-app-left-rail='true'] .home-chat-inline {
+    display: block;
+  }
+}

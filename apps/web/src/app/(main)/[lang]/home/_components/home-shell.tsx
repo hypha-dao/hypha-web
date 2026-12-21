@@ -206,7 +206,7 @@ export function HomeShell({
   return (
     <div className="relative -mb-8 -mt-4 flex min-h-full w-full min-w-0 md:-mt-5">
       <aside
-        className="hidden w-12 shrink-0 border-r border-border lg:block"
+        className="home-chat-rail hidden w-12 shrink-0 border-r border-border lg:block"
         aria-label={t('railLabel')}
       >
         <div className="sticky top-[calc(var(--menu-top-height,70px)+13px)] flex justify-center pt-[13px]">
@@ -215,7 +215,9 @@ export function HomeShell({
       </aside>
       <div className="min-w-0 flex-1 px-4 pb-12 pt-6 sm:px-6 md:pt-8 lg:px-10">
         <div className={cn(HOME_CONTENT, 'relative')}>
-          <div className="absolute right-0 top-0 lg:hidden">{trigger()}</div>
+          <div className="home-chat-inline absolute right-0 top-0 lg:hidden">
+            {trigger()}
+          </div>
           {children}
         </div>
       </div>
