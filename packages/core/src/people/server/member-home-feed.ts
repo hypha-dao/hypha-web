@@ -335,6 +335,7 @@ async function readCalls(
         startsAt: occurrence.start.toISOString(),
         endsAt: occurrence.end.toISOString(),
         allDay: item.allDay,
+        timezone: item.timezone ?? null,
         location: item.location,
         meetingUrl: item.meetingUrl,
         matrixAutoLink: item.matrixAutoLink,

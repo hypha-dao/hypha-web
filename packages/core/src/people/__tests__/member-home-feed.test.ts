@@ -41,6 +41,7 @@ function call(overrides: Partial<MemberHomeCall>): MemberHomeCall {
     startsAt: '2026-11-15T18:00:00.000Z',
     endsAt: '2026-11-15T19:00:00.000Z',
     allDay: false,
+    timezone: null,
     location: null,
     meetingUrl: null,
     matrixAutoLink: true,
@@ -486,9 +487,13 @@ describe('buildMemberHomeCallIcs', () => {
     expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
   });
 
-  function allDayLines(startsAt: string, endsAt: string) {
+  function allDayLines(
+    startsAt: string,
+    endsAt: string,
+    timezone: string | null = null,
+  ) {
     return buildMemberHomeCallIcs({
-      call: { ...upcoming, allDay: true, startsAt, endsAt },
+      call: { ...upcoming, allDay: true, startsAt, endsAt, timezone },
       now: NOW,
     })
       .split('\r\n')
@@ -515,6 +520,44 @@ describe('buildMemberHomeCallIcs', () => {
     expect(
       allDayLines('2026-11-20T05:00:00.000Z', '2026-11-22T04:59:59.999Z'),
     ).toEqual(['DTSTART;VALUE=DATE:20261120', 'DTEND;VALUE=DATE:20261122']);
+  });
+
+  it('keeps the dates of all-day calls made at UTC+13 and UTC−10 with no stored zone', () => {
+    // 20–21 November, created in New Zealand summer time and in Hawaii.
+    expect(
+      allDayLines('2026-11-19T11:00:00.000Z', '2026-11-21T10:59:59.999Z'),
+    ).toEqual(['DTSTART;VALUE=DATE:20261120', 'DTEND;VALUE=DATE:20261122']);
+    expect(
+      allDayLines('2026-11-20T10:00:00.000Z', '2026-11-22T09:59:59.999Z'),
+    ).toEqual(['DTSTART;VALUE=DATE:20261120', 'DTEND;VALUE=DATE:20261122']);
+  });
+
+  it('dates UTC+14 and UTC−12 all-day calls from their stored zone', () => {
+    // 20–21 November at UTC+14 (Kiritimati) and UTC−12.
+    expect(
+      allDayLines(
+        '2026-11-19T10:00:00.000Z',
+        '2026-11-21T09:59:59.999Z',
+        'Pacific/Kiritimati',
+      ),
+    ).toEqual(['DTSTART;VALUE=DATE:20261120', 'DTEND;VALUE=DATE:20261122']);
+    expect(
+      allDayLines(
+        '2026-11-20T12:00:00.000Z',
+        '2026-11-22T11:59:59.999Z',
+        'Etc/GMT+12',
+      ),
+    ).toEqual(['DTSTART;VALUE=DATE:20261120', 'DTEND;VALUE=DATE:20261122']);
+  });
+
+  it('falls back to the UTC reading when the stored zone is not a real zone', () => {
+    expect(
+      allDayLines(
+        '2026-11-20T00:00:00.000Z',
+        '2026-11-20T23:59:59.999Z',
+        'Not/AZone',
+      ),
+    ).toEqual(['DTSTART;VALUE=DATE:20261120', 'DTEND;VALUE=DATE:20261121']);
   });
 
   it('reads an exclusive midnight end the same way', () => {

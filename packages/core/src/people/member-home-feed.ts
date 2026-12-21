@@ -46,6 +46,8 @@ export type MemberHomeCall = SpaceRef & {
   startsAt: string;
   endsAt: string;
   allDay: boolean;
+  /** IANA zone the item was scheduled in, when one was stored. */
+  timezone: string | null;
   location: string | null;
   meetingUrl: string | null;
   matrixAutoLink: boolean;
@@ -539,24 +541,65 @@ function icsUtc(value: string | Date): string {
 }
 
 const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
 
 /**
- * The calendar day an all-day bound stands for. All-day items run from the
- * creator's local midnight to 23:59:59.999 local, so the nearest UTC midnight
- * is that local day for any offset within 12 hours of UTC.
+ * All-day items run from the creator's local midnight to 23:59:59.999 local.
+ * Without a stored zone, shifting by 13:45 before taking the UTC day finds that
+ * local day for UTC−10 through UTC+13:45. Midnight at UTC+14, −11 or −12
+ * falls on the same UTC time as at −10, +13 or +12, so only a stored zone
+ * dates those.
  */
-function icsAllDayDate(time: number): string {
-  return new Date(Math.round(time / DAY_MS) * DAY_MS)
-    .toISOString()
-    .slice(0, 10)
-    .replace(/-/g, '');
+const ALL_DAY_SHIFT_MS = (13 * 60 + 45) * MINUTE_MS;
+
+function utcDayKey(time: number): string {
+  return new Date(time).toISOString().slice(0, 10).replace(/-/g, '');
+}
+
+function zonedDayKey(time: number, timeZone: string): string | null {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date(time));
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((entry) => entry.type === type)?.value;
+    const [year, month, day] = [part('year'), part('month'), part('day')];
+    return year && month && day ? `${year}${month}${day}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The calendar day an all-day bound stands for, in the stored zone if any. */
+function allDayKey(time: number, timeZone: string | null | undefined): string {
+  const zone = timeZone?.trim();
+  return (
+    (zone ? zonedDayKey(time, zone) : null) ??
+    utcDayKey(Math.floor((time + ALL_DAY_SHIFT_MS) / DAY_MS) * DAY_MS)
+  );
+}
+
+function nextDayKey(key: string): string {
+  const time = Date.UTC(
+    Number(key.slice(0, 4)),
+    Number(key.slice(4, 6)) - 1,
+    Number(key.slice(6, 8)) + 1,
+  );
+  return utcDayKey(time);
 }
 
 /** DTSTART and the exclusive DTEND for an all-day call: the day after its last day. */
-function icsAllDayRange(startsAt: string, endsAt: string) {
-  const start = Date.parse(startsAt);
-  const after = Math.max(Date.parse(endsAt) + 1, start + DAY_MS);
-  return { start: icsAllDayDate(start), end: icsAllDayDate(after) };
+function icsAllDayRange(
+  startsAt: string,
+  endsAt: string,
+  timeZone: string | null | undefined,
+) {
+  const start = allDayKey(Date.parse(startsAt), timeZone);
+  const end = allDayKey(Date.parse(endsAt) + 1, timeZone);
+  return { start, end: end > start ? end : nextDayKey(start) };
 }
 
 /** RFC 5545 folding: lines over 75 octets continue on the next line after a space. */
@@ -595,6 +638,7 @@ export function buildMemberHomeCallIcs({
     | 'startsAt'
     | 'endsAt'
     | 'allDay'
+    | 'timezone'
     | 'location'
     | 'spaceTitle'
   >;
@@ -606,7 +650,7 @@ export function buildMemberHomeCallIcs({
     .join('\n\n');
   const location = call.location?.trim() || joinUrl?.trim() || '';
   const allDay = call.allDay
-    ? icsAllDayRange(call.startsAt, call.endsAt)
+    ? icsAllDayRange(call.startsAt, call.endsAt, call.timezone)
     : null;
   const lines = [
     'BEGIN:VCALENDAR',

@@ -74,6 +74,7 @@ export function homeCall(overrides: Partial<MemberHomeCall> = {}) {
     startsAt: '2026-11-15T16:00:00.000Z',
     endsAt: '2026-11-15T17:00:00.000Z',
     allDay: false,
+    timezone: null,
     location: null,
     meetingUrl: null,
     matrixAutoLink: true,
