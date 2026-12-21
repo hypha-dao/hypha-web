@@ -126,6 +126,15 @@ describe('a call that empties and comes back (#3043)', () => {
     expect(shown).toHaveLength(1);
   });
 
+  it('is not announced again when back just before 30 s', () => {
+    const { advance, show } = watchRoom();
+    show(false);
+    advance(29_800);
+    show(true);
+    advance(600);
+    expect(shown).toHaveLength(1);
+  });
+
   it('is announced again after 30 s', () => {
     const { advance, show } = watchRoom();
     show(false);

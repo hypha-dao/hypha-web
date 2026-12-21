@@ -232,6 +232,8 @@ export function useCallJoinChime({
       return;
     }
 
+    /** The grace is judged when the call came back, not after the wait below. */
+    const returnedAt = Date.now();
     const riseTimer = window.setTimeout(() => {
       if (!showJoinOpportunity) return;
       const stableRoomId = roomIdRef.current?.trim();
@@ -239,7 +241,8 @@ export function useCallJoinChime({
       const endedAt = chimeEpisodeEndedAtByRoom.get(stableRoomId);
       chimeEpisodeEndedAtByRoom.set(stableRoomId, null);
       if (endedAt === null) return;
-      if (endedAt !== undefined && isWithinCallReturnGrace(endedAt)) return;
+      if (endedAt !== undefined && isWithinCallReturnGrace(endedAt, returnedAt))
+        return;
       setOpportunityEpoch((epoch) => epoch + 1);
     }, STABLE_RISE_MS);
 

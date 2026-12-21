@@ -1,5 +1,5 @@
 import { isLeftMembershipContent } from 'matrix-js-sdk/lib/matrixrtc/membershipData';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ownCallMembershipStateKey,
   pageLeaveContent,
@@ -90,7 +90,13 @@ describe('pageLeaveContent', () => {
 });
 
 describe('sendCallLeaveWithKeepalive', () => {
-  it('puts an empty membership that outlives the page, with the current token', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('puts a left membership that outlives the page, with the current token', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(1_000);
     const { client, setToken } = setup();
     const fetchFn = vi.fn().mockResolvedValue(undefined);
     setToken('token-2');
@@ -108,7 +114,7 @@ describe('sendCallLeaveWithKeepalive', () => {
           Authorization: 'Bearer token-2',
           'Content-Type': 'application/json',
         },
-        body: expect.stringContaining('msc4354_sticky_key'),
+        body: JSON.stringify({ msc4354_sticky_key: 'left-1000' }),
       },
     );
   });
