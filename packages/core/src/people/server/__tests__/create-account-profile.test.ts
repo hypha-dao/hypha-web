@@ -30,8 +30,12 @@ vi.mock('../account-profile-store', () => {
       store.rows.find((row) => row.sub === sub) ?? null,
     findPeopleByEmail: async (email: string) =>
       store.rows.filter((row) => lower(row.email) === email),
-    findPersonRowByWallet: async (address: string) =>
-      store.rows.find((row) => lower(row.address) === lower(address)) ?? null,
+    findPeopleByWallet: async (address: string) =>
+      store.rows.filter(
+        (row) =>
+          lower(row.address).replace(/^0x/, '') ===
+          lower(address).replace(/^0x/, ''),
+      ),
     findTakenSlugs: async (slugs: string[]) =>
       new Set(
         store.rows
@@ -310,6 +314,21 @@ describe('createAccountProfile, the account', () => {
       person({ sub: 'did:privy:other', address: WALLET.toLowerCase() }),
     ];
     expect(await create()).toEqual({ ok: false, error: 'wallet_taken' });
+  });
+
+  it('refuses it too when the profile to attach holds the same wallet without 0x', async () => {
+    const bare = person({ id: 1, email: EMAIL, address: WALLET.slice(2) });
+    store.rows = [
+      structuredClone(bare),
+      person({ id: 2, sub: 'did:privy:other', address: WALLET }),
+    ];
+    expect(await create()).toEqual({ ok: false, error: 'wallet_taken' });
+    expect(store.rows[0]).toEqual(bare);
+
+    // Alone, it is attached, with the address in its full form.
+    store.rows = [structuredClone(bare)];
+    expect(await create()).toMatchObject({ ok: true });
+    expect(store.rows).toMatchObject([{ sub: SUB, address: WALLET }]);
   });
 
   it('refuses an account without a verified email', async () => {

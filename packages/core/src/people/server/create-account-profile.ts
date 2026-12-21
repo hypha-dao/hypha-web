@@ -9,8 +9,8 @@ import { nicknameCandidates, slugFromNickname } from '../nickname';
 import {
   claimPersonWithoutAccount,
   findPeopleByEmail,
+  findPeopleByWallet,
   findPersonRowBySub,
-  findPersonRowByWallet,
   findTakenSlugs,
   insertPersonIfFree,
 } from './account-profile-store';
@@ -149,12 +149,16 @@ export async function createAccountProfile(
     const wallet = bindSignupWallet({ submitted, linked: linked.address });
     if (!wallet.ok) return fail(wallet.error);
 
-    const holder = await findPersonRowByWallet(wallet.address, { db });
-    if (holder?.sub === sub) return done(holder, false);
+    const holders = await findPeopleByWallet(wallet.address, { db });
+    const racedHolder = holders.find((person) => person.sub === sub);
+    if (racedHolder) return done(racedHolder, false);
     // Of several, the one that already holds the wallet.
     const unowned =
-      sameEmail.find((person) => person.id === holder?.id) ?? sameEmail[0];
-    if (holder && holder.id !== unowned?.id) return fail('wallet_taken');
+      sameEmail.find((person) => holders.some(({ id }) => id === person.id)) ??
+      sameEmail[0];
+    if (holders.some(({ id }) => id !== unowned?.id)) {
+      return fail('wallet_taken');
+    }
 
     if (unowned) {
       if (

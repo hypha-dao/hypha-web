@@ -35,7 +35,10 @@ vi.mock('../../../common/server/privy-smart-wallet', () => ({
 }));
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
-import { claimPersonWithoutAccount } from '../account-profile-store';
+import {
+  claimPersonWithoutAccount,
+  findPeopleByWallet,
+} from '../account-profile-store';
 import { createAccountProfile } from '../create-account-profile';
 
 const TEST_DB_URL = process.env.RSVP_TEST_DATABASE_URL;
@@ -121,6 +124,20 @@ describe.skipIf(!TEST_DB_URL)('createAccountProfile (database)', () => {
     expect(await claim('profile-test-free')).toMatchObject({
       slug: 'profile-test-free',
     });
+  });
+
+  it('finds both forms of a wallet, with and without 0x', async () => {
+    const wallet = walletOf('profile-test-twice');
+    await pool.query(
+      `INSERT INTO people (sub, web3_address)
+       VALUES ('profile-test-x', $1), ('profile-test-y', $2)`,
+      [wallet, wallet.slice(2).toUpperCase()],
+    );
+    const found = await findPeopleByWallet(wallet, ctx);
+    expect(found.map((person) => person.sub)).toEqual([
+      'profile-test-x',
+      'profile-test-y',
+    ]);
   });
 
   it('attaches a stored profile without an account, once', async () => {

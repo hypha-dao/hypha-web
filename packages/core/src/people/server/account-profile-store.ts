@@ -33,18 +33,17 @@ export async function findPeopleByEmail(
     .orderBy(asc(people.id));
 }
 
-/** Older profiles can hold the address without its `0x`. */
-export async function findPersonRowByWallet(
+/** Older profiles can hold the address without its `0x`, so there can be two. */
+export async function findPeopleByWallet(
   address: string,
   { db }: DbConfig,
-): Promise<DbPerson | null> {
+): Promise<DbPerson[]> {
   const key = walletAddressKey(address);
-  const [row] = await db
+  return db
     .select()
     .from(people)
     .where(inArray(sql`lower(btrim(${people.address}))`, [key, `0x${key}`]))
-    .limit(1);
-  return row ?? null;
+    .orderBy(asc(people.id));
 }
 
 export async function findTakenSlugs(
