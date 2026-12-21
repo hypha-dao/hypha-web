@@ -1,0 +1,57 @@
+import type { LocalisedRsvpQuestion } from './form';
+
+export const RSVP_ATTENDANCE_OPTIONS = ['live', 'recording', 'both'] as const;
+export type RsvpAttendanceOption = (typeof RSVP_ATTENDANCE_OPTIONS)[number];
+
+/** `ended` is worked out from the end time; it is not stored. Drafts are never shown. */
+export type RsvpEventState = 'open' | 'closed' | 'ended';
+
+export type RsvpAnswers = Record<string, string | number | string[]>;
+
+/** What anyone may read. It never carries the join link. */
+export type PublicRsvpEvent = {
+  slug: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  state: RsvpEventState;
+  /** The language of `title` and `questions`: a wanted one, else the form's default. */
+  lang: string;
+  availableLangs: string[];
+  questions: LocalisedRsvpQuestion[];
+};
+
+/** The signed-in account's own RSVP. */
+export type MyRsvpRegistration = {
+  email: string;
+  firstName: string;
+  lastName: string | null;
+  attendance: RsvpAttendanceOption;
+  answers: RsvpAnswers;
+  contactConsent: boolean;
+  participantsConsent: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MyRsvp = {
+  /** False while the account has no Hypha profile: the page then asks for the name. */
+  hasProfile: boolean;
+  registration: MyRsvpRegistration | null;
+  /** Null without a registration, or while the event has no link yet. */
+  joinUrl: string | null;
+  /** The person's own `ref`. Null without a registration or a profile. */
+  inviteCode: string | null;
+};
+
+export type RsvpErrorCode =
+  | 'event_not_found'
+  | 'rsvp_closed'
+  | 'event_ended'
+  | 'invalid_rsvp'
+  | 'name_required'
+  | 'email_required'
+  | 'account_lookup_failed';
+
+export type RsvpIssue = { path: string; message: string };

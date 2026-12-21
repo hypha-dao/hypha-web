@@ -1,0 +1,147 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const mocks = vi.hoisted(() => ({
+  getPublicRsvpEvent: vi.fn(),
+  getMyRsvp: vi.fn(),
+  saveMyRsvp: vi.fn(),
+  verifyPrivyAuthToken: vi.fn(),
+}));
+
+// The real limiter pieces, without the whole server barrel.
+vi.mock('@hypha-platform/core/server', async () => ({
+  ...(await import(
+    '../../../../../../../../../packages/core/src/features/write-guards'
+  )),
+  ...mocks,
+  connectionFor: () => 'db-sentinel',
+}));
+vi.mock('@web/lib/bank-customers/authenticate-bank-customer-request', () => ({
+  extractBearerToken: (request: Request) =>
+    request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? null,
+}));
+
+import { GET as getEvent } from '../route';
+import { GET as getMine, PUT as putMine } from '../me/route';
+
+const context = { params: Promise.resolve({ eventSlug: 'episode' }) };
+/** The token stands for the account, so each test can use an account of its own. */
+const request = (account: string | null, body?: string) =>
+  new NextRequest('http://localhost/api/v1/rsvp/episode/me', {
+    method: body === undefined ? 'GET' : 'PUT',
+    headers: account ? { Authorization: `Bearer ${account}` } : {},
+    body,
+  });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.verifyPrivyAuthToken.mockImplementation(async (token: string) =>
+    token === 'expired'
+      ? { ok: false, reason: 'expired' }
+      : { ok: true, userId: `did:privy:${token}` },
+  );
+});
+
+describe('GET /api/v1/rsvp/[eventSlug]', () => {
+  it('needs no sign-in', async () => {
+    mocks.getPublicRsvpEvent.mockResolvedValue({
+      ok: true,
+      value: { slug: 'episode' },
+    });
+    const res = await getEvent(request(null), context);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ slug: 'episode' });
+    expect(mocks.verifyPrivyAuthToken).not.toHaveBeenCalled();
+  });
+
+  it('passes the wanted languages in order', async () => {
+    mocks.getPublicRsvpEvent.mockResolvedValue({ ok: true, value: {} });
+    await getEvent(
+      new NextRequest('http://localhost/api/v1/rsvp/episode?lang=fr,pt'),
+      context,
+    );
+    expect(mocks.getPublicRsvpEvent).toHaveBeenCalledWith(
+      { eventSlug: 'episode', langs: ['fr', 'pt'] },
+      { db: 'db-sentinel' },
+    );
+  });
+
+  it('answers 404 for an event it does not find', async () => {
+    mocks.getPublicRsvpEvent.mockResolvedValue({
+      ok: false,
+      error: 'event_not_found',
+    });
+    const res = await getEvent(request(null), context);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'event_not_found' });
+  });
+});
+
+describe('/api/v1/rsvp/[eventSlug]/me', () => {
+  it.each([null, 'expired'])('refuses the token %j', async (token) => {
+    for (const res of [
+      await getMine(request(token), context),
+      await putMine(request(token, '{}'), context),
+    ]) {
+      expect(res.status).toBe(401);
+      expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    }
+    expect(mocks.getMyRsvp).not.toHaveBeenCalled();
+    expect(mocks.saveMyRsvp).not.toHaveBeenCalled();
+  });
+
+  it('reads and saves for the account of the token only', async () => {
+    mocks.getMyRsvp.mockResolvedValue({ ok: true, value: {} });
+    mocks.saveMyRsvp.mockResolvedValue({ ok: true, value: {} });
+    const read = await getMine(request('a'), context);
+    const body = { sub: 'did:privy:other', attendance: 'live' };
+    const saved = await putMine(request('a', JSON.stringify(body)), context);
+    for (const res of [read, saved]) {
+      expect(res.status).toBe(200);
+      expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    }
+    expect(mocks.getMyRsvp).toHaveBeenCalledWith(
+      { eventSlug: 'episode', sub: 'did:privy:a' },
+      { db: 'db-sentinel' },
+    );
+    expect(mocks.saveMyRsvp).toHaveBeenCalledWith(
+      { eventSlug: 'episode', sub: 'did:privy:a', body },
+      { db: 'db-sentinel' },
+    );
+  });
+
+  it('answers 409 for a closed event and 400 for a body that is not JSON', async () => {
+    mocks.saveMyRsvp.mockResolvedValue({ ok: false, error: 'rsvp_closed' });
+    expect((await putMine(request('b', '{}'), context)).status).toBe(409);
+    expect((await putMine(request('b', 'nope'), context)).status).toBe(400);
+  });
+
+  it('limits the writes of one account, not of others or reads', async () => {
+    mocks.saveMyRsvp.mockResolvedValue({ ok: true, value: {} });
+    mocks.getMyRsvp.mockResolvedValue({ ok: true, value: {} });
+    for (let n = 0; n < 10; n += 1) {
+      expect((await putMine(request('loop', '{}'), context)).status).toBe(200);
+    }
+    const refused = await putMine(request('loop', '{}'), context);
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect(mocks.saveMyRsvp).toHaveBeenCalledTimes(10);
+    expect((await putMine(request('calm', '{}'), context)).status).toBe(200);
+    expect((await getMine(request('loop'), context)).status).toBe(200);
+  });
+
+  it('does not put the query parameters of a failure in the answer or the log', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mocks.saveMyRsvp.mockRejectedValue(
+      new Error('Failed query: params: personal-data-sentinel', {
+        cause: new Error('connection lost'),
+      }),
+    );
+    const res = await putMine(request('c', '{}'), context);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'internal_error' });
+    expect(JSON.stringify(log.mock.calls)).not.toContain(
+      'personal-data-sentinel',
+    );
+  });
+});

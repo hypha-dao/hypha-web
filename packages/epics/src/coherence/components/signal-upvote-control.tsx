@@ -225,6 +225,7 @@ export function SignalUpvoteControl({
       onKeyDown={stopPropagation}
     >
       <div
+        data-upvote-cell=""
         className={cn(
           'group/upvote inline-flex items-stretch overflow-hidden rounded-full border transition-[border-color,background-color,opacity] duration-200 ease-out',
           pillHeightClass,

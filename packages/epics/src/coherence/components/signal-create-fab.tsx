@@ -25,6 +25,7 @@ export function SignalCreateFab({
       <Link
         href={href}
         aria-label={t('newSignal')}
+        data-space-match-primary=""
         className={cn(
           buttonVariants({ colorVariant: 'accent' }),
           'h-12 shadow-md',

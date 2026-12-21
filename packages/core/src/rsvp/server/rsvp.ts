@@ -1,0 +1,262 @@
+import type {
+  RsvpEvent,
+  RsvpRegistration,
+} from '@hypha-platform/storage-postgres';
+import type { DbConfig } from '../../common/server/types';
+import { findPrivyVerifiedEmail } from '../../common/server/privy-verified-email';
+import {
+  localiseRsvpForm,
+  pickRsvpLang,
+  rsvpFormSchema,
+  type RsvpForm,
+} from '../form';
+import type {
+  MyRsvp,
+  PublicRsvpEvent,
+  RsvpErrorCode,
+  RsvpEventState,
+  RsvpIssue,
+} from '../types';
+import { rsvpBodySchema } from '../validation';
+import {
+  ensureReferralCode,
+  linkRsvpsToPerson,
+  upsertRsvpRegistration,
+} from './mutations';
+import {
+  findReferrerPersonId,
+  findRsvpEventBySlug,
+  findRsvpPerson,
+  findRsvpRegistration,
+  type RsvpPerson,
+} from './queries';
+
+export type RsvpResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: RsvpErrorCode; issues?: RsvpIssue[] };
+
+const fail = (error: RsvpErrorCode): { ok: false; error: RsvpErrorCode } => ({
+  ok: false,
+  error,
+});
+
+function eventState(event: RsvpEvent, now: Date): RsvpEventState {
+  if (event.endsAt.getTime() <= now.getTime()) return 'ended';
+  return event.status === 'open' ? 'open' : 'closed';
+}
+
+/** An event people may know about. A draft reads as if it did not exist. */
+async function findVisibleEvent(slug: string, { db }: DbConfig) {
+  const event = await findRsvpEventBySlug({ slug }, { db });
+  return event && event.status !== 'draft' ? event : null;
+}
+
+/** The stored form, checked again: it is JSON that a person wrote. */
+function formOf(event: RsvpEvent): RsvpForm {
+  const parsed = rsvpFormSchema.safeParse(event.form);
+  if (!parsed.success)
+    throw new Error(`The form of ${event.slug} is not valid`);
+  return parsed.data;
+}
+
+/** The event for anyone. Built field by field, so a new column is never exposed by accident. `langs` are the wanted languages, best first. */
+export async function getPublicRsvpEvent(
+  { eventSlug, langs }: { eventSlug: string; langs: readonly string[] },
+  { db }: DbConfig,
+): Promise<RsvpResult<PublicRsvpEvent>> {
+  const event = await findVisibleEvent(eventSlug, { db });
+  if (!event) return fail('event_not_found');
+  const form = formOf(event);
+  const lang = pickRsvpLang(form, langs);
+  const { title, questions } = localiseRsvpForm(form, lang);
+  return {
+    ok: true,
+    value: {
+      slug: event.slug,
+      title,
+      startsAt: event.startsAt.toISOString(),
+      endsAt: event.endsAt.toISOString(),
+      timeZone: event.timeZone,
+      state: eventState(event, new Date()),
+      lang,
+      availableLangs: Object.keys(form.texts),
+      questions,
+    },
+  };
+}
+
+/** The invite code is an extra: a failure here never hides a saved RSVP. */
+async function inviteCodeFor(person: RsvpPerson, { db }: DbConfig) {
+  try {
+    return await ensureReferralCode(
+      { personId: person.id, nickname: person.nickname },
+      { db },
+    );
+  } catch (error) {
+    console.error(
+      'rsvp: could not give an invite code:',
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  }
+}
+
+/**
+ * Complete the RSVPs of an account that has a profile. A failure never hides a saved RSVP: the
+ * account's next request tries again. Only the error's code or name is logged.
+ */
+async function tryLinkRsvps(
+  sub: string,
+  person: RsvpPerson | null,
+  { db }: DbConfig,
+) {
+  if (!person) return;
+  try {
+    await linkRsvpsToPerson({ sub, personId: person.id }, { db });
+  } catch (error) {
+    const { code, name } = (error ?? {}) as { code?: string; name?: string };
+    console.error('rsvp: could not link the RSVPs:', code ?? name);
+  }
+}
+
+async function toMyRsvp(
+  event: RsvpEvent,
+  registration: RsvpRegistration | null,
+  person: RsvpPerson | null,
+  { db }: DbConfig,
+): Promise<MyRsvp> {
+  const hasProfile = person !== null;
+  if (!registration) {
+    return { hasProfile, registration: null, joinUrl: null, inviteCode: null };
+  }
+  return {
+    hasProfile,
+    registration: {
+      email: registration.email,
+      firstName: registration.firstName,
+      lastName: registration.lastName,
+      attendance: registration.attendance,
+      answers: registration.answers,
+      contactConsent: registration.contactConsentAt !== null,
+      participantsConsent: registration.participantsConsentAt !== null,
+      createdAt: registration.createdAt.toISOString(),
+      updatedAt: registration.updatedAt.toISOString(),
+    },
+    joinUrl: event.joinUrl,
+    inviteCode: person ? await inviteCodeFor(person, { db }) : null,
+  };
+}
+
+/**
+ * The account's own RSVP for an event, or `registration: null`. `sub` must come from a verified
+ * token. If the account got its profile since, this completes its RSVPs.
+ */
+export async function getMyRsvp(
+  { eventSlug, sub }: { eventSlug: string; sub: string },
+  { db }: DbConfig,
+): Promise<RsvpResult<MyRsvp>> {
+  const event = await findVisibleEvent(eventSlug, { db });
+  if (!event) return fail('event_not_found');
+
+  const [registration, person] = await Promise.all([
+    findRsvpRegistration({ eventId: event.id, sub }, { db }),
+    findRsvpPerson({ sub }, { db }),
+  ]);
+  await tryLinkRsvps(sub, person, { db });
+  return {
+    ok: true,
+    value: await toMyRsvp(event, registration, person, { db }),
+  };
+}
+
+/**
+ * Save the account's RSVP, new or repeated. `sub` must come from a verified token; the email is
+ * read from that account, never from the body. A closed or past event takes no new RSVP, but a
+ * guest who has one can still change it, so a consent can always be withdrawn. When the event
+ * changes during the save, everything is checked again against the new version.
+ */
+export async function saveMyRsvp(
+  request: { eventSlug: string; sub: string; body: unknown },
+  { db }: DbConfig,
+): Promise<RsvpResult<MyRsvp>> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const result = await trySaveMyRsvp(request, { db });
+    if (result) return result;
+  }
+  throw new Error('The event kept changing during the save');
+}
+
+/** Null when the event changed after it was read here. */
+async function trySaveMyRsvp(
+  { eventSlug, sub, body }: { eventSlug: string; sub: string; body: unknown },
+  { db }: DbConfig,
+): Promise<RsvpResult<MyRsvp> | null> {
+  const event = await findVisibleEvent(eventSlug, { db });
+  if (!event) return fail('event_not_found');
+
+  const now = new Date();
+  const state = eventState(event, now);
+  const existing = await findRsvpRegistration(
+    { eventId: event.id, sub },
+    { db },
+  );
+  if (state !== 'open' && !existing) {
+    return fail(state === 'ended' ? 'event_ended' : 'rsvp_closed');
+  }
+
+  const form = formOf(event);
+  const parsed = rsvpBodySchema(form.questions).safeParse(body);
+  if (!parsed.success) {
+    return {
+      ...fail('invalid_rsvp'),
+      issues: parsed.error.issues.map((issue) => ({
+        path: issue.path.join('.'),
+        message: issue.message,
+      })),
+    };
+  }
+  const input = parsed.data;
+
+  const person = await findRsvpPerson({ sub }, { db });
+  // One source for the whole name: a sent first name without a last name means there is none.
+  const [firstName, lastName] = input.firstName
+    ? [input.firstName, input.lastName]
+    : [person?.name?.trim(), person?.surname?.trim()];
+  if (!firstName) return fail('name_required');
+
+  const account = await findPrivyVerifiedEmail(sub);
+  // A guest already registered can always change the RSVP: the stored email was verified too.
+  const email = (account.ok && account.email) || existing?.email;
+  if (!email)
+    return fail(account.ok ? 'email_required' : 'account_lookup_failed');
+
+  const referrerPersonId = input.ref
+    ? await findReferrerPersonId({ ref: input.ref }, { db })
+    : null;
+
+  const saved = await upsertRsvpRegistration(
+    {
+      event,
+      input: {
+        sub,
+        personId: person?.id ?? null,
+        email,
+        firstName,
+        lastName: lastName || null,
+        attendance: input.attendance,
+        answers: input.answers,
+        lang: pickRsvpLang(form, input.lang ? [input.lang] : []),
+        contactConsentAt: input.contactConsent ? now : null,
+        participantsConsentAt: input.participantsConsent ? now : null,
+        rawRef: input.ref ?? null,
+        referrerPersonId,
+        utm: input.utm ?? null,
+      },
+    },
+    { db },
+  );
+  if (!saved) return null;
+  // Also the RSVPs of other events, made before the profile.
+  await tryLinkRsvps(sub, person, { db });
+  return { ok: true, value: await toMyRsvp(event, saved, person, { db }) };
+}
