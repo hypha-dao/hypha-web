@@ -61,6 +61,25 @@ export function useBlockAutoReload(active: boolean): void {
   }, [active]);
 }
 
+/** Mounted `useConfirmPageLeave(true)`. */
+let leaveConfirmations = 0;
+
+/**
+ * #2736: while `active`, closing or reloading the tab asks first, with the browser's own prompt.
+ * It shares the one listener below, so a stale tab in a call still asks once.
+ */
+export function useConfirmPageLeave(active: boolean): void {
+  useEffect(() => {
+    if (!active) return;
+    leaveConfirmations += 1;
+    syncUnloadGuard();
+    return () => {
+      leaveConfirmations -= 1;
+      syncUnloadGuard();
+    };
+  }, [active]);
+}
+
 let unloadGuard: ((event: BeforeUnloadEvent) => void) | null = null;
 
 function setUnloadGuard(enabled: boolean) {
@@ -77,13 +96,15 @@ function setUnloadGuard(enabled: boolean) {
 }
 
 /**
- * The leave prompt is on while the tab is stale (banner state) and work is in
- * progress. It follows that state, not whether the notice is visible, so it
- * stays on after the user dismisses the notice.
+ * The leave prompt is on during a call (`useConfirmPageLeave`), and while the
+ * tab is stale (banner state) and work is in progress. The second follows that
+ * state, not whether the notice is visible, so it stays on after the user
+ * dismisses the notice.
  */
 function syncUnloadGuard() {
   setUnloadGuard(
-    staleDeployment.getStatus() === 'banner' && workInProgress.isActive(),
+    leaveConfirmations > 0 ||
+      (staleDeployment.getStatus() === 'banner' && workInProgress.isActive()),
   );
 }
 
@@ -97,9 +118,8 @@ export function refreshNow(): void {
  * Browser wiring, installed once by the notice component:
  *  - direct Server Action calls that fail outside SWR (unhandled rejections);
  *  - user input tracking (passive, never blocks typing);
- *  - the browser's own leave prompt, only while the tab is stale (banner
- *    state, even if the notice was dismissed) and work is in progress, so
- *    normal navigation and tab closing are untouched.
+ *  - the browser's own leave prompt while the tab is stale (banner state, even
+ *    if the notice was dismissed) and work is in progress.
  */
 export function installStaleDeploymentListeners(): () => void {
   const onRejection = (event: PromiseRejectionEvent) => {
@@ -124,6 +144,6 @@ export function installStaleDeploymentListeners(): () => void {
     document.removeEventListener('input', onUserInput, inputOptions);
     document.removeEventListener('change', onUserInput, inputOptions);
     unsubscribe();
-    setUnloadGuard(false);
+    setUnloadGuard(leaveConfirmations > 0);
   };
 }

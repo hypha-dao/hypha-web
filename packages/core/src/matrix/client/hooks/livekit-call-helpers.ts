@@ -71,6 +71,9 @@ export function createLiveKitRoom(): Room {
     setLogLevel(LogLevel.debug);
   }
   return new Room({
+    // The call hook disconnects on `pagehide` (#3043). The default also does it in `beforeunload`,
+    // before the browser's prompt is answered: Cancel would keep the page but drop the call.
+    disconnectOnPageLeave: false,
     // Request video at the screen's real pixels (#2742). livekit-client's default density is 1 on
     // screens up to 2x, so a scaled laptop (125-200%) asked for less than it shows and received a
     // smaller layer than its tile needs, e.g. a 720p screenshare in a 1080p-sized window.
