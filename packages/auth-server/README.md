@@ -111,7 +111,9 @@ pnpm --filter @hypha-platform/auth-server test
 Without the variable, `pnpm test` runs the tests that need no database and skips the rest.
 
 The core package's database tests use their own variables, each for its own throwaway database
-(never one of the above, and never a shared, preview or production database):
+(never one of the above, and never a shared, preview or production database). Apply the app
+migrations to each of them first, as in the [storage-postgres README](../storage-postgres/README.md);
+only the control-plane and bank claim tests build their own tables:
 
 | Variable                                                                 | Used by                                                  | What it does to the database                                                                          |
 | ------------------------------------------------------------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
