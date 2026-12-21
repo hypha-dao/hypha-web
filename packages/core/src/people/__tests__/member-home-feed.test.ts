@@ -11,6 +11,7 @@ import {
   memberHomeQuestProgress,
   matchesMemberHomeQuery,
   memberHomeSpaceFilterOptions,
+  memberHomeSignalsSince,
   memberHomeSpaceMonogram,
   orderMemberHomeCalls,
   proposalTimeLeft,
@@ -505,6 +506,14 @@ describe('buildMemberHomeCallIcs', () => {
     expect(memberHomeCallIcsFileName(`--${'-'.repeat(50_000)}x`)).toBe('x.ics');
     expect(memberHomeCallIcsFileName(`${'a'.repeat(59)} b`)).toBe(
       `${'a'.repeat(59)}.ics`,
+    );
+  });
+});
+
+describe('memberHomeSignalsSince', () => {
+  it('starts the signals window exactly 7 days before now', () => {
+    expect(memberHomeSignalsSince(NOW).toISOString()).toBe(
+      '2026-11-08T16:20:00.000Z',
     );
   });
 });

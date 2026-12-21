@@ -97,6 +97,10 @@ export type MemberHomeFeed = {
   spaces: MemberHomeSpace[];
   proposals: MemberHomeProposal[];
   calls: MemberHomeCall[];
+  /**
+   * Signals created in the last 7 days, newest first. `total` counts the whole
+   * window; `items` stops at the server's list limit.
+   */
   signals: { total: number; items: MemberHomeSignal[] };
   quests: MemberHomeQuest[];
   /** Sections whose read failed. Each one shows its own retry; the rest still render. */
@@ -498,6 +502,14 @@ export function matchesMemberHomeQuery(
     .join(' ')
     .toLowerCase();
   return words.every((word) => haystack.includes(word));
+}
+
+/** Home lists the signals of the last this-many days, as "Signals this week". */
+export const MEMBER_HOME_SIGNAL_DAYS = 7;
+
+/** Start of the Home signals window: the 7 days before `now`. */
+export function memberHomeSignalsSince(now: Date): Date {
+  return new Date(now.getTime() - MEMBER_HOME_SIGNAL_DAYS * 86_400_000);
 }
 
 export function filterMemberHomeBySpace<T extends Pick<SpaceRef, 'spaceSlug'>>(

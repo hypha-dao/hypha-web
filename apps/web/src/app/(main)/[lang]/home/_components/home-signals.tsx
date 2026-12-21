@@ -175,7 +175,7 @@ export function HomeSignalList({
   );
 }
 
-/** Every signal from member spaces, newest first, with no sort control. */
+/** Signals from the last 7 days in member spaces, newest first, with no sort control. */
 export function HomeSignalsSection({
   lang,
   signals,
@@ -201,7 +201,7 @@ export function HomeSignalsSection({
     >
       <HomeSectionHeader
         id={NEW_SIGNALS_ID}
-        title={t('newSignalsTitle', { count: total })}
+        title={t('signalsThisWeekTitle', { count: total })}
         seeAllHref={`/${lang}/home/signals`}
       />
       {loading ? (

@@ -70,7 +70,7 @@ vi.mock('../home-shell', () => ({
 vi.mock('../home-signals', () => ({
   HomeSignalsSection: ({ total }: { total: number }) => (
     <section>
-      <h2 id="new-signals">{`newSignalsTitle:${total}`}</h2>
+      <h2 id="new-signals">{`signalsThisWeekTitle:${total}`}</h2>
     </section>
   ),
 }));

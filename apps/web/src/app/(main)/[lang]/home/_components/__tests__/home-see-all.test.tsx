@@ -268,6 +268,54 @@ describe('SEE ALL search and space filter', () => {
     ).toBeNull();
   });
 
+  it('counts the same 7-day signals in the 04c heading and All spaces', () => {
+    gate.feed = homeFeed({
+      spaces,
+      signals: {
+        total: 2,
+        items: [
+          homeSignal(),
+          homeSignal({ id: 302, slug: 'second', title: 'Second signal' }),
+        ],
+      },
+    });
+    render(<HomeSignalsAll lang="en" />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'signalsPageTitle:{"count":2}',
+    );
+    expect(pickerOptions()[0]).toBe('allSpaces 2');
+    expect(screen.getByText('signalsPageSubtitle')).toBeTruthy();
+  });
+
+  it('says how many 04c shows when the 7-day window outgrows the list', () => {
+    gate.feed = homeFeed({
+      spaces,
+      signals: {
+        total: 137,
+        items: [
+          homeSignal(),
+          homeSignal({ id: 302, slug: 'second', title: 'Second signal' }),
+        ],
+      },
+    });
+    render(<HomeSignalsAll lang="en" />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'signalsPageTitle:{"count":2}',
+    );
+    expect(pickerOptions()[0]).toBe('allSpaces 2');
+    expect(
+      screen.getByText(
+        'signalsPageSubtitle signalsTruncated:{"shown":2,"total":137}',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('says there were no signals in the last 7 days on an empty 04c', () => {
+    gate.feed = homeFeed({ spaces, signals: { total: 0, items: [] } });
+    render(<HomeSignalsAll lang="en" />);
+    expect(screen.getByText('signalsEmpty')).toBeTruthy();
+  });
+
   it('applies the same filter to 04d quests, searching quest names', () => {
     gate.feed = homeFeed({
       spaces,

@@ -49,6 +49,7 @@ import type {
   MemberHomeSpace,
 } from '../member-home-feed';
 import {
+  memberHomeSignalsSince,
   selectOpenUnvotedProposals,
   sortMemberHomeProposals,
 } from '../member-home-feed';
@@ -355,10 +356,14 @@ async function readCalls(
   );
 }
 
-/** Signals in member spaces, newest first, with vote totals and the viewer's own vote. */
+/**
+ * Signals created in member spaces since `since`, newest first, with vote
+ * totals and the viewer's own vote. The count covers the same window.
+ */
 async function readSignals(
   spaceIds: number[],
   personId: number,
+  since: Date,
   { db }: DbConfig,
 ): Promise<MemberHomeFeed['signals']> {
   if (spaceIds.length === 0) return { total: 0, items: [] };
@@ -366,6 +371,7 @@ async function readSignals(
     inArray(coherences.spaceId, spaceIds),
     or(eq(coherences.archived, false), isNull(coherences.archived)),
     isNotNull(coherences.slug),
+    gte(coherences.createdAt, since),
   );
   const [rows, [counted]] = await Promise.all([
     db
@@ -600,7 +606,8 @@ export async function getMemberHomeFeed(
     readSection(
       'signals',
       failed,
-      () => readSignals(spaceIds, person.id, { db }),
+      () =>
+        readSignals(spaceIds, person.id, memberHomeSignalsSince(now), { db }),
       { total: 0, items: [] } as MemberHomeFeed['signals'],
     ),
     readSection(

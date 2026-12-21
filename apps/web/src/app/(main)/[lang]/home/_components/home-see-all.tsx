@@ -281,7 +281,10 @@ export function HomeCallsAll({ lang }: { lang: Locale }) {
   );
 }
 
-/** 04c: every signal from member spaces, newest first. */
+/**
+ * 04c: signals from the last 7 days in member spaces, newest first. The count
+ * is of the loaded rows, the same rows the space picker counts.
+ */
 export function HomeSignalsAll({ lang }: { lang: Locale }) {
   const t = useTranslations('HomeFeed');
   return (
@@ -292,14 +295,22 @@ export function HomeSignalsAll({ lang }: { lang: Locale }) {
       rowHeight={159}
     >
       {({ feed, filter, refresh }) => {
-        const rows = filter.apply(feed.signals.items);
+        const loaded = feed.signals.items;
+        const rows = filter.apply(loaded);
+        const subtitle =
+          feed.signals.total > loaded.length
+            ? `${t('signalsPageSubtitle')} ${t('signalsTruncated', {
+                shown: loaded.length,
+                total: feed.signals.total,
+              })}`
+            : t('signalsPageSubtitle');
         return (
           <div className="flex min-w-0 flex-col gap-8">
             <HomeSeeAllHeader
               lang={lang}
-              title={t('signalsPageTitle', { count: feed.signals.total })}
-              subtitle={t('signalsPageSubtitle')}
-              toolbar={filter.toolbar(feed.signals.items, t('searchSignals'))}
+              title={t('signalsPageTitle', { count: loaded.length })}
+              subtitle={subtitle}
+              toolbar={filter.toolbar(loaded, t('searchSignals'))}
             />
             {feed.failed.includes('signals') ? null : rows.length === 0 ? (
               <EmptyLine>
