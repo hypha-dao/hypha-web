@@ -33,7 +33,7 @@ vi.mock('../../../common/server/privy-verified-email', () => ({
 }));
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
-import { getMyRsvp, saveMyRsvp } from '../rsvp';
+import { getMyRsvp, getPublicRsvpEvent, saveMyRsvp } from '../rsvp';
 
 const TEST_DB_URL = process.env.RSVP_TEST_DATABASE_URL;
 const JOIN_URL = 'https://meet.example.com/join-link-sentinel';
@@ -108,10 +108,22 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
     );
     return rows[0].id as number;
   };
+  /** As the page does: the version of the form comes from the event read. */
+  const currentVersion = async (eventSlug: string) =>
+    valueOf(await getPublicRsvpEvent({ eventSlug, langs: [] }, ctx))
+      .formVersion;
   const save = async (name: string, over: object = {}, eventSlug = 'episode') =>
     valueOf(
       await saveMyRsvp(
-        { eventSlug, sub: `rsvp-test-${name}`, body: { ...body, ...over } },
+        {
+          eventSlug,
+          sub: `rsvp-test-${name}`,
+          body: {
+            formVersion: await currentVersion(eventSlug),
+            ...body,
+            ...over,
+          },
+        },
         ctx,
       ),
     );
@@ -300,12 +312,12 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
     [
       'loses a question',
       `form = form #- '{questions,1}' #- '{texts,en,questions,why_here}' #- '{texts,pt,questions,why_here}'`,
-      'invalid_rsvp',
+      'form_changed',
     ],
     [
       'gets a shorter text limit',
       `form = jsonb_set(form, '{questions,1,maxLength}', '2')`,
-      'invalid_rsvp',
+      'form_changed',
     ],
   ])(
     'saves no first RSVP when the event %s during it',
@@ -316,7 +328,11 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
           {
             eventSlug: 'episode',
             sub: 'rsvp-test-guest',
-            body: { ...body, answers: { why_here: 'to learn' } },
+            body: {
+              formVersion: await currentVersion('episode'),
+              ...body,
+              answers: { why_here: 'to learn' },
+            },
           },
           ctx,
         ),

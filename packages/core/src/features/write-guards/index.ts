@@ -210,6 +210,19 @@ export const rsvpWriteRateKey = (sub: string) =>
   `rsvp.write:${createHash('sha256').update(sub).digest('hex')}`;
 
 /**
+ * Creating the profile of a signed-in account (#3087): at most 20 a minute and 100 an hour per
+ * account. Wide enough for a page that asks again while the account's wallet is being made.
+ */
+export const PROFILE_CREATE_LIMITS: readonly RateWindow[] = [
+  { limit: 20, windowMs: 60_000 },
+  { limit: 100, windowMs: 3_600_000 },
+];
+
+/** The key of one account's profile budget: its hashed Privy id, as for RSVPs. */
+export const profileCreateRateKey = (sub: string) =>
+  `profile.create:${createHash('sha256').update(sub).digest('hex')}`;
+
+/**
  * A limiter held in memory with fixed windows; every window must allow the write, and a refused
  * write spends nothing. It is per server instance, so it is a safety net against a runaway client,
  * not an exact quota; a shared store can replace it behind `WriteRateLimiter`.

@@ -14,6 +14,7 @@ import {
   PIPELINE_CREATE_LIMITS,
   PIPELINE_EDIT_LIMITS,
   RSVP_WRITE_LIMITS,
+  PROFILE_CREATE_LIMITS,
   asWriteRateLimiter,
   createMemoryWriteRateLimiter,
   type RateDecision,
@@ -314,6 +315,25 @@ export function rsvpWriteWindows(
     {
       name: 'rsvp-write-hour',
       ruleId: env.WRITE_RATE_RULE_RSVP_WRITE_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of the profile step (#3087), with their rule ids read from the environment. */
+export function profileCreateWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = PROFILE_CREATE_LIMITS;
+  return [
+    {
+      name: 'profile-create-minute',
+      ruleId: env.WRITE_RATE_RULE_PROFILE_CREATE_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'profile-create-hour',
+      ruleId: env.WRITE_RATE_RULE_PROFILE_CREATE_HOUR,
       window: hour!,
     },
   ];

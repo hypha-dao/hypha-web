@@ -1,12 +1,10 @@
 import { z } from 'zod';
+import { storableText } from '../common/storable-text';
 import type { RsvpQuestion } from './form';
 import { RSVP_ATTENDANCE_OPTIONS, type RsvpAnswers } from './types';
 
-/** Postgres refuses the NUL character, and jsonb also half of a surrogate pair (a cut emoji). */
-const storable = (value: string) => value.replace(/\0|\p{Surrogate}/gu, '');
-
 const text = (max: number) =>
-  z.string().transform(storable).pipe(z.string().trim().max(max));
+  z.string().transform(storableText).pipe(z.string().trim().max(max));
 
 /**
  * Where the guest came from. It never blocks an RSVP: a value of another type is dropped and a
@@ -16,7 +14,7 @@ const tracking = (max: number) =>
   z
     .string()
     .transform(
-      (value) => storable(value.trim().slice(0, max)).trim() || undefined,
+      (value) => storableText(value.trim().slice(0, max)).trim() || undefined,
     )
     .optional()
     .catch(undefined);
@@ -92,6 +90,8 @@ export function rsvpAnswersSchema(questions: readonly RsvpQuestion[]) {
  */
 export function rsvpBodySchema(questions: readonly RsvpQuestion[]) {
   return z.object({
+    /** The `formVersion` of the event read the guest filled in. */
+    formVersion: z.string(),
     /** Left out by someone with a profile: the profile's name is used, last name included. */
     firstName: text(100).optional(),
     /** Optional. Without it, a sent first name is the whole name. */
@@ -109,6 +109,7 @@ export function rsvpBodySchema(questions: readonly RsvpQuestion[]) {
 
 /** What the page sends. */
 export type RsvpBodyInput = {
+  formVersion: string;
   firstName?: string;
   lastName?: string;
   attendance: (typeof RSVP_ATTENDANCE_OPTIONS)[number];
