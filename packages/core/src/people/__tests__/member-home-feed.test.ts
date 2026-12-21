@@ -486,6 +486,43 @@ describe('buildMemberHomeCallIcs', () => {
     expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
   });
 
+  function allDayLines(startsAt: string, endsAt: string) {
+    return buildMemberHomeCallIcs({
+      call: { ...upcoming, allDay: true, startsAt, endsAt },
+      now: NOW,
+    })
+      .split('\r\n')
+      .filter((line) => line.startsWith('DTSTART') || line.startsWith('DTEND'));
+  }
+
+  it('ends a one-day all-day call on the next day, as DTEND is exclusive', () => {
+    expect(
+      allDayLines('2026-11-20T00:00:00.000Z', '2026-11-20T23:59:59.999Z'),
+    ).toEqual(['DTSTART;VALUE=DATE:20261120', 'DTEND;VALUE=DATE:20261121']);
+  });
+
+  it('keeps the last day of a multi-day all-day call', () => {
+    expect(
+      allDayLines('2026-11-20T00:00:00.000Z', '2026-11-22T23:59:59.999Z'),
+    ).toEqual(['DTSTART;VALUE=DATE:20261120', 'DTEND;VALUE=DATE:20261123']);
+  });
+
+  it('keeps the creator’s days for all-day calls made east or west of UTC', () => {
+    // 20–21 November, created at UTC+2 and at UTC-5.
+    expect(
+      allDayLines('2026-11-19T22:00:00.000Z', '2026-11-21T21:59:59.999Z'),
+    ).toEqual(['DTSTART;VALUE=DATE:20261120', 'DTEND;VALUE=DATE:20261122']);
+    expect(
+      allDayLines('2026-11-20T05:00:00.000Z', '2026-11-22T04:59:59.999Z'),
+    ).toEqual(['DTSTART;VALUE=DATE:20261120', 'DTEND;VALUE=DATE:20261122']);
+  });
+
+  it('reads an exclusive midnight end the same way', () => {
+    expect(
+      allDayLines('2026-11-20T00:00:00.000Z', '2026-11-21T00:00:00.000Z'),
+    ).toEqual(['DTSTART;VALUE=DATE:20261120', 'DTEND;VALUE=DATE:20261121']);
+  });
+
   it('folds long lines to 75 octets', () => {
     const ics = buildMemberHomeCallIcs({
       call: { ...upcoming, description: 'x'.repeat(300) },

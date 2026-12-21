@@ -538,8 +538,25 @@ function icsUtc(value: string | Date): string {
     .replace(/\.\d{3}/, '');
 }
 
-function icsDate(value: string): string {
-  return new Date(value).toISOString().slice(0, 10).replace(/-/g, '');
+const DAY_MS = 86_400_000;
+
+/**
+ * The calendar day an all-day bound stands for. All-day items run from the
+ * creator's local midnight to 23:59:59.999 local, so the nearest UTC midnight
+ * is that local day for any offset within 12 hours of UTC.
+ */
+function icsAllDayDate(time: number): string {
+  return new Date(Math.round(time / DAY_MS) * DAY_MS)
+    .toISOString()
+    .slice(0, 10)
+    .replace(/-/g, '');
+}
+
+/** DTSTART and the exclusive DTEND for an all-day call: the day after its last day. */
+function icsAllDayRange(startsAt: string, endsAt: string) {
+  const start = Date.parse(startsAt);
+  const after = Math.max(Date.parse(endsAt) + 1, start + DAY_MS);
+  return { start: icsAllDayDate(start), end: icsAllDayDate(after) };
 }
 
 /** RFC 5545 folding: lines over 75 octets continue on the next line after a space. */
@@ -588,6 +605,9 @@ export function buildMemberHomeCallIcs({
     .filter(Boolean)
     .join('\n\n');
   const location = call.location?.trim() || joinUrl?.trim() || '';
+  const allDay = call.allDay
+    ? icsAllDayRange(call.startsAt, call.endsAt)
+    : null;
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -597,12 +617,10 @@ export function buildMemberHomeCallIcs({
     'BEGIN:VEVENT',
     `UID:hypha-call-${call.id.replace(/[^0-9A-Za-z-]/g, '-')}@hypha.earth`,
     `DTSTAMP:${icsUtc(now)}`,
-    call.allDay
-      ? `DTSTART;VALUE=DATE:${icsDate(call.startsAt)}`
+    allDay
+      ? `DTSTART;VALUE=DATE:${allDay.start}`
       : `DTSTART:${icsUtc(call.startsAt)}`,
-    call.allDay
-      ? `DTEND;VALUE=DATE:${icsDate(call.endsAt)}`
-      : `DTEND:${icsUtc(call.endsAt)}`,
+    allDay ? `DTEND;VALUE=DATE:${allDay.end}` : `DTEND:${icsUtc(call.endsAt)}`,
     `SUMMARY:${icsText(call.title)}`,
     description ? `DESCRIPTION:${icsText(description)}` : null,
     location ? `LOCATION:${icsText(location)}` : null,
