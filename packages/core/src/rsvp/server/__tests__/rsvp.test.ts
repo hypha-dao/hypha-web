@@ -16,7 +16,12 @@ vi.mock('../queries', () => mocks);
 vi.mock('../mutations', () => mocks);
 vi.mock('../../../common/server/privy-verified-email', () => mocks);
 
-import { getMyRsvp, getPublicRsvpEvent, saveMyRsvp } from '../rsvp';
+import {
+  getMyRsvp,
+  getPublicRsvpEvent,
+  rsvpFormVersion,
+  saveMyRsvp,
+} from '../rsvp';
 
 /**
  * The decisions around an RSVP. What the SQL itself guarantees (one row, the first referrer,
@@ -66,7 +71,13 @@ const event = {
 };
 const ended = { ...event, endsAt: new Date('2026-01-10T12:00:00Z') };
 const person = { id: 42, name: 'Ada', surname: 'Test', nickname: 'ada' };
-const body = { firstName: 'Guest', lastName: 'Example', attendance: 'live' };
+const formVersion = rsvpFormVersion({ form });
+const body = {
+  formVersion,
+  firstName: 'Guest',
+  lastName: 'Example',
+  attendance: 'live',
+};
 
 const row = (over: Record<string, unknown> = {}) => ({
   id: 'row-id-sentinel',
@@ -126,6 +137,7 @@ describe('getPublicRsvpEvent', () => {
     expect(Object.keys(result.value).sort()).toEqual([
       'availableLangs',
       'endsAt',
+      'formVersion',
       'lang',
       'questions',
       'slug',
@@ -261,7 +273,7 @@ describe('saveMyRsvp', () => {
 
   it("uses a member's profile name when none is sent", async () => {
     mocks.findRsvpPerson.mockResolvedValue(person);
-    expect(await save({ attendance: 'both' })).toMatchObject({
+    expect(await save({ formVersion, attendance: 'both' })).toMatchObject({
       value: { hasProfile: true, inviteCode: 'ada' },
     });
     expect(savedInput()).toMatchObject({
@@ -282,12 +294,12 @@ describe('saveMyRsvp', () => {
 
   it('asks a guest without a profile only for the first name', async () => {
     for (const sent of [{}, { lastName: 'Example' }, { firstName: ' ' }])
-      expect(await save({ attendance: 'live', ...sent })).toEqual({
+      expect(await save({ formVersion, attendance: 'live', ...sent })).toEqual({
         ok: false,
         error: 'name_required',
       });
     expect(
-      await save({ attendance: 'live', firstName: 'Guest' }),
+      await save({ formVersion, attendance: 'live', firstName: 'Guest' }),
     ).toMatchObject({
       ok: true,
       value: { registration: { firstName: 'Guest', lastName: null } },
@@ -347,6 +359,37 @@ describe('saveMyRsvp', () => {
     // Someone already registered can still change theirs, such as withdrawing a consent.
     mocks.findRsvpRegistration.mockResolvedValue(row());
     expect(await save()).toMatchObject({ ok: true });
+  });
+
+  it('takes the version the event read gave, and refuses the one of an old form', async () => {
+    const read = await getPublicRsvpEvent(
+      { eventSlug: 'episode', langs: ['pt'] },
+      ctx,
+    );
+    if (!read.ok) throw new Error(read.error);
+    const sent = { ...body, formVersion: read.value.formVersion };
+    expect(await save(sent)).toMatchObject({ ok: true });
+    mocks.upsertRsvpRegistration.mockClear();
+
+    // Only the scale's wording changes, and with it what a stored 3 means.
+    const reworded = structuredClone(form);
+    reworded.texts.en.questions.journey.label = 'Journey, reversed';
+    mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, form: reworded });
+    const old = { ok: false, error: 'form_changed' };
+    expect(await save(sent)).toEqual(old);
+    // Also when the old answers do not fit the new form, and for a repeat.
+    expect(await save({ ...sent, answers: { gone: 1 } })).toEqual(old);
+    mocks.findRsvpRegistration.mockResolvedValue(row());
+    expect(await save(sent)).toEqual(old);
+    expect(mocks.upsertRsvpRegistration).not.toHaveBeenCalled();
+  });
+
+  it('asks for the form version', async () => {
+    expect(await save({ ...body, formVersion: undefined })).toMatchObject({
+      error: 'invalid_rsvp',
+      issues: [{ path: 'formVersion' }],
+    });
+    expect(mocks.upsertRsvpRegistration).not.toHaveBeenCalled();
   });
 
   it('names the wrong answers and saves nothing', async () => {
