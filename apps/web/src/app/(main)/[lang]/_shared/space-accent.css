@@ -643,20 +643,26 @@ html:has([data-space-theme='fixed']) .text-accent-contrast {
  * Button shape is for compact controls. Stacked tiles and choice cards
  * (Images, Video, voting-method templates) are buttons too; a pill radius
  * turns a square tile into a circle and a template card into an oval.
- * Portaled space UI is marked with data-space-accent-scope. Application
- * chrome outside that mark stays square. The white-label header, side
- * menu, and phone bar sit inside the space frame, so they carry
- * data-app-chrome and the shape rules skip them.
+ * Full-width rows (memory menu, message filters, conversation list) and
+ * overlay hit-targets (`inset-0` on a card) are buttons as well: 999px
+ * turns those into giant pills or circles. Vote arrows are square icon
+ * buttons inside a square cell; 999px turns the selected arrow into a
+ * circle and the stacked list control into a circle. A pill brand still
+ * rounds tabs, so the active underline keeps its curved ends. Portaled
+ * space UI is marked with data-space-accent-scope.
+ * Application chrome outside that mark stays square. The white-label
+ * header, side menu, and phone bar sit inside the space frame, so they
+ * carry data-app-chrome and the shape rules skip them.
  */
 [data-space-button='soft']
   :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full):not(
-    [data-app-chrome] *
-  ),
+    .w-full
+  ):not(.inset-0):not([data-upvote-cell] *):not([data-app-chrome] *),
 html:has([data-space-button='soft'])
   [data-space-accent-scope]
   :is(button, a.inline-flex):not(.rounded-full):not(.flex-col):not(.h-full):not(
-    [data-app-chrome] *
-  ),
+    .w-full
+  ):not(.inset-0):not([data-upvote-cell] *):not([data-app-chrome] *),
 [data-space-button='soft']
   div.border:not(.rounded-full):not(:has(div)):not([data-app-chrome] *),
 html:has([data-space-button='soft'])
@@ -667,18 +673,26 @@ html:has([data-space-button='soft'])
 
 [data-space-button='pill']
   :is(
-    button:not(.flex-col):not(.h-full),
-    a.inline-flex,
+    button:not(.flex-col):not(.h-full):not(.w-full):not(.inset-0):not(
+        [role='tab']
+      ):not([data-upvote-cell] *),
+    a.inline-flex:not(.w-full):not(.inset-0):not([role='tab']),
     [role='tab'],
-    .inline-flex.rounded-none.border
+    .inline-flex.rounded-none.border:not(.w-full):not([role='tab']):not(
+        [data-upvote-cell]
+      )
   ):not(.rounded-full):not([data-app-chrome] *),
 html:has([data-space-button='pill'])
   [data-space-accent-scope]
   :is(
-    button:not(.flex-col):not(.h-full),
-    a.inline-flex,
+    button:not(.flex-col):not(.h-full):not(.w-full):not(.inset-0):not(
+        [role='tab']
+      ):not([data-upvote-cell] *),
+    a.inline-flex:not(.w-full):not(.inset-0):not([role='tab']),
     [role='tab'],
-    .inline-flex.rounded-none.border
+    .inline-flex.rounded-none.border:not(.w-full):not([role='tab']):not(
+        [data-upvote-cell]
+      )
   ):not(.rounded-full):not([data-app-chrome] *) {
   border-radius: 999px;
 }
@@ -1322,7 +1336,8 @@ html:has([data-space-selection])
   :is(
     [role='tab'][data-state='active'],
     [data-sidebar='menu-button'][data-active='true'],
-    button.border-b.border-accent-9
+    button.border-b.border-accent-9,
+    a.border-b.border-accent-9
   ) {
   border-color: var(--space-theme-selection) !important;
 }
@@ -1331,19 +1346,22 @@ html.dark:has([data-space-selection])
   :is(
     [role='tab'][data-state='active'],
     [data-sidebar='menu-button'][data-active='true'],
-    button.border-b.border-accent-9
+    button.border-b.border-accent-9,
+    a.border-b.border-accent-9
   ),
 html.dark-theme:has([data-space-selection])
   :is(
     [role='tab'][data-state='active'],
     [data-sidebar='menu-button'][data-active='true'],
-    button.border-b.border-accent-9
+    button.border-b.border-accent-9,
+    a.border-b.border-accent-9
   ),
 html[data-theme='dark']:has([data-space-selection])
   :is(
     [role='tab'][data-state='active'],
     [data-sidebar='menu-button'][data-active='true'],
-    button.border-b.border-accent-9
+    button.border-b.border-accent-9,
+    a.border-b.border-accent-9
   ) {
   border-color: var(
     --space-theme-selection-dark,
@@ -1506,10 +1524,15 @@ html[data-theme='dark']:has([data-space-look='brand']),
   );
 }
 
+/*
+ * Overlay hit-targets are buttons too. A raised or selected fill on that
+ * button paints over the card image. Vote arrows keep their own selected
+ * fill; an unselected raised fill turns each arrow into a tile.
+ */
 html:has([data-space-look='brand'])
   :is(button, [role='button'])[aria-pressed='true']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full) {
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0) {
   background-color: var(
     --space-theme-toggle,
     color-mix(
@@ -1528,15 +1551,15 @@ html:has([data-space-look='brand'])
 html.dark:has([data-space-look='brand'])
   :is(button, [role='button'])[aria-pressed='true']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full),
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0),
 html.dark-theme:has([data-space-look='brand'])
   :is(button, [role='button'])[aria-pressed='true']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full),
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0),
 html[data-theme='dark']:has([data-space-look='brand'])
   :is(button, [role='button'])[aria-pressed='true']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full) {
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0) {
   background-color: var(
     --space-theme-toggle-dark,
     color-mix(
@@ -1559,7 +1582,9 @@ html[data-theme='dark']:has([data-space-look='brand'])
 html:has([data-space-look='brand'][data-space-raised])
   :is(button, [role='button'])[aria-pressed='false']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full) {
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0):not(
+    [data-upvote-cell] *
+  ) {
   background-color: var(--space-theme-raised) !important;
   color: var(--space-theme-ink) !important;
 }
@@ -1567,15 +1592,21 @@ html:has([data-space-look='brand'][data-space-raised])
 html.dark:has([data-space-look='brand'][data-space-raised])
   :is(button, [role='button'])[aria-pressed='false']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full),
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0):not(
+    [data-upvote-cell] *
+  ),
 html.dark-theme:has([data-space-look='brand'][data-space-raised])
   :is(button, [role='button'])[aria-pressed='false']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full),
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0):not(
+    [data-upvote-cell] *
+  ),
 html[data-theme='dark']:has([data-space-look='brand'][data-space-raised])
   :is(button, [role='button'])[aria-pressed='false']:not(
     [data-space-primary]
-  ):not(.flex-col):not(.h-full) {
+  ):not([data-compass-failed]):not(.flex-col):not(.h-full):not(.inset-0):not(
+    [data-upvote-cell] *
+  ) {
   background-color: var(
     --space-theme-raised-dark,
     var(--space-theme-raised)
@@ -1596,4 +1627,257 @@ html:has([data-space-theme='fixed']:not([data-space-font='energy']))
   background-color: var(--card) !important;
   color: var(--foreground) !important;
   border-color: var(--border) !important;
+}
+
+/*
+ * Search icons and the trial banner were picking up the primary button and
+ * line colours. Those surfaces were not part of the theme request. Brand
+ * keeps the muted icon and a quiet ink outline. Hypha and Energy stay as
+ * they are.
+ */
+html:has([data-space-look='brand']) [data-space-search-icon] {
+  color: var(--muted-foreground) !important;
+}
+
+html:has([data-space-look='brand']) [data-space-trial-banner] {
+  border-color: color-mix(
+    in srgb,
+    var(--space-theme-ink) 22%,
+    transparent
+  ) !important;
+}
+
+html.dark:has([data-space-look='brand']) [data-space-trial-banner],
+html.dark-theme:has([data-space-look='brand']) [data-space-trial-banner],
+html[data-theme='dark']:has([data-space-look='brand'])
+  [data-space-trial-banner] {
+  border-color: color-mix(
+    in srgb,
+    var(--space-theme-ink-dark, var(--space-theme-paper)) 22%,
+    transparent
+  ) !important;
+}
+
+/*
+ * Brand cards read the page token today, so they match the ground. The saved
+ * panel is the card fill. Hypha and Energy keep bg-background-2.
+ */
+html:has([data-space-look='brand'])
+  :is(
+    .craft-card,
+    .craft-card-interactive,
+    .bg-background-2.text-card-foreground
+  ) {
+  background-color: var(--card) !important;
+}
+
+/*
+ * Pill buttons already round compact controls. Search fields and outlined
+ * labels stay square because they are inputs or badges with a forced
+ * square corner.
+ */
+html:has([data-space-button='pill'])
+  :is(
+    input:not([type='checkbox']):not([type='radio']):not([type='file']):not(
+        [type='hidden']
+      ):not([type='range']),
+    textarea,
+    select,
+    [data-space-status],
+    [data-space-label='']
+  ):not([data-app-chrome] *),
+html:has([data-space-button='pill'])
+  [data-space-accent-scope]
+  :is(
+    input:not([type='checkbox']):not([type='radio']):not([type='file']):not(
+        [type='hidden']
+      ):not([type='range']),
+    textarea,
+    select,
+    [data-space-status],
+    [data-space-label='']
+  ):not([data-app-chrome] *) {
+  border-radius: 999px !important;
+}
+
+/*
+ * Selected list/grid toggles paint themselves with the ink fill. Brand uses
+ * the saved toggle colour, lime in the LocalScale light palette.
+ */
+html:has([data-space-look='brand'])
+  button[aria-pressed='true'].bg-foreground:not([data-space-primary]) {
+  background-color: var(
+    --space-theme-toggle,
+    color-mix(
+      in srgb,
+      var(--space-theme-selection, var(--space-theme-deep)) 22%,
+      var(--space-theme-paper)
+    )
+  ) !important;
+  color: var(--space-theme-ink) !important;
+}
+
+html.dark:has([data-space-look='brand'])
+  button[aria-pressed='true'].bg-foreground:not([data-space-primary]),
+html.dark-theme:has([data-space-look='brand'])
+  button[aria-pressed='true'].bg-foreground:not([data-space-primary]),
+html[data-theme='dark']:has([data-space-look='brand'])
+  button[aria-pressed='true'].bg-foreground:not([data-space-primary]) {
+  background-color: var(
+    --space-theme-toggle-dark,
+    color-mix(
+      in srgb,
+      var(
+          --space-theme-selection-dark,
+          var(--space-theme-selection, var(--space-theme-accent))
+        )
+        28%,
+      var(--space-theme-paper-dark, var(--space-theme-ink))
+    )
+  ) !important;
+  color: var(--space-theme-ink-dark, var(--space-theme-paper)) !important;
+}
+
+/*
+ * New signal is an accent button. On a brand look it uses the same primary
+ * fill as Activate now. Hypha and Energy keep the accent button.
+ */
+html:has([data-space-look='brand']) [data-space-match-primary] {
+  background-color: var(--primary) !important;
+  background-image: none !important;
+  color: var(--primary-foreground) !important;
+  border-color: transparent !important;
+}
+
+html:has([data-space-look='brand']) [data-space-match-primary]:hover {
+  background-color: color-mix(
+    in srgb,
+    var(--primary) 88%,
+    var(--primary-foreground)
+  ) !important;
+  background-image: none !important;
+}
+
+/*
+ * Brand header with no uploaded cover. Light uses the pale raised fill,
+ * dark uses the deep panel. An uploaded photo keeps the photo.
+ */
+html:has([data-space-look='brand']) [data-space-theme-banner-fill] {
+  background-color: var(
+    --space-theme-raised,
+    var(--space-theme-panel, var(--space-theme-paper))
+  );
+}
+
+html.dark:has([data-space-look='brand']) [data-space-theme-banner-fill],
+html.dark-theme:has([data-space-look='brand']) [data-space-theme-banner-fill],
+html[data-theme='dark']:has([data-space-look='brand'])
+  [data-space-theme-banner-fill] {
+  background-color: var(
+    --space-theme-panel-dark,
+    var(--space-theme-paper-dark, var(--space-theme-ink))
+  );
+}
+
+html:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is(h1, p, a, button, span, time) {
+  color: var(--space-theme-ink) !important;
+  text-shadow: none !important;
+}
+
+html.dark:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is(h1, p, a, button, span, time),
+html.dark-theme:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is(h1, p, a, button, span, time),
+html[data-theme='dark']:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is(h1, p, a, button, span, time) {
+  color: var(--space-theme-ink-dark, var(--space-theme-paper)) !important;
+  text-shadow: none !important;
+}
+
+html:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is([data-space-status], [data-space-label='']) {
+  border-color: var(--space-theme-line, var(--border)) !important;
+  color: var(--space-theme-ink) !important;
+}
+
+html.dark:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is([data-space-status], [data-space-label='']),
+html.dark-theme:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is([data-space-status], [data-space-label='']),
+html[data-theme='dark']:has([data-space-look='brand'])
+  [data-space-banner='theme']
+  :is([data-space-status], [data-space-label='']) {
+  border-color: var(--space-theme-line-dark, var(--border)) !important;
+  color: var(--space-theme-ink-dark, var(--space-theme-paper)) !important;
+}
+
+/*
+ * A Close button is full width on a phone and compact from the sm breakpoint.
+ * The w-full class stays on the element, so the compact shape has to be
+ * restored above that breakpoint. Full-width rows stay square.
+ */
+@media (min-width: 40rem) {
+  [data-space-button='soft']
+    :is(button, a.inline-flex).w-full.sm\:w-auto:not(.flex-col):not(.h-full):not(
+      .inset-0
+    ):not([data-app-chrome] *),
+  html:has([data-space-button='soft'])
+    [data-space-accent-scope]
+    :is(button, a.inline-flex).w-full.sm\:w-auto:not(.flex-col):not(.h-full):not(
+      .inset-0
+    ):not([data-app-chrome] *) {
+    border-radius: 8px;
+  }
+
+  [data-space-button='pill']
+    :is(button, a.inline-flex).w-full.sm\:w-auto:not(.flex-col):not(.h-full):not(
+      .inset-0
+    ):not([data-app-chrome] *),
+  html:has([data-space-button='pill'])
+    [data-space-accent-scope]
+    :is(button, a.inline-flex).w-full.sm\:w-auto:not(.flex-col):not(.h-full):not(
+      .inset-0
+    ):not([data-app-chrome] *) {
+    border-radius: 999px;
+  }
+}
+
+/*
+ * Brand photo banners keep the uploaded cover uncovered. Dark covers use
+ * white title and purpose. Light covers use the theme ink. Neither paints a
+ * shadow, so the purpose field keeps the banner colour.
+ */
+html:has([data-space-look='brand'])
+  [data-space-banner='photo']:not([data-space-banner-tone='light'])
+  :is(h1, p) {
+  color: #fff !important;
+  text-shadow: none !important;
+  background-color: transparent !important;
+}
+
+html:has([data-space-look='brand'])
+  [data-space-banner='photo'][data-space-banner-tone='light']
+  :is(h1, p) {
+  color: var(--space-theme-ink) !important;
+  text-shadow: none !important;
+  background-color: transparent !important;
+}
+
+/*
+ * A failed Compass removal keeps its error colours. The selected-toggle fill
+ * would otherwise paint over that failure state.
+ */
+html:has([data-space-look='brand']) button[data-compass-failed] {
+  background-color: transparent !important;
+  background-image: none !important;
+  color: var(--color-error-11, var(--error-11)) !important;
+  border-color: var(--color-error-8, var(--error-8)) !important;
 }

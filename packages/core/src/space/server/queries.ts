@@ -304,6 +304,19 @@ export const findAllSpacesBySlugs = async (
   return results;
 };
 
+/** Which of the slugs have a Space row, archived ones included. */
+export const findExistingSlugs = async (
+  slugs: readonly string[],
+  { db }: DbConfig,
+): Promise<Set<string>> => {
+  if (slugs.length === 0) return new Set();
+  const rows = await db
+    .select({ slug: spaces.slug })
+    .from(spaces)
+    .where(inArray(spaces.slug, [...slugs]));
+  return new Set(rows.map((row) => row.slug));
+};
+
 type FindAllOrganizationSpacesForNodeByIdInput = {
   id?: number | null;
 };

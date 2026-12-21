@@ -197,6 +197,19 @@ export const pipelineEditRateKey = (channelId: string, personId: number) =>
   `pipeline.edit:${channelId}:${personId}`;
 
 /**
+ * Webinar RSVPs (#3086): at most 10 a minute and 60 an hour per account. The account may have no
+ * profile yet, so the key is its Privy id, hashed because the key can reach the platform firewall.
+ */
+export const RSVP_WRITE_LIMITS: readonly RateWindow[] = [
+  { limit: 10, windowMs: 60_000 },
+  { limit: 60, windowMs: 3_600_000 },
+];
+
+/** The key of one account's RSVP budget, shared by all events. */
+export const rsvpWriteRateKey = (sub: string) =>
+  `rsvp.write:${createHash('sha256').update(sub).digest('hex')}`;
+
+/**
  * A limiter held in memory with fixed windows; every window must allow the write, and a refused
  * write spends nothing. It is per server instance, so it is a safety net against a runaway client,
  * not an exact quota; a shared store can replace it behind `WriteRateLimiter`.

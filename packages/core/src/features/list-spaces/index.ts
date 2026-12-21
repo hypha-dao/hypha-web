@@ -18,6 +18,7 @@ import { getViewerSpaceIds } from '../../access/viewer-access';
 import type { Space } from '../../space/types';
 import { isSpaceArchived } from '../../space/utils';
 import { toSpaceFacts, type SpaceFacts } from '../space-facts';
+import { spacesAfter, type SpacePosition } from '../space-order';
 
 export type SpaceGovernanceFacts = Omit<SpaceGovernance, 'memberCount'>;
 export type SpaceVisibilityFacts = Pick<
@@ -63,6 +64,11 @@ export type ListSpacesInput = {
   titleOrder?: 'asc' | 'desc';
   /** Both absent = the full list. The channel normalises and caps these. */
   paging?: { offset: number; limit: number };
+  /**
+   * Read by position instead of by offset: ordered by title and slug, the spaces after `after`.
+   * It replaces `titleOrder` and `paging`.
+   */
+  seek?: { after: SpacePosition | null; limit: number };
   with?: { governance?: boolean; visibility?: boolean };
 };
 
@@ -79,6 +85,8 @@ export type ListSpacesData = {
   items: ListedSpace[];
   /** What the caller may see, before paging. */
   total: number;
+  /** Whether more spaces follow this page; only with `seek`. */
+  hasMore?: boolean;
   asOf: string;
   asOfBlock: number | null;
   /**
@@ -212,7 +220,13 @@ export async function listSpaces(
       );
     }
     const total = spaces.length;
-    if (input.paging) {
+    let hasMore: boolean | undefined;
+    if (input.seek) {
+      const { after, limit } = input.seek;
+      const rest = spacesAfter(spaces, after);
+      hasMore = rest.length > limit;
+      spaces = rest.slice(0, limit);
+    } else if (input.paging) {
       const { offset, limit } = input.paging;
       spaces = spaces.slice(offset, offset + limit);
     }
@@ -266,6 +280,7 @@ export async function listSpaces(
       data: {
         items,
         total,
+        hasMore,
         asOf: clock.asOf,
         asOfBlock: clock.asOfBlock,
         slugById,

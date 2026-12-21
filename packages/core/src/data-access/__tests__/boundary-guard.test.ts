@@ -183,7 +183,7 @@ describe('spaces shared from another channel (#2785)', () => {
     const makers = listFiles(['packages', 'apps'])
       .filter((file) => !isTestFile(file))
       .filter((file) =>
-        /\b(createSharedReadCtx|prepareSharedSource|findSharedSpaceSource)\b/.test(
+        /\b(createShared(Read|Source)Ctx|prepareSharedSource|findShared(SpaceSource|Sources))\b/.test(
           codeOf(readFileSync(path.join(REPO_ROOT, file), 'utf8')),
         ),
       );

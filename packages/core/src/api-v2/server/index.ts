@@ -1,4 +1,5 @@
 export * from './spaces';
+export * from './spaces-list';
 export * from './membership';
 export * from './documents';
 export * from './me';

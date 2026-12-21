@@ -122,7 +122,13 @@ export function ExpandableToolbarSearch({
             placeholder={placeholder}
             aria-label={ariaLabel}
             data-testid={testId}
-            leftIcon={<SearchIcon className={iconClassName} size="16px" />}
+            leftIcon={
+              <SearchIcon
+                className={iconClassName}
+                size="16px"
+                data-space-search-icon=""
+              />
+            }
             rootClassName={cn('min-w-0 w-full', rootClassName)}
             className={cn(
               'min-w-0',
@@ -246,7 +252,13 @@ export function ExpandableToolbarSearch({
                 disabled={disabled}
                 placeholder={placeholder}
                 aria-label={ariaLabel}
-                leftIcon={<SearchIcon className={iconClassName} size="16px" />}
+                leftIcon={
+                  <SearchIcon
+                    className={iconClassName}
+                    size="16px"
+                    data-space-search-icon=""
+                  />
+                }
                 rootClassName={cn(
                   'min-w-0 w-full',
                   compact && 'min-h-6',

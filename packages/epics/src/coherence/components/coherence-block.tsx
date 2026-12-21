@@ -563,7 +563,12 @@ export function CoherenceBlock({
                   fullAppPath={`/${lang}/dho/${spaceSlug}/coherence/new-signal`}
                   label={t('newSignal')}
                 >
-                  <Button asChild variant="default" colorVariant="accent">
+                  <Button
+                    asChild
+                    variant="default"
+                    colorVariant="accent"
+                    data-space-match-primary=""
+                  >
                     <Link
                       href={`/${lang}/dho/${spaceSlug}/coherence/new-signal`}
                       scroll={false}

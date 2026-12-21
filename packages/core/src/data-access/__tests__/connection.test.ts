@@ -13,7 +13,11 @@ const pools = vi.hoisted(() => ({
 vi.mock('../sources/instance', () => ({ getChannelPools: () => pools }));
 
 import { connectionFor } from '../connection';
-import { createSharedReadCtx, loggableError } from '../shared-context';
+import {
+  createSharedReadCtx,
+  createSharedSourceCtx,
+  loggableError,
+} from '../shared-context';
 
 const personOn = (channelId?: string) =>
   ({ kind: 'user', person: { id: 1 }, address: null, channelId } as never);
@@ -103,6 +107,28 @@ describe('connectionFor (the one resolver)', () => {
     expect(() => {
       (shared as { channelId: string }).channelId = 'channel-2';
     }).toThrow();
+  });
+});
+
+describe('the context for listing a sharing channel', () => {
+  const source = () =>
+    createSharedSourceCtx({
+      channelId: HYPHA,
+      actor: { kind: 'visitor', address: '0x1' },
+    });
+
+  it('opens its channel only as it was made', () => {
+    expect(connectionFor(source())).toBe(sentinel);
+    expect(() => connectionFor({ ...source() } as never)).toThrow(
+      /must be opened/,
+    );
+  });
+
+  it('logs only the name and code of an error too', () => {
+    expect(loggableError(source(), new Error('host.example'))).toEqual({
+      name: 'Error',
+      code: undefined,
+    });
   });
 });
 

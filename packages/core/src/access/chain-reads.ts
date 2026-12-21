@@ -144,6 +144,27 @@ export async function readSpaceVisibilityBatch(
   return result;
 }
 
+/** How many accepted proposals each space has; failed reads are omitted from the map. */
+export async function readAcceptedCountBatch(
+  web3SpaceIds: number[],
+): Promise<Map<number, number>> {
+  const result = new Map<number, number>();
+  if (web3SpaceIds.length === 0) return result;
+  const response = await web3Client.multicall({
+    allowFailure: true,
+    blockTag: BLOCK_TAG,
+    contracts: web3SpaceIds.map((id) =>
+      getSpaceProposals({ spaceId: BigInt(id) }),
+    ),
+  });
+  response.forEach((res, i) => {
+    if (res.status !== 'success' || res.result === undefined) return;
+    const [accepted] = res.result as unknown as readonly [readonly bigint[]];
+    result.set(web3SpaceIds[i]!, accepted.length);
+  });
+  return result;
+}
+
 /** Accepted / rejected / withdrawn id sets at `latest`. Throws on read failure. */
 export async function readProposalOutcomeIds(
   web3SpaceId: number,
