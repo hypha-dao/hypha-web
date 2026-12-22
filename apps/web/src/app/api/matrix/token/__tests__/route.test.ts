@@ -22,6 +22,10 @@ const mocks = vi.hoisted(() => {
   };
 });
 
+vi.mock('node:crypto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:crypto')>()),
+  randomUUID: () => '00000000-0000-4000-8000-000000000001',
+}));
 vi.mock('@hypha-platform/feature-flags', () => ({
   getEnableHumanChat: async () => true,
 }));
@@ -203,7 +207,7 @@ describe('GET /api/matrix/token', () => {
     expect((await get()).status).toBe(200);
     expect(mocks.createLink).toHaveBeenCalledTimes(1);
     expect(mocks.createLink.mock.calls[0]![0]).toMatchObject({
-      privyUserId: expect.stringMatching(/^hypha_admin_/),
+      privyUserId: 'hypha_admin_00000000-0000-4000-8000-000000000001',
       matrixUserId: '@admin:test',
       encryptedAccessToken: 'enc:admin-token',
     });
