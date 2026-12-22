@@ -7097,5 +7097,96 @@
     "themeUnavailable": "Theme proposals are not available right now.",
     "themeFailed": "A theme could not be made from that.",
     "themeUnreadable": "The proposal was not a usable theme."
+  },
+  "Rsvp": {
+    "firstName": "First name",
+    "lastName": "Last name",
+    "optional": "(optional)",
+    "clearAnswer": "Clear answer",
+    "member": "Already a Hypha member?",
+    "signIn": "Sign in",
+    "signInAgain": "Sign in again",
+    "signedInAs": "Signed in as {email}.",
+    "signOut": "Sign out",
+    "submit": "Count me in",
+    "saveChanges": "Save changes",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "signingIn": "Waiting for you to sign in…",
+    "checking": "Checking your account…",
+    "nextSignIn": "Next, you sign in to confirm it’s you. If you are new, this also creates your Hypha account.",
+    "tryAgain": "Try again",
+    "support": "Contact support",
+    "closed": "Registration is closed.",
+    "ended": "This event has ended.",
+    "alreadyRegistered": "Already registered?",
+    "languages": "Form language",
+    "langOnly": "This form is only available in {language}.",
+    "langMissing": "This form is not available in your language. It is shown in {language}.",
+    "attendance": {
+      "label": "Can you join live, or would you like the recording?",
+      "live": "I’ll be there live",
+      "recording": "Send me the recording",
+      "both": "Both"
+    },
+    "consents": {
+      "participants": "Share my first name and my answers with the other participants.",
+      "contact": "Hypha may contact me about its events and work."
+    },
+    "saved": {
+      "title": "You’re in, {name}!",
+      "attendance": {
+        "live": "You are joining live.",
+        "recording": "You asked for the recording.",
+        "both": "You are joining live, and you asked for the recording."
+      },
+      "join": "Join the event",
+      "noLink": "The link to join will appear here before the event.",
+      "edit": "Change my answers"
+    },
+    "account": {
+      "creating": "Finishing your account…",
+      "creatingHelp": "Your place is saved. This can take a minute, please keep this page open.",
+      "names": "Your place is saved. To finish your Hypha account, tell us your name.",
+      "finish": "Finish my account",
+      "failed": "Your place is saved, but your Hypha account is not finished.",
+      "ready": "Your Hypha account is ready.",
+      "readyHelp": "You can use it whenever you like.",
+      "open": "Open Hypha",
+      "errors": {
+        "email_taken": "There is already a Hypha account with this email. Sign in with the method you used the first time, then confirm your place again.",
+        "wallet_mismatch": "This email belongs to a Hypha account with another wallet. Please contact support so we can fix it with you.",
+        "wallet_taken": "This wallet already belongs to another Hypha account. Please contact support so we can fix it with you.",
+        "email_required": "Your sign-in has no email address. Sign in with your email, then confirm your place again.",
+        "unauthorized": "Your session has ended. Sign in again to finish.",
+        "later": "This is taking longer than usual. Try again now, or come back to this page later."
+      }
+    },
+    "errors": {
+      "required": "Please fill this in.",
+      "answer": "Please check this answer.",
+      "check_failed": "We could not check if you are already registered.",
+      "form_changed": "This form changed while you were filling it in. We kept the answers that still fit. Please check them and send it again.",
+      "rsvp_closed": "Registration closed before your answers arrived, so they were not saved.",
+      "event_ended": "This event has ended, so your answers were not saved.",
+      "event_not_found": "This event is no longer available.",
+      "invalid_rsvp": "Some answers could not be saved. Please check them and send it again.",
+      "name_required": "Please tell us your first and last name.",
+      "email_required": "Your sign-in has no email address, and we need one to register you. Sign in with your email. Your answers are kept.",
+      "account_lookup_failed": "We could not read your account just now. Your answers are kept, please send them again in a moment.",
+      "unauthorized": "Your session has ended. Sign in again. Your answers are kept.",
+      "rate_limited": "Too many attempts. Please wait {seconds} seconds and try again. Your answers are kept.",
+      "network": "We could not connect. Check your internet and try again. Your answers are kept.",
+      "internal_error": "Something went wrong on our side. Your answers are kept, please try again."
+    },
+    "notFound": {
+      "title": "We could not find this event",
+      "help": "The link may be wrong, or the event is no longer public.",
+      "home": "Go to Hypha"
+    },
+    "loadFailed": {
+      "title": "This page could not be loaded",
+      "help": "Please try again in a moment."
+    }
   }
 }

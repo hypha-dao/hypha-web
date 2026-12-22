@@ -72,6 +72,8 @@ const MIDDLEWARE_SKIPPED_PREFIXES = [
   'vendor/',
   // Built-in call background images in public/ (#2563).
   'call-backgrounds/',
+  // Images of the hosted event pages in public/ (#3087).
+  'event-pages/',
   '_next/static',
   '_next/image',
   'favicon.ico',
@@ -89,6 +91,10 @@ const MCP_VARY = 'Authorization';
 const withNextIntl = createNextIntlPlugin('../../packages/i18n/src/request.ts');
 
 const nextConfig: NextConfig = {
+  // Hosted event pages (#3087) are read from disk, so the function must carry them.
+  outputFileTracingIncludes: {
+    '/*/events/*': ['./src/event-pages/**/*.html'],
+  },
   env: {
     NEXT_PUBLIC_DISABLE_IMAGE_OPTIMIZATION: disableImageOptimization,
     // The deployment's environment name for the browser (`browserEnvironment`

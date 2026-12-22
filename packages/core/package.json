@@ -35,6 +35,7 @@
   },
   "exports": {
     "./client": "./src/client.ts",
+    "./rsvp": "./src/rsvp/index.ts",
     "./server": "./src/server.ts",
     "./space/invite-link": "./src/space/invite-link.ts",
     "./space/screen-layout": "./src/space/screen-layout.ts",
