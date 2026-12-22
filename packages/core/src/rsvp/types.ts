@@ -22,6 +22,8 @@ export type PublicRsvpEvent = {
   /** Sent back with the RSVP. It changes when the form does, texts included. */
   formVersion: string;
   questions: LocalisedRsvpQuestion[];
+  /** The text of the participants consent. Null when the event does not ask for it. */
+  participantsConsent: string | null;
 };
 
 /** The signed-in account's own RSVP. */

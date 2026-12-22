@@ -141,7 +141,7 @@ export function RsvpSaved({
   supportUrl: string;
 }) {
   const t = useTranslations('Rsvp');
-  const { event, me } = rsvp;
+  const { event, me, busy } = rsvp;
   if (!me?.registration) return null;
   const { registration, joinUrl } = me;
   const ended = event.state === 'ended';
@@ -173,6 +173,19 @@ export function RsvpSaved({
           <p className="rsvp-help">{t('saved.noLink')}</p>
         )
       ) : null}
+      {!live && !ended ? (
+        <button
+          type="button"
+          className="rsvp-button"
+          disabled={Boolean(busy)}
+          onClick={() => void rsvp.joinLive()}
+        >
+          {busy === 'saving' ? (
+            <span className="rsvp-spinner" aria-hidden="true" />
+          ) : null}
+          {t(busy === 'saving' ? 'saving' : 'saved.joinLive')}
+        </button>
+      ) : null}
 
       {/* Here: the calendar button (#3088), then the invite link from `me.inviteCode` (#3090). */}
 
@@ -190,7 +203,12 @@ export function RsvpSaved({
         </div>
       ) : null}
       <div className="rsvp-actions">
-        <button type="button" className="rsvp-link" onClick={rsvp.edit}>
+        <button
+          type="button"
+          className="rsvp-link"
+          disabled={Boolean(busy)}
+          onClick={rsvp.edit}
+        >
           {t('saved.edit')}
         </button>
       </div>

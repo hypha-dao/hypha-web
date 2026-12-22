@@ -46,10 +46,12 @@ const form = {
   texts: {
     en: {
       title: 'Episode',
+      participantsConsent: 'Share my first name.',
       questions: { journey: { label: 'Journey' }, why_here: { label: 'Why' } },
     },
     pt: {
       title: 'Episódio',
+      participantsConsent: 'Partilhar o meu nome.',
       questions: {
         journey: { label: 'Percurso' },
         why_here: { label: 'Porquê' },
@@ -230,6 +232,7 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       answers: { journey: 3, why_here: 'first' },
     });
     const [first] = await rowsOf('guest');
+    expect(first.participants_consent_at).not.toBeNull();
     await save('guest', {
       attendance: 'recording',
       lang: 'pt',

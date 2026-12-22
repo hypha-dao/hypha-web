@@ -74,6 +74,7 @@
     "texts": {
       "en": {
         "title": "Test episode",
+        "participantsConsent": "Share my first name, the domain I work in and why I’m here with the other participants.",
         "questions": {
           "domains": {
             "label": "Which domain are you working in?",

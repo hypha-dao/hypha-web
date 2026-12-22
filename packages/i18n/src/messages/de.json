@@ -7096,6 +7096,7 @@
     "signingIn": "Warten auf deine Anmeldung…",
     "checking": "Dein Konto wird geprüft…",
     "nextSignIn": "Als Nächstes meldest du dich an, um zu bestätigen, dass du es bist. Wenn du neu bist, wird dabei auch dein Hypha-Konto erstellt.",
+    "createsAccount": "Damit wird auch dein Hypha-Konto erstellt.",
     "tryAgain": "Erneut versuchen",
     "support": "Support kontaktieren",
     "closed": "Die Anmeldung zum Event ist geschlossen.",
@@ -7111,8 +7112,7 @@
       "both": "Beides"
     },
     "consents": {
-      "participants": "Meinen Vornamen und meine Antworten mit den anderen Teilnehmenden teilen.",
-      "contact": "Hypha darf mich zu Events und zur eigenen Arbeit kontaktieren."
+      "contact": "Hypha darf mir E-Mails zu künftigen Events und Neuigkeiten schicken. Ich kann mich jederzeit abmelden."
     },
     "saved": {
       "title": "Du bist dabei, {name}!",
@@ -7122,6 +7122,7 @@
         "both": "Du nimmst live teil und möchtest die Aufzeichnung."
       },
       "join": "Am Event teilnehmen",
+      "joinLive": "Doch live dabei sein? Hol dir den Link!",
       "noLink": "Der Link zur Teilnahme erscheint hier vor dem Event.",
       "edit": "Meine Antworten ändern"
     },

@@ -139,6 +139,7 @@ describe('getPublicRsvpEvent', () => {
       'endsAt',
       'formVersion',
       'lang',
+      'participantsConsent',
       'questions',
       'slug',
       'startsAt',
@@ -312,6 +313,37 @@ describe('saveMyRsvp', () => {
     mocks.upsertRsvpRegistration.mockClear();
     await save({ ...body, lang: 'xx' });
     expect(savedInput()).toMatchObject({ lang: 'en' });
+  });
+
+  it('stores the participants consent only for an event that asks for it', async () => {
+    const asks = {
+      ...form,
+      texts: {
+        en: { ...form.texts.en, participantsConsent: 'Share my first name.' },
+        pt: { ...form.texts.pt, participantsConsent: 'Partilhar o meu nome.' },
+      },
+    };
+    // The text is part of what the version covers.
+    expect(rsvpFormVersion({ form: asks })).not.toBe(formVersion);
+
+    await save({ ...body, participantsConsent: true });
+    expect(savedInput()).toMatchObject({ participantsConsentAt: null });
+
+    mocks.upsertRsvpRegistration.mockClear();
+    mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, form: asks });
+    await save({
+      ...body,
+      formVersion: rsvpFormVersion({ form: asks }),
+      participantsConsent: true,
+    });
+    expect(savedInput()).toMatchObject({ participantsConsentAt: NOW });
+    const read = await getPublicRsvpEvent(
+      { eventSlug: 'episode', langs: ['pt'] },
+      ctx,
+    );
+    expect(read).toMatchObject({
+      value: { participantsConsent: 'Partilhar o meu nome.' },
+    });
   });
 
   it('stores when each consent was given', async () => {

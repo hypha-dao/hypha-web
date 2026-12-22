@@ -8,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MyRsvp, PublicRsvpEvent } from '@hypha-platform/core/rsvp';
 import messages from '../../../../i18n/src/messages/en.json';
@@ -45,6 +46,7 @@ const EVENT: PublicRsvpEvent = {
     { key: 'why', label: 'Why', type: 'text', maxLength: 300 },
     { key: 'level', label: 'Level', type: 'scale', min: 0, max: 3 },
   ],
+  participantsConsent: 'Share my first name and my topics.',
 };
 
 const NOBODY: MyRsvp = {
@@ -165,13 +167,65 @@ describe('a guest', () => {
   it('sees unticked consents and no email or invite question', async () => {
     await show();
     const consents = screen.getAllByRole('checkbox', {
-      name: /share my first name|may contact me/i,
+      name: /share my first name|may email me/i,
     });
     expect(consents).toHaveLength(2);
     for (const box of consents)
       expect((box as HTMLInputElement).checked).toBe(false);
-    expect(screen.queryByLabelText(/email/i)).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /email/i })).toBeNull();
     expect(api.me).not.toHaveBeenCalled();
+  });
+
+  it('sees the exact consent texts, the participants one from the event', async () => {
+    const page = await show();
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'Share my first name and my topics.',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'Hypha may email me about future events and news. I can unsubscribe at any time.',
+      }),
+    ).toBeTruthy();
+    page.unmount();
+    const { container } = await show({ ...EVENT, participantsConsent: null });
+    expect(
+      container.querySelectorAll('.rsvp-consents input[type="checkbox"]'),
+    ).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /may email me/ })).toBeTruthy();
+  });
+
+  it('cannot type before the page has started', () => {
+    // As the server sends it: what is typed then would be lost.
+    const html = document.createElement('div');
+    html.innerHTML = renderToString(form());
+    const first = html.querySelector('input[autocomplete="given-name"]');
+    expect(first?.matches(':disabled')).toBe(true);
+  });
+
+  it('who presses the button early signs in as soon as sign-in is ready', async () => {
+    auth = { ...auth, ready: false };
+    const page = await show();
+    typeNames();
+    await press('Count me in');
+    expect(auth.openSignIn).not.toHaveBeenCalled();
+    auth = { ...auth, ready: true };
+    page.rerender(form());
+    expect(auth.openSignIn).toHaveBeenCalledOnce();
+    await page.signIn();
+    expect(api.save).toHaveBeenCalledOnce();
+  });
+
+  it('who was signed in all along is not asked to sign in again', async () => {
+    auth = { ...auth, ready: false };
+    const page = await show();
+    typeNames();
+    await press('Count me in');
+    auth = { ...auth, ready: true };
+    await page.signIn();
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(auth.openSignIn).not.toHaveBeenCalled();
   });
 
   it('must give a last name before signing in', async () => {
@@ -590,6 +644,19 @@ describe('someone already signed in', () => {
     expect(auth.openSignIn).not.toHaveBeenCalled();
   });
 
+  it('is told that the RSVP creates their account, unless they have one', async () => {
+    const line = 'This also creates your Hypha account.';
+    const page = await show();
+    expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.queryByText(/^Next, you sign in/)).toBeNull();
+    page.unmount();
+    api.me.mockResolvedValue(ok(MEMBER));
+    await show();
+    expect(screen.getByRole('button', { name: 'Count me in' })).toBeTruthy();
+    expect(screen.queryByText(line)).toBeNull();
+    expect(screen.queryByText(/^Next, you sign in/)).toBeNull();
+  });
+
   it('sees their RSVP and can change it, also an answer removed', async () => {
     api.me.mockResolvedValue(ok(saved()));
     await show();
@@ -693,6 +760,113 @@ describe('a form that changed', () => {
       participantsConsent: false,
     });
     expect(screen.getByText('You’re in, Ada!')).toBeTruthy();
+  });
+});
+
+describe('a guest who asked for the recording', () => {
+  const SWITCH = 'Want to join live after all? Get the link!';
+  const RECORDING = saved(
+    {},
+    {
+      attendance: 'recording',
+      answers: { topics: ['music'], why: 'Curious' },
+      contactConsent: true,
+      participantsConsent: false,
+    },
+  );
+  const LIVE = saved({}, { ...RECORDING.registration, attendance: 'both' });
+  const link = () => screen.queryByRole('link', { name: 'Join the event' });
+  beforeEach(() => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(RECORDING));
+    api.save.mockResolvedValue(ok(LIVE));
+  });
+
+  it.each([
+    ['open', true],
+    ['closed', true],
+    ['open', false],
+  ] as const)(
+    'gets the link with one press (event %s, profile %s)',
+    async (state, hasProfile) => {
+      api.me.mockResolvedValue(ok({ ...RECORDING, hasProfile }));
+      api.createProfile.mockResolvedValue(no('email_taken'));
+      await show({ ...EVENT, state });
+      expect(screen.getByText('You asked for the recording.')).toBeTruthy();
+      expect(link()).toBeNull();
+      await press(SWITCH);
+      expect(api.save).toHaveBeenCalledOnce();
+      expect(api.save).toHaveBeenCalledWith({
+        formVersion: 'v1',
+        firstName: 'Ada',
+        lastName: 'Byron',
+        attendance: 'both',
+        answers: { topics: ['music'], why: 'Curious' },
+        contactConsent: true,
+        participantsConsent: false,
+        lang: 'en',
+      });
+      expect(link()?.getAttribute('href')).toBe(
+        'https://meet.example.com/demo',
+      );
+      expect(screen.queryByRole('button', { name: SWITCH })).toBeNull();
+      expect(document.activeElement?.textContent).toBe('You’re in, Ada!');
+    },
+  );
+
+  it('keeps a consent withdrawn in another tab', async () => {
+    await show();
+    api.me.mockResolvedValue(
+      ok(saved({}, { ...RECORDING.registration, contactConsent: false })),
+    );
+    await press(SWITCH);
+    expect(api.save.mock.calls[0]![0].contactConsent).toBe(false);
+  });
+
+  it('sees the form first when it changed, with the answers and the choice', async () => {
+    api.save.mockResolvedValueOnce(no('form_changed'));
+    api.event.mockResolvedValue(
+      ok({
+        ...EVENT,
+        formVersion: 'v2',
+        questions: EVENT.questions.filter(({ key }) => key !== 'why'),
+      }),
+    );
+    await show();
+    await press(SWITCH);
+    expect(screen.getByRole('alert').textContent).toMatch(/form changed/);
+    expect((screen.getByLabelText('Both') as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(api.save).toHaveBeenCalledOnce();
+    await press('Save changes');
+    expect(api.save.mock.calls[1]![0]).toMatchObject({
+      formVersion: 'v2',
+      attendance: 'both',
+      answers: { topics: ['music'] },
+      contactConsent: true,
+      participantsConsent: false,
+    });
+    expect(link()).toBeTruthy();
+  });
+
+  it('stays on the saved RSVP when the switch fails, and can try again', async () => {
+    api.save.mockResolvedValueOnce(no('network'));
+    await show();
+    await press(SWITCH);
+    expect(screen.getByRole('alert').textContent).toMatch(/could not connect/);
+    expect(screen.getByText('You asked for the recording.')).toBeTruthy();
+    expect(link()).toBeNull();
+    await press(SWITCH);
+    expect(link()).toBeTruthy();
+  });
+
+  it('has nothing to switch once the event has ended', async () => {
+    await show({ ...EVENT, state: 'ended' });
+    expect(
+      screen.getByRole('button', { name: 'Change my answers' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: SWITCH })).toBeNull();
   });
 });
 

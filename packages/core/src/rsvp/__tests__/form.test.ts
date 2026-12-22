@@ -89,6 +89,16 @@ describe('rsvpFormSchema', () => {
       'no text for constructor',
     ],
     [
+      'a participants consent in only some languages',
+      (f) => (f.texts.en!.participantsConsent = 'Share my first name.'),
+      'no text for participantsConsent',
+    ],
+    [
+      'an empty participants consent',
+      (f) => (f.texts.en!.participantsConsent = ' '),
+      'String must contain at least 1 character(s)',
+    ],
+    [
       'a scale upside down',
       (f) =>
         (f.questions[1] = { key: 'journey', type: 'scale', min: 5, max: 1 }),
@@ -96,6 +106,27 @@ describe('rsvpFormSchema', () => {
     ],
   ])('refuses %s', (_name, change, message) => {
     expect(messages(changed(change))).toContain(message);
+  });
+});
+
+describe('the participants consent', () => {
+  const asks = changed((form) => {
+    form.texts.en!.participantsConsent = 'Share my first name.';
+    form.texts.pt!.participantsConsent = 'Partilhar o meu nome.';
+  });
+
+  it('is the event’s own text, in each language', () => {
+    expect(messages(asks)).toBeUndefined();
+    expect(localiseRsvpForm(asks, 'en').participantsConsent).toBe(
+      'Share my first name.',
+    );
+    expect(localiseRsvpForm(asks, 'pt').participantsConsent).toBe(
+      'Partilhar o meu nome.',
+    );
+  });
+
+  it('is null for an event without one', () => {
+    expect(localiseRsvpForm(base(), 'pt').participantsConsent).toBeNull();
   });
 });
 
@@ -168,6 +199,7 @@ describe('languages', () => {
   it('puts the texts of one language on the shared questions', () => {
     expect(localiseRsvpForm(base(), 'pt')).toEqual({
       title: 'Episódio',
+      participantsConsent: null,
       questions: [
         {
           key: 'domain',

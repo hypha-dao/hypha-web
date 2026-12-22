@@ -79,7 +79,10 @@ export async function getPublicRsvpEvent(
   if (!event) return fail('event_not_found');
   const form = formOf(event);
   const lang = pickRsvpLang(form, langs);
-  const { title, questions } = localiseRsvpForm(form, lang);
+  const { title, questions, participantsConsent } = localiseRsvpForm(
+    form,
+    lang,
+  );
   return {
     ok: true,
     value: {
@@ -93,6 +96,7 @@ export async function getPublicRsvpEvent(
       availableLangs: Object.keys(form.texts),
       formVersion: rsvpFormVersion(event),
       questions,
+      participantsConsent,
     },
   };
 }
@@ -254,6 +258,12 @@ async function trySaveMyRsvp(
     ? await findReferrerPersonId({ ref: input.ref }, { db })
     : null;
 
+  const lang = pickRsvpLang(form, input.lang ? [input.lang] : []);
+  // Nobody can agree to a text the event does not have.
+  const sharesWithParticipants =
+    input.participantsConsent &&
+    localiseRsvpForm(form, lang).participantsConsent !== null;
+
   const saved = await upsertRsvpRegistration(
     {
       event,
@@ -265,9 +275,9 @@ async function trySaveMyRsvp(
         lastName: lastName || null,
         attendance: input.attendance,
         answers: input.answers,
-        lang: pickRsvpLang(form, input.lang ? [input.lang] : []),
+        lang,
         contactConsentAt: input.contactConsent ? now : null,
-        participantsConsentAt: input.participantsConsent ? now : null,
+        participantsConsentAt: sharesWithParticipants ? now : null,
         rawRef: input.ref ?? null,
         referrerPersonId,
         utm: input.utm ?? null,

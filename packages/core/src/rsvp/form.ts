@@ -59,6 +59,11 @@ const textsSchema = z
     /** The event's title, as guests see it. */
     title: wording(200),
     questions: z.record(questionTextsSchema),
+    /**
+     * What the guest agrees to share with the other participants, named exactly. Without it the
+     * form has no such box. Whatever participants are shown must match it.
+     */
+    participantsConsent: wording(300).optional(),
   })
   .strict();
 
@@ -126,7 +131,12 @@ export const rsvpFormSchema = z
       if (question.type === 'scale' && question.max <= question.min)
         problem(['questions', index], 'max must be above min');
     });
-    for (const [lang, texts] of Object.entries(form.texts))
+    const all = Object.entries(form.texts);
+    const asksConsent = all.some(([, texts]) => texts.participantsConsent);
+    for (const [lang, texts] of all)
+      if (asksConsent && !texts.participantsConsent)
+        problem(['texts', lang], 'no text for participantsConsent');
+    for (const [lang, texts] of all)
       for (const message of textProblems(form.questions, texts))
         problem(['texts', lang], message);
   });
@@ -201,10 +211,15 @@ export type LocalisedRsvpQuestion = {
 export function localiseRsvpForm(
   form: RsvpForm,
   lang: string,
-): { title: string; questions: LocalisedRsvpQuestion[] } {
+): {
+  title: string;
+  questions: LocalisedRsvpQuestion[];
+  participantsConsent: string | null;
+} {
   const texts = form.texts[lang]!;
   return {
     title: texts.title,
+    participantsConsent: texts.participantsConsent ?? null,
     questions: form.questions.map((question): LocalisedRsvpQuestion => {
       const own = texts.questions[question.key]!;
       const shared = {
