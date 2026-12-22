@@ -246,9 +246,10 @@ describe.skipIf(!TEST_DB_URL)('control-plane tables (database)', () => {
       `insert into client_profiles (client_id, channel_id, kind, display_name) values ($1, $2, 'integrator', 'X')`,
       [`${PREFIX}-doomed-client`, doomed],
     );
-    expect(
+    // Refused by ON DELETE RESTRICT: Postgres 18 reports 23001, earlier versions 23503.
+    expect(['23001', '23503']).toContain(
       await errorCode(`delete from channels where id = $1`, [doomed]),
-    ).toBe('23503');
+    );
   });
 
   it('allows one source per channel, type and environment', async () => {
