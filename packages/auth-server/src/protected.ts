@@ -16,7 +16,7 @@ function problem(
   scope?: string,
 ): GuardResult {
   const challenge = `Bearer error="${error}"${
-    scope ? ` scope="${scope}"` : ''
+    scope ? `, scope="${scope}"` : ''
   }`;
   return {
     ok: false,
