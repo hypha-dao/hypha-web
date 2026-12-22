@@ -823,6 +823,17 @@ describe('a guest who asked for the recording', () => {
     expect(api.save.mock.calls[0]![0].contactConsent).toBe(false);
   });
 
+  it('does not save over a choice made in another tab', async () => {
+    await show();
+    api.me.mockResolvedValue(
+      ok(saved({}, { ...RECORDING.registration, attendance: 'live' })),
+    );
+    await press(SWITCH);
+    expect(api.save).not.toHaveBeenCalled();
+    expect(link()).toBeTruthy();
+    expect(screen.queryByText(/you asked for the recording/i)).toBeNull();
+  });
+
   it('sees the form first when it changed, with the answers and the choice', async () => {
     api.save.mockResolvedValueOnce(no('form_changed'));
     api.event.mockResolvedValue(

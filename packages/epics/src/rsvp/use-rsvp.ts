@@ -375,7 +375,12 @@ export function useRsvp({
         if (left()) return;
         if (!mine.ok) return fail(mine.error, mine.retryAfterSeconds);
         const { registration } = mine.value;
-        if (!registration) return setMe(mine.value);
+        if (registration?.attendance !== 'recording') {
+          // Changed in another tab: shown as it is, not saved over.
+          setMe(mine.value);
+          if (registration) setValues(valuesOf(registration));
+          return moveFocus('saved');
+        }
         const own: RsvpValues = {
           ...valuesOf(registration),
           attendance: 'both',

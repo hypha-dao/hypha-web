@@ -146,6 +146,25 @@ describe('rsvpFormChangeProblems', () => {
     expect(rsvpFormChangeProblems(base(), next)).toEqual([]);
   });
 
+  it('keeps the participants consent guests agreed to', () => {
+    const asks = (en: string, pt = 'Partilhar o meu nome.') =>
+      changed((form) => {
+        form.texts.en!.participantsConsent = en;
+        form.texts.pt!.participantsConsent = pt;
+      });
+    const agreed = asks('Share my first name.');
+    expect(rsvpFormChangeProblems(agreed, agreed)).toEqual([]);
+    expect(
+      rsvpFormChangeProblems(agreed, asks('Share my name and email.')),
+    ).toEqual(['the participants consent changed in en']);
+    expect(rsvpFormChangeProblems(agreed, base())).toEqual([
+      'the participants consent changed in en',
+      'the participants consent changed in pt',
+    ]);
+    // Nobody has agreed to anything yet.
+    expect(rsvpFormChangeProblems(base(), agreed)).toEqual([]);
+  });
+
   it('names what would make stored answers lose their meaning', () => {
     const next = changed((form) => {
       form.questions = [
