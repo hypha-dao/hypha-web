@@ -205,6 +205,7 @@ export const SelectSettingsAction = ({
       description: t('actions.buyHyphaTokensRewards.description'),
       href: 'create/buy-hypha-tokens',
       icon: <Sparkles className="craft-icon" strokeWidth={1.5} />,
+      baseTab: 'agreements',
     },
     {
       group: t('groups.treasury'),
