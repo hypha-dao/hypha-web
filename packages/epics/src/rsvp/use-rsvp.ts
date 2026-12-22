@@ -96,8 +96,10 @@ export function useRsvp({
   now.current = { event, values, me, editing, tracking, auth, api };
   const touched = useRef(false);
   const chosen = useRef(new Set<RsvpChoice>());
-  /** The account the values were filled in with. Null while signed out from the start. */
+  /** The last account that had this form. Null while signed out from the start. */
   const owner = useRef<string | null>(null);
+  /** The answers come from another account, and what `owner` has saved is not known yet. */
+  const carried = useRef(false);
   const pending = useRef(false);
   const running = useRef(false);
   /** Sign-in opens once the old account is gone. */
@@ -167,6 +169,27 @@ export function useRsvp({
     [runProfile],
   );
 
+  /** The account's own RSVP instead of another's answers, with the choices made since it signed in. */
+  const showOwn = useCallback(
+    (registration: NonNullable<MyRsvp['registration']>) => {
+      carried.current = false;
+      const changed = chosen.current.size > 0;
+      touched.current = changed;
+      const since = new Set(chosen.current);
+      const { firstName, lastName, answers } = valuesOf(registration);
+      setValues((last) =>
+        overSaved(
+          registration,
+          { ...last, firstName, lastName, answers },
+          since,
+          true,
+        ),
+      );
+      setEditing(changed);
+    },
+    [],
+  );
+
   const check = useCallback(async () => {
     if (running.current) return;
     running.current = true;
@@ -191,20 +214,12 @@ export function useRsvp({
     setMe(mine.value);
     setErrors({});
     const { registration } = mine.value;
-    const fromOther = owner.current !== null && owner.current !== asked;
-    owner.current = asked;
     if (!registration) {
+      carried.current = false;
       setEditing(false);
-      if (fromOther) {
-        // The answers may stay, but each account gives its own consent.
-        chosen.current.clear();
-        setValues((last) => ({
-          ...last,
-          contactConsent: false,
-          participantsConsent: false,
-        }));
-      }
-    } else if (fromOther || !touched.current) {
+    } else if (carried.current) {
+      showOwn(registration);
+    } else if (!touched.current) {
       touched.current = false;
       chosen.current.clear();
       setEditing(false);
@@ -217,7 +232,7 @@ export function useRsvp({
       setEditing(true);
     }
     resumeProfile(mine.value);
-  }, [resumeProfile]);
+  }, [resumeProfile, showOwn]);
   const checkRef = useRef(check);
   checkRef.current = check;
 
@@ -279,7 +294,13 @@ export function useRsvp({
       if (!mine.ok) return await showSaveFailure(mine);
       const { hasProfile, registration } = mine.value;
       setMe(mine.value);
-      owner.current = started;
+      if (registration && carried.current) {
+        // They had not seen it: nothing is sent until they have.
+        showOwn(registration);
+        resumeProfile(mine.value);
+        return;
+      }
+      carried.current = false;
       const sent = registration
         ? overSaved(registration, typed, chosen.current, seen)
         : typed;
@@ -329,7 +350,7 @@ export function useRsvp({
         if (left() && now.current.auth.accountId) void checkRef.current();
       }
     }
-  }, [askName, moveFocus, resumeProfile, showSaveFailure, slug]);
+  }, [askName, moveFocus, resumeProfile, showOwn, showSaveFailure, slug]);
 
   // A reload starts here: what the guest had typed, and where they came from.
   useEffect(() => {
@@ -341,6 +362,7 @@ export function useRsvp({
       touched.current = true;
       chosen.current = new Set(draft.chosen ?? []);
       owner.current = draft.owner ?? null;
+      carried.current = Boolean(draft.carried);
       setValues({
         ...EMPTY_VALUES,
         ...draft.values,
@@ -375,6 +397,7 @@ export function useRsvp({
             editing: changing,
             chosen: [...chosen.current],
             ...(owner.current ? { owner: owner.current } : {}),
+            ...(carried.current ? { carried: true } : {}),
           }
         : {}),
       ...(pending.current ? { pendingAt: Date.now() } : {}),
@@ -403,6 +426,18 @@ export function useRsvp({
       return;
     }
     const sameGuest = !owner.current || owner.current === accountId;
+    if (!sameGuest) {
+      // The answers may stay, but each account gives its own consent.
+      carried.current = true;
+      chosen.current.clear();
+      setEditing(false);
+      setValues((last) => ({
+        ...last,
+        contactConsent: false,
+        participantsConsent: false,
+      }));
+    }
+    owner.current = accountId;
     const send = pending.current && sameGuest;
     pending.current = false;
     if (send) {
@@ -561,6 +596,7 @@ export function useRsvp({
       touched.current = false;
       chosen.current.clear();
       owner.current = null;
+      carried.current = false;
       setNotice(null);
       setErrors({});
       setEditing(false);

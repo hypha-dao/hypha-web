@@ -9,8 +9,10 @@ export type RsvpDraft = {
   tracking?: RsvpTracking;
   /** The values the guest set, where the form also shows one by itself. */
   chosen?: RsvpChoice[];
-  /** The account these values were filled in with, if any. */
+  /** The last account that had this form, if any. */
   owner?: string;
+  /** The answers come from another account, and what `owner` has saved is not known yet. */
+  carried?: boolean;
   /** The guest was changing a saved RSVP. */
   editing?: boolean;
   /** When the guest pressed the button and went to sign in: the RSVP is sent on return. */

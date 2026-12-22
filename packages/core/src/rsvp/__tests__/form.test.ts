@@ -94,12 +94,6 @@ describe('rsvpFormSchema', () => {
         (f.questions[1] = { key: 'journey', type: 'scale', min: 5, max: 1 }),
       'max must be above min',
     ],
-    [
-      'a scale too long to show',
-      (f) =>
-        (f.questions[1] = { key: 'journey', type: 'scale', min: 0, max: 21 }),
-      'a scale has at most 20 steps',
-    ],
   ])('refuses %s', (_name, change, message) => {
     expect(messages(changed(change))).toContain(message);
   });

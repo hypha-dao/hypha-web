@@ -429,6 +429,73 @@ describe('a change of account', () => {
     expect(api.save).not.toHaveBeenCalled();
   });
 
+  describe('when another account comes back', () => {
+    const consent = () =>
+      screen.getByLabelText(/share my first name/i) as HTMLInputElement;
+    /** The first account's answers and consents, then the second account. */
+    const switchTo = async (second: unknown) => {
+      auth = { ...auth, accountId: 'did:privy:1' };
+      api.me.mockResolvedValue(
+        ok(
+          saved(
+            { hasProfile: false },
+            { contactConsent: true, participantsConsent: true },
+          ),
+        ),
+      );
+      api.createProfile.mockResolvedValue(no('email_taken'));
+      const page = await show();
+      await press('Sign in again');
+      await as(page, null);
+      api.me.mockReturnValueOnce(second);
+      await as(page, 'did:privy:2');
+    };
+
+    it('does not send the first one’s consents when its check fails', async () => {
+      await switchTo(Promise.resolve(no('network')));
+      expect(consent().checked).toBe(false);
+      api.me.mockResolvedValue(ok(MEMBER));
+      await press('Count me in');
+      expect(api.save.mock.calls[0]![0]).toMatchObject({
+        contactConsent: false,
+        participantsConsent: false,
+      });
+    });
+
+    it('keeps a consent given while its check runs', async () => {
+      let answer: (value: unknown) => void = () => {};
+      await switchTo(new Promise((done) => (answer = done)));
+      expect(consent().checked).toBe(false);
+      fireEvent.click(consent());
+      await act(async () => answer(ok(MEMBER)));
+      expect(consent().checked).toBe(true);
+    });
+
+    it('opens its own RSVP with a choice made while its check runs', async () => {
+      let answer: (value: unknown) => void = () => {};
+      await switchTo(new Promise((done) => (answer = done)));
+      fireEvent.click(consent());
+      api.createProfile.mockReturnValue(new Promise(() => {}));
+      const own = { firstName: 'Grace', lastName: 'Hopper', answers: {} };
+      await act(async () => answer(ok(saved({ hasProfile: false }, own))));
+      expect(consent().checked).toBe(true);
+      expect((screen.getByLabelText('Music') as HTMLInputElement).checked).toBe(
+        false,
+      );
+      expect(
+        (screen.getByLabelText('First name') as HTMLInputElement).value,
+      ).toBe('Grace');
+    });
+
+    it('shows its own RSVP before sending anything over it', async () => {
+      await switchTo(Promise.resolve(no('network')));
+      api.me.mockResolvedValue(ok(saved({}, { firstName: 'Grace' })));
+      await press('Count me in');
+      expect(api.save).not.toHaveBeenCalled();
+      expect(screen.getByText('You’re in, Grace!')).toBeTruthy();
+    });
+  });
+
   it('shows another account its own RSVP', async () => {
     auth = { ...auth, accountId: 'did:privy:1' };
     api.me.mockResolvedValue(ok(saved({ hasProfile: false })));
