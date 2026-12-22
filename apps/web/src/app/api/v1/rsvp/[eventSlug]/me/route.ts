@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit } from '@vercel/firewall';
 import {
   getMyRsvp,
+  joinMyRsvpLive,
   rsvpWriteRateKey,
   saveMyRsvp,
   verifyPrivyAuthToken,
@@ -57,8 +58,17 @@ export async function GET(request: NextRequest, { params }: Params) {
   );
 }
 
-/** Save or change my RSVP. The body replaces the previous answers. */
-export async function PUT(request: NextRequest, { params }: Params) {
+type Change = (
+  request: { eventSlug: string; sub: string; body: unknown },
+  config: { db: ReturnType<typeof rsvpDb> },
+) => ReturnType<typeof saveMyRsvp>;
+
+/** A change to the RSVP of the token's account, within its write limit. */
+async function write(
+  request: NextRequest,
+  { params }: Params,
+  change: Change,
+): Promise<NextResponse> {
   const sub = await signedInSub(request);
   if (!sub) return refuse('unauthorized', 401);
 
@@ -77,7 +87,15 @@ export async function PUT(request: NextRequest, { params }: Params) {
   }
   const { eventSlug } = await params;
   return rsvpResponse(
-    () => saveMyRsvp({ eventSlug, sub, body }, { db: rsvpDb() }),
+    () => change({ eventSlug, sub, body }, { db: rsvpDb() }),
     PRIVATE_HEADERS,
   );
 }
+
+/** Save or change my RSVP. The body replaces the previous answers. */
+export const PUT = (request: NextRequest, context: Params) =>
+  write(request, context, saveMyRsvp);
+
+/** `{ attendance: 'both' }`: also join live, with everything else as it is saved. */
+export const PATCH = (request: NextRequest, context: Params) =>
+  write(request, context, joinMyRsvpLive);

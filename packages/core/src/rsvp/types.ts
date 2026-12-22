@@ -57,6 +57,7 @@ export type RsvpErrorCode =
   | 'invalid_rsvp'
   | 'name_required'
   | 'email_required'
-  | 'account_lookup_failed';
+  | 'account_lookup_failed'
+  | 'not_registered';
 
 export type RsvpIssue = { path: string; message: string };

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   getPublicRsvpEvent: vi.fn(),
   getMyRsvp: vi.fn(),
   saveMyRsvp: vi.fn(),
+  joinMyRsvpLive: vi.fn(),
   verifyPrivyAuthToken: vi.fn(),
 }));
 
@@ -22,7 +23,11 @@ vi.mock('@web/lib/bank-customers/authenticate-bank-customer-request', () => ({
 }));
 
 import { GET as getEvent } from '../route';
-import { GET as getMine, PUT as putMine } from '../me/route';
+import {
+  GET as getMine,
+  PATCH as patchMine,
+  PUT as putMine,
+} from '../me/route';
 
 const context = { params: Promise.resolve({ eventSlug: 'episode' }) };
 /** The token stands for the account, so each test can use an account of its own. */
@@ -82,12 +87,40 @@ describe('/api/v1/rsvp/[eventSlug]/me', () => {
     for (const res of [
       await getMine(request(token), context),
       await putMine(request(token, '{}'), context),
+      await patchMine(request(token, '{}'), context),
     ]) {
       expect(res.status).toBe(401);
       expect(res.headers.get('Cache-Control')).toBe('private, no-store');
     }
     expect(mocks.getMyRsvp).not.toHaveBeenCalled();
     expect(mocks.saveMyRsvp).not.toHaveBeenCalled();
+    expect(mocks.joinMyRsvpLive).not.toHaveBeenCalled();
+  });
+
+  it('joins live for the account of the token only', async () => {
+    mocks.joinMyRsvpLive.mockResolvedValue({ ok: true, value: {} });
+    const body = { attendance: 'both' };
+    const res = await patchMine(request('p', JSON.stringify(body)), context);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(mocks.joinMyRsvpLive).toHaveBeenCalledWith(
+      { eventSlug: 'episode', sub: 'did:privy:p', body },
+      { db: 'db-sentinel' },
+    );
+    expect(mocks.saveMyRsvp).not.toHaveBeenCalled();
+    mocks.joinMyRsvpLive.mockResolvedValue({
+      ok: false,
+      error: 'not_registered',
+    });
+    expect((await patchMine(request('p', '{}'), context)).status).toBe(404);
+  });
+
+  it('counts both kinds of change in one limit', async () => {
+    mocks.saveMyRsvp.mockResolvedValue({ ok: true, value: {} });
+    for (let n = 0; n < 10; n += 1)
+      await putMine(request('mixed', '{}'), context);
+    expect((await patchMine(request('mixed', '{}'), context)).status).toBe(429);
+    expect(mocks.joinMyRsvpLive).not.toHaveBeenCalled();
   });
 
   it('reads and saves for the account of the token only', async () => {

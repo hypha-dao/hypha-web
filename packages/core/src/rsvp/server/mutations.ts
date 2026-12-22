@@ -112,6 +112,28 @@ async function writeRegistration(
 }
 
 /**
+ * A guest who asked only for the recording now also joins live. One statement changes only that,
+ * so it never brings back a consent or an answer changed at the same time, and an attendance that
+ * is already live stays as it is.
+ */
+export async function addLiveAttendance(
+  { eventId, sub }: { eventId: number; sub: string },
+  { db }: DbConfig,
+): Promise<void> {
+  const t = rsvpRegistrations;
+  await db
+    .update(t)
+    .set({ attendance: 'both', updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(t.eventId, eventId),
+        eq(t.sub, sub),
+        eq(t.attendance, 'recording'),
+      ),
+    );
+}
+
+/**
  * Complete the RSVPs an account made before it had a profile, for every event. The account
  * counts as created by the RSVP when the profile is newer than it. A referrer who turns out to
  * be the person themself is removed. `updated_at` stays: it is the guest's own last change. Safe

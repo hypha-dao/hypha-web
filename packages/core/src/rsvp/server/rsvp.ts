@@ -18,8 +18,9 @@ import type {
   RsvpEventState,
   RsvpIssue,
 } from '../types';
-import { rsvpBodySchema } from '../validation';
+import { joinLiveBodySchema, rsvpBodySchema } from '../validation';
 import {
+  addLiveAttendance,
   ensureReferralCode,
   linkRsvpsToPerson,
   upsertRsvpRegistration,
@@ -183,6 +184,23 @@ export async function getMyRsvp(
     ok: true,
     value: await toMyRsvp(event, registration, person, { db }),
   };
+}
+
+/**
+ * The account's saved RSVP, now also live. `sub` must come from a verified token. Also for a closed
+ * event, as any change to an RSVP, but not once it has ended.
+ */
+export async function joinMyRsvpLive(
+  { eventSlug, sub, body }: { eventSlug: string; sub: string; body: unknown },
+  { db }: DbConfig,
+): Promise<RsvpResult<MyRsvp>> {
+  if (!joinLiveBodySchema.safeParse(body).success) return fail('invalid_rsvp');
+  const event = await findVisibleEvent(eventSlug, { db });
+  if (!event) return fail('event_not_found');
+  if (eventState(event, new Date()) === 'ended') return fail('event_ended');
+  await addLiveAttendance({ eventId: event.id, sub }, { db });
+  const mine = await getMyRsvp({ eventSlug, sub }, { db });
+  return mine.ok && !mine.value.registration ? fail('not_registered') : mine;
 }
 
 /**

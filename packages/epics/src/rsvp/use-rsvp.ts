@@ -365,60 +365,24 @@ export function useRsvp({
     [askName, moveFocus, resumeProfile, saving, showOwn, showSaveFailure, slug],
   );
 
-  /** The saved RSVP again, now also live, without opening the form. */
+  /** One press: the saved RSVP, now also live, without opening the form. */
   const joinLive = useCallback(
     () =>
       saving(async (left) => {
-        const { api: calls, event: shown, tracking: from } = now.current;
-        // The latest one: a consent withdrawn in another tab stays withdrawn.
-        const mine = await calls.me();
+        const answer = await now.current.api.joinLive();
         if (left()) return;
-        if (!mine.ok) return fail(mine.error, mine.retryAfterSeconds);
-        const { registration } = mine.value;
-        if (registration?.attendance !== 'recording') {
-          // Changed in another tab: shown as it is, not saved over.
-          setMe(mine.value);
-          if (registration) setValues(valuesOf(registration));
-          return moveFocus('saved');
-        }
-        const own: RsvpValues = {
-          ...valuesOf(registration),
-          attendance: 'both',
-        };
-        const saved = await calls.save({
-          formVersion: shown.formVersion,
-          firstName: own.firstName,
-          ...(own.lastName ? { lastName: own.lastName } : {}),
-          attendance: own.attendance,
-          answers: fitAnswers(shown.questions, own.answers),
-          contactConsent: own.contactConsent,
-          participantsConsent: own.participantsConsent,
-          lang: shown.lang,
-          ...from,
-        });
-        if (left()) return;
-        if (!saved.ok) {
-          if (saved.error === 'form_changed') {
-            // The guest sees the new form first, with their answers and this choice in it.
-            touched.current = true;
-            chosen.current = new Set<RsvpChoice>(['attendance']);
-            setValues(own);
-            setEditing(true);
-            return reloadForm();
-          }
-          return fail(saved.error, saved.retryAfterSeconds);
-        }
+        if (!answer.ok) return showSaveFailure(answer);
+        const { value } = answer;
         // The profile step may have finished meanwhile.
         setMe((last) => ({
-          ...saved.value,
-          hasProfile: saved.value.hasProfile || Boolean(last?.hasProfile),
-          inviteCode: saved.value.inviteCode ?? last?.inviteCode ?? null,
+          ...value,
+          hasProfile: value.hasProfile || Boolean(last?.hasProfile),
+          inviteCode: value.inviteCode ?? last?.inviteCode ?? null,
         }));
-        if (saved.value.registration)
-          setValues(valuesOf(saved.value.registration));
+        if (value.registration) setValues(valuesOf(value.registration));
         moveFocus('saved');
       }),
-    [fail, moveFocus, reloadForm, saving],
+    [moveFocus, saving, showSaveFailure],
   );
 
   // A reload starts here: what the guest had typed, and where they came from.

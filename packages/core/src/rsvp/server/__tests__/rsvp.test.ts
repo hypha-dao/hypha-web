@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   findRsvpPerson: vi.fn(),
   findReferrerPersonId: vi.fn(),
   upsertRsvpRegistration: vi.fn(),
+  addLiveAttendance: vi.fn(),
   linkRsvpsToPerson: vi.fn(),
   ensureReferralCode: vi.fn(),
   findPrivyVerifiedEmail: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock('../../../common/server/privy-verified-email', () => mocks);
 import {
   getMyRsvp,
   getPublicRsvpEvent,
+  joinMyRsvpLive,
   rsvpFormVersion,
   saveMyRsvp,
 } from '../rsvp';
@@ -247,6 +249,46 @@ describe('getMyRsvp', () => {
       { sub: SUB, personId: 42 },
       ctx,
     );
+  });
+});
+
+describe('joinMyRsvpLive', () => {
+  const join = (body: unknown = { attendance: 'both' }) =>
+    joinMyRsvpLive({ eventSlug: 'episode', sub: SUB, body }, ctx);
+
+  it.each(['open', 'closed'])(
+    'answers with the changed RSVP and its link when %s',
+    async (status) => {
+      mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, status });
+      mocks.findRsvpRegistration.mockResolvedValue(row({ attendance: 'both' }));
+      expect(await join()).toMatchObject({
+        ok: true,
+        value: { joinUrl: JOIN_URL, registration: { attendance: 'both' } },
+      });
+      expect(mocks.addLiveAttendance).toHaveBeenCalledWith(
+        { eventId: 7, sub: SUB },
+        ctx,
+      );
+      expect(mocks.upsertRsvpRegistration).not.toHaveBeenCalled();
+    },
+  );
+
+  it('changes nothing once the event has ended, or for another change', async () => {
+    for (const body of [{}, null, { attendance: 'live' }])
+      expect(await join(body)).toMatchObject({ error: 'invalid_rsvp' });
+    expect(
+      await join({ attendance: 'both', contactConsent: true }),
+    ).toMatchObject({ error: 'invalid_rsvp' });
+    mocks.findRsvpEventBySlug.mockResolvedValue(ended);
+    expect(await join()).toMatchObject({ error: 'event_ended' });
+    mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, status: 'draft' });
+    expect(await join()).toMatchObject({ error: 'event_not_found' });
+    expect(mocks.addLiveAttendance).not.toHaveBeenCalled();
+  });
+
+  it('gives no link to an account without an RSVP', async () => {
+    const result = await join();
+    expect(result).toEqual({ ok: false, error: 'not_registered' });
   });
 });
 

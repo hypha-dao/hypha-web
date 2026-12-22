@@ -146,21 +146,28 @@ export type RsvpForm = z.infer<typeof rsvpFormSchema>;
 /**
  * Why `next` cannot replace `current` once there are RSVPs: the stored answers would lose their
  * meaning, or be refused when a guest saves again. Wording, languages, order, longer texts, and
- * new questions or options are free, but not the wording of the participants consent: guests agreed
- * to exactly that text. An event without one may still get it, since nobody has agreed yet.
+ * new questions or options are free. The participants consent is fixed, also whether there is one:
+ * a stored consent must always be to the text the event has. A new language brings its own.
  */
 export function rsvpFormChangeProblems(
   current: RsvpForm,
   next: RsvpForm,
 ): string[] {
-  const consents = Object.entries(current.texts).flatMap(([lang, texts]) => {
-    const after = textOf(next.texts, lang);
-    return texts.participantsConsent &&
-      after &&
-      after.participantsConsent !== texts.participantsConsent
-      ? [`the participants consent changed in ${lang}`]
-      : [];
-  });
+  const asked = Object.entries(current.texts).filter(
+    ([, texts]) => texts.participantsConsent,
+  );
+  const consents = asked
+    .filter(
+      ([lang, texts]) =>
+        textOf(next.texts, lang)?.participantsConsent !==
+        texts.participantsConsent,
+    )
+    .map(([lang]) => `the participants consent changed in ${lang}`);
+  if (
+    asked.length === 0 &&
+    Object.values(next.texts).some((texts) => texts.participantsConsent)
+  )
+    consents.push('the participants consent was added');
   const questions = current.questions.flatMap((before) => {
     const after = next.questions.find(({ key }) => key === before.key);
     if (!after) return [`question ${before.key} was removed`];

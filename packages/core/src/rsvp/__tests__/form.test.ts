@@ -161,8 +161,16 @@ describe('rsvpFormChangeProblems', () => {
       'the participants consent changed in en',
       'the participants consent changed in pt',
     ]);
-    // Nobody has agreed to anything yet.
-    expect(rsvpFormChangeProblems(base(), agreed)).toEqual([]);
+    const withoutPt = asks('Share my first name.');
+    delete withoutPt.texts.pt;
+    expect(rsvpFormChangeProblems(agreed, withoutPt)).toEqual([
+      'the participants consent changed in pt',
+    ]);
+    // A new language is one more way to say it.
+    expect(rsvpFormChangeProblems(withoutPt, agreed)).toEqual([]);
+    expect(rsvpFormChangeProblems(base(), agreed)).toEqual([
+      'the participants consent was added',
+    ]);
   });
 
   it('names what would make stored answers lose their meaning', () => {

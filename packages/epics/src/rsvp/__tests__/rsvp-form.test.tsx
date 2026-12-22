@@ -145,6 +145,7 @@ beforeEach(() => {
     event: vi.fn(),
     me: vi.fn().mockResolvedValue(ok(NOBODY)),
     save: vi.fn().mockResolvedValue(ok(saved())),
+    joinLive: vi.fn(),
     createProfile: vi.fn().mockResolvedValue(ok({ created: true })),
   };
   auth = {
@@ -779,7 +780,11 @@ describe('a guest who asked for the recording', () => {
   beforeEach(() => {
     auth = { ...auth, accountId: 'did:privy:1' };
     api.me.mockResolvedValue(ok(RECORDING));
-    api.save.mockResolvedValue(ok(LIVE));
+    api.joinLive.mockResolvedValue(ok(LIVE));
+  });
+  afterEach(() => {
+    // Nothing the guest did not change is ever sent again.
+    expect(api.save).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -795,17 +800,7 @@ describe('a guest who asked for the recording', () => {
       expect(screen.getByText('You asked for the recording.')).toBeTruthy();
       expect(link()).toBeNull();
       await press(SWITCH);
-      expect(api.save).toHaveBeenCalledOnce();
-      expect(api.save).toHaveBeenCalledWith({
-        formVersion: 'v1',
-        firstName: 'Ada',
-        lastName: 'Byron',
-        attendance: 'both',
-        answers: { topics: ['music'], why: 'Curious' },
-        contactConsent: true,
-        participantsConsent: false,
-        lang: 'en',
-      });
+      expect(api.joinLive).toHaveBeenCalledOnce();
       expect(link()?.getAttribute('href')).toBe(
         'https://meet.example.com/demo',
       );
@@ -814,55 +809,47 @@ describe('a guest who asked for the recording', () => {
     },
   );
 
-  it('keeps a consent withdrawn in another tab', async () => {
-    await show();
-    api.me.mockResolvedValue(
-      ok(saved({}, { ...RECORDING.registration, contactConsent: false })),
+  it('sees what another tab changed meanwhile', async () => {
+    api.joinLive.mockResolvedValue(
+      ok(saved({}, { attendance: 'live', contactConsent: false })),
     );
-    await press(SWITCH);
-    expect(api.save.mock.calls[0]![0].contactConsent).toBe(false);
-  });
-
-  it('does not save over a choice made in another tab', async () => {
     await show();
-    api.me.mockResolvedValue(
-      ok(saved({}, { ...RECORDING.registration, attendance: 'live' })),
-    );
     await press(SWITCH);
-    expect(api.save).not.toHaveBeenCalled();
     expect(link()).toBeTruthy();
     expect(screen.queryByText(/you asked for the recording/i)).toBeNull();
+    await press('Change my answers');
+    const consent = screen.getByRole('checkbox', { name: /may email me/ });
+    expect((consent as HTMLInputElement).checked).toBe(false);
   });
 
-  it('sees the form first when it changed, with the answers and the choice', async () => {
-    api.save.mockResolvedValueOnce(no('form_changed'));
-    api.event.mockResolvedValue(
-      ok({
-        ...EVENT,
-        formVersion: 'v2',
-        questions: EVENT.questions.filter(({ key }) => key !== 'why'),
-      }),
-    );
+  it('keeps a profile that was ready before the answer', async () => {
+    api.me.mockResolvedValueOnce(ok({ ...RECORDING, hasProfile: false }));
+    let answer: (value: unknown) => void = () => {};
+    api.joinLive.mockReturnValue(new Promise((done) => (answer = done)));
+    let created: (value: unknown) => void = () => {};
+    api.createProfile.mockReturnValue(new Promise((done) => (created = done)));
     await show();
     await press(SWITCH);
-    expect(screen.getByRole('alert').textContent).toMatch(/form changed/);
-    expect((screen.getByLabelText('Both') as HTMLInputElement).checked).toBe(
-      true,
-    );
-    expect(api.save).toHaveBeenCalledOnce();
-    await press('Save changes');
-    expect(api.save.mock.calls[1]![0]).toMatchObject({
-      formVersion: 'v2',
-      attendance: 'both',
-      answers: { topics: ['music'] },
-      contactConsent: true,
-      participantsConsent: false,
-    });
+    await act(async () => created(ok({ created: true })));
+    await act(async () => answer(ok({ ...LIVE, hasProfile: false })));
     expect(link()).toBeTruthy();
+    await press('Change my answers');
+    expect(
+      screen.queryByText('This also creates your Hypha account.'),
+    ).toBeNull();
+  });
+
+  it('loses the button when the event ended while the page was open', async () => {
+    api.joinLive.mockResolvedValue(no('event_ended'));
+    await show();
+    await press(SWITCH);
+    expect(screen.getByRole('alert').textContent).toMatch(/has ended/);
+    expect(screen.queryByRole('button', { name: SWITCH })).toBeNull();
+    expect(link()).toBeNull();
   });
 
   it('stays on the saved RSVP when the switch fails, and can try again', async () => {
-    api.save.mockResolvedValueOnce(no('network'));
+    api.joinLive.mockResolvedValueOnce(no('network'));
     await show();
     await press(SWITCH);
     expect(screen.getByRole('alert').textContent).toMatch(/could not connect/);
