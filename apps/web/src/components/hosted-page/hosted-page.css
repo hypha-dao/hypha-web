@@ -1,0 +1,12 @@
+/* Unlayered, so it wins over the app's base styles. */
+[data-hosted-page] {
+  flex-shrink: 0;
+}
+
+/* The form takes nothing from the page by inheritance except custom properties and light or dark. */
+[data-hosted-page-form] {
+  all: initial;
+  display: block;
+  color-scheme: inherit;
+  scroll-margin-top: calc(var(--rsvp-top, 0px) + 16px);
+}

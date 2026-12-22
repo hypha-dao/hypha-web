@@ -1,0 +1,320 @@
+/*
+ * The RSVP form. A page changes its look by setting these on any element around the form (for a
+ * hosted page, on `:root`). Every one is optional.
+ *
+ *   --rsvp-font, --rsvp-heading-font   font families
+ *   --rsvp-background, --rsvp-text     the card
+ *   --rsvp-muted                       help texts
+ *   --rsvp-border                      lines and boxes
+ *   --rsvp-field                       background of text fields
+ *   --rsvp-selected                    background of a ticked choice
+ *   --rsvp-accent                      focus, ticks, links; also Privy's window
+ *   --rsvp-button, --rsvp-button-text  the main button; a gradient works
+ *   --rsvp-error                       error text
+ *   --rsvp-radius, --rsvp-field-radius corners of the card, and of fields and buttons
+ *   --rsvp-shadow                      shadow of the card
+ *   --rsvp-padding                     space inside the card
+ *   --rsvp-top                         height of a header that stays on top while scrolling
+ *
+ * The defaults are system colours, which follow light and dark. Not `light-dark()`: the build
+ * rewrites it into variables that only exist where a stylesheet sets `color-scheme`.
+ *
+ * Unlayered on purpose, so it wins over the app's base styles.
+ */
+.rsvp {
+  --_font: var(--rsvp-font, system-ui, sans-serif);
+  --_text: var(--rsvp-text, CanvasText);
+  --_muted: var(
+    --rsvp-muted,
+    color-mix(in srgb, var(--_text) 72%, transparent)
+  );
+  --_border: var(
+    --rsvp-border,
+    color-mix(in srgb, var(--_text) 28%, transparent)
+  );
+  --_field: var(--rsvp-field, transparent);
+  --_selected: var(
+    --rsvp-selected,
+    color-mix(in srgb, var(--_text) 8%, transparent)
+  );
+  --_accent: var(--rsvp-accent, LinkText);
+  --_error: var(--rsvp-error, color-mix(in srgb, #e5352b 70%, var(--_text)));
+  --_radius: var(--rsvp-field-radius, 10px);
+  box-sizing: border-box;
+  background: var(--rsvp-background, Canvas);
+  color: var(--_text);
+  border-radius: var(--rsvp-radius, 16px);
+  box-shadow: var(--rsvp-shadow, 0 1px 3px rgb(0 0 0 / 20%));
+  padding: var(--rsvp-padding, 22px);
+  font: 400 16px/1.5 var(--_font);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.rsvp :where(*) {
+  box-sizing: border-box;
+}
+/* What gets the focus must not end up under a fixed header. */
+.rsvp,
+.rsvp :where(h3, input, textarea, .rsvp-notice) {
+  scroll-margin-top: calc(var(--rsvp-top, 0px) + 40px);
+}
+.rsvp :where(p, h3, fieldset, legend, header) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.rsvp h3 {
+  font: 700 21px/1.3 var(--rsvp-heading-font, var(--_font));
+}
+.rsvp h3:focus {
+  outline: none;
+}
+.rsvp :where(a, .rsvp-link) {
+  color: var(--_accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rsvp :where(a, button, input, textarea, .rsvp-notice):focus-visible {
+  outline: 3px solid var(--_accent);
+  outline-offset: 2px;
+}
+.rsvp-event {
+  display: flex;
+  flex-direction: column;
+}
+.rsvp-event,
+.rsvp-help,
+.rsvp-optional {
+  color: var(--_muted);
+  font-size: 14px;
+}
+.rsvp-event strong {
+  color: var(--_text);
+  font-size: 16px;
+}
+.rsvp-optional {
+  font-weight: 400;
+}
+.rsvp-help {
+  margin-top: 6px !important;
+}
+.rsvp-field {
+  margin-top: 18px !important;
+}
+.rsvp-field > :where(label, legend) {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+}
+.rsvp-field > .rsvp-help {
+  margin-top: 0 !important;
+}
+.rsvp-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  column-gap: 12px;
+}
+.rsvp :where(input[type='text'], textarea) {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 6px;
+  border: 1.5px solid var(--_border);
+  border-radius: var(--_radius);
+  padding: 10px 12px;
+  background: var(--_field);
+  color: inherit;
+  /* 16px: below that, phones zoom in on focus. */
+  font: 400 16px/1.4 var(--_font);
+}
+.rsvp textarea {
+  resize: vertical;
+}
+.rsvp [aria-invalid='true'],
+.rsvp [data-invalid] .rsvp-choice {
+  border-color: var(--_error);
+}
+.rsvp-error {
+  margin-top: 4px !important;
+  color: var(--_error);
+  font-size: 14px;
+  font-weight: 600;
+}
+.rsvp-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.rsvp-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1.5px solid var(--_border);
+  border-radius: var(--_radius);
+  padding: 8px 12px;
+  font-size: 14.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.rsvp-choice:has(input:checked) {
+  border-color: var(--_accent);
+  background: var(--_selected);
+}
+.rsvp-choice:has(input:focus-visible) {
+  outline: 3px solid var(--_accent);
+  outline-offset: 2px;
+}
+.rsvp :where(input[type='radio'], input[type='checkbox']) {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--_accent);
+}
+.rsvp-choice input:focus-visible {
+  outline: none;
+}
+.rsvp-scale {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.rsvp-scale .rsvp-choice {
+  position: relative;
+  justify-content: center;
+  padding: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+.rsvp-scale input {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 0;
+  cursor: pointer;
+}
+.rsvp-consents {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+  border-top: 1px solid var(--_border);
+  padding-top: 18px;
+}
+.rsvp-consents label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+.rsvp-consents input {
+  margin-top: 3px !important;
+}
+.rsvp .rsvp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  margin-top: 20px;
+  border: 0;
+  border-radius: var(--_radius);
+  padding: 10px 24px;
+  background: var(--rsvp-button, CanvasText);
+  color: var(--rsvp-button-text, Canvas);
+  font: 700 16px/1.3 var(--_font);
+  text-decoration: none;
+  cursor: pointer;
+}
+.rsvp form > .rsvp-button,
+.rsvp-saved > .rsvp-button {
+  width: 100%;
+}
+.rsvp .rsvp-button:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+.rsvp-link {
+  min-height: 24px;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rsvp form > .rsvp-link,
+.rsvp-field > .rsvp-link {
+  margin-top: 10px;
+  font-size: 14px;
+}
+.rsvp-notice,
+.rsvp-panel {
+  margin-top: 16px !important;
+  border: 1.5px solid var(--_border);
+  border-radius: var(--_radius);
+  padding: 14px 16px !important;
+  font-size: 15px;
+}
+.rsvp-notice {
+  border-color: var(--_error);
+}
+.rsvp-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.rsvp-saved > p {
+  margin-top: 12px;
+}
+.rsvp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 16px;
+}
+.rsvp-actions .rsvp-button {
+  margin-top: 0;
+}
+.rsvp-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.rsvp-langs a {
+  padding: 4px 0;
+}
+.rsvp-langs [aria-current] {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+.rsvp-spinner {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.125em;
+  animation: rsvp-spin 0.8s linear infinite;
+}
+@keyframes rsvp-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rsvp-spinner {
+    animation-duration: 3s;
+  }
+}

@@ -7077,5 +7077,96 @@
     "themeUnavailable": "As propostas de tema não estão disponíveis agora.",
     "themeFailed": "Não foi possível criar um tema a partir disso.",
     "themeUnreadable": "A proposta não era um tema utilizável."
+  },
+  "Rsvp": {
+    "firstName": "Nome",
+    "lastName": "Apelido",
+    "optional": "(opcional)",
+    "clearAnswer": "Limpar resposta",
+    "member": "Já é membro da Hypha?",
+    "signIn": "Iniciar sessão",
+    "signInAgain": "Iniciar sessão novamente",
+    "signedInAs": "Sessão iniciada como {email}.",
+    "signOut": "Terminar sessão",
+    "submit": "Contem comigo",
+    "saveChanges": "Guardar alterações",
+    "cancel": "Cancelar",
+    "saving": "A guardar…",
+    "signingIn": "À espera que inicie sessão…",
+    "checking": "A verificar a sua conta…",
+    "nextSignIn": "A seguir, inicia sessão para confirmar que é mesmo a sua conta. Se é a primeira vez, isto também cria a sua conta Hypha.",
+    "tryAgain": "Tentar novamente",
+    "support": "Contactar o apoio",
+    "closed": "As inscrições estão fechadas.",
+    "ended": "Este evento terminou.",
+    "alreadyRegistered": "Já se inscreveu?",
+    "languages": "Idioma do formulário",
+    "langOnly": "Este formulário só está disponível em {language}.",
+    "langMissing": "Este formulário não está disponível no seu idioma. É apresentado em {language}.",
+    "attendance": {
+      "label": "Pode participar ao vivo ou prefere a gravação?",
+      "live": "Vou estar ao vivo",
+      "recording": "Quero receber a gravação",
+      "both": "Ambas"
+    },
+    "consents": {
+      "participants": "Partilhar o meu nome próprio e as minhas respostas com os outros participantes.",
+      "contact": "A Hypha pode contactar-me sobre os seus eventos e o seu trabalho."
+    },
+    "saved": {
+      "title": "Inscrição feita, {name}!",
+      "attendance": {
+        "live": "Vai participar ao vivo.",
+        "recording": "Pediu a gravação.",
+        "both": "Vai participar ao vivo e pediu a gravação."
+      },
+      "join": "Entrar no evento",
+      "noLink": "O link para entrar aparecerá aqui antes do evento.",
+      "edit": "Alterar as minhas respostas"
+    },
+    "account": {
+      "creating": "A concluir a sua conta…",
+      "creatingHelp": "O seu lugar está guardado. Isto pode demorar um minuto, mantenha esta página aberta.",
+      "names": "O seu lugar está guardado. Para concluir a sua conta Hypha, diga-nos o seu nome.",
+      "finish": "Concluir a minha conta",
+      "failed": "O seu lugar está guardado, mas a sua conta Hypha não está concluída.",
+      "ready": "A sua conta Hypha está pronta.",
+      "readyHelp": "Pode usá-la quando quiser.",
+      "open": "Abrir a Hypha",
+      "errors": {
+        "email_taken": "Já existe uma conta Hypha com este email. Inicie sessão com o método que usou da primeira vez e confirme de novo o seu lugar.",
+        "wallet_mismatch": "Este email pertence a uma conta Hypha com outra wallet. Contacte o apoio para resolvermos isto consigo.",
+        "wallet_taken": "Esta wallet já pertence a outra conta Hypha. Contacte o apoio para resolvermos isto consigo.",
+        "email_required": "A sua sessão não tem um endereço de email. Inicie sessão com o seu email e confirme de novo o seu lugar.",
+        "unauthorized": "A sua sessão expirou. Inicie sessão novamente para concluir.",
+        "later": "Está a demorar mais do que o habitual. Tente agora ou volte a esta página mais tarde."
+      }
+    },
+    "errors": {
+      "required": "Preencha este campo.",
+      "answer": "Verifique esta resposta.",
+      "check_failed": "Não foi possível verificar se já se inscreveu.",
+      "form_changed": "Este formulário mudou enquanto o preenchia. Mantivemos as respostas que ainda se aplicam. Verifique-as e envie de novo.",
+      "rsvp_closed": "As inscrições fecharam antes de as suas respostas chegarem, por isso não foram guardadas.",
+      "event_ended": "Este evento terminou, por isso as suas respostas não foram guardadas.",
+      "event_not_found": "Este evento já não está disponível.",
+      "invalid_rsvp": "Algumas respostas não puderam ser guardadas. Verifique-as e envie de novo.",
+      "name_required": "Indique o seu nome e apelido.",
+      "email_required": "A sua sessão não tem um endereço de email, e precisamos de um para a inscrição. Inicie sessão com o seu email. As suas respostas foram mantidas.",
+      "account_lookup_failed": "Não foi possível ler a sua conta neste momento. As suas respostas foram mantidas, envie-as de novo daqui a pouco.",
+      "unauthorized": "A sua sessão expirou. Inicie sessão novamente. As suas respostas foram mantidas.",
+      "rate_limited": "Demasiadas tentativas. Aguarde {seconds} segundos e tente de novo. As suas respostas foram mantidas.",
+      "network": "Não foi possível ligar. Verifique a sua internet e tente de novo. As suas respostas foram mantidas.",
+      "internal_error": "Algo correu mal do nosso lado. As suas respostas foram mantidas, tente de novo."
+    },
+    "notFound": {
+      "title": "Não encontrámos este evento",
+      "help": "O link pode estar errado ou o evento já não é público.",
+      "home": "Ir para a Hypha"
+    },
+    "loadFailed": {
+      "title": "Não foi possível carregar esta página",
+      "help": "Tente de novo daqui a pouco."
+    }
   }
 }
