@@ -9,6 +9,8 @@ import {
   type RsvpAuth,
 } from '@hypha-platform/epics/rsvp';
 
+import { tokenOf } from './token-of';
+
 const SUPPORT_URL = 'https://hypha.earth/support';
 
 /** Privy's window takes the page's colours: its variable, and the form's it comes from. */
@@ -63,9 +65,10 @@ export function EventRsvp({
     getAccessToken,
   } = useAuthentication();
   const anchor = usePrivyTheme();
+  const accountId = isAuthenticated ? user?.id ?? null : null;
   const auth: RsvpAuth = {
     ready: !isLoading,
-    accountId: isAuthenticated ? user?.id ?? null : null,
+    accountId,
     email: user?.email,
     openSignIn: openLoginModal,
     isSignInOpen: isModalOpen,
@@ -74,9 +77,13 @@ export function EventRsvp({
   };
   const token = useRef(getAccessToken);
   token.current = getAccessToken;
+  // One per account: what one account filled in is never sent as another.
   const api = useMemo(
-    () => createRsvpApi(event.slug, () => token.current()),
-    [event.slug],
+    () =>
+      createRsvpApi(event.slug, async () =>
+        tokenOf(accountId, await token.current()),
+      ),
+    [event.slug, accountId],
   );
   return (
     <div ref={anchor}>

@@ -43,10 +43,11 @@ export type RsvpAuth = {
 export type RsvpNotice = { code: string; seconds?: number };
 export type RsvpNameErrors = { firstName?: true; lastName?: true };
 
+type ProfileNames = { firstName: string; lastName: string };
 export type ProfileStep =
   | { status: 'creating' }
-  | { status: 'names' }
-  | { status: 'failed'; code: string };
+  | { status: 'names'; names: ProfileNames }
+  | { status: 'failed'; code: string; names: ProfileNames };
 
 /** Where the keyboard goes next. `at` makes each request a new one. */
 export type RsvpFocus = { to: 'field' | 'notice' | 'saved'; at: number };
@@ -95,6 +96,8 @@ export function useRsvp({
   now.current = { event, values, me, editing, tracking, auth, api };
   const touched = useRef(false);
   const chosen = useRef(new Set<RsvpChoice>());
+  /** The account the values were filled in with. Null while signed out from the start. */
+  const owner = useRef<string | null>(null);
   const pending = useRef(false);
   const running = useRef(false);
   /** Sign-in opens once the old account is gone. */
@@ -117,38 +120,43 @@ export function useRsvp({
     [moveFocus],
   );
 
-  const runProfile = useCallback(
-    async (names: { firstName: string; lastName: string }) => {
-      profileRun.current?.abort();
-      if (!names.firstName.trim() || !names.lastName.trim()) {
-        setProfile({ status: 'names' });
-        return;
-      }
-      setProfile({ status: 'creating' });
-      const run = new AbortController();
-      profileRun.current = run;
-      const { signal } = run;
-      const answer = await finishProfile(now.current.api, names, signal);
-      if (signal.aborted) return;
-      if (!answer.ok) {
-        setProfile(
-          answer.error === 'invalid_profile'
-            ? { status: 'names' }
-            : { status: 'failed', code: answer.error },
-        );
-        return;
-      }
-      // This read also ties the RSVP to the new profile.
-      const mine = await now.current.api.me();
-      if (signal.aborted) return;
-      setMe((last) =>
-        mine.ok ? mine.value : last && { ...last, hasProfile: true },
+  const runProfile = useCallback(async (names: ProfileNames) => {
+    profileRun.current?.abort();
+    if (!names.firstName.trim() || !names.lastName.trim()) {
+      setProfile({ status: 'names', names });
+      return;
+    }
+    setProfile({ status: 'creating' });
+    const run = new AbortController();
+    profileRun.current = run;
+    const { signal } = run;
+    // The API of the account this started with, also if another one signs in meanwhile.
+    const { api: calls } = now.current;
+    const answer = await finishProfile(calls, names, signal);
+    if (signal.aborted) return;
+    if (!answer.ok) {
+      setProfile(
+        answer.error === 'invalid_profile'
+          ? { status: 'names', names }
+          : { status: 'failed', code: answer.error, names },
       );
-      setProfile(null);
-      setJustCreated(true);
-    },
-    [],
-  );
+      return;
+    }
+    // This read also ties the RSVP to the new profile.
+    const mine = await calls.me();
+    if (signal.aborted) return;
+    // Not its registration: the guest may have saved a newer one meanwhile.
+    setMe(
+      (last) =>
+        last && {
+          ...last,
+          hasProfile: true,
+          inviteCode: mine.ok ? mine.value.inviteCode : last.inviteCode,
+        },
+    );
+    setProfile(null);
+    setJustCreated(true);
+  }, []);
 
   const resumeProfile = useCallback(
     (mine: MyRsvp) => {
@@ -182,11 +190,31 @@ export function useRsvp({
     setNotice(null);
     setMe(mine.value);
     setErrors({});
-    if (!mine.value.registration) setEditing(false);
-    else if (!now.current.editing) {
+    const { registration } = mine.value;
+    const fromOther = owner.current !== null && owner.current !== asked;
+    owner.current = asked;
+    if (!registration) {
+      setEditing(false);
+      if (fromOther) {
+        // The answers may stay, but each account gives its own consent.
+        chosen.current.clear();
+        setValues((last) => ({
+          ...last,
+          contactConsent: false,
+          participantsConsent: false,
+        }));
+      }
+    } else if (fromOther || !touched.current) {
       touched.current = false;
       chosen.current.clear();
-      setValues(valuesOf(mine.value.registration));
+      setEditing(false);
+      setValues(valuesOf(registration));
+    } else if (!now.current.editing) {
+      // Filled in before we knew of the RSVP: shown on top of it, for the guest to save.
+      setValues(
+        overSaved(registration, now.current.values, chosen.current, false),
+      );
+      setEditing(true);
     }
     resumeProfile(mine.value);
   }, [resumeProfile]);
@@ -245,16 +273,21 @@ export function useRsvp({
     setBusy('saving');
     setNotice(null);
     try {
-      const { api: calls, me: known, values: typed } = now.current;
+      const { api: calls, values: typed, editing: seen } = now.current;
       const mine = await calls.me();
       if (left()) return;
       if (!mine.ok) return await showSaveFailure(mine);
       const { hasProfile, registration } = mine.value;
       setMe(mine.value);
-      const sent =
-        known === null && registration
-          ? overSaved(registration, typed, chosen.current)
-          : typed;
+      owner.current = started;
+      const sent = registration
+        ? overSaved(registration, typed, chosen.current, seen)
+        : typed;
+      if (registration) {
+        // If this save fails, the form goes on from here.
+        setValues(sent);
+        setEditing(true);
+      }
       const withName = !hasProfile || askName;
       if (withName && Object.keys(nameErrors(typed)).length > 0) {
         setErrors(nameErrors(typed));
@@ -307,6 +340,7 @@ export function useRsvp({
     if (draft.values) {
       touched.current = true;
       chosen.current = new Set(draft.chosen ?? []);
+      owner.current = draft.owner ?? null;
       setValues({
         ...EMPTY_VALUES,
         ...draft.values,
@@ -336,7 +370,12 @@ export function useRsvp({
     writeDraft(slug, {
       tracking: from,
       ...(touched.current
-        ? { values: typed, editing: changing, chosen: [...chosen.current] }
+        ? {
+            values: typed,
+            editing: changing,
+            chosen: [...chosen.current],
+            ...(owner.current ? { owner: owner.current } : {}),
+          }
         : {}),
       ...(pending.current ? { pendingAt: Date.now() } : {}),
     });
@@ -363,11 +402,14 @@ export function useRsvp({
       }
       return;
     }
-    if (pending.current) {
-      pending.current = false;
+    const sameGuest = !owner.current || owner.current === accountId;
+    const send = pending.current && sameGuest;
+    pending.current = false;
+    if (send) {
       keepDraft();
       void save();
     } else {
+      setBusy(null);
       void check();
     }
     // Only a change of account starts this, not a new `save`.
@@ -518,6 +560,7 @@ export function useRsvp({
       clearDraft(slug);
       touched.current = false;
       chosen.current.clear();
+      owner.current = null;
       setNotice(null);
       setErrors({});
       setEditing(false);
@@ -543,15 +586,7 @@ export function useRsvp({
       setEditing(false);
       moveFocus('saved');
     },
-    finishAccount: (names?: { firstName: string; lastName: string }) => {
-      const { registration } = now.current.me ?? {};
-      void runProfile(
-        names ?? {
-          firstName: registration?.firstName ?? '',
-          lastName: registration?.lastName ?? '',
-        },
-      );
-    },
+    finishAccount: (names: ProfileNames) => void runProfile(names),
   };
 }
 

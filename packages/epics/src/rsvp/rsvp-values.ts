@@ -53,20 +53,22 @@ export function valuesOf(registration: MyRsvpRegistration): RsvpValues {
 }
 
 /**
- * What to send for a guest who filled in the form without seeing the RSVP they already had: what
- * they left alone keeps its saved value, consents included.
+ * The guest's changes on top of their latest saved RSVP. Attendance and consents they left alone
+ * keep the saved value, so a consent withdrawn elsewhere stays withdrawn. `seen` is false when they
+ * filled in the form without that RSVP in it: then what they left empty is not an answer removed.
  */
 export function overSaved(
   registration: MyRsvpRegistration,
   typed: RsvpValues,
   chosen: ReadonlySet<RsvpChoice>,
+  seen: boolean,
 ): RsvpValues {
   const saved = valuesOf(registration);
   return {
     ...saved,
     firstName: typed.firstName,
     lastName: typed.lastName,
-    answers: { ...saved.answers, ...typed.answers },
+    answers: seen ? typed.answers : { ...saved.answers, ...typed.answers },
     ...Object.fromEntries(
       RSVP_CHOICES.filter((key) => chosen.has(key)).map((key) => [
         key,

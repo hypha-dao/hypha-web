@@ -11,6 +11,9 @@ const idSchema = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
 const langSchema = z.string().regex(/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/);
 const wording = (max: number) => z.string().trim().min(1).max(max);
 
+/** Each step is a button on the page. */
+const MAX_SCALE_STEPS = 20;
+
 const optionsSchema = z.array(idSchema).min(1).max(50);
 
 const questionSchema = z.discriminatedUnion('type', [
@@ -125,6 +128,14 @@ export const rsvpFormSchema = z
         problem(['questions', index], `repeated option ${id}`);
       if (question.type === 'scale' && question.max <= question.min)
         problem(['questions', index], 'max must be above min');
+      if (
+        question.type === 'scale' &&
+        question.max - question.min > MAX_SCALE_STEPS
+      )
+        problem(
+          ['questions', index],
+          `a scale has at most ${MAX_SCALE_STEPS} steps`,
+        );
     });
     for (const [lang, texts] of Object.entries(form.texts))
       for (const message of textProblems(form.questions, texts))

@@ -25,13 +25,11 @@ function AccountStep({
   supportUrl: string;
 }) {
   const t = useTranslations('Rsvp');
-  const saved = rsvp.me?.registration;
-  const [names, setNames] = useState({
-    firstName: saved?.firstName ?? '',
-    lastName: saved?.lastName ?? '',
-  });
-  const [tried, setTried] = useState(false);
   const step = rsvp.profile;
+  const [names, setNames] = useState(
+    step && 'names' in step ? step.names : { firstName: '', lastName: '' },
+  );
+  const [tried, setTried] = useState(false);
   if (!step) return null;
 
   if (step.status === 'creating') {
@@ -104,7 +102,7 @@ function AccountStep({
           <button
             type="button"
             className="rsvp-button"
-            onClick={() => rsvp.finishAccount()}
+            onClick={() => rsvp.finishAccount(step.names)}
           >
             {t('tryAgain')}
           </button>

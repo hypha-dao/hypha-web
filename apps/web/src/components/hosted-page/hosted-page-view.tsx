@@ -20,8 +20,15 @@ function followHashLinks(root: ShadowRoot, signal: AbortSignal) {
   const show = (hash: string) => {
     const id = decoded(hash.slice(1));
     const target = id ? root.getElementById(id) : null;
-    target?.scrollIntoView();
-    return Boolean(target);
+    if (!target) return false;
+    target.scrollIntoView();
+    // As the browser does: Tab goes on from here. A section cannot take the focus by itself.
+    if (!target.hasAttribute('tabindex') && target.tabIndex < 0) {
+      target.tabIndex = -1;
+      target.style.outline = 'none';
+    }
+    target.focus({ preventScroll: true });
+    return true;
   };
   root.addEventListener(
     'click',

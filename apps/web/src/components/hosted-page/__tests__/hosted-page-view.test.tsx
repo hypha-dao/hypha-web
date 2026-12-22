@@ -18,4 +18,20 @@ describe('HostedPageView', () => {
     expect(host.shadowRoot!.querySelector('h1')!.textContent).toBe('Page');
     expect(host.shadowRoot!.contains(screen.getByText('Form'))).toBe(false);
   });
+
+  it('moves the focus with a link to a section', () => {
+    Element.prototype.scrollIntoView = () => {};
+    render(
+      <HostedPageView
+        shadowHtml='<a href="#more">More</a><section id="more"></section>'
+        lang="en"
+      >
+        <p>Form</p>
+      </HostedPageView>,
+    );
+    const root = document.querySelector('[data-hosted-page]')!.shadowRoot!;
+    root.querySelector('a')!.click();
+    expect(root.activeElement).toBe(root.getElementById('more'));
+    expect(window.location.hash).toBe('#more');
+  });
 });
