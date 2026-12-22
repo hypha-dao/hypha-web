@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type {
   ChannelAccess,
@@ -9,7 +11,7 @@ import {
   TEST_PERSON,
   createTestIssuer,
 } from '../../__tests__/test-issuer';
-import { loadApiV2Config } from '../config';
+import { API_V2_METADATA_PATH, loadApiV2Config } from '../config';
 import {
   createApiV2,
   type ApiV2Deps,
@@ -129,7 +131,7 @@ function setup(
       ) => serve(request, context);
     },
   };
-  return { api, channelCalls, bound, logs };
+  return { api, metadata: real.metadata, channelCalls, bound, logs };
 }
 
 const get = (token?: string, url = `${API}/spaces`) =>
@@ -407,5 +409,89 @@ describe('two channels: each app reads only its own channel', () => {
     expect(r.status).toBe(403);
     expect(await r.json()).toMatchObject({ code: 'grant_missing' });
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe('protected-resource metadata (RFC 9728)', () => {
+  const URL_PATH = '/.well-known/oauth-protected-resource/api/v2';
+  const METADATA = `${ORIGIN}${URL_PATH}`;
+  const ask = (url = METADATA, headers: Record<string, string> = {}) =>
+    new Request(url, { headers });
+
+  it('names the resource as configured, the issuer and only the advertised scopes', async () => {
+    const r = await setup().metadata(ask());
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({
+      resource: API,
+      authorization_servers: [TEST_ISSUER],
+      // `agreements:vote` is accepted by the resource and not listed.
+      scopes_supported: ['spaces:read', 'offline_access'],
+      bearer_methods_supported: ['header'],
+      resource_name: 'Hypha',
+    });
+    expectHeaders(r);
+  });
+
+  it('404 while the API does not exist here', async () => {
+    for (const s of [
+      setup({ asEnabled: false }),
+      setup({ resources: [MCP] }),
+      setup({ resources: [MCP, `${ORIGIN}/api/v2/`] }),
+    ]) {
+      const r = await s.metadata(ask());
+      expect(r.status).toBe(404);
+      expectHeaders(r);
+    }
+  });
+
+  it('404 on a host other than the resource, without reading the switch', async () => {
+    const resourceEnabled = vi.fn(async () => true);
+    const { metadata } = setup({ resourceEnabled });
+    for (const request of [
+      ask(`https://other.example.com${URL_PATH}`),
+      ask(METADATA, { host: 'other.example.com' }),
+    ])
+      expect((await metadata(request)).status).toBe(404);
+    expect(resourceEnabled).not.toHaveBeenCalled();
+  });
+
+  it('503 while the resource row is disabled', async () => {
+    const r = await setup({
+      resourceEnabled: async () => false,
+    }).metadata(ask());
+    expect(r.status).toBe(503);
+    expect(r.headers.get('retry-after')).toBe('300');
+    expectHeaders(r);
+  });
+
+  it('has its route file at the path every challenge names', () => {
+    const source = readFileSync(
+      resolve(__dirname, `../../../app${API_V2_METADATA_PATH}/route.ts`),
+      'utf8',
+    );
+    expect(source).toMatch(/export const GET = apiV2Metadata;/);
+  });
+
+  it('every guard challenge points to it, well formed', async () => {
+    const { api } = setup();
+    const pointer = `resource_metadata="${METADATA}"`;
+    const serve = api.route(() => ok({}));
+
+    const missing = await serve(get());
+    expect(missing.headers.get('www-authenticate')).toBe(
+      `Bearer error="invalid_request", ${pointer}`,
+    );
+    const wrong = await serve(get(await issuer.sign(MCP)));
+    expect(wrong.status).toBe(401);
+    expect(wrong.headers.get('www-authenticate')).toBe(
+      `Bearer error="invalid_token", ${pointer}`,
+    );
+    const noScope = await serve(
+      get(await issuer.sign(API, { scope: 'offline_access' })),
+    );
+    expect(noScope.status).toBe(403);
+    expect(noScope.headers.get('www-authenticate')).toBe(
+      `Bearer error="insufficient_scope", scope="spaces:read", ${pointer}`,
+    );
   });
 });

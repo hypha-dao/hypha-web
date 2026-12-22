@@ -20,7 +20,8 @@ import { createApiV2 } from './request-handler';
 
 /**
  * The one place that wires the integration API v2 into the app. Route files import `apiV2Route`
- * from here and give it a core builder; they build no response themselves.
+ * from here and give it a core builder; they build no response themselves. The API's metadata
+ * route takes `apiV2Metadata`.
  */
 
 let config: ApiV2Config | undefined;
@@ -53,7 +54,7 @@ const SOURCE_ENVIRONMENT = 'production';
 // rule is the real flood control.
 const slot = createRateSlot({ limit: 120, windowMs: 60_000 });
 
-export const { route: apiV2Route } = createApiV2({
+export const { route: apiV2Route, metadata: apiV2Metadata } = createApiV2({
   getConfig: getApiV2Config,
   resourceEnabled: isAuthServerResourceEnabled,
   resolve: (claims) => resolveCaller(claims),
