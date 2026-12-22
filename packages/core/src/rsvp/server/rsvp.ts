@@ -200,7 +200,11 @@ export async function joinMyRsvpLive(
   if (eventState(event, new Date()) === 'ended') return fail('event_ended');
   await addLiveAttendance({ eventId: event.id, sub }, { db });
   const mine = await getMyRsvp({ eventSlug, sub }, { db });
-  return mine.ok && !mine.value.registration ? fail('not_registered') : mine;
+  if (!mine.ok) return mine;
+  const { registration } = mine.value;
+  if (!registration) return fail('not_registered');
+  // Still only the recording: the event ended after the check above.
+  return registration.attendance === 'recording' ? fail('event_ended') : mine;
 }
 
 /**

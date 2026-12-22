@@ -290,6 +290,32 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
     expect(await rowsOf('other')).toMatchObject([{ attendance: 'recording' }]);
   });
 
+  it('does not join live when the event ends between the check and the write', async () => {
+    await save('guest', { attendance: 'recording' });
+    const [before] = await rowsOf('guest');
+    await pool.query(
+      `UPDATE rsvp_events SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour'`,
+    );
+    // The check goes by this clock, the write by the database's.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() - 24 * 3_600_000);
+    try {
+      expect(
+        await joinMyRsvpLive(
+          {
+            eventSlug: 'episode',
+            sub: 'rsvp-test-guest',
+            body: { attendance: 'both' },
+          },
+          ctx,
+        ),
+      ).toEqual({ ok: false, error: 'event_ended' });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await rowsOf('guest')).toEqual([before]);
+  });
+
   it('keeps the first referrer and UTM values on later edits', async () => {
     const [ada, bob] = [await addPerson('ada'), await addPerson('bob')];
     await save('ada');

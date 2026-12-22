@@ -114,7 +114,8 @@ async function writeRegistration(
 /**
  * A guest who asked only for the recording now also joins live. One statement changes only that,
  * so it never brings back a consent or an answer changed at the same time, and an attendance that
- * is already live stays as it is.
+ * is already live stays as it is. Nothing changes once the event has ended, by the time it has when
+ * this writes.
  */
 export async function addLiveAttendance(
   { eventId, sub }: { eventId: number; sub: string },
@@ -129,6 +130,7 @@ export async function addLiveAttendance(
         eq(t.eventId, eventId),
         eq(t.sub, sub),
         eq(t.attendance, 'recording'),
+        sql`EXISTS (SELECT 1 FROM ${rsvpEvents} WHERE ${rsvpEvents.id} = ${eventId} AND ${rsvpEvents.endsAt} > now())`,
       ),
     );
 }

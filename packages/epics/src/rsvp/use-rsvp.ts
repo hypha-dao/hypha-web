@@ -102,6 +102,8 @@ export function useRsvp({
   const carried = useRef(false);
   const pending = useRef(false);
   const running = useRef(false);
+  /** The form is not the one the restored answers were given to: the guest looks before sending. */
+  const formChanged = useRef(false);
   /** Sign-in opens once it is ready, or once the old account is gone. */
   const reopen = useRef(false);
   const signInGrace = useRef(SLOW_GRACE_MS);
@@ -210,7 +212,9 @@ export function useRsvp({
       setNotice({ code: 'check_failed' });
       return;
     }
-    setNotice(null);
+    if (formChanged.current && touched.current) fail('form_changed');
+    else setNotice(null);
+    formChanged.current = false;
     setMe(mine.value);
     setErrors({});
     const { registration } = mine.value;
@@ -232,7 +236,7 @@ export function useRsvp({
       setEditing(true);
     }
     resumeProfile(mine.value);
-  }, [resumeProfile, showOwn]);
+  }, [fail, resumeProfile, showOwn]);
   const checkRef = useRef(check);
   checkRef.current = check;
 
@@ -240,9 +244,14 @@ export function useRsvp({
     const latest = await now.current.api.event(langs);
     if (alive.current.signal.aborted) return;
     if (!latest.ok) return fail(latest.error);
+    const sameConsent =
+      latest.value.participantsConsent ===
+      now.current.event.participantsConsent;
+    if (!sameConsent) chosen.current.delete('participantsConsent');
     setEvent(latest.value);
     setValues((last) => ({
       ...last,
+      participantsConsent: sameConsent && last.participantsConsent,
       answers: fitAnswers(latest.value.questions, last.answers),
     }));
     fail('form_changed');
@@ -391,14 +400,21 @@ export function useRsvp({
     const draft = readDraft(slug);
     const { search } = window.location;
     setTracking({ ...draft.tracking, ...trackingFrom(search) });
+    const changed =
+      Boolean(draft.values) &&
+      draft.formVersion !== now.current.event.formVersion;
+    // Its text may be another one now. Once there is an RSVP to edit, the text is fixed.
+    const asksAgain = changed && !draft.editing;
     if (draft.values) {
       touched.current = true;
       chosen.current = new Set(draft.chosen ?? []);
+      if (asksAgain) chosen.current.delete('participantsConsent');
       owner.current = draft.owner ?? null;
       carried.current = Boolean(draft.carried);
       setValues({
         ...EMPTY_VALUES,
         ...draft.values,
+        ...(asksAgain ? { participantsConsent: false } : {}),
         answers: fitAnswers(
           now.current.event.questions,
           draft.values.answers ?? {},
@@ -406,7 +422,10 @@ export function useRsvp({
       });
       setEditing(Boolean(draft.editing));
     }
-    if (draft.values && isPending(draft)) {
+    if (changed) {
+      formChanged.current = true;
+      setNotice({ code: 'form_changed' });
+    } else if (draft.values && isPending(draft)) {
       pending.current = true;
       signInGrace.current = search.includes('privy_oauth')
         ? SLOW_GRACE_MS
@@ -421,12 +440,18 @@ export function useRsvp({
   }, [slug]);
 
   const keepDraft = useCallback(() => {
-    const { values: typed, tracking: from, editing: changing } = now.current;
+    const {
+      event: shown,
+      values: typed,
+      tracking: from,
+      editing: changing,
+    } = now.current;
     writeDraft(slug, {
       tracking: from,
       ...(touched.current
         ? {
             values: typed,
+            formVersion: shown.formVersion,
             editing: changing,
             chosen: [...chosen.current],
             ...(owner.current ? { owner: owner.current } : {}),

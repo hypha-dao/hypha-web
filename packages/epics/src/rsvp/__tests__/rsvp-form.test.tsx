@@ -742,6 +742,64 @@ describe('a form that changed', () => {
     });
   });
 
+  it('during sign-in is not sent, and asks for the participants consent again', async () => {
+    const CONSENTS = [/share my/i, /may email me/i];
+    const ticked = () =>
+      CONSENTS.map(
+        (name) =>
+          (screen.getByRole('checkbox', { name }) as HTMLInputElement).checked,
+      );
+    const first = await show();
+    typeNames();
+    for (const name of CONSENTS)
+      fireEvent.click(screen.getByRole('checkbox', { name }));
+    await press('Count me in');
+    first.unmount();
+    auth = { ...auth, accountId: 'did:privy:1' };
+    await show({ ...NEW, participantsConsent: 'Share my email.' });
+    expect(api.save).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toMatch(/form changed/);
+    expect(ticked()).toEqual([false, true]);
+    await press('Count me in');
+    expect(api.save.mock.calls[0]![0]).toMatchObject({
+      formVersion: 'v2',
+      firstName: 'Ada',
+      contactConsent: true,
+      participantsConsent: false,
+    });
+  });
+
+  it('keeps the consent of a saved RSVP that was being changed', async () => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(saved()));
+    const first = await show();
+    await press('Change my answers');
+    fireEvent.click(screen.getByLabelText('Food'));
+    first.unmount();
+    await show(NEW);
+    expect(screen.getByRole('alert').textContent).toMatch(/form changed/);
+    const box = screen.getByLabelText(/share my first name/i);
+    expect((box as HTMLInputElement).checked).toBe(true);
+  });
+
+  it.each([
+    ['the same', EVENT.participantsConsent, true],
+    ['another', 'Share my email.', false],
+  ])(
+    'loaded again with %s consent text',
+    async (_, participantsConsent, kept) => {
+      auth = { ...auth, accountId: 'did:privy:1' };
+      api.me.mockResolvedValue(ok(MEMBER));
+      api.save.mockResolvedValueOnce(no('form_changed'));
+      api.event.mockResolvedValue(ok({ ...NEW, participantsConsent }));
+      await show();
+      fireEvent.click(screen.getByRole('checkbox', { name: /share my/i }));
+      await press('Count me in');
+      const box = screen.getByRole('checkbox', { name: /share my/i });
+      expect((box as HTMLInputElement).checked).toBe(kept);
+    },
+  );
+
   it('still lets a guest withdraw a consent after the event closed', async () => {
     const closed = { ...EVENT, state: 'closed' as const };
     auth = { ...auth, accountId: 'did:privy:1' };

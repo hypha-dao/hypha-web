@@ -286,6 +286,13 @@ describe('joinMyRsvpLive', () => {
     expect(mocks.addLiveAttendance).not.toHaveBeenCalled();
   });
 
+  it('says so when the event ended before the change was written', async () => {
+    mocks.findRsvpRegistration.mockResolvedValue(
+      row({ attendance: 'recording' }),
+    );
+    expect(await join()).toEqual({ ok: false, error: 'event_ended' });
+  });
+
   it('gives no link to an account without an RSVP', async () => {
     const result = await join();
     expect(result).toEqual({ ok: false, error: 'not_registered' });
