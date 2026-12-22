@@ -132,131 +132,136 @@ function Fields({ rsvp, email }: { rsvp: RsvpState; email?: string }) {
         rsvp.submit();
       }}
     >
-      {signedIn && email ? (
-        <p className="rsvp-help">
-          {t('signedInAs', { email })}{' '}
+      {/* What changes while saving would not be in what is saved. */}
+      <fieldset className="rsvp-all" disabled={busy === 'saving'}>
+        {signedIn && email ? (
+          <p className="rsvp-help">
+            {t('signedInAs', { email })}{' '}
+            <button
+              type="button"
+              className="rsvp-link"
+              disabled={waiting}
+              onClick={() => void rsvp.signOut()}
+            >
+              {t('signOut')}
+            </button>
+          </p>
+        ) : null}
+        {rsvp.needsName ? (
+          <>
+            <div className="rsvp-two">
+              <TextField
+                label={t('firstName')}
+                autoComplete="given-name"
+                maxLength={NAME_MAX}
+                required
+                value={values.firstName}
+                error={errors.firstName ? t('errors.required') : undefined}
+                onChange={(firstName) => change({ firstName })}
+              />
+              <TextField
+                label={t('lastName')}
+                autoComplete="family-name"
+                maxLength={NAME_MAX}
+                required
+                value={values.lastName}
+                error={errors.lastName ? t('errors.required') : undefined}
+                onChange={(lastName) => change({ lastName })}
+              />
+            </div>
+            {!signedIn ? (
+              <p className="rsvp-help">
+                {t('member')}{' '}
+                <button
+                  type="button"
+                  className="rsvp-link"
+                  disabled={waiting}
+                  onClick={rsvp.signIn}
+                >
+                  {t('signIn')}
+                </button>
+              </p>
+            ) : null}
+          </>
+        ) : null}
+        <fieldset className="rsvp-field">
+          <legend>{t('attendance.label')}</legend>
+          <div className="rsvp-choices">
+            {RSVP_ATTENDANCE_OPTIONS.map((option) => (
+              <Choice
+                key={option}
+                type="radio"
+                name={group}
+                checked={values.attendance === option}
+                onChange={() => change({ attendance: option })}
+              >
+                {t(`attendance.${option}`)}
+              </Choice>
+            ))}
+          </div>
+        </fieldset>
+        {event.questions.map((question) => (
+          <QuestionField
+            key={question.key}
+            question={question}
+            answer={values.answers[question.key]}
+            invalid={rsvp.invalid.includes(question.key)}
+            onChange={(answer) => {
+              const answers = { ...values.answers };
+              if (answer === undefined) delete answers[question.key];
+              else answers[question.key] = answer;
+              change({ answers });
+            }}
+          />
+        ))}
+        <div className="rsvp-consents">
+          <label>
+            <input
+              type="checkbox"
+              checked={values.participantsConsent}
+              onChange={({ target }) =>
+                change({ participantsConsent: target.checked })
+              }
+            />
+            <span>{t('consents.participants')}</span>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={values.contactConsent}
+              onChange={({ target }) =>
+                change({ contactConsent: target.checked })
+              }
+            />
+            <span>{t('consents.contact')}</span>
+          </label>
+        </div>
+        <button type="submit" className="rsvp-button" disabled={waiting}>
+          {waiting ? (
+            <span className="rsvp-spinner" aria-hidden="true" />
+          ) : null}
+          {busy === 'saving'
+            ? t('saving')
+            : busy === 'signing-in'
+            ? t('signingIn')
+            : checking
+            ? t('checking')
+            : rsvp.editing
+            ? t('saveChanges')
+            : t('submit')}
+        </button>
+        {!signedIn ? <p className="rsvp-help">{t('nextSignIn')}</p> : null}
+        {rsvp.editing ? (
           <button
             type="button"
             className="rsvp-link"
             disabled={waiting}
-            onClick={() => void rsvp.signOut()}
+            onClick={rsvp.cancelEdit}
           >
-            {t('signOut')}
+            {t('cancel')}
           </button>
-        </p>
-      ) : null}
-      {rsvp.needsName ? (
-        <>
-          <div className="rsvp-two">
-            <TextField
-              label={t('firstName')}
-              autoComplete="given-name"
-              maxLength={NAME_MAX}
-              required
-              value={values.firstName}
-              error={errors.firstName ? t('errors.required') : undefined}
-              onChange={(firstName) => change({ firstName })}
-            />
-            <TextField
-              label={t('lastName')}
-              autoComplete="family-name"
-              maxLength={NAME_MAX}
-              required
-              value={values.lastName}
-              error={errors.lastName ? t('errors.required') : undefined}
-              onChange={(lastName) => change({ lastName })}
-            />
-          </div>
-          {!signedIn ? (
-            <p className="rsvp-help">
-              {t('member')}{' '}
-              <button
-                type="button"
-                className="rsvp-link"
-                disabled={waiting}
-                onClick={rsvp.signIn}
-              >
-                {t('signIn')}
-              </button>
-            </p>
-          ) : null}
-        </>
-      ) : null}
-      <fieldset className="rsvp-field">
-        <legend>{t('attendance.label')}</legend>
-        <div className="rsvp-choices">
-          {RSVP_ATTENDANCE_OPTIONS.map((option) => (
-            <Choice
-              key={option}
-              type="radio"
-              name={group}
-              checked={values.attendance === option}
-              onChange={() => change({ attendance: option })}
-            >
-              {t(`attendance.${option}`)}
-            </Choice>
-          ))}
-        </div>
+        ) : null}
       </fieldset>
-      {event.questions.map((question) => (
-        <QuestionField
-          key={question.key}
-          question={question}
-          answer={values.answers[question.key]}
-          invalid={rsvp.invalid.includes(question.key)}
-          onChange={(answer) => {
-            const answers = { ...values.answers };
-            if (answer === undefined) delete answers[question.key];
-            else answers[question.key] = answer;
-            change({ answers });
-          }}
-        />
-      ))}
-      <div className="rsvp-consents">
-        <label>
-          <input
-            type="checkbox"
-            checked={values.participantsConsent}
-            onChange={({ target }) =>
-              change({ participantsConsent: target.checked })
-            }
-          />
-          <span>{t('consents.participants')}</span>
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={values.contactConsent}
-            onChange={({ target }) =>
-              change({ contactConsent: target.checked })
-            }
-          />
-          <span>{t('consents.contact')}</span>
-        </label>
-      </div>
-      <button type="submit" className="rsvp-button" disabled={waiting}>
-        {waiting ? <span className="rsvp-spinner" aria-hidden="true" /> : null}
-        {busy === 'saving'
-          ? t('saving')
-          : busy === 'signing-in'
-          ? t('signingIn')
-          : checking
-          ? t('checking')
-          : rsvp.editing
-          ? t('saveChanges')
-          : t('submit')}
-      </button>
-      {!signedIn ? <p className="rsvp-help">{t('nextSignIn')}</p> : null}
-      {rsvp.editing ? (
-        <button
-          type="button"
-          className="rsvp-link"
-          disabled={waiting}
-          onClick={rsvp.cancelEdit}
-        >
-          {t('cancel')}
-        </button>
-      ) : null}
     </form>
   );
 }

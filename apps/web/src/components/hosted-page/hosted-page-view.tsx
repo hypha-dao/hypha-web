@@ -6,10 +6,19 @@ import { HOSTED_PAGE_SLOT } from './prepare-hosted-page';
 
 const isServer = typeof window === 'undefined';
 
+/** As it is when a mail program broke the link: `decodeURIComponent('50%')` throws. */
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 /** A link to `#id` inside a shadow root: the browser only looks in the document. */
 function followHashLinks(root: ShadowRoot, signal: AbortSignal) {
   const show = (hash: string) => {
-    const id = decodeURIComponent(hash.slice(1));
+    const id = decoded(hash.slice(1));
     const target = id ? root.getElementById(id) : null;
     target?.scrollIntoView();
     return Boolean(target);

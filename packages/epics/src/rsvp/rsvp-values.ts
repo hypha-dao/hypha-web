@@ -16,6 +16,14 @@ export type RsvpValues = {
   participantsConsent: boolean;
 };
 
+/** Fields that have a value before the guest touches them. */
+export const RSVP_CHOICES = [
+  'attendance',
+  'contactConsent',
+  'participantsConsent',
+] as const;
+export type RsvpChoice = (typeof RSVP_CHOICES)[number];
+
 export type RsvpTracking = {
   ref?: string;
   utm?: NonNullable<RsvpBodyInput['utm']>;
@@ -41,6 +49,30 @@ export function valuesOf(registration: MyRsvpRegistration): RsvpValues {
     answers: registration.answers,
     contactConsent: registration.contactConsent,
     participantsConsent: registration.participantsConsent,
+  };
+}
+
+/**
+ * What to send for a guest who filled in the form without seeing the RSVP they already had: what
+ * they left alone keeps its saved value, consents included.
+ */
+export function overSaved(
+  registration: MyRsvpRegistration,
+  typed: RsvpValues,
+  chosen: ReadonlySet<RsvpChoice>,
+): RsvpValues {
+  const saved = valuesOf(registration);
+  return {
+    ...saved,
+    firstName: typed.firstName,
+    lastName: typed.lastName,
+    answers: { ...saved.answers, ...typed.answers },
+    ...Object.fromEntries(
+      RSVP_CHOICES.filter((key) => chosen.has(key)).map((key) => [
+        key,
+        typed[key],
+      ]),
+    ),
   };
 }
 

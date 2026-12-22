@@ -230,7 +230,7 @@
   text-decoration: none;
   cursor: pointer;
 }
-.rsvp form > .rsvp-button,
+.rsvp-all > .rsvp-button,
 .rsvp-saved > .rsvp-button {
   width: 100%;
 }
@@ -247,7 +247,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-.rsvp form > .rsvp-link,
+.rsvp-all > .rsvp-link,
 .rsvp-field > .rsvp-link {
   margin-top: 10px;
   font-size: 14px;

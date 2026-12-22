@@ -20,8 +20,11 @@ import {
 import {
   EMPTY_VALUES,
   fitAnswers,
+  overSaved,
+  RSVP_CHOICES,
   toggleOption,
   valuesOf,
+  type RsvpChoice,
   type RsvpTracking,
   type RsvpValues,
 } from './rsvp-values';
@@ -91,10 +94,15 @@ export function useRsvp({
   const now = useRef({ event, values, me, editing, tracking, auth, api });
   now.current = { event, values, me, editing, tracking, auth, api };
   const touched = useRef(false);
+  const chosen = useRef(new Set<RsvpChoice>());
   const pending = useRef(false);
   const running = useRef(false);
+  /** Sign-in opens once the old account is gone. */
+  const reopen = useRef(false);
   const signInGrace = useRef(SLOW_GRACE_MS);
   const alive = useRef<AbortController>(new AbortController());
+  /** One profile run at a time, and only for the account it started with. */
+  const profileRun = useRef<AbortController | null>(null);
 
   const moveFocus = useCallback(
     (to: RsvpFocus['to']) =>
@@ -111,12 +119,15 @@ export function useRsvp({
 
   const runProfile = useCallback(
     async (names: { firstName: string; lastName: string }) => {
+      profileRun.current?.abort();
       if (!names.firstName.trim() || !names.lastName.trim()) {
         setProfile({ status: 'names' });
         return;
       }
       setProfile({ status: 'creating' });
-      const { signal } = alive.current;
+      const run = new AbortController();
+      profileRun.current = run;
+      const { signal } = run;
       const answer = await finishProfile(now.current.api, names, signal);
       if (signal.aborted) return;
       if (!answer.ok) {
@@ -158,7 +169,12 @@ export function useRsvp({
     running.current = false;
     if (signal.aborted) return;
     setChecking(false);
-    if (now.current.auth.accountId !== asked) return;
+    const { accountId: current } = now.current.auth;
+    if (current !== asked) {
+      // The new account's own check found this one still running.
+      if (current) void checkRef.current();
+      return;
+    }
     if (!mine.ok) {
       setNotice({ code: 'check_failed' });
       return;
@@ -166,12 +182,16 @@ export function useRsvp({
     setNotice(null);
     setMe(mine.value);
     setErrors({});
-    if (mine.value.registration && !now.current.editing) {
+    if (!mine.value.registration) setEditing(false);
+    else if (!now.current.editing) {
       touched.current = false;
+      chosen.current.clear();
       setValues(valuesOf(mine.value.registration));
     }
     resumeProfile(mine.value);
   }, [resumeProfile]);
+  const checkRef = useRef(check);
+  checkRef.current = check;
 
   const reloadForm = useCallback(async () => {
     const latest = await now.current.api.event(langs);
@@ -220,20 +240,21 @@ export function useRsvp({
     if (running.current) return;
     running.current = true;
     const { signal } = alive.current;
+    const { accountId: started } = now.current.auth;
+    const left = () => signal.aborted || now.current.auth.accountId !== started;
     setBusy('saving');
     setNotice(null);
     try {
       const { api: calls, me: known, values: typed } = now.current;
       const mine = await calls.me();
-      if (signal.aborted) return;
+      if (left()) return;
       if (!mine.ok) return await showSaveFailure(mine);
       const { hasProfile, registration } = mine.value;
       setMe(mine.value);
-      // The guest did not see the earlier RSVP, so what they left empty is not an answer removed.
-      const answers =
+      const sent =
         known === null && registration
-          ? { ...registration.answers, ...typed.answers }
-          : typed.answers;
+          ? overSaved(registration, typed, chosen.current)
+          : typed;
       const withName = !hasProfile || askName;
       if (withName && Object.keys(nameErrors(typed)).length > 0) {
         setErrors(nameErrors(typed));
@@ -249,17 +270,18 @@ export function useRsvp({
               lastName: typed.lastName.trim(),
             }
           : {}),
-        attendance: typed.attendance,
-        answers: fitAnswers(shown.questions, answers),
-        contactConsent: typed.contactConsent,
-        participantsConsent: typed.participantsConsent,
+        attendance: sent.attendance,
+        answers: fitAnswers(shown.questions, sent.answers),
+        contactConsent: sent.contactConsent,
+        participantsConsent: sent.participantsConsent,
         lang: shown.lang,
         ...from,
       });
-      if (signal.aborted) return;
+      if (left()) return;
       if (!saved.ok) return await showSaveFailure(saved);
       clearDraft(slug);
       touched.current = false;
+      chosen.current.clear();
       setMe(saved.value);
       if (saved.value.registration)
         setValues(valuesOf(saved.value.registration));
@@ -269,7 +291,10 @@ export function useRsvp({
       resumeProfile(saved.value);
     } finally {
       running.current = false;
-      if (!signal.aborted) setBusy(null);
+      if (!signal.aborted) {
+        setBusy(null);
+        if (left() && now.current.auth.accountId) void checkRef.current();
+      }
     }
   }, [askName, moveFocus, resumeProfile, showSaveFailure, slug]);
 
@@ -281,6 +306,7 @@ export function useRsvp({
     setTracking({ ...draft.tracking, ...trackingFrom(search) });
     if (draft.values) {
       touched.current = true;
+      chosen.current = new Set(draft.chosen ?? []);
       setValues({
         ...EMPTY_VALUES,
         ...draft.values,
@@ -299,14 +325,19 @@ export function useRsvp({
       setBusy('signing-in');
     }
     setRestored(true);
-    return () => alive.current.abort();
+    return () => {
+      alive.current.abort();
+      profileRun.current?.abort();
+    };
   }, [slug]);
 
   const keepDraft = useCallback(() => {
     const { values: typed, tracking: from, editing: changing } = now.current;
     writeDraft(slug, {
       tracking: from,
-      ...(touched.current ? { values: typed, editing: changing } : {}),
+      ...(touched.current
+        ? { values: typed, editing: changing, chosen: [...chosen.current] }
+        : {}),
       ...(pending.current ? { pendingAt: Date.now() } : {}),
     });
   }, [slug]);
@@ -321,9 +352,15 @@ export function useRsvp({
   const { ready, accountId, isSignInOpen } = auth;
   useEffect(() => {
     if (!restored || !ready) return;
+    profileRun.current?.abort();
+    setMe(null);
+    setProfile(null);
+    setJustCreated(false);
     if (!accountId) {
-      setMe(null);
-      setProfile(null);
+      if (reopen.current) {
+        reopen.current = false;
+        now.current.auth.openSignIn();
+      }
       return;
     }
     if (pending.current) {
@@ -364,6 +401,7 @@ export function useRsvp({
 
   const change = useCallback((next: Partial<RsvpValues>) => {
     touched.current = true;
+    for (const key of RSVP_CHOICES) if (key in next) chosen.current.add(key);
     setValues((last) => ({ ...last, ...next }));
     if (next.firstName?.trim())
       setErrors(({ lastName }) => (lastName ? { lastName } : {}));
@@ -372,7 +410,8 @@ export function useRsvp({
     if (next.answers) setInvalid([]);
   }, []);
 
-  const editable = view === 'form' && !busy;
+  // Also while checking: a choice made on the page then must not be lost.
+  const editable = (view === 'form' || view === 'checking') && !busy;
   useEffect(() => {
     const onSet = (sent: Event) => {
       const detail = (sent as CustomEvent<RsvpSetDetail>).detail;
@@ -469,15 +508,16 @@ export function useRsvp({
     /** Leave this account and open sign-in again, with the answers kept. */
     switchAccount: async () => {
       setNotice(null);
-      setProfile(null);
-      setEditing(false);
       touched.current = true;
+      keepDraft();
+      if (!now.current.auth.accountId) return signIn();
+      reopen.current = true;
       await now.current.auth.signOut();
-      signIn();
     },
     signOut: async () => {
       clearDraft(slug);
       touched.current = false;
+      chosen.current.clear();
       setNotice(null);
       setErrors({});
       setEditing(false);
@@ -494,6 +534,7 @@ export function useRsvp({
       if (!saved) return;
       clearDraft(slug);
       touched.current = false;
+      chosen.current.clear();
       setValues(valuesOf(saved));
       setErrors({});
       setInvalid([]);

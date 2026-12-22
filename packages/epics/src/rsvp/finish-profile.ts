@@ -6,6 +6,9 @@ import type { RsvpAnswer, RsvpApi } from './rsvp-api';
  */
 export const PROFILE_WAITS = [2, 3, 5, 8, 13, 20, 30] as const;
 
+/** Asked to wait longer than this, the guest gets the word back instead of a spinner. */
+const LONGEST_WAIT = 60;
+
 const WORTH_RETRYING = new Set([
   'wallet_not_ready',
   'account_lookup_failed',
@@ -37,7 +40,9 @@ export async function finishProfile(
   let answer = await api.createProfile(names);
   for (const seconds of PROFILE_WAITS) {
     if (answer.ok || !WORTH_RETRYING.has(answer.error)) return answer;
-    await wait(Math.max(seconds, answer.retryAfterSeconds ?? 0), signal);
+    const asked = answer.retryAfterSeconds ?? 0;
+    if (asked > LONGEST_WAIT) return answer;
+    await wait(Math.max(seconds, asked), signal);
     if (signal.aborted) return answer;
     answer = await api.createProfile(names);
   }

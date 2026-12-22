@@ -274,6 +274,106 @@ describe('a guest', () => {
   });
 });
 
+describe('an earlier RSVP the guest did not see', () => {
+  const EARLIER = saved(
+    {},
+    {
+      attendance: 'recording',
+      contactConsent: true,
+      participantsConsent: true,
+    },
+  );
+
+  it('keeps the attendance and consents left alone', async () => {
+    const page = await show();
+    typeNames();
+    await press('Count me in');
+    api.me.mockResolvedValue(ok(EARLIER));
+    await page.signIn();
+    expect(api.save.mock.calls[0]![0]).toMatchObject({
+      attendance: 'recording',
+      contactConsent: true,
+      participantsConsent: true,
+    });
+  });
+
+  it('takes the ones the guest set, also after a reload', async () => {
+    const first = await show();
+    typeNames();
+    const share = screen.getByLabelText(/share my first name/i);
+    fireEvent.click(share);
+    fireEvent.click(share);
+    fireEvent.click(screen.getByLabelText('Both'));
+    await press('Count me in');
+    first.unmount();
+    api.me.mockResolvedValue(ok(EARLIER));
+    auth = { ...auth, accountId: 'did:privy:1' };
+    await show();
+    expect(api.save.mock.calls[0]![0]).toMatchObject({
+      attendance: 'both',
+      contactConsent: true,
+      participantsConsent: false,
+    });
+  });
+});
+
+describe('a change of account', () => {
+  const as = async (
+    page: { rerender: (ui: React.ReactElement) => void },
+    accountId: string | null,
+  ) => {
+    auth = { ...auth, accountId };
+    page.rerender(form());
+    await act(async () => {});
+  };
+
+  it('opens sign-in once the old account is gone, and keeps the changes', async () => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(saved()));
+    api.save.mockResolvedValueOnce(no('unauthorized'));
+    const page = await show();
+    await press('Change my answers');
+    type(/^Why/, 'Edited');
+    await press('Save changes');
+    await press('Sign in again');
+    expect(auth.signOut).toHaveBeenCalledOnce();
+    expect(auth.openSignIn).not.toHaveBeenCalled();
+    await as(page, null);
+    expect(auth.openSignIn).toHaveBeenCalledOnce();
+    await as(page, 'did:privy:1');
+    expect((screen.getByLabelText(/^Why/) as HTMLInputElement).value).toBe(
+      'Edited',
+    );
+    await press('Save changes');
+    expect(api.save.mock.calls[1]![0].answers).toMatchObject({ why: 'Edited' });
+  });
+
+  it('never gives the first person’s name to the second', async () => {
+    vi.useFakeTimers();
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(saved({ hasProfile: false })));
+    api.createProfile.mockResolvedValue(no('wallet_not_ready'));
+    const page = await show();
+    expect(api.createProfile).toHaveBeenCalledOnce();
+    api.me.mockResolvedValue(ok(NOBODY));
+    await as(page, null);
+    await as(page, 'did:privy:2');
+    await act(() => vi.advanceTimersByTimeAsync(600_000));
+    expect(api.createProfile).toHaveBeenCalledOnce();
+  });
+
+  it('checks the second account when the first answers late', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.me.mockReturnValueOnce(new Promise((done) => (answer = done)));
+    auth = { ...auth, accountId: 'did:privy:1' };
+    const page = await show();
+    await as(page, 'did:privy:2');
+    api.me.mockResolvedValue(ok(saved({}, { firstName: 'Grace' })));
+    await act(async () => answer(ok(saved())));
+    expect(screen.getByText('You’re in, Grace!')).toBeTruthy();
+  });
+});
+
 describe('a reload', () => {
   it('keeps the answers, and where the guest came from', async () => {
     window.history.replaceState(null, '', '/en/events/demo?ref=friend');
@@ -484,6 +584,17 @@ describe('a save that fails', () => {
     expect(readDraft('demo').values?.answers).toEqual({ topics: ['food'] });
   });
 
+  it('takes no changes while it saves', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.save.mockReturnValue(new Promise((done) => (answer = done)));
+    await show();
+    await press('Count me in');
+    const box = screen.getByLabelText(/share my first name/i);
+    expect(box.matches(':disabled')).toBe(true);
+    await act(async () => answer(no('network')));
+    expect(box.matches(':disabled')).toBe(false);
+  });
+
   it('says how long to wait', async () => {
     api.save.mockResolvedValue(no('rate_limited', { retryAfterSeconds: 42 }));
     await show();
@@ -565,6 +676,14 @@ describe('the profile step', () => {
       ).toBeLessThan(20);
   });
 
+  it('does not hide a long wait behind a spinner', async () => {
+    api.createProfile.mockResolvedValue(
+      no('rate_limited', { retryAfterSeconds: 3000 }),
+    );
+    await show();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
   it('stops when the page is left', async () => {
     vi.useFakeTimers();
     api.createProfile.mockResolvedValue(no('wallet_not_ready'));
@@ -591,6 +710,19 @@ describe('the page around the form', () => {
     });
     fireEvent.click(screen.getByLabelText('Food'));
     expect(change.picks).toEqual({ topics: [] });
+  });
+
+  it('can set answers while the account is being checked', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.me.mockReturnValue(new Promise((done) => (answer = done)));
+    auth = { ...auth, accountId: 'did:privy:1' };
+    await show();
+    act(() => setRsvp({ attendance: 'recording' }));
+    await act(async () => answer(ok(MEMBER)));
+    expect(
+      (screen.getByLabelText('Send me the recording') as HTMLInputElement)
+        .checked,
+    ).toBe(true);
   });
 
   it('cannot set what the form does not have', async () => {

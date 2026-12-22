@@ -1,4 +1,4 @@
-import type { RsvpTracking, RsvpValues } from './rsvp-values';
+import type { RsvpChoice, RsvpTracking, RsvpValues } from './rsvp-values';
 
 /**
  * What must survive a reload, kept per event in this tab only. Signing in with Google leaves the
@@ -7,6 +7,8 @@ import type { RsvpTracking, RsvpValues } from './rsvp-values';
 export type RsvpDraft = {
   values?: RsvpValues;
   tracking?: RsvpTracking;
+  /** The values the guest set, where the form also shows one by itself. */
+  chosen?: RsvpChoice[];
   /** The guest was changing a saved RSVP. */
   editing?: boolean;
   /** When the guest pressed the button and went to sign in: the RSVP is sent on return. */
