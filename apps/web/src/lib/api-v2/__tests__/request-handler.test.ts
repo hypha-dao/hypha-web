@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type {
@@ -464,12 +463,14 @@ describe('protected-resource metadata (RFC 9728)', () => {
     expectHeaders(r);
   });
 
-  it('has its route file at the path every challenge names', () => {
-    const source = readFileSync(
-      resolve(__dirname, `../../../app${API_V2_METADATA_PATH}/route.ts`),
-      'utf8',
+  it('is served by the route at the path every challenge names', async () => {
+    const handler = vi.fn();
+    vi.doMock('../wiring', () => ({ apiV2Metadata: handler }));
+    const route = await import(
+      resolve(__dirname, `../../../app${API_V2_METADATA_PATH}/route.ts`)
     );
-    expect(source).toMatch(/export const GET = apiV2Metadata;/);
+    expect(route.GET).toBe(handler);
+    vi.doUnmock('../wiring');
   });
 
   it('every guard challenge points to it, well formed', async () => {
