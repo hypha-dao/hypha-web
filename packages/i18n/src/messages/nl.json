@@ -7081,5 +7081,96 @@
     "themeUnavailable": "Themavoorstellen zijn nu niet beschikbaar.",
     "themeFailed": "Hier kon geen thema van gemaakt worden.",
     "themeUnreadable": "Het voorstel was geen bruikbaar thema."
+  },
+  "Rsvp": {
+    "firstName": "Voornaam",
+    "lastName": "Achternaam",
+    "optional": "(optioneel)",
+    "clearAnswer": "Antwoord wissen",
+    "member": "Al lid van Hypha?",
+    "signIn": "Inloggen",
+    "signInAgain": "Opnieuw inloggen",
+    "signedInAs": "Ingelogd als {email}.",
+    "signOut": "Uitloggen",
+    "submit": "Ik doe mee",
+    "saveChanges": "Wijzigingen opslaan",
+    "cancel": "Annuleren",
+    "saving": "Opslaan…",
+    "signingIn": "Wachten tot je inlogt…",
+    "checking": "Je account wordt gecontroleerd…",
+    "nextSignIn": "Hierna log je in om te bevestigen dat jij het bent. Ben je nieuw, dan wordt zo ook je Hypha-account gemaakt.",
+    "tryAgain": "Opnieuw proberen",
+    "support": "Contact met support",
+    "closed": "De inschrijving is gesloten.",
+    "ended": "Dit evenement is voorbij.",
+    "alreadyRegistered": "Al ingeschreven?",
+    "languages": "Taal van het formulier",
+    "langOnly": "Dit formulier is alleen beschikbaar in deze taal: {language}.",
+    "langMissing": "Dit formulier is niet beschikbaar in jouw taal. Getoonde taal: {language}.",
+    "attendance": {
+      "label": "Kun je live meedoen, of wil je de opname?",
+      "live": "Ik ben er live bij",
+      "recording": "Ik wil de opname ontvangen",
+      "both": "Allebei"
+    },
+    "consents": {
+      "participants": "Mijn voornaam en antwoorden delen met de andere deelnemers.",
+      "contact": "Hypha mag contact met me opnemen over evenementen en over haar werk."
+    },
+    "saved": {
+      "title": "Je bent erbij, {name}!",
+      "attendance": {
+        "live": "Je doet live mee.",
+        "recording": "Je hebt om de opname gevraagd.",
+        "both": "Je doet live mee en je hebt om de opname gevraagd."
+      },
+      "join": "Deelnemen aan het evenement",
+      "noLink": "De link om deel te nemen verschijnt hier voor het evenement.",
+      "edit": "Mijn antwoorden wijzigen"
+    },
+    "account": {
+      "creating": "Je account wordt afgerond…",
+      "creatingHelp": "Je plek is opgeslagen. Dit kan een minuut duren, houd deze pagina open.",
+      "names": "Je plek is opgeslagen. Vertel ons je naam om je Hypha-account af te ronden.",
+      "finish": "Mijn account afronden",
+      "failed": "Je plek is opgeslagen, maar je Hypha-account is nog niet af.",
+      "ready": "Je Hypha-account is klaar.",
+      "readyHelp": "Je kunt het gebruiken wanneer je wilt.",
+      "open": "Hypha openen",
+      "errors": {
+        "email_taken": "Er is al een Hypha-account met dit e-mailadres. Log in met de methode die je de eerste keer gebruikte en bevestig je plek opnieuw.",
+        "wallet_mismatch": "Dit e-mailadres hoort bij een Hypha-account met een andere wallet. Neem contact op met support, dan lossen we het samen op.",
+        "wallet_taken": "Deze wallet hoort al bij een ander Hypha-account. Neem contact op met support, dan lossen we het samen op.",
+        "email_required": "Je login heeft geen e-mailadres. Log in met je e-mail en bevestig je plek opnieuw.",
+        "unauthorized": "Je sessie is verlopen. Log opnieuw in om af te ronden.",
+        "later": "Dit duurt langer dan normaal. Probeer het nu opnieuw, of kom later terug naar deze pagina."
+      }
+    },
+    "errors": {
+      "required": "Vul dit in.",
+      "answer": "Controleer dit antwoord.",
+      "check_failed": "We konden niet nagaan of je al bent ingeschreven.",
+      "form_changed": "Dit formulier is gewijzigd terwijl je het invulde. We hebben de antwoorden bewaard die nog passen. Controleer ze en verstuur het opnieuw.",
+      "rsvp_closed": "De inschrijving sloot voordat je antwoorden aankwamen, dus ze zijn niet opgeslagen.",
+      "event_ended": "Dit evenement is voorbij, dus je antwoorden zijn niet opgeslagen.",
+      "event_not_found": "Dit evenement is niet meer beschikbaar.",
+      "invalid_rsvp": "Sommige antwoorden konden niet worden opgeslagen. Controleer ze en verstuur het opnieuw.",
+      "name_required": "Vul je voor- en achternaam in.",
+      "email_required": "Je login heeft geen e-mailadres, en dat hebben we nodig om je in te schrijven. Log in met je e-mail. Je antwoorden zijn bewaard.",
+      "account_lookup_failed": "We konden je account nu niet lezen. Je antwoorden zijn bewaard, verstuur ze zo opnieuw.",
+      "unauthorized": "Je sessie is verlopen. Log opnieuw in. Je antwoorden zijn bewaard.",
+      "rate_limited": "Te veel pogingen. Wacht {seconds} seconden en probeer het opnieuw. Je antwoorden zijn bewaard.",
+      "network": "Geen verbinding. Controleer je internet en probeer het opnieuw. Je antwoorden zijn bewaard.",
+      "internal_error": "Er ging iets mis aan onze kant. Je antwoorden zijn bewaard, probeer het opnieuw."
+    },
+    "notFound": {
+      "title": "We konden dit evenement niet vinden",
+      "help": "De link klopt misschien niet, of het evenement is niet meer openbaar.",
+      "home": "Naar Hypha"
+    },
+    "loadFailed": {
+      "title": "Deze pagina kon niet worden geladen",
+      "help": "Probeer het zo opnieuw."
+    }
   }
 }

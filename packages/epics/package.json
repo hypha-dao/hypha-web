@@ -61,6 +61,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./rsvp": "./src/rsvp/index.ts",
     "./panel-layout": "./src/common/panel-wrap-layout.tsx",
     "./panel-context": "./src/common/human-chat-panel-context.tsx",
     "./mobile-chrome": "./src/people/components/mobile-tab-bar.tsx",
