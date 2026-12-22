@@ -10,7 +10,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
  * schema, never a shared, preview or production one.
  */
 vi.mock('server-only', () => ({}));
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 300_000 });
 
 const holder = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock('../../data-access/connection', () => ({
@@ -65,6 +65,8 @@ describe.skipIf(!URL)('old and new signal ids (database)', () => {
        values ('Old signal', 'Text', 'Need', 'app', $1, $2, $3)`,
       [PERSON_ID, spaceId, OLD],
     );
+    // The first load of the feature modules takes many seconds under vitest: not part of a test.
+    await import('../create-signal');
   });
 
   afterAll(async () => {

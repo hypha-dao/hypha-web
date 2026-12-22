@@ -1,4 +1,4 @@
-import { DirectionType, Order, OrderField } from '@hypha-platform/core/server';
+import { DirectionType, Order, OrderField } from '../types';
 import type { Document } from '../../governance/types';
 
 export const getDirection = (value: string) => {

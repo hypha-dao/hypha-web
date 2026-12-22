@@ -135,10 +135,13 @@ run(
         'offline_access',
         'signals:write',
         'quests:write',
+        'compass:write',
+        'pipeline:write',
       ]);
       expect(await resourceRow(on.pool, h.RESOURCE)).toEqual([
         'spaces:read',
         'agreements:vote',
+        'spaces:create',
         'offline_access',
       ]);
     });
@@ -278,6 +281,8 @@ run(
           { pool: on.pool },
         );
         expect(await again.channelResourceSync).toBe(0);
+        // Its own seed too: left running, it can switch writes off under the next test.
+        await again.handler(h.req('/.well-known/oauth-authorization-server'));
       } finally {
         for (const row of saved)
           await on.pool.query(

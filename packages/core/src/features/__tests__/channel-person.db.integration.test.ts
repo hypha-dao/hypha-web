@@ -11,7 +11,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
  * - CHANNEL_TEST_SOURCE_DATABASE_URL: another one, the second channel's data.
  */
 vi.mock('server-only', () => ({}));
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 300_000 });
 
 const holder = vi.hoisted(() => ({
   platform: null as unknown,
@@ -108,6 +108,8 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
          values ($1, $2, 'Bob quest', 'app', 'active', $3)`,
         [spaceId, `quest-${RUN}`, SHARED_ID],
       );
+      // The first load of the feature modules takes many seconds under vitest: not part of a test.
+      await import('../create-signal');
     });
 
     afterAll(async () => {
