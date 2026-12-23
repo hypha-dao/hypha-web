@@ -36,7 +36,8 @@ export type SignupFlowValues = {
   location?: string;
   avatarUrl?: File;
   leadImageUrl?: File;
-  primaryOrientation: SignupOrientation;
+  /** Omitted for energy-community signup; required by the standard welcome flow. */
+  primaryOrientation?: SignupOrientation;
   networkOffer: string;
 };
 

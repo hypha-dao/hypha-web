@@ -61,9 +61,8 @@ const signupPersonWeb2Props = {
     .max(3)
     .default([])
     .optional(),
-  primaryOrientation: z.enum(['member', 'builder', 'investor'], {
-    message: 'Choose how you primarily show up',
-  }),
+  // Optional: energy-community signup does not ask for orientation.
+  primaryOrientation: z.enum(['member', 'builder', 'investor']).optional(),
   networkOffer: z
     .string()
     .trim()

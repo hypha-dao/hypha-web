@@ -29,6 +29,16 @@ export * from './profile-story';
 export * from './person-label';
 export * from './signup-panel';
 export * from './signup-flow';
+export * from './energy-community-signup-flow';
+export * from './use-energy-community-signup';
+export {
+  spaceSlugFromAuthReturnPath,
+  findCommunity,
+  bioregionFor,
+  energyHomeStepBlocked,
+  energyShareStepBlocked,
+  energyAddressStepBlocked,
+} from './energy-community-onboarding';
 export * from './member-home';
 export { writeHomeView } from './member-home-view';
 export * from './member-home-banner';
