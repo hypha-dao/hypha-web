@@ -90,7 +90,9 @@ export function SpaceTabAccessWrapper({
   useBootHold('space-access', holdAccess, ACCESS_HOLD_MS);
 
   if (accessPending) {
-    if (holdAccess) return null;
+    // Blank only while the splash is covering. After it leaves, the skeleton
+    // is the loader — including when overview asked to hold the frame.
+    if (bootCovering) return null;
     return (
       pendingFallback ?? (
         <div

@@ -85,6 +85,17 @@ describe('SpaceTabAccessWrapper first paint', () => {
     expect(view.queryByText('access-denied')).toBeNull();
   });
 
+  it('shows the skeleton once the splash has gone, even if overview is still holding', () => {
+    gate.authLoading = true;
+    const view = render(
+      <SpaceTabAccessWrapper spaceSlug="hypha-collective" holdWhilePending>
+        <p>space-activity</p>
+      </SpaceTabAccessWrapper>,
+    );
+    expect(view.getAllByText('pending-skeleton').length).toBeGreaterThan(0);
+    expect(view.queryByText('space-activity')).toBeNull();
+  });
+
   it('after hydration, shows the tab when access is already granted', () => {
     gate.granted = true;
     gate.directPending = true;

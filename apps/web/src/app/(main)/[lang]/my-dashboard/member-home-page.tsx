@@ -41,6 +41,8 @@ const SpaceAccessDenied = dynamic(
 
 /** Past the server deadline, and before the ~40s function limit. */
 const HOME_INTELLIGENCE_TIMEOUT_MS = 20_000;
+/** A hung profile or shell read must not pin the splash. The full payload fills in after. */
+const HOME_SCREEN_HOLD_MS = 8_000;
 
 /** Privy access tokens are JWTs; `sub` is the member id (`did:privy:…`). */
 function readJwtSubject(token: string): string | null {
@@ -292,16 +294,16 @@ export function MemberHomePage({ lang }: { lang: Locale }) {
     resolvedPhase === 'signup' && hadPersonRef.current
       ? 'loading'
       : resolvedPhase;
-  const waitingForFull =
-    Boolean(data?.partial) && full === undefined && !fullError;
+  // Shell is enough to paint. The full read (roster, votes) fills the page
+  // after the splash leaves — waiting on it left phones on the frame.
   const homeScreenHolding =
     phase === 'loading' ||
     (phase !== 'signed-out' &&
       phase !== 'signup' &&
       phase !== 'profile-unavailable' &&
       phase !== 'home-unavailable' &&
-      (!data || waitingForFull));
-  useBootHold('home-screen', homeScreenHolding);
+      !data);
+  useBootHold('home-screen', homeScreenHolding, HOME_SCREEN_HOLD_MS);
 
   useEffect(() => {
     if (phase !== 'signup') return;

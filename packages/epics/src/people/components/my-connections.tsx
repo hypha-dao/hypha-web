@@ -1932,6 +1932,9 @@ function sameChannelSnapshots(
   return true;
 }
 
+/** A hung Matrix sync must not pin the opening splash. */
+const MESSAGES_LIST_HOLD_MS = 4_000;
+
 export function MyConnections({
   section = 'messages',
   spaceSlug,
@@ -2763,9 +2766,12 @@ export function MyConnections({
     !listSettled && !dataReady && rows.length === 0 && channels.length === 0;
   const messagesHolding =
     section === 'messages' &&
+    !embedded &&
     listLoading &&
     (isAuthLoading || isLoadingJwt || isAuthenticated || isConnecting);
-  useBootHold('messages-list', messagesHolding);
+  // The side panel is not the first screen. A hung Matrix sync must not pin
+  // the splash on the space behind it.
+  useBootHold('messages-list', messagesHolding, MESSAGES_LIST_HOLD_MS);
   useEffect(() => {
     if (!listSettled || !inboxAccountId || !client) return;
     if (restoredInboxAccount.current !== inboxAccountId) return;
