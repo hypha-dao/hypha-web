@@ -5765,6 +5765,7 @@
       "invalidAdminAddress": "Ungültige Admin-Adresse",
       "mustBeInteger": "Muss eine ganze Zahl sein",
       "wholeMeters": "Geben Sie eine ganze Zahl Zähler ein",
+      "tooManyMeters": "Ein Mitglied kann höchstens {max} Zähler haben",
       "sourceNameRequired": "Quellenname ist erforderlich",
       "priceGreaterThanZero": "Geben Sie einen Preis größer als 0 ein (max. 2 Dezimalstellen, z. B. 0,11)",
       "addOwner": "Mindestens einen Eigentümer hinzufügen",

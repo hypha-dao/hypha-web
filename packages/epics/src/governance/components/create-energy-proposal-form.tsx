@@ -159,16 +159,28 @@ export const CreateEnergyProposalForm = <T extends EnergyProposalBaseFields>({
       return;
     }
 
-    const payload = mapPayload(data);
+    let payload: JsonValue;
+    let extraTransactions: ReadonlyArray<ProposalExtraTransaction> | undefined;
+    try {
+      payload = mapPayload(data);
+      extraTransactions = buildExtraTransactions
+        ? await buildExtraTransactions(data)
+        : undefined;
+    } catch (error) {
+      form.setError('root', {
+        message:
+          error instanceof Error
+            ? error.message
+            : tEnergy('forms.spaceRequired'),
+      });
+      return;
+    }
+
     const descriptionWithMarker = appendEnergyProposalMarker(
       data.description,
       label,
       payload,
     );
-
-    const extraTransactions = buildExtraTransactions
-      ? await buildExtraTransactions(data)
-      : undefined;
 
     await createAgreement({
       ...data,
@@ -224,6 +236,11 @@ export const CreateEnergyProposalForm = <T extends EnergyProposalBaseFields>({
           />
           {plugin}
           <Separator />
+          {form.formState.errors.root?.message ? (
+            <p className="text-destructive text-2" role="alert">
+              {form.formState.errors.root.message}
+            </p>
+          ) : null}
           <div className="flex justify-end w-full">
             <Button type="submit">{tAgreementFlow('buttons.publish')}</Button>
           </div>

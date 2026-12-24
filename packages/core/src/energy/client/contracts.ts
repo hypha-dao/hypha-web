@@ -684,6 +684,9 @@ export const ENERGY_ADD_MEMBER_ERRORS = {
   INVALID_METER_COUNT: 'Invalid unsigned integer',
 } as const;
 
+/** Upper bound for one member's meter count on the Add Energy Member path. */
+export const ENERGY_MAX_MEMBER_METER_COUNT = 100;
+
 export type EnergyAddMemberInput = {
   proxy: string;
   memberAddress: string;
@@ -733,7 +736,11 @@ export const allocateNextEnergyDeviceIds = (
   meterCount: number,
   occupiedDeviceIds: Iterable<bigint | number | string>,
 ): bigint[] => {
-  if (!Number.isInteger(meterCount) || meterCount < 0) {
+  if (
+    !Number.isInteger(meterCount) ||
+    meterCount < 0 ||
+    meterCount > ENERGY_MAX_MEMBER_METER_COUNT
+  ) {
     throw new Error(ENERGY_ADD_MEMBER_ERRORS.INVALID_METER_COUNT);
   }
   if (meterCount === 0) return [];
@@ -779,7 +786,11 @@ export type PreparedAddEnergyMember = {
 
 const parseMeterCount = (value: string | number): number => {
   if (typeof value === 'number') {
-    if (!Number.isInteger(value) || value < 0) {
+    if (
+      !Number.isInteger(value) ||
+      value < 0 ||
+      value > ENERGY_MAX_MEMBER_METER_COUNT
+    ) {
       throw new Error(ENERGY_ADD_MEMBER_ERRORS.INVALID_METER_COUNT);
     }
     return value;
@@ -788,14 +799,23 @@ const parseMeterCount = (value: string | number): number => {
   if (!/^\d+$/.test(trimmed)) {
     throw new Error(ENERGY_ADD_MEMBER_ERRORS.INVALID_METER_COUNT);
   }
-  return Number(trimmed);
+  const parsed = Number(trimmed);
+  if (
+    !Number.isInteger(parsed) ||
+    parsed < 0 ||
+    parsed > ENERGY_MAX_MEMBER_METER_COUNT
+  ) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.INVALID_METER_COUNT);
+  }
+  return parsed;
 };
 
 /**
  * Collect device IDs that must not be reused: every current member's meters
  * plus the community export device (when set). Fails closed when the roster
  * cannot be trusted — missing members, a failed `getMemberAddresses` read,
- * or a member whose `deviceIds` did not load.
+ * a member whose `deviceIds` did not load, or a missing/failed
+ * `getExportDeviceId` read. An explicit export ID of `0` still means unset.
  */
 export const collectOccupiedEnergyDeviceIds = (
   input: Pick<
@@ -840,6 +860,9 @@ export const collectOccupiedEnergyDeviceIds = (
     }
   }
 
+  if (input.exportDeviceId == null) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.ROSTER_UNAVAILABLE);
+  }
   const exportId = toBigInt(input.exportDeviceId);
   if (exportId > 0n) occupied.push(exportId);
 

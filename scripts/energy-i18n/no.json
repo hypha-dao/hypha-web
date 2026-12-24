@@ -312,6 +312,7 @@
     "invalidAdminAddress": "Ugyldig administratoradresse",
     "mustBeInteger": "Må være et heltall",
     "wholeMeters": "Angi et helt antall målere",
+    "tooManyMeters": "Et medlem kan ha høyst {max} målere",
     "sourceNameRequired": "Kildenavn er påkrevd",
     "priceGreaterThanZero": "Angi en pris høyere enn 0 (maks 2 desimaler, f.eks. 0.11)",
     "addOwner": "Legg til minst én eier",

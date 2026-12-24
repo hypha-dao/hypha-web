@@ -5764,6 +5764,7 @@
       "invalidAdminAddress": "Endereço de administrador inválido",
       "mustBeInteger": "Deve ser um número inteiro",
       "wholeMeters": "Introduza um número inteiro de contadores",
+      "tooManyMeters": "Um membro pode ter no máximo {max} contadores",
       "sourceNameRequired": "O nome da fonte é obrigatório",
       "priceGreaterThanZero": "Introduza um preço superior a 0 (máx. 2 casas decimais, ex.: 0,11)",
       "addOwner": "Adicione pelo menos um proprietário",

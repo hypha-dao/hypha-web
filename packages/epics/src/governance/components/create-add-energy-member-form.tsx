@@ -6,6 +6,7 @@ import { z } from 'zod';
 import {
   createAgreementFiles,
   ENERGY_ADD_MEMBER_ERRORS,
+  ENERGY_MAX_MEMBER_METER_COUNT,
   prepareAddEnergyMemberOnChain,
   schemaCreateAgreementForm,
   type Person,
@@ -66,9 +67,12 @@ export const CreateAddEnergyMemberForm = ({
           meterCount: z
             .string()
             .trim()
+            .refine((value) => /^\d+$/.test(value), t('validation.wholeMeters'))
             .refine(
-              (value) => /^\d+$/.test(value),
-              t('validation.wholeMeters'),
+              (value) => Number(value) <= ENERGY_MAX_MEMBER_METER_COUNT,
+              t('validation.tooManyMeters', {
+                max: ENERGY_MAX_MEMBER_METER_COUNT,
+              }),
             ),
         }),
       }),
@@ -98,6 +102,13 @@ export const CreateAddEnergyMemberForm = ({
       }
       if (message === ENERGY_ADD_MEMBER_ERRORS.ROSTER_UNAVAILABLE) {
         throw new Error(t('forms.energyRosterUnavailable'));
+      }
+      if (message === ENERGY_ADD_MEMBER_ERRORS.INVALID_METER_COUNT) {
+        throw new Error(
+          t('validation.tooManyMeters', {
+            max: ENERGY_MAX_MEMBER_METER_COUNT,
+          }),
+        );
       }
       throw error;
     }

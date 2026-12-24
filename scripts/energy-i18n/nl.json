@@ -312,6 +312,7 @@
     "invalidAdminAddress": "Ongeldig beheerdersadres",
     "mustBeInteger": "Moet een geheel getal zijn",
     "wholeMeters": "Voer een geheel aantal meters in",
+    "tooManyMeters": "Een lid kan maximaal {max} meters hebben",
     "sourceNameRequired": "Bronnaam is vereist",
     "priceGreaterThanZero": "Voer een prijs in die groter is dan 0 (max. 2 decimalen, bijvoorbeeld 0,11)",
     "addOwner": "Voeg ten minste één eigenaar toe",

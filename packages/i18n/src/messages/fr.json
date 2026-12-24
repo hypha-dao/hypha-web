@@ -5762,6 +5762,7 @@
       "invalidAdminAddress": "Adresse admin invalide",
       "mustBeInteger": "Doit être un entier",
       "wholeMeters": "Saisissez un nombre entier de compteurs",
+      "tooManyMeters": "Un membre peut avoir au plus {max} compteurs",
       "sourceNameRequired": "Le nom de la source est requis",
       "priceGreaterThanZero": "Saisissez un prix supérieur à 0 (2 décimales max., ex. 0,11)",
       "addOwner": "Ajoutez au moins un propriétaire",

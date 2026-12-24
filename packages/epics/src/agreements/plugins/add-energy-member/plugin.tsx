@@ -8,7 +8,11 @@ import {
   FormMessage,
   Input,
 } from '@hypha-platform/ui';
-import type { Person, Space } from '@hypha-platform/core/client';
+import {
+  ENERGY_MAX_MEMBER_METER_COUNT,
+  type Person,
+  type Space,
+} from '@hypha-platform/core/client';
 import { useTranslations } from 'next-intl';
 import { useFormContext } from 'react-hook-form';
 import { RecipientField } from '../components/common/recipient-field';
@@ -58,6 +62,7 @@ export const AddEnergyMemberPlugin = ({
                 <Input
                   type="number"
                   min={0}
+                  max={ENERGY_MAX_MEMBER_METER_COUNT}
                   className="w-28"
                   placeholder={t('meterPlaceholder')}
                   value={field.value ?? ''}

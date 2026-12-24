@@ -3,6 +3,7 @@ import { decodeFunctionData } from 'viem';
 
 import {
   ENERGY_ADD_MEMBER_ERRORS,
+  ENERGY_MAX_MEMBER_METER_COUNT,
   allocateNextEnergyDeviceIds,
   buildAddMemberTransaction,
   collectOccupiedEnergyDeviceIds,
@@ -55,6 +56,22 @@ describe('allocateNextEnergyDeviceIds', () => {
       ENERGY_ADD_MEMBER_ERRORS.INVALID_METER_COUNT,
     );
   });
+
+  it('rejects a meter count above the supported maximum', () => {
+    expect(() =>
+      allocateNextEnergyDeviceIds(ENERGY_MAX_MEMBER_METER_COUNT + 1, []),
+    ).toThrow(ENERGY_ADD_MEMBER_ERRORS.INVALID_METER_COUNT);
+  });
+
+  it('allocates up to the supported maximum without entering an unbounded loop', () => {
+    const allocated = allocateNextEnergyDeviceIds(
+      ENERGY_MAX_MEMBER_METER_COUNT,
+      [],
+    );
+    expect(allocated).toHaveLength(ENERGY_MAX_MEMBER_METER_COUNT);
+    expect(allocated[0]).toBe(1n);
+    expect(allocated.at(-1)).toBe(BigInt(ENERGY_MAX_MEMBER_METER_COUNT));
+  });
 });
 
 describe('collectOccupiedEnergyDeviceIds', () => {
@@ -102,6 +119,27 @@ describe('collectOccupiedEnergyDeviceIds', () => {
   it('fails closed when the roster array is missing', () => {
     expect(() =>
       collectOccupiedEnergyDeviceIds({
+        memberDetails: [],
+        memberAddressesOk: true,
+      }),
+    ).toThrow(ENERGY_ADD_MEMBER_ERRORS.ROSTER_UNAVAILABLE);
+  });
+
+  it('fails closed when the export device ID did not load', () => {
+    expect(() =>
+      collectOccupiedEnergyDeviceIds({
+        existingMemberAddresses: [],
+        memberDetails: [],
+        memberAddressesOk: true,
+        exportDeviceId: null,
+      }),
+    ).toThrow(ENERGY_ADD_MEMBER_ERRORS.ROSTER_UNAVAILABLE);
+  });
+
+  it('fails closed when the export device ID is omitted', () => {
+    expect(() =>
+      collectOccupiedEnergyDeviceIds({
+        existingMemberAddresses: [],
         memberDetails: [],
         memberAddressesOk: true,
       }),
@@ -222,6 +260,7 @@ describe('prepareAddEnergyMemberOnChain — proposal submission path', () => {
       existingMemberAddresses: [],
       memberDetails: [],
       memberAddressesOk: true,
+      exportDeviceId: 0,
     });
     expect(prepared.deviceIds).toEqual([]);
     const decoded = decodeAddMember(prepared.transaction.data);
@@ -275,6 +314,34 @@ describe('prepareAddEnergyMemberOnChain — proposal submission path', () => {
         existingMemberAddresses: [EXISTING],
         memberDetails: [{ address: EXISTING, deviceIds: null }],
         memberAddressesOk: true,
+      }),
+    ).toThrow(ENERGY_ADD_MEMBER_ERRORS.ROSTER_UNAVAILABLE);
+  });
+
+  it('rejects a meter count above the supported maximum', () => {
+    expect(() =>
+      prepareAddEnergyMemberOnChain({
+        proxy: PROXY,
+        memberAddress: MEMBER,
+        meterCount: String(ENERGY_MAX_MEMBER_METER_COUNT + 1),
+        existingMemberAddresses: [],
+        memberDetails: [],
+        memberAddressesOk: true,
+        exportDeviceId: 0,
+      }),
+    ).toThrow(ENERGY_ADD_MEMBER_ERRORS.INVALID_METER_COUNT);
+  });
+
+  it('rejects a missing export device ID instead of allocating over it', () => {
+    expect(() =>
+      prepareAddEnergyMemberOnChain({
+        proxy: PROXY,
+        memberAddress: MEMBER,
+        meterCount: 1,
+        existingMemberAddresses: [],
+        memberDetails: [],
+        memberAddressesOk: true,
+        exportDeviceId: null,
       }),
     ).toThrow(ENERGY_ADD_MEMBER_ERRORS.ROSTER_UNAVAILABLE);
   });

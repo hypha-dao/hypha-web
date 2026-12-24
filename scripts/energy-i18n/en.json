@@ -314,6 +314,7 @@
     "invalidAdminAddress": "Invalid admin address",
     "mustBeInteger": "Must be an integer",
     "wholeMeters": "Enter a whole number of meters",
+    "tooManyMeters": "A member can have at most {max} meters",
     "sourceNameRequired": "Source name is required",
     "priceGreaterThanZero": "Enter a price greater than 0 (max 2 decimals, e.g. 0.11)",
     "addOwner": "Add at least one owner",
