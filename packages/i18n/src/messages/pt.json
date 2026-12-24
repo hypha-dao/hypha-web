@@ -5701,6 +5701,8 @@
       "spaceRequired": "O espaço é obrigatório para criar uma proposta.",
       "executorNotLoaded": "O executor do espaço ainda não foi carregado. Tente novamente dentro de momentos.",
       "noEnergyCommunity": "Este espaço ainda não tem uma comunidade de energia ou ainda está a sincronizar. Tente novamente dentro de momentos.",
+      "alreadyEnergyMember": "Este endereço já é membro de energia desta comunidade.",
+      "energyRosterUnavailable": "Não foi possível carregar a lista de contadores da comunidade. Tente novamente dentro de momentos.",
       "stickyHeaders": {
         "addEnergyMember": "Criar proposta de adicionar membro de energia",
         "enableEnergyCommunity": "Criar proposta de ativar comunidade de energia",

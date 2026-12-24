@@ -5,18 +5,22 @@ import { useTranslations } from 'next-intl';
 import { z } from 'zod';
 import {
   createAgreementFiles,
+  ENERGY_ADD_MEMBER_ERRORS,
+  prepareAddEnergyMemberOnChain,
   schemaCreateAgreementForm,
   type Person,
   type Space,
 } from '@hypha-platform/core/client';
 import { CreateEnergyProposalForm } from './create-energy-proposal-form';
 import { AddEnergyMemberPlugin } from '../../agreements/plugins/add-energy-member/plugin';
+import { useSpaceEnergy } from '../../treasury/hooks/use-space-energy';
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 
 export const CreateAddEnergyMemberForm = ({
   spaceId,
   web3SpaceId,
+  spaceSlug,
   successfulUrl,
   backUrl,
   members = [],
@@ -24,6 +28,7 @@ export const CreateAddEnergyMemberForm = ({
 }: {
   spaceId: number | undefined | null;
   web3SpaceId: number | undefined | null;
+  spaceSlug: string;
   successfulUrl: string;
   backUrl?: string;
   members?: Person[];
@@ -31,6 +36,8 @@ export const CreateAddEnergyMemberForm = ({
 }) => {
   const tAgreementFlow = useTranslations('AgreementFlow');
   const t = useTranslations('Energy');
+  const { data: spaceEnergy } = useSpaceEnergy(spaceSlug);
+  const communityProxyAddress = spaceEnergy?.activation?.communityProxyAddress;
   const spaceMemberAddresses = React.useMemo(() => {
     const addresses = new Set<string>();
     for (const member of members) {
@@ -70,6 +77,32 @@ export const CreateAddEnergyMemberForm = ({
 
   type FormValues = z.infer<typeof schema>;
 
+  const prepareOnChain = (values: FormValues) => {
+    try {
+      return prepareAddEnergyMemberOnChain({
+        proxy: communityProxyAddress,
+        memberAddress: values.energyMember.recipient,
+        meterCount: values.energyMember.meterCount,
+        existingMemberAddresses: spaceEnergy?.members,
+        memberDetails: spaceEnergy?.memberDetails,
+        memberAddressesOk: spaceEnergy?.memberAddressesOk,
+        exportDeviceId: spaceEnergy?.roles?.exportDeviceId,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message === ENERGY_ADD_MEMBER_ERRORS.NO_COMMUNITY) {
+        throw new Error(t('forms.noEnergyCommunity'));
+      }
+      if (message === ENERGY_ADD_MEMBER_ERRORS.MEMBER_EXISTS) {
+        throw new Error(t('forms.alreadyEnergyMember'));
+      }
+      if (message === ENERGY_ADD_MEMBER_ERRORS.ROSTER_UNAVAILABLE) {
+        throw new Error(t('forms.energyRosterUnavailable'));
+      }
+      throw error;
+    }
+  };
+
   return (
     <CreateEnergyProposalForm<FormValues>
       schema={schema}
@@ -86,14 +119,26 @@ export const CreateAddEnergyMemberForm = ({
           energyMember: { recipient: '', meterCount: '0' },
         } as Partial<FormValues>
       }
-      mapPayload={(values) => ({
-        members: [
-          t('optimization.metersPerMember', {
-            address: values.energyMember.recipient,
-            count: Number(values.energyMember.meterCount || '0'),
-          }),
-        ],
-      })}
+      mapPayload={(values) => {
+        const prepared = prepareOnChain(values);
+        return {
+          contractMethod: 'addMember',
+          communityProxyAddress: prepared.proxy,
+          members: [
+            t('optimization.metersPerMember', {
+              address: prepared.memberAddress,
+              count: prepared.deviceIds.length,
+            }),
+          ],
+          memberAddress: prepared.memberAddress,
+          deviceIds: prepared.deviceIds.map(String),
+          metadataHash: prepared.metadataHash,
+        };
+      }}
+      buildExtraTransactions={(values) => {
+        const prepared = prepareOnChain(values);
+        return [prepared.transaction];
+      }}
     />
   );
 };

@@ -69,8 +69,9 @@ interface CreateEnergyProposalFormProps<T extends EnergyProposalBaseFields> {
   /**
    * Optional builder that produces additional on-chain transactions to attach
    * to the DAO proposal. These execute via the space executor when the
-   * proposal passes. Used by Enable Energy Community to trigger
-   * `EnergyPPAv2Factory.deployCommunity`.
+   * proposal passes. Used by Enable Energy Community (`deployCommunity`),
+   * Add Energy Member (`addMember` on the PPA proxy), Change Energy
+   * Optimization, and Whitelist Energy Settlement.
    */
   buildExtraTransactions?: (
     values: T,

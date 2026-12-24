@@ -43,6 +43,7 @@ export default async function CreateAddEnergyMemberProposalPage({
         backUrl={backUrl}
         spaceId={spaceFromDb.id}
         web3SpaceId={spaceFromDb.web3SpaceId}
+        spaceSlug={id}
         members={members}
         spaces={spaces}
       />

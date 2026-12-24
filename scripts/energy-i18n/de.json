@@ -249,6 +249,8 @@
     "spaceRequired": "Ein Space ist erforderlich, um einen Vorschlag zu erstellen.",
     "executorNotLoaded": "Space-Executor ist noch nicht geladen. Bitte versuchen Sie es in einem Moment erneut.",
     "noEnergyCommunity": "Dieser Space hat noch keine Energiegemeinschaft oder sie wird noch synchronisiert. Bitte versuchen Sie es in einem Moment erneut.",
+    "alreadyEnergyMember": "Diese Adresse ist bereits Energiemitglied dieser Gemeinschaft.",
+    "energyRosterUnavailable": "Die Zählerliste der Gemeinschaft konnte nicht geladen werden. Bitte versuchen Sie es in einem Moment erneut.",
     "stickyHeaders": {
       "addEnergyMember": "Vorschlag „Energiemitglied hinzufügen“ erstellen",
       "enableEnergyCommunity": "Vorschlag „Energiegemeinschaft aktivieren“ erstellen",
