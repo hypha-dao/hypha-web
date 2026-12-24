@@ -947,7 +947,7 @@
     "today": "Today",
     "thisWeek": "This week",
     "signalsPageTitle": "Signals this week ({count})",
-    "signalsPageSubtitle": "Signals from the last 7 days across your spaces, newest first.",
+    "signalsPageSubtitle": "Signals from the last 7 days across your spaces: closest deadline first, then newest.",
     "signalsTruncated": "Showing the newest {shown} of {total}.",
     "gettingStarted": "Getting started",
     "stepProfileTitle": "Complete your profile",

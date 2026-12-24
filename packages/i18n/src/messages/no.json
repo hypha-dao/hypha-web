@@ -455,7 +455,7 @@
     "today": "I dag",
     "thisWeek": "Denne uken",
     "signalsPageTitle": "Signaler denne uken ({count})",
-    "signalsPageSubtitle": "Signaler fra de siste 7 dagene i spacene dine, nyeste først.",
+    "signalsPageSubtitle": "Signaler fra de siste 7 dagene i spacene dine: nærmeste frist først, deretter de nyeste.",
     "signalsTruncated": "Viser de {shown} nyeste av {total}.",
     "gettingStarted": "Kom i gang",
     "stepProfileTitle": "Fullfør profilen din",

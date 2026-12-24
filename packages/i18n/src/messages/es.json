@@ -455,7 +455,7 @@
     "today": "Hoy",
     "thisWeek": "Esta semana",
     "signalsPageTitle": "Señales de esta semana ({count})",
-    "signalsPageSubtitle": "Señales de los últimos 7 días en tus espacios, las más recientes primero.",
+    "signalsPageSubtitle": "Señales de los últimos 7 días en tus espacios: primero el plazo más cercano, luego las más recientes.",
     "signalsTruncated": "Se muestran las {shown} más recientes de {total}.",
     "gettingStarted": "Primeros pasos",
     "stepProfileTitle": "Completa tu perfil",

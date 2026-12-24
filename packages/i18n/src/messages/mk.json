@@ -455,7 +455,7 @@
     "today": "Денес",
     "thisWeek": "Оваа недела",
     "signalsPageTitle": "Сигнали оваа недела ({count})",
-    "signalsPageSubtitle": "Сигнали од последните 7 дена во твоите простори, најновите прво.",
+    "signalsPageSubtitle": "Сигнали од последните 7 дена во твоите простори: прво најблискиот рок, потоа најновите.",
     "signalsTruncated": "Се прикажуваат најновите {shown} од {total}.",
     "gettingStarted": "Почеток",
     "stepProfileTitle": "Пополни го профилот",

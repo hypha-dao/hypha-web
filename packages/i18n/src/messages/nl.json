@@ -455,7 +455,7 @@
     "today": "Vandaag",
     "thisWeek": "Deze week",
     "signalsPageTitle": "Signalen deze week ({count})",
-    "signalsPageSubtitle": "Signalen van de afgelopen 7 dagen uit je spaces, nieuwste eerst.",
+    "signalsPageSubtitle": "Signalen van de afgelopen 7 dagen uit je spaces: eerstvolgende deadline eerst, dan de nieuwste.",
     "signalsTruncated": "De nieuwste {shown} van {total} worden getoond.",
     "gettingStarted": "Aan de slag",
     "stepProfileTitle": "Maak je profiel compleet",

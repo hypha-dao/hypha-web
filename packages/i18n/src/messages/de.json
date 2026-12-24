@@ -455,7 +455,7 @@
     "today": "Heute",
     "thisWeek": "Diese Woche",
     "signalsPageTitle": "Signale dieser Woche ({count})",
-    "signalsPageSubtitle": "Signale der letzten 7 Tage aus deinen Spaces, neueste zuerst.",
+    "signalsPageSubtitle": "Signale der letzten 7 Tage aus deinen Spaces: nächste Frist zuerst, dann die neuesten.",
     "signalsTruncated": "Die neuesten {shown} von {total} werden angezeigt.",
     "gettingStarted": "Erste Schritte",
     "stepProfileTitle": "Vervollständige dein Profil",
