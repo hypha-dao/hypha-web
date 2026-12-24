@@ -1,4 +1,7 @@
-import type { MemberHomeOpenChat } from './member-home-people';
+import type {
+  MemberHomeHandoff,
+  MemberHomeOpenChat,
+} from './member-home-people';
 
 /**
  * Chat and call handlers register only after the people chunk mounts.
@@ -14,12 +17,12 @@ export function createQueuedPersonAction() {
       const pending = waiters.splice(0, waiters.length);
       for (const resume of pending) resume(next);
     },
-    invoke: ((person) => {
-      if (handler) return handler(person);
+    invoke: ((person, handoff?: MemberHomeHandoff) => {
+      if (handler) return handler(person, handoff);
       return new Promise<boolean>((resolve, reject) => {
         waiters.push((ready) => {
           try {
-            Promise.resolve(ready(person)).then(resolve, reject);
+            Promise.resolve(ready(person, handoff)).then(resolve, reject);
           } catch (error) {
             reject(error);
           }
@@ -32,6 +35,38 @@ export function createQueuedPersonAction() {
       for (const resume of pending) {
         resume(async () => false);
       }
+    },
+  };
+}
+
+/**
+ * Wraps person actions so `onHandedOff` runs once an action resolves with the
+ * person's conversation open beside the caller: the action resolved true, or
+ * reported the handoff through the callback it was given for that call
+ * (Start a conversation resolves false). Each call has its own callback, so
+ * one call's handoff never counts for another. A failed action leaves the
+ * caller as it was. `invalidate()` (the caller closed or unmounted) stops
+ * actions already running from handing off, so one that finishes after a
+ * reopen cannot close it.
+ */
+export function createPersonHandoff(onHandedOff: () => void) {
+  let generation = 0;
+  return {
+    invalidate() {
+      generation += 1;
+    },
+    wrap(action: MemberHomeOpenChat): MemberHomeOpenChat {
+      return async (person) => {
+        const started = generation;
+        let handedOff = false;
+        const opened = await action(person, {
+          onHandoff: () => {
+            handedOff = true;
+          },
+        });
+        if ((opened || handedOff) && generation === started) onHandedOff();
+        return opened;
+      };
     },
   };
 }

@@ -11,17 +11,14 @@ import {
   ArrowLeftRight,
   Building2,
   House,
-  LayoutDashboard,
   LayoutGrid,
   Globe2,
   MessagesSquare,
   Network,
   PenLine,
   Plus,
-  Rows3,
   Settings,
   Users,
-  Zap,
   Wallet,
 } from 'lucide-react';
 import {
@@ -31,7 +28,6 @@ import {
 } from '@hypha-platform/core/space/screen-layout';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useMe, useSpaceBySlug } from '@hypha-platform/core/client';
-import { MEMBER_ENERGY_MEMBERSHIP_SWR } from '@hypha-platform/core/energy-home';
 import type { Locale } from '@hypha-platform/i18n';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -69,13 +65,6 @@ import {
 } from './messages-section-nav';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import { useSpaceEnergy } from '../../treasury/hooks/use-space-energy';
-import { useMemberEnergyCommunities } from './member-home-energy-panel';
-import {
-  HOME_VIEW_EVENT,
-  readHomeView,
-  writeHomeView,
-  type HomeView,
-} from './member-home-view';
 import { useMessagesScreenCount } from './my-connections';
 import {
   shouldShowMessagesNav,
@@ -131,8 +120,6 @@ export function MobileTabBar({
   const tNetwork = useTranslations('NetworkExchange');
   const tMyWallet = useTranslations('MyWallet');
   const tConnections = useTranslations('Connections');
-  const tHome = useTranslations('MemberHome');
-  const tEnergy = useTranslations('MemberHome.energy');
   const tTreasury = useTranslations('TreasuryTab');
   const tSelectNavigation = useTranslations('SelectNavigationAction');
   const tSpaces = useTranslations('Spaces');
@@ -148,34 +135,17 @@ export function MobileTabBar({
     pathname === `/${lang}/my-dashboard/` ||
     pathname === `/${lang}/home` ||
     pathname === `/${lang}/home/`;
-  const { communities: energyCommunities } = useMemberEnergyCommunities(
-    person?.slug,
-    MEMBER_ENERGY_MEMBERSHIP_SWR,
-  );
-  const showEnergy = energyCommunities.length > 0;
   const { data: membership } = useMemberIntelligence();
   const memberSpaces = membership?.spaces ?? [];
   const singleSpace = memberSpaces.length === 1 ? memberSpaces[0] : null;
   const { isAuthenticated, logout } = useAuthentication();
   const { resolvedTheme, setTheme } = useTheme();
   const [createOpen, setCreateOpen] = useState(false);
-  const [homeView, setHomeView] = useState<HomeView>('ai');
   const [mounted, setMounted] = useState(false);
   const unreadCount = useMessagesScreenCount();
 
   useEffect(() => {
     setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    const sync = () => setHomeView(readHomeView());
-    sync();
-    window.addEventListener(HOME_VIEW_EVENT, sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener(HOME_VIEW_EVENT, sync);
-      window.removeEventListener('storage', sync);
-    };
   }, []);
 
   useEffect(() => {
@@ -299,11 +269,7 @@ export function MobileTabBar({
   const showAppMenu = useFocusBar || showMemberTabs;
   const appTabCount = useFocusBar
     ? (focusMenu?.root.length ?? 0) + (showFocusNounTab ? 1 : 0)
-    : 2 +
-      Number(showNetworkTab) +
-      Number(showEnergy) +
-      Number(showMessages) +
-      Number(showSpaces);
+    : 2 + Number(showNetworkTab) + Number(showMessages) + Number(showSpaces);
 
   const dashboardHref = `/${lang}/home`;
   const connectionsHref = `/${lang}/messages`;
@@ -322,8 +288,7 @@ export function MobileTabBar({
     ? `/${lang}/profile/${person.slug}`
     : `/${lang}/profile/signup`;
 
-  const dashboardActive = !createOpen && onHome && homeView !== 'energy';
-  const energyActive = !createOpen && onHome && homeView === 'energy';
+  const dashboardActive = !createOpen && onHome;
   // Member inbox only. A space Messages screen (`/dho/{slug}/messages`)
   // shares the segment and must not light this strip or the app Messages tab.
   const connectionsActive = !createOpen && isMessagesSectionPath(pathname);
@@ -344,25 +309,6 @@ export function MobileTabBar({
     onClick?: () => void;
   };
   const memberSecondaryStrip = useMemo((): StripItem[] => {
-    if (onHome && homeView !== 'energy') {
-      return [
-        {
-          key: 'classic',
-          label: tHome('viewClassic'),
-          active: homeView === 'classic',
-          icon: <Rows3 className={subIconClass} strokeWidth={1.5} />,
-          onClick: () =>
-            writeHomeView(homeView === 'classic' ? 'ai' : 'classic'),
-        },
-        {
-          key: 'field',
-          label: tHome('viewField'),
-          active: homeView === 'field',
-          icon: <LayoutDashboard className={subIconClass} strokeWidth={1.5} />,
-          onClick: () => writeHomeView(homeView === 'field' ? 'ai' : 'field'),
-        },
-      ];
-    }
     if (walletActive) {
       return buildWalletSectionNavItems(walletHref).map((item) => {
         const Icon = item.icon;
@@ -412,14 +358,11 @@ export function MobileTabBar({
   }, [
     connectionsActive,
     connectionsHref,
-    homeView,
     networkActive,
     networkHref,
-    onHome,
     pathname,
     t,
     tConnections,
-    tHome,
     tMyWallet,
     tNetwork,
     walletActive,
@@ -627,24 +570,8 @@ export function MobileTabBar({
                 label={t('myDashboard')}
                 active={dashboardActive}
                 prefetch={toScreenLinkPrefetch(prefetchNav)}
-                onClick={() => {
-                  writeHomeView('ai');
-                  setCreateOpen(false);
-                }}
+                onClick={() => setCreateOpen(false)}
                 icon={<House className={iconClass} strokeWidth={1.25} />}
-              />
-            ) : null}
-            {showMemberTabs && showEnergy ? (
-              <TabLink
-                href={dashboardHref}
-                label={tEnergy('title')}
-                active={energyActive}
-                prefetch={toScreenLinkPrefetch(prefetchNav)}
-                onClick={() => {
-                  writeHomeView('energy');
-                  setCreateOpen(false);
-                }}
-                icon={<Zap className={iconClass} strokeWidth={1.25} />}
               />
             ) : null}
             {showMemberTabs && showMessages ? (

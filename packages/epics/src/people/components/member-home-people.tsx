@@ -28,7 +28,13 @@ type HomePerson = {
   spaceSlug?: string | null;
 };
 
-export type MemberHomeOpenChat = (person: HomePerson) => Promise<boolean>;
+/** Told when this call opened the person's conversation in the sidebar. */
+export type MemberHomeHandoff = { onHandoff?: () => void };
+
+export type MemberHomeOpenChat = (
+  person: HomePerson,
+  handoff?: MemberHomeHandoff,
+) => Promise<boolean>;
 
 type MemberHomePeopleProps = {
   people: HomePerson[];
@@ -151,8 +157,13 @@ export function MemberHomePeople({
     }
   }
 
-  async function openPersonChat(person: HomePerson): Promise<boolean> {
-    const run = openChainRef.current.then(() => openPersonChatNow(person));
+  async function openPersonChat(
+    person: HomePerson,
+    handoff?: MemberHomeHandoff,
+  ): Promise<boolean> {
+    const run = openChainRef.current.then(() =>
+      openPersonChatNow(person, handoff),
+    );
     openChainRef.current = run.then(
       () => undefined,
       () => undefined,
@@ -160,7 +171,10 @@ export function MemberHomePeople({
     return run;
   }
 
-  async function openPersonChatNow(person: HomePerson): Promise<boolean> {
+  async function openPersonChatNow(
+    person: HomePerson,
+    handoff?: MemberHomeHandoff,
+  ): Promise<boolean> {
     setNotice(null);
     const title = labelOf(person, fallbackName);
     try {
@@ -169,11 +183,13 @@ export function MemberHomePeople({
       if (result.status === 'ready') {
         rememberPersonDirectRoom(person.id, result.roomId);
         showRoom(result.roomId, title, person);
+        handoff?.onHandoff?.();
         return true;
       }
       // Listed people still open Start-a-conversation when no mxid/room yet.
       // Never surface "That person does not have chat yet." for a list tap.
       showRoom(null, title, person);
+      handoff?.onHandoff?.();
       return false;
     } catch {
       setNotice(t('matrixFailed'));
@@ -184,12 +200,15 @@ export function MemberHomePeople({
   openPersonChatRef.current = openPersonChat;
 
   useEffect(() => {
-    onOpenChatReady?.((person) => openPersonChatRef.current(person));
+    onOpenChatReady?.((person, handoff) =>
+      openPersonChatRef.current(person, handoff),
+    );
   }, [onOpenChatReady]);
 
   async function openPersonMedia(
     person: HomePerson,
     video: boolean,
+    handoff?: MemberHomeHandoff,
   ): Promise<boolean> {
     setNotice(null);
     const title = labelOf(person, fallbackName);
@@ -205,6 +224,7 @@ export function MemberHomePeople({
       await start(result.roomId, null, undefined, jwt, {
         roomTitle: title,
       });
+      handoff?.onHandoff?.();
       return true;
     } catch {
       setNotice(t('callFailed'));
@@ -212,15 +232,21 @@ export function MemberHomePeople({
     }
   }
 
-  openPersonCallRef.current = (person) => openPersonMedia(person, false);
-  openPersonVideoRef.current = (person) => openPersonMedia(person, true);
+  openPersonCallRef.current = (person, handoff) =>
+    openPersonMedia(person, false, handoff);
+  openPersonVideoRef.current = (person, handoff) =>
+    openPersonMedia(person, true, handoff);
 
   useEffect(() => {
-    onOpenCallReady?.((person) => openPersonCallRef.current(person));
+    onOpenCallReady?.((person, handoff) =>
+      openPersonCallRef.current(person, handoff),
+    );
   }, [onOpenCallReady]);
 
   useEffect(() => {
-    onOpenVideoReady?.((person) => openPersonVideoRef.current(person));
+    onOpenVideoReady?.((person, handoff) =>
+      openPersonVideoRef.current(person, handoff),
+    );
   }, [onOpenVideoReady]);
 
   useEffect(() => {

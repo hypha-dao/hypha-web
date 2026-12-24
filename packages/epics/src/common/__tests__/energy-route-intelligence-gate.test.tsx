@@ -198,7 +198,8 @@ const SWR_CALLERS = [
   'packages/epics/src/people/components/space-invite-arrival.tsx',
   'apps/web/src/app/(main)/[lang]/my-dashboard/attention/attention-route.tsx',
   'apps/web/src/app/(main)/[lang]/my-dashboard/notifications/notifications-route.tsx',
-  'apps/web/src/app/(main)/[lang]/my-dashboard/member-home-page.tsx',
+  // Hypha AI modal on Home, only while it is open.
+  'packages/epics/src/people/components/member-home-chat-modal.tsx',
   'packages/epics/src/people/components/my-connections.tsx',
   'packages/epics/src/common/human-chat-panel/human-chat-panel-group-menu.tsx',
   'packages/epics/src/common/member-intelligence-swr.ts',
@@ -209,7 +210,6 @@ const DIRECT_FETCH_CALLERS = [
   'packages/epics/src/people/components/member-connections.ts',
   'packages/epics/src/people/components/my-connections.tsx',
   'packages/epics/src/people/components/member-home-chat-widgets.tsx',
-  'apps/web/src/app/(main)/[lang]/my-dashboard/member-home-page.tsx',
 ];
 
 const TEST_AND_DOCS_ALLOWLIST = [

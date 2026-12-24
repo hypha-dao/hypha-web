@@ -4,6 +4,7 @@ export * from './mutations';
 export * from './create-account-profile';
 export * from './signup-wallet';
 export * from './member-intelligence';
+export * from './member-home-feed';
 export * from './resolve-person-from-auth-token';
 export * from './require-signed-in-person';
 export * from './space-actor-person';

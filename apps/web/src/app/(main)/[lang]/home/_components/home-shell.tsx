@@ -1,0 +1,246 @@
+'use client';
+
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
+import { Sparkles } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useAuthentication } from '@hypha-platform/authentication';
+import { useBootHold } from '@hypha-platform/epics/boot-hold';
+import {
+  resolveMemberHomeGreetingName,
+  resolveMemberHomePhase,
+  type MemberHomePhase,
+} from '@hypha-platform/epics/member-home-phase';
+import { UserSpaceState } from '@hypha-platform/epics/user-space-state';
+import { useJwt } from '@hypha-platform/core/use-jwt';
+import { useMe } from '@hypha-platform/core/use-me';
+import type { Locale } from '@hypha-platform/i18n';
+import { Button, Container, Heading } from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
+
+import { HOME_CONTENT } from './home-ui';
+import { useHomeFeed } from './use-home-feed';
+
+const MemberHomeChatModal = dynamic(
+  () =>
+    import('@hypha-platform/epics/member-home-chat-modal').then(
+      (mod) => mod.MemberHomeChatModal,
+    ),
+  { ssr: false },
+);
+
+const SpaceAccessDenied = dynamic(
+  () =>
+    import('@hypha-platform/epics/space-access-denied').then(
+      (mod) => mod.SpaceAccessDenied,
+    ),
+  { ssr: false },
+);
+
+export type HomeGreetingKey =
+  | 'greetingMorning'
+  | 'greetingAfternoon'
+  | 'greetingEvening';
+
+export function homeGreetingKey(date: Date): HomeGreetingKey {
+  const hour = date.getHours();
+  if (hour < 12) return 'greetingMorning';
+  if (hour < 18) return 'greetingAfternoon';
+  return 'greetingEvening';
+}
+
+/** Time of day in the viewer's zone, read after mount so the server render matches. */
+export function useHomeGreetingKey(): HomeGreetingKey | null {
+  const [key, setKey] = useState<HomeGreetingKey | null>(null);
+  useEffect(() => {
+    const update = () => setKey(homeGreetingKey(new Date()));
+    update();
+    const id = window.setInterval(update, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return key;
+}
+
+/**
+ * Sign-in state, the profile, and the Home feed, resolved into one phase.
+ * A person without a profile goes to signup, as before.
+ */
+export function useHomeGate(lang: Locale) {
+  const router = useRouter();
+  const { isAuthenticated, isLoading: authLoading, user } = useAuthentication();
+  const { isLoadingJwt } = useJwt();
+  const { person, isLoading: personLoading, meError, revalidate } = useMe();
+  const { feed, error, isLoading, retry, markVoted } = useHomeFeed();
+  const resolved: MemberHomePhase = resolveMemberHomePhase({
+    authLoading,
+    jwtLoading: isLoadingJwt,
+    authenticated: isAuthenticated,
+    personLoading,
+    person: person === null ? 'none' : person ? 'present' : 'missing',
+    meError: Boolean(meError),
+    homeLoading: isLoading,
+    home: feed === null ? 'none' : feed ? 'present' : 'missing',
+    homeError: Boolean(error) && !feed,
+  });
+  const phase: MemberHomePhase =
+    resolved === 'ready' && !feed ? 'loading' : resolved;
+  useBootHold('home-screen', phase === 'loading');
+  useEffect(() => {
+    if (phase === 'signup') router.replace(`/${lang}/profile/signup`);
+  }, [lang, phase, router]);
+  const greetingName =
+    feed?.person.name?.trim() ||
+    feed?.person.nickname?.trim() ||
+    resolveMemberHomeGreetingName({
+      personName: person?.name,
+      personNickname: person?.nickname,
+      personIsCurrentMember: Boolean(user?.id) && person?.sub === user?.id,
+    });
+  return {
+    phase,
+    feed: feed ?? null,
+    retry: () => {
+      void revalidate();
+      retry();
+    },
+    refreshFeed: retry,
+    markVoted,
+    greetingName,
+    personSlug: feed?.person.slug ?? person?.slug ?? null,
+  };
+}
+
+/** What Home shows before there is a feed: signed out, no profile, or a failed read. */
+export function HomeGateFallback({
+  phase,
+  onRetry,
+}: {
+  phase: MemberHomePhase;
+  onRetry: () => void;
+}) {
+  const t = useTranslations('MemberHome');
+  if (phase === 'signed-out') {
+    return (
+      <div className="w-full min-w-0 overflow-x-clip">
+        <Container className="flex min-w-0 flex-col gap-4 py-3 sm:py-4 lg:py-5 xl:gap-9 xl:pt-3 xl:pb-9">
+          <header className="xl:hidden">
+            <p className="mb-2 text-1 font-bold uppercase text-foreground">
+              {t('pageTitleLineOne')}
+            </p>
+            <h1
+              className="text-7 leading-tight sm:text-8"
+              style={{ fontFamily: 'var(--font-family-heading)' }}
+            >
+              {t('pageTitleLineTwo')}
+            </h1>
+          </header>
+          <Heading
+            size="9"
+            color="secondary"
+            weight="medium"
+            align="center"
+            className="hidden flex-col xl:flex"
+          >
+            <span>{t('pageTitleLineOne')}</span>
+            <span>{t('pageTitleLineTwo')}</span>
+          </Heading>
+          <SpaceAccessDenied userState={UserSpaceState.NOT_LOGGED_IN} />
+        </Container>
+      </div>
+    );
+  }
+  if (phase === 'signup') {
+    return (
+      <p className="px-5 py-16 text-center text-2 text-neutral-11">
+        {t('loading')}
+      </p>
+    );
+  }
+  return (
+    <div className="mx-auto max-w-lg px-5 py-20 text-center" role="alert">
+      <p className="text-2 text-neutral-11">
+        {phase === 'profile-unavailable'
+          ? t('profileUnavailable')
+          : t('homeUnavailable')}
+      </p>
+      <Button className="mt-4" type="button" onClick={onRetry}>
+        {t('retry')}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Home chrome inside the app layout: a 48px left rail whose Sparkles control
+ * (the app's Hypha AI mark) opens Hypha AI, and the 1312px content column.
+ */
+export function HomeShell({
+  lang,
+  chatGreeting,
+  children,
+}: {
+  lang: Locale;
+  chatGreeting: string;
+  children: ReactNode;
+}) {
+  const t = useTranslations('HomeFeed');
+  const [chatOpen, setChatOpen] = useState(false);
+  // Mounted from the first open, so Radix can run its close focus step.
+  const [chatMounted, setChatMounted] = useState(false);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const trigger = (className?: string) => (
+    <button
+      type="button"
+      onClick={(event) => {
+        opener.current = event.currentTarget;
+        setChatMounted(true);
+        setChatOpen(true);
+      }}
+      aria-haspopup="dialog"
+      aria-expanded={chatOpen}
+      aria-label={t('openChat')}
+      title={t('openChat')}
+      className={cn(
+        'inline-flex size-9 shrink-0 items-center justify-center border border-border bg-card text-foreground transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+        chatOpen && 'bg-primary text-primary-foreground',
+        className,
+      )}
+      data-testid="home-chat-trigger"
+    >
+      <Sparkles className="craft-icon" aria-hidden />
+    </button>
+  );
+  return (
+    <div className="relative -mb-8 -mt-4 flex min-h-full w-full min-w-0 md:-mt-5">
+      <aside
+        className="home-chat-rail hidden w-12 shrink-0 border-r border-border lg:block"
+        aria-label={t('railLabel')}
+      >
+        <div className="sticky top-[calc(var(--menu-top-height,70px)+13px)] flex justify-center pt-[13px]">
+          {trigger()}
+        </div>
+      </aside>
+      <div className="min-w-0 flex-1 px-4 pb-12 pt-6 sm:px-6 md:pt-8 lg:px-10">
+        <div className={cn(HOME_CONTENT, 'relative')}>
+          <div className="home-chat-inline absolute right-0 top-0 lg:hidden">
+            {trigger()}
+          </div>
+          {children}
+        </div>
+      </div>
+      {chatMounted ? (
+        <MemberHomeChatModal
+          lang={lang}
+          open={chatOpen}
+          onOpenChange={setChatOpen}
+          greeting={chatGreeting}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            opener.current?.focus();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

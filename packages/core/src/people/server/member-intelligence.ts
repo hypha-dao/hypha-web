@@ -494,7 +494,7 @@ async function loadOutsideCreatorPeers(
   return peers;
 }
 
-async function loadChainMemberSpaces(
+export async function loadChainMemberSpaces(
   address: string | null | undefined,
   { db }: DbConfig,
 ): Promise<MemberSpaceRow[]> {
@@ -540,7 +540,7 @@ const HAS_VOTED_ABI = [
  * On-chain votes this wallet has already cast. A failed read returns an empty
  * set so a proposal stays visible. Absence is not a recorded vote.
  */
-async function proposalIdsAlreadyVoted(
+export async function proposalIdsAlreadyVoted(
   address: string | null | undefined,
   proposalIds: number[],
 ): Promise<Set<number>> {

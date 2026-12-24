@@ -83,7 +83,7 @@
     "./safe-image-url": "./src/spaces/utils/safe-image-url.ts",
     "./optimize-remote-image": "./src/common/optimize-remote-image.ts",
     "./button-profile": "./src/people/components/button-profile.connected.tsx",
-    "./member-home": "./src/people/components/member-home.tsx",
+    "./member-home-chat-modal": "./src/people/components/member-home-chat-modal.tsx",
     "./member-home-phase": "./src/people/components/member-home-phase.ts",
     "./space-access-denied": "./src/spaces/components/space-access-denied.tsx",
     "./user-space-state": "./src/spaces/user-space-state.ts",

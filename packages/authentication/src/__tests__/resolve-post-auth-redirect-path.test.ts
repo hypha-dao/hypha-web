@@ -252,9 +252,18 @@ describe('resolveSignupDestination', () => {
     );
   });
 
-  it('opens the app entry when nothing was stored (phone Focus safe)', () => {
-    expect(resolveSignupDestination({ lang: 'en' })).toBe('/en');
+  it('opens Home when no space or invite link was stored', () => {
+    expect(resolveSignupDestination({ lang: 'en' })).toBe('/en/home');
+    expect(resolveSignupDestination({ lang: 'pt' })).toBe('/pt/home');
     expect(peekAuthReturnPath()).toBeNull();
+  });
+
+  it('prefers a stored space link over Home', () => {
+    saveAuthReturnPath('/en/dho/hypha/overview');
+
+    expect(resolveSignupDestination({ lang: 'en' })).toBe(
+      '/en/dho/hypha/overview',
+    );
   });
 });
 
