@@ -545,6 +545,17 @@ export const energyPpaV2Abi = [
   },
   {
     type: 'function',
+    name: 'addMember',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'memberAddress', type: 'address' },
+      { name: 'deviceIds', type: 'uint256[]' },
+      { name: 'metadataHash', type: 'bytes32' },
+    ],
+    outputs: [],
+  },
+  {
+    type: 'function',
     name: 'getOptimizationConfig',
     stateMutability: 'view',
     inputs: [],
@@ -663,6 +674,248 @@ export const buildUpdateWhitelistTransaction = (
   });
 
   return { target: proxy, value: 0n, data };
+};
+
+export const ENERGY_ADD_MEMBER_ERRORS = {
+  NO_COMMUNITY: 'Community proxy address is required',
+  INVALID_ADDRESS: 'Invalid address',
+  MEMBER_EXISTS: 'Member exists',
+  ROSTER_UNAVAILABLE: 'Energy member roster is incomplete',
+  INVALID_METER_COUNT: 'Invalid unsigned integer',
+} as const;
+
+/** Upper bound for one member's meter count on the Add Energy Member path. */
+export const ENERGY_MAX_MEMBER_METER_COUNT = 100;
+
+export type EnergyAddMemberInput = {
+  proxy: string;
+  memberAddress: string;
+  deviceIds: ReadonlyArray<string | bigint | number>;
+  metadataHash?: string;
+};
+
+/**
+ * Build calldata for `addMember` on a community PPA proxy. Executed by the
+ * space executor (the proxy whitelist/admin) when the proposal passes.
+ * `metadataHash` defaults to 32 zero bytes — the same convention Enable
+ * Energy Community uses when deploying initial members.
+ */
+export const buildAddMemberTransaction = (
+  input: EnergyAddMemberInput,
+): { target: `0x${string}`; value: bigint; data: `0x${string}` } => {
+  const proxy = toAddress(input.proxy);
+  const memberAddress = toAddress(input.memberAddress);
+  if (proxy === ZERO_ADDRESS) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.NO_COMMUNITY);
+  }
+  if (memberAddress === ZERO_ADDRESS) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.INVALID_ADDRESS);
+  }
+
+  const data = encodeFunctionData({
+    abi: energyPpaV2Abi,
+    functionName: 'addMember',
+    args: [
+      memberAddress,
+      input.deviceIds.map((id) => toBigInt(id)),
+      toBytes32(input.metadataHash),
+    ],
+  });
+
+  return { target: proxy, value: 0n, data };
+};
+
+/**
+ * Allocate `meterCount` unused sequential device IDs starting at 1, skipping
+ * IDs already assigned to members and any other occupied IDs (including the
+ * community `exportDeviceId`, typically 9999). Matches Enable Energy
+ * Community's sequential numbering from meter counts, adapted for an
+ * already-deployed PPA.
+ */
+export const allocateNextEnergyDeviceIds = (
+  meterCount: number,
+  occupiedDeviceIds: Iterable<bigint | number | string>,
+): bigint[] => {
+  if (
+    !Number.isInteger(meterCount) ||
+    meterCount < 0 ||
+    meterCount > ENERGY_MAX_MEMBER_METER_COUNT
+  ) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.INVALID_METER_COUNT);
+  }
+  if (meterCount === 0) return [];
+
+  const occupied = new Set<bigint>();
+  for (const id of occupiedDeviceIds) {
+    occupied.add(toBigInt(id));
+  }
+
+  const allocated: bigint[] = [];
+  let next = 1n;
+  while (allocated.length < meterCount) {
+    if (!occupied.has(next)) {
+      allocated.push(next);
+    }
+    next += 1n;
+  }
+  return allocated;
+};
+
+export type EnergyAddMemberRosterMember = {
+  address: string;
+  deviceIds: ReadonlyArray<number> | null;
+};
+
+export type PrepareAddEnergyMemberInput = {
+  proxy: string | null | undefined;
+  memberAddress: string;
+  meterCount: string | number;
+  existingMemberAddresses?: ReadonlyArray<string>;
+  memberDetails?: ReadonlyArray<EnergyAddMemberRosterMember>;
+  memberAddressesOk?: boolean;
+  exportDeviceId?: string | number | bigint | null;
+};
+
+export type PreparedAddEnergyMember = {
+  transaction: { target: `0x${string}`; value: bigint; data: `0x${string}` };
+  proxy: `0x${string}`;
+  memberAddress: `0x${string}`;
+  deviceIds: number[];
+  metadataHash: `0x${string}`;
+};
+
+const parseMeterCount = (value: string | number): number => {
+  if (typeof value === 'number') {
+    if (
+      !Number.isInteger(value) ||
+      value < 0 ||
+      value > ENERGY_MAX_MEMBER_METER_COUNT
+    ) {
+      throw new Error(ENERGY_ADD_MEMBER_ERRORS.INVALID_METER_COUNT);
+    }
+    return value;
+  }
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.INVALID_METER_COUNT);
+  }
+  const parsed = Number(trimmed);
+  if (
+    !Number.isInteger(parsed) ||
+    parsed < 0 ||
+    parsed > ENERGY_MAX_MEMBER_METER_COUNT
+  ) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.INVALID_METER_COUNT);
+  }
+  return parsed;
+};
+
+/**
+ * Collect device IDs that must not be reused: every current member's meters
+ * plus the community export device (when set). Fails closed when the roster
+ * cannot be trusted — missing members, a failed `getMemberAddresses` read,
+ * a member whose `deviceIds` did not load, or a missing/failed
+ * `getExportDeviceId` read. An explicit export ID of `0` still means unset.
+ */
+export const collectOccupiedEnergyDeviceIds = (
+  input: Pick<
+    PrepareAddEnergyMemberInput,
+    | 'existingMemberAddresses'
+    | 'memberDetails'
+    | 'memberAddressesOk'
+    | 'exportDeviceId'
+  >,
+): bigint[] => {
+  if (input.memberAddressesOk === false || !input.existingMemberAddresses) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.ROSTER_UNAVAILABLE);
+  }
+
+  const detailsByAddress = new Map<string, EnergyAddMemberRosterMember>();
+  for (const detail of input.memberDetails ?? []) {
+    if (detail.deviceIds == null) {
+      throw new Error(ENERGY_ADD_MEMBER_ERRORS.ROSTER_UNAVAILABLE);
+    }
+    detailsByAddress.set(detail.address.trim().toLowerCase(), detail);
+  }
+
+  const occupied: bigint[] = [];
+  const seenAddresses = new Set<string>();
+  for (const address of input.existingMemberAddresses) {
+    const key = address.trim().toLowerCase();
+    const detail = detailsByAddress.get(key);
+    if (!detail || detail.deviceIds == null) {
+      throw new Error(ENERGY_ADD_MEMBER_ERRORS.ROSTER_UNAVAILABLE);
+    }
+    seenAddresses.add(key);
+    for (const id of detail.deviceIds) {
+      occupied.push(toBigInt(id));
+    }
+  }
+
+  for (const detail of input.memberDetails ?? []) {
+    const key = detail.address.trim().toLowerCase();
+    if (seenAddresses.has(key) || detail.deviceIds == null) continue;
+    for (const id of detail.deviceIds) {
+      occupied.push(toBigInt(id));
+    }
+  }
+
+  if (input.exportDeviceId == null) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.ROSTER_UNAVAILABLE);
+  }
+  const exportId = toBigInt(input.exportDeviceId);
+  if (exportId > 0n) occupied.push(exportId);
+
+  return occupied;
+};
+
+/**
+ * Look up the space PPA, allocate free meter IDs, and encode the
+ * `addMember` transaction that a DAO proposal should attach next to
+ * `acceptAgreement`.
+ */
+export const prepareAddEnergyMemberOnChain = (
+  input: PrepareAddEnergyMemberInput,
+): PreparedAddEnergyMember => {
+  const proxy = toAddress(input.proxy);
+  const memberAddress = toAddress(input.memberAddress);
+  if (proxy === ZERO_ADDRESS) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.NO_COMMUNITY);
+  }
+  if (memberAddress === ZERO_ADDRESS) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.INVALID_ADDRESS);
+  }
+
+  const meterCount = parseMeterCount(input.meterCount);
+
+  if (input.memberAddressesOk === false || !input.existingMemberAddresses) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.ROSTER_UNAVAILABLE);
+  }
+
+  const alreadyMember = input.existingMemberAddresses.some(
+    (address) => address.trim().toLowerCase() === memberAddress.toLowerCase(),
+  );
+  if (alreadyMember) {
+    throw new Error(ENERGY_ADD_MEMBER_ERRORS.MEMBER_EXISTS);
+  }
+
+  const occupied = collectOccupiedEnergyDeviceIds(input);
+  const deviceIds = allocateNextEnergyDeviceIds(meterCount, occupied);
+  const metadataHash = ZERO_BYTES32;
+  const transaction = buildAddMemberTransaction({
+    proxy,
+    memberAddress,
+    deviceIds,
+    metadataHash,
+  });
+
+  return {
+    transaction,
+    proxy,
+    memberAddress,
+    deviceIds: deviceIds.map((id) => Number(id)),
+    metadataHash,
+  };
 };
 
 /**

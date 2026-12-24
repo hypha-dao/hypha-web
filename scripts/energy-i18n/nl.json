@@ -249,6 +249,8 @@
     "spaceRequired": "Voor het maken van een voorstel is ruimte nodig.",
     "executorNotLoaded": "De ruimte-uitvoerder is nog niet geladen. Probeer het over enkele ogenblikken opnieuw.",
     "noEnergyCommunity": "Deze ruimte heeft nog geen energiegemeenschap, of is nog steeds aan het synchroniseren. Probeer het over enkele ogenblikken opnieuw.",
+    "alreadyEnergyMember": "Dit adres is al energielid van deze gemeenschap.",
+    "energyRosterUnavailable": "De meterlijst van de gemeenschap kon niet worden geladen. Probeer het over enkele ogenblikken opnieuw.",
     "stickyHeaders": {
       "addEnergyMember": "Creëer voorstel voor energielid toevoegen",
       "enableEnergyCommunity": "Maak een voorstel voor de Enable Energy Community",
@@ -310,6 +312,7 @@
     "invalidAdminAddress": "Ongeldig beheerdersadres",
     "mustBeInteger": "Moet een geheel getal zijn",
     "wholeMeters": "Voer een geheel aantal meters in",
+    "tooManyMeters": "Een lid kan maximaal {max} meters hebben",
     "sourceNameRequired": "Bronnaam is vereist",
     "priceGreaterThanZero": "Voer een prijs in die groter is dan 0 (max. 2 decimalen, bijvoorbeeld 0,11)",
     "addOwner": "Voeg ten minste één eigenaar toe",

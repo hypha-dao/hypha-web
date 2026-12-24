@@ -249,6 +249,8 @@
     "spaceRequired": "Rom kreves for å opprette et forslag.",
     "executorNotLoaded": "Rommets executor er ikke lastet inn ennå. Prøv igjen om et øyeblikk.",
     "noEnergyCommunity": "Dette rommet har ikke et energifellesskap ennå, eller det synkroniseres fortsatt. Prøv igjen om et øyeblikk.",
+    "alreadyEnergyMember": "Denne adressen er allerede energimedlem i dette fellesskapet.",
+    "energyRosterUnavailable": "Fellesskapets målerliste kunne ikke lastes. Prøv igjen om et øyeblikk.",
     "stickyHeaders": {
       "addEnergyMember": "Opprett forslag om å legge til energimedlem",
       "enableEnergyCommunity": "Opprett forslag om å aktivere energifellesskap",
@@ -310,6 +312,7 @@
     "invalidAdminAddress": "Ugyldig administratoradresse",
     "mustBeInteger": "Må være et heltall",
     "wholeMeters": "Angi et helt antall målere",
+    "tooManyMeters": "Et medlem kan ha høyst {max} målere",
     "sourceNameRequired": "Kildenavn er påkrevd",
     "priceGreaterThanZero": "Angi en pris høyere enn 0 (maks 2 desimaler, f.eks. 0.11)",
     "addOwner": "Legg til minst én eier",

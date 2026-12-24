@@ -5699,6 +5699,8 @@
       "spaceRequired": "L'espace est requis pour créer une proposition.",
       "executorNotLoaded": "L'exécuteur de l'espace n'est pas encore chargé. Veuillez réessayer dans un instant.",
       "noEnergyCommunity": "Cet espace n'a pas encore de communauté énergétique, ou elle est encore en cours de synchronisation. Veuillez réessayer dans un instant.",
+      "alreadyEnergyMember": "Cette adresse est déjà membre énergie de cette communauté.",
+      "energyRosterUnavailable": "La liste des compteurs de la communauté n'a pas pu être chargée. Veuillez réessayer dans un instant.",
       "stickyHeaders": {
         "addEnergyMember": "Créer une proposition d'ajout de membre énergie",
         "enableEnergyCommunity": "Créer une proposition d'activation de communauté énergétique",
@@ -5760,6 +5762,7 @@
       "invalidAdminAddress": "Adresse admin invalide",
       "mustBeInteger": "Doit être un entier",
       "wholeMeters": "Saisissez un nombre entier de compteurs",
+      "tooManyMeters": "Un membre peut avoir au plus {max} compteurs",
       "sourceNameRequired": "Le nom de la source est requis",
       "priceGreaterThanZero": "Saisissez un prix supérieur à 0 (2 décimales max., ex. 0,11)",
       "addOwner": "Ajoutez au moins un propriétaire",

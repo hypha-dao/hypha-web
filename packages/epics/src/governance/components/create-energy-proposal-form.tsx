@@ -69,8 +69,9 @@ interface CreateEnergyProposalFormProps<T extends EnergyProposalBaseFields> {
   /**
    * Optional builder that produces additional on-chain transactions to attach
    * to the DAO proposal. These execute via the space executor when the
-   * proposal passes. Used by Enable Energy Community to trigger
-   * `EnergyPPAv2Factory.deployCommunity`.
+   * proposal passes. Used by Enable Energy Community (`deployCommunity`),
+   * Add Energy Member (`addMember` on the PPA proxy), Change Energy
+   * Optimization, and Whitelist Energy Settlement.
    */
   buildExtraTransactions?: (
     values: T,
@@ -158,16 +159,28 @@ export const CreateEnergyProposalForm = <T extends EnergyProposalBaseFields>({
       return;
     }
 
-    const payload = mapPayload(data);
+    let payload: JsonValue;
+    let extraTransactions: ReadonlyArray<ProposalExtraTransaction> | undefined;
+    try {
+      payload = mapPayload(data);
+      extraTransactions = buildExtraTransactions
+        ? await buildExtraTransactions(data)
+        : undefined;
+    } catch (error) {
+      form.setError('root', {
+        message:
+          error instanceof Error
+            ? error.message
+            : tEnergy('forms.spaceRequired'),
+      });
+      return;
+    }
+
     const descriptionWithMarker = appendEnergyProposalMarker(
       data.description,
       label,
       payload,
     );
-
-    const extraTransactions = buildExtraTransactions
-      ? await buildExtraTransactions(data)
-      : undefined;
 
     await createAgreement({
       ...data,
@@ -223,6 +236,11 @@ export const CreateEnergyProposalForm = <T extends EnergyProposalBaseFields>({
           />
           {plugin}
           <Separator />
+          {form.formState.errors.root?.message ? (
+            <p className="text-destructive text-2" role="alert">
+              {form.formState.errors.root.message}
+            </p>
+          ) : null}
           <div className="flex justify-end w-full">
             <Button type="submit">{tAgreementFlow('buttons.publish')}</Button>
           </div>

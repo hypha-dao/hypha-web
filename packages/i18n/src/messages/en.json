@@ -5735,6 +5735,8 @@
       "spaceRequired": "Space is required to create a proposal.",
       "executorNotLoaded": "Space executor is not loaded yet. Please retry in a moment.",
       "noEnergyCommunity": "This space does not have an energy community yet, or it is still syncing. Please retry in a moment.",
+      "alreadyEnergyMember": "This address is already an energy member of this community.",
+      "energyRosterUnavailable": "The community's meter roster could not be loaded. Please retry in a moment.",
       "stickyHeaders": {
         "addEnergyMember": "Create Add Energy Member Proposal",
         "enableEnergyCommunity": "Create Enable Energy Community Proposal",
@@ -5798,6 +5800,7 @@
       "invalidAdminAddress": "Invalid admin address",
       "mustBeInteger": "Must be an integer",
       "wholeMeters": "Enter a whole number of meters",
+      "tooManyMeters": "A member can have at most {max} meters",
       "sourceNameRequired": "Source name is required",
       "priceGreaterThanZero": "Enter a price greater than 0 (max 2 decimals, e.g. 0.11)",
       "addOwner": "Add at least one owner",
