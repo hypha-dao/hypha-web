@@ -68,6 +68,36 @@ export async function pinThenFill<Row>({
 }
 
 /**
+ * One row per quest with the viewer's role on it. They lead when
+ * `leadPersonId` is theirs, or when no lead person is set and one of their
+ * member rows is labelled lead; otherwise they are a member.
+ */
+export function memberHomeQuestsFromRows<
+  Row extends { id: number; leadPersonId: number | null },
+>(
+  rows: readonly Row[],
+  memberRows: ReadonlyArray<{ questId: number; roleLabel: string | null }>,
+  personId: number,
+): Array<Row & { role: 'lead' | 'member' }> {
+  const leadByRole = new Set(
+    memberRows
+      .filter((row) => row.roleLabel?.trim().toLowerCase() === 'lead')
+      .map((row) => row.questId),
+  );
+  const seen = new Set<number>();
+  const quests: Array<Row & { role: 'lead' | 'member' }> = [];
+  for (const row of rows) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    const lead =
+      row.leadPersonId === personId ||
+      (row.leadPersonId == null && leadByRole.has(row.id));
+    quests.push({ ...row, role: lead ? 'lead' : 'member' });
+  }
+  return quests;
+}
+
+/**
  * Occurrences of a call that overlap the window, recurring or not. Reaches
  * back one call length, so an occurrence that started before the window and
  * is still running (an overnight call, or the last one of a series) stays in.

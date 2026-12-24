@@ -69,13 +69,18 @@ export type MemberHomeSignal = SpaceRef & {
 
 export type MemberHomeQuestGroup = 'active' | 'proposed' | 'completed';
 
-/** A quest the viewer leads (`space_quests.lead_person_id`). */
+/**
+ * A quest the viewer is part of: they lead it (`space_quests.lead_person_id`,
+ * or a `space_quest_members` row labelled lead when no lead person is set) or
+ * are one of its members.
+ */
 export type MemberHomeQuest = SpaceRef & {
   id: number;
   slug: string;
   name: string;
   /** Stored quest status (`active`, `paused`, `proposed`, `completed`). */
   status: string;
+  role: 'lead' | 'member';
   targetDate: string | null;
   milestones: Array<{ status: string; dueDate: string | null }>;
   createdAt: string;
@@ -139,7 +144,7 @@ export type MemberHomeFeed = {
    * window; `items` stops at the server's list limit.
    */
   signals: { total: number; items: MemberHomeSignal[] };
-  /** Quests the viewer leads, any status but archived. */
+  /** Quests the viewer is part of, any status but archived. */
   quests: MemberHomeQuest[];
   milestones: MemberHomeMilestone[];
   tasks: MemberHomeTask[];
@@ -498,15 +503,25 @@ export type MemberHomeAdventures = {
   total: number;
 };
 
+/** Quests the viewer leads first, then the rest, each keeping its order. */
+export function leadsFirst<T extends Pick<MemberHomeQuest, 'role'>>(
+  quests: readonly T[],
+): T[] {
+  return [
+    ...quests.filter((quest) => quest.role === 'lead'),
+    ...quests.filter((quest) => quest.role !== 'lead'),
+  ];
+}
+
 /**
- * My adventures on Home, in its order: quests the viewer leads that are under
- * way (active or paused), open milestones they are responsible for, and open
- * tasks assigned to them.
+ * My adventures on Home, in its order: quests the viewer is part of that are
+ * under way (active or paused), leads first; open milestones they are
+ * responsible for; and open tasks assigned to them.
  */
 export function memberHomeAdventures(
   feed: Pick<MemberHomeFeed, 'quests' | 'milestones' | 'tasks'>,
 ): MemberHomeAdventures {
-  const quests = groupMemberHomeQuests(feed.quests).active;
+  const quests = leadsFirst(groupMemberHomeQuests(feed.quests).active);
   return {
     quests,
     milestones: [...feed.milestones],
@@ -515,12 +530,19 @@ export function memberHomeAdventures(
   };
 }
 
-/** Quests the viewer leads for SEE ALL: under way, then proposed, then completed. */
-export function orderMemberHomeLedQuests<T extends MemberHomeQuest>(
+/**
+ * Quests the viewer is part of for SEE ALL: leads first, then members; each
+ * under way, then proposed, then completed.
+ */
+export function orderMemberHomeQuests<T extends MemberHomeQuest>(
   quests: readonly T[],
 ): T[] {
   const groups = groupMemberHomeQuests(quests);
-  return [...groups.active, ...groups.proposed, ...groups.completed];
+  return leadsFirst([
+    ...groups.active,
+    ...groups.proposed,
+    ...groups.completed,
+  ]);
 }
 
 /** Share of a milestone's tasks that are done, 0 when it has none. */

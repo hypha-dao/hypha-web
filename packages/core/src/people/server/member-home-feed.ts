@@ -66,6 +66,7 @@ import {
 import {
   callOccurrencesInWindow,
   collectPages,
+  memberHomeQuestsFromRows,
   pinThenFill,
 } from './member-home-feed-scan';
 
@@ -446,8 +447,9 @@ async function readSignals(
 }
 
 /**
- * Quests in member spaces the viewer leads: `lead_person_id` is theirs, or,
- * when no lead person is set, their member row is labelled lead.
+ * Quests in member spaces the viewer is part of, one row per quest. They lead
+ * it when `lead_person_id` is theirs or, with no lead person set, their member
+ * row is labelled lead; any other member row makes them a member.
  */
 async function readQuests(
   spaceIds: number[],
@@ -462,6 +464,7 @@ async function readQuests(
       name: spaceQuests.name,
       status: spaceQuests.status,
       targetDate: spaceQuests.targetDate,
+      leadPersonId: spaceQuests.leadPersonId,
       createdAt: spaceQuests.createdAt,
       updatedAt: spaceQuests.updatedAt,
       spaceSlug: spaces.slug,
@@ -483,44 +486,51 @@ async function readQuests(
         ]),
         or(
           eq(spaceQuests.leadPersonId, personId),
-          and(
-            isNull(spaceQuests.leadPersonId),
-            sql`exists (select 1 from ${spaceQuestMembers}
-              where ${spaceQuestMembers.questId} = ${spaceQuests.id}
-                and ${spaceQuestMembers.personId} = ${personId}
-                and lower(trim(${spaceQuestMembers.roleLabel})) = 'lead')`,
-          ),
+          sql`exists (select 1 from ${spaceQuestMembers}
+            where ${spaceQuestMembers.questId} = ${spaceQuests.id}
+              and ${spaceQuestMembers.personId} = ${personId})`,
         ),
       ),
     )
     .orderBy(desc(spaceQuests.updatedAt))
     .limit(QUEST_LIST_LIMIT);
   if (rows.length === 0) return [];
-  const milestoneRows = await db
-    .select({
-      questId: spaceQuestMilestones.questId,
-      status: spaceQuestMilestones.status,
-      dueDate: spaceQuestMilestones.dueDate,
-    })
-    .from(spaceQuestMilestones)
-    .where(
-      inArray(
-        spaceQuestMilestones.questId,
-        rows.map((row) => row.id),
+  const ids = rows.map((row) => row.id);
+  const [milestoneRows, memberRows] = await Promise.all([
+    db
+      .select({
+        questId: spaceQuestMilestones.questId,
+        status: spaceQuestMilestones.status,
+        dueDate: spaceQuestMilestones.dueDate,
+      })
+      .from(spaceQuestMilestones)
+      .where(inArray(spaceQuestMilestones.questId, ids))
+      .orderBy(asc(spaceQuestMilestones.order), asc(spaceQuestMilestones.id)),
+    db
+      .select({
+        questId: spaceQuestMembers.questId,
+        roleLabel: spaceQuestMembers.roleLabel,
+      })
+      .from(spaceQuestMembers)
+      .where(
+        and(
+          inArray(spaceQuestMembers.questId, ids),
+          eq(spaceQuestMembers.personId, personId),
+        ),
       ),
-    )
-    .orderBy(asc(spaceQuestMilestones.order), asc(spaceQuestMilestones.id));
+  ]);
   const milestonesBy = new Map<number, MemberHomeQuest['milestones']>();
   for (const row of milestoneRows) {
     const bucket = milestonesBy.get(row.questId) ?? [];
     bucket.push({ status: row.status, dueDate: row.dueDate ?? null });
     milestonesBy.set(row.questId, bucket);
   }
-  return rows.map((row) => ({
+  return memberHomeQuestsFromRows(rows, memberRows, personId).map((row) => ({
     id: row.id,
     slug: row.slug,
     name: row.name,
     status: row.status,
+    role: row.role,
     targetDate: row.targetDate ?? null,
     milestones: milestonesBy.get(row.id) ?? [],
     createdAt: row.createdAt.toISOString(),

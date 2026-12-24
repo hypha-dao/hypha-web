@@ -292,8 +292,8 @@ export function HomeAdventureGroup({
 }
 
 /**
- * My adventures: quests the viewer leads, milestones they are responsible
- * for and tasks assigned to them, in that order.
+ * My adventures: quests the viewer is part of (leads first), milestones they
+ * are responsible for and tasks assigned to them, in that order.
  */
 export function HomeAdventuresSection({
   lang,
@@ -341,18 +341,18 @@ export function HomeAdventuresSection({
           <HomeAdventureGroup
             id="my-adventures-quests"
             level={3}
-            title={t('groupQuestsLeading')}
+            title={t('groupQuestsPartOf')}
             count={adventures.quests.length}
             failed={failed.quests}
             sectionLabel={t('sectionQuests')}
             onRetry={onRetry}
-            empty={t('questsLeadingEmpty')}
+            empty={t('questsPartOfEmpty')}
           >
             <HomeScrollList
               maxHeight={334}
               visibleItems={3}
               peek={24}
-              label={t('groupQuestsLeading')}
+              label={t('groupQuestsPartOf')}
             >
               <HomeQuestList quests={adventures.quests} lang={lang} />
             </HomeScrollList>

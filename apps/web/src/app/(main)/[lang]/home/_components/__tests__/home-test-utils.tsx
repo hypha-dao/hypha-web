@@ -123,6 +123,7 @@ export function homeQuest(overrides: Partial<MemberHomeQuest> = {}) {
     slug: 'waiting-feed',
     name: 'Ship the waiting-on-you home feed',
     status: 'active',
+    role: 'lead',
     targetDate: '2026-11-28',
     milestones: [
       { status: 'done', dueDate: '2026-11-01' },

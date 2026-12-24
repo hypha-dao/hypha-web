@@ -45,8 +45,9 @@ function useQuestDateLabel() {
 }
 
 /**
- * A quest the viewer leads: title, space, status, one calendar date and the
- * milestone bar. The row and its CTA open the quest in a new tab.
+ * A quest the viewer is part of: title, space, their role, status, one
+ * calendar date and the milestone bar. The row and its CTA open the quest in
+ * a new tab.
  */
 export function HomeQuestRow({
   quest,
@@ -84,6 +85,9 @@ export function HomeQuestRow({
             size={16}
             className="gap-1.5"
           />
+          <HomeTag>
+            {quest.role === 'lead' ? t('roleLead') : t('roleMember')}
+          </HomeTag>
           <HomeTag>{tag}</HomeTag>
           {dateLabel ? (
             <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground">

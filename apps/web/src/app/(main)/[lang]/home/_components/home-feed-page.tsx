@@ -97,7 +97,12 @@ function HomeGreeting({
 function useHashTarget(ready: boolean) {
   useEffect(() => {
     if (!ready) return;
-    const hash = decodeURIComponent(window.location.hash.slice(1));
+    let hash: string;
+    try {
+      hash = decodeURIComponent(window.location.hash.slice(1));
+    } catch {
+      return;
+    }
     if (!hash) return;
     const id = RENAMED_SECTION_IDS[hash] ?? hash;
     const frame = window.requestAnimationFrame(() => {

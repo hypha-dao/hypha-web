@@ -7,7 +7,7 @@ import {
   filterMemberHomeBySpace,
   matchesMemberHomeQuery,
   memberHomeSpaceFilterOptions,
-  orderMemberHomeLedQuests,
+  orderMemberHomeQuests,
   splitMemberHomeCalls,
   type MemberHomeAdventureKind,
   type MemberHomeFeed,
@@ -363,7 +363,7 @@ function AdventuresBody({
   const t = useTranslations('HomeFeed');
   const [kind, setKind] = useState<AdventureFilter>('all');
   const listed = {
-    quests: orderMemberHomeLedQuests(feed.quests),
+    quests: orderMemberHomeQuests(feed.quests),
     milestones: feed.milestones,
     tasks: feed.tasks,
   };
@@ -390,9 +390,9 @@ function AdventuresBody({
   ];
   const groups = {
     quests: {
-      title: t('groupQuestsLeading'),
+      title: t('groupQuestsPartOf'),
       section: t('sectionQuests'),
-      empty: t('questsLeadingEmpty'),
+      empty: t('questsPartOfEmpty'),
       list: <HomeQuestList quests={shown.quests} lang={lang} />,
     },
     milestones: {
@@ -485,9 +485,9 @@ function AdventuresBody({
 }
 
 /**
- * 04d: My adventures in full. Quests the viewer leads (any status but
- * archived), open milestones they are responsible for and open tasks assigned
- * to them, with search, the space picker and a type filter.
+ * 04d: My adventures in full. Quests the viewer is part of (any status but
+ * archived, leads first), open milestones they are responsible for and open
+ * tasks assigned to them, with search, the space picker and a type filter.
  */
 export function HomeAdventuresAll({ lang }: { lang: Locale }) {
   return (

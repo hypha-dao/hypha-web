@@ -5,6 +5,7 @@ import { MEMBER_HOME_PINNED_SPACE_SLUGS } from '../../member-home-feed';
 import {
   callOccurrencesInWindow,
   collectPages,
+  memberHomeQuestsFromRows,
   pinThenFill,
 } from '../member-home-feed-scan';
 
@@ -215,5 +216,57 @@ describe('pinThenFill with the pinned Spaces for you', () => {
     ).resolves.toEqual([]);
     expect(readPinned).not.toHaveBeenCalled();
     expect(readFill).not.toHaveBeenCalled();
+  });
+});
+
+describe('memberHomeQuestsFromRows', () => {
+  const VIEWER = 987_654_321;
+  const OTHER = 987_654_322;
+
+  it('marks quests the viewer leads and the ones they are a member of', () => {
+    const quests = memberHomeQuestsFromRows(
+      [
+        { id: 1, leadPersonId: VIEWER },
+        { id: 2, leadPersonId: OTHER },
+        { id: 3, leadPersonId: null },
+        { id: 4, leadPersonId: null },
+      ],
+      [
+        { questId: 2, roleLabel: 'Designer' },
+        { questId: 3, roleLabel: ' Lead ' },
+        { questId: 4, roleLabel: null },
+      ],
+      VIEWER,
+    );
+    expect(quests.map((quest) => [quest.id, quest.role])).toEqual([
+      [1, 'lead'],
+      [2, 'member'],
+      [3, 'lead'],
+      [4, 'member'],
+    ]);
+  });
+
+  it('keeps a lead role label from overriding another lead person', () => {
+    const [quest] = memberHomeQuestsFromRows(
+      [{ id: 1, leadPersonId: OTHER }],
+      [{ questId: 1, roleLabel: 'lead' }],
+      VIEWER,
+    );
+    expect(quest?.role).toBe('member');
+  });
+
+  it('returns one row per quest, as lead when the viewer also has a member row', () => {
+    const quests = memberHomeQuestsFromRows(
+      [
+        { id: 1, leadPersonId: VIEWER },
+        { id: 1, leadPersonId: VIEWER },
+      ],
+      [
+        { questId: 1, roleLabel: 'Member' },
+        { questId: 1, roleLabel: null },
+      ],
+      VIEWER,
+    );
+    expect(quests).toEqual([{ id: 1, leadPersonId: VIEWER, role: 'lead' }]);
   });
 });

@@ -405,7 +405,7 @@ describe('SEE ALL search and space filter', () => {
         'adventuresPageTitle:{"count":5}',
       );
       expect(groupTitles()).toEqual([
-        'groupQuestsLeading2',
+        'groupQuestsPartOf2',
         'groupMilestonesResponsible1',
         'groupTasksAssigned2',
       ]);
@@ -419,6 +419,42 @@ describe('SEE ALL search and space filter', () => {
         '/en/dho/hypha-energy/quests/quest/solar-pilot/tasks/meter-survey',
         '/en/dho/hypha-tokenomics/quests/quest/solar-pilot/tasks/tariff-review',
       ]);
+    });
+
+    it('lists every quest the viewer is part of, leads first, with role pills', () => {
+      gate.feed = homeFeed({
+        spaces,
+        quests: [
+          homeQuest({
+            id: 421,
+            name: 'Member active sentinel',
+            role: 'member',
+          }),
+          homeQuest({
+            id: 422,
+            name: 'Lead completed sentinel',
+            status: 'completed',
+            role: 'lead',
+          }),
+          homeQuest({ id: 423, name: 'Lead active sentinel', role: 'lead' }),
+        ],
+        milestones: [],
+        tasks: [],
+      });
+      render(<HomeAdventuresAll lang="en" />);
+      const rows = screen.getAllByTestId('home-quest-row');
+      expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+        'Lead active sentinel',
+        'Lead completed sentinel',
+        'Member active sentinel',
+      ]);
+      expect(rows.map((row) => row.textContent?.includes('roleLead'))).toEqual([
+        true,
+        true,
+        false,
+      ]);
+      expect(rows[2]?.textContent).toContain('roleMember');
+      expect(rows[1]?.textContent).toContain('statusCompleted');
     });
 
     it('shows one kind at a time from the type tabs, with counts', () => {
@@ -468,7 +504,7 @@ describe('SEE ALL search and space filter', () => {
     it('says each part is empty when the viewer has nothing there', () => {
       gate.feed = homeFeed({ spaces, quests: [], milestones: [], tasks: [] });
       render(<HomeAdventuresAll lang="en" />);
-      expect(screen.getByText('questsLeadingEmpty')).toBeTruthy();
+      expect(screen.getByText('questsPartOfEmpty')).toBeTruthy();
       expect(screen.getByText('milestonesResponsibleEmpty')).toBeTruthy();
       expect(screen.getByText('tasksAssignedEmpty')).toBeTruthy();
     });

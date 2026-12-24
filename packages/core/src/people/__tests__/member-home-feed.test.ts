@@ -22,7 +22,7 @@ import {
   sortMemberHomeProposals,
   sortMemberHomeSpaces,
   splitMemberHomeCalls,
-  orderMemberHomeLedQuests,
+  orderMemberHomeQuests,
   type MemberHomeCall,
   type MemberHomeMilestone,
   type MemberHomeQuest,
@@ -63,6 +63,7 @@ function quest(overrides: Partial<MemberHomeQuest>): MemberHomeQuest {
     slug: 'quest',
     name: 'Quest',
     status: 'active',
+    role: 'member',
     targetDate: null,
     milestones: [],
     createdAt: '2026-11-01T10:00:00.000Z',
@@ -684,14 +685,30 @@ describe('My adventures', () => {
     ).toBe(0);
   });
 
-  it('orders led quests under way first, then proposed, then completed', () => {
+  it('puts quests the viewer leads before the ones they are a member of on Home', () => {
+    const adventures = memberHomeAdventures({
+      quests: [
+        quest({ id: 1, name: 'Alpha', role: 'member' }),
+        quest({ id: 2, name: 'Beta', role: 'lead' }),
+        quest({ id: 3, name: 'Gamma', role: 'member' }),
+        quest({ id: 4, name: 'Delta', role: 'lead' }),
+      ],
+      milestones: [],
+      tasks: [],
+    });
+    expect(adventures.quests.map((entry) => entry.id)).toEqual([2, 4, 1, 3]);
+  });
+
+  it('orders SEE ALL quests leads first, each under way, proposed, then completed', () => {
     expect(
-      orderMemberHomeLedQuests([
-        quest({ id: 4, status: 'completed' }),
-        quest({ id: 3, status: 'proposed' }),
-        quest({ id: 1, status: 'active' }),
+      orderMemberHomeQuests([
+        quest({ id: 1, status: 'completed', role: 'lead' }),
+        quest({ id: 2, status: 'active', role: 'member' }),
+        quest({ id: 3, status: 'proposed', role: 'lead' }),
+        quest({ id: 4, status: 'active', role: 'lead' }),
+        quest({ id: 5, status: 'proposed', role: 'member' }),
       ]).map((entry) => entry.id),
-    ).toEqual([1, 3, 4]);
+    ).toEqual([4, 3, 1, 2, 5]);
   });
 
   it('measures milestone progress from its done tasks', () => {

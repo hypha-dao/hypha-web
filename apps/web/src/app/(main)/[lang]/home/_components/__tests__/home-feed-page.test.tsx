@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MemberHomeFeed } from '@hypha-platform/core/member-home-feed';
 
@@ -116,7 +122,10 @@ describe('HomeFeedPage', () => {
     gate.phase = 'ready';
     gate.feed = homeFeed();
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, '', window.location.pathname);
+  });
 
   it('renders the member Home with My adventures right after Proposals and no opportunities', () => {
     render(<HomeFeedPage lang="en" />);
@@ -192,7 +201,7 @@ describe('HomeFeedPage', () => {
         .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent),
     ).toEqual([
-      'groupQuestsLeading1',
+      'groupQuestsPartOf1',
       'groupMilestonesResponsible1',
       'groupTasksAssigned1',
     ]);
@@ -208,6 +217,43 @@ describe('HomeFeedPage', () => {
     ]);
   });
 
+  it('lists quests the viewer leads before the ones they are a member of, with role pills', () => {
+    gate.feed = homeFeed({
+      quests: [
+        homeQuest({ id: 411, name: 'Member quest sentinel', role: 'member' }),
+        homeQuest({ id: 412, name: 'Lead quest sentinel', role: 'lead' }),
+      ],
+    });
+    render(<HomeFeedPage lang="en" />);
+    const rows = screen.getAllByTestId('home-quest-row');
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Lead quest sentinel',
+      'Member quest sentinel',
+    ]);
+    expect(rows[0]?.textContent).toContain('roleLead');
+    expect(rows[0]?.textContent).toContain('statusActive');
+    expect(rows[1]?.textContent).toContain('roleMember');
+    expect(
+      screen.getByRole('heading', { level: 3, name: /groupQuestsPartOf/ })
+        .textContent,
+    ).toBe('groupQuestsPartOf2');
+  });
+
+  it('ignores a malformed hash and opens old My quests links on My adventures', async () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+      scrolled.push(this.id);
+    };
+    window.history.replaceState(null, '', '#%E0');
+    render(<HomeFeedPage lang="en" />);
+    expect(sectionIds()).toContain('my-adventures');
+    cleanup();
+
+    window.history.replaceState(null, '', '#my-quests');
+    render(<HomeFeedPage lang="en" />);
+    await waitFor(() => expect(scrolled).toEqual(['my-adventures']));
+  });
+
   it('keeps the three parts with a quiet line for each empty one', () => {
     gate.feed = homeFeed({
       quests: [homeQuest({ status: 'completed' })],
@@ -215,7 +261,7 @@ describe('HomeFeedPage', () => {
       tasks: [homeTask()],
     });
     render(<HomeFeedPage lang="en" />);
-    expect(screen.getByText('questsLeadingEmpty')).toBeTruthy();
+    expect(screen.getByText('questsPartOfEmpty')).toBeTruthy();
     expect(screen.getByText('milestonesResponsibleEmpty')).toBeTruthy();
     expect(screen.queryByText('tasksAssignedEmpty')).toBeNull();
     expect(screen.getAllByTestId('home-task-row')).toHaveLength(1);
