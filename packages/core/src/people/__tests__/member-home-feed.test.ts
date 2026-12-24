@@ -23,6 +23,9 @@ import {
   sortMemberHomeSpaces,
   splitMemberHomeCalls,
   orderMemberHomeQuests,
+  sortMemberHomeMilestones,
+  sortMemberHomeSignals,
+  sortMemberHomeTasks,
   type MemberHomeCall,
   type MemberHomeMilestone,
   type MemberHomeQuest,
@@ -354,24 +357,59 @@ describe('quests', () => {
         status: 'paused',
         targetDate: '2026-11-20',
       }),
-      quest({
-        id: 3,
-        name: 'Old idea',
-        status: 'proposed',
-        createdAt: '2026-11-02T00:00:00Z',
-      }),
-      quest({
-        id: 4,
-        name: 'New idea',
-        status: 'proposed',
-        createdAt: '2026-11-12T00:00:00Z',
-      }),
+      quest({ id: 3, name: 'Idea', status: 'proposed' }),
       quest({ id: 5, name: 'Done', status: 'completed' }),
       quest({ id: 6, name: 'Gone', status: 'archived' }),
     ]);
     expect(groups.active.map((item) => item.id)).toEqual([2, 1]);
-    expect(groups.proposed.map((item) => item.id)).toEqual([4, 3]);
+    expect(groups.proposed.map((item) => item.id)).toEqual([3]);
     expect(groups.completed.map((item) => item.id)).toEqual([5]);
+  });
+
+  it('puts the closest due or target date first in every bucket, undated last', () => {
+    const groups = groupMemberHomeQuests([
+      quest({ id: 1, name: 'B undated' }),
+      quest({ id: 2, name: 'Target', targetDate: '2026-12-20' }),
+      quest({
+        id: 3,
+        name: 'Milestone',
+        targetDate: '2027-01-30',
+        milestones: [
+          { status: 'done', dueDate: '2026-10-01' },
+          { status: 'in_progress', dueDate: '2026-11-18' },
+        ],
+      }),
+      quest({ id: 4, name: 'Overdue', targetDate: '2026-11-01' }),
+      quest({ id: 5, name: 'A undated' }),
+      quest({
+        id: 6,
+        name: 'Late idea',
+        status: 'proposed',
+        targetDate: '2027-02-01',
+      }),
+      quest({ id: 7, name: 'No-date idea', status: 'proposed' }),
+      quest({
+        id: 8,
+        name: 'Soon idea',
+        status: 'proposed',
+        targetDate: '2026-12-01',
+      }),
+      quest({
+        id: 9,
+        name: 'Late done',
+        status: 'completed',
+        targetDate: '2026-12-31',
+      }),
+      quest({
+        id: 10,
+        name: 'Early done',
+        status: 'completed',
+        targetDate: '2026-10-31',
+      }),
+    ]);
+    expect(groups.active.map((item) => item.id)).toEqual([4, 3, 2, 5, 1]);
+    expect(groups.proposed.map((item) => item.id)).toEqual([8, 6, 7]);
+    expect(groups.completed.map((item) => item.id)).toEqual([10, 9]);
   });
 });
 
@@ -719,5 +757,151 @@ describe('My adventures', () => {
     expect(memberHomeMilestoneProgress({ tasks: { total: 2, done: 5 } })).toBe(
       100,
     );
+  });
+});
+
+describe('closest due date first', () => {
+  const base = {
+    id: 0,
+    name: 'Milestone',
+    status: 'not_started',
+    questSlug: 'quest',
+    questName: 'Quest',
+    tasks: { total: 0, done: 0 },
+    spaceSlug: 'hypha',
+    spaceTitle: 'Hypha',
+    spaceLogo: logo,
+  } satisfies Omit<MemberHomeMilestone, 'dueDate'>;
+
+  it('orders milestones by due date, overdue first, undated last, ties as given', () => {
+    const sorted = sortMemberHomeMilestones([
+      { ...base, id: 1, dueDate: null },
+      { ...base, id: 2, dueDate: '2026-12-01' },
+      { ...base, id: 3, dueDate: '2026-11-02' },
+      { ...base, id: 4, dueDate: '2026-12-01' },
+      { ...base, id: 5, dueDate: 'not-a-date' },
+    ]);
+    expect(sorted.map((item) => item.id)).toEqual([3, 2, 4, 1, 5]);
+  });
+
+  it('orders tasks by their milestone due date, undated last, ties as given', () => {
+    const sorted = sortMemberHomeTasks([
+      { id: 1, milestoneDueDate: null },
+      { id: 2, milestoneDueDate: '2026-11-20' },
+      { id: 3, milestoneDueDate: '2026-11-10' },
+      { id: 4, milestoneDueDate: '2026-11-20' },
+    ]);
+    expect(sorted.map((item) => item.id)).toEqual([3, 2, 4, 1]);
+  });
+
+  it('puts signals with the closest deadline first, then the rest newest first', () => {
+    const sorted = sortMemberHomeSignals([
+      { id: 1, dueAt: null, createdAt: '2026-11-15T10:00:00.000Z' },
+      {
+        id: 2,
+        dueAt: '2026-11-25T12:00:00.000Z',
+        createdAt: '2026-11-10T10:00:00.000Z',
+      },
+      { id: 3, dueAt: null, createdAt: '2026-11-15T12:00:00.000Z' },
+      {
+        id: 4,
+        dueAt: '2026-11-12T12:00:00.000Z',
+        createdAt: '2026-11-09T10:00:00.000Z',
+      },
+    ]);
+    expect(sorted.map((item) => item.id)).toEqual([4, 2, 3, 1]);
+  });
+
+  it('sorts milestones and tasks on Home through My adventures', () => {
+    const adventures = memberHomeAdventures({
+      quests: [],
+      milestones: [
+        { ...base, id: 1, dueDate: '2026-12-01' },
+        { ...base, id: 2, dueDate: '2026-11-01' },
+      ],
+      tasks: [
+        {
+          id: 3,
+          slug: 'later',
+          title: 'Later',
+          status: 'todo',
+          milestoneName: 'M',
+          milestoneDueDate: null,
+          questSlug: 'quest',
+          questName: 'Quest',
+          updatedAt: '2026-11-14T10:00:00.000Z',
+          spaceSlug: 'hypha',
+          spaceTitle: 'Hypha',
+          spaceLogo: logo,
+        },
+        {
+          id: 4,
+          slug: 'soon',
+          title: 'Soon',
+          status: 'todo',
+          milestoneName: 'M',
+          milestoneDueDate: '2026-11-16',
+          questSlug: 'quest',
+          questName: 'Quest',
+          updatedAt: '2026-11-13T10:00:00.000Z',
+          spaceSlug: 'hypha',
+          spaceTitle: 'Hypha',
+          spaceLogo: logo,
+        },
+      ],
+    });
+    expect(adventures.milestones.map((item) => item.id)).toEqual([2, 1]);
+    expect(adventures.tasks.map((item) => item.id)).toEqual([4, 3]);
+  });
+
+  it('keeps leads first on SEE ALL, then status buckets, then closest date', () => {
+    expect(
+      orderMemberHomeQuests([
+        quest({ id: 1, role: 'member', targetDate: '2026-11-16' }),
+        quest({ id: 2, role: 'lead', targetDate: '2026-12-30' }),
+        quest({ id: 3, role: 'lead', targetDate: '2026-11-20' }),
+        quest({
+          id: 4,
+          role: 'lead',
+          status: 'proposed',
+          targetDate: '2026-11-17',
+        }),
+        quest({
+          id: 5,
+          role: 'member',
+          status: 'completed',
+          targetDate: '2026-11-01',
+        }),
+      ]).map((item) => item.id),
+    ).toEqual([3, 2, 4, 1, 5]);
+  });
+
+  it('lists the coming week of calls by start time', () => {
+    const { thisWeek } = splitMemberHomeCalls(
+      [
+        call({
+          id: 'friday',
+          startsAt: '2026-11-20T10:00:00.000Z',
+          endsAt: '2026-11-20T11:00:00.000Z',
+        }),
+        call({
+          id: 'tuesday',
+          startsAt: '2026-11-17T10:00:00.000Z',
+          endsAt: '2026-11-17T11:00:00.000Z',
+        }),
+        call({
+          id: 'wednesday',
+          startsAt: '2026-11-18T10:00:00.000Z',
+          endsAt: '2026-11-18T11:00:00.000Z',
+        }),
+      ],
+      NOW,
+      'UTC',
+    );
+    expect(thisWeek.map((item) => item.id)).toEqual([
+      'tuesday',
+      'wednesday',
+      'friday',
+    ]);
   });
 });

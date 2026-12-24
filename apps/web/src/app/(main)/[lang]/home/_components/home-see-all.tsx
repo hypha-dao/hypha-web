@@ -8,6 +8,9 @@ import {
   matchesMemberHomeQuery,
   memberHomeSpaceFilterOptions,
   orderMemberHomeQuests,
+  sortMemberHomeMilestones,
+  sortMemberHomeSignals,
+  sortMemberHomeTasks,
   splitMemberHomeCalls,
   type MemberHomeAdventureKind,
   type MemberHomeFeed,
@@ -312,7 +315,7 @@ export function HomeSignalsAll({ lang }: { lang: Locale }) {
       rowHeight={159}
     >
       {({ feed, filter, refresh }) => {
-        const loaded = feed.signals.items;
+        const loaded = sortMemberHomeSignals(feed.signals.items);
         const rows = filter.apply(loaded);
         const subtitle =
           feed.signals.total > loaded.length
@@ -364,8 +367,8 @@ function AdventuresBody({
   const [kind, setKind] = useState<AdventureFilter>('all');
   const listed = {
     quests: orderMemberHomeQuests(feed.quests),
-    milestones: feed.milestones,
-    tasks: feed.tasks,
+    milestones: sortMemberHomeMilestones(feed.milestones),
+    tasks: sortMemberHomeTasks(feed.tasks),
   };
   const shown = {
     quests: filter.apply(listed.quests),

@@ -98,6 +98,7 @@ export function homeSignal(overrides: Partial<MemberHomeSignal> = {}) {
     messages: 2,
     archived: false,
     createdAt: '2026-11-15T13:20:00.000Z',
+    dueAt: null,
     web3SpaceId: 7,
     upvotes: {
       totalVotingPower: '0',

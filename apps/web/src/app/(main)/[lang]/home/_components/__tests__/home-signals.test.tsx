@@ -8,7 +8,10 @@ import { FIXED_NOW, MockLink, homeSignal, translate } from './home-test-utils';
 vi.mock('next-intl', () => ({
   useTranslations: () => translate,
   useNow: () => FIXED_NOW,
-  useFormatter: () => ({ relativeTime: () => '3h ago' }),
+  useFormatter: () => ({
+    relativeTime: () => '3h ago',
+    dateTime: (date: Date) => date.toISOString().slice(0, 10),
+  }),
 }));
 vi.mock('next/link', () => ({ default: MockLink }));
 vi.mock('next-themes', () => ({
@@ -66,5 +69,31 @@ describe('HomeSignalsSection', () => {
     );
     expect(screen.getByText('signalsEmpty')).toBeTruthy();
     expect(screen.queryByTestId('home-signal-card')).toBeNull();
+  });
+
+  it('shows a signal deadline, marked once it has passed', () => {
+    renderSection(
+      [
+        homeSignal({
+          id: 311,
+          slug: 'soon',
+          dueAt: '2026-11-25T12:00:00.000Z',
+        }),
+        homeSignal({
+          id: 312,
+          slug: 'late',
+          dueAt: '2026-11-10T12:00:00.000Z',
+        }),
+        homeSignal({ id: 313, slug: 'none', dueAt: null }),
+      ],
+      3,
+    );
+    const due = screen.getAllByTestId('home-signal-due');
+    expect(due.map((entry) => entry.textContent)).toEqual([
+      'questDue:{"date":"2026-11-25"}',
+      'questDue:{"date":"2026-11-10"}',
+    ]);
+    expect(due[0]?.className).not.toContain('text-error-11');
+    expect(due[1]?.className).toContain('text-error-11');
   });
 });

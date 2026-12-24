@@ -2,8 +2,9 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { Clock, MessageSquare } from 'lucide-react';
+import { CalendarDays, Clock, MessageSquare } from 'lucide-react';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
+import { isSignalDueOverdue } from '@hypha-platform/core/client';
 import type { MemberHomeSignal } from '@hypha-platform/core/member-home-feed';
 import {
   ActionGate,
@@ -17,6 +18,7 @@ import {
   type SignalRoomActivity,
 } from '@hypha-platform/epics';
 import type { Locale } from '@hypha-platform/i18n';
+import { cn } from '@hypha-platform/ui-utils';
 
 import {
   HomeRowsSkeleton,
@@ -61,6 +63,8 @@ export function HomeSignalCard({
   );
   const comments = signalDiscussionCount(signal.messages, activity);
   const created = Date.parse(signal.createdAt);
+  const due = signal.dueAt ? new Date(signal.dueAt) : null;
+  const dueValid = due != null && !Number.isNaN(due.getTime());
   return (
     <article
       className="relative flex min-w-0 flex-col gap-2 border border-border bg-card p-4 transition-colors hover:border-foreground/30"
@@ -115,6 +119,20 @@ export function HomeSignalCard({
           </ActionGate>
         </div>
         <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
+          {dueValid ? (
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5',
+                isSignalDueOverdue(due, now.getTime()) && 'text-error-11',
+              )}
+              data-testid="home-signal-due"
+            >
+              <CalendarDays className="size-3" strokeWidth={1.5} aria-hidden />
+              {t('questDue', {
+                date: format.dateTime(due, { day: 'numeric', month: 'short' }),
+              })}
+            </span>
+          ) : null}
           {Number.isFinite(created) ? (
             <span className="inline-flex items-center gap-1.5">
               <Clock className="size-3" strokeWidth={1.5} aria-hidden />
@@ -175,7 +193,10 @@ export function HomeSignalList({
   );
 }
 
-/** Signals from the last 7 days in member spaces, newest first, with no sort control. */
+/**
+ * Signals from the last 7 days in member spaces: the closest deadline first,
+ * then signals without one, newest first. No sort control.
+ */
 export function HomeSignalsSection({
   lang,
   signals,

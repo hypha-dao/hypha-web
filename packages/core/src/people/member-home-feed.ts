@@ -63,6 +63,8 @@ export type MemberHomeSignal = SpaceRef & {
   messages: number;
   archived: boolean;
   createdAt: string;
+  /** The signal's deadline (`coherences.due_at`), when it has one. */
+  dueAt: string | null;
   web3SpaceId: number | null;
   upvotes: CoherenceUpvoteSummary;
 };
@@ -228,16 +230,11 @@ export function sortMemberHomeSpaces<
 export function sortMemberHomeProposals<
   T extends Pick<MemberHomeProposal, 'id' | 'endsAt'>,
 >(proposals: readonly T[]): T[] {
-  return [...proposals].sort((left, right) => {
-    const leftEnd = stamp(left.endsAt);
-    const rightEnd = stamp(right.endsAt);
-    if (leftEnd !== rightEnd) {
-      if (leftEnd == null) return 1;
-      if (rightEnd == null) return -1;
-      return leftEnd - rightEnd;
-    }
-    return left.id - right.id;
-  });
+  return [...proposals].sort(
+    (left, right) =>
+      closestDateFirst(stamp(left.endsAt), stamp(right.endsAt)) ||
+      left.id - right.id,
+  );
 }
 
 /** What the chain says about one proposal. A missing entry is a failed read. */
@@ -445,17 +442,41 @@ export function memberHomeQuestProgress(
   };
 }
 
-function questDateStamp(quest: MemberHomeQuest): number | null {
-  const date = memberHomeQuestDate(quest);
-  if (!date) return null;
-  if ('date' in date) {
-    const parsed = parseQuestCalendarDate(date.date);
-    return parsed ? Date.UTC(parsed.year, parsed.month - 1, parsed.day) : null;
-  }
-  return stamp(date.at);
+function calendarDayStamp(value: string | null | undefined): number | null {
+  const parsed = parseQuestCalendarDate(value);
+  return parsed ? Date.UTC(parsed.year, parsed.month - 1, parsed.day) : null;
 }
 
-/** Active soonest date first, proposed and completed newest first. */
+/**
+ * The default order of every dated Home list: the closest (or most overdue)
+ * date first, items with no date after all dated ones. Zero keeps the order
+ * the items came in.
+ */
+export function closestDateFirst(
+  left: number | null,
+  right: number | null,
+): number {
+  if (left === right) return 0;
+  if (left == null) return 1;
+  if (right == null) return -1;
+  return left - right;
+}
+
+/**
+ * The date a quest is due by: its next open milestone's due date, else its
+ * target date. Active rows show the same date.
+ */
+function questDueStamp(
+  quest: Pick<MemberHomeQuest, 'targetDate' | 'milestones'>,
+): number | null {
+  const next = quest.milestones.find(
+    (milestone) =>
+      milestone.status !== 'done' && parseQuestCalendarDate(milestone.dueDate),
+  );
+  return calendarDayStamp(next?.dueDate ?? quest.targetDate);
+}
+
+/** Each status bucket closest due or target date first, undated last, then by name. */
 export function groupMemberHomeQuests<T extends MemberHomeQuest>(
   quests: readonly T[],
 ): Record<MemberHomeQuestGroup, T[]> {
@@ -468,23 +489,52 @@ export function groupMemberHomeQuests<T extends MemberHomeQuest>(
     const group = memberHomeQuestGroup(quest.status);
     if (group) groups[group].push(quest);
   }
-  const byName = (left: T, right: T) => left.name.localeCompare(right.name);
-  groups.active.sort((left, right) => {
-    const leftAt = questDateStamp(left);
-    const rightAt = questDateStamp(right);
-    if (leftAt !== rightAt) {
-      if (leftAt == null) return 1;
-      if (rightAt == null) return -1;
-      return leftAt - rightAt;
-    }
-    return byName(left, right);
-  });
-  const newest = (left: T, right: T) =>
-    newestFirst(questDateStamp(left), questDateStamp(right)) ||
-    byName(left, right);
-  groups.proposed.sort(newest);
-  groups.completed.sort(newest);
+  const byDue = (left: T, right: T) =>
+    closestDateFirst(questDueStamp(left), questDueStamp(right)) ||
+    left.name.localeCompare(right.name);
+  groups.active.sort(byDue);
+  groups.proposed.sort(byDue);
+  groups.completed.sort(byDue);
   return groups;
+}
+
+/** Closest milestone due date first, undated last; ties keep the server order. */
+export function sortMemberHomeMilestones<
+  T extends Pick<MemberHomeMilestone, 'dueDate'>,
+>(milestones: readonly T[]): T[] {
+  return [...milestones].sort((left, right) =>
+    closestDateFirst(
+      calendarDayStamp(left.dueDate),
+      calendarDayStamp(right.dueDate),
+    ),
+  );
+}
+
+/**
+ * Closest due date (the task's milestone due date) first, undated last; ties
+ * keep the server order, most recently changed first.
+ */
+export function sortMemberHomeTasks<
+  T extends Pick<MemberHomeTask, 'milestoneDueDate'>,
+>(tasks: readonly T[]): T[] {
+  return [...tasks].sort((left, right) =>
+    closestDateFirst(
+      calendarDayStamp(left.milestoneDueDate),
+      calendarDayStamp(right.milestoneDueDate),
+    ),
+  );
+}
+
+/** Signals with a deadline first, closest first; then the rest, newest first. */
+export function sortMemberHomeSignals<
+  T extends Pick<MemberHomeSignal, 'id' | 'dueAt' | 'createdAt'>,
+>(signals: readonly T[]): T[] {
+  return [...signals].sort(
+    (left, right) =>
+      closestDateFirst(stamp(left.dueAt), stamp(right.dueAt)) ||
+      newestFirst(stamp(left.createdAt), stamp(right.createdAt)) ||
+      right.id - left.id,
+  );
 }
 
 export const MEMBER_HOME_ADVENTURE_KINDS = [
@@ -524,8 +574,8 @@ export function memberHomeAdventures(
   const quests = leadsFirst(groupMemberHomeQuests(feed.quests).active);
   return {
     quests,
-    milestones: [...feed.milestones],
-    tasks: [...feed.tasks],
+    milestones: sortMemberHomeMilestones(feed.milestones),
+    tasks: sortMemberHomeTasks(feed.tasks),
     total: quests.length + feed.milestones.length + feed.tasks.length,
   };
 }

@@ -5,6 +5,7 @@ import { CircleCheck } from 'lucide-react';
 import { useNow, useTranslations } from 'next-intl';
 import {
   memberHomeAdventures,
+  sortMemberHomeSignals,
   splitMemberHomeCalls,
   type MemberHomeFeed,
   type MemberHomeProposal,
@@ -134,6 +135,10 @@ export function HomeMemberSections({
     [feed.calls, now],
   );
   const { adventures, allEmpty } = homeWaitingState(feed);
+  const signals = useMemo(
+    () => sortMemberHomeSignals(feed.signals.items),
+    [feed.signals.items],
+  );
   const failed = new Set(feed.failed);
   return (
     <>
@@ -192,7 +197,7 @@ export function HomeMemberSections({
       {allEmpty ? null : (
         <HomeSignalsSection
           lang={lang}
-          signals={feed.signals.items}
+          signals={signals}
           total={feed.signals.total}
           loading={false}
           failed={failed.has('signals')}

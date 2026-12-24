@@ -309,6 +309,32 @@ describe('SEE ALL search and space filter', () => {
     ).toBeNull();
   });
 
+  it('lists 04c signals with the closest deadline first, then newest', () => {
+    gate.feed = homeFeed({
+      spaces,
+      signals: {
+        total: 3,
+        items: [
+          homeSignal({ id: 341, title: 'Newest, no deadline', dueAt: null }),
+          homeSignal({
+            id: 342,
+            title: 'Due later',
+            dueAt: '2026-11-30T12:00:00.000Z',
+          }),
+          homeSignal({
+            id: 343,
+            title: 'Due soon',
+            dueAt: '2026-11-17T12:00:00.000Z',
+          }),
+        ],
+      },
+    });
+    render(<HomeSignalsAll lang="en" />);
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual(['Due soon', 'Due later', 'Newest, no deadline']);
+  });
+
   it('counts the same 7-day signals in the 04c heading and All spaces', () => {
     gate.feed = homeFeed({
       spaces,
@@ -455,6 +481,37 @@ describe('SEE ALL search and space filter', () => {
       ]);
       expect(rows[2]?.textContent).toContain('roleMember');
       expect(rows[1]?.textContent).toContain('statusCompleted');
+    });
+
+    it('lists milestones and tasks closest due date first, undated last', () => {
+      gate.feed = homeFeed({
+        spaces,
+        quests: [],
+        milestones: [
+          homeMilestone({ id: 531, name: 'M undated', dueDate: null }),
+          homeMilestone({ id: 532, name: 'M later', dueDate: '2026-12-01' }),
+          homeMilestone({ id: 533, name: 'M overdue', dueDate: '2026-11-01' }),
+        ],
+        tasks: [
+          homeTask({ id: 631, title: 'T undated', milestoneDueDate: null }),
+          homeTask({
+            id: 632,
+            title: 'T soon',
+            milestoneDueDate: '2026-11-16',
+          }),
+        ],
+      });
+      render(<HomeAdventuresAll lang="en" />);
+      const titles = (testId: string) =>
+        screen
+          .getAllByTestId(testId)
+          .map((row) => row.querySelector('p')?.textContent);
+      expect(titles('home-milestone-row')).toEqual([
+        'M overdue',
+        'M later',
+        'M undated',
+      ]);
+      expect(titles('home-task-row')).toEqual(['T soon', 'T undated']);
     });
 
     it('shows one kind at a time from the type tabs, with counts', () => {

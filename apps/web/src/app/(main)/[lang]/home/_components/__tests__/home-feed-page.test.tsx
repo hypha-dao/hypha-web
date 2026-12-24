@@ -79,9 +79,20 @@ vi.mock('../home-shell', () => ({
   ),
 }));
 vi.mock('../home-signals', () => ({
-  HomeSignalsSection: ({ total }: { total: number }) => (
+  HomeSignalsSection: ({
+    total,
+    signals,
+  }: {
+    total: number;
+    signals: Array<{ id: number; title: string }>;
+  }) => (
     <section>
       <h2 id="new-signals">{`signalsThisWeekTitle:${total}`}</h2>
+      {signals.map((signal) => (
+        <p key={signal.id} data-testid="home-signal-title">
+          {signal.title}
+        </p>
+      ))}
     </section>
   ),
 }));
@@ -252,6 +263,106 @@ describe('HomeFeedPage', () => {
     window.history.replaceState(null, '', '#my-quests');
     render(<HomeFeedPage lang="en" />);
     await waitFor(() => expect(scrolled).toEqual(['my-adventures']));
+  });
+
+  it('puts the closest due date first in every dated Home list', () => {
+    gate.feed = homeFeed({
+      signals: {
+        total: 3,
+        items: [
+          homeSignal({ id: 321, title: 'No deadline', dueAt: null }),
+          homeSignal({
+            id: 322,
+            title: 'Due later',
+            dueAt: '2026-11-28T12:00:00.000Z',
+          }),
+          homeSignal({
+            id: 323,
+            title: 'Due soon',
+            dueAt: '2026-11-16T12:00:00.000Z',
+          }),
+        ],
+      },
+      quests: [
+        homeQuest({
+          id: 421,
+          name: 'Lead later',
+          targetDate: '2026-12-20',
+          milestones: [],
+        }),
+        homeQuest({
+          id: 422,
+          name: 'Lead undated',
+          targetDate: null,
+          milestones: [],
+        }),
+        homeQuest({
+          id: 423,
+          name: 'Lead soon',
+          targetDate: '2026-11-18',
+          milestones: [],
+        }),
+        homeQuest({
+          id: 424,
+          name: 'Member soonest',
+          role: 'member',
+          targetDate: '2026-11-16',
+          milestones: [],
+        }),
+      ],
+      milestones: [
+        homeMilestone({ id: 521, name: 'Milestone undated', dueDate: null }),
+        homeMilestone({
+          id: 522,
+          name: 'Milestone later',
+          dueDate: '2026-12-01',
+        }),
+        homeMilestone({
+          id: 523,
+          name: 'Milestone overdue',
+          dueDate: '2026-11-01',
+        }),
+      ],
+      tasks: [
+        homeTask({
+          id: 621,
+          title: 'Task later',
+          milestoneDueDate: '2026-12-01',
+        }),
+        homeTask({ id: 622, title: 'Task undated', milestoneDueDate: null }),
+        homeTask({
+          id: 623,
+          title: 'Task soon',
+          milestoneDueDate: '2026-11-17',
+        }),
+      ],
+    });
+    render(<HomeFeedPage lang="en" />);
+    const titles = (testId: string) =>
+      screen
+        .getAllByTestId(testId)
+        .map((row) => row.querySelector('p')?.textContent ?? row.textContent);
+    expect(titles('home-signal-title')).toEqual([
+      'Due soon',
+      'Due later',
+      'No deadline',
+    ]);
+    expect(titles('home-quest-row')).toEqual([
+      'Lead soon',
+      'Lead later',
+      'Lead undated',
+      'Member soonest',
+    ]);
+    expect(titles('home-milestone-row')).toEqual([
+      'Milestone overdue',
+      'Milestone later',
+      'Milestone undated',
+    ]);
+    expect(titles('home-task-row')).toEqual([
+      'Task soon',
+      'Task later',
+      'Task undated',
+    ]);
   });
 
   it('keeps the three parts with a quiet line for each empty one', () => {
