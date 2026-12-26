@@ -12,6 +12,7 @@ import { useGlobalCallDock } from '../../common/global-call-dock-api';
 import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import {
   noticeKeyForOpenPersonRoomError,
+  OpenPersonRoomFailure,
   openOrEnsurePersonRoom,
 } from './open-person-room';
 
@@ -44,8 +45,11 @@ export function useMemberDirectoryConnect(people: DirectoryPerson[]) {
     for (const person of people) ids.add(person.id);
     return [...ids];
   }, [people]);
-  const { personIdToMatrixUserId, isLoading: matrixIdsLoading } =
-    useMatrixUserIdsByPersonIds({ personIds });
+  const {
+    personIdToMatrixUserId,
+    isLoading: matrixIdsLoading,
+    error: matrixIdsError,
+  } = useMatrixUserIdsByPersonIds({ personIds });
 
   const matrixRef = useRef(matrix);
   matrixRef.current = matrix;
@@ -53,6 +57,8 @@ export function useMemberDirectoryConnect(people: DirectoryPerson[]) {
   matrixIdsRef.current = personIdToMatrixUserId;
   const matrixIdsLoadingRef = useRef(matrixIdsLoading);
   matrixIdsLoadingRef.current = matrixIdsLoading;
+  const matrixIdsErrorRef = useRef(matrixIdsError);
+  matrixIdsErrorRef.current = matrixIdsError;
 
   function showRoom(
     roomId: string | null,
@@ -77,10 +83,16 @@ export function useMemberDirectoryConnect(people: DirectoryPerson[]) {
     for (let attempt = 0; attempt < 40; attempt += 1) {
       const mxid = matrixIdsRef.current[personId];
       if (mxid) return mxid;
-      if (!matrixIdsLoadingRef.current && attempt > 2) return null;
+      if (!matrixIdsLoadingRef.current && attempt > 2) break;
       await new Promise((resolve) => window.setTimeout(resolve, 100));
     }
-    return matrixIdsRef.current[personId] ?? null;
+    const mxid = matrixIdsRef.current[personId];
+    if (mxid) return mxid;
+    // A failed lookup does not say whether this person has chat.
+    if (matrixIdsErrorRef.current) {
+      throw new OpenPersonRoomFailure('open-failed');
+    }
+    return null;
   }
 
   async function resolvePersonRoom(person: DirectoryPerson, title: string) {

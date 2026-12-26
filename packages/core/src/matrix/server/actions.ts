@@ -1,24 +1,13 @@
 'use server';
 
 /**
- * Server actions for Matrix user link management.
- * These actions must only be called from pre-authenticated API routes
- * that have already verified the auth token (e.g., via PrivyClient).
- * The authToken parameter serves as a guard to ensure callers are
- * authentication-aware, not as a verification mechanism.
+ * Server actions for Matrix rooms and account lookups. Every export can be called from the browser:
+ * verify the caller first and return only what the browser needs. Reads and writes of whole
+ * `matrix_user_links` rows stay in `./queries` and `./mutations`, which are server-only.
  */
 
 import { db } from '@hypha-platform/storage-postgres';
 import {
-  CreateMatrixUserLinkInput,
-  GetAdminUserNameActionInput,
-  GetMatrixUserLinkActionInput,
-  UpdateEncryptedAccessTokenInput,
-} from '../types';
-import { createMatrixUserLink, updateMatrixUserLink } from './mutations';
-import {
-  findAdminUserName,
-  findLinkByPrivyUserId,
   findMatrixUserIdsByPersonIds,
   findMatrixUserIdsByPrivyUserIds,
   findBoundChatRoomIdsAmong,
@@ -74,48 +63,6 @@ import {
 import { findPeopleByMatrixUserIds, findProposalOwner } from './room-records';
 import { resolvePersonMatrixUserId } from './person-matrix-user-id';
 
-export async function createMatrixUserLinkAction(
-  data: CreateMatrixUserLinkInput,
-  { authToken }: { authToken?: string },
-) {
-  if (!authToken) {
-    throw new Error('authToken is required to create Matrix user link');
-  }
-  return await createMatrixUserLink({ ...data }, { db });
-}
-
-export async function updateEncryptedAccessTokenAction(
-  data: UpdateEncryptedAccessTokenInput,
-  { authToken }: { authToken?: string },
-) {
-  if (!authToken) {
-    throw new Error(
-      'authToken is required to update Matrix user link encrypted access token',
-    );
-  }
-  return await updateMatrixUserLink(data, { db });
-}
-
-export async function getMatrixUserLinkAction(
-  data: GetMatrixUserLinkActionInput,
-  { authToken }: { authToken?: string },
-) {
-  if (!authToken) {
-    throw new Error('authToken is required to get Matrix user link');
-  }
-  return await findLinkByPrivyUserId(data, { db });
-}
-
-export async function getAdminUserNameAction(
-  data: GetAdminUserNameActionInput,
-  { authToken }: { authToken?: string },
-) {
-  if (!authToken) {
-    throw new Error('authToken is required to get admin user name');
-  }
-  return await findAdminUserName(data, { db });
-}
-
 /** Batch map Privy subs → Matrix MXIDs for the mention picker (space roster merge). */
 export async function getMatrixUserIdsByPrivySubsAction(
   {
@@ -127,9 +74,7 @@ export async function getMatrixUserIdsByPrivySubsAction(
   },
   { authToken }: { authToken?: string } = {},
 ): Promise<Array<{ privyUserId: string; matrixUserId: string }>> {
-  if (!authToken) {
-    throw new Error('authToken is required for matrix user id batch lookup');
-  }
+  await requireSignedInPerson(authToken, { db });
   const wanted = new Set(privyUserIds.map((sub) => sub.trim()).filter(Boolean));
   const bySub = new Map<string, string>();
   for (const env of matrixEnvironmentFallbackOrder(environment)) {
@@ -161,9 +106,7 @@ export async function getMatrixUserIdsByPersonIdsAction(
   },
   { authToken }: { authToken?: string } = {},
 ): Promise<Array<{ personId: number; matrixUserId: string }>> {
-  if (!authToken) {
-    throw new Error('authToken is required for matrix user id batch lookup');
-  }
+  await requireSignedInPerson(authToken, { db });
   const byPersonId = new Map<number, string>();
   const wanted = new Set(
     personIds.filter((id) => Number.isFinite(id) && id > 0),
@@ -501,6 +444,7 @@ export async function ensureDirectPairRoomAction(
   });
 }
 
+/** The Hypha account behind a Matrix id, or null when none is linked. */
 export async function getLinkByMatrixUserIdAction(
   {
     matrixUserId,
@@ -510,17 +454,15 @@ export async function getLinkByMatrixUserIdAction(
     environment: Environment;
   },
   { authToken }: { authToken?: string } = {},
-) {
-  if (!authToken) {
-    throw new Error('authToken is required to get Matrix user link by ID');
-  }
+): Promise<{ privyUserId: string } | null> {
+  await requireSignedInPerson(authToken, { db });
   for (const env of matrixEnvironmentFallbackOrder(environment)) {
     try {
       const link = await getLinkByMatrixUserId({
         matrixUserId,
         environment: env,
       });
-      if (link) return link;
+      if (link) return { privyUserId: link.privyUserId };
     } catch {
       // Shared Dendrite: try the next environment.
     }

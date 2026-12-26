@@ -1,14 +1,15 @@
 import {
-  createMatrixUserLinkAction,
+  connectionFor,
+  createMatrixUserLink,
   decryptMatrixToken,
   requestMatrixEnvironment,
   Environment,
   getDecoratedPrivyId,
   getLinkByPrivyUserId,
-  getAdminUserNameAction,
+  findAdminUserName,
   MATRIX_ACCESS_TOKEN_TTL_SEC,
   MatrixSharedSecret,
-  updateEncryptedAccessTokenAction,
+  updateMatrixUserLink,
 } from '@hypha-platform/core/server';
 import { PrivyClient } from '@privy-io/node';
 import { NextRequest, NextResponse } from 'next/server';
@@ -129,13 +130,15 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const db = connectionFor({ actor: { kind: 'service', name: 'matrix' } });
+
   const getAdminMatrixUserName = async (
     environment: Environment,
   ): Promise<string> => {
     const adminUsername =
-      (await getAdminUserNameAction(
+      (await findAdminUserName(
         { baseName: ADMIN_BASE_NAME, environment },
-        { authToken },
+        { db },
       )) ?? `${ADMIN_BASE_NAME}_${randomUUID()}`;
     return adminUsername;
   };
@@ -143,7 +146,6 @@ export async function GET(request: NextRequest) {
   const getAdminRecord = async (
     adminUsername: string,
     environment: Environment,
-    authToken: string,
   ) => {
     const record = await getLinkByPrivyUserId({
       privyUserId: adminUsername,
@@ -168,14 +170,14 @@ export async function GET(request: NextRequest) {
         );
       }
       // Update the existing admin record with the new admin's credentials
-      await updateEncryptedAccessTokenAction(
+      await updateMatrixUserLink(
         {
           privyUserId: adminUsername,
           environment,
           encryptedAccessToken: newEncryptedAccessToken,
           deviceId: newDeviceId,
         },
-        { authToken },
+        { db },
       );
       return {
         ...record,
@@ -189,7 +191,7 @@ export async function GET(request: NextRequest) {
       deviceId,
       userId: matrixUserId,
     } = await matrixAuthClient.registerUser(adminUsername, true);
-    const newRecord = await createMatrixUserLinkAction(
+    const newRecord = await createMatrixUserLink(
       {
         environment,
         encryptedAccessToken,
@@ -197,7 +199,7 @@ export async function GET(request: NextRequest) {
         matrixUserId,
         privyUserId: adminUsername,
       },
-      { authToken },
+      { db },
     );
     if (!newRecord) {
       throw new Error('Failed to create admin Matrix user link');
@@ -228,11 +230,7 @@ export async function GET(request: NextRequest) {
         });
       } else {
         const adminMatrixUsername = await getAdminMatrixUserName(environment);
-        const admin = await getAdminRecord(
-          adminMatrixUsername,
-          environment,
-          authToken,
-        );
+        const admin = await getAdminRecord(adminMatrixUsername, environment);
         if (admin?.encryptedAccessToken) {
           const adminAccessToken = decryptMatrixToken(
             admin.encryptedAccessToken,
@@ -251,14 +249,14 @@ export async function GET(request: NextRequest) {
               password,
             );
 
-            await updateEncryptedAccessTokenAction(
+            await updateMatrixUserLink(
               {
                 privyUserId,
                 environment,
                 encryptedAccessToken,
                 deviceId,
               },
-              { authToken },
+              { db },
             );
 
             return buildMatrixTokenResponse({
@@ -287,11 +285,7 @@ export async function GET(request: NextRequest) {
 
     if (!encryptedAccessToken) {
       const adminMatrixUsername = await getAdminMatrixUserName(environment);
-      const admin = await getAdminRecord(
-        adminMatrixUsername,
-        environment,
-        authToken,
-      );
+      const admin = await getAdminRecord(adminMatrixUsername, environment);
       if (!admin?.encryptedAccessToken) {
         throw new Error(
           'Admin record missing or has no encrypted access token',
@@ -314,7 +308,7 @@ export async function GET(request: NextRequest) {
           userId,
         } = await matrixAuthClient.loginUser(userInfo.userId, password);
 
-        await createMatrixUserLinkAction(
+        await createMatrixUserLink(
           {
             environment,
             encryptedAccessToken,
@@ -322,7 +316,7 @@ export async function GET(request: NextRequest) {
             matrixUserId: userId,
             privyUserId,
           },
-          { authToken },
+          { db },
         );
 
         return buildMatrixTokenResponse({
@@ -336,7 +330,7 @@ export async function GET(request: NextRequest) {
       throw new Error('Matrix user link exists but cannot be updated');
     }
 
-    await createMatrixUserLinkAction(
+    await createMatrixUserLink(
       {
         environment,
         encryptedAccessToken,
@@ -344,7 +338,7 @@ export async function GET(request: NextRequest) {
         matrixUserId,
         privyUserId,
       },
-      { authToken },
+      { db },
     );
 
     return buildMatrixTokenResponse({

@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { matrixUserLinks } from '@hypha-platform/storage-postgres';
 import { DatabaseInstance } from '../../server';
 import {
