@@ -7101,6 +7101,7 @@
     "signingIn": "Venter på at du logger inn…",
     "checking": "Sjekker kontoen din…",
     "nextSignIn": "Deretter logger du inn for å bekrefte at det er deg. Er du ny, opprettes også Hypha-kontoen din.",
+    "createsAccount": "Dette oppretter også Hypha-kontoen din.",
     "tryAgain": "Prøv igjen",
     "support": "Kontakt support",
     "closed": "Påmeldingen er stengt.",
@@ -7116,8 +7117,7 @@
       "both": "Begge deler"
     },
     "consents": {
-      "participants": "Del fornavnet mitt og svarene mine med de andre deltakerne.",
-      "contact": "Hypha kan kontakte meg om arrangementer og arbeidet sitt."
+      "contact": "Hypha kan sende meg e-post om kommende arrangementer og nyheter. Jeg kan melde meg av når som helst."
     },
     "saved": {
       "title": "Du er med, {name}!",
@@ -7127,6 +7127,7 @@
         "both": "Du deltar direkte, og du har bedt om opptaket."
       },
       "join": "Bli med på arrangementet",
+      "joinLive": "Vil du bli med direkte likevel? Få lenken!",
       "noLink": "Lenken for å bli med vises her før arrangementet.",
       "edit": "Endre svarene mine"
     },

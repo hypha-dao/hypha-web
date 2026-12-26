@@ -107,6 +107,11 @@ export function rsvpBodySchema(questions: readonly RsvpQuestion[]) {
   });
 }
 
+/** The body of `PATCH /api/v1/rsvp/[eventSlug]/me`: the only change it makes. */
+export const joinLiveBodySchema = z
+  .object({ attendance: z.literal('both') })
+  .strict();
+
 /** What the page sends. */
 export type RsvpBodyInput = {
   formVersion: string;

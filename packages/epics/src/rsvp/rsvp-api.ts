@@ -18,6 +18,8 @@ export type RsvpApi = {
   event(langs: readonly string[]): Promise<RsvpAnswer<PublicRsvpEvent>>;
   me(): Promise<RsvpAnswer<MyRsvp>>;
   save(body: RsvpBodyInput): Promise<RsvpAnswer<MyRsvp>>;
+  /** The saved RSVP, now also live. Nothing else in it changes. */
+  joinLive(): Promise<RsvpAnswer<MyRsvp>>;
   createProfile(names: {
     firstName: string;
     lastName: string;
@@ -82,6 +84,7 @@ export function createRsvpApi(
       call(`${base}?lang=${encodeURIComponent(langs.join(','))}`),
     me: () => signedIn(`${base}/me`),
     save: (body) => signedIn(`${base}/me`, 'PUT', body),
+    joinLive: () => signedIn(`${base}/me`, 'PATCH', { attendance: 'both' }),
     createProfile: (names) =>
       signedIn('/api/v1/people/me/profile', 'POST', names),
   };

@@ -59,6 +59,11 @@ const textsSchema = z
     /** The event's title, as guests see it. */
     title: wording(200),
     questions: z.record(questionTextsSchema),
+    /**
+     * What the guest agrees to share with the other participants, named exactly. Without it the
+     * form has no such box. Whatever participants are shown must match it.
+     */
+    participantsConsent: wording(300).optional(),
   })
   .strict();
 
@@ -126,7 +131,12 @@ export const rsvpFormSchema = z
       if (question.type === 'scale' && question.max <= question.min)
         problem(['questions', index], 'max must be above min');
     });
-    for (const [lang, texts] of Object.entries(form.texts))
+    const all = Object.entries(form.texts);
+    const asksConsent = all.some(([, texts]) => texts.participantsConsent);
+    for (const [lang, texts] of all)
+      if (asksConsent && !texts.participantsConsent)
+        problem(['texts', lang], 'no text for participantsConsent');
+    for (const [lang, texts] of all)
       for (const message of textProblems(form.questions, texts))
         problem(['texts', lang], message);
   });
@@ -136,13 +146,29 @@ export type RsvpForm = z.infer<typeof rsvpFormSchema>;
 /**
  * Why `next` cannot replace `current` once there are RSVPs: the stored answers would lose their
  * meaning, or be refused when a guest saves again. Wording, languages, order, longer texts, and
- * new questions or options are free.
+ * new questions or options are free. The participants consent is fixed, also whether there is one:
+ * a stored consent must always be to the text the event has. A new language brings its own.
  */
 export function rsvpFormChangeProblems(
   current: RsvpForm,
   next: RsvpForm,
 ): string[] {
-  return current.questions.flatMap((before) => {
+  const asked = Object.entries(current.texts).filter(
+    ([, texts]) => texts.participantsConsent,
+  );
+  const consents = asked
+    .filter(
+      ([lang, texts]) =>
+        textOf(next.texts, lang)?.participantsConsent !==
+        texts.participantsConsent,
+    )
+    .map(([lang]) => `the participants consent changed in ${lang}`);
+  if (
+    asked.length === 0 &&
+    Object.values(next.texts).some((texts) => texts.participantsConsent)
+  )
+    consents.push('the participants consent was added');
+  const questions = current.questions.flatMap((before) => {
     const after = next.questions.find(({ key }) => key === before.key);
     if (!after) return [`question ${before.key} was removed`];
     if (after.type !== before.type)
@@ -163,6 +189,7 @@ export function rsvpFormChangeProblems(
       .filter((id) => !optionsOf(after).includes(id))
       .map((id) => `option ${before.key}.${id} was removed`);
   });
+  return [...questions, ...consents];
 }
 
 /**
@@ -201,10 +228,15 @@ export type LocalisedRsvpQuestion = {
 export function localiseRsvpForm(
   form: RsvpForm,
   lang: string,
-): { title: string; questions: LocalisedRsvpQuestion[] } {
+): {
+  title: string;
+  questions: LocalisedRsvpQuestion[];
+  participantsConsent: string | null;
+} {
   const texts = form.texts[lang]!;
   return {
     title: texts.title,
+    participantsConsent: texts.participantsConsent ?? null,
     questions: form.questions.map((question): LocalisedRsvpQuestion => {
       const own = texts.questions[question.key]!;
       const shared = {

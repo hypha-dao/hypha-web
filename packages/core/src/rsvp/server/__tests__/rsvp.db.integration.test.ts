@@ -33,7 +33,12 @@ vi.mock('../../../common/server/privy-verified-email', () => ({
 }));
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
-import { getMyRsvp, getPublicRsvpEvent, saveMyRsvp } from '../rsvp';
+import {
+  getMyRsvp,
+  getPublicRsvpEvent,
+  joinMyRsvpLive,
+  saveMyRsvp,
+} from '../rsvp';
 
 const TEST_DB_URL = process.env.RSVP_TEST_DATABASE_URL;
 const JOIN_URL = 'https://meet.example.com/join-link-sentinel';
@@ -46,10 +51,12 @@ const form = {
   texts: {
     en: {
       title: 'Episode',
+      participantsConsent: 'Share my first name.',
       questions: { journey: { label: 'Journey' }, why_here: { label: 'Why' } },
     },
     pt: {
       title: 'Episódio',
+      participantsConsent: 'Partilhar o meu nome.',
       questions: {
         journey: { label: 'Percurso' },
         why_here: { label: 'Porquê' },
@@ -230,6 +237,7 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       answers: { journey: 3, why_here: 'first' },
     });
     const [first] = await rowsOf('guest');
+    expect(first.participants_consent_at).not.toBeNull();
     await save('guest', {
       attendance: 'recording',
       lang: 'pt',
@@ -247,6 +255,65 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       participants_consent_at: null,
     });
     expect(second.contact_consent_at).not.toBeNull();
+  });
+
+  it('joins live without touching anything else, and only from the recording', async () => {
+    const join = async (name: string) =>
+      valueOf(
+        await joinMyRsvpLive(
+          {
+            eventSlug: 'episode',
+            sub: `rsvp-test-${name}`,
+            body: { attendance: 'both' },
+          },
+          ctx,
+        ),
+      );
+    await save('guest', {
+      attendance: 'recording',
+      contactConsent: true,
+      participantsConsent: true,
+      answers: { journey: 3 },
+      ref: 'nobody',
+    });
+    await save('live');
+    await save('other', { attendance: 'recording' });
+    const [before] = await rowsOf('guest');
+    expect((await join('guest')).registration?.attendance).toBe('both');
+    const [after] = await rowsOf('guest');
+    expect(after).toEqual({
+      ...before,
+      attendance: 'both',
+      updated_at: after.updated_at,
+    });
+    expect((await join('live')).registration?.attendance).toBe('live');
+    expect(await rowsOf('other')).toMatchObject([{ attendance: 'recording' }]);
+  });
+
+  it('does not join live when the event ends between the check and the write', async () => {
+    await save('guest', { attendance: 'recording' });
+    const [before] = await rowsOf('guest');
+    await pool.query(
+      `UPDATE rsvp_events SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour'`,
+    );
+    // The check goes by this clock, the write by the database's.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() - 24 * 3_600_000);
+    try {
+      expect(
+        await joinMyRsvpLive(
+          {
+            eventSlug: 'episode',
+            sub: 'rsvp-test-guest',
+            body: { attendance: 'both' },
+          },
+          ctx,
+        ),
+      ).toEqual({ ok: false, error: 'event_ended' });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await rowsOf('guest')).toEqual([before]);
   });
 
   it('keeps the first referrer and UTM values on later edits', async () => {

@@ -18,8 +18,9 @@ import type {
   RsvpEventState,
   RsvpIssue,
 } from '../types';
-import { rsvpBodySchema } from '../validation';
+import { joinLiveBodySchema, rsvpBodySchema } from '../validation';
 import {
+  addLiveAttendance,
   ensureReferralCode,
   linkRsvpsToPerson,
   upsertRsvpRegistration,
@@ -79,7 +80,10 @@ export async function getPublicRsvpEvent(
   if (!event) return fail('event_not_found');
   const form = formOf(event);
   const lang = pickRsvpLang(form, langs);
-  const { title, questions } = localiseRsvpForm(form, lang);
+  const { title, questions, participantsConsent } = localiseRsvpForm(
+    form,
+    lang,
+  );
   return {
     ok: true,
     value: {
@@ -93,6 +97,7 @@ export async function getPublicRsvpEvent(
       availableLangs: Object.keys(form.texts),
       formVersion: rsvpFormVersion(event),
       questions,
+      participantsConsent,
     },
   };
 }
@@ -182,6 +187,27 @@ export async function getMyRsvp(
 }
 
 /**
+ * The account's saved RSVP, now also live. `sub` must come from a verified token. Also for a closed
+ * event, as any change to an RSVP, but not once it has ended.
+ */
+export async function joinMyRsvpLive(
+  { eventSlug, sub, body }: { eventSlug: string; sub: string; body: unknown },
+  { db }: DbConfig,
+): Promise<RsvpResult<MyRsvp>> {
+  if (!joinLiveBodySchema.safeParse(body).success) return fail('invalid_rsvp');
+  const event = await findVisibleEvent(eventSlug, { db });
+  if (!event) return fail('event_not_found');
+  if (eventState(event, new Date()) === 'ended') return fail('event_ended');
+  await addLiveAttendance({ eventId: event.id, sub }, { db });
+  const mine = await getMyRsvp({ eventSlug, sub }, { db });
+  if (!mine.ok) return mine;
+  const { registration } = mine.value;
+  if (!registration) return fail('not_registered');
+  // Still only the recording: the event ended after the check above.
+  return registration.attendance === 'recording' ? fail('event_ended') : mine;
+}
+
+/**
  * Save the account's RSVP, new or repeated. `sub` must come from a verified token; the email is
  * read from that account, never from the body. A closed or past event takes no new RSVP, but a
  * guest who has one can still change it, so a consent can always be withdrawn. When the event
@@ -254,6 +280,12 @@ async function trySaveMyRsvp(
     ? await findReferrerPersonId({ ref: input.ref }, { db })
     : null;
 
+  const lang = pickRsvpLang(form, input.lang ? [input.lang] : []);
+  // Nobody can agree to a text the event does not have.
+  const sharesWithParticipants =
+    input.participantsConsent &&
+    localiseRsvpForm(form, lang).participantsConsent !== null;
+
   const saved = await upsertRsvpRegistration(
     {
       event,
@@ -265,9 +297,9 @@ async function trySaveMyRsvp(
         lastName: lastName || null,
         attendance: input.attendance,
         answers: input.answers,
-        lang: pickRsvpLang(form, input.lang ? [input.lang] : []),
+        lang,
         contactConsentAt: input.contactConsent ? now : null,
-        participantsConsentAt: input.participantsConsent ? now : null,
+        participantsConsentAt: sharesWithParticipants ? now : null,
         rawRef: input.ref ?? null,
         referrerPersonId,
         utm: input.utm ?? null,

@@ -102,7 +102,9 @@ export function useRsvp({
   const carried = useRef(false);
   const pending = useRef(false);
   const running = useRef(false);
-  /** Sign-in opens once the old account is gone. */
+  /** The form is not the one the restored answers were given to: the guest looks before sending. */
+  const formChanged = useRef(false);
+  /** Sign-in opens once it is ready, or once the old account is gone. */
   const reopen = useRef(false);
   const signInGrace = useRef(SLOW_GRACE_MS);
   const alive = useRef<AbortController>(new AbortController());
@@ -210,7 +212,9 @@ export function useRsvp({
       setNotice({ code: 'check_failed' });
       return;
     }
-    setNotice(null);
+    if (formChanged.current && touched.current) fail('form_changed');
+    else setNotice(null);
+    formChanged.current = false;
     setMe(mine.value);
     setErrors({});
     const { registration } = mine.value;
@@ -232,7 +236,7 @@ export function useRsvp({
       setEditing(true);
     }
     resumeProfile(mine.value);
-  }, [resumeProfile, showOwn]);
+  }, [fail, resumeProfile, showOwn]);
   const checkRef = useRef(check);
   checkRef.current = check;
 
@@ -240,9 +244,14 @@ export function useRsvp({
     const latest = await now.current.api.event(langs);
     if (alive.current.signal.aborted) return;
     if (!latest.ok) return fail(latest.error);
+    const sameConsent =
+      latest.value.participantsConsent ===
+      now.current.event.participantsConsent;
+    if (!sameConsent) chosen.current.delete('participantsConsent');
     setEvent(latest.value);
     setValues((last) => ({
       ...last,
+      participantsConsent: sameConsent && last.participantsConsent,
       answers: fitAnswers(latest.value.questions, last.answers),
     }));
     fail('form_changed');
@@ -279,78 +288,111 @@ export function useRsvp({
     [fail, reloadForm],
   );
 
-  const save = useCallback(async () => {
-    if (running.current) return;
-    running.current = true;
-    const { signal } = alive.current;
-    const { accountId: started } = now.current.auth;
-    const left = () => signal.aborted || now.current.auth.accountId !== started;
-    setBusy('saving');
-    setNotice(null);
-    try {
-      const { api: calls, values: typed, editing: seen } = now.current;
-      const mine = await calls.me();
-      if (left()) return;
-      if (!mine.ok) return await showSaveFailure(mine);
-      const { hasProfile, registration } = mine.value;
-      setMe(mine.value);
-      if (registration && carried.current) {
-        // They had not seen it: nothing is sent until they have.
-        showOwn(registration);
-        resumeProfile(mine.value);
-        return;
+  /** One save at a time. `left` tells whether the page or the account it started with is gone. */
+  const saving = useCallback(
+    async (run: (left: () => boolean) => Promise<void>) => {
+      if (running.current) return;
+      running.current = true;
+      const { signal } = alive.current;
+      const { accountId: started } = now.current.auth;
+      const left = () =>
+        signal.aborted || now.current.auth.accountId !== started;
+      setBusy('saving');
+      setNotice(null);
+      try {
+        await run(left);
+      } finally {
+        running.current = false;
+        if (!signal.aborted) {
+          setBusy(null);
+          if (left() && now.current.auth.accountId) void checkRef.current();
+        }
       }
-      carried.current = false;
-      const sent = registration
-        ? overSaved(registration, typed, chosen.current, seen)
-        : typed;
-      if (registration) {
-        // If this save fails, the form goes on from here.
-        setValues(sent);
-        setEditing(true);
-      }
-      const withName = !hasProfile || askName;
-      if (withName && Object.keys(nameErrors(typed)).length > 0) {
-        setErrors(nameErrors(typed));
-        moveFocus('field');
-        return;
-      }
-      const { event: shown, tracking: from } = now.current;
-      const saved = await calls.save({
-        formVersion: shown.formVersion,
-        ...(withName
-          ? {
-              firstName: typed.firstName.trim(),
-              lastName: typed.lastName.trim(),
-            }
-          : {}),
-        attendance: sent.attendance,
-        answers: fitAnswers(shown.questions, sent.answers),
-        contactConsent: sent.contactConsent,
-        participantsConsent: sent.participantsConsent,
-        lang: shown.lang,
-        ...from,
-      });
-      if (left()) return;
-      if (!saved.ok) return await showSaveFailure(saved);
-      clearDraft(slug);
-      touched.current = false;
-      chosen.current.clear();
-      setMe(saved.value);
-      if (saved.value.registration)
-        setValues(valuesOf(saved.value.registration));
-      setEditing(false);
-      setAskName(false);
-      moveFocus('saved');
-      resumeProfile(saved.value);
-    } finally {
-      running.current = false;
-      if (!signal.aborted) {
-        setBusy(null);
-        if (left() && now.current.auth.accountId) void checkRef.current();
-      }
-    }
-  }, [askName, moveFocus, resumeProfile, showOwn, showSaveFailure, slug]);
+    },
+    [],
+  );
+
+  const save = useCallback(
+    () =>
+      saving(async (left) => {
+        const { api: calls, values: typed, editing: seen } = now.current;
+        const mine = await calls.me();
+        if (left()) return;
+        if (!mine.ok) return await showSaveFailure(mine);
+        const { hasProfile, registration } = mine.value;
+        setMe(mine.value);
+        if (registration && carried.current) {
+          // They had not seen it: nothing is sent until they have.
+          showOwn(registration);
+          resumeProfile(mine.value);
+          return;
+        }
+        carried.current = false;
+        const sent = registration
+          ? overSaved(registration, typed, chosen.current, seen)
+          : typed;
+        if (registration) {
+          // If this save fails, the form goes on from here.
+          setValues(sent);
+          setEditing(true);
+        }
+        const withName = !hasProfile || askName;
+        if (withName && Object.keys(nameErrors(typed)).length > 0) {
+          setErrors(nameErrors(typed));
+          moveFocus('field');
+          return;
+        }
+        const { event: shown, tracking: from } = now.current;
+        const saved = await calls.save({
+          formVersion: shown.formVersion,
+          ...(withName
+            ? {
+                firstName: typed.firstName.trim(),
+                lastName: typed.lastName.trim(),
+              }
+            : {}),
+          attendance: sent.attendance,
+          answers: fitAnswers(shown.questions, sent.answers),
+          contactConsent: sent.contactConsent,
+          participantsConsent: sent.participantsConsent,
+          lang: shown.lang,
+          ...from,
+        });
+        if (left()) return;
+        if (!saved.ok) return await showSaveFailure(saved);
+        clearDraft(slug);
+        touched.current = false;
+        chosen.current.clear();
+        setMe(saved.value);
+        if (saved.value.registration)
+          setValues(valuesOf(saved.value.registration));
+        setEditing(false);
+        setAskName(false);
+        moveFocus('saved');
+        resumeProfile(saved.value);
+      }),
+    [askName, moveFocus, resumeProfile, saving, showOwn, showSaveFailure, slug],
+  );
+
+  /** One press: the saved RSVP, now also live, without opening the form. */
+  const joinLive = useCallback(
+    () =>
+      saving(async (left) => {
+        const answer = await now.current.api.joinLive();
+        if (left()) return;
+        if (!answer.ok) return showSaveFailure(answer);
+        const { value } = answer;
+        // The profile step may have finished meanwhile.
+        setMe((last) => ({
+          ...value,
+          hasProfile: value.hasProfile || Boolean(last?.hasProfile),
+          inviteCode: value.inviteCode ?? last?.inviteCode ?? null,
+        }));
+        if (value.registration) setValues(valuesOf(value.registration));
+        moveFocus('saved');
+      }),
+    [moveFocus, saving, showSaveFailure],
+  );
 
   // A reload starts here: what the guest had typed, and where they came from.
   useEffect(() => {
@@ -358,14 +400,21 @@ export function useRsvp({
     const draft = readDraft(slug);
     const { search } = window.location;
     setTracking({ ...draft.tracking, ...trackingFrom(search) });
+    const changed =
+      Boolean(draft.values) &&
+      draft.formVersion !== now.current.event.formVersion;
+    // Its text may be another one now. Once there is an RSVP to edit, the text is fixed.
+    const asksAgain = changed && !draft.editing;
     if (draft.values) {
       touched.current = true;
       chosen.current = new Set(draft.chosen ?? []);
+      if (asksAgain) chosen.current.delete('participantsConsent');
       owner.current = draft.owner ?? null;
       carried.current = Boolean(draft.carried);
       setValues({
         ...EMPTY_VALUES,
         ...draft.values,
+        ...(asksAgain ? { participantsConsent: false } : {}),
         answers: fitAnswers(
           now.current.event.questions,
           draft.values.answers ?? {},
@@ -373,7 +422,10 @@ export function useRsvp({
       });
       setEditing(Boolean(draft.editing));
     }
-    if (draft.values && isPending(draft)) {
+    if (changed) {
+      formChanged.current = true;
+      setNotice({ code: 'form_changed' });
+    } else if (draft.values && isPending(draft)) {
       pending.current = true;
       signInGrace.current = search.includes('privy_oauth')
         ? SLOW_GRACE_MS
@@ -388,12 +440,18 @@ export function useRsvp({
   }, [slug]);
 
   const keepDraft = useCallback(() => {
-    const { values: typed, tracking: from, editing: changing } = now.current;
+    const {
+      event: shown,
+      values: typed,
+      tracking: from,
+      editing: changing,
+    } = now.current;
     writeDraft(slug, {
       tracking: from,
       ...(touched.current
         ? {
             values: typed,
+            formVersion: shown.formVersion,
             editing: changing,
             chosen: [...chosen.current],
             ...(owner.current ? { owner: owner.current } : {}),
@@ -425,6 +483,7 @@ export function useRsvp({
       }
       return;
     }
+    reopen.current = false;
     const sameGuest = !owner.current || owner.current === accountId;
     if (!sameGuest) {
       // The answers may stay, but each account gives its own consent.
@@ -538,7 +597,9 @@ export function useRsvp({
 
   const signIn = useCallback(() => {
     keepDraft();
-    now.current.auth.openSignIn();
+    // Asked before it is ready, the window would never open.
+    if (now.current.auth.ready) now.current.auth.openSignIn();
+    else reopen.current = true;
   }, [keepDraft]);
 
   const submit = useCallback(() => {
@@ -578,8 +639,11 @@ export function useRsvp({
     tracking,
     needsName,
     editing,
+    /** False until the page can take input: what is typed before that would be lost. */
+    started: restored,
     change,
     submit,
+    joinLive,
     signIn,
     checkAgain: () => void check(),
     /** Leave this account and open sign-in again, with the answers kept. */
