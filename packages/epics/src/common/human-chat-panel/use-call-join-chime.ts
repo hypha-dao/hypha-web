@@ -3,6 +3,7 @@
 import { signalPath } from '@hypha-platform/core/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCallPlaybackAudioOutput } from './call-playback-registry';
+import { isWithinCallReturnGrace } from './call-return-grace';
 
 /** @see docs/requirements/voice-video-call-implementation-spec.md §1.2.1 */
 const LS_KEY = 'hypha.callJoinAlertSound';
@@ -113,10 +114,12 @@ function playChime(useDefaultOutput: boolean): Promise<void> {
 
 const NOTIFICATION_TAG = 'hypha-notify-space-call-join';
 const CALL_JOIN_NAV_PREFIX = 'hypha-call-join-nav-';
-/** One chime per room while a call episode is active (cleared after join strip hides). */
-const activeChimeEpisodeByRoom = new Map<string, boolean>();
+/**
+ * One chime per room and call: when the call was last seen to end, null while it is up. One that
+ * is back within the grace is the same call (#3043).
+ */
+const chimeEpisodeEndedAtByRoom = new Map<string, number | null>();
 const STABLE_RISE_MS = 500;
-const EPISODE_CLEAR_MS = 3000;
 
 export type CallJoinNotificationTarget = {
   lang: string;
@@ -223,18 +226,23 @@ export function useCallJoinChime({
   useEffect(() => {
     const rid = roomId?.trim();
     if (!showJoinOpportunity) {
-      const clearTimer = window.setTimeout(() => {
-        if (rid) activeChimeEpisodeByRoom.delete(rid);
-      }, EPISODE_CLEAR_MS);
-      return () => window.clearTimeout(clearTimer);
+      if (rid && chimeEpisodeEndedAtByRoom.get(rid) === null) {
+        chimeEpisodeEndedAtByRoom.set(rid, Date.now());
+      }
+      return;
     }
 
+    /** The grace is judged when the call came back, not after the wait below. */
+    const returnedAt = Date.now();
     const riseTimer = window.setTimeout(() => {
       if (!showJoinOpportunity) return;
       const stableRoomId = roomIdRef.current?.trim();
       if (!stableRoomId) return;
-      if (activeChimeEpisodeByRoom.get(stableRoomId)) return;
-      activeChimeEpisodeByRoom.set(stableRoomId, true);
+      const endedAt = chimeEpisodeEndedAtByRoom.get(stableRoomId);
+      chimeEpisodeEndedAtByRoom.set(stableRoomId, null);
+      if (endedAt === null) return;
+      if (endedAt !== undefined && isWithinCallReturnGrace(endedAt, returnedAt))
+        return;
       setOpportunityEpoch((epoch) => epoch + 1);
     }, STABLE_RISE_MS);
 

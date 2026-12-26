@@ -37,6 +37,7 @@ export function useCallAutoLower({
   currentUserId,
   isSpeakingNow,
   lineKnown,
+  someoneMayReturn = () => false,
   lower,
   ...state
 }: CallAutoLowerState & {
@@ -47,10 +48,13 @@ export function useCallAutoLower({
   isSpeakingNow: (userId: string) => boolean;
   /** Everyone's hands were read: until then, nobody else having one is a guess. */
   lineKnown: boolean;
+  /** Someone just dropped out with a place in line: the decision waits until they had time to be back. */
+  someoneMayReturn?: () => boolean;
   lower: () => void;
 }) {
-  const latest = useRef({ state, lower, isSpeakingNow, lineKnown });
-  latest.current = { state, lower, isSpeakingNow, lineKnown };
+  const now = { state, lower, isSpeakingNow, lineKnown, someoneMayReturn };
+  const latest = useRef(now);
+  latest.current = now;
   /** Counts raises, so a wait only ever lowers the hand it started with. */
   const raiseRef = useRef({ up: false, count: 0 });
   if (raiseRef.current.up !== state.handRaised) {
@@ -77,7 +81,11 @@ export function useCallAutoLower({
       if (heardMs < CALL_AUTO_LOWER_FIRST_SPEAKER_MS) {
         heardMs = now.isSpeakingNow(currentUserId) ? heardMs + CHECK_MS : 0;
       }
-      if (heardMs < CALL_AUTO_LOWER_FIRST_SPEAKER_MS || !now.lineKnown) {
+      if (
+        heardMs < CALL_AUTO_LOWER_FIRST_SPEAKER_MS ||
+        !now.lineKnown ||
+        (shouldAutoLowerHand(now.state) && now.someoneMayReturn())
+      ) {
         timer = window.setTimeout(check, CHECK_MS);
         return;
       }

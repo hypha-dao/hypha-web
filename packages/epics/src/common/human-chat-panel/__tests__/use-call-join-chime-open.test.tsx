@@ -93,3 +93,66 @@ describe('call join notification click', () => {
     spy.mockRestore();
   });
 });
+
+describe('a call that empties and comes back (#3043)', () => {
+  function watchRoom(roomId = `!room-${++room}:hypha.test`) {
+    const { rerender } = renderHook(
+      (props: { roomId: string; showJoinOpportunity: boolean }) =>
+        useCallJoinChime({
+          ...props,
+          callUiEnabled: true,
+          roomCallDeviceCount: 1,
+          notification: { title: 'title', body: 'body' },
+        }),
+      { initialProps: { roomId, showJoinOpportunity: true } },
+    );
+    const advance = (ms: number) =>
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    const show = (up: boolean, id = roomId) =>
+      rerender({ roomId: id, showJoinOpportunity: up });
+    advance(600);
+    expect(shown).toHaveLength(1);
+    return { advance, show };
+  }
+
+  it('is not announced again within 30 s', () => {
+    const { advance, show } = watchRoom();
+    show(false);
+    advance(20_000);
+    show(true);
+    advance(600);
+    expect(shown).toHaveLength(1);
+  });
+
+  it('is not announced again when back just before 30 s', () => {
+    const { advance, show } = watchRoom();
+    show(false);
+    advance(29_800);
+    show(true);
+    advance(600);
+    expect(shown).toHaveLength(1);
+  });
+
+  it('is announced again after 30 s', () => {
+    const { advance, show } = watchRoom();
+    show(false);
+    advance(30_000);
+    show(true);
+    advance(600);
+    expect(shown).toHaveLength(2);
+  });
+
+  it('is announced later even if another room was opened right after it ended', () => {
+    const { advance, show } = watchRoom();
+    show(false);
+    advance(1_000);
+    show(false, '!elsewhere:hypha.test');
+    advance(60_000);
+    show(false);
+    show(true);
+    advance(600);
+    expect(shown).toHaveLength(2);
+  });
+});

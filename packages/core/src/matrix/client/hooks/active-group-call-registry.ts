@@ -182,6 +182,15 @@ export function setGroupCallSessionActive(
   }
 }
 
+/**
+ * #3043: the page is going away. Other tabs must not count this one as in a call for another 90 s.
+ * Nothing changes in this tab: it may come back from the back/forward cache.
+ */
+export function releaseGroupCallHoldOnPageHide(): void {
+  stopCallHoldRefresh();
+  broadcastCallHold(false);
+}
+
 export function isGroupCallSessionActive(): boolean {
   return activeGroupCallSession;
 }
