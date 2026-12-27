@@ -14,6 +14,7 @@ import {
   memberHomeAdventures,
   memberHomeMilestoneProgress,
   memberHomeSignalsSince,
+  memberHomeVotableSpaceIds,
   memberHomeSpaceMonogram,
   orderMemberHomeCalls,
   proposalTimeLeft,
@@ -189,6 +190,24 @@ describe('proposals', () => {
     });
     expect(proposalTimeLeft('2026-11-15T16:19:59.000Z', NOW)).toBeNull();
     expect(proposalTimeLeft(null, NOW)).toBeNull();
+  });
+});
+
+describe('memberHomeVotableSpaceIds', () => {
+  it('keeps only spaces where the viewer has voting power above zero', () => {
+    const spaces = [
+      { id: 1, slug: 'localscale', web3SpaceId: 901 },
+      { id: 2, slug: 'hypha', web3SpaceId: 902 },
+      { id: 3, slug: 'unreadable', web3SpaceId: 903 },
+      { id: 4, slug: 'off-chain', web3SpaceId: null },
+      { id: 5, slug: 'not-read', web3SpaceId: 905 },
+    ];
+    const powers = new Map<number, bigint | null>([
+      [901, 0n],
+      [902, 1n],
+      [903, null],
+    ]);
+    expect(memberHomeVotableSpaceIds(spaces, powers)).toEqual([2]);
   });
 });
 

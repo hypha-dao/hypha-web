@@ -237,6 +237,24 @@ export function sortMemberHomeProposals<
   );
 }
 
+/**
+ * Spaces whose proposals the viewer can vote on. Membership is not enough:
+ * `DAOProposalsImplementation.vote` reverts with "No voting power" unless the
+ * space's voting power source gives the voter more than zero (a member who
+ * holds no voting token, or who delegated their power away, has none). A
+ * space whose voting power could not be read is left out too.
+ */
+export function memberHomeVotableSpaceIds(
+  spaces: ReadonlyArray<{ id: number; web3SpaceId?: number | null }>,
+  votingPower: ReadonlyMap<number, bigint | null>,
+): number[] {
+  return spaces.flatMap((space) => {
+    const power =
+      space.web3SpaceId != null ? votingPower.get(space.web3SpaceId) : null;
+    return typeof power === 'bigint' && power > 0n ? [space.id] : [];
+  });
+}
+
 /** What the chain says about one proposal. A missing entry is a failed read. */
 export type MemberHomeProposalChainState = {
   endTime: Date | null;

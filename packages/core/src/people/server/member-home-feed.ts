@@ -30,6 +30,7 @@ import { daoProposalsImplementationConfig } from '@hypha-platform/core/generated
 
 import type { DbConfig } from '../../server';
 import { findCoherenceUpvoteSummaries } from '../../coherence/server/coherence-upvotes';
+import { readMemberVotingPowerBySpace } from '../../coherence/server/web3/get-member-voting-power';
 import { web3Client } from '../../common/server/web3-rpc/client';
 import { createGovernancePublicClient } from '../../common/web3/governance-public-client';
 import { getGovernanceChainId } from '../../governance/client/governance-chain-id';
@@ -55,6 +56,7 @@ import type {
 import {
   MEMBER_HOME_PINNED_SPACE_SLUGS,
   memberHomeSignalsSince,
+  memberHomeVotableSpaceIds,
   selectOpenUnvotedProposals,
   sortMemberHomeProposals,
 } from '../member-home-feed';
@@ -219,13 +221,29 @@ async function readProposalCores(
   return out;
 }
 
-/** Open proposals in member spaces that the viewer's wallet has not voted on. */
+/**
+ * Open proposals the viewer's wallet can vote on and has not: in member spaces
+ * where its voting power is above zero, as the proposals contract requires.
+ */
 async function readUnvotedProposals(
-  spaceIds: number[],
+  spaceRows: MemberSpaceRow[],
   address: string | null,
   now: Date,
   { db }: DbConfig,
 ): Promise<MemberHomeProposal[]> {
+  if (
+    spaceRows.length === 0 ||
+    !address ||
+    !/^0x[0-9a-fA-F]{40}$/.test(address)
+  )
+    return [];
+  const votingPower = await readMemberVotingPowerBySpace({
+    memberAddress: address as `0x${string}`,
+    web3SpaceIds: spaceRows.flatMap((space) =>
+      space.web3SpaceId != null ? [space.web3SpaceId] : [],
+    ),
+  });
+  const spaceIds = memberHomeVotableSpaceIds(spaceRows, votingPower);
   if (spaceIds.length === 0) return [];
   // Closed or voted proposals can stay in `proposal` state, so one page of the
   // newest rows can be all settled. Keep reading older pages.
@@ -740,7 +758,7 @@ export async function getMemberHomeFeed(
       readSection(
         'proposals',
         failed,
-        () => readUnvotedProposals(spaceIds, person.address, now, { db }),
+        () => readUnvotedProposals(spaceRows, person.address, now, { db }),
         [] as MemberHomeProposal[],
       ),
       readSection(
