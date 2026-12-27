@@ -632,6 +632,7 @@
     "Treasury": "Трезор",
     "Agreements": "Договори",
     "quests": "Мисии",
+    "taskBoard": "Табла со задачи",
     "Spaces": "Простори",
     "loadMore": "Вчитај повеќе",
     "noMore": "Нема повеќе",
@@ -2696,6 +2697,7 @@
     "escrowDepositInsufficientWallet": "Салдото на твојот паричник е под потребниот износ.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Овозможете Kanban pipeline за овој простор. Исклучено по подразбирање.",
+    "taskBoardEnabledDescription": "Прикажи ги задачите од сите мисии во овој простор на една табла. Исклучено по подразбирање.",
     "screensTitle": "Екрани",
     "screensDescription": "Преименувај, пререди или сокриј екрани. Сопственото име се преведува на другите јазици.",
     "screensNamePlaceholder": "Име на екранот",
@@ -6537,6 +6539,15 @@
         "in_review": "НА ПРЕГЛЕД",
         "done": "ЗАВРШЕНО"
       }
+    },
+    "taskBoard": {
+      "loading": "Се вчитуваат задачите...",
+      "loadFailed": "Задачите не можеа да се вчитаат.",
+      "emptyTitle": "Сè уште нема задачи",
+      "emptyDescription": "Задачите од мисиите во овој простор се прикажуваат тука, по една лента за секоја мисија.",
+      "openQuest": "Отвори мисија",
+      "laneExpand": "Прошири мисија",
+      "laneCollapse": "Собери мисија"
     },
     "error": {
       "load": "Мисиите не можеа да се вчитаат.",

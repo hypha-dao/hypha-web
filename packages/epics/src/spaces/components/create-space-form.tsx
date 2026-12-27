@@ -137,6 +137,7 @@ const DEFAULT_VALUES = {
   address: '',
   flags: ['sandbox'] as SpaceFlags[],
   pipelineEnabled: false,
+  taskBoardEnabled: false,
   screenLayout: defaultNewSpaceScreenLayout(),
   latitude: null,
   longitude: null,
@@ -218,6 +219,7 @@ export const SpaceForm = ({
   const watchedSpaceTitle = form.watch('title');
   const slug = form.watch('slug');
   const pipelineEnabled = form.watch('pipelineEnabled');
+  const taskBoardEnabled = form.watch('taskBoardEnabled');
   const isRootConfiguration = label === 'configure' && parentSpaceId === null;
   const spaceTitleForPlaceholder = React.useMemo(() => {
     const currentTitle = watchedSpaceTitle?.trim();
@@ -1091,6 +1093,7 @@ export const SpaceForm = ({
               }
               overviewLabels={form.watch('screenLayout')?.overview?.labels}
               pipelineEnabled={Boolean(pipelineEnabled)}
+              taskBoardEnabled={Boolean(taskBoardEnabled)}
               energyEnabled={energyEnabled}
               memoryEnabled={memoryEnabled}
               disabled={isSubmitting}
@@ -1103,6 +1106,12 @@ export const SpaceForm = ({
               }}
               onPipelineEnabledChange={(enabled) => {
                 form.setValue('pipelineEnabled', enabled, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                });
+              }}
+              onTaskBoardEnabledChange={(enabled) => {
+                form.setValue('taskBoardEnabled', enabled, {
                   shouldDirty: true,
                   shouldValidate: true,
                 });

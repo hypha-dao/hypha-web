@@ -57,9 +57,12 @@ export const spaces = pgTable(
       .default({}),
     /** When true, Pipeline tab and APIs are available for this space. */
     pipelineEnabled: boolean('pipeline_enabled').notNull().default(false),
+    /** When true, the Task Board tab and API are available for this space. */
+    taskBoardEnabled: boolean('task_board_enabled').notNull().default(false),
     /**
      * Screen order, hidden screens, overview sections, and custom names.
-     * `{}` keeps the default order. Pipeline visibility is `pipelineEnabled`.
+     * `{}` keeps the default order. Pipeline visibility is `pipelineEnabled`
+     * and Task Board visibility is `taskBoardEnabled`.
      * Custom names live in `labels` as screen, then locale, then text.
      */
     screenLayout: jsonb('screen_layout')

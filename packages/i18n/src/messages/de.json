@@ -633,6 +633,7 @@
     "Energy": "Energie",
     "Agreements": "Vereinbarungen",
     "quests": "Quests",
+    "taskBoard": "Aufgabenboard",
     "Spaces": "Spaces",
     "loadMore": "Mehr laden",
     "noMore": "Keine weiteren",
@@ -2717,6 +2718,7 @@
     "escrowDepositInsufficientWallet": "Dein Wallet-Guthaben liegt unter dem erforderlichen Betrag.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Aktivieren Sie eine Kanban-Pipeline für diesen Space. Standardmäßig aus.",
+    "taskBoardEnabledDescription": "Zeigt die Aufgaben aller Quests dieses Space auf einem Board. Standardmäßig aus.",
     "screensTitle": "Ansichten",
     "screensDescription": "Ansichten umbenennen, sortieren oder ausblenden. Ein eigener Name wird in die anderen Sprachen übersetzt.",
     "screensNamePlaceholder": "Name der Ansicht",
@@ -6553,6 +6555,15 @@
         "in_review": "IN PRÜFUNG",
         "done": "ERLEDIGT"
       }
+    },
+    "taskBoard": {
+      "loading": "Aufgaben werden geladen...",
+      "loadFailed": "Aufgaben konnten nicht geladen werden.",
+      "emptyTitle": "Noch keine Aufgaben",
+      "emptyDescription": "Aufgaben aus den Quests dieses Space erscheinen hier, mit einer Bahn pro Quest.",
+      "openQuest": "Quest öffnen",
+      "laneExpand": "Quest ausklappen",
+      "laneCollapse": "Quest einklappen"
     },
     "error": {
       "load": "Quests konnten nicht geladen werden.",

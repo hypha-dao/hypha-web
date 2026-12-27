@@ -190,6 +190,7 @@ type SpaceScreenLayoutFieldsProps = {
   labels?: SpaceScreenLabelMap | null;
   noun?: SpaceNounInput | null;
   pipelineEnabled: boolean;
+  taskBoardEnabled: boolean;
   showBanner?: boolean;
   showBannerMobile?: boolean;
   overviewOrder?: readonly string[] | null;
@@ -204,6 +205,7 @@ type SpaceScreenLayoutFieldsProps = {
   persistFormId?: string;
   onLayoutChange: (layout: SpaceScreenLayout) => void;
   onPipelineEnabledChange: (enabled: boolean) => void;
+  onTaskBoardEnabledChange: (enabled: boolean) => void;
 };
 
 export function SpaceScreenLayoutFields({
@@ -213,6 +215,7 @@ export function SpaceScreenLayoutFields({
   labels,
   noun,
   pipelineEnabled,
+  taskBoardEnabled,
   showBanner = false,
   showBannerMobile = true,
   overviewOrder,
@@ -226,6 +229,7 @@ export function SpaceScreenLayoutFields({
   persistFormId,
   onLayoutChange,
   onPipelineEnabledChange,
+  onTaskBoardEnabledChange,
 }: SpaceScreenLayoutFieldsProps) {
   const tSpaces = useTranslations('Spaces');
   const tCommon = useTranslations('Common');
@@ -397,6 +401,8 @@ export function SpaceScreenLayoutFields({
         return tCommon('quests');
       case 'pipeline':
         return tCommon('Pipeline');
+      case 'task-board':
+        return tCommon('taskBoard');
       case 'agreements':
         return tCommon('Agreements');
       case 'treasury':
@@ -412,6 +418,29 @@ export function SpaceScreenLayoutFields({
       default:
         return key;
     }
+  };
+
+  /** Screens turned on by their own space setting, not by the hidden list. */
+  const ownSwitches: Partial<
+    Record<
+      SpaceScreenLayoutKey,
+      {
+        enabled: boolean;
+        description: string;
+        onChange: (enabled: boolean) => void;
+      }
+    >
+  > = {
+    pipeline: {
+      enabled: pipelineEnabled,
+      description: tSpaces('pipelineEnabledDescription'),
+      onChange: onPipelineEnabledChange,
+    },
+    'task-board': {
+      enabled: taskBoardEnabled,
+      description: tSpaces('taskBoardEnabledDescription'),
+      onChange: onTaskBoardEnabledChange,
+    },
   };
 
   const nameFor = (key: SpaceScreenLayoutKey): string => {
@@ -588,9 +617,8 @@ export function SpaceScreenLayoutFields({
         {rows.map((key, index) => {
           const fallback = labelFor(key);
           const label = nameFor(key).trim() || fallback;
-          const isPipeline = key === 'pipeline';
-          const shown = isPipeline || !hiddenSet.has(key);
-          const checked = isPipeline ? pipelineEnabled : shown;
+          const ownSwitch = ownSwitches[key];
+          const checked = ownSwitch ? ownSwitch.enabled : !hiddenSet.has(key);
           const isOverview = key === 'overview';
           return (
             <li key={key} className="border border-border p-3">
@@ -609,9 +637,9 @@ export function SpaceScreenLayoutFields({
                       onChange={(event) => writeLabel(key, event.target.value)}
                       onBlur={() => finishLabel(key)}
                     />
-                    {isPipeline ? (
+                    {ownSwitch ? (
                       <span className="text-1 text-neutral-11">
-                        {tSpaces('pipelineEnabledDescription')}
+                        {ownSwitch.description}
                       </span>
                     ) : null}
                     {isOverview && overviewOpen ? (
@@ -685,10 +713,10 @@ export function SpaceScreenLayoutFields({
                   labelOn={tSpaces('screenToggleShown')}
                   labelOff={tSpaces('screenToggleHidden')}
                   onCheckedChange={(next) => {
-                    if (isPipeline) {
-                      onPipelineEnabledChange(next);
-                      // Pipeline off → drop mobile-only hide so re-enable
-                      // follows web again.
+                    if (ownSwitch) {
+                      ownSwitch.onChange(next);
+                      // Off → drop mobile-only hide so re-enable follows web
+                      // again.
                       if (!next) {
                         commit({
                           hiddenMobile: setSpaceScreenHiddenMobile(

@@ -638,6 +638,7 @@
     "Energy": "Energia",
     "Agreements": "Acordos",
     "quests": "Missões",
+    "taskBoard": "Quadro de tarefas",
     "Spaces": "Espaços",
     "loadMore": "Carregar mais",
     "noMore": "Não mais",
@@ -2929,6 +2930,7 @@
     "escrowDepositInsufficientWallet": "O saldo da sua carteira está abaixo do valor necessário.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Ative um pipeline Kanban neste espaço. Desativado por padrão.",
+    "taskBoardEnabledDescription": "Mostra as tarefas de todas as missões deste espaço num só quadro. Desativado por padrão.",
     "screensTitle": "Ecrãs",
     "screensDescription": "Renomeia, reordena ou oculta ecrãs. Um nome próprio é traduzido para as outras línguas.",
     "screensNamePlaceholder": "Nome do ecrã",
@@ -6552,6 +6554,15 @@
         "in_review": "EM REVISÃO",
         "done": "CONCLUÍDO"
       }
+    },
+    "taskBoard": {
+      "loading": "Carregando tarefas...",
+      "loadFailed": "Não foi possível carregar as tarefas.",
+      "emptyTitle": "Ainda não há tarefas",
+      "emptyDescription": "As tarefas das missões deste espaço aparecem aqui, com uma raia por missão.",
+      "openQuest": "Abrir missão",
+      "laneExpand": "Expandir missão",
+      "laneCollapse": "Recolher missão"
     },
     "error": {
       "load": "Não foi possível carregar as missões.",

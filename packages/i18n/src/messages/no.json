@@ -633,6 +633,7 @@
     "Energy": "Energi",
     "Agreements": "Avtaler",
     "quests": "Oppdrag",
+    "taskBoard": "Oppgavetavle",
     "Spaces": "Rom",
     "loadMore": "Last inn flere",
     "noMore": "Ingen flere",
@@ -2716,6 +2717,7 @@
     "mySpacesSupport": "Opprett et rom eller åpne et du allerede er med i.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Aktiver en Kanban-pipeline for dette rommet. Av som standard.",
+    "taskBoardEnabledDescription": "Vis oppgavene fra alle oppdrag i dette rommet på én tavle. Av som standard.",
     "screensTitle": "Skjermer",
     "screensDescription": "Gi nytt navn, endre rekkefølge eller skjul skjermer. Et eget navn oversettes til de andre språkene.",
     "screensNamePlaceholder": "Skjermnavn",
@@ -6555,6 +6557,15 @@
         "in_review": "TIL GJENNOMGANG",
         "done": "FERDIG"
       }
+    },
+    "taskBoard": {
+      "loading": "Laster oppgaver...",
+      "loadFailed": "Kunne ikke laste oppgavene.",
+      "emptyTitle": "Ingen oppgaver ennå",
+      "emptyDescription": "Oppgaver fra oppdragene i dette rommet vises her, med én bane per oppdrag.",
+      "openQuest": "Åpne oppdrag",
+      "laneExpand": "Vis oppdrag",
+      "laneCollapse": "Skjul oppdrag"
     },
     "error": {
       "load": "Kunne ikke laste oppdrag.",
