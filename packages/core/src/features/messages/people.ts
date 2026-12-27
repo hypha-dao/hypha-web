@@ -25,10 +25,14 @@ export function chatPersonOf(
 }
 
 export function chatTitle(
-  kind: 'dm' | 'group',
+  kind: string,
   roomName: string | null,
   people: readonly ChatPerson[],
+  labelTitle?: string | null,
 ): string | null {
+  if (kind !== 'dm' && kind !== 'group') {
+    return labelTitle?.trim() || roomName?.trim() || null;
+  }
   if (kind === 'group') {
     const named = roomName?.trim();
     if (named) return named;

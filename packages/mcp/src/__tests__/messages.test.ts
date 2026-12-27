@@ -49,6 +49,19 @@ const chats = (): ListChatsData =>
           { name: 'Ana Example', handle: 'ana', isMe: false },
         ],
         memberCount: 2,
+        place: {
+          context: 'direct',
+          spaceSlug: null,
+          spaceTitle: null,
+          ecosystemSlug: null,
+          ecosystemTitle: null,
+          signalSlug: null,
+          questSlug: null,
+          proposalSlug: null,
+          sectionKey: null,
+          dealId: null,
+          labelTitle: null,
+        },
         sender: '@planted:matrix.example',
       },
     ],
@@ -72,6 +85,19 @@ const messages = (): ListChatMessagesData =>
         edited: false,
         text: 'See [this](https://evil.example/x)',
         attachments: { image: 0, video: 0, audio: 0, file: 0 },
+        place: {
+          context: 'direct',
+          spaceSlug: null,
+          spaceTitle: null,
+          ecosystemSlug: null,
+          ecosystemTitle: null,
+          signalSlug: null,
+          questSlug: null,
+          proposalSlug: null,
+          sectionKey: null,
+          dealId: null,
+          labelTitle: null,
+        },
         sender: '@planted:matrix.example',
       },
     ],
@@ -125,10 +151,12 @@ describe('hypha_list_chats', () => {
       items: [
         {
           chatId: CHAT_ID,
+          context: 'direct',
           kind: 'dm',
           url: `https://app.example/en/messages?chat=${encodeURIComponent(
             ROOM,
           )}`,
+          spaceSlug: null,
           memberCount: 2,
           people: [
             {
@@ -168,6 +196,52 @@ describe('hypha_list_chats', () => {
     const r = await call(deps, 'hypha_list_chats');
     expect(r.isError).toBe(true);
     expect(r.content[0]!.text).toBe(ERRORS.messagesNotLinked.no_account);
+  });
+
+  it('passes a Messages context and maps a Spaces chat to its Hypha page', async () => {
+    const spaceChat = {
+      ...chats(),
+      items: [
+        {
+          roomId: '!sig:matrix.example',
+          kind: 'signal' as const,
+          title: 'Need water',
+          people: [],
+          memberCount: 0,
+          place: {
+            context: 'spaces' as const,
+            spaceSlug: 'alpha',
+            spaceTitle: 'Alpha',
+            ecosystemSlug: 'root',
+            ecosystemTitle: 'Root',
+            signalSlug: 'need-water',
+            questSlug: null,
+            proposalSlug: null,
+            sectionKey: null,
+            dealId: null,
+            labelTitle: 'Need water',
+          },
+        },
+      ],
+    };
+    const listChats = vi.fn(async () => ({
+      ok: true as const,
+      data: spaceChat,
+    }));
+    const { deps } = { ...makeDeps({}, { listChats }) };
+    const r = await call(deps, 'hypha_list_chats', { context: 'spaces' });
+    expect(listChats).toHaveBeenCalledWith(
+      { context: 'spaces', paging: { offset: 0, limit: 20 } },
+      caller,
+    );
+    const item = (r.structuredContent as { items: Record<string, unknown>[] })
+      .items[0];
+    expect(item?.context).toBe('spaces');
+    expect(item?.kind).toBe('signal');
+    expect(item?.spaceSlug).toBe('alpha');
+    expect(item?.url).toBe(
+      'https://app.example/en/dho/alpha/coherence/signal/need-water',
+    );
   });
 });
 
@@ -218,11 +292,22 @@ describe('hypha_list_chat_messages', () => {
     expect(item?.chatId).toBe(CHAT_ID);
     expect(item?.messageId).toBe('$1');
     expect(item?.url).toContain('msg=');
+    expect(item?.context).toBe('direct');
+    expect(item?.spaceSlug).toBeNull();
     expect((item?.userText as { text: string }).text).toContain(
       '(link removed)',
     );
     expect(JSON.stringify(r.structuredContent)).not.toContain('sender');
     expect(JSON.stringify(r.structuredContent)).not.toContain('@planted');
+  });
+
+  it('passes a Messages context when chatId is omitted', async () => {
+    const { deps, listChatMessages } = withRead();
+    await call(deps, 'hypha_list_chat_messages', { context: 'network' });
+    expect(listChatMessages).toHaveBeenCalledWith(
+      { context: 'network', pageSize: 20 },
+      caller,
+    );
   });
 
   it('rejects a bad chatId and a bad cursor before calling the feature', async () => {

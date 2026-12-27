@@ -15,14 +15,19 @@ vi.mock('../../data-access/person-matrix', async () => ({
 }));
 const people = vi.fn();
 const bindings = vi.fn();
+const inbox = vi.fn();
 vi.mock('../../data-access/signal-discussions', () => ({
   selectMatrixAccountPeople: (_r: unknown, ...a: unknown[]) => people(...a),
   findRoomBindings: (_r: unknown, ...a: unknown[]) => bindings(...a),
+}));
+vi.mock('../../data-access/message-inbox', () => ({
+  getMessageInboxContext: (_r: unknown, ...a: unknown[]) => inbox(...a),
 }));
 
 import { listChatMessages } from '../list-chat-messages';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 import { MESSAGES_ROOM_CAP } from '../messages/inspect';
+import { EMPTY_INBOX } from '../messages/inbox';
 
 const TEST_CHANNEL_ID = 'test-channel';
 const NOW = Date.parse('2026-12-27T12:00:00.000Z');
@@ -87,7 +92,7 @@ const session = (over: Record<string, unknown> = {}) => ({
       { userId: ANA, displayName: 'Ana' },
     ];
   }),
-  roomType: vi.fn(async (roomId: string) => {
+  roomType: vi.fn(async (roomId: string): Promise<string | null> => {
     if (roomId === DM) return HYPHA_ROOM_TYPES.dm;
     if (roomId === GROUP || roomId === ARCHIVED) return HYPHA_ROOM_TYPES.group;
     if (roomId === SIGNAL) return HYPHA_ROOM_TYPES.signal;
@@ -160,6 +165,7 @@ beforeEach(() => {
   bindings.mockImplementation(async ({ roomId }: { roomId: string }) =>
     roomId === UNTYPED_SIGNAL ? { ...NONE, signalIds: [91] } : NONE,
   );
+  inbox.mockResolvedValue(EMPTY_INBOX);
 });
 
 describe('listChatMessages', () => {
@@ -226,13 +232,76 @@ describe('listChatMessages', () => {
     expect(archived.data.items.map((m) => m.id)).toEqual(['$a1']);
   });
 
-  it('does not read a chat the person has not joined, or a signal room', async () => {
+  it('does not read a chat the person has not joined, or a signal they cannot see in Messages', async () => {
     const missing = await run({ roomId: OUTSIDE });
     expect(missing).toMatchObject({ ok: false, code: 'not_found' });
     expect(mine.messages).not.toHaveBeenCalled();
     const signal = await run({ roomId: SIGNAL });
     expect(signal).toMatchObject({ ok: false, code: 'not_found' });
     expect(mine.messages).not.toHaveBeenCalledWith(SIGNAL, expect.anything());
+  });
+
+  it('reads a labeled signal in the Spaces context and keeps time filters', async () => {
+    inbox.mockResolvedValue({
+      ...EMPTY_INBOX,
+      signals: [
+        {
+          roomId: SIGNAL,
+          title: 'Need water',
+          type: 'need',
+          slug: 'need-water',
+          spaceSlug: 'alpha',
+          spaceTitle: 'Alpha',
+          rootSlug: 'root',
+          rootTitle: 'Root',
+          logoUrl: null,
+          notified: true,
+        },
+      ],
+    });
+    const r = await run({ context: 'spaces' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.items.map((m) => m.id)).toEqual(['$s1']);
+    expect(r.data.items[0]?.kind).toBe('signal');
+    expect(r.data.items[0]?.place.context).toBe('spaces');
+    expect(r.data.items[0]?.place.signalSlug).toBe('need-water');
+
+    const named = await run({ roomId: SIGNAL });
+    expect(named.ok).toBe(true);
+    if (!named.ok) return;
+    expect(named.data.items.map((m) => m.id)).toEqual(['$s1']);
+
+    const lastHour = await run({ context: 'spaces', lookbackHours: 1 });
+    expect(lastHour.ok).toBe(true);
+    if (!lastHour.ok) return;
+    expect(lastHour.data.items.map((m) => m.id)).toEqual(['$s1']);
+  });
+
+  it('uses a per-room floor so a large inbox still scans each chat', async () => {
+    const many = Array.from({ length: 200 }, (_, i) => `!n${i}:matrix.example`);
+    mine.joinedRooms.mockResolvedValue(many);
+    mine.roomType.mockResolvedValue(HYPHA_ROOM_TYPES.network);
+    mine.messages.mockImplementation(async (roomId: string) => {
+      if (roomId !== many[0]) return { chunk: [], end: null };
+      return {
+        chunk: [
+          message('$n1', 'one', NOW - HOUR, ANA),
+          message('$n2', 'two', NOW - 2 * HOUR, ANA),
+          message('$n3', 'three', NOW - 3 * HOUR, ANA),
+        ],
+        end: null,
+      };
+    });
+    const r = await run({ pageSize: 1 });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.items.map((m) => m.id)).toEqual(['$n1']);
+    expect(r.data.nextAfter?.perRoom).toBe(25);
+    const rest = await run({ pageSize: 3, after: r.data.nextAfter });
+    expect(rest.ok).toBe(true);
+    if (!rest.ok) return;
+    expect(rest.data.items.map((m) => m.id)).toEqual(['$n2', '$n3']);
   });
 
   it('refuses a person with no chat session before any room is listed', async () => {

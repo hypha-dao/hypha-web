@@ -1,10 +1,10 @@
 import 'server-only';
 
 import type { ReadCtx } from '../../data-access/types';
+import { getMessageInboxContext } from '../../data-access/message-inbox';
 import { selectMatrixAccountPeople } from '../../data-access/signal-discussions';
 import { failure, type Failure } from '../../access/failure';
 import { isHyphaBotMatrixIdentity } from '../../matrix/matrix-member-display';
-import type { MessagesChatKind } from '../messages/classify';
 import {
   inspectJoinedChat,
   MESSAGES_CONCURRENCY,
@@ -20,6 +20,13 @@ import {
 } from '../messages/read-window';
 import { requirePersonChatSession } from '../messages/session';
 import {
+  EMPTY_INBOX,
+  matchesInboxContext,
+  type ChatPlace,
+  type MessagesInboxContextFilter,
+  type MessagesInboxKind,
+} from '../messages/inbox';
+import {
   MAX_LOOKBACK_HOURS,
   resolveTimeWindow,
   type TimeWindow,
@@ -32,6 +39,12 @@ import {
 } from '../signal-discussion/messages';
 
 export const CHAT_MESSAGES_PAGE_MAX = 50;
+/**
+ * Floor for the per-room history scan on an unscoped read. Splitting
+ * `MESSAGES_READ_MAX` evenly across hundreds of inbox rooms would otherwise
+ * leave only 1–2 events per room and hide conversations the user can see.
+ */
+export const MESSAGES_PER_ROOM_MIN = 25;
 
 export type ChatMessageCursor = {
   sentAtMs: number;
@@ -45,9 +58,10 @@ export type ChatMessageCursor = {
 };
 
 export type ListChatMessagesInput = TimeWindowInput & {
-  /** When set, only this joined Messages chat. Absent: every visible DM and group. */
+  /** When set, only this joined Messages chat. Absent: every visible inbox chat. */
   roomId?: string;
-  kind?: MessagesChatKind;
+  kind?: MessagesInboxKind;
+  context?: MessagesInboxContextFilter;
   after?: ChatMessageCursor;
   pageSize: number;
 };
@@ -55,7 +69,7 @@ export type ListChatMessagesInput = TimeWindowInput & {
 export type ChatMessageItem = {
   id: string;
   roomId: string;
-  kind: MessagesChatKind;
+  kind: MessagesInboxKind;
   title: string | null;
   authorName: string | null;
   authorKind: 'person' | 'hypha' | 'unknown';
@@ -64,6 +78,7 @@ export type ChatMessageItem = {
   edited: boolean;
   text: string;
   attachments: AttachmentCounts;
+  place: ChatPlace;
 };
 
 export type ListChatMessagesData = {
@@ -99,10 +114,21 @@ function isOlderThan(
   return message.roomId < cursor.roomId;
 }
 
+function perRoomBudget(chatCount: number): number {
+  return Math.min(
+    MESSAGES_READ_MAX,
+    Math.max(
+      MESSAGES_PER_ROOM_MIN,
+      Math.ceil(MESSAGES_READ_MAX / Math.max(1, chatCount)),
+    ),
+  );
+}
+
 /**
- * Feature function "read Messages in a time window": the person's own DMs and group chats, as
- * themselves. A named chat may be archived; the inbox list is not. Never joins a room. Access is
- * joined_rooms of their Matrix session, the same rooms they can open in Hypha.
+ * Feature function "read Messages in a time window": the person's own inbox,
+ * as themselves. A named chat may be archived; the inbox list is not. Never
+ * joins a room. Access is joined_rooms of their Matrix session, the same rooms
+ * they can open in Hypha Messages.
  */
 export async function listChatMessages(
   input: ListChatMessagesInput,
@@ -146,21 +172,47 @@ export async function listChatMessages(
       targetIds = joined.slice(0, MESSAGES_ROOM_CAP);
     }
 
+    const caller = ctx.actor;
+    const inbox =
+      caller.kind === 'user'
+        ? await getMessageInboxContext(ctx, {
+            memberId: caller.person.id,
+            walletAddress: caller.address,
+            joinedRoomIds: targetIds,
+          }).catch((error) => {
+            console.error('[features] list chat messages inbox labels failed', {
+              error: error instanceof Error ? error.name : 'unknown',
+            });
+            return EMPTY_INBOX;
+          })
+        : EMPTY_INBOX;
+
     const inspected = await mapLimited(
       targetIds,
       MESSAGES_CONCURRENCY,
       (roomId) =>
-        inspectJoinedChat(session, roomId, { includeArchived, request: ctx }),
+        inspectJoinedChat(session, roomId, {
+          includeArchived,
+          request: ctx,
+          inbox,
+          now: at,
+          matchListVisibility: false,
+        }),
     );
     let chats = inspected.filter((chat): chat is RawChat => chat !== null);
     if (input.kind) chats = chats.filter((chat) => chat.kind === input.kind);
+    if (input.context) {
+      chats = chats.filter((chat) =>
+        matchesInboxContext(chat.kind, input.context),
+      );
+    }
     if (input.roomId && chats.length === 0) {
       return failure('not_found', 'Chat not found');
     }
 
     const perRoom = input.after
       ? Math.max(1, Math.min(MESSAGES_READ_MAX, input.after.perRoom))
-      : Math.max(1, Math.ceil(MESSAGES_READ_MAX / Math.max(1, chats.length)));
+      : perRoomBudget(chats.length);
     let truncated = !input.roomId && joined.length > MESSAGES_ROOM_CAP;
     const collected: WindowMessage[] = [];
     const reads = await mapLimited(
@@ -238,7 +290,12 @@ export async function listChatMessages(
             roomId: message.roomId,
             kind: chat?.kind ?? 'group',
             title: chat
-              ? chatTitle(chat.kind, chat.roomName, peopleOf(chat))
+              ? chatTitle(
+                  chat.kind,
+                  chat.roomName,
+                  peopleOf(chat),
+                  chat.place.labelTitle,
+                )
               : null,
             authorName: author,
             authorKind: isBot
@@ -251,6 +308,19 @@ export async function listChatMessages(
             edited: message.edited,
             text: withoutMatrixIds(message.body, nameOf),
             attachments: message.attachments,
+            place: chat?.place ?? {
+              context: 'direct' as const,
+              spaceSlug: null,
+              spaceTitle: null,
+              ecosystemSlug: null,
+              ecosystemTitle: null,
+              signalSlug: null,
+              questSlug: null,
+              proposalSlug: null,
+              sectionKey: null,
+              dealId: null,
+              labelTitle: null,
+            },
           };
         }),
         nextAfter:

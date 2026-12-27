@@ -7,24 +7,14 @@ import {
   countHumanMatrixMembers,
   isHyphaBotMatrixIdentity,
 } from '../../matrix/matrix-member-display';
-import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 import type {
   JoinedMember,
   RoomSession,
 } from '../../matrix/server/room-session';
+import type { MessagesInboxKind } from './inbox';
 
-/** A Messages conversation the person can see: a direct message or a group chat. */
-export type MessagesChatKind = 'dm' | 'group';
-
-const SKIP_TYPES = new Set<string>(
-  Object.values(HYPHA_ROOM_TYPES).filter(
-    (type) => type !== HYPHA_ROOM_TYPES.dm && type !== HYPHA_ROOM_TYPES.group,
-  ),
-);
-
-export function isSkippedRoomType(roomType: string | null): boolean {
-  return roomType !== null && SKIP_TYPES.has(roomType);
-}
+/** Direct subset of MessagesInboxKind. */
+export type MessagesChatKind = Extract<MessagesInboxKind, 'dm' | 'group'>;
 
 export function messagesChatKind(
   roomType: string | null,

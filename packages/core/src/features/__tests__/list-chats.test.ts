@@ -15,14 +15,20 @@ vi.mock('../../data-access/person-matrix', async () => ({
 }));
 const people = vi.fn();
 const bindings = vi.fn();
+const inbox = vi.fn();
 vi.mock('../../data-access/signal-discussions', () => ({
   selectMatrixAccountPeople: (_r: unknown, ...a: unknown[]) => people(...a),
   findRoomBindings: (_r: unknown, ...a: unknown[]) => bindings(...a),
+}));
+vi.mock('../../data-access/message-inbox', () => ({
+  getMessageInboxContext: (_r: unknown, ...a: unknown[]) => inbox(...a),
 }));
 
 import { listChats } from '../list-chats';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 import { MatrixRequestError } from '../../matrix/server/room-session';
+import { EMPTY_INBOX } from '../messages/inbox';
+import { MESSAGES_ROOM_CAP } from '../messages/inspect';
 
 const TEST_CHANNEL_ID = 'test-channel';
 const ME = '@prod_privy_did_privy_me:matrix.example';
@@ -93,26 +99,34 @@ const session = (over: Record<string, unknown> = {}) => ({
       { userId: BOT, displayName: 'Hypha' },
     ];
   }),
-  roomType: vi.fn(async (roomId: string) => {
+  roomType: vi.fn(async (roomId: string): Promise<string | null> => {
     if (roomId === DM) return HYPHA_ROOM_TYPES.dm;
     if (roomId === GROUP || roomId === ARCHIVED) return HYPHA_ROOM_TYPES.group;
     if (roomId === SIGNAL) return HYPHA_ROOM_TYPES.signal;
     return null;
   }),
-  state: vi.fn(async (roomId: string, type: string) => {
-    if (type === 'io.hypha.room.archived') {
-      return roomId === ARCHIVED ? { archived: true } : null;
-    }
-    if (type === 'm.room.name') {
-      if (roomId === GROUP) return { name: ' Water ' };
-      if (roomId === UNTYPED_GROUP) return { name: 'Friends' };
-      if (roomId === UNTYPED_SIGNAL) return { name: 'Signal leftovers' };
+  state: vi.fn(
+    async (
+      roomId: string,
+      type: string,
+    ): Promise<Record<string, unknown> | null> => {
+      if (type === 'io.hypha.room.archived') {
+        return roomId === ARCHIVED ? { archived: true } : null;
+      }
+      if (type === 'm.room.name') {
+        if (roomId === GROUP) return { name: ' Water ' };
+        if (roomId === UNTYPED_GROUP) return { name: 'Friends' };
+        if (roomId === UNTYPED_SIGNAL) return { name: 'Signal leftovers' };
+        return null;
+      }
       return null;
-    }
-    return null;
-  }),
+    },
+  ),
   membership: vi.fn(),
-  messages: vi.fn(),
+  messages: vi.fn(async (_roomId?: string) => ({
+    chunk: [] as unknown[],
+    end: null as string | null,
+  })),
   send: vi.fn(),
   invite: vi.fn(),
   join: vi.fn(),
@@ -146,6 +160,7 @@ beforeEach(() => {
   bindings.mockImplementation(async ({ roomId }: { roomId: string }) =>
     roomId === UNTYPED_SIGNAL ? { ...NONE, signalIds: [91] } : NONE,
   );
+  inbox.mockResolvedValue(EMPTY_INBOX);
 });
 
 describe('listChats', () => {
@@ -270,5 +285,151 @@ describe('listChats', () => {
     expect(second.data.items.map((c) => c.roomId)).toEqual([
       '!z:matrix.example',
     ]);
+  });
+
+  it('lists Spaces, Ecosystems and Network rooms the Messages inbox would show', async () => {
+    const SPACE = '!space:matrix.example';
+    const QUEST_TASK = '!task:matrix.example';
+    const NETWORK = '!network:matrix.example';
+    const ECO = '!eco:matrix.example';
+    const HOUR = 60 * 60 * 1000;
+    mine.joinedRooms.mockResolvedValue([
+      DM,
+      SPACE,
+      SIGNAL,
+      QUEST_TASK,
+      NETWORK,
+      ECO,
+    ]);
+    mine.roomType.mockImplementation(async (roomId: string) => {
+      if (roomId === DM) return HYPHA_ROOM_TYPES.dm;
+      if (roomId === SPACE) return HYPHA_ROOM_TYPES.space;
+      if (roomId === SIGNAL) return HYPHA_ROOM_TYPES.signal;
+      if (roomId === QUEST_TASK) return HYPHA_ROOM_TYPES.questTask;
+      if (roomId === NETWORK) return HYPHA_ROOM_TYPES.network;
+      if (roomId === ECO) return HYPHA_ROOM_TYPES.ecosystem;
+      return null;
+    });
+    mine.messages.mockImplementation(async (roomId: string) => {
+      if (roomId === SPACE || roomId === ECO) {
+        return {
+          chunk: [{ origin_server_ts: Date.now() - HOUR }],
+          end: null,
+        };
+      }
+      return { chunk: [], end: null };
+    });
+    mine.state.mockImplementation(async (roomId: string, type: string) => {
+      if (type === 'm.room.canonical_alias' && roomId === ECO) {
+        return { alias: '#hypha-ecosystem-root:matrix.example' };
+      }
+      if (type === 'm.room.name') {
+        if (roomId === SPACE) return { name: 'Alpha' };
+        if (roomId === NETWORK) return { name: 'Network' };
+        return null;
+      }
+      return null;
+    });
+    inbox.mockResolvedValue({
+      ...EMPTY_INBOX,
+      spaces: [
+        {
+          id: 1,
+          slug: 'alpha',
+          title: 'Alpha',
+          parentId: null,
+          chatRoomId: SPACE,
+          logoUrl: null,
+          rootSlug: 'root',
+          rootTitle: 'Root',
+        },
+      ],
+      signals: [
+        {
+          roomId: SIGNAL,
+          title: 'Need water',
+          type: 'need',
+          slug: 'need-water',
+          spaceSlug: 'alpha',
+          spaceTitle: 'Alpha',
+          rootSlug: 'root',
+          rootTitle: 'Root',
+          logoUrl: null,
+          notified: true,
+        },
+      ],
+    });
+    const r = await run();
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const ids = r.data.items.map((c) => c.roomId);
+    expect(ids).toContain(DM);
+    expect(ids).toContain(SPACE);
+    expect(ids).toContain(SIGNAL);
+    expect(ids).toContain(NETWORK);
+    expect(ids).toContain(ECO);
+    expect(ids).not.toContain(QUEST_TASK);
+    expect(r.data.items.find((c) => c.roomId === SIGNAL)?.place).toMatchObject({
+      context: 'spaces',
+      signalSlug: 'need-water',
+      spaceSlug: 'alpha',
+    });
+    expect(r.data.items.find((c) => c.roomId === NETWORK)?.kind).toBe(
+      'network',
+    );
+    expect(r.data.items.find((c) => c.roomId === ECO)?.place.context).toBe(
+      'ecosystem',
+    );
+
+    const spacesOnly = await run({ context: 'spaces' });
+    expect(spacesOnly.ok).toBe(true);
+    if (!spacesOnly.ok) return;
+    expect(spacesOnly.data.items.map((c) => c.kind).sort()).toEqual([
+      'signal',
+      'space',
+    ]);
+
+    const directOnly = await run({ context: 'direct' });
+    expect(directOnly.ok).toBe(true);
+    if (!directOnly.ok) return;
+    expect(directOnly.data.items.map((c) => c.kind)).toEqual(['dm']);
+  });
+
+  it('lists an unjoined quest the inbox would show, and inspects 500 joined rooms', async () => {
+    const extras = Array.from(
+      { length: MESSAGES_ROOM_CAP },
+      (_, i) => `!x${i}:matrix.example`,
+    );
+    mine.joinedRooms.mockResolvedValue([...extras, '!overflow:matrix.example']);
+    mine.roomType.mockResolvedValue(HYPHA_ROOM_TYPES.dm);
+    inbox.mockResolvedValue({
+      ...EMPTY_INBOX,
+      quests: [
+        {
+          roomId: '!quest:matrix.example',
+          title: 'Plant trees',
+          slug: 'plant-trees',
+          spaceSlug: 'alpha',
+          spaceTitle: 'Alpha',
+          rootSlug: 'root',
+          rootTitle: 'Root',
+          logoUrl: null,
+        },
+      ],
+    });
+    const r = await run();
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.truncated).toBe(true);
+    expect(mine.roomType).not.toHaveBeenCalledWith('!overflow:matrix.example');
+    const quests = await run({
+      kind: 'quest',
+      paging: { offset: 0, limit: 20 },
+    });
+    expect(quests.ok).toBe(true);
+    if (!quests.ok) return;
+    expect(quests.data.items).toHaveLength(1);
+    expect(quests.data.items[0]?.title).toBe('Plant trees');
+    expect(quests.data.items[0]?.place.questSlug).toBe('plant-trees');
   });
 });

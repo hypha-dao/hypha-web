@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.30.0
+
+- `hypha_list_chats` and `hypha_list_chat_messages` now cover the full Messages inbox the user sees in Hypha (Direct, Spaces, Ecosystems, Network), not only direct messages and group chats. New `context` input (`all`, `direct`, `spaces`, `ecosystem`, `network`) matches the Messages switcher; `kind` includes space channels, signals, proposals, quests, Pipeline, Compass, ecosystem and network rooms. Each item names its `context` and a `url` back to that chat in Hypha. Quest-task rooms stay out; unjoined quest channels can be listed but not read. Time windows, paging and read-only access are unchanged.
+
 ## 1.29.1
 
 - `hypha_list_chat_messages`: poll from the previous result’s `until`, not `asOf` (`asOf` is when the read started). The paging cursor keeps that window so later pages do not shift as time passes.

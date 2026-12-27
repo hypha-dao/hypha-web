@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { ReadCtx } from '../../data-access/types';
+import { getMessageInboxContext } from '../../data-access/message-inbox';
 import { selectMatrixAccountPeople } from '../../data-access/signal-discussions';
 import { failure, type Failure } from '../../access/failure';
 import {
@@ -12,21 +13,35 @@ import {
 import { mapLimited } from '../messages/map-limited';
 import { chatPersonOf, chatTitle, type ChatPerson } from '../messages/people';
 import { requirePersonChatSession } from '../messages/session';
-import type { MessagesChatKind } from '../messages/classify';
+import {
+  compareInboxKinds,
+  EMPTY_INBOX,
+  isProvisioningRoomId,
+  matchesInboxContext,
+  placeForRoom,
+  type ChatPlace,
+  type MessagesInboxContextFilter,
+  type MessagesInboxKind,
+} from '../messages/inbox';
+
+export type { ChatPlace, MessagesInboxContextFilter, MessagesInboxKind };
 
 export const CHATS_PAGE_MAX = 50;
 
 export type ListChatsInput = {
-  kind?: MessagesChatKind;
+  kind?: MessagesInboxKind;
+  /** Messages context switcher. Default: all. */
+  context?: MessagesInboxContextFilter;
   paging: { offset: number; limit: number };
 };
 
 export type ChatSummary = {
   roomId: string;
-  kind: MessagesChatKind;
+  kind: MessagesInboxKind;
   title: string | null;
   people: ChatPerson[];
   memberCount: number;
+  place: ChatPlace;
 };
 
 export type ListChatsData = {
@@ -55,7 +70,8 @@ function compareChats(a: ChatSummary, b: ChatSummary): number {
     const byTitle = ka.localeCompare(kb, 'en');
     if (byTitle !== 0) return byTitle;
   }
-  if (a.kind !== b.kind) return a.kind === 'dm' ? -1 : 1;
+  const byKind = compareInboxKinds(a.kind, b.kind);
+  if (byKind !== 0) return byKind;
   return a.roomId.localeCompare(b.roomId, 'en');
 }
 
@@ -63,16 +79,19 @@ function present(raw: RawChat, people: ChatPerson[]): ChatSummary {
   return {
     roomId: raw.roomId,
     kind: raw.kind,
-    title: chatTitle(raw.kind, raw.roomName, people),
+    title: chatTitle(raw.kind, raw.roomName, people, raw.place.labelTitle),
     people,
     memberCount: people.length,
+    place: raw.place,
   };
 }
 
 /**
- * Feature function "list the person's Messages chats": the direct messages and group chats they
- * have joined, as themselves. Archived groups are left out (they live on the archived tab in
- * Hypha). Space, signal, Compass and other rooms are not Messages. Never joins a room.
+ * Feature function "list the person's Messages chats": every conversation they
+ * see in Hypha Messages (Direct, Spaces, Ecosystems, Network), as themselves.
+ * Archived groups are left out (they live on the archived tab in Hypha).
+ * Quest channels the inbox lists before they join are included with a link;
+ * their messages cannot be read until they join. Never joins a room.
  */
 export async function listChats(
   input: ListChatsInput,
@@ -83,10 +102,26 @@ export async function listChats(
   if (!opened.ok) return opened;
   const { person, session } = opened.data;
   const mine = new Set(person.matrixUserIds);
+  const at = now();
   try {
     const joined = await session.joinedRooms();
     const truncated = joined.length > MESSAGES_ROOM_CAP;
     const roomIds = joined.slice(0, MESSAGES_ROOM_CAP);
+    const caller = ctx.actor;
+    const inbox =
+      caller.kind === 'user'
+        ? await getMessageInboxContext(ctx, {
+            memberId: caller.person.id,
+            walletAddress: caller.address,
+            joinedRoomIds: roomIds,
+          }).catch((error) => {
+            console.error('[features] list chats inbox labels failed', {
+              error: error instanceof Error ? error.name : 'unknown',
+            });
+            return EMPTY_INBOX;
+          })
+        : EMPTY_INBOX;
+
     const inspected = await mapLimited(
       roomIds,
       MESSAGES_CONCURRENCY,
@@ -94,15 +129,42 @@ export async function listChats(
         inspectJoinedChat(session, roomId, {
           includeArchived: false,
           request: ctx,
+          inbox,
+          now: at,
+          matchListVisibility: true,
         }),
     );
     let raw = inspected.filter((chat): chat is RawChat => chat !== null);
+
+    const known = new Set(raw.map((chat) => chat.roomId));
+    for (const quest of inbox.quests) {
+      const roomId = quest.roomId.trim();
+      if (!roomId || isProvisioningRoomId(roomId) || known.has(roomId)) {
+        continue;
+      }
+      known.add(roomId);
+      raw.push({
+        roomId,
+        kind: 'quest',
+        roomName: quest.title,
+        archived: false,
+        memberIds: [],
+        place: placeForRoom('quest', roomId, inbox),
+      });
+    }
+
     if (input.kind) raw = raw.filter((chat) => chat.kind === input.kind);
+    if (input.context) {
+      raw = raw.filter((chat) => matchesInboxContext(chat.kind, input.context));
+    }
 
     const memberIds = [...new Set(raw.flatMap((chat) => chat.memberIds))];
-    const accounts = await selectMatrixAccountPeople(ctx, {
-      matrixUserIds: memberIds,
-    });
+    const accounts =
+      memberIds.length === 0
+        ? new Map()
+        : await selectMatrixAccountPeople(ctx, {
+            matrixUserIds: memberIds,
+          });
 
     const items = raw
       .map((chat) => {
@@ -121,7 +183,7 @@ export async function listChats(
         items: items.slice(offset, offset + limit),
         total: items.length,
         truncated,
-        asOf: new Date(now()).toISOString(),
+        asOf: new Date(at).toISOString(),
       },
     };
   } catch (error) {

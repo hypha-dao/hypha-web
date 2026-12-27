@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { ERRORS, TOOLS } from '../descriptions';
 import type { McpDeps } from '../deps';
 import { userText } from '../presentation/user-text';
+import { messagesChatUrl } from '../presentation/messages';
 import {
   CHAT_ID_MAX,
   CHAT_MESSAGES_CURSOR_MAX,
@@ -21,10 +22,33 @@ const DEFAULT_PAGE_SIZE = 20;
 const MAX_LOOKBACK_HOURS = 168;
 const TEXT_CAPS = { authorName: 200, title: 200, text: 4000 } as const;
 
+const INBOX_KIND = [
+  'dm',
+  'group',
+  'space',
+  'space-public',
+  'signal',
+  'pipeline',
+  'quest',
+  'proposal',
+  'context',
+  'ecosystem',
+  'network',
+] as const;
+
+const INBOX_CONTEXT = [
+  'all',
+  'direct',
+  'spaces',
+  'ecosystem',
+  'network',
+] as const;
+
 export const listChatMessagesInput = z
   .object({
     chatId: z.string().min(1).max(CHAT_ID_MAX).optional().describe(P.chatId),
-    kind: z.enum(['dm', 'group']).optional().describe(P.kind),
+    context: z.enum(INBOX_CONTEXT).optional().describe(P.context),
+    kind: z.enum(INBOX_KIND).optional().describe(P.kind),
     since: z.string().datetime({ offset: true }).optional().describe(P.since),
     until: z.string().datetime({ offset: true }).optional().describe(P.until),
     lookbackHours: z
@@ -54,8 +78,12 @@ export const listChatMessagesOutput = z.object({
     z.object({
       chatId: z.string().describe(T.fields.chatId),
       messageId: z.string().describe(T.fields.messageId),
-      kind: z.enum(['dm', 'group']).describe(T.fields.kind),
+      context: z
+        .enum(['direct', 'spaces', 'ecosystem', 'network'])
+        .describe(T.fields.context),
+      kind: z.enum(INBOX_KIND).describe(T.fields.kind),
       url: z.string().describe(T.fields.url),
+      spaceSlug: z.string().nullable().describe(T.fields.spaceSlug),
       authorKind: z
         .enum(['person', 'hypha', 'unknown'])
         .describe(T.fields.authorKind),
@@ -134,6 +162,7 @@ export function registerListChatMessages(
           {
             ...(roomId !== undefined ? { roomId } : {}),
             ...(args.kind !== undefined ? { kind: args.kind } : {}),
+            ...(args.context !== undefined ? { context: args.context } : {}),
             ...(args.since !== undefined
               ? { since: new Date(args.since) }
               : {}),
@@ -174,8 +203,14 @@ export function registerListChatMessages(
             items: d.items.map((m) => ({
               chatId: encodeChatId(m.roomId),
               messageId: m.id,
+              context: m.place.context,
               kind: m.kind,
-              url: deps.chatUrl(m.roomId, m.id),
+              url: messagesChatUrl(
+                deps,
+                { roomId: m.roomId, kind: m.kind, place: m.place },
+                m.id,
+              ),
+              spaceSlug: m.place.spaceSlug,
               authorKind: m.authorKind,
               isMine: m.isMine,
               sentAt: m.sentAt.toISOString(),

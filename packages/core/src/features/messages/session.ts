@@ -15,8 +15,8 @@ export type PersonChatSession = {
 };
 
 /**
- * The person's own Matrix session for Messages. Direct messages and group chats have no
- * read-only bot preview: only rooms they have joined, as themselves. Never joins a room.
+ * The person's own Matrix session for Messages. There is no read-only bot preview:
+ * only rooms they have joined, as themselves. Never joins a room.
  */
 export async function requirePersonChatSession(
   ctx: ReadCtx,

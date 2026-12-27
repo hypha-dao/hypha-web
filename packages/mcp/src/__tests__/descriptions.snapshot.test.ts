@@ -183,7 +183,9 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
         t.name === 'hypha_list_quest_tasks' ||
         t.name === 'hypha_get_quest_task' ||
         t.name === 'hypha_list_quest_drafts' ||
-        t.name === 'hypha_get_quest_draft'
+        t.name === 'hypha_get_quest_draft' ||
+        t.name === 'hypha_list_chats' ||
+        t.name === 'hypha_list_chat_messages'
       ) {
         continue;
       }
