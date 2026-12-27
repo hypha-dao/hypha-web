@@ -4,9 +4,9 @@ import type { ReadCtx } from '../../data-access/types';
 import {
   openPersonMatrix,
   type PersonMatrix,
+  type RoomSession,
 } from '../../data-access/person-matrix';
 import { failure, type Failure } from '../../access/failure';
-import type { RoomSession } from '../../matrix/server/room-session';
 
 export type PersonChatSession = {
   person: PersonMatrix;

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { RoomSession } from '../../matrix/server/room-session';
+import type { RoomSession } from '../../data-access/person-matrix';
 import {
   projectDiscussion,
   type DiscussionMessage,

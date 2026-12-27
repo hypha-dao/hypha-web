@@ -1,7 +1,9 @@
 import 'server-only';
 
-import { MatrixRequestError } from '../../data-access/person-matrix';
-import type { RoomSession } from '../../matrix/server/room-session';
+import {
+  MatrixRequestError,
+  type RoomSession,
+} from '../../data-access/person-matrix';
 import {
   humanCountOf,
   humanMembers,
