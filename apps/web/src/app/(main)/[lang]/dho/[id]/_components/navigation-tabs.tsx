@@ -96,6 +96,7 @@ export function NavigationTabs({
         coherenceEnabled,
         memoryEnabled,
         screenLayout: space?.screenLayout,
+        forMobile: true,
       }),
     [
       coherenceEnabled,
