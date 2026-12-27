@@ -212,7 +212,6 @@ export const useCreateCoreContributorOrchestrator = ({
             compensationPeriod: arg.compensationPeriod,
             payouts: arg.payouts,
             responsibilities: arg.responsibilities,
-            creatorPersonId: arg.creatorId,
           },
           { authToken },
         );

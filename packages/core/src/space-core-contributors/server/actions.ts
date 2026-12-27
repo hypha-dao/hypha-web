@@ -6,33 +6,24 @@ import { requireSignedInPerson } from '../../people/server/require-signed-in-per
 import { schemaCreateCoreContributorRole } from '../validation';
 import { createCoreContributorRole } from './mutations';
 
-const db = () =>
-  connectionFor({
-    actor: { kind: 'service', name: 'space-core-contributors' },
-  });
+const db = connectionFor({
+  actor: { kind: 'service', name: 'space-core-contributors' },
+});
 
 export async function createCoreContributorRoleAction(
   input: unknown,
   { authToken }: { authToken?: string | null },
 ) {
-  const connection = db();
-  const person = await requireSignedInPerson(authToken, { db: connection });
+  const person = await requireSignedInPerson(authToken, { db });
   const parsed = schemaCreateCoreContributorRole.safeParse({
     ...(typeof input === 'object' && input != null ? input : {}),
-    creatorPersonId:
-      typeof input === 'object' &&
-      input != null &&
-      'creatorPersonId' in input &&
-      typeof (input as { creatorPersonId?: unknown }).creatorPersonId ===
-        'number'
-        ? (input as { creatorPersonId: number }).creatorPersonId
-        : person.id,
+    creatorPersonId: person.id,
   });
   if (!parsed.success) {
     throw new Error('Invalid core contributor role');
   }
   const result = await createCoreContributorRole(parsed.data, {
-    db: connection,
+    db,
     origin: appOrigin(),
   });
   if (!result.ok) {
