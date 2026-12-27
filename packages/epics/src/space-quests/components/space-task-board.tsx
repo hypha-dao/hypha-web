@@ -1,0 +1,223 @@
+'use client';
+
+import {
+  QUEST_TASK_STATUSES,
+  QUEST_TASK_STATUS_COLORS,
+  spaceQuestDetailHref,
+  type QuestTaskStatus,
+  type SpaceTaskBoardLane,
+  type SpaceTaskBoardTask,
+} from '@hypha-platform/core/client';
+import type { Locale } from '@hypha-platform/i18n';
+import { Button } from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
+import { SquareCheckBig } from 'lucide-react';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { useEffect, useRef } from 'react';
+import { SpaceEmptyCard } from '../../common/space-empty-card';
+import { useSpaceMenuLabel } from '../../common/use-named-space-screen';
+import {
+  PipelineLaneSection,
+  useCollapsedPipelineLanes,
+} from '../../pipeline/components/pipeline-lane-section';
+import { TASK_BOARD_LANE_COLLAPSE_STORAGE_KEY_PREFIX } from '../../pipeline/lib/pipeline-lane-collapse';
+import {
+  PIPELINE_CARD_STACK_CLASS,
+  PIPELINE_SWIMLANE_STATUS_COLUMN_CLASS,
+  PIPELINE_SWIMLANE_STATUS_ROW_CLASS,
+} from '../../pipeline/utils/pipeline-board-layout';
+import {
+  handlePipelineColumnShellWheel,
+  handlePipelineColumnWheel,
+} from '../../pipeline/utils/pipeline-column-scroll';
+import { useSpaceTaskBoard } from '../hooks/use-space-quests';
+import { groupQuestTasksByStatus } from '../utils/quest-task-filters';
+import { QuestStatusBadge } from './quest-status-badge';
+import { QUEST_TASK_CARD_CLASS, QuestTaskCardContent } from './quest-task-card';
+
+type BoardProps = { lang: Locale; spaceSlug: string };
+
+function TaskBoardColumn({
+  lang,
+  spaceSlug,
+  lane,
+  status,
+  tasks,
+}: BoardProps & {
+  lane: SpaceTaskBoardLane;
+  status: QuestTaskStatus;
+  tasks: readonly SpaceTaskBoardTask[];
+}) {
+  const t = useTranslations('SpaceQuests');
+  const columnRef = useRef<HTMLDivElement>(null);
+  const stackRef = useRef<HTMLDivElement>(null);
+
+  // React's onWheel is passive: attach native listeners so preventDefault works.
+  useEffect(() => {
+    const shell = columnRef.current;
+    const stack = stackRef.current;
+    if (!shell || !stack) return;
+    const options = { passive: false };
+    shell.addEventListener('wheel', handlePipelineColumnShellWheel, options);
+    stack.addEventListener('wheel', handlePipelineColumnWheel, options);
+    return () => {
+      shell.removeEventListener('wheel', handlePipelineColumnShellWheel);
+      stack.removeEventListener('wheel', handlePipelineColumnWheel);
+    };
+  }, []);
+
+  return (
+    <div
+      ref={columnRef}
+      className={cn(PIPELINE_SWIMLANE_STATUS_COLUMN_CLASS, 'md:min-h-[6rem]')}
+      data-testid={`task-board-column-${lane.slug}-${status}`}
+    >
+      <div
+        className="flex shrink-0 items-center justify-between gap-2 border-b border-border/40 px-3 py-2.5"
+        style={{ borderTop: `2px solid ${QUEST_TASK_STATUS_COLORS[status]}` }}
+      >
+        <span className="truncate text-xs font-semibold uppercase tracking-wide text-foreground">
+          {t(`tasks.statusColumn.${status}`)}
+        </span>
+        <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+          {tasks.length}
+        </span>
+      </div>
+      <div
+        ref={stackRef}
+        data-pipeline-card-stack=""
+        className={PIPELINE_CARD_STACK_CLASS}
+      >
+        {tasks.map((task) => (
+          <Link
+            key={task.id}
+            href={spaceQuestDetailHref(
+              lang,
+              spaceSlug,
+              lane.slug,
+              'tasks',
+              task.slug,
+            )}
+            className={QUEST_TASK_CARD_CLASS}
+            data-testid={`task-board-card-${task.slug}`}
+          >
+            <QuestTaskCardContent task={task} milestones={lane.milestones} />
+          </Link>
+        ))}
+        {tasks.length === 0 ? (
+          <p className="px-3 py-3 text-center text-xs text-muted-foreground md:py-6">
+            {t('tasks.columnEmpty')}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Every quest's tasks in one place: a swimlane per quest, a column per status. */
+export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
+  const t = useTranslations('SpaceQuests');
+  const screenTitle = useSpaceMenuLabel(spaceSlug, 'task-board');
+  const { board, error, isLoading, refresh } = useSpaceTaskBoard(spaceSlug);
+  const { collapsedLanes, toggleLane } = useCollapsedPipelineLanes(
+    spaceSlug,
+    TASK_BOARD_LANE_COLLAPSE_STORAGE_KEY_PREFIX,
+  );
+
+  return (
+    <div
+      className="flex min-w-0 flex-col gap-4 pb-16"
+      data-testid="space-task-board"
+    >
+      <header className="craft-page-header">
+        <h1 className="craft-page-title text-6 font-medium">{screenTitle}</h1>
+      </header>
+
+      {error ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-6 bg-red-2 px-3 py-2 text-2 text-red-11"
+          role="alert"
+        >
+          <span>{t('taskBoard.loadFailed')}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void refresh();
+            }}
+          >
+            {t('error.retry')}
+          </Button>
+        </div>
+      ) : null}
+
+      {!board ? (
+        isLoading ? (
+          <div className="text-2 text-neutral-11">{t('taskBoard.loading')}</div>
+        ) : null
+      ) : board.lanes.length === 0 ? (
+        <SpaceEmptyCard
+          icon={SquareCheckBig}
+          title={t('taskBoard.emptyTitle')}
+          description={t('taskBoard.emptyDescription')}
+        />
+      ) : (
+        <div className="flex min-w-0 flex-col">
+          {board.lanes.map((lane) => {
+            const byStatus = groupQuestTasksByStatus(lane.tasks);
+            return (
+              <PipelineLaneSection
+                key={lane.id}
+                laneSlug={lane.slug}
+                title={lane.name}
+                count={lane.tasks.length}
+                collapsed={collapsedLanes.includes(lane.slug)}
+                onToggle={() => toggleLane(lane.slug)}
+                expandLabel={t('taskBoard.laneExpand')}
+                collapseLabel={t('taskBoard.laneCollapse')}
+                actions={
+                  <>
+                    <QuestStatusBadge
+                      quest={{ status: lane.status, proposalStatus: null }}
+                    />
+                    <Link
+                      href={spaceQuestDetailHref(
+                        lang,
+                        spaceSlug,
+                        lane.slug,
+                        'tasks',
+                      )}
+                      className="text-1 whitespace-nowrap text-accent-11 hover:underline"
+                    >
+                      {t('taskBoard.openQuest')}
+                    </Link>
+                  </>
+                }
+              >
+                <div
+                  className={cn(
+                    'flex w-full min-w-0',
+                    PIPELINE_SWIMLANE_STATUS_ROW_CLASS,
+                  )}
+                >
+                  {QUEST_TASK_STATUSES.map((status) => (
+                    <TaskBoardColumn
+                      key={status}
+                      lang={lang}
+                      spaceSlug={spaceSlug}
+                      lane={lane}
+                      status={status}
+                      tasks={byStatus[status]}
+                    />
+                  ))}
+                </div>
+              </PipelineLaneSection>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

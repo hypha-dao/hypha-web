@@ -1,0 +1,143 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({ useSpaceTaskBoard: vi.fn() }));
+
+vi.mock('../../hooks/use-space-quests', () => ({
+  useSpaceTaskBoard: mocks.useSpaceTaskBoard,
+}));
+vi.mock('../../../common/use-named-space-screen', () => ({
+  useSpaceMenuLabel: () => 'Task Board',
+}));
+vi.mock('../../../people/components/person-avatar', () => ({
+  PersonAvatar: ({ userName }: { userName?: string }) => <i>{userName}</i>,
+}));
+vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+
+import { SpaceTaskBoard } from '../space-task-board';
+
+const card = (id: number, slug: string, status: string) => ({
+  id,
+  questId: 1,
+  milestoneId: 5,
+  slug,
+  title: `Title of ${slug}`,
+  status,
+  type: 'design',
+  assignees: [{ personId: 3, name: 'Ada Lovelace', avatarUrl: null }],
+  messageCount: 0,
+});
+
+const board = {
+  spaceSlug: 'garden',
+  lanes: [
+    {
+      id: 1,
+      slug: 'soil',
+      name: 'Restore the soil',
+      status: 'active',
+      milestones: [{ id: 5, order: 1, name: 'Survey' }],
+      tasks: [card(1, 'dig', 'todo'), card(2, 'test-ph', 'in_review')],
+    },
+    {
+      id: 2,
+      slug: 'water',
+      name: 'Bring back water',
+      status: 'paused',
+      milestones: [],
+      tasks: [card(3, 'pump', 'done')],
+    },
+  ],
+};
+
+const refresh = vi.fn();
+const column = (id: string) => screen.getByTestId(`task-board-column-${id}`);
+
+beforeEach(() => {
+  mocks.useSpaceTaskBoard.mockReturnValue({
+    board,
+    error: undefined,
+    isLoading: false,
+    refresh,
+  });
+});
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.clearAllMocks();
+});
+
+describe('SpaceTaskBoard', () => {
+  it('shows a swimlane per quest with its tasks under their status', () => {
+    render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
+    ).toEqual(['Restore the soil', 'Bring back water']);
+    expect(within(column('soil-todo')).getByText('Title of dig')).toBeTruthy();
+    expect(within(column('soil-todo')).getByText('M1 · Survey')).toBeTruthy();
+    expect(
+      within(column('soil-in_review')).getByText('Title of test-ph'),
+    ).toBeTruthy();
+    expect(
+      within(column('water-done')).getByText('Title of pump'),
+    ).toBeTruthy();
+    expect(within(column('soil-done')).queryAllByRole('link')).toHaveLength(0);
+  });
+
+  it('links a card to its task and a lane to its quest', () => {
+    render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+
+    expect(screen.getByTestId('task-board-card-dig').getAttribute('href')).toBe(
+      '/en/dho/garden/quests/quest/soil/tasks/dig',
+    );
+    expect(
+      screen
+        .getAllByText('taskBoard.openQuest')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/en/dho/garden/quests/quest/soil/tasks',
+      '/en/dho/garden/quests/quest/water/tasks',
+    ]);
+  });
+
+  it('collapses one lane and leaves the others open', () => {
+    render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+
+    fireEvent.click(screen.getByText('Restore the soil'));
+
+    expect(screen.queryByTestId('task-board-card-dig')).toBeNull();
+    expect(screen.getByTestId('task-board-card-pump')).toBeTruthy();
+  });
+
+  it('explains an empty board', () => {
+    mocks.useSpaceTaskBoard.mockReturnValue({
+      board: { spaceSlug: 'garden', lanes: [] },
+      isLoading: false,
+      refresh,
+    });
+    render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+    expect(screen.getByText('taskBoard.emptyTitle')).toBeTruthy();
+  });
+
+  it('offers a retry when the tasks cannot be loaded', () => {
+    mocks.useSpaceTaskBoard.mockReturnValue({
+      board: undefined,
+      error: new Error('down'),
+      isLoading: false,
+      refresh,
+    });
+    render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+    fireEvent.click(screen.getByText('error.retry'));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('taskBoard.emptyTitle')).toBeNull();
+  });
+});
