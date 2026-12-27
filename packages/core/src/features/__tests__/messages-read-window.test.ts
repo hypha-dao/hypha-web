@@ -109,6 +109,27 @@ describe('readRoomWindow', () => {
     expect(r.truncated).toBe(true);
   });
 
+  it('keeps paging when redacted in-window events fill the raw budget', async () => {
+    const session = sessionOf([
+      {
+        chunk: [
+          message('$gone', 'hidden', UNTIL - 1, {
+            unsigned: { redacted_because: {} },
+          }),
+        ],
+        end: 't2',
+      },
+      {
+        chunk: [message('$in', 'visible', SINCE + 1)],
+        end: null,
+      },
+    ]);
+    const r = await readRoomWindow(session as never, ROOM, WINDOW, 1);
+    expect(r.messages.map((m) => m.id)).toEqual(['$in']);
+    expect(session.messages).toHaveBeenCalledTimes(2);
+    expect(r.truncated).toBe(false);
+  });
+
   it('reports truncated when the page budget runs out before the scan finishes', async () => {
     const pages = Array.from({ length: 8 }, (_, i) => ({
       chunk: [message(`$old${i}`, 'before', SINCE - 1)],

@@ -78,12 +78,19 @@ export type ChatMessagesCursor = {
   chatId: string;
   sinceMs: number;
   untilMs: number;
+  perRoom: number;
 };
 
-/** Encoded chatId for a max-length Matrix room id (`!` + 254). */
-const CHAT_ID_MAX = 400;
-/** messageId bound in decode, plus opaque chatId, timestamps, and window bounds. */
-export const CHAT_MESSAGES_CURSOR_MAX = 1200;
+/**
+ * Encoded chatId for a 255-character room id after worst-case JSON escaping
+ * (control characters become `\u0001`). Quote/backslash ids are shorter (~690).
+ */
+export const CHAT_ID_MAX = 2044;
+/**
+ * Encoded cursor for worst-case JSON escaping of a max-length room id and
+ * message id, plus window bounds and the per-room budget.
+ */
+export const CHAT_MESSAGES_CURSOR_MAX = 5000;
 
 export function encodeChatMessagesCursor(cursor: ChatMessagesCursor): string {
   return Buffer.from(
@@ -93,6 +100,7 @@ export function encodeChatMessagesCursor(cursor: ChatMessagesCursor): string {
       c: cursor.chatId,
       s: cursor.sinceMs,
       u: cursor.untilMs,
+      p: cursor.perRoom,
     }),
   ).toString('base64url');
 }
@@ -116,21 +124,19 @@ export function decodeChatMessagesCursor(
     ) {
       return null;
     }
-    if (
-      typeof parsed?.c !== 'string' ||
-      parsed.c.length < 1 ||
-      parsed.c.length > CHAT_ID_MAX
-    ) {
-      return null;
-    }
+    if (typeof parsed?.c !== 'string' || parsed.c.length < 1) return null;
+    if (parsed.c.length > CHAT_ID_MAX) return null;
+    if (!decodeChatId(parsed.c)) return null;
     if (!Number.isInteger(parsed?.s) || parsed.s < 0) return null;
     if (!Number.isInteger(parsed?.u) || parsed.u < 0) return null;
+    if (!Number.isInteger(parsed?.p) || parsed.p < 1) return null;
     return {
       sentAtMs: parsed.t,
       messageId: parsed.m,
       chatId: parsed.c,
       sinceMs: parsed.s,
       untilMs: parsed.u,
+      perRoom: parsed.p,
     };
   } catch {
     return null;

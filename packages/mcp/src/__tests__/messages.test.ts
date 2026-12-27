@@ -5,6 +5,7 @@ import type {
 } from '@hypha-platform/core/server';
 import { ERRORS } from '../descriptions';
 import {
+  CHAT_ID_MAX,
   CHAT_MESSAGES_CURSOR_MAX,
   decodeChatId,
   decodeChatMessagesCursor,
@@ -80,6 +81,7 @@ const messages = (): ListChatMessagesData =>
       roomId: ROOM,
       sinceMs: Date.parse('2026-12-26T12:00:00.000Z'),
       untilMs: Date.parse(NOW),
+      perRoom: 500,
     },
     truncated: false,
     since: '2026-12-26T12:00:00.000Z',
@@ -246,6 +248,7 @@ describe('hypha_list_chat_messages', () => {
       chatId: CHAT_ID,
       sinceMs: 1_700_000_000_000 - 86_400_000,
       untilMs: 1_700_000_000_000,
+      perRoom: 250,
     });
     await call(deps, 'hypha_list_chat_messages', { cursor });
     expect(listChatMessages).toHaveBeenCalledWith(
@@ -256,6 +259,7 @@ describe('hypha_list_chat_messages', () => {
           roomId: ROOM,
           sinceMs: 1_700_000_000_000 - 86_400_000,
           untilMs: 1_700_000_000_000,
+          perRoom: 250,
         },
         pageSize: 20,
       },
@@ -273,6 +277,7 @@ describe('hypha_list_chat_messages', () => {
       chatId,
       sinceMs: 1_700_000_000_000 - 86_400_000,
       untilMs: 1_700_000_000_000,
+      perRoom: 500,
     });
     expect(messageId).toHaveLength(255);
     expect(cursor.length).toBeGreaterThan(500);
@@ -283,6 +288,7 @@ describe('hypha_list_chat_messages', () => {
       chatId,
       sinceMs: 1_700_000_000_000 - 86_400_000,
       untilMs: 1_700_000_000_000,
+      perRoom: 500,
     });
     const { deps, listChatMessages } = withRead();
     const r = await call(deps, 'hypha_list_chat_messages', { cursor });
@@ -295,11 +301,66 @@ describe('hypha_list_chat_messages', () => {
           roomId,
           sinceMs: 1_700_000_000_000 - 86_400_000,
           untilMs: 1_700_000_000_000,
+          perRoom: 500,
         },
         pageSize: 20,
       },
       caller,
     );
+  });
+
+  it('accepts a returned chatId and nextCursor for quote and control-character room ids', async () => {
+    const cases = [
+      { roomId: `!${'"'.repeat(254)}`, minChatId: 500, minCursor: 500 },
+      {
+        roomId: `!${'\u0001'.repeat(254)}`,
+        minChatId: 2000,
+        minCursor: 1200,
+      },
+    ];
+    for (const { roomId, minChatId, minCursor } of cases) {
+      const data = {
+        ...messages(),
+        items: [{ ...messages().items[0]!, roomId }],
+        nextAfter: { ...messages().nextAfter!, roomId },
+      };
+      const listChatMessages = vi.fn(async () => ({
+        ok: true as const,
+        data,
+      }));
+      const { deps } = { ...makeDeps({}, { listChatMessages }) };
+      const first = await call(deps, 'hypha_list_chat_messages');
+      const content = first.structuredContent as {
+        items: { chatId: string }[];
+        nextCursor: string;
+      };
+      expect(content.items[0]?.chatId.length).toBeGreaterThan(minChatId);
+      expect(content.items[0]?.chatId.length).toBeLessThanOrEqual(CHAT_ID_MAX);
+      expect(content.nextCursor.length).toBeGreaterThan(minCursor);
+      expect(content.nextCursor.length).toBeLessThanOrEqual(
+        CHAT_MESSAGES_CURSOR_MAX,
+      );
+      const second = await call(deps, 'hypha_list_chat_messages', {
+        chatId: content.items[0]!.chatId,
+        cursor: content.nextCursor,
+      });
+      expect(second.isError).toBeFalsy();
+      expect(listChatMessages).toHaveBeenLastCalledWith(
+        {
+          roomId,
+          after: {
+            sentAtMs: data.nextAfter.sentAtMs,
+            messageId: data.nextAfter.messageId,
+            roomId,
+            sinceMs: data.nextAfter.sinceMs,
+            untilMs: data.nextAfter.untilMs,
+            perRoom: data.nextAfter.perRoom,
+          },
+          pageSize: 20,
+        },
+        caller,
+      );
+    }
   });
 
   it('maps an empty window and a disconnected session', async () => {

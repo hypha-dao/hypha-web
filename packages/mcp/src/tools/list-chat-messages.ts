@@ -4,6 +4,7 @@ import { ERRORS, TOOLS } from '../descriptions';
 import type { McpDeps } from '../deps';
 import { userText } from '../presentation/user-text';
 import {
+  CHAT_ID_MAX,
   CHAT_MESSAGES_CURSOR_MAX,
   decodeChatId,
   decodeChatMessagesCursor,
@@ -22,7 +23,7 @@ const TEXT_CAPS = { authorName: 200, title: 200, text: 4000 } as const;
 
 export const listChatMessagesInput = z
   .object({
-    chatId: z.string().min(1).max(500).optional().describe(P.chatId),
+    chatId: z.string().min(1).max(CHAT_ID_MAX).optional().describe(P.chatId),
     kind: z.enum(['dm', 'group']).optional().describe(P.kind),
     since: z.string().datetime({ offset: true }).optional().describe(P.since),
     until: z.string().datetime({ offset: true }).optional().describe(P.until),
@@ -150,6 +151,7 @@ export function registerListChatMessages(
                     roomId: afterRoom,
                     sinceMs: after.sinceMs,
                     untilMs: after.untilMs,
+                    perRoom: after.perRoom,
                   },
                 }
               : {}),
@@ -203,6 +205,7 @@ export function registerListChatMessages(
                     chatId: encodeChatId(d.nextAfter.roomId),
                     sinceMs: d.nextAfter.sinceMs,
                     untilMs: d.nextAfter.untilMs,
+                    perRoom: d.nextAfter.perRoom,
                   }),
             truncated: d.truncated,
             since: d.since,

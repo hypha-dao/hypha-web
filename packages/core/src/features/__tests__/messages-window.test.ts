@@ -54,6 +54,15 @@ describe('resolveTimeWindow', () => {
     });
   });
 
+  it('clamps a future until to now and keeps an explicit past until', () => {
+    expect(
+      resolveTimeWindow({ until: new Date(NOW + HOUR) }, NOW).untilMs,
+    ).toBe(NOW);
+    expect(
+      resolveTimeWindow({ until: new Date(NOW - HOUR) }, NOW).untilMs,
+    ).toBe(NOW - HOUR);
+  });
+
   it('treats a sent time on the bounds as inside', () => {
     const window = resolveTimeWindow({ lookbackHours: 1 }, NOW);
     expect(isInWindow(window.sinceMs, window)).toBe(true);

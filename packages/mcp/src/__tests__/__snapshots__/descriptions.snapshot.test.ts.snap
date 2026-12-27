@@ -1454,13 +1454,13 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
         "properties": {
           "chatId": {
             "description": "Optional: one chat from \`hypha_list_chats\`. Omit to read across all of the user’s Messages chats.",
-            "maxLength": 500,
+            "maxLength": 2044,
             "minLength": 1,
             "type": "string",
           },
           "cursor": {
             "description": "Paging cursor: the \`nextCursor\` of the previous result, for older messages in the same window.",
-            "maxLength": 1200,
+            "maxLength": 5000,
             "type": "string",
           },
           "kind": {

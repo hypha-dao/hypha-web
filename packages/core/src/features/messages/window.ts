@@ -30,7 +30,7 @@ export function resolveTimeWindow(
       ? nowMs - lookbackHours * 60 * 60 * 1000
       : Number.NEGATIVE_INFINITY;
   const sinceMs = Math.max(input.since?.getTime() ?? 0, lookbackSince);
-  const untilMs = input.until?.getTime() ?? nowMs;
+  const untilMs = Math.min(input.until?.getTime() ?? nowMs, nowMs);
   return { sinceMs, untilMs };
 }
 

@@ -29,7 +29,7 @@ export async function readRoomWindow(
   const tokens = new Set<string>();
   let from: string | undefined;
   let more = false;
-  let inWindowCount = 0;
+  let inWindow: DiscussionMessage[] = [];
   for (let page = 0; page < ROOM_PAGES_MAX; page += 1) {
     const batch = await session.messages(roomId, {
       limit: ROOM_PAGE,
@@ -43,13 +43,15 @@ export async function readRoomWindow(
       const ts = eventTs(event);
       if (ts > window.untilMs || ts < window.sinceMs) continue;
       events.push(event);
-      inWindowCount += 1;
     }
+    inWindow = projectDiscussion(events).messages.filter((message) =>
+      isInWindow(message.sentAt.getTime(), window),
+    );
     if (!batch.end) {
       more = false;
       break;
     }
-    if (tokens.has(batch.end) || inWindowCount >= remaining) {
+    if (tokens.has(batch.end) || inWindow.length >= remaining) {
       more = true;
       break;
     }
@@ -57,10 +59,6 @@ export async function readRoomWindow(
     from = batch.end;
     more = true;
   }
-  const { messages } = projectDiscussion(events);
-  const inWindow = messages.filter((message) =>
-    isInWindow(message.sentAt.getTime(), window),
-  );
   return {
     messages: inWindow.slice(0, remaining).map((message) => ({
       ...message,

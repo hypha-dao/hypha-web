@@ -22,6 +22,7 @@ vi.mock('../../data-access/signal-discussions', () => ({
 
 import { listChatMessages } from '../list-chat-messages';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
+import { MESSAGES_ROOM_CAP } from '../messages/inspect';
 
 const TEST_CHANNEL_ID = 'test-channel';
 const NOW = Date.parse('2026-12-27T12:00:00.000Z');
@@ -212,6 +213,7 @@ describe('listChatMessages', () => {
       roomId: DM,
       sinceMs: NOW - 24 * HOUR,
       untilMs: NOW,
+      perRoom: 250,
     });
     const next = await run({ pageSize: 1, after: page.data.nextAfter });
     expect(next.ok).toBe(true);
@@ -337,5 +339,59 @@ describe('listChatMessages', () => {
     if (!next.ok) return;
     expect(next.data.items.map((m) => m.id)).toEqual(['$g1']);
     expect(next.data.items[0]?.text).toBe('group hi');
+  });
+
+  it('keeps the first-page per-room budget when more chats appear later', async () => {
+    const extras = Array.from(
+      { length: MESSAGES_ROOM_CAP - 1 },
+      (_, i) => `!g${i}:matrix.example`,
+    );
+    mine.joinedRooms.mockResolvedValue([DM]);
+    mine.messages.mockImplementation(async (roomId: string) => {
+      if (roomId !== DM) return { chunk: [], end: null };
+      return {
+        chunk: [
+          message('$m1', 'one', NOW - HOUR, ANA),
+          message('$m2', 'two', NOW - 2 * HOUR, ANA),
+          message('$m3', 'three', NOW - 3 * HOUR, ANA),
+          message('$m4', 'four', NOW - 4 * HOUR, ANA),
+        ],
+        end: null,
+      };
+    });
+    const first = await run({ pageSize: 1 });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.data.items.map((m) => m.id)).toEqual(['$m1']);
+    expect(first.data.nextAfter?.perRoom).toBe(500);
+
+    mine.joinedRooms.mockResolvedValue([DM, ...extras]);
+    mine.roomType.mockImplementation(async (roomId: string) =>
+      roomId === DM ? HYPHA_ROOM_TYPES.dm : HYPHA_ROOM_TYPES.group,
+    );
+    mine.joinedMembers.mockResolvedValue([
+      { userId: ME, displayName: 'Me' },
+      { userId: ANA, displayName: 'Ana' },
+      { userId: BO, displayName: 'Bo' },
+    ]);
+    const next = await run({ pageSize: 3, after: first.data.nextAfter });
+    expect(next.ok).toBe(true);
+    if (!next.ok) return;
+    expect(next.data.items.map((m) => m.id)).toEqual(['$m2', '$m3', '$m4']);
+  });
+
+  it('clamps a future until to asOf and keeps a past until', async () => {
+    const future = await run({ until: new Date(NOW + HOUR) });
+    expect(future.ok).toBe(true);
+    if (!future.ok) return;
+    expect(future.data.until).toBe(future.data.asOf);
+    expect(Date.parse(future.data.until)).toBe(NOW);
+
+    const pastUntil = new Date(NOW - 90 * 60 * 1000);
+    const past = await run({ until: pastUntil });
+    expect(past.ok).toBe(true);
+    if (!past.ok) return;
+    expect(Date.parse(past.data.until)).toBe(pastUntil.getTime());
+    expect(past.data.items.map((m) => m.id)).toEqual(['$g1']);
   });
 });

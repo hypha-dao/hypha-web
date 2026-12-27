@@ -40,6 +40,8 @@ export type ChatMessageCursor = {
   /** Resolved window of the first page; later pages reuse it so the lower edge does not move. */
   sinceMs: number;
   untilMs: number;
+  /** Per-room fetch budget of the first page; later pages reuse it if the chat count changes. */
+  perRoom: number;
 };
 
 export type ListChatMessagesInput = TimeWindowInput & {
@@ -156,28 +158,22 @@ export async function listChatMessages(
       return failure('not_found', 'Chat not found');
     }
 
-    const perRoom = Math.max(
-      1,
-      Math.ceil(MESSAGES_READ_MAX / Math.max(1, chats.length)),
-    );
-    let remaining = MESSAGES_READ_MAX;
+    const perRoom = input.after
+      ? Math.max(1, Math.min(MESSAGES_READ_MAX, input.after.perRoom))
+      : Math.max(1, Math.ceil(MESSAGES_READ_MAX / Math.max(1, chats.length)));
     let truncated = !input.roomId && joined.length > MESSAGES_ROOM_CAP;
     const collected: WindowMessage[] = [];
     const reads = await mapLimited(
       chats,
       MESSAGES_CONCURRENCY,
-      async (chat) => {
-        const budget = Math.min(remaining, perRoom);
-        return {
-          chat,
-          ...(await readRoomWindow(session, chat.roomId, window, budget)),
-        };
-      },
+      async (chat) => ({
+        chat,
+        ...(await readRoomWindow(session, chat.roomId, window, perRoom)),
+      }),
     );
     for (const read of reads) {
       collected.push(...read.messages);
       if (read.truncated) truncated = true;
-      remaining = MESSAGES_READ_MAX - collected.length;
     }
     if (collected.length > MESSAGES_READ_MAX) {
       truncated = true;
@@ -265,6 +261,7 @@ export async function listChatMessages(
                 roomId: last.roomId,
                 sinceMs: window.sinceMs,
                 untilMs: window.untilMs,
+                perRoom,
               }
             : null,
         truncated,
