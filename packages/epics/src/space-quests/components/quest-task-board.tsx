@@ -41,9 +41,12 @@ import {
   type QuestTaskBoardFilters,
 } from '../utils/quest-task-filters';
 import { QUEST_TASK_CARD_CLASS, QuestTaskCardContent } from './quest-task-card';
+import {
+  QUEST_TASK_FILTER_CONTROL_CLASS,
+  QuestTaskFilterField,
+} from './quest-task-filter-field';
 
 const TASK_BOARD_MOBILE_STATUS_KEY = 'quest-task-board-mobile-status';
-const TASK_BOARD_FILTER_CONTROL_CLASS = 'rounded-none';
 
 function resolveStoredMobileStatus(storageKey: string): QuestTaskStatus {
   if (typeof window === 'undefined') return 'todo';
@@ -196,15 +199,12 @@ export function QuestTaskBoard({
       ) : null}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between lg:gap-3">
         <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          <label className="min-w-0 space-y-0.5">
-            <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
-              {t('tasks.milestone')}
-            </span>
+          <QuestTaskFilterField label={t('tasks.milestone')}>
             <Select
               value={filters.milestone}
               onValueChange={(value) => commitFilters({ milestone: value })}
             >
-              <SelectTrigger className={TASK_BOARD_FILTER_CONTROL_CLASS}>
+              <SelectTrigger className={QUEST_TASK_FILTER_CONTROL_CLASS}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -216,16 +216,13 @@ export function QuestTaskBoard({
                 ))}
               </SelectContent>
             </Select>
-          </label>
-          <label className="min-w-0 space-y-0.5">
-            <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
-              {t('tasks.assignee')}
-            </span>
+          </QuestTaskFilterField>
+          <QuestTaskFilterField label={t('tasks.assignee')}>
             <Select
               value={filters.assignee}
               onValueChange={(value) => commitFilters({ assignee: value })}
             >
-              <SelectTrigger className={TASK_BOARD_FILTER_CONTROL_CLASS}>
+              <SelectTrigger className={QUEST_TASK_FILTER_CONTROL_CLASS}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -240,16 +237,13 @@ export function QuestTaskBoard({
                 ))}
               </SelectContent>
             </Select>
-          </label>
-          <label className="min-w-0 space-y-0.5">
-            <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
-              {t('tasks.type.label')}
-            </span>
+          </QuestTaskFilterField>
+          <QuestTaskFilterField label={t('tasks.type.label')}>
             <Select
               value={filters.type}
               onValueChange={(value) => commitFilters({ type: value })}
             >
-              <SelectTrigger className={TASK_BOARD_FILTER_CONTROL_CLASS}>
+              <SelectTrigger className={QUEST_TASK_FILTER_CONTROL_CLASS}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -261,18 +255,15 @@ export function QuestTaskBoard({
                 ))}
               </SelectContent>
             </Select>
-          </label>
-          <label className="min-w-0 space-y-0.5">
-            <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
-              {t('tasks.search')}
-            </span>
+          </QuestTaskFilterField>
+          <QuestTaskFilterField label={t('tasks.search')}>
             <Input
               value={searchDraft}
               onChange={(event) => setSearchDraft(event.target.value)}
               placeholder={t('tasks.searchPlaceholder')}
-              className={TASK_BOARD_FILTER_CONTROL_CLASS}
+              className={QUEST_TASK_FILTER_CONTROL_CLASS}
             />
-          </label>
+          </QuestTaskFilterField>
         </div>
         <div className="flex shrink-0 items-center gap-3 lg:mb-0">
           <p

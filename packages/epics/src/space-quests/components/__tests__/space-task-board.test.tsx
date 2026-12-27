@@ -20,11 +20,23 @@ vi.mock('../../../common/use-named-space-screen', () => ({
 vi.mock('../../../people/components/person-avatar', () => ({
   PersonAvatar: ({ userName }: { userName?: string }) => <i>{userName}</i>,
 }));
+const nav = vi.hoisted(() => ({ search: '' }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(nav.search),
+}));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 
 import { SpaceTaskBoard } from '../space-task-board';
 
-const card = (id: number, slug: string, status: string) => ({
+const ada = { personId: 3, name: 'Ada Lovelace', avatarUrl: null };
+const grace = { personId: 4, name: 'Grace Hopper', avatarUrl: null };
+
+const card = (
+  id: number,
+  slug: string,
+  status: string,
+  fields: { type?: string; assignees?: Array<typeof ada> } = {},
+) => ({
   id,
   questId: 1,
   milestoneId: 5,
@@ -32,8 +44,9 @@ const card = (id: number, slug: string, status: string) => ({
   title: `Title of ${slug}`,
   status,
   type: 'design',
-  assignees: [{ personId: 3, name: 'Ada Lovelace', avatarUrl: null }],
+  assignees: [ada],
   messageCount: 0,
+  ...fields,
 });
 
 const board = {
@@ -53,15 +66,26 @@ const board = {
       name: 'Bring back water',
       status: 'paused',
       milestones: [],
-      tasks: [card(3, 'pump', 'done')],
+      tasks: [card(3, 'pump', 'done', { type: 'ops', assignees: [grace] })],
     },
   ],
 };
 
 const refresh = vi.fn();
+const cards = () =>
+  screen
+    .queryAllByTestId(/^task-board-card-/)
+    .map((link) => link.getAttribute('data-testid')?.slice(16));
+const open = (search: string) => {
+  nav.search = search;
+  window.history.replaceState(null, '', `/en/dho/garden/task-board${search}`);
+  render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+};
 const column = (id: string) => screen.getByTestId(`task-board-column-${id}`);
 
 beforeEach(() => {
+  nav.search = '';
+  window.history.replaceState(null, '', '/en/dho/garden/task-board');
   mocks.useSpaceTaskBoard.mockReturnValue({
     board,
     error: undefined,
@@ -107,6 +131,51 @@ describe('SpaceTaskBoard', () => {
       '/en/dho/garden/quests/quest/soil/tasks',
       '/en/dho/garden/quests/quest/water/tasks',
     ]);
+  });
+
+  it.each([
+    ['?assignee=4', ['pump']],
+    ['?quest=soil', ['dig', 'test-ph']],
+    ['?status=in_review', ['test-ph']],
+    ['?type=ops', ['pump']],
+    ['?q=TITLE%20of%20d', ['dig']],
+    ['?assignee=3&status=todo', ['dig']],
+  ])('opens with the filters in the URL: %s', (search, expected) => {
+    open(search);
+    expect(cards()).toEqual(expected);
+  });
+
+  it('drops the lanes and columns a filter empties', () => {
+    open('?status=in_review');
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
+    ).toEqual(['Restore the soil']);
+    expect(screen.queryByTestId('task-board-column-soil-todo')).toBeNull();
+    expect(column('soil-in_review')).toBeTruthy();
+  });
+
+  it('ignores a quest, person or status the board does not offer', () => {
+    open('?quest=finished-quest&assignee=99&status=nope&type=nope');
+    expect(cards()).toEqual(['dig', 'test-ph', 'pump']);
+  });
+
+  it('keeps the search in the URL without touching other params', () => {
+    open('?layout=focus');
+    const search = screen.getByTestId('task-board-filter-search');
+    fireEvent.change(search, { target: { value: 'pump' } });
+
+    expect(cards()).toEqual(['pump']);
+    expect(window.location.search).toBe('?layout=focus&q=pump');
+  });
+
+  it('says when nothing matches and resets every filter', () => {
+    open('?assignee=4&type=design');
+    expect(cards()).toEqual([]);
+
+    fireEvent.click(screen.getByText('reset'));
+
+    expect(cards()).toEqual(['dig', 'test-ph', 'pump']);
+    expect(window.location.search).toBe('');
   });
 
   it('collapses one lane and leaves the others open', () => {
