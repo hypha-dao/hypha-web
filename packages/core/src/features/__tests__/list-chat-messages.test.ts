@@ -185,6 +185,9 @@ describe('listChatMessages', () => {
     expect(JSON.stringify(r.data.items.map((m) => m.text))).not.toContain(ME);
     expect(mine.join).not.toHaveBeenCalled();
     expect(mine.messages).not.toHaveBeenCalledWith(SIGNAL, expect.anything());
+    expect(inbox).toHaveBeenCalledWith(
+      expect.objectContaining({ strictMemberSpaces: true }),
+    );
   });
 
   it('filters with since, lookbackHours, and their intersection', async () => {

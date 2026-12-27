@@ -186,6 +186,9 @@ describe('listChats', () => {
     expect(group?.title).toBe('Water');
     expect(group?.kind).toBe('group');
     expect(group?.memberCount).toBe(3);
+    expect(inbox).toHaveBeenCalledWith(
+      expect.objectContaining({ strictMemberSpaces: true }),
+    );
     expect(r.data.items.some((c) => c.roomId === SIGNAL)).toBe(false);
     expect(r.data.items.some((c) => c.roomId === ARCHIVED)).toBe(false);
     expect(r.data.items.some((c) => c.roomId === UNTYPED)).toBe(false);
@@ -502,6 +505,67 @@ describe('listChats', () => {
     expect(team.ok).toBe(true);
     if (!team.ok) return;
     expect(team.data.items.map((c) => c.roomId)).toEqual([SIGNAL]);
+
+    mine.messages.mockResolvedValue({
+      chunk: [
+        {
+          type: 'm.room.message',
+          origin_server_ts: 2_000,
+          content: {
+            msgtype: 'io.hypha.signal.team.v1',
+            body: '[hypha:signal-team] team',
+            memberMatrixUserIds: [ANA],
+            ownerMatrixUserId: ANA,
+          },
+        },
+        {
+          type: 'm.room.message',
+          origin_server_ts: 1_000,
+          content: {
+            msgtype: 'io.hypha.signal.team.v1',
+            body: '[hypha:signal-team] team',
+            memberMatrixUserIds: [ME],
+            ownerMatrixUserId: ANA,
+          },
+        },
+      ],
+      end: null,
+    });
+    const removed = await run();
+    expect(removed.ok).toBe(true);
+    if (!removed.ok) return;
+    expect(removed.data.items).toEqual([]);
+
+    mine.messages.mockResolvedValue({
+      chunk: [
+        {
+          type: 'm.room.message',
+          origin_server_ts: 2_000,
+          unsigned: { redacted_because: {} },
+          content: {
+            msgtype: 'io.hypha.signal.team.v1',
+            body: '[hypha:signal-team] team',
+            memberMatrixUserIds: [ME],
+            ownerMatrixUserId: ANA,
+          },
+        },
+        {
+          type: 'm.room.message',
+          origin_server_ts: 1_000,
+          content: {
+            msgtype: 'io.hypha.signal.team.v1',
+            body: '[hypha:signal-team] team',
+            memberMatrixUserIds: [ANA],
+            ownerMatrixUserId: ANA,
+          },
+        },
+      ],
+      end: null,
+    });
+    const redacted = await run();
+    expect(redacted.ok).toBe(true);
+    if (!redacted.ok) return;
+    expect(redacted.data.items).toEqual([]);
   });
 
   it('keeps a proposal whose first history page is empty', async () => {

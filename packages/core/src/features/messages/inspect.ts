@@ -114,6 +114,15 @@ function eventContent(value: unknown): Record<string, unknown> | null {
   return content as Record<string, unknown>;
 }
 
+function isRedactedEvent(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const unsigned = (value as { unsigned?: unknown }).unsigned;
+  if (!unsigned || typeof unsigned !== 'object' || Array.isArray(unsigned)) {
+    return false;
+  }
+  return Boolean((unsigned as { redacted_because?: unknown }).redacted_because);
+}
+
 function isSignalTeamNotice(content: Record<string, unknown>): boolean {
   const msgtype =
     typeof content.msgtype === 'string' ? content.msgtype.trim() : '';
@@ -176,7 +185,7 @@ async function signalMembershipHint(
   if (mine.size === 0) return { onSignalTeam: false, mentioned: false };
   const tokens = new Set<string>();
   let from: string | undefined;
-  let onSignalTeam = false;
+  let team: { ts: number; onTeam: boolean } | null = null;
   let mentioned = false;
   for (let page = 0; page < HISTORY_PEEK_PAGES; page += 1) {
     const batch = await session.messages(roomId, {
@@ -184,18 +193,19 @@ async function signalMembershipHint(
       ...(from !== undefined ? { from } : {}),
     });
     for (const event of batch.chunk) {
+      if (isRedactedEvent(event)) continue;
       const content = eventContent(event);
       if (!content) continue;
-      if (!onSignalTeam && isSignalTeamNotice(content)) {
-        onSignalTeam = teamIncludesSelf(content, mine);
+      if (isSignalTeamNotice(content)) {
+        const ts = eventTs(event) ?? 0;
+        if (!team || ts >= team.ts) {
+          team = { ts, onTeam: teamIncludesSelf(content, mine) };
+        }
       }
       if (!mentioned) {
         mentioned = [...mine].some((id) =>
           contentMentionsMatrixUser(content, id),
         );
-      }
-      if (onSignalTeam || mentioned) {
-        return { onSignalTeam, mentioned };
       }
     }
     if (!batch.end) break;
@@ -203,7 +213,7 @@ async function signalMembershipHint(
     tokens.add(batch.end);
     from = batch.end;
   }
-  return { onSignalTeam, mentioned };
+  return { onSignalTeam: Boolean(team?.onTeam), mentioned };
 }
 
 function signalAssignee(inbox: MessageInboxContext, roomId: string): boolean {

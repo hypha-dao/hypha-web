@@ -285,6 +285,7 @@ export async function getMessageInboxContext(
     memberId,
     walletAddress: address,
     joinedRoomIds,
+    strictMemberSpaces,
   }: {
     memberId: number;
     walletAddress?: string | null;
@@ -294,6 +295,13 @@ export async function getMessageInboxContext(
      * the row keeps its space logo and context link.
      */
     joinedRoomIds?: readonly string[] | null;
+    /**
+     * When true, a failed or timed-out chain membership lookup throws
+     * instead of returning no spaces. The Messages UI keeps the fallback
+     * (empty spaces) so the page still loads Direct chats. MCP callers
+     * opt in so a lookup failure is not an empty inbox.
+     */
+    strictMemberSpaces?: boolean;
   },
   { db }: DbConfig,
 ): Promise<MessageInboxContext> {
@@ -304,6 +312,7 @@ export async function getMessageInboxContext(
         '[message-inbox-context] member spaces unavailable',
         error instanceof Error ? error.message : 'unknown',
       );
+      if (strictMemberSpaces) throw error;
       return [] as SpaceRow[];
     }),
     db

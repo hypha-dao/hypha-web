@@ -183,6 +183,7 @@ export async function listChatMessages(
             memberId: caller.person.id,
             walletAddress: caller.address,
             joinedRoomIds: targetIds,
+            strictMemberSpaces: true,
           })
         : EMPTY_INBOX;
 

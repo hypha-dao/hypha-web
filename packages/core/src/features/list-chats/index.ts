@@ -114,6 +114,7 @@ export async function listChats(
             memberId: caller.person.id,
             walletAddress: caller.address,
             joinedRoomIds: roomIds,
+            strictMemberSpaces: true,
           })
         : EMPTY_INBOX;
 
