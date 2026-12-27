@@ -12,6 +12,7 @@ import {
   matchesMemberHomeQuery,
   memberHomeSpaceFilterOptions,
   memberHomeAdventures,
+  memberHomeCallsThisWeek,
   memberHomeMilestoneProgress,
   memberHomeSignalsSince,
   memberHomeVotableSpaceIds,
@@ -922,5 +923,48 @@ describe('closest due date first', () => {
       'wednesday',
       'friday',
     ]);
+  });
+});
+
+describe('memberHomeCallsThisWeek', () => {
+  it('lists the week from today without ended calls, today first, and marks today', () => {
+    const { calls, today } = memberHomeCallsThisWeek(
+      [
+        call({
+          id: 'saturday',
+          startsAt: '2026-11-21T10:00:00.000Z',
+          endsAt: '2026-11-21T11:00:00.000Z',
+        }),
+        call({
+          id: 'ended',
+          startsAt: '2026-11-15T09:00:00.000Z',
+          endsAt: '2026-11-15T10:00:00.000Z',
+        }),
+        call({
+          id: 'live',
+          startsAt: '2026-11-15T16:00:00.000Z',
+          endsAt: '2026-11-15T17:00:00.000Z',
+        }),
+        call({
+          id: 'tonight',
+          startsAt: '2026-11-15T19:00:00.000Z',
+          endsAt: '2026-11-15T20:00:00.000Z',
+        }),
+        call({
+          id: 'monday',
+          startsAt: '2026-11-16T08:00:00.000Z',
+          endsAt: '2026-11-16T09:00:00.000Z',
+        }),
+      ],
+      NOW,
+      'UTC',
+    );
+    expect(calls.map((entry) => entry.id)).toEqual([
+      'live',
+      'tonight',
+      'monday',
+      'saturday',
+    ]);
+    expect([...today].sort()).toEqual(['live', 'tonight']);
   });
 });

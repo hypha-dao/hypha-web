@@ -376,6 +376,25 @@ export function splitMemberHomeCalls<
   return { today, thisWeek };
 }
 
+/**
+ * Calls this week on Home: the calls window (today and the six days after
+ * it, in the viewer's time zone) without calls that have ended, live first,
+ * then by start time. `today` holds the ids of the ones on the current day.
+ */
+export function memberHomeCallsThisWeek<
+  T extends Pick<MemberHomeCall, 'id' | 'startsAt' | 'endsAt'>,
+>(
+  calls: readonly T[],
+  now: Date,
+  timeZone?: string,
+): { calls: T[]; today: Set<string> } {
+  const { today, thisWeek } = splitMemberHomeCalls(calls, now, timeZone);
+  return {
+    calls: [...today, ...thisWeek],
+    today: new Set(today.map((call) => call.id)),
+  };
+}
+
 /** From the start of the viewer's day to the start of the same weekday next week. */
 export function memberHomeCallsWindow(now: Date): { from: Date; to: Date } {
   const from = new Date(now);

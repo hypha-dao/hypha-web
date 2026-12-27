@@ -8,7 +8,13 @@ import { FIXED_NOW, MockLink, homeCall, translate } from './home-test-utils';
 vi.mock('next-intl', () => ({
   useTranslations: () => translate,
   useFormatter: () => ({
-    dateTime: () => '5:30 PM',
+    dateTime: (date: Date, options?: { weekday?: string }) =>
+      options?.weekday
+        ? `weekday:${new Intl.DateTimeFormat('en-US', {
+            weekday: 'long',
+            timeZone: 'UTC',
+          }).format(date)}`
+        : '5:30 PM',
     dateTimeRange: () => '4:00–5:00 PM',
   }),
 }));
@@ -45,11 +51,15 @@ const upcoming = homeCall({
   meetingUrl: 'https://meet.example.org/office-hours',
 });
 
-function renderSection(calls = [live, upcoming]) {
+function renderSection(
+  calls = [live, upcoming],
+  today: ReadonlySet<string> = new Set(calls.map((call) => call.id)),
+) {
   return render(
     <HomeCallsSection
       lang="en"
       calls={calls}
+      today={today}
       now={FIXED_NOW}
       loading={false}
       failed={false}
@@ -69,11 +79,11 @@ describe('HomeCallsSection', () => {
     vi.restoreAllMocks();
   });
 
-  it('titles the section with the total and the calls-today anchor', () => {
+  it('titles the section Calls this week with the total and its anchor', () => {
     renderSection();
     const heading = screen.getByRole('heading', { level: 2 });
-    expect(heading.id).toBe('calls-today');
-    expect(heading.textContent).toContain('callsTodayTitle:{"count":2}');
+    expect(heading.id).toBe('calls-this-week');
+    expect(heading.textContent).toContain('callsThisWeekTitle:{"count":2}');
     expect(
       screen.getByRole('link', { name: 'seeAll' }).getAttribute('href'),
     ).toBe('/en/home/calls');
@@ -129,8 +139,23 @@ describe('HomeCallsSection', () => {
   it('shows the empty state with a (0) count', () => {
     renderSection([]);
     expect(screen.getByRole('heading', { level: 2 }).textContent).toContain(
-      'callsTodayTitle:{"count":0}',
+      'callsThisWeekTitle:{"count":0}',
     );
-    expect(screen.getByText('callsEmpty')).toBeTruthy();
+    expect(screen.getByText('callsThisWeekEmpty')).toBeTruthy();
+  });
+
+  it("names the weekday on calls after today, not on today's", () => {
+    const thursday = homeCall({
+      id: 'thursday-call',
+      itemId: 903,
+      title: 'Energy circle',
+      description: null,
+      startsAt: '2026-11-19T10:00:00.000Z',
+      endsAt: '2026-11-19T11:00:00.000Z',
+    });
+    renderSection([upcoming, thursday], new Set(['upcoming-call']));
+    const [todayRow, laterRow] = screen.getAllByTestId('home-call-row');
+    expect(todayRow?.textContent).not.toContain('weekday:');
+    expect(laterRow?.textContent).toContain('weekday:Thursday');
   });
 });

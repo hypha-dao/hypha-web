@@ -28,7 +28,7 @@ import {
   HomeSpaceLine,
 } from './home-ui';
 
-export const CALLS_TODAY_ID = 'calls-today';
+export const CALLS_THIS_WEEK_ID = 'calls-this-week';
 
 const TIME = { hour: 'numeric', minute: '2-digit' } as const;
 
@@ -182,7 +182,8 @@ export function HomeCallList({
   calls: MemberHomeCall[];
   lang: Locale;
   now: Date;
-  showWeekday?: boolean;
+  /** Name the weekday on every row, or on the rows this returns true for. */
+  showWeekday?: boolean | ((call: MemberHomeCall) => boolean);
 }) {
   return (
     <div className="flex min-w-0 flex-col border border-border">
@@ -192,17 +193,23 @@ export function HomeCallList({
           call={call}
           lang={lang}
           now={now}
-          showWeekday={showWeekday}
+          showWeekday={
+            typeof showWeekday === 'function' ? showWeekday(call) : showWeekday
+          }
         />
       ))}
     </div>
   );
 }
 
-/** Today's calls from member spaces: live first, then by start time. */
+/**
+ * This week's calls from member spaces (today and the six days after it):
+ * live first, then by start time. Rows after today name their weekday.
+ */
 export function HomeCallsSection({
   lang,
   calls,
+  today,
   now,
   loading,
   failed,
@@ -210,6 +217,8 @@ export function HomeCallsSection({
 }: {
   lang: Locale;
   calls: MemberHomeCall[];
+  /** Ids of the calls on the viewer's current day. */
+  today: ReadonlySet<string>;
   now: Date;
   loading: boolean;
   failed: boolean;
@@ -219,12 +228,12 @@ export function HomeCallsSection({
   return (
     <section
       className="flex min-w-0 flex-col gap-3"
-      aria-labelledby={CALLS_TODAY_ID}
+      aria-labelledby={CALLS_THIS_WEEK_ID}
     >
       <HomeSectionHeader
-        id={CALLS_TODAY_ID}
+        id={CALLS_THIS_WEEK_ID}
         icon={SPACE_SECTION_NAV_ICONS.calendar}
-        title={t('callsTodayTitle', { count: calls.length })}
+        title={t('callsThisWeekTitle', { count: calls.length })}
         seeAllHref={`/${lang}/home/calls`}
       />
       <p className="text-[12px] text-muted-foreground">{t('callsSubtitle')}</p>
@@ -234,11 +243,16 @@ export function HomeCallsSection({
         <HomeSectionError section={t('sectionCalls')} onRetry={onRetry} />
       ) : calls.length === 0 ? (
         <p className="border border-border bg-card px-5 py-7 text-center text-[13px] text-muted-foreground">
-          {t('callsEmpty')}
+          {t('callsThisWeekEmpty')}
         </p>
       ) : (
         <HomeScrollList maxHeight={292} label={t('callsList')}>
-          <HomeCallList calls={calls} lang={lang} now={now} />
+          <HomeCallList
+            calls={calls}
+            lang={lang}
+            now={now}
+            showWeekday={(call) => !today.has(call.id)}
+          />
         </HomeScrollList>
       )}
     </section>

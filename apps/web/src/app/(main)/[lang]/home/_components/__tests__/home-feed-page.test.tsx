@@ -13,6 +13,7 @@ import type { MemberHomeFeed } from '@hypha-platform/core/member-home-feed';
 import {
   FIXED_NOW,
   MockLink,
+  homeCall,
   homeFeed,
   homeMilestone,
   homeQuest,
@@ -155,7 +156,7 @@ describe('HomeFeedPage', () => {
       'waiting-on-you',
       'proposals',
       'my-adventures',
-      'calls-today',
+      'calls-this-week',
       'new-signals',
     ]);
     expect(document.body.textContent).not.toMatch(/opportunit/i);
@@ -178,7 +179,7 @@ describe('HomeFeedPage', () => {
       'waiting-on-you',
       'proposals',
       'my-adventures',
-      'calls-today',
+      'calls-this-week',
       'new-signals',
     ]);
   });
@@ -196,7 +197,7 @@ describe('HomeFeedPage', () => {
     expect(sectionIds()).toEqual([
       'your-spaces',
       'waiting-on-you',
-      'calls-today',
+      'calls-this-week',
     ]);
   });
 
@@ -268,6 +269,13 @@ describe('HomeFeedPage', () => {
     window.history.replaceState(null, '', '#my-quests');
     render(<HomeFeedPage lang="en" />);
     await waitFor(() => expect(scrolled).toEqual(['my-adventures']));
+    cleanup();
+
+    window.history.replaceState(null, '', '#calls-today');
+    render(<HomeFeedPage lang="en" />);
+    await waitFor(() =>
+      expect(scrolled).toEqual(['my-adventures', 'calls-this-week']),
+    );
   });
 
   it('puts the closest due date first in every dated Home list', () => {
@@ -407,8 +415,42 @@ describe('HomeFeedPage', () => {
       within(header('my-adventures')).getByTestId('section-icon-quests'),
     ).toBeTruthy();
     expect(
-      within(header('calls-today')).getByTestId('section-icon-calendar'),
+      within(header('calls-this-week')).getByTestId('section-icon-calendar'),
     ).toBeTruthy();
+  });
+
+  it("lists this week's calls, today first, without the ones that ended", () => {
+    gate.feed = homeFeed({
+      calls: [
+        homeCall({
+          id: 'wednesday',
+          title: 'Wednesday sync',
+          startsAt: '2026-11-18T09:00:00.000Z',
+          endsAt: '2026-11-18T10:00:00.000Z',
+        }),
+        homeCall({
+          id: 'ended-today',
+          title: 'Ended this morning',
+          startsAt: '2026-11-15T09:00:00.000Z',
+          endsAt: '2026-11-15T10:00:00.000Z',
+        }),
+        homeCall({
+          id: 'tonight',
+          title: 'Tonight call',
+          startsAt: '2026-11-15T19:00:00.000Z',
+          endsAt: '2026-11-15T20:00:00.000Z',
+        }),
+      ],
+    });
+    render(<HomeFeedPage lang="en" />);
+    expect(document.getElementById('calls-this-week')?.textContent).toContain(
+      'callsThisWeekTitle:{"count":2}',
+    );
+    expect(
+      screen
+        .getAllByTestId('home-call-row')
+        .map((row) => row.querySelector('p')?.textContent),
+    ).toEqual(['Tonight call', 'Wednesday sync']);
   });
 
   it('keeps the three parts with a quiet line for each empty one', () => {
@@ -491,7 +533,7 @@ describe('HomeFeedPage', () => {
     expect(
       screen.getByText('Commons Finance Lab', { selector: 'h3' }),
     ).toBeTruthy();
-    expect(document.body.textContent).not.toContain('callsTodayTitle');
+    expect(document.body.textContent).not.toContain('callsThisWeekTitle');
   });
 
   it('shows Quests for you as Coming soon on 03, with no quest cards or links', () => {

@@ -5,15 +5,15 @@ import { CircleCheck } from 'lucide-react';
 import { useNow, useTranslations } from 'next-intl';
 import {
   memberHomeAdventures,
+  memberHomeCallsThisWeek,
   sortMemberHomeSignals,
-  splitMemberHomeCalls,
   type MemberHomeFeed,
   type MemberHomeProposal,
 } from '@hypha-platform/core/member-home-feed';
 import type { Locale } from '@hypha-platform/i18n';
 
 import { HomeAdventuresSection, MY_ADVENTURES_ID } from './home-adventures';
-import { HomeCallsSection } from './home-calls';
+import { CALLS_THIS_WEEK_ID, HomeCallsSection } from './home-calls';
 import { HomeNewUser } from './home-new-user';
 import { HomeProposalModal } from './home-proposal-modal';
 import { HomeProposalsSection } from './home-proposals';
@@ -58,6 +58,7 @@ export function homeWaitingState(
 /** Addresses of sections that were renamed, so older links still land. */
 const RENAMED_SECTION_IDS: Record<string, string> = {
   'my-quests': MY_ADVENTURES_ID,
+  'calls-today': CALLS_THIS_WEEK_ID,
 };
 
 function HomeGreeting({
@@ -130,8 +131,8 @@ export function HomeMemberSections({
   const t = useTranslations('HomeFeed');
   const now = useNow({ updateInterval: 30_000 });
   const [open, setOpen] = useState<MemberHomeProposal | null>(null);
-  const callsToday = useMemo(
-    () => splitMemberHomeCalls(feed.calls, now).today,
+  const callsThisWeek = useMemo(
+    () => memberHomeCallsThisWeek(feed.calls, now),
     [feed.calls, now],
   );
   const { adventures, allEmpty } = homeWaitingState(feed);
@@ -188,7 +189,8 @@ export function HomeMemberSections({
       )}
       <HomeCallsSection
         lang={lang}
-        calls={callsToday}
+        calls={callsThisWeek.calls}
+        today={callsThisWeek.today}
         now={now}
         loading={false}
         failed={failed.has('calls')}
@@ -243,8 +245,8 @@ function HomeSkeleton() {
 
 /**
  * Signed-in Home (01d): greeting, your spaces, what is waiting on you, My
- * adventures, calls today and signals this week, all from spaces you belong
- * to. A person in no space gets the new-user Home (03).
+ * adventures, calls this week and signals this week, all from spaces you
+ * belong to. A person in no space gets the new-user Home (03).
  */
 export function HomeFeedPage({ lang }: { lang: Locale }) {
   const tMember = useTranslations('MemberHome');

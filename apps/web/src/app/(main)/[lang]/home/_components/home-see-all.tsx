@@ -264,7 +264,10 @@ function CallsBody({
             )}
           </section>
           <section className="flex min-w-0 flex-col gap-3">
-            <HomeGroupTitle title={t('thisWeek')} count={thisWeek.length} />
+            <HomeGroupTitle
+              title={t('laterThisWeek')}
+              count={thisWeek.length}
+            />
             {thisWeek.length === 0 ? (
               <EmptyLine>
                 {filter.active ? t('listEmptyFiltered') : t('callsWeekEmpty')}
