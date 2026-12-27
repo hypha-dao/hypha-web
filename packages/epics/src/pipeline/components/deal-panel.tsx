@@ -40,6 +40,7 @@ import {
 import { useTranslations } from 'next-intl';
 import type { UseMembers } from '../../spaces';
 import { CountrySelect } from './country-select';
+import { DealNoteEditor } from './deal-note-editor';
 import { SpaceMemberSelect } from './space-member-select';
 
 type DealPanelProps = {
@@ -414,7 +415,7 @@ export function DealPanel({
       </Field>
       <Field label={t('fields.notes')}>
         <NotesField
-          dealId={deal.id}
+          key={deal.id}
           notes={deal.notes}
           onCommit={(notes) => patchDeal(deal.id, { notes })}
         />
@@ -520,64 +521,96 @@ export function DealPanel({
 }
 
 function NotesField({
-  dealId,
   notes,
   onCommit,
 }: {
-  dealId: number;
   notes: string | null;
   onCommit: (notes: string | null) => Promise<unknown>;
 }) {
   const t = useTranslations('Pipeline');
-  const parsed = unpackDealNote(notes);
-  const [draft, setDraft] = React.useState(parsed.markdown);
+  const [draft, setDraft] = React.useState(
+    () => unpackDealNote(notes).markdown,
+  );
   const [error, setError] = React.useState<string | null>(null);
+  const draftRef = React.useRef(draft);
   const dirtyRef = React.useRef(false);
+  const leaveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
   React.useEffect(() => {
-    dirtyRef.current = false;
-    setDraft(unpackDealNote(notes).markdown);
-  }, [dealId]);
-
-  React.useEffect(() => {
-    if (!dirtyRef.current) {
-      setDraft(unpackDealNote(notes).markdown);
-    }
+    if (dirtyRef.current) return;
+    const saved = unpackDealNote(notes).markdown;
+    // Saving trims the note. Putting the trimmed text back would reset the caret.
+    if (saved.trim() === draftRef.current.trim()) return;
+    draftRef.current = saved;
+    setDraft(saved);
   }, [notes]);
 
+  const commit = async () => {
+    const markdown = draftRef.current;
+    if (markdown.trim().length > DEAL_NOTE_MARKDOWN_MAX) {
+      setError(t('fields.notesTooLong', { max: DEAL_NOTE_MARKDOWN_MAX }));
+      return;
+    }
+    setError(null);
+    const { images, documents, videoUrl } = unpackDealNote(notes);
+    const next = packDealNote(markdown, { images, documents, videoUrl });
+    if (next === canonicalDealNote(notes)) {
+      dirtyRef.current = false;
+      return;
+    }
+    try {
+      await onCommit(next);
+      // Text typed while the save was in flight is still unsaved.
+      if (draftRef.current === markdown) dirtyRef.current = false;
+    } catch {
+      dirtyRef.current = true;
+    }
+  };
+  const commitRef = React.useRef(commit);
+  React.useEffect(() => {
+    commitRef.current = commit;
+  });
+
+  const cancelLeave = () => {
+    if (leaveTimerRef.current === null) return false;
+    clearTimeout(leaveTimerRef.current);
+    leaveTimerRef.current = null;
+    return true;
+  };
+
+  React.useEffect(
+    () => () => {
+      if (cancelLeave()) void commitRef.current();
+    },
+    [],
+  );
+
   return (
-    <div className="flex flex-col gap-1">
-      <Textarea
-        value={draft}
-        data-testid="deal-panel-notes"
-        onChange={(event) => {
+    <div
+      className="flex flex-col gap-1 text-2"
+      data-testid="deal-panel-notes"
+      // Save when focus leaves the whole field. The toolbar and its link popover
+      // belong to the field: React bubbles the popover's focus here even though
+      // it renders in a portal, which cancels the pending save.
+      onFocus={() => {
+        cancelLeave();
+      }}
+      onBlur={() => {
+        cancelLeave();
+        leaveTimerRef.current = setTimeout(() => {
+          leaveTimerRef.current = null;
+          void commitRef.current();
+        }, 0);
+      }}
+    >
+      <DealNoteEditor
+        markdown={draft}
+        onChange={(markdown) => {
           dirtyRef.current = true;
-          setDraft(event.target.value);
-        }}
-        onBlur={(event) => {
-          if (event.target.value.trim().length > DEAL_NOTE_MARKDOWN_MAX) {
-            setError(t('fields.notesTooLong', { max: DEAL_NOTE_MARKDOWN_MAX }));
-            return;
-          }
-          setError(null);
-          const media = unpackDealNote(notes);
-          const next = packDealNote(event.target.value, {
-            images: media.images,
-            documents: media.documents,
-            videoUrl: media.videoUrl,
-          });
-          if (next === canonicalDealNote(notes)) {
-            dirtyRef.current = false;
-            return;
-          }
-          void (async () => {
-            try {
-              await onCommit(next);
-              dirtyRef.current = false;
-            } catch {
-              dirtyRef.current = true;
-            }
-          })();
+          draftRef.current = markdown;
+          setDraft(markdown);
         }}
       />
       {error ? (
