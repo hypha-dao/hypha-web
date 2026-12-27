@@ -56,6 +56,8 @@ Tests that need a real external service are excluded from `pnpm test` and named 
 
 Run them with `pnpm test:integration` (root) or `pnpm --filter <package> test:integration`. Point database tests at a throwaway database, never production. CI does not run this tier.
 
+Some database tests use their own variables, and a local Postgres needs a websocket proxy: see [the auth-server README](../../packages/auth-server/README.md#tests).
+
 ### Package setup
 
 Each package with unit tests has:

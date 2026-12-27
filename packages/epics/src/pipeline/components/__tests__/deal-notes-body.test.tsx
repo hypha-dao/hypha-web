@@ -63,4 +63,32 @@ describe('DealNotesBody', () => {
     );
     expect(link.getAttribute('target')).toBe('_blank');
   });
+
+  it('styles headings and quotes apart from body text', () => {
+    const { container } = render(
+      <DealNotesBody
+        source={[
+          '# Heading one',
+          '## Heading two',
+          '### Heading three',
+          '#### Heading four',
+          '**Bold line as a title**',
+          '> A quote',
+          'Body text',
+        ].join('\n\n')}
+      />,
+    );
+    const headings = [...container.querySelectorAll('h1, h2, h3, h4')];
+    expect(headings.map((node) => node.textContent)).toEqual([
+      'Heading one',
+      'Heading two',
+      'Heading three',
+      'Heading four',
+      'Bold line as a title',
+    ]);
+    // Without a class the CSS reset shows these exactly like body text.
+    for (const node of [...headings, container.querySelector('blockquote')]) {
+      expect(node?.className).toBeTruthy();
+    }
+  });
 });

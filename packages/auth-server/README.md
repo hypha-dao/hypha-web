@@ -111,15 +111,24 @@ pnpm --filter @hypha-platform/auth-server test
 Without the variable, `pnpm test` runs the tests that need no database and skips the rest.
 
 The core package's database tests use their own variables, each for its own throwaway database
-(never one of the above, and never a shared, preview or production database):
+(never one of the above, and never a shared, preview or production database). Apply the app
+migrations to each of them first, as in the [storage-postgres README](../storage-postgres/README.md);
+only the control-plane and bank claim tests build their own tables:
 
-| Variable                                                                 | Used by                                                 | What it does to the database                                                                          |
-| ------------------------------------------------------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `CHANNEL_TEST_PLATFORM_DATABASE_URL`, `CHANNEL_TEST_SOURCE_DATABASE_URL` | two-database channel tests (app schema applied in both) | Adds and removes its own rows                                                                         |
-| `CHANNEL_TEST_SHARER_DATABASE_URL`, with the two above                   | the space list across channels, three databases         | Adds and removes its own rows                                                                         |
-| `CONTROL_PLANE_TEST_DATABASE_URL`                                        | control-plane table test                                | Drops and rebuilds the channel tables from the migrations it needs: use a database for this test only |
+| Variable                                                                 | Used by                                                  | What it does to the database                                                                          |
+| ------------------------------------------------------------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `CHANNEL_TEST_PLATFORM_DATABASE_URL`, `CHANNEL_TEST_SOURCE_DATABASE_URL` | two-database channel tests (app schema applied in both)  | Adds and removes its own rows                                                                         |
+| `CHANNEL_TEST_SHARER_DATABASE_URL`, with the two above                   | the space list across channels, three databases          | Adds and removes its own rows                                                                         |
+| `CONTROL_PLANE_TEST_DATABASE_URL`                                        | control-plane table test                                 | Drops and rebuilds the channel tables from the migrations it needs: use a database for this test only |
+| `BANK_CLAIM_TEST_DATABASE_URL`                                           | bank confirmation claim test                             | Drops and recreates `bank_customers`: use a database for this test only                               |
+| `RSVP_TEST_DATABASE_URL`                                                 | webinar RSVP test                                        | Empties the RSVP and referral code tables: use a database for this test only                          |
+| `BRANCH_DB_URL` or `DEFAULT_DB_URL`                                      | the other database tests (the app's own database client) | Adds and removes its own rows                                                                         |
 
 `pnpm turbo run test:integration` passes these through; no CI workflow sets them, so CI skips these tests.
+
+On a local Postgres, the tests that use `BRANCH_DB_URL` or `DEFAULT_DB_URL` need the host `localhost`
+in every database URL, and a websocket proxy on port 5433 (path `/v1`, such as Neon's `wsproxy`) in
+front of that Postgres: the app's database client connects through it.
 
 ## Consent, disconnect and secrets
 

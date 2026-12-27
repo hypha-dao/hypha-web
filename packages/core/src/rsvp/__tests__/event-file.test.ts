@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import example from '../../../scripts/rsvp-events/example.json';
-import { rsvpEventChangeProblems, rsvpEventFileSchema } from '../event-file';
+import {
+  rsvpEventChangeProblems,
+  rsvpEventFileSchema,
+  rsvpScaleProblems,
+} from '../event-file';
 
 const parse = (over: object = {}) =>
   rsvpEventFileSchema.safeParse({ ...example, ...over });
@@ -24,6 +28,30 @@ describe('RSVP event file', () => {
     ['an incomplete form', { form: { ...example.form, texts: {} } }],
   ])('refuses %s', (_name, over) => {
     expect(parse(over).success).toBe(false);
+  });
+});
+
+describe('the length of a scale', () => {
+  const withMax = (max: number) => {
+    const { form } = rsvpEventFileSchema.parse(example);
+    return {
+      ...form,
+      questions: form.questions.map((question) =>
+        question.type === 'scale' ? { ...question, min: 0, max } : question,
+      ),
+    };
+  };
+
+  it('is limited for a new event, and for a scale that changes', () => {
+    expect(rsvpScaleProblems(withMax(20))).toEqual([]);
+    const problems = ['the scale journey has more than 20 steps'];
+    expect(rsvpScaleProblems(withMax(21))).toEqual(problems);
+    expect(rsvpScaleProblems(withMax(31), withMax(30))).toEqual(problems);
+  });
+
+  it('does not stop an event that already has a longer one', () => {
+    expect(rsvpScaleProblems(withMax(30), withMax(30))).toEqual([]);
+    expect(parse({ form: withMax(30) }).success).toBe(true);
   });
 });
 

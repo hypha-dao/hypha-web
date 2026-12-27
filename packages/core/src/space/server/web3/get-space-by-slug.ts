@@ -1,7 +1,7 @@
 'use server';
 
 import { db } from '@hypha-platform/storage-postgres';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
+import { findSpaceBySlug } from '../queries';
 import type { Space } from '../../types';
 import { fetchSpaceDetails } from '../../shared/web3/fetch-space-details';
 import { fetchSpaceProposalsIds } from '../../client/web3/fetch/fetchSpaceProposalsIds';

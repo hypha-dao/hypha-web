@@ -1,0 +1,948 @@
+// @vitest-environment jsdom
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MyRsvp, PublicRsvpEvent } from '@hypha-platform/core/rsvp';
+import messages from '../../../../i18n/src/messages/en.json';
+import {
+  RSVP_CHANGE_EVENT,
+  setRsvp,
+  type RsvpChangeDetail,
+} from '../page-events';
+import { PROFILE_WAITS } from '../finish-profile';
+import type { RsvpAnswer, RsvpApi } from '../rsvp-api';
+import { readDraft, writeDraft } from '../rsvp-draft';
+import { RsvpForm } from '../rsvp-form';
+import type { RsvpAuth } from '../use-rsvp';
+
+const EVENT: PublicRsvpEvent = {
+  slug: 'demo',
+  title: 'Demo evening',
+  startsAt: '2030-01-16T14:00:00.000Z',
+  endsAt: '2030-01-16T15:00:00.000Z',
+  timeZone: 'Europe/London',
+  state: 'open',
+  lang: 'en',
+  availableLangs: ['en'],
+  formVersion: 'v1',
+  questions: [
+    {
+      key: 'topics',
+      label: 'Topics',
+      type: 'multiple',
+      options: [
+        { id: 'music', label: 'Music' },
+        { id: 'food', label: 'Food' },
+      ],
+    },
+    { key: 'why', label: 'Why', type: 'text', maxLength: 300 },
+    { key: 'level', label: 'Level', type: 'scale', min: 0, max: 3 },
+  ],
+};
+
+const NOBODY: MyRsvp = {
+  hasProfile: false,
+  registration: null,
+  joinUrl: null,
+  inviteCode: null,
+};
+const MEMBER: MyRsvp = { ...NOBODY, hasProfile: true };
+const saved = (
+  over: Partial<MyRsvp> = {},
+  registration: Partial<NonNullable<MyRsvp['registration']>> = {},
+): MyRsvp => ({
+  hasProfile: true,
+  joinUrl: 'https://meet.example.com/demo',
+  inviteCode: null,
+  ...over,
+  registration: {
+    email: 'guest@example.com',
+    firstName: 'Ada',
+    lastName: 'Byron',
+    attendance: 'live',
+    answers: { topics: ['music'] },
+    contactConsent: false,
+    participantsConsent: true,
+    createdAt: '2029-12-01T00:00:00.000Z',
+    updatedAt: '2029-12-01T00:00:00.000Z',
+    ...registration,
+  },
+});
+const ok = <T,>(value: T): RsvpAnswer<T> => ({ ok: true, value });
+const no = (error: string, more = {}) => ({
+  ok: false as const,
+  error,
+  ...more,
+});
+
+let api: { [K in keyof RsvpApi]: ReturnType<typeof vi.fn> };
+let auth: RsvpAuth;
+let change: RsvpChangeDetail;
+const onChange = (event: Event) => {
+  change = (event as CustomEvent<RsvpChangeDetail>).detail;
+};
+
+const form = (event = EVENT, langs = ['en']) => (
+  <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+    <RsvpForm
+      event={event}
+      langs={langs}
+      auth={{ ...auth }}
+      api={api as unknown as RsvpApi}
+      homeUrl="/en"
+      supportUrl="https://example.com/support"
+    />
+  </NextIntlClientProvider>
+);
+/** Renders, and lets the first requests answer. */
+async function show(event = EVENT, langs = ['en']) {
+  const view = render(form(event, langs));
+  await act(async () => {});
+  return {
+    ...view,
+    signIn: async () => {
+      auth = { ...auth, accountId: 'did:privy:1', isSignInOpen: false };
+      view.rerender(form(event, langs));
+      await act(async () => {});
+    },
+  };
+}
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const typeNames = () => {
+  type('First name', 'Ada');
+  type('Last name', 'Byron');
+};
+const press = async (name: string | RegExp) => {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name }));
+  });
+};
+
+const NOW = new Date('2029-12-20T12:00:00Z');
+/** Timers too, for tests that advance them. */
+function fakeAllTimers() {
+  vi.useRealTimers();
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  window.sessionStorage.clear();
+  window.history.replaceState(null, '', '/en/events/demo');
+  api = {
+    event: vi.fn(),
+    me: vi.fn().mockResolvedValue(ok(NOBODY)),
+    save: vi.fn().mockResolvedValue(ok(saved())),
+    createProfile: vi.fn().mockResolvedValue(ok({ created: true })),
+  };
+  auth = {
+    ready: true,
+    accountId: null,
+    openSignIn: vi.fn(),
+    isSignInOpen: false,
+    signOut: vi.fn().mockResolvedValue(undefined),
+    getToken: async () => 'token',
+  };
+  window.addEventListener(RSVP_CHANGE_EVENT, onChange);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  window.removeEventListener(RSVP_CHANGE_EVENT, onChange);
+});
+
+describe('a guest', () => {
+  it('sees unticked consents and no email or invite question', async () => {
+    await show();
+    const consents = screen.getAllByRole('checkbox', {
+      name: /share my first name|may contact me/i,
+    });
+    expect(consents).toHaveLength(2);
+    for (const box of consents)
+      expect((box as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByLabelText(/email/i)).toBeNull();
+    expect(api.me).not.toHaveBeenCalled();
+  });
+
+  it('must give a last name before signing in', async () => {
+    await show();
+    type('First name', 'Ada');
+    await press('Count me in');
+    expect(auth.openSignIn).not.toHaveBeenCalled();
+    const last = screen.getByLabelText('Last name');
+    expect(last.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(last);
+    type('Last name', 'Byron');
+    expect(last.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('signs in, is saved, and then gets a profile', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/en/events/demo?ref=friend&utm_source=mail',
+    );
+    api.save.mockResolvedValue(ok(saved({ hasProfile: false })));
+    const page = await show();
+    typeNames();
+    fireEvent.click(screen.getByLabelText('Music'));
+    type(/^Why/, 'Curious');
+    await press('Count me in');
+    expect(auth.openSignIn).toHaveBeenCalledOnce();
+    expect(api.save).not.toHaveBeenCalled();
+
+    api.me.mockResolvedValueOnce(ok(NOBODY)).mockResolvedValue(ok(saved()));
+    await page.signIn();
+
+    expect(api.save).toHaveBeenCalledWith({
+      formVersion: 'v1',
+      firstName: 'Ada',
+      lastName: 'Byron',
+      attendance: 'live',
+      answers: { topics: ['music'], why: 'Curious' },
+      contactConsent: false,
+      participantsConsent: false,
+      lang: 'en',
+      ref: 'friend',
+      utm: { source: 'mail' },
+    });
+    expect(api.createProfile).toHaveBeenCalledWith({
+      firstName: 'Ada',
+      lastName: 'Byron',
+    });
+    expect(api.save.mock.invocationCallOrder[0]).toBeLessThan(
+      api.createProfile.mock.invocationCallOrder[0]!,
+    );
+    // Before saving, and once more to tie the RSVP to the new profile.
+    expect(api.me).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Your Hypha account is ready.')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Join the event' }).getAttribute('href'),
+    ).toBe('https://meet.example.com/demo');
+    expect(document.activeElement?.textContent).toBe('You’re in, Ada!');
+    expect(readDraft('demo')).toEqual({});
+  });
+
+  it('who turns out to be a member keeps the profile name', async () => {
+    const page = await show();
+    typeNames();
+    await press('Count me in');
+    api.me.mockResolvedValue(ok(MEMBER));
+    await page.signIn();
+    const [body] = api.save.mock.calls[0]!;
+    expect(body).not.toHaveProperty('firstName');
+    expect(body).not.toHaveProperty('lastName');
+    expect(api.createProfile).not.toHaveBeenCalled();
+  });
+
+  it('who had answered before does not lose what they left empty', async () => {
+    const page = await show();
+    typeNames();
+    type(/^Why/, 'New reason');
+    await press('Count me in');
+    api.me.mockResolvedValue(ok(saved()));
+    await page.signIn();
+    expect(api.save.mock.calls[0]![0].answers).toEqual({
+      topics: ['music'],
+      why: 'New reason',
+    });
+  });
+
+  it('can close the sign-in window and try again', async () => {
+    fakeAllTimers();
+    const page = await show();
+    typeNames();
+    await press('Count me in');
+    auth = { ...auth, isSignInOpen: true };
+    page.rerender(form());
+    auth = { ...auth, isSignInOpen: false };
+    page.rerender(form());
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Count me in',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+    expect(
+      (screen.getByLabelText('First name') as HTMLInputElement).value,
+    ).toBe('Ada');
+    // Signing in later is no longer an order to send the form.
+    await page.signIn();
+    expect(api.save).not.toHaveBeenCalled();
+  });
+});
+
+describe('an earlier RSVP the guest did not see', () => {
+  const EARLIER = saved(
+    {},
+    {
+      attendance: 'recording',
+      contactConsent: true,
+      participantsConsent: true,
+    },
+  );
+
+  it('keeps the attendance and consents left alone', async () => {
+    const page = await show();
+    typeNames();
+    await press('Count me in');
+    api.me.mockResolvedValue(ok(EARLIER));
+    await page.signIn();
+    expect(api.save.mock.calls[0]![0]).toMatchObject({
+      attendance: 'recording',
+      contactConsent: true,
+      participantsConsent: true,
+    });
+  });
+
+  it('is still there when the first try to save fails', async () => {
+    api.save.mockResolvedValueOnce(no('network'));
+    const page = await show();
+    typeNames();
+    type(/^Why/, 'New reason');
+    await press('Count me in');
+    api.me.mockResolvedValue(ok(EARLIER));
+    await page.signIn();
+    expect(screen.getByRole('alert').textContent).toMatch(/could not connect/);
+    await press('Save changes');
+    expect(api.save.mock.calls[1]![0]).toMatchObject({
+      attendance: 'recording',
+      answers: { topics: ['music'], why: 'New reason' },
+      contactConsent: true,
+      participantsConsent: true,
+    });
+  });
+
+  it('opens with the changes made before it was known', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.me.mockReturnValueOnce(new Promise((done) => (answer = done)));
+    auth = { ...auth, accountId: 'did:privy:1' };
+    await show();
+    act(() => setRsvp({ attendance: 'both' }));
+    await act(async () => answer(ok(EARLIER)));
+    expect(change).toMatchObject({ attendance: 'both', registered: true });
+    expect((screen.getByLabelText('Music') as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+  });
+
+  it('keeps a consent withdrawn in another tab', async () => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(EARLIER));
+    await show();
+    await press('Change my answers');
+    type(/^Why/, 'Edited');
+    api.me.mockResolvedValue(
+      ok(saved({}, { contactConsent: false, participantsConsent: true })),
+    );
+    await press('Save changes');
+    expect(api.save.mock.calls[0]![0]).toMatchObject({
+      contactConsent: false,
+      participantsConsent: true,
+      answers: { why: 'Edited' },
+    });
+  });
+
+  it('takes the ones the guest set, also after a reload', async () => {
+    const first = await show();
+    typeNames();
+    const share = screen.getByLabelText(/share my first name/i);
+    fireEvent.click(share);
+    fireEvent.click(share);
+    fireEvent.click(screen.getByLabelText('Both'));
+    await press('Count me in');
+    first.unmount();
+    api.me.mockResolvedValue(ok(EARLIER));
+    auth = { ...auth, accountId: 'did:privy:1' };
+    await show();
+    expect(api.save.mock.calls[0]![0]).toMatchObject({
+      attendance: 'both',
+      contactConsent: true,
+      participantsConsent: false,
+    });
+  });
+});
+
+describe('a change of account', () => {
+  const as = async (
+    page: { rerender: (ui: React.ReactElement) => void },
+    accountId: string | null,
+  ) => {
+    auth = { ...auth, accountId };
+    page.rerender(form());
+    await act(async () => {});
+  };
+
+  it('opens sign-in once the old account is gone, and keeps the changes', async () => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(saved()));
+    api.save.mockResolvedValueOnce(no('unauthorized'));
+    const page = await show();
+    await press('Change my answers');
+    type(/^Why/, 'Edited');
+    await press('Save changes');
+    await press('Sign in again');
+    expect(auth.signOut).toHaveBeenCalledOnce();
+    expect(auth.openSignIn).not.toHaveBeenCalled();
+    await as(page, null);
+    expect(auth.openSignIn).toHaveBeenCalledOnce();
+    await as(page, 'did:privy:1');
+    expect((screen.getByLabelText(/^Why/) as HTMLInputElement).value).toBe(
+      'Edited',
+    );
+    await press('Save changes');
+    expect(api.save.mock.calls[1]![0].answers).toMatchObject({ why: 'Edited' });
+  });
+
+  it('keeps the answers but not the consents for another account', async () => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(saved({ hasProfile: false })));
+    api.createProfile.mockResolvedValue(no('email_taken'));
+    const page = await show();
+    await press('Sign in again');
+    await as(page, null);
+    // Signing in may reload the page.
+    page.unmount();
+    api.me.mockResolvedValue(ok(MEMBER));
+    auth = { ...auth, accountId: 'did:privy:2' };
+    await show();
+    expect((screen.getByLabelText('Music') as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(
+      (screen.getByLabelText(/share my first name/i) as HTMLInputElement)
+        .checked,
+    ).toBe(false);
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
+  describe('when another account comes back', () => {
+    const consent = () =>
+      screen.getByLabelText(/share my first name/i) as HTMLInputElement;
+    /** The first account's answers and consents, then the second account. */
+    const switchTo = async (second: unknown) => {
+      auth = { ...auth, accountId: 'did:privy:1' };
+      api.me.mockResolvedValue(
+        ok(
+          saved(
+            { hasProfile: false },
+            { contactConsent: true, participantsConsent: true },
+          ),
+        ),
+      );
+      api.createProfile.mockResolvedValue(no('email_taken'));
+      const page = await show();
+      await press('Sign in again');
+      await as(page, null);
+      api.me.mockReturnValueOnce(second);
+      await as(page, 'did:privy:2');
+    };
+
+    it('does not send the first one’s consents when its check fails', async () => {
+      await switchTo(Promise.resolve(no('network')));
+      expect(consent().checked).toBe(false);
+      api.me.mockResolvedValue(ok(MEMBER));
+      await press('Count me in');
+      expect(api.save.mock.calls[0]![0]).toMatchObject({
+        contactConsent: false,
+        participantsConsent: false,
+      });
+    });
+
+    it('keeps a consent given while its check runs', async () => {
+      let answer: (value: unknown) => void = () => {};
+      await switchTo(new Promise((done) => (answer = done)));
+      expect(consent().checked).toBe(false);
+      fireEvent.click(consent());
+      await act(async () => answer(ok(MEMBER)));
+      expect(consent().checked).toBe(true);
+    });
+
+    it('opens its own RSVP with a choice made while its check runs', async () => {
+      let answer: (value: unknown) => void = () => {};
+      await switchTo(new Promise((done) => (answer = done)));
+      fireEvent.click(consent());
+      api.createProfile.mockReturnValue(new Promise(() => {}));
+      const own = { firstName: 'Grace', lastName: 'Hopper', answers: {} };
+      await act(async () => answer(ok(saved({ hasProfile: false }, own))));
+      expect(consent().checked).toBe(true);
+      expect((screen.getByLabelText('Music') as HTMLInputElement).checked).toBe(
+        false,
+      );
+      expect(
+        (screen.getByLabelText('First name') as HTMLInputElement).value,
+      ).toBe('Grace');
+    });
+
+    it('shows its own RSVP before sending anything over it', async () => {
+      await switchTo(Promise.resolve(no('network')));
+      api.me.mockResolvedValue(ok(saved({}, { firstName: 'Grace' })));
+      await press('Count me in');
+      expect(api.save).not.toHaveBeenCalled();
+      expect(screen.getByText('You’re in, Grace!')).toBeTruthy();
+    });
+  });
+
+  it('shows another account its own RSVP', async () => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(saved({ hasProfile: false })));
+    api.createProfile.mockResolvedValue(no('email_taken'));
+    const page = await show();
+    await press('Sign in again');
+    await as(page, null);
+    api.me.mockResolvedValue(ok(saved({}, { firstName: 'Grace' })));
+    await as(page, 'did:privy:2');
+    expect(screen.getByText('You’re in, Grace!')).toBeTruthy();
+  });
+
+  it('never gives the first person’s name to the second', async () => {
+    fakeAllTimers();
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(saved({ hasProfile: false })));
+    api.createProfile.mockResolvedValue(no('wallet_not_ready'));
+    const page = await show();
+    expect(api.createProfile).toHaveBeenCalledOnce();
+    api.me.mockResolvedValue(ok(NOBODY));
+    await as(page, null);
+    await as(page, 'did:privy:2');
+    await act(() => vi.advanceTimersByTimeAsync(600_000));
+    expect(api.createProfile).toHaveBeenCalledOnce();
+  });
+
+  it('checks the second account when the first answers late', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.me.mockReturnValueOnce(new Promise((done) => (answer = done)));
+    auth = { ...auth, accountId: 'did:privy:1' };
+    const page = await show();
+    await as(page, 'did:privy:2');
+    api.me.mockResolvedValue(ok(saved({}, { firstName: 'Grace' })));
+    await act(async () => answer(ok(saved())));
+    expect(screen.getByText('You’re in, Grace!')).toBeTruthy();
+  });
+});
+
+describe('a reload', () => {
+  it('keeps the answers, and where the guest came from', async () => {
+    window.history.replaceState(null, '', '/en/events/demo?ref=friend');
+    const first = await show();
+    typeNames();
+    fireEvent.click(screen.getByLabelText('Food'));
+    first.unmount();
+    window.history.replaceState(null, '', '/en/events/demo');
+    await show();
+    expect((screen.getByLabelText('Last name') as HTMLInputElement).value).toBe(
+      'Byron',
+    );
+    expect((screen.getByLabelText('Food') as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(readDraft('demo').tracking).toEqual({ ref: 'friend' });
+  });
+
+  it('during sign-in sends the RSVP on return', async () => {
+    const first = await show();
+    typeNames();
+    await press('Count me in');
+    first.unmount();
+    auth = { ...auth, accountId: 'did:privy:1' };
+    await show();
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(api.save.mock.calls[0]![0]).toMatchObject({ firstName: 'Ada' });
+  });
+
+  it('long after an unfinished sign-in sends nothing', async () => {
+    const first = await show();
+    typeNames();
+    await press('Count me in');
+    first.unmount();
+    const draft = readDraft('demo');
+    writeDraft('demo', { ...draft, pendingAt: draft.pendingAt! - 3_600_000 });
+    auth = { ...auth, accountId: 'did:privy:1' };
+    await show();
+    expect(api.save).not.toHaveBeenCalled();
+  });
+});
+
+describe('someone already signed in', () => {
+  beforeEach(() => {
+    auth = { ...auth, accountId: 'did:privy:1', email: 'guest@example.com' };
+  });
+
+  it('is not asked for a name as a member', async () => {
+    api.me.mockResolvedValue(ok(MEMBER));
+    await show();
+    expect(screen.queryByLabelText('First name')).toBeNull();
+    await press('Count me in');
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(auth.openSignIn).not.toHaveBeenCalled();
+  });
+
+  it('sees their RSVP and can change it, also an answer removed', async () => {
+    api.me.mockResolvedValue(ok(saved()));
+    await show();
+    expect(screen.getByText('You’re in, Ada!')).toBeTruthy();
+    expect(change).toMatchObject({ registered: true, editable: false });
+    await press('Change my answers');
+    expect((screen.getByLabelText('Music') as HTMLInputElement).checked).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByLabelText('Music'));
+    await press('Save changes');
+    expect(api.save.mock.calls[0]![0]).toMatchObject({
+      answers: {},
+      participantsConsent: true,
+    });
+  });
+
+  it('gets the saved answers back when they cancel', async () => {
+    api.me.mockResolvedValue(ok(saved()));
+    await show();
+    await press('Change my answers');
+    fireEvent.click(screen.getByLabelText('Music'));
+    await press('Cancel');
+    await press('Change my answers');
+    expect((screen.getByLabelText('Music') as HTMLInputElement).checked).toBe(
+      true,
+    );
+  });
+
+  it('continues the profile step of an earlier visit', async () => {
+    api.me
+      .mockResolvedValueOnce(ok(saved({ hasProfile: false })))
+      .mockResolvedValue(ok(saved()));
+    await show();
+    expect(api.createProfile).toHaveBeenCalledWith({
+      firstName: 'Ada',
+      lastName: 'Byron',
+    });
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
+  it('is asked for the name an earlier RSVP does not have', async () => {
+    api.me.mockResolvedValue(
+      ok(saved({ hasProfile: false }, { lastName: null })),
+    );
+    await show();
+    expect(api.createProfile).not.toHaveBeenCalled();
+    type('Last name', 'Byron');
+    await press('Finish my account');
+    expect(api.createProfile).toHaveBeenCalledWith({
+      firstName: 'Ada',
+      lastName: 'Byron',
+    });
+  });
+});
+
+describe('a form that changed', () => {
+  const NEW = {
+    ...EVENT,
+    formVersion: 'v2',
+    questions: EVENT.questions.filter(({ key }) => key !== 'why'),
+  };
+
+  it('is loaded again with the answers that still fit', async () => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(MEMBER));
+    api.save.mockResolvedValueOnce(no('form_changed'));
+    api.event.mockResolvedValue(ok(NEW));
+    await show();
+    fireEvent.click(screen.getByLabelText('Food'));
+    type(/^Why/, 'Gone');
+    await press('Count me in');
+    expect(api.event).toHaveBeenCalledWith(['en']);
+    expect(screen.getByRole('alert').textContent).toMatch(/form changed/);
+    expect(document.activeElement).toBe(screen.getByRole('alert'));
+    // Nothing is sent again without the guest.
+    expect(api.save).toHaveBeenCalledOnce();
+    await press('Count me in');
+    expect(api.save.mock.calls[1]![0]).toMatchObject({
+      formVersion: 'v2',
+      answers: { topics: ['food'] },
+    });
+  });
+
+  it('still lets a guest withdraw a consent after the event closed', async () => {
+    const closed = { ...EVENT, state: 'closed' as const };
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(saved()));
+    api.save
+      .mockResolvedValueOnce(no('form_changed'))
+      .mockResolvedValueOnce(ok(saved({}, { participantsConsent: false })));
+    api.event.mockResolvedValue(ok({ ...NEW, state: 'closed' }));
+    await show(closed);
+    await press('Change my answers');
+    fireEvent.click(screen.getByLabelText(/share my first name/i));
+    await press('Save changes');
+    expect(screen.getByRole('alert').textContent).toMatch(/form changed/);
+    await press('Save changes');
+    expect(api.save.mock.calls[1]![0]).toMatchObject({
+      formVersion: 'v2',
+      participantsConsent: false,
+    });
+    expect(screen.getByText('You’re in, Ada!')).toBeTruthy();
+  });
+});
+
+describe('an event that takes no more RSVPs', () => {
+  it.each([
+    ['closed', 'Registration is closed.'],
+    ['ended', 'This event has ended.'],
+  ] as const)('says so when %s', async (state, text) => {
+    await show({ ...EVENT, state });
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Count me in' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+  });
+
+  it('says so when it closed in the meantime', async () => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(MEMBER));
+    api.save.mockResolvedValue(no('rsvp_closed'));
+    await show();
+    await press('Count me in');
+    expect(screen.getByRole('alert').textContent).toMatch(/not saved/);
+    expect(screen.queryByRole('button', { name: 'Count me in' })).toBeNull();
+  });
+});
+
+describe('a save that fails', () => {
+  beforeEach(() => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(MEMBER));
+  });
+
+  it.each([
+    ['network', /could not connect/],
+    ['internal_error', /went wrong on our side/],
+    ['anything_new', /went wrong on our side/],
+    ['account_lookup_failed', /could not read your account/],
+    ['unauthorized', /session has ended/],
+    ['email_required', /no email address/],
+    ['event_not_found', /no longer available/],
+  ])('explains %s and keeps the answers', async (error, text) => {
+    api.save.mockResolvedValue(no(error));
+    await show();
+    fireEvent.click(screen.getByLabelText('Food'));
+    await press('Count me in');
+    expect(screen.getByRole('alert').textContent).toMatch(text);
+    expect((screen.getByLabelText('Food') as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(readDraft('demo').values?.answers).toEqual({ topics: ['food'] });
+  });
+
+  it('takes no changes while it saves', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.save.mockReturnValue(new Promise((done) => (answer = done)));
+    await show();
+    await press('Count me in');
+    const box = screen.getByLabelText(/share my first name/i);
+    expect(box.matches(':disabled')).toBe(true);
+    await act(async () => answer(no('network')));
+    expect(box.matches(':disabled')).toBe(false);
+  });
+
+  it('says how long to wait', async () => {
+    api.save.mockResolvedValue(no('rate_limited', { retryAfterSeconds: 42 }));
+    await show();
+    await press('Count me in');
+    expect(screen.getByRole('alert').textContent).toMatch(/42 seconds/);
+  });
+
+  it('points at the answer the API refused', async () => {
+    api.save.mockResolvedValue(
+      no('invalid_rsvp', { issues: [{ path: 'answers.why', message: 'x' }] }),
+    );
+    await show();
+    await press('Count me in');
+    expect(screen.getByLabelText(/^Why/).getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+  });
+
+  it('asks a member without a name for one', async () => {
+    api.save.mockResolvedValueOnce(no('name_required'));
+    await show();
+    await press('Count me in');
+    typeNames();
+    await press('Count me in');
+    expect(api.save.mock.calls[1]![0]).toMatchObject({
+      firstName: 'Ada',
+      lastName: 'Byron',
+    });
+  });
+});
+
+describe('the profile step', () => {
+  beforeEach(() => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(saved({ hasProfile: false })));
+  });
+
+  it.each([
+    ['email_taken', /already a Hypha account/, 'Sign in again'],
+    ['wallet_mismatch', /another wallet/, null],
+    ['wallet_taken', /another Hypha account/, null],
+    ['email_required', /no email address/, 'Sign in again'],
+  ])('keeps the RSVP after %s', async (error, text, way) => {
+    api.createProfile.mockResolvedValue(no(error));
+    await show();
+    expect(screen.getByText('You’re in, Ada!')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toMatch(/place is saved/);
+    expect(screen.getByRole('alert').textContent).toMatch(text);
+    expect(api.createProfile).toHaveBeenCalledOnce();
+    if (way) expect(screen.getByRole('button', { name: way })).toBeTruthy();
+    else
+      expect(
+        screen.getByRole('link', { name: 'Contact support' }),
+      ).toBeTruthy();
+  });
+
+  it('asks again while the wallet is not ready, then stops', async () => {
+    fakeAllTimers();
+    api.createProfile.mockResolvedValue(no('wallet_not_ready'));
+    await show();
+    expect(screen.getByText('Finishing your account…')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(600_000));
+    expect(api.createProfile).toHaveBeenCalledTimes(PROFILE_WAITS.length + 1);
+    expect(screen.getByRole('alert').textContent).toMatch(/longer than usual/);
+
+    api.createProfile.mockResolvedValue(ok({ created: true }));
+    api.me.mockResolvedValue(ok(saved()));
+    await press('Try again');
+    expect(screen.getByText('Your Hypha account is ready.')).toBeTruthy();
+  });
+
+  it('stays under 20 calls a minute, also when started again', () => {
+    const calls = [0];
+    for (const seconds of PROFILE_WAITS) calls.push(calls.at(-1)! + seconds);
+    const twice = [...calls, ...calls.map((at) => at + calls.at(-1)!)];
+    for (const from of twice)
+      expect(
+        twice.filter((at) => at >= from && at < from + 60).length,
+      ).toBeLessThan(20);
+  });
+
+  it('remembers a name typed for it when trying again', async () => {
+    api.me.mockResolvedValue(
+      ok(saved({ hasProfile: false }, { lastName: null })),
+    );
+    api.createProfile.mockResolvedValueOnce(
+      no('rate_limited', { retryAfterSeconds: 3000 }),
+    );
+    await show();
+    type('Last name', 'Byron');
+    await press('Finish my account');
+    await press('Try again');
+    expect(api.createProfile).toHaveBeenCalledTimes(2);
+    expect(api.createProfile).toHaveBeenLastCalledWith({
+      firstName: 'Ada',
+      lastName: 'Byron',
+    });
+  });
+
+  it('does not put an older RSVP back on screen', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.createProfile.mockReturnValue(new Promise((done) => (answer = done)));
+    await show();
+    await press('Change my answers');
+    fireEvent.click(screen.getByLabelText('Send me the recording'));
+    api.save.mockResolvedValue(ok(saved({}, { attendance: 'recording' })));
+    await press('Save changes');
+    await act(async () => answer(ok({ created: true })));
+    expect(screen.getByText('You asked for the recording.')).toBeTruthy();
+  });
+
+  it('does not hide a long wait behind a spinner', async () => {
+    api.createProfile.mockResolvedValue(
+      no('rate_limited', { retryAfterSeconds: 3000 }),
+    );
+    await show();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('stops when the page is left', async () => {
+    fakeAllTimers();
+    api.createProfile.mockResolvedValue(no('wallet_not_ready'));
+    const page = await show();
+    page.unmount();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(api.createProfile).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the page around the form', () => {
+  it('sets answers, and hears about every change', async () => {
+    await show();
+    act(() => setRsvp({ question: 'topics', option: 'food' }));
+    act(() => setRsvp({ attendance: 'recording' }));
+    expect((screen.getByLabelText('Food') as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(change).toEqual({
+      attendance: 'recording',
+      picks: { topics: [{ id: 'food', label: 'Food' }] },
+      editable: true,
+      registered: false,
+    });
+    fireEvent.click(screen.getByLabelText('Food'));
+    expect(change.picks).toEqual({ topics: [] });
+  });
+
+  it('can set answers while the account is being checked', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.me.mockReturnValue(new Promise((done) => (answer = done)));
+    auth = { ...auth, accountId: 'did:privy:1' };
+    await show();
+    act(() => setRsvp({ attendance: 'recording' }));
+    await act(async () => answer(ok(MEMBER)));
+    expect(
+      (screen.getByLabelText('Send me the recording') as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+  });
+
+  it('cannot set what the form does not have', async () => {
+    await show();
+    act(() => setRsvp({ question: 'topics', option: 'nothing' }));
+    act(() => setRsvp({ question: 'constructor', option: 'food' }));
+    act(() => setRsvp({ attendance: 'maybe' as 'live' }));
+    expect(change).toMatchObject({ attendance: 'live', picks: { topics: [] } });
+  });
+});
+
+describe('languages', () => {
+  it('says when the wanted one is missing', async () => {
+    await show(EVENT, ['fr', 'pt']);
+    expect(
+      screen.getByText('This form is only available in English.'),
+    ).toBeTruthy();
+  });
+
+  it('offers the others, with ref and UTM kept', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/en/events/demo?ref=friend&utm_source=mail&x=1',
+    );
+    await show({ ...EVENT, availableLangs: ['en', 'pt'] });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('link', { name: 'português' }).getAttribute('href'),
+      ).toBe('?lang=pt&ref=friend&utm_source=mail'),
+    );
+  });
+});

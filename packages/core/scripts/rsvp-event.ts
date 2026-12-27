@@ -16,6 +16,7 @@ import { isDeepStrictEqual } from 'node:util';
 import pg from 'pg';
 import {
   rsvpEventChangeProblems,
+  rsvpScaleProblems,
   rsvpEventFileSchema,
   type RsvpEventFile,
 } from '../src/rsvp/event-file';
@@ -113,6 +114,12 @@ async function main() {
       [event.slug],
     );
     const current = rows[0];
+    const currentForm = current?.form
+      ? rsvpFormSchema.parse(current.form)
+      : null;
+    const scales = rsvpScaleProblems(event.form, currentForm);
+    if (scales.length > 0)
+      throw new Error(`${event.slug} cannot be saved:${list(scales)}`);
     if (current) {
       const { rowCount } = await client.query(
         'SELECT 1 FROM rsvp_registrations WHERE event_id = $1 LIMIT 1',
@@ -122,7 +129,7 @@ async function main() {
         {
           space: current.space,
           status: current.status,
-          form: current.form && rsvpFormSchema.parse(current.form),
+          form: currentForm,
           hasRsvps: Boolean(rowCount),
         },
         event,

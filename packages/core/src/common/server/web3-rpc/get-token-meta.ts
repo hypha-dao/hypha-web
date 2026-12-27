@@ -3,7 +3,7 @@
 import { TOKENS, type Token, type TokenType } from '../../web3/tokens';
 import type { DbToken } from '../../types';
 import { getEnergyCommunityToken } from '../../web3/energy-community-tokens';
-import { findSpaceById } from '../../../server';
+import { findSpaceById } from '../../../space/server/queries';
 import { erc20Abi } from 'viem';
 import { web3Client } from './client';
 import { db } from '@hypha-platform/storage-postgres';
