@@ -15,6 +15,7 @@ import { loadSpaceTaskBoard } from '../load-space-task-board';
 const db = {} as never;
 const active = {
   id: 9,
+  spaceId: 5,
   slug: 'soil',
   name: 'Soil',
   status: 'active',
@@ -36,7 +37,10 @@ describe('loadSpaceTaskBoard', () => {
       quests: [archived, active],
     });
 
-    const board = await loadSpaceTaskBoard({ spaceSlug: 'garden' }, { db });
+    const board = await loadSpaceTaskBoard(
+      { spaceId: 5, spaceSlug: 'garden' },
+      { db },
+    );
 
     expect(listSpaceTaskBoardTasks).toHaveBeenCalledWith(
       { questIds: [9] },
@@ -64,7 +68,10 @@ describe('loadSpaceTaskBoard', () => {
       quests: [inVote, active],
     });
 
-    const board = await loadSpaceTaskBoard({ spaceSlug: 'garden' }, { db });
+    const board = await loadSpaceTaskBoard(
+      { spaceId: 5, spaceSlug: 'garden' },
+      { db },
+    );
 
     expect(listSpaceTaskBoardTasks).toHaveBeenCalledWith(
       { questIds: [9] },
@@ -73,11 +80,30 @@ describe('loadSpaceTaskBoard', () => {
     expect(board?.lanes.map((lane) => lane.slug)).toEqual(['soil']);
   });
 
+  it('drops the quests of another space that took over the slug', async () => {
+    syncSpaceQuestProposalStatuses.mockResolvedValue({
+      spaceSlug: 'garden',
+      quests: [{ ...active, id: 30, spaceId: 6 }],
+    });
+    listSpaceTaskBoardTasks.mockResolvedValue([]);
+
+    const board = await loadSpaceTaskBoard(
+      { spaceId: 5, spaceSlug: 'garden' },
+      { db },
+    );
+
+    expect(listSpaceTaskBoardTasks).toHaveBeenCalledWith(
+      { questIds: [] },
+      { db },
+    );
+    expect(board?.lanes).toEqual([]);
+  });
+
   it('is null when the space does not exist', async () => {
     syncSpaceQuestProposalStatuses.mockResolvedValue(null);
 
     expect(
-      await loadSpaceTaskBoard({ spaceSlug: 'nowhere' }, { db }),
+      await loadSpaceTaskBoard({ spaceId: 5, spaceSlug: 'nowhere' }, { db }),
     ).toBeNull();
     expect(listSpaceTaskBoardTasks).not.toHaveBeenCalled();
   });

@@ -23,7 +23,10 @@ export async function GET(
       );
     }
 
-    const board = await loadSpaceTaskBoard({ spaceSlug }, { db });
+    const board = await loadSpaceTaskBoard(
+      { spaceId: auth.space.id, spaceSlug },
+      { db },
+    );
     if (!board) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

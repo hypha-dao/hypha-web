@@ -14,9 +14,13 @@ import { listSpaceTaskBoardTasks } from './task-queries';
  * the one the Quests screen uses, so both show the same quests. When it fails,
  * the stored quests still show, except those in a vote: without the sync a
  * rejected one cannot be told apart from one still open.
+ *
+ * `spaceId` is the space the caller was allowed to read. The slug is looked up
+ * again here and could belong to another space by then, whose quests are
+ * dropped.
  */
 export async function loadSpaceTaskBoard(
-  { spaceSlug }: { spaceSlug: string },
+  { spaceId, spaceSlug }: { spaceId: number; spaceSlug: string },
   { db }: { db: TransactionalDatabase },
 ): Promise<SpaceTaskBoard | null> {
   let overview: SpaceQuestsOverview | null;
@@ -32,12 +36,13 @@ export async function loadSpaceTaskBoard(
   }
   if (!overview) return null;
 
-  const questIds = overview.quests
+  const quests = overview.quests.filter((quest) => quest.spaceId === spaceId);
+  const questIds = quests
     .filter((quest) => spaceTaskBoardQuestStatus(quest) !== null)
     .map((quest) => quest.id);
   const tasks = await listSpaceTaskBoardTasks({ questIds }, { db });
   return {
     spaceSlug: overview.spaceSlug,
-    lanes: buildSpaceTaskBoardLanes(overview.quests, tasks),
+    lanes: buildSpaceTaskBoardLanes(quests, tasks),
   };
 }

@@ -30,7 +30,7 @@ describe('GET space task board', () => {
     const board = { spaceSlug: 'garden', lanes: [] };
     mocks.authorizeQuestRead.mockResolvedValue({
       ok: true,
-      space: { taskBoardEnabled: true },
+      space: { id: 5, taskBoardEnabled: true },
     });
     mocks.loadSpaceTaskBoard.mockResolvedValue(board);
 
@@ -38,6 +38,10 @@ describe('GET space task board', () => {
 
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual(board);
+    expect(mocks.loadSpaceTaskBoard).toHaveBeenCalledWith(
+      { spaceId: 5, spaceSlug: 'garden' },
+      expect.anything(),
+    );
   });
 
   it('is a 404 that reads no tasks when the space has it off', async () => {
