@@ -4,6 +4,7 @@ import { ERRORS, TOOLS } from '../descriptions';
 import type { McpDeps } from '../deps';
 import { userText } from '../presentation/user-text';
 import {
+  CHAT_MESSAGES_CURSOR_MAX,
   decodeChatId,
   decodeChatMessagesCursor,
   encodeChatId,
@@ -32,7 +33,11 @@ export const listChatMessagesInput = z
       .max(MAX_LOOKBACK_HOURS)
       .optional()
       .describe(P.lookbackHours),
-    cursor: z.string().max(500).optional().describe(P.cursor),
+    cursor: z
+      .string()
+      .max(CHAT_MESSAGES_CURSOR_MAX)
+      .optional()
+      .describe(P.cursor),
     pageSize: z
       .number()
       .int()
@@ -143,6 +148,8 @@ export function registerListChatMessages(
                     sentAtMs: after.sentAtMs,
                     messageId: after.messageId,
                     roomId: afterRoom,
+                    sinceMs: after.sinceMs,
+                    untilMs: after.untilMs,
                   },
                 }
               : {}),
@@ -194,6 +201,8 @@ export function registerListChatMessages(
                     sentAtMs: d.nextAfter.sentAtMs,
                     messageId: d.nextAfter.messageId,
                     chatId: encodeChatId(d.nextAfter.roomId),
+                    sinceMs: d.nextAfter.sinceMs,
+                    untilMs: d.nextAfter.untilMs,
                   }),
             truncated: d.truncated,
             since: d.since,

@@ -5,7 +5,9 @@ import type {
 } from '@hypha-platform/core/server';
 import { ERRORS } from '../descriptions';
 import {
+  CHAT_MESSAGES_CURSOR_MAX,
   decodeChatId,
+  decodeChatMessagesCursor,
   encodeChatId,
   encodeChatMessagesCursor,
 } from '../tools/cursor';
@@ -76,6 +78,8 @@ const messages = (): ListChatMessagesData =>
       sentAtMs: Date.parse('2026-12-27T11:00:00Z'),
       messageId: '$1',
       roomId: ROOM,
+      sinceMs: Date.parse('2026-12-26T12:00:00.000Z'),
+      untilMs: Date.parse(NOW),
     },
     truncated: false,
     since: '2026-12-26T12:00:00.000Z',
@@ -240,6 +244,8 @@ describe('hypha_list_chat_messages', () => {
       sentAtMs: 1_700_000_000_000,
       messageId: '$1',
       chatId: CHAT_ID,
+      sinceMs: 1_700_000_000_000 - 86_400_000,
+      untilMs: 1_700_000_000_000,
     });
     await call(deps, 'hypha_list_chat_messages', { cursor });
     expect(listChatMessages).toHaveBeenCalledWith(
@@ -248,6 +254,47 @@ describe('hypha_list_chat_messages', () => {
           sentAtMs: 1_700_000_000_000,
           messageId: '$1',
           roomId: ROOM,
+          sinceMs: 1_700_000_000_000 - 86_400_000,
+          untilMs: 1_700_000_000_000,
+        },
+        pageSize: 20,
+      },
+      caller,
+    );
+  });
+
+  it('round-trips a maximum-size cursor that the previous 500 cap would reject', async () => {
+    const roomId = `!${'a'.repeat(254)}`;
+    const messageId = '$' + 'm'.repeat(254);
+    const chatId = encodeChatId(roomId);
+    const cursor = encodeChatMessagesCursor({
+      sentAtMs: 1_700_000_000_000,
+      messageId,
+      chatId,
+      sinceMs: 1_700_000_000_000 - 86_400_000,
+      untilMs: 1_700_000_000_000,
+    });
+    expect(messageId).toHaveLength(255);
+    expect(cursor.length).toBeGreaterThan(500);
+    expect(cursor.length).toBeLessThanOrEqual(CHAT_MESSAGES_CURSOR_MAX);
+    expect(decodeChatMessagesCursor(cursor)).toEqual({
+      sentAtMs: 1_700_000_000_000,
+      messageId,
+      chatId,
+      sinceMs: 1_700_000_000_000 - 86_400_000,
+      untilMs: 1_700_000_000_000,
+    });
+    const { deps, listChatMessages } = withRead();
+    const r = await call(deps, 'hypha_list_chat_messages', { cursor });
+    expect(r.isError).toBeFalsy();
+    expect(listChatMessages).toHaveBeenCalledWith(
+      {
+        after: {
+          sentAtMs: 1_700_000_000_000,
+          messageId,
+          roomId,
+          sinceMs: 1_700_000_000_000 - 86_400_000,
+          untilMs: 1_700_000_000_000,
         },
         pageSize: 20,
       },

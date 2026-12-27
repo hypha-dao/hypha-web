@@ -4,6 +4,8 @@ import {
   MatrixRequestError,
   type RoomSession,
 } from '../../data-access/person-matrix';
+import { findRoomBindings } from '../../data-access/signal-discussions';
+import type { DataRequest } from '../../data-access/types';
 import {
   humanCountOf,
   humanMembers,
@@ -29,18 +31,39 @@ const isNoView = (error: unknown) =>
   error instanceof MatrixRequestError &&
   (error.status === 403 || error.status === 404);
 
+const isBoundHyphaRoom = (bindings: {
+  signalIds: readonly number[];
+  sectionIds: readonly number[];
+  documentIds: readonly number[];
+  elsewhere: boolean;
+}): boolean =>
+  bindings.signalIds.length > 0 ||
+  bindings.sectionIds.length > 0 ||
+  bindings.documentIds.length > 0 ||
+  bindings.elsewhere;
+
 /**
  * Classify one joined room as a Messages chat. Null when it is not a DM or group (a space,
- * signal, Compass, quest or untyped 1:1), or when it cannot be seen. Never joins.
+ * signal, Compass, quest, deal or untyped 1:1), or when it cannot be seen. Never joins.
  */
 export async function inspectJoinedChat(
   session: RoomSession,
   roomId: string,
-  { includeArchived }: { includeArchived: boolean },
+  {
+    includeArchived,
+    request,
+  }: { includeArchived: boolean; request: DataRequest },
 ): Promise<RawChat | null> {
   try {
     const roomType = await session.roomType(roomId);
     if (isSkippedRoomType(roomType)) return null;
+    // Untyped legacy Signal/space/proposal/Compass/quest/deal rooms can look like
+    // groups (3+ humans). Drop those before the untyped fallback; genuine untyped
+    // group chats have no Hypha binding.
+    if (roomType === null) {
+      const bindings = await findRoomBindings(request, { roomId });
+      if (isBoundHyphaRoom(bindings)) return null;
+    }
     const members = await session.joinedMembers(roomId);
     const humans = humanMembers(members);
     const kind = messagesChatKind(roomType, humanCountOf(members));

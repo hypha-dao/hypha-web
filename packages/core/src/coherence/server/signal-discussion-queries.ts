@@ -3,6 +3,7 @@ import 'server-only';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   coherences,
+  deals,
   documents,
   matrixUserLinks,
   people,
@@ -63,9 +64,9 @@ export type RoomBindings = {
   /** Governance documents (proposal overlay) that point at it. */
   documentIds: number[];
   /**
-   * Whether a space, a quest or a draft points at it. Context sections are
-   * `sectionIds` and proposals are `documentIds`, not this flag, so a Compass
-   * room can be shared with the proposal that carries the same discussion.
+   * Whether a space, a quest, a draft or a Pipeline deal points at it. Context
+   * sections are `sectionIds` and proposals are `documentIds`, not this flag, so
+   * a Compass room can be shared with the proposal that carries the same discussion.
    */
   elsewhere: boolean;
 };
@@ -82,6 +83,7 @@ export async function findRoomBindings(
     sectionRows,
     questRows,
     draftRows,
+    dealRows,
   ] = await Promise.all([
     db
       .select({ id: coherences.id })
@@ -113,12 +115,19 @@ export async function findRoomBindings(
       .from(spaceQuestDrafts)
       .where(sql`btrim(${spaceQuestDrafts.chatRoomId}) = ${roomId}`)
       .limit(1),
+    db
+      .select({ id: deals.id })
+      .from(deals)
+      .where(sql`btrim(${deals.chatRoomId}) = ${roomId}`)
+      .limit(1),
   ]);
   return {
     signalIds: signalRows.map((row) => row.id),
     sectionIds: sectionRows.map((row) => row.id),
     documentIds: proposalRows.map((row) => row.id),
-    elsewhere: spaceRows.length + questRows.length + draftRows.length > 0,
+    elsewhere:
+      spaceRows.length + questRows.length + draftRows.length + dealRows.length >
+      0,
   };
 }
 

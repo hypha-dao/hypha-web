@@ -37,6 +37,9 @@ export type ChatMessageCursor = {
   sentAtMs: number;
   messageId: string;
   roomId: string;
+  /** Resolved window of the first page; later pages reuse it so the lower edge does not move. */
+  sinceMs: number;
+  untilMs: number;
 };
 
 export type ListChatMessagesInput = TimeWindowInput & {
@@ -119,7 +122,9 @@ export async function listChatMessages(
   const { person, session } = opened.data;
   const mine = new Set(person.matrixUserIds);
   const at = now();
-  const window: TimeWindow = resolveTimeWindow(input, at);
+  const window: TimeWindow = input.after
+    ? { sinceMs: input.after.sinceMs, untilMs: input.after.untilMs }
+    : resolveTimeWindow(input, at);
   if (window.untilMs < window.sinceMs) {
     return failure('invalid_input', 'The time window is empty.', {
       field: 'until',
@@ -142,7 +147,8 @@ export async function listChatMessages(
     const inspected = await mapLimited(
       targetIds,
       MESSAGES_CONCURRENCY,
-      (roomId) => inspectJoinedChat(session, roomId, { includeArchived }),
+      (roomId) =>
+        inspectJoinedChat(session, roomId, { includeArchived, request: ctx }),
     );
     let chats = inspected.filter((chat): chat is RawChat => chat !== null);
     if (input.kind) chats = chats.filter((chat) => chat.kind === input.kind);
@@ -186,9 +192,6 @@ export async function listChatMessages(
           message.id === input.after!.messageId &&
           message.roomId === input.after!.roomId,
       );
-      if (atCursor === -1 && !truncated) {
-        return failure('invalid_input', 'Unknown cursor.', { field: 'cursor' });
-      }
       start =
         atCursor === -1
           ? capped.findIndex((message) => isOlderThan(message, input.after!))
@@ -260,6 +263,8 @@ export async function listChatMessages(
                 sentAtMs: last.sentAt.getTime(),
                 messageId: last.id,
                 roomId: last.roomId,
+                sinceMs: window.sinceMs,
+                untilMs: window.untilMs,
               }
             : null,
         truncated,

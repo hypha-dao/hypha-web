@@ -8,7 +8,7 @@
  */
 import { AGENT_INSTRUCTIONS } from './agent-guide';
 
-export const DESCRIPTIONS_VERSION = '1.29.0';
+export const DESCRIPTIONS_VERSION = '1.29.1';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -309,7 +309,7 @@ export const TOOLS = {
     description: [
       'Read what people said in the signed-in user’s Hypha Messages: direct messages and group chats, newest first.',
       'Use it to tell the user what is new, or to scan a window (for example the last hour or the last 24 hours) and act only when needed. Hypha gives no summary of its own.',
-      'Pass `since` (an ISO 8601 datetime) to read only messages sent at or after that instant, for example the `asOf` of the previous check. Pass `lookbackHours` for the last N hours (1 to 168). When neither is set, the last 24 hours are used. When both are set, the later start of the two wins. `until` (ISO 8601) caps the end of the window; it defaults to now.',
+      'Pass `since` (an ISO 8601 datetime) to read only messages sent at or after that instant. Pass `lookbackHours` for the last N hours (1 to 168). When neither is set, the last 24 hours are used. When both are set, the later start of the two wins. `until` (ISO 8601) caps the end of the window; it defaults to now. To poll what is new, pass the previous result’s `until` as `since` (not `asOf`: `asOf` is when the read started, and an earlier `until` would skip messages).',
       'Omit `chatId` to read across every Messages chat the user can see in Hypha. Pass `chatId` from `hypha_list_chats` to read one chat, including an archived group they still belong to. Never guess a `chatId`.',
       'Each item names the chat, the sender, the time and the text, and carries a `url` that opens that message in Hypha. Edited messages show their latest text; deleted ones are left out. Attachments are counted by kind, not returned. People mentioned in a text appear by name, or as `@member` when the name is not known.',
       'Space channels and the discussion of a signal or a Compass section are not Messages. Reading never adds the user to a chat and tells nobody.',
@@ -340,9 +340,9 @@ export const TOOLS = {
         'Optional: one chat from `hypha_list_chats`. Omit to read across all of the user’s Messages chats.',
       kind: 'Optional: `dm` or `group`, only when `chatId` is omitted. Default: both.',
       since:
-        'Optional: ISO 8601 datetime. Only messages sent at or after this instant. Use the previous check’s `asOf` to poll what is new. Combine with `lookbackHours`: the later start wins.',
+        'Optional: ISO 8601 datetime. Only messages sent at or after this instant. Use the previous result’s `until` to poll what is new. Combine with `lookbackHours`: the later start wins.',
       until:
-        'Optional: ISO 8601 datetime. Only messages sent at or before this instant. Default: now.',
+        'Optional: ISO 8601 datetime. Only messages sent at or before this instant. Default: now. This is the resume point for the next poll.',
       lookbackHours:
         'Optional: last N hours, 1 to 168. Default 24 when `since` is also omitted. Ignored as a start when `since` is later than N hours ago.',
       cursor:

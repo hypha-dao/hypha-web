@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.29.1
+
+- `hypha_list_chat_messages`: poll from the previous result’s `until`, not `asOf` (`asOf` is when the read started). The paging cursor keeps that window so later pages do not shift as time passes.
+
 ## 1.29.0
 
 - New read tools `hypha_list_chats` and `hypha_list_chat_messages`: the signed-in user’s Hypha Messages (direct messages and group chats), not a space’s Signals or Compass discussions. List chats with `kind` (`dm` or `group`), who is in them (profile name and handle), and a link; read messages in a time window (`lookbackHours`, default 24; `since` for polling from a timestamp; `until`; when both `since` and `lookbackHours` are set the later start wins), newest first, paged, with sender, time, text and a link. Access is the chats they have joined in Hypha; archived groups are left out of the list and of an unscoped read, and can still be read by `chatId`. Reading never sends and never joins. New error texts when chat is not connected, for a bad `chatId`, and for an empty time window.

@@ -14,8 +14,10 @@ vi.mock('../../data-access/person-matrix', async () => ({
   },
 }));
 const people = vi.fn();
+const bindings = vi.fn();
 vi.mock('../../data-access/signal-discussions', () => ({
   selectMatrixAccountPeople: (_r: unknown, ...a: unknown[]) => people(...a),
+  findRoomBindings: (_r: unknown, ...a: unknown[]) => bindings(...a),
 }));
 
 import { listChatMessages } from '../list-chat-messages';
@@ -26,11 +28,20 @@ const NOW = Date.parse('2026-12-27T12:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
 const ME = '@prod_privy_did_privy_me:matrix.example';
 const ANA = '@prod_privy_did_privy_ana:matrix.example';
+const BO = '@prod_privy_did_privy_bo:matrix.example';
 const DM = '!dm:matrix.example';
 const GROUP = '!group:matrix.example';
 const SIGNAL = '!signal:matrix.example';
 const ARCHIVED = '!archived:matrix.example';
 const OUTSIDE = '!outside:matrix.example';
+const UNTYPED_GROUP = '!untyped-group:matrix.example';
+const UNTYPED_SIGNAL = '!untyped-signal:matrix.example';
+const NONE = {
+  signalIds: [] as number[],
+  sectionIds: [] as number[],
+  documentIds: [] as number[],
+  elsewhere: false,
+};
 
 const caller = {
   kind: 'user',
@@ -44,14 +55,14 @@ const message = (
   body: string,
   ts: number,
   sender = ANA,
-  roomId?: string,
+  over: Record<string, unknown> = {},
 ) => ({
   type: 'm.room.message',
   event_id: id,
   sender,
   origin_server_ts: ts,
   content: { msgtype: 'm.text', body },
-  roomId,
+  ...over,
 });
 
 const session = (over: Record<string, unknown> = {}) => ({
@@ -61,6 +72,13 @@ const session = (over: Record<string, unknown> = {}) => ({
       return [
         { userId: ME, displayName: 'Me' },
         { userId: ANA, displayName: 'Ana' },
+      ];
+    }
+    if (roomId === UNTYPED_GROUP || roomId === UNTYPED_SIGNAL) {
+      return [
+        { userId: ME, displayName: 'Me' },
+        { userId: ANA, displayName: 'Ana' },
+        { userId: BO, displayName: 'Bo' },
       ];
     }
     return [
@@ -135,7 +153,11 @@ beforeEach(() => {
     new Map([
       [ME, { name: 'Ivy', surname: 'Me', nickname: null, slug: 'ivy' }],
       [ANA, { name: 'Ana', surname: 'Example', nickname: null, slug: 'ana' }],
+      [BO, { name: 'Bo', surname: null, nickname: null, slug: 'bo' }],
     ]),
+  );
+  bindings.mockImplementation(async ({ roomId }: { roomId: string }) =>
+    roomId === UNTYPED_SIGNAL ? { ...NONE, signalIds: [91] } : NONE,
   );
 });
 
@@ -188,6 +210,8 @@ describe('listChatMessages', () => {
       sentAtMs: NOW - HOUR,
       messageId: '$fresh',
       roomId: DM,
+      sinceMs: NOW - 24 * HOUR,
+      untilMs: NOW,
     });
     const next = await run({ pageSize: 1, after: page.data.nextAfter });
     expect(next.ok).toBe(true);
@@ -221,5 +245,97 @@ describe('listChatMessages', () => {
       reason: 'session_failed',
     });
     expect(mine.joinedRooms).not.toHaveBeenCalled();
+  });
+
+  it('skips an untyped bound Signal room with 3+ humans, and keeps a genuine untyped group', async () => {
+    mine.joinedRooms.mockResolvedValue([UNTYPED_SIGNAL, UNTYPED_GROUP]);
+    mine.messages.mockImplementation(async (roomId: string) => {
+      if (roomId === UNTYPED_GROUP) {
+        return {
+          chunk: [message('$ug1', 'friends hi', NOW - HOUR, BO)],
+          end: null,
+        };
+      }
+      return {
+        chunk: [message('$us1', 'signal leftover', NOW - HOUR, ANA)],
+        end: null,
+      };
+    });
+    const r = await run();
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.items.map((m) => m.id)).toEqual(['$ug1']);
+    expect(r.data.items[0]?.kind).toBe('group');
+    expect(mine.messages).not.toHaveBeenCalledWith(
+      UNTYPED_SIGNAL,
+      expect.anything(),
+    );
+    expect(mine.joinedMembers).not.toHaveBeenCalledWith(UNTYPED_SIGNAL);
+    expect(bindings).toHaveBeenCalledWith({ roomId: UNTYPED_SIGNAL });
+  });
+
+  it('keeps the first page window when now moves on a continuation', async () => {
+    const edge = NOW - 23.5 * HOUR;
+    mine.joinedRooms.mockResolvedValue([DM]);
+    mine.messages.mockImplementation(async () => ({
+      chunk: [
+        message('$fresh', 'hello', NOW - HOUR, ANA),
+        message('$edge', 'near the floor', edge, ME),
+      ],
+      end: null,
+    }));
+    let now = NOW;
+    const runAt = (input: Record<string, unknown> = {}) =>
+      listChatMessages(
+        { pageSize: 1, ...input } as never,
+        { actor: caller, channelId: TEST_CHANNEL_ID },
+        { environment: 'production', now: () => now },
+      );
+    const first = await runAt();
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.data.items.map((m) => m.id)).toEqual(['$fresh']);
+    expect(first.data.nextAfter).toMatchObject({
+      sinceMs: NOW - 24 * HOUR,
+      untilMs: NOW,
+    });
+    now = NOW + HOUR;
+    const next = await runAt({ after: first.data.nextAfter });
+    expect(next.ok).toBe(true);
+    if (!next.ok) return;
+    expect(next.data.items.map((m) => m.id)).toEqual(['$edge']);
+    expect(next.data.since).toBe(first.data.since);
+    expect(next.data.until).toBe(first.data.until);
+  });
+
+  it('continues past a redacted cursor message when older messages remain', async () => {
+    const first = await run({ pageSize: 1 });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.data.items.map((m) => m.id)).toEqual(['$fresh']);
+    mine.messages.mockImplementation(async (roomId: string) => {
+      if (roomId === DM) {
+        return {
+          chunk: [
+            message('$fresh', 'hello', NOW - HOUR, ANA, {
+              unsigned: { redacted_because: {} },
+            }),
+          ],
+          end: null,
+        };
+      }
+      if (roomId === GROUP) {
+        return {
+          chunk: [message('$g1', 'group hi', NOW - 2 * HOUR, ME)],
+          end: null,
+        };
+      }
+      return { chunk: [], end: null };
+    });
+    const next = await run({ pageSize: 1, after: first.data.nextAfter });
+    expect(next.ok).toBe(true);
+    if (!next.ok) return;
+    expect(next.data.items.map((m) => m.id)).toEqual(['$g1']);
+    expect(next.data.items[0]?.text).toBe('group hi');
   });
 });

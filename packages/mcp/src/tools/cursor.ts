@@ -76,7 +76,14 @@ export type ChatMessagesCursor = {
   sentAtMs: number;
   messageId: string;
   chatId: string;
+  sinceMs: number;
+  untilMs: number;
 };
+
+/** Encoded chatId for a max-length Matrix room id (`!` + 254). */
+const CHAT_ID_MAX = 400;
+/** messageId bound in decode, plus opaque chatId, timestamps, and window bounds. */
+export const CHAT_MESSAGES_CURSOR_MAX = 1200;
 
 export function encodeChatMessagesCursor(cursor: ChatMessagesCursor): string {
   return Buffer.from(
@@ -84,6 +91,8 @@ export function encodeChatMessagesCursor(cursor: ChatMessagesCursor): string {
       t: cursor.sentAtMs,
       m: cursor.messageId,
       c: cursor.chatId,
+      s: cursor.sinceMs,
+      u: cursor.untilMs,
     }),
   ).toString('base64url');
 }
@@ -110,11 +119,19 @@ export function decodeChatMessagesCursor(
     if (
       typeof parsed?.c !== 'string' ||
       parsed.c.length < 1 ||
-      parsed.c.length > 500
+      parsed.c.length > CHAT_ID_MAX
     ) {
       return null;
     }
-    return { sentAtMs: parsed.t, messageId: parsed.m, chatId: parsed.c };
+    if (!Number.isInteger(parsed?.s) || parsed.s < 0) return null;
+    if (!Number.isInteger(parsed?.u) || parsed.u < 0) return null;
+    return {
+      sentAtMs: parsed.t,
+      messageId: parsed.m,
+      chatId: parsed.c,
+      sinceMs: parsed.s,
+      untilMs: parsed.u,
+    };
   } catch {
     return null;
   }

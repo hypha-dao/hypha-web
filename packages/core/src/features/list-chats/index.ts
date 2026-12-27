@@ -52,7 +52,8 @@ function compareChats(a: ChatSummary, b: ChatSummary): number {
   if (ka !== kb) {
     if (!ka) return 1;
     if (!kb) return -1;
-    return ka.localeCompare(kb, 'en');
+    const byTitle = ka.localeCompare(kb, 'en');
+    if (byTitle !== 0) return byTitle;
   }
   if (a.kind !== b.kind) return a.kind === 'dm' ? -1 : 1;
   return a.roomId.localeCompare(b.roomId, 'en');
@@ -90,7 +91,10 @@ export async function listChats(
       roomIds,
       MESSAGES_CONCURRENCY,
       (roomId) =>
-        inspectJoinedChat(session, roomId, { includeArchived: false }),
+        inspectJoinedChat(session, roomId, {
+          includeArchived: false,
+          request: ctx,
+        }),
     );
     let raw = inspected.filter((chat): chat is RawChat => chat !== null);
     if (input.kind) raw = raw.filter((chat) => chat.kind === input.kind);
