@@ -139,6 +139,44 @@ export function validatePrepareInput(
   return null;
 }
 
+function buildCoreContributorFormFromFields(
+  fields: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  const form: Record<string, unknown> = {};
+  if (fields.recipient !== undefined) form.recipient = fields.recipient;
+  if (fields.role_title !== undefined) form.roleTitle = fields.role_title;
+  if (fields.duration_value !== undefined) {
+    form.durationValue = fields.duration_value;
+  }
+  if (fields.duration_unit !== undefined) {
+    form.durationUnit = fields.duration_unit;
+  }
+  if (fields.frequency !== undefined) form.frequency = fields.frequency;
+  if (fields.compensation_period !== undefined) {
+    form.compensationPeriod = fields.compensation_period;
+  }
+  if (fields.payouts !== undefined) form.payouts = fields.payouts;
+  if (fields.responsibilities !== undefined) {
+    const value = fields.responsibilities;
+    if (Array.isArray(value)) {
+      form.responsibilities = value.map((item) =>
+        typeof item === 'string'
+          ? { text: item }
+          : item && typeof item === 'object' && 'text' in item
+          ? item
+          : { text: String(item) },
+      );
+    } else if (typeof value === 'string' && value.trim()) {
+      form.responsibilities = value
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((text) => ({ text }));
+    }
+  }
+  return Object.keys(form).length > 0 ? form : undefined;
+}
+
 function buildIssueNewTokenFormFromFields(
   fields: Record<string, unknown>,
 ): Record<string, unknown> | undefined {
@@ -234,6 +272,12 @@ export function buildResubmitPayload(
 
   if (fields.propose_contribution_form !== undefined) {
     payload.proposeContributionForm = fields.propose_contribution_form;
+  }
+  if (entry.key === 'core_contributor') {
+    const coreContributorForm = buildCoreContributorFormFromFields(fields);
+    if (coreContributorForm) {
+      payload.coreContributorForm = coreContributorForm;
+    }
   }
   if (fields.pay_for_expenses_form !== undefined) {
     payload.payForExpensesForm = fields.pay_for_expenses_form;

@@ -1408,6 +1408,10 @@
       "depositFunds": {
         "title": "Déposer des fonds",
         "description": "Déposez des fonds dans votre trésorerie en copiant l'adresse de la trésorerie ou en scannant le QR code."
+      },
+      "proposeCoreContributor": {
+        "title": "Proposer un rôle de contributeur principal",
+        "description": "Proposez un rôle nommé de contributeur principal pour un membre, avec durée, compensation attendue et responsabilités."
       }
     }
   },
@@ -2194,7 +2198,8 @@
     "overviewSectionUpcomingCalls": "Appels à venir",
     "overviewSectionQuests": "Quêtes",
     "overviewSectionTopSignals": "Signaux du moment (7 derniers jours)",
-    "overviewSectionLiquidTreasury": "Trésorerie (version 2)"
+    "overviewSectionLiquidTreasury": "Trésorerie (version 2)",
+    "overviewSectionCoreContributors": "Contributeurs principaux"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "La proposition n’a pas été créée, car cet espace n’est pas encore configuré sur la blockchain.",
@@ -2228,7 +2233,8 @@
       "changeEnergyOptimization": "Modifier l'optimisation énergétique",
       "whitelistEnergySettlement": "Liste blanche de règlement énergétique",
       "spaceContext": "Boussole",
-      "quest": "Quête"
+      "quest": "Quête",
+      "coreContributor": "Contributeur principal"
     },
     "documentBadges": {
       "invite": "Invitation",
@@ -2975,6 +2981,55 @@
         "spaceFallback": "espace",
         "spaceLogoAlt": "Logo de {name}",
         "tokenAlt": "Token"
+      },
+      "coreContributor": {
+        "member": "Contributeur principal",
+        "roleTitle": "Rôle",
+        "roleTitlePlaceholder": "ex. Steward de communauté",
+        "duration": "Durée",
+        "durationUnit": "Unité",
+        "durationUnitPlaceholder": "Choisir une unité",
+        "frequency": "Fréquence",
+        "frequencyPlaceholder": "Choisir la fréquence",
+        "compensationPeriod": "Période de compensation",
+        "compensationPeriodPlaceholder": "Choisir la période",
+        "compensation": "Compensation attendue",
+        "compensationHint": "Il s’agit de la compensation attendue par le membre. Elle est enregistrée avec le rôle et n’est pas versée à l’adoption de la proposition.",
+        "responsibilities": "Responsabilités",
+        "responsibilityPlaceholder": "Ajouter une responsabilité",
+        "addResponsibility": "Ajouter une responsabilité",
+        "removeResponsibility": "Retirer la responsabilité",
+        "durationUnits": {
+          "days": "Jours",
+          "weeks": "Semaines",
+          "months": "Mois",
+          "years": "Années"
+        },
+        "frequencies": {
+          "weekly": "Hebdomadaire",
+          "monthly": "Mensuel",
+          "quarterly": "Trimestriel",
+          "annually": "Annuel",
+          "one_time": "Une fois"
+        },
+        "periods": {
+          "week": "Par semaine",
+          "month": "Par mois",
+          "quarter": "Par trimestre",
+          "year": "Par an",
+          "one_time": "Montant unique"
+        },
+        "errors": {
+          "roleTitleRequired": "Veuillez nommer le rôle.",
+          "durationRequired": "Veuillez saisir une durée.",
+          "durationWhole": "La durée doit être un nombre entier.",
+          "durationMin": "La durée doit être d’au moins 1.",
+          "durationUnitRequired": "Veuillez choisir une unité de durée.",
+          "frequencyRequired": "Veuillez indiquer la fréquence de versement.",
+          "periodRequired": "Veuillez choisir la période couverte par cette compensation.",
+          "responsibilityRequired": "Veuillez ajouter une responsabilité.",
+          "responsibilitiesMin": "Ajoutez au moins une responsabilité."
+        }
       }
     },
     "createActionForms": {
@@ -6164,7 +6219,14 @@
     "liquidTreasuryEmptyTitle": "Pas encore de fonds liquides",
     "liquidTreasuryEmptyBody": "Les avoirs USDC, EURC et ETH apparaîtront ici dès que cet espace aura des actifs liquides en trésorerie.",
     "liquidTreasurySeeMore": "Voir plus",
-    "liquidTreasuryError": "La trésorerie n’a pas pu être chargée."
+    "liquidTreasuryError": "La trésorerie n’a pas pu être chargée.",
+    "coreContributorsTitle": "Contributeurs principaux",
+    "coreContributorsOpen": "Ouvrir le rôle",
+    "coreContributorsEmpty": "Pas encore de contributeurs principaux",
+    "coreContributorsEmptyBody": "Lorsqu’une proposition de contributeur principal est acceptée, le membre apparaît ici avec son rôle.",
+    "coreContributorsCreate": "Proposer un rôle",
+    "coreContributorsSeeAgreements": "Voir les accords",
+    "coreContributorsError": "Les contributeurs principaux n’ont pas pu être chargés."
   },
   "Landing": {
     "brand": "Hypha",
@@ -7168,6 +7230,51 @@
     "loadFailed": {
       "title": "Cette page n’a pas pu être chargée",
       "help": "Réessayez dans un moment."
+    }
+  },
+  "CoreContributor": {
+    "roleTitle": "Rôle",
+    "duration": "Durée",
+    "durationValue": "{value} {unit}",
+    "durationUnits": {
+      "days": "Jours",
+      "weeks": "Semaines",
+      "months": "Mois",
+      "years": "Années"
+    },
+    "term": "Mandat",
+    "termRange": "{start} – {end}",
+    "termPending": "Commence lorsque la proposition est acceptée",
+    "frequency": "Fréquence",
+    "frequencies": {
+      "weekly": "Hebdomadaire",
+      "monthly": "Mensuel",
+      "quarterly": "Trimestriel",
+      "annually": "Annuel",
+      "one_time": "Une fois"
+    },
+    "compensationPeriod": "Période de compensation",
+    "periods": {
+      "week": "Par semaine",
+      "month": "Par mois",
+      "quarter": "Par trimestre",
+      "year": "Par an",
+      "one_time": "Montant unique"
+    },
+    "compensation": "Compensation attendue",
+    "payoutRow": "{amount} {token}",
+    "responsibilities": "Responsabilités",
+    "proposalRole": "Rôle proposé",
+    "backToOverview": "Retour à l’aperçu",
+    "notFound": "Ce contributeur principal est introuvable.",
+    "noRoles": "Aucun rôle enregistré pour ce membre.",
+    "detailIntro": "{name} occupe ce rôle de contributeur principal dans l’espace.",
+    "viewProposal": "Voir la proposition",
+    "statuses": {
+      "proposed": "Proposé",
+      "active": "Actif",
+      "rejected": "Rejeté",
+      "expired": "Terminé"
     }
   }
 }

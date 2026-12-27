@@ -71,6 +71,7 @@ export type ResubmitProposalSessionPayload = {
   deployFundsForm?: Record<string, unknown>;
   proposeContributionForm?: Record<string, unknown>;
   payForExpensesForm?: Record<string, unknown>;
+  coreContributorForm?: Record<string, unknown>;
   applied?: boolean;
   redeemResubmit?: {
     token: string;
@@ -312,6 +313,10 @@ export const useResubmitProposalData = <
             ...(parsed.payForExpensesForm &&
             typeof parsed.payForExpensesForm === 'object'
               ? (parsed.payForExpensesForm as Record<string, unknown>)
+              : {}),
+            ...(parsed.coreContributorForm &&
+            typeof parsed.coreContributorForm === 'object'
+              ? (parsed.coreContributorForm as Record<string, unknown>)
               : {}),
           } as T,
           {
@@ -703,6 +708,28 @@ export const useResubmitProposalData = <
               shouldDirty: true,
               shouldValidate: true,
             });
+          }
+        }
+
+        const coreContributorInj = parsed.coreContributorForm;
+        if (coreContributorInj && typeof coreContributorInj === 'object') {
+          const cc = coreContributorInj as Record<string, unknown>;
+          const setCc = (key: string, val: unknown) => {
+            if (val === undefined) return;
+            form.setValue(key as any, val as any, {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
+          };
+          setCc('recipient', cc.recipient);
+          setCc('roleTitle', cc.roleTitle);
+          setCc('durationValue', cc.durationValue);
+          setCc('durationUnit', cc.durationUnit);
+          setCc('frequency', cc.frequency);
+          setCc('compensationPeriod', cc.compensationPeriod);
+          if (Array.isArray(cc.payouts)) setCc('payouts', cc.payouts);
+          if (Array.isArray(cc.responsibilities)) {
+            setCc('responsibilities', cc.responsibilities);
           }
         }
 

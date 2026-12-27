@@ -260,6 +260,48 @@ describe('proposal discovery — issue_new_token', () => {
     expect(keys).not.toContain('quorum_percent');
   });
 
+  it('maps Core Contributor fields into coreContributorForm resubmit payload', () => {
+    const entry = getProposalCatalogEntry('core_contributor')!;
+    expect(entry.documentLabel).toBe('Core Contributor');
+    expect(entry.templateSegment).toBe('core-contributor');
+    const payload = buildResubmitPayload(entry, {
+      proposal_type: 'core_contributor',
+      space_slug: 'test-space',
+      title: 'Core Contributor',
+      description: 'Propose a steward role.',
+      proposal_fields: {
+        recipient: '0x1111111111111111111111111111111111111111',
+        role_title: 'Community steward',
+        duration_value: 6,
+        duration_unit: 'months',
+        frequency: 'monthly',
+        compensation_period: 'month',
+        payouts: [
+          {
+            amount: '500',
+            token: '0x2222222222222222222222222222222222222222',
+          },
+        ],
+        responsibilities: ['Host weekly calls', 'Onboard members'],
+      },
+    });
+    expect(payload.coreContributorForm).toEqual({
+      recipient: '0x1111111111111111111111111111111111111111',
+      roleTitle: 'Community steward',
+      durationValue: 6,
+      durationUnit: 'months',
+      frequency: 'monthly',
+      compensationPeriod: 'month',
+      payouts: [
+        { amount: '500', token: '0x2222222222222222222222222222222222222222' },
+      ],
+      responsibilities: [
+        { text: 'Host weekly calls' },
+        { text: 'Onboard members' },
+      ],
+    });
+  });
+
   it('maps token fields into issueNewTokenForm resubmit payload', () => {
     const entry = getProposalCatalogEntry('issue_new_token')!;
     const payload = buildResubmitPayload(entry, {

@@ -1408,6 +1408,10 @@
       "depositFunds": {
         "title": "Mittel einzahlen",
         "description": "Zahlen Sie Mittel in Ihre Schatzkammer ein, indem Sie die Schatzkammer-Adresse kopieren oder den QR-Code scannen."
+      },
+      "proposeCoreContributor": {
+        "title": "Kernbeitragenden-Rolle vorschlagen",
+        "description": "Schlagen Sie eine benannte Kernbeitragenden-Rolle für ein Mitglied vor, inklusive Dauer, erwarteter Vergütung und Aufgaben."
       }
     }
   },
@@ -2767,7 +2771,8 @@
     "overviewSectionUpcomingCalls": "Bevorstehende Calls",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Top-Signale (letzte 7 Tage)",
-    "overviewSectionLiquidTreasury": "Treasury (Version 2)"
+    "overviewSectionLiquidTreasury": "Treasury (Version 2)",
+    "overviewSectionCoreContributors": "Kernbeitragende"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "Der Vorschlag wurde nicht erstellt, weil dieser Space noch nicht on-chain eingerichtet ist.",
@@ -2801,7 +2806,8 @@
       "changeEnergyOptimization": "Energieoptimierung ändern",
       "whitelistEnergySettlement": "Energieabrechnung whitelisten",
       "spaceContext": "Kompass",
-      "quest": "Quest"
+      "quest": "Quest",
+      "coreContributor": "Kernbeitragende"
     },
     "documentBadges": {
       "invite": "Einladung",
@@ -3548,6 +3554,55 @@
         "spaceFallback": "space",
         "spaceLogoAlt": "{name} logo",
         "tokenAlt": "Token"
+      },
+      "coreContributor": {
+        "member": "Kernbeitragende",
+        "roleTitle": "Rolle",
+        "roleTitlePlaceholder": "z. B. Community-Steward",
+        "duration": "Dauer",
+        "durationUnit": "Einheit",
+        "durationUnitPlaceholder": "Einheit wählen",
+        "frequency": "Wie oft",
+        "frequencyPlaceholder": "Häufigkeit wählen",
+        "compensationPeriod": "Vergütungszeitraum",
+        "compensationPeriodPlaceholder": "Zeitraum wählen",
+        "compensation": "Erwartete Vergütung",
+        "compensationHint": "Dies ist die Vergütung, die das Mitglied erwartet. Sie wird mit der Rolle festgehalten und bei Annahme des Vorschlags nicht ausgezahlt.",
+        "responsibilities": "Aufgaben",
+        "responsibilityPlaceholder": "Aufgabe hinzufügen",
+        "addResponsibility": "Aufgabe hinzufügen",
+        "removeResponsibility": "Aufgabe entfernen",
+        "durationUnits": {
+          "days": "Tage",
+          "weeks": "Wochen",
+          "months": "Monate",
+          "years": "Jahre"
+        },
+        "frequencies": {
+          "weekly": "Wöchentlich",
+          "monthly": "Monatlich",
+          "quarterly": "Vierteljährlich",
+          "annually": "Jährlich",
+          "one_time": "Einmalig"
+        },
+        "periods": {
+          "week": "Pro Woche",
+          "month": "Pro Monat",
+          "quarter": "Pro Quartal",
+          "year": "Pro Jahr",
+          "one_time": "Einmalbetrag"
+        },
+        "errors": {
+          "roleTitleRequired": "Bitte benennen Sie die Rolle.",
+          "durationRequired": "Bitte geben Sie eine Dauer ein.",
+          "durationWhole": "Die Dauer muss eine ganze Zahl sein.",
+          "durationMin": "Die Dauer muss mindestens 1 betragen.",
+          "durationUnitRequired": "Bitte wählen Sie eine Einheit.",
+          "frequencyRequired": "Bitte wählen Sie, wie oft die Vergütung gezahlt wird.",
+          "periodRequired": "Bitte wählen Sie den Zeitraum, den diese Vergütung abdeckt.",
+          "responsibilityRequired": "Bitte fügen Sie eine Aufgabe hinzu.",
+          "responsibilitiesMin": "Fügen Sie mindestens eine Aufgabe hinzu."
+        }
       }
     },
     "createActionForms": {
@@ -6167,7 +6222,14 @@
     "liquidTreasuryEmptyTitle": "Noch keine liquiden Mittel",
     "liquidTreasuryEmptyBody": "USDC-, EURC- und ETH-Bestände erscheinen hier, sobald dieser Space liquide Treasury-Assets hat.",
     "liquidTreasurySeeMore": "Mehr anzeigen",
-    "liquidTreasuryError": "Treasury konnte nicht geladen werden."
+    "liquidTreasuryError": "Treasury konnte nicht geladen werden.",
+    "coreContributorsTitle": "Kernbeitragende",
+    "coreContributorsOpen": "Rolle öffnen",
+    "coreContributorsEmpty": "Noch keine Kernbeitragenden",
+    "coreContributorsEmptyBody": "Wird ein Kernbeitragenden-Vorschlag angenommen, erscheint das Mitglied hier mit seiner Rolle.",
+    "coreContributorsCreate": "Rolle vorschlagen",
+    "coreContributorsSeeAgreements": "Vereinbarungen ansehen",
+    "coreContributorsError": "Kernbeitragende konnten nicht geladen werden."
   },
   "Landing": {
     "brand": "Hypha",
@@ -7171,6 +7233,51 @@
     "loadFailed": {
       "title": "Diese Seite konnte nicht geladen werden",
       "help": "Bitte versuche es gleich noch einmal."
+    }
+  },
+  "CoreContributor": {
+    "roleTitle": "Rolle",
+    "duration": "Dauer",
+    "durationValue": "{value} {unit}",
+    "durationUnits": {
+      "days": "Tage",
+      "weeks": "Wochen",
+      "months": "Monate",
+      "years": "Jahre"
+    },
+    "term": "Laufzeit",
+    "termRange": "{start} – {end}",
+    "termPending": "Beginnt, wenn der Vorschlag angenommen wird",
+    "frequency": "Wie oft",
+    "frequencies": {
+      "weekly": "Wöchentlich",
+      "monthly": "Monatlich",
+      "quarterly": "Vierteljährlich",
+      "annually": "Jährlich",
+      "one_time": "Einmalig"
+    },
+    "compensationPeriod": "Vergütungszeitraum",
+    "periods": {
+      "week": "Pro Woche",
+      "month": "Pro Monat",
+      "quarter": "Pro Quartal",
+      "year": "Pro Jahr",
+      "one_time": "Einmalbetrag"
+    },
+    "compensation": "Erwartete Vergütung",
+    "payoutRow": "{amount} {token}",
+    "responsibilities": "Aufgaben",
+    "proposalRole": "Vorgeschlagene Rolle",
+    "backToOverview": "Zurück zur Übersicht",
+    "notFound": "Diese Kernbeitragenden-Rolle wurde nicht gefunden.",
+    "noRoles": "Für dieses Mitglied sind keine Rollen hinterlegt.",
+    "detailIntro": "{name} hat diese Kernbeitragenden-Rolle im Space.",
+    "viewProposal": "Vorschlag ansehen",
+    "statuses": {
+      "proposed": "Vorgeschlagen",
+      "active": "Aktiv",
+      "rejected": "Abgelehnt",
+      "expired": "Beendet"
     }
   }
 }

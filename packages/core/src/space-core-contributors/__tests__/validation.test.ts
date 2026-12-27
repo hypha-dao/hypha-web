@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { addDuration } from '../constants';
+import { schemaCoreContributorRole } from '../validation';
+
+const valid = {
+  recipient: '0x1111111111111111111111111111111111111111',
+  roleTitle: 'Community steward',
+  durationValue: 6,
+  durationUnit: 'months' as const,
+  frequency: 'monthly' as const,
+  compensationPeriod: 'month' as const,
+  payouts: [
+    { amount: '500', token: '0x2222222222222222222222222222222222222222' },
+  ],
+  responsibilities: [
+    { text: 'Host weekly calls' },
+    { text: 'Onboard members' },
+  ],
+};
+
+describe('schemaCoreContributorRole', () => {
+  it('accepts a complete role with multiple tokens and responsibilities', () => {
+    const parsed = schemaCoreContributorRole.parse({
+      ...valid,
+      payouts: [
+        { amount: '500', token: '0x2222222222222222222222222222222222222222' },
+        { amount: '10', token: '0x3333333333333333333333333333333333333333' },
+      ],
+    });
+    expect(parsed.payouts).toHaveLength(2);
+    expect(parsed.responsibilities).toHaveLength(2);
+    expect(parsed.roleTitle).toBe('Community steward');
+  });
+
+  it('rejects an empty role title', () => {
+    const result = schemaCoreContributorRole.safeParse({
+      ...valid,
+      roleTitle: '   ',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a missing token payout', () => {
+    const result = schemaCoreContributorRole.safeParse({
+      ...valid,
+      payouts: [],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects empty responsibilities', () => {
+    const result = schemaCoreContributorRole.safeParse({
+      ...valid,
+      responsibilities: [],
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe('addDuration', () => {
+  it('adds months without depending on local timezone', () => {
+    const start = new Date('2026-01-15T00:00:00.000Z');
+    expect(addDuration(start, 6, 'months').toISOString()).toBe(
+      '2026-07-15T00:00:00.000Z',
+    );
+  });
+
+  it('adds weeks as 7-day steps', () => {
+    const start = new Date('2026-01-01T00:00:00.000Z');
+    expect(addDuration(start, 2, 'weeks').toISOString()).toBe(
+      '2026-01-15T00:00:00.000Z',
+    );
+  });
+});

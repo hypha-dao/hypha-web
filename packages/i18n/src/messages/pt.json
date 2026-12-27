@@ -1298,6 +1298,55 @@
         "spaceFallback": "space",
         "spaceLogoAlt": "{name} logo",
         "tokenAlt": "Token"
+      },
+      "coreContributor": {
+        "member": "Contribuidor principal",
+        "roleTitle": "Função",
+        "roleTitlePlaceholder": "ex. Guardião da comunidade",
+        "duration": "Duração",
+        "durationUnit": "Unidade",
+        "durationUnitPlaceholder": "Selecionar unidade",
+        "frequency": "Com que frequência",
+        "frequencyPlaceholder": "Selecionar frequência",
+        "compensationPeriod": "Período da compensação",
+        "compensationPeriodPlaceholder": "Selecionar período",
+        "compensation": "Compensação esperada",
+        "compensationHint": "Esta é a compensação que o membro espera. Fica registada com a função e não é paga quando a proposta é aprovada.",
+        "responsibilities": "Responsabilidades",
+        "responsibilityPlaceholder": "Adicionar uma responsabilidade",
+        "addResponsibility": "Adicionar responsabilidade",
+        "removeResponsibility": "Remover responsabilidade",
+        "durationUnits": {
+          "days": "Dias",
+          "weeks": "Semanas",
+          "months": "Meses",
+          "years": "Anos"
+        },
+        "frequencies": {
+          "weekly": "Semanal",
+          "monthly": "Mensal",
+          "quarterly": "Trimestral",
+          "annually": "Anual",
+          "one_time": "Uma vez"
+        },
+        "periods": {
+          "week": "Por semana",
+          "month": "Por mês",
+          "quarter": "Por trimestre",
+          "year": "Por ano",
+          "one_time": "Valor único"
+        },
+        "errors": {
+          "roleTitleRequired": "Dê um nome à função.",
+          "durationRequired": "Introduza uma duração.",
+          "durationWhole": "A duração deve ser um número inteiro.",
+          "durationMin": "A duração deve ser pelo menos 1.",
+          "durationUnitRequired": "Escolha uma unidade de duração.",
+          "frequencyRequired": "Escolha com que frequência a compensação é paga.",
+          "periodRequired": "Escolha o período que esta compensação cobre.",
+          "responsibilityRequired": "Adicione uma responsabilidade.",
+          "responsibilitiesMin": "Adicione pelo menos uma responsabilidade."
+        }
       }
     },
     "labels": {
@@ -1330,7 +1379,8 @@
       "changeEnergyOptimization": "Alterar otimização de energia",
       "whitelistEnergySettlement": "Whitelist de liquidação de energia",
       "spaceContext": "Bússola",
-      "quest": "Missão"
+      "quest": "Missão",
+      "coreContributor": "Contribuidor principal"
     },
     "documentBadges": {
       "invite": "Convite",
@@ -2193,6 +2243,10 @@
       "depositFunds": {
         "title": "Depositar fundos",
         "description": "Deposite fundos em seu tesouro copiando o endereço do tesouro ou digitalizando o código QR."
+      },
+      "proposeCoreContributor": {
+        "title": "Propor uma função de contribuidor principal",
+        "description": "Proponha uma função nomeada de contribuidor principal para um membro, incluindo duração, compensação esperada e responsabilidades."
       }
     }
   },
@@ -2979,7 +3033,8 @@
     "overviewSectionUpcomingCalls": "Chamadas próximas",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Sinais em destaque (últimos 7 dias)",
-    "overviewSectionLiquidTreasury": "Tesouraria (versão 2)"
+    "overviewSectionLiquidTreasury": "Tesouraria (versão 2)",
+    "overviewSectionCoreContributors": "Contribuidores principais"
   },
   "ProposalDetails": {
     "investment": {
@@ -6166,7 +6221,14 @@
     "liquidTreasuryEmptyTitle": "Ainda não há fundos líquidos",
     "liquidTreasuryEmptyBody": "Saldos de USDC, EURC e ETH aparecem aqui quando este espaço tiver ativos líquidos na tesouraria.",
     "liquidTreasurySeeMore": "Ver mais",
-    "liquidTreasuryError": "O tesouro não carregou."
+    "liquidTreasuryError": "O tesouro não carregou.",
+    "coreContributorsTitle": "Contribuidores principais",
+    "coreContributorsOpen": "Abrir função",
+    "coreContributorsEmpty": "Ainda sem contribuidores principais",
+    "coreContributorsEmptyBody": "Quando uma proposta de contribuidor principal é aceite, o membro aparece aqui com a função.",
+    "coreContributorsCreate": "Propor uma função",
+    "coreContributorsSeeAgreements": "Ver acordos",
+    "coreContributorsError": "Os contribuidores principais não carregaram."
   },
   "Landing": {
     "brand": "Hypha",
@@ -7170,6 +7232,51 @@
     "loadFailed": {
       "title": "Não foi possível carregar esta página",
       "help": "Tente de novo daqui a pouco."
+    }
+  },
+  "CoreContributor": {
+    "roleTitle": "Função",
+    "duration": "Duração",
+    "durationValue": "{value} {unit}",
+    "durationUnits": {
+      "days": "Dias",
+      "weeks": "Semanas",
+      "months": "Meses",
+      "years": "Anos"
+    },
+    "term": "Mandato",
+    "termRange": "{start} – {end}",
+    "termPending": "Começa quando a proposta é aceite",
+    "frequency": "Com que frequência",
+    "frequencies": {
+      "weekly": "Semanal",
+      "monthly": "Mensal",
+      "quarterly": "Trimestral",
+      "annually": "Anual",
+      "one_time": "Uma vez"
+    },
+    "compensationPeriod": "Período da compensação",
+    "periods": {
+      "week": "Por semana",
+      "month": "Por mês",
+      "quarter": "Por trimestre",
+      "year": "Por ano",
+      "one_time": "Valor único"
+    },
+    "compensation": "Compensação esperada",
+    "payoutRow": "{amount} {token}",
+    "responsibilities": "Responsabilidades",
+    "proposalRole": "Função proposta",
+    "backToOverview": "Voltar à visão geral",
+    "notFound": "Este contribuidor principal não foi encontrado.",
+    "noRoles": "Não há funções registadas para este membro.",
+    "detailIntro": "{name} ocupa esta função de contribuidor principal no espaço.",
+    "viewProposal": "Ver proposta",
+    "statuses": {
+      "proposed": "Proposto",
+      "active": "Ativo",
+      "rejected": "Rejeitado",
+      "expired": "Terminado"
     }
   }
 }

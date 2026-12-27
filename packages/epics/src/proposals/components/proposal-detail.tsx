@@ -89,6 +89,7 @@ import {
   ProposalQuestOverviewLink,
   useQuestProposalDiscussionRoom,
 } from '../../space-quests/components/proposal-quest-data';
+import { ProposalCoreContributorData } from '../../space-core-contributors/components/proposal-core-contributor-data';
 import { revalidateSpaceQuests } from '../../space-quests/hooks/use-space-quests';
 import {
   isCompassProposalLabel,
@@ -1276,6 +1277,7 @@ export const ProposalDetail = ({
   const exchangeDetails =
     label === 'Exchange' ? parseExchangeDetailsFromDescription(content) : null;
   const isQuestProposal = label === 'Quest';
+  const isCoreContributorProposal = label === 'Core Contributor';
   // Match ProposalVideo: only treat the URL as a hero when it can actually play.
   const resolvedVideo =
     isQuestProposal || signalVideoLinkProblem(videoUrl)
@@ -1450,6 +1452,12 @@ export const ProposalDetail = ({
         </>
       ) : (
         <>
+          {isCoreContributorProposal ? (
+            <ProposalCoreContributorData
+              spaceSlug={spaceSlug}
+              documentId={documentId}
+            />
+          ) : null}
           {descriptionMarkdown}
           {/* When video is hero: description → uploaded images → non-image files. */}
           {resolvedVideo ? proposalImage : null}

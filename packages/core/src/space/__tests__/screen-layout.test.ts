@@ -217,6 +217,7 @@ describe('normalizeSpaceScreenLayout', () => {
     ]);
     expect(visibleOverviewMainSections(layout)).toEqual([
       'people',
+      'core-contributors',
       'mission',
       'stats',
       'quests',
@@ -229,6 +230,7 @@ describe('normalizeSpaceScreenLayout', () => {
     ]);
     expect(visibleOverviewMainSections(layout, { mobile: true })).toEqual([
       'people',
+      'core-contributors',
       'mission',
       'stats',
       'quests',
@@ -253,6 +255,7 @@ describe('normalizeSpaceScreenLayout', () => {
     ]);
     expect(visibleOverviewMainSections(blank)).toEqual([
       'people',
+      'core-contributors',
       'mission',
       'stats',
       'quests',
@@ -265,6 +268,7 @@ describe('normalizeSpaceScreenLayout', () => {
     ]);
     expect(visibleOverviewMainSections(blank, { mobile: true })).toEqual([
       'people',
+      'core-contributors',
       'mission',
       'stats',
       'quests',
@@ -295,6 +299,7 @@ describe('normalizeSpaceScreenLayout', () => {
     ]);
     expect(visibleOverviewMainSections({ overview: {} })).toEqual([
       'people',
+      'core-contributors',
       'mission',
       'stats',
       'quests',
@@ -696,13 +701,15 @@ describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
       'quests',
       'top-signals',
       'liquid-treasury',
+      'core-contributors',
     ]);
-    expect(SPACE_OVERVIEW_SECTION_KEYS).toHaveLength(17);
+    expect(SPACE_OVERVIEW_SECTION_KEYS).toHaveLength(18);
     expect([...DEFAULT_OVERVIEW_ORDER].sort()).toEqual(
       [...SPACE_OVERVIEW_SECTION_KEYS].sort(),
     );
     expect(DEFAULT_OVERVIEW_VISIBLE_SECTIONS).toEqual([
       'people',
+      'core-contributors',
       'mission',
       'stats',
       'quests',

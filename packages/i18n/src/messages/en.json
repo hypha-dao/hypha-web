@@ -1435,6 +1435,10 @@
       "depositFunds": {
         "title": "Deposit Funds",
         "description": "Deposit funds into your treasury by copying the treasury address or scanning the QR code."
+      },
+      "proposeCoreContributor": {
+        "title": "Propose a Core Contributor Role",
+        "description": "Propose a named core contributor role for a space member, including duration, expected compensation, and responsibilities."
       }
     }
   },
@@ -2794,7 +2798,8 @@
     "overviewSectionUpcomingCalls": "Upcoming calls",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Top signals (last 7 days)",
-    "overviewSectionLiquidTreasury": "Treasury (Version 2)"
+    "overviewSectionLiquidTreasury": "Treasury (Version 2)",
+    "overviewSectionCoreContributors": "Core contributors"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "The proposal was not created because this space is not set up on chain yet.",
@@ -2828,7 +2833,8 @@
       "changeEnergyOptimization": "Change Energy Optimization",
       "whitelistEnergySettlement": "Whitelist Energy Settlement",
       "spaceContext": "Compass",
-      "quest": "Quest"
+      "quest": "Quest",
+      "coreContributor": "Core Contributor"
     },
     "documentBadges": {
       "invite": "Invite",
@@ -3575,6 +3581,55 @@
         "percentageMin": "Percentage must be at least 0",
         "percentageMax": "Percentage must be at most 100",
         "typePercentage": "Type a percentage"
+      },
+      "coreContributor": {
+        "member": "Core contributor",
+        "roleTitle": "Role",
+        "roleTitlePlaceholder": "e.g. Community steward",
+        "duration": "Duration",
+        "durationUnit": "Unit",
+        "durationUnitPlaceholder": "Select unit",
+        "frequency": "How often",
+        "frequencyPlaceholder": "Select frequency",
+        "compensationPeriod": "Compensation period",
+        "compensationPeriodPlaceholder": "Select period",
+        "compensation": "Expected compensation",
+        "compensationHint": "This is the compensation the member expects. It is recorded with the role and is not paid out when the proposal passes.",
+        "responsibilities": "Responsibilities",
+        "responsibilityPlaceholder": "Add a responsibility",
+        "addResponsibility": "Add responsibility",
+        "removeResponsibility": "Remove responsibility",
+        "durationUnits": {
+          "days": "Days",
+          "weeks": "Weeks",
+          "months": "Months",
+          "years": "Years"
+        },
+        "frequencies": {
+          "weekly": "Weekly",
+          "monthly": "Monthly",
+          "quarterly": "Quarterly",
+          "annually": "Annually",
+          "one_time": "One time"
+        },
+        "periods": {
+          "week": "Per week",
+          "month": "Per month",
+          "quarter": "Per quarter",
+          "year": "Per year",
+          "one_time": "One-time amount"
+        },
+        "errors": {
+          "roleTitleRequired": "Please name the role.",
+          "durationRequired": "Please enter a duration.",
+          "durationWhole": "Duration must be a whole number.",
+          "durationMin": "Duration must be at least 1.",
+          "durationUnitRequired": "Please choose a duration unit.",
+          "frequencyRequired": "Please choose how often compensation is paid.",
+          "periodRequired": "Please choose the period this compensation covers.",
+          "responsibilityRequired": "Please add a responsibility.",
+          "responsibilitiesMin": "Add at least one responsibility."
+        }
       }
     },
     "createActionForms": {
@@ -6200,7 +6255,14 @@
     "liquidTreasuryEmptyTitle": "No liquid funds yet",
     "liquidTreasuryEmptyBody": "USDC, EURC, and ETH holdings will appear here once this space has liquid treasury assets.",
     "liquidTreasurySeeMore": "See more",
-    "liquidTreasuryError": "Treasury did not load."
+    "liquidTreasuryError": "Treasury did not load.",
+    "coreContributorsTitle": "Core contributors",
+    "coreContributorsOpen": "Open role",
+    "coreContributorsEmpty": "No core contributors yet",
+    "coreContributorsEmptyBody": "When a Core Contributor proposal is accepted, the member appears here with their role.",
+    "coreContributorsCreate": "Propose a role",
+    "coreContributorsSeeAgreements": "See agreements",
+    "coreContributorsError": "Core contributors did not load."
   },
   "Landing": {
     "brand": "Hypha",
@@ -7190,6 +7252,51 @@
     "loadFailed": {
       "title": "This page could not be loaded",
       "help": "Please try again in a moment."
+    }
+  },
+  "CoreContributor": {
+    "roleTitle": "Role",
+    "duration": "Duration",
+    "durationValue": "{value} {unit}",
+    "durationUnits": {
+      "days": "Days",
+      "weeks": "Weeks",
+      "months": "Months",
+      "years": "Years"
+    },
+    "term": "Term",
+    "termRange": "{start} – {end}",
+    "termPending": "Starts when the proposal is accepted",
+    "frequency": "How often",
+    "frequencies": {
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "quarterly": "Quarterly",
+      "annually": "Annually",
+      "one_time": "One time"
+    },
+    "compensationPeriod": "Compensation period",
+    "periods": {
+      "week": "Per week",
+      "month": "Per month",
+      "quarter": "Per quarter",
+      "year": "Per year",
+      "one_time": "One-time amount"
+    },
+    "compensation": "Expected compensation",
+    "payoutRow": "{amount} {token}",
+    "responsibilities": "Responsibilities",
+    "proposalRole": "Proposed role",
+    "backToOverview": "Back to overview",
+    "notFound": "This core contributor was not found.",
+    "noRoles": "No roles recorded for this member.",
+    "detailIntro": "{name} holds this core contributor role in the space.",
+    "viewProposal": "View proposal",
+    "statuses": {
+      "proposed": "Proposed",
+      "active": "Active",
+      "rejected": "Rejected",
+      "expired": "Ended"
     }
   }
 }

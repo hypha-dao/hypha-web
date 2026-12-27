@@ -1406,6 +1406,10 @@
       "depositFunds": {
         "title": "Sett inn midler",
         "description": "Sett inn midler i kassen din ved å kopiere kasseadressen eller skanne QR-koden."
+      },
+      "proposeCoreContributor": {
+        "title": "Foreslå en kjernebidragsyterrolle",
+        "description": "Foreslå en navngitt kjernebidragsyterrolle for et medlem, med varighet, forventet kompensasjon og ansvar."
       }
     }
   },
@@ -2765,7 +2769,8 @@
     "overviewSectionUpcomingCalls": "Kommende samtaler",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Toppsignaler (siste 7 dager)",
-    "overviewSectionLiquidTreasury": "Treasury (versjon 2)"
+    "overviewSectionLiquidTreasury": "Treasury (versjon 2)",
+    "overviewSectionCoreContributors": "Kjernebidragsytere"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "Forslaget ble ikke opprettet fordi dette rommet ennå ikke er satt opp på blokkjeden.",
@@ -2799,7 +2804,8 @@
       "changeEnergyOptimization": "Endre energioptimalisering",
       "whitelistEnergySettlement": "Hvitelist energioppgjør",
       "spaceContext": "Kompass",
-      "quest": "Oppdrag"
+      "quest": "Oppdrag",
+      "coreContributor": "Kjernebidragsyter"
     },
     "documentBadges": {
       "invite": "Invitasjon",
@@ -3546,6 +3552,55 @@
         "percentageMin": "Prosentandelen må være minst 0",
         "percentageMax": "Prosentandelen kan være maks 100",
         "typePercentage": "Skriv en prosentandel"
+      },
+      "coreContributor": {
+        "member": "Kjernebidragsyter",
+        "roleTitle": "Rolle",
+        "roleTitlePlaceholder": "f.eks. Fellesskapsforvalter",
+        "duration": "Varighet",
+        "durationUnit": "Enhet",
+        "durationUnitPlaceholder": "Velg enhet",
+        "frequency": "Hvor ofte",
+        "frequencyPlaceholder": "Velg hyppighet",
+        "compensationPeriod": "Kompensasjonsperiode",
+        "compensationPeriodPlaceholder": "Velg periode",
+        "compensation": "Forventet kompensasjon",
+        "compensationHint": "Dette er kompensasjonen medlemmet forventer. Den lagres med rollen og utbetales ikke når forslaget vedtas.",
+        "responsibilities": "Ansvar",
+        "responsibilityPlaceholder": "Legg til et ansvar",
+        "addResponsibility": "Legg til ansvar",
+        "removeResponsibility": "Fjern ansvar",
+        "durationUnits": {
+          "days": "Dager",
+          "weeks": "Uker",
+          "months": "Måneder",
+          "years": "År"
+        },
+        "frequencies": {
+          "weekly": "Ukentlig",
+          "monthly": "Månedlig",
+          "quarterly": "Kvartalsvis",
+          "annually": "Årlig",
+          "one_time": "Én gang"
+        },
+        "periods": {
+          "week": "Per uke",
+          "month": "Per måned",
+          "quarter": "Per kvartal",
+          "year": "Per år",
+          "one_time": "Engangsbeløp"
+        },
+        "errors": {
+          "roleTitleRequired": "Gi rollen et navn.",
+          "durationRequired": "Oppgi en varighet.",
+          "durationWhole": "Varigheten må være et heltall.",
+          "durationMin": "Varigheten må være minst 1.",
+          "durationUnitRequired": "Velg en varighetsenhet.",
+          "frequencyRequired": "Velg hvor ofte kompensasjonen utbetales.",
+          "periodRequired": "Velg perioden denne kompensasjonen dekker.",
+          "responsibilityRequired": "Legg til et ansvar.",
+          "responsibilitiesMin": "Legg til minst ett ansvar."
+        }
       }
     },
     "createActionForms": {
@@ -6169,7 +6224,14 @@
     "liquidTreasuryEmptyTitle": "Ingen likvide midler ennå",
     "liquidTreasuryEmptyBody": "USDC-, EURC- og ETH-beholdning vises her når dette rommet har likvide treasury-aktiva.",
     "liquidTreasurySeeMore": "Se mer",
-    "liquidTreasuryError": "Treasury ble ikke lastet."
+    "liquidTreasuryError": "Treasury ble ikke lastet.",
+    "coreContributorsTitle": "Kjernebidragsytere",
+    "coreContributorsOpen": "Åpne rolle",
+    "coreContributorsEmpty": "Ingen kjernebidragsytere ennå",
+    "coreContributorsEmptyBody": "Når et kjernebidragsyterforslag vedtas, vises medlemmet her med rollen.",
+    "coreContributorsCreate": "Foreslå en rolle",
+    "coreContributorsSeeAgreements": "Se avtaler",
+    "coreContributorsError": "Kjernebidragsytere ble ikke lastet."
   },
   "Landing": {
     "brand": "Hypha",
@@ -7173,6 +7235,51 @@
     "loadFailed": {
       "title": "Denne siden kunne ikke lastes",
       "help": "Prøv igjen om litt."
+    }
+  },
+  "CoreContributor": {
+    "roleTitle": "Rolle",
+    "duration": "Varighet",
+    "durationValue": "{value} {unit}",
+    "durationUnits": {
+      "days": "Dager",
+      "weeks": "Uker",
+      "months": "Måneder",
+      "years": "År"
+    },
+    "term": "Periode",
+    "termRange": "{start} – {end}",
+    "termPending": "Starter når forslaget vedtas",
+    "frequency": "Hvor ofte",
+    "frequencies": {
+      "weekly": "Ukentlig",
+      "monthly": "Månedlig",
+      "quarterly": "Kvartalsvis",
+      "annually": "Årlig",
+      "one_time": "Én gang"
+    },
+    "compensationPeriod": "Kompensasjonsperiode",
+    "periods": {
+      "week": "Per uke",
+      "month": "Per måned",
+      "quarter": "Per kvartal",
+      "year": "Per år",
+      "one_time": "Engangsbeløp"
+    },
+    "compensation": "Forventet kompensasjon",
+    "payoutRow": "{amount} {token}",
+    "responsibilities": "Ansvar",
+    "proposalRole": "Foreslått rolle",
+    "backToOverview": "Tilbake til oversikt",
+    "notFound": "Denne kjernebidragsyteren ble ikke funnet.",
+    "noRoles": "Ingen roller registrert for dette medlemmet.",
+    "detailIntro": "{name} har denne kjernebidragsyterrollen i rommet.",
+    "viewProposal": "Se forslag",
+    "statuses": {
+      "proposed": "Foreslått",
+      "active": "Aktiv",
+      "rejected": "Avvist",
+      "expired": "Avsluttet"
     }
   }
 }

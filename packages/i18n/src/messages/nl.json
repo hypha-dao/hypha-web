@@ -1407,6 +1407,10 @@
       "depositFunds": {
         "title": "Stortingsfondsen",
         "description": "Stort geld in uw schatkist door het adres van de schatkist te kopiëren of de QR-code te scannen."
+      },
+      "proposeCoreContributor": {
+        "title": "Stel een kernbijdrager-rol voor",
+        "description": "Stel een benoemde kernbijdrager-rol voor een lid voor, inclusief duur, verwachte vergoeding en verantwoordelijkheden."
       }
     }
   },
@@ -2766,7 +2770,8 @@
     "overviewSectionUpcomingCalls": "Aankomende calls",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Top signalen (laatste 7 dagen)",
-    "overviewSectionLiquidTreasury": "Treasury (versie 2)"
+    "overviewSectionLiquidTreasury": "Treasury (versie 2)",
+    "overviewSectionCoreContributors": "Kernbijdragers"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "Het voorstel is niet aangemaakt omdat deze space nog niet on-chain is ingesteld.",
@@ -2800,7 +2805,8 @@
       "changeEnergyOptimization": "Verander energieoptimalisatie",
       "whitelistEnergySettlement": "Energieafwikkeling op de witte lijst",
       "spaceContext": "Kompas",
-      "quest": "Quest"
+      "quest": "Quest",
+      "coreContributor": "Kernbijdrager"
     },
     "documentBadges": {
       "invite": "Uitnodiging",
@@ -3547,6 +3553,55 @@
         "percentageMin": "Het percentage moet minimaal 0 zijn",
         "percentageMax": "Het percentage mag maximaal 100 zijn",
         "typePercentage": "Typ een percentage"
+      },
+      "coreContributor": {
+        "member": "Kernbijdrager",
+        "roleTitle": "Rol",
+        "roleTitlePlaceholder": "bijv. Community steward",
+        "duration": "Duur",
+        "durationUnit": "Eenheid",
+        "durationUnitPlaceholder": "Selecteer eenheid",
+        "frequency": "Hoe vaak",
+        "frequencyPlaceholder": "Selecteer frequentie",
+        "compensationPeriod": "Vergoedingsperiode",
+        "compensationPeriodPlaceholder": "Selecteer periode",
+        "compensation": "Verwachte vergoeding",
+        "compensationHint": "Dit is de vergoeding die het lid verwacht. Die wordt bij de rol vastgelegd en niet uitbetaald wanneer het voorstel wordt aangenomen.",
+        "responsibilities": "Verantwoordelijkheden",
+        "responsibilityPlaceholder": "Voeg een verantwoordelijkheid toe",
+        "addResponsibility": "Verantwoordelijkheid toevoegen",
+        "removeResponsibility": "Verantwoordelijkheid verwijderen",
+        "durationUnits": {
+          "days": "Dagen",
+          "weeks": "Weken",
+          "months": "Maanden",
+          "years": "Jaren"
+        },
+        "frequencies": {
+          "weekly": "Wekelijks",
+          "monthly": "Maandelijks",
+          "quarterly": "Per kwartaal",
+          "annually": "Jaarlijks",
+          "one_time": "Eenmalig"
+        },
+        "periods": {
+          "week": "Per week",
+          "month": "Per maand",
+          "quarter": "Per kwartaal",
+          "year": "Per jaar",
+          "one_time": "Eenmalig bedrag"
+        },
+        "errors": {
+          "roleTitleRequired": "Geef de rol een naam.",
+          "durationRequired": "Voer een duur in.",
+          "durationWhole": "De duur moet een geheel getal zijn.",
+          "durationMin": "De duur moet minstens 1 zijn.",
+          "durationUnitRequired": "Kies een eenheid voor de duur.",
+          "frequencyRequired": "Kies hoe vaak de vergoeding wordt betaald.",
+          "periodRequired": "Kies de periode die deze vergoeding dekt.",
+          "responsibilityRequired": "Voeg een verantwoordelijkheid toe.",
+          "responsibilitiesMin": "Voeg minstens één verantwoordelijkheid toe."
+        }
       }
     },
     "createActionForms": {
@@ -6170,7 +6225,14 @@
     "liquidTreasuryEmptyTitle": "Nog geen liquide middelen",
     "liquidTreasuryEmptyBody": "USDC-, EURC- en ETH-saldi verschijnen hier zodra deze space liquide treasury-assets heeft.",
     "liquidTreasurySeeMore": "Meer bekijken",
-    "liquidTreasuryError": "Treasury is niet geladen."
+    "liquidTreasuryError": "Treasury is niet geladen.",
+    "coreContributorsTitle": "Kernbijdragers",
+    "coreContributorsOpen": "Rol openen",
+    "coreContributorsEmpty": "Nog geen kernbijdragers",
+    "coreContributorsEmptyBody": "Als een kernbijdrager-voorstel is aangenomen, verschijnt het lid hier met de rol.",
+    "coreContributorsCreate": "Stel een rol voor",
+    "coreContributorsSeeAgreements": "Bekijk overeenkomsten",
+    "coreContributorsError": "Kernbijdragers zijn niet geladen."
   },
   "Landing": {
     "brand": "Hypha",
@@ -7174,6 +7236,51 @@
     "loadFailed": {
       "title": "Deze pagina kon niet worden geladen",
       "help": "Probeer het zo opnieuw."
+    }
+  },
+  "CoreContributor": {
+    "roleTitle": "Rol",
+    "duration": "Duur",
+    "durationValue": "{value} {unit}",
+    "durationUnits": {
+      "days": "Dagen",
+      "weeks": "Weken",
+      "months": "Maanden",
+      "years": "Jaren"
+    },
+    "term": "Termijn",
+    "termRange": "{start} – {end}",
+    "termPending": "Start wanneer het voorstel is aangenomen",
+    "frequency": "Hoe vaak",
+    "frequencies": {
+      "weekly": "Wekelijks",
+      "monthly": "Maandelijks",
+      "quarterly": "Per kwartaal",
+      "annually": "Jaarlijks",
+      "one_time": "Eenmalig"
+    },
+    "compensationPeriod": "Vergoedingsperiode",
+    "periods": {
+      "week": "Per week",
+      "month": "Per maand",
+      "quarter": "Per kwartaal",
+      "year": "Per jaar",
+      "one_time": "Eenmalig bedrag"
+    },
+    "compensation": "Verwachte vergoeding",
+    "payoutRow": "{amount} {token}",
+    "responsibilities": "Verantwoordelijkheden",
+    "proposalRole": "Voorgestelde rol",
+    "backToOverview": "Terug naar overzicht",
+    "notFound": "Deze kernbijdrager is niet gevonden.",
+    "noRoles": "Geen rollen vastgelegd voor dit lid.",
+    "detailIntro": "{name} heeft deze kernbijdrager-rol in de space.",
+    "viewProposal": "Bekijk voorstel",
+    "statuses": {
+      "proposed": "Voorgesteld",
+      "active": "Actief",
+      "rejected": "Afgewezen",
+      "expired": "Beëindigd"
     }
   }
 }

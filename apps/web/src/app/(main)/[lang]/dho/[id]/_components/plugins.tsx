@@ -2,6 +2,7 @@
 
 import {
   ProposeContributionPlugin,
+  CoreContributorPlugin,
   PayForExpensesPlugin,
   DeployFundsPlugin,
   AirdropPlugin,
@@ -30,6 +31,7 @@ import { Person, Space } from '@hypha-platform/core/client';
 
 export const PLUGINS = {
   'propose-contribution': ProposeContributionPlugin,
+  'core-contributor': CoreContributorPlugin,
   'pay-for-expenses': PayForExpensesPlugin,
   'deploy-funds': DeployFundsPlugin,
   airdrop: AirdropPlugin,
