@@ -10,6 +10,7 @@ import {
   proposalTimeLeft,
   type MemberHomeProposal,
 } from '@hypha-platform/core/member-home-feed';
+import { SPACE_SECTION_NAV_ICONS } from '@hypha-platform/epics';
 import type { Locale } from '@hypha-platform/i18n';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -170,6 +171,7 @@ export function HomeProposalsSection({
       <HomeSectionHeader
         id={PROPOSALS_ID}
         title={t('proposalsTitle', { count: proposals.length })}
+        icon={SPACE_SECTION_NAV_ICONS.agreements}
         seeAllHref={`/${lang}/home/proposals`}
       />
       {loading ? (

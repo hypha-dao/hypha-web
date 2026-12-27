@@ -41,6 +41,12 @@ vi.mock('next-themes', () => ({
   useTheme: () => ({ resolvedTheme: 'light' }),
 }));
 vi.mock('@hypha-platform/epics', () => ({
+  SPACE_SECTION_NAV_ICONS: {
+    agreements: () => <svg data-testid="section-icon-agreements" />,
+    quests: () => <svg data-testid="section-icon-quests" />,
+    coherence: () => <svg data-testid="section-icon-coherence" />,
+    calendar: () => <svg data-testid="section-icon-calendar" />,
+  },
   resolveSpaceDisplayLogoUrl: () => null,
   getDhoPathOverview: (lang: string, slug: string) =>
     `/${lang}/dho/${slug}/overview`,
@@ -242,7 +248,6 @@ describe('HomeFeedPage', () => {
       'Member quest sentinel',
     ]);
     expect(rows[0]?.textContent).toContain('roleLead');
-    expect(rows[0]?.textContent).toContain('statusActive');
     expect(rows[1]?.textContent).toContain('roleMember');
     expect(
       screen.getByRole('heading', { level: 3, name: /groupQuestsPartOf/ })
@@ -363,6 +368,47 @@ describe('HomeFeedPage', () => {
       'Task later',
       'Task undated',
     ]);
+  });
+
+  it('shows only active quests on Home, with the role pill and no status tag', () => {
+    gate.feed = homeFeed({
+      quests: [
+        homeQuest({ id: 431, name: 'Active lead', role: 'lead' }),
+        homeQuest({ id: 432, name: 'Paused quest', status: 'paused' }),
+        homeQuest({ id: 433, name: 'Active member', role: 'member' }),
+      ],
+    });
+    render(<HomeFeedPage lang="en" />);
+    const rows = screen.getAllByTestId('home-quest-row');
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Active lead',
+      'Active member',
+    ]);
+    expect(rows[0]?.textContent).toContain('roleLead');
+    expect(rows[1]?.textContent).toContain('roleMember');
+    for (const row of rows) {
+      expect(row.textContent).not.toContain('statusActive');
+    }
+  });
+
+  it('marks Your spaces, Proposals, My adventures and Calls today with the nav icons', () => {
+    gate.feed = homeFeed({
+      milestones: [homeMilestone()],
+    });
+    render(<HomeFeedPage lang="en" />);
+    const header = (id: string) => document.getElementById(id)!.closest('h2')!;
+    expect(
+      header('your-spaces').querySelector('svg.lucide-layout-grid'),
+    ).not.toBeNull();
+    expect(
+      within(header('proposals')).getByTestId('section-icon-agreements'),
+    ).toBeTruthy();
+    expect(
+      within(header('my-adventures')).getByTestId('section-icon-quests'),
+    ).toBeTruthy();
+    expect(
+      within(header('calls-today')).getByTestId('section-icon-calendar'),
+    ).toBeTruthy();
   });
 
   it('keeps the three parts with a quiet line for each empty one', () => {

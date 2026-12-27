@@ -582,14 +582,18 @@ export function leadsFirst<T extends Pick<MemberHomeQuest, 'role'>>(
 }
 
 /**
- * My adventures on Home, in its order: quests the viewer is part of that are
- * under way (active or paused), leads first; open milestones they are
- * responsible for; and open tasks assigned to them.
+ * My adventures on Home, in its order: active quests the viewer is part of
+ * (not paused), leads first; open milestones they are responsible for; and
+ * open tasks assigned to them.
  */
 export function memberHomeAdventures(
   feed: Pick<MemberHomeFeed, 'quests' | 'milestones' | 'tasks'>,
 ): MemberHomeAdventures {
-  const quests = leadsFirst(groupMemberHomeQuests(feed.quests).active);
+  const quests = leadsFirst(
+    groupMemberHomeQuests(feed.quests).active.filter(
+      (quest) => quest.status === 'active',
+    ),
+  );
   return {
     quests,
     milestones: sortMemberHomeMilestones(feed.milestones),

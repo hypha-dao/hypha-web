@@ -17,6 +17,12 @@ vi.mock('next-themes', () => ({
   useTheme: () => ({ resolvedTheme: 'light' }),
 }));
 vi.mock('@hypha-platform/epics', () => ({
+  SPACE_SECTION_NAV_ICONS: {
+    agreements: () => <svg data-testid="section-icon-agreements" />,
+    quests: () => <svg data-testid="section-icon-quests" />,
+    coherence: () => <svg data-testid="section-icon-coherence" />,
+    calendar: () => <svg data-testid="section-icon-calendar" />,
+  },
   resolveSpaceDisplayLogoUrl: () => null,
 }));
 

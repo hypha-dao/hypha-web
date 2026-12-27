@@ -719,7 +719,7 @@ describe('My adventures', () => {
     spaceLogo: logo,
   };
 
-  it('lists quests under way, then milestones, then tasks, and counts all three', () => {
+  it('lists active quests, then milestones, then tasks, and counts all three', () => {
     const adventures = memberHomeAdventures({
       quests: [
         quest({ id: 1, status: 'active' }),
@@ -730,10 +730,10 @@ describe('My adventures', () => {
       milestones: [milestone],
       tasks: [task],
     });
-    expect(adventures.quests.map((entry) => entry.id).sort()).toEqual([1, 2]);
+    expect(adventures.quests.map((entry) => entry.id)).toEqual([1]);
     expect(adventures.milestones).toEqual([milestone]);
     expect(adventures.tasks).toEqual([task]);
-    expect(adventures.total).toBe(4);
+    expect(adventures.total).toBe(3);
   });
 
   it('counts nothing when the viewer has no adventures', () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarDays, CalendarPlus, Video } from 'lucide-react';
+import { CalendarPlus, Video } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   buildScheduledItemJoinPath,
@@ -14,6 +14,7 @@ import {
   memberHomeCallPhase,
   type MemberHomeCall,
 } from '@hypha-platform/core/member-home-feed';
+import { SPACE_SECTION_NAV_ICONS } from '@hypha-platform/epics';
 import type { Locale } from '@hypha-platform/i18n';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -222,7 +223,7 @@ export function HomeCallsSection({
     >
       <HomeSectionHeader
         id={CALLS_TODAY_ID}
-        icon={CalendarDays}
+        icon={SPACE_SECTION_NAV_ICONS.calendar}
         title={t('callsTodayTitle', { count: calls.length })}
         seeAllHref={`/${lang}/home/calls`}
       />

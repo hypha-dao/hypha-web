@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FIXED_NOW, MockLink, homeSignal, translate } from './home-test-utils';
@@ -19,6 +19,12 @@ vi.mock('next-themes', () => ({
 }));
 vi.mock('@hypha-platform/ui', () => ({}));
 vi.mock('@hypha-platform/epics', () => ({
+  SPACE_SECTION_NAV_ICONS: {
+    agreements: () => <svg data-testid="section-icon-agreements" />,
+    quests: () => <svg data-testid="section-icon-quests" />,
+    coherence: () => <svg data-testid="section-icon-coherence" />,
+    calendar: () => <svg data-testid="section-icon-calendar" />,
+  },
   resolveSpaceDisplayLogoUrl: () => null,
   ActionGate: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   getSignalPath: (lang: string, space: string, slug: string) =>
@@ -59,6 +65,7 @@ describe('HomeSignalsSection', () => {
     const heading = screen.getByRole('heading', { level: 2 });
     expect(heading.id).toBe('new-signals');
     expect(heading.textContent).toBe('signalsThisWeekTitle:{"count":2}');
+    expect(within(heading).getByTestId('section-icon-coherence')).toBeTruthy();
     expect(screen.getAllByTestId('home-signal-card')).toHaveLength(2);
   });
 

@@ -47,14 +47,16 @@ function useQuestDateLabel() {
 /**
  * A quest the viewer is part of: title, space, their role, status, one
  * calendar date and the milestone bar. The row and its CTA open the quest in
- * a new tab.
+ * a new tab. Home leaves the status out: it only lists active quests.
  */
 export function HomeQuestRow({
   quest,
   lang,
+  showStatus = true,
 }: {
   quest: MemberHomeQuest;
   lang: Locale;
+  showStatus?: boolean;
 }) {
   const t = useTranslations('HomeFeed');
   const dateLabel = useQuestDateLabel()(quest);
@@ -88,7 +90,7 @@ export function HomeQuestRow({
           <HomeTag>
             {quest.role === 'lead' ? t('roleLead') : t('roleMember')}
           </HomeTag>
-          <HomeTag>{tag}</HomeTag>
+          {showStatus ? <HomeTag>{tag}</HomeTag> : null}
           {dateLabel ? (
             <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground">
               <Calendar className="size-3" strokeWidth={1.5} aria-hidden />
@@ -140,14 +142,21 @@ export function HomeQuestRow({
 export function HomeQuestList({
   quests,
   lang,
+  showStatus,
 }: {
   quests: MemberHomeQuest[];
   lang: Locale;
+  showStatus?: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-col border border-border">
       {quests.map((quest) => (
-        <HomeQuestRow key={quest.id} quest={quest} lang={lang} />
+        <HomeQuestRow
+          key={quest.id}
+          quest={quest}
+          lang={lang}
+          showStatus={showStatus}
+        />
       ))}
     </div>
   );

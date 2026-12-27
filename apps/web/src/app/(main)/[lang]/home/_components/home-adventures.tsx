@@ -12,6 +12,7 @@ import {
 } from '@hypha-platform/core/member-home-feed';
 import { spaceQuestDetailHref } from '@hypha-platform/core/client';
 import { formatQuestTargetShort } from '@hypha-platform/core/space/overview-ops';
+import { SPACE_SECTION_NAV_ICONS } from '@hypha-platform/epics';
 import type { Locale } from '@hypha-platform/i18n';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -322,6 +323,7 @@ export function HomeAdventuresSection({
       <HomeSectionHeader
         id={MY_ADVENTURES_ID}
         title={t('myAdventuresTitle', { count: adventures.total })}
+        icon={SPACE_SECTION_NAV_ICONS.quests}
         seeAllHref={`/${lang}/home/adventures`}
       />
       {loading ? (
@@ -354,7 +356,11 @@ export function HomeAdventuresSection({
               peek={24}
               label={t('groupQuestsPartOf')}
             >
-              <HomeQuestList quests={adventures.quests} lang={lang} />
+              <HomeQuestList
+                quests={adventures.quests}
+                lang={lang}
+                showStatus={false}
+              />
             </HomeScrollList>
           </HomeAdventureGroup>
           <HomeAdventureGroup

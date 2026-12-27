@@ -13,6 +13,7 @@ import {
   signalOneLiner,
   SignalTypeBadge,
   SignalUpvoteButton,
+  SPACE_SECTION_NAV_ICONS,
   useSignalRoomActivity,
   useSignalVotingMode,
   type SignalRoomActivity,
@@ -223,6 +224,7 @@ export function HomeSignalsSection({
       <HomeSectionHeader
         id={NEW_SIGNALS_ID}
         title={t('signalsThisWeekTitle', { count: total })}
+        icon={SPACE_SECTION_NAV_ICONS.coherence}
         seeAllHref={`/${lang}/home/signals`}
       />
       {loading ? (

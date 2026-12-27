@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, LayoutGrid } from 'lucide-react';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import {
   sortMemberHomeSpaces,
@@ -55,6 +55,7 @@ export function HomeYourSpaces({
       <HomeSectionHeader
         id={YOUR_SPACES_ID}
         title={t('yourSpaces', { count: spaces.length })}
+        icon={LayoutGrid}
       />
       <ul className="home-rail -mx-1 flex min-w-0 snap-x gap-4 overflow-x-auto px-1 pb-1">
         {ordered.map((space) => {
