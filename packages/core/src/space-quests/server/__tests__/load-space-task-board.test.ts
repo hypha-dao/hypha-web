@@ -1,0 +1,72 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+
+const syncSpaceQuestProposalStatuses = vi.hoisted(() => vi.fn());
+const listSpaceQuests = vi.hoisted(() => vi.fn());
+const listSpaceTaskBoardTasks = vi.hoisted(() => vi.fn());
+
+vi.mock('../sync-proposal-status', () => ({ syncSpaceQuestProposalStatuses }));
+vi.mock('../queries', () => ({ listSpaceQuests }));
+vi.mock('../task-queries', () => ({ listSpaceTaskBoardTasks }));
+
+import { loadSpaceTaskBoard } from '../load-space-task-board';
+
+const db = {} as never;
+const active = {
+  id: 9,
+  slug: 'soil',
+  name: 'Soil',
+  status: 'active',
+  milestones: [],
+};
+const archived = { ...active, id: 8, slug: 'old', status: 'archived' };
+const task = { id: 1, questId: 9, title: 'Dig', status: 'todo' };
+
+describe('loadSpaceTaskBoard', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    listSpaceTaskBoardTasks.mockResolvedValue([task]);
+  });
+
+  it('reads the tasks of the quests that get a swimlane', async () => {
+    syncSpaceQuestProposalStatuses.mockResolvedValue({
+      spaceSlug: 'garden',
+      quests: [archived, active],
+    });
+
+    const board = await loadSpaceTaskBoard({ spaceSlug: 'garden' }, { db });
+
+    expect(listSpaceTaskBoardTasks).toHaveBeenCalledWith(
+      { questIds: [9] },
+      { db },
+    );
+    expect(board).toMatchObject({
+      spaceSlug: 'garden',
+      lanes: [{ slug: 'soil', tasks: [task] }],
+    });
+    expect(listSpaceQuests).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the stored quests when the proposal sync throws', async () => {
+    syncSpaceQuestProposalStatuses.mockRejectedValue(new Error('rpc timeout'));
+    listSpaceQuests.mockResolvedValue({
+      spaceSlug: 'garden',
+      quests: [active],
+    });
+
+    const board = await loadSpaceTaskBoard({ spaceSlug: 'garden' }, { db });
+
+    expect(board?.lanes.map((lane) => lane.slug)).toEqual(['soil']);
+  });
+
+  it('is null when the space does not exist', async () => {
+    syncSpaceQuestProposalStatuses.mockResolvedValue(null);
+
+    expect(
+      await loadSpaceTaskBoard({ spaceSlug: 'nowhere' }, { db }),
+    ).toBeNull();
+    expect(listSpaceTaskBoardTasks).not.toHaveBeenCalled();
+  });
+});

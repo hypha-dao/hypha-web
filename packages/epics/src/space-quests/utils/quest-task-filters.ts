@@ -173,10 +173,10 @@ export function filterQuestTasks(
   });
 }
 
-export function groupQuestTasksByStatus(
-  tasks: readonly QuestTaskRecord[],
-): Record<QuestTaskStatus, QuestTaskRecord[]> {
-  const groups: Record<QuestTaskStatus, QuestTaskRecord[]> = {
+export function groupQuestTasksByStatus<
+  T extends Pick<QuestTaskRecord, 'status'>,
+>(tasks: readonly T[]): Record<QuestTaskStatus, T[]> {
+  const groups: Record<QuestTaskStatus, T[]> = {
     todo: [],
     in_progress: [],
     in_review: [],

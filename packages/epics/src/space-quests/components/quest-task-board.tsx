@@ -21,13 +21,10 @@ import {
   useIsMobile,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { MessageSquare, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  SIGNAL_KANBAN_COLUMN_SHELL_CLASS,
-  SIGNAL_KANBAN_TASK_CARD_SHELL_CLASS,
-} from '../../coherence/utils/signal-board-layout';
+import { SIGNAL_KANBAN_COLUMN_SHELL_CLASS } from '../../coherence/utils/signal-board-layout';
 import { SignalColumnShell } from '../../coherence/components/signal-column-shell';
 import { SignalStatusCardStack } from '../../coherence/components/signal-status-card-stack';
 import {
@@ -43,10 +40,7 @@ import {
   groupQuestTasksByStatus,
   type QuestTaskBoardFilters,
 } from '../utils/quest-task-filters';
-import {
-  QuestTaskAssigneeAvatars,
-  QuestTaskTypeTag,
-} from './quest-task-chrome';
+import { QUEST_TASK_CARD_CLASS, QuestTaskCardContent } from './quest-task-card';
 
 const TASK_BOARD_MOBILE_STATUS_KEY = 'quest-task-board-mobile-status';
 const TASK_BOARD_FILTER_CONTROL_CLASS = 'rounded-none';
@@ -67,15 +61,6 @@ function resolveStoredMobileStatus(storageKey: string): QuestTaskStatus {
     // sessionStorage may be unavailable
   }
   return 'todo';
-}
-
-function milestoneLabel(
-  task: QuestTaskRecord,
-  milestones: readonly QuestMilestoneRecord[],
-): string {
-  const milestone = milestones.find((item) => item.id === task.milestoneId);
-  if (!milestone) return '';
-  return `M${milestone.order} · ${milestone.name}`;
 }
 
 export function QuestTaskBoard({
@@ -495,31 +480,13 @@ export function QuestTaskBoard({
                         : undefined
                     }
                     className={cn(
-                      'w-full border border-border bg-background p-3 text-left hover:border-foreground/40',
-                      SIGNAL_KANBAN_TASK_CARD_SHELL_CLASS,
+                      QUEST_TASK_CARD_CLASS,
                       draggingTask?.slug === task.slug &&
                         'opacity-40 scale-[0.98]',
                     )}
                     data-testid={`quest-task-card-${task.slug}`}
                   >
-                    <p className="line-clamp-2 text-sm font-medium text-foreground">
-                      {task.title}
-                    </p>
-                    <p className="mt-1 truncate text-[11px] text-neutral-11">
-                      {milestoneLabel(task, milestones)}
-                    </p>
-                    <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-                      <span className="flex items-center gap-2">
-                        <QuestTaskTypeTag type={task.type} />
-                        {task.messageCount > 0 ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-neutral-11">
-                            <MessageSquare className="size-3.5" />
-                            {task.messageCount}
-                          </span>
-                        ) : null}
-                      </span>
-                      <QuestTaskAssigneeAvatars assignees={task.assignees} />
-                    </div>
+                    <QuestTaskCardContent task={task} milestones={milestones} />
                   </button>
                 ))}
                 {columnTasks.length === 0 && !showPlaceholder ? (
