@@ -20,7 +20,10 @@ export type SpaceTaskBoardTask = Pick<
   | 'messageCount'
 >;
 
-export type SpaceTaskBoardQuestStatus = Exclude<QuestListFilter, 'rejected'>;
+export type SpaceTaskBoardQuestStatus = Exclude<
+  QuestListFilter,
+  'completed' | 'rejected'
+>;
 
 /** One swimlane: a quest and its tasks. */
 export type SpaceTaskBoardLane = Pick<QuestRecord, 'id' | 'slug' | 'name'> & {
@@ -48,13 +51,15 @@ type TaskBoardQuest = Pick<
 
 /**
  * The status a quest has on the Task Board, or null when it gets no swimlane.
- * Archived, rejected and unpublished quests are not work the space is doing.
+ * Completed, archived, rejected and unpublished quests are not work the space
+ * is doing.
  */
 export function spaceTaskBoardQuestStatus(
   quest: TaskBoardQuest,
 ): SpaceTaskBoardQuestStatus | null {
   const bucket = questListBucket(quest);
-  return bucket === 'archived' ||
+  return bucket === 'completed' ||
+    bucket === 'archived' ||
     bucket === 'unpublished' ||
     bucket === 'rejected'
     ? null

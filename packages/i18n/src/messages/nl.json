@@ -2717,7 +2717,7 @@
     "escrowDepositInsufficientWallet": "Uw portemonneesaldo is lager dan het vereiste bedrag.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Schakel een Kanban-pipeline in voor deze ruimte. Standaard uit.",
-    "taskBoardEnabledDescription": "Toon de taken van alle quests in deze ruimte op één bord. Standaard uit.",
+    "taskBoardEnabledDescription": "Toon de taken van alle open quests in deze ruimte op één bord. Standaard uit.",
     "screensTitle": "Schermen",
     "screensDescription": "Hernoem, sorteer of verberg schermen. Een eigen naam wordt naar de andere talen vertaald.",
     "screensNamePlaceholder": "Schermnaam",
@@ -6570,8 +6570,8 @@
     "taskBoard": {
       "loading": "Taken laden...",
       "loadFailed": "Taken konden niet worden geladen.",
-      "emptyTitle": "Nog geen taken",
-      "emptyDescription": "Taken uit de quests van deze ruimte verschijnen hier, met één baan per quest.",
+      "emptyTitle": "Geen taken om te tonen",
+      "emptyDescription": "Taken uit de quests van deze ruimte verschijnen hier, met één baan per quest. Voltooide quests worden niet getoond.",
       "openQuest": "Quest openen",
       "laneExpand": "Quest uitklappen",
       "laneCollapse": "Quest inklappen"

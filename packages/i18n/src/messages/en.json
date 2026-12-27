@@ -2745,7 +2745,7 @@
     "escrowDepositInsufficientWallet": "Your wallet balance is below the required amount.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Enable a Kanban pipeline for this space. Off by default.",
-    "taskBoardEnabledDescription": "Show the tasks from all quests in this space on one board. Off by default.",
+    "taskBoardEnabledDescription": "Show the tasks from all open quests in this space on one board. Off by default.",
     "screensTitle": "Screens",
     "screensDescription": "Rename, reorder, or hide screens. A custom name is translated into the other languages.",
     "screensNamePlaceholder": "Screen name",
@@ -6586,8 +6586,8 @@
     "taskBoard": {
       "loading": "Loading tasks...",
       "loadFailed": "Tasks could not be loaded.",
-      "emptyTitle": "No tasks yet",
-      "emptyDescription": "Tasks added to this space's quests show up here, one swimlane per quest.",
+      "emptyTitle": "No tasks to show",
+      "emptyDescription": "Tasks added to this space's quests show up here, one swimlane per quest. Completed quests are not shown.",
       "openQuest": "Open quest",
       "laneExpand": "Expand quest",
       "laneCollapse": "Collapse quest"

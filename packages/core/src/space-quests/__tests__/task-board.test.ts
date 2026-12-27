@@ -38,7 +38,6 @@ describe('buildSpaceTaskBoardLanes', () => {
   it('gives each quest its own tasks, active quests first', () => {
     const lanes = buildSpaceTaskBoardLanes(
       [
-        quest(1, { status: 'completed' }),
         quest(2, { status: 'paused' }),
         quest(3, {
           status: 'proposed',
@@ -48,14 +47,7 @@ describe('buildSpaceTaskBoardLanes', () => {
         quest(4),
         quest(5),
       ],
-      [
-        task(10, 5),
-        task(11, 1),
-        task(12, 4),
-        task(13, 5),
-        task(14, 2),
-        task(15, 3),
-      ],
+      [task(10, 5), task(12, 4), task(13, 5), task(14, 2), task(15, 3)],
     );
     expect(
       lanes.map((lane) => [
@@ -68,11 +60,10 @@ describe('buildSpaceTaskBoardLanes', () => {
       ['quest-5', 'active', [10, 13]],
       ['quest-3', 'proposed', [15]],
       ['quest-2', 'paused', [14]],
-      ['quest-1', 'completed', [11]],
     ]);
   });
 
-  it('leaves out archived, rejected and unpublished quests, and quests without tasks', () => {
+  it('leaves out completed, archived, rejected and unpublished quests, and quests without tasks', () => {
     const lanes = buildSpaceTaskBoardLanes(
       [
         quest(1, { status: 'archived' }),
@@ -84,8 +75,9 @@ describe('buildSpaceTaskBoardLanes', () => {
         quest(3, { status: 'proposed' }),
         quest(4),
         quest(5),
+        quest(6, { status: 'completed' }),
       ],
-      [task(10, 1), task(11, 2), task(12, 3), task(13, 5)],
+      [task(10, 1), task(11, 2), task(12, 3), task(13, 5), task(14, 6)],
     );
     expect(lanes.map((lane) => lane.slug)).toEqual(['quest-5']);
   });

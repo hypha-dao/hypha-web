@@ -2145,7 +2145,7 @@
     "escrowDepositInsufficientWallet": "Le solde de votre portefeuille est inférieur au montant requis.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Activez un pipeline Kanban pour cet espace. Désactivé par défaut.",
-    "taskBoardEnabledDescription": "Affiche les tâches de toutes les quêtes de cet espace sur un seul tableau. Désactivé par défaut.",
+    "taskBoardEnabledDescription": "Affiche les tâches de toutes les quêtes ouvertes de cet espace sur un seul tableau. Désactivé par défaut.",
     "screensTitle": "Écrans",
     "screensDescription": "Renomme, réordonne ou masque les écrans. Un nom personnalisé est traduit dans les autres langues.",
     "screensNamePlaceholder": "Nom de l'écran",
@@ -6564,8 +6564,8 @@
     "taskBoard": {
       "loading": "Chargement des tâches...",
       "loadFailed": "Impossible de charger les tâches.",
-      "emptyTitle": "Aucune tâche pour le moment",
-      "emptyDescription": "Les tâches des quêtes de cet espace apparaissent ici, avec un couloir par quête.",
+      "emptyTitle": "Aucune tâche à afficher",
+      "emptyDescription": "Les tâches des quêtes de cet espace apparaissent ici, avec un couloir par quête. Les quêtes terminées ne sont pas affichées.",
       "openQuest": "Ouvrir la quête",
       "laneExpand": "Développer la quête",
       "laneCollapse": "Réduire la quête"
