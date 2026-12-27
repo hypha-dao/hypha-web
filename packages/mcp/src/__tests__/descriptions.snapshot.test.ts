@@ -32,6 +32,8 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_list_proposals',
       'hypha_get_my_membership',
       'hypha_list_members',
+      'hypha_list_chats',
+      'hypha_list_chat_messages',
       'hypha_get_my_vote',
       'hypha_list_signals',
       'hypha_get_signal',
@@ -80,7 +82,7 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_update_deal',
       'hypha_delete_deal',
     ]);
-    expect(names).toHaveLength(40);
+    expect(names).toHaveLength(42);
   });
 
   it('with writes off, every tool is read-only and closed-world', async () => {

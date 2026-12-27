@@ -45,3 +45,77 @@ export function decodeCursor(cursor: string | undefined): number | null {
     return null;
   }
 }
+
+const ROOM_ID = /^![^\s]{1,254}$/;
+
+/** Opaque id of a Messages chat. The room id never appears as a tool field. */
+export function encodeChatId(roomId: string): string {
+  return Buffer.from(JSON.stringify({ r: roomId })).toString('base64url');
+}
+
+/**
+ * `undefined`: no chat; `null`: not a valid one.
+ */
+export function decodeChatId(
+  chatId: string | undefined,
+): string | undefined | null {
+  if (chatId === undefined) return undefined;
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(chatId, 'base64url').toString('utf8'),
+    );
+    return typeof parsed?.r === 'string' && ROOM_ID.test(parsed.r)
+      ? parsed.r
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export type ChatMessagesCursor = {
+  sentAtMs: number;
+  messageId: string;
+  chatId: string;
+};
+
+export function encodeChatMessagesCursor(cursor: ChatMessagesCursor): string {
+  return Buffer.from(
+    JSON.stringify({
+      t: cursor.sentAtMs,
+      m: cursor.messageId,
+      c: cursor.chatId,
+    }),
+  ).toString('base64url');
+}
+
+/**
+ * `undefined`: no cursor; `null`: not a valid one.
+ */
+export function decodeChatMessagesCursor(
+  cursor: string | undefined,
+): ChatMessagesCursor | undefined | null {
+  if (cursor === undefined) return undefined;
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(cursor, 'base64url').toString('utf8'),
+    );
+    if (!Number.isInteger(parsed?.t) || parsed.t < 0) return null;
+    if (
+      typeof parsed?.m !== 'string' ||
+      parsed.m.length < 1 ||
+      parsed.m.length > 255
+    ) {
+      return null;
+    }
+    if (
+      typeof parsed?.c !== 'string' ||
+      parsed.c.length < 1 ||
+      parsed.c.length > 500
+    ) {
+      return null;
+    }
+    return { sentAtMs: parsed.t, messageId: parsed.m, chatId: parsed.c };
+  } catch {
+    return null;
+  }
+}

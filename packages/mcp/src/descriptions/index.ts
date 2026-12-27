@@ -8,7 +8,7 @@
  */
 import { AGENT_INSTRUCTIONS } from './agent-guide';
 
-export const DESCRIPTIONS_VERSION = '1.28.0';
+export const DESCRIPTIONS_VERSION = '1.29.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -62,7 +62,8 @@ export const SERVER_INSTRUCTIONS = [
   'A quest draft is not a quest: space members can open and complete it together in Hypha, then submit it for the space to vote on.',
   'Compass is a space’s Mission, Vision, Strategy, Short-term goals, Key repositories and any sections members added. A draft is not official until the space votes on it in Hypha; an AI app cannot cast that vote.',
   'Pipeline is a space’s Kanban of opportunities (deals): tracks and stages the space configures. It is off until the space turns it on. Opportunities are identified by a numeric `dealId`, never guessed; list them with `hypha_list_deals`. People on a deal are named by the `handle` that `hypha_list_members` gives.',
-  'Every space, proposal, signal, quest, Compass section and Pipeline opportunity carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
+  'Messages are the user’s direct messages and group chats in Hypha, not a space’s Signals or Compass discussions. List them with `hypha_list_chats` and read what was said with `hypha_list_chat_messages`. Only the chats the user can already see in Hypha are returned.',
+  'Every space, proposal, signal, quest, Compass section, Pipeline opportunity and Messages chat carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
   AGENT_INSTRUCTIONS,
   BOARD_LINE,
   LINKS_LINE,
@@ -76,6 +77,8 @@ export const TOOL_ORDER = [
   'hypha_list_proposals',
   'hypha_get_my_membership',
   'hypha_list_members',
+  'hypha_list_chats',
+  'hypha_list_chat_messages',
   'hypha_get_my_vote',
   'hypha_list_signals',
   'hypha_get_signal',
@@ -264,6 +267,87 @@ export const TOOLS = {
       cursor:
         'Optional: the `nextCursor` of the previous page. Leave it out for the first page.',
       pageSize: 'Optional: entries per page, 1 to 100. Default 50.',
+    },
+  },
+  hypha_list_chats: {
+    title: 'List the user’s Messages chats',
+    description: [
+      'List the signed-in user’s Hypha Messages: their direct messages and group chats.',
+      'Use it to see which chats they have, whether each is a direct message (`kind: dm`) or a group (`kind: group`), and who is in it. People appear by profile name and handle, with a link to their profile when they have one. `isMe` marks the signed-in user.',
+      'Only chats they can already see in Hypha are returned: rooms they have joined. Space channels and the discussion of a signal or a Compass section are not Messages; read those with the space tools. Archived groups are left out (they live on the archived tab in Hypha).',
+      'Take `chatId` from this list when you read messages with `hypha_list_chat_messages`. Never guess a `chatId`.',
+      'The user’s Hypha chat must be connected (it is created when they first open Messages or a chat in Hypha).',
+      'Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      chatId:
+        'Pass this to `hypha_list_chat_messages`. Not for showing to the user; share the `url` instead.',
+      kind: '`dm`: a direct message with one other person. `group`: a group chat.',
+      url: 'Opens this chat in Hypha Messages.',
+      memberCount:
+        'How many people are in the chat, the Hypha bot not counted.',
+      people: 'Who is in the chat, the signed-in user included.',
+      personUrl:
+        'The person’s profile page in Hypha; null when they have no usable handle.',
+      isMe: 'True for the signed-in user.',
+      personText:
+        'Text written by the person, sanitised: `name` (their full name, else their nickname) and `handle` (the last part of their profile link). Either is null when unknown or when it looks like an address or an id.',
+      titleText:
+        'The group’s name, or the other person’s name for a direct message.',
+      truncated:
+        'True when the user has more joined rooms than one read covers; the list still has every Messages chat among those that were read.',
+    },
+    params: {
+      kind: 'Optional: `dm` for direct messages only, `group` for group chats only. Default: both.',
+      cursor: 'Paging cursor: the `nextCursor` of the previous result.',
+      pageSize: 'Chats per page, 1 to 50. Default 20.',
+    },
+  },
+  hypha_list_chat_messages: {
+    title: 'Read Messages in a time window',
+    description: [
+      'Read what people said in the signed-in user’s Hypha Messages: direct messages and group chats, newest first.',
+      'Use it to tell the user what is new, or to scan a window (for example the last hour or the last 24 hours) and act only when needed. Hypha gives no summary of its own.',
+      'Pass `since` (an ISO 8601 datetime) to read only messages sent at or after that instant, for example the `asOf` of the previous check. Pass `lookbackHours` for the last N hours (1 to 168). When neither is set, the last 24 hours are used. When both are set, the later start of the two wins. `until` (ISO 8601) caps the end of the window; it defaults to now.',
+      'Omit `chatId` to read across every Messages chat the user can see in Hypha. Pass `chatId` from `hypha_list_chats` to read one chat, including an archived group they still belong to. Never guess a `chatId`.',
+      'Each item names the chat, the sender, the time and the text, and carries a `url` that opens that message in Hypha. Edited messages show their latest text; deleted ones are left out. Attachments are counted by kind, not returned. People mentioned in a text appear by name, or as `@member` when the name is not known.',
+      'Space channels and the discussion of a signal or a Compass section are not Messages. Reading never adds the user to a chat and tells nobody.',
+      'The user’s Hypha chat must be connected (it is created when they first open Messages or a chat in Hypha).',
+      'Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      chatId:
+        'The chat this message belongs to, as `hypha_list_chats` returns it.',
+      messageId:
+        'Identifies the message inside the chat. Not for showing to the user.',
+      kind: '`dm`: a direct message. `group`: a group chat.',
+      url: 'Opens this message in Hypha Messages.',
+      isMine: 'True when the user wrote it.',
+      edited: 'True when the author changed it after sending.',
+      authorKind:
+        '`person`: a Hypha member, named in `userText.authorName`. `hypha`: written by Hypha itself, not by a person. `unknown`: the author is not known to Hypha any more.',
+      attachments: 'How many attachments of each kind it carries.',
+      userText: USER_TEXT_FIELD,
+      truncated:
+        'True when more messages exist in the window than one read covers; pass `cursor` for the next (older) page of what was read, and the user can read the rest in Hypha.',
+      since: 'Start of the window that was applied, as ISO 8601.',
+      until: 'End of the window that was applied, as ISO 8601.',
+    },
+    params: {
+      chatId:
+        'Optional: one chat from `hypha_list_chats`. Omit to read across all of the user’s Messages chats.',
+      kind: 'Optional: `dm` or `group`, only when `chatId` is omitted. Default: both.',
+      since:
+        'Optional: ISO 8601 datetime. Only messages sent at or after this instant. Use the previous check’s `asOf` to poll what is new. Combine with `lookbackHours`: the later start wins.',
+      until:
+        'Optional: ISO 8601 datetime. Only messages sent at or before this instant. Default: now.',
+      lookbackHours:
+        'Optional: last N hours, 1 to 168. Default 24 when `since` is also omitted. Ignored as a start when `since` is later than N hours ago.',
+      cursor:
+        'Paging cursor: the `nextCursor` of the previous result, for older messages in the same window.',
+      pageSize: 'Messages per page, 1 to 50. Default 20.',
     },
   },
   hypha_list_signals: {
@@ -1421,6 +1505,22 @@ export const ERRORS = {
   /** `needsMyResponse` in a space the person did not choose: mentions come from their own chat. */
   attentionNotChosen:
     'The user did not choose this space for this app, so their mentions there cannot be read. `order: relevance` without `needsMyResponse` still works, only without mentions.',
+  invalidChatId:
+    'That chat is not valid. Take `chatId` from `hypha_list_chats`.',
+  invalidTimeWindow:
+    'The time window is empty: `until` is before the start of the window. Adjust `since`, `lookbackHours` or `until`.',
+  /**
+   * Messages cannot be read because the user's chat is not connected. Same causes as
+   * `notLinked`, worded for a read of their direct messages and group chats.
+   */
+  messagesNotLinked: {
+    no_account:
+      'Hypha cannot read Messages because the user’s Hypha chat is not connected here. Ask them to open Messages in Hypha once, then try again.',
+    session_failed:
+      'Hypha cannot read Messages because the user’s Hypha chat session has ended. Opening Messages in Hypha reconnects it: ask them to do that, then try again.',
+    unmatched:
+      'Hypha could not use the user’s chat account from here, so Messages cannot be read. Opening Messages in Hypha will not fix this: it is a problem on Hypha’s side that the Hypha team has to look at. Tell the user so, and do not try again.',
+  },
   noWallet:
     'Hypha could not find a wallet linked to your profile, so it cannot check your membership or voting power. Link a wallet in Hypha first.',
   creatorOnly: {

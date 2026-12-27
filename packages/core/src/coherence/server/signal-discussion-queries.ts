@@ -198,3 +198,43 @@ export async function selectMatrixAccountNames(
   }
   return out;
 }
+
+/** Profile name and handle of a Matrix account. An account with no link is absent. */
+export type MatrixAccountPerson = {
+  name: string | null;
+  surname: string | null;
+  nickname: string | null;
+  slug: string | null;
+};
+
+/**
+ * Profile fields of Matrix accounts, for naming people in Messages. Lookup by the account id
+ * until #2809. An account with no link is absent.
+ */
+export async function selectMatrixAccountPeople(
+  { matrixUserIds }: { matrixUserIds: string[] },
+  { db }: DbConfig,
+): Promise<Map<string, MatrixAccountPerson>> {
+  const out = new Map<string, MatrixAccountPerson>();
+  if (matrixUserIds.length === 0) return out;
+  const rows = await db
+    .select({
+      matrixUserId: matrixUserLinks.matrixUserId,
+      name: people.name,
+      surname: people.surname,
+      nickname: people.nickname,
+      slug: people.slug,
+    })
+    .from(matrixUserLinks)
+    .innerJoin(people, eq(people.sub, matrixUserLinks.privyUserId))
+    .where(inArray(matrixUserLinks.matrixUserId, matrixUserIds));
+  for (const row of rows) {
+    out.set(row.matrixUserId, {
+      name: row.name,
+      surname: row.surname,
+      nickname: row.nickname,
+      slug: row.slug,
+    });
+  }
+  return out;
+}

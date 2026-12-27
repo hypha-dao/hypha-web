@@ -1,0 +1,225 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+const openPerson = vi.fn();
+vi.mock('../../data-access/person-matrix', async () => ({
+  MatrixRequestError: (await import('../../matrix/server/room-session'))
+    .MatrixRequestError,
+  openPersonMatrix: (_r: unknown, ...a: unknown[]) => openPerson(...a),
+  openBotMatrix: () => {
+    throw new Error('Messages must never use the bot preview');
+  },
+  joinPersonToRoom: () => {
+    throw new Error('a read must never join');
+  },
+}));
+const people = vi.fn();
+vi.mock('../../data-access/signal-discussions', () => ({
+  selectMatrixAccountPeople: (_r: unknown, ...a: unknown[]) => people(...a),
+}));
+
+import { listChatMessages } from '../list-chat-messages';
+import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
+
+const TEST_CHANNEL_ID = 'test-channel';
+const NOW = Date.parse('2026-12-27T12:00:00.000Z');
+const HOUR = 60 * 60 * 1000;
+const ME = '@prod_privy_did_privy_me:matrix.example';
+const ANA = '@prod_privy_did_privy_ana:matrix.example';
+const DM = '!dm:matrix.example';
+const GROUP = '!group:matrix.example';
+const SIGNAL = '!signal:matrix.example';
+const ARCHIVED = '!archived:matrix.example';
+const OUTSIDE = '!outside:matrix.example';
+
+const caller = {
+  kind: 'user',
+  person: { id: 7 },
+  address: '0x00000000000000000000000000000000000000aa',
+  via: { clientId: 'c', scopes: ['spaces:read'], spaceGrants: null },
+} as never;
+
+const message = (
+  id: string,
+  body: string,
+  ts: number,
+  sender = ANA,
+  roomId?: string,
+) => ({
+  type: 'm.room.message',
+  event_id: id,
+  sender,
+  origin_server_ts: ts,
+  content: { msgtype: 'm.text', body },
+  roomId,
+});
+
+const session = (over: Record<string, unknown> = {}) => ({
+  joinedRooms: vi.fn(async () => [DM, GROUP, SIGNAL, ARCHIVED]),
+  joinedMembers: vi.fn(async (roomId: string) => {
+    if (roomId === DM) {
+      return [
+        { userId: ME, displayName: 'Me' },
+        { userId: ANA, displayName: 'Ana' },
+      ];
+    }
+    return [
+      { userId: ME, displayName: 'Me' },
+      { userId: ANA, displayName: 'Ana' },
+    ];
+  }),
+  roomType: vi.fn(async (roomId: string) => {
+    if (roomId === DM) return HYPHA_ROOM_TYPES.dm;
+    if (roomId === GROUP || roomId === ARCHIVED) return HYPHA_ROOM_TYPES.group;
+    if (roomId === SIGNAL) return HYPHA_ROOM_TYPES.signal;
+    return null;
+  }),
+  state: vi.fn(async (roomId: string, type: string) => {
+    if (type === 'io.hypha.room.archived') {
+      return roomId === ARCHIVED ? { archived: true } : null;
+    }
+    if (type === 'm.room.name') {
+      return roomId === GROUP ? { name: 'Water' } : { name: 'Old' };
+    }
+    return null;
+  }),
+  messages: vi.fn(async (roomId: string) => {
+    const hourAgo = NOW - HOUR;
+    const twoHours = NOW - 2 * HOUR;
+    const dayAgo = NOW - 25 * HOUR;
+    if (roomId === DM) {
+      return {
+        chunk: [
+          message('$fresh', 'hello', hourAgo, ANA),
+          message('$old', 'yesterday', dayAgo, ME),
+        ],
+        end: null,
+      };
+    }
+    if (roomId === GROUP) {
+      return {
+        chunk: [message('$g1', 'group hi', twoHours, ME)],
+        end: null,
+      };
+    }
+    if (roomId === ARCHIVED) {
+      return {
+        chunk: [message('$a1', 'archived hi', hourAgo, ANA)],
+        end: null,
+      };
+    }
+    return { chunk: [message('$s1', 'signal', hourAgo, ANA)], end: null };
+  }),
+  send: vi.fn(),
+  join: vi.fn(),
+  ...over,
+});
+
+let mine: ReturnType<typeof session>;
+const run = (input: Record<string, unknown> = {}, c: unknown = caller) =>
+  listChatMessages(
+    { pageSize: 20, ...input } as never,
+    { actor: c as never, channelId: TEST_CHANNEL_ID },
+    { environment: 'production', now: () => NOW },
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  mine = session();
+  openPerson.mockResolvedValue({
+    matrixUserIds: [ME],
+    session: { kind: 'ok', matrixUserId: ME, session: mine },
+  });
+  people.mockResolvedValue(
+    new Map([
+      [ME, { name: 'Ivy', surname: 'Me', nickname: null, slug: 'ivy' }],
+      [ANA, { name: 'Ana', surname: 'Example', nickname: null, slug: 'ana' }],
+    ]),
+  );
+});
+
+describe('listChatMessages', () => {
+  it('defaults to the last 24 hours across visible chats, newest first', async () => {
+    const r = await run();
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.items.map((m) => m.id)).toEqual(['$fresh', '$g1']);
+    expect(r.data.items.map((m) => m.kind)).toEqual(['dm', 'group']);
+    expect(r.data.items[0]?.authorName).toBe('Ana Example');
+    expect(r.data.items[0]?.text).toBe('hello');
+    expect(r.data.items[1]?.isMine).toBe(true);
+    expect(r.data.items.some((m) => m.id === '$old')).toBe(false);
+    expect(r.data.items.some((m) => m.roomId === SIGNAL)).toBe(false);
+    expect(r.data.items.some((m) => m.roomId === ARCHIVED)).toBe(false);
+    expect(JSON.stringify(r.data.items.map((m) => m.text))).not.toContain(ME);
+    expect(mine.join).not.toHaveBeenCalled();
+    expect(mine.messages).not.toHaveBeenCalledWith(SIGNAL, expect.anything());
+  });
+
+  it('filters with since, lookbackHours, and their intersection', async () => {
+    const since = new Date(NOW - 90 * 60 * 1000);
+    const bySince = await run({ since });
+    expect(bySince.ok).toBe(true);
+    if (!bySince.ok) return;
+    expect(bySince.data.items.map((m) => m.id)).toEqual(['$fresh']);
+
+    const lastHour = await run({ lookbackHours: 1 });
+    expect(lastHour.ok).toBe(true);
+    if (!lastHour.ok) return;
+    expect(lastHour.data.items.map((m) => m.id)).toEqual(['$fresh']);
+
+    const intersection = await run({
+      since: new Date(NOW - 3 * HOUR),
+      lookbackHours: 1,
+    });
+    expect(intersection.ok).toBe(true);
+    if (!intersection.ok) return;
+    expect(intersection.data.items.map((m) => m.id)).toEqual(['$fresh']);
+    expect(Date.parse(intersection.data.since)).toBe(NOW - HOUR);
+  });
+
+  it('pages newest-first and keeps a named archived chat in scope', async () => {
+    const page = await run({ pageSize: 1 });
+    expect(page.ok).toBe(true);
+    if (!page.ok) return;
+    expect(page.data.items.map((m) => m.id)).toEqual(['$fresh']);
+    expect(page.data.nextAfter).toEqual({
+      sentAtMs: NOW - HOUR,
+      messageId: '$fresh',
+      roomId: DM,
+    });
+    const next = await run({ pageSize: 1, after: page.data.nextAfter });
+    expect(next.ok).toBe(true);
+    if (!next.ok) return;
+    expect(next.data.items.map((m) => m.id)).toEqual(['$g1']);
+
+    const archived = await run({ roomId: ARCHIVED });
+    expect(archived.ok).toBe(true);
+    if (!archived.ok) return;
+    expect(archived.data.items.map((m) => m.id)).toEqual(['$a1']);
+  });
+
+  it('does not read a chat the person has not joined, or a signal room', async () => {
+    const missing = await run({ roomId: OUTSIDE });
+    expect(missing).toMatchObject({ ok: false, code: 'not_found' });
+    expect(mine.messages).not.toHaveBeenCalled();
+    const signal = await run({ roomId: SIGNAL });
+    expect(signal).toMatchObject({ ok: false, code: 'not_found' });
+    expect(mine.messages).not.toHaveBeenCalledWith(SIGNAL, expect.anything());
+  });
+
+  it('refuses a person with no chat session before any room is listed', async () => {
+    openPerson.mockResolvedValue({
+      matrixUserIds: [],
+      session: { kind: 'not_linked', why: 'session_failed' },
+    });
+    const r = await run();
+    expect(r).toMatchObject({
+      ok: false,
+      field: 'not_linked',
+      reason: 'session_failed',
+    });
+    expect(mine.joinedRooms).not.toHaveBeenCalled();
+  });
+});

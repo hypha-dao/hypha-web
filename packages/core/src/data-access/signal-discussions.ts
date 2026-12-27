@@ -6,7 +6,9 @@ import {
   findRoomBindings as findRoomBindingsQuery,
   findSignalRoom as findSignalRoomQuery,
   selectMatrixAccountNames as selectMatrixAccountNamesQuery,
+  selectMatrixAccountPeople as selectMatrixAccountPeopleQuery,
 } from '../coherence/server/signal-discussion-queries';
+export type { MatrixAccountPerson } from '../coherence/server/signal-discussion-queries';
 import { linkSignalRoomIfNone as linkSignalRoomIfNoneQuery } from '../coherence/server/link-signal-room';
 import { connectionFor } from './connection';
 import type { DataRequest } from './types';
@@ -57,4 +59,12 @@ export function selectMatrixAccountNames(
   input: Parameters<typeof selectMatrixAccountNamesQuery>[0],
 ) {
   return selectMatrixAccountNamesQuery(input, { db: connectionFor(request) });
+}
+
+/** Profile name and handle of Matrix accounts. Lookup by the account id until #2809. */
+export function selectMatrixAccountPeople(
+  request: DataRequest,
+  input: Parameters<typeof selectMatrixAccountPeopleQuery>[0],
+) {
+  return selectMatrixAccountPeopleQuery(input, { db: connectionFor(request) });
 }

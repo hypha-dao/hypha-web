@@ -200,7 +200,12 @@ const CLOSED: Record<string, Read> = {
 /** Covered on their own: the list and the membership rule (below and in `visibility.test.ts`). */
 const ELSEWHERE = ['list-spaces', 'get-my-membership'];
 /** Not about a space. */
-const NO_SPACE = ['get-me', 'get-operation'];
+const NO_SPACE = [
+  'get-me',
+  'get-operation',
+  'list-chats',
+  'list-chat-messages',
+];
 
 const ctxOf = (spaceGrants: number[] | null): ReadCtx =>
   ({
