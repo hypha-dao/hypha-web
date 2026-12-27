@@ -11,9 +11,12 @@ import { listSpaceTaskBoardTasks } from './task-queries';
 
 /**
  * The tasks of a space's quests, one swimlane per quest. The proposal sync is
- * the one the Quests screen uses, so both show the same quests. When it fails,
- * the stored quests still show, except those in a vote: without the sync a
- * rejected one cannot be told apart from one still open.
+ * the one the Quests screen uses. When it fails, the stored quests still show.
+ *
+ * A quest in a vote whose outcome could not be read is left out: a rejected one
+ * cannot be told apart from one still open. That is every such quest when the
+ * sync throws, and also when it only fails to read the chain, which it does not
+ * report. The Quests screen lists them as On voting.
  *
  * `spaceId` is the space the caller was allowed to read. The slug is looked up
  * again here and could belong to another space by then, whose quests are
@@ -28,15 +31,15 @@ export async function loadSpaceTaskBoard(
     overview = await syncSpaceQuestProposalStatuses({ spaceSlug }, { db });
   } catch (error) {
     console.error('[space-task-board] proposal sync failed', error);
-    const stored = await listSpaceQuests({ spaceSlug }, { db });
-    overview = stored && {
-      ...stored,
-      quests: stored.quests.filter((quest) => quest.status !== 'proposed'),
-    };
+    overview = await listSpaceQuests({ spaceSlug }, { db });
   }
   if (!overview) return null;
 
-  const quests = overview.quests.filter((quest) => quest.spaceId === spaceId);
+  const quests = overview.quests.filter(
+    (quest) =>
+      quest.spaceId === spaceId &&
+      !(quest.status === 'proposed' && quest.proposalStatus == null),
+  );
   const questIds = quests
     .filter((quest) => spaceTaskBoardQuestStatus(quest) !== null)
     .map((quest) => quest.id);

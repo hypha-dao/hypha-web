@@ -80,6 +80,42 @@ describe('loadSpaceTaskBoard', () => {
     expect(board?.lanes.map((lane) => lane.slug)).toEqual(['soil']);
   });
 
+  it('leaves out only the votes without an outcome when the chain read fails inside the sync', async () => {
+    const inVote = {
+      ...active,
+      id: 7,
+      slug: 'vote',
+      status: 'proposed',
+      proposalWeb3Id: 77,
+      proposalStatus: null,
+    };
+    const open = { ...inVote, id: 6, slug: 'open', proposalStatus: 'onVoting' };
+    const paused = { ...active, id: 4, slug: 'paused', status: 'paused' };
+    syncSpaceQuestProposalStatuses.mockResolvedValue({
+      spaceSlug: 'garden',
+      quests: [inVote, open, paused, active],
+    });
+    listSpaceTaskBoardTasks.mockImplementation(
+      async ({ questIds }: { questIds: number[] }) =>
+        questIds.map((questId) => ({ ...task, id: questId, questId })),
+    );
+
+    const board = await loadSpaceTaskBoard(
+      { spaceId: 5, spaceSlug: 'garden' },
+      { db },
+    );
+
+    expect(listSpaceTaskBoardTasks).toHaveBeenCalledWith(
+      { questIds: [6, 4, 9] },
+      { db },
+    );
+    expect(board?.lanes.map((lane) => [lane.slug, lane.status])).toEqual([
+      ['soil', 'active'],
+      ['open', 'proposed'],
+      ['paused', 'paused'],
+    ]);
+  });
+
   it('drops the quests of another space that took over the slug', async () => {
     syncSpaceQuestProposalStatuses.mockResolvedValue({
       spaceSlug: 'garden',
