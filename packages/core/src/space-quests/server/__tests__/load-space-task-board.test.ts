@@ -49,15 +49,27 @@ describe('loadSpaceTaskBoard', () => {
     expect(listSpaceQuests).not.toHaveBeenCalled();
   });
 
-  it('falls back to the stored quests when the proposal sync throws', async () => {
+  it('falls back to the stored quests, minus open votes, when the sync throws', async () => {
     syncSpaceQuestProposalStatuses.mockRejectedValue(new Error('rpc timeout'));
+    const inVote = {
+      ...active,
+      id: 7,
+      slug: 'vote',
+      status: 'proposed',
+      proposalWeb3Id: 77,
+      proposalStatus: null,
+    };
     listSpaceQuests.mockResolvedValue({
       spaceSlug: 'garden',
-      quests: [active],
+      quests: [inVote, active],
     });
 
     const board = await loadSpaceTaskBoard({ spaceSlug: 'garden' }, { db });
 
+    expect(listSpaceTaskBoardTasks).toHaveBeenCalledWith(
+      { questIds: [9] },
+      { db },
+    );
     expect(board?.lanes.map((lane) => lane.slug)).toEqual(['soil']);
   });
 

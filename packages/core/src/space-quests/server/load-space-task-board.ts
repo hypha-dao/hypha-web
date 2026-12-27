@@ -11,8 +11,9 @@ import { listSpaceTaskBoardTasks } from './task-queries';
 
 /**
  * The tasks of a space's quests, one swimlane per quest. The proposal sync is
- * the one the Quests screen uses, so both show the same quests. It is
- * best-effort here: a chain hiccup must not hide tasks that are stored.
+ * the one the Quests screen uses, so both show the same quests. When it fails,
+ * the stored quests still show, except those in a vote: without the sync a
+ * rejected one cannot be told apart from one still open.
  */
 export async function loadSpaceTaskBoard(
   { spaceSlug }: { spaceSlug: string },
@@ -23,7 +24,11 @@ export async function loadSpaceTaskBoard(
     overview = await syncSpaceQuestProposalStatuses({ spaceSlug }, { db });
   } catch (error) {
     console.error('[space-task-board] proposal sync failed', error);
-    overview = await listSpaceQuests({ spaceSlug }, { db });
+    const stored = await listSpaceQuests({ spaceSlug }, { db });
+    overview = stored && {
+      ...stored,
+      quests: stored.quests.filter((quest) => quest.status !== 'proposed'),
+    };
   }
   if (!overview) return null;
 
