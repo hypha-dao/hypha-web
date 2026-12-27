@@ -6558,6 +6558,14 @@
         "done": "FERDIG"
       }
     },
+    "questStatus": {
+      "active": "Aktivt",
+      "proposed": "Til avstemning",
+      "paused": "Pauset",
+      "completed": "Fullført",
+      "archived": "Arkivert",
+      "rejected": "Avvist"
+    },
     "taskBoard": {
       "loading": "Laster oppgaver...",
       "loadFailed": "Kunne ikke laste oppgavene.",

@@ -6555,6 +6555,14 @@
         "done": "CONCLUÍDO"
       }
     },
+    "questStatus": {
+      "active": "Ativa",
+      "proposed": "Na votação",
+      "paused": "Pausada",
+      "completed": "Concluída",
+      "archived": "Arquivada",
+      "rejected": "Rejeitada"
+    },
     "taskBoard": {
       "loading": "Carregando tarefas...",
       "loadFailed": "Não foi possível carregar as tarefas.",

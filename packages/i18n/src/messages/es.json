@@ -6570,6 +6570,14 @@
         "done": "HECHO"
       }
     },
+    "questStatus": {
+      "active": "Activa",
+      "proposed": "En votación",
+      "paused": "En pausa",
+      "completed": "Completada",
+      "archived": "Archivada",
+      "rejected": "Rechazada"
+    },
     "taskBoard": {
       "loading": "Cargando tareas...",
       "loadFailed": "No se pudieron cargar las tareas.",

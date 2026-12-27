@@ -6553,6 +6553,14 @@
         "done": "TERMINÉ"
       }
     },
+    "questStatus": {
+      "active": "Active",
+      "proposed": "En vote",
+      "paused": "En pause",
+      "completed": "Terminée",
+      "archived": "Archivée",
+      "rejected": "Rejetée"
+    },
     "taskBoard": {
       "loading": "Chargement des tâches...",
       "loadFailed": "Impossible de charger les tâches.",

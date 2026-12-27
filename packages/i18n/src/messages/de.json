@@ -6556,6 +6556,14 @@
         "done": "ERLEDIGT"
       }
     },
+    "questStatus": {
+      "active": "Aktiv",
+      "proposed": "In Abstimmung",
+      "paused": "Pausiert",
+      "completed": "Abgeschlossen",
+      "archived": "Archiviert",
+      "rejected": "Abgelehnt"
+    },
     "taskBoard": {
       "loading": "Aufgaben werden geladen...",
       "loadFailed": "Aufgaben konnten nicht geladen werden.",

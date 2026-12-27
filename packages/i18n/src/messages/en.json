@@ -6575,6 +6575,14 @@
         "done": "DONE"
       }
     },
+    "questStatus": {
+      "active": "Active",
+      "proposed": "On voting",
+      "paused": "Paused",
+      "completed": "Completed",
+      "archived": "Archived",
+      "rejected": "Rejected"
+    },
     "taskBoard": {
       "loading": "Loading tasks...",
       "loadFailed": "Tasks could not be loaded.",

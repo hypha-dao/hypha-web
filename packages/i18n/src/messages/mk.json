@@ -6540,6 +6540,14 @@
         "done": "ЗАВРШЕНО"
       }
     },
+    "questStatus": {
+      "active": "Активна",
+      "proposed": "На гласање",
+      "paused": "Паузирана",
+      "completed": "Завршена",
+      "archived": "Архивирана",
+      "rejected": "Одбиена"
+    },
     "taskBoard": {
       "loading": "Се вчитуваат задачите...",
       "loadFailed": "Задачите не можеа да се вчитаат.",

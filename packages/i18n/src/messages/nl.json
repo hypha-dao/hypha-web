@@ -6559,6 +6559,14 @@
         "done": "KLAAR"
       }
     },
+    "questStatus": {
+      "active": "Actief",
+      "proposed": "In stemming",
+      "paused": "Gepauzeerd",
+      "completed": "Voltooid",
+      "archived": "Gearchiveerd",
+      "rejected": "Afgewezen"
+    },
     "taskBoard": {
       "loading": "Taken laden...",
       "loadFailed": "Taken konden niet worden geladen.",
