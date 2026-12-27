@@ -4,6 +4,7 @@ import type { ReadCtx } from '../../data-access/types';
 import { getMessageInboxContext } from '../../data-access/message-inbox';
 import { selectMatrixAccountPeople } from '../../data-access/signal-discussions';
 import { failure, type Failure } from '../../access/failure';
+import { filterChatsBySpaceGrants } from '../messages/grants';
 import {
   inspectJoinedChat,
   MESSAGES_CONCURRENCY,
@@ -149,6 +150,10 @@ export async function listChats(
         place: placeForRoom('quest', roomId, inbox),
       });
     }
+
+    const granted = await filterChatsBySpaceGrants(raw, inbox, ctx);
+    if (!granted.ok) return granted;
+    raw = granted.chats;
 
     if (input.kind) raw = raw.filter((chat) => chat.kind === input.kind);
     if (input.context) {

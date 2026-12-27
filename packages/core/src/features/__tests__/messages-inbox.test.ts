@@ -172,6 +172,7 @@ describe('ChatPlace', () => {
       parentId: 2,
       chatRoomId: '!child:matrix.example',
       logoUrl: null,
+      web3SpaceId: 101,
       rootSlug: 'root',
       rootTitle: 'Root Forest',
     };
@@ -209,6 +210,8 @@ describe('ChatPlace', () => {
       sectionKey: null,
       dealId: null,
       labelTitle: null,
+      spaceId: null,
+      web3SpaceId: null,
     };
     expect(place.context).toBe('direct');
   });

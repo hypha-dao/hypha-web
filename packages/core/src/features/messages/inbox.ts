@@ -45,6 +45,10 @@ export type ChatPlace = {
   sectionKey: string | null;
   dealId: number | null;
   labelTitle: string | null;
+  /** Owning space row id; null for Direct, Network, and unmapped rooms. */
+  spaceId: number | null;
+  /** On-chain id of that space; grant-aware callers need it. */
+  web3SpaceId: number | null;
 };
 
 export const EMPTY_INBOX: MessageInboxContext = {
@@ -239,6 +243,8 @@ export function directPlace(_kind: 'dm' | 'group'): ChatPlace {
     sectionKey: null,
     dealId: null,
     labelTitle: null,
+    spaceId: null,
+    web3SpaceId: null,
   };
 }
 
@@ -300,6 +306,8 @@ export function placeForRoom(
         ? pipeline.dealId
         : null,
     labelTitle,
+    spaceId: space?.id ?? null,
+    web3SpaceId: space?.web3SpaceId ?? null,
   };
 }
 

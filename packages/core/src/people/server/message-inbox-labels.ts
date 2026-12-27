@@ -5,6 +5,8 @@ export type MessageInboxSpaceNode = {
   parentId: number | null;
   chatRoomId: string | null;
   logoUrl: string | null;
+  /** On-chain id for the access policy; null until the space is deployed. */
+  web3SpaceId: number | null;
 };
 
 export type MessageInboxSpaceLabel = MessageInboxSpaceNode & {

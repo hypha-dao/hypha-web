@@ -343,6 +343,7 @@ describe('listChats', () => {
           parentId: null,
           chatRoomId: SPACE,
           logoUrl: null,
+          web3SpaceId: 101,
           rootSlug: 'root',
           rootTitle: 'Root',
         },

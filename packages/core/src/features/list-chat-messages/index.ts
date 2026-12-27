@@ -5,6 +5,7 @@ import { getMessageInboxContext } from '../../data-access/message-inbox';
 import { selectMatrixAccountPeople } from '../../data-access/signal-discussions';
 import { failure, type Failure } from '../../access/failure';
 import { isHyphaBotMatrixIdentity } from '../../matrix/matrix-member-display';
+import { filterChatsBySpaceGrants } from '../messages/grants';
 import {
   inspectJoinedChat,
   MESSAGES_CONCURRENCY,
@@ -201,6 +202,9 @@ export async function listChatMessages(
         }),
     );
     let chats = inspected.filter((chat): chat is RawChat => chat !== null);
+    const granted = await filterChatsBySpaceGrants(chats, inbox, ctx);
+    if (!granted.ok) return granted;
+    chats = granted.chats;
     if (input.kind) chats = chats.filter((chat) => chat.kind === input.kind);
     if (input.context) {
       chats = chats.filter((chat) =>
@@ -323,6 +327,8 @@ export async function listChatMessages(
               sectionKey: null,
               dealId: null,
               labelTitle: null,
+              spaceId: null,
+              web3SpaceId: null,
             },
           };
         }),
