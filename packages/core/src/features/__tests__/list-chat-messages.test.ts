@@ -27,6 +27,7 @@ vi.mock('../../data-access/message-inbox', () => ({
 import { listChatMessages } from '../list-chat-messages';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 import { MESSAGES_ROOM_CAP } from '../messages/inspect';
+import { MESSAGES_READ_MAX } from '../messages/read-window';
 import { EMPTY_INBOX } from '../messages/inbox';
 
 const TEST_CHANNEL_ID = 'test-channel';
@@ -462,5 +463,101 @@ describe('listChatMessages', () => {
     if (!past.ok) return;
     expect(Date.parse(past.data.until)).toBe(pastUntil.getTime());
     expect(past.data.items.map((m) => m.id)).toEqual(['$g1']);
+  });
+
+  it('fails closed when inbox labels cannot be read', async () => {
+    inbox.mockRejectedValue(new Error('labels down'));
+    const r = await run();
+    expect(r).toMatchObject({ ok: false, code: 'access_check_failed' });
+    const named = await run({ roomId: DM });
+    expect(named).toMatchObject({ ok: false, code: 'access_check_failed' });
+  });
+
+  it('does not skip older messages when a busy chat joins between pages', async () => {
+    const BUSY = '!busy:matrix.example';
+    mine.joinedRooms.mockResolvedValue([DM]);
+    mine.messages.mockImplementation(async (roomId: string) => {
+      if (roomId === DM) {
+        return {
+          chunk: [
+            message('$m1', 'one', NOW - HOUR, ANA),
+            message('$m2', 'two', NOW - 3 * HOUR, ANA),
+          ],
+          end: null,
+        };
+      }
+      if (roomId === BUSY) {
+        const chunk = Array.from({ length: MESSAGES_READ_MAX }, (_, i) =>
+          message(`$b${i}`, `busy ${i}`, NOW - 30 * 60 * 1000 - i, ANA),
+        );
+        return { chunk, end: null };
+      }
+      return { chunk: [], end: null };
+    });
+    const first = await run({ pageSize: 1 });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.data.items.map((m) => m.id)).toEqual(['$m1']);
+
+    mine.joinedRooms.mockResolvedValue([BUSY, DM]);
+    mine.roomType.mockImplementation(async (roomId: string) =>
+      roomId === DM ? HYPHA_ROOM_TYPES.dm : HYPHA_ROOM_TYPES.group,
+    );
+    mine.joinedMembers.mockResolvedValue([
+      { userId: ME, displayName: 'Me' },
+      { userId: ANA, displayName: 'Ana' },
+      { userId: BO, displayName: 'Bo' },
+    ]);
+    const next = await run({ pageSize: 1, after: first.data.nextAfter });
+    expect(next.ok).toBe(true);
+    if (!next.ok) return;
+    expect(next.data.items.map((m) => m.id)).toEqual(['$m2']);
+  });
+
+  it('hides empty proposal rooms from an unscoped read, and still reads one by chatId', async () => {
+    const PROPOSAL = '!proposal:matrix.example';
+    mine.joinedRooms.mockResolvedValue([DM, PROPOSAL]);
+    mine.roomType.mockImplementation(async (roomId: string) => {
+      if (roomId === DM) return HYPHA_ROOM_TYPES.dm;
+      if (roomId === PROPOSAL) return HYPHA_ROOM_TYPES.proposal;
+      return null;
+    });
+    inbox.mockResolvedValue({
+      ...EMPTY_INBOX,
+      proposals: [
+        {
+          roomId: PROPOSAL,
+          title: 'Fund wells',
+          slug: 'fund-wells',
+          spaceSlug: 'alpha',
+          spaceTitle: 'Alpha',
+          rootSlug: 'root',
+          rootTitle: 'Root',
+          logoUrl: null,
+        },
+      ],
+    });
+    mine.messages.mockImplementation(async (roomId: string) => {
+      if (roomId === DM) {
+        return {
+          chunk: [message('$fresh', 'hello', NOW - HOUR, ANA)],
+          end: null,
+        };
+      }
+      return { chunk: [], end: null };
+    });
+    const unscoped = await run();
+    expect(unscoped.ok).toBe(true);
+    if (!unscoped.ok) return;
+    expect(unscoped.data.items.map((m) => m.roomId)).toEqual([DM]);
+    expect(mine.messages).not.toHaveBeenCalledWith(
+      PROPOSAL,
+      expect.objectContaining({ limit: 100 }),
+    );
+
+    const named = await run({ roomId: PROPOSAL });
+    expect(named.ok).toBe(true);
+    if (!named.ok) return;
+    expect(named.data.items).toEqual([]);
   });
 });

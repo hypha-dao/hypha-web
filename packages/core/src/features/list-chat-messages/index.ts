@@ -168,6 +168,10 @@ export async function listChatMessages(
       }
       targetIds = [input.roomId];
       includeArchived = true;
+    } else if (input.after) {
+      // Keep rooms that paging already started; a newly joined room must not
+      // take a slot in the 500-room cap and drop a chat still waiting.
+      targetIds = joined;
     } else {
       targetIds = joined.slice(0, MESSAGES_ROOM_CAP);
     }
@@ -179,11 +183,6 @@ export async function listChatMessages(
             memberId: caller.person.id,
             walletAddress: caller.address,
             joinedRoomIds: targetIds,
-          }).catch((error) => {
-            console.error('[features] list chat messages inbox labels failed', {
-              error: error instanceof Error ? error.name : 'unknown',
-            });
-            return EMPTY_INBOX;
           })
         : EMPTY_INBOX;
 
@@ -196,7 +195,8 @@ export async function listChatMessages(
           request: ctx,
           inbox,
           now: at,
-          matchListVisibility: false,
+          matchListVisibility: !input.roomId,
+          selfIds: person.matrixUserIds,
         }),
     );
     let chats = inspected.filter((chat): chat is RawChat => chat !== null);
@@ -227,31 +227,33 @@ export async function listChatMessages(
       collected.push(...read.messages);
       if (read.truncated) truncated = true;
     }
-    if (collected.length > MESSAGES_READ_MAX) {
-      truncated = true;
-    }
     collected.sort(compareMessages);
-    const capped = collected.slice(0, MESSAGES_READ_MAX);
 
     let start = 0;
     if (input.after) {
-      const atCursor = capped.findIndex(
+      const atCursor = collected.findIndex(
         (message) =>
           message.id === input.after!.messageId &&
           message.roomId === input.after!.roomId,
       );
       start =
         atCursor === -1
-          ? capped.findIndex((message) => isOlderThan(message, input.after!))
+          ? collected.findIndex((message) => isOlderThan(message, input.after!))
           : atCursor + 1;
-      if (start === -1) start = capped.length;
+      if (start === -1) start = collected.length;
     }
+
+    const afterCursor = collected.slice(start);
+    if (afterCursor.length > MESSAGES_READ_MAX) {
+      truncated = true;
+    }
+    const capped = afterCursor.slice(0, MESSAGES_READ_MAX);
 
     const pageSize = Math.max(
       1,
       Math.min(CHAT_MESSAGES_PAGE_MAX, input.pageSize),
     );
-    const page = capped.slice(start, start + pageSize);
+    const page = capped.slice(0, pageSize);
     const chatsById = new Map(chats.map((chat) => [chat.roomId, chat]));
 
     const accounts = await selectMatrixAccountPeople(ctx, {
@@ -324,7 +326,7 @@ export async function listChatMessages(
           };
         }),
         nextAfter:
-          start + page.length < capped.length && last
+          page.length < capped.length && last
             ? {
                 sentAtMs: last.sentAt.getTime(),
                 messageId: last.id,

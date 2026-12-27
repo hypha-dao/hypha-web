@@ -114,11 +114,6 @@ export async function listChats(
             memberId: caller.person.id,
             walletAddress: caller.address,
             joinedRoomIds: roomIds,
-          }).catch((error) => {
-            console.error('[features] list chats inbox labels failed', {
-              error: error instanceof Error ? error.name : 'unknown',
-            });
-            return EMPTY_INBOX;
           })
         : EMPTY_INBOX;
 
@@ -132,6 +127,7 @@ export async function listChats(
           inbox,
           now: at,
           matchListVisibility: true,
+          selfIds: person.matrixUserIds,
         }),
     );
     let raw = inspected.filter((chat): chat is RawChat => chat !== null);

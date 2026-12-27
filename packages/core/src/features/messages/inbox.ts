@@ -256,7 +256,10 @@ export function placeForRoom(
   const section = kind === 'context' ? contextByRoomId(inbox, roomId) : null;
   const pipeline = kind === 'pipeline' ? pipelineByRoomId(inbox, roomId) : null;
   const owner = signal ?? quest ?? proposal ?? section ?? pipeline;
-  const byRoom = kind === 'space' ? spaceByRoomId(inbox, roomId) : null;
+  // Same lookup as Messages: any labeled space whose chat room is this one,
+  // then by slug. For an ecosystem room that slug is the ecosystem's, which
+  // `spaceBySlug` can match on a child's `rootSlug`.
+  const byRoom = spaceByRoomId(inbox, roomId);
   const bySlug = spaceBySlug(
     inbox,
     owner?.spaceSlug ??
@@ -268,20 +271,26 @@ export function placeForRoom(
     clean(owner?.rootSlug) ??
     clean(space?.rootSlug) ??
     (alias?.kind === 'ecosystem' ? alias.slug : null);
+  const ecosystemTitle =
+    clean(owner?.rootTitle) ??
+    clean(space?.rootTitle) ??
+    (normalizedSlug(space?.slug) === normalizedSlug(ecosystemSlug)
+      ? clean(space?.title)
+      : null);
   const labelTitle =
     clean(signal?.title) ??
     clean(quest?.title) ??
     clean(proposal?.title) ??
     clean(section?.title) ??
     clean(pipeline?.title) ??
-    clean(space?.title) ??
-    (kind === 'ecosystem' ? ecosystemSlug : null);
+    (kind === 'ecosystem' ? ecosystemTitle ?? ecosystemSlug : null) ??
+    clean(space?.title);
   return {
     context: inboxContextOf(kind),
     spaceSlug: clean(owner?.spaceSlug) ?? clean(space?.slug),
     spaceTitle: clean(owner?.spaceTitle) ?? clean(space?.title),
     ecosystemSlug,
-    ecosystemTitle: clean(owner?.rootTitle) ?? clean(space?.rootTitle),
+    ecosystemTitle,
     signalSlug: clean(signal?.slug),
     questSlug: clean(quest?.slug),
     proposalSlug: clean(proposal?.slug),
@@ -379,8 +388,10 @@ export function channelIsRelevant(
     );
   }
   if (kind === 'signal') {
-    const signal = signalByRoomId(inbox, roomId);
-    return Boolean(signal);
+    // Labeled is not enough: Messages only lists a signal the member is
+    // assigned to (`notified`), on the team of, or mentioned in. Team and
+    // mention are read from the room in `inspectJoinedChat`.
+    return Boolean(signalByRoomId(inbox, roomId));
   }
   if (kind === 'quest') return Boolean(questByRoomId(inbox, roomId));
   if (kind === 'proposal') return Boolean(proposalByRoomId(inbox, roomId));

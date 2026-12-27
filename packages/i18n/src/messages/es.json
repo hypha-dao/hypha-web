@@ -6663,7 +6663,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Leer espacios",
-          "covers": "Detalles del espacio, miembros, propuestas, tus votos, señales y conversaciones, quests, Compass, Pipeline.",
+          "covers": "Detalles del espacio, miembros, propuestas, tus votos, señales y conversaciones, quests, Compass, Pipeline y tus Mensajes (directos, espacios, ecosistemas, red).",
           "help": "Lo que lee se envía al proveedor de la app de IA."
         },
         "agreementsVote": {

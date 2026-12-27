@@ -6668,7 +6668,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read spaces",
-          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass, Pipeline.",
+          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass, Pipeline, and your Messages (direct, spaces, ecosystems, network).",
           "help": "What it reads is sent to the provider of the AI app."
         },
         "agreementsVote": {

@@ -6,6 +6,7 @@ import {
   EMPTY_INBOX,
   inboxContextOf,
   matchesInboxContext,
+  placeForRoom,
   placeFromAliases,
   type ChatPlace,
 } from '../messages/inbox';
@@ -141,10 +142,60 @@ describe('channelIsRelevant', () => {
       ],
     });
     expect(channelIsRelevant('signal', '!s', withSignal)).toBe(true);
+    const unlabeled = inbox({
+      signals: [
+        {
+          roomId: '!s',
+          title: 'Need',
+          type: 'need',
+          slug: 'need',
+          spaceSlug: 'alpha',
+          spaceTitle: 'Alpha',
+          rootSlug: 'root',
+          rootTitle: 'Root',
+          logoUrl: null,
+          notified: false,
+        },
+      ],
+    });
+    // Labeled but not assigned: inspect still has to see team or mention.
+    expect(channelIsRelevant('signal', '!s', unlabeled)).toBe(true);
   });
 });
 
 describe('ChatPlace', () => {
+  it('titles an ecosystem chat with the ecosystem name, not a child space', () => {
+    const child = {
+      id: 1,
+      slug: 'alpha',
+      title: 'Alpha',
+      parentId: 2,
+      chatRoomId: '!child:matrix.example',
+      logoUrl: null,
+      rootSlug: 'root',
+      rootTitle: 'Root Forest',
+    };
+    const place = placeForRoom(
+      'ecosystem',
+      '!eco:matrix.example',
+      inbox({ spaces: [child] }),
+      ['#hypha-ecosystem-root:matrix.example'],
+    );
+    expect(place.labelTitle).toBe('Root Forest');
+    expect(place.ecosystemTitle).toBe('Root Forest');
+    expect(place.ecosystemSlug).toBe('root');
+
+    const byRoom = placeForRoom(
+      'ecosystem',
+      '!eco:matrix.example',
+      inbox({
+        spaces: [{ ...child, chatRoomId: '!eco:matrix.example' }],
+      }),
+      ['#hypha-ecosystem-root:matrix.example'],
+    );
+    expect(byRoom.labelTitle).toBe('Root Forest');
+  });
+
   it('is the Direct empty place', () => {
     const place: ChatPlace = {
       context: 'direct',

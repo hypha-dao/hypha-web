@@ -380,6 +380,10 @@ describe('listChats', () => {
     expect(r.data.items.find((c) => c.roomId === ECO)?.place.context).toBe(
       'ecosystem',
     );
+    expect(r.data.items.find((c) => c.roomId === ECO)?.title).toBe('Root');
+    expect(
+      r.data.items.find((c) => c.roomId === ECO)?.place.ecosystemTitle,
+    ).toBe('Root');
 
     const spacesOnly = await run({ context: 'spaces' });
     expect(spacesOnly.ok).toBe(true);
@@ -431,5 +435,109 @@ describe('listChats', () => {
     expect(quests.data.items).toHaveLength(1);
     expect(quests.data.items[0]?.title).toBe('Plant trees');
     expect(quests.data.items[0]?.place.questSlug).toBe('plant-trees');
+  });
+
+  it('fails closed when inbox labels cannot be read', async () => {
+    inbox.mockRejectedValue(new Error('labels down'));
+    const r = await run();
+    expect(r).toMatchObject({ ok: false, code: 'access_check_failed' });
+  });
+
+  it('lists a signal only when assigned, on the team, or mentioned', async () => {
+    const labeled = {
+      roomId: SIGNAL,
+      title: 'Need water',
+      type: 'need',
+      slug: 'need-water',
+      spaceSlug: 'alpha',
+      spaceTitle: 'Alpha',
+      rootSlug: 'root',
+      rootTitle: 'Root',
+      logoUrl: null,
+      notified: false,
+    };
+    inbox.mockResolvedValue({ ...EMPTY_INBOX, signals: [labeled] });
+    mine.joinedRooms.mockResolvedValue([SIGNAL]);
+    mine.messages.mockResolvedValue({ chunk: [], end: null });
+    const hidden = await run();
+    expect(hidden.ok).toBe(true);
+    if (!hidden.ok) return;
+    expect(hidden.data.items).toEqual([]);
+
+    mine.messages.mockResolvedValue({
+      chunk: [
+        {
+          type: 'm.room.message',
+          origin_server_ts: Date.now(),
+          content: {
+            msgtype: 'm.text',
+            body: 'please look',
+            'm.mentions': { user_ids: [ME] },
+          },
+        },
+      ],
+      end: null,
+    });
+    const mentioned = await run();
+    expect(mentioned.ok).toBe(true);
+    if (!mentioned.ok) return;
+    expect(mentioned.data.items.map((c) => c.roomId)).toEqual([SIGNAL]);
+
+    mine.messages.mockResolvedValue({
+      chunk: [
+        {
+          type: 'm.room.message',
+          origin_server_ts: Date.now(),
+          content: {
+            msgtype: 'io.hypha.signal.team.v1',
+            body: '[hypha:signal-team] team',
+            memberMatrixUserIds: [ME],
+            ownerMatrixUserId: ANA,
+          },
+        },
+      ],
+      end: null,
+    });
+    const team = await run();
+    expect(team.ok).toBe(true);
+    if (!team.ok) return;
+    expect(team.data.items.map((c) => c.roomId)).toEqual([SIGNAL]);
+  });
+
+  it('keeps a proposal whose first history page is empty', async () => {
+    const PROPOSAL = '!proposal:matrix.example';
+    mine.joinedRooms.mockResolvedValue([PROPOSAL]);
+    mine.roomType.mockResolvedValue(HYPHA_ROOM_TYPES.proposal);
+    inbox.mockResolvedValue({
+      ...EMPTY_INBOX,
+      proposals: [
+        {
+          roomId: PROPOSAL,
+          title: 'Fund wells',
+          slug: 'fund-wells',
+          spaceSlug: 'alpha',
+          spaceTitle: 'Alpha',
+          rootSlug: 'root',
+          rootTitle: 'Root',
+          logoUrl: null,
+        },
+      ],
+    });
+    mine.messages.mockImplementation(
+      async (_roomId: string, opts?: { from?: string }) => {
+        if (!opts?.from) {
+          return { chunk: [], end: 't1' };
+        }
+        return {
+          chunk: [{ origin_server_ts: Date.now() - 60_000 }],
+          end: null,
+        };
+      },
+    );
+    const r = await run();
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.items.map((c) => c.roomId)).toEqual([PROPOSAL]);
+    expect(r.data.items[0]?.title).toBe('Fund wells');
   });
 });
