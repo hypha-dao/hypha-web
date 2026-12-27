@@ -3,7 +3,7 @@ export function spaceCoreContributorDetailHref(
   spaceSlug: string,
   personSlug: string,
 ): string {
-  return `/${lang}/dho/${spaceSlug}/core-contributors/${encodeURIComponent(
+  return `/${lang}/dho/${spaceSlug}/core-contributors/person/${encodeURIComponent(
     personSlug,
   )}`;
 }

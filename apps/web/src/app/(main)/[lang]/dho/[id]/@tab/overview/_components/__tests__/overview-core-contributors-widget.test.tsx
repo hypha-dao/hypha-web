@@ -149,7 +149,7 @@ describe('OverviewCoreContributorsWidget', () => {
           name: new RegExp(coreContributorDisplayName(card.person)),
         });
         expect(link.getAttribute('href')).toBe(
-          `/en/dho/demo/core-contributors/${card.person.slug}`,
+          `/en/dho/demo/core-contributors/person/${card.person.slug}`,
         );
       }
       unmount();
