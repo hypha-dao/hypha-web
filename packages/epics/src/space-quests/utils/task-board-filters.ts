@@ -5,6 +5,12 @@ import {
   type SpaceTaskBoardTask,
 } from '@hypha-platform/core/client';
 
+/**
+ * The choice that filters nothing. A quest slug only holds letters, digits and
+ * dashes, so a quest named "All" cannot be mistaken for it.
+ */
+export const TASK_BOARD_FILTER_ALL = '*';
+
 /** Filters of the space-wide Task Board, in the order they are shown. */
 export type SpaceTaskBoardFilters = {
   /** Quest slug. */
@@ -19,10 +25,10 @@ export type SpaceTaskBoardFilters = {
 const FILTER_KEYS = ['quest', 'assignee', 'status', 'type', 'q'] as const;
 
 export const EMPTY_SPACE_TASK_BOARD_FILTERS: SpaceTaskBoardFilters = {
-  quest: 'all',
-  assignee: 'all',
-  status: 'all',
-  type: 'all',
+  quest: TASK_BOARD_FILTER_ALL,
+  assignee: TASK_BOARD_FILTER_ALL,
+  status: TASK_BOARD_FILTER_ALL,
+  type: TASK_BOARD_FILTER_ALL,
   q: '',
 };
 
@@ -33,10 +39,10 @@ export function parseSpaceTaskBoardFilters(
   const status = params.get('status');
   const type = params.get('type');
   return {
-    quest: params.get('quest')?.trim() || 'all',
-    assignee: params.get('assignee')?.trim() || 'all',
-    status: isQuestTaskStatus(status) ? status : 'all',
-    type: isQuestTaskType(type) ? type : 'all',
+    quest: params.get('quest')?.trim() || TASK_BOARD_FILTER_ALL,
+    assignee: params.get('assignee')?.trim() || TASK_BOARD_FILTER_ALL,
+    status: isQuestTaskStatus(status) ? status : TASK_BOARD_FILTER_ALL,
+    type: isQuestTaskType(type) ? type : TASK_BOARD_FILTER_ALL,
     q: params.get('q')?.trim() ?? '',
   };
 }
@@ -85,12 +91,12 @@ export function availableTaskBoardFilters(
     ...filters,
     quest: lanes.some((lane) => lane.slug === filters.quest)
       ? filters.quest
-      : 'all',
+      : TASK_BOARD_FILTER_ALL,
     assignee: taskBoardAssignees(lanes).some(
       (person) => String(person.personId) === filters.assignee,
     )
       ? filters.assignee
-      : 'all',
+      : TASK_BOARD_FILTER_ALL,
   };
 }
 
@@ -101,17 +107,17 @@ export function filterTaskBoardLanes(
 ): SpaceTaskBoardLane[] {
   const query = q.trim().toLowerCase();
   return lanes
-    .filter((lane) => quest === 'all' || lane.slug === quest)
+    .filter((lane) => quest === TASK_BOARD_FILTER_ALL || lane.slug === quest)
     .map((lane) => ({
       ...lane,
       tasks: lane.tasks.filter(
         (task) =>
-          (assignee === 'all' ||
+          (assignee === TASK_BOARD_FILTER_ALL ||
             task.assignees.some(
               (person) => String(person.personId) === assignee,
             )) &&
-          (status === 'all' || task.status === status) &&
-          (type === 'all' || task.type === type) &&
+          (status === TASK_BOARD_FILTER_ALL || task.status === status) &&
+          (type === TASK_BOARD_FILTER_ALL || task.type === type) &&
           (!query || task.title.toLowerCase().includes(query)),
       ),
     }))

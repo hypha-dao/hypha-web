@@ -16,6 +16,7 @@ import {
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import {
+  TASK_BOARD_FILTER_ALL,
   taskBoardAssignees,
   type SpaceTaskBoardFilters,
 } from '../utils/task-board-filters';
@@ -48,7 +49,9 @@ function FilterSelect({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">{t('tasks.filterAll')}</SelectItem>
+          <SelectItem value={TASK_BOARD_FILTER_ALL}>
+            {t('tasks.filterAll')}
+          </SelectItem>
           {children}
         </SelectContent>
       </Select>

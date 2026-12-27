@@ -145,6 +145,24 @@ describe('SpaceTaskBoard', () => {
     expect(cards()).toEqual(expected);
   });
 
+  it('filters by a quest whose slug is "all"', () => {
+    mocks.useSpaceTaskBoard.mockReturnValue({
+      board: {
+        ...board,
+        lanes: [board.lanes[0], { ...board.lanes[1], slug: 'all' }],
+      },
+      isLoading: false,
+      refresh,
+    });
+    open('?quest=all');
+    expect(cards()).toEqual(['pump']);
+
+    fireEvent.change(screen.getByTestId('task-board-filter-search'), {
+      target: { value: 'pump' },
+    });
+    expect(window.location.search).toBe('?quest=all&q=pump');
+  });
+
   it('drops the lanes and columns a filter empties', () => {
     open('?status=in_review');
     expect(

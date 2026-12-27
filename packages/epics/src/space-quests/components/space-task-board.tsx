@@ -37,6 +37,7 @@ import { useTaskBoardFilters } from '../hooks/use-task-board-filters';
 import { groupQuestTasksByStatus } from '../utils/quest-task-filters';
 import {
   EMPTY_SPACE_TASK_BOARD_FILTERS,
+  TASK_BOARD_FILTER_ALL,
   availableTaskBoardFilters,
   filterTaskBoardLanes,
 } from '../utils/task-board-filters';
@@ -140,7 +141,8 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
   const lanes = filterTaskBoardLanes(allLanes, filters);
   const counts = questTaskCounts(lanes.flatMap((lane) => lane.tasks));
   const statuses = QUEST_TASK_STATUSES.filter(
-    (status) => filters.status === 'all' || status === filters.status,
+    (status) =>
+      filters.status === TASK_BOARD_FILTER_ALL || status === filters.status,
   );
 
   return (
