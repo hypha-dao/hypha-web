@@ -50,12 +50,6 @@ export function CoreContributorRoleFields({
           </p>
         </div>
         <div className="flex flex-col gap-1">
-          <p className="text-1 text-neutral-11">{t('frequency')}</p>
-          <p className="text-2 text-foreground">
-            {t(`frequencies.${role.frequency}`)}
-          </p>
-        </div>
-        <div className="flex flex-col gap-1">
           <p className="text-1 text-neutral-11">{t('compensationPeriod')}</p>
           <p className="text-2 text-foreground">
             {t(`periods.${role.compensationPeriod}`)}

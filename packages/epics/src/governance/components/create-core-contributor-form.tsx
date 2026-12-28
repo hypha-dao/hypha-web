@@ -38,7 +38,6 @@ const fullSchemaCreateCoreContributorForm = schemaCreateAgreementForm
     roleTitle: schemaCoreContributorRole.shape.roleTitle,
     durationValue: schemaCoreContributorRole.shape.durationValue,
     durationUnit: schemaCoreContributorRole.shape.durationUnit,
-    frequency: schemaCoreContributorRole.shape.frequency,
     compensationPeriod: schemaCoreContributorRole.shape.compensationPeriod,
     responsibilities: schemaCoreContributorRole.shape.responsibilities,
     payouts: schemaCoreContributorRole.shape.payouts,
@@ -93,7 +92,6 @@ export const CreateCoreContributorForm = ({
       roleTitle: '',
       durationValue: 6,
       durationUnit: 'months',
-      frequency: 'monthly',
       compensationPeriod: 'month',
       payouts: [
         {
@@ -132,7 +130,6 @@ export const CreateCoreContributorForm = ({
       roleTitle: data.roleTitle,
       durationValue: data.durationValue,
       durationUnit: data.durationUnit,
-      frequency: data.frequency,
       compensationPeriod: data.compensationPeriod,
       payouts: data.payouts,
       responsibilities: data.responsibilities,
@@ -148,8 +145,9 @@ export const CreateCoreContributorForm = ({
       return;
     }
 
+    const { frequency: _unusedFrequency, ...agreement } = data;
     await createCoreContributor({
-      ...data,
+      ...agreement,
       spaceId: spaceId as number,
       web3SpaceId: typeof web3SpaceId === 'number' ? web3SpaceId : undefined,
       ...parsed.data,

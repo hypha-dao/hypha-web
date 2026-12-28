@@ -12,7 +12,10 @@ import {
   schemaCreateAgreementWeb2,
   schemaCreateAgreementFiles,
 } from '../../validation';
-import { CORE_CONTRIBUTOR_DOCUMENT_LABEL } from '../../../space-core-contributors/constants';
+import {
+  CORE_CONTRIBUTOR_DOCUMENT_LABEL,
+  frequencyFromCompensationPeriod,
+} from '../../../space-core-contributors/constants';
 import type { CreateCoreContributorRoleInput } from '../../../space-core-contributors/validation';
 import { createCoreContributorRoleAction } from '@hypha-platform/core/space-core-contributors/server/actions';
 
@@ -32,7 +35,7 @@ type CreateCoreContributorArg = z.infer<typeof schemaCreateAgreement> & {
   roleTitle: string;
   durationValue: number;
   durationUnit: CreateCoreContributorRoleInput['durationUnit'];
-  frequency: CreateCoreContributorRoleInput['frequency'];
+  frequency?: CreateCoreContributorRoleInput['frequency'];
   compensationPeriod: CreateCoreContributorRoleInput['compensationPeriod'];
   payouts: { amount: string; token: string }[];
   responsibilities: { text: string }[];
@@ -230,7 +233,9 @@ export const useCreateCoreContributorOrchestrator = ({
               roleTitle: arg.roleTitle,
               durationValue: arg.durationValue,
               durationUnit: arg.durationUnit,
-              frequency: arg.frequency,
+              frequency:
+                arg.frequency ??
+                frequencyFromCompensationPeriod(arg.compensationPeriod),
               compensationPeriod: arg.compensationPeriod,
               payouts: arg.payouts,
               responsibilities: arg.responsibilities,

@@ -95,7 +95,6 @@ export function coreContributorFormFromRecord(
     roleTitle: role.roleTitle,
     durationValue: role.durationValue,
     durationUnit: role.durationUnit,
-    frequency: role.frequency,
     compensationPeriod: role.compensationPeriod,
     payouts: role.payouts,
     responsibilities: role.responsibilities.map((text) => ({ text })),

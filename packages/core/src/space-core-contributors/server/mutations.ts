@@ -10,6 +10,7 @@ import { findSpaceById } from '../../space/server/queries';
 import {
   addDuration,
   CORE_CONTRIBUTOR_DOCUMENT_LABEL,
+  frequencyFromCompensationPeriod,
   isCoreContributorDurationUnit,
 } from '../constants';
 import type { CreateCoreContributorRoleInput } from '../validation';
@@ -120,7 +121,9 @@ export async function createCoreContributorRole(
       roleTitle: data.roleTitle.trim(),
       durationValue: data.durationValue,
       durationUnit: data.durationUnit,
-      frequency: data.frequency,
+      frequency:
+        data.frequency ??
+        frequencyFromCompensationPeriod(data.compensationPeriod),
       compensationPeriod: data.compensationPeriod,
       payouts,
       responsibilities,

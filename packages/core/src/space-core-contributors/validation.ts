@@ -71,11 +71,7 @@ export const schemaCoreContributorRole = z.object({
   durationUnit: z.enum(CORE_CONTRIBUTOR_DURATION_UNITS, {
     errorMap: () => ({ message: 'Please choose a duration unit.' }),
   }),
-  frequency: z.enum(CORE_CONTRIBUTOR_FREQUENCIES, {
-    errorMap: () => ({
-      message: 'Please choose how often compensation is paid.',
-    }),
-  }),
+  frequency: z.enum(CORE_CONTRIBUTOR_FREQUENCIES).optional(),
   compensationPeriod: z.enum(CORE_CONTRIBUTOR_COMPENSATION_PERIODS, {
     errorMap: () => ({
       message: 'Please choose the period this compensation covers.',

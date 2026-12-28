@@ -272,7 +272,7 @@ export const PROPOSAL_CATALOG: Record<string, ProposalCatalogEntry> = {
     prepareStrategy: 'prepare_governance_proposal',
     onChain: true,
     discoveryIntro:
-      'Collect the member, role title, duration, expected compensation (tokens, frequency, period), and responsibilities.',
+      'Collect the member, role title, duration, expected compensation (tokens and period), and responsibilities.',
     optionalFields: [
       {
         key: 'recipient',
@@ -305,14 +305,6 @@ export const PROPOSAL_CATALOG: Record<string, ProposalCatalogEntry> = {
         description: 'days, weeks, months, or years.',
         fieldType: 'string',
         formSection: 'basics',
-      },
-      {
-        key: 'frequency',
-        label: 'Compensation frequency',
-        required: false,
-        description: 'weekly, monthly, quarterly, annually, or one_time.',
-        fieldType: 'string',
-        formSection: 'payouts',
       },
       {
         key: 'compensation_period',

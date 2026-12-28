@@ -86,6 +86,17 @@ export function isCoreContributorCompensationPeriod(
   );
 }
 
+/** Persist a frequency when the form no longer collects How often. */
+export function frequencyFromCompensationPeriod(
+  period: CoreContributorCompensationPeriod,
+): CoreContributorFrequency {
+  if (period === 'week') return 'weekly';
+  if (period === 'month') return 'monthly';
+  if (period === 'quarter') return 'quarterly';
+  if (period === 'year') return 'annually';
+  return 'one_time';
+}
+
 export function addDuration(
   start: Date,
   value: number,

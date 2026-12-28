@@ -98,7 +98,6 @@ function mapRow(
   now: Date,
 ): CoreContributorRecord | null {
   if (!isCoreContributorDurationUnit(row.durationUnit)) return null;
-  if (!isCoreContributorFrequency(row.frequency)) return null;
   if (!isCoreContributorCompensationPeriod(row.compensationPeriod)) return null;
   return {
     id: row.id,
@@ -110,7 +109,9 @@ function mapRow(
     roleTitle: row.roleTitle,
     durationValue: row.durationValue,
     durationUnit: row.durationUnit,
-    frequency: row.frequency,
+    frequency: isCoreContributorFrequency(row.frequency)
+      ? row.frequency
+      : 'monthly',
     compensationPeriod: row.compensationPeriod,
     payouts: parsePayouts(row.payouts),
     responsibilities: parseResponsibilities(row.responsibilities),

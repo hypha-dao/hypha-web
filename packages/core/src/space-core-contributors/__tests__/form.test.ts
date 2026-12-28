@@ -91,7 +91,6 @@ describe('coreContributorFormFromRecord', () => {
       roleTitle: 'Community steward',
       durationValue: 6,
       durationUnit: 'months',
-      frequency: 'monthly',
       compensationPeriod: 'month',
       payouts: [
         {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDuration } from '../constants';
+import { addDuration, frequencyFromCompensationPeriod } from '../constants';
 import { schemaCoreContributorRole } from '../validation';
 
 const valid = {
@@ -30,6 +30,13 @@ describe('schemaCoreContributorRole', () => {
     expect(parsed.payouts).toHaveLength(2);
     expect(parsed.responsibilities).toHaveLength(2);
     expect(parsed.roleTitle).toBe('Community steward');
+  });
+
+  it('accepts a role without how-often frequency', () => {
+    const { frequency: _ignored, ...withoutFrequency } = valid;
+    const parsed = schemaCoreContributorRole.parse(withoutFrequency);
+    expect(parsed.compensationPeriod).toBe('month');
+    expect(parsed.frequency).toBeUndefined();
   });
 
   it('rejects an empty role title', () => {
@@ -90,6 +97,14 @@ describe('schemaCoreContributorRole', () => {
         token: '0x2222222222222222222222222222222222222222',
       },
     ]);
+  });
+});
+
+describe('frequencyFromCompensationPeriod', () => {
+  it('maps compensation period onto a stored frequency', () => {
+    expect(frequencyFromCompensationPeriod('month')).toBe('monthly');
+    expect(frequencyFromCompensationPeriod('week')).toBe('weekly');
+    expect(frequencyFromCompensationPeriod('one_time')).toBe('one_time');
   });
 });
 

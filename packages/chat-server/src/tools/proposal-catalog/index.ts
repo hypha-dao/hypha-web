@@ -155,7 +155,6 @@ function buildCoreContributorFormFromFields(
   if (fields.duration_unit !== undefined) {
     form.durationUnit = fields.duration_unit;
   }
-  if (fields.frequency !== undefined) form.frequency = fields.frequency;
   if (fields.compensation_period !== undefined) {
     form.compensationPeriod = fields.compensation_period;
   }

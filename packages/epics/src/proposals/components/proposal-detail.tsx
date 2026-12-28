@@ -1369,7 +1369,8 @@ export const ProposalDetail = ({
   const hasProposalDetails =
     !isQuestProposal &&
     Boolean(
-      label === 'Investment' ||
+      isCoreContributorProposal ||
+        label === 'Investment' ||
         exchangeDetails ||
         proposalDetails?.votingMethods?.length ||
         proposalDetails?.entryMethods?.length ||
@@ -1464,12 +1465,6 @@ export const ProposalDetail = ({
         </>
       ) : (
         <>
-          {isCoreContributorProposal ? (
-            <ProposalCoreContributorData
-              spaceSlug={spaceSlug}
-              documentId={documentId}
-            />
-          ) : null}
           {descriptionMarkdown}
           {/* When video is hero: description → uploaded images → non-image files. */}
           {resolvedVideo ? proposalImage : null}
@@ -1571,6 +1566,12 @@ export const ProposalDetail = ({
             </span>
           </summary>
           <div className="flex flex-col gap-5 border-t border-border/60 px-4 py-4">
+            {isCoreContributorProposal ? (
+              <ProposalCoreContributorData
+                spaceSlug={spaceSlug}
+                documentId={documentId}
+              />
+            ) : null}
             {label === 'Investment' ? (
               <ProposalAcceptInvestmentData
                 descriptionMarkdown={content}

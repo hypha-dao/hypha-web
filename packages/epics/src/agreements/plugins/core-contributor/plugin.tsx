@@ -25,7 +25,6 @@ import { Person } from '@hypha-platform/core/client';
 import {
   CORE_CONTRIBUTOR_COMPENSATION_PERIODS,
   CORE_CONTRIBUTOR_DURATION_UNITS,
-  CORE_CONTRIBUTOR_FREQUENCIES,
   CORE_CONTRIBUTOR_RESPONSIBILITY_MAX,
 } from '@hypha-platform/core/client';
 import { useTokens } from '../../../treasury';
@@ -135,70 +134,37 @@ export const CoreContributorPlugin = ({
         </div>
       </div>
       <div className="flex flex-col gap-4" data-proposal-section="payouts">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField
-            control={control}
-            name="frequency"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-foreground">
-                  {t('plugins.coreContributor.frequency')}
-                  <RequirementMark />
-                </FormLabel>
-                <Select onValueChange={field.onChange} value={field.value}>
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue
-                        placeholder={t(
-                          'plugins.coreContributor.frequencyPlaceholder',
-                        )}
-                      />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {CORE_CONTRIBUTOR_FREQUENCIES.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {t(`plugins.coreContributor.frequencies.${value}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={control}
-            name="compensationPeriod"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-foreground">
-                  {t('plugins.coreContributor.compensationPeriod')}
-                  <RequirementMark />
-                </FormLabel>
-                <Select onValueChange={field.onChange} value={field.value}>
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue
-                        placeholder={t(
-                          'plugins.coreContributor.compensationPeriodPlaceholder',
-                        )}
-                      />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {CORE_CONTRIBUTOR_COMPENSATION_PERIODS.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {t(`plugins.coreContributor.periods.${value}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
+        <FormField
+          control={control}
+          name="compensationPeriod"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-foreground">
+                {t('plugins.coreContributor.compensationPeriod')}
+                <RequirementMark />
+              </FormLabel>
+              <Select onValueChange={field.onChange} value={field.value}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue
+                      placeholder={t(
+                        'plugins.coreContributor.compensationPeriodPlaceholder',
+                      )}
+                    />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {CORE_CONTRIBUTOR_COMPENSATION_PERIODS.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {t(`plugins.coreContributor.periods.${value}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
         <p className="text-1 text-neutral-11">
           {t('plugins.coreContributor.compensationHint')}
         </p>

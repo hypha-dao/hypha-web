@@ -725,7 +725,6 @@ export const useResubmitProposalData = <
           setCc('roleTitle', cc.roleTitle);
           setCc('durationValue', cc.durationValue);
           setCc('durationUnit', cc.durationUnit);
-          setCc('frequency', cc.frequency);
           setCc('compensationPeriod', cc.compensationPeriod);
           if (Array.isArray(cc.payouts)) setCc('payouts', cc.payouts);
           if (Array.isArray(cc.responsibilities)) {
@@ -938,7 +937,6 @@ export const useResubmitProposalData = <
             'roleTitle',
             'durationValue',
             'durationUnit',
-            'frequency',
             'compensationPeriod',
             'payouts',
             'responsibilities',

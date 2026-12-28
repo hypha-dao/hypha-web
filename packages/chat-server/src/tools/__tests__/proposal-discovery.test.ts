@@ -274,7 +274,6 @@ describe('proposal discovery — issue_new_token', () => {
         role_title: 'Community steward',
         duration_value: 6,
         duration_unit: 'months',
-        frequency: 'monthly',
         compensation_period: 'month',
         payouts: [
           {
@@ -290,7 +289,6 @@ describe('proposal discovery — issue_new_token', () => {
       roleTitle: 'Community steward',
       durationValue: 6,
       durationUnit: 'months',
-      frequency: 'monthly',
       compensationPeriod: 'month',
       payouts: [
         { amount: '500', token: '0x2222222222222222222222222222222222222222' },
