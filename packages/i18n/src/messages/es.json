@@ -7113,6 +7113,7 @@
     "signingIn": "Esperando a que inicies sesión…",
     "checking": "Comprobando tu cuenta…",
     "nextSignIn": "A continuación inicias sesión para confirmar que eres tú. Si es tu primera vez, así también se crea tu cuenta de Hypha.",
+    "createsAccount": "Así también se crea tu cuenta de Hypha.",
     "tryAgain": "Intentar de nuevo",
     "support": "Contactar con soporte",
     "closed": "La inscripción está cerrada.",
@@ -7128,8 +7129,7 @@
       "both": "Ambas"
     },
     "consents": {
-      "participants": "Compartir mi nombre de pila y mis respuestas con los demás participantes.",
-      "contact": "Hypha puede contactarme sobre sus eventos y su trabajo."
+      "contact": "Hypha puede enviarme correos sobre próximos eventos y novedades. Puedo darme de baja en cualquier momento."
     },
     "saved": {
       "title": "¡Inscripción hecha, {name}!",
@@ -7139,6 +7139,7 @@
         "both": "Vas a participar en directo y pediste la grabación."
       },
       "join": "Entrar al evento",
+      "joinLive": "¿Prefieres entrar en directo? ¡Consigue el enlace!",
       "noLink": "El enlace para entrar aparecerá aquí antes del evento.",
       "edit": "Cambiar mis respuestas"
     },

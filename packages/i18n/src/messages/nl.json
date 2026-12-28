@@ -7102,6 +7102,7 @@
     "signingIn": "Wachten tot je inlogt…",
     "checking": "Je account wordt gecontroleerd…",
     "nextSignIn": "Hierna log je in om te bevestigen dat jij het bent. Ben je nieuw, dan wordt zo ook je Hypha-account gemaakt.",
+    "createsAccount": "Zo wordt ook je Hypha-account gemaakt.",
     "tryAgain": "Opnieuw proberen",
     "support": "Contact met support",
     "closed": "De inschrijving is gesloten.",
@@ -7117,8 +7118,7 @@
       "both": "Allebei"
     },
     "consents": {
-      "participants": "Mijn voornaam en antwoorden delen met de andere deelnemers.",
-      "contact": "Hypha mag contact met me opnemen over evenementen en over haar werk."
+      "contact": "Hypha mag me e-mails sturen over toekomstige evenementen en nieuws. Ik kan me op elk moment uitschrijven."
     },
     "saved": {
       "title": "Je bent erbij, {name}!",
@@ -7128,6 +7128,7 @@
         "both": "Je doet live mee en je hebt om de opname gevraagd."
       },
       "join": "Deelnemen aan het evenement",
+      "joinLive": "Toch live meedoen? Haal de link op!",
       "noLink": "De link om deel te nemen verschijnt hier voor het evenement.",
       "edit": "Mijn antwoorden wijzigen"
     },

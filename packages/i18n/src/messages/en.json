@@ -7118,6 +7118,7 @@
     "signingIn": "Waiting for you to sign in…",
     "checking": "Checking your account…",
     "nextSignIn": "Next, you sign in to confirm it’s you. If you are new, this also creates your Hypha account.",
+    "createsAccount": "This also creates your Hypha account.",
     "tryAgain": "Try again",
     "support": "Contact support",
     "closed": "Registration is closed.",
@@ -7133,8 +7134,7 @@
       "both": "Both"
     },
     "consents": {
-      "participants": "Share my first name and my answers with the other participants.",
-      "contact": "Hypha may contact me about its events and work."
+      "contact": "Hypha may email me about future events and news. I can unsubscribe at any time."
     },
     "saved": {
       "title": "You’re in, {name}!",
@@ -7144,6 +7144,7 @@
         "both": "You are joining live, and you asked for the recording."
       },
       "join": "Join the event",
+      "joinLive": "Want to join live after all? Get the link!",
       "noLink": "The link to join will appear here before the event.",
       "edit": "Change my answers"
     },
