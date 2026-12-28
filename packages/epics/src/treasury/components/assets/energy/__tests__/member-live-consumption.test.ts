@@ -3,6 +3,28 @@ import { describe, expect, it } from 'vitest';
 import { memberLiveConsumption } from '../member-live-consumption';
 
 describe('memberLiveConsumption', () => {
+  it('prefers member-scoped Hypha.API consumption over meter series', () => {
+    expect(
+      memberLiveConsumption({
+        labels: ['2026-11-29', '2026-11-30'],
+        consumptionByMeter: [{ meterId: 1, valuesKwh: [4, 5] }],
+        memberConsumptionKwh: [27.56, 12.5],
+        deviceIds: [1],
+      }),
+    ).toEqual({ values: [27.56, 12.5] });
+  });
+
+  it('uses member-scoped consumption even when on-chain device ids are missing', () => {
+    expect(
+      memberLiveConsumption({
+        labels: ['2026-11-29'],
+        consumptionByMeter: [],
+        memberConsumptionKwh: [3.25],
+        deviceIds: null,
+      }),
+    ).toEqual({ values: [3.25] });
+  });
+
   it('sums matching meter series for the member', () => {
     expect(
       memberLiveConsumption({

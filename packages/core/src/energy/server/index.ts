@@ -16,6 +16,12 @@ export {
   usesHyphaEnergyMetricsApi,
 } from '../hypha-energy-metrics';
 export type { HyphaEnergyMetricsPeriod } from '../hypha-energy-metrics';
+export {
+  hyphaEnergyDeviceIdsQuery,
+  parseHyphaCommunityUsers,
+  resolveHyphaCommunityUser,
+} from '../hypha-energy-users';
+export type { HyphaCommunityUser } from '../hypha-energy-users';
 export * from './resolve-energy-participants';
 export * from './read-ownership-token-name';
 export * from './read-member-addresses';

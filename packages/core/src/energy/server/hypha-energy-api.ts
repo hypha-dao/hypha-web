@@ -6,15 +6,30 @@ import {
   telemetryPeriodToHyphaMetricsPeriod,
   type HyphaEnergyMetricsPeriod,
 } from '../hypha-energy-metrics';
+import {
+  normalizeHyphaEnergyDeviceIds,
+  parseHyphaCommunityUsers,
+  resolveHyphaCommunityUser,
+  type HyphaCommunityUser,
+} from '../hypha-energy-users';
+import { ENERGY_TELEMETRY_CACHE_TTL_MS } from './telemetry-cache-policy';
 import type {
   EnergyTelemetryPeriod,
   EnergyTelemetryResponse,
 } from './telemetry-types';
 import { emptyEnergyTelemetryResponse } from './telemetry-assemble';
+import { createTtlCache } from './ttl-cache';
 
 const DEFAULT_API_BASE = 'https://api.hypha.energy';
 /** Metrics are sub-second in production; bound a hung upstream. */
 const FETCH_TIMEOUT_MS = 15_000;
+/** Few communities; share the user directory across expanded member charts. */
+const HYPHA_USERS_CACHE_MAX_SIZE = 32;
+
+const hyphaUsersCache = createTtlCache<HyphaCommunityUser[]>(
+  ENERGY_TELEMETRY_CACHE_TTL_MS,
+  { maxSize: HYPHA_USERS_CACHE_MAX_SIZE },
+);
 
 export function getHyphaEnergyApiKey(): string | undefined {
   const key =
@@ -50,11 +65,15 @@ export function hyphaEnergyMemberQuery(
   return undefined;
 }
 
-export async function fetchHyphaCommunityMetrics(input: {
-  communityId: number;
-  metricsPeriod: HyphaEnergyMetricsPeriod;
-  member?: string | null;
+export function clearHyphaEnergyApiCache() {
+  hyphaUsersCache.clear();
+}
+
+async function fetchHyphaEnergyJson(input: {
+  path: string;
   fetchImpl?: typeof fetch;
+  timeoutLabel: string;
+  failureLabel: string;
 }): Promise<unknown> {
   const apiKey = getHyphaEnergyApiKey();
   if (!apiKey) {
@@ -62,11 +81,7 @@ export async function fetchHyphaCommunityMetrics(input: {
   }
 
   const fetchImpl = input.fetchImpl ?? fetch;
-  const member = hyphaEnergyMemberQuery(input.member);
-  const memberQuery = member ? `&member=${encodeURIComponent(member)}` : '';
-  const url = `${getHyphaEnergyApiBaseUrl()}/v1/communities/${
-    input.communityId
-  }/metrics?period=${encodeURIComponent(input.metricsPeriod)}${memberQuery}`;
+  const url = `${getHyphaEnergyApiBaseUrl()}${input.path}`;
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Api-Key': apiKey,
@@ -80,12 +95,12 @@ export async function fetchHyphaCommunityMetrics(input: {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new HyphaEnergyApiError(`Hypha energy metrics timed out: ${message}`);
+    throw new HyphaEnergyApiError(`${input.timeoutLabel}: ${message}`);
   }
 
   if (!response.ok) {
     throw new HyphaEnergyApiError(
-      `Hypha energy metrics failed: ${response.status}`,
+      `${input.failureLabel}: ${response.status}`,
       response.status,
     );
   }
@@ -93,11 +108,79 @@ export async function fetchHyphaCommunityMetrics(input: {
   return response.json() as Promise<unknown>;
 }
 
+export async function fetchHyphaCommunityMetrics(input: {
+  communityId: number;
+  metricsPeriod: HyphaEnergyMetricsPeriod;
+  fetchImpl?: typeof fetch;
+}): Promise<unknown> {
+  return fetchHyphaEnergyJson({
+    path: `/v1/communities/${
+      input.communityId
+    }/metrics?period=${encodeURIComponent(input.metricsPeriod)}`,
+    fetchImpl: input.fetchImpl,
+    timeoutLabel: 'Hypha energy metrics timed out',
+    failureLabel: 'Hypha energy metrics failed',
+  });
+}
+
+export async function fetchHyphaCommunityUsers(input: {
+  communityId: number;
+  fetchImpl?: typeof fetch;
+}): Promise<HyphaCommunityUser[]> {
+  const load = async () =>
+    parseHyphaCommunityUsers(
+      await fetchHyphaEnergyJson({
+        path: `/v1/communities/${input.communityId}/users`,
+        fetchImpl: input.fetchImpl,
+        timeoutLabel: 'Hypha energy users timed out',
+        failureLabel: 'Hypha energy users failed',
+      }),
+    );
+
+  // Injected fetch is for tests — skip the process cache so fixtures stay isolated.
+  if (input.fetchImpl) return load();
+  return hyphaUsersCache.getOrLoad(`users:${input.communityId}`, load);
+}
+
+export async function fetchHyphaUserMetrics(input: {
+  communityId: number;
+  userId: string;
+  metricsPeriod: HyphaEnergyMetricsPeriod;
+  fetchImpl?: typeof fetch;
+}): Promise<unknown> {
+  return fetchHyphaEnergyJson({
+    path: `/v1/communities/${input.communityId}/users/${encodeURIComponent(
+      input.userId,
+    )}/metrics?period=${encodeURIComponent(input.metricsPeriod)}`,
+    fetchImpl: input.fetchImpl,
+    timeoutLabel: 'Hypha energy user metrics timed out',
+    failureLabel: 'Hypha energy user metrics failed',
+  });
+}
+
+function memberWalletAndDeviceIds(input: {
+  member?: string | null;
+  deviceIds?: readonly number[] | null;
+}): { wallet?: string; deviceIds: number[] } {
+  const member = hyphaEnergyMemberQuery(input.member);
+  const wallet = member && /^0x[a-f0-9]{40}$/.test(member) ? member : undefined;
+  const meterFromMember =
+    member && /^\d+$/.test(member) ? Number(member) : undefined;
+  return {
+    wallet,
+    deviceIds: normalizeHyphaEnergyDeviceIds([
+      ...(input.deviceIds ?? []),
+      ...(meterFromMember != null ? [meterFromMember] : []),
+    ]),
+  };
+}
+
 export async function fetchHyphaEnergyMetricsTelemetry(input: {
   communityId: number;
   period: EnergyTelemetryPeriod;
   sourceLabels?: Record<number, string>;
   member?: string | null;
+  deviceIds?: readonly number[] | null;
   fetchImpl?: typeof fetch;
 }): Promise<EnergyTelemetryResponse> {
   const configured = isHyphaEnergyApiConfigured();
@@ -114,10 +197,40 @@ export async function fetchHyphaEnergyMetricsTelemetry(input: {
     };
   }
 
+  const apiCommunityId = hyphaApiCommunityId(input.communityId);
+  const { wallet, deviceIds } = memberWalletAndDeviceIds(input);
+
+  if (wallet || deviceIds.length > 0) {
+    const users = await fetchHyphaCommunityUsers({
+      communityId: apiCommunityId,
+      fetchImpl: input.fetchImpl,
+    });
+    const user = resolveHyphaCommunityUser({
+      users,
+      wallet,
+      deviceIds,
+    });
+    if (user) {
+      const body = await fetchHyphaUserMetrics({
+        communityId: apiCommunityId,
+        userId: user.id,
+        metricsPeriod,
+        fetchImpl: input.fetchImpl,
+      });
+      return mapHyphaEnergyMetricsToTelemetry({
+        body,
+        communityId: input.communityId,
+        period: input.period,
+        configured: true,
+        sourceLabels: input.sourceLabels,
+        member: user.id,
+      });
+    }
+  }
+
   const body = await fetchHyphaCommunityMetrics({
-    communityId: hyphaApiCommunityId(input.communityId),
+    communityId: apiCommunityId,
     metricsPeriod,
-    member: input.member,
     fetchImpl: input.fetchImpl,
   });
 
@@ -127,6 +240,5 @@ export async function fetchHyphaEnergyMetricsTelemetry(input: {
     period: input.period,
     configured: true,
     sourceLabels: input.sourceLabels,
-    member: hyphaEnergyMemberQuery(input.member),
   });
 }

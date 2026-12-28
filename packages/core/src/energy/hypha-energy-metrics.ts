@@ -11,8 +11,10 @@
  * `day`). Per-source solar is `productionBySource`; battery discharge is
  * `batteryDischargeBySource` and is never folded into solar.
  * Community-wide `consumptionByMeter` is still optional — keep the existing
- * placeholder when it is absent. Member-scoped requests fill
- * `memberConsumption` / `memberSummary` instead.
+ * placeholder when it is absent. Per-member consumption comes from
+ * `GET /v1/communities/{id}/users/{userId}/metrics` (`memberConsumption` /
+ * `hasMemberConsumption` / `consumptionStatus`), not from community
+ * `?member=` which currently returns zeros.
  */
 
 import { emptyEnergyTelemetryResponse } from './server/telemetry-assemble';
@@ -569,13 +571,7 @@ function parseArrayPoints(
         gridExportKwh = roundKwh(productionKwh - consumptionKwh);
       }
     }
-    const memberConsumptionKwh = includeMember
-      ? readOptionalKwh(
-          record,
-          ['memberConsumption', 'member_consumption', 'memberConsumedKwh'],
-          ['member_consumption_wh', 'memberConsumptionWh'],
-        )
-      : null;
+    const memberConsumptionKwh = memberConsumptionOf(record, includeMember);
     points.push({
       date,
       label: labelForDate(date, period),
@@ -607,6 +603,48 @@ function readOptionalKwh(
     return kwhFrom(record, [], [key]);
   }
   return null;
+}
+
+function readOptionalBoolean(
+  record: Record<string, unknown>,
+  ...keys: string[]
+): boolean | undefined {
+  for (const key of keys) {
+    if (!(key in record)) continue;
+    const value = record[key];
+    if (typeof value === 'boolean') return value;
+    if (value === 1 || value === '1' || value === 'true') return true;
+    if (value === 0 || value === '0' || value === 'false') return false;
+  }
+  return undefined;
+}
+
+/** Missing status keeps backward-compatible community payloads. */
+function isMeasuredHyphaConsumptionStatus(
+  payload: Record<string, unknown>,
+): boolean {
+  const raw = payload.consumptionStatus ?? payload.consumption_status;
+  if (raw == null) return true;
+  if (typeof raw !== 'string') return false;
+  return raw.trim().toLowerCase() === 'measured';
+}
+
+function memberConsumptionOf(
+  record: Record<string, unknown>,
+  includeMember: boolean,
+): number | null {
+  if (!includeMember) return null;
+  const present = readOptionalBoolean(
+    record,
+    'hasMemberConsumption',
+    'has_member_consumption',
+  );
+  if (present === false) return null;
+  return readOptionalKwh(
+    record,
+    ['memberConsumption', 'member_consumption', 'memberConsumedKwh'],
+    ['member_consumption_wh', 'memberConsumptionWh'],
+  );
 }
 
 function parseSeriesObject(
@@ -790,7 +828,8 @@ export function mapHyphaEnergyMetricsToTelemetry(input: {
   const payload = unwrapPayload(input.body);
   if (!payload) return empty;
 
-  const includeMember = Boolean(input.member?.trim());
+  const includeMember =
+    Boolean(input.member?.trim()) && isMeasuredHyphaConsumptionStatus(payload);
   let points = parseChartPoints(payload, input.period, includeMember);
   const productionSeries = parseKeyedSourceSeries(
     payload.productionBySource ?? payload.production_by_source,

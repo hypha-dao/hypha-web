@@ -152,6 +152,13 @@ export function MemberEnergyHome({
   const { space } = useSpaceBySlug(spaceSlug);
   // Shared with EnergyScreen / collective — SWR cache, no second network trip.
   const { data, isLoading } = useSpaceEnergy(spaceSlug);
+  const memberDeviceIds = React.useMemo(() => {
+    const address = person?.address?.toLowerCase();
+    if (!address) return undefined;
+    return data?.memberDetails?.find(
+      (detail) => detail.address.toLowerCase() === address,
+    )?.deviceIds;
+  }, [data?.memberDetails, person?.address]);
   const spaceName = energySpaceNoun(space?.screenLayout, locale, {
     space: tSpaces('nounSpace'),
     community: tSpaces('nounCommunity'),
@@ -168,6 +175,7 @@ export function MemberEnergyHome({
     refresh: refreshTelemetry,
   } = useSpaceEnergyTelemetry(timeframe, spaceSlug, {
     member: person?.address,
+    deviceIds: memberDeviceIds,
   });
 
   const sourceLabels = React.useMemo(

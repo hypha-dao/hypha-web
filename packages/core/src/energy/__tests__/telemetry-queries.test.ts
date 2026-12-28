@@ -219,6 +219,87 @@ describe('energy telemetry Azure query cache', () => {
     delete process.env.ENERGY_API_KEY;
   });
 
+  it('fetches per-user metrics for a Hypha.API member and caches /users', async () => {
+    process.env.ENERGY_API_KEY = 'secret-sentinel';
+    const sofiaId = 'fd314bbf-e453-45fb-8ca5-04c95e4bcdb8';
+    const alexId = '66230d13-baf9-4927-b951-9b44621116d7';
+    const usersBody = JSON.stringify([
+      {
+        id: sofiaId,
+        fullName: 'Sofia Costa',
+        meterId: 1,
+        walletAddress: '0x1E7333eBEFa2CBd17b06AE2d88008Af914750732',
+      },
+      {
+        id: alexId,
+        fullName: 'Alex Prate',
+        meterId: 11,
+        walletAddress: null,
+      },
+    ]);
+    const userMetrics = (userId: string, kwh: number) =>
+      JSON.stringify({
+        userId,
+        consumptionStatus: 'measured',
+        collectiveSummary: { totalConsumptionKwh: 8 },
+        chartData: [
+          {
+            bucketStart: '2026-12-11T00:00:00+00:00',
+            collectiveConsumption: 8,
+            memberConsumption: kwh,
+            hasMemberConsumption: true,
+          },
+        ],
+      });
+    const fetchImpl = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/v1/communities/2/users')) {
+          return new Response(usersBody, { status: 200 });
+        }
+        if (url.includes(`/users/${sofiaId}/metrics`)) {
+          return new Response(userMetrics(sofiaId, 3.25), { status: 200 });
+        }
+        if (url.includes(`/users/${alexId}/metrics`)) {
+          return new Response(userMetrics(alexId, 1.5), { status: 200 });
+        }
+        return new Response('unexpected', { status: 500 });
+      });
+
+    const sofia = await fetchEnergyTelemetry({
+      communityId: 2,
+      period: '30d',
+      member: '0x1E7333eBEFa2CBd17b06AE2d88008Af914750732',
+      deviceIds: [1],
+    });
+    const alex = await fetchEnergyTelemetry({
+      communityId: 2,
+      period: '30d',
+      member: '0x1111111111111111111111111111111111111111',
+      deviceIds: [11],
+    });
+
+    expect(sofia.provider).toBe('hypha-api');
+    expect(sofia.memberConsumptionKwh).toEqual([3.25]);
+    expect(alex.memberConsumptionKwh).toEqual([1.5]);
+    expect(
+      fetchImpl.mock.calls.filter(([url]) =>
+        String(url).endsWith('/v1/communities/2/users'),
+      ),
+    ).toHaveLength(1);
+    expect(
+      fetchImpl.mock.calls.filter(
+        ([url]) =>
+          String(url).includes('/users/') && String(url).includes('/metrics'),
+      ),
+    ).toHaveLength(2);
+    expect(latestQueryCount()).toBe(0);
+
+    fetchImpl.mockRestore();
+    delete process.env.ENERGY_API_KEY;
+  });
+
   it('still queries Azure interval_readings for factory community 6', async () => {
     process.env.ENERGY_API_KEY = 'secret-sentinel';
     const fetchImpl = vi.spyOn(globalThis, 'fetch');

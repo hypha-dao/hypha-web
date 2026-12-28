@@ -860,6 +860,128 @@ describe('mapHyphaEnergyMetricsToTelemetry', () => {
     expect(telemetry.memberConsumptionKwh).toBeUndefined();
   });
 
+  it('maps per-user metrics memberConsumption when a member was requested', () => {
+    const body = {
+      userId: 'fd314bbf-e453-45fb-8ca5-04c95e4bcdb8',
+      communityId: 2,
+      consumptionStatus: 'measured',
+      period: '30d',
+      unit: 'kWh',
+      collectiveSummary: {
+        totalProductionKwh: 11015.067,
+        totalConsumptionKwh: 10721.906,
+      },
+      memberSummary: {
+        allocatedProductionKwh: 1001.37,
+        totalConsumptionKwh: 812.913,
+      },
+      chartData: [
+        {
+          bucketStart: '2026-11-29T00:00:00+00:00',
+          collectiveProduction: 398.65,
+          collectiveConsumption: 297.507,
+          memberAllocatedProduction: 39.865,
+          memberConsumption: 27.562,
+          hasMemberConsumption: true,
+        },
+        {
+          bucketStart: '2026-11-30T00:00:00+00:00',
+          collectiveProduction: 400,
+          collectiveConsumption: 300,
+          memberAllocatedProduction: 40,
+          memberConsumption: 12.5,
+          hasMemberConsumption: true,
+        },
+      ],
+    };
+
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body,
+      communityId: 2,
+      period: '30d',
+      configured: true,
+      member: 'fd314bbf-e453-45fb-8ca5-04c95e4bcdb8',
+    });
+
+    expect(telemetry.memberConsumptionKwh).toEqual([27.56, 12.5]);
+    expect(telemetry.consumptionKwh).toEqual([297.51, 300]);
+    expect(telemetry.consumptionByMeter).toEqual([]);
+    expect(telemetry.totals.consumedKwh).toBe(10721.91);
+  });
+
+  it('zeros buckets with hasMemberConsumption false without dropping the series', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        consumptionStatus: 'measured',
+        chartData: [
+          {
+            bucketStart: '2026-11-29T00:00:00+00:00',
+            collectiveConsumption: 10,
+            memberConsumption: 0,
+            hasMemberConsumption: false,
+          },
+          {
+            bucketStart: '2026-11-30T00:00:00+00:00',
+            collectiveConsumption: 12,
+            memberConsumption: 4.25,
+            hasMemberConsumption: true,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+      member: 'fd314bbf-e453-45fb-8ca5-04c95e4bcdb8',
+    });
+
+    expect(telemetry.memberConsumptionKwh).toEqual([0, 4.25]);
+  });
+
+  it('omits memberConsumption when every bucket has hasMemberConsumption false', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        consumptionStatus: 'measured',
+        chartData: [
+          {
+            bucketStart: '2026-11-29T00:00:00+00:00',
+            collectiveConsumption: 10,
+            memberConsumption: 0,
+            hasMemberConsumption: false,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+      member: 'fd314bbf-e453-45fb-8ca5-04c95e4bcdb8',
+    });
+
+    expect(telemetry.memberConsumptionKwh).toBeUndefined();
+  });
+
+  it('omits memberConsumption when consumptionStatus is not measured', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        consumptionStatus: 'unavailable',
+        chartData: [
+          {
+            bucketStart: '2026-11-29T00:00:00+00:00',
+            collectiveConsumption: 10,
+            memberConsumption: 4.25,
+            hasMemberConsumption: true,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+      member: 'fd314bbf-e453-45fb-8ca5-04c95e4bcdb8',
+    });
+
+    expect(telemetry.memberConsumptionKwh).toBeUndefined();
+    expect(telemetry.consumptionKwh).toEqual([10]);
+  });
+
   it('reads memberConsumption only when a member was requested', () => {
     const body = {
       chartData: [
