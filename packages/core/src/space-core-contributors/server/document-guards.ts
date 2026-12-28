@@ -3,6 +3,7 @@ import {
   documents,
   people,
   spaceCoreContributors,
+  spaces,
 } from '@hypha-platform/storage-postgres';
 import type { DatabaseInstance } from '../../common/server/types';
 import type { UpdateAgreementInput } from '../../governance/types';
@@ -19,6 +20,7 @@ export type LinkedCreationReceipt = {
   proposalId: number;
   creator: `0x${string}`;
   blockTimestampSec: number;
+  spaceId: number;
   executed: boolean;
   expired: boolean;
 };
@@ -47,7 +49,9 @@ function sameAddress(left: string, right: string) {
  * transaction hash is supplied, its receipt decodes to `ProposalCreated` for
  * this id, the receipt block time is at or after this document with small
  * clock skew, the on-chain creator matches the document creator, and the
- * proposal is not already executed or expired. Receipt or chain-read failure
+ * on-chain proposal belongs to this document's space. A late first link of
+ * an already executed or expired proposal is kept so status sync can
+ * activate or reject the role. Receipt or chain-read failure
  * rejects the write.
  */
 export async function stripCoreContributorWeb3ProposalRewrite(
@@ -75,6 +79,7 @@ export async function stripCoreContributorWeb3ProposalRewrite(
       web3ProposalId: documents.web3ProposalId,
       createdAt: documents.createdAt,
       creatorId: documents.creatorId,
+      spaceId: documents.spaceId,
     })
     .from(documents)
     .where(eq(documents.slug, slug))
@@ -145,8 +150,16 @@ export async function stripCoreContributorWeb3ProposalRewrite(
       'This creation transaction was not submitted by the document creator.',
     );
   }
-  if (receipt.executed || receipt.expired) {
-    throw new Error('This on-chain proposal has already closed.');
+  if (doc.spaceId == null) {
+    throw new Error('This on-chain proposal does not belong to this space.');
+  }
+  const [space] = await db
+    .select({ web3SpaceId: spaces.web3SpaceId })
+    .from(spaces)
+    .where(eq(spaces.id, doc.spaceId))
+    .limit(1);
+  if (space?.web3SpaceId == null || receipt.spaceId !== space.web3SpaceId) {
+    throw new Error('This on-chain proposal does not belong to this space.');
   }
   return fields;
 }

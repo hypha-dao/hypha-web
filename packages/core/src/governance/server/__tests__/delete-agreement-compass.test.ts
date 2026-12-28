@@ -178,3 +178,126 @@ describe('deleteAgreementBySlug Compass restore', () => {
     expect(deleted).toBe(false);
   });
 });
+
+describe('deleteAgreementBySlug core contributor on-chain outcome', () => {
+  const document = { id: 6120, web3ProposalId: 42, spaceId: 8 };
+
+  function dbForProposedRole(
+    lockedStatus: 'proposed' | 'active',
+    onDeleted: () => void,
+  ) {
+    let selects = 0;
+    const tx = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: () => ({
+              for: () => [{ status: lockedStatus }],
+            }),
+          }),
+        }),
+      }),
+      delete: () => {
+        onDeleted();
+        return {
+          where: () => ({
+            returning: () => [{ id: 6120, slug: SLUG }],
+          }),
+        };
+      },
+    };
+    return {
+      select: () => {
+        selects += 1;
+        const rows =
+          selects === 1
+            ? [document]
+            : selects === 2
+            ? [{ status: 'proposed' }]
+            : [{ web3SpaceId: 7 }];
+        return {
+          from: () => ({
+            where: () => ({
+              limit: () => rows,
+            }),
+          }),
+        };
+      },
+      transaction: async (cb: (inner: typeof tx) => Promise<unknown>) => cb(tx),
+    } as never;
+  }
+
+  it('refuses to delete a proposed role whose on-chain proposal was accepted', async () => {
+    let deleted = false;
+    const readCoreContributorOnChainOutcome = vi.fn(async () => 'accepted');
+
+    await expect(
+      deleteAgreementBySlug(
+        { slug: SLUG },
+        {
+          db: dbForProposedRole('proposed', () => {
+            deleted = true;
+          }),
+          readCoreContributorOnChainOutcome,
+        },
+      ),
+    ).rejects.toThrow(
+      'An accepted core contributor proposal cannot be deleted.',
+    );
+    expect(deleted).toBe(false);
+    expect(readCoreContributorOnChainOutcome).toHaveBeenCalledWith({
+      web3ProposalId: 42,
+      web3SpaceId: 7,
+    });
+  });
+
+  it('fails closed when the on-chain outcome cannot be read', async () => {
+    let deleted = false;
+    await expect(
+      deleteAgreementBySlug(
+        { slug: SLUG },
+        {
+          db: dbForProposedRole('proposed', () => {
+            deleted = true;
+          }),
+          readCoreContributorOnChainOutcome: async () => null,
+        },
+      ),
+    ).rejects.toThrow(
+      'Could not verify this core contributor proposal on chain.',
+    );
+    expect(deleted).toBe(false);
+  });
+
+  it('deletes a proposed role whose on-chain proposal is still voting', async () => {
+    let deleted = false;
+    await deleteAgreementBySlug(
+      { slug: SLUG },
+      {
+        db: dbForProposedRole('proposed', () => {
+          deleted = true;
+        }),
+        readCoreContributorOnChainOutcome: async () => 'open',
+      },
+    );
+    expect(deleted).toBe(true);
+  });
+
+  it('rechecks the locked row and refuses if it became active', async () => {
+    let deleted = false;
+    await expect(
+      deleteAgreementBySlug(
+        { slug: SLUG },
+        {
+          db: dbForProposedRole('active', () => {
+            deleted = true;
+          }),
+          readCoreContributorOnChainOutcome: async () => 'open',
+        },
+      ),
+    ).rejects.toThrow(
+      'An active core contributor role cannot be deleted with this proposal.',
+    );
+    expect(deleted).toBe(false);
+  });
+});

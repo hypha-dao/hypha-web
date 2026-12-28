@@ -28,6 +28,7 @@ import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useAgreementMutationsWeb3Rpc } from './useAgreementMutations.web3.rsc';
 import { requireOnChainProposal } from '../space-not-on-chain';
 import { persistedWeb3ProposalIdFrom } from '../../web3-proposal-id';
+import { planCoreContributorReset } from './core-contributor-reset';
 
 type CreateCoreContributorArg = z.infer<typeof schemaCreateAgreement> & {
   web3SpaceId?: number;
@@ -139,6 +140,9 @@ export const useCreateCoreContributorOrchestrator = ({
   const createdWeb2Ref = React.useRef<{ slug?: string; id?: number }>({});
   const roleSavedRef = React.useRef(false);
   const linkSucceededRef = React.useRef(false);
+  const lastFilesRef = React.useRef<z.infer<
+    typeof schemaCreateAgreementFiles
+  > | null>(null);
   const [linkedWeb3ProposalId, setLinkedWeb3ProposalId] = React.useState<
     number | undefined
   >();
@@ -261,6 +265,7 @@ export const useCreateCoreContributorOrchestrator = ({
           }
         }
         const files = schemaCreateAgreementFiles.parse(arg);
+        lastFilesRef.current = files;
         if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
@@ -351,42 +356,69 @@ export const useCreateCoreContributorOrchestrator = ({
 
   const reset = useCallback(() => {
     const uploadTask = taskState.UPLOAD_FILES;
-    const chainSubmitted =
-      linkedWeb3ProposalId != null || web3.createAgreementHash != null;
+    const files = lastFilesRef.current;
+    const slug =
+      createdWeb2Ref.current.slug ?? web2.createdAgreement?.slug ?? undefined;
+    const plan = planCoreContributorReset({
+      waitError: web3.errorWaitAgreementFromTransaction,
+      createAgreementHash: web3.createAgreementHash,
+      linkedWeb3ProposalId,
+      uploadFailed: uploadTask.status === TaskStatus.ERROR,
+      uploadDone: uploadTask.status === TaskStatus.IS_DONE,
+      hasFilesToRetry: Boolean(
+        files && slug && agreementHasMediaToUpload(files),
+      ),
+    });
+    setCurrentAction(undefined);
     resetTasks();
-    if (!chainSubmitted) {
+    if (plan.kind === 'abandon') {
       web2.resetCreateAgreementMutation();
       web3.resetCreateAgreementMutation();
       createdWeb2Ref.current = {};
       roleSavedRef.current = false;
       linkSucceededRef.current = false;
+      if (slug) {
+        void web2.deleteAgreementBySlug({ slug }).catch(() => undefined);
+      }
       return;
     }
     completeTask('CREATE_WEB2_AGREEMENT');
     completeTask('CREATE_ROLE');
     completeTask('CREATE_WEB3_AGREEMENT');
-    if (uploadTask.status === TaskStatus.ERROR) {
-      errorTask(
-        'UPLOAD_FILES',
-        uploadTask.message ?? 'Failed to save proposal media',
-      );
-    } else if (uploadTask.status === TaskStatus.IS_DONE) {
+    if (plan.completeUpload) {
       completeTask('UPLOAD_FILES');
+    } else if (plan.retryUpload && files && slug) {
+      startTask('UPLOAD_FILES');
+      void agreementFiles.upload(files, slug).then(
+        () => completeTask('UPLOAD_FILES'),
+        (err) =>
+          errorTask(
+            'UPLOAD_FILES',
+            err instanceof Error
+              ? err.message
+              : 'Failed to save proposal media',
+          ),
+      );
     }
     if (linkSucceededRef.current) {
       completeTask('LINK_WEB2_AND_WEB3_AGREEMENT');
     } else if (web3ProposalIdToLink != null) {
       void retryLink();
     }
+    if (plan.retryWait) {
+      void web3.retryWaitAgreementFromTransaction?.();
+    }
   }, [
+    agreementFiles,
     completeTask,
     errorTask,
     linkedWeb3ProposalId,
     resetTasks,
     retryLink,
+    startTask,
     taskState.UPLOAD_FILES,
     web2,
-    web3.createAgreementHash,
+    web3,
     web3ProposalIdToLink,
   ]);
 

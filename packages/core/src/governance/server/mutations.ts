@@ -2,9 +2,11 @@ import slugify from 'slugify';
 import {
   documents,
   spaceCoreContributors,
+  spaces,
   tokens,
   tokenUpdates,
 } from '@hypha-platform/storage-postgres';
+import { CORE_CONTRIBUTOR_DOCUMENT_LABEL } from '../../space-core-contributors/constants';
 import { eq, sql, and, inArray, isNull } from 'drizzle-orm';
 import type { InferInsertModel } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
@@ -108,45 +110,81 @@ export const updateAgreementBySlug = async (
   }
 
   if (otherFields) {
-    const incomingId = patch.web3ProposalId;
-    if (
-      incomingId !== undefined &&
-      incomingId !== null &&
-      (typeof incomingId !== 'number' || !Number.isSafeInteger(incomingId))
-    ) {
-      delete patch.web3ProposalId;
-      if (Object.keys(patch).length === 0) {
-        const [current] = await db
-          .select()
-          .from(documents)
-          .where(eq(documents.slug, slug))
-          .limit(1);
-        if (!current) {
-          throw new Error('Failed to update document');
+    if (patch.web3ProposalId !== undefined) {
+      const [current] = await db
+        .select({
+          label: documents.label,
+          web3ProposalId: documents.web3ProposalId,
+        })
+        .from(documents)
+        .where(eq(documents.slug, slug))
+        .limit(1);
+      if (current?.label === CORE_CONTRIBUTOR_DOCUMENT_LABEL) {
+        const incoming = patch.web3ProposalId;
+        const withRoom = <T extends Record<string, unknown>>(row: T) =>
+          linkedRoom ? { ...row, chatRoomId: linkedRoom } : row;
+        if (typeof incoming !== 'number' || !Number.isSafeInteger(incoming)) {
+          delete patch.web3ProposalId;
+          if (Object.keys(patch).length === 0) {
+            const [full] = await db
+              .select()
+              .from(documents)
+              .where(eq(documents.slug, slug))
+              .limit(1);
+            if (!full) {
+              throw new Error('Failed to update document');
+            }
+            return withRoom(full);
+          }
+        } else if (current.web3ProposalId == null) {
+          const [claimed] = await db
+            .update(documents)
+            .set(patch as UpdateAgreementInput)
+            .where(
+              and(eq(documents.slug, slug), isNull(documents.web3ProposalId)),
+            )
+            .returning();
+          if (claimed) {
+            return withRoom(claimed);
+          }
+          const [latest] = await db
+            .select()
+            .from(documents)
+            .where(eq(documents.slug, slug))
+            .limit(1);
+          if (!latest) {
+            throw new Error('Failed to update document');
+          }
+          if (
+            latest.web3ProposalId != null &&
+            latest.web3ProposalId !== incoming
+          ) {
+            throw new Error(
+              'This proposal is already linked to a different on-chain id.',
+            );
+          }
+          delete patch.web3ProposalId;
+          if (Object.keys(patch).length === 0) {
+            return withRoom(latest);
+          }
+        } else if (current.web3ProposalId === incoming) {
+          delete patch.web3ProposalId;
+          if (Object.keys(patch).length === 0) {
+            const [full] = await db
+              .select()
+              .from(documents)
+              .where(eq(documents.slug, slug))
+              .limit(1);
+            if (!full) {
+              throw new Error('Failed to update document');
+            }
+            return withRoom(full);
+          }
+        } else {
+          throw new Error(
+            'This proposal is already linked to a different on-chain id.',
+          );
         }
-        return linkedRoom ? { ...current, chatRoomId: linkedRoom } : current;
-      }
-    }
-    if (typeof patch.web3ProposalId === 'number') {
-      const [claimed] = await db
-        .update(documents)
-        .set(patch as UpdateAgreementInput)
-        .where(and(eq(documents.slug, slug), isNull(documents.web3ProposalId)))
-        .returning();
-      if (claimed) {
-        return linkedRoom ? { ...claimed, chatRoomId: linkedRoom } : claimed;
-      }
-      delete patch.web3ProposalId;
-      if (Object.keys(patch).length === 0) {
-        const [current] = await db
-          .select()
-          .from(documents)
-          .where(eq(documents.slug, slug))
-          .limit(1);
-        if (!current) {
-          throw new Error('Failed to update document');
-        }
-        return linkedRoom ? { ...current, chatRoomId: linkedRoom } : current;
       }
     }
 
@@ -177,17 +215,92 @@ export const updateAgreementBySlug = async (
     : updatedAgreement;
 };
 
+export type CoreContributorOnChainOutcome = 'accepted' | 'open';
+
+export type ReadCoreContributorOnChainOutcome = (args: {
+  web3ProposalId: number;
+  web3SpaceId: number;
+}) => Promise<CoreContributorOnChainOutcome | null>;
+
+async function defaultReadCoreContributorOnChainOutcome({
+  web3ProposalId,
+  web3SpaceId,
+}: {
+  web3ProposalId: number;
+  web3SpaceId: number;
+}): Promise<CoreContributorOnChainOutcome | null> {
+  const { fetchProposalOutcomeSetsForSpace } = await import(
+    './resolve-document-proposal-status'
+  );
+  const outcomes = await fetchProposalOutcomeSetsForSpace(web3SpaceId, {
+    blockTag: 'latest',
+  });
+  if (!outcomes) return null;
+  if (outcomes.accepted.has(web3ProposalId)) return 'accepted';
+  return 'open';
+}
+
 export const deleteAgreementBySlug = async (
   { slug }: { slug: string },
-  { db }: { db: DatabaseInstance },
+  {
+    db,
+    readCoreContributorOnChainOutcome = defaultReadCoreContributorOnChainOutcome,
+  }: {
+    db: DatabaseInstance;
+    readCoreContributorOnChainOutcome?: ReadCoreContributorOnChainOutcome;
+  },
 ) => {
   const [existing] = await db
-    .select({ id: documents.id })
+    .select({
+      id: documents.id,
+      web3ProposalId: documents.web3ProposalId,
+      spaceId: documents.spaceId,
+    })
     .from(documents)
     .where(eq(documents.slug, slug))
     .limit(1);
   if (!existing) {
     throw new Error('Failed to delete agreement');
+  }
+
+  const [roleBefore] = await db
+    .select({ status: spaceCoreContributors.status })
+    .from(spaceCoreContributors)
+    .where(eq(spaceCoreContributors.documentId, existing.id))
+    .limit(1);
+  if (
+    roleBefore?.status === 'proposed' &&
+    typeof existing.web3ProposalId === 'number'
+  ) {
+    if (existing.spaceId == null) {
+      throw new Error(
+        'Could not verify this core contributor proposal on chain.',
+      );
+    }
+    const [space] = await db
+      .select({ web3SpaceId: spaces.web3SpaceId })
+      .from(spaces)
+      .where(eq(spaces.id, existing.spaceId))
+      .limit(1);
+    if (space?.web3SpaceId == null) {
+      throw new Error(
+        'Could not verify this core contributor proposal on chain.',
+      );
+    }
+    const outcome = await readCoreContributorOnChainOutcome({
+      web3ProposalId: existing.web3ProposalId,
+      web3SpaceId: space.web3SpaceId,
+    });
+    if (outcome == null) {
+      throw new Error(
+        'Could not verify this core contributor proposal on chain.',
+      );
+    }
+    if (outcome === 'accepted') {
+      throw new Error(
+        'An accepted core contributor proposal cannot be deleted.',
+      );
+    }
   }
 
   const run = async (tx: DatabaseInstance) => {

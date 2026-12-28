@@ -13,10 +13,15 @@ vi.mock('@hypha-platform/storage-postgres', () => ({
     web3ProposalId: 'web3ProposalId',
     createdAt: 'createdAt',
     creatorId: 'creatorId',
+    spaceId: 'spaceId',
   },
   people: {
     id: 'id',
     address: 'address',
+  },
+  spaces: {
+    id: 'id',
+    web3SpaceId: 'web3SpaceId',
   },
   spaceCoreContributors: {
     status: 'status',
@@ -67,6 +72,7 @@ const firstWriteDoc = {
   web3ProposalId: null,
   createdAt,
   creatorId: 5,
+  spaceId: 8,
 };
 
 function receipt(
@@ -74,6 +80,7 @@ function receipt(
     proposalId: number;
     creator: `0x${string}`;
     blockTimestampSec: number;
+    spaceId: number;
     executed: boolean;
     expired: boolean;
   }> = {},
@@ -82,6 +89,7 @@ function receipt(
     proposalId: 42,
     creator: CREATOR as `0x${string}`,
     blockTimestampSec: Math.floor(createdAt.getTime() / 1000) + 12,
+    spaceId: 7,
     executed: false,
     expired: false,
     ...overrides,
@@ -245,7 +253,29 @@ describe('stripCoreContributorWeb3ProposalRewrite', () => {
     );
   });
 
-  it('rejects a first write of an executed or expired proposal', async () => {
+  it('keeps a first write of an executed or expired proposal so status sync can settle the role', async () => {
+    const fields = { web3ProposalId: 42, title: 'Late link' };
+    await expect(
+      stripCoreContributorWeb3ProposalRewrite(
+        {
+          slug: 'cc',
+          fields: { ...fields } as never,
+          creationTxHash: HASH,
+        },
+        {
+          db: dbOf([
+            [firstWriteDoc],
+            [],
+            [{ address: CREATOR }],
+            [{ web3SpaceId: 7 }],
+          ]),
+          readCreationReceipt: async () => receipt({ executed: true }),
+        },
+      ),
+    ).resolves.toEqual(fields);
+  });
+
+  it('rejects a first write whose on-chain space is not the document space', async () => {
     await expect(
       stripCoreContributorWeb3ProposalRewrite(
         {
@@ -254,11 +284,16 @@ describe('stripCoreContributorWeb3ProposalRewrite', () => {
           creationTxHash: HASH,
         },
         {
-          db: dbOf([[firstWriteDoc], [], [{ address: CREATOR }]]),
-          readCreationReceipt: async () => receipt({ executed: true }),
+          db: dbOf([
+            [firstWriteDoc],
+            [],
+            [{ address: CREATOR }],
+            [{ web3SpaceId: 99 }],
+          ]),
+          readCreationReceipt: async () => receipt(),
         },
       ),
-    ).rejects.toThrow('This on-chain proposal has already closed.');
+    ).rejects.toThrow('This on-chain proposal does not belong to this space.');
   });
 
   it('keeps a first write when the creation receipt matches this document', async () => {
@@ -271,7 +306,12 @@ describe('stripCoreContributorWeb3ProposalRewrite', () => {
           creationTxHash: HASH,
         },
         {
-          db: dbOf([[firstWriteDoc], [], [{ address: CREATOR }]]),
+          db: dbOf([
+            [firstWriteDoc],
+            [],
+            [{ address: CREATOR }],
+            [{ web3SpaceId: 7 }],
+          ]),
           readCreationReceipt: async () => receipt(),
         },
       ),

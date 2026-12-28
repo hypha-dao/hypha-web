@@ -8,6 +8,40 @@ export type ExecutedLogRange = {
 /**
  * Inclusive getLogs windows, newest first, from `latest` down to `floor`.
  */
+/**
+ * Start of the ProposalExecuted lookback. Prefer the later of the deployment
+ * block and the proposal creation block. `null` means that lookup failed —
+ * never treat a missing floor as block 0.
+ */
+export function resolveExecutedSearchFloor(
+  deploymentBlock: bigint | null,
+  creationBlock: bigint | null,
+): bigint | null {
+  if (deploymentBlock == null && creationBlock == null) return null;
+  if (deploymentBlock == null) return creationBlock;
+  if (creationBlock == null) return deploymentBlock;
+  return creationBlock > deploymentBlock ? creationBlock : deploymentBlock;
+}
+
+/**
+ * Newest-first page scan. A failed page must stop the search so callers can
+ * fail closed instead of treating the rest of the chain as empty.
+ */
+export async function firstExecutedLogPage<T>(
+  ranges: ExecutedLogRange[],
+  readPage: (range: ExecutedLogRange) => Promise<T[]>,
+): Promise<{ logs: T[] } | { failed: true } | { empty: true }> {
+  for (const range of ranges) {
+    try {
+      const logs = await readPage(range);
+      if (logs.length > 0) return { logs };
+    } catch {
+      return { failed: true };
+    }
+  }
+  return { empty: true };
+}
+
 export function executedLogSearchRanges(
   latest: bigint,
   floor: bigint,

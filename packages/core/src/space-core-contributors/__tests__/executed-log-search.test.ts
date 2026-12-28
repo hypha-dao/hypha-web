@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   EXECUTED_LOG_PAGE_SIZE,
   executedLogSearchRanges,
+  firstExecutedLogPage,
+  resolveExecutedSearchFloor,
 } from '../executed-log-search';
 
 describe('executedLogSearchRanges', () => {
@@ -35,5 +37,54 @@ describe('executedLogSearchRanges', () => {
 
   it('returns no ranges when latest is below the floor', () => {
     expect(executedLogSearchRanges(10n, 20n, 50_000n)).toEqual([]);
+  });
+});
+
+describe('resolveExecutedSearchFloor', () => {
+  it('returns null when neither lookup succeeded', () => {
+    expect(resolveExecutedSearchFloor(null, null)).toBeNull();
+  });
+
+  it('uses the later of the two floors when both succeeded', () => {
+    expect(resolveExecutedSearchFloor(10n, 40n)).toBe(40n);
+    expect(resolveExecutedSearchFloor(50n, 12n)).toBe(50n);
+  });
+
+  it('keeps a successful floor when the other lookup failed', () => {
+    expect(resolveExecutedSearchFloor(22n, null)).toBe(22n);
+    expect(resolveExecutedSearchFloor(null, 9n)).toBe(9n);
+  });
+
+  it('keeps a successful genesis floor instead of treating 0 as missing', () => {
+    expect(resolveExecutedSearchFloor(0n, null)).toBe(0n);
+  });
+});
+
+describe('firstExecutedLogPage', () => {
+  const ranges = [
+    { fromBlock: 20n, toBlock: 30n },
+    { fromBlock: 10n, toBlock: 19n },
+  ];
+
+  it('returns the first page that has logs', async () => {
+    const result = await firstExecutedLogPage(ranges, async (range) =>
+      range.fromBlock === 10n ? [{ id: 1 }] : [],
+    );
+    expect(result).toEqual({ logs: [{ id: 1 }] });
+  });
+
+  it('stops on a failed page instead of scanning the rest', async () => {
+    const seen: bigint[] = [];
+    const result = await firstExecutedLogPage(ranges, async (range) => {
+      seen.push(range.fromBlock);
+      throw new Error('rate limited');
+    });
+    expect(result).toEqual({ failed: true });
+    expect(seen).toEqual([20n]);
+  });
+
+  it('reports an empty scan when every page succeeds with no logs', async () => {
+    const result = await firstExecutedLogPage(ranges, async () => []);
+    expect(result).toEqual({ empty: true });
   });
 });

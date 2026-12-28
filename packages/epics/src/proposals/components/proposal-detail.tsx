@@ -574,7 +574,11 @@ export const ProposalDetail = ({
   const discussionEnabled = useDiscussionEnabled();
   const canDiscuss = !readOnly || discussionEnabled;
   const isCompassProposal = isCompassProposalLabel(label);
-  const { role: coreContributorRole } = useSpaceCoreContributorByDocumentId({
+  const {
+    role: coreContributorRole,
+    isLoading: coreContributorRoleLoading,
+    error: coreContributorRoleError,
+  } = useSpaceCoreContributorByDocumentId({
     spaceSlug: label === 'Core Contributor' ? spaceSlug : undefined,
     documentId: label === 'Core Contributor' ? documentId : undefined,
   });
@@ -1551,6 +1555,12 @@ export const ProposalDetail = ({
         }
         redeemResubmitPayload={redeemResubmitPayloadResolved}
         proposalTemplateData={resubmitTemplateDataMerged}
+        blockResubmit={
+          label === 'Core Contributor' &&
+          (coreContributorRoleLoading ||
+            Boolean(coreContributorRoleError) ||
+            !coreContributorRole)
+        }
       />
       {hasProposalDetails ? (
         <details className="proposal-details-disclosure group rounded-xl border border-border/70 bg-background-2">

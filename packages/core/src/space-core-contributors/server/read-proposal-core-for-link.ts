@@ -12,6 +12,8 @@ import {
   executedLogSearchRanges,
   findBlockAtOrAfterTimestamp,
   findContractCreationBlock,
+  firstExecutedLogPage,
+  resolveExecutedSearchFloor,
 } from '../executed-log-search';
 import type { LinkedCreationReceipt } from './document-guards';
 
@@ -43,10 +45,13 @@ export async function readCreationReceiptForLink(
       getProposalDetails({ proposalId: BigInt(proposalId) }),
     );
     if (!core) return null;
+    const spaceId = Number(core[0]);
+    if (!Number.isSafeInteger(spaceId)) return null;
     return {
       proposalId,
       creator: created.args.creator,
       blockTimestampSec: Number(block.timestamp),
+      spaceId,
       executed: Boolean(core[3]),
       expired: Boolean(core[4]),
     };
@@ -67,30 +72,32 @@ export async function readProposalExecutedAt(
   try {
     const latest = await web3Client.getBlockNumber();
     const address = daoProposalsContractAddress();
-    let floor = 0n;
+    let deploymentBlock: bigint | null = null;
     try {
-      floor = await findContractCreationBlock(address, web3Client);
+      deploymentBlock = await findContractCreationBlock(address, web3Client);
     } catch {
-      floor = 0n;
+      deploymentBlock = null;
     }
+    let creationBlock: bigint | null = null;
     try {
       const core = await web3Client.readContract(
         getProposalDetails({ proposalId: BigInt(web3ProposalId) }),
       );
       const startTime = Number(core?.[1]);
       if (Number.isFinite(startTime) && startTime > 0) {
-        const createdAt = await findBlockAtOrAfterTimestamp(
+        creationBlock = await findBlockAtOrAfterTimestamp(
           startTime,
           web3Client,
         );
-        if (createdAt > floor) floor = createdAt;
       }
     } catch {
-      // Keep the deployment-block floor when startTime cannot be read.
+      creationBlock = null;
     }
-    const ranges = executedLogSearchRanges(latest, floor);
-    for (const range of ranges) {
-      try {
+    const floor = resolveExecutedSearchFloor(deploymentBlock, creationBlock);
+    if (floor == null) return null;
+    const scanned = await firstExecutedLogPage(
+      executedLogSearchRanges(latest, floor),
+      async (range) => {
         const logs = await web3Client.getLogs({
           address,
           event: PROPOSAL_EXECUTED,
@@ -98,17 +105,16 @@ export async function readProposalExecutedAt(
           fromBlock: range.fromBlock,
           toBlock: range.toBlock,
         });
-        const executed = logs.find((log) => log.args.passed === true);
-        if (executed?.blockNumber == null) continue;
-        const block = await web3Client.getBlock({
-          blockNumber: executed.blockNumber,
-        });
-        return new Date(Number(block.timestamp) * 1000);
-      } catch {
-        continue;
-      }
-    }
-    return null;
+        return logs.filter((log) => log.args.passed === true);
+      },
+    );
+    if ('failed' in scanned || 'empty' in scanned) return null;
+    const executed = scanned.logs[0];
+    if (executed?.blockNumber == null) return null;
+    const block = await web3Client.getBlock({
+      blockNumber: executed.blockNumber,
+    });
+    return new Date(Number(block.timestamp) * 1000);
   } catch {
     return null;
   }
