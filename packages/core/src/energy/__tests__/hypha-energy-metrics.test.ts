@@ -1,14 +1,29 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  HYPHA_API_COMMUNITY_BASELINE,
   HYPHA_ENERGY_METRICS_COMMUNITY_ID,
   NETHERLANDS_001_FACTORY_COMMUNITY_ID,
   NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
   hyphaApiCommunityId,
+  isEnergyFactoryCommunityId,
+  isHyphaApiCommunityCatalogBody,
   mapHyphaEnergyMetricsToTelemetry,
+  parseHyphaApiCommunityMap,
   telemetryPeriodToHyphaMetricsPeriod,
   usesHyphaEnergyMetricsApi,
 } from '../hypha-energy-metrics';
+
+const LIVE_HYPHA_API_COMMUNITIES = [
+  { id: 2, factoryCommunityId: 2, name: 'Ponta do Sol Energy Community' },
+  {
+    id: 8,
+    factoryCommunityId: 7,
+    name: 'Energiecommunity Wateringse Veld',
+  },
+  { id: 7, factoryCommunityId: 8, name: 'Viseu-001' },
+  { id: 6, factoryCommunityId: 9, name: 'Netherlands-001' },
+];
 
 const WEEK_BODY = {
   community_id: 2,
@@ -179,8 +194,17 @@ const LIVE_YEAR_BODY = {
   ],
 };
 
-describe('Hypha.API metrics period mapping', () => {
-  it('routes Ponta 2 and Netherlands-001 factory 9 onto the metrics API', () => {
+describe('Hypha.API community catalog mapping', () => {
+  it('treats factoryCommunityId 0 as a valid id, not missing', () => {
+    expect(isEnergyFactoryCommunityId(0)).toBe(true);
+    expect(isEnergyFactoryCommunityId(2)).toBe(true);
+    expect(isEnergyFactoryCommunityId(-1)).toBe(false);
+    expect(isEnergyFactoryCommunityId(1.5)).toBe(false);
+    expect(isEnergyFactoryCommunityId(null)).toBe(false);
+    expect(isEnergyFactoryCommunityId(undefined)).toBe(false);
+  });
+
+  it('keeps Ponta 2 and Netherlands-001 factory 9 on the baseline map', () => {
     expect(usesHyphaEnergyMetricsApi(HYPHA_ENERGY_METRICS_COMMUNITY_ID)).toBe(
       true,
     );
@@ -190,21 +214,84 @@ describe('Hypha.API metrics period mapping', () => {
     expect(usesHyphaEnergyMetricsApi(0)).toBe(false);
     expect(usesHyphaEnergyMetricsApi(6)).toBe(false);
     expect(usesHyphaEnergyMetricsApi(7)).toBe(false);
+    expect(HYPHA_API_COMMUNITY_BASELINE.get(2)).toBe(2);
+    expect(HYPHA_API_COMMUNITY_BASELINE.get(9)).toBe(6);
   });
 
-  it('maps Netherlands-001 factory 9 onto Hypha.API community 6', () => {
+  it('maps Netherlands-001 factory 9 onto Hypha.API community 6 and never factory 6', () => {
     expect(hyphaApiCommunityId(HYPHA_ENERGY_METRICS_COMMUNITY_ID)).toBe(
       HYPHA_ENERGY_METRICS_COMMUNITY_ID,
     );
     expect(hyphaApiCommunityId(NETHERLANDS_001_FACTORY_COMMUNITY_ID)).toBe(
       NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
     );
-    expect(hyphaApiCommunityId(NETHERLANDS_001_HYPHA_API_COMMUNITY_ID)).toBe(
-      NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
-    );
+    expect(
+      hyphaApiCommunityId(NETHERLANDS_001_HYPHA_API_COMMUNITY_ID),
+    ).toBeUndefined();
     expect(NETHERLANDS_001_HYPHA_API_COMMUNITY_ID).not.toBe(
       NETHERLANDS_001_FACTORY_COMMUNITY_ID,
     );
+  });
+
+  it('discovers newly linked factory ids from GET /v1/communities', () => {
+    const map = parseHyphaApiCommunityMap(LIVE_HYPHA_API_COMMUNITIES);
+    expect(map).not.toBeNull();
+
+    expect(hyphaApiCommunityId(2, map!)).toBe(2);
+    expect(hyphaApiCommunityId(7, map!)).toBe(8);
+    expect(hyphaApiCommunityId(8, map!)).toBe(7);
+    expect(hyphaApiCommunityId(9, map!)).toBe(6);
+    expect(hyphaApiCommunityId(6, map!)).toBeUndefined();
+    expect(hyphaApiCommunityId(0, map!)).toBeUndefined();
+    expect(usesHyphaEnergyMetricsApi(7, map!)).toBe(true);
+    expect(usesHyphaEnergyMetricsApi(6, map!)).toBe(false);
+  });
+
+  it('keeps factoryCommunityId 0 when Hypha.API links it', () => {
+    const map = parseHyphaApiCommunityMap([
+      { id: 10, factoryCommunityId: 0 },
+      { id: 2, factoryCommunityId: 2 },
+    ]);
+    expect(map).not.toBeNull();
+    expect(hyphaApiCommunityId(0, map!)).toBe(10);
+    expect(usesHyphaEnergyMetricsApi(0, map!)).toBe(true);
+  });
+
+  it('skips null factory ids and drops conflicting duplicates', () => {
+    const map = parseHyphaApiCommunityMap([
+      { id: 2, factoryCommunityId: 2 },
+      { id: 99, factoryCommunityId: null },
+      { id: 4, factoryCommunityId: 11 },
+      { id: 5, factoryCommunityId: 11 },
+      { id: 4, factoryCommunityId: 11 },
+      { id: 12, factory_community_id: 12 },
+    ]);
+    expect(map).not.toBeNull();
+    expect(hyphaApiCommunityId(2, map!)).toBe(2);
+    expect(hyphaApiCommunityId(11, map!)).toBeUndefined();
+    expect(hyphaApiCommunityId(12, map!)).toBe(12);
+    expect(map!.has(99)).toBe(false);
+  });
+
+  it('unwraps a { data } community list envelope', () => {
+    const map = parseHyphaApiCommunityMap({
+      data: LIVE_HYPHA_API_COMMUNITIES,
+    });
+    expect(map).not.toBeNull();
+    expect(hyphaApiCommunityId(7, map!)).toBe(8);
+    expect(hyphaApiCommunityId(9, map!)).toBe(6);
+  });
+
+  it('returns an empty map for a valid empty catalog and null for a malformed body', () => {
+    expect(isHyphaApiCommunityCatalogBody([])).toBe(true);
+    expect(parseHyphaApiCommunityMap([])).toEqual(new Map());
+    expect(
+      parseHyphaApiCommunityMap([{ id: 1, factoryCommunityId: null }]),
+    ).toEqual(new Map());
+    expect(isHyphaApiCommunityCatalogBody({ error: 'nope' })).toBe(false);
+    expect(parseHyphaApiCommunityMap(null)).toBeNull();
+    expect(parseHyphaApiCommunityMap({ error: 'nope' })).toBeNull();
+    expect(parseHyphaApiCommunityMap('communities')).toBeNull();
   });
 
   it('maps chart periods onto live rolling Hypha.API windows', () => {
