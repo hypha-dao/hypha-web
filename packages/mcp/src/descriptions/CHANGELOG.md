@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.31.1
+
+- `mention` of `hypha_create_signal` and `hypha_comment_signal` no longer publishes a `pattern`: ChatGPT refused it and then listed no Hypha tool (#3132). The server runs the same check, and a refused handle now says what to pass instead.
+
 ## 1.31.0
 
 - Connected apps with a space choice (`spaceGrants` is a list, not all spaces) only see space-bound Messages chats in spaces chosen for this app, the same closed rule as discussions: space channels, public rooms, signals, proposals, quests (including listed unjoined quest rows), Pipeline, Compass, and Ecosystems. Direct and Network are not owned by a space and stay. A named `chatId` in an ungranted space answers as not found. Server instructions and both Messages tools say so.

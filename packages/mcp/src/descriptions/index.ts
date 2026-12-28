@@ -8,7 +8,7 @@
  */
 import { AGENT_INSTRUCTIONS } from './agent-guide';
 
-export const DESCRIPTIONS_VERSION = '1.31.0';
+export const DESCRIPTIONS_VERSION = '1.31.1';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -1554,6 +1554,8 @@ export const ERRORS = {
     'That board (domain) is not one of this space. Use a `slug` from `hypha_get_space` `signalBoards`.',
   invalidMention:
     'A person you named in `mention` is not a member or delegate of this space. Use the `handle` of each person from `hypha_list_members`; nothing was written.',
+  mentionHandle:
+    'Not a handle: it has a space or a control character. Pass the `handle` of each person from `hypha_list_members`, not their name.',
   mentionNoRoster:
     'This space has no on-chain members to mention, so `mention` cannot be used here. Nothing was written.',
   mentionAmbiguous:
