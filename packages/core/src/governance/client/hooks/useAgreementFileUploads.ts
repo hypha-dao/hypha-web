@@ -29,6 +29,7 @@ export const useAgreementFileUploads = (
   ) => Promise<unknown> | void,
 ): UseAgreementFileUploadsReturn => {
   const [files, setFiles] = React.useState<AgreementUploadedFiles | null>(null);
+  const uploadAttemptRef = React.useRef(0);
 
   const { upload: uploadImage, isUploading: isUploadingImage } = useImageUpload(
     { authorizationToken: authToken ?? undefined },
@@ -38,6 +39,7 @@ export const useAgreementFileUploads = (
 
   const handleUpload = React.useCallback(
     async (fileInput: Files, slug: string | null | undefined) => {
+      const attempt = ++uploadAttemptRef.current;
       const uploadedFiles: AgreementUploadedFiles = {};
 
       const uploadPromises = Object.entries(fileInput).map(
@@ -103,6 +105,7 @@ export const useAgreementFileUploads = (
       );
 
       await Promise.all(uploadPromises);
+      if (attempt !== uploadAttemptRef.current) return;
       setFiles(uploadedFiles);
       await onSuccess?.(uploadedFiles, slug);
     },

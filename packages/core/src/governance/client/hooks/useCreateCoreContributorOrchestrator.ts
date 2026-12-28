@@ -135,6 +135,7 @@ export const useCreateCoreContributorOrchestrator = ({
   });
   const createdWeb2Ref = React.useRef<{ slug?: string; id?: number }>({});
   const roleSavedRef = React.useRef(false);
+  const linkSucceededRef = React.useRef(false);
   const [linkedWeb3ProposalId, setLinkedWeb3ProposalId] = React.useState<
     number | undefined
   >();
@@ -295,21 +296,30 @@ export const useCreateCoreContributorOrchestrator = ({
     persistedWeb3ProposalIdFrom(web3.createdAgreement?.proposalId);
   const web2SlugToLink =
     web2.createdAgreement?.slug ?? createdWeb2Ref.current.slug;
+  const creationTxHash = web3.createAgreementHash;
 
-  const { data: updatedWeb2Agreement } = useSWR(
-    web2SlugToLink && web3ProposalIdToLink != null
-      ? [web2SlugToLink, web3ProposalIdToLink, 'linkingWeb2AndWeb3']
+  const { data: updatedWeb2Agreement, mutate: retryLink } = useSWR(
+    web2SlugToLink && web3ProposalIdToLink != null && creationTxHash
+      ? [
+          web2SlugToLink,
+          web3ProposalIdToLink,
+          creationTxHash,
+          'linkingWeb2AndWeb3',
+        ]
       : null,
-    async ([slug, web3ProposalId]) => {
+    async ([slug, web3ProposalId, hash]) => {
       try {
         startTask('LINK_WEB2_AND_WEB3_AGREEMENT');
         const result = await web2.updateAgreementBySlug({
           slug,
           web3ProposalId,
+          creationTxHash: hash,
         });
         completeTask('LINK_WEB2_AND_WEB3_AGREEMENT');
+        linkSucceededRef.current = true;
         return result;
       } catch (error) {
+        linkSucceededRef.current = false;
         if (error instanceof Error) {
           errorTask('LINK_WEB2_AND_WEB3_AGREEMENT', error.message);
         }
@@ -339,8 +349,19 @@ export const useCreateCoreContributorOrchestrator = ({
       web3.resetCreateAgreementMutation();
       createdWeb2Ref.current = {};
       roleSavedRef.current = false;
+      linkSucceededRef.current = false;
+      return;
     }
-  }, [resetTasks, web2, web3, linkedWeb3ProposalId]);
+    completeTask('CREATE_WEB2_AGREEMENT');
+    completeTask('CREATE_ROLE');
+    completeTask('CREATE_WEB3_AGREEMENT');
+    completeTask('UPLOAD_FILES');
+    if (linkSucceededRef.current) {
+      completeTask('LINK_WEB2_AND_WEB3_AGREEMENT');
+    } else {
+      void retryLink();
+    }
+  }, [completeTask, linkedWeb3ProposalId, resetTasks, retryLink, web2, web3]);
 
   return {
     reset,

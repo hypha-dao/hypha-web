@@ -6,6 +6,7 @@ import { appOrigin } from '../../origin';
 import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 import { schemaCreateCoreContributorRole } from '../validation';
 import { createCoreContributorRole } from './mutations';
+import { readOnChainMemberAddresses } from './read-on-chain-members';
 
 const db = connectionFor({
   actor: { kind: 'service', name: 'space-core-contributors' },
@@ -34,10 +35,14 @@ export async function createCoreContributorRoleAction(
   const result = await createCoreContributorRole(parsed.data, {
     db,
     origin: appOrigin(),
+    readOnChainMemberAddresses,
   });
   if (!result.ok) {
     if (result.error === 'not_a_member') {
       throw new Error('The core contributor must be a member of this space.');
+    }
+    if (result.error === 'membership_unverified') {
+      throw new Error('Space membership could not be verified. Try again.');
     }
     if (result.error === 'conflict') {
       throw new Error(

@@ -23,21 +23,21 @@ describe('coreContributorRefreshIntervalMs', () => {
     ).toBe(POLL.BACKGROUND);
   });
 
-  it('stops polling when every active term has ended', () => {
+  it('keeps polling while a role is still active even after endsAt', () => {
     expect(
       coreContributorRefreshIntervalMs(
         [{ status: 'active', endsAt: '2026-06-15T11:59:59.000Z' }],
         NOW,
       ),
-    ).toBe(0);
+    ).toBe(POLL.BACKGROUND);
   });
 
-  it('does not treat a missing or unreadable end as a live term', () => {
+  it('stops polling when every role has left active', () => {
     expect(
       coreContributorRefreshIntervalMs(
         [
-          { status: 'active', endsAt: null },
-          { status: 'expired', endsAt: 'not-a-date' },
+          { status: 'expired', endsAt: '2026-06-15T11:59:59.000Z' },
+          { status: 'rejected', endsAt: null },
         ],
         NOW,
       ),

@@ -1,12 +1,12 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   documents,
-  memberships,
   spaceCoreContributors,
 } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
 import { originToColumns, type Origin } from '../../origin';
 import { findPersonByWeb3Address } from '../../people/server/queries';
+import { findSpaceById } from '../../space/server/queries';
 import {
   addDuration,
   CORE_CONTRIBUTOR_DOCUMENT_LABEL,
@@ -22,6 +22,10 @@ import type { CoreContributorRecord } from '../types';
 
 export type CoreContributorWriteConfig = DbConfig & { origin: Origin };
 
+export type ReadOnChainMemberAddresses = (
+  web3SpaceId: number,
+) => Promise<readonly string[]>;
+
 export type CreateCoreContributorRoleResult =
   | { ok: true; contributor: CoreContributorRecord }
   | {
@@ -30,14 +34,25 @@ export type CreateCoreContributorRoleResult =
         | 'not_found'
         | 'invalid_input'
         | 'not_a_member'
+        | 'membership_unverified'
         | 'conflict'
         | 'wrong_label'
         | 'already_submitted';
     };
 
+function sameAddress(left: string, right: string) {
+  return left.toLowerCase() === right.toLowerCase();
+}
+
 export async function createCoreContributorRole(
   input: CreateCoreContributorRoleInput,
-  { db, origin }: CoreContributorWriteConfig,
+  {
+    db,
+    origin,
+    readOnChainMemberAddresses,
+  }: CoreContributorWriteConfig & {
+    readOnChainMemberAddresses: ReadOnChainMemberAddresses;
+  },
 ): Promise<CreateCoreContributorRoleResult> {
   const originColumns = originToColumns(origin);
   const parsed = schemaCreateCoreContributorRole.safeParse(input);
@@ -50,17 +65,19 @@ export async function createCoreContributorRole(
   );
   if (!person) return { ok: false, error: 'not_a_member' };
 
-  const [membership] = await db
-    .select({ id: memberships.id })
-    .from(memberships)
-    .where(
-      and(
-        eq(memberships.spaceId, data.spaceId),
-        eq(memberships.personId, person.id),
-      ),
-    )
-    .limit(1);
-  if (!membership) return { ok: false, error: 'not_a_member' };
+  const space = await findSpaceById({ id: data.spaceId }, { db });
+  if (space?.web3SpaceId == null) {
+    return { ok: false, error: 'membership_unverified' };
+  }
+  let onChainMembers: readonly string[];
+  try {
+    onChainMembers = await readOnChainMemberAddresses(space.web3SpaceId);
+  } catch {
+    return { ok: false, error: 'membership_unverified' };
+  }
+  if (!onChainMembers.some((address) => sameAddress(address, data.recipient))) {
+    return { ok: false, error: 'not_a_member' };
+  }
 
   const [document] = await db
     .select({

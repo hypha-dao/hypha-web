@@ -1,6 +1,7 @@
 import slugify from 'slugify';
 import {
   documents,
+  spaceCoreContributors,
   tokens,
   tokenUpdates,
 } from '@hypha-platform/storage-postgres';
@@ -107,6 +108,30 @@ export const updateAgreementBySlug = async (
   }
 
   if (otherFields) {
+    const incomingId = patch.web3ProposalId;
+    if (typeof incomingId === 'number') {
+      const [claimed] = await db
+        .update(documents)
+        .set(patch as UpdateAgreementInput)
+        .where(and(eq(documents.slug, slug), isNull(documents.web3ProposalId)))
+        .returning();
+      if (claimed) {
+        return linkedRoom ? { ...claimed, chatRoomId: linkedRoom } : claimed;
+      }
+      delete patch.web3ProposalId;
+      if (Object.keys(patch).length === 0) {
+        const [current] = await db
+          .select()
+          .from(documents)
+          .where(eq(documents.slug, slug))
+          .limit(1);
+        if (!current) {
+          throw new Error('Failed to update document');
+        }
+        return linkedRoom ? { ...current, chatRoomId: linkedRoom } : current;
+      }
+    }
+
     const [updatedAgreement] = await db
       .update(documents)
       .set(patch as UpdateAgreementInput)
@@ -157,6 +182,18 @@ export const deleteAgreementBySlug = async (
       { documentId: existing.id },
       { db: tx },
     );
+
+    const [role] = await tx
+      .select({ status: spaceCoreContributors.status })
+      .from(spaceCoreContributors)
+      .where(eq(spaceCoreContributors.documentId, existing.id))
+      .limit(1)
+      .for('update');
+    if (role?.status === 'active') {
+      throw new Error(
+        'An active core contributor role cannot be deleted with this proposal.',
+      );
+    }
 
     const deleted = await tx
       .delete(documents)

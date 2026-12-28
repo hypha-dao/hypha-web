@@ -12,11 +12,11 @@ vi.mock('@hypha-platform/storage-postgres', () => ({
     label: 'label',
     web3ProposalId: 'web3ProposalId',
     createdAt: 'createdAt',
-    spaceId: 'spaceId',
+    creatorId: 'creatorId',
   },
-  spaces: {
+  people: {
     id: 'id',
-    web3SpaceId: 'web3SpaceId',
+    address: 'address',
   },
   spaceCoreContributors: {
     status: 'status',
@@ -25,12 +25,15 @@ vi.mock('@hypha-platform/storage-postgres', () => ({
 }));
 
 import {
-  CORE_CONTRIBUTOR_FIRST_WRITE_MAX_PROPOSAL_AGE_MS,
+  CORE_CONTRIBUTOR_RECEIPT_CLOCK_SKEW_MS,
   assertCoreContributorDocumentDeletable,
   stripCoreContributorWeb3ProposalRewrite,
 } from '../document-guards';
 
 const CORE_CONTRIBUTOR_DOCUMENT_LABEL = 'Core Contributor';
+const CREATOR = '0x1111111111111111111111111111111111111111';
+const HASH =
+  '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
 
 function createDb(responses: unknown[][]) {
   let i = 0;
@@ -63,8 +66,27 @@ const firstWriteDoc = {
   label: CORE_CONTRIBUTOR_DOCUMENT_LABEL,
   web3ProposalId: null,
   createdAt,
-  spaceId: 3,
+  creatorId: 5,
 };
+
+function receipt(
+  overrides: Partial<{
+    proposalId: number;
+    creator: `0x${string}`;
+    blockTimestampSec: number;
+    executed: boolean;
+    expired: boolean;
+  }> = {},
+) {
+  return {
+    proposalId: 42,
+    creator: CREATOR as `0x${string}`,
+    blockTimestampSec: Math.floor(createdAt.getTime() / 1000) + 12,
+    executed: false,
+    expired: false,
+    ...overrides,
+  };
+}
 
 describe('stripCoreContributorWeb3ProposalRewrite', () => {
   it('leaves fields unchanged when web3ProposalId is not being written', async () => {
@@ -77,18 +99,6 @@ describe('stripCoreContributorWeb3ProposalRewrite', () => {
       ),
     ).resolves.toEqual(fields);
     expect(db.selectCalls).toBe(0);
-  });
-
-  it('keeps the first web3ProposalId write on a Core Contributor document', async () => {
-    const fields = { web3ProposalId: 42, title: 'Link' };
-    await expect(
-      stripCoreContributorWeb3ProposalRewrite(
-        { slug: 'cc', fields: fields as never },
-        {
-          db: dbOf([[firstWriteDoc]]),
-        },
-      ),
-    ).resolves.toEqual(fields);
   });
 
   it('drops a later web3ProposalId rewrite on a Core Contributor document', async () => {
@@ -137,72 +147,120 @@ describe('stripCoreContributorWeb3ProposalRewrite', () => {
     );
   });
 
-  it('rejects a first write whose on-chain space does not match', async () => {
-    const readProposalCore = vi.fn(async () => ({
-      spaceId: 9n,
-      startTime: BigInt(Math.floor(createdAt.getTime() / 1000) + 30),
-    }));
+  it('rejects a first write without a creation transaction hash', async () => {
     await expect(
       stripCoreContributorWeb3ProposalRewrite(
         { slug: 'cc', fields: { web3ProposalId: 42 } as never },
-        {
-          db: dbOf([[firstWriteDoc], [], [{ web3SpaceId: 3 }]]),
-          readProposalCore,
-        },
+        { db: dbOf([[firstWriteDoc], []]) },
       ),
-    ).rejects.toThrow('This on-chain proposal does not belong to this space.');
-    expect(readProposalCore).toHaveBeenCalledWith(42);
+    ).rejects.toThrow(
+      'The creation transaction is required to link this proposal.',
+    );
   });
 
-  it('rejects a first write of a proposal that started well before the document', async () => {
-    const startTime = BigInt(
-      Math.floor(
-        (createdAt.getTime() -
-          CORE_CONTRIBUTOR_FIRST_WRITE_MAX_PROPOSAL_AGE_MS -
-          1000) /
-          1000,
-      ),
-    );
+  it('fails closed when the creation receipt cannot be read', async () => {
+    const readCreationReceipt = vi.fn(async () => null);
     await expect(
       stripCoreContributorWeb3ProposalRewrite(
-        { slug: 'cc', fields: { web3ProposalId: 42 } as never },
         {
-          db: dbOf([[firstWriteDoc], [], [{ web3SpaceId: 3 }]]),
-          readProposalCore: async () => ({
-            spaceId: 3n,
-            startTime,
-          }),
+          slug: 'cc',
+          fields: { web3ProposalId: 42 } as never,
+          creationTxHash: HASH,
+        },
+        { db: dbOf([[firstWriteDoc], []]), readCreationReceipt },
+      ),
+    ).rejects.toThrow('The creation transaction could not be verified.');
+    expect(readCreationReceipt).toHaveBeenCalledWith(HASH);
+  });
+
+  it('rejects a first write whose receipt created a different proposal id', async () => {
+    await expect(
+      stripCoreContributorWeb3ProposalRewrite(
+        {
+          slug: 'cc',
+          fields: { web3ProposalId: 42 } as never,
+          creationTxHash: HASH,
+        },
+        {
+          db: dbOf([[firstWriteDoc], []]),
+          readCreationReceipt: async () => receipt({ proposalId: 99 }),
         },
       ),
     ).rejects.toThrow(
-      'This on-chain proposal existed before this document was created.',
+      'This creation transaction did not create that proposal.',
     );
   });
 
-  it('keeps a first write when chain data matches this space and is not older than the document', async () => {
-    const fields = { web3ProposalId: 42, title: 'Link' };
+  it('rejects a first write whose receipt predates the document beyond clock skew', async () => {
+    const tooOld =
+      (createdAt.getTime() - CORE_CONTRIBUTOR_RECEIPT_CLOCK_SKEW_MS - 1000) /
+      1000;
     await expect(
       stripCoreContributorWeb3ProposalRewrite(
-        { slug: 'cc', fields: fields as never },
         {
-          db: dbOf([[firstWriteDoc], [], [{ web3SpaceId: 3 }]]),
-          readProposalCore: async () => ({
-            spaceId: 3n,
-            startTime: BigInt(Math.floor(createdAt.getTime() / 1000) + 12),
-          }),
+          slug: 'cc',
+          fields: { web3ProposalId: 42 } as never,
+          creationTxHash: HASH,
         },
-      ),
-    ).resolves.toEqual(fields);
-  });
-
-  it('keeps a first write when the chain core cannot be verified', async () => {
-    const fields = { web3ProposalId: 42, title: 'Link' };
-    await expect(
-      stripCoreContributorWeb3ProposalRewrite(
-        { slug: 'cc', fields: fields as never },
         {
           db: dbOf([[firstWriteDoc], []]),
-          readProposalCore: async () => null,
+          readCreationReceipt: async () =>
+            receipt({ blockTimestampSec: tooOld }),
+        },
+      ),
+    ).rejects.toThrow('This creation transaction predates the document.');
+  });
+
+  it('rejects a first write whose on-chain creator is not the document creator', async () => {
+    await expect(
+      stripCoreContributorWeb3ProposalRewrite(
+        {
+          slug: 'cc',
+          fields: { web3ProposalId: 42 } as never,
+          creationTxHash: HASH,
+        },
+        {
+          db: dbOf([
+            [firstWriteDoc],
+            [],
+            [{ address: '0x2222222222222222222222222222222222222222' }],
+          ]),
+          readCreationReceipt: async () => receipt(),
+        },
+      ),
+    ).rejects.toThrow(
+      'This creation transaction was not submitted by the document creator.',
+    );
+  });
+
+  it('rejects a first write of an executed or expired proposal', async () => {
+    await expect(
+      stripCoreContributorWeb3ProposalRewrite(
+        {
+          slug: 'cc',
+          fields: { web3ProposalId: 42 } as never,
+          creationTxHash: HASH,
+        },
+        {
+          db: dbOf([[firstWriteDoc], [], [{ address: CREATOR }]]),
+          readCreationReceipt: async () => receipt({ executed: true }),
+        },
+      ),
+    ).rejects.toThrow('This on-chain proposal has already closed.');
+  });
+
+  it('keeps a first write when the creation receipt matches this document', async () => {
+    const fields = { web3ProposalId: 42, title: 'Link' };
+    await expect(
+      stripCoreContributorWeb3ProposalRewrite(
+        {
+          slug: 'cc',
+          fields: fields as never,
+          creationTxHash: HASH,
+        },
+        {
+          db: dbOf([[firstWriteDoc], [], [{ address: CREATOR }]]),
+          readCreationReceipt: async () => receipt(),
         },
       ),
     ).resolves.toEqual(fields);

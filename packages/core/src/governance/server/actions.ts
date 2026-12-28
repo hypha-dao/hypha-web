@@ -18,6 +18,7 @@ import {
   CreateAgreementInput,
   CreateChangeEntryMethodInput,
   UpdateAgreementBySlugInput,
+  UpdateAgreementInput,
   UpdateChangeEntryMethodBySlugInput,
   CreateTokenInput,
   UpdateTokenInput,
@@ -42,7 +43,7 @@ import {
   assertCoreContributorDocumentDeletable,
   stripCoreContributorWeb3ProposalRewrite,
 } from '../../space-core-contributors/server/document-guards';
-import { readProposalCoreForLink } from '../../space-core-contributors/server/read-proposal-core-for-link';
+import { readCreationReceiptForLink } from '../../space-core-contributors/server/read-proposal-core-for-link';
 import {
   findExchangeDepositEscrowIdsBySpaceId,
   findTokenUpdateByAddress,
@@ -96,8 +97,12 @@ export async function updateAgreementBySlugAction(
   );
   // Only the fields a proposal update may carry are written.
   const fields = await stripCoreContributorWeb3ProposalRewrite(
-    { slug: data.slug, fields: pickAgreementUpdateFields(data) },
-    { db, readProposalCore: readProposalCoreForLink },
+    {
+      slug: data.slug,
+      fields: pickAgreementUpdateFields(data),
+      creationTxHash: data.creationTxHash,
+    },
+    { db, readCreationReceipt: readCreationReceiptForLink },
   );
   await assertProposalRoomFits(data.slug, fields.chatRoomId, person.id);
   // TODO: #602 Define RLS Policies for Spaces Table
@@ -150,18 +155,29 @@ export async function updateChangeEntryMethodBySlugAction(
   );
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
-  return updateAgreementBySlug(
-    { slug: data.slug, ...pickChangeEntryMethodUpdateFields(data) },
-    { db },
+  const picked = pickChangeEntryMethodUpdateFields(data);
+  const fields = await stripCoreContributorWeb3ProposalRewrite(
+    {
+      slug: data.slug,
+      fields: picked as UpdateAgreementInput,
+      creationTxHash: data.creationTxHash,
+    },
+    { db, readCreationReceipt: readCreationReceiptForLink },
   );
+  return updateAgreementBySlug({ slug: data.slug, ...fields }, { db });
 }
 
 export async function deleteChangeEntryMethodBySlugAction(
   data: { slug: string },
   { authToken }: { authToken?: string },
 ) {
-  // TODO: #602 Define RLS Policies for Spaces Table
-  // const db = getDb({ authToken });
+  const person = await requireSignedInPerson(authToken, { db });
+  // No person is the creator of a request a space made.
+  const proposal = await findProposalOwner({ documentSlug: data.slug }, { db });
+  if (proposal?.creatorId !== person.id) {
+    throw new Error('Failed to delete agreement');
+  }
+  await assertCoreContributorDocumentDeletable({ slug: data.slug }, { db });
   return deleteAgreementBySlug(data, { db });
 }
 

@@ -32,6 +32,15 @@ describe('deleteAgreementBySlug Compass restore', () => {
   it('restores Compass sections before deleting the documents row', async () => {
     const order: string[] = [];
     const tx = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: () => ({
+              for: () => [],
+            }),
+          }),
+        }),
+      }),
       delete: () => {
         order.push('delete');
         return {
@@ -85,6 +94,15 @@ describe('deleteAgreementBySlug Compass restore', () => {
     );
 
     const tx = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: () => ({
+              for: () => [],
+            }),
+          }),
+        }),
+      }),
       delete: () => {
         throw new Error('Failed to delete agreement');
       },
@@ -120,5 +138,43 @@ describe('deleteAgreementBySlug Compass restore', () => {
     expect(
       restoreSpaceContextSectionsAfterWithdrawnProposal,
     ).toHaveBeenCalledWith({ documentId: 6120 }, { db: tx });
+  });
+
+  it('refuses to delete while an active core contributor role is locked', async () => {
+    let deleted = false;
+    const tx = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: () => ({
+              for: () => [{ status: 'active' }],
+            }),
+          }),
+        }),
+      }),
+      delete: () => {
+        deleted = true;
+        return {
+          where: () => ({
+            returning: () => [{ id: 6120, slug: SLUG }],
+          }),
+        };
+      },
+    };
+    const db = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: () => [{ id: 6120 }],
+          }),
+        }),
+      }),
+      transaction: async (cb: (inner: typeof tx) => Promise<unknown>) => cb(tx),
+    } as never;
+
+    await expect(deleteAgreementBySlug({ slug: SLUG }, { db })).rejects.toThrow(
+      'An active core contributor role cannot be deleted with this proposal.',
+    );
+    expect(deleted).toBe(false);
   });
 });

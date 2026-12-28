@@ -1,48 +1,72 @@
 import { and, eq, ne } from 'drizzle-orm';
 import {
   documents,
+  people,
   spaceCoreContributors,
-  spaces,
 } from '@hypha-platform/storage-postgres';
 import type { DatabaseInstance } from '../../common/server/types';
 import type { UpdateAgreementInput } from '../../governance/types';
 import { CORE_CONTRIBUTOR_DOCUMENT_LABEL } from '../constants';
 
 /**
- * Chain timestamps can lag the DB clock. Reject a first `web3ProposalId` only
- * when the on-chain proposal started clearly before this document existed.
- * The create-flow submits after the web2 row, so its own startTime is later.
+ * Chain block timestamps can lag the DB clock by a small amount. A creation
+ * receipt whose block time is earlier than `documents.createdAt` by more than
+ * this is treated as a different, older proposal.
  */
-export const CORE_CONTRIBUTOR_FIRST_WRITE_MAX_PROPOSAL_AGE_MS = 10 * 60 * 1000;
+export const CORE_CONTRIBUTOR_RECEIPT_CLOCK_SKEW_MS = 2 * 60 * 1000;
 
-export type LinkedProposalCore = {
-  spaceId: bigint;
-  startTime: bigint;
+export type LinkedCreationReceipt = {
+  proposalId: number;
+  creator: `0x${string}`;
+  blockTimestampSec: number;
+  executed: boolean;
+  expired: boolean;
 };
 
-export type ReadLinkedProposalCore = (
-  web3ProposalId: number,
-) => Promise<LinkedProposalCore | null>;
+export type ReadLinkedCreationReceipt = (
+  hash: `0x${string}`,
+) => Promise<LinkedCreationReceipt | null>;
+
+const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
+
+export function asCreationTxHash(value: unknown): `0x${string}` | null {
+  if (typeof value !== 'string' || !TX_HASH.test(value)) return null;
+  return value as `0x${string}`;
+}
+
+function sameAddress(left: string, right: string) {
+  return left.toLowerCase() === right.toLowerCase();
+}
 
 /**
  * Core Contributor vote outcomes are keyed by `documents.web3ProposalId`.
  * After this proposal's own chain id is stored, clients must not point the
  * document at a different proposal.
  *
- * The first numeric write (the create-flow link) is kept when:
- * - no other document already stores that id, and
- * - chain data, when readable, matches this space and is not clearly older
- *   than this document.
- * Chain reads that fail or return zeros are treated as unverified and do not
- * block the write — `createProposal` only sends `spaceId`, so this document
- * cannot be proven to be the tx that minted the id.
+ * The first numeric write (the create-flow link) is kept only when a creation
+ * transaction hash is supplied, its receipt decodes to `ProposalCreated` for
+ * this id, the receipt block time is at or after this document with small
+ * clock skew, the on-chain creator matches the document creator, and the
+ * proposal is not already executed or expired. Receipt or chain-read failure
+ * rejects the write.
  */
 export async function stripCoreContributorWeb3ProposalRewrite(
-  { slug, fields }: { slug: string; fields: UpdateAgreementInput },
+  {
+    slug,
+    fields,
+    creationTxHash,
+  }: {
+    slug: string;
+    fields: UpdateAgreementInput;
+    creationTxHash?: string | null;
+  },
   {
     db,
-    readProposalCore,
-  }: { db: DatabaseInstance; readProposalCore?: ReadLinkedProposalCore },
+    readCreationReceipt,
+  }: {
+    db: DatabaseInstance;
+    readCreationReceipt?: ReadLinkedCreationReceipt;
+  },
 ): Promise<UpdateAgreementInput> {
   if (fields.web3ProposalId === undefined) return fields;
   const [doc] = await db
@@ -50,7 +74,7 @@ export async function stripCoreContributorWeb3ProposalRewrite(
       label: documents.label,
       web3ProposalId: documents.web3ProposalId,
       createdAt: documents.createdAt,
-      spaceId: documents.spaceId,
+      creatorId: documents.creatorId,
     })
     .from(documents)
     .where(eq(documents.slug, slug))
@@ -80,37 +104,43 @@ export async function stripCoreContributorWeb3ProposalRewrite(
     );
   }
 
-  if (!readProposalCore) {
-    return fields;
+  const hash = asCreationTxHash(creationTxHash);
+  if (!hash || !readCreationReceipt) {
+    throw new Error(
+      'The creation transaction is required to link this proposal.',
+    );
   }
-  const core = await readProposalCore(incoming);
-  if (!core) {
-    return fields;
+  const receipt = await readCreationReceipt(hash);
+  if (!receipt) {
+    throw new Error('The creation transaction could not be verified.');
   }
-  if (core.spaceId > 0n && doc.spaceId != null) {
-    const [space] = await db
-      .select({ web3SpaceId: spaces.web3SpaceId })
-      .from(spaces)
-      .where(eq(spaces.id, doc.spaceId))
-      .limit(1);
-    if (
-      space?.web3SpaceId != null &&
-      Number(core.spaceId) !== space.web3SpaceId
-    ) {
-      throw new Error('This on-chain proposal does not belong to this space.');
-    }
+  if (receipt.proposalId !== incoming) {
+    throw new Error('This creation transaction did not create that proposal.');
   }
-  if (core.startTime > 0n && doc.createdAt) {
-    const startMs = Number(core.startTime) * 1000;
-    const createdMs = doc.createdAt.getTime();
-    if (
-      createdMs - startMs >
-      CORE_CONTRIBUTOR_FIRST_WRITE_MAX_PROPOSAL_AGE_MS
-    ) {
-      throw new Error(
-        'This on-chain proposal existed before this document was created.',
-      );
-    }
+  if (!doc.createdAt) {
+    throw new Error('The creation transaction could not be verified.');
+  }
+  if (
+    receipt.blockTimestampSec * 1000 + CORE_CONTRIBUTOR_RECEIPT_CLOCK_SKEW_MS <
+    doc.createdAt.getTime()
+  ) {
+    throw new Error('This creation transaction predates the document.');
+  }
+  if (doc.creatorId == null) {
+    throw new Error('The creation transaction could not be verified.');
+  }
+  const [creator] = await db
+    .select({ address: people.address })
+    .from(people)
+    .where(eq(people.id, doc.creatorId))
+    .limit(1);
+  if (!creator?.address || !sameAddress(creator.address, receipt.creator)) {
+    throw new Error(
+      'This creation transaction was not submitted by the document creator.',
+    );
+  }
+  if (receipt.executed || receipt.expired) {
+    throw new Error('This on-chain proposal has already closed.');
   }
   return fields;
 }

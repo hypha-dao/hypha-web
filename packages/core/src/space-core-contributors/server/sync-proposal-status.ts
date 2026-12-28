@@ -15,6 +15,7 @@ import {
   rejectCoreContributorByDocumentId,
 } from './mutations';
 import { listSpaceCoreContributors } from './queries';
+import { readProposalExecutedAt } from './read-proposal-core-for-link';
 
 export { CORE_CONTRIBUTOR_PROPOSAL_STATUS_SYNC_SOURCE };
 
@@ -59,7 +60,13 @@ export async function syncSpaceCoreContributorProposalStatuses(
       outcomes,
     );
     if (withStatus.status === 'accepted') {
-      await activateCoreContributorByDocumentId({ documentId: doc.id }, { db });
+      if (doc.web3ProposalId == null) continue;
+      const executedAt = await readProposalExecutedAt(doc.web3ProposalId);
+      if (!executedAt) continue;
+      await activateCoreContributorByDocumentId(
+        { documentId: doc.id, at: executedAt },
+        { db },
+      );
     } else if (withStatus.status === 'rejected') {
       await rejectCoreContributorByDocumentId({ documentId: doc.id }, { db });
     }

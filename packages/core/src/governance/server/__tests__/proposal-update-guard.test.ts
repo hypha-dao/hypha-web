@@ -62,7 +62,7 @@ vi.mock('../../../space-core-contributors/server/document-guards', () => ({
 vi.mock(
   '../../../space-core-contributors/server/read-proposal-core-for-link',
   () => ({
-    readProposalCoreForLink: vi.fn(async () => null),
+    readCreationReceiptForLink: vi.fn(async () => null),
   }),
 );
 

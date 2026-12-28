@@ -264,3 +264,116 @@ describe('updateAgreementBySlug chatRoomId is link-if-none', () => {
     expect(updates).toHaveLength(0);
   });
 });
+
+describe('updateAgreementBySlug first web3ProposalId write is atomic', () => {
+  it('writes web3ProposalId only where the stored id is still null', async () => {
+    const wheres: unknown[] = [];
+    const db = {
+      update() {
+        return {
+          set(patch: Record<string, unknown>) {
+            return {
+              where(clause: unknown) {
+                wheres.push(clause);
+                return {
+                  returning: async () => [
+                    { slug: 'cc', web3ProposalId: patch.web3ProposalId },
+                  ],
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as DatabaseInstance;
+
+    const result = await updateAgreementBySlug(
+      { slug: 'cc', web3ProposalId: 42 },
+      { db },
+    );
+
+    expect(result.web3ProposalId).toBe(42);
+    expect(sqlText(wheres).join('')).toMatch(/web3_proposal_id/i);
+    expect(sqlText(wheres).join('')).toMatch(/is null/i);
+  });
+
+  it('keeps the stored web3ProposalId when the first write loses the race', async () => {
+    const patches: Array<Record<string, unknown>> = [];
+    const db = {
+      select() {
+        return {
+          from() {
+            return {
+              where() {
+                return {
+                  limit: async () => [
+                    { slug: 'cc', web3ProposalId: 7, title: 'Kept' },
+                  ],
+                };
+              },
+            };
+          },
+        };
+      },
+      update() {
+        return {
+          set(patch: Record<string, unknown>) {
+            patches.push({ ...patch });
+            return {
+              where() {
+                return {
+                  returning: async () => [],
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as DatabaseInstance;
+
+    const result = await updateAgreementBySlug(
+      { slug: 'cc', web3ProposalId: 99 },
+      { db },
+    );
+
+    expect(result.web3ProposalId).toBe(7);
+    expect(patches).toHaveLength(1);
+    expect(patches[0]?.web3ProposalId).toBe(99);
+  });
+
+  it('still writes other fields after a lost first-id race', async () => {
+    let updateCount = 0;
+    const patches: Array<Record<string, unknown>> = [];
+    const db = {
+      update() {
+        return {
+          set(patch: Record<string, unknown>) {
+            patches.push({ ...patch });
+            updateCount += 1;
+            return {
+              where() {
+                return {
+                  returning: async () =>
+                    updateCount === 1
+                      ? []
+                      : [{ slug: 'cc', web3ProposalId: 7, leadImage: 'img' }],
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as DatabaseInstance;
+
+    const result = await updateAgreementBySlug(
+      { slug: 'cc', web3ProposalId: 99, leadImage: 'img' },
+      { db },
+    );
+
+    expect(result.leadImage).toBe('img');
+    expect(result.web3ProposalId).toBe(7);
+    expect(patches).toHaveLength(2);
+    expect(patches[1]?.web3ProposalId).toBeUndefined();
+    expect(patches[1]?.leadImage).toBe('img');
+  });
+});

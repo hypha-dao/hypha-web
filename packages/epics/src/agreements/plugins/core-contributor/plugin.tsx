@@ -227,6 +227,9 @@ export const CoreContributorPlugin = ({
                   <FormControl>
                     <Input
                       {...itemField}
+                      aria-label={`${t(
+                        'plugins.coreContributor.responsibilities',
+                      )} ${index + 1}`}
                       placeholder={t(
                         'plugins.coreContributor.responsibilityPlaceholder',
                       )}

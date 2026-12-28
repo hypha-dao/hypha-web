@@ -41,7 +41,7 @@ export function SpaceCoreContributorDetail({
     );
   }
 
-  if (error) {
+  if (error && !detail) {
     return (
       <div className="flex flex-col gap-4 py-4" role="alert">
         <p className="text-2 text-neutral-11">{t('loadError')}</p>
