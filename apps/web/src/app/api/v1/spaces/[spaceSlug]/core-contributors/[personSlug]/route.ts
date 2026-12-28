@@ -5,7 +5,6 @@ import {
   getSpaceCoreContributorByPersonSlug,
   syncSpaceCoreContributorProposalStatuses,
 } from '@hypha-platform/core/server';
-import { db } from '@hypha-platform/storage-postgres';
 import { canConvertToBigInt } from '@hypha-platform/ui-utils';
 import { checkSpaceAccess } from '@web/utils/check-space-access';
 
@@ -17,6 +16,9 @@ export async function GET(
 ) {
   const { spaceSlug, personSlug } = await params;
   try {
+    const db = connectionFor({
+      actor: { kind: 'service', name: 'space-core-contributors' },
+    });
     const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
@@ -32,16 +34,10 @@ export async function GET(
       }
     }
 
-    const coreDb = connectionFor({
-      actor: { kind: 'service', name: 'space-core-contributors' },
-    });
-    await syncSpaceCoreContributorProposalStatuses(
-      { spaceSlug },
-      { db: coreDb },
-    );
+    await syncSpaceCoreContributorProposalStatuses({ spaceSlug }, { db });
     const detail = await getSpaceCoreContributorByPersonSlug(
       { spaceSlug, personSlug },
-      { db: coreDb },
+      { db },
     );
     if (!detail) {
       return NextResponse.json(
