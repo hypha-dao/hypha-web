@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import {
+  bootCriticalHoldCount,
   bootHoldCount,
   bootSplashShouldLeave,
   countBootReady,
@@ -31,11 +32,16 @@ import { isStoredThemeDark } from '@web/components/boot-theme';
 import { cn } from '@hypha-platform/ui-utils';
 
 /**
- * Safety valve if a gate never reports and no screen is holding.
- * A hold (root redirect, home data) keeps the splash up — lifting it
- * shows the blank underlay behind the menu.
+ * Safety valve if a gate never reports. A critical hold (root redirect)
+ * still keeps the splash up — lifting that one shows the blank underlay.
  */
 const BOOT_LIMIT_MS = 12_000;
+/**
+ * After the page has committed, screen fetches may keep the frame this long.
+ * Then their skeletons take over. Phones were waiting on fonts, the full home
+ * payload, and every overview section.
+ */
+const OPENING_CONTENT_BUDGET_MS = 2_500;
 /** Let the bar reach the end before the frame leaves. */
 const FINISH_MS = 320;
 
@@ -135,12 +141,18 @@ export function BootFrame({
   void version;
   const readyCount = countBootReady(gates);
   const holds = bootHoldCount();
+  const criticalHolds = bootCriticalHoldCount();
+  const pageReady = !gates.includes('page') || countBootReady(['page']) === 1;
   const [forced, setForced] = useState(false);
+  const [contentBudgetElapsed, setContentBudgetElapsed] = useState(false);
   const [gone, setGone] = useState(false);
+  const gatesReady = gates.length === 0 || readyCount === gates.length;
   const complete = bootSplashShouldLeave({
     forced,
-    gatesReady: gates.length === 0 || readyCount === gates.length,
+    gatesReady,
     holds,
+    criticalHolds,
+    contentBudgetElapsed,
   });
 
   useEffect(() => {
@@ -155,6 +167,18 @@ export function BootFrame({
       window.clearTimeout(timer);
     };
   }, []);
+
+  useEffect(() => {
+    if (!pageReady || criticalHolds > 0) {
+      setContentBudgetElapsed(false);
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setContentBudgetElapsed(true),
+      OPENING_CONTENT_BUDGET_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [criticalHolds, pageReady]);
 
   useEffect(() => {
     if (!complete) return;

@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  bootCriticalHoldCount,
   bootHoldCount,
   bootSplashShouldLeave,
   countBootReady,
+  dismissBoot,
   holdBoot,
   isBootDismissed,
   isBootSettled,
@@ -11,6 +13,7 @@ import {
   noteBootPath,
   releaseBoot,
   resetBootReadyForTests,
+  subscribeBootReady,
 } from '../boot-ready';
 
 const GATES = ['page', 'fonts'] as const;
@@ -48,13 +51,69 @@ describe('boot ready', () => {
     expect(bootHoldCount()).toBe(1);
   });
 
-  it('does not lift the splash over an active hold, even after the safety timer', () => {
+  it('keeps an ordinary hold until the opening budget, then lets the screen paint', () => {
     expect(
-      bootSplashShouldLeave({ forced: true, gatesReady: true, holds: 1 }),
+      bootSplashShouldLeave({
+        forced: false,
+        gatesReady: true,
+        holds: 1,
+        contentBudgetElapsed: false,
+      }),
     ).toBe(false);
     expect(
-      bootSplashShouldLeave({ forced: false, gatesReady: true, holds: 1 }),
+      bootSplashShouldLeave({
+        forced: false,
+        gatesReady: false,
+        holds: 3,
+        contentBudgetElapsed: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('does not lift a critical hold for the safety timer or the opening budget', () => {
+    expect(
+      bootSplashShouldLeave({
+        forced: true,
+        gatesReady: true,
+        holds: 1,
+        criticalHolds: 1,
+        contentBudgetElapsed: true,
+      }),
     ).toBe(false);
+  });
+
+  it('lifts an ordinary hold on the safety timer', () => {
+    expect(
+      bootSplashShouldLeave({
+        forced: true,
+        gatesReady: false,
+        holds: 2,
+        criticalHolds: 0,
+      }),
+    ).toBe(true);
+  });
+
+  it('tracks the root redirect separately from screen fetches', () => {
+    holdBoot('home-screen');
+    holdBoot('root-entry', true);
+    expect(bootHoldCount()).toBe(2);
+    expect(bootCriticalHoldCount()).toBe(1);
+    releaseBoot('root-entry');
+    expect(bootCriticalHoldCount()).toBe(0);
+    expect(bootHoldCount()).toBe(1);
+  });
+
+  it('notifies listeners when the splash dismisses so covered skeletons can paint', () => {
+    let calls = 0;
+    const stop = subscribeBootReady(() => {
+      calls += 1;
+    });
+    dismissBoot();
+    expect(isBootDismissed()).toBe(true);
+    expect(calls).toBe(1);
+    dismissBoot();
+    expect(calls).toBe(1);
+    stop();
   });
 
   it('lifts the splash once nothing is holding', () => {

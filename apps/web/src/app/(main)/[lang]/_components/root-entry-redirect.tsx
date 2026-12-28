@@ -55,7 +55,8 @@ export function RootEntryRedirect({ lang }: { lang: string }) {
 
   // Keep the splash until this redirect unmounts — otherwise fonts/page can
   // settle on `/{lang}` and lift the frame onto a blank underlay.
-  useBootHold('root-entry', true);
+  // Critical: the opening budget must not uncover that blank page.
+  useBootHold('root-entry', true, 0, { critical: true });
 
   useEffect(() => {
     const timer = window.setTimeout(() => setGaveUp(true), REDIRECT_GIVE_UP_MS);

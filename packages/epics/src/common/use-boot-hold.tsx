@@ -35,9 +35,15 @@ export function useBootCovering(): boolean {
 /**
  * Keep the opening frame up while `holding` is true.
  * `maxMs` releases the hold if the screen never settles, so a hung request
- * cannot pin the splash. Omit it when the screen must stay covered.
+ * cannot pin the splash. `critical` is only for the root redirect: that hold
+ * stays up until navigation, and the opening budget does not override it.
  */
-export function useBootHold(id: string, holding: boolean, maxMs = 0) {
+export function useBootHold(
+  id: string,
+  holding: boolean,
+  maxMs = 0,
+  options?: { critical?: boolean },
+) {
   const [expired, setExpired] = useState(false);
 
   useEffect(() => {
@@ -51,11 +57,12 @@ export function useBootHold(id: string, holding: boolean, maxMs = 0) {
   }, [holding, id, maxMs]);
 
   const active = holding && !expired;
+  const critical = options?.critical ?? false;
   useLayoutEffect(() => {
     if (!active) return;
-    holdBoot(id);
+    holdBoot(id, critical);
     return () => releaseBoot(id);
-  }, [active, id]);
+  }, [active, critical, id]);
 }
 
 export function useBootReady(id: string) {
