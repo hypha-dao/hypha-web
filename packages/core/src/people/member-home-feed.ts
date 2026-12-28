@@ -129,7 +129,23 @@ export type MemberHomeFeedSection =
   | 'signals'
   | 'quests'
   | 'milestones'
-  | 'tasks';
+  | 'tasks'
+  | 'connections';
+
+/** A person who shares a space with the viewer — Home sensing row source. */
+export type MemberHomeConnection = {
+  id: number;
+  slug: string | null;
+  name: string | null;
+  surname: string | null;
+  nickname: string | null;
+  avatarUrl: string | null;
+  sharedSpaceCount: number;
+  /** Wallet a direct chat / transfer can use. */
+  address?: string | null;
+  /** How they show up. Absent until they have chosen. */
+  primaryOrientation?: 'member' | 'builder' | 'investor' | null;
+};
 
 export type MemberHomeFeed = {
   person: {
@@ -150,6 +166,13 @@ export type MemberHomeFeed = {
   quests: MemberHomeQuest[];
   milestones: MemberHomeMilestone[];
   tasks: MemberHomeTask[];
+  /**
+   * People who share a member space with the viewer, for "Sensing who is
+   * around". Same ranking and fields as member intelligence connections.
+   */
+  connections: MemberHomeConnection[];
+  /** First member space slug; used when opening a direct chat from sensing. */
+  chatSpaceSlug: string | null;
   /** Sections whose read failed. Each one shows its own retry; the rest still render. */
   failed: MemberHomeFeedSection[];
 };

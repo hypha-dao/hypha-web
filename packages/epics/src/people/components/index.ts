@@ -33,6 +33,8 @@ export * from './member-home-banner';
 export * from './page-mycelium-wash';
 export * from './member-spaces-entry';
 export * from './member-home-attention';
+export * from './member-home-closest';
+export * from './member-home-mark';
 export * from './member-home-notifications';
 export * from './mobile-tab-bar';
 export * from './spaces-rail-control';

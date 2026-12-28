@@ -1,15 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { CircleCheck } from 'lucide-react';
 import { useNow, useTranslations } from 'next-intl';
 import {
   memberHomeAdventures,
   memberHomeCallsThisWeek,
   sortMemberHomeSignals,
+  type MemberHomeConnection,
   type MemberHomeFeed,
   type MemberHomeProposal,
 } from '@hypha-platform/core/member-home-feed';
+import { MemberHomeClosestSkeleton } from '@hypha-platform/epics/member-home-closest';
+import { MemberHomeMark } from '@hypha-platform/epics/member-home-mark';
 import type { Locale } from '@hypha-platform/i18n';
 
 import { HomeAdventuresSection, MY_ADVENTURES_ID } from './home-adventures';
@@ -22,10 +26,19 @@ import {
   HomeShell,
   useHomeGate,
   useHomeGreetingKey,
+  useHomeOpenChat,
 } from './home-shell';
 import { HomeSignalsSection } from './home-signals';
 import { HOME_HEADING_FONT, HomeRowsSkeleton } from './home-ui';
 import { HomeYourSpaces } from './home-your-spaces';
+
+const MemberHomeClosest = dynamic(
+  () =>
+    import('@hypha-platform/epics/member-home-closest').then(
+      (mod) => mod.MemberHomeClosest,
+    ),
+  { ssr: false, loading: () => <MemberHomeClosestSkeleton /> },
+);
 
 export const WAITING_ON_YOU_ID = 'waiting-on-you';
 
@@ -62,32 +75,64 @@ const RENAMED_SECTION_IDS: Record<string, string> = {
 };
 
 function HomeGreeting({
+  lang,
   title,
   subtitle,
+  connections,
+  connectionsReady,
 }: {
+  lang: Locale;
   title: string | null;
   subtitle: string | null;
+  connections: MemberHomeConnection[];
+  /** False while the feed is still loading, so sensing shows its pulse. */
+  connectionsReady: boolean;
 }) {
+  const tMember = useTranslations('MemberHome');
+  const openChat = useHomeOpenChat();
   return (
     <header className="flex min-w-0 flex-col gap-2.5 pr-12 lg:pr-0">
-      {title ? (
-        <h1
-          className="text-[28px] font-normal leading-tight text-foreground md:text-[32px]"
-          style={HOME_HEADING_FONT}
+      <div className="flex min-w-0 items-center gap-3">
+        <span
+          className="inline-flex shrink-0 text-foreground"
+          style={{ width: 24, height: 24 }}
+          data-testid="home-greeting-mark"
         >
-          {title}
-        </h1>
-      ) : (
-        <div
-          className="h-10 w-72 max-w-full animate-pulse bg-muted"
-          aria-hidden
-        />
-      )}
+          <MemberHomeMark className="h-full w-full" />
+        </span>
+        {title ? (
+          <h1
+            className="min-w-0 flex-1 truncate text-[28px] font-normal leading-tight text-foreground md:text-[32px]"
+            style={HOME_HEADING_FONT}
+          >
+            {title}
+          </h1>
+        ) : (
+          <div
+            className="h-10 w-72 max-w-full animate-pulse bg-muted"
+            aria-hidden
+          />
+        )}
+      </div>
+      <div className="min-w-0 pl-[calc(24px+var(--spacing-3))]">
+        {!connectionsReady ? (
+          <MemberHomeClosestSkeleton />
+        ) : (
+          <MemberHomeClosest
+            lang={lang}
+            people={connections}
+            fallbackName={tMember('fallbackMember')}
+            onOpenChat={openChat}
+          />
+        )}
+      </div>
       {subtitle ? (
-        <p className="text-[14px] text-muted-foreground">{subtitle}</p>
+        <p className="pl-[calc(24px+var(--spacing-3))] text-[14px] text-muted-foreground">
+          {subtitle}
+        </p>
       ) : (
         <div
-          className="h-4 w-96 max-w-full animate-pulse bg-muted"
+          className="h-4 w-96 max-w-full animate-pulse bg-muted pl-[calc(24px+var(--spacing-3))]"
           aria-hidden
         />
       )}
@@ -275,10 +320,17 @@ export function HomeFeedPage({ lang }: { lang: Locale }) {
   }
 
   const greeting = greetingKey ? tMember(greetingKey, { name }) : null;
+  const connections = feed?.connections ?? [];
   return (
-    <HomeShell lang={lang} chatGreeting={greeting ?? ''}>
+    <HomeShell
+      lang={lang}
+      chatGreeting={greeting ?? ''}
+      connections={connections}
+      chatSpaceSlug={feed?.chatSpaceSlug ?? null}
+    >
       <div className="flex min-w-0 flex-col gap-10">
         <HomeGreeting
+          lang={lang}
           title={isNewUser ? t('newUserGreeting', { name }) : greeting}
           subtitle={
             !feed
@@ -287,6 +339,8 @@ export function HomeFeedPage({ lang }: { lang: Locale }) {
               ? t('newUserSubtitle')
               : t('greetingSubtitle')
           }
+          connections={connections}
+          connectionsReady={Boolean(feed)}
         />
         {!feed ? (
           <HomeSkeleton />

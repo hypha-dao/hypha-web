@@ -57,6 +57,31 @@ vi.mock('@hypha-platform/epics', () => ({
 vi.mock('@hypha-platform/epics/safe-image-url', () => ({
   isSafeImageUrl: () => true,
 }));
+vi.mock('@hypha-platform/epics/member-home-mark', () => ({
+  MemberHomeMark: () => <svg data-testid="member-home-mark" />,
+}));
+vi.mock('@hypha-platform/epics/member-home-closest', () => ({
+  MemberHomeClosestSkeleton: () => (
+    <div data-testid="sensing-skeleton">sensing-skeleton</div>
+  ),
+  MemberHomeClosest: ({
+    people,
+  }: {
+    people: Array<{ id: number; name: string | null }>;
+  }) => (
+    <nav data-testid="sensing-row" aria-label="Sensing who is around">
+      {people.map((person) => (
+        <span key={person.id}>{person.name}</span>
+      ))}
+    </nav>
+  ),
+}));
+vi.mock('next/dynamic', async () => {
+  const closest = await import('@hypha-platform/epics/member-home-closest');
+  return {
+    default: () => closest.MemberHomeClosest,
+  };
+});
 vi.mock('@hypha-platform/core/client', () => ({
   DOCUMENT_LABEL_BADGE_KEYS: {},
   normalizeProposalDocumentLabel: (label?: string) => label ?? null,
@@ -84,6 +109,7 @@ vi.mock('../home-shell', () => ({
   HomeGateFallback: ({ phase }: { phase: string }) => (
     <div data-testid="home-gate">{phase}</div>
   ),
+  useHomeOpenChat: () => async () => false,
 }));
 vi.mock('../home-signals', () => ({
   HomeSignalsSection: ({
@@ -160,6 +186,39 @@ describe('HomeFeedPage', () => {
       'new-signals',
     ]);
     expect(document.body.textContent).not.toMatch(/opportunit/i);
+  });
+
+  it('shows the production greeting mark and sensing row from feed.connections', async () => {
+    gate.feed = homeFeed({
+      connections: [
+        {
+          id: 21,
+          slug: 'ada',
+          name: 'Ada',
+          surname: 'Lovelace',
+          nickname: null,
+          avatarUrl: null,
+          sharedSpaceCount: 2,
+        },
+        {
+          id: 22,
+          slug: 'grace',
+          name: 'Grace',
+          surname: 'Hopper',
+          nickname: null,
+          avatarUrl: null,
+          sharedSpaceCount: 1,
+        },
+      ],
+    });
+    render(<HomeFeedPage lang="en" />);
+    expect(screen.getByTestId('home-greeting-mark')).toBeTruthy();
+    expect(screen.getByTestId('member-home-mark')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByTestId('sensing-row')).toBeTruthy();
+    });
+    expect(screen.getByText('Ada')).toBeTruthy();
+    expect(screen.getByText('Grace')).toBeTruthy();
   });
 
   it('opens a member space in the same tab', () => {

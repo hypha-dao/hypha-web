@@ -42,6 +42,7 @@ import { getSpaceDetails } from '../../space/shared/web3/get-space-details';
 import { SpaceTransparencyLevel } from '../../space/transparency-policy';
 import type {
   MemberHomeCall,
+  MemberHomeConnection,
   MemberHomeFeed,
   MemberHomeFeedSection,
   MemberHomeProposal,
@@ -63,8 +64,10 @@ import {
 import type { MemberSpaceLogo, MemberSpaceRow } from '../member-intelligence';
 import {
   loadChainMemberSpaces,
+  loadMemberHomeConnections,
   proposalIdsAlreadyVoted,
 } from './member-intelligence';
+import { MEMBER_CONNECTION_LIMIT } from '../member-intelligence';
 import {
   callOccurrencesInWindow,
   collectPages,
@@ -744,55 +747,77 @@ export async function getMemberHomeFeed(
   const spaceRows = await loadChainMemberSpaces(person.address, { db });
   const spaceIds = spaceRows.map((space) => space.id);
   const failed: MemberHomeFeedSection[] = [];
-  const [activity, proposals, calls, signals, quests, milestones, tasks] =
-    await Promise.all([
-      readSection(
-        'spaces',
-        failed,
-        () => readSpaceActivity(spaceIds, person.id, { db }),
-        new Map<
-          number,
-          { lastActivityAt: string | null; viewerInteractedAt: string | null }
-        >(),
-      ),
-      readSection(
-        'proposals',
-        failed,
-        () => readUnvotedProposals(spaceRows, person.address, now, { db }),
-        [] as MemberHomeProposal[],
-      ),
-      readSection(
-        'calls',
-        failed,
-        () => readCalls(spaceRows, { from: callsFrom, to: callsTo }, { db }),
-        [] as MemberHomeCall[],
-      ),
-      readSection(
-        'signals',
-        failed,
-        () =>
-          readSignals(spaceIds, person.id, memberHomeSignalsSince(now), { db }),
-        { total: 0, items: [] } as MemberHomeFeed['signals'],
-      ),
-      readSection(
-        'quests',
-        failed,
-        () => readQuests(spaceIds, person.id, { db }),
-        [] as MemberHomeQuest[],
-      ),
-      readSection(
-        'milestones',
-        failed,
-        () => readMilestones(spaceIds, person.id, { db }),
-        [] as MemberHomeMilestone[],
-      ),
-      readSection(
-        'tasks',
-        failed,
-        () => readTasks(spaceIds, person.id, { db }),
-        [] as MemberHomeTask[],
-      ),
-    ]);
+  const [
+    activity,
+    proposals,
+    calls,
+    signals,
+    quests,
+    milestones,
+    tasks,
+    connections,
+  ] = await Promise.all([
+    readSection(
+      'spaces',
+      failed,
+      () => readSpaceActivity(spaceIds, person.id, { db }),
+      new Map<
+        number,
+        { lastActivityAt: string | null; viewerInteractedAt: string | null }
+      >(),
+    ),
+    readSection(
+      'proposals',
+      failed,
+      () => readUnvotedProposals(spaceRows, person.address, now, { db }),
+      [] as MemberHomeProposal[],
+    ),
+    readSection(
+      'calls',
+      failed,
+      () => readCalls(spaceRows, { from: callsFrom, to: callsTo }, { db }),
+      [] as MemberHomeCall[],
+    ),
+    readSection(
+      'signals',
+      failed,
+      () =>
+        readSignals(spaceIds, person.id, memberHomeSignalsSince(now), { db }),
+      { total: 0, items: [] } as MemberHomeFeed['signals'],
+    ),
+    readSection(
+      'quests',
+      failed,
+      () => readQuests(spaceIds, person.id, { db }),
+      [] as MemberHomeQuest[],
+    ),
+    readSection(
+      'milestones',
+      failed,
+      () => readMilestones(spaceIds, person.id, { db }),
+      [] as MemberHomeMilestone[],
+    ),
+    readSection(
+      'tasks',
+      failed,
+      () => readTasks(spaceIds, person.id, { db }),
+      [] as MemberHomeTask[],
+    ),
+    readSection(
+      'connections',
+      failed,
+      () =>
+        loadMemberHomeConnections(
+          {
+            personId: person.id,
+            spaceIds,
+            limit: MEMBER_CONNECTION_LIMIT,
+          },
+          { db },
+        ),
+      [] as MemberHomeConnection[],
+    ),
+  ]);
 
   const memberSpaces: MemberHomeSpace[] = spaceRows.map((space) => ({
     id: space.id,
@@ -822,6 +847,8 @@ export async function getMemberHomeFeed(
     quests,
     milestones,
     tasks,
+    connections,
+    chatSpaceSlug: spaceRows[0]?.slug ?? null,
     failed,
   };
 }

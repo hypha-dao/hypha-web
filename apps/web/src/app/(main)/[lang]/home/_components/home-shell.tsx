@@ -1,17 +1,27 @@
 'use client';
 
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useAuthentication } from '@hypha-platform/authentication';
+import type { MemberHomeConnection } from '@hypha-platform/core/member-home-feed';
 import { useBootHold } from '@hypha-platform/epics/boot-hold';
 import {
   resolveMemberHomeGreetingName,
   resolveMemberHomePhase,
   type MemberHomePhase,
 } from '@hypha-platform/epics/member-home-phase';
+import type { MemberHomeOpenChat } from '@hypha-platform/epics/member-home-people';
+import { useMemberHomePersonActions } from '@hypha-platform/epics/member-home-person-actions';
 import { UserSpaceState } from '@hypha-platform/epics/user-space-state';
 import { useJwt } from '@hypha-platform/core/use-jwt';
 import { useMe } from '@hypha-platform/core/use-me';
@@ -30,6 +40,14 @@ const MemberHomeChatModal = dynamic(
   { ssr: false },
 );
 
+const MemberHomePeople = dynamic(
+  () =>
+    import('@hypha-platform/epics/member-home-people').then(
+      (mod) => mod.MemberHomePeople,
+    ),
+  { ssr: false },
+);
+
 const SpaceAccessDenied = dynamic(
   () =>
     import('@hypha-platform/epics/space-access-denied').then(
@@ -37,6 +55,19 @@ const SpaceAccessDenied = dynamic(
     ),
   { ssr: false },
 );
+
+const HomeOpenChatContext = createContext<MemberHomeOpenChat | null>(null);
+
+/** Opens a person's conversation from the sensing row (same queue as production). */
+export function useHomeOpenChat(): MemberHomeOpenChat {
+  const openChat = useContext(HomeOpenChatContext);
+  return (
+    openChat ??
+    (async () => {
+      return false;
+    })
+  );
+}
 
 export type HomeGreetingKey =
   | 'greetingMorning'
@@ -174,21 +205,33 @@ export function HomeGateFallback({
 /**
  * Home chrome inside the app layout: a 48px left rail whose Sparkles control
  * (the app's Hypha AI mark) opens Hypha AI, and the 1312px content column.
+ * Also keeps the production person-chat handlers mounted so sensing taps open
+ * a direct conversation without waiting for the AI modal.
  */
 export function HomeShell({
   lang,
   chatGreeting,
+  connections = [],
+  chatSpaceSlug = null,
   children,
 }: {
   lang: Locale;
   chatGreeting: string;
+  connections?: MemberHomeConnection[];
+  chatSpaceSlug?: string | null;
   children: ReactNode;
 }) {
   const t = useTranslations('HomeFeed');
+  const tMember = useTranslations('MemberHome');
   const [chatOpen, setChatOpen] = useState(false);
   // Mounted from the first open, so Radix can run its close focus step.
   const [chatMounted, setChatMounted] = useState(false);
   const opener = useRef<HTMLButtonElement | null>(null);
+  // Sensing stays registered even while the AI modal is closed.
+  const people = useMemberHomePersonActions({
+    open: true,
+    onHandedOff: () => undefined,
+  });
   const trigger = (className?: string) => (
     <button
       type="button"
@@ -212,35 +255,45 @@ export function HomeShell({
     </button>
   );
   return (
-    <div className="relative -mb-8 -mt-4 flex min-h-full w-full min-w-0 md:-mt-5">
-      <aside
-        className="home-chat-rail hidden w-12 shrink-0 border-r border-border lg:block"
-        aria-label={t('railLabel')}
-      >
-        <div className="sticky top-[calc(var(--menu-top-height,70px)+13px)] flex justify-center pt-[13px]">
-          {trigger()}
-        </div>
-      </aside>
-      <div className="min-w-0 flex-1 px-4 pb-12 pt-6 sm:px-6 md:pt-8 lg:px-10">
-        <div className={cn(HOME_CONTENT, 'relative')}>
-          <div className="home-chat-inline absolute right-0 top-0 lg:hidden">
+    <HomeOpenChatContext.Provider value={people.chat.invoke}>
+      <div className="relative -mb-8 -mt-4 flex min-h-full w-full min-w-0 md:-mt-5">
+        <aside
+          className="home-chat-rail hidden w-12 shrink-0 border-r border-border lg:block"
+          aria-label={t('railLabel')}
+        >
+          <div className="sticky top-[calc(var(--menu-top-height,70px)+13px)] flex justify-center pt-[13px]">
             {trigger()}
           </div>
-          {children}
+        </aside>
+        <div className="min-w-0 flex-1 px-4 pb-12 pt-6 sm:px-6 md:pt-8 lg:px-10">
+          <div className={cn(HOME_CONTENT, 'relative')}>
+            <div className="home-chat-inline absolute right-0 top-0 lg:hidden">
+              {trigger()}
+            </div>
+            {children}
+          </div>
         </div>
-      </div>
-      {chatMounted ? (
-        <MemberHomeChatModal
-          lang={lang}
-          open={chatOpen}
-          onOpenChange={setChatOpen}
-          greeting={chatGreeting}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            opener.current?.focus();
-          }}
+        <MemberHomePeople
+          people={connections}
+          chatSpaceSlug={chatSpaceSlug}
+          fallbackName={tMember('fallbackMember')}
+          onOpenChatReady={people.chat.register}
+          onOpenCallReady={people.call.register}
+          onOpenVideoReady={people.video.register}
         />
-      ) : null}
-    </div>
+        {chatMounted ? (
+          <MemberHomeChatModal
+            lang={lang}
+            open={chatOpen}
+            onOpenChange={setChatOpen}
+            greeting={chatGreeting}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              opener.current?.focus();
+            }}
+          />
+        ) : null}
+      </div>
+    </HomeOpenChatContext.Provider>
   );
 }

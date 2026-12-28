@@ -58,6 +58,21 @@ vi.mock('@hypha-platform/epics/member-home-phase', () => ({
   resolveMemberHomeGreetingName: () => null,
   resolveMemberHomePhase: () => 'ready',
 }));
+vi.mock('@hypha-platform/epics/member-home-people', () => ({
+  MemberHomePeople: () => null,
+}));
+vi.mock('@hypha-platform/epics/member-home-person-actions', () => ({
+  useMemberHomePersonActions: () => ({
+    chat: { register: () => undefined, invoke: async () => false },
+    call: { register: () => undefined, invoke: async () => false },
+    video: { register: () => undefined, invoke: async () => false },
+    reach: {
+      chat: async () => false,
+      call: async () => false,
+      video: async () => false,
+    },
+  }),
+}));
 vi.mock('@hypha-platform/epics/user-space-state', () => ({
   UserSpaceState: { NOT_LOGGED_IN: 'NOT_LOGGED_IN' },
 }));

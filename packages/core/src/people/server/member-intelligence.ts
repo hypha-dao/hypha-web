@@ -58,6 +58,7 @@ import type {
   NetworkCapitalAsk,
 } from '../member-intelligence';
 import {
+  MEMBER_CONNECTION_LIMIT,
   MEMBER_CONNECTION_SEARCH_MAX,
   peerNamesByPerson,
   peopleSharingMemberSpaces,
@@ -297,6 +298,34 @@ async function loadMemberRosterBundle(
     if (oldest) rosterCache.delete(oldest);
   }
   return bundle;
+}
+
+/**
+ * Shared-space people for Home sensing and the connections strip. Same source
+ * as member intelligence; peers are omitted when the caller does not need them.
+ */
+export async function loadMemberHomeConnections(
+  {
+    personId,
+    spaceIds,
+    limit = MEMBER_CONNECTION_LIMIT,
+  }: {
+    personId: number;
+    spaceIds: number[];
+    limit?: number;
+  },
+  { db }: DbConfig,
+): Promise<MemberIntelligence['connections']> {
+  const shared = await loadSharedPeople(
+    {
+      personId,
+      spaceIds,
+      limit: resolveMemberConnectionLimit(LIST_LIMIT, limit),
+      focusPersonIds: [],
+    },
+    { db },
+  );
+  return shared.connections;
 }
 
 async function loadSharedPeople(

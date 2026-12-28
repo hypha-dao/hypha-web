@@ -186,6 +186,8 @@ export function homeFeed(
     quests: [homeQuest()],
     milestones: [],
     tasks: [],
+    connections: [],
+    chatSpaceSlug: 'hypha-energy',
     failed: [],
     ...overrides,
   };
