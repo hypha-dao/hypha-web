@@ -197,7 +197,8 @@ export const useCreateCoreContributorOrchestrator = ({
         const createdAgreement = await web2.createAgreement(inputWeb2);
         completeTask('CREATE_WEB2_AGREEMENT');
         createdWeb2Ref.current = {
-          slug: createdAgreement?.slug ?? web2.createdAgreement?.slug,
+          slug:
+            createdAgreement?.slug ?? web2.createdAgreement?.slug ?? undefined,
           id: createdAgreement?.id,
         };
       } else {

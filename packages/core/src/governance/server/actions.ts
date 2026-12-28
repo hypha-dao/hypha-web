@@ -42,6 +42,7 @@ import {
   assertCoreContributorDocumentDeletable,
   stripCoreContributorWeb3ProposalRewrite,
 } from '../../space-core-contributors/server/document-guards';
+import { readProposalCoreForLink } from '../../space-core-contributors/server/read-proposal-core-for-link';
 import {
   findExchangeDepositEscrowIdsBySpaceId,
   findTokenUpdateByAddress,
@@ -96,7 +97,7 @@ export async function updateAgreementBySlugAction(
   // Only the fields a proposal update may carry are written.
   const fields = await stripCoreContributorWeb3ProposalRewrite(
     { slug: data.slug, fields: pickAgreementUpdateFields(data) },
-    { db },
+    { db, readProposalCore: readProposalCoreForLink },
   );
   await assertProposalRoomFits(data.slug, fields.chatRoomId, person.id);
   // TODO: #602 Define RLS Policies for Spaces Table

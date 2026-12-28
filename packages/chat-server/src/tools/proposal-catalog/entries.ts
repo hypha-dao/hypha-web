@@ -326,7 +326,8 @@ export const PROPOSAL_CATALOG: Record<string, ProposalCatalogEntry> = {
         key: 'payouts',
         label: 'Expected compensation tokens',
         required: false,
-        description: 'One or more token amounts the member expects.',
+        description:
+          'Array of { amount, token } objects (token amounts the member expects). A JSON string of that array is also accepted.',
         fieldType: 'string',
         formSection: 'payouts',
       },

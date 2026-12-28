@@ -115,6 +115,7 @@ export function useSpaceCoreContributorDetail({
       };
     },
     {
+      revalidateOnFocus: true,
       refreshInterval: (latest) =>
         coreContributorRefreshIntervalMs(latest?.roles ?? [], Date.now()),
     },
@@ -135,11 +136,12 @@ export function useSpaceCoreContributorByDocumentId({
   spaceSlug: string | undefined;
   documentId: number | undefined;
 }) {
-  const { overview, isLoading, error } = useSpaceCoreContributors(spaceSlug);
+  const { overview, isLoading, error, refresh } =
+    useSpaceCoreContributors(spaceSlug);
   const role =
     documentId == null
       ? null
       : overview?.contributors.find((row) => row.documentId === documentId) ??
         null;
-  return { role, isLoading, error };
+  return { role, isLoading, error, refresh };
 }

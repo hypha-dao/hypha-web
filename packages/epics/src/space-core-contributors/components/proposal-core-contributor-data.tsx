@@ -1,6 +1,7 @@
 'use client';
 
 import { coreContributorDisplayName } from '@hypha-platform/core/client';
+import { Button } from '@hypha-platform/ui';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { PersonAvatar } from '../../people/components/person-avatar';
@@ -16,14 +17,30 @@ export function ProposalCoreContributorData({
 }) {
   const t = useTranslations('CoreContributor');
   const locale = useLocale();
-  const { role, isLoading } = useSpaceCoreContributorByDocumentId({
-    spaceSlug,
-    documentId,
-  });
+  const { role, isLoading, error, refresh } =
+    useSpaceCoreContributorByDocumentId({
+      spaceSlug,
+      documentId,
+    });
 
   if (!documentId) return null;
   if (isLoading) {
     return <div className="h-24 w-full bg-muted" aria-hidden />;
+  }
+  if (error && !role) {
+    return (
+      <div className="flex flex-col gap-3" role="alert">
+        <p className="text-2 text-neutral-11">{t('loadError')}</p>
+        <Button
+          type="button"
+          variant="outline"
+          className="w-fit"
+          onClick={() => void refresh()}
+        >
+          {t('retry')}
+        </Button>
+      </div>
+    );
   }
   if (!role) return null;
 

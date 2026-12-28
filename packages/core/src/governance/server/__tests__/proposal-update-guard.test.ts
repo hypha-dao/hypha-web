@@ -59,6 +59,12 @@ vi.mock('../../../space-core-contributors/server/document-guards', () => ({
   ),
   assertCoreContributorDocumentDeletable: vi.fn(async () => undefined),
 }));
+vi.mock(
+  '../../../space-core-contributors/server/read-proposal-core-for-link',
+  () => ({
+    readProposalCoreForLink: vi.fn(async () => null),
+  }),
+);
 
 import {
   updateAgreementBySlugAction,
