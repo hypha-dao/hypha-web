@@ -166,7 +166,47 @@ describe('GET people/:personSlug/energy/home', () => {
       period: '2m',
       member: PERSON,
       deviceIds: [1],
+      apiCommunityId: 2,
     });
+  });
+
+  it('returns cached Home telemetry without waiting on a pending catalog refresh', async () => {
+    readStaleWhileRevalidate.mockImplementation(
+      async ({ key }: { key?: string; load: () => Promise<unknown> }) => {
+        expect(key).toBe(
+          `energy-telemetry:v10:2:2m:hypha-api:2:m:${PERSON}:d:1`,
+        );
+        return {
+          enabled: true,
+          configured: true,
+          period: '2m',
+          labels: ['2026-11', '2026-12'],
+          consumptionKwh: [10, 4],
+          consumptionByMeter: [{ meterId: 1, valuesKwh: [3, 1] }],
+          productionBySource: [],
+          gridImportKwh: [0, 0],
+          gridExportKwh: [0, 0],
+          totals: {
+            producedKwh: 0,
+            consumedKwh: 14,
+            netKwh: -14,
+            gridImportedKwh: 0,
+            gridExportedKwh: 0,
+          },
+          dataFrom: '2026-11-01T00:00:00.000Z',
+          dataTo: '2026-12-11T00:00:00.000Z',
+          communityId: 2,
+        };
+      },
+    );
+    fetchEnergyTelemetry.mockImplementation(() => new Promise(() => {}));
+
+    const res = await call();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.communities[0].spaceSlug).toBe('ponta');
+    expect(body.communities[0].youUsedKwh).toBe(1);
+    expect(fetchEnergyTelemetry).not.toHaveBeenCalled();
   });
 
   it('skips Azure interval_readings when includeTelemetry=false', async () => {

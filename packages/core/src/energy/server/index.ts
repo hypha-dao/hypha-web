@@ -13,6 +13,7 @@ export {
   NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
   hyphaApiCommunityId,
   isEnergyFactoryCommunityId,
+  isHyphaApiCommunityCatalogBody,
   mapHyphaEnergyMetricsToTelemetry,
   parseHyphaApiCommunityMap,
   telemetryPeriodToHyphaMetricsPeriod,

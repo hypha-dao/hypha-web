@@ -29,6 +29,11 @@ const FETCH_TIMEOUT_MS = 15_000;
 const HYPHA_USERS_CACHE_MAX_SIZE = 32;
 /** Brief in-memory TTL for `GET /v1/communities` factory → API id map. */
 export const HYPHA_API_COMMUNITIES_CACHE_TTL_MS = ENERGY_TELEMETRY_CACHE_TTL_MS;
+/**
+ * Cold-start wait for the first catalog snapshot. Home's deadline is 8s and
+ * the upstream abort is 15s — never block that long when no snapshot exists.
+ */
+export const HYPHA_API_COMMUNITIES_FOREGROUND_WAIT_MS = 2_000;
 
 const hyphaUsersCache = createTtlCache<HyphaCommunityUser[]>(
   ENERGY_TELEMETRY_CACHE_TTL_MS,
@@ -98,37 +103,18 @@ async function loadHyphaApiCommunityMap(
     failureLabel: 'Hypha energy communities failed',
   });
   const map = parseHyphaApiCommunityMap(body);
-  if (map.size === 0) {
+  if (map == null) {
     throw new HyphaEnergyApiError(
-      'Hypha energy communities returned no linked factory ids',
+      'Hypha energy communities returned an unexpected payload',
     );
   }
   return map;
 }
 
-/**
- * Live `factoryCommunityId → Hypha.API id` map from `GET /v1/communities`.
- * Cached briefly with in-flight coalescing. A failed refresh keeps the last
- * successful map, or the Ponta / Netherlands-001 baseline.
- */
-export async function getHyphaApiCommunityMap(
+function startCatalogRefresh(
   fetchImpl?: typeof fetch,
 ): Promise<ReadonlyMap<number, number>> {
-  if (!isHyphaEnergyApiConfigured()) {
-    return fallbackCommunityMap();
-  }
-
-  const now = Date.now();
-  if (
-    communityCatalog &&
-    now - communityCatalog.fetchedAt < HYPHA_API_COMMUNITIES_CACHE_TTL_MS
-  ) {
-    return communityCatalog.map;
-  }
-
-  if (communityCatalogInFlight) {
-    return communityCatalogInFlight;
-  }
+  if (communityCatalogInFlight) return communityCatalogInFlight;
 
   const pending = loadHyphaApiCommunityMap(fetchImpl)
     .then((map) => {
@@ -151,6 +137,60 @@ export async function getHyphaApiCommunityMap(
 
   communityCatalogInFlight = pending;
   return pending;
+}
+
+async function waitForCatalogOrFallback(
+  pending: Promise<ReadonlyMap<number, number>>,
+): Promise<ReadonlyMap<number, number>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<ReadonlyMap<number, number>>((resolve) => {
+    timer = setTimeout(() => {
+      if (!communityCatalog) {
+        communityCatalog = {
+          map: HYPHA_API_COMMUNITY_BASELINE,
+          fetchedAt: Date.now(),
+        };
+      }
+      resolve(communityCatalog.map);
+    }, HYPHA_API_COMMUNITIES_FOREGROUND_WAIT_MS);
+  });
+  try {
+    return await Promise.race([pending, timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+/**
+ * Live `factoryCommunityId → Hypha.API id` map from `GET /v1/communities`.
+ * A fresh snapshot is returned immediately. An expired snapshot is returned
+ * immediately while a refresh runs in the background (in-flight coalesced).
+ * With no snapshot yet, the first wait is capped so Home's 8s deadline cannot
+ * be spent on a 15s catalog abort. A failed refresh keeps the last map or the
+ * Ponta / Netherlands-001 baseline. A valid empty catalog is cached as-is.
+ */
+export async function getHyphaApiCommunityMap(
+  fetchImpl?: typeof fetch,
+): Promise<ReadonlyMap<number, number>> {
+  if (!isHyphaEnergyApiConfigured()) {
+    return fallbackCommunityMap();
+  }
+
+  const now = Date.now();
+  if (
+    communityCatalog &&
+    now - communityCatalog.fetchedAt < HYPHA_API_COMMUNITIES_CACHE_TTL_MS
+  ) {
+    return communityCatalog.map;
+  }
+
+  const pending = startCatalogRefresh(fetchImpl);
+
+  if (communityCatalog) {
+    return communityCatalog.map;
+  }
+
+  return waitForCatalogOrFallback(pending);
 }
 
 /** Hypha.API path id for a factory community, or `undefined` to keep Azure. */

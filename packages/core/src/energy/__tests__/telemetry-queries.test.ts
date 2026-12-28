@@ -513,6 +513,73 @@ describe('energy telemetry Azure query cache', () => {
     delete process.env.ENERGY_API_KEY;
   });
 
+  it('keeps the caller-supplied Hypha.API id when the catalog mapping changes', async () => {
+    process.env.ENERGY_API_KEY = 'secret-sentinel';
+    const fetchImpl = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (isCommunitiesCatalogUrl(url)) {
+          return new Response(
+            JSON.stringify([{ id: 99, factoryCommunityId: 7 }]),
+            { status: 200 },
+          );
+        }
+        if (url.includes('/v1/communities/8/metrics')) {
+          return new Response(
+            JSON.stringify({
+              kWh: { produced: 3, consumed: 1 },
+              chart_data: [
+                { date: '2026-12-11', production: 3, consumption: 1 },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        throw new Error(`must not use the refreshed catalog id: ${url}`);
+      });
+
+    const telemetry = await fetchEnergyTelemetry({
+      communityId: 7,
+      period: '7d',
+      apiCommunityId: 8,
+    });
+
+    expect(telemetry.provider).toBe('hypha-api');
+    expect(telemetry.communityId).toBe(7);
+    expect(telemetry.totals.producedKwh).toBe(3);
+    expect(metricsUrls(fetchImpl)).toEqual([
+      expect.stringContaining('/v1/communities/8/metrics?period=7d'),
+    ]);
+    expect(latestQueryCount()).toBe(0);
+
+    fetchImpl.mockRestore();
+    delete process.env.ENERGY_API_KEY;
+  });
+
+  it('routes to Azure when the caller passes apiCommunityId null despite a catalog link', async () => {
+    process.env.ENERGY_API_KEY = 'secret-sentinel';
+    const fetchImpl = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input: RequestInfo | URL) => {
+        throw new Error(`Hypha.API must not run: ${String(input)}`);
+      });
+
+    const telemetry = await fetchEnergyTelemetry({
+      communityId: 7,
+      period: '1d',
+      apiCommunityId: null,
+    });
+
+    expect(telemetry.communityId).toBe(7);
+    expect(telemetry.provider).toBe('azure');
+    expect(latestQueryCount()).toBe(1);
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    fetchImpl.mockRestore();
+    delete process.env.ENERGY_API_KEY;
+  });
+
   it('does not fall back to Azure when Ponta has no ENERGY_API_KEY', async () => {
     delete process.env.ENERGY_API_KEY;
     delete process.env.X_API_KEY;

@@ -91,15 +91,25 @@ function communityListFrom(body: unknown): unknown[] | null {
   return Array.isArray(nested) ? nested : null;
 }
 
+/** True when the body is a community list (including a valid empty catalog). */
+export function isHyphaApiCommunityCatalogBody(body: unknown): boolean {
+  return communityListFrom(body) !== null;
+}
+
 /**
  * Build `factoryCommunityId → Hypha.API id` from `GET /v1/communities`.
  * Entries without a linked factory id are skipped. Conflicting duplicates
  * (same factory id, different API ids) are dropped so we never guess.
+ * Returns `null` when the body is not a community list, so a valid empty
+ * catalog (`[]`) is distinct from a malformed payload.
  */
-export function parseHyphaApiCommunityMap(body: unknown): Map<number, number> {
+export function parseHyphaApiCommunityMap(
+  body: unknown,
+): Map<number, number> | null {
   const list = communityListFrom(body);
+  if (!list) return null;
+
   const mapped = new Map<number, number>();
-  if (!list) return mapped;
 
   const conflicts = new Set<number>();
   for (const item of list) {

@@ -7,6 +7,7 @@ import {
   NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
   hyphaApiCommunityId,
   isEnergyFactoryCommunityId,
+  isHyphaApiCommunityCatalogBody,
   mapHyphaEnergyMetricsToTelemetry,
   parseHyphaApiCommunityMap,
   telemetryPeriodToHyphaMetricsPeriod,
@@ -234,15 +235,16 @@ describe('Hypha.API community catalog mapping', () => {
 
   it('discovers newly linked factory ids from GET /v1/communities', () => {
     const map = parseHyphaApiCommunityMap(LIVE_HYPHA_API_COMMUNITIES);
+    expect(map).not.toBeNull();
 
-    expect(hyphaApiCommunityId(2, map)).toBe(2);
-    expect(hyphaApiCommunityId(7, map)).toBe(8);
-    expect(hyphaApiCommunityId(8, map)).toBe(7);
-    expect(hyphaApiCommunityId(9, map)).toBe(6);
-    expect(hyphaApiCommunityId(6, map)).toBeUndefined();
-    expect(hyphaApiCommunityId(0, map)).toBeUndefined();
-    expect(usesHyphaEnergyMetricsApi(7, map)).toBe(true);
-    expect(usesHyphaEnergyMetricsApi(6, map)).toBe(false);
+    expect(hyphaApiCommunityId(2, map!)).toBe(2);
+    expect(hyphaApiCommunityId(7, map!)).toBe(8);
+    expect(hyphaApiCommunityId(8, map!)).toBe(7);
+    expect(hyphaApiCommunityId(9, map!)).toBe(6);
+    expect(hyphaApiCommunityId(6, map!)).toBeUndefined();
+    expect(hyphaApiCommunityId(0, map!)).toBeUndefined();
+    expect(usesHyphaEnergyMetricsApi(7, map!)).toBe(true);
+    expect(usesHyphaEnergyMetricsApi(6, map!)).toBe(false);
   });
 
   it('keeps factoryCommunityId 0 when Hypha.API links it', () => {
@@ -250,8 +252,9 @@ describe('Hypha.API community catalog mapping', () => {
       { id: 10, factoryCommunityId: 0 },
       { id: 2, factoryCommunityId: 2 },
     ]);
-    expect(hyphaApiCommunityId(0, map)).toBe(10);
-    expect(usesHyphaEnergyMetricsApi(0, map)).toBe(true);
+    expect(map).not.toBeNull();
+    expect(hyphaApiCommunityId(0, map!)).toBe(10);
+    expect(usesHyphaEnergyMetricsApi(0, map!)).toBe(true);
   });
 
   it('skips null factory ids and drops conflicting duplicates', () => {
@@ -263,18 +266,32 @@ describe('Hypha.API community catalog mapping', () => {
       { id: 4, factoryCommunityId: 11 },
       { id: 12, factory_community_id: 12 },
     ]);
-    expect(hyphaApiCommunityId(2, map)).toBe(2);
-    expect(hyphaApiCommunityId(11, map)).toBeUndefined();
-    expect(hyphaApiCommunityId(12, map)).toBe(12);
-    expect(map.has(99)).toBe(false);
+    expect(map).not.toBeNull();
+    expect(hyphaApiCommunityId(2, map!)).toBe(2);
+    expect(hyphaApiCommunityId(11, map!)).toBeUndefined();
+    expect(hyphaApiCommunityId(12, map!)).toBe(12);
+    expect(map!.has(99)).toBe(false);
   });
 
   it('unwraps a { data } community list envelope', () => {
     const map = parseHyphaApiCommunityMap({
       data: LIVE_HYPHA_API_COMMUNITIES,
     });
-    expect(hyphaApiCommunityId(7, map)).toBe(8);
-    expect(hyphaApiCommunityId(9, map)).toBe(6);
+    expect(map).not.toBeNull();
+    expect(hyphaApiCommunityId(7, map!)).toBe(8);
+    expect(hyphaApiCommunityId(9, map!)).toBe(6);
+  });
+
+  it('returns an empty map for a valid empty catalog and null for a malformed body', () => {
+    expect(isHyphaApiCommunityCatalogBody([])).toBe(true);
+    expect(parseHyphaApiCommunityMap([])).toEqual(new Map());
+    expect(
+      parseHyphaApiCommunityMap([{ id: 1, factoryCommunityId: null }]),
+    ).toEqual(new Map());
+    expect(isHyphaApiCommunityCatalogBody({ error: 'nope' })).toBe(false);
+    expect(parseHyphaApiCommunityMap(null)).toBeNull();
+    expect(parseHyphaApiCommunityMap({ error: 'nope' })).toBeNull();
+    expect(parseHyphaApiCommunityMap('communities')).toBeNull();
   });
 
   it('maps chart periods onto live rolling Hypha.API windows', () => {

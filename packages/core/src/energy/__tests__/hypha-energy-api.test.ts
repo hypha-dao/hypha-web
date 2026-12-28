@@ -4,6 +4,7 @@ vi.mock('server-only', () => ({}));
 
 import {
   HYPHA_API_COMMUNITIES_CACHE_TTL_MS,
+  HYPHA_API_COMMUNITIES_FOREGROUND_WAIT_MS,
   HyphaEnergyApiError,
   clearHyphaEnergyApiCache,
   fetchHyphaEnergyMetricsTelemetry,
@@ -497,10 +498,12 @@ describe('Hypha.API community auto-discovery', () => {
     expect(
       await resolveHyphaApiCommunityId(7, fetchImpl as unknown as typeof fetch),
     ).toBe(8);
+    await vi.waitFor(() => {
+      expect(warn).toHaveBeenCalled();
+    });
     expect(
       await resolveHyphaApiCommunityId(6, fetchImpl as unknown as typeof fetch),
     ).toBeUndefined();
-    expect(warn).toHaveBeenCalled();
   });
 
   it('falls back to the Ponta / Netherlands-001 baseline when the catalog has never loaded', async () => {
@@ -572,6 +575,120 @@ describe('Hypha.API community auto-discovery', () => {
       'https://api.hypha.energy/v1/communities/8/metrics?period=7d',
       `https://api.hypha.energy/v1/communities/8/users/${SOFIA_ID}/metrics?period=7d`,
     ]);
+  });
+
+  it('returns an expired catalog immediately while a refresh is still pending', async () => {
+    const live = vi.fn(async (url: string) => {
+      if (isCommunitiesCatalogUrl(url)) {
+        return new Response(JSON.stringify(LIVE_HYPHA_API_COMMUNITIES), {
+          status: 200,
+        });
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+    expect(
+      await resolveHyphaApiCommunityId(7, live as unknown as typeof fetch),
+    ).toBe(8);
+
+    vi.advanceTimersByTime(HYPHA_API_COMMUNITIES_CACHE_TTL_MS + 1);
+    const hung = vi.fn(() => new Promise<Response>(() => {}));
+    const resolved = await resolveHyphaApiCommunityId(
+      7,
+      hung as unknown as typeof fetch,
+    );
+
+    expect(resolved).toBe(8);
+    expect(hung).toHaveBeenCalled();
+    expect(
+      await resolveHyphaApiCommunityId(6, hung as unknown as typeof fetch),
+    ).toBeUndefined();
+  });
+
+  it('bounds a cold catalog wait instead of blocking for the 15s abort', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-28T12:00:00.000Z'));
+    const hung = vi.fn(() => new Promise<Response>(() => {}));
+    const pending = resolveHyphaApiCommunityId(
+      2,
+      hung as unknown as typeof fetch,
+    );
+
+    await vi.advanceTimersByTimeAsync(HYPHA_API_COMMUNITIES_FOREGROUND_WAIT_MS);
+    expect(await pending).toBe(2);
+    expect(
+      await resolveHyphaApiCommunityId(7, hung as unknown as typeof fetch),
+    ).toBeUndefined();
+    expect(hung).toHaveBeenCalled();
+  });
+
+  it('caches a valid empty catalog and unmaps previously linked factories', async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (isCommunitiesCatalogUrl(url)) {
+        return new Response(JSON.stringify(LIVE_HYPHA_API_COMMUNITIES), {
+          status: 200,
+        });
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+    expect(
+      await resolveHyphaApiCommunityId(7, fetchImpl as unknown as typeof fetch),
+    ).toBe(8);
+
+    vi.advanceTimersByTime(HYPHA_API_COMMUNITIES_CACHE_TTL_MS + 1);
+    fetchImpl.mockImplementation(async (url: string) => {
+      if (isCommunitiesCatalogUrl(url)) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+
+    expect(
+      await resolveHyphaApiCommunityId(7, fetchImpl as unknown as typeof fetch),
+    ).toBe(8);
+    await vi.waitFor(async () => {
+      expect(
+        await resolveHyphaApiCommunityId(
+          7,
+          fetchImpl as unknown as typeof fetch,
+        ),
+      ).toBeUndefined();
+    });
+    expect(
+      await resolveHyphaApiCommunityId(2, fetchImpl as unknown as typeof fetch),
+    ).toBeUndefined();
+    expect(
+      await resolveHyphaApiCommunityId(9, fetchImpl as unknown as typeof fetch),
+    ).toBeUndefined();
+  });
+
+  it('keeps the last catalog when GET /v1/communities returns a malformed body', async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (isCommunitiesCatalogUrl(url)) {
+        return new Response(JSON.stringify(LIVE_HYPHA_API_COMMUNITIES), {
+          status: 200,
+        });
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+    expect(
+      await resolveHyphaApiCommunityId(7, fetchImpl as unknown as typeof fetch),
+    ).toBe(8);
+
+    vi.advanceTimersByTime(HYPHA_API_COMMUNITIES_CACHE_TTL_MS + 1);
+    fetchImpl.mockImplementation(async () => {
+      return new Response(JSON.stringify({ error: 'nope' }), { status: 200 });
+    });
+
+    expect(
+      await resolveHyphaApiCommunityId(7, fetchImpl as unknown as typeof fetch),
+    ).toBe(8);
+    await vi.waitFor(() => {
+      expect(warn).toHaveBeenCalled();
+    });
+    expect(
+      await resolveHyphaApiCommunityId(2, fetchImpl as unknown as typeof fetch),
+    ).toBe(2);
   });
 
   it('does not pass unmapped factory id 6 to Hypha.API metrics', async () => {

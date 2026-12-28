@@ -562,9 +562,17 @@ export async function fetchEnergyTelemetry(input: {
   sourceLabels?: Record<number, string>;
   member?: string | null;
   deviceIds?: readonly number[] | null;
+  /**
+   * Caller's routing decision. `number` is the Hypha.API path id, `null` is
+   * Azure. Omit (`undefined`) to resolve from the catalog.
+   */
+  apiCommunityId?: number | null;
 }): Promise<EnergyTelemetryResponse> {
   const period = parseEnergyTelemetryPeriod(input.period);
-  const apiCommunityId = await resolveHyphaApiCommunityId(input.communityId);
+  const apiCommunityId =
+    input.apiCommunityId === undefined
+      ? await resolveHyphaApiCommunityId(input.communityId)
+      : input.apiCommunityId ?? undefined;
 
   if (apiCommunityId != null) {
     const cacheKey = hyphaTelemetryCacheKey(

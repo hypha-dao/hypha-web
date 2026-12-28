@@ -112,7 +112,11 @@ export async function GET(
 
     if (!isEnergyDbConfigured() && !useHyphaMetrics) {
       return NextResponse.json(
-        await fetchEnergyTelemetry({ communityId, period }),
+        await fetchEnergyTelemetry({
+          communityId,
+          period,
+          apiCommunityId: apiCommunityId ?? null,
+        }),
       );
     }
 
@@ -135,6 +139,7 @@ export async function GET(
           period,
           member: memberScope,
           deviceIds: deviceScope,
+          apiCommunityId: apiCommunityId ?? null,
         }),
       // Partial fills keep day-cache progress but must not pin incomplete
       // totals in the shared aggregate cache.

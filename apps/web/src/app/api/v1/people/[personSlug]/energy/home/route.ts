@@ -203,6 +203,7 @@ async function loadCommunity({
               period: MEMBER_ENERGY_HOME_TELEMETRY_PERIOD,
               member: memberAddress,
               deviceIds,
+              apiCommunityId: apiCommunityId ?? null,
             }),
           shouldStore: (value) => value.partial !== true,
           coalesce: { waitMs: 55_000, lockSeconds: 90 },
