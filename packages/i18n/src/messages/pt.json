@@ -6834,11 +6834,18 @@
         },
         "add": {
           "title": "Adicione no ChatGPT",
-          "body": "Na web: toque em Add, depois em Add custom MCP server. Cole o endereço, escolha OAuth, preencha os dados de instalação e toque em Create as a plugin; depois entre no Hypha. Requer um plano Pro, Business ou Enterprise/Edu."
+          "body": "Na web:",
+          "list": {
+            "add": "Toque em Add, depois em Add custom MCP server.",
+            "name": "Dê o nome <b>{name}</b>.",
+            "address": "Cole o endereço como Server URL e escolha OAuth.",
+            "finish": "Preencha o formulário e toque em Create as a plugin.",
+            "signIn": "Entre no Hypha quando for solicitado."
+          }
         },
         "use": {
-          "title": "Instale e escolha em uma conversa",
-          "body": "Abra seu novo plugin no ChatGPT e instale-o. Depois, em uma conversa, digite @ e selecione-o."
+          "title": "Use em uma conversa",
+          "body": "Depois, em uma nova conversa, digite @ e selecione <b>{name}</b>."
         }
       },
       "claudeCode": {

@@ -6838,11 +6838,18 @@
         },
         "add": {
           "title": "Voeg het toe in ChatGPT",
-          "body": "Op het web: kies Add, dan Add custom MCP server. Plak het adres, kies OAuth, vul de installatiegegevens in en kies Create as a plugin, log daarna in bij Hypha. Vereist een Pro-, Business- of Enterprise/Edu-abonnement."
+          "body": "Op het web:",
+          "list": {
+            "add": "Kies Add, dan Add custom MCP server.",
+            "name": "Noem het <b>{name}</b>.",
+            "address": "Plak het adres als Server URL en kies OAuth.",
+            "finish": "Vul het formulier in en kies Create as a plugin.",
+            "signIn": "Log in bij Hypha wanneer daarom wordt gevraagd."
+          }
         },
         "use": {
-          "title": "Installeer hem en kies hem in een chat",
-          "body": "Open je nieuwe plugin in ChatGPT en installeer hem. Typ daarna in een chat @ en kies hem."
+          "title": "Gebruik het in een chat",
+          "body": "Typ daarna in een nieuwe chat @ en kies <b>{name}</b>."
         }
       },
       "claudeCode": {

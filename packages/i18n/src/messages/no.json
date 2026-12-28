@@ -6837,11 +6837,18 @@
         },
         "add": {
           "title": "Legg den til i ChatGPT",
-          "body": "På nett: trykk Add, deretter Add custom MCP server. Lim inn adressen, velg OAuth, fyll inn installasjonsopplysningene og trykk Create as a plugin, og logg deretter inn på Hypha. Krever et Pro-, Business- eller Enterprise/Edu-abonnement."
+          "body": "På nett:",
+          "list": {
+            "add": "Trykk Add, deretter Add custom MCP server.",
+            "name": "Gi den navnet <b>{name}</b>.",
+            "address": "Lim inn adressen som Server URL og velg OAuth.",
+            "finish": "Fyll ut skjemaet og trykk Create as a plugin.",
+            "signIn": "Logg inn på Hypha når du blir bedt om det."
+          }
         },
         "use": {
-          "title": "Installer den og velg den i en samtale",
-          "body": "Åpne den nye plugin-en i ChatGPT og installer den. Skriv deretter @ i en samtale og velg den."
+          "title": "Bruk den i en samtale",
+          "body": "Skriv deretter @ i en ny samtale og velg <b>{name}</b>."
         }
       },
       "claudeCode": {

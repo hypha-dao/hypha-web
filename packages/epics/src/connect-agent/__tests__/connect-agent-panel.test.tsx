@@ -245,11 +245,29 @@ describe('ConnectAgentPanel: late and failed copies', () => {
     expect(screen.getByText(/"mcpServers"/)).toBeTruthy();
   });
 
-  it('has a card to install the ChatGPT plugin and pick it with @', () => {
-    expect(stepsFor('chatgpt', MCP)).toHaveLength(4);
+  it('ends ChatGPT on picking Hypha with @, with the question to copy', () => {
+    expect(stepsFor('chatgpt', MCP)).toHaveLength(3);
     render(<Harness initial={{ kind: 'step', app: 'chatgpt', index: 2 }} />);
-    expect(screen.getByText('Step 3 of 4')).toBeTruthy();
-    expect(screen.getByText(/type @ and select it/)).toBeTruthy();
+    expect(screen.getByText('Step 3 of 3')).toBeTruthy();
+    expect(screen.getByText(/type @ and select/).textContent).toBe(
+      'Then, in a new chat, type @ and select hypha.earth.',
+    );
+    expect(screen.getByText(TRY_QUESTION)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy question' })).toBeTruthy();
+  });
+
+  it('numbers the steps for adding Hypha in ChatGPT, under the fixed name', () => {
+    render(<Harness initial={{ kind: 'step', app: 'chatgpt', index: 1 }} />);
+    expect(screen.getByRole('list').tagName).toBe('OL');
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual([
+      'Press Add, then Add custom MCP server.',
+      'Name it hypha.earth.',
+      'Paste the address as the Server URL and choose OAuth.',
+      'Finish the form and press Create as a plugin.',
+      'Sign in to Hypha when asked.',
+    ]);
   });
 });
 

@@ -15,6 +15,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import {
   APP_HINT_KEYS,
   APP_NAMES,
+  CHATGPT_APP_NAME,
   CONNECT_AGENT_APPS,
   manageAppsLink,
   stepsFor,
@@ -206,6 +207,15 @@ export function ConnectAgentPanel({
   const actionKey = (kind: string) => `${viewKey}-${kind}`;
   const fb = (key: string) => (feedback?.key === key ? feedback.state : null);
 
+  /** A card text: `{name}` is the fixed app name, `<b>` marks what to type or look for. */
+  const rich = (key: string) =>
+    t.rich(key, {
+      name: CHATGPT_APP_NAME,
+      b: (chunks) => (
+        <strong className="font-medium text-foreground">{chunks}</strong>
+      ),
+    });
+
   const copyValue = (action: Extract<StepAction, { kind: 'copy' }>) =>
     action.valueKey ? t(action.valueKey) : action.value;
 
@@ -318,8 +328,15 @@ export function ConnectAgentPanel({
           {t(step.titleKey)}
         </h2>
         <p className="text-2 leading-snug text-muted-foreground">
-          {t(step.bodyKey)}
+          {rich(step.bodyKey)}
         </p>
+        {step.listKeys ? (
+          <ol className="list-decimal space-y-1 pl-5 text-2 leading-snug text-muted-foreground">
+            {step.listKeys.map((key) => (
+              <li key={key}>{rich(key)}</li>
+            ))}
+          </ol>
+        ) : null}
         {shown ? (
           <div className="relative">
             <pre
