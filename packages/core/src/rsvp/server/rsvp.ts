@@ -197,14 +197,10 @@ export async function joinMyRsvpLive(
   if (!joinLiveBodySchema.safeParse(body).success) return fail('invalid_rsvp');
   const event = await findVisibleEvent(eventSlug, { db });
   if (!event) return fail('event_not_found');
-  if (eventState(event, new Date()) === 'ended') return fail('event_ended');
-  await addLiveAttendance({ eventId: event.id, sub }, { db });
-  const mine = await getMyRsvp({ eventSlug, sub }, { db });
-  if (!mine.ok) return mine;
-  const { registration } = mine.value;
-  if (!registration) return fail('not_registered');
-  // Still only the recording: the event ended after the check above.
-  return registration.attendance === 'recording' ? fail('event_ended') : mine;
+  const outcome = await addLiveAttendance({ eventId: event.id, sub }, { db });
+  return outcome === 'saved'
+    ? getMyRsvp({ eventSlug, sub }, { db })
+    : fail(outcome);
 }
 
 /**

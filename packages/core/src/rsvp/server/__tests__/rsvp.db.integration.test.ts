@@ -290,28 +290,41 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
     expect(await rowsOf('other')).toMatchObject([{ attendance: 'recording' }]);
   });
 
-  it('does not join live when the event ends between the check and the write', async () => {
+  it('does not join live when the event ends while it waits for the row', async () => {
+    const join = (name: string) =>
+      joinMyRsvpLive(
+        {
+          eventSlug: 'episode',
+          sub: `rsvp-test-${name}`,
+          body: { attendance: 'both' },
+        },
+        ctx,
+      );
+    expect(await join('nobody')).toEqual({
+      ok: false,
+      error: 'not_registered',
+    });
     await save('guest', { attendance: 'recording' });
     const [before] = await rowsOf('guest');
+    const endsAt = new Date(Date.now() + 5_000);
     await pool.query(
-      `UPDATE rsvp_events SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour'`,
+      `UPDATE rsvp_events SET starts_at = $1::timestamptz - interval '1 hour', ends_at = $1`,
+      [endsAt],
     );
-    // The check goes by this clock, the write by the database's.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.now() - 24 * 3_600_000);
+    const other = await pool.connect();
     try {
-      expect(
-        await joinMyRsvpLive(
-          {
-            eventSlug: 'episode',
-            sub: 'rsvp-test-guest',
-            body: { attendance: 'both' },
-          },
-          ctx,
-        ),
-      ).toEqual({ ok: false, error: 'event_ended' });
+      await other.query('BEGIN');
+      await other.query(
+        `SELECT 1 FROM rsvp_registrations WHERE sub = 'rsvp-test-guest' FOR UPDATE`,
+      );
+      const waiting = join('guest');
+      await new Promise((done) =>
+        setTimeout(done, endsAt.getTime() - Date.now() + 500),
+      );
+      await other.query('COMMIT');
+      expect(await waiting).toEqual({ ok: false, error: 'event_ended' });
     } finally {
-      vi.useRealTimers();
+      other.release();
     }
     expect(await rowsOf('guest')).toEqual([before]);
   });

@@ -769,6 +769,31 @@ describe('a form that changed', () => {
     });
   });
 
+  it.each([
+    ['withdrawn', true],
+    ['given', false],
+  ])(
+    'keeps a consent just %s when it comes in another language',
+    async (_, before) => {
+      auth = { ...auth, accountId: 'did:privy:1' };
+      api.me.mockResolvedValue(ok(saved({}, { participantsConsent: before })));
+      api.save.mockResolvedValueOnce(no('form_changed'));
+      api.event.mockResolvedValue(
+        ok({ ...NEW, lang: 'pt', participantsConsent: 'Partilhar o nome.' }),
+      );
+      await show();
+      await press('Change my answers');
+      fireEvent.click(screen.getByLabelText(/share my first name/i));
+      await press('Save changes');
+      const box = screen.getByLabelText('Partilhar o nome.');
+      expect((box as HTMLInputElement).checked).toBe(!before);
+      await press('Save changes');
+      expect(api.save.mock.calls[1]![0]).toMatchObject({
+        participantsConsent: !before,
+      });
+    },
+  );
+
   it('keeps the consent of a saved RSVP that was being changed', async () => {
     auth = { ...auth, accountId: 'did:privy:1' };
     api.me.mockResolvedValue(ok(saved()));

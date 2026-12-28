@@ -259,6 +259,7 @@ describe('joinMyRsvpLive', () => {
   it.each(['open', 'closed'])(
     'answers with the changed RSVP and its link when %s',
     async (status) => {
+      mocks.addLiveAttendance.mockResolvedValue('saved');
       mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, status });
       mocks.findRsvpRegistration.mockResolvedValue(row({ attendance: 'both' }));
       expect(await join()).toMatchObject({
@@ -273,29 +274,34 @@ describe('joinMyRsvpLive', () => {
     },
   );
 
-  it('changes nothing once the event has ended, or for another change', async () => {
+  it('changes nothing for another change, or an event nobody may know of', async () => {
     for (const body of [{}, null, { attendance: 'live' }])
       expect(await join(body)).toMatchObject({ error: 'invalid_rsvp' });
     expect(
       await join({ attendance: 'both', contactConsent: true }),
     ).toMatchObject({ error: 'invalid_rsvp' });
-    mocks.findRsvpEventBySlug.mockResolvedValue(ended);
-    expect(await join()).toMatchObject({ error: 'event_ended' });
     mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, status: 'draft' });
     expect(await join()).toMatchObject({ error: 'event_not_found' });
     expect(mocks.addLiveAttendance).not.toHaveBeenCalled();
   });
 
-  it('says so when the event ended before the change was written', async () => {
+  it.each(['event_ended', 'not_registered'] as const)(
+    'passes on %s, without the link',
+    async (outcome) => {
+      mocks.addLiveAttendance.mockResolvedValue(outcome);
+      expect(await join()).toEqual({ ok: false, error: outcome });
+    },
+  );
+
+  it('does not take an edit made right after it for the end of the event', async () => {
+    mocks.addLiveAttendance.mockResolvedValue('saved');
     mocks.findRsvpRegistration.mockResolvedValue(
       row({ attendance: 'recording' }),
     );
-    expect(await join()).toEqual({ ok: false, error: 'event_ended' });
-  });
-
-  it('gives no link to an account without an RSVP', async () => {
-    const result = await join();
-    expect(result).toEqual({ ok: false, error: 'not_registered' });
+    expect(await join()).toMatchObject({
+      ok: true,
+      value: { registration: { attendance: 'recording' } },
+    });
   });
 });
 

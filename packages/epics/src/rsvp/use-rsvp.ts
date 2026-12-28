@@ -244,10 +244,11 @@ export function useRsvp({
     const latest = await now.current.api.event(langs);
     if (alive.current.signal.aborted) return;
     if (!latest.ok) return fail(latest.error);
+    // Once there is an RSVP the text is fixed: another one is a translation of it.
     const sameConsent =
+      Boolean(now.current.me?.registration) ||
       latest.value.participantsConsent ===
-      now.current.event.participantsConsent;
-    if (!sameConsent) chosen.current.delete('participantsConsent');
+        now.current.event.participantsConsent;
     setEvent(latest.value);
     setValues((last) => ({
       ...last,
@@ -408,7 +409,9 @@ export function useRsvp({
     if (draft.values) {
       touched.current = true;
       chosen.current = new Set(draft.chosen ?? []);
-      if (asksAgain) chosen.current.delete('participantsConsent');
+      // A box they had unticked stays their choice.
+      if (asksAgain && draft.values.participantsConsent)
+        chosen.current.delete('participantsConsent');
       owner.current = draft.owner ?? null;
       carried.current = Boolean(draft.carried);
       setValues({
