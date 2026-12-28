@@ -6652,7 +6652,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lezen",
-          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass, Pipeline.",
+          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass, Pipeline en je Berichten (direct, spaces, ecosystemen, netwerk).",
           "help": "Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app."
         },
         "agreementsVote": {

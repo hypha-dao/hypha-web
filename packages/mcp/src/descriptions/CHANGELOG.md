@@ -3,6 +3,22 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.31.0
+
+- Connected apps with a space choice (`spaceGrants` is a list, not all spaces) only see space-bound Messages chats in spaces chosen for this app, the same closed rule as discussions: space channels, public rooms, signals, proposals, quests (including listed unjoined quest rows), Pipeline, Compass, and Ecosystems. Direct and Network are not owned by a space and stay. A named `chatId` in an ungranted space answers as not found. Server instructions and both Messages tools say so.
+
+## 1.30.0
+
+- `hypha_list_chats` and `hypha_list_chat_messages` now cover the full Messages inbox the user sees in Hypha (Direct, Spaces, Ecosystems, Network), not only direct messages and group chats. New `context` input (`all`, `direct`, `spaces`, `ecosystem`, `network`) matches the Messages switcher; `kind` includes space channels, signals, proposals, quests, Pipeline, Compass, ecosystem and network rooms. Each item names its `context` and a `url` back to that chat in Hypha. Quest-task rooms stay out; unjoined quest channels can be listed but not read. Time windows, paging and read-only access are unchanged.
+
+## 1.29.1
+
+- `hypha_list_chat_messages`: poll from the previous result’s `until`, not `asOf` (`asOf` is when the read started). The paging cursor keeps that window so later pages do not shift as time passes.
+
+## 1.29.0
+
+- New read tools `hypha_list_chats` and `hypha_list_chat_messages`: the signed-in user’s Hypha Messages (direct messages and group chats), not a space’s Signals or Compass discussions. List chats with `kind` (`dm` or `group`), who is in them (profile name and handle), and a link; read messages in a time window (`lookbackHours`, default 24; `since` for polling from a timestamp; `until`; when both `since` and `lookbackHours` are set the later start wins), newest first, paged, with sender, time, text and a link. Access is the chats they have joined in Hypha; archived groups are left out of the list and of an unscoped read, and can still be read by `chatId`. Reading never sends and never joins. New error texts when chat is not connected, for a bad `chatId`, and for an empty time window.
+
 ## 1.28.0
 
 - The user's choice of spaces adds access and no longer hides what is public (#2785). In a space the user did not choose, the read tools serve what is publicly listed or open, with the user's own membership, votes and quests there; discussions, quest drafts, Pipeline, `needsMyResponse` and every write still need a chosen space. `hypha_list_spaces`: new `chosen` input (only the chosen spaces) and a `chosen` field on each space, also on `hypha_get_space`; `mine` now includes the user's publicly listed spaces they did not choose. The server instructions, the not-found text and the guide's quest-draft and digest steps say so. `hiddenSpaces` of `hypha_list_members` also counts spaces that could not be checked. New error text for `needsMyResponse` in an unchosen space.

@@ -140,6 +140,7 @@ type SpaceRow = {
   logoUrl: string | null;
   ecosystemLogoUrlLight: string | null;
   ecosystemLogoUrlDark: string | null;
+  web3SpaceId: number | null;
 };
 
 /** Same mark order as the home rails: space logo, then ecosystem light/dark. */
@@ -168,6 +169,7 @@ const spaceMarkColumns = {
   logoUrl: spaces.logoUrl,
   ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
   ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
+  web3SpaceId: spaces.web3SpaceId,
 } as const;
 
 type SignalRow = {
@@ -190,6 +192,7 @@ function toNode(space: SpaceRow): MessageInboxSpaceNode | null {
     parentId: space.parentId,
     chatRoomId: space.chatRoomId?.trim() || null,
     logoUrl: spaceMarkUrl(space),
+    web3SpaceId: space.web3SpaceId ?? null,
   };
 }
 
@@ -285,6 +288,7 @@ export async function getMessageInboxContext(
     memberId,
     walletAddress: address,
     joinedRoomIds,
+    strictMemberSpaces,
   }: {
     memberId: number;
     walletAddress?: string | null;
@@ -294,6 +298,13 @@ export async function getMessageInboxContext(
      * the row keeps its space logo and context link.
      */
     joinedRoomIds?: readonly string[] | null;
+    /**
+     * When true, a failed or timed-out chain membership lookup throws
+     * instead of returning no spaces. The Messages UI keeps the fallback
+     * (empty spaces) so the page still loads Direct chats. MCP callers
+     * opt in so a lookup failure is not an empty inbox.
+     */
+    strictMemberSpaces?: boolean;
   },
   { db }: DbConfig,
 ): Promise<MessageInboxContext> {
@@ -304,6 +315,7 @@ export async function getMessageInboxContext(
         '[message-inbox-context] member spaces unavailable',
         error instanceof Error ? error.message : 'unknown',
       );
+      if (strictMemberSpaces) throw error;
       return [] as SpaceRow[];
     }),
     db
@@ -700,6 +712,7 @@ export async function getMessageInboxContext(
           parentId: space.parentId,
           chatRoomId: space.chatRoomId,
           logoUrl: space.logoUrl,
+          web3SpaceId: space.web3SpaceId,
         });
       }
       const extras = await db
