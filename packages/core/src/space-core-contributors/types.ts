@@ -49,6 +49,24 @@ export type SpaceCoreContributorsOverview = {
   contributors: CoreContributorRecord[];
 };
 
+export type CoreContributorUpdateLink = {
+  label: string;
+  url: string;
+};
+
+export type CoreContributorUpdateRecord = {
+  id: number;
+  spaceId: number;
+  personId: number;
+  authorPersonId: number | null;
+  authorName: string;
+  authorAvatarUrl: string | null;
+  text: string;
+  links: CoreContributorUpdateLink[];
+  createdAt: string;
+  origin: OriginView;
+};
+
 export function coreContributorDisplayName(
   person: Pick<CoreContributorPerson, 'name' | 'surname' | 'nickname' | 'slug'>,
 ): string {

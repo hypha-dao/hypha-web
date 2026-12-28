@@ -6708,7 +6708,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Lire les espaces",
-          "covers": "Détails de l’espace, membres, propositions, vos votes, signaux et discussions, quêtes, Compass, Pipeline.",
+          "covers": "Détails de l’espace, membres, propositions, vos votes, signaux et discussions, quêtes, Compass, Pipeline, contributeurs principaux.",
           "help": "Ce qu’elle lit est envoyé au fournisseur de l’application d’IA."
         },
         "agreementsVote": {
@@ -6746,6 +6746,12 @@
           "covers": "Créer, modifier et supprimer des opportunités Pipeline.",
           "help": "Écrit en votre nom, dans les espaces ci-dessous. Non sélectionné sauf si vous cochez la case.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra créer, modifier et supprimer des opportunités Pipeline en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
+        },
+        "coreContributorsWrite": {
+          "title": "Écrire des mises à jour",
+          "covers": "Publier des mises à jour d’activité sur votre propre page de contributeur principal.",
+          "help": "Écrit en votre nom, dans les espaces ci-dessous. Les publications ne peuvent être ni modifiées ni supprimées. Non sélectionné sauf si vous cochez la case.",
+          "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra publier des mises à jour d’activité de contributeur principal en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
         "offlineAccess": {
           "title": "Rester connecté",
@@ -7273,6 +7279,13 @@
     "noRoles": "Aucun rôle enregistré pour ce membre.",
     "detailIntro": "{name} occupe ce rôle de contributeur principal dans l’espace.",
     "viewProposal": "Voir la proposition",
+    "activity": {
+      "title": "Activité",
+      "empty": "Pas encore de mises à jour.",
+      "aiAgent": "Agent IA",
+      "today": "Aujourd’hui",
+      "yesterday": "Hier"
+    },
     "statuses": {
       "proposed": "Proposé",
       "active": "Actif",

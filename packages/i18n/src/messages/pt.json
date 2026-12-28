@@ -6710,7 +6710,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Ler espaços",
-          "covers": "Detalhes do espaço, membros, propostas, os seus votos, sinais e conversas, quests, Compass, Pipeline.",
+          "covers": "Detalhes do espaço, membros, propostas, os seus votos, sinais e conversas, quests, Compass, Pipeline, colaboradores principais.",
           "help": "O que lê é enviado ao fornecedor da app de IA."
         },
         "agreementsVote": {
@@ -6748,6 +6748,12 @@
           "covers": "Criar, editar e eliminar oportunidades de Pipeline.",
           "help": "Escreve em seu nome, nos espaços abaixo. Só fica selecionado se o marcar.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode criar, editar e eliminar oportunidades de Pipeline em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
+        },
+        "coreContributorsWrite": {
+          "title": "Escrever atualizações",
+          "covers": "Publicar atualizações de atividade na sua própria página de colaborador principal.",
+          "help": "Escreve em seu nome, nos espaços abaixo. As publicações não podem ser editadas nem removidas. Só fica selecionado se o marcar.",
+          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode publicar atualizações de atividade de colaborador principal em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "offlineAccess": {
           "title": "Manter a ligação",
@@ -7275,6 +7281,13 @@
     "noRoles": "Não há funções registadas para este membro.",
     "detailIntro": "{name} ocupa esta função de contribuidor principal no espaço.",
     "viewProposal": "Ver proposta",
+    "activity": {
+      "title": "Atividade",
+      "empty": "Ainda não há atualizações.",
+      "aiAgent": "Agente de IA",
+      "today": "Hoje",
+      "yesterday": "Ontem"
+    },
     "statuses": {
       "proposed": "Proposto",
       "active": "Ativo",

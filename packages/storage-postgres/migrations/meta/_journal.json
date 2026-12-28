@@ -967,6 +967,13 @@
       "when": 1797824291694,
       "tag": "0137_space_core_contributors",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1798459664191,
+      "tag": "0138_core_contributor_activity",
+      "breakpoints": true
     }
   ]
 }

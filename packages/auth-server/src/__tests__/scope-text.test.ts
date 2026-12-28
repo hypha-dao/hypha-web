@@ -64,10 +64,11 @@ describe('consent permission lines: every scope has the same shape', () => {
     'spacesCreate',
     'compassWrite',
     'pipelineWrite',
+    'coreContributorsWrite',
     'offlineAccess',
   ] as const;
 
-  it('title, covers and help for all eight scopes in all 8 languages; the old detail is gone', () => {
+  it('title, covers and help for all nine scopes in all 8 languages; the old detail is gone', () => {
     for (const locale of LOCALES) {
       const { scopes } = consent(locale);
       for (const key of KEYS) {

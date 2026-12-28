@@ -32,6 +32,7 @@ import {
   getSpaceDhoPath,
   signalPath,
   spaceQuestDetailPath,
+  spaceCoreContributorDetailHref,
   listProposals,
   listQuests,
   listQuestTasks,
@@ -39,11 +40,14 @@ import {
   listMembers,
   listSignals,
   listSpaces,
+  listCoreContributors,
+  listCoreContributorUpdates,
   mcpClientOrigin,
   patchQuest,
   patchQuestDraft,
   patchQuestTask,
   postQuestUpdate,
+  postCoreContributorUpdate,
   removeQuest,
   removeQuestDraft,
   recordSignalUpvoteOnChain,
@@ -76,6 +80,7 @@ import {
   compassCommentWindows,
   pipelineCreateWindows,
   pipelineEditWindows,
+  coreContributorUpdateWindows,
   type FirewallWindow,
 } from '../write-rate-limit';
 import {
@@ -137,6 +142,8 @@ const getPipelineCreateLimiter = () =>
   limiterFor('pipeline.create', pipelineCreateWindows);
 const getPipelineEditLimiter = () =>
   limiterFor('pipeline.edit', pipelineEditWindows);
+const getCoreContributorUpdateLimiter = () =>
+  limiterFor('core-contributors.update', coreContributorUpdateWindows);
 
 /**
  * The Matrix environment of the person's account link: that of the configured MCP host, never of
@@ -415,6 +422,17 @@ export const mcpHandlers = createMcpRequestHandlers({
           rateLimiter: getPipelineEditLimiter(),
         });
       },
+      listCoreContributors: (input, caller) =>
+        listCoreContributors(input, { actor: caller, channelId }),
+      listCoreContributorUpdates: (input, caller) =>
+        listCoreContributorUpdates(input, { actor: caller, channelId }),
+      postCoreContributorUpdate: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return postCoreContributorUpdate(input, ctx, {
+          rateLimiter: getCoreContributorUpdateLimiter(),
+        });
+      },
     };
   },
   spaceUrl: (slug) => getAbsoluteAppUrl(getSpaceDhoPath(slug, 'overview')),
@@ -468,6 +486,10 @@ export const mcpHandlers = createMcpRequestHandlers({
         spaceSlug,
         `pipeline/deal/${encodeURIComponent(String(dealId))}`,
       ),
+    ),
+  coreContributorUrl: (spaceSlug, personSlug) =>
+    getAbsoluteAppUrl(
+      spaceCoreContributorDetailHref('en', spaceSlug, personSlug),
     ),
   slot,
   // A write that outlives the tool deadline is still watched after the response, so its outcome

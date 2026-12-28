@@ -6714,7 +6714,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lezen",
-          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass, Pipeline.",
+          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass, Pipeline, kernbijdragers.",
           "help": "Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app."
         },
         "agreementsVote": {
@@ -6752,6 +6752,12 @@
           "covers": "Pipeline-kansen aanmaken, bewerken en verwijderen.",
           "help": "Schrijft namens jou, in de spaces hieronder. Niet geselecteerd tenzij je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou Pipeline-kansen aanmaken, bewerken en verwijderen in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
+        },
+        "coreContributorsWrite": {
+          "title": "Bijdragerupdates schrijven",
+          "covers": "Activiteitsupdates plaatsen op je eigen kernbijdrager-pagina.",
+          "help": "Schrijft namens jou, in de spaces hieronder. Berichten kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
+          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou kernbijdrager-activiteitsupdates plaatsen in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
         "offlineAccess": {
           "title": "Verbonden blijven",
@@ -7279,6 +7285,13 @@
     "noRoles": "Geen rollen vastgelegd voor dit lid.",
     "detailIntro": "{name} heeft deze kernbijdrager-rol in de space.",
     "viewProposal": "Bekijk voorstel",
+    "activity": {
+      "title": "Activiteit",
+      "empty": "Nog geen updates.",
+      "aiAgent": "AI-agent",
+      "today": "Vandaag",
+      "yesterday": "Gisteren"
+    },
     "statuses": {
       "proposed": "Voorgesteld",
       "active": "Actief",

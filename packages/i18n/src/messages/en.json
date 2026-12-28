@@ -6730,7 +6730,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read spaces",
-          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass, Pipeline.",
+          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass, Pipeline, core contributors.",
           "help": "What it reads is sent to the provider of the AI app."
         },
         "agreementsVote": {
@@ -6768,6 +6768,12 @@
           "covers": "Create, edit and delete Pipeline opportunities.",
           "help": "Writes in your name, in the spaces below. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can create, edit and delete Pipeline opportunities in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+        },
+        "coreContributorsWrite": {
+          "title": "Write contributor updates",
+          "covers": "Post activity updates on your own core contributor page.",
+          "help": "Writes in your name, in the spaces below. Posts cannot be edited or removed. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can post core contributor activity updates in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
           "title": "Stay connected",
@@ -7295,6 +7301,13 @@
     "noRoles": "No roles recorded for this member.",
     "detailIntro": "{name} holds this core contributor role in the space.",
     "viewProposal": "View proposal",
+    "activity": {
+      "title": "Activity",
+      "empty": "No updates yet.",
+      "aiAgent": "AI agent",
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
     "statuses": {
       "proposed": "Proposed",
       "active": "Active",

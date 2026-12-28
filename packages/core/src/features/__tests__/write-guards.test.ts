@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   COMPASS_CREATE_LIMITS,
   COMPASS_EDIT_LIMITS,
+  CORE_CONTRIBUTOR_UPDATE_LIMITS,
   PIPELINE_CREATE_LIMITS,
   PIPELINE_EDIT_LIMITS,
   SIGNAL_CREATE_LIMITS,
   compassCreateRateKey,
   compassEditRateKey,
+  coreContributorUpdateRateKey,
   pipelineCreateRateKey,
   pipelineEditRateKey,
   contentFingerprint,
@@ -110,6 +112,22 @@ describe('Pipeline rate keys', () => {
     });
     expect(PIPELINE_EDIT_LIMITS[0]).toEqual({
       limit: 30,
+      windowMs: 60_000,
+    });
+  });
+});
+
+describe('Core contributor update rate keys', () => {
+  it('are per channel and person', () => {
+    const limiter = createMemoryWriteRateLimiter(
+      [{ limit: 1, windowMs: 60_000 }],
+      () => 1_000_000,
+    );
+    expect(limiter.take(coreContributorUpdateRateKey('c', 1)).ok).toBe(true);
+    expect(limiter.take(coreContributorUpdateRateKey('c', 1)).ok).toBe(false);
+    expect(limiter.take(coreContributorUpdateRateKey('c', 2)).ok).toBe(true);
+    expect(CORE_CONTRIBUTOR_UPDATE_LIMITS[0]).toEqual({
+      limit: 10,
       windowMs: 60_000,
     });
   });

@@ -98,3 +98,12 @@ export {
   type DeletedDeal,
   type DeleteDealDeps,
 } from './delete-deal';
+export * from './list-core-contributors';
+export * from './list-core-contributor-updates';
+export {
+  postCoreContributorUpdate,
+  CORE_CONTRIBUTORS_WRITE_SCOPE,
+  type PostCoreContributorUpdateInput,
+  type PostedCoreContributorUpdate,
+  type PostCoreContributorUpdateDeps,
+} from './post-core-contributor-update';

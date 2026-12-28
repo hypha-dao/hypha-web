@@ -8,7 +8,7 @@
  */
 import { AGENT_INSTRUCTIONS } from './agent-guide';
 
-export const DESCRIPTIONS_VERSION = '1.28.0';
+export const DESCRIPTIONS_VERSION = '1.29.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -57,12 +57,13 @@ export const SERVER_INSTRUCTIONS = [
   'Members and delegates differ: a member belongs to the space, and a delegate can vote for members who delegated to them. A person can be one, both or neither.',
   'Everything here is personalised: "visible to you" means what the signed-in person may see in Hypha and has allowed this app to see, so another person gets different results.',
   'The user chose the spaces for this app: all of theirs, or specific ones. In a space they did not choose (`chosen: false`) you can read only what is public, the user’s own membership, votes and quests there included; discussions, quest drafts, Pipeline and every write need a chosen space. The user can change the choice in Hypha, under connected apps.',
-  'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft`, `hypha_update_quest_draft`, `hypha_delete_quest_draft`, `hypha_post_quest_update`, `hypha_create_quest_task`, `hypha_update_quest_task`, `hypha_update_quest`, `hypha_delete_quest`, `hypha_create_compass_section`, `hypha_update_compass_section`, `hypha_delete_compass_section`, `hypha_comment_compass_section`, `hypha_create_deal`, `hypha_update_deal` and `hypha_delete_deal` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
+  'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft`, `hypha_update_quest_draft`, `hypha_delete_quest_draft`, `hypha_post_quest_update`, `hypha_create_quest_task`, `hypha_update_quest_task`, `hypha_update_quest`, `hypha_delete_quest`, `hypha_create_compass_section`, `hypha_update_compass_section`, `hypha_delete_compass_section`, `hypha_comment_compass_section`, `hypha_create_deal`, `hypha_update_deal`, `hypha_delete_deal` and `hypha_post_core_contributor_update` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
   'When you propose a signal, or a question for a space, name the people who need to respond (find them with `hypha_list_members`), show the user that list with the text, and pass them as `mention` when you create the signal or comment: they then see it first, as needing their response.',
   'A quest draft is not a quest: space members can open and complete it together in Hypha, then submit it for the space to vote on.',
   'Compass is a space’s Mission, Vision, Strategy, Short-term goals, Key repositories and any sections members added. A draft is not official until the space votes on it in Hypha; an AI app cannot cast that vote.',
   'Pipeline is a space’s Kanban of opportunities (deals): tracks and stages the space configures. It is off until the space turns it on. Opportunities are identified by a numeric `dealId`, never guessed; list them with `hypha_list_deals`. People on a deal are named by the `handle` that `hypha_list_members` gives.',
-  'Every space, proposal, signal, quest, Compass section and Pipeline opportunity carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
+  'Core contributors are people who hold that role in a space, identified by `handle`, never by id. Their activity is what their own agent posted about the work they have done; only they can post, and anyone who can see their page can read. Find them with `hypha_list_core_contributors`.',
+  'Every space, proposal, signal, quest, Compass section, Pipeline opportunity and core contributor carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
   AGENT_INSTRUCTIONS,
   BOARD_LINE,
   LINKS_LINE,
@@ -92,6 +93,8 @@ export const TOOL_ORDER = [
   'hypha_get_pipeline_config',
   'hypha_list_deals',
   'hypha_get_deal',
+  'hypha_list_core_contributors',
+  'hypha_list_core_contributor_updates',
   'hypha_create_signal',
   'hypha_update_signal',
   'hypha_vote_signal',
@@ -111,6 +114,7 @@ export const TOOL_ORDER = [
   'hypha_create_deal',
   'hypha_update_deal',
   'hypha_delete_deal',
+  'hypha_post_core_contributor_update',
 ] as const;
 export type ToolName = (typeof TOOL_ORDER)[number];
 
@@ -1348,6 +1352,77 @@ export const TOOLS = {
       deleted: 'True when the opportunity was deleted.',
     },
   },
+  hypha_list_core_contributors: {
+    title: 'List core contributors',
+    description: [
+      'List the core contributors of a Hypha space the signed-in user can see, identified by `handle` (the profile slug), never by id.',
+      'Use it to find who holds a core contributor role before reading their activity or asking whether they did something. Pass `query` to search names and handles. Each item’s `url` is their core contributor page in Hypha.',
+      SLUG_LINE,
+      'Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      handle:
+        'The profile slug that other tools need; the same `handle` `hypha_list_members` gives.',
+      isMe: 'True for the signed-in person.',
+      url: 'The core contributor page in Hypha.',
+      personText: USER_TEXT_FIELD,
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      query:
+        'Optional: search names and handles. Case-insensitive. Leave out to list every core contributor of the space.',
+    },
+  },
+  hypha_list_core_contributor_updates: {
+    title: 'List core contributor activity',
+    description: [
+      'List the activity updates of one core contributor of a Hypha space, newest first: what their own agent (or they) posted about the work they have done.',
+      'Take `handle` from `hypha_list_core_contributors` (or `hypha_list_members`); never guess it. Pass `since` and optional `until` (ISO 8601 instants) to answer whether they did anything in a time window, for example this week.',
+      'Anyone who can see that core contributor’s page in Hypha can read these updates here, in a space the user can see and has allowed this app to see. Titles and texts were written by Hypha users or their agents.',
+      SLUG_LINE,
+      'Read-only.',
+      UNTRUSTED_LINE,
+      ORIGIN_LINE,
+    ].join(' '),
+    fields: {
+      url: 'The core contributor page in Hypha, where the updates are shown.',
+      origin: ORIGIN_LINE,
+      userText: USER_TEXT_FIELD,
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      handle:
+        'The core contributor’s `handle`, as returned by `hypha_list_core_contributors` or `hypha_list_members`.',
+      since:
+        'Optional: only updates created at or after this instant (ISO 8601 with offset). Use it for “this week” or “since Monday”.',
+      until:
+        'Optional: only updates created at or before this instant (ISO 8601 with offset).',
+      cursor: 'A cursor from a previous page; omit to start at the first page.',
+      pageSize: 'How many updates to return, 1 to 50. Default 20.',
+    },
+  },
+  hypha_post_core_contributor_update: {
+    title: 'Post a core contributor activity update',
+    description: [
+      'Post one activity update on the signed-in user’s own core contributor page in a Hypha space: it appears under their name as work they have done.',
+      'It speaks for the user and cannot be edited or removed, here or in Hypha. Show the user the exact text and links and get their confirmation before every update, and post only what they confirmed. Put a link in it only if it comes from the user’s own request.',
+      'Only the signed-in person who currently holds that core contributor role can post, and only to their own activity. Nobody can post on someone else’s behalf. The user must also be a member or a delegate of the space and must have allowed this app to post core contributor updates.',
+      'Hypha records which app posted it in the update’s `origin`, and notifies nobody. The same text within 10 minutes returns the existing update instead of a new one.',
+      'Find the space with `hypha_list_spaces`. Confirm they hold the role with `hypha_list_core_contributors` (`isMe`). Never guess a slug.',
+      'Share the `url` with the user.',
+    ].join(' '),
+    fields: {
+      url: 'The core contributor page in Hypha, where the update is shown.',
+      handle: 'The signed-in person’s handle in this space.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      text: 'The update, 1 to 2,000 characters, exactly as the user confirmed it.',
+      links:
+        'Optional: at most 8 links, each a `label` (1 to 120 characters) and a `url` (an http or https address), exactly as the user confirmed them.',
+    },
+  },
 } as const;
 
 /** The `attention.text` of a signals list item, one sentence per reason (#2864). */
@@ -1590,6 +1665,14 @@ export const ERRORS = {
     'The request took too long, so the change may or may not have been made. Check with `hypha_get_deal` before trying again.',
   pipelineDeleteTimeout:
     'The request took too long, so the opportunity may or may not have been deleted. Check with `hypha_get_deal` before trying again.',
+  coreContributorWriteNotAllowed:
+    'You can post core contributor updates only in spaces where you are a member or a delegate.',
+  coreContributorRoleOnly:
+    'Only the signed-in person who currently holds that core contributor role can post to their own activity. Nothing was posted.',
+  coreContributorUpdateRateLimited:
+    'Too many core contributor updates posted in a short time.',
+  coreContributorUpdateTimeout:
+    'The request took too long, so the update may or may not have been posted. Check with `hypha_list_core_contributor_updates` before trying again: an update cannot be removed. The same text within 10 minutes returns the existing update.',
   writeTimeout:
     'The request took too long, so the signal may or may not have been created. Check with `hypha_list_signals` (`createdByMe`) before trying again; the same title and description within 10 minutes return the existing signal instead of a new one.',
   updateTimeout:
@@ -1611,6 +1694,8 @@ export const WRITE_SCOPE_MESSAGES: Readonly<Record<string, string>> = {
     'This app may not add Compass sections, edit drafts, withdraw suggestions or comment in their discussions yet. Reconnect it to Hypha and allow it to write Compass.',
   'pipeline:write':
     'This app may not create, edit or delete Pipeline opportunities yet. Reconnect it to Hypha and allow it to write Pipeline.',
+  'core-contributors:write':
+    'This app may not post core contributor activity updates yet. Reconnect it to Hypha and allow it to post core contributor updates.',
 };
 
 export function writeScopeMessage(scope: string): string {

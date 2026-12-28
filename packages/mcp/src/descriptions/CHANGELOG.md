@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.29.0
+
+- Core contributor activity: new read tools `hypha_list_core_contributors` (people who hold a core contributor role, by `handle`, never by id) and `hypha_list_core_contributor_updates` (that person’s activity, newest first, with optional `since`/`until` for a time window). New write tool, offered only while writes are on and with `core-contributors:write`: `hypha_post_core_contributor_update` (the signed-in person posts to their own activity only; the same text within 10 minutes returns the existing update; cannot be edited or removed). New error texts and a step-up text for `core-contributors:write`. The agent guide and copyable skill name how to find people, read a time window, and post only to the signed-in person’s own feed.
+
 ## 1.28.0
 
 - The user's choice of spaces adds access and no longer hides what is public (#2785). In a space the user did not choose, the read tools serve what is publicly listed or open, with the user's own membership, votes and quests there; discussions, quest drafts, Pipeline, `needsMyResponse` and every write still need a chosen space. `hypha_list_spaces`: new `chosen` input (only the chosen spaces) and a `chosen` field on each space, also on `hypha_get_space`; `mine` now includes the user's publicly listed spaces they did not choose. The server instructions, the not-found text and the guide's quest-draft and digest steps say so. `hiddenSpaces` of `hypha_list_members` also counts spaces that could not be checked. New error text for `needsMyResponse` in an unchosen space.

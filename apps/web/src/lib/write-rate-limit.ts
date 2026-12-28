@@ -13,6 +13,7 @@ import {
   COMPASS_COMMENT_LIMITS,
   PIPELINE_CREATE_LIMITS,
   PIPELINE_EDIT_LIMITS,
+  CORE_CONTRIBUTOR_UPDATE_LIMITS,
   RSVP_WRITE_LIMITS,
   PROFILE_CREATE_LIMITS,
   asWriteRateLimiter,
@@ -296,6 +297,25 @@ export function pipelineEditWindows(
     {
       name: 'pipeline-edit-hour',
       ruleId: env.WRITE_RATE_RULE_PIPELINE_EDIT_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of core contributor activity posts. */
+export function coreContributorUpdateWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = CORE_CONTRIBUTOR_UPDATE_LIMITS;
+  return [
+    {
+      name: 'core-contributors-update-minute',
+      ruleId: env.WRITE_RATE_RULE_CORE_CONTRIBUTORS_UPDATE_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'core-contributors-update-hour',
+      ruleId: env.WRITE_RATE_RULE_CORE_CONTRIBUTORS_UPDATE_HOUR,
       window: hour!,
     },
   ];

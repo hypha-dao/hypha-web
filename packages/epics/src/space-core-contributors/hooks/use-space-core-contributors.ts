@@ -3,6 +3,7 @@
 import {
   coreContributorRefreshIntervalMs,
   type CoreContributorRecord,
+  type CoreContributorUpdateRecord,
   type SpaceCoreContributorsOverview,
 } from '@hypha-platform/core/client';
 import {
@@ -112,6 +113,7 @@ export function useSpaceCoreContributorDetail({
         spaceSlug: string;
         person: CoreContributorRecord['person'];
         roles: CoreContributorRecord[];
+        updates: CoreContributorUpdateRecord[];
       };
     },
     {

@@ -286,3 +286,18 @@ export function pipelineFailureText(
       );
   }
 }
+
+/**
+ * The text of a refusal of a core contributor activity post. Role-only refusals
+ * are distinct from "not a member of the space".
+ */
+export function coreContributorWriteFailureText(failure: Failure): string {
+  switch (failure.code) {
+    case 'forbidden':
+      return failure.field === 'role'
+        ? ERRORS.coreContributorRoleOnly
+        : ERRORS.coreContributorWriteNotAllowed;
+    default:
+      return writeFailureText(failure, ERRORS.coreContributorUpdateRateLimited);
+  }
+}

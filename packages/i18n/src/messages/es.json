@@ -6725,7 +6725,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Leer espacios",
-          "covers": "Detalles del espacio, miembros, propuestas, tus votos, señales y conversaciones, quests, Compass, Pipeline.",
+          "covers": "Detalles del espacio, miembros, propuestas, tus votos, señales y conversaciones, quests, Compass, Pipeline, colaboradores principales.",
           "help": "Lo que lee se envía al proveedor de la app de IA."
         },
         "agreementsVote": {
@@ -6763,6 +6763,12 @@
           "covers": "Crear, editar y eliminar oportunidades de Pipeline.",
           "help": "Escribe en tu nombre, en los espacios de abajo. No está seleccionado a menos que lo marques.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede crear, editar y eliminar oportunidades de Pipeline en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
+        },
+        "coreContributorsWrite": {
+          "title": "Escribir actualizaciones",
+          "covers": "Publicar actualizaciones de actividad en tu propia página de colaborador principal.",
+          "help": "Escribe en tu nombre, en los espacios de abajo. Las publicaciones no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
+          "warning": "Hypha no ha aprobado esta app. Si lo permites, puede publicar actualizaciones de actividad de colaborador principal en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "offlineAccess": {
           "title": "Mantener la conexión",
@@ -7290,6 +7296,13 @@
     "noRoles": "No hay roles registrados para este miembro.",
     "detailIntro": "{name} desempeña este rol de colaborador principal en el espacio.",
     "viewProposal": "Ver propuesta",
+    "activity": {
+      "title": "Actividad",
+      "empty": "Aún no hay actualizaciones.",
+      "aiAgent": "Agente de IA",
+      "today": "Hoy",
+      "yesterday": "Ayer"
+    },
     "statuses": {
       "proposed": "Propuesto",
       "active": "Activo",

@@ -6711,7 +6711,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lesen",
-          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass, Pipeline.",
+          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass, Pipeline, Kernbeitragende.",
           "help": "Was sie liest, wird an den Anbieter der KI-App gesendet."
         },
         "agreementsVote": {
@@ -6749,6 +6749,12 @@
           "covers": "Pipeline-Chancen erstellen, bearbeiten und löschen.",
           "help": "Schreibt in deinem Namen, in den Spaces unten. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Pipeline-Chancen erstellen, bearbeiten und löschen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+        },
+        "coreContributorsWrite": {
+          "title": "Beitragsupdates schreiben",
+          "covers": "Aktivitätsupdates auf deiner eigenen Kernbeitragenden-Seite posten.",
+          "help": "Schreibt in deinem Namen, in den Spaces unten. Beiträge können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Kernbeitragenden-Aktivitätsupdates posten. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "offlineAccess": {
           "title": "Verbunden bleiben",
@@ -7276,6 +7282,13 @@
     "noRoles": "Für dieses Mitglied sind keine Rollen hinterlegt.",
     "detailIntro": "{name} hat diese Kernbeitragenden-Rolle im Space.",
     "viewProposal": "Vorschlag ansehen",
+    "activity": {
+      "title": "Aktivität",
+      "empty": "Noch keine Updates.",
+      "aiAgent": "KI-Agent",
+      "today": "Heute",
+      "yesterday": "Gestern"
+    },
     "statuses": {
       "proposed": "Vorgeschlagen",
       "active": "Aktiv",

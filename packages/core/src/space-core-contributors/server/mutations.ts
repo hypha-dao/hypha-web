@@ -1,10 +1,15 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 import {
   documents,
+  spaceCoreContributorUpdates,
   spaceCoreContributors,
 } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
-import { originToColumns, type Origin } from '../../origin';
+import {
+  originToColumns,
+  originViewFromColumns,
+  type Origin,
+} from '../../origin';
 import { findPersonByWeb3Address } from '../../people/server/queries';
 import { findSpaceById } from '../../space/server/queries';
 import {
@@ -19,7 +24,11 @@ import {
   getSpaceCoreContributorByDocumentId,
   listSpaceCoreContributors,
 } from './queries';
-import type { CoreContributorRecord } from '../types';
+import type {
+  CoreContributorRecord,
+  CoreContributorUpdateLink,
+  CoreContributorUpdateRecord,
+} from '../types';
 
 export type CoreContributorWriteConfig = DbConfig & { origin: Origin };
 
@@ -223,4 +232,108 @@ export async function expireEndedCoreContributors(
     )
     .returning();
   return updated.length;
+}
+
+const DUPLICATE_WINDOW_MS = 10 * 60_000;
+
+function normaliseUpdateText(text: string): string {
+  return text.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function mapStoredUpdate(
+  row: typeof spaceCoreContributorUpdates.$inferSelect,
+): CoreContributorUpdateRecord {
+  const links = Array.isArray(row.links)
+    ? row.links.flatMap((item) => {
+        if (!item || typeof item !== 'object') return [];
+        const link = item as Record<string, unknown>;
+        const label = typeof link.label === 'string' ? link.label.trim() : '';
+        const url = typeof link.url === 'string' ? link.url.trim() : '';
+        if (!label || !url) return [];
+        return [{ label, url }];
+      })
+    : [];
+  const created =
+    row.createdAt instanceof Date
+      ? row.createdAt.toISOString()
+      : new Date(row.createdAt).toISOString();
+  return {
+    id: row.id,
+    spaceId: row.spaceId,
+    personId: row.personId,
+    authorPersonId: row.authorPersonId,
+    authorName: row.authorName,
+    authorAvatarUrl: row.authorAvatarUrl,
+    text: row.text,
+    links,
+    createdAt: created,
+    origin: originViewFromColumns(row),
+  };
+}
+
+export async function storeCoreContributorUpdate(
+  {
+    spaceId,
+    personId,
+    text,
+    links,
+    actor,
+  }: {
+    spaceId: number;
+    personId: number;
+    text: string;
+    links: CoreContributorUpdateLink[];
+    actor: {
+      id: number;
+      name: string;
+      avatarUrl: string | null;
+    };
+  },
+  { db, origin }: CoreContributorWriteConfig,
+): Promise<{
+  ok: true;
+  update: CoreContributorUpdateRecord;
+  duplicate: boolean;
+}> {
+  const originColumns = originToColumns(origin);
+  const trimmed = text.trim();
+  const fingerprint = normaliseUpdateText(trimmed);
+  const since = new Date(Date.now() - DUPLICATE_WINDOW_MS);
+  const recent = await db
+    .select()
+    .from(spaceCoreContributorUpdates)
+    .where(
+      and(
+        eq(spaceCoreContributorUpdates.spaceId, spaceId),
+        eq(spaceCoreContributorUpdates.personId, personId),
+        eq(spaceCoreContributorUpdates.authorPersonId, actor.id),
+        gte(spaceCoreContributorUpdates.createdAt, since),
+      ),
+    )
+    .orderBy(desc(spaceCoreContributorUpdates.createdAt))
+    .limit(20);
+  const existing = recent.find(
+    (row) => normaliseUpdateText(row.text) === fingerprint,
+  );
+  if (existing) {
+    return { ok: true, update: mapStoredUpdate(existing), duplicate: true };
+  }
+
+  const [inserted] = await db
+    .insert(spaceCoreContributorUpdates)
+    .values({
+      spaceId,
+      personId,
+      authorPersonId: actor.id,
+      authorName: actor.name,
+      authorAvatarUrl: actor.avatarUrl,
+      text: trimmed,
+      links,
+      ...originColumns,
+    })
+    .returning();
+  if (!inserted) {
+    throw new Error('core contributor update insert returned no row');
+  }
+  return { ok: true, update: mapStoredUpdate(inserted), duplicate: false };
 }

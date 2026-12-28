@@ -197,6 +197,22 @@ export const pipelineEditRateKey = (channelId: string, personId: number) =>
   `pipeline.edit:${channelId}:${personId}`;
 
 /**
+ * Core contributor activity posts: at most 10 a minute and 60 an hour per person, across all
+ * AI clients. Each one is a post anyone who can see the detail page can read, and it cannot
+ * be edited or removed.
+ */
+export const CORE_CONTRIBUTOR_UPDATE_LIMITS: readonly RateWindow[] = [
+  { limit: 10, windowMs: 60_000 },
+  { limit: 60, windowMs: 3_600_000 },
+];
+
+/** The key of one person's core-contributor-update budget. Ids only, never a name. */
+export const coreContributorUpdateRateKey = (
+  channelId: string,
+  personId: number,
+) => `core-contributors.update:${channelId}:${personId}`;
+
+/**
  * Webinar RSVPs (#3086): at most 10 a minute and 60 an hour per account. The account may have no
  * profile yet, so the key is its Privy id, hashed because the key can reach the platform firewall.
  */

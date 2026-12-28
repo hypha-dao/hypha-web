@@ -59,7 +59,10 @@ import {
   spaceQuestTaskChecklistItems,
   spaceQuestTaskActivity,
 } from './space-quests';
-import { spaceCoreContributors } from './space-core-contributors';
+import {
+  spaceCoreContributors,
+  spaceCoreContributorUpdates,
+} from './space-core-contributors';
 import { channels } from './channels';
 import { clientProfiles } from './client-profiles';
 import { channelSources } from './channel-sources';
@@ -170,6 +173,7 @@ export const schema = {
   spaceQuestTaskChecklistItems,
   spaceQuestTaskActivity,
   spaceCoreContributors,
+  spaceCoreContributorUpdates,
   channels,
   clientProfiles,
   channelSources,

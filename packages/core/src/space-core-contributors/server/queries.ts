@@ -1,8 +1,9 @@
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import {
   documents,
   people,
   spaceCoreContributors,
+  spaceCoreContributorUpdates,
   spaces,
   type SpaceCoreContributor,
 } from '@hypha-platform/storage-postgres';
@@ -20,6 +21,8 @@ import type {
   CoreContributorPerson,
   CoreContributorPayout,
   CoreContributorRecord,
+  CoreContributorUpdateLink,
+  CoreContributorUpdateRecord,
   SpaceCoreContributorsOverview,
 } from '../types';
 
@@ -49,6 +52,35 @@ function parseResponsibilities(value: unknown): string[] {
     const text = item.trim();
     return text ? [text] : [];
   });
+}
+
+function parseLinks(value: unknown): CoreContributorUpdateLink[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const row = item as Record<string, unknown>;
+    const label = typeof row.label === 'string' ? row.label.trim() : '';
+    const url = typeof row.url === 'string' ? row.url.trim() : '';
+    if (!label || !url) return [];
+    return [{ label, url }];
+  });
+}
+
+function mapUpdate(
+  row: typeof spaceCoreContributorUpdates.$inferSelect,
+): CoreContributorUpdateRecord {
+  return {
+    id: row.id,
+    spaceId: row.spaceId,
+    personId: row.personId,
+    authorPersonId: row.authorPersonId,
+    authorName: row.authorName,
+    authorAvatarUrl: row.authorAvatarUrl,
+    text: row.text,
+    links: parseLinks(row.links),
+    createdAt: toIso(row.createdAt) ?? new Date(0).toISOString(),
+    origin: originViewFromColumns(row),
+  };
 }
 
 function mapPerson(row: {
@@ -215,6 +247,7 @@ export async function getSpaceCoreContributorByPersonSlug(
   spaceSlug: string;
   person: CoreContributorPerson;
   roles: CoreContributorRecord[];
+  updates: CoreContributorUpdateRecord[];
 } | null> {
   const overview = await listSpaceCoreContributors({ spaceSlug }, { db });
   if (!overview) return null;
@@ -223,7 +256,56 @@ export async function getSpaceCoreContributorByPersonSlug(
   );
   const person = roles[0]?.person;
   if (!person) return null;
-  return { spaceSlug, person, roles };
+  const updates = await listSpaceCoreContributorUpdates(
+    { spaceId: roles[0]!.spaceId, personId: person.id },
+    { db },
+  );
+  return { spaceSlug, person, roles, updates: updates.items };
+}
+
+export async function listSpaceCoreContributorUpdates(
+  {
+    spaceId,
+    personId,
+    since,
+    until,
+    offset = 0,
+    limit = 100,
+  }: {
+    spaceId: number;
+    personId: number;
+    since?: Date;
+    until?: Date;
+    offset?: number;
+    limit?: number;
+  },
+  { db }: DbConfig,
+): Promise<{ items: CoreContributorUpdateRecord[]; total: number }> {
+  const filters = [
+    eq(spaceCoreContributorUpdates.spaceId, spaceId),
+    eq(spaceCoreContributorUpdates.personId, personId),
+  ];
+  if (since) filters.push(gte(spaceCoreContributorUpdates.createdAt, since));
+  if (until) filters.push(lte(spaceCoreContributorUpdates.createdAt, until));
+  const where = and(...filters);
+
+  const [countRow] = await db
+    .select({
+      count: sql<number>`cast(count(*) as int)`,
+    })
+    .from(spaceCoreContributorUpdates)
+    .where(where);
+  const total = countRow?.count ?? 0;
+
+  const rows = await db
+    .select()
+    .from(spaceCoreContributorUpdates)
+    .where(where)
+    .orderBy(desc(spaceCoreContributorUpdates.createdAt))
+    .offset(Math.max(offset, 0))
+    .limit(Math.max(limit, 1));
+
+  return { items: rows.map(mapUpdate), total };
 }
 
 export async function getSpaceCoreContributorByDocumentId(
