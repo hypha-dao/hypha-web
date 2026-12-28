@@ -55,6 +55,42 @@ describe('schemaCoreContributorRole', () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it('rejects non-finite or scientific-notation payout amounts', () => {
+    for (const amount of [
+      'Infinity',
+      '-Infinity',
+      'NaN',
+      '1e2',
+      '1e+2',
+      '-1',
+      '0',
+    ]) {
+      const result = schemaCoreContributorRole.safeParse({
+        ...valid,
+        payouts: [{ amount, token: valid.payouts[0].token }],
+      });
+      expect(result.success).toBe(false);
+    }
+  });
+
+  it('accepts a decimal amount and trims the token', () => {
+    const parsed = schemaCoreContributorRole.parse({
+      ...valid,
+      payouts: [
+        {
+          amount: '1.50',
+          token: '  0x2222222222222222222222222222222222222222  ',
+        },
+      ],
+    });
+    expect(parsed.payouts).toEqual([
+      {
+        amount: '1.50',
+        token: '0x2222222222222222222222222222222222222222',
+      },
+    ]);
+  });
 });
 
 describe('addDuration', () => {

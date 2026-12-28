@@ -302,6 +302,44 @@ describe('proposal discovery — issue_new_token', () => {
     });
   });
 
+  it('parses a Core Contributor payouts JSON string and rejects garbage', () => {
+    const entry = getProposalCatalogEntry('core_contributor')!;
+    const parsed = buildResubmitPayload(entry, {
+      proposal_type: 'core_contributor',
+      space_slug: 'test-space',
+      title: 'Core Contributor',
+      description: 'Propose a steward role.',
+      proposal_fields: {
+        recipient: '0x1111111111111111111111111111111111111111',
+        payouts:
+          '[{"amount":"500","token":"0x2222222222222222222222222222222222222222"}]',
+      },
+    });
+    expect(parsed.coreContributorForm).toEqual({
+      recipient: '0x1111111111111111111111111111111111111111',
+      payouts: [
+        {
+          amount: '500',
+          token: '0x2222222222222222222222222222222222222222',
+        },
+      ],
+    });
+
+    const rejected = buildResubmitPayload(entry, {
+      proposal_type: 'core_contributor',
+      space_slug: 'test-space',
+      title: 'Core Contributor',
+      description: 'Propose a steward role.',
+      proposal_fields: {
+        recipient: '0x1111111111111111111111111111111111111111',
+        payouts: 'not-json',
+      },
+    });
+    expect(rejected.coreContributorForm).toEqual({
+      recipient: '0x1111111111111111111111111111111111111111',
+    });
+  });
+
   it('maps token fields into issueNewTokenForm resubmit payload', () => {
     const entry = getProposalCatalogEntry('issue_new_token')!;
     const payload = buildResubmitPayload(entry, {

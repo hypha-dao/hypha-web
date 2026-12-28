@@ -20,7 +20,7 @@ export function SpaceCoreContributorDetail({
 }) {
   const t = useTranslations('CoreContributor');
   const locale = useLocale();
-  const { detail, isLoading, error } = useSpaceCoreContributorDetail({
+  const { detail, isLoading, error, refresh } = useSpaceCoreContributorDetail({
     spaceSlug,
     personSlug,
   });
@@ -41,7 +41,26 @@ export function SpaceCoreContributorDetail({
     );
   }
 
-  if (error || !detail) {
+  if (error) {
+    return (
+      <div className="flex flex-col gap-4 py-4" role="alert">
+        <p className="text-2 text-neutral-11">{t('loadError')}</p>
+        <Button
+          type="button"
+          variant="outline"
+          className="w-fit"
+          onClick={() => void refresh()}
+        >
+          {t('retry')}
+        </Button>
+        <Button asChild variant="outline" className="w-fit">
+          <Link href={home}>{t('backToOverview')}</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  if (!detail) {
     return (
       <div className="flex flex-col gap-4 py-4">
         <p className="text-2 text-neutral-11">{t('notFound')}</p>
@@ -77,7 +96,7 @@ export function SpaceCoreContributorDetail({
           <CoreContributorRoleFields role={role} />
           {role.documentSlug ? (
             <Link
-              href={`${home}/agreements/${encodeURIComponent(
+              href={`${home}/agreements/proposal/${encodeURIComponent(
                 role.documentSlug,
               )}`}
               className="text-1 text-neutral-11 hover:text-foreground"

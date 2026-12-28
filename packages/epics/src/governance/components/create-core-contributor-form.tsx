@@ -166,7 +166,7 @@ export const CreateCoreContributorForm = ({
       keepWindowOpenMessage={tAgreementFlow('loadingBackdrop.keepWindowOpen')}
       fullHeight={true}
       progress={progress}
-      isLoading={isPending}
+      isLoading={isPending || isError}
       message={
         isError ? (
           <div className="flex flex-col">

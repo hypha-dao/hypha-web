@@ -1,6 +1,9 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { coreContributorDisplayName } from '@hypha-platform/core/client';
+import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
+import { PersonAvatar } from '../../people/components/person-avatar';
 import { useSpaceCoreContributorByDocumentId } from '../hooks/use-space-core-contributors';
 import { CoreContributorRoleFields } from './core-contributor-role-details';
 
@@ -12,6 +15,7 @@ export function ProposalCoreContributorData({
   documentId?: number;
 }) {
   const t = useTranslations('CoreContributor');
+  const locale = useLocale();
   const { role, isLoading } = useSpaceCoreContributorByDocumentId({
     spaceSlug,
     documentId,
@@ -23,11 +27,47 @@ export function ProposalCoreContributorData({
   }
   if (!role) return null;
 
+  const name = coreContributorDisplayName(role.person);
+  const profileHref = role.person.slug
+    ? `/${locale}/profile/${encodeURIComponent(role.person.slug)}`
+    : null;
+
   return (
     <section className="flex flex-col gap-4">
       <h3 className="text-2 font-medium text-foreground">
         {t('proposalRole')}
       </h3>
+      <div className="flex flex-col gap-1">
+        <p className="text-1 text-neutral-11">{t('nominee')}</p>
+        {profileHref ? (
+          <Link
+            href={profileHref}
+            className="flex min-w-0 items-center gap-3 text-foreground hover:underline"
+          >
+            <PersonAvatar
+              size="md"
+              shape="circle"
+              showPresence={false}
+              avatarSrc={role.person.avatarUrl ?? undefined}
+              userName={name}
+              personId={role.person.id}
+            />
+            <span className="truncate text-2 font-medium">{name}</span>
+          </Link>
+        ) : (
+          <div className="flex min-w-0 items-center gap-3">
+            <PersonAvatar
+              size="md"
+              shape="circle"
+              showPresence={false}
+              avatarSrc={role.person.avatarUrl ?? undefined}
+              userName={name}
+              personId={role.person.id}
+            />
+            <span className="truncate text-2 font-medium">{name}</span>
+          </div>
+        )}
+      </div>
       <CoreContributorRoleFields role={role} />
     </section>
   );

@@ -32,6 +32,7 @@ import {
   stripHyphaInvestmentFormMarker,
   getEscrowImplementationAddress,
   parseHyphaInvestmentFormFromDescription,
+  coreContributorFormFromRecord,
 } from '@hypha-platform/core/client';
 import {
   ProposalTransactionItem,
@@ -90,6 +91,7 @@ import {
   useQuestProposalDiscussionRoom,
 } from '../../space-quests/components/proposal-quest-data';
 import { ProposalCoreContributorData } from '../../space-core-contributors/components/proposal-core-contributor-data';
+import { useSpaceCoreContributorByDocumentId } from '../../space-core-contributors/hooks/use-space-core-contributors';
 import { revalidateSpaceQuests } from '../../space-quests/hooks/use-space-quests';
 import {
   isCompassProposalLabel,
@@ -572,6 +574,10 @@ export const ProposalDetail = ({
   const discussionEnabled = useDiscussionEnabled();
   const canDiscuss = !readOnly || discussionEnabled;
   const isCompassProposal = isCompassProposalLabel(label);
+  const { role: coreContributorRole } = useSpaceCoreContributorByDocumentId({
+    spaceSlug: label === 'Core Contributor' ? spaceSlug : undefined,
+    documentId: label === 'Core Contributor' ? documentId : undefined,
+  });
   const compassDiscussion = useCompassProposalDiscussionRoom({
     enabled: isCompassProposal,
     spaceSlug,
@@ -868,6 +874,12 @@ export const ProposalDetail = ({
   }, [proposalDetails?.executed, proposalDetails?.expired, label, spaceSlug]);
 
   const resubmitTemplateData = (() => {
+    if (label === 'Core Contributor') {
+      if (!coreContributorRole) return undefined;
+      return {
+        coreContributorForm: coreContributorFormFromRecord(coreContributorRole),
+      };
+    }
     if (!proposalDetails) return undefined;
 
     if (label === 'Treasury Minting') {

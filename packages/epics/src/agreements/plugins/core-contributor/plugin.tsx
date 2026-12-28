@@ -8,6 +8,7 @@ import {
   FormControl,
   FormField,
   FormItem,
+  FormLabel,
   FormMessage,
   Input,
   Label,
@@ -61,10 +62,10 @@ export const CoreContributorPlugin = ({
           name="roleTitle"
           render={({ field }) => (
             <FormItem>
-              <Label className="text-foreground">
+              <FormLabel className="text-foreground">
                 {t('plugins.coreContributor.roleTitle')}
                 <RequirementMark />
-              </Label>
+              </FormLabel>
               <FormControl>
                 <Input
                   {...field}
@@ -83,10 +84,10 @@ export const CoreContributorPlugin = ({
             name="durationValue"
             render={({ field }) => (
               <FormItem>
-                <Label className="text-foreground">
+                <FormLabel className="text-foreground">
                   {t('plugins.coreContributor.duration')}
                   <RequirementMark />
-                </Label>
+                </FormLabel>
                 <FormControl>
                   <Input
                     {...field}
@@ -105,10 +106,10 @@ export const CoreContributorPlugin = ({
             name="durationUnit"
             render={({ field }) => (
               <FormItem>
-                <Label className="text-foreground">
+                <FormLabel className="text-foreground">
                   {t('plugins.coreContributor.durationUnit')}
                   <RequirementMark />
-                </Label>
+                </FormLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl>
                     <SelectTrigger>
@@ -140,10 +141,10 @@ export const CoreContributorPlugin = ({
             name="frequency"
             render={({ field }) => (
               <FormItem>
-                <Label className="text-foreground">
+                <FormLabel className="text-foreground">
                   {t('plugins.coreContributor.frequency')}
                   <RequirementMark />
-                </Label>
+                </FormLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl>
                     <SelectTrigger>
@@ -171,10 +172,10 @@ export const CoreContributorPlugin = ({
             name="compensationPeriod"
             render={({ field }) => (
               <FormItem>
-                <Label className="text-foreground">
+                <FormLabel className="text-foreground">
                   {t('plugins.coreContributor.compensationPeriod')}
                   <RequirementMark />
-                </Label>
+                </FormLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl>
                     <SelectTrigger>

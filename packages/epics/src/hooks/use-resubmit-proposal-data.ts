@@ -929,6 +929,21 @@ export const useResubmitProposalData = <
         if (parsed.spaceReceiveLegs?.length) {
           fieldsToTrigger.push('spaceReceiveLegs');
         }
+        if (
+          parsed.coreContributorForm &&
+          typeof parsed.coreContributorForm === 'object'
+        ) {
+          fieldsToTrigger.push(
+            'recipient',
+            'roleTitle',
+            'durationValue',
+            'durationUnit',
+            'frequency',
+            'compensationPeriod',
+            'payouts',
+            'responsibilities',
+          );
+        }
         form.trigger(fieldsToTrigger as any[]);
 
         sessionStorage.setItem(

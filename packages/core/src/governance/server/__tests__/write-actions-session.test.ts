@@ -50,6 +50,12 @@ vi.mock('../queries', () => ({
   findTokenUpdateByDocumentId: vi.fn(),
   findTokenUpdateForSpaceTokenAddress: vi.fn(),
 }));
+vi.mock('../../../space-core-contributors/server/document-guards', () => ({
+  stripCoreContributorWeb3ProposalRewrite: vi.fn(
+    async ({ fields }: { fields: unknown }) => fields,
+  ),
+  assertCoreContributorDocumentDeletable: vi.fn(async () => undefined),
+}));
 
 import {
   applyTokenUpdateAction,

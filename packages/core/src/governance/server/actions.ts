@@ -39,6 +39,10 @@ import {
 import { findProposalOwner } from '../../matrix/server/room-records';
 import { assertCanEditProposal } from './assert-can-edit-proposal';
 import {
+  assertCoreContributorDocumentDeletable,
+  stripCoreContributorWeb3ProposalRewrite,
+} from '../../space-core-contributors/server/document-guards';
+import {
   findExchangeDepositEscrowIdsBySpaceId,
   findTokenUpdateByAddress,
   findTokenUpdateByDocumentId,
@@ -90,7 +94,10 @@ export async function updateAgreementBySlugAction(
     { db },
   );
   // Only the fields a proposal update may carry are written.
-  const fields = pickAgreementUpdateFields(data);
+  const fields = await stripCoreContributorWeb3ProposalRewrite(
+    { slug: data.slug, fields: pickAgreementUpdateFields(data) },
+    { db },
+  );
   await assertProposalRoomFits(data.slug, fields.chatRoomId, person.id);
   // TODO: #602 Define RLS Policies for Spaces Table
   // const db = getDb({ authToken });
@@ -107,6 +114,7 @@ export async function deleteAgreementBySlugAction(
   if (proposal?.creatorId !== person.id) {
     throw new Error('Failed to delete agreement');
   }
+  await assertCoreContributorDocumentDeletable({ slug: data.slug }, { db });
   return deleteAgreementBySlug(data, { db });
 }
 

@@ -133,6 +133,11 @@ export const useCreateCoreContributorOrchestrator = ({
   const web3 = useAgreementMutationsWeb3Rpc({
     proposalSlug: web2.createdAgreement?.slug,
   });
+  const createdWeb2Ref = React.useRef<{ slug?: string; id?: number }>({});
+  const roleSavedRef = React.useRef(false);
+  const [linkedWeb3ProposalId, setLinkedWeb3ProposalId] = React.useState<
+    number | undefined
+  >();
   const agreementFiles = useAgreementFileUploads(
     authToken,
     (uploadedFiles, slug) => {
@@ -182,48 +187,69 @@ export const useCreateCoreContributorOrchestrator = ({
     'createCoreContributorOrchestration',
     async (_: string, { arg }: { arg: CreateCoreContributorArg }) => {
       requireOnChainProposal(config, arg.web3SpaceId);
-      startTask('CREATE_WEB2_AGREEMENT');
       const inputWeb2 = schemaCreateAgreementWeb2.parse({
         ...arg,
         label: CORE_CONTRIBUTOR_DOCUMENT_LABEL,
       });
-      const createdAgreement = await web2.createAgreement(inputWeb2);
-      completeTask('CREATE_WEB2_AGREEMENT');
 
-      const web2Slug = createdAgreement?.slug ?? web2.createdAgreement?.slug;
-      const documentId = createdAgreement?.id;
+      if (createdWeb2Ref.current.id == null) {
+        startTask('CREATE_WEB2_AGREEMENT');
+        const createdAgreement = await web2.createAgreement(inputWeb2);
+        completeTask('CREATE_WEB2_AGREEMENT');
+        createdWeb2Ref.current = {
+          slug: createdAgreement?.slug ?? web2.createdAgreement?.slug,
+          id: createdAgreement?.id,
+        };
+      } else {
+        completeTask('CREATE_WEB2_AGREEMENT');
+      }
+
+      const web2Slug = createdWeb2Ref.current.slug;
+      const documentId = createdWeb2Ref.current.id;
       const web3SpaceId = arg.web3SpaceId;
+      const existingChainId =
+        linkedWeb3ProposalId ??
+        persistedWeb3ProposalIdFrom(web3.createdAgreement?.proposalId);
+      let chainSubmitted = existingChainId != null;
 
-      let chainSubmitted = false;
       try {
         if (typeof documentId !== 'number') {
           throw new Error('The proposal was created without an id.');
         }
-        startTask('CREATE_ROLE');
-        await createCoreContributorRoleAction(
-          {
-            spaceId: arg.spaceId,
-            documentId,
-            recipient: arg.recipient,
-            roleTitle: arg.roleTitle,
-            durationValue: arg.durationValue,
-            durationUnit: arg.durationUnit,
-            frequency: arg.frequency,
-            compensationPeriod: arg.compensationPeriod,
-            payouts: arg.payouts,
-            responsibilities: arg.responsibilities,
-          },
-          { authToken },
-        );
-        completeTask('CREATE_ROLE');
+        if (!roleSavedRef.current) {
+          startTask('CREATE_ROLE');
+          await createCoreContributorRoleAction(
+            {
+              spaceId: arg.spaceId,
+              documentId,
+              recipient: arg.recipient,
+              roleTitle: arg.roleTitle,
+              durationValue: arg.durationValue,
+              durationUnit: arg.durationUnit,
+              frequency: arg.frequency,
+              compensationPeriod: arg.compensationPeriod,
+              payouts: arg.payouts,
+              responsibilities: arg.responsibilities,
+            },
+            { authToken },
+          );
+          completeTask('CREATE_ROLE');
+          roleSavedRef.current = true;
+        } else {
+          completeTask('CREATE_ROLE');
+        }
 
         if (config && typeof web3SpaceId === 'number') {
-          startTask('CREATE_WEB3_AGREEMENT');
-          await web3.createAgreement({
-            spaceId: web3SpaceId,
-          });
-          completeTask('CREATE_WEB3_AGREEMENT');
-          chainSubmitted = true;
+          if (existingChainId == null) {
+            startTask('CREATE_WEB3_AGREEMENT');
+            await web3.createAgreement({
+              spaceId: web3SpaceId,
+            });
+            completeTask('CREATE_WEB3_AGREEMENT');
+            chainSubmitted = true;
+          } else {
+            completeTask('CREATE_WEB3_AGREEMENT');
+          }
         }
         const files = schemaCreateAgreementFiles.parse(arg);
         if (agreementHasMediaToUpload(files)) {
@@ -250,22 +276,28 @@ export const useCreateCoreContributorOrchestrator = ({
         }
         if (web2Slug && !chainSubmitted) {
           await web2.deleteAgreementBySlug({ slug: web2Slug });
+          createdWeb2Ref.current = {};
+          roleSavedRef.current = false;
         }
         throw err;
       }
     },
   );
 
-  const web3ProposalIdToLink = persistedWeb3ProposalIdFrom(
-    web3.createdAgreement?.proposalId,
-  );
+  React.useEffect(() => {
+    const id = persistedWeb3ProposalIdFrom(web3.createdAgreement?.proposalId);
+    if (id != null) setLinkedWeb3ProposalId(id);
+  }, [web3.createdAgreement?.proposalId]);
+
+  const web3ProposalIdToLink =
+    linkedWeb3ProposalId ??
+    persistedWeb3ProposalIdFrom(web3.createdAgreement?.proposalId);
+  const web2SlugToLink =
+    web2.createdAgreement?.slug ?? createdWeb2Ref.current.slug;
 
   const { data: updatedWeb2Agreement } = useSWR(
-    web2.createdAgreement?.slug &&
-      web3ProposalIdToLink != null &&
-      taskState.UPLOAD_FILES.status === TaskStatus.IS_DONE &&
-      (!config || taskState.CREATE_WEB3_AGREEMENT.status === TaskStatus.IS_DONE)
-      ? [web2.createdAgreement.slug, web3ProposalIdToLink, 'linkingWeb2AndWeb3']
+    web2SlugToLink && web3ProposalIdToLink != null
+      ? [web2SlugToLink, web3ProposalIdToLink, 'linkingWeb2AndWeb3']
       : null,
     async ([slug, web3ProposalId]) => {
       try {
@@ -301,9 +333,13 @@ export const useCreateCoreContributorOrchestrator = ({
 
   const reset = useCallback(() => {
     resetTasks();
-    web2.resetCreateAgreementMutation();
-    web3.resetCreateAgreementMutation();
-  }, [resetTasks, web2, web3]);
+    if (linkedWeb3ProposalId == null) {
+      web2.resetCreateAgreementMutation();
+      web3.resetCreateAgreementMutation();
+      createdWeb2Ref.current = {};
+      roleSavedRef.current = false;
+    }
+  }, [resetTasks, web2, web3, linkedWeb3ProposalId]);
 
   return {
     reset,

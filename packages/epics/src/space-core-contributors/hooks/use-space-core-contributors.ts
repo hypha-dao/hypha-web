@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  POLL,
+  coreContributorRefreshIntervalMs,
   type CoreContributorRecord,
   type SpaceCoreContributorsOverview,
 } from '@hypha-platform/core/client';
@@ -54,9 +54,10 @@ export function useSpaceCoreContributors(spaceSlug: string | undefined) {
     {
       revalidateOnFocus: true,
       refreshInterval: (latest) =>
-        latest?.contributors.some((row) => row.status === 'proposed')
-          ? POLL.LIVE
-          : 0,
+        coreContributorRefreshIntervalMs(
+          latest?.contributors ?? [],
+          Date.now(),
+        ),
     },
   );
 
@@ -112,6 +113,10 @@ export function useSpaceCoreContributorDetail({
         person: CoreContributorRecord['person'];
         roles: CoreContributorRecord[];
       };
+    },
+    {
+      refreshInterval: (latest) =>
+        coreContributorRefreshIntervalMs(latest?.roles ?? [], Date.now()),
     },
   );
 

@@ -1,3 +1,7 @@
+import {
+  normalizeCoreContributorResponsibilities,
+  parseCoreContributorPayouts,
+} from '@hypha-platform/core/space-core-contributors/form';
 import type {
   CatalogDiscoveryField,
   PrepareGovernanceProposalInput,
@@ -155,25 +159,12 @@ function buildCoreContributorFormFromFields(
   if (fields.compensation_period !== undefined) {
     form.compensationPeriod = fields.compensation_period;
   }
-  if (fields.payouts !== undefined) form.payouts = fields.payouts;
-  if (fields.responsibilities !== undefined) {
-    const value = fields.responsibilities;
-    if (Array.isArray(value)) {
-      form.responsibilities = value.map((item) =>
-        typeof item === 'string'
-          ? { text: item }
-          : item && typeof item === 'object' && 'text' in item
-          ? item
-          : { text: String(item) },
-      );
-    } else if (typeof value === 'string' && value.trim()) {
-      form.responsibilities = value
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((text) => ({ text }));
-    }
-  }
+  const payouts = parseCoreContributorPayouts(fields.payouts);
+  if (payouts) form.payouts = payouts;
+  const responsibilities = normalizeCoreContributorResponsibilities(
+    fields.responsibilities,
+  );
+  if (responsibilities) form.responsibilities = responsibilities;
   return Object.keys(form).length > 0 ? form : undefined;
 }
 

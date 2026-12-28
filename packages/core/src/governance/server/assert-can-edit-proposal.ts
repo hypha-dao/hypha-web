@@ -6,19 +6,26 @@ import type { Person } from '../../people/types';
 import { authorizeSpacePanelInteraction } from '../../space/server/authorize-space-panel-interaction';
 import { findSpaceById } from '../../space/server/queries';
 
+type ProposalEditTarget = { slug: string } | { documentId: number };
+
 /**
  * Only the proposal's creator, or a member or delegate of its space, may change it.
  * Throws otherwise, before anything is written.
  */
 export async function assertCanEditProposal(
-  {
-    slug,
-    person,
-    authToken,
-  }: { slug: string; person: Pick<Person, 'id'>; authToken: string },
+  args: ProposalEditTarget & {
+    person: Pick<Person, 'id'>;
+    authToken: string;
+  },
   { db }: { db: DatabaseInstance },
 ): Promise<void> {
-  const owner = await findProposalOwner({ documentSlug: slug }, { db });
+  const { person, authToken } = args;
+  const owner = await findProposalOwner(
+    'slug' in args
+      ? { documentSlug: args.slug }
+      : { documentId: args.documentId },
+    { db },
+  );
   if (!owner) throw new Error('Proposal not found');
   if (owner.creatorId === person.id) return;
 

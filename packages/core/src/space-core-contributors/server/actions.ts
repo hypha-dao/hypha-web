@@ -1,6 +1,7 @@
 'use server';
 
 import { connectionFor } from '../../data-access/connection';
+import { assertCanEditProposal } from '../../governance/server/assert-can-edit-proposal';
 import { appOrigin } from '../../origin';
 import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 import { schemaCreateCoreContributorRole } from '../validation';
@@ -22,6 +23,14 @@ export async function createCoreContributorRoleAction(
   if (!parsed.success) {
     throw new Error('Invalid core contributor role');
   }
+  await assertCanEditProposal(
+    {
+      documentId: parsed.data.documentId,
+      person,
+      authToken: authToken as string,
+    },
+    { db },
+  );
   const result = await createCoreContributorRole(parsed.data, {
     db,
     origin: appOrigin(),
@@ -37,6 +46,14 @@ export async function createCoreContributorRoleAction(
     }
     if (result.error === 'not_found') {
       throw new Error('The proposal for this role was not found.');
+    }
+    if (result.error === 'wrong_label') {
+      throw new Error('This proposal is not a Core Contributor role.');
+    }
+    if (result.error === 'already_submitted') {
+      throw new Error(
+        'The role cannot be changed after the proposal is on-chain.',
+      );
     }
     throw new Error('Could not save the core contributor role.');
   }

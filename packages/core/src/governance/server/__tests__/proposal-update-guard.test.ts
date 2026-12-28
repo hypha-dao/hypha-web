@@ -53,6 +53,12 @@ vi.mock('../../../space/server/queries', () => ({
 vi.mock('../../../space/server/authorize-space-panel-interaction', () => ({
   authorizeSpacePanelInteraction: mocks.authorizeSpacePanelInteraction,
 }));
+vi.mock('../../../space-core-contributors/server/document-guards', () => ({
+  stripCoreContributorWeb3ProposalRewrite: vi.fn(
+    async ({ fields }: { fields: unknown }) => fields,
+  ),
+  assertCoreContributorDocumentDeletable: vi.fn(async () => undefined),
+}));
 
 import {
   updateAgreementBySlugAction,

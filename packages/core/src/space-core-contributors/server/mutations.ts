@@ -7,7 +7,11 @@ import {
 import type { DbConfig } from '../../common/server/types';
 import { originToColumns, type Origin } from '../../origin';
 import { findPersonByWeb3Address } from '../../people/server/queries';
-import { addDuration, isCoreContributorDurationUnit } from '../constants';
+import {
+  addDuration,
+  CORE_CONTRIBUTOR_DOCUMENT_LABEL,
+  isCoreContributorDurationUnit,
+} from '../constants';
 import type { CreateCoreContributorRoleInput } from '../validation';
 import { schemaCreateCoreContributorRole } from '../validation';
 import {
@@ -22,7 +26,13 @@ export type CreateCoreContributorRoleResult =
   | { ok: true; contributor: CoreContributorRecord }
   | {
       ok: false;
-      error: 'not_found' | 'invalid_input' | 'not_a_member' | 'conflict';
+      error:
+        | 'not_found'
+        | 'invalid_input'
+        | 'not_a_member'
+        | 'conflict'
+        | 'wrong_label'
+        | 'already_submitted';
     };
 
 export async function createCoreContributorRole(
@@ -57,12 +67,19 @@ export async function createCoreContributorRole(
       id: documents.id,
       spaceId: documents.spaceId,
       label: documents.label,
+      web3ProposalId: documents.web3ProposalId,
     })
     .from(documents)
     .where(eq(documents.id, data.documentId))
     .limit(1);
   if (!document || document.spaceId !== data.spaceId) {
     return { ok: false, error: 'not_found' };
+  }
+  if (document.label !== CORE_CONTRIBUTOR_DOCUMENT_LABEL) {
+    return { ok: false, error: 'wrong_label' };
+  }
+  if (document.web3ProposalId != null) {
+    return { ok: false, error: 'already_submitted' };
   }
 
   const existing = await getSpaceCoreContributorByDocumentId(

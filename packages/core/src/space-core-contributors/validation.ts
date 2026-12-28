@@ -11,22 +11,27 @@ import {
 
 const ETH_ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/;
 
+const POSITIVE_FINITE_DECIMAL = /^(?:\d+|\d*\.\d+)$/;
+
+function isPositiveFiniteDecimal(value: string): boolean {
+  const trimmed = value.trim();
+  if (!POSITIVE_FINITE_DECIMAL.test(trimmed)) return false;
+  const n = Number(trimmed);
+  return Number.isFinite(n) && n > 0;
+}
+
 const schemaPayoutRow = z.object({
   amount: z.preprocess(
     (val) => (val === undefined || val === null ? '' : String(val)),
     z
       .string()
       .min(1, { message: 'Please enter an amount.' })
-      .refine(
-        (value) => {
-          const n = parseFloat(value);
-          return !Number.isNaN(n) && n > 0;
-        },
-        { message: 'Amount must be greater than 0' },
-      ),
+      .refine((value) => isPositiveFiniteDecimal(value), {
+        message: 'Amount must be greater than 0',
+      }),
   ),
   token: z.preprocess(
-    (val) => (val === undefined || val === null ? '' : val),
+    (val) => (val === undefined || val === null ? '' : String(val).trim()),
     z.string().min(1, { message: 'Please select a token' }),
   ),
 });

@@ -53,26 +53,19 @@ export async function syncSpaceCoreContributorProposalStatuses(
         })
       : null;
 
-  let changed = false;
   for (const doc of docs) {
     const withStatus = attachProposalStatusToDocument(
       doc as Document,
       outcomes,
     );
     if (withStatus.status === 'accepted') {
-      const count = await activateCoreContributorByDocumentId(
-        { documentId: doc.id },
-        { db },
-      );
-      if (count > 0) changed = true;
+      await activateCoreContributorByDocumentId({ documentId: doc.id }, { db });
     } else if (withStatus.status === 'rejected') {
-      const count = await rejectCoreContributorByDocumentId(
-        { documentId: doc.id },
-        { db },
-      );
-      if (count > 0) changed = true;
+      await rejectCoreContributorByDocumentId({ documentId: doc.id }, { db });
     }
   }
 
-  return changed ? listSpaceCoreContributors({ spaceSlug }, { db }) : overview;
+  // Always reload. A concurrent request can activate the row first, so this
+  // request's update returns 0 and the opening snapshot would still be proposed.
+  return listSpaceCoreContributors({ spaceSlug }, { db });
 }
