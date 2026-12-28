@@ -23,20 +23,39 @@ export const ENERGY_TELEMETRY_SWR_FRESH_MS = 5 * 60_000;
 export const ENERGY_TELEMETRY_SWR_MAX_STALE_MS = 24 * 60 * 60_000;
 export const ENERGY_TELEMETRY_SWR_TTL_SECONDS = 7 * 24 * 60 * 60;
 /**
- * Bumped when Netherlands-001 (factory community 9) moved from empty Azure
- * `interval_readings` onto Hypha.API, so stale empty community-9 payloads
- * are not served after deploy.
+ * Bumped when per-member Hypha.API consumption moved from community
+ * `?member=` (zeros) onto `/users/{userId}/metrics`, so cached empty
+ * member series are not served after deploy.
  */
-export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v8';
+export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v9';
+
+function memberScopeKey(
+  member?: string | null,
+  deviceIds?: readonly number[] | null,
+): string | undefined {
+  const scoped = member?.trim().toLowerCase();
+  const devices = deviceIds
+    ?.filter((id) => Number.isInteger(id) && id > 0)
+    .sort((left, right) => left - right)
+    .filter((id, index, list) => list.indexOf(id) === index)
+    .join(',');
+  if (!scoped && !devices) return undefined;
+  const parts = [
+    scoped ? `m:${scoped}` : undefined,
+    devices ? `d:${devices}` : undefined,
+  ].filter((part): part is string => Boolean(part));
+  return parts.join(':');
+}
 
 export function energyTelemetrySwrCacheKey(
   communityId: number,
   period: string,
   member?: string | null,
+  deviceIds?: readonly number[] | null,
 ): string {
   const base = `energy-telemetry:${ENERGY_TELEMETRY_SWR_KEY_VERSION}:${communityId}:${period}`;
-  const scoped = member?.trim().toLowerCase();
-  return scoped ? `${base}:m:${scoped}` : base;
+  const scoped = memberScopeKey(member, deviceIds);
+  return scoped ? `${base}:${scoped}` : base;
 }
 
 export function telemetryDayTtlMs(dayKey: string, now = new Date()): number {

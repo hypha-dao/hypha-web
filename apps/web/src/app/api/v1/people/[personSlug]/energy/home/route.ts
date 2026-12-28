@@ -178,6 +178,7 @@ async function loadCommunity({
     pricePerKwhCt = activeSources[0].price;
   }
 
+  const deviceIds = deviceIdsOf(memberRecord);
   const [telemetry, treasuryAddress, bank] = await Promise.all([
     (async () => {
       if (mapping.factoryCommunityId == null) return null;
@@ -188,6 +189,7 @@ async function loadCommunity({
             communityId,
             MEMBER_ENERGY_HOME_TELEMETRY_PERIOD,
             memberAddress,
+            deviceIds,
           ),
           freshMs: ENERGY_TELEMETRY_SWR_FRESH_MS,
           maxStaleMs: ENERGY_TELEMETRY_SWR_MAX_STALE_MS,
@@ -197,6 +199,7 @@ async function loadCommunity({
               communityId,
               period: MEMBER_ENERGY_HOME_TELEMETRY_PERIOD,
               member: memberAddress,
+              deviceIds,
             }),
           shouldStore: (value) => value.partial !== true,
           coalesce: { waitMs: 55_000, lockSeconds: 90 },
@@ -254,7 +257,7 @@ async function loadCommunity({
     productionBySource: telemetry?.productionBySource ?? [],
     batteryDischargeBySource: telemetry?.batteryDischargeBySource ?? [],
     memberConsumptionKwh: telemetry?.memberConsumptionKwh,
-    deviceIds: deviceIdsOf(memberRecord),
+    deviceIds,
     ownerships: ownershipRows,
     sources: sources.map((source) => ({
       sourceId: source.sourceId,

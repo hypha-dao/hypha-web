@@ -67,7 +67,7 @@ describe('isEnergyTelemetryCacheUsable', () => {
 
   it('builds the shared space/home telemetry cache key', () => {
     expect(energyTelemetrySwrCacheKey(2, '2m')).toBe(
-      'energy-telemetry:v8:2:2m',
+      'energy-telemetry:v9:2:2m',
     );
     expect(
       energyTelemetrySwrCacheKey(
@@ -76,10 +76,23 @@ describe('isEnergyTelemetryCacheUsable', () => {
         '0x1111111111111111111111111111111111111111',
       ),
     ).toBe(
-      'energy-telemetry:v8:2:30d:m:0x1111111111111111111111111111111111111111',
+      'energy-telemetry:v9:2:30d:m:0x1111111111111111111111111111111111111111',
+    );
+    expect(
+      energyTelemetrySwrCacheKey(
+        9,
+        '7d',
+        '0x1111111111111111111111111111111111111111',
+        [1, 1, 11],
+      ),
+    ).toBe(
+      'energy-telemetry:v9:9:7d:m:0x1111111111111111111111111111111111111111:d:1,11',
+    );
+    expect(energyTelemetrySwrCacheKey(9, '7d', null, [1])).toBe(
+      'energy-telemetry:v9:9:7d:d:1',
     );
     expect(energyTelemetrySwrCacheKey(9, '7d')).toBe(
-      'energy-telemetry:v8:9:7d',
+      'energy-telemetry:v9:9:7d',
     );
   });
 
