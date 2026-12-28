@@ -150,6 +150,13 @@ vi.mock('../../data-access/message-inbox', () => ({
 vi.mock('../../data-access/pipeline', () =>
   recorders(['readPipelineConfig', 'findDealsBySpaceId', 'findDealById']),
 );
+vi.mock('../../data-access/core-contributors', () =>
+  recorders([
+    'listSpaceCoreContributors',
+    'getSpaceCoreContributorByPersonSlug',
+    'listSpaceCoreContributorUpdates',
+  ]),
+);
 
 import { filterSpacesForCaller } from '../../access/policy';
 import { decideSpaceWrite } from '../../access/write-access';
@@ -179,6 +186,8 @@ import { listQuests } from '../list-quests';
 import { listSignals } from '../list-signals';
 import { listChats } from '../list-chats';
 import { listChatMessages } from '../list-chat-messages';
+import { listCoreContributors } from '../list-core-contributors';
+import { listCoreContributorUpdates } from '../list-core-contributor-updates';
 import { EMPTY_INBOX } from '../messages/inbox';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 
@@ -209,6 +218,10 @@ const OPEN: Record<string, Read> = {
     listCompassSections({ spaceSlug: slug }, ctx),
   'get-compass-section': (slug, ctx) =>
     getCompassSection({ spaceSlug: slug, sectionKey: 'mission' }, ctx),
+  'list-core-contributors': (slug, ctx) =>
+    listCoreContributors({ spaceSlug: slug }, ctx),
+  'list-core-contributor-updates': (slug, ctx) =>
+    listCoreContributorUpdates({ spaceSlug: slug, handle: 'ada', paging }, ctx),
 };
 
 /** Needs a chosen space, whatever the space's settings. */
