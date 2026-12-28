@@ -1,11 +1,29 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  HYPHA_API_COMMUNITY_BASELINE,
   HYPHA_ENERGY_METRICS_COMMUNITY_ID,
+  NETHERLANDS_001_FACTORY_COMMUNITY_ID,
+  NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
+  hyphaApiCommunityId,
+  isEnergyFactoryCommunityId,
+  isHyphaApiCommunityCatalogBody,
   mapHyphaEnergyMetricsToTelemetry,
+  parseHyphaApiCommunityMap,
   telemetryPeriodToHyphaMetricsPeriod,
   usesHyphaEnergyMetricsApi,
 } from '../hypha-energy-metrics';
+
+const LIVE_HYPHA_API_COMMUNITIES = [
+  { id: 2, factoryCommunityId: 2, name: 'Ponta do Sol Energy Community' },
+  {
+    id: 8,
+    factoryCommunityId: 7,
+    name: 'Energiecommunity Wateringse Veld',
+  },
+  { id: 7, factoryCommunityId: 8, name: 'Viseu-001' },
+  { id: 6, factoryCommunityId: 9, name: 'Netherlands-001' },
+];
 
 const WEEK_BODY = {
   community_id: 2,
@@ -176,13 +194,104 @@ const LIVE_YEAR_BODY = {
   ],
 };
 
-describe('Hypha.API metrics period mapping', () => {
-  it('routes only Ponta community 2 onto the metrics API', () => {
+describe('Hypha.API community catalog mapping', () => {
+  it('treats factoryCommunityId 0 as a valid id, not missing', () => {
+    expect(isEnergyFactoryCommunityId(0)).toBe(true);
+    expect(isEnergyFactoryCommunityId(2)).toBe(true);
+    expect(isEnergyFactoryCommunityId(-1)).toBe(false);
+    expect(isEnergyFactoryCommunityId(1.5)).toBe(false);
+    expect(isEnergyFactoryCommunityId(null)).toBe(false);
+    expect(isEnergyFactoryCommunityId(undefined)).toBe(false);
+  });
+
+  it('keeps Ponta 2 and Netherlands-001 factory 9 on the baseline map', () => {
     expect(usesHyphaEnergyMetricsApi(HYPHA_ENERGY_METRICS_COMMUNITY_ID)).toBe(
       true,
     );
+    expect(
+      usesHyphaEnergyMetricsApi(NETHERLANDS_001_FACTORY_COMMUNITY_ID),
+    ).toBe(true);
     expect(usesHyphaEnergyMetricsApi(0)).toBe(false);
+    expect(usesHyphaEnergyMetricsApi(6)).toBe(false);
     expect(usesHyphaEnergyMetricsApi(7)).toBe(false);
+    expect(HYPHA_API_COMMUNITY_BASELINE.get(2)).toBe(2);
+    expect(HYPHA_API_COMMUNITY_BASELINE.get(9)).toBe(6);
+  });
+
+  it('maps Netherlands-001 factory 9 onto Hypha.API community 6 and never factory 6', () => {
+    expect(hyphaApiCommunityId(HYPHA_ENERGY_METRICS_COMMUNITY_ID)).toBe(
+      HYPHA_ENERGY_METRICS_COMMUNITY_ID,
+    );
+    expect(hyphaApiCommunityId(NETHERLANDS_001_FACTORY_COMMUNITY_ID)).toBe(
+      NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
+    );
+    expect(
+      hyphaApiCommunityId(NETHERLANDS_001_HYPHA_API_COMMUNITY_ID),
+    ).toBeUndefined();
+    expect(NETHERLANDS_001_HYPHA_API_COMMUNITY_ID).not.toBe(
+      NETHERLANDS_001_FACTORY_COMMUNITY_ID,
+    );
+  });
+
+  it('discovers newly linked factory ids from GET /v1/communities', () => {
+    const map = parseHyphaApiCommunityMap(LIVE_HYPHA_API_COMMUNITIES);
+    expect(map).not.toBeNull();
+
+    expect(hyphaApiCommunityId(2, map!)).toBe(2);
+    expect(hyphaApiCommunityId(7, map!)).toBe(8);
+    expect(hyphaApiCommunityId(8, map!)).toBe(7);
+    expect(hyphaApiCommunityId(9, map!)).toBe(6);
+    expect(hyphaApiCommunityId(6, map!)).toBeUndefined();
+    expect(hyphaApiCommunityId(0, map!)).toBeUndefined();
+    expect(usesHyphaEnergyMetricsApi(7, map!)).toBe(true);
+    expect(usesHyphaEnergyMetricsApi(6, map!)).toBe(false);
+  });
+
+  it('keeps factoryCommunityId 0 when Hypha.API links it', () => {
+    const map = parseHyphaApiCommunityMap([
+      { id: 10, factoryCommunityId: 0 },
+      { id: 2, factoryCommunityId: 2 },
+    ]);
+    expect(map).not.toBeNull();
+    expect(hyphaApiCommunityId(0, map!)).toBe(10);
+    expect(usesHyphaEnergyMetricsApi(0, map!)).toBe(true);
+  });
+
+  it('skips null factory ids and drops conflicting duplicates', () => {
+    const map = parseHyphaApiCommunityMap([
+      { id: 2, factoryCommunityId: 2 },
+      { id: 99, factoryCommunityId: null },
+      { id: 4, factoryCommunityId: 11 },
+      { id: 5, factoryCommunityId: 11 },
+      { id: 4, factoryCommunityId: 11 },
+      { id: 12, factory_community_id: 12 },
+    ]);
+    expect(map).not.toBeNull();
+    expect(hyphaApiCommunityId(2, map!)).toBe(2);
+    expect(hyphaApiCommunityId(11, map!)).toBeUndefined();
+    expect(hyphaApiCommunityId(12, map!)).toBe(12);
+    expect(map!.has(99)).toBe(false);
+  });
+
+  it('unwraps a { data } community list envelope', () => {
+    const map = parseHyphaApiCommunityMap({
+      data: LIVE_HYPHA_API_COMMUNITIES,
+    });
+    expect(map).not.toBeNull();
+    expect(hyphaApiCommunityId(7, map!)).toBe(8);
+    expect(hyphaApiCommunityId(9, map!)).toBe(6);
+  });
+
+  it('returns an empty map for a valid empty catalog and null for a malformed body', () => {
+    expect(isHyphaApiCommunityCatalogBody([])).toBe(true);
+    expect(parseHyphaApiCommunityMap([])).toEqual(new Map());
+    expect(
+      parseHyphaApiCommunityMap([{ id: 1, factoryCommunityId: null }]),
+    ).toEqual(new Map());
+    expect(isHyphaApiCommunityCatalogBody({ error: 'nope' })).toBe(false);
+    expect(parseHyphaApiCommunityMap(null)).toBeNull();
+    expect(parseHyphaApiCommunityMap({ error: 'nope' })).toBeNull();
+    expect(parseHyphaApiCommunityMap('communities')).toBeNull();
   });
 
   it('maps chart periods onto live rolling Hypha.API windows', () => {
@@ -777,6 +886,187 @@ describe('mapHyphaEnergyMetricsToTelemetry', () => {
     expect(telemetry.totals.consumedKwh).toBe(2200);
     expect(telemetry.totals.netKwh).toBe(-492.1);
     expect(telemetry.batteryDischargeBySource[0]?.valuesKwh).toEqual([0]);
+  });
+
+  it('keeps Ponta meter labels on community 2 and Azure fallbacks on 9', () => {
+    const body = {
+      chart_data: [
+        {
+          date: '2026-12-11',
+          production_by_source: [{ meter_id: 9001, kwh: 6 }],
+        },
+      ],
+    };
+
+    const ponta = mapHyphaEnergyMetricsToTelemetry({
+      body,
+      communityId: HYPHA_ENERGY_METRICS_COMMUNITY_ID,
+      period: '7d',
+      configured: true,
+    });
+    const netherlands = mapHyphaEnergyMetricsToTelemetry({
+      body,
+      communityId: NETHERLANDS_001_FACTORY_COMMUNITY_ID,
+      period: '7d',
+      configured: true,
+    });
+
+    expect(ponta.productionBySource[0]?.label).toBe(
+      'Ponta do Sol School Solar',
+    );
+    expect(netherlands.productionBySource[0]?.label).toBe('Solar park');
+    expect(netherlands.communityId).toBe(NETHERLANDS_001_FACTORY_COMMUNITY_ID);
+  });
+
+  it('does not invent per-member or per-meter consumption from community totals', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        communityId: NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
+        collectiveSummary: { totalConsumptionKwh: 12.5 },
+        chartData: [
+          {
+            bucketStart: '2026-12-04T00:00:00+00:00',
+            collectiveConsumption: 4.25,
+          },
+          {
+            bucketStart: '2026-12-05T00:00:00+00:00',
+            collectiveConsumption: 8.25,
+          },
+        ],
+      },
+      communityId: NETHERLANDS_001_FACTORY_COMMUNITY_ID,
+      period: '7d',
+      configured: true,
+      member: '0x1111111111111111111111111111111111111111',
+    });
+
+    expect(telemetry.communityId).toBe(NETHERLANDS_001_FACTORY_COMMUNITY_ID);
+    expect(telemetry.consumptionKwh).toEqual([4.25, 8.25]);
+    expect(telemetry.totals.consumedKwh).toBe(12.5);
+    expect(telemetry.consumptionByMeter).toEqual([]);
+    expect(telemetry.memberConsumptionKwh).toBeUndefined();
+  });
+
+  it('maps per-user metrics memberConsumption when a member was requested', () => {
+    const body = {
+      userId: 'fd314bbf-e453-45fb-8ca5-04c95e4bcdb8',
+      communityId: 2,
+      consumptionStatus: 'measured',
+      period: '30d',
+      unit: 'kWh',
+      collectiveSummary: {
+        totalProductionKwh: 11015.067,
+        totalConsumptionKwh: 10721.906,
+      },
+      memberSummary: {
+        allocatedProductionKwh: 1001.37,
+        totalConsumptionKwh: 812.913,
+      },
+      chartData: [
+        {
+          bucketStart: '2026-11-29T00:00:00+00:00',
+          collectiveProduction: 398.65,
+          collectiveConsumption: 297.507,
+          memberAllocatedProduction: 39.865,
+          memberConsumption: 27.562,
+          hasMemberConsumption: true,
+        },
+        {
+          bucketStart: '2026-11-30T00:00:00+00:00',
+          collectiveProduction: 400,
+          collectiveConsumption: 300,
+          memberAllocatedProduction: 40,
+          memberConsumption: 12.5,
+          hasMemberConsumption: true,
+        },
+      ],
+    };
+
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body,
+      communityId: 2,
+      period: '30d',
+      configured: true,
+      member: 'fd314bbf-e453-45fb-8ca5-04c95e4bcdb8',
+    });
+
+    expect(telemetry.memberConsumptionKwh).toEqual([27.56, 12.5]);
+    expect(telemetry.consumptionKwh).toEqual([297.51, 300]);
+    expect(telemetry.consumptionByMeter).toEqual([]);
+    expect(telemetry.totals.consumedKwh).toBe(10721.91);
+  });
+
+  it('zeros buckets with hasMemberConsumption false without dropping the series', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        consumptionStatus: 'measured',
+        chartData: [
+          {
+            bucketStart: '2026-11-29T00:00:00+00:00',
+            collectiveConsumption: 10,
+            memberConsumption: 0,
+            hasMemberConsumption: false,
+          },
+          {
+            bucketStart: '2026-11-30T00:00:00+00:00',
+            collectiveConsumption: 12,
+            memberConsumption: 4.25,
+            hasMemberConsumption: true,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+      member: 'fd314bbf-e453-45fb-8ca5-04c95e4bcdb8',
+    });
+
+    expect(telemetry.memberConsumptionKwh).toEqual([0, 4.25]);
+  });
+
+  it('omits memberConsumption when every bucket has hasMemberConsumption false', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        consumptionStatus: 'measured',
+        chartData: [
+          {
+            bucketStart: '2026-11-29T00:00:00+00:00',
+            collectiveConsumption: 10,
+            memberConsumption: 0,
+            hasMemberConsumption: false,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+      member: 'fd314bbf-e453-45fb-8ca5-04c95e4bcdb8',
+    });
+
+    expect(telemetry.memberConsumptionKwh).toBeUndefined();
+  });
+
+  it('omits memberConsumption when consumptionStatus is not measured', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        consumptionStatus: 'unavailable',
+        chartData: [
+          {
+            bucketStart: '2026-11-29T00:00:00+00:00',
+            collectiveConsumption: 10,
+            memberConsumption: 4.25,
+            hasMemberConsumption: true,
+          },
+        ],
+      },
+      communityId: 2,
+      period: '7d',
+      configured: true,
+      member: 'fd314bbf-e453-45fb-8ca5-04c95e4bcdb8',
+    });
+
+    expect(telemetry.memberConsumptionKwh).toBeUndefined();
+    expect(telemetry.consumptionKwh).toEqual([10]);
   });
 
   it('reads memberConsumption only when a member was requested', () => {

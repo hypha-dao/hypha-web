@@ -124,6 +124,10 @@ function setup(
     questDraftUrl: (space, id) =>
       `https://app.example/en/dho/${space}/quests/new?draft=${id}`,
     personUrl: (slug) => `https://app.example/en/profile/${slug}`,
+    chatUrl: (roomId, messageId) =>
+      `https://app.example/en/messages?chat=${encodeURIComponent(roomId)}${
+        messageId ? `&msg=${encodeURIComponent(messageId)}` : ''
+      }`,
     compassUrl: (space, key) =>
       `https://app.example/en/dho/${space}/compass${
         key ? `?section=${key}` : ''
@@ -312,6 +316,8 @@ describe('the real SDK client against the handler', () => {
       'hypha_list_proposals',
       'hypha_get_my_membership',
       'hypha_list_members',
+      'hypha_list_chats',
+      'hypha_list_chat_messages',
       'hypha_get_my_vote',
       'hypha_list_signals',
       'hypha_get_signal',

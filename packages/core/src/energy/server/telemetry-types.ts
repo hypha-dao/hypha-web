@@ -38,10 +38,11 @@ export type EnergyTelemetryResponse = {
    */
   batteryDischargeBySource: EnergyTelemetrySourceSeries[];
   /**
-   * Signed-in member consumption from a member-scoped Hypha.API metrics
-   * query. Absent when the request was community-wide or the API omitted it.
-   * `consumptionByMeter` stays the community per-meter breakdown (still a
-   * placeholder on Ponta until that field is deployed).
+   * Member consumption from Hypha.API `/users/{userId}/metrics`
+   * (`memberConsumption` / `hasMemberConsumption`). Absent when the request
+   * was community-wide, the user could not be resolved, or consumption is
+   * not measured. `consumptionByMeter` stays the community per-meter
+   * breakdown (Azure, and future Hypha.API meter series).
    */
   memberConsumptionKwh?: number[];
   /** Grid energy bought from the external grid per bucket (kWh). */
