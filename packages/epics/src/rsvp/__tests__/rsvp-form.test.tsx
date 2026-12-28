@@ -773,26 +773,44 @@ describe('a form that changed', () => {
     ['withdrawn', true],
     ['given', false],
   ])(
-    'keeps a consent just %s when it comes in another language',
+    'with another consent text, does not send a consent just %s',
     async (_, before) => {
       auth = { ...auth, accountId: 'did:privy:1' };
       api.me.mockResolvedValue(ok(saved({}, { participantsConsent: before })));
       api.save.mockResolvedValueOnce(no('form_changed'));
       api.event.mockResolvedValue(
-        ok({ ...NEW, lang: 'pt', participantsConsent: 'Partilhar o nome.' }),
+        ok({ ...NEW, participantsConsent: 'Share my email.' }),
       );
       await show();
       await press('Change my answers');
       fireEvent.click(screen.getByLabelText(/share my first name/i));
       await press('Save changes');
-      const box = screen.getByLabelText('Partilhar o nome.');
-      expect((box as HTMLInputElement).checked).toBe(!before);
+      const box = screen.getByLabelText('Share my email.');
+      expect((box as HTMLInputElement).checked).toBe(false);
       await press('Save changes');
       expect(api.save.mock.calls[1]![0]).toMatchObject({
-        participantsConsent: !before,
+        participantsConsent: false,
       });
     },
   );
+
+  it('keeps an untouched consent of a saved RSVP that comes in another language', async () => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(saved({}, { participantsConsent: true })));
+    api.save.mockResolvedValueOnce(no('form_changed'));
+    api.event.mockResolvedValue(
+      ok({ ...NEW, lang: 'pt', participantsConsent: 'Partilhar o nome.' }),
+    );
+    await show();
+    await press('Change my answers');
+    await press('Save changes');
+    const box = screen.getByLabelText('Partilhar o nome.');
+    expect((box as HTMLInputElement).checked).toBe(true);
+    await press('Save changes');
+    expect(api.save.mock.calls[1]![0]).toMatchObject({
+      participantsConsent: true,
+    });
+  });
 
   it('keeps the consent of a saved RSVP that was being changed', async () => {
     auth = { ...auth, accountId: 'did:privy:1' };

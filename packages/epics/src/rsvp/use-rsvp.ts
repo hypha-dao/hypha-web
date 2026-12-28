@@ -244,15 +244,16 @@ export function useRsvp({
     const latest = await now.current.api.event(langs);
     if (alive.current.signal.aborted) return;
     if (!latest.ok) return fail(latest.error);
-    // Once there is an RSVP the text is fixed: another one is a translation of it.
-    const sameConsent =
-      Boolean(now.current.me?.registration) ||
+    // With another text the tick stays only if their saved RSVP has that consent: a tick made
+    // here may be for the old text.
+    const keepsConsent =
+      Boolean(now.current.me?.registration?.participantsConsent) ||
       latest.value.participantsConsent ===
         now.current.event.participantsConsent;
     setEvent(latest.value);
     setValues((last) => ({
       ...last,
-      participantsConsent: sameConsent && last.participantsConsent,
+      participantsConsent: keepsConsent && last.participantsConsent,
       answers: fitAnswers(latest.value.questions, last.answers),
     }));
     fail('form_changed');
