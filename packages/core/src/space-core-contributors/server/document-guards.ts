@@ -86,8 +86,14 @@ export async function stripCoreContributorWeb3ProposalRewrite(
     const { web3ProposalId: _ignored, ...rest } = fields;
     return rest;
   }
-  if (typeof fields.web3ProposalId !== 'number') {
+  if (fields.web3ProposalId == null) {
     return fields;
+  }
+  if (
+    typeof fields.web3ProposalId !== 'number' ||
+    !Number.isSafeInteger(fields.web3ProposalId)
+  ) {
+    throw new Error('The on-chain proposal id is not valid.');
   }
 
   const incoming = fields.web3ProposalId;

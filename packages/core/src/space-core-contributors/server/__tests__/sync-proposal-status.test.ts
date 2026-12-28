@@ -101,4 +101,32 @@ describe('syncSpaceCoreContributorProposalStatuses executed-log start', () => {
     expect(mocks.readProposalExecutedAt).toHaveBeenCalledWith(42);
     expect(mocks.activateCoreContributorByDocumentId).not.toHaveBeenCalled();
   });
+
+  it('expires ended terms after activation so a late first sync is not left active', async () => {
+    const executedAt = new Date('2026-01-01T00:00:00.000Z');
+    mocks.readProposalExecutedAt.mockResolvedValue(executedAt);
+    const order: string[] = [];
+    mocks.activateCoreContributorByDocumentId.mockImplementation(async () => {
+      order.push('activate');
+      return 1;
+    });
+    mocks.expireEndedCoreContributors.mockImplementation(async () => {
+      order.push('expire');
+      return 0;
+    });
+    const db = {
+      select: () => ({
+        from: () => ({
+          where: async () => [{ id: 10, web3ProposalId: 42 }],
+        }),
+      }),
+    };
+
+    await syncSpaceCoreContributorProposalStatuses(
+      { spaceSlug: 'qa3128-core-contributors' },
+      { db: db as never },
+    );
+
+    expect(order).toEqual(['activate', 'expire']);
+  });
 });

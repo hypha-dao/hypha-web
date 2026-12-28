@@ -109,7 +109,25 @@ export const updateAgreementBySlug = async (
 
   if (otherFields) {
     const incomingId = patch.web3ProposalId;
-    if (typeof incomingId === 'number') {
+    if (
+      incomingId !== undefined &&
+      incomingId !== null &&
+      (typeof incomingId !== 'number' || !Number.isSafeInteger(incomingId))
+    ) {
+      delete patch.web3ProposalId;
+      if (Object.keys(patch).length === 0) {
+        const [current] = await db
+          .select()
+          .from(documents)
+          .where(eq(documents.slug, slug))
+          .limit(1);
+        if (!current) {
+          throw new Error('Failed to update document');
+        }
+        return linkedRoom ? { ...current, chatRoomId: linkedRoom } : current;
+      }
+    }
+    if (typeof patch.web3ProposalId === 'number') {
       const [claimed] = await db
         .update(documents)
         .set(patch as UpdateAgreementInput)

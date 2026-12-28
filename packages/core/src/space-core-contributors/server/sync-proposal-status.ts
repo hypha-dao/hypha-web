@@ -31,46 +31,46 @@ export async function syncSpaceCoreContributorProposalStatuses(
   const overview = await listSpaceCoreContributors({ spaceSlug }, { db });
   if (!overview) return null;
 
-  await expireEndedCoreContributors({ spaceSlug }, { db });
-
   const proposed = overview.contributors.filter(
     (row) => row.status === 'proposed',
   );
-  if (proposed.length === 0) {
-    return listSpaceCoreContributors({ spaceSlug }, { db });
-  }
+  if (proposed.length > 0) {
+    const documentIds = [...new Set(proposed.map((row) => row.documentId))];
+    const docs = await db
+      .select()
+      .from(documents)
+      .where(inArray(documents.id, documentIds));
 
-  const documentIds = [...new Set(proposed.map((row) => row.documentId))];
-  const docs = await db
-    .select()
-    .from(documents)
-    .where(inArray(documents.id, documentIds));
+    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const outcomes =
+      space?.web3SpaceId != null
+        ? await fetchProposalOutcomeSetsForSpace(space.web3SpaceId, {
+            blockTag: 'latest',
+          })
+        : null;
 
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
-  const outcomes =
-    space?.web3SpaceId != null
-      ? await fetchProposalOutcomeSetsForSpace(space.web3SpaceId, {
-          blockTag: 'latest',
-        })
-      : null;
-
-  for (const doc of docs) {
-    const withStatus = attachProposalStatusToDocument(
-      doc as Document,
-      outcomes,
-    );
-    if (withStatus.status === 'accepted') {
-      if (doc.web3ProposalId == null) continue;
-      const executedAt = await readProposalExecutedAt(doc.web3ProposalId);
-      if (!executedAt) continue;
-      await activateCoreContributorByDocumentId(
-        { documentId: doc.id, at: executedAt },
-        { db },
+    for (const doc of docs) {
+      const withStatus = attachProposalStatusToDocument(
+        doc as Document,
+        outcomes,
       );
-    } else if (withStatus.status === 'rejected') {
-      await rejectCoreContributorByDocumentId({ documentId: doc.id }, { db });
+      if (withStatus.status === 'accepted') {
+        if (doc.web3ProposalId == null) continue;
+        const executedAt = await readProposalExecutedAt(doc.web3ProposalId);
+        if (!executedAt) continue;
+        await activateCoreContributorByDocumentId(
+          { documentId: doc.id, at: executedAt },
+          { db },
+        );
+      } else if (withStatus.status === 'rejected') {
+        await rejectCoreContributorByDocumentId({ documentId: doc.id }, { db });
+      }
     }
   }
+
+  // After activation so a late first sync whose term has already ended
+  // is stored expired, not left active. Execution-based dates stay.
+  await expireEndedCoreContributors({ spaceSlug }, { db });
 
   // Always reload. A concurrent request can activate the row first, so this
   // request's update returns 0 and the opening snapshot would still be proposed.

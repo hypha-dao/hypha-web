@@ -134,6 +134,18 @@ describe('stripCoreContributorWeb3ProposalRewrite', () => {
     ).resolves.toEqual(fields);
   });
 
+  it('rejects a numeric-string web3ProposalId without a creation hash', async () => {
+    await expect(
+      stripCoreContributorWeb3ProposalRewrite(
+        {
+          slug: 'cc',
+          fields: { web3ProposalId: '42' } as never,
+        },
+        { db: dbOf([[firstWriteDoc]]) },
+      ),
+    ).rejects.toThrow('The on-chain proposal id is not valid.');
+  });
+
   it('rejects a first write of an id already stored on another document', async () => {
     await expect(
       stripCoreContributorWeb3ProposalRewrite(

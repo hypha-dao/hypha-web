@@ -1,10 +1,39 @@
 import { describe, expect, it } from 'vitest';
+import { TOKENS } from '../../common/web3/tokens';
 import {
   coreContributorFormFromRecord,
+  displayCoreContributorToken,
   parseCoreContributorPayouts,
   normalizeCoreContributorResponsibilities,
 } from '../form';
 import type { CoreContributorRecord } from '../types';
+
+describe('displayCoreContributorToken', () => {
+  it('resolves space-catalogue addresses to symbols', () => {
+    expect(
+      displayCoreContributorToken(
+        '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+        TOKENS,
+      ),
+    ).toBe('USDC');
+    expect(
+      displayCoreContributorToken(
+        '0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42',
+        TOKENS,
+      ),
+    ).toBe('EURC');
+  });
+
+  it('keeps a readable fallback when the symbol cannot be resolved', () => {
+    expect(
+      displayCoreContributorToken(
+        '0x1111111111111111111111111111111111111111',
+        TOKENS,
+      ),
+    ).toBe('0x1111…1111');
+    expect(displayCoreContributorToken('USDC', TOKENS)).toBe('USDC');
+  });
+});
 
 describe('parseCoreContributorPayouts', () => {
   it('parses a JSON array string', () => {

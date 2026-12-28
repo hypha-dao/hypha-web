@@ -155,11 +155,12 @@ export async function activateCoreContributorByDocumentId(
 
   const startsAt = at ?? new Date();
   const endsAt = addDuration(startsAt, row.durationValue, row.durationUnit);
+  const status = endsAt.getTime() <= Date.now() ? 'expired' : 'active';
 
   const updated = await db
     .update(spaceCoreContributors)
     .set({
-      status: 'active',
+      status,
       startsAt,
       endsAt,
       updatedAt: new Date(),

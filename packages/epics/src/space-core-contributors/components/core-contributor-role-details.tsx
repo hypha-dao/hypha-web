@@ -2,17 +2,12 @@
 
 import {
   coreContributorDisplayName,
+  displayCoreContributorToken,
   type CoreContributorRecord,
 } from '@hypha-platform/core/client';
 import { PersonAvatar } from '../../people/components/person-avatar';
+import { useTokens } from '../../treasury/hooks/use-tokens';
 import { useFormatter, useTranslations } from 'next-intl';
-
-function formatToken(token: string): string {
-  if (token.startsWith('0x') && token.length > 10) {
-    return `${token.slice(0, 6)}…${token.slice(-4)}`;
-  }
-  return token;
-}
 
 export function CoreContributorRoleFields({
   role,
@@ -21,6 +16,7 @@ export function CoreContributorRoleFields({
 }) {
   const t = useTranslations('CoreContributor');
   const format = useFormatter();
+  const { tokens } = useTokens({ spaceSlug: role.spaceSlug });
   const startsAt = role.startsAt ? new Date(role.startsAt) : null;
   const endsAt = role.endsAt ? new Date(role.endsAt) : null;
 
@@ -76,7 +72,7 @@ export function CoreContributorRoleFields({
             >
               {t('payoutRow', {
                 amount: payout.amount,
-                token: formatToken(payout.token),
+                token: displayCoreContributorToken(payout.token, tokens),
               })}
             </li>
           ))}

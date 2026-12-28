@@ -376,4 +376,49 @@ describe('updateAgreementBySlug first web3ProposalId write is atomic', () => {
     expect(patches[1]?.web3ProposalId).toBeUndefined();
     expect(patches[1]?.leadImage).toBe('img');
   });
+
+  it('does not store a non-number web3ProposalId', async () => {
+    const patches: Array<Record<string, unknown>> = [];
+    const db = {
+      select() {
+        return {
+          from() {
+            return {
+              where() {
+                return {
+                  limit: async () => [
+                    { slug: 'cc', web3ProposalId: null, title: 'Kept' },
+                  ],
+                };
+              },
+            };
+          },
+        };
+      },
+      update() {
+        return {
+          set(patch: Record<string, unknown>) {
+            patches.push({ ...patch });
+            return {
+              where() {
+                return {
+                  returning: async () => [
+                    { slug: 'cc', web3ProposalId: patch.web3ProposalId },
+                  ],
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as DatabaseInstance;
+
+    const result = await updateAgreementBySlug(
+      { slug: 'cc', web3ProposalId: '42' as never },
+      { db },
+    );
+
+    expect(result.web3ProposalId).toBeNull();
+    expect(patches).toEqual([]);
+  });
 });

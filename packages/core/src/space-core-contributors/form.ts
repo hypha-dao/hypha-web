@@ -1,5 +1,33 @@
 import type { CoreContributorRecord } from './types';
 
+export type CoreContributorTokenCatalogueItem = {
+  address?: string | null;
+  symbol?: string | null;
+};
+
+/**
+ * Show the catalogue symbol for a stored payout token address. Unknown
+ * addresses stay a shortened 0x form; already-human labels are kept.
+ */
+export function displayCoreContributorToken(
+  token: string,
+  catalogue: readonly CoreContributorTokenCatalogueItem[],
+): string {
+  const trimmed = token.trim();
+  if (!trimmed) return trimmed;
+  const match = catalogue.find(
+    (item) =>
+      typeof item.address === 'string' &&
+      item.address.toLowerCase() === trimmed.toLowerCase(),
+  );
+  const symbol = match?.symbol?.trim();
+  if (symbol) return symbol;
+  if (/^0x[a-fA-F0-9]{40}$/.test(trimmed)) {
+    return `${trimmed.slice(0, 6)}…${trimmed.slice(-4)}`;
+  }
+  return trimmed;
+}
+
 export type CoreContributorFormPayout = { amount: string; token: string };
 export type CoreContributorFormResponsibility = { text: string };
 

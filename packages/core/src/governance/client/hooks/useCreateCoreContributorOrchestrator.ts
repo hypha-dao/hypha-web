@@ -212,7 +212,9 @@ export const useCreateCoreContributorOrchestrator = ({
       const existingChainId =
         linkedWeb3ProposalId ??
         persistedWeb3ProposalIdFrom(web3.createdAgreement?.proposalId);
-      let chainSubmitted = existingChainId != null;
+      const chainAlreadySent =
+        existingChainId != null || web3.createAgreementHash != null;
+      let chainSubmitted = chainAlreadySent;
 
       try {
         if (typeof documentId !== 'number') {
@@ -242,7 +244,7 @@ export const useCreateCoreContributorOrchestrator = ({
         }
 
         if (config && typeof web3SpaceId === 'number') {
-          if (existingChainId == null) {
+          if (!chainAlreadySent) {
             startTask('CREATE_WEB3_AGREEMENT');
             await web3.createAgreement({
               spaceId: web3SpaceId,
@@ -343,8 +345,11 @@ export const useCreateCoreContributorOrchestrator = ({
   );
 
   const reset = useCallback(() => {
+    const uploadTask = taskState.UPLOAD_FILES;
+    const chainSubmitted =
+      linkedWeb3ProposalId != null || web3.createAgreementHash != null;
     resetTasks();
-    if (linkedWeb3ProposalId == null) {
+    if (!chainSubmitted) {
       web2.resetCreateAgreementMutation();
       web3.resetCreateAgreementMutation();
       createdWeb2Ref.current = {};
@@ -355,13 +360,30 @@ export const useCreateCoreContributorOrchestrator = ({
     completeTask('CREATE_WEB2_AGREEMENT');
     completeTask('CREATE_ROLE');
     completeTask('CREATE_WEB3_AGREEMENT');
-    completeTask('UPLOAD_FILES');
+    if (uploadTask.status === TaskStatus.ERROR) {
+      errorTask(
+        'UPLOAD_FILES',
+        uploadTask.message ?? 'Failed to save proposal media',
+      );
+    } else if (uploadTask.status === TaskStatus.IS_DONE) {
+      completeTask('UPLOAD_FILES');
+    }
     if (linkSucceededRef.current) {
       completeTask('LINK_WEB2_AND_WEB3_AGREEMENT');
-    } else {
+    } else if (web3ProposalIdToLink != null) {
       void retryLink();
     }
-  }, [completeTask, linkedWeb3ProposalId, resetTasks, retryLink, web2, web3]);
+  }, [
+    completeTask,
+    errorTask,
+    linkedWeb3ProposalId,
+    resetTasks,
+    retryLink,
+    taskState.UPLOAD_FILES,
+    web2,
+    web3.createAgreementHash,
+    web3ProposalIdToLink,
+  ]);
 
   return {
     reset,

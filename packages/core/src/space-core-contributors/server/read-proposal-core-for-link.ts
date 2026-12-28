@@ -2,16 +2,22 @@ import 'server-only';
 
 import { parseAbiItem } from 'viem';
 import { web3Client } from '../../common/server/web3-rpc/client';
-import { daoProposalsImplementationAddress } from '../../generated';
 import { getProposalCreatedEvent } from '../../governance/client/web3/get-proposal-created-event';
 import { getProposalDetails } from '../../governance/client/web3/get-proposal-details';
+import {
+  daoProposalsContractAddress,
+  logsEmittedByDaoProposals,
+} from '../dao-proposal-logs';
+import {
+  executedLogSearchRanges,
+  findBlockAtOrAfterTimestamp,
+  findContractCreationBlock,
+} from '../executed-log-search';
 import type { LinkedCreationReceipt } from './document-guards';
 
 const PROPOSAL_EXECUTED = parseAbiItem(
   'event ProposalExecuted(uint256 indexed proposalId, bool passed, uint256 yesVotes, uint256 noVotes)',
 );
-
-const EXECUTED_LOOKBACK_BLOCKS = [50_000n, 216_000n, 1_000_000n] as const;
 
 /**
  * Receipt for the first Core Contributor `web3ProposalId` write.
@@ -24,7 +30,9 @@ export async function readCreationReceiptForLink(
   try {
     const receipt = await web3Client.getTransactionReceipt({ hash });
     if (!receipt) return null;
-    const created = getProposalCreatedEvent(receipt.logs);
+    const daoLogs = logsEmittedByDaoProposals(receipt.logs);
+    if (daoLogs.length === 0) return null;
+    const created = getProposalCreatedEvent(daoLogs);
     if (!created) return null;
     const proposalId = Number(created.args.proposalId);
     if (!Number.isSafeInteger(proposalId)) return null;
@@ -49,6 +57,8 @@ export async function readCreationReceiptForLink(
 
 /**
  * Block time of the `ProposalExecuted` log that passed this proposal.
+ * Pages backwards from latest to the proposal creation block, or the
+ * DAOProposals deployment block when creation cannot be read.
  * Returns null when the log cannot be read so activation can wait.
  */
 export async function readProposalExecutedAt(
@@ -56,16 +66,37 @@ export async function readProposalExecutedAt(
 ): Promise<Date | null> {
   try {
     const latest = await web3Client.getBlockNumber();
-    const address = daoProposalsImplementationAddress[8453];
-    for (const span of EXECUTED_LOOKBACK_BLOCKS) {
-      const fromBlock = latest > span ? latest - span : 0n;
+    const address = daoProposalsContractAddress();
+    let floor = 0n;
+    try {
+      floor = await findContractCreationBlock(address, web3Client);
+    } catch {
+      floor = 0n;
+    }
+    try {
+      const core = await web3Client.readContract(
+        getProposalDetails({ proposalId: BigInt(web3ProposalId) }),
+      );
+      const startTime = Number(core?.[1]);
+      if (Number.isFinite(startTime) && startTime > 0) {
+        const createdAt = await findBlockAtOrAfterTimestamp(
+          startTime,
+          web3Client,
+        );
+        if (createdAt > floor) floor = createdAt;
+      }
+    } catch {
+      // Keep the deployment-block floor when startTime cannot be read.
+    }
+    const ranges = executedLogSearchRanges(latest, floor);
+    for (const range of ranges) {
       try {
         const logs = await web3Client.getLogs({
           address,
           event: PROPOSAL_EXECUTED,
           args: { proposalId: BigInt(web3ProposalId) },
-          fromBlock,
-          toBlock: 'latest',
+          fromBlock: range.fromBlock,
+          toBlock: range.toBlock,
         });
         const executed = logs.find((log) => log.args.passed === true);
         if (executed?.blockNumber == null) continue;
