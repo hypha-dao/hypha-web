@@ -150,6 +150,25 @@ describe('fetchHyphaEnergyMetricsTelemetry', () => {
     });
   });
 
+  it('requests Hypha.API community 6 for Netherlands-001 factory 9', async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      expect(url).toBe(
+        'https://api.hypha.energy/v1/communities/6/metrics?period=7d',
+      );
+      return new Response(JSON.stringify(WEEK_BODY), { status: 200 });
+    });
+
+    const telemetry = await fetchHyphaEnergyMetricsTelemetry({
+      communityId: 9,
+      period: '7d',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect(telemetry.communityId).toBe(9);
+    expect(telemetry.totals.producedKwh).toBe(10);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it('throws on a non-2xx metrics response', async () => {
     const fetchImpl = vi.fn(async () => new Response('', { status: 502 }));
 

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   HYPHA_ENERGY_METRICS_COMMUNITY_ID,
+  NETHERLANDS_001_FACTORY_COMMUNITY_ID,
+  NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
+  hyphaApiCommunityId,
   mapHyphaEnergyMetricsToTelemetry,
   telemetryPeriodToHyphaMetricsPeriod,
   usesHyphaEnergyMetricsApi,
@@ -177,12 +180,31 @@ const LIVE_YEAR_BODY = {
 };
 
 describe('Hypha.API metrics period mapping', () => {
-  it('routes only Ponta community 2 onto the metrics API', () => {
+  it('routes Ponta 2 and Netherlands-001 factory 9 onto the metrics API', () => {
     expect(usesHyphaEnergyMetricsApi(HYPHA_ENERGY_METRICS_COMMUNITY_ID)).toBe(
       true,
     );
+    expect(
+      usesHyphaEnergyMetricsApi(NETHERLANDS_001_FACTORY_COMMUNITY_ID),
+    ).toBe(true);
     expect(usesHyphaEnergyMetricsApi(0)).toBe(false);
+    expect(usesHyphaEnergyMetricsApi(6)).toBe(false);
     expect(usesHyphaEnergyMetricsApi(7)).toBe(false);
+  });
+
+  it('maps Netherlands-001 factory 9 onto Hypha.API community 6', () => {
+    expect(hyphaApiCommunityId(HYPHA_ENERGY_METRICS_COMMUNITY_ID)).toBe(
+      HYPHA_ENERGY_METRICS_COMMUNITY_ID,
+    );
+    expect(hyphaApiCommunityId(NETHERLANDS_001_FACTORY_COMMUNITY_ID)).toBe(
+      NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
+    );
+    expect(hyphaApiCommunityId(NETHERLANDS_001_HYPHA_API_COMMUNITY_ID)).toBe(
+      NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
+    );
+    expect(NETHERLANDS_001_HYPHA_API_COMMUNITY_ID).not.toBe(
+      NETHERLANDS_001_FACTORY_COMMUNITY_ID,
+    );
   });
 
   it('maps chart periods onto live rolling Hypha.API windows', () => {
@@ -777,6 +799,65 @@ describe('mapHyphaEnergyMetricsToTelemetry', () => {
     expect(telemetry.totals.consumedKwh).toBe(2200);
     expect(telemetry.totals.netKwh).toBe(-492.1);
     expect(telemetry.batteryDischargeBySource[0]?.valuesKwh).toEqual([0]);
+  });
+
+  it('keeps Ponta meter labels on community 2 and Azure fallbacks on 9', () => {
+    const body = {
+      chart_data: [
+        {
+          date: '2026-12-11',
+          production_by_source: [{ meter_id: 9001, kwh: 6 }],
+        },
+      ],
+    };
+
+    const ponta = mapHyphaEnergyMetricsToTelemetry({
+      body,
+      communityId: HYPHA_ENERGY_METRICS_COMMUNITY_ID,
+      period: '7d',
+      configured: true,
+    });
+    const netherlands = mapHyphaEnergyMetricsToTelemetry({
+      body,
+      communityId: NETHERLANDS_001_FACTORY_COMMUNITY_ID,
+      period: '7d',
+      configured: true,
+    });
+
+    expect(ponta.productionBySource[0]?.label).toBe(
+      'Ponta do Sol School Solar',
+    );
+    expect(netherlands.productionBySource[0]?.label).toBe('Solar park');
+    expect(netherlands.communityId).toBe(NETHERLANDS_001_FACTORY_COMMUNITY_ID);
+  });
+
+  it('does not invent per-member or per-meter consumption from community totals', () => {
+    const telemetry = mapHyphaEnergyMetricsToTelemetry({
+      body: {
+        communityId: NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
+        collectiveSummary: { totalConsumptionKwh: 12.5 },
+        chartData: [
+          {
+            bucketStart: '2026-12-04T00:00:00+00:00',
+            collectiveConsumption: 4.25,
+          },
+          {
+            bucketStart: '2026-12-05T00:00:00+00:00',
+            collectiveConsumption: 8.25,
+          },
+        ],
+      },
+      communityId: NETHERLANDS_001_FACTORY_COMMUNITY_ID,
+      period: '7d',
+      configured: true,
+      member: '0x1111111111111111111111111111111111111111',
+    });
+
+    expect(telemetry.communityId).toBe(NETHERLANDS_001_FACTORY_COMMUNITY_ID);
+    expect(telemetry.consumptionKwh).toEqual([4.25, 8.25]);
+    expect(telemetry.totals.consumedKwh).toBe(12.5);
+    expect(telemetry.consumptionByMeter).toEqual([]);
+    expect(telemetry.memberConsumptionKwh).toBeUndefined();
   });
 
   it('reads memberConsumption only when a member was requested', () => {

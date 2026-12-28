@@ -1,6 +1,7 @@
 import 'server-only';
 
 import {
+  hyphaApiCommunityId,
   mapHyphaEnergyMetricsToTelemetry,
   telemetryPeriodToHyphaMetricsPeriod,
   type HyphaEnergyMetricsPeriod,
@@ -114,7 +115,7 @@ export async function fetchHyphaEnergyMetricsTelemetry(input: {
   }
 
   const body = await fetchHyphaCommunityMetrics({
-    communityId: input.communityId,
+    communityId: hyphaApiCommunityId(input.communityId),
     metricsPeriod,
     member: input.member,
     fetchImpl: input.fetchImpl,

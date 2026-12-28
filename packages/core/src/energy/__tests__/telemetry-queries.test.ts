@@ -186,6 +186,57 @@ describe('energy telemetry Azure query cache', () => {
     delete process.env.ENERGY_API_KEY;
   });
 
+  it('does not query interval_readings for Netherlands-001 factory 9', async () => {
+    process.env.ENERGY_API_KEY = 'secret-sentinel';
+    const metricsBody = JSON.stringify({
+      kWh: { produced: 0, consumed: 4.5 },
+      chart_data: [{ date: '2026-12-11', production: 0, consumption: 4.5 }],
+    });
+    const fetchImpl = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(
+        async () => new Response(metricsBody, { status: 200 }),
+      );
+
+    const telemetry = await fetchEnergyTelemetry({
+      communityId: 9,
+      period: '7d',
+    });
+
+    expect(telemetry.communityId).toBe(9);
+    expect(telemetry.provider).toBe('hypha-api');
+    expect(telemetry.totals.consumedKwh).toBe(4.5);
+    expect(latestQueryCount()).toBe(0);
+    expect(windowDays()).toEqual([]);
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain(
+      '/v1/communities/6/metrics?period=7d',
+    );
+    expect(String(fetchImpl.mock.calls[0]?.[0])).not.toContain(
+      '/v1/communities/9/metrics',
+    );
+
+    fetchImpl.mockRestore();
+    delete process.env.ENERGY_API_KEY;
+  });
+
+  it('still queries Azure interval_readings for factory community 6', async () => {
+    process.env.ENERGY_API_KEY = 'secret-sentinel';
+    const fetchImpl = vi.spyOn(globalThis, 'fetch');
+
+    const telemetry = await fetchEnergyTelemetry({
+      communityId: 6,
+      period: '1d',
+    });
+
+    expect(telemetry.communityId).toBe(6);
+    expect(telemetry.provider).toBe('azure');
+    expect(latestQueryCount()).toBe(1);
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    fetchImpl.mockRestore();
+    delete process.env.ENERGY_API_KEY;
+  });
+
   it('does not fall back to Azure when Ponta has no ENERGY_API_KEY', async () => {
     delete process.env.ENERGY_API_KEY;
     delete process.env.X_API_KEY;
@@ -194,6 +245,19 @@ describe('energy telemetry Azure query cache', () => {
       period: '30d',
     });
     expect(telemetry.communityId).toBe(2);
+    expect(telemetry.configured).toBe(false);
+    expect(latestQueryCount()).toBe(0);
+  });
+
+  it('does not fall back to Azure when Netherlands-001 has no ENERGY_API_KEY', async () => {
+    delete process.env.ENERGY_API_KEY;
+    delete process.env.X_API_KEY;
+    const telemetry = await fetchEnergyTelemetry({
+      communityId: 9,
+      period: '30d',
+    });
+    expect(telemetry.communityId).toBe(9);
+    expect(telemetry.provider).toBe('hypha-api');
     expect(telemetry.configured).toBe(false);
     expect(latestQueryCount()).toBe(0);
   });

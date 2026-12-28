@@ -8,6 +8,9 @@ export * from './hypha-energy-api';
 export {
   HYPHA_ENERGY_METRICS_COMMUNITY_ID,
   HYPHA_ENERGY_METRICS_PERIODS,
+  NETHERLANDS_001_FACTORY_COMMUNITY_ID,
+  NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
+  hyphaApiCommunityId,
   mapHyphaEnergyMetricsToTelemetry,
   telemetryPeriodToHyphaMetricsPeriod,
   usesHyphaEnergyMetricsApi,

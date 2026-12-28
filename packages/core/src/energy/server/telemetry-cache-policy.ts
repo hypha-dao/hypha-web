@@ -22,8 +22,12 @@ export const ENERGY_TELEMETRY_CACHE_MAX_SIZE =
 export const ENERGY_TELEMETRY_SWR_FRESH_MS = 5 * 60_000;
 export const ENERGY_TELEMETRY_SWR_MAX_STALE_MS = 24 * 60 * 60_000;
 export const ENERGY_TELEMETRY_SWR_TTL_SECONDS = 7 * 24 * 60 * 60;
-/** Bumped when the explicit `provider` field landed on telemetry payloads. */
-export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v7';
+/**
+ * Bumped when Netherlands-001 (factory community 9) moved from empty Azure
+ * `interval_readings` onto Hypha.API, so stale empty community-9 payloads
+ * are not served after deploy.
+ */
+export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v8';
 
 export function energyTelemetrySwrCacheKey(
   communityId: number,
