@@ -23,11 +23,12 @@ export const ENERGY_TELEMETRY_SWR_FRESH_MS = 5 * 60_000;
 export const ENERGY_TELEMETRY_SWR_MAX_STALE_MS = 24 * 60 * 60_000;
 export const ENERGY_TELEMETRY_SWR_TTL_SECONDS = 7 * 24 * 60 * 60;
 /**
- * Bumped when per-member Hypha.API consumption moved from community
- * `?member=` (zeros) onto `/users/{userId}/metrics`, so cached empty
- * member series are not served after deploy.
+ * Bumped when Hypha.API communities are discovered from
+ * `GET /v1/communities` instead of a hardcoded factory map, so a community
+ * that later links in Hypha.API does not keep serving a stale empty Azure
+ * payload.
  */
-export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v9';
+export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v10';
 
 function memberScopeKey(
   member?: string | null,
@@ -52,8 +53,11 @@ export function energyTelemetrySwrCacheKey(
   period: string,
   member?: string | null,
   deviceIds?: readonly number[] | null,
+  hyphaApiCommunityId?: number | null,
 ): string {
-  const base = `energy-telemetry:${ENERGY_TELEMETRY_SWR_KEY_VERSION}:${communityId}:${period}`;
+  const provider =
+    hyphaApiCommunityId == null ? 'azure' : `hypha-api:${hyphaApiCommunityId}`;
+  const base = `energy-telemetry:${ENERGY_TELEMETRY_SWR_KEY_VERSION}:${communityId}:${period}:${provider}`;
   const scoped = memberScopeKey(member, deviceIds);
   return scoped ? `${base}:${scoped}` : base;
 }

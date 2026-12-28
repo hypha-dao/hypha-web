@@ -6,6 +6,7 @@ import {
   MEMBER_ENERGY_HOME_TELEMETRY_PERIOD,
   energyTelemetrySwrCacheKey,
   fetchEnergyTelemetry,
+  resolveHyphaApiCommunityId,
   findAllSpacesByWeb3SpaceIds,
   findBankCustomerBySpaceAndProvider,
   findEnergyCommunityBySpaceId,
@@ -183,6 +184,7 @@ async function loadCommunity({
     (async () => {
       if (mapping.factoryCommunityId == null) return null;
       const communityId = mapping.factoryCommunityId;
+      const apiCommunityId = await resolveHyphaApiCommunityId(communityId);
       try {
         return await readStaleWhileRevalidate({
           key: energyTelemetrySwrCacheKey(
@@ -190,6 +192,7 @@ async function loadCommunity({
             MEMBER_ENERGY_HOME_TELEMETRY_PERIOD,
             memberAddress,
             deviceIds,
+            apiCommunityId,
           ),
           freshMs: ENERGY_TELEMETRY_SWR_FRESH_MS,
           maxStaleMs: ENERGY_TELEMETRY_SWR_MAX_STALE_MS,

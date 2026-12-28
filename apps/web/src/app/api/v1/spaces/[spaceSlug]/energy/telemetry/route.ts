@@ -9,7 +9,7 @@ import {
   isHyphaEnergyApiConfigured,
   isTransientEnergyTelemetryError,
   parseEnergyTelemetryPeriod,
-  usesHyphaEnergyMetricsApi,
+  resolveHyphaApiCommunityId,
   ENERGY_TELEMETRY_SWR_FRESH_MS,
   ENERGY_TELEMETRY_SWR_MAX_STALE_MS,
   ENERGY_TELEMETRY_SWR_TTL_SECONDS,
@@ -105,9 +105,10 @@ export async function GET(
     }
 
     const communityId = mapping.factoryCommunityId;
+    const apiCommunityId = await resolveHyphaApiCommunityId(communityId);
 
     const useHyphaMetrics =
-      usesHyphaEnergyMetricsApi(communityId) && isHyphaEnergyApiConfigured();
+      apiCommunityId != null && isHyphaEnergyApiConfigured();
 
     if (!isEnergyDbConfigured() && !useHyphaMetrics) {
       return NextResponse.json(
@@ -123,6 +124,7 @@ export async function GET(
         period,
         memberScope,
         deviceScope,
+        apiCommunityId,
       ),
       freshMs: ENERGY_TELEMETRY_SWR_FRESH_MS,
       maxStaleMs: ENERGY_TELEMETRY_SWR_MAX_STALE_MS,

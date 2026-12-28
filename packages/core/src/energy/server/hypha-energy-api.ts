@@ -1,8 +1,10 @@
 import 'server-only';
 
 import {
+  HYPHA_API_COMMUNITY_BASELINE,
   hyphaApiCommunityId,
   mapHyphaEnergyMetricsToTelemetry,
+  parseHyphaApiCommunityMap,
   telemetryPeriodToHyphaMetricsPeriod,
   type HyphaEnergyMetricsPeriod,
 } from '../hypha-energy-metrics';
@@ -25,11 +27,22 @@ const DEFAULT_API_BASE = 'https://api.hypha.energy';
 const FETCH_TIMEOUT_MS = 15_000;
 /** Few communities; share the user directory across expanded member charts. */
 const HYPHA_USERS_CACHE_MAX_SIZE = 32;
+/** Brief in-memory TTL for `GET /v1/communities` factory → API id map. */
+export const HYPHA_API_COMMUNITIES_CACHE_TTL_MS = ENERGY_TELEMETRY_CACHE_TTL_MS;
 
 const hyphaUsersCache = createTtlCache<HyphaCommunityUser[]>(
   ENERGY_TELEMETRY_CACHE_TTL_MS,
   { maxSize: HYPHA_USERS_CACHE_MAX_SIZE },
 );
+
+type HyphaApiCommunityCatalog = {
+  map: ReadonlyMap<number, number>;
+  fetchedAt: number;
+};
+
+let communityCatalog: HyphaApiCommunityCatalog | null = null;
+let communityCatalogInFlight: Promise<ReadonlyMap<number, number>> | null =
+  null;
 
 export function getHyphaEnergyApiKey(): string | undefined {
   const key =
@@ -67,6 +80,86 @@ export function hyphaEnergyMemberQuery(
 
 export function clearHyphaEnergyApiCache() {
   hyphaUsersCache.clear();
+  communityCatalog = null;
+  communityCatalogInFlight = null;
+}
+
+function fallbackCommunityMap(): ReadonlyMap<number, number> {
+  return communityCatalog?.map ?? HYPHA_API_COMMUNITY_BASELINE;
+}
+
+async function loadHyphaApiCommunityMap(
+  fetchImpl?: typeof fetch,
+): Promise<ReadonlyMap<number, number>> {
+  const body = await fetchHyphaEnergyJson({
+    path: '/v1/communities',
+    fetchImpl,
+    timeoutLabel: 'Hypha energy communities timed out',
+    failureLabel: 'Hypha energy communities failed',
+  });
+  const map = parseHyphaApiCommunityMap(body);
+  if (map.size === 0) {
+    throw new HyphaEnergyApiError(
+      'Hypha energy communities returned no linked factory ids',
+    );
+  }
+  return map;
+}
+
+/**
+ * Live `factoryCommunityId → Hypha.API id` map from `GET /v1/communities`.
+ * Cached briefly with in-flight coalescing. A failed refresh keeps the last
+ * successful map, or the Ponta / Netherlands-001 baseline.
+ */
+export async function getHyphaApiCommunityMap(
+  fetchImpl?: typeof fetch,
+): Promise<ReadonlyMap<number, number>> {
+  if (!isHyphaEnergyApiConfigured()) {
+    return fallbackCommunityMap();
+  }
+
+  const now = Date.now();
+  if (
+    communityCatalog &&
+    now - communityCatalog.fetchedAt < HYPHA_API_COMMUNITIES_CACHE_TTL_MS
+  ) {
+    return communityCatalog.map;
+  }
+
+  if (communityCatalogInFlight) {
+    return communityCatalogInFlight;
+  }
+
+  const pending = loadHyphaApiCommunityMap(fetchImpl)
+    .then((map) => {
+      communityCatalog = { map, fetchedAt: Date.now() };
+      return map;
+    })
+    .catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(
+        '[hypha-energy-api] GET /v1/communities failed; using cached or baseline map:',
+        message,
+      );
+      const map = fallbackCommunityMap();
+      communityCatalog = { map, fetchedAt: Date.now() };
+      return map;
+    })
+    .finally(() => {
+      communityCatalogInFlight = null;
+    });
+
+  communityCatalogInFlight = pending;
+  return pending;
+}
+
+/** Hypha.API path id for a factory community, or `undefined` to keep Azure. */
+export async function resolveHyphaApiCommunityId(
+  factoryCommunityId: number,
+  fetchImpl?: typeof fetch,
+): Promise<number | undefined> {
+  const map = await getHyphaApiCommunityMap(fetchImpl);
+  return hyphaApiCommunityId(factoryCommunityId, map);
 }
 
 async function fetchHyphaEnergyJson(input: {
@@ -182,6 +275,8 @@ export async function fetchHyphaEnergyMetricsTelemetry(input: {
   member?: string | null;
   deviceIds?: readonly number[] | null;
   fetchImpl?: typeof fetch;
+  /** Already-resolved Hypha.API path id; looked up from the catalog when omitted. */
+  apiCommunityId?: number;
 }): Promise<EnergyTelemetryResponse> {
   const configured = isHyphaEnergyApiConfigured();
   const metricsPeriod = telemetryPeriodToHyphaMetricsPeriod(input.period);
@@ -197,7 +292,22 @@ export async function fetchHyphaEnergyMetricsTelemetry(input: {
     };
   }
 
-  const apiCommunityId = hyphaApiCommunityId(input.communityId);
+  const apiCommunityId =
+    input.apiCommunityId != null
+      ? input.apiCommunityId
+      : await resolveHyphaApiCommunityId(input.communityId, input.fetchImpl);
+  if (apiCommunityId == null) {
+    return {
+      ...emptyEnergyTelemetryResponse(
+        input.period,
+        input.communityId,
+        configured,
+      ),
+      enabled: configured,
+      provider: 'hypha-api',
+    };
+  }
+
   const { wallet, deviceIds } = memberWalletAndDeviceIds(input);
 
   if (wallet || deviceIds.length > 0) {
