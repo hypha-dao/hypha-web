@@ -25,6 +25,11 @@ export function isConfirmedFailedCreationWait(error: unknown): boolean {
   return false;
 }
 
+/** True when an in-flight upload still belongs to the live Reset/publish attempt. */
+export function isLiveUploadAttempt(started: number, current: number): boolean {
+  return started === current;
+}
+
 export function planCoreContributorReset({
   waitError,
   createAgreementHash,

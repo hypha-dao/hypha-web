@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isConfirmedFailedCreationWait,
+  isLiveUploadAttempt,
   planCoreContributorReset,
 } from '../core-contributor-reset';
 
@@ -107,6 +108,14 @@ describe('planCoreContributorReset', () => {
       retryUpload: true,
       completeUpload: false,
     });
+  });
+
+  it('ignores upload completion from an older attempt after abandon', () => {
+    let attempt = 0;
+    const started = attempt;
+    attempt += 1;
+    expect(isLiveUploadAttempt(started, attempt)).toBe(false);
+    expect(isLiveUploadAttempt(attempt, attempt)).toBe(true);
   });
 
   it('does not restore a failed upload when there are no files to retry', () => {

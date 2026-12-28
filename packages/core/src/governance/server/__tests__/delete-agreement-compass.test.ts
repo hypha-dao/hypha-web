@@ -17,9 +17,38 @@ vi.mock(
   }),
 );
 
-import { deleteAgreementBySlug } from '../mutations';
+import {
+  CORE_CONTRIBUTOR_DELETE_RETRY_ERROR,
+  deleteAgreementBySlug,
+} from '../mutations';
 
 const SLUG = 'ratify-compass:-short-term-goals-b165f22d';
+
+function lockDocumentThenRole(
+  document: { id: number; web3ProposalId: number | null },
+  role: { status: string }[],
+) {
+  let locks = 0;
+  const lockOrder: string[] = [];
+  const select = () => ({
+    from: () => ({
+      where: () => ({
+        limit: () => ({
+          for: () => {
+            locks += 1;
+            if (locks === 1) {
+              lockOrder.push('document');
+              return [document];
+            }
+            lockOrder.push('role');
+            return role;
+          },
+        }),
+      }),
+    }),
+  });
+  return { select, lockOrder };
+}
 
 describe('deleteAgreementBySlug Compass restore', () => {
   beforeEach(() => {
@@ -31,16 +60,9 @@ describe('deleteAgreementBySlug Compass restore', () => {
 
   it('restores Compass sections before deleting the documents row', async () => {
     const order: string[] = [];
+    const locks = lockDocumentThenRole({ id: 6120, web3ProposalId: null }, []);
     const tx = {
-      select: () => ({
-        from: () => ({
-          where: () => ({
-            limit: () => ({
-              for: () => [],
-            }),
-          }),
-        }),
-      }),
+      select: locks.select,
       delete: () => {
         order.push('delete');
         return {
@@ -77,6 +99,7 @@ describe('deleteAgreementBySlug Compass restore', () => {
       { documentId: 6120 },
       { db: tx },
     );
+    expect(locks.lockOrder).toEqual(['document', 'role']);
     expect(order).toEqual(['restore', 'delete']);
   });
 
@@ -94,15 +117,8 @@ describe('deleteAgreementBySlug Compass restore', () => {
     );
 
     const tx = {
-      select: () => ({
-        from: () => ({
-          where: () => ({
-            limit: () => ({
-              for: () => [],
-            }),
-          }),
-        }),
-      }),
+      select: lockDocumentThenRole({ id: 6120, web3ProposalId: null }, [])
+        .select,
       delete: () => {
         throw new Error('Failed to delete agreement');
       },
@@ -143,15 +159,9 @@ describe('deleteAgreementBySlug Compass restore', () => {
   it('refuses to delete while an active core contributor role is locked', async () => {
     let deleted = false;
     const tx = {
-      select: () => ({
-        from: () => ({
-          where: () => ({
-            limit: () => ({
-              for: () => [{ status: 'active' }],
-            }),
-          }),
-        }),
-      }),
+      select: lockDocumentThenRole({ id: 6120, web3ProposalId: null }, [
+        { status: 'active' },
+      ]).select,
       delete: () => {
         deleted = true;
         return {
@@ -185,18 +195,15 @@ describe('deleteAgreementBySlug core contributor on-chain outcome', () => {
   function dbForProposedRole(
     lockedStatus: 'proposed' | 'active',
     onDeleted: () => void,
+    lockedWeb3ProposalId: number | null = 42,
   ) {
     let selects = 0;
+    const locks = lockDocumentThenRole(
+      { id: 6120, web3ProposalId: lockedWeb3ProposalId },
+      [{ status: lockedStatus }],
+    );
     const tx = {
-      select: () => ({
-        from: () => ({
-          where: () => ({
-            limit: () => ({
-              for: () => [{ status: lockedStatus }],
-            }),
-          }),
-        }),
-      }),
+      select: locks.select,
       delete: () => {
         onDeleted();
         return {
@@ -298,6 +305,26 @@ describe('deleteAgreementBySlug core contributor on-chain outcome', () => {
     ).rejects.toThrow(
       'An active core contributor role cannot be deleted with this proposal.',
     );
+    expect(deleted).toBe(false);
+  });
+
+  it('refuses to delete when the locked web3ProposalId differs from the checked id', async () => {
+    let deleted = false;
+    await expect(
+      deleteAgreementBySlug(
+        { slug: SLUG },
+        {
+          db: dbForProposedRole(
+            'proposed',
+            () => {
+              deleted = true;
+            },
+            99,
+          ),
+          readCoreContributorOnChainOutcome: async () => 'open',
+        },
+      ),
+    ).rejects.toThrow(CORE_CONTRIBUTOR_DELETE_RETRY_ERROR);
     expect(deleted).toBe(false);
   });
 });

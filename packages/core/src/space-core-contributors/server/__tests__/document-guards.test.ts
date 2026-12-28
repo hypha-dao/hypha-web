@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('drizzle-orm', () => ({
-  eq: vi.fn(),
-  and: vi.fn(),
-  ne: vi.fn(),
+  eq: vi.fn((col, val) => ({ op: 'eq', col, val })),
+  and: vi.fn((...parts) => ({ op: 'and', parts })),
+  ne: vi.fn((col, val) => ({ op: 'ne', col, val })),
 }));
 vi.mock('@hypha-platform/storage-postgres', () => ({
   documents: {
@@ -43,19 +43,26 @@ const HASH =
 function createDb(responses: unknown[][]) {
   let i = 0;
   let selectCalls = 0;
+  const wheres: unknown[] = [];
   const db = {
     select: () => {
       selectCalls += 1;
       return {
         from: () => ({
-          where: () => ({
-            limit: async () => responses[i++] ?? [],
-          }),
+          where: (clause: unknown) => {
+            wheres.push(clause);
+            return {
+              limit: async () => responses[i++] ?? [],
+            };
+          },
         }),
       };
     },
     get selectCalls() {
       return selectCalls;
+    },
+    get wheres() {
+      return wheres;
     },
   };
   return db;
@@ -109,7 +116,7 @@ describe('stripCoreContributorWeb3ProposalRewrite', () => {
     expect(db.selectCalls).toBe(0);
   });
 
-  it('drops a later web3ProposalId rewrite on a Core Contributor document', async () => {
+  it('throws when a later web3ProposalId differs from the stored id', async () => {
     await expect(
       stripCoreContributorWeb3ProposalRewrite(
         {
@@ -127,7 +134,51 @@ describe('stripCoreContributorWeb3ProposalRewrite', () => {
           ]),
         },
       ),
-    ).resolves.toEqual({ title: 'Rewrite' });
+    ).rejects.toThrow(
+      'This proposal is already linked to a different on-chain id.',
+    );
+  });
+
+  it('keeps a same-id retry and drops the id so ordinary edits still run', async () => {
+    await expect(
+      stripCoreContributorWeb3ProposalRewrite(
+        {
+          slug: 'cc',
+          fields: { web3ProposalId: 42, title: 'Retry' } as never,
+        },
+        {
+          db: dbOf([
+            [
+              {
+                label: CORE_CONTRIBUTOR_DOCUMENT_LABEL,
+                web3ProposalId: 42,
+              },
+            ],
+          ]),
+        },
+      ),
+    ).resolves.toEqual({ title: 'Retry' });
+  });
+
+  it('drops a null web3ProposalId on an already linked Core Contributor document', async () => {
+    await expect(
+      stripCoreContributorWeb3ProposalRewrite(
+        {
+          slug: 'cc',
+          fields: { web3ProposalId: null, title: 'Edit' } as never,
+        },
+        {
+          db: dbOf([
+            [
+              {
+                label: CORE_CONTRIBUTOR_DOCUMENT_LABEL,
+                web3ProposalId: 42,
+              },
+            ],
+          ]),
+        },
+      ),
+    ).resolves.toEqual({ title: 'Edit' });
   });
 
   it('does not strip web3ProposalId on other proposal types', async () => {
@@ -154,16 +205,33 @@ describe('stripCoreContributorWeb3ProposalRewrite', () => {
     ).rejects.toThrow('The on-chain proposal id is not valid.');
   });
 
-  it('rejects a first write of an id already stored on another document', async () => {
+  it('rejects a first write of an id already stored on another Core Contributor document', async () => {
+    const db = createDb([[firstWriteDoc], [{ id: 99 }]]);
     await expect(
       stripCoreContributorWeb3ProposalRewrite(
         { slug: 'cc', fields: { web3ProposalId: 42 } as never },
-        {
-          db: dbOf([[firstWriteDoc], [{ id: 99 }]]),
-        },
+        { db: db as never },
       ),
     ).rejects.toThrow(
       'This on-chain proposal is already linked to another document.',
+    );
+    expect(JSON.stringify(db.wheres[1])).toContain(
+      CORE_CONTRIBUTOR_DOCUMENT_LABEL,
+    );
+  });
+
+  it('does not treat another non-Core Contributor document as a duplicate id', async () => {
+    const db = createDb([[firstWriteDoc], []]);
+    await expect(
+      stripCoreContributorWeb3ProposalRewrite(
+        { slug: 'cc', fields: { web3ProposalId: 42 } as never },
+        { db: db as never },
+      ),
+    ).rejects.toThrow(
+      'The creation transaction is required to link this proposal.',
+    );
+    expect(JSON.stringify(db.wheres[1])).toContain(
+      CORE_CONTRIBUTOR_DOCUMENT_LABEL,
     );
   });
 

@@ -42,8 +42,8 @@ function sameAddress(left: string, right: string) {
 
 /**
  * Core Contributor vote outcomes are keyed by `documents.web3ProposalId`.
- * After this proposal's own chain id is stored, clients must not point the
- * document at a different proposal.
+ * After this proposal's own chain id is stored, a different incoming id is a
+ * conflict. Same-id retries and edits that omit the id still succeed.
  *
  * The first numeric write (the create-flow link) is kept only when a creation
  * transaction hash is supplied, its receipt decodes to `ProposalCreated` for
@@ -88,6 +88,14 @@ export async function stripCoreContributorWeb3ProposalRewrite(
     return fields;
   }
   if (doc.web3ProposalId != null) {
+    if (
+      fields.web3ProposalId != null &&
+      fields.web3ProposalId !== doc.web3ProposalId
+    ) {
+      throw new Error(
+        'This proposal is already linked to a different on-chain id.',
+      );
+    }
     const { web3ProposalId: _ignored, ...rest } = fields;
     return rest;
   }
@@ -106,7 +114,11 @@ export async function stripCoreContributorWeb3ProposalRewrite(
     .select({ id: documents.id })
     .from(documents)
     .where(
-      and(eq(documents.web3ProposalId, incoming), ne(documents.slug, slug)),
+      and(
+        eq(documents.web3ProposalId, incoming),
+        eq(documents.label, CORE_CONTRIBUTOR_DOCUMENT_LABEL),
+        ne(documents.slug, slug),
+      ),
     )
     .limit(1);
   if (taken) {

@@ -215,6 +215,9 @@ export const updateAgreementBySlug = async (
     : updatedAgreement;
 };
 
+export const CORE_CONTRIBUTOR_DELETE_RETRY_ERROR =
+  'This core contributor proposal changed while deleting. Retry the request.';
+
 export type CoreContributorOnChainOutcome = 'accepted' | 'open';
 
 export type ReadCoreContributorOnChainOutcome = (args: {
@@ -268,10 +271,12 @@ export const deleteAgreementBySlug = async (
     .from(spaceCoreContributors)
     .where(eq(spaceCoreContributors.documentId, existing.id))
     .limit(1);
-  if (
+  const checkedWeb3ProposalId =
     roleBefore?.status === 'proposed' &&
     typeof existing.web3ProposalId === 'number'
-  ) {
+      ? existing.web3ProposalId
+      : null;
+  if (checkedWeb3ProposalId != null) {
     if (existing.spaceId == null) {
       throw new Error(
         'Could not verify this core contributor proposal on chain.',
@@ -288,7 +293,7 @@ export const deleteAgreementBySlug = async (
       );
     }
     const outcome = await readCoreContributorOnChainOutcome({
-      web3ProposalId: existing.web3ProposalId,
+      web3ProposalId: checkedWeb3ProposalId,
       web3SpaceId: space.web3SpaceId,
     });
     if (outcome == null) {
@@ -304,15 +309,21 @@ export const deleteAgreementBySlug = async (
   }
 
   const run = async (tx: DatabaseInstance) => {
-    // Compass / quests: restore or drop the proposed card before ON DELETE SET NULL.
-    await restoreSpaceContextSectionsAfterWithdrawnProposal(
-      { documentId: existing.id },
-      { db: tx },
-    );
-    await deleteUnacceptedProposedQuestByDocumentId(
-      { documentId: existing.id },
-      { db: tx },
-    );
+    // Lock the document first so a concurrent first-id write waits on the
+    // same row the link update takes, then lock the role. Role-then-document
+    // can deadlock with that write.
+    const [locked] = await tx
+      .select({
+        id: documents.id,
+        web3ProposalId: documents.web3ProposalId,
+      })
+      .from(documents)
+      .where(eq(documents.id, existing.id))
+      .limit(1)
+      .for('update');
+    if (!locked) {
+      throw new Error('Failed to delete agreement');
+    }
 
     const [role] = await tx
       .select({ status: spaceCoreContributors.status })
@@ -325,6 +336,23 @@ export const deleteAgreementBySlug = async (
         'An active core contributor role cannot be deleted with this proposal.',
       );
     }
+    if (
+      role?.status === 'proposed' &&
+      typeof locked.web3ProposalId === 'number' &&
+      locked.web3ProposalId !== checkedWeb3ProposalId
+    ) {
+      throw new Error(CORE_CONTRIBUTOR_DELETE_RETRY_ERROR);
+    }
+
+    // Compass / quests: restore or drop the proposed card before ON DELETE SET NULL.
+    await restoreSpaceContextSectionsAfterWithdrawnProposal(
+      { documentId: existing.id },
+      { db: tx },
+    );
+    await deleteUnacceptedProposedQuestByDocumentId(
+      { documentId: existing.id },
+      { db: tx },
+    );
 
     const deleted = await tx
       .delete(documents)

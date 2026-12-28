@@ -28,7 +28,10 @@ import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useAgreementMutationsWeb3Rpc } from './useAgreementMutations.web3.rsc';
 import { requireOnChainProposal } from '../space-not-on-chain';
 import { persistedWeb3ProposalIdFrom } from '../../web3-proposal-id';
-import { planCoreContributorReset } from './core-contributor-reset';
+import {
+  isLiveUploadAttempt,
+  planCoreContributorReset,
+} from './core-contributor-reset';
 
 type CreateCoreContributorArg = z.infer<typeof schemaCreateAgreement> & {
   web3SpaceId?: number;
@@ -143,6 +146,7 @@ export const useCreateCoreContributorOrchestrator = ({
   const lastFilesRef = React.useRef<z.infer<
     typeof schemaCreateAgreementFiles
   > | null>(null);
+  const uploadAttemptRef = React.useRef(0);
   const [linkedWeb3ProposalId, setLinkedWeb3ProposalId] = React.useState<
     number | undefined
   >();
@@ -222,6 +226,7 @@ export const useCreateCoreContributorOrchestrator = ({
       const chainAlreadySent =
         existingChainId != null || web3.createAgreementHash != null;
       let chainSubmitted = chainAlreadySent;
+      const attempt = uploadAttemptRef.current;
 
       try {
         if (typeof documentId !== 'number') {
@@ -269,12 +274,18 @@ export const useCreateCoreContributorOrchestrator = ({
         if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
+          if (!isLiveUploadAttempt(attempt, uploadAttemptRef.current)) {
+            return;
+          }
           completeTask('UPLOAD_FILES');
-        } else {
+        } else if (isLiveUploadAttempt(attempt, uploadAttemptRef.current)) {
           startTask('UPLOAD_FILES');
           completeTask('UPLOAD_FILES');
         }
       } catch (err) {
+        if (!isLiveUploadAttempt(attempt, uploadAttemptRef.current)) {
+          throw err;
+        }
         if (chainSubmitted) {
           errorTask(
             'UPLOAD_FILES',
@@ -372,6 +383,7 @@ export const useCreateCoreContributorOrchestrator = ({
     setCurrentAction(undefined);
     resetTasks();
     if (plan.kind === 'abandon') {
+      uploadAttemptRef.current += 1;
       web2.resetCreateAgreementMutation();
       web3.resetCreateAgreementMutation();
       createdWeb2Ref.current = {};
@@ -388,16 +400,23 @@ export const useCreateCoreContributorOrchestrator = ({
     if (plan.completeUpload) {
       completeTask('UPLOAD_FILES');
     } else if (plan.retryUpload && files && slug) {
+      uploadAttemptRef.current += 1;
+      const attempt = uploadAttemptRef.current;
       startTask('UPLOAD_FILES');
       void agreementFiles.upload(files, slug).then(
-        () => completeTask('UPLOAD_FILES'),
-        (err) =>
+        () => {
+          if (!isLiveUploadAttempt(attempt, uploadAttemptRef.current)) return;
+          completeTask('UPLOAD_FILES');
+        },
+        (err) => {
+          if (!isLiveUploadAttempt(attempt, uploadAttemptRef.current)) return;
           errorTask(
             'UPLOAD_FILES',
             err instanceof Error
               ? err.message
               : 'Failed to save proposal media',
-          ),
+          );
+        },
       );
     }
     if (linkSucceededRef.current) {
