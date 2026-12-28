@@ -13,6 +13,7 @@ describe('labelInboxSpaces', () => {
           parentId: null,
           chatRoomId: '!root:hs',
           logoUrl: null,
+          web3SpaceId: 1,
         },
         {
           id: 2,
@@ -21,6 +22,7 @@ describe('labelInboxSpaces', () => {
           parentId: 1,
           chatRoomId: '!space:hs',
           logoUrl: null,
+          web3SpaceId: 2,
         },
       ],
       new Set([2]),
@@ -33,6 +35,7 @@ describe('labelInboxSpaces', () => {
         parentId: 1,
         chatRoomId: '!space:hs',
         logoUrl: null,
+        web3SpaceId: 2,
         rootSlug: 'hypha',
         rootTitle: 'Hypha',
       },
@@ -49,6 +52,7 @@ describe('labelInboxSpaces', () => {
           parentId: null,
           chatRoomId: '!root:hs',
           logoUrl: 'https://example.com/hypha.png',
+          web3SpaceId: 1,
         },
         {
           id: 2,
@@ -57,6 +61,7 @@ describe('labelInboxSpaces', () => {
           parentId: 1,
           chatRoomId: '!energy:hs',
           logoUrl: null,
+          web3SpaceId: 2,
         },
       ],
       new Set([2]),
@@ -74,6 +79,7 @@ describe('labelInboxSpaces', () => {
         parentId: 99,
         chatRoomId: null,
         logoUrl: null,
+        web3SpaceId: null,
       },
     ]);
     expect(space?.rootSlug).toBe('circle');

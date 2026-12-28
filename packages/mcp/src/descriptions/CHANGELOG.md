@@ -3,9 +3,25 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
-## 1.29.0
+## 1.32.0
 
 - Core contributor activity: new read tools `hypha_list_core_contributors` (people who hold a core contributor role, by `handle`, never by id) and `hypha_list_core_contributor_updates` (that person’s activity, newest first, with optional `since`/`until` for a time window). New write tool, offered only while writes are on and with `core-contributors:write`: `hypha_post_core_contributor_update` (the signed-in person posts to their own activity only; the same text within 10 minutes returns the existing update; cannot be edited or removed). New error texts and a step-up text for `core-contributors:write`. The agent guide and copyable skill name how to find people, read a time window, and post only to the signed-in person’s own feed.
+
+## 1.31.0
+
+- Connected apps with a space choice (`spaceGrants` is a list, not all spaces) only see space-bound Messages chats in spaces chosen for this app, the same closed rule as discussions: space channels, public rooms, signals, proposals, quests (including listed unjoined quest rows), Pipeline, Compass, and Ecosystems. Direct and Network are not owned by a space and stay. A named `chatId` in an ungranted space answers as not found. Server instructions and both Messages tools say so.
+
+## 1.30.0
+
+- `hypha_list_chats` and `hypha_list_chat_messages` now cover the full Messages inbox the user sees in Hypha (Direct, Spaces, Ecosystems, Network), not only direct messages and group chats. New `context` input (`all`, `direct`, `spaces`, `ecosystem`, `network`) matches the Messages switcher; `kind` includes space channels, signals, proposals, quests, Pipeline, Compass, ecosystem and network rooms. Each item names its `context` and a `url` back to that chat in Hypha. Quest-task rooms stay out; unjoined quest channels can be listed but not read. Time windows, paging and read-only access are unchanged.
+
+## 1.29.1
+
+- `hypha_list_chat_messages`: poll from the previous result’s `until`, not `asOf` (`asOf` is when the read started). The paging cursor keeps that window so later pages do not shift as time passes.
+
+## 1.29.0
+
+- New read tools `hypha_list_chats` and `hypha_list_chat_messages`: the signed-in user’s Hypha Messages (direct messages and group chats), not a space’s Signals or Compass discussions. List chats with `kind` (`dm` or `group`), who is in them (profile name and handle), and a link; read messages in a time window (`lookbackHours`, default 24; `since` for polling from a timestamp; `until`; when both `since` and `lookbackHours` are set the later start wins), newest first, paged, with sender, time, text and a link. Access is the chats they have joined in Hypha; archived groups are left out of the list and of an unscoped read, and can still be read by `chatId`. Reading never sends and never joins. New error texts when chat is not connected, for a bad `chatId`, and for an empty time window.
 
 ## 1.28.0
 

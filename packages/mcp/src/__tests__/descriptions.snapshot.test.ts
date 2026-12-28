@@ -32,6 +32,8 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_list_proposals',
       'hypha_get_my_membership',
       'hypha_list_members',
+      'hypha_list_chats',
+      'hypha_list_chat_messages',
       'hypha_get_my_vote',
       'hypha_list_signals',
       'hypha_get_signal',
@@ -83,7 +85,7 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_delete_deal',
       'hypha_post_core_contributor_update',
     ]);
-    expect(names).toHaveLength(43);
+    expect(names).toHaveLength(45);
   });
 
   it('with writes off, every tool is read-only and closed-world', async () => {
@@ -187,7 +189,9 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
         t.name === 'hypha_list_quest_tasks' ||
         t.name === 'hypha_get_quest_task' ||
         t.name === 'hypha_list_quest_drafts' ||
-        t.name === 'hypha_get_quest_draft'
+        t.name === 'hypha_get_quest_draft' ||
+        t.name === 'hypha_list_chats' ||
+        t.name === 'hypha_list_chat_messages'
       ) {
         continue;
       }

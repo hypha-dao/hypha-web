@@ -22,6 +22,7 @@ describe('consent text of spaces:read', () => {
     for (const word of ['members', 'proposals', 'votes', 'quests'])
       expect(covers).toContain(word);
     expect(covers).toMatch(/signals and discussions/i);
+    expect(covers).toMatch(/Messages \(direct, spaces, ecosystems, network\)/);
     expect(help).toMatch(/provider of the AI app/i);
     // The row already carries the read-only tag, so the small text does not repeat it.
     expect(covers).not.toMatch(/read-only/i);
@@ -44,6 +45,22 @@ describe('consent text of spaces:read', () => {
           expect(copy[key], `${locale}.${key}`).not.toBe(english[key]);
       }
       expect(copy.covers).not.toMatch(/public activity|öffentliche Aktivität/i);
+    }
+  });
+
+  it('every locale names Messages among what spaces:read covers', () => {
+    const messages: Record<(typeof LOCALES)[number], RegExp> = {
+      en: /Messages/,
+      de: /Nachrichten/,
+      es: /Mensajes/,
+      fr: /Messages/,
+      mk: /Пораки/,
+      nl: /Berichten/,
+      no: /meldingene/,
+      pt: /Mensagens/,
+    };
+    for (const locale of LOCALES) {
+      expect(read(locale).covers, locale).toMatch(messages[locale]);
     }
   });
 });

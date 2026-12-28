@@ -1,11 +1,15 @@
 /**
  * Map Hypha.API community metrics onto the space-energy telemetry payload.
  *
- * Ponta do Sol (`factoryCommunityId` 2) is served from
+ * Ponta do Sol (`factoryCommunityId` 2) and Netherlands-001
+ * (`factoryCommunityId` 9) are served from
  * `GET /v1/communities/{id}/metrics?period=day|7d|30d|90d|12w|12m` instead of
- * Azure `accounting.interval_readings`. Rolling windows match the chart tabs
- * (`1d` stays hourly `day`). Per-source solar is `productionBySource`; battery
- * discharge is `batteryDischargeBySource` and is never folded into solar.
+ * Azure `accounting.interval_readings`. Hypha.API community ids can differ
+ * from the on-chain factory id — Netherlands-001 is factory 9 and Hypha.API
+ * 6. Factory community 6 is a different Azure-backed community and is not
+ * routed here. Rolling windows match the chart tabs (`1d` stays hourly
+ * `day`). Per-source solar is `productionBySource`; battery discharge is
+ * `batteryDischargeBySource` and is never folded into solar.
  * Community-wide `consumptionByMeter` is still optional — keep the existing
  * placeholder when it is absent. Member-scoped requests fill
  * `memberConsumption` / `memberSummary` instead.
@@ -26,6 +30,28 @@ import type {
 /** On-chain / Azure `community_id` for Ponta do Sol. */
 export const HYPHA_ENERGY_METRICS_COMMUNITY_ID = 2;
 
+/** On-chain / Azure `community_id` for Netherlands-001. */
+export const NETHERLANDS_001_FACTORY_COMMUNITY_ID = 9;
+
+/**
+ * Hypha.API `/v1/communities/{id}` for Netherlands-001 (`id: 6` with
+ * `factoryCommunityId: 9`). Requests for factory 9 must use this id; factory
+ * 6 stays on Azure.
+ */
+export const NETHERLANDS_001_HYPHA_API_COMMUNITY_ID = 6;
+
+/**
+ * Factory `community_id` → Hypha.API path id. Communities not listed stay on
+ * Azure `interval_readings`.
+ */
+const HYPHA_API_COMMUNITY_BY_FACTORY_ID = new Map<number, number>([
+  [HYPHA_ENERGY_METRICS_COMMUNITY_ID, HYPHA_ENERGY_METRICS_COMMUNITY_ID],
+  [
+    NETHERLANDS_001_FACTORY_COMMUNITY_ID,
+    NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
+  ],
+]);
+
 export const HYPHA_ENERGY_METRICS_PERIODS = [
   'day',
   '7d',
@@ -39,7 +65,15 @@ export type HyphaEnergyMetricsPeriod =
   (typeof HYPHA_ENERGY_METRICS_PERIODS)[number];
 
 export function usesHyphaEnergyMetricsApi(communityId: number): boolean {
-  return communityId === HYPHA_ENERGY_METRICS_COMMUNITY_ID;
+  return HYPHA_API_COMMUNITY_BY_FACTORY_ID.has(communityId);
+}
+
+/** Hypha.API community id for a factory `community_id`. */
+export function hyphaApiCommunityId(factoryCommunityId: number): number {
+  return (
+    HYPHA_API_COMMUNITY_BY_FACTORY_ID.get(factoryCommunityId) ??
+    factoryCommunityId
+  );
 }
 
 /**

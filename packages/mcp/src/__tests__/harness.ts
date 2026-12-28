@@ -144,6 +144,10 @@ export function makeDeps(
     questDraftUrl: (space, id) =>
       `https://app.example/en/dho/${space}/quests/new?draft=${id}`,
     personUrl: (slug) => `https://app.example/en/profile/${slug}`,
+    chatUrl: (roomId, messageId) =>
+      `https://app.example/en/messages?chat=${encodeURIComponent(roomId)}${
+        messageId ? `&msg=${encodeURIComponent(messageId)}` : ''
+      }`,
     compassUrl: (space, key) =>
       `https://app.example/en/dho/${space}/compass${
         key ? `?section=${key}` : ''

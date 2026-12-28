@@ -30,6 +30,10 @@ import type {
   CommentedSignal,
   ListMembersInput,
   ListMembersData,
+  ListChatsInput,
+  ListChatsData,
+  ListChatMessagesInput,
+  ListChatMessagesData,
   CreateQuestDraftInput,
   CreatedQuestDraft,
   PostQuestUpdateInput,
@@ -186,6 +190,14 @@ export type McpFeatures = {
     input: ListMembersInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: ListMembersData } | Failure>;
+  listChats(
+    input: ListChatsInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListChatsData } | Failure>;
+  listChatMessages(
+    input: ListChatMessagesInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListChatMessagesData } | Failure>;
   /** The writes (#2744, #2775); only reached while `writesEnabled` is true. */
   createSignal(
     input: CreateSignalInput,
@@ -357,6 +369,8 @@ export type McpDeps = {
   signalUrl(spaceSlug: string, signalSlug: string): string;
   /** Link to a person's profile page, built from their profile slug and the app base URL. */
   personUrl(personSlug: string): string;
+  /** Link to a Messages chat, built from the room id and the app base URL; optional message. */
+  chatUrl(roomId: string, messageId?: string): string;
   /** Link to a quest page, built from the two slugs and the app base URL, never from content. */
   questUrl(spaceSlug: string, questSlug: string): string;
   /** Link to a quest task page, built from the three slugs and the app base URL. */

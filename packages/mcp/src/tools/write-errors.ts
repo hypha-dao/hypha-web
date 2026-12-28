@@ -185,6 +185,32 @@ export const discussionFailureText = (failure: Failure): string =>
     : writeFailureText(failure, ERRORS.commentRateLimited);
 
 /**
+ * The text of a failed Messages read: a chat that is not connected says why, by cause;
+ * a bad window or cursor is named; anything else reads as for any read.
+ */
+export function messagesFailureText(failure: Failure): string {
+  if (
+    failure.code === 'discussion_unavailable' &&
+    failure.field === 'not_linked'
+  ) {
+    return failure.reason === 'environment_unknown' ||
+      failure.reason === 'token_unreadable' ||
+      failure.reason === 'identity_mismatch'
+      ? ERRORS.messagesNotLinked.unmatched
+      : failure.reason === 'session_failed'
+      ? ERRORS.messagesNotLinked.session_failed
+      : ERRORS.messagesNotLinked.no_account;
+  }
+  if (failure.code === 'invalid_input' && failure.field === 'cursor') {
+    return ERRORS.invalidCursor;
+  }
+  if (failure.code === 'invalid_input' && failure.field === 'until') {
+    return ERRORS.invalidTimeWindow;
+  }
+  return failureText(failure);
+}
+
+/**
  * The text of a refusal of the Compass writes. Compass-specific codes first; discussion
  * refusals use Compass wording so they name the section, not a signal.
  */
