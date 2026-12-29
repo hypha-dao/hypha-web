@@ -450,6 +450,27 @@ describe('useSpaceEnergyTelemetry', () => {
     expect(result.current.isLoading).toBe(false);
   });
 
+  it('appends member wallet and device ids to the telemetry query', async () => {
+    renderHook(
+      () =>
+        useSpaceEnergyTelemetry('30d', 'ponta-do-sol-energy-community', {
+          refreshInterval: 0,
+          member: '0x1E7333eBEFa2CBd17b06AE2d88008Af914750732',
+          deviceIds: [1, 11, 1],
+        }),
+      { wrapper },
+    );
+    await advance(0);
+    expect(pending).toHaveLength(1);
+    expect(pending[0]!.url).toContain(
+      '/ponta-do-sol-energy-community/energy/telemetry?period=30d',
+    );
+    expect(pending[0]!.url).toContain(
+      'member=0x1e7333ebefa2cbd17b06ae2d88008af914750732',
+    );
+    expect(pending[0]!.url).toContain('deviceIds=1%2C11');
+  });
+
   it('does not request while disabled', async () => {
     const { rerender } = renderHook(
       ({ enabled }: { enabled: boolean }) =>

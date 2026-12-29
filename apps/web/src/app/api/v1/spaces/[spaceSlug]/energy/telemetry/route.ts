@@ -3,12 +3,13 @@ import {
   findSpaceBySlug,
   findEnergyCommunityBySpaceId,
   fetchEnergyTelemetry,
+  hyphaEnergyDeviceIdsQuery,
   hyphaEnergyMemberQuery,
   isEnergyDbConfigured,
   isHyphaEnergyApiConfigured,
   isTransientEnergyTelemetryError,
   parseEnergyTelemetryPeriod,
-  usesHyphaEnergyMetricsApi,
+  resolveHyphaApiCommunityId,
   ENERGY_TELEMETRY_SWR_FRESH_MS,
   ENERGY_TELEMETRY_SWR_MAX_STALE_MS,
   ENERGY_TELEMETRY_SWR_TTL_SECONDS,
@@ -72,6 +73,9 @@ export async function GET(
   const member = hyphaEnergyMemberQuery(
     request.nextUrl.searchParams.get('member'),
   );
+  const deviceIds = hyphaEnergyDeviceIdsQuery(
+    request.nextUrl.searchParams.get('deviceIds'),
+  );
 
   try {
     const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
@@ -101,22 +105,42 @@ export async function GET(
     }
 
     const communityId = mapping.factoryCommunityId;
+    const apiCommunityId = await resolveHyphaApiCommunityId(communityId);
 
     const useHyphaMetrics =
-      usesHyphaEnergyMetricsApi(communityId) && isHyphaEnergyApiConfigured();
+      apiCommunityId != null && isHyphaEnergyApiConfigured();
 
     if (!isEnergyDbConfigured() && !useHyphaMetrics) {
       return NextResponse.json(
-        await fetchEnergyTelemetry({ communityId, period }),
+        await fetchEnergyTelemetry({
+          communityId,
+          period,
+          apiCommunityId: apiCommunityId ?? null,
+        }),
       );
     }
 
+    const memberScope = useHyphaMetrics ? member : undefined;
+    const deviceScope = useHyphaMetrics ? deviceIds : undefined;
     const telemetry = await readStaleWhileRevalidate({
-      key: energyTelemetrySwrCacheKey(communityId, period, member),
+      key: energyTelemetrySwrCacheKey(
+        communityId,
+        period,
+        memberScope,
+        deviceScope,
+        apiCommunityId,
+      ),
       freshMs: ENERGY_TELEMETRY_SWR_FRESH_MS,
       maxStaleMs: ENERGY_TELEMETRY_SWR_MAX_STALE_MS,
       ttlSeconds: ENERGY_TELEMETRY_SWR_TTL_SECONDS,
-      load: () => fetchEnergyTelemetry({ communityId, period, member }),
+      load: () =>
+        fetchEnergyTelemetry({
+          communityId,
+          period,
+          member: memberScope,
+          deviceIds: deviceScope,
+          apiCommunityId: apiCommunityId ?? null,
+        }),
       // Partial fills keep day-cache progress but must not pin incomplete
       // totals in the shared aggregate cache.
       shouldStore: (value) => value.partial !== true,

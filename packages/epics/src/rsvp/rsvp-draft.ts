@@ -6,6 +6,8 @@ import type { RsvpChoice, RsvpTracking, RsvpValues } from './rsvp-values';
  */
 export type RsvpDraft = {
   values?: RsvpValues;
+  /** The form the values were given to. */
+  formVersion?: string;
   tracking?: RsvpTracking;
   /** The values the guest set, where the form also shows one by itself. */
   chosen?: RsvpChoice[];

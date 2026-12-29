@@ -33,7 +33,12 @@ vi.mock('../../../common/server/privy-verified-email', () => ({
 }));
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
-import { getMyRsvp, getPublicRsvpEvent, saveMyRsvp } from '../rsvp';
+import {
+  getMyRsvp,
+  getPublicRsvpEvent,
+  joinMyRsvpLive,
+  saveMyRsvp,
+} from '../rsvp';
 
 const TEST_DB_URL = process.env.RSVP_TEST_DATABASE_URL;
 const JOIN_URL = 'https://meet.example.com/join-link-sentinel';
@@ -46,10 +51,12 @@ const form = {
   texts: {
     en: {
       title: 'Episode',
+      participantsConsent: 'Share my first name.',
       questions: { journey: { label: 'Journey' }, why_here: { label: 'Why' } },
     },
     pt: {
       title: 'Episódio',
+      participantsConsent: 'Partilhar o meu nome.',
       questions: {
         journey: { label: 'Percurso' },
         why_here: { label: 'Porquê' },
@@ -230,6 +237,7 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       answers: { journey: 3, why_here: 'first' },
     });
     const [first] = await rowsOf('guest');
+    expect(first.participants_consent_at).not.toBeNull();
     await save('guest', {
       attendance: 'recording',
       lang: 'pt',
@@ -247,6 +255,78 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       participants_consent_at: null,
     });
     expect(second.contact_consent_at).not.toBeNull();
+  });
+
+  it('joins live without touching anything else, and only from the recording', async () => {
+    const join = async (name: string) =>
+      valueOf(
+        await joinMyRsvpLive(
+          {
+            eventSlug: 'episode',
+            sub: `rsvp-test-${name}`,
+            body: { attendance: 'both' },
+          },
+          ctx,
+        ),
+      );
+    await save('guest', {
+      attendance: 'recording',
+      contactConsent: true,
+      participantsConsent: true,
+      answers: { journey: 3 },
+      ref: 'nobody',
+    });
+    await save('live');
+    await save('other', { attendance: 'recording' });
+    const [before] = await rowsOf('guest');
+    expect((await join('guest')).registration?.attendance).toBe('both');
+    const [after] = await rowsOf('guest');
+    expect(after).toEqual({
+      ...before,
+      attendance: 'both',
+      updated_at: after.updated_at,
+    });
+    expect((await join('live')).registration?.attendance).toBe('live');
+    expect(await rowsOf('other')).toMatchObject([{ attendance: 'recording' }]);
+  });
+
+  it('does not join live when the event ends while it waits for the row', async () => {
+    const join = (name: string) =>
+      joinMyRsvpLive(
+        {
+          eventSlug: 'episode',
+          sub: `rsvp-test-${name}`,
+          body: { attendance: 'both' },
+        },
+        ctx,
+      );
+    expect(await join('nobody')).toEqual({
+      ok: false,
+      error: 'not_registered',
+    });
+    await save('guest', { attendance: 'recording' });
+    const [before] = await rowsOf('guest');
+    const endsAt = new Date(Date.now() + 5_000);
+    await pool.query(
+      `UPDATE rsvp_events SET starts_at = $1::timestamptz - interval '1 hour', ends_at = $1`,
+      [endsAt],
+    );
+    const other = await pool.connect();
+    try {
+      await other.query('BEGIN');
+      await other.query(
+        `SELECT 1 FROM rsvp_registrations WHERE sub = 'rsvp-test-guest' FOR UPDATE`,
+      );
+      const waiting = join('guest');
+      await new Promise((done) =>
+        setTimeout(done, endsAt.getTime() - Date.now() + 500),
+      );
+      await other.query('COMMIT');
+      expect(await waiting).toEqual({ ok: false, error: 'event_ended' });
+    } finally {
+      other.release();
+    }
+    expect(await rowsOf('guest')).toEqual([before]);
   });
 
   it('keeps the first referrer and UTM values on later edits', async () => {

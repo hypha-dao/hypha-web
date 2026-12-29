@@ -11,6 +11,14 @@ update and a line here (K31).
 
 - Core contributor activity: new read tools `hypha_list_core_contributors` (people who hold a core contributor role, by `handle`, never by id) and `hypha_list_core_contributor_updates` (that person’s activity, newest first, with optional `since`/`until` for a time window). New write tool, offered only while writes are on and with `core-contributors:write`: `hypha_post_core_contributor_update` (the signed-in person posts to their own activity only; the same text within 10 minutes returns the existing update; cannot be edited or removed). New error texts and a step-up text for `core-contributors:write`. The agent guide and copyable skill name how to find people, read a time window, and post only to the signed-in person’s own feed.
 
+## 1.31.2
+
+- Pipeline country fields (`hypha_list_deals`, `hypha_create_deal`, `hypha_update_deal`) accept `GB` (United Kingdom) and the exceptionally reserved `EU` (European Union), not only ISO 3166-1 countries.
+
+## 1.31.1
+
+- `mention` of `hypha_create_signal` and `hypha_comment_signal` no longer publishes a `pattern`: ChatGPT refused it and then listed no Hypha tool (#3132). The server runs the same check, and a refused handle now says what to pass instead.
+
 ## 1.31.0
 
 - Connected apps with a space choice (`spaceGrants` is a list, not all spaces) only see space-bound Messages chats in spaces chosen for this app, the same closed rule as discussions: space channels, public rooms, signals, proposals, quests (including listed unjoined quest rows), Pipeline, Compass, and Ecosystems. Direct and Network are not owned by a space and stay. A named `chatId` in an ungranted space answers as not found. Server instructions and both Messages tools say so.

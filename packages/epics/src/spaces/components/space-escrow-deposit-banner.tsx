@@ -10,15 +10,16 @@ import { Button } from '@hypha-platform/ui';
 import { formatCurrencyValue } from '@hypha-platform/ui-utils';
 import {
   buildExchangeDepositEscrowMarker,
-  getProposalFromLogs,
+  isProposalTransactionRevertedError,
+  linkDocumentToOnChainProposal,
   PendingEscrowDeposit,
-  publicClient,
+  requireSubmittedTxHash,
   useAgreementMutationsWeb2Rsc,
   useJwt,
   useMe,
   useSpaceBySlug,
   useSpaceExchangeDepositProposalMutation,
-  web3ProposalIdForDb,
+  type PendingOnChainLink,
 } from '@hypha-platform/core/client';
 import { useTranslations } from 'next-intl';
 import { useNameForAddress } from '../../governance/hooks';
@@ -34,6 +35,10 @@ type Props = {
   spaceSlug: string;
   /** Locale prefix for navigation (e.g. `en`). */
   lang: string;
+  pendingOnChainLink?: PendingOnChainLink | null;
+  onPendingOnChainLinkChange?: (pending: PendingOnChainLink | null) => void;
+  onPublishStart?: () => void;
+  onPublishEnd?: () => void;
   onProposalCreated?: () => void;
   /**
    * When the user clicks the dismiss "X" — the parent should remember the
@@ -66,11 +71,16 @@ export const SpaceEscrowDepositBanner = ({
   spaceDbId,
   spaceSlug,
   lang,
+  pendingOnChainLink: pendingOnChainLinkFromParent,
+  onPendingOnChainLinkChange,
+  onPublishStart,
+  onPublishEnd,
   onProposalCreated,
   onDismiss,
 }: Props) => {
   const t = useTranslations('Spaces');
   const tCommon = useTranslations('Common');
+  const tAgreementFlow = useTranslations('AgreementFlow');
   const { jwt } = useJwt();
   const { person } = useMe();
   const { space: activeSpace } = useSpaceBySlug(spaceSlug);
@@ -83,6 +93,17 @@ export const SpaceEscrowDepositBanner = ({
     useAgreementMutationsWeb2Rsc(jwt);
   const [isWaitingReceipt, setIsWaitingReceipt] = React.useState(false);
   const [localError, setLocalError] = React.useState<string | null>(null);
+  const [localPendingOnChainLink, setLocalPendingOnChainLink] =
+    React.useState<PendingOnChainLink | null>(null);
+  const pendingOnChainLink =
+    pendingOnChainLinkFromParent ?? localPendingOnChainLink;
+  const setPendingOnChainLink = React.useCallback(
+    (pending: PendingOnChainLink | null) => {
+      setLocalPendingOnChainLink(pending);
+      onPendingOnChainLinkChange?.(pending);
+    },
+    [onPendingOnChainLinkChange],
+  );
   const router = useRouter();
 
   const investment = isInvestmentDeposit(deposit);
@@ -93,13 +114,16 @@ export const SpaceEscrowDepositBanner = ({
 
   const handleClick = React.useCallback(async () => {
     setLocalError(null);
+    onPublishStart?.();
 
     if (!jwt) {
       setLocalError('You must be signed in to create a deposit proposal.');
+      onPublishEnd?.();
       return;
     }
     if (!person?.id) {
       setLocalError('Your member profile is not ready yet — please retry.');
+      onPublishEnd?.();
       return;
     }
 
@@ -146,10 +170,44 @@ export const SpaceEscrowDepositBanner = ({
       deposit.escrowId,
     )}`;
 
+    const finishLink = async (pending: PendingOnChainLink) => {
+      setIsWaitingReceipt(true);
+      await linkDocumentToOnChainProposal({
+        slug: pending.slug,
+        txHash: pending.txHash,
+        updateAgreementBySlug,
+      });
+      setPendingOnChainLink(null);
+      onProposalCreated?.();
+      router.push(`/${lang}/dho/${spaceSlug}/agreements`);
+    };
+
+    if (pendingOnChainLink) {
+      try {
+        await finishLink(pendingOnChainLink);
+      } catch (err) {
+        console.error('Space escrow deposit proposal failed:', err);
+        if (isProposalTransactionRevertedError(err)) {
+          const slug = pendingOnChainLink.slug;
+          setPendingOnChainLink(null);
+          try {
+            await deleteAgreementBySlug({ slug });
+          } catch (cleanupErr) {
+            console.error('Failed to clean up orphaned agreement:', cleanupErr);
+          }
+        }
+        setLocalError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setIsWaitingReceipt(false);
+        onPublishEnd?.();
+      }
+      return;
+    }
+
     // Create the web2 agreement FIRST so the proposal shows up in the
-    // agreements tab. If anything fails downstream we delete it again to keep
-    // the DB in sync with the on-chain state.
+    // agreements tab. If the chain write never starts, delete it again.
     let createdSlug: string | undefined;
+    let chainSubmitted = false;
     try {
       const created = await createAgreement({
         title,
@@ -159,46 +217,34 @@ export const SpaceEscrowDepositBanner = ({
         label: 'Exchange-Deposit',
       });
       createdSlug = created?.slug ?? undefined;
-
-      const hash = await createDepositProposal({
-        spaceId: web3SpaceId,
-        escrowId: deposit.escrowId,
-        payToken: deposit.payToken,
-        payAmount: deposit.payAmount,
-        title,
-        description,
-      });
-
-      if (hash) {
-        setIsWaitingReceipt(true);
-        const { logs } = await publicClient.waitForTransactionReceipt({
-          hash,
-        });
-        // Link the web2 agreement to the web3 proposal so it appears under
-        // the space's "agreements" tab like any other proposal.
-        try {
-          const event = getProposalFromLogs(logs);
-          const web3ProposalId = web3ProposalIdForDb(
-            event?.proposalId as bigint | undefined,
-          );
-          if (createdSlug) {
-            await updateAgreementBySlug({
-              slug: createdSlug,
-              web3ProposalId,
-            });
-          }
-        } catch (linkErr) {
-          console.error(
-            'Failed to link deposit proposal to agreement:',
-            linkErr,
-          );
-        }
+      if (!createdSlug) {
+        throw new Error('Agreement slug missing after create');
       }
-      onProposalCreated?.();
-      router.push(`/${lang}/dho/${spaceSlug}/agreements`);
+
+      const hash = requireSubmittedTxHash(
+        await createDepositProposal({
+          spaceId: web3SpaceId,
+          escrowId: deposit.escrowId,
+          payToken: deposit.payToken,
+          payAmount: deposit.payAmount,
+          title,
+          description,
+        }),
+      );
+      chainSubmitted = true;
+      const pending = { slug: createdSlug, txHash: hash };
+      setPendingOnChainLink(pending);
+      await finishLink(pending);
     } catch (err) {
       console.error('Space escrow deposit proposal failed:', err);
-      if (createdSlug) {
+      if (isProposalTransactionRevertedError(err) && createdSlug) {
+        setPendingOnChainLink(null);
+        try {
+          await deleteAgreementBySlug({ slug: createdSlug });
+        } catch (cleanupErr) {
+          console.error('Failed to clean up orphaned agreement:', cleanupErr);
+        }
+      } else if (createdSlug && !chainSubmitted) {
         try {
           await deleteAgreementBySlug({ slug: createdSlug });
         } catch (cleanupErr) {
@@ -208,6 +254,7 @@ export const SpaceEscrowDepositBanner = ({
       setLocalError(err instanceof Error ? err.message : String(err));
     } finally {
       setIsWaitingReceipt(false);
+      onPublishEnd?.();
     }
   }, [
     activeSpaceTitle,
@@ -219,9 +266,14 @@ export const SpaceEscrowDepositBanner = ({
     investment,
     jwt,
     lang,
+    onPendingOnChainLinkChange,
     onProposalCreated,
+    onPublishEnd,
+    onPublishStart,
+    pendingOnChainLink,
     person?.id,
     router,
+    setPendingOnChainLink,
     spaceDbId,
     spaceSlug,
     t,
@@ -238,7 +290,9 @@ export const SpaceEscrowDepositBanner = ({
     deposit.tokenBDecimals,
   )} ${deposit.tokenBSymbol || 'tokens'}`;
 
-  const actionLabel = isWaitingReceipt
+  const actionLabel = pendingOnChainLink
+    ? tAgreementFlow('loadingBackdrop.retryLink')
+    : isWaitingReceipt
     ? t('exchangeDepositProposalConfirming')
     : isCreatingDepositProposal
     ? t('exchangeDepositProposalCreating')

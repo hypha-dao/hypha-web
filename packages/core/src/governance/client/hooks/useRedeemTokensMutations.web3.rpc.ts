@@ -5,7 +5,7 @@ import useSWR from 'swr';
 import { useSmartWallets } from '@privy-io/react-auth/smart-wallets';
 import { encodeFunctionData, erc20Abi, parseUnits } from 'viem';
 
-import { getProposalFromLogs } from '../web3';
+import { requireProposalFromLogs } from '../web3';
 import {
   daoProposalsImplementationAbi,
   daoProposalsImplementationAddress,
@@ -227,7 +227,7 @@ export const useRedeemTokensMutationsWeb3Rpc = ({
       : null,
     async ([hash]) => {
       const { logs } = await publicClient.waitForTransactionReceipt({ hash });
-      return getProposalFromLogs(logs);
+      return requireProposalFromLogs(logs);
     },
   );
 

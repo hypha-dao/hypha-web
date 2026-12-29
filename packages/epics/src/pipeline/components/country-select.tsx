@@ -3,7 +3,11 @@
 import React from 'react';
 import { Check, Search } from 'lucide-react';
 import { ChevronDownIcon } from '@radix-ui/themes';
-import { COUNTRY_GROUPS } from '@hypha-platform/core/client';
+import {
+  countryDisplayName,
+  countryMatchesSearch,
+  listPipelineCountries,
+} from '@hypha-platform/core/client';
 import {
   Input,
   Popover,
@@ -11,6 +15,8 @@ import {
   PopoverTrigger,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
+import { useLocale } from 'next-intl';
+import { CountryFlag } from './country-flag';
 
 /** Match `@hypha-platform/ui` SelectTrigger sizing/look. */
 const TRIGGER_CLASS =
@@ -18,8 +24,7 @@ const TRIGGER_CLASS =
 
 type CountryOption = {
   code: string;
-  group: string;
-  searchText: string;
+  name: string;
 };
 
 type CountrySelectProps = {
@@ -56,6 +61,7 @@ export function CountrySelect({
   popoverModal = true,
   portalContainer,
 }: CountrySelectProps) {
+  const locale = useLocale();
   const [open, setOpen] = React.useState(false);
   const [searchTerm, setSearchTerm] = React.useState('');
   const searchInputRef = React.useRef<HTMLInputElement>(null);
@@ -65,38 +71,31 @@ export function CountrySelect({
       (countryFocus ?? []).map((c) => c.toUpperCase()).filter(Boolean),
     );
     const rows: CountryOption[] = [];
-    for (const [group, codes] of Object.entries(COUNTRY_GROUPS)) {
-      const filtered = allow.size
-        ? codes.filter((code) => allow.has(code))
-        : codes;
-      for (const code of filtered) {
-        rows.push({
-          code,
-          group,
-          searchText: `${group} ${code}`.toLowerCase(),
-        });
-      }
+    for (const country of listPipelineCountries(locale)) {
+      if (allow.size && !allow.has(country.code)) continue;
+      rows.push({
+        code: country.code,
+        name: country.name,
+      });
     }
     return rows;
-  }, [countryFocus]);
+  }, [countryFocus, locale]);
 
   const filtered = React.useMemo(() => {
     if (!searchTerm.trim()) return options;
-    const term = searchTerm.toLowerCase();
-    return options.filter((option) => option.searchText.includes(term));
+    return options.filter((option) =>
+      countryMatchesSearch(option.code, option.name, searchTerm),
+    );
   }, [options, searchTerm]);
 
-  const grouped = React.useMemo(() => {
-    const map = new Map<string, CountryOption[]>();
-    for (const option of filtered) {
-      const list = map.get(option.group) ?? [];
-      list.push(option);
-      map.set(option.group, list);
-    }
-    return [...map.entries()];
-  }, [filtered]);
-
-  const selected = options.find((option) => option.code === value) ?? null;
+  const selected =
+    options.find((option) => option.code === value) ??
+    (value
+      ? {
+          code: value,
+          name: countryDisplayName(value, locale),
+        }
+      : null);
 
   const select = React.useCallback(
     (code: string | null) => {
@@ -145,12 +144,19 @@ export function CountrySelect({
           disabled={disabled}
           className={cn(TRIGGER_CLASS, className)}
         >
-          <span className="truncate text-left">
-            {selected
-              ? `${selected.group}: ${selected.code}`
-              : value
-              ? value
-              : placeholder}
+          <span className="flex min-w-0 items-center gap-2 truncate text-left">
+            {selected ? (
+              <>
+                <CountryFlag
+                  code={selected.code}
+                  className="h-3 w-[1.125rem] shrink-0"
+                  title={selected.name}
+                />
+                <span className="truncate">{selected.name}</span>
+              </>
+            ) : (
+              placeholder
+            )}
           </span>
           <span className="w-2 shrink-0">
             <ChevronDownIcon className="size-2" />
@@ -212,45 +218,46 @@ export function CountrySelect({
               </button>
             ) : null}
 
-            {grouped.length === 0 ? (
+            {filtered.length === 0 ? (
               <p className="px-2 py-3 text-2 text-neutral-11">
                 {emptyListMessage}
               </p>
             ) : (
-              grouped.map(([group, codes]) => (
-                <div key={group} className="mb-1">
-                  <div className="px-2 py-1 text-1 font-medium uppercase tracking-wide text-neutral-10">
-                    {group}
-                  </div>
-                  {codes.map((option) => {
-                    const isSelected = value === option.code;
-                    return (
-                      <button
-                        key={option.code}
-                        type="button"
-                        className={cn(
-                          'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-2 hover:bg-accent-3',
-                          isSelected && 'bg-accent-3/60',
-                        )}
-                        onPointerDown={(event) =>
-                          onOptionPointerDown(event, option.code)
-                        }
-                        onKeyDown={(event) =>
-                          onOptionKeyDown(event, option.code)
-                        }
-                      >
-                        <span className="flex-1 truncate">{option.code}</span>
-                        <Check
-                          className={cn(
-                            'ml-auto size-3.5',
-                            isSelected ? 'opacity-100' : 'opacity-0',
-                          )}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              ))
+              filtered.map((option) => {
+                const isSelected = value === option.code;
+                return (
+                  <button
+                    key={option.code}
+                    type="button"
+                    className={cn(
+                      'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-2 hover:bg-accent-3',
+                      isSelected && 'bg-accent-3/60',
+                    )}
+                    onPointerDown={(event) =>
+                      onOptionPointerDown(event, option.code)
+                    }
+                    onKeyDown={(event) => onOptionKeyDown(event, option.code)}
+                  >
+                    <CountryFlag
+                      code={option.code}
+                      className="h-3 w-[1.125rem] shrink-0"
+                      title={option.name}
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {option.name}
+                    </span>
+                    <span className="shrink-0 text-1 text-neutral-10">
+                      {option.code}
+                    </span>
+                    <Check
+                      className={cn(
+                        'ml-auto size-3.5',
+                        isSelected ? 'opacity-100' : 'opacity-0',
+                      )}
+                    />
+                  </button>
+                );
+              })
             )}
           </div>
         </div>

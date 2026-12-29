@@ -1515,7 +1515,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Mantén esta ventana abierta hasta que terminemos.",
       "errorTitle": "Algo salió mal",
-      "resetButton": "Restablecer"
+      "resetButton": "Restablecer",
+      "txSubmittedNotLinked": "La transacción se envió, pero aún no está vinculada a este documento. Reintenta el vínculo — no publiques de nuevo.",
+      "txSubmittedRetryLink": "La transacción se envió. Reintenta el vínculo antes de crear otra propuesta.",
+      "linkingAgreement": "Vinculando el acuerdo...",
+      "retryLink": "Reintentar vínculo"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Creando acuerdo...",
@@ -5503,6 +5507,8 @@
       "batteryTitle": "Batería de {name}",
       "sharedOnward": "Compartido con hogares cercanos",
       "youAdded": "Añadiste {value} kWh",
+      "notMember": "Todavía no eres miembro de energía de este espacio.",
+      "noMeter": "Todavía no hay ningún contador vinculado a tu cuenta.",
       "overThisPeriod": "En este periodo",
       "kwhUnit": "kWh",
       "chartName": "Energía a lo largo del tiempo",
@@ -6918,11 +6924,20 @@
         },
         "add": {
           "title": "Añádelo en ChatGPT",
-          "body": "En la web: pulsa Add y luego Add custom MCP server. Pega la dirección, elige OAuth, completa los datos de instalación y pulsa Create as a plugin; después inicia sesión en Hypha. Requiere un plan Pro, Business o Enterprise/Edu."
+          "body": "En la web:",
+          "list": {
+            "add": "Pulsa Add y luego Add custom MCP server.",
+            "name": "Ponle el nombre <b>{name}</b>.",
+            "address": "Pega la dirección como Server URL y elige OAuth.",
+            "finish": "Completa el formulario y pulsa Create as a plugin."
+          }
         },
-        "use": {
-          "title": "Instálalo y elígelo en un chat",
-          "body": "Abre tu nuevo plugin en ChatGPT e instálalo. Luego, en un chat, escribe @ y selecciónalo."
+        "grant": {
+          "title": "Concede permisos",
+          "body": "Pulsa Continue to <b>{name}</b>. Inicia sesión en Hypha si se te pide, elige los permisos que quieras y aprueba. Después volverás a ChatGPT."
+        },
+        "tryIt": {
+          "body": "En un chat nuevo, escribe @ y selecciona <b>{name}</b>. Luego pregunta:"
         }
       },
       "claudeCode": {
@@ -7182,6 +7197,7 @@
     "signingIn": "Esperando a que inicies sesión…",
     "checking": "Comprobando tu cuenta…",
     "nextSignIn": "A continuación inicias sesión para confirmar que eres tú. Si es tu primera vez, así también se crea tu cuenta de Hypha.",
+    "createsAccount": "Así también se crea tu cuenta de Hypha.",
     "tryAgain": "Intentar de nuevo",
     "support": "Contactar con soporte",
     "closed": "La inscripción está cerrada.",
@@ -7197,8 +7213,7 @@
       "both": "Ambas"
     },
     "consents": {
-      "participants": "Compartir mi nombre de pila y mis respuestas con los demás participantes.",
-      "contact": "Hypha puede contactarme sobre sus eventos y su trabajo."
+      "contact": "Hypha puede enviarme correos sobre próximos eventos y novedades. Puedo darme de baja en cualquier momento."
     },
     "saved": {
       "title": "¡Inscripción hecha, {name}!",
@@ -7208,6 +7223,7 @@
         "both": "Vas a participar en directo y pediste la grabación."
       },
       "join": "Entrar al evento",
+      "joinLive": "¿Prefieres entrar en directo? ¡Consigue el enlace!",
       "noLink": "El enlace para entrar aparecerá aquí antes del evento.",
       "edit": "Cambiar mis respuestas"
     },

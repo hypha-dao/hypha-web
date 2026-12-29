@@ -4,6 +4,7 @@ import { ERRORS, TOOLS } from '../descriptions';
 import type { McpDeps } from '../deps';
 import { SIGNAL_TEXT_CAPS } from '../presentation/signals';
 import { sanitiseUserText } from '../sanitiser';
+import { mentionHandleSchema } from './mention-handle';
 import { runTool } from './run-tool';
 import { discussionFailureText } from './write-errors';
 
@@ -20,15 +21,7 @@ export const commentSignalInput = z
     text: z.string().trim().min(1).max(4000).describe(P.text),
     replyTo: z.string().trim().min(1).max(255).optional().describe(P.replyTo),
     mention: z
-      .array(
-        z
-          .string()
-          .min(1)
-          .max(120)
-          // A profile slug is the nickname lowercased, with no character rule of its own: any text
-          // without whitespace or control characters. The space roster is the real check.
-          .regex(/^[^\s\p{C}]+$/u),
-      )
+      .array(mentionHandleSchema)
       .max(10)
       .optional()
       .describe(P.mention),

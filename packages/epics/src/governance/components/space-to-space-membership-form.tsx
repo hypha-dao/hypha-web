@@ -3,6 +3,7 @@
 import { Separator, Form, Button } from '@hypha-platform/ui';
 import { SpaceLoadingBackdrop } from '../../spaces/components/space-loading-backdrop';
 import { CreateAgreementBaseFields } from '../../agreements';
+import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
 import {
   useMe,
   createAgreementFiles,
@@ -89,6 +90,8 @@ export const SpaceToSpaceMembershipForm = ({
   const {
     spaceToSpaceAction,
     reset,
+    retryLink,
+    pendingOnChainLink,
     currentAction,
     isError,
     isPending,
@@ -106,6 +109,10 @@ export const SpaceToSpaceMembershipForm = ({
     });
 
   const handleCreate = async (data: FormValues) => {
+    if (pendingOnChainLink) {
+      await retryLink();
+      return;
+    }
     const targetSpace = spaces?.find(
       (s) => s.address?.toLowerCase() === data.space?.toLowerCase(),
     );
@@ -144,16 +151,15 @@ export const SpaceToSpaceMembershipForm = ({
       keepWindowOpenMessage={tAgreementFlow('loadingBackdrop.keepWindowOpen')}
       fullHeight={true}
       progress={progress}
-      isLoading={isPending}
+      isLoading={isPending || isError}
       message={
-        isError ? (
-          <div className="flex flex-col">
-            <div>{tSpaces('errorOhSnap')}</div>
-            <Button onClick={reset}>{tSpaces('reset')}</Button>
-          </div>
-        ) : (
-          <div>{currentAction}</div>
-        )
+        <ProposalPublishStatusMessage
+          isError={isError}
+          pendingOnChainLink={pendingOnChainLink}
+          currentAction={currentAction}
+          onReset={reset}
+          onRetryLink={retryLink}
+        />
       }
     >
       <Form {...form}>

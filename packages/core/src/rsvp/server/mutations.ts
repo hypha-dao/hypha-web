@@ -112,6 +112,39 @@ async function writeRegistration(
 }
 
 /**
+ * A guest who asked only for the recording now also joins live. Only that changes, so it never
+ * brings back a consent or an answer changed at the same time, and an attendance that is already
+ * live stays as it is. The end of the event is checked once both rows are locked, in the order a
+ * save locks them: no wait can come between the check and the write.
+ */
+export async function addLiveAttendance(
+  { eventId, sub }: { eventId: number; sub: string },
+  { db }: DbConfig,
+): Promise<'saved' | 'event_ended' | 'not_registered'> {
+  const t = rsvpRegistrations;
+  return db.transaction(async (tx) => {
+    const [event] = await tx
+      .select({ endsAt: rsvpEvents.endsAt })
+      .from(rsvpEvents)
+      .where(eq(rsvpEvents.id, eventId))
+      .for('share');
+    const [own] = await tx
+      .select({ id: t.id, attendance: t.attendance })
+      .from(t)
+      .where(and(eq(t.eventId, eventId), eq(t.sub, sub)))
+      .for('update');
+    if (!event || event.endsAt.getTime() <= Date.now()) return 'event_ended';
+    if (!own) return 'not_registered';
+    if (own.attendance === 'recording')
+      await tx
+        .update(t)
+        .set({ attendance: 'both', updatedAt: sql`now()` })
+        .where(eq(t.id, own.id));
+    return 'saved';
+  });
+}
+
+/**
  * Complete the RSVPs an account made before it had a profile, for every event. The account
  * counts as created by the RSVP when the profile is newer than it. A referrer who turns out to
  * be the person themself is removed. `updated_at` stays: it is the guest's own last change. Safe

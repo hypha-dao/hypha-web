@@ -3,10 +3,11 @@ import 'server-only';
 import { Pool, type PoolClient } from 'pg';
 
 import { getEnergyDbConfigFromEnv } from './azure-db-config';
-import { usesHyphaEnergyMetricsApi } from '../hypha-energy-metrics';
 import {
   HyphaEnergyApiError,
+  clearHyphaEnergyApiCache,
   fetchHyphaEnergyMetricsTelemetry,
+  resolveHyphaApiCommunityId,
 } from './hypha-energy-api';
 import {
   assembleEnergyTelemetry,
@@ -20,6 +21,7 @@ import {
   ENERGY_TELEMETRY_DAY_CACHE_MAX_SIZE,
   ENERGY_TELEMETRY_LATEST_TTL_MS,
   ENERGY_TELEMETRY_RECENT_DAY_TTL_MS,
+  energyTelemetrySwrCacheKey,
   telemetryDayTtlMs,
 } from './telemetry-cache-policy';
 import type { EnergyTelemetryResponse } from './telemetry-types';
@@ -538,23 +540,56 @@ async function queryEnergyTelemetryUncached(input: {
   return incomplete ? { ...telemetry, partial: true } : telemetry;
 }
 
+function hyphaTelemetryCacheKey(
+  communityId: number,
+  period: string,
+  member: string | null | undefined,
+  deviceIds: readonly number[] | null | undefined,
+  apiCommunityId: number,
+): string {
+  return `hypha-api:${energyTelemetrySwrCacheKey(
+    communityId,
+    period,
+    member,
+    deviceIds,
+    apiCommunityId,
+  )}`;
+}
+
 export async function fetchEnergyTelemetry(input: {
   communityId: number;
   period?: string | null;
   sourceLabels?: Record<number, string>;
   member?: string | null;
+  deviceIds?: readonly number[] | null;
+  /**
+   * Caller's routing decision. `number` is the Hypha.API path id, `null` is
+   * Azure. Omit (`undefined`) to resolve from the catalog.
+   */
+  apiCommunityId?: number | null;
 }): Promise<EnergyTelemetryResponse> {
   const period = parseEnergyTelemetryPeriod(input.period);
+  const apiCommunityId =
+    input.apiCommunityId === undefined
+      ? await resolveHyphaApiCommunityId(input.communityId)
+      : input.apiCommunityId ?? undefined;
 
-  if (usesHyphaEnergyMetricsApi(input.communityId)) {
-    const memberKey = input.member?.trim().toLowerCase() || 'community';
-    const cacheKey = `hypha-api:${input.communityId}:${period}:${memberKey}`;
+  if (apiCommunityId != null) {
+    const cacheKey = hyphaTelemetryCacheKey(
+      input.communityId,
+      period,
+      input.member,
+      input.deviceIds,
+      apiCommunityId,
+    );
     const telemetry = await telemetryCache.getOrLoad(cacheKey, () =>
       fetchHyphaEnergyMetricsTelemetry({
         communityId: input.communityId,
         period,
         sourceLabels: input.sourceLabels,
         member: input.member,
+        deviceIds: input.deviceIds,
+        apiCommunityId,
       }),
     );
     return {
@@ -570,7 +605,7 @@ export async function fetchEnergyTelemetry(input: {
     };
   }
 
-  const cacheKey = `${input.communityId}:${period}`;
+  const cacheKey = `azure:${input.communityId}:${period}`;
   const telemetry = await telemetryCache.getOrLoad(
     cacheKey,
     () =>
@@ -613,4 +648,5 @@ export function clearEnergyTelemetryCache() {
   telemetryDayCache.clear();
   latestIntervalCache.clear();
   communityWindowLoads.clear();
+  clearHyphaEnergyApiCache();
 }
