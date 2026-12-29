@@ -312,12 +312,24 @@ describe('the calendar of an RSVP', () => {
     expect(google.get('text')).toBe('Episódio');
     expect(google.get('dates')).toBe('20260120T140000Z/20260120T151500Z');
     expect(google.get('details')).toBe(`${PAGE}pt`);
-    const { calendar } = await calendarOf({ lang: 'pt' });
+    const { calendar } = await calendarOf({
+      lang: 'pt',
+      firstName: 'first-name-sentinel',
+      lastName: 'last-name-sentinel',
+      email: 'email-sentinel@example.test',
+    });
     const file = await fileOf(calendar!.icsPath);
     expect(linesOf(file)).toEqual(
       expect.arrayContaining(['SUMMARY:Episódio', `URL:${PAGE}pt`]),
     );
-    for (const hidden of ['Guest', 'verified@', SUB, 'row-id', 'internal-'])
+    for (const hidden of [
+      'first-name-sentinel',
+      'last-name-sentinel',
+      'email-sentinel',
+      SUB,
+      'row-id-sentinel',
+      'internal-title-sentinel',
+    ])
       expect(file).not.toContain(hidden);
   });
 
