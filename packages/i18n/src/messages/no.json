@@ -7138,9 +7138,11 @@
       "join": "Bli med på arrangementet",
       "joinLive": "Vil du bli med direkte likevel? Få lenken!",
       "noLink": "Lenken for å bli med vises her før arrangementet.",
-      "edit": "Endre svarene mine",
-      "yourTime": "Din tid: {date}",
-      "eventTime": "Arrangementets tid: {date}"
+      "edit": "Endre svarene mine"
+    },
+    "time": {
+      "yours": "Din tid: {date}",
+      "event": "Arrangementets tid: {date}"
     },
     "calendar": {
       "label": "Legg til i kalenderen din:",

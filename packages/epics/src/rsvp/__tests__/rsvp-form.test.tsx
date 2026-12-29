@@ -1005,7 +1005,7 @@ describe('the calendar on the saved RSVP', () => {
   });
 });
 
-describe('the time on the saved RSVP', () => {
+describe.each(['the form', 'the saved RSVP'])('the time on %s', (where) => {
   const guestIn = (timeZone: string) =>
     vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
       ...new Intl.DateTimeFormat('en').resolvedOptions(),
@@ -1015,6 +1015,7 @@ describe('the time on the saved RSVP', () => {
     vi.restoreAllMocks();
   });
   beforeEach(() => {
+    if (where === 'the form') return;
     auth = { ...auth, accountId: 'did:privy:1' };
     api.me.mockResolvedValue(ok(saved()));
   });
@@ -1026,11 +1027,17 @@ describe('the time on the saved RSVP', () => {
     expect(screen.getByText(/^Event time: .*2:00/)).toBeTruthy();
   });
 
-  it('is shown once when they do not', async () => {
+  it('is shown once, as theirs, when they do not', async () => {
     guestIn('Europe/Lisbon');
     await show();
-    expect(screen.getByText(/2:00/)).toBeTruthy();
-    expect(screen.queryByText(/Your time|Event time/)).toBeNull();
+    expect(screen.getByText(/^Your time: .*2:00/)).toBeTruthy();
+    expect(screen.queryByText(/Event time/)).toBeNull();
+  });
+
+  it('is the event’s until the guest’s zone is known', () => {
+    const html = renderToString(form());
+    expect(html).toMatch(/Event time: [^<]*2:00/);
+    expect(html).not.toContain('Your time');
   });
 });
 

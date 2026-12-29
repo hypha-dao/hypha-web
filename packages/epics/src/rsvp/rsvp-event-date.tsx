@@ -9,26 +9,22 @@ const clockTime = (date: Date, timeZone: string) =>
   date.toLocaleString('en', { timeZone });
 
 /**
- * In the event's time zone at first, as the server sends it, then in the guest's own.
- * `withEventZone`: also in the event's, when its clocks show another time.
+ * Always says whose time it is. The event's at first, as the server sends it; then the guest's own,
+ * with the event's below it when its clocks show another time.
  */
 export function EventDate({
   event,
-  withEventZone = false,
 }: {
   event: Pick<PublicRsvpEvent, 'startsAt' | 'timeZone'>;
-  withEventZone?: boolean;
 }) {
-  const t = useTranslations('Rsvp');
+  const t = useTranslations('Rsvp.time');
   const format = useFormatter();
-  const [timeZone, setTimeZone] = useState(event.timeZone);
+  const [ownZone, setOwnZone] = useState<string | null>(null);
   useEffect(() => {
-    setTimeZone(
-      Intl.DateTimeFormat().resolvedOptions().timeZone || event.timeZone,
-    );
-  }, [event.timeZone]);
+    setOwnZone(Intl.DateTimeFormat().resolvedOptions().timeZone || null);
+  }, []);
   const start = new Date(event.startsAt);
-  const dateIn = (zone: string) =>
+  const dateIn = (timeZone: string) =>
     format.dateTime(start, {
       weekday: 'long',
       day: 'numeric',
@@ -37,22 +33,19 @@ export function EventDate({
       hour: 'numeric',
       minute: '2-digit',
       timeZoneName: 'short',
-      timeZone: zone,
+      timeZone,
     });
+  const eventTime = t('event', { date: dateIn(event.timeZone) });
   const differs =
-    withEventZone &&
-    clockTime(start, timeZone) !== clockTime(start, event.timeZone);
+    ownZone !== null &&
+    clockTime(start, ownZone) !== clockTime(start, event.timeZone);
   return (
     <>
       {/* Node and the browser may write the same date in slightly different ways. */}
       <time dateTime={event.startsAt} suppressHydrationWarning>
-        {differs
-          ? t('saved.yourTime', { date: dateIn(timeZone) })
-          : dateIn(timeZone)}
+        {ownZone ? t('yours', { date: dateIn(ownZone) }) : eventTime}
       </time>
-      {differs ? (
-        <span>{t('saved.eventTime', { date: dateIn(event.timeZone) })}</span>
-      ) : null}
+      {differs ? <span>{eventTime}</span> : null}
     </>
   );
 }

@@ -7133,9 +7133,11 @@
       "join": "Rejoindre l’événement",
       "joinLive": "Finalement, envie de participer en direct ? Obtenez le lien !",
       "noLink": "Le lien pour participer apparaîtra ici avant l’événement.",
-      "edit": "Modifier mes réponses",
-      "yourTime": "Votre heure : {date}",
-      "eventTime": "Heure de l’événement : {date}"
+      "edit": "Modifier mes réponses"
+    },
+    "time": {
+      "yours": "Votre heure : {date}",
+      "event": "Heure de l’événement : {date}"
     },
     "calendar": {
       "label": "Ajouter à votre agenda :",

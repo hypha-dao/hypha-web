@@ -7136,9 +7136,11 @@
       "join": "Am Event teilnehmen",
       "joinLive": "Doch live dabei sein? Hol dir den Link!",
       "noLink": "Der Link zur Teilnahme erscheint hier vor dem Event.",
-      "edit": "Meine Antworten ändern",
-      "yourTime": "Deine Zeit: {date}",
-      "eventTime": "Zeit der Veranstaltung: {date}"
+      "edit": "Meine Antworten ändern"
+    },
+    "time": {
+      "yours": "Deine Zeit: {date}",
+      "event": "Zeit der Veranstaltung: {date}"
     },
     "calendar": {
       "label": "Zu deinem Kalender hinzufügen:",

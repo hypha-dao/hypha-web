@@ -155,7 +155,7 @@ export function RsvpSaved({
       </h3>
       <p className="rsvp-event">
         <strong>{event.title}</strong>
-        <EventDate event={event} withEventZone />
+        <EventDate event={event} />
       </p>
       <p>
         {ended ? t('ended') : t(`saved.attendance.${registration.attendance}`)}

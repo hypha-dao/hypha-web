@@ -7150,9 +7150,11 @@
       "join": "Entrar al evento",
       "joinLive": "¿Prefieres entrar en directo? ¡Consigue el enlace!",
       "noLink": "El enlace para entrar aparecerá aquí antes del evento.",
-      "edit": "Cambiar mis respuestas",
-      "yourTime": "Tu hora: {date}",
-      "eventTime": "Hora del evento: {date}"
+      "edit": "Cambiar mis respuestas"
+    },
+    "time": {
+      "yours": "Tu hora: {date}",
+      "event": "Hora del evento: {date}"
     },
     "calendar": {
       "label": "Añadir a tu calendario:",
