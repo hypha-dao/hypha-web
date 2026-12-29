@@ -7147,6 +7147,14 @@
       "noLink": "De link om deel te nemen verschijnt hier voor het evenement.",
       "edit": "Mijn antwoorden wijzigen"
     },
+    "time": {
+      "event": "Tijd van het evenement: {date}"
+    },
+    "calendar": {
+      "label": "Zet in je agenda:",
+      "google": "Google Agenda",
+      "other": "Apple, Outlook en andere"
+    },
     "account": {
       "creating": "Je account wordt afgerond…",
       "creatingHelp": "Je plek is opgeslagen. Dit kan een minuut duren, houd deze pagina open.",

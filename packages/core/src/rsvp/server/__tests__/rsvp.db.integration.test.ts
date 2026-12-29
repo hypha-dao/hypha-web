@@ -444,6 +444,7 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       hasProfile: false,
       registration: null,
       joinUrl: null,
+      calendar: null,
       inviteCode: null,
     });
   });

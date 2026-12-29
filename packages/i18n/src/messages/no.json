@@ -7146,6 +7146,14 @@
       "noLink": "Lenken for å bli med vises her før arrangementet.",
       "edit": "Endre svarene mine"
     },
+    "time": {
+      "event": "Arrangementets tid: {date}"
+    },
+    "calendar": {
+      "label": "Legg til i kalenderen din:",
+      "google": "Google Kalender",
+      "other": "Apple, Outlook og andre"
+    },
     "account": {
       "creating": "Fullfører kontoen din…",
       "creatingHelp": "Plassen din er lagret. Dette kan ta et minutt, hold denne siden åpen.",

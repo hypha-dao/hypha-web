@@ -7144,6 +7144,14 @@
       "noLink": "Der Link zur Teilnahme erscheint hier vor dem Event.",
       "edit": "Meine Antworten ändern"
     },
+    "time": {
+      "event": "Zeit der Veranstaltung: {date}"
+    },
+    "calendar": {
+      "label": "Zu deinem Kalender hinzufügen:",
+      "google": "Google Kalender",
+      "other": "Apple, Outlook und andere"
+    },
     "account": {
       "creating": "Dein Konto wird fertiggestellt…",
       "creatingHelp": "Dein Platz ist gespeichert. Das kann eine Minute dauern, bitte lass diese Seite geöffnet.",

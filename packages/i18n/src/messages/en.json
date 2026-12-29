@@ -7163,6 +7163,14 @@
       "noLink": "The link to join will appear here before the event.",
       "edit": "Change my answers"
     },
+    "time": {
+      "event": "Event time: {date}"
+    },
+    "calendar": {
+      "label": "Add to your calendar:",
+      "google": "Google Calendar",
+      "other": "Apple, Outlook and others"
+    },
     "account": {
       "creating": "Finishing your account…",
       "creatingHelp": "Your place is saved. This can take a minute, please keep this page open.",

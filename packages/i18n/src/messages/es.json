@@ -7158,6 +7158,14 @@
       "noLink": "El enlace para entrar aparecerá aquí antes del evento.",
       "edit": "Cambiar mis respuestas"
     },
+    "time": {
+      "event": "Hora del evento: {date}"
+    },
+    "calendar": {
+      "label": "Añadir a tu calendario:",
+      "google": "Google Calendar",
+      "other": "Apple, Outlook y otros"
+    },
     "account": {
       "creating": "Terminando tu cuenta…",
       "creatingHelp": "Tu lugar está guardado. Esto puede tardar un minuto, mantén esta página abierta.",
