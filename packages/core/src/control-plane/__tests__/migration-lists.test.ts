@@ -426,3 +426,27 @@ describe('migration 0137 matches the Drizzle schema', () => {
     );
   });
 });
+
+describe('migration 0140 re-applies 0137', () => {
+  const TAG_REAPPLY = '0140_control_plane_audit_update_actions_reapply';
+
+  it('lists the same audit actions as the schema', () => {
+    const reapplySql = readFileSync(
+      path.join(MIGRATIONS, `${TAG_REAPPLY}.sql`),
+      'utf8',
+    );
+    expect(
+      checkList('control_plane_audit_action_check', 'action', reapplySql),
+    ).toEqual([...CONTROL_PLANE_AUDIT_ACTIONS]);
+  });
+
+  it('is in the migration journal after 0139', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string; when: number }[] };
+    const entry = journal.entries.find((item) => item.tag === TAG_REAPPLY);
+    expect(entry?.idx).toBe(140);
+    const previous = journal.entries.find((item) => item.idx === 139);
+    expect(entry?.when).toBeGreaterThan(previous!.when);
+  });
+});

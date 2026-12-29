@@ -15,7 +15,11 @@ const PACKAGE = 'packages/storage-postgres';
 // Migrations that production skipped, each mapped to the later migration that re-applies it.
 // A skipped entry is never recorded, so it counts as applied once its replacement is. A PR that
 // repairs a skipped migration adds it here (README, "Migration ordering").
-const REPLACED = { '0132_space_theme': '0134_space_theme_reapply' };
+const REPLACED = {
+  '0132_space_theme': '0134_space_theme_reapply',
+  '0137_control_plane_audit_update_actions':
+    '0140_control_plane_audit_update_actions_reapply',
+};
 
 export function findGaps(entries, recorded) {
   const applied = new Set(recorded.map(Number));
