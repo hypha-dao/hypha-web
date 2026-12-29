@@ -6213,7 +6213,8 @@
     "coreContributorsEmptyBody": "Кога ќе се прифати предлог за главен соработник, членот се појавува овде со улогата.",
     "coreContributorsCreate": "Предложи улога",
     "coreContributorsSeeAgreements": "Види договори",
-    "coreContributorsError": "Главните соработници не се вчитаа."
+    "coreContributorsError": "Главните соработници не се вчитаа.",
+    "coreContributorsPastRoles": "Минати улоги ({count})"
   },
   "Landing": {
     "brand": "Hypha",
@@ -7260,6 +7261,17 @@
     "proposalRole": "Предложена улога",
     "nominee": "Номинирана личност",
     "backToOverview": "Назад кон преглед",
+    "backToList": "Назад кон главни соработници",
+    "pageTitle": "Главни соработници",
+    "filterLabel": "Статус на улога",
+    "filterActive": "Активни",
+    "filterPast": "Минати",
+    "filterAll": "Сите",
+    "emptyActive": "Нема активни главни соработници.",
+    "emptyPast": "Нема минати улоги на главни соработници.",
+    "emptyAll": "Нема главни соработници.",
+    "listLoadError": "Главните соработници не можеа да се вчитаат.",
+    "roleHistory": "Историја на улоги",
     "notFound": "Овој главен соработник не е најден.",
     "loadError": "Овој главен соработник не можеше да се вчита.",
     "retry": "Обиди се повторно",

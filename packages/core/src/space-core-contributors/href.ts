@@ -1,3 +1,15 @@
+import type { CoreContributorListStatus } from './list';
+
+export function spaceCoreContributorsHref(
+  lang: string,
+  spaceSlug: string,
+  status: CoreContributorListStatus = 'active',
+): string {
+  const base = `/${lang}/dho/${spaceSlug}/core-contributors`;
+  if (status === 'active') return base;
+  return `${base}?status=${status}`;
+}
+
 export function spaceCoreContributorDetailHref(
   lang: string,
   spaceSlug: string,

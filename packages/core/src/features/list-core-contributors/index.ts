@@ -7,6 +7,10 @@ import { listSpaceCoreContributors } from '../../data-access/core-contributors';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
 import { failure, type Failure } from '../../access/failure';
 import { decideSpaceAccess } from '../../access/policy';
+import {
+  CORE_CONTRIBUTOR_LIST_STATUSES,
+  roleMatchesCoreContributorListStatus,
+} from '../../space-core-contributors/list';
 import { coreContributorDisplayName } from '../../space-core-contributors/types';
 import type { CoreContributorStatus } from '../../space-core-contributors/constants';
 
@@ -14,6 +18,7 @@ const listSchema = z
   .object({
     spaceSlug: z.string().trim().min(1).max(120),
     query: z.string().trim().min(1).max(100).optional(),
+    status: z.enum(CORE_CONTRIBUTOR_LIST_STATUSES).optional(),
   })
   .strict();
 
@@ -47,7 +52,7 @@ export async function listCoreContributors(
       field: 'spaceSlug',
     });
   }
-  const { spaceSlug, query } = parsed.data;
+  const { spaceSlug, query, status } = parsed.data;
 
   const host = await findSpaceHostFieldsBySlug(ctx, { slug: spaceSlug });
   if (!host) return failure('not_found', 'Space not found');
@@ -68,6 +73,7 @@ export async function listCoreContributors(
   const needle = query?.toLocaleLowerCase('en');
   const byPerson = new Map<number, CoreContributorListItem>();
   for (const role of overview.contributors) {
+    if (!roleMatchesCoreContributorListStatus(role, status)) continue;
     const handle = role.person.slug;
     const name = coreContributorDisplayName(role.person);
     if (

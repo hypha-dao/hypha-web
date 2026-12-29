@@ -9,7 +9,11 @@ import {
 } from '@hypha-platform/core/client';
 
 vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
+  useTranslations: () => (key: string, values?: { count?: number }) =>
+    values?.count != null ? `${key}:${values.count}` : key,
+  useFormatter: () => ({
+    dateTime: (date: Date) => date.toISOString().slice(0, 10),
+  }),
 }));
 
 vi.mock('next/link', () => ({
@@ -43,6 +47,13 @@ vi.mock('@hypha-platform/epics', () => ({
   PersonAvatar: (props: { userName?: string }) => (
     <img alt={props.userName ?? ''} data-testid="contributor-avatar" />
   ),
+  CoreContributorOverviewCard: ({
+    card,
+    href,
+  }: {
+    card: { person: { name: string; surname: string } };
+    href: string;
+  }) => <a href={href}>{`${card.person.name} ${card.person.surname}`}</a>,
   useSpaceCoreContributors: () => ({
     overview: { spaceSlug: 'demo', contributors },
     isLoading: false,
@@ -83,6 +94,7 @@ function role(
   id: number,
   personId: number,
   title: string,
+  status: CoreContributorRecord['status'] = 'active',
 ): CoreContributorRecord {
   return {
     id,
@@ -98,7 +110,7 @@ function role(
     compensationPeriod: 'month',
     payouts: [{ amount: '100', token: 'USDC' }],
     responsibilities: ['Host calls'],
-    status: 'active',
+    status,
     startsAt: '2026-01-01T00:00:00.000Z',
     endsAt: '2026-07-01T00:00:00.000Z',
     creatorPersonId: 1,
@@ -154,5 +166,39 @@ describe('OverviewCoreContributorsWidget', () => {
       }
       unmount();
     }
+  });
+
+  it('shows Past roles (N) linking to the Past filter only when N > 0', () => {
+    contributors.splice(
+      0,
+      contributors.length,
+      role(1, 1, 'Steward'),
+      role(2, 2, 'Facilitator', 'expired'),
+      role(3, 2, 'Earlier facilitator', 'expired'),
+      role(4, 3, 'Proposed', 'proposed'),
+    );
+    const { unmount } = render(
+      <OverviewCoreContributorsWidget
+        spaceSlug="demo"
+        home="/en/dho/demo"
+        lang="en"
+      />,
+    );
+    const link = screen.getByTestId('core-contributors-past-link');
+    expect(link.textContent).toBe('coreContributorsPastRoles:2');
+    expect(link.getAttribute('href')).toBe(
+      '/en/dho/demo/core-contributors?status=past',
+    );
+    unmount();
+
+    contributors.splice(0, contributors.length, role(1, 1, 'Steward'));
+    render(
+      <OverviewCoreContributorsWidget
+        spaceSlug="demo"
+        home="/en/dho/demo"
+        lang="en"
+      />,
+    );
+    expect(screen.queryByTestId('core-contributors-past-link')).toBeNull();
   });
 });

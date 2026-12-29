@@ -2,12 +2,16 @@
 
 import {
   coreContributorDisplayName,
+  sortCoreContributorRolesForHistory,
+  spaceCoreContributorsHref,
+  type CoreContributorRecord,
   type CoreContributorUpdateRecord,
 } from '@hypha-platform/core/client';
 import { Button } from '@hypha-platform/ui';
+import { LOCAL_DATE_SHORT_FORMAT_OPTIONS } from '@hypha-platform/ui-utils';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
-import { useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { useSpaceCoreContributorDetail } from '../hooks/use-space-core-contributors';
 import { CoreContributorActivityCard } from './core-contributor-activity-card';
@@ -35,6 +39,28 @@ function dayGroupLabel(
   return date
     .toLocaleDateString(locale, { month: 'short', day: 'numeric' })
     .toUpperCase();
+}
+
+function formatHistoryTerm(
+  role: CoreContributorRecord,
+  format: ReturnType<typeof useFormatter>,
+  pending: string,
+  range: (values: { start: string; end: string }) => string,
+): string {
+  const startsAt = role.startsAt ? new Date(role.startsAt) : null;
+  const endsAt = role.endsAt ? new Date(role.endsAt) : null;
+  if (
+    startsAt &&
+    endsAt &&
+    !Number.isNaN(startsAt.getTime()) &&
+    !Number.isNaN(endsAt.getTime())
+  ) {
+    return range({
+      start: format.dateTime(startsAt, LOCAL_DATE_SHORT_FORMAT_OPTIONS),
+      end: format.dateTime(endsAt, LOCAL_DATE_SHORT_FORMAT_OPTIONS),
+    });
+  }
+  return pending;
 }
 
 function groupUpdatesByDay(
@@ -68,17 +94,17 @@ export function SpaceCoreContributorDetail({
 }) {
   const t = useTranslations('CoreContributor');
   const locale = useLocale();
+  const format = useFormatter();
   const { detail, isLoading, error, refresh } = useSpaceCoreContributorDetail({
     spaceSlug,
     personSlug,
   });
   const home = `/${locale}/dho/${spaceSlug}`;
+  const listHref = spaceCoreContributorsHref(locale, spaceSlug);
   const activeRoles = (detail?.roles ?? []).filter(
     (role) => role.status === 'active',
   );
-  const otherRoles = (detail?.roles ?? []).filter(
-    (role) => role.status !== 'active',
-  );
+  const roleHistory = sortCoreContributorRolesForHistory(detail?.roles ?? []);
   const activityGroups = useMemo(
     () =>
       groupUpdatesByDay(detail?.updates ?? [], locale, {
@@ -110,7 +136,7 @@ export function SpaceCoreContributorDetail({
           {t('retry')}
         </Button>
         <Button asChild variant="outline" className="w-fit">
-          <Link href={home}>{t('backToOverview')}</Link>
+          <Link href={listHref}>{t('backToList')}</Link>
         </Button>
       </div>
     );
@@ -121,7 +147,7 @@ export function SpaceCoreContributorDetail({
       <div className="flex flex-col gap-4 py-4">
         <p className="text-2 text-neutral-11">{t('notFound')}</p>
         <Button asChild variant="outline" className="w-fit">
-          <Link href={home}>{t('backToOverview')}</Link>
+          <Link href={listHref}>{t('backToList')}</Link>
         </Button>
       </div>
     );
@@ -130,9 +156,9 @@ export function SpaceCoreContributorDetail({
   return (
     <div className="flex w-full min-w-0 flex-col gap-6 py-4">
       <Button asChild variant="ghost" className="w-fit px-0">
-        <Link href={home} className="inline-flex items-center gap-2">
+        <Link href={listHref} className="inline-flex items-center gap-2">
           <ArrowLeft className="size-4" strokeWidth={1.5} />
-          {t('backToOverview')}
+          {t('backToList')}
         </Link>
       </Button>
       <CoreContributorPersonHeader person={detail.person} />
@@ -141,7 +167,7 @@ export function SpaceCoreContributorDetail({
           name: coreContributorDisplayName(detail.person),
         })}
       </p>
-      {activeRoles.length === 0 && otherRoles.length === 0 ? (
+      {activeRoles.length === 0 && roleHistory.length === 0 ? (
         <p className="text-2 text-neutral-11">{t('noRoles')}</p>
       ) : null}
       {activeRoles.map((role) => (
@@ -162,17 +188,40 @@ export function SpaceCoreContributorDetail({
           ) : null}
         </section>
       ))}
-      {otherRoles.map((role) => (
+      {roleHistory.length > 0 ? (
         <section
-          key={role.id}
-          className="flex flex-col gap-5 border border-border bg-background p-5 sm:p-6"
+          className="flex flex-col gap-3"
+          data-testid="core-contributor-role-history"
         >
-          <p className="text-1 font-medium text-neutral-11">
-            {t(`statuses.${role.status}`)}
-          </p>
-          <CoreContributorRoleFields role={role} />
+          <h2 className={LABEL_CLASS}>{t('roleHistory')}</h2>
+          <ol className="flex flex-col border-l border-border">
+            {roleHistory.map((role) => (
+              <li
+                key={role.id}
+                className="relative flex flex-col gap-1 py-3 pl-4 first:pt-0 last:pb-0"
+              >
+                <span
+                  className="absolute top-4 left-[-4px] size-2 bg-neutral-8"
+                  aria-hidden
+                />
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="text-2 font-medium text-foreground">
+                    {role.roleTitle}
+                  </p>
+                  <span className={LABEL_CLASS}>
+                    {t(`statuses.${role.status}`)}
+                  </span>
+                </div>
+                <p className="text-1 text-neutral-11">
+                  {formatHistoryTerm(role, format, t('termPending'), (values) =>
+                    t('termRange', values),
+                  )}
+                </p>
+              </li>
+            ))}
+          </ol>
         </section>
-      ))}
+      ) : null}
       <section
         className="flex flex-col gap-3"
         data-testid="core-contributor-activity"

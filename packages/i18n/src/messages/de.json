@@ -6229,7 +6229,8 @@
     "coreContributorsEmptyBody": "Wird ein Kernbeitragenden-Vorschlag angenommen, erscheint das Mitglied hier mit seiner Rolle.",
     "coreContributorsCreate": "Rolle vorschlagen",
     "coreContributorsSeeAgreements": "Vereinbarungen ansehen",
-    "coreContributorsError": "Kernbeitragende konnten nicht geladen werden."
+    "coreContributorsError": "Kernbeitragende konnten nicht geladen werden.",
+    "coreContributorsPastRoles": "Frühere Rollen ({count})"
   },
   "Landing": {
     "brand": "Hypha",
@@ -7276,6 +7277,17 @@
     "proposalRole": "Vorgeschlagene Rolle",
     "nominee": "Nominierte Person",
     "backToOverview": "Zurück zur Übersicht",
+    "backToList": "Zurück zu Kernbeitragenden",
+    "pageTitle": "Kernbeitragende",
+    "filterLabel": "Rollenstatus",
+    "filterActive": "Aktiv",
+    "filterPast": "Vergangen",
+    "filterAll": "Alle",
+    "emptyActive": "Keine aktiven Kernbeitragenden.",
+    "emptyPast": "Keine früheren Kernbeitragenden-Rollen.",
+    "emptyAll": "Keine Kernbeitragenden.",
+    "listLoadError": "Kernbeitragende konnten nicht geladen werden.",
+    "roleHistory": "Rollenverlauf",
     "notFound": "Diese Kernbeitragenden-Rolle wurde nicht gefunden.",
     "loadError": "Diese Kernbeitragenden-Rolle konnte nicht geladen werden.",
     "retry": "Erneut versuchen",

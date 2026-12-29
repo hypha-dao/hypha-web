@@ -15,6 +15,7 @@ export const listCoreContributorsInput = z
   .object({
     spaceSlug: z.string().min(1).max(120).regex(SLUG).describe(P.spaceSlug),
     query: z.string().trim().min(1).max(100).optional().describe(P.query),
+    status: z.enum(['active', 'past', 'all']).optional().describe(P.status),
   })
   .strict();
 
@@ -44,6 +45,7 @@ export function registerListCoreContributors(
           {
             spaceSlug: args.spaceSlug,
             ...(args.query !== undefined ? { query: args.query } : {}),
+            ...(args.status !== undefined ? { status: args.status } : {}),
           },
           caller,
         );

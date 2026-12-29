@@ -62,6 +62,17 @@ beforeEach(() => {
         roleTitle: 'Steward',
         status: 'expired',
       }),
+      role({
+        person: {
+          id: 9,
+          slug: 'cara',
+          name: 'Cara',
+          surname: 'Ng',
+          nickname: null,
+        },
+        roleTitle: 'Proposed steward',
+        status: 'proposed',
+      }),
     ],
   });
 });
@@ -84,6 +95,12 @@ describe('listCoreContributors', () => {
         isMe: false,
         roles: [{ title: 'Steward', status: 'expired' }],
       },
+      {
+        handle: 'cara',
+        name: 'Cara Ng',
+        isMe: false,
+        roles: [{ title: 'Proposed steward', status: 'proposed' }],
+      },
     ]);
     expect(JSON.stringify(r.data)).not.toMatch(/"id":\s*[0-9]/);
   });
@@ -93,6 +110,18 @@ describe('listCoreContributors', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.data.items.map((item) => item.handle)).toEqual(['bob']);
+  });
+
+  it('status past is expired only; omitted status keeps proposed', async () => {
+    const past = await run({ status: 'past' });
+    expect(past.ok).toBe(true);
+    if (!past.ok) return;
+    expect(past.data.items.map((item) => item.handle)).toEqual(['bob']);
+
+    const active = await run({ status: 'active' });
+    expect(active.ok).toBe(true);
+    if (!active.ok) return;
+    expect(active.data.items.map((item) => item.handle)).toEqual(['ada']);
   });
 
   it('hides a space the caller may not see', async () => {

@@ -120,6 +120,27 @@ describe('hypha_list_core_contributors', () => {
     expect(JSON.stringify(r.structuredContent)).not.toMatch(/"id":\s*[0-9]/);
   });
 
+  it('forwards optional status and omits it when unset', async () => {
+    const listCoreContributors = vi.fn(async () => ({
+      ok: true as const,
+      data: listData(),
+    }));
+    const { deps } = makeDeps({}, { listCoreContributors });
+    await call(deps, 'hypha_list_core_contributors', {
+      spaceSlug: 'alpha',
+      status: 'past',
+    });
+    expect(listCoreContributors).toHaveBeenCalledWith(
+      { spaceSlug: 'alpha', status: 'past' },
+      expect.anything(),
+    );
+    await call(deps, 'hypha_list_core_contributors', { spaceSlug: 'alpha' });
+    expect(listCoreContributors).toHaveBeenLastCalledWith(
+      { spaceSlug: 'alpha' },
+      expect.anything(),
+    );
+  });
+
   it('maps a hidden space to not found', async () => {
     const { deps } = makeDeps(
       {},

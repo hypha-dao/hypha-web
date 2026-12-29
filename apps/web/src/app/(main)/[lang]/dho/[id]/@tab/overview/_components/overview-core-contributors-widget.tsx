@@ -1,16 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, UsersRound } from 'lucide-react';
+import { UsersRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
-  coreContributorDisplayName,
+  countPastCoreContributorRoles,
   groupActiveCoreContributorsByPerson,
   spaceCoreContributorCreateHref,
   spaceCoreContributorDetailHref,
-  type CoreContributorPersonCard,
+  spaceCoreContributorsHref,
 } from '@hypha-platform/core/client';
-import { PersonAvatar, useSpaceCoreContributors } from '@hypha-platform/epics';
+import {
+  CoreContributorOverviewCard,
+  useSpaceCoreContributors,
+} from '@hypha-platform/epics';
 import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { useMembers } from '@web/hooks/use-members';
@@ -31,53 +34,6 @@ type OverviewCoreContributorsWidgetProps = {
   placement?: 'main' | 'rail';
 };
 
-export function CoreContributorOverviewCard({
-  card,
-  href,
-}: {
-  card: CoreContributorPersonCard;
-  href: string;
-}) {
-  const t = useTranslations('OverviewOps');
-  const name = coreContributorDisplayName(card.person);
-  const roleTitles = card.roles.map((role) => role.roleTitle).join(', ');
-
-  return (
-    <Link
-      href={href}
-      className="flex h-full min-w-0 flex-col gap-4 border border-border bg-background p-5 sm:p-6 hover:border-foreground/30"
-    >
-      <div className="flex min-w-0 items-center gap-3">
-        <PersonAvatar
-          size="md"
-          shape="circle"
-          showPresence={false}
-          avatarSrc={card.person.avatarUrl ?? undefined}
-          userName={name}
-          personId={card.person.id}
-        />
-        <div className="min-w-0">
-          <h3
-            className="truncate text-[17px] font-medium leading-snug text-foreground"
-            style={{ fontFamily: 'var(--font-family-heading)' }}
-          >
-            {name}
-          </h3>
-          <p className="line-clamp-2 text-[13px] text-neutral-11">
-            {roleTitles}
-          </p>
-        </div>
-      </div>
-      <div className="mt-auto flex min-w-0 items-center justify-end gap-2 border-t border-border pt-4">
-        <span className="inline-flex shrink-0 items-center gap-1 text-1 text-neutral-11">
-          {t('coreContributorsOpen')}
-          <ArrowRight className="size-3.5" strokeWidth={1.5} aria-hidden />
-        </span>
-      </div>
-    </Link>
-  );
-}
-
 export function OverviewCoreContributorsWidget({
   spaceSlug,
   home,
@@ -96,9 +52,9 @@ export function OverviewCoreContributorsWidget({
     !membersLoading &&
     person?.id != null &&
     (persons.data ?? []).some((member) => member.id === person.id);
-  const cards = groupActiveCoreContributorsByPerson(
-    overview?.contributors ?? [],
-  );
+  const contributors = overview?.contributors ?? [];
+  const cards = groupActiveCoreContributorsByPerson(contributors);
+  const pastCount = countPastCoreContributorRoles(contributors);
   useOverviewOpeningHold('overview-core-contributors', isLoading);
   const createHref = spaceCoreContributorCreateHref(lang, spaceSlug);
 
@@ -162,6 +118,15 @@ export function OverviewCoreContributorsWidget({
           ))}
         </div>
       )}
+      {!isLoading && !error && pastCount > 0 ? (
+        <Link
+          href={spaceCoreContributorsHref(lang, spaceSlug, 'past')}
+          className="w-fit text-1 text-neutral-11 hover:text-foreground"
+          data-testid="core-contributors-past-link"
+        >
+          {t('coreContributorsPastRoles', { count: pastCount })}
+        </Link>
+      ) : null}
     </section>
   );
 }

@@ -6231,7 +6231,8 @@
     "coreContributorsEmptyBody": "Når et kjernebidragsyterforslag vedtas, vises medlemmet her med rollen.",
     "coreContributorsCreate": "Foreslå en rolle",
     "coreContributorsSeeAgreements": "Se avtaler",
-    "coreContributorsError": "Kjernebidragsytere ble ikke lastet."
+    "coreContributorsError": "Kjernebidragsytere ble ikke lastet.",
+    "coreContributorsPastRoles": "Tidligere roller ({count})"
   },
   "Landing": {
     "brand": "Hypha",
@@ -7278,6 +7279,17 @@
     "proposalRole": "Foreslått rolle",
     "nominee": "Nominert person",
     "backToOverview": "Tilbake til oversikt",
+    "backToList": "Tilbake til kjernebidragsytere",
+    "pageTitle": "Kjernebidragsytere",
+    "filterLabel": "Rollestatus",
+    "filterActive": "Aktive",
+    "filterPast": "Tidligere",
+    "filterAll": "Alle",
+    "emptyActive": "Ingen aktive kjernebidragsytere.",
+    "emptyPast": "Ingen tidligere kjernebidragsyter-roller.",
+    "emptyAll": "Ingen kjernebidragsytere.",
+    "listLoadError": "Kjernebidragsytere kunne ikke lastes.",
+    "roleHistory": "Rollehistorikk",
     "notFound": "Denne kjernebidragsyteren ble ikke funnet.",
     "loadError": "Denne kjernebidragsyteren kunne ikke lastes.",
     "retry": "Prøv igjen",

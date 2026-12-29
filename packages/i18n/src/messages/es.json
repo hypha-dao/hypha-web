@@ -6243,7 +6243,8 @@
     "coreContributorsEmptyBody": "Cuando se aprueba una propuesta de colaborador principal, el miembro aparece aquí con su rol.",
     "coreContributorsCreate": "Proponer un rol",
     "coreContributorsSeeAgreements": "Ver acuerdos",
-    "coreContributorsError": "Los colaboradores principales no se cargaron."
+    "coreContributorsError": "Los colaboradores principales no se cargaron.",
+    "coreContributorsPastRoles": "Roles anteriores ({count})"
   },
   "Landing": {
     "brand": "Hypha",
@@ -7290,6 +7291,17 @@
     "proposalRole": "Rol propuesto",
     "nominee": "Persona nominada",
     "backToOverview": "Volver al resumen",
+    "backToList": "Volver a colaboradores principales",
+    "pageTitle": "Colaboradores principales",
+    "filterLabel": "Estado del rol",
+    "filterActive": "Activos",
+    "filterPast": "Anteriores",
+    "filterAll": "Todos",
+    "emptyActive": "No hay colaboradores principales activos.",
+    "emptyPast": "No hay roles de colaborador principal anteriores.",
+    "emptyAll": "No hay colaboradores principales.",
+    "listLoadError": "No se pudieron cargar los colaboradores principales.",
+    "roleHistory": "Historial de roles",
     "notFound": "No se encontró este colaborador principal.",
     "loadError": "No se pudo cargar este colaborador principal.",
     "retry": "Reintentar",

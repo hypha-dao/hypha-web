@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.33.0
+
+- `hypha_list_core_contributors` optional `status`: `active`, `past` (ended or expired, not proposed), or `all`. Omit it to list every role, including proposed, as before.
+
 ## 1.32.0
 
 - Core contributor activity: new read tools `hypha_list_core_contributors` (people who hold a core contributor role, by `handle`, never by id) and `hypha_list_core_contributor_updates` (that person’s activity, newest first, with optional `since`/`until` for a time window). New write tool, offered only while writes are on and with `core-contributors:write`: `hypha_post_core_contributor_update` (the signed-in person posts to their own activity only; the same text within 10 minutes returns the existing update; cannot be edited or removed). New error texts and a step-up text for `core-contributors:write`. The agent guide and copyable skill name how to find people, read a time window, and post only to the signed-in person’s own feed.

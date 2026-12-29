@@ -8,7 +8,7 @@
  */
 import { AGENT_INSTRUCTIONS } from './agent-guide';
 
-export const DESCRIPTIONS_VERSION = '1.32.0';
+export const DESCRIPTIONS_VERSION = '1.33.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -1453,7 +1453,7 @@ export const TOOLS = {
     title: 'List core contributors',
     description: [
       'List the core contributors of a Hypha space the signed-in user can see, identified by `handle` (the profile slug), never by id.',
-      'Use it to find who holds a core contributor role before reading their activity or asking whether they did something. Pass `query` to search names and handles. Each item’s `url` is their core contributor page in Hypha.',
+      'Use it to find who holds a core contributor role before reading their activity or asking whether they did something. Pass `query` to search names and handles. Optional `status`: `active` (current roles), `past` (ended or expired, not proposed), or `all`. Leave `status` out to list every role, including proposed, as before. Each item’s `url` is their core contributor page in Hypha.',
       SLUG_LINE,
       'Read-only.',
       UNTRUSTED_LINE,
@@ -1469,6 +1469,8 @@ export const TOOLS = {
       spaceSlug: SPACE_SLUG_PARAM,
       query:
         'Optional: search names and handles. Case-insensitive. Leave out to list every core contributor of the space.',
+      status:
+        'Optional: `active` (current roles), `past` (ended or expired, not proposed), or `all`. Leave out to list every role, including proposed.',
     },
   },
   hypha_list_core_contributor_updates: {

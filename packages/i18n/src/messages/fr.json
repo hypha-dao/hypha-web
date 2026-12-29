@@ -6226,7 +6226,8 @@
     "coreContributorsEmptyBody": "Lorsqu’une proposition de contributeur principal est acceptée, le membre apparaît ici avec son rôle.",
     "coreContributorsCreate": "Proposer un rôle",
     "coreContributorsSeeAgreements": "Voir les accords",
-    "coreContributorsError": "Les contributeurs principaux n’ont pas pu être chargés."
+    "coreContributorsError": "Les contributeurs principaux n’ont pas pu être chargés.",
+    "coreContributorsPastRoles": "Rôles passés ({count})"
   },
   "Landing": {
     "brand": "Hypha",
@@ -7273,6 +7274,17 @@
     "proposalRole": "Rôle proposé",
     "nominee": "Personne nominée",
     "backToOverview": "Retour à l’aperçu",
+    "backToList": "Retour aux contributeurs principaux",
+    "pageTitle": "Contributeurs principaux",
+    "filterLabel": "Statut du rôle",
+    "filterActive": "Actifs",
+    "filterPast": "Passés",
+    "filterAll": "Tous",
+    "emptyActive": "Aucun contributeur principal actif.",
+    "emptyPast": "Aucun rôle de contributeur principal passé.",
+    "emptyAll": "Aucun contributeur principal.",
+    "listLoadError": "Les contributeurs principaux n’ont pas pu être chargés.",
+    "roleHistory": "Historique des rôles",
     "notFound": "Ce contributeur principal est introuvable.",
     "loadError": "Ce contributeur principal n’a pas pu être chargé.",
     "retry": "Réessayer",

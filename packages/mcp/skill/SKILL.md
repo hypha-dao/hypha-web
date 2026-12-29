@@ -39,7 +39,7 @@ A simple daily (or on-demand) routine:
 
 If they hold a core contributor role, or they ask whether someone has done work:
 
-1. Find people with `hypha_list_core_contributors` (`handle`, never an id). `isMe` is the signed-in person.
+1. Find people with `hypha_list_core_contributors` (`handle`, never an id). `isMe` is the signed-in person. Optional `status`: `active`, `past` (ended or expired), or `all`. Leave it out to list every role, including proposed.
 2. Read updates with `hypha_list_core_contributor_updates` (`since`/`until` for a time window such as this week).
 3. To post: only the signed-in person who currently holds the role can post, and only to their own feed. Show the exact `text` (optional `links`) and call `hypha_post_core_contributor_update` after they confirm. Share `url`. Nobody can post on someone else’s behalf.
 

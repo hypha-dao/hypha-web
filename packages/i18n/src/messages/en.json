@@ -6262,7 +6262,8 @@
     "coreContributorsEmptyBody": "When a Core Contributor proposal is accepted, the member appears here with their role.",
     "coreContributorsCreate": "Propose a role",
     "coreContributorsSeeAgreements": "See agreements",
-    "coreContributorsError": "Core contributors did not load."
+    "coreContributorsError": "Core contributors did not load.",
+    "coreContributorsPastRoles": "Past roles ({count})"
   },
   "Landing": {
     "brand": "Hypha",
@@ -7295,6 +7296,17 @@
     "proposalRole": "Proposed role",
     "nominee": "Nominee",
     "backToOverview": "Back to overview",
+    "backToList": "Back to core contributors",
+    "pageTitle": "Core contributors",
+    "filterLabel": "Role status",
+    "filterActive": "Active",
+    "filterPast": "Past",
+    "filterAll": "All",
+    "emptyActive": "No active core contributors.",
+    "emptyPast": "No past core contributor roles.",
+    "emptyAll": "No core contributors.",
+    "listLoadError": "Core contributors could not be loaded.",
+    "roleHistory": "Role history",
     "notFound": "This core contributor was not found.",
     "loadError": "This core contributor could not be loaded.",
     "retry": "Retry",

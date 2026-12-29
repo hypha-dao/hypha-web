@@ -6228,7 +6228,8 @@
     "coreContributorsEmptyBody": "Quando uma proposta de contribuidor principal é aceite, o membro aparece aqui com a função.",
     "coreContributorsCreate": "Propor uma função",
     "coreContributorsSeeAgreements": "Ver acordos",
-    "coreContributorsError": "Os contribuidores principais não carregaram."
+    "coreContributorsError": "Os contribuidores principais não carregaram.",
+    "coreContributorsPastRoles": "Funções anteriores ({count})"
   },
   "Landing": {
     "brand": "Hypha",
@@ -7275,6 +7276,17 @@
     "proposalRole": "Função proposta",
     "nominee": "Pessoa nomeada",
     "backToOverview": "Voltar à visão geral",
+    "backToList": "Voltar aos contribuidores principais",
+    "pageTitle": "Contribuidores principais",
+    "filterLabel": "Estado da função",
+    "filterActive": "Ativos",
+    "filterPast": "Anteriores",
+    "filterAll": "Todos",
+    "emptyActive": "Nenhum contribuidor principal ativo.",
+    "emptyPast": "Nenhuma função anterior de contribuidor principal.",
+    "emptyAll": "Nenhum contribuidor principal.",
+    "listLoadError": "Não foi possível carregar os contribuidores principais.",
+    "roleHistory": "Histórico de funções",
     "notFound": "Este contribuidor principal não foi encontrado.",
     "loadError": "Não foi possível carregar este contribuidor principal.",
     "retry": "Tentar de novo",

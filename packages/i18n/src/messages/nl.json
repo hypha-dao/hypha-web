@@ -6232,7 +6232,8 @@
     "coreContributorsEmptyBody": "Als een kernbijdrager-voorstel is aangenomen, verschijnt het lid hier met de rol.",
     "coreContributorsCreate": "Stel een rol voor",
     "coreContributorsSeeAgreements": "Bekijk overeenkomsten",
-    "coreContributorsError": "Kernbijdragers zijn niet geladen."
+    "coreContributorsError": "Kernbijdragers zijn niet geladen.",
+    "coreContributorsPastRoles": "Eerdere rollen ({count})"
   },
   "Landing": {
     "brand": "Hypha",
@@ -7279,6 +7280,17 @@
     "proposalRole": "Voorgestelde rol",
     "nominee": "Genomineerde",
     "backToOverview": "Terug naar overzicht",
+    "backToList": "Terug naar kernbijdragers",
+    "pageTitle": "Kernbijdragers",
+    "filterLabel": "Rolstatus",
+    "filterActive": "Actief",
+    "filterPast": "Verleden",
+    "filterAll": "Alles",
+    "emptyActive": "Geen actieve kernbijdragers.",
+    "emptyPast": "Geen eerdere kernbijdragersrollen.",
+    "emptyAll": "Geen kernbijdragers.",
+    "listLoadError": "Kernbijdragers konden niet worden geladen.",
+    "roleHistory": "Rolgeschiedenis",
     "notFound": "Deze kernbijdrager is niet gevonden.",
     "loadError": "Deze kernbijdrager kon niet worden geladen.",
     "retry": "Opnieuw proberen",
