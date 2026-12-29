@@ -2979,7 +2979,9 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Houd dit venster open totdat we klaar zijn.",
       "errorTitle": "Er is iets misgegaan",
-      "resetButton": "Opnieuw instellen"
+      "resetButton": "Opnieuw instellen",
+      "txSubmittedNotLinked": "Het on-chain voorstel is aangemaakt, maar nog niet gekoppeld aan dit document. Probeer opnieuw te koppelen — publiceer niet opnieuw.",
+      "retryLink": "Koppeling opnieuw proberen"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Overeenkomst maken...",

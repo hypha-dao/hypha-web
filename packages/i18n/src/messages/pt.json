@@ -1465,7 +1465,9 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Mantenha esta janela aberta até terminarmos.",
       "errorTitle": "Algo correu mal",
-      "resetButton": "Repor"
+      "resetButton": "Repor",
+      "txSubmittedNotLinked": "A proposta on-chain foi criada, mas ainda não está ligada a este documento. Tente ligar novamente — não publique outra vez.",
+      "retryLink": "Tentar ligar novamente"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "A criar acordo...",

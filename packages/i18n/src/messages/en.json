@@ -3007,7 +3007,9 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Keep this window open until we're finished.",
       "errorTitle": "Something went wrong",
-      "resetButton": "Reset"
+      "resetButton": "Reset",
+      "txSubmittedNotLinked": "The on-chain proposal was created, but it is not linked to this document yet. Retry linking — do not publish again.",
+      "retryLink": "Retry linking"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Creating agreement...",

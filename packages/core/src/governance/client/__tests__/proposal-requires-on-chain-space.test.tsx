@@ -27,7 +27,32 @@ vi.mock('../../../common/web3/public-client', () => ({
 vi.mock('../web3', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../web3')>()),
   getProposalFromLogs: () => ({ proposalId: 5n }),
+  requireProposalFromLogs: () => ({ proposalId: 5n }),
 }));
+
+vi.mock('../link-on-chain-proposal', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('../link-on-chain-proposal')
+  >();
+  return {
+    ...actual,
+    requireSubmittedTxHash: (txHash: unknown) =>
+      typeof txHash === 'string' && txHash.startsWith('0x') ? txHash : '0xabc',
+    linkSubmittedProposalToDocument: vi.fn(
+      async ({
+        onStart,
+        onComplete,
+      }: {
+        onStart: () => void;
+        onComplete: () => void;
+      }) => {
+        onStart();
+        onComplete();
+        return { web3ProposalId: 5 };
+      },
+    ),
+  };
+});
 vi.mock('../hooks/useAgreementMutations.web2.rsc', () => ({
   useAgreementMutationsWeb2Rsc: () => mocks.web2,
 }));
@@ -298,7 +323,7 @@ beforeEach(() => {
   mocks.web2.createAgreement.mockResolvedValue({ id: 1, slug: 'proposal' });
   mocks.web2.deleteAgreementBySlug.mockReset();
   mocks.web3Send.mockReset();
-  mocks.web3Send.mockResolvedValue(undefined);
+  mocks.web3Send.mockResolvedValue('0xabc');
 });
 
 describe.each(flows)('$name proposal', (flow) => {

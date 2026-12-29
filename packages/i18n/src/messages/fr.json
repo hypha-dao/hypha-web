@@ -2407,7 +2407,9 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Gardez cette fenêtre ouverte jusqu’à la fin.",
       "errorTitle": "Une erreur s’est produite",
-      "resetButton": "Réinitialiser"
+      "resetButton": "Réinitialiser",
+      "txSubmittedNotLinked": "La proposition on-chain a été créée, mais elle n’est pas encore liée à ce document. Réessayez la liaison — ne publiez pas à nouveau.",
+      "retryLink": "Réessayer la liaison"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Création de l'accord...",

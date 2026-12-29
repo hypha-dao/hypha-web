@@ -8,7 +8,7 @@ import { useSmartWallets } from '@privy-io/react-auth/smart-wallets';
 
 import {
   createProposal,
-  getProposalFromLogs,
+  requireProposalFromLogs,
   mapToCreateProposalWeb3Input,
 } from '../web3';
 import { schemaCreateProposalWeb3 } from '@hypha-platform/core/client';
@@ -175,7 +175,7 @@ export const useChangeVotingMethodMutationsWeb3Rpc = ({
     createProposalHash ? [createProposalHash, 'waitFor'] : null,
     async ([hash]) => {
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      return getProposalFromLogs(receipt.logs);
+      return requireProposalFromLogs(receipt.logs);
     },
   );
 

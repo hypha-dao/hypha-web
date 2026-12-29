@@ -1,7 +1,6 @@
 'use client';
 
 import useSWRMutation from 'swr/mutation';
-import useSWR from 'swr';
 import { useCallback, useMemo, useReducer, useState } from 'react';
 import { z } from 'zod';
 import { produce } from 'immer';
@@ -21,6 +20,11 @@ import {
 } from '@hypha-platform/core/client';
 import { Config } from '@wagmi/core';
 import { requireOnChainProposal } from '../space-not-on-chain';
+import {
+  linkSubmittedProposalToDocument,
+  requireSubmittedTxHash,
+  type PendingOnChainLink,
+} from '../link-on-chain-proposal';
 
 type TaskName =
   | 'CREATE_WEB2_AGREEMENT'
@@ -123,6 +127,9 @@ export const useActivateSpacesOrchestrator = ({
     initialTaskState,
   );
   const [currentAction, setCurrentAction] = useState<string>();
+  const [pendingOnChainLink, setPendingOnChainLink] =
+    useState<PendingOnChainLink | null>(null);
+  const [linkedAgreement, setLinkedAgreement] = useState<unknown>(null);
 
   const progress = computeProgress(taskState);
 
@@ -152,6 +159,23 @@ export const useActivateSpacesOrchestrator = ({
     [currentAction],
   );
 
+  const runLink = useCallback(
+    async (pending: PendingOnChainLink) => {
+      const result = await linkSubmittedProposalToDocument({
+        pending,
+        updateAgreementBySlug: web2.updateAgreementBySlug,
+        onStart: () => startTask('LINK_WEB2_AND_WEB3_AGREEMENT'),
+        onComplete: () => completeTask('LINK_WEB2_AND_WEB3_AGREEMENT'),
+        onError: (message) =>
+          errorTask('LINK_WEB2_AND_WEB3_AGREEMENT', message),
+      });
+      setLinkedAgreement(result);
+      setPendingOnChainLink(null);
+      return result;
+    },
+    [completeTask, errorTask, startTask, web2.updateAgreementBySlug],
+  );
+
   const resetTasks = useCallback(() => {
     dispatch({ type: 'RESET' });
   }, []);
@@ -169,8 +193,13 @@ export const useActivateSpacesOrchestrator = ({
       completeTask('CREATE_WEB2_AGREEMENT');
 
       const web2Slug = createdAgreement?.slug;
+      if (!web2Slug) {
+        throw new Error('Agreement slug missing after create');
+      }
 
       let chainSubmitted = false;
+      let submittedLink: PendingOnChainLink | null = null;
+      let filesDone = false;
       try {
         if (config) {
           startTask('CREATE_WEB3_ACTIVATION');
@@ -185,14 +214,18 @@ export const useActivateSpacesOrchestrator = ({
             arg.paymentToken === 'USDC'
               ? breakdown.map((b) => b.usdc)
               : breakdown.map((b) => b.hypha);
-          await web3.activateInSpaces({
-            spaceIds,
-            amounts,
-            paymentToken: arg.paymentToken,
-            spaceId: arg.web3SpaceId,
-          });
-          completeTask('CREATE_WEB3_ACTIVATION');
+          const txHash = requireSubmittedTxHash(
+            await web3.activateInSpaces({
+              spaceIds,
+              amounts,
+              paymentToken: arg.paymentToken,
+              spaceId: arg.web3SpaceId,
+            }),
+          );
           chainSubmitted = true;
+          submittedLink = { slug: web2Slug, txHash };
+          setPendingOnChainLink(submittedLink);
+          completeTask('CREATE_WEB3_ACTIVATION');
         }
 
         const files = schemaCreateAgreementFiles.parse(arg);
@@ -204,53 +237,32 @@ export const useActivateSpacesOrchestrator = ({
           startTask('UPLOAD_FILES');
           completeTask('UPLOAD_FILES');
         }
+        filesDone = true;
+        if (submittedLink) {
+          await runLink(submittedLink);
+        }
       } catch (err) {
-        // Always surface media/upload failure — without config there is no
-        // chainSubmitted flag, and isError would otherwise stay false.
-        errorTask(
-          'UPLOAD_FILES',
-          err instanceof Error ? err.message : 'Failed to save proposal media',
-        );
-        if (web2Slug && !chainSubmitted) {
-          await web2.deleteAgreementBySlug({ slug: web2Slug });
+        const message =
+          err instanceof Error ? err.message : 'Failed to save proposal media';
+        if (!chainSubmitted) {
+          errorTask('CREATE_WEB3_ACTIVATION', message);
+          if (web2Slug) {
+            await web2.deleteAgreementBySlug({ slug: web2Slug });
+          }
+        } else if (!filesDone) {
+          errorTask('UPLOAD_FILES', message);
         }
         throw err;
       }
     },
   );
 
-  const { data: updatedWeb2Agreement } = useSWR(
-    web2.createdAgreement?.slug &&
-      taskState.UPLOAD_FILES.status === TaskStatus.IS_DONE &&
-      (!config ||
-        taskState.CREATE_WEB3_ACTIVATION.status === TaskStatus.IS_DONE)
-      ? [
-          web2.createdAgreement.slug,
-          web3.activationData?.proposalId,
-          'linkingWeb2AndWeb3',
-        ]
-      : null,
-    async ([slug, web3ProposalId]) => {
-      try {
-        startTask('LINK_WEB2_AND_WEB3_AGREEMENT');
-        const result = await web2.updateAgreementBySlug({
-          slug,
-          web3ProposalId: web3ProposalId ? Number(web3ProposalId) : undefined,
-        });
-        completeTask('LINK_WEB2_AND_WEB3_AGREEMENT');
-        return result;
-      } catch (error) {
-        if (error instanceof Error) {
-          errorTask('LINK_WEB2_AND_WEB3_AGREEMENT', error.message);
-        }
-        throw error;
-      }
-    },
-    {
-      revalidateOnMount: true,
-      shouldRetryOnError: false,
-    },
-  );
+  const retryLink = useCallback(async () => {
+    if (!pendingOnChainLink) {
+      throw new Error('No submitted transaction to link');
+    }
+    return runLink(pendingOnChainLink);
+  }, [pendingOnChainLink, runLink]);
 
   const errors = useMemo(
     () =>
@@ -271,10 +283,14 @@ export const useActivateSpacesOrchestrator = ({
   return {
     reset,
     activateSpaces,
+    retryLink,
+    pendingOnChainLink,
     agreement: {
       ...web2.createdAgreement,
       ...web3.activationData,
-      ...updatedWeb2Agreement,
+      ...(linkedAgreement && typeof linkedAgreement === 'object'
+        ? linkedAgreement
+        : {}),
     },
     taskState,
     currentAction,

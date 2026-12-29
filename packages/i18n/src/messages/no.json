@@ -2978,7 +2978,9 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Hold dette vinduet åpent til vi er ferdige.",
       "errorTitle": "Noe gikk galt",
-      "resetButton": "Tilbakestill"
+      "resetButton": "Tilbakestill",
+      "txSubmittedNotLinked": "On-chain-forslaget ble opprettet, men er ikke knyttet til dette dokumentet ennå. Prøv å knytte på nytt — ikke publiser på nytt.",
+      "retryLink": "Prøv tilknytning på nytt"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Oppretter avtale...",
