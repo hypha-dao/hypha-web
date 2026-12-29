@@ -633,6 +633,7 @@
     "Energy": "Energie",
     "Agreements": "Overeenkomsten",
     "quests": "Quests",
+    "taskBoard": "Takenbord",
     "Spaces": "Ruimtes",
     "loadMore": "Meer laden",
     "noMore": "Geen meer",
@@ -2720,6 +2721,7 @@
     "escrowDepositInsufficientWallet": "Uw portemonneesaldo is lager dan het vereiste bedrag.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Schakel een Kanban-pipeline in voor deze ruimte. Standaard uit.",
+    "taskBoardEnabledDescription": "Toon de taken van alle open quests in deze ruimte op één bord. Standaard uit.",
     "screensTitle": "Schermen",
     "screensDescription": "Hernoem, sorteer of verberg schermen. Een eigen naam wordt naar de andere talen vertaald.",
     "screensNamePlaceholder": "Schermnaam",
@@ -6626,6 +6628,34 @@
         "done": "KLAAR"
       }
     },
+    "questStatus": {
+      "active": "Actief",
+      "proposed": "In stemming",
+      "paused": "Gepauzeerd",
+      "completed": "Voltooid",
+      "archived": "Gearchiveerd",
+      "rejected": "Afgewezen"
+    },
+    "taskBoard": {
+      "loading": "Bord laden...",
+      "loadFailed": "Taken konden niet worden geladen.",
+      "emptyTitle": "Geen open quests",
+      "emptyDescription": "Open quests van deze ruimte verschijnen hier, met taken en mijlpalen in één baan per quest. Voltooide quests worden niet getoond.",
+      "openQuest": "Quest openen",
+      "laneExpand": "Quest uitklappen",
+      "laneCollapse": "Quest inklappen",
+      "kindLabel": "Tonen",
+      "kind": {
+        "both": "Beide",
+        "tasks": "Taken",
+        "milestones": "Mijlpalen"
+      },
+      "milestoneTag": "Mijlpaal",
+      "dueDate": "Deadline {date}",
+      "searchPlaceholder": "Zoeken",
+      "columnEmpty": "Niets hier",
+      "filteredCount": "{n, plural, =0 {# kaarten} one {# kaart} other {# kaarten}} · {m} klaar"
+    },
     "error": {
       "load": "Quests konden niet worden geladen.",
       "loadDetail": "Deze quest kon niet worden geladen.",
@@ -7215,6 +7245,14 @@
       "joinLive": "Toch live meedoen? Haal de link op!",
       "noLink": "De link om deel te nemen verschijnt hier voor het evenement.",
       "edit": "Mijn antwoorden wijzigen"
+    },
+    "time": {
+      "event": "Tijd van het evenement: {date}"
+    },
+    "calendar": {
+      "label": "Zet in je agenda:",
+      "google": "Google Agenda",
+      "other": "Apple, Outlook en andere"
     },
     "account": {
       "creating": "Je account wordt afgerond…",

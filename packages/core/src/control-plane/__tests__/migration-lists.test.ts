@@ -290,8 +290,8 @@ describe('migration 0131 matches the Drizzle schema', () => {
   });
 });
 
-describe('migration 0139 matches the Drizzle schema', () => {
-  const TAG_CORE_CONTRIBUTOR_ACTIVITY = '0139_core_contributor_activity';
+describe('migration 0140 matches the Drizzle schema', () => {
+  const TAG_CORE_CONTRIBUTOR_ACTIVITY = '0140_core_contributor_activity';
   const activitySql = readFileSync(
     path.join(MIGRATIONS, `${TAG_CORE_CONTRIBUTOR_ACTIVITY}.sql`),
     'utf8',
@@ -312,7 +312,7 @@ describe('migration 0139 matches the Drizzle schema', () => {
     expect(
       journal.entries.find((item) => item.tag === TAG_CORE_CONTRIBUTOR_ACTIVITY)
         ?.idx,
-    ).toBe(139);
+    ).toBe(140);
   });
 });
 

@@ -295,6 +295,32 @@ describe('buildSpaceSectionNavItems', () => {
     ]);
   });
 
+  it('places the task board after pipeline when that screen is on', () => {
+    const items = buildSpaceSectionNavItems({
+      ...base,
+      pathname: '/en/dho/hypha/task-board',
+      pipelineEnabled: true,
+      taskBoardEnabled: true,
+    });
+    const keys = items.map((item) => item.key);
+    expect(keys.indexOf('task-board')).toBe(keys.indexOf('pipeline') + 1);
+    expect(items.find((item) => item.key === 'task-board')).toMatchObject({
+      href: '/en/dho/hypha/task-board',
+      active: true,
+    });
+  });
+
+  it('keeps the task board out of the menu until it is activated', () => {
+    const items = buildSpaceSectionNavItems({
+      ...base,
+      pipelineEnabled: true,
+      taskBoardEnabled: false,
+      screenLayout: { order: ['overview', 'task-board'], hidden: [] },
+    });
+    expect(items.map((item) => item.key)).toContain('pipeline');
+    expect(items.map((item) => item.key)).not.toContain('task-board');
+  });
+
   it('keeps pipeline out of the menu until it is activated', () => {
     const items = buildSpaceSectionNavItems({
       ...base,
@@ -431,6 +457,7 @@ const menuText = {
   calendar: 'Kalender',
   signals: 'Signalen',
   pipeline: 'Pipeline',
+  taskBoard: 'Takenbord',
   energy: 'Energie',
   rewards: 'Beloningen',
   memory: 'Geheugen',

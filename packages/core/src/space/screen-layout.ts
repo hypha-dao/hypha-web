@@ -1,6 +1,7 @@
 /**
  * Order and visibility of the screens in a space.
- * Pipeline activation is `spaces.pipeline_enabled`, not a hidden flag.
+ * Pipeline activation is `spaces.pipeline_enabled` and Task Board activation is
+ * `spaces.task_board_enabled`, not hidden flags.
  * Energy and memory are omitted by their own gates. Overview can be hidden.
  */
 
@@ -10,8 +11,8 @@
  * after Memory when the space has not customized order.
  *
  * Overview · Energy (when on) · Compass · Ecosystem · Signals · Wallet ·
- * Messages · Quests · Agreements · Treasury · Pipeline · Members · Memory ·
- * Calendar
+ * Messages · Quests · Agreements · Treasury · Pipeline · Task Board · Members ·
+ * Memory · Calendar
  */
 export const SPACE_SCREEN_LAYOUT_KEYS = [
   'overview',
@@ -25,6 +26,7 @@ export const SPACE_SCREEN_LAYOUT_KEYS = [
   'agreements',
   'treasury',
   'pipeline',
+  'task-board',
   'members',
   'memory',
   'calendar',
@@ -301,7 +303,7 @@ export const EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS = [
 
 /**
  * Screens off for spaces that never saved a layout (Visibility sheet —
- * existing web). Energy, pipeline, and memory still use their own gates on web;
+ * existing web). Energy, pipeline, task board, and memory still use their own gates on web;
  * Compass + Memory are web-on and mobile-off via {@link LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS}.
  */
 export const LEGACY_DEFAULT_HIDDEN_SCREENS = [
@@ -320,7 +322,8 @@ export const LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS = [
 /**
  * Screens off when a space is first created (Visibility sheet — new web).
  * Visible: Overview, Compass, Signals, Quests, Agreements, Treasury, Members.
- * Energy / Pipeline use their own gates (pipeline stays off until enabled).
+ * Energy / Pipeline / Task Board use their own gates (the last two stay off
+ * until enabled).
  */
 export const NEW_SPACE_HIDDEN_SCREENS = [
   'ecosystem-navigation',
@@ -386,8 +389,11 @@ export function defaultNewSpaceScreenLayout(): SpaceScreenLayout {
 
 const KEY_SET = new Set<string>(SPACE_SCREEN_LAYOUT_KEYS);
 
-/** Pipeline uses its own switch, so it is not stored as a hidden screen. */
-const LOCKED_VISIBLE = new Set<SpaceScreenLayoutKey>(['pipeline']);
+/** Pipeline and Task Board use their own switches, so they are not stored as hidden screens. */
+const LOCKED_VISIBLE = new Set<SpaceScreenLayoutKey>([
+  'pipeline',
+  'task-board',
+]);
 
 export const DEFAULT_SPACE_SCREEN_ORDER: readonly SpaceScreenLayoutKey[] =
   SPACE_SCREEN_LAYOUT_KEYS;
@@ -453,7 +459,8 @@ export function sanitizeSpaceScreenHidden(
 
 /**
  * Mobile-only hides. Drops unknowns, duplicates, and keys already in `hidden`
- * (web-off). Pipeline may appear here even though it is never web-`hidden`.
+ * (web-off). Pipeline and Task Board may appear here even though they are never
+ * web-`hidden`.
  * Missing / empty → mobile follows web.
  */
 export function sanitizeSpaceScreenHiddenMobile(

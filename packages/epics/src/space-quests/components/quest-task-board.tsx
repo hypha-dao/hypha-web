@@ -21,21 +21,18 @@ import {
   useIsMobile,
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { MessageSquare, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  SIGNAL_KANBAN_COLUMN_SHELL_CLASS,
-  SIGNAL_KANBAN_TASK_CARD_SHELL_CLASS,
-} from '../../coherence/utils/signal-board-layout';
+import { SIGNAL_KANBAN_COLUMN_SHELL_CLASS } from '../../coherence/utils/signal-board-layout';
 import { SignalColumnShell } from '../../coherence/components/signal-column-shell';
 import { SignalStatusCardStack } from '../../coherence/components/signal-status-card-stack';
 import {
-  getSignalDragSlug,
+  getTaskStatusDragSlug,
   handleColumnDragOver,
   isDragLeaveColumn,
-  setSignalDragData,
-} from '../../coherence/utils/signal-dnd-utils';
+  setTaskStatusDragData,
+} from '../utils/quest-status-dnd';
 import type { QuestSpaceMember } from '../hooks/use-space-quests';
 import {
   applyQuestTaskBoardFilterPatch,
@@ -43,13 +40,13 @@ import {
   groupQuestTasksByStatus,
   type QuestTaskBoardFilters,
 } from '../utils/quest-task-filters';
+import { QUEST_TASK_CARD_CLASS, QuestTaskCardContent } from './quest-task-card';
 import {
-  QuestTaskAssigneeAvatars,
-  QuestTaskTypeTag,
-} from './quest-task-chrome';
+  QUEST_TASK_FILTER_CONTROL_CLASS,
+  QuestTaskFilterField,
+} from './quest-task-filter-field';
 
 const TASK_BOARD_MOBILE_STATUS_KEY = 'quest-task-board-mobile-status';
-const TASK_BOARD_FILTER_CONTROL_CLASS = 'rounded-none';
 
 function resolveStoredMobileStatus(storageKey: string): QuestTaskStatus {
   if (typeof window === 'undefined') return 'todo';
@@ -67,15 +64,6 @@ function resolveStoredMobileStatus(storageKey: string): QuestTaskStatus {
     // sessionStorage may be unavailable
   }
   return 'todo';
-}
-
-function milestoneLabel(
-  task: QuestTaskRecord,
-  milestones: readonly QuestMilestoneRecord[],
-): string {
-  const milestone = milestones.find((item) => item.id === task.milestoneId);
-  if (!milestone) return '';
-  return `M${milestone.order} · ${milestone.name}`;
 }
 
 export function QuestTaskBoard({
@@ -211,15 +199,12 @@ export function QuestTaskBoard({
       ) : null}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between lg:gap-3">
         <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          <label className="min-w-0 space-y-0.5">
-            <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
-              {t('tasks.milestone')}
-            </span>
+          <QuestTaskFilterField label={t('tasks.milestone')}>
             <Select
               value={filters.milestone}
               onValueChange={(value) => commitFilters({ milestone: value })}
             >
-              <SelectTrigger className={TASK_BOARD_FILTER_CONTROL_CLASS}>
+              <SelectTrigger className={QUEST_TASK_FILTER_CONTROL_CLASS}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -231,16 +216,13 @@ export function QuestTaskBoard({
                 ))}
               </SelectContent>
             </Select>
-          </label>
-          <label className="min-w-0 space-y-0.5">
-            <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
-              {t('tasks.assignee')}
-            </span>
+          </QuestTaskFilterField>
+          <QuestTaskFilterField label={t('tasks.assignee')}>
             <Select
               value={filters.assignee}
               onValueChange={(value) => commitFilters({ assignee: value })}
             >
-              <SelectTrigger className={TASK_BOARD_FILTER_CONTROL_CLASS}>
+              <SelectTrigger className={QUEST_TASK_FILTER_CONTROL_CLASS}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -255,16 +237,13 @@ export function QuestTaskBoard({
                 ))}
               </SelectContent>
             </Select>
-          </label>
-          <label className="min-w-0 space-y-0.5">
-            <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
-              {t('tasks.type.label')}
-            </span>
+          </QuestTaskFilterField>
+          <QuestTaskFilterField label={t('tasks.type.label')}>
             <Select
               value={filters.type}
               onValueChange={(value) => commitFilters({ type: value })}
             >
-              <SelectTrigger className={TASK_BOARD_FILTER_CONTROL_CLASS}>
+              <SelectTrigger className={QUEST_TASK_FILTER_CONTROL_CLASS}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -276,18 +255,15 @@ export function QuestTaskBoard({
                 ))}
               </SelectContent>
             </Select>
-          </label>
-          <label className="min-w-0 space-y-0.5">
-            <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11">
-              {t('tasks.search')}
-            </span>
+          </QuestTaskFilterField>
+          <QuestTaskFilterField label={t('tasks.search')}>
             <Input
               value={searchDraft}
               onChange={(event) => setSearchDraft(event.target.value)}
               placeholder={t('tasks.searchPlaceholder')}
-              className={TASK_BOARD_FILTER_CONTROL_CLASS}
+              className={QUEST_TASK_FILTER_CONTROL_CLASS}
             />
-          </label>
+          </QuestTaskFilterField>
         </div>
         <div className="flex shrink-0 items-center gap-3 lg:mb-0">
           <p
@@ -434,7 +410,7 @@ export function QuestTaskBoard({
                     ? (event) => {
                         event.preventDefault();
                         event.stopPropagation();
-                        const slug = getSignalDragSlug(
+                        const slug = getTaskStatusDragSlug(
                           event,
                           draggingSlugRef.current,
                         );
@@ -477,7 +453,7 @@ export function QuestTaskBoard({
                     onDragStart={
                       canEdit && !isMobile
                         ? (event) => {
-                            setSignalDragData(event, task.slug);
+                            setTaskStatusDragData(event, task.slug);
                             draggingSlugRef.current = task.slug;
                             setDraggingTask(task);
                           }
@@ -495,31 +471,13 @@ export function QuestTaskBoard({
                         : undefined
                     }
                     className={cn(
-                      'w-full border border-border bg-background p-3 text-left hover:border-foreground/40',
-                      SIGNAL_KANBAN_TASK_CARD_SHELL_CLASS,
+                      QUEST_TASK_CARD_CLASS,
                       draggingTask?.slug === task.slug &&
                         'opacity-40 scale-[0.98]',
                     )}
                     data-testid={`quest-task-card-${task.slug}`}
                   >
-                    <p className="line-clamp-2 text-sm font-medium text-foreground">
-                      {task.title}
-                    </p>
-                    <p className="mt-1 truncate text-[11px] text-neutral-11">
-                      {milestoneLabel(task, milestones)}
-                    </p>
-                    <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-                      <span className="flex items-center gap-2">
-                        <QuestTaskTypeTag type={task.type} />
-                        {task.messageCount > 0 ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-neutral-11">
-                            <MessageSquare className="size-3.5" />
-                            {task.messageCount}
-                          </span>
-                        ) : null}
-                      </span>
-                      <QuestTaskAssigneeAvatars assignees={task.assignees} />
-                    </div>
+                    <QuestTaskCardContent task={task} milestones={milestones} />
                   </button>
                 ))}
                 {columnTasks.length === 0 && !showPlaceholder ? (

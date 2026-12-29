@@ -277,9 +277,9 @@ describe('rejected quest tab', () => {
     expect(screen.getByTestId('quest-list-grid').contains(card)).toBe(true);
     expect(screen.queryByTestId('quest-card-voting')).toBeNull();
     expect(card.textContent).toContain('Voted down');
-    expect(card.textContent).toContain('Rejected');
+    expect(card.textContent).toContain('questStatus.rejected');
     expect(card.textContent).toContain('Vlad · 3h ago: proposal rejected');
-    expect(card.textContent).not.toContain('Proposed');
+    expect(card.textContent).not.toContain('questStatus.proposed');
     expect(card.textContent).not.toContain('waiting for votes');
     expect(card.textContent).not.toMatch(/On track|Off track|Not started/);
     expect(card.querySelector('img')).toBeNull();

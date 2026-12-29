@@ -58,6 +58,7 @@ describe('resolveSpaceScreenOrder', () => {
       'agreements',
       'treasury',
       'pipeline',
+      'task-board',
       'memory',
       'calendar',
     ]);
@@ -78,6 +79,7 @@ describe('resolveSpaceScreenOrder', () => {
       'agreements',
       'treasury',
       'pipeline',
+      'task-board',
       'members',
       'memory',
       'calendar',
@@ -328,10 +330,17 @@ describe('normalizeSpaceScreenLayout', () => {
     expect(visibleOverviewRailSections({ overview: { rail: [] } })).toEqual([]);
   });
 
-  it('can hide overview, and never stores pipeline as hidden', () => {
+  it('can hide overview, and never stores pipeline or the task board as hidden', () => {
     expect(
       normalizeSpaceScreenLayout({
-        hidden: ['overview', 'pipeline', 'agreements', 'agreements', 'nope'],
+        hidden: [
+          'overview',
+          'pipeline',
+          'task-board',
+          'agreements',
+          'agreements',
+          'nope',
+        ],
       }).hidden,
     ).toEqual([
       'overview',
@@ -345,7 +354,7 @@ describe('normalizeSpaceScreenLayout', () => {
 });
 
 describe('spaceScreenEditorKeys', () => {
-  it('lists pipeline even when energy and memory are off', () => {
+  it('lists pipeline and the task board even when energy and memory are off', () => {
     expect(
       spaceScreenEditorKeys({
         energyEnabled: false,
@@ -362,6 +371,7 @@ describe('spaceScreenEditorKeys', () => {
       'agreements',
       'treasury',
       'pipeline',
+      'task-board',
       'members',
       'calendar',
     ]);
@@ -390,12 +400,15 @@ describe('moveVisibleSpaceScreen', () => {
 });
 
 describe('setSpaceScreenHidden', () => {
-  it('hides overview and leaves pipeline on its own switch', () => {
+  it('hides overview and leaves pipeline and the task board on their own switches', () => {
     const hidden = setSpaceScreenHidden([], 'treasury', true);
     expect(hidden).toEqual(['treasury']);
     expect(setSpaceScreenHidden(hidden, 'treasury', false)).toEqual([]);
     expect(setSpaceScreenHidden([], 'overview', true)).toEqual(['overview']);
     expect(setSpaceScreenHidden(['overview'], 'pipeline', true)).toEqual([
+      'overview',
+    ]);
+    expect(setSpaceScreenHidden(['overview'], 'task-board', true)).toEqual([
       'overview',
     ]);
   });

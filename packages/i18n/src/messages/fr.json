@@ -633,6 +633,7 @@
     "Energy": "Énergie",
     "Agreements": "Accords",
     "quests": "Quêtes",
+    "taskBoard": "Tableau des tâches",
     "Spaces": "Espaces",
     "loadMore": "Charger plus",
     "noMore": "Plus aucun",
@@ -2148,6 +2149,7 @@
     "escrowDepositInsufficientWallet": "Le solde de votre portefeuille est inférieur au montant requis.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Activez un pipeline Kanban pour cet espace. Désactivé par défaut.",
+    "taskBoardEnabledDescription": "Affiche les tâches de toutes les quêtes ouvertes de cet espace sur un seul tableau. Désactivé par défaut.",
     "screensTitle": "Écrans",
     "screensDescription": "Renomme, réordonne ou masque les écrans. Un nom personnalisé est traduit dans les autres langues.",
     "screensNamePlaceholder": "Nom de l'écran",
@@ -6620,6 +6622,34 @@
         "done": "TERMINÉ"
       }
     },
+    "questStatus": {
+      "active": "Active",
+      "proposed": "En vote",
+      "paused": "En pause",
+      "completed": "Terminée",
+      "archived": "Archivée",
+      "rejected": "Rejetée"
+    },
+    "taskBoard": {
+      "loading": "Chargement du tableau...",
+      "loadFailed": "Impossible de charger les tâches.",
+      "emptyTitle": "Aucune quête ouverte",
+      "emptyDescription": "Les quêtes ouvertes de cet espace apparaissent ici, avec tâches et jalons dans une voie par quête. Les quêtes terminées ne sont pas affichées.",
+      "openQuest": "Ouvrir la quête",
+      "laneExpand": "Développer la quête",
+      "laneCollapse": "Réduire la quête",
+      "kindLabel": "Afficher",
+      "kind": {
+        "both": "Les deux",
+        "tasks": "Tâches",
+        "milestones": "Jalons"
+      },
+      "milestoneTag": "Jalon",
+      "dueDate": "Échéance {date}",
+      "searchPlaceholder": "Rechercher",
+      "columnEmpty": "Rien ici",
+      "filteredCount": "{n, plural, =0 {# cartes} one {# carte} other {# cartes}} · {m} terminées"
+    },
     "error": {
       "load": "Impossible de charger les quêtes.",
       "loadDetail": "Impossible de charger cette quête.",
@@ -7209,6 +7239,14 @@
       "joinLive": "Finalement, envie de participer en direct ? Obtenez le lien !",
       "noLink": "Le lien pour participer apparaîtra ici avant l’événement.",
       "edit": "Modifier mes réponses"
+    },
+    "time": {
+      "event": "Heure de l’événement : {date}"
+    },
+    "calendar": {
+      "label": "Ajouter à votre agenda :",
+      "google": "Google Agenda",
+      "other": "Apple, Outlook et autres"
     },
     "account": {
       "creating": "Finalisation de votre compte…",

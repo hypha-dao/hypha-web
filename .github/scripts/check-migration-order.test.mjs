@@ -129,3 +129,4 @@ test('the deploy guard accepts a skipped entry once its replacement is recorded'
   assert.deepEqual(findGaps(journal, [String(reapply.when)]), []);
   assert.deepEqual(findGaps(journal, []), journal);
 });
+

@@ -4,31 +4,17 @@ import {
   type QuestStatus,
 } from '@hypha-platform/core/client';
 import { Badge } from '@hypha-platform/ui';
+import { useTranslations } from 'next-intl';
 import {
   OUTLINED_LIST_TAG_SIZE,
   type OutlinedListTagColor,
 } from '../../common/outlined-list-tag';
 
-function statusLabel(status: QuestStatus): string {
-  switch (status) {
-    case 'proposed':
-      return 'On voting';
-    case 'paused':
-      return 'Paused';
-    case 'completed':
-      return 'Completed';
-    case 'archived':
-      return 'Archived';
-    default:
-      return 'Active';
-  }
-}
-
-export function questStatusTag(
+/** Message key under `SpaceQuests.questStatus`. */
+export function questStatusKey(
   quest: Pick<QuestRecord, 'status' | 'proposalStatus'>,
-): string {
-  if (isRejectedProposedQuest(quest)) return 'Rejected';
-  return statusLabel(quest.status);
+): QuestStatus | 'rejected' {
+  return isRejectedProposedQuest(quest) ? 'rejected' : quest.status;
 }
 
 function questStatusColor(
@@ -54,6 +40,7 @@ export function QuestStatusBadge({
 }: {
   quest: Pick<QuestRecord, 'status' | 'proposalStatus'>;
 }) {
+  const t = useTranslations('SpaceQuests');
   return (
     <Badge
       variant="soft"
@@ -61,7 +48,7 @@ export function QuestStatusBadge({
       colorVariant={questStatusColor(quest)}
       className="shrink-0 font-medium tracking-normal"
     >
-      {questStatusTag(quest)}
+      {t(`questStatus.${questStatusKey(quest)}`)}
     </Badge>
   );
 }
