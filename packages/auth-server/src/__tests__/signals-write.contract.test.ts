@@ -141,7 +141,6 @@ run(
       ]);
       expect(await resourceRow(on.pool, h.RESOURCE)).toEqual([
         'spaces:read',
-        'agreements:vote',
         'spaces:create',
         'offline_access',
       ]);

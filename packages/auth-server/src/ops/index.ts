@@ -25,10 +25,16 @@ export {
   revokeClient,
   rotateClient,
   suspendClient,
+  updateClientOrigins,
+  updateClientScopes,
+  ceilingCommand,
+  type UpdateOriginsResult,
+  type UpdateScopesResult,
   type ClientAuthType,
   type CreateClientInput,
   type CreateClientResult,
 } from './clients';
+export { setResourceDisabled } from './resources';
 export {
   approveGrant,
   createGrant,

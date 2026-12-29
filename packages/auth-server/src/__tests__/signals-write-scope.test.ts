@@ -85,11 +85,10 @@ describe('allowed scopes per channel', () => {
     ]);
   });
 
-  it('the API keeps what it accepted before plus spaces:create, never signals:write, whatever the switch', () => {
+  it('the API accepts reads and spaces:create, never signals:write, whatever the switch', () => {
     for (const options of [off, on]) {
       expect(allowedScopesForResource(API, options)).toEqual([
         'spaces:read',
-        'agreements:vote',
         'spaces:create',
         'offline_access',
       ]);
@@ -100,6 +99,7 @@ describe('allowed scopes per channel', () => {
     expect([...API_RESOURCE_SCOPES].sort()).toEqual(
       AUTH_SERVER_SCOPES.filter(
         (s) =>
+          s !== 'agreements:vote' &&
           s !== 'signals:write' &&
           s !== 'quests:write' &&
           s !== 'compass:write' &&

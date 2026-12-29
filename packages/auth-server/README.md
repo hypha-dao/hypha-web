@@ -12,18 +12,18 @@ Requests on any other host get a plain 404.
 
 Names and meaning only; see `apps/web/.env.template` for the full comments.
 
-| Variable                         | Meaning                                                                                                                                                       |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AUTH_SERVER_ENABLED`            | `true` turns the server on. Anything else: every route answers 404.                                                                                           |
-| `AUTH_SERVER_ISSUER`             | Path-less issuer URL on its own host (`http://auth.localhost:3000` locally).                                                                                  |
-| `AUTH_SERVER_SECRET`             | At least 32 random characters, dedicated to this server. Signs cookies and protects the stored signing keys; rotating it invalidates them.                    |
-| `AUTH_SERVER_ALLOWED_PERSON_IDS` | Comma-separated person ids (Privy user ids) allowed to connect apps. Empty allows nobody.                                                                     |
-| `AUTH_SERVER_RESOURCES`          | Comma-separated resource indicators (RFC 8707) tokens may be issued for.                                                                                      |
-| `AUTH_SERVER_CORS_ORIGINS`       | Comma-separated exact browser origins allowed to call the token (and, if on, registration) endpoints cross-origin. Default empty.                             |
-| `AUTH_SERVER_DCR_ENABLED`        | `true` enables restricted dynamic client registration. Otherwise the register path is 404 and the metadata does not advertise it.                             |
-| `MCP_WRITES_ENABLED`             | `true` lets the MCP resource accept `signals:write` and `quests:write`. Otherwise they are not offered or issued for `/mcp`, and the next refresh drops them. |
+| Variable                         | Meaning                                                                                                                                                                |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTH_SERVER_ENABLED`            | `true` turns the server on. Anything else: every route answers 404.                                                                                                    |
+| `AUTH_SERVER_ISSUER`             | Path-less issuer URL on its own host (`http://auth.localhost:3000` locally).                                                                                           |
+| `AUTH_SERVER_SECRET`             | At least 32 random characters, dedicated to this server. Signs cookies and protects the stored signing keys; rotating it invalidates them.                             |
+| `AUTH_SERVER_ALLOWED_PERSON_IDS` | Comma-separated person ids (Privy user ids) allowed to connect apps. Empty allows nobody.                                                                              |
+| `AUTH_SERVER_RESOURCES`          | Comma-separated resource indicators (RFC 8707) tokens may be issued for.                                                                                               |
+| `AUTH_SERVER_CORS_ORIGINS`       | Comma-separated exact browser origins allowed to call the token (and, if on, registration) endpoints cross-origin. Default empty.                                      |
+| `AUTH_SERVER_DCR_ENABLED`        | `true` enables restricted dynamic client registration. Otherwise the register path is 404 and the metadata does not advertise it.                                      |
+| `MCP_WRITES_ENABLED`             | `true` lets the MCP resources accept the write scopes (signals, quests, Compass, Pipeline). Otherwise they are not offered or issued, and the next refresh drops them. |
 
-It also reads the app's existing database and Privy settings. The tables come from migration `0103_auth_server.sql` (all prefixed `as_`).
+It also reads the app's existing database and Privy settings. Its own tables come from migration `0103_auth_server.sql` (all prefixed `as_`); channels, client profiles, grants and the ops audit come from later migrations.
 
 ## Endpoints
 
@@ -50,35 +50,42 @@ library ships (client management, userinfo, introspection, session listing) is b
 
 ## Resources
 
-No resource is protected yet. A resource (for example the MCP server or the API) adopts `guardResource` from `@hypha-platform/auth-server/server` in its own route and is listed in `AUTH_SERVER_RESOURCES`; tokens are issued only for listed resources. Each resource belongs to a channel with its own list of accepted scopes (`allowedScopesForResource` in `src/config.ts`): the resource whose path is `/mcp` is the MCP channel (`spaces:read`, `offline_access`, plus `signals:write` and `quests:write` while `MCP_WRITES_ENABLED` is `true`); every other resource is the API channel (`spaces:read`, `agreements:vote`, `offline_access`). The library applies the list at token time and at every refresh, and the consent page offers only those scopes.
+A resource is the API (`/api/v2`) or a channel's MCP URL (`/mcp/<channel slug>`; the older `/mcp` is Hypha's). The server issues tokens only for resources it has a row for (`as_oauth_resource`): the entries of `AUTH_SERVER_RESOURCES`, `/mcp/hypha` next to a listed `/mcp`, and the rows the ops script creates for other channels. Each kind accepts its own scopes (`allowedScopesForResource` in `src/config.ts`):
+
+- **MCP URL:** `spaces:read` and `offline_access`, plus the write scopes while `MCP_WRITES_ENABLED` is `true`.
+- **API:** `spaces:read`, `spaces:create` and `offline_access`.
+
+The library applies the list at token time and at every refresh, and the consent page offers only those scopes.
 
 ## Clients and scopes
 
 - **Metadata-document clients (CIMD):** the `client_id` is an HTTPS URL; the consent page shows the proven host.
 - **Registered clients:** pre-approved by Hypha. A row counts as registered only when it is marked `metadata.registration = 'registered'`; a row with no marker and no metadata-document id is treated like a dynamically registered client (least trusted).
-  Registered clients are database rows in `as_oauth_client`, created and changed by hand with a reviewed statement (environment data, not code): nothing in this package creates or overwrites them. The row decides the exact redirect URIs (https, loopback `http`, or a documented app scheme), the scopes the client may ask for (its ceiling), `tokenEndpointAuthMethod = 'none'` (public client), `requirePKCE = true`, `skipConsent = false` and the `registered` marker. A change to a row applies at the next authorization. Dynamic registration is separate and still accepts only https or loopback redirects.
+  Registered clients are database rows in `as_oauth_client` (environment data, not code), created with `client create` and changed with `client update-scopes` and `client update-origins` (see the ops script below). The row decides the exact redirect URIs, the scopes the client may ask for, how it authenticates, `requirePKCE = true`, `skipConsent = false` and the `registered` marker. A change to a row applies at the next authorization. Dynamic registration is separate and still accepts only https or loopback redirects.
 - **Onboarding log lines:** one line per authorize, consent and token step: `[auth-server:onboarding] client_kind=... step=... error=... redirect_host=...`. Built from an allow-list (`onboardingLogLine` in `src/redact.ts`): no token, code, free text, full redirect URL or email.
 - **Dynamically registered clients (optional):** anonymous public clients, capped, cleaned up after 7 days; the consent page shows the name as claimed, not proven.
 
-Scopes: `spaces:read`, `agreements:vote`, `signals:write`, `quests:write`, `offline_access`. The
-write scope `agreements:vote` starts unticked for clients that are not pre-approved; `signals:write`
-and `quests:write` start unticked for every client. Both act in the spaces chosen under
-`spaces:read` (the same per-space grant), so an approval of either without `spaces:read` is refused,
-and a first authorize request that asks for one also asks for `spaces:read`.
+Scopes: `spaces:read`, `signals:write`, `quests:write`, `compass:write`, `pipeline:write`,
+`spaces:create` and `offline_access`. Every write scope starts unticked. The signals, quests, Compass
+and Pipeline scopes act in the spaces chosen under `spaces:read` (the same per-space grant), so an
+approval of one without `spaces:read` is refused, and a first authorize request that asks for one also
+asks for `spaces:read`.
+
+`agreements:vote` is not offered (`RETIRED_SCOPES`): no route uses it, no resource accepts it, the
+metadata does not name it and the ops script does not give it to a client. It stays in the vocabulary
+because stored client rows and grant ceilings name it.
 
 Each kind of client has its own scope list (`src/config.ts`): a registered client its row, a
-metadata-document client `CIMD_ALLOWED_SCOPES` (every scope, both MCP write scopes included), a
-dynamically registered client `DCR_ALLOWED_SCOPES` (no MCP write scope). The library stores one list on
-every client it registers itself (`CLIENT_REGISTRATION_CEILING_SCOPES`, the union); dynamic
-registrations are narrowed to their list when created, and the consent page offers and accepts only the
-scopes of the client's kind.
+metadata-document client `CIMD_ALLOWED_SCOPES` (not `spaces:create`), a dynamically registered client
+`DCR_ALLOWED_SCOPES` (no write scope a resource accepts). The library stores one list on every client it
+registers itself (`CLIENT_REGISTRATION_CEILING_SCOPES`, the union); dynamic registrations are narrowed to
+their list when created, and the consent page offers and accepts only the scopes of the client's kind.
 
 **A new scope and the clients that exist.** A metadata-document client's stored list is rewritten
-with the current ceiling when the library next fetches its metadata document (its cache expires), so it
-gains a new scope without a manual step; until then it cannot ask for it. A registered client never
-gains a scope by itself: add it to the client's row by hand, with a reviewed statement that appends it
-to `scopes` for that one `clientId` (one-off setup per environment, recorded where the row's other
-changes are). Dynamically registered clients never get an MCP write scope.
+with the current list when the library next fetches its metadata document (its cache expires); until then
+it cannot ask for the scope. A registered client never gains a scope by itself: use
+`client update-scopes`. In both cases the channel's grant for the app keeps its ceiling until
+`grant update-ceiling` widens it.
 
 The consent page names a loopback redirect (`127.0.0.1`, `localhost`, `[::1]`) as an app on the
 person's own computer and never shows its port; an https redirect shows its host and a custom app
@@ -171,6 +178,9 @@ npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit
 | `client create --channel --kind --auth --name --redirect-uri ...`                     | The authorization-server client and its profile, together. See the table below.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `client rotate --client-id [--jwks-file]`                                             | New secret (shown once) or new public key set. Works on a suspended client.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `client suspend` / `reactivate` / `revoke --client-id`                                | Profile and AS client together. Suspend keeps grants and tokens; revoke deletes tokens and is final.                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `client update-scopes --client-id [--add-scope] [--remove-scope]`                     | Changes the scopes of a client registered through ops (not one that registered itself). Ceilings are not changed; the command prints the `grant update-ceiling` to run. A scope still in a ceiling is not removed. A connection holding a removed scope fails at its next refresh and is approved again. `spaces:create` needs `--allow-spaces-create`.                                                                                                                                                         |
+| `client update-origins --client-id [--add-origin] [--remove-origin]`                  | The origins the operation approval page may answer to. Read at each page load; consents and tokens are not touched.                                                                                                                                                                                                                                                                                                                                                                                             |
+| `resource disable` / `enable <identifier>`                                            | Switches one resource off or on: see "Turn it off".                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `client classify --client-id [--kind] [--name] [--owner-person-id \| --clear-owner]`  | Kind, display name and owner of an existing profile (for example the default one written for a metadata-document client).                                                                                                                                                                                                                                                                                                                                                                                       |
 | `share create` / `end --channel A --with B`                                           | A opens its Spaces to B, read only, or stops (`channel_shares`). Only A's row changes.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `include add` / `remove --channel B --from A`                                         | B's apps show the Spaces A shares with it, or stop (`channel_inclusions`). Only B's row changes.                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -209,11 +219,26 @@ person up in it by `sub` and adds their row at their first authorized request; u
 refused, so every request on that channel fails.
 
 **Sharing between channels** takes both sides, in any order. Repeating a command changes nothing and writes no audit
-row; a side that ended can start again. No request reads these rows yet (#2785). Each command changes one
+row; a side that ended can start again. Each command changes one
 side only, except `channel revoke`: it is final, so it ends both sides of every pair with that channel. `all` is reserved: no channel can have it as its slug.
 
 **Workflow rules** (which status may follow which, the slug fixed after `pending`, no way back to `pending`, the Hypha
 channel refused for suspend/revoke/rename) live in the commands, with tests; the database holds only data rules.
+
+### Turn it off
+
+A database needs migration `0137` before the `client update-*` and `resource` commands run on it.
+
+- **Now, without a deploy:** `resource disable <identifier>`, with the identifier exactly as configured
+  (for example the `/api/v2` entry). No new token, no refresh, and requests are refused within a short
+  time: the API answers 503, an MCP URL 404. Consents and tokens are kept, and `resource enable` restores
+  it. A restart or deploy does not switch it back on; `channel activate` and `reactivate` do switch that
+  channel's MCP URL on. `/mcp` and `/mcp/hypha` are switched separately and need `--allow-hypha-mcp`: while
+  a Hypha MCP URL that new apps are linked to by default is off, new apps cannot register at all.
+- **With a deploy:** remove the entry from `AUTH_SERVER_RESOURCES`. The API or the legacy `/mcp` then
+  answers 404. Its row stays, so disable it too. Removing the only MCP entry turns every MCP URL off.
+- **One app only:** `client suspend` (everything, reversible), `grant suspend` (one channel), or a
+  narrower `grant update-ceiling` (some scopes).
 
 ### Control-plane keys
 

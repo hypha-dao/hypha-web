@@ -6,8 +6,9 @@ import {
   kindOfResource,
   mcpOrigin,
 } from '../config';
+import { writeAudit } from './audit';
 import { CHANNEL_RESOURCE_LOCK } from '../channel-grants';
-import { OpsError, type OpsContext, type Tx } from './context';
+import { OpsError, inTransaction, type OpsContext, type Tx } from './context';
 
 /**
  * A channel's MCP resource rows and the access that hangs on them (#2781 PR 3b, K147 D1, D2).
@@ -225,4 +226,62 @@ export async function dropChannelAccess(
     [input.clientId, input.channelId],
   );
   return { links, refreshRows, consents };
+}
+
+/**
+ * Switches one resource off or on (`as_oauth_resource.disabled`), for any identifier: the API,
+ * a channel's MCP resource or the legacy `/mcp`. A disabled resource gets no new token and no
+ * refresh, and the request that would use a token is refused. Nothing is deleted.
+ */
+export async function setResourceDisabled(
+  ctx: OpsContext,
+  input: {
+    identifier: string;
+    disabled: boolean;
+    /** Needed to switch off `/mcp` or `/mcp/hypha`. */
+    allowHyphaMcp?: boolean;
+  },
+): Promise<{ identifier: string; disabled: boolean; changed: boolean }> {
+  const { identifier, disabled } = input;
+  if (disabled && isHyphaMcpResource(identifier) && !input.allowHyphaMcp)
+    throw new OpsError(
+      'state',
+      "this is Hypha's own MCP resource. Switching it off stops everyone's AI apps on it, and may stop new apps from registering on any Hypha URL. Add --allow-hypha-mcp if that is meant",
+    );
+  return inTransaction(ctx, async (tx) => {
+    const slug = channelSlugOfResource(identifier);
+    // The channel first, as the channel commands lock it, so the two never cross.
+    const { rows: channels } = await tx.query<{ id: string; status: string }>(
+      `select id, status from channels where slug = $1 for update`,
+      [slug],
+    );
+    const channel = channels[0];
+    const { rows } = await tx.query<{ disabled: boolean | null }>(
+      `select disabled from as_oauth_resource where identifier = $1 for update`,
+      [identifier],
+    );
+    // Not echoed: a mistyped argument can be a pasted secret.
+    if (!rows[0])
+      throw new OpsError(
+        'not_found',
+        'no resource with that identifier (it must match exactly)',
+      );
+    if ((rows[0].disabled === true) === disabled)
+      return { identifier, disabled, changed: false };
+    if (!disabled && channel && channel.status !== 'active')
+      throw new OpsError(
+        'state',
+        `channel "${slug}" is ${channel.status}: its MCP resource follows the channel ("channel activate" or "reactivate")`,
+      );
+    await tx.query(
+      `update as_oauth_resource set disabled = $2, "updatedAt" = now() where identifier = $1`,
+      [identifier, disabled],
+    );
+    await writeAudit(tx, ctx.actor, {
+      action: disabled ? 'resource.disable' : 'resource.enable',
+      channelId: channel?.id ?? null,
+      detail: { identifier },
+    });
+    return { identifier, disabled, changed: true };
+  });
 }
