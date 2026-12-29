@@ -132,8 +132,11 @@ function Fields({ rsvp, email }: { rsvp: RsvpState; email?: string }) {
         rsvp.submit();
       }}
     >
-      {/* What changes while saving would not be in what is saved. */}
-      <fieldset className="rsvp-all" disabled={busy === 'saving'}>
+      {/* What changes before the page has started, or while saving, would be lost. */}
+      <fieldset
+        className="rsvp-all"
+        disabled={!rsvp.started || busy === 'saving'}
+      >
         {signedIn && email ? (
           <p className="rsvp-help">
             {t('signedInAs', { email })}{' '}
@@ -215,16 +218,18 @@ function Fields({ rsvp, email }: { rsvp: RsvpState; email?: string }) {
           />
         ))}
         <div className="rsvp-consents">
-          <label>
-            <input
-              type="checkbox"
-              checked={values.participantsConsent}
-              onChange={({ target }) =>
-                change({ participantsConsent: target.checked })
-              }
-            />
-            <span>{t('consents.participants')}</span>
-          </label>
+          {event.participantsConsent ? (
+            <label>
+              <input
+                type="checkbox"
+                checked={values.participantsConsent}
+                onChange={({ target }) =>
+                  change({ participantsConsent: target.checked })
+                }
+              />
+              <span lang={event.lang}>{event.participantsConsent}</span>
+            </label>
+          ) : null}
           <label>
             <input
               type="checkbox"
@@ -250,7 +255,11 @@ function Fields({ rsvp, email }: { rsvp: RsvpState; email?: string }) {
             ? t('saveChanges')
             : t('submit')}
         </button>
-        {!signedIn ? <p className="rsvp-help">{t('nextSignIn')}</p> : null}
+        {!rsvp.me?.hasProfile ? (
+          <p className="rsvp-help">
+            {t(signedIn ? 'createsAccount' : 'nextSignIn')}
+          </p>
+        ) : null}
         {rsvp.editing ? (
           <button
             type="button"

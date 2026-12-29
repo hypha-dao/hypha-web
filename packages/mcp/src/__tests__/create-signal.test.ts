@@ -173,9 +173,9 @@ describe('hypha_create_signal', () => {
       mention: ['élise', 'иван', '李雷'],
     });
     for (const bad of ['a b', 'a\u0000b', '\n']) {
-      expect((await call(deps, { ...args, mention: [bad] })).isError).toBe(
-        true,
-      );
+      const refused = await call(deps, { ...args, mention: [bad] });
+      expect(refused.isError).toBe(true);
+      expect(refused.content[0]!.text).toContain(ERRORS.mentionHandle);
     }
     expect(createSignal).toHaveBeenCalledTimes(1);
   });

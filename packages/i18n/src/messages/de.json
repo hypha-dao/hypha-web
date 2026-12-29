@@ -6777,7 +6777,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lesen",
-          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass, Pipeline.",
+          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass, Pipeline und deine Nachrichten (direkt, Spaces, Ökosysteme, Netzwerk).",
           "help": "Was sie liest, wird an den Anbieter der KI-App gesendet."
         },
         "agreementsVote": {
@@ -6963,11 +6963,20 @@
         },
         "add": {
           "title": "In ChatGPT hinzufügen",
-          "body": "Im Web: auf Add tippen, dann Add custom MCP server. Adresse einfügen, OAuth wählen, die Installationsdaten ausfüllen und Create as a plugin drücken, dann bei Hypha anmelden. Erfordert einen Pro-, Business- oder Enterprise/Edu-Plan."
+          "body": "Im Web:",
+          "list": {
+            "add": "Auf Add tippen, dann Add custom MCP server.",
+            "name": "Nenne es <b>{name}</b>.",
+            "address": "Füge die Adresse als Server URL ein und wähle OAuth.",
+            "finish": "Fülle das Formular aus und drücke Create as a plugin."
+          }
         },
-        "use": {
-          "title": "Installieren und im Chat auswählen",
-          "body": "Öffne dein neues Plugin in ChatGPT und installiere es. Tippe dann in einem Chat @ und wähle es aus."
+        "grant": {
+          "title": "Berechtigungen erteilen",
+          "body": "Drücke Continue to <b>{name}</b>. Melde dich bei Hypha an, falls du dazu aufgefordert wirst, wähle die gewünschten Berechtigungen und stimme zu. Danach kehrst du zu ChatGPT zurück."
+        },
+        "tryIt": {
+          "body": "Tippe in einem neuen Chat @ und wähle <b>{name}</b> aus. Frage dann:"
         }
       },
       "claudeCode": {
@@ -7227,6 +7236,7 @@
     "signingIn": "Warten auf deine Anmeldung…",
     "checking": "Dein Konto wird geprüft…",
     "nextSignIn": "Als Nächstes meldest du dich an, um zu bestätigen, dass du es bist. Wenn du neu bist, wird dabei auch dein Hypha-Konto erstellt.",
+    "createsAccount": "Damit wird auch dein Hypha-Konto erstellt.",
     "tryAgain": "Erneut versuchen",
     "support": "Support kontaktieren",
     "closed": "Die Anmeldung zum Event ist geschlossen.",
@@ -7242,8 +7252,7 @@
       "both": "Beides"
     },
     "consents": {
-      "participants": "Meinen Vornamen und meine Antworten mit den anderen Teilnehmenden teilen.",
-      "contact": "Hypha darf mich zu Events und zur eigenen Arbeit kontaktieren."
+      "contact": "Hypha darf mir E-Mails zu künftigen Events und Neuigkeiten schicken. Ich kann mich jederzeit abmelden."
     },
     "saved": {
       "title": "Du bist dabei, {name}!",
@@ -7253,6 +7262,7 @@
         "both": "Du nimmst live teil und möchtest die Aufzeichnung."
       },
       "join": "Am Event teilnehmen",
+      "joinLive": "Doch live dabei sein? Hol dir den Link!",
       "noLink": "Der Link zur Teilnahme erscheint hier vor dem Event.",
       "edit": "Meine Antworten ändern"
     },

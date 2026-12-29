@@ -7,6 +7,7 @@ import { originSchema, presentOrigin } from '../presentation/origin';
 import { SIGNAL_TEXT_CAPS } from '../presentation/signals';
 import { userText } from '../presentation/user-text';
 import { sanitiseUserText } from '../sanitiser';
+import { mentionHandleSchema } from './mention-handle';
 import { runTool } from './run-tool';
 import { upvotesSchema } from './vote-signal';
 import { writeFailureText } from './write-errors';
@@ -59,19 +60,7 @@ export const createSignalInput = z.object({
     .object({ share: z.number().int().min(1).max(100) })
     .optional()
     .describe(P.initialVote),
-  mention: z
-    .array(
-      z
-        .string()
-        .min(1)
-        .max(120)
-        // A profile slug is the nickname lowercased, with no character rule of its own: any text
-        // without whitespace or control characters. The space roster is the real check.
-        .regex(/^[^\s\p{C}]+$/u),
-    )
-    .max(10)
-    .optional()
-    .describe(P.mention),
+  mention: z.array(mentionHandleSchema).max(10).optional().describe(P.mention),
 });
 
 export const createSignalOutput = z.object({

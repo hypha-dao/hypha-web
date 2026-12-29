@@ -3,6 +3,7 @@ import 'server-only';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   coherences,
+  deals,
   documents,
   matrixUserLinks,
   people,
@@ -63,9 +64,9 @@ export type RoomBindings = {
   /** Governance documents (proposal overlay) that point at it. */
   documentIds: number[];
   /**
-   * Whether a space, a quest or a draft points at it. Context sections are
-   * `sectionIds` and proposals are `documentIds`, not this flag, so a Compass
-   * room can be shared with the proposal that carries the same discussion.
+   * Whether a space, a quest, a draft or a Pipeline deal points at it. Context
+   * sections are `sectionIds` and proposals are `documentIds`, not this flag, so
+   * a Compass room can be shared with the proposal that carries the same discussion.
    */
   elsewhere: boolean;
 };
@@ -82,6 +83,7 @@ export async function findRoomBindings(
     sectionRows,
     questRows,
     draftRows,
+    dealRows,
   ] = await Promise.all([
     db
       .select({ id: coherences.id })
@@ -113,12 +115,19 @@ export async function findRoomBindings(
       .from(spaceQuestDrafts)
       .where(sql`btrim(${spaceQuestDrafts.chatRoomId}) = ${roomId}`)
       .limit(1),
+    db
+      .select({ id: deals.id })
+      .from(deals)
+      .where(sql`btrim(${deals.chatRoomId}) = ${roomId}`)
+      .limit(1),
   ]);
   return {
     signalIds: signalRows.map((row) => row.id),
     sectionIds: sectionRows.map((row) => row.id),
     documentIds: proposalRows.map((row) => row.id),
-    elsewhere: spaceRows.length + questRows.length + draftRows.length > 0,
+    elsewhere:
+      spaceRows.length + questRows.length + draftRows.length + dealRows.length >
+      0,
   };
 }
 
@@ -195,6 +204,46 @@ export async function selectMatrixAccountNames(
       .filter(Boolean)
       .join(' ');
     out.set(row.matrixUserId, fullName || null);
+  }
+  return out;
+}
+
+/** Profile name and handle of a Matrix account. An account with no link is absent. */
+export type MatrixAccountPerson = {
+  name: string | null;
+  surname: string | null;
+  nickname: string | null;
+  slug: string | null;
+};
+
+/**
+ * Profile fields of Matrix accounts, for naming people in Messages. Lookup by the account id
+ * until #2809. An account with no link is absent.
+ */
+export async function selectMatrixAccountPeople(
+  { matrixUserIds }: { matrixUserIds: string[] },
+  { db }: DbConfig,
+): Promise<Map<string, MatrixAccountPerson>> {
+  const out = new Map<string, MatrixAccountPerson>();
+  if (matrixUserIds.length === 0) return out;
+  const rows = await db
+    .select({
+      matrixUserId: matrixUserLinks.matrixUserId,
+      name: people.name,
+      surname: people.surname,
+      nickname: people.nickname,
+      slug: people.slug,
+    })
+    .from(matrixUserLinks)
+    .innerJoin(people, eq(people.sub, matrixUserLinks.privyUserId))
+    .where(inArray(matrixUserLinks.matrixUserId, matrixUserIds));
+  for (const row of rows) {
+    out.set(row.matrixUserId, {
+      name: row.name,
+      surname: row.surname,
+      nickname: row.nickname,
+      slug: row.slug,
+    });
   }
   return out;
 }

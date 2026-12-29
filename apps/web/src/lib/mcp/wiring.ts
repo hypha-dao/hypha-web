@@ -37,6 +37,8 @@ import {
   listQuestTasks,
   listCompassSections,
   listMembers,
+  listChats,
+  listChatMessages,
   listSignals,
   listSpaces,
   mcpClientOrigin,
@@ -260,6 +262,22 @@ export const mcpHandlers = createMcpRequestHandlers({
         getMyMembership({ spaceSlug }, { actor: caller, channelId }),
       listMembers: (input, caller) =>
         listMembers(input, { actor: caller, channelId }),
+      listChats: (input, caller) =>
+        listChats(
+          input,
+          { actor: caller, channelId },
+          {
+            environment: matrixEnvironment(),
+          },
+        ),
+      listChatMessages: (input, caller) =>
+        listChatMessages(
+          input,
+          { actor: caller, channelId },
+          {
+            environment: matrixEnvironment(),
+          },
+        ),
       listCompassSections: (input, caller) =>
         listCompassSections(input, { actor: caller, channelId }),
       getCompassSection: (input, caller) =>
@@ -435,6 +453,12 @@ export const mcpHandlers = createMcpRequestHandlers({
     ),
   personUrl: (personSlug) =>
     getAbsoluteAppUrl(`/en/profile/${encodeURIComponent(personSlug)}`),
+  chatUrl: (roomId, messageId) => {
+    const params = new URLSearchParams();
+    params.set('chat', roomId);
+    if (messageId) params.set('msg', messageId);
+    return getAbsoluteAppUrl(`/en/messages?${params.toString()}`);
+  },
   questUrl: (spaceSlug, questSlug) =>
     getAbsoluteAppUrl(
       getSpaceDhoPath(spaceSlug, spaceQuestDetailPath(questSlug)),
