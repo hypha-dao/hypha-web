@@ -16,7 +16,10 @@ const MAX_MESSAGE_LENGTH = 200;
 
 /** A message can quote the address it is about. */
 function loggableMessage(value: string): string {
-  const masked = value.replace(/[^\s"'<>(),:;]+@[^\s"'<>(),:;]+/g, '<email>');
+  const masked = value.replace(
+    /("[^"]+"|[^\s"'<>(),:;]+)@[^\s"'<>(),:;]+/g,
+    '<email>',
+  );
   return masked.length > MAX_MESSAGE_LENGTH
     ? `${masked.slice(0, MAX_MESSAGE_LENGTH)}…`
     : masked;

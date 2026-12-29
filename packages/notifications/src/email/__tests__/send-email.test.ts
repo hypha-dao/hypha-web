@@ -102,6 +102,13 @@ describe('sendEmail', () => {
     expect(sent(0).idempotency_key).not.toBe(sent(1).idempotency_key);
   });
 
+  it('refuses an empty key', async () => {
+    await expect(sendEmail({ ...email, idempotencyKey: '' })).rejects.toThrow(
+      'idempotency key',
+    );
+    expect(createNotification).not.toHaveBeenCalled();
+  });
+
   it.each([
     [
       'refuses it',

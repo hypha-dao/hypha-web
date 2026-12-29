@@ -30,6 +30,9 @@ export const oneSignalEmailSender: EmailSender = {
   async send(message) {
     const appId = process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID;
     if (!appId) throw new Error('NEXT_PUBLIC_ONESIGNAL_APP_ID is not set');
+    // As a key it would be the same for all emails to this address; without one, a retry sends twice.
+    if (message.idempotencyKey === '')
+      throw new Error('The idempotency key of an email is empty');
 
     const notification = Object.assign(new Notification(), {
       app_id: appId,
