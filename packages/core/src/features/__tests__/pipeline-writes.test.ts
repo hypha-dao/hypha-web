@@ -184,6 +184,42 @@ describe('createDeal', () => {
     expect(insertDeal).not.toHaveBeenCalled();
   });
 
+  it('saves GB and EU country codes', async () => {
+    insertDeal.mockResolvedValueOnce(deal({ country: 'GB' }));
+    const gb = await createDeal(
+      {
+        spaceSlug: 'alpha',
+        title: 'UK card',
+        track: 'Sales',
+        stage: 'Identified',
+        country: 'gb',
+      },
+      ctx(),
+      deps(),
+    );
+    expect(gb.ok).toBe(true);
+    expect(insertDeal).toHaveBeenCalledWith(
+      expect.objectContaining({ country: 'GB' }),
+    );
+
+    insertDeal.mockResolvedValueOnce(deal({ country: 'EU' }));
+    const eu = await createDeal(
+      {
+        spaceSlug: 'alpha',
+        title: 'REScoop.eu',
+        track: 'Partners',
+        stage: 'Identified',
+        country: 'EU',
+      },
+      ctx(),
+      deps(),
+    );
+    expect(eu.ok).toBe(true);
+    expect(insertDeal).toHaveBeenCalledWith(
+      expect.objectContaining({ country: 'EU' }),
+    );
+  });
+
   it('an unknown track is invalid input before the store', async () => {
     expect(
       await createDeal(

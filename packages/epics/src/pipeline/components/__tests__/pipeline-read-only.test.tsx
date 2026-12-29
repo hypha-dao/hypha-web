@@ -21,9 +21,11 @@ vi.mock('next/navigation', () => ({
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
   useFormatter: () => ({ number: (n: number) => String(n) }),
+  useLocale: () => 'en',
 }));
 vi.mock('@hypha-platform/core/client', () => ({
   effectiveSuccessRate: () => 50,
+  countryDisplayName: (code: string) => code,
   unpackDealNote: () => ({
     markdown: '',
     images: [],
