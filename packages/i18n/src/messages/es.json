@@ -7153,7 +7153,6 @@
       "edit": "Cambiar mis respuestas"
     },
     "time": {
-      "yours": "Tu hora: {date}",
       "event": "Hora del evento: {date}"
     },
     "calendar": {

@@ -7141,7 +7141,6 @@
       "edit": "Endre svarene mine"
     },
     "time": {
-      "yours": "Din tid: {date}",
       "event": "Arrangementets tid: {date}"
     },
     "calendar": {

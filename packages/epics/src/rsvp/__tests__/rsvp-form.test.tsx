@@ -1020,24 +1020,37 @@ describe.each(['the form', 'the saved RSVP'])('the time on %s', (where) => {
     api.me.mockResolvedValue(ok(saved()));
   });
 
-  it('is shown in both zones when their clocks differ', async () => {
+  const shown = () =>
+    document
+      .querySelector('.rsvp-event time')
+      ?.textContent?.replace(/\s/g, ' ');
+
+  it('is the event’s, then the guest’s without repeating the date', async () => {
     guestIn('America/New_York');
     await show();
-    expect(screen.getByText(/^Your time: .*9:00/)).toBeTruthy();
-    expect(screen.getByText(/^Event time: .*2:00/)).toBeTruthy();
+    expect(shown()).toBe(
+      'Event time: Wed, Jan 16, 2030, 2:00 PM GMT+0 (9:00 AM GMT-5)',
+    );
   });
 
-  it('is shown once, as theirs, when they do not', async () => {
+  it('has the guest’s date when it is another day there', async () => {
+    guestIn('Australia/Sydney');
+    await show();
+    expect(shown()).toMatch(
+      /2:00 PM GMT\+0 \(Thu, Jan 17,? .*1:00 AM GMT\+11\)$/,
+    );
+  });
+
+  it('is written once when the guest’s clock shows the same', async () => {
     guestIn('Europe/Lisbon');
     await show();
-    expect(screen.getByText(/^Your time: .*2:00/)).toBeTruthy();
-    expect(screen.queryByText(/Event time/)).toBeNull();
+    expect(shown()).toBe('Event time: Wed, Jan 16, 2030, 2:00 PM GMT+0');
   });
 
   it('is the event’s until the guest’s zone is known', () => {
     const html = renderToString(form());
     expect(html).toMatch(/Event time: [^<]*2:00/);
-    expect(html).not.toContain('Your time');
+    expect(html).not.toContain('<i>');
   });
 });
 

@@ -7158,7 +7158,6 @@
       "edit": "Change my answers"
     },
     "time": {
-      "yours": "Your time: {date}",
       "event": "Event time: {date}"
     },
     "calendar": {
