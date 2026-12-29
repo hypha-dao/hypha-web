@@ -257,47 +257,69 @@ export const schemaCreateSpaceQuest = z
     path: ['expectedUpdatedAt'],
   });
 
-export const schemaPatchSpaceQuest = z.object({
-  name: z.string().trim().min(1).max(QUEST_NAME_LIMIT).optional(),
-  goal: z.string().max(QUEST_GOAL_LIMIT).optional(),
-  scopeIn: z
-    .array(z.string().trim().max(QUEST_SCOPE_ITEM_LIMIT))
-    .max(50)
-    .optional(),
-  scopeOut: z
-    .array(z.string().trim().max(QUEST_SCOPE_ITEM_LIMIT))
-    .max(50)
-    .optional(),
-  scopeInMarkdown: z.string().max(QUEST_SCOPE_TEXT_LIMIT).optional(),
-  scopeOutMarkdown: z.string().max(QUEST_SCOPE_TEXT_LIMIT).optional(),
-  successCriteria: z.string().max(QUEST_SUCCESS_CRITERIA_LIMIT).optional(),
-  rewards: z.array(schemaQuestReward).max(12).optional(),
-  targetDate: z.string().trim().max(64).nullable().optional(),
-  domain: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .regex(/^[a-z0-9_]+$/)
-    .nullable()
-    .optional(),
-  leadPersonId: z.number().int().positive().nullable().optional(),
-  leadName: z.string().trim().max(120).optional(),
-  status: z.enum(QUEST_PATCH_STATUSES).optional(),
-  proposalDocumentId: z.number().int().positive().nullable().optional(),
-  /** Consume this draft once the proposal is linked. */
-  draftId: z.number().int().positive().optional(),
-  expectedUpdatedAt: z.string().trim().min(1).max(40).optional(),
-  stewardHealthSummaries: z.boolean().optional(),
-  memberUpdateAlerts: z.boolean().optional(),
-  deliverablesEnabled: z.boolean().optional(),
-  healthState: z.enum(QUEST_HEALTH_STATES).optional(),
-  healthMarker: z.number().int().min(0).max(100).optional(),
-  healthSummary: z.string().max(4000).optional(),
-  milestones: z.array(schemaQuestMilestonePatchInput).max(30).optional(),
-  members: z.array(schemaQuestMemberInput).max(50).optional(),
-  deliverables: z.array(schemaQuestDeliverableInput).max(40).optional(),
+export const schemaMilestoneStatusChange = z.object({
+  id: z.number().int().positive(),
+  status: z.enum(QUEST_MILESTONE_STATUSES),
 });
+
+export const schemaPatchSpaceQuest = z
+  .object({
+    name: z.string().trim().min(1).max(QUEST_NAME_LIMIT).optional(),
+    goal: z.string().max(QUEST_GOAL_LIMIT).optional(),
+    scopeIn: z
+      .array(z.string().trim().max(QUEST_SCOPE_ITEM_LIMIT))
+      .max(50)
+      .optional(),
+    scopeOut: z
+      .array(z.string().trim().max(QUEST_SCOPE_ITEM_LIMIT))
+      .max(50)
+      .optional(),
+    scopeInMarkdown: z.string().max(QUEST_SCOPE_TEXT_LIMIT).optional(),
+    scopeOutMarkdown: z.string().max(QUEST_SCOPE_TEXT_LIMIT).optional(),
+    successCriteria: z.string().max(QUEST_SUCCESS_CRITERIA_LIMIT).optional(),
+    rewards: z.array(schemaQuestReward).max(12).optional(),
+    targetDate: z.string().trim().max(64).nullable().optional(),
+    domain: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .regex(/^[a-z0-9_]+$/)
+      .nullable()
+      .optional(),
+    leadPersonId: z.number().int().positive().nullable().optional(),
+    leadName: z.string().trim().max(120).optional(),
+    status: z.enum(QUEST_PATCH_STATUSES).optional(),
+    proposalDocumentId: z.number().int().positive().nullable().optional(),
+    /** Consume this draft once the proposal is linked. */
+    draftId: z.number().int().positive().optional(),
+    expectedUpdatedAt: z.string().trim().min(1).max(40).optional(),
+    stewardHealthSummaries: z.boolean().optional(),
+    memberUpdateAlerts: z.boolean().optional(),
+    deliverablesEnabled: z.boolean().optional(),
+    healthState: z.enum(QUEST_HEALTH_STATES).optional(),
+    healthMarker: z.number().int().min(0).max(100).optional(),
+    healthSummary: z.string().max(4000).optional(),
+    milestones: z.array(schemaQuestMilestonePatchInput).max(30).optional(),
+    /**
+     * Status-only milestone move (Task Board). Must not arrive with a full
+     * `milestones` rewrite — that path can wipe descriptions/owners and drop
+     * milestones added after the board loaded.
+     */
+    milestoneStatusChange: schemaMilestoneStatusChange.optional(),
+    members: z.array(schemaQuestMemberInput).max(50).optional(),
+    deliverables: z.array(schemaQuestDeliverableInput).max(40).optional(),
+  })
+  .refine(
+    (value) =>
+      value.milestoneStatusChange === undefined ||
+      value.milestones === undefined,
+    {
+      message:
+        'milestoneStatusChange cannot be combined with a milestones array',
+      path: ['milestoneStatusChange'],
+    },
+  );
 
 const questDraftMessage = z.object({
   id: z.string().trim().min(1).max(80),

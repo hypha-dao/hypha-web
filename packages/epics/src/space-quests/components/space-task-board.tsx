@@ -45,8 +45,6 @@ import {
 import { useTaskBoardFilters } from '../hooks/use-task-board-filters';
 import { groupQuestTasksByStatus } from '../utils/quest-task-filters';
 import {
-  getMilestoneStatusDragId,
-  getTaskStatusDragSlug,
   handleColumnDragOver,
   isDragLeaveColumn,
   setMilestoneStatusDragData,
@@ -56,6 +54,7 @@ import {
   applySpaceTaskBoardStatusMove,
   canEditSpaceTaskBoardLane,
   milestoneStatusPatchForBoardMove,
+  restoreSpaceTaskBoardCard,
   type SpaceTaskBoardDragItem,
 } from '../utils/space-task-board-dnd';
 import {
@@ -169,8 +168,6 @@ function TaskBoardColumn({
   const columnRef = useRef<HTMLDivElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
   const cardCount = tasks.length + milestones.length;
-  const draggingSlugRef = useRef<string | null>(null);
-  const draggingMilestoneRef = useRef<number | null>(null);
 
   const isDropTarget =
     dropTarget?.laneSlug === lane.slug && dropTarget.status === status;
@@ -249,58 +246,20 @@ function TaskBoardColumn({
             ? (event) => {
                 event.preventDefault();
                 event.stopPropagation();
-                const taskSlug = getTaskStatusDragSlug(
-                  event,
-                  draggingSlugRef.current,
-                );
-                const milestoneId = getMilestoneStatusDragId(
-                  event,
-                  draggingMilestoneRef.current,
-                );
-
-                let resolved: SpaceTaskBoardDragItem | null = null;
-                if (
-                  draggingItem?.laneSlug === lane.slug &&
-                  ((draggingItem.kind === 'task' &&
-                    (taskSlug == null ||
-                      draggingItem.task.slug === taskSlug)) ||
-                    (draggingItem.kind === 'milestone' &&
-                      (milestoneId == null ||
-                        draggingItem.milestone.id === milestoneId)))
-                ) {
-                  resolved = draggingItem;
-                } else if (taskSlug != null) {
-                  const task = lane.tasks.find(
-                    (entry) => entry.slug === taskSlug,
-                  );
-                  if (task) {
-                    resolved = {
-                      kind: 'task',
-                      laneSlug: lane.slug,
-                      task,
-                    };
-                  }
-                } else if (milestoneId != null) {
-                  const milestone = lane.milestones.find(
-                    (entry) => entry.id === milestoneId,
-                  );
-                  if (milestone) {
-                    resolved = {
-                      kind: 'milestone',
-                      laneSlug: lane.slug,
-                      milestone,
-                    };
-                  }
+                // Same-lane only: never resolve by slug/id in the destination
+                // lane — slugs are unique per quest, so a cross-quest drop
+                // would mutate the wrong card.
+                if (!draggingItem || draggingItem.laneSlug !== lane.slug) {
+                  onClearDrag();
+                  return;
                 }
-
+                const resolved = draggingItem;
                 if (
-                  !resolved ||
-                  resolved.laneSlug !== lane.slug ||
-                  (resolved.kind === 'task'
+                  resolved.kind === 'task'
                     ? resolved.task.status === status
                     : boardColumnToMilestoneStatus(status) == null ||
                       resolved.milestone.status ===
-                        boardColumnToMilestoneStatus(status))
+                        boardColumnToMilestoneStatus(status)
                 ) {
                   onClearDrag();
                   return;
@@ -340,7 +299,6 @@ function TaskBoardColumn({
                 canEdit && !isMobile
                   ? (event) => {
                       setMilestoneStatusDragData(event, milestone.id);
-                      draggingMilestoneRef.current = milestone.id;
                       onDragItem({
                         kind: 'milestone',
                         laneSlug: lane.slug,
@@ -390,7 +348,6 @@ function TaskBoardColumn({
                 canEdit && !isMobile
                   ? (event) => {
                       setTaskStatusDragData(event, task.slug);
-                      draggingSlugRef.current = task.slug;
                       onDragItem({
                         kind: 'task',
                         laneSlug: lane.slug,
@@ -465,6 +422,8 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
     status: QuestTaskStatus;
   } | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
+  const [moveLocked, setMoveLocked] = useState(false);
+  const moveInFlightRef = useRef(false);
   const boardRef = useRef<SpaceTaskBoard | undefined>(board);
   boardRef.current = board;
 
@@ -496,6 +455,7 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
     item: SpaceTaskBoardDragItem,
     status: QuestTaskStatus,
   ) => {
+    if (moveInFlightRef.current) return;
     const current = boardRef.current;
     if (!current) return;
     const next = applySpaceTaskBoardStatusMove(current, item, status);
@@ -504,9 +464,11 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
       current.lanes.find((entry) => entry.slug === item.laneSlug) ?? null;
     if (!lane) return;
 
+    moveInFlightRef.current = true;
+    setMoveLocked(true);
     setMoveError(null);
-    await refresh(next, { revalidate: false });
     try {
+      await refresh(next, { revalidate: false });
       if (item.kind === 'task') {
         await patchQuestTaskRequest({
           spaceSlug,
@@ -522,7 +484,11 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
           status,
         );
         if (!patch) {
-          await refresh(current, { revalidate: false });
+          const latest = boardRef.current ?? current;
+          await refresh(restoreSpaceTaskBoardCard(latest, item), {
+            revalidate: false,
+          });
+          await refresh();
           return;
         }
         await patchSpaceQuestRequest({
@@ -534,8 +500,15 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
       }
       await refresh();
     } catch {
-      await refresh(current, { revalidate: false });
+      const latest = boardRef.current ?? current;
+      await refresh(restoreSpaceTaskBoardCard(latest, item), {
+        revalidate: false,
+      });
+      await refresh();
       setMoveError(t('tasks.moveFailed'));
+    } finally {
+      moveInFlightRef.current = false;
+      setMoveLocked(false);
     }
   };
 
@@ -627,7 +600,8 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
               const labelMilestones =
                 labelMilestonesByLaneId.get(lane.id) ?? lane.milestones;
               const laneCount = lane.tasks.length + lane.milestones.length;
-              const canEdit = canEditSpaceTaskBoardLane(viewer, lane);
+              const canEdit =
+                canEditSpaceTaskBoardLane(viewer, lane) && !moveLocked;
               return (
                 <PipelineLaneSection
                   key={lane.id}

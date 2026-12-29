@@ -7,6 +7,7 @@ import {
   applySpaceTaskBoardStatusMove,
   canEditSpaceTaskBoardLane,
   milestoneStatusPatchForBoardMove,
+  restoreSpaceTaskBoardCard,
 } from '../space-task-board-dnd';
 
 const lane = (
@@ -135,8 +136,10 @@ describe('applySpaceTaskBoardStatusMove', () => {
         lane({ milestones: [milestone] }),
         5,
         'in_progress',
-      )?.milestones[0]?.status,
-    ).toBe('in_progress');
+      ),
+    ).toEqual({
+      milestoneStatusChange: { id: 5, status: 'in_progress' },
+    });
     expect(
       milestoneStatusPatchForBoardMove(
         lane({ milestones: [milestone] }),
@@ -144,5 +147,49 @@ describe('applySpaceTaskBoardStatusMove', () => {
         'in_review',
       ),
     ).toBeNull();
+  });
+});
+
+describe('restoreSpaceTaskBoardCard', () => {
+  it('restores only the moved card on the latest board', () => {
+    const dig = {
+      id: 1,
+      questId: 1,
+      milestoneId: 5,
+      slug: 'dig',
+      title: 'Dig',
+      status: 'todo' as const,
+      type: 'ops' as const,
+      assignees: [],
+      messageCount: 0,
+    };
+    const pump = {
+      id: 2,
+      questId: 1,
+      milestoneId: 5,
+      slug: 'pump',
+      title: 'Pump',
+      status: 'todo' as const,
+      type: 'ops' as const,
+      assignees: [],
+      messageCount: 0,
+    };
+    const latest = board([
+      lane({
+        tasks: [
+          { ...dig, status: 'in_progress' },
+          { ...pump, status: 'done' },
+        ],
+      }),
+    ]);
+    const restored = restoreSpaceTaskBoardCard(latest, {
+      kind: 'task',
+      laneSlug: 'soil',
+      task: dig,
+    });
+    expect(restored.lanes[0]?.tasks.map((task) => task.status)).toEqual([
+      'todo',
+      'done',
+    ]);
   });
 });

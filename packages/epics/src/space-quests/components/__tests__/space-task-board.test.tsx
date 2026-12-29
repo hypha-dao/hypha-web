@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -14,12 +15,16 @@ const mocks = vi.hoisted(() => ({
   useMe: vi.fn(),
   useIsMobile: vi.fn(() => false),
   push: vi.fn(),
+  patchQuestTaskRequest: vi.fn(),
+  patchSpaceQuestRequest: vi.fn(),
 }));
 
 vi.mock('../../hooks/use-space-quests', () => ({
   useSpaceTaskBoard: mocks.useSpaceTaskBoard,
-  patchQuestTaskRequest: vi.fn(),
-  patchSpaceQuestRequest: vi.fn(),
+  patchQuestTaskRequest: (...args: unknown[]) =>
+    mocks.patchQuestTaskRequest(...args),
+  patchSpaceQuestRequest: (...args: unknown[]) =>
+    mocks.patchSpaceQuestRequest(...args),
 }));
 vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => ({ getAccessToken: async () => 'token' }),
@@ -167,6 +172,37 @@ const open = (search: string) => {
   render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
 };
 const column = (id: string) => screen.getByTestId(`task-board-column-${id}`);
+const columnStack = (id: string) => {
+  const stack = column(id).querySelector('[data-pipeline-card-stack]');
+  if (!stack) throw new Error(`missing card stack for ${id}`);
+  return stack;
+};
+
+function dragEvent(extra: Record<string, unknown> = {}) {
+  const store = new Map<string, string>();
+  return {
+    preventDefault: vi.fn(),
+    stopPropagation: vi.fn(),
+    dataTransfer: {
+      setData: (type: string, value: string) => {
+        store.set(type, value);
+      },
+      getData: (type: string) => store.get(type) ?? '',
+      effectAllowed: 'none',
+      dropEffect: 'none',
+    },
+    ...extra,
+  };
+}
+
+async function dragCardToColumn(card: HTMLElement, columnId: string) {
+  await act(async () => {
+    fireEvent.dragStart(card, dragEvent());
+  });
+  await act(async () => {
+    fireEvent.drop(columnStack(columnId), dragEvent());
+  });
+}
 
 beforeEach(() => {
   nav.search = '';
@@ -176,6 +212,21 @@ beforeEach(() => {
   });
   mocks.useIsMobile.mockReturnValue(false);
   mocks.push.mockReset();
+  mocks.patchQuestTaskRequest.mockReset();
+  mocks.patchSpaceQuestRequest.mockReset();
+  mocks.patchQuestTaskRequest.mockResolvedValue({});
+  mocks.patchSpaceQuestRequest.mockResolvedValue({});
+  refresh.mockReset();
+  refresh.mockImplementation(async (next?: unknown) => {
+    if (next && typeof next === 'object' && 'lanes' in (next as object)) {
+      mocks.useSpaceTaskBoard.mockReturnValue({
+        board: next,
+        error: undefined,
+        isLoading: false,
+        refresh,
+      });
+    }
+  });
   mocks.useSpaceTaskBoard.mockReturnValue({
     board,
     error: undefined,
@@ -252,6 +303,151 @@ describe('SpaceTaskBoard', () => {
     expect(
       screen.getByTestId('task-board-card-dig').getAttribute('draggable'),
     ).toBe('false');
+  });
+
+  it('ignores a cross-quest drop when both quests share a task slug', async () => {
+    const shared = {
+      ...board,
+      lanes: [
+        {
+          ...board.lanes[0],
+          tasks: [card(1, 'review', 'todo'), card(2, 'test-ph', 'in_review')],
+        },
+        {
+          ...board.lanes[1],
+          questStatus: 'active',
+          status: 'active',
+          members: [{ personId: 3 }],
+          tasks: [
+            card(30, 'review', 'todo', { type: 'ops', assignees: [ada] }),
+          ],
+        },
+      ],
+    };
+    mocks.useSpaceTaskBoard.mockReturnValue({
+      board: shared,
+      error: undefined,
+      isLoading: false,
+      refresh,
+    });
+    render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+
+    await dragCardToColumn(
+      within(column('soil-todo')).getByTestId('task-board-card-review'),
+      'water-in_progress',
+    );
+
+    expect(mocks.patchQuestTaskRequest).not.toHaveBeenCalled();
+  });
+
+  it('moves the filtered card in its own lane, not a same-slug card elsewhere', async () => {
+    const filtered = {
+      ...board,
+      lanes: [
+        {
+          ...board.lanes[0],
+          tasks: [card(1, 'review', 'todo'), card(2, 'test-ph', 'in_review')],
+        },
+        {
+          ...board.lanes[1],
+          questStatus: 'active',
+          status: 'active',
+          members: [{ personId: 3 }],
+          tasks: [
+            card(30, 'review', 'todo', { type: 'ops', assignees: [ada] }),
+          ],
+        },
+      ],
+    };
+    mocks.useSpaceTaskBoard.mockReturnValue({
+      board: filtered,
+      error: undefined,
+      isLoading: false,
+      refresh,
+    });
+    open('?quest=soil&q=review');
+    await dragCardToColumn(
+      within(column('soil-todo')).getByTestId('task-board-card-review'),
+      'soil-in_progress',
+    );
+
+    await vi.waitFor(() => {
+      expect(mocks.patchQuestTaskRequest).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.patchQuestTaskRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        questSlug: 'soil',
+        taskSlug: 'review',
+        patch: { status: 'in_progress' },
+      }),
+    );
+  });
+
+  it('sends a status-only milestone patch instead of rewriting the list', async () => {
+    render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+    await dragCardToColumn(
+      screen.getByTestId('task-board-milestone-6'),
+      'soil-done',
+    );
+
+    await vi.waitFor(() => {
+      expect(mocks.patchSpaceQuestRequest).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.patchSpaceQuestRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        questSlug: 'soil',
+        patch: {
+          milestoneStatusChange: { id: 6, status: 'done' },
+        },
+      }),
+    );
+  });
+
+  it('locks a second move while the first save is in flight, then allows another after failure', async () => {
+    let rejectFirst!: (error: Error) => void;
+    const first = new Promise<never>((_resolve, reject) => {
+      rejectFirst = reject;
+    });
+    mocks.patchQuestTaskRequest.mockImplementationOnce(() => first);
+
+    render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+    await dragCardToColumn(
+      screen.getByTestId('task-board-card-dig'),
+      'soil-in_progress',
+    );
+
+    await vi.waitFor(() => {
+      expect(mocks.patchQuestTaskRequest).toHaveBeenCalledTimes(1);
+    });
+    expect(
+      screen.getByTestId('task-board-card-dig').getAttribute('draggable'),
+    ).toBe('false');
+
+    await dragCardToColumn(
+      screen.getByTestId('task-board-card-test-ph'),
+      'soil-done',
+    );
+    expect(mocks.patchQuestTaskRequest).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      rejectFirst(new Error('save failed'));
+    });
+    await vi.waitFor(() => {
+      expect(
+        screen.getByTestId('task-board-card-dig').getAttribute('draggable'),
+      ).toBe('true');
+    });
+    expect(
+      within(column('soil-todo')).getByTestId('task-board-card-dig'),
+    ).toBeTruthy();
+
+    await dragCardToColumn(
+      screen.getByTestId('task-board-card-test-ph'),
+      'soil-done',
+    );
+    await vi.waitFor(() => {
+      expect(mocks.patchQuestTaskRequest).toHaveBeenCalledTimes(2);
+    });
   });
 
   it.each([
