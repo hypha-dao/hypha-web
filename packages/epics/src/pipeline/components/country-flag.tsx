@@ -1,10 +1,10 @@
 'use client';
 
-import type { ComponentType, SVGProps } from 'react';
+import type { ComponentType } from 'react';
 import { hasFlag } from 'country-flag-icons';
-import Flags from 'country-flag-icons/react/3x2';
+import * as Flags from 'country-flag-icons/react/3x2';
 
-type FlagSvg = ComponentType<SVGProps<SVGSVGElement>>;
+type FlagSvg = ComponentType<{ className?: string }>;
 
 function flagEmoji(code: string): string {
   const upper = code.trim().toUpperCase();
@@ -28,16 +28,21 @@ export function CountryFlag({
   title?: string;
 }) {
   const upper = code.trim().toUpperCase();
+  const label = title ?? upper;
   if (hasFlag(upper)) {
     const Flag = (Flags as Record<string, FlagSvg | undefined>)[upper];
     if (Flag) {
-      return <Flag className={className} title={title ?? upper} />;
+      return (
+        <span title={label} aria-hidden>
+          <Flag className={className} />
+        </span>
+      );
     }
   }
   const emoji = flagEmoji(upper);
   if (!emoji) return null;
   return (
-    <span className={className} title={title ?? upper} aria-hidden>
+    <span className={className} title={label} aria-hidden>
       {emoji}
     </span>
   );
