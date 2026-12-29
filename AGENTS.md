@@ -238,7 +238,6 @@ await sendEmailByAlias({
   app_id: process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID ?? '',
   alias: {
     include_aliases: { external_id: [person.slug] },
-    email_to: [person.email],   // direct address — works even without OneSignal subscription
   },
   content: {
     email_subject: '...',
@@ -246,6 +245,8 @@ await sendEmailByAlias({
   },
 });
 ```
+
+For an email to an address (no Hypha account needed): use `sendEmail` from the same package. It hides the provider; its options are in `packages/notifications/src/email/types.ts`.
 
 For templated emails (when an OneSignal template exists): use `sendEmailNotificationsTemplate` with `template_id` from env vars.
 

@@ -20,3 +20,13 @@ SDK](https://documentation.onesignal.com/docs/web-sdk-reference).
   [NotificationSubscriber](./src/components/notifications-subscriber.tsx#L11)
   in your app’s root layout and pass the required credentials (e.g.,
   `NEXT_PUBLIC_ONESIGNAL_APP_ID`; the server uses `ONESIGNAL_API_KEY`).
+
+## Sending an email to an address
+
+`sendEmail` from `@hypha-platform/notifications/server` sends one email to one
+address. The caller does not know which provider delivers it; that is chosen in
+[`src/email/index.ts`](./src/email/index.ts), today OneSignal. To add a provider,
+implement `EmailSender` and choose it there.
+
+It does not look at anyone's notification settings. For notifications to Hypha
+members, keep using the functions that do, such as `sendEmailNotifications`.
