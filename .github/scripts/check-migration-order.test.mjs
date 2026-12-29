@@ -129,3 +129,27 @@ test('the deploy guard accepts a skipped entry once its replacement is recorded'
   assert.deepEqual(findGaps(journal, [String(reapply.when)]), []);
   assert.deepEqual(findGaps(journal, []), journal);
 });
+
+test('the deploy guard accepts skipped 0137 audit actions once 0139 is recorded', () => {
+  const skipped = {
+    idx: 137,
+    tag: '0137_control_plane_audit_update_actions',
+    when: 1797924291693,
+  };
+  const later = {
+    idx: 138,
+    tag: '0138_space_task_board',
+    when: 1798392878127,
+  };
+  const reapply = {
+    idx: 139,
+    tag: '0139_control_plane_audit_update_actions_reapply',
+    when: 1798570281358,
+  };
+  const journal = [skipped, later, reapply];
+  assert.deepEqual(findGaps(journal, [String(later.when)]), [skipped, reapply]);
+  assert.deepEqual(
+    findGaps(journal, [String(later.when), String(reapply.when)]),
+    [],
+  );
+});
