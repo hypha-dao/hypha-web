@@ -54,6 +54,17 @@ describe('sendEmail', () => {
     });
   });
 
+  it('can come from another sender', async () => {
+    await sendEmail({
+      ...email,
+      from: { address: 'events@example.com', name: 'Events' },
+    });
+    expect(sent()).toMatchObject({
+      email_from_address: 'events@example.com',
+      email_from_name: 'Events',
+    });
+  });
+
   it('can leave links alone and reach unsubscribed addresses', async () => {
     await sendEmail({
       ...email,
@@ -70,11 +81,19 @@ describe('sendEmail', () => {
     await sendEmail({ ...email, idempotencyKey: 'rsvp:1:confirmation' });
     await sendEmail({ ...email, idempotencyKey: 'rsvp:1:confirmation' });
     await sendEmail({ ...email, idempotencyKey: 'rsvp:1:join-link' });
-    const [first, again, other] = [0, 1, 2].map((n) => sent(n).idempotency_key);
+    await sendEmail({
+      ...email,
+      to: 'other@example.com',
+      idempotencyKey: 'rsvp:1:confirmation',
+    });
+    const [first, again, otherKind, otherGuest] = [0, 1, 2, 3].map(
+      (n) => sent(n).idempotency_key,
+    );
     // Fixed on purpose: another value after a deploy would let a retry send twice.
-    expect(first).toBe('dd8b8fa5-8a30-5ec0-824d-f6f35edb36e0');
+    expect(first).toBe('cee06f16-9ef6-5459-b531-fde794bab8d7');
     expect(again).toBe(first);
-    expect(other).not.toBe(first);
+    expect(otherKind).not.toBe(first);
+    expect(otherGuest).not.toBe(first);
   });
 
   it('sends every time without a key', async () => {
@@ -93,7 +112,7 @@ describe('sendEmail', () => {
       () =>
         createNotification.mockResolvedValue({
           id: '',
-          errors: ['All included players are not subscribed'],
+          errors: ['guest@example.com is not subscribed'],
         }),
     ],
   ])(

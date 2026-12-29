@@ -23,8 +23,8 @@ function toUuid(key: string): string {
 }
 
 /**
- * The sender's name and address are the ones set in the OneSignal app. OneSignal remembers a key
- * for 30 days, and keeps every new address as an email subscriber.
+ * Without `from`, the sender is the one set in the OneSignal app. OneSignal remembers a key for
+ * 30 days, and keeps every new address as an email subscriber.
  */
 export const oneSignalEmailSender: EmailSender = {
   async send(message) {
@@ -36,15 +36,19 @@ export const oneSignalEmailSender: EmailSender = {
       target_channel: 'email',
       // Not `email_to`: this SDK version drops it without an error (see `sdk/types/email.ts`).
       include_email_tokens: [message.to],
+      email_from_address: message.from?.address,
+      email_from_name: message.from?.name,
       email_subject: message.subject,
       email_preheader: message.preheader,
       email_body: message.html,
       disable_email_click_tracking: message.trackClicks === false,
       include_unsubscribed: message.includeUnsubscribed === true,
     });
-    await notify(
-      notification,
-      message.idempotencyKey ? toUuid(message.idempotencyKey) : undefined,
-    );
+    // With the address: another database can have the same ids for other people, and OneSignal
+    // would drop their email without an error.
+    const key =
+      message.idempotencyKey &&
+      toUuid(`${message.to.toLowerCase()}\n${message.idempotencyKey}`);
+    await notify(notification, key || undefined);
   },
 };

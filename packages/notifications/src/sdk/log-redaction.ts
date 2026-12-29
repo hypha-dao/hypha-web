@@ -14,10 +14,12 @@ const MESSAGE_KEYS = new Set([
 ]);
 const MAX_MESSAGE_LENGTH = 200;
 
-function truncate(value: string): string {
-  return value.length > MAX_MESSAGE_LENGTH
-    ? `${value.slice(0, MAX_MESSAGE_LENGTH)}…`
-    : value;
+/** A message can quote the address it is about. */
+function loggableMessage(value: string): string {
+  const masked = value.replace(/[^\s"'<>(),:;]+@[^\s"'<>(),:;]+/g, '<email>');
+  return masked.length > MAX_MESSAGE_LENGTH
+    ? `${masked.slice(0, MAX_MESSAGE_LENGTH)}…`
+    : masked;
 }
 
 export function redactForLog(value: unknown, key?: string): unknown {
@@ -26,7 +28,7 @@ export function redactForLog(value: unknown, key?: string): unknown {
   if (typeof value === 'number' || typeof value === 'boolean') return value;
 
   if (typeof value === 'string') {
-    if (key && MESSAGE_KEYS.has(key)) return truncate(value);
+    if (key && MESSAGE_KEYS.has(key)) return loggableMessage(value);
     return '<redacted>';
   }
 
@@ -36,7 +38,7 @@ export function redactForLog(value: unknown, key?: string): unknown {
       MESSAGE_KEYS.has(key) &&
       value.every((item) => typeof item === 'string');
     return isMessageList
-      ? value.map((item) => truncate(item as string))
+      ? value.map((item) => loggableMessage(item as string))
       : `[${value.length} items]`;
   }
 
