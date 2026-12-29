@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.31.2
+
+- Pipeline country fields (`hypha_list_deals`, `hypha_create_deal`, `hypha_update_deal`) accept `GB` (United Kingdom) and the exceptionally reserved `EU` (European Union), not only ISO 3166-1 countries.
+
 ## 1.31.1
 
 - `mention` of `hypha_create_signal` and `hypha_comment_signal` no longer publishes a `pattern`: ChatGPT refused it and then listed no Hypha tool (#3132). The server runs the same check, and a refused handle now says what to pass instead.

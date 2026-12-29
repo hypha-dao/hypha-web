@@ -2980,7 +2980,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Hold dette vinduet åpent til vi er ferdige.",
       "errorTitle": "Noe gikk galt",
-      "resetButton": "Tilbakestill"
+      "resetButton": "Tilbakestill",
+      "txSubmittedNotLinked": "Transaksjonen ble sendt, men er ikke knyttet til dette dokumentet ennå. Prøv å knytte på nytt — ikke publiser på nytt.",
+      "txSubmittedRetryLink": "Transaksjonen ble sendt. Prøv å knytte på nytt før du oppretter et nytt forslag.",
+      "linkingAgreement": "Knytter avtale...",
+      "retryLink": "Prøv tilknytning på nytt"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Oppretter avtale...",

@@ -7,6 +7,7 @@ import { KanbanBoard } from '../../components/kanban-board';
 
 vi.mock('@hypha-platform/core/client', () => ({
   effectiveSuccessRate: () => 50,
+  countryDisplayName: (code: string) => code,
   unpackDealNote: () => ({
     markdown: '',
     images: [],
@@ -18,6 +19,7 @@ vi.mock('@hypha-platform/core/client', () => ({
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
   useFormatter: () => ({ number: (n: number) => String(n) }),
+  useLocale: () => 'en',
 }));
 
 const deal = {

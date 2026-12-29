@@ -2981,7 +2981,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Houd dit venster open totdat we klaar zijn.",
       "errorTitle": "Er is iets misgegaan",
-      "resetButton": "Opnieuw instellen"
+      "resetButton": "Opnieuw instellen",
+      "txSubmittedNotLinked": "De transactie is verzonden, maar nog niet gekoppeld aan dit document. Probeer opnieuw te koppelen — publiceer niet opnieuw.",
+      "txSubmittedRetryLink": "De transactie is verzonden. Probeer opnieuw te koppelen voordat u een nieuw voorstel maakt.",
+      "linkingAgreement": "Overeenkomst koppelen...",
+      "retryLink": "Koppeling opnieuw proberen"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Overeenkomst maken...",

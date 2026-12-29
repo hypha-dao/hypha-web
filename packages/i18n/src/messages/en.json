@@ -3009,7 +3009,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Keep this window open until we're finished.",
       "errorTitle": "Something went wrong",
-      "resetButton": "Reset"
+      "resetButton": "Reset",
+      "txSubmittedNotLinked": "The transaction was submitted, but it is not linked to this document yet. Retry linking — do not publish again.",
+      "txSubmittedRetryLink": "The transaction was submitted. Retry linking before creating another proposal.",
+      "linkingAgreement": "Linking agreement...",
+      "retryLink": "Retry linking"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Creating agreement...",

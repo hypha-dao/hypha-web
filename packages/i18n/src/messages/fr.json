@@ -2409,7 +2409,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Gardez cette fenêtre ouverte jusqu’à la fin.",
       "errorTitle": "Une erreur s’est produite",
-      "resetButton": "Réinitialiser"
+      "resetButton": "Réinitialiser",
+      "txSubmittedNotLinked": "La transaction a été soumise, mais elle n’est pas encore liée à ce document. Réessayez la liaison — ne publiez pas à nouveau.",
+      "txSubmittedRetryLink": "La transaction a été soumise. Réessayez la liaison avant d’en créer une autre.",
+      "linkingAgreement": "Liaison de l’accord...",
+      "retryLink": "Réessayer la liaison"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Création de l'accord...",

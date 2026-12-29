@@ -2982,7 +2982,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Lassen Sie dieses Fenster geöffnet, bis wir fertig sind.",
       "errorTitle": "Etwas ist schiefgelaufen",
-      "resetButton": "Zurücksetzen"
+      "resetButton": "Zurücksetzen",
+      "txSubmittedNotLinked": "Die Transaktion wurde übermittelt, ist aber noch nicht mit diesem Dokument verknüpft. Verknüpfen Sie erneut — veröffentlichen Sie nicht noch einmal.",
+      "txSubmittedRetryLink": "Die Transaktion wurde übermittelt. Verknüpfen Sie erneut, bevor Sie einen weiteren Vorschlag erstellen.",
+      "linkingAgreement": "Vereinbarung wird verknüpft...",
+      "retryLink": "Verknüpfung erneut versuchen"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Vereinbarung wird erstellt...",

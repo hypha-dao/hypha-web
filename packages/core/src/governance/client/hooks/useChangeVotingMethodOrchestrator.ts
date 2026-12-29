@@ -1,8 +1,7 @@
 'use client';
 
 import useSWRMutation from 'swr/mutation';
-import useSWR from 'swr';
-import { useCallback, useMemo, useReducer, useState } from 'react';
+import { useCallback, useMemo, useReducer, useRef, useState } from 'react';
 import { z } from 'zod';
 import { produce } from 'immer';
 
@@ -19,6 +18,15 @@ import {
 } from '../../validation';
 import { Config } from '@wagmi/core';
 import { requireOnChainProposal } from '../space-not-on-chain';
+import {
+  discardUnlinkedDocumentIfReverted,
+  emptyPendingPostTxPublish,
+  linkSubmittedProposalToDocument,
+  requireSubmittedTxHash,
+  retrySubmittedProposalAfterTx,
+  runExclusivePostTxPublish,
+  type PendingOnChainLink,
+} from '../link-on-chain-proposal';
 
 export type VotingMethodType = '1m1v' | '1v1v' | '1t1v';
 
@@ -127,6 +135,11 @@ export const useCreateChangeVotingMethodOrchestrator = ({
     initialTaskState,
   );
   const [currentAction, setCurrentAction] = useState<string>();
+  const [pendingOnChainLink, setPendingOnChainLink] =
+    useState<PendingOnChainLink | null>(null);
+  const pendingPostTxPublish = useRef(emptyPendingPostTxPublish());
+  const postTxPublishInFlight = useRef(false);
+  const [linkedAgreement, setLinkedAgreement] = useState<unknown>(null);
 
   const progress = computeProgress(taskState);
 
@@ -156,6 +169,24 @@ export const useCreateChangeVotingMethodOrchestrator = ({
     [currentAction],
   );
 
+  const runLink = useCallback(
+    async (pending: PendingOnChainLink) => {
+      const result = await linkSubmittedProposalToDocument({
+        pending,
+        updateAgreementBySlug: web2.updateAgreementBySlug,
+        onStart: () => startTask('LINK_WEB2_AND_WEB3_AGREEMENT'),
+        onComplete: () => completeTask('LINK_WEB2_AND_WEB3_AGREEMENT'),
+        onError: (message) =>
+          errorTask('LINK_WEB2_AND_WEB3_AGREEMENT', message),
+      });
+      setLinkedAgreement(result);
+      setPendingOnChainLink(null);
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
+      return result;
+    },
+    [completeTask, errorTask, startTask, web2.updateAgreementBySlug],
+  );
+
   const resetTasks = useCallback(() => {
     dispatch({ type: 'RESET' });
   }, []);
@@ -170,24 +201,36 @@ export const useCreateChangeVotingMethodOrchestrator = ({
       completeTask('CREATE_WEB2_AGREEMENT');
 
       const web2Slug = createdAgreement?.slug;
+      if (!web2Slug) {
+        throw new Error('Agreement slug missing after create');
+      }
 
       let chainSubmitted = false;
+      let submittedLink: PendingOnChainLink | null = null;
+      let filesDone = false;
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
       try {
         if (config) {
           startTask('CREATE_WEB3_AGREEMENT');
-          await web3.createChangeVotingMethod({
-            spaceId: arg.web3SpaceId,
-            members: arg.members,
-            token: arg.token,
-            quorumAndUnity: arg.quorumAndUnity,
-            votingMethod: arg.votingMethod,
-            votingDuration: arg.votingDuration,
-          });
-          completeTask('CREATE_WEB3_AGREEMENT');
+          const txHash = requireSubmittedTxHash(
+            await web3.createChangeVotingMethod({
+              spaceId: arg.web3SpaceId,
+              members: arg.members,
+              token: arg.token,
+              quorumAndUnity: arg.quorumAndUnity,
+              votingMethod: arg.votingMethod,
+              votingDuration: arg.votingDuration,
+            }),
+          );
           chainSubmitted = true;
+          submittedLink = { slug: web2Slug, txHash };
+          setPendingOnChainLink(submittedLink);
+          postTxPublishInFlight.current = true;
+          completeTask('CREATE_WEB3_AGREEMENT');
         }
 
         const files = schemaCreateAgreementFiles.parse(arg);
+        pendingPostTxPublish.current.files = files;
         if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
@@ -196,62 +239,88 @@ export const useCreateChangeVotingMethodOrchestrator = ({
           startTask('UPLOAD_FILES');
           completeTask('UPLOAD_FILES');
         }
-      } catch (err) {
-        if (chainSubmitted) {
-          errorTask(
-            'UPLOAD_FILES',
-            err instanceof Error
-              ? err.message
-              : 'Failed to save proposal media',
-          );
+        filesDone = true;
+        if (submittedLink) {
+          await runLink(submittedLink);
         }
-        if (web2Slug && !chainSubmitted) {
-          await web2.deleteAgreementBySlug({ slug: web2Slug });
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Failed to create proposal';
+        if (
+          await discardUnlinkedDocumentIfReverted({
+            error: err,
+            slug: web2Slug,
+            deleteAgreementBySlug: web2.deleteAgreementBySlug,
+            clearPending: () => {
+              pendingPostTxPublish.current = emptyPendingPostTxPublish();
+              setPendingOnChainLink(null);
+            },
+          })
+        ) {
+          throw err;
+        }
+        if (!chainSubmitted) {
+          errorTask('CREATE_WEB3_AGREEMENT', message);
+          if (web2Slug) {
+            await web2.deleteAgreementBySlug({ slug: web2Slug });
+          }
+        } else if (!filesDone) {
+          pendingPostTxPublish.current.uploadFailed = true;
+          errorTask('UPLOAD_FILES', message);
         }
         throw err;
+      } finally {
+        postTxPublishInFlight.current = false;
       }
     },
   );
 
-  const { data: updatedWeb2Agreement } = useSWR(
-    web2.createdAgreement?.slug &&
-      taskState.UPLOAD_FILES.status === TaskStatus.IS_DONE &&
-      (!config || taskState.CREATE_WEB3_AGREEMENT.status === TaskStatus.IS_DONE)
-      ? [
-          web2.createdAgreement.slug,
-          web3.changeVotingMethodData?.proposalId,
-          'linkingWeb2AndWeb3',
-        ]
-      : null,
-    async ([slug, web3ProposalId]) => {
-      try {
-        startTask('LINK_WEB2_AND_WEB3_AGREEMENT');
-        const result = await web2.updateAgreementBySlug({
-          slug,
-          web3ProposalId: web3ProposalId ? Number(web3ProposalId) : undefined,
-        });
-        completeTask('LINK_WEB2_AND_WEB3_AGREEMENT');
-        return result;
-      } catch (error) {
-        if (error instanceof Error) {
-          errorTask('LINK_WEB2_AND_WEB3_AGREEMENT', error.message);
+  const retryLink = useCallback(async () => {
+    if (!pendingOnChainLink) {
+      throw new Error('No submitted transaction to link');
+    }
+    return runExclusivePostTxPublish({
+      inFlight: postTxPublishInFlight,
+      run: async () => {
+        try {
+          return await retrySubmittedProposalAfterTx({
+            pendingLink: pendingOnChainLink,
+            pendingFiles: pendingPostTxPublish,
+            upload: agreementFiles.upload,
+            runLink,
+            onUploadStart: () => startTask('UPLOAD_FILES'),
+            onUploadComplete: () => completeTask('UPLOAD_FILES'),
+            onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+          });
+        } catch (err) {
+          await discardUnlinkedDocumentIfReverted({
+            error: err,
+            slug: pendingOnChainLink.slug,
+            deleteAgreementBySlug: web2.deleteAgreementBySlug,
+            clearPending: () => {
+              pendingPostTxPublish.current = emptyPendingPostTxPublish();
+              setPendingOnChainLink(null);
+            },
+          });
+          throw err;
         }
-        throw error;
-      }
-    },
-    {
-      revalidateOnMount: true,
-      shouldRetryOnError: false,
-    },
-  );
+      },
+    });
+  }, [
+    agreementFiles.upload,
+    completeTask,
+    errorTask,
+    pendingOnChainLink,
+    runLink,
+    startTask,
+    web2.deleteAgreementBySlug,
+  ]);
 
   const errors = useMemo(
     () =>
-      [
-        web2.errorCreateAgreementMutation,
-        web3.errorChangeVotingMethod,
-        web3.errorWaitProposalFromTx,
-      ].filter(Boolean),
+      [web2.errorCreateAgreementMutation, web3.errorChangeVotingMethod].filter(
+        Boolean,
+      ),
     [web2, web3],
   );
 
@@ -264,10 +333,14 @@ export const useCreateChangeVotingMethodOrchestrator = ({
   return {
     reset,
     createChangeVotingMethod,
+    retryLink,
+    pendingOnChainLink,
     agreement: {
       ...web2.createdAgreement,
       ...web3.changeVotingMethodData,
-      ...updatedWeb2Agreement,
+      ...(linkedAgreement && typeof linkedAgreement === 'object'
+        ? linkedAgreement
+        : {}),
     },
     taskState,
     currentAction,
