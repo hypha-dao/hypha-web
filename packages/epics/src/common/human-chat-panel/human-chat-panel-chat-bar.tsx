@@ -352,7 +352,12 @@ type HumanChatPanelChatBarProps = {
    * When the user picks a mention, Hypha-resolved names can differ from `mentionCandidates[].displayLabel`
    * (Matrix fallback is often a shortened MXID). Merge the chosen display string so send + timeline pills match.
    */
-  onMergeMentionDisplayLabel?: (userId: string, displayLabel: string) => void;
+  onMergeMentionDisplayLabel?: (
+    userId: string,
+    displayLabel: string,
+    /** Label inside the inserted token; differs from the name when disambiguated. */
+    tokenLabel: string,
+  ) => void;
   /**
    * When multiple members sanitize to the same mention key, append a disambiguator so wire send resolves
    * to the correct MXID (must match {@link HumanRightPanel}'s `mentionSanitizedLabelToUserId`).
@@ -1042,7 +1047,7 @@ export function HumanChatPanelChatBar({
         : getMentionComposerLabel?.(member, resolvedLabel) ?? labelForMerge;
       const token = formatComposerMentionToken(labelForToken);
       const insertion = prompt ? `${token}${prompt} ` : token;
-      onMergeMentionDisplayLabel?.(member.userId, labelForMerge);
+      onMergeMentionDisplayLabel?.(member.userId, labelForMerge, labelForToken);
       const start = tok.start;
       const end = el.selectionStart ?? value.length;
       const { next, caret } = insertAtCaret(value, start, end, insertion);

@@ -6,7 +6,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChatMentionCandidate } from '../human-chat-panel';
+import type { Person } from '@hypha-platform/core/client';
+import type {
+  ChatMentionCandidate,
+  HumanChatPanelChatBar,
+} from '../human-chat-panel';
+
+type ChatBarProps = React.ComponentProps<typeof HumanChatPanelChatBar>;
 
 const matrix = vi.hoisted(() => {
   const kick = vi.fn(
@@ -41,8 +47,11 @@ const matrix = vi.hoisted(() => {
     chatBar: null as null | {
       onChange: (value: string) => void;
       onSend: () => Promise<void>;
-      onMergeMentionDisplayLabel?: (userId: string, label: string) => void;
+      getMentionComposerLabel?: ChatBarProps['getMentionComposerLabel'];
+      onMergeMentionDisplayLabel?: ChatBarProps['onMergeMentionDisplayLabel'];
     },
+    roster: [] as Person[],
+    personIdToMatrixUserId: {} as Record<number, string>,
     kick,
     ensureRoomMembers,
     client,
@@ -77,17 +86,7 @@ vi.mock('next-themes', () => ({
 }));
 
 vi.mock('swr', () => ({
-  default: () => ({
-    data: [
-      {
-        id: 1,
-        name: 'Ada',
-        surname: 'Lovelace',
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-      },
-    ],
-  }),
+  default: () => ({ data: matrix.roster }),
 }));
 
 vi.mock('@hypha-platform/core/client', async () => {
@@ -102,7 +101,7 @@ vi.mock('@hypha-platform/core/client', async () => {
     }),
     useSpaceBySlug: () => ({ space: undefined }),
     useMatrixUserIdsByPersonIds: () => ({
-      personIdToMatrixUserId: { 1: '@ada:example.org' },
+      personIdToMatrixUserId: matrix.personIdToMatrixUserId,
       isLoading: false,
     }),
     useMatrix: () => ({
@@ -128,14 +127,21 @@ vi.mock('../human-chat-panel', () => ({
     mentionCandidates,
     onChange,
     onSend,
+    getMentionComposerLabel,
     onMergeMentionDisplayLabel,
   }: {
     mentionCandidates?: ChatMentionCandidate[];
     onChange: (value: string) => void;
     onSend: () => Promise<void>;
-    onMergeMentionDisplayLabel?: (userId: string, label: string) => void;
+    getMentionComposerLabel?: ChatBarProps['getMentionComposerLabel'];
+    onMergeMentionDisplayLabel?: ChatBarProps['onMergeMentionDisplayLabel'];
   }) => {
-    matrix.chatBar = { onChange, onSend, onMergeMentionDisplayLabel };
+    matrix.chatBar = {
+      onChange,
+      onSend,
+      getMentionComposerLabel,
+      onMergeMentionDisplayLabel,
+    };
     matrix.chatBarMentions.push(mentionCandidates ?? []);
     return <div data-testid="chat-bar" />;
   },
@@ -180,6 +186,37 @@ function thread() {
 
 const lastMentions = () =>
   matrix.chatBarMentions[matrix.chatBarMentions.length - 1] ?? [];
+
+function person(id: number, name: string, surname?: string): Person {
+  return {
+    id,
+    name,
+    surname,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+  };
+}
+
+/** Pick a row as the chat bar does; returns the inserted composer token. */
+function pick(userId: string, resolvedLabel?: string): string {
+  const member = lastMentions().find((c) => c.userId === userId)!;
+  const label = resolvedLabel ?? member.displayLabel;
+  const tokenLabel = matrix.chatBar!.getMentionComposerLabel!(member, label);
+  act(() =>
+    matrix.chatBar!.onMergeMentionDisplayLabel!(userId, label, tokenLabel),
+  );
+  return formatComposerMentionToken(tokenLabel);
+}
+
+async function send(text: string) {
+  act(() => matrix.chatBar!.onChange(text));
+  await act(() => matrix.chatBar!.onSend());
+}
+
+beforeEach(() => {
+  matrix.roster = [person(1, 'Ada', 'Lovelace')];
+  matrix.personIdToMatrixUserId = { 1: '@ada:example.org' };
+});
 
 describe('MatrixDiscussionThread agent row', () => {
   beforeEach(() => {
@@ -274,22 +311,88 @@ describe('MatrixDiscussionThread early picks', () => {
   });
 
   it('still mentions a person picked under a name the roster later replaced', async () => {
-    render(thread());
+    matrix.roster = [person(1, 'ada99')];
+    const { rerender } = render(thread());
     await waitFor(() => {
-      expect(lastMentions().map((c) => c.displayLabel)).toContain(
-        'Ada Lovelace',
-      );
+      expect(lastMentions().map((c) => c.displayLabel)).toContain('ada99');
     });
-    act(() =>
-      matrix.chatBar!.onMergeMentionDisplayLabel!('@ada:example.org', 'ada99'),
-    );
-    act(() =>
-      matrix.chatBar!.onChange(`${formatComposerMentionToken('ada99')}hi`),
-    );
-    await act(() => matrix.chatBar!.onSend());
+    const token = pick('@ada:example.org');
+    expect(token).toBe(formatComposerMentionToken('ada99'));
 
+    matrix.roster = [person(1, 'Ada', 'Lovelace')];
+    rerender(thread());
+    expect(lastMentions().map((c) => c.displayLabel)).toContain('Ada Lovelace');
+    expect(lastMentions().map((c) => c.displayLabel)).not.toContain('ada99');
+
+    await send(`${token}hi`);
     expect(matrix.sendMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ mentionUserIds: ['@ada:example.org'] }),
+      expect.objectContaining({
+        message: '@ada:example.org hi',
+        mentionUserIds: ['@ada:example.org'],
+      }),
+    );
+  });
+
+  it('keeps every token of a person picked under two names', async () => {
+    matrix.roster = [person(1, 'Ada', 'Lovelace'), person(2, 'Bob')];
+    matrix.personIdToMatrixUserId = {
+      1: '@ada:example.org',
+      2: '@bob:example.org',
+    };
+    render(thread());
+    await waitFor(() => expect(matrix.ensureRoomMembers).toHaveBeenCalled());
+
+    const early = pick('@ada:example.org', 'ada99');
+    const late = pick('@ada:example.org', 'Ada Lovelace');
+    // The earlier name is still in the message, so nobody else may take it.
+    const other = pick('@bob:example.org', 'ada99');
+    expect(new Set([early, late, other]).size).toBe(3);
+
+    await send(`${early}${late}${other}hi`);
+    expect(matrix.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: '@ada:example.org @ada:example.org @bob:example.org hi',
+      }),
+    );
+  });
+
+  it('keeps a token when someone else is then picked under the same name', async () => {
+    matrix.roster = [person(1, 'Alice'), person(2, 'Bob')];
+    matrix.personIdToMatrixUserId = {
+      1: '@alice:example.org',
+      2: '@bob:example.org',
+    };
+    render(thread());
+    await waitFor(() => expect(matrix.ensureRoomMembers).toHaveBeenCalled());
+
+    const bob = pick('@bob:example.org');
+    const alice = pick('@alice:example.org', 'Bob');
+    expect(bob).toBe(formatComposerMentionToken('Bob'));
+    expect(alice).not.toBe(bob);
+
+    await send(`${bob}${alice}hi`);
+    expect(matrix.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: '@bob:example.org @alice:example.org hi',
+        mentionUserIds: ['@bob:example.org', '@alice:example.org'],
+      }),
+    );
+  });
+
+  it('tells same-named people apart when their shortened ids match', async () => {
+    const first = '@prod_privy_did_privy_x11111:example.org';
+    const second = '@prod_privy_did_privy_x22222:example.org';
+    matrix.roster = [person(1, 'Sam', 'Lee'), person(2, 'Sam', 'Lee')];
+    matrix.personIdToMatrixUserId = { 1: first, 2: second };
+    render(thread());
+    await waitFor(() => expect(matrix.ensureRoomMembers).toHaveBeenCalled());
+
+    const tokens = [pick(first), pick(second)];
+    expect(tokens[0]).not.toBe(tokens[1]);
+
+    await send(`${tokens.join('')}hi`);
+    expect(matrix.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ message: `${first} ${second} hi` }),
     );
   });
 });

@@ -72,6 +72,7 @@ import {
   type ChatMentionCandidate,
 } from '../human-chat-panel-chat-bar';
 import { MENTION_DISPLAY_ZWSP } from '../human-chat-display-mention';
+import { shortenMatrixIdForDisplay } from '../matrix-room-member-display';
 
 const ADA_ID = '@prod_privy_did_privy_ada:example.org';
 const ALAN_ID = '@prod_privy_did_privy_alan:example.org';
@@ -102,7 +103,13 @@ function batchPerson(sub: string, name: string, surname: string): BatchPerson {
 
 const onChange = vi.fn();
 
-function Composer({ candidates }: { candidates: ChatMentionCandidate[] }) {
+function Composer({
+  candidates,
+  ...mentionProps
+}: { candidates: ChatMentionCandidate[] } & Pick<
+  React.ComponentProps<typeof HumanChatPanelChatBar>,
+  'getMentionComposerLabel' | 'onMergeMentionDisplayLabel'
+>) {
   const [value, setValue] = React.useState('');
   return (
     <TooltipProvider>
@@ -114,6 +121,7 @@ function Composer({ candidates }: { candidates: ChatMentionCandidate[] }) {
         }}
         onSend={vi.fn()}
         mentionCandidates={candidates}
+        {...mentionProps}
       />
     </TooltipProvider>
   );
@@ -222,6 +230,54 @@ describe('@ picker rows', () => {
     expect(rows()[0]!.disabled).toBe(true);
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a dev-prefixed id', '@dev_privy_did_privy_ada:example.org'],
+    ['a long id', '@a-very-long-localpart-without-a-name:example.org'],
+  ])('keeps %s blocked while only its short form is known', (_name, userId) => {
+    const displayLabel = shortenMatrixIdForDisplay(userId);
+    expect(displayLabel).toContain('…');
+    openPicker([{ userId, displayLabel }]);
+
+    expect(rows()[0]!.disabled).toBe(true);
+    fireEvent.click(rows()[0]!);
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('unblocks a dev-prefixed id once its profile name loads', () => {
+    const userId = '@dev_privy_did_privy_ada:example.org';
+    const candidates = [
+      { userId, displayLabel: shortenMatrixIdForDisplay(userId) },
+    ];
+    const { rerender } = openPicker(candidates);
+    lookups.people.set(ADA_SUB, batchPerson(ADA_SUB, 'Ada', 'Lovelace'));
+    rerender(<Composer candidates={[...candidates]} />);
+
+    expect(rows()[0]!.disabled).toBe(false);
+    fireEvent.click(rows()[0]!);
+    expect(onChange).toHaveBeenCalledWith(
+      `@${MENTION_DISPLAY_ZWSP}Ada Lovelace `,
+    );
+  });
+
+  it('reports the inserted token label along with the picked name', () => {
+    const onMerge = vi.fn();
+    render(
+      <Composer
+        candidates={[{ userId: ADA_ID, displayLabel: 'Ada' }]}
+        getMentionComposerLabel={() => 'Ada (2)'}
+        onMergeMentionDisplayLabel={onMerge}
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '@' } });
+    fireEvent.click(rows()[0]!);
+
+    expect(onChange).toHaveBeenLastCalledWith(
+      `@${MENTION_DISPLAY_ZWSP}Ada (2) `,
+    );
+    expect(onMerge).toHaveBeenCalledWith(ADA_ID, 'Ada', 'Ada (2)');
   });
 
   it('falls back to the row lookup when the batch did not find the person', () => {

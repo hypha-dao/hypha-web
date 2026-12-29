@@ -11,6 +11,7 @@ import {
 import {
   looksLikeTechnicalMatrixDisplayName,
   matrixUserIdToCanonicalPrivySub,
+  shortenMatrixIdForDisplay,
 } from './matrix-room-member-display';
 
 /** Minimal fields for Matrix→Person resolution (matches mention picker rows). */
@@ -104,6 +105,12 @@ export function useResolvedMentionCandidateLabel(
       (needsMatrixLinkLookup && loadingLink) ||
       (Boolean(resolvedSub) && (loadingPerson || jwtBlockingForPerson)));
 
+  /** A shortened Matrix id is still shown when nothing better exists, but it is not a name. */
+  const hasRealName =
+    Boolean(resolvedLabel) &&
+    resolvedLabel !== unknownLabel &&
+    resolvedLabel !== shortenMatrixIdForDisplay(matrixUserId);
+
   const avatarUrl = person?.avatarUrl?.trim() || undefined;
 
   return {
@@ -114,6 +121,6 @@ export function useResolvedMentionCandidateLabel(
      * Without a real name, wait for resolution to settle so we never insert a
      * shortened MXID or "Unknown member" by mistake.
      */
-    pickDisabled: busy && (!resolvedLabel || resolvedLabel === unknownLabel),
+    pickDisabled: busy && !hasRealName,
   };
 }
