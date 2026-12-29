@@ -1,6 +1,5 @@
 'use client';
 
-import useSWR from 'swr';
 import { Config } from '@wagmi/core';
 import { z } from 'zod';
 import { produce } from 'immer';
@@ -18,6 +17,16 @@ import {
   agreementMediaUpdate,
   useAgreementMutationsWeb2Rsc,
 } from '.';
+
+import {
+  discardUnlinkedDocumentIfReverted,
+  emptyPendingPostTxPublish,
+  linkSubmittedProposalToDocument,
+  requireSubmittedTxHash,
+  retrySubmittedProposalAfterTx,
+  runExclusivePostTxPublish,
+  type PendingOnChainLink,
+} from '../link-on-chain-proposal';
 
 type UseChangeSpaceTransparencySettingsOrchestratorInput = {
   authToken?: string | null;
@@ -140,6 +149,11 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
   );
   const progress = computeProgress(taskState);
   const [currentAction, setCurrentAction] = React.useState<string>();
+  const [pendingOnChainLink, setPendingOnChainLink] =
+    React.useState<PendingOnChainLink | null>(null);
+  const pendingPostTxPublish = React.useRef(emptyPendingPostTxPublish());
+  const postTxPublishInFlight = React.useRef(false);
+  const [linkedAgreement, setLinkedAgreement] = React.useState<unknown>(null);
 
   const startTask = useCallback((taskName: TaskName) => {
     const action = taskActionDescriptions[taskName];
@@ -165,6 +179,29 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
     [currentAction],
   );
 
+  const runLink = useCallback(
+    async (pending: PendingOnChainLink) => {
+      const result = await linkSubmittedProposalToDocument({
+        pending,
+        updateAgreementBySlug: web2.updateAgreementBySlug,
+        onStart: () =>
+          startTask('LINK_WEB2_AND_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS'),
+        onComplete: () =>
+          completeTask('LINK_WEB2_AND_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS'),
+        onError: (message) =>
+          errorTask(
+            'LINK_WEB2_AND_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS',
+            message,
+          ),
+      });
+      setLinkedAgreement(result);
+      setPendingOnChainLink(null);
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
+      return result;
+    },
+    [completeTask, errorTask, startTask, web2.updateAgreementBySlug],
+  );
+
   const resetTasks = useCallback(() => {
     dispatch({ type: 'RESET' });
   }, []);
@@ -183,11 +220,17 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
       completeTask('CREATE_WEB2_CHANGE_SPACE_TRANSPARENCY_SETTINGS');
 
       const web2Slug = createdAgreement?.slug;
+      if (!web2Slug) {
+        throw new Error('Agreement slug missing after create');
+      }
       const web3SpaceId = arg.web3SpaceId;
       const spaceDiscoverability = arg.spaceDiscoverability;
       const spaceActivityAccess = arg.spaceActivityAccess;
 
       let chainSubmitted = false;
+      let submittedLink: PendingOnChainLink | null = null;
+      let filesDone = false;
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
       try {
         if (config) {
           if (typeof web3SpaceId !== 'number') {
@@ -206,84 +249,106 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
             );
           }
           startTask('CREATE_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS');
-          await web3.createChangeSpaceTransparencySettings({
-            spaceId: web3SpaceId,
-            spaceDiscoverability: spaceDiscoverability,
-            spaceActivityAccess: spaceActivityAccess,
-          });
-          completeTask('CREATE_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS');
+          const txHash = requireSubmittedTxHash(
+            await web3.createChangeSpaceTransparencySettings({
+              spaceId: web3SpaceId,
+              spaceDiscoverability: spaceDiscoverability,
+              spaceActivityAccess: spaceActivityAccess,
+            }),
+          );
           chainSubmitted = true;
+          submittedLink = { slug: web2Slug, txHash };
+          setPendingOnChainLink(submittedLink);
+          postTxPublishInFlight.current = true;
+          completeTask('CREATE_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS');
         }
 
         startTask('UPLOAD_FILES');
         const inputFiles = schemaCreateAgreementFiles.parse(arg);
+        pendingPostTxPublish.current.files = inputFiles;
         await agreementFiles.upload(inputFiles, web2Slug);
         completeTask('UPLOAD_FILES');
+        filesDone = true;
+        if (submittedLink) {
+          await runLink(submittedLink);
+        }
       } catch (err) {
-        if (chainSubmitted) {
-          errorTask(
-            'UPLOAD_FILES',
-            err instanceof Error
-              ? err.message
-              : 'Failed to save proposal media',
-          );
+        const message =
+          err instanceof Error ? err.message : 'Failed to save proposal media';
+        if (
+          await discardUnlinkedDocumentIfReverted({
+            error: err,
+            slug: web2Slug,
+            deleteAgreementBySlug: web2.deleteAgreementBySlug,
+            clearPending: () => {
+              pendingPostTxPublish.current = emptyPendingPostTxPublish();
+              setPendingOnChainLink(null);
+            },
+          })
+        ) {
+          throw err;
         }
-        if (err instanceof Error) {
-          errorTask(
-            'CREATE_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS',
-            err.message,
-          );
-        }
-        if (web2Slug && !chainSubmitted) {
-          await web2.deleteAgreementBySlug({ slug: web2Slug });
+        if (!chainSubmitted) {
+          errorTask('CREATE_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS', message);
+          if (web2Slug) {
+            await web2.deleteAgreementBySlug({ slug: web2Slug });
+          }
+        } else if (!filesDone) {
+          pendingPostTxPublish.current.uploadFailed = true;
+          errorTask('UPLOAD_FILES', message);
         }
         throw err;
+      } finally {
+        postTxPublishInFlight.current = false;
       }
     },
   );
 
-  const { data: updatedWeb2Agreement } = useSWR(
-    web2.createdAgreement?.slug &&
-      taskState.UPLOAD_FILES.status === TaskStatus.IS_DONE &&
-      (!config ||
-        taskState.CREATE_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS.status ===
-          TaskStatus.IS_DONE)
-      ? [
-          web2.createdAgreement.slug,
-          web3.changeSpaceTransparencySettingsData?.proposalId,
-          'linkingWeb2AndWeb3',
-        ]
-      : null,
-    async ([slug, web3ProposalId]) => {
-      try {
-        startTask('LINK_WEB2_AND_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS');
-        const result = await web2.updateAgreementBySlug({
-          slug,
-          web3ProposalId: web3ProposalId ? Number(web3ProposalId) : undefined,
-        });
-        completeTask('LINK_WEB2_AND_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS');
-        return result;
-      } catch (error) {
-        if (error instanceof Error) {
-          errorTask(
-            'LINK_WEB2_AND_WEB3_CHANGE_SPACE_TRANSPARENCY_SETTINGS',
-            error.message,
-          );
+  const retryLink = useCallback(async () => {
+    if (!pendingOnChainLink) {
+      throw new Error('No submitted transaction to link');
+    }
+    return runExclusivePostTxPublish({
+      inFlight: postTxPublishInFlight,
+      run: async () => {
+        try {
+          return await retrySubmittedProposalAfterTx({
+            pendingLink: pendingOnChainLink,
+            pendingFiles: pendingPostTxPublish,
+            upload: agreementFiles.upload,
+            runLink,
+            onUploadStart: () => startTask('UPLOAD_FILES'),
+            onUploadComplete: () => completeTask('UPLOAD_FILES'),
+            onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+          });
+        } catch (err) {
+          await discardUnlinkedDocumentIfReverted({
+            error: err,
+            slug: pendingOnChainLink.slug,
+            deleteAgreementBySlug: web2.deleteAgreementBySlug,
+            clearPending: () => {
+              pendingPostTxPublish.current = emptyPendingPostTxPublish();
+              setPendingOnChainLink(null);
+            },
+          });
+          throw err;
         }
-        throw error;
-      }
-    },
-    {
-      revalidateOnMount: true,
-      shouldRetryOnError: false,
-    },
-  );
+      },
+    });
+  }, [
+    agreementFiles.upload,
+    completeTask,
+    errorTask,
+    pendingOnChainLink,
+    runLink,
+    startTask,
+    web2.deleteAgreementBySlug,
+  ]);
 
   const errors = React.useMemo(() => {
     return [
       web2.errorCreateAgreementMutation,
       web3.errorChangeSpaceTransparencySettings,
-      web3.errorWaitProposalFromTx,
     ].filter(Boolean);
   }, [web2, web3]);
 
@@ -296,10 +361,14 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
   return {
     reset,
     createChangeSpaceTransparencySettings,
+    retryLink,
+    pendingOnChainLink,
     changeSpaceTransparencySettings: {
       ...web2.createdAgreement,
       ...web3.changeSpaceTransparencySettingsData,
-      ...updatedWeb2Agreement,
+      ...(linkedAgreement && typeof linkedAgreement === 'object'
+        ? linkedAgreement
+        : {}),
     },
     taskState,
     currentAction,

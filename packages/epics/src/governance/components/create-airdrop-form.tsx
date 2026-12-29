@@ -22,6 +22,7 @@ import {
   useSyncProposalFormIds,
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
+import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
 import { airdropSchema } from '../../agreements/plugins/airdrop/airdrop.validation';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
@@ -57,13 +58,20 @@ export const CreateAirdropForm = ({
   plugin,
 }: CreateAirdropFormProps) => {
   const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
-  const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { person } = useMe();
   const { jwt } = useJwt();
   const config = useConfig();
-  const { createAirdrop, reset, currentTask, isError, isPending, progress } =
-    useCreateAirdropOrchestrator({ authToken: jwt, config });
+  const {
+    createAirdrop,
+    reset,
+    retryLink,
+    pendingOnChainLink,
+    currentTask,
+    isError,
+    isPending,
+    progress,
+  } = useCreateAirdropOrchestrator({ authToken: jwt, config });
 
   const progressMessage =
     currentTask != null
@@ -109,6 +117,10 @@ export const CreateAirdropForm = ({
   useClearResubmitOnSuccess(progress === 100 && !isError);
 
   const handleCreate = async (data: FormValues) => {
+    if (pendingOnChainLink) {
+      await retryLink();
+      return;
+    }
     if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (typeof spaceId !== 'number') {
       console.error('Airdrop spaceId is missing');
@@ -167,16 +179,15 @@ export const CreateAirdropForm = ({
       keepWindowOpenMessage={tAgreementFlow('loadingBackdrop.keepWindowOpen')}
       fullHeight={true}
       progress={progress}
-      isLoading={isPending}
+      isLoading={isPending || isError}
       message={
-        isError ? (
-          <div className="flex flex-col">
-            <div>{tSpaces('errorOhSnap')}</div>
-            <Button onClick={reset}>{tSpaces('reset')}</Button>
-          </div>
-        ) : (
-          <div>{progressMessage}</div>
-        )
+        <ProposalPublishStatusMessage
+          isError={isError}
+          pendingOnChainLink={pendingOnChainLink}
+          currentAction={progressMessage}
+          onReset={reset}
+          onRetryLink={retryLink}
+        />
       }
     >
       <Form {...form}>

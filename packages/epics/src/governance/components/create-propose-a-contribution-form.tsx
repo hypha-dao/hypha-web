@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import {
   schemaCreateAgreementForm,
   createAgreementFiles,
+  shouldNavigateAfterProposalPublish,
   useJwt,
   useMe,
   useCreateProposeAContributionOrchestrator,
@@ -22,6 +23,7 @@ import {
   useSyncProposalFormIds,
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
+import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
@@ -49,7 +51,6 @@ export const CreateProposeAContributionForm = ({
   plugin,
 }: CreateProposeAContributionFormProps) => {
   const { ensureSpaceOnChain, spaceOnChainError } = useSpaceOnChainCheck();
-  const tSpaces = useTranslations('Spaces');
   const tAgreementFlow = useTranslations('AgreementFlow');
   const router = useRouter();
   const { person } = useMe();
@@ -58,6 +59,8 @@ export const CreateProposeAContributionForm = ({
   const {
     createProposeAContribution,
     reset,
+    retryLink,
+    pendingOnChainLink,
     currentAction,
     isError,
     isPending,
@@ -101,13 +104,20 @@ export const CreateProposeAContributionForm = ({
   useClearResubmitOnSuccess(progress === 100 && !isError);
 
   React.useEffect(() => {
-    if (progress === 100 && successfulUrl) {
+    if (
+      shouldNavigateAfterProposalPublish(progress, isError) &&
+      successfulUrl
+    ) {
       clearResubmitProposalSessionStorage();
       router.push(successfulUrl);
     }
-  }, [progress, successfulUrl, router]);
+  }, [progress, isError, successfulUrl, router]);
 
   const handleCreate = async (data: FormValues) => {
+    if (pendingOnChainLink) {
+      await retryLink();
+      return;
+    }
     if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (!data.recipient || !data.payouts || data.payouts.length === 0) {
       console.error('Recipient or payouts are missing');
@@ -132,16 +142,15 @@ export const CreateProposeAContributionForm = ({
       keepWindowOpenMessage={tAgreementFlow('loadingBackdrop.keepWindowOpen')}
       fullHeight={true}
       progress={progress}
-      isLoading={isPending}
+      isLoading={isPending || isError}
       message={
-        isError ? (
-          <div className="flex flex-col">
-            <div>{tSpaces('errorOhSnap')}</div>
-            <Button onClick={reset}>{tSpaces('reset')}</Button>
-          </div>
-        ) : (
-          <div>{currentAction}</div>
-        )
+        <ProposalPublishStatusMessage
+          isError={isError}
+          pendingOnChainLink={pendingOnChainLink}
+          currentAction={currentAction}
+          onReset={reset}
+          onRetryLink={retryLink}
+        />
       }
     >
       <Form {...form}>

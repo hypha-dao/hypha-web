@@ -1465,7 +1465,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Mantenha esta janela aberta até terminarmos.",
       "errorTitle": "Algo correu mal",
-      "resetButton": "Repor"
+      "resetButton": "Repor",
+      "txSubmittedNotLinked": "A transação foi submetida, mas ainda não está ligada a este documento. Tente ligar novamente — não publique outra vez.",
+      "txSubmittedRetryLink": "A transação foi submetida. Tente ligar novamente antes de criar outra proposta.",
+      "linkingAgreement": "A ligar acordo...",
+      "retryLink": "Tentar ligar novamente"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "A criar acordo...",
