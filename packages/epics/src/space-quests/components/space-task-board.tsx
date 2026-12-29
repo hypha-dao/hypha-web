@@ -349,12 +349,7 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
                         quest={{ status: lane.status, proposalStatus: null }}
                       />
                       <Link
-                        href={spaceQuestDetailHref(
-                          lang,
-                          spaceSlug,
-                          lane.slug,
-                          'tasks',
-                        )}
+                        href={spaceQuestDetailHref(lang, spaceSlug, lane.slug)}
                         className="text-1 whitespace-nowrap text-accent-11 hover:underline"
                       >
                         {t('taskBoard.openQuest')}

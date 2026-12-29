@@ -185,9 +185,9 @@ describe('SpaceTaskBoard', () => {
         .getAllByText('taskBoard.openQuest')
         .map((link) => link.getAttribute('href')),
     ).toEqual([
-      '/en/dho/garden/quests/quest/soil/tasks',
-      '/en/dho/garden/quests/quest/water/tasks',
-      '/en/dho/garden/quests/quest/plan/tasks',
+      '/en/dho/garden/quests/quest/soil',
+      '/en/dho/garden/quests/quest/water',
+      '/en/dho/garden/quests/quest/plan',
     ]);
   });
 
