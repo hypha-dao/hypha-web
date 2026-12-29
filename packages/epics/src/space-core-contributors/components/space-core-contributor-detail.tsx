@@ -162,11 +162,13 @@ export function SpaceCoreContributorDetail({
         </Link>
       </Button>
       <CoreContributorPersonHeader person={detail.person} />
-      <p className="text-2 text-neutral-11">
-        {t('detailIntro', {
-          name: coreContributorDisplayName(detail.person),
-        })}
-      </p>
+      {activeRoles.length > 0 ? (
+        <p className="text-2 text-neutral-11">
+          {t('detailIntro', {
+            name: coreContributorDisplayName(detail.person),
+          })}
+        </p>
+      ) : null}
       {activeRoles.length === 0 && roleHistory.length === 0 ? (
         <p className="text-2 text-neutral-11">{t('noRoles')}</p>
       ) : null}
@@ -217,6 +219,21 @@ export function SpaceCoreContributorDetail({
                     t('termRange', values),
                   )}
                 </p>
+                {role.status !== 'active' ? (
+                  <details>
+                    <CoreContributorRoleFields role={role} />
+                    {role.documentSlug ? (
+                      <Link
+                        href={`${home}/agreements/proposal/${encodeURIComponent(
+                          role.documentSlug,
+                        )}`}
+                        className="text-1 text-neutral-11 hover:text-foreground"
+                      >
+                        {t('viewProposal')}
+                      </Link>
+                    ) : null}
+                  </details>
+                ) : null}
               </li>
             ))}
           </ol>
