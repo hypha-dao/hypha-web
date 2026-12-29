@@ -70,6 +70,8 @@ export function button(label: string, url: string): string {
 }
 
 export interface LayoutInput {
+  /** Language of the texts. Defaults to `en`. */
+  lang?: string;
   /** `<title>` of the document. */
   title: string;
   /** Inbox preview text. Sent as `email_preheader` (OneSignal injects the hidden preview span), not rendered here. */
@@ -88,6 +90,10 @@ export interface LayoutInput {
     settingsUrl?: string;
     /** Subscription-based emails carry the unsubscribe link; transactional ones (e.g. KYB) don't. */
     unsubscribe?: boolean;
+    /** Safe HTML instead of the English line with the support address. */
+    supportHtml?: string;
+    /** Instead of the English copyright line. */
+    rights?: string;
   };
   /** Absolute app origin for the hosted logo, e.g. `https://app.hypha.earth`. */
   appUrl?: string;
@@ -116,6 +122,7 @@ function trimTrailingSlashes(value: string): string {
 }
 
 export function layout({
+  lang = 'en',
   title,
   greeting = 'Hey there,',
   paragraphs = [],
@@ -134,7 +141,10 @@ export function layout({
   ].join('');
 
   const footerHtml = [
-    `<p>Questions? Contact us at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`,
+    `<p>${
+      footer.supportHtml ??
+      `Questions? Contact us at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>`
+    }</p>`,
     footer.settingsUrl
       ? `<p><a href="${escapeHtml(
           safeHref(footer.settingsUrl),
@@ -143,11 +153,13 @@ export function layout({
     footer.unsubscribe
       ? `<p style="font-size:12px;"><a href="${UNSUBSCRIBE_TOKEN}" style="text-decoration:underline;color:#444;">Unsubscribe from all emails</a></p>`
       : '',
-    '<p>© Hypha. All rights reserved.</p>',
+    paragraph(footer.rights ?? '© Hypha. All rights reserved.'),
   ].join('');
 
   return [
-    '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8" />',
+    `<!DOCTYPE html><html lang="${escapeHtml(
+      lang,
+    )}"><head><meta charset="UTF-8" />`,
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',
     `<title>${escapeHtml(title)}</title><style>${STYLES}</style></head><body>`,
     '<table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#f9f9f9;"><tr><td align="center">',

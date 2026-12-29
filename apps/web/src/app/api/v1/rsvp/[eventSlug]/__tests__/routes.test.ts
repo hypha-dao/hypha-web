@@ -17,6 +17,10 @@ const mocks = vi.hoisted(() => ({
   getRsvpCalendarFile: vi.fn(),
   verifyPrivyAuthToken: vi.fn(),
 }));
+const { sendRsvpEmailLater } = vi.hoisted(() => ({
+  sendRsvpEmailLater: vi.fn(),
+}));
+vi.mock('@web/lib/rsvp-email', () => ({ sendRsvpEmailLater }));
 
 // The real limiter pieces, without the whole server barrel.
 vi.mock('@hypha-platform/core/server', async () => ({
@@ -175,6 +179,29 @@ describe('/api/v1/rsvp/[eventSlug]/me', () => {
       error: 'not_registered',
     });
     expect((await patchMine(request('p', '{}'), context)).status).toBe(404);
+  });
+
+  it('hands every saved RSVP to the emails, and nothing else', async () => {
+    const guest = { eventSlug: 'episode', sub: 'did:privy:mail' };
+    const saved = { ok: true, value: { registration: {} } };
+    for (const [mock, call] of [
+      [mocks.getMyRsvp, () => getMine(request('mail'), context)],
+      [mocks.saveMyRsvp, () => putMine(request('mail', '{}'), context)],
+      [mocks.joinMyRsvpLive, () => patchMine(request('mail', '{}'), context)],
+    ] as const) {
+      sendRsvpEmailLater.mockClear();
+      mock.mockResolvedValue(saved);
+      await call();
+      expect(sendRsvpEmailLater).toHaveBeenCalledTimes(1);
+      expect(sendRsvpEmailLater.mock.calls[0]![1]).toEqual(guest);
+
+      sendRsvpEmailLater.mockClear();
+      mock.mockResolvedValue({ ok: true, value: { registration: null } });
+      await call();
+      mock.mockResolvedValue({ ok: false, error: 'event_ended' });
+      await call();
+      expect(sendRsvpEmailLater).not.toHaveBeenCalled();
+    }
   });
 
   it('counts both kinds of change in one limit', async () => {

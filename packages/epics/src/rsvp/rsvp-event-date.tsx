@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import type { PublicRsvpEvent } from '@hypha-platform/core/rsvp';
+import { eventTimes, type PublicRsvpEvent } from '@hypha-platform/core/rsvp';
 
 /**
- * The event's time, then the guest's own when their clock shows another, with its date only when
- * that is another day. The server does not know the guest's zone, so it sends the event's time alone.
+ * The event's time, then the guest's own when it differs (see `eventTimes`). The server does not
+ * know the guest's zone, so it sends the event's time alone.
  */
 export function EventDate({
   event,
@@ -19,45 +19,19 @@ export function EventDate({
   useEffect(() => {
     setOwnZone(Intl.DateTimeFormat().resolvedOptions().timeZone || null);
   }, []);
-  const start = new Date(event.startsAt);
-  /** For comparing two zones; never shown. */
-  const dayIn = (timeZone: string) =>
-    start.toLocaleDateString('en', { timeZone });
-  const clockIn = (timeZone: string) =>
-    start.toLocaleTimeString('en', { timeZone });
-  const sameDay = ownZone !== null && dayIn(ownZone) === dayIn(event.timeZone);
-  const sameTime = sameDay && clockIn(ownZone) === clockIn(event.timeZone);
-
-  const day = { weekday: 'short', day: 'numeric', month: 'short' } as const;
-  // Not next-intl's formatter: its types lack `shortOffset`. An offset, because only some
-  // languages have names such as WET, and CST means several.
-  const time = {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'shortOffset',
-  } as const;
+  const times = eventTimes(
+    { startsAt: new Date(event.startsAt), timeZone: event.timeZone },
+    ownZone,
+    locale,
+  );
   return (
     // Node and the browser may write the same date in slightly different ways.
     <time dateTime={event.startsAt} suppressHydrationWarning>
-      {t('event', {
-        date: start.toLocaleString(locale, {
-          ...day,
-          year: 'numeric',
-          ...time,
-          timeZone: event.timeZone,
-        }),
-      })}
-      {ownZone && !sameTime ? (
+      {t('event', { date: times.event })}
+      {times.guest ? (
         <>
           {' ('}
-          <i>
-            {start.toLocaleString(locale, {
-              ...(sameDay ? {} : day),
-              ...time,
-              timeZone: ownZone,
-            })}
-          </i>
-          )
+          <i>{times.guest}</i>)
         </>
       ) : null}
     </time>

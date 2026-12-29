@@ -33,6 +33,8 @@ vi.mock('../../../common/server/privy-verified-email', () => ({
 }));
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
+import { sendDueRsvpEmail, type RsvpEmail } from '../emails';
+import { claimRsvpEmail } from '../mutations';
 import {
   getMyRsvp,
   getPublicRsvpEvent,
@@ -446,6 +448,107 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       joinUrl: null,
       calendar: null,
       inviteCode: null,
+    });
+  });
+
+  describe('the emails', () => {
+    const sent: RsvpEmail[] = [];
+    const deliver = async (email: RsvpEmail) => {
+      sent.push(email);
+    };
+    const email = (name = 'guest', send = deliver) =>
+      sendDueRsvpEmail(
+        { eventSlug: 'episode', sub: `rsvp-test-${name}` },
+        send,
+        ctx,
+      );
+    const kinds = () => sent.map(({ kind, joinUrl }) => [kind, joinUrl]);
+    beforeEach(() => {
+      sent.length = 0;
+    });
+
+    it('confirms once, also to two requests at once and after a change', async () => {
+      await save('guest');
+      await Promise.all([email(), email(), email()]);
+      await save('guest', { attendance: 'both' });
+      await email();
+      expect(kinds()).toEqual([['confirmation', JOIN_URL]]);
+      expect(await rowsOf('guest')).toMatchObject([
+        {
+          confirmation_sent_at: expect.any(Date),
+          join_link_sent_at: expect.any(Date),
+        },
+      ]);
+    });
+
+    it('sends the link once to a guest who switches to live, however often', async () => {
+      await save('guest', { attendance: 'recording' });
+      await email();
+      await joinMyRsvpLive(
+        {
+          eventSlug: 'episode',
+          sub: 'rsvp-test-guest',
+          body: { attendance: 'both' },
+        },
+        ctx,
+      );
+      await Promise.all([email(), email()]);
+      await save('guest', { attendance: 'recording' });
+      await email();
+      await save('guest', { attendance: 'live' });
+      await email();
+      expect(kinds()).toEqual([
+        ['confirmation', null],
+        ['join_link', JOIN_URL],
+      ]);
+    });
+
+    it('tries again on the next request after a failure', async () => {
+      await save('guest');
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await email('guest', async () => {
+        throw new Error('refused');
+      });
+      log.mockRestore();
+      expect(await rowsOf('guest')).toMatchObject([
+        { confirmation_sent_at: null, join_link_sent_at: null },
+      ]);
+      await email();
+      expect(kinds()).toEqual([['confirmation', JOIN_URL]]);
+    });
+
+    it('keeps the link’s own mark when a later email of it fails', async () => {
+      await save('guest', { attendance: 'recording' });
+      await email();
+      await save('guest', { attendance: 'live' });
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await email('guest', async () => {
+        throw new Error('refused');
+      });
+      log.mockRestore();
+      expect(await rowsOf('guest')).toMatchObject([
+        { confirmation_sent_at: expect.any(Date), join_link_sent_at: null },
+      ]);
+    });
+
+    it('sends the right email when the guest switches while it is being prepared', async () => {
+      await save('guest', { attendance: 'recording' });
+      const row = (await rowsOf('guest'))[0];
+      await save('guest', { attendance: 'live' });
+      // As read before the switch.
+      expect(
+        await claimRsvpEmail(
+          {
+            registration: { id: row.id, attendance: 'recording' },
+            kind: 'confirmation',
+            hasJoinLink: false,
+            at: new Date(),
+          },
+          ctx,
+        ),
+      ).toBe(false);
+      await email();
+      expect(kinds()).toEqual([['confirmation', JOIN_URL]]);
     });
   });
 

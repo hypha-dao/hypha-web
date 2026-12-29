@@ -165,6 +165,64 @@ export async function linkRsvpsToPerson(
     .where(and(eq(t.sub, sub), isNull(t.personId)));
 }
 
+type RsvpEmailClaim = {
+  registration: Pick<RsvpRegistration, 'id' | 'attendance'>;
+  kind: 'confirmation' | 'join_link';
+  hasJoinLink: boolean;
+  /** Names this attempt. */
+  at: Date;
+};
+
+const emailMark = (kind: RsvpEmailClaim['kind']) =>
+  kind === 'confirmation'
+    ? rsvpRegistrations.confirmationSentAt
+    : rsvpRegistrations.joinLinkSentAt;
+
+const emailMarks = (
+  { kind, hasJoinLink }: RsvpEmailClaim,
+  value: Date | null,
+) => ({
+  ...(kind === 'confirmation' ? { confirmationSentAt: value } : {}),
+  ...(hasJoinLink ? { joinLinkSentAt: value } : {}),
+});
+
+/**
+ * Mark an email as sent, just before sending it. False when another request has it, or when the
+ * guest changed their attendance since it was read: that change then sends the right one.
+ */
+export async function claimRsvpEmail(
+  claim: RsvpEmailClaim,
+  { db }: DbConfig,
+): Promise<boolean> {
+  const t = rsvpRegistrations;
+  const rows = await db
+    .update(t)
+    .set(emailMarks(claim, claim.at))
+    .where(
+      and(
+        eq(t.id, claim.registration.id),
+        eq(t.attendance, claim.registration.attendance),
+        isNull(emailMark(claim.kind)),
+      ),
+    )
+    .returning();
+  return rows.length > 0;
+}
+
+/** Take back the mark of an email that could not be sent, so that a later request tries again. */
+export async function releaseRsvpEmail(
+  claim: RsvpEmailClaim,
+  { db }: DbConfig,
+): Promise<void> {
+  const t = rsvpRegistrations;
+  await db
+    .update(t)
+    .set(emailMarks(claim, null))
+    .where(
+      and(eq(t.id, claim.registration.id), eq(emailMark(claim.kind), claim.at)),
+    );
+}
+
 /** The person's invite code, made from their nickname the first time and fixed from then on. */
 export async function ensureReferralCode(
   { personId, nickname }: { personId: number; nickname: string | null },

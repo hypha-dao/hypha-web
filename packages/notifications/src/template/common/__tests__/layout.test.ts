@@ -39,6 +39,19 @@ describe('layout', () => {
     expect(transactional).not.toContain('Manage notification settings');
   });
 
+  it('takes another language and its footer texts', () => {
+    const html = layout({
+      title: 'T',
+      lang: 'pt',
+      footer: { supportHtml: 'Dúvidas?', rights: 'Todos & todas' },
+    });
+    expect(html).toContain('<html lang="pt">');
+    expect(html).toContain('<p>Dúvidas?</p>');
+    expect(html).toContain('<p>Todos &amp; todas</p>');
+    expect(html).not.toContain('Questions?');
+    expect(html).not.toContain('All rights reserved');
+  });
+
   it('renders the CTA escaping URLs, without an in-body preheader', () => {
     const html = layout({
       title: 'T',

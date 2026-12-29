@@ -1,3 +1,4 @@
+export { sendDueRsvpEmail, type RsvpEmail } from './emails';
 export {
   getMyRsvp,
   getPublicRsvpEvent,
