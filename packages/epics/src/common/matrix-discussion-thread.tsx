@@ -355,6 +355,10 @@ export function MatrixDiscussionThread({
   const loadRoomHistoryRef = React.useRef(loadRoomHistory);
   loadRoomHistoryRef.current = loadRoomHistory;
   const persistedRoomRef = React.useRef(initialChatRoomId?.trim() || null);
+  /** Linking a new room in flight; the owner may keep another member's room. */
+  const pendingPersistenceRef = React.useRef<Promise<void> | null>(null);
+  /** A room was just created and the effect that stores it has not run yet. */
+  const awaitingLinkRef = React.useRef(false);
   const chatRoomResolvedRef = React.useRef(chatRoomResolved);
   chatRoomResolvedRef.current = chatRoomResolved;
   const storedRoomIdRef = React.useRef(initialChatRoomId?.trim() || null);
@@ -593,6 +597,9 @@ export function MatrixDiscussionThread({
         );
         // The owner's room may have arrived while this one was being made.
         const openedId = roomIdRef.current ?? createdId;
+        if (!roomIdRef.current && persistedRoomRef.current !== openedId) {
+          awaitingLinkRef.current = true;
+        }
         // Joining is left to the effect below. Keeping the id now means a slow
         // join retries this room instead of making another one.
         roomIdRef.current = openedId;
@@ -633,12 +640,13 @@ export function MatrixDiscussionThread({
 
   // Keep the room id on its owner so a later visit opens the same thread.
   React.useEffect(() => {
+    if (roomId) awaitingLinkRef.current = false;
     if (!chatRoomResolved || !roomId) return;
     const stored = storedRoomIdRef.current;
     if (stored && stored !== roomId) return;
     if (persistedRoomRef.current === roomId) return;
     let cancelled = false;
-    void persistRoomId(roomId)
+    const persistence = persistRoomId(roomId)
       .then((kept) => {
         if (cancelled || !kept) return;
         persistedRoomRef.current = kept;
@@ -654,6 +662,12 @@ export function MatrixDiscussionThread({
           error,
         );
       });
+    pendingPersistenceRef.current = persistence;
+    void persistence.finally(() => {
+      if (pendingPersistenceRef.current === persistence) {
+        pendingPersistenceRef.current = null;
+      }
+    });
     return () => {
       cancelled = true;
     };
@@ -1124,6 +1138,13 @@ export function MatrixDiscussionThread({
       );
       await waitForSyncedRoom(() => {
         sendRoom = roomIdRef.current ?? targetRoom;
+        // The owner has not yet said which room it keeps.
+        if (
+          (pendingPersistenceRef.current || awaitingLinkRef.current) &&
+          persistedRoomRef.current !== sendRoom
+        ) {
+          return false;
+        }
         return Boolean(clientRef.current?.getRoom(sendRoom));
       });
       if (threadChanged() || draftTargetLost()) {

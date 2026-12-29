@@ -605,6 +605,197 @@ describe('MatrixDiscussionThread opening', () => {
       },
     );
 
+    it('waits for pending persistence when the new room synced first', async () => {
+      let keep!: (roomId: string) => void;
+      persistRoomId.mockImplementationOnce(
+        () =>
+          new Promise<string>((resolve) => {
+            keep = resolve;
+          }),
+      );
+      synced.add(NEW_ROOM);
+      synced.add(ROOM);
+      render(proposalThread(null));
+      await advance(0);
+      expect(persistRoomId).toHaveBeenCalledWith(NEW_ROOM);
+
+      await startSend('my message');
+      await advance(500);
+      expect(matrix.sendMessage).not.toHaveBeenCalled();
+      await act(async () => keep(ROOM));
+      await advance(1000);
+      expect(matrix.sendMessage).toHaveBeenCalledTimes(1);
+      expect(matrix.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ roomId: ROOM, message: 'my message' }),
+      );
+    });
+
+    it('does not wait for a discarded room that never syncs', async () => {
+      let keep!: (roomId: string) => void;
+      persistRoomId.mockImplementationOnce(
+        () =>
+          new Promise<string>((resolve) => {
+            keep = resolve;
+          }),
+      );
+      render(proposalThread(null));
+      await advance(0);
+      let settled = false;
+      act(() => matrix.chatBar!.onChange('my message'));
+      await act(async () => {
+        void matrix.chatBar!.onSend().then(() => {
+          settled = true;
+        });
+      });
+      await advance(500);
+      expect(settled).toBe(false);
+
+      synced.add(ROOM);
+      await act(async () => keep(ROOM));
+      await advance(100);
+
+      expect(synced.has(NEW_ROOM)).toBe(false);
+      expect(settled).toBe(true);
+      expect(matrix.sendMessage).toHaveBeenCalledTimes(1);
+      expect(matrix.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ roomId: ROOM, message: 'my message' }),
+      );
+      expect(matrix.getRoomMessages).toHaveBeenLastCalledWith(ROOM);
+      expect(matrix.chatBar!.value).toBe('');
+    });
+
+    it('sends to the room given by a changed initialChatRoomId', async () => {
+      const { rerender } = render(proposalThread(NEW_ROOM));
+      await advance(0);
+      await startSend('my message');
+      await advance(100);
+      expect(matrix.sendMessage).not.toHaveBeenCalled();
+
+      rerender(proposalThread(ROOM));
+      synced.add(NEW_ROOM);
+      await advance(100);
+      expect(matrix.sendMessage).not.toHaveBeenCalled();
+
+      synced.add(ROOM);
+      await advance(100);
+      expect(matrix.sendMessage).toHaveBeenCalledTimes(1);
+      expect(matrix.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ roomId: ROOM, message: 'my message' }),
+      );
+      expect(persistRoomId).not.toHaveBeenCalledWith(NEW_ROOM);
+      expect(matrix.chatBar!.value).toBe('');
+    });
+
+    it('sends once after sync when the room does not change', async () => {
+      render(proposalThread(ROOM));
+      await advance(0);
+      await startSend('my message');
+      await advance(500);
+      expect(matrix.sendMessage).not.toHaveBeenCalled();
+
+      synced.add(ROOM);
+      await advance(1000);
+      expect(matrix.sendMessage).toHaveBeenCalledTimes(1);
+      expect(matrix.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ roomId: ROOM, message: 'my message' }),
+      );
+      expect(matrix.chatBar!.value).toBe('');
+    });
+
+    it.each(['onReply', 'onEditMessage'] as const)(
+      'keeps %s in the new room when that room has the message',
+      async (action) => {
+        synced.add(NEW_ROOM);
+        const { rerender } = render(proposalThread(NEW_ROOM));
+        await advance(1000);
+        act(() => matrix.messageList![action]('$msg1'));
+        synced.delete(NEW_ROOM);
+        await startSend('my message');
+        await advance(100);
+
+        matrix.client.getRoom.mockImplementation((id: string) =>
+          synced.has(id)
+            ? { ...matrix.syncedRoom(id), findEventById: () => ({}) }
+            : null,
+        );
+        rerender(proposalThread(ROOM));
+        synced.add(ROOM);
+        await advance(1000);
+
+        if (action === 'onReply') {
+          expect(matrix.sendMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ roomId: ROOM, replyToEventId: '$msg1' }),
+          );
+        } else {
+          expect(matrix.editRoomMessage).toHaveBeenCalledWith(
+            expect.objectContaining({
+              roomId: ROOM,
+              targetEventId: '$msg1',
+            }),
+          );
+        }
+      },
+    );
+
+    it('still sends and stores the room when the first store fails', async () => {
+      let fail!: (error: Error) => void;
+      persistRoomId.mockImplementationOnce(
+        () =>
+          new Promise<string>((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+      synced.add(NEW_ROOM);
+      render(proposalThread(null));
+      await advance(0);
+      await startSend('my message');
+      await advance(100);
+      expect(matrix.sendMessage).not.toHaveBeenCalled();
+
+      await act(async () => fail(new Error('offline')));
+      await advance(100);
+      expect(matrix.sendMessage).toHaveBeenCalledTimes(1);
+      expect(matrix.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ roomId: NEW_ROOM, message: 'my message' }),
+      );
+      expect(persistRoomId).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits for persistence when the send itself waits for room creation', async () => {
+      let created!: (v: { roomId: string }) => void;
+      matrix.createRoom.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            created = resolve;
+          }),
+      );
+      let keep!: (roomId: string) => void;
+      persistRoomId.mockImplementationOnce(
+        () =>
+          new Promise<string>((resolve) => {
+            keep = resolve;
+          }),
+      );
+      synced.add(NEW_ROOM);
+      synced.add(ROOM);
+      render(proposalThread(null));
+      await advance(0);
+      await startSend('my message');
+      await act(async () => {
+        created({ roomId: NEW_ROOM });
+      });
+      await advance(100);
+      expect(persistRoomId).toHaveBeenCalledTimes(1);
+      expect(matrix.sendMessage).not.toHaveBeenCalled();
+
+      await act(async () => keep(ROOM));
+      await advance(1000);
+      expect(matrix.sendMessage).toHaveBeenCalledTimes(1);
+      expect(matrix.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ roomId: ROOM, message: 'my message' }),
+      );
+    });
+
     it('does not send to another proposal opened in the meantime', async () => {
       const { rerender } = render(proposalThread(NEW_ROOM));
       await advance(0);
