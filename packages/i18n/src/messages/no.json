@@ -5436,6 +5436,8 @@
       "batteryTitle": "{name}-batteri",
       "sharedOnward": "Delt med hjem i nærheten",
       "youAdded": "Du la til {value} kWh",
+      "notMember": "Du er ikke energimedlem i dette rommet ennå.",
+      "noMeter": "Ingen måler er koblet til kontoen din ennå.",
       "overThisPeriod": "I denne perioden",
       "kwhUnit": "kWh",
       "chartName": "Energi over tid",

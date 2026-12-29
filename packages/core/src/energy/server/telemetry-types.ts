@@ -45,6 +45,11 @@ export type EnergyTelemetryResponse = {
    * breakdown (Azure, and future Hypha.API meter series).
    */
   memberConsumptionKwh?: number[];
+  /**
+   * Lowercased wallet that `memberConsumptionKwh` belongs to. Absent when no
+   * member was resolved or no wallet is known for the resolved user.
+   */
+  memberScope?: string;
   /** Grid energy bought from the external grid per bucket (kWh). */
   gridImportKwh: number[];
   /** Surplus grid energy exported per bucket (kWh). */

@@ -116,6 +116,21 @@ describe('resolveHyphaCommunityUser', () => {
     ).toBe(MARIEKE_ID);
   });
 
+  it('resolves the user with meterId 1 from deviceIds [1] when the wallet is null', () => {
+    expect(
+      resolveHyphaCommunityUser({
+        users: users.filter((user) => user.id !== SOFIA_ID),
+        wallet: null,
+        deviceIds: [1],
+      }),
+    ).toEqual({
+      id: MARIEKE_ID,
+      fullName: 'Marieke Post',
+      meterId: 1,
+      walletAddress: null,
+    });
+  });
+
   it('prefers wallet over meterId when both could match', () => {
     expect(
       resolveHyphaCommunityUser({

@@ -23,12 +23,11 @@ export const ENERGY_TELEMETRY_SWR_FRESH_MS = 5 * 60_000;
 export const ENERGY_TELEMETRY_SWR_MAX_STALE_MS = 24 * 60 * 60_000;
 export const ENERGY_TELEMETRY_SWR_TTL_SECONDS = 7 * 24 * 60 * 60;
 /**
- * Bumped when Hypha.API communities are discovered from
- * `GET /v1/communities` instead of a hardcoded factory map, so a community
- * that later links in Hypha.API does not keep serving a stale empty Azure
- * payload.
+ * Bump when the cached payload shape or its routing changes. v11 added
+ * `memberScope`: Home ignores member consumption without it, so older
+ * member-scoped entries must not be served.
  */
-export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v10';
+export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v11';
 
 function memberScopeKey(
   member?: string | null,

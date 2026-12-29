@@ -367,7 +367,7 @@ export async function fetchHyphaEnergyMetricsTelemetry(input: {
         metricsPeriod,
         fetchImpl: input.fetchImpl,
       });
-      return mapHyphaEnergyMetricsToTelemetry({
+      const telemetry = mapHyphaEnergyMetricsToTelemetry({
         body,
         communityId: input.communityId,
         period: input.period,
@@ -375,6 +375,11 @@ export async function fetchHyphaEnergyMetricsTelemetry(input: {
         sourceLabels: input.sourceLabels,
         member: user.id,
       });
+      // The wallet Hypha.API has on file says whose readings these are. A
+      // user with no wallet was matched by meter id, so they belong to the
+      // requested wallet.
+      const memberScope = user.walletAddress ?? wallet;
+      return memberScope ? { ...telemetry, memberScope } : telemetry;
     }
   }
 
