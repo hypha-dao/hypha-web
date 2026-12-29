@@ -38,6 +38,78 @@ export function shouldNavigateAfterProposalPublish(
   return progress === 100 && !isError;
 }
 
+export const PROPOSAL_TX_REVERTED_MESSAGE =
+  'On-chain proposal transaction reverted';
+
+export class ProposalTransactionRevertedError extends Error {
+  readonly name = 'ProposalTransactionRevertedError';
+  constructor() {
+    super(PROPOSAL_TX_REVERTED_MESSAGE);
+  }
+}
+
+export function isProposalTransactionRevertedError(
+  error: unknown,
+): error is ProposalTransactionRevertedError {
+  return (
+    error instanceof ProposalTransactionRevertedError ||
+    (error instanceof Error &&
+      (error.name === 'ProposalTransactionRevertedError' ||
+        error.message === PROPOSAL_TX_REVERTED_MESSAGE))
+  );
+}
+
+export async function discardUnlinkedDocumentIfReverted({
+  error,
+  slug,
+  deleteAgreementBySlug,
+  clearPending,
+}: {
+  error: unknown;
+  slug: string;
+  deleteAgreementBySlug: (input: { slug: string }) => Promise<unknown>;
+  clearPending: () => void;
+}): Promise<boolean> {
+  if (!isProposalTransactionRevertedError(error)) {
+    return false;
+  }
+  clearPending();
+  try {
+    await deleteAgreementBySlug({ slug });
+  } catch {
+    // Keep the reverted error for the caller.
+  }
+  return true;
+}
+
+export async function runExclusivePostTxPublish<T>({
+  inFlight,
+  run,
+}: {
+  inFlight: { current: boolean };
+  run: () => Promise<T>;
+}): Promise<T | undefined> {
+  if (inFlight.current) {
+    return;
+  }
+  inFlight.current = true;
+  try {
+    return await run();
+  } finally {
+    inFlight.current = false;
+  }
+}
+
+export async function readSubmittedProposalReceipt(txHash: `0x${string}`) {
+  const receipt = await publicClient.waitForTransactionReceipt({
+    hash: txHash,
+  });
+  if (receipt.status === 'reverted') {
+    throw new ProposalTransactionRevertedError();
+  }
+  return receipt;
+}
+
 /**
  * Wait for the submitted tx using the hash from `writeContract`, not a SWR
  * mutation keyed on the document slug. A missing ProposalCreated log is an
@@ -46,9 +118,7 @@ export function shouldNavigateAfterProposalPublish(
 export async function waitForPersistedOnChainProposalId(
   txHash: `0x${string}`,
 ): Promise<number> {
-  const receipt = await publicClient.waitForTransactionReceipt({
-    hash: txHash,
-  });
+  const receipt = await readSubmittedProposalReceipt(txHash);
   const proposal = requireProposalFromLogs(receipt.logs);
   const proposalId = persistedWeb3ProposalIdFrom(proposal.proposalId);
   if (proposalId == null) {
@@ -131,6 +201,7 @@ export async function retrySubmittedProposalAfterTx({
   onUploadComplete: () => void;
   onUploadError: (message: string) => void;
 }): Promise<unknown> {
+  await readSubmittedProposalReceipt(pendingLink.txHash);
   if (pendingFiles.current.uploadFailed) {
     const files = pendingFiles.current.files;
     if (!files) {

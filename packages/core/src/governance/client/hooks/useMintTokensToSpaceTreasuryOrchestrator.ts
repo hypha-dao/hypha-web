@@ -21,10 +21,12 @@ import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useMintTokensToSpaceTreasuryMutationsWeb3Rsc } from './useMintTokensToSpaceTreasuryMutations.web3.rsc';
 import { requireOnChainProposal } from '../space-not-on-chain';
 import {
+  discardUnlinkedDocumentIfReverted,
   emptyPendingPostTxPublish,
   linkSubmittedProposalToDocument,
   requireSubmittedTxHash,
   retrySubmittedProposalAfterTx,
+  runExclusivePostTxPublish,
   type PendingOnChainLink,
 } from '../link-on-chain-proposal';
 
@@ -149,6 +151,7 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
   const [pendingOnChainLink, setPendingOnChainLink] =
     React.useState<PendingOnChainLink | null>(null);
   const pendingPostTxPublish = React.useRef(emptyPendingPostTxPublish());
+  const postTxPublishInFlight = React.useRef(false);
   const [linkedAgreement, setLinkedAgreement] = React.useState<unknown>(null);
 
   const startTask = useCallback((taskName: TaskName) => {
@@ -231,6 +234,7 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
           chainSubmitted = true;
           submittedLink = { slug: web2Slug, txHash };
           setPendingOnChainLink(submittedLink);
+          postTxPublishInFlight.current = true;
           completeTask('CREATE_WEB3_AGREEMENT');
         }
         const files = schemaCreateAgreementFiles.parse(arg);
@@ -250,6 +254,19 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
       } catch (err) {
         const message =
           err instanceof Error ? err.message : 'Failed to create proposal';
+        if (
+          await discardUnlinkedDocumentIfReverted({
+            error: err,
+            slug: web2Slug,
+            deleteAgreementBySlug: web2.deleteAgreementBySlug,
+            clearPending: () => {
+              pendingPostTxPublish.current = emptyPendingPostTxPublish();
+              setPendingOnChainLink(null);
+            },
+          })
+        ) {
+          throw err;
+        }
         if (!chainSubmitted) {
           errorTask('CREATE_WEB3_AGREEMENT', message);
           if (web2Slug) {
@@ -260,6 +277,8 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
           errorTask('UPLOAD_FILES', message);
         }
         throw err;
+      } finally {
+        postTxPublishInFlight.current = false;
       }
     },
   );
@@ -268,14 +287,32 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
     if (!pendingOnChainLink) {
       throw new Error('No submitted transaction to link');
     }
-    return retrySubmittedProposalAfterTx({
-      pendingLink: pendingOnChainLink,
-      pendingFiles: pendingPostTxPublish,
-      upload: agreementFiles.upload,
-      runLink,
-      onUploadStart: () => startTask('UPLOAD_FILES'),
-      onUploadComplete: () => completeTask('UPLOAD_FILES'),
-      onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+    return runExclusivePostTxPublish({
+      inFlight: postTxPublishInFlight,
+      run: async () => {
+        try {
+          return await retrySubmittedProposalAfterTx({
+            pendingLink: pendingOnChainLink,
+            pendingFiles: pendingPostTxPublish,
+            upload: agreementFiles.upload,
+            runLink,
+            onUploadStart: () => startTask('UPLOAD_FILES'),
+            onUploadComplete: () => completeTask('UPLOAD_FILES'),
+            onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+          });
+        } catch (err) {
+          await discardUnlinkedDocumentIfReverted({
+            error: err,
+            slug: pendingOnChainLink.slug,
+            deleteAgreementBySlug: web2.deleteAgreementBySlug,
+            clearPending: () => {
+              pendingPostTxPublish.current = emptyPendingPostTxPublish();
+              setPendingOnChainLink(null);
+            },
+          });
+          throw err;
+        }
+      },
     });
   }, [
     agreementFiles.upload,
@@ -284,6 +321,7 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
     pendingOnChainLink,
     runLink,
     startTask,
+    web2.deleteAgreementBySlug,
   ]);
 
   const errors = useMemo(
@@ -291,7 +329,6 @@ export const useCreateMintTokensToSpaceTreasuryOrchestrator = ({
       [
         web2.errorCreateAgreementMutation,
         web3.errorCreateMintTokensToTreasury,
-        web3.errorWaitMintTokensToTreasuryFromTransaction,
       ].filter(Boolean),
     [web2, web3],
   );

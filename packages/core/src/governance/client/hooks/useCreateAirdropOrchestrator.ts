@@ -24,10 +24,12 @@ import {
 } from './useAgreementFileUploads';
 import { requireOnChainProposal } from '../space-not-on-chain';
 import {
+  discardUnlinkedDocumentIfReverted,
   emptyPendingPostTxPublish,
   linkSubmittedProposalToDocument,
   requireSubmittedTxHash,
   retrySubmittedProposalAfterTx,
+  runExclusivePostTxPublish,
   type PendingOnChainLink,
 } from '../link-on-chain-proposal';
 
@@ -157,6 +159,7 @@ export const useCreateAirdropOrchestrator = ({
   const [pendingOnChainLink, setPendingOnChainLink] =
     React.useState<PendingOnChainLink | null>(null);
   const pendingPostTxPublish = React.useRef(emptyPendingPostTxPublish());
+  const postTxPublishInFlight = React.useRef(false);
   const [linkedAgreement, setLinkedAgreement] = React.useState<unknown>(null);
   const activeTaskRef = React.useRef<TaskName | null>(null);
 
@@ -233,6 +236,7 @@ export const useCreateAirdropOrchestrator = ({
           chainSubmitted = true;
           submittedLink = { slug: web2Slug, txHash };
           setPendingOnChainLink(submittedLink);
+          postTxPublishInFlight.current = true;
           completeTask('CREATE_WEB3_AGREEMENT');
         } else {
           // Web3 is intentionally skipped (Web2-only flow); mark the task as
@@ -255,6 +259,19 @@ export const useCreateAirdropOrchestrator = ({
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
+        if (
+          await discardUnlinkedDocumentIfReverted({
+            error: err,
+            slug: web2Slug,
+            deleteAgreementBySlug: web2.deleteAgreementBySlug,
+            clearPending: () => {
+              pendingPostTxPublish.current = emptyPendingPostTxPublish();
+              setPendingOnChainLink(null);
+            },
+          })
+        ) {
+          throw err;
+        }
         if (!chainSubmitted) {
           errorTask(activeTaskRef.current ?? 'CREATE_WEB3_AGREEMENT', message);
           try {
@@ -267,6 +284,8 @@ export const useCreateAirdropOrchestrator = ({
           errorTask('UPLOAD_FILES', message);
         }
         throw err;
+      } finally {
+        postTxPublishInFlight.current = false;
       }
     },
   );
@@ -275,14 +294,32 @@ export const useCreateAirdropOrchestrator = ({
     if (!pendingOnChainLink) {
       throw new Error('No submitted transaction to link');
     }
-    return retrySubmittedProposalAfterTx({
-      pendingLink: pendingOnChainLink,
-      pendingFiles: pendingPostTxPublish,
-      upload: agreementFiles.upload,
-      runLink,
-      onUploadStart: () => startTask('UPLOAD_FILES'),
-      onUploadComplete: () => completeTask('UPLOAD_FILES'),
-      onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+    return runExclusivePostTxPublish({
+      inFlight: postTxPublishInFlight,
+      run: async () => {
+        try {
+          return await retrySubmittedProposalAfterTx({
+            pendingLink: pendingOnChainLink,
+            pendingFiles: pendingPostTxPublish,
+            upload: agreementFiles.upload,
+            runLink,
+            onUploadStart: () => startTask('UPLOAD_FILES'),
+            onUploadComplete: () => completeTask('UPLOAD_FILES'),
+            onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+          });
+        } catch (err) {
+          await discardUnlinkedDocumentIfReverted({
+            error: err,
+            slug: pendingOnChainLink.slug,
+            deleteAgreementBySlug: web2.deleteAgreementBySlug,
+            clearPending: () => {
+              pendingPostTxPublish.current = emptyPendingPostTxPublish();
+              setPendingOnChainLink(null);
+            },
+          });
+          throw err;
+        }
+      },
     });
   }, [
     agreementFiles.upload,
@@ -291,15 +328,14 @@ export const useCreateAirdropOrchestrator = ({
     pendingOnChainLink,
     runLink,
     startTask,
+    web2.deleteAgreementBySlug,
   ]);
 
   const errors = useMemo(
     () =>
-      [
-        web2.errorCreateAgreementMutation,
-        web3.errorCreateAirdrop,
-        web3.errorWaitAirdropFromTransaction,
-      ].filter(Boolean),
+      [web2.errorCreateAgreementMutation, web3.errorCreateAirdrop].filter(
+        Boolean,
+      ),
     [web2, web3],
   );
 

@@ -2980,8 +2980,8 @@
       "keepWindowOpen": "Houd dit venster open totdat we klaar zijn.",
       "errorTitle": "Er is iets misgegaan",
       "resetButton": "Opnieuw instellen",
-      "txSubmittedNotLinked": "Het on-chain voorstel is aangemaakt, maar nog niet gekoppeld aan dit document. Probeer opnieuw te koppelen — publiceer niet opnieuw.",
-      "txSubmittedRetryLink": "Het on-chain voorstel is aangemaakt. Probeer opnieuw te koppelen voordat u een nieuw voorstel maakt.",
+      "txSubmittedNotLinked": "De transactie is verzonden, maar nog niet gekoppeld aan dit document. Probeer opnieuw te koppelen — publiceer niet opnieuw.",
+      "txSubmittedRetryLink": "De transactie is verzonden. Probeer opnieuw te koppelen voordat u een nieuw voorstel maakt.",
       "linkingAgreement": "Overeenkomst koppelen...",
       "retryLink": "Koppeling opnieuw proberen"
     },

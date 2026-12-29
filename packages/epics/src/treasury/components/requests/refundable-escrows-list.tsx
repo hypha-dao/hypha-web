@@ -7,6 +7,7 @@ import { ArrowRightIcon, Loader2 } from 'lucide-react';
 import { Button, ConfirmDialog } from '@hypha-platform/ui';
 import { formatCurrencyValue } from '@hypha-platform/ui-utils';
 import {
+  isProposalTransactionRevertedError,
   linkDocumentToOnChainProposal,
   RefundableEscrow,
   requireSubmittedTxHash,
@@ -201,6 +202,15 @@ const ProposalRefundRow: React.FC<
         await finishLink(pendingOnChainLink);
       } catch (err) {
         console.error('Escrow refund proposal failed:', err);
+        if (isProposalTransactionRevertedError(err)) {
+          const slug = pendingOnChainLink.slug;
+          setPendingOnChainLink(null);
+          try {
+            await deleteAgreementBySlug({ slug });
+          } catch (cleanupErr) {
+            console.error('Failed to clean up orphaned agreement:', cleanupErr);
+          }
+        }
         setLocalError(err instanceof Error ? err.message : String(err));
       }
       return;
@@ -239,7 +249,14 @@ const ProposalRefundRow: React.FC<
       }
     } catch (err) {
       console.error('Escrow refund proposal failed:', err);
-      if (createdSlug && !chainSubmitted) {
+      if (isProposalTransactionRevertedError(err) && createdSlug) {
+        setPendingOnChainLink(null);
+        try {
+          await deleteAgreementBySlug({ slug: createdSlug });
+        } catch (cleanupErr) {
+          console.error('Failed to clean up orphaned agreement:', cleanupErr);
+        }
+      } else if (createdSlug && !chainSubmitted) {
         try {
           await deleteAgreementBySlug({ slug: createdSlug });
         } catch (cleanupErr) {

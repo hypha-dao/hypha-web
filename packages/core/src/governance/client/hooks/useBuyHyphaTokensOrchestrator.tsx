@@ -20,10 +20,12 @@ import {
 import { Config } from '@wagmi/core';
 import { requireOnChainProposal } from '../space-not-on-chain';
 import {
+  discardUnlinkedDocumentIfReverted,
   emptyPendingPostTxPublish,
   linkSubmittedProposalToDocument,
   requireSubmittedTxHash,
   retrySubmittedProposalAfterTx,
+  runExclusivePostTxPublish,
   type PendingOnChainLink,
 } from '../link-on-chain-proposal';
 
@@ -130,6 +132,7 @@ export const useBuyHyphaTokensOrchestrator = ({
   const [pendingOnChainLink, setPendingOnChainLink] =
     useState<PendingOnChainLink | null>(null);
   const pendingPostTxPublish = useRef(emptyPendingPostTxPublish());
+  const postTxPublishInFlight = useRef(false);
   const [linkedAgreement, setLinkedAgreement] = useState<unknown>(null);
 
   const progress = computeProgress(taskState);
@@ -212,6 +215,7 @@ export const useBuyHyphaTokensOrchestrator = ({
           chainSubmitted = true;
           submittedLink = { slug: web2Slug, txHash };
           setPendingOnChainLink(submittedLink);
+          postTxPublishInFlight.current = true;
           completeTask('CREATE_WEB3_INVESTMENT');
         }
 
@@ -232,6 +236,19 @@ export const useBuyHyphaTokensOrchestrator = ({
       } catch (err) {
         const message =
           err instanceof Error ? err.message : 'Failed to save proposal media';
+        if (
+          await discardUnlinkedDocumentIfReverted({
+            error: err,
+            slug: web2Slug,
+            deleteAgreementBySlug: web2.deleteAgreementBySlug,
+            clearPending: () => {
+              pendingPostTxPublish.current = emptyPendingPostTxPublish();
+              setPendingOnChainLink(null);
+            },
+          })
+        ) {
+          throw err;
+        }
         if (!chainSubmitted) {
           errorTask('CREATE_WEB3_INVESTMENT', message);
           if (web2Slug) {
@@ -242,6 +259,8 @@ export const useBuyHyphaTokensOrchestrator = ({
           errorTask('UPLOAD_FILES', message);
         }
         throw err;
+      } finally {
+        postTxPublishInFlight.current = false;
       }
     },
   );
@@ -250,14 +269,32 @@ export const useBuyHyphaTokensOrchestrator = ({
     if (!pendingOnChainLink) {
       throw new Error('No submitted transaction to link');
     }
-    return retrySubmittedProposalAfterTx({
-      pendingLink: pendingOnChainLink,
-      pendingFiles: pendingPostTxPublish,
-      upload: agreementFiles.upload,
-      runLink,
-      onUploadStart: () => startTask('UPLOAD_FILES'),
-      onUploadComplete: () => completeTask('UPLOAD_FILES'),
-      onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+    return runExclusivePostTxPublish({
+      inFlight: postTxPublishInFlight,
+      run: async () => {
+        try {
+          return await retrySubmittedProposalAfterTx({
+            pendingLink: pendingOnChainLink,
+            pendingFiles: pendingPostTxPublish,
+            upload: agreementFiles.upload,
+            runLink,
+            onUploadStart: () => startTask('UPLOAD_FILES'),
+            onUploadComplete: () => completeTask('UPLOAD_FILES'),
+            onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+          });
+        } catch (err) {
+          await discardUnlinkedDocumentIfReverted({
+            error: err,
+            slug: pendingOnChainLink.slug,
+            deleteAgreementBySlug: web2.deleteAgreementBySlug,
+            clearPending: () => {
+              pendingPostTxPublish.current = emptyPendingPostTxPublish();
+              setPendingOnChainLink(null);
+            },
+          });
+          throw err;
+        }
+      },
     });
   }, [
     agreementFiles.upload,
@@ -266,15 +303,11 @@ export const useBuyHyphaTokensOrchestrator = ({
     pendingOnChainLink,
     runLink,
     startTask,
+    web2.deleteAgreementBySlug,
   ]);
 
   const errors = useMemo(
-    () =>
-      [
-        web2.errorCreateAgreementMutation,
-        web3.investError,
-        web3.errorWaitInvestmentFromTx,
-      ].filter(Boolean),
+    () => [web2.errorCreateAgreementMutation, web3.investError].filter(Boolean),
     [web2, web3],
   );
 

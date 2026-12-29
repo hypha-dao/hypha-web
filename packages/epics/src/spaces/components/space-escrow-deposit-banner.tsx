@@ -10,6 +10,7 @@ import { Button } from '@hypha-platform/ui';
 import { formatCurrencyValue } from '@hypha-platform/ui-utils';
 import {
   buildExchangeDepositEscrowMarker,
+  isProposalTransactionRevertedError,
   linkDocumentToOnChainProposal,
   PendingEscrowDeposit,
   requireSubmittedTxHash,
@@ -34,6 +35,10 @@ type Props = {
   spaceSlug: string;
   /** Locale prefix for navigation (e.g. `en`). */
   lang: string;
+  pendingOnChainLink?: PendingOnChainLink | null;
+  onPendingOnChainLinkChange?: (pending: PendingOnChainLink | null) => void;
+  onPublishStart?: () => void;
+  onPublishEnd?: () => void;
   onProposalCreated?: () => void;
   /**
    * When the user clicks the dismiss "X" — the parent should remember the
@@ -66,11 +71,16 @@ export const SpaceEscrowDepositBanner = ({
   spaceDbId,
   spaceSlug,
   lang,
+  pendingOnChainLink: pendingOnChainLinkFromParent,
+  onPendingOnChainLinkChange,
+  onPublishStart,
+  onPublishEnd,
   onProposalCreated,
   onDismiss,
 }: Props) => {
   const t = useTranslations('Spaces');
   const tCommon = useTranslations('Common');
+  const tAgreementFlow = useTranslations('AgreementFlow');
   const { jwt } = useJwt();
   const { person } = useMe();
   const { space: activeSpace } = useSpaceBySlug(spaceSlug);
@@ -83,8 +93,17 @@ export const SpaceEscrowDepositBanner = ({
     useAgreementMutationsWeb2Rsc(jwt);
   const [isWaitingReceipt, setIsWaitingReceipt] = React.useState(false);
   const [localError, setLocalError] = React.useState<string | null>(null);
-  const [pendingOnChainLink, setPendingOnChainLink] =
+  const [localPendingOnChainLink, setLocalPendingOnChainLink] =
     React.useState<PendingOnChainLink | null>(null);
+  const pendingOnChainLink =
+    pendingOnChainLinkFromParent ?? localPendingOnChainLink;
+  const setPendingOnChainLink = React.useCallback(
+    (pending: PendingOnChainLink | null) => {
+      setLocalPendingOnChainLink(pending);
+      onPendingOnChainLinkChange?.(pending);
+    },
+    [onPendingOnChainLinkChange],
+  );
   const router = useRouter();
 
   const investment = isInvestmentDeposit(deposit);
@@ -95,13 +114,16 @@ export const SpaceEscrowDepositBanner = ({
 
   const handleClick = React.useCallback(async () => {
     setLocalError(null);
+    onPublishStart?.();
 
     if (!jwt) {
       setLocalError('You must be signed in to create a deposit proposal.');
+      onPublishEnd?.();
       return;
     }
     if (!person?.id) {
       setLocalError('Your member profile is not ready yet — please retry.');
+      onPublishEnd?.();
       return;
     }
 
@@ -165,9 +187,19 @@ export const SpaceEscrowDepositBanner = ({
         await finishLink(pendingOnChainLink);
       } catch (err) {
         console.error('Space escrow deposit proposal failed:', err);
+        if (isProposalTransactionRevertedError(err)) {
+          const slug = pendingOnChainLink.slug;
+          setPendingOnChainLink(null);
+          try {
+            await deleteAgreementBySlug({ slug });
+          } catch (cleanupErr) {
+            console.error('Failed to clean up orphaned agreement:', cleanupErr);
+          }
+        }
         setLocalError(err instanceof Error ? err.message : String(err));
       } finally {
         setIsWaitingReceipt(false);
+        onPublishEnd?.();
       }
       return;
     }
@@ -205,7 +237,14 @@ export const SpaceEscrowDepositBanner = ({
       await finishLink(pending);
     } catch (err) {
       console.error('Space escrow deposit proposal failed:', err);
-      if (createdSlug && !chainSubmitted) {
+      if (isProposalTransactionRevertedError(err) && createdSlug) {
+        setPendingOnChainLink(null);
+        try {
+          await deleteAgreementBySlug({ slug: createdSlug });
+        } catch (cleanupErr) {
+          console.error('Failed to clean up orphaned agreement:', cleanupErr);
+        }
+      } else if (createdSlug && !chainSubmitted) {
         try {
           await deleteAgreementBySlug({ slug: createdSlug });
         } catch (cleanupErr) {
@@ -215,6 +254,7 @@ export const SpaceEscrowDepositBanner = ({
       setLocalError(err instanceof Error ? err.message : String(err));
     } finally {
       setIsWaitingReceipt(false);
+      onPublishEnd?.();
     }
   }, [
     activeSpaceTitle,
@@ -226,10 +266,14 @@ export const SpaceEscrowDepositBanner = ({
     investment,
     jwt,
     lang,
+    onPendingOnChainLinkChange,
     onProposalCreated,
+    onPublishEnd,
+    onPublishStart,
     pendingOnChainLink,
     person?.id,
     router,
+    setPendingOnChainLink,
     spaceDbId,
     spaceSlug,
     t,
@@ -246,7 +290,9 @@ export const SpaceEscrowDepositBanner = ({
     deposit.tokenBDecimals,
   )} ${deposit.tokenBSymbol || 'tokens'}`;
 
-  const actionLabel = isWaitingReceipt
+  const actionLabel = pendingOnChainLink
+    ? tAgreementFlow('loadingBackdrop.retryLink')
+    : isWaitingReceipt
     ? t('exchangeDepositProposalConfirming')
     : isCreatingDepositProposal
     ? t('exchangeDepositProposalCreating')

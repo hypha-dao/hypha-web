@@ -10,8 +10,10 @@ vi.mock('../../../common/web3/public-client', () => ({
 
 import {
   linkDocumentToOnChainProposal,
+  PROPOSAL_TX_REVERTED_MESSAGE,
   requireSubmittedTxHash,
   retrySubmittedProposalAfterTx,
+  runExclusivePostTxPublish,
   shouldNavigateAfterProposalPublish,
 } from '../link-on-chain-proposal';
 
@@ -51,7 +53,10 @@ describe('linkDocumentToOnChainProposal', () => {
   });
 
   it('does not persist web3ProposalId when the receipt has no ProposalCreated', async () => {
-    waitForTransactionReceipt.mockResolvedValue({ logs: [] });
+    waitForTransactionReceipt.mockResolvedValue({
+      status: 'success',
+      logs: [],
+    });
 
     await expect(
       linkDocumentToOnChainProposal({
@@ -60,6 +65,23 @@ describe('linkDocumentToOnChainProposal', () => {
         updateAgreementBySlug,
       }),
     ).rejects.toThrow('Transaction did not emit ProposalCreated');
+
+    expect(updateAgreementBySlug).not.toHaveBeenCalled();
+  });
+
+  it('treats a reverted receipt as a dedicated error and does not persist', async () => {
+    waitForTransactionReceipt.mockResolvedValue({
+      status: 'reverted',
+      logs: [],
+    });
+
+    await expect(
+      linkDocumentToOnChainProposal({
+        slug: 'contribution-test',
+        txHash: '0xabc',
+        updateAgreementBySlug,
+      }),
+    ).rejects.toThrow(PROPOSAL_TX_REVERTED_MESSAGE);
 
     expect(updateAgreementBySlug).not.toHaveBeenCalled();
   });
@@ -72,6 +94,10 @@ describe('retrySubmittedProposalAfterTx', () => {
   };
 
   it('re-uploads saved files then links when upload failed', async () => {
+    waitForTransactionReceipt.mockResolvedValue({
+      status: 'success',
+      logs: [],
+    });
     const upload = vi.fn().mockResolvedValue(undefined);
     const runLink = vi.fn().mockResolvedValue({ slug: 'contribution-test' });
     const onUploadStart = vi.fn();
@@ -104,6 +130,10 @@ describe('retrySubmittedProposalAfterTx', () => {
   });
 
   it('does not link when the upload retry fails', async () => {
+    waitForTransactionReceipt.mockResolvedValue({
+      status: 'success',
+      logs: [],
+    });
     const upload = vi.fn().mockRejectedValue(new Error('upload failed'));
     const runLink = vi.fn();
     const onUploadError = vi.fn();
@@ -132,6 +162,10 @@ describe('retrySubmittedProposalAfterTx', () => {
   });
 
   it('skips upload and only links when upload did not fail', async () => {
+    waitForTransactionReceipt.mockResolvedValue({
+      status: 'success',
+      logs: [],
+    });
     const upload = vi.fn();
     const runLink = vi.fn().mockResolvedValue({ slug: 'contribution-test' });
     const pendingFiles = {
@@ -153,5 +187,61 @@ describe('retrySubmittedProposalAfterTx', () => {
 
     expect(upload).not.toHaveBeenCalled();
     expect(runLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks the receipt before re-uploading files and skips upload on revert', async () => {
+    waitForTransactionReceipt.mockResolvedValue({
+      status: 'reverted',
+      logs: [],
+    });
+    const upload = vi.fn();
+    const runLink = vi.fn();
+    const pendingFiles = {
+      current: {
+        files: { attachments: ['https://example.com/contribution.pdf'] },
+        uploadFailed: true,
+      },
+    };
+
+    await expect(
+      retrySubmittedProposalAfterTx({
+        pendingLink,
+        pendingFiles,
+        upload,
+        runLink,
+        onUploadStart: vi.fn(),
+        onUploadComplete: vi.fn(),
+        onUploadError: vi.fn(),
+      }),
+    ).rejects.toThrow(PROPOSAL_TX_REVERTED_MESSAGE);
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(runLink).not.toHaveBeenCalled();
+  });
+});
+
+describe('runExclusivePostTxPublish', () => {
+  it('no-ops while the guard is held', async () => {
+    const inFlight = { current: true };
+    const run = vi.fn().mockResolvedValue('ran');
+
+    await expect(
+      runExclusivePostTxPublish({ inFlight, run }),
+    ).resolves.toBeUndefined();
+
+    expect(run).not.toHaveBeenCalled();
+    expect(inFlight.current).toBe(true);
+  });
+
+  it('runs and releases the guard', async () => {
+    const inFlight = { current: false };
+    const run = vi.fn().mockResolvedValue('ran');
+
+    await expect(runExclusivePostTxPublish({ inFlight, run })).resolves.toBe(
+      'ran',
+    );
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(inFlight.current).toBe(false);
   });
 });

@@ -25,6 +25,8 @@ const files = vi.hoisted(() => ({
   hasMedia: false,
 }));
 
+const waitForTransactionReceipt = vi.hoisted(() => vi.fn());
+
 const link = vi.hoisted(() => ({
   requireSubmittedTxHash: (txHash: unknown) => {
     if (
@@ -47,6 +49,12 @@ vi.mock('../hooks/useProposeAContributionMutations.web3.rsc', () => ({
   useProposeAContributionMutationsWeb3Rpc: () => web3,
 }));
 
+vi.mock('../../../common/web3/public-client', () => ({
+  publicClient: {
+    waitForTransactionReceipt,
+  },
+}));
+
 vi.mock('../hooks/useAgreementFileUploads', () => ({
   useAgreementFileUploads: () => ({ upload: files.upload }),
   agreementHasMediaToUpload: () => files.hasMedia,
@@ -64,6 +72,7 @@ vi.mock('../link-on-chain-proposal', async (importOriginal) => {
   };
 });
 
+import { ProposalTransactionRevertedError } from '../link-on-chain-proposal';
 import { useCreateProposeAContributionOrchestrator } from '../hooks/useCreateProposeAContributionOrchestrator';
 
 const proposal = {
@@ -97,6 +106,11 @@ describe('create contribution after an on-chain proposal', () => {
     files.hasMedia = false;
     files.upload.mockReset();
     files.upload.mockResolvedValue(undefined);
+    waitForTransactionReceipt.mockReset();
+    waitForTransactionReceipt.mockResolvedValue({
+      status: 'success',
+      logs: [],
+    });
   });
 
   it('does not persist web3ProposalId until the on-chain id exists', async () => {
@@ -375,5 +389,167 @@ describe('create contribution after an on-chain proposal', () => {
     expect(result.current.pendingOnChainLink).toBeNull();
     expect(result.current.isError).toBe(false);
     expect(result.current.progress).toBe(100);
+  });
+
+  it('does not treat a background receipt-watcher error as publish failure', async () => {
+    web2.createAgreement.mockResolvedValue({
+      id: 6120,
+      slug: 'hypha-energy-contribution',
+    });
+    web2.createdAgreement = {
+      id: 6120,
+      slug: 'hypha-energy-contribution',
+    };
+    web3.createProposeAContribution.mockResolvedValue('0xabc');
+    web3.errorWaitProposeAContributionFromTransaction = new Error(
+      'stale receipt watcher',
+    );
+    link.linkSubmittedProposalToDocument.mockImplementation(
+      async ({
+        onStart,
+        onComplete,
+      }: {
+        onStart: () => void;
+        onComplete: () => void;
+      }) => {
+        onStart();
+        onComplete();
+        return {
+          slug: 'hypha-energy-contribution',
+          web3ProposalId: 6346,
+        };
+      },
+    );
+
+    const { result } = renderHook(() =>
+      useCreateProposeAContributionOrchestrator({
+        authToken: 'token',
+        config: {} as never,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.createProposeAContribution(proposal);
+    });
+
+    expect(result.current.isError).toBe(false);
+    expect(result.current.progress).toBe(100);
+    expect(web3.createProposeAContribution).toHaveBeenCalledTimes(1);
+  });
+
+  it('no-ops retryLink while the original post-submission publish is still running', async () => {
+    files.hasMedia = true;
+    let finishUpload: (value?: unknown) => void = () => undefined;
+    files.upload.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishUpload = resolve;
+        }),
+    );
+    web2.createAgreement.mockResolvedValue({
+      id: 6120,
+      slug: 'hypha-energy-contribution',
+    });
+    web2.createdAgreement = {
+      id: 6120,
+      slug: 'hypha-energy-contribution',
+    };
+    web3.createProposeAContribution.mockResolvedValue('0xabc');
+    link.linkSubmittedProposalToDocument.mockImplementation(
+      async ({
+        onStart,
+        onComplete,
+      }: {
+        onStart: () => void;
+        onComplete: () => void;
+      }) => {
+        onStart();
+        onComplete();
+        return {
+          slug: 'hypha-energy-contribution',
+          web3ProposalId: 6346,
+        };
+      },
+    );
+
+    const { result } = renderHook(() =>
+      useCreateProposeAContributionOrchestrator({
+        authToken: 'token',
+        config: {} as never,
+      }),
+    );
+
+    const proposalWithFiles = {
+      ...proposal,
+      attachments: ['https://example.com/contribution.pdf'],
+    };
+
+    let createPromise: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      createPromise =
+        result.current.createProposeAContribution(proposalWithFiles);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(files.upload).toHaveBeenCalledTimes(1);
+    expect(link.linkSubmittedProposalToDocument).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.retryLink();
+    });
+
+    expect(files.upload).toHaveBeenCalledTimes(1);
+    expect(link.linkSubmittedProposalToDocument).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finishUpload();
+      await createPromise;
+    });
+
+    expect(link.linkSubmittedProposalToDocument).toHaveBeenCalledTimes(1);
+    expect(web3.createProposeAContribution).toHaveBeenCalledTimes(1);
+    expect(result.current.progress).toBe(100);
+  });
+
+  it('clears pending state and deletes the document when the receipt reverts', async () => {
+    web2.createAgreement.mockResolvedValue({
+      id: 6120,
+      slug: 'hypha-energy-contribution',
+    });
+    web2.createdAgreement = {
+      id: 6120,
+      slug: 'hypha-energy-contribution',
+    };
+    web2.deleteAgreementBySlug.mockResolvedValue(undefined);
+    web3.createProposeAContribution.mockResolvedValue('0xabc');
+    link.linkSubmittedProposalToDocument.mockImplementation(
+      async ({ onError }: { onError: (message: string) => void }) => {
+        const error = new ProposalTransactionRevertedError();
+        onError(error.message);
+        throw error;
+      },
+    );
+
+    const { result } = renderHook(() =>
+      useCreateProposeAContributionOrchestrator({
+        authToken: 'token',
+        config: {} as never,
+      }),
+    );
+
+    await act(async () => {
+      await expect(
+        result.current.createProposeAContribution(proposal),
+      ).rejects.toThrow(ProposalTransactionRevertedError);
+    });
+
+    expect(web2.deleteAgreementBySlug).toHaveBeenCalledWith({
+      slug: 'hypha-energy-contribution',
+    });
+    expect(result.current.pendingOnChainLink).toBeNull();
+    expect(result.current.isError).toBe(true);
+    expect(result.current.progress).toBeLessThan(100);
+    expect(web3.createProposeAContribution).toHaveBeenCalledTimes(1);
   });
 });

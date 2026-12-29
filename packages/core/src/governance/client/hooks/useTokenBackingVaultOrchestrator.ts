@@ -21,10 +21,12 @@ import { useAgreementMutationsWeb2Rsc } from './useAgreementMutations.web2.rsc';
 import { useTokenBackingVaultMutationsWeb3Rsc } from './useTokenBackingVaultMutations.web3.rsc';
 import { requireOnChainProposal } from '../space-not-on-chain';
 import {
+  discardUnlinkedDocumentIfReverted,
   emptyPendingPostTxPublish,
   linkSubmittedProposalToDocument,
   requireSubmittedTxHash,
   retrySubmittedProposalAfterTx,
+  runExclusivePostTxPublish,
   type PendingOnChainLink,
 } from '../link-on-chain-proposal';
 
@@ -162,6 +164,7 @@ export const useCreateTokenBackingVaultOrchestrator = ({
   const [pendingOnChainLink, setPendingOnChainLink] =
     React.useState<PendingOnChainLink | null>(null);
   const pendingPostTxPublish = React.useRef(emptyPendingPostTxPublish());
+  const postTxPublishInFlight = React.useRef(false);
   const [linkedAgreement, setLinkedAgreement] = React.useState<unknown>(null);
 
   const startTask = useCallback((taskName: TaskName) => {
@@ -256,6 +259,7 @@ export const useCreateTokenBackingVaultOrchestrator = ({
           chainSubmitted = true;
           submittedLink = { slug: web2Slug, txHash };
           setPendingOnChainLink(submittedLink);
+          postTxPublishInFlight.current = true;
           completeTask('CREATE_WEB3_AGREEMENT');
         } else if (config) {
           // Keep orchestration progressing when wagmi config exists
@@ -280,6 +284,19 @@ export const useCreateTokenBackingVaultOrchestrator = ({
       } catch (err) {
         const message =
           err instanceof Error ? err.message : 'Failed to create proposal';
+        if (
+          await discardUnlinkedDocumentIfReverted({
+            error: err,
+            slug: web2Slug,
+            deleteAgreementBySlug: web2.deleteAgreementBySlug,
+            clearPending: () => {
+              pendingPostTxPublish.current = emptyPendingPostTxPublish();
+              setPendingOnChainLink(null);
+            },
+          })
+        ) {
+          throw err;
+        }
         if (!chainSubmitted) {
           errorTask('CREATE_WEB3_AGREEMENT', message);
           if (web2Slug) {
@@ -290,6 +307,8 @@ export const useCreateTokenBackingVaultOrchestrator = ({
           errorTask('UPLOAD_FILES', message);
         }
         throw err;
+      } finally {
+        postTxPublishInFlight.current = false;
       }
     },
   );
@@ -298,14 +317,32 @@ export const useCreateTokenBackingVaultOrchestrator = ({
     if (!pendingOnChainLink) {
       throw new Error('No submitted transaction to link');
     }
-    return retrySubmittedProposalAfterTx({
-      pendingLink: pendingOnChainLink,
-      pendingFiles: pendingPostTxPublish,
-      upload: agreementFiles.upload,
-      runLink,
-      onUploadStart: () => startTask('UPLOAD_FILES'),
-      onUploadComplete: () => completeTask('UPLOAD_FILES'),
-      onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+    return runExclusivePostTxPublish({
+      inFlight: postTxPublishInFlight,
+      run: async () => {
+        try {
+          return await retrySubmittedProposalAfterTx({
+            pendingLink: pendingOnChainLink,
+            pendingFiles: pendingPostTxPublish,
+            upload: agreementFiles.upload,
+            runLink,
+            onUploadStart: () => startTask('UPLOAD_FILES'),
+            onUploadComplete: () => completeTask('UPLOAD_FILES'),
+            onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+          });
+        } catch (err) {
+          await discardUnlinkedDocumentIfReverted({
+            error: err,
+            slug: pendingOnChainLink.slug,
+            deleteAgreementBySlug: web2.deleteAgreementBySlug,
+            clearPending: () => {
+              pendingPostTxPublish.current = emptyPendingPostTxPublish();
+              setPendingOnChainLink(null);
+            },
+          });
+          throw err;
+        }
+      },
     });
   }, [
     agreementFiles.upload,
@@ -314,6 +351,7 @@ export const useCreateTokenBackingVaultOrchestrator = ({
     pendingOnChainLink,
     runLink,
     startTask,
+    web2.deleteAgreementBySlug,
   ]);
 
   const errors = useMemo(
@@ -321,7 +359,6 @@ export const useCreateTokenBackingVaultOrchestrator = ({
       [
         web2.errorCreateAgreementMutation,
         web3.errorCreateTokenBackingVault,
-        web3.errorWaitTokenBackingVaultFromTransaction,
       ].filter(Boolean),
     [web2, web3],
   );

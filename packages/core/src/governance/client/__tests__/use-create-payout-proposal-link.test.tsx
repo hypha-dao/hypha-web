@@ -28,6 +28,8 @@ const deployWeb3 = vi.hoisted(() => ({
   errorWaitDeployFundsFromTransaction: null as Error | null,
 }));
 
+const waitForTransactionReceipt = vi.hoisted(() => vi.fn());
+
 const link = vi.hoisted(() => ({
   requireSubmittedTxHash: (txHash: unknown) => {
     if (
@@ -52,6 +54,12 @@ vi.mock('../hooks/usePayForExpensesMutations.web3.rpc', () => ({
 
 vi.mock('../hooks/useDeployFundsMutations.web3.rpc', () => ({
   useDeployFundsMutationsWeb3Rpc: () => deployWeb3,
+}));
+
+vi.mock('../../../common/web3/public-client', () => ({
+  publicClient: {
+    waitForTransactionReceipt,
+  },
 }));
 
 vi.mock('../hooks/useAgreementFileUploads', () => ({
@@ -134,6 +142,11 @@ describe.each(flows)('$name after an on-chain proposal', (flow) => {
     deployWeb3.errorCreateDeployFunds = null;
     deployWeb3.errorWaitDeployFundsFromTransaction = null;
     link.linkSubmittedProposalToDocument.mockReset();
+    waitForTransactionReceipt.mockReset();
+    waitForTransactionReceipt.mockResolvedValue({
+      status: 'success',
+      logs: [],
+    });
   });
 
   it('does not persist web3ProposalId until the on-chain id exists', async () => {

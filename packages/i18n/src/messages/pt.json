@@ -1466,8 +1466,8 @@
       "keepWindowOpen": "Mantenha esta janela aberta até terminarmos.",
       "errorTitle": "Algo correu mal",
       "resetButton": "Repor",
-      "txSubmittedNotLinked": "A proposta on-chain foi criada, mas ainda não está ligada a este documento. Tente ligar novamente — não publique outra vez.",
-      "txSubmittedRetryLink": "A proposta on-chain foi criada. Tente ligar novamente antes de criar outra proposta.",
+      "txSubmittedNotLinked": "A transação foi submetida, mas ainda não está ligada a este documento. Tente ligar novamente — não publique outra vez.",
+      "txSubmittedRetryLink": "A transação foi submetida. Tente ligar novamente antes de criar outra proposta.",
       "linkingAgreement": "A ligar acordo...",
       "retryLink": "Tentar ligar novamente"
     },

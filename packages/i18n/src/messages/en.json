@@ -3008,8 +3008,8 @@
       "keepWindowOpen": "Keep this window open until we're finished.",
       "errorTitle": "Something went wrong",
       "resetButton": "Reset",
-      "txSubmittedNotLinked": "The on-chain proposal was created, but it is not linked to this document yet. Retry linking — do not publish again.",
-      "txSubmittedRetryLink": "On-chain proposal was created. Retry linking before creating another proposal.",
+      "txSubmittedNotLinked": "The transaction was submitted, but it is not linked to this document yet. Retry linking — do not publish again.",
+      "txSubmittedRetryLink": "The transaction was submitted. Retry linking before creating another proposal.",
       "linkingAgreement": "Linking agreement...",
       "retryLink": "Retry linking"
     },
