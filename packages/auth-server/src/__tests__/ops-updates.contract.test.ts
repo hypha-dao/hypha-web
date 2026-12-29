@@ -3,6 +3,7 @@ import * as h from '../testing/harness';
 import * as t from '../testing/ops';
 import { HYPHA_CHANNEL_ID } from '../client-profiles';
 import { createAuthServerHandler } from '../handler';
+import { ensureOwnChannelGrant } from '../channel-grants';
 import { resetRegistrationLimiter } from '../registration';
 import { runCli, type CliIo } from '../ops/cli';
 import {
@@ -369,6 +370,45 @@ run('client updates and the resource switch', () => {
         updateClientScopes(ctx, { clientId: 'nobody', add: ['signals:write'] }),
         'not_found',
       );
+    });
+  });
+
+  describe('a default grant written during a scope change', () => {
+    it('waits for the change and takes the new scopes', async () => {
+      const { clientId } = await create({
+        scopes: ['spaces:read', 'signals:write', 'offline_access'],
+      });
+      await s.pool.query(
+        `delete from channel_client_grants where client_id = $1`,
+        [clientId],
+      );
+      const change = await s.pool.connect();
+      let healed: Promise<boolean>;
+      try {
+        await change.query('begin');
+        await change.query(
+          `select 1 from as_oauth_client where "clientId" = $1 for no key update`,
+          [clientId],
+        );
+        await change.query(
+          `update as_oauth_client set scopes = '["spaces:read","offline_access"]' where "clientId" = $1`,
+          [clientId],
+        );
+        healed = ensureOwnChannelGrant(s.pool, clientId);
+        const early = await Promise.race([
+          healed,
+          new Promise((done) => setTimeout(() => done('waiting'), 300)),
+        ]);
+        expect(early).toBe('waiting');
+        await change.query('commit');
+      } finally {
+        change.release();
+      }
+      expect(await healed).toBe(true);
+      expect(await ceilingOf(clientId)).toEqual([
+        'spaces:read',
+        'offline_access',
+      ]);
     });
   });
 
