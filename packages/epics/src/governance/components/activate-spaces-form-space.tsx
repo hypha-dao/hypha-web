@@ -87,8 +87,16 @@ export const ActivateSpacesFormSpace = ({
     address: spaceDetails?.executor as `0x${string}`,
   });
 
-  const { activateSpaces, reset, currentAction, isError, isPending, progress } =
-    useActivateSpacesOrchestrator({ authToken: jwt, config });
+  const {
+    activateSpaces,
+    reset,
+    retryLink,
+    pendingOnChainLink,
+    currentAction,
+    isError,
+    isPending,
+    progress,
+  } = useActivateSpacesOrchestrator({ authToken: jwt, config });
   const resolver = useLocalizedProposalResolver(
     combinedSchemaActivateSpaces,
     tAgreementFlow,

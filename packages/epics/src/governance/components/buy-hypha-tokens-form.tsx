@@ -70,8 +70,16 @@ export const BuyHyphaTokensForm = ({
     address: spaceDetails?.executor as `0x${string}`,
   });
 
-  const { buyHyphaTokens, reset, currentAction, isError, isPending, progress } =
-    useBuyHyphaTokensOrchestrator({ authToken: jwt, config });
+  const {
+    buyHyphaTokens,
+    reset,
+    retryLink,
+    pendingOnChainLink,
+    currentAction,
+    isError,
+    isPending,
+    progress,
+  } = useBuyHyphaTokensOrchestrator({ authToken: jwt, config });
   const resolver = useLocalizedProposalResolver(
     conbinedSchemaBuyHyphaTokens,
     tAgreementFlow,
