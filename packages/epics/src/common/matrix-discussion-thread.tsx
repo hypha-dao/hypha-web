@@ -881,15 +881,30 @@ export function MatrixDiscussionThread({
     savedRoomId,
   ]);
 
+  /** Names as picked, so a token still maps to its person if the label loads differently later. */
+  const [pickedMentionLabels, setPickedMentionLabels] = React.useState<
+    Record<string, string>
+  >({});
+  const rememberPickedMentionLabel = React.useCallback(
+    (userId: string, displayLabel: string) => {
+      const label = displayLabel.trim();
+      if (!label) return;
+      setPickedMentionLabels((prev) =>
+        prev[userId] === label ? prev : { ...prev, [userId]: label },
+      );
+    },
+    [],
+  );
+
   const mentionLabelByUserId = React.useMemo(
     () =>
       new Map(
         mentionCandidates.map((candidate) => [
           candidate.userId,
-          candidate.displayLabel,
+          pickedMentionLabels[candidate.userId] ?? candidate.displayLabel,
         ]),
       ),
-    [mentionCandidates],
+    [mentionCandidates, pickedMentionLabels],
   );
 
   const duplicateSanitizedDisplayKeys = React.useMemo(
@@ -1283,6 +1298,7 @@ export function MatrixDiscussionThread({
           mentionCandidates={mentionCandidates}
           mentionPickerEnabled={mentionCandidates.length > 0}
           getMentionComposerLabel={getMentionComposerLabel}
+          onMergeMentionDisplayLabel={rememberPickedMentionLabel}
           draftAttachments={draftAttachments}
           onDraftAttachmentsChange={setDraftAttachments}
           composerLocked={false}

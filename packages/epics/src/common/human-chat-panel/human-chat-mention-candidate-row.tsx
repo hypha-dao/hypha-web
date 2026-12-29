@@ -12,6 +12,9 @@ export type MentionCandidateRowProps = {
   matrixFallbackAvatarUrl?: string;
   /** When set (space roster row), fetch Person directly — skips Matrix→Privy link query. */
   privySub?: string;
+  /** See {@link MentionPickCandidate}. */
+  profileLoaded?: boolean;
+  profilePending?: boolean;
   isActive: boolean;
   className?: string;
   /** Legacy: no resolved Hypha name. Prefer {@link onPickResolved}. */
@@ -34,6 +37,8 @@ export function HumanChatMentionCandidateRow({
   matrixFallbackLabel,
   matrixFallbackAvatarUrl,
   privySub,
+  profileLoaded,
+  profilePending,
   isActive,
   className,
   onPick,
@@ -49,6 +54,8 @@ export function HumanChatMentionCandidateRow({
     userId: matrixUserId,
     displayLabel: matrixFallbackLabel,
     privySub,
+    profileLoaded,
+    profilePending,
   });
 
   useEffect(() => {
@@ -77,7 +84,7 @@ export function HumanChatMentionCandidateRow({
       disabled={pickDisabled}
       className={cn(
         'flex w-full min-w-0 items-center justify-start gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm',
-        busy && 'opacity-70',
+        pickDisabled && 'opacity-70',
         isActive ? 'bg-muted text-foreground' : 'hover:bg-muted/80',
         className,
       )}
@@ -89,7 +96,7 @@ export function HumanChatMentionCandidateRow({
         userName={resolvedName}
         size="sm"
         className="shrink-0 rounded-full"
-        isLoading={busy}
+        isLoading={busy && !avatarSrc}
         matrixUserId={matrixUserId}
       />
       <span className="min-w-0 flex-1 truncate text-left font-medium leading-snug">

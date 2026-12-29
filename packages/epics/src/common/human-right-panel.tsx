@@ -2944,6 +2944,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
         label: string;
         nickname: string | null;
         slug: string | null;
+        avatarUrl: string | null;
       }
     >();
     for (const userId of roomMemberMxids) {
@@ -2959,6 +2960,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
         label,
         nickname: person.nickname,
         slug: person.slug,
+        avatarUrl: person.avatarUrl,
       });
     }
     return byMxid;
@@ -3228,6 +3230,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
             matrixMemberDisplayLabel(member, userId),
           nickname: profile?.nickname,
           slug: profile?.slug,
+          avatarUrl: profile?.avatarUrl ?? undefined,
+          profileLoaded: Boolean(profile),
         });
       }
       return list;

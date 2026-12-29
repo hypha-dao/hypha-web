@@ -41,6 +41,7 @@ const matrix = vi.hoisted(() => {
     chatBar: null as null | {
       onChange: (value: string) => void;
       onSend: () => Promise<void>;
+      onMergeMentionDisplayLabel?: (userId: string, label: string) => void;
     },
     kick,
     ensureRoomMembers,
@@ -127,12 +128,14 @@ vi.mock('../human-chat-panel', () => ({
     mentionCandidates,
     onChange,
     onSend,
+    onMergeMentionDisplayLabel,
   }: {
     mentionCandidates?: ChatMentionCandidate[];
     onChange: (value: string) => void;
     onSend: () => Promise<void>;
+    onMergeMentionDisplayLabel?: (userId: string, label: string) => void;
   }) => {
-    matrix.chatBar = { onChange, onSend };
+    matrix.chatBar = { onChange, onSend, onMergeMentionDisplayLabel };
     matrix.chatBarMentions.push(mentionCandidates ?? []);
     return <div data-testid="chat-bar" />;
   },
@@ -260,6 +263,33 @@ describe('MatrixDiscussionThread mentions', () => {
     );
     expect(screen.queryByText('discussionMentionNotNotified') !== null).toBe(
       refused,
+    );
+  });
+});
+
+describe('MatrixDiscussionThread early picks', () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('still mentions a person picked under a name the roster later replaced', async () => {
+    render(thread());
+    await waitFor(() => {
+      expect(lastMentions().map((c) => c.displayLabel)).toContain(
+        'Ada Lovelace',
+      );
+    });
+    act(() =>
+      matrix.chatBar!.onMergeMentionDisplayLabel!('@ada:example.org', 'ada99'),
+    );
+    act(() =>
+      matrix.chatBar!.onChange(`${formatComposerMentionToken('ada99')}hi`),
+    );
+    await act(() => matrix.chatBar!.onSend());
+
+    expect(matrix.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ mentionUserIds: ['@ada:example.org'] }),
     );
   });
 });

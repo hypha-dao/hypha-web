@@ -99,6 +99,7 @@ import { isAgentMentionPick } from './matrix-agent-mention';
 import { mentionCandidateMatchRank } from './human-chat-mention-search';
 import { resolveReplyPreviewAuthorLookup } from './reply-preview-author';
 import { useResolvedMentionCandidateLabel } from './use-resolved-mention-candidate-label';
+import { useMentionSuggestionProfiles } from './use-mention-suggestion-profiles';
 import { useAgentMentionLabel } from './agent-mention-label-context';
 import { ComposerAttachGoogleDriveMenuItem } from '../composer';
 
@@ -296,6 +297,10 @@ export type ChatMentionCandidate = {
   avatarUrl?: string;
   /** When known from space roster (`Person.sub`), resolves profile without Matrix→Privy lookup. */
   privySub?: string;
+  /** Name and photo already come from a Hypha profile, so the row looks nothing up. */
+  profileLoaded?: boolean;
+  /** Set by the picker while its batched profile lookup covers this row. */
+  profilePending?: boolean;
   /** Stable row id when the same Matrix user appears more than once. */
   rowKey?: string;
   /** Question inserted after the mention, asking AI Agents for one skill. */
@@ -781,11 +786,10 @@ export function HumanChatPanelChatBar({
     setMentionLabelEpoch((epoch) => epoch + 1);
   }, []);
 
+  const atRows = useMentionSuggestionProfiles(atSuggestions);
   const activeAtPick =
-    atOpen && atSuggestions.length > 0
-      ? atSuggestions[
-          Math.max(0, Math.min(atActive, atSuggestions.length - 1))
-        ] ?? null
+    atOpen && atRows.length > 0
+      ? atRows[Math.max(0, Math.min(atActive, atRows.length - 1))] ?? null
       : null;
   const {
     resolvedLabel: keyboardResolvedPickLabel,
@@ -2260,7 +2264,7 @@ export function HumanChatPanelChatBar({
             aria-label={t('mentionListLabel')}
             className="absolute bottom-full left-2 right-2 z-50 mb-1 max-h-80 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-md"
           >
-            {atSuggestions
+            {atRows
               .filter(
                 (candidate) =>
                   Boolean(candidate.skills?.length || candidate.agentIcon) ||
@@ -2284,6 +2288,8 @@ export function HumanChatPanelChatBar({
                     matrixFallbackLabel={m.displayLabel}
                     matrixFallbackAvatarUrl={m.avatarUrl}
                     privySub={m.privySub}
+                    profileLoaded={m.profileLoaded}
+                    profilePending={m.profilePending}
                     isActive={idx === atActive}
                     onLabelResolved={rememberMentionLabel}
                     onPickResolved={(resolved) => applyAtChoice(m, resolved)}
