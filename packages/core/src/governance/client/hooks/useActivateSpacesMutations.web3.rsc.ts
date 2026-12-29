@@ -12,7 +12,7 @@ import {
 } from '@hypha-platform/core/client';
 import {
   publicClient,
-  getProposalFromLogs,
+  requireProposalFromLogs,
   createProposal,
   mapToCreateProposalWeb3Input,
   getSpaceMinProposalDuration,
@@ -129,7 +129,7 @@ export const useActivateSpacesMutationsWeb3Rpc = ({
     activateHash ? [activateHash, 'waitFor'] : null,
     async ([hash]) => {
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      return getProposalFromLogs(receipt.logs);
+      return requireProposalFromLogs(receipt.logs);
     },
   );
 

@@ -4,6 +4,7 @@ import React from 'react';
 import {
   DEAL_PRIORITIES,
   DEAL_STATUSES,
+  countryDisplayName,
   usePipelineConfig,
   type DealFilters,
   type DealPriority,
@@ -122,13 +123,6 @@ export function FilterBar({
   const { regions, tracks, itemSingular } = usePipelineConfig(spaceSlug);
   const { persons } = useMembers({ spaceSlug, paginationDisabled: true });
   const members = persons?.data ?? [];
-  const regionNames = React.useMemo(() => {
-    try {
-      return new Intl.DisplayNames([locale], { type: 'region' });
-    } catch {
-      return null;
-    }
-  }, [locale]);
 
   const swimlaneValues = asList(filters.swimlane);
   const countryValues = asList(filters.country);
@@ -451,7 +445,7 @@ export function FilterBar({
           {countryValues.map((country) => (
             <FilterTag
               key={country}
-              label={regionNames?.of(country) ?? country}
+              label={countryDisplayName(country, locale)}
               onRemove={() =>
                 onChange({
                   ...filters,

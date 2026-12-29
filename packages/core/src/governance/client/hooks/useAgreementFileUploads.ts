@@ -53,9 +53,10 @@ export const useAgreementFileUploads = (
             if (key === 'leadImage') {
               if (fileOrFiles instanceof File) {
                 const result = await uploadImage([fileOrFiles]);
-                if (result?.[0]?.ufsUrl) {
-                  uploadedFiles.leadImage = result[0].ufsUrl;
+                if (!result?.[0]?.ufsUrl) {
+                  throw new Error('Lead image upload did not return a URL');
                 }
+                uploadedFiles.leadImage = result[0].ufsUrl;
               } else if (typeof fileOrFiles === 'string') {
                 uploadedFiles.leadImage = fileOrFiles;
               }
@@ -84,12 +85,19 @@ export const useAgreementFileUploads = (
               let uploaded: Attachment[] = [];
               if (fileArray.length > 0) {
                 const result = await uploadAttachment(fileArray);
-                if (result?.every((item) => item.ufsUrl)) {
-                  uploaded = result.map((item) => ({
-                    name: item.name,
-                    url: item.ufsUrl,
-                  }));
+                if (
+                  !result ||
+                  result.length !== fileArray.length ||
+                  result.some((item) => !item.ufsUrl)
+                ) {
+                  throw new Error(
+                    'Attachment upload did not return a URL for every file',
+                  );
                 }
+                uploaded = result.map((item) => ({
+                  name: item.name,
+                  url: item.ufsUrl,
+                }));
               }
               if (kept.length > 0 || uploaded.length > 0) {
                 uploadedFiles.attachments = [...kept, ...uploaded];

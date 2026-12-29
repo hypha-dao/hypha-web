@@ -245,6 +245,7 @@ describe('fetchHyphaEnergyMetricsTelemetry', () => {
       `https://api.hypha.energy/v1/communities/2/users/${SOFIA_ID}/metrics?period=30d`,
     ]);
     expect(telemetry.memberConsumptionKwh).toEqual([3.25]);
+    expect(telemetry.memberScope).toBe(SOFIA_WALLET.toLowerCase());
     expect(telemetry.consumptionByMeter).toEqual([]);
   });
 
@@ -280,6 +281,27 @@ describe('fetchHyphaEnergyMetricsTelemetry', () => {
     });
 
     expect(telemetry.memberConsumptionKwh).toEqual([1.5]);
+    expect(telemetry.memberScope).toBe(
+      '0x1111111111111111111111111111111111111111',
+    );
+  });
+
+  it('scopes a meter match to the wallet Hypha.API has on file', async () => {
+    const fetchImpl = catalogThen(async (url) =>
+      url.endsWith('/users')
+        ? new Response(JSON.stringify(USERS_BODY), { status: 200 })
+        : new Response(JSON.stringify(USER_METRICS_BODY), { status: 200 }),
+    );
+
+    const telemetry = await fetchHyphaEnergyMetricsTelemetry({
+      communityId: 2,
+      period: '7d',
+      member: '0x1111111111111111111111111111111111111111',
+      deviceIds: [1],
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect(telemetry.memberScope).toBe(SOFIA_WALLET.toLowerCase());
   });
 
   it('does not send community metrics ?member= when the user is unresolved', async () => {
@@ -303,6 +325,7 @@ describe('fetchHyphaEnergyMetricsTelemetry', () => {
     });
 
     expect(telemetry.memberConsumptionKwh).toBeUndefined();
+    expect(telemetry.memberScope).toBeUndefined();
     expect(telemetry.totals.producedKwh).toBe(10);
   });
 

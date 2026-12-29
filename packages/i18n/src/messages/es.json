@@ -1465,7 +1465,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Mantén esta ventana abierta hasta que terminemos.",
       "errorTitle": "Algo salió mal",
-      "resetButton": "Restablecer"
+      "resetButton": "Restablecer",
+      "txSubmittedNotLinked": "La transacción se envió, pero aún no está vinculada a este documento. Reintenta el vínculo — no publiques de nuevo.",
+      "txSubmittedRetryLink": "La transacción se envió. Reintenta el vínculo antes de crear otra propuesta.",
+      "linkingAgreement": "Vinculando el acuerdo...",
+      "retryLink": "Reintentar vínculo"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Creando acuerdo...",
@@ -5448,6 +5452,8 @@
       "batteryTitle": "Batería de {name}",
       "sharedOnward": "Compartido con hogares cercanos",
       "youAdded": "Añadiste {value} kWh",
+      "notMember": "Todavía no eres miembro de energía de este espacio.",
+      "noMeter": "Todavía no hay ningún contador vinculado a tu cuenta.",
       "overThisPeriod": "En este periodo",
       "kwhUnit": "kWh",
       "chartName": "Energía a lo largo del tiempo",

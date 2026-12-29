@@ -2979,7 +2979,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Houd dit venster open totdat we klaar zijn.",
       "errorTitle": "Er is iets misgegaan",
-      "resetButton": "Opnieuw instellen"
+      "resetButton": "Opnieuw instellen",
+      "txSubmittedNotLinked": "De transactie is verzonden, maar nog niet gekoppeld aan dit document. Probeer opnieuw te koppelen — publiceer niet opnieuw.",
+      "txSubmittedRetryLink": "De transactie is verzonden. Probeer opnieuw te koppelen voordat u een nieuw voorstel maakt.",
+      "linkingAgreement": "Overeenkomst koppelen...",
+      "retryLink": "Koppeling opnieuw proberen"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Overeenkomst maken...",
@@ -5437,6 +5441,8 @@
       "batteryTitle": "{name}-batterij",
       "sharedOnward": "Gedeeld met huizen in de buurt",
       "youAdded": "Je voegde {value} kWh toe",
+      "notMember": "Je bent nog geen energielid van deze space.",
+      "noMeter": "Er is nog geen meter aan je account gekoppeld.",
       "overThisPeriod": "In deze periode",
       "kwhUnit": "kWh",
       "chartName": "Energie in de tijd",

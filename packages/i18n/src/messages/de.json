@@ -2980,7 +2980,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Lassen Sie dieses Fenster geöffnet, bis wir fertig sind.",
       "errorTitle": "Etwas ist schiefgelaufen",
-      "resetButton": "Zurücksetzen"
+      "resetButton": "Zurücksetzen",
+      "txSubmittedNotLinked": "Die Transaktion wurde übermittelt, ist aber noch nicht mit diesem Dokument verknüpft. Verknüpfen Sie erneut — veröffentlichen Sie nicht noch einmal.",
+      "txSubmittedRetryLink": "Die Transaktion wurde übermittelt. Verknüpfen Sie erneut, bevor Sie einen weiteren Vorschlag erstellen.",
+      "linkingAgreement": "Vereinbarung wird verknüpft...",
+      "retryLink": "Verknüpfung erneut versuchen"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Vereinbarung wird erstellt...",
@@ -5434,6 +5438,8 @@
       "batteryTitle": "{name}-Batterie",
       "sharedOnward": "Geteilt mit Häusern in der Nähe",
       "youAdded": "Du hast {value} kWh hinzugefügt",
+      "notMember": "Du bist noch kein Energiemitglied dieses Space.",
+      "noMeter": "Mit deinem Konto ist noch kein Zähler verknüpft.",
       "overThisPeriod": "In diesem Zeitraum",
       "kwhUnit": "kWh",
       "chartName": "Energie im Zeitverlauf",

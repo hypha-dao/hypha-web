@@ -8,7 +8,7 @@
  */
 import { AGENT_INSTRUCTIONS } from './agent-guide';
 
-export const DESCRIPTIONS_VERSION = '1.31.1';
+export const DESCRIPTIONS_VERSION = '1.31.2';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -1294,7 +1294,8 @@ export const TOOLS = {
         'Record status: `active`, `on_hold`, `won`, `lost` or `rejected`. Not the Kanban stage.',
       priority: '`low`, `medium`, `high` or `critical`.',
       region: 'Territory / owning-team label, as configured for the space.',
-      country: 'ISO 3166-1 alpha-2 country code, for example `NL`.',
+      country:
+        'Two-letter country code: ISO 3166-1 alpha-2 (for example `NL` or `GB`), or the exceptionally reserved `EU` for the European Union.',
       tag: 'A tag the opportunity carries.',
       hasDeadline:
         'Only opportunities with a submission deadline. Default unset.',
@@ -1347,7 +1348,8 @@ export const TOOLS = {
       priority: '`low`, `medium` (default), `high` or `critical`.',
       value: 'Monetary value, 0 or more. Default 0.',
       currency: 'Currency symbol, up to 8 characters. Default €.',
-      country: 'ISO 3166-1 alpha-2 country code, for example `NL`.',
+      country:
+        'Two-letter country code: ISO 3166-1 alpha-2 (for example `NL` or `GB`), or the exceptionally reserved `EU` for the European Union.',
       region:
         'Territory / owning-team label from the space’s configured regions.',
       contacts:
@@ -1370,7 +1372,8 @@ export const TOOLS = {
       maxProjectSize: 'Maximum project size, for grant and tender tracks.',
       expectedPartners: 'Expected partners, for grant and tender tracks.',
       isConsortiumLead: 'Whether this space leads a consortium.',
-      eligibleCountries: 'ISO country codes that may apply.',
+      eligibleCountries:
+        'Two-letter country codes that may apply: ISO 3166-1 alpha-2, or `EU` for the European Union.',
       callReference: 'Call or tender reference.',
       programme: 'Funding programme name.',
       eligibilityNotes: 'Eligibility notes.',
@@ -1397,7 +1400,8 @@ export const TOOLS = {
       priority: '`low`, `medium`, `high` or `critical`.',
       value: 'Monetary value, 0 or more.',
       currency: 'Currency symbol, up to 8 characters.',
-      country: 'ISO 3166-1 alpha-2 country code, or null to clear.',
+      country:
+        'Two-letter country code: ISO 3166-1 alpha-2 (for example `NL` or `GB`), or the exceptionally reserved `EU` for the European Union, or null to clear.',
       region: 'Territory / owning-team label.',
       contacts: 'Replace the named contacts.',
       contactPerson: 'A free-text primary contact name, or null to clear.',
@@ -1421,7 +1425,8 @@ export const TOOLS = {
       expectedPartners: 'Expected partners, or null to clear.',
       isConsortiumLead:
         'Whether this space leads a consortium, or null to clear.',
-      eligibleCountries: 'Replace eligible ISO country codes.',
+      eligibleCountries:
+        'Replace eligible two-letter country codes (ISO 3166-1 alpha-2, or `EU`).',
       callReference: 'Call or tender reference, or null to clear.',
       programme: 'Funding programme name, or null to clear.',
       eligibilityNotes: 'Eligibility notes, or null to clear.',
