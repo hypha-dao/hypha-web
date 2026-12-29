@@ -6567,13 +6567,24 @@
       "rejected": "Avvist"
     },
     "taskBoard": {
-      "loading": "Laster oppgaver...",
+      "loading": "Laster tavlen...",
       "loadFailed": "Kunne ikke laste oppgavene.",
       "emptyTitle": "Ingen åpne oppdrag",
-      "emptyDescription": "Åpne oppdrag i dette rommet vises her, med én bane per oppdrag. Fullførte oppdrag vises ikke.",
+      "emptyDescription": "Åpne oppdrag i dette rommet vises her, med oppgaver og milepæler i én bane per oppdrag. Fullførte oppdrag vises ikke.",
       "openQuest": "Åpne oppdrag",
       "laneExpand": "Vis oppdrag",
-      "laneCollapse": "Skjul oppdrag"
+      "laneCollapse": "Skjul oppdrag",
+      "kindLabel": "Vis",
+      "kind": {
+        "both": "Begge",
+        "tasks": "Oppgaver",
+        "milestones": "Milepæler"
+      },
+      "milestoneTag": "Milepæl",
+      "dueDate": "Frist {date}",
+      "searchPlaceholder": "Søk",
+      "columnEmpty": "Ingenting her",
+      "filteredCount": "{n, plural, =0 {# kort} one {# kort} other {# kort}} · {m} ferdig"
     },
     "error": {
       "load": "Kunne ikke laste oppdrag.",

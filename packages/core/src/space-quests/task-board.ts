@@ -1,4 +1,9 @@
-import { QUEST_LIST_FILTERS, type QuestListFilter } from './constants';
+import {
+  QUEST_LIST_FILTERS,
+  type QuestListFilter,
+  type QuestMilestoneStatus,
+  type QuestTaskStatus,
+} from './constants';
 import { questListBucket } from './proposal-list-status';
 import type {
   QuestMilestoneRecord,
@@ -20,15 +25,28 @@ export type SpaceTaskBoardTask = Pick<
   | 'messageCount'
 >;
 
+/** Milestone fields shown as a card on the space-wide Task Board. */
+export type SpaceTaskBoardMilestone = Pick<
+  QuestMilestoneRecord,
+  | 'id'
+  | 'questId'
+  | 'order'
+  | 'name'
+  | 'dueDate'
+  | 'status'
+  | 'ownerPersonId'
+  | 'ownerName'
+>;
+
 export type SpaceTaskBoardQuestStatus = Exclude<
   QuestListFilter,
   'completed' | 'rejected'
 >;
 
-/** One swimlane: a quest and its tasks. */
+/** One swimlane: a quest and its tasks and milestones. */
 export type SpaceTaskBoardLane = Pick<QuestRecord, 'id' | 'slug' | 'name'> & {
   status: SpaceTaskBoardQuestStatus;
-  milestones: Array<Pick<QuestMilestoneRecord, 'id' | 'order' | 'name'>>;
+  milestones: SpaceTaskBoardMilestone[];
   tasks: SpaceTaskBoardTask[];
 };
 
@@ -67,9 +85,41 @@ export function spaceTaskBoardQuestStatus(
 }
 
 /**
+ * Map a milestone's own status onto the Task Board's four columns. Milestones
+ * have no "in review" state, so they never land in that column.
+ */
+export function milestoneStatusToBoardColumn(
+  status: QuestMilestoneStatus,
+): QuestTaskStatus {
+  switch (status) {
+    case 'in_progress':
+      return 'in_progress';
+    case 'done':
+      return 'done';
+    default:
+      return 'todo';
+  }
+}
+
+function boardMilestone(
+  milestone: QuestMilestoneRecord,
+): SpaceTaskBoardMilestone {
+  return {
+    id: milestone.id,
+    questId: milestone.questId,
+    order: milestone.order,
+    name: milestone.name,
+    dueDate: milestone.dueDate,
+    status: milestone.status,
+    ownerPersonId: milestone.ownerPersonId,
+    ownerName: milestone.ownerName,
+  };
+}
+
+/**
  * Swimlanes in the order of the Quests screen filters (active first), then in
- * the order the quests came in. An open quest with no tasks still gets a lane,
- * so the space's work is visible even before anyone adds a card.
+ * the order the quests came in. An open quest with no tasks or milestones still
+ * gets a lane, so the space's work is visible even before anyone adds a card.
  */
 export function buildSpaceTaskBoardLanes(
   quests: readonly TaskBoardQuest[],
@@ -91,11 +141,9 @@ export function buildSpaceTaskBoardLanes(
         slug: quest.slug,
         name: quest.name,
         status,
-        milestones: quest.milestones.map(({ id, order, name }) => ({
-          id,
-          order,
-          name,
-        })),
+        milestones: [...quest.milestones]
+          .map(boardMilestone)
+          .sort((a, b) => a.order - b.order),
         tasks: tasksByQuest.get(quest.id) ?? [],
       },
     ];

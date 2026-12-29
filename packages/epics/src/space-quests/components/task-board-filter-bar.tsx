@@ -16,9 +16,11 @@ import {
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import {
+  SPACE_TASK_BOARD_KINDS,
   TASK_BOARD_FILTER_ALL,
   taskBoardAssignees,
   type SpaceTaskBoardFilters,
+  type SpaceTaskBoardKind,
 } from '../utils/task-board-filters';
 import {
   QUEST_TASK_FILTER_CONTROL_CLASS,
@@ -30,12 +32,14 @@ function FilterSelect({
   testId,
   value,
   onChange,
+  allOption = true,
   children,
 }: {
   label: string;
   testId: string;
   value: string;
   onChange: (value: string) => void;
+  allOption?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('SpaceQuests');
@@ -49,9 +53,11 @@ function FilterSelect({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={TASK_BOARD_FILTER_ALL}>
-            {t('tasks.filterAll')}
-          </SelectItem>
+          {allOption ? (
+            <SelectItem value={TASK_BOARD_FILTER_ALL}>
+              {t('tasks.filterAll')}
+            </SelectItem>
+          ) : null}
           {children}
         </SelectContent>
       </Select>
@@ -59,7 +65,7 @@ function FilterSelect({
   );
 }
 
-/** The quest board's filter row, plus the quest and the status. */
+/** Filters for the space-wide Task Board, including tasks vs milestones. */
 export function TaskBoardFilterBar({
   lanes,
   filters,
@@ -72,7 +78,20 @@ export function TaskBoardFilterBar({
 }) {
   const t = useTranslations('SpaceQuests');
   return (
-    <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+    <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+      <FilterSelect
+        label={t('taskBoard.kindLabel')}
+        testId="task-board-filter-kind"
+        value={filters.kind}
+        allOption={false}
+        onChange={(kind) => onChange({ kind: kind as SpaceTaskBoardKind })}
+      >
+        {SPACE_TASK_BOARD_KINDS.map((kind) => (
+          <SelectItem key={kind} value={kind}>
+            {t(`taskBoard.kind.${kind}`)}
+          </SelectItem>
+        ))}
+      </FilterSelect>
       <FilterSelect
         label={t('tasks.assignee')}
         testId="task-board-filter-assignee"
@@ -126,7 +145,7 @@ export function TaskBoardFilterBar({
           <Input
             value={filters.q}
             onChange={(event) => onChange({ q: event.target.value })}
-            placeholder={t('tasks.searchPlaceholder')}
+            placeholder={t('taskBoard.searchPlaceholder')}
             className={QUEST_TASK_FILTER_CONTROL_CLASS}
             data-testid="task-board-filter-search"
           />

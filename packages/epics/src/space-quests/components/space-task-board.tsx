@@ -3,10 +3,11 @@
 import {
   QUEST_TASK_STATUSES,
   QUEST_TASK_STATUS_COLORS,
-  questTaskCounts,
+  milestoneStatusToBoardColumn,
   spaceQuestDetailHref,
   type QuestTaskStatus,
   type SpaceTaskBoardLane,
+  type SpaceTaskBoardMilestone,
   type SpaceTaskBoardTask,
 } from '@hypha-platform/core/client';
 import type { Locale } from '@hypha-platform/i18n';
@@ -26,7 +27,6 @@ import { TASK_BOARD_LANE_COLLAPSE_STORAGE_KEY_PREFIX } from '../../pipeline/lib/
 import {
   PIPELINE_CARD_STACK_CLASS,
   PIPELINE_SWIMLANE_STATUS_COLUMN_CLASS,
-  PIPELINE_SWIMLANE_STATUS_ROW_CLASS,
 } from '../../pipeline/utils/pipeline-board-layout';
 import {
   handlePipelineColumnShellWheel,
@@ -40,12 +40,23 @@ import {
   TASK_BOARD_FILTER_ALL,
   availableTaskBoardFilters,
   filterTaskBoardLanes,
+  taskBoardCardCounts,
 } from '../utils/task-board-filters';
+import { QuestMilestoneBoardCardContent } from './quest-milestone-board-card';
 import { QuestStatusBadge } from './quest-status-badge';
 import { QUEST_TASK_CARD_CLASS, QuestTaskCardContent } from './quest-task-card';
 import { TaskBoardFilterBar } from './task-board-filter-bar';
 
 type BoardProps = { lang: Locale; spaceSlug: string };
+
+/**
+ * Status row for the Task Board. Caps height and keeps overflow inside each
+ * column so a tall DONE stack scrolls instead of clipping under the next lane.
+ */
+const TASK_BOARD_STATUS_ROW_CLASS = cn(
+  'flex w-full min-h-0 flex-col overflow-visible',
+  'md:h-[min(calc(100dvh-13rem),46rem)] md:max-h-[min(calc(100dvh-13rem),46rem)] md:min-h-[9rem] md:flex-row md:overflow-hidden',
+);
 
 function TaskBoardSkeleton() {
   return (
@@ -54,8 +65,8 @@ function TaskBoardSkeleton() {
       data-testid="task-board-skeleton"
       aria-hidden
     >
-      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
-        {Array.from({ length: 5 }).map((_, index) => (
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        {Array.from({ length: 6 }).map((_, index) => (
           <div key={index} className="flex min-w-0 flex-col gap-1.5">
             <Skeleton loading className="h-3 w-16" />
             <Skeleton loading className="h-9 w-full" />
@@ -69,21 +80,19 @@ function TaskBoardSkeleton() {
             <Skeleton loading className="h-5 w-14" />
           </div>
           <div
-            className={cn(
-              'flex w-full min-w-0',
-              PIPELINE_SWIMLANE_STATUS_ROW_CLASS,
-            )}
+            className={cn('flex w-full min-w-0', TASK_BOARD_STATUS_ROW_CLASS)}
           >
             {Array.from({ length: 4 }).map((_, column) => (
               <div
                 key={column}
                 className={cn(
                   PIPELINE_SWIMLANE_STATUS_COLUMN_CLASS,
-                  'md:min-h-[6rem] gap-2 p-3',
+                  'gap-2 p-3 md:h-full md:min-h-0',
                 )}
               >
                 <Skeleton loading className="h-3 w-16" />
                 <Skeleton loading className="h-20 w-full" />
+                <Skeleton loading className="h-16 w-full" />
                 <Skeleton loading className="h-20 w-full" />
               </div>
             ))}
@@ -94,20 +103,37 @@ function TaskBoardSkeleton() {
   );
 }
 
+function milestoneBoardHref(
+  lang: Locale,
+  spaceSlug: string,
+  questSlug: string,
+  milestoneId: number,
+): string {
+  return `${spaceQuestDetailHref(
+    lang,
+    spaceSlug,
+    questSlug,
+    'tasks',
+  )}?milestone=${milestoneId}`;
+}
+
 function TaskBoardColumn({
   lang,
   spaceSlug,
   lane,
   status,
   tasks,
+  milestones,
 }: BoardProps & {
   lane: SpaceTaskBoardLane;
   status: QuestTaskStatus;
   tasks: readonly SpaceTaskBoardTask[];
+  milestones: readonly SpaceTaskBoardMilestone[];
 }) {
   const t = useTranslations('SpaceQuests');
   const columnRef = useRef<HTMLDivElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
+  const cardCount = tasks.length + milestones.length;
 
   // React's onWheel is passive: attach native listeners so preventDefault works.
   useEffect(() => {
@@ -126,7 +152,10 @@ function TaskBoardColumn({
   return (
     <div
       ref={columnRef}
-      className={cn(PIPELINE_SWIMLANE_STATUS_COLUMN_CLASS, 'md:min-h-[6rem]')}
+      className={cn(
+        PIPELINE_SWIMLANE_STATUS_COLUMN_CLASS,
+        'md:h-full md:min-h-0',
+      )}
       data-testid={`task-board-column-${lane.slug}-${status}`}
     >
       <div
@@ -137,17 +166,27 @@ function TaskBoardColumn({
           {t(`tasks.statusColumn.${status}`)}
         </span>
         <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
-          {tasks.length}
+          {cardCount}
         </span>
       </div>
       <div
         ref={stackRef}
         data-pipeline-card-stack=""
-        className={PIPELINE_CARD_STACK_CLASS}
+        className={cn(PIPELINE_CARD_STACK_CLASS, 'md:pb-3')}
       >
+        {milestones.map((milestone) => (
+          <Link
+            key={`milestone-${milestone.id}`}
+            href={milestoneBoardHref(lang, spaceSlug, lane.slug, milestone.id)}
+            className={QUEST_TASK_CARD_CLASS}
+            data-testid={`task-board-milestone-${milestone.id}`}
+          >
+            <QuestMilestoneBoardCardContent milestone={milestone} />
+          </Link>
+        ))}
         {tasks.map((task) => (
           <Link
-            key={task.id}
+            key={`task-${task.id}`}
             href={spaceQuestDetailHref(
               lang,
               spaceSlug,
@@ -161,9 +200,9 @@ function TaskBoardColumn({
             <QuestTaskCardContent task={task} milestones={lane.milestones} />
           </Link>
         ))}
-        {tasks.length === 0 ? (
+        {cardCount === 0 ? (
           <p className="px-3 py-3 text-center text-xs text-muted-foreground md:py-6">
-            {t('tasks.columnEmpty')}
+            {t('taskBoard.columnEmpty')}
           </p>
         ) : null}
       </div>
@@ -171,7 +210,22 @@ function TaskBoardColumn({
   );
 }
 
-/** Every open quest's tasks in one place: a swimlane per quest, a column per status. */
+function milestonesByBoardColumn(
+  milestones: readonly SpaceTaskBoardMilestone[],
+): Record<QuestTaskStatus, SpaceTaskBoardMilestone[]> {
+  const grouped: Record<QuestTaskStatus, SpaceTaskBoardMilestone[]> = {
+    todo: [],
+    in_progress: [],
+    in_review: [],
+    done: [],
+  };
+  for (const milestone of milestones) {
+    grouped[milestoneStatusToBoardColumn(milestone.status)].push(milestone);
+  }
+  return grouped;
+}
+
+/** Every open quest's tasks and milestones: a swimlane per quest, a column per status. */
 export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
   const t = useTranslations('SpaceQuests');
   const screenTitle = useSpaceMenuLabel(spaceSlug, 'task-board');
@@ -186,7 +240,7 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
   const allLanes = board?.lanes ?? [];
   const filters = availableTaskBoardFilters(allLanes, requestedFilters);
   const lanes = filterTaskBoardLanes(allLanes, filters);
-  const counts = questTaskCounts(lanes.flatMap((lane) => lane.tasks));
+  const counts = taskBoardCardCounts(lanes);
   const statuses = QUEST_TASK_STATUSES.filter(
     (status) =>
       filters.status === TASK_BOARD_FILTER_ALL || status === filters.status,
@@ -242,7 +296,10 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
               className="whitespace-nowrap text-[12px] text-neutral-11"
               data-testid="task-board-filter-count"
             >
-              {t('tasks.filteredCount', { n: counts.total, m: counts.done })}
+              {t('taskBoard.filteredCount', {
+                n: counts.total,
+                m: counts.done,
+              })}
             </p>
           </div>
           {lanes.length === 0 ? (
@@ -261,12 +318,16 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
           <div className="flex min-w-0 flex-col">
             {lanes.map((lane) => {
               const byStatus = groupQuestTasksByStatus(lane.tasks);
+              const milestonesByStatus = milestonesByBoardColumn(
+                lane.milestones,
+              );
+              const laneCount = lane.tasks.length + lane.milestones.length;
               return (
                 <PipelineLaneSection
                   key={lane.id}
                   laneSlug={lane.slug}
                   title={lane.name}
-                  count={lane.tasks.length}
+                  count={laneCount}
                   collapsed={collapsedLanes.includes(lane.slug)}
                   onToggle={() => toggleLane(lane.slug)}
                   expandLabel={t('taskBoard.laneExpand')}
@@ -292,8 +353,8 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
                 >
                   <div
                     className={cn(
-                      'flex w-full min-w-0',
-                      PIPELINE_SWIMLANE_STATUS_ROW_CLASS,
+                      'flex w-full min-w-0 bg-background',
+                      TASK_BOARD_STATUS_ROW_CLASS,
                     )}
                   >
                     {statuses.map((status) => (
@@ -304,6 +365,7 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
                         lane={lane}
                         status={status}
                         tasks={byStatus[status]}
+                        milestones={milestonesByStatus[status]}
                       />
                     ))}
                   </div>

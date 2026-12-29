@@ -6565,13 +6565,24 @@
       "rejected": "Abgelehnt"
     },
     "taskBoard": {
-      "loading": "Aufgaben werden geladen...",
+      "loading": "Board wird geladen...",
       "loadFailed": "Aufgaben konnten nicht geladen werden.",
       "emptyTitle": "Keine offenen Quests",
-      "emptyDescription": "Offene Quests dieses Space erscheinen hier, mit einer Spur pro Quest. Abgeschlossene Quests werden nicht angezeigt.",
+      "emptyDescription": "Offene Quests dieses Space erscheinen hier, mit Aufgaben und Meilensteinen in einer Spur pro Quest. Abgeschlossene Quests werden nicht angezeigt.",
       "openQuest": "Quest öffnen",
       "laneExpand": "Quest ausklappen",
-      "laneCollapse": "Quest einklappen"
+      "laneCollapse": "Quest einklappen",
+      "kindLabel": "Anzeigen",
+      "kind": {
+        "both": "Beides",
+        "tasks": "Aufgaben",
+        "milestones": "Meilensteine"
+      },
+      "milestoneTag": "Meilenstein",
+      "dueDate": "Fällig {date}",
+      "searchPlaceholder": "Suchen",
+      "columnEmpty": "Nichts hier",
+      "filteredCount": "{n, plural, =0 {# Karten} one {# Karte} other {# Karten}} · {m} erledigt"
     },
     "error": {
       "load": "Quests konnten nicht geladen werden.",

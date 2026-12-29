@@ -6562,13 +6562,24 @@
       "rejected": "Rejetée"
     },
     "taskBoard": {
-      "loading": "Chargement des tâches...",
+      "loading": "Chargement du tableau...",
       "loadFailed": "Impossible de charger les tâches.",
       "emptyTitle": "Aucune quête ouverte",
-      "emptyDescription": "Les quêtes ouvertes de cet espace apparaissent ici, avec une voie par quête. Les quêtes terminées ne sont pas affichées.",
+      "emptyDescription": "Les quêtes ouvertes de cet espace apparaissent ici, avec tâches et jalons dans une voie par quête. Les quêtes terminées ne sont pas affichées.",
       "openQuest": "Ouvrir la quête",
       "laneExpand": "Développer la quête",
-      "laneCollapse": "Réduire la quête"
+      "laneCollapse": "Réduire la quête",
+      "kindLabel": "Afficher",
+      "kind": {
+        "both": "Les deux",
+        "tasks": "Tâches",
+        "milestones": "Jalons"
+      },
+      "milestoneTag": "Jalon",
+      "dueDate": "Échéance {date}",
+      "searchPlaceholder": "Rechercher",
+      "columnEmpty": "Rien ici",
+      "filteredCount": "{n, plural, =0 {# cartes} one {# carte} other {# cartes}} · {m} terminées"
     },
     "error": {
       "load": "Impossible de charger les quêtes.",

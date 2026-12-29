@@ -6564,13 +6564,24 @@
       "rejected": "Rejeitada"
     },
     "taskBoard": {
-      "loading": "Carregando tarefas...",
+      "loading": "A carregar o quadro...",
       "loadFailed": "Não foi possível carregar as tarefas.",
       "emptyTitle": "Não há missões abertas",
-      "emptyDescription": "As missões abertas deste espaço aparecem aqui, com uma faixa por missão. As missões concluídas não são mostradas.",
+      "emptyDescription": "As missões abertas deste espaço aparecem aqui, com tarefas e marcos numa faixa por missão. As missões concluídas não são mostradas.",
       "openQuest": "Abrir missão",
       "laneExpand": "Expandir missão",
-      "laneCollapse": "Recolher missão"
+      "laneCollapse": "Recolher missão",
+      "kindLabel": "Mostrar",
+      "kind": {
+        "both": "Ambos",
+        "tasks": "Tarefas",
+        "milestones": "Marcos"
+      },
+      "milestoneTag": "Marco",
+      "dueDate": "Prazo {date}",
+      "searchPlaceholder": "Pesquisar",
+      "columnEmpty": "Nada aqui",
+      "filteredCount": "{n, plural, =0 {# cartões} one {# cartão} other {# cartões}} · {m} concluídos"
     },
     "error": {
       "load": "Não foi possível carregar as missões.",

@@ -24,7 +24,11 @@ const nav = vi.hoisted(() => ({ search: '' }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.search),
 }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string, values?: { date?: string }) =>
+    values?.date ? `${key}:${values.date}` : key,
+  useLocale: () => 'en',
+}));
 
 import { SpaceTaskBoard } from '../space-task-board';
 
@@ -49,6 +53,28 @@ const card = (
   ...fields,
 });
 
+const milestone = (
+  id: number,
+  questId: number,
+  fields: {
+    order?: number;
+    name?: string;
+    status?: string;
+    dueDate?: string | null;
+    ownerPersonId?: number | null;
+    ownerName?: string | null;
+  } = {},
+) => ({
+  id,
+  questId,
+  order: fields.order ?? id,
+  name: fields.name ?? `Milestone ${id}`,
+  dueDate: fields.dueDate ?? null,
+  status: fields.status ?? 'not_started',
+  ownerPersonId: fields.ownerPersonId ?? null,
+  ownerName: fields.ownerName ?? null,
+});
+
 const board = {
   spaceSlug: 'garden',
   lanes: [
@@ -57,7 +83,21 @@ const board = {
       slug: 'soil',
       name: 'Restore the soil',
       status: 'active',
-      milestones: [{ id: 5, order: 1, name: 'Survey' }],
+      milestones: [
+        milestone(5, 1, {
+          order: 1,
+          name: 'Survey',
+          status: 'done',
+          dueDate: '2026-11-01',
+        }),
+        milestone(6, 1, {
+          order: 2,
+          name: 'Planting',
+          status: 'in_progress',
+          ownerPersonId: 3,
+          ownerName: 'Ada Lovelace',
+        }),
+      ],
       tasks: [card(1, 'dig', 'todo'), card(2, 'test-ph', 'in_review')],
     },
     {
@@ -73,7 +113,9 @@ const board = {
       slug: 'plan',
       name: 'Plan the season',
       status: 'active',
-      milestones: [],
+      milestones: [
+        milestone(9, 3, { order: 1, name: 'Outline', status: 'not_started' }),
+      ],
       tasks: [],
     },
   ],
@@ -122,18 +164,22 @@ describe('SpaceTaskBoard', () => {
     expect(
       within(column('water-done')).getByText('Title of pump'),
     ).toBeTruthy();
-    expect(within(column('soil-done')).queryAllByRole('link')).toHaveLength(0);
+    expect(within(column('soil-done')).getByText('Survey')).toBeTruthy();
     expect(
-      within(column('plan-todo')).getByText('tasks.columnEmpty'),
+      within(column('soil-in_progress')).getByText('Planting'),
     ).toBeTruthy();
+    expect(within(column('plan-todo')).getByText('Outline')).toBeTruthy();
   });
 
-  it('links a card to its task and a lane to its quest', () => {
+  it('links a card to its task and a milestone to the quest board', () => {
     render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
 
     expect(screen.getByTestId('task-board-card-dig').getAttribute('href')).toBe(
       '/en/dho/garden/quests/quest/soil/tasks/dig',
     );
+    expect(
+      screen.getByTestId('task-board-milestone-6').getAttribute('href'),
+    ).toBe('/en/dho/garden/quests/quest/soil/tasks?milestone=6');
     expect(
       screen
         .getAllByText('taskBoard.openQuest')
@@ -190,20 +236,36 @@ describe('SpaceTaskBoard', () => {
     expect(screen.getByText('Plan the season')).toBeTruthy();
   });
 
-  it('keeps an empty quest when filtering by that quest alone', () => {
+  it('keeps a quest that only has milestones when filtering by that quest', () => {
     open('?quest=plan');
     expect(cards()).toEqual([]);
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
     ).toEqual(['Plan the season']);
-    expect(column('plan-todo')).toBeTruthy();
+    expect(within(column('plan-todo')).getByText('Outline')).toBeTruthy();
   });
 
-  it('hides empty quests when a task filter is set', () => {
+  it('shows only milestones when the kind filter is milestones', () => {
+    open('?kind=milestones');
+    expect(cards()).toEqual([]);
+    expect(screen.getByTestId('task-board-milestone-5')).toBeTruthy();
+    expect(screen.getByTestId('task-board-milestone-6')).toBeTruthy();
+    expect(screen.getByTestId('task-board-milestone-9')).toBeTruthy();
+    expect(screen.queryByTestId('task-board-card-dig')).toBeNull();
+  });
+
+  it('shows only tasks when the kind filter is tasks', () => {
+    open('?kind=tasks');
+    expect(cards()).toEqual(['dig', 'test-ph', 'pump']);
+    expect(screen.queryByTestId('task-board-milestone-5')).toBeNull();
+    expect(screen.queryByText('Outline')).toBeNull();
+  });
+
+  it('hides lanes without matching cards when a status filter is set', () => {
     open('?status=todo');
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
-    ).toEqual(['Restore the soil']);
+    ).toEqual(['Restore the soil', 'Plan the season']);
   });
 
   it('keeps the search in the URL without touching other params', () => {
