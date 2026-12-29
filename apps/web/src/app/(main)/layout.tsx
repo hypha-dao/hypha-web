@@ -460,8 +460,10 @@ export default async function RootLayout({
                               </div>
                             </div>
                             <Suspense fallback={null}>
-                              {/* Match MobileTabBar (`xl:hidden`): site footer only on desktop. */}
-                              <div className="hidden shrink-0 xl:block">
+                              {/* Match MobileTabBar (`xl:hidden`): site footer only on desktop.
+                                  relative z-[1] keeps it above the Home mycelium wash (z-0),
+                                  which otherwise paints over the footer on short pages. */}
+                              <div className="relative z-[1] hidden shrink-0 xl:block">
                                 <DeferredFooter
                                   poweredByLabel={footerPoweredByLabel}
                                   hyphaServicesLabel={footerHyphaServicesLabel}

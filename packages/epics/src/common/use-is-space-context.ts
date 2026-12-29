@@ -27,6 +27,18 @@ export function isMemberHomePath(pathname: string | null | undefined): boolean {
   return /^\/[^/]+\/(?:my-dashboard|home)(?:\/|$)/.test(pathname);
 }
 
+/**
+ * Exact member Home feed only (`/{lang}/home`), not SEE ALL list pages.
+ * Mycelium wash and other feed-only chrome use this so list pages keep a
+ * normal background and the sticky footer is not covered by the wash paint.
+ */
+export function isMemberHomeFeedPath(
+  pathname: string | null | undefined,
+): boolean {
+  if (!pathname) return false;
+  return /^\/[^/]+\/(?:my-dashboard|home)\/?$/.test(pathname);
+}
+
 /** `/{lang}/my-spaces`. A space slug of "my-spaces" does not match. */
 export function isMySpacesPath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;

@@ -256,7 +256,11 @@ export function HomeShell({
   );
   return (
     <HomeOpenChatContext.Provider value={people.chat.invoke}>
-      <div className="relative -mb-8 -mt-4 flex min-h-full w-full min-w-0 md:-mt-5">
+      {/*
+        Avoid min-h-full: the layout already pins the footer with mb-auto inside
+        the h-svh scrollport. Filling the scrollport here only fights that gap.
+      */}
+      <div className="relative -mb-8 -mt-4 flex w-full min-w-0 md:-mt-5">
         <aside
           className="home-chat-rail hidden w-12 shrink-0 border-r border-border lg:block"
           aria-label={t('railLabel')}

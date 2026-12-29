@@ -5,7 +5,11 @@ import {
   isDhoSpacePath,
   routeSpaceSlugFromLocation,
 } from '../get-dho-space-slug-from-pathname';
-import { isMemberHomePath, isNetworkAiPath } from '../use-is-space-context';
+import {
+  isMemberHomeFeedPath,
+  isMemberHomePath,
+  isNetworkAiPath,
+} from '../use-is-space-context';
 
 describe('isMemberHomePath', () => {
   it('matches Home and its SEE ALL pages so short lists keep the sticky footer shell', () => {
@@ -29,6 +33,18 @@ describe('isMemberHomePath', () => {
 
   it('keeps SEE ALL Home pages on the Network AI shell', () => {
     expect(isNetworkAiPath('/en/home/proposals')).toBe(true);
+  });
+});
+
+describe('isMemberHomeFeedPath', () => {
+  it('matches only the Home feed, not SEE ALL list pages', () => {
+    expect(isMemberHomeFeedPath('/en/home')).toBe(true);
+    expect(isMemberHomeFeedPath('/en/home/')).toBe(true);
+    expect(isMemberHomeFeedPath('/pt/my-dashboard')).toBe(true);
+    expect(isMemberHomeFeedPath('/en/home/proposals')).toBe(false);
+    expect(isMemberHomeFeedPath('/en/home/calls')).toBe(false);
+    expect(isMemberHomeFeedPath('/en/home/signals')).toBe(false);
+    expect(isMemberHomeFeedPath(null)).toBe(false);
   });
 });
 

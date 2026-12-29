@@ -88,6 +88,16 @@ import { HomeShell } from '../home-shell';
 describe('HomeShell chat trigger', () => {
   afterEach(cleanup);
 
+  it('does not claim min-h-full so short pages leave room for the sticky footer', () => {
+    const { container } = render(
+      <HomeShell lang="en" chatGreeting="greeting">
+        <p>content</p>
+      </HomeShell>,
+    );
+    const shell = container.firstElementChild as HTMLElement;
+    expect(shell.className.split(/\s+/)).not.toContain('min-h-full');
+  });
+
   it('shows the Hypha AI Sparkles mark on the rail and inline triggers', () => {
     render(
       <HomeShell lang="en" chatGreeting="greeting">

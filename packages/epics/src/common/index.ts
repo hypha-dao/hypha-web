@@ -287,6 +287,7 @@ export {
 export { HumanRightPanel } from './human-right-panel';
 export {
   isConnectionsPath,
+  isMemberHomeFeedPath,
   isMemberHomePath,
   isMyWalletPath,
   isNetworkAiPath,
