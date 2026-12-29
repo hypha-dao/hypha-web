@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { createNotification } = vi.hoisted(() => ({
+const { createNotification, randomUUID } = vi.hoisted(() => ({
   createNotification: vi.fn(),
+  randomUUID: vi.fn(),
+}));
+vi.mock('crypto', async (original) => ({
+  ...(await original<typeof import('crypto')>()),
+  randomUUID,
 }));
 vi.mock('server-only', () => ({}));
 vi.mock('../../sdk/client', () => ({ sdkClient: { createNotification } }));
@@ -9,6 +14,10 @@ vi.mock('../../sdk/client', () => ({ sdkClient: { createNotification } }));
 import { Notification } from '@onesignal/node-onesignal';
 import { sendEmail } from '..';
 
+const RANDOM_IDS = [
+  '11111111-1111-4111-8111-111111111111',
+  '22222222-2222-4222-8222-222222222222',
+];
 const email = {
   to: 'guest@example.com',
   subject: 'You’re in',
@@ -27,6 +36,7 @@ const sent = (call = 0) => {
 
 beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_ONESIGNAL_APP_ID', 'app-1');
+  randomUUID.mockReset().mockReturnValue(RANDOM_IDS[0]);
   createNotification.mockReset();
   createNotification.mockImplementation(async (notification) => ({
     id: 'sent-1',
@@ -50,7 +60,7 @@ describe('sendEmail', () => {
       email_body: '<p>Hello</p>',
       disable_email_click_tracking: false,
       include_unsubscribed: false,
-      idempotency_key: expect.any(String),
+      idempotency_key: RANDOM_IDS[0],
     });
   });
 
@@ -97,9 +107,12 @@ describe('sendEmail', () => {
   });
 
   it('sends every time without a key', async () => {
+    randomUUID
+      .mockReturnValueOnce(RANDOM_IDS[0])
+      .mockReturnValueOnce(RANDOM_IDS[1]);
     await sendEmail(email);
     await sendEmail(email);
-    expect(sent(0).idempotency_key).not.toBe(sent(1).idempotency_key);
+    expect([0, 1].map((n) => sent(n).idempotency_key)).toEqual(RANDOM_IDS);
   });
 
   it('refuses an empty key', async () => {
