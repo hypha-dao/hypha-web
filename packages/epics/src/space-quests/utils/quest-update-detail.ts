@@ -1,5 +1,4 @@
 import type { QuestUpdateChange } from '@hypha-platform/core/client';
-import { unescapeMarkdownPunctuation } from '@hypha-platform/ui-utils';
 
 export type QuestUpdateListRow =
   | { kind: 'added'; text: string; label?: string }
