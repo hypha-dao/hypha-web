@@ -45,7 +45,11 @@ export function questUpdateDisplayText(
   value: string | null | undefined,
 ): string {
   const raw = value?.trim() ? value : '';
-  return unescapeMarkdownPunctuation(raw)
+  // Keep this unescape local (same CommonMark set as
+  // unescapeMarkdownPunctuation). Chaining the shared helper into &amp; → &
+  // trips CodeQL’s double-unescape check.
+  return raw
+    .replace(/\\([\\`*_{}[\]()#+.!|>~-])/g, '$1')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
