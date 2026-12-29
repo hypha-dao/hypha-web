@@ -328,6 +328,8 @@ export function MatrixDiscussionThread({
   const backfillTokenRef = React.useRef(0);
   const roomIdRef = React.useRef(roomId);
   roomIdRef.current = roomId;
+  const threadKeyRef = React.useRef(threadKey);
+  threadKeyRef.current = threadKey;
   const roomTitleRef = React.useRef(roomTitle);
   roomTitleRef.current = roomTitle;
   const roomTypeRef = React.useRef(roomType);
@@ -1099,6 +1101,18 @@ export function MatrixDiscussionThread({
     const savedEdit = editDraft;
     const savedInput = input;
     const savedAttachments = attachments;
+    // The room this message goes to: the active room can be replaced (another
+    // member's room was stored first) while the send waits for sync.
+    let sendRoom = targetRoom;
+    const threadChanged = () => threadKeyRef.current !== threadKey;
+    /** The message being edited or replied to is not in the room that is active now. */
+    const draftTargetLost = () => {
+      const eventId = editTargetEventId ?? replyToEventId;
+      if (!eventId) return false;
+      if (threadChanged()) return true;
+      if (sendRoom === targetRoom) return false;
+      return !clientRef.current?.getRoom(sendRoom)?.findEventById(eventId);
+    };
     setComposerError(null);
     setComposerTyping(false);
     setInput('');
@@ -1108,15 +1122,19 @@ export function MatrixDiscussionThread({
         savedInput,
         mentionSanitizedLabelToUserId,
       );
-      await waitForSyncedRoom(() =>
-        Boolean(clientRef.current?.getRoom(targetRoom)),
-      );
+      await waitForSyncedRoom(() => {
+        sendRoom = roomIdRef.current ?? targetRoom;
+        return Boolean(clientRef.current?.getRoom(sendRoom));
+      });
+      if (threadChanged() || draftTargetLost()) {
+        throw new Error('Discussion changed before the message was sent');
+      }
       if (editTargetEventId) {
         if (savedAttachments.length > 0) {
           throw new Error(tChat('editAttachmentsNotSupported'));
         }
         await editRoomMessage({
-          roomId: targetRoom,
+          roomId: sendRoom,
           targetEventId: editTargetEventId,
           message: wirePlain,
           mentionUserIds,
@@ -1130,7 +1148,7 @@ export function MatrixDiscussionThread({
         );
       } else {
         await sendMatrixMessage({
-          roomId: targetRoom,
+          roomId: sendRoom,
           message: wirePlain,
           mentionUserIds,
           ...(replyToEventId ? { replyToEventId } : {}),
@@ -1148,9 +1166,9 @@ export function MatrixDiscussionThread({
               }
             : {}),
         });
-        if (persistedRoomRef.current !== targetRoom) {
+        if (persistedRoomRef.current !== sendRoom) {
           try {
-            const kept = await persistRoomId(targetRoom);
+            const kept = await persistRoomId(sendRoom);
             if (kept) {
               persistedRoomRef.current = kept;
               setSavedRoomId(kept);
@@ -1163,9 +1181,9 @@ export function MatrixDiscussionThread({
           }
         }
         if (mentionUserIds.length > 0) {
-          void ensureRoomMembers(targetRoom, mentionUserIds).then((failed) => {
-            if (roomIdRef.current !== targetRoom) return;
-            const room = client?.getRoom(targetRoom);
+          void ensureRoomMembers(sendRoom, mentionUserIds).then((failed) => {
+            if (roomIdRef.current !== sendRoom) return;
+            const room = client?.getRoom(sendRoom);
             const missed = mentionUserIds.filter(
               (id) =>
                 failed.includes(id) &&
@@ -1180,16 +1198,16 @@ export function MatrixDiscussionThread({
           });
         }
         if (agentReplies) {
-          await inviteMatrixAgentIfNeeded(client, targetRoom, mentionUserIds);
+          await inviteMatrixAgentIfNeeded(client, sendRoom, mentionUserIds);
           requestMatrixAgentReply({
             authToken,
-            roomId: targetRoom,
+            roomId: sendRoom,
             mentionUserIds,
             context: { ...agentContext, spaceSlug },
           });
         }
       }
-      refreshRoomMessages(targetRoom);
+      refreshRoomMessages(sendRoom);
       disposeDraftAttachmentUrls(savedAttachments);
       setReplyDraft(null);
       setEditDraft(null);
@@ -1197,8 +1215,10 @@ export function MatrixDiscussionThread({
       console.warn(`[${logLabelRef.current}] send failed`, error);
       setInput(savedInput);
       setDraftAttachments(savedAttachments);
-      setReplyDraft(savedReply);
-      setEditDraft(savedEdit);
+      // Keep the text, but not a link to a message the active room does not have.
+      const targetLost = draftTargetLost();
+      setReplyDraft(targetLost ? null : savedReply);
+      setEditDraft(targetLost ? null : savedEdit);
       setComposerError(tChat('sendFailed'));
     }
   }, [
@@ -1222,6 +1242,7 @@ export function MatrixDiscussionThread({
     setComposerTyping,
     spaceSlug,
     tChat,
+    threadKey,
   ]);
 
   if (provisionError) {

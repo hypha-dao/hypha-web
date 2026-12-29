@@ -13,6 +13,7 @@ const matrix = vi.hoisted(() => {
     roomId,
     getJoinedMembers: () => [],
     getMember: () => null,
+    findEventById: () => undefined,
     on: () => undefined,
     off: () => undefined,
   });
@@ -48,8 +49,15 @@ const matrix = vi.hoisted(() => {
     syncedRoom,
     chatBarMentions: [] as ChatMentionCandidate[][],
     chatBar: null as null | {
+      value: string;
+      replyPreview?: unknown;
+      editPreview?: unknown;
       onChange: (value: string) => void;
       onSend: () => Promise<void>;
+    },
+    messageList: null as null | {
+      onReply: (messageId: string) => void;
+      onEditMessage: (messageId: string) => void;
     },
     kick,
     ensureRoomMembers,
@@ -134,18 +142,30 @@ vi.mock('@hypha-platform/core/client', async () => {
 vi.mock('../human-chat-panel', () => ({
   HumanChatPanelChatBar: ({
     mentionCandidates,
+    value,
+    replyPreview,
+    editPreview,
     onChange,
     onSend,
   }: {
     mentionCandidates?: ChatMentionCandidate[];
+    value: string;
+    replyPreview?: unknown;
+    editPreview?: unknown;
     onChange: (value: string) => void;
     onSend: () => Promise<void>;
   }) => {
-    matrix.chatBar = { onChange, onSend };
+    matrix.chatBar = { value, replyPreview, editPreview, onChange, onSend };
     matrix.chatBarMentions.push(mentionCandidates ?? []);
     return <div data-testid="chat-bar" />;
   },
-  HumanChatPanelMessages: () => <div data-testid="messages" />,
+  HumanChatPanelMessages: (props: {
+    onReply: (messageId: string) => void;
+    onEditMessage: (messageId: string) => void;
+  }) => {
+    matrix.messageList = props;
+    return <div data-testid="messages" />;
+  },
 }));
 
 vi.mock('../human-chat-panel/human-chat-panel-typing-indicator', () => ({
@@ -334,9 +354,12 @@ describe('MatrixDiscussionThread opening', () => {
   const persistRoomId = vi.fn(async (roomId: string) => roomId);
   const tries = ROOM_OPEN_RETRY_DELAYS_MS.length + 1;
 
-  const proposalThread = (initialChatRoomId: string | null) => (
+  const proposalThread = (
+    initialChatRoomId: string | null,
+    threadKey = 'proposal-1',
+  ) => (
     <MatrixDiscussionThread
-      threadKey="proposal-1"
+      threadKey={threadKey}
       initialChatRoomId={initialChatRoomId}
       chatRoomResolved
       roomTitle="Proposal discussion"
@@ -491,5 +514,111 @@ describe('MatrixDiscussionThread opening', () => {
     await advance(0);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(matrix.registerRoomListener.mock.calls[0]?.[0]).toBe(ROOM);
+  });
+
+  describe('sending while the active room is replaced', () => {
+    const NEW_ROOM = '!new:example.org';
+    const synced = new Set<string>();
+    const startSend = async (text: string) => {
+      act(() => matrix.chatBar!.onChange(text));
+      // Not awaited: the send is waiting for sync.
+      await act(async () => {
+        void matrix.chatBar!.onSend();
+      });
+    };
+
+    beforeEach(() => {
+      synced.clear();
+      matrix.client.getRoom.mockImplementation((roomId: string) =>
+        synced.has(roomId) ? matrix.syncedRoom(roomId) : null,
+      );
+    });
+
+    it('sends to the room that was stored, not to the discarded one', async () => {
+      let keep!: (roomId: string) => void;
+      persistRoomId.mockImplementationOnce(
+        () =>
+          new Promise<string>((resolve) => {
+            keep = resolve;
+          }),
+      );
+      render(proposalThread(null));
+      await advance(0);
+      expect(persistRoomId).toHaveBeenCalledWith(NEW_ROOM);
+
+      await startSend('my message');
+      await advance(500);
+      expect(matrix.sendMessage).not.toHaveBeenCalled();
+
+      await act(async () => keep(ROOM));
+      synced.add(NEW_ROOM);
+      await advance(500);
+      // The discarded room is readable now, the stored one is not yet.
+      expect(matrix.sendMessage).not.toHaveBeenCalled();
+
+      synced.add(ROOM);
+      await advance(1000);
+      expect(matrix.sendMessage).toHaveBeenCalledTimes(1);
+      expect(matrix.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ roomId: ROOM, message: 'my message' }),
+      );
+      expect(persistRoomId).toHaveBeenCalledTimes(1);
+      expect(matrix.chatBar!.value).toBe('');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('keeps the text when the stored room never arrives', async () => {
+      persistRoomId.mockResolvedValueOnce(ROOM);
+      render(proposalThread(null));
+      synced.add(NEW_ROOM);
+      await advance(0);
+      await startSend('my message');
+      await advance(ROOM_SYNC_TIMEOUT_MS + 100);
+
+      expect(matrix.sendMessage).not.toHaveBeenCalled();
+      expect(matrix.chatBar!.value).toBe('my message');
+      expect(screen.getByText('sendFailed')).toBeTruthy();
+    });
+
+    it.each(['onReply', 'onEditMessage'] as const)(
+      'keeps the text of an %s whose message is in the discarded room',
+      async (action) => {
+        synced.add(NEW_ROOM);
+        const { rerender } = render(proposalThread(NEW_ROOM));
+        await advance(1000);
+        act(() => matrix.messageList![action]('$msg1'));
+        synced.delete(NEW_ROOM);
+        await startSend('my message');
+        await advance(100);
+
+        rerender(proposalThread(ROOM));
+        synced.add(NEW_ROOM);
+        synced.add(ROOM);
+        await advance(1000);
+
+        expect(matrix.sendMessage).not.toHaveBeenCalled();
+        expect(matrix.editRoomMessage).not.toHaveBeenCalled();
+        expect(matrix.chatBar!.value).toBe('my message');
+        expect(matrix.chatBar!.replyPreview).toBeUndefined();
+        expect(matrix.chatBar!.editPreview).toBeUndefined();
+        expect(screen.getByText('sendFailed')).toBeTruthy();
+      },
+    );
+
+    it('does not send to another proposal opened in the meantime', async () => {
+      const { rerender } = render(proposalThread(NEW_ROOM));
+      await advance(0);
+      await startSend('my message');
+      await advance(100);
+
+      rerender(proposalThread(ROOM, 'proposal-2'));
+      synced.add(NEW_ROOM);
+      synced.add(ROOM);
+      await advance(1000);
+
+      expect(matrix.sendMessage).not.toHaveBeenCalled();
+      expect(matrix.chatBar!.value).toBe('my message');
+      expect(screen.getByText('sendFailed')).toBeTruthy();
+    });
   });
 });
