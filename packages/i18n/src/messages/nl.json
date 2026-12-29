@@ -5437,6 +5437,8 @@
       "batteryTitle": "{name}-batterij",
       "sharedOnward": "Gedeeld met huizen in de buurt",
       "youAdded": "Je voegde {value} kWh toe",
+      "notMember": "Je bent nog geen energielid van deze space.",
+      "noMeter": "Er is nog geen meter aan je account gekoppeld.",
       "overThisPeriod": "In deze periode",
       "kwhUnit": "kWh",
       "chartName": "Energie in de tijd",
