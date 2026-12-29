@@ -9,6 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMentionCandidate } from '../human-chat-panel';
 
 const matrix = vi.hoisted(() => {
+  const syncedRoom = (roomId: string) => ({
+    roomId,
+    getJoinedMembers: () => [],
+    getMember: () => null,
+    on: () => undefined,
+    off: () => undefined,
+  });
   const kick = vi.fn(
     async (_roomId: string, _userId: string, _reason?: string) => undefined,
   );
@@ -31,12 +38,14 @@ const matrix = vi.hoisted(() => {
   );
   const client = {
     getUserId: () => '@me:example.org',
-    getRoom: () => null,
+    // A room sync has already delivered, unless a test says otherwise.
+    getRoom: vi.fn((roomId: string): unknown => syncedRoom(roomId)),
     kick,
     on: vi.fn(),
     off: vi.fn(),
   };
   return {
+    syncedRoom,
     chatBarMentions: [] as ChatMentionCandidate[][],
     chatBar: null as null | {
       onChange: (value: string) => void;
@@ -147,9 +156,16 @@ vi.mock('../human-chat-panel/use-chat-room-typing', () => ({
   useChatRoomTyping: () => ({ typingPeers: [], setComposerTyping: vi.fn() }),
 }));
 
-import { HYPHA_ROOM_TYPES } from '@hypha-platform/core/client';
+import {
+  HYPHA_ROOM_TYPES,
+  MatrixRoomMembersOnlyError,
+} from '@hypha-platform/core/client';
 import { formatComposerMentionToken } from '../human-chat-panel/human-chat-display-mention';
 import { MatrixDiscussionThread } from '../matrix-discussion-thread';
+import {
+  ROOM_OPEN_RETRY_DELAYS_MS,
+  ROOM_SYNC_TIMEOUT_MS,
+} from '../open-matrix-room';
 import {
   ActionCapabilitiesProvider,
   type ActionCapabilitiesValue,
@@ -310,5 +326,170 @@ describe('MatrixDiscussionThread membership sync on mount', () => {
     expect(source).toContain('mentionLabelByUserId.get(userId)');
     expect(source).toContain('pickUserVisibleMemberLabel');
     expect(source).toContain("unknownLabel: tChat('unknownMember')");
+  });
+});
+
+describe('MatrixDiscussionThread opening', () => {
+  const ROOM = '!proposal:example.org';
+  const persistRoomId = vi.fn(async (roomId: string) => roomId);
+  const tries = ROOM_OPEN_RETRY_DELAYS_MS.length + 1;
+
+  const proposalThread = (initialChatRoomId: string | null) => (
+    <MatrixDiscussionThread
+      threadKey="proposal-1"
+      initialChatRoomId={initialChatRoomId}
+      chatRoomResolved
+      roomTitle="Proposal discussion"
+      roomType={HYPHA_ROOM_TYPES.proposal}
+      persistRoomId={persistRoomId}
+      spaceSlug="sandbox"
+      agent={{ label: 'AI Agents', skills: [] }}
+      agentContext={{ kind: 'proposal', documentSlug: 'proposal-1' }}
+      placeholder="Say something"
+      connectingLabel="Connecting"
+      unavailableLabel="Unavailable"
+      logLabel="ProposalDiscussionChat"
+    />
+  );
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  const messagesOf = (roomId: string) => {
+    // As the provider: reading a room the client does not have throws.
+    if (!matrix.client.getRoom(roomId)) throw new Error('Room not found');
+    return [
+      {
+        id: '$msg1',
+        sender: '@me:example.org',
+        content: 'hello',
+        msgtype: 'm.text' as const,
+        timestamp: new Date('2026-01-01T00:00:00.000Z'),
+      },
+    ];
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    matrix.getRoomMessages.mockImplementation(messagesOf as never);
+    matrix.createRoom.mockResolvedValue({ roomId: '!new:example.org' });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+    matrix.client.getRoom.mockImplementation(matrix.syncedRoom);
+    matrix.joinRoom.mockImplementation(async (roomId: string) => roomId);
+    matrix.createRoom.mockReset();
+  });
+
+  it('waits for the first sync to deliver the stored room', async () => {
+    matrix.client.getRoom.mockReturnValue(null);
+    render(proposalThread(ROOM));
+
+    await advance(ROOM_SYNC_TIMEOUT_MS / 2);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(matrix.registerRoomListener).not.toHaveBeenCalled();
+
+    matrix.client.getRoom.mockImplementation(matrix.syncedRoom);
+    await advance(1000);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(matrix.registerRoomListener).toHaveBeenCalledTimes(1);
+    expect(matrix.getRoomMessages).toHaveBeenCalledWith(ROOM);
+    expect(matrix.joinRoom).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a join that failed once', async () => {
+    matrix.joinRoom.mockRejectedValueOnce(new Error('timeout'));
+    render(proposalThread(ROOM));
+    await advance(ROOM_OPEN_RETRY_DELAYS_MS[0]);
+
+    expect(matrix.joinRoom).toHaveBeenCalledTimes(2);
+    expect(matrix.registerRoomListener).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the error once every try failed, and logs it', async () => {
+    const failure = new Error('homeserver down');
+    matrix.joinRoom.mockRejectedValue(failure);
+    render(proposalThread(ROOM));
+    await advance(60_000);
+
+    expect(matrix.joinRoom).toHaveBeenCalledTimes(tries);
+    expect(screen.getByRole('alert').textContent).toBe('Unavailable');
+    expect(console.warn).toHaveBeenCalledWith(
+      '[ProposalDiscussionChat] join failed',
+      failure,
+    );
+  });
+
+  it('does not ask again when the room is for members only', async () => {
+    matrix.joinRoom.mockRejectedValue(new MatrixRoomMembersOnlyError());
+    render(proposalThread(ROOM));
+    await advance(60_000);
+
+    expect(matrix.joinRoom).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert').textContent).toBe('membersOnlyRoom');
+  });
+
+  it('stops retrying after the panel closes', async () => {
+    matrix.joinRoom.mockRejectedValue(new Error('timeout'));
+    const { unmount } = render(proposalThread(ROOM));
+    await advance(0);
+    unmount();
+    await advance(60_000);
+
+    expect(matrix.joinRoom).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a failed create, then stores and opens that one room', async () => {
+    matrix.createRoom.mockRejectedValueOnce(new Error('Failed to create room'));
+    render(proposalThread(null));
+    await advance(ROOM_OPEN_RETRY_DELAYS_MS[0]);
+
+    expect(matrix.createRoom).toHaveBeenCalledTimes(2);
+    expect(persistRoomId).toHaveBeenCalledWith('!new:example.org');
+    expect(matrix.registerRoomListener.mock.calls[0]?.[0]).toBe(
+      '!new:example.org',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('stores a new room at once and makes no other while its join fails', async () => {
+    matrix.joinRoom.mockRejectedValueOnce(new Error('timeout'));
+    render(proposalThread(null));
+    await advance(0);
+    expect(persistRoomId).toHaveBeenCalledWith('!new:example.org');
+
+    await advance(ROOM_OPEN_RETRY_DELAYS_MS[0]);
+    expect(matrix.createRoom).toHaveBeenCalledTimes(1);
+    expect(matrix.registerRoomListener).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('opens the room another member stored instead of creating again', async () => {
+    matrix.createRoom.mockRejectedValue(new Error('Failed to create room'));
+    const { rerender } = render(proposalThread(null));
+    await advance(0);
+    rerender(proposalThread(ROOM));
+    await advance(60_000);
+
+    expect(matrix.createRoom).toHaveBeenCalledTimes(1);
+    expect(matrix.registerRoomListener.mock.calls[0]?.[0]).toBe(ROOM);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('drops an earlier error when the stored room arrives', async () => {
+    matrix.createRoom.mockRejectedValue(new Error('Failed to create room'));
+    const { rerender } = render(proposalThread(null));
+    await advance(60_000);
+    expect(screen.getByRole('alert').textContent).toBe('Unavailable');
+
+    rerender(proposalThread(ROOM));
+    await advance(0);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(matrix.registerRoomListener.mock.calls[0]?.[0]).toBe(ROOM);
   });
 });

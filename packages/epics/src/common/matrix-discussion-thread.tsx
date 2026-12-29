@@ -59,6 +59,7 @@ import {
 import { buildSpaceRosterMentionCandidates } from './human-chat-panel/build-space-roster-mention-candidates';
 import { resolveSpaceDisplayLogoUrl } from '../spaces/utils/resolve-space-display-logo-url';
 import { useAgentRepliesEnabled } from './action-capabilities';
+import { openRoomWithRetry, waitForSyncedRoom } from './open-matrix-room';
 
 async function loadSpaceMembers(
   spaceSlug: string,
@@ -366,6 +367,15 @@ export function MatrixDiscussionThread({
   const hydratedRoomIdRef = React.useRef<string | null>(null);
   const clientRef = React.useRef(client);
   clientRef.current = client;
+  /** Room that sync has delivered to the client, so its members and events can be read. */
+  const [syncedRoomId, setSyncedRoomId] = React.useState<string | null>(null);
+  const mountedRef = React.useRef(true);
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const currentUserId = client?.getUserId() ?? null;
   const agentLabel = agent.label;
@@ -555,24 +565,44 @@ export function MatrixDiscussionThread({
         setIsLoading(true);
         const kind = roomTypeRef.current;
         // The server needs to know whose room this is to decide who may create it.
-        const created = await createRoomRef.current(
-          roomTitleRef.current,
-          kind === HYPHA_ROOM_TYPES.proposal
-            ? { roomType: kind, documentSlug: threadKey }
-            : {
-                roomType: HYPHA_ROOM_TYPES.context,
-                spaceSlug: spaceSlug ?? '',
-              },
+        const { roomId: createdId } = await openRoomWithRetry(
+          async () => {
+            // Another member's room may have been stored since the last try.
+            const known = roomIdRef.current ?? storedRoomIdRef.current;
+            if (known) return { roomId: known };
+            return createRoomRef.current(
+              roomTitleRef.current,
+              kind === HYPHA_ROOM_TYPES.proposal
+                ? { roomType: kind, documentSlug: threadKey }
+                : {
+                    roomType: HYPHA_ROOM_TYPES.context,
+                    spaceSlug: spaceSlug ?? '',
+                  },
+            );
+          },
+          {
+            isCancelled: () => !mountedRef.current,
+            onRetry: (error) =>
+              console.warn(
+                `[${logLabelRef.current}] room provisioning failed, retrying`,
+                error,
+              ),
+          },
         );
-        const canonicalId = await joinRoomRef.current(created.roomId);
-        roomIdRef.current = canonicalId;
-        setRoomId(canonicalId);
-        return canonicalId;
+        // The owner's room may have arrived while this one was being made.
+        const openedId = roomIdRef.current ?? createdId;
+        // Joining is left to the effect below. Keeping the id now means a slow
+        // join retries this room instead of making another one.
+        roomIdRef.current = openedId;
+        setRoomId(openedId);
+        return openedId;
       } catch (error) {
         console.warn(
           `[${logLabelRef.current}] room provisioning failed`,
           error,
         );
+        // The owner's room arrived meanwhile and is opening on its own.
+        if (roomIdRef.current) return roomIdRef.current;
         setProvisionError(
           error instanceof MatrixRoomMembersOnlyError
             ? membersOnlyLabelRef.current
@@ -650,11 +680,17 @@ export function MatrixDiscussionThread({
     if (!roomId) return;
     let cancelled = false;
 
-    const register = async (roomIdOrAlias: string) => {
+    const open = async (roomIdOrAlias: string) => {
       let canonicalId = roomIdOrAlias;
       try {
         canonicalId = await joinRoomRef.current(roomIdOrAlias);
         if (cancelled) return;
+        await waitForSyncedRoom(
+          () => Boolean(clientRef.current?.getRoom(canonicalId)),
+          () => cancelled,
+        );
+        if (cancelled) return;
+        setSyncedRoomId(canonicalId);
 
         roomIdRef.current = canonicalId;
 
@@ -673,7 +709,6 @@ export function MatrixDiscussionThread({
           setMessages([]);
         }
 
-        setIsLoading(true);
         registeredRoomIdRef.current = canonicalId;
 
         registerRoomListenerRef.current(
@@ -738,13 +773,30 @@ export function MatrixDiscussionThread({
         await getRoomMembersRef.current(canonicalId);
         if (canonicalId !== roomIdOrAlias) setRoomId(canonicalId);
       } catch (error) {
-        console.warn(`[${logLabelRef.current}] join failed`, error);
-        if (registeredRoomIdRef.current === canonicalId) {
+        if (!cancelled && registeredRoomIdRef.current === canonicalId) {
           unregisterRoomListenerRef.current(canonicalId);
           registeredRoomIdRef.current = null;
           hydratedRoomIdRef.current = null;
         }
+        throw error;
+      }
+    };
+
+    const register = async (roomIdOrAlias: string) => {
+      setProvisionError(null);
+      if (hydratedRoomIdRef.current !== roomIdOrAlias) setIsLoading(true);
+      try {
+        await openRoomWithRetry(() => open(roomIdOrAlias), {
+          isCancelled: () => cancelled,
+          onRetry: (error) =>
+            console.warn(
+              `[${logLabelRef.current}] join failed, retrying`,
+              error,
+            ),
+        });
+      } catch (error) {
         if (!cancelled) {
+          console.warn(`[${logLabelRef.current}] join failed`, error);
           setProvisionError(
             error instanceof MatrixRoomMembersOnlyError
               ? membersOnlyLabelRef.current
@@ -806,7 +858,7 @@ export function MatrixDiscussionThread({
       client.off(RoomStateEvent.NewMember, bumpMembership);
       room.off(RoomEvent.LocalEchoUpdated, onLocalEchoUpdated);
     };
-  }, [client, roomId]);
+  }, [client, roomId, syncedRoomId]);
 
   const mentionCandidates = React.useMemo((): ChatMentionCandidate[] => {
     const joined: ChatMentionCandidate[] = [];
@@ -863,6 +915,7 @@ export function MatrixDiscussionThread({
     roomType,
     space,
     spaceMembers,
+    syncedRoomId,
     tChat,
   ]);
 
@@ -1054,6 +1107,9 @@ export function MatrixDiscussionThread({
       const { wirePlain, mentionUserIds } = wireComposerPlainForMatrixSend(
         savedInput,
         mentionSanitizedLabelToUserId,
+      );
+      await waitForSyncedRoom(() =>
+        Boolean(clientRef.current?.getRoom(targetRoom)),
       );
       if (editTargetEventId) {
         if (savedAttachments.length > 0) {
