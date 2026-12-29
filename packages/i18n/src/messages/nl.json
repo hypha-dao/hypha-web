@@ -6843,13 +6843,15 @@
             "add": "Kies Add, dan Add custom MCP server.",
             "name": "Noem het <b>{name}</b>.",
             "address": "Plak het adres als Server URL en kies OAuth.",
-            "finish": "Vul het formulier in en kies Create as a plugin.",
-            "signIn": "Log in bij Hypha wanneer daarom wordt gevraagd."
+            "finish": "Vul het formulier in en kies Create as a plugin."
           }
         },
-        "use": {
-          "title": "Gebruik het in een chat",
-          "body": "Typ daarna in een nieuwe chat @ en kies <b>{name}</b>."
+        "grant": {
+          "title": "Geef toestemming",
+          "body": "Kies Continue to <b>{name}</b>. Log in bij Hypha als daarom wordt gevraagd, kies de rechten die je wilt geven en keur goed. Daarna keer je terug naar ChatGPT."
+        },
+        "tryIt": {
+          "body": "Typ in een nieuwe chat @ en kies <b>{name}</b>. Vraag dan:"
         }
       },
       "claudeCode": {

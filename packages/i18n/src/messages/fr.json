@@ -6837,13 +6837,15 @@
             "add": "Appuyez sur Add, puis Add custom MCP server.",
             "name": "Nommez-le <b>{name}</b>.",
             "address": "Collez l’adresse comme Server URL et choisissez OAuth.",
-            "finish": "Remplissez le formulaire et appuyez sur Create as a plugin.",
-            "signIn": "Connectez-vous à Hypha quand on vous le demande."
+            "finish": "Remplissez le formulaire et appuyez sur Create as a plugin."
           }
         },
-        "use": {
-          "title": "Utilisez-le dans une discussion",
-          "body": "Puis, dans une nouvelle discussion, tapez @ et sélectionnez <b>{name}</b>."
+        "grant": {
+          "title": "Accordez les autorisations",
+          "body": "Appuyez sur Continue to <b>{name}</b>. Connectez-vous à Hypha si on vous le demande, choisissez les autorisations souhaitées et approuvez. Vous revenez ensuite à ChatGPT."
+        },
+        "tryIt": {
+          "body": "Dans une nouvelle discussion, tapez @ et sélectionnez <b>{name}</b>. Puis demandez :"
         }
       },
       "claudeCode": {

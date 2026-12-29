@@ -143,7 +143,7 @@ const tryIt = (): Step => ({
   },
 });
 
-/** The cards of one app, in order. The last one always has the question to try. */
+/** The cards of one app, in order. The last one is always "Try it". */
 export function stepsFor(app: ConnectAgentAppId, mcpUrl: string): Step[] {
   switch (app) {
     case 'claude':
@@ -179,7 +179,7 @@ export function stepsFor(app: ConnectAgentAppId, mcpUrl: string): Step[] {
         {
           titleKey: 'steps.chatgpt.add.title',
           bodyKey: 'steps.chatgpt.add.body',
-          listKeys: ['add', 'name', 'address', 'finish', 'signIn'].map(
+          listKeys: ['add', 'name', 'address', 'finish'].map(
             (item) => `steps.chatgpt.add.list.${item}`,
           ),
           action: {
@@ -188,12 +188,13 @@ export function stepsFor(app: ConnectAgentAppId, mcpUrl: string): Step[] {
             labelKey: 'actions.openChatgpt',
           },
         },
-        // ChatGPT's "Try it": the question goes into the chat where Hypha was just picked.
         {
-          ...tryIt(),
-          titleKey: 'steps.chatgpt.use.title',
-          bodyKey: 'steps.chatgpt.use.body',
+          titleKey: 'steps.chatgpt.grant.title',
+          bodyKey: 'steps.chatgpt.grant.body',
+          action: { kind: 'next', labelKey: 'actions.doneNext' },
         },
+        // The question only reaches Hypha in a chat where it was picked with @.
+        { ...tryIt(), bodyKey: 'steps.chatgpt.tryIt.body' },
       ];
     case 'claude-code':
       return [

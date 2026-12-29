@@ -6842,13 +6842,15 @@
             "add": "Trykk Add, deretter Add custom MCP server.",
             "name": "Gi den navnet <b>{name}</b>.",
             "address": "Lim inn adressen som Server URL og velg OAuth.",
-            "finish": "Fyll ut skjemaet og trykk Create as a plugin.",
-            "signIn": "Logg inn på Hypha når du blir bedt om det."
+            "finish": "Fyll ut skjemaet og trykk Create as a plugin."
           }
         },
-        "use": {
-          "title": "Bruk den i en samtale",
-          "body": "Skriv deretter @ i en ny samtale og velg <b>{name}</b>."
+        "grant": {
+          "title": "Gi tillatelser",
+          "body": "Trykk Continue to <b>{name}</b>. Logg inn på Hypha hvis du blir bedt om det, velg tillatelsene du vil gi, og godkjenn. Deretter kommer du tilbake til ChatGPT."
+        },
+        "tryIt": {
+          "body": "Skriv @ i en ny samtale og velg <b>{name}</b>. Spør deretter:"
         }
       },
       "claudeCode": {

@@ -105,10 +105,7 @@ describe('connect-agent builders', () => {
     for (const app of CONNECT_AGENT_APPS) {
       const steps = stepsFor(app, MCP);
       expect(steps.length).toBeGreaterThanOrEqual(2);
-      expect(steps.at(-1)?.action).toMatchObject({
-        kind: 'copy',
-        value: TRY_QUESTION,
-      });
+      expect(steps.at(-1)?.titleKey).toBe('steps.tryIt.title');
       for (const step of steps) {
         expect(step.action.labelKey).toMatch(/^actions\./);
       }
