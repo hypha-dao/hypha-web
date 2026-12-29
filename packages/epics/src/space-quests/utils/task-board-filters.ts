@@ -176,8 +176,8 @@ function milestoneMatchesFilters(
 
 /**
  * The lanes with their matching tasks and milestones. A quest filter still
- * keeps an empty lane. Assignee, status, type and search drop lanes that have
- * no matching card.
+ * keeps an empty lane when kind is both. Assignee, status, type, search, and
+ * kind ≠ both drop lanes that have no matching card.
  */
 export function filterTaskBoardLanes(
   lanes: readonly SpaceTaskBoardLane[],

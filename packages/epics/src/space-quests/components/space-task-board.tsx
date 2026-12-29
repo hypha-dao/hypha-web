@@ -52,10 +52,12 @@ type BoardProps = { lang: Locale; spaceSlug: string };
 /**
  * Status row for the Task Board. Caps height and keeps overflow inside each
  * column so a tall DONE stack scrolls instead of clipping under the next lane.
+ * Horizontal scroll keeps all four columns reachable below the md breakpoint
+ * width where they no longer fit side by side.
  */
 const TASK_BOARD_STATUS_ROW_CLASS = cn(
   'flex w-full min-h-0 flex-col overflow-visible',
-  'md:h-[min(calc(100dvh-13rem),46rem)] md:max-h-[min(calc(100dvh-13rem),46rem)] md:min-h-[9rem] md:flex-row md:overflow-hidden',
+  'md:h-[min(calc(100dvh-13rem),46rem)] md:max-h-[min(calc(100dvh-13rem),46rem)] md:min-h-[9rem] md:flex-row md:overflow-x-auto md:overflow-y-hidden',
 );
 
 function TaskBoardSkeleton() {
@@ -124,11 +126,15 @@ function TaskBoardColumn({
   status,
   tasks,
   milestones,
+  labelMilestones,
 }: BoardProps & {
   lane: SpaceTaskBoardLane;
   status: QuestTaskStatus;
   tasks: readonly SpaceTaskBoardTask[];
+  /** Milestone cards shown in this column (already filtered). */
   milestones: readonly SpaceTaskBoardMilestone[];
+  /** Full quest milestones for task-card subtitles (never filter-shrunk). */
+  labelMilestones: readonly SpaceTaskBoardMilestone[];
 }) {
   const t = useTranslations('SpaceQuests');
   const columnRef = useRef<HTMLDivElement>(null);
@@ -197,7 +203,7 @@ function TaskBoardColumn({
             className={QUEST_TASK_CARD_CLASS}
             data-testid={`task-board-card-${task.slug}`}
           >
-            <QuestTaskCardContent task={task} milestones={lane.milestones} />
+            <QuestTaskCardContent task={task} milestones={labelMilestones} />
           </Link>
         ))}
         {cardCount === 0 ? (
@@ -241,6 +247,9 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
   const filters = availableTaskBoardFilters(allLanes, requestedFilters);
   const lanes = filterTaskBoardLanes(allLanes, filters);
   const counts = taskBoardCardCounts(lanes);
+  const labelMilestonesByLaneId = new Map(
+    allLanes.map((lane) => [lane.id, lane.milestones] as const),
+  );
   const statuses = QUEST_TASK_STATUSES.filter(
     (status) =>
       filters.status === TASK_BOARD_FILTER_ALL || status === filters.status,
@@ -321,6 +330,8 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
               const milestonesByStatus = milestonesByBoardColumn(
                 lane.milestones,
               );
+              const labelMilestones =
+                labelMilestonesByLaneId.get(lane.id) ?? lane.milestones;
               const laneCount = lane.tasks.length + lane.milestones.length;
               return (
                 <PipelineLaneSection
@@ -356,6 +367,7 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
                       'flex w-full min-w-0 bg-background',
                       TASK_BOARD_STATUS_ROW_CLASS,
                     )}
+                    data-testid={`task-board-status-row-${lane.slug}`}
                   >
                     {statuses.map((status) => (
                       <TaskBoardColumn
@@ -366,6 +378,7 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
                         status={status}
                         tasks={byStatus[status]}
                         milestones={milestonesByStatus[status]}
+                        labelMilestones={labelMilestones}
                       />
                     ))}
                   </div>

@@ -259,6 +259,23 @@ describe('SpaceTaskBoard', () => {
     expect(cards()).toEqual(['dig', 'test-ph', 'pump']);
     expect(screen.queryByTestId('task-board-milestone-5')).toBeNull();
     expect(screen.queryByText('Outline')).toBeNull();
+    // Filtered-out milestones must still label task cards.
+    expect(within(column('soil-todo')).getByText('M1 · Survey')).toBeTruthy();
+  });
+
+  it('keeps task milestone labels when a status filter excludes that milestone', () => {
+    open('?status=todo');
+    expect(screen.queryByTestId('task-board-milestone-5')).toBeNull();
+    expect(within(column('soil-todo')).getByText('Title of dig')).toBeTruthy();
+    expect(within(column('soil-todo')).getByText('M1 · Survey')).toBeTruthy();
+  });
+
+  it('keeps horizontal scroll on the status row so all columns stay reachable', () => {
+    render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+    const row = screen.getByTestId('task-board-status-row-soil');
+    expect(row.className).toMatch(/\bmd:overflow-x-auto\b/);
+    expect(row.className).toMatch(/\bmd:overflow-y-hidden\b/);
+    expect(row.className).not.toMatch(/\bmd:overflow-hidden\b/);
   });
 
   it('hides lanes without matching cards when a status filter is set', () => {

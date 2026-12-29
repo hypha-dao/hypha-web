@@ -69,6 +69,14 @@ const lanes: SpaceTaskBoardLane[] = [
     ],
     tasks: [],
   },
+  {
+    id: 3,
+    slug: 'empty',
+    name: 'Empty quest',
+    status: 'active',
+    milestones: [],
+    tasks: [],
+  },
 ];
 
 describe('task-board-filters', () => {
@@ -90,7 +98,11 @@ describe('task-board-filters', () => {
       lanes,
       EMPTY_SPACE_TASK_BOARD_FILTERS,
     );
-    expect(filtered.map((lane) => lane.slug)).toEqual(['soil', 'plan']);
+    expect(filtered.map((lane) => lane.slug)).toEqual([
+      'soil',
+      'plan',
+      'empty',
+    ]);
     expect(taskBoardCardCounts(filtered)).toEqual({ total: 4, done: 1 });
   });
 
@@ -119,6 +131,21 @@ describe('task-board-filters', () => {
     expect(filtered.map((lane) => [lane.slug, lane.milestones.length])).toEqual(
       [['soil', 0]],
     );
+  });
+
+  it('keeps an empty quest lane only when kind is both', () => {
+    const byQuest = filterTaskBoardLanes(lanes, {
+      ...EMPTY_SPACE_TASK_BOARD_FILTERS,
+      quest: 'empty',
+    });
+    expect(byQuest.map((lane) => lane.slug)).toEqual(['empty']);
+
+    const tasksOnly = filterTaskBoardLanes(lanes, {
+      ...EMPTY_SPACE_TASK_BOARD_FILTERS,
+      quest: 'empty',
+      kind: 'tasks',
+    });
+    expect(tasksOnly).toEqual([]);
   });
 
   it('maps milestone status onto the board columns for the status filter', () => {
