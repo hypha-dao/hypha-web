@@ -6,7 +6,7 @@ import {
   useAttachmentUpload,
   useJwt,
 } from '@hypha-platform/core/client';
-import { AddAttachment, Input, RichTextEditor } from '@hypha-platform/ui';
+import { AddAttachment, Input } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { Video } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -29,6 +29,7 @@ import {
   takeDroppedNoteFiles,
   videoUrlFromDropText,
 } from '../lib/deal-note-media';
+import { DealNoteEditor } from './deal-note-editor';
 
 const UPLOAD_BATCH = 5;
 
@@ -90,27 +91,9 @@ export function DealNoteComposer({
 }: DealNoteComposerProps) {
   const t = useTranslations('Pipeline');
   const tMedia = useTranslations('CoherenceTab');
-  const tAgreementFlow = useTranslations('AgreementFlow');
   const [dragOver, setDragOver] = React.useState(false);
   const [dropError, setDropError] = React.useState<string | null>(null);
   const dragDepth = React.useRef(0);
-  const translateEditor = React.useCallback(
-    (
-      key: string,
-      defaultValue: string | undefined,
-      interpolations?: Record<string, string | number>,
-    ) => {
-      const translationKey = `createAgreementBaseFields.editor.${key}`;
-      if (
-        typeof tAgreementFlow.has !== 'function' ||
-        !tAgreementFlow.has(translationKey)
-      ) {
-        return defaultValue ?? key;
-      }
-      return tAgreementFlow(translationKey, interpolations);
-    },
-    [tAgreementFlow],
-  );
   const videoProblem = showVideo ? signalVideoLinkProblem(videoUrl) : null;
   const reportOversized = (tooLarge: boolean) => {
     setDropError(
@@ -167,19 +150,11 @@ export function DealNoteComposer({
       className="flex w-full min-w-0 flex-col gap-3"
       data-testid="deal-note-composer"
     >
-      <div className="overflow-hidden rounded-none border border-border bg-background-2 shadow-none focus-within:border-foreground">
-        <RichTextEditor
-          editorRef={null}
-          bordered={false}
-          compactToolbar
-          editable={!disabled}
-          markdown={markdown}
-          translation={translateEditor}
-          placeholder={t('fields.notesPlaceholder')}
-          aria-label={t('fields.notes')}
-          onChange={onMarkdownChange}
-        />
-      </div>
+      <DealNoteEditor
+        markdown={markdown}
+        disabled={disabled}
+        onChange={onMarkdownChange}
+      />
       <section
         className={cn(
           'flex flex-col gap-6',

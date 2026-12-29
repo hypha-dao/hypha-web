@@ -2978,7 +2978,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Hold dette vinduet åpent til vi er ferdige.",
       "errorTitle": "Noe gikk galt",
-      "resetButton": "Tilbakestill"
+      "resetButton": "Tilbakestill",
+      "txSubmittedNotLinked": "Transaksjonen ble sendt, men er ikke knyttet til dette dokumentet ennå. Prøv å knytte på nytt — ikke publiser på nytt.",
+      "txSubmittedRetryLink": "Transaksjonen ble sendt. Prøv å knytte på nytt før du oppretter et nytt forslag.",
+      "linkingAgreement": "Knytter avtale...",
+      "retryLink": "Prøv tilknytning på nytt"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Oppretter avtale...",
@@ -5436,6 +5440,8 @@
       "batteryTitle": "{name}-batteri",
       "sharedOnward": "Delt med hjem i nærheten",
       "youAdded": "Du la til {value} kWh",
+      "notMember": "Du er ikke energimedlem i dette rommet ennå.",
+      "noMeter": "Ingen måler er koblet til kontoen din ennå.",
       "overThisPeriod": "I denne perioden",
       "kwhUnit": "kWh",
       "chartName": "Energi over tid",
@@ -5704,6 +5710,8 @@
       "spaceRequired": "Rom kreves for å opprette et forslag.",
       "executorNotLoaded": "Rommets executor er ikke lastet inn ennå. Prøv igjen om et øyeblikk.",
       "noEnergyCommunity": "Dette rommet har ikke et energifellesskap ennå, eller det synkroniseres fortsatt. Prøv igjen om et øyeblikk.",
+      "alreadyEnergyMember": "Denne adressen er allerede energimedlem i dette fellesskapet.",
+      "energyRosterUnavailable": "Fellesskapets målerliste kunne ikke lastes. Prøv igjen om et øyeblikk.",
       "stickyHeaders": {
         "addEnergyMember": "Opprett forslag om å legge til energimedlem",
         "enableEnergyCommunity": "Opprett forslag om å aktivere energifellesskap",
@@ -5765,6 +5773,7 @@
       "invalidAdminAddress": "Ugyldig administratoradresse",
       "mustBeInteger": "Må være et heltall",
       "wholeMeters": "Angi et helt antall målere",
+      "tooManyMeters": "Et medlem kan ha høyst {max} målere",
       "sourceNameRequired": "Kildenavn er påkrevd",
       "priceGreaterThanZero": "Angi en pris høyere enn 0 (maks 2 desimaler, f.eks. 0.11)",
       "addOwner": "Legg til minst én eier",
@@ -6648,7 +6657,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Lese områder",
-          "covers": "Detaljer om området, medlemmer, forslag, stemmene dine, signaler og diskusjoner, quester, Compass, Pipeline.",
+          "covers": "Detaljer om området, medlemmer, forslag, stemmene dine, signaler og diskusjoner, quester, Compass, Pipeline og meldingene dine (direkte, områder, økosystemer, nettverk).",
           "help": "Det den leser, sendes til leverandøren av KI-appen."
         },
         "agreementsVote": {
@@ -6834,11 +6843,20 @@
         },
         "add": {
           "title": "Legg den til i ChatGPT",
-          "body": "På nett: trykk Add, deretter Add custom MCP server. Lim inn adressen, velg OAuth, fyll inn installasjonsopplysningene og trykk Create as a plugin, og logg deretter inn på Hypha. Krever et Pro-, Business- eller Enterprise/Edu-abonnement."
+          "body": "På nett:",
+          "list": {
+            "add": "Trykk Add, deretter Add custom MCP server.",
+            "name": "Gi den navnet <b>{name}</b>.",
+            "address": "Lim inn adressen som Server URL og velg OAuth.",
+            "finish": "Fyll ut skjemaet og trykk Create as a plugin."
+          }
         },
-        "use": {
-          "title": "Installer den og velg den i en samtale",
-          "body": "Åpne den nye plugin-en i ChatGPT og installer den. Skriv deretter @ i en samtale og velg den."
+        "grant": {
+          "title": "Gi tillatelser",
+          "body": "Trykk Continue to <b>{name}</b>. Logg inn på Hypha hvis du blir bedt om det, velg tillatelsene du vil gi, og godkjenn. Deretter kommer du tilbake til ChatGPT."
+        },
+        "tryIt": {
+          "body": "Skriv @ i en ny samtale og velg <b>{name}</b>. Spør deretter:"
         }
       },
       "claudeCode": {
@@ -7080,5 +7098,97 @@
     "themeUnavailable": "Temaforslag er ikke tilgjengelige nå.",
     "themeFailed": "Kunne ikke lage et tema av det.",
     "themeUnreadable": "Forslaget var ikke et brukbart tema."
+  },
+  "Rsvp": {
+    "firstName": "Fornavn",
+    "lastName": "Etternavn",
+    "optional": "(valgfritt)",
+    "clearAnswer": "Fjern svaret",
+    "member": "Er du allerede Hypha-medlem?",
+    "signIn": "Logg inn",
+    "signInAgain": "Logg inn på nytt",
+    "signedInAs": "Logget inn som {email}.",
+    "signOut": "Logg ut",
+    "submit": "Jeg er med",
+    "saveChanges": "Lagre endringer",
+    "cancel": "Avbryt",
+    "saving": "Lagrer…",
+    "signingIn": "Venter på at du logger inn…",
+    "checking": "Sjekker kontoen din…",
+    "nextSignIn": "Deretter logger du inn for å bekrefte at det er deg. Er du ny, opprettes også Hypha-kontoen din.",
+    "createsAccount": "Dette oppretter også Hypha-kontoen din.",
+    "tryAgain": "Prøv igjen",
+    "support": "Kontakt support",
+    "closed": "Påmeldingen er stengt.",
+    "ended": "Dette arrangementet er over.",
+    "alreadyRegistered": "Allerede påmeldt?",
+    "languages": "Skjemaspråk",
+    "langOnly": "Dette skjemaet finnes bare på {language}.",
+    "langMissing": "Dette skjemaet finnes ikke på ditt språk. Det vises på {language}.",
+    "attendance": {
+      "label": "Kan du være med direkte, eller vil du ha opptaket?",
+      "live": "Jeg er med direkte",
+      "recording": "Send meg opptaket",
+      "both": "Begge deler"
+    },
+    "consents": {
+      "contact": "Hypha kan sende meg e-post om kommende arrangementer og nyheter. Jeg kan melde meg av når som helst."
+    },
+    "saved": {
+      "title": "Du er med, {name}!",
+      "attendance": {
+        "live": "Du deltar direkte.",
+        "recording": "Du har bedt om opptaket.",
+        "both": "Du deltar direkte, og du har bedt om opptaket."
+      },
+      "join": "Bli med på arrangementet",
+      "joinLive": "Vil du bli med direkte likevel? Få lenken!",
+      "noLink": "Lenken for å bli med vises her før arrangementet.",
+      "edit": "Endre svarene mine"
+    },
+    "account": {
+      "creating": "Fullfører kontoen din…",
+      "creatingHelp": "Plassen din er lagret. Dette kan ta et minutt, hold denne siden åpen.",
+      "names": "Plassen din er lagret. Fortell oss navnet ditt for å fullføre Hypha-kontoen.",
+      "finish": "Fullfør kontoen min",
+      "failed": "Plassen din er lagret, men Hypha-kontoen din er ikke fullført.",
+      "ready": "Hypha-kontoen din er klar.",
+      "readyHelp": "Du kan bruke den når du vil.",
+      "open": "Åpne Hypha",
+      "errors": {
+        "email_taken": "Det finnes allerede en Hypha-konto med denne e-postadressen. Logg inn med metoden du brukte første gang, og bekreft plassen din på nytt.",
+        "wallet_mismatch": "Denne e-postadressen tilhører en Hypha-konto med en annen wallet. Kontakt support, så løser vi det sammen med deg.",
+        "wallet_taken": "Denne walleten tilhører allerede en annen Hypha-konto. Kontakt support, så løser vi det sammen med deg.",
+        "email_required": "Innloggingen din har ingen e-postadresse. Logg inn med e-posten din, og bekreft plassen din på nytt.",
+        "unauthorized": "Økten din er utløpt. Logg inn på nytt for å fullføre.",
+        "later": "Dette tar lengre tid enn vanlig. Prøv igjen nå, eller kom tilbake til denne siden senere."
+      }
+    },
+    "errors": {
+      "required": "Fyll ut dette feltet.",
+      "answer": "Sjekk dette svaret.",
+      "check_failed": "Vi kunne ikke sjekke om du allerede er påmeldt.",
+      "form_changed": "Skjemaet ble endret mens du fylte det ut. Vi har beholdt svarene som fortsatt passer. Sjekk dem og send på nytt.",
+      "rsvp_closed": "Påmeldingen stengte før svarene dine kom fram, så de ble ikke lagret.",
+      "event_ended": "Dette arrangementet er over, så svarene dine ble ikke lagret.",
+      "event_not_found": "Dette arrangementet er ikke lenger tilgjengelig.",
+      "invalid_rsvp": "Noen svar kunne ikke lagres. Sjekk dem og send på nytt.",
+      "name_required": "Oppgi fornavn og etternavn.",
+      "email_required": "Innloggingen din har ingen e-postadresse, og vi trenger en for å melde deg på. Logg inn med e-posten din. Svarene dine er beholdt.",
+      "account_lookup_failed": "Vi kunne ikke lese kontoen din akkurat nå. Svarene dine er beholdt, send dem på nytt om litt.",
+      "unauthorized": "Økten din er utløpt. Logg inn på nytt. Svarene dine er beholdt.",
+      "rate_limited": "For mange forsøk. Vent {seconds} sekunder og prøv igjen. Svarene dine er beholdt.",
+      "network": "Vi fikk ikke kontakt. Sjekk nettforbindelsen og prøv igjen. Svarene dine er beholdt.",
+      "internal_error": "Noe gikk galt hos oss. Svarene dine er beholdt, prøv igjen."
+    },
+    "notFound": {
+      "title": "Vi fant ikke dette arrangementet",
+      "help": "Lenken kan være feil, eller arrangementet er ikke lenger offentlig.",
+      "home": "Gå til Hypha"
+    },
+    "loadFailed": {
+      "title": "Denne siden kunne ikke lastes",
+      "help": "Prøv igjen om litt."
+    }
   }
 }

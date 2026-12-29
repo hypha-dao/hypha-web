@@ -2979,7 +2979,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Houd dit venster open totdat we klaar zijn.",
       "errorTitle": "Er is iets misgegaan",
-      "resetButton": "Opnieuw instellen"
+      "resetButton": "Opnieuw instellen",
+      "txSubmittedNotLinked": "De transactie is verzonden, maar nog niet gekoppeld aan dit document. Probeer opnieuw te koppelen — publiceer niet opnieuw.",
+      "txSubmittedRetryLink": "De transactie is verzonden. Probeer opnieuw te koppelen voordat u een nieuw voorstel maakt.",
+      "linkingAgreement": "Overeenkomst koppelen...",
+      "retryLink": "Koppeling opnieuw proberen"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Overeenkomst maken...",
@@ -5437,6 +5441,8 @@
       "batteryTitle": "{name}-batterij",
       "sharedOnward": "Gedeeld met huizen in de buurt",
       "youAdded": "Je voegde {value} kWh toe",
+      "notMember": "Je bent nog geen energielid van deze space.",
+      "noMeter": "Er is nog geen meter aan je account gekoppeld.",
       "overThisPeriod": "In deze periode",
       "kwhUnit": "kWh",
       "chartName": "Energie in de tijd",
@@ -5705,6 +5711,8 @@
       "spaceRequired": "Voor het maken van een voorstel is ruimte nodig.",
       "executorNotLoaded": "De ruimte-uitvoerder is nog niet geladen. Probeer het over enkele ogenblikken opnieuw.",
       "noEnergyCommunity": "Deze ruimte heeft nog geen energiegemeenschap, of is nog steeds aan het synchroniseren. Probeer het over enkele ogenblikken opnieuw.",
+      "alreadyEnergyMember": "Dit adres is al energielid van deze gemeenschap.",
+      "energyRosterUnavailable": "De meterlijst van de gemeenschap kon niet worden geladen. Probeer het over enkele ogenblikken opnieuw.",
       "stickyHeaders": {
         "addEnergyMember": "Creëer voorstel voor energielid toevoegen",
         "enableEnergyCommunity": "Maak een voorstel voor de Enable Energy Community",
@@ -5766,6 +5774,7 @@
       "invalidAdminAddress": "Ongeldig beheerdersadres",
       "mustBeInteger": "Moet een geheel getal zijn",
       "wholeMeters": "Voer een geheel aantal meters in",
+      "tooManyMeters": "Een lid kan maximaal {max} meters hebben",
       "sourceNameRequired": "Bronnaam is vereist",
       "priceGreaterThanZero": "Voer een prijs in die groter is dan 0 (max. 2 decimalen, bijvoorbeeld 0,11)",
       "addOwner": "Voeg ten minste één eigenaar toe",
@@ -6649,7 +6658,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lezen",
-          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass, Pipeline.",
+          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass, Pipeline en je Berichten (direct, spaces, ecosystemen, netwerk).",
           "help": "Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app."
         },
         "agreementsVote": {
@@ -6835,11 +6844,20 @@
         },
         "add": {
           "title": "Voeg het toe in ChatGPT",
-          "body": "Op het web: kies Add, dan Add custom MCP server. Plak het adres, kies OAuth, vul de installatiegegevens in en kies Create as a plugin, log daarna in bij Hypha. Vereist een Pro-, Business- of Enterprise/Edu-abonnement."
+          "body": "Op het web:",
+          "list": {
+            "add": "Kies Add, dan Add custom MCP server.",
+            "name": "Noem het <b>{name}</b>.",
+            "address": "Plak het adres als Server URL en kies OAuth.",
+            "finish": "Vul het formulier in en kies Create as a plugin."
+          }
         },
-        "use": {
-          "title": "Installeer hem en kies hem in een chat",
-          "body": "Open je nieuwe plugin in ChatGPT en installeer hem. Typ daarna in een chat @ en kies hem."
+        "grant": {
+          "title": "Geef toestemming",
+          "body": "Kies Continue to <b>{name}</b>. Log in bij Hypha als daarom wordt gevraagd, kies de rechten die je wilt geven en keur goed. Daarna keer je terug naar ChatGPT."
+        },
+        "tryIt": {
+          "body": "Typ in een nieuwe chat @ en kies <b>{name}</b>. Vraag dan:"
         }
       },
       "claudeCode": {
@@ -7081,5 +7099,97 @@
     "themeUnavailable": "Themavoorstellen zijn nu niet beschikbaar.",
     "themeFailed": "Hier kon geen thema van gemaakt worden.",
     "themeUnreadable": "Het voorstel was geen bruikbaar thema."
+  },
+  "Rsvp": {
+    "firstName": "Voornaam",
+    "lastName": "Achternaam",
+    "optional": "(optioneel)",
+    "clearAnswer": "Antwoord wissen",
+    "member": "Al lid van Hypha?",
+    "signIn": "Inloggen",
+    "signInAgain": "Opnieuw inloggen",
+    "signedInAs": "Ingelogd als {email}.",
+    "signOut": "Uitloggen",
+    "submit": "Ik doe mee",
+    "saveChanges": "Wijzigingen opslaan",
+    "cancel": "Annuleren",
+    "saving": "Opslaan…",
+    "signingIn": "Wachten tot je inlogt…",
+    "checking": "Je account wordt gecontroleerd…",
+    "nextSignIn": "Hierna log je in om te bevestigen dat jij het bent. Ben je nieuw, dan wordt zo ook je Hypha-account gemaakt.",
+    "createsAccount": "Zo wordt ook je Hypha-account gemaakt.",
+    "tryAgain": "Opnieuw proberen",
+    "support": "Contact met support",
+    "closed": "De inschrijving is gesloten.",
+    "ended": "Dit evenement is voorbij.",
+    "alreadyRegistered": "Al ingeschreven?",
+    "languages": "Taal van het formulier",
+    "langOnly": "Dit formulier is alleen beschikbaar in deze taal: {language}.",
+    "langMissing": "Dit formulier is niet beschikbaar in jouw taal. Getoonde taal: {language}.",
+    "attendance": {
+      "label": "Kun je live meedoen, of wil je de opname?",
+      "live": "Ik ben er live bij",
+      "recording": "Ik wil de opname ontvangen",
+      "both": "Allebei"
+    },
+    "consents": {
+      "contact": "Hypha mag me e-mails sturen over toekomstige evenementen en nieuws. Ik kan me op elk moment uitschrijven."
+    },
+    "saved": {
+      "title": "Je bent erbij, {name}!",
+      "attendance": {
+        "live": "Je doet live mee.",
+        "recording": "Je hebt om de opname gevraagd.",
+        "both": "Je doet live mee en je hebt om de opname gevraagd."
+      },
+      "join": "Deelnemen aan het evenement",
+      "joinLive": "Toch live meedoen? Haal de link op!",
+      "noLink": "De link om deel te nemen verschijnt hier voor het evenement.",
+      "edit": "Mijn antwoorden wijzigen"
+    },
+    "account": {
+      "creating": "Je account wordt afgerond…",
+      "creatingHelp": "Je plek is opgeslagen. Dit kan een minuut duren, houd deze pagina open.",
+      "names": "Je plek is opgeslagen. Vertel ons je naam om je Hypha-account af te ronden.",
+      "finish": "Mijn account afronden",
+      "failed": "Je plek is opgeslagen, maar je Hypha-account is nog niet af.",
+      "ready": "Je Hypha-account is klaar.",
+      "readyHelp": "Je kunt het gebruiken wanneer je wilt.",
+      "open": "Hypha openen",
+      "errors": {
+        "email_taken": "Er is al een Hypha-account met dit e-mailadres. Log in met de methode die je de eerste keer gebruikte en bevestig je plek opnieuw.",
+        "wallet_mismatch": "Dit e-mailadres hoort bij een Hypha-account met een andere wallet. Neem contact op met support, dan lossen we het samen op.",
+        "wallet_taken": "Deze wallet hoort al bij een ander Hypha-account. Neem contact op met support, dan lossen we het samen op.",
+        "email_required": "Je login heeft geen e-mailadres. Log in met je e-mail en bevestig je plek opnieuw.",
+        "unauthorized": "Je sessie is verlopen. Log opnieuw in om af te ronden.",
+        "later": "Dit duurt langer dan normaal. Probeer het nu opnieuw, of kom later terug naar deze pagina."
+      }
+    },
+    "errors": {
+      "required": "Vul dit in.",
+      "answer": "Controleer dit antwoord.",
+      "check_failed": "We konden niet nagaan of je al bent ingeschreven.",
+      "form_changed": "Dit formulier is gewijzigd terwijl je het invulde. We hebben de antwoorden bewaard die nog passen. Controleer ze en verstuur het opnieuw.",
+      "rsvp_closed": "De inschrijving sloot voordat je antwoorden aankwamen, dus ze zijn niet opgeslagen.",
+      "event_ended": "Dit evenement is voorbij, dus je antwoorden zijn niet opgeslagen.",
+      "event_not_found": "Dit evenement is niet meer beschikbaar.",
+      "invalid_rsvp": "Sommige antwoorden konden niet worden opgeslagen. Controleer ze en verstuur het opnieuw.",
+      "name_required": "Vul je voor- en achternaam in.",
+      "email_required": "Je login heeft geen e-mailadres, en dat hebben we nodig om je in te schrijven. Log in met je e-mail. Je antwoorden zijn bewaard.",
+      "account_lookup_failed": "We konden je account nu niet lezen. Je antwoorden zijn bewaard, verstuur ze zo opnieuw.",
+      "unauthorized": "Je sessie is verlopen. Log opnieuw in. Je antwoorden zijn bewaard.",
+      "rate_limited": "Te veel pogingen. Wacht {seconds} seconden en probeer het opnieuw. Je antwoorden zijn bewaard.",
+      "network": "Geen verbinding. Controleer je internet en probeer het opnieuw. Je antwoorden zijn bewaard.",
+      "internal_error": "Er ging iets mis aan onze kant. Je antwoorden zijn bewaard, probeer het opnieuw."
+    },
+    "notFound": {
+      "title": "We konden dit evenement niet vinden",
+      "help": "De link klopt misschien niet, of het evenement is niet meer openbaar.",
+      "home": "Naar Hypha"
+    },
+    "loadFailed": {
+      "title": "Deze pagina kon niet worden geladen",
+      "help": "Probeer het zo opnieuw."
+    }
   }
 }

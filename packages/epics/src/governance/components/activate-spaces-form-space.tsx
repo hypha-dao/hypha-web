@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { Form, Separator, Button } from '@hypha-platform/ui';
 import { SpaceLoadingBackdrop } from '../../spaces/components/space-loading-backdrop';
 import { CreateAgreementBaseFields } from '../../agreements';
+import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
 import { useConfig } from 'wagmi';
 import { useParams } from 'next/navigation';
 import { useAssets, useFundWallet } from '../../treasury';
@@ -86,8 +87,16 @@ export const ActivateSpacesFormSpace = ({
     address: spaceDetails?.executor as `0x${string}`,
   });
 
-  const { activateSpaces, reset, currentAction, isError, isPending, progress } =
-    useActivateSpacesOrchestrator({ authToken: jwt, config });
+  const {
+    activateSpaces,
+    reset,
+    retryLink,
+    pendingOnChainLink,
+    currentAction,
+    isError,
+    isPending,
+    progress,
+  } = useActivateSpacesOrchestrator({ authToken: jwt, config });
   const resolver = useLocalizedProposalResolver(
     combinedSchemaActivateSpaces,
     tAgreementFlow,
@@ -145,6 +154,10 @@ export const ActivateSpacesFormSpace = ({
   const total = watchedPaymentToken === 'USDC' ? totalUSDC : totalHYPHA;
 
   const handleCreate = async (data: FormValues) => {
+    if (pendingOnChainLink) {
+      await retryLink();
+      return;
+    }
     if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (!web3SpaceId || spaceId === undefined) return;
 
@@ -175,7 +188,7 @@ export const ActivateSpacesFormSpace = ({
       keepWindowOpenMessage={tAgreementFlow('loadingBackdrop.keepWindowOpen')}
       fullHeight={true}
       progress={progress}
-      isLoading={isPending || insufficientFunds}
+      isLoading={isPending || isError || insufficientFunds}
       message={
         insufficientFunds ? (
           <div className="flex flex-col text-center gap-2 justify-center items-center">
@@ -202,10 +215,13 @@ export const ActivateSpacesFormSpace = ({
             </Button>
           </div>
         ) : isError ? (
-          <div className="flex flex-col">
-            <div>{tSpaces('errorOhSnap')}</div>
-            <Button onClick={reset}>{tSpaces('reset')}</Button>
-          </div>
+          <ProposalPublishStatusMessage
+            isError={isError}
+            pendingOnChainLink={pendingOnChainLink}
+            currentAction={currentAction}
+            onReset={reset}
+            onRetryLink={retryLink}
+          />
         ) : (
           <div>{currentAction}</div>
         )

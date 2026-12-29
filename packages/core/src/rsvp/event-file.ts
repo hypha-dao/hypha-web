@@ -49,6 +49,33 @@ export const rsvpEventFileSchema = z
 
 export type RsvpEventFile = z.infer<typeof rsvpEventFileSchema>;
 
+/** Each step is a button on the page. */
+const MAX_SCALE_STEPS = 20;
+
+/**
+ * Scales too long for the page. Checked when an event is loaded, not when it is read, and not for a
+ * scale the event already has: its guests must still be able to change their RSVP.
+ */
+export function rsvpScaleProblems(
+  next: RsvpForm,
+  current: RsvpForm | null = null,
+): string[] {
+  return next.questions.flatMap((question) => {
+    if (question.type !== 'scale') return [];
+    const { key, min, max } = question;
+    const kept = current?.questions.some(
+      (old) =>
+        old.type === 'scale' &&
+        old.key === key &&
+        old.min === min &&
+        old.max === max,
+    );
+    return max - min > MAX_SCALE_STEPS && !kept
+      ? [`the scale ${key} has more than ${MAX_SCALE_STEPS} steps`]
+      : [];
+  });
+}
+
 /**
  * Why a file cannot replace the stored event. A question or an option goes away only when no
  * guest has answered it or is filling in the form: before the event opens, or once it is closed

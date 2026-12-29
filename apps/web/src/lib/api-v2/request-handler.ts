@@ -243,6 +243,7 @@ export function createApiV2(deps: ApiV2Deps) {
       scope: options.scope ?? API_V2_SCOPE,
       // No channel in the URL: the request is served on the app's own channel.
       allowedScopes: active.allowedScopes,
+      resourceMetadataUrl: active.resourceMetadataUrl,
     };
     const authorized = await authorizeRequest(request, surface, {
       config: {
@@ -343,5 +344,26 @@ export function createApiV2(deps: ApiV2Deps) {
     return build(handler, { ...options, body: true });
   }
 
-  return { route: Object.assign(get, { post }) };
+  /**
+   * The protected-resource metadata (RFC 9728): public, no token. 404 while the API does not exist
+   * here and on any host but the resource's own (a client refuses a document whose `resource` is
+   * not the address it started from); 503 while the API is switched off, as its routes.
+   */
+  const metadata = withV2Headers(async (request: Request) => {
+    const { active } = deps.getConfig();
+    const host = (
+      request.headers.get('host') ?? new URL(request.url).host
+    ).toLowerCase();
+    if (!active || host !== active.host) return notFound();
+    if (!(await deps.resourceEnabled(active.audience))) return unavailable();
+    return json(200, {
+      resource: active.audience,
+      authorization_servers: [active.issuer],
+      scopes_supported: [...active.scopesSupported],
+      bearer_methods_supported: ['header'],
+      resource_name: 'Hypha',
+    });
+  }, unhandled);
+
+  return { route: Object.assign(get, { post }), metadata };
 }

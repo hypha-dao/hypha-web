@@ -33,6 +33,8 @@ export type SpaceEnergyTelemetryResponse = {
   productionBySource: EnergyTelemetrySourceSeries[];
   batteryDischargeBySource?: EnergyTelemetrySourceSeries[];
   memberConsumptionKwh?: number[];
+  /** Lowercased wallet that `memberConsumptionKwh` belongs to. */
+  memberScope?: string;
   gridImportKwh: number[];
   gridExportKwh: number[];
   totals: {
@@ -178,6 +180,20 @@ function startTelemetryRequest(
   return entry;
 }
 
+function telemetryMemberQuery(member?: string | null): string {
+  if (!member || !/^0x[a-fA-F0-9]{40}$/.test(member)) return '';
+  return `&member=${encodeURIComponent(member.toLowerCase())}`;
+}
+
+function telemetryDeviceIdsQuery(deviceIds?: number[] | null): string {
+  if (!deviceIds || deviceIds.length === 0) return '';
+  const ids = [
+    ...new Set(deviceIds.filter((id) => Number.isInteger(id) && id > 0)),
+  ].sort((left, right) => left - right);
+  if (ids.length === 0) return '';
+  return `&deviceIds=${encodeURIComponent(ids.join(','))}`;
+}
+
 export const useSpaceEnergyTelemetry = (
   period: TelemetryPeriod,
   spaceSlug: string | undefined,
@@ -185,24 +201,26 @@ export const useSpaceEnergyTelemetry = (
     enabled = true,
     refreshInterval = TELEMETRY_REFRESH_INTERVAL_MS,
     member,
+    deviceIds,
   }: {
     enabled?: boolean;
     refreshInterval?: number;
     member?: string | null;
+    deviceIds?: number[] | null;
   } = {},
 ) => {
   const { getAccessToken, isLoading: isAuthLoading } = useAuthentication();
 
   const endpoint = React.useMemo(() => {
     if (!enabled || isAuthLoading || !spaceSlug?.trim()) return null;
-    const memberQuery =
-      member && /^0x[a-fA-F0-9]{40}$/.test(member)
-        ? `&member=${encodeURIComponent(member.toLowerCase())}`
-        : '';
+    const memberQuery = telemetryMemberQuery(member);
+    const deviceQuery = telemetryDeviceIdsQuery(deviceIds);
     return `/api/v1/spaces/${encodeURIComponent(
       spaceSlug,
-    )}/energy/telemetry?period=${encodeURIComponent(period)}${memberQuery}`;
-  }, [enabled, isAuthLoading, member, period, spaceSlug]);
+    )}/energy/telemetry?period=${encodeURIComponent(
+      period,
+    )}${memberQuery}${deviceQuery}`;
+  }, [deviceIds, enabled, isAuthLoading, member, period, spaceSlug]);
 
   React.useEffect(() => {
     if (!endpoint) return;

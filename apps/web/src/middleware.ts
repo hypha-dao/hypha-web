@@ -367,6 +367,7 @@ export const config = {
     // with no function run; without this they are redirected to /<locale>/... and end in a 404.
     // `vendor/` — self-hosted third-party assets in public/ (#2563: MediaPipe WASM and model).
     // `call-backgrounds/` — built-in call background images in public/ (#2563).
-    '/((?!_matrix|auth/client-icon/|api/auth/|mcp|placeholder|icon|brand|onesignal|.well-known|geo|vendor/|call-backgrounds/|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt).*)',
+    // `event-pages/` — images of the hosted event pages in public/ (#3087).
+    '/((?!_matrix|auth/client-icon/|api/auth/|mcp|placeholder|icon|brand|onesignal|.well-known|geo|vendor/|call-backgrounds/|event-pages/|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt).*)',
   ],
 };

@@ -43,7 +43,7 @@ function SignalDescriptionLink({
 }
 
 /** Body sized to sit with the page meta: 14px text, headings a step or two up. */
-const SIGNAL_DESCRIPTION_COMPONENTS: MarkdownComponents = {
+export const SIGNAL_DESCRIPTION_COMPONENTS = {
   h1: ({ children }: MarkdownChildren) => (
     <h1 className={cn(SIGNAL_SECTION_TITLE_CLASS, 'text-4')}>{children}</h1>
   ),
@@ -85,7 +85,7 @@ const SIGNAL_DESCRIPTION_COMPONENTS: MarkdownComponents = {
   u: ({ children }: MarkdownChildren) => (
     <u className="underline underline-offset-2">{children}</u>
   ),
-};
+} satisfies MarkdownComponents;
 
 function SignalDescriptionFallback() {
   return (

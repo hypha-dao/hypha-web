@@ -67,16 +67,41 @@ describe('isEnergyTelemetryCacheUsable', () => {
 
   it('builds the shared space/home telemetry cache key', () => {
     expect(energyTelemetrySwrCacheKey(2, '2m')).toBe(
-      'energy-telemetry:v7:2:2m',
+      'energy-telemetry:v11:2:2m:azure',
+    );
+    expect(energyTelemetrySwrCacheKey(2, '2m', null, null, 2)).toBe(
+      'energy-telemetry:v11:2:2m:hypha-api:2',
     );
     expect(
       energyTelemetrySwrCacheKey(
         2,
         '30d',
         '0x1111111111111111111111111111111111111111',
+        null,
+        2,
       ),
     ).toBe(
-      'energy-telemetry:v7:2:30d:m:0x1111111111111111111111111111111111111111',
+      'energy-telemetry:v11:2:30d:hypha-api:2:m:0x1111111111111111111111111111111111111111',
+    );
+    expect(
+      energyTelemetrySwrCacheKey(
+        9,
+        '7d',
+        '0x1111111111111111111111111111111111111111',
+        [1, 1, 11],
+        6,
+      ),
+    ).toBe(
+      'energy-telemetry:v11:9:7d:hypha-api:6:m:0x1111111111111111111111111111111111111111:d:1,11',
+    );
+    expect(energyTelemetrySwrCacheKey(9, '7d', null, [1], 6)).toBe(
+      'energy-telemetry:v11:9:7d:hypha-api:6:d:1',
+    );
+    expect(energyTelemetrySwrCacheKey(6, '7d')).toBe(
+      'energy-telemetry:v11:6:7d:azure',
+    );
+    expect(energyTelemetrySwrCacheKey(0, '7d', null, null, 10)).toBe(
+      'energy-telemetry:v11:0:7d:hypha-api:10',
     );
   });
 

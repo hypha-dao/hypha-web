@@ -28,6 +28,7 @@ import {
   useSyncProposalFormIds,
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
+import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
 import { schemaRedeemTokens } from '../../agreements/plugins/redeem-tokens/validation';
 import {
   RedeemSubmitGuardProvider,
@@ -67,6 +68,8 @@ const CreateRedeemTokensFormInner = ({
   const {
     createRedeemTokens,
     reset,
+    retryLink,
+    pendingOnChainLink,
     currentAction,
     isError,
     isPending,
@@ -112,6 +115,10 @@ const CreateRedeemTokensFormInner = ({
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
 
   const handleCreate = async (data: FormValues) => {
+    if (pendingOnChainLink) {
+      await retryLink();
+      return;
+    }
     if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (!redeemGuard.canSubmit) {
       form.setError('root', {
@@ -215,9 +222,17 @@ const CreateRedeemTokensFormInner = ({
       keepWindowOpenMessage={tAgreementFlow('loadingBackdrop.keepWindowOpen')}
       fullHeight={true}
       progress={progress}
-      isLoading={isPending}
+      isLoading={isPending || isError}
       message={
-        isError ? (
+        pendingOnChainLink ? (
+          <ProposalPublishStatusMessage
+            isError={isError}
+            pendingOnChainLink={pendingOnChainLink}
+            currentAction={currentAction}
+            onReset={reset}
+            onRetryLink={retryLink}
+          />
+        ) : isError ? (
           <div className="flex flex-col">
             <div>{tAgreementFlow('loadingBackdrop.errorTitle')}</div>
             {form.formState.errors.root?.message ? (

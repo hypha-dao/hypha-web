@@ -2407,7 +2407,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Gardez cette fenêtre ouverte jusqu’à la fin.",
       "errorTitle": "Une erreur s’est produite",
-      "resetButton": "Réinitialiser"
+      "resetButton": "Réinitialiser",
+      "txSubmittedNotLinked": "La transaction a été soumise, mais elle n’est pas encore liée à ce document. Réessayez la liaison — ne publiez pas à nouveau.",
+      "txSubmittedRetryLink": "La transaction a été soumise. Réessayez la liaison avant d’en créer une autre.",
+      "linkingAgreement": "Liaison de l’accord...",
+      "retryLink": "Réessayer la liaison"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Création de l'accord...",
@@ -5431,6 +5435,8 @@
       "batteryTitle": "Batterie de {name}",
       "sharedOnward": "Partagé avec les maisons voisines",
       "youAdded": "Vous avez ajouté {value} kWh",
+      "notMember": "Vous n’êtes pas encore membre énergie de cet espace.",
+      "noMeter": "Aucun compteur n’est encore associé à votre compte.",
       "overThisPeriod": "Sur cette période",
       "kwhUnit": "kWh",
       "chartName": "Énergie dans le temps",
@@ -5699,6 +5705,8 @@
       "spaceRequired": "L'espace est requis pour créer une proposition.",
       "executorNotLoaded": "L'exécuteur de l'espace n'est pas encore chargé. Veuillez réessayer dans un instant.",
       "noEnergyCommunity": "Cet espace n'a pas encore de communauté énergétique, ou elle est encore en cours de synchronisation. Veuillez réessayer dans un instant.",
+      "alreadyEnergyMember": "Cette adresse est déjà membre énergie de cette communauté.",
+      "energyRosterUnavailable": "La liste des compteurs de la communauté n'a pas pu être chargée. Veuillez réessayer dans un instant.",
       "stickyHeaders": {
         "addEnergyMember": "Créer une proposition d'ajout de membre énergie",
         "enableEnergyCommunity": "Créer une proposition d'activation de communauté énergétique",
@@ -5760,6 +5768,7 @@
       "invalidAdminAddress": "Adresse admin invalide",
       "mustBeInteger": "Doit être un entier",
       "wholeMeters": "Saisissez un nombre entier de compteurs",
+      "tooManyMeters": "Un membre peut avoir au plus {max} compteurs",
       "sourceNameRequired": "Le nom de la source est requis",
       "priceGreaterThanZero": "Saisissez un prix supérieur à 0 (2 décimales max., ex. 0,11)",
       "addOwner": "Ajoutez au moins un propriétaire",
@@ -6643,7 +6652,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Lire les espaces",
-          "covers": "Détails de l’espace, membres, propositions, vos votes, signaux et discussions, quêtes, Compass, Pipeline.",
+          "covers": "Détails de l’espace, membres, propositions, vos votes, signaux et discussions, quêtes, Compass, Pipeline, et vos Messages (directs, espaces, écosystèmes, réseau).",
           "help": "Ce qu’elle lit est envoyé au fournisseur de l’application d’IA."
         },
         "agreementsVote": {
@@ -6829,11 +6838,20 @@
         },
         "add": {
           "title": "Ajoutez-la dans ChatGPT",
-          "body": "Sur le web : appuyez sur Add, puis Add custom MCP server. Collez l’adresse, choisissez OAuth, renseignez les informations d’installation et appuyez sur Create as a plugin, puis connectez-vous à Hypha. Nécessite un forfait Pro, Business ou Enterprise/Edu."
+          "body": "Sur le web :",
+          "list": {
+            "add": "Appuyez sur Add, puis Add custom MCP server.",
+            "name": "Nommez-le <b>{name}</b>.",
+            "address": "Collez l’adresse comme Server URL et choisissez OAuth.",
+            "finish": "Remplissez le formulaire et appuyez sur Create as a plugin."
+          }
         },
-        "use": {
-          "title": "Installez-le et choisissez-le dans une discussion",
-          "body": "Ouvrez votre nouveau plugin dans ChatGPT et installez-le. Puis, dans une discussion, tapez @ et sélectionnez-le."
+        "grant": {
+          "title": "Accordez les autorisations",
+          "body": "Appuyez sur Continue to <b>{name}</b>. Connectez-vous à Hypha si on vous le demande, choisissez les autorisations souhaitées et approuvez. Vous revenez ensuite à ChatGPT."
+        },
+        "tryIt": {
+          "body": "Dans une nouvelle discussion, tapez @ et sélectionnez <b>{name}</b>. Puis demandez :"
         }
       },
       "claudeCode": {
@@ -7075,5 +7093,97 @@
     "themeUnavailable": "Les propositions de thème ne sont pas disponibles pour le moment.",
     "themeFailed": "Un thème n'a pas pu être créé à partir de cela.",
     "themeUnreadable": "La proposition n'était pas un thème utilisable."
+  },
+  "Rsvp": {
+    "firstName": "Prénom",
+    "lastName": "Nom",
+    "optional": "(facultatif)",
+    "clearAnswer": "Effacer la réponse",
+    "member": "Déjà membre de Hypha ?",
+    "signIn": "Se connecter",
+    "signInAgain": "Se reconnecter",
+    "signedInAs": "Connecté avec {email}.",
+    "signOut": "Se déconnecter",
+    "submit": "Je participe",
+    "saveChanges": "Enregistrer les modifications",
+    "cancel": "Annuler",
+    "saving": "Enregistrement…",
+    "signingIn": "En attente de votre connexion…",
+    "checking": "Vérification de votre compte…",
+    "nextSignIn": "Ensuite, vous vous connectez pour confirmer que c’est bien vous. Si c’est la première fois, cela crée aussi votre compte Hypha.",
+    "createsAccount": "Cela crée aussi votre compte Hypha.",
+    "tryAgain": "Réessayer",
+    "support": "Contacter l’assistance",
+    "closed": "Les inscriptions sont closes.",
+    "ended": "Cet événement est terminé.",
+    "alreadyRegistered": "Déjà inscrit ?",
+    "languages": "Langue du formulaire",
+    "langOnly": "Ce formulaire est disponible uniquement dans cette langue : {language}.",
+    "langMissing": "Ce formulaire n’est pas disponible dans votre langue. Langue affichée : {language}.",
+    "attendance": {
+      "label": "Pouvez-vous participer en direct, ou préférez-vous l’enregistrement ?",
+      "live": "Je serai là en direct",
+      "recording": "Je veux recevoir l’enregistrement",
+      "both": "Les deux"
+    },
+    "consents": {
+      "contact": "Hypha peut m’envoyer des e-mails sur ses prochains événements et ses actualités. Je peux me désabonner à tout moment."
+    },
+    "saved": {
+      "title": "C’est noté, {name} !",
+      "attendance": {
+        "live": "Vous participez en direct.",
+        "recording": "Vous avez demandé l’enregistrement.",
+        "both": "Vous participez en direct et vous avez demandé l’enregistrement."
+      },
+      "join": "Rejoindre l’événement",
+      "joinLive": "Finalement, envie de participer en direct ? Obtenez le lien !",
+      "noLink": "Le lien pour participer apparaîtra ici avant l’événement.",
+      "edit": "Modifier mes réponses"
+    },
+    "account": {
+      "creating": "Finalisation de votre compte…",
+      "creatingHelp": "Votre place est enregistrée. Cela peut prendre une minute, gardez cette page ouverte.",
+      "names": "Votre place est enregistrée. Pour finaliser votre compte Hypha, indiquez votre nom.",
+      "finish": "Finaliser mon compte",
+      "failed": "Votre place est enregistrée, mais votre compte Hypha n’est pas finalisé.",
+      "ready": "Votre compte Hypha est prêt.",
+      "readyHelp": "Vous pouvez l’utiliser quand vous voulez.",
+      "open": "Ouvrir Hypha",
+      "errors": {
+        "email_taken": "Un compte Hypha existe déjà avec cet e-mail. Connectez-vous avec la méthode utilisée la première fois, puis confirmez à nouveau votre place.",
+        "wallet_mismatch": "Cet e-mail appartient à un compte Hypha avec un autre wallet. Contactez l’assistance pour que nous réglions cela avec vous.",
+        "wallet_taken": "Ce wallet appartient déjà à un autre compte Hypha. Contactez l’assistance pour que nous réglions cela avec vous.",
+        "email_required": "Votre connexion n’a pas d’adresse e-mail. Connectez-vous avec votre e-mail, puis confirmez à nouveau votre place.",
+        "unauthorized": "Votre session a expiré. Reconnectez-vous pour terminer.",
+        "later": "Cela prend plus de temps que d’habitude. Réessayez maintenant ou revenez sur cette page plus tard."
+      }
+    },
+    "errors": {
+      "required": "Veuillez remplir ce champ.",
+      "answer": "Veuillez vérifier cette réponse.",
+      "check_failed": "Nous n’avons pas pu vérifier si vous êtes déjà inscrit.",
+      "form_changed": "Ce formulaire a changé pendant que vous le remplissiez. Nous avons gardé les réponses encore valables. Vérifiez-les et renvoyez-le.",
+      "rsvp_closed": "Les inscriptions ont fermé avant l’arrivée de vos réponses, elles n’ont donc pas été enregistrées.",
+      "event_ended": "Cet événement est terminé, vos réponses n’ont donc pas été enregistrées.",
+      "event_not_found": "Cet événement n’est plus disponible.",
+      "invalid_rsvp": "Certaines réponses n’ont pas pu être enregistrées. Vérifiez-les et renvoyez-les.",
+      "name_required": "Indiquez votre prénom et votre nom.",
+      "email_required": "Votre connexion n’a pas d’adresse e-mail, et il nous en faut une pour vous inscrire. Connectez-vous avec votre e-mail. Vos réponses sont conservées.",
+      "account_lookup_failed": "Nous n’avons pas pu lire votre compte pour l’instant. Vos réponses sont conservées, renvoyez-les dans un moment.",
+      "unauthorized": "Votre session a expiré. Reconnectez-vous. Vos réponses sont conservées.",
+      "rate_limited": "Trop de tentatives. Attendez {seconds} secondes et réessayez. Vos réponses sont conservées.",
+      "network": "Connexion impossible. Vérifiez votre accès à internet et réessayez. Vos réponses sont conservées.",
+      "internal_error": "Un problème est survenu de notre côté. Vos réponses sont conservées, réessayez."
+    },
+    "notFound": {
+      "title": "Nous n’avons pas trouvé cet événement",
+      "help": "Le lien est peut-être incorrect, ou l’événement n’est plus public.",
+      "home": "Aller sur Hypha"
+    },
+    "loadFailed": {
+      "title": "Cette page n’a pas pu être chargée",
+      "help": "Réessayez dans un moment."
+    }
   }
 }

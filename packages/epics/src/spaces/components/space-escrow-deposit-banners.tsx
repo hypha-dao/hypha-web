@@ -6,6 +6,7 @@ import {
   useSpaceDetailsWeb3Rpc,
   usePendingEscrowDeposits,
   useSpaceExchangeDepositAgreements,
+  type PendingOnChainLink,
 } from '@hypha-platform/core/client';
 import { useSpaceMember } from '../hooks';
 import { SpaceEscrowDepositBanner } from './space-escrow-deposit-banner';
@@ -93,6 +94,45 @@ export const SpaceEscrowDepositBanners = ({
     () => new Set(escrowIdsWithOpenProposal),
     [escrowIdsWithOpenProposal],
   );
+  const [publishingEscrowIds, setPublishingEscrowIds] = React.useState<
+    Set<string>
+  >(() => new Set());
+  const [pendingLinkByEscrowId, setPendingLinkByEscrowId] = React.useState<
+    Record<string, PendingOnChainLink>
+  >({});
+
+  const handlePublishStart = React.useCallback((escrowId: string) => {
+    setPublishingEscrowIds((prev) => {
+      if (prev.has(escrowId)) return prev;
+      const next = new Set(prev);
+      next.add(escrowId);
+      return next;
+    });
+  }, []);
+
+  const handlePublishEnd = React.useCallback((escrowId: string) => {
+    setPublishingEscrowIds((prev) => {
+      if (!prev.has(escrowId)) return prev;
+      const next = new Set(prev);
+      next.delete(escrowId);
+      return next;
+    });
+  }, []);
+
+  const handlePendingLinkChange = React.useCallback(
+    (escrowId: string, pending: PendingOnChainLink | null) => {
+      setPendingLinkByEscrowId((prev) => {
+        if (pending) {
+          return { ...prev, [escrowId]: pending };
+        }
+        if (!(escrowId in prev)) return prev;
+        const next = { ...prev };
+        delete next[escrowId];
+        return next;
+      });
+    },
+    [],
+  );
 
   // Per-user dismiss key (banner is local-only — does not affect other
   // members of the space). Falls back to a shared 'guest' key if there is
@@ -135,11 +175,20 @@ export const SpaceEscrowDepositBanners = ({
     () =>
       pendingDeposits.filter((deposit) => {
         const id = deposit.escrowId.toString();
+        if (publishingEscrowIds.has(id) || pendingLinkByEscrowId[id]) {
+          return true;
+        }
         if (existingProposalEscrowIds.has(id)) return false;
         if (dismissedIds.has(id)) return false;
         return true;
       }),
-    [existingProposalEscrowIds, pendingDeposits, dismissedIds],
+    [
+      existingProposalEscrowIds,
+      pendingDeposits,
+      dismissedIds,
+      publishingEscrowIds,
+      pendingLinkByEscrowId,
+    ],
   );
 
   if (!isMember) return null;
@@ -148,21 +197,30 @@ export const SpaceEscrowDepositBanners = ({
 
   return (
     <div className="flex flex-col gap-3">
-      {visibleDeposits.map((deposit) => (
-        <SpaceEscrowDepositBanner
-          key={deposit.escrowId.toString()}
-          deposit={deposit}
-          web3SpaceId={web3SpaceId}
-          spaceDbId={spaceDbId}
-          spaceSlug={spaceSlug}
-          lang={lang}
-          onProposalCreated={() => {
-            refresh();
-            refreshDepositAgreements();
-          }}
-          onDismiss={() => handleDismiss(deposit.escrowId.toString())}
-        />
-      ))}
+      {visibleDeposits.map((deposit) => {
+        const escrowId = deposit.escrowId.toString();
+        return (
+          <SpaceEscrowDepositBanner
+            key={escrowId}
+            deposit={deposit}
+            web3SpaceId={web3SpaceId}
+            spaceDbId={spaceDbId}
+            spaceSlug={spaceSlug}
+            lang={lang}
+            pendingOnChainLink={pendingLinkByEscrowId[escrowId] ?? null}
+            onPendingOnChainLinkChange={(pending) =>
+              handlePendingLinkChange(escrowId, pending)
+            }
+            onPublishStart={() => handlePublishStart(escrowId)}
+            onPublishEnd={() => handlePublishEnd(escrowId)}
+            onProposalCreated={() => {
+              refresh();
+              refreshDepositAgreements();
+            }}
+            onDismiss={() => handleDismiss(escrowId)}
+          />
+        );
+      })}
     </div>
   );
 };

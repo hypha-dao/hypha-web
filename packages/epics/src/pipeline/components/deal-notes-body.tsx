@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Markdown from 'react-markdown';
+import { SIGNAL_DESCRIPTION_COMPONENTS } from '../../coherence/components/signal-description-body';
 import {
   dealNoteUrlTransform,
   prepareDealNotesMarkdown,
@@ -30,8 +31,18 @@ function DealNoteLink({
 }
 
 /**
+ * Same look as a signal description. Every block needs a style here: the CSS
+ * reset renders an unstyled heading or quote as body text.
+ */
+const DEAL_NOTE_COMPONENTS = {
+  ...SIGNAL_DESCRIPTION_COMPONENTS,
+  a: DealNoteLink,
+};
+
+/**
  * Inert markdown for pipeline deal notes. Does not compile MDX expressions or
- * JSX. Ordinary markdown (emphasis, lists, http(s) links) still renders.
+ * JSX. Ordinary markdown (headings, emphasis, lists, quotes, http(s) links)
+ * still renders.
  */
 export function DealNotesBody({ source }: { source: string }) {
   const markdown = React.useMemo(
@@ -42,35 +53,7 @@ export function DealNotesBody({ source }: { source: string }) {
     <div className="max-w-[72ch] text-2 leading-[1.7] text-foreground/90 [overflow-wrap:anywhere]">
       <Markdown
         urlTransform={dealNoteUrlTransform}
-        components={{
-          p: ({ children }: MarkdownChildren) => (
-            <p className="my-3 text-2 leading-[1.7] text-foreground/90 first:mt-0 last:mb-0">
-              {children}
-            </p>
-          ),
-          ul: ({ children }: MarkdownChildren) => (
-            <ul className="my-3 ml-0 list-outside list-disc space-y-2.5 pl-6 text-2 leading-[1.65] text-foreground marker:text-muted-foreground">
-              {children}
-            </ul>
-          ),
-          ol: ({ children }: MarkdownChildren) => (
-            <ol className="my-3 ml-0 list-outside list-decimal space-y-2.5 pl-6 text-2 leading-[1.65] text-foreground marker:text-muted-foreground">
-              {children}
-            </ol>
-          ),
-          li: ({ children }: MarkdownChildren) => (
-            <li className="pl-1.5 [&>p]:my-0">{children}</li>
-          ),
-          a: DealNoteLink,
-          strong: ({ children }: MarkdownChildren) => (
-            <strong className="font-semibold text-foreground">
-              {children}
-            </strong>
-          ),
-          em: ({ children }: MarkdownChildren) => (
-            <em className="italic">{children}</em>
-          ),
-        }}
+        components={DEAL_NOTE_COMPONENTS}
       >
         {markdown}
       </Markdown>

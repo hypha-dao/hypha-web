@@ -1,0 +1,4602 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Welcome back</title>
+    <meta
+      name="description"
+      content="A free online fireside on the inevitable shift from hierarchy to intelligent, co-owned organizations. Join live, or receive the recording."
+    />
+    <meta
+      property="og:image"
+      content="/event-pages/test-hypha-episode-0/share.jpg"
+    />
+    <meta name="robots" content="noindex" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fafaf9, #141414);
+        --ink: light-dark(#1c1c1b, #ececea);
+        --mut: light-dark(#66665f, #a6a6a0);
+        --line: light-dark(#dededa, #2c2c2a);
+        --soft: light-dark(#f1f1ef, #1a1a19);
+        --card: light-dark(#fff, #1d1d1c);
+        --hy: light-dark(#262624, #ececea);
+        --hy2: light-dark(#ececea, #2a2a28);
+        --night: #1f1f1d;
+        --glow: #b8b8b2;
+        --btnink: light-dark(#fff, #141414);
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 16.5px/1.6 var(--font-inter), system-ui, sans-serif;
+        overflow-x: clip;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: var(--font-manrope), var(--font-inter), sans-serif;
+        text-wrap: balance;
+        margin: 0;
+        letter-spacing: -0.015em;
+      }
+      h1 {
+        font-size: clamp(36px, 5.2vw, 58px);
+        line-height: 1.03;
+        font-weight: 800;
+      }
+      h2 {
+        font-size: clamp(26px, 3.2vw, 38px);
+        line-height: 1.1;
+        font-weight: 800;
+      }
+      h3 {
+        font-size: 18px;
+        line-height: 1.25;
+        font-weight: 700;
+      }
+      p {
+        margin: 0 0 12px;
+      }
+      .band {
+        padding: clamp(40px, 5vw, 84px) max(5vw, 16px);
+      }
+      .w {
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+      .lbl {
+        font: 600 14px var(--font-inter);
+        color: var(--hy);
+        margin-bottom: 10px;
+      }
+      .mut {
+        color: var(--mut);
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 50px;
+        padding: 0 24px;
+        border-radius: 12px;
+        font: 700 16px var(--font-inter);
+        text-decoration: none;
+        border: 0;
+        cursor: pointer;
+      }
+      .btn.p {
+        background: var(--hy);
+        color: var(--btnink);
+      }
+      .btn.s {
+        background: transparent;
+        color: var(--ink);
+        box-shadow: inset 0 0 0 1.5px var(--ink);
+      }
+      .btn:focus-visible,
+      button:focus-visible,
+      a:focus-visible {
+        outline: 3px solid #8a8a84;
+        outline-offset: 3px;
+      }
+      .hero {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        background: var(--soft);
+      }
+      .hg {
+        display: grid;
+        grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+        gap: clamp(24px, 4vw, 56px);
+        align-items: center;
+      }
+      .hero .sub {
+        font-size: clamp(17px, 1.6vw, 19px);
+        color: var(--mut);
+        margin: 20px 0 18px;
+        max-width: 34em;
+      }
+      .hero .sub b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .ctas {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .rs {
+        display: grid;
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+        gap: clamp(24px, 4vw, 56px);
+        align-items: start;
+      }
+      .more {
+        margin-top: 12px;
+        border-top: 1px dashed var(--line);
+      }
+      .grid {
+        display: grid;
+        gap: 12px;
+        margin-top: 26px;
+      }
+      .g3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 18px;
+      }
+      .card p {
+        font-size: 14.8px;
+        color: var(--mut);
+        margin: 6px 0 0;
+      }
+      .soft {
+        background: var(--soft);
+      }
+      .close {
+        background: var(--night);
+        color: #f1f1ef;
+        text-align: center;
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+      }
+      .close > svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+        opacity: 0.6;
+      }
+      .close .sub {
+        color: #c9c9c4;
+        max-width: 36em;
+        margin: 14px auto 22px;
+        font-size: 18px;
+      }
+      footer {
+        padding: 22px max(5vw, 16px);
+        font-size: 14px;
+        color: var(--mut);
+      }
+      @media (max-width: 900px) {
+        .hg,
+        .rs {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .g3 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 600px) {
+        .g3 {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .btn {
+          width: 100%;
+        }
+        .cn {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pulse {
+          display: none;
+        }
+      }
+      .logos {
+        padding: clamp(22px, 2.6vw, 36px) max(5vw, 16px);
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        background: var(--bg);
+      }
+      .role {
+        color: var(--mut);
+        font-size: 14px;
+        margin: 2px 0 8px;
+      }
+      .picked {
+        min-height: 1.4em;
+        margin-top: 8px;
+        font-weight: 600;
+      }
+      @media (max-width: 900px) {
+        .g3 {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .loop svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .dims {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .dim {
+        background: var(--card);
+        border: 1.5px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 14px;
+        cursor: pointer;
+        text-align: left;
+        font: inherit;
+        color: inherit;
+        width: 100%;
+        min-height: 44px;
+      }
+      .dim b {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font: 700 15.5px var(--font-manrope);
+      }
+      .dim b em {
+        font-style: normal;
+        font: 800 12px var(--font-manrope);
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--hy2);
+        color: var(--hy);
+        flex: none;
+      }
+      .dim span {
+        display: block;
+        font-size: 13.8px;
+        color: var(--mut);
+        margin-top: 4px;
+        line-height: 1.45;
+      }
+      .dim[aria-pressed='true'] {
+        border-color: var(--hy);
+        background: var(--hy2);
+      }
+      .dim:focus-visible {
+        outline: 3px solid #8a8a84;
+        outline-offset: 2px;
+      }
+      .hb {
+        margin: 0 0 20px;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 6px;
+        font-size: 16.5px;
+      }
+      .hb li {
+        padding-left: 22px;
+        position: relative;
+      }
+      .hb li:before {
+        content: '';
+        position: absolute;
+        left: 2px;
+        top: 0.6em;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--ink);
+      }
+      .deck {
+        font: 700 clamp(19px, 1.9vw, 23px) / 1.35 var(--font-manrope),
+          var(--font-inter), sans-serif;
+        margin: 18px 0 0;
+        max-width: 30em;
+      }
+      .hero .sub {
+        margin-top: 12px;
+      }
+      .tag2 {
+        font-weight: 800;
+        color: var(--ink);
+        white-space: nowrap;
+      }
+      .hb a {
+        color: inherit;
+        text-underline-offset: 3px;
+      }
+      .dimsec {
+        background: var(--bg);
+      }
+      .dsub {
+        font: 600 clamp(17px, 1.6vw, 20px) / 1.5 var(--font-manrope),
+          var(--font-inter), sans-serif;
+        max-width: 44em;
+        margin-top: 12px;
+        color: var(--mut);
+      }
+      .loop.big {
+        max-width: 760px;
+        margin: 22px auto 6px;
+      }
+      .dims.rich {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 10px;
+      }
+      .dims.rich .dim {
+        height: 100%;
+        padding: 18px 18px 14px;
+        border-radius: 18px;
+        transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+      }
+      .dims.rich .dim:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.35);
+      }
+      .dims.rich .dim b {
+        font-size: 18px;
+      }
+      .dims.rich .dim b em {
+        width: 28px;
+        height: 28px;
+        font-size: 13px;
+      }
+      .dims.rich .dim > span {
+        font-size: 14.5px;
+        color: var(--ink);
+        margin-top: 10px;
+      }
+      .perks {
+        list-style: none;
+        padding: 0;
+        margin: 10px 0 0;
+        display: grid;
+        gap: 6px;
+      }
+      .perks li {
+        font-size: 13.8px;
+        color: var(--mut);
+        padding-left: 16px;
+        position: relative;
+        line-height: 1.4;
+      }
+      .perks li:before {
+        content: '+';
+        position: absolute;
+        left: 0;
+        font-weight: 800;
+        color: var(--ink);
+      }
+      .try {
+        display: block;
+        margin-top: 12px;
+        font: 600 12px var(--font-inter);
+        color: var(--mut);
+      }
+      .dim[aria-pressed='true'] .try:after {
+        content: ' ✓ picked';
+      }
+      @media (max-width: 1000px) {
+        .dims.rich {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 560px) {
+        .dims.rich {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .picked {
+        min-height: 1.4em;
+        margin-top: 12px;
+        font-weight: 600;
+      }
+      .case {
+        display: flex;
+        flex-direction: column;
+      }
+      .case .k {
+        font: 700 12px var(--font-inter);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--mut);
+      }
+      .case h3 {
+        font-size: 20px;
+        margin: 6px 0 4px;
+      }
+      .case .nums {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        margin-top: auto;
+        padding-top: 14px;
+        font-size: 13.5px;
+        color: var(--mut);
+      }
+      .case .nums b {
+        color: var(--ink);
+        font: 800 17px var(--font-manrope);
+        margin-right: 4px;
+      }
+      .case q {
+        display: block;
+        margin-top: 10px;
+        font-style: italic;
+        color: var(--ink);
+        font-size: 14.8px;
+      }
+      .proof {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 30px;
+        text-align: center;
+      }
+      .proof b {
+        display: block;
+        font: 800 clamp(26px, 3vw, 38px) / 1 var(--font-manrope);
+      }
+      .proof span {
+        font-size: 13px;
+        color: var(--mut);
+      }
+      .night {
+        list-style: none;
+        padding: 0;
+        margin: 24px 0 0;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .night li {
+        border-top: 3px solid var(--hy);
+        padding-top: 12px;
+      }
+      .night .t {
+        font: 700 12px var(--font-inter);
+        color: var(--mut);
+        letter-spacing: 0.06em;
+      }
+      .night p {
+        font-size: 14.6px;
+        color: var(--mut);
+        margin: 6px 0 0;
+      }
+      .monthly {
+        margin-top: 26px;
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 18px 20px;
+      }
+      .monthly .dot {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        border: 2px solid var(--hy);
+        display: grid;
+        place-items: center;
+        font: 800 13px var(--font-manrope);
+      }
+      .logos {
+        padding: clamp(22px, 2.6vw, 36px) max(5vw, 16px);
+        border-bottom: 1px solid var(--line);
+      }
+      @media (max-width: 980px) {
+        .night {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 900px) {
+        .g3 {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .proof {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 560px) {
+        .dims,
+        .night {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .ctas.mid {
+        justify-content: center;
+        margin-top: 30px;
+      }
+      .offer {
+        max-width: 720px;
+        margin: 0 auto;
+        text-align: center;
+        font-size: 19px;
+      }
+      .offer p {
+        margin-bottom: 14px;
+      }
+      .offer .sign {
+        font: 600 15px var(--font-inter);
+        color: var(--mut);
+      }
+      .close .sub {
+        margin-bottom: 0;
+      }
+      .cat {
+        position: fixed;
+        left: 50%;
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        transform: translate(-50%, 200%);
+        visibility: hidden;
+        z-index: 9;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--hy);
+        color: var(--btnink);
+        border-radius: 999px;
+        padding: 6px 6px 6px 16px;
+        font: 600 14px var(--font-inter);
+        box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.5);
+        transition: transform 0.3s, visibility 0.3s;
+        max-width: calc(100vw - 20px);
+        white-space: nowrap;
+      }
+      .cat[data-rsvp-shown] {
+        visibility: visible;
+        transform: translate(-50%, 0);
+      }
+      .cat a {
+        background: #fff;
+        color: #1c1c1b;
+        text-decoration: none;
+        font: 700 13.5px var(--font-inter);
+        border-radius: 999px;
+        padding: 7px 14px;
+        min-height: 34px;
+        display: inline-flex;
+        align-items: center;
+      }
+      .cat a.r {
+        background: transparent;
+        color: inherit;
+        box-shadow: inset 0 0 0 1.5px currentColor;
+      }
+      .cat .x {
+        background: transparent;
+        border: 0;
+        color: inherit;
+        font: 700 18px var(--font-inter);
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        cursor: pointer;
+      }
+      @media (max-width: 600px) {
+        .cat .t {
+          display: none;
+        }
+        .cat {
+          padding-left: 6px;
+        }
+      }
+      @media (max-width: 1099px) {
+      }
+      @media (min-width: 1100px) {
+        .cat {
+          display: none !important;
+        }
+      }
+      .dims.rich .dim {
+        align-content: start;
+        justify-content: start;
+        align-items: start;
+        display: flex;
+        flex-direction: column;
+        text-align: left;
+      }
+      .dims.rich .dim .try {
+        margin-top: auto;
+        padding-top: 12px;
+      }
+
+      .site {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--line);
+      }
+      .sw {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 0 max(5vw, 16px);
+      }
+      .site .sw {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        min-height: 64px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font: 800 20px var(--font-manrope);
+        color: var(--ink);
+        text-decoration: none;
+        letter-spacing: -0.01em;
+      }
+      .brand svg {
+        width: 26px;
+        height: 26px;
+      }
+      .sn {
+        display: flex;
+        gap: 2px;
+        margin-left: auto;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .sn a {
+        color: var(--mut);
+        text-decoration: none;
+        font: 500 14.5px var(--font-inter);
+        padding: 8px 10px;
+        border-radius: 8px;
+        white-space: nowrap;
+      }
+      .sn a:hover {
+        color: var(--ink);
+        background: var(--soft);
+      }
+      .open {
+        flex: none;
+        background: var(--hy);
+        color: var(--btnink);
+        text-decoration: none;
+        font: 700 14px var(--font-inter);
+        padding: 10px 16px;
+        border-radius: 999px;
+        min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+      }
+      @media (max-width: 1020px) {
+        .sn {
+          display: none;
+        }
+        .open {
+          margin-left: auto;
+        }
+      }
+      .hero.photo {
+        background: #121211;
+        color: #f2f1ec;
+        min-height: min(88vh, 860px);
+        display: grid;
+        align-items: center;
+      }
+      .hbg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 68% 50%;
+        z-index: -2;
+      }
+      .hero.photo:after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(
+          90deg,
+          rgba(14, 14, 13, 0.92) 0%,
+          rgba(14, 14, 13, 0.84) 42%,
+          rgba(14, 14, 13, 0.25) 70%,
+          rgba(14, 14, 13, 0) 100%
+        );
+      }
+      .hero.photo > .w {
+        width: 100%;
+      }
+      .hero.photo .hg {
+        grid-template-columns: minmax(0, 620px) minmax(0, 1fr);
+      }
+      .hero.photo .hb li:before {
+        background: #f2c879;
+        border-color: #f2c879;
+      }
+      .hero.photo h1,
+      .hero.photo .deck,
+      .hero.photo .sub b {
+        color: #fbfaf6;
+      }
+      .hero.photo .sub,
+      .hero.photo .hb {
+        color: #d6d4cc;
+      }
+      .hero.photo .hb a {
+        color: #fff;
+      }
+      .hero.photo .btn.p {
+        background: #f6f4ee;
+        color: #141413;
+      }
+      .hero.photo .btn.s {
+        background: transparent;
+        color: #fff;
+        border-color: rgba(255, 255, 255, 0.7);
+        box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.7);
+      }
+      @media (max-width: 900px) {
+        .hero.photo:after {
+          background: linear-gradient(
+            180deg,
+            rgba(14, 14, 13, 0.55),
+            rgba(14, 14, 13, 0.9) 45%
+          );
+        }
+        .hbg {
+          object-position: 70% 20%;
+        }
+        .hero.photo .hg {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .dims.rich .dim {
+        padding: 0 0 14px;
+        overflow: hidden;
+      }
+      .dims.rich .dim > *:not(.dp) {
+        margin-left: 18px;
+        margin-right: 18px;
+      }
+      .dp {
+        display: block;
+        width: 100%;
+        aspect-ratio: 3/2;
+        object-fit: cover;
+        margin: 0 0 14px;
+        filter: saturate(0.92);
+        transition: transform 0.4s;
+      }
+      .dim:hover .dp {
+        transform: scale(1.03);
+      }
+      .dim[aria-pressed='true'] {
+        border-color: var(--hy);
+        box-shadow: 0 0 0 2px var(--hy);
+      }
+      .sf {
+        background: #161615;
+        color: #c9c7bf;
+        padding: 48px 0 24px;
+        margin-top: 0;
+      }
+      .sf .fg {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr 1fr 1fr;
+        gap: 28px;
+      }
+      .sf .brand {
+        color: #fff;
+      }
+      .sf p {
+        margin: 8px 0 10px;
+        font-size: 14.5px;
+      }
+      .sf h5 {
+        font: 700 13px var(--font-inter);
+        color: #fff;
+        margin: 0 0 10px;
+      }
+      .sf a {
+        display: block;
+        color: #c9c7bf;
+        text-decoration: none;
+        font-size: 14.5px;
+        padding: 4px 0;
+      }
+      .sf a:hover {
+        color: #fff;
+      }
+      .sf .legal {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        border-top: 1px solid #2c2c2a;
+        margin-top: 32px;
+        padding-top: 18px;
+        font-size: 13px;
+      }
+      .sf .legal span {
+        display: flex;
+        gap: 16px;
+      }
+      .sf .legal a {
+        display: inline;
+        font-size: 13px;
+      }
+      @media (max-width: 760px) {
+        .sf .fg {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      .who {
+        margin-top: 34px;
+      }
+      .who h3 {
+        font-size: clamp(22px, 2.2vw, 28px);
+        margin: 0;
+      }
+      .hcs {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 20px;
+      }
+      .hc {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 20px 18px;
+      }
+      .hc img {
+        width: 84px;
+        height: 84px;
+        border-radius: 50%;
+        object-fit: cover;
+        transform: scale(1);
+        display: block;
+        box-shadow: 0 0 0 3px var(--card), 0 0 0 4px var(--line);
+      }
+      .hc h4 {
+        font: 700 17px var(--font-manrope);
+        margin: 14px 0 2px;
+      }
+      .hc .role {
+        font: 600 13px var(--font-inter);
+        color: var(--mut);
+        margin: 0 0 10px;
+      }
+      .hc p:last-child {
+        font-size: 14.5px;
+        line-height: 1.5;
+        margin: 0;
+      }
+      @media (max-width: 1000px) {
+        .hcs {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 560px) {
+        .hcs {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      :root {
+        --sky: #7f93ff;
+        --vio: #9b8cff;
+        --gold: #e0bd7a;
+        --navy: #0f1330;
+        --grad: linear-gradient(100deg, #c9d2ff 0%, #7f93ff 45%, #e0bd7a 100%);
+      }
+      .grad {
+        background: var(--grad);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .btn.p,
+      .hero.photo .btn.p,
+      .open {
+        background: linear-gradient(
+          100deg,
+          #6f85ff 0%,
+          #8f7cff 100%
+        ) !important;
+        color: #fff !important;
+        box-shadow: 0 10px 28px -12px rgba(111, 133, 255, 0.75);
+      }
+      .btn.p:hover,
+      .open:hover {
+        background: linear-gradient(
+          100deg,
+          #7f93ff 0%,
+          #a08cff 60%,
+          #e0bd7a 140%
+        ) !important;
+      }
+      .btn.s {
+        box-shadow: inset 0 0 0 1.5px var(--sky) !important;
+        color: light-dark(#3f4fd6, #c9d2ff) !important;
+      }
+      .hero.photo .btn.s {
+        color: #fff !important;
+        box-shadow: inset 0 0 0 1.5px var(--gold) !important;
+      }
+      .hero.photo .btn.s:hover {
+        background: rgba(224, 189, 122, 0.14);
+      }
+      .cat {
+        background: linear-gradient(100deg, #6f85ff, #8f7cff) !important;
+      }
+      .hero.photo .hb li:before {
+        background: var(--gold) !important;
+        border-color: var(--gold) !important;
+      }
+      .dim[aria-pressed='true'] {
+        border-color: var(--sky) !important;
+        box-shadow: 0 0 0 2px var(--sky) !important;
+      }
+      .hero.photo .hg {
+        grid-template-columns: minmax(0, 760px) minmax(0, 1fr) !important;
+      }
+      .hero.photo h1 {
+        max-width: none;
+      }
+      .lgt {
+        text-align: center;
+        font: 700 clamp(22px, 2.3vw, 30px) / 1.15 var(--font-manrope);
+        margin: 0;
+      }
+      .lgs {
+        text-align: center;
+        color: var(--mut);
+        margin: 6px 0 18px;
+      }
+      .who {
+        background: radial-gradient(
+            60% 80% at 90% 80%,
+            rgba(80, 96, 220, 0.35),
+            transparent 70%
+          ),
+          radial-gradient(
+            40% 60% at 40% 110%,
+            rgba(224, 189, 122, 0.18),
+            transparent 70%
+          ),
+          linear-gradient(160deg, #121735, #0d0f22);
+        color: #eef0ff;
+        border-radius: 24px;
+        padding: clamp(24px, 3.4vw, 44px);
+      }
+      .who h3 {
+        font-size: clamp(28px, 3.4vw, 44px);
+        line-height: 1.08;
+        color: #fff;
+      }
+      .wsub {
+        color: #b8bdd8;
+        max-width: 48em;
+        margin: 10px 0 0;
+        font-size: 17px;
+      }
+      .who .hc {
+        background: rgba(255, 255, 255, 0.04);
+        border-color: rgba(255, 255, 255, 0.1);
+        color: #d9dcf0;
+      }
+      .who .hc img {
+        box-shadow: none;
+        width: 64px;
+        height: 64px;
+      }
+      .hh {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      .who .hc h4 {
+        margin: 0;
+        color: #fff;
+        font-size: 16.5px;
+      }
+      .who .role {
+        margin: 2px 0 0;
+        color: #e9e9f5;
+        font-weight: 600;
+      }
+      .cn {
+        font: 500 11px var(--font-inter);
+        margin-left: 0 !important;
+        margin-right: 4px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 999px;
+        padding: 2px 8px;
+        margin-left: 4px;
+        color: #c9cde6;
+        vertical-align: 2px;
+      }
+      .who .hc > p {
+        font-size: 14.5px;
+        color: #c4c8e0;
+      }
+
+      .logos.dark {
+        background: radial-gradient(
+            50% 70% at 85% 100%,
+            rgba(80, 96, 220, 0.28),
+            transparent 70%
+          ),
+          linear-gradient(160deg, #121735, #0d0f22);
+        color: #eef0ff;
+        border-bottom: 0;
+        padding: clamp(36px, 4.5vw, 64px) max(5vw, 16px);
+      }
+      .logos.dark .lgt {
+        color: #fff;
+      }
+      .logos.dark .lgs {
+        color: #b8bdd8;
+      }
+      .tz2 {
+        display: grid;
+        gap: 8px;
+        margin: 14px 0 18px;
+      }
+      .day {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .dl {
+        font: 700 12.5px var(--font-inter);
+        color: #f1d9a6;
+        min-width: 92px;
+      }
+      .day span {
+        font-size: 13px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: #ecebe5;
+      }
+      .day span b {
+        color: #fff;
+        margin-right: 3px;
+      }
+      .h8 {
+        display: flex;
+        align-items: center;
+        gap: clamp(14px, 2vw, 26px);
+        font-size: clamp(30px, 3.6vw, 50px);
+        line-height: 1.05;
+      }
+      .big8 {
+        font: 800 clamp(88px, 10vw, 150px) / 0.85 var(--font-manrope);
+        background: var(--grad);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        flex: none;
+      }
+      .h8 em {
+        font-style: normal;
+        display: block;
+      }
+      .h8 small {
+        display: block;
+        font: 600 clamp(16px, 1.5vw, 20px) var(--font-inter);
+        color: var(--mut);
+        margin-top: 10px;
+      }
+      .dims.rich .dim {
+        padding-top: 16px !important;
+      }
+      .dims.rich .dim > b {
+        margin-bottom: 10px;
+      }
+      .dp {
+        width: calc(100% - 36px) !important;
+        margin: 0 18px 12px !important;
+        aspect-ratio: 16/9 !important;
+        border-radius: 10px;
+        max-height: 92px;
+        filter: saturate(0.85) contrast(0.95);
+      }
+      @media (max-width: 600px) {
+        .dl {
+          min-width: 100%;
+        }
+        .h8 {
+          align-items: flex-start;
+        }
+      }
+      .gx {
+        display: inline-block;
+        font: 700 12px var(--font-inter);
+        letter-spacing: 0.04em;
+        color: #fff;
+        background: linear-gradient(100deg, #6f85ff, #8f7cff);
+        border-radius: 999px;
+        padding: 5px 12px;
+        margin-bottom: 12px;
+      }
+      .dims.rich .dim {
+        background: linear-gradient(var(--card), var(--card)) padding-box,
+          linear-gradient(140deg, var(--line), var(--line)) border-box !important;
+        border: 1.5px solid transparent !important;
+      }
+      .dims.rich .dim:hover {
+        background: linear-gradient(var(--card), var(--card)) padding-box,
+          linear-gradient(120deg, #7f93ff, #e0bd7a) border-box !important;
+        box-shadow: 0 18px 40px -22px rgba(111, 133, 255, 0.55);
+      }
+      .dims.rich .dim b em {
+        background: linear-gradient(135deg, #6f85ff, #9b8cff) !important;
+        color: #fff !important;
+      }
+      .dims.rich .dim[aria-pressed='true'] {
+        background: linear-gradient(
+              light-dark(#f4f5ff, #1a1d36),
+              light-dark(#f4f5ff, #1a1d36)
+            )
+            padding-box,
+          linear-gradient(120deg, #6f85ff, #e0bd7a) border-box !important;
+        box-shadow: none !important;
+      }
+      .perks li:before {
+        color: #7f93ff !important;
+      }
+      .try {
+        color: light-dark(#4a5ad8, #c9d2ff) !important;
+      }
+      .names {
+        font: 700 17px var(--font-manrope);
+        color: var(--ink);
+      }
+      .whenband {
+        background: linear-gradient(180deg, #121633, #0f1330);
+        color: #eef0ff;
+        border-top: 1px solid rgba(224, 189, 122, 0.35);
+        padding: 34px 0 30px;
+      }
+      .wb {
+        display: grid;
+        gap: 4px;
+        justify-items: center;
+        text-align: center;
+      }
+      .wk {
+        font: 700 13px var(--font-inter);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #e0bd7a;
+        margin: 0;
+      }
+      .whenband .tz2 {
+        justify-items: center;
+        margin: 12px 0 14px;
+      }
+      .whenband .day {
+        justify-content: center;
+      }
+      .whenband .dl {
+        min-width: 0;
+        margin-right: 4px;
+      }
+      .ep0b {
+        max-width: 52em;
+        margin: 0 auto;
+        font-size: 16px;
+        line-height: 1.55;
+        color: #d6d8ea;
+      }
+      .ep0b b {
+        color: #fff;
+      }
+      .gt {
+        background: var(--grad);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .close {
+        padding: 64px 0 60px !important;
+      }
+      .close .sub {
+        margin: 12px auto 0 !important;
+      }
+      .hcol {
+        margin: 0;
+        pointer-events: none;
+      }
+      .hcol img {
+        display: block;
+        width: 100%;
+        height: auto;
+        filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.45));
+      }
+      @media (min-width: 1320px) {
+        .hero.photo .hg {
+          grid-template-columns: minmax(0, 640px) minmax(0, 1fr) !important;
+        }
+        .hcol {
+          position: absolute;
+          right: max(1.5vw, calc((100vw - 1500px) / 2));
+          top: 50%;
+          transform: translateY(-50%);
+          width: min(45vw, 760px);
+          z-index: 0;
+        }
+        .hero.photo:after {
+          background: linear-gradient(
+            90deg,
+            rgba(14, 14, 13, 0.94) 0%,
+            rgba(14, 14, 13, 0.86) 40%,
+            rgba(14, 14, 13, 0.35) 62%,
+            rgba(14, 14, 13, 0.15) 100%
+          ) !important;
+        }
+      }
+      @media (max-width: 1319px) {
+        .hcol {
+          width: calc(100% + 24px);
+          margin: 6px -12px 22px;
+          max-width: 640px;
+        }
+      }
+      @media (max-width: 900px) {
+        .hbg {
+          object-position: 72% 42% !important;
+          transform: scale(1.35);
+          transform-origin: 72% 40%;
+        }
+        .hero.photo:after {
+          background: linear-gradient(
+            180deg,
+            rgba(14, 14, 13, 0.62) 0%,
+            rgba(14, 14, 13, 0.5) 35%,
+            rgba(14, 14, 13, 0.58) 65%,
+            rgba(14, 14, 13, 0.8) 100%
+          ) !important;
+        }
+        .hero.photo h1,
+        .hero.photo .deck,
+        .hero.photo .sub,
+        .hero.photo .hb {
+          text-shadow: 0 1px 14px rgba(0, 0, 0, 0.7);
+        }
+      }
+      .cst {
+        aspect-ratio: 1/1;
+      }
+      @media (max-width: 1319px) {
+        .cst {
+          position: relative;
+        }
+      }
+      .cst svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      .cst path {
+        fill: none;
+        stroke: #e0bd7a;
+        stroke-opacity: 0.45;
+        stroke-width: 1.1px;
+        vector-effect: non-scaling-stroke;
+      }
+      .cst .cnode {
+        position: absolute;
+        aspect-ratio: 1/1;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        padding: 3px;
+        background: radial-gradient(
+          circle,
+          rgba(224, 189, 122, 0.9),
+          rgba(224, 189, 122, 0.35)
+        );
+        box-shadow: 0 0 0 6px rgba(224, 189, 122, 0.07),
+          0 18px 40px -14px rgba(0, 0, 0, 0.7),
+          0 0 34px -6px rgba(224, 189, 122, 0.35);
+        animation: cnf 9s ease-in-out infinite;
+        animation-delay: calc(var(--d) * -1);
+      }
+      .cst .cnode img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 50%;
+        filter: saturate(0.88) contrast(1.04) sepia(0.08);
+        box-shadow: none;
+      }
+      .cst .cd {
+        position: absolute;
+        width: 7px;
+        height: 7px;
+        margin: -3.5px 0 0 -3.5px;
+        border-radius: 50%;
+        background: #f3d9a0;
+        box-shadow: 0 0 12px 3px rgba(243, 217, 160, 0.55);
+      }
+      @keyframes cnf {
+        0%,
+        100% {
+          translate: 0 0;
+        }
+        50% {
+          translate: 0 -6px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .cst .cnode {
+          animation: none;
+        }
+      }
+      .hcol.cst img {
+        filter: saturate(0.88) contrast(1.04) sepia(0.08);
+      }
+      @media (min-width: 1320px) {
+        .hcol.cst {
+          width: min(40vw, 640px);
+          right: max(4vw, calc((100vw - 1400px) / 2));
+        }
+      }
+      @media (max-width: 1319px) {
+        .hcol.cst {
+          width: 100%;
+          max-width: 440px;
+          margin: 14px auto 26px;
+        }
+      }
+      @media (min-width: 1320px) {
+        .hbg {
+          object-position: 60% 50% !important;
+        }
+        .hero.photo:after {
+          background: linear-gradient(
+            90deg,
+            rgba(14, 14, 13, 0.9) 0%,
+            rgba(14, 14, 13, 0.7) 38%,
+            rgba(14, 14, 13, 0.15) 60%,
+            rgba(14, 14, 13, 0) 100%
+          ) !important;
+        }
+      }
+      @media (max-width: 900px) {
+        .hbg {
+          object-position: 50% 50% !important;
+          transform: scale(1.15) !important;
+          transform-origin: 50% 50% !important;
+        }
+        .hero.photo:after {
+          background: linear-gradient(
+            180deg,
+            rgba(10, 11, 14, 0.55) 0%,
+            rgba(10, 11, 14, 0.35) 40%,
+            rgba(10, 11, 14, 0.45) 70%,
+            rgba(10, 11, 14, 0.75) 100%
+          ) !important;
+        }
+      }
+      .eyb {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 22px;
+        font: 600 13.5px var(--font-inter);
+        letter-spacing: 0.02em;
+        color: #e9dcc0;
+        border: 1px solid rgba(224, 189, 122, 0.45);
+        border-radius: 999px;
+        padding: 6px 14px 6px 6px;
+        background: rgba(14, 14, 13, 0.35);
+        backdrop-filter: blur(4px);
+      }
+      .eyb span {
+        background: var(--gold);
+        color: #1a1407;
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        font-size: 11.5px;
+      }
+      .hero.photo h1 {
+        line-height: 1.04;
+      }
+      .h1b {
+        display: block;
+        max-width: 12.5em;
+      }
+      .hero.photo .deck {
+        margin-top: 26px;
+      }
+      .hero.photo .sub {
+        margin: 16px 0 26px !important;
+        max-width: 31em;
+      }
+      .hero.photo .hb {
+        gap: 12px;
+        margin-bottom: 34px;
+      }
+      .c5 .cnode {
+        padding: 2px !important;
+        background: rgba(224, 189, 122, 0.75) !important;
+        box-shadow: 0 0 0 8px rgba(224, 189, 122, 0.06),
+          0 22px 44px -16px rgba(0, 0, 0, 0.75) !important;
+      }
+      .c5 path {
+        stroke-opacity: 0.38 !important;
+      }
+      @media (min-width: 1320px) {
+        .hcol.c5 {
+          width: min(36vw, 580px) !important;
+          right: max(5vw, calc((100vw - 1340px) / 2)) !important;
+        }
+        .hero.photo:after {
+          background: linear-gradient(
+            90deg,
+            rgba(14, 14, 13, 0.9) 0%,
+            rgba(14, 14, 13, 0.72) 38%,
+            rgba(14, 14, 13, 0.2) 62%,
+            rgba(14, 14, 13, 0.05) 100%
+          ) !important;
+        }
+      }
+      @media (max-width: 1319px) {
+        .hcol.c5 {
+          max-width: 360px;
+          margin: 6px auto 26px;
+        }
+      }
+      .eyl {
+        font-style: normal;
+      }
+      @media (max-width: 600px) {
+        .eyb {
+          font-size: 12.5px;
+        }
+        .eyl {
+          display: none;
+        }
+      }
+      .big8 {
+        background: linear-gradient(
+          160deg,
+          #fbe9bf 0%,
+          #e0bd7a 45%,
+          #a9802f 100%
+        ) !important;
+        -webkit-background-clip: text !important;
+        background-clip: text !important;
+        filter: drop-shadow(0 6px 18px rgba(224, 189, 122, 0.25));
+      }
+      .dims.rich .dim b em {
+        background: rgba(224, 189, 122, 0.16) !important;
+        color: #9a7426 !important;
+        box-shadow: inset 0 0 0 1.5px rgba(224, 189, 122, 0.7);
+      }
+      .dims.rich li:nth-child(n + 5) .dim b em {
+        background: rgba(127, 108, 240, 0.12) !important;
+        color: #5b49d6 !important;
+        box-shadow: inset 0 0 0 1.5px rgba(127, 108, 240, 0.6);
+      }
+      .dims.rich .dim:hover {
+        border-color: rgba(224, 189, 122, 0.7);
+      }
+      .gcomp {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        max-width: 780px;
+        margin: 4px auto 18px;
+        padding: 12px 18px;
+        border-radius: 14px;
+        background: linear-gradient(var(--card), var(--card)) padding-box,
+          linear-gradient(100deg, #e0bd7a, #c8b9e8, #8f7cff) border-box;
+        border: 1.5px solid transparent;
+      }
+      .gcomp .gx {
+        margin: 0;
+        flex: none;
+        background: var(--gold);
+        color: #1a1407;
+      }
+      .gcomp p {
+        margin: 0;
+        flex: 1 1 300px;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      @media (min-width: 1320px) {
+        .hcol.c5 {
+          width: min(40vw, 640px) !important;
+          right: max(3vw, calc((100vw - 1400px) / 2)) !important;
+        }
+      }
+      @media (max-width: 1319px) {
+        .hcol.c5 {
+          max-width: 400px;
+        }
+      }
+      #why {
+        width: 100%;
+      }
+      .hbg {
+        filter: brightness(0.84) saturate(0.92) contrast(1.02);
+      }
+      .c5 .cnode {
+        padding: 2px !important;
+        background: linear-gradient(
+          140deg,
+          #fbe7b8,
+          #e0bd7a 50%,
+          #9fb0ff
+        ) !important;
+        box-shadow: 0 0 0 6px rgba(224, 189, 122, 0.08),
+          0 0 26px -2px rgba(251, 231, 184, 0.45),
+          0 18px 36px -16px rgba(0, 0, 0, 0.7) !important;
+      }
+      .c5 .cnode img,
+      .cst .cnode img {
+        filter: saturate(1.08) brightness(1.04) contrast(1.04) !important;
+      }
+      .c5 path {
+        stroke-opacity: 0.5 !important;
+        stroke: #f1d9a6 !important;
+      }
+      .cst .cd {
+        width: 8px;
+        height: 8px;
+        background: #fff4d6;
+        box-shadow: 0 0 10px 3px rgba(255, 236, 190, 0.8),
+          0 0 26px 8px rgba(224, 189, 122, 0.35);
+        animation: tw 4.5s ease-in-out infinite;
+        animation-delay: calc(var(--t) * -1);
+      }
+      @keyframes tw {
+        0%,
+        100% {
+          opacity: 0.55;
+          transform: scale(0.8);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.25);
+        }
+      }
+      .cst .flare {
+        position: absolute;
+        inset: -12%;
+        pointer-events: none;
+        background: radial-gradient(
+            28% 24% at 56% 46%,
+            rgba(255, 240, 205, 0.3),
+            transparent 70%
+          ),
+          radial-gradient(
+            18% 16% at 26% 22%,
+            rgba(200, 210, 255, 0.18),
+            transparent 70%
+          ),
+          radial-gradient(
+            16% 14% at 86% 78%,
+            rgba(255, 225, 170, 0.22),
+            transparent 70%
+          );
+        mix-blend-mode: screen;
+        filter: blur(6px);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .cst .cd {
+          animation: none;
+        }
+      }
+
+      .tagl {
+        font: 800 clamp(24px, 2.6vw, 34px) / 1.15 var(--font-manrope);
+        margin: 26px 0 0;
+        color: #fff;
+        letter-spacing: -0.01em;
+      }
+      .tagl b {
+        background: var(--grad);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .hero.photo .tagl + .deck {
+        margin-top: 8px !important;
+        font-weight: 600;
+        font-size: clamp(16px, 1.5vw, 19px);
+        color: #e4e2da;
+      }
+      .whynow {
+        background: linear-gradient(180deg, #0f1330, #121735);
+        color: #eef0ff;
+      }
+      .whynow .lbl {
+        color: #e0bd7a;
+      }
+      .whynow h2 {
+        color: #fff;
+      }
+      .wn2 {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+        gap: clamp(24px, 4vw, 56px);
+        align-items: center;
+      }
+      .wnp {
+        color: #c9cde6;
+        font-size: 18px;
+        line-height: 1.6;
+        max-width: 32em;
+        margin: 16px 0 0;
+      }
+      .wnfig {
+        margin: 0;
+      }
+      .wnfig svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .conv {
+        margin: clamp(28px, 4vw, 48px) auto;
+        max-width: 860px;
+        text-align: center;
+        padding: 26px 24px;
+        border-top: 1px solid rgba(224, 189, 122, 0.3);
+        border-bottom: 1px solid rgba(224, 189, 122, 0.3);
+      }
+      .cq {
+        font: 700 clamp(22px, 2.6vw, 32px) / 1.25 var(--font-manrope);
+        color: #fff;
+        margin: 0;
+      }
+      .cs {
+        color: #c9cde6;
+        margin: 12px 0 0;
+        font-size: 17px;
+      }
+      .cs b {
+        color: #e0bd7a;
+      }
+      .vh {
+        font: 700 clamp(18px, 1.8vw, 22px) var(--font-manrope);
+        color: #fff;
+        margin: 0 0 16px;
+      }
+      .vals {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .vals div {
+        border-top: 2px solid #7f93ff;
+        padding-top: 12px;
+      }
+      .vals div:nth-child(even) {
+        border-top-color: #e0bd7a;
+      }
+      .vals b {
+        color: #fff;
+        font: 700 16px var(--font-manrope);
+      }
+      .vals p {
+        color: #b8bdd8;
+        font-size: 14.5px;
+        margin: 6px 0 0;
+        line-height: 1.5;
+      }
+      .sectors .lbl-d {
+        color: #e0bd7a;
+        text-align: center;
+      }
+      .myc {
+        margin: 18px auto 8px;
+        max-width: 980px;
+      }
+      .myc svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .scs {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        max-width: 1100px;
+        margin: 10px auto 0;
+      }
+      .sc {
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.035);
+        padding: 16px;
+      }
+      .sc svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: #e0bd7a;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .sc b {
+        display: block;
+        margin: 8px 0 4px;
+        font: 700 13px var(--font-inter);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #fff;
+      }
+      .sc p {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.5;
+        color: #b8bdd8;
+      }
+      .sectors .more {
+        border: 0 !important;
+        text-align: center;
+        color: #c9cde6;
+        margin: 18px 0 0;
+      }
+      .sectors .more b {
+        color: #fff;
+      }
+      .nz {
+        max-width: 760px;
+        margin: clamp(28px, 4vw, 44px) auto 14px;
+        text-align: center;
+      }
+      .nz h3 {
+        font: 800 clamp(24px, 2.8vw, 34px) var(--font-manrope);
+        margin: 0;
+      }
+      .nz p {
+        color: var(--mut);
+        font-size: 17px;
+        margin: 10px 0 0;
+      }
+      .recog {
+        text-align: center;
+        font-size: 14.5px;
+        color: var(--mut);
+        margin: 14px auto 0;
+        max-width: 900px;
+      }
+      .recog b {
+        color: var(--ink);
+      }
+      @media (max-width: 900px) {
+        .wn2 {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .vals,
+        .scs {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 520px) {
+        .vals {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .scs {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .sc {
+          padding: 12px;
+        }
+        .sc p {
+          font-size: 12.5px;
+        }
+        .sc b {
+          font-size: 11.5px;
+        }
+        .myc {
+          margin-left: -20px;
+          margin-right: -20px;
+          transform: scale(1.12);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pl,
+        .pulse {
+          display: none;
+        }
+      }
+      /* The RSVP form (see rsvp-form.css). */
+      :root {
+        --rsvp-font: var(--font-inter), sans-serif;
+        --rsvp-heading-font: var(--font-manrope), var(--font-inter), sans-serif;
+        --rsvp-background: var(--card);
+        --rsvp-text: var(--ink);
+        --rsvp-muted: var(--mut);
+        --rsvp-border: light-dark(#cfcfca, #41413e);
+        --rsvp-field: var(--bg);
+        --rsvp-selected: light-dark(#f0f1ff, #1f2342);
+        --rsvp-accent: light-dark(#3f4fd6, #aab6ff);
+        --rsvp-button: linear-gradient(100deg, #4f62e0 0%, #7560e8 100%);
+        --rsvp-button-text: #fff;
+        --rsvp-top: 66px;
+        --rsvp-radius: 20px;
+        --rsvp-field-radius: 10px;
+        --rsvp-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.6);
+      }
+      .st[data-rsvp-on] circle {
+        fill: var(--hy);
+      }
+      .st[data-rsvp-on] text {
+        fill: var(--btnink);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="site">
+      <div class="sw">
+        <a
+          class="brand"
+          href="https://hypha.earth/"
+          target="_blank"
+          rel="noopener"
+          ><svg viewBox="0 0 32 32" aria-hidden="true">
+            <g
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            >
+              <path
+                d="M16 27V16M16 16c0-5-4-8-9-9M16 16c0-5 4-8 9-9M16 20c-3-1.5-7-1-9 1.5M16 20c3-1.5 7-1 9 1.5"
+              ></path>
+            </g>
+            <circle cx="16" cy="16" r="2.2" fill="currentColor"></circle></svg
+          >Hypha</a
+        >
+        <nav class="sn" aria-label="hypha.earth">
+          <a href="https://hypha.earth/use-cases" target="_blank" rel="noopener"
+            >Use cases</a
+          ><a href="https://hypha.earth/projects" target="_blank" rel="noopener"
+            >Projects</a
+          ><a
+            href="https://hypha.earth/knowledge"
+            target="_blank"
+            rel="noopener"
+            >Knowledge</a
+          ><a href="https://hypha.earth/pricing" target="_blank" rel="noopener"
+            >Pricing</a
+          ><a href="https://hypha.earth/services" target="_blank" rel="noopener"
+            >Services</a
+          ><a href="https://hypha.earth/about" target="_blank" rel="noopener"
+            >About</a
+          ><a
+            href="https://hypha.earth/tokenomics"
+            target="_blank"
+            rel="noopener"
+            >Tokenomics</a
+          ><a href="https://hypha.earth/support" target="_blank" rel="noopener"
+            >Support</a
+          >
+        </nav>
+        <a
+          class="open"
+          href="https://app.hypha.earth/en/network"
+          target="_blank"
+          rel="noopener"
+          >Open Hypha</a
+        >
+      </div>
+    </div>
+    <header class="hero band photo" data-rsvp-hero>
+      <picture
+        ><source
+          media="(max-width:900px)"
+          srcset="/event-pages/test-hypha-episode-0/bg3-phone.webp" />
+        <img
+          class="hbg"
+          src="/event-pages/test-hypha-episode-0/bg3.webp"
+          alt=""
+          fetchpriority="high"
+      /></picture>
+      <div class="w hg">
+        <div>
+          <p class="eyb">
+            <span>Episode 0</span> Members’ fireside<i class="eyl">
+              · Why this shift is inevitable</i
+            >
+          </p>
+          <h1>
+            Welcome back.<br /><span class="h1b"
+              >The future we’ve been building is here.</span
+            >
+          </h1>
+          <p class="tagl">The <b>inevitable</b> planetary shift</p>
+          <p class="deck">
+            A planetary collaboration, and a new emergence for humanity. The
+            inevitable frontier of conscious development, for businesses &amp;
+            communities.
+          </p>
+          <p class="sub">
+            The way we gather, decide and create value together is changing for
+            good. Join us to explore why this shift is inevitable, and how to
+            move with it in your own projects, businesses and communities.
+            <b class="tag2">#JoinTheShift</b>
+          </p>
+          <figure
+            class="hcol cst c5"
+            aria-label="Real people and communities already on the network"
+          >
+            <span class="flare" aria-hidden="true"></span
+            ><svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path d="M24 20Q39.5 9.9 58 10"></path>
+              <path d="M58 10Q72.5 11.1 84 20"></path>
+              <path d="M24 20Q37.7 25.7 46 38"></path>
+              <path d="M58 10Q56.2 25.8 46 38"></path>
+              <path d="M46 38Q57.0 45.6 62 58"></path>
+              <path d="M84 20Q91.2 33.1 90 48"></path>
+              <path d="M90 48Q77.5 57.2 62 58"></path>
+              <path d="M24 20Q23.8 37.5 14 52"></path>
+              <path d="M14 52Q27.9 40.2 46 38"></path>
+              <path d="M14 52Q26.2 63.6 30 80"></path>
+              <path d="M30 80Q42.7 64.2 62 58"></path>
+              <path d="M62 58Q78.3 65.1 88 80"></path>
+              <path d="M90 48Q93.8 64.3 88 80"></path>
+              <path d="M3 28Q12.3 20.9 24 20"></path>
+              <path d="M3 28Q12.1 38.4 14 52"></path>
+              <path d="M99 66Q91.8 58.4 90 48"></path>
+              <path d="M99 66Q95.6 74.7 88 80"></path>
+              <path d="M57 94Q41.4 91.0 30 80"></path>
+              <path d="M57 94Q54.1 75.2 62 58"></path>
+              <path d="M57 94Q70.4 82.3 88 80"></path></svg
+            ><i class="cd" style="left: 40%; top: 16%; --t: 0s"></i
+            ><i class="cd" style="left: 74%; top: 36%; --t: 0.7s"></i
+            ><i class="cd" style="left: 32%; top: 62%; --t: 1.4s"></i
+            ><i class="cd" style="left: 76%; top: 70%; --t: 2.1s"></i
+            ><i class="cd" style="left: 12%; top: 36%; --t: 2.8s"></i
+            ><i class="cd" style="left: 96%; top: 56%; --t: 3.5s"></i
+            ><i class="cd" style="left: 44%; top: 90%; --t: 4.2s"></i
+            ><i class="cd" style="left: 70%; top: 8%; --t: 4.9s"></i
+            ><span
+              class="cnode"
+              style="left: 24%; top: 20%; width: 24%; --d: 0s"
+              ><img
+                src="/event-pages/test-hypha-episode-0/cn2-crowd.webp"
+                alt=""
+                loading="eager" /></span
+            ><span
+              class="cnode"
+              style="left: 58%; top: 10%; width: 15%; --d: 1.1s"
+              ><img
+                src="/event-pages/test-hypha-episode-0/cn2-pavilion.webp"
+                alt=""
+                loading="eager" /></span
+            ><span
+              class="cnode"
+              style="left: 84%; top: 20%; width: 17%; --d: 2.2s"
+              ><img
+                src="/event-pages/test-hypha-episode-0/cn2-faces.webp"
+                alt=""
+                loading="eager" /></span
+            ><span
+              class="cnode"
+              style="left: 46%; top: 38%; width: 14%; --d: 3.3s"
+              ><img
+                src="/event-pages/test-hypha-episode-0/cn2-map.webp"
+                alt=""
+                loading="eager" /></span
+            ><span
+              class="cnode"
+              style="left: 14%; top: 52%; width: 15%; --d: 4.4s"
+              ><img
+                src="/event-pages/test-hypha-episode-0/cn2-hug.webp"
+                alt=""
+                loading="eager" /></span
+            ><span
+              class="cnode"
+              style="left: 62%; top: 58%; width: 26%; --d: 5.5s"
+              ><img
+                src="/event-pages/test-hypha-episode-0/cn2-growers.webp"
+                alt=""
+                loading="eager" /></span
+            ><span
+              class="cnode"
+              style="left: 90%; top: 48%; width: 12%; --d: 6.6s"
+              ><img
+                src="/event-pages/test-hypha-episode-0/cn2-circle.webp"
+                alt=""
+                loading="eager" /></span
+            ><span
+              class="cnode"
+              style="left: 30%; top: 80%; width: 17%; --d: 7.7s"
+              ><img
+                src="/event-pages/test-hypha-episode-0/cn2-hike.webp"
+                alt=""
+                loading="eager" /></span
+            ><span
+              class="cnode"
+              style="left: 88%; top: 80%; width: 15%; --d: 8.8s"
+              ><img
+                src="/event-pages/test-hypha-episode-0/cn2-solar.webp"
+                alt=""
+                loading="eager" /></span
+            ><span
+              class="cnode"
+              style="left: 3%; top: 28%; width: 10%; --d: 9.9s"
+              ><img
+                src="/event-pages/test-hypha-episode-0/cn-evening.webp"
+                alt=""
+                loading="eager" /></span
+            ><span
+              class="cnode"
+              style="left: 99%; top: 66%; width: 10%; --d: 11s"
+              ><img
+                src="/event-pages/test-hypha-episode-0/cn2-palms.webp"
+                alt=""
+                loading="eager" /></span
+            ><span
+              class="cnode"
+              style="left: 57%; top: 94%; width: 11%; --d: 12.1s"
+              ><img
+                src="/event-pages/test-hypha-episode-0/cn2-veranda.webp"
+                alt=""
+                loading="eager"
+            /></span>
+          </figure>
+          <ul class="hb">
+            <li>
+              <a href="#why">Why it’s inevitable:</a> from hierarchy to
+              intelligent, co-owned organizations
+            </li>
+            <li>
+              <a href="#dims">8 inevitable dimensions</a> to experiment with in
+              your workflows
+            </li>
+            <li>
+              <a href="#stories">Hard-earned lessons</a> from 7 years and 7,000+
+              people
+            </li>
+          </ul>
+          <div class="ctas">
+            <a class="btn p" href="#rsvp" data-rsvp-attendance="live"
+              >Join Live Fireside</a
+            ><a class="btn s" href="#rsvp" data-rsvp-attendance="recording"
+              >Receive Recording &amp; Experiment</a
+            >
+          </div>
+        </div>
+      </div>
+    </header>
+    <section class="whenband" aria-label="When">
+      <div class="w wb">
+        <p class="wk">Live fireside · {{event.minutes}} min, online</p>
+        <div class="tz2" aria-label="Start time in your city">
+          {{event.schedule America/Los_Angeles=Cali, America/New_York=NYC,
+          Europe/London=London, Europe/Amsterdam=Amsterdam, Asia/Makassar=Bali,
+          Australia/Sydney=Sydney}}
+        </div>
+        <p class="ep0b">
+          <b>Episode 0</b> opens a new monthly fireside series to help founders
+          &amp; community leaders learn &amp; experiment with these inevitable 8
+          dimensions, whether you’re a power builder or simply feel the call.
+        </p>
+      </div>
+    </section>
+    <section
+      class="band whynow"
+      id="why"
+      aria-label="Why this shift is inevitable"
+    >
+      <div class="w">
+        <div class="lbl">Why now</div>
+        <div class="wn2">
+          <div>
+            <h2>From niche to <span class="grad">inevitable</span>.</h2>
+            <p class="wnp">
+              AI ended the company as we knew it. Hierarchy is giving way to
+              intelligence, and every organization now needs to be digitally
+              native, able to speak the language of AI while keeping people in
+              charge.
+            </p>
+          </div>
+          <figure
+            class="wnfig"
+            aria-label="From the company hierarchy to the intelligent organisation"
+          >
+            <svg viewBox="0 0 520 240" role="img">
+              <g fill="none" stroke="#9aa0bf" stroke-width="1.2">
+                <path d="M40 190h140l-30 22H10z" opacity=".55"></path>
+                <path d="M60 130h100l-22 16H38z" opacity=".55"></path>
+                <path d="M85 75h50l-12 9H73z" opacity=".55"></path>
+                <path
+                  d="M104 80 76 136M104 80l30 56M60 140 40 198M76 140l-6 58M110 140v58M140 140l20 58"
+                  opacity=".45"
+                ></path>
+              </g>
+              <g fill="#c9cde6">
+                <rect x="98" y="70" width="12" height="12" rx="2"></rect>
+                <rect x="58" y="128" width="10" height="10" rx="2"></rect>
+                <rect x="98" y="128" width="10" height="10" rx="2"></rect>
+                <rect x="138" y="128" width="10" height="10" rx="2"></rect>
+                <rect x="30" y="186" width="9" height="9" rx="2"></rect>
+                <rect x="62" y="186" width="9" height="9" rx="2"></rect>
+                <rect x="94" y="186" width="9" height="9" rx="2"></rect>
+                <rect x="126" y="186" width="9" height="9" rx="2"></rect>
+                <rect x="158" y="186" width="9" height="9" rx="2"></rect>
+              </g>
+              <text
+                x="100"
+                y="232"
+                text-anchor="middle"
+                font-family="var(--font-inter)"
+                font-size="12"
+                fill="#9aa0bf"
+              >
+                The company: hierarchy
+              </text>
+              <defs>
+                <linearGradient id="wna" x1="0" x2="1">
+                  <stop offset="0" stop-color="#7f93ff" stop-opacity="0"></stop>
+                  <stop offset="1" stop-color="#e0bd7a"></stop>
+                </linearGradient>
+                <radialGradient id="wnc">
+                  <stop offset="0" stop-color="#fbe7b8"></stop>
+                  <stop offset=".55" stop-color="#e0bd7a"></stop>
+                  <stop
+                    offset="1"
+                    stop-color="#8f7cff"
+                    stop-opacity=".2"
+                  ></stop>
+                </radialGradient>
+              </defs>
+              <path
+                d="M220 130h90"
+                stroke="url(#wna)"
+                stroke-width="3"
+                stroke-linecap="round"
+              ></path>
+              <path d="M308 122l12 8-12 8z" fill="#e0bd7a"></path>
+              <circle
+                cx="420"
+                cy="128"
+                r="84"
+                fill="none"
+                stroke="#e0bd7a"
+                stroke-opacity=".25"
+              ></circle>
+              <g stroke="#c9cde6" stroke-opacity=".45" stroke-width="1">
+                <path d="M406 153L397 179"></path>
+                <path d="M406 153L379 139"></path>
+                <path d="M408 112L401 123"></path>
+                <path d="M408 112L415 90"></path>
+                <path d="M374 118L377 107"></path>
+                <path d="M374 118L379 139"></path>
+                <path d="M472 146L470 139"></path>
+                <path d="M472 146L453 140"></path>
+                <path d="M470 139L472 146"></path>
+                <path d="M470 139L453 140"></path>
+                <path d="M441 137L437 147"></path>
+                <path d="M441 137L453 140"></path>
+                <path d="M357 158L352 164"></path>
+                <path d="M357 158L379 139"></path>
+                <path d="M446 152L437 147"></path>
+                <path d="M446 152L453 140"></path>
+                <path d="M367 78L381 66"></path>
+                <path d="M367 78L352 92"></path>
+                <path d="M377 107L374 118"></path>
+                <path d="M377 107L389 94"></path>
+                <path d="M437 126L447 125"></path>
+                <path d="M437 126L441 137"></path>
+                <path d="M446 98L447 125"></path>
+                <path d="M446 98L438 70"></path>
+                <path d="M437 147L446 152"></path>
+                <path d="M437 147L441 137"></path>
+                <path d="M395 189L397 179"></path>
+                <path d="M395 189L381 190"></path>
+                <path d="M445 178L459 190"></path>
+                <path d="M445 178L422 182"></path>
+                <path d="M389 94L398 85"></path>
+                <path d="M389 94L377 107"></path>
+                <path d="M401 123L408 112"></path>
+                <path d="M401 123L374 118"></path>
+                <path d="M453 140L441 137"></path>
+                <path d="M453 140L446 152"></path>
+                <path d="M398 85L389 94"></path>
+                <path d="M398 85L415 90"></path>
+                <path d="M397 179L395 189"></path>
+                <path d="M397 179L381 190"></path>
+                <path d="M379 139L374 118"></path>
+                <path d="M379 139L401 123"></path>
+                <path d="M438 70L459 66"></path>
+                <path d="M438 70L420 56"></path>
+                <path d="M422 182L420 200"></path>
+                <path d="M422 182L445 178"></path>
+                <path d="M348 117L342 128"></path>
+                <path d="M348 117L352 92"></path>
+                <path d="M415 90L398 85"></path>
+                <path d="M415 90L408 112"></path>
+                <path d="M447 125L437 126"></path>
+                <path d="M447 125L441 137"></path>
+                <path d="M498 128L470 139"></path>
+                <path d="M498 128L472 146"></path>
+                <path d="M488 164L472 146"></path>
+                <path d="M488 164L470 139"></path>
+                <path d="M459 190L445 178"></path>
+                <path d="M459 190L422 182"></path>
+                <path d="M420 200L422 182"></path>
+                <path d="M420 200L395 189"></path>
+                <path d="M381 190L395 189"></path>
+                <path d="M381 190L397 179"></path>
+                <path d="M352 164L357 158"></path>
+                <path d="M352 164L379 139"></path>
+                <path d="M342 128L348 117"></path>
+                <path d="M342 128L357 158"></path>
+                <path d="M352 92L367 78"></path>
+                <path d="M352 92L348 117"></path>
+                <path d="M381 66L367 78"></path>
+                <path d="M381 66L398 85"></path>
+                <path d="M420 56L438 70"></path>
+                <path d="M420 56L415 90"></path>
+                <path d="M459 66L438 70"></path>
+                <path d="M459 66L446 98"></path>
+                <path d="M488 92L498 128"></path>
+                <path d="M488 92L459 66"></path>
+              </g>
+              <g fill="#f3e3bf">
+                <circle cx="406" cy="153" r="2.2"></circle>
+                <circle cx="408" cy="112" r="2.2"></circle>
+                <circle cx="374" cy="118" r="2.2"></circle>
+                <circle cx="472" cy="146" r="2.2"></circle>
+                <circle cx="470" cy="139" r="2.2"></circle>
+                <circle cx="441" cy="137" r="2.2"></circle>
+                <circle cx="357" cy="158" r="2.2"></circle>
+                <circle cx="446" cy="152" r="2.2"></circle>
+                <circle cx="367" cy="78" r="2.2"></circle>
+                <circle cx="377" cy="107" r="2.2"></circle>
+                <circle cx="437" cy="126" r="2.2"></circle>
+                <circle cx="446" cy="98" r="2.2"></circle>
+                <circle cx="437" cy="147" r="2.2"></circle>
+                <circle cx="395" cy="189" r="2.2"></circle>
+                <circle cx="445" cy="178" r="2.2"></circle>
+                <circle cx="389" cy="94" r="2.2"></circle>
+                <circle cx="401" cy="123" r="2.2"></circle>
+                <circle cx="453" cy="140" r="2.2"></circle>
+                <circle cx="398" cy="85" r="2.2"></circle>
+                <circle cx="397" cy="179" r="2.2"></circle>
+                <circle cx="379" cy="139" r="2.2"></circle>
+                <circle cx="438" cy="70" r="2.2"></circle>
+                <circle cx="422" cy="182" r="2.2"></circle>
+                <circle cx="348" cy="117" r="2.2"></circle>
+                <circle cx="415" cy="90" r="2.2"></circle>
+                <circle cx="447" cy="125" r="2.2"></circle>
+                <circle cx="498" cy="128" r="2.2"></circle>
+                <circle cx="488" cy="164" r="2.2"></circle>
+                <circle cx="459" cy="190" r="2.2"></circle>
+                <circle cx="420" cy="200" r="2.2"></circle>
+                <circle cx="381" cy="190" r="2.2"></circle>
+                <circle cx="352" cy="164" r="2.2"></circle>
+                <circle cx="342" cy="128" r="2.2"></circle>
+                <circle cx="352" cy="92" r="2.2"></circle>
+                <circle cx="381" cy="66" r="2.2"></circle>
+                <circle cx="420" cy="56" r="2.2"></circle>
+                <circle cx="459" cy="66" r="2.2"></circle>
+                <circle cx="488" cy="92" r="2.2"></circle>
+              </g>
+              <circle cx="420" cy="128" r="22" fill="url(#wnc)"></circle>
+              <text
+                x="420"
+                y="232"
+                text-anchor="middle"
+                font-family="var(--font-inter)"
+                font-size="12"
+                font-weight="600"
+                fill="#e0bd7a"
+              >
+                The intelligent organisation
+              </text>
+            </svg>
+          </figure>
+        </div>
+        <div class="conv">
+          <p class="cq">
+            We can only move past our existential risks through collective
+            intelligence.
+          </p>
+          <p class="cs">
+            No single company or entity will do it.
+            <b>We need a network cooperative.</b>
+          </p>
+        </div>
+        <h3 class="vh">
+          A planetary transition needs a living system. Hypha is built on these
+          values.
+        </h3>
+        <div class="vals">
+          <div>
+            <b>Inspired by nature</b>
+            <p>
+              Like mycelium, the network is distributed and reciprocal:
+              resources and intelligence flow to where life needs them.
+            </p>
+          </div>
+          <div>
+            <b>Human first</b>
+            <p>
+              People decide. AI guides, prepares and carries out only what
+              people authorize.
+            </p>
+          </div>
+          <div>
+            <b>Empowering</b>
+            <p>
+              Communities organize in their own Spaces, with self-custodial
+              control of their resources.
+            </p>
+          </div>
+          <div>
+            <b>A common good</b>
+            <p>
+              Open source, utility rather than equity, and funded by its
+              members, not venture capital.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section
+      class="logos dark sectors"
+      id="sectors"
+      aria-label="Growing across sectors"
+    >
+      <div class="w">
+        <div class="lbl lbl-d">The adoption</div>
+        <h3 class="lgt">Growing across sectors</h3>
+        <p class="lgs">
+          Hypha is the mycelium underneath: one living network that people in
+          very different worlds are already using to organize, decide and share
+          value.
+        </p>
+        <figure class="myc">
+          <svg
+            viewBox="0 0 900 370"
+            role="img"
+            aria-label="Hypha, the mycelium, connecting energy, villages, giving, politics, conferences, countries, cities, festivals, arts and culture, materials, mobility and food"
+          >
+            <defs>
+              <radialGradient id="hg">
+                <stop offset="0" stop-color="#2b3470"></stop>
+                <stop offset="1" stop-color="#141936"></stop>
+              </radialGradient>
+            </defs>
+            <ellipse
+              cx="450"
+              cy="180"
+              rx="300"
+              ry="118"
+              fill="none"
+              stroke="#7f93ff"
+              stroke-opacity=".14"
+            ></ellipse>
+            <ellipse
+              cx="450"
+              cy="180"
+              rx="190"
+              ry="72"
+              fill="none"
+              stroke="#7f93ff"
+              stroke-opacity=".12"
+            ></ellipse>
+            <g fill="#c9cde6" opacity=".35">
+              <circle cx="303" cy="189" r="1.6"></circle>
+              <circle cx="377" cy="201" r="1.6"></circle>
+              <circle cx="520" cy="93" r="1.6"></circle>
+              <circle cx="177" cy="247" r="1.6"></circle>
+              <circle cx="315" cy="127" r="1.6"></circle>
+              <circle cx="728" cy="174" r="1.6"></circle>
+              <circle cx="638" cy="175" r="1.6"></circle>
+              <circle cx="528" cy="110" r="1.6"></circle>
+              <circle cx="526" cy="254" r="1.6"></circle>
+              <circle cx="463" cy="228" r="1.6"></circle>
+              <circle cx="546" cy="93" r="1.6"></circle>
+              <circle cx="595" cy="198" r="1.6"></circle>
+              <circle cx="339" cy="86" r="1.6"></circle>
+              <circle cx="655" cy="175" r="1.6"></circle>
+              <circle cx="573" cy="256" r="1.6"></circle>
+              <circle cx="570" cy="264" r="1.6"></circle>
+              <circle cx="391" cy="240" r="1.6"></circle>
+              <circle cx="419" cy="267" r="1.6"></circle>
+              <circle cx="662" cy="99" r="1.6"></circle>
+              <circle cx="246" cy="123" r="1.6"></circle>
+              <circle cx="711" cy="167" r="1.6"></circle>
+              <circle cx="521" cy="140" r="1.6"></circle>
+              <circle cx="454" cy="157" r="1.6"></circle>
+              <circle cx="367" cy="197" r="1.6"></circle>
+              <circle cx="497" cy="261" r="1.6"></circle>
+              <circle cx="552" cy="266" r="1.6"></circle>
+              <circle cx="650" cy="278" r="1.6"></circle>
+              <circle cx="546" cy="113" r="1.6"></circle>
+              <circle cx="652" cy="273" r="1.6"></circle>
+              <circle cx="677" cy="194" r="1.6"></circle>
+              <circle cx="570" cy="122" r="1.6"></circle>
+              <circle cx="636" cy="195" r="1.6"></circle>
+              <circle cx="330" cy="93" r="1.6"></circle>
+              <circle cx="648" cy="278" r="1.6"></circle>
+              <circle cx="220" cy="240" r="1.6"></circle>
+              <circle cx="400" cy="110" r="1.6"></circle>
+              <circle cx="335" cy="234" r="1.6"></circle>
+              <circle cx="659" cy="89" r="1.6"></circle>
+              <circle cx="514" cy="89" r="1.6"></circle>
+              <circle cx="572" cy="146" r="1.6"></circle>
+              <circle cx="663" cy="276" r="1.6"></circle>
+              <circle cx="453" cy="280" r="1.6"></circle>
+              <circle cx="343" cy="95" r="1.6"></circle>
+              <circle cx="506" cy="86" r="1.6"></circle>
+              <circle cx="281" cy="162" r="1.6"></circle>
+              <circle cx="512" cy="111" r="1.6"></circle>
+              <circle cx="194" cy="254" r="1.6"></circle>
+              <circle cx="346" cy="272" r="1.6"></circle>
+              <circle cx="672" cy="156" r="1.6"></circle>
+              <circle cx="428" cy="184" r="1.6"></circle>
+              <circle cx="531" cy="199" r="1.6"></circle>
+              <circle cx="483" cy="204" r="1.6"></circle>
+              <circle cx="697" cy="181" r="1.6"></circle>
+              <circle cx="411" cy="224" r="1.6"></circle>
+              <circle cx="303" cy="140" r="1.6"></circle>
+              <circle cx="718" cy="184" r="1.6"></circle>
+              <circle cx="477" cy="82" r="1.6"></circle>
+              <circle cx="403" cy="196" r="1.6"></circle>
+              <circle cx="181" cy="203" r="1.6"></circle>
+              <circle cx="524" cy="92" r="1.6"></circle>
+              <circle cx="521" cy="173" r="1.6"></circle>
+              <circle cx="550" cy="151" r="1.6"></circle>
+              <circle cx="566" cy="228" r="1.6"></circle>
+              <circle cx="182" cy="92" r="1.6"></circle>
+              <circle cx="549" cy="273" r="1.6"></circle>
+              <circle cx="311" cy="171" r="1.6"></circle>
+              <circle cx="502" cy="144" r="1.6"></circle>
+              <circle cx="374" cy="143" r="1.6"></circle>
+              <circle cx="377" cy="199" r="1.6"></circle>
+              <circle cx="338" cy="155" r="1.6"></circle>
+            </g>
+            <g
+              fill="none"
+              stroke="#9fb0ff"
+              stroke-opacity=".45"
+              stroke-width="1.2"
+            >
+              <path d="M450 180Q450 105 450 62"></path>
+              <path d="M450 180Q525 113 600 78"></path>
+              <path d="M450 180Q580 134 710 121"></path>
+              <path d="M450 180Q600 164 750 180"></path>
+              <path d="M450 180Q580 194 710 239"></path>
+              <path d="M450 180Q525 215 600 282"></path>
+              <path d="M450 180Q450 223 450 298"></path>
+              <path d="M450 180Q375 215 300 282"></path>
+              <path d="M450 180Q320 194 190 239"></path>
+              <path d="M450 180Q300 164 150 180"></path>
+              <path d="M450 180Q320 134 190 121"></path>
+              <path d="M450 180Q375 113 300 78"></path>
+            </g>
+            <circle cx="450" cy="62" r="4.5" fill="#f3e3bf"></circle>
+            <rect
+              x="416"
+              y="28"
+              width="68"
+              height="22"
+              rx="11"
+              fill="#141936"
+              stroke="#4a5288"
+            ></rect>
+            <text
+              x="450"
+              y="43"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="12"
+              fill="#e6e8f7"
+            >
+              Energy
+            </text>
+            <circle cx="600" cy="78" r="4.5" fill="#f3e3bf"></circle>
+            <rect
+              x="610"
+              y="67"
+              width="82"
+              height="22"
+              rx="11"
+              fill="#141936"
+              stroke="#4a5288"
+            ></rect>
+            <text
+              x="651"
+              y="82"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="12"
+              fill="#e6e8f7"
+            >
+              Villages
+            </text>
+            <circle cx="710" cy="121" r="4.5" fill="#f3e3bf"></circle>
+            <rect
+              x="720"
+              y="110"
+              width="68"
+              height="22"
+              rx="11"
+              fill="#141936"
+              stroke="#4a5288"
+            ></rect>
+            <text
+              x="754"
+              y="125"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="12"
+              fill="#e6e8f7"
+            >
+              Giving
+            </text>
+            <circle cx="750" cy="180" r="4.5" fill="#f3e3bf"></circle>
+            <rect
+              x="760"
+              y="169"
+              width="82"
+              height="22"
+              rx="11"
+              fill="#141936"
+              stroke="#4a5288"
+            ></rect>
+            <text
+              x="801"
+              y="184"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="12"
+              fill="#e6e8f7"
+            >
+              Politics
+            </text>
+            <circle cx="710" cy="239" r="4.5" fill="#f3e3bf"></circle>
+            <rect
+              x="720"
+              y="228"
+              width="104"
+              height="22"
+              rx="11"
+              fill="#141936"
+              stroke="#4a5288"
+            ></rect>
+            <text
+              x="772"
+              y="243"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="12"
+              fill="#e6e8f7"
+            >
+              Conferences
+            </text>
+            <circle cx="600" cy="282" r="4.5" fill="#f3e3bf"></circle>
+            <rect
+              x="610"
+              y="271"
+              width="90"
+              height="22"
+              rx="11"
+              fill="#141936"
+              stroke="#4a5288"
+            ></rect>
+            <text
+              x="655"
+              y="286"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="12"
+              fill="#e6e8f7"
+            >
+              Countries
+            </text>
+            <circle cx="450" cy="298" r="4.5" fill="#f3e3bf"></circle>
+            <rect
+              x="416"
+              y="308"
+              width="68"
+              height="22"
+              rx="11"
+              fill="#141936"
+              stroke="#4a5288"
+            ></rect>
+            <text
+              x="450"
+              y="323"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="12"
+              fill="#e6e8f7"
+            >
+              Cities
+            </text>
+            <circle cx="300" cy="282" r="4.5" fill="#f3e3bf"></circle>
+            <rect
+              x="200"
+              y="271"
+              width="90"
+              height="22"
+              rx="11"
+              fill="#141936"
+              stroke="#4a5288"
+            ></rect>
+            <text
+              x="245"
+              y="286"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="12"
+              fill="#e6e8f7"
+            >
+              Festivals
+            </text>
+            <circle cx="190" cy="239" r="4.5" fill="#f3e3bf"></circle>
+            <rect
+              x="39"
+              y="228"
+              width="141"
+              height="22"
+              rx="11"
+              fill="#141936"
+              stroke="#4a5288"
+            ></rect>
+            <text
+              x="110"
+              y="243"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="12"
+              fill="#e6e8f7"
+            >
+              Arts and culture
+            </text>
+            <circle cx="150" cy="180" r="4.5" fill="#f3e3bf"></circle>
+            <rect
+              x="50"
+              y="169"
+              width="90"
+              height="22"
+              rx="11"
+              fill="#141936"
+              stroke="#4a5288"
+            ></rect>
+            <text
+              x="95"
+              y="184"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="12"
+              fill="#e6e8f7"
+            >
+              Materials
+            </text>
+            <circle cx="190" cy="121" r="4.5" fill="#f3e3bf"></circle>
+            <rect
+              x="98"
+              y="110"
+              width="82"
+              height="22"
+              rx="11"
+              fill="#141936"
+              stroke="#4a5288"
+            ></rect>
+            <text
+              x="139"
+              y="125"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="12"
+              fill="#e6e8f7"
+            >
+              Mobility
+            </text>
+            <circle cx="300" cy="78" r="4.5" fill="#f3e3bf"></circle>
+            <rect
+              x="237"
+              y="67"
+              width="53"
+              height="22"
+              rx="11"
+              fill="#141936"
+              stroke="#4a5288"
+            ></rect>
+            <text
+              x="263"
+              y="82"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="12"
+              fill="#e6e8f7"
+            >
+              Food
+            </text>
+            <ellipse
+              cx="450"
+              cy="180"
+              rx="92"
+              ry="34"
+              fill="url(#hg)"
+              stroke="#e0bd7a"
+              stroke-width="1.5"
+            ></ellipse>
+            <text
+              x="450"
+              y="182"
+              text-anchor="middle"
+              font-family="var(--font-manrope)"
+              font-weight="800"
+              font-size="24"
+              fill="#fff"
+            >
+              Hypha
+            </text>
+            <text
+              x="450"
+              y="200"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="9.5"
+              letter-spacing="3"
+              fill="#e0bd7a"
+            >
+              THE MYCELIUM
+            </text>
+          </svg>
+        </figure>
+        <div class="scs">
+          <div class="sc">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 17V5l10-2v12"></path>
+              <circle cx="6.5" cy="17" r="2.5"></circle>
+              <circle cx="16.5" cy="15" r="2.5"></circle></svg
+            ><b>Festivals</b>
+            <p>
+              At All Day I Dream, a 432Hz heart frequency and a 124 BPM rhythm
+              are where the heart pulse begins.
+            </p>
+          </div>
+          <div class="sc">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
+              ></path></svg
+            ><b>Giving</b>
+            <p>
+              Donors and communities funding regeneration through the network.
+            </p>
+          </div>
+          <div class="sc">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M13 2 4 14h7l-1 8 9-12h-7z"></path></svg
+            ><b>Energy</b>
+            <p>
+              Hypha Energy helps energy communities share power and manage
+              loads. EU-funded pilots are rolling out across Europe.
+            </p>
+          </div>
+          <div class="sc">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 11 12 4l9 7v9H3z"></path>
+              <path d="M10 20v-5h4v5"></path></svg
+            ><b>Villages</b>
+            <p>
+              Belica, North Macedonia: the diaspora sends money home, the
+              village funded free internet and votes on its projects.
+            </p>
+          </div>
+          <div class="sc">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 21V7h7v14M11 21V3h9v18"></path>
+              <path d="M7 11h1M7 15h1M14 7h2M14 11h2M14 15h2"></path></svg
+            ><b>Cities</b>
+            <p>ReGen Sydney, Amsterdam Nieuw-West and Tulsa.</p>
+          </div>
+          <div class="sc">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 10h18L12 4z"></path>
+              <path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"></path></svg
+            ><b>Governments</b>
+            <p>
+              In deep discussions with a national government on governance and
+              citizen participation.
+            </p>
+          </div>
+          <div class="sc">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg
+            ><b>Conferences</b>
+            <p>
+              Adelaide Climate Action Week set the standard for action that
+              continues after the event.
+            </p>
+          </div>
+          <div class="sc">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4" y="5" width="16" height="15" rx="2"></rect>
+              <path d="m8 12 3 3 5-6"></path></svg
+            ><b>Politics</b>
+            <p>
+              Democracy movements in Nepal and Serbia showed the way. Mexico’s
+              Antipartido has signed.
+            </p>
+          </div>
+        </div>
+        <p class="more">
+          <b>+350 more spaces</b> and 100+ organizations on the network.
+        </p>
+      </div>
+    </section>
+
+    <section class="band dimsec" id="dims">
+      <div class="w">
+        <div class="lbl">Where to experiment</div>
+        <h2 class="h8">
+          <span class="big8">8</span
+          ><span
+            >inevitable dimensions
+            <em class="grad">of evolutionary theory and practice.</em
+            ><small>Experiment with them now.</small></span
+          >
+        </h2>
+        <p class="dsub">
+          These advanced approaches help any organization upgrade consciously,
+          lower its risk, and grow a life-affirming system. Together they form
+          one living loop: coherence expands what’s possible, and closure turns
+          it into action.
+        </p>
+        <div class="loop big">
+          <svg
+            viewBox="0 0 640 360"
+            role="img"
+            aria-label="The coherence loop: eight stages in a figure eight, from signals to impact and back"
+          >
+            <defs>
+              <linearGradient
+                id="lg8"
+                x1="0"
+                y1="0"
+                x2="640"
+                y2="0"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0" stop-color="#e0bd7a"></stop>
+                <stop offset=".5" stop-color="#d8c9b8"></stop>
+                <stop offset="1" stop-color="#8f7cff"></stop>
+              </linearGradient>
+            </defs>
+            <path
+              id="lp"
+              d="M570.0 180.0 L569.9 185.5 L569.5 190.9 L569.0 196.3 L568.2 201.6 L567.2 206.9 L565.9 212.1 L564.5 217.2 L562.9 222.2 L561.0 227.1 L559.0 231.9 L556.8 236.5 L554.4 240.9 L551.9 245.2 L549.2 249.3 L546.3 253.2 L543.3 257.0 L540.2 260.5 L537.0 263.8 L533.7 267.0 L530.3 269.9 L526.8 272.7 L523.3 275.2 L519.6 277.5 L516.0 279.6 L512.2 281.6 L508.5 283.3 L504.7 284.8 L500.9 286.1 L497.0 287.3 L493.2 288.3 L489.4 289.0 L485.5 289.6 L481.7 290.1 L477.9 290.4 L474.1 290.5 L470.3 290.4 L466.6 290.3 L462.9 289.9 L459.2 289.5 L455.5 288.9 L451.9 288.2 L448.3 287.3 L444.8 286.4 L441.3 285.3 L437.9 284.2 L434.4 282.9 L431.1 281.6 L427.8 280.1 L424.5 278.6 L421.3 277.0 L418.1 275.3 L415.0 273.5 L411.9 271.7 L408.8 269.8 L405.8 267.9 L402.9 265.9 L399.9 263.8 L397.1 261.7 L394.2 259.5 L391.4 257.3 L388.7 255.1 L386.0 252.8 L383.3 250.5 L380.6 248.1 L378.0 245.7 L375.4 243.3 L372.9 240.8 L370.4 238.4 L367.9 235.9 L365.4 233.3 L363.0 230.8 L360.6 228.2 L358.2 225.6 L355.8 223.0 L353.5 220.4 L351.2 217.8 L348.8 215.1 L346.6 212.5 L344.3 209.8 L342.0 207.1 L339.8 204.4 L337.6 201.7 L335.3 199.0 L333.1 196.3 L330.9 193.6 L328.7 190.9 L326.6 188.2 L324.4 185.5 L322.2 182.7 L320.0 180.0 L317.8 177.3 L315.6 174.5 L313.4 171.8 L311.3 169.1 L309.1 166.4 L306.9 163.7 L304.7 161.0 L302.4 158.3 L300.2 155.6 L298.0 152.9 L295.7 150.2 L293.4 147.5 L291.2 144.9 L288.8 142.2 L286.5 139.6 L284.2 137.0 L281.8 134.4 L279.4 131.8 L277.0 129.2 L274.6 126.7 L272.1 124.1 L269.6 121.6 L267.1 119.2 L264.6 116.7 L262.0 114.3 L259.4 111.9 L256.7 109.5 L254.0 107.2 L251.3 104.9 L248.6 102.7 L245.8 100.5 L242.9 98.3 L240.1 96.2 L237.1 94.1 L234.2 92.1 L231.2 90.2 L228.1 88.3 L225.0 86.5 L221.9 84.7 L218.7 83.0 L215.5 81.4 L212.2 79.9 L208.9 78.4 L205.6 77.1 L202.1 75.8 L198.7 74.7 L195.2 73.6 L191.7 72.7 L188.1 71.8 L184.5 71.1 L180.8 70.5 L177.1 70.1 L173.4 69.7 L169.7 69.6 L165.9 69.5 L162.1 69.6 L158.3 69.9 L154.5 70.4 L150.6 71.0 L146.8 71.7 L143.0 72.7 L139.1 73.9 L135.3 75.2 L131.5 76.7 L127.8 78.4 L124.0 80.4 L120.4 82.5 L116.7 84.8 L113.2 87.3 L109.7 90.1 L106.3 93.0 L103.0 96.2 L99.8 99.5 L96.7 103.0 L93.7 106.8 L90.8 110.7 L88.1 114.8 L85.6 119.1 L83.2 123.5 L81.0 128.1 L79.0 132.9 L77.1 137.8 L75.5 142.8 L74.1 147.9 L72.8 153.1 L71.8 158.4 L71.0 163.7 L70.5 169.1 L70.1 174.5 L70.0 180.0 L70.1 185.5 L70.5 190.9 L71.0 196.3 L71.8 201.6 L72.8 206.9 L74.1 212.1 L75.5 217.2 L77.1 222.2 L79.0 227.1 L81.0 231.9 L83.2 236.5 L85.6 240.9 L88.1 245.2 L90.8 249.3 L93.7 253.2 L96.7 257.0 L99.8 260.5 L103.0 263.8 L106.3 267.0 L109.7 269.9 L113.2 272.7 L116.7 275.2 L120.4 277.5 L124.0 279.6 L127.8 281.6 L131.5 283.3 L135.3 284.8 L139.1 286.1 L143.0 287.3 L146.8 288.3 L150.6 289.0 L154.5 289.6 L158.3 290.1 L162.1 290.4 L165.9 290.5 L169.7 290.4 L173.4 290.3 L177.1 289.9 L180.8 289.5 L184.5 288.9 L188.1 288.2 L191.7 287.3 L195.2 286.4 L198.7 285.3 L202.1 284.2 L205.6 282.9 L208.9 281.6 L212.2 280.1 L215.5 278.6 L218.7 277.0 L221.9 275.3 L225.0 273.5 L228.1 271.7 L231.2 269.8 L234.2 267.9 L237.1 265.9 L240.1 263.8 L242.9 261.7 L245.8 259.5 L248.6 257.3 L251.3 255.1 L254.0 252.8 L256.7 250.5 L259.4 248.1 L262.0 245.7 L264.6 243.3 L267.1 240.8 L269.6 238.4 L272.1 235.9 L274.6 233.3 L277.0 230.8 L279.4 228.2 L281.8 225.6 L284.2 223.0 L286.5 220.4 L288.8 217.8 L291.2 215.1 L293.4 212.5 L295.7 209.8 L298.0 207.1 L300.2 204.4 L302.4 201.7 L304.7 199.0 L306.9 196.3 L309.1 193.6 L311.3 190.9 L313.4 188.2 L315.6 185.5 L317.8 182.7 L320.0 180.0 L322.2 177.3 L324.4 174.5 L326.6 171.8 L328.7 169.1 L330.9 166.4 L333.1 163.7 L335.3 161.0 L337.6 158.3 L339.8 155.6 L342.0 152.9 L344.3 150.2 L346.6 147.5 L348.8 144.9 L351.2 142.2 L353.5 139.6 L355.8 137.0 L358.2 134.4 L360.6 131.8 L363.0 129.2 L365.4 126.7 L367.9 124.1 L370.4 121.6 L372.9 119.2 L375.4 116.7 L378.0 114.3 L380.6 111.9 L383.3 109.5 L386.0 107.2 L388.7 104.9 L391.4 102.7 L394.2 100.5 L397.1 98.3 L399.9 96.2 L402.9 94.1 L405.8 92.1 L408.8 90.2 L411.9 88.3 L415.0 86.5 L418.1 84.7 L421.3 83.0 L424.5 81.4 L427.8 79.9 L431.1 78.4 L434.4 77.1 L437.9 75.8 L441.3 74.7 L444.8 73.6 L448.3 72.7 L451.9 71.8 L455.5 71.1 L459.2 70.5 L462.9 70.1 L466.6 69.7 L470.3 69.6 L474.1 69.5 L477.9 69.6 L481.7 69.9 L485.5 70.4 L489.4 71.0 L493.2 71.7 L497.0 72.7 L500.9 73.9 L504.7 75.2 L508.5 76.7 L512.2 78.4 L516.0 80.4 L519.6 82.5 L523.3 84.8 L526.8 87.3 L530.3 90.1 L533.7 93.0 L537.0 96.2 L540.2 99.5 L543.3 103.0 L546.3 106.8 L549.2 110.7 L551.9 114.8 L554.4 119.1 L556.8 123.5 L559.0 128.1 L561.0 132.9 L562.9 137.8 L564.5 142.8 L565.9 147.9 L567.2 153.1 L568.2 158.4 L569.0 163.7 L569.5 169.1 L569.9 174.5 L570.0 180.0Z"
+              fill="none"
+              stroke="url(#lg8)"
+              stroke-opacity=".3"
+              stroke-width="22"
+              stroke-linejoin="round"
+            ></path>
+            <path
+              d="M570.0 180.0 L569.9 185.5 L569.5 190.9 L569.0 196.3 L568.2 201.6 L567.2 206.9 L565.9 212.1 L564.5 217.2 L562.9 222.2 L561.0 227.1 L559.0 231.9 L556.8 236.5 L554.4 240.9 L551.9 245.2 L549.2 249.3 L546.3 253.2 L543.3 257.0 L540.2 260.5 L537.0 263.8 L533.7 267.0 L530.3 269.9 L526.8 272.7 L523.3 275.2 L519.6 277.5 L516.0 279.6 L512.2 281.6 L508.5 283.3 L504.7 284.8 L500.9 286.1 L497.0 287.3 L493.2 288.3 L489.4 289.0 L485.5 289.6 L481.7 290.1 L477.9 290.4 L474.1 290.5 L470.3 290.4 L466.6 290.3 L462.9 289.9 L459.2 289.5 L455.5 288.9 L451.9 288.2 L448.3 287.3 L444.8 286.4 L441.3 285.3 L437.9 284.2 L434.4 282.9 L431.1 281.6 L427.8 280.1 L424.5 278.6 L421.3 277.0 L418.1 275.3 L415.0 273.5 L411.9 271.7 L408.8 269.8 L405.8 267.9 L402.9 265.9 L399.9 263.8 L397.1 261.7 L394.2 259.5 L391.4 257.3 L388.7 255.1 L386.0 252.8 L383.3 250.5 L380.6 248.1 L378.0 245.7 L375.4 243.3 L372.9 240.8 L370.4 238.4 L367.9 235.9 L365.4 233.3 L363.0 230.8 L360.6 228.2 L358.2 225.6 L355.8 223.0 L353.5 220.4 L351.2 217.8 L348.8 215.1 L346.6 212.5 L344.3 209.8 L342.0 207.1 L339.8 204.4 L337.6 201.7 L335.3 199.0 L333.1 196.3 L330.9 193.6 L328.7 190.9 L326.6 188.2 L324.4 185.5 L322.2 182.7 L320.0 180.0 L317.8 177.3 L315.6 174.5 L313.4 171.8 L311.3 169.1 L309.1 166.4 L306.9 163.7 L304.7 161.0 L302.4 158.3 L300.2 155.6 L298.0 152.9 L295.7 150.2 L293.4 147.5 L291.2 144.9 L288.8 142.2 L286.5 139.6 L284.2 137.0 L281.8 134.4 L279.4 131.8 L277.0 129.2 L274.6 126.7 L272.1 124.1 L269.6 121.6 L267.1 119.2 L264.6 116.7 L262.0 114.3 L259.4 111.9 L256.7 109.5 L254.0 107.2 L251.3 104.9 L248.6 102.7 L245.8 100.5 L242.9 98.3 L240.1 96.2 L237.1 94.1 L234.2 92.1 L231.2 90.2 L228.1 88.3 L225.0 86.5 L221.9 84.7 L218.7 83.0 L215.5 81.4 L212.2 79.9 L208.9 78.4 L205.6 77.1 L202.1 75.8 L198.7 74.7 L195.2 73.6 L191.7 72.7 L188.1 71.8 L184.5 71.1 L180.8 70.5 L177.1 70.1 L173.4 69.7 L169.7 69.6 L165.9 69.5 L162.1 69.6 L158.3 69.9 L154.5 70.4 L150.6 71.0 L146.8 71.7 L143.0 72.7 L139.1 73.9 L135.3 75.2 L131.5 76.7 L127.8 78.4 L124.0 80.4 L120.4 82.5 L116.7 84.8 L113.2 87.3 L109.7 90.1 L106.3 93.0 L103.0 96.2 L99.8 99.5 L96.7 103.0 L93.7 106.8 L90.8 110.7 L88.1 114.8 L85.6 119.1 L83.2 123.5 L81.0 128.1 L79.0 132.9 L77.1 137.8 L75.5 142.8 L74.1 147.9 L72.8 153.1 L71.8 158.4 L71.0 163.7 L70.5 169.1 L70.1 174.5 L70.0 180.0 L70.1 185.5 L70.5 190.9 L71.0 196.3 L71.8 201.6 L72.8 206.9 L74.1 212.1 L75.5 217.2 L77.1 222.2 L79.0 227.1 L81.0 231.9 L83.2 236.5 L85.6 240.9 L88.1 245.2 L90.8 249.3 L93.7 253.2 L96.7 257.0 L99.8 260.5 L103.0 263.8 L106.3 267.0 L109.7 269.9 L113.2 272.7 L116.7 275.2 L120.4 277.5 L124.0 279.6 L127.8 281.6 L131.5 283.3 L135.3 284.8 L139.1 286.1 L143.0 287.3 L146.8 288.3 L150.6 289.0 L154.5 289.6 L158.3 290.1 L162.1 290.4 L165.9 290.5 L169.7 290.4 L173.4 290.3 L177.1 289.9 L180.8 289.5 L184.5 288.9 L188.1 288.2 L191.7 287.3 L195.2 286.4 L198.7 285.3 L202.1 284.2 L205.6 282.9 L208.9 281.6 L212.2 280.1 L215.5 278.6 L218.7 277.0 L221.9 275.3 L225.0 273.5 L228.1 271.7 L231.2 269.8 L234.2 267.9 L237.1 265.9 L240.1 263.8 L242.9 261.7 L245.8 259.5 L248.6 257.3 L251.3 255.1 L254.0 252.8 L256.7 250.5 L259.4 248.1 L262.0 245.7 L264.6 243.3 L267.1 240.8 L269.6 238.4 L272.1 235.9 L274.6 233.3 L277.0 230.8 L279.4 228.2 L281.8 225.6 L284.2 223.0 L286.5 220.4 L288.8 217.8 L291.2 215.1 L293.4 212.5 L295.7 209.8 L298.0 207.1 L300.2 204.4 L302.4 201.7 L304.7 199.0 L306.9 196.3 L309.1 193.6 L311.3 190.9 L313.4 188.2 L315.6 185.5 L317.8 182.7 L320.0 180.0 L322.2 177.3 L324.4 174.5 L326.6 171.8 L328.7 169.1 L330.9 166.4 L333.1 163.7 L335.3 161.0 L337.6 158.3 L339.8 155.6 L342.0 152.9 L344.3 150.2 L346.6 147.5 L348.8 144.9 L351.2 142.2 L353.5 139.6 L355.8 137.0 L358.2 134.4 L360.6 131.8 L363.0 129.2 L365.4 126.7 L367.9 124.1 L370.4 121.6 L372.9 119.2 L375.4 116.7 L378.0 114.3 L380.6 111.9 L383.3 109.5 L386.0 107.2 L388.7 104.9 L391.4 102.7 L394.2 100.5 L397.1 98.3 L399.9 96.2 L402.9 94.1 L405.8 92.1 L408.8 90.2 L411.9 88.3 L415.0 86.5 L418.1 84.7 L421.3 83.0 L424.5 81.4 L427.8 79.9 L431.1 78.4 L434.4 77.1 L437.9 75.8 L441.3 74.7 L444.8 73.6 L448.3 72.7 L451.9 71.8 L455.5 71.1 L459.2 70.5 L462.9 70.1 L466.6 69.7 L470.3 69.6 L474.1 69.5 L477.9 69.6 L481.7 69.9 L485.5 70.4 L489.4 71.0 L493.2 71.7 L497.0 72.7 L500.9 73.9 L504.7 75.2 L508.5 76.7 L512.2 78.4 L516.0 80.4 L519.6 82.5 L523.3 84.8 L526.8 87.3 L530.3 90.1 L533.7 93.0 L537.0 96.2 L540.2 99.5 L543.3 103.0 L546.3 106.8 L549.2 110.7 L551.9 114.8 L554.4 119.1 L556.8 123.5 L559.0 128.1 L561.0 132.9 L562.9 137.8 L564.5 142.8 L565.9 147.9 L567.2 153.1 L568.2 158.4 L569.0 163.7 L569.5 169.1 L569.9 174.5 L570.0 180.0Z"
+              fill="none"
+              stroke="url(#lg8)"
+              stroke-width="2.4"
+              stroke-dasharray="2 9"
+              stroke-linecap="round"
+            ></path>
+            <circle class="pl" r="6.5" fill="#e0bd7a">
+              <animateMotion
+                dur="14s"
+                repeatCount="indefinite"
+                path="M570.0 180.0 L569.9 185.5 L569.5 190.9 L569.0 196.3 L568.2 201.6 L567.2 206.9 L565.9 212.1 L564.5 217.2 L562.9 222.2 L561.0 227.1 L559.0 231.9 L556.8 236.5 L554.4 240.9 L551.9 245.2 L549.2 249.3 L546.3 253.2 L543.3 257.0 L540.2 260.5 L537.0 263.8 L533.7 267.0 L530.3 269.9 L526.8 272.7 L523.3 275.2 L519.6 277.5 L516.0 279.6 L512.2 281.6 L508.5 283.3 L504.7 284.8 L500.9 286.1 L497.0 287.3 L493.2 288.3 L489.4 289.0 L485.5 289.6 L481.7 290.1 L477.9 290.4 L474.1 290.5 L470.3 290.4 L466.6 290.3 L462.9 289.9 L459.2 289.5 L455.5 288.9 L451.9 288.2 L448.3 287.3 L444.8 286.4 L441.3 285.3 L437.9 284.2 L434.4 282.9 L431.1 281.6 L427.8 280.1 L424.5 278.6 L421.3 277.0 L418.1 275.3 L415.0 273.5 L411.9 271.7 L408.8 269.8 L405.8 267.9 L402.9 265.9 L399.9 263.8 L397.1 261.7 L394.2 259.5 L391.4 257.3 L388.7 255.1 L386.0 252.8 L383.3 250.5 L380.6 248.1 L378.0 245.7 L375.4 243.3 L372.9 240.8 L370.4 238.4 L367.9 235.9 L365.4 233.3 L363.0 230.8 L360.6 228.2 L358.2 225.6 L355.8 223.0 L353.5 220.4 L351.2 217.8 L348.8 215.1 L346.6 212.5 L344.3 209.8 L342.0 207.1 L339.8 204.4 L337.6 201.7 L335.3 199.0 L333.1 196.3 L330.9 193.6 L328.7 190.9 L326.6 188.2 L324.4 185.5 L322.2 182.7 L320.0 180.0 L317.8 177.3 L315.6 174.5 L313.4 171.8 L311.3 169.1 L309.1 166.4 L306.9 163.7 L304.7 161.0 L302.4 158.3 L300.2 155.6 L298.0 152.9 L295.7 150.2 L293.4 147.5 L291.2 144.9 L288.8 142.2 L286.5 139.6 L284.2 137.0 L281.8 134.4 L279.4 131.8 L277.0 129.2 L274.6 126.7 L272.1 124.1 L269.6 121.6 L267.1 119.2 L264.6 116.7 L262.0 114.3 L259.4 111.9 L256.7 109.5 L254.0 107.2 L251.3 104.9 L248.6 102.7 L245.8 100.5 L242.9 98.3 L240.1 96.2 L237.1 94.1 L234.2 92.1 L231.2 90.2 L228.1 88.3 L225.0 86.5 L221.9 84.7 L218.7 83.0 L215.5 81.4 L212.2 79.9 L208.9 78.4 L205.6 77.1 L202.1 75.8 L198.7 74.7 L195.2 73.6 L191.7 72.7 L188.1 71.8 L184.5 71.1 L180.8 70.5 L177.1 70.1 L173.4 69.7 L169.7 69.6 L165.9 69.5 L162.1 69.6 L158.3 69.9 L154.5 70.4 L150.6 71.0 L146.8 71.7 L143.0 72.7 L139.1 73.9 L135.3 75.2 L131.5 76.7 L127.8 78.4 L124.0 80.4 L120.4 82.5 L116.7 84.8 L113.2 87.3 L109.7 90.1 L106.3 93.0 L103.0 96.2 L99.8 99.5 L96.7 103.0 L93.7 106.8 L90.8 110.7 L88.1 114.8 L85.6 119.1 L83.2 123.5 L81.0 128.1 L79.0 132.9 L77.1 137.8 L75.5 142.8 L74.1 147.9 L72.8 153.1 L71.8 158.4 L71.0 163.7 L70.5 169.1 L70.1 174.5 L70.0 180.0 L70.1 185.5 L70.5 190.9 L71.0 196.3 L71.8 201.6 L72.8 206.9 L74.1 212.1 L75.5 217.2 L77.1 222.2 L79.0 227.1 L81.0 231.9 L83.2 236.5 L85.6 240.9 L88.1 245.2 L90.8 249.3 L93.7 253.2 L96.7 257.0 L99.8 260.5 L103.0 263.8 L106.3 267.0 L109.7 269.9 L113.2 272.7 L116.7 275.2 L120.4 277.5 L124.0 279.6 L127.8 281.6 L131.5 283.3 L135.3 284.8 L139.1 286.1 L143.0 287.3 L146.8 288.3 L150.6 289.0 L154.5 289.6 L158.3 290.1 L162.1 290.4 L165.9 290.5 L169.7 290.4 L173.4 290.3 L177.1 289.9 L180.8 289.5 L184.5 288.9 L188.1 288.2 L191.7 287.3 L195.2 286.4 L198.7 285.3 L202.1 284.2 L205.6 282.9 L208.9 281.6 L212.2 280.1 L215.5 278.6 L218.7 277.0 L221.9 275.3 L225.0 273.5 L228.1 271.7 L231.2 269.8 L234.2 267.9 L237.1 265.9 L240.1 263.8 L242.9 261.7 L245.8 259.5 L248.6 257.3 L251.3 255.1 L254.0 252.8 L256.7 250.5 L259.4 248.1 L262.0 245.7 L264.6 243.3 L267.1 240.8 L269.6 238.4 L272.1 235.9 L274.6 233.3 L277.0 230.8 L279.4 228.2 L281.8 225.6 L284.2 223.0 L286.5 220.4 L288.8 217.8 L291.2 215.1 L293.4 212.5 L295.7 209.8 L298.0 207.1 L300.2 204.4 L302.4 201.7 L304.7 199.0 L306.9 196.3 L309.1 193.6 L311.3 190.9 L313.4 188.2 L315.6 185.5 L317.8 182.7 L320.0 180.0 L322.2 177.3 L324.4 174.5 L326.6 171.8 L328.7 169.1 L330.9 166.4 L333.1 163.7 L335.3 161.0 L337.6 158.3 L339.8 155.6 L342.0 152.9 L344.3 150.2 L346.6 147.5 L348.8 144.9 L351.2 142.2 L353.5 139.6 L355.8 137.0 L358.2 134.4 L360.6 131.8 L363.0 129.2 L365.4 126.7 L367.9 124.1 L370.4 121.6 L372.9 119.2 L375.4 116.7 L378.0 114.3 L380.6 111.9 L383.3 109.5 L386.0 107.2 L388.7 104.9 L391.4 102.7 L394.2 100.5 L397.1 98.3 L399.9 96.2 L402.9 94.1 L405.8 92.1 L408.8 90.2 L411.9 88.3 L415.0 86.5 L418.1 84.7 L421.3 83.0 L424.5 81.4 L427.8 79.9 L431.1 78.4 L434.4 77.1 L437.9 75.8 L441.3 74.7 L444.8 73.6 L448.3 72.7 L451.9 71.8 L455.5 71.1 L459.2 70.5 L462.9 70.1 L466.6 69.7 L470.3 69.6 L474.1 69.5 L477.9 69.6 L481.7 69.9 L485.5 70.4 L489.4 71.0 L493.2 71.7 L497.0 72.7 L500.9 73.9 L504.7 75.2 L508.5 76.7 L512.2 78.4 L516.0 80.4 L519.6 82.5 L523.3 84.8 L526.8 87.3 L530.3 90.1 L533.7 93.0 L537.0 96.2 L540.2 99.5 L543.3 103.0 L546.3 106.8 L549.2 110.7 L551.9 114.8 L554.4 119.1 L556.8 123.5 L559.0 128.1 L561.0 132.9 L562.9 137.8 L564.5 142.8 L565.9 147.9 L567.2 153.1 L568.2 158.4 L569.0 163.7 L569.5 169.1 L569.9 174.5 L570.0 180.0Z"
+              ></animateMotion>
+            </circle>
+            <g class="st" data-rsvp-option="frontiers:signals">
+              <circle
+                cx="234.2"
+                cy="92.1"
+                r="19"
+                fill="var(--card)"
+                stroke="#c99a3e"
+                stroke-width="2.5"
+              ></circle>
+              <text
+                x="234.2"
+                y="97.1"
+                text-anchor="middle"
+                font-family="var(--font-manrope),var(--font-inter),sans-serif"
+                font-weight="800"
+                font-size="15"
+                fill="var(--ink)"
+              >
+                1
+              </text>
+            </g>
+            <g class="st" data-rsvp-option="frontiers:collective_intelligence">
+              <circle
+                cx="109.7"
+                cy="90.1"
+                r="19"
+                fill="var(--card)"
+                stroke="#c99a3e"
+                stroke-width="2.5"
+              ></circle>
+              <text
+                x="109.7"
+                y="95.1"
+                text-anchor="middle"
+                font-family="var(--font-manrope),var(--font-inter),sans-serif"
+                font-weight="800"
+                font-size="15"
+                fill="var(--ink)"
+              >
+                2
+              </text>
+            </g>
+            <g class="st" data-rsvp-option="frontiers:sense_making">
+              <circle
+                cx="109.7"
+                cy="269.9"
+                r="19"
+                fill="var(--card)"
+                stroke="#c99a3e"
+                stroke-width="2.5"
+              ></circle>
+              <text
+                x="109.7"
+                y="274.9"
+                text-anchor="middle"
+                font-family="var(--font-manrope),var(--font-inter),sans-serif"
+                font-weight="800"
+                font-size="15"
+                fill="var(--ink)"
+              >
+                3
+              </text>
+            </g>
+            <g class="st" data-rsvp-option="frontiers:open_agreements">
+              <circle
+                cx="234.2"
+                cy="267.9"
+                r="19"
+                fill="var(--card)"
+                stroke="#c99a3e"
+                stroke-width="2.5"
+              ></circle>
+              <text
+                x="234.2"
+                y="272.9"
+                text-anchor="middle"
+                font-family="var(--font-manrope),var(--font-inter),sans-serif"
+                font-weight="800"
+                font-size="15"
+                fill="var(--ink)"
+              >
+                4
+              </text>
+            </g>
+            <g class="st" data-rsvp-option="frontiers:value_flows">
+              <circle
+                cx="405.8"
+                cy="92.1"
+                r="19"
+                fill="var(--card)"
+                stroke="#7f6cf0"
+                stroke-width="2.5"
+              ></circle>
+              <text
+                x="405.8"
+                y="97.1"
+                text-anchor="middle"
+                font-family="var(--font-manrope),var(--font-inter),sans-serif"
+                font-weight="800"
+                font-size="15"
+                fill="var(--ink)"
+              >
+                5
+              </text>
+            </g>
+            <g class="st" data-rsvp-option="frontiers:human_judgment">
+              <circle
+                cx="530.3"
+                cy="90.1"
+                r="19"
+                fill="var(--card)"
+                stroke="#7f6cf0"
+                stroke-width="2.5"
+              ></circle>
+              <text
+                x="530.3"
+                y="95.1"
+                text-anchor="middle"
+                font-family="var(--font-manrope),var(--font-inter),sans-serif"
+                font-weight="800"
+                font-size="15"
+                fill="var(--ink)"
+              >
+                6
+              </text>
+            </g>
+            <g class="st" data-rsvp-option="frontiers:action_realization">
+              <circle
+                cx="530.3"
+                cy="269.9"
+                r="19"
+                fill="var(--card)"
+                stroke="#7f6cf0"
+                stroke-width="2.5"
+              ></circle>
+              <text
+                x="530.3"
+                y="274.9"
+                text-anchor="middle"
+                font-family="var(--font-manrope),var(--font-inter),sans-serif"
+                font-weight="800"
+                font-size="15"
+                fill="var(--ink)"
+              >
+                7
+              </text>
+            </g>
+            <g class="st" data-rsvp-option="frontiers:impact_feedback">
+              <circle
+                cx="405.8"
+                cy="267.9"
+                r="19"
+                fill="var(--card)"
+                stroke="#7f6cf0"
+                stroke-width="2.5"
+              ></circle>
+              <text
+                x="405.8"
+                y="272.9"
+                text-anchor="middle"
+                font-family="var(--font-manrope),var(--font-inter),sans-serif"
+                font-weight="800"
+                font-size="15"
+                fill="var(--ink)"
+              >
+                8
+              </text>
+            </g>
+            <text
+              x="165"
+              y="185"
+              text-anchor="middle"
+              font-family="var(--font-manrope),var(--font-inter)"
+              font-weight="700"
+              font-size="15"
+              fill="var(--ink)"
+            >
+              Coherence
+            </text>
+            <text
+              x="475"
+              y="185"
+              text-anchor="middle"
+              font-family="var(--font-manrope),var(--font-inter)"
+              font-weight="700"
+              font-size="15"
+              fill="var(--ink)"
+            >
+              Closure
+            </text>
+            <text
+              x="320"
+              y="24"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="13"
+              fill="var(--mut)"
+            >
+              AI provides the intelligence · people provide the judgment
+            </text>
+            <text
+              x="320"
+              y="346"
+              text-anchor="middle"
+              font-family="var(--font-inter)"
+              font-size="13"
+              fill="var(--mut)"
+            >
+              Coherence expands what is possible · closure turns it into action
+            </text>
+          </svg>
+        </div>
+        <div class="gcomp" id="guided">
+          <span class="gx">Guided experimentation</span>
+          <p>
+            <b>Select a dimension or two below</b> and try it in your own world
+            this month. One or two upgrades can change everything.
+          </p>
+        </div>
+        <ul class="dims rich">
+          <li>
+            <button
+              class="dim"
+              type="button"
+              aria-pressed="false"
+              data-rsvp-option="frontiers:signals"
+            >
+              <b><em>1</em>Signals arise</b
+              ><img
+                class="dp"
+                src="/event-pages/test-hypha-episode-0/d1.webp"
+                alt="A community wall of handwritten signals"
+                loading="lazy"
+              /><span
+                >Capture what matters as it emerges, from meetings,
+                conversations and the field.</span
+              >
+              <ul class="perks">
+                <li>Your organization becomes adaptive</li>
+                <li>Collective wisdom is harvested, not lost</li>
+              </ul>
+              <small class="try">Tap to experiment with this first</small>
+            </button>
+          </li>
+          <li>
+            <button
+              class="dim"
+              type="button"
+              aria-pressed="false"
+              data-rsvp-option="frontiers:collective_intelligence"
+            >
+              <b><em>2</em>Collective intelligence</b
+              ><img
+                class="dp"
+                src="/event-pages/test-hypha-episode-0/d2.webp"
+                alt="Founders around a table with a laptop"
+                loading="lazy"
+              /><span
+                >AI drafts, connects and remembers, in service of the
+                group.</span
+              >
+              <ul class="perks">
+                <li>No one starts from zero</li>
+                <li>Shared memory across every space</li>
+              </ul>
+              <small class="try">Tap to experiment with this first</small>
+            </button>
+          </li>
+          <li>
+            <button
+              class="dim"
+              type="button"
+              aria-pressed="false"
+              data-rsvp-option="frontiers:sense_making"
+            >
+              <b><em>3</em>Sense making together</b
+              ><img
+                class="dp"
+                src="/event-pages/test-hypha-episode-0/d3.webp"
+                alt="Neighbors mapping together at a kitchen table"
+                loading="lazy"
+              /><span>Well-informed sense making, built on real signals.</span>
+              <ul class="perks">
+                <li>Everyone sees the whole picture</li>
+                <li>Coherent stories people trust</li>
+              </ul>
+              <small class="try">Tap to experiment with this first</small>
+            </button>
+          </li>
+          <li>
+            <button
+              class="dim"
+              type="button"
+              aria-pressed="false"
+              data-rsvp-option="frontiers:open_agreements"
+            >
+              <b><em>4</em>Agreements in the open</b
+              ><img
+                class="dp"
+                src="/event-pages/test-hypha-episode-0/d4.webp"
+                alt="Residents voting with dot stickers on project boards"
+                loading="lazy"
+              /><span
+                >Scope, accountability and commitment, decided by transparent
+                vote.</span
+              >
+              <ul class="perks">
+                <li>Voting power that is clear and fair</li>
+                <li>Every decision carries its why</li>
+              </ul>
+              <small class="try">Tap to experiment with this first</small>
+            </button>
+          </li>
+          <li>
+            <button
+              class="dim"
+              type="button"
+              aria-pressed="false"
+              data-rsvp-option="frontiers:value_flows"
+            >
+              <b><em>5</em>Value flows fairly</b
+              ><img
+                class="dp"
+                src="/event-pages/test-hypha-episode-0/d5.webp"
+                alt="Neighbors sharing tea on a solar rooftop"
+                loading="lazy"
+              /><span
+                >A transparent flow of finance, with a token layer that tracks
+                and acknowledges value beyond fiat.</span
+              >
+              <ul class="perks">
+                <li>Clean shares of revenue, equity and voting power</li>
+                <li>Contribution acknowledged and rewarded</li>
+                <li>Shared visibility that de-risks the operation</li>
+              </ul>
+              <small class="try">Tap to experiment with this first</small>
+            </button>
+          </li>
+          <li>
+            <button
+              class="dim"
+              type="button"
+              aria-pressed="false"
+              data-rsvp-option="frontiers:human_judgment"
+            >
+              <b><em>6</em>Human judgment</b
+              ><img
+                class="dp"
+                src="/event-pages/test-hypha-episode-0/d6.webp"
+                alt="An elder and a young founder in conversation"
+                loading="lazy"
+              /><span>AI informs. People decide.</span>
+              <ul class="perks">
+                <li>Roles and accountability without hierarchy</li>
+                <li>Purpose stays in human hands</li>
+              </ul>
+              <small class="try">Tap to experiment with this first</small>
+            </button>
+          </li>
+          <li>
+            <button
+              class="dim"
+              type="button"
+              aria-pressed="false"
+              data-rsvp-option="frontiers:action_realization"
+            >
+              <b><em>7</em>Action and realization</b
+              ><img
+                class="dp"
+                src="/event-pages/test-hypha-episode-0/d7.webp"
+                alt="Villagers planting trees on a hillside"
+                loading="lazy"
+              /><span
+                >From decision to done, with fewer layers in between.</span
+              >
+              <ul class="perks">
+                <li>Quests with rewards attached</li>
+                <li>Work that moves at the speed of trust</li>
+              </ul>
+              <small class="try">Tap to experiment with this first</small>
+            </button>
+          </li>
+          <li>
+            <button
+              class="dim"
+              type="button"
+              aria-pressed="false"
+              data-rsvp-option="frontiers:impact_feedback"
+            >
+              <b><em>8</em>Impact that feeds back</b
+              ><img
+                class="dp"
+                src="/event-pages/test-hypha-episode-0/d8.webp"
+                alt="A lakeside table passing a bowl of fresh produce"
+                loading="lazy"
+              /><span>Real world results return as new signals.</span>
+              <ul class="perks">
+                <li>Each cycle gets sharper</li>
+                <li>Impact that compounds, visible to all</li>
+              </ul>
+              <small class="try">Tap to experiment with this first</small>
+            </button>
+          </li>
+        </ul>
+
+        <div aria-live="polite">
+          <p
+            class="picked"
+            data-rsvp-picks="frontiers"
+            style="text-align: center"
+            hidden
+          >
+            Your picks: <span data-rsvp-picks-list></span>. They’re already in
+            your RSVP.
+          </p>
+        </div>
+        <div class="ctas mid">
+          <a class="btn p" href="#rsvp" data-rsvp-attendance="live"
+            >Join Live Fireside</a
+          ><a class="btn s" href="#rsvp" data-rsvp-attendance="recording"
+            >Receive Recording &amp; Experiment</a
+          >
+        </div>
+      </div>
+    </section>
+
+    <section class="band soft">
+      <div class="offer">
+        <div class="lbl">An offering</div>
+        <p>
+          To everyone who built here, and everyone who simply felt the call:
+          thank you.
+        </p>
+        <p>
+          Seven years and three generations of evolution taught us a great deal.
+          We’re sharing the best of it as an offering: the principles, the
+          systems and the ways of working. Come for the approach. If the
+          platform fits your world, wonderful.
+        </p>
+        <p>
+          Take what serves you, experiment with it, and tell us what you learn.
+          We evolve faster together.
+        </p>
+        <p class="sign">
+          With gratitude and solidarity,<br /><b class="names"
+            >Ronnie, Alex &amp; Joachim</b
+          ><br />and the whole Hypha family of builders
+        </p>
+      </div>
+    </section>
+
+    <section class="band" id="stories">
+      <div class="w">
+        <div class="lbl">Already alive in the world</div>
+        <h2>Real stories, real places.</h2>
+        <div class="grid g3">
+          <div class="card case">
+            <span class="k">Civic · Australia</span>
+            <h3>Adelaide Climate Action Week</h3>
+            <p>
+              One week became a full year of action. Community members pitched
+              projects, and the ones selected got a year of community
+              engagement, with a treasury everyone can see.
+            </p>
+            <div class="nums">
+              <span><b>85+</b>events</span><span><b>2,150+</b>attendees</span
+              ><span><b>$100K</b>sponsorship</span>
+            </div>
+          </div>
+          <div class="card case">
+            <span class="k">Village · North Macedonia</span>
+            <h3>Belica 5.0</h3>
+            <p>
+              The first digital village: neighbors and diaspora propose, vote
+              and fund local work together.
+            </p>
+            <q>The community voted in support, and I completed the work.</q>
+          </div>
+          <div class="card case">
+            <span class="k">Energy · Europe</span>
+            <h3>Hypha Energy</h3>
+            <p>
+              Neighbors co-own solar and storage, share power in real time, and
+              decide together.
+            </p>
+            <div class="nums">
+              <span><b>47%</b>average savings, Oberhausen pilot</span>
+            </div>
+          </div>
+        </div>
+        <div class="nz">
+          <h3>We are not starting from zero.</h3>
+          <p>
+            Years of building, experimenting and preparing have brought us to
+            this moment: technology people can trust, and a powerful network of
+            builders working with shared intention.
+          </p>
+        </div>
+        <div class="proof">
+          <div><b>100%</b><span>member-funded, no venture capital</span></div>
+          <div><b>7 years</b><span>building and experimenting</span></div>
+          <div><b>7,000+</b><span>people took part</span></div>
+          <div><b>USD 25M</b><span>in value created</span></div>
+        </div>
+        <p class="recog">
+          Recognized by independent programs:
+          <b>EarthShot Prize 2024</b> nomination ·
+          <b>MIT Solve Challenge 2024</b> semi-finalist ·
+          <b>RESPOND Accelerator</b>, BMW Foundation Herbert Quandt
+        </p>
+        <div class="ctas mid">
+          <a class="btn p" href="#rsvp" data-rsvp-attendance="live"
+            >Join Live Fireside</a
+          ><a class="btn s" href="#rsvp" data-rsvp-attendance="recording"
+            >Receive Recording &amp; Experiment</a
+          >
+        </div>
+      </div>
+    </section>
+
+    <section class="band soft">
+      <div class="w">
+        <div class="lbl">On the night</div>
+        <h2>A fireside, then an experiment.</h2>
+        <ol class="night">
+          <li>
+            <span class="t">ARRIVE</span>
+            <h3>Welcome home</h3>
+            <p>Thanks to everyone who held the vision.</p>
+          </li>
+          <li>
+            <span class="t">THE FIRESIDE</span>
+            <h3>Why the shift is inevitable</h3>
+            <p>
+              From hierarchy to intelligent, co-owned organizations, and why
+              we’re so hopeful.
+            </p>
+          </li>
+          <li>
+            <span class="t">IN THE WILD</span>
+            <h3>Real stories</h3>
+            <p>
+              What changed for villages, festivals, energy communities and
+              cities.
+            </p>
+          </li>
+          <li>
+            <span class="t">YOUR WORLD</span>
+            <h3>Your one or two</h3>
+            <p>The dimensions that could lift your business or community.</p>
+          </li>
+          <li>
+            <span class="t">TOGETHER</span>
+            <h3>Experiment 00</h3>
+            <p>A small experiment, side by side.</p>
+          </li>
+        </ol>
+        <div class="monthly">
+          <span class="dot" aria-hidden="true">00</span>
+          <p style="margin: 0">
+            <b>The first of a monthly series</b>
+            <span class="mut"
+              >for founders and community leaders: a new fireside and a new
+              shared experiment each month.</span
+            >
+          </p>
+        </div>
+        <div class="who">
+          <h3>
+            Co-owned network, <span class="grad">collective stewardship</span>
+          </h3>
+          <p class="wsub">
+            170+ contributors since the start, all rewarded in tokens, and a
+            team eager to share what we’ve learned on the front lines of
+            community and corporate organizing.
+          </p>
+          <div class="hcs">
+            <article class="hc">
+              <div class="hh">
+                <img
+                  src="/event-pages/test-hypha-episode-0/h-alex.webp"
+                  alt="Alex Prate"
+                  loading="lazy"
+                />
+                <div>
+                  <h4>Alex Prate</h4>
+                  <p class="role"><span class="cn">Council</span> Product</p>
+                </div>
+              </div>
+              <p>
+                Global entrepreneur, innovator and network strategist. Focused
+                on systems change, the regenerative economy, the future of
+                organizations and wellbeing intelligence. 5x Webby and AIVA
+                award winner.
+              </p>
+            </article>
+            <article class="hc">
+              <div class="hh">
+                <img
+                  src="/event-pages/test-hypha-episode-0/h-ronnie.webp"
+                  alt="Ronnie Potel"
+                  loading="lazy"
+                />
+                <div>
+                  <h4>Ronnie Potel</h4>
+                  <p class="role"><span class="cn">Council</span> Outreach</p>
+                </div>
+              </div>
+              <p>
+                Conscious capital entrepreneur with expertise in finance, law
+                and entrepreneurship. Creates healthier governance and financial
+                systems. Former senior banker and qualified barrister.
+              </p>
+            </article>
+            <article class="hc">
+              <div class="hh">
+                <img
+                  src="/event-pages/test-hypha-episode-0/h-joachim.webp"
+                  alt="Joachim Stroh"
+                  loading="lazy"
+                />
+                <div>
+                  <h4>Joachim Stroh</h4>
+                  <p class="role"><span class="cn">Council</span> Knowledge</p>
+                </div>
+              </div>
+              <p>
+                Strategist and architect of complex enterprise platforms,
+                organizational designer and changemaker. Seven years shaping
+                new, human-centric ways of building organizations.
+              </p>
+            </article>
+            <article class="hc">
+              <div class="hh">
+                <img
+                  src="/event-pages/test-hypha-episode-0/h-dannie.webp"
+                  alt="Dannie Quilitzsch"
+                  loading="lazy"
+                />
+                <div>
+                  <h4>Dannie Quilitzsch</h4>
+                  <p class="role">Community</p>
+                </div>
+              </div>
+              <p>
+                Psychologist and leadership coach who supports founders and
+                leaders through complexity and change. Co-founder of more than
+                ten social and impact-driven organizations.
+              </p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="rsvpband">
+      <div class="w rs">
+        <div>
+          <div class="lbl">Your participation is requested</div>
+          <h2>Participate in the <span class="gt">inevitable</span>.</h2>
+          <p class="mut" style="margin-top: 12px; font-size: 17px">
+            Join us live, or receive the download: how to move ahead, and how to
+            elevate your workflows and your ecosystems. Either way, your
+            participation and wisdom shape what comes next.
+          </p>
+        </div>
+        <div data-hypha-rsvp=""></div>
+      </div>
+    </section>
+
+    <section class="close band">
+      <svg
+        id="net2"
+        aria-hidden="true"
+        viewBox="0 0 1600 500"
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <path
+          d="M0 328Q60 298 102 286"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M0 328Q43 342 123 343"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M469 331Q482 325 515 352"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M469 331Q486 369 512 402"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M376 197Q362 249 369 317"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M376 197Q315 232 265 265"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1077 458Q1059 441 1080 457"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1077 458Q1051 471 1003 498"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M247 86Q233 82 198 105"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M247 86Q168 61 114 67"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1037 177Q1023 153 1013 128"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1037 177Q1074 222 1075 246"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1467 167Q1472 138 1497 113"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1467 167Q1492 211 1501 249"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M694 472Q696 441 697 445"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M694 472Q646 438 568 413"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M369 317Q362 334 379 340"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M431 39Q482 60 545 73"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M431 39Q486 60 581 79"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M882 405Q902 425 906 477"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M882 405Q914 441 952 466"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M261 391Q255 321 265 265"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1322 117Q1323 121 1319 130"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1322 117Q1341 58 1373 6"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M981 383Q986 428 952 466"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M581 79Q574 83 581 91"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M581 79Q572 84 545 73"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M581 91Q553 100 545 73"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1274 416Q1266 410 1292 425"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1274 416Q1261 406 1243 390"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M781 273Q805 255 837 261"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M781 273Q748 211 727 186"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M837 261Q901 221 940 217"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M952 466Q949 482 906 477"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M952 466Q963 465 1003 498"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M529 226Q539 219 589 251"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M529 226Q587 261 616 284"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M589 251Q607 251 616 284"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M616 284Q647 253 685 230"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M515 352Q494 364 512 402"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1292 425Q1269 393 1243 390"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1002 39Q1007 80 1013 128"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1002 39Q1065 55 1103 99"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M96 103Q88 68 114 67"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M96 103Q56 129 24 119"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M123 343Q123 324 102 286"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M697 445Q651 423 568 413"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1373 6Q1418 10 1466 21"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1075 246Q1060 203 1013 128"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1186 386Q1199 384 1243 390"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M198 105Q175 68 114 67"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M727 186Q724 225 685 230"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1103 99Q1047 97 1013 128"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1202 203Q1268 186 1319 130"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1501 249Q1530 289 1598 298"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1497 113Q1467 79 1466 21"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M1466 21Q1508 6 1514 8"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <path
+          d="M512 402Q527 408 568 413"
+          stroke="#bdbdb7"
+          stroke-opacity=".22"
+          stroke-width="1"
+          fill="none"
+        ></path>
+        <circle
+          cx="0"
+          cy="328"
+          r="3.0"
+          fill="#e4e4e0"
+          fill-opacity="0.40"
+        ></circle>
+        <circle
+          cx="469"
+          cy="331"
+          r="1.2"
+          fill="#e4e4e0"
+          fill-opacity="0.44"
+        ></circle>
+        <circle
+          cx="376"
+          cy="197"
+          r="2.0"
+          fill="#e4e4e0"
+          fill-opacity="0.59"
+        ></circle>
+        <circle
+          cx="1077"
+          cy="458"
+          r="2.6"
+          fill="#e4e4e0"
+          fill-opacity="0.84"
+        ></circle>
+        <circle
+          cx="247"
+          cy="86"
+          r="1.7"
+          fill="#e4e4e0"
+          fill-opacity="0.59"
+        ></circle>
+        <circle
+          cx="1037"
+          cy="177"
+          r="1.1"
+          fill="#e4e4e0"
+          fill-opacity="0.73"
+        ></circle>
+        <circle
+          cx="1467"
+          cy="167"
+          r="1.2"
+          fill="#e4e4e0"
+          fill-opacity="0.52"
+        ></circle>
+        <circle
+          cx="694"
+          cy="472"
+          r="2.7"
+          fill="#e4e4e0"
+          fill-opacity="0.43"
+        ></circle>
+        <circle
+          cx="369"
+          cy="317"
+          r="2.2"
+          fill="#e4e4e0"
+          fill-opacity="0.49"
+        ></circle>
+        <circle
+          cx="431"
+          cy="39"
+          r="2.3"
+          fill="#e4e4e0"
+          fill-opacity="0.85"
+        ></circle>
+        <circle
+          cx="882"
+          cy="405"
+          r="1.8"
+          fill="#e4e4e0"
+          fill-opacity="0.42"
+        ></circle>
+        <circle
+          cx="379"
+          cy="340"
+          r="2.7"
+          fill="#e4e4e0"
+          fill-opacity="0.65"
+        ></circle>
+        <circle
+          cx="261"
+          cy="391"
+          r="3.5"
+          fill="#e4e4e0"
+          fill-opacity="0.60"
+        ></circle>
+        <circle
+          cx="1322"
+          cy="117"
+          r="3.4"
+          fill="#e4e4e0"
+          fill-opacity="0.64"
+        ></circle>
+        <circle
+          cx="981"
+          cy="383"
+          r="1.7"
+          fill="#e4e4e0"
+          fill-opacity="0.76"
+        ></circle>
+        <circle
+          cx="581"
+          cy="79"
+          r="2.1"
+          fill="#e4e4e0"
+          fill-opacity="0.67"
+        ></circle>
+        <circle
+          cx="581"
+          cy="91"
+          r="3.2"
+          fill="#e4e4e0"
+          fill-opacity="0.73"
+        ></circle>
+        <circle
+          cx="621"
+          cy="94"
+          r="2.0"
+          fill="#e4e4e0"
+          fill-opacity="0.82"
+        ></circle>
+        <circle
+          cx="1274"
+          cy="416"
+          r="2.1"
+          fill="#e4e4e0"
+          fill-opacity="0.67"
+        ></circle>
+        <circle
+          cx="781"
+          cy="273"
+          r="1.8"
+          fill="#e4e4e0"
+          fill-opacity="0.61"
+        ></circle>
+        <circle
+          cx="837"
+          cy="261"
+          r="2.5"
+          fill="#e4e4e0"
+          fill-opacity="0.71"
+        ></circle>
+        <circle
+          cx="952"
+          cy="466"
+          r="2.2"
+          fill="#e4e4e0"
+          fill-opacity="0.75"
+        ></circle>
+        <circle
+          cx="529"
+          cy="226"
+          r="2.9"
+          fill="#e4e4e0"
+          fill-opacity="0.56"
+        ></circle>
+        <circle
+          cx="589"
+          cy="251"
+          r="3.4"
+          fill="#e4e4e0"
+          fill-opacity="0.50"
+        ></circle>
+        <circle
+          cx="616"
+          cy="284"
+          r="2.7"
+          fill="#e4e4e0"
+          fill-opacity="0.38"
+        ></circle>
+        <circle
+          cx="515"
+          cy="352"
+          r="1.7"
+          fill="#e4e4e0"
+          fill-opacity="0.74"
+        ></circle>
+        <circle
+          cx="1292"
+          cy="425"
+          r="1.4"
+          fill="#e4e4e0"
+          fill-opacity="0.70"
+        ></circle>
+        <circle
+          cx="1002"
+          cy="39"
+          r="2.1"
+          fill="#e4e4e0"
+          fill-opacity="0.64"
+        ></circle>
+        <circle
+          cx="545"
+          cy="73"
+          r="2.8"
+          fill="#e4e4e0"
+          fill-opacity="0.69"
+        ></circle>
+        <circle
+          cx="1003"
+          cy="498"
+          r="2.2"
+          fill="#e4e4e0"
+          fill-opacity="0.67"
+        ></circle>
+        <circle
+          cx="265"
+          cy="265"
+          r="3.0"
+          fill="#e4e4e0"
+          fill-opacity="0.63"
+        ></circle>
+        <circle
+          cx="906"
+          cy="477"
+          r="1.6"
+          fill="#e4e4e0"
+          fill-opacity="0.82"
+        ></circle>
+        <circle
+          cx="96"
+          cy="103"
+          r="1.9"
+          fill="#e4e4e0"
+          fill-opacity="0.65"
+        ></circle>
+        <circle
+          cx="123"
+          cy="343"
+          r="1.9"
+          fill="#e4e4e0"
+          fill-opacity="0.43"
+        ></circle>
+        <circle
+          cx="697"
+          cy="445"
+          r="3.0"
+          fill="#e4e4e0"
+          fill-opacity="0.50"
+        ></circle>
+        <circle
+          cx="1373"
+          cy="6"
+          r="1.4"
+          fill="#e4e4e0"
+          fill-opacity="0.78"
+        ></circle>
+        <circle
+          cx="1075"
+          cy="246"
+          r="3.0"
+          fill="#e4e4e0"
+          fill-opacity="0.83"
+        ></circle>
+        <circle
+          cx="1186"
+          cy="386"
+          r="2.2"
+          fill="#e4e4e0"
+          fill-opacity="0.47"
+        ></circle>
+        <circle
+          cx="198"
+          cy="105"
+          r="3.1"
+          fill="#e4e4e0"
+          fill-opacity="0.54"
+        ></circle>
+        <circle
+          cx="102"
+          cy="286"
+          r="2.7"
+          fill="#e4e4e0"
+          fill-opacity="0.82"
+        ></circle>
+        <circle
+          cx="727"
+          cy="186"
+          r="1.0"
+          fill="#e4e4e0"
+          fill-opacity="0.55"
+        ></circle>
+        <circle
+          cx="114"
+          cy="67"
+          r="2.4"
+          fill="#e4e4e0"
+          fill-opacity="0.55"
+        ></circle>
+        <circle
+          cx="1103"
+          cy="99"
+          r="3.4"
+          fill="#e4e4e0"
+          fill-opacity="0.77"
+        ></circle>
+        <circle
+          cx="940"
+          cy="217"
+          r="1.7"
+          fill="#e4e4e0"
+          fill-opacity="0.48"
+        ></circle>
+        <circle
+          cx="1202"
+          cy="203"
+          r="3.4"
+          fill="#e4e4e0"
+          fill-opacity="0.53"
+        ></circle>
+        <circle
+          cx="1501"
+          cy="249"
+          r="2.9"
+          fill="#e4e4e0"
+          fill-opacity="0.54"
+        ></circle>
+        <circle
+          cx="1497"
+          cy="113"
+          r="3.5"
+          fill="#e4e4e0"
+          fill-opacity="0.63"
+        ></circle>
+        <circle
+          cx="1243"
+          cy="390"
+          r="2.9"
+          fill="#e4e4e0"
+          fill-opacity="0.67"
+        ></circle>
+        <circle
+          cx="1466"
+          cy="21"
+          r="2.8"
+          fill="#e4e4e0"
+          fill-opacity="0.65"
+        ></circle>
+        <circle
+          cx="1319"
+          cy="130"
+          r="2.2"
+          fill="#e4e4e0"
+          fill-opacity="0.71"
+        ></circle>
+        <circle
+          cx="512"
+          cy="402"
+          r="2.6"
+          fill="#e4e4e0"
+          fill-opacity="0.50"
+        ></circle>
+        <circle
+          cx="1598"
+          cy="298"
+          r="1.4"
+          fill="#e4e4e0"
+          fill-opacity="0.70"
+        ></circle>
+        <circle
+          cx="1013"
+          cy="128"
+          r="1.3"
+          fill="#e4e4e0"
+          fill-opacity="0.65"
+        ></circle>
+        <circle
+          cx="24"
+          cy="119"
+          r="2.0"
+          fill="#e4e4e0"
+          fill-opacity="0.50"
+        ></circle>
+        <circle
+          cx="1514"
+          cy="8"
+          r="1.4"
+          fill="#e4e4e0"
+          fill-opacity="0.64"
+        ></circle>
+        <circle
+          cx="813"
+          cy="66"
+          r="2.8"
+          fill="#e4e4e0"
+          fill-opacity="0.50"
+        ></circle>
+        <circle
+          cx="1179"
+          cy="25"
+          r="2.7"
+          fill="#e4e4e0"
+          fill-opacity="0.35"
+        ></circle>
+        <circle
+          cx="685"
+          cy="230"
+          r="3.1"
+          fill="#e4e4e0"
+          fill-opacity="0.36"
+        ></circle>
+        <circle
+          cx="568"
+          cy="413"
+          r="1.7"
+          fill="#e4e4e0"
+          fill-opacity="0.82"
+        ></circle>
+        <circle
+          cx="1080"
+          cy="457"
+          r="1.7"
+          fill="#e4e4e0"
+          fill-opacity="0.73"
+        ></circle>
+        <circle class="pulse" r="2.6" fill="#ffffff">
+          <animateMotion
+            dur="5.9s"
+            repeatCount="indefinite"
+            begin="-3.5s"
+            path="M882 405Q914 441 952 466"
+          ></animateMotion>
+        </circle>
+        <circle class="pulse" r="2.6" fill="#ffffff">
+          <animateMotion
+            dur="3.6s"
+            repeatCount="indefinite"
+            begin="-0.4s"
+            path="M529 226Q539 219 589 251"
+          ></animateMotion>
+        </circle>
+        <circle class="pulse" r="2.6" fill="#ffffff">
+          <animateMotion
+            dur="3.9s"
+            repeatCount="indefinite"
+            begin="-3.7s"
+            path="M261 391Q255 321 265 265"
+          ></animateMotion>
+        </circle>
+        <circle class="pulse" r="2.6" fill="#ffffff">
+          <animateMotion
+            dur="4.3s"
+            repeatCount="indefinite"
+            begin="-4.3s"
+            path="M952 466Q963 465 1003 498"
+          ></animateMotion>
+        </circle>
+        <circle class="pulse" r="2.6" fill="#ffffff">
+          <animateMotion
+            dur="3.9s"
+            repeatCount="indefinite"
+            begin="-2.4s"
+            path="M1467 167Q1492 211 1501 249"
+          ></animateMotion>
+        </circle>
+        <circle class="pulse" r="2.6" fill="#ffffff">
+          <animateMotion
+            dur="3.3s"
+            repeatCount="indefinite"
+            begin="-0.6s"
+            path="M369 317Q362 334 379 340"
+          ></animateMotion>
+        </circle>
+        <circle class="pulse" r="2.6" fill="#ffffff">
+          <animateMotion
+            dur="5.1s"
+            repeatCount="indefinite"
+            begin="-2.7s"
+            path="M697 445Q651 423 568 413"
+          ></animateMotion>
+        </circle>
+        <circle class="pulse" r="2.6" fill="#ffffff">
+          <animateMotion
+            dur="6.6s"
+            repeatCount="indefinite"
+            begin="-3.8s"
+            path="M1037 177Q1023 153 1013 128"
+          ></animateMotion>
+        </circle>
+        <circle class="pulse" r="2.6" fill="#ffffff">
+          <animateMotion
+            dur="4.9s"
+            repeatCount="indefinite"
+            begin="-2.0s"
+            path="M1497 113Q1467 79 1466 21"
+          ></animateMotion>
+        </circle>
+        <circle class="pulse" r="2.6" fill="#ffffff">
+          <animateMotion
+            dur="6.4s"
+            repeatCount="indefinite"
+            begin="-0.1s"
+            path="M96 103Q56 129 24 119"
+          ></animateMotion>
+        </circle>
+      </svg>
+      <div class="w">
+        <h2>The future is already here. Let’s distribute it, together.</h2>
+        <p class="sub">
+          Hypha. A human first operating system for the AI era.
+          <b class="tag2">#JoinTheShift</b>
+        </p>
+      </div>
+    </section>
+
+    <footer class="sf">
+      <div class="sw fg">
+        <div>
+          <b class="brand">Hypha</b>
+          <p>Human first operating system for the AI era.</p>
+          <a
+            href="https://app.hypha.earth/en/network"
+            target="_blank"
+            rel="noopener"
+            >The live network</a
+          >
+        </div>
+        <div>
+          <h5>Explore</h5>
+          <a href="https://hypha.earth/use-cases">Use cases</a
+          ><a href="https://hypha.earth/projects">Projects</a
+          ><a href="https://hypha.earth/knowledge">Knowledge</a
+          ><a href="https://hypha.earth/pricing">Pricing</a>
+        </div>
+        <div>
+          <h5>Organisation</h5>
+          <a href="https://hypha.earth/services">Services</a
+          ><a href="https://hypha.earth/about">About</a
+          ><a href="https://hypha.earth/tokenomics">Tokenomics</a
+          ><a href="https://hypha.earth/support">Support</a>
+        </div>
+        <div>
+          <h5>For you</h5>
+          <a href="https://hypha.earth/members">Members</a
+          ><a href="https://hypha.earth/builders">Builders</a
+          ><a href="https://hypha.earth/investors">Investors</a>
+        </div>
+      </div>
+      <div class="sw legal">
+        <span>© 2026 Hypha. All rights reserved.</span
+        ><span
+          ><a href="https://hypha.earth/licensing">Licensing</a
+          ><a href="https://hypha.earth/privacy">Privacy</a
+          ><a href="https://hypha.earth/terms">Terms</a></span
+        >
+      </div>
+    </footer>
+    <div class="cat" data-rsvp-reminder role="region" aria-label="Participate">
+      <span class="t">{{event.title}} · {{event.date}}</span
+      ><a href="#rsvp" data-rsvp-attendance="live">Join Live Fireside</a
+      ><a class="r" href="#rsvp" data-rsvp-attendance="recording">Recording</a
+      ><button class="x" type="button" data-rsvp-dismiss aria-label="Close">
+        ×
+      </button>
+    </div>
+  </body>
+</html>

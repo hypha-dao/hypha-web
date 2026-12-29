@@ -22,10 +22,25 @@ export class MatrixRequestError extends Error {
 
 export type MatrixMembership = 'join' | 'invite' | 'leave' | 'ban' | 'knock';
 
+export type JoinedMember = {
+  userId: string;
+  displayName: string | null;
+};
+
 export type RoomSession = {
   whoAmI(): Promise<string>;
   /** The session owner's own account data of one type; `null` when they have none (#2864). */
   accountData(matrixUserId: string, type: string): Promise<unknown | null>;
+  /** Rooms this account has joined; the homeserver's order. */
+  joinedRooms(): Promise<string[]>;
+  /** Joined accounts of the room; empty when the session cannot see them. */
+  joinedMembers(roomId: string): Promise<JoinedMember[]>;
+  /** One state event; `null` when it is absent or not visible. */
+  state(
+    roomId: string,
+    type: string,
+    key?: string,
+  ): Promise<Record<string, unknown> | null>;
   /** The account's membership of the room; null when the room has none for it. */
   membership(
     roomId: string,
@@ -156,6 +171,62 @@ export function createRoomSession({
         );
       } catch (error) {
         if (isStatus(error, 404)) return null;
+        throw error;
+      }
+    },
+
+    async joinedRooms() {
+      const data = await request<{ joined_rooms?: unknown }>(
+        'GET',
+        '/joined_rooms',
+      );
+      if (!Array.isArray(data.joined_rooms)) return [];
+      return data.joined_rooms.filter(
+        (id): id is string => typeof id === 'string' && id.trim().length > 0,
+      );
+    },
+
+    async joinedMembers(roomId) {
+      try {
+        const data = await request<{ joined?: unknown }>(
+          'GET',
+          `${room(roomId)}/joined_members`,
+        );
+        if (!data.joined || typeof data.joined !== 'object') return [];
+        const members: JoinedMember[] = [];
+        for (const [userId, value] of Object.entries(
+          data.joined as Record<string, unknown>,
+        )) {
+          const id = userId.trim();
+          if (!id) continue;
+          const record =
+            value && typeof value === 'object' && !Array.isArray(value)
+              ? (value as Record<string, unknown>)
+              : null;
+          const displayName =
+            typeof record?.display_name === 'string' &&
+            record.display_name.trim()
+              ? record.display_name.trim()
+              : null;
+          members.push({ userId: id, displayName });
+        }
+        return members;
+      } catch (error) {
+        if (isStatus(error, 403, 404)) return [];
+        throw error;
+      }
+    },
+
+    async state(roomId, type, key = '') {
+      try {
+        return await request<Record<string, unknown>>(
+          'GET',
+          `${room(roomId)}/state/${encodeURIComponent(
+            type,
+          )}/${encodeURIComponent(key)}`,
+        );
+      } catch (error) {
+        if (isStatus(error, 403, 404)) return null;
         throw error;
       }
     },

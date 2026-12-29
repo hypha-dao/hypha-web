@@ -10,7 +10,7 @@ import {
   maxUint256,
 } from 'viem';
 
-import { getProposalFromLogs } from '../web3';
+import { requireProposalFromLogs } from '../web3';
 import {
   daoProposalsImplementationAbi,
   daoProposalsImplementationAddress,
@@ -645,7 +645,7 @@ export const useTokenBackingVaultMutationsWeb3Rsc = ({
       const { logs } = await publicClient.waitForTransactionReceipt({
         hash: hash as `0x${string}`,
       });
-      return getProposalFromLogs(logs);
+      return requireProposalFromLogs(logs);
     },
   );
 
