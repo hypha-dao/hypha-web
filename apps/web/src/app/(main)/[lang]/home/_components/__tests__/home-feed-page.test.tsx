@@ -176,7 +176,8 @@ describe('HomeFeedPage', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'greetingAfternoon:{"name":"Vlad"}',
     );
-    expect(screen.getByText('greetingSubtitle')).toBeTruthy();
+    expect(screen.queryByText('greetingSubtitle')).toBeNull();
+    expect(screen.queryByText('newUserSubtitle')).toBeNull();
     expect(sectionIds()).toEqual([
       'your-spaces',
       'waiting-on-you',

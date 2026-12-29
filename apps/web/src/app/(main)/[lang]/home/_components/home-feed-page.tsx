@@ -77,13 +77,11 @@ const RENAMED_SECTION_IDS: Record<string, string> = {
 function HomeGreeting({
   lang,
   title,
-  subtitle,
   connections,
   connectionsReady,
 }: {
   lang: Locale;
   title: string | null;
-  subtitle: string | null;
   connections: MemberHomeConnection[];
   /** False while the feed is still loading, so sensing shows its pulse. */
   connectionsReady: boolean;
@@ -126,16 +124,6 @@ function HomeGreeting({
           />
         )}
       </div>
-      {subtitle ? (
-        <p className="pl-[calc(24px+var(--spacing-3))] text-[14px] text-muted-foreground">
-          {subtitle}
-        </p>
-      ) : (
-        <div
-          className="h-4 w-96 max-w-full animate-pulse bg-muted pl-[calc(24px+var(--spacing-3))]"
-          aria-hidden
-        />
-      )}
     </header>
   );
 }
@@ -332,13 +320,6 @@ export function HomeFeedPage({ lang }: { lang: Locale }) {
         <HomeGreeting
           lang={lang}
           title={isNewUser ? t('newUserGreeting', { name }) : greeting}
-          subtitle={
-            !feed
-              ? null
-              : isNewUser
-              ? t('newUserSubtitle')
-              : t('greetingSubtitle')
-          }
           connections={connections}
           connectionsReady={Boolean(feed)}
         />
