@@ -7915,7 +7915,6 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             "items": {
               "maxLength": 120,
               "minLength": 1,
-              "pattern": "^[^\\s\\p{C}]+$",
               "type": "string",
             },
             "maxItems": 10,
@@ -8611,7 +8610,6 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             "items": {
               "maxLength": 120,
               "minLength": 1,
-              "pattern": "^[^\\s\\p{C}]+$",
               "type": "string",
             },
             "maxItems": 10,

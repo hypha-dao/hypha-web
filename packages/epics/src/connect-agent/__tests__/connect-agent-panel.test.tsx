@@ -245,11 +245,34 @@ describe('ConnectAgentPanel: late and failed copies', () => {
     expect(screen.getByText(/"mcpServers"/)).toBeTruthy();
   });
 
-  it('has a card to install the ChatGPT plugin and pick it with @', () => {
+  it('has a ChatGPT card to grant permissions, then one to pick Hypha with @ and ask', () => {
     expect(stepsFor('chatgpt', MCP)).toHaveLength(4);
     render(<Harness initial={{ kind: 'step', app: 'chatgpt', index: 2 }} />);
-    expect(screen.getByText('Step 3 of 4')).toBeTruthy();
-    expect(screen.getByText(/type @ and select it/)).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Grant permissions' }),
+    ).toBeTruthy();
+    expect(screen.getByText(/^Press Continue to/).textContent).toBe(
+      'Press Continue to hypha.earth. Sign in to Hypha if asked, choose the permissions you want and approve. You then return to ChatGPT.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Done, next' }));
+    expect(screen.getByText('Step 4 of 4')).toBeTruthy();
+    expect(screen.getByText(/type @ and select/).textContent).toBe(
+      'In a new chat, type @ and select hypha.earth. Then ask:',
+    );
+    expect(screen.getByText(TRY_QUESTION)).toBeTruthy();
+  });
+
+  it('numbers the steps for adding Hypha in ChatGPT, under the fixed name', () => {
+    render(<Harness initial={{ kind: 'step', app: 'chatgpt', index: 1 }} />);
+    expect(screen.getByRole('list').tagName).toBe('OL');
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual([
+      'Press Add, then Add custom MCP server.',
+      'Name it hypha.earth.',
+      'Paste the address as the Server URL and choose OAuth.',
+      'Finish the form and press Create as a plugin.',
+    ]);
   });
 });
 

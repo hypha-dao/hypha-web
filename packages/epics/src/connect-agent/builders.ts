@@ -18,6 +18,11 @@ export type ConnectAgentAppId =
 
 /** The server name every app shows. */
 export const SERVER_NAME = 'hypha';
+/**
+ * The name the ChatGPT cards have the person give Hypha, then look for. Passed into the texts as
+ * `{name}`, so no translation changes it.
+ */
+export const CHATGPT_APP_NAME = 'hypha.earth';
 /** Hypha's registered client for Cursor (a database row; its id is public by design). */
 export const CURSOR_CLIENT_ID = 'hypha-cursor';
 export const CHATGPT_PLUGINS_URL = 'https://chatgpt.com/plugins';
@@ -119,6 +124,8 @@ export type StepAction =
 export type Step = {
   titleKey: string;
   bodyKey: string;
+  /** Numbered instructions under the body, one message key each. */
+  listKeys?: string[];
   action: StepAction;
   /** A second way to do the same step (the settings to copy when an install link does nothing). */
   alternative?: { kind: 'copy'; value: string; labelKey: string };
@@ -172,6 +179,9 @@ export function stepsFor(app: ConnectAgentAppId, mcpUrl: string): Step[] {
         {
           titleKey: 'steps.chatgpt.add.title',
           bodyKey: 'steps.chatgpt.add.body',
+          listKeys: ['add', 'name', 'address', 'finish'].map(
+            (item) => `steps.chatgpt.add.list.${item}`,
+          ),
           action: {
             kind: 'link',
             href: CHATGPT_PLUGINS_URL,
@@ -179,11 +189,12 @@ export function stepsFor(app: ConnectAgentAppId, mcpUrl: string): Step[] {
           },
         },
         {
-          titleKey: 'steps.chatgpt.use.title',
-          bodyKey: 'steps.chatgpt.use.body',
+          titleKey: 'steps.chatgpt.grant.title',
+          bodyKey: 'steps.chatgpt.grant.body',
           action: { kind: 'next', labelKey: 'actions.doneNext' },
         },
-        tryIt(),
+        // The question only reaches Hypha in a chat where it was picked with @.
+        { ...tryIt(), bodyKey: 'steps.chatgpt.tryIt.body' },
       ];
     case 'claude-code':
       return [
