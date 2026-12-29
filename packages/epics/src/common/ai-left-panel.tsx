@@ -756,6 +756,7 @@ export function AiLeftPanel({
         | 'members'
         | 'calendar'
         | 'pipeline'
+        | 'task-board'
         | 'treasury'
         | 'energy'
         | 'rewards'
@@ -791,6 +792,7 @@ export function AiLeftPanel({
       calendar: tCommon('Calendar'),
       signals: tCommon('Signals'),
       pipeline: tCommon('Pipeline'),
+      taskBoard: tCommon('taskBoard'),
       energy: tCommon('Energy'),
       rewards: tTreasury('rewardsSection.title'),
       memory: tCoherence('spaceMemory'),
@@ -804,6 +806,7 @@ export function AiLeftPanel({
       spaceSlug,
       pathname,
       pipelineEnabled: Boolean(space?.pipelineEnabled),
+      taskBoardEnabled: Boolean(space?.taskBoardEnabled),
       energyEnabled: Boolean(spaceEnergyData?.enabled),
       coherenceEnabled: true,
       memoryEnabled: enableSpaceMemory,
@@ -822,6 +825,7 @@ export function AiLeftPanel({
     lang,
     pathname,
     space?.pipelineEnabled,
+    space?.taskBoardEnabled,
     space?.screenLayout,
     spaceEnergyData?.enabled,
     spaceSlug,

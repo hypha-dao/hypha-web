@@ -633,6 +633,7 @@
     "Energy": "Energi",
     "Agreements": "Avtaler",
     "quests": "Oppdrag",
+    "taskBoard": "Oppgavetavle",
     "Spaces": "Rom",
     "loadMore": "Last inn flere",
     "noMore": "Ingen flere",
@@ -2716,6 +2717,7 @@
     "mySpacesSupport": "Opprett et rom eller åpne et du allerede er med i.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Aktiver en Kanban-pipeline for dette rommet. Av som standard.",
+    "taskBoardEnabledDescription": "Vis oppgavene fra alle åpne oppdrag i dette rommet på én tavle. Av som standard.",
     "screensTitle": "Skjermer",
     "screensDescription": "Gi nytt navn, endre rekkefølge eller skjul skjermer. Et eget navn oversettes til de andre språkene.",
     "screensNamePlaceholder": "Skjermnavn",
@@ -6561,6 +6563,34 @@
         "in_review": "TIL GJENNOMGANG",
         "done": "FERDIG"
       }
+    },
+    "questStatus": {
+      "active": "Aktivt",
+      "proposed": "Til avstemning",
+      "paused": "Pauset",
+      "completed": "Fullført",
+      "archived": "Arkivert",
+      "rejected": "Avvist"
+    },
+    "taskBoard": {
+      "loading": "Laster tavlen...",
+      "loadFailed": "Kunne ikke laste oppgavene.",
+      "emptyTitle": "Ingen åpne oppdrag",
+      "emptyDescription": "Åpne oppdrag i dette rommet vises her, med oppgaver og milepæler i én bane per oppdrag. Fullførte oppdrag vises ikke.",
+      "openQuest": "Åpne oppdrag",
+      "laneExpand": "Vis oppdrag",
+      "laneCollapse": "Skjul oppdrag",
+      "kindLabel": "Vis",
+      "kind": {
+        "both": "Begge",
+        "tasks": "Oppgaver",
+        "milestones": "Milepæler"
+      },
+      "milestoneTag": "Milepæl",
+      "dueDate": "Frist {date}",
+      "searchPlaceholder": "Søk",
+      "columnEmpty": "Ingenting her",
+      "filteredCount": "{n, plural, =0 {# kort} one {# kort} other {# kort}} · {m} ferdig"
     },
     "error": {
       "load": "Kunne ikke laste oppdrag.",

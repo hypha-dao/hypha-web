@@ -632,6 +632,7 @@
     "Treasury": "Трезор",
     "Agreements": "Договори",
     "quests": "Мисии",
+    "taskBoard": "Табла со задачи",
     "Spaces": "Простори",
     "loadMore": "Вчитај повеќе",
     "noMore": "Нема повеќе",
@@ -2696,6 +2697,7 @@
     "escrowDepositInsufficientWallet": "Салдото на твојот паричник е под потребниот износ.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Овозможете Kanban pipeline за овој простор. Исклучено по подразбирање.",
+    "taskBoardEnabledDescription": "Прикажи ги задачите од сите отворени мисии во овој простор на една табла. Исклучено по подразбирање.",
     "screensTitle": "Екрани",
     "screensDescription": "Преименувај, пререди или сокриј екрани. Сопственото име се преведува на другите јазици.",
     "screensNamePlaceholder": "Име на екранот",
@@ -6543,6 +6545,34 @@
         "in_review": "НА ПРЕГЛЕД",
         "done": "ЗАВРШЕНО"
       }
+    },
+    "questStatus": {
+      "active": "Активна",
+      "proposed": "На гласање",
+      "paused": "Паузирана",
+      "completed": "Завршена",
+      "archived": "Архивирана",
+      "rejected": "Одбиена"
+    },
+    "taskBoard": {
+      "loading": "Се вчитува таблата...",
+      "loadFailed": "Задачите не можеа да се вчитаат.",
+      "emptyTitle": "Нема отворени мисии",
+      "emptyDescription": "Отворените мисии во овој простор се прикажуваат тука, со задачи и пресвртници во една лента по мисија. Завршените мисии не се прикажуваат.",
+      "openQuest": "Отвори мисија",
+      "laneExpand": "Прошири мисија",
+      "laneCollapse": "Собери мисија",
+      "kindLabel": "Прикажи",
+      "kind": {
+        "both": "Обете",
+        "tasks": "Задачи",
+        "milestones": "Пресвртници"
+      },
+      "milestoneTag": "Пресвртница",
+      "dueDate": "Рок {date}",
+      "searchPlaceholder": "Пребарај",
+      "columnEmpty": "Ништо тука",
+      "filteredCount": "{n, plural, =0 {# картички} one {# картичка} other {# картички}} · {m} готови"
     },
     "error": {
       "load": "Мисиите не можеа да се вчитаат.",

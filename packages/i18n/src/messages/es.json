@@ -638,6 +638,7 @@
     "Energy": "Energía",
     "Agreements": "Acuerdos",
     "quests": "Misiones",
+    "taskBoard": "Tablero de tareas",
     "Spaces": "Espacios",
     "loadMore": "Cargar más",
     "noMore": "No más",
@@ -2947,6 +2948,7 @@
     "escrowDepositInsufficientWallet": "El saldo de tu billetera está por debajo del monto requerido.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Activa un pipeline Kanban para este espacio. Desactivado por defecto.",
+    "taskBoardEnabledDescription": "Muestra las tareas de todas las misiones abiertas de este espacio en un solo tablero. Desactivado por defecto.",
     "screensTitle": "Pantallas",
     "screensDescription": "Cambia el nombre, el orden o oculta pantallas. Un nombre propio se traduce a los demás idiomas.",
     "screensNamePlaceholder": "Nombre de la pantalla",
@@ -6573,6 +6575,34 @@
         "in_review": "EN REVISIÓN",
         "done": "HECHO"
       }
+    },
+    "questStatus": {
+      "active": "Activa",
+      "proposed": "En votación",
+      "paused": "En pausa",
+      "completed": "Completada",
+      "archived": "Archivada",
+      "rejected": "Rechazada"
+    },
+    "taskBoard": {
+      "loading": "Cargando el tablero...",
+      "loadFailed": "No se pudieron cargar las tareas.",
+      "emptyTitle": "No hay misiones abiertas",
+      "emptyDescription": "Las misiones abiertas de este espacio aparecen aquí, con tareas e hitos en un carril por misión. Las misiones completadas no se muestran.",
+      "openQuest": "Abrir misión",
+      "laneExpand": "Expandir misión",
+      "laneCollapse": "Contraer misión",
+      "kindLabel": "Mostrar",
+      "kind": {
+        "both": "Ambos",
+        "tasks": "Tareas",
+        "milestones": "Hitos"
+      },
+      "milestoneTag": "Hito",
+      "dueDate": "Vence {date}",
+      "searchPlaceholder": "Buscar",
+      "columnEmpty": "Nada aquí",
+      "filteredCount": "{n, plural, =0 {# tarjetas} one {# tarjeta} other {# tarjetas}} · {m} hechas"
     },
     "error": {
       "load": "No se pudieron cargar las misiones.",

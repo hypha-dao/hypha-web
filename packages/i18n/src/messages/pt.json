@@ -638,6 +638,7 @@
     "Energy": "Energia",
     "Agreements": "Acordos",
     "quests": "Missões",
+    "taskBoard": "Quadro de tarefas",
     "Spaces": "Espaços",
     "loadMore": "Carregar mais",
     "noMore": "Não mais",
@@ -2933,6 +2934,7 @@
     "escrowDepositInsufficientWallet": "O saldo da sua carteira está abaixo do valor necessário.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Ative um pipeline Kanban neste espaço. Desativado por padrão.",
+    "taskBoardEnabledDescription": "Mostra as tarefas de todas as missões abertas deste espaço num só quadro. Desativado por padrão.",
     "screensTitle": "Ecrãs",
     "screensDescription": "Renomeia, reordena ou oculta ecrãs. Um nome próprio é traduzido para as outras línguas.",
     "screensNamePlaceholder": "Nome do ecrã",
@@ -6558,6 +6560,34 @@
         "in_review": "EM REVISÃO",
         "done": "CONCLUÍDO"
       }
+    },
+    "questStatus": {
+      "active": "Ativa",
+      "proposed": "Na votação",
+      "paused": "Pausada",
+      "completed": "Concluída",
+      "archived": "Arquivada",
+      "rejected": "Rejeitada"
+    },
+    "taskBoard": {
+      "loading": "A carregar o quadro...",
+      "loadFailed": "Não foi possível carregar as tarefas.",
+      "emptyTitle": "Não há missões abertas",
+      "emptyDescription": "As missões abertas deste espaço aparecem aqui, com tarefas e marcos numa faixa por missão. As missões concluídas não são mostradas.",
+      "openQuest": "Abrir missão",
+      "laneExpand": "Expandir missão",
+      "laneCollapse": "Recolher missão",
+      "kindLabel": "Mostrar",
+      "kind": {
+        "both": "Ambos",
+        "tasks": "Tarefas",
+        "milestones": "Marcos"
+      },
+      "milestoneTag": "Marco",
+      "dueDate": "Prazo {date}",
+      "searchPlaceholder": "Pesquisar",
+      "columnEmpty": "Nada aqui",
+      "filteredCount": "{n, plural, =0 {# cartões} one {# cartão} other {# cartões}} · {m} concluídos"
     },
     "error": {
       "load": "Não foi possível carregar as missões.",

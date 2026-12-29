@@ -19,6 +19,7 @@ export type SpaceSectionNavKey =
   | 'calendar'
   | 'coherence'
   | 'pipeline'
+  | 'task-board'
   | 'energy'
   | 'rewards'
   | 'memory'
@@ -44,6 +45,7 @@ export const SPACE_SECTION_NAV_GROUP: Record<
   context: 'primary',
   'ecosystem-navigation': 'primary',
   pipeline: 'primary',
+  'task-board': 'primary',
   calendar: 'primary',
   energy: 'primary',
   rewards: 'more',
@@ -68,11 +70,15 @@ export type BuildSpaceSectionNavItemsOptions = {
   spaceSlug: string;
   pathname: string;
   pipelineEnabled?: boolean;
+  taskBoardEnabled?: boolean;
   energyEnabled?: boolean;
   /** When false, Signals/Coherence is omitted. Default true for AI rail parity. */
   coherenceEnabled?: boolean;
   memoryEnabled?: boolean;
-  /** Saved order and hidden screens. Pipeline visibility follows `pipelineEnabled`. */
+  /**
+   * Saved order and hidden screens. Pipeline and Task Board visibility follow
+   * `pipelineEnabled` and `taskBoardEnabled`.
+   */
   screenLayout?: SpaceScreenLayoutInput | null;
   /**
    * When true, also omit screens listed in `screenLayout.hiddenMobile`
@@ -111,8 +117,8 @@ function navItem(
  * An energy community keeps Energy directly under Overview unless the space
  * saved another order. Existing spaces with no saved layout follow the default
  * configuration order: Overview · Energy (when on) · Compass · Signals ·
- * Quests · Agreements · Treasury · Pipeline (when on) · Members · Memory
- * (when on) · Calendar.
+ * Quests · Agreements · Treasury · Pipeline (when on) · Task Board (when on) ·
+ * Members · Memory (when on) · Calendar.
  * Wallet, Messages, and Ecosystem stay off until a space opts in (saved order)
  * or is created with those screens enabled. Rewards stays on the space dashboard.
  */
@@ -121,6 +127,7 @@ export function buildSpaceSectionNavItems({
   spaceSlug,
   pathname,
   pipelineEnabled = false,
+  taskBoardEnabled = false,
   energyEnabled = false,
   coherenceEnabled = true,
   memoryEnabled = false,
@@ -150,6 +157,8 @@ export function buildSpaceSectionNavItems({
         return coherenceEnabled;
       case 'pipeline':
         return pipelineEnabled;
+      case 'task-board':
+        return taskBoardEnabled;
       case 'memory':
         return memoryEnabled;
       default:
@@ -175,7 +184,7 @@ export function buildSpaceSectionNavItems({
  *
  * Primary tabs stay fixed from {@link SPACE_SECTION_NAV_GROUP}:
  * Overview, Energy, Compass, Ecosystem, Signals, Wallet, Messages, Quests,
- * Agreements, Treasury, Pipeline, Members, Memory, and Calendar.
+ * Agreements, Treasury, Pipeline, Task Board, Members, Memory, and Calendar.
  */
 export function partitionSpaceSectionNavForTabs(items: SpaceSectionNavItem[]): {
   primary: SpaceSectionNavItem[];
@@ -215,6 +224,7 @@ export type SpaceMenuLabelText = {
   calendar: string;
   signals: string;
   pipeline: string;
+  taskBoard: string;
   energy: string;
   rewards: string;
   memory: string;
@@ -233,6 +243,7 @@ const MENU_LABEL_FIELD: Record<SpaceSectionNavKey, keyof SpaceMenuLabelText> = {
   calendar: 'calendar',
   coherence: 'signals',
   pipeline: 'pipeline',
+  'task-board': 'taskBoard',
   energy: 'energy',
   rewards: 'rewards',
   memory: 'memory',

@@ -147,6 +147,7 @@ const createSpaceWeb2Props = {
   address: z.string().optional(),
   flags: z.array(z.enum(SPACE_FLAGS)).default([]),
   pipelineEnabled: z.boolean().optional(),
+  taskBoardEnabled: z.boolean().optional(),
   screenLayout: z
     .object({
       order: z
@@ -381,6 +382,7 @@ export const updateSpaceProps = {
   links: createSpaceWeb2Props.links.optional(),
   flags: createSpaceWeb2Props.flags.optional(),
   pipelineEnabled: z.boolean().optional(),
+  taskBoardEnabled: z.boolean().optional(),
   chatRoomId: matrixRoomIdSchema.nullable().optional(),
   theme: z
     .object({

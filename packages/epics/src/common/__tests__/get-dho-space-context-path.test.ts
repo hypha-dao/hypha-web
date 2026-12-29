@@ -138,6 +138,7 @@ describe('getDhoSpaceContextPath', () => {
       'calendar',
       'quests',
       'pipeline',
+      'task-board',
       'agreements',
       'treasury',
       'wallet',
@@ -220,6 +221,26 @@ describe('getDhoSpaceContextPath', () => {
         space: { energyEnabled: true, pipelineEnabled: false },
       }),
     ).toBe('/en/dho/next-space/energy');
+  });
+
+  it('keeps the task board only when the next space turned it on', () => {
+    const pathname = '/en/dho/current-space/task-board';
+    expect(
+      getDhoSpaceContextPath({
+        pathname,
+        lang: 'en',
+        spaceSlug: 'next-space',
+        space: { taskBoardEnabled: true },
+      }),
+    ).toBe('/en/dho/next-space/task-board');
+    expect(
+      getDhoSpaceContextPath({
+        pathname,
+        lang: 'en',
+        spaceSlug: 'next-space',
+        space: { taskBoardEnabled: false },
+      }),
+    ).toBe('/en/dho/next-space/overview');
   });
 
   it('keeps banking with treasury, and leaves it when treasury is hidden', () => {

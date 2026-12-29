@@ -11,6 +11,7 @@ import {
   type QuestRecord,
   type QuestTaskRecord,
   type SpaceQuestsOverview,
+  type SpaceTaskBoard,
   type schemaCreateQuestTask,
   type schemaCreateSpaceQuest,
   type schemaPatchQuestTask,
@@ -138,6 +139,42 @@ export function useSpaceQuests(spaceSlug: string | undefined) {
     isLoading: !fetchReady || isLoading,
     authLoading: authLoading || !accessTokenReady,
     isValidating,
+    refresh,
+  };
+}
+
+/** Every quest's tasks. Refetched with the other quest data of the space. */
+export function useSpaceTaskBoard(spaceSlug: string) {
+  const { getAccessToken, user, isLoading: authLoading } = useAuthentication();
+  const { accessTokenReady } = useAccessTokenReady();
+  const fetchReady = !authLoading && accessTokenReady;
+  const viewerKey = fetchReady ? user?.id ?? 'anonymous' : null;
+
+  const {
+    data,
+    error,
+    isLoading,
+    mutate: refresh,
+  } = useSWR(
+    viewerKey
+      ? [SPACE_QUESTS_SWR_KEY, spaceSlug, 'task-board', viewerKey]
+      : null,
+    async ([, slug]) => {
+      const response = await fetch(`/api/v1/spaces/${slug}/task-board`, {
+        headers: await authHeaders(getAccessToken),
+      });
+      if (!response.ok) {
+        throw new Error('Failed to load the task board');
+      }
+      return (await response.json()) as SpaceTaskBoard;
+    },
+    { revalidateOnFocus: true },
+  );
+
+  return {
+    board: data,
+    error,
+    isLoading: !fetchReady || isLoading,
     refresh,
   };
 }

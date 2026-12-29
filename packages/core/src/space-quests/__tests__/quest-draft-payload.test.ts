@@ -97,6 +97,17 @@ describe('quest create draft payload', () => {
         expectedUpdatedAt: '2026-12-12T08:00:00.000Z',
       }).draftId,
     ).toBe(12);
+    expect(
+      schemaPatchSpaceQuest.parse({
+        milestoneStatusChange: { id: 10, status: 'in_progress' },
+      }).milestoneStatusChange,
+    ).toEqual({ id: 10, status: 'in_progress' });
+    expect(
+      schemaPatchSpaceQuest.safeParse({
+        milestoneStatusChange: { id: 10, status: 'done' },
+        milestones: [{ name: 'Survey' }],
+      }).success,
+    ).toBe(false);
   });
 
   it('keeps a domain and still reads drafts saved before domains existed', () => {
