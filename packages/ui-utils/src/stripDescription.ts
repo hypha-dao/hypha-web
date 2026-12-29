@@ -1,7 +1,8 @@
+import { unescapeMarkdownPunctuation } from './unescape-markdown-punctuation';
+
 export function stripDescription(description: string): string {
   if (!description) return '';
-  return description
-    .replace(/\\([\[\]\(\)\{\}])/g, '$1')
+  return unescapeMarkdownPunctuation(description)
     .replace(/&#x([0-9A-Fa-f]+);/gi, (full, hex) => {
       const codePoint = Number.parseInt(hex, 16);
       if (!Number.isFinite(codePoint) || codePoint < 0 || codePoint > 0x10ffff)

@@ -17,20 +17,21 @@ export function SignalMentionText({
   className?: string;
 }) {
   const lang = useLocale();
-  // Unescape TipTap `\[` before splitting so `\[@Name](/profile/…)` still
-  // becomes a mention link instead of plain `\@Name` text.
+  // Unescape TipTap `\~` / `\[` / … before splitting and plain-text stripping
+  // so DB strings like `@\~Bart` become `@Bart`, not `@\Bart`.
+  const cleaned = React.useMemo(() => stripDescription(text), [text]);
   const segments = React.useMemo(
-    () => splitSignalMentionText(stripDescription(text)),
-    [text],
+    () => splitSignalMentionText(cleaned),
+    [cleaned],
   );
   const plainPart = (part: string) =>
     stripMarkdown(part, {
       orderedListMarkers: false,
       unorderedListMarkers: false,
-    });
+    }).replace(/@~/g, '@');
 
   if (segments.every((segment) => segment.type === 'text')) {
-    return <span className={className}>{plainPart(text)}</span>;
+    return <span className={className}>{plainPart(cleaned)}</span>;
   }
 
   return (

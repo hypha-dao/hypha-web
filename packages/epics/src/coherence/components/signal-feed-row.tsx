@@ -26,14 +26,19 @@ export function signalOneLiner(description?: string | null): string {
   const source = (description ?? '')
     .replace(/```[^\n]*\n?([\s\S]*?)```/g, '$1')
     .replace(/<[^>]+>/g, ' ');
-  // Unescape TipTap's `\[` before stripMarkdown so `[@Name](/profile/…)`
-  // becomes `@Name`, not `\@Name` (document cards use the same order).
-  return stripMarkdown(stripDescription(source), {
-    orderedListMarkers: false,
-    unorderedListMarkers: false,
-  })
-    .replace(/\s+/g, ' ')
-    .trim();
+  // Unescape TipTap `\~` / `\_` / `\[` / … before stripMarkdown. Otherwise
+  // paired `\~` across @mentions is treated as strikethrough and leaves
+  // `@\Name` (DB stores `@\~Bart Elbertse @\~Roderick …`).
+  return (
+    stripMarkdown(stripDescription(source), {
+      orderedListMarkers: false,
+      unorderedListMarkers: false,
+    })
+      // Lone `@\~Name` becomes `@~Name` after unescape; drop the leftover ~.
+      .replace(/@~/g, '@')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 }
 
 /** "Oct 12", with the year once it is not the current one. */

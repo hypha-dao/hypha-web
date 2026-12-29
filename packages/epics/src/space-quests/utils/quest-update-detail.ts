@@ -1,4 +1,5 @@
 import type { QuestUpdateChange } from '@hypha-platform/core/client';
+import { unescapeMarkdownPunctuation } from '@hypha-platform/ui-utils';
 
 export type QuestUpdateListRow =
   | { kind: 'added'; text: string; label?: string }
@@ -45,8 +46,7 @@ export function questUpdateDisplayText(
   value: string | null | undefined,
 ): string {
   const raw = value?.trim() ? value : '';
-  return raw
-    .replace(/\\([\\`*_{}[\]()#+.!|>~-])/g, '$1')
+  return unescapeMarkdownPunctuation(raw)
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')

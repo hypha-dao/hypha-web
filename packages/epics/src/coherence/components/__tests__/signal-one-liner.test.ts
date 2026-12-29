@@ -34,4 +34,14 @@ describe('signalOneLiner', () => {
       '@Ada Lovelace left a note.',
     );
   });
+
+  it('renders DB TipTap @\\~Name mentions as @Name without a leftover backslash', () => {
+    // Exact shape stored on coherences.description for SEEDS Migration…
+    expect(
+      signalOneLiner(
+        '@\\~Bart Elbertse @\\~Roderick des Tombe @\\~Sydney Harvey Griffith @\\~Steph',
+      ),
+    ).toBe('@Bart Elbertse @Roderick des Tombe @Sydney Harvey Griffith @Steph');
+    expect(signalOneLiner('@\\~Bart Elbertse')).toBe('@Bart Elbertse');
+  });
 });

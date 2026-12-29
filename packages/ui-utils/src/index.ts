@@ -17,5 +17,6 @@ export * from './canConvertToBigInt';
 export * from './formatSeconds';
 export * from './formatDecayInterval';
 export * from './stripDescription';
+export * from './unescape-markdown-punctuation';
 export * from './coherence-priorities';
 export * from './local-date-time';

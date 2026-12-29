@@ -156,6 +156,21 @@ export function useHomeFeed() {
       refreshInterval: POLL.BACKGROUND,
       revalidateOnFocus: false,
       keepPreviousData: true,
+      // First open of Home / SEE ALL can hit the 20s server deadline on a cold
+      // function; retry transient failures so Try Again is rarely needed.
+      errorRetryCount: 2,
+      errorRetryInterval: 1_500,
+      shouldRetryOnError: (err) => {
+        if (err instanceof HomeFeedHttpError) {
+          return err.status === 503 || err.status >= 500;
+        }
+        if (!(err instanceof Error)) return false;
+        return (
+          err.name === 'TimeoutError' ||
+          err.name === 'AbortError' ||
+          /timeout|aborted|taking too long/i.test(err.message)
+        );
+      },
     },
   );
   const voted = useVotedProposalIds(memberId);
