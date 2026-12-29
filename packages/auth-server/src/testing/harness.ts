@@ -1,7 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
 import { createAuthServer } from '../auth';
-import { loadAuthServerConfig, type AuthServerConfig } from '../config';
+import {
+  API_RESOURCE_SCOPES,
+  loadAuthServerConfig,
+  type AuthServerConfig,
+  type AuthServerScope,
+} from '../config';
 import { createAuthDbPool } from '../db';
 import { createAuthServerHandler } from '../handler';
 import { ensureDefaultClientProfile } from '../client-profiles';
@@ -353,4 +358,13 @@ export async function resetAsTables(pool: Harness['pool']) {
   await pool.query(
     'truncate as_registration_slot, as_client_grant_space, as_client_grant, as_identity, as_jwks, as_oauth_consent, as_oauth_access_token, as_oauth_refresh_token, as_oauth_client, as_session, as_account, as_user, as_verification restart identity cascade',
   );
+}
+
+/**
+ * No resource accepts `agreements:vote` (`RETIRED_SCOPES`), and it is the only write scope that
+ * does not always start unticked. The consent tests put it back into the API's list, as bringing
+ * it back would, to keep covering that rule. Each test file loads its own copy of the list.
+ */
+export function acceptRetiredScope() {
+  (API_RESOURCE_SCOPES as AuthServerScope[]).push('agreements:vote');
 }

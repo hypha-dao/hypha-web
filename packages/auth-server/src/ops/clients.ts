@@ -2,7 +2,12 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { validatePublicClientJwks } from '@better-auth/oauth-provider/internal';
 import { withImpliedScopes } from '../auth';
 import { HYPHA_CHANNEL_ID } from '../client-profiles';
-import { AUTH_SERVER_SCOPES } from '../config';
+import {
+  AUTH_SERVER_SCOPES,
+  MCP_READ_SCOPES,
+  MCP_WRITE_SCOPES,
+  RETIRED_SCOPES,
+} from '../config';
 import { isAcceptableRedirectUri } from '../registration';
 import { REGISTERED_CLIENT_MARKER } from '../consent';
 import {
@@ -131,12 +136,23 @@ function validateOrigins(raw: readonly string[] | undefined): string[] {
   return origins;
 }
 
-function validateScopes(scopes: readonly string[] | undefined): string[] {
-  const requested = scopes?.length ? scopes : ['spaces:read'];
+function requireKnownScopes(scopes: readonly string[]): void {
   const known = AUTH_SERVER_SCOPES as readonly string[];
-  for (const scope of requested)
+  for (const scope of scopes)
     if (!known.includes(scope))
       throw new OpsError('invalid', `unknown scope "${scope}"`);
+}
+
+/** The scopes asked for a client, checked: known, and none that no route uses. */
+function validateScopes(scopes: readonly string[] | undefined): string[] {
+  const requested = scopes?.length ? scopes : ['spaces:read'];
+  requireKnownScopes(requested);
+  for (const scope of requested)
+    if ((RETIRED_SCOPES as readonly string[]).includes(scope))
+      throw new OpsError(
+        'invalid',
+        `scope "${scope}" is no longer offered: no route uses it`,
+      );
   // The authorize hook adds offline_access, and spaces:read next to a write scope, to every
   // request; the row must be able to carry what the hook will add.
   return [...new Set(withImpliedScopes(requested))];
@@ -563,5 +579,265 @@ export async function classifyClient(
       },
     });
     return { clientId: input.clientId, ...next };
+  });
+}
+
+export type UpdateScopesResult = {
+  clientId: string;
+  changed: boolean;
+  scopes: string[];
+  added: string[];
+  removed: string[];
+  /** Grants whose ceiling does not hold an asked scope yet, with the list to set on each. */
+  ceilings: { channel: string; scopes: string[] }[];
+  /** Asked scopes that no resource linked to the client accepts now. */
+  unusable: string[];
+};
+
+type ClientGrant = { channel: string; channelId: string; ceiling: string[] };
+
+/** The client's grants that still count (any status but `revoked`), locked. */
+async function lockClientGrants(
+  tx: Tx,
+  clientId: string,
+): Promise<ClientGrant[]> {
+  const { rows } = await tx.query<ClientGrant>(
+    `select ch.slug as channel, ch.id as "channelId", g.scope_ceiling as ceiling
+       from channel_client_grants g join channels ch on ch.id = g.channel_id
+      where g.client_id = $1 and g.status <> 'revoked'
+      order by ch.slug
+        for update of g`,
+    [clientId],
+  );
+  return rows;
+}
+
+const inVocabularyOrder = (scopes: ReadonlySet<string>): string[] =>
+  (AUTH_SERVER_SCOPES as readonly string[]).filter((s) => scopes.has(s));
+
+/**
+ * Adds scopes to, or removes them from, a client registered through ops. Grant ceilings are not
+ * changed here: a channel widens or narrows its own with `grant update-ceiling`. A scope still in
+ * a ceiling is not removed, so a ceiling never becomes wider than its client.
+ */
+export async function updateClientScopes(
+  ctx: OpsContext,
+  input: {
+    clientId: string;
+    add?: readonly string[];
+    remove?: readonly string[];
+    /** `spaces:create` is added only when this says so. */
+    allowSpacesCreate?: boolean;
+  },
+): Promise<UpdateScopesResult> {
+  const remove = [...new Set(input.remove ?? [])];
+  requireKnownScopes(remove);
+  const add = input.add?.length ? validateScopes(input.add) : [];
+  const asked = [...new Set(input.add ?? [])];
+  if (!add.length && !remove.length)
+    throw new OpsError(
+      'invalid',
+      'nothing to change: give --add-scope or --remove-scope',
+    );
+  const both = asked.filter((scope) => remove.includes(scope));
+  if (both.length)
+    throw new OpsError('invalid', `both added and removed: ${both.join(', ')}`);
+  if (asked.includes('spaces:create') && !input.allowSpacesCreate)
+    throw new OpsError(
+      'invalid',
+      'spaces:create lets an app prepare new Spaces: add --allow-spaces-create if that is meant',
+    );
+  for (const scope of ['spaces:read', 'offline_access'])
+    if (remove.includes(scope))
+      throw new OpsError(
+        'invalid',
+        `${scope} cannot be removed: every client needs it (use "client revoke" to end a client)`,
+      );
+
+  return inTransaction(ctx, async (tx) => {
+    const profile = await lockProfile(tx, input.clientId);
+    if (profile.status === 'revoked')
+      throw new OpsError('state', `client "${input.clientId}" is revoked`);
+    const { rows } = await tx.query<{
+      scopes: string[] | null;
+      registration: string | null;
+      discovered: boolean;
+    }>(
+      `select scopes, metadata->>'registration' as registration,
+              "clientDiscoveryId" is not null as discovered
+         from as_oauth_client where "clientId" = $1 for update`,
+      [input.clientId],
+    );
+    const row = rows[0];
+    if (!row)
+      throw new OpsError(
+        'not_found',
+        `no authorization-server client "${input.clientId}"`,
+      );
+    // The library writes (and rewrites) the rows of clients that registered themselves.
+    if (row.registration !== REGISTERED_CLIENT_MARKER || row.discovered)
+      throw new OpsError(
+        'state',
+        `client "${input.clientId}" registered itself: its scopes are not set by hand`,
+      );
+    // A row with no list may ask for the whole vocabulary.
+    const current = row.scopes ?? [...AUTH_SERVER_SCOPES];
+    const next = new Set([...current, ...add]);
+    for (const scope of remove) next.delete(scope);
+    const added = inVocabularyOrder(next).filter((s) => !current.includes(s));
+    const removed = current.filter((s) => !next.has(s));
+    // A hand-set row can hold a scope outside the vocabulary: it is left where it is.
+    const scopes = [
+      ...inVocabularyOrder(next),
+      ...current.filter(
+        (s) => !(AUTH_SERVER_SCOPES as readonly string[]).includes(s),
+      ),
+    ];
+
+    const grants = await lockClientGrants(tx, input.clientId);
+    const holding = grants.filter((grant) =>
+      removed.some((scope) => grant.ceiling.includes(scope)),
+    );
+    if (holding.length)
+      throw new OpsError(
+        'state',
+        `still in the ceiling of ${
+          holding.length
+        } grant(s); narrow them first:\n${holding
+          .map((grant) =>
+            ceilingCommand(
+              grant.channel,
+              input.clientId,
+              grant.ceiling.filter((s) => !removed.includes(s)),
+            ),
+          )
+          .join('\n')}`,
+      );
+
+    // The API is served on the client's own channel only, so another channel's grant can use what
+    // an MCP URL accepts and nothing more.
+    const mcp: readonly string[] = [...MCP_READ_SCOPES, ...MCP_WRITE_SCOPES];
+    const ceilings = grants.flatMap((grant) => {
+      const usable =
+        grant.channelId === profile.channel_id
+          ? add
+          : add.filter((s) => mcp.includes(s));
+      return usable.some((s) => !grant.ceiling.includes(s))
+        ? [
+            {
+              channel: grant.channel,
+              scopes: inVocabularyOrder(new Set([...grant.ceiling, ...usable])),
+            },
+          ]
+        : [];
+    });
+    const { rows: accepted } = await tx.query<{ scope: string }>(
+      `select distinct s.scope
+         from as_oauth_client_resource l
+         join as_oauth_resource r on r.identifier = l."resourceId"
+        cross join lateral jsonb_array_elements_text(
+          case when jsonb_typeof(r."allowedScopes") = 'array' then r."allowedScopes" else '[]'::jsonb end
+        ) as s(scope)
+        where l."clientId" = $1 and r.disabled is not true`,
+      [input.clientId],
+    );
+    const unusable = asked.filter(
+      (scope) => !accepted.some((a) => a.scope === scope),
+    );
+
+    const changed = added.length > 0 || removed.length > 0;
+    if (changed) {
+      await tx.query(
+        `update as_oauth_client set scopes = $2::jsonb, "updatedAt" = now() where "clientId" = $1`,
+        [input.clientId, JSON.stringify(scopes)],
+      );
+      await writeAudit(tx, ctx.actor, {
+        action: 'client.scopes',
+        channelId: profile.channel_id,
+        clientId: input.clientId,
+        detail: { from: current, to: scopes },
+      });
+    }
+    return {
+      clientId: input.clientId,
+      changed,
+      scopes,
+      added,
+      removed,
+      ceilings,
+      unusable,
+    };
+  });
+}
+
+/** The command that sets a grant's ceiling, ready to copy. */
+export const ceilingCommand = (
+  channel: string,
+  clientId: string,
+  scopes: readonly string[],
+): string =>
+  `  grant update-ceiling --channel ${channel} --client-id ${clientId} ${scopes
+    .map((scope) => `--scope ${scope}`)
+    .join(' ')}`;
+
+export type UpdateOriginsResult = {
+  clientId: string;
+  changed: boolean;
+  origins: string[];
+  /** Asked to remove but not there. */
+  notFound: string[];
+};
+
+/**
+ * Changes the browser origins the operation approval page may answer to. Read at each page load;
+ * consents, tokens and grants do not depend on it.
+ */
+export async function updateClientOrigins(
+  ctx: OpsContext,
+  input: {
+    clientId: string;
+    add?: readonly string[];
+    remove?: readonly string[];
+  },
+): Promise<UpdateOriginsResult> {
+  const add = validateOrigins(input.add);
+  const remove = [...new Set(input.remove ?? [])];
+  if (!add.length && !remove.length)
+    throw new OpsError(
+      'invalid',
+      'nothing to change: give --add-origin or --remove-origin',
+    );
+  const both = add.filter((origin) => remove.includes(origin));
+  if (both.length)
+    throw new OpsError('invalid', `both added and removed: ${both.join(', ')}`);
+
+  return inTransaction(ctx, async (tx) => {
+    const profile = await lockProfile(tx, input.clientId);
+    if (profile.status === 'revoked')
+      throw new OpsError('state', `client "${input.clientId}" is revoked`);
+    const { rows } = await tx.query<{ origins: string[] | null }>(
+      `select allowed_origins as origins from client_profiles where client_id = $1`,
+      [input.clientId],
+    );
+    const current = rows[0]!.origins ?? [];
+    const kept = current.filter((origin) => !remove.includes(origin));
+    const origins = validateOrigins([...kept, ...add]);
+    const notFound = remove.filter((origin) => !current.includes(origin));
+    const changed =
+      origins.length !== current.length ||
+      origins.some((origin) => !current.includes(origin));
+    if (changed) {
+      await tx.query(
+        `update client_profiles set allowed_origins = $2::text[], updated_at = now() where client_id = $1`,
+        [input.clientId, origins],
+      );
+      await writeAudit(tx, ctx.actor, {
+        action: 'client.origins',
+        channelId: profile.channel_id,
+        clientId: input.clientId,
+        detail: { from: current, to: origins },
+      });
+    }
+    return { clientId: input.clientId, changed, origins, notFound };
   });
 }

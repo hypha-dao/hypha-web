@@ -76,6 +76,7 @@ describe('ops constants mirror the schema', () => {
       'channels.ts',
       'clients.ts',
       'grants.ts',
+      'resources.ts',
       'shares.ts',
       'sources.ts',
       'reconcile.ts',

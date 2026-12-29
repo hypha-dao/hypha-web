@@ -25,6 +25,7 @@ import {
   addSource,
   approveGrant,
   checkSource,
+  ceilingCommand,
   classifyClient,
   createChannel,
   createClient,
@@ -40,12 +41,15 @@ import {
   renameChannel,
   revokeChannel,
   setChannelOnchainVotes,
+  setResourceDisabled,
   revokeClient,
   revokeGrant,
   rotateClient,
   suspendChannel,
   suspendClient,
   suspendGrant,
+  updateClientOrigins,
+  updateClientScopes,
   updateGrantCeiling,
   type ClientAuthType,
   type OpsContext,
@@ -72,6 +76,12 @@ const USAGE = `Usage: ops <command> [options]
   client suspend|reactivate|revoke --client-id <id>
   client classify --client-id <id> [--kind <k>] [--name <n>]
                   [--owner-person-id <id> | --clear-owner] [--contact-email <e>] [--description <d>]
+  client update-scopes  --client-id <id> [--add-scope <s> ...] [--remove-scope <s> ...]
+                  [--allow-spaces-create]   (apps registered through ops; ceilings are not changed)
+  client update-origins --client-id <id> [--add-origin <o> ...] [--remove-origin <o> ...]
+
+  resource disable <identifier> [--allow-hypha-mcp]   (no new tokens, no refresh, requests refused)
+  resource enable  <identifier>
 
   grant create   --channel <slug> --client-id <id> [--scope <s> ...] [--note <n>] [--pending]
                  [--approved-by-person-id <id>] [--requested-by-person-id <id>]
@@ -113,6 +123,12 @@ const OPTIONS = {
   scope: { type: 'string', multiple: true },
   resource: { type: 'string', multiple: true },
   'allowed-origin': { type: 'string', multiple: true },
+  'add-scope': { type: 'string', multiple: true },
+  'remove-scope': { type: 'string', multiple: true },
+  'allow-spaces-create': { type: 'boolean' },
+  'add-origin': { type: 'string', multiple: true },
+  'remove-origin': { type: 'string', multiple: true },
+  'allow-hypha-mcp': { type: 'boolean' },
   'jwks-file': { type: 'string' },
   'client-id': { type: 'string' },
   'owner-person-id': { type: 'string' },
@@ -214,10 +230,15 @@ export async function runCli(
       ? positionals[0]
       : `${positionals[0]} ${positionals[1] ?? ''}`.trim();
 
-  // The exact shape: `<group> <verb>`, or `add-source` / `reconcile` alone. An extra word is
-  // refused before anything runs (`channel revoke --slug x dry-run` must not revoke).
+  // The exact shape: `<group> <verb>`, `add-source` / `reconcile` alone, or `resource <verb>
+  // <identifier>`. An extra word is refused before anything runs (`channel revoke --slug x
+  // dry-run` must not revoke).
   const words =
-    positionals[0] === 'add-source' || positionals[0] === 'reconcile' ? 1 : 2;
+    positionals[0] === 'add-source' || positionals[0] === 'reconcile'
+      ? 1
+      : positionals[0] === 'resource'
+      ? 3
+      : 2;
   if (positionals.length !== words) {
     // Only the count: an extra word can be a pasted connection string, and is never echoed.
     io.err(`unexpected arguments: ${
@@ -434,6 +455,86 @@ ${USAGE}`);
           description: v.description,
         });
         emit(r, `client "${r.clientId}": ${r.kind}, "${r.displayName}"`);
+        break;
+      }
+      case 'client update-scopes': {
+        const clientId = need(v['client-id'], 'client-id');
+        const r = await updateClientScopes(ctx, {
+          clientId,
+          add: v['add-scope'],
+          remove: v['remove-scope'],
+          allowSpacesCreate: v['allow-spaces-create'],
+        });
+        const lines = [
+          `client "${r.clientId}" scopes: ${r.scopes.join(' ')}${
+            r.changed ? '' : ' (no change)'
+          }`,
+        ];
+        if (r.added.length)
+          lines.push(
+            `added ${r.added.join(
+              ' ',
+            )}: tokens already issued do not gain it; a person approves it when the app next asks`,
+          );
+        if (r.removed.length)
+          lines.push(
+            `removed ${r.removed.join(
+              ' ',
+            )}: a connection holding it fails at its next refresh and must be approved again`,
+          );
+        if (r.ceilings.length)
+          lines.push(
+            'these grants do not allow it yet; to allow it, run:',
+            ...r.ceilings.map((c) =>
+              ceilingCommand(c.channel, r.clientId, c.scopes),
+            ),
+          );
+        if (r.unusable.length)
+          lines.push(
+            `warning: no resource linked to this client accepts ${r.unusable.join(
+              ' ',
+            )} now`,
+          );
+        emit(r, lines.join('\n'));
+        break;
+      }
+      case 'client update-origins': {
+        const r = await updateClientOrigins(ctx, {
+          clientId: need(v['client-id'], 'client-id'),
+          add: v['add-origin'],
+          remove: v['remove-origin'],
+        });
+        const missing = r.notFound.length
+          ? `\nwarning: not in the list, so not removed: ${r.notFound.join(
+              ' ',
+            )}`
+          : '';
+        emit(
+          r,
+          `client "${r.clientId}" allowed origins: ${
+            r.origins.join(' ') || '(none)'
+          }${r.changed ? '' : ' (no change)'}${missing}`,
+        );
+        break;
+      }
+      case 'resource disable':
+      case 'resource enable': {
+        const disabled = command === 'resource disable';
+        const r = await setResourceDisabled(ctx, {
+          identifier: positionals[2]!,
+          disabled,
+          allowHyphaMcp: v['allow-hypha-mcp'],
+        });
+        emit(
+          r,
+          `resource ${r.identifier} is ${disabled ? 'disabled' : 'enabled'}${
+            r.changed ? '' : ' (no change)'
+          }${
+            disabled
+              ? '\nno new tokens and no refresh; requests to it are refused within a short time (503 on the API, 404 on an MCP URL).\nconsents and tokens are kept: "resource enable" restores it.'
+              : ''
+          }`,
+        );
         break;
       }
       case 'grant create': {
