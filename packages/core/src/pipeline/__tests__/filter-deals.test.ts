@@ -75,10 +75,17 @@ describe('filterDeals', () => {
       region: 'Global',
       status: 'won',
     }),
+    makeDeal({
+      id: 4,
+      title: 'REScoop.eu',
+      pipelineSwimlane: 'Partners',
+      country: 'EU',
+      region: 'European Union',
+    }),
   ];
 
   it('returns all deals when filters are empty', () => {
-    expect(filterDeals(deals, {})).toHaveLength(3);
+    expect(filterDeals(deals, {})).toHaveLength(4);
   });
 
   it('filters by swimlane', () => {
@@ -94,6 +101,7 @@ describe('filterDeals', () => {
   it('filters by country case-insensitively', () => {
     expect(filterDeals(deals, { country: 'nl' }).map((d) => d.id)).toEqual([1]);
     expect(filterDeals(deals, { country: 'GB' }).map((d) => d.id)).toEqual([2]);
+    expect(filterDeals(deals, { country: 'eu' }).map((d) => d.id)).toEqual([4]);
   });
 
   it('filters by deal status', () => {
@@ -110,7 +118,7 @@ describe('filterDeals', () => {
 
   it('filters by hasDeadline', () => {
     expect(filterDeals(deals, { hasDeadline: true }).map((d) => d.id)).toEqual([
-      1, 3,
+      1, 3, 4,
     ]);
     expect(filterDeals(deals, { hasDeadline: false }).map((d) => d.id)).toEqual(
       [2],
@@ -136,9 +144,9 @@ describe('filterDeals', () => {
   });
 
   it('treats empty filter arrays as no filter', () => {
-    expect(filterDeals(deals, { country: [] })).toHaveLength(3);
-    expect(filterDeals(deals, { swimlane: [] })).toHaveLength(3);
-    expect(filterDeals(deals, { status: [] })).toHaveLength(3);
+    expect(filterDeals(deals, { country: [] })).toHaveLength(4);
+    expect(filterDeals(deals, { swimlane: [] })).toHaveLength(4);
+    expect(filterDeals(deals, { status: [] })).toHaveLength(4);
   });
 
   it('searches the note text and attachment name, not the storage marker', () => {

@@ -253,6 +253,8 @@ export type CountryGroupName = (typeof COUNTRY_GROUP_NAMES)[number];
 
 export const COUNTRY_GROUPS: Record<CountryGroupName, string[]> = {
   EEA: [
+    // `EU` is an exceptionally reserved ISO 3166-1 code, not a country.
+    'EU',
     'AT',
     'BE',
     'BG',
@@ -289,6 +291,7 @@ export const COUNTRY_GROUPS: Record<CountryGroupName, string[]> = {
     'BA',
     'BY',
     'CH',
+    'GB',
     'MD',
     'ME',
     'MK',
@@ -322,6 +325,51 @@ export const COUNTRY_GROUPS: Record<CountryGroupName, string[]> = {
 const EEA = new Set(COUNTRY_GROUPS.EEA);
 const ISLANDS = new Set(COUNTRY_GROUPS.Islands);
 
+/** Labels for codes `Intl.DisplayNames` may not know (notably reserved `EU`). */
+const COUNTRY_NAME_FALLBACKS: Record<string, string> = {
+  EU: 'European Union',
+};
+
+export type PipelineCountryOption = {
+  code: string;
+  name: string;
+  group: CountryGroupName;
+};
+
+/**
+ * Localised display name for a stored 2-letter Pipeline country code.
+ * `EU` is not an ISO 3166 country; fall back to "European Union" when
+ * `Intl.DisplayNames` has no region name for it.
+ */
+export function countryDisplayName(code: string, locale = 'en'): string {
+  const upper = code.trim().toUpperCase();
+  if (!upper) return '';
+  try {
+    const name = new Intl.DisplayNames([locale], { type: 'region' }).of(upper);
+    if (name && name !== upper) return name;
+  } catch {
+    // Missing Intl support or an unknown region code.
+  }
+  return COUNTRY_NAME_FALLBACKS[upper] ?? upper;
+}
+
+/** Picker rows: every Pipeline country, sorted by localised display name. */
+export function listPipelineCountries(locale = 'en'): PipelineCountryOption[] {
+  const rows: PipelineCountryOption[] = [];
+  for (const group of COUNTRY_GROUP_NAMES) {
+    for (const code of COUNTRY_GROUPS[group]) {
+      rows.push({
+        code,
+        name: countryDisplayName(code, locale),
+        group,
+      });
+    }
+  }
+  return rows.sort((a, b) =>
+    a.name.localeCompare(b.name, locale, { sensitivity: 'base' }),
+  );
+}
+
 /** Built-in country → region suggestion (independent of space config). */
 export function regionForCountry(code: string | null | undefined): Region {
   if (!code) return 'Global';
@@ -332,6 +380,7 @@ export function regionForCountry(code: string | null | undefined): Region {
   }
   if (['ES', 'PT'].includes(upper)) return 'Iberia';
   if (upper === 'GB' || upper === 'UK') return 'UK';
+  if (upper === 'EU') return 'European Union';
   if (EEA.has(upper)) return 'European Union';
   if (ISLANDS.has(upper)) return 'Islands';
   return 'Global';
@@ -365,6 +414,7 @@ export function currencyForCountry(code: string | null | undefined): string {
     return '$';
   }
   if (upper === 'GB' || upper === 'UK') return '£';
+  if (upper === 'EU') return '€';
   if (['CH', 'LI'].includes(upper)) return 'CHF';
   if (upper === 'JP') return '¥';
   if (upper === 'CN') return '¥';

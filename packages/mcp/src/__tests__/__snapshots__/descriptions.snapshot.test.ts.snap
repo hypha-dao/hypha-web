@@ -6953,7 +6953,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
                 "type": "array",
               },
             ],
-            "description": "ISO 3166-1 alpha-2 country code, for example \`NL\`.",
+            "description": "Two-letter country code: ISO 3166-1 alpha-2 (for example \`NL\` or \`GB\`), or the exceptionally reserved \`EU\` for the European Union.",
           },
           "cursor": {
             "description": "Paging cursor: the \`nextCursor\` of the previous result.",
@@ -11365,7 +11365,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             "type": "array",
           },
           "country": {
-            "description": "ISO 3166-1 alpha-2 country code, for example \`NL\`.",
+            "description": "Two-letter country code: ISO 3166-1 alpha-2 (for example \`NL\` or \`GB\`), or the exceptionally reserved \`EU\` for the European Union.",
             "maxLength": 2,
             "minLength": 2,
             "type": "string",
@@ -11382,7 +11382,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             "type": "string",
           },
           "eligibleCountries": {
-            "description": "ISO country codes that may apply.",
+            "description": "Two-letter country codes that may apply: ISO 3166-1 alpha-2, or \`EU\` for the European Union.",
             "items": {
               "maxLength": 2,
               "minLength": 2,
@@ -12083,7 +12083,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
                 "type": "null",
               },
             ],
-            "description": "ISO 3166-1 alpha-2 country code, or null to clear.",
+            "description": "Two-letter country code: ISO 3166-1 alpha-2 (for example \`NL\` or \`GB\`), or the exceptionally reserved \`EU\` for the European Union, or null to clear.",
           },
           "currency": {
             "description": "Currency symbol, up to 8 characters.",
@@ -12110,7 +12110,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             "description": "Eligibility notes, or null to clear.",
           },
           "eligibleCountries": {
-            "description": "Replace eligible ISO country codes.",
+            "description": "Replace eligible two-letter country codes (ISO 3166-1 alpha-2, or \`EU\`).",
             "items": {
               "maxLength": 2,
               "minLength": 2,
