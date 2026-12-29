@@ -23,6 +23,7 @@ const shown: FakeNotification[] = [];
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
   shown.length = 0;
   // No chime sound: only the notification is under test.
   window.localStorage.setItem('hypha.callJoinAlertSound', '0');
@@ -130,6 +131,19 @@ describe('a call that empties and comes back (#3043)', () => {
     const { advance, show } = watchRoom();
     show(false);
     advance(29_800);
+    show(true);
+    advance(600);
+    expect(shown).toHaveLength(1);
+  });
+
+  it('counts its grace from the last end when it was back only for a moment', () => {
+    const { advance, show } = watchRoom();
+    show(false);
+    advance(10_000);
+    show(true);
+    advance(200);
+    show(false);
+    advance(25_000);
     show(true);
     advance(600);
     expect(shown).toHaveLength(1);

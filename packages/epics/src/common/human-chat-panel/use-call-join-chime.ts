@@ -223,10 +223,18 @@ export function useCallJoinChime({
     }
   }, [roomId]);
 
+  /** The room shown on the last run, and whether it had a call: tells a call ending from opening an empty room. */
+  const lastShownRef = useRef<{ roomId?: string; shown: boolean }>({
+    shown: false,
+  });
   useEffect(() => {
     const rid = roomId?.trim();
+    const last = lastShownRef.current;
+    lastShownRef.current = { roomId: rid, shown: showJoinOpportunity };
     if (!showJoinOpportunity) {
-      if (rid && chimeEpisodeEndedAtByRoom.get(rid) === null) {
+      /** Also a call back for less than the wait below, which never marked it as started. */
+      const endedHere = last.shown && last.roomId === rid;
+      if (rid && (endedHere || chimeEpisodeEndedAtByRoom.get(rid) === null)) {
         chimeEpisodeEndedAtByRoom.set(rid, Date.now());
       }
       return;

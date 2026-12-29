@@ -2354,13 +2354,21 @@ export function useSpaceGroupCall(
        * so the other participant kept seeing/hearing a "failed" local join.
        */
       let lkRoomForJoinAttempt: LiveKitRoom | null = null;
+      let sessionForJoinAttempt: MatrixRtcSessionLike | null = null;
 
       try {
         const session = getMatrixRtcSession(client, matrixRoom);
+        sessionForJoinAttempt = session;
         rtcSessionRef.current = session;
         logJoinDebugStep('join-step:session-created');
         const jwtServiceUrl = await resolveLivekitJwtServiceUrl(client);
         logJoinDebugStep('join-step:jwt-service-url-resolved');
+        /** #3043: cancelled meanwhile, e.g. by a return from the back/forward cache: publish nothing. */
+        if (joinEpoch !== joinEpochRef.current) {
+          isJoiningRef.current = false;
+          abortStaleJoinAttempt(setCallState);
+          return;
+        }
         owedLeavesRef.current.set(session, { client, roomId: activeRoomId });
         await session.joinRoomSession(
           [{ type: 'livekit', livekit_service_url: jwtServiceUrl }],
@@ -2549,6 +2557,18 @@ export function useSpaceGroupCall(
           void lkRoomForJoinAttempt.disconnect().catch(() => undefined);
         }
         if (joinEpoch !== joinEpochRef.current) {
+          /**
+           * #3043: a cancelled join that failed after publishing its membership: remove it, unless
+           * a newer join holds this session.
+           */
+          const staleSession = sessionForJoinAttempt;
+          if (
+            staleSession &&
+            rtcSessionRef.current !== staleSession &&
+            owedLeavesRef.current.has(staleSession)
+          ) {
+            void leaveRtcSession(staleSession).catch(() => undefined);
+          }
           isJoiningRef.current = false;
           abortStaleJoinAttempt(setCallState);
           return;
