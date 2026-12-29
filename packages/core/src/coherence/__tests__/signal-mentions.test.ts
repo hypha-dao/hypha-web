@@ -43,6 +43,37 @@ describe('splitSignalMentionText', () => {
       { type: 'text', value: ' please.' },
     ]);
   });
+
+  it('leaves a TipTap escape slash in the text before the mention link', () => {
+    // indexOf('[@') still finds the mention inside `\[@…`; the slash stays in
+    // the preceding text. Home / SignalMentionText stripDescription first.
+    const escaped = 'Ping \\[@Bart Elbertse](/profile/bart-elbertse) next.';
+    expect(splitSignalMentionText(escaped)).toEqual([
+      { type: 'text', value: 'Ping \\' },
+      {
+        type: 'mention',
+        mention: {
+          slug: 'bart-elbertse',
+          label: 'Bart Elbertse',
+          href: '/profile/bart-elbertse',
+        },
+      },
+      { type: 'text', value: ' next.' },
+    ]);
+    const unescaped = escaped.replace(/\\([\[\]\(\)\{\}])/g, '$1');
+    expect(splitSignalMentionText(unescaped)).toEqual([
+      { type: 'text', value: 'Ping ' },
+      {
+        type: 'mention',
+        mention: {
+          slug: 'bart-elbertse',
+          label: 'Bart Elbertse',
+          href: '/profile/bart-elbertse',
+        },
+      },
+      { type: 'text', value: ' next.' },
+    ]);
+  });
 });
 
 describe('newlyMentionedSlugs', () => {

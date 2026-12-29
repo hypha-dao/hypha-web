@@ -26,12 +26,12 @@ export function signalOneLiner(description?: string | null): string {
   const source = (description ?? '')
     .replace(/```[^\n]*\n?([\s\S]*?)```/g, '$1')
     .replace(/<[^>]+>/g, ' ');
-  return stripDescription(
-    stripMarkdown(source, {
-      orderedListMarkers: false,
-      unorderedListMarkers: false,
-    }),
-  )
+  // Unescape TipTap's `\[` before stripMarkdown so `[@Name](/profile/…)`
+  // becomes `@Name`, not `\@Name` (document cards use the same order).
+  return stripMarkdown(stripDescription(source), {
+    orderedListMarkers: false,
+    unorderedListMarkers: false,
+  })
     .replace(/\s+/g, ' ')
     .trim();
 }

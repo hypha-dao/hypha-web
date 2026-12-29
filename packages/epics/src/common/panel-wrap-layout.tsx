@@ -492,12 +492,13 @@ export function PanelWrapLayout({
       'data-mutually-exclusive-panels',
       isMutuallyExclusivePanels ? 'true' : 'false',
     );
+    // Only clear attrs this effect owns. Clearing LEFT_RAIL_ATTR /
+    // PANEL_OPEN_ATTR / LEFT_PANEL_EXPANDED_ATTR here left them missing after
+    // a compact-mode resize flip until a full remount — Home then kept its
+    // Sparkles rail and hid the in-page trigger at xl+.
     return () => {
       root.removeAttribute(PANEL_COMPACT_ATTR);
       root.removeAttribute('data-mutually-exclusive-panels');
-      root.removeAttribute(PANEL_OPEN_ATTR);
-      root.removeAttribute(LEFT_PANEL_EXPANDED_ATTR);
-      root.removeAttribute(LEFT_RAIL_ATTR);
     };
   }, [isCompactPanels, isMutuallyExclusivePanels]);
 
@@ -513,6 +514,11 @@ export function PanelWrapLayout({
       effectiveLeft && leftExpanded ? 'true' : 'false',
     );
     root.setAttribute(LEFT_RAIL_ATTR, effectiveLeft ? 'true' : 'false');
+    return () => {
+      root.removeAttribute(PANEL_OPEN_ATTR);
+      root.removeAttribute(LEFT_PANEL_EXPANDED_ATTR);
+      root.removeAttribute(LEFT_RAIL_ATTR);
+    };
   }, [effectiveLeft, leftExpanded, effectiveRight, rightOpen]);
 
   useEffect(() => {

@@ -17,14 +17,17 @@ export function SignalMentionText({
   className?: string;
 }) {
   const lang = useLocale();
-  const segments = React.useMemo(() => splitSignalMentionText(text), [text]);
+  // Unescape TipTap `\[` before splitting so `\[@Name](/profile/…)` still
+  // becomes a mention link instead of plain `\@Name` text.
+  const segments = React.useMemo(
+    () => splitSignalMentionText(stripDescription(text)),
+    [text],
+  );
   const plainPart = (part: string) =>
-    stripDescription(
-      stripMarkdown(part, {
-        orderedListMarkers: false,
-        unorderedListMarkers: false,
-      }),
-    );
+    stripMarkdown(part, {
+      orderedListMarkers: false,
+      unorderedListMarkers: false,
+    });
 
   if (segments.every((segment) => segment.type === 'text')) {
     return <span className={className}>{plainPart(text)}</span>;
