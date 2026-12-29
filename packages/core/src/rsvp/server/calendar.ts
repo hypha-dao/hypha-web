@@ -19,6 +19,10 @@ export const joinUrlFor = (
   { attendance }: Pick<RsvpRegistration, 'attendance'>,
 ): string | null => (attendance === 'recording' ? null : event.joinUrl);
 
+/**
+ * An HMAC, not a JWT: the link only has to name one RSVP, and the event's own end time is its
+ * expiry. The key still comes from `INTERNAL_JWT_SECRET`, on purpose: see `deriveInternalKey`.
+ */
 const signatureOf = (registrationId: string) =>
   createHmac('sha256', deriveInternalKey('hypha:rsvp-calendar'))
     .update(registrationId)
