@@ -68,6 +68,14 @@ const board = {
       milestones: [],
       tasks: [card(3, 'pump', 'done', { type: 'ops', assignees: [grace] })],
     },
+    {
+      id: 3,
+      slug: 'plan',
+      name: 'Plan the season',
+      status: 'active',
+      milestones: [],
+      tasks: [],
+    },
   ],
 };
 
@@ -105,7 +113,7 @@ describe('SpaceTaskBoard', () => {
 
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
-    ).toEqual(['Restore the soil', 'Bring back water']);
+    ).toEqual(['Restore the soil', 'Bring back water', 'Plan the season']);
     expect(within(column('soil-todo')).getByText('Title of dig')).toBeTruthy();
     expect(within(column('soil-todo')).getByText('M1 · Survey')).toBeTruthy();
     expect(
@@ -115,6 +123,9 @@ describe('SpaceTaskBoard', () => {
       within(column('water-done')).getByText('Title of pump'),
     ).toBeTruthy();
     expect(within(column('soil-done')).queryAllByRole('link')).toHaveLength(0);
+    expect(
+      within(column('plan-todo')).getByText('tasks.columnEmpty'),
+    ).toBeTruthy();
   });
 
   it('links a card to its task and a lane to its quest', () => {
@@ -130,6 +141,7 @@ describe('SpaceTaskBoard', () => {
     ).toEqual([
       '/en/dho/garden/quests/quest/soil/tasks',
       '/en/dho/garden/quests/quest/water/tasks',
+      '/en/dho/garden/quests/quest/plan/tasks',
     ]);
   });
 
@@ -175,6 +187,23 @@ describe('SpaceTaskBoard', () => {
   it('ignores a quest, person or status the board does not offer', () => {
     open('?quest=finished-quest&assignee=99&status=nope&type=nope');
     expect(cards()).toEqual(['dig', 'test-ph', 'pump']);
+    expect(screen.getByText('Plan the season')).toBeTruthy();
+  });
+
+  it('keeps an empty quest when filtering by that quest alone', () => {
+    open('?quest=plan');
+    expect(cards()).toEqual([]);
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
+    ).toEqual(['Plan the season']);
+    expect(column('plan-todo')).toBeTruthy();
+  });
+
+  it('hides empty quests when a task filter is set', () => {
+    open('?status=todo');
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
+    ).toEqual(['Restore the soil']);
   });
 
   it('keeps the search in the URL without touching other params', () => {
@@ -213,6 +242,17 @@ describe('SpaceTaskBoard', () => {
     });
     render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
     expect(screen.getByText('taskBoard.emptyTitle')).toBeTruthy();
+  });
+
+  it('shows the board skeleton while tasks load', () => {
+    mocks.useSpaceTaskBoard.mockReturnValue({
+      board: undefined,
+      isLoading: true,
+      refresh,
+    });
+    render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+    expect(screen.getByTestId('task-board-skeleton')).toBeTruthy();
+    expect(screen.queryByText('taskBoard.loading')).toBeNull();
   });
 
   it('offers a retry when the tasks cannot be loaded', () => {

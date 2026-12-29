@@ -100,12 +100,20 @@ export function availableTaskBoardFilters(
   };
 }
 
-/** The lanes with their matching tasks. A lane without a match is left out. */
+/**
+ * The lanes with their matching tasks. A quest filter still keeps an empty
+ * lane. Assignee, status, type and search drop lanes that have no match.
+ */
 export function filterTaskBoardLanes(
   lanes: readonly SpaceTaskBoardLane[],
   { quest, assignee, status, type, q }: SpaceTaskBoardFilters,
 ): SpaceTaskBoardLane[] {
   const query = q.trim().toLowerCase();
+  const filtersTasks =
+    assignee !== TASK_BOARD_FILTER_ALL ||
+    status !== TASK_BOARD_FILTER_ALL ||
+    type !== TASK_BOARD_FILTER_ALL ||
+    query !== '';
   return lanes
     .filter((lane) => quest === TASK_BOARD_FILTER_ALL || lane.slug === quest)
     .map((lane) => ({
@@ -121,5 +129,5 @@ export function filterTaskBoardLanes(
           (!query || task.title.toLowerCase().includes(query)),
       ),
     }))
-    .filter((lane) => lane.tasks.length > 0);
+    .filter((lane) => !filtersTasks || lane.tasks.length > 0);
 }

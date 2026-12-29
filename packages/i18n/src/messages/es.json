@@ -6581,8 +6581,8 @@
     "taskBoard": {
       "loading": "Cargando tareas...",
       "loadFailed": "No se pudieron cargar las tareas.",
-      "emptyTitle": "No hay tareas que mostrar",
-      "emptyDescription": "Las tareas de las misiones de este espacio aparecen aquí, con un carril por misión. Las misiones completadas no se muestran.",
+      "emptyTitle": "No hay misiones abiertas",
+      "emptyDescription": "Las misiones abiertas de este espacio aparecen aquí, con un carril por misión. Las misiones completadas no se muestran.",
       "openQuest": "Abrir misión",
       "laneExpand": "Expandir misión",
       "laneCollapse": "Contraer misión"

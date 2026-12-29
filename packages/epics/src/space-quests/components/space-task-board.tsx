@@ -10,7 +10,7 @@ import {
   type SpaceTaskBoardTask,
 } from '@hypha-platform/core/client';
 import type { Locale } from '@hypha-platform/i18n';
-import { Button } from '@hypha-platform/ui';
+import { Button, Skeleton } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { SquareCheckBig } from 'lucide-react';
 import Link from 'next/link';
@@ -46,6 +46,53 @@ import { QUEST_TASK_CARD_CLASS, QuestTaskCardContent } from './quest-task-card';
 import { TaskBoardFilterBar } from './task-board-filter-bar';
 
 type BoardProps = { lang: Locale; spaceSlug: string };
+
+function TaskBoardSkeleton() {
+  return (
+    <div
+      className="flex min-w-0 flex-col gap-4"
+      data-testid="task-board-skeleton"
+      aria-hidden
+    >
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, index) => (
+          <div key={index} className="flex min-w-0 flex-col gap-1.5">
+            <Skeleton loading className="h-3 w-16" />
+            <Skeleton loading className="h-9 w-full" />
+          </div>
+        ))}
+      </div>
+      {Array.from({ length: 2 }).map((_, lane) => (
+        <div key={lane} className="flex min-w-0 flex-col gap-2">
+          <div className="flex items-center gap-3">
+            <Skeleton loading className="h-5 w-48" />
+            <Skeleton loading className="h-5 w-14" />
+          </div>
+          <div
+            className={cn(
+              'flex w-full min-w-0',
+              PIPELINE_SWIMLANE_STATUS_ROW_CLASS,
+            )}
+          >
+            {Array.from({ length: 4 }).map((_, column) => (
+              <div
+                key={column}
+                className={cn(
+                  PIPELINE_SWIMLANE_STATUS_COLUMN_CLASS,
+                  'md:min-h-[6rem] gap-2 p-3',
+                )}
+              >
+                <Skeleton loading className="h-3 w-16" />
+                <Skeleton loading className="h-20 w-full" />
+                <Skeleton loading className="h-20 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function TaskBoardColumn({
   lang,
@@ -175,7 +222,7 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
 
       {!board ? (
         isLoading ? (
-          <div className="text-2 text-neutral-11">{t('taskBoard.loading')}</div>
+          <TaskBoardSkeleton />
         ) : null
       ) : board.lanes.length === 0 ? (
         <SpaceEmptyCard

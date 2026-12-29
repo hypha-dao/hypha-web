@@ -6569,8 +6569,8 @@
     "taskBoard": {
       "loading": "Laster oppgaver...",
       "loadFailed": "Kunne ikke laste oppgavene.",
-      "emptyTitle": "Ingen oppgaver å vise",
-      "emptyDescription": "Oppgaver fra oppdragene i dette rommet vises her, med én bane per oppdrag. Fullførte oppdrag vises ikke.",
+      "emptyTitle": "Ingen åpne oppdrag",
+      "emptyDescription": "Åpne oppdrag i dette rommet vises her, med én bane per oppdrag. Fullførte oppdrag vises ikke.",
       "openQuest": "Åpne oppdrag",
       "laneExpand": "Vis oppdrag",
       "laneCollapse": "Skjul oppdrag"

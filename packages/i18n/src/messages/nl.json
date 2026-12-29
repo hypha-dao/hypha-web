@@ -6570,8 +6570,8 @@
     "taskBoard": {
       "loading": "Taken laden...",
       "loadFailed": "Taken konden niet worden geladen.",
-      "emptyTitle": "Geen taken om te tonen",
-      "emptyDescription": "Taken uit de quests van deze ruimte verschijnen hier, met één baan per quest. Voltooide quests worden niet getoond.",
+      "emptyTitle": "Geen open quests",
+      "emptyDescription": "Open quests van deze ruimte verschijnen hier, met één baan per quest. Voltooide quests worden niet getoond.",
       "openQuest": "Quest openen",
       "laneExpand": "Quest uitklappen",
       "laneCollapse": "Quest inklappen"

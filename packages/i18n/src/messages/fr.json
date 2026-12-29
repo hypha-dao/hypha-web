@@ -6564,8 +6564,8 @@
     "taskBoard": {
       "loading": "Chargement des tâches...",
       "loadFailed": "Impossible de charger les tâches.",
-      "emptyTitle": "Aucune tâche à afficher",
-      "emptyDescription": "Les tâches des quêtes de cet espace apparaissent ici, avec un couloir par quête. Les quêtes terminées ne sont pas affichées.",
+      "emptyTitle": "Aucune quête ouverte",
+      "emptyDescription": "Les quêtes ouvertes de cet espace apparaissent ici, avec une voie par quête. Les quêtes terminées ne sont pas affichées.",
       "openQuest": "Ouvrir la quête",
       "laneExpand": "Développer la quête",
       "laneCollapse": "Réduire la quête"

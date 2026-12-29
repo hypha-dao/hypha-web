@@ -6567,8 +6567,8 @@
     "taskBoard": {
       "loading": "Aufgaben werden geladen...",
       "loadFailed": "Aufgaben konnten nicht geladen werden.",
-      "emptyTitle": "Keine Aufgaben vorhanden",
-      "emptyDescription": "Aufgaben aus den Quests dieses Space erscheinen hier, mit einer Bahn pro Quest. Abgeschlossene Quests werden nicht angezeigt.",
+      "emptyTitle": "Keine offenen Quests",
+      "emptyDescription": "Offene Quests dieses Space erscheinen hier, mit einer Spur pro Quest. Abgeschlossene Quests werden nicht angezeigt.",
       "openQuest": "Quest öffnen",
       "laneExpand": "Quest ausklappen",
       "laneCollapse": "Quest einklappen"

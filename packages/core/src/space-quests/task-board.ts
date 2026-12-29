@@ -68,7 +68,8 @@ export function spaceTaskBoardQuestStatus(
 
 /**
  * Swimlanes in the order of the Quests screen filters (active first), then in
- * the order the quests came in. A quest without tasks gets no swimlane.
+ * the order the quests came in. An open quest with no tasks still gets a lane,
+ * so the space's work is visible even before anyone adds a card.
  */
 export function buildSpaceTaskBoardLanes(
   quests: readonly TaskBoardQuest[],
@@ -83,8 +84,7 @@ export function buildSpaceTaskBoardLanes(
 
   const lanes = quests.flatMap((quest): SpaceTaskBoardLane[] => {
     const status = spaceTaskBoardQuestStatus(quest);
-    const questTasks = tasksByQuest.get(quest.id);
-    if (!status || !questTasks) return [];
+    if (!status) return [];
     return [
       {
         id: quest.id,
@@ -96,7 +96,7 @@ export function buildSpaceTaskBoardLanes(
           order,
           name,
         })),
-        tasks: questTasks,
+        tasks: tasksByQuest.get(quest.id) ?? [],
       },
     ];
   });

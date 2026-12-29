@@ -6586,8 +6586,8 @@
     "taskBoard": {
       "loading": "Loading tasks...",
       "loadFailed": "Tasks could not be loaded.",
-      "emptyTitle": "No tasks to show",
-      "emptyDescription": "Tasks added to this space's quests show up here, one swimlane per quest. Completed quests are not shown.",
+      "emptyTitle": "No open quests",
+      "emptyDescription": "Open quests of this space show up here, one swimlane per quest. Completed quests are not shown.",
       "openQuest": "Open quest",
       "laneExpand": "Expand quest",
       "laneCollapse": "Collapse quest"

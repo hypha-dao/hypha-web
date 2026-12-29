@@ -63,7 +63,7 @@ describe('buildSpaceTaskBoardLanes', () => {
     ]);
   });
 
-  it('leaves out completed, archived, rejected and unpublished quests, and quests without tasks', () => {
+  it('leaves out completed, archived, rejected and unpublished quests', () => {
     const lanes = buildSpaceTaskBoardLanes(
       [
         quest(1, { status: 'archived' }),
@@ -79,6 +79,22 @@ describe('buildSpaceTaskBoardLanes', () => {
       ],
       [task(10, 1), task(11, 2), task(12, 3), task(13, 5), task(14, 6)],
     );
-    expect(lanes.map((lane) => lane.slug)).toEqual(['quest-5']);
+    expect(
+      lanes.map((lane) => [lane.slug, lane.tasks.map((t) => t.id)]),
+    ).toEqual([
+      ['quest-4', []],
+      ['quest-5', [13]],
+    ]);
+  });
+
+  it('keeps an open quest that has no tasks yet', () => {
+    const lanes = buildSpaceTaskBoardLanes(
+      [quest(8, { status: 'paused' }), quest(9)],
+      [],
+    );
+    expect(lanes.map((lane) => [lane.slug, lane.status, lane.tasks])).toEqual([
+      ['quest-9', 'active', []],
+      ['quest-8', 'paused', []],
+    ]);
   });
 });
