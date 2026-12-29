@@ -19,6 +19,9 @@ const active = {
   slug: 'soil',
   name: 'Soil',
   status: 'active',
+  leadPersonId: null,
+  leadName: '',
+  members: [],
   milestones: [],
 };
 const archived = { ...active, id: 8, slug: 'old', status: 'archived' };

@@ -9,11 +9,33 @@ import {
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ useSpaceTaskBoard: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  useSpaceTaskBoard: vi.fn(),
+  useMe: vi.fn(),
+  useIsMobile: vi.fn(() => false),
+  push: vi.fn(),
+}));
 
 vi.mock('../../hooks/use-space-quests', () => ({
   useSpaceTaskBoard: mocks.useSpaceTaskBoard,
+  patchQuestTaskRequest: vi.fn(),
+  patchSpaceQuestRequest: vi.fn(),
 }));
+vi.mock('@hypha-platform/authentication', () => ({
+  useAuthentication: () => ({ getAccessToken: async () => 'token' }),
+}));
+vi.mock('@hypha-platform/core/client', async () => {
+  const actual = await vi.importActual<
+    typeof import('@hypha-platform/core/client')
+  >('@hypha-platform/core/client');
+  return { ...actual, useMe: mocks.useMe };
+});
+vi.mock('@hypha-platform/ui', async () => {
+  const actual = await vi.importActual<typeof import('@hypha-platform/ui')>(
+    '@hypha-platform/ui',
+  );
+  return { ...actual, useIsMobile: mocks.useIsMobile };
+});
 vi.mock('../../../common/use-named-space-screen', () => ({
   useSpaceMenuLabel: () => 'Task Board',
 }));
@@ -23,6 +45,7 @@ vi.mock('../../../people/components/person-avatar', () => ({
 const nav = vi.hoisted(() => ({ search: '' }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.search),
+  useRouter: () => ({ push: mocks.push }),
 }));
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, values?: { date?: string }) =>
@@ -83,6 +106,10 @@ const board = {
       slug: 'soil',
       name: 'Restore the soil',
       status: 'active',
+      questStatus: 'active',
+      leadPersonId: 3,
+      leadName: 'Ada Lovelace',
+      members: [{ personId: 3 }, { personId: 4 }],
       milestones: [
         milestone(5, 1, {
           order: 1,
@@ -105,6 +132,10 @@ const board = {
       slug: 'water',
       name: 'Bring back water',
       status: 'paused',
+      questStatus: 'paused',
+      leadPersonId: 3,
+      leadName: 'Ada Lovelace',
+      members: [{ personId: 3 }],
       milestones: [],
       tasks: [card(3, 'pump', 'done', { type: 'ops', assignees: [grace] })],
     },
@@ -113,6 +144,10 @@ const board = {
       slug: 'plan',
       name: 'Plan the season',
       status: 'active',
+      questStatus: 'active',
+      leadPersonId: null,
+      leadName: '',
+      members: [],
       milestones: [
         milestone(9, 3, { order: 1, name: 'Outline', status: 'not_started' }),
       ],
@@ -136,6 +171,11 @@ const column = (id: string) => screen.getByTestId(`task-board-column-${id}`);
 beforeEach(() => {
   nav.search = '';
   window.history.replaceState(null, '', '/en/dho/garden/task-board');
+  mocks.useMe.mockReturnValue({
+    person: { id: 3, name: 'Ada', surname: 'Lovelace' },
+  });
+  mocks.useIsMobile.mockReturnValue(false);
+  mocks.push.mockReset();
   mocks.useSpaceTaskBoard.mockReturnValue({
     board,
     error: undefined,
@@ -171,15 +211,17 @@ describe('SpaceTaskBoard', () => {
     expect(within(column('plan-todo')).getByText('Outline')).toBeTruthy();
   });
 
-  it('links a card to its task and a milestone to the quest board', () => {
+  it('opens a task page and a milestone on the quest Overview', () => {
     render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
 
-    expect(screen.getByTestId('task-board-card-dig').getAttribute('href')).toBe(
-      '/en/dho/garden/quests/quest/soil/tasks/dig',
-    );
     expect(
-      screen.getByTestId('task-board-milestone-6').getAttribute('href'),
-    ).toBe('/en/dho/garden/quests/quest/soil/tasks?milestone=6');
+      screen.getByTestId('task-board-card-dig').getAttribute('data-href'),
+    ).toBe('/en/dho/garden/quests/quest/soil/tasks/dig');
+    expect(
+      screen.getByTestId('task-board-milestone-6').getAttribute('data-href'),
+    ).toBe('/en/dho/garden/quests/quest/soil');
+    fireEvent.click(screen.getByTestId('task-board-milestone-6'));
+    expect(mocks.push).toHaveBeenCalledWith('/en/dho/garden/quests/quest/soil');
     expect(
       screen
         .getAllByText('taskBoard.openQuest')
@@ -189,6 +231,27 @@ describe('SpaceTaskBoard', () => {
       '/en/dho/garden/quests/quest/water',
       '/en/dho/garden/quests/quest/plan',
     ]);
+  });
+
+  it('makes cards draggable only for quest members who can edit', () => {
+    render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+    expect(
+      screen.getByTestId('task-board-card-dig').getAttribute('draggable'),
+    ).toBe('true');
+    expect(
+      screen.getByTestId('task-board-milestone-6').getAttribute('draggable'),
+    ).toBe('true');
+    // Plan has no members, so its milestone stays non-draggable.
+    expect(
+      screen.getByTestId('task-board-milestone-9').getAttribute('draggable'),
+    ).toBe('false');
+
+    cleanup();
+    mocks.useMe.mockReturnValue({ person: { id: 99, name: 'Outsider' } });
+    render(<SpaceTaskBoard lang="en" spaceSlug="garden" />);
+    expect(
+      screen.getByTestId('task-board-card-dig').getAttribute('draggable'),
+    ).toBe('false');
   });
 
   it.each([

@@ -14,6 +14,10 @@ const lanes: SpaceTaskBoardLane[] = [
     slug: 'soil',
     name: 'Soil',
     status: 'active',
+    leadPersonId: 3,
+    leadName: 'Ada',
+    questStatus: 'active',
+    members: [{ personId: 3 }],
     milestones: [
       {
         id: 10,
@@ -55,6 +59,10 @@ const lanes: SpaceTaskBoardLane[] = [
     slug: 'plan',
     name: 'Plan',
     status: 'active',
+    leadPersonId: null,
+    leadName: '',
+    questStatus: 'active',
+    members: [],
     milestones: [
       {
         id: 20,
@@ -74,6 +82,10 @@ const lanes: SpaceTaskBoardLane[] = [
     slug: 'empty',
     name: 'Empty quest',
     status: 'active',
+    leadPersonId: null,
+    leadName: '',
+    questStatus: 'active',
+    members: [],
     milestones: [],
     tasks: [],
   },

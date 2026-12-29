@@ -1,22 +1,27 @@
 'use client';
 
+import { useAuthentication } from '@hypha-platform/authentication';
 import {
   QUEST_TASK_STATUSES,
   QUEST_TASK_STATUS_COLORS,
+  boardColumnToMilestoneStatus,
   milestoneStatusToBoardColumn,
   spaceQuestDetailHref,
+  useMe,
   type QuestTaskStatus,
+  type SpaceTaskBoard,
   type SpaceTaskBoardLane,
   type SpaceTaskBoardMilestone,
   type SpaceTaskBoardTask,
 } from '@hypha-platform/core/client';
 import type { Locale } from '@hypha-platform/i18n';
-import { Button, Skeleton } from '@hypha-platform/ui';
+import { Button, Skeleton, useIsMobile } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { SquareCheckBig } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SpaceEmptyCard } from '../../common/space-empty-card';
 import { useSpaceMenuLabel } from '../../common/use-named-space-screen';
 import {
@@ -32,9 +37,27 @@ import {
   handlePipelineColumnShellWheel,
   handlePipelineColumnWheel,
 } from '../../pipeline/utils/pipeline-column-scroll';
-import { useSpaceTaskBoard } from '../hooks/use-space-quests';
+import {
+  patchQuestTaskRequest,
+  patchSpaceQuestRequest,
+  useSpaceTaskBoard,
+} from '../hooks/use-space-quests';
 import { useTaskBoardFilters } from '../hooks/use-task-board-filters';
 import { groupQuestTasksByStatus } from '../utils/quest-task-filters';
+import {
+  getMilestoneStatusDragId,
+  getTaskStatusDragSlug,
+  handleColumnDragOver,
+  isDragLeaveColumn,
+  setMilestoneStatusDragData,
+  setTaskStatusDragData,
+} from '../utils/quest-status-dnd';
+import {
+  applySpaceTaskBoardStatusMove,
+  canEditSpaceTaskBoardLane,
+  milestoneStatusPatchForBoardMove,
+  type SpaceTaskBoardDragItem,
+} from '../utils/space-task-board-dnd';
 import {
   EMPTY_SPACE_TASK_BOARD_FILTERS,
   TASK_BOARD_FILTER_ALL,
@@ -105,20 +128,6 @@ function TaskBoardSkeleton() {
   );
 }
 
-function milestoneBoardHref(
-  lang: Locale,
-  spaceSlug: string,
-  questSlug: string,
-  milestoneId: number,
-): string {
-  return `${spaceQuestDetailHref(
-    lang,
-    spaceSlug,
-    questSlug,
-    'tasks',
-  )}?milestone=${milestoneId}`;
-}
-
 function TaskBoardColumn({
   lang,
   spaceSlug,
@@ -127,19 +136,53 @@ function TaskBoardColumn({
   tasks,
   milestones,
   labelMilestones,
+  canEdit,
+  isMobile,
+  draggingItem,
+  dropTarget,
+  onDragItem,
+  onDropTarget,
+  onClearDrag,
+  onMoveStatus,
 }: BoardProps & {
   lane: SpaceTaskBoardLane;
   status: QuestTaskStatus;
   tasks: readonly SpaceTaskBoardTask[];
-  /** Milestone cards shown in this column (already filtered). */
   milestones: readonly SpaceTaskBoardMilestone[];
-  /** Full quest milestones for task-card subtitles (never filter-shrunk). */
   labelMilestones: readonly SpaceTaskBoardMilestone[];
+  canEdit: boolean;
+  isMobile: boolean;
+  draggingItem: SpaceTaskBoardDragItem | null;
+  dropTarget: { laneSlug: string; status: QuestTaskStatus } | null;
+  onDragItem: (item: SpaceTaskBoardDragItem | null) => void;
+  onDropTarget: (
+    target: { laneSlug: string; status: QuestTaskStatus } | null,
+  ) => void;
+  onClearDrag: () => void;
+  onMoveStatus: (
+    item: SpaceTaskBoardDragItem,
+    status: QuestTaskStatus,
+  ) => Promise<unknown>;
 }) {
   const t = useTranslations('SpaceQuests');
+  const router = useRouter();
   const columnRef = useRef<HTMLDivElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
   const cardCount = tasks.length + milestones.length;
+  const draggingSlugRef = useRef<string | null>(null);
+  const draggingMilestoneRef = useRef<number | null>(null);
+
+  const isDropTarget =
+    dropTarget?.laneSlug === lane.slug && dropTarget.status === status;
+  const showPlaceholder =
+    canEdit &&
+    isDropTarget &&
+    draggingItem != null &&
+    draggingItem.laneSlug === lane.slug &&
+    (draggingItem.kind === 'task'
+      ? draggingItem.task.status !== status
+      : boardColumnToMilestoneStatus(status) != null &&
+        draggingItem.milestone.status !== boardColumnToMilestoneStatus(status));
 
   // React's onWheel is passive: attach native listeners so preventDefault works.
   useEffect(() => {
@@ -155,12 +198,15 @@ function TaskBoardColumn({
     };
   }, []);
 
+  const acceptDrop = canEdit && !isMobile;
+
   return (
     <div
       ref={columnRef}
       className={cn(
         PIPELINE_SWIMLANE_STATUS_COLUMN_CLASS,
         'md:h-full md:min-h-0',
+        isDropTarget && 'bg-foreground/[0.03]',
       )}
       data-testid={`task-board-column-${lane.slug}-${status}`}
     >
@@ -179,34 +225,201 @@ function TaskBoardColumn({
         ref={stackRef}
         data-pipeline-card-stack=""
         className={cn(PIPELINE_CARD_STACK_CLASS, 'md:pb-3')}
+        onDragOver={
+          acceptDrop
+            ? (event) => {
+                handleColumnDragOver(event);
+                onDropTarget({ laneSlug: lane.slug, status });
+              }
+            : undefined
+        }
+        onDragLeave={
+          acceptDrop
+            ? (event) => {
+                if (
+                  isDragLeaveColumn(event, event.currentTarget as HTMLElement)
+                ) {
+                  onDropTarget(null);
+                }
+              }
+            : undefined
+        }
+        onDrop={
+          acceptDrop
+            ? (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                const taskSlug = getTaskStatusDragSlug(
+                  event,
+                  draggingSlugRef.current,
+                );
+                const milestoneId = getMilestoneStatusDragId(
+                  event,
+                  draggingMilestoneRef.current,
+                );
+
+                let resolved: SpaceTaskBoardDragItem | null = null;
+                if (
+                  draggingItem?.laneSlug === lane.slug &&
+                  ((draggingItem.kind === 'task' &&
+                    (taskSlug == null ||
+                      draggingItem.task.slug === taskSlug)) ||
+                    (draggingItem.kind === 'milestone' &&
+                      (milestoneId == null ||
+                        draggingItem.milestone.id === milestoneId)))
+                ) {
+                  resolved = draggingItem;
+                } else if (taskSlug != null) {
+                  const task = lane.tasks.find(
+                    (entry) => entry.slug === taskSlug,
+                  );
+                  if (task) {
+                    resolved = {
+                      kind: 'task',
+                      laneSlug: lane.slug,
+                      task,
+                    };
+                  }
+                } else if (milestoneId != null) {
+                  const milestone = lane.milestones.find(
+                    (entry) => entry.id === milestoneId,
+                  );
+                  if (milestone) {
+                    resolved = {
+                      kind: 'milestone',
+                      laneSlug: lane.slug,
+                      milestone,
+                    };
+                  }
+                }
+
+                if (
+                  !resolved ||
+                  resolved.laneSlug !== lane.slug ||
+                  (resolved.kind === 'task'
+                    ? resolved.task.status === status
+                    : boardColumnToMilestoneStatus(status) == null ||
+                      resolved.milestone.status ===
+                        boardColumnToMilestoneStatus(status))
+                ) {
+                  onClearDrag();
+                  return;
+                }
+                void onMoveStatus(resolved, status);
+                onClearDrag();
+              }
+            : undefined
+        }
       >
-        {milestones.map((milestone) => (
-          <Link
-            key={`milestone-${milestone.id}`}
-            href={milestoneBoardHref(lang, spaceSlug, lane.slug, milestone.id)}
-            className={QUEST_TASK_CARD_CLASS}
-            data-testid={`task-board-milestone-${milestone.id}`}
-          >
-            <QuestMilestoneBoardCardContent milestone={milestone} />
-          </Link>
-        ))}
-        {tasks.map((task) => (
-          <Link
-            key={`task-${task.id}`}
-            href={spaceQuestDetailHref(
-              lang,
-              spaceSlug,
-              lane.slug,
-              'tasks',
-              task.slug,
-            )}
-            className={QUEST_TASK_CARD_CLASS}
-            data-testid={`task-board-card-${task.slug}`}
-          >
-            <QuestTaskCardContent task={task} milestones={labelMilestones} />
-          </Link>
-        ))}
-        {cardCount === 0 ? (
+        {showPlaceholder && draggingItem ? (
+          <div className="overflow-hidden border border-dashed border-border/70 bg-transparent px-3.5 py-3">
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {t('tasks.dropToMove', {
+                status: t(`tasks.statusColumn.${status}`),
+              })}
+            </p>
+            <p className="line-clamp-2 text-sm font-medium text-foreground">
+              {draggingItem.kind === 'task'
+                ? draggingItem.task.title
+                : draggingItem.milestone.name}
+            </p>
+          </div>
+        ) : null}
+        {milestones.map((milestone) => {
+          const overviewHref = spaceQuestDetailHref(lang, spaceSlug, lane.slug);
+          const isDragging =
+            draggingItem?.kind === 'milestone' &&
+            draggingItem.milestone.id === milestone.id;
+          return (
+            <button
+              key={`milestone-${milestone.id}`}
+              type="button"
+              draggable={canEdit && !isMobile}
+              onClick={() => router.push(overviewHref)}
+              onDragStart={
+                canEdit && !isMobile
+                  ? (event) => {
+                      setMilestoneStatusDragData(event, milestone.id);
+                      draggingMilestoneRef.current = milestone.id;
+                      onDragItem({
+                        kind: 'milestone',
+                        laneSlug: lane.slug,
+                        milestone,
+                      });
+                    }
+                  : undefined
+              }
+              onDragEnd={canEdit && !isMobile ? onClearDrag : undefined}
+              onDragOver={
+                canEdit && !isMobile
+                  ? (event) => {
+                      handleColumnDragOver(event);
+                      onDropTarget({ laneSlug: lane.slug, status });
+                    }
+                  : undefined
+              }
+              className={cn(
+                QUEST_TASK_CARD_CLASS,
+                isDragging && 'opacity-40 scale-[0.98]',
+              )}
+              data-testid={`task-board-milestone-${milestone.id}`}
+              data-href={overviewHref}
+            >
+              <QuestMilestoneBoardCardContent milestone={milestone} />
+            </button>
+          );
+        })}
+        {tasks.map((task) => {
+          const taskHref = spaceQuestDetailHref(
+            lang,
+            spaceSlug,
+            lane.slug,
+            'tasks',
+            task.slug,
+          );
+          const isDragging =
+            draggingItem?.kind === 'task' &&
+            draggingItem.task.slug === task.slug;
+          return (
+            <button
+              key={`task-${task.id}`}
+              type="button"
+              draggable={canEdit && !isMobile}
+              onClick={() => router.push(taskHref)}
+              onDragStart={
+                canEdit && !isMobile
+                  ? (event) => {
+                      setTaskStatusDragData(event, task.slug);
+                      draggingSlugRef.current = task.slug;
+                      onDragItem({
+                        kind: 'task',
+                        laneSlug: lane.slug,
+                        task,
+                      });
+                    }
+                  : undefined
+              }
+              onDragEnd={canEdit && !isMobile ? onClearDrag : undefined}
+              onDragOver={
+                canEdit && !isMobile
+                  ? (event) => {
+                      handleColumnDragOver(event);
+                      onDropTarget({ laneSlug: lane.slug, status });
+                    }
+                  : undefined
+              }
+              className={cn(
+                QUEST_TASK_CARD_CLASS,
+                isDragging && 'opacity-40 scale-[0.98]',
+              )}
+              data-testid={`task-board-card-${task.slug}`}
+              data-href={taskHref}
+            >
+              <QuestTaskCardContent task={task} milestones={labelMilestones} />
+            </button>
+          );
+        })}
+        {cardCount === 0 && !showPlaceholder ? (
           <p className="px-3 py-3 text-center text-xs text-muted-foreground md:py-6">
             {t('taskBoard.columnEmpty')}
           </p>
@@ -235,6 +448,9 @@ function milestonesByBoardColumn(
 export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
   const t = useTranslations('SpaceQuests');
   const screenTitle = useSpaceMenuLabel(spaceSlug, 'task-board');
+  const { getAccessToken } = useAuthentication();
+  const { person } = useMe();
+  const isMobile = useIsMobile() ?? false;
   const { board, error, isLoading, refresh } = useSpaceTaskBoard(spaceSlug);
   const { collapsedLanes, toggleLane } = useCollapsedPipelineLanes(
     spaceSlug,
@@ -242,6 +458,20 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
   );
   const { filters: requestedFilters, changeFilters } = useTaskBoardFilters();
   const tPipeline = useTranslations('Pipeline');
+  const [draggingItem, setDraggingItem] =
+    useState<SpaceTaskBoardDragItem | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    laneSlug: string;
+    status: QuestTaskStatus;
+  } | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const boardRef = useRef<SpaceTaskBoard | undefined>(board);
+  boardRef.current = board;
+
+  const clearDragState = useCallback(() => {
+    setDraggingItem(null);
+    setDropTarget(null);
+  }, []);
 
   const allLanes = board?.lanes ?? [];
   const filters = availableTaskBoardFilters(allLanes, requestedFilters);
@@ -254,6 +484,60 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
     (status) =>
       filters.status === TASK_BOARD_FILTER_ALL || status === filters.status,
   );
+  const viewer =
+    person?.id != null
+      ? {
+          id: person.id,
+          name: [person.name, person.surname].filter(Boolean).join(' ').trim(),
+        }
+      : null;
+
+  const moveStatus = async (
+    item: SpaceTaskBoardDragItem,
+    status: QuestTaskStatus,
+  ) => {
+    const current = boardRef.current;
+    if (!current) return;
+    const next = applySpaceTaskBoardStatusMove(current, item, status);
+    if (!next) return;
+    const lane =
+      current.lanes.find((entry) => entry.slug === item.laneSlug) ?? null;
+    if (!lane) return;
+
+    setMoveError(null);
+    await refresh(next, { revalidate: false });
+    try {
+      if (item.kind === 'task') {
+        await patchQuestTaskRequest({
+          spaceSlug,
+          questSlug: item.laneSlug,
+          taskSlug: item.task.slug,
+          patch: { status },
+          getAccessToken,
+        });
+      } else {
+        const patch = milestoneStatusPatchForBoardMove(
+          lane,
+          item.milestone.id,
+          status,
+        );
+        if (!patch) {
+          await refresh(current, { revalidate: false });
+          return;
+        }
+        await patchSpaceQuestRequest({
+          spaceSlug,
+          questSlug: item.laneSlug,
+          patch,
+          getAccessToken,
+        });
+      }
+      await refresh();
+    } catch {
+      await refresh(current, { revalidate: false });
+      setMoveError(t('tasks.moveFailed'));
+    }
+  };
 
   return (
     <div
@@ -281,6 +565,16 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
             {t('error.retry')}
           </Button>
         </div>
+      ) : null}
+
+      {moveError ? (
+        <p
+          className="border border-error-6 bg-background-2 px-3 py-2 text-[12px] text-error-11"
+          role="alert"
+          data-testid="task-board-move-error"
+        >
+          {moveError}
+        </p>
       ) : null}
 
       {!board ? (
@@ -333,6 +627,7 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
               const labelMilestones =
                 labelMilestonesByLaneId.get(lane.id) ?? lane.milestones;
               const laneCount = lane.tasks.length + lane.milestones.length;
+              const canEdit = canEditSpaceTaskBoardLane(viewer, lane);
               return (
                 <PipelineLaneSection
                   key={lane.id}
@@ -374,6 +669,14 @@ export function SpaceTaskBoard({ lang, spaceSlug }: BoardProps) {
                         tasks={byStatus[status]}
                         milestones={milestonesByStatus[status]}
                         labelMilestones={labelMilestones}
+                        canEdit={canEdit}
+                        isMobile={isMobile}
+                        draggingItem={draggingItem}
+                        dropTarget={dropTarget}
+                        onDragItem={setDraggingItem}
+                        onDropTarget={setDropTarget}
+                        onClearDrag={clearDragState}
+                        onMoveStatus={moveStatus}
                       />
                     ))}
                   </div>

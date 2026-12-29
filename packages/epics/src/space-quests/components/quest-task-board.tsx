@@ -28,11 +28,11 @@ import { SIGNAL_KANBAN_COLUMN_SHELL_CLASS } from '../../coherence/utils/signal-b
 import { SignalColumnShell } from '../../coherence/components/signal-column-shell';
 import { SignalStatusCardStack } from '../../coherence/components/signal-status-card-stack';
 import {
-  getSignalDragSlug,
+  getTaskStatusDragSlug,
   handleColumnDragOver,
   isDragLeaveColumn,
-  setSignalDragData,
-} from '../../coherence/utils/signal-dnd-utils';
+  setTaskStatusDragData,
+} from '../utils/quest-status-dnd';
 import type { QuestSpaceMember } from '../hooks/use-space-quests';
 import {
   applyQuestTaskBoardFilterPatch,
@@ -410,7 +410,7 @@ export function QuestTaskBoard({
                     ? (event) => {
                         event.preventDefault();
                         event.stopPropagation();
-                        const slug = getSignalDragSlug(
+                        const slug = getTaskStatusDragSlug(
                           event,
                           draggingSlugRef.current,
                         );
@@ -453,7 +453,7 @@ export function QuestTaskBoard({
                     onDragStart={
                       canEdit && !isMobile
                         ? (event) => {
-                            setSignalDragData(event, task.slug);
+                            setTaskStatusDragData(event, task.slug);
                             draggingSlugRef.current = task.slug;
                             setDraggingTask(task);
                           }

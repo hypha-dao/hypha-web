@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  boardColumnToMilestoneStatus,
   buildSpaceTaskBoardLanes,
   milestoneStatusToBoardColumn,
   type SpaceTaskBoardTask,
@@ -17,6 +18,9 @@ function quest(id: number, fields: Partial<Quest> = {}): Quest {
     proposalStatus: null,
     proposalWeb3Id: null,
     proposalWithdrawn: false,
+    leadPersonId: null,
+    leadName: '',
+    members: [],
     milestones: [],
     ...fields,
   };
@@ -60,6 +64,13 @@ describe('milestoneStatusToBoardColumn', () => {
     expect(milestoneStatusToBoardColumn('not_started')).toBe('todo');
     expect(milestoneStatusToBoardColumn('in_progress')).toBe('in_progress');
     expect(milestoneStatusToBoardColumn('done')).toBe('done');
+  });
+
+  it('maps task columns back onto milestone statuses', () => {
+    expect(boardColumnToMilestoneStatus('todo')).toBe('not_started');
+    expect(boardColumnToMilestoneStatus('in_progress')).toBe('in_progress');
+    expect(boardColumnToMilestoneStatus('done')).toBe('done');
+    expect(boardColumnToMilestoneStatus('in_review')).toBeNull();
   });
 });
 

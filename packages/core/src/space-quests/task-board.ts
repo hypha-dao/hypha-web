@@ -44,8 +44,16 @@ export type SpaceTaskBoardQuestStatus = Exclude<
 >;
 
 /** One swimlane: a quest and its tasks and milestones. */
-export type SpaceTaskBoardLane = Pick<QuestRecord, 'id' | 'slug' | 'name'> & {
+export type SpaceTaskBoardLane = Pick<
+  QuestRecord,
+  'id' | 'slug' | 'name' | 'leadPersonId' | 'leadName'
+> & {
+  /** List-bucket status used for swimlane order (active / on voting / paused). */
   status: SpaceTaskBoardQuestStatus;
+  /** Stored quest status — used for the same edit checks as the quest page. */
+  questStatus: QuestRecord['status'];
+  /** Enough for canEditQuestTasks / canChangeMilestoneStatus. */
+  members: Array<Pick<QuestRecord['members'][number], 'personId'>>;
   milestones: SpaceTaskBoardMilestone[];
   tasks: SpaceTaskBoardTask[];
 };
@@ -60,6 +68,9 @@ type TaskBoardQuest = Pick<
   | 'id'
   | 'slug'
   | 'name'
+  | 'leadPersonId'
+  | 'leadName'
+  | 'members'
   | 'milestones'
   | 'status'
   | 'proposalStatus'
@@ -98,6 +109,25 @@ export function milestoneStatusToBoardColumn(
       return 'done';
     default:
       return 'todo';
+  }
+}
+
+/**
+ * Map a Task Board column back onto a milestone status. `in_review` has no
+ * milestone equivalent, so drops there are rejected.
+ */
+export function boardColumnToMilestoneStatus(
+  status: QuestTaskStatus,
+): QuestMilestoneStatus | null {
+  switch (status) {
+    case 'todo':
+      return 'not_started';
+    case 'in_progress':
+      return 'in_progress';
+    case 'done':
+      return 'done';
+    default:
+      return null;
   }
 }
 
@@ -141,6 +171,12 @@ export function buildSpaceTaskBoardLanes(
         slug: quest.slug,
         name: quest.name,
         status,
+        questStatus: quest.status,
+        leadPersonId: quest.leadPersonId ?? null,
+        leadName: quest.leadName ?? '',
+        members: (quest.members ?? []).map((member) => ({
+          personId: member.personId,
+        })),
         milestones: [...quest.milestones]
           .map(boardMilestone)
           .sort((a, b) => a.order - b.order),
