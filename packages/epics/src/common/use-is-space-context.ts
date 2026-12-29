@@ -17,10 +17,14 @@ export function useIsSpaceContext(): boolean {
   return Boolean(params?.id ?? getDhoSpaceSlugFromPathname(pathname));
 }
 
-/** `/{lang}/home`, including the earlier `/{lang}/my-dashboard` address. */
+/**
+ * `/{lang}/home` and its SEE ALL pages (`/home/proposals`, `/home/calls`, …),
+ * including the earlier `/{lang}/my-dashboard` address. Same shell as Home so
+ * short lists still pin the site footer via the layout `mb-auto` gap.
+ */
 export function isMemberHomePath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
-  return /^\/[^/]+\/(?:my-dashboard|home)\/?$/.test(pathname);
+  return /^\/[^/]+\/(?:my-dashboard|home)(?:\/|$)/.test(pathname);
 }
 
 /** `/{lang}/my-spaces`. A space slug of "my-spaces" does not match. */
