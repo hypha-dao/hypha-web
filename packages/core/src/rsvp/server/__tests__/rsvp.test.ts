@@ -5,6 +5,7 @@ vi.mock('server-only', () => ({}));
 const mocks = vi.hoisted(() => ({
   findRsvpEventBySlug: vi.fn(),
   findRsvpRegistration: vi.fn(),
+  findRsvpRegistrationById: vi.fn(),
   findRsvpPerson: vi.fn(),
   findReferrerPersonId: vi.fn(),
   upsertRsvpRegistration: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock('../../../common/server/privy-verified-email', () => mocks);
 import {
   getMyRsvp,
   getPublicRsvpEvent,
+  getRsvpCalendarFile,
   joinMyRsvpLive,
   rsvpFormVersion,
   saveMyRsvp,
@@ -110,6 +112,8 @@ const savedInput = () => mocks.upsertRsvpRegistration.mock.calls[0]![0].input;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv('INTERNAL_JWT_SECRET', 'test-secret-at-least-32-bytes-long!!');
+  vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://app.example.test');
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   mocks.findRsvpEventBySlug.mockResolvedValue(event);
@@ -127,6 +131,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 describe('getPublicRsvpEvent', () => {
@@ -215,6 +220,7 @@ describe('getMyRsvp', () => {
         hasProfile: true,
         registration: null,
         joinUrl: null,
+        calendar: null,
         inviteCode: null,
       },
     });
@@ -233,7 +239,9 @@ describe('getMyRsvp', () => {
         registration: { contactConsent: true, participantsConsent: false },
       },
     });
-    const text = JSON.stringify(result);
+    if (!result.ok) throw new Error(result.error);
+    // The signed calendar link names the row on purpose.
+    const text = JSON.stringify({ ...result.value, calendar: null });
     for (const hidden of ['row-id-sentinel', 'ref-sentinel', SUB])
       expect(text).not.toContain(hidden);
     expect(mocks.linkRsvpsToPerson).not.toHaveBeenCalled();
@@ -249,6 +257,123 @@ describe('getMyRsvp', () => {
       { sub: SUB, personId: 42 },
       ctx,
     );
+  });
+});
+
+describe('the calendar of an RSVP', () => {
+  const PAGE = 'https://app.example.test/events/episode?lang=';
+  const calendarOf = async (over: Record<string, unknown> = {}) => {
+    mocks.findRsvpRegistration.mockResolvedValue(row(over));
+    mocks.findRsvpRegistrationById.mockResolvedValue(row(over));
+    const result = await getMyRsvp({ eventSlug: 'episode', sub: SUB }, ctx);
+    if (!result.ok) throw new Error(result.error);
+    return result.value;
+  };
+  const googleOf = async (over?: Record<string, unknown>) => {
+    const { calendar } = await calendarOf(over);
+    return new URL(calendar!.googleUrl).searchParams;
+  };
+  const fileOf = (path: string, eventSlug = 'episode') =>
+    getRsvpCalendarFile({ eventSlug, token: path.split('/').at(-1)! }, ctx);
+  /** Lines joined again, as a calendar reads them. */
+  const linesOf = (file: string | null) =>
+    (file ?? '').replace(/\r\n /g, '').split('\r\n');
+
+  it.each(['live', 'both'])('has the join link for %s', async (attendance) => {
+    const { calendar } = await calendarOf({ attendance });
+    expect(new URL(calendar!.googleUrl).searchParams.get('location')).toBe(
+      JOIN_URL,
+    );
+    expect(linesOf(await fileOf(calendar!.icsPath))).toContain(
+      `LOCATION:${JOIN_URL}`,
+    );
+  });
+
+  it('never has it for the recording only', async () => {
+    const mine = await calendarOf({ attendance: 'recording' });
+    expect(mine.joinUrl).toBeNull();
+    expect(JSON.stringify(mine)).not.toContain('join-link-sentinel');
+    const lines = linesOf(await fileOf(mine.calendar!.icsPath));
+    expect(lines).toContain('DTSTART:20260120T140000Z');
+    expect(lines.join()).not.toContain('join-link-sentinel');
+  });
+
+  it('follows the RSVP: the same link gets the join link after the switch', async () => {
+    const before = await calendarOf({ attendance: 'recording' });
+    const after = await calendarOf({ attendance: 'both' });
+    expect(after.calendar!.icsPath).toBe(before.calendar!.icsPath);
+    expect(linesOf(await fileOf(before.calendar!.icsPath))).toContain(
+      `LOCATION:${JOIN_URL}`,
+    );
+  });
+
+  it('is in the language of the RSVP, without the guest in it', async () => {
+    const google = await googleOf({ lang: 'pt' });
+    expect(google.get('text')).toBe('Episódio');
+    expect(google.get('dates')).toBe('20260120T140000Z/20260120T151500Z');
+    expect(google.get('details')).toBe(`${PAGE}pt`);
+    const { calendar } = await calendarOf({ lang: 'pt' });
+    const file = await fileOf(calendar!.icsPath);
+    expect(linesOf(file)).toEqual(
+      expect.arrayContaining(['SUMMARY:Episódio', `URL:${PAGE}pt`]),
+    );
+    for (const hidden of ['Guest', 'verified@', SUB, 'row-id', 'internal-'])
+      expect(file).not.toContain(hidden);
+  });
+
+  it('has no place while the event has no link', async () => {
+    mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, joinUrl: null });
+    expect((await googleOf()).has('location')).toBe(false);
+  });
+
+  it('gives no file for another signature, RSVP or event', async () => {
+    const { calendar } = await calendarOf();
+    const token = calendar!.icsPath.split('/').at(-1)!;
+    const [id, signature] = token.split('.');
+    mocks.findRsvpRegistrationById.mockClear();
+    for (const wrong of [
+      '',
+      id!,
+      `${id}.`,
+      `${id}.AAAA`,
+      `another-row.${signature}`,
+      `${token}.x`,
+    ])
+      expect(await fileOf(wrong)).toBeNull();
+    expect(mocks.findRsvpRegistrationById).not.toHaveBeenCalled();
+
+    // Signed, but for an RSVP of another event.
+    mocks.findRsvpRegistrationById.mockResolvedValue(row({ eventId: 8 }));
+    expect(await fileOf(token)).toBeNull();
+    mocks.findRsvpRegistrationById.mockResolvedValue(null);
+    expect(await fileOf(token)).toBeNull();
+  });
+
+  it('is signed with a key of this app', async () => {
+    const { calendar } = await calendarOf();
+    vi.stubEnv('INTERNAL_JWT_SECRET', 'another-secret-at-least-32-bytes!!!');
+    expect(await fileOf(calendar!.icsPath)).toBeNull();
+  });
+
+  it.each([
+    ['ended', ended],
+    ['draft', { ...event, status: 'draft' }],
+  ])('stops for an event that is %s', async (_name, stopped) => {
+    const { calendar } = await calendarOf();
+    mocks.findRsvpEventBySlug.mockResolvedValue(stopped);
+    expect(await fileOf(calendar!.icsPath)).toBeNull();
+    if (stopped === ended) expect((await calendarOf()).calendar).toBeNull();
+  });
+
+  it('never hides the RSVP when it cannot be made', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('INTERNAL_JWT_SECRET', '');
+    expect(await calendarOf()).toMatchObject({
+      joinUrl: JOIN_URL,
+      calendar: null,
+      registration: { attendance: 'live' },
+    });
+    expect(log).toHaveBeenCalledOnce();
   });
 });
 

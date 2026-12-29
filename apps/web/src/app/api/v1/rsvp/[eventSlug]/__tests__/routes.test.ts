@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   getMyRsvp: vi.fn(),
   saveMyRsvp: vi.fn(),
   joinMyRsvpLive: vi.fn(),
+  getRsvpCalendarFile: vi.fn(),
   verifyPrivyAuthToken: vi.fn(),
 }));
 
@@ -31,6 +32,7 @@ vi.mock('@web/lib/bank-customers/authenticate-bank-customer-request', () => ({
 }));
 
 import { GET as getEvent } from '../route';
+import { GET as getCalendar } from '../calendar/[token]/route';
 import {
   GET as getMine,
   PATCH as patchMine,
@@ -96,6 +98,49 @@ describe('GET /api/v1/rsvp/[eventSlug]', () => {
     const res = await getEvent(request(null), context);
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'event_not_found' });
+  });
+});
+
+describe('GET /api/v1/rsvp/[eventSlug]/calendar/[token]', () => {
+  const open = () =>
+    getCalendar(new NextRequest('http://localhost/api/v1/rsvp/x/calendar/y'), {
+      params: Promise.resolve({ eventSlug: 'episode', token: 'signed' }),
+    });
+
+  it('gives the file without a sign-in, and never to a shared cache', async () => {
+    mocks.getRsvpCalendarFile.mockResolvedValue('BEGIN:VCALENDAR');
+    const res = await open();
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('BEGIN:VCALENDAR');
+    expect(res.headers.get('Content-Type')).toBe(
+      'text/calendar; charset=utf-8',
+    );
+    expect(res.headers.get('Content-Disposition')).toBe(
+      'inline; filename="episode.ics"',
+    );
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(mocks.getRsvpCalendarFile).toHaveBeenCalledWith(
+      { eventSlug: 'episode', token: 'signed' },
+      { db: 'db-sentinel' },
+    );
+    expect(mocks.verifyPrivyAuthToken).not.toHaveBeenCalled();
+  });
+
+  it('leads to the event page from a link that no longer works', async () => {
+    mocks.getRsvpCalendarFile.mockResolvedValue(null);
+    const res = await open();
+    expect(res.status).toBe(303);
+    expect(res.headers.get('Location')).toBe('http://localhost/events/episode');
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+
+  it('says nothing about an unexpected error', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.getRsvpCalendarFile.mockRejectedValue(new Error('error-sentinel'));
+    const res = await open();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'internal_error' });
+    log.mockRestore();
   });
 });
 

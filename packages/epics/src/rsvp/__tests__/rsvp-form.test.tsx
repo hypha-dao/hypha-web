@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToString } from 'react-dom/server';
@@ -49,10 +50,15 @@ const EVENT: PublicRsvpEvent = {
   participantsConsent: 'Share my first name and my topics.',
 };
 
+const CALENDAR = {
+  googleUrl: 'https://calendar.example.com/add',
+  icsPath: '/api/v1/rsvp/demo/calendar/signed',
+};
 const NOBODY: MyRsvp = {
   hasProfile: false,
   registration: null,
   joinUrl: null,
+  calendar: null,
   inviteCode: null,
 };
 const MEMBER: MyRsvp = { ...NOBODY, hasProfile: true };
@@ -62,6 +68,7 @@ const saved = (
 ): MyRsvp => ({
   hasProfile: true,
   joinUrl: 'https://meet.example.com/demo',
+  calendar: CALENDAR,
   inviteCode: null,
   ...over,
   registration: {
@@ -966,6 +973,64 @@ describe('a guest who asked for the recording', () => {
       screen.getByRole('button', { name: 'Change my answers' }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: SWITCH })).toBeNull();
+  });
+});
+
+describe('the calendar on the saved RSVP', () => {
+  beforeEach(() => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+  });
+  const links = () =>
+    within(screen.getByRole('group', { name: 'Add to your calendar:' }))
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'));
+
+  it.each(['live', 'recording'] as const)(
+    'is there for %s',
+    async (attendance) => {
+      api.me.mockResolvedValue(ok(saved({}, { attendance })));
+      await show();
+      expect(links()).toEqual([CALENDAR.googleUrl, CALENDAR.icsPath]);
+    },
+  );
+
+  it.each([
+    ['the event has ended', { ...EVENT, state: 'ended' as const }, CALENDAR],
+    ['there is none', EVENT, null],
+  ])('is not there when %s', async (_name, event, calendar) => {
+    api.me.mockResolvedValue(ok(saved({ calendar })));
+    await show(event);
+    expect(screen.getByText('You’re in, Ada!')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: /calendar/ })).toBeNull();
+  });
+});
+
+describe('the time on the saved RSVP', () => {
+  const guestIn = (timeZone: string) =>
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      ...new Intl.DateTimeFormat('en').resolvedOptions(),
+      timeZone,
+    });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  beforeEach(() => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(ok(saved()));
+  });
+
+  it('is shown in both zones when their clocks differ', async () => {
+    guestIn('America/New_York');
+    await show();
+    expect(screen.getByText(/^Your time: .*9:00/)).toBeTruthy();
+    expect(screen.getByText(/^Event time: .*2:00/)).toBeTruthy();
+  });
+
+  it('is shown once when they do not', async () => {
+    guestIn('Europe/Lisbon');
+    await show();
+    expect(screen.getByText(/2:00/)).toBeTruthy();
+    expect(screen.queryByText(/Your time|Event time/)).toBeNull();
   });
 });
 

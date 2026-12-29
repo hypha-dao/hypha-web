@@ -7139,7 +7139,14 @@
       "join": "Deelnemen aan het evenement",
       "joinLive": "Toch live meedoen? Haal de link op!",
       "noLink": "De link om deel te nemen verschijnt hier voor het evenement.",
-      "edit": "Mijn antwoorden wijzigen"
+      "edit": "Mijn antwoorden wijzigen",
+      "yourTime": "Jouw tijd: {date}",
+      "eventTime": "Tijd van het evenement: {date}"
+    },
+    "calendar": {
+      "label": "Zet in je agenda:",
+      "google": "Google Agenda",
+      "other": "Apple, Outlook en andere"
     },
     "account": {
       "creating": "Je account wordt afgerond…",

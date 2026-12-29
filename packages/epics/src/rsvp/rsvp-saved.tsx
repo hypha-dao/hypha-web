@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { NAME_MAX } from './rsvp-values';
 import { TextField } from './rsvp-fields';
@@ -142,8 +142,9 @@ export function RsvpSaved({
 }) {
   const t = useTranslations('Rsvp');
   const { event, me, busy } = rsvp;
+  const calendarId = useId();
   if (!me?.registration) return null;
-  const { registration, joinUrl } = me;
+  const { registration, joinUrl, calendar } = me;
   const ended = event.state === 'ended';
   const live = registration.attendance !== 'recording';
 
@@ -154,7 +155,7 @@ export function RsvpSaved({
       </h3>
       <p className="rsvp-event">
         <strong>{event.title}</strong>
-        <EventDate event={event} />
+        <EventDate event={event} withEventZone />
       </p>
       <p>
         {ended ? t('ended') : t(`saved.attendance.${registration.attendance}`)}
@@ -187,7 +188,22 @@ export function RsvpSaved({
         </button>
       ) : null}
 
-      {/* Here: the calendar button (#3088), then the invite link from `me.inviteCode` (#3090). */}
+      {calendar && !ended ? (
+        <div className="rsvp-actions" role="group" aria-labelledby={calendarId}>
+          <span id={calendarId}>{t('calendar.label')}</span>
+          <a
+            href={calendar.googleUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t('calendar.google')}
+          </a>
+          {/* No `download`: phones then offer to add the event instead of keeping a file. */}
+          <a href={calendar.icsPath}>{t('calendar.other')}</a>
+        </div>
+      ) : null}
+
+      {/* Here: the invite link from `me.inviteCode` (#3090). */}
 
       <AccountStep
         key={rsvp.profile?.status}

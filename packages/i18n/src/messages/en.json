@@ -7155,7 +7155,14 @@
       "join": "Join the event",
       "joinLive": "Want to join live after all? Get the link!",
       "noLink": "The link to join will appear here before the event.",
-      "edit": "Change my answers"
+      "edit": "Change my answers",
+      "yourTime": "Your time: {date}",
+      "eventTime": "Event time: {date}"
+    },
+    "calendar": {
+      "label": "Add to your calendar:",
+      "google": "Google Calendar",
+      "other": "Apple, Outlook and others"
     },
     "account": {
       "creating": "Finishing your account…",

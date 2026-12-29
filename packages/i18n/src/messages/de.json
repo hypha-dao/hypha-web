@@ -7136,7 +7136,14 @@
       "join": "Am Event teilnehmen",
       "joinLive": "Doch live dabei sein? Hol dir den Link!",
       "noLink": "Der Link zur Teilnahme erscheint hier vor dem Event.",
-      "edit": "Meine Antworten ändern"
+      "edit": "Meine Antworten ändern",
+      "yourTime": "Deine Zeit: {date}",
+      "eventTime": "Zeit der Veranstaltung: {date}"
+    },
+    "calendar": {
+      "label": "Zu deinem Kalender hinzufügen:",
+      "google": "Google Kalender",
+      "other": "Apple, Outlook und andere"
     },
     "account": {
       "creating": "Dein Konto wird fertiggestellt…",

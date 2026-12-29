@@ -39,12 +39,21 @@ export type MyRsvpRegistration = {
   updatedAt: string;
 };
 
+/** Ways to put the event in the guest's calendar, with the join link if they come live. */
+export type RsvpCalendar = {
+  googleUrl: string;
+  /** An `.ics` file on this site. The path is signed: it opens without signing in. */
+  icsPath: string;
+};
+
 export type MyRsvp = {
   /** False while the account has no Hypha profile: the page then asks for the name. */
   hasProfile: boolean;
   registration: MyRsvpRegistration | null;
-  /** Null without a registration, or while the event has no link yet. */
+  /** Null without a registration, for the recording only, or while the event has no link yet. */
   joinUrl: string | null;
+  /** Null without a registration, and once the event has ended. */
+  calendar: RsvpCalendar | null;
   /** The person's own `ref`. Null without a registration or a profile. */
   inviteCode: string | null;
 };

@@ -7133,7 +7133,14 @@
       "join": "Rejoindre l’événement",
       "joinLive": "Finalement, envie de participer en direct ? Obtenez le lien !",
       "noLink": "Le lien pour participer apparaîtra ici avant l’événement.",
-      "edit": "Modifier mes réponses"
+      "edit": "Modifier mes réponses",
+      "yourTime": "Votre heure : {date}",
+      "eventTime": "Heure de l’événement : {date}"
+    },
+    "calendar": {
+      "label": "Ajouter à votre agenda :",
+      "google": "Google Agenda",
+      "other": "Apple, Outlook et autres"
     },
     "account": {
       "creating": "Finalisation de votre compte…",
