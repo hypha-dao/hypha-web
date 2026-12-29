@@ -17,10 +17,8 @@ describe('CountryFlag', () => {
     expectSvgFlag(container, 'European Union');
   });
 
-  it('renders the GB flag for the United Kingdom', () => {
-    const { container } = render(
-      <CountryFlag code="GB" title="United Kingdom" />,
-    );
-    expectSvgFlag(container, 'United Kingdom');
+  it('renders the GB flag with the UK label', () => {
+    const { container } = render(<CountryFlag code="GB" title="UK" />);
+    expectSvgFlag(container, 'UK');
   });
 });

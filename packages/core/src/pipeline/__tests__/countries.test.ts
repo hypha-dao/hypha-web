@@ -22,24 +22,37 @@ describe('Pipeline country options', () => {
     expect(codes.filter((code) => code === 'EU')).toEqual(['EU']);
   });
 
-  it('lists countries alphabetically by English display name', () => {
-    const listed = listPipelineCountries('en');
-    const names = listed.map((country) => country.name);
-    expect(names).toEqual(
-      [...names].sort((a, b) =>
-        a.localeCompare(b, 'en', { sensitivity: 'base' }),
-      ),
-    );
-    expect(listed.map((country) => country.code)).toEqual(
-      expect.arrayContaining(['GB', 'EU']),
-    );
+  it('lists countries alphabetically by display name in every app locale', () => {
+    for (const locale of ['en', 'pt', 'es', 'fr', 'de'] as const) {
+      const listed = listPipelineCountries(locale);
+      const names = listed.map((country) => country.name);
+      expect(listed.find((country) => country.code === 'GB')?.name).toBe('UK');
+      expect(names).toEqual(
+        [...names].sort((a, b) =>
+          a.localeCompare(b, locale, { sensitivity: 'base' }),
+        ),
+      );
+      expect(listed.map((country) => country.code)).toEqual(
+        expect.arrayContaining(['GB', 'EU']),
+      );
+    }
   });
 
-  it('names GB and EU with a flag-friendly label', () => {
-    expect(countryDisplayName('GB', 'en')).toBe('United Kingdom');
-    expect(countryDisplayName('gb', 'en')).toBe('United Kingdom');
+  it('names GB as UK in every app locale, and EU as European Union', () => {
+    for (const locale of ['en', 'pt', 'es', 'fr', 'de'] as const) {
+      expect(countryDisplayName('GB', locale)).toBe('UK');
+      expect(countryDisplayName('gb', locale)).toBe('UK');
+    }
     expect(countryDisplayName('EU', 'en')).toBe('European Union');
     expect(countryDisplayName('eu', 'en')).toBe('European Union');
+  });
+
+  it('sorts GB as UK, before Ukraine', () => {
+    const listed = listPipelineCountries('en');
+    const gb = listed.find((country) => country.code === 'GB');
+    expect(gb?.name).toBe('UK');
+    const names = listed.map((country) => country.name);
+    expect(names.indexOf('UK')).toBeLessThan(names.indexOf('Ukraine'));
   });
 
   it('suggests UK and European Union regions without changing the region list', () => {
@@ -52,13 +65,12 @@ describe('Pipeline country options', () => {
     expect(currencyForCountry('EU')).toBe('€');
   });
 
-  it('matches GB by code and common aliases, and EU by code', () => {
-    expect(countryMatchesSearch('GB', 'United Kingdom', 'UK')).toBe(true);
-    expect(countryMatchesSearch('GB', 'United Kingdom', 'gb')).toBe(true);
-    expect(countryMatchesSearch('GB', 'United Kingdom', 'britain')).toBe(true);
-    expect(countryMatchesSearch('GB', 'United Kingdom', 'Great Britain')).toBe(
-      true,
-    );
+  it('matches GB by displayed UK label, code and common aliases, and EU by code', () => {
+    expect(countryMatchesSearch('GB', 'UK', 'UK')).toBe(true);
+    expect(countryMatchesSearch('GB', 'UK', 'gb')).toBe(true);
+    expect(countryMatchesSearch('GB', 'UK', 'United Kingdom')).toBe(true);
+    expect(countryMatchesSearch('GB', 'UK', 'britain')).toBe(true);
+    expect(countryMatchesSearch('GB', 'UK', 'Great Britain')).toBe(true);
     expect(countryMatchesSearch('EU', 'European Union', 'EU')).toBe(true);
     expect(countryMatchesSearch('EU', 'European Union', 'european')).toBe(true);
     expect(countryMatchesSearch('UA', 'Ukraine', 'UK')).toBe(true);

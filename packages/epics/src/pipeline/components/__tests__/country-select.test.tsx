@@ -39,7 +39,7 @@ vi.mock('@hypha-platform/core/client', async (importOriginal) => {
     listPipelineCountries: () => [
       { code: 'AT', name: 'Austria', group: 'EEA' },
       { code: 'EU', name: 'European Union', group: 'EEA' },
-      { code: 'GB', name: 'United Kingdom', group: 'Rest of Europe' },
+      { code: 'GB', name: 'UK', group: 'Rest of Europe' },
       { code: 'UA', name: 'Ukraine', group: 'Rest of Europe' },
       { code: 'US', name: 'United States', group: 'Americas' },
     ],
@@ -47,7 +47,7 @@ vi.mock('@hypha-platform/core/client', async (importOriginal) => {
       const names: Record<string, string> = {
         AT: 'Austria',
         EU: 'European Union',
-        GB: 'United Kingdom',
+        GB: 'UK',
         UA: 'Ukraine',
         US: 'United States',
       };
@@ -72,11 +72,11 @@ describe('CountrySelect', () => {
         (text) =>
           text.includes('Austria') ||
           text.includes('European Union') ||
-          text.includes('United Kingdom') ||
+          (text.includes('UK') && !text.includes('Ukraine')) ||
           text.includes('United States'),
       );
     expect(names.some((text) => text.includes('European Union'))).toBe(true);
-    expect(names.some((text) => text.includes('United Kingdom'))).toBe(true);
+    expect(names.some((text) => text.includes('UK'))).toBe(true);
     expect(names).toEqual(
       [...names].sort((a, b) =>
         a.localeCompare(b, 'en', { sensitivity: 'base' }),
@@ -84,35 +84,38 @@ describe('CountrySelect', () => {
     );
   });
 
-  it('finds United Kingdom and European Union by name or code', () => {
+  it('finds UK by label, code and aliases, and European Union by name or code', () => {
     render(<CountrySelect value={null} onChange={() => undefined} />);
     const search = screen.getByPlaceholderText('Search countries…');
     fireEvent.change(search, { target: { value: 'united kingdom' } });
-    expect(screen.getByText('United Kingdom')).toBeTruthy();
+    expect(screen.getByText('UK')).toBeTruthy();
     expect(screen.queryByText('Austria')).toBeNull();
 
     fireEvent.change(search, { target: { value: 'eu' } });
     expect(screen.getByText('European Union')).toBeTruthy();
-    expect(screen.queryByText('United Kingdom')).toBeNull();
+    expect(screen.queryByText('UK')).toBeNull();
     expect(screen.queryByText('Austria')).toBeNull();
 
     fireEvent.change(search, { target: { value: 'UK' } });
-    expect(screen.getByText('United Kingdom')).toBeTruthy();
+    expect(screen.getByText('UK')).toBeTruthy();
     expect(screen.getByText('Ukraine')).toBeTruthy();
     expect(screen.queryByText('Austria')).toBeNull();
 
     fireEvent.change(search, { target: { value: 'britain' } });
-    expect(screen.getByText('United Kingdom')).toBeTruthy();
+    expect(screen.getByText('UK')).toBeTruthy();
     expect(screen.queryByText('Ukraine')).toBeNull();
 
+    fireEvent.change(search, { target: { value: 'Great Britain' } });
+    expect(screen.getByText('UK')).toBeTruthy();
+
     fireEvent.change(search, { target: { value: 'GB' } });
-    expect(screen.getByText('United Kingdom')).toBeTruthy();
+    expect(screen.getByText('UK')).toBeTruthy();
   });
 
   it('saves the GB and EU codes', () => {
     const onChange = vi.fn();
     render(<CountrySelect value={null} onChange={onChange} />);
-    fireEvent.pointerDown(screen.getByText('United Kingdom'));
+    fireEvent.pointerDown(screen.getByText('UK'));
     expect(onChange).toHaveBeenCalledWith('GB');
     fireEvent.pointerDown(screen.getByText('European Union'));
     expect(onChange).toHaveBeenCalledWith('EU');

@@ -331,11 +331,19 @@ const COUNTRY_NAME_FALLBACKS: Record<string, string> = {
 };
 
 /**
- * Extra picker/filter search terms when the stored code is not what people type
- * (`UK` for GB). Codes themselves are always searchable.
+ * Pipeline display labels that replace `Intl.DisplayNames` in every locale.
+ * GB stays stored as `GB`; the picker, filter and cards show `UK`.
+ */
+const COUNTRY_NAME_OVERRIDES: Record<string, string> = {
+  GB: 'UK',
+};
+
+/**
+ * Extra picker/filter search terms when the displayed label is not what
+ * people type. Codes themselves are always searchable.
  */
 export const COUNTRY_SEARCH_ALIASES: Record<string, readonly string[]> = {
-  GB: ['UK', 'Britain', 'Great Britain'],
+  GB: ['United Kingdom', 'Britain', 'Great Britain'],
 };
 
 /** Lowercased name + ISO code + aliases used by the country search field. */
@@ -364,12 +372,13 @@ export type PipelineCountryOption = {
 
 /**
  * Localised display name for a stored 2-letter Pipeline country code.
- * `EU` is not an ISO 3166 country; fall back to "European Union" when
- * `Intl.DisplayNames` has no region name for it.
+ * `GB` is always shown as `UK`. `EU` is not an ISO 3166 country; fall back
+ * to "European Union" when `Intl.DisplayNames` has no region name for it.
  */
 export function countryDisplayName(code: string, locale = 'en'): string {
   const upper = code.trim().toUpperCase();
   if (!upper) return '';
+  if (COUNTRY_NAME_OVERRIDES[upper]) return COUNTRY_NAME_OVERRIDES[upper];
   try {
     const name = new Intl.DisplayNames([locale], { type: 'region' }).of(upper);
     if (name && name !== upper) return name;
