@@ -30,6 +30,7 @@ import {
   kindOfResource,
   mcpOrigin,
   REFRESH_TOKEN_TTL_SECONDS,
+  RETIRED_SCOPES,
   REFRESH_TOKEN_REUSE_INTERVAL_SECONDS,
   SCOPES_REQUIRING_SPACES_READ,
   type AuthServerConfig,
@@ -455,6 +456,11 @@ export function createAuthServer(
           },
         },
         scopes: [...AUTH_SERVER_SCOPES],
+        advertisedMetadata: {
+          scopes_supported: AUTH_SERVER_SCOPES.filter(
+            (scope) => !RETIRED_SCOPES.includes(scope),
+          ),
+        },
         clientRegistrationDefaultScopes: ['spaces:read'],
         // The ceiling for clients the library registers itself; each kind is narrowed to its own
         // list (DCR at registration, every kind at consent). See `CLIENT_REGISTRATION_CEILING_SCOPES`.

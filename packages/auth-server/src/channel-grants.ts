@@ -63,6 +63,9 @@ export const clientScopesSql = (vocab: string) =>
  * Also run on demand when a token or a consent finds no grant row at all for the client's own
  * channel (`healOwnChannelGrant`): a client registered by the previous version, between migration
  * 0115 and the deploy, then gets the grant the migration's backfill would have given it.
+ *
+ * Locks the client row when it is about to write the grant: a scope change in progress
+ * (`updateClientScopes`) is waited for, so the ceiling never holds a scope it is removing.
  */
 export async function ensureOwnChannelGrant(
   db: GrantDb,
@@ -75,6 +78,10 @@ export async function ensureOwnChannelGrant(
        join as_oauth_client c on c."clientId" = p.client_id
        cross join lateral (select ${clientScopesSql('$2')} as ceiling) x
       where p.client_id = $1 and p.status <> 'revoked' and 'spaces:read' = any(x.ceiling)
+        -- No lock when there is a grant already (the insert would do nothing).
+        and not exists (select 1 from channel_client_grants g
+                         where g.channel_id = p.channel_id and g.client_id = p.client_id)
+      for share of c
      on conflict (channel_id, client_id) do nothing`,
     [clientId, GRANT_CEILING_SCOPES],
   );

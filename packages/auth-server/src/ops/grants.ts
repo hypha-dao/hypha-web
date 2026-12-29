@@ -3,6 +3,7 @@ import {
   clientScopesSql,
   type ChannelGrantStatus,
 } from '../channel-grants';
+import { RETIRED_SCOPES } from '../config';
 import { OpsError, inTransaction, type OpsContext, type Tx } from './context';
 import { writeAudit } from './audit';
 import { lockChannel, requirePerson, type ChannelRow } from './channels';
@@ -86,14 +87,28 @@ export function validateCeiling(
 async function clientScopes(
   tx: Tx,
   clientId: string,
+  /** Holds the row, so that "client update-scopes" cannot change the scopes before commit. */
+  hold = false,
 ): Promise<string[] | null> {
   const { rows } = await tx.query<{ scopes: string[] }>(
     `select ${clientScopesSql(
       '$2',
-    )} as scopes from as_oauth_client c where c."clientId" = $1`,
+    )} as scopes from as_oauth_client c where c."clientId" = $1${
+      hold ? ' for share of c' : ''
+    }`,
     [clientId, GRANT_CEILING_SCOPES],
   );
   return rows[0] ? rows[0].scopes : null;
+}
+
+/** No command adds a scope that no route uses to a ceiling. */
+function requireNoRetired(scopes: readonly string[]): void {
+  for (const scope of scopes)
+    if ((RETIRED_SCOPES as readonly string[]).includes(scope))
+      throw new OpsError(
+        'invalid',
+        `scope "${scope}" is no longer offered: no route uses it`,
+      );
 }
 
 function withinClient(
@@ -217,7 +232,8 @@ export async function createGrant(
       throw new OpsError('state', `channel "${channel.slug}" is revoked`);
     for (const person of [input.approvedByPersonId, input.requestedByPersonId])
       if (person != null) await requirePerson(tx, person);
-    const own = await clientScopes(tx, clientId);
+    requireNoRetired(input.scopes ?? []);
+    const own = await clientScopes(tx, clientId, true);
     const named = input.scopes?.length
       ? validateCeiling(input.scopes, own)
       : null;
@@ -226,8 +242,10 @@ export async function createGrant(
         'invalid',
         `client "${clientId}" is not known to the authorization server yet: name the ceiling (--scope)`,
       );
-    // Default: exactly the client's own scopes.
-    const ceiling = named ?? own!;
+    // Default: the client's own scopes, without any that no route uses.
+    const ceiling =
+      named ??
+      own!.filter((s) => !(RETIRED_SCOPES as readonly string[]).includes(s));
     if (!ceiling.includes('spaces:read'))
       throw new OpsError(
         'invalid',
@@ -350,6 +368,10 @@ export async function updateGrantCeiling(
       ['pending', 'active', 'suspended'],
       'change',
       channel.slug,
+    );
+    // A ceiling that already holds a retired scope may be set again with it.
+    requireNoRetired(
+      input.scopes.filter((s) => !grant.scope_ceiling.includes(s)),
     );
     const own = await clientScopes(tx, grant.client_id);
     const ceiling = validateCeiling(input.scopes, own);

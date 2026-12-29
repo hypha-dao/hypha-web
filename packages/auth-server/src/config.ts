@@ -201,10 +201,16 @@ export const MCP_WRITE_SCOPES: readonly AuthServerScope[] = [
  */
 export const API_RESOURCE_SCOPES: readonly AuthServerScope[] = [
   'spaces:read',
-  'agreements:vote',
   'spaces:create',
   'offline_access',
 ];
+
+/**
+ * Scopes no route uses (#3041). They stay in the vocabulary, because stored client rows and grant
+ * ceilings name them, but no resource accepts them, the metadata does not name them and the ops
+ * commands do not give them to a client.
+ */
+export const RETIRED_SCOPES: readonly AuthServerScope[] = ['agreements:vote'];
 
 export function kindOfResource(identifier: string): ResourceKind {
   return channelSlugOfResource(identifier) === null ? 'api' : 'mcp';
