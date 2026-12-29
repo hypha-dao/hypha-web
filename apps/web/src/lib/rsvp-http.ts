@@ -15,6 +15,7 @@ const STATUS: Record<RsvpErrorCode, number> = {
   name_required: 400,
   email_required: 422,
   account_lookup_failed: 503,
+  not_registered: 404,
 };
 
 /** For every answer that depends on who is signed in. */

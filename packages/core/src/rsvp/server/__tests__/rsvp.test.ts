@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   findRsvpPerson: vi.fn(),
   findReferrerPersonId: vi.fn(),
   upsertRsvpRegistration: vi.fn(),
+  addLiveAttendance: vi.fn(),
   linkRsvpsToPerson: vi.fn(),
   ensureReferralCode: vi.fn(),
   findPrivyVerifiedEmail: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock('../../../common/server/privy-verified-email', () => mocks);
 import {
   getMyRsvp,
   getPublicRsvpEvent,
+  joinMyRsvpLive,
   rsvpFormVersion,
   saveMyRsvp,
 } from '../rsvp';
@@ -139,6 +141,7 @@ describe('getPublicRsvpEvent', () => {
       'endsAt',
       'formVersion',
       'lang',
+      'participantsConsent',
       'questions',
       'slug',
       'startsAt',
@@ -249,6 +252,59 @@ describe('getMyRsvp', () => {
   });
 });
 
+describe('joinMyRsvpLive', () => {
+  const join = (body: unknown = { attendance: 'both' }) =>
+    joinMyRsvpLive({ eventSlug: 'episode', sub: SUB, body }, ctx);
+
+  it.each(['open', 'closed'])(
+    'answers with the changed RSVP and its link when %s',
+    async (status) => {
+      mocks.addLiveAttendance.mockResolvedValue('saved');
+      mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, status });
+      mocks.findRsvpRegistration.mockResolvedValue(row({ attendance: 'both' }));
+      expect(await join()).toMatchObject({
+        ok: true,
+        value: { joinUrl: JOIN_URL, registration: { attendance: 'both' } },
+      });
+      expect(mocks.addLiveAttendance).toHaveBeenCalledWith(
+        { eventId: 7, sub: SUB },
+        ctx,
+      );
+      expect(mocks.upsertRsvpRegistration).not.toHaveBeenCalled();
+    },
+  );
+
+  it('changes nothing for another change, or an event nobody may know of', async () => {
+    for (const body of [{}, null, { attendance: 'live' }])
+      expect(await join(body)).toMatchObject({ error: 'invalid_rsvp' });
+    expect(
+      await join({ attendance: 'both', contactConsent: true }),
+    ).toMatchObject({ error: 'invalid_rsvp' });
+    mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, status: 'draft' });
+    expect(await join()).toMatchObject({ error: 'event_not_found' });
+    expect(mocks.addLiveAttendance).not.toHaveBeenCalled();
+  });
+
+  it.each(['event_ended', 'not_registered'] as const)(
+    'passes on %s, without the link',
+    async (outcome) => {
+      mocks.addLiveAttendance.mockResolvedValue(outcome);
+      expect(await join()).toEqual({ ok: false, error: outcome });
+    },
+  );
+
+  it('does not take an edit made right after it for the end of the event', async () => {
+    mocks.addLiveAttendance.mockResolvedValue('saved');
+    mocks.findRsvpRegistration.mockResolvedValue(
+      row({ attendance: 'recording' }),
+    );
+    expect(await join()).toMatchObject({
+      ok: true,
+      value: { registration: { attendance: 'recording' } },
+    });
+  });
+});
+
 describe('saveMyRsvp', () => {
   it('saves a guest without a profile, with the verified email', async () => {
     const result = await save({ ...body, email: 'sent@example.test' });
@@ -312,6 +368,37 @@ describe('saveMyRsvp', () => {
     mocks.upsertRsvpRegistration.mockClear();
     await save({ ...body, lang: 'xx' });
     expect(savedInput()).toMatchObject({ lang: 'en' });
+  });
+
+  it('stores the participants consent only for an event that asks for it', async () => {
+    const asks = {
+      ...form,
+      texts: {
+        en: { ...form.texts.en, participantsConsent: 'Share my first name.' },
+        pt: { ...form.texts.pt, participantsConsent: 'Partilhar o meu nome.' },
+      },
+    };
+    // The text is part of what the version covers.
+    expect(rsvpFormVersion({ form: asks })).not.toBe(formVersion);
+
+    await save({ ...body, participantsConsent: true });
+    expect(savedInput()).toMatchObject({ participantsConsentAt: null });
+
+    mocks.upsertRsvpRegistration.mockClear();
+    mocks.findRsvpEventBySlug.mockResolvedValue({ ...event, form: asks });
+    await save({
+      ...body,
+      formVersion: rsvpFormVersion({ form: asks }),
+      participantsConsent: true,
+    });
+    expect(savedInput()).toMatchObject({ participantsConsentAt: NOW });
+    const read = await getPublicRsvpEvent(
+      { eventSlug: 'episode', langs: ['pt'] },
+      ctx,
+    );
+    expect(read).toMatchObject({
+      value: { participantsConsent: 'Partilhar o meu nome.' },
+    });
   });
 
   it('stores when each consent was given', async () => {

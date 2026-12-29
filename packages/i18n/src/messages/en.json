@@ -6687,7 +6687,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read spaces",
-          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass, Pipeline.",
+          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass, Pipeline, and your Messages (direct, spaces, ecosystems, network).",
           "help": "What it reads is sent to the provider of the AI app."
         },
         "agreementsVote": {
@@ -6873,11 +6873,20 @@
         },
         "add": {
           "title": "Add it in ChatGPT",
-          "body": "On the web: press Add, then Add custom MCP server. Paste the address, choose OAuth, complete the installation details and press Create as a plugin, then sign in to Hypha. Needs a Pro, Business or Enterprise/Edu plan."
+          "body": "On the web:",
+          "list": {
+            "add": "Press Add, then Add custom MCP server.",
+            "name": "Name it <b>{name}</b>.",
+            "address": "Paste the address as the Server URL and choose OAuth.",
+            "finish": "Finish the form and press Create as a plugin."
+          }
         },
-        "use": {
-          "title": "Install it and pick it in a chat",
-          "body": "Open your new plugin in ChatGPT and install it. Then, in a chat, type @ and select it."
+        "grant": {
+          "title": "Grant permissions",
+          "body": "Press Continue to <b>{name}</b>. Sign in to Hypha if asked, choose the permissions you want and approve. You then return to ChatGPT."
+        },
+        "tryIt": {
+          "body": "In a new chat, type @ and select <b>{name}</b>. Then ask:"
         }
       },
       "claudeCode": {
@@ -7137,6 +7146,7 @@
     "signingIn": "Waiting for you to sign in…",
     "checking": "Checking your account…",
     "nextSignIn": "Next, you sign in to confirm it’s you. If you are new, this also creates your Hypha account.",
+    "createsAccount": "This also creates your Hypha account.",
     "tryAgain": "Try again",
     "support": "Contact support",
     "closed": "Registration is closed.",
@@ -7152,8 +7162,7 @@
       "both": "Both"
     },
     "consents": {
-      "participants": "Share my first name and my answers with the other participants.",
-      "contact": "Hypha may contact me about its events and work."
+      "contact": "Hypha may email me about future events and news. I can unsubscribe at any time."
     },
     "saved": {
       "title": "You’re in, {name}!",
@@ -7163,6 +7172,7 @@
         "both": "You are joining live, and you asked for the recording."
       },
       "join": "Join the event",
+      "joinLive": "Want to join live after all? Get the link!",
       "noLink": "The link to join will appear here before the event.",
       "edit": "Change my answers"
     },

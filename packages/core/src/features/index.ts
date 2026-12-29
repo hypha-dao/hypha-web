@@ -60,6 +60,8 @@ export {
   type DeleteQuestDeps,
 } from './delete-quest';
 export * from './get-me';
+export * from './list-chats';
+export * from './list-chat-messages';
 export * from './prepare-operation';
 export * from './get-operation';
 export * from './confirm-operation';

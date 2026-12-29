@@ -67,6 +67,7 @@ export type McpRequestDeps = {
   questTaskUrl(spaceSlug: string, questSlug: string, taskSlug: string): string;
   questDraftUrl(spaceSlug: string, draftId: number): string;
   personUrl(personSlug: string): string;
+  chatUrl(roomId: string, messageId?: string): string;
   compassUrl(spaceSlug: string, sectionKey?: string): string;
   compassProposeUrl(spaceSlug: string, sectionKeys?: readonly string[]): string;
   pipelineUrl(spaceSlug: string): string;
@@ -396,6 +397,7 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
           questTaskUrl: deps.questTaskUrl,
           questDraftUrl: deps.questDraftUrl,
           personUrl: deps.personUrl,
+          chatUrl: deps.chatUrl,
           compassUrl: deps.compassUrl,
           compassProposeUrl: deps.compassProposeUrl,
           pipelineUrl: deps.pipelineUrl,

@@ -6671,7 +6671,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lezen",
-          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass, Pipeline.",
+          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass, Pipeline en je Berichten (direct, spaces, ecosystemen, netwerk).",
           "help": "Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app."
         },
         "agreementsVote": {
@@ -6857,11 +6857,20 @@
         },
         "add": {
           "title": "Voeg het toe in ChatGPT",
-          "body": "Op het web: kies Add, dan Add custom MCP server. Plak het adres, kies OAuth, vul de installatiegegevens in en kies Create as a plugin, log daarna in bij Hypha. Vereist een Pro-, Business- of Enterprise/Edu-abonnement."
+          "body": "Op het web:",
+          "list": {
+            "add": "Kies Add, dan Add custom MCP server.",
+            "name": "Noem het <b>{name}</b>.",
+            "address": "Plak het adres als Server URL en kies OAuth.",
+            "finish": "Vul het formulier in en kies Create as a plugin."
+          }
         },
-        "use": {
-          "title": "Installeer hem en kies hem in een chat",
-          "body": "Open je nieuwe plugin in ChatGPT en installeer hem. Typ daarna in een chat @ en kies hem."
+        "grant": {
+          "title": "Geef toestemming",
+          "body": "Kies Continue to <b>{name}</b>. Log in bij Hypha als daarom wordt gevraagd, kies de rechten die je wilt geven en keur goed. Daarna keer je terug naar ChatGPT."
+        },
+        "tryIt": {
+          "body": "Typ in een nieuwe chat @ en kies <b>{name}</b>. Vraag dan:"
         }
       },
       "claudeCode": {
@@ -7121,6 +7130,7 @@
     "signingIn": "Wachten tot je inlogt…",
     "checking": "Je account wordt gecontroleerd…",
     "nextSignIn": "Hierna log je in om te bevestigen dat jij het bent. Ben je nieuw, dan wordt zo ook je Hypha-account gemaakt.",
+    "createsAccount": "Zo wordt ook je Hypha-account gemaakt.",
     "tryAgain": "Opnieuw proberen",
     "support": "Contact met support",
     "closed": "De inschrijving is gesloten.",
@@ -7136,8 +7146,7 @@
       "both": "Allebei"
     },
     "consents": {
-      "participants": "Mijn voornaam en antwoorden delen met de andere deelnemers.",
-      "contact": "Hypha mag contact met me opnemen over evenementen en over haar werk."
+      "contact": "Hypha mag me e-mails sturen over toekomstige evenementen en nieuws. Ik kan me op elk moment uitschrijven."
     },
     "saved": {
       "title": "Je bent erbij, {name}!",
@@ -7147,6 +7156,7 @@
         "both": "Je doet live mee en je hebt om de opname gevraagd."
       },
       "join": "Deelnemen aan het evenement",
+      "joinLive": "Toch live meedoen? Haal de link op!",
       "noLink": "De link om deel te nemen verschijnt hier voor het evenement.",
       "edit": "Mijn antwoorden wijzigen"
     },
