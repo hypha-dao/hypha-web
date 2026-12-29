@@ -3,6 +3,7 @@ import { dealWriteFields } from '../../features/pipeline-fields';
 import {
   COUNTRY_GROUPS,
   countryDisplayName,
+  countryMatchesSearch,
   currencyForCountry,
   listPipelineCountries,
   regionForCountry,
@@ -49,6 +50,20 @@ describe('Pipeline country options', () => {
   it('uses pound for GB and euro for EU', () => {
     expect(currencyForCountry('GB')).toBe('£');
     expect(currencyForCountry('EU')).toBe('€');
+  });
+
+  it('matches GB by code and common aliases, and EU by code', () => {
+    expect(countryMatchesSearch('GB', 'United Kingdom', 'UK')).toBe(true);
+    expect(countryMatchesSearch('GB', 'United Kingdom', 'gb')).toBe(true);
+    expect(countryMatchesSearch('GB', 'United Kingdom', 'britain')).toBe(true);
+    expect(countryMatchesSearch('GB', 'United Kingdom', 'Great Britain')).toBe(
+      true,
+    );
+    expect(countryMatchesSearch('EU', 'European Union', 'EU')).toBe(true);
+    expect(countryMatchesSearch('EU', 'European Union', 'european')).toBe(true);
+    expect(countryMatchesSearch('UA', 'Ukraine', 'UK')).toBe(true);
+    expect(countryMatchesSearch('AT', 'Austria', 'UK')).toBe(false);
+    expect(countryMatchesSearch('AT', 'Austria', 'GB')).toBe(false);
   });
 });
 

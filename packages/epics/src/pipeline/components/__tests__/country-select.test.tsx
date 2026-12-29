@@ -30,23 +30,31 @@ vi.mock('@hypha-platform/ui', () => ({
   ),
 }));
 
-vi.mock('@hypha-platform/core/client', () => ({
-  listPipelineCountries: () => [
-    { code: 'AT', name: 'Austria', group: 'EEA' },
-    { code: 'EU', name: 'European Union', group: 'EEA' },
-    { code: 'GB', name: 'United Kingdom', group: 'Rest of Europe' },
-    { code: 'US', name: 'United States', group: 'Americas' },
-  ],
-  countryDisplayName: (code: string) => {
-    const names: Record<string, string> = {
-      AT: 'Austria',
-      EU: 'European Union',
-      GB: 'United Kingdom',
-      US: 'United States',
-    };
-    return names[code.toUpperCase()] ?? code;
-  },
-}));
+vi.mock('@hypha-platform/core/client', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('@hypha-platform/core/client')
+  >();
+  return {
+    ...actual,
+    listPipelineCountries: () => [
+      { code: 'AT', name: 'Austria', group: 'EEA' },
+      { code: 'EU', name: 'European Union', group: 'EEA' },
+      { code: 'GB', name: 'United Kingdom', group: 'Rest of Europe' },
+      { code: 'UA', name: 'Ukraine', group: 'Rest of Europe' },
+      { code: 'US', name: 'United States', group: 'Americas' },
+    ],
+    countryDisplayName: (code: string) => {
+      const names: Record<string, string> = {
+        AT: 'Austria',
+        EU: 'European Union',
+        GB: 'United Kingdom',
+        UA: 'Ukraine',
+        US: 'United States',
+      };
+      return names[code.toUpperCase()] ?? code;
+    },
+  };
+});
 
 import { CountrySelect } from '../country-select';
 
@@ -87,6 +95,18 @@ describe('CountrySelect', () => {
     expect(screen.getByText('European Union')).toBeTruthy();
     expect(screen.queryByText('United Kingdom')).toBeNull();
     expect(screen.queryByText('Austria')).toBeNull();
+
+    fireEvent.change(search, { target: { value: 'UK' } });
+    expect(screen.getByText('United Kingdom')).toBeTruthy();
+    expect(screen.getByText('Ukraine')).toBeTruthy();
+    expect(screen.queryByText('Austria')).toBeNull();
+
+    fireEvent.change(search, { target: { value: 'britain' } });
+    expect(screen.getByText('United Kingdom')).toBeTruthy();
+    expect(screen.queryByText('Ukraine')).toBeNull();
+
+    fireEvent.change(search, { target: { value: 'GB' } });
+    expect(screen.getByText('United Kingdom')).toBeTruthy();
   });
 
   it('saves the GB and EU codes', () => {

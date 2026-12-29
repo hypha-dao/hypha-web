@@ -5,6 +5,7 @@ import { Check, Search } from 'lucide-react';
 import { ChevronDownIcon } from '@radix-ui/themes';
 import {
   countryDisplayName,
+  countryMatchesSearch,
   listPipelineCountries,
 } from '@hypha-platform/core/client';
 import {
@@ -24,7 +25,6 @@ const TRIGGER_CLASS =
 type CountryOption = {
   code: string;
   name: string;
-  searchText: string;
 };
 
 type CountrySelectProps = {
@@ -76,7 +76,6 @@ export function CountrySelect({
       rows.push({
         code: country.code,
         name: country.name,
-        searchText: `${country.name} ${country.code}`.toLowerCase(),
       });
     }
     return rows;
@@ -84,8 +83,9 @@ export function CountrySelect({
 
   const filtered = React.useMemo(() => {
     if (!searchTerm.trim()) return options;
-    const term = searchTerm.toLowerCase();
-    return options.filter((option) => option.searchText.includes(term));
+    return options.filter((option) =>
+      countryMatchesSearch(option.code, option.name, searchTerm),
+    );
   }, [options, searchTerm]);
 
   const selected =
@@ -94,7 +94,6 @@ export function CountrySelect({
       ? {
           code: value,
           name: countryDisplayName(value, locale),
-          searchText: '',
         }
       : null);
 

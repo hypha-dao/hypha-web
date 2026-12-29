@@ -330,6 +330,32 @@ const COUNTRY_NAME_FALLBACKS: Record<string, string> = {
   EU: 'European Union',
 };
 
+/**
+ * Extra picker/filter search terms when the stored code is not what people type
+ * (`UK` for GB). Codes themselves are always searchable.
+ */
+export const COUNTRY_SEARCH_ALIASES: Record<string, readonly string[]> = {
+  GB: ['UK', 'Britain', 'Great Britain'],
+};
+
+/** Lowercased name + ISO code + aliases used by the country search field. */
+export function countrySearchHaystack(code: string, name: string): string {
+  const upper = code.trim().toUpperCase();
+  const aliases = COUNTRY_SEARCH_ALIASES[upper] ?? [];
+  return [name, upper, ...aliases].join(' ').toLowerCase();
+}
+
+/** Whether a Pipeline country row matches the picker/filter search field. */
+export function countryMatchesSearch(
+  code: string,
+  name: string,
+  query: string,
+): boolean {
+  const term = query.trim().toLowerCase();
+  if (!term) return true;
+  return countrySearchHaystack(code, name).includes(term);
+}
+
 export type PipelineCountryOption = {
   code: string;
   name: string;
