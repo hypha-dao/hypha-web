@@ -11,6 +11,7 @@ vi.mock('../../../common/web3/public-client', () => ({
 import {
   linkDocumentToOnChainProposal,
   requireSubmittedTxHash,
+  retrySubmittedProposalAfterTx,
   shouldNavigateAfterProposalPublish,
 } from '../link-on-chain-proposal';
 
@@ -61,5 +62,96 @@ describe('linkDocumentToOnChainProposal', () => {
     ).rejects.toThrow('Transaction did not emit ProposalCreated');
 
     expect(updateAgreementBySlug).not.toHaveBeenCalled();
+  });
+});
+
+describe('retrySubmittedProposalAfterTx', () => {
+  const pendingLink = {
+    slug: 'contribution-test',
+    txHash: '0xabc' as const,
+  };
+
+  it('re-uploads saved files then links when upload failed', async () => {
+    const upload = vi.fn().mockResolvedValue(undefined);
+    const runLink = vi.fn().mockResolvedValue({ slug: 'contribution-test' });
+    const onUploadStart = vi.fn();
+    const onUploadComplete = vi.fn();
+    const onUploadError = vi.fn();
+    const savedFiles = {
+      attachments: ['https://example.com/contribution.pdf'],
+    };
+    const pendingFiles = {
+      current: { files: savedFiles, uploadFailed: true },
+    };
+
+    await retrySubmittedProposalAfterTx({
+      pendingLink,
+      pendingFiles,
+      upload,
+      runLink,
+      onUploadStart,
+      onUploadComplete,
+      onUploadError,
+    });
+
+    expect(onUploadStart).toHaveBeenCalledTimes(1);
+    expect(upload).toHaveBeenCalledWith(savedFiles, 'contribution-test');
+    expect(onUploadComplete).toHaveBeenCalledTimes(1);
+    expect(onUploadError).not.toHaveBeenCalled();
+    expect(pendingFiles.current.uploadFailed).toBe(false);
+    expect(runLink).toHaveBeenCalledTimes(1);
+    expect(runLink).toHaveBeenCalledWith(pendingLink);
+  });
+
+  it('does not link when the upload retry fails', async () => {
+    const upload = vi.fn().mockRejectedValue(new Error('upload failed'));
+    const runLink = vi.fn();
+    const onUploadError = vi.fn();
+    const pendingFiles = {
+      current: {
+        files: { attachments: ['https://example.com/contribution.pdf'] },
+        uploadFailed: true,
+      },
+    };
+
+    await expect(
+      retrySubmittedProposalAfterTx({
+        pendingLink,
+        pendingFiles,
+        upload,
+        runLink,
+        onUploadStart: vi.fn(),
+        onUploadComplete: vi.fn(),
+        onUploadError,
+      }),
+    ).rejects.toThrow('upload failed');
+
+    expect(onUploadError).toHaveBeenCalledWith('upload failed');
+    expect(runLink).not.toHaveBeenCalled();
+    expect(pendingFiles.current.uploadFailed).toBe(true);
+  });
+
+  it('skips upload and only links when upload did not fail', async () => {
+    const upload = vi.fn();
+    const runLink = vi.fn().mockResolvedValue({ slug: 'contribution-test' });
+    const pendingFiles = {
+      current: {
+        files: { attachments: ['https://example.com/a.pdf'] },
+        uploadFailed: false,
+      },
+    };
+
+    await retrySubmittedProposalAfterTx({
+      pendingLink,
+      pendingFiles,
+      upload,
+      runLink,
+      onUploadStart: vi.fn(),
+      onUploadComplete: vi.fn(),
+      onUploadError: vi.fn(),
+    });
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(runLink).toHaveBeenCalledTimes(1);
   });
 });

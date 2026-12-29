@@ -1467,6 +1467,8 @@
       "errorTitle": "Algo salió mal",
       "resetButton": "Restablecer",
       "txSubmittedNotLinked": "La propuesta on-chain se creó, pero aún no está vinculada a este documento. Reintenta el vínculo — no publiques de nuevo.",
+      "txSubmittedRetryLink": "Se creó la propuesta on-chain. Reintenta el vínculo antes de crear otra propuesta.",
+      "linkingAgreement": "Vinculando el acuerdo...",
       "retryLink": "Reintentar vínculo"
     },
     "spaceTokenPurchaseProgress": {

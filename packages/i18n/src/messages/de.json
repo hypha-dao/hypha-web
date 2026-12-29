@@ -2982,6 +2982,8 @@
       "errorTitle": "Etwas ist schiefgelaufen",
       "resetButton": "Zurücksetzen",
       "txSubmittedNotLinked": "Der On-Chain-Vorschlag wurde erstellt, ist aber noch nicht mit diesem Dokument verknüpft. Verknüpfen Sie erneut — veröffentlichen Sie nicht noch einmal.",
+      "txSubmittedRetryLink": "Der On-Chain-Vorschlag wurde erstellt. Verknüpfen Sie erneut, bevor Sie einen weiteren Vorschlag erstellen.",
+      "linkingAgreement": "Vereinbarung wird verknüpft...",
       "retryLink": "Verknüpfung erneut versuchen"
     },
     "spaceTokenPurchaseProgress": {

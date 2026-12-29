@@ -18,6 +18,7 @@ import {
   useRefundableEscrows,
   type PendingOnChainLink,
 } from '@hypha-platform/core/client';
+import { useTranslations } from 'next-intl';
 import { useNameForAddress } from '../../../governance/hooks';
 
 type Props = {
@@ -144,6 +145,7 @@ const DirectRefundRow: React.FC<RefundRowProps> = ({ escrow, onRefunded }) => {
 const ProposalRefundRow: React.FC<
   RefundRowProps & { spaceId: number; spaceDbId?: number | null }
 > = ({ escrow, spaceId, spaceDbId, onRefunded }) => {
+  const tAgreementFlow = useTranslations('AgreementFlow');
   const {
     createRefundProposal,
     isCreatingRefundProposal,
@@ -282,18 +284,18 @@ const ProposalRefundRow: React.FC<
   const successMessage = proposalSubmitted
     ? 'Refund proposal created. Once members approve it, the deposit will be returned to the treasury.'
     : pendingOnChainLink
-    ? 'On-chain proposal was created. Retry linking before creating another proposal.'
+    ? tAgreementFlow('loadingBackdrop.txSubmittedRetryLink')
     : null;
 
   const isBusy = isCreatingRefundProposal || isLinkingAgreement;
   const buttonLabel = isCreatingRefundProposal
     ? 'Submitting proposal...'
     : isLinkingAgreement
-    ? 'Linking agreement...'
+    ? tAgreementFlow('loadingBackdrop.linkingAgreement')
     : proposalSubmitted
     ? 'Proposal submitted'
     : pendingOnChainLink
-    ? 'Retry linking'
+    ? tAgreementFlow('loadingBackdrop.retryLink')
     : 'Propose refund';
 
   return (

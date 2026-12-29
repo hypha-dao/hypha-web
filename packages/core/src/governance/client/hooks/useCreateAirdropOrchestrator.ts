@@ -24,8 +24,10 @@ import {
 } from './useAgreementFileUploads';
 import { requireOnChainProposal } from '../space-not-on-chain';
 import {
+  emptyPendingPostTxPublish,
   linkSubmittedProposalToDocument,
   requireSubmittedTxHash,
+  retrySubmittedProposalAfterTx,
   type PendingOnChainLink,
 } from '../link-on-chain-proposal';
 
@@ -154,6 +156,7 @@ export const useCreateAirdropOrchestrator = ({
   const [currentTask, setCurrentTask] = React.useState<TaskName | null>(null);
   const [pendingOnChainLink, setPendingOnChainLink] =
     React.useState<PendingOnChainLink | null>(null);
+  const pendingPostTxPublish = React.useRef(emptyPendingPostTxPublish());
   const [linkedAgreement, setLinkedAgreement] = React.useState<unknown>(null);
   const activeTaskRef = React.useRef<TaskName | null>(null);
 
@@ -187,6 +190,7 @@ export const useCreateAirdropOrchestrator = ({
       });
       setLinkedAgreement(result);
       setPendingOnChainLink(null);
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
       return result;
     },
     [completeTask, errorTask, startTask, web2.updateAgreementBySlug],
@@ -216,6 +220,7 @@ export const useCreateAirdropOrchestrator = ({
       let chainSubmitted = false;
       let submittedLink: PendingOnChainLink | null = null;
       let filesDone = false;
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
       try {
         if (config && typeof web3SpaceId === 'number') {
           startTask('CREATE_WEB3_AGREEMENT');
@@ -235,6 +240,7 @@ export const useCreateAirdropOrchestrator = ({
           completeTask('CREATE_WEB3_AGREEMENT');
         }
         const files = schemaCreateAgreementFiles.parse(arg);
+        pendingPostTxPublish.current.files = files;
         if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
@@ -257,6 +263,7 @@ export const useCreateAirdropOrchestrator = ({
             // ignore cleanup failure; preserve the original error below
           }
         } else if (!filesDone) {
+          pendingPostTxPublish.current.uploadFailed = true;
           errorTask('UPLOAD_FILES', message);
         }
         throw err;
@@ -268,8 +275,23 @@ export const useCreateAirdropOrchestrator = ({
     if (!pendingOnChainLink) {
       throw new Error('No submitted transaction to link');
     }
-    return runLink(pendingOnChainLink);
-  }, [pendingOnChainLink, runLink]);
+    return retrySubmittedProposalAfterTx({
+      pendingLink: pendingOnChainLink,
+      pendingFiles: pendingPostTxPublish,
+      upload: agreementFiles.upload,
+      runLink,
+      onUploadStart: () => startTask('UPLOAD_FILES'),
+      onUploadComplete: () => completeTask('UPLOAD_FILES'),
+      onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+    });
+  }, [
+    agreementFiles.upload,
+    completeTask,
+    errorTask,
+    pendingOnChainLink,
+    runLink,
+    startTask,
+  ]);
 
   const errors = useMemo(
     () =>

@@ -19,8 +19,10 @@ import {
 } from '.';
 
 import {
+  emptyPendingPostTxPublish,
   linkSubmittedProposalToDocument,
   requireSubmittedTxHash,
+  retrySubmittedProposalAfterTx,
   type PendingOnChainLink,
 } from '../link-on-chain-proposal';
 
@@ -143,6 +145,7 @@ export const useChangeEntryMethodOrchestrator = ({
   const [currentAction, setCurrentAction] = React.useState<string>();
   const [pendingOnChainLink, setPendingOnChainLink] =
     React.useState<PendingOnChainLink | null>(null);
+  const pendingPostTxPublish = React.useRef(emptyPendingPostTxPublish());
   const [linkedAgreement, setLinkedAgreement] = React.useState<unknown>(null);
 
   const startTask = useCallback((taskName: TaskName) => {
@@ -182,6 +185,7 @@ export const useChangeEntryMethodOrchestrator = ({
       });
       setLinkedAgreement(result);
       setPendingOnChainLink(null);
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
       return result;
     },
     [completeTask, errorTask, startTask, web2.updateAgreementBySlug],
@@ -214,6 +218,7 @@ export const useChangeEntryMethodOrchestrator = ({
       let chainSubmitted = false;
       let submittedLink: PendingOnChainLink | null = null;
       let filesDone = false;
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
       try {
         if (config) {
           if (typeof web3SpaceId !== 'number') {
@@ -260,6 +265,7 @@ export const useChangeEntryMethodOrchestrator = ({
       startTask('UPLOAD_FILES');
       try {
         const inputFiles = schemaCreateAgreementFiles.parse(arg);
+        pendingPostTxPublish.current.files = inputFiles;
         await agreementFiles.upload(inputFiles, web2Slug);
         completeTask('UPLOAD_FILES');
         filesDone = true;
@@ -268,6 +274,7 @@ export const useChangeEntryMethodOrchestrator = ({
         }
       } catch (err) {
         if (!filesDone) {
+          pendingPostTxPublish.current.uploadFailed = true;
           errorTask(
             'UPLOAD_FILES',
             err instanceof Error
@@ -284,8 +291,23 @@ export const useChangeEntryMethodOrchestrator = ({
     if (!pendingOnChainLink) {
       throw new Error('No submitted transaction to link');
     }
-    return runLink(pendingOnChainLink);
-  }, [pendingOnChainLink, runLink]);
+    return retrySubmittedProposalAfterTx({
+      pendingLink: pendingOnChainLink,
+      pendingFiles: pendingPostTxPublish,
+      upload: agreementFiles.upload,
+      runLink,
+      onUploadStart: () => startTask('UPLOAD_FILES'),
+      onUploadComplete: () => completeTask('UPLOAD_FILES'),
+      onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+    });
+  }, [
+    agreementFiles.upload,
+    completeTask,
+    errorTask,
+    pendingOnChainLink,
+    runLink,
+    startTask,
+  ]);
 
   const errors = React.useMemo(() => {
     return [

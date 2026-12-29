@@ -1,6 +1,19 @@
+import type { z } from 'zod';
 import { publicClient } from '../../common/web3/public-client';
+import { schemaCreateAgreementFiles } from '../validation';
 import { persistedWeb3ProposalIdFrom } from '../web3-proposal-id';
 import { requireProposalFromLogs } from './web3/get-proposal-created-event';
+
+export type ProposalMediaFiles = z.infer<typeof schemaCreateAgreementFiles>;
+
+export type PendingPostTxPublish = {
+  files: ProposalMediaFiles | null;
+  uploadFailed: boolean;
+};
+
+export function emptyPendingPostTxPublish(): PendingPostTxPublish {
+  return { files: null, uploadFailed: false };
+}
 
 export type PendingOnChainLink = {
   slug: string;
@@ -95,4 +108,47 @@ export async function linkSubmittedProposalToDocument({
     );
     throw error;
   }
+}
+
+/**
+ * After a chain tx is submitted, retry must re-upload saved media (if that
+ * step failed) and then link — never send a second transaction.
+ */
+export async function retrySubmittedProposalAfterTx({
+  pendingLink,
+  pendingFiles,
+  upload,
+  runLink,
+  onUploadStart,
+  onUploadComplete,
+  onUploadError,
+}: {
+  pendingLink: PendingOnChainLink;
+  pendingFiles: { current: PendingPostTxPublish };
+  upload: (files: ProposalMediaFiles, slug: string) => Promise<void>;
+  runLink: (pending: PendingOnChainLink) => Promise<unknown>;
+  onUploadStart: () => void;
+  onUploadComplete: () => void;
+  onUploadError: (message: string) => void;
+}): Promise<unknown> {
+  if (pendingFiles.current.uploadFailed) {
+    const files = pendingFiles.current.files;
+    if (!files) {
+      throw new Error('No saved proposal files to retry upload');
+    }
+    onUploadStart();
+    try {
+      await upload(files, pendingLink.slug);
+      onUploadComplete();
+      pendingFiles.current.uploadFailed = false;
+    } catch (error) {
+      onUploadError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to save proposal media',
+      );
+      throw error;
+    }
+  }
+  return runLink(pendingLink);
 }

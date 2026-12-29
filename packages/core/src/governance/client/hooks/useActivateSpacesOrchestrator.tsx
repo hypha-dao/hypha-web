@@ -1,7 +1,7 @@
 'use client';
 
 import useSWRMutation from 'swr/mutation';
-import { useCallback, useMemo, useReducer, useState } from 'react';
+import { useCallback, useMemo, useReducer, useRef, useState } from 'react';
 import { z } from 'zod';
 import { produce } from 'immer';
 
@@ -21,8 +21,10 @@ import {
 import { Config } from '@wagmi/core';
 import { requireOnChainProposal } from '../space-not-on-chain';
 import {
+  emptyPendingPostTxPublish,
   linkSubmittedProposalToDocument,
   requireSubmittedTxHash,
+  retrySubmittedProposalAfterTx,
   type PendingOnChainLink,
 } from '../link-on-chain-proposal';
 
@@ -129,6 +131,7 @@ export const useActivateSpacesOrchestrator = ({
   const [currentAction, setCurrentAction] = useState<string>();
   const [pendingOnChainLink, setPendingOnChainLink] =
     useState<PendingOnChainLink | null>(null);
+  const pendingPostTxPublish = useRef(emptyPendingPostTxPublish());
   const [linkedAgreement, setLinkedAgreement] = useState<unknown>(null);
 
   const progress = computeProgress(taskState);
@@ -171,6 +174,7 @@ export const useActivateSpacesOrchestrator = ({
       });
       setLinkedAgreement(result);
       setPendingOnChainLink(null);
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
       return result;
     },
     [completeTask, errorTask, startTask, web2.updateAgreementBySlug],
@@ -200,6 +204,7 @@ export const useActivateSpacesOrchestrator = ({
       let chainSubmitted = false;
       let submittedLink: PendingOnChainLink | null = null;
       let filesDone = false;
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
       try {
         if (config) {
           startTask('CREATE_WEB3_ACTIVATION');
@@ -229,6 +234,7 @@ export const useActivateSpacesOrchestrator = ({
         }
 
         const files = schemaCreateAgreementFiles.parse(arg);
+        pendingPostTxPublish.current.files = files;
         if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
@@ -250,6 +256,7 @@ export const useActivateSpacesOrchestrator = ({
             await web2.deleteAgreementBySlug({ slug: web2Slug });
           }
         } else if (!filesDone) {
+          pendingPostTxPublish.current.uploadFailed = true;
           errorTask('UPLOAD_FILES', message);
         }
         throw err;
@@ -261,8 +268,23 @@ export const useActivateSpacesOrchestrator = ({
     if (!pendingOnChainLink) {
       throw new Error('No submitted transaction to link');
     }
-    return runLink(pendingOnChainLink);
-  }, [pendingOnChainLink, runLink]);
+    return retrySubmittedProposalAfterTx({
+      pendingLink: pendingOnChainLink,
+      pendingFiles: pendingPostTxPublish,
+      upload: agreementFiles.upload,
+      runLink,
+      onUploadStart: () => startTask('UPLOAD_FILES'),
+      onUploadComplete: () => completeTask('UPLOAD_FILES'),
+      onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+    });
+  }, [
+    agreementFiles.upload,
+    completeTask,
+    errorTask,
+    pendingOnChainLink,
+    runLink,
+    startTask,
+  ]);
 
   const errors = useMemo(
     () =>

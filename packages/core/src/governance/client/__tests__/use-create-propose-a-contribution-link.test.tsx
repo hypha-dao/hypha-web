@@ -20,6 +20,11 @@ const web3 = vi.hoisted(() => ({
   errorWaitProposeAContributionFromTransaction: null as Error | null,
 }));
 
+const files = vi.hoisted(() => ({
+  upload: vi.fn(),
+  hasMedia: false,
+}));
+
 const link = vi.hoisted(() => ({
   requireSubmittedTxHash: (txHash: unknown) => {
     if (
@@ -43,9 +48,9 @@ vi.mock('../hooks/useProposeAContributionMutations.web3.rsc', () => ({
 }));
 
 vi.mock('../hooks/useAgreementFileUploads', () => ({
-  useAgreementFileUploads: () => ({ upload: vi.fn() }),
-  agreementHasMediaToUpload: () => false,
-  agreementMediaUpdate: (files: unknown) => files ?? {},
+  useAgreementFileUploads: () => ({ upload: files.upload }),
+  agreementHasMediaToUpload: () => files.hasMedia,
+  agreementMediaUpdate: (uploaded: unknown) => uploaded ?? {},
 }));
 
 vi.mock('../link-on-chain-proposal', async (importOriginal) => {
@@ -89,6 +94,9 @@ describe('create contribution after an on-chain proposal', () => {
     web3.errorCreateProposeAContribution = null;
     web3.errorWaitProposeAContributionFromTransaction = null;
     link.linkSubmittedProposalToDocument.mockReset();
+    files.hasMedia = false;
+    files.upload.mockReset();
+    files.upload.mockResolvedValue(undefined);
   });
 
   it('does not persist web3ProposalId until the on-chain id exists', async () => {
@@ -289,5 +297,83 @@ describe('create contribution after an on-chain proposal', () => {
       slug: 'contribution-test-proposal',
     });
     expect(link.linkSubmittedProposalToDocument).not.toHaveBeenCalled();
+  });
+
+  it('retries file upload after a submitted tx, then links, without a second transaction', async () => {
+    files.hasMedia = true;
+    files.upload.mockRejectedValueOnce(new Error('upload failed'));
+    files.upload.mockResolvedValueOnce(undefined);
+    web2.createAgreement.mockResolvedValue({
+      id: 6120,
+      slug: 'hypha-energy-contribution',
+    });
+    web2.createdAgreement = {
+      id: 6120,
+      slug: 'hypha-energy-contribution',
+    };
+    web3.createProposeAContribution.mockResolvedValue('0xabc');
+    link.linkSubmittedProposalToDocument.mockImplementation(
+      async ({
+        onStart,
+        onComplete,
+      }: {
+        onStart: () => void;
+        onComplete: () => void;
+      }) => {
+        onStart();
+        onComplete();
+        return {
+          slug: 'hypha-energy-contribution',
+          web3ProposalId: 6346,
+        };
+      },
+    );
+
+    const { result } = renderHook(() =>
+      useCreateProposeAContributionOrchestrator({
+        authToken: 'token',
+        config: {} as never,
+      }),
+    );
+
+    const proposalWithFiles = {
+      ...proposal,
+      attachments: ['https://example.com/contribution.pdf'],
+    };
+
+    await act(async () => {
+      await expect(
+        result.current.createProposeAContribution(proposalWithFiles),
+      ).rejects.toThrow('upload failed');
+    });
+
+    expect(web3.createProposeAContribution).toHaveBeenCalledTimes(1);
+    expect(files.upload).toHaveBeenCalledTimes(1);
+    expect(link.linkSubmittedProposalToDocument).not.toHaveBeenCalled();
+    expect(web2.deleteAgreementBySlug).not.toHaveBeenCalled();
+    expect(result.current.isError).toBe(true);
+    expect(result.current.progress).toBeLessThan(100);
+    expect(result.current.taskState.UPLOAD_FILES.status).toBe('error');
+    expect(result.current.pendingOnChainLink).toEqual({
+      slug: 'hypha-energy-contribution',
+      txHash: '0xabc',
+    });
+
+    await act(async () => {
+      await result.current.retryLink();
+    });
+
+    expect(web3.createProposeAContribution).toHaveBeenCalledTimes(1);
+    expect(files.upload).toHaveBeenCalledTimes(2);
+    expect(files.upload).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        attachments: ['https://example.com/contribution.pdf'],
+      }),
+      'hypha-energy-contribution',
+    );
+    expect(link.linkSubmittedProposalToDocument).toHaveBeenCalledTimes(1);
+    expect(result.current.pendingOnChainLink).toBeNull();
+    expect(result.current.isError).toBe(false);
+    expect(result.current.progress).toBe(100);
   });
 });

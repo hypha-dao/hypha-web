@@ -16,12 +16,14 @@ import {
   agreementHasMediaToUpload,
   agreementMediaUpdate,
 } from './useAgreementFileUploads';
-import { useCallback, useMemo, useReducer, useState } from 'react';
+import { useCallback, useMemo, useReducer, useRef, useState } from 'react';
 import useSWRMutation from 'swr/mutation';
 import { requireOnChainProposal } from '../space-not-on-chain';
 import {
+  emptyPendingPostTxPublish,
   linkSubmittedProposalToDocument,
   requireSubmittedTxHash,
+  retrySubmittedProposalAfterTx,
   type PendingOnChainLink,
 } from '../link-on-chain-proposal';
 
@@ -128,6 +130,7 @@ export const useMembershipExitOrchestrator = ({
   const [currentAction, setCurrentAction] = useState<string>();
   const [pendingOnChainLink, setPendingOnChainLink] =
     useState<PendingOnChainLink | null>(null);
+  const pendingPostTxPublish = useRef(emptyPendingPostTxPublish());
   const [linkedAgreement, setLinkedAgreement] = useState<unknown>(null);
 
   const progress = computeProgress(taskState);
@@ -170,6 +173,7 @@ export const useMembershipExitOrchestrator = ({
       });
       setLinkedAgreement(result);
       setPendingOnChainLink(null);
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
       return result;
     },
     [completeTask, errorTask, startTask, web2.updateAgreementBySlug],
@@ -199,6 +203,7 @@ export const useMembershipExitOrchestrator = ({
       let chainSubmitted = false;
       let submittedLink: PendingOnChainLink | null = null;
       let filesDone = false;
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
       try {
         if (config) {
           startTask('CREATE_WEB3_AGREEMENT');
@@ -215,6 +220,7 @@ export const useMembershipExitOrchestrator = ({
         }
 
         const files = schemaCreateAgreementFiles.parse(arg);
+        pendingPostTxPublish.current.files = files;
         if (agreementHasMediaToUpload(files)) {
           startTask('UPLOAD_FILES');
           await agreementFiles.upload(files, web2Slug);
@@ -236,6 +242,7 @@ export const useMembershipExitOrchestrator = ({
             await web2.deleteAgreementBySlug({ slug: web2Slug });
           }
         } else if (!filesDone) {
+          pendingPostTxPublish.current.uploadFailed = true;
           errorTask('UPLOAD_FILES', message);
         }
         throw err;
@@ -247,8 +254,23 @@ export const useMembershipExitOrchestrator = ({
     if (!pendingOnChainLink) {
       throw new Error('No submitted transaction to link');
     }
-    return runLink(pendingOnChainLink);
-  }, [pendingOnChainLink, runLink]);
+    return retrySubmittedProposalAfterTx({
+      pendingLink: pendingOnChainLink,
+      pendingFiles: pendingPostTxPublish,
+      upload: agreementFiles.upload,
+      runLink,
+      onUploadStart: () => startTask('UPLOAD_FILES'),
+      onUploadComplete: () => completeTask('UPLOAD_FILES'),
+      onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+    });
+  }, [
+    agreementFiles.upload,
+    completeTask,
+    errorTask,
+    pendingOnChainLink,
+    runLink,
+    startTask,
+  ]);
 
   const errors = useMemo(
     () =>

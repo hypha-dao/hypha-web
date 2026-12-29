@@ -19,8 +19,10 @@ import {
 } from '.';
 
 import {
+  emptyPendingPostTxPublish,
   linkSubmittedProposalToDocument,
   requireSubmittedTxHash,
+  retrySubmittedProposalAfterTx,
   type PendingOnChainLink,
 } from '../link-on-chain-proposal';
 
@@ -147,6 +149,7 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
   const [currentAction, setCurrentAction] = React.useState<string>();
   const [pendingOnChainLink, setPendingOnChainLink] =
     React.useState<PendingOnChainLink | null>(null);
+  const pendingPostTxPublish = React.useRef(emptyPendingPostTxPublish());
   const [linkedAgreement, setLinkedAgreement] = React.useState<unknown>(null);
 
   const startTask = useCallback((taskName: TaskName) => {
@@ -190,6 +193,7 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
       });
       setLinkedAgreement(result);
       setPendingOnChainLink(null);
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
       return result;
     },
     [completeTask, errorTask, startTask, web2.updateAgreementBySlug],
@@ -223,6 +227,7 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
       let chainSubmitted = false;
       let submittedLink: PendingOnChainLink | null = null;
       let filesDone = false;
+      pendingPostTxPublish.current = emptyPendingPostTxPublish();
       try {
         if (config) {
           if (typeof web3SpaceId !== 'number') {
@@ -256,6 +261,7 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
 
         startTask('UPLOAD_FILES');
         const inputFiles = schemaCreateAgreementFiles.parse(arg);
+        pendingPostTxPublish.current.files = inputFiles;
         await agreementFiles.upload(inputFiles, web2Slug);
         completeTask('UPLOAD_FILES');
         filesDone = true;
@@ -271,6 +277,7 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
             await web2.deleteAgreementBySlug({ slug: web2Slug });
           }
         } else if (!filesDone) {
+          pendingPostTxPublish.current.uploadFailed = true;
           errorTask('UPLOAD_FILES', message);
         }
         throw err;
@@ -282,8 +289,23 @@ export const useChangeSpaceTransparencySettingsOrchestrator = ({
     if (!pendingOnChainLink) {
       throw new Error('No submitted transaction to link');
     }
-    return runLink(pendingOnChainLink);
-  }, [pendingOnChainLink, runLink]);
+    return retrySubmittedProposalAfterTx({
+      pendingLink: pendingOnChainLink,
+      pendingFiles: pendingPostTxPublish,
+      upload: agreementFiles.upload,
+      runLink,
+      onUploadStart: () => startTask('UPLOAD_FILES'),
+      onUploadComplete: () => completeTask('UPLOAD_FILES'),
+      onUploadError: (message) => errorTask('UPLOAD_FILES', message),
+    });
+  }, [
+    agreementFiles.upload,
+    completeTask,
+    errorTask,
+    pendingOnChainLink,
+    runLink,
+    startTask,
+  ]);
 
   const errors = React.useMemo(() => {
     return [

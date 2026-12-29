@@ -2409,6 +2409,8 @@
       "errorTitle": "Une erreur s’est produite",
       "resetButton": "Réinitialiser",
       "txSubmittedNotLinked": "La proposition on-chain a été créée, mais elle n’est pas encore liée à ce document. Réessayez la liaison — ne publiez pas à nouveau.",
+      "txSubmittedRetryLink": "La proposition on-chain a été créée. Réessayez la liaison avant d’en créer une autre.",
+      "linkingAgreement": "Liaison de l’accord...",
       "retryLink": "Réessayer la liaison"
     },
     "spaceTokenPurchaseProgress": {
