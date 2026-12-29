@@ -665,7 +665,9 @@ export async function updateClientScopes(
     }>(
       `select scopes, metadata->>'registration' as registration,
               "clientDiscoveryId" is not null as discovered
-         from as_oauth_client where "clientId" = $1 for update`,
+         from as_oauth_client where "clientId" = $1 for no key update`,
+      // Not "for update": linking a client to a resource (grant approve) takes a key share on
+      // this row while holding the grant row, which this command locks next.
       [input.clientId],
     );
     const row = rows[0];

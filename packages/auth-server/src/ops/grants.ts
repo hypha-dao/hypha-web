@@ -242,8 +242,10 @@ export async function createGrant(
         'invalid',
         `client "${clientId}" is not known to the authorization server yet: name the ceiling (--scope)`,
       );
-    // Default: exactly the client's own scopes.
-    const ceiling = named ?? own!;
+    // Default: the client's own scopes, without any that no route uses.
+    const ceiling =
+      named ??
+      own!.filter((s) => !(RETIRED_SCOPES as readonly string[]).includes(s));
     if (!ceiling.includes('spaces:read'))
       throw new OpsError(
         'invalid',

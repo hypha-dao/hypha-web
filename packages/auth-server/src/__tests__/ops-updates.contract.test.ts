@@ -225,6 +225,14 @@ run('client updates and the resource switch', () => {
       expect((await set(['spaces:read', 'agreements:vote'])).ceiling).toContain(
         'agreements:vote',
       );
+
+      // The default ceiling is the client's own scopes without the retired one.
+      await createChannel(ctx, { slug: 'elsewhere', displayName: 'Elsewhere' });
+      const made = await createGrant(ctx, {
+        channelSlug: 'elsewhere',
+        clientId,
+      });
+      expect(made.ceiling).toEqual(['spaces:read', 'offline_access']);
     });
 
     it('warns when no linked resource accepts an added scope', async () => {
