@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import * as h from '../testing/harness';
 import * as t from '../testing/ops';
 import { HYPHA_CHANNEL_ID } from '../client-profiles';
@@ -394,15 +402,23 @@ run('client updates and the resource switch', () => {
           `update as_oauth_client set scopes = '["spaces:read","offline_access"]' where "clientId" = $1`,
           [clientId],
         );
+        const { rows } = await change.query('select pg_backend_pid() as pid');
         healed = ensureOwnChannelGrant(s.pool, clientId);
-        const early = await Promise.race([
-          healed,
-          new Promise((done) => setTimeout(() => done('waiting'), 300)),
-        ]);
-        expect(early).toBe('waiting');
+        // Commit only once Postgres shows the insert waiting on this transaction.
+        await vi.waitFor(
+          async () => {
+            const waiting = await s.pool.query(
+              `select 1 from pg_stat_activity where $1 = any(pg_blocking_pids(pid))`,
+              [rows[0].pid],
+            );
+            expect(waiting.rowCount).toBe(1);
+          },
+          { timeout: 4000 },
+        );
         await change.query('commit');
       } finally {
-        change.release();
+        // Does nothing after the commit; ends the transaction if the test failed before it.
+        await change.query('rollback').finally(() => change.release());
       }
       expect(await healed).toBe(true);
       expect(await ceilingOf(clientId)).toEqual([
