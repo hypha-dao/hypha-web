@@ -5450,6 +5450,8 @@
       "batteryTitle": "Batería de {name}",
       "sharedOnward": "Compartido con hogares cercanos",
       "youAdded": "Añadiste {value} kWh",
+      "notMember": "Todavía no eres miembro de energía de este espacio.",
+      "noMeter": "Todavía no hay ningún contador vinculado a tu cuenta.",
       "overThisPeriod": "En este periodo",
       "kwhUnit": "kWh",
       "chartName": "Energía a lo largo del tiempo",

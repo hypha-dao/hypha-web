@@ -253,7 +253,9 @@ export function MemberEnergyHome({
       memberConsumptionKwh: live
         ? matchingTelemetry!.memberConsumptionKwh
         : undefined,
-      provider: live ? matchingTelemetry!.provider : undefined,
+      memberScope: live ? matchingTelemetry!.memberScope : undefined,
+      provider:
+        live || paint === 'empty' ? matchingTelemetry?.provider : undefined,
     },
   );
   const youMake = sum(home.make);
@@ -385,45 +387,56 @@ export function MemberEnergyHome({
       {personalLoading ? (
         <HomeFiguresSkeleton />
       ) : (
-        <div className="grid grid-cols-3 gap-2 sm:gap-0 sm:divide-x sm:divide-border">
-          <div className="min-w-0 text-center sm:pr-6 sm:text-left">
-            <EnergyFigure
-              label={t('youProduce')}
-              value={
-                home.makeKnown ? formatEnergy(youMake, locale) : UNAVAILABLE
-              }
-              unit={home.makeKnown ? t('kwhUnit') : undefined}
-              caption={
-                !home.makeKnown
-                  ? undefined
-                  : home.makeIsHome
-                  ? t('fromYourShare')
-                  : t('producedIn', { name: spaceName })
-              }
-            />
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-3 gap-2 sm:gap-0 sm:divide-x sm:divide-border">
+            <div className="min-w-0 text-center sm:pr-6 sm:text-left">
+              <EnergyFigure
+                label={t('youProduce')}
+                value={
+                  home.makeKnown ? formatEnergy(youMake, locale) : UNAVAILABLE
+                }
+                unit={home.makeKnown ? t('kwhUnit') : undefined}
+                caption={
+                  !home.makeKnown
+                    ? undefined
+                    : home.makeIsHome
+                    ? t('fromYourShare')
+                    : t('producedIn', { name: spaceName })
+                }
+              />
+            </div>
+            <div className="min-w-0 text-center sm:px-6 sm:text-left">
+              <EnergyFigure
+                label={t('youConsume')}
+                value={
+                  home.useKnown ? formatEnergy(youUse, locale) : UNAVAILABLE
+                }
+                unit={home.useKnown ? t('kwhUnit') : undefined}
+                caption={
+                  home.useKnown
+                    ? t('consumedHere', { name: spaceName })
+                    : undefined
+                }
+              />
+            </div>
+            <div className="min-w-0 text-center sm:pl-6 sm:text-left">
+              <EnergyFigure
+                label={t('youShare')}
+                value={
+                  shareKnown ? formatEnergy(youShare, locale) : UNAVAILABLE
+                }
+                unit={shareKnown ? t('kwhUnit') : undefined}
+                caption={
+                  shareKnown ? t('passedOn', { name: spaceName }) : undefined
+                }
+              />
+            </div>
           </div>
-          <div className="min-w-0 text-center sm:px-6 sm:text-left">
-            <EnergyFigure
-              label={t('youConsume')}
-              value={home.useKnown ? formatEnergy(youUse, locale) : UNAVAILABLE}
-              unit={home.useKnown ? t('kwhUnit') : undefined}
-              caption={
-                home.useKnown
-                  ? t('consumedHere', { name: spaceName })
-                  : undefined
-              }
-            />
-          </div>
-          <div className="min-w-0 text-center sm:pl-6 sm:text-left">
-            <EnergyFigure
-              label={t('youShare')}
-              value={shareKnown ? formatEnergy(youShare, locale) : UNAVAILABLE}
-              unit={shareKnown ? t('kwhUnit') : undefined}
-              caption={
-                shareKnown ? t('passedOn', { name: spaceName }) : undefined
-              }
-            />
-          </div>
+          {home.note ? (
+            <p className="m-0 text-[12px] leading-snug text-muted-foreground">
+              {t(home.note)}
+            </p>
+          ) : null}
         </div>
       )}
 

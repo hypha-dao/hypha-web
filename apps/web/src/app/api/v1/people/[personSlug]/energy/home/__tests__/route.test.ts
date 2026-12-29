@@ -53,7 +53,7 @@ vi.mock('@hypha-platform/core/server', () => ({
       hyphaApiCommunityId == null
         ? 'azure'
         : `hypha-api:${hyphaApiCommunityId}`;
-    const base = `energy-telemetry:v10:${communityId}:${period}:${provider}`;
+    const base = `energy-telemetry:v11:${communityId}:${period}:${provider}`;
     const devices = deviceIds?.length ? deviceIds.join(',') : '';
     if (!member && !devices) return base;
     return `${base}${member ? `:m:${member.toLowerCase()}` : ''}${
@@ -160,7 +160,7 @@ describe('GET people/:personSlug/energy/home', () => {
     expect(readStaleWhileRevalidate).toHaveBeenCalledTimes(1);
     expect(
       (readStaleWhileRevalidate.mock.calls[0]?.[0] as { key: string }).key,
-    ).toBe(`energy-telemetry:v10:2:2m:hypha-api:2:m:${PERSON}:d:1`);
+    ).toBe(`energy-telemetry:v11:2:2m:hypha-api:2:m:${PERSON}:d:1`);
     expect(fetchEnergyTelemetry).toHaveBeenCalledWith({
       communityId: 2,
       period: '2m',
@@ -174,7 +174,7 @@ describe('GET people/:personSlug/energy/home', () => {
     readStaleWhileRevalidate.mockImplementation(
       async ({ key }: { key?: string; load: () => Promise<unknown> }) => {
         expect(key).toBe(
-          `energy-telemetry:v10:2:2m:hypha-api:2:m:${PERSON}:d:1`,
+          `energy-telemetry:v11:2:2m:hypha-api:2:m:${PERSON}:d:1`,
         );
         return {
           enabled: true,
