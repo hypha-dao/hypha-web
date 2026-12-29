@@ -28,7 +28,12 @@ export function ProposalPublishStatusMessage({
     return (
       <div className="flex flex-col gap-2">
         <div>{tAgreementFlow('loadingBackdrop.txSubmittedNotLinked')}</div>
-        <Button type="button" onClick={() => void onRetryLink()}>
+        <Button
+          type="button"
+          onClick={() => {
+            void Promise.resolve(onRetryLink()).catch(() => {});
+          }}
+        >
           {tAgreementFlow('loadingBackdrop.retryLink')}
         </Button>
       </div>
