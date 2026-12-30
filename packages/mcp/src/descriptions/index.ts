@@ -305,7 +305,7 @@ export const TOOLS = {
       titleText:
         'The chat’s name in Messages: the group or other person for Direct, otherwise the space or item title.',
       truncated:
-        'True when the user has more joined rooms than one read covers (500); the list still has every Messages chat among those that were read.',
+        'True when the list may miss chats: the user has more joined rooms than one read covers (500), or some rooms could not be read right now (trying again later may show them). The list still has every Messages chat among those that were read.',
     },
     params: {
       context:
@@ -346,7 +346,7 @@ export const TOOLS = {
       attachments: 'How many attachments of each kind it carries.',
       userText: USER_TEXT_FIELD,
       truncated:
-        'True when more messages exist in the window than one read covers; pass `cursor` for the next (older) page of what was read, and the user can read the rest in Hypha.',
+        'True when messages in the window may be missing: more exist than one read covers, or some chats could not be read right now (trying again later may show them). Pass `cursor` for the next (older) page of what was read, and the user can read the rest in Hypha.',
       since: 'Start of the window that was applied, as ISO 8601.',
       until: 'End of the window that was applied, as ISO 8601.',
     },

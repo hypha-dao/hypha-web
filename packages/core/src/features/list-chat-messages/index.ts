@@ -12,13 +12,20 @@ import {
   MESSAGES_ROOM_CAP,
   type RawChat,
 } from '../messages/inspect';
-import { mapLimited } from '../messages/map-limited';
 import { chatPersonOf, chatTitle } from '../messages/people';
 import {
   readRoomWindow,
   MESSAGES_READ_MAX,
   type WindowMessage,
 } from '../messages/read-window';
+import {
+  boundedReads,
+  mapRooms,
+  MESSAGES_INSPECT_BUDGET_MS,
+  MESSAGES_READ_BUDGET_MS,
+  readErrorFields,
+  type MessagesReadStep,
+} from '../messages/room-reads';
 import { requirePersonChatSession } from '../messages/session';
 import {
   EMPTY_INBOX,
@@ -85,6 +92,7 @@ export type ChatMessageItem = {
 export type ListChatMessagesData = {
   items: ChatMessageItem[];
   nextAfter: ChatMessageCursor | null;
+  /** True when messages may be missing: a read cap was hit, or some rooms could not be read. */
   truncated: boolean;
   since: string;
   until: string;
@@ -136,6 +144,7 @@ export async function listChatMessages(
   ctx: ReadCtx,
   { environment, now = () => Date.now() }: ListChatMessagesDeps,
 ): Promise<{ ok: true; data: ListChatMessagesData } | Failure> {
+  const startedMs = Date.now();
   const opened = await requirePersonChatSession(ctx, environment);
   if (!opened.ok) return opened;
   if (
@@ -148,7 +157,15 @@ export async function listChatMessages(
       field: 'lookbackHours',
     });
   }
-  const { person, session } = opened.data;
+  const { person } = opened.data;
+  const session = boundedReads(
+    opened.data.session,
+    startedMs + MESSAGES_READ_BUDGET_MS,
+  );
+  // Classifying a large inbox must leave time to read messages; one named chat needs no split.
+  const inspectSession = input.roomId
+    ? session
+    : boundedReads(opened.data.session, startedMs + MESSAGES_INSPECT_BUDGET_MS);
   const mine = new Set(person.matrixUserIds);
   const at = now();
   const window: TimeWindow = input.after
@@ -159,6 +176,8 @@ export async function listChatMessages(
       field: 'until',
     });
   }
+  const roomLog = '[features] list chat messages room reads failed';
+  let step: MessagesReadStep = 'joined_rooms';
   try {
     const joined = await session.joinedRooms();
     let targetIds: string[];
@@ -177,6 +196,7 @@ export async function listChatMessages(
       targetIds = joined.slice(0, MESSAGES_ROOM_CAP);
     }
 
+    step = 'inbox';
     const caller = ctx.actor;
     const inbox =
       caller.kind === 'user'
@@ -188,11 +208,13 @@ export async function listChatMessages(
           })
         : EMPTY_INBOX;
 
-    const inspected = await mapLimited(
+    // A named chat is the only room here, so its failure is the failure of the read.
+    step = 'inspect';
+    const inspected = await mapRooms(
       targetIds,
-      MESSAGES_CONCURRENCY,
+      { concurrency: MESSAGES_CONCURRENCY, step, log: roomLog },
       (roomId) =>
-        inspectJoinedChat(session, roomId, {
+        inspectJoinedChat(inspectSession, roomId, {
           includeArchived,
           request: ctx,
           inbox,
@@ -201,7 +223,10 @@ export async function listChatMessages(
           selfIds: person.matrixUserIds,
         }),
     );
-    let chats = inspected.filter((chat): chat is RawChat => chat !== null);
+    let chats = inspected.results.filter(
+      (chat): chat is RawChat => chat !== null,
+    );
+    step = 'grants';
     const granted = await filterChatsBySpaceGrants(chats, inbox, ctx);
     if (!granted.ok) return granted;
     chats = granted.chats;
@@ -218,17 +243,20 @@ export async function listChatMessages(
     const perRoom = input.after
       ? Math.max(1, Math.min(MESSAGES_READ_MAX, input.after.perRoom))
       : perRoomBudget(chats.length);
-    let truncated = !input.roomId && joined.length > MESSAGES_ROOM_CAP;
+    let truncated =
+      inspected.partial || (!input.roomId && joined.length > MESSAGES_ROOM_CAP);
     const collected: WindowMessage[] = [];
-    const reads = await mapLimited(
+    step = 'read';
+    const reads = await mapRooms(
       chats,
-      MESSAGES_CONCURRENCY,
+      { concurrency: MESSAGES_CONCURRENCY, step, log: roomLog },
       async (chat) => ({
         chat,
         ...(await readRoomWindow(session, chat.roomId, window, perRoom)),
       }),
     );
-    for (const read of reads) {
+    if (reads.partial) truncated = true;
+    for (const read of reads.results) {
       collected.push(...read.messages);
       if (read.truncated) truncated = true;
     }
@@ -261,6 +289,7 @@ export async function listChatMessages(
     const page = capped.slice(0, pageSize);
     const chatsById = new Map(chats.map((chat) => [chat.roomId, chat]));
 
+    step = 'people';
     const accounts = await selectMatrixAccountPeople(ctx, {
       matrixUserIds: [
         ...new Set([
@@ -351,7 +380,8 @@ export async function listChatMessages(
     };
   } catch (error) {
     console.error('[features] list chat messages failed', {
-      error: error instanceof Error ? error.name : 'unknown',
+      step,
+      ...readErrorFields(error),
     });
     return failure(
       'access_check_failed',
