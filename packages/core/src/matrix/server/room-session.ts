@@ -27,12 +27,39 @@ export type JoinedMember = {
   displayName: string | null;
 };
 
+/** What one `/sync` answer says about a joined room. */
+export type SyncedRoom = {
+  /** State event contents by type, only those with an empty state key. */
+  state: ReadonlyMap<string, Record<string, unknown>>;
+  /** Up to five other members (`m.heroes`); empty when the homeserver leaves them out. */
+  heroes: string[];
+  /** Bots included; null when the homeserver leaves the count out. */
+  joinedCount: number | null;
+  invitedCount: number | null;
+  /** The latest `m.room.message` events, newest first. */
+  messages: unknown[];
+  /** The homeserver says older messages exist than those in `messages`. */
+  limited: boolean;
+};
+
 export type RoomSession = {
   whoAmI(): Promise<string>;
   /** The session owner's own account data of one type; `null` when they have none (#2864). */
   accountData(matrixUserId: string, type: string): Promise<unknown | null>;
   /** Rooms this account has joined; the homeserver's order. */
   joinedRooms(): Promise<string[]>;
+  /**
+   * State of the given types and the latest messages of every joined room, in one request. Always a
+   * complete sync, never one that continues from a token: a continued sync tells the homeserver
+   * that the to-device messages before the token arrived, and it deletes them, although the
+   * person's app shares this device and may not have them yet. A room can be missing from the
+   * answer.
+   */
+  syncRooms(options: {
+    stateTypes: readonly string[];
+    messagesPerRoom: number;
+    timeoutMs: number;
+  }): Promise<Map<string, SyncedRoom>>;
   /** Joined accounts of the room; empty when the session cannot see them. */
   joinedMembers(roomId: string): Promise<JoinedMember[]>;
   /** One state event; `null` when it is absent or not visible. */
@@ -82,6 +109,43 @@ export type RoomSession = {
 
 const MEMBERSHIPS = new Set(['join', 'invite', 'leave', 'ban', 'knock']);
 
+const record = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const count = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0
+    ? value
+    : null;
+
+function syncedRoom(value: unknown): SyncedRoom {
+  const room = record(value);
+  const summary = record(room?.summary);
+  const timeline = record(room?.timeline);
+  const state = new Map<string, Record<string, unknown>>();
+  for (const item of list(record(room?.state)?.events)) {
+    const event = record(item);
+    const content = record(event?.content);
+    if (typeof event?.type === 'string' && event.state_key === '' && content) {
+      state.set(event.type, content);
+    }
+  }
+  return {
+    state,
+    heroes: list(summary?.['m.heroes']).filter(
+      (id): id is string => typeof id === 'string' && id.trim().length > 0,
+    ),
+    joinedCount: count(summary?.['m.joined_member_count']),
+    invitedCount: count(summary?.['m.invited_member_count']),
+    // The timeline of a sync is oldest first.
+    messages: list(timeline?.events)
+      .filter((event) => record(event)?.type === 'm.room.message')
+      .reverse(),
+    limited: timeline?.limited === true,
+  };
+}
+
 export function createRoomSession({
   homeserver,
   accessToken,
@@ -95,7 +159,11 @@ export function createRoomSession({
   async function request<T>(
     method: 'GET' | 'POST' | 'PUT',
     path: string,
-    { query, body }: { query?: URLSearchParams; body?: unknown } = {},
+    {
+      query,
+      body,
+      timeoutMs = REQUEST_TIMEOUT_MS,
+    }: { query?: URLSearchParams; body?: unknown; timeoutMs?: number } = {},
   ): Promise<T> {
     const search = query ? `?${query.toString()}` : '';
     let status: number;
@@ -112,7 +180,7 @@ export function createRoomSession({
               : {}),
           },
           ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          signal: AbortSignal.timeout(timeoutMs),
           // The bearer token must never follow a redirect to another host.
           redirect: 'error',
         },
@@ -183,6 +251,35 @@ export function createRoomSession({
       if (!Array.isArray(data.joined_rooms)) return [];
       return data.joined_rooms.filter(
         (id): id is string => typeof id === 'string' && id.trim().length > 0,
+      );
+    },
+
+    async syncRooms({ stateTypes, messagesPerRoom, timeoutMs }) {
+      const nothing = { not_types: ['*'] };
+      const query = new URLSearchParams({
+        timeout: '0',
+        // Reading as the person must not show them as online.
+        set_presence: 'offline',
+        filter: JSON.stringify({
+          presence: nothing,
+          account_data: nothing,
+          room: {
+            include_leave: false,
+            account_data: nothing,
+            ephemeral: nothing,
+            state: { types: stateTypes },
+            timeline: { types: ['m.room.message'], limit: messagesPerRoom },
+          },
+        }),
+      });
+      const data = await request<{ rooms?: unknown }>('GET', '/sync', {
+        query,
+        timeoutMs,
+      });
+      return new Map(
+        Object.entries(record(record(data.rooms)?.join) ?? {}).map(
+          ([roomId, value]) => [roomId, syncedRoom(value)],
+        ),
       );
     },
 

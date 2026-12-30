@@ -9,6 +9,9 @@ import {
 import type { Failure } from '../../access/failure';
 import type { RawChat } from './inspect';
 import type { MessagesInboxKind } from './inbox';
+import { mapLimited } from './map-limited';
+
+const DECIDE_CONCURRENCY = 8;
 
 const SPACE_OWNED: ReadonlySet<MessagesInboxKind> = new Set([
   'space',
@@ -69,6 +72,25 @@ export async function filterChatsBySpaceGrants(
     return decision;
   };
 
+  const spacesOf = (chat: RawChat) =>
+    !SPACE_OWNED.has(chat.kind)
+      ? []
+      : chat.kind === 'ecosystem'
+      ? spacesInEcosystem(inbox, chat.place.ecosystemSlug)
+      : chat.place.spaceId == null
+      ? []
+      : [
+          {
+            id: chat.place.spaceId,
+            web3SpaceId: chat.place.web3SpaceId,
+          },
+        ];
+  // Each space once, a few at a time; the loop below then only looks the answers up.
+  const spacesToDecide = new Map(
+    chats.flatMap(spacesOf).map((space) => [space.id, space]),
+  );
+  await mapLimited([...spacesToDecide.values()], DECIDE_CONCURRENCY, decide);
+
   const kept: RawChat[] = [];
   for (const chat of chats) {
     if (!SPACE_OWNED.has(chat.kind)) {
@@ -76,17 +98,7 @@ export async function filterChatsBySpaceGrants(
       continue;
     }
 
-    const spaces =
-      chat.kind === 'ecosystem'
-        ? spacesInEcosystem(inbox, chat.place.ecosystemSlug)
-        : chat.place.spaceId == null
-        ? []
-        : [
-            {
-              id: chat.place.spaceId,
-              web3SpaceId: chat.place.web3SpaceId,
-            },
-          ];
+    const spaces = spacesOf(chat);
     if (spaces.length === 0) continue;
 
     let allow = false;

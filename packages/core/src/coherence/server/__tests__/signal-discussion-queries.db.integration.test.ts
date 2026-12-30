@@ -199,6 +199,18 @@ describe.skipIf(!HAS_DB)('signal discussion lookups (database)', () => {
     expect(sharedBindings.signalIds).toEqual([]);
     expect(sharedBindings.documentIds).toEqual([]);
     expect(sharedBindings.elsewhere).toBe(false);
+    // The same answer for many rooms at once, the stored padding ignored.
+    await signal('padded', ` ${room('padded')} `);
+    const names = ['nobody', 'bound', 'space', 'proposal', 'padded'];
+    expect(
+      await q.findBoundRoomIds(
+        { roomIds: [...names.map(room), shared] },
+        { db },
+      ),
+    ).toEqual(new Set([...names.slice(1).map(room), shared]));
+    expect(await q.findBoundRoomIds({ roomIds: [] }, { db })).toEqual(
+      new Set(),
+    );
   });
 
   it('lists a person’s accounts in every environment, and the names of accounts', async () => {

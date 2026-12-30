@@ -10,6 +10,7 @@ import {
   MatrixRequestError,
   createRoomSession,
   type RoomSession,
+  type SyncedRoom,
 } from '../matrix/server/room-session';
 import {
   ATTENTION_ACCOUNT_DATA_TYPE,
@@ -22,7 +23,7 @@ import type { DiscussionReason } from '../access/failure';
 import type { DataRequest } from './types';
 
 export { MatrixRequestError };
-export type { RoomSession };
+export type { RoomSession, SyncedRoom };
 
 /** Why no session of the person's own can be opened: the fixed words of the audit line. */
 export type NotLinkedWhy = Extract<

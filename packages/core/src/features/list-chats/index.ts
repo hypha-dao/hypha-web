@@ -1,14 +1,13 @@
 import 'server-only';
 
 import type { ReadCtx } from '../../data-access/types';
-import { getMessageInboxContext } from '../../data-access/message-inbox';
 import { selectMatrixAccountPeople } from '../../data-access/signal-discussions';
 import { failure, type Failure } from '../../access/failure';
 import { filterChatsBySpaceGrants } from '../messages/grants';
 import {
   inspectJoinedChat,
   MESSAGES_CONCURRENCY,
-  MESSAGES_ROOM_CAP,
+  MESSAGES_SYNCED_CONCURRENCY,
   type RawChat,
 } from '../messages/inspect';
 import { chatPersonOf, chatTitle, type ChatPerson } from '../messages/people';
@@ -20,11 +19,10 @@ import {
   type MessagesReadStep,
 } from '../messages/room-reads';
 import { requirePersonChatSession } from '../messages/session';
+import { isFiltered, kindFilter, readInboxRooms } from '../messages/snapshot';
 import {
   compareInboxKinds,
-  EMPTY_INBOX,
   isProvisioningRoomId,
-  matchesInboxContext,
   placeForRoom,
   type ChatPlace,
   type MessagesInboxContextFilter,
@@ -111,7 +109,7 @@ export async function listChats(
   const startedMs = Date.now();
   const opened = await requirePersonChatSession(ctx, environment);
   if (!opened.ok) return opened;
-  const { person } = opened.data;
+  const { person, matrixUserId } = opened.data;
   const session = boundedReads(
     opened.data.session,
     startedMs + MESSAGES_READ_BUDGET_MS,
@@ -121,36 +119,40 @@ export async function listChats(
   let step: MessagesReadStep = 'joined_rooms';
   try {
     const joined = await session.joinedRooms();
-    const capped = joined.length > MESSAGES_ROOM_CAP;
-    const roomIds = joined.slice(0, MESSAGES_ROOM_CAP);
     step = 'inbox';
-    const caller = ctx.actor;
-    const inbox =
-      caller.kind === 'user'
-        ? await getMessageInboxContext(ctx, {
-            memberId: caller.person.id,
-            walletAddress: caller.address,
-            joinedRoomIds: roomIds,
-            strictMemberSpaces: true,
-          })
-        : EMPTY_INBOX;
+    const wanted = kindFilter(input);
+    const log = '[features] list chats room reads failed';
+    const { inbox, roomIds, capped, over, snapshot, synced } =
+      await readInboxRooms(ctx, {
+        session,
+        self: matrixUserId,
+        joined,
+        wanted,
+        keepAll: false,
+        log,
+      });
 
     step = 'inspect';
+    const inspectSession = over(session);
     const inspected = await mapRooms(
       roomIds,
       {
-        concurrency: MESSAGES_CONCURRENCY,
+        concurrency: synced
+          ? MESSAGES_SYNCED_CONCURRENCY
+          : MESSAGES_CONCURRENCY,
         step,
-        log: '[features] list chats room reads failed',
+        log,
       },
       (roomId) =>
-        inspectJoinedChat(session, roomId, {
+        inspectJoinedChat(inspectSession, roomId, {
           includeArchived: false,
           request: ctx,
           inbox,
           now: at,
           matchListVisibility: true,
           selfIds: person.matrixUserIds,
+          wanted,
+          snapshot,
         }),
     );
     const truncated = capped || inspected.partial;
@@ -159,7 +161,7 @@ export async function listChats(
     );
 
     const known = new Set(raw.map((chat) => chat.roomId));
-    for (const quest of inbox.quests) {
+    for (const quest of wanted('quest') ? inbox.quests : []) {
       const roomId = quest.roomId.trim();
       if (!roomId || isProvisioningRoomId(roomId) || known.has(roomId)) {
         continue;
@@ -180,13 +182,16 @@ export async function listChats(
     if (!granted.ok) return granted;
     raw = granted.chats;
 
-    if (input.kind) raw = raw.filter((chat) => chat.kind === input.kind);
-    if (input.context) {
-      raw = raw.filter((chat) => matchesInboxContext(chat.kind, input.context));
+    if (raw.length === 0 && inspected.partial && isFiltered(input)) {
+      // The chats asked for may be among the rooms that could not be read.
+      return failure(
+        'access_check_failed',
+        'The chats could not be read right now.',
+      );
     }
 
     step = 'people';
-    const memberIds = [...new Set(raw.flatMap((chat) => chat.memberIds))];
+    const memberIds = [...new Set(raw.flatMap((chat) => chat.memberIds ?? []))];
     const accounts =
       memberIds.length === 0
         ? new Map()
@@ -196,7 +201,7 @@ export async function listChats(
 
     const items = raw
       .map((chat) => {
-        const people = chat.memberIds.map((id) =>
+        const people = (chat.memberIds ?? []).map((id) =>
           chatPersonOf(accounts.get(id), mine.has(id)),
         );
         return present(chat, people);
