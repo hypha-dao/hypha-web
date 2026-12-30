@@ -278,7 +278,7 @@ export async function failOperation(
   const set = {
     status: 'failed' as const,
     errorCode: code,
-    checkedAt: now,
+    checkedAt: latest(now),
     updatedAt: now,
     // The on-chain id is kept for whoever finishes it by hand.
     ...(web3SpaceId !== undefined
@@ -387,7 +387,7 @@ export async function confirmSpaceCreate(
         txHash,
         result,
         errorCode: null,
-        checkedAt: now,
+        checkedAt: latest(now),
         updatedAt: now,
       })
       .where(eq(appOperations.id, op.id));

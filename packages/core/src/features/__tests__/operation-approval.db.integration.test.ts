@@ -282,6 +282,39 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       expect(await at()).toBe(71_245_506);
     });
 
+    it('an older check that ends the operation does not move the check time back', async () => {
+      const newer = new Date(Date.now() + 60_000);
+      const checked = async (name: string) => {
+        const op = await seed(source, {
+          status: 'submitted',
+          userOpHash: hex(`userop-${name}`),
+        });
+        await s.saveCheck(op.id, { checkedAt: newer }, db);
+        return op;
+      };
+      const failed = await checked('older-failed');
+      await s.failOperation(
+        failed.id,
+        { code: 'timed_out', txHash: null, now: now() },
+        db,
+      );
+      expect(await row(source, failed.id)).toMatchObject({
+        status: 'failed',
+        checked_at: newer,
+      });
+      const saved = await checked('older-saved');
+      await s.confirmSpaceCreate(
+        { id: saved.id },
+        space(saved.slug, 41),
+        { now: now() },
+        db,
+      );
+      expect(await row(source, saved.id)).toMatchObject({
+        status: 'confirmed',
+        checked_at: newer,
+      });
+    });
+
     it('a wallet error closes the window without ending the operation', async () => {
       const { id } = await seed(source, { status: 'signing' });
       expect(
