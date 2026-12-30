@@ -149,6 +149,37 @@ describe('a call that empties and comes back (#3043)', () => {
     expect(shown).toHaveLength(1);
   });
 
+  it('announces a first call that flickered before it', () => {
+    const { rerender } = renderHook(
+      (props: { roomId: string; showJoinOpportunity: boolean }) =>
+        useCallJoinChime({
+          ...props,
+          callUiEnabled: true,
+          roomCallDeviceCount: 1,
+          notification: { title: 'title', body: 'body' },
+        }),
+      {
+        initialProps: {
+          roomId: `!room-${++room}:hypha.test`,
+          showJoinOpportunity: true,
+        },
+      },
+    );
+    const roomId = `!room-${room}:hypha.test`;
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    rerender({ roomId, showJoinOpportunity: false });
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    rerender({ roomId, showJoinOpportunity: true });
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(shown).toHaveLength(1);
+  });
+
   it('is announced again after 30 s', () => {
     const { advance, show } = watchRoom();
     show(false);

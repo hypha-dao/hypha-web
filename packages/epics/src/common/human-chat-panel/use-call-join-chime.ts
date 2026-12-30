@@ -232,8 +232,14 @@ export function useCallJoinChime({
     const last = lastShownRef.current;
     lastShownRef.current = { roomId: rid, shown: showJoinOpportunity };
     if (!showJoinOpportunity) {
-      /** Also a call back for less than the wait below, which never marked it as started. */
-      const endedHere = last.shown && last.roomId === rid;
+      /**
+       * Also a call that was announced and came back for less than the wait below. A first
+       * flicker is not a call that ended: the room has no entry yet.
+       */
+      const endedHere =
+        last.shown &&
+        last.roomId === rid &&
+        chimeEpisodeEndedAtByRoom.has(rid ?? '');
       if (rid && (endedHere || chimeEpisodeEndedAtByRoom.get(rid) === null)) {
         chimeEpisodeEndedAtByRoom.set(rid, Date.now());
       }

@@ -693,6 +693,8 @@ export function useSpaceGroupCall(
     }
   }, []);
   const isJoiningRef = useRef(false);
+  /** The join epoch that set `isJoiningRef` and the call state: a stale join leaves a newer one's alone. */
+  const joinStateOwnerRef = useRef(0);
   /** Batches rapid track events into one React update per frame. */
   const feedUpdateRafRef = useRef<number | null>(null);
   const lastJoinKindRef = useRef<'audio' | 'video' | null>(null);
@@ -2234,6 +2236,13 @@ export function useSpaceGroupCall(
       const joinEpoch = joinEpochRef.current;
 
       isJoiningRef.current = true;
+      joinStateOwnerRef.current = joinEpoch;
+      /** Cancelled: reset the join state, unless a newer join has taken it over. */
+      const abandonStaleJoin = () => {
+        if (joinStateOwnerRef.current !== joinEpoch) return;
+        isJoiningRef.current = false;
+        abortStaleJoinAttempt(setCallState);
+      };
       const newSessionId = newCallSessionId();
       setCallSessionId(newSessionId);
       lastJoinKindRef.current = kind;
@@ -2305,8 +2314,7 @@ export function useSpaceGroupCall(
        * here instead of continuing to publish a MatrixRTC membership / open a LiveKit connection
        * for an already-abandoned join. */
       if (joinEpoch !== joinEpochRef.current) {
-        isJoiningRef.current = false;
-        abortStaleJoinAttempt(setCallState);
+        abandonStaleJoin();
         return;
       }
 
@@ -2355,6 +2363,8 @@ export function useSpaceGroupCall(
        */
       let lkRoomForJoinAttempt: LiveKitRoom | null = null;
       let sessionForJoinAttempt: MatrixRtcSessionLike | null = null;
+      /** This attempt's entry in `owedLeavesRef`: it leaves only its own membership. */
+      let owedLeave: OwedCallLeave | null = null;
 
       try {
         const session = getMatrixRtcSession(client, matrixRoom);
@@ -2365,11 +2375,11 @@ export function useSpaceGroupCall(
         logJoinDebugStep('join-step:jwt-service-url-resolved');
         /** #3043: cancelled meanwhile, e.g. by a return from the back/forward cache: publish nothing. */
         if (joinEpoch !== joinEpochRef.current) {
-          isJoiningRef.current = false;
-          abortStaleJoinAttempt(setCallState);
+          abandonStaleJoin();
           return;
         }
-        owedLeavesRef.current.set(session, { client, roomId: activeRoomId });
+        owedLeave = { client, roomId: activeRoomId };
+        owedLeavesRef.current.set(session, owedLeave);
         await session.joinRoomSession(
           [{ type: 'livekit', livekit_service_url: jwtServiceUrl }],
           undefined,
@@ -2421,9 +2431,10 @@ export function useSpaceGroupCall(
 
         if (joinEpoch !== joinEpochRef.current) {
           await lkRoom.disconnect().catch(() => undefined);
-          await leaveRtcSession(session).catch(() => undefined);
-          isJoiningRef.current = false;
-          abortStaleJoinAttempt(setCallState);
+          if (owedLeavesRef.current.get(session) === owedLeave) {
+            await leaveRtcSession(session).catch(() => undefined);
+          }
+          abandonStaleJoin();
           return;
         }
 
@@ -2454,9 +2465,10 @@ export function useSpaceGroupCall(
         // #2797: the member may have left while the microphones were listed.
         if (joinEpoch !== joinEpochRef.current) {
           await lkRoom.disconnect().catch(() => undefined);
-          await leaveRtcSession(session).catch(() => undefined);
-          isJoiningRef.current = false;
-          abortStaleJoinAttempt(setCallState);
+          if (owedLeavesRef.current.get(session) === owedLeave) {
+            await leaveRtcSession(session).catch(() => undefined);
+          }
+          abandonStaleJoin();
           return;
         }
         const joinMicMuted =
@@ -2499,9 +2511,10 @@ export function useSpaceGroupCall(
          */
         if (joinEpoch !== joinEpochRef.current) {
           await lkRoom.disconnect().catch(() => undefined);
-          await leaveRtcSession(session).catch(() => undefined);
-          isJoiningRef.current = false;
-          abortStaleJoinAttempt(setCallState);
+          if (owedLeavesRef.current.get(session) === owedLeave) {
+            await leaveRtcSession(session).catch(() => undefined);
+          }
+          abandonStaleJoin();
           return;
         }
 
@@ -2559,18 +2572,17 @@ export function useSpaceGroupCall(
         if (joinEpoch !== joinEpochRef.current) {
           /**
            * #3043: a cancelled join that failed after publishing its membership: remove it, unless
-           * a newer join holds this session.
+           * a newer join has published one since.
            */
           const staleSession = sessionForJoinAttempt;
           if (
             staleSession &&
-            rtcSessionRef.current !== staleSession &&
-            owedLeavesRef.current.has(staleSession)
+            owedLeave &&
+            owedLeavesRef.current.get(staleSession) === owedLeave
           ) {
             void leaveRtcSession(staleSession).catch(() => undefined);
           }
-          isJoiningRef.current = false;
-          abortStaleJoinAttempt(setCallState);
+          abandonStaleJoin();
           return;
         }
         isJoiningRef.current = false;
