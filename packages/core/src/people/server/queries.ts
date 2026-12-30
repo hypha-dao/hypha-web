@@ -687,3 +687,42 @@ export async function findPeopleBySubs(
       : [],
   );
 }
+
+/** The stored fields a public profile is built from, and nothing else of the row. */
+const publicProfileColumns = () => ({
+  sub: people.sub,
+  slug: people.slug,
+  name: people.name,
+  surname: people.surname,
+  nickname: people.nickname,
+  avatarUrl: people.avatarUrl,
+});
+
+export type PublicProfileRow = Pick<
+  DbPerson,
+  'sub' | 'slug' | 'name' | 'surname' | 'nickname' | 'avatarUrl'
+>;
+
+const PUBLIC_PROFILES_BATCH = 100;
+
+/**
+ * Public profiles by subject, for any number of subjects: one indexed query per 100. The rows of
+ * Spaces that act as a person are left out.
+ */
+export async function findPublicProfilesBySubs(
+  { subs }: { subs: readonly string[] },
+  { db }: DbConfig,
+): Promise<PublicProfileRow[]> {
+  const unique = [...new Set(subs)];
+  const profiles: PublicProfileRow[] = [];
+  for (let at = 0; at < unique.length; at += PUBLIC_PROFILES_BATCH) {
+    const batch = unique.slice(at, at + PUBLIC_PROFILES_BATCH);
+    profiles.push(
+      ...(await db
+        .select(publicProfileColumns())
+        .from(people)
+        .where(and(inArray(people.sub, batch), isHumanPerson()))),
+    );
+  }
+  return profiles;
+}

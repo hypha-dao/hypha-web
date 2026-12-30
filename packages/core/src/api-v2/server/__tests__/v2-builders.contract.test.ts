@@ -73,6 +73,7 @@ import { buildSpacesListV2 } from '../spaces-list';
 const list = (q: Parameters<typeof buildSpacesListV2>[0]) =>
   buildSpacesListV2(q, { kind: 'guest' }, 'test-channel');
 import {
+  isPublicPersonShape,
   V2_EXPLICIT_OMISSIONS,
   V2_RESPONSE_DENYLIST,
 } from '../../public-profile';
@@ -97,6 +98,7 @@ function findDenied(value: unknown, path = ''): string[] {
       const here = path ? `${path}.${key}` : key;
       const denied =
         (V2_RESPONSE_DENYLIST as readonly string[]).includes(key) ||
+        (key === 'sub' && !isPublicPersonShape(value)) ||
         (key === 'address' && /(^|\.)creator$|(^|\.)person$/.test(path));
       return [...(denied ? [here] : []), ...findDenied(v, here)];
     });
@@ -288,6 +290,23 @@ describe('privacy denylist walker', () => {
         'data[1].memberAddresses',
       ].sort(),
     );
+  });
+
+  it('allows a `sub` in a complete person only, and never an email or address next to it', () => {
+    const person = {
+      sub: 's',
+      displayName: null,
+      name: null,
+      surname: null,
+      nickname: null,
+      slug: null,
+      avatarUrl: null,
+    };
+    expect(findDenied({ data: [{ creator: person }] })).toEqual([]);
+    expect(findDenied({ operation: { sub: 's' } })).toEqual(['operation.sub']);
+    expect(
+      findDenied({ creator: { ...person, email: 'x', address: '0x1' } }),
+    ).toEqual(['creator.email', 'creator.address']);
   });
 
   it("does not flag a space's own scalar address", () => {

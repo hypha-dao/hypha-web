@@ -584,6 +584,31 @@ describe('hypha_list_proposals', () => {
         data: { items, total, asOf: '2026-11-19T00:00:00.000Z', asOfBlock: 1 },
       }),
     } as never);
+
+  it('names the author, and leaves out their subject, handle and picture', async () => {
+    const { deps } = makeDeps(
+      {},
+      listing([
+        item({
+          creator: {
+            sub: 'did:test:sub-sentinel',
+            displayName: 'Ada Lovelace',
+            name: 'Ada',
+            surname: 'Lovelace',
+            nickname: 'nick-sentinel',
+            slug: 'slug-sentinel',
+            avatarUrl: 'https://img.example/sentinel.png',
+            type: 'person',
+          },
+        }),
+      ]),
+    );
+    const r = await call(deps, 'hypha_list_proposals', { spaceSlug: 'alpha' });
+    expect(r.isError).toBeUndefined();
+    expect(JSON.stringify(r)).toContain('Ada Lovelace');
+    expect(JSON.stringify(r)).not.toContain('sentinel');
+  });
+
   type Proposal = {
     slug: string;
     url: string;

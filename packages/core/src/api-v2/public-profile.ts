@@ -1,54 +1,108 @@
+import { cleanProfileText } from '../people/profile-text';
+import { SPACE_ACTOR_SUB_PREFIX } from '../people/server/space-actor-person';
+
 /**
  * Privacy rule for every `/api/v2` response (binding, present and future):
- * a v2 response never contains sensitive personal data (`email`, `sub`,
- * banking/KYC data, `preferredCurrency`, or any other private `people`
- * column). A person object is built from an explicit ALLOWLIST (default deny:
- * a new column is not exposed until someone adds it here), never from a DB row
- * or by spreading one. Only a person reading their own data (`/v2/people/me`:
- * the subject, and the wallet address when asked for) is exempt, on its own
- * route; email and every other private column stay out there too.
+ * a v2 response never contains sensitive personal data (`email`, banking/KYC
+ * data, `preferredCurrency`, or any other private `people` column). A person is
+ * built by `toPublicPerson` and nowhere else, from an explicit ALLOWLIST
+ * (default deny: a new column is not exposed until someone adds it here), never
+ * from a DB row or by spreading one. The wallet address is not part of a person:
+ * only a person reading their own data (`/v2/people/me?include=address`) gets it.
  */
 
-/** Public-profile fields a v2 person object may carry, at most. */
+/** The fields of a person in every v2 answer: always all of them. */
 export const PUBLIC_PERSON_FIELDS = [
-  'slug',
+  'sub',
+  'displayName',
   'name',
   'surname',
   'nickname',
+  'slug',
   'avatarUrl',
 ] as const;
-
-export function pickPublicPerson<T extends Record<string, unknown>>(
-  person: T,
-): Partial<Pick<T, Extract<(typeof PUBLIC_PERSON_FIELDS)[number], keyof T>>> {
-  const out: Record<string, unknown> = {};
-  for (const key of PUBLIC_PERSON_FIELDS) {
-    if (key in person && person[key] !== undefined) out[key] = person[key];
-  }
-  return out as never;
-}
 
 /**
- * Document creators are the v1 `creator` object (person or space). v2 keeps
- * the display fields and `type` and omits `address` (an intentional,
- * documented exception to "v2 is a superset of v1").
+ * A person as every v2 answer shows them (#2787). `sub` is the reference to a person: an
+ * identifier, the same on every channel, and never proof of who is calling. The rest is the public
+ * profile from the central record; a field the person has not filled in is `null`.
  */
-export const PUBLIC_CREATOR_FIELDS = [
-  'avatarUrl',
-  'name',
-  'surname',
-  'type',
-] as const;
+export type PublicPerson = {
+  sub: string;
+  /** Calculated, never stored: name and surname (or the one there is), nickname, then handle. */
+  displayName: string | null;
+  name: string | null;
+  surname: string | null;
+  nickname: string | null;
+  /** The handle: the last part of the person's profile link. It can change. */
+  slug: string | null;
+  avatarUrl: string | null;
+};
 
-export function toPublicCreator<T extends Record<string, unknown>>(
-  creator: T | undefined,
-): Partial<T> | undefined {
-  if (!creator) return undefined;
-  const out: Record<string, unknown> = {};
-  for (const key of PUBLIC_CREATOR_FIELDS) {
-    if (key in creator && creator[key] !== undefined) out[key] = creator[key];
-  }
-  return out as Partial<T>;
+/** What a person is built from: the stored public profile fields. */
+export type PublicProfileSource = {
+  sub?: string | null;
+  slug?: string | null;
+  name?: string | null;
+  surname?: string | null;
+  nickname?: string | null;
+  avatarUrl?: string | null;
+};
+
+const textOrNull = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+
+/**
+ * The one function that builds a person for a v2 answer (a test keeps it so). `null` when there is
+ * nobody to show: no profile, no `sub`, or the row of a Space that acts as a person. People write
+ * the text fields themselves: one that holds an email, a wallet address or an account id is `null`.
+ */
+export function toPublicPerson(
+  profile: PublicProfileSource | null | undefined,
+): PublicPerson | null {
+  const sub = textOrNull(profile?.sub);
+  if (!profile || !sub || sub.startsWith(SPACE_ACTOR_SUB_PREFIX)) return null;
+  const name = cleanProfileText(profile.name);
+  const surname = cleanProfileText(profile.surname);
+  const nickname = cleanProfileText(profile.nickname);
+  const slug = cleanProfileText(profile.slug);
+  const fullName = [name, surname].filter(Boolean).join(' ');
+  return {
+    sub,
+    displayName: fullName || nickname || slug,
+    name,
+    surname,
+    nickname,
+    slug,
+    avatarUrl: textOrNull(profile.avatarUrl),
+  };
+}
+
+/** A Space shown as an author: its title as `name`, never its address. */
+export type PublicSpaceAuthor = {
+  name: string;
+  surname: string;
+  type: 'space';
+};
+
+/** The author of a proposal or an agreement: a person, or a Space. */
+export type PublicAuthor =
+  | (PublicPerson & { type: 'person' })
+  | PublicSpaceAuthor;
+
+/**
+ * The author of a document. `creator` says what the document's row resolved to; a person's fields
+ * come from `profile`, never from `creator`. `null` when no one can be shown.
+ */
+export function toPublicAuthor(
+  creator: { type?: 'person' | 'space'; name?: string } | null | undefined,
+  profile: PublicProfileSource | null | undefined,
+): PublicAuthor | null {
+  if (creator?.type === 'space')
+    return { name: creator.name ?? '', surname: '', type: 'space' };
+  if (creator?.type !== 'person') return null;
+  const person = toPublicPerson(profile);
+  return person && { ...person, type: 'person' };
 }
 
 /** The fields a space never carries in v2, in a list or alone (`SpaceFacts`). */
@@ -77,15 +131,18 @@ export const V2_EXPLICIT_OMISSIONS = {
 } as const;
 
 /**
- * Keys that must never appear anywhere in a v2 response (contract test).
- * `people/me` is the one exemption for `sub` (the caller's own subject).
+ * Keys that must never appear anywhere in a v2 response (contract test). `sub` is not here: a
+ * complete person object carries it, and `isPublicPersonShape` keeps it out of everything else.
  */
 export const V2_RESPONSE_DENYLIST = [
   'email',
-  'sub',
   'preferredCurrency',
   'memberAddresses',
   'creatorAddress',
   'chatRoomId',
   'memberPersonIds',
 ] as const;
+
+/** Whether an object has every field of a person: the only kind that may carry a `sub`. */
+export const isPublicPersonShape = (value: object): boolean =>
+  PUBLIC_PERSON_FIELDS.every((field) => field in value);
