@@ -15,6 +15,7 @@ import { mapLimited } from './map-limited';
 /** Which part of a Messages read failed: the fixed words of the log lines. */
 export type MessagesReadStep =
   | 'joined_rooms'
+  | 'sync'
   | 'inbox'
   | 'inspect'
   | 'grants'
@@ -34,7 +35,12 @@ const READ_RETRY_WAIT_DEFAULT_MS = 500;
  */
 export const MESSAGES_READ_BUDGET_MS = 14_000;
 /** The part of it that classifying the whole inbox may use before messages are read. */
-export const MESSAGES_INSPECT_BUDGET_MS = 8_000;
+export const MESSAGES_INSPECT_BUDGET_MS = 11_000;
+/**
+ * How long the one request that covers every room may take. Longer than any other request, and
+ * short enough to leave time for reading rooms one by one when it fails.
+ */
+export const MESSAGES_SYNC_TIMEOUT_MS = 8_000;
 /** `errcode` of a request not sent because the time budget was spent. */
 export const READ_BUDGET_ERRCODE = 'M_READ_BUDGET_SPENT';
 
@@ -43,15 +49,20 @@ const wait = (ms: number) =>
 
 /**
  * The reads of `session` that Messages uses, each retried briefly on a 429 and none started after
- * `deadlineMs` (epoch). Writes are not wrapped.
+ * `deadlineMs` (epoch). The homeserver limits the account, not the request, so a 429 holds back
+ * every read of this session for the time asked. Writes are not wrapped.
  */
 export function boundedReads(
   session: RoomSession,
   deadlineMs: number,
 ): RoomSession {
   let until = deadlineMs;
+  let pausedUntil = 0;
   const read = async <T>(request: () => Promise<T>): Promise<T> => {
     for (let attempt = 0; ; attempt += 1) {
+      while (Date.now() < pausedUntil && Date.now() < until) {
+        await wait(pausedUntil - Date.now());
+      }
       if (Date.now() >= until) {
         throw new MatrixRequestError(0, READ_BUDGET_ERRCODE);
       }
@@ -75,13 +86,14 @@ export function boundedReads(
           until = Date.now();
           throw error;
         }
-        await wait(pause);
+        pausedUntil = Math.max(pausedUntil, Date.now() + pause);
       }
     }
   };
   return {
     ...session,
     joinedRooms: () => read(() => session.joinedRooms()),
+    syncRooms: (options) => read(() => session.syncRooms(options)),
     joinedMembers: (roomId) => read(() => session.joinedMembers(roomId)),
     state: (roomId, type, key) => read(() => session.state(roomId, type, key)),
     roomType: (roomId) => read(() => session.roomType(roomId)),
@@ -95,12 +107,15 @@ export function readErrorFields(error: unknown): {
   error: string;
   status: number | null;
   errcode: string | null;
+  /** On a 429 only: the wait the homeserver asked for. */
+  retryAfterMs?: number | null;
 } {
   const matrix = error instanceof MatrixRequestError ? error : null;
   return {
     error: error instanceof Error ? error.name : 'unknown',
     status: matrix?.status ?? null,
     errcode: matrix?.errcode ?? null,
+    ...(matrix?.status === 429 ? { retryAfterMs: matrix.retryAfterMs } : {}),
   };
 }
 
@@ -116,7 +131,14 @@ export async function mapRooms<T, R>(
     concurrency,
     step,
     log,
-  }: { concurrency: number; step: MessagesReadStep; log: string },
+    allMayFail = false,
+  }: {
+    concurrency: number;
+    step: MessagesReadStep;
+    log: string;
+    /** Do not throw when every room fails: the caller can do without the results. */
+    allMayFail?: boolean;
+  },
   fn: (room: T) => Promise<R>,
 ): Promise<{ results: R[]; partial: boolean }> {
   const errors: MatrixRequestError[] = [];
@@ -142,7 +164,9 @@ export async function mapRooms<T, R>(
   for (const group of groups.values()) {
     console.error(log, { step, ...group });
   }
-  if (errors.length > 0 && errors.length === rooms.length) throw errors[0];
+  if (!allMayFail && errors.length > 0 && errors.length === rooms.length) {
+    throw errors[0];
+  }
   return {
     results: settled.flatMap((entry) => (entry ? [entry.value] : [])),
     partial: errors.length > 0,

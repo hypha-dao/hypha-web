@@ -24,14 +24,22 @@ import {
   roomIsArchivedGroup,
   roomName,
 } from './classify';
+import type { InboxSnapshot, RecentMessages } from './snapshot';
 
 /** Match `JOINED_ROOM_LABEL_LIMIT`: the Messages UI labels up to 500 joined rooms. */
 export const MESSAGES_ROOM_CAP = 500;
 /** Rooms read at once: low, because the homeserver limits the rate per account. */
 export const MESSAGES_CONCURRENCY = 4;
+/**
+ * Rooms classified at once when `/sync` answered: what is left is nearly always the member list,
+ * which Dendrite does not rate limit (`/messages` it does).
+ */
+export const MESSAGES_SYNCED_CONCURRENCY = 8;
 /** Walk `/messages` this many pages when the first page is membership noise. */
 const HISTORY_PEEK_PAGES = 8;
 const HISTORY_PEEK_LIMIT = 10;
+/** Events searched for a signal's team notice and mentions, in one request. */
+const SIGNAL_HINT_LIMIT = 100;
 const SIGNAL_TEAM_BODY_MARKER = '[hypha:signal-team]';
 const SIGNAL_TEAM_MSGTYPE = 'io.hypha.signal.team.v1';
 
@@ -40,7 +48,8 @@ export type RawChat = {
   kind: MessagesInboxKind;
   roomName: string | null;
   archived: boolean;
-  memberIds: string[];
+  /** Null when `deferMembers` left them unread. */
+  memberIds: string[] | null;
   place: ChatPlace;
 };
 
@@ -57,6 +66,20 @@ export type InspectOptions = {
   matchListVisibility: boolean;
   /** The person's Matrix ids, for signal team and mention checks. */
   selfIds: readonly string[];
+  /** The kinds the caller asked for. A room of another kind is left before it costs a request. */
+  wanted?: (kind: MessagesInboxKind) => boolean;
+  /** What `/sync` said about the rooms. */
+  snapshot?: InboxSnapshot;
+  /**
+   * Leave `memberIds` null for a typed DM or a group, for a caller that needs the members of a few
+   * chats only.
+   */
+  deferMembers?: boolean;
+  /**
+   * True for a room that has nothing for the caller either way: it is left rather than asked about
+   * in a request of its own. What the snapshot already answers is still classified.
+   */
+  skipRequests?: (roomId: string) => boolean;
 };
 
 const isNoView = (error: unknown) =>
@@ -74,7 +97,7 @@ const isBoundHyphaRoom = (bindings: {
   bindings.documentIds.length > 0 ||
   bindings.elsewhere;
 
-async function roomAliases(
+export async function roomAliases(
   session: RoomSession,
   roomId: string,
 ): Promise<string[]> {
@@ -157,7 +180,13 @@ function teamIncludesSelf(
 async function lastMessageTs(
   session: RoomSession,
   roomId: string,
+  recent: RecentMessages | undefined,
 ): Promise<number | null | 'unknown'> {
+  for (const event of recent?.events ?? []) {
+    const ts = eventTs(event);
+    if (ts != null) return ts;
+  }
+  if (recent?.complete) return null;
   const tokens = new Set<string>();
   let from: string | undefined;
   for (let page = 0; page < HISTORY_PEEK_PAGES; page += 1) {
@@ -177,44 +206,53 @@ async function lastMessageTs(
   return 'unknown';
 }
 
+type SignalHint = { onSignalTeam: boolean; mentioned: boolean };
+
+function signalHintIn(
+  events: readonly unknown[],
+  mine: ReadonlySet<string>,
+): SignalHint {
+  let team: { ts: number; onTeam: boolean } | null = null;
+  let mentioned = false;
+  for (const event of events) {
+    if (isRedactedEvent(event)) continue;
+    const content = eventContent(event);
+    if (!content) continue;
+    if (isSignalTeamNotice(content)) {
+      const ts = eventTs(event) ?? 0;
+      if (!team || ts >= team.ts) {
+        team = { ts, onTeam: teamIncludesSelf(content, mine) };
+      }
+    }
+    if (!mentioned) {
+      mentioned = [...mine].some((id) =>
+        contentMentionsMatrixUser(content, id),
+      );
+    }
+  }
+  return { onSignalTeam: Boolean(team?.onTeam), mentioned };
+}
+
+/** Whether the latest team notice names the person, or a recent message mentions them. */
 async function signalMembershipHint(
   session: RoomSession,
   roomId: string,
   selfIds: readonly string[],
-): Promise<{ onSignalTeam: boolean; mentioned: boolean }> {
+  recent: RecentMessages | undefined,
+  recentOnly: boolean,
+): Promise<SignalHint> {
   const mine = new Set(selfIds.filter((id) => id.trim().length > 0));
   if (mine.size === 0) return { onSignalTeam: false, mentioned: false };
-  const tokens = new Set<string>();
-  let from: string | undefined;
-  let team: { ts: number; onTeam: boolean } | null = null;
-  let mentioned = false;
-  for (let page = 0; page < HISTORY_PEEK_PAGES; page += 1) {
-    const batch = await session.messages(roomId, {
-      limit: HISTORY_PEEK_LIMIT,
-      ...(from !== undefined ? { from } : {}),
-    });
-    for (const event of batch.chunk) {
-      if (isRedactedEvent(event)) continue;
-      const content = eventContent(event);
-      if (!content) continue;
-      if (isSignalTeamNotice(content)) {
-        const ts = eventTs(event) ?? 0;
-        if (!team || ts >= team.ts) {
-          team = { ts, onTeam: teamIncludesSelf(content, mine) };
-        }
-      }
-      if (!mentioned) {
-        mentioned = [...mine].some((id) =>
-          contentMentionsMatrixUser(content, id),
-        );
-      }
+  if (recent) {
+    const hint = signalHintIn(recent.events, mine);
+    if (recent.complete || recentOnly || hint.onSignalTeam || hint.mentioned) {
+      return hint;
     }
-    if (!batch.end) break;
-    if (tokens.has(batch.end)) break;
-    tokens.add(batch.end);
-    from = batch.end;
   }
-  return { onSignalTeam: Boolean(team?.onTeam), mentioned };
+  const { chunk } = await session.messages(roomId, {
+    limit: SIGNAL_HINT_LIMIT,
+  });
+  return signalHintIn(chunk, mine);
 }
 
 function signalAssignee(inbox: MessageInboxContext, roomId: string): boolean {
@@ -223,6 +261,15 @@ function signalAssignee(inbox: MessageInboxContext, roomId: string): boolean {
   return inbox.signals.some(
     (signal) => signal.notified && signal.roomId.trim() === id,
   );
+}
+
+/** The people of a direct chat, Hypha's bots left out. */
+export async function chatMemberIds(
+  session: RoomSession,
+  roomId: string,
+): Promise<string[]> {
+  const members = await session.joinedMembers(roomId);
+  return humanMembers(members).map((member) => member.userId);
 }
 
 /**
@@ -239,8 +286,13 @@ export async function inspectJoinedChat(
     now,
     matchListVisibility,
     selfIds,
+    wanted = () => true,
+    snapshot,
+    deferMembers = false,
+    skipRequests = () => false,
   }: InspectOptions,
 ): Promise<RawChat | null> {
+  const recent = snapshot?.recent(roomId);
   try {
     const roomType = await session.roomType(roomId);
     const aliases =
@@ -258,8 +310,13 @@ export async function inspectJoinedChat(
     if (classified === null) return null;
 
     if (classified.kind === 'untyped') {
-      const bindings = await findRoomBindings(request, { roomId });
-      if (isBoundHyphaRoom(bindings)) return null;
+      // An untyped room is a group of three or more people or nothing, never a DM.
+      if (!wanted('group')) return null;
+      if ((snapshot?.joinedCount(roomId) ?? Infinity) <= 2) return null;
+      const bound =
+        snapshot?.isBound(roomId) ??
+        isBoundHyphaRoom(await findRoomBindings(request, { roomId }));
+      if (bound || skipRequests(roomId)) return null;
       const members = await session.joinedMembers(roomId);
       const fallback = classifyInboxRoom({
         roomId,
@@ -288,15 +345,21 @@ export async function inspectJoinedChat(
     }
 
     const kind = classified.kind;
+    if (!wanted(kind)) return null;
     if (!channelIsRelevant(kind, roomId, inbox, classified.place)) return null;
 
     if (kind === 'signal' && !signalAssignee(inbox, roomId)) {
-      const hint = await signalMembershipHint(session, roomId, selfIds);
+      const hint = await signalMembershipHint(
+        session,
+        roomId,
+        selfIds,
+        recent,
+        skipRequests(roomId),
+      );
       if (!hint.onSignalTeam && !hint.mentioned) return null;
     }
 
     if (kind === 'dm' || kind === 'group') {
-      const members = await session.joinedMembers(roomId);
       const archived =
         kind === 'group' ? await roomIsArchivedGroup(session, roomId) : false;
       if (archived && !includeArchived) return null;
@@ -306,14 +369,14 @@ export async function inspectJoinedChat(
         kind,
         roomName: name,
         archived,
-        memberIds: humanMembers(members).map((member) => member.userId),
+        memberIds: deferMembers ? null : await chatMemberIds(session, roomId),
         place: classified.place,
       };
     }
 
     if (matchListVisibility) {
       if (kindNeedsRecentActivity(kind) || kindNeedsAnyMessage(kind)) {
-        const lastTs = await lastMessageTs(session, roomId);
+        const lastTs = await lastMessageTs(session, roomId, recent);
         if (kindNeedsAnyMessage(kind) && lastTs == null) return null;
         if (
           kindNeedsRecentActivity(kind) &&

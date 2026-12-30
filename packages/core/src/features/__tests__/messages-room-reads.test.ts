@@ -76,6 +76,28 @@ describe('boundedReads', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  it('holds back every read of the session while the homeserver asks to wait', async () => {
+    const joinedRooms = vi
+      .fn()
+      .mockRejectedValueOnce(limited(400))
+      .mockResolvedValue([]);
+    const sentAt: number[] = [];
+    const roomType = vi.fn(async () => {
+      sentAt.push(Date.now() - START);
+      return null;
+    });
+    const session = boundedReads(
+      { joinedRooms, roomType } as never,
+      START + 60_000,
+    );
+    const first = session.joinedRooms();
+    await vi.advanceTimersByTimeAsync(100);
+    const second = session.roomType('!r:x');
+    await vi.runAllTimersAsync();
+    await Promise.all([first, second]);
+    expect(sentAt).toEqual([400]);
+  });
+
   it('does not wait past the time budget, and sends nothing after it', async () => {
     const read = vi.fn().mockRejectedValue(limited(1_000));
     expect(await timed(read, 1_500)).toMatchObject({
