@@ -97,6 +97,25 @@ export function groupCoreContributorsForList(
   return { active, past };
 }
 
+/**
+ * How many cards each list filter shows, for the count beside its label.
+ * Taken from the same grouping the list renders, so a number always matches
+ * what opening that filter lists: people with an active role, people with an
+ * ended role, and both groups for All (someone with an active and an ended
+ * role has a card in each, as on the All list). Proposed and rejected roles
+ * are in none of them.
+ */
+export function countCoreContributorsForList(
+  contributors: readonly CoreContributorRecord[],
+): Record<CoreContributorListStatus, number> {
+  const { active, past } = groupCoreContributorsForList(contributors, 'all');
+  return {
+    active: active.length,
+    past: past.length,
+    all: active.length + past.length,
+  };
+}
+
 export type CoreContributorRecentCard = CoreContributorPersonCard & {
   /** Latest activity update in this space (ISO time), null when there is none. */
   latestUpdateAt: string | null;

@@ -1,22 +1,19 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import {
   CORE_CONTRIBUTOR_LIST_STATUSES,
+  countCoreContributorsForList,
   groupCoreContributorsForList,
   parseCoreContributorListStatus,
   spaceCoreContributorDetailHref,
   spaceCoreContributorsHref,
   type CoreContributorListStatus,
 } from '@hypha-platform/core/client';
-import { Tabs, TabsList, TabsTrigger } from '@hypha-platform/ui';
+import { ScrollableTabsList, Tabs, TabsTrigger } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import { Empty } from '../../common/empty';
-import {
-  segmentedListClass,
-  segmentedTriggerClass,
-} from '../../network-map/lib/segmented-control-styles';
 import { useSpaceCoreContributors } from '../hooks/use-space-core-contributors';
 import {
   CoreContributorOverviewCard,
@@ -51,6 +48,7 @@ export function SpaceCoreContributorsSection({
   status: CoreContributorListStatus;
 }) {
   const t = useTranslations('CoreContributor');
+  const format = useFormatter();
   const router = useRouter();
   const { overview, isLoading, error } = useSpaceCoreContributors(spaceSlug);
   const listStatus = parseCoreContributorListStatus(status);
@@ -60,6 +58,10 @@ export function SpaceCoreContributorsSection({
   );
   const isEmpty =
     !isLoading && !error && active.length === 0 && past.length === 0;
+  // No number until the roles are known: a 0 would read as "none".
+  const counts = overview
+    ? countCoreContributorsForList(overview.contributors)
+    : null;
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -75,10 +77,10 @@ export function SpaceCoreContributorsSection({
             { scroll: false },
           );
         }}
-        className="w-fit max-w-full"
+        className="w-full"
       >
-        <TabsList
-          className={segmentedListClass}
+        {/* The same filter row as Agreements, Quests and Members. */}
+        <ScrollableTabsList
           triggerVariant="switch"
           aria-label={t('filterLabel')}
           data-testid="core-contributors-status-tabs"
@@ -88,12 +90,19 @@ export function SpaceCoreContributorsSection({
               key={value}
               value={value}
               variant="switch"
-              className={segmentedTriggerClass}
+              data-testid={`core-contributors-status-${value}`}
             >
-              {t(FILTER_LABEL[value])}
+              <span className="inline-flex items-center gap-1">
+                <span>{t(FILTER_LABEL[value])}</span>
+                {counts ? (
+                  <span className="text-xs text-muted-foreground">
+                    ({format.number(counts[value])})
+                  </span>
+                ) : null}
+              </span>
             </TabsTrigger>
           ))}
-        </TabsList>
+        </ScrollableTabsList>
       </Tabs>
       {isLoading ? (
         <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">

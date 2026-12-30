@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CoreContributorRecord } from '@hypha-platform/core/client';
 
@@ -14,6 +14,7 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
   useFormatter: () => ({
     dateTime: (date: Date) => date.toISOString().slice(0, 10),
+    number: (value: number) => new Intl.NumberFormat('en').format(value),
   }),
 }));
 
@@ -33,12 +34,20 @@ vi.mock('next/link', () => ({
 }));
 
 const contributors: CoreContributorRecord[] = [];
+const load: { isLoading: boolean; error: Error | null } = {
+  isLoading: false,
+  error: null,
+};
 
 vi.mock('../../hooks/use-space-core-contributors', () => ({
   useSpaceCoreContributors: () => ({
-    overview: { spaceSlug: 'demo', contributors },
-    isLoading: false,
-    error: null,
+    // Nothing has arrived while loading, or when the first load failed.
+    overview:
+      load.isLoading || load.error
+        ? undefined
+        : { spaceSlug: 'demo', contributors },
+    isLoading: load.isLoading,
+    error: load.error,
   }),
 }));
 
@@ -52,29 +61,6 @@ vi.mock('../../../common/empty', () => ({
   Empty: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="empty">{children}</div>
   ),
-}));
-
-vi.mock('../../../network-map/lib/segmented-control-styles', () => ({
-  segmentedListClass: '',
-  segmentedTriggerClass: '',
-}));
-
-vi.mock('@hypha-platform/ui', () => ({
-  Tabs: ({ children, value }: { children: React.ReactNode; value: string }) => (
-    <div data-testid="tabs" data-value={value}>
-      {children}
-    </div>
-  ),
-  TabsList: ({ children }: { children: React.ReactNode }) => (
-    <div role="tablist">{children}</div>
-  ),
-  TabsTrigger: ({
-    children,
-    value,
-  }: {
-    children: React.ReactNode;
-    value: string;
-  }) => <button type="button">{`${value}:${children}`}</button>,
 }));
 
 import { SpaceCoreContributorsSection } from '../space-core-contributors-section';
@@ -124,6 +110,8 @@ function role(
 
 afterEach(() => {
   contributors.splice(0, contributors.length);
+  load.isLoading = false;
+  load.error = null;
   cleanup();
   replace.mockReset();
 });
@@ -181,5 +169,200 @@ describe('SpaceCoreContributorsSection', () => {
       <SpaceCoreContributorsSection spaceSlug="demo" lang="en" status="past" />,
     );
     expect(screen.getByTestId('empty').textContent).toBe('emptyPast');
+  });
+
+  describe('status filter', () => {
+    const STATUSES = ['active', 'past', 'all'] as const;
+
+    function tab(status: (typeof STATUSES)[number]) {
+      return screen.getByTestId(`core-contributors-status-${status}`);
+    }
+
+    function seedMixed() {
+      contributors.splice(
+        0,
+        contributors.length,
+        // Person 1: two active roles and an ended one.
+        role(1, 1, 'Steward'),
+        role(2, 1, 'Host'),
+        role(3, 1, 'Earlier steward', 'expired', '2025-01-01T00:00:00.000Z'),
+        role(4, 2, 'Treasury lead'),
+        role(5, 3, 'Old facilitator', 'expired', '2024-01-01T00:00:00.000Z'),
+        role(6, 4, 'Proposed steward', 'proposed'),
+        role(7, 5, 'Rejected steward', 'rejected'),
+      );
+    }
+
+    it('is the shared filter row used on Agreements: text tabs with the active one underlined', () => {
+      seedMixed();
+      render(
+        <SpaceCoreContributorsSection
+          spaceSlug="demo"
+          lang="en"
+          status="active"
+        />,
+      );
+
+      const list = screen.getByRole('tablist', { name: 'filterLabel' });
+      expect(list.getAttribute('data-testid')).toBe(
+        'core-contributors-status-tabs',
+      );
+      // Scrolls sideways on a narrow screen instead of clipping, as elsewhere.
+      expect(list.parentElement?.className).toContain('overflow-x-auto');
+      const tabs = screen.getAllByRole('tab');
+      expect(tabs.map((node) => node.getAttribute('data-testid'))).toEqual(
+        STATUSES.map((status) => `core-contributors-status-${status}`),
+      );
+      for (const node of tabs) {
+        expect(node.getAttribute('data-tabs-variant')).toBe('switch');
+        expect(node.className).toContain('uppercase');
+        expect(node.className).toContain('data-[state=active]:border-accent-9');
+        // Not the filled pill it used to be.
+        expect(node.className).not.toContain('rounded-md');
+        expect(node.className).not.toContain('bg-foreground');
+      }
+      expect(tab('active').getAttribute('aria-selected')).toBe('true');
+      expect(tab('past').getAttribute('aria-selected')).toBe('false');
+      expect(tab('all').getAttribute('aria-selected')).toBe('false');
+    });
+
+    it('shows beside each filter how many cards it lists', () => {
+      seedMixed();
+      const expected = { active: 2, past: 2, all: 4 };
+      for (const status of STATUSES) {
+        const { unmount } = render(
+          <SpaceCoreContributorsSection
+            spaceSlug="demo"
+            lang="en"
+            status={status}
+          />,
+        );
+        // Every count is shown whichever filter is open.
+        expect(tab('active').textContent).toBe('filterActive(2)');
+        expect(tab('past').textContent).toBe('filterPast(2)');
+        expect(tab('all').textContent).toBe('filterAll(4)');
+        // The open filter's count is the number of cards under it.
+        expect(
+          screen
+            .getAllByRole('link')
+            .filter((node) =>
+              node.getAttribute('href')?.includes('/core-contributors/person/'),
+            ),
+        ).toHaveLength(expected[status]);
+        expect(tab(status).getAttribute('aria-selected')).toBe('true');
+        unmount();
+      }
+    });
+
+    it('shows zero counts for a space with no roles, and for proposed or rejected ones only', () => {
+      const { unmount } = render(
+        <SpaceCoreContributorsSection
+          spaceSlug="demo"
+          lang="en"
+          status="active"
+        />,
+      );
+      expect(STATUSES.map((status) => tab(status).textContent)).toEqual([
+        'filterActive(0)',
+        'filterPast(0)',
+        'filterAll(0)',
+      ]);
+      expect(screen.getByTestId('empty').textContent).toBe('emptyActive');
+      unmount();
+
+      contributors.push(
+        role(1, 1, 'Proposed steward', 'proposed'),
+        role(2, 2, 'Rejected steward', 'rejected'),
+      );
+      render(
+        <SpaceCoreContributorsSection
+          spaceSlug="demo"
+          lang="en"
+          status="all"
+        />,
+      );
+      expect(STATUSES.map((status) => tab(status).textContent)).toEqual([
+        'filterActive(0)',
+        'filterPast(0)',
+        'filterAll(0)',
+      ]);
+    });
+
+    it('shows no count while loading or when the list failed to load, rather than a wrong zero', () => {
+      seedMixed();
+      load.isLoading = true;
+      const { unmount } = render(
+        <SpaceCoreContributorsSection
+          spaceSlug="demo"
+          lang="en"
+          status="active"
+        />,
+      );
+      expect(STATUSES.map((status) => tab(status).textContent)).toEqual([
+        'filterActive',
+        'filterPast',
+        'filterAll',
+      ]);
+      unmount();
+
+      load.isLoading = false;
+      load.error = new Error('offline');
+      render(
+        <SpaceCoreContributorsSection
+          spaceSlug="demo"
+          lang="en"
+          status="active"
+        />,
+      );
+      expect(screen.getByText('listLoadError')).toBeTruthy();
+      expect(STATUSES.map((status) => tab(status).textContent)).toEqual([
+        'filterActive',
+        'filterPast',
+        'filterAll',
+      ]);
+    });
+
+    it('keeps the same behaviour: choosing a filter replaces the URL, Active without a query', () => {
+      seedMixed();
+      render(
+        <SpaceCoreContributorsSection
+          spaceSlug="demo"
+          lang="en"
+          status="active"
+        />,
+      );
+
+      fireEvent.mouseDown(tab('past'), { button: 0 });
+      expect(replace).toHaveBeenLastCalledWith(
+        '/en/dho/demo/core-contributors?status=past',
+        { scroll: false },
+      );
+      fireEvent.mouseDown(tab('all'), { button: 0 });
+      expect(replace).toHaveBeenLastCalledWith(
+        '/en/dho/demo/core-contributors?status=all',
+        { scroll: false },
+      );
+      expect(replace).toHaveBeenCalledTimes(2);
+      // The page owns the open filter: nothing moves until the URL does.
+      expect(tab('active').getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('goes back to Active without a status in the URL', () => {
+      seedMixed();
+      render(
+        <SpaceCoreContributorsSection
+          spaceSlug="demo"
+          lang="en"
+          status="all"
+        />,
+      );
+      fireEvent.mouseDown(tab('active'), { button: 0 });
+      expect(replace).toHaveBeenLastCalledWith(
+        '/en/dho/demo/core-contributors',
+        {
+          scroll: false,
+        },
+      );
+    });
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { spaceCoreContributorsHref } from '../href';
 import {
+  countCoreContributorsForList,
   groupCoreContributorsForList,
   groupPastCoreContributorsByPerson,
   parseCoreContributorListStatus,
@@ -134,6 +135,52 @@ describe('groupPastCoreContributorsByPerson', () => {
       'person-11',
       'person-10',
     ]);
+  });
+});
+
+describe('countCoreContributorsForList', () => {
+  it('counts the cards each filter lists: people, not roles', () => {
+    // Person 2 has two ended roles and is one Past card. Proposed and
+    // rejected roles are in no filter.
+    expect(countCoreContributorsForList(mixed)).toEqual({
+      active: 1,
+      past: 1,
+      all: 2,
+    });
+  });
+
+  it('matches the length of what each filter renders', () => {
+    const rows = [
+      ...mixed,
+      role({ id: 6, personId: 1, title: 'Second active role' }),
+      role({ id: 7, personId: 5, title: 'Host' }),
+      // Person 1 also has an ended role: a card under Active and under Past.
+      role({
+        id: 8,
+        personId: 1,
+        title: 'Earlier steward',
+        status: 'expired',
+        endsAt: '2025-01-01T00:00:00.000Z',
+      }),
+    ];
+    const counts = countCoreContributorsForList(rows);
+    expect(counts).toEqual({ active: 2, past: 2, all: 4 });
+    for (const status of ['active', 'past', 'all'] as const) {
+      const shown = groupCoreContributorsForList(rows, status);
+      expect(counts[status]).toBe(shown.active.length + shown.past.length);
+    }
+  });
+
+  it('is all zeros when there are no roles, or only proposed and rejected ones', () => {
+    const zeros = { active: 0, past: 0, all: 0 };
+    expect(countCoreContributorsForList([])).toEqual(zeros);
+    expect(
+      countCoreContributorsForList(
+        mixed.filter(
+          (row) => row.status === 'proposed' || row.status === 'rejected',
+        ),
+      ),
+    ).toEqual(zeros);
   });
 });
 
