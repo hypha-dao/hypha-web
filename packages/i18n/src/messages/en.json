@@ -7368,6 +7368,8 @@
     "noRoles": "No roles recorded for this member.",
     "detailIntro": "{name} holds this core contributor role in the space.",
     "viewProposal": "View proposal",
+    "showDetails": "Show details",
+    "hideDetails": "Hide details",
     "activity": {
       "title": "Activity",
       "empty": "No updates yet.",

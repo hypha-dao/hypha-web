@@ -7348,6 +7348,8 @@
     "noRoles": "Não há funções registadas para este membro.",
     "detailIntro": "{name} ocupa esta função de contribuidor principal no espaço.",
     "viewProposal": "Ver proposta",
+    "showDetails": "Mostrar detalhes",
+    "hideDetails": "Ocultar detalhes",
     "activity": {
       "title": "Atividade",
       "empty": "Ainda não há atualizações.",

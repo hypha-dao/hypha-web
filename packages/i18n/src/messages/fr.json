@@ -7346,6 +7346,8 @@
     "noRoles": "Aucun rôle enregistré pour ce membre.",
     "detailIntro": "{name} occupe ce rôle de contributeur principal dans l’espace.",
     "viewProposal": "Voir la proposition",
+    "showDetails": "Afficher les détails",
+    "hideDetails": "Masquer les détails",
     "activity": {
       "title": "Activité",
       "empty": "Pas encore de mises à jour.",

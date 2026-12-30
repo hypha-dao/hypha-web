@@ -7349,6 +7349,8 @@
     "noRoles": "Für dieses Mitglied sind keine Rollen hinterlegt.",
     "detailIntro": "{name} hat diese Kernbeitragenden-Rolle im Space.",
     "viewProposal": "Vorschlag ansehen",
+    "showDetails": "Details anzeigen",
+    "hideDetails": "Details ausblenden",
     "activity": {
       "title": "Aktivität",
       "empty": "Noch keine Updates.",

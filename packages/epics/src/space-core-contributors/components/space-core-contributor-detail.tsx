@@ -9,7 +9,7 @@ import {
 } from '@hypha-platform/core/client';
 import { Button } from '@hypha-platform/ui';
 import { LOCAL_DATE_SHORT_FORMAT_OPTIONS } from '@hypha-platform/ui-utils';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -220,18 +220,36 @@ export function SpaceCoreContributorDetail({
                   )}
                 </p>
                 {role.status !== 'active' ? (
-                  <details>
-                    <CoreContributorRoleFields role={role} />
-                    {role.documentSlug ? (
-                      <Link
-                        href={`${home}/agreements/proposal/${encodeURIComponent(
-                          role.documentSlug,
-                        )}`}
-                        className="text-1 text-neutral-11 hover:text-foreground"
-                      >
-                        {t('viewProposal')}
-                      </Link>
-                    ) : null}
+                  <details
+                    className="group"
+                    data-testid="core-contributor-role-details"
+                  >
+                    <summary className="flex w-fit cursor-pointer list-none items-center gap-1 py-1 pr-1 text-1 text-neutral-11 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                      <ChevronRight
+                        className="size-3.5 shrink-0 transition-transform duration-150 group-open:rotate-90"
+                        strokeWidth={1.5}
+                        aria-hidden
+                      />
+                      <span className="group-open:hidden">
+                        {t('showDetails')}
+                      </span>
+                      <span className="hidden group-open:inline">
+                        {t('hideDetails')}
+                      </span>
+                    </summary>
+                    <div className="mt-2 flex flex-col gap-5 border border-border bg-background p-5 sm:p-6">
+                      <CoreContributorRoleFields role={role} />
+                      {role.documentSlug ? (
+                        <Link
+                          href={`${home}/agreements/proposal/${encodeURIComponent(
+                            role.documentSlug,
+                          )}`}
+                          className="text-1 text-neutral-11 hover:text-foreground"
+                        >
+                          {t('viewProposal')}
+                        </Link>
+                      ) : null}
+                    </div>
                   </details>
                 ) : null}
               </li>

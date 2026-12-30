@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CoreContributorRecord } from '@hypha-platform/core/client';
 
@@ -171,6 +177,92 @@ function detailWith(
 afterEach(() => {
   current.detail = null;
   cleanup();
+});
+
+describe('SpaceCoreContributorDetail role details toggle', () => {
+  function historyDetails() {
+    return within(
+      screen.getByTestId('core-contributor-role-history'),
+    ).getAllByTestId('core-contributor-role-details') as HTMLDetailsElement[];
+  }
+
+  it('gives every non-active role a labelled summary, and active roles none', () => {
+    current.detail = detailWith([active, expired, proposed, rejected]);
+    render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    const details = historyDetails();
+    expect(details).toHaveLength(3);
+    for (const item of details) {
+      expect(item.tagName).toBe('DETAILS');
+      // The summary has to be the first child for the browser to use it
+      // instead of its own "Details" label.
+      const summary = item.firstElementChild as HTMLElement;
+      expect(summary.tagName).toBe('SUMMARY');
+      expect(within(summary).getByText('showDetails')).toBeTruthy();
+      expect(within(summary).getByText('hideDetails')).toBeTruthy();
+      expect(item.querySelectorAll('summary')).toHaveLength(1);
+    }
+
+    const activeItem = within(
+      screen.getByTestId('core-contributor-role-history'),
+    )
+      .getByText('Community steward')
+      .closest('li');
+    expect(activeItem?.querySelector('details')).toBeNull();
+  });
+
+  it('starts collapsed and expands and collapses from the summary', () => {
+    current.detail = detailWith([active, expired]);
+    render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    const [item] = historyDetails();
+    const summary = item!.querySelector('summary')!;
+    expect(item!.open).toBe(false);
+
+    fireEvent.click(summary);
+    expect(item!.open).toBe(true);
+
+    fireEvent.click(summary);
+    expect(item!.open).toBe(false);
+  });
+
+  it('keeps the summary reachable by keyboard: a native summary, not taken out of the tab order', () => {
+    current.detail = detailWith([expired]);
+    render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    const summary = historyDetails()[0]!.querySelector('summary')!;
+    expect(summary.tagName).toBe('SUMMARY');
+    expect(summary.hasAttribute('tabindex')).toBe(false);
+    expect(summary.hasAttribute('aria-hidden')).toBe(false);
+    expect(summary.hasAttribute('inert')).toBe(false);
+  });
+
+  it('holds the role fields and the proposal link in the expandable part, not in the summary', () => {
+    current.detail = detailWith([active, expired]);
+    render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    const [item] = historyDetails();
+    const summary = item!.querySelector('summary')!;
+    const responsibility = within(item!).getByText('Write meeting notes');
+    const payout = within(item!).getByText('200 USDC');
+    const proposal = within(item!).getByRole('link', {
+      name: 'View proposal',
+    });
+    for (const node of [responsibility, payout, proposal]) {
+      expect(summary.contains(node)).toBe(false);
+    }
+    expect(proposal.getAttribute('href')).toBe(
+      '/en/dho/vault-test/agreements/proposal/expired-proposal',
+    );
+  });
 });
 
 describe('SpaceCoreContributorDetail role history', () => {

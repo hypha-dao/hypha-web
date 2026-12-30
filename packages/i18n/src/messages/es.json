@@ -7363,6 +7363,8 @@
     "noRoles": "No hay roles registrados para este miembro.",
     "detailIntro": "{name} desempeña este rol de colaborador principal en el espacio.",
     "viewProposal": "Ver propuesta",
+    "showDetails": "Mostrar detalles",
+    "hideDetails": "Ocultar detalles",
     "activity": {
       "title": "Actividad",
       "empty": "Aún no hay actualizaciones.",

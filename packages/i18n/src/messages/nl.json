@@ -7352,6 +7352,8 @@
     "noRoles": "Geen rollen vastgelegd voor dit lid.",
     "detailIntro": "{name} heeft deze kernbijdrager-rol in de space.",
     "viewProposal": "Bekijk voorstel",
+    "showDetails": "Details tonen",
+    "hideDetails": "Details verbergen",
     "activity": {
       "title": "Activiteit",
       "empty": "Nog geen updates.",

@@ -7351,6 +7351,8 @@
     "noRoles": "Ingen roller registrert for dette medlemmet.",
     "detailIntro": "{name} har denne kjernebidragsyterrollen i rommet.",
     "viewProposal": "Se forslag",
+    "showDetails": "Vis detaljer",
+    "hideDetails": "Skjul detaljer",
     "activity": {
       "title": "Aktivitet",
       "empty": "Ingen oppdateringer ennå.",
