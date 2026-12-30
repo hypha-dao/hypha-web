@@ -12,6 +12,22 @@
 }
 
 /*
+ * The in-page chat trigger sits at the top right of the content column, over
+ * the greeting: below lg always, and from xl when the app has its own icon
+ * rail (see below). The greeting keeps that corner free, by the trigger's own
+ * size (`size-9`, which is `--spacing-9` in this theme) and a gap.
+ */
+.home-greeting {
+  padding-right: calc(var(--spacing-9) + 0.75rem);
+}
+
+@media (min-width: 1024px) {
+  .home-greeting {
+    padding-right: 0;
+  }
+}
+
+/*
  * With AI chat on, the app's own icon rail already sits at the left edge from
  * xl. Home then drops its rail and keeps the in-page chat trigger instead.
  */
@@ -24,8 +40,7 @@
     display: block;
   }
 
-  /* The in-page chat trigger sits at the top right; the header actions clear it. */
   :root[data-app-left-rail='true'] .home-greeting {
-    padding-right: 3rem;
+    padding-right: calc(var(--spacing-9) + 0.75rem);
   }
 }

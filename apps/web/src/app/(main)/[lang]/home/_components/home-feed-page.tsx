@@ -82,7 +82,7 @@ function HomeGreeting({
   const tMember = useTranslations('MemberHome');
   const openChat = useHomeOpenChat();
   return (
-    <header className="home-greeting flex min-w-0 flex-col gap-2.5 pr-12 lg:pr-0">
+    <header className="home-greeting flex min-w-0 flex-col gap-2.5">
       <div className="flex min-w-0 items-center gap-3">
         <span
           className="inline-flex shrink-0 text-foreground"
