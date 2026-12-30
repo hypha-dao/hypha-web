@@ -265,7 +265,7 @@ describe('HomeMentionsBridge', () => {
         sender: ADA,
         ts: NOW - 5 * MINUTE,
         // The editor escapes the underscores of an id.
-        body: `${SELF.replace(/_/g, '\\_')} ${BEN} please review`,
+        body: `${SELF.split('_').join('\\_')} ${BEN} please review`,
         mentions: [SELF, BEN],
       }),
     ]).client;
