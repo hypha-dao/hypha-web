@@ -1,8 +1,9 @@
-import type {
-  MyRsvp,
-  PublicRsvpEvent,
-  RsvpBodyInput,
-  RsvpIssue,
+import {
+  RSVP_TIME_ZONE_HEADER,
+  type MyRsvp,
+  type PublicRsvpEvent,
+  type RsvpBodyInput,
+  type RsvpIssue,
 } from '@hypha-platform/core/rsvp';
 
 export type RsvpFailure = {
@@ -74,6 +75,8 @@ export function createRsvpApi(
       method,
       headers: {
         Authorization: `Bearer ${token}`,
+        [RSVP_TIME_ZONE_HEADER]:
+          Intl.DateTimeFormat().resolvedOptions().timeZone ?? '',
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),

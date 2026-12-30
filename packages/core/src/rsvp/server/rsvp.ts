@@ -50,19 +50,19 @@ const fail = (error: RsvpErrorCode): { ok: false; error: RsvpErrorCode } => ({
   error,
 });
 
-function eventState(event: RsvpEvent, now: Date): RsvpEventState {
+export function eventState(event: RsvpEvent, now: Date): RsvpEventState {
   if (event.endsAt.getTime() <= now.getTime()) return 'ended';
   return event.status === 'open' ? 'open' : 'closed';
 }
 
 /** An event people may know about. A draft reads as if it did not exist. */
-async function findVisibleEvent(slug: string, { db }: DbConfig) {
+export async function findVisibleEvent(slug: string, { db }: DbConfig) {
   const event = await findRsvpEventBySlug({ slug }, { db });
   return event && event.status !== 'draft' ? event : null;
 }
 
 /** The stored form, checked again: it is JSON that a person wrote. */
-function formOf(event: RsvpEvent): RsvpForm {
+export function formOf(event: RsvpEvent): RsvpForm {
   const parsed = rsvpFormSchema.safeParse(event.form);
   if (!parsed.success)
     throw new Error(`The form of ${event.slug} is not valid`);
@@ -127,7 +127,7 @@ async function inviteCodeFor(person: RsvpPerson, { db }: DbConfig) {
 }
 
 /** The calendar is an extra too: without it, the RSVP still shows. */
-function calendarFor(
+export function calendarFor(
   event: RsvpEvent,
   registration: RsvpRegistration,
 ): RsvpCalendar | null {

@@ -16,6 +16,12 @@ describe('layout', () => {
     expect(html).not.toContain('<script>');
   });
 
+  it('shrinks on phones and keeps a fixed width for Outlook', () => {
+    const html = layout({ title: 'T' });
+    expect(html).toMatch(/\.container\{width:100%;max-width:600px;/);
+    expect(html).toContain('<table class="container" width="600"');
+  });
+
   it('renders the shared header, greeting, signoff and support footer', () => {
     const html = layout({ title: 'T' });
     expect(html).toContain(
@@ -37,6 +43,19 @@ describe('layout', () => {
     const transactional = layout({ title: 'T' });
     expect(transactional).not.toContain('[unsubscribe_url]');
     expect(transactional).not.toContain('Manage notification settings');
+  });
+
+  it('takes another language and its footer texts', () => {
+    const html = layout({
+      title: 'T',
+      lang: 'pt',
+      footer: { supportHtml: 'Dúvidas?', rights: 'Todos & todas' },
+    });
+    expect(html).toContain('<html lang="pt">');
+    expect(html).toContain('<p>Dúvidas?</p>');
+    expect(html).toContain('<p>Todos &amp; todas</p>');
+    expect(html).not.toContain('Questions?');
+    expect(html).not.toContain('All rights reserved');
   });
 
   it('renders the CTA escaping URLs, without an in-body preheader', () => {

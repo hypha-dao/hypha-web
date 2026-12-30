@@ -10,6 +10,7 @@ import {
   type WriteRateLimiter,
 } from '@hypha-platform/core/server';
 import { extractBearerToken } from '@web/lib/bank-customers/authenticate-bank-customer-request';
+import { sendRsvpEmailLater } from '@web/lib/rsvp-email';
 import { PRIVATE_HEADERS, rsvpDb, rsvpResponse } from '@web/lib/rsvp-http';
 import {
   createFirewallWriteRateLimiter,
@@ -47,14 +48,26 @@ async function signedInSub(request: NextRequest): Promise<string | null> {
   return verified.ok ? verified.userId : null;
 }
 
+/** The guest's own RSVP as the answer, and their email after it. */
+const answer = (
+  request: NextRequest,
+  guest: { eventSlug: string; sub: string },
+  run: () => ReturnType<typeof saveMyRsvp>,
+) =>
+  rsvpResponse(async () => {
+    const result = await run();
+    if (result.ok && result.value.registration)
+      sendRsvpEmailLater(request, guest);
+    return result;
+  }, PRIVATE_HEADERS);
+
 /** My RSVP for this event, with the join link once I have one. */
 export async function GET(request: NextRequest, { params }: Params) {
   const sub = await signedInSub(request);
   if (!sub) return refuse('unauthorized', 401);
   const { eventSlug } = await params;
-  return rsvpResponse(
-    () => getMyRsvp({ eventSlug, sub }, { db: rsvpDb() }),
-    PRIVATE_HEADERS,
+  return answer(request, { eventSlug, sub }, () =>
+    getMyRsvp({ eventSlug, sub }, { db: rsvpDb() }),
   );
 }
 
@@ -86,9 +99,8 @@ async function write(
     return refuse('invalid_json', 400);
   }
   const { eventSlug } = await params;
-  return rsvpResponse(
-    () => change({ eventSlug, sub, body }, { db: rsvpDb() }),
-    PRIVATE_HEADERS,
+  return answer(request, { eventSlug, sub }, () =>
+    change({ eventSlug, sub, body }, { db: rsvpDb() }),
   );
 }
 
