@@ -33,6 +33,10 @@ vi.mock('next-intl', () => ({
       const row = values as { amount?: string; token?: string } | undefined;
       return `${row?.amount} ${row?.token}`;
     }
+    if (key === 'timeCommitmentValue') {
+      const row = values as { value?: number } | undefined;
+      return `${row?.value}%`;
+    }
     if (key.startsWith('statuses.')) return key.slice('statuses.'.length);
     return key;
   },
@@ -105,6 +109,7 @@ function role(input: {
   documentSlug?: string | null;
   startsAt?: string;
   endsAt?: string;
+  timeCommitmentPercent?: number | null;
 }): CoreContributorRecord {
   return {
     id: input.id,
@@ -116,6 +121,10 @@ function role(input: {
     roleTitle: input.title,
     durationValue: 6,
     durationUnit: 'months',
+    // Left out unless given: a role saved before the field existed has no key.
+    ...(input.timeCommitmentPercent !== undefined
+      ? { timeCommitmentPercent: input.timeCommitmentPercent }
+      : {}),
     frequency: 'monthly',
     compensationPeriod: 'month',
     payouts: [{ amount: input.amount, token: 'USDC' }],
@@ -308,6 +317,111 @@ describe('SpaceCoreContributorDetail role history', () => {
     );
     expect(
       screen.queryByText('Ada Member holds this core contributor role'),
+    ).toBeNull();
+  });
+});
+
+describe('SpaceCoreContributorDetail time commitment', () => {
+  const TIME_COMMITMENT = 'core-contributor-time-commitment';
+
+  /** The history entry of a role: its title is in the row and in its details. */
+  function historyItem(title: string) {
+    const [heading] = within(
+      screen.getByTestId('core-contributor-role-history'),
+    ).getAllByText(title);
+    return heading!.closest('li') as HTMLElement;
+  }
+
+  it('shows the time commitment of the active role with its other details', () => {
+    current.detail = detailWith([{ ...active, timeCommitmentPercent: 40 }]);
+    render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    const fields = screen.getAllByTestId(TIME_COMMITMENT);
+    expect(fields).toHaveLength(1);
+    expect(within(fields[0]!).getByText('timeCommitment')).toBeTruthy();
+    expect(within(fields[0]!).getByText('40%')).toBeTruthy();
+    // In the same card as the role's compensation.
+    expect(
+      within(fields[0]!.closest('section')!).getByText('900 USDC'),
+    ).toBeTruthy();
+  });
+
+  it.each([1, 100])('shows the boundary value %s%%', (percent) => {
+    current.detail = detailWith([
+      { ...active, timeCommitmentPercent: percent },
+    ]);
+    render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    expect(
+      within(screen.getByTestId(TIME_COMMITMENT)).getByText(`${percent}%`),
+    ).toBeTruthy();
+  });
+
+  it('shows it for past roles in Role history, inside the expandable details', () => {
+    current.detail = detailWith([
+      { ...expired, timeCommitmentPercent: 25 },
+      { ...rejected, timeCommitmentPercent: 80 },
+    ]);
+    render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    for (const [title, shown] of [
+      ['Facilitator', '25%'],
+      ['Treasurer', '80%'],
+    ] as const) {
+      const item = historyItem(title);
+      const details = within(item).getByTestId('core-contributor-role-details');
+      const field = within(details).getByTestId(TIME_COMMITMENT);
+      expect(within(field).getByText('timeCommitment')).toBeTruthy();
+      expect(within(field).getByText(shown)).toBeTruthy();
+      expect(details.querySelector('summary')!.contains(field)).toBe(false);
+    }
+  });
+
+  it('leaves the field out for roles saved before it existed: no 0%, no placeholder', () => {
+    current.detail = detailWith([
+      active,
+      expired,
+      { ...proposed, timeCommitmentPercent: null },
+      rejected,
+    ]);
+    const { container } = render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    expect(screen.queryAllByTestId(TIME_COMMITMENT)).toHaveLength(0);
+    expect(screen.queryByText('timeCommitment')).toBeNull();
+    expect(container.textContent).not.toContain('%');
+    // The roles themselves still render in full.
+    expect(screen.getByText('900 USDC')).toBeTruthy();
+    expect(screen.getByText('Lead weekly calls')).toBeTruthy();
+    expect(
+      within(historyItem('Facilitator')).getByText('Write meeting notes'),
+    ).toBeTruthy();
+    expect(within(historyItem('Scribe')).getByText('50 USDC')).toBeTruthy();
+  });
+
+  it('shows it only on the roles that have it when old and new roles sit together', () => {
+    current.detail = detailWith([
+      active,
+      { ...expired, timeCommitmentPercent: 35 },
+      proposed,
+    ]);
+    render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    const fields = screen.getAllByTestId(TIME_COMMITMENT);
+    expect(fields).toHaveLength(1);
+    expect(historyItem('Facilitator').contains(fields[0]!)).toBe(true);
+    expect(within(fields[0]!).getByText('35%')).toBeTruthy();
+    expect(
+      within(historyItem('Scribe')).queryByTestId(TIME_COMMITMENT),
     ).toBeNull();
   });
 });

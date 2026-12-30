@@ -4,6 +4,7 @@ import {
   coreContributorFormFromRecord,
   displayCoreContributorToken,
   parseCoreContributorPayouts,
+  parseCoreContributorTimeCommitmentPercent,
   normalizeCoreContributorResponsibilities,
 } from '../form';
 import type { CoreContributorRecord } from '../types';
@@ -100,5 +101,70 @@ describe('coreContributorFormFromRecord', () => {
       ],
       responsibilities: [{ text: 'Host weekly calls' }],
     });
+  });
+
+  const saved = {
+    roleTitle: 'Community steward',
+    durationValue: 6,
+    durationUnit: 'months',
+    frequency: 'monthly',
+    compensationPeriod: 'month',
+    payouts: [],
+    responsibilities: [],
+    person: { address: '0x1111111111111111111111111111111111111111' },
+  };
+
+  it.each([1, 40, 100])(
+    'restores the saved time commitment of %s%%',
+    (timeCommitmentPercent) => {
+      const form = coreContributorFormFromRecord({
+        ...saved,
+        timeCommitmentPercent,
+      } as unknown as CoreContributorRecord);
+      expect(form.timeCommitmentPercent).toBe(timeCommitmentPercent);
+    },
+  );
+
+  it.each([[undefined], [null], [0], [101], [50.5]])(
+    'leaves the time commitment out for a role that holds %j',
+    (timeCommitmentPercent) => {
+      const form = coreContributorFormFromRecord({
+        ...saved,
+        timeCommitmentPercent,
+      } as unknown as CoreContributorRecord);
+      // Left out, not null or 0: a resubmit keeps that form field empty.
+      expect(Object.keys(form)).not.toContain('timeCommitmentPercent');
+    },
+  );
+});
+
+describe('parseCoreContributorTimeCommitmentPercent', () => {
+  it.each([
+    [1, 1],
+    [100, 100],
+    ['1', 1],
+    ['100', 100],
+    [' 60 ', 60],
+  ])('reads %j as %s', (value, expected) => {
+    expect(parseCoreContributorTimeCommitmentPercent(value)).toBe(expected);
+  });
+
+  it.each([
+    0,
+    101,
+    -1,
+    50.5,
+    '0',
+    '101',
+    '50.5',
+    '50%',
+    'abc',
+    '',
+    null,
+    undefined,
+    Number.NaN,
+    true,
+  ])('drops %j', (value) => {
+    expect(parseCoreContributorTimeCommitmentPercent(value)).toBeUndefined();
   });
 });

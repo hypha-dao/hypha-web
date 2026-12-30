@@ -23,7 +23,12 @@ import {
   HYPHA_CHANNEL_SLUG,
   RESERVED_CHANNEL_SLUGS,
   SOURCE_ENVIRONMENT_PATTERN,
+  spaceCoreContributors,
 } from '@hypha-platform/storage-postgres';
+import {
+  CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX,
+  CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN,
+} from '../../space-core-contributors/constants';
 
 /**
  * The hand-written migration and the Drizzle schema describe the same tables: the closed lists
@@ -313,6 +318,82 @@ describe('migration 0140 matches the Drizzle schema', () => {
       journal.entries.find((item) => item.tag === TAG_CORE_CONTRIBUTOR_ACTIVITY)
         ?.idx,
     ).toBe(140);
+  });
+});
+
+describe('migration 0141 adds the core contributor time commitment', () => {
+  const TAG_TIME_COMMITMENT = '0141_core_contributor_time_commitment';
+  const timeCommitmentSql = readFileSync(
+    path.join(MIGRATIONS, `${TAG_TIME_COMMITMENT}.sql`),
+    'utf8',
+  );
+  /** The statements the migrator runs: comment lines are not sent. */
+  const statements = timeCommitmentSql
+    .split('--> statement-breakpoint')
+    .map((statement) =>
+      statement
+        .split('\n')
+        .filter((line) => !line.trimStart().startsWith('--'))
+        .join('\n')
+        .trim(),
+    );
+  const journal = JSON.parse(
+    readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+  ) as { entries: { idx: number; tag: string; when: number }[] };
+
+  it('adds one nullable column with no default, so existing roles keep no value', () => {
+    expect(statements[0]).toBe(
+      'ALTER TABLE "space_core_contributors" ADD COLUMN IF NOT EXISTS "time_commitment_percent" integer;',
+    );
+    expect(spaceCoreContributors.timeCommitmentPercent.name).toBe(
+      'time_commitment_percent',
+    );
+    expect(spaceCoreContributors.timeCommitmentPercent.notNull).toBe(false);
+    expect(spaceCoreContributors.timeCommitmentPercent.hasDefault).toBe(false);
+  });
+
+  it('checks the same bounds as the app, and lets NULL through', () => {
+    expect(statements).toHaveLength(2);
+    expect(statements[1]).toContain(
+      `ADD CONSTRAINT "space_core_contributors_time_commitment_percent_check" CHECK ("time_commitment_percent" IS NULL OR "time_commitment_percent" BETWEEN ${CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN} AND ${CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX});`,
+    );
+    expect(CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN).toBe(1);
+    expect(CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX).toBe(100);
+    // Safe to run again: a constraint that is already there is left alone.
+    expect(statements[1]).toMatch(/^DO \$\$ BEGIN/);
+    expect(statements[1]).toContain('WHEN duplicate_object THEN null;');
+  });
+
+  it('only adds: it drops, rewrites and backfills nothing', () => {
+    const sent = statements.join('\n');
+    expect(sent).not.toMatch(
+      /\b(DROP|DELETE|UPDATE|TRUNCATE|RENAME|NOT NULL)\b/i,
+    );
+    expect(sent).not.toMatch(/\bALTER COLUMN\b/i);
+    expect(sent.match(/ADD COLUMN/g)).toHaveLength(1);
+  });
+
+  it('is the journal entry after 0140, with a later time', () => {
+    const entry = journal.entries.find(
+      (item) => item.tag === TAG_TIME_COMMITMENT,
+    );
+    const previous = journal.entries.find(
+      (item) => item.tag === '0140_core_contributor_activity',
+    );
+    expect(entry?.idx).toBe(141);
+    expect(previous?.idx).toBe(140);
+    expect(entry!.when).toBeGreaterThan(previous!.when);
+    // Drizzle applies by `when`: nothing in the journal may be newer.
+    for (const item of journal.entries) {
+      if (item.tag === TAG_TIME_COMMITMENT) continue;
+      expect(item.when).toBeLessThan(entry!.when);
+    }
+  });
+
+  it('is listed once: no duplicate or reapply of the time commitment', () => {
+    expect(
+      journal.entries.filter((item) => item.tag.includes('time_commitment')),
+    ).toHaveLength(1);
   });
 });
 

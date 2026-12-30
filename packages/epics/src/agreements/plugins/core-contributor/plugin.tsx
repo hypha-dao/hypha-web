@@ -26,10 +26,13 @@ import {
   CORE_CONTRIBUTOR_COMPENSATION_PERIODS,
   CORE_CONTRIBUTOR_DURATION_UNITS,
   CORE_CONTRIBUTOR_RESPONSIBILITY_MAX,
+  CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX,
+  CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN,
 } from '@hypha-platform/core/client';
 import { useTokens } from '../../../treasury';
 import { useTranslations } from 'next-intl';
 import { Cross2Icon, PlusIcon } from '@radix-ui/react-icons';
+import { PercentIcon } from 'lucide-react';
 
 export const CoreContributorPlugin = ({
   spaceSlug,
@@ -132,6 +135,37 @@ export const CoreContributorPlugin = ({
             )}
           />
         </div>
+        <FormField
+          control={control}
+          name="timeCommitmentPercent"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-foreground">
+                {t('plugins.coreContributor.timeCommitment')}
+                <RequirementMark />
+              </FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  value={field.value ?? ''}
+                  type="number"
+                  min={CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN}
+                  max={CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX}
+                  step={1}
+                  inputMode="numeric"
+                  placeholder={t(
+                    'plugins.coreContributor.timeCommitmentPlaceholder',
+                  )}
+                  rightIcon={<PercentIcon size="14px" aria-hidden />}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <p className="text-1 text-neutral-11">
+          {t('plugins.coreContributor.timeCommitmentHint')}
+        </p>
       </div>
       <div className="flex flex-col gap-4" data-proposal-section="payouts">
         <FormField

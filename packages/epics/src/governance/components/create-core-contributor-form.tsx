@@ -38,6 +38,8 @@ const fullSchemaCreateCoreContributorForm = schemaCreateAgreementForm
     roleTitle: schemaCoreContributorRole.shape.roleTitle,
     durationValue: schemaCoreContributorRole.shape.durationValue,
     durationUnit: schemaCoreContributorRole.shape.durationUnit,
+    timeCommitmentPercent:
+      schemaCoreContributorRole.shape.timeCommitmentPercent,
     compensationPeriod: schemaCoreContributorRole.shape.compensationPeriod,
     responsibilities: schemaCoreContributorRole.shape.responsibilities,
     payouts: schemaCoreContributorRole.shape.payouts,
@@ -92,6 +94,8 @@ export const CreateCoreContributorForm = ({
       roleTitle: '',
       durationValue: 6,
       durationUnit: 'months',
+      // No default: the member states the time commitment themselves.
+      timeCommitmentPercent: undefined,
       compensationPeriod: 'month',
       payouts: [
         {
@@ -130,6 +134,7 @@ export const CreateCoreContributorForm = ({
       roleTitle: data.roleTitle,
       durationValue: data.durationValue,
       durationUnit: data.durationUnit,
+      timeCommitmentPercent: data.timeCommitmentPercent,
       compensationPeriod: data.compensationPeriod,
       payouts: data.payouts,
       responsibilities: data.responsibilities,

@@ -47,6 +47,7 @@ const input = {
   roleTitle: 'Lead',
   durationValue: 6,
   durationUnit: 'months' as const,
+  timeCommitmentPercent: 60,
   frequency: 'monthly' as const,
   compensationPeriod: 'month' as const,
   payouts: [{ amount: '1', token: OTHER }],
@@ -64,6 +65,7 @@ const record = {
 
 function createDb() {
   let inserted = false;
+  let insertedValues: Record<string, unknown> | undefined;
   return {
     select: () => ({
       from: () => ({
@@ -80,15 +82,19 @@ function createDb() {
       }),
     }),
     insert: () => ({
-      values: () => ({
+      values: (values: Record<string, unknown>) => ({
         returning: async () => {
           inserted = true;
+          insertedValues = values;
           return [{ documentId: 10 }];
         },
       }),
     }),
     get inserted() {
       return inserted;
+    },
+    get insertedValues() {
+      return insertedValues;
     },
   };
 }
@@ -146,4 +152,50 @@ describe('createCoreContributorRole on-chain membership', () => {
     expect(result).toEqual({ ok: false, error: 'membership_unverified' });
     expect(db.inserted).toBe(false);
   });
+});
+
+describe('createCoreContributorRole time commitment', () => {
+  const member = { readOnChainMemberAddresses: async () => [RECIPIENT] };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.findPersonByWeb3Address.mockResolvedValue({
+      id: 3,
+      address: RECIPIENT,
+    });
+    mocks.findSpaceById.mockResolvedValue({ id: 8, web3SpaceId: 3128 });
+    mocks.getSpaceCoreContributorByDocumentId
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(record);
+  });
+
+  it.each([1, 60, 100])(
+    'stores the time commitment of %s%% with the role',
+    async (timeCommitmentPercent) => {
+      const db = createDb();
+      const result = await createCoreContributorRole(
+        { ...input, timeCommitmentPercent },
+        { db: db as never, origin: appOrigin(), ...member },
+      );
+
+      expect(result).toEqual({ ok: true, contributor: record });
+      expect(db.insertedValues?.timeCommitmentPercent).toBe(
+        timeCommitmentPercent,
+      );
+    },
+  );
+
+  it.each([[0], [101], [-10], [50.5], ['abc'], [undefined], [null]])(
+    'refuses the time commitment %j and writes nothing',
+    async (timeCommitmentPercent) => {
+      const db = createDb();
+      const result = await createCoreContributorRole(
+        { ...input, timeCommitmentPercent } as never,
+        { db: db as never, origin: appOrigin(), ...member },
+      );
+
+      expect(result).toEqual({ ok: false, error: 'invalid_input' });
+      expect(db.inserted).toBe(false);
+    },
+  );
 });

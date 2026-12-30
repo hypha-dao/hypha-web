@@ -3,6 +3,7 @@
 import {
   coreContributorDisplayName,
   displayCoreContributorToken,
+  isCoreContributorTimeCommitmentPercent,
   type CoreContributorRecord,
 } from '@hypha-platform/core/client';
 import { PersonAvatar } from '../../people/components/person-avatar';
@@ -19,6 +20,13 @@ export function CoreContributorRoleFields({
   const { tokens } = useTokens({ spaceSlug: role.spaceSlug });
   const startsAt = role.startsAt ? new Date(role.startsAt) : null;
   const endsAt = role.endsAt ? new Date(role.endsAt) : null;
+  // Roles saved before time commitment existed have none: the field is left
+  // out, never shown as 0% or a placeholder.
+  const timeCommitmentPercent = isCoreContributorTimeCommitmentPercent(
+    role.timeCommitmentPercent,
+  )
+    ? role.timeCommitmentPercent
+    : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -49,6 +57,17 @@ export function CoreContributorRoleFields({
               : t('termPending')}
           </p>
         </div>
+        {timeCommitmentPercent !== null ? (
+          <div
+            className="flex flex-col gap-1"
+            data-testid="core-contributor-time-commitment"
+          >
+            <p className="text-1 text-neutral-11">{t('timeCommitment')}</p>
+            <p className="whitespace-nowrap text-2 text-foreground">
+              {t('timeCommitmentValue', { value: timeCommitmentPercent })}
+            </p>
+          </div>
+        ) : null}
         <div className="flex flex-col gap-1">
           <p className="text-1 text-neutral-11">{t('compensationPeriod')}</p>
           <p className="text-2 text-foreground">

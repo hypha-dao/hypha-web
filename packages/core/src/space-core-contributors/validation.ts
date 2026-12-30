@@ -7,6 +7,8 @@ import {
   CORE_CONTRIBUTOR_RESPONSIBILITY_LIMIT,
   CORE_CONTRIBUTOR_RESPONSIBILITY_MAX,
   CORE_CONTRIBUTOR_ROLE_TITLE_LIMIT,
+  CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX,
+  CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN,
 } from './constants';
 
 const ETH_ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/;
@@ -49,6 +51,38 @@ const schemaResponsibilityRow = z.object({
   ),
 });
 
+const PLAIN_DECIMAL = /^-?\d+(?:\.\d+)?$/;
+
+/**
+ * A form input arrives as text. Blank reads as missing; anything that is not
+ * a plain decimal number (letters, `1e2`, `0x10`) reads as not a number, so it
+ * is never coerced into a valid percent.
+ */
+function timeCommitmentPercentInput(value: unknown): unknown {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  return PLAIN_DECIMAL.test(trimmed) ? Number(trimmed) : Number.NaN;
+}
+
+/** Share of full time a role takes: a whole percent from 1 to 100. */
+export const schemaCoreContributorTimeCommitmentPercent = z.preprocess(
+  timeCommitmentPercentInput,
+  z
+    .number({
+      required_error: 'Please enter a time commitment.',
+      invalid_type_error: 'Time commitment must be a number.',
+    })
+    .int({ message: 'Time commitment must be a whole number.' })
+    .min(CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN, {
+      message: `Time commitment must be at least ${CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN}%.`,
+    })
+    .max(CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX, {
+      message: `Time commitment must be ${CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX}% or less.`,
+    }),
+);
+
 export const schemaCoreContributorRole = z.object({
   recipient: z
     .string()
@@ -71,6 +105,7 @@ export const schemaCoreContributorRole = z.object({
   durationUnit: z.enum(CORE_CONTRIBUTOR_DURATION_UNITS, {
     errorMap: () => ({ message: 'Please choose a duration unit.' }),
   }),
+  timeCommitmentPercent: schemaCoreContributorTimeCommitmentPercent,
   frequency: z.enum(CORE_CONTRIBUTOR_FREQUENCIES).optional(),
   compensationPeriod: z.enum(CORE_CONTRIBUTOR_COMPENSATION_PERIODS, {
     errorMap: () => ({

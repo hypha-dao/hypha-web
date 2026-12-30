@@ -130,6 +130,7 @@ export async function createCoreContributorRole(
       roleTitle: data.roleTitle.trim(),
       durationValue: data.durationValue,
       durationUnit: data.durationUnit,
+      timeCommitmentPercent: data.timeCommitmentPercent,
       frequency:
         data.frequency ??
         frequencyFromCompensationPeriod(data.compensationPeriod),

@@ -1,6 +1,7 @@
 import {
   normalizeCoreContributorResponsibilities,
   parseCoreContributorPayouts,
+  parseCoreContributorTimeCommitmentPercent,
 } from '@hypha-platform/core/space-core-contributors/form';
 import type {
   CatalogDiscoveryField,
@@ -127,6 +128,20 @@ export function validatePrepareInput(
     return 'voting_duration_seconds is required when auto_execution is false.';
   }
 
+  if (entry.key === 'core_contributor') {
+    // Optional here, so a draft can open before it is known. When it is
+    // given it has to be a real percent: the form would refuse it anyway.
+    const timeCommitment = fields.time_commitment_percent;
+    if (
+      timeCommitment !== undefined &&
+      timeCommitment !== null &&
+      timeCommitment !== '' &&
+      parseCoreContributorTimeCommitmentPercent(timeCommitment) === undefined
+    ) {
+      return 'time_commitment_percent must be a whole number from 1 to 100.';
+    }
+  }
+
   if (entry.key === 'issue_new_token') {
     const tokenForm = buildIssueNewTokenFormFromFields(fields);
     if (!tokenForm?.type) {
@@ -154,6 +169,12 @@ function buildCoreContributorFormFromFields(
   }
   if (fields.duration_unit !== undefined) {
     form.durationUnit = fields.duration_unit;
+  }
+  const timeCommitmentPercent = parseCoreContributorTimeCommitmentPercent(
+    fields.time_commitment_percent,
+  );
+  if (timeCommitmentPercent !== undefined) {
+    form.timeCommitmentPercent = timeCommitmentPercent;
   }
   if (fields.compensation_period !== undefined) {
     form.compensationPeriod = fields.compensation_period;

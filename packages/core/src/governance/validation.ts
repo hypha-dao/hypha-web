@@ -989,6 +989,7 @@ export const schemaCreateAgreementForm = z.object({
   roleTitle: z.string().optional(),
   durationValue: z.coerce.number().optional(),
   durationUnit: z.string().optional(),
+  timeCommitmentPercent: z.coerce.number().optional(),
   frequency: z.string().optional(),
   compensationPeriod: z.string().optional(),
   responsibilities: z.array(z.object({ text: z.string() })).optional(),

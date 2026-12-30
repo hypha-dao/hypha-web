@@ -46,6 +46,9 @@ export const CORE_CONTRIBUTOR_ROLE_TITLE_LIMIT = 80;
 export const CORE_CONTRIBUTOR_RESPONSIBILITY_LIMIT = 400;
 export const CORE_CONTRIBUTOR_RESPONSIBILITY_MAX = 20;
 export const CORE_CONTRIBUTOR_DURATION_VALUE_MAX = 120;
+/** Time commitment is a whole percent of full time, from 1 to 100. */
+export const CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN = 1;
+export const CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX = 100;
 
 export const CORE_CONTRIBUTOR_PROPOSAL_STATUS_SYNC_SOURCE =
   'core-contributor-proposal-status-sync';
@@ -83,6 +86,17 @@ export function isCoreContributorCompensationPeriod(
   return (
     typeof value === 'string' &&
     (CORE_CONTRIBUTOR_COMPENSATION_PERIODS as readonly string[]).includes(value)
+  );
+}
+
+export function isCoreContributorTimeCommitmentPercent(
+  value: unknown,
+): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN &&
+    value <= CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX
   );
 }
 

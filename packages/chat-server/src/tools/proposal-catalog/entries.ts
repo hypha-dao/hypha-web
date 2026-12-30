@@ -272,7 +272,7 @@ export const PROPOSAL_CATALOG: Record<string, ProposalCatalogEntry> = {
     prepareStrategy: 'prepare_governance_proposal',
     onChain: true,
     discoveryIntro:
-      'Collect the member, role title, duration, expected compensation (tokens and period), and responsibilities.',
+      'Collect the member, role title, duration, time commitment (percent of full time, 1 to 100), expected compensation (tokens and period), and responsibilities.',
     optionalFields: [
       {
         key: 'recipient',
@@ -304,6 +304,15 @@ export const PROPOSAL_CATALOG: Record<string, ProposalCatalogEntry> = {
         required: false,
         description: 'days, weeks, months, or years.',
         fieldType: 'string',
+        formSection: 'basics',
+      },
+      {
+        key: 'time_commitment_percent',
+        label: 'Time commitment',
+        required: false,
+        description:
+          'Share of full time the role takes: a whole number from 1 to 100 (percent). The form requires it before Publish.',
+        fieldType: 'percent',
         formSection: 'basics',
       },
       {

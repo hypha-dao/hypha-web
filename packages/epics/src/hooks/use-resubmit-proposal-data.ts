@@ -725,6 +725,11 @@ export const useResubmitProposalData = <
           setCc('roleTitle', cc.roleTitle);
           setCc('durationValue', cc.durationValue);
           setCc('durationUnit', cc.durationUnit);
+          // A role saved before time commitment existed carries none: the
+          // field stays empty, with no error until the member edits or submits.
+          if (cc.timeCommitmentPercent != null) {
+            setCc('timeCommitmentPercent', cc.timeCommitmentPercent);
+          }
           setCc('compensationPeriod', cc.compensationPeriod);
           if (Array.isArray(cc.payouts)) setCc('payouts', cc.payouts);
           if (Array.isArray(cc.responsibilities)) {
@@ -941,6 +946,12 @@ export const useResubmitProposalData = <
             'payouts',
             'responsibilities',
           );
+          if (
+            (parsed.coreContributorForm as Record<string, unknown>)
+              .timeCommitmentPercent != null
+          ) {
+            fieldsToTrigger.push('timeCommitmentPercent');
+          }
         }
         form.trigger(fieldsToTrigger as any[]);
 

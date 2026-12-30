@@ -1,3 +1,4 @@
+import { isCoreContributorTimeCommitmentPercent } from './constants';
 import type { CoreContributorRecord } from './types';
 
 export type CoreContributorTokenCatalogueItem = {
@@ -87,14 +88,37 @@ export function normalizeCoreContributorResponsibilities(
   return undefined;
 }
 
+/**
+ * A time commitment from the catalog or a stored role: a whole percent from
+ * 1 to 100, given as a number or as its digits. Anything else is dropped, so
+ * the form field stays empty for the member to fill in.
+ */
+export function parseCoreContributorTimeCommitmentPercent(
+  value: unknown,
+): number | undefined {
+  const parsed =
+    typeof value === 'string' && /^\d+$/.test(value.trim())
+      ? Number(value.trim())
+      : value;
+  return isCoreContributorTimeCommitmentPercent(parsed) ? parsed : undefined;
+}
+
+/**
+ * A role saved before time commitment existed has none: the key is left out,
+ * so a resubmit keeps that form field empty instead of filling in a value.
+ */
 export function coreContributorFormFromRecord(
   role: CoreContributorRecord,
 ): Record<string, unknown> {
+  const timeCommitmentPercent = parseCoreContributorTimeCommitmentPercent(
+    role.timeCommitmentPercent,
+  );
   return {
     recipient: role.person.address ?? '',
     roleTitle: role.roleTitle,
     durationValue: role.durationValue,
     durationUnit: role.durationUnit,
+    ...(timeCommitmentPercent !== undefined ? { timeCommitmentPercent } : {}),
     compensationPeriod: role.compensationPeriod,
     payouts: role.payouts,
     responsibilities: role.responsibilities.map((text) => ({ text })),

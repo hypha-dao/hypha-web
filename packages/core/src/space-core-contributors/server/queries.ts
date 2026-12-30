@@ -15,6 +15,7 @@ import {
   isCoreContributorDurationUnit,
   isCoreContributorFrequency,
   isCoreContributorStatus,
+  isCoreContributorTimeCommitmentPercent,
   type CoreContributorStatus,
 } from '../constants';
 import type {
@@ -141,6 +142,11 @@ function mapRow(
     roleTitle: row.roleTitle,
     durationValue: row.durationValue,
     durationUnit: row.durationUnit,
+    timeCommitmentPercent: isCoreContributorTimeCommitmentPercent(
+      row.timeCommitmentPercent,
+    )
+      ? row.timeCommitmentPercent
+      : null,
     frequency: isCoreContributorFrequency(row.frequency)
       ? row.frequency
       : 'monthly',

@@ -39,6 +39,7 @@ type CreateCoreContributorArg = z.infer<typeof schemaCreateAgreement> & {
   roleTitle: string;
   durationValue: number;
   durationUnit: CreateCoreContributorRoleInput['durationUnit'];
+  timeCommitmentPercent: number;
   frequency?: CreateCoreContributorRoleInput['frequency'];
   compensationPeriod: CreateCoreContributorRoleInput['compensationPeriod'];
   payouts: { amount: string; token: string }[];
@@ -242,6 +243,7 @@ export const useCreateCoreContributorOrchestrator = ({
               roleTitle: arg.roleTitle,
               durationValue: arg.durationValue,
               durationUnit: arg.durationUnit,
+              timeCommitmentPercent: arg.timeCommitmentPercent,
               frequency:
                 arg.frequency ??
                 frequencyFromCompensationPeriod(arg.compensationPeriod),

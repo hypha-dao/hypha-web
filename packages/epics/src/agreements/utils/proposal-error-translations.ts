@@ -83,6 +83,16 @@ const PROPOSAL_ERROR_KEY_MAP: Record<string, string> = {
   'Duration must be at least 1.': 'plugins.coreContributor.errors.durationMin',
   'Please choose a duration unit.':
     'plugins.coreContributor.errors.durationUnitRequired',
+  'Please enter a time commitment.':
+    'plugins.coreContributor.errors.timeCommitmentRequired',
+  'Time commitment must be a number.':
+    'plugins.coreContributor.errors.timeCommitmentNumber',
+  'Time commitment must be a whole number.':
+    'plugins.coreContributor.errors.timeCommitmentWhole',
+  'Time commitment must be at least 1%.':
+    'plugins.coreContributor.errors.timeCommitmentMin',
+  'Time commitment must be 100% or less.':
+    'plugins.coreContributor.errors.timeCommitmentMax',
   'Please choose how often compensation is paid.':
     'plugins.coreContributor.errors.frequencyRequired',
   'Please choose the period this compensation covers.':

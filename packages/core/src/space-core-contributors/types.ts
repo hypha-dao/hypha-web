@@ -31,6 +31,11 @@ export type CoreContributorRecord = {
   roleTitle: string;
   durationValue: number;
   durationUnit: CoreContributorDurationUnit;
+  /**
+   * Share of full time the role takes, a whole percent from 1 to 100. Null or
+   * absent on roles saved before the field existed: show nothing for those.
+   */
+  timeCommitmentPercent?: number | null;
   frequency: CoreContributorFrequency;
   compensationPeriod: CoreContributorCompensationPeriod;
   payouts: CoreContributorPayout[];
