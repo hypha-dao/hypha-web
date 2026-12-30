@@ -371,6 +371,47 @@ describe('roomMentionsWaiting', () => {
     });
   });
 
+  describe('newer messages in the room', () => {
+    it("lists a mention that the sender's later messages follow", () => {
+      // The retest: an own message from the day before, read up to there,
+      // then the mention and three more messages from the same person.
+      const events = [
+        message({ id: '$own', sender: SELF, ts: NOW - 27 * 60 * MINUTE }),
+        mention('$mention', NOW - 4 * MINUTE),
+        message({ id: '$f1', sender: ADA, ts: NOW - 3 * MINUTE, body: 'one' }),
+        message({ id: '$f2', sender: ADA, ts: NOW - 2 * MINUTE, body: 'two' }),
+        message({ id: '$f3', sender: ADA, ts: NOW - MINUTE, body: 'three' }),
+      ];
+      expect(ids(waiting(roomFor(events, { readUpTo: '$own' })))).toEqual([
+        '$mention',
+      ]);
+      expect(ids(waiting(roomFor(events)))).toEqual(['$mention']);
+    });
+
+    it('lists a mention with messages from several people after it', () => {
+      const events = [
+        mention('$mention', NOW - 30 * MINUTE),
+        ...Array.from({ length: 9 }, (_, index) =>
+          message({
+            id: `$later-${index}`,
+            sender: index % 2 === 0 ? BEN : ADA,
+            ts: NOW - (20 - index) * MINUTE,
+            body: `later ${index}`,
+          }),
+        ),
+      ];
+      expect(ids(waiting(roomFor(events)))).toEqual(['$mention']);
+    });
+
+    it('drops the mention once the viewer has read past the later messages', () => {
+      const events = [
+        mention('$mention', NOW - 4 * MINUTE),
+        message({ id: '$f1', sender: ADA, ts: NOW - 3 * MINUTE, body: 'one' }),
+      ];
+      expect(ids(waiting(roomFor(events, { readUpTo: '$f1' })))).toEqual([]);
+    });
+  });
+
   describe('read state and `keep`', () => {
     it('drops a mention at or before the read receipt', () => {
       const room = roomFor(
