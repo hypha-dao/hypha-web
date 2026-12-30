@@ -190,9 +190,16 @@ function possibleKinds(
   });
   if (!labelled || labelled.kind === 'untyped') return UNLABELLED_KINDS;
   // `spaces.chat_room_id` can also name the space's public room or that of its ecosystem.
-  return labelled.kind === 'space'
-    ? ['space', 'space-public', 'ecosystem']
-    : [labelled.kind];
+  if (labelled.kind === 'space') return ['space', 'space-public', 'ecosystem'];
+  // A Compass section and the proposal that changes it share one room: the label of the proposal
+  // comes first, and the room itself says which of the two it is.
+  if (
+    labelled.kind === 'proposal' &&
+    inbox.contexts.some((row) => row.roomId.trim() === roomId.trim())
+  ) {
+    return ['proposal', 'context'];
+  }
+  return [labelled.kind];
 }
 
 export type InboxRooms = {

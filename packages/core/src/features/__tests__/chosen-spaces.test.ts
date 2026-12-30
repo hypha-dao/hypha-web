@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * What a client gets in a space the person did NOT choose for it (#2785): only what the space's
@@ -487,6 +487,9 @@ describe.each([
     };
 
     beforeEach(() => {
+      // Only Date: what counts as recent uses it, and the requests need the real timers.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
       setLevels(3, 3);
       messagesInbox.context = {
         ...EMPTY_INBOX,
@@ -609,6 +612,9 @@ describe.each([
         },
       };
       messagesInbox.session = session;
+    });
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
     const chats = (grants: number[] | null) =>

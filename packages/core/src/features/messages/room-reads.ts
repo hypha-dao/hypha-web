@@ -69,24 +69,23 @@ export function boundedReads(
       try {
         return await request();
       } catch (error) {
-        if (
-          !(error instanceof MatrixRequestError) ||
-          error.status !== 429 ||
-          attempt >= READ_RETRIES_MAX
-        ) {
+        if (!(error instanceof MatrixRequestError) || error.status !== 429) {
           throw error;
         }
         const pause = Math.min(
           READ_RETRY_WAIT_MAX_MS,
           Math.max(0, error.retryAfterMs ?? READ_RETRY_WAIT_DEFAULT_MS),
         );
+        // Before giving up: the other reads of the session wait too, also after the last 429 of
+        // this one.
+        pausedUntil = Math.max(pausedUntil, Date.now() + pause);
+        if (attempt >= READ_RETRIES_MAX) throw error;
         if (Date.now() + pause >= until) {
           // The wait asked for does not fit: send nothing more, rather than press a homeserver
           // that is limiting the rate with the rooms still waiting.
           until = Date.now();
           throw error;
         }
-        pausedUntil = Math.max(pausedUntil, Date.now() + pause);
       }
     }
   };

@@ -592,6 +592,33 @@ describe('what a sync decides is what the rooms themselves would say', () => {
     expect(requests).toHaveLength(2);
   });
 
+  it('finds a Compass room that a proposal shares when the sync fails', async () => {
+    only('!compass:hs', {
+      type: HYPHA_ROOM_TYPES.context,
+      name: 'Mission',
+      members: [ME, ANA],
+      events: history('c', 1, NOW - HOUR),
+    });
+    only('!proposal:hs', {
+      type: HYPHA_ROOM_TYPES.proposal,
+      name: 'Proposal',
+      members: [ME, ANA],
+      events: history('p', 1, NOW - HOUR),
+    });
+    inbox.mockResolvedValue({
+      ...EMPTY_INBOX,
+      proposals: [label('!compass:hs'), label('!proposal:hs')],
+      contexts: [label('!compass:hs', { sectionKey: 'mission' })],
+    });
+    refuse = (kind) => (kind === 'sync' ? json({}, 502) : null);
+    const data = dataOf(await chats({ kind: 'context' }));
+    expect(data.items).toMatchObject([
+      { roomId: '!compass:hs', kind: 'context' },
+    ]);
+    // The database already says that the other room is only a proposal.
+    expect(askedAbout('!proposal:hs')).toEqual([]);
+  });
+
   it('asks a room whose history the person may not see in full', async () => {
     // Dendrite says `limited: false` when it left out events the person may not see.
     only('!dm:hs', {
