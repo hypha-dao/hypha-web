@@ -99,9 +99,10 @@ export interface LayoutInput {
   appUrl?: string;
 }
 
+// `.container`: `width:100%` lets it shrink on phones; its `width="600"` attribute is for Outlook, which ignores `max-width`.
 const STYLES = [
   'body{font-family:Arial,sans-serif;color:#333;background-color:#f9f9f9;margin:0;padding:0}',
-  '.container{max-width:600px;margin:0 auto;background-color:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 4px rgba(0,0,0,0.1)}',
+  '.container{width:100%;max-width:600px;margin:0 auto;background-color:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 4px rgba(0,0,0,0.1)}',
   '.header{background-color:#03081B;color:#fff;text-align:center;padding:20px 20px 10px}',
   '.content{padding:30px;text-align:center;font-size:16px;line-height:1.6}',
   '.preview{margin:16px 0;padding:12px 16px;background-color:#f1f1f1;border-radius:8px;color:#444;font-size:15px;line-height:1.5;text-align:left}',
