@@ -63,6 +63,12 @@ const PERSON = `did:test:v2-person-${RUN}`;
 const PERSON_ID = 8_000_000 + Number(RUN);
 const HYPHA_SPACE = `hypha-only-${RUN}`;
 const SECOND_SPACE = `second-only-${RUN}`;
+/** One number, two different people: the author in each database. */
+const AUTHOR_ID = 9_000_000 + Number(RUN);
+const HYPHA_AUTHOR = `did:test:v2-hypha-author-${RUN}`;
+const SECOND_AUTHOR = `did:test:v2-second-author-${RUN}`;
+const NO_PROFILE = `did:test:v2-no-profile-${RUN}`;
+const SPACE_ACTOR = `space:${AUTHOR_ID}`;
 
 describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
   'v2 reads on two channels (databases)',
@@ -78,6 +84,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
     };
     let buildMeV2: typeof import('../me').buildMeV2;
     let buildSpaceV2: typeof import('../spaces').buildSpaceV2;
+    let buildDocumentsListV2: typeof import('../documents').buildDocumentsListV2;
 
     const q = (text: string, values: unknown[] = []) =>
       platform.query(text, values);
@@ -98,6 +105,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       };
       ({ buildMeV2 } = await import('../me'));
       ({ buildSpaceV2 } = await import('../spaces'));
+      ({ buildDocumentsListV2 } = await import('../documents'));
 
       await q(
         `insert into people (id, sub, slug, name, surname, email, web3_address)
@@ -116,6 +124,47 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       await source.query(`insert into spaces (title, slug) values ($1, $1)`, [
         SECOND_SPACE,
       ]);
+
+      await q(
+        `insert into people (id, sub, slug, name, surname, nickname, avatar_url, email, web3_address)
+         values ($1, $2, $3, 'Hana', 'Hypha', null, null, $4, $5),
+                ($6, $7, $8, null, null, 'Nick', 'https://img.example/n.png', $9, $10)`,
+        [
+          AUTHOR_ID,
+          HYPHA_AUTHOR,
+          `v2-hana-${RUN}`,
+          `email-sentinel-h-${RUN}@example.org`,
+          `0xaddress-sentinel-h-${RUN}`,
+          AUTHOR_ID + 1_000_000,
+          SECOND_AUTHOR,
+          `v2-nick-${RUN}`,
+          `email-sentinel-n-${RUN}@example.org`,
+          `0xaddress-sentinel-n-${RUN}`,
+        ],
+      );
+      // The channel's rows: the subject only.
+      await source.query(
+        `insert into people (id, sub) values ($1, $2), ($3, $4), ($5, $6)`,
+        [
+          AUTHOR_ID,
+          SECOND_AUTHOR,
+          AUTHOR_ID + 1,
+          NO_PROFILE,
+          AUTHOR_ID + 2,
+          SPACE_ACTOR,
+        ],
+      );
+      const propose = (db: Pool, space: string, creator: number, n: number) =>
+        db.query(
+          `insert into documents (creator_id, space_id, title, slug, state, created_at)
+           select $1, id, 'Doc', $2, 'proposal', now() + $3 * interval '1 minute'
+             from spaces where slug = $4`,
+          [creator, `doc-${n}-${RUN}`, n, space],
+        );
+      await propose(platform, HYPHA_SPACE, AUTHOR_ID, 1);
+      await propose(source, SECOND_SPACE, AUTHOR_ID, 1);
+      await propose(source, SECOND_SPACE, AUTHOR_ID + 1, 2);
+      await propose(source, SECOND_SPACE, AUTHOR_ID + 2, 3);
 
       channelId = (
         await q(
@@ -157,10 +206,23 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         ]);
         await q(`delete from channels where id = $1`, [channelId]);
       }
+      for (const db of [platform, source])
+        await db?.query(`delete from documents where slug like $1`, [
+          `doc-%-${RUN}`,
+        ]);
       await q(`delete from spaces where slug = $1`, [HYPHA_SPACE]);
-      await q(`delete from people where sub = $1`, [PERSON]);
+      const people = [
+        PERSON,
+        HYPHA_AUTHOR,
+        SECOND_AUTHOR,
+        NO_PROFILE,
+        SPACE_ACTOR,
+      ];
+      await q(`delete from people where sub = any($1::text[])`, [people]);
       await source?.query(`delete from spaces where slug = $1`, [SECOND_SPACE]);
-      await source?.query(`delete from people where sub = $1`, [PERSON]);
+      await source?.query(`delete from people where sub = any($1::text[])`, [
+        people,
+      ]);
       await platform?.end();
       await source?.end();
     });
@@ -242,6 +304,57 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         ok: false,
         status: 404,
       });
+    });
+
+    const authors = async (clientId: string, spaceSlug: string) => {
+      const { result } = await as(clientId, (c, ch) =>
+        buildDocumentsListV2({ spaceSlug, direction: 'asc' }, c, ch),
+      );
+      if (!result.ok) throw new Error('not listed');
+      expect(JSON.stringify(result)).not.toContain('sentinel');
+      return result.body.data.map((item) => item.creator);
+    };
+
+    it("an author's names come from the central record, by subject and never by number", async () => {
+      expect(await authors(SECOND_APP, SECOND_SPACE)).toEqual([
+        {
+          sub: SECOND_AUTHOR,
+          displayName: 'Nick',
+          name: null,
+          surname: null,
+          nickname: 'Nick',
+          slug: `v2-nick-${RUN}`,
+          avatarUrl: 'https://img.example/n.png',
+          type: 'person',
+        },
+        // No central profile, and the row of a Space acting as a person.
+        null,
+        null,
+      ]);
+      expect(await authors(HYPHA_APP, HYPHA_SPACE)).toEqual([
+        {
+          sub: HYPHA_AUTHOR,
+          displayName: 'Hana Hypha',
+          name: 'Hana',
+          surname: 'Hypha',
+          nickname: null,
+          slug: `v2-hana-${RUN}`,
+          avatarUrl: null,
+          type: 'person',
+        },
+      ]);
+    });
+
+    it('more than 100 subjects are all read', async () => {
+      const { findPublicProfiles } = await import(
+        '../../../data-access/people'
+      );
+      const subs = Array.from({ length: 250 }, (_, i) => `none-${RUN}-${i}`);
+      subs[0] = HYPHA_AUTHOR;
+      subs[249] = SECOND_AUTHOR;
+      expect(
+        (await findPublicProfiles(subs)).map((profile) => profile.sub),
+      ).toEqual([HYPHA_AUTHOR, SECOND_AUTHOR]);
     });
 
     it("the person's row in the second channel is created at the first request, subject only", async () => {
