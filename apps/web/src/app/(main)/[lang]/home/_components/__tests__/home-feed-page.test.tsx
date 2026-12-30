@@ -898,6 +898,26 @@ describe('HomeFeedPage', () => {
   });
 
   describe('Relevant signals', () => {
+    it('counts in the heading the signals the list can show, as its footer does', () => {
+      // The feed holds fewer signals than the window has: 258 against 5 here.
+      gate.feed = homeFeed({
+        signals: {
+          total: 258,
+          items: [1, 2, 3, 4, 5].map((id) =>
+            homeSignal({ id, slug: `s-${id}`, title: `Signal ${id}` }),
+          ),
+        },
+      });
+      render(<HomeFeedPage lang="en" />);
+      const signals = widget('relevant-signals');
+      expect(
+        within(signals).getByRole('heading', { level: 2 }).textContent,
+      ).toBe('relevantSignalsTitle:{"count":5}');
+      expect(
+        within(signals).getByTestId('home-load-more-count').textContent,
+      ).toBe('showingCount:{"shown":2,"total":5}');
+    });
+
     it('ranks signals assigned to the viewer, then the closest deadline, then the latest activity', () => {
       gate.feed = homeFeed({
         signals: {

@@ -264,11 +264,7 @@ export function HomeMemberSections({
             lang={lang}
             slot={slot}
             signals={signals}
-            total={
-              spaceFiltered
-                ? signals.length
-                : Math.max(feed.signals.total, signals.length)
-            }
+            total={signals.length}
             failed={failed.has('signals')}
             spaceFiltered={spaceFiltered}
             onClearSpaces={clearSpaces}

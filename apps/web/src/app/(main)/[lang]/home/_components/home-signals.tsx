@@ -309,7 +309,7 @@ export function HomeSignalsWidget({
   slot: HomeWidgetSlot;
   /** Ranked, in the chosen spaces. */
   signals: MemberHomeSignal[];
-  /** The count in the title: every signal in the window, or the filtered ones. */
+  /** The count in the title: the signals this list can show, as its footer counts. */
   total: number;
   failed: boolean;
   spaceFiltered: boolean;
