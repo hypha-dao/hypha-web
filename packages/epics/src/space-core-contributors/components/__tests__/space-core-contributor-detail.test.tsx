@@ -17,7 +17,10 @@ type Detail = {
   updates: [];
 };
 
-const current: { detail: Detail | null } = { detail: null };
+const current: { detail: Detail | null; error: Error | null } = {
+  detail: null,
+  error: null,
+};
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
@@ -81,7 +84,7 @@ vi.mock('../../hooks/use-space-core-contributors', () => ({
   useSpaceCoreContributorDetail: () => ({
     detail: current.detail,
     isLoading: false,
-    error: null,
+    error: current.error,
     refresh: vi.fn(),
   }),
 }));
@@ -185,7 +188,49 @@ function detailWith(
 
 afterEach(() => {
   current.detail = null;
+  current.error = null;
   cleanup();
+});
+
+describe('SpaceCoreContributorDetail back link', () => {
+  const OVERVIEW_HREF = '/en/dho/vault-test/overview';
+
+  function backLink() {
+    return screen.getByRole('link', { name: 'backToOverview' });
+  }
+
+  it('goes back to the space overview, not to the core contributors list', () => {
+    current.detail = detailWith([active, expired]);
+    render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    expect(backLink().getAttribute('href')).toBe(OVERVIEW_HREF);
+    expect(screen.queryByText('backToList')).toBeNull();
+    const hrefs = screen
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'));
+    expect(hrefs).not.toContain('/en/dho/vault-test/core-contributors');
+  });
+
+  it('goes back to the space overview when the person has no role here', () => {
+    render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    expect(screen.getByText('notFound')).toBeTruthy();
+    expect(backLink().getAttribute('href')).toBe(OVERVIEW_HREF);
+  });
+
+  it('goes back to the space overview when the page fails to load', () => {
+    current.error = new Error('offline');
+    render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    expect(screen.getByText('loadError')).toBeTruthy();
+    expect(backLink().getAttribute('href')).toBe(OVERVIEW_HREF);
+  });
 });
 
 describe('SpaceCoreContributorDetail role details toggle', () => {

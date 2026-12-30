@@ -3,7 +3,6 @@
 import {
   coreContributorDisplayName,
   sortCoreContributorRolesForHistory,
-  spaceCoreContributorsHref,
   type CoreContributorRecord,
   type CoreContributorUpdateRecord,
 } from '@hypha-platform/core/client';
@@ -100,7 +99,8 @@ export function SpaceCoreContributorDetail({
     personSlug,
   });
   const home = `/${locale}/dho/${spaceSlug}`;
-  const listHref = spaceCoreContributorsHref(locale, spaceSlug);
+  // Back always returns to this space's overview, wherever the visit began.
+  const overviewHref = `${home}/overview`;
   const activeRoles = (detail?.roles ?? []).filter(
     (role) => role.status === 'active',
   );
@@ -136,7 +136,7 @@ export function SpaceCoreContributorDetail({
           {t('retry')}
         </Button>
         <Button asChild variant="outline" className="w-fit">
-          <Link href={listHref}>{t('backToList')}</Link>
+          <Link href={overviewHref}>{t('backToOverview')}</Link>
         </Button>
       </div>
     );
@@ -147,7 +147,7 @@ export function SpaceCoreContributorDetail({
       <div className="flex flex-col gap-4 py-4">
         <p className="text-2 text-neutral-11">{t('notFound')}</p>
         <Button asChild variant="outline" className="w-fit">
-          <Link href={listHref}>{t('backToList')}</Link>
+          <Link href={overviewHref}>{t('backToOverview')}</Link>
         </Button>
       </div>
     );
@@ -156,9 +156,9 @@ export function SpaceCoreContributorDetail({
   return (
     <div className="flex w-full min-w-0 flex-col gap-6 py-4">
       <Button asChild variant="ghost" className="w-fit px-0">
-        <Link href={listHref} className="inline-flex items-center gap-2">
+        <Link href={overviewHref} className="inline-flex items-center gap-2">
           <ArrowLeft className="size-4" strokeWidth={1.5} />
-          {t('backToList')}
+          {t('backToOverview')}
         </Link>
       </Button>
       <CoreContributorPersonHeader person={detail.person} />
