@@ -15,6 +15,8 @@ export type RsvpFailure = {
 };
 export type RsvpAnswer<T> = { ok: true; value: T } | RsvpFailure;
 
+export type RsvpFile = { filename: string; content: Blob };
+
 export type RsvpApi = {
   event(langs: readonly string[]): Promise<RsvpAnswer<PublicRsvpEvent>>;
   me(): Promise<RsvpAnswer<MyRsvp>>;
@@ -25,6 +27,8 @@ export type RsvpApi = {
     firstName: string;
     lastName: string;
   }): Promise<RsvpAnswer<unknown>>;
+  /** Every RSVP of the event as a file, for its organisers. */
+  exportAll(): Promise<RsvpAnswer<RsvpFile>>;
 };
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -39,14 +43,22 @@ async function tokenFrom(getToken: () => Promise<string | null>) {
   return null;
 }
 
+async function fileOf(response: Response): Promise<RsvpFile> {
+  const name = /filename="([^"]+)"/.exec(
+    response.headers.get('Content-Disposition') ?? '',
+  )?.[1];
+  return { filename: name ?? 'rsvps.csv', content: await response.blob() };
+}
+
 async function call<T>(
   url: string,
   init: RequestInit = {},
+  read: (response: Response) => Promise<T> = (response) => response.json(),
 ): Promise<RsvpAnswer<T>> {
   try {
     const response = await fetch(url, { cache: 'no-store', ...init });
+    if (response.ok) return { ok: true, value: await read(response) };
     const body = await response.json();
-    if (response.ok) return { ok: true, value: body as T };
     const retryAfter = Number(response.headers.get('Retry-After'));
     return {
       ok: false,
@@ -68,10 +80,11 @@ export function createRsvpApi(
     url: string,
     method = 'GET',
     body?: unknown,
+    read?: (response: Response) => Promise<T>,
   ): Promise<RsvpAnswer<T>> {
     const token = await tokenFrom(getToken);
     if (!token) return { ok: false, error: 'unauthorized' };
-    return call<T>(url, {
+    const init = {
       method,
       headers: {
         Authorization: `Bearer ${token}`,
@@ -80,7 +93,8 @@ export function createRsvpApi(
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
-    });
+    };
+    return call<T>(url, init, read);
   }
   return {
     event: (langs) =>
@@ -90,5 +104,6 @@ export function createRsvpApi(
     joinLive: () => signedIn(`${base}/me`, 'PATCH', { attendance: 'both' }),
     createProfile: (names) =>
       signedIn('/api/v1/people/me/profile', 'POST', names),
+    exportAll: () => signedIn(`${base}/export`, 'GET', undefined, fileOf),
   };
 }

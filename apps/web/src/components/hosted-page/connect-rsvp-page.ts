@@ -9,6 +9,8 @@ import {
  * What a hosted page can do with the RSVP form, with attributes and no script:
  *
  *   <div data-hypha-rsvp></div>                   the form goes here
+ *   <div data-hypha-rsvp-export></div>            optional: where the event's organisers get the link
+ *                                                 to download the RSVPs. Empty for anyone else
  *   <a href="#rsvp" data-rsvp-attendance="live">  goes to the form with that choice set
  *                                                 (`live`, `recording` or `both`)
  *   <button data-rsvp-option="question:option">   ticks and unticks that answer. While ticked it has

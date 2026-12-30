@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   saveMyRsvp: vi.fn(),
   joinMyRsvpLive: vi.fn(),
   getRsvpCalendarFile: vi.fn(),
+  getRsvpExport: vi.fn(),
   verifyPrivyAuthToken: vi.fn(),
 }));
 const { sendRsvpEmailLater } = vi.hoisted(() => ({
@@ -36,6 +37,7 @@ vi.mock('@web/lib/bank-customers/authenticate-bank-customer-request', () => ({
 }));
 
 import { GET as getEvent } from '../route';
+import { GET as getExport } from '../export/route';
 import { GET as getCalendar } from '../calendar/[token]/route';
 import {
   GET as getMine,
@@ -102,6 +104,61 @@ describe('GET /api/v1/rsvp/[eventSlug]', () => {
     const res = await getEvent(request(null), context);
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'event_not_found' });
+  });
+});
+
+describe('GET /api/v1/rsvp/[eventSlug]/export', () => {
+  const log = vi.spyOn(console, 'info');
+  beforeEach(() => {
+    log.mockImplementation(() => {});
+  });
+  afterAll(() => {
+    log.mockRestore();
+  });
+
+  it('gives an organiser the file, and logs who took it but nothing in it', async () => {
+    mocks.getRsvpExport.mockResolvedValue({
+      ok: true,
+      value: {
+        csv: 'guest-sentinel',
+        filename: 'rsvps-episode-2027-01-10.csv',
+        personId: 9,
+        rows: 2,
+      },
+    });
+    const res = await getExport(request('organiser'), context);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('guest-sentinel');
+    expect(res.headers.get('Content-Type')).toBe('text/csv; charset=utf-8');
+    expect(res.headers.get('Content-Disposition')).toBe(
+      'attachment; filename="rsvps-episode-2027-01-10.csv"',
+    );
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(mocks.getRsvpExport).toHaveBeenCalledWith(
+      { eventSlug: 'episode', sub: 'did:privy:organiser' },
+      { db: 'db-sentinel' },
+    );
+    expect(log.mock.calls).toEqual([
+      ['[rsvp] export', { event: 'episode', personId: 9, rows: 2 }],
+    ]);
+  });
+
+  it.each([null, 'expired'])('refuses a visitor (%s)', async (account) => {
+    const res = await getExport(request(account), context);
+    expect(res.status).toBe(401);
+    expect(mocks.getRsvpExport).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['not_organiser', 403],
+    ['event_not_found', 404],
+  ])('answers %s with %i and nothing else', async (error, status) => {
+    mocks.getRsvpExport.mockResolvedValue({ ok: false, error });
+    const res = await getExport(request('guest'), context);
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error });
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(log).not.toHaveBeenCalled();
   });
 });
 

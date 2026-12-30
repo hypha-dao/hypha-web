@@ -44,6 +44,18 @@ describe('prepareHostedPage', () => {
     expect(shadowHtml).not.toContain('<title>');
   });
 
+  it('has a place for the export only where the page wants it, before the form too', () => {
+    const { shadowHtml } = prepareHostedPage(
+      '<body><div data-hypha-rsvp-export=""></div><div data-hypha-rsvp=""></div></body>',
+    );
+    expect(shadowHtml).toContain(
+      '<div data-hypha-rsvp-export=""><slot name="hypha-rsvp-export"></slot></div><div data-hypha-rsvp=""><slot name="hypha-rsvp"></slot></div>',
+    );
+    expect(() =>
+      prepareHostedPage('<body><div data-hypha-rsvp-export></div></body>'),
+    ).toThrow('data-hypha-rsvp');
+  });
+
   it('refuses a page without a place for the form', () => {
     expect(() => prepareHostedPage('<body><p>Hi</p></body>')).toThrow(
       'data-hypha-rsvp',

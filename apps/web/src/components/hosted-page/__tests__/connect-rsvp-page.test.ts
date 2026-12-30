@@ -25,6 +25,7 @@ const STATE: RsvpChangeDetail = {
   },
   editable: true,
   registered: false,
+  organiser: false,
 };
 
 let root: ShadowRoot;
