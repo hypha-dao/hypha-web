@@ -415,6 +415,7 @@ export function HomeLoadMoreList<T>({
   step = HOME_LOAD_MORE_STEP,
   resetKey = '',
   framed = false,
+  pending = false,
 }: {
   items: readonly T[];
   itemKey: (item: T) => string;
@@ -426,6 +427,8 @@ export function HomeLoadMoreList<T>({
   resetKey?: string;
   /** Rows without their own border, inside one frame (the Calls rows). */
   framed?: boolean;
+  /** More items are still being read: no footer, its total would be wrong. */
+  pending?: boolean;
 }) {
   const t = useTranslations('HomeFeed');
   const [state, setState] = useState({ shown: initial, resetKey });
@@ -455,7 +458,7 @@ export function HomeLoadMoreList<T>({
           </li>
         ))}
       </ul>
-      {items.length > initial ? (
+      {items.length > initial && !pending ? (
         <div className="-mt-px flex min-w-0 items-center justify-between gap-3 border border-border bg-muted/40 px-5 py-3">
           <p
             className="text-[12px] text-muted-foreground"

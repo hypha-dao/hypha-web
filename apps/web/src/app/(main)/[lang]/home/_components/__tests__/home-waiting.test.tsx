@@ -338,6 +338,41 @@ describe('HomeWaitingWidget', () => {
     expect(tab('mentions').textContent).toBe('filterMentions(1)');
   });
 
+  it('hides the Showing X of Y footer until mentions are read', () => {
+    const proposals = [1, 2, 3, 4, 5].map((id) =>
+      homeProposal({ id, slug: `p-${id}` }),
+    );
+    render(widget({ proposals, mentionsStatus: 'loading' }));
+    // The total would grow once mentions arrive, so nothing is claimed yet.
+    expect(screen.getAllByTestId('home-proposal-row')).toHaveLength(3);
+    expect(screen.queryByTestId('home-load-more-count')).toBeNull();
+    expect(screen.queryByTestId('home-load-more')).toBeNull();
+    // Proposals alone do not depend on mentions.
+    fireEvent.click(tab('proposals'));
+    expect(screen.getByTestId('home-load-more-count').textContent).toBe(
+      'showingCount:{"shown":3,"total":5}',
+    );
+    cleanup();
+
+    render(
+      widget({
+        proposals,
+        mentions: [homeMention(), homeMention({ id: '$mention-2' })],
+        mentionsStatus: 'ready',
+      }),
+    );
+    expect(screen.getByTestId('home-load-more-count').textContent).toBe(
+      'showingCount:{"shown":3,"total":7}',
+    );
+    expect(screen.getByTestId('home-load-more')).toBeTruthy();
+    cleanup();
+
+    render(widget({ proposals, mentionsStatus: 'unavailable' }));
+    expect(screen.getByTestId('home-load-more-count').textContent).toBe(
+      'showingCount:{"shown":3,"total":5}',
+    );
+  });
+
   it('does not claim mentions are answered while they are unavailable or loading', () => {
     render(widget({ proposals: [], mentionsStatus: 'unavailable' }));
     expect(screen.getByTestId('home-nothing-waiting').textContent).toBe(

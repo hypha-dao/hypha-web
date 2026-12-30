@@ -227,6 +227,7 @@ export function HomeWaitingWidget({
           itemKey={(item) => item.key}
           label={t('waitingList')}
           resetKey={filter}
+          pending={mentionsLoading && filter !== 'proposals'}
           renderItem={(item) =>
             item.kind === 'proposal' ? (
               <HomeProposalRow
