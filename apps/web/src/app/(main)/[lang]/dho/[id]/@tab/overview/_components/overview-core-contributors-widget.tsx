@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { UsersRound } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useNow, useTranslations } from 'next-intl';
 import {
-  countPastCoreContributorRoles,
-  groupActiveCoreContributorsByPerson,
+  selectRecentlyActiveCoreContributors,
   spaceCoreContributorCreateHref,
   spaceCoreContributorDetailHref,
   spaceCoreContributorsHref,
@@ -23,8 +22,12 @@ import {
   OverviewEmptyState,
   OverviewQuiet,
   OverviewRowsSkeleton,
+  OverviewSeeMoreButton,
   OverviewSectionHeader,
 } from './overview-ops-chrome';
+
+/** The widget is a teaser: the full list sits behind See more. */
+const OVERVIEW_CARD_LIMIT = 2;
 
 type OverviewCoreContributorsWidgetProps = {
   spaceSlug: string;
@@ -42,6 +45,8 @@ export function OverviewCoreContributorsWidget({
   placement = 'main',
 }: OverviewCoreContributorsWidgetProps) {
   const t = useTranslations('OverviewOps');
+  const format = useFormatter();
+  const now = useNow({ updateInterval: 60_000 });
   const { person } = useMe();
   const { overview, isLoading, error } = useSpaceCoreContributors(spaceSlug);
   const { persons, isLoading: membersLoading } = useMembers({
@@ -52,9 +57,11 @@ export function OverviewCoreContributorsWidget({
     !membersLoading &&
     person?.id != null &&
     (persons.data ?? []).some((member) => member.id === person.id);
-  const contributors = overview?.contributors ?? [];
-  const cards = groupActiveCoreContributorsByPerson(contributors);
-  const pastCount = countPastCoreContributorRoles(contributors);
+  const cards = selectRecentlyActiveCoreContributors(
+    overview?.contributors ?? [],
+    overview?.latestUpdateAtByPersonId,
+    OVERVIEW_CARD_LIMIT,
+  );
   useOverviewOpeningHold('overview-core-contributors', isLoading);
   const createHref = spaceCoreContributorCreateHref(lang, spaceSlug);
 
@@ -63,6 +70,12 @@ export function OverviewCoreContributorsWidget({
       <OverviewSectionHeader
         icon={UsersRound}
         title={title ?? t('coreContributorsTitle')}
+        actions={
+          <OverviewSeeMoreButton
+            href={spaceCoreContributorsHref(lang, spaceSlug, 'all')}
+            label={t('coreContributorsSeeMore')}
+          />
+        }
       />
       {isLoading ? (
         <OverviewRowsSkeleton rows={4} />
@@ -104,29 +117,36 @@ export function OverviewCoreContributorsWidget({
               : 'grid-cols-1 md:grid-cols-2',
           )}
         >
-          {cards.map((card) => (
-            <div key={card.person.id} className="flex h-full min-w-0 flex-col">
-              <CoreContributorOverviewCard
-                card={card}
-                href={spaceCoreContributorDetailHref(
-                  lang,
-                  spaceSlug,
-                  card.person.slug,
-                )}
-              />
-            </div>
-          ))}
+          {cards.map((card) => {
+            // A clock a little behind the server never reads as "in 5 seconds".
+            const updatedMs = card.latestUpdateAt
+              ? Math.min(Date.parse(card.latestUpdateAt), now.getTime())
+              : null;
+            return (
+              <div
+                key={card.person.id}
+                className="flex h-full min-w-0 flex-col"
+              >
+                <CoreContributorOverviewCard
+                  card={card}
+                  href={spaceCoreContributorDetailHref(
+                    lang,
+                    spaceSlug,
+                    card.person.slug,
+                  )}
+                  lastUpdateLabel={
+                    updatedMs == null
+                      ? null
+                      : t('coreContributorsLastUpdate', {
+                          when: format.relativeTime(new Date(updatedMs), now),
+                        })
+                  }
+                />
+              </div>
+            );
+          })}
         </div>
       )}
-      {!isLoading && !error && pastCount > 0 ? (
-        <Link
-          href={spaceCoreContributorsHref(lang, spaceSlug, 'past')}
-          className="w-fit text-1 text-neutral-11 hover:text-foreground"
-          data-testid="core-contributors-past-link"
-        >
-          {t('coreContributorsPastRoles', { count: pastCount })}
-        </Link>
-      ) : null}
     </section>
   );
 }

@@ -37,12 +37,6 @@ export function isPastCoreContributorRole(role: {
   return role.status === 'expired';
 }
 
-export function countPastCoreContributorRoles(
-  contributors: readonly CoreContributorRecord[],
-): number {
-  return contributors.filter(isPastCoreContributorRole).length;
-}
-
 function groupByPerson(
   contributors: readonly CoreContributorRecord[],
 ): CoreContributorPersonCard[] {
@@ -101,6 +95,49 @@ export function groupCoreContributorsForList(
   if (status === 'active') return { active, past: [] };
   if (status === 'past') return { active: [], past };
   return { active, past };
+}
+
+export type CoreContributorRecentCard = CoreContributorPersonCard & {
+  /** Latest activity update in this space (ISO time), null when there is none. */
+  latestUpdateAt: string | null;
+};
+
+function updateTimeMs(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? null : time;
+}
+
+/**
+ * Overview widget: active contributors, whoever posted an activity update most
+ * recently first, capped. People with no update follow everyone who has one.
+ * Equal times and the no-update group order by person id, so the result never
+ * depends on the order the roles arrive in.
+ */
+export function selectRecentlyActiveCoreContributors(
+  contributors: readonly CoreContributorRecord[],
+  latestUpdateAtByPersonId: Readonly<Record<number, string>> | null | undefined,
+  limit = 2,
+): CoreContributorRecentCard[] {
+  const ranked = groupActiveCoreContributorsByPerson(contributors).map(
+    (card) => {
+      const latestUpdateAt = latestUpdateAtByPersonId?.[card.person.id] ?? null;
+      const time = updateTimeMs(latestUpdateAt);
+      return {
+        time,
+        card: { ...card, latestUpdateAt: time == null ? null : latestUpdateAt },
+      };
+    },
+  );
+  ranked.sort((a, b) => {
+    if (a.time !== b.time) {
+      if (a.time == null) return 1;
+      if (b.time == null) return -1;
+      return b.time - a.time;
+    }
+    return a.card.person.id - b.card.person.id;
+  });
+  return ranked.slice(0, Math.max(0, limit)).map((entry) => entry.card);
 }
 
 function historyTimeMs(role: CoreContributorRecord): number {

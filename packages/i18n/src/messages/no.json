@@ -6234,13 +6234,14 @@
     "liquidTreasurySeeMore": "Se mer",
     "liquidTreasuryError": "Treasury ble ikke lastet.",
     "coreContributorsTitle": "Kjernebidragsytere",
+    "coreContributorsSeeMore": "Se mer",
     "coreContributorsOpen": "Åpne rolle",
+    "coreContributorsLastUpdate": "Siste oppdatering {when}",
     "coreContributorsEmpty": "Ingen kjernebidragsytere ennå",
     "coreContributorsEmptyBody": "Når et kjernebidragsyterforslag vedtas, vises medlemmet her med rollen.",
     "coreContributorsCreate": "Foreslå en rolle",
     "coreContributorsSeeAgreements": "Se avtaler",
-    "coreContributorsError": "Kjernebidragsytere ble ikke lastet.",
-    "coreContributorsPastRoles": "Tidligere roller ({count})"
+    "coreContributorsError": "Kjernebidragsytere ble ikke lastet."
   },
   "Landing": {
     "brand": "Hypha",

@@ -39,9 +39,12 @@ function formatRoleTerm(
 export function CoreContributorOverviewCard({
   card,
   href,
+  lastUpdateLabel,
 }: {
   card: CoreContributorPersonCardModel;
   href: string;
+  /** Overview widget only, e.g. "Last update 2 hours ago". Left out when empty. */
+  lastUpdateLabel?: string | null;
 }) {
   const t = useTranslations('OverviewOps');
   const name = coreContributorDisplayName(card.person);
@@ -73,8 +76,16 @@ export function CoreContributorOverviewCard({
           </p>
         </div>
       </div>
-      <div className="mt-auto flex min-w-0 items-center justify-end gap-2 border-t border-border pt-4">
-        <span className="inline-flex shrink-0 items-center gap-1 text-1 text-neutral-11">
+      <div className="mt-auto flex min-w-0 items-center gap-2 border-t border-border pt-4">
+        {lastUpdateLabel ? (
+          <span
+            className="min-w-0 truncate text-1 text-neutral-11"
+            data-testid="core-contributor-last-update"
+          >
+            {lastUpdateLabel}
+          </span>
+        ) : null}
+        <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-1 text-neutral-11">
           {t('coreContributorsOpen')}
           <ArrowRight className="size-3.5" strokeWidth={1.5} aria-hidden />
         </span>

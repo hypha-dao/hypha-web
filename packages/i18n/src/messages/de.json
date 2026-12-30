@@ -6232,13 +6232,14 @@
     "liquidTreasurySeeMore": "Mehr anzeigen",
     "liquidTreasuryError": "Treasury konnte nicht geladen werden.",
     "coreContributorsTitle": "Kernbeitragende",
+    "coreContributorsSeeMore": "Mehr anzeigen",
     "coreContributorsOpen": "Rolle öffnen",
+    "coreContributorsLastUpdate": "Letztes Update {when}",
     "coreContributorsEmpty": "Noch keine Kernbeitragenden",
     "coreContributorsEmptyBody": "Wird ein Kernbeitragenden-Vorschlag angenommen, erscheint das Mitglied hier mit seiner Rolle.",
     "coreContributorsCreate": "Rolle vorschlagen",
     "coreContributorsSeeAgreements": "Vereinbarungen ansehen",
-    "coreContributorsError": "Kernbeitragende konnten nicht geladen werden.",
-    "coreContributorsPastRoles": "Frühere Rollen ({count})"
+    "coreContributorsError": "Kernbeitragende konnten nicht geladen werden."
   },
   "Landing": {
     "brand": "Hypha",

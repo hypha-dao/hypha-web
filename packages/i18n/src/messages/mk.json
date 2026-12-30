@@ -6216,13 +6216,14 @@
     "liquidTreasurySeeMore": "Види повеќе",
     "liquidTreasuryError": "Трезорот не се вчита.",
     "coreContributorsTitle": "Главни соработници",
+    "coreContributorsSeeMore": "Види повеќе",
     "coreContributorsOpen": "Отвори улога",
+    "coreContributorsLastUpdate": "Последно ажурирање {when}",
     "coreContributorsEmpty": "Сè уште нема главни соработници",
     "coreContributorsEmptyBody": "Кога ќе се прифати предлог за главен соработник, членот се појавува овде со улогата.",
     "coreContributorsCreate": "Предложи улога",
     "coreContributorsSeeAgreements": "Види договори",
-    "coreContributorsError": "Главните соработници не се вчитаа.",
-    "coreContributorsPastRoles": "Минати улоги ({count})"
+    "coreContributorsError": "Главните соработници не се вчитаа."
   },
   "Landing": {
     "brand": "Hypha",

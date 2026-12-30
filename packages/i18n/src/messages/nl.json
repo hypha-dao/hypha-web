@@ -6235,13 +6235,14 @@
     "liquidTreasurySeeMore": "Meer bekijken",
     "liquidTreasuryError": "Treasury is niet geladen.",
     "coreContributorsTitle": "Kernbijdragers",
+    "coreContributorsSeeMore": "Meer bekijken",
     "coreContributorsOpen": "Rol openen",
+    "coreContributorsLastUpdate": "Laatste update {when}",
     "coreContributorsEmpty": "Nog geen kernbijdragers",
     "coreContributorsEmptyBody": "Als een kernbijdrager-voorstel is aangenomen, verschijnt het lid hier met de rol.",
     "coreContributorsCreate": "Stel een rol voor",
     "coreContributorsSeeAgreements": "Bekijk overeenkomsten",
-    "coreContributorsError": "Kernbijdragers zijn niet geladen.",
-    "coreContributorsPastRoles": "Eerdere rollen ({count})"
+    "coreContributorsError": "Kernbijdragers zijn niet geladen."
   },
   "Landing": {
     "brand": "Hypha",

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lte, max, sql } from 'drizzle-orm';
 import {
   documents,
   people,
@@ -306,6 +306,35 @@ export async function listSpaceCoreContributorUpdates(
     .limit(Math.max(limit, 1));
 
   return { items: rows.map(mapUpdate), total };
+}
+
+/**
+ * When each person last posted an activity update in a space (ISO time), keyed
+ * by person id. One grouped read for the whole space, so a caller never reads
+ * updates person by person. A person with no update has no entry.
+ */
+export async function listSpaceCoreContributorLatestUpdateTimes(
+  { spaceId }: { spaceId: number },
+  { db }: DbConfig,
+): Promise<Record<number, string>> {
+  const rows = await db
+    .select({
+      personId: spaceCoreContributorUpdates.personId,
+      latestUpdateAt: max(spaceCoreContributorUpdates.createdAt),
+    })
+    .from(spaceCoreContributorUpdates)
+    .where(eq(spaceCoreContributorUpdates.spaceId, spaceId))
+    .groupBy(spaceCoreContributorUpdates.personId);
+
+  const latestUpdateAtByPersonId: Record<number, string> = {};
+  for (const row of rows) {
+    const latestUpdateAt = row.latestUpdateAt
+      ? new Date(row.latestUpdateAt)
+      : null;
+    if (!latestUpdateAt || Number.isNaN(latestUpdateAt.getTime())) continue;
+    latestUpdateAtByPersonId[row.personId] = latestUpdateAt.toISOString();
+  }
+  return latestUpdateAtByPersonId;
 }
 
 export async function getSpaceCoreContributorByDocumentId(

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { spaceCoreContributorsHref } from '../href';
 import {
-  countPastCoreContributorRoles,
   groupCoreContributorsForList,
   groupPastCoreContributorsByPerson,
   parseCoreContributorListStatus,
   roleMatchesCoreContributorListStatus,
+  selectRecentlyActiveCoreContributors,
   sortCoreContributorRolesForHistory,
 } from '../list';
 import type { CoreContributorRecord } from '../types';
@@ -103,13 +103,6 @@ describe('parseCoreContributorListStatus', () => {
   });
 });
 
-describe('countPastCoreContributorRoles', () => {
-  it('counts expired roles only, not proposed or rejected', () => {
-    expect(countPastCoreContributorRoles(mixed)).toBe(2);
-    expect(countPastCoreContributorRoles([])).toBe(0);
-  });
-});
-
 describe('groupPastCoreContributorsByPerson', () => {
   it('omits proposed and rejected, groups people, and sorts newest-ended first', () => {
     const cards = groupPastCoreContributorsByPerson(mixed);
@@ -192,6 +185,133 @@ describe('sortCoreContributorRolesForHistory', () => {
       'No start',
       'Oldest',
     ]);
+  });
+});
+
+describe('selectRecentlyActiveCoreContributors', () => {
+  const steward = role({ id: 1, personId: 1, title: 'Steward' });
+  const facilitator = role({ id: 2, personId: 2, title: 'Facilitator' });
+  const treasurer = role({ id: 3, personId: 3, title: 'Treasurer' });
+  const scribe = role({ id: 4, personId: 4, title: 'Scribe' });
+  const four = [steward, facilitator, treasurer, scribe];
+
+  const slugs = (cards: { person: { slug: string } }[]) =>
+    cards.map((card) => card.person.slug);
+
+  it('keeps the two people who posted an update most recently, newest first', () => {
+    const cards = selectRecentlyActiveCoreContributors(four, {
+      1: '2026-06-10T09:00:00.000Z',
+      2: '2026-06-15T10:00:00.000Z',
+      3: '2026-06-15T11:59:00.000Z',
+      4: '2026-06-01T00:00:00.000Z',
+    });
+    expect(slugs(cards)).toEqual(['person-3', 'person-2']);
+    expect(cards.map((card) => card.latestUpdateAt)).toEqual([
+      '2026-06-15T11:59:00.000Z',
+      '2026-06-15T10:00:00.000Z',
+    ]);
+  });
+
+  it('puts people with no update after everyone who has one', () => {
+    const cards = selectRecentlyActiveCoreContributors(
+      four,
+      { 4: '2020-01-01T00:00:00.000Z' },
+      4,
+    );
+    expect(slugs(cards)).toEqual([
+      'person-4',
+      'person-1',
+      'person-2',
+      'person-3',
+    ]);
+    expect(cards.map((card) => card.latestUpdateAt)).toEqual([
+      '2020-01-01T00:00:00.000Z',
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('breaks equal update times by person id, whatever order the roles arrive in', () => {
+    const sameTime = {
+      1: '2026-06-15T10:00:00.000Z',
+      2: '2026-06-15T10:00:00.000Z',
+      3: '2026-06-15T10:00:00.000Z',
+      4: '2026-06-15T10:00:00.000Z',
+    };
+    const expected = ['person-1', 'person-2', 'person-3', 'person-4'];
+    expect(
+      slugs(selectRecentlyActiveCoreContributors(four, sameTime, 4)),
+    ).toEqual(expected);
+    expect(
+      slugs(
+        selectRecentlyActiveCoreContributors(
+          [scribe, facilitator, steward, treasurer],
+          sameTime,
+          4,
+        ),
+      ),
+    ).toEqual(expected);
+  });
+
+  it('orders the no-update group by person id, whatever order the roles arrive in', () => {
+    const expected = ['person-1', 'person-2'];
+    for (const activity of [undefined, null, {}]) {
+      expect(
+        slugs(selectRecentlyActiveCoreContributors(four, activity)),
+      ).toEqual(expected);
+      expect(
+        slugs(
+          selectRecentlyActiveCoreContributors(
+            [treasurer, scribe, facilitator, steward],
+            activity,
+          ),
+        ),
+      ).toEqual(expected);
+    }
+  });
+
+  it('reads an unparseable update time as no update', () => {
+    const cards = selectRecentlyActiveCoreContributors([steward, facilitator], {
+      1: 'not-a-date',
+      2: '2026-06-15T10:00:00.000Z',
+    });
+    expect(slugs(cards)).toEqual(['person-2', 'person-1']);
+    expect(cards[1]?.latestUpdateAt).toBeNull();
+  });
+
+  it('considers active roles only, even when a past contributor posted last', () => {
+    const cards = selectRecentlyActiveCoreContributors(mixed, {
+      1: '2026-01-01T00:00:00.000Z',
+      2: '2026-06-15T10:00:00.000Z',
+      3: '2026-06-15T11:00:00.000Z',
+      4: '2026-06-15T12:00:00.000Z',
+    });
+    expect(slugs(cards)).toEqual(['person-1']);
+    expect(
+      selectRecentlyActiveCoreContributors(
+        mixed.filter((row) => row.status !== 'active'),
+        { 2: '2026-06-15T10:00:00.000Z' },
+      ),
+    ).toEqual([]);
+  });
+
+  it('shows one card for a person with several active roles', () => {
+    const cards = selectRecentlyActiveCoreContributors(
+      [steward, role({ id: 9, personId: 1, title: 'Host' }), facilitator],
+      { 1: '2026-06-15T10:00:00.000Z' },
+    );
+    expect(slugs(cards)).toEqual(['person-1', 'person-2']);
+    expect(cards[0]?.roles.map((row) => row.roleTitle)).toEqual([
+      'Steward',
+      'Host',
+    ]);
+  });
+
+  it('follows the limit it is given', () => {
+    expect(selectRecentlyActiveCoreContributors(four, {}, 3)).toHaveLength(3);
+    expect(selectRecentlyActiveCoreContributors(four, {}, 0)).toEqual([]);
+    expect(selectRecentlyActiveCoreContributors([steward], {})).toHaveLength(1);
   });
 });
 

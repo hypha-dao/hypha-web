@@ -6231,13 +6231,14 @@
     "liquidTreasurySeeMore": "Ver mais",
     "liquidTreasuryError": "O tesouro não carregou.",
     "coreContributorsTitle": "Contribuidores principais",
+    "coreContributorsSeeMore": "Ver mais",
     "coreContributorsOpen": "Abrir função",
+    "coreContributorsLastUpdate": "Última atualização {when}",
     "coreContributorsEmpty": "Ainda sem contribuidores principais",
     "coreContributorsEmptyBody": "Quando uma proposta de contribuidor principal é aceite, o membro aparece aqui com a função.",
     "coreContributorsCreate": "Propor uma função",
     "coreContributorsSeeAgreements": "Ver acordos",
-    "coreContributorsError": "Os contribuidores principais não carregaram.",
-    "coreContributorsPastRoles": "Funções anteriores ({count})"
+    "coreContributorsError": "Os contribuidores principais não carregaram."
   },
   "Landing": {
     "brand": "Hypha",

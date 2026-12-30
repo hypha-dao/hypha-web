@@ -47,6 +47,12 @@ export type CoreContributorRecord = {
 export type SpaceCoreContributorsOverview = {
   spaceSlug: string;
   contributors: CoreContributorRecord[];
+  /**
+   * When each person last posted an activity update in this space (ISO time),
+   * keyed by person id. A person with no update has no entry. Only the web
+   * overview endpoint fills it, so a missing map reads as no activity.
+   */
+  latestUpdateAtByPersonId?: Record<number, string>;
 };
 
 export type CoreContributorUpdateLink = {

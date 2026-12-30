@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   connectionFor,
   findSpaceBySlug,
+  listSpaceCoreContributorLatestUpdateTimes,
   syncSpaceCoreContributorProposalStatuses,
+  type SpaceCoreContributorsOverview,
 } from '@hypha-platform/core/server';
 import { canConvertToBigInt } from '@hypha-platform/ui-utils';
 import { checkSpaceAccess } from '@web/utils/check-space-access';
@@ -40,7 +42,17 @@ export async function GET(
     if (!overview) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }
-    return NextResponse.json(overview);
+    // One grouped read for the whole space, after the access check above:
+    // the overview widget shows who posted an update most recently.
+    const latestUpdateAtByPersonId =
+      await listSpaceCoreContributorLatestUpdateTimes(
+        { spaceId: space.id },
+        { db },
+      );
+    return NextResponse.json({
+      ...overview,
+      latestUpdateAtByPersonId,
+    } satisfies SpaceCoreContributorsOverview);
   } catch (error) {
     console.error('[space-core-contributors.list] failed', error);
     return NextResponse.json(

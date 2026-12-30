@@ -1,18 +1,30 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CoreContributorRecord } from '@hypha-platform/core/client';
-import {
-  coreContributorDisplayName,
-  groupActiveCoreContributorsByPerson,
-} from '@hypha-platform/core/client';
+
+const NOW = new Date('2026-06-15T12:00:00.000Z');
+const HOUR_MS = 60 * 60 * 1000;
+
+const state = vi.hoisted(() => ({
+  contributors: [] as unknown[],
+  latestUpdateAtByPersonId: undefined as Record<number, string> | undefined,
+  isLoading: false,
+  error: null as Error | null,
+  relativeTime: [] as { date: Date; now: Date }[],
+}));
 
 vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: { count?: number }) =>
-    values?.count != null ? `${key}:${values.count}` : key,
+  useTranslations: () => (key: string, values?: { when?: string }) =>
+    values?.when != null ? `${key}:${values.when}` : key,
+  useNow: () => NOW,
   useFormatter: () => ({
-    dateTime: (date: Date) => date.toISOString().slice(0, 10),
+    relativeTime: (date: Date, now: Date) => {
+      state.relativeTime.push({ date, now });
+      const hours = Math.round((now.getTime() - date.getTime()) / HOUR_MS);
+      return `${hours}h ago`;
+    },
   }),
 }));
 
@@ -41,23 +53,33 @@ vi.mock('@hypha-platform/core/client', async () => {
   };
 });
 
-const contributors: CoreContributorRecord[] = [];
-
 vi.mock('@hypha-platform/epics', () => ({
-  PersonAvatar: (props: { userName?: string }) => (
-    <img alt={props.userName ?? ''} data-testid="contributor-avatar" />
-  ),
   CoreContributorOverviewCard: ({
     card,
     href,
+    lastUpdateLabel,
   }: {
     card: { person: { name: string; surname: string } };
     href: string;
-  }) => <a href={href}>{`${card.person.name} ${card.person.surname}`}</a>,
+    lastUpdateLabel?: string | null;
+  }) => (
+    <a href={href} data-testid="contributor-card">
+      <span>{`${card.person.name} ${card.person.surname}`}</span>
+      {lastUpdateLabel ? (
+        <span data-testid="last-update">{lastUpdateLabel}</span>
+      ) : null}
+    </a>
+  ),
   useSpaceCoreContributors: () => ({
-    overview: { spaceSlug: 'demo', contributors },
-    isLoading: false,
-    error: null,
+    overview: state.isLoading
+      ? undefined
+      : {
+          spaceSlug: 'demo',
+          contributors: state.contributors,
+          latestUpdateAtByPersonId: state.latestUpdateAtByPersonId,
+        },
+    isLoading: state.isLoading,
+    error: state.error,
   }),
 }));
 
@@ -73,6 +95,8 @@ vi.mock('../overview-opening-hold', () => ({
 }));
 
 import { OverviewCoreContributorsWidget } from '../overview-core-contributors-widget';
+
+const ALL_HREF = '/en/dho/demo/core-contributors?status=all';
 
 function person(
   id: number,
@@ -120,85 +144,240 @@ function role(
   };
 }
 
+const fourActive = [
+  role(1, 1, 'Steward'),
+  role(2, 2, 'Facilitator'),
+  role(3, 3, 'Treasurer'),
+  role(4, 4, 'Scribe'),
+];
+
+function renderWidget(input: {
+  contributors?: CoreContributorRecord[];
+  latestUpdateAtByPersonId?: Record<number, string>;
+  isLoading?: boolean;
+  error?: Error | null;
+}) {
+  state.contributors = input.contributors ?? [];
+  state.latestUpdateAtByPersonId = input.latestUpdateAtByPersonId;
+  state.isLoading = input.isLoading ?? false;
+  state.error = input.error ?? null;
+  return render(
+    <OverviewCoreContributorsWidget
+      spaceSlug="demo"
+      home="/en/dho/demo"
+      lang="en"
+    />,
+  );
+}
+
+function cardNames() {
+  return screen
+    .queryAllByTestId('contributor-card')
+    .map((card) => within(card).getByText(/Member$/).textContent);
+}
+
+function seeMoreLink() {
+  return screen.getByRole('link', { name: 'coreContributorsSeeMore' });
+}
+
 afterEach(() => {
-  contributors.splice(0, contributors.length);
+  state.contributors = [];
+  state.latestUpdateAtByPersonId = undefined;
+  state.isLoading = false;
+  state.error = null;
+  state.relativeTime = [];
   cleanup();
 });
 
-describe('OverviewCoreContributorsWidget', () => {
-  it('renders two, three, and four contributor cards', () => {
-    const sets = [
-      [role(1, 1, 'Steward'), role(2, 2, 'Facilitator')],
-      [
-        role(1, 1, 'Steward'),
-        role(2, 2, 'Facilitator'),
-        role(3, 3, 'Treasurer'),
-      ],
-      [
-        role(1, 1, 'Steward'),
-        role(2, 2, 'Facilitator'),
-        role(3, 3, 'Treasurer'),
-        role(4, 4, 'Scribe'),
-      ],
-    ];
-
-    for (const set of sets) {
-      contributors.splice(0, contributors.length, ...set);
-      const { unmount } = render(
-        <OverviewCoreContributorsWidget
-          spaceSlug="demo"
-          home="/en/dho/demo"
-          lang="en"
-        />,
-      );
-      const cards = groupActiveCoreContributorsByPerson(set);
-      expect(cards).toHaveLength(set.length);
-      for (const card of cards) {
-        expect(
-          screen.getByText(coreContributorDisplayName(card.person)),
-        ).toBeTruthy();
-        const link = screen.getByRole('link', {
-          name: new RegExp(coreContributorDisplayName(card.person)),
-        });
-        expect(link.getAttribute('href')).toBe(
-          `/en/dho/demo/core-contributors/person/${card.person.slug}`,
-        );
-      }
+describe('OverviewCoreContributorsWidget cards', () => {
+  it('shows at most two cards, however many active contributors there are', () => {
+    for (const [count, shown] of [
+      [1, 1],
+      [2, 2],
+      [3, 2],
+      [4, 2],
+    ] as const) {
+      const { unmount } = renderWidget({
+        contributors: fourActive.slice(0, count),
+      });
+      expect(screen.queryAllByTestId('contributor-card')).toHaveLength(shown);
       unmount();
     }
   });
 
-  it('shows Past roles (N) linking to the Past filter only when N > 0', () => {
-    contributors.splice(
-      0,
-      contributors.length,
+  it('shows the two contributors who posted an update most recently, newest first', () => {
+    renderWidget({
+      contributors: fourActive,
+      latestUpdateAtByPersonId: {
+        1: '2026-06-10T09:00:00.000Z',
+        2: '2026-06-15T09:00:00.000Z',
+        3: '2026-06-15T11:00:00.000Z',
+        4: '2026-06-01T00:00:00.000Z',
+      },
+    });
+
+    expect(cardNames()).toEqual(['Person3 Member', 'Person2 Member']);
+    expect(
+      screen
+        .getAllByTestId('contributor-card')
+        .map((card) => card.getAttribute('href')),
+    ).toEqual([
+      '/en/dho/demo/core-contributors/person/person-3',
+      '/en/dho/demo/core-contributors/person/person-2',
+    ]);
+  });
+
+  it('puts contributors with no update after those with one', () => {
+    renderWidget({
+      contributors: fourActive,
+      latestUpdateAtByPersonId: { 4: '2025-01-01T00:00:00.000Z' },
+    });
+
+    expect(cardNames()).toEqual(['Person4 Member', 'Person1 Member']);
+  });
+
+  it('breaks equal update times, and the no-update group, by person id', () => {
+    const shuffled = [
+      role(4, 4, 'Scribe'),
+      role(2, 2, 'Facilitator'),
+      role(3, 3, 'Treasurer'),
       role(1, 1, 'Steward'),
-      role(2, 2, 'Facilitator', 'expired'),
-      role(3, 2, 'Earlier facilitator', 'expired'),
-      role(4, 3, 'Proposed', 'proposed'),
-    );
-    const { unmount } = render(
-      <OverviewCoreContributorsWidget
-        spaceSlug="demo"
-        home="/en/dho/demo"
-        lang="en"
-      />,
-    );
-    const link = screen.getByTestId('core-contributors-past-link');
-    expect(link.textContent).toBe('coreContributorsPastRoles:2');
-    expect(link.getAttribute('href')).toBe(
-      '/en/dho/demo/core-contributors?status=past',
-    );
+    ];
+    const { unmount } = renderWidget({
+      contributors: shuffled,
+      latestUpdateAtByPersonId: {
+        2: '2026-06-15T09:00:00.000Z',
+        3: '2026-06-15T09:00:00.000Z',
+        4: '2026-06-15T09:00:00.000Z',
+      },
+    });
+    expect(cardNames()).toEqual(['Person2 Member', 'Person3 Member']);
     unmount();
 
-    contributors.splice(0, contributors.length, role(1, 1, 'Steward'));
-    render(
-      <OverviewCoreContributorsWidget
-        spaceSlug="demo"
-        home="/en/dho/demo"
-        lang="en"
-      />,
+    renderWidget({ contributors: shuffled });
+    expect(cardNames()).toEqual(['Person1 Member', 'Person2 Member']);
+  });
+
+  it('leaves past, proposed and rejected roles out of the cards', () => {
+    renderWidget({
+      contributors: [
+        role(1, 1, 'Steward'),
+        role(2, 2, 'Facilitator', 'expired'),
+        role(3, 3, 'Proposed', 'proposed'),
+        role(4, 4, 'Rejected', 'rejected'),
+      ],
+      latestUpdateAtByPersonId: {
+        2: '2026-06-15T11:00:00.000Z',
+        3: '2026-06-15T11:30:00.000Z',
+        4: '2026-06-15T11:45:00.000Z',
+      },
+    });
+
+    expect(cardNames()).toEqual(['Person1 Member']);
+  });
+});
+
+describe('OverviewCoreContributorsWidget last update', () => {
+  it('labels a card with how long ago its contributor last posted an update', () => {
+    renderWidget({
+      contributors: fourActive,
+      latestUpdateAtByPersonId: {
+        1: '2026-06-15T10:00:00.000Z',
+        2: '2026-06-15T07:00:00.000Z',
+      },
+    });
+
+    const [first, second] = screen.getAllByTestId('contributor-card');
+    expect(within(first!).getByTestId('last-update').textContent).toBe(
+      'coreContributorsLastUpdate:2h ago',
     );
-    expect(screen.queryByTestId('core-contributors-past-link')).toBeNull();
+    expect(within(second!).getByTestId('last-update').textContent).toBe(
+      'coreContributorsLastUpdate:5h ago',
+    );
+    expect(state.relativeTime.map((call) => call.now)).toEqual([NOW, NOW]);
+  });
+
+  it('leaves the label out for a contributor with no update', () => {
+    renderWidget({
+      contributors: fourActive,
+      latestUpdateAtByPersonId: { 3: '2026-06-15T11:00:00.000Z' },
+    });
+
+    const [withUpdate, withoutUpdate] =
+      screen.getAllByTestId('contributor-card');
+    expect(within(withUpdate!).getByTestId('last-update').textContent).toBe(
+      'coreContributorsLastUpdate:1h ago',
+    );
+    expect(within(withoutUpdate!).queryByTestId('last-update')).toBeNull();
+    expect(state.relativeTime).toHaveLength(1);
+  });
+
+  it('shows no label at all when the response carries no update times', () => {
+    renderWidget({ contributors: fourActive });
+
+    expect(screen.getAllByTestId('contributor-card')).toHaveLength(2);
+    expect(screen.queryByTestId('last-update')).toBeNull();
+    expect(state.relativeTime).toEqual([]);
+  });
+
+  it('never reads an update stamped ahead of this clock as a future time', () => {
+    renderWidget({
+      contributors: [role(1, 1, 'Steward')],
+      latestUpdateAtByPersonId: { 1: '2026-06-15T12:00:30.000Z' },
+    });
+
+    expect(screen.getByTestId('last-update').textContent).toBe(
+      'coreContributorsLastUpdate:0h ago',
+    );
+    expect(state.relativeTime).toEqual([{ date: NOW, now: NOW }]);
+  });
+});
+
+describe('OverviewCoreContributorsWidget See more', () => {
+  it('opens the Core contributors page on the All tab, as a button in the header', () => {
+    renderWidget({ contributors: fourActive });
+
+    const link = seeMoreLink();
+    expect(link.getAttribute('href')).toBe(ALL_HREF);
+    const heading = screen.getByRole('heading', {
+      name: 'coreContributorsTitle',
+    });
+    expect(heading.parentElement?.parentElement?.contains(link)).toBe(true);
+  });
+
+  it('stays reachable beside the empty state when the space has only past roles', () => {
+    renderWidget({
+      contributors: [
+        role(2, 2, 'Facilitator', 'expired'),
+        role(3, 2, 'Earlier facilitator', 'expired'),
+      ],
+      latestUpdateAtByPersonId: { 2: '2026-06-15T11:00:00.000Z' },
+    });
+
+    expect(screen.getByText('coreContributorsEmpty')).toBeTruthy();
+    expect(screen.queryAllByTestId('contributor-card')).toEqual([]);
+    expect(seeMoreLink().getAttribute('href')).toBe(ALL_HREF);
+    // The old "Past roles (N)" text link is gone, and nothing replaces it.
+    expect(
+      screen
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+        .sort(),
+    ).toEqual(['coreContributorsCreate', 'coreContributorsSeeMore']);
+  });
+
+  it('shows with no roles at all, while loading, and after a load error', () => {
+    const empty = renderWidget({});
+    expect(screen.getByText('coreContributorsEmpty')).toBeTruthy();
+    expect(seeMoreLink().getAttribute('href')).toBe(ALL_HREF);
+    empty.unmount();
+
+    const loading = renderWidget({ isLoading: true });
+    expect(seeMoreLink().getAttribute('href')).toBe(ALL_HREF);
+    loading.unmount();
+
+    renderWidget({ error: new Error('load failed') });
+    expect(screen.getByText('coreContributorsError')).toBeTruthy();
+    expect(seeMoreLink().getAttribute('href')).toBe(ALL_HREF);
   });
 });

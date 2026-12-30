@@ -6246,13 +6246,14 @@
     "liquidTreasurySeeMore": "Ver más",
     "liquidTreasuryError": "La tesorería no se cargó.",
     "coreContributorsTitle": "Colaboradores principales",
+    "coreContributorsSeeMore": "Ver más",
     "coreContributorsOpen": "Abrir rol",
+    "coreContributorsLastUpdate": "Última actualización {when}",
     "coreContributorsEmpty": "Aún no hay colaboradores principales",
     "coreContributorsEmptyBody": "Cuando se aprueba una propuesta de colaborador principal, el miembro aparece aquí con su rol.",
     "coreContributorsCreate": "Proponer un rol",
     "coreContributorsSeeAgreements": "Ver acuerdos",
-    "coreContributorsError": "Los colaboradores principales no se cargaron.",
-    "coreContributorsPastRoles": "Roles anteriores ({count})"
+    "coreContributorsError": "Los colaboradores principales no se cargaron."
   },
   "Landing": {
     "brand": "Hypha",
