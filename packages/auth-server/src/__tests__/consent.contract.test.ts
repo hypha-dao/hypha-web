@@ -25,6 +25,7 @@ run(
     let s: h.Harness;
     let handle: (r: Request) => Promise<Response>;
     beforeAll(async () => {
+      h.acceptRetiredScope();
       s = await h.makeServer({
         AUTH_SERVER_SECRET: 'contract-test-secret-'.padEnd(48, 'x'),
         AUTH_SERVER_RESOURCES: `${h.RESOURCE},${MCP}`,

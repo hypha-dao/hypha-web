@@ -6,7 +6,7 @@ import { encodeFunctionData } from 'viem';
 import { useSmartWallets } from '@privy-io/react-auth/smart-wallets';
 import {
   publicClient,
-  getProposalFromLogs,
+  requireProposalFromLogs,
   createProposal,
   mapToCreateProposalWeb3Input,
   getSpaceMinProposalDuration,
@@ -102,7 +102,7 @@ export const useSpaceToSpaceMembershipWeb3Rpc = ({
     membershipHash ? [membershipHash, 'waitFor'] : null,
     async ([hash]) => {
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      return getProposalFromLogs(receipt.logs);
+      return requireProposalFromLogs(receipt.logs);
     },
   );
 

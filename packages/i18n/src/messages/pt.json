@@ -638,6 +638,7 @@
     "Energy": "Energia",
     "Agreements": "Acordos",
     "quests": "Missões",
+    "taskBoard": "Quadro de tarefas",
     "Spaces": "Espaços",
     "loadMore": "Carregar mais",
     "noMore": "Não mais",
@@ -1465,7 +1466,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Mantenha esta janela aberta até terminarmos.",
       "errorTitle": "Algo correu mal",
-      "resetButton": "Repor"
+      "resetButton": "Repor",
+      "txSubmittedNotLinked": "A transação foi submetida, mas ainda não está ligada a este documento. Tente ligar novamente — não publique outra vez.",
+      "txSubmittedRetryLink": "A transação foi submetida. Tente ligar novamente antes de criar outra proposta.",
+      "linkingAgreement": "A ligar acordo...",
+      "retryLink": "Tentar ligar novamente"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "A criar acordo...",
@@ -2929,6 +2934,7 @@
     "escrowDepositInsufficientWallet": "O saldo da sua carteira está abaixo do valor necessário.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Ative um pipeline Kanban neste espaço. Desativado por padrão.",
+    "taskBoardEnabledDescription": "Mostra as tarefas de todas as missões abertas deste espaço num só quadro. Desativado por padrão.",
     "screensTitle": "Ecrãs",
     "screensDescription": "Renomeia, reordena ou oculta ecrãs. Um nome próprio é traduzido para as outras línguas.",
     "screensNamePlaceholder": "Nome do ecrã",
@@ -5433,6 +5439,8 @@
       "batteryTitle": "Bateria de {name}",
       "sharedOnward": "Partilhado com casas próximas",
       "youAdded": "Adicionou {value} kWh",
+      "notMember": "Ainda não é membro de energia deste espaço.",
+      "noMeter": "Ainda não há nenhum contador associado à sua conta.",
       "overThisPeriod": "Neste período",
       "kwhUnit": "kWh",
       "chartName": "Energia ao longo do tempo",
@@ -5701,6 +5709,8 @@
       "spaceRequired": "O espaço é obrigatório para criar uma proposta.",
       "executorNotLoaded": "O executor do espaço ainda não foi carregado. Tente novamente dentro de momentos.",
       "noEnergyCommunity": "Este espaço ainda não tem uma comunidade de energia ou ainda está a sincronizar. Tente novamente dentro de momentos.",
+      "alreadyEnergyMember": "Este endereço já é membro de energia desta comunidade.",
+      "energyRosterUnavailable": "Não foi possível carregar a lista de contadores da comunidade. Tente novamente dentro de momentos.",
       "stickyHeaders": {
         "addEnergyMember": "Criar proposta de adicionar membro de energia",
         "enableEnergyCommunity": "Criar proposta de ativar comunidade de energia",
@@ -5762,6 +5772,7 @@
       "invalidAdminAddress": "Endereço de administrador inválido",
       "mustBeInteger": "Deve ser um número inteiro",
       "wholeMeters": "Introduza um número inteiro de contadores",
+      "tooManyMeters": "Um membro pode ter no máximo {max} contadores",
       "sourceNameRequired": "O nome da fonte é obrigatório",
       "priceGreaterThanZero": "Introduza um preço superior a 0 (máx. 2 casas decimais, ex.: 0,11)",
       "addOwner": "Adicione pelo menos um proprietário",
@@ -6550,6 +6561,34 @@
         "done": "CONCLUÍDO"
       }
     },
+    "questStatus": {
+      "active": "Ativa",
+      "proposed": "Na votação",
+      "paused": "Pausada",
+      "completed": "Concluída",
+      "archived": "Arquivada",
+      "rejected": "Rejeitada"
+    },
+    "taskBoard": {
+      "loading": "A carregar o quadro...",
+      "loadFailed": "Não foi possível carregar as tarefas.",
+      "emptyTitle": "Não há missões abertas",
+      "emptyDescription": "As missões abertas deste espaço aparecem aqui, com tarefas e marcos numa faixa por missão. As missões concluídas não são mostradas.",
+      "openQuest": "Abrir missão",
+      "laneExpand": "Expandir missão",
+      "laneCollapse": "Recolher missão",
+      "kindLabel": "Mostrar",
+      "kind": {
+        "both": "Ambos",
+        "tasks": "Tarefas",
+        "milestones": "Marcos"
+      },
+      "milestoneTag": "Marco",
+      "dueDate": "Prazo {date}",
+      "searchPlaceholder": "Pesquisar",
+      "columnEmpty": "Nada aqui",
+      "filteredCount": "{n, plural, =0 {# cartões} one {# cartão} other {# cartões}} · {m} concluídos"
+    },
     "error": {
       "load": "Não foi possível carregar as missões.",
       "loadDetail": "Não foi possível carregar esta missão.",
@@ -6645,7 +6684,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Ler espaços",
-          "covers": "Detalhes do espaço, membros, propostas, os seus votos, sinais e conversas, quests, Compass, Pipeline.",
+          "covers": "Detalhes do espaço, membros, propostas, os seus votos, sinais e conversas, quests, Compass, Pipeline e as suas Mensagens (directas, espaços, ecossistemas, rede).",
           "help": "O que lê é enviado ao fornecedor da app de IA."
         },
         "agreementsVote": {
@@ -6831,11 +6870,20 @@
         },
         "add": {
           "title": "Adicione no ChatGPT",
-          "body": "Na web: toque em Add, depois em Add custom MCP server. Cole o endereço, escolha OAuth, preencha os dados de instalação e toque em Create as a plugin; depois entre no Hypha. Requer um plano Pro, Business ou Enterprise/Edu."
+          "body": "Na web:",
+          "list": {
+            "add": "Toque em Add, depois em Add custom MCP server.",
+            "name": "Dê o nome <b>{name}</b>.",
+            "address": "Cole o endereço como Server URL e escolha OAuth.",
+            "finish": "Preencha o formulário e toque em Create as a plugin."
+          }
         },
-        "use": {
-          "title": "Instale e escolha em uma conversa",
-          "body": "Abra seu novo plugin no ChatGPT e instale-o. Depois, em uma conversa, digite @ e selecione-o."
+        "grant": {
+          "title": "Conceda permissões",
+          "body": "Toque em Continue to <b>{name}</b>. Entre no Hypha se for solicitado, escolha as permissões que quiser e aprove. Depois você volta ao ChatGPT."
+        },
+        "tryIt": {
+          "body": "Em uma nova conversa, digite @ e selecione <b>{name}</b>. Depois pergunte:"
         }
       },
       "claudeCode": {
@@ -7077,5 +7125,115 @@
     "themeUnavailable": "As propostas de tema não estão disponíveis agora.",
     "themeFailed": "Não foi possível criar um tema a partir disso.",
     "themeUnreadable": "A proposta não era um tema utilizável."
+  },
+  "Rsvp": {
+    "firstName": "Nome",
+    "lastName": "Apelido",
+    "optional": "(opcional)",
+    "clearAnswer": "Limpar resposta",
+    "member": "Já é membro da Hypha?",
+    "signIn": "Iniciar sessão",
+    "signInAgain": "Iniciar sessão novamente",
+    "signedInAs": "Sessão iniciada como {email}.",
+    "signOut": "Terminar sessão",
+    "submit": "Contem comigo",
+    "saveChanges": "Guardar alterações",
+    "cancel": "Cancelar",
+    "saving": "A guardar…",
+    "signingIn": "À espera que inicie sessão…",
+    "checking": "A verificar a sua conta…",
+    "nextSignIn": "A seguir, inicia sessão para confirmar que é mesmo a sua conta. Se é a primeira vez, isto também cria a sua conta Hypha.",
+    "createsAccount": "Isto também cria a sua conta Hypha.",
+    "tryAgain": "Tentar novamente",
+    "support": "Contactar o apoio",
+    "closed": "As inscrições estão fechadas.",
+    "ended": "Este evento terminou.",
+    "alreadyRegistered": "Já se inscreveu?",
+    "languages": "Idioma do formulário",
+    "langOnly": "Este formulário só está disponível em {language}.",
+    "langMissing": "Este formulário não está disponível no seu idioma. É apresentado em {language}.",
+    "attendance": {
+      "label": "Pode participar ao vivo ou prefere a gravação?",
+      "live": "Vou estar ao vivo",
+      "recording": "Quero receber a gravação",
+      "both": "Ambas"
+    },
+    "consents": {
+      "contact": "A Hypha pode enviar-me e-mails sobre futuros eventos e novidades. Posso cancelar a subscrição a qualquer momento."
+    },
+    "saved": {
+      "title": "Inscrição feita, {name}!",
+      "attendance": {
+        "live": "Vai participar ao vivo.",
+        "recording": "Pediu a gravação.",
+        "both": "Vai participar ao vivo e pediu a gravação."
+      },
+      "join": "Entrar no evento",
+      "joinLive": "Afinal quer participar ao vivo? Obtenha o link!",
+      "noLink": "O link para entrar aparecerá aqui antes do evento.",
+      "edit": "Alterar as minhas respostas"
+    },
+    "time": {
+      "event": "Hora do evento: {date}"
+    },
+    "calendar": {
+      "label": "Adicionar ao seu calendário:",
+      "google": "Google Calendar",
+      "other": "Apple, Outlook e outros"
+    },
+    "email": {
+      "confirmationSubject": "Inscrição feita: {title}",
+      "joinLinkSubject": "O seu link para entrar: {title}",
+      "joinLinkIntro": "Olá {name}, aqui está o seu link para participar ao vivo.",
+      "noLink": "O link para entrar aparecerá na página do evento antes do evento.",
+      "recordingOnly": "Afinal quer participar ao vivo? Obtenha o link na página do evento.",
+      "page": "Ver a página do evento ou alterar as suas respostas",
+      "questions": "Dúvidas? Escreva para {email}",
+      "rights": "© Hypha. Todos os direitos reservados."
+    },
+    "account": {
+      "creating": "A concluir a sua conta…",
+      "creatingHelp": "O seu lugar está guardado. Isto pode demorar um minuto, mantenha esta página aberta.",
+      "names": "O seu lugar está guardado. Para concluir a sua conta Hypha, diga-nos o seu nome.",
+      "finish": "Concluir a minha conta",
+      "failed": "O seu lugar está guardado, mas a sua conta Hypha não está concluída.",
+      "ready": "A sua conta Hypha está pronta.",
+      "readyHelp": "Pode usá-la quando quiser.",
+      "open": "Abrir a Hypha",
+      "errors": {
+        "email_taken": "Já existe uma conta Hypha com este email. Inicie sessão com o método que usou da primeira vez e confirme de novo o seu lugar.",
+        "wallet_mismatch": "Este email pertence a uma conta Hypha com outra wallet. Contacte o apoio para resolvermos isto consigo.",
+        "wallet_taken": "Esta wallet já pertence a outra conta Hypha. Contacte o apoio para resolvermos isto consigo.",
+        "email_required": "A sua sessão não tem um endereço de email. Inicie sessão com o seu email e confirme de novo o seu lugar.",
+        "unauthorized": "A sua sessão expirou. Inicie sessão novamente para concluir.",
+        "later": "Está a demorar mais do que o habitual. Tente agora ou volte a esta página mais tarde."
+      }
+    },
+    "errors": {
+      "required": "Preencha este campo.",
+      "answer": "Verifique esta resposta.",
+      "check_failed": "Não foi possível verificar se já se inscreveu.",
+      "form_changed": "Este formulário mudou enquanto o preenchia. Mantivemos as respostas que ainda se aplicam. Verifique-as e envie de novo.",
+      "rsvp_closed": "As inscrições fecharam antes de as suas respostas chegarem, por isso não foram guardadas.",
+      "event_ended": "Este evento terminou, por isso as suas respostas não foram guardadas.",
+      "event_not_found": "Este evento já não está disponível.",
+      "invalid_rsvp": "Algumas respostas não puderam ser guardadas. Verifique-as e envie de novo.",
+      "name_required": "Indique o seu nome e apelido.",
+      "email_required": "A sua sessão não tem um endereço de email, e precisamos de um para a inscrição. Inicie sessão com o seu email. As suas respostas foram mantidas.",
+      "account_lookup_failed": "Não foi possível ler a sua conta neste momento. As suas respostas foram mantidas, envie-as de novo daqui a pouco.",
+      "unauthorized": "A sua sessão expirou. Inicie sessão novamente. As suas respostas foram mantidas.",
+      "rate_limited": "Demasiadas tentativas. Aguarde {seconds} segundos e tente de novo. As suas respostas foram mantidas.",
+      "network": "Não foi possível ligar. Verifique a sua internet e tente de novo. As suas respostas foram mantidas.",
+      "internal_error": "Algo correu mal do nosso lado. As suas respostas foram mantidas, tente de novo."
+    },
+    "notFound": {
+      "title": "Não encontrámos este evento",
+      "help": "O link pode estar errado ou o evento já não é público.",
+      "home": "Ir para a Hypha"
+    },
+    "loadFailed": {
+      "title": "Não foi possível carregar esta página",
+      "help": "Tente de novo daqui a pouco."
+    }
   }
 }

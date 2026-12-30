@@ -22,6 +22,7 @@ import {
   useSyncProposalFormIds,
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
+import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 
@@ -61,6 +62,8 @@ export const CreateProposalTokenBackingVaultForm = ({
   const {
     createTokenBackingVault,
     reset,
+    retryLink,
+    pendingOnChainLink,
     currentAction,
     isError,
     isPending,
@@ -139,6 +142,10 @@ export const CreateProposalTokenBackingVaultForm = ({
   useClearResubmitOnSuccess(progress === 100 && !isError);
 
   const handleCreate = async (data: FormValues) => {
+    if (pendingOnChainLink) {
+      await retryLink();
+      return;
+    }
     setFormError(null);
 
     // Runtime guards. The TS types allow `null | undefined` and we previously
@@ -208,9 +215,17 @@ export const CreateProposalTokenBackingVaultForm = ({
       keepWindowOpenMessage={tAgreementFlow('loadingBackdrop.keepWindowOpen')}
       fullHeight={true}
       progress={progress}
-      isLoading={isPending}
+      isLoading={isPending || isError}
       message={
-        isError ? (
+        pendingOnChainLink ? (
+          <ProposalPublishStatusMessage
+            isError={isError}
+            pendingOnChainLink={pendingOnChainLink}
+            currentAction={currentAction}
+            onReset={reset}
+            onRetryLink={retryLink}
+          />
+        ) : isError ? (
           <div className="flex flex-col gap-3 max-w-lg text-left">
             {errorMessages.length > 0 && (
               <ul className="text-2 text-neutral-11 list-disc pl-4 space-y-2 whitespace-pre-wrap break-words">

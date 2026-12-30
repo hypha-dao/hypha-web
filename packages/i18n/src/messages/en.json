@@ -21,6 +21,7 @@
     "Energy": "Energy",
     "Agreements": "Agreements",
     "quests": "Quests",
+    "taskBoard": "Task Board",
     "Spaces": "Spaces",
     "loadMore": "Load more",
     "noMore": "No more",
@@ -2744,6 +2745,7 @@
     "escrowDepositInsufficientWallet": "Your wallet balance is below the required amount.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Enable a Kanban pipeline for this space. Off by default.",
+    "taskBoardEnabledDescription": "Show the tasks from all open quests in this space on one board. Off by default.",
     "screensTitle": "Screens",
     "screensDescription": "Rename, reorder, or hide screens. A custom name is translated into the other languages.",
     "screensNamePlaceholder": "Screen name",
@@ -3007,7 +3009,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Keep this window open until we're finished.",
       "errorTitle": "Something went wrong",
-      "resetButton": "Reset"
+      "resetButton": "Reset",
+      "txSubmittedNotLinked": "The transaction was submitted, but it is not linked to this document yet. Retry linking — do not publish again.",
+      "txSubmittedRetryLink": "The transaction was submitted. Retry linking before creating another proposal.",
+      "linkingAgreement": "Linking agreement...",
+      "retryLink": "Retry linking"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Creating agreement...",
@@ -5467,6 +5473,8 @@
       "batteryTitle": "{name} battery",
       "sharedOnward": "Shared with nearby homes",
       "youAdded": "You added {value} kWh",
+      "notMember": "You're not an energy member of this space yet.",
+      "noMeter": "No meter linked to your account yet.",
       "overThisPeriod": "Over this period",
       "kwhUnit": "kWh",
       "chartName": "Energy over time",
@@ -5735,6 +5743,8 @@
       "spaceRequired": "Space is required to create a proposal.",
       "executorNotLoaded": "Space executor is not loaded yet. Please retry in a moment.",
       "noEnergyCommunity": "This space does not have an energy community yet, or it is still syncing. Please retry in a moment.",
+      "alreadyEnergyMember": "This address is already an energy member of this community.",
+      "energyRosterUnavailable": "The community's meter roster could not be loaded. Please retry in a moment.",
       "stickyHeaders": {
         "addEnergyMember": "Create Add Energy Member Proposal",
         "enableEnergyCommunity": "Create Enable Energy Community Proposal",
@@ -5798,6 +5808,7 @@
       "invalidAdminAddress": "Invalid admin address",
       "mustBeInteger": "Must be an integer",
       "wholeMeters": "Enter a whole number of meters",
+      "tooManyMeters": "A member can have at most {max} meters",
       "sourceNameRequired": "Source name is required",
       "priceGreaterThanZero": "Enter a price greater than 0 (max 2 decimals, e.g. 0.11)",
       "addOwner": "Add at least one owner",
@@ -6570,6 +6581,34 @@
         "done": "DONE"
       }
     },
+    "questStatus": {
+      "active": "Active",
+      "proposed": "On voting",
+      "paused": "Paused",
+      "completed": "Completed",
+      "archived": "Archived",
+      "rejected": "Rejected"
+    },
+    "taskBoard": {
+      "loading": "Loading the board...",
+      "loadFailed": "Tasks could not be loaded.",
+      "emptyTitle": "No open quests",
+      "emptyDescription": "Open quests of this space show up here, with tasks and milestones in one swimlane per quest. Completed quests are not shown.",
+      "openQuest": "Open quest",
+      "laneExpand": "Expand quest",
+      "laneCollapse": "Collapse quest",
+      "kindLabel": "Show",
+      "kind": {
+        "both": "Both",
+        "tasks": "Tasks",
+        "milestones": "Milestones"
+      },
+      "milestoneTag": "Milestone",
+      "dueDate": "Due {date}",
+      "searchPlaceholder": "Search",
+      "columnEmpty": "Nothing here",
+      "filteredCount": "{n, plural, =0 {# cards} one {# card} other {# cards}} · {m} done"
+    },
     "error": {
       "load": "Quests could not be loaded.",
       "loadDetail": "This quest could not be loaded.",
@@ -6665,7 +6704,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read spaces",
-          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass, Pipeline.",
+          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass, Pipeline, and your Messages (direct, spaces, ecosystems, network).",
           "help": "What it reads is sent to the provider of the AI app."
         },
         "agreementsVote": {
@@ -6851,11 +6890,20 @@
         },
         "add": {
           "title": "Add it in ChatGPT",
-          "body": "On the web: press Add, then Add custom MCP server. Paste the address, choose OAuth, complete the installation details and press Create as a plugin, then sign in to Hypha. Needs a Pro, Business or Enterprise/Edu plan."
+          "body": "On the web:",
+          "list": {
+            "add": "Press Add, then Add custom MCP server.",
+            "name": "Name it <b>{name}</b>.",
+            "address": "Paste the address as the Server URL and choose OAuth.",
+            "finish": "Finish the form and press Create as a plugin."
+          }
         },
-        "use": {
-          "title": "Install it and pick it in a chat",
-          "body": "Open your new plugin in ChatGPT and install it. Then, in a chat, type @ and select it."
+        "grant": {
+          "title": "Grant permissions",
+          "body": "Press Continue to <b>{name}</b>. Sign in to Hypha if asked, choose the permissions you want and approve. You then return to ChatGPT."
+        },
+        "tryIt": {
+          "body": "In a new chat, type @ and select <b>{name}</b>. Then ask:"
         }
       },
       "claudeCode": {
@@ -7097,5 +7145,115 @@
     "themeUnavailable": "Theme proposals are not available right now.",
     "themeFailed": "A theme could not be made from that.",
     "themeUnreadable": "The proposal was not a usable theme."
+  },
+  "Rsvp": {
+    "firstName": "First name",
+    "lastName": "Last name",
+    "optional": "(optional)",
+    "clearAnswer": "Clear answer",
+    "member": "Already a Hypha member?",
+    "signIn": "Sign in",
+    "signInAgain": "Sign in again",
+    "signedInAs": "Signed in as {email}.",
+    "signOut": "Sign out",
+    "submit": "Count me in",
+    "saveChanges": "Save changes",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "signingIn": "Waiting for you to sign in…",
+    "checking": "Checking your account…",
+    "nextSignIn": "Next, you sign in to confirm it’s you. If you are new, this also creates your Hypha account.",
+    "createsAccount": "This also creates your Hypha account.",
+    "tryAgain": "Try again",
+    "support": "Contact support",
+    "closed": "Registration is closed.",
+    "ended": "This event has ended.",
+    "alreadyRegistered": "Already registered?",
+    "languages": "Form language",
+    "langOnly": "This form is only available in {language}.",
+    "langMissing": "This form is not available in your language. It is shown in {language}.",
+    "attendance": {
+      "label": "Can you join live, or would you like the recording?",
+      "live": "I’ll be there live",
+      "recording": "Send me the recording",
+      "both": "Both"
+    },
+    "consents": {
+      "contact": "Hypha may email me about future events and news. I can unsubscribe at any time."
+    },
+    "saved": {
+      "title": "You’re in, {name}!",
+      "attendance": {
+        "live": "You are joining live.",
+        "recording": "You asked for the recording.",
+        "both": "You are joining live, and you asked for the recording."
+      },
+      "join": "Join the event",
+      "joinLive": "Want to join live after all? Get the link!",
+      "noLink": "The link to join will appear here before the event.",
+      "edit": "Change my answers"
+    },
+    "time": {
+      "event": "Event time: {date}"
+    },
+    "calendar": {
+      "label": "Add to your calendar:",
+      "google": "Google Calendar",
+      "other": "Apple, Outlook and others"
+    },
+    "email": {
+      "confirmationSubject": "You’re in: {title}",
+      "joinLinkSubject": "Your link to join: {title}",
+      "joinLinkIntro": "Hi {name}, here is your link to join live.",
+      "noLink": "The link to join will appear on the event page before the event.",
+      "recordingOnly": "Want to join live after all? Get the link on the event page.",
+      "page": "See the event page or change your answers",
+      "questions": "Questions? Write to {email}",
+      "rights": "© Hypha. All rights reserved."
+    },
+    "account": {
+      "creating": "Finishing your account…",
+      "creatingHelp": "Your place is saved. This can take a minute, please keep this page open.",
+      "names": "Your place is saved. To finish your Hypha account, tell us your name.",
+      "finish": "Finish my account",
+      "failed": "Your place is saved, but your Hypha account is not finished.",
+      "ready": "Your Hypha account is ready.",
+      "readyHelp": "You can use it whenever you like.",
+      "open": "Open Hypha",
+      "errors": {
+        "email_taken": "There is already a Hypha account with this email. Sign in with the method you used the first time, then confirm your place again.",
+        "wallet_mismatch": "This email belongs to a Hypha account with another wallet. Please contact support so we can fix it with you.",
+        "wallet_taken": "This wallet already belongs to another Hypha account. Please contact support so we can fix it with you.",
+        "email_required": "Your sign-in has no email address. Sign in with your email, then confirm your place again.",
+        "unauthorized": "Your session has ended. Sign in again to finish.",
+        "later": "This is taking longer than usual. Try again now, or come back to this page later."
+      }
+    },
+    "errors": {
+      "required": "Please fill this in.",
+      "answer": "Please check this answer.",
+      "check_failed": "We could not check if you are already registered.",
+      "form_changed": "This form changed while you were filling it in. We kept the answers that still fit. Please check them and send it again.",
+      "rsvp_closed": "Registration closed before your answers arrived, so they were not saved.",
+      "event_ended": "This event has ended, so your answers were not saved.",
+      "event_not_found": "This event is no longer available.",
+      "invalid_rsvp": "Some answers could not be saved. Please check them and send it again.",
+      "name_required": "Please tell us your first and last name.",
+      "email_required": "Your sign-in has no email address, and we need one to register you. Sign in with your email. Your answers are kept.",
+      "account_lookup_failed": "We could not read your account just now. Your answers are kept, please send them again in a moment.",
+      "unauthorized": "Your session has ended. Sign in again. Your answers are kept.",
+      "rate_limited": "Too many attempts. Please wait {seconds} seconds and try again. Your answers are kept.",
+      "network": "We could not connect. Check your internet and try again. Your answers are kept.",
+      "internal_error": "Something went wrong on our side. Your answers are kept, please try again."
+    },
+    "notFound": {
+      "title": "We could not find this event",
+      "help": "The link may be wrong, or the event is no longer public.",
+      "home": "Go to Hypha"
+    },
+    "loadFailed": {
+      "title": "This page could not be loaded",
+      "help": "Please try again in a moment."
+    }
   }
 }

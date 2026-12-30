@@ -112,7 +112,7 @@ import {
   formatRelativeTimeShort,
   healthBadgeMeta,
 } from './space-quests-section';
-import { QuestStatusBadge, questStatusTag } from './quest-status-badge';
+import { QuestStatusBadge, questStatusKey } from './quest-status-badge';
 import { QuestDomainControl } from './quest-domain';
 import {
   CHAT_COMPOSER_ACTIONS_CLASS,
@@ -1056,7 +1056,7 @@ function SettingsTab({
         <div className="divide-y divide-border">
           <SettingsRow
             label="Quest status"
-            value={questStatusTag(quest)}
+            value={t(`questStatus.${questStatusKey(quest)}`)}
             action="CHANGE"
             disabled={leadOnly || quest.status === 'proposed'}
             onAction={() => openModal('status')}

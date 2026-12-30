@@ -3,12 +3,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit } from '@vercel/firewall';
 import {
   getMyRsvp,
+  joinMyRsvpLive,
   rsvpWriteRateKey,
   saveMyRsvp,
   verifyPrivyAuthToken,
   type WriteRateLimiter,
 } from '@hypha-platform/core/server';
 import { extractBearerToken } from '@web/lib/bank-customers/authenticate-bank-customer-request';
+import { sendRsvpEmailLater } from '@web/lib/rsvp-email';
 import { PRIVATE_HEADERS, rsvpDb, rsvpResponse } from '@web/lib/rsvp-http';
 import {
   createFirewallWriteRateLimiter,
@@ -46,19 +48,40 @@ async function signedInSub(request: NextRequest): Promise<string | null> {
   return verified.ok ? verified.userId : null;
 }
 
+/** The guest's own RSVP as the answer, and their email after it. */
+const answer = (
+  request: NextRequest,
+  guest: { eventSlug: string; sub: string },
+  run: () => ReturnType<typeof saveMyRsvp>,
+) =>
+  rsvpResponse(async () => {
+    const result = await run();
+    if (result.ok && result.value.registration)
+      sendRsvpEmailLater(request, guest);
+    return result;
+  }, PRIVATE_HEADERS);
+
 /** My RSVP for this event, with the join link once I have one. */
 export async function GET(request: NextRequest, { params }: Params) {
   const sub = await signedInSub(request);
   if (!sub) return refuse('unauthorized', 401);
   const { eventSlug } = await params;
-  return rsvpResponse(
-    () => getMyRsvp({ eventSlug, sub }, { db: rsvpDb() }),
-    PRIVATE_HEADERS,
+  return answer(request, { eventSlug, sub }, () =>
+    getMyRsvp({ eventSlug, sub }, { db: rsvpDb() }),
   );
 }
 
-/** Save or change my RSVP. The body replaces the previous answers. */
-export async function PUT(request: NextRequest, { params }: Params) {
+type Change = (
+  request: { eventSlug: string; sub: string; body: unknown },
+  config: { db: ReturnType<typeof rsvpDb> },
+) => ReturnType<typeof saveMyRsvp>;
+
+/** A change to the RSVP of the token's account, within its write limit. */
+async function write(
+  request: NextRequest,
+  { params }: Params,
+  change: Change,
+): Promise<NextResponse> {
   const sub = await signedInSub(request);
   if (!sub) return refuse('unauthorized', 401);
 
@@ -76,8 +99,15 @@ export async function PUT(request: NextRequest, { params }: Params) {
     return refuse('invalid_json', 400);
   }
   const { eventSlug } = await params;
-  return rsvpResponse(
-    () => saveMyRsvp({ eventSlug, sub, body }, { db: rsvpDb() }),
-    PRIVATE_HEADERS,
+  return answer(request, { eventSlug, sub }, () =>
+    change({ eventSlug, sub, body }, { db: rsvpDb() }),
   );
 }
+
+/** Save or change my RSVP. The body replaces the previous answers. */
+export const PUT = (request: NextRequest, context: Params) =>
+  write(request, context, saveMyRsvp);
+
+/** `{ attendance: 'both' }`: also join live, with everything else as it is saved. */
+export const PATCH = (request: NextRequest, context: Params) =>
+  write(request, context, joinMyRsvpLive);

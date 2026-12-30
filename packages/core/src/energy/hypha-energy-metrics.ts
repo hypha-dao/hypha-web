@@ -1,14 +1,21 @@
 /**
  * Map Hypha.API community metrics onto the space-energy telemetry payload.
  *
- * Ponta do Sol (`factoryCommunityId` 2) is served from
+ * Communities listed by `GET /v1/communities` with a `factoryCommunityId` are
+ * served from
  * `GET /v1/communities/{id}/metrics?period=day|7d|30d|90d|12w|12m` instead of
- * Azure `accounting.interval_readings`. Rolling windows match the chart tabs
- * (`1d` stays hourly `day`). Per-source solar is `productionBySource`; battery
- * discharge is `batteryDischargeBySource` and is never folded into solar.
+ * Azure `accounting.interval_readings`. Hypha.API community ids can differ
+ * from the on-chain factory id — Netherlands-001 is factory 9 and Hypha.API
+ * 6. Factory community 6 is a different Azure-backed community and is not
+ * routed here: never pass an unmapped factory id as a Hypha.API path id.
+ * Rolling windows match the chart tabs (`1d` stays hourly `day`). Per-source
+ * solar is `productionBySource`; battery discharge is
+ * `batteryDischargeBySource` and is never folded into solar.
  * Community-wide `consumptionByMeter` is still optional — keep the existing
- * placeholder when it is absent. Member-scoped requests fill
- * `memberConsumption` / `memberSummary` instead.
+ * placeholder when it is absent. Per-member consumption comes from
+ * `GET /v1/communities/{id}/users/{userId}/metrics` (`memberConsumption` /
+ * `hasMemberConsumption` / `consumptionStatus`), not from community
+ * `?member=` which currently returns zeros.
  */
 
 import { emptyEnergyTelemetryResponse } from './server/telemetry-assemble';
@@ -26,6 +33,30 @@ import type {
 /** On-chain / Azure `community_id` for Ponta do Sol. */
 export const HYPHA_ENERGY_METRICS_COMMUNITY_ID = 2;
 
+/** On-chain / Azure `community_id` for Netherlands-001. */
+export const NETHERLANDS_001_FACTORY_COMMUNITY_ID = 9;
+
+/**
+ * Hypha.API `/v1/communities/{id}` for Netherlands-001 (`id: 6` with
+ * `factoryCommunityId: 9`). Requests for factory 9 must use this id; factory
+ * 6 stays on Azure.
+ */
+export const NETHERLANDS_001_HYPHA_API_COMMUNITY_ID = 6;
+
+/**
+ * Last-resort factory `community_id` → Hypha.API path id when
+ * `GET /v1/communities` has never succeeded. Production routing uses the
+ * live catalog; unmapped factory ids stay on Azure `interval_readings`.
+ */
+export const HYPHA_API_COMMUNITY_BASELINE: ReadonlyMap<number, number> =
+  new Map([
+    [HYPHA_ENERGY_METRICS_COMMUNITY_ID, HYPHA_ENERGY_METRICS_COMMUNITY_ID],
+    [
+      NETHERLANDS_001_FACTORY_COMMUNITY_ID,
+      NETHERLANDS_001_HYPHA_API_COMMUNITY_ID,
+    ],
+  ]);
+
 export const HYPHA_ENERGY_METRICS_PERIODS = [
   'day',
   '7d',
@@ -38,8 +69,93 @@ export const HYPHA_ENERGY_METRICS_PERIODS = [
 export type HyphaEnergyMetricsPeriod =
   (typeof HYPHA_ENERGY_METRICS_PERIODS)[number];
 
-export function usesHyphaEnergyMetricsApi(communityId: number): boolean {
-  return communityId === HYPHA_ENERGY_METRICS_COMMUNITY_ID;
+/** EMS / Hypha.API factory ids are non-negative integers, including `0`. */
+export function isEnergyFactoryCommunityId(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function readCommunityId(value: unknown): number | undefined {
+  return isEnergyFactoryCommunityId(value) ? value : undefined;
+}
+
+function communityListFrom(body: unknown): unknown[] | null {
+  if (Array.isArray(body)) return body;
+  const root = asRecord(body);
+  if (!root) return null;
+  const nested = root.data ?? root.communities;
+  return Array.isArray(nested) ? nested : null;
+}
+
+/** True when the body is a community list (including a valid empty catalog). */
+export function isHyphaApiCommunityCatalogBody(body: unknown): boolean {
+  return communityListFrom(body) !== null;
+}
+
+/**
+ * Build `factoryCommunityId → Hypha.API id` from `GET /v1/communities`.
+ * Entries without a linked factory id are skipped. Conflicting duplicates
+ * (same factory id, different API ids) are dropped so we never guess.
+ * Returns `null` when the body is not a community list, so a valid empty
+ * catalog (`[]`) is distinct from a malformed payload.
+ */
+export function parseHyphaApiCommunityMap(
+  body: unknown,
+): Map<number, number> | null {
+  const list = communityListFrom(body);
+  if (!list) return null;
+
+  const mapped = new Map<number, number>();
+
+  const conflicts = new Set<number>();
+  for (const item of list) {
+    const record = asRecord(item);
+    if (!record) continue;
+    const apiCommunityId = readCommunityId(record.id);
+    const factoryCommunityId = readCommunityId(
+      record.factoryCommunityId ?? record.factory_community_id,
+    );
+    if (apiCommunityId === undefined || factoryCommunityId === undefined) {
+      continue;
+    }
+    if (conflicts.has(factoryCommunityId)) continue;
+    const existing = mapped.get(factoryCommunityId);
+    if (existing === undefined) {
+      mapped.set(factoryCommunityId, apiCommunityId);
+      continue;
+    }
+    if (existing !== apiCommunityId) {
+      mapped.delete(factoryCommunityId);
+      conflicts.add(factoryCommunityId);
+    }
+  }
+  return mapped;
+}
+
+/** Hypha.API path id for a factory `community_id`, if the catalog lists it. */
+export function hyphaApiCommunityId(
+  factoryCommunityId: number,
+  communityByFactoryId: ReadonlyMap<
+    number,
+    number
+  > = HYPHA_API_COMMUNITY_BASELINE,
+): number | undefined {
+  if (!isEnergyFactoryCommunityId(factoryCommunityId)) return undefined;
+  return communityByFactoryId.get(factoryCommunityId);
+}
+
+export function usesHyphaEnergyMetricsApi(
+  communityId: number,
+  communityByFactoryId: ReadonlyMap<
+    number,
+    number
+  > = HYPHA_API_COMMUNITY_BASELINE,
+): boolean {
+  return hyphaApiCommunityId(communityId, communityByFactoryId) !== undefined;
 }
 
 /**
@@ -59,11 +175,6 @@ export function telemetryPeriodToHyphaMetricsPeriod(
   if (period === '12w') return '12w';
   if (period === '12m' || period === '2m') return '12m';
   return null;
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  return value as Record<string, unknown>;
 }
 
 function unwrapPayload(body: unknown): Record<string, unknown> | null {
@@ -535,13 +646,7 @@ function parseArrayPoints(
         gridExportKwh = roundKwh(productionKwh - consumptionKwh);
       }
     }
-    const memberConsumptionKwh = includeMember
-      ? readOptionalKwh(
-          record,
-          ['memberConsumption', 'member_consumption', 'memberConsumedKwh'],
-          ['member_consumption_wh', 'memberConsumptionWh'],
-        )
-      : null;
+    const memberConsumptionKwh = memberConsumptionOf(record, includeMember);
     points.push({
       date,
       label: labelForDate(date, period),
@@ -573,6 +678,48 @@ function readOptionalKwh(
     return kwhFrom(record, [], [key]);
   }
   return null;
+}
+
+function readOptionalBoolean(
+  record: Record<string, unknown>,
+  ...keys: string[]
+): boolean | undefined {
+  for (const key of keys) {
+    if (!(key in record)) continue;
+    const value = record[key];
+    if (typeof value === 'boolean') return value;
+    if (value === 1 || value === '1' || value === 'true') return true;
+    if (value === 0 || value === '0' || value === 'false') return false;
+  }
+  return undefined;
+}
+
+/** Missing status keeps backward-compatible community payloads. */
+function isMeasuredHyphaConsumptionStatus(
+  payload: Record<string, unknown>,
+): boolean {
+  const raw = payload.consumptionStatus ?? payload.consumption_status;
+  if (raw == null) return true;
+  if (typeof raw !== 'string') return false;
+  return raw.trim().toLowerCase() === 'measured';
+}
+
+function memberConsumptionOf(
+  record: Record<string, unknown>,
+  includeMember: boolean,
+): number | null {
+  if (!includeMember) return null;
+  const present = readOptionalBoolean(
+    record,
+    'hasMemberConsumption',
+    'has_member_consumption',
+  );
+  if (present === false) return null;
+  return readOptionalKwh(
+    record,
+    ['memberConsumption', 'member_consumption', 'memberConsumedKwh'],
+    ['member_consumption_wh', 'memberConsumptionWh'],
+  );
 }
 
 function parseSeriesObject(
@@ -756,7 +903,8 @@ export function mapHyphaEnergyMetricsToTelemetry(input: {
   const payload = unwrapPayload(input.body);
   if (!payload) return empty;
 
-  const includeMember = Boolean(input.member?.trim());
+  const includeMember =
+    Boolean(input.member?.trim()) && isMeasuredHyphaConsumptionStatus(payload);
   let points = parseChartPoints(payload, input.period, includeMember);
   const productionSeries = parseKeyedSourceSeries(
     payload.productionBySource ?? payload.production_by_source,

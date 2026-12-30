@@ -22,17 +22,43 @@ export const ENERGY_TELEMETRY_CACHE_MAX_SIZE =
 export const ENERGY_TELEMETRY_SWR_FRESH_MS = 5 * 60_000;
 export const ENERGY_TELEMETRY_SWR_MAX_STALE_MS = 24 * 60 * 60_000;
 export const ENERGY_TELEMETRY_SWR_TTL_SECONDS = 7 * 24 * 60 * 60;
-/** Bumped when the explicit `provider` field landed on telemetry payloads. */
-export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v7';
+/**
+ * Bump when the cached payload shape or its routing changes. v11 added
+ * `memberScope`: Home ignores member consumption without it, so older
+ * member-scoped entries must not be served.
+ */
+export const ENERGY_TELEMETRY_SWR_KEY_VERSION = 'v11';
+
+function memberScopeKey(
+  member?: string | null,
+  deviceIds?: readonly number[] | null,
+): string | undefined {
+  const scoped = member?.trim().toLowerCase();
+  const devices = deviceIds
+    ?.filter((id) => Number.isInteger(id) && id > 0)
+    .sort((left, right) => left - right)
+    .filter((id, index, list) => list.indexOf(id) === index)
+    .join(',');
+  if (!scoped && !devices) return undefined;
+  const parts = [
+    scoped ? `m:${scoped}` : undefined,
+    devices ? `d:${devices}` : undefined,
+  ].filter((part): part is string => Boolean(part));
+  return parts.join(':');
+}
 
 export function energyTelemetrySwrCacheKey(
   communityId: number,
   period: string,
   member?: string | null,
+  deviceIds?: readonly number[] | null,
+  hyphaApiCommunityId?: number | null,
 ): string {
-  const base = `energy-telemetry:${ENERGY_TELEMETRY_SWR_KEY_VERSION}:${communityId}:${period}`;
-  const scoped = member?.trim().toLowerCase();
-  return scoped ? `${base}:m:${scoped}` : base;
+  const provider =
+    hyphaApiCommunityId == null ? 'azure' : `hypha-api:${hyphaApiCommunityId}`;
+  const base = `energy-telemetry:${ENERGY_TELEMETRY_SWR_KEY_VERSION}:${communityId}:${period}:${provider}`;
+  const scoped = memberScopeKey(member, deviceIds);
+  return scoped ? `${base}:${scoped}` : base;
 }
 
 export function telemetryDayTtlMs(dayKey: string, now = new Date()): number {

@@ -2,6 +2,7 @@ export * from './sdk';
 export * from './constants';
 export * from './core';
 export * from './delivery';
+export * from './email';
 // Side-effect imports: registers each event type's (resolver, contentBuilder) pair with the
 // registry. Exported too, so callers building an event (e.g. a webhook route) don't need a
 // second import path.

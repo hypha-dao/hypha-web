@@ -235,6 +235,41 @@ describe('createRoomSession', () => {
     });
   });
 
+  it('lists joined rooms and joined members, and one state event', async () => {
+    http.mockResolvedValueOnce(
+      answer(200, { joined_rooms: ['!a:x', '  ', 3, '!b:x'] }),
+    );
+    expect(await s().joinedRooms()).toEqual(['!a:x', '!b:x']);
+    expect(path().pathname).toBe('/_matrix/client/v3/joined_rooms');
+
+    http.mockResolvedValueOnce(
+      answer(200, {
+        joined: {
+          '@ana:x': { display_name: ' Ana ' },
+          '  ': { display_name: 'skip' },
+          '@bot:x': { display_name: '' },
+        },
+      }),
+    );
+    expect(await s().joinedMembers('!r:x')).toEqual([
+      { userId: '@ana:x', displayName: 'Ana' },
+      { userId: '@bot:x', displayName: null },
+    ]);
+    expect(path().pathname).toBe(
+      '/_matrix/client/v3/rooms/!r%3Ax/joined_members',
+    );
+    http.mockResolvedValueOnce(answer(403, { errcode: 'M_FORBIDDEN' }));
+    expect(await s().joinedMembers('!r:x')).toEqual([]);
+
+    http.mockResolvedValueOnce(answer(200, { name: 'Water' }));
+    expect(await s().state('!r:x', 'm.room.name')).toEqual({ name: 'Water' });
+    expect(path().pathname).toBe(
+      '/_matrix/client/v3/rooms/!r%3Ax/state/m.room.name/',
+    );
+    http.mockResolvedValueOnce(answer(404, { errcode: 'M_NOT_FOUND' }));
+    expect(await s().state('!r:x', 'm.room.name')).toBeNull();
+  });
+
   it('asks for room messages only, newest first', async () => {
     http.mockResolvedValueOnce(answer(200, { chunk: [1], end: 't2' }));
     expect(await s().messages('!r:x', { limit: 10, from: 't1' })).toEqual({

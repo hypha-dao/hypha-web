@@ -4,11 +4,15 @@ import {
   cleanup,
   fireEvent,
   render,
-  waitFor,
+  screen,
 } from '@testing-library/react';
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEAL_NOTE_MARKDOWN_MAX } from '../../../../../core/src/pipeline/deal-note';
+import {
+  DEAL_NOTE_MARKDOWN_MAX,
+  packDealNote,
+} from '../../../../../core/src/pipeline/deal-note';
 import { DealPanel } from '../deal-panel';
 
 const h = vi.hoisted(() => {
@@ -107,6 +111,27 @@ vi.mock('@hypha-platform/ui', () => ({
   Textarea: (props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => (
     <textarea {...props} />
   ),
+  // The link popover renders in a portal, outside the field's DOM node.
+  RichTextEditor: ({
+    markdown,
+    onChange,
+  }: {
+    markdown?: string;
+    onChange?: (markdown: string) => void;
+  }) => (
+    <div>
+      <button type="button" data-testid="notes-toolbar-button" />
+      <textarea
+        data-testid="notes-rich-text-editor"
+        value={markdown ?? ''}
+        onChange={(event) => onChange?.(event.target.value)}
+      />
+      {createPortal(
+        <input data-testid="notes-link-popover-input" />,
+        document.body,
+      )}
+    </div>
+  ),
   Select: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
   ),
@@ -123,9 +148,13 @@ vi.mock('@hypha-platform/ui', () => ({
   Separator: () => null,
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
+  vi.useFakeTimers();
   h.deal = h.alphaDeal();
   h.patchDeal.mockReset();
   h.patchDeal.mockImplementation(() => Promise.resolve({}));
@@ -136,84 +165,157 @@ describe('DealPanel notes field', () => {
     persons: { data: [] },
   })) as never;
 
-  it('shows refreshed notes after a completed edit', async () => {
-    const { getByTestId, rerender } = render(
-      <DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />,
-    );
-    const field = () => getByTestId('deal-panel-notes') as HTMLTextAreaElement;
-    expect(field().value).toBe('notes-sentinel-alpha');
-
-    fireEvent.change(field(), { target: { value: 'notes-sentinel-typed' } });
-    await act(async () => {
-      fireEvent.blur(field());
+  const panel = () => (
+    <DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />
+  );
+  const editor = () =>
+    screen.getByTestId('notes-rich-text-editor') as HTMLTextAreaElement;
+  const type = (value: string) =>
+    fireEvent.change(editor(), { target: { value } });
+  /** Lets the save that waits for focus to settle run. */
+  const settle = () =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
     });
-    expect(field().value).toBe('notes-sentinel-typed');
+  const leaveField = async () => {
+    act(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    await settle();
+  };
+
+  it('edits notes in the rich-text editor, not a plain text box', () => {
+    render(panel());
+    const field = screen.getByTestId('deal-panel-notes');
+    expect(field.contains(editor())).toBe(true);
+    expect(field.querySelectorAll('textarea')).toHaveLength(1);
+    expect(editor().value).toBe('notes-sentinel-alpha');
+  });
+
+  it('shows refreshed notes after a completed edit', async () => {
+    const { rerender } = render(panel());
+    editor().focus();
+    type('notes-sentinel-typed');
+    await leaveField();
+    expect(editor().value).toBe('notes-sentinel-typed');
     expect(h.patchDeal).toHaveBeenCalledWith(7, {
       notes: 'notes-sentinel-typed',
     });
 
     h.deal = { ...h.deal, notes: 'notes-sentinel-beta' };
-    rerender(<DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />);
-    expect(field().value).toBe('notes-sentinel-beta');
+    rerender(panel());
+    expect(editor().value).toBe('notes-sentinel-beta');
+  });
+
+  it('waits to save until focus leaves the toolbar and the link popover', async () => {
+    render(panel());
+    editor().focus();
+    type('notes-sentinel-typed');
+    screen.getByTestId('notes-toolbar-button').focus();
+    await settle();
+    screen.getByTestId('notes-link-popover-input').focus();
+    await settle();
+    expect(h.patchDeal).not.toHaveBeenCalled();
+
+    await leaveField();
+    expect(h.patchDeal).toHaveBeenCalledTimes(1);
+    expect(h.patchDeal).toHaveBeenCalledWith(7, {
+      notes: 'notes-sentinel-typed',
+    });
+  });
+
+  it('saves an edit when the panel closes as focus leaves', () => {
+    const { unmount } = render(panel());
+    editor().focus();
+    type('notes-sentinel-typed');
+    act(() => editor().blur());
+    unmount();
+    expect(h.patchDeal).toHaveBeenCalledTimes(1);
+    expect(h.patchDeal).toHaveBeenCalledWith(7, {
+      notes: 'notes-sentinel-typed',
+    });
+  });
+
+  it('does not save when the notes did not change', async () => {
+    render(panel());
+    editor().focus();
+    await leaveField();
+    expect(h.patchDeal).not.toHaveBeenCalled();
+  });
+
+  it('keeps images, documents, and the video when the text changes', async () => {
+    const media = {
+      images: [{ name: 'roof.png', url: 'https://cdn.example/roof.png' }],
+      documents: [{ name: 'quote.pdf', url: 'https://cdn.example/quote.pdf' }],
+      videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+    };
+    h.deal = { ...h.deal, notes: packDealNote('notes-sentinel-alpha', media) };
+    render(panel());
+    expect(editor().value).toBe('notes-sentinel-alpha');
+    editor().focus();
+    type('## notes-sentinel-heading');
+    await leaveField();
+    expect(h.patchDeal).toHaveBeenCalledWith(7, {
+      notes: packDealNote('## notes-sentinel-heading', media),
+    });
   });
 
   it('keeps an in-progress Notes draft when saved notes refresh', () => {
-    const { getByTestId, rerender } = render(
-      <DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />,
-    );
-    const field = () => getByTestId('deal-panel-notes') as HTMLTextAreaElement;
-    expect(field().value).toBe('notes-sentinel-alpha');
-    fireEvent.change(field(), { target: { value: 'notes-sentinel-typed' } });
+    const { rerender } = render(panel());
+    type('notes-sentinel-typed');
 
     h.deal = { ...h.deal, notes: 'notes-sentinel-beta' };
-    rerender(<DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />);
-    expect(field().value).toBe('notes-sentinel-typed');
+    rerender(panel());
+    expect(editor().value).toBe('notes-sentinel-typed');
+  });
+
+  it('keeps text typed while an earlier save is in flight', async () => {
+    let finishSave: (value: object) => void = () => undefined;
+    h.patchDeal.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+    const { rerender } = render(panel());
+    editor().focus();
+    type('notes-sentinel-first');
+    await leaveField();
+    type('notes-sentinel-second');
+    await act(async () => finishSave({}));
+
+    h.deal = { ...h.deal, notes: 'notes-sentinel-first' };
+    rerender(panel());
+    expect(editor().value).toBe('notes-sentinel-second');
   });
 
   it('keeps the Notes draft when patchDeal rejects and saved notes roll back', async () => {
     h.patchDeal.mockRejectedValueOnce(new Error('save-sentinel-failed'));
-    const { getByTestId, rerender } = render(
-      <DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />,
-    );
-    const field = () => getByTestId('deal-panel-notes') as HTMLTextAreaElement;
-    expect(field().value).toBe('notes-sentinel-alpha');
-
-    fireEvent.change(field(), { target: { value: 'notes-sentinel-typed' } });
-    await act(async () => {
-      fireEvent.blur(field());
-    });
-    await waitFor(() => {
-      expect(h.patchDeal).toHaveBeenCalledTimes(1);
-    });
+    const { rerender } = render(panel());
+    editor().focus();
+    type('notes-sentinel-typed');
+    await leaveField();
+    expect(h.patchDeal).toHaveBeenCalledTimes(1);
 
     h.deal = { ...h.deal, notes: 'notes-sentinel-alpha' };
-    rerender(<DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />);
-    expect(field().value).toBe('notes-sentinel-typed');
+    rerender(panel());
+    expect(editor().value).toBe('notes-sentinel-typed');
 
-    await act(async () => {
-      fireEvent.blur(field());
-    });
-    await waitFor(() => {
-      expect(h.patchDeal).toHaveBeenCalledTimes(2);
-    });
+    editor().focus();
+    await leaveField();
+    expect(h.patchDeal).toHaveBeenCalledTimes(2);
     expect(h.patchDeal).toHaveBeenLastCalledWith(7, {
       notes: 'notes-sentinel-typed',
     });
-    expect(field().value).toBe('notes-sentinel-typed');
+    expect(editor().value).toBe('notes-sentinel-typed');
   });
 
   it('does not save a note longer than the markdown limit', async () => {
-    const { getByTestId, getByRole } = render(
-      <DealPanel spaceSlug="s1" dealId={7} useMembers={useMembers} />,
-    );
-    const field = getByTestId('deal-panel-notes');
-    fireEvent.change(field, {
-      target: { value: 'n'.repeat(DEAL_NOTE_MARKDOWN_MAX + 1) },
-    });
-    await act(async () => {
-      fireEvent.blur(field);
-    });
+    render(panel());
+    editor().focus();
+    type('n'.repeat(DEAL_NOTE_MARKDOWN_MAX + 1));
+    await leaveField();
     expect(h.patchDeal).not.toHaveBeenCalled();
-    expect(getByRole('alert').textContent).toBe('fields.notesTooLong');
+    expect(screen.getByRole('alert').textContent).toBe('fields.notesTooLong');
   });
 });

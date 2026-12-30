@@ -8,10 +8,13 @@ import {
 } from '../../common/action-capabilities';
 import type React from 'react';
 import type { Deal, ProbabilityMatrix } from '@hypha-platform/core/client';
-import { effectiveSuccessRate } from '@hypha-platform/core/client';
+import {
+  countryDisplayName,
+  effectiveSuccessRate,
+} from '@hypha-platform/core/client';
 import { Image } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import {
   resolveSignalVideo,
   signalVideoPoster,
@@ -97,6 +100,7 @@ export function DealCard({
   readOnly = false,
 }: DealCardProps) {
   const format = useFormatter();
+  const locale = useLocale();
   const t = useTranslations('Pipeline');
   const probability = effectiveSuccessRate(deal, probabilities);
   const weighted = (deal.value * probability) / 100;
@@ -174,7 +178,12 @@ export function DealCard({
         </div>
         {(deal.region || deal.country) && (
           <div className="mt-1 text-1 text-neutral-10">
-            {[deal.country, deal.region].filter(Boolean).join(' · ')}
+            {[
+              deal.country ? countryDisplayName(deal.country, locale) : null,
+              deal.region,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </div>
         )}
         {deal.nextAction ? (

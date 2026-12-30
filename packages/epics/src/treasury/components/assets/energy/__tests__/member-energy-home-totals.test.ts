@@ -201,7 +201,11 @@ describe('homeTotals', () => {
       me,
       [{ label: 'Roof', values: [100, 200] }],
       [],
-      { memberConsumptionKwh: [8, 3], provider: 'hypha-api' },
+      {
+        memberConsumptionKwh: [8, 3],
+        memberScope: me.toLowerCase(),
+        provider: 'hypha-api',
+      },
     );
 
     expect(home.useKnown).toBe(true);
@@ -220,7 +224,11 @@ describe('homeTotals', () => {
       me,
       [{ label: 'Roof', values: [100] }],
       [],
-      { memberConsumptionKwh: [8], provider: 'hypha-api' },
+      {
+        memberConsumptionKwh: [8],
+        memberScope: me.toLowerCase(),
+        provider: 'hypha-api',
+      },
     );
 
     expect(home.useKnown).toBe(true);
@@ -376,7 +384,7 @@ describe('homeTotals', () => {
     expect(home.use).toEqual([20, 30]);
   });
 
-  it('treats a failed meter read as unknown and an empty meter list as zero', () => {
+  it('keeps an empty meter list at zero without a Hypha.API feed, and a failed read unknown', () => {
     const member = space.memberDetails?.[0];
     if (!member) throw new Error('fixture member missing');
 
@@ -400,5 +408,155 @@ describe('homeTotals', () => {
     expect(empty.useKnown).toBe(true);
     expect(empty.useIsHome).toBe(false);
     expect(empty.use).toEqual([0]);
+  });
+});
+
+describe('homeTotals on Hypha.API communities', () => {
+  const roof = space.sources![0]!;
+  const netherlands = (
+    deviceIds: number[] | null,
+    ownershipBps = 10_000,
+  ): SpaceEnergyResponse => ({
+    ...space,
+    memberAddressesOk: true,
+    sources: [roof],
+    memberDetails: [
+      {
+        ...space.memberDetails![0]!,
+        ownerships: [
+          { sourceId: roof.sourceId, sourceLabel: 'Roof', ownershipBps },
+        ],
+        deviceIds,
+      },
+    ],
+  });
+  const community = (values: number[]) => [
+    { meterId: 0, label: 'Community', values },
+  ];
+
+  it('reports unknown figures for a viewer who is not an energy member', () => {
+    const home = homeTotals(
+      netherlands([1]),
+      other,
+      community([100, 200]),
+      [{ meterId: 1, valuesKwh: [20, 30] }],
+      { provider: 'hypha-api' },
+    );
+
+    expect(home.makeKnown).toBe(false);
+    expect(home.useKnown).toBe(false);
+    expect(home.paired).toBe(false);
+    expect(home.note).toBe('notMember');
+  });
+
+  it('does not claim non-membership when the roster failed or nobody is signed in', () => {
+    const extras = { provider: 'hypha-api' as const };
+    const rosterFailed = homeTotals(
+      { ...netherlands([1]), memberAddressesOk: false, memberDetails: [] },
+      me,
+      community([100]),
+      [],
+      extras,
+    );
+    const signedOut = homeTotals(
+      netherlands([1]),
+      undefined,
+      community([100]),
+      [],
+      extras,
+    );
+
+    expect(rosterFailed.note).toBeUndefined();
+    expect(signedOut.note).toBeUndefined();
+  });
+
+  it('reports unknown consumption for a member with no meter, and keeps a genuine zero production', () => {
+    const home = homeTotals(netherlands([]), me, community([0, 0]), [], {
+      provider: 'hypha-api',
+    });
+
+    expect(home.useKnown).toBe(false);
+    expect(home.note).toBe('noMeter');
+    expect(home.makeKnown).toBe(true);
+    expect(home.makeIsHome).toBe(true);
+    expect(home.make).toEqual([0, 0]);
+  });
+
+  it('still scales production by ownership for a member with no meter', () => {
+    const home = homeTotals(
+      netherlands([], 2_500),
+      me,
+      community([100, 200]),
+      [],
+      { provider: 'hypha-api' },
+    );
+
+    expect(home.make).toEqual([25, 50]);
+    expect(home.note).toBe('noMeter');
+  });
+
+  it('does not blame a missing meter when the meter read failed', () => {
+    const home = homeTotals(netherlands(null), me, community([0]), [], {
+      provider: 'hypha-api',
+    });
+
+    expect(home.useKnown).toBe(false);
+    expect(home.note).toBeUndefined();
+  });
+
+  it('uses member consumption for a metered member when the scope matches in any case', () => {
+    for (const memberScope of [me.toLowerCase(), me]) {
+      const home = homeTotals(netherlands([1]), me, community([0, 0]), [], {
+        memberConsumptionKwh: [27.5, 12.25],
+        memberScope,
+        provider: 'hypha-api',
+      });
+
+      expect(home.useKnown).toBe(true);
+      expect(home.useIsHome).toBe(true);
+      expect(home.use.reduce((total, value) => total + value, 0)).toBe(39.75);
+      expect(home.note).toBeUndefined();
+    }
+  });
+
+  it('ignores member consumption scoped to another wallet or to none', () => {
+    for (const memberScope of [other.toLowerCase(), undefined]) {
+      const extras = {
+        memberConsumptionKwh: [27.5],
+        memberScope,
+        provider: 'hypha-api' as const,
+      };
+      const metered = homeTotals(
+        netherlands([1]),
+        me,
+        community([0]),
+        [],
+        extras,
+      );
+      expect(metered.useKnown).toBe(false);
+      expect(metered.use).toEqual([0]);
+
+      const unmetered = homeTotals(
+        netherlands([]),
+        me,
+        community([0]),
+        [],
+        extras,
+      );
+      expect(unmetered.useKnown).toBe(false);
+      expect(unmetered.note).toBe('noMeter');
+    }
+  });
+
+  it('keeps zeros for non-members and unmetered members on Azure', () => {
+    const extras = { provider: 'azure' as const };
+    for (const home of [
+      homeTotals(netherlands([1]), other, community([100]), [], extras),
+      homeTotals(netherlands([]), me, community([100]), [], extras),
+    ]) {
+      expect(home.makeKnown).toBe(true);
+      expect(home.useKnown).toBe(true);
+      expect(home.note).toBeUndefined();
+    }
   });
 });

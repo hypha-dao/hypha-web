@@ -14,12 +14,20 @@ import {
 import type {
   MyRsvp,
   PublicRsvpEvent,
+  RsvpCalendar,
   RsvpErrorCode,
   RsvpEventState,
   RsvpIssue,
 } from '../types';
-import { rsvpBodySchema } from '../validation';
+import { joinLiveBodySchema, rsvpBodySchema } from '../validation';
 import {
+  joinUrlFor,
+  registrationIdOf,
+  rsvpCalendar,
+  rsvpCalendarFile,
+} from './calendar';
+import {
+  addLiveAttendance,
   ensureReferralCode,
   linkRsvpsToPerson,
   upsertRsvpRegistration,
@@ -29,6 +37,7 @@ import {
   findRsvpEventBySlug,
   findRsvpPerson,
   findRsvpRegistration,
+  findRsvpRegistrationById,
   type RsvpPerson,
 } from './queries';
 
@@ -41,19 +50,19 @@ const fail = (error: RsvpErrorCode): { ok: false; error: RsvpErrorCode } => ({
   error,
 });
 
-function eventState(event: RsvpEvent, now: Date): RsvpEventState {
+export function eventState(event: RsvpEvent, now: Date): RsvpEventState {
   if (event.endsAt.getTime() <= now.getTime()) return 'ended';
   return event.status === 'open' ? 'open' : 'closed';
 }
 
 /** An event people may know about. A draft reads as if it did not exist. */
-async function findVisibleEvent(slug: string, { db }: DbConfig) {
+export async function findVisibleEvent(slug: string, { db }: DbConfig) {
   const event = await findRsvpEventBySlug({ slug }, { db });
   return event && event.status !== 'draft' ? event : null;
 }
 
 /** The stored form, checked again: it is JSON that a person wrote. */
-function formOf(event: RsvpEvent): RsvpForm {
+export function formOf(event: RsvpEvent): RsvpForm {
   const parsed = rsvpFormSchema.safeParse(event.form);
   if (!parsed.success)
     throw new Error(`The form of ${event.slug} is not valid`);
@@ -79,7 +88,10 @@ export async function getPublicRsvpEvent(
   if (!event) return fail('event_not_found');
   const form = formOf(event);
   const lang = pickRsvpLang(form, langs);
-  const { title, questions } = localiseRsvpForm(form, lang);
+  const { title, questions, participantsConsent } = localiseRsvpForm(
+    form,
+    lang,
+  );
   return {
     ok: true,
     value: {
@@ -93,6 +105,7 @@ export async function getPublicRsvpEvent(
       availableLangs: Object.keys(form.texts),
       formVersion: rsvpFormVersion(event),
       questions,
+      participantsConsent,
     },
   };
 }
@@ -107,6 +120,22 @@ async function inviteCodeFor(person: RsvpPerson, { db }: DbConfig) {
   } catch (error) {
     console.error(
       'rsvp: could not give an invite code:',
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  }
+}
+
+/** The calendar is an extra too: without it, the RSVP still shows. */
+export function calendarFor(
+  event: RsvpEvent,
+  registration: RsvpRegistration,
+): RsvpCalendar | null {
+  try {
+    return rsvpCalendar(event, formOf(event), registration, new Date());
+  } catch (error) {
+    console.error(
+      'rsvp: could not make the calendar links:',
       error instanceof Error ? error.message : error,
     );
     return null;
@@ -139,7 +168,13 @@ async function toMyRsvp(
 ): Promise<MyRsvp> {
   const hasProfile = person !== null;
   if (!registration) {
-    return { hasProfile, registration: null, joinUrl: null, inviteCode: null };
+    return {
+      hasProfile,
+      registration: null,
+      joinUrl: null,
+      calendar: null,
+      inviteCode: null,
+    };
   }
   return {
     hasProfile,
@@ -154,7 +189,8 @@ async function toMyRsvp(
       createdAt: registration.createdAt.toISOString(),
       updatedAt: registration.updatedAt.toISOString(),
     },
-    joinUrl: event.joinUrl,
+    joinUrl: joinUrlFor(event, registration),
+    calendar: calendarFor(event, registration),
     inviteCode: person ? await inviteCodeFor(person, { db }) : null,
   };
 }
@@ -179,6 +215,41 @@ export async function getMyRsvp(
     ok: true,
     value: await toMyRsvp(event, registration, person, { db }),
   };
+}
+
+/**
+ * The calendar file behind a signed link, as the event and the RSVP are now. Null when the link is
+ * not valid, or no longer: it works until the event ends.
+ */
+export async function getRsvpCalendarFile(
+  { eventSlug, token }: { eventSlug: string; token: string },
+  { db }: DbConfig,
+): Promise<string | null> {
+  const id = registrationIdOf(token);
+  if (!id) return null;
+  const [event, registration] = await Promise.all([
+    findVisibleEvent(eventSlug, { db }),
+    findRsvpRegistrationById({ id }, { db }),
+  ]);
+  if (!event || registration?.eventId !== event.id) return null;
+  return rsvpCalendarFile(event, formOf(event), registration, new Date());
+}
+
+/**
+ * The account's saved RSVP, now also live. `sub` must come from a verified token. Also for a closed
+ * event, as any change to an RSVP, but not once it has ended.
+ */
+export async function joinMyRsvpLive(
+  { eventSlug, sub, body }: { eventSlug: string; sub: string; body: unknown },
+  { db }: DbConfig,
+): Promise<RsvpResult<MyRsvp>> {
+  if (!joinLiveBodySchema.safeParse(body).success) return fail('invalid_rsvp');
+  const event = await findVisibleEvent(eventSlug, { db });
+  if (!event) return fail('event_not_found');
+  const outcome = await addLiveAttendance({ eventId: event.id, sub }, { db });
+  return outcome === 'saved'
+    ? getMyRsvp({ eventSlug, sub }, { db })
+    : fail(outcome);
 }
 
 /**
@@ -254,6 +325,12 @@ async function trySaveMyRsvp(
     ? await findReferrerPersonId({ ref: input.ref }, { db })
     : null;
 
+  const lang = pickRsvpLang(form, input.lang ? [input.lang] : []);
+  // Nobody can agree to a text the event does not have.
+  const sharesWithParticipants =
+    input.participantsConsent &&
+    localiseRsvpForm(form, lang).participantsConsent !== null;
+
   const saved = await upsertRsvpRegistration(
     {
       event,
@@ -265,9 +342,9 @@ async function trySaveMyRsvp(
         lastName: lastName || null,
         attendance: input.attendance,
         answers: input.answers,
-        lang: pickRsvpLang(form, input.lang ? [input.lang] : []),
+        lang,
         contactConsentAt: input.contactConsent ? now : null,
-        participantsConsentAt: input.participantsConsent ? now : null,
+        participantsConsentAt: sharesWithParticipants ? now : null,
         rawRef: input.ref ?? null,
         referrerPersonId,
         utm: input.utm ?? null,

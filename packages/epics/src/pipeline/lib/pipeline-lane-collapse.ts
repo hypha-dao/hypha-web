@@ -1,9 +1,9 @@
 const PIPELINE_LANE_COLLAPSE_STORAGE_KEY_PREFIX =
   'hypha.pipelineCollapsedLanes.';
 
-function storageKey(spaceSlug: string): string {
-  return `${PIPELINE_LANE_COLLAPSE_STORAGE_KEY_PREFIX}${spaceSlug}`;
-}
+/** The Task Board uses the same lanes and keeps its own collapsed list. */
+export const TASK_BOARD_LANE_COLLAPSE_STORAGE_KEY_PREFIX =
+  'hypha.taskBoardCollapsedLanes.';
 
 export function parseCollapsedPipelineLanes(raw: string | null): string[] {
   if (!raw) return [];
@@ -32,11 +32,14 @@ export function toggleCollapsedPipelineLane(
     : [...collapsed, laneSlug];
 }
 
-export function readCollapsedPipelineLanes(spaceSlug: string): string[] {
+export function readCollapsedPipelineLanes(
+  spaceSlug: string,
+  keyPrefix: string = PIPELINE_LANE_COLLAPSE_STORAGE_KEY_PREFIX,
+): string[] {
   if (typeof window === 'undefined' || !spaceSlug) return [];
   try {
     return parseCollapsedPipelineLanes(
-      localStorage.getItem(storageKey(spaceSlug)),
+      localStorage.getItem(`${keyPrefix}${spaceSlug}`),
     );
   } catch {
     return [];
@@ -46,10 +49,11 @@ export function readCollapsedPipelineLanes(spaceSlug: string): string[] {
 export function writeCollapsedPipelineLanes(
   spaceSlug: string,
   laneSlugs: readonly string[],
+  keyPrefix: string = PIPELINE_LANE_COLLAPSE_STORAGE_KEY_PREFIX,
 ): void {
   if (typeof window === 'undefined' || !spaceSlug) return;
   try {
-    localStorage.setItem(storageKey(spaceSlug), JSON.stringify(laneSlugs));
+    localStorage.setItem(`${keyPrefix}${spaceSlug}`, JSON.stringify(laneSlugs));
   } catch {
     // ignore quota / privacy mode
   }

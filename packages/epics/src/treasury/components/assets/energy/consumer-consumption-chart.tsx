@@ -39,7 +39,10 @@ export const ConsumerConsumptionChart = ({
     isLoading,
     error,
     refresh,
-  } = useSpaceEnergyTelemetry(cfg.period, spaceSlug);
+  } = useSpaceEnergyTelemetry(cfg.period, spaceSlug, {
+    member: address,
+    deviceIds,
+  });
 
   const matchingTelemetry =
     telemetry?.period === cfg.period ? telemetry : undefined;
@@ -55,6 +58,7 @@ export const ConsumerConsumptionChart = ({
       const live = memberLiveConsumption({
         labels: matchingTelemetry.labels,
         consumptionByMeter: matchingTelemetry.consumptionByMeter ?? [],
+        memberConsumptionKwh: matchingTelemetry.memberConsumptionKwh,
         deviceIds,
       });
       if (live) {
