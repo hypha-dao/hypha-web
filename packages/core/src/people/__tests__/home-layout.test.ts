@@ -1,0 +1,915 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  DEFAULT_HOME_HIDDEN,
+  DEFAULT_HOME_HIDDEN_MOBILE,
+  DEFAULT_HOME_ORDER,
+  DEFAULT_HOME_RAIL,
+  HOME_WIDGET_KEYS,
+  defaultHomeLayout,
+  homeLayoutColumns,
+  homeLayoutSchema,
+  homeLayoutsEqual,
+  homeWidgetSlot,
+  isHomeWidgetKey,
+  isUnsetHomeLayout,
+  moveVisibleHomeWidget,
+  normalizeHomeLayout,
+  resolveHomeColumns,
+  resolveHomeWidgetOrder,
+  sanitizeHomeWidgetHidden,
+  sanitizeHomeWidgetHiddenMobile,
+  sanitizeHomeWidgetRail,
+  setHomeWidgetHidden,
+  setHomeWidgetHiddenMobile,
+  setHomeWidgetRail,
+  visibleHomeWidgets,
+  type HomeLayout,
+} from '../home-layout';
+
+const DEFAULT_LAYOUT: HomeLayout = {
+  order: [
+    'waiting-on-you',
+    'my-adventures',
+    'relevant-signals',
+    'calls',
+    'across-the-platform',
+  ],
+  hidden: [],
+  rail: ['calls', 'across-the-platform'],
+  hiddenMobile: [],
+};
+
+function layout(overrides: Partial<HomeLayout> = {}): HomeLayout {
+  return { ...defaultHomeLayout(), ...overrides };
+}
+
+describe('widget catalog and defaults', () => {
+  it('lists the five Home widgets', () => {
+    expect(HOME_WIDGET_KEYS).toEqual([
+      'waiting-on-you',
+      'my-adventures',
+      'relevant-signals',
+      'calls',
+      'across-the-platform',
+    ]);
+  });
+
+  it('shows every widget by default, with calls and the platform in the rail', () => {
+    expect(DEFAULT_HOME_ORDER).toEqual(DEFAULT_LAYOUT.order);
+    expect(DEFAULT_HOME_HIDDEN).toEqual([]);
+    expect(DEFAULT_HOME_RAIL).toEqual(['calls', 'across-the-platform']);
+    expect(DEFAULT_HOME_HIDDEN_MOBILE).toEqual([]);
+  });
+
+  it('orders every widget of the catalog exactly once by default', () => {
+    expect([...DEFAULT_HOME_ORDER].sort()).toEqual(
+      [...HOME_WIDGET_KEYS].sort(),
+    );
+  });
+
+  it('builds the default layout as a fresh copy each time', () => {
+    const first = defaultHomeLayout();
+    expect(first).toEqual(DEFAULT_LAYOUT);
+    first.order.reverse();
+    first.hidden.push('calls');
+    first.rail.length = 0;
+    first.hiddenMobile.push('calls');
+    expect(defaultHomeLayout()).toEqual(DEFAULT_LAYOUT);
+    expect(DEFAULT_HOME_ORDER).toEqual(DEFAULT_LAYOUT.order);
+    expect(DEFAULT_HOME_RAIL).toEqual(DEFAULT_LAYOUT.rail);
+  });
+});
+
+describe('isHomeWidgetKey', () => {
+  it('accepts only the keys of the catalog', () => {
+    for (const key of HOME_WIDGET_KEYS) expect(isHomeWidgetKey(key)).toBe(true);
+    expect(isHomeWidgetKey('your-spaces')).toBe(false);
+    expect(isHomeWidgetKey('Calls')).toBe(false);
+    expect(isHomeWidgetKey('')).toBe(false);
+    expect(isHomeWidgetKey(null)).toBe(false);
+    expect(isHomeWidgetKey(undefined)).toBe(false);
+    expect(isHomeWidgetKey(3)).toBe(false);
+    expect(isHomeWidgetKey(['calls'])).toBe(false);
+    expect(isHomeWidgetKey({ key: 'calls' })).toBe(false);
+  });
+});
+
+describe('homeLayoutSchema', () => {
+  it('accepts a layout of known keys', () => {
+    const parsed = homeLayoutSchema.safeParse({
+      order: [...HOME_WIDGET_KEYS],
+      hidden: ['calls'],
+      rail: [],
+      hiddenMobile: ['my-adventures'],
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data).toEqual({
+      order: [...HOME_WIDGET_KEYS],
+      hidden: ['calls'],
+      rail: [],
+      hiddenMobile: ['my-adventures'],
+    });
+  });
+
+  it('accepts null and missing fields', () => {
+    expect(homeLayoutSchema.safeParse({}).success).toBe(true);
+    expect(
+      homeLayoutSchema.safeParse({
+        order: null,
+        hidden: null,
+        rail: null,
+        hiddenMobile: null,
+      }).success,
+    ).toBe(true);
+    expect(homeLayoutSchema.safeParse({ rail: ['calls'] }).success).toBe(true);
+  });
+
+  it.each(['order', 'hidden', 'rail', 'hiddenMobile'] as const)(
+    'rejects an unknown key in %s',
+    (field) => {
+      expect(
+        homeLayoutSchema.safeParse({ [field]: ['calls', 'your-spaces'] })
+          .success,
+      ).toBe(false);
+    },
+  );
+
+  it.each(['order', 'hidden', 'rail', 'hiddenMobile'] as const)(
+    'rejects a %s list longer than the catalog',
+    (field) => {
+      const atLimit = HOME_WIDGET_KEYS.map(() => 'calls');
+      expect(homeLayoutSchema.safeParse({ [field]: atLimit }).success).toBe(
+        true,
+      );
+      expect(
+        homeLayoutSchema.safeParse({ [field]: [...atLimit, 'calls'] }).success,
+      ).toBe(false);
+    },
+  );
+
+  it('rejects a list that is not an array, and a layout that is not an object', () => {
+    expect(homeLayoutSchema.safeParse({ order: 'calls' }).success).toBe(false);
+    expect(homeLayoutSchema.safeParse({ hidden: [3] }).success).toBe(false);
+    expect(homeLayoutSchema.safeParse('calls').success).toBe(false);
+    expect(homeLayoutSchema.safeParse(['calls']).success).toBe(false);
+    expect(homeLayoutSchema.safeParse(null).success).toBe(false);
+  });
+
+  it('does not pass fields it does not know through', () => {
+    const parsed = homeLayoutSchema.safeParse({
+      order: ['calls'],
+      personId: 987_654_321,
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data).not.toHaveProperty('personId');
+  });
+});
+
+describe('resolveHomeWidgetOrder', () => {
+  it('falls back to the default order when nothing usable was saved', () => {
+    expect(resolveHomeWidgetOrder()).toEqual(DEFAULT_LAYOUT.order);
+    expect(resolveHomeWidgetOrder(null)).toEqual(DEFAULT_LAYOUT.order);
+    expect(resolveHomeWidgetOrder([])).toEqual(DEFAULT_LAYOUT.order);
+    expect(resolveHomeWidgetOrder(['your-spaces', 'quests'])).toEqual(
+      DEFAULT_LAYOUT.order,
+    );
+  });
+
+  it('returns a copy of the default order, not the default itself', () => {
+    const order = resolveHomeWidgetOrder(null);
+    order.reverse();
+    expect(resolveHomeWidgetOrder(null)).toEqual(DEFAULT_LAYOUT.order);
+  });
+
+  it('keeps a complete saved order as it is', () => {
+    const saved = [
+      'across-the-platform',
+      'calls',
+      'relevant-signals',
+      'my-adventures',
+      'waiting-on-you',
+    ];
+    expect(resolveHomeWidgetOrder(saved)).toEqual(saved);
+  });
+
+  it('drops unknown and duplicate keys, keeping the first place of each', () => {
+    expect(
+      resolveHomeWidgetOrder([
+        'calls',
+        'your-spaces',
+        'across-the-platform',
+        'calls',
+        'relevant-signals',
+        'my-adventures',
+        'across-the-platform',
+        'waiting-on-you',
+      ]),
+    ).toEqual([
+      'calls',
+      'across-the-platform',
+      'relevant-signals',
+      'my-adventures',
+      'waiting-on-you',
+    ]);
+  });
+
+  it('inserts a widget missing from a saved order after the ones that precede it by default', () => {
+    expect(
+      resolveHomeWidgetOrder([
+        'calls',
+        'waiting-on-you',
+        'relevant-signals',
+        'across-the-platform',
+      ]),
+    ).toEqual([
+      'calls',
+      'waiting-on-you',
+      'my-adventures',
+      'relevant-signals',
+      'across-the-platform',
+    ]);
+  });
+
+  it('puts a missing widget first when nothing saved precedes it by default', () => {
+    expect(resolveHomeWidgetOrder(['calls', 'my-adventures'])).toEqual([
+      'waiting-on-you',
+      'calls',
+      'my-adventures',
+      'relevant-signals',
+      'across-the-platform',
+    ]);
+  });
+
+  it('puts a missing last widget at the end', () => {
+    expect(
+      resolveHomeWidgetOrder([
+        'relevant-signals',
+        'calls',
+        'my-adventures',
+        'waiting-on-you',
+      ]),
+    ).toEqual([
+      'relevant-signals',
+      'calls',
+      'my-adventures',
+      'waiting-on-you',
+      'across-the-platform',
+    ]);
+  });
+});
+
+describe('sanitizeHomeWidgetHidden', () => {
+  it('keeps known keys once, in the saved order', () => {
+    expect(
+      sanitizeHomeWidgetHidden([
+        'calls',
+        'your-spaces',
+        'my-adventures',
+        'calls',
+      ]),
+    ).toEqual(['calls', 'my-adventures']);
+  });
+
+  it('hides nothing when nothing was saved', () => {
+    expect(sanitizeHomeWidgetHidden()).toEqual([]);
+    expect(sanitizeHomeWidgetHidden(null)).toEqual([]);
+    expect(sanitizeHomeWidgetHidden([])).toEqual([]);
+  });
+});
+
+describe('sanitizeHomeWidgetRail', () => {
+  it('uses the default rail when no rail was ever saved', () => {
+    expect(sanitizeHomeWidgetRail()).toEqual(['calls', 'across-the-platform']);
+    expect(sanitizeHomeWidgetRail(null)).toEqual([
+      'calls',
+      'across-the-platform',
+    ]);
+    expect(sanitizeHomeWidgetRail(null, ['waiting-on-you'])).toEqual([
+      'calls',
+      'across-the-platform',
+    ]);
+  });
+
+  it('returns a copy of the default rail, not the default itself', () => {
+    sanitizeHomeWidgetRail(null).push('waiting-on-you');
+    expect(sanitizeHomeWidgetRail(null)).toEqual([
+      'calls',
+      'across-the-platform',
+    ]);
+  });
+
+  it('keeps a saved empty rail empty: the person chose no rail', () => {
+    expect(sanitizeHomeWidgetRail([])).toEqual([]);
+    expect(sanitizeHomeWidgetRail([], null)).toEqual([]);
+    expect(sanitizeHomeWidgetRail([], [])).toEqual([]);
+    expect(sanitizeHomeWidgetRail([], [...HOME_WIDGET_KEYS])).toEqual([]);
+  });
+
+  it('keeps known keys once, in the saved order', () => {
+    expect(
+      sanitizeHomeWidgetRail([
+        'waiting-on-you',
+        'your-spaces',
+        'calls',
+        'waiting-on-you',
+      ]),
+    ).toEqual(['waiting-on-you', 'calls']);
+  });
+
+  it('keeps a widget added after the save in its default column', () => {
+    // Saved before Calls and Across the platform existed.
+    expect(
+      sanitizeHomeWidgetRail(
+        [],
+        ['waiting-on-you', 'my-adventures', 'relevant-signals'],
+      ),
+    ).toEqual(['calls', 'across-the-platform']);
+    // Saved with Calls moved to the main column, before Across the platform.
+    expect(
+      sanitizeHomeWidgetRail(
+        ['waiting-on-you'],
+        ['waiting-on-you', 'my-adventures', 'relevant-signals', 'calls'],
+      ),
+    ).toEqual(['waiting-on-you', 'across-the-platform']);
+  });
+
+  it('does not list a new default-rail widget twice', () => {
+    expect(
+      sanitizeHomeWidgetRail(
+        ['across-the-platform'],
+        ['waiting-on-you', 'my-adventures', 'relevant-signals', 'calls'],
+      ),
+    ).toEqual(['across-the-platform']);
+  });
+});
+
+describe('sanitizeHomeWidgetHiddenMobile', () => {
+  it('keeps known keys once', () => {
+    expect(
+      sanitizeHomeWidgetHiddenMobile([
+        'calls',
+        'your-spaces',
+        'calls',
+        'my-adventures',
+      ]),
+    ).toEqual(['calls', 'my-adventures']);
+    expect(sanitizeHomeWidgetHiddenMobile()).toEqual([]);
+    expect(sanitizeHomeWidgetHiddenMobile(null, null)).toEqual([]);
+  });
+
+  it('drops a widget that is hidden everywhere', () => {
+    expect(
+      sanitizeHomeWidgetHiddenMobile(
+        ['calls', 'my-adventures', 'relevant-signals'],
+        ['my-adventures', 'your-spaces', 'waiting-on-you'],
+      ),
+    ).toEqual(['calls', 'relevant-signals']);
+  });
+});
+
+describe('isUnsetHomeLayout', () => {
+  it('is true when nothing was ever saved', () => {
+    expect(isUnsetHomeLayout(null)).toBe(true);
+    expect(isUnsetHomeLayout(undefined)).toBe(true);
+    expect(isUnsetHomeLayout({})).toBe(true);
+    expect(
+      isUnsetHomeLayout({
+        order: null,
+        hidden: null,
+        rail: null,
+        hiddenMobile: null,
+      }),
+    ).toBe(true);
+    expect(isUnsetHomeLayout({ theme: 'dark' })).toBe(true);
+  });
+
+  it('is true for a stored value that is not an object', () => {
+    expect(isUnsetHomeLayout('calls')).toBe(true);
+    expect(isUnsetHomeLayout(42)).toBe(true);
+    expect(isUnsetHomeLayout(true)).toBe(true);
+    expect(isUnsetHomeLayout(['calls'])).toBe(true);
+  });
+
+  it('is false as soon as one list was saved, even an empty one', () => {
+    expect(isUnsetHomeLayout({ order: [] })).toBe(false);
+    expect(isUnsetHomeLayout({ hidden: ['calls'] })).toBe(false);
+    expect(isUnsetHomeLayout({ rail: [] })).toBe(false);
+    expect(isUnsetHomeLayout({ hiddenMobile: [] })).toBe(false);
+  });
+});
+
+describe('normalizeHomeLayout', () => {
+  it.each([
+    ['nothing', undefined],
+    ['null', null],
+    ['an empty object', {}],
+    ['a string', 'calls'],
+    ['an empty string', ''],
+    ['an array', ['calls', 'waiting-on-you']],
+    ['a number', 42],
+    ['NaN', Number.NaN],
+    ['a boolean', true],
+    ['an object with other fields only', { theme: 'dark' }],
+  ])('returns the default layout for %s without throwing', (_label, stored) => {
+    expect(() => normalizeHomeLayout(stored)).not.toThrow();
+    expect(normalizeHomeLayout(stored)).toEqual(DEFAULT_LAYOUT);
+  });
+
+  it('reads unreadable lists inside an object as never saved', () => {
+    const stored = {
+      order: 'calls',
+      hidden: 5,
+      rail: { calls: true },
+      hiddenMobile: [null, 7, { key: 'calls' }, 'calls'],
+    };
+    expect(() => normalizeHomeLayout(stored)).not.toThrow();
+    expect(normalizeHomeLayout(stored)).toEqual({
+      ...DEFAULT_LAYOUT,
+      hiddenMobile: ['calls'],
+    });
+  });
+
+  it('fills the lists a partial layout leaves out with the defaults', () => {
+    expect(normalizeHomeLayout({ hidden: ['calls'] })).toEqual({
+      ...DEFAULT_LAYOUT,
+      hidden: ['calls'],
+    });
+    expect(normalizeHomeLayout({ rail: [] })).toEqual({
+      ...DEFAULT_LAYOUT,
+      rail: [],
+    });
+    expect(
+      normalizeHomeLayout({ order: [...HOME_WIDGET_KEYS].reverse() }),
+    ).toEqual({
+      ...DEFAULT_LAYOUT,
+      order: [...HOME_WIDGET_KEYS].reverse(),
+    });
+  });
+
+  it('sanitizes every list of a saved layout together', () => {
+    expect(
+      normalizeHomeLayout({
+        order: ['calls', 'waiting-on-you', 'your-spaces', 'calls'],
+        hidden: ['calls', 'quests'],
+        rail: ['waiting-on-you'],
+        hiddenMobile: ['calls', 'my-adventures', 'my-adventures'],
+      }),
+    ).toEqual({
+      order: [
+        'calls',
+        'waiting-on-you',
+        'my-adventures',
+        'relevant-signals',
+        'across-the-platform',
+      ],
+      hidden: ['calls'],
+      // Across the platform was not in the saved order: default column.
+      rail: ['waiting-on-you', 'across-the-platform'],
+      // Calls is off everywhere, so it is not a mobile-only hide.
+      hiddenMobile: ['my-adventures'],
+    });
+  });
+
+  it('gives back the same layout when it is normalized again', () => {
+    const once = normalizeHomeLayout({
+      order: ['calls', 'waiting-on-you'],
+      hidden: ['relevant-signals'],
+      rail: [],
+      hiddenMobile: ['calls'],
+    });
+    expect(normalizeHomeLayout(once)).toEqual(once);
+  });
+
+  it('does not change what it was given', () => {
+    const stored = {
+      order: ['calls', 'calls', 'your-spaces'],
+      hidden: ['calls'],
+      rail: [],
+      hiddenMobile: ['calls'],
+    };
+    const before = JSON.parse(JSON.stringify(stored)) as unknown;
+    normalizeHomeLayout(stored);
+    expect(stored).toEqual(before);
+  });
+});
+
+describe('homeLayoutsEqual', () => {
+  it('is true for the same layout', () => {
+    expect(homeLayoutsEqual(defaultHomeLayout(), defaultHomeLayout())).toBe(
+      true,
+    );
+  });
+
+  it('is false when the order differs', () => {
+    expect(
+      homeLayoutsEqual(
+        layout(),
+        layout({
+          order: [
+            'my-adventures',
+            'waiting-on-you',
+            'relevant-signals',
+            'calls',
+            'across-the-platform',
+          ],
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('reads hidden, rail and the mobile hides as sets', () => {
+    expect(
+      homeLayoutsEqual(
+        layout({
+          hidden: ['calls', 'my-adventures'],
+          rail: ['calls', 'across-the-platform'],
+          hiddenMobile: ['waiting-on-you', 'relevant-signals'],
+        }),
+        layout({
+          hidden: ['my-adventures', 'calls'],
+          rail: ['across-the-platform', 'calls'],
+          hiddenMobile: ['relevant-signals', 'waiting-on-you'],
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it('is false when hidden, rail or the mobile hides differ', () => {
+    expect(homeLayoutsEqual(layout(), layout({ hidden: ['calls'] }))).toBe(
+      false,
+    );
+    expect(homeLayoutsEqual(layout(), layout({ rail: ['calls'] }))).toBe(false);
+    expect(
+      homeLayoutsEqual(
+        layout({ rail: ['calls', 'across-the-platform'] }),
+        layout({ rail: ['calls', 'waiting-on-you'] }),
+      ),
+    ).toBe(false);
+    expect(
+      homeLayoutsEqual(layout(), layout({ hiddenMobile: ['calls'] })),
+    ).toBe(false);
+  });
+});
+
+describe('visibleHomeWidgets', () => {
+  const saved = layout({
+    order: [
+      'calls',
+      'waiting-on-you',
+      'my-adventures',
+      'across-the-platform',
+      'relevant-signals',
+    ],
+    hidden: ['my-adventures'],
+    hiddenMobile: ['calls', 'relevant-signals'],
+  });
+
+  it('lists the widgets that are on, in order, ignoring the mobile hides', () => {
+    const expected = [
+      'calls',
+      'waiting-on-you',
+      'across-the-platform',
+      'relevant-signals',
+    ];
+    expect(visibleHomeWidgets(saved)).toEqual(expected);
+    expect(visibleHomeWidgets(saved, {})).toEqual(expected);
+    expect(visibleHomeWidgets(saved, { mobile: false })).toEqual(expected);
+  });
+
+  it('also drops the mobile-only hides on a phone', () => {
+    expect(visibleHomeWidgets(saved, { mobile: true })).toEqual([
+      'waiting-on-you',
+      'across-the-platform',
+    ]);
+  });
+
+  it('lists nothing when every widget is off', () => {
+    expect(
+      visibleHomeWidgets(layout({ hidden: [...HOME_WIDGET_KEYS] })),
+    ).toEqual([]);
+  });
+});
+
+describe('homeLayoutColumns', () => {
+  it('splits the default layout into main and rail', () => {
+    expect(homeLayoutColumns(defaultHomeLayout())).toEqual({
+      main: ['waiting-on-you', 'my-adventures', 'relevant-signals'],
+      rail: ['calls', 'across-the-platform'],
+    });
+  });
+
+  it('keeps the relative order of each column, whatever order the rail was saved in', () => {
+    expect(
+      homeLayoutColumns(
+        layout({
+          order: [
+            'across-the-platform',
+            'relevant-signals',
+            'calls',
+            'waiting-on-you',
+            'my-adventures',
+          ],
+          rail: ['calls', 'across-the-platform'],
+        }),
+      ),
+    ).toEqual({
+      main: ['relevant-signals', 'waiting-on-you', 'my-adventures'],
+      rail: ['across-the-platform', 'calls'],
+    });
+  });
+
+  it('puts everything in main when the rail is empty', () => {
+    expect(homeLayoutColumns(layout({ rail: [] }))).toEqual({
+      main: DEFAULT_LAYOUT.order,
+      rail: [],
+    });
+  });
+
+  it('leaves hidden widgets out of both columns, and ignores the mobile hides', () => {
+    expect(
+      homeLayoutColumns(
+        layout({
+          hidden: ['my-adventures', 'calls'],
+          hiddenMobile: ['waiting-on-you', 'across-the-platform'],
+        }),
+      ),
+    ).toEqual({
+      main: ['waiting-on-you', 'relevant-signals'],
+      rail: ['across-the-platform'],
+    });
+  });
+});
+
+describe('resolveHomeColumns', () => {
+  const saved = layout({
+    order: [
+      'calls',
+      'waiting-on-you',
+      'my-adventures',
+      'across-the-platform',
+      'relevant-signals',
+    ],
+    hidden: ['my-adventures'],
+    rail: ['calls', 'across-the-platform'],
+    hiddenMobile: ['calls'],
+  });
+
+  it('stacks one column on a phone, without hidden and mobile-hidden widgets', () => {
+    const expected = {
+      main: ['waiting-on-you', 'across-the-platform', 'relevant-signals'],
+      rail: [],
+    };
+    expect(resolveHomeColumns(saved, { mobile: true, wide: false })).toEqual(
+      expected,
+    );
+    // A phone never gets the rail, whatever width was measured.
+    expect(resolveHomeColumns(saved, { mobile: true, wide: true })).toEqual(
+      expected,
+    );
+  });
+
+  it('stacks one column on a narrow desktop, without applying the mobile hides', () => {
+    expect(resolveHomeColumns(saved, { mobile: false, wide: false })).toEqual({
+      main: [
+        'calls',
+        'waiting-on-you',
+        'across-the-platform',
+        'relevant-signals',
+      ],
+      rail: [],
+    });
+  });
+
+  it('gives two columns on a wide desktop', () => {
+    expect(resolveHomeColumns(saved, { mobile: false, wide: true })).toEqual({
+      main: ['waiting-on-you', 'relevant-signals'],
+      rail: ['calls', 'across-the-platform'],
+    });
+  });
+
+  it('has no rail when every rail widget is hidden', () => {
+    expect(
+      resolveHomeColumns(layout({ hidden: ['calls', 'across-the-platform'] }), {
+        mobile: false,
+        wide: true,
+      }),
+    ).toEqual({
+      main: ['waiting-on-you', 'my-adventures', 'relevant-signals'],
+      rail: [],
+    });
+  });
+
+  it('has no rail when the person saved an empty one', () => {
+    expect(
+      resolveHomeColumns(layout({ rail: [] }), { mobile: false, wide: true }),
+    ).toEqual({ main: DEFAULT_LAYOUT.order, rail: [] });
+  });
+});
+
+describe('homeWidgetSlot', () => {
+  it('says which column a widget renders in', () => {
+    const saved = layout({ rail: ['waiting-on-you'] });
+    expect(homeWidgetSlot(saved, 'waiting-on-you')).toBe('rail');
+    expect(homeWidgetSlot(saved, 'calls')).toBe('main');
+    expect(homeWidgetSlot(defaultHomeLayout(), 'calls')).toBe('rail');
+    expect(homeWidgetSlot(defaultHomeLayout(), 'my-adventures')).toBe('main');
+  });
+});
+
+describe('moveVisibleHomeWidget', () => {
+  it('moves a widget one step up or down', () => {
+    expect(
+      moveVisibleHomeWidget(defaultHomeLayout(), 'my-adventures', -1).order,
+    ).toEqual([
+      'my-adventures',
+      'waiting-on-you',
+      'relevant-signals',
+      'calls',
+      'across-the-platform',
+    ]);
+    expect(
+      moveVisibleHomeWidget(defaultHomeLayout(), 'my-adventures', 1).order,
+    ).toEqual([
+      'waiting-on-you',
+      'relevant-signals',
+      'my-adventures',
+      'calls',
+      'across-the-platform',
+    ]);
+  });
+
+  it('steps over hidden widgets, which keep their place in the saved order', () => {
+    const saved = layout({ hidden: ['my-adventures', 'calls'] });
+    expect(moveVisibleHomeWidget(saved, 'relevant-signals', -1).order).toEqual([
+      'relevant-signals',
+      'my-adventures',
+      'waiting-on-you',
+      'calls',
+      'across-the-platform',
+    ]);
+    expect(moveVisibleHomeWidget(saved, 'relevant-signals', 1).order).toEqual([
+      'waiting-on-you',
+      'my-adventures',
+      'across-the-platform',
+      'calls',
+      'relevant-signals',
+    ]);
+  });
+
+  it('changes only the order, and not the layout it was given', () => {
+    const saved = layout({
+      hidden: ['my-adventures'],
+      rail: ['calls'],
+      hiddenMobile: ['calls'],
+    });
+    const moved = moveVisibleHomeWidget(saved, 'calls', 1);
+    expect(moved).toEqual({
+      ...saved,
+      order: [
+        'waiting-on-you',
+        'my-adventures',
+        'relevant-signals',
+        'across-the-platform',
+        'calls',
+      ],
+    });
+    expect(saved.order).toEqual(DEFAULT_LAYOUT.order);
+  });
+
+  it('does nothing at either end', () => {
+    const saved = defaultHomeLayout();
+    expect(moveVisibleHomeWidget(saved, 'waiting-on-you', -1)).toBe(saved);
+    expect(moveVisibleHomeWidget(saved, 'across-the-platform', 1)).toBe(saved);
+  });
+
+  it('counts the ends among the visible widgets only', () => {
+    const saved = layout({ hidden: ['waiting-on-you', 'across-the-platform'] });
+    expect(moveVisibleHomeWidget(saved, 'my-adventures', -1)).toBe(saved);
+    expect(moveVisibleHomeWidget(saved, 'calls', 1)).toBe(saved);
+  });
+
+  it('does nothing for a hidden widget', () => {
+    const saved = layout({ hidden: ['relevant-signals'] });
+    expect(moveVisibleHomeWidget(saved, 'relevant-signals', -1)).toBe(saved);
+    expect(moveVisibleHomeWidget(saved, 'relevant-signals', 1)).toBe(saved);
+  });
+
+  it('still moves a widget that is hidden on mobile only', () => {
+    const saved = layout({ hiddenMobile: ['calls'] });
+    expect(moveVisibleHomeWidget(saved, 'calls', -1).order).toEqual([
+      'waiting-on-you',
+      'my-adventures',
+      'calls',
+      'relevant-signals',
+      'across-the-platform',
+    ]);
+  });
+});
+
+describe('setHomeWidgetHidden', () => {
+  it('turns a widget off and on again', () => {
+    const off = setHomeWidgetHidden(defaultHomeLayout(), 'calls', true);
+    expect(off).toEqual({ ...DEFAULT_LAYOUT, hidden: ['calls'] });
+    expect(setHomeWidgetHidden(off, 'calls', false)).toEqual(DEFAULT_LAYOUT);
+  });
+
+  it('does not list a widget twice when it is hidden again', () => {
+    const off = setHomeWidgetHidden(
+      layout({ hidden: ['calls', 'my-adventures'] }),
+      'calls',
+      true,
+    );
+    expect(off.hidden).toEqual(['my-adventures', 'calls']);
+  });
+
+  it('clears the mobile-only hide of a widget that is turned off everywhere', () => {
+    const saved = layout({ hiddenMobile: ['calls', 'my-adventures'] });
+    const off = setHomeWidgetHidden(saved, 'calls', true);
+    expect(off.hidden).toEqual(['calls']);
+    expect(off.hiddenMobile).toEqual(['my-adventures']);
+    // Turning it back on does not bring the mobile-only hide back.
+    expect(setHomeWidgetHidden(off, 'calls', false).hiddenMobile).toEqual([
+      'my-adventures',
+    ]);
+  });
+
+  it('keeps order and rail, and does not change the layout it was given', () => {
+    const saved = layout({ hiddenMobile: ['calls'] });
+    const off = setHomeWidgetHidden(saved, 'calls', true);
+    expect(off.order).toEqual(DEFAULT_LAYOUT.order);
+    expect(off.rail).toEqual(DEFAULT_LAYOUT.rail);
+    expect(saved).toEqual({ ...DEFAULT_LAYOUT, hiddenMobile: ['calls'] });
+  });
+});
+
+describe('setHomeWidgetRail', () => {
+  it('moves a widget into the rail and back to main', () => {
+    const inRail = setHomeWidgetRail(
+      defaultHomeLayout(),
+      'waiting-on-you',
+      true,
+    );
+    expect(inRail).toEqual({
+      ...DEFAULT_LAYOUT,
+      rail: ['calls', 'across-the-platform', 'waiting-on-you'],
+    });
+    expect(homeWidgetSlot(inRail, 'waiting-on-you')).toBe('rail');
+    expect(setHomeWidgetRail(inRail, 'waiting-on-you', false)).toEqual(
+      DEFAULT_LAYOUT,
+    );
+  });
+
+  it('does not list a widget twice, and can empty the rail', () => {
+    expect(setHomeWidgetRail(defaultHomeLayout(), 'calls', true).rail).toEqual([
+      'across-the-platform',
+      'calls',
+    ]);
+    const emptied = setHomeWidgetRail(
+      setHomeWidgetRail(defaultHomeLayout(), 'calls', false),
+      'across-the-platform',
+      false,
+    );
+    expect(emptied.rail).toEqual([]);
+    expect(setHomeWidgetRail(emptied, 'calls', false).rail).toEqual([]);
+  });
+
+  it('does not change the layout it was given', () => {
+    const saved = defaultHomeLayout();
+    setHomeWidgetRail(saved, 'waiting-on-you', true);
+    expect(saved).toEqual(DEFAULT_LAYOUT);
+  });
+});
+
+describe('setHomeWidgetHiddenMobile', () => {
+  it('hides a widget on mobile only, and shows it again', () => {
+    const off = setHomeWidgetHiddenMobile(defaultHomeLayout(), 'calls', true);
+    expect(off).toEqual({ ...DEFAULT_LAYOUT, hiddenMobile: ['calls'] });
+    expect(visibleHomeWidgets(off)).toContain('calls');
+    expect(visibleHomeWidgets(off, { mobile: true })).not.toContain('calls');
+    expect(setHomeWidgetHiddenMobile(off, 'calls', false)).toEqual(
+      DEFAULT_LAYOUT,
+    );
+  });
+
+  it('does not list a widget twice', () => {
+    const saved = layout({ hiddenMobile: ['calls', 'my-adventures'] });
+    expect(
+      setHomeWidgetHiddenMobile(saved, 'calls', true).hiddenMobile,
+    ).toEqual(['my-adventures', 'calls']);
+  });
+
+  it('cannot mobile-hide a widget that is hidden everywhere', () => {
+    const saved = layout({ hidden: ['calls'] });
+    expect(setHomeWidgetHiddenMobile(saved, 'calls', true)).toEqual(saved);
+    expect(
+      setHomeWidgetHiddenMobile(saved, 'my-adventures', true).hiddenMobile,
+    ).toEqual(['my-adventures']);
+  });
+
+  it('does not change the layout it was given', () => {
+    const saved = defaultHomeLayout();
+    setHomeWidgetHiddenMobile(saved, 'calls', true);
+    expect(saved).toEqual(DEFAULT_LAYOUT);
+  });
+});

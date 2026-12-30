@@ -63,6 +63,7 @@
     "./member-intelligence-guidance": "./src/people/member-intelligence-guidance.ts",
     "./member-home-thread": "./src/people/member-home-thread.ts",
     "./member-home-feed": "./src/people/member-home-feed.ts",
+    "./home-layout": "./src/people/home-layout.ts",
     "./matrix-context": "./src/matrix/client/providers/matrix-context.tsx",
     "./matrix-user-ids": "./src/matrix/client/hooks/use-matrix-user-ids-by-person-ids.ts",
     "./public-room-id": "./src/matrix/public-room-id.ts",
