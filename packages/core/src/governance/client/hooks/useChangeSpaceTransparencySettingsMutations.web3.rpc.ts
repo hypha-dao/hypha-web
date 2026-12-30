@@ -8,7 +8,7 @@ import { useSmartWallets } from '@privy-io/react-auth/smart-wallets';
 
 import {
   createProposal,
-  getProposalFromLogs,
+  requireProposalFromLogs,
   mapToCreateProposalWeb3Input,
 } from '../web3';
 import {
@@ -106,7 +106,7 @@ export const useChangeSpaceTransparencySettingsMutationsWeb3Rpc = ({
     createProposalHash ? [createProposalHash, 'waitFor'] : null,
     async ([hash]) => {
       const { logs } = await publicClient.waitForTransactionReceipt({ hash });
-      return getProposalFromLogs(logs);
+      return requireProposalFromLogs(logs);
     },
   );
 

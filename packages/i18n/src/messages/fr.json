@@ -759,6 +759,7 @@
     "Energy": "Énergie",
     "Agreements": "Accords",
     "quests": "Quêtes",
+    "taskBoard": "Tableau des tâches",
     "Spaces": "Espaces",
     "loadMore": "Charger plus",
     "noMore": "Plus aucun",
@@ -2270,6 +2271,7 @@
     "escrowDepositInsufficientWallet": "Le solde de votre portefeuille est inférieur au montant requis.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Activez un pipeline Kanban pour cet espace. Désactivé par défaut.",
+    "taskBoardEnabledDescription": "Affiche les tâches de toutes les quêtes ouvertes de cet espace sur un seul tableau. Désactivé par défaut.",
     "screensTitle": "Écrans",
     "screensDescription": "Renomme, réordonne ou masque les écrans. Un nom personnalisé est traduit dans les autres langues.",
     "screensNamePlaceholder": "Nom de l'écran",
@@ -2533,7 +2535,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Gardez cette fenêtre ouverte jusqu’à la fin.",
       "errorTitle": "Une erreur s’est produite",
-      "resetButton": "Réinitialiser"
+      "resetButton": "Réinitialiser",
+      "txSubmittedNotLinked": "La transaction a été soumise, mais elle n’est pas encore liée à ce document. Réessayez la liaison — ne publiez pas à nouveau.",
+      "txSubmittedRetryLink": "La transaction a été soumise. Réessayez la liaison avant d’en créer une autre.",
+      "linkingAgreement": "Liaison de l’accord...",
+      "retryLink": "Réessayer la liaison"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Création de l'accord...",
@@ -5557,6 +5563,8 @@
       "batteryTitle": "Batterie de {name}",
       "sharedOnward": "Partagé avec les maisons voisines",
       "youAdded": "Vous avez ajouté {value} kWh",
+      "notMember": "Vous n’êtes pas encore membre énergie de cet espace.",
+      "noMeter": "Aucun compteur n’est encore associé à votre compte.",
       "overThisPeriod": "Sur cette période",
       "kwhUnit": "kWh",
       "chartName": "Énergie dans le temps",
@@ -6677,6 +6685,34 @@
         "done": "TERMINÉ"
       }
     },
+    "questStatus": {
+      "active": "Active",
+      "proposed": "En vote",
+      "paused": "En pause",
+      "completed": "Terminée",
+      "archived": "Archivée",
+      "rejected": "Rejetée"
+    },
+    "taskBoard": {
+      "loading": "Chargement du tableau...",
+      "loadFailed": "Impossible de charger les tâches.",
+      "emptyTitle": "Aucune quête ouverte",
+      "emptyDescription": "Les quêtes ouvertes de cet espace apparaissent ici, avec tâches et jalons dans une voie par quête. Les quêtes terminées ne sont pas affichées.",
+      "openQuest": "Ouvrir la quête",
+      "laneExpand": "Développer la quête",
+      "laneCollapse": "Réduire la quête",
+      "kindLabel": "Afficher",
+      "kind": {
+        "both": "Les deux",
+        "tasks": "Tâches",
+        "milestones": "Jalons"
+      },
+      "milestoneTag": "Jalon",
+      "dueDate": "Échéance {date}",
+      "searchPlaceholder": "Rechercher",
+      "columnEmpty": "Rien ici",
+      "filteredCount": "{n, plural, =0 {# cartes} one {# carte} other {# cartes}} · {m} terminées"
+    },
     "error": {
       "load": "Impossible de charger les quêtes.",
       "loadDetail": "Impossible de charger cette quête.",
@@ -7260,6 +7296,24 @@
       "joinLive": "Finalement, envie de participer en direct ? Obtenez le lien !",
       "noLink": "Le lien pour participer apparaîtra ici avant l’événement.",
       "edit": "Modifier mes réponses"
+    },
+    "time": {
+      "event": "Heure de l’événement : {date}"
+    },
+    "calendar": {
+      "label": "Ajouter à votre agenda :",
+      "google": "Google Agenda",
+      "other": "Apple, Outlook et autres"
+    },
+    "email": {
+      "confirmationSubject": "C’est noté : {title}",
+      "joinLinkSubject": "Votre lien pour participer : {title}",
+      "joinLinkIntro": "Bonjour {name}, voici votre lien pour participer en direct.",
+      "noLink": "Le lien pour participer apparaîtra sur la page de l’événement avant l’événement.",
+      "recordingOnly": "Finalement, envie de participer en direct ? Obtenez le lien sur la page de l’événement.",
+      "page": "Voir la page de l’événement ou modifier vos réponses",
+      "questions": "Des questions ? Écrivez à {email}",
+      "rights": "© Hypha. Tous droits réservés."
     },
     "account": {
       "creating": "Finalisation de votre compte…",

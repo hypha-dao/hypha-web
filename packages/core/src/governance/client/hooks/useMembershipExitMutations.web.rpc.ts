@@ -13,7 +13,7 @@ import { encodeFunctionData } from 'viem';
 import { getDuration } from '@hypha-platform/ui-utils';
 import {
   createProposal,
-  getProposalFromLogs,
+  requireProposalFromLogs,
   mapToCreateProposalWeb3Input,
 } from '../web3';
 import useSWR from 'swr';
@@ -83,7 +83,7 @@ export const useMembershipExitWeb3Rpc = ({
     membershipHash ? [membershipHash, 'waitFor'] : null,
     async ([hash]) => {
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      return getProposalFromLogs(receipt.logs);
+      return requireProposalFromLogs(receipt.logs);
     },
   );
 

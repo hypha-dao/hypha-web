@@ -1,13 +1,23 @@
 import { memberProductionFromSources } from '@hypha-platform/core/client';
 import type { SpaceEnergyResponse } from '../../../hooks/use-space-energy';
 
+/** Why a personal figure is unknown, when there is something to tell the viewer. */
+export type HomeEnergyNote = 'notMember' | 'noMeter';
+
 export type HomeEnergySeries = {
   makeIsHome: boolean;
   useIsHome: boolean;
-  /** False when the ownership read failed. An empty ownership list is zero. */
+  /**
+   * False when the ownership read failed or the viewer is not an energy
+   * member. An empty ownership list is zero.
+   */
   makeKnown: boolean;
-  /** False when the meter read failed. An empty meter list is zero. */
+  /**
+   * False when the meter read failed, the viewer is not an energy member, or
+   * no meter is linked. On Azure an empty meter list stays zero.
+   */
   useKnown: boolean;
+  note?: HomeEnergyNote;
   paired: boolean;
   make: number[];
   use: number[];
@@ -155,9 +165,12 @@ function memberMakeSeries(
  * Make = ownership share of each production source. A collective "Community"
  * series (Hypha.API meter 0) is scaled by average ownership across sources.
  * Use = meters linked to that member. Never use unscaled community consumption
- * for "You …" figures. A member with no ownership or no meters stays at zero.
+ * for "You …" figures. A member with no ownership stays at zero.
  * A failed ownership or meter read, or live telemetry with no meter breakdown,
- * is unknown (`makeKnown` / `useKnown` false), not a zero.
+ * is unknown (`makeKnown` / `useKnown` false), not a zero. On Hypha.API
+ * communities a viewer who is not a member, or a member with no linked meter,
+ * is unknown too; Azure communities keep showing zero for both.
+ * `memberConsumptionKwh` counts only when `memberScope` is this address.
  */
 export function homeTotals(
   data: SpaceEnergyResponse,
@@ -167,6 +180,8 @@ export function homeTotals(
   extras?: {
     batteryDischarge?: ProductionSeries[];
     memberConsumptionKwh?: number[];
+    /** Wallet that `memberConsumptionKwh` belongs to. */
+    memberScope?: string;
     provider?: 'hypha-api' | 'azure';
   },
 ): HomeEnergySeries {
@@ -190,12 +205,18 @@ export function homeTotals(
       )
     : undefined;
 
+  const isHyphaApi = extras?.provider === 'hypha-api';
+
   if (!member) {
+    // A failed roster read cannot tell whether the viewer is a member.
+    const notMember =
+      isHyphaApi && Boolean(address) && data.memberAddressesOk !== false;
     return {
       makeIsHome: false,
       useIsHome: false,
-      makeKnown: true,
-      useKnown: true,
+      makeKnown: !notMember,
+      useKnown: !notMember,
+      ...(notMember ? { note: 'notMember' as const } : {}),
       paired: false,
       make: empty,
       use: empty,
@@ -207,17 +228,25 @@ export function homeTotals(
   const usedBuckets = consumptionByMeter.filter((meter) =>
     meterIds.has(meter.meterId),
   );
+  const isOwnConsumption =
+    extras?.memberScope?.toLowerCase() === member.address.toLowerCase();
   const memberUse =
-    extras?.memberConsumptionKwh && extras.memberConsumptionKwh.length > 0
+    isOwnConsumption &&
+    extras?.memberConsumptionKwh &&
+    extras.memberConsumptionKwh.length > 0
       ? extras.memberConsumptionKwh
       : null;
+  // `null` device ids are a failed read, not a missing meter.
+  const noMeter =
+    isHyphaApi && memberUse == null && member.deviceIds?.length === 0;
   // Linked meters with no matching series (Hypha.API community totals, or
   // only other members' meters) are unknown usage, not a live 0 kWh reading
   // — unless a member-scoped metrics series was returned. Measured member
   // consumption is known even when the snapshot has no device ids.
   const useKnown =
     memberUse != null ||
-    (member.deviceIds !== null &&
+    (!noMeter &&
+      member.deviceIds !== null &&
       (member.deviceIds.length === 0 || usedBuckets.length > 0));
   const ownership = new Map(
     (member.ownerships ?? []).map((item) => [
@@ -226,7 +255,7 @@ export function homeTotals(
     ]),
   );
   const made = makeKnown
-    ? extras?.provider === 'hypha-api'
+    ? isHyphaApi
       ? memberProductionFromSources({
           productionBySource: production.map((item) => ({
             meterId: item.meterId,
@@ -264,6 +293,7 @@ export function homeTotals(
     useIsHome: hasUse,
     makeKnown,
     useKnown,
+    ...(noMeter ? { note: 'noMeter' as const } : {}),
     paired: hasMake && hasUse,
     make: hasMake ? made : empty,
     use: hasUse ? used : empty,

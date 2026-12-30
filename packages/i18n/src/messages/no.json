@@ -759,6 +759,7 @@
     "Energy": "Energi",
     "Agreements": "Avtaler",
     "quests": "Oppdrag",
+    "taskBoard": "Oppgavetavle",
     "Spaces": "Rom",
     "loadMore": "Last inn flere",
     "noMore": "Ingen flere",
@@ -2842,6 +2843,7 @@
     "mySpacesSupport": "Opprett et rom eller åpne et du allerede er med i.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Aktiver en Kanban-pipeline for dette rommet. Av som standard.",
+    "taskBoardEnabledDescription": "Vis oppgavene fra alle åpne oppdrag i dette rommet på én tavle. Av som standard.",
     "screensTitle": "Skjermer",
     "screensDescription": "Gi nytt navn, endre rekkefølge eller skjul skjermer. Et eget navn oversettes til de andre språkene.",
     "screensNamePlaceholder": "Skjermnavn",
@@ -3104,7 +3106,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Hold dette vinduet åpent til vi er ferdige.",
       "errorTitle": "Noe gikk galt",
-      "resetButton": "Tilbakestill"
+      "resetButton": "Tilbakestill",
+      "txSubmittedNotLinked": "Transaksjonen ble sendt, men er ikke knyttet til dette dokumentet ennå. Prøv å knytte på nytt — ikke publiser på nytt.",
+      "txSubmittedRetryLink": "Transaksjonen ble sendt. Prøv å knytte på nytt før du oppretter et nytt forslag.",
+      "linkingAgreement": "Knytter avtale...",
+      "retryLink": "Prøv tilknytning på nytt"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Oppretter avtale...",
@@ -5562,6 +5568,8 @@
       "batteryTitle": "{name}-batteri",
       "sharedOnward": "Delt med hjem i nærheten",
       "youAdded": "Du la til {value} kWh",
+      "notMember": "Du er ikke energimedlem i dette rommet ennå.",
+      "noMeter": "Ingen måler er koblet til kontoen din ennå.",
       "overThisPeriod": "I denne perioden",
       "kwhUnit": "kWh",
       "chartName": "Energi over tid",
@@ -6682,6 +6690,34 @@
         "done": "FERDIG"
       }
     },
+    "questStatus": {
+      "active": "Aktivt",
+      "proposed": "Til avstemning",
+      "paused": "Pauset",
+      "completed": "Fullført",
+      "archived": "Arkivert",
+      "rejected": "Avvist"
+    },
+    "taskBoard": {
+      "loading": "Laster tavlen...",
+      "loadFailed": "Kunne ikke laste oppgavene.",
+      "emptyTitle": "Ingen åpne oppdrag",
+      "emptyDescription": "Åpne oppdrag i dette rommet vises her, med oppgaver og milepæler i én bane per oppdrag. Fullførte oppdrag vises ikke.",
+      "openQuest": "Åpne oppdrag",
+      "laneExpand": "Vis oppdrag",
+      "laneCollapse": "Skjul oppdrag",
+      "kindLabel": "Vis",
+      "kind": {
+        "both": "Begge",
+        "tasks": "Oppgaver",
+        "milestones": "Milepæler"
+      },
+      "milestoneTag": "Milepæl",
+      "dueDate": "Frist {date}",
+      "searchPlaceholder": "Søk",
+      "columnEmpty": "Ingenting her",
+      "filteredCount": "{n, plural, =0 {# kort} one {# kort} other {# kort}} · {m} ferdig"
+    },
     "error": {
       "load": "Kunne ikke laste oppdrag.",
       "loadDetail": "Dette oppdraget kunne ikke lastes.",
@@ -7265,6 +7301,24 @@
       "joinLive": "Vil du bli med direkte likevel? Få lenken!",
       "noLink": "Lenken for å bli med vises her før arrangementet.",
       "edit": "Endre svarene mine"
+    },
+    "time": {
+      "event": "Arrangementets tid: {date}"
+    },
+    "calendar": {
+      "label": "Legg til i kalenderen din:",
+      "google": "Google Kalender",
+      "other": "Apple, Outlook og andre"
+    },
+    "email": {
+      "confirmationSubject": "Du er med: {title}",
+      "joinLinkSubject": "Lenken din for å bli med: {title}",
+      "joinLinkIntro": "Hei {name}, her er lenken din for å delta direkte.",
+      "noLink": "Lenken for å bli med vises på arrangementssiden før arrangementet.",
+      "recordingOnly": "Vil du bli med direkte likevel? Få lenken på arrangementssiden.",
+      "page": "Se arrangementssiden eller endre svarene dine",
+      "questions": "Spørsmål? Skriv til {email}",
+      "rights": "© Hypha. Alle rettigheter forbeholdt."
     },
     "account": {
       "creating": "Fullfører kontoen din…",

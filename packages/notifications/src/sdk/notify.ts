@@ -5,11 +5,15 @@ import { sdkClient } from './client';
 import { randomUUID } from 'crypto';
 import { redactedLogString } from './log-redaction';
 
-export async function notify(notification: Notification): Promise<string> {
+/** `idempotencyKey` must be a UUID. Without one, every call sends. */
+export async function notify(
+  notification: Notification,
+  idempotencyKey?: string,
+): Promise<string> {
   if (!notification.app_id)
     throw new Error('App ID is not set in notification');
 
-  const unique = randomUUID();
+  const unique = idempotencyKey ?? randomUUID();
   notification.idempotency_key = unique;
 
   try {

@@ -7,17 +7,19 @@ import { ArrowRightIcon, Loader2 } from 'lucide-react';
 import { Button, ConfirmDialog } from '@hypha-platform/ui';
 import { formatCurrencyValue } from '@hypha-platform/ui-utils';
 import {
-  getProposalFromLogs,
-  publicClient,
+  isProposalTransactionRevertedError,
+  linkDocumentToOnChainProposal,
   RefundableEscrow,
+  requireSubmittedTxHash,
   useAgreementMutationsWeb2Rsc,
   useEscrowCancelMutation,
   useEscrowRefundProposalMutation,
   useJwt,
   useMe,
   useRefundableEscrows,
-  web3ProposalIdForDb,
+  type PendingOnChainLink,
 } from '@hypha-platform/core/client';
+import { useTranslations } from 'next-intl';
 import { useNameForAddress } from '../../../governance/hooks';
 
 type Props = {
@@ -144,11 +146,11 @@ const DirectRefundRow: React.FC<RefundRowProps> = ({ escrow, onRefunded }) => {
 const ProposalRefundRow: React.FC<
   RefundRowProps & { spaceId: number; spaceDbId?: number | null }
 > = ({ escrow, spaceId, spaceDbId, onRefunded }) => {
+  const tAgreementFlow = useTranslations('AgreementFlow');
   const {
     createRefundProposal,
     isCreatingRefundProposal,
     refundProposalError,
-    refundProposalHash,
     resetRefundProposal,
   } = useEscrowRefundProposalMutation();
   const { jwt } = useJwt();
@@ -158,6 +160,8 @@ const ProposalRefundRow: React.FC<
   const [localError, setLocalError] = React.useState<string | null>(null);
   const [didSubmit, setDidSubmit] = React.useState(false);
   const [isLinkingAgreement, setIsLinkingAgreement] = React.useState(false);
+  const [pendingOnChainLink, setPendingOnChainLink] =
+    React.useState<PendingOnChainLink | null>(null);
 
   const refundLabelForCopy = `${formatAmount(
     escrow.refundAmount,
@@ -177,7 +181,43 @@ const ProposalRefundRow: React.FC<
     const title = `Refund escrow #${escrow.escrowId.toString()} (${refundLabelForCopy})`;
     const description = `Cancel escrow #${escrow.escrowId.toString()} and return ${refundLabelForCopy} to the space treasury.`;
 
+    const finishLink = async (pending: PendingOnChainLink) => {
+      setIsLinkingAgreement(true);
+      try {
+        await linkDocumentToOnChainProposal({
+          slug: pending.slug,
+          txHash: pending.txHash,
+          updateAgreementBySlug,
+        });
+        setPendingOnChainLink(null);
+        setDidSubmit(true);
+        onRefunded();
+      } finally {
+        setIsLinkingAgreement(false);
+      }
+    };
+
+    if (pendingOnChainLink) {
+      try {
+        await finishLink(pendingOnChainLink);
+      } catch (err) {
+        console.error('Escrow refund proposal failed:', err);
+        if (isProposalTransactionRevertedError(err)) {
+          const slug = pendingOnChainLink.slug;
+          setPendingOnChainLink(null);
+          try {
+            await deleteAgreementBySlug({ slug });
+          } catch (cleanupErr) {
+            console.error('Failed to clean up orphaned agreement:', cleanupErr);
+          }
+        }
+        setLocalError(err instanceof Error ? err.message : String(err));
+      }
+      return;
+    }
+
     let createdSlug: string | undefined;
+    let chainSubmitted = false;
     try {
       if (canCreateAgreement) {
         const created = await createAgreement({
@@ -190,44 +230,33 @@ const ProposalRefundRow: React.FC<
         createdSlug = created?.slug ?? undefined;
       }
 
-      const hash = await createRefundProposal({
-        spaceId,
-        escrowId: escrow.escrowId,
-        withdrawAfterCancel: true,
-      });
-      setDidSubmit(true);
+      const hash = requireSubmittedTxHash(
+        await createRefundProposal({
+          spaceId,
+          escrowId: escrow.escrowId,
+          withdrawAfterCancel: true,
+        }),
+      );
+      chainSubmitted = true;
 
-      if (hash && createdSlug) {
-        setIsLinkingAgreement(true);
-        try {
-          const { logs } = await publicClient.waitForTransactionReceipt({
-            hash,
-          });
-          const event = getProposalFromLogs(logs);
-          const web3ProposalId = web3ProposalIdForDb(
-            event?.proposalId as bigint | undefined,
-          );
-          await updateAgreementBySlug({
-            slug: createdSlug,
-            web3ProposalId,
-          });
-        } catch (linkErr) {
-          // Linking failure is non-fatal: the proposal still exists on-chain
-          // and the agreement still exists in the DB, just unlinked. We log
-          // and surface a softer warning rather than rolling back.
-          console.error(
-            'Failed to link refund proposal to agreement:',
-            linkErr,
-          );
-        } finally {
-          setIsLinkingAgreement(false);
-        }
+      if (createdSlug) {
+        const pending = { slug: createdSlug, txHash: hash };
+        setPendingOnChainLink(pending);
+        await finishLink(pending);
+      } else {
+        setDidSubmit(true);
+        onRefunded();
       }
-
-      onRefunded();
     } catch (err) {
       console.error('Escrow refund proposal failed:', err);
-      if (createdSlug) {
+      if (isProposalTransactionRevertedError(err) && createdSlug) {
+        setPendingOnChainLink(null);
+        try {
+          await deleteAgreementBySlug({ slug: createdSlug });
+        } catch (cleanupErr) {
+          console.error('Failed to clean up orphaned agreement:', cleanupErr);
+        }
+      } else if (createdSlug && !chainSubmitted) {
         try {
           await deleteAgreementBySlug({ slug: createdSlug });
         } catch (cleanupErr) {
@@ -243,6 +272,7 @@ const ProposalRefundRow: React.FC<
     escrow.escrowId,
     jwt,
     onRefunded,
+    pendingOnChainLink,
     person?.id,
     refundLabelForCopy,
     spaceDbId,
@@ -267,18 +297,22 @@ const ProposalRefundRow: React.FC<
     : null;
   const errorMessage = localError ?? mutationError;
 
-  const proposalSubmitted = didSubmit && Boolean(refundProposalHash);
+  const proposalSubmitted = didSubmit;
   const successMessage = proposalSubmitted
     ? 'Refund proposal created. Once members approve it, the deposit will be returned to the treasury.'
+    : pendingOnChainLink
+    ? tAgreementFlow('loadingBackdrop.txSubmittedRetryLink')
     : null;
 
   const isBusy = isCreatingRefundProposal || isLinkingAgreement;
   const buttonLabel = isCreatingRefundProposal
     ? 'Submitting proposal...'
     : isLinkingAgreement
-    ? 'Linking agreement...'
+    ? tAgreementFlow('loadingBackdrop.linkingAgreement')
     : proposalSubmitted
     ? 'Proposal submitted'
+    : pendingOnChainLink
+    ? tAgreementFlow('loadingBackdrop.retryLink')
     : 'Propose refund';
 
   return (

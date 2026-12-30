@@ -14,8 +14,13 @@ const mocks = vi.hoisted(() => ({
   getMyRsvp: vi.fn(),
   saveMyRsvp: vi.fn(),
   joinMyRsvpLive: vi.fn(),
+  getRsvpCalendarFile: vi.fn(),
   verifyPrivyAuthToken: vi.fn(),
 }));
+const { sendRsvpEmailLater } = vi.hoisted(() => ({
+  sendRsvpEmailLater: vi.fn(),
+}));
+vi.mock('@web/lib/rsvp-email', () => ({ sendRsvpEmailLater }));
 
 // The real limiter pieces, without the whole server barrel.
 vi.mock('@hypha-platform/core/server', async () => ({
@@ -31,6 +36,7 @@ vi.mock('@web/lib/bank-customers/authenticate-bank-customer-request', () => ({
 }));
 
 import { GET as getEvent } from '../route';
+import { GET as getCalendar } from '../calendar/[token]/route';
 import {
   GET as getMine,
   PATCH as patchMine,
@@ -99,6 +105,49 @@ describe('GET /api/v1/rsvp/[eventSlug]', () => {
   });
 });
 
+describe('GET /api/v1/rsvp/[eventSlug]/calendar/[token]', () => {
+  const open = () =>
+    getCalendar(new NextRequest('http://localhost/api/v1/rsvp/x/calendar/y'), {
+      params: Promise.resolve({ eventSlug: 'episode', token: 'signed' }),
+    });
+
+  it('gives the file without a sign-in, and never to a shared cache', async () => {
+    mocks.getRsvpCalendarFile.mockResolvedValue('BEGIN:VCALENDAR');
+    const res = await open();
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('BEGIN:VCALENDAR');
+    expect(res.headers.get('Content-Type')).toBe(
+      'text/calendar; charset=utf-8',
+    );
+    expect(res.headers.get('Content-Disposition')).toBe(
+      'inline; filename="episode.ics"',
+    );
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(mocks.getRsvpCalendarFile).toHaveBeenCalledWith(
+      { eventSlug: 'episode', token: 'signed' },
+      { db: 'db-sentinel' },
+    );
+    expect(mocks.verifyPrivyAuthToken).not.toHaveBeenCalled();
+  });
+
+  it('leads to the event page from a link that no longer works', async () => {
+    mocks.getRsvpCalendarFile.mockResolvedValue(null);
+    const res = await open();
+    expect(res.status).toBe(303);
+    expect(res.headers.get('Location')).toBe('http://localhost/events/episode');
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+
+  it('says nothing about an unexpected error', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.getRsvpCalendarFile.mockRejectedValue(new Error('error-sentinel'));
+    const res = await open();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'internal_error' });
+    log.mockRestore();
+  });
+});
+
 describe('/api/v1/rsvp/[eventSlug]/me', () => {
   it.each([null, 'expired'])('refuses the token %j', async (token) => {
     for (const res of [
@@ -130,6 +179,29 @@ describe('/api/v1/rsvp/[eventSlug]/me', () => {
       error: 'not_registered',
     });
     expect((await patchMine(request('p', '{}'), context)).status).toBe(404);
+  });
+
+  it('hands every saved RSVP to the emails, and nothing else', async () => {
+    const guest = { eventSlug: 'episode', sub: 'did:privy:mail' };
+    const saved = { ok: true, value: { registration: {} } };
+    for (const [mock, call] of [
+      [mocks.getMyRsvp, () => getMine(request('mail'), context)],
+      [mocks.saveMyRsvp, () => putMine(request('mail', '{}'), context)],
+      [mocks.joinMyRsvpLive, () => patchMine(request('mail', '{}'), context)],
+    ] as const) {
+      sendRsvpEmailLater.mockClear();
+      mock.mockResolvedValue(saved);
+      await call();
+      expect(sendRsvpEmailLater).toHaveBeenCalledTimes(1);
+      expect(sendRsvpEmailLater.mock.calls[0]![1]).toEqual(guest);
+
+      sendRsvpEmailLater.mockClear();
+      mock.mockResolvedValue({ ok: true, value: { registration: null } });
+      await call();
+      mock.mockResolvedValue({ ok: false, error: 'event_ended' });
+      await call();
+      expect(sendRsvpEmailLater).not.toHaveBeenCalled();
+    }
   });
 
   it('counts both kinds of change in one limit', async () => {

@@ -122,7 +122,10 @@ export const rsvpRegistrations = pgTable(
     utm: jsonb('utm').$type<Record<string, string>>(),
     /** True when the account's profile was created after this RSVP. */
     createdAccount: boolean('created_account').notNull().default(false),
+    /** Set just before the email is sent, and cleared if that fails. */
     confirmationSentAt: timestamptz('confirmation_sent_at'),
+    /** The same, for the first email with the join link: the confirmation or a later one. */
+    joinLinkSentAt: timestamptz('join_link_sent_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },

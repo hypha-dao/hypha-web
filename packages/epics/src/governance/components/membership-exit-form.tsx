@@ -21,6 +21,7 @@ import { useConfig } from 'wagmi';
 import { Button, Form, Separator } from '@hypha-platform/ui';
 import { SpaceLoadingBackdrop } from '../../spaces/components/space-loading-backdrop';
 import { CreateAgreementBaseFields } from '../../agreements';
+import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
@@ -86,6 +87,8 @@ export const MembershipExitForm = ({
   const {
     membershipExitAction,
     reset,
+    retryLink,
+    pendingOnChainLink,
     currentAction,
     isError,
     isPending,
@@ -96,6 +99,10 @@ export const MembershipExitForm = ({
 
   const handleCreate = React.useCallback(
     async (data: FormValues) => {
+      if (pendingOnChainLink) {
+        await retryLink();
+        return;
+      }
       if (!ensureSpaceOnChain(web3SpaceId)) return;
       if (!data.space || !data.member) {
         return;
@@ -111,7 +118,13 @@ export const MembershipExitForm = ({
         console.error('Error creating membership exit proposal:', error);
       }
     },
-    [membershipExitAction, ensureSpaceOnChain, web3SpaceId],
+    [
+      membershipExitAction,
+      ensureSpaceOnChain,
+      web3SpaceId,
+      pendingOnChainLink,
+      retryLink,
+    ],
   );
 
   const handleInvalid = async (err?: any) => {
@@ -126,18 +139,15 @@ export const MembershipExitForm = ({
       keepWindowOpenMessage={tAgreementFlow('loadingBackdrop.keepWindowOpen')}
       fullHeight={true}
       progress={progress}
-      isLoading={isPending}
+      isLoading={isPending || isError}
       message={
-        isError ? (
-          <div>
-            <div className="flex flex-col">
-              <div>{tSpaces('errorOhSnap')}</div>
-              <Button onClick={reset}>{tSpaces('reset')}</Button>
-            </div>
-          </div>
-        ) : (
-          <div>{currentAction}</div>
-        )
+        <ProposalPublishStatusMessage
+          isError={isError}
+          pendingOnChainLink={pendingOnChainLink}
+          currentAction={currentAction}
+          onReset={reset}
+          onRetryLink={retryLink}
+        />
       }
     >
       <Form {...form}>

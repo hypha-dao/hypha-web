@@ -13,6 +13,7 @@ import { Button, Form } from '@hypha-platform/ui';
 import React from 'react';
 import { useConfig } from 'wagmi';
 import { CreateAgreementBaseFields } from '../../agreements';
+import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
 import {
   useClearResubmitOnSuccess,
   useResubmitProposalData,
@@ -52,6 +53,8 @@ export const CreateProposalChangeSpaceTransparencySettingsForm = ({
   const {
     createChangeSpaceTransparencySettings,
     reset,
+    retryLink,
+    pendingOnChainLink,
     currentAction,
     isError,
     isPending,
@@ -129,6 +132,10 @@ export const CreateProposalChangeSpaceTransparencySettingsForm = ({
   useClearResubmitOnSuccess(progress === 100 && !isError);
 
   const handleCreate = async (data: FormValues) => {
+    if (pendingOnChainLink) {
+      await retryLink();
+      return;
+    }
     await createChangeSpaceTransparencySettings({
       ...data,
       spaceId: spaceId as number,
@@ -146,16 +153,15 @@ export const CreateProposalChangeSpaceTransparencySettingsForm = ({
       keepWindowOpenMessage={tAgreementFlow('loadingBackdrop.keepWindowOpen')}
       fullHeight={true}
       progress={progress}
-      isLoading={isPending}
+      isLoading={isPending || isError}
       message={
-        isError ? (
-          <div className="flex flex-col">
-            <div>{tSpaces('errorOhSnap')}</div>
-            <Button onClick={reset}>{tSpaces('reset')}</Button>
-          </div>
-        ) : (
-          <div>{currentAction}</div>
-        )
+        <ProposalPublishStatusMessage
+          isError={isError}
+          pendingOnChainLink={pendingOnChainLink}
+          currentAction={currentAction}
+          onReset={reset}
+          onRetryLink={retryLink}
+        />
       }
     >
       <Form {...form}>

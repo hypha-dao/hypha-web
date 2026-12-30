@@ -25,6 +25,7 @@ import {
   useSyncProposalFormIds,
 } from '../../hooks';
 import { useTranslations } from 'next-intl';
+import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { getResubmitPayloadForTemplate } from '../../utils/resubmit-proposal-template';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
@@ -62,6 +63,8 @@ export const CreateProposalChangeVotingMethodForm = ({
   const {
     createChangeVotingMethod,
     reset,
+    retryLink,
+    pendingOnChainLink,
     currentAction,
     isError,
     isPending,
@@ -177,6 +180,10 @@ export const CreateProposalChangeVotingMethodForm = ({
   ]);
 
   const handleCreate = async (data: FormValues) => {
+    if (pendingOnChainLink) {
+      await retryLink();
+      return;
+    }
     if (!ensureSpaceOnChain(web3SpaceId)) return;
     if (!web3SpaceId || !data.votingMethod || isPending || progress === 100)
       return;
@@ -211,16 +218,15 @@ export const CreateProposalChangeVotingMethodForm = ({
       keepWindowOpenMessage={tAgreementFlow('loadingBackdrop.keepWindowOpen')}
       fullHeight={true}
       progress={progress}
-      isLoading={isPending || isLoading}
+      isLoading={isPending || isError || isLoading}
       message={
-        isError ? (
-          <div className="flex flex-col">
-            <div>{tSpaces('errorOhSnap')}</div>
-            <Button onClick={reset}>{tSpaces('reset')}</Button>
-          </div>
-        ) : (
-          <div>{currentAction}</div>
-        )
+        <ProposalPublishStatusMessage
+          isError={isError}
+          pendingOnChainLink={pendingOnChainLink}
+          currentAction={currentAction}
+          onReset={reset}
+          onRetryLink={retryLink}
+        />
       }
     >
       <Form {...form}>

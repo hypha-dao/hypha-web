@@ -33,6 +33,8 @@ export type SpaceEnergyTelemetryResponse = {
   productionBySource: EnergyTelemetrySourceSeries[];
   batteryDischargeBySource?: EnergyTelemetrySourceSeries[];
   memberConsumptionKwh?: number[];
+  /** Lowercased wallet that `memberConsumptionKwh` belongs to. */
+  memberScope?: string;
   gridImportKwh: number[];
   gridExportKwh: number[];
   totals: {

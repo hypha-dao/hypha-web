@@ -19,6 +19,7 @@ run(
     let spaceB: number;
 
     beforeAll(async () => {
+      h.acceptRetiredScope();
       s = await h.makeServer({
         AUTH_SERVER_SECRET: SECRET,
         AUTH_SERVER_RESOURCES: `${h.RESOURCE},${MCP}`,

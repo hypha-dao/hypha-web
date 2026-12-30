@@ -1034,7 +1034,7 @@ describe('quest list cards', () => {
       'Target 20 November 2026',
     );
     expect(shortCard.textContent).not.toContain('Target');
-    expect(within(shortCard).getByText('Active')).toBeTruthy();
+    expect(within(shortCard).getByText('questStatus.active')).toBeTruthy();
   });
 
   it('reserves the same slots so lead, progress, and footer line up', () => {
@@ -1257,20 +1257,20 @@ describe('quest list cards', () => {
     );
 
     const done = screen.getByTestId('quest-card-done');
-    expect(done.textContent).toContain('Completed');
+    expect(done.textContent).toContain('questStatus.completed');
     expect(done.textContent).not.toMatch(
       /On track|Off track|At risk|Not started/,
     );
 
     const rejected = screen.getByTestId('quest-card-voted-down');
-    expect(rejected.textContent).toContain('Rejected');
+    expect(rejected.textContent).toContain('questStatus.rejected');
     expect(rejected.textContent).toContain('proposal rejected');
-    expect(rejected.textContent).not.toContain('Proposed');
+    expect(rejected.textContent).not.toContain('questStatus.proposed');
     expect(rejected.textContent).not.toContain('waiting for votes');
     expect(rejected.textContent).not.toMatch(/On track|Off track|Not started/);
 
     const open = screen.getByTestId('quest-card-still-open');
-    expect(open.textContent).toContain('On voting');
+    expect(open.textContent).toContain('questStatus.proposed');
     expect(open.textContent).toContain('Not started');
   });
 });

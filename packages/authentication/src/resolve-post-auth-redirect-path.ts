@@ -27,6 +27,7 @@ const VALID_DHO_TABS = new Set([
   'quests',
   'energy',
   'pipeline',
+  'task-board',
   'calendar',
   'wallet',
   'messages',

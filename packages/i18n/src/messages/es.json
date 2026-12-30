@@ -764,6 +764,7 @@
     "Energy": "Energía",
     "Agreements": "Acuerdos",
     "quests": "Misiones",
+    "taskBoard": "Tablero de tareas",
     "Spaces": "Espacios",
     "loadMore": "Cargar más",
     "noMore": "No más",
@@ -1591,7 +1592,11 @@
     "loadingBackdrop": {
       "keepWindowOpen": "Mantén esta ventana abierta hasta que terminemos.",
       "errorTitle": "Algo salió mal",
-      "resetButton": "Restablecer"
+      "resetButton": "Restablecer",
+      "txSubmittedNotLinked": "La transacción se envió, pero aún no está vinculada a este documento. Reintenta el vínculo — no publiques de nuevo.",
+      "txSubmittedRetryLink": "La transacción se envió. Reintenta el vínculo antes de crear otra propuesta.",
+      "linkingAgreement": "Vinculando el acuerdo...",
+      "retryLink": "Reintentar vínculo"
     },
     "spaceTokenPurchaseProgress": {
       "CREATE_WEB2_AGREEMENT": "Creando acuerdo...",
@@ -3069,6 +3074,7 @@
     "escrowDepositInsufficientWallet": "El saldo de tu billetera está por debajo del monto requerido.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Activa un pipeline Kanban para este espacio. Desactivado por defecto.",
+    "taskBoardEnabledDescription": "Muestra las tareas de todas las misiones abiertas de este espacio en un solo tablero. Desactivado por defecto.",
     "screensTitle": "Pantallas",
     "screensDescription": "Cambia el nombre, el orden o oculta pantallas. Un nombre propio se traduce a los demás idiomas.",
     "screensNamePlaceholder": "Nombre de la pantalla",
@@ -5574,6 +5580,8 @@
       "batteryTitle": "Batería de {name}",
       "sharedOnward": "Compartido con hogares cercanos",
       "youAdded": "Añadiste {value} kWh",
+      "notMember": "Todavía no eres miembro de energía de este espacio.",
+      "noMeter": "Todavía no hay ningún contador vinculado a tu cuenta.",
       "overThisPeriod": "En este periodo",
       "kwhUnit": "kWh",
       "chartName": "Energía a lo largo del tiempo",
@@ -6694,6 +6702,34 @@
         "done": "HECHO"
       }
     },
+    "questStatus": {
+      "active": "Activa",
+      "proposed": "En votación",
+      "paused": "En pausa",
+      "completed": "Completada",
+      "archived": "Archivada",
+      "rejected": "Rechazada"
+    },
+    "taskBoard": {
+      "loading": "Cargando el tablero...",
+      "loadFailed": "No se pudieron cargar las tareas.",
+      "emptyTitle": "No hay misiones abiertas",
+      "emptyDescription": "Las misiones abiertas de este espacio aparecen aquí, con tareas e hitos en un carril por misión. Las misiones completadas no se muestran.",
+      "openQuest": "Abrir misión",
+      "laneExpand": "Expandir misión",
+      "laneCollapse": "Contraer misión",
+      "kindLabel": "Mostrar",
+      "kind": {
+        "both": "Ambos",
+        "tasks": "Tareas",
+        "milestones": "Hitos"
+      },
+      "milestoneTag": "Hito",
+      "dueDate": "Vence {date}",
+      "searchPlaceholder": "Buscar",
+      "columnEmpty": "Nada aquí",
+      "filteredCount": "{n, plural, =0 {# tarjetas} one {# tarjeta} other {# tarjetas}} · {m} hechas"
+    },
     "error": {
       "load": "No se pudieron cargar las misiones.",
       "loadDetail": "No se pudo cargar esta misión.",
@@ -7277,6 +7313,24 @@
       "joinLive": "¿Prefieres entrar en directo? ¡Consigue el enlace!",
       "noLink": "El enlace para entrar aparecerá aquí antes del evento.",
       "edit": "Cambiar mis respuestas"
+    },
+    "time": {
+      "event": "Hora del evento: {date}"
+    },
+    "calendar": {
+      "label": "Añadir a tu calendario:",
+      "google": "Google Calendar",
+      "other": "Apple, Outlook y otros"
+    },
+    "email": {
+      "confirmationSubject": "Inscripción hecha: {title}",
+      "joinLinkSubject": "Tu enlace para entrar: {title}",
+      "joinLinkIntro": "Hola, {name}: aquí tienes tu enlace para participar en directo.",
+      "noLink": "El enlace para entrar aparecerá en la página del evento antes del evento.",
+      "recordingOnly": "¿Prefieres entrar en directo? Consigue el enlace en la página del evento.",
+      "page": "Ver la página del evento o cambiar tus respuestas",
+      "questions": "¿Preguntas? Escribe a {email}",
+      "rights": "© Hypha. Todos los derechos reservados."
     },
     "account": {
       "creating": "Terminando tu cuenta…",

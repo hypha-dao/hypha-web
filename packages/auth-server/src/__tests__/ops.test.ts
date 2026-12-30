@@ -76,6 +76,7 @@ describe('ops constants mirror the schema', () => {
       'channels.ts',
       'clients.ts',
       'grants.ts',
+      'resources.ts',
       'shares.ts',
       'sources.ts',
       'reconcile.ts',
@@ -95,7 +96,15 @@ describe('ops constants mirror the schema', () => {
         /'((?:grant|channel)\.[a-z]+)'/g,
       ))
         used.add(m[1]!);
+    // The resource switch names its action by a condition.
+    for (const m of readFileSync(
+      path.join(opsDir, 'resources.ts'),
+      'utf8',
+    ).matchAll(/'(resource\.[a-z]+)'/g))
+      used.add(m[1]!);
     for (const action of [
+      'resource.disable',
+      'resource.enable',
       'channel.resource',
       'grant.create',
       'grant.approve',

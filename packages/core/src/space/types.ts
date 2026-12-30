@@ -46,6 +46,8 @@ export interface Space {
   chatRoomId?: string | null;
   /** When true, Pipeline is available for this space. */
   pipelineEnabled?: boolean;
+  /** When true, the space-wide Task Board is available for this space. */
+  taskBoardEnabled?: boolean;
   /** When true, this space has an energy community and shows Energy. */
   energyEnabled?: boolean;
   /** Saved screen order and hidden screens. Empty means the default order. */
@@ -100,6 +102,7 @@ export interface UpdateSpaceInput {
   chatRoomId?: string | null;
   flags?: SpaceFlags[];
   pipelineEnabled?: boolean;
+  taskBoardEnabled?: boolean;
   /** Screen order and hidden screens. Omitted leaves them unchanged. */
   screenLayout?: SpaceScreenLayoutInput;
   /** Theme. Omitted leaves it unchanged. Null clears it back to the default. */

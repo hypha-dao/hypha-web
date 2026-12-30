@@ -1,6 +1,7 @@
 import 'server-only';
-import { hkdfSync, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { EncryptJWT, jwtDecrypt } from 'jose';
+import { deriveInternalKey } from './internal-key';
 
 /**
  * Carries the bank-onboarding form data + the third-party email across the confirmation
@@ -35,30 +36,9 @@ export type BankConfirmationJwtClaims = BankConfirmationJwtPayload & {
 
 const BANK_CONFIRMATION_JWT_EXPIRY_SECONDS = 72 * 60 * 60; // 72h, per decisions.md "Resolved"
 
-/**
- * Derives a 32-byte A256GCM content-encryption key from `INTERNAL_JWT_SECRET` via HKDF, rather
- * than feeding the raw secret bytes straight into AES: keeps the encryption key independent of the
- * secret's own length/entropy, and avoids using the exact same key material for two different
- * cryptographic primitives if this secret is ever reused for HMAC signing elsewhere. The `info`
- * string scopes the derivation to this one purpose, so a single `INTERNAL_JWT_SECRET` env var is
- * enough — no separate encryption secret to provision per environment.
- */
-function getInternalJweKey(): Uint8Array {
-  const secret = process.env.INTERNAL_JWT_SECRET;
-  if (!secret) {
-    throw new Error(
-      'Missing required environment variable: INTERNAL_JWT_SECRET',
-    );
-  }
-  const derived = hkdfSync(
-    'sha256',
-    Buffer.from(secret, 'utf8'),
-    Buffer.alloc(0),
-    'hypha:bank-confirmation-jwe',
-    32,
-  );
-  return new Uint8Array(derived);
-}
+/** An AES key of its own, never the raw secret: see `deriveInternalKey`. */
+const getInternalJweKey = () =>
+  deriveInternalKey('hypha:bank-confirmation-jwe');
 
 export type SignedBankConfirmationJwt = {
   token: string;

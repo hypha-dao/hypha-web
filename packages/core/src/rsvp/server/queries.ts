@@ -41,6 +41,19 @@ export async function findRsvpRegistration(
   return row ?? null;
 }
 
+/** A registration by its own id, which must come from a link signed here. */
+export async function findRsvpRegistrationById(
+  { id }: { id: string },
+  { db }: DbConfig,
+): Promise<RsvpRegistration | null> {
+  const [row] = await db
+    .select()
+    .from(rsvpRegistrations)
+    .where(eq(rsvpRegistrations.id, id))
+    .limit(1);
+  return row ?? null;
+}
+
 export type RsvpPerson = {
   id: number;
   name: string | null;

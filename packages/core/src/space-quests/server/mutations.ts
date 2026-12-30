@@ -1678,7 +1678,40 @@ export async function updateSpaceQuest(
       .limit(1)
       .for('update');
 
-    if (patch.milestones !== undefined) {
+    if (patch.milestoneStatusChange !== undefined) {
+      const change = patch.milestoneStatusChange;
+      const before = current.milestones.find(
+        (milestone) => milestone.id === change.id,
+      );
+      // DatabaseInstance is a driver union; Drizzle drops `.returning(fields)`.
+      const changed = (await tx
+        .update(spaceQuestMilestones)
+        .set({ status: change.status })
+        .where(
+          and(
+            eq(spaceQuestMilestones.id, change.id),
+            eq(spaceQuestMilestones.questId, current.id),
+          ),
+        )
+        .returning()) as Array<{ id: number }>;
+      if (!changed[0]?.id) {
+        writeError = 'invalid_input';
+        return;
+      }
+      if (before && before.status !== change.status) {
+        editEvents.push({
+          text: `Updated milestone status to “${change.status}”.`,
+          change: questMilestoneChange(current.milestones, [
+            ...current.milestones.map((milestone) =>
+              milestone.id === change.id
+                ? { ...milestone, status: change.status }
+                : milestone,
+            ),
+          ]),
+        });
+      }
+      // Status-only path: skip the full milestones rewrite below.
+    } else if (patch.milestones !== undefined) {
       const ownedMilestones = await tx
         .select({ id: spaceQuestMilestones.id })
         .from(spaceQuestMilestones)
