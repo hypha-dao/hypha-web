@@ -542,10 +542,9 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       const second = await prepared(title);
       landed = tx;
       try {
-        expect(await approve(second)).toEqual({
-          ok: false,
-          code: 'slug_taken',
-        });
+        const told = { ok: false, code: 'already_created' };
+        expect(await approve(second)).toEqual(told);
+        expect(await approve(second)).toEqual(told);
       } finally {
         landed = null;
       }

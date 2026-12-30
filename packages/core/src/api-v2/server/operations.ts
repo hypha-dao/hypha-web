@@ -122,7 +122,7 @@ export async function buildCheckOperationV2(
   );
   if (!r.ok) return operationFailure(r);
   const row =
-    r.data.status === 'submitted' && caller.kind === 'user' && caller.person.sub
+    caller.kind === 'user' && caller.person.sub
       ? await checkOperation(
           r.data as StoredOperation,
           { channelId: channel.id, sub: caller.person.sub },

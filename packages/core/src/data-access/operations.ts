@@ -15,7 +15,7 @@ import {
   rejectOperation as rejectOperationQuery,
   noteWriteFailure as noteWriteFailureQuery,
   saveCheck as saveCheckQuery,
-  selectSubmittedForSlug as selectSubmittedForSlugQuery,
+  selectEarlierTries as selectEarlierTriesQuery,
   selectOperationById as selectOperationByIdQuery,
 } from '../app-operations/server/approval-store';
 import { connectionFor } from './connection';
@@ -58,11 +58,11 @@ export function selectOperationById(request: DataRequest, id: string) {
   return selectOperationByIdQuery(id, { db: connectionFor(request) });
 }
 
-export function selectSubmittedForSlug(
+export function selectEarlierTries(
   request: DataRequest,
-  where: Parameters<typeof selectSubmittedForSlugQuery>[0],
+  where: Parameters<typeof selectEarlierTriesQuery>[0],
 ) {
-  return selectSubmittedForSlugQuery(where, { db: connectionFor(request) });
+  return selectEarlierTriesQuery(where, { db: connectionFor(request) });
 }
 
 export function claimOperationForSigning(

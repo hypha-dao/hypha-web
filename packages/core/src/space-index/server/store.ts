@@ -15,7 +15,7 @@ import type { DbConfig } from '../../common/server/types';
  * approve ──reserve──▶ reserved, for 24 hours ──confirm──▶ owned
  *                          │              └──failed──▶ free
  *                          └── not ended by then: free for anyone after the 24 hours, and for the
- *                              same person before: once the signing window is over with no hash,
+ *                              same person in the same channel before: once the signing window is over with no hash,
  *                              or an hour after the approval when the wallet sent it
  *
  * Every reservation has an end. One that has run out stays in the table, counts as free, and is taken
@@ -33,31 +33,35 @@ export type SlugHolder = {
 
 /**
  * SQL: the reservation in `space_slugs` aliased by its table name may be taken by this holder: its own,
- * one that has run out, or one the same person may take again. `sub` null leaves the last one out.
+ * one that has run out, or one the same person may take again from the same channel, where the
+ * operation that has it can be looked at first. `sub` null leaves the last one out.
  */
-const takeable = (by: SlugHolder | { sub: string | null }, now: Date) => {
+const takeable = (
+  by: SlugHolder | { sub: string | null; channelId: string },
+  now: Date,
+) => {
   const at = now.toISOString();
   const operationId = 'operationId' in by ? by.operationId : null;
-  const channelId = 'channelId' in by ? by.channelId : null;
   return sql`${spaceSlugs.state} = 'reserved' and (
     (${operationId}::text is not null and ${spaceSlugs.operationId} = ${operationId}::text
-      and ${spaceSlugs.channelId} = ${channelId}::uuid)
+      and ${spaceSlugs.channelId} = ${by.channelId}::uuid)
     or ${spaceSlugs.expiresAt} <= ${at}::timestamptz
     or (${spaceSlugs.retryFrom} <= ${at}::timestamptz
+      and ${spaceSlugs.channelId} = ${by.channelId}::uuid
       and ${spaceSlugs.reservedForSub} = ${by.sub}::text))`;
 };
 
 /**
- * Whether the slug can be reserved now by this person (null: by anyone), in any channel. A hint for
+ * Whether the slug can be reserved now by this person (null: by anyone) in this channel. A hint for
  * a form or a prepare: only `reserveSlug` takes it.
  */
 export async function isSlugFree(
   slug: string,
-  { sub, now }: { sub: string | null; now: Date },
+  { sub, channelId, now }: { sub: string | null; channelId: string; now: Date },
   { db }: DbConfig,
 ): Promise<boolean> {
   const [row] = await db
-    .select({ free: sql<boolean>`${takeable({ sub }, now)}` })
+    .select({ free: sql<boolean>`${takeable({ sub, channelId }, now)}` })
     .from(spaceSlugs)
     .where(eq(spaceSlugs.slug, slug))
     .limit(1);

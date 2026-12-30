@@ -60,6 +60,17 @@ export type OperationRow = {
   checkedAt: Date | null;
 };
 
+/**
+ * When the row stops being open. A submitted one by its approval, whatever `expiresAt` says: a row
+ * sent while the previous version was still running kept the end of its signing window there.
+ */
+const endOf = (
+  row: Pick<OperationRow, 'status' | 'expiresAt' | 'approvedAt'>,
+): Date =>
+  row.status === 'submitted' && row.approvedAt
+    ? operationEndsAt(row.approvedAt)
+    : row.expiresAt;
+
 type StateRow = Pick<
   OperationRow,
   'status' | 'expiresAt' | 'approvedAt' | 'userOpHash' | 'txHash' | 'errorCode'
@@ -70,7 +81,7 @@ export function readOperationState(
   row: StateRow,
   now: Date,
 ): { status: OperationStatus; errorCode: string | null } {
-  const past = now.getTime() >= row.expiresAt.getTime();
+  const past = now.getTime() >= endOf(row).getTime();
   if (row.status === 'pending' && past)
     return { status: 'expired', errorCode: null };
   if (row.status === 'signing' && past && !row.userOpHash && !row.txHash) {
@@ -212,7 +223,7 @@ export function viewOperation(
     status,
     input: row.input,
     approvalUrl: approvalUrlOf(approvalBase, channelSlug, row.id),
-    expiresAt: isOpen(status) ? row.expiresAt.toISOString() : null,
+    expiresAt: isOpen(status) ? endOf(row).toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     checkedAt: row.checkedAt?.toISOString() ?? null,
     actions: operationActions(row),

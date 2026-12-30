@@ -12,7 +12,7 @@ import {
   recordOperationWalletError,
   rejectOperation,
   selectOperationById,
-  selectSubmittedForSlug,
+  selectEarlierTries,
 } from '../../data-access/operations';
 import {
   allowSlugRetry,
@@ -108,6 +108,8 @@ export type ApprovalRefusal =
   | 'signer_invalid'
   | 'not_pending'
   | 'slug_taken'
+  /** The person's own earlier try made the Space. */
+  | 'already_created'
   | 'not_signing'
   | 'hash_in_use'
   | 'invalid_hash';
@@ -312,9 +314,14 @@ async function bestEffort(
 }
 
 /**
- * Compares this person's other sent operations for the slug, in this channel, with the chain. False
- * when one could not be compared now: whether its Space exists is not known, so nothing may be
- * signed under the slug. One that is not on chain does not stand in the way.
+ * Compares this person's other sent operations for the slug, in this channel, with the chain.
+ * - `unknown`: whether one of them is on chain could not be told now, so nothing may be signed under
+ *   the slug. A search that did not get to the newest block goes on from there next time.
+ * - `created`: one of them made its Space.
+ * - `none`: none of them stands in the way.
+ *
+ * Only this channel has to be asked: the index lets nobody take a slug again from another channel
+ * before its reservation has run out.
  */
 async function settleEarlierTries(
   request: { actor: typeof APP_OPERATIONS_ACTOR; channelId: string },
@@ -322,26 +329,31 @@ async function settleEarlierTries(
   slug: string,
   sub: string,
   deps: ApprovalDeps,
-): Promise<boolean> {
-  const earlier = await selectSubmittedForSlug(request, {
+): Promise<'unknown' | 'created' | 'none'> {
+  const earlier = await selectEarlierTries(request, {
     exceptId: opened.op.id,
     personId: opened.personId,
     slug,
   });
+  let outcome: 'created' | 'none' = 'none';
   for (const op of earlier) {
-    const startedAt = deps.now?.() ?? new Date();
+    let absent = false;
     const settled = await confirmOperation(
       op,
-      { channelId: opened.channel.id, sub, whole: true },
+      {
+        channelId: opened.channel.id,
+        sub,
+        wide: true,
+        onAbsent: () => {
+          absent = true;
+        },
+      },
       deps,
     );
-    if (
-      settled.status === 'submitted' &&
-      (!settled.checkedAt || settled.checkedAt < startedAt)
-    )
-      return false;
+    if (settled.status === 'submitted' && !absent) return 'unknown';
+    if (settled.status === 'confirmed') outcome = 'created';
   }
-  return true;
+  return outcome;
 }
 
 /**
@@ -373,12 +385,21 @@ export async function approveOperation(
   const input = opened.op.input as unknown as SpaceCreateStoredInput;
   // An earlier try of this person may have landed with nobody checking it: settled first, so that its
   // Space is saved (and has the slug) instead of a second one being created.
-  if (!(await settleEarlierTries(request, opened, input.slug, where.sub, deps)))
-    return { ok: false, code: 'unavailable' };
+  const earlier = await settleEarlierTries(
+    request,
+    opened,
+    input.slug,
+    where.sub,
+    deps,
+  );
+  if (earlier === 'unknown') return { ok: false, code: 'unavailable' };
   // Checked again here: another Space may have taken the slug since the app asked, and a Space
   // created on chain under a taken slug could not be recorded.
   if (await isSpaceSlugTaken(request, input.slug))
-    return { ok: false, code: 'slug_taken' };
+    return {
+      ok: false,
+      code: earlier === 'created' ? 'already_created' : 'slug_taken',
+    };
   // The checks above take time: the expiry and the signing window count from the claim itself.
   const claimedAt = deps.now?.() ?? new Date();
   const signingUntil = new Date(claimedAt.getTime() + SIGNING_WINDOW_MS);

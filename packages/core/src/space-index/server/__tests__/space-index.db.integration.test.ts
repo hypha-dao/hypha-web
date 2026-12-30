@@ -250,7 +250,7 @@ describe.skipIf(!URL)('Space-to-channel index (database)', () => {
       expires_at: later(SLUG_HOLD_MS),
     });
     const free = (sub: string, ms: number) =>
-      isSlugFree(s, { sub, now: later(ms) }, db);
+      isSlugFree(s, { sub, channelId: A, now: later(ms) }, db);
     expect(await free('did:test:ann', SLUG_RETRY_MS - 1)).toBe(false);
     expect(await free('did:test:ann', SLUG_RETRY_MS)).toBe(true);
     expect(await free('did:test:bob', SLUG_HOLD_MS - 1)).toBe(false);
@@ -272,6 +272,20 @@ describe.skipIf(!URL)('Space-to-channel index (database)', () => {
     expect((await slugRow(s)).operation_id).toBe(newer.operationId);
   });
 
+  it('the same person waits for the end of the reservation in another channel', async () => {
+    const s = slug('elsewhere');
+    const at = new Date(Date.now() - SLUG_RETRY_MS - 1_000);
+    await reserveSlug(s, holder(A, 'here'), held(at), db);
+    const free = (channelId: string, when = now()) =>
+      isSlugFree(s, { sub: 'did:test:ann', channelId, now: when }, db);
+    expect(await free(A)).toBe(true);
+    expect(await free(B)).toBe(false);
+    expect(await reserveSlug(s, holder(B, 'there'), approved(), db)).toBe(
+      false,
+    );
+    expect(await free(B, new Date(at.getTime() + SLUG_HOLD_MS))).toBe(true);
+  });
+
   it('every reservation needs an end', async () => {
     await expect(
       q(
@@ -290,7 +304,7 @@ describe.skipIf(!URL)('Space-to-channel index (database)', () => {
     await reserveSlug(s, first, approved(), db);
     const again = () => reserveSlug(s, holder(A, 'retry2'), approved(), db);
     const free = (sub: string | null, at = now()) =>
-      isSlugFree(s, { sub, now: at }, db);
+      isSlugFree(s, { sub, channelId: A, now: at }, db);
     // While the wallet may still be asked, not even the same person.
     expect(await free('did:test:ann')).toBe(false);
     expect(await again()).toBe(false);
@@ -394,9 +408,13 @@ describe.skipIf(!URL)('Space-to-channel index (database)', () => {
     const after = await slugRow(s);
     expect(after.retry_from).toEqual(before.retry_from);
     expect(after.expires_at).toEqual(before.expires_at);
-    expect(await isSlugFree(s, { sub: 'did:test:ann', now: now() }, db)).toBe(
-      true,
-    );
+    expect(
+      await isSlugFree(
+        s,
+        { sub: 'did:test:ann', channelId: A, now: now() },
+        db,
+      ),
+    ).toBe(true);
   });
 
   it("a claim on the Hypha channel is taken only by its own Space's row", async () => {

@@ -506,6 +506,8 @@ function refusalKey(code: string) {
       return 'refused.signerMismatch';
     case 'slug_taken':
       return 'refused.slugTaken';
+    case 'already_created':
+      return 'refused.alreadyCreated';
     case 'signer_invalid':
     case 'signed_out':
       return 'refused.signedOut';

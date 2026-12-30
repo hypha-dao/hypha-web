@@ -267,6 +267,10 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       expect(await at()).toBe(71_245_506);
       await s.saveCheck(id, { checkedAt: now(), searchBlock: 100 }, db);
       expect(await at()).toBe(71_245_506);
+      // An older check saved last does not move the time back.
+      const before = (await row(source, id)).checked_at;
+      await s.saveCheck(id, { checkedAt }, db);
+      expect((await row(source, id)).checked_at).toEqual(before);
       expect((await s.selectOperationById(id, db))?.searchBlock).toBe(
         71_245_506,
       );

@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
 import { appOperations, spaces } from '@hypha-platform/storage-postgres';
 import type { AppOperationType } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
+import { SLUG_HOLD_MS } from '../status';
 import type { OperationRow } from '../status';
 
 /** Serialises one app and person's prepares, so the cap and supersede cannot be raced. */
@@ -170,8 +171,17 @@ export async function insertOperation(
       .where(
         and(
           mine,
-          inArray(appOperations.status, ['pending', 'signing', 'submitted']),
-          live,
+          or(
+            and(inArray(appOperations.status, ['pending', 'signing']), live),
+            // A sent one by its approval, as `readOperationState` does.
+            and(
+              eq(appOperations.status, 'submitted'),
+              gt(
+                appOperations.approvedAt,
+                new Date(now.getTime() - SLUG_HOLD_MS),
+              ),
+            ),
+          ),
           or(
             ne(appOperations.type, op.type),
             ne(appOperations.status, 'pending'),

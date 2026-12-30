@@ -70,6 +70,20 @@ describe('readOperationStatus (#3010)', () => {
       expiresAt: operationEndsAt(T0),
     });
     expect(readOperationStatus(sent, at(600_000))).toBe('submitted');
+    // The end counts from the approval, also for a row that kept the end of its signing window.
+    expect(
+      viewOperation(
+        { ...sent, expiresAt: at(600_000) },
+        {
+          now: at(700_000),
+          approvalBase: 'https://auth.example.org',
+          channelSlug: 'argonauts',
+        },
+      ),
+    ).toMatchObject({
+      status: 'submitted',
+      expiresAt: operationEndsAt(T0).toISOString(),
+    });
     expect(readOperationState(sent, operationEndsAt(T0))).toEqual({
       status: 'unknown',
       errorCode: 'not_checked',

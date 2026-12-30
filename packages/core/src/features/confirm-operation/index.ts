@@ -1,10 +1,10 @@
 import 'server-only';
 
-import { zeroAddress } from 'viem';
 import type { ServiceActor } from '../../data-access/types';
 import {
   confirmSpaceCreate,
   failOperation,
+  isSpaceSlugTaken,
   noteOperationWriteFailure,
   saveOperationCheck,
   selectOperationById,
@@ -42,9 +42,9 @@ export type ConfirmDeps = {
 /**
  * Holds the slug for a submitted operation until its end, 24 hours after the approval: the wallet
  * sent it. The same person may take the slug again an hour after the approval. Past the end nothing
- * is held. Never fails the step it runs in. Read again afterwards: an operation that ended meanwhile (a confirm ran
- * between) gives the hold back, so an ended operation never keeps a reservation. Only a reservation
- * is given back: a confirmed operation's owned slug stays.
+ * is held. Never fails the step it runs in. Read again afterwards: an operation that ended meanwhile
+ * (a confirm ran between) gives the hold back, so an ended operation never keeps a reservation. Only
+ * a reservation is given back: a confirmed operation's owned slug stays.
  */
 export async function holdSlugWhileSubmitted(
   request: { actor: ServiceActor; channelId: string },
@@ -79,6 +79,40 @@ export async function holdSlugWhileSubmitted(
   }
 }
 
+/** The on-chain id a failed operation may still have its claim on the slug by. */
+const claimKeptBy = (op: StoredOperation): number | null =>
+  op.status === 'failed'
+    ? (op.result as { web3SpaceId?: number | null } | null)?.web3SpaceId ?? null
+    : null;
+
+/**
+ * Gives back the claim of an operation that failed with its Space on chain, in case that did not go
+ * through when it failed: a claim has no end of its own. Nothing to do otherwise. A Space that has
+ * the slug in the channel keeps it. Never fails the step it runs in.
+ */
+async function releaseClaimOfFailed(
+  op: StoredOperation,
+  { channelId, sub }: { channelId: string; sub: string },
+): Promise<void> {
+  const web3SpaceId = claimKeptBy(op);
+  if (web3SpaceId === null) return;
+  const { slug } = op.input as unknown as SpaceCreateStoredInput;
+  try {
+    const request = { actor: APP_OPERATIONS_ACTOR, channelId };
+    if (await isSpaceSlugTaken(request, slug)) return;
+    await releaseSlug(
+      slug,
+      { channelId, operationId: op.id, sub },
+      { web3SpaceId },
+    );
+  } catch (error) {
+    console.error('[app-operations] slug of a failed operation not freed', {
+      operationId: op.id,
+      name: (error as Error)?.name,
+    });
+  }
+}
+
 /** The failure the app sees for a refusal of the on-chain checks. */
 const failureCodeOf = (reason: SpaceCreateFailure): FailureCode =>
   reason === 'chain_failed' ? 'chain_failed' : 'verification_failed';
@@ -96,7 +130,8 @@ const failureCodeOf = (reason: SpaceCreateFailure): FailureCode =>
  * Past the operation's end (24 hours after the approval) a call settles it: found on chain, it is
  * saved as always, however late the call is; not found by a search that reached the end, it fails
  * (`timed_out`); verified, and its write failed before and fails again, it fails too
- * (`write_failed`) and gives its claim on the slug back. While the chain cannot be read, nothing is decided. `failed` is final.
+ * (`write_failed`) and gives its claim on the slug back. While the chain cannot be read, nothing is
+ * decided. `failed` is final: a later call only gives the claim back if that did not go through.
  *
  * `sub` is the person's subject: the wallet is looked up by it, never stored in the channel.
  */
@@ -106,16 +141,23 @@ export async function confirmOperation(
     channelId,
     sub,
     reportedTxHash,
-    whole,
+    wide,
+    onAbsent,
   }: {
     channelId: string;
     sub: string;
     reportedTxHash?: string | null;
-    /** Search the chain since the approval at once, for a caller that needs the answer now. */
-    whole?: boolean;
+    /** Search more of the chain in this call, for a caller that needs the answer now. */
+    wide?: boolean;
+    /** Called when the whole chain up to now was searched and the operation is not on it. */
+    onAbsent?: () => void;
   },
   deps: ConfirmDeps,
 ): Promise<StoredOperation> {
+  if (op.status === 'failed') {
+    await releaseClaimOfFailed(op, { channelId, sub });
+    return op;
+  }
   if (
     op.status !== 'submitted' ||
     op.type !== 'space.create' ||
@@ -138,9 +180,9 @@ export async function confirmOperation(
     });
     return op;
   }
-  // Past the end an unlinked wallet must not keep it open: nobody's address, so whatever is found
-  // on chain is refused, and what is not found times out.
-  const wallet = found.wallet?.address ?? zeroAddress;
+  // Past the end an unlinked wallet must not keep one open that is not on chain: it times out. One
+  // that is on chain cannot be verified without a wallet, and stays open.
+  const wallet = found.wallet?.address ?? null;
   const input = op.input as unknown as SpaceCreateStoredInput;
   const holder = { channelId, operationId: op.id, sub };
   // Each confirm holds the slug again, so a hold that was lost (the report's write failed) comes back.
@@ -154,12 +196,13 @@ export async function confirmOperation(
       approvedAt: op.approvedAt,
       searchBlock: op.searchBlock,
       endedAt: pastEnd ? endsAt : null,
-      whole,
+      wide,
       input,
     },
     deps.chain,
   );
   if (check.kind === 'unavailable') return op;
+  if (check.kind === 'pending' && check.atHead) onAbsent?.();
   if (check.kind === 'pending' && !check.ended) {
     try {
       await saveOperationCheck(request, op.id, {
@@ -241,6 +284,8 @@ export async function confirmOperation(
     });
     await releaseAfterFailure({ web3SpaceId: check.web3SpaceId });
   };
+  // Verified means the sender is the person's wallet: there is one.
+  if (!wallet) return op;
   let claimed = false;
   try {
     // The platform's index first, then the channel's database: if the second write fails, the index
@@ -324,7 +369,7 @@ export async function checkOperation(
   at: { channelId: string; sub: string },
   deps: ConfirmDeps,
 ): Promise<StoredOperation> {
-  if (op.status !== 'submitted') return op;
+  if (op.status !== 'submitted' && !claimKeptBy(op)) return op;
   const now = (deps.now?.() ?? new Date()).getTime();
   const last = lastCheck.get(op.id);
   if (last !== undefined && now - last < CHECK_INTERVAL_MS) return op;

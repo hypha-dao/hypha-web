@@ -12,7 +12,7 @@ const store = {
   failOperation: vi.fn(),
   saveOperationCheck: vi.fn(),
   noteOperationWriteFailure: vi.fn(),
-  selectSubmittedForSlug: vi.fn(),
+  selectEarlierTries: vi.fn(),
   confirmSpaceCreate: vi.fn(),
 };
 vi.mock('../../data-access/operations', () => ({
@@ -29,8 +29,8 @@ vi.mock('../../data-access/operations', () => ({
   recordOperationWalletError: (_r: unknown, ...a: unknown[]) =>
     store.recordOperationWalletError(...a),
   failOperation: (_r: unknown, ...a: unknown[]) => store.failOperation(...a),
-  selectSubmittedForSlug: (_r: unknown, ...a: unknown[]) =>
-    store.selectSubmittedForSlug(...a),
+  selectEarlierTries: (_r: unknown, ...a: unknown[]) =>
+    store.selectEarlierTries(...a),
   noteOperationWriteFailure: (_r: unknown, ...a: unknown[]) =>
     store.noteOperationWriteFailure(...a),
   saveOperationCheck: (_r: unknown, ...a: unknown[]) =>
@@ -167,7 +167,7 @@ beforeEach(() => {
   store.selectOperationById.mockResolvedValue(op());
   store.claimOperationForSigning.mockResolvedValue(true);
   store.isSpaceSlugTaken.mockResolvedValue(false);
-  store.selectSubmittedForSlug.mockResolvedValue([]);
+  store.selectEarlierTries.mockResolvedValue([]);
   store.rejectOperation.mockResolvedValue(true);
   store.recordOperationUserOpHash.mockResolvedValue('recorded');
   store.recordOperationWalletError.mockResolvedValue(true);
@@ -306,32 +306,49 @@ describe('approve', () => {
 
   describe('an earlier try of this person for the slug', () => {
     const first = submitted({ id: 'op_01jfz5k2m3n4p5q6r7s8t9v0first' });
-    beforeEach(
-      () => void store.selectSubmittedForSlug.mockResolvedValue([first]),
-    );
-    const settledAs = (over: Partial<StoredOperation>) =>
+    const afterCheck = (over: Partial<StoredOperation>) =>
       store.selectOperationById
         .mockResolvedValueOnce(op())
-        .mockResolvedValueOnce({ ...first, ...over });
+        .mockResolvedValue({ ...first, ...over });
+    beforeEach(() => {
+      store.selectEarlierTries.mockResolvedValue([first]);
+    });
 
-    it('is compared with the chain first, all of it; one not there does not stand in the way', async () => {
-      verify.mockResolvedValue({ kind: 'pending', nextBlock: 900 });
-      settledAs({ checkedAt: NOW });
+    it('is compared with the chain first; one that is not there does not stand in the way', async () => {
+      verify.mockResolvedValue({
+        kind: 'pending',
+        nextBlock: 900,
+        atHead: true,
+      });
+      afterCheck({ checkedAt: NOW });
       expect((await approve()).ok).toBe(true);
-      expect(store.selectSubmittedForSlug).toHaveBeenCalledWith({
+      expect(store.selectEarlierTries).toHaveBeenCalledWith({
         exceptId: OP_ID,
         personId: 7,
         slug: INPUT.slug,
       });
-      expect(verify.mock.lastCall![0]).toMatchObject({ whole: true });
+      expect(verify.mock.lastCall![0]).toMatchObject({ wide: true });
       expect(verify.mock.invocationCallOrder[0]!).toBeLessThan(
         store.isSpaceSlugTaken.mock.invocationCallOrder[0]!,
       );
     });
 
-    it('that cannot be compared now: nothing is signed', async () => {
-      verify.mockResolvedValue({ kind: 'unavailable' });
+    it.each([
+      ['the chain cannot be read', { kind: 'unavailable' }],
+      ['the search did not get to the newest block', { kind: 'pending' }],
+    ])('nothing is signed while %s', async (_name, answer) => {
+      verify.mockResolvedValue(answer);
+      afterCheck({ checkedAt: NOW });
       expect(await approve()).toEqual({ ok: false, code: 'unavailable' });
+      expect(store.claimOperationForSigning).not.toHaveBeenCalled();
+    });
+
+    it('that made its Space: says so, now and when asked again', async () => {
+      store.selectEarlierTries.mockResolvedValue([
+        { ...first, status: 'confirmed' },
+      ]);
+      store.isSpaceSlugTaken.mockResolvedValue(true);
+      expect(await approve()).toEqual({ ok: false, code: 'already_created' });
       expect(store.claimOperationForSigning).not.toHaveBeenCalled();
     });
   });
@@ -1118,11 +1135,39 @@ describe('the end of a submitted operation', () => {
     await confirmOperation(submitted(), at, deps);
     expect(verify).not.toHaveBeenCalled();
     await confirmOperation(over(), at, deps);
-    expect(verify.mock.lastCall![0].wallet).toBe(`0x${'0'.repeat(40)}`);
+    expect(verify.mock.lastCall![0].wallet).toBeNull();
     expect(store.failOperation).toHaveBeenCalledWith(
       OP_ID,
       expect.objectContaining({ code: 'timed_out' }),
     );
+  });
+
+  describe('a check of a failed operation', () => {
+    const failed = (web3SpaceId: number | null) => {
+      const row = over();
+      row.status = 'failed';
+      row.errorCode = 'write_failed';
+      row.result = { spaceId: null, spaceSlug: null, web3SpaceId } as never;
+      return row;
+    };
+
+    it('gives its claim back again, in case that failed, and looks for nothing', async () => {
+      const row = failed(42);
+      expect(await checkOperation(row, at, deps)).toBe(row);
+      expect(index.releaseSlug).toHaveBeenCalledWith('tidepool', HOLDER, {
+        web3SpaceId: 42,
+      });
+      expect(verify).not.toHaveBeenCalled();
+      index.releaseSlug.mockRejectedValueOnce(new Error('down'));
+      expect(await confirmOperation(row, at, deps)).toBe(row);
+    });
+
+    it('gives nothing back without an on-chain id, or while a Space here has the slug', async () => {
+      await confirmOperation(failed(null), at, deps);
+      store.isSpaceSlugTaken.mockResolvedValue(true);
+      await confirmOperation(failed(42), at, deps);
+      expect(index.releaseSlug).not.toHaveBeenCalled();
+    });
   });
 
   it('is final: a failed operation is never looked for again', async () => {

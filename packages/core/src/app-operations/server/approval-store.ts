@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import {
   appOperations,
   events,
@@ -52,8 +52,8 @@ export async function selectOperationById(
   return (row as StoredOperation | undefined) ?? null;
 }
 
-/** This person's other operations for the slug that the wallet sent and nothing has settled yet. */
-export async function selectSubmittedForSlug(
+/** This person's other operations for the slug that the wallet sent: open still, or confirmed. */
+export async function selectEarlierTries(
   {
     exceptId,
     personId,
@@ -67,7 +67,7 @@ export async function selectSubmittedForSlug(
     .where(
       and(
         eq(appOperations.personId, personId),
-        eq(appOperations.status, 'submitted'),
+        inArray(appOperations.status, ['submitted', 'confirmed']),
         eq(appOperations.type, 'space.create'),
         ne(appOperations.id, exceptId),
         sql`${appOperations.input}->>'slug' = ${slug}`,
@@ -177,6 +177,10 @@ export async function recordUserOpHash(
   return rows.length === 1 ? 'recorded' : 'not_signing';
 }
 
+/** Checks may overlap: an older one that is saved last does not move the time back. */
+const latest = (at: Date) =>
+  sql`greatest(${appOperations.checkedAt}, ${at.toISOString()}::timestamptz)`;
+
 /**
  * A comparison with the chain that settled nothing: when it was made, and where the next search for
  * the user operation starts (only moves forward).
@@ -189,7 +193,7 @@ export async function saveCheck(
   await db
     .update(appOperations)
     .set({
-      checkedAt,
+      checkedAt: latest(checkedAt),
       ...(searchBlock !== undefined
         ? {
             searchBlock: sql`greatest(coalesce(${appOperations.searchBlock}, 0), ${searchBlock}::bigint)`,
@@ -211,7 +215,7 @@ export async function noteWriteFailure(
 ): Promise<void> {
   await db
     .update(appOperations)
-    .set({ errorCode: 'write_failed', checkedAt: now })
+    .set({ errorCode: 'write_failed', checkedAt: latest(now) })
     .where(and(eq(appOperations.id, id), eq(appOperations.status, 'submitted')))
     .returning();
 }
