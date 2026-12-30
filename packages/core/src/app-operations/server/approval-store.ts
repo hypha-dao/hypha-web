@@ -206,16 +206,21 @@ export async function saveCheck(
 
 /**
  * The Space was verified on chain and its write failed: noted on the submitted operation, so that
- * past its end a second failure, and not the first one, ends it.
+ * past its end a second failure, and not the first one, ends it. With the transaction, so that the
+ * next check goes straight to it instead of searching the chain again.
  */
 export async function noteWriteFailure(
   id: string,
-  { now }: { now: Date },
+  { txHash, now }: { txHash: `0x${string}`; now: Date },
   { db }: DbConfig,
 ): Promise<void> {
   await db
     .update(appOperations)
-    .set({ errorCode: 'write_failed', checkedAt: latest(now) })
+    .set({
+      errorCode: 'write_failed',
+      txHash: txHash.toLowerCase(),
+      checkedAt: latest(now),
+    })
     .where(and(eq(appOperations.id, id), eq(appOperations.status, 'submitted')))
     .returning();
 }

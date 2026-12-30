@@ -1073,10 +1073,28 @@ describe('the end of a submitted operation', () => {
     it('the first failure is noted and ends nothing, also after the end', async () => {
       await confirmOperation(over(), at, deps);
       expect(store.noteOperationWriteFailure).toHaveBeenCalledWith(OP_ID, {
+        txHash: TX,
         now: NOW,
       });
       expect(store.failOperation).not.toHaveBeenCalled();
       expect(index.releaseSlug).not.toHaveBeenCalled();
+    });
+
+    it('one verified before never times out, and never counts as absent', async () => {
+      verify.mockResolvedValue({
+        kind: 'pending',
+        nextBlock: 900,
+        ended: true,
+        atHead: true,
+      });
+      const onAbsent = vi.fn();
+      const row = again();
+      row.txHash = TX;
+      await confirmOperation(row, { ...at, onAbsent }, deps);
+      expect(verify.mock.lastCall![0]).toMatchObject({ knownTxHash: TX });
+      expect(onAbsent).not.toHaveBeenCalled();
+      expect(store.failOperation).not.toHaveBeenCalled();
+      expect(store.saveOperationCheck).toHaveBeenCalled();
     });
 
     it('a second one after the end ends it, and then gives its claim back', async () => {

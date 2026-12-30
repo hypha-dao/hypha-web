@@ -108,9 +108,9 @@ export function failOperation(
 export function noteOperationWriteFailure(
   request: DataRequest,
   id: string,
-  at: { now: Date },
+  failure: Parameters<typeof noteWriteFailureQuery>[1],
 ) {
-  return noteWriteFailureQuery(id, at, { db: connectionFor(request) });
+  return noteWriteFailureQuery(id, failure, { db: connectionFor(request) });
 }
 
 export function saveOperationCheck(

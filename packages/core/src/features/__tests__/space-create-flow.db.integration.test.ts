@@ -555,6 +555,36 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       ]);
     });
 
+    it('one that landed late and could not be saved at first is saved by the next check, without its hash', async () => {
+      const slug = `flow-${RUN}-second`;
+      const where = await prepared(`Flow ${RUN} Second`);
+      expect(await approve(where)).toMatchObject({ ok: true });
+      const tx = await sign(where, WEB3 + 8);
+      await age(where, '3 days');
+      const real = conn.source as { transaction: unknown };
+      const quiet = vi.spyOn(console, 'error').mockReturnValue(undefined);
+      conn.source = new Proxy(real, {
+        get: (target, key) => {
+          if (key === 'transaction')
+            return async () => {
+              throw new Error('write refused');
+            };
+          const value = Reflect.get(target, key);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      try {
+        await confirm(where, tx);
+      } finally {
+        conn.source = real;
+        quiet.mockRestore();
+      }
+      // The search alone finds nothing here: only the saved transaction leads to it.
+      expect(await feature.checkApproval(where, deps)).toMatchObject({
+        view: { status: 'confirmed', result: { spaceSlug: slug } },
+      });
+    });
+
     it('one whose Space cannot be saved twice ends after 24 hours, and gives its name back', async () => {
       const slug = `flow-${RUN}-unsaved`;
       const where = await prepared(`Flow ${RUN} Unsaved`);

@@ -202,8 +202,10 @@ export async function confirmOperation(
     deps.chain,
   );
   if (check.kind === 'unavailable') return op;
-  if (check.kind === 'pending' && check.atHead) onAbsent?.();
-  if (check.kind === 'pending' && !check.ended) {
+  // Verified before, and only its write failed: not finding it now proves nothing.
+  const verifiedBefore = op.errorCode === 'write_failed';
+  if (check.kind === 'pending' && check.atHead && !verifiedBefore) onAbsent?.();
+  if (check.kind === 'pending' && (!check.ended || verifiedBefore)) {
     try {
       await saveOperationCheck(request, op.id, {
         checkedAt: now,
@@ -333,7 +335,10 @@ export async function confirmOperation(
     if (!claimed) return op;
     try {
       if (!pastEnd || op.errorCode !== 'write_failed') {
-        await noteOperationWriteFailure(request, op.id, { now });
+        await noteOperationWriteFailure(request, op.id, {
+          txHash: check.txHash,
+          now,
+        });
         return reread();
       }
       // It failed before and again after the end: the operation ends. Its claim is given back only
