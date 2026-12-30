@@ -7174,6 +7174,12 @@
     "time": {
       "event": "Heure de l’événement : {date}"
     },
+    "organiser": {
+      "title": "Visible uniquement par les organisateurs.",
+      "download": "Télécharger les inscriptions (CSV)",
+      "downloading": "Préparation du fichier…",
+      "failed": "Le fichier n’a pas pu être téléchargé. Veuillez réessayer."
+    },
     "calendar": {
       "label": "Ajouter à votre agenda :",
       "google": "Google Agenda",

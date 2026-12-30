@@ -1,4 +1,4 @@
-import { cache } from 'react';
+import { cache, type ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getPublicRsvpEvent } from '@hypha-platform/core/server';
@@ -7,6 +7,7 @@ import {
   chromeLocale,
   wantedLangs,
 } from '@web/components/event-page/event-langs';
+import { EventExport } from '@web/components/event-page/event-export';
 import { EventRsvp } from '@web/components/event-page/event-rsvp';
 import { fillEventTexts } from '@web/components/hosted-page/fill-event-texts';
 import { HostedPageView } from '@web/components/hosted-page/hosted-page-view';
@@ -72,11 +73,22 @@ export default async function EventPage(props: Props) {
   if (!found) notFound();
   const locale = chromeLocale(langs);
   const { messages } = await loadLocaleMessages(locale);
+  const inFormLanguage = (content: ReactNode) => (
+    <LocalizedIntlProvider locale={locale} messages={{ Rsvp: messages.Rsvp }}>
+      {content}
+    </LocalizedIntlProvider>
+  );
   return (
-    <HostedPageView shadowHtml={found.shadowHtml} lang={found.pageLang}>
-      <LocalizedIntlProvider locale={locale} messages={{ Rsvp: messages.Rsvp }}>
-        <EventRsvp event={found.event} langs={langs} homeUrl={`/${lang}`} />
-      </LocalizedIntlProvider>
+    <HostedPageView
+      shadowHtml={found.shadowHtml}
+      lang={found.pageLang}
+      organiserExport={inFormLanguage(
+        <EventExport eventSlug={found.event.slug} />,
+      )}
+    >
+      {inFormLanguage(
+        <EventRsvp event={found.event} langs={langs} homeUrl={`/${lang}`} />,
+      )}
     </HostedPageView>
   );
 }

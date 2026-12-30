@@ -7177,6 +7177,12 @@
     "time": {
       "event": "Zeit der Veranstaltung: {date}"
     },
+    "organiser": {
+      "title": "Das sehen nur die Organisatoren.",
+      "download": "Anmeldungen herunterladen (CSV)",
+      "downloading": "Datei wird vorbereitet…",
+      "failed": "Die Datei konnte nicht heruntergeladen werden. Bitte versuche es noch einmal."
+    },
     "calendar": {
       "label": "Zu deinem Kalender hinzufügen:",
       "google": "Google Kalender",

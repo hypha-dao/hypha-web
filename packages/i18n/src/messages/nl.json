@@ -7180,6 +7180,12 @@
     "time": {
       "event": "Tijd van het evenement: {date}"
     },
+    "organiser": {
+      "title": "Alleen organisatoren zien dit.",
+      "download": "Aanmeldingen downloaden (CSV)",
+      "downloading": "Bestand wordt voorbereid…",
+      "failed": "Het bestand kon niet worden gedownload. Probeer het opnieuw."
+    },
     "calendar": {
       "label": "Zet in je agenda:",
       "google": "Google Agenda",

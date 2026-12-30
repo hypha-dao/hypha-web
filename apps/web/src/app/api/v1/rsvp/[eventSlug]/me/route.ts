@@ -6,10 +6,9 @@ import {
   joinMyRsvpLive,
   rsvpWriteRateKey,
   saveMyRsvp,
-  verifyPrivyAuthToken,
   type WriteRateLimiter,
 } from '@hypha-platform/core/server';
-import { extractBearerToken } from '@web/lib/bank-customers/authenticate-bank-customer-request';
+import { signedInSub } from '@web/lib/rsvp-account';
 import { sendRsvpEmailLater } from '@web/lib/rsvp-email';
 import { PRIVATE_HEADERS, rsvpDb, rsvpResponse } from '@web/lib/rsvp-http';
 import {
@@ -39,14 +38,6 @@ const refuse = (
     { error },
     { status, headers: { ...PRIVATE_HEADERS, ...extra } },
   );
-
-/** The Privy account id. A Hypha profile is not needed: a guest may not have one yet. */
-async function signedInSub(request: NextRequest): Promise<string | null> {
-  const token = extractBearerToken(request);
-  if (!token) return null;
-  const verified = await verifyPrivyAuthToken(token);
-  return verified.ok ? verified.userId : null;
-}
 
 /** The guest's own RSVP as the answer, and their email after it. */
 const answer = (

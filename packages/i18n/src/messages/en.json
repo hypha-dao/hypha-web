@@ -7196,6 +7196,12 @@
     "time": {
       "event": "Event time: {date}"
     },
+    "organiser": {
+      "title": "Only organisers see this.",
+      "download": "Download RSVPs (CSV)",
+      "downloading": "Preparing the file…",
+      "failed": "The file could not be downloaded. Please try again."
+    },
     "calendar": {
       "label": "Add to your calendar:",
       "google": "Google Calendar",

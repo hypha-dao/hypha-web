@@ -2,7 +2,10 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { connectRsvpPage } from './connect-rsvp-page';
-import { HOSTED_PAGE_SLOT } from './prepare-hosted-page';
+import {
+  HOSTED_PAGE_EXPORT_SLOT,
+  HOSTED_PAGE_SLOT,
+} from './prepare-hosted-page';
 
 const isServer = typeof window === 'undefined';
 
@@ -59,11 +62,14 @@ export function HostedPageView({
   shadowHtml,
   lang,
   children,
+  organiserExport,
 }: {
   shadowHtml: string;
   /** The language the page is written in. */
   lang: string;
   children: ReactNode;
+  /** Shown only on a page with a marker for it. */
+  organiserExport?: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLDivElement>(null);
@@ -98,6 +104,11 @@ export function HostedPageView({
       >
         {children}
       </div>
+      {organiserExport ? (
+        <div slot={HOSTED_PAGE_EXPORT_SLOT} data-hosted-page-export="">
+          {organiserExport}
+        </div>
+      ) : null}
     </div>
   );
 }

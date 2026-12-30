@@ -7179,6 +7179,12 @@
     "time": {
       "event": "Arrangementets tid: {date}"
     },
+    "organiser": {
+      "title": "Bare arrangørene ser dette.",
+      "download": "Last ned påmeldinger (CSV)",
+      "downloading": "Klargjør filen…",
+      "failed": "Filen kunne ikke lastes ned. Prøv igjen."
+    },
     "calendar": {
       "label": "Legg til i kalenderen din:",
       "google": "Google Kalender",
