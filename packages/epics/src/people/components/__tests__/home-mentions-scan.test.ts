@@ -11,6 +11,7 @@ import {
   HOME_MENTION_MAX_AGE_MS,
   collectHomeMentions,
   homeMentionText,
+  homeMentionUserIds,
   roomMentionsWaiting,
 } from '../home-mentions-scan';
 
@@ -694,27 +695,30 @@ describe('homeMentionText', () => {
     [ADA]: 'Ada Lovelace',
   };
   const labelFor = (id: string) => names[id];
+  /** `homeMentionText` with the label Home passes for a member nobody can name. */
+  const text = (
+    message: string,
+    label: (id: string) => string | null | undefined = labelFor,
+  ) => homeMentionText(message, label, 'Someone');
 
   it('replaces Matrix ids with @Name', () => {
-    expect(homeMentionText(`${SELF} can you ask ${ADA} too?`, labelFor)).toBe(
+    expect(text(`${SELF} can you ask ${ADA} too?`)).toBe(
       '@Me Myself can you ask @Ada Lovelace too?',
     );
   });
 
   it('asks for the label of each id it finds', () => {
     const lookup = vi.fn((id: string) => names[id]);
-    homeMentionText(`${SELF} and ${ADA}`, lookup);
+    text(`${SELF} and ${ADA}`, lookup);
     expect(lookup.mock.calls.map(([id]) => id)).toEqual([SELF, ADA]);
   });
 
   it('unwraps an id written as <@user:server>', () => {
-    expect(homeMentionText(`<${ADA}> said hi`, labelFor)).toBe(
-      '@Ada Lovelace said hi',
-    );
+    expect(text(`<${ADA}> said hi`)).toBe('@Ada Lovelace said hi');
   });
 
   it('does not double the @ of a label that already has one', () => {
-    expect(homeMentionText(`hi ${ADA}`, () => '@Ada')).toBe('hi @Ada');
+    expect(text(`hi ${ADA}`, () => '@Ada')).toBe('hi @Ada');
   });
 
   it.each([
@@ -723,25 +727,38 @@ describe('homeMentionText', () => {
     ['an empty name', ''],
     ['only spaces', '   '],
     ['a bare @', '@'],
-  ])('leaves the id as it is when the label is %s', (_case, label) => {
-    expect(homeMentionText(`hi ${BEN} there`, () => label)).toBe(
-      `hi ${BEN} there`,
+  ])('never shows the raw id when the label is %s', (_case, label) => {
+    expect(text(`hi ${BEN} there`, () => label)).toBe('hi @Someone there');
+  });
+
+  it('hides a bridged Hypha account id that has no server part', () => {
+    expect(
+      text(
+        'ask @prod_privy_did_privy_cmpmzzljv00f80cl13hww1t8r today',
+        () => null,
+      ),
+    ).toBe('ask @Someone today');
+  });
+
+  it('hides every unnamed id of a message, escaped or not', () => {
+    const shown = text(
+      '@prod\\_privy\\_did\\_privy\\_cmpmzzljv00f80cl13hww1t8r:srv1294735.hstgr.cloud @prod_privy_did_privy_cmcj7opiz01vjju0mixu3rotw:srv1294735.hstgr.cloud can you confirm?',
+      () => null,
     );
+    expect(shown).toBe('@Someone @Someone can you confirm?');
+    expect(shown).not.toMatch(/privy|hstgr/);
   });
 
   it('drops the backslashes the editor puts before markdown punctuation', () => {
-    expect(
-      homeMentionText(
-        'snake\\_case, \\*not bold\\*, \\~about\\~ 3\\.',
-        labelFor,
-      ),
-    ).toBe('snake_case, *not bold*, ~about~ 3.');
+    expect(text('snake\\_case, \\*not bold\\*, \\~about\\~ 3\\.')).toBe(
+      'snake_case, *not bold*, ~about~ 3.',
+    );
   });
 
   it('names an id whose underscores the editor escaped', () => {
     const id = '@prod_privy_did:matrix.hypha.earth';
     expect(
-      homeMentionText('hi @prod\\_privy\\_did:matrix.hypha.earth ok', (found) =>
+      text('hi @prod\\_privy\\_did:matrix.hypha.earth ok', (found) =>
         found === id ? 'Vlad' : null,
       ),
     ).toBe('hi @Vlad ok');
@@ -749,57 +766,71 @@ describe('homeMentionText', () => {
 
   it('reduces a markdown link to its text', () => {
     expect(
-      homeMentionText(
-        'see [the plan](https://example.org/plan?x=1) and [notes](/n)',
-        labelFor,
-      ),
+      text('see [the plan](https://example.org/plan?x=1) and [notes](/n)'),
     ).toBe('see the plan and notes');
   });
 
   it('collapses line breaks and runs of whitespace into single spaces', () => {
-    expect(
-      homeMentionText('  first line\n\nsecond\tline   end \r\n', labelFor),
-    ).toBe('first line second line end');
+    expect(text('  first line\n\nsecond\tline   end \r\n')).toBe(
+      'first line second line end',
+    );
   });
 
   it('applies every rule to one message', () => {
     expect(
-      homeMentionText(
+      text(
         `${SELF}\nplease read [the\\_plan](https://example.org/p)\n\n  \\*today\\*`,
-        labelFor,
       ),
     ).toBe('@Me Myself please read the_plan *today*');
   });
 
   it('answers an empty string for an empty or blank body', () => {
-    expect(homeMentionText('', labelFor)).toBe('');
-    expect(homeMentionText(' \n\t ', labelFor)).toBe('');
+    expect(text('')).toBe('');
+    expect(text(' \n\t ')).toBe('');
   });
 
   it('leaves a text of exactly 280 characters whole', () => {
-    const text = 'a'.repeat(280);
-    expect(homeMentionText(text, labelFor)).toBe(text);
+    const whole = 'a'.repeat(280);
+    expect(text(whole)).toBe(whole);
   });
 
   it('cuts a longer text to 280 characters, the last one an ellipsis', () => {
-    const cut = homeMentionText('a'.repeat(281), labelFor);
+    const cut = text('a'.repeat(281));
     expect(cut).toBe(`${'a'.repeat(279)}…`);
     expect(cut).toHaveLength(280);
   });
 
   it('does not leave a space before the ellipsis', () => {
-    const cut = homeMentionText(
-      `${'a'.repeat(278)} ${'b'.repeat(20)}`,
-      labelFor,
-    );
+    const cut = text(`${'a'.repeat(278)} ${'b'.repeat(20)}`);
     expect(cut).toBe(`${'a'.repeat(278)}…`);
   });
 
   it('measures the length after ids became names', () => {
     const filler = 'a'.repeat(270);
     // 270 + 1 + "@Me Myself".length (10) = 281 once named.
-    const cut = homeMentionText(`${filler} ${SELF}`, labelFor);
+    const cut = text(`${filler} ${SELF}`);
     expect(cut).toBe(`${filler} @Me Myse…`);
     expect(cut).toHaveLength(280);
+  });
+});
+
+describe('homeMentionUserIds', () => {
+  it('lists each Matrix id a message names, once', () => {
+    expect(homeMentionUserIds(`${ADA} and ${BEN}, then ${ADA} again`)).toEqual([
+      ADA,
+      BEN,
+    ]);
+  });
+
+  it('reads an id the editor wrapped or escaped', () => {
+    expect(
+      homeMentionUserIds(
+        '<@ada:example.org> and @prod\\_privy\\_did\\_privy\\_x1:example.org',
+      ),
+    ).toEqual(['@ada:example.org', '@prod_privy_did_privy_x1:example.org']);
+  });
+
+  it('answers an empty list for a message that names nobody', () => {
+    expect(homeMentionUserIds('nothing here')).toEqual([]);
   });
 });

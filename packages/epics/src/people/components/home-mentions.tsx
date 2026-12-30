@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ClientEvent } from 'matrix-js-sdk';
+import { ClientEvent, SyncState, type MatrixClient } from 'matrix-js-sdk';
 import useSWR from 'swr';
 import {
   isSpaceContextSectionKey,
   matrixMemberDisplayLabelFromRoom,
   matrixUserIdToCanonicalPrivySub,
   pickUserVisibleMemberLabel,
+  uniqueCanonicalPrivySubsFromMxids,
   usePeopleBySubs,
 } from '@hypha-platform/core/client';
 import { useMatrix } from '@hypha-platform/core/matrix-context';
@@ -18,6 +19,7 @@ import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import {
   collectHomeMentions,
   homeMentionText,
+  homeMentionUserIds,
   type HomeMentionEvent,
 } from './home-mentions-scan';
 import {
@@ -55,7 +57,10 @@ const ITEM_THREAD_KINDS: ReadonlySet<string> = new Set([
   'context',
 ]);
 
-/** How long Home waits for the Matrix session before it shows no mentions. */
+/**
+ * How long Home waits for the Matrix session, and then for its first sync,
+ * before it says mentions are unavailable.
+ */
 const SESSION_WAIT_MS = 15_000;
 const RESCAN_DEBOUNCE_MS = 500;
 
@@ -76,6 +81,40 @@ function sameEvents(left: HomeMentionEvent[], right: HomeMentionEvent[]) {
         other.eventId === event.eventId &&
         other.body === event.body &&
         other.unread === event.unread
+      );
+    })
+  );
+}
+
+/** True once the session has its rooms: before the first sync it knows none. */
+function firstSyncDone(client: MatrixClient): boolean {
+  try {
+    return (
+      client.getSyncState() === SyncState.Prepared ||
+      (typeof client.isInitialSyncComplete === 'function' &&
+        client.isInitialSyncComplete())
+    );
+  } catch {
+    return false;
+  }
+}
+
+function sameMentions(left: MemberHomeMention[], right: MemberHomeMention[]) {
+  return (
+    left.length === right.length &&
+    left.every((mention, index) => {
+      const other = right[index];
+      return (
+        other != null &&
+        other.id === mention.id &&
+        other.roomId === mention.roomId &&
+        other.senderName === mention.senderName &&
+        other.text === mention.text &&
+        other.timestamp === mention.timestamp &&
+        other.spaceSlug === mention.spaceSlug &&
+        other.spaceTitle === mention.spaceTitle &&
+        other.spaceLogo?.logoUrl === mention.spaceLogo?.logoUrl &&
+        other.roomTitle === mention.roomTitle
       );
     })
   );
@@ -105,11 +144,15 @@ function personName(
 export function HomeMentionsBridge({
   lang,
   directMessageLabel,
+  unknownMemberLabel,
   onChange,
 }: {
   lang: string;
   /** Room title of a direct chat, where the sender is the whole context. */
   directMessageLabel: string;
+  /** Stands in a message for a mentioned member nobody can name. */
+  unknownMemberLabel: string;
+  /** Called when the status or the list changes, not on every render. */
   onChange: (state: HomeMentionsState) => void;
 }) {
   const { client } = useMatrix();
@@ -146,7 +189,12 @@ export function HomeMentionsBridge({
           keep: keptRef.current,
         });
         setEvents((current) => (sameEvents(current, next) ? current : next));
-        setStatus('ready');
+        // Before the first sync an empty list only means "not read yet".
+        if (next.length > 0 || firstSyncDone(client)) {
+          if (waiting != null) window.clearTimeout(waiting);
+          waiting = null;
+          setStatus('ready');
+        }
       } catch (error) {
         console.warn('[home-mentions] could not read mentions', error);
         setEvents([]);
@@ -157,10 +205,20 @@ export function HomeMentionsBridge({
       if (timer != null) return;
       timer = window.setTimeout(scan, RESCAN_DEBOUNCE_MS);
     };
+    // A first sync that never comes must not leave Home saying "checking".
+    let waiting: number | null = firstSyncDone(client)
+      ? null
+      : window.setTimeout(() => {
+          waiting = null;
+          setStatus((current) =>
+            current === 'loading' ? 'unavailable' : current,
+          );
+        }, SESSION_WAIT_MS);
     scan();
     client.on(ClientEvent.Sync, schedule);
     return () => {
       if (timer != null) window.clearTimeout(timer);
+      if (waiting != null) window.clearTimeout(waiting);
       client.removeListener(ClientEvent.Sync, schedule);
     };
   }, [client, kept]);
@@ -190,21 +248,41 @@ export function HomeMentionsBridge({
     { keepPreviousData: true, revalidateOnFocus: false },
   );
 
-  const senderSubs = useMemo(
+  // Everyone a row names: the sender, and each member the message mentions.
+  const subs = useMemo(
     () =>
-      events.flatMap((event) => {
-        const sub = matrixUserIdToCanonicalPrivySub(event.senderId);
-        return sub ? [sub] : [];
-      }),
+      uniqueCanonicalPrivySubsFromMxids(
+        events.flatMap((event) => [
+          event.senderId,
+          ...homeMentionUserIds(event.body),
+        ]),
+      ).sort(),
     [events],
   );
-  const { peopleBySub } = usePeopleBySubs({ subs: senderSubs });
+  const { peopleBySub } = usePeopleBySubs({ subs });
+  // The hook answers with a new Map on every render. Only the names in it may
+  // rebuild the rows: a list that is new on every render would be reported to
+  // Home on every render, which renders this again, without end.
+  const namesKey = subs
+    .map((sub) => `${sub}\u0000${personName(peopleBySub.get(sub))}`)
+    .join('\u0001');
+  const nameBySub = useMemo(
+    () =>
+      new Map(
+        namesKey
+          ? namesKey
+              .split('\u0001')
+              .map((entry) => entry.split('\u0000') as [string, string])
+          : [],
+      ),
+    [namesKey],
+  );
 
   const rows = useMemo<MentionRow[]>(() => {
     if (!client) return [];
     const labelIn = (roomId: string, matrixUserId: string) => {
       const sub = matrixUserIdToCanonicalPrivySub(matrixUserId);
-      const known = sub ? personName(peopleBySub.get(sub)) : '';
+      const known = sub ? nameBySub.get(sub) ?? '' : '';
       return (
         pickUserVisibleMemberLabel(
           matrixUserId,
@@ -247,7 +325,11 @@ export function HomeMentionsBridge({
           id: event.eventId,
           roomId: event.roomId,
           senderName: labelIn(event.roomId, event.senderId),
-          text: homeMentionText(event.body, (id) => labelIn(event.roomId, id)),
+          text: homeMentionText(
+            event.body,
+            (id) => labelIn(event.roomId, id),
+            unknownMemberLabel,
+          ),
           timestamp: event.timestamp,
           spaceSlug: place?.spaceSlug?.trim() || null,
           spaceTitle,
@@ -262,10 +344,21 @@ export function HomeMentionsBridge({
         },
       };
     });
-  }, [client, directMessageLabel, events, inboxContext, peopleBySub]);
+  }, [
+    client,
+    directMessageLabel,
+    events,
+    inboxContext,
+    nameBySub,
+    unknownMemberLabel,
+  ]);
 
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
+  // Through a ref, so `open` keeps its identity while the drawer's state
+  // changes: Home gets a new report only for a new status or list.
+  const openChatRef = useRef(openCoherenceChat);
+  openChatRef.current = openCoherenceChat;
   const open = useCallback(
     (mentionId: string) => {
       const row = rowsRef.current.find(
@@ -283,7 +376,7 @@ export function HomeMentionsBridge({
         row.roomName ||
         directMessageLabel;
       if (place && place.kind !== 'dm' && place.kind !== 'group') {
-        openCoherenceChat(
+        openChatRef.current(
           event.roomId,
           title,
           inboxCoherenceSlug(place),
@@ -309,12 +402,12 @@ export function HomeMentionsBridge({
         return true;
       }
       // A direct or group chat, or a room nothing names: opened by room id.
-      openCoherenceChat(event.roomId, title, '', null, null, {
+      openChatRef.current(event.roomId, title, '', null, null, {
         scrollToEventId: event.eventId,
       });
       return true;
     },
-    [directMessageLabel, lang, openCoherenceChat],
+    [directMessageLabel, lang],
   );
 
   // A kept mention that was answered leaves the list, so it is forgotten.
@@ -330,8 +423,22 @@ export function HomeMentionsBridge({
   const mentions = useMemo(() => rows.map((row) => row.mention), [rows]);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  // Home keeps what is reported in state and renders again, so a report that
+  // says nothing new must not be sent.
+  const reported = useRef<HomeMentionsState | null>(null);
   useEffect(() => {
-    onChangeRef.current({ status, mentions, open });
+    const last = reported.current;
+    if (
+      last &&
+      last.status === status &&
+      last.open === open &&
+      sameMentions(last.mentions, mentions)
+    ) {
+      return;
+    }
+    const next = { status, mentions, open };
+    reported.current = next;
+    onChangeRef.current(next);
   }, [mentions, open, status]);
 
   return null;

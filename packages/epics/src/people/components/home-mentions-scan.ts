@@ -1,6 +1,7 @@
 import { EventType, type MatrixClient, type Room } from 'matrix-js-sdk';
 import {
   contentMentionsMatrixUser,
+  extractMentionUserIdsFromPlainBody,
   getMessageReplaceTargetEventId,
   isHyphaBotMatrixIdentity,
   isRedactedRoomMessageEvent,
@@ -146,23 +147,40 @@ export function collectHomeMentions(
     .slice(0, Math.max(0, limit));
 }
 
+/** An id as the editor leaves it in a body: `<@id>` wrappers and `\_` escapes undone. */
+function plainMentionBody(body: string): string {
+  return unescapeMarkdownPunctuation(body.replace(/<(@[^>\s]+)>/g, '$1'));
+}
+
+/** A bridged Hypha account written without its server, or one the scan below missed. */
+const BRIDGED_ID_LEFT =
+  /@?(?:dev|prev|prod)_privy_did_privy_[A-Za-z0-9]+(?::[^\s,;!?)\]]*)?/gi;
+
+/** The Matrix ids a message names in its text, so each can be given a name. */
+export function homeMentionUserIds(body: string): string[] {
+  return extractMentionUserIdsFromPlainBody(plainMentionBody(body));
+}
+
 /**
  * The message as one line of plain text: Matrix ids become `@Name`, markdown
  * escapes left by the editor (`\~`, `\_`) are dropped, and it is cut to a
- * length a Home row can show.
+ * length a Home row can show. A member nobody can name becomes
+ * `@<unknownLabel>`: a raw Matrix id is never shown.
  */
 export function homeMentionText(
   body: string,
   labelFor: (matrixUserId: string) => string | null | undefined,
+  unknownLabel: string,
 ): string {
+  const unknown = `@${unknownLabel.replace(/^@/, '').trim()}`;
   // Unescape first: an id written as `@prod\_privy…` is not an id until then.
-  const unwrapped = unescapeMarkdownPunctuation(
-    body.replace(/<(@[^>\s]+)>/g, '$1'),
-  );
-  const named = replacePlainTextMatrixMxidsWithLabels(unwrapped, (id) => {
-    const label = labelFor(id)?.replace(/^@/, '').trim();
-    return label ? `@${label}` : '';
-  });
+  const named = replacePlainTextMatrixMxidsWithLabels(
+    plainMentionBody(body),
+    (id) => {
+      const label = labelFor(id)?.replace(/^@/, '').trim();
+      return label ? `@${label}` : unknown;
+    },
+  ).replace(BRIDGED_ID_LEFT, unknown);
   const text = named
     .replace(/\[([^\]]*)\]\([^)]+\)/g, '$1')
     .replace(/\s+/g, ' ')
