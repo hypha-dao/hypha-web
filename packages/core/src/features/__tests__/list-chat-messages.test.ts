@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 const openPerson = vi.fn();
@@ -151,6 +151,9 @@ const run = (input: Record<string, unknown> = {}, c: unknown = caller) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Only Date: the read deadline uses it, and the retry waits need the real setTimeout.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   mine = session();
   openPerson.mockResolvedValue({
@@ -168,6 +171,9 @@ beforeEach(() => {
     roomId === UNTYPED_SIGNAL ? { ...NONE, signalIds: [91] } : NONE,
   );
   inbox.mockResolvedValue(EMPTY_INBOX);
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('listChatMessages', () => {

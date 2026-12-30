@@ -96,6 +96,37 @@ describe('mapRooms', () => {
     expect(MESSAGES_CONCURRENCY).toBe(4);
   });
 
+  it('starts the next room only when one of the four in flight completes', async () => {
+    const started: number[] = [];
+    const finish: (() => void)[] = [];
+    const outcome = mapRooms(
+      [0, 1, 2, 3, 4, 5],
+      { concurrency: MESSAGES_CONCURRENCY, step: 'read', log: 'log' },
+      (room) => {
+        started.push(room);
+        return new Promise<number>((resolve) => {
+          finish[room] = () => resolve(room);
+        });
+      },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started).toEqual([0, 1, 2, 3]);
+
+    finish[2]!();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started).toEqual([0, 1, 2, 3, 4]);
+
+    finish[0]!();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started).toEqual([0, 1, 2, 3, 4, 5]);
+
+    for (const room of [1, 3, 4, 5]) finish[room]!();
+    expect(await outcome).toEqual({
+      results: [0, 1, 2, 3, 4, 5],
+      partial: false,
+    });
+  });
+
   it('ends inside the time budget when a large inbox is rate limited throughout', async () => {
     const read = vi.fn().mockRejectedValue(limited(1_000));
     const session = boundedReads(

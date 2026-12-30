@@ -5,7 +5,7 @@ update and a line here (K31).
 
 ## 1.31.3
 
-- `truncated` of `hypha_list_chats` and `hypha_list_chat_messages` is now also true when some rooms could not be read right now: those rooms are left out and the rest is returned, instead of the whole call failing. The field text says so and that trying again later may show them. A named `chatId` that cannot be read is still an error.
+- `truncated` of `hypha_list_chats` and `hypha_list_chat_messages` is now also true when some rooms could not be read right now: those rooms are left out and the rest is returned, instead of the whole call failing. The field text says so and that trying again later may show them. Exception: a room that answers 403 or 404 while the chats are being inspected counts as not visible to this person, as before, and is left out without setting `truncated`. A named `chatId` that cannot be read is still an error.
 
 ## 1.31.2
 

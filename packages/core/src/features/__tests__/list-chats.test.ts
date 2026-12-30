@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 const openPerson = vi.fn();
@@ -134,6 +134,7 @@ const session = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const NOW = Date.parse('2026-01-01T00:00:00.000Z');
 let mine: ReturnType<typeof session>;
 const run = (input: Record<string, unknown> = {}, c: unknown = caller) =>
   listChats(
@@ -144,6 +145,9 @@ const run = (input: Record<string, unknown> = {}, c: unknown = caller) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Only Date: the read deadline uses it, and the retry waits need the real setTimeout.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   mine = session();
   openPerson.mockResolvedValue({
@@ -161,6 +165,9 @@ beforeEach(() => {
     roomId === UNTYPED_SIGNAL ? { ...NONE, signalIds: [91] } : NONE,
   );
   inbox.mockResolvedValue(EMPTY_INBOX);
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('listChats', () => {
@@ -655,7 +662,10 @@ describe('listChats', () => {
 
     it('is not flagged when every room was read', async () => {
       const r = await run();
-      expect(r).toMatchObject({ ok: true, data: { truncated: false } });
+      expect(r).toMatchObject({
+        ok: true,
+        data: { truncated: false, asOf: '2026-01-01T00:00:00.000Z' },
+      });
       expect(console.error).not.toHaveBeenCalled();
     });
 
