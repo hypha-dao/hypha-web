@@ -20,11 +20,13 @@ const holder = vi.hoisted(() => ({
   platform: null as unknown,
   source: null as unknown,
 }));
-const SECOND_CHANNEL = 'second-channel-test';
-const HYPHA = 'hypha-channel-test';
+const SECOND_CHANNEL = '00000000-0000-4000-8000-000000000002';
+const HYPHA = '00000000-0000-4000-8000-000000000001';
 vi.mock('../../data-access/connection', () => ({
   connectionFor: ({ channelId }: { channelId?: string }) =>
-    channelId === 'second-channel-test' ? holder.source : holder.platform,
+    channelId === '00000000-0000-4000-8000-000000000002'
+      ? holder.source
+      : holder.platform,
 }));
 
 const PLATFORM_URL = process.env.CHANNEL_TEST_PLATFORM_DATABASE_URL;
@@ -320,6 +322,19 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         `and id = 'op_limitpending0000000000000' and expires_at > now()`,
       );
       expect(kept.map((r) => r.status)).toEqual(['pending']);
+      // A sent one counts until its end.
+      await source.query(
+        `update app_operations set status = 'submitted', approved_at = now() where client_id = $1 and person_id = $2 and status = 'signing'`,
+        [APP, PERSON_ID],
+      );
+      expect(await run(SECOND_CHANNEL)).toMatchObject({
+        ok: false,
+        code: 'limit_reached',
+      });
+      await source.query(
+        `update app_operations set status = 'signing' where client_id = $1 and person_id = $2 and status = 'submitted'`,
+        [APP, PERSON_ID],
+      );
       // Signing past its window (unknown) no longer counts.
       await source.query(
         `update app_operations set expires_at = now() - interval '1 second' where client_id = $1 and person_id = $2 and status = 'signing'`,

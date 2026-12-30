@@ -234,6 +234,20 @@ describe('verifySpaceCreate', () => {
     });
   });
 
+  it('decides nothing about one on chain while the person has no wallet', async () => {
+    const r = await verifySpaceCreate(
+      {
+        userOpHash: USER_OP,
+        reportedTxHash: TX,
+        wallet: null,
+        approvedAt: APPROVED_AT,
+        input: INPUT,
+      },
+      client({ receipts: { [TX]: good() } }),
+    );
+    expect(r).toEqual({ kind: 'unavailable' });
+  });
+
   it('refuses a user operation sent by another wallet', async () => {
     const r = await run({
       receipts: {
@@ -454,13 +468,18 @@ describe('verifySpaceCreate', () => {
       );
       return { c, timeOf };
     };
-    const search = async (c: ChainClient, searchBlock?: number) => {
+    const search = async (
+      c: ChainClient,
+      searchBlock?: number,
+      endedAt?: Date,
+    ) => {
       const r = await verifySpaceCreate(
         {
           userOpHash: USER_OP,
           wallet: WALLET,
           approvedAt: APPROVED_AT,
           searchBlock,
+          endedAt,
           input: INPUT,
         },
         c,
@@ -525,7 +544,7 @@ describe('verifySpaceCreate', () => {
       const { c } = chain({ head: 1_000_000n, headAge: 100 });
       const { r, calls } = await search(c);
       expect(calls.at(-1)!.toBlock).toBe(1_000_000n);
-      expect(r).toEqual({ kind: 'pending', nextBlock: 999_700 });
+      expect(r).toEqual({ kind: 'pending', nextBlock: 999_700, atHead: true });
     });
 
     it('goes on a bounded range at a time, without a gap, until a late inclusion', async () => {
@@ -544,6 +563,111 @@ describe('verifySpaceCreate', () => {
       expect(first.r).toEqual({ kind: 'pending', nextBlock: 320_000 });
       const second = await search(c, 320_000);
       expect(second.r).toMatchObject({ kind: 'verified', web3SpaceId: 7 });
+    });
+
+    it('searches more in one call when asked, and says whether it got to the newest block', async () => {
+      const wide = (c: ChainClient) =>
+        verifySpaceCreate(
+          {
+            userOpHash: USER_OP,
+            wallet: WALLET,
+            approvedAt: APPROVED_AT,
+            wide: true,
+            input: INPUT,
+          },
+          c,
+        );
+      // An hour of 0.2 second blocks: more than one ordinary call, less than a wide one.
+      const hour = { head: 1_000_000n, headAge: 3_600 };
+      expect((await search(chain(hour).c)).r).not.toHaveProperty('atHead');
+      expect(await wide(chain(hour).c)).toMatchObject({
+        kind: 'pending',
+        atHead: true,
+      });
+      expect(
+        await wide(chain({ ...hour, included: 995_000n }).c),
+      ).toMatchObject({ kind: 'verified', web3SpaceId: 7 });
+      // Five hours: not even a wide one gets there.
+      expect(
+        await wide(chain({ head: 1_000_000n, headAge: 18_000 }).c),
+      ).not.toHaveProperty('atHead');
+    });
+
+    it('found on chain without its receipt yet: undecided, not absent', async () => {
+      const { c } = chain({
+        head: 1_000_000n,
+        headAge: 100,
+        included: 999_900n,
+      });
+      (c.getTransactionReceipt as ReturnType<typeof vi.fn>).mockRejectedValue(
+        Object.assign(new Error('x'), {
+          name: 'TransactionReceiptNotFoundError',
+        }),
+      );
+      expect((await search(c)).r).toEqual({ kind: 'unavailable' });
+    });
+
+    describe('once the operation is past its end', () => {
+      const DAY = 86_400;
+      const END = new Date(APPROVED_AT.getTime() + DAY * 1000);
+
+      it('searches the whole day at once on 2 second blocks, and says it ended', async () => {
+        const { c } = chain({
+          head: 1_000_000n,
+          headAge: DAY + 900,
+          blockSeconds: 2,
+        });
+        const { r, calls } = await search(c, undefined, END);
+        expect(calls.at(-1)!.toBlock).toBe(1_000_000n);
+        expect(r).toEqual({
+          kind: 'pending',
+          nextBlock: 999_700,
+          ended: true,
+          atHead: true,
+        });
+      });
+
+      it('has not ended while blocks of that day are left, and goes on from there', async () => {
+        const { c } = chain({ head: 1_000_000n, headAge: DAY + 900 });
+        let from: number | undefined;
+        let rounds = 0;
+        for (;;) {
+          const { r } = await search(c, from, END);
+          if (r.kind !== 'pending') throw new Error(r.kind);
+          rounds += 1;
+          if (r.ended) break;
+          expect(r.nextBlock).toBeGreaterThan(from ?? 0);
+          from = r.nextBlock;
+        }
+        // 432,000 blocks of 0.2 seconds, 50,000 at a time.
+        expect(rounds).toBe(9);
+      });
+
+      it('does not end on a node whose newest settled block is before the end', async () => {
+        const { c } = chain({
+          head: 1_000_000n,
+          headAge: DAY + 100,
+          blockSeconds: 2,
+        });
+        const { r } = await search(c, undefined, END);
+        expect(r).toEqual({
+          kind: 'pending',
+          nextBlock: 999_700,
+          atHead: true,
+        });
+      });
+
+      it('still finds one that landed that day', async () => {
+        const { c } = chain({
+          head: 1_000_000n,
+          headAge: DAY * 3,
+          blockSeconds: 2,
+          included: 900_000n,
+        });
+        expect((await search(c, undefined, END)).r).toMatchObject({
+          kind: 'verified',
+        });
+      });
     });
 
     it('never moves back, also when a node is behind', async () => {

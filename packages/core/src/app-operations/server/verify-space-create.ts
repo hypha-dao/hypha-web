@@ -36,6 +36,8 @@ export const USER_OPERATION_EVENT = parseAbiItem(
 
 /** Blocks searched per call (half an hour of them on Base): the next call goes on from there. */
 const SEARCH_BLOCKS = 10_000n;
+/** The same past the end, or for a caller that needs the answer now (`wide`): almost three hours. */
+const WIDE_SEARCH_BLOCKS = 50_000n;
 /** The newest blocks (a minute) are searched again next time: a node may be behind its head. */
 const RESCAN_BLOCKS = 300n;
 /** Blocks per log query, under common RPC range limits. */
@@ -73,8 +75,12 @@ export type SpaceCreateCheck =
       web3SpaceId: number;
       executor: `0x${string}`;
     }
-  /** Not on chain yet (or not found yet): nothing decided, look again later. */
-  | { kind: 'pending'; nextBlock?: number }
+  /**
+   * Not on chain yet (or not found yet): nothing decided, look again later. `ended`: every block up
+   * to the operation's end was searched, so it did not land in time. `atHead`: every block up to
+   * the newest one was searched, so it is not on chain now.
+   */
+  | { kind: 'pending'; nextBlock?: number; ended?: boolean; atHead?: boolean }
   /** The chain could not be read: nothing decided, look again later. */
   | { kind: 'unavailable' }
   | {
@@ -90,10 +96,15 @@ export type SpaceCreateCheckInput = {
   reportedTxHash?: `0x${string}` | null;
   /** A transaction hash already proven to carry the user operation (stored). */
   knownTxHash?: `0x${string}` | null;
-  wallet: `0x${string}`;
+  /** The person's wallet; null when they have none now: then nothing found can be verified. */
+  wallet: `0x${string}` | null;
   approvedAt: Date;
   /** Where the last search stopped; without it, the search starts at the approval. */
   searchBlock?: number | null;
+  /** The operation's end, given once it is past: the search then says whether it got there. */
+  endedAt?: Date | null;
+  /** Search more blocks in this call. */
+  wide?: boolean;
   input: SpaceCreateStoredInput;
 };
 
@@ -181,7 +192,9 @@ async function blockBefore(
  * The transaction that included the user operation, found by the EntryPoint's log, which is
  * indexed by the hash. Each call searches a bounded range, from just before the approval (nothing
  * can be included earlier) or from where the last call stopped, and says where the next one
- * starts: so a hash reported late, or a user operation included late, is still found.
+ * starts: so a hash reported late, or a user operation included late, is still found. With `endedAt`
+ * it also says whether every block up to that time has been searched, and always (`atHead`) whether
+ * every block there is has been.
  */
 export async function findUserOperationTransaction(
   client: ChainClient,
@@ -189,8 +202,18 @@ export async function findUserOperationTransaction(
   {
     approvedAt,
     searchBlock,
-  }: { approvedAt: Date; searchBlock?: number | null },
-): Promise<{ txHash: `0x${string}` } | { nextBlock: number }> {
+    endedAt,
+    wide = false,
+  }: {
+    approvedAt: Date;
+    searchBlock?: number | null;
+    endedAt?: Date | null;
+    wide?: boolean;
+  },
+): Promise<
+  | { txHash: `0x${string}` }
+  | { nextBlock: number; ended: boolean; atHead: boolean }
+> {
   const latest = await read(() => client.getBlockNumber());
   const from =
     searchBlock !== null && searchBlock !== undefined
@@ -200,7 +223,8 @@ export async function findUserOperationTransaction(
           latest,
           new Date(approvedAt.getTime() - CLOCK_SKEW_MS),
         );
-  const last = from + SEARCH_BLOCKS - 1n;
+  const last =
+    from + (wide || endedAt ? WIDE_SEARCH_BLOCKS : SEARCH_BLOCKS) - 1n;
   const until = last < latest ? last : latest;
   for (let start = from; start <= until; start += LOG_CHUNK) {
     const end = start + LOG_CHUNK - 1n < until ? start + LOG_CHUNK - 1n : until;
@@ -218,7 +242,20 @@ export async function findUserOperationTransaction(
   }
   const settled = latest - RESCAN_BLOCKS;
   const next = until + 1n < settled ? until + 1n : settled;
-  return { nextBlock: Number(next > from ? next : from) };
+  const nextBlock = Number(next > from ? next : from);
+  // A node behind the last search's own blocks has not seen the newest ones.
+  const atHead = until === latest && from <= latest;
+  if (!endedAt) return { nextBlock, ended: false, atHead };
+  // By the time of the last settled block: nodes behind the newest one must not end anything.
+  const searched = until < settled ? until : settled;
+  const { timestamp } = await read(() =>
+    client.getBlock({ blockNumber: searched > 0n ? searched : 0n }),
+  );
+  return {
+    nextBlock,
+    ended: Number(timestamp) * 1000 >= endedAt.getTime(),
+    atHead,
+  };
 }
 
 /**
@@ -295,9 +332,15 @@ async function verify(
       check,
     );
     if ('nextBlock' in search)
-      return { kind: 'pending', nextBlock: search.nextBlock };
+      return {
+        kind: 'pending',
+        nextBlock: search.nextBlock,
+        ...(search.ended ? { ended: true } : {}),
+        ...(search.atHead ? { atHead: true } : {}),
+      };
     receipt = await receiptOf(client, search.txHash);
-    if (!receipt) return { kind: 'pending' };
+    // It is on chain, and this node has no receipt yet: never the same as not being there.
+    if (!receipt) return { kind: 'unavailable' };
   }
   const txHash = receipt.transactionHash;
   const refused = (
@@ -308,9 +351,12 @@ async function verify(
   if (receipt.status !== 'success') return refused('chain_failed');
   const event = userOperationEventIn(receipt, userOpHash);
   // The lookup found it by this hash, so it is there; checked all the same.
-  if (!event || event.logIndex === null) return { kind: 'pending' };
-  if (!same(event.args.sender, wallet)) return refused('other_sender');
+  if (!event || event.logIndex === null) return { kind: 'unavailable' };
+  if (wallet && !same(event.args.sender, wallet))
+    return refused('other_sender');
   if (!event.args.success) return refused('chain_failed');
+  // It may have made a Space: undecided until there is a wallet to compare the sender with.
+  if (!wallet) return { kind: 'unavailable' };
 
   const created = spacesCreatedBy(receipt, event.logIndex, wallet);
   const ids = [...new Set(created.map((e) => e.args.spaceId))];

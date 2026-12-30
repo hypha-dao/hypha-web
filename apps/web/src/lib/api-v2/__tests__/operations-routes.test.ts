@@ -28,6 +28,7 @@ const CONFIRM_DEPS = vi.hoisted(() => ({ sentinel: 'confirm-deps' }));
 const builders = vi.hoisted(() => ({
   buildPrepareOperationV2: vi.fn(),
   buildOperationV2: vi.fn(),
+  buildCheckOperationV2: vi.fn(),
 }));
 
 vi.mock('@hypha-platform/core/server', async () => ({
@@ -140,6 +141,26 @@ async function statusRoute() {
   ).GET;
 }
 
+async function check(
+  id: string,
+  { scope = 'spaces:read spaces:create', init = {} as RequestInit } = {},
+) {
+  const { POST } = (await import(
+    /* @vite-ignore */ resolve(
+      ROUTES_DIR,
+      'operations/[operationId]/check/route.ts',
+    )
+  )) as { POST: Handler };
+  return POST(
+    new Request(`${API}/operations/${id}/check`, {
+      method: 'POST',
+      ...init,
+      headers: { authorization: `Bearer ${await issuer.sign(API, { scope })}` },
+    }),
+    { params: Promise.resolve({ operationId: id }) },
+  );
+}
+
 const CALLER = expect.objectContaining({
   kind: 'user',
   person: expect.objectContaining({ id: 9 }),
@@ -242,7 +263,7 @@ describe('POST /operations', () => {
 });
 
 describe('GET /operations/{operationId}', () => {
-  it('passes the id, the person, the channel, the approval base and the confirm', async () => {
+  it('passes the id, the person, the channel and the approval base, and nothing that writes', async () => {
     const r = await status('op_x');
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ sentinel: 'op-body' });
@@ -250,8 +271,9 @@ describe('GET /operations/{operationId}', () => {
       { operationId: 'op_x' },
       CALLER,
       { id: CHANNEL_ID, slug: 'argonauts' },
-      { approvalBase: TEST_ISSUER, confirm: CONFIRM_DEPS },
+      { approvalBase: TEST_ISSUER },
     );
+    expect(builders.buildCheckOperationV2).not.toHaveBeenCalled();
   });
 
   it('403 insufficient_scope without spaces:create', async () => {
@@ -266,10 +288,36 @@ describe('GET /operations/{operationId}', () => {
   });
 });
 
+describe('POST /operations/{operationId}/check', () => {
+  it('needs no body, and passes the id, the person, the channel and the confirm', async () => {
+    for (const init of [{}, { body: 'not json' }]) {
+      const r = await check('op_x', { init });
+      expect(r.status).toBe(200);
+      expect(await r.json()).toEqual({ sentinel: 'op-body' });
+      expect(r.headers.get('cache-control')).toBe('private, no-store');
+      expect(builders.buildCheckOperationV2).toHaveBeenLastCalledWith(
+        { operationId: 'op_x' },
+        CALLER,
+        { id: CHANNEL_ID, slug: 'argonauts' },
+        { approvalBase: TEST_ISSUER, confirm: CONFIRM_DEPS },
+      );
+    }
+  });
+
+  it('403 insufficient_scope without spaces:create', async () => {
+    expect((await check('op_x', { scope: 'spaces:read' })).status).toBe(403);
+    expect(builders.buildCheckOperationV2).not.toHaveBeenCalled();
+  });
+});
+
 describe('operation route files cannot bypass the helper', () => {
   it.each([
     ['operations/route.ts', /export const POST = apiV2Route\.post\b/],
     ['operations/[operationId]/route.ts', /export const GET = apiV2Route\b/],
+    [
+      'operations/[operationId]/check/route.ts',
+      /export const POST = apiV2Route\.post\b/,
+    ],
   ])(
     '%s exports through apiV2Route only, with spaces:create',
     (file, pattern) => {

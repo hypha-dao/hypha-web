@@ -101,6 +101,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   result: null,
   errorCode: null,
   createdAt: NOW,
+  checkedAt: null,
   requestHash: operationRequestHash(body.type, body.input),
   ...over,
 });
@@ -498,6 +499,7 @@ describe('the slug across channels (#2784)', () => {
     });
     expect(slugFree).toHaveBeenCalledWith('tidepool-commons', {
       sub: 'did:test:ann',
+      channelId: CHANNEL.id,
       now: NOW,
     });
     expect(insert).not.toHaveBeenCalled();

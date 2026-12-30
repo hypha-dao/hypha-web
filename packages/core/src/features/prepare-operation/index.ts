@@ -157,7 +157,11 @@ export async function prepareOperation(
   const sub = caller.person.sub ?? null;
   if (
     (await isSpaceSlugTaken(request, parsed.input.slug)) ||
-    !(await isSlugFree(parsed.input.slug, { sub, now }))
+    !(await isSlugFree(parsed.input.slug, {
+      sub,
+      channelId: ctx.channelId,
+      now,
+    }))
   ) {
     return failure('conflict', 'A Space with this slug exists already.', {
       field: 'slug',

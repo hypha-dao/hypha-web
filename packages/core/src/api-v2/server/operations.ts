@@ -6,7 +6,7 @@ import {
 } from '../../features/prepare-operation';
 import { getOperation } from '../../features/get-operation';
 import {
-  confirmOnRead,
+  checkOperation,
   type ConfirmDeps,
 } from '../../features/confirm-operation';
 import type { StoredOperation } from '../../app-operations/server/store';
@@ -79,17 +79,42 @@ export async function buildPrepareOperationV2(
   };
 }
 
-/** API presentation of "get an operation" (route `GET operations/{operationId}`). */
+/**
+ * API presentation of "get an operation" (route `GET operations/{operationId}`): the operation as it
+ * is saved. Changes nothing. `checkedAt` says how old the comparison with the chain is, and `actions`
+ * holds `check` while asking for a new one can change the answer.
+ */
 export async function buildOperationV2(
   query: { operationId: string },
   caller: V2Caller,
   channel: V2OperationChannel,
-  deps: {
-    approvalBase: string;
-    now?: () => Date;
-    /** Finishes a submitted operation from the chain before it is shown (#3010). */
-    confirm?: ConfirmDeps;
-  },
+  deps: { approvalBase: string; now?: () => Date },
+): Promise<{ ok: true; body: OperationV2 } | V2OperationFailure> {
+  const r = await getOperation(
+    { id: query.operationId },
+    { actor: caller, channelId: channel.id },
+  );
+  if (!r.ok) return operationFailure(r);
+  return {
+    ok: true,
+    body: viewOperation(r.data, {
+      now: deps.now?.() ?? new Date(),
+      approvalBase: deps.approvalBase,
+      channelSlug: channel.slug,
+    }),
+  };
+}
+
+/**
+ * API presentation of "check an operation" (route `POST operations/{operationId}/check`): a submitted
+ * operation is compared with the chain, its outcome is saved, and the operation is answered as the
+ * read shows it. Any other operation is answered as it is. Safe to repeat.
+ */
+export async function buildCheckOperationV2(
+  query: { operationId: string },
+  caller: V2Caller,
+  channel: V2OperationChannel,
+  deps: { approvalBase: string; confirm: ConfirmDeps },
 ): Promise<{ ok: true; body: OperationV2 } | V2OperationFailure> {
   const r = await getOperation(
     { id: query.operationId },
@@ -97,11 +122,8 @@ export async function buildOperationV2(
   );
   if (!r.ok) return operationFailure(r);
   const row =
-    deps.confirm &&
-    r.data.status === 'submitted' &&
-    caller.kind === 'user' &&
-    caller.person.sub
-      ? await confirmOnRead(
+    caller.kind === 'user' && caller.person.sub
+      ? await checkOperation(
           r.data as StoredOperation,
           { channelId: channel.id, sub: caller.person.sub },
           deps.confirm,
@@ -110,7 +132,7 @@ export async function buildOperationV2(
   return {
     ok: true,
     body: viewOperation(row, {
-      now: deps.now?.() ?? new Date(),
+      now: deps.confirm.now?.() ?? new Date(),
       approvalBase: deps.approvalBase,
       channelSlug: channel.slug,
     }),

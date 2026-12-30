@@ -6827,6 +6827,7 @@
         "signedOut": "Tu sesión terminó. Inicia sesión de nuevo y vuelve a intentarlo.",
         "unavailable": "No se puede comprobar ahora. Inténtalo de nuevo en un momento.",
         "failed": "Algo salió mal. Inténtalo de nuevo en un momento.",
+        "alreadyCreated": "Tu Space del intento anterior ya existe. No necesitas crearlo de nuevo.",
         "slugTaken": "Otro Space tomó este nombre de enlace después de que la app lo pidiera. Cancela y vuelve a crearlo en la app con otro nombre de enlace."
       },
       "operations": {
