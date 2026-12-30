@@ -1,35 +1,48 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import Link from 'next/link';
 import { Calendar, Flag } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useNow, useTranslations } from 'next-intl';
+import type { HomeWidgetSlot } from '@hypha-platform/core/home-layout';
 import {
+  memberHomeAdventureItems,
   memberHomeMilestoneProgress,
+  memberHomeQuestDate,
+  memberHomeQuestGroup,
+  memberHomeQuestProgress,
+  type MemberHomeAdventureItem,
   type MemberHomeAdventures,
   type MemberHomeMilestone,
+  type MemberHomeQuest,
   type MemberHomeTask,
 } from '@hypha-platform/core/member-home-feed';
 import { spaceQuestDetailHref } from '@hypha-platform/core/client';
 import { formatQuestTargetShort } from '@hypha-platform/core/space/overview-ops';
 import { SPACE_SECTION_NAV_ICONS } from '@hypha-platform/epics';
 import type { Locale } from '@hypha-platform/i18n';
-import { cn } from '@hypha-platform/ui-utils';
 
-import { HomeQuestList } from './home-quests';
 import {
-  HOME_ACTION_TEXT,
+  HOME_ROW_LIST,
   HomeComingSoon,
   HomeGroupTitle,
-  HomeRowsSkeleton,
-  HomeScrollList,
+  HomeLoadMoreList,
+  HomeRow,
+  HomeRowMeta,
+  HomeRowProgress,
+  HomeRowTitle,
   HomeSectionError,
-  HomeSectionHeader,
   HomeSpaceLine,
   HomeTag,
+  HomeTextAction,
+  HomeWidget,
+  HomeWidgetEmpty,
 } from './home-ui';
 
 export const MY_ADVENTURES_ID = 'my-adventures';
+
+export function questHref(lang: string, quest: MemberHomeQuest) {
+  return spaceQuestDetailHref(lang, quest.spaceSlug, quest.slug);
+}
 
 /** Where the milestones of a quest are listed: its Overview. */
 export function milestoneHref(lang: string, milestone: MemberHomeMilestone) {
@@ -55,59 +68,51 @@ function useDueLabel() {
   };
 }
 
-function RowShell({
-  testId,
-  href,
-  action,
-  title,
-  children,
-}: {
-  testId: string;
-  href: string;
-  action: string;
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className="relative flex min-w-0 items-center gap-6 border-b border-border bg-card px-5 py-4 transition-colors last:border-b-0 hover:bg-secondary/60"
-      data-testid={testId}
-    >
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="min-w-0 truncate text-[15px] font-medium text-foreground">
-          {title}
-        </p>
-        {children}
-      </div>
-      <Link
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={cn(
-          HOME_ACTION_TEXT,
-          'shrink-0 text-foreground after:absolute after:inset-0 after:content-[""] hover:underline',
-        )}
-      >
-        {action}
-        <span className="sr-only">: {title}</span>
-      </Link>
-    </div>
-  );
+function useQuestDateLabel() {
+  const t = useTranslations('HomeFeed');
+  const locale = useLocale();
+  const format = useFormatter();
+  const now = useNow({ updateInterval: 60_000 });
+  return (quest: MemberHomeQuest): string | null => {
+    const date = memberHomeQuestDate(quest);
+    if (!date) return null;
+    if (date.kind === 'due' || date.kind === 'target') {
+      const short = formatQuestTargetShort(date.date, locale);
+      if (!short) return null;
+      return date.kind === 'due'
+        ? t('questDue', { date: short })
+        : t('questTarget', { date: short });
+    }
+    const at = new Date(date.at);
+    if (Number.isNaN(at.getTime())) return null;
+    if (date.kind === 'proposed') {
+      return t('questProposed', {
+        time: format.relativeTime(at, { now, style: 'narrow' }),
+      });
+    }
+    return t('questCompleted', {
+      date: format.dateTime(at, { day: 'numeric', month: 'short' }),
+    });
+  };
 }
 
 function QuestContext({ name }: { name: string }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-1 text-[12px] text-muted-foreground">
+    <span className="inline-flex min-w-0 items-center gap-1">
       <Flag className="size-3 shrink-0" strokeWidth={1.5} aria-hidden />
       <span className="min-w-0 truncate">{name}</span>
     </span>
   );
 }
 
+/** The one date a row shows. Nothing when the item has none. */
 function DueDate({ label }: { label: string | null }) {
   if (!label) return null;
   return (
-    <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground">
+    <span
+      className="inline-flex shrink-0 items-center gap-1"
+      data-testid="home-adventure-date"
+    >
       <Calendar className="size-3" strokeWidth={1.5} aria-hidden />
       {label}
     </span>
@@ -115,74 +120,183 @@ function DueDate({ label }: { label: string | null }) {
 }
 
 /**
- * A milestone the viewer is responsible for: its quest, status, due date and
- * how many of its tasks are done. Opens the quest, where milestones are listed.
+ * The frame of every adventure row: the whole row is the link to the quest,
+ * milestone or task, in a new tab so Home stays where it was. In the rail the
+ * row keeps its title, one date and the bar; the space and context lines go.
+ */
+function AdventureRow({
+  slot,
+  testId,
+  href,
+  kind,
+  title,
+  space,
+  context,
+  tags,
+  date,
+  progress,
+}: {
+  slot: HomeWidgetSlot;
+  testId: string;
+  href: string;
+  kind: string;
+  title: string;
+  space: { logo: MemberHomeTask['spaceLogo']; title: string };
+  context?: ReactNode;
+  tags?: ReactNode;
+  date: string | null;
+  progress?: { percent: number; label: string } | null;
+}) {
+  return (
+    <HomeRow slot={slot} href={href} newTab testId={testId}>
+      <HomeRowMeta>
+        <HomeSpaceLine
+          logo={space.logo}
+          title={space.title}
+          size={20}
+          textClassName="font-medium text-foreground"
+        />
+        <HomeTag>{kind}</HomeTag>
+        {tags}
+        {slot === 'main' ? context : null}
+        <DueDate label={date} />
+      </HomeRowMeta>
+      <HomeRowTitle slot={slot}>{title}</HomeRowTitle>
+      {progress ? (
+        <HomeRowProgress
+          slot={slot}
+          percent={progress.percent}
+          label={progress.label}
+        />
+      ) : null}
+    </HomeRow>
+  );
+}
+
+/**
+ * A quest the viewer is part of: their role (LEAD or MEMBER), one date and
+ * the milestone bar. Home lists only active quests, so it leaves the status
+ * out; the SEE ALL page shows it.
+ */
+export function HomeQuestRow({
+  quest,
+  lang,
+  slot = 'main',
+  showStatus = true,
+}: {
+  quest: MemberHomeQuest;
+  lang: Locale;
+  slot?: HomeWidgetSlot;
+  showStatus?: boolean;
+}) {
+  const t = useTranslations('HomeFeed');
+  const dateLabel = useQuestDateLabel()(quest);
+  const progress = memberHomeQuestProgress(quest);
+  const group = memberHomeQuestGroup(quest.status);
+  const status =
+    group === 'proposed'
+      ? t('statusProposed')
+      : group === 'completed'
+      ? t('statusCompleted')
+      : quest.status === 'paused'
+      ? t('statusPaused')
+      : t('statusActive');
+  return (
+    <AdventureRow
+      slot={slot}
+      testId="home-quest-row"
+      href={questHref(lang, quest)}
+      kind={t('kindQuest')}
+      title={quest.name}
+      space={{ logo: quest.spaceLogo, title: quest.spaceTitle }}
+      tags={
+        <>
+          <HomeTag>
+            {quest.role === 'lead' ? t('roleLead') : t('roleMember')}
+          </HomeTag>
+          {showStatus ? <HomeTag>{status}</HomeTag> : null}
+        </>
+      }
+      date={dateLabel}
+      progress={
+        progress.total > 0 || progress.notStarted
+          ? {
+              percent: progress.percent,
+              label: progress.notStarted
+                ? t('notStarted')
+                : t('milestoneProgress', {
+                    current: progress.current,
+                    total: progress.total,
+                  }),
+            }
+          : null
+      }
+    />
+  );
+}
+
+/**
+ * A milestone the viewer is responsible for: its quest, due date and how many
+ * of its tasks are done. Opens the quest, where milestones are listed.
  */
 export function HomeMilestoneRow({
   milestone,
   lang,
+  slot = 'main',
+  showStatus = true,
 }: {
   milestone: MemberHomeMilestone;
   lang: Locale;
+  slot?: HomeWidgetSlot;
+  showStatus?: boolean;
 }) {
   const t = useTranslations('HomeFeed');
   const dueLabel = useDueLabel()(milestone.dueDate);
-  const percent = memberHomeMilestoneProgress(milestone);
   return (
-    <RowShell
+    <AdventureRow
+      slot={slot}
       testId="home-milestone-row"
       href={milestoneHref(lang, milestone)}
-      action={t('openQuest')}
+      kind={t('kindMilestone')}
       title={milestone.name}
-    >
-      <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-        <HomeSpaceLine
-          logo={milestone.spaceLogo}
-          title={milestone.spaceTitle}
-          size={16}
-          className="gap-1.5"
-        />
-        <QuestContext name={milestone.questName} />
-        <HomeTag>
-          {milestone.status === 'in_progress'
-            ? t('milestoneInProgress')
-            : t('milestoneNotStarted')}
-        </HomeTag>
-        <DueDate label={dueLabel} />
-      </div>
-      {milestone.tasks.total > 0 ? (
-        <div className="flex w-full max-w-[280px] flex-col gap-1.5">
-          <span className="text-[12px] text-muted-foreground">
-            {t('milestoneTasksDone', {
-              done: Math.min(milestone.tasks.done, milestone.tasks.total),
-              total: milestone.tasks.total,
-            })}
-          </span>
-          <span
-            className="block h-1 w-full overflow-hidden bg-secondary"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-          >
-            <span
-              className="block h-full bg-primary"
-              style={{ width: `${percent}%` }}
-            />
-          </span>
-        </div>
-      ) : null}
-    </RowShell>
+      space={{ logo: milestone.spaceLogo, title: milestone.spaceTitle }}
+      context={<QuestContext name={milestone.questName} />}
+      tags={
+        showStatus ? (
+          <HomeTag>
+            {milestone.status === 'in_progress'
+              ? t('milestoneInProgress')
+              : t('milestoneNotStarted')}
+          </HomeTag>
+        ) : null
+      }
+      date={dueLabel}
+      progress={
+        milestone.tasks.total > 0
+          ? {
+              percent: memberHomeMilestoneProgress(milestone),
+              label: t('milestoneTasksDone', {
+                done: Math.min(milestone.tasks.done, milestone.tasks.total),
+                total: milestone.tasks.total,
+              }),
+            }
+          : null
+      }
+    />
   );
 }
 
-/** A task assigned to the viewer: its quest and milestone, status and due date. */
+/** A task assigned to the viewer: its quest and milestone and the due date. */
 export function HomeTaskRow({
   task,
   lang,
+  slot = 'main',
+  showStatus = true,
 }: {
   task: MemberHomeTask;
   lang: Locale;
+  slot?: HomeWidgetSlot;
+  showStatus?: boolean;
 }) {
   const t = useTranslations('HomeFeed');
   const dueLabel = useDueLabel()(task.milestoneDueDate);
@@ -193,24 +307,42 @@ export function HomeTaskRow({
       ? t('taskInReview')
       : t('taskTodo');
   return (
-    <RowShell
+    <AdventureRow
+      slot={slot}
       testId="home-task-row"
       href={taskHref(lang, task)}
-      action={t('openTask')}
+      kind={t('kindTask')}
       title={task.title}
-    >
-      <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-        <HomeSpaceLine
-          logo={task.spaceLogo}
-          title={task.spaceTitle}
-          size={16}
-          className="gap-1.5"
-        />
+      space={{ logo: task.spaceLogo, title: task.spaceTitle }}
+      context={
         <QuestContext name={`${task.questName} · ${task.milestoneName}`} />
-        <HomeTag>{status}</HomeTag>
-        <DueDate label={dueLabel} />
-      </div>
-    </RowShell>
+      }
+      tags={showStatus ? <HomeTag>{status}</HomeTag> : null}
+      date={dueLabel}
+    />
+  );
+}
+
+export function HomeQuestList({
+  quests,
+  lang,
+  showStatus,
+}: {
+  quests: MemberHomeQuest[];
+  lang: Locale;
+  showStatus?: boolean;
+}) {
+  return (
+    <div className={HOME_ROW_LIST}>
+      {quests.map((quest) => (
+        <HomeQuestRow
+          key={quest.id}
+          quest={quest}
+          lang={lang}
+          showStatus={showStatus}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -222,7 +354,7 @@ export function HomeMilestoneList({
   lang: Locale;
 }) {
   return (
-    <div className="flex min-w-0 flex-col border border-border">
+    <div className={HOME_ROW_LIST}>
       {milestones.map((milestone) => (
         <HomeMilestoneRow
           key={milestone.id}
@@ -242,7 +374,7 @@ export function HomeTaskList({
   lang: Locale;
 }) {
   return (
-    <div className="flex min-w-0 flex-col border border-border">
+    <div className={HOME_ROW_LIST}>
       {tasks.map((task) => (
         <HomeTaskRow key={task.id} task={task} lang={lang} />
       ))}
@@ -250,7 +382,7 @@ export function HomeTaskList({
   );
 }
 
-/** One of the three parts of My adventures, with its own empty line or retry. */
+/** One of the three parts of the My adventures page, with its own empty line or retry. */
 export function HomeAdventureGroup({
   id,
   title,
@@ -292,120 +424,116 @@ export function HomeAdventureGroup({
   );
 }
 
-/**
- * My adventures: quests the viewer is part of (leads first), milestones they
- * are responsible for and tasks assigned to them, in that order.
- */
-export function HomeAdventuresSection({
+function AdventureItemRow({
+  item,
   lang,
+  slot,
+}: {
+  item: MemberHomeAdventureItem;
+  lang: Locale;
+  slot: HomeWidgetSlot;
+}) {
+  if (item.kind === 'task') {
+    return (
+      <HomeTaskRow
+        task={item.task}
+        lang={lang}
+        slot={slot}
+        showStatus={false}
+      />
+    );
+  }
+  if (item.kind === 'milestone') {
+    return (
+      <HomeMilestoneRow
+        milestone={item.milestone}
+        lang={lang}
+        slot={slot}
+        showStatus={false}
+      />
+    );
+  }
+  return (
+    <HomeQuestRow
+      quest={item.quest}
+      lang={lang}
+      slot={slot}
+      showStatus={false}
+    />
+  );
+}
+
+/**
+ * My adventures: active quests the viewer is part of, open milestones they
+ * are responsible for and open tasks assigned to them, as one list with
+ * whatever is due soonest first. Every row is a link; there are no buttons.
+ */
+export function HomeAdventuresWidget({
+  lang,
+  slot,
   adventures,
   failed,
-  loading,
+  spaceFiltered,
+  onClearSpaces,
   onRetry,
 }: {
   lang: Locale;
+  slot: HomeWidgetSlot;
   adventures: MemberHomeAdventures;
   failed: { quests: boolean; milestones: boolean; tasks: boolean };
-  loading: boolean;
+  spaceFiltered: boolean;
+  onClearSpaces: () => void;
   onRetry: () => void;
 }) {
   const t = useTranslations('HomeFeed');
-  const nothing =
-    adventures.total === 0 &&
-    !failed.quests &&
-    !failed.milestones &&
-    !failed.tasks;
+  const items = memberHomeAdventureItems(adventures);
+  const failedSections = [
+    failed.quests ? t('sectionQuests') : null,
+    failed.milestones ? t('sectionMilestones') : null,
+    failed.tasks ? t('sectionTasks') : null,
+  ].filter((section): section is string => section !== null);
   return (
-    <section
-      className="flex min-w-0 flex-col gap-3"
-      aria-labelledby={MY_ADVENTURES_ID}
+    <HomeWidget
+      id={MY_ADVENTURES_ID}
+      widget="my-adventures"
+      slot={slot}
+      title={t('myAdventuresTitle', { count: items.length })}
+      icon={SPACE_SECTION_NAV_ICONS.quests}
+      subtitle={t('adventuresSubtitle')}
+      seeAllHref={`/${lang}/home/adventures`}
     >
-      <HomeSectionHeader
-        id={MY_ADVENTURES_ID}
-        title={t('myAdventuresTitle', { count: adventures.total })}
-        icon={SPACE_SECTION_NAV_ICONS.quests}
-        seeAllHref={`/${lang}/home/adventures`}
-      />
-      {loading ? (
-        <HomeRowsSkeleton rowHeight={113} />
-      ) : nothing ? (
-        <div
-          className="flex min-w-0 flex-col items-center gap-3 border border-border bg-card px-5 py-7 text-center"
-          data-testid="home-adventures-empty"
-        >
-          <p className="text-[13px] text-muted-foreground">
-            {t('adventuresEmpty')}
-          </p>
-          <HomeComingSoon>{t('browseQuestsComingSoon')}</HomeComingSoon>
-        </div>
+      {failedSections.map((section) => (
+        <HomeSectionError key={section} section={section} onRetry={onRetry} />
+      ))}
+      {items.length === 0 ? (
+        failedSections.length > 0 ? null : (
+          <HomeWidgetEmpty
+            testId="home-adventures-empty"
+            action={
+              spaceFiltered ? (
+                <HomeTextAction onClick={onClearSpaces}>
+                  {t('clearFilter')}
+                </HomeTextAction>
+              ) : (
+                <HomeComingSoon>{t('browseQuestsComingSoon')}</HomeComingSoon>
+              )
+            }
+          >
+            {spaceFiltered
+              ? t('adventuresEmptyFiltered')
+              : t('adventuresEmpty')}
+          </HomeWidgetEmpty>
+        )
       ) : (
-        <div className="flex min-w-0 flex-col gap-5">
-          <HomeAdventureGroup
-            id="my-adventures-quests"
-            level={3}
-            title={t('groupQuestsPartOf')}
-            count={adventures.quests.length}
-            failed={failed.quests}
-            sectionLabel={t('sectionQuests')}
-            onRetry={onRetry}
-            empty={t('questsPartOfEmpty')}
-          >
-            <HomeScrollList
-              maxHeight={334}
-              visibleItems={3}
-              peek={24}
-              label={t('groupQuestsPartOf')}
-            >
-              <HomeQuestList
-                quests={adventures.quests}
-                lang={lang}
-                showStatus={false}
-              />
-            </HomeScrollList>
-          </HomeAdventureGroup>
-          <HomeAdventureGroup
-            id="my-adventures-milestones"
-            level={3}
-            title={t('groupMilestonesResponsible')}
-            count={adventures.milestones.length}
-            failed={failed.milestones}
-            sectionLabel={t('sectionMilestones')}
-            onRetry={onRetry}
-            empty={t('milestonesResponsibleEmpty')}
-          >
-            <HomeScrollList
-              maxHeight={334}
-              visibleItems={3}
-              peek={24}
-              label={t('groupMilestonesResponsible')}
-            >
-              <HomeMilestoneList
-                milestones={adventures.milestones}
-                lang={lang}
-              />
-            </HomeScrollList>
-          </HomeAdventureGroup>
-          <HomeAdventureGroup
-            id="my-adventures-tasks"
-            level={3}
-            title={t('groupTasksAssigned')}
-            count={adventures.tasks.length}
-            failed={failed.tasks}
-            sectionLabel={t('sectionTasks')}
-            onRetry={onRetry}
-            empty={t('tasksAssignedEmpty')}
-          >
-            <HomeScrollList
-              maxHeight={270}
-              visibleItems={3}
-              peek={24}
-              label={t('groupTasksAssigned')}
-            >
-              <HomeTaskList tasks={adventures.tasks} lang={lang} />
-            </HomeScrollList>
-          </HomeAdventureGroup>
-        </div>
+        <HomeLoadMoreList
+          items={items}
+          itemKey={(item) => item.key}
+          label={t('adventuresList')}
+          renderItem={(item) => (
+            <AdventureItemRow item={item} lang={lang} slot={slot} />
+          )}
+        />
       )}
-    </section>
+    </HomeWidget>
   );
 }

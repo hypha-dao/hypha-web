@@ -2,7 +2,9 @@ import * as React from 'react';
 import type {
   MemberHomeCall,
   MemberHomeFeed,
+  MemberHomeMention,
   MemberHomeMilestone,
+  MemberHomePlatformItem,
   MemberHomeProposal,
   MemberHomeQuest,
   MemberHomeSignal,
@@ -190,5 +192,249 @@ export function homeFeed(
     chatSpaceSlug: 'hypha-energy',
     failed: [],
     ...overrides,
+  };
+}
+
+export function homeMention(overrides: Partial<MemberHomeMention> = {}) {
+  return {
+    id: '$mention-1',
+    roomId: '!core:hypha.earth',
+    senderName: 'Gerardo Roza',
+    text: '@Vlad can you confirm the Q4 tokenomics quorum threshold?',
+    timestamp: Date.parse('2026-11-15T15:38:00.000Z'),
+    spaceSlug: 'hypha-platform',
+    spaceTitle: 'Hypha Platform',
+    spaceLogo: logo,
+    roomTitle: 'Core Contributors',
+    ...overrides,
+  } satisfies MemberHomeMention;
+}
+
+export function homePlatformCall(
+  overrides: Partial<Extract<MemberHomePlatformItem, { kind: 'call' }>> = {},
+): MemberHomePlatformItem {
+  return {
+    kind: 'call',
+    id: 'call:1001',
+    title: 'Hypha Town Hall',
+    description: 'Governance and quests.',
+    type: 'call',
+    startsAt: '2026-11-19T17:00:00.000Z',
+    endsAt: '2026-11-19T18:00:00.000Z',
+    allDay: false,
+    spaceSlug: 'hypha-collective',
+    spaceTitle: 'Hypha Collective',
+    spaceLogo: logo,
+    ...overrides,
+  };
+}
+
+export function homePlatformSignal(
+  overrides: Partial<Extract<MemberHomePlatformItem, { kind: 'signal' }>> = {},
+): MemberHomePlatformItem {
+  return {
+    kind: 'signal',
+    id: 'signal:2001',
+    slug: 'seeds-migration',
+    title: 'SEEDS Migration and coordination space',
+    description: 'Where the migration is coordinated.',
+    type: 'Opportunity',
+    messages: 14,
+    createdAt: '2026-11-15T10:20:00.000Z',
+    spaceSlug: 'seeds-migration',
+    spaceTitle: 'SEEDS Migration',
+    spaceLogo: logo,
+    ...overrides,
+  };
+}
+
+type StubOption = { value: string; label: string; count?: number };
+type Children = { children?: React.ReactNode };
+
+const STYLE_PROPS = [
+  'variant',
+  'size',
+  'colorVariant',
+  'triggerVariant',
+  'side',
+  'closeLabel',
+];
+
+/** Props for a native element: the design-system ones are left out. */
+function native(props: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(props).filter(([key]) => !STYLE_PROPS.includes(key)),
+  );
+}
+
+/**
+ * `@hypha-platform/ui`, reduced to native controls: tabs are buttons, a sheet
+ * is a dialog that renders while open, popovers and tooltips always show
+ * their content. Use as `vi.mock('@hypha-platform/ui', async () => (await
+ * import('./home-test-utils')).homeUiStubs)`.
+ */
+export const homeUiStubs = {
+  Button: ({
+    asChild,
+    children,
+    ...rest
+  }: Children & { asChild?: boolean } & Record<string, unknown>) =>
+    asChild ? (
+      <>{children}</>
+    ) : (
+      <button type="button" {...native(rest)}>
+        {children}
+      </button>
+    ),
+  Tabs: ({
+    value,
+    onValueChange,
+    children,
+  }: Children & {
+    value: string;
+    onValueChange: (value: string) => void;
+  }) => (
+    <div
+      data-value={value}
+      onClick={(event) => {
+        const next = (event.target as HTMLElement)
+          .closest('[data-tab-value]')
+          ?.getAttribute('data-tab-value');
+        if (next) onValueChange(next);
+      }}
+    >
+      {children}
+    </div>
+  ),
+  ScrollableTabsList: ({
+    children,
+    ...rest
+  }: Children & Record<string, unknown>) => (
+    <div role="tablist" {...native(rest)}>
+      {children}
+    </div>
+  ),
+  TabsTrigger: ({
+    value,
+    children,
+    ...rest
+  }: Children & { value: string } & Record<string, unknown>) => (
+    <button type="button" role="tab" data-tab-value={value} {...native(rest)}>
+      {children}
+    </button>
+  ),
+  ExpandableToolbarSearch: ({
+    value,
+    onChange,
+    placeholder,
+  }: {
+    value: string;
+    onChange: (value: string) => void;
+    placeholder: string;
+  }) => (
+    <input
+      aria-label={placeholder}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  ),
+  Combobox: ({
+    options,
+    initialValue,
+    onChange,
+  }: {
+    options: StubOption[];
+    initialValue: string;
+    onChange: (value: string) => void;
+  }) => (
+    <select
+      aria-label="space-picker"
+      value={initialValue}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {`${option.label} ${option.count}`}
+        </option>
+      ))}
+    </select>
+  ),
+  Popover: ({ children }: Children) => <>{children}</>,
+  PopoverTrigger: ({ children }: Children) => <>{children}</>,
+  PopoverContent: ({ children }: Children) => (
+    <div data-testid="popover-content">{children}</div>
+  ),
+  TooltipProvider: ({ children }: Children) => <>{children}</>,
+  Tooltip: ({ children }: Children) => <>{children}</>,
+  TooltipTrigger: ({ children }: Children) => <>{children}</>,
+  TooltipContent: ({ children }: Children) => (
+    <span role="tooltip">{children}</span>
+  ),
+  Switch: ({
+    checked,
+    disabled,
+    onCheckedChange,
+    ...rest
+  }: {
+    checked: boolean;
+    disabled?: boolean;
+    onCheckedChange: (checked: boolean) => void;
+  } & Record<string, unknown>) => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onCheckedChange(!checked)}
+      {...rest}
+    />
+  ),
+  Sheet: ({ open, children }: Children & { open: boolean }) =>
+    open ? <div role="dialog">{children}</div> : null,
+  SheetContent: ({ children, ...rest }: Children & Record<string, unknown>) => (
+    <div {...native(rest)}>{children}</div>
+  ),
+  SheetHeader: ({ children }: Children) => <div>{children}</div>,
+  SheetFooter: ({ children }: Children) => <div>{children}</div>,
+  SheetTitle: ({ children }: Children) => <h2>{children}</h2>,
+  SheetDescription: ({ children }: Children) => <p>{children}</p>,
+};
+
+/** The parts of `@hypha-platform/epics` Home uses, without the app behind them. */
+export const homeEpicsStubs = {
+  SPACE_SECTION_NAV_ICONS: {
+    agreements: () => <svg data-testid="section-icon-agreements" />,
+    quests: () => <svg data-testid="section-icon-quests" />,
+    coherence: () => <svg data-testid="section-icon-coherence" />,
+    calendar: () => <svg data-testid="section-icon-calendar" />,
+  },
+  resolveSpaceDisplayLogoUrl: () => null,
+  getDhoPathOverview: (lang: string, slug: string) =>
+    `/${lang}/dho/${slug}/overview`,
+  readRecentSpaceSlugs: () => [] as string[],
+  subscribeRecentSpaceSlugs: () => () => undefined,
+  ActionGate: ({ children }: Children) => <>{children}</>,
+  getSignalPath: (lang: string, space: string, slug: string) =>
+    `/${lang}/dho/${space}/signals/${slug}`,
+  signalDiscussionCount: (messages: number) => messages,
+  signalOneLiner: (text: string) => text,
+  SignalTypeBadge: ({ type }: { type: string }) => (
+    <span data-testid="signal-type">{type}</span>
+  ),
+  SignalUpvoteButton: () => <button type="button">vote</button>,
+  useSignalRoomActivity: () => ({}),
+  useSignalVotingMode: () => ({
+    votingMode: null,
+    status: 'ready',
+    retry: () => undefined,
+  }),
+};
+
+/** A closed chat drawer, for `@hypha-platform/epics/panel-context`. */
+export function closedChatPanel() {
+  return {
+    open: false,
+    mode: 'space' as 'space' | 'coherence',
+    coherenceRoomId: null as string | null,
   };
 }

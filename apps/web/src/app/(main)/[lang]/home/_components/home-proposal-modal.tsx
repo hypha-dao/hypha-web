@@ -144,49 +144,56 @@ export function HomeProposalModal({
         }
         className="-m-4 lg:-m-7"
       >
-        <ProposalDetail
-          documentId={document?.id}
-          membersForWhitelist={persons?.data}
-          spacesForWhitelist={spaces?.data}
-          closeUrl={getDhoPathAgreements(lang, spaceSlug)}
-          onClose={onClose}
-          onAccept={() => vote(handleAccept)}
-          onReject={() => vote(handleReject)}
-          onCheckProposalExpiration={async () => {
-            try {
-              await handleCheckProposalExpiration();
-            } catch (error) {
-              console.debug(error);
-            }
-          }}
-          isCheckingExpiration={isCheckingExpiration}
-          isVoting={isVoting}
-          content={document?.description}
-          creator={{
-            id: document?.creator?.id ?? document?.creatorId,
-            avatar: document?.creator?.avatarUrl || '',
-            name: document?.creator?.name || '',
-            surname: document?.creator?.surname || '',
-            address: document?.creator?.address || '',
-          }}
-          title={document?.title}
-          status={document?.state}
-          isLoading={isLoading || isProposalDataPending}
-          leadImage={leadImage}
-          videoUrl={document?.videoUrl}
-          attachments={document?.attachments}
-          proposalId={document?.web3ProposalId}
-          web3SpaceId={space?.web3SpaceId ?? undefined}
-          spaceSlug={spaceSlug}
-          label={document?.label || ''}
-          documentSlug={documentSlug}
-          chatRoomId={document?.chatRoomId}
-          chatRoomResolved={!isLoading}
-          dbTokens={tokens || []}
-          onWithdrawSuccess={async () => {
-            onClose();
-          }}
-        />
+        {/*
+          The shell pads its panel, and the detail's CLOSE bar is the first
+          thing in it. Pulling the detail up by that padding puts the bar at
+          the top edge, with no empty band above it.
+        */}
+        <div className="-mt-4 lg:-mt-7" data-testid="home-proposal-detail">
+          <ProposalDetail
+            documentId={document?.id}
+            membersForWhitelist={persons?.data}
+            spacesForWhitelist={spaces?.data}
+            closeUrl={getDhoPathAgreements(lang, spaceSlug)}
+            onClose={onClose}
+            onAccept={() => vote(handleAccept)}
+            onReject={() => vote(handleReject)}
+            onCheckProposalExpiration={async () => {
+              try {
+                await handleCheckProposalExpiration();
+              } catch (error) {
+                console.debug(error);
+              }
+            }}
+            isCheckingExpiration={isCheckingExpiration}
+            isVoting={isVoting}
+            content={document?.description}
+            creator={{
+              id: document?.creator?.id ?? document?.creatorId,
+              avatar: document?.creator?.avatarUrl || '',
+              name: document?.creator?.name || '',
+              surname: document?.creator?.surname || '',
+              address: document?.creator?.address || '',
+            }}
+            title={document?.title}
+            status={document?.state}
+            isLoading={isLoading || isProposalDataPending}
+            leadImage={leadImage}
+            videoUrl={document?.videoUrl}
+            attachments={document?.attachments}
+            proposalId={document?.web3ProposalId}
+            web3SpaceId={space?.web3SpaceId ?? undefined}
+            spaceSlug={spaceSlug}
+            label={document?.label || ''}
+            documentSlug={documentSlug}
+            chatRoomId={document?.chatRoomId}
+            chatRoomResolved={!isLoading}
+            dbTokens={tokens || []}
+            onWithdrawSuccess={async () => {
+              onClose();
+            }}
+          />
+        </div>
       </LoadingBackdrop>
     </ProposalOverlayShell>
   );

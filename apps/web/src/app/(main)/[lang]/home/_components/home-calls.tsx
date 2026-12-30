@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarPlus, Video } from 'lucide-react';
+import { CalendarPlus, Clock, Video } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
+import type { HomeWidgetSlot } from '@hypha-platform/core/home-layout';
 import {
   buildScheduledItemJoinPath,
   resolveScheduledItemJoinUrl,
@@ -16,21 +17,23 @@ import {
 } from '@hypha-platform/core/member-home-feed';
 import { SPACE_SECTION_NAV_ICONS } from '@hypha-platform/epics';
 import type { Locale } from '@hypha-platform/i18n';
+import { Button } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
 import {
   HOME_ACTION_TEXT,
   HOME_HEADING_FONT,
-  HomeRowsSkeleton,
-  HomeScrollList,
+  HomeLoadMoreList,
   HomeSectionError,
-  HomeSectionHeader,
   HomeSpaceLine,
+  HomeTextAction,
+  HomeWidget,
+  HomeWidgetEmpty,
 } from './home-ui';
 
-export const CALLS_THIS_WEEK_ID = 'calls-this-week';
+export const CALLS_ID = 'calls';
 
-const TIME = { hour: 'numeric', minute: '2-digit' } as const;
+const TIME = { hour: '2-digit', minute: '2-digit' } as const;
 
 /** Builds the calendar file in the browser and saves it. */
 export function downloadCallIcs(call: MemberHomeCall, lang: string) {
@@ -54,19 +57,25 @@ export function downloadCallIcs(call: MemberHomeCall, lang: string) {
 }
 
 /**
- * Live calls show LIVE NOW and JOIN. Upcoming calls show only ADD TO
- * CALENDAR. A call that has ended shows neither.
+ * One call, laid out like a row of the Space Overview calls widget: the date
+ * block, the title with a Today or LIVE NOW mark, the clock and time range,
+ * and the same small Join button. Home adds the space, since its calls come
+ * from several. JOIN shows only while the call is live; an upcoming call
+ * shows ADD TO CALENDAR; a call that has ended shows neither.
  */
 export function HomeCallRow({
   call,
   lang,
   now,
-  showWeekday = false,
+  today = false,
+  slot = 'main',
 }: {
   call: MemberHomeCall;
   lang: Locale;
   now: Date;
-  showWeekday?: boolean;
+  /** True when the call is on the viewer's current day. */
+  today?: boolean;
+  slot?: HomeWidgetSlot;
 }) {
   const t = useTranslations('HomeFeed');
   const format = useFormatter();
@@ -78,124 +87,114 @@ export function HomeCallRow({
     action === 'join'
       ? buildScheduledItemJoinPath(call, lang, call.spaceSlug)
       : null;
-  const context = [
-    showWeekday ? format.dateTime(start, { weekday: 'long' }) : null,
-    call.description?.replace(/\s+/g, ' ').trim() || null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const join = (
+    <>
+      <Video className="size-3" strokeWidth={1.5} aria-hidden />
+      {t('join')}
+    </>
+  );
   return (
     <div
-      className="flex min-w-0 items-center gap-4 border-b border-border bg-card py-3 pl-5 pr-4 last:border-b-0"
+      className="flex min-w-0 items-center gap-3.5 border-b border-border py-4 last:border-b-0"
       data-testid="home-call-row"
       data-call-phase={live ? 'live' : 'upcoming'}
     >
-      <div className="flex w-[88px] shrink-0 flex-col items-center gap-1 text-center">
-        {live ? (
-          <>
-            <span className="bg-primary px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none text-primary-foreground">
-              {t('liveNow')}
-            </span>
-            <span className="whitespace-nowrap text-[10px] text-muted-foreground">
-              {format.dateTimeRange(start, end, TIME)}
-            </span>
-          </>
-        ) : (
-          <>
-            <span
-              className="whitespace-nowrap text-[14px] text-foreground"
-              style={HOME_HEADING_FONT}
-            >
-              {format.dateTime(start, TIME)}
-            </span>
-            <span className="whitespace-nowrap text-[10px] text-muted-foreground">
-              {t('callUntil', { time: format.dateTime(end, TIME) })}
-            </span>
-          </>
-        )}
+      <div className="w-10 shrink-0 text-center">
+        <span className="block text-1 text-neutral-11">
+          {format.dateTime(start, { weekday: 'short' })}
+        </span>
+        <span
+          className="block text-4 tabular-nums text-foreground"
+          style={HOME_HEADING_FONT}
+        >
+          {format.dateTime(start, { day: 'numeric' })}
+        </span>
+        <span className="block text-1 text-neutral-11">
+          {format.dateTime(start, { month: 'short' })}
+        </span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="truncate text-[13px] font-semibold text-foreground">
-          {call.title}
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <p className="truncate text-2 font-medium text-foreground">
+            {call.title}
+          </p>
+          {live ? (
+            <span className="shrink-0 bg-primary px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none text-primary-foreground">
+              {t('liveNow')}
+            </span>
+          ) : today ? (
+            <span className="shrink-0 border border-border px-1.5 py-px text-[11px] text-neutral-11">
+              {t('today')}
+            </span>
+          ) : null}
+        </div>
+        <p className="flex items-center gap-1.5 whitespace-nowrap text-1 text-neutral-11">
+          <Clock className="size-3 shrink-0" strokeWidth={1.5} aria-hidden />
+          {`${format.dateTime(start, TIME)} – ${format.dateTime(end, TIME)}`}
         </p>
         <HomeSpaceLine
           logo={call.spaceLogo}
           title={call.spaceTitle}
           size={16}
         />
-        {context ? (
-          <p className="truncate text-[11px] text-muted-foreground">
-            {context}
-          </p>
-        ) : null}
       </div>
       {action === 'join' && joinPath ? (
-        joinPath.startsWith('/') ? (
-          <Link
-            href={joinPath}
-            className={cn(
-              HOME_ACTION_TEXT,
-              'inline-flex h-8 shrink-0 items-center gap-2 bg-primary px-3 text-primary-foreground hover:opacity-90',
-            )}
-          >
-            <Video className="size-3.5" strokeWidth={1.5} aria-hidden />
-            {t('join')}
-          </Link>
-        ) : (
-          <a
-            href={joinPath}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(
-              HOME_ACTION_TEXT,
-              'inline-flex h-8 shrink-0 items-center gap-2 bg-primary px-3 text-primary-foreground hover:opacity-90',
-            )}
-          >
-            <Video className="size-3.5" strokeWidth={1.5} aria-hidden />
-            {t('join')}
-          </a>
-        )
+        <Button
+          asChild
+          size="sm"
+          className="h-6 min-h-6 shrink-0 px-2 text-[10px]"
+        >
+          {joinPath.startsWith('/') ? (
+            <Link href={joinPath}>{join}</Link>
+          ) : (
+            <a href={joinPath} target="_blank" rel="noopener noreferrer">
+              {join}
+            </a>
+          )}
+        </Button>
       ) : action === 'add-to-calendar' ? (
         <button
           type="button"
           aria-label={t('addToCalendar')}
+          title={t('addToCalendar')}
           onClick={() => downloadCallIcs(call, lang)}
           className={cn(
             HOME_ACTION_TEXT,
-            'inline-flex h-8 shrink-0 items-center gap-1.5 px-2 text-foreground hover:underline',
+            'inline-flex h-8 shrink-0 items-center gap-1.5 px-1 text-foreground hover:underline',
           )}
         >
           <CalendarPlus className="size-3.5" strokeWidth={1.5} aria-hidden />
-          <span className="hidden sm:inline">{t('addToCalendar')}</span>
+          {slot === 'main' ? (
+            <span className="hidden sm:inline">{t('addToCalendar')}</span>
+          ) : null}
         </button>
       ) : null}
     </div>
   );
 }
 
+/** Every call as a row inside one frame, for the SEE ALL page. */
 export function HomeCallList({
   calls,
   lang,
   now,
-  showWeekday,
+  today,
 }: {
   calls: MemberHomeCall[];
   lang: Locale;
   now: Date;
-  /** Name the weekday on every row, or on the rows this returns true for. */
-  showWeekday?: boolean | ((call: MemberHomeCall) => boolean);
+  /** True for every row, or the ids of the calls on the viewer's current day. */
+  today?: boolean | ReadonlySet<string>;
 }) {
   return (
-    <div className="flex min-w-0 flex-col border border-border">
+    <div className="flex min-w-0 flex-col border border-border bg-card px-4 sm:px-5">
       {calls.map((call) => (
         <HomeCallRow
           key={call.id}
           call={call}
           lang={lang}
           now={now}
-          showWeekday={
-            typeof showWeekday === 'function' ? showWeekday(call) : showWeekday
-          }
+          today={typeof today === 'boolean' ? today : today?.has(call.id)}
         />
       ))}
     </div>
@@ -203,58 +202,74 @@ export function HomeCallList({
 }
 
 /**
- * This week's calls from member spaces (today and the six days after it):
- * live first, then by start time. Rows after today name their weekday.
+ * Calls from member spaces, today and the six days after it: live first,
+ * then by start time. Times are in the viewer's time zone.
  */
-export function HomeCallsSection({
+export function HomeCallsWidget({
   lang,
+  slot,
   calls,
   today,
   now,
-  loading,
   failed,
+  spaceFiltered,
+  onClearSpaces,
   onRetry,
 }: {
   lang: Locale;
+  slot: HomeWidgetSlot;
   calls: MemberHomeCall[];
   /** Ids of the calls on the viewer's current day. */
   today: ReadonlySet<string>;
   now: Date;
-  loading: boolean;
   failed: boolean;
+  spaceFiltered: boolean;
+  onClearSpaces: () => void;
   onRetry: () => void;
 }) {
   const t = useTranslations('HomeFeed');
   return (
-    <section
-      className="flex min-w-0 flex-col gap-3"
-      aria-labelledby={CALLS_THIS_WEEK_ID}
+    <HomeWidget
+      id={CALLS_ID}
+      widget="calls"
+      slot={slot}
+      icon={SPACE_SECTION_NAV_ICONS.calendar}
+      title={t('callsTitle', { count: calls.length })}
+      subtitle={t('callsSubtitle')}
+      seeAllHref={`/${lang}/home/calls`}
     >
-      <HomeSectionHeader
-        id={CALLS_THIS_WEEK_ID}
-        icon={SPACE_SECTION_NAV_ICONS.calendar}
-        title={t('callsThisWeekTitle', { count: calls.length })}
-        seeAllHref={`/${lang}/home/calls`}
-      />
-      <p className="text-[12px] text-muted-foreground">{t('callsSubtitle')}</p>
-      {loading ? (
-        <HomeRowsSkeleton rowHeight={82} />
-      ) : failed ? (
+      {failed ? (
         <HomeSectionError section={t('sectionCalls')} onRetry={onRetry} />
       ) : calls.length === 0 ? (
-        <p className="border border-border bg-card px-5 py-7 text-center text-[13px] text-muted-foreground">
-          {t('callsThisWeekEmpty')}
-        </p>
+        <HomeWidgetEmpty
+          testId="home-calls-empty"
+          action={
+            spaceFiltered ? (
+              <HomeTextAction onClick={onClearSpaces}>
+                {t('clearFilter')}
+              </HomeTextAction>
+            ) : undefined
+          }
+        >
+          {spaceFiltered ? t('callsEmptyFiltered') : t('callsWidgetEmpty')}
+        </HomeWidgetEmpty>
       ) : (
-        <HomeScrollList maxHeight={292} label={t('callsList')}>
-          <HomeCallList
-            calls={calls}
-            lang={lang}
-            now={now}
-            showWeekday={(call) => !today.has(call.id)}
-          />
-        </HomeScrollList>
+        <HomeLoadMoreList
+          framed
+          items={calls}
+          itemKey={(call) => call.id}
+          label={t('callsList')}
+          renderItem={(call) => (
+            <HomeCallRow
+              call={call}
+              lang={lang}
+              now={now}
+              today={today.has(call.id)}
+              slot={slot}
+            />
+          )}
+        />
       )}
-    </section>
+    </HomeWidget>
   );
 }

@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { HomeWidgetSlot } from '@hypha-platform/core/home-layout';
 
 import { FIXED_NOW, MockLink, homeSignal, translate } from './home-test-utils';
 
@@ -9,77 +16,128 @@ vi.mock('next-intl', () => ({
   useTranslations: () => translate,
   useNow: () => FIXED_NOW,
   useFormatter: () => ({
-    relativeTime: () => '3h ago',
+    relativeTime: (date: Date) =>
+      `${Math.round((FIXED_NOW.getTime() - date.getTime()) / 86_400_000)}d ago`,
     dateTime: (date: Date) => date.toISOString().slice(0, 10),
+    number: (value: number) => `n${value}`,
   }),
 }));
 vi.mock('next/link', () => ({ default: MockLink }));
 vi.mock('next-themes', () => ({
   useTheme: () => ({ resolvedTheme: 'light' }),
 }));
-vi.mock('@hypha-platform/ui', () => ({}));
-vi.mock('@hypha-platform/epics', () => ({
-  SPACE_SECTION_NAV_ICONS: {
-    agreements: () => <svg data-testid="section-icon-agreements" />,
-    quests: () => <svg data-testid="section-icon-quests" />,
-    coherence: () => <svg data-testid="section-icon-coherence" />,
-    calendar: () => <svg data-testid="section-icon-calendar" />,
-  },
-  resolveSpaceDisplayLogoUrl: () => null,
-  ActionGate: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  getSignalPath: (lang: string, space: string, slug: string) =>
-    `/${lang}/dho/${space}/signals/${slug}`,
-  signalDiscussionCount: (messages: number) => messages,
-  signalOneLiner: (text: string) => text,
-  SignalTypeBadge: ({ type }: { type: string }) => <span>{type}</span>,
-  SignalUpvoteButton: () => <button type="button">vote</button>,
-  useSignalRoomActivity: () => ({}),
-  useSignalVotingMode: () => ({
-    votingMode: null,
-    status: 'ready',
-    retry: () => undefined,
-  }),
+vi.mock(
+  '@hypha-platform/ui',
+  async () => (await import('./home-test-utils')).homeUiStubs,
+);
+vi.mock(
+  '@hypha-platform/epics',
+  async () => (await import('./home-test-utils')).homeEpicsStubs,
+);
+vi.mock('@hypha-platform/core/client', () => ({
+  isSignalDueOverdue: (due: Date, now: number) => due.getTime() < now,
 }));
 
-import { HomeSignalsSection } from '../home-signals';
+import { HomeSignalList, HomeSignalsWidget } from '../home-signals';
 
-function renderSection(signals = [homeSignal()], total = signals.length) {
+function renderWidget(
+  signals = [homeSignal()],
+  {
+    total = signals.length,
+    slot = 'main',
+    failed = false,
+    spaceFiltered = false,
+    onClearSpaces = () => undefined,
+  }: {
+    total?: number;
+    slot?: HomeWidgetSlot;
+    failed?: boolean;
+    spaceFiltered?: boolean;
+    onClearSpaces?: () => void;
+  } = {},
+) {
   render(
-    <HomeSignalsSection
+    <HomeSignalsWidget
       lang="en"
+      slot={slot}
       signals={signals}
       total={total}
-      loading={false}
-      failed={false}
+      failed={failed}
+      spaceFiltered={spaceFiltered}
+      onClearSpaces={onClearSpaces}
       onRetry={() => undefined}
-      onVoted={async () => undefined}
     />,
   );
 }
 
-describe('HomeSignalsSection', () => {
+describe('HomeSignalsWidget', () => {
   afterEach(cleanup);
 
-  it('titles the section Signals this week with the 7-day count', () => {
-    renderSection([homeSignal(), homeSignal({ id: 302, slug: 'second' })], 2);
+  it('is titled Relevant signals, not Signals this week, with the count and icon', () => {
+    renderWidget([homeSignal(), homeSignal({ id: 302, slug: 'second' })]);
     const heading = screen.getByRole('heading', { level: 2 });
-    expect(heading.id).toBe('new-signals');
-    expect(heading.textContent).toBe('signalsThisWeekTitle:{"count":2}');
+    expect(heading.id).toBe('relevant-signals');
+    expect(heading.textContent).toBe('relevantSignalsTitle:{"count":2}');
     expect(within(heading).getByTestId('section-icon-coherence')).toBeTruthy();
-    expect(screen.getAllByTestId('home-signal-card')).toHaveLength(2);
+    expect(screen.getByText('relevantSignalsSubtitle')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'seeAll' }).getAttribute('href'),
+    ).toBe('/en/home/signals');
+    expect(document.body.textContent).not.toContain('ThisWeek');
   });
 
-  it('says there were no signals in the last 7 days when the window is empty', () => {
-    renderSection([], 0);
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
-      'signalsThisWeekTitle:{"count":0}',
+  it('makes the whole row the link to the signal, with no vote control in it', () => {
+    renderWidget([
+      homeSignal({
+        upvotes: { ...homeSignal().upvotes, netVoteCount: 12 },
+        messages: 4,
+      }),
+    ]);
+    const row = screen.getByTestId('home-signal-row');
+    expect(row.tagName).toBe('A');
+    expect(row.getAttribute('href')).toBe('/en/dho/hypha/signals/office-hours');
+    expect(row.getAttribute('target')).toBe('_blank');
+    expect(row.querySelector('button, a')).toBeNull();
+    expect(row.textContent).toContain('Hypha');
+    expect(within(row).getByTestId('signal-type').textContent).toBe(
+      'Opportunity',
     );
-    expect(screen.getByText('signalsEmpty')).toBeTruthy();
-    expect(screen.queryByTestId('home-signal-card')).toBeNull();
+    expect(within(row).getByTestId('home-signal-score').textContent).toContain(
+      'n12',
+    );
+    expect(row.textContent).toContain('signalCommentsCount:{"count":4}');
+    expect(within(row).getByTestId('home-row-title').textContent).toBe(
+      'Open office hours for space stewards',
+    );
+    expect(row.textContent).toContain('A weekly open hour.');
+  });
+
+  it('lists a signal older than a week, with its age', () => {
+    renderWidget([homeSignal({ createdAt: '2026-11-04T16:20:00.000Z' })]);
+    expect(screen.getByTestId('home-signal-row').textContent).toContain(
+      '11d ago',
+    );
+  });
+
+  it('leaves the excerpt out in the rail', () => {
+    renderWidget([homeSignal()], { slot: 'rail' });
+    const row = screen.getByTestId('home-signal-row');
+    expect(row.textContent).not.toContain('A weekly open hour.');
+    expect(within(row).getByTestId('home-row-title')).toBeTruthy();
+  });
+
+  it('marks a signal assigned to the viewer', () => {
+    renderWidget([
+      homeSignal({ assignedToViewer: true }),
+      homeSignal({ id: 302, slug: 'other' }),
+    ]);
+    const [mine, other] = screen.getAllByTestId('home-signal-row');
+    expect(mine?.textContent).toContain('signalAssignedToYou');
+    expect(other?.textContent).not.toContain('signalAssignedToYou');
   });
 
   it('shows a signal deadline, marked once it has passed', () => {
-    renderSection(
+    renderWidget(
       [
         homeSignal({
           id: 311,
@@ -91,9 +149,8 @@ describe('HomeSignalsSection', () => {
           slug: 'late',
           dueAt: '2026-11-10T12:00:00.000Z',
         }),
-        homeSignal({ id: 313, slug: 'none', dueAt: null }),
       ],
-      3,
+      { total: 2 },
     );
     const due = screen.getAllByTestId('home-signal-due');
     expect(due.map((entry) => entry.textContent)).toEqual([
@@ -102,5 +159,68 @@ describe('HomeSignalsSection', () => {
     ]);
     expect(due[0]?.className).not.toContain('text-error-11');
     expect(due[1]?.className).toContain('text-error-11');
+  });
+
+  it('shows two rows and loads the rest on request', () => {
+    renderWidget(
+      [1, 2, 3, 4].map((id) => homeSignal({ id, slug: `signal-${id}` })),
+      { total: 9 },
+    );
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'relevantSignalsTitle:{"count":9}',
+    );
+    expect(screen.getAllByTestId('home-signal-row')).toHaveLength(2);
+    expect(screen.getByTestId('home-load-more-count').textContent).toBe(
+      'showingCount:{"shown":2,"total":4}',
+    );
+    fireEvent.click(screen.getByTestId('home-load-more'));
+    expect(screen.getAllByTestId('home-signal-row')).toHaveLength(4);
+  });
+
+  it('says there are no recent signals, without naming seven days', () => {
+    renderWidget([], { total: 0 });
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'relevantSignalsTitle:{"count":0}',
+    );
+    expect(screen.getByTestId('home-signals-empty').textContent).toBe(
+      'signalsEmpty',
+    );
+    expect(screen.queryByTestId('home-signal-row')).toBeNull();
+  });
+
+  it('offers to clear the space filter when it leaves no signals', () => {
+    const onClearSpaces = vi.fn();
+    renderWidget([], { spaceFiltered: true, onClearSpaces });
+    expect(screen.getByTestId('home-signals-empty').textContent).toContain(
+      'signalsEmptyFiltered',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'clearFilter' }));
+    expect(onClearSpaces).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the widget with a retry when the signals failed to load', () => {
+    renderWidget([], { failed: true });
+    expect(screen.getByRole('alert').textContent).toContain(
+      'couldNotLoad:{"section":"sectionSignals"}',
+    );
+  });
+});
+
+describe('HomeSignalList (SEE ALL)', () => {
+  afterEach(cleanup);
+
+  it('keeps the card with the production vote control', () => {
+    render(
+      <HomeSignalList
+        signals={[homeSignal()]}
+        lang="en"
+        onVoted={async () => undefined}
+      />,
+    );
+    const card = screen.getByTestId('home-signal-card');
+    expect(within(card).getByRole('button', { name: 'vote' })).toBeTruthy();
+    expect(within(card).getByRole('link').getAttribute('href')).toBe(
+      '/en/dho/hypha/signals/office-hours',
+    );
   });
 });

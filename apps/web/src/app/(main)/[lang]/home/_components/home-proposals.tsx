@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight, Clock } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { useNow, useTranslations } from 'next-intl';
 import {
   DOCUMENT_LABEL_BADGE_KEYS,
@@ -10,22 +10,17 @@ import {
   proposalTimeLeft,
   type MemberHomeProposal,
 } from '@hypha-platform/core/member-home-feed';
-import { SPACE_SECTION_NAV_ICONS } from '@hypha-platform/epics';
-import type { Locale } from '@hypha-platform/i18n';
+import type { HomeWidgetSlot } from '@hypha-platform/core/home-layout';
 import { cn } from '@hypha-platform/ui-utils';
 
 import {
-  HomeEmptyCard,
-  HomeOutlineLink,
-  HomeRowsSkeleton,
-  HomeScrollList,
-  HomeSectionError,
-  HomeSectionHeader,
+  HOME_ROW_LIST,
+  HomeRow,
+  HomeRowMeta,
+  HomeRowTitle,
   HomeSpaceLine,
   HomeTag,
 } from './home-ui';
-
-export const PROPOSALS_ID = 'proposals';
 
 function useProposalLabel() {
   const tAgreementFlow = useTranslations('AgreementFlow');
@@ -59,13 +54,18 @@ function useTimeLeftLabel() {
   };
 }
 
-/** Space, title, type and time left. No tallies, quorum or vote buttons. */
+/**
+ * Space, type, time left and title. The whole row opens the proposal modal,
+ * where the vote is cast. No tallies, quorum or vote buttons on the row.
+ */
 export function HomeProposalRow({
   proposal,
   onOpen,
+  slot = 'main',
 }: {
   proposal: MemberHomeProposal;
   onOpen: (proposal: MemberHomeProposal) => void;
+  slot?: HomeWidgetSlot;
 }) {
   const t = useTranslations('HomeFeed');
   const labelOf = useProposalLabel();
@@ -73,40 +73,31 @@ export function HomeProposalRow({
   const label = labelOf(proposal.label);
   const title = proposal.title || t('untitledProposal');
   return (
-    <button
-      type="button"
+    <HomeRow
+      slot={slot}
       onClick={() => onOpen(proposal)}
-      aria-label={t('openProposal', { title })}
-      data-testid="home-proposal-row"
-      className="group flex w-full min-w-0 items-center gap-4 border-b border-border bg-card px-5 py-4 text-left transition-colors last:border-b-0 hover:bg-secondary/60"
+      label={t('openProposal', { title })}
+      testId="home-proposal-row"
     >
-      <span className="flex min-w-0 flex-1 flex-col gap-2">
+      <HomeRowMeta>
         <HomeSpaceLine
           logo={proposal.spaceLogo}
           title={proposal.spaceTitle}
-          size={24}
-          textClassName="text-[11px] font-medium"
+          size={20}
+          textClassName="font-medium text-foreground"
         />
-        <span className="min-w-0 text-[15px] font-medium text-foreground">
-          {title}
+        {label ? <HomeTag>{label}</HomeTag> : null}
+        <span className="inline-flex items-center gap-1">
+          <Clock className="size-3" strokeWidth={1.5} aria-hidden />
+          {timeLeftOf(proposal.endsAt)}
         </span>
-        <span className="flex min-w-0 flex-wrap items-center gap-2.5">
-          {label ? <HomeTag>{label}</HomeTag> : null}
-          <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground">
-            <Clock className="size-3" strokeWidth={1.5} aria-hidden />
-            {timeLeftOf(proposal.endsAt)}
-          </span>
-        </span>
-      </span>
-      <ChevronRight
-        className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
-        strokeWidth={1.5}
-        aria-hidden
-      />
-    </button>
+      </HomeRowMeta>
+      <HomeRowTitle slot={slot}>{title}</HomeRowTitle>
+    </HomeRow>
   );
 }
 
+/** Every proposal as a row, for the SEE ALL page. */
 export function HomeProposalList({
   proposals,
   onOpen,
@@ -117,9 +108,7 @@ export function HomeProposalList({
   className?: string;
 }) {
   return (
-    <div
-      className={cn('flex min-w-0 flex-col border border-border', className)}
-    >
+    <div className={cn(HOME_ROW_LIST, className)}>
       {proposals.map((proposal) => (
         <HomeProposalRow
           key={proposal.id}
@@ -128,63 +117,5 @@ export function HomeProposalList({
         />
       ))}
     </div>
-  );
-}
-
-/** Frame 02: you have spaces, and nothing waits for your vote. */
-export function HomeProposalsEmpty({ lang }: { lang: Locale }) {
-  const t = useTranslations('HomeFeed');
-  return (
-    <HomeEmptyCard
-      title={t('proposalsEmptyTitle')}
-      body={t('proposalsEmptyBody')}
-      action={
-        <HomeOutlineLink href={`/${lang}/home/proposals`}>
-          {t('viewAgreements')}
-        </HomeOutlineLink>
-      }
-    />
-  );
-}
-
-export function HomeProposalsSection({
-  lang,
-  proposals,
-  loading,
-  failed,
-  onRetry,
-  onOpen,
-}: {
-  lang: Locale;
-  proposals: MemberHomeProposal[];
-  loading: boolean;
-  failed: boolean;
-  onRetry: () => void;
-  onOpen: (proposal: MemberHomeProposal) => void;
-}) {
-  const t = useTranslations('HomeFeed');
-  return (
-    <section
-      className="flex min-w-0 flex-col gap-3"
-      aria-labelledby={PROPOSALS_ID}
-    >
-      <HomeSectionHeader
-        id={PROPOSALS_ID}
-        title={t('proposalsTitle', { count: proposals.length })}
-        icon={SPACE_SECTION_NAV_ICONS.agreements}
-        seeAllHref={`/${lang}/home/proposals`}
-      />
-      {loading ? (
-        <HomeRowsSkeleton rowHeight={111} />
-      ) : failed ? (
-        <HomeSectionError section={t('sectionProposals')} onRetry={onRetry} />
-      ) : proposals.length === 0 ? (
-        <HomeProposalsEmpty lang={lang} />
-      ) : (
-        <HomeScrollList maxHeight={300} label={t('proposalsList')}>
-          <HomeProposalList proposals={proposals} onOpen={onOpen} />
-        </HomeScrollList>
-      )}
-    </section>
   );
 }

@@ -10,6 +10,10 @@ import {
 } from 'react';
 import useSWR from 'swr';
 import { useAuthentication } from '@hypha-platform/authentication';
+import type {
+  HomeLayout,
+  HomeLayoutInput,
+} from '@hypha-platform/core/home-layout';
 import {
   memberHomeCallsWindow,
   rollMemberHomeCallsWindow,
@@ -116,6 +120,7 @@ function useHomeToken() {
 /**
  * The Home feed for the signed-in member. Shared by Home and the SEE ALL pages
  * so moving between them does not refetch. Voted proposals are filtered out.
+ * `saveLayout` stores the member's Home layout and puts it in the feed.
  */
 export function useHomeFeed() {
   const { memberId, ready, authLoading, authenticated, jwtRef } =
@@ -191,6 +196,39 @@ export function useHomeFeed() {
     },
     [memberId],
   );
+  const saveLayout = useCallback(
+    async (layout: HomeLayout | null) => {
+      const token = jwtRef.current;
+      if (!token) throw new Error('Access token not ready');
+      await mutate(
+        async (current) => {
+          const response = await fetch('/api/v1/people/me/home/layout', {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ layout }),
+            signal: AbortSignal.timeout(HOME_FEED_TIMEOUT_MS),
+          });
+          if (!response.ok) throw new HomeFeedHttpError(response.status);
+          const saved = (await response.json()) as {
+            layout: HomeLayoutInput | null;
+          };
+          return current ? { ...current, homeLayout: saved.layout } : current;
+        },
+        {
+          // Home takes the new layout at once and goes back if the save fails.
+          optimisticData: (current) =>
+            current ? { ...current, homeLayout: layout } : current ?? null,
+          rollbackOnError: true,
+          populateCache: true,
+          revalidate: false,
+        },
+      );
+    },
+    [jwtRef, mutate],
+  );
   return {
     feed,
     error,
@@ -199,6 +237,7 @@ export function useHomeFeed() {
     authLoading,
     retry,
     markVoted,
+    saveLayout,
   };
 }
 

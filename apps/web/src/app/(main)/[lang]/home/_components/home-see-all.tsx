@@ -4,19 +4,27 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { useNow, useTranslations } from 'next-intl';
 import {
   MEMBER_HOME_ADVENTURE_KINDS,
+  MEMBER_HOME_SIGNAL_TIME_FILTERS,
   filterMemberHomeBySpace,
+  filterMemberHomeSignalsByTime,
   matchesMemberHomeQuery,
+  memberHomeSignalTypeOptions,
   memberHomeSpaceFilterOptions,
   orderMemberHomeQuests,
+  rankMemberHomeSignals,
   sortMemberHomeMilestones,
-  sortMemberHomeSignals,
   sortMemberHomeTasks,
   splitMemberHomeCalls,
   type MemberHomeAdventureKind,
   type MemberHomeFeed,
   type MemberHomeFeedSection,
   type MemberHomeProposal,
+  type MemberHomeSignalTimeFilter,
 } from '@hypha-platform/core/member-home-feed';
+import {
+  canonicalSignalType,
+  COHERENCE_TYPE_OPTIONS,
+} from '@hypha-platform/core/client';
 import type { MemberSpaceLogo } from '@hypha-platform/core/member-intelligence';
 import type { Locale } from '@hypha-platform/i18n';
 import { ScrollableTabsList, Tabs, TabsTrigger } from '@hypha-platform/ui';
@@ -24,12 +32,12 @@ import { ScrollableTabsList, Tabs, TabsTrigger } from '@hypha-platform/ui';
 import {
   HomeAdventureGroup,
   HomeMilestoneList,
+  HomeQuestList,
   HomeTaskList,
 } from './home-adventures';
 import { HomeCallList } from './home-calls';
 import { HomeProposalModal } from './home-proposal-modal';
 import { HomeProposalList } from './home-proposals';
-import { HomeQuestList } from './home-quests';
 import {
   HomeGateFallback,
   HomeShell,
@@ -38,6 +46,7 @@ import {
 } from './home-shell';
 import { HomeSignalList } from './home-signals';
 import {
+  HomeFilterTabs,
   HomeGroupTitle,
   HomeRowsSkeleton,
   HomeSectionError,
@@ -260,7 +269,7 @@ function CallsBody({
                 {filter.active ? t('listEmptyFiltered') : t('callsEmpty')}
               </EmptyLine>
             ) : (
-              <HomeCallList calls={today} lang={lang} now={now} />
+              <HomeCallList calls={today} lang={lang} now={now} today />
             )}
           </section>
           <section className="flex min-w-0 flex-col gap-3">
@@ -273,12 +282,7 @@ function CallsBody({
                 {filter.active ? t('listEmptyFiltered') : t('callsWeekEmpty')}
               </EmptyLine>
             ) : (
-              <HomeCallList
-                calls={thisWeek}
-                lang={lang}
-                now={now}
-                showWeekday
-              />
+              <HomeCallList calls={thisWeek} lang={lang} now={now} />
             )}
           </section>
         </>
@@ -304,9 +308,139 @@ export function HomeCallsAll({ lang }: { lang: Locale }) {
   );
 }
 
+const ALL_TYPES = '__all-types__';
+
+/** A signal type in the reader's language, as the type badge names it. */
+function useSignalTypeLabel() {
+  const tCoherence = useTranslations('CoherenceTab');
+  return (type: string): string => {
+    const value = canonicalSignalType(type);
+    const key = `types.${value}`;
+    if (value && tCoherence.has(key as never)) return tCoherence(key as never);
+    return (
+      COHERENCE_TYPE_OPTIONS.find((option) => option.type === value)?.title ??
+      type
+    );
+  };
+}
+
+function SignalsBody({
+  lang,
+  feed,
+  filter,
+  refresh,
+}: {
+  lang: Locale;
+  feed: MemberHomeFeed;
+  filter: SeeAllFilter;
+  refresh: () => void;
+}) {
+  const t = useTranslations('HomeFeed');
+  const now = useNow({ updateInterval: 60_000 });
+  const typeLabel = useSignalTypeLabel();
+  const [time, setTime] = useState<MemberHomeSignalTimeFilter>('all');
+  const [type, setType] = useState<string>(ALL_TYPES);
+  const loaded = useMemo(
+    () => rankMemberHomeSignals(feed.signals.items),
+    [feed.signals.items],
+  );
+  // Each filter counts the rows the other filters leave, so no choice lies.
+  const inSpace = filter.apply(loaded);
+  const inTime = filterMemberHomeSignalsByTime(inSpace, time, now);
+  const types = memberHomeSignalTypeOptions(
+    inTime.map((signal) => ({ type: canonicalSignalType(signal.type) })),
+  );
+  const chosenType = types.some((option) => option.type === type)
+    ? type
+    : ALL_TYPES;
+  const rows =
+    chosenType === ALL_TYPES
+      ? inTime
+      : inTime.filter(
+          (signal) => canonicalSignalType(signal.type) === chosenType,
+        );
+  const ofType = (list: typeof inSpace) =>
+    chosenType === ALL_TYPES
+      ? list
+      : list.filter(
+          (signal) => canonicalSignalType(signal.type) === chosenType,
+        );
+  const filtered = filter.active || time !== 'all' || chosenType !== ALL_TYPES;
+  const subtitle =
+    feed.signals.total > loaded.length
+      ? `${t('signalsPageSubtitle')} ${t('signalsTruncated', {
+          shown: loaded.length,
+          total: feed.signals.total,
+        })}`
+      : t('signalsPageSubtitle');
+  const timeLabels: Record<MemberHomeSignalTimeFilter, string> = {
+    all: t('signalsTimeAll'),
+    week: t('signalsTimeWeek'),
+    month: t('signalsTimeMonth'),
+  };
+  return (
+    <div className="flex min-w-0 flex-col gap-8">
+      <HomeSeeAllHeader
+        lang={lang}
+        title={t('signalsPageTitle', { count: loaded.length })}
+        subtitle={subtitle}
+        toolbar={
+          <div className="flex min-w-0 flex-col gap-3">
+            {filter.toolbar(loaded, t('searchSignals'))}
+            <HomeFilterTabs
+              value={time}
+              onChange={setTime}
+              label={t('signalsTimeLabel')}
+              testId="home-signals-time"
+              tabs={MEMBER_HOME_SIGNAL_TIME_FILTERS.map((key) => ({
+                key,
+                label: timeLabels[key],
+                count: ofType(filterMemberHomeSignalsByTime(inSpace, key, now))
+                  .length,
+              }))}
+            />
+            {types.length > 1 ? (
+              <HomeFilterTabs
+                value={chosenType}
+                onChange={setType}
+                label={t('signalsTypeLabel')}
+                testId="home-signals-type"
+                tabs={[
+                  {
+                    key: ALL_TYPES,
+                    label: t('signalsTypeAll'),
+                    count: inTime.length,
+                  },
+                  ...types.map((option) => ({
+                    key: option.type,
+                    label: typeLabel(option.type),
+                    count: option.count,
+                  })),
+                ]}
+              />
+            ) : null}
+          </div>
+        }
+      />
+      {feed.failed.includes('signals') ? null : rows.length === 0 ? (
+        <EmptyLine>
+          {filtered ? t('listEmptyFiltered') : t('signalsEmpty')}
+        </EmptyLine>
+      ) : (
+        <HomeSignalList
+          signals={rows}
+          lang={lang}
+          onVoted={async () => refresh()}
+        />
+      )}
+    </div>
+  );
+}
+
 /**
- * 04c: signals from the last 7 days in member spaces, newest first. The count
- * is of the loaded rows, the same rows the space picker counts.
+ * 04c: open signals from member spaces, in Home's order (assigned to the
+ * viewer, closest deadline, latest activity), with search and filters for
+ * space, time and type. The count is of the loaded rows.
  */
 export function HomeSignalsAll({ lang }: { lang: Locale }) {
   const t = useTranslations('HomeFeed');
@@ -317,38 +451,14 @@ export function HomeSignalsAll({ lang }: { lang: Locale }) {
       sectionLabel={t('sectionSignals')}
       rowHeight={159}
     >
-      {({ feed, filter, refresh }) => {
-        const loaded = sortMemberHomeSignals(feed.signals.items);
-        const rows = filter.apply(loaded);
-        const subtitle =
-          feed.signals.total > loaded.length
-            ? `${t('signalsPageSubtitle')} ${t('signalsTruncated', {
-                shown: loaded.length,
-                total: feed.signals.total,
-              })}`
-            : t('signalsPageSubtitle');
-        return (
-          <div className="flex min-w-0 flex-col gap-8">
-            <HomeSeeAllHeader
-              lang={lang}
-              title={t('signalsPageTitle', { count: loaded.length })}
-              subtitle={subtitle}
-              toolbar={filter.toolbar(loaded, t('searchSignals'))}
-            />
-            {feed.failed.includes('signals') ? null : rows.length === 0 ? (
-              <EmptyLine>
-                {filter.active ? t('listEmptyFiltered') : t('signalsEmpty')}
-              </EmptyLine>
-            ) : (
-              <HomeSignalList
-                signals={rows}
-                lang={lang}
-                onVoted={async () => refresh()}
-              />
-            )}
-          </div>
-        );
-      }}
+      {({ feed, filter, refresh }) => (
+        <SignalsBody
+          lang={lang}
+          feed={feed}
+          filter={filter}
+          refresh={refresh}
+        />
+      )}
     </HomeSeeAllPage>
   );
 }

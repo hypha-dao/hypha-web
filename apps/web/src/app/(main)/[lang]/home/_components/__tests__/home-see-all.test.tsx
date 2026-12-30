@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MemberHomeFeed } from '@hypha-platform/core/member-home-feed';
 
@@ -23,31 +29,37 @@ const gate = vi.hoisted(() => ({
 }));
 
 vi.mock('next-intl', () => ({
-  useTranslations: () => translate,
+  useTranslations: () =>
+    Object.assign(
+      (key: string, values?: Record<string, unknown>) => translate(key, values),
+      { has: () => true },
+    ),
   useNow: () => FIXED_NOW,
   useLocale: () => 'en',
   useFormatter: () => ({
     relativeTime: () => '12m ago',
     dateTime: () => '5:30 PM',
     dateTimeRange: () => '4:00–5:00 PM',
+    number: (value: number) => String(value),
   }),
 }));
 vi.mock('next/link', () => ({ default: MockLink }));
 vi.mock('next-themes', () => ({
   useTheme: () => ({ resolvedTheme: 'light' }),
 }));
-vi.mock('@hypha-platform/epics', () => ({
-  SPACE_SECTION_NAV_ICONS: {
-    agreements: () => <svg data-testid="section-icon-agreements" />,
-    quests: () => <svg data-testid="section-icon-quests" />,
-    coherence: () => <svg data-testid="section-icon-coherence" />,
-    calendar: () => <svg data-testid="section-icon-calendar" />,
-  },
-  resolveSpaceDisplayLogoUrl: () => null,
-}));
+vi.mock(
+  '@hypha-platform/epics',
+  async () => (await import('./home-test-utils')).homeEpicsStubs,
+);
 vi.mock('@hypha-platform/core/client', () => ({
   DOCUMENT_LABEL_BADGE_KEYS: {},
   normalizeProposalDocumentLabel: (label?: string) => label ?? null,
+  canonicalSignalType: (type?: string | null) =>
+    (type ?? '').trim().toLowerCase(),
+  COHERENCE_TYPE_OPTIONS: [
+    { type: 'opportunity', title: 'Opportunity' },
+    { type: 'tension', title: 'Tension' },
+  ],
   spaceQuestDetailHref: (
     lang: string,
     space: string,
@@ -56,82 +68,10 @@ vi.mock('@hypha-platform/core/client', () => ({
   ) => [`/${lang}/dho/${space}/quests/quest/${quest}`, ...rest].join('/'),
 }));
 
-type StubOption = { value: string; label: string; count?: number };
-
-/** The toolbar search, space picker and type tabs, reduced to native controls. */
-vi.mock('@hypha-platform/ui', () => ({
-  Tabs: ({
-    value,
-    onValueChange,
-    children,
-  }: {
-    value: string;
-    onValueChange: (value: string) => void;
-    children: React.ReactNode;
-  }) => (
-    <div
-      data-value={value}
-      onClick={(event) => {
-        const next = (event.target as HTMLElement)
-          .closest('[data-tab-value]')
-          ?.getAttribute('data-tab-value');
-        if (next) onValueChange(next);
-      }}
-    >
-      {children}
-    </div>
-  ),
-  ScrollableTabsList: ({ children }: { children: React.ReactNode }) => (
-    <div role="tablist">{children}</div>
-  ),
-  TabsTrigger: ({
-    value,
-    children,
-  }: {
-    value: string;
-    children: React.ReactNode;
-  }) => (
-    <button type="button" role="tab" data-tab-value={value}>
-      {children}
-    </button>
-  ),
-  ExpandableToolbarSearch: ({
-    value,
-    onChange,
-    placeholder,
-  }: {
-    value: string;
-    onChange: (value: string) => void;
-    placeholder: string;
-  }) => (
-    <input
-      aria-label={placeholder}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
-  Combobox: ({
-    options,
-    initialValue,
-    onChange,
-  }: {
-    options: StubOption[];
-    initialValue: string;
-    onChange: (value: string) => void;
-  }) => (
-    <select
-      aria-label="space-picker"
-      value={initialValue}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {`${option.label} ${option.count}`}
-        </option>
-      ))}
-    </select>
-  ),
-}));
+vi.mock(
+  '@hypha-platform/ui',
+  async () => (await import('./home-test-utils')).homeUiStubs,
+);
 vi.mock('../home-shell', () => ({
   useHomeGate: () => ({
     phase: 'ready',
@@ -315,78 +255,201 @@ describe('SEE ALL search and space filter', () => {
     ).toBeNull();
   });
 
-  it('lists 04c signals with the closest deadline first, then newest', () => {
-    gate.feed = homeFeed({
-      spaces,
-      signals: {
-        total: 3,
-        items: [
-          homeSignal({ id: 341, title: 'Newest, no deadline', dueAt: null }),
-          homeSignal({
-            id: 342,
-            title: 'Due later',
-            dueAt: '2026-11-30T12:00:00.000Z',
-          }),
-          homeSignal({
-            id: 343,
-            title: 'Due soon',
-            dueAt: '2026-11-17T12:00:00.000Z',
-          }),
-        ],
-      },
-    });
-    render(<HomeSignalsAll lang="en" />);
-    expect(
-      screen.getAllByRole('listitem').map((item) => item.textContent),
-    ).toEqual(['Due soon', 'Due later', 'Newest, no deadline']);
-  });
+  describe('04c Relevant signals', () => {
+    const listed = () =>
+      screen.getAllByRole('listitem').map((item) => item.textContent);
+    const tabs = (testId: string) =>
+      within(screen.getByTestId(testId))
+        .getAllByRole('tab')
+        .map((entry) => entry.textContent);
 
-  it('counts the same 7-day signals in the 04c heading and All spaces', () => {
-    gate.feed = homeFeed({
-      spaces,
-      signals: {
-        total: 2,
-        items: [
-          homeSignal(),
-          homeSignal({ id: 302, slug: 'second', title: 'Second signal' }),
-        ],
-      },
+    it("lists signals in Home's order: assigned to the viewer, closest deadline, latest activity", () => {
+      gate.feed = homeFeed({
+        spaces,
+        signals: {
+          total: 4,
+          items: [
+            homeSignal({ id: 341, title: 'Newest, no deadline', dueAt: null }),
+            homeSignal({
+              id: 342,
+              title: 'Due later',
+              dueAt: '2026-11-30T12:00:00.000Z',
+            }),
+            homeSignal({
+              id: 343,
+              title: 'Due soon',
+              dueAt: '2026-11-17T12:00:00.000Z',
+            }),
+            homeSignal({
+              id: 344,
+              title: 'Assigned to me',
+              assignedToViewer: true,
+              createdAt: '2026-10-01T12:00:00.000Z',
+            }),
+          ],
+        },
+      });
+      render(<HomeSignalsAll lang="en" />);
+      expect(listed()).toEqual([
+        'Assigned to me',
+        'Due soon',
+        'Due later',
+        'Newest, no deadline',
+      ]);
     });
-    render(<HomeSignalsAll lang="en" />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'signalsPageTitle:{"count":2}',
-    );
-    expect(pickerOptions()[0]).toBe('allSpaces 2');
-    expect(screen.getByText('signalsPageSubtitle')).toBeTruthy();
-  });
 
-  it('says how many 04c shows when the 7-day window outgrows the list', () => {
-    gate.feed = homeFeed({
-      spaces,
-      signals: {
-        total: 137,
-        items: [
-          homeSignal(),
-          homeSignal({ id: 302, slug: 'second', title: 'Second signal' }),
-        ],
-      },
+    it('counts the loaded signals in the heading and All spaces', () => {
+      gate.feed = homeFeed({
+        spaces,
+        signals: {
+          total: 2,
+          items: [
+            homeSignal(),
+            homeSignal({ id: 302, slug: 'second', title: 'Second signal' }),
+          ],
+        },
+      });
+      render(<HomeSignalsAll lang="en" />);
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+        'signalsPageTitle:{"count":2}',
+      );
+      expect(pickerOptions()[0]).toBe('allSpaces 2');
+      expect(screen.getByText('signalsPageSubtitle')).toBeTruthy();
     });
-    render(<HomeSignalsAll lang="en" />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'signalsPageTitle:{"count":2}',
-    );
-    expect(pickerOptions()[0]).toBe('allSpaces 2');
-    expect(
-      screen.getByText(
-        'signalsPageSubtitle signalsTruncated:{"shown":2,"total":137}',
-      ),
-    ).toBeTruthy();
-  });
 
-  it('says there were no signals in the last 7 days on an empty 04c', () => {
-    gate.feed = homeFeed({ spaces, signals: { total: 0, items: [] } });
-    render(<HomeSignalsAll lang="en" />);
-    expect(screen.getByText('signalsEmpty')).toBeTruthy();
+    it('says how many it shows when there are more signals than the list holds', () => {
+      gate.feed = homeFeed({
+        spaces,
+        signals: {
+          total: 137,
+          items: [
+            homeSignal(),
+            homeSignal({ id: 302, slug: 'second', title: 'Second signal' }),
+          ],
+        },
+      });
+      render(<HomeSignalsAll lang="en" />);
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+        'signalsPageTitle:{"count":2}',
+      );
+      expect(pickerOptions()[0]).toBe('allSpaces 2');
+      expect(
+        screen.getByText(
+          'signalsPageSubtitle signalsTruncated:{"shown":2,"total":137}',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('says there are no open signals on an empty list', () => {
+      gate.feed = homeFeed({ spaces, signals: { total: 0, items: [] } });
+      render(<HomeSignalsAll lang="en" />);
+      expect(screen.getByText('signalsEmpty')).toBeTruthy();
+      expect(screen.queryByTestId('home-signals-type')).toBeNull();
+    });
+
+    describe('time and type filters', () => {
+      beforeEach(() => {
+        gate.feed = homeFeed({
+          spaces,
+          signals: {
+            total: 4,
+            items: [
+              homeSignal({ id: 351, title: 'Today opportunity' }),
+              homeSignal({
+                id: 352,
+                title: 'Three weeks old tension',
+                type: 'Tension',
+                createdAt: '2026-10-25T12:00:00.000Z',
+              }),
+              homeSignal({
+                id: 353,
+                title: 'Two months old opportunity',
+                createdAt: '2026-09-10T12:00:00.000Z',
+              }),
+              homeSignal({
+                id: 354,
+                title: 'Old tension, active yesterday',
+                type: 'Tension',
+                createdAt: '2026-09-01T12:00:00.000Z',
+                updatedAt: '2026-11-14T12:00:00.000Z',
+              }),
+            ],
+          },
+        });
+      });
+
+      it('narrows to the signals active in the last week or month', () => {
+        render(<HomeSignalsAll lang="en" />);
+        expect(tabs('home-signals-time')).toEqual([
+          'signalsTimeAll(4)',
+          'signalsTimeWeek(2)',
+          'signalsTimeMonth(3)',
+        ]);
+        fireEvent.click(screen.getByTestId('home-signals-time-week'));
+        expect(listed()).toEqual([
+          'Today opportunity',
+          'Old tension, active yesterday',
+        ]);
+        fireEvent.click(screen.getByTestId('home-signals-time-month'));
+        expect(listed()).toHaveLength(3);
+        expect(listed()).not.toContain('Two months old opportunity');
+        // The heading still counts what is loaded, not what is filtered.
+        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+          'signalsPageTitle:{"count":4}',
+        );
+      });
+
+      it('narrows to one signal type, named as the type badge names it', () => {
+        render(<HomeSignalsAll lang="en" />);
+        expect(tabs('home-signals-type')).toEqual([
+          'signalsTypeAll(4)',
+          'types.opportunity(2)',
+          'types.tension(2)',
+        ]);
+        fireEvent.click(screen.getByTestId('home-signals-type-tension'));
+        expect(listed()).toEqual([
+          'Old tension, active yesterday',
+          'Three weeks old tension',
+        ]);
+      });
+
+      it('counts each filter by what the others leave', () => {
+        render(<HomeSignalsAll lang="en" />);
+        fireEvent.click(screen.getByTestId('home-signals-type-opportunity'));
+        expect(tabs('home-signals-time')).toEqual([
+          'signalsTimeAll(2)',
+          'signalsTimeWeek(1)',
+          'signalsTimeMonth(1)',
+        ]);
+        fireEvent.click(screen.getByTestId('home-signals-time-week'));
+        expect(listed()).toEqual(['Today opportunity']);
+        expect(tabs('home-signals-type')).toEqual([
+          'signalsTypeAll(2)',
+          'types.opportunity(1)',
+          'types.tension(1)',
+        ]);
+      });
+
+      it('says nothing matches when the filters leave no signal', () => {
+        gate.feed = homeFeed({
+          spaces,
+          signals: {
+            total: 1,
+            items: [
+              homeSignal({
+                id: 361,
+                title: 'Old one',
+                createdAt: '2026-09-10T12:00:00.000Z',
+              }),
+            ],
+          },
+        });
+        render(<HomeSignalsAll lang="en" />);
+        fireEvent.click(screen.getByTestId('home-signals-time-week'));
+        expect(screen.getByText('listEmptyFiltered')).toBeTruthy();
+        expect(screen.queryByText('signalsEmpty')).toBeNull();
+      });
+    });
   });
 
   describe('04d My adventures', () => {
@@ -475,7 +538,11 @@ describe('SEE ALL search and space filter', () => {
       });
       render(<HomeAdventuresAll lang="en" />);
       const rows = screen.getAllByTestId('home-quest-row');
-      expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      expect(
+        rows.map(
+          (row) => within(row).getByTestId('home-row-title').textContent,
+        ),
+      ).toEqual([
         'Lead active sentinel',
         'Lead completed sentinel',
         'Member active sentinel',
@@ -511,7 +578,7 @@ describe('SEE ALL search and space filter', () => {
       const titles = (testId: string) =>
         screen
           .getAllByTestId(testId)
-          .map((row) => row.querySelector('p')?.textContent);
+          .map((row) => within(row).getByTestId('home-row-title').textContent);
       expect(titles('home-milestone-row')).toEqual([
         'M overdue',
         'M later',

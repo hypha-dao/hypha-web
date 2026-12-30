@@ -1,26 +1,39 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { CircleCheck } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { useNow, useTranslations } from 'next-intl';
 import {
+  normalizeHomeLayout,
+  resolveHomeColumns,
+  type HomeLayout,
+  type HomeWidgetKey,
+  type HomeWidgetSlot,
+} from '@hypha-platform/core/home-layout';
+import {
+  filterMemberHomeBySpaces,
   memberHomeAdventures,
   memberHomeCallsThisWeek,
-  sortMemberHomeSignals,
+  rankMemberHomeSignals,
   type MemberHomeConnection,
   type MemberHomeFeed,
   type MemberHomeProposal,
 } from '@hypha-platform/core/member-home-feed';
+import type { HomeMentionsState } from '@hypha-platform/epics/home-mentions';
 import { MemberHomeClosestSkeleton } from '@hypha-platform/epics/member-home-closest';
 import { MemberHomeMark } from '@hypha-platform/epics/member-home-mark';
 import type { Locale } from '@hypha-platform/i18n';
+import { Button } from '@hypha-platform/ui';
+import { cn } from '@hypha-platform/ui-utils';
 
-import { HomeAdventuresSection, MY_ADVENTURES_ID } from './home-adventures';
-import { CALLS_THIS_WEEK_ID, HomeCallsSection } from './home-calls';
+import { HomeAdventuresWidget, MY_ADVENTURES_ID } from './home-adventures';
+import { CALLS_ID, HomeCallsWidget } from './home-calls';
+import { HomeCustomizeSheet } from './home-customize-sheet';
+import { HOME_MENTIONS_LOADING, useHomeMentions } from './home-mentions-loader';
 import { HomeNewUser } from './home-new-user';
+import { HomePlatformWidget } from './home-platform';
 import { HomeProposalModal } from './home-proposal-modal';
-import { HomeProposalsSection } from './home-proposals';
 import {
   HomeGateFallback,
   HomeShell,
@@ -28,9 +41,11 @@ import {
   useHomeGreetingKey,
   useHomeOpenChat,
 } from './home-shell';
-import { HomeSignalsSection } from './home-signals';
+import { HomeSignalsWidget, RELEVANT_SIGNALS_ID } from './home-signals';
+import { HomeSpaceFilter } from './home-space-filter';
 import { HOME_HEADING_FONT, HomeRowsSkeleton } from './home-ui';
-import { HomeYourSpaces } from './home-your-spaces';
+import { HomeWaitingWidget, WAITING_ON_YOU_ID } from './home-waiting';
+import { useHomeColumns } from './use-home-columns';
 
 const MemberHomeClosest = dynamic(
   () =>
@@ -40,38 +55,13 @@ const MemberHomeClosest = dynamic(
   { ssr: false, loading: () => <MemberHomeClosestSkeleton /> },
 );
 
-export const WAITING_ON_YOU_ID = 'waiting-on-you';
-
-/**
- * The parts of Home that need the viewer, and whether all three (proposals,
- * signals and My adventures) are empty with none of them failing to load.
- */
-export function homeWaitingState(
-  feed: Pick<
-    MemberHomeFeed,
-    'proposals' | 'signals' | 'quests' | 'milestones' | 'tasks' | 'failed'
-  >,
-) {
-  const adventures = memberHomeAdventures(feed);
-  const allEmpty =
-    feed.proposals.length === 0 &&
-    feed.signals.total === 0 &&
-    adventures.total === 0 &&
-    !feed.failed.some(
-      (section) =>
-        section === 'proposals' ||
-        section === 'signals' ||
-        section === 'quests' ||
-        section === 'milestones' ||
-        section === 'tasks',
-    );
-  return { adventures, allEmpty };
-}
-
-/** Addresses of sections that were renamed, so older links still land. */
+/** Addresses of sections that were renamed or merged, so older links still land. */
 const RENAMED_SECTION_IDS: Record<string, string> = {
   'my-quests': MY_ADVENTURES_ID,
-  'calls-today': CALLS_THIS_WEEK_ID,
+  'calls-today': CALLS_ID,
+  'calls-this-week': CALLS_ID,
+  'new-signals': RELEVANT_SIGNALS_ID,
+  proposals: WAITING_ON_YOU_ID,
 };
 
 function HomeGreeting({
@@ -79,17 +69,20 @@ function HomeGreeting({
   title,
   connections,
   connectionsReady,
+  actions,
 }: {
   lang: Locale;
   title: string | null;
   connections: MemberHomeConnection[];
   /** False while the feed is still loading, so sensing shows its pulse. */
   connectionsReady: boolean;
+  /** Buttons at the right of the greeting (CUSTOMIZE HOME). */
+  actions?: ReactNode;
 }) {
   const tMember = useTranslations('MemberHome');
   const openChat = useHomeOpenChat();
   return (
-    <header className="flex min-w-0 flex-col gap-2.5 pr-12 lg:pr-0">
+    <header className="home-greeting flex min-w-0 flex-col gap-2.5 pr-12 lg:pr-0">
       <div className="flex min-w-0 items-center gap-3">
         <span
           className="inline-flex shrink-0 text-foreground"
@@ -106,11 +99,14 @@ function HomeGreeting({
             {title}
           </h1>
         ) : (
-          <div
-            className="h-10 w-72 max-w-full animate-pulse bg-muted"
-            aria-hidden
-          />
+          <div className="min-w-0 flex-1">
+            <div
+              className="h-10 w-72 max-w-full animate-pulse bg-muted"
+              aria-hidden
+            />
+          </div>
         )}
+        {actions ? <div className="shrink-0">{actions}</div> : null}
       </div>
       <div className="min-w-0 pl-[calc(24px+var(--spacing-3))]">
         {!connectionsReady ? (
@@ -149,97 +145,209 @@ function useHashTarget(ready: boolean) {
   }, [ready]);
 }
 
-/** The member Home lists, below the greeting. */
+/**
+ * The member Home below the greeting: the space filter, then the widgets the
+ * member turned on, in their order, in the main column and the right rail.
+ * A phone, and a desktop column too narrow for two, stack them in one column.
+ */
 export function HomeMemberSections({
   lang,
   feed,
+  layout,
+  mentions = HOME_MENTIONS_LOADING,
   onRetry,
   onProposalVoted,
 }: {
   lang: Locale;
   feed: MemberHomeFeed;
+  /** The saved layout, normalized. */
+  layout: HomeLayout;
+  /** Unanswered mentions from the chat session. Never blocks the rest. */
+  mentions?: HomeMentionsState;
   onRetry: () => void;
   onProposalVoted: (proposalId: number) => void;
 }) {
   const t = useTranslations('HomeFeed');
   const now = useNow({ updateInterval: 30_000 });
   const [open, setOpen] = useState<MemberHomeProposal | null>(null);
-  const callsThisWeek = useMemo(
-    () => memberHomeCallsThisWeek(feed.calls, now),
-    [feed.calls, now],
-  );
-  const { adventures, allEmpty } = homeWaitingState(feed);
-  const signals = useMemo(
-    () => sortMemberHomeSignals(feed.signals.items),
-    [feed.signals.items],
-  );
+  const [spaces, setSpaces] = useState<ReadonlySet<string>>(() => new Set());
+  const grid = useRef<HTMLDivElement>(null);
+  const columns = resolveHomeColumns(layout, useHomeColumns(grid));
   const failed = new Set(feed.failed);
+  // A space the member left is no longer a filter.
+  const chosen = useMemo(() => {
+    const known = new Set(feed.spaces.map((space) => space.slug));
+    return new Set([...spaces].filter((slug) => known.has(slug)));
+  }, [feed.spaces, spaces]);
+  const spaceFiltered = chosen.size > 0;
+  const clearSpaces = () => setSpaces(new Set());
+
+  const proposals = useMemo(
+    () => filterMemberHomeBySpaces(feed.proposals, chosen),
+    [feed.proposals, chosen],
+  );
+  const waitingMentions = useMemo(
+    () =>
+      spaceFiltered
+        ? mentions.mentions.filter(
+            (mention) =>
+              mention.spaceSlug != null && chosen.has(mention.spaceSlug),
+          )
+        : mentions.mentions,
+    [mentions.mentions, chosen, spaceFiltered],
+  );
+  const adventures = useMemo(
+    () =>
+      memberHomeAdventures({
+        quests: filterMemberHomeBySpaces(feed.quests, chosen),
+        milestones: filterMemberHomeBySpaces(feed.milestones, chosen),
+        tasks: filterMemberHomeBySpaces(feed.tasks, chosen),
+      }),
+    [feed.quests, feed.milestones, feed.tasks, chosen],
+  );
+  const signals = useMemo(
+    () =>
+      rankMemberHomeSignals(
+        filterMemberHomeBySpaces(feed.signals.items, chosen),
+      ),
+    [feed.signals.items, chosen],
+  );
+  const callsThisWeek = useMemo(
+    () =>
+      memberHomeCallsThisWeek(
+        filterMemberHomeBySpaces(feed.calls, chosen),
+        now,
+      ),
+    [feed.calls, chosen, now],
+  );
+
+  const renderWidget = (key: HomeWidgetKey, slot: HomeWidgetSlot) => {
+    switch (key) {
+      case 'waiting-on-you':
+        return (
+          <HomeWaitingWidget
+            key={key}
+            lang={lang}
+            slot={slot}
+            proposals={proposals}
+            proposalsFailed={failed.has('proposals')}
+            mentions={waitingMentions}
+            mentionsStatus={mentions.status}
+            spaceFiltered={spaceFiltered}
+            onClearSpaces={clearSpaces}
+            onRetry={onRetry}
+            onOpenProposal={setOpen}
+            onOpenMention={mentions.open}
+          />
+        );
+      case 'my-adventures':
+        return (
+          <HomeAdventuresWidget
+            key={key}
+            lang={lang}
+            slot={slot}
+            adventures={adventures}
+            failed={{
+              quests: failed.has('quests'),
+              milestones: failed.has('milestones'),
+              tasks: failed.has('tasks'),
+            }}
+            spaceFiltered={spaceFiltered}
+            onClearSpaces={clearSpaces}
+            onRetry={onRetry}
+          />
+        );
+      case 'relevant-signals':
+        return (
+          <HomeSignalsWidget
+            key={key}
+            lang={lang}
+            slot={slot}
+            signals={signals}
+            total={
+              spaceFiltered
+                ? signals.length
+                : Math.max(feed.signals.total, signals.length)
+            }
+            failed={failed.has('signals')}
+            spaceFiltered={spaceFiltered}
+            onClearSpaces={clearSpaces}
+            onRetry={onRetry}
+          />
+        );
+      case 'calls':
+        return (
+          <HomeCallsWidget
+            key={key}
+            lang={lang}
+            slot={slot}
+            calls={callsThisWeek.calls}
+            today={callsThisWeek.today}
+            now={now}
+            failed={failed.has('calls')}
+            spaceFiltered={spaceFiltered}
+            onClearSpaces={clearSpaces}
+            onRetry={onRetry}
+          />
+        );
+      case 'across-the-platform':
+        return (
+          <HomePlatformWidget
+            key={key}
+            lang={lang}
+            slot={slot}
+            items={feed.acrossPlatform ?? []}
+            failed={failed.has('platform')}
+            onRetry={onRetry}
+          />
+        );
+    }
+  };
+
+  const showRail = columns.rail.length > 0;
   return (
     <>
-      <HomeYourSpaces lang={lang} spaces={feed.spaces} />
-      <section
-        className="flex min-w-0 flex-col gap-6"
-        aria-labelledby={WAITING_ON_YOU_ID}
-      >
-        <h2
-          id={WAITING_ON_YOU_ID}
-          className="text-[28px] font-normal leading-tight text-foreground"
-          style={HOME_HEADING_FONT}
-        >
-          {t('waitingOnYou')}
-        </h2>
-        {allEmpty ? (
-          <p
-            className="flex items-center gap-2 text-[13px] text-muted-foreground"
-            data-testid="home-nothing-waiting"
-          >
-            <CircleCheck className="size-4" strokeWidth={1.5} aria-hidden />
-            {t('nothingWaiting')}
-          </p>
-        ) : (
-          <HomeProposalsSection
-            lang={lang}
-            proposals={feed.proposals}
-            loading={false}
-            failed={failed.has('proposals')}
-            onRetry={onRetry}
-            onOpen={setOpen}
-          />
-        )}
-      </section>
-      {allEmpty ? null : (
-        <HomeAdventuresSection
-          lang={lang}
-          adventures={adventures}
-          failed={{
-            quests: failed.has('quests'),
-            milestones: failed.has('milestones'),
-            tasks: failed.has('tasks'),
-          }}
-          loading={false}
-          onRetry={onRetry}
-        />
-      )}
-      <HomeCallsSection
+      <HomeSpaceFilter
         lang={lang}
-        calls={callsThisWeek.calls}
-        today={callsThisWeek.today}
-        now={now}
-        loading={false}
-        failed={failed.has('calls')}
-        onRetry={onRetry}
+        spaces={feed.spaces}
+        selected={chosen}
+        onChange={setSpaces}
       />
-      {allEmpty ? null : (
-        <HomeSignalsSection
-          lang={lang}
-          signals={signals}
-          total={feed.signals.total}
-          loading={false}
-          failed={failed.has('signals')}
-          onRetry={onRetry}
-          onVoted={async () => onRetry()}
-        />
-      )}
+      <div
+        ref={grid}
+        className={cn(
+          'flex min-w-0 flex-col gap-10',
+          showRail && 'lg:flex-row lg:items-start lg:gap-6',
+        )}
+        data-testid="home-widgets"
+        data-home-columns={showRail ? 'two' : 'one'}
+      >
+        {columns.main.length === 0 && !showRail ? (
+          <p
+            className="border border-border bg-card px-5 py-7 text-center text-[13px] text-muted-foreground"
+            data-testid="home-all-hidden"
+          >
+            {t('allWidgetsHidden')}
+          </p>
+        ) : null}
+        {columns.main.length > 0 || showRail ? (
+          <div
+            className="flex min-w-0 flex-1 flex-col gap-10"
+            data-testid="home-main-column"
+          >
+            {columns.main.map((key) => renderWidget(key, 'main'))}
+          </div>
+        ) : null}
+        {showRail ? (
+          <aside
+            className="flex w-full min-w-0 flex-col gap-10 lg:w-[min(22rem,36%)] lg:shrink-0"
+            aria-label={t('railWidgetsLabel')}
+            data-testid="home-rail-column"
+          >
+            {columns.rail.map((key) => renderWidget(key, 'rail'))}
+          </aside>
+        ) : null}
+      </div>
       {open ? (
         <HomeProposalModal
           lang={lang}
@@ -260,26 +368,35 @@ export function HomeMemberSections({
 function HomeSkeleton() {
   return (
     <div className="flex min-w-0 flex-col gap-10" aria-busy="true">
-      <div className="flex gap-4 overflow-hidden" aria-hidden>
-        {[0, 1, 2, 3].map((index) => (
+      <div className="flex gap-2 overflow-hidden" aria-hidden>
+        <div className="h-[38px] w-32 shrink-0 animate-pulse border border-border bg-muted" />
+        {[0, 1, 2, 3, 4].map((index) => (
           <div
             key={index}
-            className="h-[67px] w-[292px] shrink-0 animate-pulse border border-border bg-muted"
+            className="size-[38px] shrink-0 animate-pulse border border-border bg-muted"
           />
         ))}
       </div>
-      <HomeRowsSkeleton rowHeight={111} />
-      <HomeRowsSkeleton rowHeight={113} />
-      <HomeRowsSkeleton rowHeight={82} />
-      <HomeRowsSkeleton rowHeight={159} />
+      <div className="flex min-w-0 flex-col gap-10 lg:flex-row lg:items-start lg:gap-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-10">
+          <HomeRowsSkeleton rowHeight={84} />
+          <HomeRowsSkeleton rowHeight={96} />
+          <HomeRowsSkeleton rows={2} rowHeight={104} />
+        </div>
+        <div className="flex w-full min-w-0 flex-col gap-10 lg:w-[min(22rem,36%)] lg:shrink-0">
+          <HomeRowsSkeleton rowHeight={88} />
+          <HomeRowsSkeleton rows={2} rowHeight={96} />
+        </div>
+      </div>
     </div>
   );
 }
 
 /**
- * Signed-in Home (01d): greeting, your spaces, what is waiting on you, My
- * adventures, calls this week and signals this week, all from spaces you
- * belong to. A person in no space gets the new-user Home (03).
+ * Signed-in Home: the greeting, the space filter, and the widgets the member
+ * arranged (Waiting on you, My adventures, Relevant signals, Calls, Across
+ * the platform). CUSTOMIZE HOME opens the layout sheet. A person in no space
+ * gets the new-user Home (03), which has no layout to customize.
  */
 export function HomeFeedPage({ lang }: { lang: Locale }) {
   const tMember = useTranslations('MemberHome');
@@ -290,12 +407,20 @@ export function HomeFeedPage({ lang }: { lang: Locale }) {
     retry,
     refreshFeed,
     markVoted,
+    saveLayout,
     greetingName,
     personSlug,
   } = useHomeGate(lang);
   const greetingKey = useHomeGreetingKey();
   const name = greetingName || tMember('fallbackName');
   const isNewUser = Boolean(feed && feed.spaces.length === 0);
+  const isMember = Boolean(feed) && !isNewUser;
+  const [customizing, setCustomizing] = useState(false);
+  const layout = useMemo(
+    () => normalizeHomeLayout(feed?.homeLayout),
+    [feed?.homeLayout],
+  );
+  const { mentions, node: mentionsNode } = useHomeMentions(lang, isMember);
   useHashTarget(Boolean(feed));
 
   if (
@@ -316,12 +441,32 @@ export function HomeFeedPage({ lang }: { lang: Locale }) {
       connections={connections}
       chatSpaceSlug={feed?.chatSpaceSlug ?? null}
     >
-      <div className="flex min-w-0 flex-col gap-10">
+      <div className="flex min-w-0 flex-col gap-8">
         <HomeGreeting
           lang={lang}
           title={isNewUser ? t('newUserGreeting', { name }) : greeting}
           connections={connections}
           connectionsReady={Boolean(feed)}
+          actions={
+            isMember ? (
+              <Button
+                type="button"
+                variant="outline"
+                aria-haspopup="dialog"
+                aria-label={t('customizeHome')}
+                onClick={() => setCustomizing(true)}
+                className="px-3 sm:px-4"
+                data-testid="home-customize-open"
+              >
+                <SlidersHorizontal
+                  className="size-3.5"
+                  strokeWidth={1.5}
+                  aria-hidden
+                />
+                <span className="hidden sm:inline">{t('customizeHome')}</span>
+              </Button>
+            ) : undefined
+          }
         />
         {!feed ? (
           <HomeSkeleton />
@@ -334,11 +479,22 @@ export function HomeFeedPage({ lang }: { lang: Locale }) {
           <HomeMemberSections
             lang={lang}
             feed={feed}
+            layout={layout}
+            mentions={mentions}
             onRetry={refreshFeed}
             onProposalVoted={markVoted}
           />
         )}
       </div>
+      {mentionsNode}
+      {isMember ? (
+        <HomeCustomizeSheet
+          open={customizing}
+          onOpenChange={setCustomizing}
+          layout={layout}
+          onSave={saveLayout}
+        />
+      ) : null}
     </HomeShell>
   );
 }

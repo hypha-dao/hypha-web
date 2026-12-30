@@ -102,7 +102,8 @@ export function useHomeGate(lang: Locale) {
   const { isAuthenticated, isLoading: authLoading, user } = useAuthentication();
   const { isLoadingJwt } = useJwt();
   const { person, isLoading: personLoading, meError, revalidate } = useMe();
-  const { feed, error, isLoading, retry, markVoted } = useHomeFeed();
+  const { feed, error, isLoading, retry, markVoted, saveLayout } =
+    useHomeFeed();
   const resolved: MemberHomePhase = resolveMemberHomePhase({
     authLoading,
     jwtLoading: isLoadingJwt,
@@ -137,6 +138,7 @@ export function useHomeGate(lang: Locale) {
     },
     refreshFeed: retry,
     markVoted,
+    saveLayout,
     greetingName,
     personSlug: feed?.person.slug ?? person?.slug ?? null,
   };

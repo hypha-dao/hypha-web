@@ -4,22 +4,37 @@ import {
   type CSSProperties,
   type ComponentType,
   type ReactNode,
-  useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, LayoutGrid } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  LayoutGrid,
+} from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useTranslations } from 'next-intl';
+import type {
+  HomeWidgetKey,
+  HomeWidgetSlot,
+} from '@hypha-platform/core/home-layout';
 import {
+  memberHomeLoadMore,
   memberHomeSpaceMonogram,
   type MemberHomeSpaceFilterOption,
 } from '@hypha-platform/core/member-home-feed';
 import type { MemberSpaceLogo } from '@hypha-platform/core/member-intelligence';
 import { resolveSpaceDisplayLogoUrl } from '@hypha-platform/epics';
-import { Combobox, ExpandableToolbarSearch } from '@hypha-platform/ui';
+import {
+  Combobox,
+  ExpandableToolbarSearch,
+  ScrollableTabsList,
+  Tabs,
+  TabsTrigger,
+} from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
 import './home-feed.css';
@@ -28,7 +43,7 @@ export const HOME_HEADING_FONT: CSSProperties = {
   fontFamily: 'var(--font-family-heading)',
 };
 
-/** Uppercase 11px tracked label used by SEE ALL, OPEN QUEST, ADD TO CALENDAR. */
+/** Uppercase 11px tracked label used by SEE ALL, LOAD MORE, ADD TO CALENDAR. */
 export const HOME_ACTION_TEXT =
   'text-[11px] font-semibold uppercase leading-none tracking-[0.12em]';
 
@@ -154,11 +169,14 @@ export function HomeSectionHeader({
   title,
   icon: Icon,
   seeAllHref,
+  seeAllLabel,
 }: {
   id: string;
   title: string;
   icon?: ComponentType<{ className?: string; strokeWidth?: number }>;
   seeAllHref?: string;
+  /** Replaces SEE ALL, for a link that goes somewhere else (EXPLORE). */
+  seeAllLabel?: string;
 }) {
   const t = useTranslations('HomeFeed');
   return (
@@ -181,124 +199,400 @@ export function HomeSectionHeader({
             'shrink-0 text-foreground hover:underline',
           )}
         >
-          {t('seeAll')}
+          {seeAllLabel ?? t('seeAll')}
         </Link>
       ) : null}
     </div>
   );
 }
 
+/** Rows a Home list shows before "Load more", and how many each press adds. */
+export const HOME_LIST_INITIAL = 3;
+export const HOME_LOAD_MORE_STEP = 10;
+
 /**
- * Viewport height that shows `visible` whole items and `peek` pixels of the
- * next one. Null when the list has no more items than that, so it shows whole.
+ * A Home widget: its heading (with the stable id `#waiting-on-you` and the
+ * rest link to), one line that says what it lists, and the list.
  */
-export function homeScrollViewportHeight(
-  items: ReadonlyArray<{ top: number; height: number }>,
-  visible: number,
-  peek: number,
-): number | null {
-  if (visible < 1 || items.length <= visible) return null;
-  const last = items[visible - 1]!;
-  return Math.ceil(last.top + last.height + peek);
+export function HomeWidget({
+  id,
+  widget,
+  slot,
+  title,
+  icon,
+  subtitle,
+  seeAllHref,
+  seeAllLabel,
+  children,
+}: {
+  id: string;
+  widget: HomeWidgetKey;
+  slot: HomeWidgetSlot;
+  title: string;
+  icon?: ComponentType<{ className?: string; strokeWidth?: number }>;
+  subtitle?: string;
+  seeAllHref?: string;
+  seeAllLabel?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      className="flex min-w-0 flex-col gap-3"
+      aria-labelledby={id}
+      data-testid={`home-widget-${widget}`}
+      data-home-slot={slot}
+    >
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <HomeSectionHeader
+          id={id}
+          title={title}
+          icon={icon}
+          seeAllHref={seeAllHref}
+          seeAllLabel={seeAllLabel}
+        />
+        {subtitle ? (
+          <p className="text-[12px] text-muted-foreground">{subtitle}</p>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const HOME_ROW =
+  'home-row craft-card-interactive group relative -mt-px flex w-full min-w-0 items-center gap-4 text-left hover:z-[1] focus-visible:z-[2] focus-visible:outline-none data-[selected=true]:z-[1]';
+
+/**
+ * Rows share their hairline: each one sits a pixel over the row above, and
+ * the list makes room for the first. A hovered row shows its full border.
+ */
+export const HOME_ROW_LIST = 'flex min-w-0 flex-col pt-px';
+
+/**
+ * One clickable row of a Home list: the whole row is the link or the button,
+ * with the platform card hover and a quiet chevron. No buttons inside it.
+ */
+export function HomeRow({
+  href,
+  newTab = false,
+  onClick,
+  selected = false,
+  slot,
+  testId,
+  label,
+  children,
+}: {
+  /** A link row. Without it the row is a button that calls `onClick`. */
+  href?: string;
+  newTab?: boolean;
+  onClick?: () => void;
+  /** The row whose panel is open beside the list. */
+  selected?: boolean;
+  slot: HomeWidgetSlot;
+  testId: string;
+  /** Accessible name, when the row's own text is not enough. */
+  label?: string;
+  children: ReactNode;
+}) {
+  const className = cn(
+    HOME_ROW,
+    slot === 'rail' ? 'gap-3 px-4 py-3.5' : 'px-5 py-4',
+  );
+  const body = (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col gap-2">{children}</span>
+      <ChevronRight
+        className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground group-data-[selected=true]:text-foreground"
+        strokeWidth={1.5}
+        aria-hidden
+      />
+    </>
+  );
+  if (href) {
+    return (
+      <Link
+        href={href}
+        target={newTab ? '_blank' : undefined}
+        rel={newTab ? 'noopener noreferrer' : undefined}
+        aria-label={label}
+        data-testid={testId}
+        className={className}
+      >
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      aria-pressed={selected || undefined}
+      data-selected={selected ? 'true' : undefined}
+      data-testid={testId}
+      className={className}
+    >
+      {body}
+    </button>
+  );
+}
+
+/** The line above a row's title: space, tag, time. Wraps on a narrow column. */
+export function HomeRowMeta({ children }: { children: ReactNode }) {
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[12px] text-muted-foreground">
+      {children}
+    </span>
+  );
+}
+
+export function HomeRowTitle({
+  slot,
+  children,
+}: {
+  slot: HomeWidgetSlot;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      data-testid="home-row-title"
+      className={cn(
+        'line-clamp-2 min-w-0 font-medium text-foreground',
+        slot === 'rail' ? 'text-[14px] leading-snug' : 'text-[15px]',
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** A thin bar and what it counts: tasks done, or the milestone reached. */
+export function HomeRowProgress({
+  percent,
+  label,
+  slot,
+}: {
+  percent: number;
+  label: string;
+  slot: HomeWidgetSlot;
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <span
+        className={cn(
+          'block h-1 shrink-0 overflow-hidden bg-secondary',
+          slot === 'rail' ? 'w-20' : 'w-[180px] max-w-[40%]',
+        )}
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+      >
+        <span
+          className="block h-full bg-primary"
+          style={{ width: `${percent}%` }}
+        />
+      </span>
+      <span className="min-w-0 truncate text-[12px] text-muted-foreground">
+        {label}
+      </span>
+    </span>
+  );
 }
 
 /**
- * A clipped list with a paper fade at the bottom and a thin scrollbar. The
- * fade hides once the list is scrolled to its end or does not overflow.
- * With `visibleItems`, the height follows the rendered rows so exactly that
- * many show whole, with the next one peeking; when no more rows than that
- * render, the list is not capped. `maxHeight` holds until the rows are measured.
+ * A Home list that shows a few whole rows and grows with LOAD N MORE. No
+ * clipped scroll box: every row on screen is whole, and the footer says how
+ * many of the total are showing. `resetKey` (a filter) starts it over.
  */
-export function HomeScrollList({
-  maxHeight,
-  visibleItems,
-  peek = 48,
-  children,
-  className,
+export function HomeLoadMoreList<T>({
+  items,
+  itemKey,
+  renderItem,
   label,
+  initial = HOME_LIST_INITIAL,
+  step = HOME_LOAD_MORE_STEP,
+  resetKey = '',
+  framed = false,
 }: {
-  maxHeight: number;
-  visibleItems?: number;
-  peek?: number;
-  children: ReactNode;
-  className?: string;
+  items: readonly T[];
+  itemKey: (item: T) => string;
+  renderItem: (item: T) => ReactNode;
+  /** Names the list for assistive tech. */
   label: string;
+  initial?: number;
+  step?: number;
+  resetKey?: string;
+  /** Rows without their own border, inside one frame (the Calls rows). */
+  framed?: boolean;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState(false);
-  const [measured, setMeasured] = useState<number | 'fits' | null>(null);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const update = () => {
-      if (visibleItems) {
-        const list = node.firstElementChild as HTMLElement | null;
-        const rows = list ? (Array.from(list.children) as HTMLElement[]) : [];
-        const height = homeScrollViewportHeight(
-          rows.map((row) => ({
-            top: row.offsetTop - (list?.offsetTop ?? 0),
-            height: row.offsetHeight,
-          })),
-          visibleItems,
-          peek,
-        );
-        setMeasured(height === null ? 'fits' : height > 0 ? height : null);
-      }
-      setMore(node.scrollTop + node.clientHeight < node.scrollHeight - 2);
-    };
-    update();
-    node.addEventListener('scroll', update, { passive: true });
-    const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
-    observer?.observe(node);
-    const list = node.firstElementChild;
-    if (list) observer?.observe(list);
-    // Polling can swap rows without changing the list's height, so the rows
-    // are watched one by one, and added or removed rows trigger a measure.
-    const rows = visibleItems && list ? list.children : null;
-    if (rows) for (const row of Array.from(rows)) observer?.observe(row);
-    const swaps =
-      rows && list && typeof MutationObserver !== 'undefined'
-        ? new MutationObserver((records) => {
-            for (const record of records) {
-              for (const added of Array.from(record.addedNodes)) {
-                if (added instanceof Element) observer?.observe(added);
-              }
-              for (const removed of Array.from(record.removedNodes)) {
-                if (removed instanceof Element) observer?.unobserve(removed);
-              }
-            }
-            update();
-          })
-        : null;
-    if (list) swaps?.observe(list, { childList: true });
-    return () => {
-      node.removeEventListener('scroll', update);
-      observer?.disconnect();
-      swaps?.disconnect();
-    };
-  }, [peek, visibleItems]);
+  const t = useTranslations('HomeFeed');
+  const [state, setState] = useState({ shown: initial, resetKey });
+  const shown = state.resetKey === resetKey ? state.shown : initial;
+  const { visible, next } = memberHomeLoadMore(items.length, shown, step);
+  const canCollapse = next === 0 && visible > initial;
   return (
-    <div className={cn('relative min-w-0', className)}>
-      <div
-        ref={ref}
-        role="region"
+    <div className="flex min-w-0 flex-col" data-testid="home-load-more-list">
+      <ul
         aria-label={label}
-        tabIndex={0}
-        className="home-scroll relative overflow-y-auto focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        style={{
-          maxHeight: measured === 'fits' ? undefined : measured ?? maxHeight,
-        }}
+        className={
+          framed
+            ? 'flex min-w-0 flex-col border border-border bg-card px-4 sm:px-5'
+            : HOME_ROW_LIST
+        }
       >
-        {children}
-      </div>
-      {more ? (
-        <div
-          aria-hidden
-          className="home-scroll-fade pointer-events-none absolute inset-x-0 bottom-0 h-9"
-        />
+        {items.slice(0, visible).map((item) => (
+          <li
+            key={itemKey(item)}
+            className={
+              framed
+                ? 'block border-b border-border last:border-b-0 [&>*]:border-b-0'
+                : 'contents'
+            }
+          >
+            {renderItem(item)}
+          </li>
+        ))}
+      </ul>
+      {items.length > initial ? (
+        <div className="-mt-px flex min-w-0 items-center justify-between gap-3 border border-border bg-muted/40 px-5 py-3">
+          <p
+            className="text-[12px] text-muted-foreground"
+            aria-live="polite"
+            data-testid="home-load-more-count"
+          >
+            {t('showingCount', { shown: visible, total: items.length })}
+          </p>
+          {next > 0 ? (
+            <button
+              type="button"
+              onClick={() => setState({ shown: visible + next, resetKey })}
+              className={cn(
+                HOME_ACTION_TEXT,
+                'inline-flex items-center gap-1.5 text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+              )}
+              data-testid="home-load-more"
+            >
+              {t('loadMore', { count: next })}
+              <ArrowDown className="size-3" strokeWidth={1.5} aria-hidden />
+            </button>
+          ) : canCollapse ? (
+            <button
+              type="button"
+              onClick={() => setState({ shown: initial, resetKey })}
+              className={cn(
+                HOME_ACTION_TEXT,
+                'inline-flex items-center gap-1.5 text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+              )}
+              data-testid="home-show-less"
+            >
+              {t('showLess')}
+              <ArrowUp className="size-3" strokeWidth={1.5} aria-hidden />
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The filter above a Home list, with a count on each choice. The same switch
+ * tabs as the My adventures page and the space screens.
+ */
+export function HomeFilterTabs<K extends string>({
+  value,
+  onChange,
+  tabs,
+  label,
+  testId,
+}: {
+  value: K;
+  onChange: (value: K) => void;
+  tabs: ReadonlyArray<{ key: K; label: string; count?: number }>;
+  label: string;
+  testId: string;
+}) {
+  return (
+    <Tabs
+      value={value}
+      onValueChange={(next) => {
+        const tab = tabs.find((candidate) => candidate.key === next);
+        if (tab) onChange(tab.key);
+      }}
+      className="w-full min-w-0"
+    >
+      <ScrollableTabsList
+        triggerVariant="switch"
+        aria-label={label}
+        data-testid={testId}
+      >
+        {tabs.map((tab) => (
+          <TabsTrigger
+            key={tab.key}
+            value={tab.key}
+            variant="switch"
+            data-testid={`${testId}-${tab.key}`}
+          >
+            <span className="inline-flex items-center gap-1">
+              <span>{tab.label}</span>
+              {tab.count == null ? null : (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  ({tab.count})
+                </span>
+              )}
+            </span>
+          </TabsTrigger>
+        ))}
+      </ScrollableTabsList>
+    </Tabs>
+  );
+}
+
+/** What a widget says when it has nothing to list, with an optional way on. */
+export function HomeWidgetEmpty({
+  children,
+  action,
+  testId,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+  testId?: string;
+}) {
+  return (
+    <div
+      className="flex min-w-0 flex-col items-center gap-3 border border-border bg-card px-5 py-7 text-center"
+      data-testid={testId}
+    >
+      <p className="text-[13px] text-muted-foreground">{children}</p>
+      {action ?? null}
+    </div>
+  );
+}
+
+/** A quiet text action: CLEAR FILTER, EXPLORE NETWORK. A link or a button. */
+export function HomeTextAction({
+  href,
+  onClick,
+  children,
+}: {
+  href?: string;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  const className = cn(
+    HOME_ACTION_TEXT,
+    'inline-flex items-center gap-1.5 text-foreground hover:underline',
+  );
+  return href ? (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} className={className}>
+      {children}
+    </button>
   );
 }
 

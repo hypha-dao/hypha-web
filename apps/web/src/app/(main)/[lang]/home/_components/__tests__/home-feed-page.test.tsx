@@ -2,30 +2,55 @@
 import * as React from 'react';
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HomeLayoutInput } from '@hypha-platform/core/home-layout';
 import type { MemberHomeFeed } from '@hypha-platform/core/member-home-feed';
 
 import {
   FIXED_NOW,
   MockLink,
+  closedChatPanel,
   homeCall,
   homeFeed,
+  homeMention,
   homeMilestone,
+  homePlatformCall,
+  homePlatformSignal,
+  homeProposal,
   homeQuest,
   homeSignal,
+  homeSpace,
   homeTask,
   translate,
 } from './home-test-utils';
 
+type MentionsStatus = 'loading' | 'ready' | 'unavailable';
+
 const gate = vi.hoisted(() => ({
   phase: 'ready' as string,
   feed: null as MemberHomeFeed | null,
+  saveLayout: null as null | ((layout: unknown) => Promise<void>),
 }));
+const mentions = vi.hoisted(() => ({
+  enabled: [] as boolean[],
+  status: 'ready' as 'loading' | 'ready' | 'unavailable',
+  list: [] as unknown[],
+  opened: [] as string[],
+}));
+const panel = vi.hoisted(() => ({
+  current: {
+    open: false,
+    mode: 'space' as 'space' | 'coherence',
+    coherenceRoomId: null as string | null,
+  },
+}));
+const modal = vi.hoisted(() => ({ opened: [] as string[] }));
 
 vi.mock('next-intl', () => ({
   useTranslations: () => translate,
@@ -35,24 +60,23 @@ vi.mock('next-intl', () => ({
     relativeTime: () => '12m ago',
     dateTime: () => '5:30 PM',
     dateTimeRange: () => '4:00–5:00 PM',
+    number: (value: number) => String(value),
   }),
 }));
 vi.mock('next/link', () => ({ default: MockLink }));
 vi.mock('next-themes', () => ({
   useTheme: () => ({ resolvedTheme: 'light' }),
 }));
-vi.mock('@hypha-platform/epics', () => ({
-  SPACE_SECTION_NAV_ICONS: {
-    agreements: () => <svg data-testid="section-icon-agreements" />,
-    quests: () => <svg data-testid="section-icon-quests" />,
-    coherence: () => <svg data-testid="section-icon-coherence" />,
-    calendar: () => <svg data-testid="section-icon-calendar" />,
-  },
-  resolveSpaceDisplayLogoUrl: () => null,
-  getDhoPathOverview: (lang: string, slug: string) =>
-    `/${lang}/dho/${slug}/overview`,
-  readRecentSpaceSlugs: () => [],
-  subscribeRecentSpaceSlugs: () => () => undefined,
+vi.mock(
+  '@hypha-platform/epics',
+  async () => (await import('./home-test-utils')).homeEpicsStubs,
+);
+vi.mock(
+  '@hypha-platform/ui',
+  async () => (await import('./home-test-utils')).homeUiStubs,
+);
+vi.mock('@hypha-platform/epics/panel-context', () => ({
+  useHumanChatPanel: () => panel.current,
 }));
 vi.mock('@hypha-platform/epics/safe-image-url', () => ({
   isSafeImageUrl: () => true,
@@ -85,6 +109,7 @@ vi.mock('next/dynamic', async () => {
 vi.mock('@hypha-platform/core/client', () => ({
   DOCUMENT_LABEL_BADGE_KEYS: {},
   normalizeProposalDocumentLabel: (label?: string) => label ?? null,
+  isSignalDueOverdue: (due: Date, now: number) => due.getTime() < now,
   spaceQuestDetailHref: (
     lang: string,
     space: string,
@@ -99,6 +124,8 @@ vi.mock('../home-shell', () => ({
     retry: () => undefined,
     refreshFeed: () => undefined,
     markVoted: () => undefined,
+    saveLayout: (layout: unknown) =>
+      gate.saveLayout ? gate.saveLayout(layout) : Promise.resolve(),
     greetingName: 'Vlad',
     personSlug: 'vlad',
   }),
@@ -111,25 +138,35 @@ vi.mock('../home-shell', () => ({
   ),
   useHomeOpenChat: () => async () => false,
 }));
-vi.mock('../home-signals', () => ({
-  HomeSignalsSection: ({
-    total,
-    signals,
-  }: {
-    total: number;
-    signals: Array<{ id: number; title: string }>;
-  }) => (
-    <section>
-      <h2 id="new-signals">{`signalsThisWeekTitle:${total}`}</h2>
-      {signals.map((signal) => (
-        <p key={signal.id} data-testid="home-signal-title">
-          {signal.title}
-        </p>
-      ))}
-    </section>
-  ),
+// The reader of the chat session is tested in epics; here it is whatever the
+// test says: ready with mentions, still loading, or unavailable.
+vi.mock('../home-mentions-loader', () => ({
+  HOME_MENTIONS_LOADING: {
+    status: 'loading',
+    mentions: [],
+    open: () => false,
+  },
+  useHomeMentions: (_lang: string, enabled: boolean) => {
+    mentions.enabled.push(enabled);
+    return {
+      mentions: {
+        status: mentions.status,
+        mentions: mentions.list,
+        open: (id: string) => {
+          mentions.opened.push(id);
+          return true;
+        },
+      },
+      node: null,
+    };
+  },
 }));
-vi.mock('../home-proposal-modal', () => ({ HomeProposalModal: () => null }));
+vi.mock('../home-proposal-modal', () => ({
+  HomeProposalModal: ({ documentSlug }: { documentSlug: string }) => {
+    modal.opened.push(documentSlug);
+    return <div data-testid="home-proposal-modal">{documentSlug}</div>;
+  },
+}));
 vi.mock('../use-home-feed', () => ({
   useHomeRecommendations: () => ({
     recommendations: {
@@ -161,32 +198,833 @@ function sectionIds() {
     .filter(Boolean);
 }
 
+/** Widget keys in a column, top to bottom. */
+function widgetsIn(column: 'home-main-column' | 'home-rail-column') {
+  const node = screen.queryByTestId(column);
+  if (!node) return null;
+  return Array.from(node.querySelectorAll('[data-testid^="home-widget-"]')).map(
+    (widget) => widget.getAttribute('data-testid')!.replace('home-widget-', ''),
+  );
+}
+
+const widget = (key: string) => screen.getByTestId(`home-widget-${key}`);
+const titlesIn = (key: string) =>
+  within(widget(key))
+    .queryAllByTestId('home-row-title')
+    .map((title) => title.textContent);
+const columns = () =>
+  screen.getByTestId('home-widgets').getAttribute('data-home-columns');
+
+function setLayout(homeLayout: HomeLayoutInput | null, feed = homeFeed()) {
+  gate.feed = { ...feed, homeLayout };
+}
+
+/** A phone: the desktop media query does not match. */
+function onPhone() {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })),
+  );
+}
+
+/** A desktop whose Home column was measured at `width` (chat drawer open). */
+function withColumnWidth(width: number) {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(
+        private readonly callback: (
+          entries: Array<{ contentRect: { width: number } }>,
+        ) => void,
+      ) {}
+      observe() {
+        this.callback([{ contentRect: { width } }]);
+      }
+      disconnect() {}
+    },
+  );
+}
+
+const ALTERNATE: HomeLayoutInput = {
+  order: [
+    'my-adventures',
+    'calls',
+    'across-the-platform',
+    'waiting-on-you',
+    'relevant-signals',
+  ],
+  hidden: ['relevant-signals'],
+  rail: ['waiting-on-you'],
+  hiddenMobile: [],
+};
+
 describe('HomeFeedPage', () => {
   beforeEach(() => {
     gate.phase = 'ready';
     gate.feed = homeFeed();
+    gate.saveLayout = null;
+    mentions.enabled = [];
+    mentions.status = 'ready';
+    mentions.list = [];
+    mentions.opened = [];
+    panel.current = closedChatPanel();
+    modal.opened = [];
   });
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
     window.history.replaceState(null, '', window.location.pathname);
   });
 
-  it('renders the member Home with My adventures right after Proposals and no opportunities', () => {
-    render(<HomeFeedPage lang="en" />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'greetingAfternoon:{"name":"Vlad"}',
+  describe('layout', () => {
+    it('renders the default layout: three widgets in the main column, two in the rail', () => {
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+        'greetingAfternoon:{"name":"Vlad"}',
+      );
+      expect(columns()).toBe('two');
+      expect(widgetsIn('home-main-column')).toEqual([
+        'waiting-on-you',
+        'my-adventures',
+        'relevant-signals',
+      ]);
+      expect(widgetsIn('home-rail-column')).toEqual([
+        'calls',
+        'across-the-platform',
+      ]);
+      expect(widget('calls').getAttribute('data-home-slot')).toBe('rail');
+      expect(widget('waiting-on-you').getAttribute('data-home-slot')).toBe(
+        'main',
+      );
+      expect(sectionIds()).toEqual([
+        'waiting-on-you',
+        'my-adventures',
+        'relevant-signals',
+        'calls',
+        'across-the-platform',
+      ]);
+    });
+
+    it('has no subtitle under the greeting and no jump links', () => {
+      render(<HomeFeedPage lang="en" />);
+      const header = screen
+        .getByRole('heading', { level: 1 })
+        .closest('header')!;
+      expect(header.querySelector('p')).toBeNull();
+      expect(screen.queryByText('greetingSubtitle')).toBeNull();
+      expect(document.querySelector('a[href^="#"]')).toBeNull();
+    });
+
+    it("applies the member's saved order, columns and hidden widgets", () => {
+      setLayout(ALTERNATE);
+      render(<HomeFeedPage lang="en" />);
+      expect(widgetsIn('home-main-column')).toEqual([
+        'my-adventures',
+        'calls',
+        'across-the-platform',
+      ]);
+      expect(widgetsIn('home-rail-column')).toEqual(['waiting-on-you']);
+      expect(screen.queryByTestId('home-widget-relevant-signals')).toBeNull();
+      expect(widget('calls').getAttribute('data-home-slot')).toBe('main');
+      expect(widget('waiting-on-you').getAttribute('data-home-slot')).toBe(
+        'rail',
+      );
+    });
+
+    it('drops the rail and gives the main column the width when the rail is empty', () => {
+      setLayout({ order: null, hidden: [], rail: [], hiddenMobile: [] });
+      render(<HomeFeedPage lang="en" />);
+      expect(columns()).toBe('one');
+      expect(screen.queryByTestId('home-rail-column')).toBeNull();
+      expect(widgetsIn('home-main-column')).toHaveLength(5);
+    });
+
+    it('drops the rail when every rail widget is hidden', () => {
+      setLayout({
+        order: null,
+        hidden: ['calls', 'across-the-platform'],
+        rail: ['calls', 'across-the-platform'],
+        hiddenMobile: [],
+      });
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-rail-column')).toBeNull();
+      expect(widgetsIn('home-main-column')).toEqual([
+        'waiting-on-you',
+        'my-adventures',
+        'relevant-signals',
+      ]);
+    });
+
+    it('stacks a phone in the saved order, without the widgets hidden on mobile', () => {
+      onPhone();
+      setLayout({
+        order: [
+          'calls',
+          'waiting-on-you',
+          'across-the-platform',
+          'my-adventures',
+          'relevant-signals',
+        ],
+        hidden: [],
+        rail: ['calls', 'across-the-platform'],
+        hiddenMobile: ['across-the-platform'],
+      });
+      render(<HomeFeedPage lang="en" />);
+      expect(columns()).toBe('one');
+      expect(screen.queryByTestId('home-rail-column')).toBeNull();
+      expect(widgetsIn('home-main-column')).toEqual([
+        'calls',
+        'waiting-on-you',
+        'my-adventures',
+        'relevant-signals',
+      ]);
+      // A rail widget is laid out for the full width when it stacks.
+      expect(widget('calls').getAttribute('data-home-slot')).toBe('main');
+    });
+
+    it('stacks a desktop column narrowed by the chat drawer, keeping mobile-only hides on screen', () => {
+      withColumnWidth(640);
+      setLayout({
+        order: null,
+        hidden: [],
+        rail: ['calls', 'across-the-platform'],
+        hiddenMobile: ['across-the-platform'],
+      });
+      render(<HomeFeedPage lang="en" />);
+      expect(columns()).toBe('one');
+      expect(widgetsIn('home-main-column')).toEqual([
+        'waiting-on-you',
+        'my-adventures',
+        'relevant-signals',
+        'calls',
+        'across-the-platform',
+      ]);
+    });
+
+    it('keeps two columns on a desktop column that is wide enough', () => {
+      withColumnWidth(1100);
+      render(<HomeFeedPage lang="en" />);
+      expect(columns()).toBe('two');
+      expect(widgetsIn('home-rail-column')).toEqual([
+        'calls',
+        'across-the-platform',
+      ]);
+    });
+
+    it('falls back to the default layout when the saved one is unreadable', () => {
+      setLayout('garbage' as unknown as HomeLayoutInput);
+      render(<HomeFeedPage lang="en" />);
+      expect(widgetsIn('home-main-column')).toEqual([
+        'waiting-on-you',
+        'my-adventures',
+        'relevant-signals',
+      ]);
+      cleanup();
+      setLayout({ order: ['retired-widget'], rail: ['nope'] });
+      render(<HomeFeedPage lang="en" />);
+      expect(widgetsIn('home-main-column')).toEqual([
+        'waiting-on-you',
+        'my-adventures',
+        'relevant-signals',
+        'calls',
+        'across-the-platform',
+      ]);
+    });
+
+    it('says how to bring widgets back when all of them are hidden', () => {
+      setLayout({
+        order: null,
+        hidden: [
+          'waiting-on-you',
+          'my-adventures',
+          'relevant-signals',
+          'calls',
+          'across-the-platform',
+        ],
+        rail: null,
+        hiddenMobile: [],
+      });
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.getByTestId('home-all-hidden').textContent).toBe(
+        'allWidgetsHidden',
+      );
+      expect(screen.queryByTestId('home-main-column')).toBeNull();
+      expect(screen.getByTestId('home-customize-open')).toBeTruthy();
+    });
+  });
+
+  describe('Customize Home', () => {
+    it('opens the sheet from the greeting header', () => {
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-customize-sheet')).toBeNull();
+      const open = screen.getByTestId('home-customize-open');
+      expect(open.closest('header')).not.toBeNull();
+      expect(open.textContent).toBe('customizeHome');
+      fireEvent.click(open);
+      expect(screen.getByTestId('home-customize-sheet')).toBeTruthy();
+    });
+
+    it('does not change Home until the layout is saved', async () => {
+      const saved: unknown[] = [];
+      gate.saveLayout = async (layout) => {
+        saved.push(layout);
+        // The feed hook puts the saved layout in the feed.
+        gate.feed = { ...homeFeed(), homeLayout: layout as HomeLayoutInput };
+      };
+      const view = render(<HomeFeedPage lang="en" />);
+      fireEvent.click(screen.getByTestId('home-customize-open'));
+      fireEvent.click(
+        within(screen.getByTestId('home-customize-row-calls')).getByRole(
+          'switch',
+        ),
+      );
+      // Still a draft: Calls is on Home, and nothing was sent.
+      expect(screen.getByTestId('home-widget-calls')).toBeTruthy();
+      expect(saved).toEqual([]);
+
+      fireEvent.click(screen.getByTestId('home-customize-save'));
+      await waitFor(() => expect(saved).toHaveLength(1));
+      expect(saved[0]).toMatchObject({ hidden: ['calls'] });
+      view.rerender(<HomeFeedPage lang="en" />);
+      await waitFor(() =>
+        expect(screen.queryByTestId('home-customize-sheet')).toBeNull(),
+      );
+      expect(screen.queryByTestId('home-widget-calls')).toBeNull();
+      expect(widgetsIn('home-rail-column')).toEqual(['across-the-platform']);
+    });
+
+    it('is not offered on the new-user Home', () => {
+      gate.feed = homeFeed({ spaces: [] });
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-customize-open')).toBeNull();
+      expect(screen.queryByTestId('home-space-filter')).toBeNull();
+      expect(mentions.enabled.every((enabled) => enabled === false)).toBe(true);
+    });
+  });
+
+  describe('space filter', () => {
+    const feed = () =>
+      homeFeed({
+        spaces: [
+          homeSpace(),
+          homeSpace({
+            id: 502,
+            slug: 'hypha-tokenomics',
+            title: 'Hypha Tokenomics',
+          }),
+          homeSpace({ id: 503, slug: 'hypha-energy', title: 'Hypha Energy' }),
+        ],
+        proposals: [
+          homeProposal({
+            id: 1,
+            slug: 'p-tokenomics',
+            title: 'Tokenomics vote',
+          }),
+          homeProposal({
+            id: 2,
+            slug: 'p-platform',
+            title: 'Platform vote',
+            spaceSlug: 'hypha-platform',
+            spaceTitle: 'Hypha Platform',
+          }),
+        ],
+        quests: [homeQuest({ name: 'Platform quest' })],
+        tasks: [homeTask({ title: 'Energy task' })],
+        signals: {
+          total: 2,
+          items: [
+            homeSignal({
+              id: 1,
+              slug: 's-platform',
+              title: 'Platform signal',
+              spaceSlug: 'hypha-platform',
+              spaceTitle: 'Hypha Platform',
+            }),
+            homeSignal({
+              id: 2,
+              slug: 's-energy',
+              title: 'Energy signal',
+              spaceSlug: 'hypha-energy',
+              spaceTitle: 'Hypha Energy',
+            }),
+          ],
+        },
+        calls: [
+          homeCall({ id: 'platform-call', title: 'Platform call' }),
+          homeCall({
+            id: 'energy-call',
+            title: 'Energy call',
+            spaceSlug: 'hypha-energy',
+            spaceTitle: 'Hypha Energy',
+          }),
+        ],
+        acrossPlatform: [homePlatformSignal()],
+      });
+    const tile = (slug: string) =>
+      screen
+        .getAllByTestId('home-space-tile')
+        .find((item) => item.getAttribute('data-space') === slug)!;
+    const callTitles = () =>
+      within(widget('calls'))
+        .queryAllByTestId('home-call-row')
+        .map((row) => row.querySelector('p')?.textContent);
+
+    it('replaces the Your spaces cards with one tile per space', () => {
+      gate.feed = feed();
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-space-card')).toBeNull();
+      expect(document.getElementById('your-spaces')).toBeNull();
+      expect(screen.getByTestId('home-space-filter-all').textContent).toBe(
+        'allSpacesCount:{"count":3}',
+      );
+      expect(screen.getAllByTestId('home-space-tile')).toHaveLength(3);
+    });
+
+    it('narrows the member widgets to the chosen space, and leaves Across the platform alone', () => {
+      gate.feed = feed();
+      mentions.list = [
+        homeMention({ id: '$platform', text: 'Platform mention' }),
+        homeMention({
+          id: '$dm',
+          text: 'Direct mention',
+          spaceSlug: null,
+          spaceTitle: null,
+          spaceLogo: null,
+        }),
+      ];
+      render(<HomeFeedPage lang="en" />);
+      expect(titlesIn('waiting-on-you')).toHaveLength(3);
+
+      fireEvent.click(tile('hypha-energy'));
+      expect(titlesIn('waiting-on-you')).toEqual([]);
+      expect(
+        within(widget('waiting-on-you')).getByTestId('home-nothing-waiting')
+          .textContent,
+      ).toContain('waitingEmptyFiltered');
+      expect(titlesIn('my-adventures')).toEqual(['Energy task']);
+      expect(titlesIn('relevant-signals')).toEqual(['Energy signal']);
+      expect(
+        document.getElementById('relevant-signals')?.textContent,
+      ).toContain('relevantSignalsTitle:{"count":1}');
+      expect(callTitles()).toEqual(['Energy call']);
+      expect(titlesIn('across-the-platform')).toEqual([
+        'SEEDS Migration and coordination space',
+      ]);
+
+      fireEvent.click(tile('hypha-platform'));
+      expect(titlesIn('waiting-on-you').sort()).toEqual([
+        'Platform mention',
+        'Platform vote',
+      ]);
+      expect(titlesIn('my-adventures').sort()).toEqual([
+        'Energy task',
+        'Platform quest',
+      ]);
+      expect(callTitles()).toHaveLength(2);
+    });
+
+    it('clears the filter from a widget that it emptied', () => {
+      gate.feed = feed();
+      render(<HomeFeedPage lang="en" />);
+      fireEvent.click(tile('hypha-tokenomics'));
+      expect(callTitles()).toEqual([]);
+      fireEvent.click(
+        within(widget('calls')).getByRole('button', { name: 'clearFilter' }),
+      );
+      expect(callTitles()).toHaveLength(2);
+      expect(
+        screen
+          .getByTestId('home-space-filter-all')
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+    });
+  });
+
+  describe('Waiting on you', () => {
+    it('lists proposals and mentions, and nothing else', () => {
+      mentions.list = [homeMention()];
+      render(<HomeFeedPage lang="en" />);
+      const waiting = widget('waiting-on-you');
+      expect(
+        within(waiting).getByRole('heading', { level: 2 }).textContent,
+      ).toBe('waitingOnYouTitle:{"count":2}');
+      expect(within(waiting).getAllByTestId('home-proposal-row')).toHaveLength(
+        1,
+      );
+      expect(within(waiting).getAllByTestId('home-mention-row')).toHaveLength(
+        1,
+      );
+      expect(within(waiting).queryByTestId('home-signal-row')).toBeNull();
+      expect(waiting.textContent).not.toMatch(/pressing/i);
+    });
+
+    it('opens the proposal modal from a proposal row', () => {
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-proposal-modal')).toBeNull();
+      fireEvent.click(screen.getByTestId('home-proposal-row'));
+      expect(screen.getByTestId('home-proposal-modal').textContent).toBe(
+        'seasonal-rewards',
+      );
+    });
+
+    it('opens the chat drawer at the message from a mention row', () => {
+      mentions.list = [homeMention()];
+      render(<HomeFeedPage lang="en" />);
+      fireEvent.click(screen.getByTestId('home-mention-row'));
+      expect(mentions.opened).toEqual(['$mention-1']);
+      expect(screen.queryByTestId('home-proposal-modal')).toBeNull();
+    });
+
+    it('removes a mention once it was answered, with the rest of Home as it was', () => {
+      mentions.list = [homeMention()];
+      const view = render(<HomeFeedPage lang="en" />);
+      fireEvent.click(screen.getByTestId('home-mention-row'));
+      panel.current = {
+        open: true,
+        mode: 'coherence',
+        coherenceRoomId: '!core:hypha.earth',
+      };
+      mentions.list = [];
+      view.rerender(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-mention-row')).toBeNull();
+      expect(screen.getAllByTestId('home-proposal-row')).toHaveLength(1);
+      expect(panel.current.open).toBe(true);
+    });
+
+    it.each<[MentionsStatus]>([['unavailable'], ['loading']])(
+      'renders every widget while mentions are %s',
+      (status) => {
+        mentions.status = status;
+        render(<HomeFeedPage lang="en" />);
+        expect(screen.getAllByTestId('home-proposal-row')).toHaveLength(1);
+        expect(sectionIds()).toEqual([
+          'waiting-on-you',
+          'my-adventures',
+          'relevant-signals',
+          'calls',
+          'across-the-platform',
+        ]);
+        expect(screen.queryByTestId('home-mentions-unavailable') !== null).toBe(
+          status === 'unavailable',
+        );
+      },
     );
-    expect(screen.queryByText('greetingSubtitle')).toBeNull();
-    expect(screen.queryByText('newUserSubtitle')).toBeNull();
-    expect(sectionIds()).toEqual([
-      'your-spaces',
-      'waiting-on-you',
-      'proposals',
-      'my-adventures',
-      'calls-this-week',
-      'new-signals',
-    ]);
-    expect(document.body.textContent).not.toMatch(/opportunit/i);
+
+    it('reads mentions only for a member with spaces', () => {
+      render(<HomeFeedPage lang="en" />);
+      expect(mentions.enabled.at(-1)).toBe(true);
+    });
+  });
+
+  describe('My adventures', () => {
+    it('is one list of clickable rows with no buttons or Open quest links', () => {
+      gate.feed = homeFeed({
+        quests: [homeQuest()],
+        milestones: [homeMilestone()],
+        tasks: [homeTask()],
+      });
+      render(<HomeFeedPage lang="en" />);
+      const adventures = widget('my-adventures');
+      expect(
+        within(adventures).getByRole('heading', { level: 2 }).textContent,
+      ).toBe('myAdventuresTitle:{"count":3}');
+      expect(
+        within(adventures).queryAllByRole('heading', { level: 3 }),
+      ).toEqual([]);
+      expect(within(adventures).queryAllByRole('button')).toEqual([]);
+      expect(adventures.textContent).not.toMatch(
+        /openQuest|viewQuest|openTask|markDone|updateProgress/,
+      );
+      const rows = within(adventures)
+        .getAllByRole('link')
+        .filter((link) => link.getAttribute('data-testid'));
+      expect(
+        rows.map((row) => [
+          row.getAttribute('data-testid'),
+          row.getAttribute('href'),
+        ]),
+      ).toEqual([
+        // Due 17 Nov, then two due 20 Nov: the task before the milestone.
+        ['home-quest-row', '/en/dho/hypha-platform/quests/quest/waiting-feed'],
+        [
+          'home-task-row',
+          '/en/dho/hypha-energy/quests/quest/solar-pilot/tasks/meter-survey',
+        ],
+        ['home-milestone-row', '/en/dho/hypha-energy/quests/quest/solar-pilot'],
+      ]);
+      for (const row of rows) {
+        expect(row.className).toContain('craft-card-interactive');
+        expect(row.querySelector('a, button')).toBeNull();
+      }
+    });
+
+    it('names each row a task, a milestone or a quest, with one date and a bar only where it counts', () => {
+      gate.feed = homeFeed({
+        quests: [homeQuest()],
+        milestones: [homeMilestone()],
+        tasks: [homeTask()],
+      });
+      render(<HomeFeedPage lang="en" />);
+      const task = screen.getByTestId('home-task-row');
+      const milestone = screen.getByTestId('home-milestone-row');
+      const quest = screen.getByTestId('home-quest-row');
+      expect(task.textContent).toContain('kindTask');
+      expect(milestone.textContent).toContain('kindMilestone');
+      expect(quest.textContent).toContain('kindQuest');
+      for (const row of [task, milestone, quest]) {
+        expect(within(row).getAllByTestId('home-adventure-date')).toHaveLength(
+          1,
+        );
+        expect(row.textContent?.match(/questDue|questTarget/g)).toHaveLength(1);
+      }
+      expect(within(task).queryByRole('progressbar')).toBeNull();
+      expect(
+        within(milestone).getByRole('progressbar').getAttribute('aria-label'),
+      ).toBe('milestoneTasksDone:{"done":1,"total":4}');
+      expect(
+        within(quest).getByRole('progressbar').getAttribute('aria-label'),
+      ).toBe('milestoneProgress:{"current":2,"total":3}');
+    });
+
+    it('shows only active quests, with the LEAD or MEMBER pill and no status tag', () => {
+      gate.feed = homeFeed({
+        quests: [
+          homeQuest({ id: 431, name: 'Active lead', role: 'lead' }),
+          homeQuest({ id: 432, name: 'Paused quest', status: 'paused' }),
+          homeQuest({ id: 433, name: 'Completed quest', status: 'completed' }),
+          homeQuest({ id: 434, name: 'Active member', role: 'member' }),
+        ],
+      });
+      render(<HomeFeedPage lang="en" />);
+      const rows = screen.getAllByTestId('home-quest-row');
+      expect(
+        rows.map(
+          (row) => within(row).getByTestId('home-row-title').textContent,
+        ),
+      ).toEqual(['Active lead', 'Active member']);
+      expect(rows[0]?.textContent).toContain('roleLead');
+      expect(rows[1]?.textContent).toContain('roleMember');
+      for (const row of rows) {
+        expect(row.textContent).not.toContain('statusActive');
+      }
+    });
+
+    it('puts whatever is due soonest first, and what has no date last', () => {
+      gate.feed = homeFeed({
+        quests: [
+          homeQuest({
+            id: 421,
+            name: 'Quest later',
+            targetDate: '2026-12-20',
+            milestones: [],
+          }),
+          homeQuest({
+            id: 422,
+            name: 'Quest undated',
+            targetDate: null,
+            milestones: [],
+          }),
+        ],
+        milestones: [
+          homeMilestone({
+            id: 523,
+            name: 'Milestone overdue',
+            dueDate: '2026-11-01',
+          }),
+        ],
+        tasks: [
+          homeTask({
+            id: 623,
+            title: 'Task soon',
+            milestoneDueDate: '2026-11-17',
+          }),
+          homeTask({ id: 622, title: 'Task undated', milestoneDueDate: null }),
+        ],
+      });
+      render(<HomeFeedPage lang="en" />);
+      expect(titlesIn('my-adventures')).toEqual([
+        'Milestone overdue',
+        'Task soon',
+        'Quest later',
+      ]);
+      fireEvent.click(
+        within(widget('my-adventures')).getByTestId('home-load-more'),
+      );
+      expect(titlesIn('my-adventures')).toEqual([
+        'Milestone overdue',
+        'Task soon',
+        'Quest later',
+        'Task undated',
+        'Quest undated',
+      ]);
+    });
+
+    it('shows one empty card, with Browse quests still marked as coming', () => {
+      gate.feed = homeFeed({ quests: [], milestones: [], tasks: [] });
+      render(<HomeFeedPage lang="en" />);
+      const adventures = widget('my-adventures');
+      expect(
+        within(adventures).getByTestId('home-adventures-empty').textContent,
+      ).toContain('adventuresEmpty');
+      expect(
+        within(adventures).getByTestId('home-coming-soon').textContent,
+      ).toBe('browseQuestsComingSoon');
+      expect(
+        within(adventures)
+          .queryAllByRole('link')
+          .map((link) => link.getAttribute('href')),
+      ).toEqual(['/en/home/adventures']);
+    });
+
+    it('keeps the widget when another one is empty', () => {
+      gate.feed = homeFeed({
+        proposals: [],
+        signals: { total: 0, items: [] },
+        quests: [],
+        milestones: [homeMilestone()],
+        tasks: [],
+      });
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.getByTestId('home-nothing-waiting').textContent).toBe(
+        'waitingEmpty',
+      );
+      expect(screen.getByTestId('home-signals-empty')).toBeTruthy();
+      expect(screen.getAllByTestId('home-milestone-row')).toHaveLength(1);
+    });
+  });
+
+  describe('Relevant signals', () => {
+    it('ranks signals assigned to the viewer, then the closest deadline, then the latest activity', () => {
+      gate.feed = homeFeed({
+        signals: {
+          total: 5,
+          items: [
+            homeSignal({
+              id: 321,
+              slug: 'a',
+              title: 'Quiet, old',
+              createdAt: '2026-09-01T10:00:00.000Z',
+            }),
+            homeSignal({
+              id: 322,
+              slug: 'b',
+              title: 'Due later',
+              dueAt: '2026-11-28T12:00:00.000Z',
+            }),
+            homeSignal({
+              id: 323,
+              slug: 'c',
+              title: 'Due soon',
+              dueAt: '2026-11-16T12:00:00.000Z',
+            }),
+            homeSignal({
+              id: 324,
+              slug: 'd',
+              title: 'Mine',
+              assignedToViewer: true,
+            }),
+            homeSignal({
+              id: 325,
+              slug: 'e',
+              title: 'Old but active',
+              createdAt: '2026-09-01T10:00:00.000Z',
+              updatedAt: '2026-11-15T15:00:00.000Z',
+            }),
+          ],
+        },
+      });
+      render(<HomeFeedPage lang="en" />);
+      const signals = widget('relevant-signals');
+      expect(
+        within(signals).getByRole('heading', { level: 2 }).textContent,
+      ).toBe('relevantSignalsTitle:{"count":5}');
+      fireEvent.click(within(signals).getByTestId('home-load-more'));
+      expect(titlesIn('relevant-signals')).toEqual([
+        'Mine',
+        'Due soon',
+        'Due later',
+        'Old but active',
+        'Quiet, old',
+      ]);
+    });
+  });
+
+  describe('Calls', () => {
+    it("lists this week's calls, today first, without the ones that ended", () => {
+      gate.feed = homeFeed({
+        calls: [
+          homeCall({
+            id: 'wednesday',
+            title: 'Wednesday sync',
+            startsAt: '2026-11-18T09:00:00.000Z',
+            endsAt: '2026-11-18T10:00:00.000Z',
+          }),
+          homeCall({
+            id: 'ended-today',
+            title: 'Ended this morning',
+            startsAt: '2026-11-15T09:00:00.000Z',
+            endsAt: '2026-11-15T10:00:00.000Z',
+          }),
+          homeCall({
+            id: 'tonight',
+            title: 'Tonight call',
+            startsAt: '2026-11-15T19:00:00.000Z',
+            endsAt: '2026-11-15T20:00:00.000Z',
+          }),
+        ],
+      });
+      render(<HomeFeedPage lang="en" />);
+      expect(document.getElementById('calls')?.textContent).toContain(
+        'callsTitle:{"count":2}',
+      );
+      expect(
+        screen
+          .getAllByTestId('home-call-row')
+          .map((row) => row.querySelector('p')?.textContent),
+      ).toEqual(['Tonight call', 'Wednesday sync']);
+    });
+  });
+
+  describe('Across the platform', () => {
+    it('lists what the feed says is public, each row a link', () => {
+      gate.feed = homeFeed({
+        acrossPlatform: [homePlatformCall(), homePlatformSignal()],
+      });
+      render(<HomeFeedPage lang="en" />);
+      const rows = within(widget('across-the-platform')).getAllByTestId(
+        'home-platform-row',
+      );
+      expect(rows.map((row) => row.getAttribute('href'))).toEqual([
+        '/en/dho/hypha-collective/calendar',
+        '/en/dho/seeds-migration/signals/seeds-migration',
+      ]);
+      expect(rows[0]?.textContent).toContain('platformOpenCall');
+      expect(rows[1]?.textContent).toContain('platformSignal');
+    });
+
+    it('shows its empty state on a feed without the list', () => {
+      gate.feed = homeFeed();
+      expect(gate.feed.acrossPlatform).toBeUndefined();
+      render(<HomeFeedPage lang="en" />);
+      expect(
+        within(widget('across-the-platform')).getByTestId(
+          'home-platform-empty',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('keeps the widget with a retry when only its read failed', () => {
+      gate.feed = homeFeed({ failed: ['platform'] });
+      render(<HomeFeedPage lang="en" />);
+      expect(
+        within(widget('across-the-platform')).getByRole('alert').textContent,
+      ).toContain('couldNotLoad:{"section":"sectionPlatform"}');
+      expect(screen.getAllByTestId('home-proposal-row')).toHaveLength(1);
+    });
   });
 
   it('shows the production greeting mark and sensing row from feed.connections', async () => {
@@ -222,101 +1060,24 @@ describe('HomeFeedPage', () => {
     expect(screen.getByText('Grace')).toBeTruthy();
   });
 
-  it('opens a member space in the same tab', () => {
+  it('marks My adventures, Relevant signals and Calls with the nav icons', () => {
     render(<HomeFeedPage lang="en" />);
-    const card = screen.getByTestId('home-space-card');
-    expect(card.getAttribute('href')).toBe('/en/dho/hypha-platform/overview');
-    expect(card.getAttribute('target')).toBeNull();
-    expect(card.textContent).toContain('spaceActive:{"time":"12m ago"}');
-  });
-
-  it('shows frame 02 when only proposals are empty', () => {
-    gate.feed = homeFeed({ proposals: [] });
-    render(<HomeFeedPage lang="en" />);
-    expect(screen.getByText('proposalsEmptyTitle')).toBeTruthy();
-    expect(sectionIds()).toEqual([
-      'your-spaces',
-      'waiting-on-you',
-      'proposals',
-      'my-adventures',
-      'calls-this-week',
-      'new-signals',
-    ]);
-  });
-
-  it('collapses to one line when proposals, signals and quests are all empty', () => {
-    gate.feed = homeFeed({
-      proposals: [],
-      signals: { total: 0, items: [] },
-      quests: [homeQuest({ status: 'completed' })],
-    });
-    render(<HomeFeedPage lang="en" />);
-    expect(screen.getByTestId('home-nothing-waiting').textContent).toContain(
-      'nothingWaiting',
-    );
-    expect(sectionIds()).toEqual([
-      'your-spaces',
-      'waiting-on-you',
-      'calls-this-week',
-    ]);
-  });
-
-  it('splits My adventures into quests led, milestones owned and tasks assigned', () => {
-    gate.feed = homeFeed({
-      quests: [homeQuest()],
-      milestones: [homeMilestone()],
-      tasks: [homeTask()],
-    });
-    render(<HomeFeedPage lang="en" />);
-    const adventures = screen
-      .getByRole('heading', { level: 2, name: /myAdventuresTitle/ })
-      .closest('section')!;
+    const header = (id: string) => document.getElementById(id)!.closest('h2')!;
     expect(
-      within(adventures).getByRole('heading', { level: 2 }).textContent,
-    ).toBe('myAdventuresTitle:{"count":3}');
+      within(header('my-adventures')).getByTestId('section-icon-quests'),
+    ).toBeTruthy();
     expect(
-      within(adventures)
-        .getAllByRole('heading', { level: 3 })
-        .map((heading) => heading.textContent),
-    ).toEqual([
-      'groupQuestsPartOf1',
-      'groupMilestonesResponsible1',
-      'groupTasksAssigned1',
-    ]);
+      within(header('relevant-signals')).getByTestId('section-icon-coherence'),
+    ).toBeTruthy();
     expect(
-      within(adventures)
-        .getAllByRole('link')
-        .map((link) => link.getAttribute('href')),
-    ).toEqual([
-      '/en/home/adventures',
-      '/en/dho/hypha-platform/quests/quest/waiting-feed',
-      '/en/dho/hypha-energy/quests/quest/solar-pilot',
-      '/en/dho/hypha-energy/quests/quest/solar-pilot/tasks/meter-survey',
-    ]);
+      within(header('calls')).getByTestId('section-icon-calendar'),
+    ).toBeTruthy();
+    expect(
+      header('across-the-platform').querySelector('svg.lucide-globe'),
+    ).not.toBeNull();
   });
 
-  it('lists quests the viewer leads before the ones they are a member of, with role pills', () => {
-    gate.feed = homeFeed({
-      quests: [
-        homeQuest({ id: 411, name: 'Member quest sentinel', role: 'member' }),
-        homeQuest({ id: 412, name: 'Lead quest sentinel', role: 'lead' }),
-      ],
-    });
-    render(<HomeFeedPage lang="en" />);
-    const rows = screen.getAllByTestId('home-quest-row');
-    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
-      'Lead quest sentinel',
-      'Member quest sentinel',
-    ]);
-    expect(rows[0]?.textContent).toContain('roleLead');
-    expect(rows[1]?.textContent).toContain('roleMember');
-    expect(
-      screen.getByRole('heading', { level: 3, name: /groupQuestsPartOf/ })
-        .textContent,
-    ).toBe('groupQuestsPartOf2');
-  });
-
-  it('ignores a malformed hash and opens old My quests links on My adventures', async () => {
+  it('ignores a malformed hash and opens old section links on their widget', async () => {
     const scrolled: string[] = [];
     Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
       scrolled.push(this.id);
@@ -326,245 +1087,21 @@ describe('HomeFeedPage', () => {
     expect(sectionIds()).toContain('my-adventures');
     cleanup();
 
-    window.history.replaceState(null, '', '#my-quests');
-    render(<HomeFeedPage lang="en" />);
-    await waitFor(() => expect(scrolled).toEqual(['my-adventures']));
-    cleanup();
-
-    window.history.replaceState(null, '', '#calls-today');
-    render(<HomeFeedPage lang="en" />);
-    await waitFor(() =>
-      expect(scrolled).toEqual(['my-adventures', 'calls-this-week']),
-    );
-  });
-
-  it('puts the closest due date first in every dated Home list', () => {
-    gate.feed = homeFeed({
-      signals: {
-        total: 3,
-        items: [
-          homeSignal({ id: 321, title: 'No deadline', dueAt: null }),
-          homeSignal({
-            id: 322,
-            title: 'Due later',
-            dueAt: '2026-11-28T12:00:00.000Z',
-          }),
-          homeSignal({
-            id: 323,
-            title: 'Due soon',
-            dueAt: '2026-11-16T12:00:00.000Z',
-          }),
-        ],
-      },
-      quests: [
-        homeQuest({
-          id: 421,
-          name: 'Lead later',
-          targetDate: '2026-12-20',
-          milestones: [],
-        }),
-        homeQuest({
-          id: 422,
-          name: 'Lead undated',
-          targetDate: null,
-          milestones: [],
-        }),
-        homeQuest({
-          id: 423,
-          name: 'Lead soon',
-          targetDate: '2026-11-18',
-          milestones: [],
-        }),
-        homeQuest({
-          id: 424,
-          name: 'Member soonest',
-          role: 'member',
-          targetDate: '2026-11-16',
-          milestones: [],
-        }),
-      ],
-      milestones: [
-        homeMilestone({ id: 521, name: 'Milestone undated', dueDate: null }),
-        homeMilestone({
-          id: 522,
-          name: 'Milestone later',
-          dueDate: '2026-12-01',
-        }),
-        homeMilestone({
-          id: 523,
-          name: 'Milestone overdue',
-          dueDate: '2026-11-01',
-        }),
-      ],
-      tasks: [
-        homeTask({
-          id: 621,
-          title: 'Task later',
-          milestoneDueDate: '2026-12-01',
-        }),
-        homeTask({ id: 622, title: 'Task undated', milestoneDueDate: null }),
-        homeTask({
-          id: 623,
-          title: 'Task soon',
-          milestoneDueDate: '2026-11-17',
-        }),
-      ],
-    });
-    render(<HomeFeedPage lang="en" />);
-    const titles = (testId: string) =>
-      screen
-        .getAllByTestId(testId)
-        .map((row) => row.querySelector('p')?.textContent ?? row.textContent);
-    expect(titles('home-signal-title')).toEqual([
-      'Due soon',
-      'Due later',
-      'No deadline',
-    ]);
-    expect(titles('home-quest-row')).toEqual([
-      'Lead soon',
-      'Lead later',
-      'Lead undated',
-      'Member soonest',
-    ]);
-    expect(titles('home-milestone-row')).toEqual([
-      'Milestone overdue',
-      'Milestone later',
-      'Milestone undated',
-    ]);
-    expect(titles('home-task-row')).toEqual([
-      'Task soon',
-      'Task later',
-      'Task undated',
-    ]);
-  });
-
-  it('shows only active quests on Home, with the role pill and no status tag', () => {
-    gate.feed = homeFeed({
-      quests: [
-        homeQuest({ id: 431, name: 'Active lead', role: 'lead' }),
-        homeQuest({ id: 432, name: 'Paused quest', status: 'paused' }),
-        homeQuest({ id: 433, name: 'Active member', role: 'member' }),
-      ],
-    });
-    render(<HomeFeedPage lang="en" />);
-    const rows = screen.getAllByTestId('home-quest-row');
-    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
-      'Active lead',
-      'Active member',
-    ]);
-    expect(rows[0]?.textContent).toContain('roleLead');
-    expect(rows[1]?.textContent).toContain('roleMember');
-    for (const row of rows) {
-      expect(row.textContent).not.toContain('statusActive');
+    const renamed: Array<[string, string]> = [
+      ['my-quests', 'my-adventures'],
+      ['calls-today', 'calls'],
+      ['calls-this-week', 'calls'],
+      ['new-signals', 'relevant-signals'],
+      ['proposals', 'waiting-on-you'],
+      ['across-the-platform', 'across-the-platform'],
+    ];
+    for (const [hash, id] of renamed) {
+      scrolled.length = 0;
+      window.history.replaceState(null, '', `#${hash}`);
+      render(<HomeFeedPage lang="en" />);
+      await waitFor(() => expect(scrolled).toEqual([id]));
+      cleanup();
     }
-  });
-
-  it('marks Your spaces, Proposals, My adventures and Calls today with the nav icons', () => {
-    gate.feed = homeFeed({
-      milestones: [homeMilestone()],
-    });
-    render(<HomeFeedPage lang="en" />);
-    const header = (id: string) => document.getElementById(id)!.closest('h2')!;
-    expect(
-      header('your-spaces').querySelector('svg.lucide-layout-grid'),
-    ).not.toBeNull();
-    expect(
-      within(header('proposals')).getByTestId('section-icon-agreements'),
-    ).toBeTruthy();
-    expect(
-      within(header('my-adventures')).getByTestId('section-icon-quests'),
-    ).toBeTruthy();
-    expect(
-      within(header('calls-this-week')).getByTestId('section-icon-calendar'),
-    ).toBeTruthy();
-  });
-
-  it("lists this week's calls, today first, without the ones that ended", () => {
-    gate.feed = homeFeed({
-      calls: [
-        homeCall({
-          id: 'wednesday',
-          title: 'Wednesday sync',
-          startsAt: '2026-11-18T09:00:00.000Z',
-          endsAt: '2026-11-18T10:00:00.000Z',
-        }),
-        homeCall({
-          id: 'ended-today',
-          title: 'Ended this morning',
-          startsAt: '2026-11-15T09:00:00.000Z',
-          endsAt: '2026-11-15T10:00:00.000Z',
-        }),
-        homeCall({
-          id: 'tonight',
-          title: 'Tonight call',
-          startsAt: '2026-11-15T19:00:00.000Z',
-          endsAt: '2026-11-15T20:00:00.000Z',
-        }),
-      ],
-    });
-    render(<HomeFeedPage lang="en" />);
-    expect(document.getElementById('calls-this-week')?.textContent).toContain(
-      'callsThisWeekTitle:{"count":2}',
-    );
-    expect(
-      screen
-        .getAllByTestId('home-call-row')
-        .map((row) => row.querySelector('p')?.textContent),
-    ).toEqual(['Tonight call', 'Wednesday sync']);
-  });
-
-  it('keeps the three parts with a quiet line for each empty one', () => {
-    gate.feed = homeFeed({
-      quests: [homeQuest({ status: 'completed' })],
-      milestones: [],
-      tasks: [homeTask()],
-    });
-    render(<HomeFeedPage lang="en" />);
-    expect(screen.getByText('questsPartOfEmpty')).toBeTruthy();
-    expect(screen.getByText('milestonesResponsibleEmpty')).toBeTruthy();
-    expect(screen.queryByText('tasksAssignedEmpty')).toBeNull();
-    expect(screen.getAllByTestId('home-task-row')).toHaveLength(1);
-    expect(screen.queryByTestId('home-quest-row')).toBeNull();
-  });
-
-  it('shows one My adventures empty card when there is nothing in any part', () => {
-    gate.feed = homeFeed({
-      proposals: [],
-      signals: { total: 1, items: [homeSignal()] },
-      quests: [],
-      milestones: [],
-      tasks: [],
-    });
-    render(<HomeFeedPage lang="en" />);
-    expect(screen.queryByTestId('home-nothing-waiting')).toBeNull();
-    const adventures = screen
-      .getByRole('heading', { level: 2, name: /myAdventuresTitle/ })
-      .closest('section')!;
-    expect(within(adventures).getByText('adventuresEmpty')).toBeTruthy();
-    expect(within(adventures).getByTestId('home-coming-soon').textContent).toBe(
-      'browseQuestsComingSoon',
-    );
-    expect(within(adventures).queryAllByRole('heading', { level: 3 })).toEqual(
-      [],
-    );
-    expect(
-      within(adventures)
-        .queryAllByRole('link')
-        .map((link) => link.getAttribute('href')),
-    ).toEqual(['/en/home/adventures']);
-  });
-
-  it('counts milestones and tasks when deciding nothing is waiting', () => {
-    gate.feed = homeFeed({
-      proposals: [],
-      signals: { total: 0, items: [] },
-      quests: [],
-      milestones: [homeMilestone()],
-      tasks: [],
-    });
-    render(<HomeFeedPage lang="en" />);
-    expect(screen.queryByTestId('home-nothing-waiting')).toBeNull();
-    expect(sectionIds()).toContain('my-adventures');
   });
 
   it('shows the new-user Home (03) to a person in no space', () => {
@@ -593,7 +1130,8 @@ describe('HomeFeedPage', () => {
     expect(
       screen.getByText('Commons Finance Lab', { selector: 'h3' }),
     ).toBeTruthy();
-    expect(document.body.textContent).not.toContain('callsThisWeekTitle');
+    expect(document.body.textContent).not.toContain('callsTitle');
+    expect(screen.queryByTestId('home-widgets')).toBeNull();
   });
 
   it('shows Quests for you as Coming soon on 03, with no quest cards or links', () => {
@@ -615,7 +1153,6 @@ describe('HomeFeedPage', () => {
       'comingSoon',
     );
     expect(within(section).queryAllByRole('link')).toHaveLength(0);
-    expect(document.body.textContent).not.toContain('viewQuest');
   });
 
   it('hands a signed-out visitor to the gate instead of Home', () => {
