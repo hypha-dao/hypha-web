@@ -99,6 +99,7 @@ export function useWhiteLabelMenuItems(
       calendar: t('Calendar'),
       signals: t('Signals'),
       pipeline: t('Pipeline'),
+      taskBoard: t('taskBoard'),
       energy: t('Energy'),
       rewards: tTreasury('rewardsSection.title'),
       memory: tCoherence('spaceMemory'),

@@ -1,35 +1,39 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useFormatter } from 'next-intl';
-import type { PublicRsvpEvent } from '@hypha-platform/core/rsvp';
+import { useLocale, useTranslations } from 'next-intl';
+import { eventTimes, type PublicRsvpEvent } from '@hypha-platform/core/rsvp';
 
-/** In the event's time zone at first, as the server sends it, then in the guest's own. */
+/**
+ * The event's time, then the guest's own when it differs (see `eventTimes`). The server does not
+ * know the guest's zone, so it sends the event's time alone.
+ */
 export function EventDate({
   event,
 }: {
   event: Pick<PublicRsvpEvent, 'startsAt' | 'timeZone'>;
 }) {
-  const format = useFormatter();
-  const [timeZone, setTimeZone] = useState(event.timeZone);
+  const t = useTranslations('Rsvp.time');
+  const locale = useLocale();
+  const [ownZone, setOwnZone] = useState<string | null>(null);
   useEffect(() => {
-    setTimeZone(
-      Intl.DateTimeFormat().resolvedOptions().timeZone || event.timeZone,
-    );
-  }, [event.timeZone]);
+    setOwnZone(Intl.DateTimeFormat().resolvedOptions().timeZone || null);
+  }, []);
+  const times = eventTimes(
+    { startsAt: new Date(event.startsAt), timeZone: event.timeZone },
+    ownZone,
+    locale,
+  );
   return (
     // Node and the browser may write the same date in slightly different ways.
     <time dateTime={event.startsAt} suppressHydrationWarning>
-      {format.dateTime(new Date(event.startsAt), {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        timeZoneName: 'short',
-        timeZone,
-      })}
+      {t('event', { date: times.event })}
+      {times.guest ? (
+        <>
+          {' ('}
+          <i>{times.guest}</i>)
+        </>
+      ) : null}
     </time>
   );
 }

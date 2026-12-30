@@ -633,6 +633,7 @@
     "Energy": "Energie",
     "Agreements": "Vereinbarungen",
     "quests": "Quests",
+    "taskBoard": "Aufgabenboard",
     "Spaces": "Spaces",
     "loadMore": "Mehr laden",
     "noMore": "Keine weiteren",
@@ -2717,6 +2718,7 @@
     "escrowDepositInsufficientWallet": "Dein Wallet-Guthaben liegt unter dem erforderlichen Betrag.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Aktivieren Sie eine Kanban-Pipeline für diesen Space. Standardmäßig aus.",
+    "taskBoardEnabledDescription": "Zeigt die Aufgaben aller offenen Quests dieses Space auf einem Board. Standardmäßig aus.",
     "screensTitle": "Ansichten",
     "screensDescription": "Ansichten umbenennen, sortieren oder ausblenden. Ein eigener Name wird in die anderen Sprachen übersetzt.",
     "screensNamePlaceholder": "Name der Ansicht",
@@ -6560,6 +6562,34 @@
         "done": "ERLEDIGT"
       }
     },
+    "questStatus": {
+      "active": "Aktiv",
+      "proposed": "In Abstimmung",
+      "paused": "Pausiert",
+      "completed": "Abgeschlossen",
+      "archived": "Archiviert",
+      "rejected": "Abgelehnt"
+    },
+    "taskBoard": {
+      "loading": "Board wird geladen...",
+      "loadFailed": "Aufgaben konnten nicht geladen werden.",
+      "emptyTitle": "Keine offenen Quests",
+      "emptyDescription": "Offene Quests dieses Space erscheinen hier, mit Aufgaben und Meilensteinen in einer Spur pro Quest. Abgeschlossene Quests werden nicht angezeigt.",
+      "openQuest": "Quest öffnen",
+      "laneExpand": "Quest ausklappen",
+      "laneCollapse": "Quest einklappen",
+      "kindLabel": "Anzeigen",
+      "kind": {
+        "both": "Beides",
+        "tasks": "Aufgaben",
+        "milestones": "Meilensteine"
+      },
+      "milestoneTag": "Meilenstein",
+      "dueDate": "Fällig {date}",
+      "searchPlaceholder": "Suchen",
+      "columnEmpty": "Nichts hier",
+      "filteredCount": "{n, plural, =0 {# Karten} one {# Karte} other {# Karten}} · {m} erledigt"
+    },
     "error": {
       "load": "Quests konnten nicht geladen werden.",
       "loadDetail": "Diese Quest konnte nicht geladen werden.",
@@ -7143,6 +7173,24 @@
       "joinLive": "Doch live dabei sein? Hol dir den Link!",
       "noLink": "Der Link zur Teilnahme erscheint hier vor dem Event.",
       "edit": "Meine Antworten ändern"
+    },
+    "time": {
+      "event": "Zeit der Veranstaltung: {date}"
+    },
+    "calendar": {
+      "label": "Zu deinem Kalender hinzufügen:",
+      "google": "Google Kalender",
+      "other": "Apple, Outlook und andere"
+    },
+    "email": {
+      "confirmationSubject": "Du bist dabei: {title}",
+      "joinLinkSubject": "Dein Link zur Teilnahme: {title}",
+      "joinLinkIntro": "Hallo {name}, hier ist dein Link, um live teilzunehmen.",
+      "noLink": "Der Link zur Teilnahme erscheint vor dem Event auf der Event-Seite.",
+      "recordingOnly": "Doch live dabei sein? Hol dir den Link auf der Event-Seite.",
+      "page": "Event-Seite ansehen oder Antworten ändern",
+      "questions": "Fragen? Schreib an {email}",
+      "rights": "© Hypha. Alle Rechte vorbehalten."
     },
     "account": {
       "creating": "Dein Konto wird fertiggestellt…",

@@ -22,6 +22,7 @@ import type {
   QuestTaskChecklistItemRecord,
   QuestTaskRecord,
 } from '../types';
+import type { SpaceTaskBoardTask } from '../task-board';
 
 function toIso(value: Date | string | null | undefined): string | null {
   if (!value) return null;
@@ -75,6 +76,24 @@ async function loadPersonProfiles(
       },
     ]),
   );
+}
+
+function groupAssigneesByTask(
+  rows: readonly SpaceQuestTaskAssignee[],
+  profiles: ReadonlyMap<number, PersonProfile>,
+): Map<number, QuestTaskAssigneeRecord[]> {
+  const byTask = new Map<number, QuestTaskAssigneeRecord[]>();
+  for (const row of rows) {
+    const profile = profiles.get(row.personId);
+    const list = byTask.get(row.taskId) ?? [];
+    list.push({
+      personId: row.personId,
+      name: profile?.name || 'Member',
+      avatarUrl: profile?.avatarUrl ?? null,
+    });
+    byTask.set(row.taskId, list);
+  }
+  return byTask;
 }
 
 function mapChecklistItem(
@@ -183,17 +202,7 @@ export async function listQuestTasksForQuest(
   ];
   const profiles = await loadPersonProfiles(personIds, db);
 
-  const assigneesByTask = new Map<number, QuestTaskAssigneeRecord[]>();
-  for (const row of assigneeRows as SpaceQuestTaskAssignee[]) {
-    const profile = profiles.get(row.personId);
-    const list = assigneesByTask.get(row.taskId) ?? [];
-    list.push({
-      personId: row.personId,
-      name: profile?.name || 'Member',
-      avatarUrl: profile?.avatarUrl ?? null,
-    });
-    assigneesByTask.set(row.taskId, list);
-  }
+  const assigneesByTask = groupAssigneesByTask(assigneeRows, profiles);
 
   const checklistByTask = new Map<number, QuestTaskChecklistItemRecord[]>();
   for (const row of checklistRows) {
@@ -219,6 +228,55 @@ export async function listQuestTasksForQuest(
         : null,
     }),
   );
+}
+
+/**
+ * Card fields of the tasks of several quests, in one read. Checklists,
+ * descriptions and activity stay with the task page.
+ */
+export async function listSpaceTaskBoardTasks(
+  { questIds }: { questIds: readonly number[] },
+  { db }: DbConfig,
+): Promise<SpaceTaskBoardTask[]> {
+  if (questIds.length === 0) return [];
+  const taskRows = await db
+    .select({
+      id: spaceQuestTasks.id,
+      questId: spaceQuestTasks.questId,
+      milestoneId: spaceQuestTasks.milestoneId,
+      slug: spaceQuestTasks.slug,
+      title: spaceQuestTasks.title,
+      status: spaceQuestTasks.status,
+      type: spaceQuestTasks.type,
+      messageCount: spaceQuestTasks.messageCount,
+    })
+    .from(spaceQuestTasks)
+    .where(inArray(spaceQuestTasks.questId, [...questIds]))
+    .orderBy(asc(spaceQuestTasks.id));
+  if (taskRows.length === 0) return [];
+
+  const assigneeRows = await db
+    .select()
+    .from(spaceQuestTaskAssignees)
+    .where(
+      inArray(
+        spaceQuestTaskAssignees.taskId,
+        taskRows.map((row) => row.id),
+      ),
+    );
+  const profiles = await loadPersonProfiles(
+    assigneeRows.map((row) => row.personId),
+    db,
+  );
+  const assigneesByTask = groupAssigneesByTask(assigneeRows, profiles);
+
+  return taskRows.map((row) => ({
+    ...row,
+    status: isQuestTaskStatus(row.status) ? row.status : 'todo',
+    type: isQuestTaskType(row.type) ? row.type : 'engineering',
+    messageCount: Math.max(0, row.messageCount ?? 0),
+    assignees: assigneesByTask.get(row.id) ?? [],
+  }));
 }
 
 export async function getQuestTaskBySlug(

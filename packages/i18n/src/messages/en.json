@@ -21,6 +21,7 @@
     "Energy": "Energy",
     "Agreements": "Agreements",
     "quests": "Quests",
+    "taskBoard": "Task Board",
     "Spaces": "Spaces",
     "loadMore": "Load more",
     "noMore": "No more",
@@ -2744,6 +2745,7 @@
     "escrowDepositInsufficientWallet": "Your wallet balance is below the required amount.",
     "pipelineEnabled": "Pipeline",
     "pipelineEnabledDescription": "Enable a Kanban pipeline for this space. Off by default.",
+    "taskBoardEnabledDescription": "Show the tasks from all open quests in this space on one board. Off by default.",
     "screensTitle": "Screens",
     "screensDescription": "Rename, reorder, or hide screens. A custom name is translated into the other languages.",
     "screensNamePlaceholder": "Screen name",
@@ -6579,6 +6581,34 @@
         "done": "DONE"
       }
     },
+    "questStatus": {
+      "active": "Active",
+      "proposed": "On voting",
+      "paused": "Paused",
+      "completed": "Completed",
+      "archived": "Archived",
+      "rejected": "Rejected"
+    },
+    "taskBoard": {
+      "loading": "Loading the board...",
+      "loadFailed": "Tasks could not be loaded.",
+      "emptyTitle": "No open quests",
+      "emptyDescription": "Open quests of this space show up here, with tasks and milestones in one swimlane per quest. Completed quests are not shown.",
+      "openQuest": "Open quest",
+      "laneExpand": "Expand quest",
+      "laneCollapse": "Collapse quest",
+      "kindLabel": "Show",
+      "kind": {
+        "both": "Both",
+        "tasks": "Tasks",
+        "milestones": "Milestones"
+      },
+      "milestoneTag": "Milestone",
+      "dueDate": "Due {date}",
+      "searchPlaceholder": "Search",
+      "columnEmpty": "Nothing here",
+      "filteredCount": "{n, plural, =0 {# cards} one {# card} other {# cards}} · {m} done"
+    },
     "error": {
       "load": "Quests could not be loaded.",
       "loadDetail": "This quest could not be loaded.",
@@ -7162,6 +7192,24 @@
       "joinLive": "Want to join live after all? Get the link!",
       "noLink": "The link to join will appear here before the event.",
       "edit": "Change my answers"
+    },
+    "time": {
+      "event": "Event time: {date}"
+    },
+    "calendar": {
+      "label": "Add to your calendar:",
+      "google": "Google Calendar",
+      "other": "Apple, Outlook and others"
+    },
+    "email": {
+      "confirmationSubject": "You’re in: {title}",
+      "joinLinkSubject": "Your link to join: {title}",
+      "joinLinkIntro": "Hi {name}, here is your link to join live.",
+      "noLink": "The link to join will appear on the event page before the event.",
+      "recordingOnly": "Want to join live after all? Get the link on the event page.",
+      "page": "See the event page or change your answers",
+      "questions": "Questions? Write to {email}",
+      "rights": "© Hypha. All rights reserved."
     },
     "account": {
       "creating": "Finishing your account…",

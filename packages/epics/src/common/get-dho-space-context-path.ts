@@ -23,6 +23,7 @@ const SEGMENT_SCREEN: Record<string, SpaceSectionNavKey> = {
   calendar: 'calendar',
   quests: 'quests',
   pipeline: 'pipeline',
+  'task-board': 'task-board',
   agreements: 'agreements',
   treasury: 'treasury',
   banking: 'treasury',
@@ -39,6 +40,7 @@ const KEEP_SEGMENT = new Set(['banking', 'rewards', 'ecosystem-navigation']);
 export type SpaceSwitchDestination = {
   screenLayout?: SpaceScreenLayoutInput | null;
   pipelineEnabled?: boolean | null;
+  taskBoardEnabled?: boolean | null;
   energyEnabled?: boolean | null;
 };
 
@@ -87,6 +89,7 @@ export function getDhoSpaceContextPath({
     spaceSlug,
     pathname: stayed,
     pipelineEnabled: Boolean(space.pipelineEnabled),
+    taskBoardEnabled: Boolean(space.taskBoardEnabled),
     energyEnabled: space.energyEnabled === true,
     coherenceEnabled: true,
     memoryEnabled: true,
@@ -113,6 +116,7 @@ function firstVisibleScreen(
     spaceSlug,
     pathname: overview,
     pipelineEnabled: Boolean(space.pipelineEnabled),
+    taskBoardEnabled: Boolean(space.taskBoardEnabled),
     energyEnabled: space.energyEnabled === true,
     coherenceEnabled: true,
     memoryEnabled: true,
@@ -143,6 +147,7 @@ function knowsScreens(
   return (
     space.screenLayout !== undefined ||
     space.pipelineEnabled !== undefined ||
+    space.taskBoardEnabled !== undefined ||
     space.energyEnabled !== undefined
   );
 }

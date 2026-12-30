@@ -1385,7 +1385,7 @@ describe('saved quest helper entry', () => {
     const header = screen
       .getByRole('heading', { name: 'Onboarding' })
       .closest('header');
-    expect(header?.textContent).toContain('Active');
+    expect(header?.textContent).toContain('questStatus.active');
     expect(header?.textContent).not.toMatch(
       /On track|Off track|At risk|Not started/,
     );
@@ -1454,7 +1454,7 @@ describe('saved quest helper entry', () => {
     const header = screen
       .getByRole('heading', { name: 'Onboarding' })
       .closest('header');
-    expect(header?.textContent).toContain('Completed');
+    expect(header?.textContent).toContain('questStatus.completed');
     expect(header?.textContent).not.toMatch(
       /On track|Off track|At risk|Not started/,
     );
@@ -1474,8 +1474,8 @@ describe('saved quest helper entry', () => {
     const header = screen
       .getByRole('heading', { name: 'Onboarding' })
       .closest('header');
-    expect(header?.textContent).toContain('Rejected');
-    expect(header?.textContent).not.toContain('Proposed');
+    expect(header?.textContent).toContain('questStatus.rejected');
+    expect(header?.textContent).not.toContain('questStatus.proposed');
     expect(header?.textContent).not.toMatch(/On track|Off track|Not started/);
     expect(screen.queryByTestId('quest-health-label')).toBeNull();
     expect(screen.getByTestId('open-quest-discussion-button')).toBeTruthy();

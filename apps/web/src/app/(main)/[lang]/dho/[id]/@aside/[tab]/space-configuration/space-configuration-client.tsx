@@ -243,6 +243,7 @@ export function SpaceConfigurationClient({
       address: space.address || '',
       flags: space.flags ?? [],
       pipelineEnabled: space.pipelineEnabled ?? false,
+      taskBoardEnabled: space.taskBoardEnabled ?? false,
       screenLayout: normalizeSpaceScreenLayout(space.screenLayout),
       latitude: space.latitude ?? null,
       longitude: space.longitude ?? null,

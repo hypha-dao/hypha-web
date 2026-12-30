@@ -255,9 +255,10 @@ async function scan(db: Db): Promise<Finding[]> {
       subject: r.slug,
       note: 'active channel with no enabled MCP resource row (no AI host can connect to it)',
       hint:
-        r.slug === 'hypha'
+        'expected while it is switched off with "resource disable" ("resource enable" switches it back); otherwise ' +
+        (r.slug === 'hypha'
           ? 'the server declares /mcp/hypha next to a configured /mcp: check AUTH_SERVER_RESOURCES and that the server has started since; migration 0115 also creates it'
-          : `channel suspend --slug ${r.slug}, then channel reactivate --slug ${r.slug} (creates or enables the row)`,
+          : `channel suspend --slug ${r.slug}, then channel reactivate --slug ${r.slug} (creates or enables the row)`),
     });
 
   for (const r of await q<{ slug: string; status: string }>(

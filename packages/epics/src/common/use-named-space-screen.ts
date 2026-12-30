@@ -31,6 +31,7 @@ export function useSpaceMenuLabel(
     calendar: tCommon('Calendar'),
     signals: tCommon('Signals'),
     pipeline: tCommon('Pipeline'),
+    taskBoard: tCommon('taskBoard'),
     energy: tCommon('Energy'),
     rewards: tTreasury('rewardsSection.title'),
     memory: tCoherence('spaceMemory'),

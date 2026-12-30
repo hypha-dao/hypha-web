@@ -24,6 +24,21 @@ describe('redactForLog', () => {
     expect(out.errors[1]).toHaveLength(201);
   });
 
+  it.each(['guest@example.com', '"a guest"@example.com'])(
+    'masks the address %s inside a message',
+    (address) => {
+      expect(
+        redactForLog({
+          message: `${address} is not valid`,
+          errors: [`Not subscribed: ${address}`],
+        }),
+      ).toEqual({
+        message: '<email> is not valid',
+        errors: ['Not subscribed: <email>'],
+      });
+    },
+  );
+
   it('redacts strings under other keys and non-message arrays', () => {
     const out = JSON.stringify(
       redactForLog({ external_id: 'gerroza', ids: ['a', 'b', 'c'], count: 3 }),

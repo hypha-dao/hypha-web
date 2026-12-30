@@ -1,4 +1,5 @@
 export { SpaceQuestsSection } from './components/space-quests-section';
+export { SpaceTaskBoard } from './components/space-task-board';
 export {
   SpaceQuestCreateDraft,
   type SpaceQuestCreateHrefs,

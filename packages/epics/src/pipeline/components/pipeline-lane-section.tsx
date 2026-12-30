@@ -17,27 +17,35 @@ type PipelineLaneSectionProps = {
   collapsed: boolean;
   onToggle: () => void;
   actions?: React.ReactNode;
+  /** Toggle tooltips. The default names a pipeline category. */
+  expandLabel?: string;
+  collapseLabel?: string;
   children: React.ReactNode;
 };
 
-export function useCollapsedPipelineLanes(spaceSlug: string) {
+export function useCollapsedPipelineLanes(
+  spaceSlug: string,
+  storageKeyPrefix?: string,
+) {
   const [collapsedLanes, setCollapsedLanes] = React.useState<string[]>([]);
 
   // Read after mount so server and first client render agree.
   React.useEffect(() => {
     if (!spaceSlug) return;
-    setCollapsedLanes(readCollapsedPipelineLanes(spaceSlug));
-  }, [spaceSlug]);
+    setCollapsedLanes(readCollapsedPipelineLanes(spaceSlug, storageKeyPrefix));
+  }, [spaceSlug, storageKeyPrefix]);
 
   const toggleLane = React.useCallback(
     (laneSlug: string) => {
       setCollapsedLanes((current) => {
         const next = toggleCollapsedPipelineLane(current, laneSlug);
-        if (spaceSlug) writeCollapsedPipelineLanes(spaceSlug, next);
+        if (spaceSlug) {
+          writeCollapsedPipelineLanes(spaceSlug, next, storageKeyPrefix);
+        }
         return next;
       });
     },
-    [spaceSlug],
+    [spaceSlug, storageKeyPrefix],
   );
 
   return { collapsedLanes, toggleLane };
@@ -50,6 +58,8 @@ export function PipelineLaneSection({
   collapsed,
   onToggle,
   actions,
+  expandLabel,
+  collapseLabel,
   children,
 }: PipelineLaneSectionProps) {
   const t = useTranslations('Pipeline');
@@ -62,7 +72,11 @@ export function PipelineLaneSection({
           type="button"
           aria-expanded={!collapsed}
           aria-controls={collapsed ? undefined : laneBodyId}
-          title={collapsed ? t('laneExpand') : t('laneCollapse')}
+          title={
+            collapsed
+              ? expandLabel ?? t('laneExpand')
+              : collapseLabel ?? t('laneCollapse')
+          }
           onClick={onToggle}
           className="flex min-w-0 flex-1 items-center justify-between gap-3 px-1 py-3 text-left transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
         >

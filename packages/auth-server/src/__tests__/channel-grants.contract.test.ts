@@ -479,10 +479,7 @@ run('channel grants and channel MCP resources', () => {
 
     it('refresh is refused while the grant is suspended, works again after; scopes above the ceiling are refused', async () => {
       await createGrant(ctx, { channelSlug: 'amsterdam', clientId: APP });
-      const r = await connect(
-        AMS,
-        'spaces:read agreements:vote offline_access',
-      );
+      const r = await connect(AMS, 'spaces:read offline_access');
       expect(r.token?.status).toBe(200);
       let rt = r.token!.body.refresh_token as string;
 

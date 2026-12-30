@@ -32,6 +32,7 @@ export const SPACE_FIELDS = [
   'locationSource',
   'locatedAt',
   'pipelineEnabled',
+  'taskBoardEnabled',
   'energyEnabled',
   'screenLayout',
   'theme',

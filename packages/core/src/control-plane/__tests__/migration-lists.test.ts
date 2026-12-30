@@ -324,10 +324,15 @@ describe('migration 0135 matches the Drizzle schema', () => {
   const quoted = (values: readonly string[]) =>
     values.map((value) => `'${value}'`).join(', ');
 
-  it('lists the same audit actions as the schema', () => {
+  it('lists the audit actions of its time, in the order of the current list', () => {
+    const listed = checkList(
+      'control_plane_audit_action_check',
+      'action',
+      sharesSql,
+    );
     expect(
-      checkList('control_plane_audit_action_check', 'action', sharesSql),
-    ).toEqual([...CONTROL_PLANE_AUDIT_ACTIONS]);
+      CONTROL_PLANE_AUDIT_ACTIONS.filter((action) => listed.includes(action)),
+    ).toEqual(listed);
   });
 
   it('lists the same statuses on both sides', () => {
@@ -361,5 +366,28 @@ describe('migration 0135 matches the Drizzle schema', () => {
     expect(entry.idx).toBe(135);
     for (const earlier of journal.entries.filter((e) => e.idx < entry.idx))
       expect(entry.when).toBeGreaterThan(earlier.when);
+  });
+});
+
+describe('migration 0137 matches the Drizzle schema', () => {
+  const TAG_UPDATES = '0137_control_plane_audit_update_actions';
+
+  it('lists the same audit actions as the schema', () => {
+    const updatesSql = readFileSync(
+      path.join(MIGRATIONS, `${TAG_UPDATES}.sql`),
+      'utf8',
+    );
+    expect(
+      checkList('control_plane_audit_action_check', 'action', updatesSql),
+    ).toEqual([...CONTROL_PLANE_AUDIT_ACTIONS]);
+  });
+
+  it('is in the migration journal', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string }[] };
+    expect(journal.entries.find((item) => item.tag === TAG_UPDATES)?.idx).toBe(
+      137,
+    );
   });
 });
