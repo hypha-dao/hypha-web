@@ -15,10 +15,12 @@
  * The in-page chat trigger sits at the top right of the content column, over
  * the greeting: below lg always, and from xl when the app has its own icon
  * rail (see below). The greeting keeps that corner free, by the trigger's own
- * size (`size-9`, which is `--spacing-9` in this theme) and a gap.
+ * size (`size-10`, the height of the button beside it) and the same gap as
+ * between the greeting and its actions.
  */
 .home-greeting {
-  padding-right: calc(var(--spacing-9) + 0.75rem);
+  --home-chat-trigger: 2.5rem;
+  padding-right: calc(var(--home-chat-trigger) + var(--spacing-3));
 }
 
 @media (min-width: 1024px) {
@@ -41,6 +43,6 @@
   }
 
   :root[data-app-left-rail='true'] .home-greeting {
-    padding-right: calc(var(--spacing-9) + 0.75rem);
+    padding-right: calc(var(--home-chat-trigger) + var(--spacing-3));
   }
 }

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import * as React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -110,6 +112,32 @@ describe('HomeShell chat trigger', () => {
       expect(trigger.querySelector('svg.lucide-sparkles')).not.toBeNull();
       expect(trigger.querySelector('svg.lucide-panel-left')).toBeNull();
     }
+  });
+
+  it('sizes the trigger like the shared button beside it, and the greeting leaves that room', () => {
+    render(
+      <HomeShell lang="en" chatGreeting="greeting">
+        <p>content</p>
+      </HomeShell>,
+    );
+    // CUSTOMIZE HOME is the shared Button: 40px tall (`h-10`).
+    const button = readFileSync(
+      resolve(
+        __dirname,
+        '../../../../../../../../../packages/ui/src/button.tsx',
+      ),
+      'utf8',
+    );
+    expect(button).toMatch(/default: 'h-10 min-h-10 /);
+    for (const trigger of screen.getAllByTestId('home-chat-trigger')) {
+      const classes = trigger.className.split(/\s+/);
+      expect(classes).toContain('size-10');
+      // `size-9` is 64px in this theme (`--spacing-9`), not 36px.
+      expect(classes).not.toContain('size-9');
+    }
+    const css = readFileSync(resolve(__dirname, '../home-feed.css'), 'utf8');
+    expect(css).toContain('--home-chat-trigger: 2.5rem;');
+    expect(css).not.toContain('--spacing-9');
   });
 
   it('returns focus to the control that opened Hypha AI', () => {

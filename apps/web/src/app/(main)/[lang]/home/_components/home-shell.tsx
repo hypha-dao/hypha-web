@@ -247,7 +247,8 @@ export function HomeShell({
       aria-label={t('openChat')}
       title={t('openChat')}
       className={cn(
-        'inline-flex size-9 shrink-0 items-center justify-center border border-border bg-card text-foreground transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+        // The height of the shared Button, so it lines up with CUSTOMIZE HOME.
+        'inline-flex size-10 shrink-0 items-center justify-center border border-border bg-card text-foreground transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
         chatOpen && 'bg-primary text-primary-foreground',
         className,
       )}

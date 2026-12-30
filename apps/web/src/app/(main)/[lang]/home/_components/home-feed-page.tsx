@@ -83,9 +83,10 @@ function HomeGreeting({
   const openChat = useHomeOpenChat();
   return (
     <header className="home-greeting flex min-w-0 flex-col gap-2.5">
-      <div className="flex min-w-0 items-center gap-3">
+      {/* On a phone the greeting wraps: everything keeps to its first line. */}
+      <div className="flex min-w-0 items-start gap-3 sm:items-center">
         <span
-          className="inline-flex shrink-0 text-foreground"
+          className="mt-[5px] inline-flex shrink-0 text-foreground sm:mt-0"
           style={{ width: 24, height: 24 }}
           data-testid="home-greeting-mark"
         >
