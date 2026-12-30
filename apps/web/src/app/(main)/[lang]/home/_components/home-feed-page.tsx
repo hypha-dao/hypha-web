@@ -93,7 +93,7 @@ function HomeGreeting({
         </span>
         {title ? (
           <h1
-            className="min-w-0 flex-1 truncate text-[28px] font-normal leading-tight text-foreground md:text-[32px]"
+            className="min-w-0 flex-1 text-[28px] font-normal leading-tight text-foreground [overflow-wrap:anywhere] sm:truncate md:text-[32px]"
             style={HOME_HEADING_FONT}
           >
             {title}
