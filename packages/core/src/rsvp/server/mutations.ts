@@ -178,14 +178,6 @@ const emailMark = (kind: RsvpEmailClaim['kind']) =>
     ? rsvpRegistrations.confirmationSentAt
     : rsvpRegistrations.joinLinkSentAt;
 
-const emailMarks = (
-  { kind, hasJoinLink }: RsvpEmailClaim,
-  value: Date | null,
-) => ({
-  ...(kind === 'confirmation' ? { confirmationSentAt: value } : {}),
-  ...(hasJoinLink ? { joinLinkSentAt: value } : {}),
-});
-
 /**
  * Mark an email as sent, just before sending it. False when another request has it, or when the
  * guest changed their attendance since it was read: that change then sends the right one.
@@ -197,7 +189,20 @@ export async function claimRsvpEmail(
   const t = rsvpRegistrations;
   const rows = await db
     .update(t)
-    .set(emailMarks(claim, claim.at))
+    .set({
+      ...(claim.kind === 'confirmation'
+        ? { confirmationSentAt: claim.at }
+        : {}),
+      // The link can have been sent already, on its own.
+      ...(claim.hasJoinLink
+        ? {
+            joinLinkSentAt: sql`COALESCE(${t.joinLinkSentAt}, ${sql.param(
+              claim.at,
+              t.joinLinkSentAt,
+            )}::timestamptz)`,
+          }
+        : {}),
+    })
     .where(
       and(
         eq(t.id, claim.registration.id),
@@ -217,7 +222,14 @@ export async function releaseRsvpEmail(
   const t = rsvpRegistrations;
   await db
     .update(t)
-    .set(emailMarks(claim, null))
+    .set({
+      ...(claim.kind === 'confirmation' ? { confirmationSentAt: null } : {}),
+      // Only this attempt's own mark.
+      joinLinkSentAt: sql`NULLIF(${t.joinLinkSentAt}, ${sql.param(
+        claim.at,
+        t.joinLinkSentAt,
+      )}::timestamptz)`,
+    })
     .where(
       and(eq(t.id, claim.registration.id), eq(emailMark(claim.kind), claim.at)),
     );

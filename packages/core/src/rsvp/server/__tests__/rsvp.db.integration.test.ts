@@ -34,7 +34,7 @@ vi.mock('../../../common/server/privy-verified-email', () => ({
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
 import { sendDueRsvpEmail, type RsvpEmail } from '../emails';
-import { claimRsvpEmail } from '../mutations';
+import { claimRsvpEmail, releaseRsvpEmail } from '../mutations';
 import {
   getMyRsvp,
   getPublicRsvpEvent,
@@ -528,6 +528,30 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       log.mockRestore();
       expect(await rowsOf('guest')).toMatchObject([
         { confirmation_sent_at: expect.any(Date), join_link_sent_at: null },
+      ]);
+    });
+
+    it('keeps the mark of a link already sent when a later confirmation fails', async () => {
+      await save('guest');
+      const [{ id }] = await rowsOf('guest');
+      const linkSentAt = new Date('2026-01-01T10:00:00.123Z');
+      await pool.query(
+        'UPDATE rsvp_registrations SET join_link_sent_at = $1 WHERE id = $2',
+        [linkSentAt, id],
+      );
+      const claim = {
+        registration: { id, attendance: 'live' as const },
+        kind: 'confirmation' as const,
+        hasJoinLink: true,
+        at: new Date('2026-01-01T11:00:00.456Z'),
+      };
+      expect(await claimRsvpEmail(claim, ctx)).toBe(true);
+      expect(await rowsOf('guest')).toMatchObject([
+        { confirmation_sent_at: claim.at, join_link_sent_at: linkSentAt },
+      ]);
+      await releaseRsvpEmail(claim, ctx);
+      expect(await rowsOf('guest')).toMatchObject([
+        { confirmation_sent_at: null, join_link_sent_at: linkSentAt },
       ]);
     });
 

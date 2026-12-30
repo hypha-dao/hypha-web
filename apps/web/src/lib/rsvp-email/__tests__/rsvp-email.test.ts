@@ -163,6 +163,7 @@ describe('renderRsvpEmail', () => {
 describe('sendRsvpEmailLater', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.stubEnv('EVENTS_EMAIL_FROM', '');
   });
 
   it('sends after the answer, with private links and once per key', async () => {
