@@ -69,6 +69,24 @@ describe('RsvpExport', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('saves nothing once the account has left', async () => {
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+    let finish = (_answer: unknown) => {};
+    exportAll.mockReturnValue(new Promise((done) => (finish = done)));
+    await announce(true);
+    await act(async () => void fireEvent.click(button()!));
+    cleanup();
+    await act(async () =>
+      finish({
+        ok: true,
+        value: { filename: 'rsvps-demo.csv', content: new Blob(['x']) },
+      }),
+    );
+    expect(click).not.toHaveBeenCalled();
+  });
+
   it('says when it failed, and lets the organiser try again', async () => {
     exportAll.mockResolvedValue({ ok: false, error: 'network' });
     await announce(true);

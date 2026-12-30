@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { RSVP_CHANGE_EVENT, type RsvpChangeDetail } from './page-events';
 import type { RsvpApi, RsvpFile } from './rsvp-api';
@@ -20,12 +20,21 @@ function keepFile({ filename, content }: RsvpFile) {
 /**
  * The organisers' download of every RSVP, for anywhere on a page that has the form: the form says
  * who is an organiser, so nothing is asked twice. Nobody else sees it, and the server checks again.
+ * Give it a `key` per account: a file still on its way when the account leaves is then not saved.
  */
 export function RsvpExport({ api }: { api: Pick<RsvpApi, 'exportAll'> }) {
   const t = useTranslations('Rsvp.organiser');
   const locale = useLocale();
   const [organiser, setOrganiser] = useState(false);
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onChange = (event: Event) =>
@@ -38,6 +47,7 @@ export function RsvpExport({ api }: { api: Pick<RsvpApi, 'exportAll'> }) {
   const download = async () => {
     setState('busy');
     const answer = await api.exportAll();
+    if (!here.current) return;
     if (answer.ok) keepFile(answer.value);
     setState(answer.ok ? 'idle' : 'failed');
   };
