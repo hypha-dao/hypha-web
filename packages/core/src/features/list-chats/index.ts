@@ -11,8 +11,14 @@ import {
   MESSAGES_ROOM_CAP,
   type RawChat,
 } from '../messages/inspect';
-import { mapLimited } from '../messages/map-limited';
 import { chatPersonOf, chatTitle, type ChatPerson } from '../messages/people';
+import {
+  boundedReads,
+  mapRooms,
+  MESSAGES_READ_BUDGET_MS,
+  readErrorFields,
+  type MessagesReadStep,
+} from '../messages/room-reads';
 import { requirePersonChatSession } from '../messages/session';
 import {
   compareInboxKinds,
@@ -48,7 +54,10 @@ export type ChatSummary = {
 export type ListChatsData = {
   items: ChatSummary[];
   total: number;
-  /** True when more joined rooms existed than one read covers. */
+  /**
+   * True when the list may miss chats: more joined rooms existed than one read covers, or some
+   * rooms could not be read.
+   */
   truncated: boolean;
   asOf: string;
 };
@@ -99,15 +108,22 @@ export async function listChats(
   ctx: ReadCtx,
   { environment, now = () => Date.now() }: ListChatsDeps,
 ): Promise<{ ok: true; data: ListChatsData } | Failure> {
+  const startedMs = Date.now();
   const opened = await requirePersonChatSession(ctx, environment);
   if (!opened.ok) return opened;
-  const { person, session } = opened.data;
+  const { person } = opened.data;
+  const session = boundedReads(
+    opened.data.session,
+    startedMs + MESSAGES_READ_BUDGET_MS,
+  );
   const mine = new Set(person.matrixUserIds);
   const at = now();
+  let step: MessagesReadStep = 'joined_rooms';
   try {
     const joined = await session.joinedRooms();
-    const truncated = joined.length > MESSAGES_ROOM_CAP;
+    const capped = joined.length > MESSAGES_ROOM_CAP;
     const roomIds = joined.slice(0, MESSAGES_ROOM_CAP);
+    step = 'inbox';
     const caller = ctx.actor;
     const inbox =
       caller.kind === 'user'
@@ -119,9 +135,14 @@ export async function listChats(
           })
         : EMPTY_INBOX;
 
-    const inspected = await mapLimited(
+    step = 'inspect';
+    const inspected = await mapRooms(
       roomIds,
-      MESSAGES_CONCURRENCY,
+      {
+        concurrency: MESSAGES_CONCURRENCY,
+        step,
+        log: '[features] list chats room reads failed',
+      },
       (roomId) =>
         inspectJoinedChat(session, roomId, {
           includeArchived: false,
@@ -132,7 +153,10 @@ export async function listChats(
           selfIds: person.matrixUserIds,
         }),
     );
-    let raw = inspected.filter((chat): chat is RawChat => chat !== null);
+    const truncated = capped || inspected.partial;
+    let raw = inspected.results.filter(
+      (chat): chat is RawChat => chat !== null,
+    );
 
     const known = new Set(raw.map((chat) => chat.roomId));
     for (const quest of inbox.quests) {
@@ -151,6 +175,7 @@ export async function listChats(
       });
     }
 
+    step = 'grants';
     const granted = await filterChatsBySpaceGrants(raw, inbox, ctx);
     if (!granted.ok) return granted;
     raw = granted.chats;
@@ -160,6 +185,7 @@ export async function listChats(
       raw = raw.filter((chat) => matchesInboxContext(chat.kind, input.context));
     }
 
+    step = 'people';
     const memberIds = [...new Set(raw.flatMap((chat) => chat.memberIds))];
     const accounts =
       memberIds.length === 0
@@ -190,7 +216,8 @@ export async function listChats(
     };
   } catch (error) {
     console.error('[features] list chats failed', {
-      error: error instanceof Error ? error.name : 'unknown',
+      step,
+      ...readErrorFields(error),
     });
     return failure(
       'access_check_failed',

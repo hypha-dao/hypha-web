@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.31.3
+
+- `truncated` of `hypha_list_chats` and `hypha_list_chat_messages` is now also true when some rooms could not be read right now: those rooms are left out and the rest is returned, instead of the whole call failing. The field text says so and that trying again later may show them. A named `chatId` that cannot be read is still an error.
+
 ## 1.31.2
 
 - Pipeline country fields (`hypha_list_deals`, `hypha_create_deal`, `hypha_update_deal`) accept `GB` (United Kingdom) and the exceptionally reserved `EU` (European Union), not only ISO 3166-1 countries.
