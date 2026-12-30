@@ -307,11 +307,35 @@ describe('HomeWaitingWidget', () => {
     expect(screen.getByTestId('home-mentions-unavailable').textContent).toBe(
       'mentionsUnavailable',
     );
-    expect(tab('mentions').textContent).toBe('filterMentions(0)');
+    // How many mentions there are is not known: no number, and not a 0.
+    expect(tab('mentions').textContent).toBe('filterMentions');
+    expect(tab('all').textContent).toBe('filterAll(1)');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'waitingOnYouTitle:{"count":1}',
+    );
     fireEvent.click(tab('mentions'));
     expect(screen.getByTestId('home-nothing-waiting').textContent).toBe(
       'mentionsUnavailable',
     );
+  });
+
+  it('shows no count that depends on mentions while they are loading', () => {
+    render(widget({ mentionsStatus: 'loading' }));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'waitingOnYou',
+    );
+    expect(tab('all').textContent).toBe('filterAll');
+    expect(tab('proposals').textContent).toBe('filterProposals(1)');
+    expect(tab('mentions').textContent).toBe('filterMentions');
+    expect(screen.getAllByTestId('home-proposal-row')).toHaveLength(1);
+    cleanup();
+
+    render(widget({ mentions: [homeMention()], mentionsStatus: 'ready' }));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'waitingOnYouTitle:{"count":2}',
+    );
+    expect(tab('all').textContent).toBe('filterAll(2)');
+    expect(tab('mentions').textContent).toBe('filterMentions(1)');
   });
 
   it('does not claim mentions are answered while they are unavailable or loading', () => {

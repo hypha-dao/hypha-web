@@ -132,6 +132,9 @@ export function HomeWaitingWidget({
     [proposals, mentions, filter],
   );
   const total = proposals.length + mentions.length;
+  // Until mentions are read their number is not known: a 0 would be a claim.
+  const mentionsKnown = mentionsStatus === 'ready';
+  const mentionsLoading = mentionsStatus === 'loading';
   const showProposalsError = proposalsFailed && filter !== 'mentions';
   // The highlight lasts while the drawer shows that mention's room.
   const drawerRoomId =
@@ -158,7 +161,11 @@ export function HomeWaitingWidget({
       id={WAITING_ON_YOU_ID}
       widget="waiting-on-you"
       slot={slot}
-      title={t('waitingOnYouTitle', { count: total })}
+      title={
+        mentionsLoading
+          ? t('waitingOnYou')
+          : t('waitingOnYouTitle', { count: total })
+      }
       subtitle={t('waitingSubtitle')}
       seeAllHref={`/${lang}/home/proposals`}
     >
@@ -168,7 +175,11 @@ export function HomeWaitingWidget({
         label={t('waitingFilterLabel')}
         testId="home-waiting-filter"
         tabs={[
-          { key: 'all', label: t('filterAll'), count: total },
+          {
+            key: 'all',
+            label: t('filterAll'),
+            count: mentionsLoading ? undefined : total,
+          },
           {
             key: 'proposals',
             label: t('filterProposals'),
@@ -177,7 +188,7 @@ export function HomeWaitingWidget({
           {
             key: 'mentions',
             label: t('filterMentions'),
-            count: mentions.length,
+            count: mentionsKnown ? mentions.length : undefined,
           },
         ]}
       />
