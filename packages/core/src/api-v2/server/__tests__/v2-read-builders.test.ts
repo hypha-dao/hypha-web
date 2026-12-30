@@ -13,6 +13,11 @@ const data = vi.hoisted(() => ({
   findSpaceById: vi.fn(),
   findProposalDocumentsPage: vi.fn(),
   readSignalWorkflowConfig: vi.fn(),
+  findAuthorProfiles: vi.fn(),
+}));
+vi.mock('../../../data-access/people', () => ({
+  findAuthorProfiles: (_r: unknown, authors: unknown) =>
+    data.findAuthorProfiles(authors),
 }));
 vi.mock('../../../data-access/spaces', () => ({
   findSpaceHostFieldsBySlug: (_r: unknown, i: unknown) =>
@@ -186,10 +191,37 @@ describe('GET /api/v2/spaces/{slug}/documents', () => {
       type: 'person',
       address: '0xcreator-sentinel',
     },
+    author: AUTHOR,
   });
+  // The channel's own row: the subject only. The names come from the central record.
+  const AUTHOR = {
+    sub: 'did:test:author',
+    slug: null,
+    name: null,
+    surname: null,
+    nickname: null,
+    avatarUrl: null,
+  };
+  const CENTRAL = {
+    ...AUTHOR,
+    slug: 'grace',
+    name: 'Grace',
+    surname: 'Hopper',
+    email: 'email-sentinel@example.org',
+  };
+  const creators = async () => {
+    const r = await buildDocumentsListV2(
+      { spaceSlug: 'alpha' },
+      caller,
+      CHANNEL,
+    );
+    if (!r.ok) throw new Error('unexpected');
+    return r.body.data.map((item) => item.creator);
+  };
 
   beforeEach(() => {
     data.findSpaceHostFieldsBySlug.mockResolvedValue({ id: 1, web3SpaceId: 7 });
+    data.findAuthorProfiles.mockResolvedValue(new Map([[AUTHOR.sub, CENTRAL]]));
     data.findProposalDocumentsPage.mockResolvedValue({
       data: [doc('on-chain', 31), doc('off-chain', null)],
       total: 45,
@@ -237,6 +269,57 @@ describe('GET /api/v2/spaces/{slug}/documents', () => {
       asOf: '2026-12-15T00:00:00.000Z',
       asOfBlock: 42,
     });
+  });
+
+  it('the author is the whole person from the central record, read once for the page', async () => {
+    const all = await creators();
+    expect(all).toHaveLength(2);
+    for (const creator of all)
+      expect(creator).toEqual({
+        sub: AUTHOR.sub,
+        displayName: 'Grace Hopper',
+        name: 'Grace',
+        surname: 'Hopper',
+        nickname: null,
+        slug: 'grace',
+        avatarUrl: null,
+        type: 'person',
+      });
+    expect(data.findAuthorProfiles).toHaveBeenCalledOnce();
+  });
+
+  it('no central profile: the author is null, never empty strings', async () => {
+    data.findAuthorProfiles.mockResolvedValue(new Map());
+    expect(await creators()).toEqual([null, null]);
+  });
+
+  it('a failed central read: null authors, the list still answers, only codes are logged', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    data.findAuthorProfiles.mockRejectedValue(
+      new Error('params: did:test:author'),
+    );
+    expect(await creators()).toEqual([null, null]);
+    expect(log).toHaveBeenCalledOnce();
+    expect(JSON.stringify(log.mock.calls)).not.toContain('did:test');
+    log.mockRestore();
+  });
+
+  it('a Space as author keeps its title and type; no author at all is null', async () => {
+    data.findProposalDocumentsPage.mockResolvedValue({
+      data: [
+        {
+          ...doc('by-space', null),
+          creator: { name: 'Garden', type: 'space', address: '0x1' },
+          author: null,
+        },
+        { ...doc('by-nobody', null), creator: undefined, author: null },
+      ],
+      total: 2,
+    });
+    expect(await creators()).toEqual([
+      { name: 'Garden', surname: '', type: 'space' },
+      null,
+    ]);
   });
 
   it('defaults to 20 per page and caps the page size at 100', async () => {
@@ -315,6 +398,7 @@ describe('GET /api/v2/people/me', () => {
     if (!r.ok) throw new Error('unexpected');
     expect(r.body).toEqual({
       sub: 'did:test:sub-sentinel',
+      displayName: 'Ada Lovelace',
       slug: 'ada',
       name: 'Ada',
       surname: 'Lovelace',

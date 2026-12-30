@@ -6882,7 +6882,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Lese områder",
-          "covers": "Detaljer om området, medlemmer, forslag, stemmene dine, signaler og diskusjoner, quester, Compass, Pipeline og meldingene dine (direkte, områder, økosystemer, nettverk).",
+          "covers": "Detaljer om området, medlemmer, forslag, stemmene dine, signaler og diskusjoner, quester, Compass, Pipeline og meldingene dine (direkte, områder, økosystemer, nettverk). Profilen din: navn, bilde og wallet-adresse.",
           "help": "Det den leser, sendes til leverandøren av KI-appen."
         },
         "agreementsVote": {

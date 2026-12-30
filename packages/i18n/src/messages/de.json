@@ -6880,7 +6880,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lesen",
-          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass, Pipeline und deine Nachrichten (direkt, Spaces, Ökosysteme, Netzwerk).",
+          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass, Pipeline und deine Nachrichten (direkt, Spaces, Ökosysteme, Netzwerk). Dein Profil: Name, Bild und Wallet-Adresse.",
           "help": "Was sie liest, wird an den Anbieter der KI-App gesendet."
         },
         "agreementsVote": {
