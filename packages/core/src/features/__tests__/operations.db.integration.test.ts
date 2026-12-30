@@ -320,6 +320,19 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         `and id = 'op_limitpending0000000000000' and expires_at > now()`,
       );
       expect(kept.map((r) => r.status)).toEqual(['pending']);
+      // A sent one counts until its end.
+      await source.query(
+        `update app_operations set status = 'submitted' where client_id = $1 and person_id = $2 and status = 'signing'`,
+        [APP, PERSON_ID],
+      );
+      expect(await run(SECOND_CHANNEL)).toMatchObject({
+        ok: false,
+        code: 'limit_reached',
+      });
+      await source.query(
+        `update app_operations set status = 'signing' where client_id = $1 and person_id = $2 and status = 'submitted'`,
+        [APP, PERSON_ID],
+      );
       // Signing past its window (unknown) no longer counts.
       await source.query(
         `update app_operations set expires_at = now() - interval '1 second' where client_id = $1 and person_id = $2 and status = 'signing'`,

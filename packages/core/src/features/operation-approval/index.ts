@@ -12,6 +12,7 @@ import {
   recordOperationWalletError,
   rejectOperation,
   selectOperationById,
+  selectSubmittedForSlug,
 } from '../../data-access/operations';
 import {
   allowSlugRetry,
@@ -30,9 +31,10 @@ import type {
   WalletResolver,
 } from '../../app-operations/server/ports';
 import {
-  OPERATION_ERROR_MESSAGES,
   SIGNING_WINDOW_MS,
-  SLUG_HOLD_MS,
+  operationEndsAt,
+  operationError,
+  readOperationState,
   readOperationStatus,
   type OperationStatus,
 } from '../../app-operations/status';
@@ -197,13 +199,7 @@ function viewOf(
   },
 ): ApprovalView {
   const { op } = opened;
-  const status = readOperationStatus(op, now);
-  const errorCode =
-    status === 'unknown'
-      ? 'unknown'
-      : status === 'failed'
-      ? op.errorCode
-      : null;
+  const { status, errorCode } = readOperationState(op, now);
   return {
     operationId: op.id,
     channelSlug: opened.channel.slug,
@@ -224,13 +220,7 @@ function viewOf(
             web3SpaceId: op.result.web3SpaceId,
           }
         : null,
-    error: errorCode
-      ? {
-          code: errorCode,
-          message:
-            OPERATION_ERROR_MESSAGES[errorCode] ?? 'The operation failed.',
-        }
-      : null,
+    error: operationError(errorCode),
   };
 }
 
@@ -238,22 +228,39 @@ export type ApprovalResult<T> =
   | ({ ok: true } & T)
   | { ok: false; code: ApprovalRefusal };
 
-/**
- * The page's view of the operation. A submitted operation is confirmed first (the page opened
- * again after it was closed before reporting the transaction).
- */
+/** The page's view of the operation as it is saved: reads only, for the page's own request (a GET). */
 export async function loadApproval(
   where: ApprovalWhere,
   deps: ApprovalDeps,
 ): Promise<ApprovalResult<{ view: ApprovalView }>> {
   const r = await openOperation(where, deps);
+  return r.ok ? showOpened(r.opened, where, deps) : r;
+}
+
+/**
+ * The page asks how it is going: a submitted operation is compared with the chain first (also the
+ * page opened again after it was closed before reporting the transaction).
+ */
+export async function checkApproval(
+  where: ApprovalWhere,
+  deps: ApprovalDeps,
+): Promise<ApprovalResult<{ view: ApprovalView }>> {
+  const r = await openOperation(where, deps);
   if (!r.ok) return r;
-  const opened = r.opened;
+  const { opened } = r;
   opened.op = await confirmOperation(
     opened.op,
     { channelId: opened.channel.id, sub: where.sub },
     deps,
   );
+  return showOpened(opened, where, deps);
+}
+
+async function showOpened(
+  opened: Opened,
+  where: ApprovalWhere,
+  deps: ApprovalDeps,
+): Promise<{ ok: true; view: ApprovalView }> {
   const now = deps.now?.() ?? new Date();
   const status = readOperationStatus(opened.op, now);
   const allowed = status === 'pending' ? await appAllowed(opened, deps) : true;
@@ -305,6 +312,39 @@ async function bestEffort(
 }
 
 /**
+ * Compares this person's other sent operations for the slug, in this channel, with the chain. False
+ * when one could not be compared now: whether its Space exists is not known, so nothing may be
+ * signed under the slug. One that is not on chain does not stand in the way.
+ */
+async function settleEarlierTries(
+  request: { actor: typeof APP_OPERATIONS_ACTOR; channelId: string },
+  opened: Opened,
+  slug: string,
+  sub: string,
+  deps: ApprovalDeps,
+): Promise<boolean> {
+  const earlier = await selectSubmittedForSlug(request, {
+    exceptId: opened.op.id,
+    personId: opened.personId,
+    slug,
+  });
+  for (const op of earlier) {
+    const startedAt = deps.now?.() ?? new Date();
+    const settled = await confirmOperation(
+      op,
+      { channelId: opened.channel.id, sub, whole: true },
+      deps,
+    );
+    if (
+      settled.status === 'submitted' &&
+      (!settled.checkedAt || settled.checkedAt < startedAt)
+    )
+      return false;
+  }
+  return true;
+}
+
+/**
  * Approve: checks the app may still have it approved, the person has a wallet, and the browser's
  * wallet session is the same person; reserves the slug across all channels; then claims it
  * (pending → signing, once) and returns the call to sign and the signer to sign it with. The slug
@@ -331,6 +371,10 @@ export async function approveOperation(
   if (proof !== 'ok') return { ok: false, code: 'signer_invalid' };
   const request = { actor: APP_OPERATIONS_ACTOR, channelId: opened.channel.id };
   const input = opened.op.input as unknown as SpaceCreateStoredInput;
+  // An earlier try of this person may have landed with nobody checking it: settled first, so that its
+  // Space is saved (and has the slug) instead of a second one being created.
+  if (!(await settleEarlierTries(request, opened, input.slug, where.sub, deps)))
+    return { ok: false, code: 'unavailable' };
   // Checked again here: another Space may have taken the slug since the app asked, and a Space
   // created on chain under a taken slug could not be recorded.
   if (await isSpaceSlugTaken(request, input.slug))
@@ -345,7 +389,7 @@ export async function approveOperation(
       now: claimedAt,
       until: {
         retryFrom: signingUntil,
-        expiresAt: new Date(claimedAt.getTime() + SLUG_HOLD_MS),
+        expiresAt: operationEndsAt(claimedAt),
       },
     });
   } catch (error) {

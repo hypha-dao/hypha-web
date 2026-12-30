@@ -66,7 +66,10 @@ export const appOperations = pgTable(
     /** Hash of type and input as sent, to tell a replay from a different body under one key. */
     requestHash: text('request_hash').notNull(),
     status: text('status').$type<AppOperationStatus>().notNull(),
-    /** Until when a pending operation can be approved, and a signing one can report its hash. */
+    /**
+     * Until when a pending operation can be approved, a signing one is waited for, and a submitted
+     * one counts as open (24 hours from the approval).
+     */
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
     /** The user operation hash the wallet returned: a lookup handle, never proof. */
@@ -75,6 +78,8 @@ export const appOperations = pgTable(
     txHash: text('tx_hash'),
     /** The next block to look for the user operation in; null before the first search. */
     searchBlock: bigint('search_block', { mode: 'number' }),
+    /** When it was last compared with the chain; null before the first time. */
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
     result: jsonb('result').$type<AppOperationResult>(),
     errorCode: text('error_code'),
     createdAt: timestamp('created_at', { withTimezone: true })

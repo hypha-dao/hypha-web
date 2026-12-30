@@ -101,6 +101,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   result: null,
   errorCode: null,
   createdAt: NOW,
+  checkedAt: null,
   requestHash: operationRequestHash(body.type, body.input),
   ...over,
 });

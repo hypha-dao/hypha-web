@@ -193,6 +193,31 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       ).toBe('recorded');
     });
 
+    it('a sent operation ends 24 hours after its approval; a hash after that is refused', async () => {
+      const approve = (id: string, ago: string) =>
+        source.query(
+          `update app_operations set approved_at = now() - $2::interval where id = $1`,
+          [id, ago],
+        );
+      const record = (id: string, seedName: string) =>
+        s.recordUserOpHash(
+          { id, personId: PERSON_ID },
+          { hash: hex(seedName), now: now() },
+          db,
+        );
+      const late = await seed(source, { status: 'signing' });
+      await approve(late.id, '23 hours');
+      expect(await record(late.id, 'userop-late')).toBe('recorded');
+      const saved = await row(source, late.id);
+      expect(saved.expires_at.getTime() - saved.approved_at.getTime()).toBe(
+        24 * 60 * 60_000,
+      );
+      const over = await seed(source, { status: 'signing' });
+      await approve(over.id, '25 hours');
+      expect(await record(over.id, 'userop-over')).toBe('not_signing');
+      expect((await row(source, over.id)).status).toBe('signing');
+    });
+
     it("a hash reported on the wrong operation does not keep it from the rightful one's", async () => {
       const hash = hex('userop-shared');
       const record = (id: string, personId: number) =>
@@ -225,15 +250,22 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       expect((await row(source, late.id)).status).toBe('signing');
     });
 
-    it('the search position only moves forward, and only while submitted', async () => {
+    it('a check saves its time; the search position only moves forward, and only while submitted', async () => {
       const { id } = await seed(source, {
         status: 'submitted',
         userOpHash: hex('userop-search'),
       });
       const at = async () => Number((await row(source, id)).search_block);
-      await s.saveSearchBlock(id, 71_245_506, db);
+      const checkedAt = new Date('2026-12-30T10:00:00.000Z');
+      expect((await row(source, id)).checked_at).toBeNull();
+      await s.saveCheck(id, { checkedAt }, db);
+      expect(await row(source, id)).toMatchObject({
+        checked_at: checkedAt,
+        search_block: null,
+      });
+      await s.saveCheck(id, { checkedAt: now(), searchBlock: 71_245_506 }, db);
       expect(await at()).toBe(71_245_506);
-      await s.saveSearchBlock(id, 100, db);
+      await s.saveCheck(id, { checkedAt: now(), searchBlock: 100 }, db);
       expect(await at()).toBe(71_245_506);
       expect((await s.selectOperationById(id, db))?.searchBlock).toBe(
         71_245_506,
@@ -242,7 +274,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         `update app_operations set status = 'failed' where id = $1`,
         [id],
       );
-      await s.saveSearchBlock(id, 71_300_000, db);
+      await s.saveCheck(id, { checkedAt: now(), searchBlock: 71_300_000 }, db);
       expect(await at()).toBe(71_245_506);
     });
 

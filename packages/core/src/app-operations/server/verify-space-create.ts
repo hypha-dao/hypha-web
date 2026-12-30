@@ -36,6 +36,8 @@ export const USER_OPERATION_EVENT = parseAbiItem(
 
 /** Blocks searched per call (half an hour of them on Base): the next call goes on from there. */
 const SEARCH_BLOCKS = 10_000n;
+/** Enough for the whole day since the approval at once: past the end, or when asked (`whole`). */
+const WHOLE_SEARCH_BLOCKS = 50_000n;
 /** The newest blocks (a minute) are searched again next time: a node may be behind its head. */
 const RESCAN_BLOCKS = 300n;
 /** Blocks per log query, under common RPC range limits. */
@@ -73,8 +75,11 @@ export type SpaceCreateCheck =
       web3SpaceId: number;
       executor: `0x${string}`;
     }
-  /** Not on chain yet (or not found yet): nothing decided, look again later. */
-  | { kind: 'pending'; nextBlock?: number }
+  /**
+   * Not on chain yet (or not found yet): nothing decided, look again later. `ended`: every block up
+   * to the operation's end was searched, so it did not land in time.
+   */
+  | { kind: 'pending'; nextBlock?: number; ended?: boolean }
   /** The chain could not be read: nothing decided, look again later. */
   | { kind: 'unavailable' }
   | {
@@ -94,6 +99,10 @@ export type SpaceCreateCheckInput = {
   approvedAt: Date;
   /** Where the last search stopped; without it, the search starts at the approval. */
   searchBlock?: number | null;
+  /** The operation's end, given once it is past: the search then says whether it got there. */
+  endedAt?: Date | null;
+  /** Search everything since the approval at once, not a part of it per call. */
+  whole?: boolean;
   input: SpaceCreateStoredInput;
 };
 
@@ -181,7 +190,8 @@ async function blockBefore(
  * The transaction that included the user operation, found by the EntryPoint's log, which is
  * indexed by the hash. Each call searches a bounded range, from just before the approval (nothing
  * can be included earlier) or from where the last call stopped, and says where the next one
- * starts: so a hash reported late, or a user operation included late, is still found.
+ * starts: so a hash reported late, or a user operation included late, is still found. With `endedAt`
+ * it also says whether every block up to that time has been searched.
  */
 export async function findUserOperationTransaction(
   client: ChainClient,
@@ -189,8 +199,15 @@ export async function findUserOperationTransaction(
   {
     approvedAt,
     searchBlock,
-  }: { approvedAt: Date; searchBlock?: number | null },
-): Promise<{ txHash: `0x${string}` } | { nextBlock: number }> {
+    endedAt,
+    whole = false,
+  }: {
+    approvedAt: Date;
+    searchBlock?: number | null;
+    endedAt?: Date | null;
+    whole?: boolean;
+  },
+): Promise<{ txHash: `0x${string}` } | { nextBlock: number; ended: boolean }> {
   const latest = await read(() => client.getBlockNumber());
   const from =
     searchBlock !== null && searchBlock !== undefined
@@ -200,7 +217,8 @@ export async function findUserOperationTransaction(
           latest,
           new Date(approvedAt.getTime() - CLOCK_SKEW_MS),
         );
-  const last = from + SEARCH_BLOCKS - 1n;
+  const last =
+    from + (whole || endedAt ? WHOLE_SEARCH_BLOCKS : SEARCH_BLOCKS) - 1n;
   const until = last < latest ? last : latest;
   for (let start = from; start <= until; start += LOG_CHUNK) {
     const end = start + LOG_CHUNK - 1n < until ? start + LOG_CHUNK - 1n : until;
@@ -218,7 +236,14 @@ export async function findUserOperationTransaction(
   }
   const settled = latest - RESCAN_BLOCKS;
   const next = until + 1n < settled ? until + 1n : settled;
-  return { nextBlock: Number(next > from ? next : from) };
+  const nextBlock = Number(next > from ? next : from);
+  if (!endedAt) return { nextBlock, ended: false };
+  // By the time of the last settled block: nodes behind the newest one must not end anything.
+  const searched = until < settled ? until : settled;
+  const { timestamp } = await read(() =>
+    client.getBlock({ blockNumber: searched > 0n ? searched : 0n }),
+  );
+  return { nextBlock, ended: Number(timestamp) * 1000 >= endedAt.getTime() };
 }
 
 /**
@@ -295,7 +320,11 @@ async function verify(
       check,
     );
     if ('nextBlock' in search)
-      return { kind: 'pending', nextBlock: search.nextBlock };
+      return {
+        kind: 'pending',
+        nextBlock: search.nextBlock,
+        ...(search.ended ? { ended: true } : {}),
+      };
     receipt = await receiptOf(client, search.txHash);
     if (!receipt) return { kind: 'pending' };
   }

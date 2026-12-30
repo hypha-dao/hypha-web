@@ -1,10 +1,12 @@
 import 'server-only';
 
+import { zeroAddress } from 'viem';
 import type { ServiceActor } from '../../data-access/types';
 import {
   confirmSpaceCreate,
   failOperation,
-  saveOperationSearchBlock,
+  noteOperationWriteFailure,
+  saveOperationCheck,
   selectOperationById,
 } from '../../data-access/operations';
 import {
@@ -22,6 +24,7 @@ import {
   type SpaceCreateFailure,
 } from '../../app-operations/server/verify-space-create';
 import { isHash } from '../../app-operations/signing';
+import { SLUG_RETRY_MS, operationEndsAt } from '../../app-operations/status';
 import type { SpaceCreateStoredInput } from '../../app-operations/space-create';
 
 /** The approval page and the confirm run as a part of the platform, on the operation's channel. */
@@ -37,8 +40,9 @@ export type ConfirmDeps = {
 };
 
 /**
- * Holds the slug for a submitted operation until it ends: the wallet may have sent it. Never fails
- * the step it runs in. Read again afterwards: an operation that ended meanwhile (a confirm ran
+ * Holds the slug for a submitted operation until its end, 24 hours after the approval: the wallet
+ * sent it. The same person may take the slug again an hour after the approval. Past the end nothing
+ * is held. Never fails the step it runs in. Read again afterwards: an operation that ended meanwhile (a confirm ran
  * between) gives the hold back, so an ended operation never keeps a reservation. Only a reservation
  * is given back: a confirmed operation's owned slug stays.
  */
@@ -49,8 +53,18 @@ export async function holdSlugWhileSubmitted(
   now: Date,
 ): Promise<void> {
   const slug = (op.input as unknown as SpaceCreateStoredInput).slug;
+  if (!op.approvedAt) return;
+  const expiresAt = operationEndsAt(op.approvedAt);
+  if (now >= expiresAt) return;
   try {
-    const held = await reserveSlug(slug, holder, { now, until: null });
+    const held = await reserveSlug(slug, holder, {
+      now,
+      until: {
+        retryFrom: new Date(op.approvedAt.getTime() + SLUG_RETRY_MS),
+        expiresAt,
+      },
+      sent: true,
+    });
     const current = await selectOperationById(request, op.id);
     if (current && current.status !== 'submitted')
       await releaseSlug(slug, holder);
@@ -71,17 +85,18 @@ const failureCodeOf = (reason: SpaceCreateFailure): FailureCode =>
 
 /**
  * Feature function "confirm an operation" (#3010): finishes a submitted operation from the chain.
- * Runs when the page reports the transaction, when the app reads the operation while it is
- * submitted, and later from the reconciliation sweep (PR 4). Never sends anything and never
+ * Runs when the page reports the transaction or asks how it is going, and when the app asks for a
+ * check (`checkOperation`); never on a read. Never sends anything and never
  * retries a send: it looks for the user operation the wallet already returned, checks it on chain
  * (`verifySpaceCreate`), records the Space's owner channel and slug in the platform's index
  * (#2784), then writes the Space and `confirmed` in one transaction, or `failed`. When the chain
  * has nothing yet, cannot be read, or a write fails, the operation stays submitted and a later call
  * tries again. Idempotent. Returns the operation as it is afterwards.
  *
- * The app's status read (a GET) runs this too, on purpose: it only finishes what the person already
- * approved and signed, repeating it changes nothing, and it is what ends an operation whose page
- * was closed early.
+ * Past the operation's end (24 hours after the approval) a call settles it: found on chain, it is
+ * saved as always, however late the call is; not found by a search that reached the end, it fails
+ * (`timed_out`); verified, and its write failed before and fails again, it fails too
+ * (`write_failed`) and gives its claim on the slug back. While the chain cannot be read, nothing is decided. `failed` is final.
  *
  * `sub` is the person's subject: the wallet is looked up by it, never stored in the channel.
  */
@@ -91,10 +106,13 @@ export async function confirmOperation(
     channelId,
     sub,
     reportedTxHash,
+    whole,
   }: {
     channelId: string;
     sub: string;
     reportedTxHash?: string | null;
+    /** Search the chain since the approval at once, for a caller that needs the answer now. */
+    whole?: boolean;
   },
   deps: ConfirmDeps,
 ): Promise<StoredOperation> {
@@ -109,8 +127,10 @@ export async function confirmOperation(
   const now = deps.now?.() ?? new Date();
   const reread = async () => (await selectOperationById(request, op.id)) ?? op;
 
+  const endsAt = operationEndsAt(op.approvedAt);
+  const pastEnd = now >= endsAt;
   const found = await deps.wallet(sub);
-  if (!found.ok || !found.wallet) {
+  if (!found.ok || (!found.wallet && !pastEnd)) {
     // No wallet now (lookup down, or unlinked): nothing to check against. Try again later.
     console.warn('[app-operations] confirm: wallet not resolved', {
       operationId: op.id,
@@ -118,6 +138,9 @@ export async function confirmOperation(
     });
     return op;
   }
+  // Past the end an unlinked wallet must not keep it open: nobody's address, so whatever is found
+  // on chain is refused, and what is not found times out.
+  const wallet = found.wallet?.address ?? zeroAddress;
   const input = op.input as unknown as SpaceCreateStoredInput;
   const holder = { channelId, operationId: op.id, sub };
   // Each confirm holds the slug again, so a hold that was lost (the report's write failed) comes back.
@@ -127,25 +150,32 @@ export async function confirmOperation(
       userOpHash: op.userOpHash,
       knownTxHash: isHash(op.txHash) ? op.txHash : null,
       reportedTxHash: isHash(reportedTxHash) ? reportedTxHash : null,
-      wallet: found.wallet.address,
+      wallet,
       approvedAt: op.approvedAt,
       searchBlock: op.searchBlock,
+      endedAt: pastEnd ? endsAt : null,
+      whole,
       input,
     },
     deps.chain,
   );
-  if (check.kind === 'pending' && check.nextBlock !== undefined) {
+  if (check.kind === 'unavailable') return op;
+  if (check.kind === 'pending' && !check.ended) {
     try {
-      await saveOperationSearchBlock(request, op.id, check.nextBlock);
+      await saveOperationCheck(request, op.id, {
+        checkedAt: now,
+        searchBlock: check.nextBlock,
+      });
     } catch (error) {
-      // Not saved: the next read searches the same blocks again.
-      console.warn('[app-operations] confirm: search position not saved', {
+      // Not saved: the next check searches the same blocks again.
+      console.warn('[app-operations] confirm: check not saved', {
         operationId: op.id,
         name: (error as Error)?.name,
       });
+      return op;
     }
+    return reread();
   }
-  if (check.kind === 'pending' || check.kind === 'unavailable') return op;
   // Freed again once the operation has failed: a repeated report may have held the slug between
   // the first release and the failure, while it still read the operation as submitted.
   const releaseAfterFailure = async (which: { web3SpaceId?: number }) => {
@@ -158,18 +188,28 @@ export async function confirmOperation(
       });
     }
   };
-  if (check.kind === 'refused') {
-    console.warn('[app-operations] confirm: refused on chain', {
-      operationId: op.id,
-      reason: check.reason,
-    });
+  if (check.kind === 'pending' || check.kind === 'refused') {
+    const refused = check.kind === 'refused';
+    console.warn(
+      refused
+        ? '[app-operations] confirm: refused on chain'
+        : '[app-operations] confirm: not found on chain in time',
+      {
+        operationId: op.id,
+        ...(refused ? { reason: check.reason } : {}),
+      },
+    );
     try {
       // Freed first: if failing it does not go through, the next confirm does both again.
       await releaseSlug(input.slug, holder);
       await failOperation(request, op.id, {
-        code: failureCodeOf(check.reason),
-        txHash: check.txHash,
-        web3SpaceId: check.web3SpaceId,
+        ...(refused
+          ? {
+              code: failureCodeOf(check.reason),
+              txHash: check.txHash,
+              web3SpaceId: check.web3SpaceId,
+            }
+          : { code: 'timed_out' as const, txHash: null }),
         now,
       });
     } catch (error) {
@@ -186,7 +226,7 @@ export async function confirmOperation(
 
   const cannotSave = async (reason: 'slug_taken' | 'space_exists') => {
     // The Space exists on chain but cannot be saved here: kept by its on-chain id. Rare, as the
-    // slug was reserved: its hash came after the reservation had run out, or the Space is recorded.
+    // slug was reserved: the reservation had run out, or the Space is recorded.
     console.warn('[app-operations] confirm: cannot save', {
       operationId: op.id,
       reason,
@@ -201,6 +241,7 @@ export async function confirmOperation(
     });
     await releaseAfterFailure({ web3SpaceId: check.web3SpaceId });
   };
+  let claimed = false;
   try {
     // The platform's index first, then the channel's database: if the second write fails, the index
     // keeps the slug and the Space for this operation, and the next confirm goes on from there.
@@ -212,6 +253,7 @@ export async function confirmOperation(
       await cannotSave(claim === 'slug_taken' ? 'slug_taken' : 'space_exists');
       return reread();
     }
+    claimed = true;
     const written = await confirmSpaceCreate(
       request,
       { id: op.id },
@@ -222,45 +264,74 @@ export async function confirmOperation(
         sandbox: input.sandbox,
         web3SpaceId: check.web3SpaceId,
         executor: check.executor,
-        creator: found.wallet.address,
+        creator: wallet,
         txHash: check.txHash,
       },
       { now },
     );
     if (written.kind === 'slug_taken' || written.kind === 'space_exists')
       await cannotSave(written.kind);
+    if (written.kind === 'not_submitted') {
+      // Another check ended it meanwhile. If it failed, the claim just made must not stay.
+      const current = await reread();
+      if (current.status === 'failed')
+        await releaseAfterFailure({ web3SpaceId: check.web3SpaceId });
+      return current;
+    }
   } catch (error) {
     // Verified on chain, not written: stays submitted, and the next confirm writes it.
     console.error('[app-operations] confirm: write failed', {
       operationId: op.id,
       name: (error as Error)?.name,
     });
-    return op;
+    // Only the channel's own write counts: without the claim there is nothing to give back.
+    if (!claimed) return op;
+    try {
+      if (!pastEnd || op.errorCode !== 'write_failed') {
+        await noteOperationWriteFailure(request, op.id, { now });
+        return reread();
+      }
+      // It failed before and again after the end: the operation ends. Its claim is given back only
+      // when this call ended it: another one may have saved the Space meanwhile.
+      const ended = await failOperation(request, op.id, {
+        code: 'write_failed',
+        txHash: check.txHash,
+        web3SpaceId: check.web3SpaceId,
+        now,
+      });
+      if (ended) await releaseAfterFailure({ web3SpaceId: check.web3SpaceId });
+    } catch (failed) {
+      console.error('[app-operations] confirm: failure not recorded', {
+        operationId: op.id,
+        name: (failed as Error)?.name,
+      });
+      return op;
+    }
   }
   return reread();
 }
 
-/** Confirms read by apps at most this often per operation and instance (each one reads the chain). */
-const READ_CONFIRM_INTERVAL_MS = 4_000;
-const lastReadConfirm = new Map<string, number>();
+/** Checks asked by apps run at most this often per operation and instance (each one reads the chain). */
+const CHECK_INTERVAL_MS = 4_000;
+const lastCheck = new Map<string, number>();
 
 /**
- * `confirmOperation` for a status read: skipped when the same operation was tried on this
+ * `confirmOperation` for an app's check: skipped when the same operation was tried on this
  * instance moments ago, so an app polling fast does not turn into chain and wallet lookups.
  */
-export async function confirmOnRead(
+export async function checkOperation(
   op: StoredOperation,
   at: { channelId: string; sub: string },
   deps: ConfirmDeps,
 ): Promise<StoredOperation> {
   if (op.status !== 'submitted') return op;
   const now = (deps.now?.() ?? new Date()).getTime();
-  const last = lastReadConfirm.get(op.id);
-  if (last !== undefined && now - last < READ_CONFIRM_INTERVAL_MS) return op;
-  lastReadConfirm.set(op.id, now);
-  if (lastReadConfirm.size > 1_000) {
-    for (const [id, at] of lastReadConfirm)
-      if (now - at > READ_CONFIRM_INTERVAL_MS) lastReadConfirm.delete(id);
+  const last = lastCheck.get(op.id);
+  if (last !== undefined && now - last < CHECK_INTERVAL_MS) return op;
+  lastCheck.set(op.id, now);
+  if (lastCheck.size > 1_000) {
+    for (const [id, at] of lastCheck)
+      if (now - at > CHECK_INTERVAL_MS) lastCheck.delete(id);
   }
   return confirmOperation(op, at, deps);
 }

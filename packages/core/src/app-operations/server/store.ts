@@ -22,6 +22,7 @@ const columns = {
   errorCode: appOperations.errorCode,
   createdAt: appOperations.createdAt,
   searchBlock: appOperations.searchBlock,
+  checkedAt: appOperations.checkedAt,
   requestHash: appOperations.requestHash,
 };
 
@@ -48,6 +49,7 @@ function toStored(row: typeof appOperations.$inferSelect): StoredOperation {
     errorCode: row.errorCode,
     createdAt: row.createdAt,
     searchBlock: row.searchBlock,
+    checkedAt: row.checkedAt,
     requestHash: row.requestHash,
   };
 }
@@ -124,7 +126,7 @@ export type PrepareWriteResult =
  *   request hash);
  * - older pending operations of the same type by the same app and person end now (supersede); an
  *   operation being signed or submitted is never superseded;
- * - at most `maxOpen` operations stay open (pending or signing, within their window).
+ * - at most `maxOpen` operations stay open (pending, signing or submitted, before their end).
  */
 export async function insertOperation(
   op: NewOperation,
@@ -168,7 +170,7 @@ export async function insertOperation(
       .where(
         and(
           mine,
-          inArray(appOperations.status, ['pending', 'signing']),
+          inArray(appOperations.status, ['pending', 'signing', 'submitted']),
           live,
           or(
             ne(appOperations.type, op.type),

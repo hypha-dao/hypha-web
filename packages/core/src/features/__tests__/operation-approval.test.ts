@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 // The data-access boundary is faked (no database) and so are the on-chain checks.
@@ -10,7 +10,9 @@ const store = {
   recordOperationUserOpHash: vi.fn(),
   recordOperationWalletError: vi.fn(),
   failOperation: vi.fn(),
-  saveOperationSearchBlock: vi.fn(),
+  saveOperationCheck: vi.fn(),
+  noteOperationWriteFailure: vi.fn(),
+  selectSubmittedForSlug: vi.fn(),
   confirmSpaceCreate: vi.fn(),
 };
 vi.mock('../../data-access/operations', () => ({
@@ -27,8 +29,12 @@ vi.mock('../../data-access/operations', () => ({
   recordOperationWalletError: (_r: unknown, ...a: unknown[]) =>
     store.recordOperationWalletError(...a),
   failOperation: (_r: unknown, ...a: unknown[]) => store.failOperation(...a),
-  saveOperationSearchBlock: (_r: unknown, ...a: unknown[]) =>
-    store.saveOperationSearchBlock(...a),
+  selectSubmittedForSlug: (_r: unknown, ...a: unknown[]) =>
+    store.selectSubmittedForSlug(...a),
+  noteOperationWriteFailure: (_r: unknown, ...a: unknown[]) =>
+    store.noteOperationWriteFailure(...a),
+  saveOperationCheck: (_r: unknown, ...a: unknown[]) =>
+    store.saveOperationCheck(...a),
   confirmSpaceCreate: (_r: unknown, ...a: unknown[]) =>
     store.confirmSpaceCreate(...a),
 }));
@@ -52,14 +58,16 @@ vi.mock('../../app-operations/server/verify-space-create', () => ({
 import {
   approveOperation,
   cancelOperation,
+  checkApproval,
   loadApproval,
   reportTransaction,
   reportUserOperation,
   reportWalletError,
   type ApprovalDeps,
 } from '../operation-approval';
-import { confirmOnRead, confirmOperation } from '../confirm-operation';
+import { checkOperation, confirmOperation } from '../confirm-operation';
 import type { StoredOperation } from '../../app-operations/server/store';
+import { operationEndsAt } from '../../app-operations/status';
 import { SPACE_FACTORY_ADDRESS } from '../../app-operations/space-create';
 
 const NOW = new Date('2026-12-16T12:00:00.000Z');
@@ -98,15 +106,26 @@ const op = (over: Partial<StoredOperation> = {}): StoredOperation => ({
   errorCode: null,
   createdAt: new Date(NOW.getTime() - 60_000),
   searchBlock: null,
+  checkedAt: null,
   requestHash: 'h',
   ...over,
+});
+
+/** How a sent operation holds its slug: the same person again after 1 hour, anyone after 24. */
+const heldFrom = (approvedAt: Date) => ({
+  now: NOW,
+  until: {
+    retryFrom: new Date(approvedAt.getTime() + 60 * 60_000),
+    expiresAt: new Date(approvedAt.getTime() + 24 * 60 * 60_000),
+  },
+  sent: true,
 });
 
 const submitted = (over: Partial<StoredOperation> = {}) =>
   op({
     status: 'submitted',
     approvedAt: new Date(NOW.getTime() - 30_000),
-    expiresAt: new Date(NOW.getTime() + 60_000),
+    expiresAt: operationEndsAt(new Date(NOW.getTime() - 30_000)),
     userOpHash: USER_OP,
     ...over,
   });
@@ -148,6 +167,7 @@ beforeEach(() => {
   store.selectOperationById.mockResolvedValue(op());
   store.claimOperationForSigning.mockResolvedValue(true);
   store.isSpaceSlugTaken.mockResolvedValue(false);
+  store.selectSubmittedForSlug.mockResolvedValue([]);
   store.rejectOperation.mockResolvedValue(true);
   store.recordOperationUserOpHash.mockResolvedValue('recorded');
   store.recordOperationWalletError.mockResolvedValue(true);
@@ -282,6 +302,38 @@ describe('approve', () => {
     expect(await approve()).toEqual({ ok: false, code: 'slug_taken' });
     expect(store.isSpaceSlugTaken).toHaveBeenCalledWith(INPUT.slug);
     expect(store.claimOperationForSigning).not.toHaveBeenCalled();
+  });
+
+  describe('an earlier try of this person for the slug', () => {
+    const first = submitted({ id: 'op_01jfz5k2m3n4p5q6r7s8t9v0first' });
+    beforeEach(
+      () => void store.selectSubmittedForSlug.mockResolvedValue([first]),
+    );
+    const settledAs = (over: Partial<StoredOperation>) =>
+      store.selectOperationById
+        .mockResolvedValueOnce(op())
+        .mockResolvedValueOnce({ ...first, ...over });
+
+    it('is compared with the chain first, all of it; one not there does not stand in the way', async () => {
+      verify.mockResolvedValue({ kind: 'pending', nextBlock: 900 });
+      settledAs({ checkedAt: NOW });
+      expect((await approve()).ok).toBe(true);
+      expect(store.selectSubmittedForSlug).toHaveBeenCalledWith({
+        exceptId: OP_ID,
+        personId: 7,
+        slug: INPUT.slug,
+      });
+      expect(verify.mock.lastCall![0]).toMatchObject({ whole: true });
+      expect(verify.mock.invocationCallOrder[0]!).toBeLessThan(
+        store.isSpaceSlugTaken.mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it('that cannot be compared now: nothing is signed', async () => {
+      verify.mockResolvedValue({ kind: 'unavailable' });
+      expect(await approve()).toEqual({ ok: false, code: 'unavailable' });
+      expect(store.claimOperationForSigning).not.toHaveBeenCalled();
+    });
   });
 
   it('refuses an expired operation', async () => {
@@ -500,11 +552,18 @@ describe('confirm', () => {
   });
 
   it('stays submitted while the chain has nothing yet or cannot be read', async () => {
-    for (const kind of ['pending', 'unavailable']) {
-      verify.mockResolvedValueOnce({ kind });
-      const row = submitted();
-      expect(await confirmOperation(row, at, deps)).toBe(row);
-    }
+    store.selectOperationById.mockResolvedValue(submitted({ checkedAt: NOW }));
+    verify.mockResolvedValueOnce({ kind: 'pending' });
+    expect(await confirmOperation(submitted(), at, deps)).toMatchObject({
+      status: 'submitted',
+      checkedAt: NOW,
+    });
+    // A chain that does not answer is no check.
+    store.saveOperationCheck.mockClear();
+    verify.mockResolvedValueOnce({ kind: 'unavailable' });
+    const unread = submitted();
+    expect(await confirmOperation(unread, at, deps)).toBe(unread);
+    expect(store.saveOperationCheck).not.toHaveBeenCalled();
     deps.wallet.mockResolvedValueOnce({ ok: false });
     const row = submitted();
     expect(await confirmOperation(row, at, deps)).toBe(row);
@@ -556,7 +615,8 @@ describe('confirm', () => {
       new Error('connection reset'),
     );
     const row = submitted();
-    expect(await confirmOperation(row, at, deps)).toBe(row);
+    store.selectOperationById.mockResolvedValue(submitted());
+    expect((await confirmOperation(row, at, deps)).status).toBe('submitted');
     expect(store.failOperation).not.toHaveBeenCalled();
     store.confirmSpaceCreate.mockResolvedValueOnce({
       kind: 'confirmed',
@@ -583,25 +643,29 @@ describe('confirm', () => {
   it('goes on searching where the last read stopped, and survives a failed save', async () => {
     verify.mockResolvedValue({ kind: 'pending', nextBlock: 900 });
     const row = submitted({ searchBlock: 500 });
+    store.selectOperationById.mockResolvedValue(row);
     expect(await confirmOperation(row, at, deps)).toBe(row);
     expect(verify).toHaveBeenLastCalledWith(
       expect.objectContaining({ searchBlock: 500 }),
       deps.chain,
     );
-    expect(store.saveOperationSearchBlock).toHaveBeenCalledWith(OP_ID, 900);
-    store.saveOperationSearchBlock.mockRejectedValueOnce(new Error('reset'));
+    expect(store.saveOperationCheck).toHaveBeenCalledWith(OP_ID, {
+      checkedAt: NOW,
+      searchBlock: 900,
+    });
+    store.saveOperationCheck.mockRejectedValueOnce(new Error('reset'));
     expect(await confirmOperation(row, at, deps)).toBe(row);
     expect(store.failOperation).not.toHaveBeenCalled();
   });
 
-  it('a status read confirms at most every few seconds per operation', async () => {
+  it('an app checks at most every few seconds per operation', async () => {
     verify.mockResolvedValue({ kind: 'pending' });
     const row = submitted({ id: 'op_01jfz5k2m3n4p5q6r7s8t9v0zz' });
-    await confirmOnRead(row, at, deps);
-    await confirmOnRead(row, at, deps);
+    await checkOperation(row, at, deps);
+    await checkOperation(row, at, deps);
     expect(verify).toHaveBeenCalledTimes(1);
     deps.now.mockReturnValue(new Date(NOW.getTime() + 5_000));
-    await confirmOnRead(row, at, deps);
+    await checkOperation(row, at, deps);
     expect(verify).toHaveBeenCalledTimes(2);
   });
 });
@@ -658,16 +722,19 @@ describe('the slug across channels (#2784)', () => {
   });
 
   it('the wallet hash holds the slug, and is recorded even when the index is down', async () => {
-    store.selectOperationById.mockResolvedValue(op({ status: 'signing' }));
+    store.selectOperationById.mockResolvedValue(
+      op({ status: 'signing', approvedAt: NOW }),
+    );
     index.reserveSlug.mockRejectedValueOnce(new Error('down'));
     const report = () =>
       reportUserOperation({ ...where, userOpHash: USER_OP }, deps);
     expect(await report()).toEqual({ ok: true, status: 'submitted' });
     expect(await report()).toEqual({ ok: true, status: 'submitted' });
-    expect(index.reserveSlug).toHaveBeenLastCalledWith('tidepool', HOLDER, {
-      now: NOW,
-      until: null,
-    });
+    expect(index.reserveSlug).toHaveBeenLastCalledWith(
+      'tidepool',
+      HOLDER,
+      heldFrom(NOW),
+    );
   });
 
   it('a wallet error lets the same person try the slug again', async () => {
@@ -731,7 +798,9 @@ describe('the slug across channels (#2784)', () => {
 
 describe('the slug hold after review (#2784)', () => {
   const HOLDER = { channelId: CHANNEL.id, operationId: OP_ID, sub: SUB };
-  const held = { now: NOW, until: null };
+  const held = heldFrom(new Date(NOW.getTime() - 30_000));
+  const signing = () =>
+    op({ status: 'signing', approvedAt: new Date(NOW.getTime() - 30_000) });
 
   it('approve checks the expiry with the time after the reservation, and ends signing when the retry starts', async () => {
     const later = new Date(NOW.getTime() + 2_000);
@@ -769,7 +838,7 @@ describe('the slug hold after review (#2784)', () => {
 
   it('a hold written after the operation failed is given back', async () => {
     store.selectOperationById
-      .mockResolvedValueOnce(op({ status: 'signing' }))
+      .mockResolvedValueOnce(signing())
       .mockResolvedValue(submitted({ status: 'failed' }));
     expect(
       await reportUserOperation({ ...where, userOpHash: USER_OP }, deps),
@@ -780,7 +849,7 @@ describe('the slug hold after review (#2784)', () => {
 
   it('a hold written after the operation was confirmed gives back only the reservation', async () => {
     store.selectOperationById
-      .mockResolvedValueOnce(op({ status: 'signing' }))
+      .mockResolvedValueOnce(signing())
       .mockResolvedValue(submitted({ status: 'confirmed', txHash: TX }));
     await reportUserOperation({ ...where, userOpHash: USER_OP }, deps);
     expect(index.reserveSlug).toHaveBeenCalledWith('tidepool', HOLDER, held);
@@ -790,7 +859,7 @@ describe('the slug hold after review (#2784)', () => {
 
   it('a hold another operation has is logged, and fails nothing', async () => {
     store.selectOperationById
-      .mockResolvedValueOnce(op({ status: 'signing' }))
+      .mockResolvedValueOnce(signing())
       .mockResolvedValue(submitted());
     index.reserveSlug.mockResolvedValueOnce(false);
     expect(
@@ -877,5 +946,190 @@ describe('the slug hold after review (#2784)', () => {
     expect(index.releaseSlug.mock.invocationCallOrder[1]).toBeGreaterThan(
       store.failOperation.mock.invocationCallOrder[0]!,
     );
+  });
+});
+
+describe('reading changes nothing', () => {
+  it('opening the page shows a submitted operation as it is saved', async () => {
+    store.selectOperationById.mockResolvedValue(submitted());
+    expect(await loadApproval(where, deps)).toMatchObject({
+      ok: true,
+      view: { status: 'submitted' },
+    });
+    expect(verify).not.toHaveBeenCalled();
+    for (const write of [
+      ...Object.entries(store)
+        .filter(([name]) => !/^(select|isSpace)/.test(name))
+        .map(([, fn]) => fn),
+      ...Object.values(index),
+    ])
+      expect(write).not.toHaveBeenCalled();
+  });
+
+  it('the page asking for the state compares it with the chain', async () => {
+    store.selectOperationById.mockResolvedValue(submitted());
+    verify.mockResolvedValue({ kind: 'pending' });
+    expect(await checkApproval(where, deps)).toMatchObject({
+      ok: true,
+      view: { status: 'submitted' },
+    });
+    expect(verify).toHaveBeenCalledTimes(1);
+    expect(store.saveOperationCheck).toHaveBeenCalled();
+  });
+});
+
+describe('the end of a submitted operation', () => {
+  const at = { channelId: CHANNEL.id, sub: SUB };
+  const HOLDER = { channelId: CHANNEL.id, operationId: OP_ID, sub: SUB };
+  const DAY = 24 * 60 * 60_000;
+  const over = () => submitted({ approvedAt: new Date(NOW.getTime() - DAY) });
+  const verified = {
+    kind: 'verified',
+    txHash: TX,
+    web3SpaceId: 42,
+    executor: '0x3333333333333333333333333333333333333333',
+  };
+
+  it('asks how far the search got only once the end is past', async () => {
+    verify.mockResolvedValue({ kind: 'pending' });
+    await confirmOperation(
+      submitted({ approvedAt: new Date(NOW.getTime() - DAY + 1) }),
+      at,
+      deps,
+    );
+    expect(verify.mock.lastCall![0]).toMatchObject({ endedAt: null });
+    await confirmOperation(over(), at, deps);
+    expect(verify.mock.lastCall![0]).toMatchObject({ endedAt: NOW });
+  });
+
+  it('fails as timed_out when the whole time was searched, and frees the slug', async () => {
+    verify.mockResolvedValue({ kind: 'pending', nextBlock: 900, ended: true });
+    await confirmOperation(over(), at, deps);
+    expect(store.failOperation).toHaveBeenCalledWith(OP_ID, {
+      code: 'timed_out',
+      txHash: null,
+      now: NOW,
+    });
+    expect(index.releaseSlug).toHaveBeenCalledWith('tidepool', HOLDER);
+    // Its hold is over: nothing holds the slug again.
+    expect(index.reserveSlug).not.toHaveBeenCalled();
+  });
+
+  it('decides nothing while the search is not there yet, or the chain does not answer', async () => {
+    for (const answer of [
+      { kind: 'pending', nextBlock: 900, ended: false },
+      { kind: 'unavailable' },
+    ]) {
+      verify.mockResolvedValueOnce(answer);
+      await confirmOperation(over(), at, deps);
+    }
+    expect(store.failOperation).not.toHaveBeenCalled();
+  });
+
+  it('saves a Space found on chain, however late the check is', async () => {
+    verify.mockResolvedValue(verified);
+    store.confirmSpaceCreate.mockResolvedValue({ kind: 'confirmed' });
+    await confirmOperation(
+      submitted({ approvedAt: new Date(NOW.getTime() - 9 * DAY) }),
+      at,
+      deps,
+    );
+    expect(store.confirmSpaceCreate).toHaveBeenCalled();
+    expect(store.failOperation).not.toHaveBeenCalled();
+  });
+
+  describe('when the Space cannot be saved', () => {
+    const again = () => {
+      const row = over();
+      row.errorCode = 'write_failed';
+      return row;
+    };
+    beforeEach(() => {
+      verify.mockResolvedValue(verified);
+      store.confirmSpaceCreate.mockRejectedValue(new Error('down'));
+      store.selectOperationById.mockResolvedValue(over());
+    });
+    afterEach(() => {
+      store.confirmSpaceCreate.mockReset();
+    });
+
+    it('the first failure is noted and ends nothing, also after the end', async () => {
+      await confirmOperation(over(), at, deps);
+      expect(store.noteOperationWriteFailure).toHaveBeenCalledWith(OP_ID, {
+        now: NOW,
+      });
+      expect(store.failOperation).not.toHaveBeenCalled();
+      expect(index.releaseSlug).not.toHaveBeenCalled();
+    });
+
+    it('a second one after the end ends it, and then gives its claim back', async () => {
+      await confirmOperation(again(), at, deps);
+      expect(store.failOperation).toHaveBeenCalledWith(OP_ID, {
+        code: 'write_failed',
+        txHash: TX,
+        web3SpaceId: 42,
+        now: NOW,
+      });
+      expect(index.releaseSlug).toHaveBeenCalledWith('tidepool', HOLDER, {
+        web3SpaceId: 42,
+      });
+      expect(store.failOperation.mock.invocationCallOrder[0]!).toBeLessThan(
+        index.releaseSlug.mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it('gives nothing back when another check saved the Space meanwhile', async () => {
+      store.failOperation.mockResolvedValueOnce(false);
+      await confirmOperation(again(), at, deps);
+      expect(index.releaseSlug).not.toHaveBeenCalled();
+    });
+
+    it('decides nothing while the index does not answer, or the failure cannot be saved', async () => {
+      index.claimSpace.mockRejectedValueOnce(new Error('down'));
+      const row = again();
+      expect(await confirmOperation(row, at, deps)).toBe(row);
+      expect(store.failOperation).not.toHaveBeenCalled();
+      store.failOperation.mockRejectedValueOnce(new Error('down'));
+      expect(await confirmOperation(row, at, deps)).toBe(row);
+      expect(index.releaseSlug).not.toHaveBeenCalled();
+    });
+  });
+
+  it.each([
+    ['failed', 1],
+    ['confirmed', 0],
+  ] as const)(
+    'a check that finds it %s by another one gives its own claim back %s time(s)',
+    async (status, times) => {
+      verify.mockResolvedValue(verified);
+      store.confirmSpaceCreate.mockResolvedValueOnce({ kind: 'not_submitted' });
+      store.selectOperationById.mockResolvedValue(submitted({ status }));
+      expect((await confirmOperation(over(), at, deps)).status).toBe(status);
+      expect(index.releaseSlug).toHaveBeenCalledTimes(times);
+    },
+  );
+
+  it('ends also when the person has no wallet any more, but not when the lookup is down', async () => {
+    verify.mockResolvedValue({ kind: 'pending', ended: true });
+    deps.wallet.mockResolvedValueOnce({ ok: false });
+    await confirmOperation(over(), at, deps);
+    expect(verify).not.toHaveBeenCalled();
+    deps.wallet.mockResolvedValue({ ok: true, wallet: null });
+    await confirmOperation(submitted(), at, deps);
+    expect(verify).not.toHaveBeenCalled();
+    await confirmOperation(over(), at, deps);
+    expect(verify.mock.lastCall![0].wallet).toBe(`0x${'0'.repeat(40)}`);
+    expect(store.failOperation).toHaveBeenCalledWith(
+      OP_ID,
+      expect.objectContaining({ code: 'timed_out' }),
+    );
+  });
+
+  it('is final: a failed operation is never looked for again', async () => {
+    const failed = over();
+    failed.status = 'failed';
+    failed.errorCode = 'timed_out';
+    expect(await confirmOperation(failed, at, deps)).toBe(failed);
+    expect(verify).not.toHaveBeenCalled();
   });
 });

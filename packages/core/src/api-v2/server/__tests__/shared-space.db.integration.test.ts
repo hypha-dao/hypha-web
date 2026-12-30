@@ -536,14 +536,17 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
     });
 
     it.each([
-      ['a reserved slug', `state = 'reserved', operation_id = 'op'`],
+      [
+        'a reserved slug',
+        `state = 'reserved', operation_id = 'op', expires_at = now() + interval '1 day'`,
+      ],
       ['another on-chain id in the index', `web3_space_id = web3_space_id + 7`],
       ['no on-chain id in the index', `web3_space_id = null`],
     ])('%s is not found', async (_name, change) => {
       await during(
         [
           `update space_slugs set ${change} where slug = $1`,
-          `update space_slugs set state = 'owned', operation_id = null, web3_space_id = ${WEB3} where slug = $1`,
+          `update space_slugs set state = 'owned', operation_id = null, expires_at = null, web3_space_id = ${WEB3} where slug = $1`,
         ],
         [SHARED],
         () => expectUnknown(SHARED),

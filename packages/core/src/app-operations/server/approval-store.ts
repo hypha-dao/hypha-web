@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
 import {
   appOperations,
   events,
@@ -8,6 +8,7 @@ import type { AppOperationResult } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
 import { createSpace } from '../../space/server/mutations';
 import type { CreateSpaceInput } from '../../space/types';
+import { SLUG_HOLD_MS } from '../status';
 import type { StoredOperation } from './store';
 
 /**
@@ -15,7 +16,7 @@ import type { StoredOperation } from './store';
  * a step taken twice, or out of order, changes nothing and the caller re-reads the row:
  *
  * pending ──approve──▶ signing ──user operation hash──▶ submitted ──confirm──▶ confirmed
- *    │                    │                                  └──refused on chain──▶ failed
+ *    │                    │                                  └──refused, or not found in time──▶ failed
  *    └──cancel──▶ rejected └──wallet error──▶ (signing, window closed: reads `unknown`)
  */
 
@@ -34,6 +35,7 @@ const columns = {
   errorCode: appOperations.errorCode,
   createdAt: appOperations.createdAt,
   searchBlock: appOperations.searchBlock,
+  checkedAt: appOperations.checkedAt,
   requestHash: appOperations.requestHash,
 };
 
@@ -48,6 +50,30 @@ export async function selectOperationById(
     .where(eq(appOperations.id, id))
     .limit(1);
   return (row as StoredOperation | undefined) ?? null;
+}
+
+/** This person's other operations for the slug that the wallet sent and nothing has settled yet. */
+export async function selectSubmittedForSlug(
+  {
+    exceptId,
+    personId,
+    slug,
+  }: { exceptId: string; personId: number; slug: string },
+  { db }: DbConfig,
+): Promise<StoredOperation[]> {
+  const rows = await db
+    .select(columns)
+    .from(appOperations)
+    .where(
+      and(
+        eq(appOperations.personId, personId),
+        eq(appOperations.status, 'submitted'),
+        eq(appOperations.type, 'space.create'),
+        ne(appOperations.id, exceptId),
+        sql`${appOperations.input}->>'slug' = ${slug}`,
+      ),
+    );
+  return rows as StoredOperation[];
 }
 
 /**
@@ -105,8 +131,8 @@ export type HashRecord = 'recorded' | 'not_signing' | 'hash_in_use';
 
 /**
  * The wallet returned its user operation hash: saved at once, before anything waits for the
- * receipt, and the operation becomes `submitted`. Accepted after the signing window too: a late
- * hash is still the truth. It is a lookup handle, not a claim: the same hash on two operations is
+ * receipt, and the operation becomes `submitted`, until 24 hours after its approval. Accepted after
+ * the signing window too, until that end. It is a lookup handle, not a claim: the same hash on two operations is
  * settled by the chain checks (sender and Space), and only a confirmed one keeps it for itself.
  */
 export async function recordUserOpHash(
@@ -129,7 +155,14 @@ export async function recordUserOpHash(
   if (other) return 'hash_in_use';
   const rows = await db
     .update(appOperations)
-    .set({ status: 'submitted', userOpHash: lowered, updatedAt: now })
+    .set({
+      status: 'submitted',
+      userOpHash: lowered,
+      expiresAt: sql`${appOperations.approvedAt} + make_interval(secs => ${
+        SLUG_HOLD_MS / 1000
+      })`,
+      updatedAt: now,
+    })
     .where(
       and(
         eq(appOperations.id, where.id),
@@ -137,31 +170,49 @@ export async function recordUserOpHash(
         eq(appOperations.status, 'signing'),
         isNull(appOperations.userOpHash),
         isNull(appOperations.txHash),
+        gt(appOperations.approvedAt, new Date(now.getTime() - SLUG_HOLD_MS)),
       ),
     )
     .returning();
   return rows.length === 1 ? 'recorded' : 'not_signing';
 }
 
-/** Where the next search for the user operation starts. Only moves forward. */
-export async function saveSearchBlock(
+/**
+ * A comparison with the chain that settled nothing: when it was made, and where the next search for
+ * the user operation starts (only moves forward).
+ */
+export async function saveCheck(
   id: string,
-  block: number,
+  { checkedAt, searchBlock }: { checkedAt: Date; searchBlock?: number },
   { db }: DbConfig,
 ): Promise<void> {
   await db
     .update(appOperations)
-    .set({ searchBlock: block })
-    .where(
-      and(
-        eq(appOperations.id, id),
-        eq(appOperations.status, 'submitted'),
-        or(
-          isNull(appOperations.searchBlock),
-          lt(appOperations.searchBlock, block),
-        ),
-      ),
-    )
+    .set({
+      checkedAt,
+      ...(searchBlock !== undefined
+        ? {
+            searchBlock: sql`greatest(coalesce(${appOperations.searchBlock}, 0), ${searchBlock}::bigint)`,
+          }
+        : {}),
+    })
+    .where(and(eq(appOperations.id, id), eq(appOperations.status, 'submitted')))
+    .returning();
+}
+
+/**
+ * The Space was verified on chain and its write failed: noted on the submitted operation, so that
+ * past its end a second failure, and not the first one, ends it.
+ */
+export async function noteWriteFailure(
+  id: string,
+  { now }: { now: Date },
+  { db }: DbConfig,
+): Promise<void> {
+  await db
+    .update(appOperations)
+    .set({ errorCode: 'write_failed', checkedAt: now })
+    .where(and(eq(appOperations.id, id), eq(appOperations.status, 'submitted')))
     .returning();
 }
 
@@ -195,9 +246,16 @@ export type FailureCode =
   | 'chain_failed'
   | 'verification_failed'
   | 'slug_taken'
-  | 'space_exists';
+  | 'space_exists'
+  /** Not found on chain by its end. */
+  | 'timed_out'
+  /** Verified on chain, and still not saved after its end. */
+  | 'write_failed';
 
-/** A submitted operation the chain checks refused (or whose Space cannot be saved): `failed`. */
+/**
+ * A submitted operation that ends without a Space here: the chain checks refused it, its Space cannot
+ * be saved, or it was not found on chain in time. `failed` is final.
+ */
 export async function failOperation(
   id: string,
   {
@@ -216,6 +274,7 @@ export async function failOperation(
   const set = {
     status: 'failed' as const,
     errorCode: code,
+    checkedAt: now,
     updatedAt: now,
     // The on-chain id is kept for whoever finishes it by hand.
     ...(web3SpaceId !== undefined
@@ -319,7 +378,14 @@ export async function confirmSpaceCreate(
     };
     await tx
       .update(appOperations)
-      .set({ status: 'confirmed', txHash, result, updatedAt: now })
+      .set({
+        status: 'confirmed',
+        txHash,
+        result,
+        errorCode: null,
+        checkedAt: now,
+        updatedAt: now,
+      })
       .where(eq(appOperations.id, op.id));
     return { kind: 'confirmed', result };
   });
