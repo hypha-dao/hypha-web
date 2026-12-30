@@ -101,7 +101,15 @@ export type OpenCoherenceChatOptions = {
    * the quest's persistent room.
    */
   roomKind?: CoherenceRoomKind | null;
+  /**
+   * A message to open the room at: the panel scrolls to it and marks it, as
+   * it does for a `?msg=` link. Used when opening a mention from Home.
+   */
+  scrollToEventId?: string | null;
 };
+
+/** The message an open asked the panel to scroll to, in the room it is in. */
+export type CoherenceScrollTarget = { roomId: string; eventId: string };
 
 /** Space Context section shown in the right panel in place of a chat. */
 export type SpaceContextPanelSection = {
@@ -198,6 +206,10 @@ export type HumanChatPanelContextValue = {
    * join restarts the room open without remounting the panel.
    */
   coherenceOpenNonce: number;
+  /** Set by `OpenCoherenceChatOptions.scrollToEventId` until the panel takes it. */
+  coherenceScrollTarget: CoherenceScrollTarget | null;
+  /** The panel calls this once it has started the jump, so it runs once. */
+  consumeCoherenceScrollTarget: () => void;
   openCoherenceChat: (
     roomId: string | null,
     title: string,
@@ -250,6 +262,8 @@ const HumanChatPanelContext = createContext<HumanChatPanelContextValue>({
   coherenceItemHref: null,
   coherenceRoomKind: null,
   coherenceOpenNonce: 0,
+  coherenceScrollTarget: null,
+  consumeCoherenceScrollTarget: () => {},
   openCoherenceChat: () => {},
   closeCoherenceChat: () => {},
   panelAvailable: false,
@@ -303,6 +317,8 @@ export function HumanChatPanelProvider({
   const [coherenceRoomKind, setCoherenceRoomKind] =
     useState<CoherenceRoomKind | null>(null);
   const [coherenceOpenNonce, setCoherenceOpenNonce] = useState(0);
+  const [coherenceScrollTarget, setCoherenceScrollTarget] =
+    useState<CoherenceScrollTarget | null>(null);
   const [unreadMentionCount, setUnreadMentionCountState] = useState(0);
   const [focusedSpaceChat, setFocusedSpaceChatState] =
     useState<FocusedSpaceChat | null>(null);
@@ -400,6 +416,12 @@ export function HumanChatPanelProvider({
       // room). A re-open that only fills in the room id passes it again.
       setCoherenceItemHref(options?.itemHref?.trim() || null);
       setCoherenceRoomKind(nextRoomKind);
+      const scrollEventId = options?.scrollToEventId?.trim() || null;
+      setCoherenceScrollTarget(
+        nextRoom && scrollEventId
+          ? { roomId: nextRoom, eventId: scrollEventId }
+          : null,
+      );
       const peerSlug = options?.peerPerson?.slug?.trim() ?? '';
       const peerAddress = options?.peerPerson?.address?.trim() || null;
       const peerId =
@@ -444,6 +466,11 @@ export function HumanChatPanelProvider({
     setCoherenceContextSectionKey(null);
     setCoherenceItemHref(null);
     setCoherenceRoomKind(null);
+    setCoherenceScrollTarget(null);
+  }, []);
+
+  const consumeCoherenceScrollTarget = useCallback(() => {
+    setCoherenceScrollTarget(null);
   }, []);
 
   const openHumanChatPanel = useCallback(
@@ -506,6 +533,8 @@ export function HumanChatPanelProvider({
         coherenceItemHref,
         coherenceRoomKind,
         coherenceOpenNonce,
+        coherenceScrollTarget,
+        consumeCoherenceScrollTarget,
         openCoherenceChat,
         closeCoherenceChat,
         panelAvailable,

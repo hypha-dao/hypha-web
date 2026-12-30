@@ -1336,6 +1336,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     coherenceItemHref,
     coherenceRoomKind,
     coherenceOpenNonce,
+    coherenceScrollTarget,
+    consumeCoherenceScrollTarget,
     open,
     closeCoherenceChat,
     openCoherenceChat,
@@ -5355,6 +5357,17 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     },
     [hasMoreOlderMessages, roomId, syncRoomMessages, t],
   );
+
+  // An open that names a message (a mention on Home) jumps to it once the
+  // room it named is the one on screen. Paging back for an older message and
+  // the "message not found" notice are the same as for a mention picked here.
+  useEffect(() => {
+    if (mode !== 'coherence' || !coherenceScrollTarget) return;
+    if (roomId?.trim() !== coherenceScrollTarget.roomId) return;
+    setActiveTab('chat');
+    setScrollToEventId(coherenceScrollTarget.eventId);
+    consumeCoherenceScrollTarget();
+  }, [coherenceScrollTarget, consumeCoherenceScrollTarget, mode, roomId]);
 
   const mergedMessages = useMemo(() => {
     // Never show another room's rows under the open title (HE → HUMAI).

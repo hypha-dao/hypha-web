@@ -87,6 +87,8 @@
     "./member-home-closest": "./src/people/components/member-home-closest.tsx",
     "./member-home-mark": "./src/people/components/member-home-mark.tsx",
     "./member-home-people": "./src/people/components/member-home-people.tsx",
+    "./home-mentions": "./src/people/components/home-mentions.tsx",
+    "./layout-row-controls": "./src/spaces/components/layout-row-controls.tsx",
     "./member-home-person-actions": "./src/people/components/use-member-home-person-actions.ts",
     "./member-home-phase": "./src/people/components/member-home-phase.ts",
     "./space-access-denied": "./src/spaces/components/space-access-denied.tsx",
