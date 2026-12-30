@@ -382,7 +382,7 @@ function SignalsBody({
     <div className="flex min-w-0 flex-col gap-8">
       <HomeSeeAllHeader
         lang={lang}
-        title={t('signalsPageTitle', { count: loaded.length })}
+        title={t('signalsPageTitle', { count: rows.length })}
         subtitle={subtitle}
         toolbar={
           <div className="flex min-w-0 flex-col gap-3">
@@ -440,7 +440,8 @@ function SignalsBody({
 /**
  * 04c: open signals from member spaces, in Home's order (assigned to the
  * viewer, closest deadline, latest activity), with search and filters for
- * space, time and type. The count is of the loaded rows.
+ * space, time and type. The heading counts the rows the search and the
+ * filters leave, so it is the number of signals listed under it.
  */
 export function HomeSignalsAll({ lang }: { lang: Locale }) {
   const t = useTranslations('HomeFeed');

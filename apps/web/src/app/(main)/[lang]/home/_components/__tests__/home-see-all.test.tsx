@@ -258,6 +258,7 @@ describe('SEE ALL search and space filter', () => {
   describe('04c Relevant signals', () => {
     const listed = () =>
       screen.getAllByRole('listitem').map((item) => item.textContent);
+    const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
     const tabs = (testId: string) =>
       within(screen.getByTestId(testId))
         .getAllByRole('tab')
@@ -393,10 +394,26 @@ describe('SEE ALL search and space filter', () => {
         fireEvent.click(screen.getByTestId('home-signals-time-month'));
         expect(listed()).toHaveLength(3);
         expect(listed()).not.toContain('Two months old opportunity');
-        // The heading still counts what is loaded, not what is filtered.
-        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-          'signalsPageTitle:{"count":4}',
-        );
+        // The heading counts what is listed under it.
+        expect(heading()).toBe('signalsPageTitle:{"count":3}');
+        fireEvent.click(screen.getByTestId('home-signals-time-all'));
+        expect(heading()).toBe('signalsPageTitle:{"count":4}');
+      });
+
+      it('counts in the heading what the search, space, time and type filters leave', () => {
+        render(<HomeSignalsAll lang="en" />);
+        expect(heading()).toBe('signalsPageTitle:{"count":4}');
+        search('searchSignals', 'three weeks');
+        expect(heading()).toBe('signalsPageTitle:{"count":1}');
+        expect(listed()).toEqual(['Three weeks old tension']);
+        search('searchSignals', '');
+        fireEvent.click(screen.getByTestId('home-signals-type-tension'));
+        expect(heading()).toBe('signalsPageTitle:{"count":2}');
+        fireEvent.click(screen.getByTestId('home-signals-time-week'));
+        expect(heading()).toBe('signalsPageTitle:{"count":1}');
+        pickSpace('zeta-lab');
+        expect(heading()).toBe('signalsPageTitle:{"count":0}');
+        expect(screen.getByText('listEmptyFiltered')).toBeTruthy();
       });
 
       it('narrows to one signal type, named as the type badge names it', () => {
