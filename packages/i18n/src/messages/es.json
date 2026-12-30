@@ -7191,6 +7191,12 @@
     "time": {
       "event": "Hora del evento: {date}"
     },
+    "organiser": {
+      "title": "Solo lo ven los organizadores.",
+      "download": "Descargar las inscripciones (CSV)",
+      "downloading": "Preparando el archivo…",
+      "failed": "No se pudo descargar el archivo. Inténtalo de nuevo."
+    },
     "calendar": {
       "label": "Añadir a tu calendario:",
       "google": "Google Calendar",

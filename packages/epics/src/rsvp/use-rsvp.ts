@@ -530,6 +530,7 @@ export function useRsvp({
 
   const needsName = !me?.hasProfile || askName;
   const registered = Boolean(me?.registration);
+  const organiser = Boolean(me?.isOrganiser);
   const view: 'checking' | 'saved' | 'unavailable' | 'form' =
     registered && !editing
       ? 'saved'
@@ -596,8 +597,9 @@ export function useRsvp({
       picks,
       editable,
       registered,
+      organiser,
     });
-  }, [values.attendance, picks, editable, registered]);
+  }, [values.attendance, picks, editable, registered, organiser]);
 
   const signIn = useCallback(() => {
     keepDraft();

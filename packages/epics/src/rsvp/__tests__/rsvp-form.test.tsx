@@ -56,6 +56,7 @@ const CALENDAR = {
 };
 const NOBODY: MyRsvp = {
   hasProfile: false,
+  isOrganiser: false,
   registration: null,
   joinUrl: null,
   calendar: null,
@@ -67,6 +68,7 @@ const saved = (
   registration: Partial<NonNullable<MyRsvp['registration']>> = {},
 ): MyRsvp => ({
   hasProfile: true,
+  isOrganiser: false,
   joinUrl: 'https://meet.example.com/demo',
   calendar: CALENDAR,
   inviteCode: null,
@@ -154,6 +156,7 @@ beforeEach(() => {
     save: vi.fn().mockResolvedValue(ok(saved())),
     joinLive: vi.fn(),
     createProfile: vi.fn().mockResolvedValue(ok({ created: true })),
+    exportAll: vi.fn(),
   };
   auth = {
     ready: true,
@@ -1243,6 +1246,18 @@ describe('the profile step', () => {
 });
 
 describe('the page around the form', () => {
+  it('tells the page that the account is an organiser, until it signs out', async () => {
+    api.me.mockResolvedValue(ok({ ...MEMBER, isOrganiser: true }));
+    const { signIn } = await show();
+    expect(change.organiser).toBe(false);
+    await signIn();
+    expect(change.organiser).toBe(true);
+    auth = { ...auth, accountId: null };
+    cleanup();
+    await show();
+    expect(change.organiser).toBe(false);
+  });
+
   it('sets answers, and hears about every change', async () => {
     await show();
     act(() => setRsvp({ question: 'topics', option: 'food' }));
@@ -1255,6 +1270,7 @@ describe('the page around the form', () => {
       picks: { topics: [{ id: 'food', label: 'Food' }] },
       editable: true,
       registered: false,
+      organiser: false,
     });
     fireEvent.click(screen.getByLabelText('Food'));
     expect(change.picks).toEqual({ topics: [] });

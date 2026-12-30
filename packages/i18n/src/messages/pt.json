@@ -7176,6 +7176,12 @@
     "time": {
       "event": "Hora do evento: {date}"
     },
+    "organiser": {
+      "title": "Só os organizadores veem isto.",
+      "download": "Transferir as inscrições (CSV)",
+      "downloading": "A preparar o ficheiro…",
+      "failed": "Não foi possível transferir o ficheiro. Tente de novo."
+    },
     "calendar": {
       "label": "Adicionar ao seu calendário:",
       "google": "Google Calendar",

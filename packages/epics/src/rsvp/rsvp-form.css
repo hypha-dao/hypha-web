@@ -282,6 +282,10 @@
 .rsvp-actions .rsvp-button {
   margin-top: 0;
 }
+.rsvp-export {
+  margin-top: 16px;
+  font-size: 14px;
+}
 .rsvp-langs {
   display: flex;
   flex-wrap: wrap;

@@ -45,7 +45,9 @@ export type RsvpResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: RsvpErrorCode; issues?: RsvpIssue[] };
 
-const fail = (error: RsvpErrorCode): { ok: false; error: RsvpErrorCode } => ({
+export const fail = (
+  error: RsvpErrorCode,
+): { ok: false; error: RsvpErrorCode } => ({
   ok: false,
   error,
 });
@@ -60,6 +62,12 @@ export async function findVisibleEvent(slug: string, { db }: DbConfig) {
   const event = await findRsvpEventBySlug({ slug }, { db });
   return event && event.status !== 'draft' ? event : null;
 }
+
+/** Whoever the event names, by their profile. */
+export const isOrganiser = (
+  event: Pick<RsvpEvent, 'organiserPersonIds'>,
+  person: Pick<RsvpPerson, 'id'> | null,
+): boolean => person !== null && event.organiserPersonIds.includes(person.id);
 
 /** The stored form, checked again: it is JSON that a person wrote. */
 export function formOf(event: RsvpEvent): RsvpForm {
@@ -166,10 +174,13 @@ async function toMyRsvp(
   person: RsvpPerson | null,
   { db }: DbConfig,
 ): Promise<MyRsvp> {
-  const hasProfile = person !== null;
+  const account = {
+    hasProfile: person !== null,
+    isOrganiser: isOrganiser(event, person),
+  };
   if (!registration) {
     return {
-      hasProfile,
+      ...account,
       registration: null,
       joinUrl: null,
       calendar: null,
@@ -177,7 +188,7 @@ async function toMyRsvp(
     };
   }
   return {
-    hasProfile,
+    ...account,
     registration: {
       email: registration.email,
       firstName: registration.firstName,
