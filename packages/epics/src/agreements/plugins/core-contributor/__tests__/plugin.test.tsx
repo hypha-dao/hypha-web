@@ -58,11 +58,9 @@ function Harness({
   });
   return (
     <Form {...form}>
-      {/* noValidate: the test reads the form's own errors, not the browser's. */}
-      <form
-        noValidate
-        onSubmit={form.handleSubmit((values) => onPublish(values))}
-      >
+      {/* No noValidate, like the shared proposal form: the browser's own
+          validation runs on publish, so a native error would block it. */}
+      <form onSubmit={form.handleSubmit((values) => onPublish(values))}>
         <CoreContributorPlugin spaceSlug="vault-test" members={[]} />
         <button type="submit">Publish</button>
       </form>
@@ -98,15 +96,18 @@ async function publishWith(value: string) {
 afterEach(cleanup);
 
 describe('Core Contributor form: time commitment', () => {
-  it('is a required percent field, empty by default, bounded 1 to 100', () => {
+  it('is a required percent field, empty by default, with a numeric keypad', () => {
     renderPlugin();
     const input = timeCommitmentInput();
 
     expect(input.value).toBe('');
-    expect(input.type).toBe('number');
-    expect(input.min).toBe('1');
-    expect(input.max).toBe('100');
-    expect(input.step).toBe('1');
+    expect(input.type).toBe('text');
+    expect(input.inputMode).toBe('numeric');
+    expect(input.placeholder).toBe(
+      messages.AgreementFlow.plugins.coreContributor.timeCommitmentPlaceholder,
+    );
+    // The percent sign sits inside the field, next to the input.
+    expect(input.parentElement?.querySelector('svg')).not.toBeNull();
     // Marked required the same way as Duration: same label, same mark.
     const label = screen.getByText('Time commitment');
     const durationLabel = screen.getByText('Duration');
@@ -156,17 +157,50 @@ describe('Core Contributor form: time commitment', () => {
     expect(screen.queryByText(/^Time commitment must/)).toBeNull();
   });
 
+  it('leaves the browser nothing to validate, so only the form reports errors', () => {
+    renderPlugin();
+    const input = timeCommitmentInput();
+
+    for (const attribute of [
+      'min',
+      'max',
+      'step',
+      'required',
+      'pattern',
+      'minlength',
+      'maxlength',
+    ]) {
+      expect(input.hasAttribute(attribute)).toBe(false);
+    }
+    for (const value of ['', '0', '-5', '101', '50.5', '1e2', 'abc']) {
+      fireEvent.change(input, { target: { value } });
+      // What was typed stays in the field for the form to judge.
+      expect(input.value).toBe(value);
+      expect(input.validity.valid).toBe(true);
+      expect(input.checkValidity()).toBe(true);
+      expect(input.validationMessage).toBe('');
+      expect(input.form?.checkValidity()).toBe(true);
+    }
+  });
+
   it.each([
     ['0', ERRORS.timeCommitmentMin],
     ['-5', ERRORS.timeCommitmentMin],
     ['101', ERRORS.timeCommitmentMax],
     ['50.5', ERRORS.timeCommitmentWhole],
     ['1e2', ERRORS.timeCommitmentNumber],
+    ['abc', ERRORS.timeCommitmentNumber],
   ])('refuses %s and shows why under the field', async (typed, message) => {
     const { onPublish } = renderPlugin();
+    // The browser's tooltip is what an `invalid` event on the input opens.
+    const onNativeInvalid = vi.fn();
+    timeCommitmentInput().addEventListener('invalid', onNativeInvalid);
     await publishWith(typed);
 
     const error = await screen.findByText(message);
+    expect(onNativeInvalid).not.toHaveBeenCalled();
+    // Said once: no other time commitment error anywhere in the form.
+    expect(screen.getAllByText(/^Time commitment must/)).toHaveLength(1);
     // Shown in the field's own message slot, the one the input points at.
     const slot = error.closest('[aria-live="polite"]');
     expect(slot).not.toBeNull();

@@ -26,8 +26,6 @@ import {
   CORE_CONTRIBUTOR_COMPENSATION_PERIODS,
   CORE_CONTRIBUTOR_DURATION_UNITS,
   CORE_CONTRIBUTOR_RESPONSIBILITY_MAX,
-  CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX,
-  CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN,
 } from '@hypha-platform/core/client';
 import { useTokens } from '../../../treasury';
 import { useTranslations } from 'next-intl';
@@ -148,10 +146,9 @@ export const CoreContributorPlugin = ({
                 <Input
                   {...field}
                   value={field.value ?? ''}
-                  type="number"
-                  min={CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN}
-                  max={CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX}
-                  step={1}
+                  // A text input with a numeric keypad: the browser has no
+                  // rule of its own here, so only the form's error shows.
+                  type="text"
                   inputMode="numeric"
                   placeholder={t(
                     'plugins.coreContributor.timeCommitmentPlaceholder',
