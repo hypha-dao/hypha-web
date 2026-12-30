@@ -96,7 +96,8 @@ vi.mock('../overview-opening-hold', () => ({
 
 import { OverviewCoreContributorsWidget } from '../overview-core-contributors-widget';
 
-const ALL_HREF = '/en/dho/demo/core-contributors?status=all';
+const ACTIVE_HREF = '/en/dho/demo/core-contributors';
+const PAST_HREF = '/en/dho/demo/core-contributors?status=past';
 
 function person(
   id: number,
@@ -334,18 +335,35 @@ describe('OverviewCoreContributorsWidget last update', () => {
 });
 
 describe('OverviewCoreContributorsWidget See more', () => {
-  it('opens the Core contributors page on the All tab, as a button in the header', () => {
+  it('opens the Core contributors page on the Active tab, as a button in the header', () => {
     renderWidget({ contributors: fourActive });
 
     const link = seeMoreLink();
-    expect(link.getAttribute('href')).toBe(ALL_HREF);
+    // Active is the list's default, so the link carries no status.
+    expect(link.getAttribute('href')).toBe(ACTIVE_HREF);
+    expect(link.getAttribute('href')).not.toContain('status=');
     const heading = screen.getByRole('heading', {
       name: 'coreContributorsTitle',
     });
     expect(heading.parentElement?.parentElement?.contains(link)).toBe(true);
   });
 
-  it('stays reachable beside the empty state when the space has only past roles', () => {
+  it('opens Active whenever someone holds a role now, whatever else the space has', () => {
+    renderWidget({
+      contributors: [
+        role(1, 1, 'Steward'),
+        role(2, 2, 'Facilitator', 'expired'),
+        role(3, 1, 'Earlier steward', 'expired'),
+        role(4, 3, 'Scribe', 'proposed'),
+        role(5, 4, 'Treasurer', 'rejected'),
+      ],
+    });
+
+    expect(cardNames()).toEqual(['Person1 Member']);
+    expect(seeMoreLink().getAttribute('href')).toBe(ACTIVE_HREF);
+  });
+
+  it('opens Past when the space has only past roles, so the list is not empty', () => {
     renderWidget({
       contributors: [
         role(2, 2, 'Facilitator', 'expired'),
@@ -356,7 +374,7 @@ describe('OverviewCoreContributorsWidget See more', () => {
 
     expect(screen.getByText('coreContributorsEmpty')).toBeTruthy();
     expect(screen.queryAllByTestId('contributor-card')).toEqual([]);
-    expect(seeMoreLink().getAttribute('href')).toBe(ALL_HREF);
+    expect(seeMoreLink().getAttribute('href')).toBe(PAST_HREF);
     // The old "Past roles (N)" text link is gone, and nothing replaces it.
     expect(
       screen
@@ -366,18 +384,53 @@ describe('OverviewCoreContributorsWidget See more', () => {
     ).toEqual(['coreContributorsCreate', 'coreContributorsSeeMore']);
   });
 
-  it('shows with no roles at all, while loading, and after a load error', () => {
+  it('still opens Past when the only other roles are proposed or rejected', () => {
+    renderWidget({
+      contributors: [
+        role(2, 2, 'Facilitator', 'expired'),
+        role(4, 3, 'Scribe', 'proposed'),
+        role(5, 4, 'Treasurer', 'rejected'),
+      ],
+    });
+
+    expect(seeMoreLink().getAttribute('href')).toBe(PAST_HREF);
+  });
+
+  it('opens Active when nothing would be listed under Past either', () => {
     const empty = renderWidget({});
     expect(screen.getByText('coreContributorsEmpty')).toBeTruthy();
-    expect(seeMoreLink().getAttribute('href')).toBe(ALL_HREF);
+    expect(seeMoreLink().getAttribute('href')).toBe(ACTIVE_HREF);
     empty.unmount();
 
+    // Proposed and rejected roles are on no tab: Active stays the default.
+    const pending = renderWidget({
+      contributors: [
+        role(4, 3, 'Scribe', 'proposed'),
+        role(5, 4, 'Treasurer', 'rejected'),
+      ],
+    });
+    expect(seeMoreLink().getAttribute('href')).toBe(ACTIVE_HREF);
+    pending.unmount();
+
     const loading = renderWidget({ isLoading: true });
-    expect(seeMoreLink().getAttribute('href')).toBe(ALL_HREF);
+    expect(seeMoreLink().getAttribute('href')).toBe(ACTIVE_HREF);
     loading.unmount();
 
     renderWidget({ error: new Error('load failed') });
     expect(screen.getByText('coreContributorsError')).toBeTruthy();
-    expect(seeMoreLink().getAttribute('href')).toBe(ALL_HREF);
+    expect(seeMoreLink().getAttribute('href')).toBe(ACTIVE_HREF);
+  });
+
+  it('never opens the All tab', () => {
+    for (const contributors of [
+      fourActive,
+      [role(2, 2, 'Facilitator', 'expired')],
+      [role(1, 1, 'Steward'), role(2, 2, 'Facilitator', 'expired')],
+      [],
+    ]) {
+      const { unmount } = renderWidget({ contributors });
+      expect(seeMoreLink().getAttribute('href')).not.toContain('status=all');
+      unmount();
+    }
   });
 });

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { UsersRound } from 'lucide-react';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import {
+  countCoreContributorsForList,
   selectRecentlyActiveCoreContributors,
   spaceCoreContributorCreateHref,
   spaceCoreContributorDetailHref,
@@ -64,6 +65,15 @@ export function OverviewCoreContributorsWidget({
   );
   useOverviewOpeningHold('overview-core-contributors', isLoading);
   const createHref = spaceCoreContributorCreateHref(lang, spaceSlug);
+  // See more opens the list on Active, its default. Only when nobody holds a
+  // role now and someone did before does it open Past, so the list is not
+  // empty. With no roles at all, or none loaded yet, it stays on Active.
+  const listCounts = countCoreContributorsForList(overview?.contributors ?? []);
+  const seeMoreHref = spaceCoreContributorsHref(
+    lang,
+    spaceSlug,
+    listCounts.active === 0 && listCounts.past > 0 ? 'past' : 'active',
+  );
 
   return (
     <section className="flex min-w-0 flex-col gap-5">
@@ -72,7 +82,7 @@ export function OverviewCoreContributorsWidget({
         title={title ?? t('coreContributorsTitle')}
         actions={
           <OverviewSeeMoreButton
-            href={spaceCoreContributorsHref(lang, spaceSlug, 'all')}
+            href={seeMoreHref}
             label={t('coreContributorsSeeMore')}
           />
         }
