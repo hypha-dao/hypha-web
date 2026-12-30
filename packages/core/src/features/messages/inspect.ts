@@ -27,7 +27,8 @@ import {
 
 /** Match `JOINED_ROOM_LABEL_LIMIT`: the Messages UI labels up to 500 joined rooms. */
 export const MESSAGES_ROOM_CAP = 500;
-export const MESSAGES_CONCURRENCY = 8;
+/** Rooms read at once: low, because the homeserver limits the rate per account. */
+export const MESSAGES_CONCURRENCY = 4;
 /** Walk `/messages` this many pages when the first page is membership noise. */
 const HISTORY_PEEK_PAGES = 8;
 const HISTORY_PEEK_LIMIT = 10;

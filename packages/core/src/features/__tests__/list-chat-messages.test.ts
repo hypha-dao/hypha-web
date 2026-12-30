@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 const openPerson = vi.fn();
@@ -26,6 +26,7 @@ vi.mock('../../data-access/message-inbox', () => ({
 
 import { listChatMessages } from '../list-chat-messages';
 import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
+import { MatrixRequestError } from '../../matrix/server/room-session';
 import { MESSAGES_ROOM_CAP } from '../messages/inspect';
 import { MESSAGES_READ_MAX } from '../messages/read-window';
 import { EMPTY_INBOX } from '../messages/inbox';
@@ -150,6 +151,9 @@ const run = (input: Record<string, unknown> = {}, c: unknown = caller) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Only Date: the read deadline uses it, and the retry waits need the real setTimeout.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   mine = session();
   openPerson.mockResolvedValue({
@@ -167,6 +171,9 @@ beforeEach(() => {
     roomId === UNTYPED_SIGNAL ? { ...NONE, signalIds: [91] } : NONE,
   );
   inbox.mockResolvedValue(EMPTY_INBOX);
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('listChatMessages', () => {
@@ -562,5 +569,109 @@ describe('listChatMessages', () => {
     expect(named.ok).toBe(true);
     if (!named.ok) return;
     expect(named.data.items).toEqual([]);
+  });
+
+  describe('when Matrix fails for some rooms', () => {
+    const ROOM_LOG = '[features] list chat messages room reads failed';
+    const limited = () => new MatrixRequestError(429, 'M_LIMIT_EXCEEDED', 0);
+    const failReads = (failing: string[], error: () => Error) => {
+      const read = mine.messages.getMockImplementation()!;
+      mine.messages.mockImplementation(async (roomId: string) => {
+        if (failing.includes(roomId)) throw error();
+        return read(roomId);
+      });
+    };
+
+    it.each([
+      ['429', limited],
+      ['500', () => new MatrixRequestError(500, 'M_UNKNOWN')],
+      ['403', () => new MatrixRequestError(403, 'M_FORBIDDEN')],
+    ])(
+      'keeps the other chats when reading one ends with %s, flagged and logged',
+      async (status, error) => {
+        failReads([GROUP], error);
+        const r = await run();
+        expect(r.ok).toBe(true);
+        if (!r.ok) return;
+        expect(r.data.items.map((m) => m.id)).toEqual(['$fresh']);
+        expect(r.data.truncated).toBe(true);
+        expect(vi.mocked(console.error).mock.calls).toEqual([
+          [
+            ROOM_LOG,
+            {
+              step: 'read',
+              error: 'MatrixRequestError',
+              status: Number(status),
+              errcode: error().errcode,
+              rooms: 1,
+            },
+          ],
+        ]);
+      },
+    );
+
+    it('keeps the other chats when inspecting one fails', async () => {
+      const typeOf = mine.roomType.getMockImplementation()!;
+      mine.roomType.mockImplementation(async (roomId: string) => {
+        if (roomId === GROUP) throw new MatrixRequestError(500, null);
+        return typeOf(roomId);
+      });
+      const r = await run();
+      expect(r).toMatchObject({ ok: true, data: { truncated: true } });
+      if (!r.ok) return;
+      expect(r.data.items.map((m) => m.id)).toEqual(['$fresh']);
+      expect(console.error).toHaveBeenCalledWith(
+        ROOM_LOG,
+        expect.objectContaining({ step: 'inspect', status: 500, rooms: 1 }),
+      );
+    });
+
+    it('is an error when every chat fails to inspect or to read', async () => {
+      failReads([DM, GROUP], limited);
+      expect(await run()).toMatchObject({
+        ok: false,
+        code: 'access_check_failed',
+      });
+      expect(console.error).toHaveBeenLastCalledWith(
+        '[features] list chat messages failed',
+        {
+          step: 'read',
+          error: 'MatrixRequestError',
+          status: 429,
+          errcode: 'M_LIMIT_EXCEEDED',
+        },
+      );
+      mine.roomType.mockRejectedValue(new MatrixRequestError(500, null));
+      expect(await run()).toMatchObject({
+        ok: false,
+        code: 'access_check_failed',
+      });
+      expect(console.error).toHaveBeenLastCalledWith(
+        '[features] list chat messages failed',
+        expect.objectContaining({ step: 'inspect', status: 500 }),
+      );
+    });
+
+    it('a named chat that cannot be read or inspected is an error, never empty or not found', async () => {
+      failReads([DM], limited);
+      expect(await run({ roomId: DM })).toMatchObject({
+        ok: false,
+        code: 'access_check_failed',
+      });
+      mine.roomType.mockRejectedValue(new MatrixRequestError(500, null));
+      expect(await run({ roomId: DM })).toMatchObject({
+        ok: false,
+        code: 'access_check_failed',
+      });
+    });
+
+    it('retries a rate-limited read of a named chat', async () => {
+      mine.messages.mockRejectedValueOnce(limited());
+      const r = await run({ roomId: DM });
+      expect(r).toMatchObject({ ok: true, data: { truncated: false } });
+      if (!r.ok) return;
+      expect(r.data.items.map((m) => m.id)).toEqual(['$fresh']);
+      expect(mine.messages).toHaveBeenCalledTimes(2);
+    });
   });
 });
