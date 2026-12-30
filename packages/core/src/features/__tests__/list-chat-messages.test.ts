@@ -74,6 +74,8 @@ const message = (
 });
 
 const session = (over: Record<string, unknown> = {}) => ({
+  // No room answered: each one is then read on its own.
+  syncRooms: vi.fn(async () => new Map<string, unknown>()),
   joinedRooms: vi.fn(async () => [DM, GROUP, SIGNAL, ARCHIVED]),
   joinedMembers: vi.fn(async (roomId: string) => {
     if (roomId === DM) {
@@ -155,6 +157,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   mine = session();
   openPerson.mockResolvedValue({
     matrixUserIds: [ME],
@@ -308,7 +311,7 @@ describe('listChatMessages', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.data.items.map((m) => m.id)).toEqual(['$n1']);
-    expect(r.data.nextAfter?.perRoom).toBe(25);
+    expect(r.data.nextAfter?.perRoom).toBe(50);
     const rest = await run({ pageSize: 3, after: r.data.nextAfter });
     expect(rest.ok).toBe(true);
     if (!rest.ok) return;
@@ -603,6 +606,7 @@ describe('listChatMessages', () => {
               error: 'MatrixRequestError',
               status: Number(status),
               errcode: error().errcode,
+              ...(status === '429' ? { retryAfterMs: 0 } : {}),
               rooms: 1,
             },
           ],
@@ -639,6 +643,7 @@ describe('listChatMessages', () => {
           error: 'MatrixRequestError',
           status: 429,
           errcode: 'M_LIMIT_EXCEEDED',
+          retryAfterMs: 0,
         },
       );
       mine.roomType.mockRejectedValue(new MatrixRequestError(500, null));
