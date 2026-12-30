@@ -160,7 +160,12 @@ vi.mock('../../data-access/spaces', () => ({
       ) ?? null,
   ),
 }));
-vi.mock('../../data-access/people', () => ({ findPersonBySub: vi.fn() }));
+vi.mock('../../data-access/people', () => ({
+  findPersonBySub: vi.fn(),
+  // As on the Hypha channel: the rows are the central record.
+  findAuthorProfiles: async (_r: unknown, authors: { sub: string }[]) =>
+    new Map(authors.map((author) => [author.sub, author])),
+}));
 
 import { clearChainFactsCaches } from '../../access/viewer-access';
 import { listSpaces } from '../list-spaces';
@@ -1006,6 +1011,14 @@ describe('visibility: list proposals', () => {
       avatarUrl: 'https://x/a.png',
       address: ADDR,
     },
+    author: {
+      sub: 'did:test:ada',
+      slug: 'ada',
+      name: 'Ada',
+      surname: 'L',
+      nickname: null,
+      avatarUrl: 'https://x/a.png',
+    },
     ...over,
   });
   const ask = (
@@ -1175,13 +1188,18 @@ describe('visibility: list proposals', () => {
     );
   });
 
-  it('never returns a wallet address; the creator is display fields only', async () => {
+  it('never returns a wallet address; the creator is the public person only', async () => {
     const r = await ask('s1', mcpUser());
     if (!r.ok) throw new Error('unexpected');
     expect(JSON.stringify(r.data)).not.toContain('0x');
     expect(r.data.items[0]!.creator).toEqual({
+      sub: 'did:test:ada',
+      displayName: 'Ada L',
       name: 'Ada',
       surname: 'L',
+      nickname: null,
+      slug: 'ada',
+      avatarUrl: 'https://x/a.png',
       type: 'person',
     });
   });

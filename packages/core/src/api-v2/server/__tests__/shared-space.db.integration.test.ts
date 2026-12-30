@@ -432,8 +432,14 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       });
       if (documents.ok)
         expect(documents.body.data[0]!.creator).toEqual({
+          sub: `${SUB}-author`,
+          displayName: 'Ada Surname',
           name: 'Ada',
           surname: 'Surname',
+          nickname: null,
+          // Given by the database when the row has none.
+          slug: expect.any(String),
+          avatarUrl: null,
           type: 'person',
         });
       expect(await READS.membership(SHARED)).toMatchObject({

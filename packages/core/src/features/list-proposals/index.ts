@@ -1,6 +1,8 @@
 import 'server-only';
 
 import type { ReadCtx, SharedReadCtx } from '../../data-access/types';
+import { errorCodes } from '../../common/error-codes';
+import { findAuthorProfiles } from '../../data-access/people';
 import { loggableError } from '../../data-access/shared-context';
 import { findProposalDocumentsPage } from '../../data-access/proposals';
 import { findSpaceHostFieldsBySlug } from '../../data-access/spaces';
@@ -18,7 +20,7 @@ import {
   type ProposalListStatus,
   type ProposalTally,
 } from '../../access/proposal-status';
-import { toPublicCreator } from '../../api-v2/public-profile';
+import { toPublicAuthor, type PublicAuthor } from '../../api-v2/public-profile';
 
 export type ListProposalsInput = {
   spaceSlug: string;
@@ -51,12 +53,11 @@ export type ProposalListItem = {
   web3ProposalId: number | null;
   /** `null` only when the document has no on-chain proposal id. */
   status: ProposalListStatus | null;
-  /** Display fields only: never an address. */
-  creator: {
-    name?: string;
-    surname?: string;
-    type?: 'person' | 'space';
-  } | null;
+  /**
+   * The author, never with an address: a person from the central record, or a Space. `null` when
+   * there is no one to show: no central profile, or the profiles could not be read now.
+   */
+  creator: PublicAuthor | null;
   createdAt: Date;
   /** Only with `with.tally`; `null` = this proposal's chain read failed. */
   tally?: ProposalTally | null;
@@ -107,6 +108,20 @@ export async function listProposals(
       limit: input.paging.limit,
     });
 
+    // Names are optional: when they cannot be read, the list answers without its people. Started
+    // here so that it runs next to the chain reads.
+    const reading = findAuthorProfiles(
+      ctx,
+      page.data.map((doc) => doc.author),
+    ).catch((error: unknown) => {
+      // Codes only: a driver's message can hold the subjects.
+      console.error(
+        '[features] author profiles read failed',
+        errorCodes(error),
+      );
+      return null;
+    });
+
     const web3SpaceId =
       typeof host.web3SpaceId === 'number' ? host.web3SpaceId : null;
     let outcomes: Awaited<ReturnType<typeof readProposalOutcomeIds>> | null =
@@ -140,7 +155,7 @@ export async function listProposals(
         );
         return null;
       });
-    const [cores, governance, clock] = await Promise.all([
+    const [cores, governance, clock, profiles] = await Promise.all([
       wantsTally && proposalIds.length > 0
         ? optional(readProposalCoreBatch(proposalIds))
         : Promise.resolve(null),
@@ -148,16 +163,12 @@ export async function listProposals(
         ? optional(readSpaceGovernanceBatch([web3SpaceId]))
         : Promise.resolve(null),
       readChainClock(),
+      reading,
     ]);
     const space =
       web3SpaceId !== null ? governance?.get(web3SpaceId) : undefined;
 
     const items = page.data.map((doc): ProposalListItem => {
-      const creator = doc.creator
-        ? (toPublicCreator(doc.creator as Record<string, unknown>) as
-            | ProposalListItem['creator']
-            | undefined) ?? null
-        : null;
       const item: ProposalListItem = {
         slug: doc.slug ?? '',
         title: doc.title,
@@ -169,13 +180,10 @@ export async function listProposals(
         status: outcomes
           ? deriveProposalListStatus(doc.web3ProposalId, outcomes) ?? null
           : null,
-        creator: creator
-          ? {
-              name: creator.name,
-              surname: creator.surname,
-              type: creator.type,
-            }
-          : null,
+        creator: toPublicAuthor(
+          doc.creator,
+          doc.author?.sub ? profiles?.get(doc.author.sub) : null,
+        ),
         createdAt: doc.createdAt,
       };
       if (wantsTally && doc.web3ProposalId != null) {

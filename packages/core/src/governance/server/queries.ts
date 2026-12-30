@@ -21,7 +21,10 @@ import {
 import { Document } from '../types';
 import { extractExchangeDepositEscrowId } from '../exchange-deposit-marker';
 import { alias } from 'drizzle-orm/pg-core';
-import { personColumns } from '../../people/server/queries';
+import {
+  personColumns,
+  type PublicProfileRow,
+} from '../../people/server/queries';
 
 type CreatorType = {
   id?: number;
@@ -556,6 +559,9 @@ export type FindProposalDocumentsPageInput = {
  * One page of the proposals and agreements of a space, with a total over the same filter.
  * Unlike `findAllDocumentsBySpaceSlug` it takes an offset (a cursor keeps its meaning when the
  * page size changes), more than one state, and always has a total order, which offset paging needs.
+ *
+ * `author` is the row of `people` in this database that the document names, for the server only:
+ * outside the Hypha channel it holds just the subject (`findAuthorProfiles` in `data-access`).
  */
 export const findProposalDocumentsPage = async (
   {
@@ -610,16 +616,29 @@ export const findProposalDocumentsPage = async (
   }
 
   return {
-    data: results.map((row) =>
-      mapToDocument(
+    data: results.map((row) => ({
+      ...mapToDocument(
         row.document,
         row.personCreator ?? undefined,
         row.spaceCreator ?? undefined,
       ),
-    ),
+      author: publicProfileOf(row.personCreator),
+    })),
     total,
   };
 };
+
+const publicProfileOf = (
+  person: PublicProfileRow | null,
+): PublicProfileRow | null =>
+  person && {
+    sub: person.sub,
+    slug: person.slug,
+    name: person.name,
+    surname: person.surname,
+    nickname: person.nickname,
+    avatarUrl: person.avatarUrl,
+  };
 
 /**
  * The few fields a vote read needs about one proposal or agreement of ONE space. Scoping by

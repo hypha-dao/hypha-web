@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { ReadCtx } from '../../data-access/types';
 import { failure, type Failure } from '../../access/failure';
+import { toPublicPerson, type PublicPerson } from '../../api-v2/public-profile';
 
 export type GetMeInput = {
   /** Optional blocks. `address`: the person's wallet address, only when asked for. */
@@ -15,25 +16,15 @@ export type GetMeInput = {
  * channel's own row gives only a local id, which never leaves the request. Email and every
  * private column are never part of it.
  */
-export type Me = {
-  sub: string;
-  slug: string | null;
-  name: string | null;
-  surname: string | null;
-  nickname: string | null;
-  avatarUrl: string | null;
+export type Me = PublicPerson & {
   /** Only with `with.address`: the wallet address from the central record, or `null`. */
   address?: `0x${string}` | null;
 };
 
-const orNull = (value: unknown): string | null =>
-  typeof value === 'string' && value !== '' ? value : null;
-
 /**
  * Feature function "get me": who the caller is. Reads no data source: the caller was resolved
- * from the platform and bound to the channel before any feature runs. The person model is being
- * decided (#2787: channel overrides, sign-in without a Hypha profile); those land here, behind the
- * same output.
+ * from the platform and bound to the channel before any feature runs. The person is the one model
+ * of every v2 answer (#2787).
  */
 export async function getMe(
   input: GetMeInput,
@@ -43,19 +34,11 @@ export async function getMe(
   if (caller.kind !== 'user') {
     return failure('unauthenticated', 'A verified user is required.');
   }
-  const { person } = caller;
-  const sub = orNull(person.sub);
-  if (!sub) {
+  const person = toPublicPerson(caller.person);
+  if (!person) {
     return failure('invalid_identity', 'Could not verify your identity.');
   }
-  const me: Me = {
-    sub,
-    slug: orNull(person.slug),
-    name: orNull(person.name),
-    surname: orNull(person.surname),
-    nickname: orNull(person.nickname),
-    avatarUrl: orNull(person.avatarUrl),
-  };
+  const me: Me = person;
   if (input.with?.address) me.address = caller.address;
   return { ok: true, data: me };
 }

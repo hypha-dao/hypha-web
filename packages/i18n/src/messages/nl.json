@@ -6688,7 +6688,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lezen",
-          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass, Pipeline en je Berichten (direct, spaces, ecosystemen, netwerk).",
+          "covers": "Space-details, leden, voorstellen, je stemmen, signalen en discussies, quests, Compass, Pipeline en je Berichten (direct, spaces, ecosystemen, netwerk). Je profiel: naam, foto en walletadres.",
           "help": "Wat ze leest, wordt verstuurd naar de aanbieder van de AI-app."
         },
         "agreementsVote": {
