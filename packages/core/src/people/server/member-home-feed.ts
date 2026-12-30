@@ -60,6 +60,7 @@ import {
   MEMBER_HOME_PINNED_SPACE_SLUGS,
   memberHomeSignalsSince,
   memberHomeVotableSpaceIds,
+  memberHomePublicSpaceIds,
   selectMemberHomePlatformItems,
   selectOpenUnvotedProposals,
   sortMemberHomeProposals,
@@ -102,6 +103,8 @@ const PLATFORM_CALL_TYPES = ['call', 'meeting', 'event'] as const;
 const PLATFORM_SIGNAL_CANDIDATES = 60;
 const PLATFORM_CALL_CANDIDATES = 120;
 const PLATFORM_ITEM_LIMIT = 24;
+/** Spaces with a recent signal, or a call in the window, checked on chain. */
+const PLATFORM_SPACE_CANDIDATES = 300;
 /** A public signal older than this is no longer "what is going on". */
 const PLATFORM_SIGNAL_DAYS = 30;
 
@@ -769,8 +772,13 @@ async function readSpaceVisibility(
  * archived, sandbox or demo space, one without an on-chain id, and one whose
  * levels could not be read are left out. Proposals, discussions and anything
  * from a member-only or network-only space never reach this list.
+ *
+ * The public spaces are chosen first, and the items are read from those
+ * only. Reading the newest items of every space and filtering afterwards
+ * could show nothing: spaces that are not public, holding the newest items,
+ * used up the candidates before the public ones were looked at.
  */
-async function readAcrossPlatform(
+export async function readMemberHomeAcrossPlatform(
   memberSpaceIds: number[],
   window: { from: Date; to: Date },
   now: Date,
@@ -801,6 +809,85 @@ async function readAcrossPlatform(
     now.getTime() - PLATFORM_SIGNAL_DAYS * 86_400_000,
   );
   const { from, to } = window;
+  const recentSignal = and(
+    or(eq(coherences.archived, false), isNull(coherences.archived)),
+    isNotNull(coherences.slug),
+    gte(coherences.createdAt, signalsSince),
+  );
+  const callInWindow = and(
+    inArray(spaceScheduledItems.type, [...PLATFORM_CALL_TYPES]),
+    or(
+      and(
+        isNull(spaceScheduledItems.recurrenceRule),
+        gte(spaceScheduledItems.endsAt, from),
+        lte(spaceScheduledItems.startsAt, to),
+      ),
+      and(
+        isNotNull(spaceScheduledItems.recurrenceRule),
+        lte(spaceScheduledItems.startsAt, to),
+        or(
+          isNull(spaceScheduledItems.recurrenceUntil),
+          sql`${spaceScheduledItems.recurrenceUntil} + (${
+            spaceScheduledItems.endsAt
+          } - ${
+            spaceScheduledItems.startsAt
+          }) >= ${from.toISOString()}::timestamptz`,
+        ),
+      ),
+    ),
+  );
+
+  // 1. The spaces that have something to show, and which of them are public.
+  const activeSpaceColumns = {
+    id: spaces.id,
+    web3SpaceId: spaces.web3SpaceId,
+    isArchived: spaces.isArchived,
+    flags: spaces.flags,
+  };
+  const [signalSpaces, callSpaces] = await Promise.all([
+    db
+      .select({
+        ...activeSpaceColumns,
+        latest: sql<Date>`max(${coherences.createdAt})`,
+      })
+      .from(coherences)
+      .innerJoin(spaces, eq(coherences.spaceId, spaces.id))
+      .where(and(listable, recentSignal))
+      .groupBy(spaces.id)
+      .orderBy(sql`max(${coherences.createdAt}) desc`, asc(spaces.id))
+      .limit(PLATFORM_SPACE_CANDIDATES),
+    db
+      .select({
+        ...activeSpaceColumns,
+        soonest: sql<Date>`min(${spaceScheduledItems.startsAt})`,
+      })
+      .from(spaceScheduledItems)
+      .innerJoin(spaces, eq(spaceScheduledItems.spaceId, spaces.id))
+      .where(and(listable, callInWindow))
+      .groupBy(spaces.id)
+      .orderBy(sql`min(${spaceScheduledItems.startsAt}) asc`, asc(spaces.id))
+      .limit(PLATFORM_SPACE_CANDIDATES),
+  ]);
+  const activeSpaces = [...signalSpaces, ...callSpaces].map((row) => ({
+    id: row.id,
+    web3SpaceId: row.web3SpaceId,
+    isArchived: row.isArchived,
+    flags: Array.isArray(row.flags) ? (row.flags as string[]) : [],
+  }));
+  if (activeSpaces.length === 0) return [];
+  const visibility = await readSpaceVisibility(
+    activeSpaces.flatMap((space) =>
+      space.web3SpaceId != null ? [space.web3SpaceId] : [],
+    ),
+  );
+  const publicSpaceIds = memberHomePublicSpaceIds(activeSpaces, {
+    visibility,
+    memberSpaceIds,
+  });
+  if (publicSpaceIds.length === 0) return [];
+  const inPublicSpace = and(listable, inArray(spaces.id, publicSpaceIds));
+
+  // 2. Their newest signals and their next calls.
   const [signalRows, callRows] = await Promise.all([
     db
       .select({
@@ -815,45 +902,14 @@ async function readAcrossPlatform(
       })
       .from(coherences)
       .innerJoin(spaces, eq(coherences.spaceId, spaces.id))
-      .where(
-        and(
-          listable,
-          or(eq(coherences.archived, false), isNull(coherences.archived)),
-          isNotNull(coherences.slug),
-          gte(coherences.createdAt, signalsSince),
-        ),
-      )
+      .where(and(inPublicSpace, recentSignal))
       .orderBy(desc(coherences.createdAt), desc(coherences.id))
       .limit(PLATFORM_SIGNAL_CANDIDATES),
     db
       .select({ item: spaceScheduledItems, ...spaceColumns })
       .from(spaceScheduledItems)
       .innerJoin(spaces, eq(spaceScheduledItems.spaceId, spaces.id))
-      .where(
-        and(
-          listable,
-          inArray(spaceScheduledItems.type, [...PLATFORM_CALL_TYPES]),
-          or(
-            and(
-              isNull(spaceScheduledItems.recurrenceRule),
-              gte(spaceScheduledItems.endsAt, from),
-              lte(spaceScheduledItems.startsAt, to),
-            ),
-            and(
-              isNotNull(spaceScheduledItems.recurrenceRule),
-              lte(spaceScheduledItems.startsAt, to),
-              or(
-                isNull(spaceScheduledItems.recurrenceUntil),
-                sql`${spaceScheduledItems.recurrenceUntil} + (${
-                  spaceScheduledItems.endsAt
-                } - ${
-                  spaceScheduledItems.startsAt
-                }) >= ${from.toISOString()}::timestamptz`,
-              ),
-            ),
-          ),
-        ),
-      )
+      .where(and(inPublicSpace, callInWindow))
       .orderBy(asc(spaceScheduledItems.startsAt))
       .limit(PLATFORM_CALL_CANDIDATES),
   ]);
@@ -913,12 +969,8 @@ async function readAcrossPlatform(
       });
     }
   }
-  if (candidates.length === 0) return [];
-  const visibility = await readSpaceVisibility(
-    candidates.flatMap(({ space }) =>
-      space.web3SpaceId != null ? [space.web3SpaceId] : [],
-    ),
-  );
+  // The same check once more on every item: nothing reaches the list on the
+  // strength of the query alone.
   return selectMemberHomePlatformItems(candidates, {
     visibility,
     memberSpaceIds,
@@ -1053,9 +1105,14 @@ export async function getMemberHomeFeed(
       'platform',
       failed,
       () =>
-        readAcrossPlatform(spaceIds, { from: callsFrom, to: callsTo }, now, {
-          db,
-        }),
+        readMemberHomeAcrossPlatform(
+          spaceIds,
+          { from: callsFrom, to: callsTo },
+          now,
+          {
+            db,
+          },
+        ),
       [] as MemberHomePlatformItem[],
     ),
     // A layout that cannot be read is not a failed section: Home shows the

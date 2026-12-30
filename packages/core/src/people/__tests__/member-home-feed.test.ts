@@ -10,6 +10,7 @@ import {
   filterMemberHomeSignalsByTime,
   groupMemberHomeQuests,
   isMemberHomePublicSpace,
+  memberHomePublicSpaceIds,
   memberHomeAdventureItems,
   memberHomeCallAction,
   memberHomeCallIcsFileName,
@@ -1942,5 +1943,74 @@ describe('memberHomeWaitingItems', () => {
     memberHomeWaitingItems(proposals, mentions);
     expect(proposals.map((item) => item.id)).toEqual([3, 1, 2]);
     expect(mentions.map((item) => item.id)).toEqual(['$mid', '$old', '$new']);
+  });
+});
+
+describe('memberHomePublicSpaceIds', () => {
+  const PUBLIC_LEVELS = { discoverability: 0, access: 0 };
+  const space = (
+    id: number,
+    extra?: Partial<{
+      web3SpaceId: number | null;
+      isArchived: boolean;
+      flags: string[];
+    }>,
+  ) => ({ id, web3SpaceId: id + 100, isArchived: false, flags: [], ...extra });
+
+  it('keeps only the spaces the chain says are public', () => {
+    const visibility = new Map([
+      [101, PUBLIC_LEVELS],
+      [102, { discoverability: 0, access: 1 }],
+      [103, { discoverability: 2, access: 0 }],
+      [104, PUBLIC_LEVELS],
+    ]);
+    expect(
+      memberHomePublicSpaceIds([space(1), space(2), space(3), space(4)], {
+        visibility,
+        memberSpaceIds: [],
+      }),
+    ).toEqual([1, 4]);
+  });
+
+  it('fails closed: no levels, no on-chain id, archived, sandbox or demo is not public', () => {
+    const visibility = new Map([
+      [103, PUBLIC_LEVELS],
+      [104, PUBLIC_LEVELS],
+      [105, PUBLIC_LEVELS],
+    ]);
+    expect(
+      memberHomePublicSpaceIds(
+        [
+          space(1),
+          space(2, { web3SpaceId: null }),
+          space(3, { isArchived: true }),
+          space(4, { flags: ['sandbox'] }),
+          space(5, { flags: ['demo'] }),
+        ],
+        { visibility, memberSpaceIds: [] },
+      ),
+    ).toEqual([]);
+  });
+
+  it("leaves out the viewer's own spaces, and lists a space once", () => {
+    const visibility = new Map([
+      [101, PUBLIC_LEVELS],
+      [102, PUBLIC_LEVELS],
+    ]);
+    expect(
+      memberHomePublicSpaceIds([space(1), space(2), space(2), space(1)], {
+        visibility,
+        memberSpaceIds: new Set([1]),
+      }),
+    ).toEqual([2]);
+  });
+
+  it('answers an empty list for no spaces', () => {
+    expect(
+      memberHomePublicSpaceIds([], {
+        visibility: new Map(),
+        memberSpaceIds: [],
+      }),
+    ).toEqual([]);
   });
 });

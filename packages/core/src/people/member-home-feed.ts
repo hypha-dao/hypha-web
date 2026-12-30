@@ -997,6 +997,48 @@ export function isMemberHomePublicSpace(
   );
 }
 
+/**
+ * The database ids of the spaces that are public, out of the spaces that have
+ * something to show. "Across the platform" reads its items from these only,
+ * so a busy space that is not public can never take a public one's place.
+ */
+export function memberHomePublicSpaceIds(
+  spaces: ReadonlyArray<{
+    id: number;
+    web3SpaceId: number | null;
+    isArchived?: boolean | null;
+    flags?: readonly string[] | null;
+  }>,
+  {
+    visibility,
+    memberSpaceIds,
+  }: {
+    /** On-chain levels by `web3SpaceId`. A missing entry is not public. */
+    visibility: ReadonlyMap<number, MemberHomeSpaceVisibility>;
+    memberSpaceIds: ReadonlySet<number> | readonly number[];
+  },
+): number[] {
+  const own =
+    memberSpaceIds instanceof Set
+      ? (memberSpaceIds as ReadonlySet<number>)
+      : new Set(memberSpaceIds as readonly number[]);
+  const out = new Set<number>();
+  for (const space of spaces) {
+    if (own.has(space.id)) continue;
+    if (
+      isMemberHomePublicSpace(
+        space,
+        space.web3SpaceId == null
+          ? null
+          : visibility.get(space.web3SpaceId) ?? null,
+      )
+    ) {
+      out.add(space.id);
+    }
+  }
+  return [...out];
+}
+
 export type MemberHomePlatformCandidate = {
   item: MemberHomePlatformItem;
   space: {
