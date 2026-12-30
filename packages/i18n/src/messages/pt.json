@@ -7259,6 +7259,16 @@
       "google": "Google Calendar",
       "other": "Apple, Outlook e outros"
     },
+    "email": {
+      "confirmationSubject": "Inscrição feita: {title}",
+      "joinLinkSubject": "O seu link para entrar: {title}",
+      "joinLinkIntro": "Olá {name}, aqui está o seu link para participar ao vivo.",
+      "noLink": "O link para entrar aparecerá na página do evento antes do evento.",
+      "recordingOnly": "Afinal quer participar ao vivo? Obtenha o link na página do evento.",
+      "page": "Ver a página do evento ou alterar as suas respostas",
+      "questions": "Dúvidas? Escreva para {email}",
+      "rights": "© Hypha. Todos os direitos reservados."
+    },
     "account": {
       "creating": "A concluir a sua conta…",
       "creatingHelp": "O seu lugar está guardado. Isto pode demorar um minuto, mantenha esta página aberta.",

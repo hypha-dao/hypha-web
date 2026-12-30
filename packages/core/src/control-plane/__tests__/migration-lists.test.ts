@@ -295,8 +295,8 @@ describe('migration 0131 matches the Drizzle schema', () => {
   });
 });
 
-describe('migration 0140 matches the Drizzle schema', () => {
-  const TAG_CORE_CONTRIBUTOR_ACTIVITY = '0140_core_contributor_activity';
+describe('migration 0141 matches the Drizzle schema', () => {
+  const TAG_CORE_CONTRIBUTOR_ACTIVITY = '0141_core_contributor_activity';
   const activitySql = readFileSync(
     path.join(MIGRATIONS, `${TAG_CORE_CONTRIBUTOR_ACTIVITY}.sql`),
     'utf8',
@@ -317,12 +317,12 @@ describe('migration 0140 matches the Drizzle schema', () => {
     expect(
       journal.entries.find((item) => item.tag === TAG_CORE_CONTRIBUTOR_ACTIVITY)
         ?.idx,
-    ).toBe(140);
+    ).toBe(141);
   });
 });
 
-describe('migration 0141 adds the core contributor time commitment', () => {
-  const TAG_TIME_COMMITMENT = '0141_core_contributor_time_commitment';
+describe('migration 0142 adds the core contributor time commitment', () => {
+  const TAG_TIME_COMMITMENT = '0142_core_contributor_time_commitment';
   const timeCommitmentSql = readFileSync(
     path.join(MIGRATIONS, `${TAG_TIME_COMMITMENT}.sql`),
     'utf8',
@@ -373,15 +373,15 @@ describe('migration 0141 adds the core contributor time commitment', () => {
     expect(sent.match(/ADD COLUMN/g)).toHaveLength(1);
   });
 
-  it('is the journal entry after 0140, with a later time', () => {
+  it('is the journal entry after 0141, with a later time', () => {
     const entry = journal.entries.find(
       (item) => item.tag === TAG_TIME_COMMITMENT,
     );
     const previous = journal.entries.find(
-      (item) => item.tag === '0140_core_contributor_activity',
+      (item) => item.tag === '0141_core_contributor_activity',
     );
-    expect(entry?.idx).toBe(141);
-    expect(previous?.idx).toBe(140);
+    expect(entry?.idx).toBe(142);
+    expect(previous?.idx).toBe(141);
     expect(entry!.when).toBeGreaterThan(previous!.when);
     // Drizzle applies by `when`: nothing in the journal may be newer.
     for (const item of journal.entries) {

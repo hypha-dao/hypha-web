@@ -46,6 +46,10 @@ export function registrationIdOf(token: string): string | null {
 const hasEnded = (event: RsvpEvent, now: Date) =>
   event.endsAt.getTime() <= now.getTime();
 
+/** Without a site language: the app then takes the one the guest uses. */
+export const rsvpPageUrl = (event: Pick<RsvpEvent, 'slug'>, lang: string) =>
+  getAbsoluteAppUrl(`/events/${event.slug}?${new URLSearchParams({ lang })}`);
+
 /** In the guest's language. Never their name or email: the file can be passed on. */
 function calendarEntry(
   event: RsvpEvent,
@@ -53,10 +57,7 @@ function calendarEntry(
   registration: RsvpRegistration,
 ): CalendarEntry {
   const lang = pickRsvpLang(form, [registration.lang]);
-  // Without a site language: the app then takes the one the guest uses.
-  const page = getAbsoluteAppUrl(
-    `/events/${event.slug}?${new URLSearchParams({ lang })}`,
-  );
+  const page = rsvpPageUrl(event, lang);
   return {
     uid: `rsvp-${event.slug}@hypha.earth`,
     title: localiseRsvpForm(form, lang).title,

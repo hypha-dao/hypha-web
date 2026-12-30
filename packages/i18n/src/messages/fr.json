@@ -7257,6 +7257,16 @@
       "google": "Google Agenda",
       "other": "Apple, Outlook et autres"
     },
+    "email": {
+      "confirmationSubject": "C’est noté : {title}",
+      "joinLinkSubject": "Votre lien pour participer : {title}",
+      "joinLinkIntro": "Bonjour {name}, voici votre lien pour participer en direct.",
+      "noLink": "Le lien pour participer apparaîtra sur la page de l’événement avant l’événement.",
+      "recordingOnly": "Finalement, envie de participer en direct ? Obtenez le lien sur la page de l’événement.",
+      "page": "Voir la page de l’événement ou modifier vos réponses",
+      "questions": "Des questions ? Écrivez à {email}",
+      "rights": "© Hypha. Tous droits réservés."
+    },
     "account": {
       "creating": "Finalisation de votre compte…",
       "creatingHelp": "Votre place est enregistrée. Cela peut prendre une minute, gardez cette page ouverte.",

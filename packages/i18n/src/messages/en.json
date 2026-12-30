@@ -7279,6 +7279,16 @@
       "google": "Google Calendar",
       "other": "Apple, Outlook and others"
     },
+    "email": {
+      "confirmationSubject": "You’re in: {title}",
+      "joinLinkSubject": "Your link to join: {title}",
+      "joinLinkIntro": "Hi {name}, here is your link to join live.",
+      "noLink": "The link to join will appear on the event page before the event.",
+      "recordingOnly": "Want to join live after all? Get the link on the event page.",
+      "page": "See the event page or change your answers",
+      "questions": "Questions? Write to {email}",
+      "rights": "© Hypha. All rights reserved."
+    },
     "account": {
       "creating": "Finishing your account…",
       "creatingHelp": "Your place is saved. This can take a minute, please keep this page open.",

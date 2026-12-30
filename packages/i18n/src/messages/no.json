@@ -7262,6 +7262,16 @@
       "google": "Google Kalender",
       "other": "Apple, Outlook og andre"
     },
+    "email": {
+      "confirmationSubject": "Du er med: {title}",
+      "joinLinkSubject": "Lenken din for å bli med: {title}",
+      "joinLinkIntro": "Hei {name}, her er lenken din for å delta direkte.",
+      "noLink": "Lenken for å bli med vises på arrangementssiden før arrangementet.",
+      "recordingOnly": "Vil du bli med direkte likevel? Få lenken på arrangementssiden.",
+      "page": "Se arrangementssiden eller endre svarene dine",
+      "questions": "Spørsmål? Skriv til {email}",
+      "rights": "© Hypha. Alle rettigheter forbeholdt."
+    },
     "account": {
       "creating": "Fullfører kontoen din…",
       "creatingHelp": "Plassen din er lagret. Dette kan ta et minutt, hold denne siden åpen.",

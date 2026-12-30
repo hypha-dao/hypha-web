@@ -101,6 +101,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   utm: null,
   createdAccount: false,
   confirmationSentAt: null,
+  joinLinkSentAt: null,
   createdAt: NOW,
   updatedAt: NOW,
   ...over,

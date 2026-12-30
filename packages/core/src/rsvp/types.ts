@@ -1,5 +1,8 @@
 import type { LocalisedRsvpQuestion } from './form';
 
+/** The time zone of the guest's browser, sent with their own requests, for the times in emails. */
+export const RSVP_TIME_ZONE_HEADER = 'X-Time-Zone';
+
 export const RSVP_ATTENDANCE_OPTIONS = ['live', 'recording', 'both'] as const;
 export type RsvpAttendanceOption = (typeof RSVP_ATTENDANCE_OPTIONS)[number];
 

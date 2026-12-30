@@ -7263,6 +7263,16 @@
       "google": "Google Agenda",
       "other": "Apple, Outlook en andere"
     },
+    "email": {
+      "confirmationSubject": "Je bent erbij: {title}",
+      "joinLinkSubject": "Je link om deel te nemen: {title}",
+      "joinLinkIntro": "Hoi {name}, hier is je link om live mee te doen.",
+      "noLink": "De link om deel te nemen verschijnt voor het evenement op de evenementpagina.",
+      "recordingOnly": "Toch live meedoen? Haal de link op de evenementpagina op.",
+      "page": "Bekijk de evenementpagina of wijzig je antwoorden",
+      "questions": "Vragen? Schrijf naar {email}",
+      "rights": "© Hypha. Alle rechten voorbehouden."
+    },
     "account": {
       "creating": "Je account wordt afgerond…",
       "creatingHelp": "Je plek is opgeslagen. Dit kan een minuut duren, houd deze pagina open.",
