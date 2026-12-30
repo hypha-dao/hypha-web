@@ -4,6 +4,7 @@ import type { RsvpForm } from '../form';
 
 const text = (label: string) => ({
   title: 'Episode',
+  participantsConsent: `${label} share my first name.`,
   questions: {
     topics: {
       label: `${label} topics`,
@@ -68,10 +69,10 @@ describe('rsvpExportCsv', () => {
       'Hypha profile': '',
       'Hypha member': 'no profile yet',
       Attendance: 'live',
-      'May be contacted': 'no',
-      'May be contacted since (UTC)': '',
-      'Shares with participants': 'yes',
-      'Shares with participants since (UTC)': '2027-01-10 09:30',
+      'Agrees to emails from Hypha about events and news': 'no',
+      'Agreed to emails on (UTC)': '',
+      'Agrees to: English share my first name.': 'yes',
+      'Agreed to share on (UTC)': '2027-01-10 09:30',
       'RSVP date (UTC)': '2027-01-10 09:30',
       'Last change (UTC)': '2027-01-11 23:59',
       'Form language': 'pt',
@@ -87,6 +88,17 @@ describe('rsvpExportCsv', () => {
       'UTM term': '',
       'UTM content': '',
     });
+  });
+
+  it('has no column for a consent the event does not ask for', () => {
+    const form = formIn('en');
+    delete form.texts.en!.participantsConsent;
+    expect(
+      Object.keys(read({}, form)).filter((name) => /^Agree/.test(name)),
+    ).toEqual([
+      'Agrees to emails from Hypha about events and news',
+      'Agreed to emails on (UTC)',
+    ]);
   });
 
   it('gives where the guest came from', () => {

@@ -46,14 +46,18 @@ const utc = (date: Date | null) =>
 
 /**
  * Every RSVP of an event as CSV. The questions and options are in the form's default language,
- * whatever language the guest used; the other headers stay in English. It starts with a byte order
- * mark: without one, Excel breaks accents.
+ * whatever language the guest used; the other headers stay in English. A consent's header says what
+ * the guest agreed to, since the file is read away from the page. It starts with a byte order mark:
+ * without one, Excel breaks accents.
  */
 export function rsvpExportCsv(
   form: RsvpForm,
   rows: readonly RsvpExportRow[],
 ): string {
-  const { questions } = localiseRsvpForm(form, form.defaultLang);
+  const { questions, participantsConsent } = localiseRsvpForm(
+    form,
+    form.defaultLang,
+  );
   const answerTo = (
     question: (typeof questions)[number],
     answers: RsvpAnswers,
@@ -76,13 +80,21 @@ export function rsvpExportCsv(
     ['Hypha profile', (row) => row.profileUrl],
     ['Hypha member', (row) => row.member],
     ['Attendance', (row) => row.attendance],
-    ['May be contacted', (row) => yesNo(row.contactConsentAt)],
-    ['May be contacted since (UTC)', (row) => utc(row.contactConsentAt)],
-    ['Shares with participants', (row) => yesNo(row.participantsConsentAt)],
+    // In short, `Rsvp.consents.contact` of the page's texts.
     [
-      'Shares with participants since (UTC)',
-      (row) => utc(row.participantsConsentAt),
+      'Agrees to emails from Hypha about events and news',
+      (row) => yesNo(row.contactConsentAt),
     ],
+    ['Agreed to emails on (UTC)', (row) => utc(row.contactConsentAt)],
+    ...(participantsConsent
+      ? ([
+          [
+            `Agrees to: ${participantsConsent}`,
+            (row) => yesNo(row.participantsConsentAt),
+          ],
+          ['Agreed to share on (UTC)', (row) => utc(row.participantsConsentAt)],
+        ] satisfies typeof columns)
+      : []),
     ['RSVP date (UTC)', (row) => utc(row.createdAt)],
     ['Last change (UTC)', (row) => utc(row.updatedAt)],
     ['Form language', (row) => row.lang],
