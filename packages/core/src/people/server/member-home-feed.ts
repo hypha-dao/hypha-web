@@ -45,6 +45,8 @@ import type {
   MemberHomeConnection,
   MemberHomeFeed,
   MemberHomeFeedSection,
+  MemberHomePlatformCandidate,
+  MemberHomePlatformItem,
   MemberHomeProposal,
   MemberHomeProposalChainState,
   MemberHomeMilestone,
@@ -58,9 +60,14 @@ import {
   MEMBER_HOME_PINNED_SPACE_SLUGS,
   memberHomeSignalsSince,
   memberHomeVotableSpaceIds,
+  selectMemberHomePlatformItems,
   selectOpenUnvotedProposals,
   sortMemberHomeProposals,
+  type MemberHomeSpaceVisibility,
 } from '../member-home-feed';
+import type { HomeLayoutInput } from '../home-layout';
+import { MEMBER_HOME_CLOSED_SIGNAL_STATUSES } from '../member-situation';
+import { readPersonHomeLayout } from './home-layout';
 import type { MemberSpaceLogo, MemberSpaceRow } from '../member-intelligence';
 import {
   loadChainMemberSpaces,
@@ -90,6 +97,13 @@ const WORKING_QUEST_STATUSES = ['active', 'paused'];
 const RECOMMENDATION_CANDIDATES = 12;
 const RECOMMENDATION_MAX_PAGES = 5;
 const CALL_TYPES = ['call', 'meeting'] as const;
+/** "Across the platform" also lists public events, such as a town hall. */
+const PLATFORM_CALL_TYPES = ['call', 'meeting', 'event'] as const;
+const PLATFORM_SIGNAL_CANDIDATES = 60;
+const PLATFORM_CALL_CANDIDATES = 120;
+const PLATFORM_ITEM_LIMIT = 24;
+/** A public signal older than this is no longer "what is going on". */
+const PLATFORM_SIGNAL_DAYS = 30;
 
 type LogoRow = {
   logoUrl: string | null;
@@ -393,8 +407,10 @@ async function readCalls(
 }
 
 /**
- * Signals created in member spaces since `since`, newest first, with vote
- * totals and the viewer's own vote. The count covers the same window.
+ * Open signals in member spaces that were raised or changed since `since`,
+ * most recently active first, with vote totals and the viewer's own vote. A
+ * signal whose progress is closed (done, cancelled) is left out. The count
+ * covers the same window.
  */
 async function readSignals(
   spaceIds: number[],
@@ -403,11 +419,18 @@ async function readSignals(
   { db }: DbConfig,
 ): Promise<MemberHomeFeed['signals']> {
   if (spaceIds.length === 0) return { total: 0, items: [] };
+  const activityAt = sql`greatest(${coherences.createdAt}, ${coherences.updatedAt})`;
   const where = and(
     inArray(coherences.spaceId, spaceIds),
     or(eq(coherences.archived, false), isNull(coherences.archived)),
     isNotNull(coherences.slug),
-    gte(coherences.createdAt, since),
+    sql`lower(btrim(coalesce(${
+      coherences.progressStatus
+    }, ''))) not in (${sql.join(
+      MEMBER_HOME_CLOSED_SIGNAL_STATUSES.map((status) => sql`${status}`),
+      sql`, `,
+    )})`,
+    sql`${activityAt} >= ${since.toISOString()}::timestamptz`,
   );
   const [rows, [counted]] = await Promise.all([
     db
@@ -421,6 +444,8 @@ async function readSignals(
         messages: coherences.messages,
         archived: coherences.archived,
         createdAt: coherences.createdAt,
+        updatedAt: coherences.updatedAt,
+        assigneeIds: coherences.assigneeIds,
         dueAt: coherences.dueAt,
         spaceSlug: spaces.slug,
         spaceTitle: spaces.title,
@@ -432,7 +457,7 @@ async function readSignals(
       .from(coherences)
       .innerJoin(spaces, eq(coherences.spaceId, spaces.id))
       .where(where)
-      .orderBy(desc(coherences.createdAt), desc(coherences.id))
+      .orderBy(sql`${activityAt} desc`, desc(coherences.id))
       .limit(SIGNAL_LIST_LIMIT),
     db
       .select({ value: sql<number>`cast(count(*) as integer)` })
@@ -457,6 +482,9 @@ async function readSignals(
         messages: row.messages ?? 0,
         archived: row.archived ?? false,
         createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null,
+        assignedToViewer:
+          Array.isArray(row.assigneeIds) && row.assigneeIds.includes(personId),
         dueAt: row.dueAt ? row.dueAt.toISOString() : null,
         web3SpaceId: row.web3SpaceId,
         upvotes: summary,
@@ -697,6 +725,208 @@ async function readTasks(
   }));
 }
 
+/** On-chain discoverability and access of each space. A failed read is left out. */
+async function readSpaceVisibility(
+  web3SpaceIds: number[],
+): Promise<Map<number, MemberHomeSpaceVisibility>> {
+  const out = new Map<number, MemberHomeSpaceVisibility>();
+  const ids = [...new Set(web3SpaceIds)].filter(
+    (id) => Number.isSafeInteger(id) && id > 0,
+  );
+  if (ids.length === 0) return out;
+  const reads = await web3Client.multicall({
+    allowFailure: true,
+    contracts: ids.map((id) => getSpaceVisibility({ spaceId: BigInt(id) })),
+  });
+  reads.forEach((read, index) => {
+    const id = ids[index];
+    if (id == null || read.status !== 'success') return;
+    // Only a level the chain actually answered counts: a missing value must
+    // never read as 0, which is the public level.
+    const level = (value: unknown): number | null =>
+      typeof value === 'bigint' || typeof value === 'number'
+        ? Number(value)
+        : null;
+    const discoverability = level(coreValue(read.result, 0, 'discoverability'));
+    const access = level(coreValue(read.result, 1, 'access'));
+    if (
+      discoverability == null ||
+      access == null ||
+      !Number.isInteger(discoverability) ||
+      !Number.isInteger(access)
+    ) {
+      return;
+    }
+    out.set(id, { discoverability, access });
+  });
+  return out;
+}
+
+/**
+ * "Across the platform": upcoming calls and recent signals from spaces that
+ * are public, outside the viewer's own spaces. A space counts as public only
+ * when the chain says both its discoverability and its access are public; an
+ * archived, sandbox or demo space, one without an on-chain id, and one whose
+ * levels could not be read are left out. Proposals, discussions and anything
+ * from a member-only or network-only space never reach this list.
+ */
+async function readAcrossPlatform(
+  memberSpaceIds: number[],
+  window: { from: Date; to: Date },
+  now: Date,
+  { db }: DbConfig,
+): Promise<MemberHomePlatformItem[]> {
+  const listable = and(
+    eq(spaces.isArchived, false),
+    isNotNull(spaces.web3SpaceId),
+    sql`not (${spaces.flags} @> '["sandbox"]'::jsonb
+      or ${spaces.flags} @> '["demo"]'::jsonb
+      or ${spaces.flags} @> '["archived"]'::jsonb)`,
+    memberSpaceIds.length > 0
+      ? notInArray(spaces.id, memberSpaceIds)
+      : undefined,
+  );
+  const spaceColumns = {
+    spaceId: spaces.id,
+    spaceSlug: spaces.slug,
+    spaceTitle: spaces.title,
+    web3SpaceId: spaces.web3SpaceId,
+    isArchived: spaces.isArchived,
+    flags: spaces.flags,
+    logoUrl: spaces.logoUrl,
+    ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
+    ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
+  };
+  const signalsSince = new Date(
+    now.getTime() - PLATFORM_SIGNAL_DAYS * 86_400_000,
+  );
+  const { from, to } = window;
+  const [signalRows, callRows] = await Promise.all([
+    db
+      .select({
+        id: coherences.id,
+        slug: coherences.slug,
+        title: coherences.title,
+        description: sql<string>`left(${coherences.description}, ${SIGNAL_EXCERPT_CHARS})`,
+        type: coherences.type,
+        messages: coherences.messages,
+        createdAt: coherences.createdAt,
+        ...spaceColumns,
+      })
+      .from(coherences)
+      .innerJoin(spaces, eq(coherences.spaceId, spaces.id))
+      .where(
+        and(
+          listable,
+          or(eq(coherences.archived, false), isNull(coherences.archived)),
+          isNotNull(coherences.slug),
+          gte(coherences.createdAt, signalsSince),
+        ),
+      )
+      .orderBy(desc(coherences.createdAt), desc(coherences.id))
+      .limit(PLATFORM_SIGNAL_CANDIDATES),
+    db
+      .select({ item: spaceScheduledItems, ...spaceColumns })
+      .from(spaceScheduledItems)
+      .innerJoin(spaces, eq(spaceScheduledItems.spaceId, spaces.id))
+      .where(
+        and(
+          listable,
+          inArray(spaceScheduledItems.type, [...PLATFORM_CALL_TYPES]),
+          or(
+            and(
+              isNull(spaceScheduledItems.recurrenceRule),
+              gte(spaceScheduledItems.endsAt, from),
+              lte(spaceScheduledItems.startsAt, to),
+            ),
+            and(
+              isNotNull(spaceScheduledItems.recurrenceRule),
+              lte(spaceScheduledItems.startsAt, to),
+              or(
+                isNull(spaceScheduledItems.recurrenceUntil),
+                sql`${spaceScheduledItems.recurrenceUntil} + (${
+                  spaceScheduledItems.endsAt
+                } - ${
+                  spaceScheduledItems.startsAt
+                }) >= ${from.toISOString()}::timestamptz`,
+              ),
+            ),
+          ),
+        ),
+      )
+      .orderBy(asc(spaceScheduledItems.startsAt))
+      .limit(PLATFORM_CALL_CANDIDATES),
+  ]);
+
+  type SpaceRow = {
+    spaceId: number;
+    spaceSlug: string;
+    spaceTitle: string;
+    web3SpaceId: number | null;
+    isArchived: boolean | null;
+    flags: unknown;
+  } & LogoRow;
+  const spaceOf = (row: SpaceRow): MemberHomePlatformCandidate['space'] => ({
+    id: row.spaceId,
+    web3SpaceId: row.web3SpaceId,
+    isArchived: row.isArchived,
+    flags: Array.isArray(row.flags) ? (row.flags as string[]) : [],
+  });
+  const candidates: MemberHomePlatformCandidate[] = [];
+  for (const row of signalRows) {
+    if (!row.slug) continue;
+    candidates.push({
+      space: spaceOf(row),
+      item: {
+        kind: 'signal',
+        id: `signal:${row.id}`,
+        slug: row.slug,
+        title: row.title,
+        description: row.description ?? '',
+        type: row.type,
+        messages: row.messages ?? 0,
+        createdAt: row.createdAt.toISOString(),
+        spaceSlug: row.spaceSlug,
+        spaceTitle: row.spaceTitle,
+        spaceLogo: logoOf(row),
+      },
+    });
+  }
+  for (const row of callRows) {
+    const item = mapScheduledItemRow(row.item);
+    for (const occurrence of callOccurrencesInWindow(item, window)) {
+      candidates.push({
+        space: spaceOf(row),
+        item: {
+          kind: 'call',
+          id: `call:${occurrence.id}`,
+          title: item.title,
+          description: item.description,
+          type: item.type,
+          startsAt: occurrence.start.toISOString(),
+          endsAt: occurrence.end.toISOString(),
+          allDay: item.allDay,
+          spaceSlug: row.spaceSlug,
+          spaceTitle: row.spaceTitle,
+          spaceLogo: logoOf(row),
+        },
+      });
+    }
+  }
+  if (candidates.length === 0) return [];
+  const visibility = await readSpaceVisibility(
+    candidates.flatMap(({ space }) =>
+      space.web3SpaceId != null ? [space.web3SpaceId] : [],
+    ),
+  );
+  return selectMemberHomePlatformItems(candidates, {
+    visibility,
+    memberSpaceIds,
+    now,
+    limit: PLATFORM_ITEM_LIMIT,
+  });
+}
+
 async function readSection<T>(
   section: MemberHomeFeedSection,
   failed: MemberHomeFeedSection[],
@@ -756,6 +986,8 @@ export async function getMemberHomeFeed(
     milestones,
     tasks,
     connections,
+    acrossPlatform,
+    homeLayout,
   ] = await Promise.all([
     readSection(
       'spaces',
@@ -817,6 +1049,21 @@ export async function getMemberHomeFeed(
         ),
       [] as MemberHomeConnection[],
     ),
+    readSection(
+      'platform',
+      failed,
+      () =>
+        readAcrossPlatform(spaceIds, { from: callsFrom, to: callsTo }, now, {
+          db,
+        }),
+      [] as MemberHomePlatformItem[],
+    ),
+    // A layout that cannot be read is not a failed section: Home shows the
+    // default layout and every list still renders.
+    readPersonHomeLayout(person.id, { db }).catch((error) => {
+      console.error('[member-home-feed] home layout failed', error);
+      return null as HomeLayoutInput | null;
+    }),
   ]);
 
   const memberSpaces: MemberHomeSpace[] = spaceRows.map((space) => ({
@@ -849,6 +1096,8 @@ export async function getMemberHomeFeed(
     tasks,
     connections,
     chatSpaceSlug: spaceRows[0]?.slug ?? null,
+    acrossPlatform,
+    homeLayout,
     failed,
   };
 }

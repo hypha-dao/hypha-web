@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  MEMBER_HOME_SIGNAL_ACTIVITY_DAYS,
+  MEMBER_HOME_SIGNAL_DAYS,
+  MEMBER_HOME_SIGNAL_TIME_FILTERS,
   buildMemberHomeCallIcs,
   filterMemberHomeBySpace,
+  filterMemberHomeBySpaces,
+  filterMemberHomeSignalsByTime,
   groupMemberHomeQuests,
+  isMemberHomePublicSpace,
+  memberHomeAdventureItems,
   memberHomeCallAction,
   memberHomeCallIcsFileName,
   memberHomeCallPhase,
+  memberHomeLoadMore,
   memberHomeQuestDate,
   memberHomeQuestProgress,
   matchesMemberHomeQuery,
@@ -14,23 +22,32 @@ import {
   memberHomeAdventures,
   memberHomeCallsThisWeek,
   memberHomeMilestoneProgress,
+  memberHomeSignalActivityAt,
+  memberHomeSignalTypeOptions,
   memberHomeSignalsSince,
   memberHomeVotableSpaceIds,
   memberHomeSpaceMonogram,
+  memberHomeWaitingItems,
   orderMemberHomeCalls,
   proposalTimeLeft,
+  rankMemberHomeSignals,
   rollMemberHomeCallsWindow,
+  selectMemberHomePlatformItems,
   selectOpenUnvotedProposals,
   sortMemberHomeProposals,
   sortMemberHomeSpaces,
   splitMemberHomeCalls,
   orderMemberHomeQuests,
   sortMemberHomeMilestones,
-  sortMemberHomeSignals,
   sortMemberHomeTasks,
   type MemberHomeCall,
+  type MemberHomeMention,
   type MemberHomeMilestone,
+  type MemberHomePlatformCandidate,
+  type MemberHomePlatformItem,
+  type MemberHomeProposal,
   type MemberHomeQuest,
+  type MemberHomeSpaceVisibility,
   type MemberHomeTask,
 } from '../member-home-feed';
 
@@ -76,6 +93,36 @@ function quest(overrides: Partial<MemberHomeQuest>): MemberHomeQuest {
     spaceSlug: 'hypha',
     spaceTitle: 'Hypha',
     spaceLogo: logo,
+    ...overrides,
+  };
+}
+
+function proposal(overrides: Partial<MemberHomeProposal>): MemberHomeProposal {
+  return {
+    id: 1,
+    slug: 'proposal',
+    title: 'Proposal',
+    label: null,
+    web3ProposalId: 900_001,
+    endsAt: null,
+    spaceSlug: 'hypha',
+    spaceTitle: 'Hypha',
+    spaceLogo: logo,
+    ...overrides,
+  };
+}
+
+function mention(overrides: Partial<MemberHomeMention>): MemberHomeMention {
+  return {
+    id: '$event',
+    roomId: '!room:example.org',
+    senderName: 'Ada',
+    text: 'Can you take a look?',
+    timestamp: Date.parse('2026-11-15T12:00:00.000Z'),
+    spaceSlug: 'hypha',
+    spaceTitle: 'Hypha',
+    spaceLogo: logo,
+    roomTitle: 'General',
     ...overrides,
   };
 }
@@ -512,6 +559,38 @@ describe('space chips and filter', () => {
     ).toEqual([1, 3]);
   });
 
+  it('keeps the rows of any chosen space, given as a set or as a list', () => {
+    const more = [
+      ...rows,
+      {
+        id: 4,
+        spaceSlug: 'energy',
+        spaceTitle: 'Hypha Energy',
+        spaceLogo: logo,
+      },
+    ];
+    expect(
+      filterMemberHomeBySpaces(more, new Set(['tokenomics', 'energy'])).map(
+        (row) => row.id,
+      ),
+    ).toEqual([1, 3, 4]);
+    expect(
+      filterMemberHomeBySpaces(more, ['hypha', 'energy']).map((row) => row.id),
+    ).toEqual([2, 4]);
+    expect(filterMemberHomeBySpaces(more, ['hypha', 'hypha'])).toEqual([
+      more[1],
+    ]);
+    expect(filterMemberHomeBySpaces(more, ['no-such-space'])).toEqual([]);
+  });
+
+  it('keeps every row when no space is chosen', () => {
+    for (const none of [null, undefined, [], new Set<string>()]) {
+      const kept = filterMemberHomeBySpaces(rows, none);
+      expect(kept).toEqual(rows);
+      expect(kept).not.toBe(rows);
+    }
+  });
+
   it('makes a two-letter monogram for a space without a logo', () => {
     expect(memberHomeSpaceMonogram('Hypha Energy')).toBe('HE');
     expect(memberHomeSpaceMonogram('Flywheel')).toBe('FL');
@@ -685,9 +764,14 @@ describe('buildMemberHomeCallIcs', () => {
 });
 
 describe('memberHomeSignalsSince', () => {
-  it('starts the signals window exactly 7 days before now', () => {
+  it('keeps "this week" at 7 days and the Home activity window at 90', () => {
+    expect(MEMBER_HOME_SIGNAL_DAYS).toBe(7);
+    expect(MEMBER_HOME_SIGNAL_ACTIVITY_DAYS).toBe(90);
+  });
+
+  it('starts the signals window exactly 90 days before now', () => {
     expect(memberHomeSignalsSince(NOW).toISOString()).toBe(
-      '2026-11-08T16:20:00.000Z',
+      '2026-08-17T16:20:00.000Z',
     );
   });
 });
@@ -769,6 +853,124 @@ describe('My adventures', () => {
     ).toEqual([4, 3, 1, 2, 5]);
   });
 
+  it('merges tasks, milestones and quests into one list, soonest due first, undated last', () => {
+    const items = memberHomeAdventureItems({
+      tasks: [
+        { ...task, id: 11, milestoneDueDate: '2026-11-20' },
+        { ...task, id: 12, milestoneDueDate: null },
+      ],
+      milestones: [
+        { ...milestone, id: 21, dueDate: '2026-11-18' },
+        { ...milestone, id: 22, dueDate: null },
+      ],
+      quests: [
+        quest({ id: 31, targetDate: '2026-11-25' }),
+        quest({
+          id: 32,
+          targetDate: '2026-12-30',
+          milestones: [
+            { status: 'done', dueDate: '2026-11-01' },
+            { status: 'in_progress', dueDate: '2026-11-16' },
+          ],
+        }),
+        quest({ id: 33 }),
+      ],
+    });
+    expect(items.map((item) => item.key)).toEqual([
+      'quest:32',
+      'milestone:21',
+      'task:11',
+      'quest:31',
+      'task:12',
+      'milestone:22',
+      'quest:33',
+    ]);
+    expect(items.map((item) => item.kind)).toEqual([
+      'quest',
+      'milestone',
+      'task',
+      'quest',
+      'task',
+      'milestone',
+      'quest',
+    ]);
+  });
+
+  it('puts a task before a milestone before a quest due the same day', () => {
+    const sameDay = '2026-11-20';
+    const items = memberHomeAdventureItems({
+      quests: [quest({ id: 3, targetDate: sameDay })],
+      milestones: [{ ...milestone, id: 2, dueDate: sameDay }],
+      tasks: [{ ...task, id: 1, milestoneDueDate: sameDay }],
+    });
+    expect(items.map((item) => item.key)).toEqual([
+      'task:1',
+      'milestone:2',
+      'quest:3',
+    ]);
+  });
+
+  it('keeps the given order of each kind among rows due the same day', () => {
+    const items = memberHomeAdventureItems({
+      quests: [],
+      milestones: [
+        { ...milestone, id: 6, dueDate: '2026-11-20' },
+        { ...milestone, id: 5, dueDate: '2026-11-20' },
+      ],
+      tasks: [
+        { ...task, id: 9, milestoneDueDate: '2026-11-20' },
+        { ...task, id: 7, milestoneDueDate: '2026-11-20' },
+        { ...task, id: 8, milestoneDueDate: '2026-11-20' },
+      ],
+    });
+    expect(items.map((item) => item.key)).toEqual([
+      'task:9',
+      'task:7',
+      'task:8',
+      'milestone:6',
+      'milestone:5',
+    ]);
+  });
+
+  it('dates a quest by its due or target date only, never by when it was proposed or completed', () => {
+    const items = memberHomeAdventureItems({
+      tasks: [{ ...task, id: 1, milestoneDueDate: '2026-12-24' }],
+      milestones: [],
+      quests: [
+        // Proposed and completed rows show createdAt / updatedAt, not a due date.
+        quest({ id: 2, status: 'proposed', targetDate: '2026-11-01' }),
+        quest({ id: 3, status: 'completed', targetDate: '2026-11-02' }),
+        quest({ id: 4, targetDate: 'not-a-date' }),
+        quest({ id: 5, targetDate: '2026-12-25' }),
+      ],
+    });
+    expect(items.map((item) => item.key)).toEqual([
+      'task:1',
+      'quest:5',
+      'quest:2',
+      'quest:3',
+      'quest:4',
+    ]);
+  });
+
+  it('carries each row under its kind, and lists nothing for no adventures', () => {
+    const lead = quest({ id: 987_654_323, targetDate: '2026-11-25' });
+    expect(
+      memberHomeAdventureItems({
+        quests: [lead],
+        milestones: [milestone],
+        tasks: [task],
+      }),
+    ).toEqual([
+      { kind: 'task', key: 'task:987654322', task },
+      { kind: 'milestone', key: 'milestone:987654321', milestone },
+      { kind: 'quest', key: 'quest:987654323', quest: lead },
+    ]);
+    expect(
+      memberHomeAdventureItems({ quests: [], milestones: [], tasks: [] }),
+    ).toEqual([]);
+  });
+
   it('measures milestone progress from its done tasks', () => {
     expect(memberHomeMilestoneProgress(milestone)).toBe(25);
     expect(memberHomeMilestoneProgress({ tasks: { total: 0, done: 0 } })).toBe(
@@ -815,7 +1017,7 @@ describe('closest due date first', () => {
   });
 
   it('puts signals with the closest deadline first, then the rest newest first', () => {
-    const sorted = sortMemberHomeSignals([
+    const sorted = rankMemberHomeSignals([
       { id: 1, dueAt: null, createdAt: '2026-11-15T10:00:00.000Z' },
       {
         id: 2,
@@ -966,5 +1168,779 @@ describe('memberHomeCallsThisWeek', () => {
       'saturday',
     ]);
     expect([...today].sort()).toEqual(['live', 'tonight']);
+  });
+});
+
+describe('Relevant signals', () => {
+  const signal = (
+    id: number,
+    overrides: {
+      dueAt?: string | null;
+      createdAt?: string;
+      updatedAt?: string | null;
+      assignedToViewer?: boolean;
+    } = {},
+  ) => ({
+    id,
+    dueAt: null,
+    createdAt: '2026-11-10T10:00:00.000Z',
+    ...overrides,
+  });
+
+  describe('memberHomeSignalActivityAt', () => {
+    const created = '2026-11-10T10:00:00.000Z';
+
+    it('is when the signal was raised until it changes', () => {
+      expect(memberHomeSignalActivityAt({ createdAt: created })).toBe(
+        Date.parse(created),
+      );
+      expect(
+        memberHomeSignalActivityAt({ createdAt: created, updatedAt: null }),
+      ).toBe(Date.parse(created));
+    });
+
+    it('is the later of raised and last changed', () => {
+      expect(
+        memberHomeSignalActivityAt({
+          createdAt: created,
+          updatedAt: '2026-11-14T08:30:00.000Z',
+        }),
+      ).toBe(Date.parse('2026-11-14T08:30:00.000Z'));
+      expect(
+        memberHomeSignalActivityAt({
+          createdAt: created,
+          updatedAt: '2026-11-01T08:30:00.000Z',
+        }),
+      ).toBe(Date.parse(created));
+    });
+
+    it('falls back to the one date it can read, and to null for none', () => {
+      expect(
+        memberHomeSignalActivityAt({
+          createdAt: 'not-a-date',
+          updatedAt: '2026-11-14T08:30:00.000Z',
+        }),
+      ).toBe(Date.parse('2026-11-14T08:30:00.000Z'));
+      expect(
+        memberHomeSignalActivityAt({
+          createdAt: created,
+          updatedAt: 'not-a-date',
+        }),
+      ).toBe(Date.parse(created));
+      expect(
+        memberHomeSignalActivityAt({ createdAt: '', updatedAt: 'not-a-date' }),
+      ).toBeNull();
+    });
+  });
+
+  describe('rankMemberHomeSignals', () => {
+    it('puts the signals assigned to the viewer first, whatever their deadline', () => {
+      const ranked = rankMemberHomeSignals([
+        signal(1, { dueAt: '2026-11-16T00:00:00.000Z' }),
+        signal(2, { assignedToViewer: true }),
+        signal(3, {
+          assignedToViewer: true,
+          dueAt: '2026-11-30T00:00:00.000Z',
+        }),
+        signal(4, {
+          assignedToViewer: false,
+          createdAt: '2026-11-15T10:00:00.000Z',
+        }),
+      ]);
+      expect(ranked.map((item) => item.id)).toEqual([3, 2, 1, 4]);
+    });
+
+    it('then puts the closest deadline first, overdue included, and no deadline last', () => {
+      const ranked = rankMemberHomeSignals([
+        signal(1, { createdAt: '2026-11-15T15:00:00.000Z' }),
+        signal(2, { dueAt: '2026-12-01T00:00:00.000Z' }),
+        signal(3, { dueAt: '2026-11-01T00:00:00.000Z' }),
+        signal(4, { dueAt: 'not-a-date' }),
+        signal(5, { dueAt: '2026-11-16T00:00:00.000Z' }),
+      ]);
+      expect(ranked.map((item) => item.id)).toEqual([3, 5, 2, 1, 4]);
+    });
+
+    it('then puts the most recently active first, counting the last change', () => {
+      const ranked = rankMemberHomeSignals([
+        signal(1, { createdAt: '2026-11-14T10:00:00.000Z' }),
+        signal(2, {
+          createdAt: '2026-09-01T10:00:00.000Z',
+          updatedAt: '2026-11-15T09:00:00.000Z',
+        }),
+        signal(3, {
+          createdAt: '2026-11-13T10:00:00.000Z',
+          updatedAt: '2026-11-13T11:00:00.000Z',
+        }),
+        signal(4, { createdAt: 'not-a-date' }),
+      ]);
+      expect(ranked.map((item) => item.id)).toEqual([2, 1, 3, 4]);
+    });
+
+    it('breaks a full tie by the higher id', () => {
+      const ranked = rankMemberHomeSignals([signal(5), signal(9), signal(7)]);
+      expect(ranked.map((item) => item.id)).toEqual([9, 7, 5]);
+    });
+
+    it('applies the deadline before activity among the assigned ones too', () => {
+      const ranked = rankMemberHomeSignals([
+        signal(1, {
+          assignedToViewer: true,
+          createdAt: '2026-11-15T15:00:00.000Z',
+        }),
+        signal(2, {
+          assignedToViewer: true,
+          dueAt: '2026-11-20T00:00:00.000Z',
+          createdAt: '2026-10-01T10:00:00.000Z',
+        }),
+        signal(3, {
+          assignedToViewer: true,
+          createdAt: '2026-11-15T16:00:00.000Z',
+        }),
+      ]);
+      expect(ranked.map((item) => item.id)).toEqual([2, 3, 1]);
+    });
+
+    it('does not reorder the list it was given', () => {
+      const given = [signal(1), signal(2, { assignedToViewer: true })];
+      const ranked = rankMemberHomeSignals(given);
+      expect(ranked.map((item) => item.id)).toEqual([2, 1]);
+      expect(given.map((item) => item.id)).toEqual([1, 2]);
+    });
+  });
+
+  describe('filterMemberHomeSignalsByTime', () => {
+    const signals = [
+      { id: 'yesterday', createdAt: '2026-11-14T16:20:00.000Z' },
+      { id: 'week-edge', createdAt: '2026-11-08T16:20:00.000Z' },
+      { id: 'past-week', createdAt: '2026-11-08T16:19:59.999Z' },
+      { id: 'month-edge', createdAt: '2026-10-16T16:20:00.000Z' },
+      { id: 'past-month', createdAt: '2026-10-16T16:19:59.999Z' },
+      {
+        id: 'old-but-active',
+        createdAt: '2026-08-20T10:00:00.000Z',
+        updatedAt: '2026-11-15T09:00:00.000Z',
+      },
+      {
+        id: 'old-changed-last-month',
+        createdAt: '2026-08-20T10:00:00.000Z',
+        updatedAt: '2026-10-20T09:00:00.000Z',
+      },
+      { id: 'unreadable', createdAt: 'not-a-date', updatedAt: null },
+    ];
+    const ids = (list: ReadonlyArray<{ id: string }>) =>
+      list.map((item) => item.id);
+
+    it('offers all time, this week and this month', () => {
+      expect(MEMBER_HOME_SIGNAL_TIME_FILTERS).toEqual(['all', 'week', 'month']);
+    });
+
+    it('keeps every signal for all time, as a copy', () => {
+      const kept = filterMemberHomeSignalsByTime(signals, 'all', NOW);
+      expect(kept).toEqual(signals);
+      expect(kept).not.toBe(signals);
+    });
+
+    it('keeps the signals active in the last 7 days for this week', () => {
+      expect(ids(filterMemberHomeSignalsByTime(signals, 'week', NOW))).toEqual([
+        'yesterday',
+        'week-edge',
+        'old-but-active',
+      ]);
+    });
+
+    it('keeps the signals active in the last 30 days for this month', () => {
+      expect(ids(filterMemberHomeSignalsByTime(signals, 'month', NOW))).toEqual(
+        [
+          'yesterday',
+          'week-edge',
+          'past-week',
+          'month-edge',
+          'old-but-active',
+          'old-changed-last-month',
+        ],
+      );
+    });
+  });
+
+  describe('memberHomeSignalTypeOptions', () => {
+    it('counts each type, most used first, then by name', () => {
+      expect(
+        memberHomeSignalTypeOptions(
+          [
+            'question',
+            'idea',
+            'issue',
+            ' idea ',
+            '',
+            '   ',
+            'alert',
+            'issue',
+            'idea',
+          ].map((type) => ({ type })),
+        ),
+      ).toEqual([
+        { type: 'idea', count: 3 },
+        { type: 'issue', count: 2 },
+        { type: 'alert', count: 1 },
+        { type: 'question', count: 1 },
+      ]);
+    });
+
+    it('offers nothing for no signals', () => {
+      expect(memberHomeSignalTypeOptions([])).toEqual([]);
+    });
+  });
+});
+
+describe('memberHomeLoadMore', () => {
+  it('shows the rows asked for and adds a full step while enough remain', () => {
+    expect(memberHomeLoadMore(10, 3, 5)).toEqual({ visible: 3, next: 5 });
+    expect(memberHomeLoadMore(10, 5, 5)).toEqual({ visible: 5, next: 5 });
+  });
+
+  it('adds only what is left on the last step, and nothing once all show', () => {
+    expect(memberHomeLoadMore(10, 8, 5)).toEqual({ visible: 8, next: 2 });
+    expect(memberHomeLoadMore(10, 10, 5)).toEqual({ visible: 10, next: 0 });
+  });
+
+  it('never shows more rows than there are', () => {
+    expect(memberHomeLoadMore(4, 6, 5)).toEqual({ visible: 4, next: 0 });
+    expect(memberHomeLoadMore(0, 3, 5)).toEqual({ visible: 0, next: 0 });
+  });
+
+  it('never goes below zero', () => {
+    expect(memberHomeLoadMore(10, -2, 5)).toEqual({ visible: 0, next: 5 });
+    expect(memberHomeLoadMore(10, 3, -5)).toEqual({ visible: 3, next: 0 });
+    expect(memberHomeLoadMore(10, 3, 0)).toEqual({ visible: 3, next: 0 });
+  });
+});
+
+const PUBLIC: MemberHomeSpaceVisibility = { discoverability: 0, access: 0 };
+
+describe('isMemberHomePublicSpace', () => {
+  const listed = { web3SpaceId: 901 };
+
+  it('is true for a listed on-chain space that anyone may find and read', () => {
+    expect(isMemberHomePublicSpace(listed, PUBLIC)).toBe(true);
+    expect(
+      isMemberHomePublicSpace(
+        { web3SpaceId: 901, isArchived: false, flags: [] },
+        PUBLIC,
+      ),
+    ).toBe(true);
+    expect(
+      isMemberHomePublicSpace(
+        { web3SpaceId: 901, isArchived: null, flags: null },
+        PUBLIC,
+      ),
+    ).toBe(true);
+    expect(
+      isMemberHomePublicSpace({ web3SpaceId: Number.MAX_SAFE_INTEGER }, PUBLIC),
+    ).toBe(true);
+  });
+
+  it('fails closed when the on-chain levels could not be read', () => {
+    expect(isMemberHomePublicSpace(listed, null)).toBe(false);
+    expect(isMemberHomePublicSpace(listed, undefined)).toBe(false);
+  });
+
+  it.each([
+    ['discoverability is network-only', { discoverability: 1, access: 0 }],
+    ['discoverability is organisation-only', { discoverability: 2, access: 0 }],
+    ['discoverability is members-only', { discoverability: 3, access: 0 }],
+    ['access is network-only', { discoverability: 0, access: 1 }],
+    ['access is organisation-only', { discoverability: 0, access: 2 }],
+    ['access is members-only', { discoverability: 0, access: 3 }],
+    ['both are restricted', { discoverability: 1, access: 1 }],
+    ['a level is negative', { discoverability: -1, access: 0 }],
+    ['a level is not a number', { discoverability: Number.NaN, access: 0 }],
+  ])('is false when %s', (_label, visibility) => {
+    expect(isMemberHomePublicSpace(listed, visibility)).toBe(false);
+  });
+
+  it('is false when a level is missing or not the number 0', () => {
+    const malformed = [
+      {},
+      { discoverability: 0 },
+      { access: 0 },
+      { discoverability: '0', access: '0' },
+      { discoverability: null, access: null },
+      { discoverability: 0n, access: 0n },
+      { discoverability: false, access: false },
+    ];
+    for (const visibility of malformed) {
+      expect(
+        isMemberHomePublicSpace(
+          listed,
+          visibility as unknown as MemberHomeSpaceVisibility,
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it('is false for an archived space, even with public levels', () => {
+    expect(
+      isMemberHomePublicSpace({ web3SpaceId: 901, isArchived: true }, PUBLIC),
+    ).toBe(false);
+  });
+
+  it.each(['sandbox', 'demo', 'archived'])(
+    'is false for a space flagged %s, even with public levels',
+    (flag) => {
+      expect(
+        isMemberHomePublicSpace({ web3SpaceId: 901, flags: [flag] }, PUBLIC),
+      ).toBe(false);
+    },
+  );
+
+  it.each([
+    ['null', null],
+    ['undefined', undefined],
+    ['zero', 0],
+    ['negative', -901],
+    ['a fraction', 901.5],
+    ['NaN', Number.NaN],
+    ['infinite', Number.POSITIVE_INFINITY],
+    ['beyond the safe integers', Number.MAX_SAFE_INTEGER + 1],
+    ['a numeric string', '901' as unknown as number],
+    ['a bigint', 901n as unknown as number],
+  ])('is false when the on-chain id is %s', (_label, web3SpaceId) => {
+    expect(isMemberHomePublicSpace({ web3SpaceId }, PUBLIC)).toBe(false);
+  });
+});
+
+describe('selectMemberHomePlatformItems', () => {
+  type PlatformCall = Extract<MemberHomePlatformItem, { kind: 'call' }>;
+  type PlatformSignal = Extract<MemberHomePlatformItem, { kind: 'signal' }>;
+
+  const OPEN_SPACE = { id: 510, web3SpaceId: 910 };
+  const OTHER_OPEN_SPACE = { id: 511, web3SpaceId: 911 };
+  const visibility = new Map<number, MemberHomeSpaceVisibility>([
+    [910, PUBLIC],
+    [911, PUBLIC],
+  ]);
+
+  function platformCall(
+    id: string,
+    overrides: Partial<PlatformCall> = {},
+  ): PlatformCall {
+    return {
+      kind: 'call',
+      id: `call:${id}`,
+      title: 'Open call',
+      description: null,
+      type: 'call',
+      startsAt: '2026-11-15T18:00:00.000Z',
+      endsAt: '2026-11-15T19:00:00.000Z',
+      allDay: false,
+      spaceSlug: 'open-space',
+      spaceTitle: 'Open Space',
+      spaceLogo: logo,
+      ...overrides,
+    };
+  }
+
+  function platformSignal(
+    id: string,
+    overrides: Partial<PlatformSignal> = {},
+  ): PlatformSignal {
+    return {
+      kind: 'signal',
+      id: `signal:${id}`,
+      slug: `signal-${id}`,
+      title: 'Open signal',
+      description: '',
+      type: 'idea',
+      messages: 0,
+      createdAt: '2026-11-14T10:00:00.000Z',
+      spaceSlug: 'open-space',
+      spaceTitle: 'Open Space',
+      spaceLogo: logo,
+      ...overrides,
+    };
+  }
+
+  function candidate(
+    item: MemberHomePlatformItem,
+    space: MemberHomePlatformCandidate['space'] = OPEN_SPACE,
+  ): MemberHomePlatformCandidate {
+    return { item, space };
+  }
+
+  /** A call and a signal that must never reach the list. */
+  function secrets(
+    space: MemberHomePlatformCandidate['space'],
+  ): MemberHomePlatformCandidate[] {
+    const hiddenSpace = {
+      spaceSlug: 'secret-sentinel-space',
+      spaceTitle: 'Secret Sentinel Space',
+    };
+    return [
+      candidate(
+        platformCall(`secret-${space.id}`, {
+          title: 'secret-sentinel call',
+          ...hiddenSpace,
+        }),
+        space,
+      ),
+      candidate(
+        platformSignal(`secret-${space.id}`, {
+          title: 'secret-sentinel signal',
+          ...hiddenSpace,
+        }),
+        space,
+      ),
+    ];
+  }
+
+  const select = (
+    candidates: readonly MemberHomePlatformCandidate[],
+    options: Partial<Parameters<typeof selectMemberHomePlatformItems>[1]> = {},
+  ) =>
+    selectMemberHomePlatformItems(candidates, {
+      visibility,
+      memberSpaceIds: [],
+      now: NOW,
+      limit: 20,
+      ...options,
+    });
+  const ids = (items: readonly MemberHomePlatformItem[]) =>
+    items.map((item) => item.id);
+
+  it('keeps calls and signals from public spaces the viewer is not in', () => {
+    const openCall = platformCall('open');
+    const openSignal = platformSignal('open');
+    expect(
+      select([
+        candidate(openCall, OPEN_SPACE),
+        candidate(openSignal, OTHER_OPEN_SPACE),
+      ]),
+    ).toEqual([openCall, openSignal]);
+  });
+
+  it('drops everything from the viewer’s own spaces, given as a list or a set', () => {
+    const candidates = [
+      ...secrets(OPEN_SPACE),
+      candidate(platformSignal('elsewhere'), OTHER_OPEN_SPACE),
+    ];
+    for (const memberSpaceIds of [[510], new Set([510])]) {
+      const items = select(candidates, { memberSpaceIds });
+      expect(ids(items)).toEqual(['signal:elsewhere']);
+      expect(JSON.stringify(items).toLowerCase()).not.toContain(
+        'secret-sentinel',
+      );
+    }
+    expect(select(candidates, { memberSpaceIds: [510, 511] })).toEqual([]);
+  });
+
+  it.each([
+    ['is missing', undefined],
+    ['has restricted discoverability', { discoverability: 1, access: 0 }],
+    ['has restricted access', { discoverability: 0, access: 1 }],
+    ['is members-only', { discoverability: 3, access: 3 }],
+  ])(
+    'drops everything from a space whose on-chain visibility %s',
+    (_label, levels) => {
+      const space = { id: 987_654_321, web3SpaceId: 987_654 };
+      const read = new Map(visibility);
+      if (levels) read.set(space.web3SpaceId, levels);
+      const items = select(
+        [...secrets(space), candidate(platformSignal('open'))],
+        { visibility: read },
+      );
+      expect(ids(items)).toEqual(['signal:open']);
+      expect(
+        items.some((item) => item.spaceSlug === 'secret-sentinel-space'),
+      ).toBe(false);
+      expect(JSON.stringify(items).toLowerCase()).not.toContain(
+        'secret-sentinel',
+      );
+    },
+  );
+
+  it('shows nothing when no visibility could be read at all', () => {
+    expect(
+      select(
+        [candidate(platformCall('open')), candidate(platformSignal('open'))],
+        { visibility: new Map() },
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['an archived space', { isArchived: true }],
+    ['a sandbox space', { flags: ['sandbox'] }],
+    ['a demo space', { flags: ['demo'] }],
+    ['a space flagged archived', { flags: ['archived'] }],
+  ])('drops everything from %s, even with public levels', (_label, state) => {
+    const space = { ...OPEN_SPACE, ...state };
+    const items = select([
+      ...secrets(space),
+      candidate(platformSignal('open'), OTHER_OPEN_SPACE),
+    ]);
+    expect(ids(items)).toEqual(['signal:open']);
+    expect(JSON.stringify(items).toLowerCase()).not.toContain(
+      'secret-sentinel',
+    );
+  });
+
+  it('drops everything from a space with no usable on-chain id', () => {
+    // Levels filed under 0 must not make an off-chain space public.
+    const read = new Map(visibility).set(0, PUBLIC);
+    for (const web3SpaceId of [null, 0]) {
+      const items = select(
+        [
+          ...secrets({ id: 987_654_321, web3SpaceId }),
+          candidate(platformSignal('open')),
+        ],
+        { visibility: read },
+      );
+      expect(ids(items)).toEqual(['signal:open']);
+      expect(JSON.stringify(items).toLowerCase()).not.toContain(
+        'secret-sentinel',
+      );
+    }
+  });
+
+  it('drops calls that have ended and keeps the live and upcoming ones', () => {
+    const items = select([
+      candidate(
+        platformCall('ended', {
+          startsAt: '2026-11-15T14:00:00.000Z',
+          endsAt: '2026-11-15T15:00:00.000Z',
+        }),
+      ),
+      candidate(
+        platformCall('ending-now', {
+          startsAt: '2026-11-15T15:20:00.000Z',
+          endsAt: '2026-11-15T16:20:00.000Z',
+        }),
+      ),
+      candidate(
+        platformCall('live', {
+          startsAt: '2026-11-15T16:00:00.000Z',
+          endsAt: '2026-11-15T17:00:00.000Z',
+        }),
+      ),
+      candidate(platformCall('upcoming')),
+    ]);
+    expect(ids(items)).toEqual(['call:live', 'call:upcoming']);
+  });
+
+  it('lists an item once when it is offered twice', () => {
+    const items = select([
+      candidate(platformSignal('twice')),
+      candidate(platformCall('twice')),
+      candidate(platformSignal('twice', { title: 'Again' }), OTHER_OPEN_SPACE),
+      candidate(platformCall('twice', { title: 'Again' })),
+    ]);
+    expect(ids(items)).toEqual(['call:twice', 'signal:twice']);
+    expect(items.map((item) => item.title)).toEqual([
+      'Open call',
+      'Open signal',
+    ]);
+  });
+
+  const mixed = [
+    candidate(
+      platformSignal('older', { createdAt: '2026-11-13T10:00:00.000Z' }),
+    ),
+    candidate(
+      platformCall('later', {
+        startsAt: '2026-11-15T19:00:00.000Z',
+        endsAt: '2026-11-15T20:00:00.000Z',
+      }),
+    ),
+    candidate(
+      platformCall('live', {
+        startsAt: '2026-11-15T16:00:00.000Z',
+        endsAt: '2026-11-15T17:00:00.000Z',
+      }),
+      OTHER_OPEN_SPACE,
+    ),
+    candidate(
+      platformSignal('newer', { createdAt: '2026-11-15T10:00:00.000Z' }),
+      OTHER_OPEN_SPACE,
+    ),
+    candidate(
+      platformCall('soon', {
+        startsAt: '2026-11-15T17:30:00.000Z',
+        endsAt: '2026-11-15T18:30:00.000Z',
+      }),
+    ),
+  ];
+
+  it('takes a call and a signal in turn: calls live then soonest, signals newest first', () => {
+    expect(ids(select(mixed))).toEqual([
+      'call:live',
+      'signal:newer',
+      'call:soon',
+      'signal:older',
+      'call:later',
+    ]);
+  });
+
+  it('lists the rest of the longer kind once the other runs out', () => {
+    expect(
+      ids(
+        select([
+          candidate(platformCall('only')),
+          candidate(
+            platformSignal('old', { createdAt: '2026-11-01T10:00:00.000Z' }),
+          ),
+          candidate(
+            platformSignal('new', { createdAt: '2026-11-15T10:00:00.000Z' }),
+          ),
+          candidate(
+            platformSignal('mid', { createdAt: '2026-11-10T10:00:00.000Z' }),
+          ),
+        ]),
+      ),
+    ).toEqual(['call:only', 'signal:new', 'signal:mid', 'signal:old']);
+  });
+
+  it('orders signals raised at the same time by id', () => {
+    expect(
+      ids(
+        select([
+          candidate(platformSignal('b')),
+          candidate(platformSignal('c')),
+          candidate(platformSignal('a')),
+        ]),
+      ),
+    ).toEqual(['signal:a', 'signal:b', 'signal:c']);
+  });
+
+  it('stops at the limit', () => {
+    expect(ids(select(mixed, { limit: 4 }))).toEqual([
+      'call:live',
+      'signal:newer',
+      'call:soon',
+      'signal:older',
+    ]);
+    expect(ids(select(mixed, { limit: 3 }))).toEqual([
+      'call:live',
+      'signal:newer',
+      'call:soon',
+    ]);
+    expect(ids(select(mixed, { limit: 1 }))).toEqual(['call:live']);
+  });
+
+  it('lists nothing for a limit of zero or less, and for no candidates', () => {
+    expect(select(mixed, { limit: 0 })).toEqual([]);
+    expect(select(mixed, { limit: -1 })).toEqual([]);
+    expect(select([])).toEqual([]);
+  });
+});
+
+describe('memberHomeWaitingItems', () => {
+  const proposals = [
+    proposal({ id: 3, endsAt: null }),
+    proposal({ id: 1, endsAt: '2026-11-20T00:00:00.000Z' }),
+    proposal({ id: 2, endsAt: '2026-11-16T00:00:00.000Z' }),
+  ];
+  const at = (iso: string) => Date.parse(iso);
+  const mentions = [
+    mention({ id: '$mid', timestamp: at('2026-11-14T09:00:00.000Z') }),
+    mention({ id: '$old', timestamp: at('2026-11-10T09:00:00.000Z') }),
+    mention({ id: '$new', timestamp: at('2026-11-15T15:00:00.000Z') }),
+  ];
+  const keys = (items: ReadonlyArray<{ key: string }>) =>
+    items.map((item) => item.key);
+
+  it('lists proposals soonest to close first, an unread close time last', () => {
+    const items = memberHomeWaitingItems(proposals, mentions, 'proposals');
+    expect(keys(items)).toEqual(['proposal:2', 'proposal:1', 'proposal:3']);
+    expect(items[0]).toEqual({
+      kind: 'proposal',
+      key: 'proposal:2',
+      proposal: proposals[2],
+    });
+  });
+
+  it('lists mentions newest first', () => {
+    const items = memberHomeWaitingItems(proposals, mentions, 'mentions');
+    expect(keys(items)).toEqual([
+      'mention:$new',
+      'mention:$mid',
+      'mention:$old',
+    ]);
+    expect(items[0]).toEqual({
+      kind: 'mention',
+      key: 'mention:$new',
+      mention: mentions[2],
+    });
+  });
+
+  it('takes a proposal and a mention in turn under All, the default', () => {
+    const expected = [
+      'proposal:2',
+      'mention:$new',
+      'proposal:1',
+      'mention:$mid',
+      'proposal:3',
+      'mention:$old',
+    ];
+    expect(keys(memberHomeWaitingItems(proposals, mentions, 'all'))).toEqual(
+      expected,
+    );
+    expect(keys(memberHomeWaitingItems(proposals, mentions))).toEqual(expected);
+  });
+
+  it('lists the rest of the longer kind once the other runs out', () => {
+    expect(keys(memberHomeWaitingItems(proposals, [mentions[0]!]))).toEqual([
+      'proposal:2',
+      'mention:$mid',
+      'proposal:1',
+      'proposal:3',
+    ]);
+    expect(keys(memberHomeWaitingItems([proposals[1]!], mentions))).toEqual([
+      'proposal:1',
+      'mention:$new',
+      'mention:$mid',
+      'mention:$old',
+    ]);
+    expect(keys(memberHomeWaitingItems([], mentions))).toEqual([
+      'mention:$new',
+      'mention:$mid',
+      'mention:$old',
+    ]);
+    expect(keys(memberHomeWaitingItems(proposals, []))).toEqual([
+      'proposal:2',
+      'proposal:1',
+      'proposal:3',
+    ]);
+  });
+
+  it('lists nothing when nothing is waiting', () => {
+    expect(memberHomeWaitingItems([], [])).toEqual([]);
+    expect(memberHomeWaitingItems([], mentions, 'proposals')).toEqual([]);
+    expect(memberHomeWaitingItems(proposals, [], 'mentions')).toEqual([]);
+  });
+
+  it('breaks ties by id: proposals closing together, mentions sent together', () => {
+    const closing = '2026-11-18T00:00:00.000Z';
+    const sent = at('2026-11-15T12:00:00.000Z');
+    expect(
+      keys(
+        memberHomeWaitingItems(
+          [
+            proposal({ id: 8, endsAt: closing }),
+            proposal({ id: 7, endsAt: closing }),
+          ],
+          [
+            mention({ id: '$b', timestamp: sent }),
+            mention({ id: '$a', timestamp: sent }),
+          ],
+        ),
+      ),
+    ).toEqual(['proposal:7', 'mention:$a', 'proposal:8', 'mention:$b']);
+  });
+
+  it('does not reorder the lists it was given', () => {
+    memberHomeWaitingItems(proposals, mentions);
+    expect(proposals.map((item) => item.id)).toEqual([3, 1, 2]);
+    expect(mentions.map((item) => item.id)).toEqual(['$mid', '$old', '$new']);
   });
 });

@@ -3,6 +3,7 @@ import { isJoinableScheduledItem } from '../schedule/meeting-url';
 import type { ScheduledItemType } from '../schedule/scheduled-item-types';
 import { parseQuestCalendarDate } from '../space-quests/calendar-date';
 import { isLocalCalendarDay } from '../space/overview-ops';
+import type { HomeLayoutInput } from './home-layout';
 import type { MemberSpaceLogo } from './member-intelligence';
 
 /** One of the viewer's member spaces, as the Home "Your spaces" rail shows it. */
@@ -63,6 +64,10 @@ export type MemberHomeSignal = SpaceRef & {
   messages: number;
   archived: boolean;
   createdAt: string;
+  /** Last change to the signal. Absent on a feed written before this field. */
+  updatedAt?: string | null;
+  /** True when the viewer is one of the signal's assignees. */
+  assignedToViewer?: boolean;
   /** The signal's deadline (`coherences.due_at`), when it has one. */
   dueAt: string | null;
   web3SpaceId: number | null;
@@ -130,7 +135,39 @@ export type MemberHomeFeedSection =
   | 'quests'
   | 'milestones'
   | 'tasks'
-  | 'connections';
+  | 'connections'
+  | 'platform';
+
+/**
+ * A call or a signal from a space that is public on chain, for "Across the
+ * platform". Never from a space the viewer belongs to: those are in Calls and
+ * Relevant signals already.
+ */
+export type MemberHomePlatformItem = SpaceRef &
+  (
+    | {
+        kind: 'call';
+        /** `call:` and the occurrence id, unique in the list. */
+        id: string;
+        title: string;
+        description: string | null;
+        type: ScheduledItemType;
+        startsAt: string;
+        endsAt: string;
+        allDay: boolean;
+      }
+    | {
+        kind: 'signal';
+        /** `signal:` and the signal id, unique in the list. */
+        id: string;
+        slug: string;
+        title: string;
+        description: string;
+        type: string;
+        messages: number;
+        createdAt: string;
+      }
+  );
 
 /** A person who shares a space with the viewer — Home sensing row source. */
 export type MemberHomeConnection = {
@@ -158,8 +195,9 @@ export type MemberHomeFeed = {
   proposals: MemberHomeProposal[];
   calls: MemberHomeCall[];
   /**
-   * Signals created in the last 7 days, newest first. `total` counts the whole
-   * window; `items` stops at the server's list limit.
+   * Open signals in member spaces with activity in the signals window, most
+   * recently active first. `total` counts the whole window; `items` stops at
+   * the server's list limit.
    */
   signals: { total: number; items: MemberHomeSignal[] };
   /** Quests the viewer is part of, any status but archived. */
@@ -173,6 +211,16 @@ export type MemberHomeFeed = {
   connections: MemberHomeConnection[];
   /** First member space slug; used when opening a direct chat from sensing. */
   chatSpaceSlug: string | null;
+  /**
+   * Public calls and signals outside the viewer's spaces. Absent on a feed
+   * written before this field.
+   */
+  acrossPlatform?: MemberHomePlatformItem[];
+  /**
+   * The viewer's saved Home layout as stored, or null when they never saved
+   * one. Read it through `normalizeHomeLayout`.
+   */
+  homeLayout?: HomeLayoutInput | null;
   /** Sections whose read failed. Each one shows its own retry; the rest still render. */
   failed: MemberHomeFeedSection[];
 };
@@ -585,18 +633,6 @@ export function sortMemberHomeTasks<
   );
 }
 
-/** Signals with a deadline first, closest first; then the rest, newest first. */
-export function sortMemberHomeSignals<
-  T extends Pick<MemberHomeSignal, 'id' | 'dueAt' | 'createdAt'>,
->(signals: readonly T[]): T[] {
-  return [...signals].sort(
-    (left, right) =>
-      closestDateFirst(stamp(left.dueAt), stamp(right.dueAt)) ||
-      newestFirst(stamp(left.createdAt), stamp(right.createdAt)) ||
-      right.id - left.id,
-  );
-}
-
 export const MEMBER_HOME_ADVENTURE_KINDS = [
   'quests',
   'milestones',
@@ -642,6 +678,71 @@ export function memberHomeAdventures(
     tasks: sortMemberHomeTasks(feed.tasks),
     total: quests.length + feed.milestones.length + feed.tasks.length,
   };
+}
+
+export type MemberHomeAdventureItem =
+  | { kind: 'task'; key: string; task: MemberHomeTask }
+  | { kind: 'milestone'; key: string; milestone: MemberHomeMilestone }
+  | { kind: 'quest'; key: string; quest: MemberHomeQuest };
+
+const ADVENTURE_KIND_RANK: Record<MemberHomeAdventureItem['kind'], number> = {
+  task: 0,
+  milestone: 1,
+  quest: 2,
+};
+
+function adventureItemDate(item: MemberHomeAdventureItem): number | null {
+  if (item.kind === 'task') return calendarDayStamp(item.task.milestoneDueDate);
+  if (item.kind === 'milestone') {
+    return calendarDayStamp(item.milestone.dueDate);
+  }
+  const date = memberHomeQuestDate(item.quest);
+  return date && (date.kind === 'due' || date.kind === 'target')
+    ? calendarDayStamp(date.date)
+    : null;
+}
+
+/**
+ * My adventures as one list: whatever is due soonest first, then what has no
+ * date. On a tie a task comes before a milestone, and a milestone before a
+ * quest; within a kind the Home order of that kind is kept.
+ */
+export function memberHomeAdventureItems(
+  adventures: Pick<MemberHomeAdventures, 'quests' | 'milestones' | 'tasks'>,
+): MemberHomeAdventureItem[] {
+  const items: MemberHomeAdventureItem[] = [
+    ...adventures.tasks.map(
+      (task): MemberHomeAdventureItem => ({
+        kind: 'task',
+        key: `task:${task.id}`,
+        task,
+      }),
+    ),
+    ...adventures.milestones.map(
+      (milestone): MemberHomeAdventureItem => ({
+        kind: 'milestone',
+        key: `milestone:${milestone.id}`,
+        milestone,
+      }),
+    ),
+    ...adventures.quests.map(
+      (quest): MemberHomeAdventureItem => ({
+        kind: 'quest',
+        key: `quest:${quest.id}`,
+        quest,
+      }),
+    ),
+  ];
+  return items
+    .map((item, index) => ({ item, index, date: adventureItemDate(item) }))
+    .sort(
+      (left, right) =>
+        closestDateFirst(left.date, right.date) ||
+        ADVENTURE_KIND_RANK[left.item.kind] -
+          ADVENTURE_KIND_RANK[right.item.kind] ||
+        left.index - right.index,
+    )
+    .map((entry) => entry.item);
 }
 
 /**
@@ -730,12 +831,311 @@ export function matchesMemberHomeQuery(
   return words.every((word) => haystack.includes(word));
 }
 
-/** Home lists the signals of the last this-many days, as "Signals this week". */
+/** "This week" in the Relevant signals time filter. */
 export const MEMBER_HOME_SIGNAL_DAYS = 7;
 
-/** Start of the Home signals window: the 7 days before `now`. */
+/**
+ * Relevant signals are not tied to this week: an open signal stays on Home
+ * while it had activity in the last this-many days.
+ */
+export const MEMBER_HOME_SIGNAL_ACTIVITY_DAYS = 90;
+
+/** Start of the Home signals window: the activity days before `now`. */
 export function memberHomeSignalsSince(now: Date): Date {
-  return new Date(now.getTime() - MEMBER_HOME_SIGNAL_DAYS * 86_400_000);
+  return new Date(
+    now.getTime() - MEMBER_HOME_SIGNAL_ACTIVITY_DAYS * 86_400_000,
+  );
+}
+
+/** When a signal last moved: its last change, else when it was raised. */
+export function memberHomeSignalActivityAt(
+  signal: Pick<MemberHomeSignal, 'createdAt' | 'updatedAt'>,
+): number | null {
+  const created = stamp(signal.createdAt);
+  const updated = stamp(signal.updatedAt);
+  if (created == null) return updated;
+  if (updated == null) return created;
+  return Math.max(created, updated);
+}
+
+/**
+ * Relevant signals in Home order: the ones assigned to the viewer first, then
+ * the closest deadline, then the most recently active.
+ */
+export function rankMemberHomeSignals<
+  T extends Pick<
+    MemberHomeSignal,
+    'id' | 'dueAt' | 'createdAt' | 'updatedAt' | 'assignedToViewer'
+  >,
+>(signals: readonly T[]): T[] {
+  return [...signals].sort(
+    (left, right) =>
+      Number(Boolean(right.assignedToViewer)) -
+        Number(Boolean(left.assignedToViewer)) ||
+      closestDateFirst(stamp(left.dueAt), stamp(right.dueAt)) ||
+      newestFirst(
+        memberHomeSignalActivityAt(left),
+        memberHomeSignalActivityAt(right),
+      ) ||
+      right.id - left.id,
+  );
+}
+
+export const MEMBER_HOME_SIGNAL_TIME_FILTERS = [
+  'all',
+  'week',
+  'month',
+] as const;
+
+export type MemberHomeSignalTimeFilter =
+  (typeof MEMBER_HOME_SIGNAL_TIME_FILTERS)[number];
+
+const SIGNAL_TIME_FILTER_DAYS: Record<
+  Exclude<MemberHomeSignalTimeFilter, 'all'>,
+  number
+> = { week: MEMBER_HOME_SIGNAL_DAYS, month: 30 };
+
+/** Signals active inside the chosen time window. `all` keeps every one. */
+export function filterMemberHomeSignalsByTime<
+  T extends Pick<MemberHomeSignal, 'createdAt' | 'updatedAt'>,
+>(signals: readonly T[], filter: MemberHomeSignalTimeFilter, now: Date): T[] {
+  if (filter === 'all') return [...signals];
+  const since = now.getTime() - SIGNAL_TIME_FILTER_DAYS[filter] * 86_400_000;
+  return signals.filter((signal) => {
+    const at = memberHomeSignalActivityAt(signal);
+    return at != null && at >= since;
+  });
+}
+
+/** Signal types present in a list, by how many signals have each, then name. */
+export function memberHomeSignalTypeOptions(
+  signals: ReadonlyArray<Pick<MemberHomeSignal, 'type'>>,
+): Array<{ type: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const signal of signals) {
+    const type = signal.type.trim();
+    if (!type) continue;
+    counts.set(type, (counts.get(type) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([type, count]) => ({ type, count }))
+    .sort(
+      (left, right) =>
+        right.count - left.count || left.type.localeCompare(right.type),
+    );
+}
+
+/**
+ * Rows in any of the chosen spaces. No space chosen keeps every row. Home's
+ * space filter can hold more than one space.
+ */
+export function filterMemberHomeBySpaces<T extends Pick<SpaceRef, 'spaceSlug'>>(
+  items: readonly T[],
+  spaceSlugs: ReadonlySet<string> | readonly string[] | null | undefined,
+): T[] {
+  const chosen =
+    spaceSlugs == null
+      ? null
+      : spaceSlugs instanceof Set
+      ? (spaceSlugs as ReadonlySet<string>)
+      : new Set(spaceSlugs as readonly string[]);
+  if (!chosen || chosen.size === 0) return [...items];
+  return items.filter((item) => chosen.has(item.spaceSlug));
+}
+
+/** How a "Load more" list grows: the rows on screen and what the button adds. */
+export function memberHomeLoadMore(
+  total: number,
+  shown: number,
+  step: number,
+): { visible: number; next: number } {
+  const visible = Math.max(0, Math.min(total, shown));
+  return { visible, next: Math.max(0, Math.min(step, total - visible)) };
+}
+
+/** On-chain level 0: anyone, signed in or not. */
+const PUBLIC_LEVEL = 0;
+
+export type MemberHomeSpaceVisibility = {
+  discoverability: number;
+  access: number;
+};
+
+/**
+ * True only for a space that anyone may find and read: listed, with an
+ * on-chain id, and both its discoverability and its access set to public on
+ * chain. Fails closed: a space whose levels could not be read is not public.
+ */
+export function isMemberHomePublicSpace(
+  space: {
+    web3SpaceId: number | null | undefined;
+    isArchived?: boolean | null;
+    flags?: readonly string[] | null;
+  },
+  visibility: MemberHomeSpaceVisibility | null | undefined,
+): boolean {
+  if (space.isArchived) return false;
+  const flags = space.flags ?? [];
+  if (
+    flags.includes('sandbox') ||
+    flags.includes('demo') ||
+    flags.includes('archived')
+  ) {
+    return false;
+  }
+  if (
+    typeof space.web3SpaceId !== 'number' ||
+    !Number.isSafeInteger(space.web3SpaceId) ||
+    space.web3SpaceId <= 0
+  ) {
+    return false;
+  }
+  if (!visibility) return false;
+  return (
+    visibility.discoverability === PUBLIC_LEVEL &&
+    visibility.access === PUBLIC_LEVEL
+  );
+}
+
+export type MemberHomePlatformCandidate = {
+  item: MemberHomePlatformItem;
+  space: {
+    id: number;
+    web3SpaceId: number | null;
+    isArchived?: boolean | null;
+    flags?: readonly string[] | null;
+  };
+};
+
+/**
+ * "Across the platform": the candidates from public spaces the viewer is not
+ * a member of, calls that have not ended and signals taking turns so the list
+ * shows both. Calls go soonest first (live ones lead), signals newest first.
+ */
+export function selectMemberHomePlatformItems(
+  candidates: readonly MemberHomePlatformCandidate[],
+  {
+    visibility,
+    memberSpaceIds,
+    now,
+    limit,
+  }: {
+    /** On-chain levels by `web3SpaceId`. A missing entry is not public. */
+    visibility: ReadonlyMap<number, MemberHomeSpaceVisibility>;
+    memberSpaceIds: ReadonlySet<number> | readonly number[];
+    now: Date;
+    limit: number;
+  },
+): MemberHomePlatformItem[] {
+  const own =
+    memberSpaceIds instanceof Set
+      ? (memberSpaceIds as ReadonlySet<number>)
+      : new Set(memberSpaceIds as readonly number[]);
+  const calls: Array<Extract<MemberHomePlatformItem, { kind: 'call' }>> = [];
+  const signals: Array<Extract<MemberHomePlatformItem, { kind: 'signal' }>> =
+    [];
+  const seen = new Set<string>();
+  for (const { item, space } of candidates) {
+    if (own.has(space.id)) continue;
+    if (
+      !isMemberHomePublicSpace(
+        space,
+        space.web3SpaceId == null
+          ? null
+          : visibility.get(space.web3SpaceId) ?? null,
+      )
+    ) {
+      continue;
+    }
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    if (item.kind === 'call') {
+      if (memberHomeCallPhase(item, now) === 'ended') continue;
+      calls.push(item);
+    } else {
+      signals.push(item);
+    }
+  }
+  const orderedCalls = orderMemberHomeCalls(calls, now);
+  signals.sort(
+    (left, right) =>
+      newestFirst(stamp(left.createdAt), stamp(right.createdAt)) ||
+      left.id.localeCompare(right.id),
+  );
+  const out: MemberHomePlatformItem[] = [];
+  const longest = Math.max(orderedCalls.length, signals.length);
+  for (let index = 0; index < longest && out.length < limit; index += 1) {
+    const call = orderedCalls[index];
+    if (call) out.push(call);
+    const signal = signals[index];
+    if (signal && out.length < limit) out.push(signal);
+  }
+  return out.slice(0, Math.max(0, limit));
+}
+
+/** A recent unread @mention of the viewer, read from their Matrix session. */
+export type MemberHomeMention = {
+  /** The mentioning message's Matrix event id. */
+  id: string;
+  roomId: string;
+  /** Who wrote it, as a name. Empty when it could not be resolved. */
+  senderName: string;
+  /** The message as plain text, names in place of Matrix ids. */
+  text: string;
+  /** When it was sent, in ms. */
+  timestamp: number;
+  /** The space the room belongs to, when it belongs to one. */
+  spaceSlug: string | null;
+  spaceTitle: string | null;
+  spaceLogo: MemberSpaceLogo | null;
+  /** The channel, signal, proposal or chat the message is in. */
+  roomTitle: string;
+};
+
+export type MemberHomeWaitingFilter = 'all' | 'proposals' | 'mentions';
+
+export type MemberHomeWaitingItem =
+  | { kind: 'proposal'; key: string; proposal: MemberHomeProposal }
+  | { kind: 'mention'; key: string; mention: MemberHomeMention };
+
+/**
+ * Waiting on you: proposals to vote on, soonest to close first, and mentions
+ * to answer, newest first. Under All they are one list, a row from each kind
+ * in turn, so neither pushes the other below the fold.
+ */
+export function memberHomeWaitingItems(
+  proposals: readonly MemberHomeProposal[],
+  mentions: readonly MemberHomeMention[],
+  filter: MemberHomeWaitingFilter = 'all',
+): MemberHomeWaitingItem[] {
+  const proposalItems: MemberHomeWaitingItem[] = sortMemberHomeProposals(
+    proposals,
+  ).map((proposal) => ({
+    kind: 'proposal',
+    key: `proposal:${proposal.id}`,
+    proposal,
+  }));
+  const mentionItems: MemberHomeWaitingItem[] = [...mentions]
+    .sort(
+      (left, right) =>
+        right.timestamp - left.timestamp || left.id.localeCompare(right.id),
+    )
+    .map((mention) => ({
+      kind: 'mention',
+      key: `mention:${mention.id}`,
+      mention,
+    }));
+  if (filter === 'proposals') return proposalItems;
+  if (filter === 'mentions') return mentionItems;
+  const out: MemberHomeWaitingItem[] = [];
+  const longest = Math.max(proposalItems.length, mentionItems.length);
+  for (let index = 0; index < longest; index += 1) {
+    const proposal = proposalItems[index];
+    if (proposal) out.push(proposal);
+    const mention = mentionItems[index];
+    if (mention) out.push(mention);
+  }
+  return out;
 }
 
 export function filterMemberHomeBySpace<T extends Pick<SpaceRef, 'spaceSlug'>>(
