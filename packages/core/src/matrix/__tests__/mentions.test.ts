@@ -86,6 +86,16 @@ describe('extractMentionUserIdsFromPlainBody', () => {
       extractMentionUserIdsFromPlainBody('<@alice:matrix.org hello'),
     ).toEqual(['@alice:matrix.org']);
   });
+
+  it('strips one trailing colon after a host:port mxid', () => {
+    expect(extractMentionUserIdsFromPlainBody('@alice:hs:8448:')).toEqual([
+      '@alice:hs:8448',
+    ]);
+  });
+
+  it('keeps a homeserver that is only dots', () => {
+    expect(extractMentionUserIdsFromPlainBody('@a:...')).toEqual(['@a:.']);
+  });
 });
 
 describe('normalizeMentionPlainBody', () => {
@@ -288,5 +298,64 @@ describe('splitPlainTextMatrixMentions', () => {
       },
       { kind: 'text', value: ' keep \\\\' },
     ]);
+  });
+
+  it('trims a long run of escaped trailing dots without hanging', () => {
+    const body = `@alice:hs${'\\.'.repeat(16_000)} hello`;
+    const started = Date.now();
+    const segs = splitPlainTextMatrixMentions(body);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(reconstructPlainTextMentions(body)).toBe(body);
+    expect(segs).toEqual([
+      { kind: 'mxid', full: '@alice:hs', raw: '@alice:hs' },
+      { kind: 'text', value: `${'\\.'.repeat(16_000)} hello` },
+    ]);
+    expect(extractMentionUserIdsFromPlainBody(body)).toEqual(['@alice:hs']);
+  });
+
+  it('still finds a mention after an invalid unclosed opener', () => {
+    const body = '<@oops,@alice:matrix.org hello';
+    expect(reconstructPlainTextMentions(body)).toBe(body);
+    expect(splitPlainTextMatrixMentions(body)).toEqual([
+      { kind: 'text', value: '<@oops,' },
+      {
+        kind: 'mxid',
+        full: '@alice:matrix.org',
+        raw: '@alice:matrix.org',
+      },
+      { kind: 'text', value: ' hello' },
+    ]);
+    expect(extractMentionUserIdsFromPlainBody(body)).toEqual([
+      '@alice:matrix.org',
+    ]);
+  });
+
+  it('finds a wrapped mention after a long nested <@ run without hanging', () => {
+    const body = `${'<@'.repeat(16_000)}@alice:matrix.org>`;
+    const started = Date.now();
+    const segs = splitPlainTextMatrixMentions(body);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(reconstructPlainTextMentions(body)).toBe(body);
+    expect(segs.filter((seg) => seg.kind === 'mxid')).toEqual([
+      {
+        kind: 'mxid',
+        full: '@alice:matrix.org',
+        raw: '@alice:matrix.org',
+      },
+    ]);
+    expect(extractMentionUserIdsFromPlainBody(body)).toEqual([
+      '@alice:matrix.org',
+    ]);
+  });
+
+  it('scans a long nested <@> run without hanging', () => {
+    const body = `${'<@'.repeat(16_000)}>`;
+    const started = Date.now();
+    expect(splitPlainTextMatrixMentions(body)).toEqual([
+      { kind: 'text', value: body },
+    ]);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(reconstructPlainTextMentions(body)).toBe(body);
+    expect(extractMentionUserIdsFromPlainBody(body)).toEqual([]);
   });
 });

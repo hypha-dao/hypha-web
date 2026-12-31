@@ -18,9 +18,6 @@ export type TimelinePerson = {
   avatarUrl: string | null;
 };
 
-const FIELD = '\u0000';
-const ROW = '\u0001';
-
 function personLabel(
   person:
     | {
@@ -82,20 +79,19 @@ export function useTimelinePeople({
 
   const { peopleBySub } = usePeopleBySubs({ subs });
   // The hook answers with a new Map on every render; only what it holds counts.
-  const key = subs
-    .flatMap((sub) => {
+  const key = JSON.stringify(
+    subs.flatMap((sub) => {
       const person = peopleBySub.get(sub);
       const label = personLabel(person);
       if (!label) return [];
-      return [[sub, label, person?.avatarUrl?.trim() ?? ''].join(FIELD)];
-    })
-    .join(ROW);
+      return [[sub, label, person?.avatarUrl?.trim() ?? '']];
+    }),
+  );
 
   return useMemo(() => {
     const people = new Map<string, TimelinePerson>();
-    if (!key) return people;
-    for (const row of key.split(ROW)) {
-      const [sub, label, avatarUrl] = row.split(FIELD);
+    const rows = JSON.parse(key) as Array<[string, string, string]>;
+    for (const [sub, label, avatarUrl] of rows) {
       if (!sub || !label) continue;
       people.set(sub, { label, avatarUrl: avatarUrl || null });
     }

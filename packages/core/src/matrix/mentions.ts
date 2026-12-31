@@ -170,17 +170,6 @@ function isMarkdownEscapePunctuation(code: number): boolean {
   }
 }
 
-function isAsciiWhitespace(code: number): boolean {
-  return (
-    code === 32 ||
-    code === 9 ||
-    code === 10 ||
-    code === 13 ||
-    code === 12 ||
-    code === 11
-  );
-}
-
 function isMxidLocalpartChar(code: number): boolean {
   return (
     (code >= 48 && code <= 57) ||
@@ -229,6 +218,7 @@ function tryReadMxidAt(
   if (text.charCodeAt(start) !== 64 /* @ */) return null;
   let i = start + 1;
   let decoded = '@';
+  const ends = [start + 1];
   let sawColon = false;
   while (i < text.length) {
     const read = readEscapedCode(text, i);
@@ -239,32 +229,36 @@ function tryReadMxidAt(
         sawColon = true;
         decoded += ':';
         i = read.next;
+        ends.push(i);
         continue;
       }
       if (!isMxidLocalpartChar(read.code)) break;
       decoded += String.fromCharCode(read.code);
       i = read.next;
+      ends.push(i);
       continue;
     }
     if (!isMxidHomeserverChar(read.code)) break;
     decoded += String.fromCharCode(read.code);
     i = read.next;
+    ends.push(i);
   }
   if (!sawColon) return null;
-  const mid = normalizePlainTextMxidCaptureFromMatch(
-    decoded.slice(1),
-    decoded,
-    0,
-    decoded.length,
-  );
-  const full = `@${mid}`;
-  if (!isLikelyMatrixUserId(full)) return null;
-  let end = i;
-  while (end > start) {
-    if (unescapeMarkdownPunctuation(text.slice(start, end)) === full) break;
-    end -= 1;
+  let decodedEnd = decoded.length;
+  if (decoded.charCodeAt(decodedEnd - 1) === 58 /* : */) {
+    decodedEnd -= 1;
   }
-  if (end <= start) return null;
+  const homeserverFirst = decoded.indexOf(':') + 1;
+  while (
+    decodedEnd - 1 > homeserverFirst &&
+    decoded.charCodeAt(decodedEnd - 1) === 46 /* . */
+  ) {
+    decodedEnd -= 1;
+  }
+  const full = decoded.slice(0, decodedEnd);
+  if (!isLikelyMatrixUserId(full)) return null;
+  const end = ends[full.length - 1];
+  if (end === undefined || end <= start) return null;
   return { full, end };
 }
 
@@ -272,8 +266,8 @@ function tryReadMxidAt(
  * Split plaintext into literal runs vs Matrix mention tokens. Only the token
  * itself is unescaped or unwrapped; every other byte stays as written.
  *
- * A `'<@'` with no closer is skipped as a run so a long `'<@<@<@...'` input
- * stays linear.
+ * A `'<@'` tries one MXID at the `@`, so a long `'<@<@<@...'` run is linear
+ * and an invalid opener does not skip a later mention.
  */
 export function splitPlainTextMatrixMentions(
   text: string,
@@ -293,44 +287,31 @@ export function splitPlainTextMatrixMentions(
       text.charCodeAt(i) === 60 /* < */ &&
       text.charCodeAt(i + 1) === 64 /* @ */
     ) {
-      let j = i + 2;
-      while (j < n) {
-        const c = text.charCodeAt(j);
-        if (c === 62 /* > */ || isAsciiWhitespace(c)) break;
-        j += 1;
-      }
-      if (j < n && text.charCodeAt(j) === 62 && j > i + 2) {
-        const inner = unescapeMarkdownPunctuation(text.slice(i + 1, j));
-        const mxid = tryReadMxidAt(inner, 0);
-        if (mxid && mxid.end === inner.length) {
+      const mxid = tryReadMxidAt(text, i + 1);
+      if (mxid) {
+        if (text.charCodeAt(mxid.end) === 62 /* > */) {
           flushText(i);
           out.push({
             kind: 'mxid',
             full: mxid.full,
-            raw: text.slice(i, j + 1),
+            raw: text.slice(i, mxid.end + 1),
           });
-          i = j + 1;
+          i = mxid.end + 1;
           textStart = i;
           continue;
         }
-      } else {
-        // Unclosed `<@…`: try one MXID at the `@` so `<@alice:matrix.org hello`
-        // still notifies, without retrying nested `'<@<@…'` (stays linear).
-        const mxid = tryReadMxidAt(text, i + 1);
-        if (mxid) {
-          flushText(i + 1);
-          out.push({
-            kind: 'mxid',
-            full: mxid.full,
-            raw: text.slice(i + 1, mxid.end),
-          });
-          i = mxid.end;
-          textStart = i;
-          continue;
-        }
-        i = j;
+        flushText(i + 1);
+        out.push({
+          kind: 'mxid',
+          full: mxid.full,
+          raw: text.slice(i + 1, mxid.end),
+        });
+        i = mxid.end;
+        textStart = i;
         continue;
       }
+      i += 1;
+      continue;
     }
     const mxid = tryReadMxidAt(text, i);
     if (mxid) {

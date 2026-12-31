@@ -183,6 +183,18 @@ const headingClassName: Record<1 | 2 | 3 | 4, string> = {
   4: 'text-sm font-medium leading-snug',
 };
 
+function simpleHtmlHasSpoiler(nodes: SimpleHtmlNode[]): boolean {
+  for (const node of nodes) {
+    if (node.type === 'spoiler') return true;
+    if (node.type === 'ul' || node.type === 'ol') {
+      if (node.items.some(simpleHtmlHasSpoiler)) return true;
+      continue;
+    }
+    if ('children' in node && simpleHtmlHasSpoiler(node.children)) return true;
+  }
+  return false;
+}
+
 /** Visible text of a parsed HTML subtree (mention pill labels, copy). */
 export function collectSimpleHtmlText(nodes: SimpleHtmlNode[]): string {
   return nodes
@@ -303,7 +315,11 @@ function renderSimpleHtmlNodesInner(
         );
       case 'a': {
         const mentionId = matrixUserIdFromMatrixToHref(n.href);
-        if (mentionId && transformMentionLink) {
+        if (
+          mentionId &&
+          transformMentionLink &&
+          !simpleHtmlHasSpoiler(n.children)
+        ) {
           return (
             <Fragment key={k}>
               {transformMentionLink(

@@ -216,6 +216,21 @@ describe('useTimelinePeople', () => {
     expect(name(BEN)).toBe('Unknown');
   });
 
+  it('keeps a control character in a name, and the avatar with it', () => {
+    world.people = [
+      {
+        ...person('ada', 'Ada\u0001Lovelace', ''),
+        avatarUrl: 'https://img.example/ada-control.png',
+      },
+    ];
+    const seen: ReadonlyMap<string, TimelinePerson>[] = [];
+    render(<Panel initial={MENTION} seen={seen} />);
+    const ada = seen.at(-1)?.get('did:privy:ada');
+    expect(ada?.label).toBe('Ada\u0001Lovelace');
+    expect(ada?.avatarUrl).toBe('https://img.example/ada-control.png');
+    expect(name(ADA)).toBe('Ada\u0001Lovelace');
+  });
+
   it('keeps one answer until a name changes, so the panel settles', () => {
     world.people = [person('ada', 'Ada', 'Lovelace')];
     const seen: ReadonlyMap<string, TimelinePerson>[] = [];

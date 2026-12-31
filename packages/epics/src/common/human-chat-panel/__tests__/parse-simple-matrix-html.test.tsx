@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ChatMessageRichText,
   parseSimpleMatrixHtml,
@@ -138,5 +138,24 @@ describe('parseSimpleMatrixHtml', () => {
     expect(
       container.querySelector('a[href="https://matrix.to/#/!room:hs"]'),
     ).toBeTruthy();
+  });
+
+  it('keeps a spoiler inside a mention link instead of turning it into a pill', () => {
+    const transformMentionLink = vi.fn();
+    const { getByRole, queryByTestId } = render(
+      <ChatMessageRichText
+        html='<a href="https://matrix.to/#/@alice:example.org"><strong><span data-mx-spoiler>hidden-label</span></strong></a>'
+        transformMentionLink={transformMentionLink}
+      />,
+    );
+
+    expect(transformMentionLink).not.toHaveBeenCalled();
+    expect(queryByTestId('mention-pill')).toBeNull();
+    const spoiler = getByRole('button');
+    expect(spoiler.textContent).toBe('hidden-label');
+    expect(spoiler.className).toContain('blur-sm');
+    fireEvent.click(spoiler);
+    expect(spoiler.className).not.toContain('blur-sm');
+    expect(spoiler.textContent).toBe('hidden-label');
   });
 });
