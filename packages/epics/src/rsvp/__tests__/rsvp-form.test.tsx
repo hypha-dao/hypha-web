@@ -1507,6 +1507,21 @@ describe('where the event emails go', () => {
     ).toBeTruthy();
   });
 
+  it('ignores an answer from before a change of address', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(ok(waiting()));
+    await show();
+    let late = (_value: unknown) => {};
+    api.me.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    api.setEmail.mockResolvedValue(ok(saved()));
+    await press(/^Use my account email/);
+    await act(async () => late(ok(waiting())));
+    expect(screen.getByText(/Event emails go to/)).toBeTruthy();
+  });
+
   it('is not touched by an edit of the answers', async () => {
     signedIn('guest@example.com');
     api.me.mockResolvedValue(

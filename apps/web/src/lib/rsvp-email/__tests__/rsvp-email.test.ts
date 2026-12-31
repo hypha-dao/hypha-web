@@ -197,8 +197,6 @@ describe('sendRsvpEmailLater', () => {
 
 describe('the link that confirms an address', () => {
   const URL_ = 'https://app.example.test/en/verify/event-email?event=e&token=t';
-  const subjects = new Set<string>();
-
   it.each(routing.locales)('is complete in %s', async (lang) => {
     const missing = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { subject, html } = await renderRsvpEmailLink(
@@ -214,12 +212,21 @@ describe('the link that confirms an address', () => {
     expect(page.querySelector(`a[href="${URL_}"]`)).toBeTruthy();
     expect(text).toContain(URL_);
     expect(subject + text).not.toMatch(/Rsvp\.|email\.link/);
-    subjects.add(subject);
     expect(missing).not.toHaveBeenCalled();
   });
 
-  it('is not left in English anywhere', () => {
-    expect(subjects.size).toBe(routing.locales.length);
+  it('is not left in English anywhere', async () => {
+    const all = await Promise.all(
+      routing.locales.map((lang) =>
+        renderRsvpEmailLink(
+          { title: 'Episode', lang, url: URL_ },
+          'https://app.example.test',
+        ),
+      ),
+    );
+    expect(new Set(all.map(({ subject }) => subject)).size).toBe(
+      routing.locales.length,
+    );
   });
 
   it('goes to that address in the guest’s language, without click tracking', async () => {

@@ -21,7 +21,7 @@ describe('personal data', () => {
   it('is read back only where it was stored, and looks different each time', () => {
     const stored = encryptPersonalData(EMAIL, place);
     expect(stored).toMatch(/^v1\.[\w-]+$/);
-    expect(stored).not.toContain('guest');
+    expect(stored).not.toContain(EMAIL);
     expect(encryptPersonalData(EMAIL, place)).not.toBe(stored);
     expect(decryptPersonalData(stored, place)).toBe(EMAIL);
     expect(

@@ -193,43 +193,66 @@ type Own = { eventId: number; sub: string };
 const ownRow = ({ eventId, sub }: Own) =>
   and(eq(rsvpRegistrations.eventId, eventId), eq(rsvpRegistrations.sub, sub));
 
-/** The sign-in's address again, which gets the event details once more. */
+/** The guest's row as it is, held until the transaction ends. */
+async function lockOwnRow(
+  where: ReturnType<typeof and>,
+  { db }: { db: Pick<DbConfig['db'], 'select'> },
+): Promise<RsvpRegistration | null> {
+  const [row] = await db
+    .select()
+    .from(rsvpRegistrations)
+    .where(where)
+    .for('update');
+  return row ? withReadableEmail(row) : null;
+}
+
+/**
+ * The sign-in's address, and no link works any more. Decided on the row as it is then: a new address
+ * gets the event details, the same one does not get them twice.
+ */
 export async function takeAccountEmail(
   { email, ...own }: Own & { email: string },
   { db }: DbConfig,
 ): Promise<void> {
-  const t = rsvpRegistrations;
-  await db
-    .update(t)
-    .set({
-      email: storedEmail(email, own),
-      emailSource: 'account',
-      ...forNewAddress,
-    })
-    .where(ownRow(own));
+  await db.transaction(async (tx) => {
+    const last = await lockOwnRow(ownRow(own), { db: tx });
+    const same = last?.emailSource === 'account' && last.email === email;
+    await tx
+      .update(rsvpRegistrations)
+      .set(
+        same
+          ? { emailLinkNonce: null }
+          : {
+              email: storedEmail(email, own),
+              emailSource: 'account',
+              ...forNewAddress,
+            },
+      )
+      .where(ownRow(own));
+  });
 }
 
 /** One link a minute and ten per RSVP. */
 export const EMAIL_LINK_GAP_MS = 60_000;
 export const EMAIL_LINK_MAX = 10;
 
+type ReplacedLink = Pick<
+  RsvpRegistration,
+  'emailLinkNonce' | 'emailLinkSentAt'
+>;
+
 /**
- * Make `nonce` the RSVP's only working link. False, and nothing changed, when a limit is reached:
- * checked here too, for two requests at once. The last address stays until the link is sent.
+ * Make `nonce` the RSVP's only working link, and return what it replaced, for `undoEmailLink`. Null,
+ * and nothing changed, when a limit is reached: checked here too, for two requests at once. The last
+ * address stays until the link is sent.
  */
 export async function startEmailLink(
   { nonce, at, ...own }: Own & { nonce: string; at: Date },
   { db }: DbConfig,
-): Promise<boolean> {
+): Promise<ReplacedLink | null> {
   const t = rsvpRegistrations;
-  const rows = await db
-    .update(t)
-    .set({
-      emailLinkNonce: nonce,
-      emailLinkSentAt: at,
-      emailLinkCount: sql`${t.emailLinkCount} + 1`,
-    })
-    .where(
+  return db.transaction(async (tx) => {
+    const last = await lockOwnRow(
       and(
         ownRow(own),
         lt(t.emailLinkCount, EMAIL_LINK_MAX),
@@ -238,9 +261,20 @@ export async function startEmailLink(
           lte(t.emailLinkSentAt, new Date(at.getTime() - EMAIL_LINK_GAP_MS)),
         ),
       ),
-    )
-    .returning();
-  return rows.length > 0;
+      { db: tx },
+    );
+    if (!last) return null;
+    await tx
+      .update(t)
+      .set({
+        emailLinkNonce: nonce,
+        emailLinkSentAt: at,
+        emailLinkCount: sql`${t.emailLinkCount} + 1`,
+      })
+      .where(ownRow(own));
+    const { emailLinkNonce, emailLinkSentAt } = last;
+    return { emailLinkNonce, emailLinkSentAt };
+  });
 }
 
 /** The link is sent: the guest left the last address. Nothing when the link was already used. */
@@ -267,7 +301,7 @@ export async function undoEmailLink(
     before,
   }: {
     nonce: string;
-    before: Pick<RsvpRegistration, 'emailLinkNonce' | 'emailLinkSentAt'>;
+    before: ReplacedLink;
   },
   { db }: DbConfig,
 ): Promise<void> {
@@ -335,7 +369,7 @@ export async function linkRsvpsToPerson(
 type RsvpEmailClaim = {
   registration: Pick<
     RsvpRegistration,
-    'id' | 'attendance' | 'emailSource' | 'emailConfirmedAt'
+    'id' | 'attendance' | 'email' | 'emailSource' | 'emailConfirmedAt'
   >;
   kind: 'confirmation' | 'join_link';
   hasJoinLink: boolean;
@@ -357,36 +391,41 @@ export async function claimRsvpEmail(
   { db }: DbConfig,
 ): Promise<boolean> {
   const t = rsvpRegistrations;
-  const rows = await db
-    .update(t)
-    .set({
-      ...(claim.kind === 'confirmation'
-        ? { confirmationSentAt: claim.at }
-        : {}),
-      // The link can have been sent already, on its own.
-      ...(claim.hasJoinLink
-        ? {
-            joinLinkSentAt: sql`COALESCE(${t.joinLinkSentAt}, ${sql.param(
-              claim.at,
-              t.joinLinkSentAt,
-            )}::timestamptz)`,
-          }
-        : {}),
-    })
-    .where(
-      and(
-        eq(t.id, claim.registration.id),
-        eq(t.attendance, claim.registration.attendance),
-        sql`${t.emailSource} IS NOT DISTINCT FROM ${claim.registration.emailSource}`,
-        sql`${t.emailConfirmedAt} IS NOT DISTINCT FROM ${sql.param(
-          claim.registration.emailConfirmedAt,
-          t.emailConfirmedAt,
-        )}::timestamptz`,
-        isNull(emailMark(claim.kind)),
-      ),
-    )
-    .returning();
-  return rows.length > 0;
+  return db.transaction(async (tx) => {
+    // Stored, the same address looks different each time: compared once it is readable.
+    const last = await lockOwnRow(eq(t.id, claim.registration.id), { db: tx });
+    if (last?.email !== claim.registration.email) return false;
+    const rows = await tx
+      .update(t)
+      .set({
+        ...(claim.kind === 'confirmation'
+          ? { confirmationSentAt: claim.at }
+          : {}),
+        // The link can have been sent already, on its own.
+        ...(claim.hasJoinLink
+          ? {
+              joinLinkSentAt: sql`COALESCE(${t.joinLinkSentAt}, ${sql.param(
+                claim.at,
+                t.joinLinkSentAt,
+              )}::timestamptz)`,
+            }
+          : {}),
+      })
+      .where(
+        and(
+          eq(t.id, claim.registration.id),
+          eq(t.attendance, claim.registration.attendance),
+          sql`${t.emailSource} IS NOT DISTINCT FROM ${claim.registration.emailSource}`,
+          sql`${t.emailConfirmedAt} IS NOT DISTINCT FROM ${sql.param(
+            claim.registration.emailConfirmedAt,
+            t.emailConfirmedAt,
+          )}::timestamptz`,
+          isNull(emailMark(claim.kind)),
+        ),
+      )
+      .returning();
+    return rows.length > 0;
+  });
 }
 
 /** Take back the mark of an email that could not be sent, so that a later request tries again. */

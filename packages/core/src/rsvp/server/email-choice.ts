@@ -85,9 +85,7 @@ export async function setMyRsvpEmail(
   const answer = () => getMyRsvp({ eventSlug, sub }, { db });
   const account = await findPrivyVerifiedEmail(sub);
   const takeAccount = async (email: string) => {
-    // Again the same one: the event details are not sent twice.
-    if (registration.email !== email || registration.emailSource !== 'account')
-      await takeAccountEmail({ ...own, email }, { db });
+    await takeAccountEmail({ ...own, email }, { db });
     return answer();
   };
   if ('use' in input) {
@@ -114,8 +112,8 @@ export async function setMyRsvpEmail(
     registrationId: registration.id,
     email,
   });
-  if (!(await startEmailLink({ ...own, nonce, at }, { db })))
-    return fail('email_link_too_soon');
+  const before = await startEmailLink({ ...own, nonce, at }, { db });
+  if (!before) return fail('email_link_too_soon');
   try {
     await send({
       to: email,
@@ -129,7 +127,7 @@ export async function setMyRsvpEmail(
       'rsvp: could not send a confirmation link:',
       error instanceof Error ? error.name : 'unknown error',
     );
-    await undoEmailLink({ nonce, before: registration }, { db });
+    await undoEmailLink({ nonce, before }, { db });
     return fail('email_link_not_sent');
   }
   await leaveEmail({ nonce }, { db });

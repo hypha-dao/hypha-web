@@ -73,6 +73,7 @@ const row = (over: object = {}) => ({
   ...over,
 });
 
+const REPLACED = { emailLinkNonce: 'last', emailLinkSentAt: NOW };
 const takeSlot = vi.fn();
 const send = vi.fn();
 const set = (body: unknown) =>
@@ -99,7 +100,7 @@ beforeEach(() => {
     ok: true,
     email: 'account@example.test',
   });
-  mocks.startEmailLink.mockResolvedValue(true);
+  mocks.startEmailLink.mockResolvedValue(REPLACED);
   mocks.saveConfirmedEmail.mockResolvedValue(true);
   takeSlot.mockResolvedValue(true);
 });
@@ -153,8 +154,7 @@ describe('setMyRsvpEmail', () => {
     },
   );
 
-  it('does nothing for the address it has', async () => {
-    expect((await set({ use: 'account' })).ok).toBe(true);
+  it('does nothing for the confirmed address it has', async () => {
     mocks.findRsvpRegistration.mockResolvedValue(
       row({ email: OTHER, emailSource: 'confirmed' }),
     );
@@ -219,7 +219,7 @@ describe('setMyRsvpEmail', () => {
   });
 
   it('sends one link for two requests at once', async () => {
-    mocks.startEmailLink.mockResolvedValue(false);
+    mocks.startEmailLink.mockResolvedValue(null);
     expect(await set({ email: OTHER })).toEqual({
       ok: false,
       error: 'email_link_too_soon',
@@ -235,7 +235,7 @@ describe('setMyRsvpEmail', () => {
     });
     expect(mocks.undoEmailLink.mock.calls[0]![0]).toMatchObject({
       nonce: mocks.startEmailLink.mock.calls[0]![0].nonce,
-      before: { emailLinkNonce: null, emailLinkSentAt: null },
+      before: REPLACED,
     });
     expect(mocks.leaveEmail).not.toHaveBeenCalled();
     expect(JSON.stringify(log.mock.calls)).not.toContain(OTHER);

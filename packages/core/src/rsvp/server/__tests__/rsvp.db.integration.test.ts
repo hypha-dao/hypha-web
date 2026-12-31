@@ -600,6 +600,7 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
         registration: {
           id,
           attendance: 'live' as const,
+          email: 'rsvp-test-guest@verified.example.test',
           emailSource: 'account' as const,
           emailConfirmedAt: null,
         },
@@ -628,6 +629,7 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
             registration: {
               id: row.id,
               attendance: 'recording',
+              email: 'rsvp-test-guest@verified.example.test',
               emailSource: 'account',
               emailConfirmedAt: null,
             },
@@ -833,6 +835,84 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       expect(after).toEqual({ ...before, updated_at: after.updated_at });
       await deliver();
       expect(sent).toHaveLength(1);
+    });
+
+    it('keeps the account’s when it is chosen while another link is being sent', async () => {
+      await save('guest');
+      await deliver();
+      let token = '';
+      await setMyRsvpEmail(
+        {
+          eventSlug: 'episode',
+          sub: 'rsvp-test-guest',
+          body: { email: OTHER },
+        },
+        {
+          takeSlot: async () => true,
+          send: async (link) => {
+            token = link.token;
+            await choose('guest', { use: 'account' });
+          },
+        },
+        ctx,
+      );
+      expect((await open(token)).ok).toBe(false);
+      expect((await mine('guest')).registration?.emailStatus).toBe('account');
+      // The same address: nothing is sent to it twice.
+      await deliver();
+      expect(sent).toHaveLength(1);
+    });
+
+    it('does not bring back a link that was stopped before a failed one', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await save('guest');
+      await choose('guest', { email: OTHER });
+      await aMinuteLater();
+      expect(
+        await setMyRsvpEmail(
+          {
+            eventSlug: 'episode',
+            sub: 'rsvp-test-guest',
+            body: { email: 'third@example.test' },
+          },
+          {
+            // After the RSVP was read, before the new link starts.
+            takeSlot: async () => (
+              await choose('guest', { use: 'account' }), true
+            ),
+            send: async () => {
+              throw new Error('refused');
+            },
+          },
+          ctx,
+        ),
+      ).toEqual({ ok: false, error: 'email_link_not_sent' });
+      log.mockRestore();
+      expect((await open(links[0]!.token)).ok).toBe(false);
+      expect((await mine('guest')).registration?.emailStatus).toBe('account');
+    });
+
+    it('does not send to the account’s last address once it has a new one', async () => {
+      await save('guest');
+      const read = await findRsvpRegistration(
+        {
+          eventId: (await rowsOf('guest'))[0].event_id,
+          sub: 'rsvp-test-guest',
+        },
+        ctx,
+      );
+      const claim = (email: string | null) =>
+        claimRsvpEmail(
+          {
+            registration: { ...read!, email },
+            kind: 'confirmation',
+            hasJoinLink: true,
+            at: new Date(),
+          },
+          ctx,
+        );
+      expect(await claim('last@example.test')).toBe(false);
+      expect(await claim(read!.email)).toBe(true);
     });
 
     it('does not send to an address the guest has just left', async () => {
