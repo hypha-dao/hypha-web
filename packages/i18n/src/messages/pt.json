@@ -6889,10 +6889,10 @@
       "failure": {
         "notReported": "A Hypha nunca soube se sua carteira enviou isto, e o prazo acabou. O nome do link deve estar livre de novo. Verifique a atividade da sua carteira antes de tentar novamente.",
         "timedOut": "Isto não foi concluído a tempo e a Hypha não salvou nada. O nome do link deve estar livre de novo. Verifique a atividade da sua carteira antes de tentar novamente.",
-        "writeFailed": "Seu Space foi criado na rede Base, mas a Hypha não conseguiu salvá-lo. O nome do link deve estar livre de novo. Você pode criá-lo novamente no app.",
+        "writeFailed": "Seu Space não pôde ser salvo por completo. Crie-o de novo no app. O nome do link deve estar livre de novo, e o Space inacabado ficará sem uso.",
         "chainFailed": "Isto não foi concluído e nada foi criado. O nome do link deve estar livre de novo. Você pode tentar novamente no app.",
         "verificationFailed": "O que foi enviado não corresponde ao que você aprovou, por isso a Hypha não salvou nada. O nome do link deve estar livre de novo. Verifique a atividade da sua carteira antes de tentar novamente.",
-        "slugTaken": "Seu Space foi criado na rede Base, mas o nome do link já está ocupado, por isso a Hypha não o salvou. Crie-o de novo no app com outro nome do link.",
+        "slugTaken": "Seu Space não pôde ser salvo, porque o nome do link agora está ocupado. Crie-o de novo no app com outro nome do link. O Space inacabado ficará sem uso.",
         "spaceExists": "Este Space já existe, por isso nada mais foi salvo. Ele pode não aparecer na Hypha. Verifique seus Spaces antes de criá-lo de novo."
       },
       "refused": {

@@ -6887,10 +6887,10 @@
       "failure": {
         "notReported": "Hypha n'a jamais su si ton portefeuille l'avait envoyé, et le délai est dépassé. Le nom de lien devrait être de nouveau libre. Vérifie l'activité de ton portefeuille avant de réessayer.",
         "timedOut": "Cela n'a pas abouti à temps et Hypha n'a rien enregistré. Le nom de lien devrait être de nouveau libre. Vérifie l'activité de ton portefeuille avant de réessayer.",
-        "writeFailed": "Ton Space a été créé sur le réseau Base, mais Hypha n'a pas pu l'enregistrer. Le nom de lien devrait être de nouveau libre. Tu peux le recréer dans l'app.",
+        "writeFailed": "Ton Space n'a pas pu être entièrement enregistré. Crée-le à nouveau dans l'app. Le nom de lien devrait être de nouveau libre, et le Space inachevé restera inutilisé.",
         "chainFailed": "Cela n'a pas abouti et rien n'a été créé. Le nom de lien devrait être de nouveau libre. Tu peux réessayer dans l'app.",
         "verificationFailed": "Ce qui a été envoyé ne correspond pas à ce que tu as approuvé, donc Hypha n'a rien enregistré. Le nom de lien devrait être de nouveau libre. Vérifie l'activité de ton portefeuille avant de réessayer.",
-        "slugTaken": "Ton Space a été créé sur le réseau Base, mais son nom de lien est désormais pris, donc Hypha ne l'a pas enregistré. Recrée-le dans l'app avec un autre nom de lien.",
+        "slugTaken": "Ton Space n'a pas pu être enregistré, car son nom de lien est maintenant pris. Crée-le à nouveau dans l'app avec un autre nom de lien. Le Space inachevé restera inutilisé.",
         "spaceExists": "Ce Space existe déjà, donc rien de plus n'a été enregistré. Il se peut qu'il n'apparaisse pas dans Hypha. Vérifie tes Spaces avant de le recréer."
       },
       "refused": {

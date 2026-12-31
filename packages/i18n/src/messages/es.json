@@ -6904,10 +6904,10 @@
       "failure": {
         "notReported": "Hypha nunca supo si tu billetera lo envió, y el tiempo terminó. El nombre de enlace debería estar libre de nuevo. Revisa la actividad de tu billetera antes de volver a intentarlo.",
         "timedOut": "No se completó a tiempo y Hypha no guardó nada. El nombre de enlace debería estar libre de nuevo. Revisa la actividad de tu billetera antes de volver a intentarlo.",
-        "writeFailed": "Tu Space se creó en la red Base, pero Hypha no pudo guardarlo. El nombre de enlace debería estar libre de nuevo. Puedes crearlo de nuevo en la app.",
+        "writeFailed": "Tu Space no se pudo guardar por completo. Créalo de nuevo en la app. El nombre de enlace debería estar libre de nuevo, y el Space sin terminar quedará sin usar.",
         "chainFailed": "No se completó y no se creó nada. El nombre de enlace debería estar libre de nuevo. Puedes volver a intentarlo en la app.",
         "verificationFailed": "Lo que se envió no coincide con lo que aprobaste, así que Hypha no guardó nada. El nombre de enlace debería estar libre de nuevo. Revisa la actividad de tu billetera antes de volver a intentarlo.",
-        "slugTaken": "Tu Space se creó en la red Base, pero su nombre de enlace ya está ocupado, así que Hypha no lo guardó. Créalo de nuevo en la app con otro nombre de enlace.",
+        "slugTaken": "Tu Space no se pudo guardar porque su nombre de enlace ya está ocupado. Créalo de nuevo en la app con otro nombre de enlace. El Space sin terminar quedará sin usar.",
         "spaceExists": "Este Space ya existe, así que no se guardó nada más. Puede que no aparezca en Hypha. Revisa tus Spaces antes de crearlo de nuevo."
       },
       "refused": {

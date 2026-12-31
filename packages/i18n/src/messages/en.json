@@ -6909,10 +6909,10 @@
       "failure": {
         "notReported": "Hypha never heard whether your wallet sent this, and the time is over. The link name should be free again. Check your wallet activity before you try again.",
         "timedOut": "This did not go through in time, and Hypha saved nothing. The link name should be free again. Check your wallet activity before you try again.",
-        "writeFailed": "Your Space was created on the Base network, but Hypha could not save it. The link name should be free again. You can create it again in the app.",
+        "writeFailed": "Your Space could not be fully saved. Please create it again in the app. The link name should be free again, and the unfinished Space will stay unused.",
         "chainFailed": "This did not go through, and nothing was created. The link name should be free again. You can try again in the app.",
         "verificationFailed": "What was sent does not match what you approved, so Hypha saved nothing. The link name should be free again. Check your wallet activity before you try again.",
-        "slugTaken": "Your Space was created on the Base network, but its link name is now taken, so Hypha did not save it. Create it again in the app with another link name.",
+        "slugTaken": "Your Space could not be saved, because its link name is now taken. Please create it again in the app with another link name. The unfinished Space will stay unused.",
         "spaceExists": "This Space already exists, so nothing more was saved. It may not show in Hypha. Check your Spaces before you create it again."
       },
       "refused": {

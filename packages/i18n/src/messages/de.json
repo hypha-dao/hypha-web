@@ -6890,10 +6890,10 @@
       "failure": {
         "notReported": "Hypha hat nie erfahren, ob deine Wallet dies gesendet hat, und die Zeit ist abgelaufen. Der Linkname sollte wieder frei sein. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
         "timedOut": "Das ist nicht rechtzeitig durchgegangen, und Hypha hat nichts gespeichert. Der Linkname sollte wieder frei sein. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
-        "writeFailed": "Dein Space wurde im Base-Netzwerk erstellt, aber Hypha konnte ihn nicht speichern. Der Linkname sollte wieder frei sein. Du kannst ihn in der App neu erstellen.",
+        "writeFailed": "Dein Space konnte nicht vollständig gespeichert werden. Bitte erstelle ihn in der App neu. Der Linkname sollte wieder frei sein, und der unfertige Space bleibt ungenutzt.",
         "chainFailed": "Das ist nicht durchgegangen, und es wurde nichts erstellt. Der Linkname sollte wieder frei sein. Du kannst es in der App erneut versuchen.",
         "verificationFailed": "Das Gesendete stimmt nicht mit dem überein, was du genehmigt hast, daher hat Hypha nichts gespeichert. Der Linkname sollte wieder frei sein. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
-        "slugTaken": "Dein Space wurde im Base-Netzwerk erstellt, aber sein Linkname ist inzwischen vergeben, daher hat Hypha ihn nicht gespeichert. Erstelle ihn in der App mit einem anderen Linknamen neu.",
+        "slugTaken": "Dein Space konnte nicht gespeichert werden, weil sein Linkname inzwischen vergeben ist. Bitte erstelle ihn in der App mit einem anderen Linknamen neu. Der unfertige Space bleibt ungenutzt.",
         "spaceExists": "Dieser Space existiert bereits, daher wurde nichts weiter gespeichert. Möglicherweise wird er in Hypha nicht angezeigt. Prüfe deine Spaces, bevor du ihn neu erstellst."
       },
       "refused": {

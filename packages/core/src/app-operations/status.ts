@@ -138,7 +138,7 @@ export const OPERATION_ERROR_MESSAGES: Record<OperationErrorCode, string> = {
   timed_out:
     'This did not go through in time, and nothing was saved. The link name should be free again. Check the wallet activity before trying again.',
   slug_taken:
-    'The Space was created on the Base network, but its link name is taken, so it was not saved in Hypha.',
+    'The Space was created on the Base network, but its link name is taken, so it was not saved in Hypha. That Space stays unused.',
   verification_failed:
     'What was sent does not match this operation, so nothing was saved. The link name should be free again. Check the wallet activity before trying again.',
   chain_failed:
@@ -146,7 +146,7 @@ export const OPERATION_ERROR_MESSAGES: Record<OperationErrorCode, string> = {
   space_exists:
     'This Space already exists, so nothing more was saved. It may not show in Hypha.',
   write_failed:
-    'The Space was created on the Base network, but Hypha could not save it. The link name should be free again.',
+    'The Space was created on the Base network, but Hypha could not save it. That Space stays unused. The link name should be free again.',
 };
 
 /** The error an operation shows for its code, or null without one. */
