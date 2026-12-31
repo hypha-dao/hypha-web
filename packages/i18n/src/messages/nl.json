@@ -6406,7 +6406,9 @@
       "scope": "Reikwijdte",
       "inScope": "Binnen de reikwijdte",
       "outOfScope": "Buiten de reikwijdte",
-      "successCriteria": "Succescriteria"
+      "successCriteria": "Succescriteria",
+      "latestUpdates": "Laatste updates",
+      "allUpdates": "Alle updates"
     },
     "settings": {
       "deliverables": "Deliverables",

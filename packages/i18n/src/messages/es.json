@@ -6417,7 +6417,9 @@
       "scope": "Alcance",
       "inScope": "Dentro del alcance",
       "outOfScope": "Fuera del alcance",
-      "successCriteria": "Criterios de éxito"
+      "successCriteria": "Criterios de éxito",
+      "latestUpdates": "Últimas actualizaciones",
+      "allUpdates": "Todas las actualizaciones"
     },
     "settings": {
       "deliverables": "Entregables",

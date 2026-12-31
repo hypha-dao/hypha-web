@@ -6403,7 +6403,9 @@
       "scope": "Umfang",
       "inScope": "Im Umfang",
       "outOfScope": "Außerhalb des Umfangs",
-      "successCriteria": "Erfolgskriterien"
+      "successCriteria": "Erfolgskriterien",
+      "latestUpdates": "Neueste Updates",
+      "allUpdates": "Alle Updates"
     },
     "settings": {
       "deliverables": "Deliverables",

@@ -26,6 +26,13 @@ function formatClock(iso: string): string {
   });
 }
 
+/** The day, for a card that is not under a day heading. */
+function formatDay(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
 function ChangeList({ rows }: { rows: readonly QuestUpdateListRow[] }) {
   return (
     <ul className="space-y-1 text-[13px] leading-relaxed">
@@ -106,11 +113,20 @@ function ChangeEntry({ entry }: { entry: QuestUpdateDetailEntry }) {
   );
 }
 
-export function QuestUpdateCard({ update }: { update: QuestUpdateRecord }) {
+export function QuestUpdateCard({
+  update,
+  showDate = false,
+}: {
+  update: QuestUpdateRecord;
+  /** The Updates tab groups cards by day. Anywhere else the card names it. */
+  showDate?: boolean;
+}) {
   const t = useTranslations('SpaceQuests');
   const entries = questUpdateDetailEntries(update.change);
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const clock = formatClock(update.createdAt);
+  const day = showDate ? formatDay(update.createdAt) : '';
 
   return (
     <div
@@ -145,8 +161,11 @@ export function QuestUpdateCard({ update }: { update: QuestUpdateRecord }) {
               {update.milestoneLabel || `M${update.milestoneOrder}`}
             </span>
           ) : null}
-          <span className="ml-auto text-[11px] text-neutral-11">
-            {formatClock(update.createdAt)}
+          <span
+            className="ml-auto text-[11px] text-neutral-11"
+            data-testid="quest-update-time"
+          >
+            {day && clock ? `${day} · ${clock}` : clock}
           </span>
         </div>
         <div className="flex min-w-0 items-start justify-between gap-2">

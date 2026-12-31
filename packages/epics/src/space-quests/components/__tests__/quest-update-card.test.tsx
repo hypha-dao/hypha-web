@@ -56,6 +56,7 @@ describe('quest update card', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it('uses one card for creation, activation, and edits', () => {
@@ -184,6 +185,24 @@ describe('quest update card', () => {
     );
     expect(body.textContent).not.toContain('**');
     expect(body.textContent).not.toContain('```');
+  });
+
+  it('names the day only where the card is not under a day heading', () => {
+    vi.stubEnv('TZ', 'UTC');
+    const posted = update({
+      id: 9,
+      text: 'Posted',
+      createdAt: '2026-11-09T15:04:00.000Z',
+    });
+    const { rerender } = render(<QuestUpdateCard update={posted} />);
+    expect(screen.getByTestId('quest-update-time').textContent).toMatch(
+      /^3:04\sPM$/,
+    );
+
+    rerender(<QuestUpdateCard update={posted} showDate />);
+    expect(screen.getByTestId('quest-update-time').textContent).toMatch(
+      /^Nov 9 · 3:04\sPM$/,
+    );
   });
 
   it('still shows a link stored on an existing update', () => {
