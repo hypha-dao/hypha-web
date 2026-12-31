@@ -6881,12 +6881,23 @@
       "state": {
         "signing": "Demande de signature à ton portefeuille...",
         "waiting": "Envoyé. En attente de la confirmation du réseau...",
+        "notChecked": "Envoyé, mais le résultat n'a pas encore été vérifié. Rouvre cette page plus tard pour le vérifier. Ne le recrée pas pour l'instant.",
         "done": "Terminé. Ton Space est créé ; tu peux revenir à l'app.",
         "cancelled": "Annulé. Rien n'a été créé.",
+        "expired": "Cette demande est terminée, donc rien n'a été envoyé. Reviens à l'app pour voir si une demande plus récente attend, ou recommence.",
         "unknown": "Ton wallet s'est arrêté avant de confirmer l'envoi. Il ne s'est probablement rien passé, mais vérifie l'activité de ton wallet avant de réessayer.",
         "failed": "Cela n'a pas pu être terminé.",
         "unrecorded": "Ton portefeuille l'a envoyé, mais Hypha n'a pas pu l'enregistrer, donc il ne peut pas être confirmé ici. Vérifie l'activité de ton portefeuille et ne réessaie pas.",
         "elsewhere": "Ceci a été approuvé et attend ton portefeuille, peut-être dans un autre onglet. Termine là-bas ; cette page se met à jour toute seule."
+      },
+      "failure": {
+        "notReported": "Hypha n'a jamais su si ton portefeuille l'avait envoyé, et le délai est dépassé. Le nom de lien devrait être de nouveau libre. Vérifie l'activité de ton portefeuille avant de réessayer.",
+        "timedOut": "Cela n'a pas abouti à temps et Hypha n'a rien enregistré. Le nom de lien devrait être de nouveau libre. Vérifie l'activité de ton portefeuille avant de réessayer.",
+        "writeFailed": "Ton Space n'a pas pu être entièrement enregistré. Crée-le à nouveau dans l'app. Le nom de lien devrait être de nouveau libre, et le Space inachevé restera inutilisé.",
+        "chainFailed": "Cela n'a pas abouti et rien n'a été créé. Le nom de lien devrait être de nouveau libre. Tu peux réessayer dans l'app.",
+        "verificationFailed": "Ce qui a été envoyé ne correspond pas à ce que tu as approuvé, donc Hypha n'a rien enregistré. Le nom de lien devrait être de nouveau libre. Vérifie l'activité de ton portefeuille avant de réessayer.",
+        "slugTaken": "Ton Space n'a pas pu être enregistré, car son nom de lien est maintenant pris. Crée-le à nouveau dans l'app avec un autre nom de lien. Le Space inachevé restera inutilisé.",
+        "spaceExists": "Ce Space existe déjà, donc rien de plus n'a été enregistré. Il se peut qu'il n'apparaisse pas dans Hypha. Vérifie tes Spaces avant de le recréer."
       },
       "refused": {
         "notPending": "Cette demande ne peut plus être approuvée. Reviens à l'app et recommence.",
