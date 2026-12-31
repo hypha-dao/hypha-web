@@ -6387,7 +6387,9 @@
       "scope": "Опфат",
       "inScope": "Во опфат",
       "outOfScope": "Надвор од опфат",
-      "successCriteria": "Критериуми за успех"
+      "successCriteria": "Критериуми за успех",
+      "latestUpdates": "Најнови ажурирања",
+      "allUpdates": "Сите ажурирања"
     },
     "settings": {
       "deliverables": "Испораки",

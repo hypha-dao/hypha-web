@@ -6402,7 +6402,9 @@
       "scope": "Âmbito",
       "inScope": "Dentro do âmbito",
       "outOfScope": "Fora do âmbito",
-      "successCriteria": "Critérios de sucesso"
+      "successCriteria": "Critérios de sucesso",
+      "latestUpdates": "Últimas atualizações",
+      "allUpdates": "Todas as atualizações"
     },
     "settings": {
       "deliverables": "Entregas",

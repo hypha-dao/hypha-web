@@ -6405,7 +6405,9 @@
       "scope": "Omfang",
       "inScope": "Innenfor omfanget",
       "outOfScope": "Utenfor omfanget",
-      "successCriteria": "Suksesskriterier"
+      "successCriteria": "Suksesskriterier",
+      "latestUpdates": "Siste oppdateringer",
+      "allUpdates": "Alle oppdateringer"
     },
     "settings": {
       "deliverables": "Leveranser",

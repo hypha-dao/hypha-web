@@ -1,4 +1,5 @@
 import type { QuestUpdateChange } from '@hypha-platform/core/client';
+import { questRichTextPlain } from './quest-rich-text';
 
 export type QuestUpdateListRow =
   | { kind: 'added'; text: string; label?: string }
@@ -52,6 +53,200 @@ export function questUpdateDisplayText(
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'");
+}
+
+/**
+ * A character the text does not use. A stand-in built from it cannot be
+ * mistaken for something the author wrote.
+ */
+function unusedCharacter(source: string): string | null {
+  for (let code = 0xe000; code <= 0xf8ff; code += 1) {
+    const character = String.fromCharCode(code);
+    if (!source.includes(character)) return character;
+  }
+  return null;
+}
+
+function backtickRun(line: string, index: number): number {
+  let length = 0;
+  while (line[index + length] === '`') length += 1;
+  return length;
+}
+
+/**
+ * Hands each inline code span of a line to `keep` and puts its answer in the
+ * span's place. A span ends at the next run of as many backticks as opened it.
+ */
+function replaceCodeSpans(
+  line: string,
+  keep: (code: string) => string,
+): string {
+  let out = '';
+  let i = 0;
+  while (i < line.length) {
+    if (line[i] === '\\') {
+      out += line.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+    if (line[i] !== '`') {
+      out += line[i];
+      i += 1;
+      continue;
+    }
+    const length = backtickRun(line, i);
+    let close = -1;
+    for (let j = i + length; j < line.length; ) {
+      const run = backtickRun(line, j);
+      if (run === length) {
+        close = j;
+        break;
+      }
+      j += run || 1;
+    }
+    if (close === -1) {
+      out += line.slice(i, i + length);
+      i += length;
+      continue;
+    }
+    out += keep(line.slice(i + length, close));
+    i = close + length;
+  }
+  return out;
+}
+
+/**
+ * Takes the code out of an update: fenced blocks first, then inline spans.
+ * `keep` gets the code without its delimiters and returns what stands in.
+ * A fence is three or more backticks or tildes. The same character, at least
+ * as many times, closes it. A fence that is never closed runs to the end.
+ */
+function replaceCode(source: string, keep: (code: string) => string): string {
+  const out: string[] = [];
+  let fence: { character: string; length: number; lines: string[] } | null =
+    null;
+  for (const line of source.split('\n')) {
+    if (fence) {
+      const closing = /^[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(line)?.[1];
+      if (closing?.[0] === fence.character && closing.length >= fence.length) {
+        out.push(keep(fence.lines.join('\n')));
+        fence = null;
+      } else {
+        fence.lines.push(line);
+      }
+      continue;
+    }
+    // Backticks after the opening run make it inline code in a sentence.
+    const opening = /^[ \t]*(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(line);
+    const run = opening?.[1] ?? opening?.[2];
+    if (run) {
+      fence = { character: run[0] ?? '', length: run.length, lines: [] };
+      continue;
+    }
+    out.push(replaceCodeSpans(line, keep));
+  }
+  if (fence) out.push(keep(fence.lines.join('\n')));
+  return out.join('\n');
+}
+
+const PUNCTUATION = /[\p{P}\p{S}]/u;
+
+function isSpace(character: string | undefined): boolean {
+  return character === undefined || /\s/.test(character);
+}
+
+function isPunctuation(character: string | undefined): boolean {
+  return character !== undefined && PUNCTUATION.test(character);
+}
+
+/**
+ * Takes out the underscores that mark emphasis: `_italic_` reads "italic".
+ * An underscore inside a word (`snake_case`), a doubled one and an escaped one
+ * stay. A pair is looked for on one line only.
+ */
+function removeUnderscoreEmphasis(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => {
+      const marks = new Set<number>();
+      const open: number[] = [];
+      for (let i = 0; i < line.length; i += 1) {
+        if (line[i] === '\\') {
+          i += 1;
+          continue;
+        }
+        if (line[i] !== '_') continue;
+        const before = line[i - 1];
+        const after = line[i + 1];
+        if (before === '_' || after === '_') continue;
+        // Markdown's rule: a mark opens next to the start of a word and
+        // closes next to its end, and does neither between two letters.
+        const atStart =
+          !isSpace(after) &&
+          (!isPunctuation(after) || isSpace(before) || isPunctuation(before));
+        const atEnd =
+          !isSpace(before) &&
+          (!isPunctuation(before) || isSpace(after) || isPunctuation(after));
+        const opener = open[open.length - 1];
+        if (
+          opener !== undefined &&
+          atEnd &&
+          (!atStart || isPunctuation(after))
+        ) {
+          open.pop();
+          marks.add(opener).add(i);
+        } else if (atStart && (!atEnd || isPunctuation(before))) {
+          open.push(i);
+        }
+      }
+      if (marks.size === 0) return line;
+      let out = '';
+      for (let i = 0; i < line.length; i += 1) {
+        if (!marks.has(i)) out += line[i];
+      }
+      return out;
+    })
+    .join('\n');
+}
+
+/**
+ * Doubles a backslash that escapes nothing, so the flattening keeps it: only
+ * a backslash before Markdown punctuation is an escape. `\[QA\]` still
+ * reads "[QA]", and `C:\new\path` stays as typed.
+ */
+function keepLiteralBackslashes(text: string): string {
+  return text.replace(/\\([\s\S]?)/g, (escape, next: string) =>
+    /^[!-/:-@[-`{-~]$/.test(next) ? escape : `\\\\${next}`,
+  );
+}
+
+/**
+ * An update as one line of plain text, for a place too small for its Markdown:
+ * the characters a reader sees, without the marks around them. Code keeps its
+ * characters as typed.
+ */
+export function questUpdateOneLine(value: string | null | undefined): string {
+  const source = (value ?? '').replace(/\r\n/g, '\n');
+  const mark = unusedCharacter(source);
+  const codes: string[] = [];
+  const withoutCode = mark
+    ? replaceCode(source, (code) => `${mark}${codes.push(code) - 1}${mark}`)
+    : source;
+  const flattened = questRichTextPlain(
+    removeUnderscoreEmphasis(
+      keepLiteralBackslashes(withoutCode.replace(/^[ \t]*>[ \t]?/gm, '')),
+    ),
+  );
+  // Every second piece between two marks is the number of a code text.
+  const line = mark
+    ? flattened
+        .split(mark)
+        .map((piece, index) =>
+          index % 2 === 1 ? codes[Number(piece)] ?? '' : piece,
+        )
+        .join('')
+    : flattened;
+  return line.replace(/\s+/g, ' ').trim();
 }
 
 function bulletItems(text: string): string[] {

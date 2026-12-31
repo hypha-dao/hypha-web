@@ -7,12 +7,14 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   QuestRecord,
   QuestStatus,
   QuestTaskRecord,
+  QuestUpdateRecord,
 } from '@hypha-platform/core/client';
 import {
   ActionCapabilitiesProvider,
@@ -131,6 +133,25 @@ function questFixture(): QuestRecord {
     latestUpdateAt: '2026-11-01T00:00:00.000Z',
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-01T00:00:00.000Z',
+  };
+}
+
+function updateFixture(
+  partial: Partial<QuestUpdateRecord> &
+    Pick<QuestUpdateRecord, 'id' | 'text' | 'createdAt'>,
+): QuestUpdateRecord {
+  return {
+    questId: 1,
+    authorPersonId: 7,
+    authorName: 'Ada Lovelace',
+    authorAvatarUrl: null,
+    kind: 'post',
+    origin: { kind: 'app', clientLabel: null },
+    milestoneOrder: null,
+    milestoneLabel: null,
+    links: [],
+    change: null,
+    ...partial,
   };
 }
 
@@ -410,6 +431,7 @@ describe('saved quest helper entry', () => {
     harness.fetchQuestTask.mockReset();
     harness.chatMode = 'coherence';
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   function postedQuest(text: string): QuestRecord {
@@ -555,6 +577,96 @@ describe('saved quest helper entry', () => {
     expect(screen.queryByTestId('quest-overview-goal')).toBeNull();
     expect(screen.queryByTestId('quest-overview-scope')).toBeNull();
     expect(screen.queryByTestId('quest-overview-success')).toBeNull();
+  });
+
+  it('shows the two latest updates on the overview, with a link to all of them', () => {
+    vi.stubEnv('TZ', 'UTC');
+    const base = questFixture();
+    harness.quest = {
+      ...base,
+      health: { ...base.health, updatesThisWeek: 3 },
+      // Stored order is not relied on: the newest two are picked by date.
+      updates: [
+        updateFixture({
+          id: 11,
+          text: 'OLDEST_UPDATE_SENTINEL',
+          createdAt: '2026-11-08T08:00:00.000Z',
+        }),
+        updateFixture({
+          id: 13,
+          authorPersonId: 8,
+          authorName: 'Grace Hopper',
+          text: 'RSVP form is live.\n\n- Reminder email\n- Export as `rsvps.csv`',
+          createdAt: '2026-11-12T09:30:00.000Z',
+        }),
+        updateFixture({
+          id: 12,
+          kind: 'edit_event',
+          text: 'Updated Goal.',
+          createdAt: '2026-11-10T15:04:00.000Z',
+        }),
+      ],
+    };
+    render(<SpaceQuestDetail spaceSlug="sandbox" questSlug="onboarding" />);
+
+    const section = screen.getByTestId('quest-overview-updates');
+    expect(section.querySelector('h2')?.textContent).toBe(
+      'overview.latestUpdates',
+    );
+    const cards = within(section).getAllByTestId('quest-update-card');
+    expect(cards).toHaveLength(2);
+    const [newest, second] = cards as [HTMLElement, HTMLElement];
+
+    expect(newest.textContent).toContain('Grace Hopper');
+    expect(within(newest).getByTestId('quest-update-time').textContent).toMatch(
+      /^Nov 12 · 9:30\sAM$/,
+    );
+    expect(newest.querySelector('p')?.textContent).toBe('RSVP form is live.');
+    expect(
+      [...newest.querySelectorAll('li')].map((item) => item.textContent),
+    ).toEqual(['Reminder email', 'Export as rsvps.csv']);
+
+    expect(second.textContent).toContain('Ada Lovelace');
+    expect(second.textContent).toContain('Updated Goal.');
+    expect(within(second).getByTestId('quest-update-time').textContent).toMatch(
+      /^Nov 10 · 3:04\sPM$/,
+    );
+    expect(screen.queryByText('OLDEST_UPDATE_SENTINEL')).toBeNull();
+
+    const link = within(section).getByTestId('quest-overview-updates-link');
+    expect(link.textContent).toBe('overview.allUpdates');
+    expect(link.getAttribute('href')).toBe(
+      '/en/dho/sandbox/quests/quest/onboarding/updates',
+    );
+    expect(screen.getByTestId('quest-overview-health').textContent).toContain(
+      '3 updates this week',
+    );
+  });
+
+  it('shows one update on the overview when only one was posted', () => {
+    harness.quest = {
+      ...questFixture(),
+      updates: [
+        updateFixture({
+          id: 21,
+          text: 'created the quest',
+          createdAt: '2026-11-08T08:00:00.000Z',
+        }),
+      ],
+    };
+    render(<SpaceQuestDetail spaceSlug="sandbox" questSlug="onboarding" />);
+    const section = screen.getByTestId('quest-overview-updates');
+    expect(within(section).getAllByTestId('quest-update-card')).toHaveLength(1);
+    expect(section.textContent).toContain('created the quest');
+  });
+
+  it('has no updates card on the overview before the first update', () => {
+    harness.quest = { ...questFixture(), updates: [] };
+    render(<SpaceQuestDetail spaceSlug="sandbox" questSlug="onboarding" />);
+    expect(screen.getByTestId('quest-overview-health')).toBeTruthy();
+    expect(screen.queryByTestId('quest-overview-updates')).toBeNull();
+    expect(screen.queryByTestId('quest-overview-updates-link')).toBeNull();
+    expect(screen.queryByTestId('quest-update-card')).toBeNull();
   });
 
   it('shows the deliverables card only after the setting is on or items exist', () => {

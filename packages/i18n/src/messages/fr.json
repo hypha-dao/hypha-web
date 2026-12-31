@@ -6400,7 +6400,9 @@
       "scope": "Périmètre",
       "inScope": "Dans le périmètre",
       "outOfScope": "Hors périmètre",
-      "successCriteria": "Critères de réussite"
+      "successCriteria": "Critères de réussite",
+      "latestUpdates": "Dernières mises à jour",
+      "allUpdates": "Toutes les mises à jour"
     },
     "settings": {
       "deliverables": "Livrables",
