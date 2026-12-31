@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   countHumanMatrixMembers,
   isHyphaBotMatrixIdentity,
+  looksLikePlaceholderMemberLabel,
   looksLikeTechnicalMatrixDisplayName,
   matrixUserIdToCanonicalPrivySub,
   needsHyphaProfileResolutionForMatrixLabel,
@@ -52,6 +53,26 @@ describe('pickUserVisibleMemberLabel', () => {
       ),
     ).toBeNull();
   });
+
+  it('skips "Unknown" and uses the name stored on the mention itself', () => {
+    expect(
+      pickUserVisibleMemberLabel(
+        PROD_MXID,
+        'Unknown',
+        '@Unknown',
+        'Marieke Post',
+      ),
+    ).toBe('Marieke Post');
+  });
+});
+
+describe('looksLikePlaceholderMemberLabel', () => {
+  it('treats Unknown, @Unknown and Unknown member as missing names', () => {
+    expect(looksLikePlaceholderMemberLabel('Unknown')).toBe(true);
+    expect(looksLikePlaceholderMemberLabel('@Unknown')).toBe(true);
+    expect(looksLikePlaceholderMemberLabel('Unknown member')).toBe(true);
+    expect(looksLikePlaceholderMemberLabel('Marieke Post')).toBe(false);
+  });
 });
 
 describe('visibleMatrixMemberName', () => {
@@ -88,6 +109,11 @@ describe('needsHyphaProfileResolutionForMatrixLabel', () => {
     expect(
       needsHyphaProfileResolutionForMatrixLabel('did:privy:cmabc123'),
     ).toBe(true);
+  });
+
+  it('requires Hypha lookup when the roster fell back to Unknown', () => {
+    expect(needsHyphaProfileResolutionForMatrixLabel('Unknown')).toBe(true);
+    expect(needsHyphaProfileResolutionForMatrixLabel('@Unknown')).toBe(true);
   });
 });
 

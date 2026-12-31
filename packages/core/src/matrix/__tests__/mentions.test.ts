@@ -4,7 +4,9 @@ import {
   contentMentionsMatrixUser,
   extractMentionUserIdsFromPlainBody,
   isLikelyMatrixUserId,
+  matrixUserIdFromMatrixToHref,
   mentionsContentFromUserIds,
+  normalizeMentionPlainBody,
   parseMentionUserIdsFromWireContent,
   replacePlainTextMatrixMxidsWithLabels,
 } from '../mentions';
@@ -54,6 +56,58 @@ describe('extractMentionUserIdsFromPlainBody', () => {
 
   it('returns empty when no mentions', () => {
     expect(extractMentionUserIdsFromPlainBody('hello')).toEqual([]);
+  });
+
+  it('reads an id the editor wrapped as <@user:server>', () => {
+    expect(
+      extractMentionUserIdsFromPlainBody('<@ada:example.org> said hi'),
+    ).toEqual(['@ada:example.org']);
+  });
+
+  it('reads a bridged id whose underscores the editor escaped', () => {
+    expect(
+      extractMentionUserIdsFromPlainBody(
+        'hi @prod\\_privy\\_did\\_privy\\_cmpmzzljv00f80cl13hww1t8r:srv1294735.hstgr.cloud please',
+      ),
+    ).toEqual([
+      '@prod_privy_did_privy_cmpmzzljv00f80cl13hww1t8r:srv1294735.hstgr.cloud',
+    ]);
+  });
+});
+
+describe('normalizeMentionPlainBody', () => {
+  it('unwraps <@id> and drops markdown backslashes', () => {
+    expect(
+      normalizeMentionPlainBody(
+        '<@ada:example.org> and @prod\\_privy\\_did:hs',
+      ),
+    ).toBe('@ada:example.org and @prod_privy_did:hs');
+  });
+});
+
+describe('matrixUserIdFromMatrixToHref', () => {
+  it('reads a matrix.to user permalink', () => {
+    expect(matrixUserIdFromMatrixToHref('https://matrix.to/#/@bob:hs')).toBe(
+      '@bob:hs',
+    );
+  });
+
+  it('reads a percent-encoded matrix.to user permalink', () => {
+    expect(
+      matrixUserIdFromMatrixToHref('https://matrix.to/#/%40carol%3Ahs'),
+    ).toBe('@carol:hs');
+  });
+
+  it('rejects a non-user matrix.to link', () => {
+    expect(
+      matrixUserIdFromMatrixToHref('https://matrix.to/#/!room:hs'),
+    ).toBeNull();
+    expect(
+      matrixUserIdFromMatrixToHref('https://matrix.to/#/#alias:hs'),
+    ).toBeNull();
+    expect(
+      matrixUserIdFromMatrixToHref('https://example.com/#/@bob:hs'),
+    ).toBeNull();
   });
 });
 
@@ -137,14 +191,15 @@ describe('replacePlainTextMatrixMxidsWithLabels', () => {
     );
     expect(out).toBe('Hi Alex Prate please review');
   });
-});
 
-describe('replacePlainTextMatrixMxidsWithLabels', () => {
-  it('replaces @mxid tokens with resolved labels', () => {
-    const plain = 'Hi @prod_privy_did_privy_foo:bar:matrix.org please review';
-    const out = replacePlainTextMatrixMxidsWithLabels(plain, (id) =>
-      id.includes('prod_privy') ? 'Alex Prate' : id,
-    );
-    expect(out).toBe('Hi Alex Prate please review');
+  it('names an escaped bridged id', () => {
+    const id =
+      '@prod_privy_did_privy_cmpmzzljv00f80cl13hww1t8r:srv1294735.hstgr.cloud';
+    expect(
+      replacePlainTextMatrixMxidsWithLabels(
+        'hi @prod\\_privy\\_did\\_privy\\_cmpmzzljv00f80cl13hww1t8r:srv1294735.hstgr.cloud ok',
+        (found) => (found === id ? '@Ada Lovelace' : found),
+      ),
+    ).toBe('hi @Ada Lovelace ok');
   });
 });

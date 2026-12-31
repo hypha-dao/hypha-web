@@ -104,6 +104,21 @@ function stemLooksLikeBridgedPrivyLocalpart(stem: string): boolean {
 }
 
 /**
+ * "Unknown" / "Unknown member" (and `@Unknown`) is a stand-in while a profile
+ * is missing, not a person's name. Locale copies of the same placeholder are
+ * handled by callers that already know their i18n string; this catches the
+ * English source string that Matrix and the roster fallback both write.
+ */
+export function looksLikePlaceholderMemberLabel(
+  label: string | undefined | null,
+): boolean {
+  const text = label?.trim() ?? '';
+  if (!text) return true;
+  const stem = displayNameStem(text);
+  return /^unknown(?: member)?$/i.test(stem);
+}
+
+/**
  * First label safe to show in UI for a Matrix member.
  * Never returns bridged Privy slugs, raw MXIDs, or synthetic shortened locals.
  */
@@ -116,6 +131,7 @@ export function pickUserVisibleMemberLabel(
   for (const candidate of candidates) {
     const label = candidate?.trim();
     if (!label) continue;
+    if (looksLikePlaceholderMemberLabel(label)) continue;
     if (!looksLikeTechnicalMatrixDisplayName(label, id)) return label;
   }
   return null;
@@ -163,6 +179,7 @@ export function needsHyphaProfileResolutionForMatrixLabel(
 ): boolean {
   const l = label?.trim() ?? '';
   if (!l) return true;
+  if (looksLikePlaceholderMemberLabel(l)) return true;
   const stem = displayNameStem(l);
   if (/^did:privy:/i.test(stem) || /^did:privy:/i.test(l)) return true;
   if (stemLooksLikeBridgedPrivyLocalpart(stem)) return true;

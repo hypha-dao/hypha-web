@@ -90,4 +90,53 @@ describe('parseSimpleMatrixHtml', () => {
       'https://example.com/bare',
     );
   });
+
+  it('turns a matrix.to user permalink into a mention, using the link text as the name', () => {
+    const { getByTestId, container } = render(
+      <ChatMessageRichText
+        html='<a href="https://matrix.to/#/@prod_privy_did_privy_ada:hs">Marieke Post</a> please review'
+        transformMentionLink={(matrixUserId, displayText) => (
+          <span data-testid="mention-pill">
+            {matrixUserId}:{displayText}
+          </span>
+        )}
+      />,
+    );
+
+    expect(getByTestId('mention-pill').textContent).toBe(
+      '@prod_privy_did_privy_ada:hs:Marieke Post',
+    );
+    expect(container.querySelector('a')).toBeNull();
+  });
+
+  it('turns a percent-encoded matrix.to user permalink into a mention', () => {
+    const { getByTestId } = render(
+      <ChatMessageRichText
+        html='<a href="https://matrix.to/#/%40prod_privy_did_privy_ada%3Ahs">@Ada</a>'
+        transformMentionLink={(matrixUserId, displayText) => (
+          <span data-testid="mention-pill">
+            {matrixUserId}:{displayText}
+          </span>
+        )}
+      />,
+    );
+
+    expect(getByTestId('mention-pill').textContent).toBe(
+      '@prod_privy_did_privy_ada:hs:@Ada',
+    );
+  });
+
+  it('leaves a non-user matrix.to link as a normal anchor', () => {
+    const { container, queryByTestId } = render(
+      <ChatMessageRichText
+        html='<a href="https://matrix.to/#/!room:hs">room</a>'
+        transformMentionLink={() => <span data-testid="mention-pill" />}
+      />,
+    );
+
+    expect(queryByTestId('mention-pill')).toBeNull();
+    expect(
+      container.querySelector('a[href="https://matrix.to/#/!room:hs"]'),
+    ).toBeTruthy();
+  });
 });

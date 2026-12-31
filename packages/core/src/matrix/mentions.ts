@@ -76,18 +76,61 @@ function bodyPlainForMentionExtraction(body: string): string {
 }
 
 /**
+ * TipTap / CommonMark backslash escapes for punctuation (`\_`, `\*`, `\~`).
+ * The composer writes bridged MXIDs this way because `_` is markdown italic.
+ */
+export function unescapeMarkdownPunctuation(text: string): string {
+  if (!text) return '';
+  return text.replace(/\\([\\`*_{}[\]()#+.!|>~-])/g, '$1');
+}
+
+/**
+ * Body as mention scanners see it: `<@user:server>` unwraps and editor
+ * backslash escapes undone, so `@prod\_privy\_did\_privy_x:hs` is an id.
+ */
+export function normalizeMentionPlainBody(body: string): string {
+  if (!body) return '';
+  return unescapeMarkdownPunctuation(body.replace(/<(@[^>\s]+)>/g, '$1'));
+}
+
+/**
+ * MXID from a `matrix.to` user permalink (`https://matrix.to/#/@user:server`
+ * or the percent-encoded form). Null when the href is not a user pill.
+ */
+export function matrixUserIdFromMatrixToHref(
+  href: string | null | undefined,
+): string | null {
+  const raw = href?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.hostname.toLowerCase() !== 'matrix.to') return null;
+    const fragment = url.hash.replace(/^#\/?/, '').split(/[?#]/)[0] ?? '';
+    if (!fragment) return null;
+    const decoded = decodeURIComponent(fragment).trim();
+    // User permalinks are `@user:server`. Rooms (`!id:server`) and aliases
+    // (`#alias:server`) must not become mention pills.
+    if (!decoded.startsWith('@')) return null;
+    return isLikelyMatrixUserId(decoded) ? decoded : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Deduped `@user:homeserver` IDs found in plaintext (composer or Matrix body).
  */
 export function extractMentionUserIdsFromPlainBody(plain: string): string[] {
+  const scanned = normalizeMentionPlainBody(plain);
   const out: string[] = [];
   const seen = new Set<string>();
   let m: RegExpExecArray | null;
   const re = new RegExp(MATRIX_MXID_IN_PLAIN_TEXT.source, 'g');
-  while ((m = re.exec(plain)) !== null) {
+  while ((m = re.exec(scanned)) !== null) {
     const rawMid = m[1] ?? '';
     const mid = normalizePlainTextMxidCaptureFromMatch(
       rawMid,
-      plain,
+      scanned,
       m.index,
       m[0].length,
     );
@@ -109,27 +152,28 @@ export function replacePlainTextMatrixMxidsWithLabels(
   plain: string,
   resolveLabel: (matrixUserId: string) => string,
 ): string {
-  if (!plain.trim()) return plain;
+  const scanned = normalizeMentionPlainBody(plain);
+  if (!scanned.trim()) return scanned;
   let out = '';
   let lastIndex = 0;
   const re = new RegExp(MATRIX_MXID_IN_PLAIN_TEXT.source, 'g');
   let m: RegExpExecArray | null;
-  while ((m = re.exec(plain)) !== null) {
+  while ((m = re.exec(scanned)) !== null) {
     const rawMid = m[1] ?? '';
     const mid = normalizePlainTextMxidCaptureFromMatch(
       rawMid,
-      plain,
+      scanned,
       m.index,
       m[0].length,
     );
     const full = `@${mid}`;
     if (!isLikelyMatrixUserId(full)) continue;
-    out += plain.slice(lastIndex, m.index);
+    out += scanned.slice(lastIndex, m.index);
     const label = resolveLabel(full).trim();
     out += label && label !== full ? label : m[0];
     lastIndex = m.index + m[0].length;
   }
-  out += plain.slice(lastIndex);
+  out += scanned.slice(lastIndex);
   return out;
 }
 

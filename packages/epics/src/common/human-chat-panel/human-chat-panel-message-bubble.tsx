@@ -38,6 +38,7 @@ import {
   MATRIX_MXID_IN_PLAIN_TEXT,
   chatMarkupLooksFormatted,
   chatMarkupToHtml,
+  normalizeMentionPlainBody,
   normalizePlainTextMxidCaptureFromMatch,
   useMatrix,
   usePersonBySub,
@@ -67,6 +68,7 @@ import { ChatMessageRichText } from './parse-simple-matrix-html';
 import { questHelperMentionPill } from './human-chat-display-mention';
 import {
   isHyphaBotMatrixIdentity,
+  looksLikePlaceholderMemberLabel,
   matrixMemberDisplayLabelFromRoom,
   matrixUserIdToCanonicalPrivySub,
   needsHyphaProfileResolutionForMatrixLabel,
@@ -1195,6 +1197,7 @@ function omitPlaceholderLabel(
 ): string {
   const text = label?.trim() ?? '';
   if (!text || text === placeholder.trim()) return '';
+  if (looksLikePlaceholderMemberLabel(text)) return '';
   return text;
 }
 
@@ -1435,13 +1438,26 @@ function renderPlainUrlLink(href: string, key: string): ReactNode {
 function MxidMentionPill({
   fullMxid,
   syncLabel,
+  mentionDisplayName,
   viewerMentionTintRow,
 }: {
   fullMxid: string;
   syncLabel: string;
+  /** Link text or other name stored on the mention itself (HTML pill, markdown). */
+  mentionDisplayName?: string;
   viewerMentionTintRow: boolean;
 }) {
-  const needsProfile = needsHyphaProfileForMatrixLabel(syncLabel, fullMxid);
+  const t = useTranslations('HumanChatPanel');
+  const unknownMemberLabel = t('unknownMember');
+  const rosterVisible = omitPlaceholderLabel(syncLabel, unknownMemberLabel);
+  const mentionVisible = omitPlaceholderLabel(
+    mentionDisplayName,
+    unknownMemberLabel,
+  );
+  const needsProfile = needsHyphaProfileForMatrixLabel(
+    rosterVisible || mentionVisible,
+    fullMxid,
+  );
   const canonicalSub = needsProfile
     ? matrixUserIdToCanonicalPrivySub(fullMxid) ?? undefined
     : undefined;
@@ -1453,25 +1469,41 @@ function MxidMentionPill({
     sub: linkedSub ?? canonicalSub ?? undefined,
   });
 
-  const t = useTranslations('HumanChatPanel');
+  const immediateLabel = pickUserVisibleMemberLabel(
+    fullMxid,
+    mentionVisible,
+    rosterVisible,
+  );
   const displayLabel = useMemo(() => {
     if (isHyphaBotMatrixIdentity(fullMxid, syncLabel)) {
       // Picker and chip stay "AI Agents". Specialist names are reply attribution.
       return botMentionChipText(t('agentMentionLabel'));
     }
     const fromPerson = person ? formatPersonDisplayName(person) : '';
-    const visible = visibleMatrixMemberName(fullMxid, fromPerson, syncLabel);
-    if (!visible) return '';
-    return visible.startsWith('@') ? visible : `@${visible}`;
-  }, [person, syncLabel, fullMxid, t]);
+    const visible = pickUserVisibleMemberLabel(
+      fullMxid,
+      fromPerson,
+      mentionVisible,
+      rosterVisible,
+    );
+    if (visible) return visible.startsWith('@') ? visible : `@${visible}`;
+    return `@${unknownMemberLabel}`;
+  }, [
+    person,
+    mentionVisible,
+    rosterVisible,
+    fullMxid,
+    syncLabel,
+    t,
+    unknownMemberLabel,
+  ]);
 
-  const loading =
+  const lookupsPending =
     needsProfile &&
-    (loadingLink ||
-      (Boolean(linkedSub ?? canonicalSub) && loadingPerson) ||
-      !displayLabel.trim());
-
-  if (loading) {
+    (loadingLink || (Boolean(linkedSub ?? canonicalSub) && loadingPerson));
+  // A name already on the mention (HTML pill text) shows immediately; otherwise
+  // wait for the Hypha profile rather than painting "@Unknown".
+  if (lookupsPending && !immediateLabel) {
     return (
       <Skeleton
         className="inline-block rounded align-baseline"
@@ -1500,7 +1532,9 @@ export function renderTextWithMentions(
   memberUserIds: readonly string[] = [],
   options: { linkUrls?: boolean } = {},
 ): React.ReactNode[] {
-  const segments = splitPlainTextMatrixMentions(text);
+  const segments = splitPlainTextMatrixMentions(
+    normalizeMentionPlainBody(text),
+  );
   const localHandleRe = /(^|[^\w.+-])@([^\s@]{1,100}?)(?=\s|$|[.,!?;:])/g;
 
   const mapPlainFragmentWithMentionsOnly = (
@@ -2469,6 +2503,14 @@ export function HumanChatPanelMessageBubble({
                       { linkUrls: false },
                     )
                   }
+                  transformMentionLink={(matrixUserId, displayText) => (
+                    <MxidMentionPill
+                      fullMxid={matrixUserId}
+                      syncLabel={bodyResolveMx(matrixUserId).trim()}
+                      mentionDisplayName={displayText}
+                      viewerMentionTintRow={highlightMentionForViewer}
+                    />
+                  )}
                 />
               </div>
             ) : jumboLayout.mode === 'jumbo' ? (
