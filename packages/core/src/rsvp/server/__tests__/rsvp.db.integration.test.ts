@@ -92,7 +92,7 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
   };
 
   beforeAll(() => {
-    vi.stubEnv('PERSONAL_DATA_KEY', 'a1'.repeat(32));
+    vi.stubEnv('PERSONAL_DATA_ENCRYPTION_KEY', 'a1'.repeat(32));
     vi.stubEnv('INTERNAL_JWT_SECRET', 'test-secret-at-least-32-bytes-long!!');
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://app.example.test');
     pool = new Pool({ connectionString: TEST_DB_URL });

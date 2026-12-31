@@ -7332,7 +7332,7 @@
     },
     "organiser": {
       "title": "Only organisers see this.",
-      "download": "Download RSVPs (CSV)",
+      "download": "Download registrations (CSV)",
       "downloading": "Preparing the file…",
       "failed": "The file could not be downloaded. Please try again."
     },
@@ -7371,8 +7371,8 @@
         "unauthorized": "Your session has ended. Sign in again to finish.",
         "later": "This is taking longer than usual. Try again now, or come back to this page later."
       },
-      "emailTaken": "Your place is saved and the event emails will come to this address. This email already has a Hypha profile made with another sign-in, so this RSVP isn’t linked to it.",
-      "emailTakenOther": "Your place is saved. Your account’s email already has a Hypha profile made with another sign-in, so this RSVP isn’t linked to it.",
+      "emailTaken": "Your place is saved and the event emails will come to this address. This email already has a Hypha profile made with another sign-in, so this registration isn’t linked to it.",
+      "emailTakenOther": "Your place is saved. Your account’s email already has a Hypha profile made with another sign-in, so this registration isn’t linked to it.",
       "noEmail": "Your place is saved. If you would also like a Hypha profile, you can create one in Hypha."
     },
     "errors": {

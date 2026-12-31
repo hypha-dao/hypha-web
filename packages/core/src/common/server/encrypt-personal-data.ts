@@ -8,7 +8,7 @@ import {
 
 /**
  * Personal data encrypted before it is stored, for a reader of the database who does not run the
- * app. The key comes from `PERSONAL_DATA_KEY`, a secret of its own: `INTERNAL_JWT_SECRET` only
+ * app. The key comes from `PERSONAL_DATA_ENCRYPTION_KEY`, a secret of its own: `INTERNAL_JWT_SECRET` only
  * signs links, so it can be changed at any time, while changing this one makes the stored values
  * unreadable. Every deployment that uses the same database needs the same value.
  */
@@ -18,10 +18,10 @@ const TAG_BYTES = 16;
 
 /** `purpose` gives each kind of data its own key. */
 function keyFor(purpose: string): Buffer {
-  const secret = process.env.PERSONAL_DATA_KEY;
+  const secret = process.env.PERSONAL_DATA_ENCRYPTION_KEY;
   if (!secret || !/^[0-9a-f]{64}$/i.test(secret))
     throw new Error(
-      'PERSONAL_DATA_KEY is missing or not 64 hex characters (openssl rand -hex 32)',
+      'PERSONAL_DATA_ENCRYPTION_KEY is missing or not 64 hex characters (openssl rand -hex 32)',
     );
   return Buffer.from(
     hkdfSync(

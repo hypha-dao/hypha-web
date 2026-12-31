@@ -11,7 +11,7 @@ const place = { purpose: 'test-email', owner: '7:did:privy:guest' };
 const EMAIL = 'guest@example.test';
 
 beforeEach(() => {
-  vi.stubEnv('PERSONAL_DATA_KEY', 'a1'.repeat(32));
+  vi.stubEnv('PERSONAL_DATA_ENCRYPTION_KEY', 'a1'.repeat(32));
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -38,16 +38,16 @@ describe('personal data', () => {
       stored.slice(0, 10) + (stored[10] === 'A' ? 'B' : 'A') + stored.slice(11);
     for (const value of [changed, EMAIL, '', 'v1.', 'v1.AAAA', `${stored}.x`])
       expect(decryptPersonalData(value, place)).toBeNull();
-    vi.stubEnv('PERSONAL_DATA_KEY', 'b2'.repeat(32));
+    vi.stubEnv('PERSONAL_DATA_ENCRYPTION_KEY', 'b2'.repeat(32));
     expect(decryptPersonalData(stored, place)).toBeNull();
   });
 
   it.each(['', 'short', 'z'.repeat(64)])(
     'is never stored without a good key (%j)',
     (key) => {
-      vi.stubEnv('PERSONAL_DATA_KEY', key);
+      vi.stubEnv('PERSONAL_DATA_ENCRYPTION_KEY', key);
       expect(() => encryptPersonalData(EMAIL, place)).toThrow(
-        'PERSONAL_DATA_KEY',
+        'PERSONAL_DATA_ENCRYPTION_KEY',
       );
     },
   );
