@@ -7292,6 +7292,7 @@
         "invalid_email": "Vul een geldig e-mailadres in.",
         "email_link_too_soon": "Wacht een minuut voordat je weer een link aanvraagt.",
         "email_link_limit": "We kunnen nu geen links meer sturen. Probeer het morgen opnieuw of neem contact op met support.",
+        "email_link_max": "Je hebt het maximale aantal links voor deze aanmelding bereikt. Neem contact op met support.",
         "email_link_not_sent": "De link kon niet worden verstuurd. Probeer het opnieuw."
       }
     },

@@ -187,7 +187,7 @@ function Fields({ rsvp, email }: { rsvp: RsvpState; email?: string }) {
           </>
         ) : null}
         {/* Of a saved RSVP it is changed there, unless it was typed before we knew of it. */}
-        {!rsvp.me?.registration || !values.useAccountEmail ? (
+        {!rsvp.me?.registration || rsvp.emailChosen ? (
           <EmailChoice rsvp={rsvp} accountEmail={email} />
         ) : null}
         <fieldset className="rsvp-field">

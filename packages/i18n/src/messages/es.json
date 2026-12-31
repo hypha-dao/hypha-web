@@ -7303,6 +7303,7 @@
         "invalid_email": "Escribe una dirección de correo válida.",
         "email_link_too_soon": "Espera un minuto antes de pedir otro enlace.",
         "email_link_limit": "Por ahora no podemos enviar más enlaces. Inténtalo de nuevo mañana o contacta con soporte.",
+        "email_link_max": "Has alcanzado el límite de enlaces para esta inscripción. Contacta con soporte.",
         "email_link_not_sent": "No pudimos enviar el enlace. Inténtalo de nuevo."
       }
     },

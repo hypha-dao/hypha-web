@@ -792,9 +792,47 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       await aMinuteLater();
       expect(await choose('guest', { email: OTHER })).toEqual({
         ok: false,
-        error: 'email_link_limit',
+        error: 'email_link_max',
       });
       expect(links).toHaveLength(10);
+    });
+
+    it('loses nothing when the new address is refused or its link is not sent', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await save('guest');
+      await choose('guest', { email: OTHER });
+      await open(links[0]!.token);
+      await deliver();
+      await aMinuteLater();
+      const [before] = await rowsOf('guest');
+      await save('guest', { emailChoice: 'other' });
+      expect(await choose('guest', { email: 'a..b@example.test' })).toEqual({
+        ok: false,
+        error: 'invalid_email',
+      });
+      // As often as they like: a link not sent does not count.
+      for (let n = 0; n < 12; n += 1)
+        expect(
+          await setMyRsvpEmail(
+            {
+              eventSlug: 'episode',
+              sub: 'rsvp-test-guest',
+              body: { email: 'third@example.test' },
+            },
+            {
+              takeSlot: async () => true,
+              send: async () => {
+                throw new Error('refused');
+              },
+            },
+            ctx,
+          ),
+        ).toEqual({ ok: false, error: 'email_link_not_sent' });
+      log.mockRestore();
+      const [after] = await rowsOf('guest');
+      expect(after).toEqual({ ...before, updated_at: after.updated_at });
+      await deliver();
+      expect(sent).toHaveLength(1);
     });
 
     it('does not send to an address the guest has just left', async () => {

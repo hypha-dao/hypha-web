@@ -14,12 +14,13 @@ import { localiseRsvpForm, pickRsvpLang } from '../form';
 import type { MyRsvp } from '../types';
 import { rsvpEmailBodySchema } from '../validation';
 import {
-  dropEmailLink,
   EMAIL_LINK_GAP_MS,
   EMAIL_LINK_MAX,
+  leaveEmail,
   saveConfirmedEmail,
   startEmailLink,
   takeAccountEmail,
+  undoEmailLink,
 } from './mutations';
 import {
   findRsvpEventById,
@@ -100,7 +101,7 @@ export async function setMyRsvpEmail(
 
   const at = new Date();
   const { emailLinkCount, emailLinkSentAt } = registration;
-  if (emailLinkCount >= EMAIL_LINK_MAX) return fail('email_link_limit');
+  if (emailLinkCount >= EMAIL_LINK_MAX) return fail('email_link_max');
   if (
     emailLinkSentAt &&
     at.getTime() - emailLinkSentAt.getTime() < EMAIL_LINK_GAP_MS
@@ -128,9 +129,10 @@ export async function setMyRsvpEmail(
       'rsvp: could not send a confirmation link:',
       error instanceof Error ? error.name : 'unknown error',
     );
-    await dropEmailLink({ nonce }, { db });
+    await undoEmailLink({ nonce, before: registration }, { db });
     return fail('email_link_not_sent');
   }
+  await leaveEmail({ nonce }, { db });
   return answer();
 }
 

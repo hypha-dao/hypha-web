@@ -35,10 +35,9 @@ export type UpsertRsvpInput = Pick<
    * What a save does to the address of an RSVP that exists:
    *   - `account`: the sign-in's address, or none when it has none. A waiting link stops working;
    *   - `refresh`: the same, but only while the address comes from the sign-in;
-   *   - `other`: the guest wants another one: the sign-in's goes, one they proved stays;
    *   - `keep`: nothing.
    */
-  emailChange: 'account' | 'refresh' | 'other' | 'keep';
+  emailChange: 'account' | 'refresh' | 'keep';
 };
 
 /** The value this statement tried to insert, inside ON CONFLICT DO UPDATE. */
@@ -96,11 +95,6 @@ function emailColumns(change: UpsertRsvpInput['emailChange']) {
         email: sql`CASE WHEN ${fromAccount} THEN ${incoming(t.email)} ELSE ${
           t.email
         } END`,
-      };
-    case 'other':
-      return {
-        email: sql`CASE WHEN ${fromAccount} THEN NULL ELSE ${t.email} END`,
-        emailSource: sql`CASE WHEN ${fromAccount} THEN NULL ELSE ${t.emailSource} END`,
       };
     case 'account':
       return {
@@ -220,8 +214,8 @@ export const EMAIL_LINK_GAP_MS = 60_000;
 export const EMAIL_LINK_MAX = 10;
 
 /**
- * Make `nonce` the RSVP's only working link. The guest left the last address, so it goes now. False,
- * and nothing changed, when a limit is reached: checked here too, for two requests at once.
+ * Make `nonce` the RSVP's only working link. False, and nothing changed, when a limit is reached:
+ * checked here too, for two requests at once. The last address stays until the link is sent.
  */
 export async function startEmailLink(
   { nonce, at, ...own }: Own & { nonce: string; at: Date },
@@ -231,9 +225,6 @@ export async function startEmailLink(
   const rows = await db
     .update(t)
     .set({
-      email: null,
-      emailSource: null,
-      ...forNewAddress,
       emailLinkNonce: nonce,
       emailLinkSentAt: at,
       emailLinkCount: sql`${t.emailLinkCount} + 1`,
@@ -252,15 +243,42 @@ export async function startEmailLink(
   return rows.length > 0;
 }
 
-/** A link that could not be sent: the guest can ask for another one at once. */
-export async function dropEmailLink(
+/** The link is sent: the guest left the last address. Nothing when the link was already used. */
+export async function leaveEmail(
   { nonce }: { nonce: string },
   { db }: DbConfig,
 ): Promise<void> {
   const t = rsvpRegistrations;
   await db
     .update(t)
-    .set({ emailLinkNonce: null, emailLinkSentAt: null })
+    .set({
+      email: null,
+      emailSource: null,
+      ...forNewAddress,
+      emailLinkNonce: nonce,
+    })
+    .where(eq(t.emailLinkNonce, nonce));
+}
+
+/** A link that could not be sent does not count, and what was there before it works again. */
+export async function undoEmailLink(
+  {
+    nonce,
+    before,
+  }: {
+    nonce: string;
+    before: Pick<RsvpRegistration, 'emailLinkNonce' | 'emailLinkSentAt'>;
+  },
+  { db }: DbConfig,
+): Promise<void> {
+  const t = rsvpRegistrations;
+  await db
+    .update(t)
+    .set({
+      emailLinkNonce: before.emailLinkNonce,
+      emailLinkSentAt: before.emailLinkSentAt,
+      emailLinkCount: sql`${t.emailLinkCount} - 1`,
+    })
     .where(eq(t.emailLinkNonce, nonce));
 }
 

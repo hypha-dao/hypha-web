@@ -7291,6 +7291,7 @@
         "invalid_email": "Skriv inn en gyldig e-postadresse.",
         "email_link_too_soon": "Vent et minutt før du ber om en ny lenke.",
         "email_link_limit": "Vi kan ikke sende flere lenker akkurat nå. Prøv igjen i morgen, eller kontakt brukerstøtte.",
+        "email_link_max": "Du har nådd grensen for antall lenker for denne påmeldingen. Kontakt brukerstøtte.",
         "email_link_not_sent": "Vi kunne ikke sende lenken. Prøv igjen."
       }
     },

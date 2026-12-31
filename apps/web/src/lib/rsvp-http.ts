@@ -19,6 +19,7 @@ const STATUS: Record<RsvpErrorCode, number> = {
   no_account_email: 409,
   email_link_too_soon: 429,
   email_link_limit: 429,
+  email_link_max: 429,
   email_link_not_sent: 503,
   not_organiser: 403,
 };

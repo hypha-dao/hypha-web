@@ -9,7 +9,8 @@ const mocks = vi.hoisted(() => ({
   findRsvpPerson: vi.fn(),
   takeAccountEmail: vi.fn(),
   startEmailLink: vi.fn(),
-  dropEmailLink: vi.fn(),
+  leaveEmail: vi.fn(),
+  undoEmailLink: vi.fn(),
   saveConfirmedEmail: vi.fn(),
   findPrivyVerifiedEmail: vi.fn(),
 }));
@@ -186,7 +187,7 @@ describe('setMyRsvpEmail', () => {
       { emailLinkSentAt: new Date(NOW.getTime() - 59_999) },
       'email_link_too_soon',
     ],
-    ['ten times', { emailLinkCount: 10 }, 'email_link_limit'],
+    ['ten times', { emailLinkCount: 10 }, 'email_link_max'],
   ])('changes nothing when a link was sent %s', async (_when, over, error) => {
     mocks.findRsvpRegistration.mockResolvedValue(row(over));
     expect(await set({ email: OTHER })).toEqual({ ok: false, error });
@@ -232,9 +233,11 @@ describe('setMyRsvpEmail', () => {
       ok: false,
       error: 'email_link_not_sent',
     });
-    expect(mocks.dropEmailLink.mock.calls[0]![0].nonce).toBe(
-      mocks.startEmailLink.mock.calls[0]![0].nonce,
-    );
+    expect(mocks.undoEmailLink.mock.calls[0]![0]).toMatchObject({
+      nonce: mocks.startEmailLink.mock.calls[0]![0].nonce,
+      before: { emailLinkNonce: null, emailLinkSentAt: null },
+    });
+    expect(mocks.leaveEmail).not.toHaveBeenCalled();
     expect(JSON.stringify(log.mock.calls)).not.toContain(OTHER);
   });
 

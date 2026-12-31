@@ -656,7 +656,7 @@ describe('saveMyRsvp', () => {
     expect(await save({ ...body, emailChoice: 'other' })).toMatchObject({
       ok: true,
     });
-    expect(savedInput()).toMatchObject({ email: null, emailChange: 'other' });
+    expect(savedInput()).toMatchObject({ email: null, emailChange: 'keep' });
     expect(mocks.findPrivyVerifiedEmail).not.toHaveBeenCalled();
   });
 

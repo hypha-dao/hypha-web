@@ -407,7 +407,7 @@ export function useRsvp({
           // Left out, a saved RSVP keeps the address it has.
           ...(!sent.useAccountEmail
             ? { emailChoice: 'other' as const }
-            : registration
+            : registration && !chosen.current.has('useAccountEmail')
             ? {}
             : { emailChoice: 'account' as const }),
           lang: shown.lang,
@@ -711,7 +711,9 @@ export function useRsvp({
       !typed.useAccountEmail ||
       (Boolean(account.accountId) &&
         !account.email &&
-        !now.current.me?.registration);
+        // Not known yet: the field is off then, and the saved RSVP asks.
+        now.current.me !== null &&
+        !now.current.me.registration);
     const missing: RsvpNameErrors = {
       ...(needsName ? nameErrors(typed) : {}),
       ...(asksEmail && !looksLikeEmail(typed.email) ? { email: true } : {}),
@@ -758,6 +760,8 @@ export function useRsvp({
     setEmail: (input: RsvpEmailInput) => void setEmail(input),
     linkSentTo,
     emailProblem,
+    /** The guest used the choice of the event emails on this form. */
+    emailChosen: chosen.current.has('useAccountEmail'),
     signIn,
     checkAgain: () => void check(),
     /** Leave this account and open sign-in again, with the answers kept. */

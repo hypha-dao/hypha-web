@@ -291,7 +291,8 @@ async function emailForSave(
   choice: 'account' | 'other' | undefined,
   existing: RsvpRegistration | null,
 ): Promise<Pick<UpsertRsvpInput, 'email' | 'emailChange'> | null> {
-  if (choice === 'other') return { email: null, emailChange: 'other' };
+  // What is saved stays until the link to the other one is sent (`setMyRsvpEmail`).
+  if (choice === 'other') return { email: null, emailChange: 'keep' };
   // A page from before this choice, or a guest who did not touch it.
   const untouched = choice === undefined && existing !== null;
   if (untouched && existing.emailSource !== 'account')

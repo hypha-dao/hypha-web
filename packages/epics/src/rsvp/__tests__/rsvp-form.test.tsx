@@ -1519,4 +1519,40 @@ describe('where the event emails go', () => {
     expect(api.save.mock.calls[0]![0]).not.toHaveProperty('emailChoice');
     expect(api.setEmail).not.toHaveBeenCalled();
   });
+
+  it('goes back to the account’s when the box is ticked again on purpose', async () => {
+    api.save.mockResolvedValue(ok(saved()));
+    const page = await show();
+    typeNames();
+    fireEvent.click(ownEmail());
+    type('Email for the event emails', OTHER);
+    page.unmount();
+    // Signed in meanwhile, with an RSVP that has another address.
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(
+      ok(saved({}, { email: 'b@example.com', emailStatus: 'confirmed' })),
+    );
+    await show();
+    fireEvent.click(ownEmail());
+    expect(ownEmail().checked).toBe(true);
+    await press('Save changes');
+    expect(api.save.mock.calls[0]![0]).toMatchObject({
+      emailChoice: 'account',
+    });
+    expect(api.setEmail).not.toHaveBeenCalled();
+  });
+
+  it('never requires a field that is off', async () => {
+    signedIn(undefined);
+    api.me.mockResolvedValueOnce(no('network')).mockResolvedValue(ok(NOBODY));
+    api.save.mockResolvedValue(ok(none()));
+    await show();
+    expect(emailField().disabled).toBe(true);
+    typeNames();
+    await press('Count me in');
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(
+      screen.getByText('Where should we send the event emails?'),
+    ).toBeTruthy();
+  });
 });

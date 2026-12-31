@@ -7286,6 +7286,7 @@
         "invalid_email": "Saisissez une adresse e-mail valide.",
         "email_link_too_soon": "Attendez une minute avant de demander un autre lien.",
         "email_link_limit": "Nous ne pouvons pas envoyer d’autres liens pour le moment. Réessayez demain ou contactez l’assistance.",
+        "email_link_max": "Vous avez atteint la limite de liens pour cette inscription. Veuillez contacter l’assistance.",
         "email_link_not_sent": "Le lien n’a pas pu être envoyé. Veuillez réessayer."
       }
     },

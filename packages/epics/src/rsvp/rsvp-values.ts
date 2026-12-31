@@ -30,6 +30,7 @@ export const RSVP_CHOICES = [
   'attendance',
   'contactConsent',
   'participantsConsent',
+  'useAccountEmail',
 ] as const;
 export type RsvpChoice = (typeof RSVP_CHOICES)[number];
 
@@ -79,7 +80,6 @@ export function overSaved(
     ...saved,
     firstName: typed.firstName,
     lastName: typed.lastName,
-    useAccountEmail: typed.useAccountEmail,
     email: typed.email,
     answers: seen ? typed.answers : { ...saved.answers, ...typed.answers },
     ...Object.fromEntries(

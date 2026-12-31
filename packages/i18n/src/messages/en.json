@@ -7308,6 +7308,7 @@
         "invalid_email": "Please enter a valid email address.",
         "email_link_too_soon": "Please wait a minute before asking for another link.",
         "email_link_limit": "We cannot send more links for now. Try again tomorrow, or contact support.",
+        "email_link_max": "You have reached the limit of links for this registration. Please contact support.",
         "email_link_not_sent": "We could not send the link. Please try again."
       }
     },

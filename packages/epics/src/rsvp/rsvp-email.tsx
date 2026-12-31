@@ -64,6 +64,7 @@ const PROBLEMS = new Set([
   'invalid_email',
   'email_link_too_soon',
   'email_link_limit',
+  'email_link_max',
   'email_link_not_sent',
 ]);
 const SHARED_PROBLEMS = new Set([

@@ -7289,6 +7289,7 @@
         "invalid_email": "Bitte gib eine gültige E-Mail-Adresse ein.",
         "email_link_too_soon": "Bitte warte eine Minute, bevor du einen weiteren Link anforderst.",
         "email_link_limit": "Wir können im Moment keine weiteren Links schicken. Versuche es morgen noch einmal oder wende dich an den Support.",
+        "email_link_max": "Du hast die Höchstzahl an Links für diese Anmeldung erreicht. Bitte wende dich an den Support.",
         "email_link_not_sent": "Der Link konnte nicht verschickt werden. Bitte versuche es noch einmal."
       }
     },
