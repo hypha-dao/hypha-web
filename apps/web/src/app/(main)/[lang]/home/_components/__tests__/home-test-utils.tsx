@@ -249,6 +249,88 @@ export function homePlatformSignal(
   };
 }
 
+/** The catalogue tokens My wallet lists, by the symbol the wallet gives them. */
+const WALLET_TOKEN = {
+  USDC: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+  EURC: '0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42',
+  WETH: '0x4200000000000000000000000000000000000006',
+  HYPHA: '0x8b93862835C36e9689E9bb1Ab21De3982e266CD3',
+} as const;
+
+/** A row of the wallet's assets response: `usdEqual` is balance times price. */
+export function homeWalletAsset(
+  symbol: keyof typeof WALLET_TOKEN,
+  value: number,
+  tokenPrice: number,
+) {
+  return {
+    symbol,
+    name: symbol,
+    icon: `/placeholder/${symbol.toLowerCase()}.svg`,
+    address: WALLET_TOKEN[symbol] as string,
+    value,
+    tokenPrice,
+    usdEqual: value * tokenPrice,
+  };
+}
+
+/** A wallet with all four tokens, HYPHA at its fixed rate of 0.25 USD. */
+export function homeWalletAssets() {
+  return [
+    homeWalletAsset('HYPHA', 1200, 0.25),
+    homeWalletAsset('USDC', 150.5, 1),
+    homeWalletAsset('EURC', 40, 1.1),
+    homeWalletAsset('WETH', 0.5, 3000),
+  ];
+}
+
+type WalletState = {
+  /** The signed-in profile: undefined while it loads, as `useMe` gives it. */
+  person: { slug: string; address?: string | null } | null | undefined;
+  personLoading: boolean;
+  assets: ReturnType<typeof homeWalletAsset>[];
+  error: unknown;
+  isLoading: boolean;
+  /** What each render asked the wallet request for. */
+  asked: Array<{ personSlug?: string; refreshInterval?: number }>;
+  retried: number;
+};
+
+/** What My wallet reads in a test. Reset with `resetHomeWallet`. */
+export const homeWallet: WalletState = {
+  person: undefined,
+  personLoading: false,
+  assets: [],
+  error: null,
+  isLoading: false,
+  asked: [],
+  retried: 0,
+};
+
+export function resetHomeWallet(overrides: Partial<WalletState> = {}) {
+  Object.assign(homeWallet, {
+    person: {
+      slug: 'vlad',
+      address: '0x1111111111111111111111111111111111111111',
+    },
+    personLoading: false,
+    assets: homeWalletAssets(),
+    error: null,
+    isLoading: false,
+    asked: [],
+    retried: 0,
+    ...overrides,
+  });
+}
+
+/** `@hypha-platform/core/use-me`, answering from `homeWallet`. */
+export const homeUseMeStubs = {
+  useMe: () => ({
+    person: homeWallet.person,
+    isLoading: homeWallet.personLoading,
+  }),
+};
+
 type StubOption = { value: string; label: string; count?: number };
 type Children = { children?: React.ReactNode };
 
@@ -399,6 +481,10 @@ export const homeUiStubs = {
   SheetFooter: ({ children }: Children) => <div>{children}</div>,
   SheetTitle: ({ children }: Children) => <h2>{children}</h2>,
   SheetDescription: ({ children }: Children) => <p>{children}</p>,
+  Image: ({ src, alt }: { src: string; alt: string }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={alt} />
+  ),
 };
 
 /** The parts of `@hypha-platform/epics` Home uses, without the app behind them. */
@@ -408,7 +494,29 @@ export const homeEpicsStubs = {
     quests: () => <svg data-testid="section-icon-quests" />,
     coherence: () => <svg data-testid="section-icon-coherence" />,
     calendar: () => <svg data-testid="section-icon-calendar" />,
+    wallet: () => <svg data-testid="section-icon-wallet" />,
   },
+  useUserAssets: (options: {
+    personSlug?: string;
+    refreshInterval?: number;
+  }) => {
+    homeWallet.asked.push(options);
+    // No slug, no request: the hook has nothing until it is given one.
+    const asked = Boolean(options.personSlug);
+    return {
+      assets: asked ? homeWallet.assets : [],
+      error: asked ? homeWallet.error : null,
+      isLoading: asked && homeWallet.isLoading,
+      manualUpdate: async () => {
+        homeWallet.retried += 1;
+      },
+    };
+  },
+  // USD, two decimals: the display currency itself is tested in epics.
+  useDisplayCurrency: () => ({
+    currency: 'USD',
+    formatFromUsd: (usd: number) => `$${usd.toFixed(2)}`,
+  }),
   resolveSpaceDisplayLogoUrl: () => null,
   getDhoPathOverview: (lang: string, slug: string) =>
     `/${lang}/dho/${slug}/overview`,
