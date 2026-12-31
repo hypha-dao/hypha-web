@@ -7,8 +7,8 @@
 -- version can also write over a row of this one.
 -- email_link_*: the one link that works, and the counts for its limits. Never the address typed.
 -- Works with the previous version live. Rollback: leave the columns, and go back only to code that can read
--- the encrypted emails. The version before this one cannot: their event emails fail and the export shows the
--- encrypted text, until each guest's next save.
+-- the encrypted emails and accepts a row without one. The version before this one does neither: it sends to
+-- and exports the stored text or the empty value, until each guest's next save.
 -- Hand-authored (repo convention: IF NOT EXISTS; drizzle-kit generate/migrate/push are not used for authoring).
 
 ALTER TABLE "rsvp_registrations" ALTER COLUMN "email" DROP NOT NULL;

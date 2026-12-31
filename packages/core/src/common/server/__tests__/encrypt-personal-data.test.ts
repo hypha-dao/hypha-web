@@ -7,10 +7,18 @@ import {
   encryptPersonalData,
 } from '../encrypt-personal-data';
 
+/** Other bytes on each call, and the same ones on each run. */
+const random = vi.hoisted(() => ({ calls: 0 }));
+vi.mock('node:crypto', async (original) => ({
+  ...(await original<typeof import('node:crypto')>()),
+  randomBytes: (size: number) => Buffer.alloc(size, (random.calls += 1)),
+}));
+
 const place = { purpose: 'test-email', owner: '7:did:privy:guest' };
 const EMAIL = 'guest@example.test';
 
 beforeEach(() => {
+  random.calls = 0;
   vi.stubEnv('PERSONAL_DATA_ENCRYPTION_KEY', 'a1'.repeat(32));
 });
 afterEach(() => {
