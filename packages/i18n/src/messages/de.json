@@ -6888,13 +6888,13 @@
         "elsewhere": "Dies wurde genehmigt und wartet auf deine Wallet, vielleicht in einem anderen Tab. Schließe es dort ab; diese Seite aktualisiert sich von selbst."
       },
       "failure": {
-        "notReported": "Deine Wallet hat nie bestätigt, ob sie dies gesendet hat, und die Zeit ist abgelaufen. Der Linkname ist wieder frei. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
-        "timedOut": "Das ist nicht rechtzeitig durchgegangen, und Hypha hat nichts gespeichert. Der Linkname ist wieder frei. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
-        "writeFailed": "Dein Space wurde im Base-Netzwerk erstellt, aber Hypha konnte ihn nicht speichern. Der Linkname ist wieder frei. Du kannst ihn in der App neu erstellen.",
-        "chainFailed": "Das ist nicht durchgegangen, und es wurde nichts erstellt. Der Linkname ist wieder frei. Du kannst es in der App erneut versuchen.",
-        "verificationFailed": "Das Gesendete stimmt nicht mit dem überein, was du genehmigt hast, daher hat Hypha nichts gespeichert. Der Linkname ist wieder frei. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
+        "notReported": "Hypha hat nie erfahren, ob deine Wallet dies gesendet hat, und die Zeit ist abgelaufen. Der Linkname sollte wieder frei sein. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
+        "timedOut": "Das ist nicht rechtzeitig durchgegangen, und Hypha hat nichts gespeichert. Der Linkname sollte wieder frei sein. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
+        "writeFailed": "Dein Space wurde im Base-Netzwerk erstellt, aber Hypha konnte ihn nicht speichern. Der Linkname sollte wieder frei sein. Du kannst ihn in der App neu erstellen.",
+        "chainFailed": "Das ist nicht durchgegangen, und es wurde nichts erstellt. Der Linkname sollte wieder frei sein. Du kannst es in der App erneut versuchen.",
+        "verificationFailed": "Das Gesendete stimmt nicht mit dem überein, was du genehmigt hast, daher hat Hypha nichts gespeichert. Der Linkname sollte wieder frei sein. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
         "slugTaken": "Dein Space wurde im Base-Netzwerk erstellt, aber sein Linkname ist inzwischen vergeben, daher hat Hypha ihn nicht gespeichert. Erstelle ihn in der App mit einem anderen Linknamen neu.",
-        "spaceExists": "Hypha hat diesen Space bereits, daher wurde nichts weiter gespeichert. Suche ihn in Hypha, bevor du ihn neu erstellst."
+        "spaceExists": "Dieser Space existiert bereits, daher wurde nichts weiter gespeichert. Möglicherweise wird er in Hypha nicht angezeigt. Prüfe deine Spaces, bevor du ihn neu erstellst."
       },
       "refused": {
         "notPending": "Diese Anfrage kann nicht mehr genehmigt werden. Kehre zur App zurück und beginne neu.",

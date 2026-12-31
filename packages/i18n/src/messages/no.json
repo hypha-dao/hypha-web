@@ -6890,13 +6890,13 @@
         "elsewhere": "Dette er godkjent og venter på lommeboken din, kanskje i en annen fane. Fullfør det der; denne siden oppdateres av seg selv."
       },
       "failure": {
-        "notReported": "Lommeboken din bekreftet aldri om den sendte dette, og tiden er ute. Lenkenavnet er ledig igjen. Sjekk lommebokaktiviteten før du prøver igjen.",
-        "timedOut": "Dette gikk ikke gjennom i tide, og Hypha lagret ingenting. Lenkenavnet er ledig igjen. Sjekk lommebokaktiviteten før du prøver igjen.",
-        "writeFailed": "Spacet ditt ble opprettet på Base-nettverket, men Hypha klarte ikke å lagre det. Lenkenavnet er ledig igjen. Du kan opprette det på nytt i appen.",
-        "chainFailed": "Dette gikk ikke gjennom, og ingenting ble opprettet. Lenkenavnet er ledig igjen. Du kan prøve igjen i appen.",
-        "verificationFailed": "Det som ble sendt, stemmer ikke med det du godkjente, så Hypha lagret ingenting. Lenkenavnet er ledig igjen. Sjekk lommebokaktiviteten før du prøver igjen.",
+        "notReported": "Hypha fikk aldri vite om lommeboken din sendte dette, og tiden er ute. Lenkenavnet skal være ledig igjen. Sjekk lommebokaktiviteten før du prøver igjen.",
+        "timedOut": "Dette gikk ikke gjennom i tide, og Hypha lagret ingenting. Lenkenavnet skal være ledig igjen. Sjekk lommebokaktiviteten før du prøver igjen.",
+        "writeFailed": "Spacet ditt ble opprettet på Base-nettverket, men Hypha klarte ikke å lagre det. Lenkenavnet skal være ledig igjen. Du kan opprette det på nytt i appen.",
+        "chainFailed": "Dette gikk ikke gjennom, og ingenting ble opprettet. Lenkenavnet skal være ledig igjen. Du kan prøve igjen i appen.",
+        "verificationFailed": "Det som ble sendt, stemmer ikke med det du godkjente, så Hypha lagret ingenting. Lenkenavnet skal være ledig igjen. Sjekk lommebokaktiviteten før du prøver igjen.",
         "slugTaken": "Spacet ditt ble opprettet på Base-nettverket, men lenkenavnet er nå opptatt, så Hypha lagret det ikke. Opprett det på nytt i appen med et annet lenkenavn.",
-        "spaceExists": "Hypha har allerede dette Spacet, så ingenting mer ble lagret. Se etter det i Hypha før du oppretter det på nytt."
+        "spaceExists": "Dette Spacet finnes allerede, så ingenting mer ble lagret. Det vises kanskje ikke i Hypha. Sjekk Spacene dine før du oppretter det på nytt."
       },
       "refused": {
         "notPending": "Denne forespørselen kan ikke lenger godkjennes. Gå tilbake til appen og start på nytt.",
