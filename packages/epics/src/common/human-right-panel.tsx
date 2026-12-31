@@ -227,6 +227,8 @@ import {
 } from './human-chat-panel/matrix-chat-receipts';
 import { isPeopleGroupChatRoom } from './human-chat-panel/people-group-room';
 import { messagesChannelGlyph } from './human-chat-panel/messages-channel-glyph';
+import { chatHeaderSpaceName } from './human-chat-panel/chat-header-space-name';
+import { useTimelinePeople } from './human-chat-panel/use-timeline-people';
 import { peerLastSeenFormatParts } from './human-chat-panel/format-peer-last-seen';
 import {
   peerLastSeenLine,
@@ -1471,11 +1473,12 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     return root;
   }, [isOrganisationLoading, organisationSpaces, space]);
   const effectiveSpaceWeb3Id = space?.web3SpaceId ?? undefined;
-  const { persons: spaceMembersResult } = useSpaceMembersAndDelegates({
-    spaceSlug,
-    web3SpaceId: effectiveSpaceWeb3Id,
-    useMembers,
-  });
+  const { persons: spaceMembersResult, isLoading: isSpaceRosterLoading } =
+    useSpaceMembersAndDelegates({
+      spaceSlug,
+      web3SpaceId: effectiveSpaceWeb3Id,
+      useMembers,
+    });
   const spaceMembers = useMemo(
     () => spaceMembersResult ?? [],
     [spaceMembersResult],
@@ -3011,9 +3014,10 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
   const { subToMatrixUserId } = useMatrixUserIdsByPrivySubs({
     privySubs: rosterSubs,
   });
-  const { personIdToMatrixUserId } = useMatrixUserIdsByPersonIds({
-    personIds: rosterPersonIds,
-  });
+  const { personIdToMatrixUserId, isLoading: rosterMatrixIdsLoading } =
+    useMatrixUserIdsByPersonIds({
+      personIds: rosterPersonIds,
+    });
 
   /** Same source as `@` mention labels: Hypha roster wins over Matrix bridge displaynames. */
   const matrixUserIdToPersonLabel = useMemo(() => {
@@ -3070,6 +3074,22 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     return m;
   }, [spaceMembers]);
 
+  // The roster above only holds the space this thread was opened for. People
+  // from outside it who wrote or are mentioned here, and everyone when the
+  // thread has no space, are named from their Hypha profile instead. It waits
+  // for the roster, so a space chat does not ask for the members it is about
+  // to know.
+  const rosterSettled =
+    !spaceSlug?.trim() ||
+    (!isSpaceLoading && !isSpaceRosterLoading && !rosterMatrixIdsLoading);
+  const timelinePeopleBySub = useTimelinePeople({
+    messages,
+    enabled: !isDirectConversation && !isPipelineThread && rosterSettled,
+    currentUserId,
+    namedMatrixUserIds: matrixUserIdToPersonLabel,
+    namedSubs: personLabelByPrivySub,
+  });
+
   const matrixLocalpartToPrivySub = useCallback(
     (userId: string): string | null => {
       return matrixUserIdToCanonicalPrivySub(userId);
@@ -3117,6 +3137,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
         }
         const rosterBySub = personLabelByPrivySub.get(localpartSub)?.trim();
         if (rosterBySub) return rosterBySub;
+        const fromTimeline = timelinePeopleBySub.get(localpartSub)?.label;
+        if (fromTimeline) return fromTimeline;
       }
       const profileLabel = matrixProfileLabelByUserId[userId]?.trim();
       if (
@@ -3156,6 +3178,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
       roomId,
       roomPeopleBySub,
       t,
+      timelinePeopleBySub,
     ],
   );
 
@@ -3193,6 +3216,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
         if (fromRoom) return fromRoom;
         const bySub = personAvatarByPrivySub.get(localpartSub)?.trim();
         if (bySub) return bySub;
+        const fromTimeline = timelinePeopleBySub.get(localpartSub)?.avatarUrl;
+        if (fromTimeline) return fromTimeline;
       }
       return undefined;
     },
@@ -3206,6 +3231,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
       peerPersonIdToMatrixUserId,
       personAvatarByPrivySub,
       roomPeopleBySub,
+      timelinePeopleBySub,
     ],
   );
 
@@ -4053,6 +4079,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     me?.surname,
     dmPeerPerson,
     roomPeopleBySub,
+    timelinePeopleBySub,
     t,
   ]);
 
@@ -7191,6 +7218,41 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     !isDirectConversation &&
     coherenceChannel === null &&
     !!coherenceItemHref;
+  // A thread that belongs to a space shows that space before its title: the
+  // mark, and under the title the name, so a thread opened away from the
+  // space (Home, Messages) still says where it is from.
+  const headerThreadSpaceMark =
+    mode === 'coherence' &&
+    !isDirectConversation &&
+    !isNetworkSpaceChat &&
+    (isOpenItemThread ||
+      coherenceChannel === 'space' ||
+      coherenceChannel === 'space-public' ||
+      coherenceChannel === 'ecosystem' ||
+      coherenceChannel === 'signal' ||
+      coherenceChannel === 'quest' ||
+      coherenceChannel === 'proposal' ||
+      coherenceChannel === 'pipeline' ||
+      coherenceChannel === 'context');
+  const headerThreadSpace =
+    coherenceChannel === 'ecosystem' ? rootSpace ?? space : space;
+  // On another space's page the panel loads that page's space. Its name would
+  // be the wrong one for a thread from elsewhere, so it is left out there.
+  const headerSpaceIsThreadSpace =
+    !coherenceSpaceSlug?.trim() ||
+    coherenceSpaceSlug.trim().toLowerCase() ===
+      space?.slug?.trim().toLowerCase();
+  const headerTitle =
+    isNetworkSpaceChat || coherenceChannel === 'network'
+      ? t('networkRoomTitle')
+      : mode === 'coherence'
+      ? groupTitle ?? coherenceTitle ?? undefined
+      : '';
+  const headerSpaceName = chatHeaderSpaceName({
+    showsSpaceMark: headerThreadSpaceMark && headerSpaceIsThreadSpace,
+    title: headerTitle,
+    spaceTitle: headerThreadSpace?.title,
+  });
   const headerItemSpaceSlug = coherenceSpaceSlug?.trim() || spaceSlug?.trim();
   const headerItemHref =
     coherenceItemHref ??
@@ -7215,14 +7277,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
                 }
               : undefined
           }
-          title={
-            isNetworkSpaceChat || coherenceChannel === 'network'
-              ? t('networkRoomTitle')
-              : mode === 'coherence'
-              ? groupTitle ?? coherenceTitle ?? undefined
-              : ''
-          }
-          description={dmPeerPresenceDescription}
+          title={headerTitle}
+          description={dmPeerPresenceDescription ?? headerSpaceName}
           channelIcon={
             isNetworkSpaceChat
               ? messagesChannelGlyph('network') ?? undefined
