@@ -7213,6 +7213,7 @@
     "member": "Déjà membre de Hypha ?",
     "signIn": "Se connecter",
     "signInAgain": "Se reconnecter",
+    "signInOther": "Se connecter autrement",
     "signedInAs": "Connecté avec {email}.",
     "signOut": "Se déconnecter",
     "submit": "Je participe",
@@ -7289,7 +7290,7 @@
         "email_taken": "Un compte Hypha existe déjà avec cet e-mail. Connectez-vous avec la méthode utilisée la première fois, puis confirmez à nouveau votre place.",
         "wallet_mismatch": "Cet e-mail appartient à un compte Hypha avec un autre wallet. Contactez l’assistance pour que nous réglions cela avec vous.",
         "wallet_taken": "Ce wallet appartient déjà à un autre compte Hypha. Contactez l’assistance pour que nous réglions cela avec vous.",
-        "email_required": "Votre connexion n’a pas d’adresse e-mail. Connectez-vous avec votre e-mail, puis confirmez à nouveau votre place.",
+        "email_required": "Votre compte n’a pas d’adresse e-mail que nous puissions utiliser, et votre profil Hypha en a besoin. Vous ne pouvez pas encore en ajouter une à ce compte. Connectez-vous plutôt avec une adresse e-mail, puis confirmez à nouveau votre place.",
         "unauthorized": "Votre session a expiré. Reconnectez-vous pour terminer.",
         "later": "Cela prend plus de temps que d’habitude. Réessayez maintenant ou revenez sur cette page plus tard."
       }
@@ -7304,7 +7305,7 @@
       "event_not_found": "Cet événement n’est plus disponible.",
       "invalid_rsvp": "Certaines réponses n’ont pas pu être enregistrées. Vérifiez-les et renvoyez-les.",
       "name_required": "Indiquez votre prénom et votre nom.",
-      "email_required": "Votre connexion n’a pas d’adresse e-mail, et il nous en faut une pour vous inscrire. Connectez-vous avec votre e-mail. Vos réponses sont conservées.",
+      "email_required": "Votre compte n’a pas d’adresse e-mail que nous puissions utiliser, et il nous en faut une pour vous envoyer les e-mails de l’événement. Vous ne pouvez pas encore en ajouter une à ce compte. Pour vous inscrire maintenant, connectez-vous plutôt avec une adresse e-mail. Il peut s’agir d’un compte Hypha distinct. Vos réponses sont conservées.",
       "account_lookup_failed": "Nous n’avons pas pu lire votre compte pour l’instant. Vos réponses sont conservées, renvoyez-les dans un moment.",
       "unauthorized": "Votre session a expiré. Reconnectez-vous. Vos réponses sont conservées.",
       "rate_limited": "Trop de tentatives. Attendez {seconds} secondes et réessayez. Vos réponses sont conservées.",
