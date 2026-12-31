@@ -14,17 +14,13 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-// Built on the first link, so the rule ids are read at run time.
 let limiter: WriteRateLimiter | undefined;
 const linkLimiter = () =>
-  (limiter ??= createFirewallWriteRateLimiter(
-    rsvpEmailLinkWindows(process.env),
-    {
-      check: checkRateLimit,
-      requestHeaders: headers,
-      production: process.env.NODE_ENV === 'production',
-    },
-  ));
+  (limiter ??= createFirewallWriteRateLimiter(rsvpEmailLinkWindows(), {
+    check: checkRateLimit,
+    requestHeaders: headers,
+    production: process.env.NODE_ENV === 'production',
+  }));
 
 /**
  * Where the event emails of my RSVP go: `{ use: 'account' }`, or `{ email }`, which sends a

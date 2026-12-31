@@ -362,22 +362,15 @@ export function rsvpWriteWindows(
   ];
 }
 
-/** The two windows of links to one address (#3153), with their rule ids read from the environment. */
-export function rsvpEmailLinkWindows(
-  env: Record<string, string | undefined>,
-): FirewallWindow[] {
+/**
+ * The two windows of links to one address (#3153). Always counted in memory: a firewall rule covers
+ * at most 10 minutes. What holds across instances is the limit of each RSVP, in the database.
+ */
+export function rsvpEmailLinkWindows(): FirewallWindow[] {
   const [hour, day] = RSVP_EMAIL_LINK_LIMITS;
   return [
-    {
-      name: 'rsvp-email-link-hour',
-      ruleId: env.WRITE_RATE_RULE_RSVP_EMAIL_LINK_HOUR,
-      window: hour!,
-    },
-    {
-      name: 'rsvp-email-link-day',
-      ruleId: env.WRITE_RATE_RULE_RSVP_EMAIL_LINK_DAY,
-      window: day!,
-    },
+    { name: 'rsvp-email-link-hour', ruleId: undefined, window: hour! },
+    { name: 'rsvp-email-link-day', ruleId: undefined, window: day! },
   ];
 }
 
