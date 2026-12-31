@@ -6,7 +6,7 @@ import {
 } from '@hypha-platform/core/client';
 import { cn } from '@hypha-platform/ui-utils';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import { PersonAvatar } from '../../people/components/person-avatar';
 import {
@@ -27,10 +27,10 @@ function formatClock(iso: string): string {
 }
 
 /** The day, for a card that is not under a day heading. */
-function formatDay(iso: string): string {
+function formatDay(iso: string, locale: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
 function ChangeList({ rows }: { rows: readonly QuestUpdateListRow[] }) {
@@ -122,11 +122,12 @@ export function QuestUpdateCard({
   showDate?: boolean;
 }) {
   const t = useTranslations('SpaceQuests');
+  const locale = useLocale();
   const entries = questUpdateDetailEntries(update.change);
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const clock = formatClock(update.createdAt);
-  const day = showDate ? formatDay(update.createdAt) : '';
+  const day = showDate ? formatDay(update.createdAt, locale) : '';
 
   return (
     <div

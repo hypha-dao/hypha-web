@@ -44,8 +44,12 @@ const QUEST_UPDATE_COMPONENTS = {
       {children}
     </ul>
   ),
-  ol: ({ children }: MarkdownChildren) => (
-    <ol className="list-outside list-decimal space-y-0.5 pl-5 marker:text-neutral-11">
+  // A list that starts at 3 keeps its numbers.
+  ol: ({ children, start }: MarkdownChildren & { start?: number }) => (
+    <ol
+      start={start}
+      className="list-outside list-decimal space-y-0.5 pl-5 marker:text-neutral-11"
+    >
       {children}
     </ol>
   ),

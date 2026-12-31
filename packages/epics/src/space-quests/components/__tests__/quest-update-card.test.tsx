@@ -6,7 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QuestUpdateRecord } from '@hypha-platform/core/client';
 import { QuestUpdateCard } from '../quest-update-card';
 
+const intl = vi.hoisted(() => ({ locale: 'en' }));
+
 vi.mock('next-intl', () => ({
+  useLocale: () => intl.locale,
   useTranslations: () => (key: string) => {
     const labels: Record<string, string> = {
       'updates.before': 'Before',
@@ -57,6 +60,7 @@ describe('quest update card', () => {
     cleanup();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+    intl.locale = 'en';
   });
 
   it('uses one card for creation, activation, and edits', () => {
@@ -202,6 +206,28 @@ describe('quest update card', () => {
     rerender(<QuestUpdateCard update={posted} showDate />);
     expect(screen.getByTestId('quest-update-time').textContent).toMatch(
       /^Nov 9 · 3:04\sPM$/,
+    );
+  });
+
+  it('writes the day the way the active locale does', () => {
+    vi.stubEnv('TZ', 'UTC');
+    const posted = update({
+      id: 10,
+      text: 'Posted',
+      createdAt: '2026-11-09T15:04:00.000Z',
+    });
+    intl.locale = 'de';
+    render(<QuestUpdateCard update={posted} showDate />);
+    // German puts the day first: "9. Nov." where English has "Nov 9".
+    expect(screen.getByTestId('quest-update-time').textContent).toMatch(
+      /^9\. Nov\.? · 3:04\sPM$/,
+    );
+    cleanup();
+
+    intl.locale = 'fr';
+    render(<QuestUpdateCard update={posted} showDate />);
+    expect(screen.getByTestId('quest-update-time').textContent).toMatch(
+      /^9 nov\.? · 3:04\sPM$/,
     );
   });
 

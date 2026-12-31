@@ -57,6 +57,20 @@ describe('quest update body', () => {
     expect(container.querySelector('p')?.textContent).toBe('Shipped:');
   });
 
+  it('keeps the numbers of a list that does not start at 1', () => {
+    const container = body('3. Review\n4. Release');
+    const list = container.querySelector('ol');
+    expect(list?.getAttribute('start')).toBe('3');
+    expect(
+      [...(list?.querySelectorAll('li') ?? [])].map((li) => li.textContent),
+    ).toEqual(['Review', 'Release']);
+    // A list from 1 needs no start.
+    cleanup();
+    expect(body('1. Review').querySelector('ol')?.hasAttribute('start')).toBe(
+      false,
+    );
+  });
+
   it('renders inline code and a fenced block with its line breaks', () => {
     const container = body(
       [
@@ -146,6 +160,21 @@ describe('quest update body', () => {
   it('shows the characters the editor escaped, without the slashes', () => {
     const container = body('Keep \\[QA\\] and 2 &gt; 1');
     expect(container.textContent).toBe('Keep [QA] and 2 > 1');
+  });
+
+  it('shows an escaped brace or bracket as the character, not as an entity', () => {
+    expect(body('Hello \\{name\\}').textContent).toBe('Hello {name}');
+    cleanup();
+    const container = body('Use \\<div> here');
+    expect(container.textContent).toBe('Use <div> here');
+    // The only div is the frame around the text: the typed one made no element.
+    expect(container.querySelectorAll('div')).toHaveLength(1);
+  });
+
+  it('keeps the text of a code span that holds a backtick', () => {
+    const container = body('Run ``a < ` b {x}`` then <c>');
+    expect(container.querySelector('code')?.textContent).toBe('a < ` b {x}');
+    expect(container.textContent).toBe('Run a < ` b {x} then <c>');
   });
 
   it('renders nothing for an empty text', () => {
