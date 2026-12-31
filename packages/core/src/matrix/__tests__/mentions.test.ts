@@ -80,6 +80,12 @@ describe('extractMentionUserIdsFromPlainBody', () => {
       '@prod_privy_did_privy_cmpmzzljv00f80cl13hww1t8r:srv1294735.hstgr.cloud',
     ]);
   });
+
+  it('still finds an mxid after an unclosed <', () => {
+    expect(
+      extractMentionUserIdsFromPlainBody('<@alice:matrix.org hello'),
+    ).toEqual(['@alice:matrix.org']);
+  });
 });
 
 describe('normalizeMentionPlainBody', () => {
@@ -234,6 +240,7 @@ describe('splitPlainTextMatrixMentions', () => {
       'reply excerpt: path\\\\to\\\\file and <@not-an-id>',
       'hi @prod\\_privy\\_did:hs and keep \\\\',
       '<@ada:example.org> said hi',
+      '<@alice:matrix.org hello',
       '<@'.repeat(20_000),
     ];
     for (const sample of samples) {
@@ -246,6 +253,18 @@ describe('splitPlainTextMatrixMentions', () => {
     expect(segs).toEqual([
       { kind: 'mxid', full: '@ada:example.org', raw: '<@ada:example.org>' },
       { kind: 'text', value: ' said hi' },
+    ]);
+  });
+
+  it('reads an mxid after an unclosed <, leaving the < as text', () => {
+    expect(splitPlainTextMatrixMentions('<@alice:matrix.org hello')).toEqual([
+      { kind: 'text', value: '<' },
+      {
+        kind: 'mxid',
+        full: '@alice:matrix.org',
+        raw: '@alice:matrix.org',
+      },
+      { kind: 'text', value: ' hello' },
     ]);
   });
 

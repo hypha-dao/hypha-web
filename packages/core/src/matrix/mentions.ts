@@ -314,7 +314,20 @@ export function splitPlainTextMatrixMentions(
           continue;
         }
       } else {
-        // No closer before whitespace or end: copy the run, don't retry it.
+        // Unclosed `<@…`: try one MXID at the `@` so `<@alice:matrix.org hello`
+        // still notifies, without retrying nested `'<@<@…'` (stays linear).
+        const mxid = tryReadMxidAt(text, i + 1);
+        if (mxid) {
+          flushText(i + 1);
+          out.push({
+            kind: 'mxid',
+            full: mxid.full,
+            raw: text.slice(i + 1, mxid.end),
+          });
+          i = mxid.end;
+          textStart = i;
+          continue;
+        }
         i = j;
         continue;
       }
