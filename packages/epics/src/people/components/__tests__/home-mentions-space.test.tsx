@@ -28,6 +28,8 @@ const world = vi.hoisted(() => ({
   /** As a cache that hands out a new object for the same answer would. */
   freshInboxPerRender: false,
   opened: [] as unknown[][],
+  /** The lookup as the bridge set it up: its key and its request. */
+  lookup: null as null | { key: unknown; fetcher: unknown },
 }));
 
 vi.mock('@hypha-platform/core/matrix-context', () => ({
@@ -37,12 +39,15 @@ vi.mock('@hypha-platform/core/use-jwt', () => ({
   useJwt: () => ({ jwt: 'token' }),
 }));
 vi.mock('swr', () => ({
-  default: () => ({
-    data:
-      world.inbox && world.freshInboxPerRender
-        ? structuredClone(world.inbox)
-        : world.inbox,
-  }),
+  default: (key: unknown, fetcher: unknown) => {
+    world.lookup = { key, fetcher };
+    return {
+      data:
+        world.inbox && world.freshInboxPerRender
+          ? structuredClone(world.inbox)
+          : world.inbox,
+    };
+  },
 }));
 vi.mock('../../../common/human-chat-panel-context', () => ({
   useHumanChatPanel: () => ({
@@ -169,10 +174,46 @@ describe('HomeMentionsBridge: the space a mention is from', () => {
     world.inbox = undefined;
     world.freshInboxPerRender = false;
     world.opened = [];
+    world.lookup = null;
   });
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+  });
+
+  // The server names the space of a room only for someone it can prove may
+  // know it, and only when asked: Messages uses the same lookup without it.
+  it('asks the lookup for the space of each room, as the signed-in member', async () => {
+    world.client = clientWith(SIGNAL_ROOM).client;
+    render(<Home reports={[]} />);
+
+    const [url, token, rooms] = world.lookup?.key as [string, string, string];
+    expect([url, token, rooms]).toEqual([
+      '/api/v1/people/me/message-inbox-context',
+      'token',
+      ROOM_ID,
+    ]);
+
+    const fetched = vi.fn<
+      [string, RequestInit?],
+      Promise<{ ok: boolean; json: () => Promise<InboxContext> }>
+    >(async () => ({ ok: true, json: async () => context({}) }));
+    vi.stubGlobal('fetch', fetched);
+    try {
+      await (
+        world.lookup?.fetcher as (key: [string, string, string]) => unknown
+      )([url, token, rooms]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const [calledUrl, init] = fetched.mock.calls[0]!;
+    expect(calledUrl).toBe(url);
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toMatchObject({ Authorization: 'Bearer token' });
+    expect(JSON.parse(String(init?.body))).toEqual({
+      rooms: [ROOM_ID],
+      roomSpaces: true,
+    });
   });
 
   it('takes the space from the channel label', () => {
@@ -240,11 +281,12 @@ describe('HomeMentionsBridge: the space a mention is from', () => {
     });
   });
 
-  it('finds the owner by the room id without its server name', () => {
+  it('takes the owner only under the room id it asked about', () => {
     world.client = clientWith(SIGNAL_ROOM).client;
+    // Not what the server sends: a key that only shares the local part.
     world.inbox = context({ roomSpaces: { '!room': ENERGY } });
     render(<Home reports={[]} />);
-    expect(text('space')).toBe('Energy');
+    expect(text('space')).toBe('');
   });
 
   it('shows no space, and opens by room id, when nothing knows the room', () => {

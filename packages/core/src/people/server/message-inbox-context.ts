@@ -106,9 +106,13 @@ export type MessageInboxContext = {
   /** Space mark keyed by Matrix room id, including rooms a label missed. */
   roomLogos: Record<string, string>;
   /**
-   * The space that owns each joined room, keyed by Matrix room id. Names the
-   * space of a room no label above covers (an archived signal, or a room in a
-   * space the membership lookup missed). It adds no row to Messages.
+   * The space that owns a room, keyed by the room id the caller asked about.
+   * Names the space of a room no label above covers (an archived signal, or a
+   * room in a space the membership lookup missed). It adds no row to Messages.
+   *
+   * A room id is not a secret a former member forgets, so an entry is only
+   * here when the caller is proven to be allowed the name: see
+   * `MessageInboxRoomSpaceAccess`. Anything unproven is left out.
    */
   roomSpaces: Record<string, MessageInboxRoomSpace>;
 };
@@ -118,6 +122,44 @@ export type MessageInboxRoomSpace = {
   slug: string;
   title: string;
   logoUrl: string | null;
+};
+
+/**
+ * How the caller is proven to be allowed the name of a space they are not a
+ * member of. The lookup holds no caller and no Matrix session, so whoever
+ * calls it brings these (`roomSpaceAccessFor`). Without them only the
+ * caller's own member spaces are named.
+ *
+ * A space is named for a room when one of these holds:
+ *  (a) the caller is a member of it (the chain membership this lookup reads);
+ *  (b) the caller may see it, by the transparency rule;
+ *  (c) the caller is, right now, in the room its owner row names.
+ * A check that fails or times out proves nothing: the entry is left out.
+ */
+export type MessageInboxRoomSpaceAccess = {
+  /**
+   * Of these spaces, the ids the caller may see. Asked at most once, with
+   * every space still unproven, so the reads behind it are batched.
+   */
+  visibleSpaceIds(
+    spaces: readonly MessageInboxSpaceNode[],
+  ): Promise<ReadonlySet<number>>;
+  /**
+   * Rooms the caller's own Matrix session is in. Asked at most once, and only
+   * while a space is still unproven.
+   */
+  joinedRoomIds(): Promise<Iterable<string>>;
+  /**
+   * The rooms were read already, so asking costs nothing: they are then
+   * asked before the visibility rule, which reads the chain.
+   */
+  joinedRoomsKnown?: boolean;
+  /**
+   * False for a space the caller's app was not given. Membership and being
+   * in the room then prove nothing for it; only (b) may name it. Absent:
+   * every space is the caller's to see.
+   */
+  isSpaceChosen?(spaceId: number): boolean;
 };
 
 const SIGNAL_LABEL_LIMIT = 400;
@@ -130,6 +172,8 @@ const NOTIFIED_SIGNAL_LIMIT = 1000;
 /** Joined Matrix room ids the client asks to label (logo + context link). */
 const JOINED_ROOM_LABEL_LIMIT = 500;
 const MEMBER_SPACES_TIMEOUT_MS = 8_000;
+/** Each proof for `roomSpaces`; a slow one must not hold the labels back. */
+const ROOM_SPACE_CHECK_TIMEOUT_MS = 5_000;
 
 function uniqueRoomIds(ids: readonly string[] | null | undefined): string[] {
   const out: string[] = [];
@@ -222,16 +266,17 @@ function assigneeIncludes(ids: unknown, memberId: number): boolean {
   return ids.some((id) => Number(id) === memberId);
 }
 
-async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+async function withTimeout<T>(
+  work: Promise<T>,
+  ms: number,
+  what = 'member spaces',
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       work,
       new Promise<T>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error('member spaces timed out')),
-          ms,
-        );
+        timer = setTimeout(() => reject(new Error(`${what} timed out`)), ms);
       }),
     ]);
   } finally {
@@ -302,6 +347,7 @@ export async function getMessageInboxContext(
     walletAddress: address,
     joinedRoomIds,
     strictMemberSpaces,
+    roomSpaceAccess,
   }: {
     memberId: number;
     walletAddress?: string | null;
@@ -318,6 +364,11 @@ export async function getMessageInboxContext(
      * opt in so a lookup failure is not an empty inbox.
      */
     strictMemberSpaces?: boolean;
+    /**
+     * Proofs for `roomSpaces` beyond the caller's own member spaces. Absent:
+     * only member spaces are named there.
+     */
+    roomSpaceAccess?: MessageInboxRoomSpaceAccess;
   },
   { db }: DbConfig,
 ): Promise<MessageInboxContext> {
@@ -830,16 +881,15 @@ export async function getMessageInboxContext(
     spacesForLogos.push(space);
   }
 
-  const roomOwners = await spacesByJoinedRoom(db, roomsToLabel);
-  const roomLogos = new Map<string, string>();
-  const roomSpaces: Record<string, MessageInboxRoomSpace> = {};
-  for (const [room, space] of roomOwners) {
-    const logo = space.logoUrl?.trim() || null;
-    if (logo) roomLogos.set(room, logo);
-    const slug = space.slug?.trim();
-    const title = space.title?.trim();
-    if (slug && title) roomSpaces[room] = { slug, title, logoUrl: logo };
-  }
+  const { logos: roomLogos, owners: roomOwners } = await spacesByJoinedRoom(
+    db,
+    roomsToLabel,
+  );
+  const roomSpaces = await provenRoomSpaces(
+    roomOwners,
+    memberIds,
+    roomSpaceAccess,
+  );
   const spacesWithRoomLogos = spacesForLogos.map((space) => {
     const fromRoom = space.chatRoomId
       ? roomLogos.get(space.chatRoomId.trim())
@@ -861,11 +911,102 @@ export async function getMessageInboxContext(
   };
 }
 
+/** The space a room's owner row names, and the room id on that row. */
+type RoomOwner = { space: MessageInboxSpaceLabel; ownerRoomId: string };
+
+/**
+ * `roomSpaces`: the owner of each asked room, for the rooms where the caller
+ * is proven to be allowed the space's name. See `MessageInboxRoomSpaceAccess`
+ * for the rule. Never throws: a proof that fails names nothing.
+ */
+async function provenRoomSpaces(
+  owners: ReadonlyMap<string, RoomOwner>,
+  memberIds: ReadonlySet<number>,
+  access: MessageInboxRoomSpaceAccess | undefined,
+): Promise<Record<string, MessageInboxRoomSpace>> {
+  const chosen = (spaceId: number) => access?.isSpaceChosen?.(spaceId) ?? true;
+  const provenSpaces = new Set<number>();
+  const provenRooms = new Set<string>();
+  for (const { space } of owners.values()) {
+    if (memberIds.has(space.id) && chosen(space.id)) provenSpaces.add(space.id);
+  }
+  const unproven = () =>
+    [...owners].filter(
+      ([room, { space }]) =>
+        !provenSpaces.has(space.id) && !provenRooms.has(room),
+    );
+  const attempt = async <T>(work: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await withTimeout(
+        work(),
+        ROOM_SPACE_CHECK_TIMEOUT_MS,
+        'room space check',
+      );
+    } catch (error) {
+      console.warn(
+        '[message-inbox-context] room space check failed',
+        error instanceof Error ? error.message : 'unknown',
+      );
+      return null;
+    }
+  };
+  const byRoom = async (ask: MessageInboxRoomSpaceAccess) => {
+    const open = unproven().filter(([, { space }]) => chosen(space.id));
+    if (open.length === 0) return;
+    const answer = await attempt(() => ask.joinedRoomIds());
+    if (!answer) return;
+    const joined = new Set<string>();
+    for (const id of answer) {
+      if (typeof id === 'string' && id.trim()) joined.add(id.trim());
+    }
+    // The room the owner row names, not the id that was asked: an id that
+    // only shares its local part with that room proves nothing about it.
+    for (const [room, { ownerRoomId }] of open) {
+      if (joined.has(ownerRoomId)) provenRooms.add(room);
+    }
+  };
+  const byVisibility = async (ask: MessageInboxRoomSpaceAccess) => {
+    const spaces = new Map(
+      unproven().map(([, { space }]) => [space.id, space]),
+    );
+    if (spaces.size === 0) return;
+    const visible = await attempt(() =>
+      ask.visibleSpaceIds([...spaces.values()]),
+    );
+    for (const id of visible ?? []) {
+      if (spaces.has(id)) provenSpaces.add(id);
+    }
+  };
+  if (access) {
+    if (access.joinedRoomsKnown) {
+      await byRoom(access);
+      await byVisibility(access);
+    } else {
+      await byVisibility(access);
+      await byRoom(access);
+    }
+  }
+
+  const named: Record<string, MessageInboxRoomSpace> = {};
+  for (const [room, { space }] of owners) {
+    if (!provenSpaces.has(space.id) && !provenRooms.has(room)) continue;
+    const slug = space.slug?.trim();
+    const title = space.title?.trim();
+    if (!slug || !title) continue;
+    named[room] = { slug, title, logoUrl: space.logoUrl?.trim() || null };
+  }
+  return named;
+}
+
 /**
  * The space of each joined room, looked up on the row that owns the room
  * (deal, signal, proposal, section, quest, or the space itself) and walked
  * up to the ecosystem logo. Channel labels can miss this; the avatar and the
  * space name cannot.
+ *
+ * `logos` is the mark by room id, as Messages always had it. `owners` is the
+ * space itself, keyed only by the ids that were asked: it is a name, so the
+ * caller of this function decides who may have it (`provenRoomSpaces`).
  */
 function roomLocalpart(roomId: string): string {
   const colon = roomId.indexOf(':');
@@ -875,8 +1016,12 @@ function roomLocalpart(roomId: string): string {
 async function spacesByJoinedRoom(
   db: DbConfig['db'],
   roomIds: readonly string[],
-): Promise<Map<string, MessageInboxSpaceLabel>> {
-  if (roomIds.length === 0) return new Map();
+): Promise<{ logos: Map<string, string>; owners: Map<string, RoomOwner> }> {
+  const nothing = () => ({
+    logos: new Map<string, string>(),
+    owners: new Map<string, RoomOwner>(),
+  });
+  if (roomIds.length === 0) return nothing();
   const ids = [...roomIds];
   const locals = [
     ...new Set(
@@ -939,18 +1084,26 @@ async function spacesByJoinedRoom(
     askedByLocal.set(local, list);
   }
   const roomToSpace = new Map<string, number>();
+  /** Per asked id: the first owner row found, an exact room id before a local-part match. */
+  const askedOwner = new Map<
+    string,
+    { spaceId: number; ownerRoomId: string }
+  >();
   const remember = (roomId: string | null, spaceId: number | null) => {
     const room = roomId?.trim();
     if (!room || spaceId == null) return;
     const local = roomLocalpart(room);
-    const keys = new Set<string>([
-      room,
-      local,
-      ...(askedByLocal.get(local) ?? []),
-    ]);
+    const asked = askedByLocal.get(local) ?? [];
+    const keys = new Set<string>([room, local, ...asked]);
     for (const key of keys) {
       if (!key || roomToSpace.has(key)) continue;
       roomToSpace.set(key, spaceId);
+    }
+    for (const id of asked) {
+      const known = askedOwner.get(id);
+      if (!known || (known.ownerRoomId !== id && room === id)) {
+        askedOwner.set(id, { spaceId, ownerRoomId: room });
+      }
     }
   };
   for (const row of signalHits) remember(row.roomId, row.spaceId);
@@ -959,7 +1112,7 @@ async function spacesByJoinedRoom(
   for (const row of sectionHits) remember(row.roomId, row.spaceId);
   for (const row of questHits) remember(row.roomId, row.spaceId);
   for (const row of spaceHits) remember(row.roomId, row.spaceId);
-  if (roomToSpace.size === 0) return new Map();
+  if (roomToSpace.size === 0) return nothing();
 
   const seed = new Map<number, MessageInboxSpaceNode>();
   let pending = [...new Set(roomToSpace.values())];
@@ -981,12 +1134,17 @@ async function spacesByJoinedRoom(
   const labeled = new Map(
     labelInboxSpaces([...seed.values()]).map((space) => [space.id, space]),
   );
-  const owners = new Map<string, MessageInboxSpaceLabel>();
+  const logos = new Map<string, string>();
   for (const [room, spaceId] of roomToSpace) {
-    const space = labeled.get(spaceId);
-    if (space) owners.set(room, space);
+    const logo = labeled.get(spaceId)?.logoUrl?.trim();
+    if (logo) logos.set(room, logo);
   }
-  return owners;
+  const owners = new Map<string, RoomOwner>();
+  for (const [room, { spaceId, ownerRoomId }] of askedOwner) {
+    const space = labeled.get(spaceId);
+    if (space) owners.set(room, { space, ownerRoomId });
+  }
+  return { logos, owners };
 }
 
 function withRoomLogo<T extends { roomId: string; logoUrl: string | null }>(

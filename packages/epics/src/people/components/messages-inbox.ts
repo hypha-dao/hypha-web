@@ -183,20 +183,17 @@ export type InboxRoomSpace = {
 };
 
 /**
- * The space a joined room belongs to, as the server found it on the row that
- * owns the room. For a room whose channel label is missing: it names the
- * space, and lists nothing.
+ * The space a room belongs to, for a room whose channel label is missing: it
+ * names the space, and lists nothing. The server answers under the room id it
+ * was asked about, and only when it could prove this member may know the
+ * space; anything else is simply not there.
  */
 export function inboxRoomSpace(
   context: Pick<InboxContext, 'roomSpaces'> | null | undefined,
   roomId: string,
 ): InboxRoomSpace | null {
-  const spaces = context?.roomSpaces;
   const id = roomId.trim();
-  if (!spaces || !id) return null;
-  const colon = id.indexOf(':');
-  const local = colon === -1 ? id : id.slice(0, colon);
-  const found = spaces[id] ?? (local ? spaces[local] : undefined);
+  const found = id ? context?.roomSpaces?.[id] : undefined;
   const slug = found?.slug?.trim();
   const title = found?.title?.trim();
   if (!slug || !title) return null;

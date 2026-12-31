@@ -239,7 +239,9 @@ export function HomeMentionsBridge({
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ rooms: rooms.split(',') }),
+        // The space that owns each room, which the server only gives for a
+        // room it can prove this member may know the space of.
+        body: JSON.stringify({ rooms: rooms.split(','), roomSpaces: true }),
       });
       if (!response.ok) {
         throw new Error(`message-inbox-context ${response.status}`);

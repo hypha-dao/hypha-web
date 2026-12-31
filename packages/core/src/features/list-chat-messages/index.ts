@@ -4,6 +4,7 @@ import type { ReadCtx } from '../../data-access/types';
 import { getMessageInboxContext } from '../../data-access/message-inbox';
 import { selectMatrixAccountPeople } from '../../data-access/signal-discussions';
 import { failure, type Failure } from '../../access/failure';
+import { roomSpaceAccessFor } from '../../access/room-space-access';
 import { isHyphaBotMatrixIdentity } from '../../matrix/matrix-member-display';
 import { filterChatsBySpaceGrants } from '../messages/grants';
 import {
@@ -217,6 +218,7 @@ export async function listChatMessages(
             walletAddress: caller.address,
             joinedRoomIds: [input.roomId!],
             strictMemberSpaces: true,
+            roomSpaceAccess: roomSpaceAccessFor(ctx, { joinedRooms: joined }),
           })
         : EMPTY_INBOX);
     // A room `/sync` shows to be silent in the window has no message to add.
