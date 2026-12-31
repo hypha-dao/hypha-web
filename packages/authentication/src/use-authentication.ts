@@ -10,6 +10,7 @@ import {
   markPendingLoginEntry,
 } from './pending-login-entry';
 import { clearOnboardingWalletSessionActive } from './onboarding-wallet-session';
+import { findSignInEmail } from './sign-in-email';
 import { AnonymousAuthContext, useAnonymousAuthentication } from './anonymous';
 
 function usePrivyAuthentication() {
@@ -93,10 +94,7 @@ function usePrivyAuthentication() {
     if (!authenticated || !privyUser?.id) return null;
     return {
       id: privyUser.id,
-      email:
-        privyUser.email?.address ||
-        privyUser.google?.email ||
-        privyUser.apple?.email,
+      email: findSignInEmail(privyUser.linkedAccounts),
       ...(smartWallet?.address && {
         wallet: { address: smartWallet.address as `0x${string}` },
       }),
