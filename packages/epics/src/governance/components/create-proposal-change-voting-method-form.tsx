@@ -3,7 +3,7 @@
 import { CreateAgreementBaseFields } from '../../agreements/components';
 import { useForm } from 'react-hook-form';
 import {
-  schemaCreateProposalChangeVotingMethod,
+  schemaChangeVotingMethodForm,
   useMe,
   useCreateChangeVotingMethodOrchestrator,
   useTokensVotingPower,
@@ -29,10 +29,14 @@ import { ProposalPublishStatusMessage } from './proposal-publish-status-message'
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { getResubmitPayloadForTemplate } from '../../utils/resubmit-proposal-template';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const VOTING_RESUBMIT_SEGMENT = 'change-voting-method';
 
-type FormValues = z.infer<typeof schemaCreateProposalChangeVotingMethod>;
+type FormValues = z.infer<typeof schemaChangeVotingMethodForm>;
 
 interface CreateProposalChangeVotingMethodFormProps {
   spaceId: number | undefined | null;
@@ -71,7 +75,7 @@ export const CreateProposalChangeVotingMethodForm = ({
     progress,
   } = useCreateChangeVotingMethodOrchestrator({ authToken: jwt, config });
   const resolver = useLocalizedProposalResolver(
-    schemaCreateProposalChangeVotingMethod,
+    schemaChangeVotingMethodForm,
     tAgreementFlow,
   );
   const { votingPowerToken, voicePowerToken } = useTokensVotingPower({
@@ -92,7 +96,7 @@ export const CreateProposalChangeVotingMethodForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('change-voting-method', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -109,7 +113,7 @@ export const CreateProposalChangeVotingMethodForm = ({
       label: 'Voting Method',
       votingDuration: undefined,
       autoExecution: true,
-    },
+    }),
     mode: 'onChange',
   });
 
@@ -124,6 +128,11 @@ export const CreateProposalChangeVotingMethodForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'change-voting-method',
+    progress === 100 && !isError,
+  );
 
   const hasNavigatedAfterSuccessRef = React.useRef(false);
   React.useEffect(() => {

@@ -66,10 +66,11 @@ The library applies the list at token time and at every refresh, and the consent
 - **Dynamically registered clients (optional):** anonymous public clients, capped, cleaned up after 7 days; the consent page shows the name as claimed, not proven.
 
 Scopes: `spaces:read`, `signals:write`, `quests:write`, `compass:write`, `pipeline:write`,
-`spaces:create` and `offline_access`. Every write scope starts unticked. The signals, quests, Compass
-and Pipeline scopes act in the spaces chosen under `spaces:read` (the same per-space grant), so an
-approval of one without `spaces:read` is refused, and a first authorize request that asks for one also
-asks for `spaces:read`.
+`proposals:write` (the person's own proposal drafts),
+`spaces:create` and `offline_access`. Every write scope starts unticked. The signals, quests, Compass,
+Pipeline and proposal-draft scopes act in the spaces chosen under `spaces:read` (the same per-space
+grant), so an approval of one without `spaces:read` is refused, and a first authorize request that asks
+for one also asks for `spaces:read`.
 
 `agreements:vote` is not offered (`RETIRED_SCOPES`): no route uses it, no resource accepts it, the
 metadata does not name it and the ops script does not give it to a client. It stays in the vocabulary

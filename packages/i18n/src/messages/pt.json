@@ -6803,6 +6803,12 @@
           "help": "Escreve em seu nome, nos espaços abaixo. As publicações não podem ser editadas nem removidas. Só fica selecionado se o marcar.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode publicar atualizações de atividade de colaborador principal em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
+        "proposalsWrite": {
+          "title": "Rascunhos de propostas",
+          "covers": "Criar, editar e eliminar os seus próprios rascunhos de propostas.",
+          "help": "Os rascunhos são privados: só você os vê. Nada é enviado: é você quem revê e envia cada proposta no Hypha. Só fica selecionado se o marcar.",
+          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode escrever e eliminar rascunhos de propostas em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
+        },
         "offlineAccess": {
           "title": "Manter a ligação",
           "covers": "Manter a app com sessão iniciada sem voltar a pedir.",
@@ -7393,5 +7399,20 @@
       "rejected": "Rejeitado",
       "expired": "Terminado"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Rascunhos",
+    "continue": "Continuar",
+    "delete": "Excluir",
+    "deleteTitle": "Excluir este rascunho?",
+    "deleteBody": "Isso remove o rascunho salvo. Nenhuma proposta existente é alterada.",
+    "deleteConfirm": "Excluir rascunho",
+    "cancel": "Cancelar",
+    "edited": "Editado {when}",
+    "untitled": "Proposta sem título",
+    "deleteFailed": "Não foi possível apagar esse rascunho. Ele voltou para a lista.",
+    "saving": "Salvando…",
+    "saved": "Rascunho salvo",
+    "saveFailed": "Não foi possível salvar o rascunho. Tente de novo."
   }
 }

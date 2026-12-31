@@ -14,6 +14,7 @@ import {
   PIPELINE_CREATE_LIMITS,
   PIPELINE_EDIT_LIMITS,
   CORE_CONTRIBUTOR_UPDATE_LIMITS,
+  PROPOSAL_DRAFT_LIMITS,
   RSVP_WRITE_LIMITS,
   PROFILE_CREATE_LIMITS,
   OPERATION_PREPARE_MINUTE,
@@ -317,6 +318,25 @@ export function coreContributorUpdateWindows(
     {
       name: 'core-contributors-update-hour',
       ruleId: env.WRITE_RATE_RULE_CORE_CONTRIBUTORS_UPDATE_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of proposal draft writes (create, update, delete share them). */
+export function proposalDraftWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = PROPOSAL_DRAFT_LIMITS;
+  return [
+    {
+      name: 'proposals-draft-minute',
+      ruleId: env.WRITE_RATE_RULE_PROPOSALS_DRAFT_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'proposals-draft-hour',
+      ruleId: env.WRITE_RATE_RULE_PROPOSALS_DRAFT_HOUR,
       window: hour!,
     },
   ];

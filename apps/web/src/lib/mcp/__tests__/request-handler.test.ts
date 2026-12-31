@@ -62,6 +62,7 @@ function setup(
               'compass:write',
               'pipeline:write',
               'core-contributors:write',
+              'proposals:write',
               'offline_access',
             ]
           : ['spaces:read', 'offline_access'],
@@ -110,6 +111,7 @@ function setup(
         'compass:write',
         'pipeline:write',
         'core-contributors:write',
+        'proposals:write',
       ],
       publishVotesOnChain: true,
     }),
@@ -143,6 +145,8 @@ function setup(
       `https://app.example/en/dho/${space}/pipeline/deal/${id}`,
     coreContributorUrl: (space, slug) =>
       `https://app.example/en/dho/${space}/core-contributors/person/${slug}`,
+    proposalDraftUrl: (space, type, id) =>
+      `https://app.example/en/dho/${space}/agreements/create/${type}?draft=${id}`,
     keys: issuer.keys as never,
     log: (e) => logs.push(e),
     ...over,
@@ -340,6 +344,9 @@ describe('the real SDK client against the handler', () => {
       'hypha_get_deal',
       'hypha_list_core_contributors',
       'hypha_list_core_contributor_updates',
+      'hypha_list_proposal_types',
+      'hypha_list_proposal_drafts',
+      'hypha_get_proposal_draft',
     ]);
 
     const list = await client.callTool({
@@ -731,6 +738,32 @@ describe('the write tool and the step-up (#2744)', () => {
     },
   );
 
+  it.each([
+    'hypha_create_proposal_draft',
+    'hypha_update_proposal_draft',
+    'hypha_delete_proposal_draft',
+  ])(
+    '%s without proposals:write gets a step-up for proposals:write',
+    async (name) => {
+      const { handlers } = withWrite();
+      // Another write scope does not stand in for this one.
+      const token = await issuer.sign(AUDIENCE, {
+        scope: 'spaces:read quests:write',
+      });
+      const r = await handlers.mcp(
+        rpc(token, { ...callWrite, params: { name, arguments: {} } }),
+      );
+      expect(r.status).toBe(403);
+      // The step-up asks for what the token has, plus the scope this tool needs.
+      expect(r.headers.get('www-authenticate') ?? '').toContain(
+        'scope="spaces:read quests:write proposals:write"',
+      );
+      const body = (await r.json()) as { message: string };
+      expect(body.message).toContain('proposal drafts');
+      expect(body.message).not.toContain('signals');
+    },
+  );
+
   it.each(['hypha_create_deal', 'hypha_update_deal', 'hypha_delete_deal'])(
     '%s without pipeline:write gets a step-up for pipeline:write',
     async (name) => {
@@ -872,6 +905,9 @@ describe('the write tool and the step-up (#2744)', () => {
       'hypha_update_deal',
       'hypha_delete_deal',
       'hypha_post_core_contributor_update',
+      'hypha_create_proposal_draft',
+      'hypha_update_proposal_draft',
+      'hypha_delete_proposal_draft',
     ]);
     const r = (await client.callTool({
       name: 'hypha_create_signal',

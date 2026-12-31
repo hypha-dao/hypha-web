@@ -50,6 +50,14 @@ import {
   patchQuestTask,
   postQuestUpdate,
   postCoreContributorUpdate,
+  listProposalDraftTypes,
+  listProposalDrafts,
+  getProposalDraft,
+  createProposalDraft,
+  updateProposalDraft,
+  deleteProposalDraft,
+  isProposalDraftTypeKey,
+  proposalDraftResumePath,
   removeQuest,
   removeQuestDraft,
   recordSignalUpvoteOnChain,
@@ -83,6 +91,7 @@ import {
   pipelineCreateWindows,
   pipelineEditWindows,
   coreContributorUpdateWindows,
+  proposalDraftWindows,
   type FirewallWindow,
 } from '../write-rate-limit';
 import {
@@ -146,6 +155,8 @@ const getPipelineEditLimiter = () =>
   limiterFor('pipeline.edit', pipelineEditWindows);
 const getCoreContributorUpdateLimiter = () =>
   limiterFor('core-contributors.update', coreContributorUpdateWindows);
+const getProposalDraftLimiter = () =>
+  limiterFor('proposals.draft', proposalDraftWindows);
 
 /**
  * The Matrix environment of the person's account link: that of the configured MCP host, never of
@@ -451,6 +462,34 @@ export const mcpHandlers = createMcpRequestHandlers({
           rateLimiter: getCoreContributorUpdateLimiter(),
         });
       },
+      listProposalDraftTypes: (input, caller) =>
+        listProposalDraftTypes(input, { actor: caller, channelId }),
+      listProposalDrafts: (input, caller) =>
+        listProposalDrafts(input, { actor: caller, channelId }),
+      getProposalDraft: (input, caller) =>
+        getProposalDraft(input, { actor: caller, channelId }),
+      // Proposal drafts only: nothing here creates a proposal or sends a transaction.
+      createProposalDraft: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return createProposalDraft(input, ctx, {
+          rateLimiter: getProposalDraftLimiter(),
+        });
+      },
+      updateProposalDraft: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return updateProposalDraft(input, ctx, {
+          rateLimiter: getProposalDraftLimiter(),
+        });
+      },
+      deleteProposalDraft: async (input, caller) => {
+        const ctx = writeContext(caller, channelId);
+        if (!ctx) return notAllowed();
+        return deleteProposalDraft(input, ctx, {
+          rateLimiter: getProposalDraftLimiter(),
+        });
+      },
     };
   },
   spaceUrl: (slug) => getAbsoluteAppUrl(getSpaceDhoPath(slug, 'overview')),
@@ -514,6 +553,15 @@ export const mcpHandlers = createMcpRequestHandlers({
   coreContributorUrl: (spaceSlug, personSlug) =>
     getAbsoluteAppUrl(
       spaceCoreContributorDetailHref('en', spaceSlug, personSlug),
+    ),
+  proposalDraftUrl: (spaceSlug, proposalType, draftId) =>
+    getAbsoluteAppUrl(
+      getSpaceDhoPath(
+        spaceSlug,
+        isProposalDraftTypeKey(proposalType)
+          ? proposalDraftResumePath(proposalType, draftId)
+          : 'agreements',
+      ),
     ),
   slot,
   // A write that outlives the tool deadline is still watched after the response, so its outcome

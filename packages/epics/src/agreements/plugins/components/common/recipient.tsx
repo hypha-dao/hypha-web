@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Image, Combobox } from '@hypha-platform/ui';
 import { WalletAddress } from './wallet-address';
 import { Tabs, TabsList, TabsTrigger } from '@hypha-platform/ui/server';
@@ -30,6 +30,22 @@ type RecipientProps = {
   allowManualAddress?: boolean;
 };
 
+/**
+ * The tab an address belongs under: Member when it is a member's, Space when it is a space's.
+ * Null when it is neither (a typed wallet address, or the lists have not loaded yet).
+ */
+export function recipientTypeOfAddress(
+  address: string | undefined,
+  members: readonly { address?: string | null }[],
+  spaces: readonly { address?: string | null }[],
+): RecipientType | null {
+  if (!address) return null;
+  const isMember = members.some((member) => member.address === address);
+  const isSpace = spaces.some((space) => space.address === address);
+  if (isMember === isSpace) return null;
+  return isMember ? 'member' : 'space';
+}
+
 export const Recipient = ({
   members = [],
   spaces = [],
@@ -47,10 +63,21 @@ export const Recipient = ({
   allowManualAddress = true,
 }: RecipientProps) => {
   const tAgreementFlow = useTranslations('AgreementFlow');
+  const { filteredSpaces } = useFilterSpacesListWithDiscoverability({
+    spaces,
+    useGeneralState: true,
+  });
   const [uncontrolledRecipientType, setUncontrolledRecipientType] =
-    useState<RecipientType>(defaultRecipientType);
+    useState<RecipientType>(
+      () =>
+        recipientTypeOfAddress(value, members, filteredSpaces) ??
+        defaultRecipientType,
+    );
   const recipientType = controlledRecipientType ?? uncontrolledRecipientType;
+  // True once the person has picked a tab or a recipient here themselves.
+  const chosenByPersonRef = useRef(false);
   const setRecipientType = (next: RecipientType) => {
+    chosenByPersonRef.current = true;
     if (controlledRecipientType === undefined) {
       setUncontrolledRecipientType(next);
     }
@@ -61,10 +88,19 @@ export const Recipient = ({
   >(null);
   const [manualAddress, setManualAddress] = useState(value || '');
 
-  const { filteredSpaces } = useFilterSpacesListWithDiscoverability({
-    spaces,
-    useGeneralState: true,
-  });
+  // The form keeps only the address. An address that was not picked here (a saved draft, a
+  // resubmitted proposal) is shown under the tab it belongs to, also when the members and
+  // spaces arrive after it. A tab the person picked themselves is never changed.
+  useEffect(() => {
+    if (controlledRecipientType !== undefined) return;
+    if (!value) {
+      chosenByPersonRef.current = false;
+      return;
+    }
+    if (chosenByPersonRef.current) return;
+    const type = recipientTypeOfAddress(value, members, filteredSpaces);
+    if (type) setUncontrolledRecipientType(type);
+  }, [value, members, filteredSpaces, controlledRecipientType]);
 
   useEffect(() => {
     if (value) {
@@ -111,6 +147,7 @@ export const Recipient = ({
   const handleChange = useCallback(
     (value: string) => {
       if (readOnly) return;
+      chosenByPersonRef.current = true;
       const found = currentOptions.find((option) => option.value === value);
 
       if (found) {
@@ -139,6 +176,7 @@ export const Recipient = ({
   const handleAddressChange = useCallback(
     (address: string) => {
       if (readOnly) return;
+      chosenByPersonRef.current = true;
       setManualAddress(address);
       const foundMember = members.find((r) => r.address === address);
       const foundSpace = filteredSpaces.find((s) => s.address === address);

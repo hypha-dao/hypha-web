@@ -5,8 +5,7 @@ import { useTranslations } from 'next-intl';
 import { z } from 'zod';
 import {
   buildSetOptimizationTransactions,
-  createAgreementFiles,
-  schemaCreateAgreementForm,
+  createChangeEnergyOptimizationFormSchema,
   type Person,
   type Space,
 } from '@hypha-platform/core/client';
@@ -18,7 +17,6 @@ import {
   ENERGY_OPTIMIZATION_DEFAULTS,
   EnergyOptimizationFields,
   EnergySocialAllocationFields,
-  createEnergyOptimizationSchema,
   optimizationFormToContract,
 } from '../../agreements/plugins/enable-energy-community/energy-form-fields';
 import { useSpaceEnergy } from '../../treasury/hooks/use-space-energy';
@@ -78,11 +76,7 @@ export const CreateChangeEnergyOptimizationForm = ({
 
   const schema = React.useMemo(
     () =>
-      schemaCreateAgreementForm.extend(createAgreementFiles).extend({
-        energyOptimization: createEnergyOptimizationSchema((key, values) =>
-          t(key, values),
-        ),
-      }),
+      createChangeEnergyOptimizationFormSchema((key, values) => t(key, values)),
     [t],
   );
 

@@ -4,19 +4,16 @@ import React from 'react';
 import { useTranslations } from 'next-intl';
 import { z } from 'zod';
 import {
-  createAgreementFiles,
+  createAddEnergyMemberFormSchema,
   ENERGY_ADD_MEMBER_ERRORS,
   ENERGY_MAX_MEMBER_METER_COUNT,
   prepareAddEnergyMemberOnChain,
-  schemaCreateAgreementForm,
   type Person,
   type Space,
 } from '@hypha-platform/core/client';
 import { CreateEnergyProposalForm } from './create-energy-proposal-form';
 import { AddEnergyMemberPlugin } from '../../agreements/plugins/add-energy-member/plugin';
 import { useSpaceEnergy } from '../../treasury/hooks/use-space-energy';
-
-const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 
 export const CreateAddEnergyMemberForm = ({
   spaceId,
@@ -54,28 +51,10 @@ export const CreateAddEnergyMemberForm = ({
 
   const schema = React.useMemo(
     () =>
-      schemaCreateAgreementForm.extend(createAgreementFiles).extend({
-        energyMember: z.object({
-          recipient: z
-            .string()
-            .trim()
-            .regex(ADDRESS_RE, t('validation.selectMemberOrSpace'))
-            .refine(
-              (value) => spaceMemberAddresses.has(value.toLowerCase()),
-              t('validation.mustBeSpaceMember'),
-            ),
-          meterCount: z
-            .string()
-            .trim()
-            .refine((value) => /^\d+$/.test(value), t('validation.wholeMeters'))
-            .refine(
-              (value) => Number(value) <= ENERGY_MAX_MEMBER_METER_COUNT,
-              t('validation.tooManyMeters', {
-                max: ENERGY_MAX_MEMBER_METER_COUNT,
-              }),
-            ),
-        }),
-      }),
+      createAddEnergyMemberFormSchema(
+        (key, values) => t(key, values),
+        spaceMemberAddresses,
+      ),
     [t, spaceMemberAddresses],
   );
 
