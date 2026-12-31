@@ -35,11 +35,11 @@ import {
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import {
-  MATRIX_MXID_IN_PLAIN_TEXT,
   chatMarkupLooksFormatted,
   chatMarkupToHtml,
-  normalizePlainTextMxidCaptureFromMatch,
+  splitPlainTextMatrixMentions,
   useMatrix,
+  usePeopleBySubs,
   usePersonBySub,
   specialistById,
   useUserPrivyIdByMatrixId,
@@ -67,6 +67,7 @@ import { ChatMessageRichText } from './parse-simple-matrix-html';
 import { questHelperMentionPill } from './human-chat-display-mention';
 import {
   isHyphaBotMatrixIdentity,
+  looksLikePlaceholderMemberLabel,
   matrixMemberDisplayLabelFromRoom,
   matrixUserIdToCanonicalPrivySub,
   needsHyphaProfileResolutionForMatrixLabel,
@@ -1195,6 +1196,7 @@ function omitPlaceholderLabel(
 ): string {
   const text = label?.trim() ?? '';
   if (!text || text === placeholder.trim()) return '';
+  if (looksLikePlaceholderMemberLabel(text)) return '';
   return text;
 }
 
@@ -1230,38 +1232,24 @@ function formatPersonDisplayName(p: {
   return '';
 }
 
-/**
- * Split plaintext into runs of literal text vs full Matrix MXIDs (`@local:homeserver`).
- * A naive `@(\w+)…` regex breaks on the colon inside bridged Privy locals — root cause of ugly pills.
- */
-function splitPlainTextMatrixMentions(
-  text: string,
-): Array<{ kind: 'text'; value: string } | { kind: 'mxid'; full: string }> {
-  const out: Array<
-    { kind: 'text'; value: string } | { kind: 'mxid'; full: string }
-  > = [];
-  const re = new RegExp(MATRIX_MXID_IN_PLAIN_TEXT.source, 'g');
-  let lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    const mid = normalizePlainTextMxidCaptureFromMatch(
-      m[1] ?? '',
-      text,
-      m.index,
-      m[0].length,
-    );
-    if (!mid) continue;
-    const full = `@${mid}`;
-    if (m.index > lastIndex) {
-      out.push({ kind: 'text', value: text.slice(lastIndex, m.index) });
-    }
-    out.push({ kind: 'mxid', full });
-    lastIndex = m.index + full.length;
-  }
-  if (lastIndex < text.length) {
-    out.push({ kind: 'text', value: text.slice(lastIndex) });
-  }
-  return out;
+/** Name and avatar only — never the rest of a Hypha person row. */
+function mentionPersonFromPeopleBySub(person: {
+  name: string | null;
+  surname: string | null;
+  nickname: string | null;
+  avatarUrl: string | null;
+}): {
+  name: string | null;
+  surname: string | null;
+  nickname: string | null;
+  avatarUrl: string | null;
+} {
+  return {
+    name: person.name,
+    surname: person.surname,
+    nickname: person.nickname,
+    avatarUrl: person.avatarUrl,
+  };
 }
 
 /**
@@ -1435,13 +1423,25 @@ function renderPlainUrlLink(href: string, key: string): ReactNode {
 function MxidMentionPill({
   fullMxid,
   syncLabel,
+  mentionDisplayName,
   viewerMentionTintRow,
 }: {
   fullMxid: string;
   syncLabel: string;
+  /** Link text or other name stored on the mention itself (HTML pill, markdown). */
+  mentionDisplayName?: string;
   viewerMentionTintRow: boolean;
 }) {
-  const needsProfile = needsHyphaProfileForMatrixLabel(syncLabel, fullMxid);
+  const t = useTranslations('HumanChatPanel');
+  const unknownMemberLabel = t('unknownMember');
+  const rosterVisible = omitPlaceholderLabel(syncLabel, unknownMemberLabel);
+  const mentionVisible = omitPlaceholderLabel(
+    mentionDisplayName,
+    unknownMemberLabel,
+  );
+  // Look up whenever the roster has no real name, even if the mention itself
+  // already has link text — that text can be stale.
+  const needsProfile = needsHyphaProfileForMatrixLabel(rosterVisible, fullMxid);
   const canonicalSub = needsProfile
     ? matrixUserIdToCanonicalPrivySub(fullMxid) ?? undefined
     : undefined;
@@ -1449,29 +1449,49 @@ function MxidMentionPill({
     useUserPrivyIdByMatrixId({
       matrixUserId: needsProfile && !canonicalSub ? fullMxid : undefined,
     });
-  const { person, isLoading: loadingPerson } = usePersonBySub({
-    sub: linkedSub ?? canonicalSub ?? undefined,
+  const profileSub = linkedSub ?? canonicalSub ?? undefined;
+  const { peopleBySub, isLoading: loadingPerson } = usePeopleBySubs({
+    subs: needsProfile && profileSub ? [profileSub] : [],
   });
+  const person = profileSub ? peopleBySub.get(profileSub) : undefined;
+  const fromPerson = person
+    ? formatPersonDisplayName(mentionPersonFromPeopleBySub(person))
+    : '';
 
-  const t = useTranslations('HumanChatPanel');
+  const immediateLabel = pickUserVisibleMemberLabel(
+    fullMxid,
+    rosterVisible,
+    mentionVisible,
+  );
   const displayLabel = useMemo(() => {
     if (isHyphaBotMatrixIdentity(fullMxid, syncLabel)) {
       // Picker and chip stay "AI Agents". Specialist names are reply attribution.
       return botMentionChipText(t('agentMentionLabel'));
     }
-    const fromPerson = person ? formatPersonDisplayName(person) : '';
-    const visible = visibleMatrixMemberName(fullMxid, fromPerson, syncLabel);
-    if (!visible) return '';
-    return visible.startsWith('@') ? visible : `@${visible}`;
-  }, [person, syncLabel, fullMxid, t]);
+    const visible = pickUserVisibleMemberLabel(
+      fullMxid,
+      fromPerson,
+      rosterVisible,
+      mentionVisible,
+    );
+    if (visible) return visible.startsWith('@') ? visible : `@${visible}`;
+    return `@${unknownMemberLabel}`;
+  }, [
+    fromPerson,
+    mentionVisible,
+    rosterVisible,
+    fullMxid,
+    syncLabel,
+    t,
+    unknownMemberLabel,
+  ]);
 
-  const loading =
+  const lookupsPending =
     needsProfile &&
-    (loadingLink ||
-      (Boolean(linkedSub ?? canonicalSub) && loadingPerson) ||
-      !displayLabel.trim());
-
-  if (loading) {
+    (loadingLink || (Boolean(linkedSub ?? canonicalSub) && loadingPerson));
+  // A name already on the mention (HTML pill text) shows immediately; otherwise
+  // wait for the Hypha profile rather than painting "@Unknown".
+  if (lookupsPending && !immediateLabel) {
     return (
       <Skeleton
         className="inline-block rounded align-baseline"
@@ -1501,7 +1521,9 @@ export function renderTextWithMentions(
   options: { linkUrls?: boolean } = {},
 ): React.ReactNode[] {
   const segments = splitPlainTextMatrixMentions(text);
-  const localHandleRe = /(^|[^\w.+-])@([^\s@]{1,100}?)(?=\s|$|[.,!?;:])/g;
+  // `<` is not a prefix: `<@foo>` is an angle wrap, not a Discord @name.
+  // `>` is not part of a handle — the pill text must never include it.
+  const localHandleRe = /(^|[^\w.+<-])@([^\s@>]{1,100}?)(?=\s|$|[.,!?;:>])/g;
 
   const mapPlainFragmentWithMentionsOnly = (
     fragment: string,
@@ -1516,6 +1538,13 @@ export function renderTextWithMentions(
       const prefix = mh[1] ?? '';
       const handle = mh[2]?.trim() ?? '';
       const mentionStart = mh.index + prefix.length;
+      if (
+        mentionStart > 0 &&
+        fragment.charCodeAt(mentionStart - 1) === 60 /* < */
+      ) {
+        continue;
+      }
+      if (!handle || handle.includes('>')) continue;
       if (mentionStart > last) {
         chunks.push(
           <span key={`${keyBase}-t-${keyN++}`}>
@@ -2469,6 +2498,14 @@ export function HumanChatPanelMessageBubble({
                       { linkUrls: false },
                     )
                   }
+                  transformMentionLink={(matrixUserId, displayText) => (
+                    <MxidMentionPill
+                      fullMxid={matrixUserId}
+                      syncLabel={bodyResolveMx(matrixUserId).trim()}
+                      mentionDisplayName={displayText}
+                      viewerMentionTintRow={highlightMentionForViewer}
+                    />
+                  )}
                 />
               </div>
             ) : jumboLayout.mode === 'jumbo' ? (

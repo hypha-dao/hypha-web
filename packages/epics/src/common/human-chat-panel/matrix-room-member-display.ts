@@ -1,5 +1,6 @@
 export {
   isHyphaBotMatrixIdentity,
+  looksLikePlaceholderMemberLabel,
   looksLikeTechnicalMatrixDisplayName,
   looksLikeTechnicalSpeakerLabel,
   matrixMemberDisplayLabel,
