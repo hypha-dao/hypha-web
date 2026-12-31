@@ -8,7 +8,7 @@ import {
 } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  baseSchemaIssueNewToken,
+  createUpdateIssuedTokenFormSchema,
   useMe,
   useUpdateIssuedTokenOrchestrator,
   useJwt,
@@ -29,6 +29,10 @@ import {
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 function collectChangedTopLevelKeys(
   dirty: Partial<Readonly<Record<string, unknown>>>,
@@ -151,101 +155,7 @@ export function buildFullSchemaUpdateIssuedToken(
   tProposalDetails: TProposalDetails,
   tAgreementFlow: TAgreementFlow,
 ) {
-  const extendedBaseSchema = baseSchemaIssueNewToken.merge(
-    z.object({
-      label: z.string().optional(),
-      tokenAddress: z.string({
-        message: tProposalDetails('tokenShouldBeChosen'),
-      }),
-      archiveToken: z.boolean().optional(),
-      /** DB/chain icon URL when the token was loaded; not submitted to APIs */
-      initialIconUrl: z.string().optional(),
-      /** Snapshot when the form loaded; used for on-chain whitelist diffs (not user-facing) */
-      whitelistBaselineFrom: z.array(z.string()).optional(),
-      whitelistBaselineTo: z.array(z.string()).optional(),
-      whitelistBaselineFromMembers: z.array(z.string()).optional(),
-      whitelistBaselineToMembers: z.array(z.string()).optional(),
-      whitelistBaselineFromSpaceIds: z.array(z.number()).optional(),
-      whitelistBaselineToSpaceIds: z.array(z.number()).optional(),
-      /** Passed from plugin for resolving space rows → web3 ids in orchestrator */
-      spacesForWhitelistResolution: z
-        .array(
-          z.object({
-            address: z.string().nullable().optional(),
-            web3SpaceId: z.number().int().nullable().optional(),
-          }),
-        )
-        .optional(),
-      /** On-chain mutual credit baseline at form load — used for add/remove diffing */
-      creditBaselineDefaultLimit: z.number().optional(),
-      creditBaselineWhitelistedSpaceIds: z.array(z.number()).optional(),
-    }),
-  );
-
-  return extendedBaseSchema.superRefine((data, ctx) => {
-    if (data.enableLimitedSupply === true) {
-      if (
-        data.maxSupply === undefined ||
-        data.maxSupply === null ||
-        isNaN(data.maxSupply) ||
-        data.maxSupply <= 0
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: tProposalDetails('maxSupplyValidation'),
-          path: ['maxSupply'],
-        });
-      }
-      if (!data.maxSupplyType) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: tAgreementFlow(
-            'issueNewTokenForm.errors.maxSupplyTypeRequired',
-          ),
-          path: ['maxSupplyType'],
-        });
-      }
-    }
-
-    if (data.enableTokenPrice) {
-      if (!data.referenceCurrency) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: tProposalDetails('selectReferenceCurrency'),
-          path: ['referenceCurrency'],
-        });
-      }
-      if (
-        data.tokenPrice === undefined ||
-        data.tokenPrice === null ||
-        isNaN(data.tokenPrice) ||
-        data.tokenPrice <= 0
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: tProposalDetails('tokenPriceGreaterThanZero'),
-          path: ['tokenPrice'],
-        });
-      }
-    }
-
-    if (data.enableMutualCredit) {
-      if (
-        data.defaultCreditLimit === undefined ||
-        data.defaultCreditLimit === null ||
-        isNaN(data.defaultCreditLimit) ||
-        data.defaultCreditLimit <= 0
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: tAgreementFlow(
-            'issueNewTokenForm.errors.creditLimitPositive',
-          ),
-          path: ['defaultCreditLimit'],
-        });
-      }
-    }
-  });
+  return createUpdateIssuedTokenFormSchema(tProposalDetails, tAgreementFlow);
 }
 
 export type UpdateIssuedTokenFormValues = z.infer<
@@ -425,7 +335,10 @@ export const UpdateIssuedTokenForm = ({
 
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: formDefaultValues,
+    defaultValues: useProposalDraftDefaults(
+      'update-issued-token',
+      formDefaultValues,
+    ),
     mode: 'onChange',
   });
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -439,6 +352,11 @@ export const UpdateIssuedTokenForm = ({
 
   useScrollToErrors(form, formRef);
   const { resubmitKey } = useResubmitProposalData(form, spaceId, person?.id);
+  useProposalDraftAutosave(
+    form,
+    'update-issued-token',
+    progress === 100 && !isError,
+  );
 
   React.useEffect(() => {
     refetchDbTokens();

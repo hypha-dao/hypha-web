@@ -1,0 +1,329 @@
+// @vitest-environment jsdom
+import { act, cleanup, render } from '@testing-library/react';
+import React from 'react';
+import { useForm, type UseFormReturn } from 'react-hook-form';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ProposalDraftRecord } from '@hypha-platform/core/client';
+
+const auth = vi.hoisted(() => ({
+  user: { id: 'u1' } as { id: string } | null,
+}));
+const mocks = vi.hoisted(() => ({
+  save: vi.fn(),
+  remove: vi.fn(),
+  mutate: vi.fn(),
+}));
+
+vi.mock('@hypha-platform/authentication', () => ({
+  useAuthentication: () => ({
+    user: auth.user,
+    isLoading: false,
+    getAccessToken: async () => 'token',
+  }),
+}));
+vi.mock('swr', () => ({ mutate: mocks.mutate, default: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '',
+  useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({}),
+}));
+vi.mock('../../hooks/use-resubmit-proposal-data', () => ({
+  clearResubmitProposalSessionStorage: vi.fn(),
+}));
+vi.mock('../requests', () => ({
+  saveProposalDraftRequest: mocks.save,
+  deleteProposalDraftRequest: mocks.remove,
+  getProposalDraftRequest: vi.fn(),
+  listProposalDraftsRequest: vi.fn(),
+}));
+
+import { PROPOSAL_DRAFT_AUTOSAVE_MS } from '../autosave';
+import {
+  ProposalDraftContext,
+  type ProposalDraftContextValue,
+} from '../proposal-draft-gate';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../use-proposal-draft';
+
+type Values = { title: string; description: string; when?: Date };
+
+const PATH = '/en/dho/vault-test/agreements/create/deploy-funds';
+
+let form!: UseFormReturn<Values>;
+const adopted: number[] = [];
+
+function Form({
+  published = false,
+  extra,
+}: {
+  published?: boolean;
+  extra?: Record<string, unknown>;
+}) {
+  form = useForm<Values>({
+    defaultValues: useProposalDraftDefaults('deploy-funds', {
+      title: '',
+      description: '',
+    }),
+  });
+  useProposalDraftAutosave(form, 'deploy-funds', published, extra);
+  return null;
+}
+
+function tree(
+  props: React.ComponentProps<typeof Form> = {},
+  resumed: ProposalDraftRecord | null = null,
+  withGate = true,
+) {
+  const value: ProposalDraftContextValue = {
+    spaceSlug: 'vault-test',
+    resumed,
+    adopt: (id) => adopted.push(id),
+  };
+  return withGate ? (
+    <ProposalDraftContext.Provider value={value}>
+      <Form {...props} />
+    </ProposalDraftContext.Provider>
+  ) : (
+    <Form {...props} />
+  );
+}
+
+/** What the browser reports when the person presses a key: heard by the hook's listener. */
+function personTypes() {
+  const call = vi
+    .mocked(window.addEventListener)
+    .mock.calls.filter(([name]) => name === 'keydown')
+    .at(-1);
+  if (!call) throw new Error('the form does not listen for input');
+  (call[1] as (event: Event) => void)({ isTrusted: true } as Event);
+}
+
+const wait = (ms = PROPOSAL_DRAFT_AUTOSAVE_MS) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+
+const resumedDraft = (): ProposalDraftRecord =>
+  ({
+    id: 7,
+    spaceId: 3,
+    spaceSlug: 'vault-test',
+    spaceTitle: 'Vault Test',
+    proposalType: 'deploy-funds',
+    title: 'Fund the garden',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-02T00:00:00.000Z',
+    payload: { title: 'Fund the garden', description: 'Soil' },
+  } as ProposalDraftRecord);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  vi.spyOn(window, 'addEventListener');
+  adopted.length = 0;
+  auth.user = { id: 'u1' };
+  mocks.save.mockResolvedValue({ ok: true, id: 12 });
+  mocks.remove.mockResolvedValue(true);
+  window.history.replaceState(null, '', PATH);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('useProposalDraftAutosave', () => {
+  it('saves nothing for a form the person did not touch, whatever the form sets by itself', async () => {
+    render(tree());
+    act(() => form.setValue('description', 'Filled in by the form'));
+    await wait(60_000);
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it('the first change the person makes creates the draft and puts it in the address', async () => {
+    render(tree());
+    personTypes();
+    act(() => form.setValue('title', 'Fund the garden'));
+    await wait();
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(mocks.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        spaceSlug: 'vault-test',
+        proposalType: 'deploy-funds',
+        payload: { title: 'Fund the garden', description: '' },
+      }),
+    );
+    expect(mocks.save.mock.calls[0]![0].draftId).toBeUndefined();
+    expect(window.location.search).toBe('?draft=12');
+    expect(adopted).toEqual([12]);
+  });
+
+  it('later changes update that draft; nothing is created twice', async () => {
+    render(tree());
+    personTypes();
+    act(() => form.setValue('title', 'Fund'));
+    await wait();
+    personTypes();
+    act(() => form.setValue('title', 'Fund the garden'));
+    await wait();
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    expect(mocks.save.mock.calls[1]![0]).toMatchObject({
+      draftId: 12,
+      payload: { title: 'Fund the garden' },
+    });
+  });
+
+  it('mounting twice (strict mode) makes one draft', async () => {
+    render(<React.StrictMode>{tree()}</React.StrictMode>);
+    personTypes();
+    act(() => form.setValue('title', 'Fund'));
+    await wait();
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('a date is stored as text, and the ids the server sets are left out', async () => {
+    render(tree());
+    personTypes();
+    act(() => {
+      form.setValue('when', new Date('2027-01-02T03:04:05.000Z'));
+      form.setValue('spaceId' as 'title', 9 as unknown as string);
+    });
+    await wait();
+    expect(mocks.save.mock.calls[0]![0].payload).toEqual({
+      title: '',
+      description: '',
+      when: '2027-01-02T03:04:05.000Z',
+    });
+  });
+
+  it('state the form holds outside its values is saved with them', async () => {
+    const view = render(tree({ extra: { sectionKeys: [] } }));
+    personTypes();
+    view.rerender(tree({ extra: { sectionKeys: ['mission'] } }));
+    await wait();
+    expect(mocks.save.mock.calls[0]![0].payload).toMatchObject({
+      sectionKeys: ['mission'],
+    });
+  });
+
+  it('a resumed draft fills the form, is not written by opening it, and is updated in place', async () => {
+    render(tree({}, resumedDraft()));
+    expect(form.getValues()).toMatchObject({
+      title: 'Fund the garden',
+      description: 'Soil',
+    });
+    await wait(60_000);
+    expect(mocks.save).not.toHaveBeenCalled();
+
+    mocks.save.mockResolvedValue({ ok: true, id: 7 });
+    personTypes();
+    act(() => form.setValue('title', 'Fund the orchard'));
+    await wait();
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(mocks.save.mock.calls[0]![0]).toMatchObject({
+      draftId: 7,
+      payload: { title: 'Fund the orchard', description: 'Soil' },
+    });
+  });
+
+  it('publishing removes the draft, once', async () => {
+    const view = render(tree({}, resumedDraft()));
+    view.rerender(tree({ published: true }, resumedDraft()));
+    await wait(0);
+    expect(mocks.remove).toHaveBeenCalledTimes(1);
+    expect(mocks.remove).toHaveBeenCalledWith(
+      expect.objectContaining({
+        spaceSlug: 'vault-test',
+        draftId: 7,
+        keepalive: true,
+      }),
+    );
+    // Nothing is saved after that, so no draft comes back.
+    personTypes();
+    act(() => form.setValue('title', 'Again'));
+    await wait(60_000);
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it('a form that was published without ever being a draft removes nothing', async () => {
+    const view = render(tree());
+    view.rerender(tree({ published: true }));
+    await wait(0);
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it('a submission that fails keeps the draft', async () => {
+    const view = render(tree({}, resumedDraft()));
+    view.rerender(tree({ published: false }, resumedDraft()));
+    await wait(60_000);
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it('leaving the form saves what is waiting, on a request that outlives the page', async () => {
+    const view = render(tree());
+    personTypes();
+    act(() => form.setValue('title', 'Fund'));
+    view.unmount();
+    await wait(0);
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(mocks.save.mock.calls[0]![0]).toMatchObject({
+      keepalive: true,
+      payload: { title: 'Fund' },
+    });
+  });
+
+  it('a save that answers after the form is gone does not touch the address of the next page', async () => {
+    let answer!: (reply: { ok: true; id: number }) => void;
+    mocks.save.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const view = render(tree());
+    personTypes();
+    act(() => form.setValue('title', 'Fund'));
+    view.unmount();
+    window.history.replaceState(null, '', '/en/dho/vault-test/quests/new');
+    await act(async () => answer({ ok: true, id: 12 }));
+    expect(window.location.pathname).toBe('/en/dho/vault-test/quests/new');
+    expect(window.location.search).toBe('');
+    expect(adopted).toEqual([]);
+    // The list of drafts is still told that there is a new one.
+    expect(mocks.mutate).toHaveBeenCalled();
+  });
+
+  it('closing the tab saves what is waiting', async () => {
+    render(tree());
+    personTypes();
+    act(() => form.setValue('title', 'Fund'));
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    await wait(0);
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(mocks.save.mock.calls[0]![0].keepalive).toBe(true);
+  });
+
+  it('saves nothing for someone who is not signed in', async () => {
+    auth.user = null;
+    render(tree());
+    expect(
+      vi
+        .mocked(window.addEventListener)
+        .mock.calls.some(([name]) => name === 'keydown'),
+    ).toBe(false);
+    act(() => form.setValue('title', 'Fund'));
+    await wait(60_000);
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing outside the draft gate (a create form elsewhere)', async () => {
+    render(tree({}, null, false));
+    act(() => form.setValue('title', 'Fund'));
+    await wait(60_000);
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(form.getValues('title')).toBe('Fund');
+  });
+});

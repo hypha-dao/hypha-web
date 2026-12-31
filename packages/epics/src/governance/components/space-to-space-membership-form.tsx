@@ -6,8 +6,7 @@ import { CreateAgreementBaseFields } from '../../agreements';
 import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
 import {
   useMe,
-  createAgreementFiles,
-  schemaSpaceToSpaceMembership,
+  schemaSpaceToSpaceMembershipForm,
   Space,
   useSpaceToSpaceMembershipOrchestrator,
   useJwt,
@@ -26,6 +25,10 @@ import {
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const STS_RESUBMIT_SEGMENT = 'space-to-space-membership';
 
@@ -38,8 +41,7 @@ interface SpaceToSpaceMembershipFormProps {
   spaces?: Space[];
 }
 
-const combinedSchemaSpaceToSpaceMembership =
-  schemaSpaceToSpaceMembership.extend(createAgreementFiles);
+const combinedSchemaSpaceToSpaceMembership = schemaSpaceToSpaceMembershipForm;
 type FormValues = z.infer<typeof combinedSchemaSpaceToSpaceMembership>;
 
 export const SpaceToSpaceMembershipForm = ({
@@ -63,7 +65,7 @@ export const SpaceToSpaceMembershipForm = ({
   const form = useForm<FormValues>({
     resolver,
     mode: 'onChange',
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('space-to-space-membership', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -73,7 +75,7 @@ export const SpaceToSpaceMembershipForm = ({
       space: undefined,
       member: undefined,
       label: 'Space To Space',
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -99,6 +101,11 @@ export const SpaceToSpaceMembershipForm = ({
   } = useSpaceToSpaceMembershipOrchestrator({ authToken: jwt, config, spaces });
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'space-to-space-membership',
+    progress === 100 && !isError,
+  );
 
   const spaceAddress = form.watch('space');
 

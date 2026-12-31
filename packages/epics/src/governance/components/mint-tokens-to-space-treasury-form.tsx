@@ -3,7 +3,7 @@
 import { useForm } from 'react-hook-form';
 import {
   schemaMintTokensToSpaceTreasury,
-  createAgreementFiles,
+  schemaMintTokensToSpaceTreasuryForm,
   useMe,
   useJwt,
   useCreateMintTokensToSpaceTreasuryOrchestrator,
@@ -24,14 +24,16 @@ import { ProposalPublishStatusMessage } from './proposal-publish-status-message'
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const MINT_RESUBMIT_SEGMENT = 'mint-tokens-to-space-treasury';
 
 type FormValues = z.infer<typeof schemaMintTokensToSpaceTreasury>;
 
-const fullSchemaMintTokensToSpaceTreasury = schemaMintTokensToSpaceTreasury
-  .extend({ label: z.string().optional() })
-  .extend(createAgreementFiles);
+const fullSchemaMintTokensToSpaceTreasury = schemaMintTokensToSpaceTreasuryForm;
 
 interface MintTokensToSpaceTreasuryFormProps {
   spaceId: number | undefined | null;
@@ -79,7 +81,7 @@ export const MintTokensToSpaceTreasuryForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('mint-tokens-to-space-treasury', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -91,7 +93,7 @@ export const MintTokensToSpaceTreasuryForm = ({
         amount: undefined,
         token: undefined,
       },
-    },
+    }),
     mode: 'onChange',
   });
 
@@ -105,6 +107,11 @@ export const MintTokensToSpaceTreasuryForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'mint-tokens-to-space-treasury',
+    progress === 100 && !isError,
+  );
 
   const handleCreate = async (data: FormValues) => {
     if (pendingOnChainLink) {

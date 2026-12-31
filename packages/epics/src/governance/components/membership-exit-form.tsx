@@ -1,8 +1,7 @@
 'use client';
 
 import {
-  createAgreementFiles,
-  schemaMembershipExit,
+  schemaMembershipExitForm,
   Space,
   useJwt,
   useMe,
@@ -25,11 +24,14 @@ import { ProposalPublishStatusMessage } from './proposal-publish-status-message'
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const MEMBERSHIP_EXIT_RESUBMIT_SEGMENT = 'membership-exit';
 
-const combinedSchemaMembershipExit =
-  schemaMembershipExit.extend(createAgreementFiles);
+const combinedSchemaMembershipExit = schemaMembershipExitForm;
 type FormValues = z.infer<typeof combinedSchemaMembershipExit>;
 
 interface MembershipExitFormProps {
@@ -60,7 +62,7 @@ export const MembershipExitForm = ({
   const form = useForm<FormValues>({
     resolver,
     mode: 'onChange',
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('membership-exit', {
       label: 'Membership Exit',
       title: '',
       description: '',
@@ -70,7 +72,7 @@ export const MembershipExitForm = ({
       creatorId: person?.id,
       space: web3SpaceId ?? undefined,
       member: undefined,
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -96,6 +98,11 @@ export const MembershipExitForm = ({
   } = useMembershipExitOrchestrator({ authToken: jwt, config });
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'membership-exit',
+    progress === 100 && !isError,
+  );
 
   const handleCreate = React.useCallback(
     async (data: FormValues) => {

@@ -7,10 +7,9 @@ import { useReadContract } from 'wagmi';
 import { z } from 'zod';
 import {
   buildDeployCommunityTransaction,
-  createAgreementFiles,
+  createEnableEnergyCommunityFormSchema,
   ENERGY_PPA_CHAIN_ID,
   percentageStringToBigInt,
-  schemaCreateAgreementForm,
   type EnergyDeployCommunityInput,
   type Person,
   type Space,
@@ -27,8 +26,6 @@ import {
 import {
   basePurposeLabel,
   ENERGY_OPTIMIZATION_DEFAULTS,
-  createEnergyOptimizationSchema,
-  createPercentageStringSchema,
   optimizationFormToContract,
 } from '../../agreements/plugins/enable-energy-community/energy-form-fields';
 
@@ -37,50 +34,11 @@ const ZERO_BYTES32 =
   '0x0000000000000000000000000000000000000000000000000000000000000000';
 const BASE_USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 
-const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
-
-const createOptionalAddressField = (t: (key: string) => string) =>
-  z
-    .string()
-    .trim()
-    .optional()
-    .refine(
-      (value) => !value || ADDRESS_RE.test(value),
-      t('validation.invalidAddress'),
-    );
-
-const createOptionalPercentField = (t: (key: string) => string) =>
-  z
-    .string()
-    .trim()
-    .optional()
-    .refine((value) => {
-      if (!value) return true;
-      try {
-        percentageStringToBigInt(value);
-        return true;
-      } catch {
-        return false;
-      }
-    }, t('validation.percentageRange'));
-
-const createOptionalUintField = (t: (key: string) => string) =>
-  z
-    .string()
-    .trim()
-    .optional()
-    .refine(
-      (value) => !value || /^\d+$/.test(value),
-      t('validation.mustBeInteger'),
-    );
-
 /**
  * Human price → on-chain integer "internal units" (1 unit = 0.01 of the
  * settlement currency). Accepts both `.` and `,` as the decimal separator and
  * up to two decimals, so a value like `0,11` or `0.11` becomes `11`.
  */
-const PRICE_RE = /^\d+(?:[.,]\d{1,2})?$/;
-
 const priceToInternalUnits = (input: string): string => {
   const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(input.trim());
   if (!match) {
@@ -101,115 +59,7 @@ const internalUnitsToPriceDisplay = (units: string): string => {
   return (value / 100).toFixed(2);
 };
 
-const spaceMemberRecipientSchema = (
-  t: (key: string) => string,
-  spaceMemberAddresses: ReadonlySet<string>,
-) =>
-  z
-    .string()
-    .trim()
-    .regex(ADDRESS_RE, t('validation.selectMemberOrSpace'))
-    .refine(
-      (value) => spaceMemberAddresses.has(value.toLowerCase()),
-      t('validation.mustBeSpaceMember'),
-    );
-
-const createEnableEnergyCommunitySchema = (
-  t: (key: string) => string,
-  spaceMemberAddresses: ReadonlySet<string>,
-) => {
-  const percentageString = createPercentageStringSchema(t);
-  const memberRowSchema = z.object({
-    recipient: spaceMemberRecipientSchema(t, spaceMemberAddresses),
-    meterCount: z
-      .string()
-      .trim()
-      .refine((value) => /^\d+$/.test(value), t('validation.wholeMeters')),
-  });
-  const ownerRowSchema = z.object({
-    recipient: z
-      .string()
-      .trim()
-      .regex(ADDRESS_RE, t('validation.selectMemberOrSpace')),
-    percentage: percentageString,
-  });
-  const sourceSchema = z
-    .object({
-      name: z.string().trim().min(1, t('validation.sourceNameRequired')),
-      sourceType: z.enum(['SOLAR', 'BATTERY']),
-      basePricePerKwh: z
-        .string()
-        .trim()
-        .min(1, t('validation.basePriceRequired'))
-        .refine(
-          (value) =>
-            PRICE_RE.test(value) && Number(value.replace(',', '.')) > 0,
-          t('validation.priceGreaterThanZero'),
-        ),
-      owners: z.array(ownerRowSchema).min(1, t('validation.addOwner')),
-      tokenName: z.string().trim().optional(),
-      tokenSymbol: z.string().trim().optional(),
-    })
-    .superRefine((value, ctx) => {
-      let totalBps = 0n;
-      let valid = true;
-      for (const owner of value.owners) {
-        try {
-          totalBps += percentageStringToBigInt(owner.percentage);
-        } catch {
-          valid = false;
-        }
-      }
-      if (valid && value.owners.length > 0 && totalBps !== 10000n) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['owners'],
-          message: t('validation.ownershipTotal100'),
-        });
-      }
-    });
-
-  return schemaCreateAgreementForm.extend(createAgreementFiles).extend({
-    energyOptimization: createEnergyOptimizationSchema(t),
-    energyCommunityActivation: z
-      .object({
-        admin: z
-          .string()
-          .trim()
-          .regex(ADDRESS_RE, t('validation.invalidAdminAddress')),
-        stablecoin: createOptionalAddressField(t),
-        gridOperator: createOptionalAddressField(t),
-        communityAddress: createOptionalAddressField(t),
-        aggregatorAddress: createOptionalAddressField(t),
-        communityFeePercent: createOptionalPercentField(t),
-        aggregatorFeePercent: createOptionalPercentField(t),
-        exportDeviceId: createOptionalUintField(t),
-        energyTokenName: z.string().trim().optional(),
-        energyTokenSymbol: z.string().trim().optional(),
-        members: z.array(memberRowSchema).optional(),
-        sources: z.array(sourceSchema).min(1, t('validation.atLeastOneSource')),
-      })
-      .superRefine((value, ctx) => {
-        const memberAddresses = new Set(
-          (value.members ?? []).map((member) =>
-            member.recipient.trim().toLowerCase(),
-          ),
-        );
-
-        value.sources.forEach((source, sourceIndex) => {
-          source.owners.forEach((owner, ownerIndex) => {
-            const address = owner.recipient.trim().toLowerCase();
-            if (!address || memberAddresses.has(address)) return;
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              path: ['sources', sourceIndex, 'owners', ownerIndex, 'recipient'],
-              message: t('validation.ownerMustBeMember'),
-            });
-          });
-        });
-      }),
-  });
-};
+const createEnableEnergyCommunitySchema = createEnableEnergyCommunityFormSchema;
 
 type FormValues = z.infer<ReturnType<typeof createEnableEnergyCommunitySchema>>;
 

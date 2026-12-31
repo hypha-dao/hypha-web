@@ -2,8 +2,7 @@
 
 import { useForm } from 'react-hook-form';
 import {
-  schemaCreateAgreementForm,
-  createAgreementFiles,
+  schemaPayForExpensesForm,
   useJwt,
   useMe,
   useCreatePayForExpensesOrchestrator,
@@ -24,11 +23,14 @@ import { ProposalPublishStatusMessage } from './proposal-publish-status-message'
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const EXPENSES_RESUBMIT_SEGMENT = 'pay-for-expenses';
 
-const fullSchemaCreatePayForExpensesForm =
-  schemaCreateAgreementForm.extend(createAgreementFiles);
+const fullSchemaCreatePayForExpensesForm = schemaPayForExpensesForm;
 
 type FormValues = z.infer<typeof fullSchemaCreatePayForExpensesForm>;
 
@@ -70,7 +72,7 @@ export const CreatePayForExpensesForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('pay-for-expenses', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -84,7 +86,7 @@ export const CreatePayForExpensesForm = ({
           token: '',
         },
       ],
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -97,6 +99,11 @@ export const CreatePayForExpensesForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'pay-for-expenses',
+    progress === 100 && !isError,
+  );
 
   const handleCreate = async (data: FormValues) => {
     if (pendingOnChainLink) {

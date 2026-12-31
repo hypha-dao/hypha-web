@@ -3,7 +3,7 @@
 import { useForm } from 'react-hook-form';
 import {
   schemaCreateAgreementForm,
-  createAgreementFiles,
+  schemaCoreContributorForm,
   useJwt,
   useMe,
   useCreateCoreContributorOrchestrator,
@@ -27,23 +27,16 @@ import { CreateAgreementBaseFields } from '../../agreements';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const CORE_CONTRIBUTOR_RESUBMIT_SEGMENT = 'core-contributor';
 
 type FormValues = z.infer<typeof schemaCreateAgreementForm>;
 
-const fullSchemaCreateCoreContributorForm = schemaCreateAgreementForm
-  .extend(createAgreementFiles)
-  .extend({
-    roleTitle: schemaCoreContributorRole.shape.roleTitle,
-    durationValue: schemaCoreContributorRole.shape.durationValue,
-    durationUnit: schemaCoreContributorRole.shape.durationUnit,
-    timeCommitmentPercent:
-      schemaCoreContributorRole.shape.timeCommitmentPercent,
-    compensationPeriod: schemaCoreContributorRole.shape.compensationPeriod,
-    responsibilities: schemaCoreContributorRole.shape.responsibilities,
-    payouts: schemaCoreContributorRole.shape.payouts,
-  });
+const fullSchemaCreateCoreContributorForm = schemaCoreContributorForm;
 
 interface CreateCoreContributorFormProps {
   spaceId: number | undefined | null;
@@ -83,7 +76,7 @@ export const CreateCoreContributorForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('core-contributor', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -105,7 +98,7 @@ export const CreateCoreContributorForm = ({
       ],
       responsibilities: [{ text: '' }],
       label: 'Core Contributor',
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -119,6 +112,11 @@ export const CreateCoreContributorForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'core-contributor',
+    progress === 100 && !isError,
+  );
 
   React.useEffect(() => {
     if (progress === 100 && successfulUrl) {

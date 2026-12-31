@@ -3,7 +3,7 @@
 import { useForm } from 'react-hook-form';
 import {
   schemaCreateAgreementForm,
-  createAgreementFiles,
+  schemaProposeContributionForm,
   shouldNavigateAfterProposalPublish,
   useJwt,
   useMe,
@@ -27,13 +27,16 @@ import { ProposalPublishStatusMessage } from './proposal-publish-status-message'
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const CONTRIBUTION_RESUBMIT_SEGMENT = 'propose-contribution';
 
 type FormValues = z.infer<typeof schemaCreateAgreementForm>;
 
-const fullSchemaCreateProposeAContributionForm =
-  schemaCreateAgreementForm.extend(createAgreementFiles);
+const fullSchemaCreateProposeAContributionForm = schemaProposeContributionForm;
 
 interface CreateProposeAContributionFormProps {
   spaceId: number | undefined | null;
@@ -74,7 +77,7 @@ export const CreateProposeAContributionForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('propose-contribution', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -89,7 +92,7 @@ export const CreateProposeAContributionForm = ({
         },
       ],
       label: 'Contribution',
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -102,6 +105,11 @@ export const CreateProposeAContributionForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'propose-contribution',
+    progress === 100 && !isError,
+  );
 
   React.useEffect(() => {
     if (
