@@ -120,6 +120,47 @@ describe('draftPayloadFromFormValues', () => {
     expect(serializeDraftPayload(payload).length).toBeLessThan(1_000);
   });
 
+  it('keeps every advanced token setting, and an icon that is an uploaded address', () => {
+    const advanced = {
+      enableLimitedSupply: true,
+      maxSupply: 1000,
+      maxSupplyType: { label: 'Updatable Over Time', value: 'updatable' },
+      enableProposalAutoMinting: false,
+      transferable: true,
+      enableAdvancedTransferControls: true,
+      transferWhitelist: {
+        from: [{ type: 'member', address: '0x' + 'a'.repeat(40) }],
+        to: [{ type: 'space', address: '0x' + 'b'.repeat(40) }],
+      },
+      enableTokenPrice: true,
+      referenceCurrency: 'EUR',
+      tokenPrice: 2,
+      enableMutualCredit: true,
+      defaultCreditLimit: 50,
+      creditWhitelistedSpaceIds: [12],
+      authorizedMinters: ['0x' + 'c'.repeat(40)],
+    };
+    expect(
+      draftPayloadFromFormValues({
+        name: 'Garden',
+        iconUrl: 'https://files.example/icon.png',
+        ...advanced,
+      }),
+    ).toEqual({
+      name: 'Garden',
+      iconUrl: 'https://files.example/icon.png',
+      ...advanced,
+    });
+    // A picked file is not uploaded yet: only that is dropped.
+    expect(
+      draftPayloadFromFormValues({
+        name: 'Garden',
+        iconUrl: new File(['x'], 'icon.png', { type: 'image/png' }),
+        ...advanced,
+      }),
+    ).toEqual({ name: 'Garden', ...advanced });
+  });
+
   it.each([null, undefined, 'text', 3, ['a']])(
     'gives an empty draft for values that are not an object: %o',
     (values) => {
