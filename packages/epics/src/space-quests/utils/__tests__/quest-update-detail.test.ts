@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   questUpdateDetailEntries,
   questUpdateDetailIsLong,
-  questUpdateOneLine,
 } from '../quest-update-detail';
 
 describe('quest update detail', () => {
@@ -142,47 +141,5 @@ describe('quest update detail', () => {
       after: long,
     });
     expect(questUpdateDetailIsLong(entries)).toBe(true);
-  });
-});
-
-describe('quest update as one line', () => {
-  it('keeps the words of a Markdown update and drops its marks', () => {
-    expect(
-      questUpdateOneLine(
-        [
-          '## Status',
-          '',
-          'RSVP form is **live** for \\[QA\\].',
-          '',
-          '- Reminder email',
-          '- Export as `rsvps.csv`',
-          '',
-          '> Agreed on the call',
-          '',
-          '```ts',
-          'pnpm test',
-          '```',
-          '',
-          'See [the plan](https://example.com/plan-sentinel).',
-        ].join('\n'),
-      ),
-    ).toBe(
-      'Status RSVP form is live for [QA]. Reminder email Export as rsvps.csv Agreed on the call pnpm test See the plan.',
-    );
-  });
-
-  it('leaves a plain update as it was written', () => {
-    expect(questUpdateOneLine('Updated Goal.')).toBe('Updated Goal.');
-    expect(
-      questUpdateOneLine('Quest proposal accepted — Quest is now Active.'),
-    ).toBe('Quest proposal accepted — Quest is now Active.');
-    expect(questUpdateOneLine('Renamed to snake_case_name')).toBe(
-      'Renamed to snake_case_name',
-    );
-  });
-
-  it('is empty for a missing text', () => {
-    expect(questUpdateOneLine(null)).toBe('');
-    expect(questUpdateOneLine('  \n ')).toBe('');
   });
 });

@@ -57,7 +57,7 @@ import {
   writeStoredQuestFeedLayout,
   type QuestFeedLayout,
 } from '../utils/quest-feed-layout';
-import { questUpdateOneLine } from '../utils/quest-update-detail';
+import { questUpdateOneLine } from '../utils/quest-update-one-line';
 import { QuestFeedLayoutToggle } from './quest-feed-layout-toggle';
 import { QuestStatusBadge } from './quest-status-badge';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';

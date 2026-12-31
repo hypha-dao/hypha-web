@@ -1,5 +1,4 @@
 import type { QuestUpdateChange } from '@hypha-platform/core/client';
-import { questRichTextPlain } from './quest-rich-text';
 
 export type QuestUpdateListRow =
   | { kind: 'added'; text: string; label?: string }
@@ -53,18 +52,6 @@ export function questUpdateDisplayText(
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'");
-}
-
-/**
- * An update as one line of plain text, for a place too small for its Markdown:
- * the characters a reader sees, without the marks around them.
- */
-export function questUpdateOneLine(value: string | null | undefined): string {
-  const source = (value ?? '')
-    .replace(/\r\n/g, '\n')
-    .replace(/^[ \t]*(?:```|~~~).*$/gm, '')
-    .replace(/^[ \t]*>[ \t]?/gm, '');
-  return questRichTextPlain(source).replace(/\s+/g, ' ').trim();
 }
 
 function bulletItems(text: string): string[] {
