@@ -11,7 +11,11 @@ import {
   type OpsChainClient,
 } from '@hypha-platform/core/app-operations/ops';
 import { HYPHA_CHANNEL_ID } from '../client-profiles';
-import { DEFAULT_SOURCE_ENVIRONMENT, MAIN_SOURCE_PURPOSE } from './constants';
+import {
+  DEFAULT_SOURCE_ENVIRONMENT,
+  LOCAL_HOSTS,
+  MAIN_SOURCE_PURPOSE,
+} from './constants';
 import { OpsError, inTransaction, type OpsContext, type Tx } from './context';
 import { writeAudit } from './audit';
 import { createOpsSecretStore, withoutTimeoutParams } from './sources';
@@ -43,6 +47,16 @@ type ChannelAccess = {
 const CONNECT_TIMEOUT_MS = 8_000;
 const QUERY_TIMEOUT_MS = 60_000;
 
+/** The driver lets a `host` parameter override the URL's host. */
+const isLocal = (value: string) => {
+  const { hostname, searchParams } = new URL(value);
+  return (
+    LOCAL_HOSTS.has(hostname) &&
+    !searchParams.has('host') &&
+    !searchParams.has('hostaddr')
+  );
+};
+
 async function withChannel<T>(
   ctx: OpsContext,
   channelSlug: string,
@@ -57,8 +71,12 @@ async function withChannel<T>(
   if (channel.id === HYPHA_CHANNEL_ID)
     return run({ channel, db: ctx.pool, pool: null });
 
-  const sources = await ctx.pool.query<{ id: string; secret_ref: string }>(
-    `select id, secret_ref from channel_sources
+  const sources = await ctx.pool.query<{
+    id: string;
+    secret_ref: string;
+    status: string;
+  }>(
+    `select id, secret_ref, status from channel_sources
       where channel_id = $1 and source_type = 'postgres' and environment = $2 and purpose = $3`,
     [channel.id, DEFAULT_SOURCE_ENVIRONMENT, MAIN_SOURCE_PURPOSE],
   );
@@ -68,10 +86,21 @@ async function withChannel<T>(
       'not_found',
       `channel "${channel.slug}" has no ${MAIN_SOURCE_PURPOSE} ${DEFAULT_SOURCE_ENVIRONMENT} source`,
     );
+  // As for requests: a source that is not active may be an old copy.
+  if (source.status !== 'active')
+    throw new OpsError(
+      'invalid',
+      `the source of channel "${channel.slug}" is ${source.status}`,
+    );
   const url = await createOpsSecretStore(ctx, {
     channelId: channel.id,
     sourceId: source.id,
   }).resolve(source.secret_ref, 'operations');
+  if (ctx.remoteAllowed === false && !isLocal(url))
+    throw new OpsError(
+      'invalid',
+      `the database of channel "${channel.slug}" is not on this computer: add --yes`,
+    );
   const pool = new pg.Pool({
     connectionString: withoutTimeoutParams(url),
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
@@ -128,7 +157,7 @@ async function openChain(
 }
 
 /**
- * - `not_checked`: sent, past its 24 hours, and nobody compared it with the chain since;
+ * - `not_checked`: sent, an hour past its 24 hours, and nobody compared it with the chain since;
  * - `not_saved`: its Space was found on chain, could not be saved, and its time is over;
  * - `slug_kept`: it failed and still has its slug;
  * - `unknown_operation`: a slug is claimed for an operation the channel's database does not have.
@@ -161,6 +190,12 @@ type Stuck = StuckOperation & { row?: SubmittedRow };
 
 const cutoff = (ms: number) => new Date(Date.now() - ms);
 
+/**
+ * An operation is looked at here an hour after its end: by then its last block is final, so what the
+ * chain says of it does not change any more. `reconcile` counts from the same time.
+ */
+const SETTLE_AFTER_MS = SLUG_HOLD_MS + 60 * 60_000;
+
 async function findStuck(
   ctx: OpsContext,
   { channel, db }: ChannelAccess,
@@ -184,7 +219,7 @@ async function findStuck(
       `select id, input->>'slug' as slug, error_code, approved_at, user_op_hash, tx_hash, search_block
          from app_operations where status = 'submitted' and approved_at <= $1
         order by approved_at, id`,
-      [cutoff(SLUG_HOLD_MS)],
+      [cutoff(SETTLE_AFTER_MS)],
     )
   ).rows;
   const stuck: Stuck[] = submitted.map((row) => ({
@@ -363,6 +398,26 @@ export async function settleOperations(
       return givenUp(result.web3SpaceId, txHash);
     };
 
+    /** Unless a Space in the channel has it. */
+    const freeSlug = async (
+      tx: Tx,
+      db: Db,
+      item: Stuck,
+      web3SpaceId: number | null,
+    ) => {
+      const unused = await db.query(`select 1 where ${SLUG_UNUSED}`, [
+        item.slug,
+      ]);
+      if (unused.rowCount !== 1) return 0;
+      const freed = await tx.query(
+        `delete from space_slugs
+          where slug = $1 and channel_id = $2 and operation_id = $3
+            and (state = 'reserved' or web3_space_id is not distinct from $4::int)`,
+        [item.slug, channel.id, item.operationId, web3SpaceId],
+      );
+      return freed.rowCount ?? 0;
+    };
+
     const settle = async (item: Stuck): Promise<SettleOutcome> => {
       if (item.reason === 'unknown_operation' && !input.operationId)
         return 'left';
@@ -403,20 +458,17 @@ export async function settleOperations(
             );
             if (ended.rowCount !== 1) throw new NothingToSettle();
           }
-          const unused = await db.query(`select 1 where ${SLUG_UNUSED}`, [
-            item.slug,
-          ]);
-          const freed =
-            unused.rowCount === 1
-              ? await tx.query(
-                  `delete from space_slugs
-                    where slug = $1 and channel_id = $2 and operation_id = $3
-                      and (state = 'reserved' or web3_space_id is not distinct from $4::int)`,
-                  [item.slug, channel.id, item.operationId, web3SpaceId],
-                )
-              : { rowCount: 0 };
-          if (!end && !freed.rowCount) throw new NothingToSettle();
+          // In two databases the slug waits until the end is saved: without it, whoever saves the
+          // Space meanwhile would do so without its slug.
+          if (end && access.pool) return;
+          const freed = await freeSlug(tx, db, item, web3SpaceId);
+          if (!end && !freed) throw new NothingToSettle();
         });
+        // If this fails the slug is kept by a failed operation, which `list` shows and `settle` frees.
+        if (end && access.pool)
+          await inTransaction(ctx, (tx) =>
+            freeSlug(tx, access.db, item, web3SpaceId),
+          );
       } catch (error) {
         if (error instanceof NothingToSettle) return 'changed';
         throw error;
@@ -511,7 +563,8 @@ export const PURGE_MIN_DAYS = 7;
 
 /**
  * Deletes operations that ended long ago without a Space, and reservations that ran out as long ago.
- * Kept whatever their age: confirmed operations, ones still sent, and any with an on-chain id.
+ * Kept whatever their age: confirmed operations, ones still sent, and any with an on-chain id, in its
+ * result or in its claim on the slug.
  */
 export async function purgeOperations(
   ctx: OpsContext,
@@ -532,6 +585,13 @@ export async function purgeOperations(
     const { channel } = access;
     const before = cutoff(olderThanDays * 86_400_000);
     return inBoth(ctx, access, async (tx, db) => {
+      const claimed = (
+        await tx.query<{ operation_id: string }>(
+          `select operation_id from space_slugs
+            where channel_id = $1 and state = 'owned' and operation_id is not null`,
+          [channel.id],
+        )
+      ).rows.map((r) => r.operation_id);
       const reservations =
         (
           await tx.query(
@@ -544,8 +604,8 @@ export async function purgeOperations(
           await db.query(
             `delete from app_operations
               where status in ('pending', 'signing', 'rejected', 'failed') and result is null
-                and greatest(expires_at, updated_at) < $1`,
-            [before],
+                and greatest(expires_at, updated_at) < $1 and id <> all($2::text[])`,
+            [before, claimed],
           )
         ).rowCount ?? 0;
       if (operations || reservations)

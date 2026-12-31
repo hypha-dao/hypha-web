@@ -16,6 +16,7 @@ import { userInfo } from 'node:os';
 import { keyringsFromEnv } from '@hypha-platform/core/secrets/server';
 import { defaultClientResources, parseList } from '../config';
 import { createAuthDbPool, type AuthDbPool } from '../db';
+import { LOCAL_HOSTS } from './constants';
 import {
   CLIENT_AUTH_TYPES,
   CLIENT_PROFILE_KINDS,
@@ -187,8 +188,6 @@ const defaultIo: CliIo = {
     return Buffer.concat(chunks).toString('utf8');
   },
 };
-
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
 function need<T>(value: T | undefined, flag: string): T {
   if (value === undefined || value === '')
@@ -362,6 +361,7 @@ ${USAGE}`);
     pool,
     actor,
     keyrings,
+    remoteAllowed: v.yes === true,
     env,
     mcpResources: defaultClientResources(parseList(env.AUTH_SERVER_RESOURCES)),
     mcpWritesEnabled: env.MCP_WRITES_ENABLED === 'true',

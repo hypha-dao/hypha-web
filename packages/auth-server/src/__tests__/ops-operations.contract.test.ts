@@ -198,7 +198,7 @@ run('app operation commands', () => {
     await claim('op_c_kept', 72);
     await claim('op_d_gone', 73);
     // Fine as they are: still in its 24 hours, failed and free, waiting, and saved.
-    await operation('op_e_recent', { approved: ago(HOUR) });
+    await operation('op_e_recent', { approved: ago(24.5 * HOUR) });
     await claim('op_e_recent', 74);
     await operation('op_f_failed', { status: 'failed', error: 'timed_out' });
     await operation('op_g_pending', { status: 'pending', approved: null });
@@ -478,6 +478,70 @@ run('app operation commands', () => {
     ]);
   });
 
+  it("another channel's slug is freed only after its operation ended", async () => {
+    const channelSlug = 'argonauts';
+    const { id } = await createChannel(ctx, {
+      slug: channelSlug,
+      displayName: 'Argonauts',
+    });
+    await addSource(ctx, { channelSlug, secret: h.TEST_DB_URL!, level: 'L1' });
+    await operation('op_b_unsaved', { error: 'write_failed' });
+    await claim('op_b_unsaved', 71, id);
+    const cutOff = {
+      ...ctx,
+      beforeCommit: async () => {
+        if ((await op('op_b_unsaved')).status === 'failed')
+          throw new Error('stop');
+      },
+    };
+    const named = {
+      channelSlug,
+      operationId: 'op_b_unsaved',
+      endUnsaved: true,
+    };
+    await expect(settleOperations(cutOff, named)).rejects.toThrow('stop');
+    expect(await slugs()).toEqual(['op_b_unsaved']);
+    expect(await listStuckOperations(ctx, { channelSlug })).toMatchObject({
+      operations: [{ operationId: 'op_b_unsaved', reason: 'slug_kept' }],
+    });
+    expect(outcomes(await settleOperations(ctx, { channelSlug }))).toEqual({
+      op_b_unsaved: 'slug_freed',
+    });
+    expect(await slugs()).toEqual([]);
+  });
+
+  it("another channel's database is opened only while active, and with --yes when it is remote", async () => {
+    const channelSlug = 'argonauts';
+    const { id } = await createChannel(ctx, {
+      slug: channelSlug,
+      displayName: 'Argonauts',
+    });
+    const local = { ...ctx, remoteAllowed: false };
+    await addSource(ctx, { channelSlug, secret: h.TEST_DB_URL!, level: 'L1' });
+    expect(await listStuckOperations(local, { channelSlug })).toMatchObject({
+      operations: [],
+    });
+    await s.pool.query(
+      `update channel_sources set status = 'suspended' where channel_id = $1`,
+      [id],
+    );
+    await expect(purgeOperations(ctx, { channelSlug })).rejects.toMatchObject({
+      message: expect.stringContaining('suspended'),
+    });
+    await s.pool.query('delete from channel_sources where channel_id = $1', [
+      id,
+    ]);
+    await addSource(ctx, {
+      channelSlug,
+      secret: 'postgresql://u:p@db.example.test/app',
+      level: 'L1',
+    });
+    for (const command of [listStuckOperations, purgeOperations])
+      await expect(command(local, { channelSlug })).rejects.toMatchObject({
+        message: expect.stringContaining('--yes'),
+      });
+  });
+
   it('purge deletes old ended ones without a Space, and old run-out reservations', async () => {
     const old = { updated: ago(100 * DAY), approved: ago(100 * DAY) };
     for (const status of ['pending', 'signing', 'rejected', 'failed'])
@@ -492,6 +556,9 @@ run('app operation commands', () => {
       status: 'failed',
       web3SpaceId: 6,
     });
+    // Its on-chain id is only in its claim.
+    await operation('op_keep_claimed', { ...old, status: 'failed' });
+    await claim('op_keep_claimed', 7);
     await operation('op_keep_sent', old);
     await operation('op_keep_young', {
       status: 'failed',
@@ -508,12 +575,17 @@ run('app operation commands', () => {
       reservations: 1,
     });
     expect(await ids()).toEqual([
+      'op_keep_claimed',
       'op_keep_confirmed',
       'op_keep_onchain',
       'op_keep_sent',
       'op_keep_young',
     ]);
-    expect(await slugs()).toEqual(['op_keep_confirmed', 'op_keep_young']);
+    expect(await slugs()).toEqual([
+      'op_keep_claimed',
+      'op_keep_confirmed',
+      'op_keep_young',
+    ]);
     expect(await purgeOperations(ctx, HYPHA)).toMatchObject({ operations: 0 });
     expect(await t.auditSince(s.pool, mark)).toMatchObject([
       { action: 'operation.purge', detail: { operations: 4, reservations: 1 } },

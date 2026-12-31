@@ -492,7 +492,7 @@ async function scan(db: Db): Promise<Finding[]> {
   // list` would show. Information: a sent one nobody checked blocks nothing.
   const [stuck] = await q<{ n: number }>(
     `select ((select count(*) from app_operations
-               where status = 'submitted' and approved_at <= now() - interval '24 hours')
+               where status = 'submitted' and approved_at <= now() - interval '25 hours')
            + (select count(*) from space_slugs s
                left join app_operations o on o.id = s.operation_id
               where s.channel_id = $1 and s.state = 'owned' and s.operation_id is not null
