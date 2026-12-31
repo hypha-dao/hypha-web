@@ -863,6 +863,37 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       expect(sent).toHaveLength(1);
     });
 
+    it('keeps a confirmed one when it is chosen again while another link is being sent', async () => {
+      await save('guest');
+      await choose('guest', { email: OTHER });
+      await open(links[0]!.token);
+      await deliver();
+      await aMinuteLater();
+      let token = '';
+      await setMyRsvpEmail(
+        {
+          eventSlug: 'episode',
+          sub: 'rsvp-test-guest',
+          body: { email: 'third@example.test' },
+        },
+        {
+          takeSlot: async () => true,
+          send: async (link) => {
+            token = link.token;
+            await choose('guest', { email: OTHER });
+          },
+        },
+        ctx,
+      );
+      expect((await open(token)).ok).toBe(false);
+      expect((await mine('guest')).registration).toMatchObject({
+        email: OTHER,
+        emailStatus: 'confirmed',
+      });
+      await deliver();
+      expect(sent).toHaveLength(1);
+    });
+
     it('does not bring back a link that was stopped before a failed one', async () => {
       const log = vi.spyOn(console, 'error').mockImplementation(() => {});
       await save('guest');

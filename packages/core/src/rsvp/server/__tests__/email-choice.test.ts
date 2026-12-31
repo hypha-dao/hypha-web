@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   findRsvpPerson: vi.fn(),
   takeAccountEmail: vi.fn(),
   startEmailLink: vi.fn(),
+  keepEmail: vi.fn(),
   leaveEmail: vi.fn(),
   undoEmailLink: vi.fn(),
   saveConfirmedEmail: vi.fn(),
@@ -100,6 +101,7 @@ beforeEach(() => {
     ok: true,
     email: 'account@example.test',
   });
+  mocks.keepEmail.mockResolvedValue(true);
   mocks.startEmailLink.mockResolvedValue(REPLACED);
   mocks.saveConfirmedEmail.mockResolvedValue(true);
   takeSlot.mockResolvedValue(true);
@@ -154,7 +156,7 @@ describe('setMyRsvpEmail', () => {
     },
   );
 
-  it('does nothing for the confirmed address it has', async () => {
+  it('sends no link for the confirmed address it has', async () => {
     mocks.findRsvpRegistration.mockResolvedValue(
       row({ email: OTHER, emailSource: 'confirmed' }),
     );

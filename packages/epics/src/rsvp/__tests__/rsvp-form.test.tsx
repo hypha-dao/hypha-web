@@ -1522,6 +1522,26 @@ describe('where the event emails go', () => {
     expect(screen.getByText(/Event emails go to/)).toBeTruthy();
   });
 
+  it('ignores the older of two looks at once', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(ok(waiting()));
+    await show();
+    let late = (_value: unknown) => {};
+    api.me
+      .mockReturnValueOnce(new Promise((resolve) => (late = resolve)))
+      .mockResolvedValue(
+        ok(saved({}, { email: OTHER, emailStatus: 'confirmed' })),
+      );
+    for (let n = 0; n < 2; n += 1)
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    await act(async () => late(ok(waiting())));
+    expect(
+      screen.getByText(/Event emails go to other@example\.com/),
+    ).toBeTruthy();
+  });
+
   it('is not touched by an edit of the answers', async () => {
     signedIn('guest@example.com');
     api.me.mockResolvedValue(

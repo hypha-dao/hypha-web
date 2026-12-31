@@ -302,15 +302,15 @@ export function useRsvp({
     [fail, reloadForm],
   );
 
-  /** Goes up with each save, so that an older answer can be told apart. */
-  const saves = useRef(0);
+  /** Goes up with each save and each look, so that an older answer can be told apart. */
+  const latest = useRef(0);
 
   /** One save at a time. `left` tells whether the page or the account it started with is gone. */
   const saving = useCallback(
     async (run: (left: () => boolean) => Promise<void>) => {
       if (running.current) return;
       running.current = true;
-      saves.current += 1;
+      latest.current += 1;
       const { signal } = alive.current;
       const { accountId: started } = now.current.auth;
       const left = () =>
@@ -474,10 +474,10 @@ export function useRsvp({
     const look = async () => {
       if (document.visibilityState !== 'visible' || running.current) return;
       const { api: calls } = now.current;
-      const started = saves.current;
+      const started = (latest.current += 1);
       const mine = await calls.me();
-      // A save since then knows better than this answer.
-      if (now.current.api === calls && saves.current === started && mine.ok)
+      // A save or another look since then knows better than this answer.
+      if (now.current.api === calls && latest.current === started && mine.ok)
         applyChange(mine.value);
     };
     document.addEventListener('visibilitychange', look);

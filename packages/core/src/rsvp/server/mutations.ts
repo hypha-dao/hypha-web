@@ -232,6 +232,22 @@ export async function takeAccountEmail(
   });
 }
 
+/** Stay with the address the RSVP has: no link works any more. False when it has another one by now. */
+export async function keepEmail(
+  { email, ...own }: Own & { email: string },
+  { db }: DbConfig,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const last = await lockOwnRow(ownRow(own), { db: tx });
+    if (last?.email !== email) return false;
+    await tx
+      .update(rsvpRegistrations)
+      .set({ emailLinkNonce: null })
+      .where(ownRow(own));
+    return true;
+  });
+}
+
 /** One link a minute and ten per RSVP. */
 export const EMAIL_LINK_GAP_MS = 60_000;
 export const EMAIL_LINK_MAX = 10;

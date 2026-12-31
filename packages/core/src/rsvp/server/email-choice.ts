@@ -16,6 +16,7 @@ import { rsvpEmailBodySchema } from '../validation';
 import {
   EMAIL_LINK_GAP_MS,
   EMAIL_LINK_MAX,
+  keepEmail,
   leaveEmail,
   saveConfirmedEmail,
   startEmailLink,
@@ -95,7 +96,11 @@ export async function setMyRsvpEmail(
   }
   const { email } = input;
   if (account.ok && account.email === email) return takeAccount(email);
-  if (registration.email === email) return answer();
+  if (
+    registration.email === email &&
+    (await keepEmail({ ...own, email }, { db }))
+  )
+    return answer();
 
   const at = new Date();
   const { emailLinkCount, emailLinkSentAt } = registration;
