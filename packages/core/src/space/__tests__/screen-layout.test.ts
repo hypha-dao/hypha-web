@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   CORE_CONTRIBUTORS_OVERVIEW_AFTER,
@@ -9,7 +11,10 @@ import {
   DEFAULT_SPACE_SCREEN_ORDER,
   defaultNewSpaceScreenLayout,
   enableOverviewSectionAfter,
+  enableOverviewSectionOnSpaceScreenLayout,
   EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS,
+  isBlankSpaceScreenLayout,
+  LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS,
   NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS,
   moveVisibleOverviewSection,
   moveVisibleSpaceScreen,
@@ -894,6 +899,241 @@ describe('enableOverviewSectionAfter', () => {
     expect(visibleOverviewRailSections({ overview })).not.toContain(
       'core-contributors',
     );
+  });
+
+  const optInExceptCore = EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS.filter(
+    (key) => key !== 'core-contributors',
+  );
+
+  it('turns Core contributors on for an empty overview ({}) without changing default hidden', () => {
+    const saved = {};
+    const before = normalizeSpaceOverviewLayout(saved);
+    expect(visibleOverviewSections({ overview: before })).not.toContain(
+      'core-contributors',
+    );
+    const overview = enableOverviewSectionAfter(
+      saved,
+      'core-contributors',
+      after,
+    );
+    expect(overview.order).toEqual([...DEFAULT_OVERVIEW_ORDER]);
+    expect(overview.hidden).toEqual(
+      DEFAULT_OVERVIEW_HIDDEN_SECTIONS.filter(
+        (key) => key !== 'core-contributors',
+      ),
+    );
+    const afterNormalize = normalizeSpaceOverviewLayout(overview);
+    expect(visibleOverviewSections({ overview: afterNormalize })).toContain(
+      'core-contributors',
+    );
+    expect(afterNormalize.hidden.includes('core-contributors')).toBe(false);
+  });
+
+  it('keeps other opt-in widgets hidden when saved order is missing ({ rail: [] })', () => {
+    const saved = { rail: [] as string[] };
+    const before = normalizeSpaceOverviewLayout(saved);
+    expect(before.hidden).toEqual(
+      expect.arrayContaining([...EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS]),
+    );
+    expect(visibleOverviewSections({ overview: before })).not.toContain(
+      'core-contributors',
+    );
+    const overview = enableOverviewSectionAfter(
+      saved,
+      'core-contributors',
+      after,
+    );
+    expect(overview.order).toEqual([...DEFAULT_OVERVIEW_ORDER]);
+    expect(overview.hidden).toEqual(expect.arrayContaining(optInExceptCore));
+    expect(overview.hidden).not.toContain('core-contributors');
+    const afterNormalize = normalizeSpaceOverviewLayout(overview);
+    expect(visibleOverviewSections({ overview: afterNormalize })).toContain(
+      'core-contributors',
+    );
+    for (const key of optInExceptCore) {
+      expect(
+        visibleOverviewSections({ overview: afterNormalize }),
+      ).not.toContain(key);
+    }
+  });
+
+  it('merges existing-space opt-in into hidden when saved order is empty', () => {
+    const overview = enableOverviewSectionAfter(
+      { order: [] },
+      'core-contributors',
+      after,
+    );
+    expect(overview.order).toEqual([...DEFAULT_OVERVIEW_ORDER]);
+    expect(overview.hidden).toEqual(expect.arrayContaining(optInExceptCore));
+    expect(overview.hidden).not.toContain('core-contributors');
+  });
+
+  it('creates hidden from the existing-space opt-in set when order has no valid keys', () => {
+    const overview = enableOverviewSectionAfter(
+      { order: ['not-a-section'], hidden: ['around'] },
+      'core-contributors',
+      after,
+    );
+    expect(overview.hidden).toEqual(
+      expect.arrayContaining(['around', ...optInExceptCore]),
+    );
+    expect(overview.hidden).not.toContain('core-contributors');
+  });
+
+  it('keeps explicit hidden and hiddenMobile on a full saved order', () => {
+    const saved = {
+      order: [...DEFAULT_OVERVIEW_ORDER],
+      hidden: ['around', 'core-contributors'],
+      hiddenMobile: ['ask'],
+    };
+    const overview = enableOverviewSectionAfter(
+      saved,
+      'core-contributors',
+      after,
+    );
+    expect(overview.order).toEqual([...DEFAULT_OVERVIEW_ORDER]);
+    expect(overview.hidden).toEqual(['around']);
+    expect(overview.hiddenMobile).toEqual(['ask']);
+  });
+});
+
+describe('enableOverviewSectionOnSpaceScreenLayout', () => {
+  const after = CORE_CONTRIBUTORS_OVERVIEW_AFTER;
+  const targets = ['hypha-energy', 'hypha-platform'] as const;
+  const optInExceptCore = EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS.filter(
+    (key) => key !== 'core-contributors',
+  );
+
+  function applyMigration(
+    spaces: Record<
+      string,
+      Parameters<typeof enableOverviewSectionOnSpaceScreenLayout>[0]
+    >,
+  ) {
+    const next = { ...spaces };
+    for (const slug of targets) {
+      if (Object.prototype.hasOwnProperty.call(next, slug)) {
+        next[slug] = enableOverviewSectionOnSpaceScreenLayout(
+          next[slug],
+          'core-contributors',
+          after,
+        );
+      }
+    }
+    return next;
+  }
+
+  it('writes hiddenMobile and showBannerMobile when the layout is blank ({})', () => {
+    expect(isBlankSpaceScreenLayout({})).toBe(true);
+    const before = normalizeSpaceScreenLayout({});
+    expect(before.hiddenMobile).toEqual([
+      ...LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS,
+    ]);
+    expect(before.showBannerMobile).toBe(false);
+    expect(visibleOverviewSections(before)).not.toContain('core-contributors');
+
+    const enabled = enableOverviewSectionOnSpaceScreenLayout(
+      {},
+      'core-contributors',
+      after,
+    );
+    expect(enabled.hiddenMobile).toEqual([
+      ...LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS,
+    ]);
+    expect(enabled.showBannerMobile).toBe(false);
+    const afterLayout = normalizeSpaceScreenLayout(enabled);
+    expect(afterLayout.hiddenMobile).toEqual([
+      ...LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS,
+    ]);
+    expect(afterLayout.showBannerMobile).toBe(false);
+    expect(visibleOverviewSections(afterLayout)).toContain('core-contributors');
+  });
+
+  it('keeps other opt-in widgets hidden for { overview: { rail: [] } }', () => {
+    const saved = { overview: { rail: [] as string[] } };
+    const before = normalizeSpaceScreenLayout(saved);
+    expect(before.overview.hidden).toEqual(
+      expect.arrayContaining([...EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS]),
+    );
+    expect(visibleOverviewSections(before)).not.toContain('core-contributors');
+
+    const enabled = enableOverviewSectionOnSpaceScreenLayout(
+      saved,
+      'core-contributors',
+      after,
+    );
+    const afterLayout = normalizeSpaceScreenLayout(enabled);
+    expect(afterLayout.overview.hidden).toEqual(
+      expect.arrayContaining(optInExceptCore),
+    );
+    expect(afterLayout.overview.hidden).not.toContain('core-contributors');
+    expect(visibleOverviewSections(afterLayout)).toContain('core-contributors');
+    for (const key of optInExceptCore) {
+      expect(visibleOverviewSections(afterLayout)).not.toContain(key);
+    }
+  });
+
+  it('leaves non-blank top-level hiddenMobile and banner flags alone', () => {
+    const saved = {
+      hiddenMobile: ['calendar'] as string[],
+      showBannerMobile: true,
+      overview: { order: ['people', 'stats'] },
+    };
+    const enabled = enableOverviewSectionOnSpaceScreenLayout(
+      saved,
+      'core-contributors',
+      after,
+    );
+    expect(enabled.hiddenMobile).toEqual(['calendar']);
+    expect(enabled.showBannerMobile).toBe(true);
+    expect(enabled.overview?.order).toEqual([
+      'people',
+      'stats',
+      'core-contributors',
+    ]);
+  });
+
+  it('is a no-op on rerun and never touches a third space', () => {
+    const other = {
+      overview: { order: ['people'] },
+      hidden: ['wallet'],
+    };
+    const first = applyMigration({
+      'hypha-energy': {},
+      'hypha-platform': { overview: { rail: [] } },
+      'other-space': other,
+    });
+    const second = applyMigration(first);
+    expect(second['other-space']).toEqual(other);
+    expect(second['hypha-energy']).toEqual(first['hypha-energy']);
+    expect(second['hypha-platform']).toEqual(first['hypha-platform']);
+    expect(
+      visibleOverviewSections(
+        normalizeSpaceScreenLayout(first['hypha-energy']),
+      ),
+    ).toContain('core-contributors');
+    expect(
+      visibleOverviewSections(
+        normalizeSpaceScreenLayout(first['hypha-platform']),
+      ),
+    ).toContain('core-contributors');
+  });
+
+  it('the SQL migration only updates the two target slugs', () => {
+    const sql = readFileSync(
+      path.resolve(
+        __dirname,
+        '../../../../storage-postgres/migrations/0146_overview_core_contributors_hypha_spaces.sql',
+      ),
+      'utf8',
+    );
+    const live = sql
+      .split('\n')
+      .filter((line) => !line.trimStart().startsWith('--'))
+      .join('\n');
+    expect(live).toContain("WHERE slug IN ('hypha-energy', 'hypha-platform')");
+    expect(live.match(/WHERE slug IN/g)).toHaveLength(1);
+    expect(live).not.toMatch(/UPDATE spaces[\s\S]*WHERE slug NOT IN/);
   });
 });
 

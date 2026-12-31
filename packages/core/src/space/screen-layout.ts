@@ -973,6 +973,10 @@ export function setSpaceOverviewRail(
  * drop the key so web and mobile both show it. Rail and labels are left
  * alone. Idempotent: a layout that already shows the widget is unchanged
  * once those hidden flags are cleared.
+ *
+ * When saved `order` is missing, empty, or has no known keys, the default
+ * order is written and {@link resolveHiddenForExistingOverview} is applied
+ * first so other opt-in widgets stay off; only `key` is unhidden.
  */
 export function enableOverviewSectionAfter(
   overview: SpaceOverviewLayoutInput | null | undefined,
@@ -992,26 +996,35 @@ export function enableOverviewSectionAfter(
 
   const saved = overview;
   const rawOrder = Array.isArray(saved.order) ? [...saved.order] : null;
+  const hasValidOrder =
+    rawOrder != null &&
+    rawOrder.some((item) => isSpaceOverviewSectionKey(item));
   let order: SpaceOverviewLayoutInput['order'] = saved.order;
-  if (rawOrder == null || rawOrder.length === 0) {
+  let hidden: SpaceOverviewSectionKey[];
+  if (rawOrder == null || !hasValidOrder) {
     order = [...DEFAULT_OVERVIEW_ORDER];
-  } else if (!rawOrder.includes(key)) {
-    const next = [...rawOrder];
-    let insertAt = 0;
-    for (const anchor of after) {
-      const at = next.indexOf(anchor);
-      if (at !== -1) {
-        insertAt = at + 1;
-        break;
+    hidden = resolveHiddenForExistingOverview(saved.hidden, saved.order).filter(
+      (item) => item !== key,
+    );
+  } else {
+    if (!rawOrder.includes(key)) {
+      const next = [...rawOrder];
+      let insertAt = 0;
+      for (const anchor of after) {
+        const at = next.indexOf(anchor);
+        if (at !== -1) {
+          insertAt = at + 1;
+          break;
+        }
       }
+      next.splice(insertAt, 0, key);
+      order = next;
     }
-    next.splice(insertAt, 0, key);
-    order = next;
+    hidden = sanitizeSpaceOverviewHidden(saved.hidden).filter(
+      (item) => item !== key,
+    );
   }
 
-  const hidden = sanitizeSpaceOverviewHidden(saved.hidden).filter(
-    (item) => item !== key,
-  );
   return {
     order,
     hidden,
@@ -1022,6 +1035,28 @@ export function enableOverviewSectionAfter(
     ).filter((item) => item !== key),
     labels: saved.labels,
   };
+}
+
+/**
+ * Enable one overview widget on a stored `screen_layout`. Blank layouts also
+ * keep the effective mobile navigation defaults ({@link LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS}
+ * and `showBannerMobile: false`) so writing `overview` does not turn Compass
+ * and Memory on below `xl`. Non-blank layouts only change `overview`.
+ */
+export function enableOverviewSectionOnSpaceScreenLayout(
+  layout: SpaceScreenLayoutInput | null | undefined,
+  key: SpaceOverviewSectionKey,
+  after: readonly SpaceOverviewSectionKey[],
+): SpaceScreenLayoutInput {
+  const overview = enableOverviewSectionAfter(layout?.overview, key, after);
+  if (isBlankSpaceScreenLayout(layout)) {
+    return {
+      overview,
+      hiddenMobile: [...LEGACY_DEFAULT_HIDDEN_MOBILE_SCREENS],
+      showBannerMobile: false,
+    };
+  }
+  return { ...layout, overview };
 }
 
 /** Screens the configuration list can show. Energy and memory follow their gates. */
