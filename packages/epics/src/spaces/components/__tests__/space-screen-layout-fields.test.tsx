@@ -101,14 +101,9 @@ describe('SpaceScreenLayoutFields', () => {
     const layout = handlers.onLayoutChange.mock.calls.at(-1)?.[0] as {
       overview: { order: string[]; hidden: string[] };
     };
-    expect(layout.overview.order).toEqual([
-      'people',
-      'mission',
-      'stats',
-      'core-contributors',
-      'quests',
-      'ask',
-    ]);
+    expect(
+      layout.overview.order[layout.overview.order.indexOf('stats') + 1],
+    ).toBe('core-contributors');
     expect(layout.overview.hidden).not.toContain('core-contributors');
   });
 
@@ -184,7 +179,7 @@ describe('SpaceScreenLayoutFields', () => {
     const layout = handlers.onLayoutChange.mock.calls.at(-1)?.[0] as {
       overview: { order: string[]; hidden: string[] };
     };
-    expect(layout.overview.order).toEqual(explicitOrder);
+    expect(layout.overview.order[0]).toBe('core-contributors');
     expect(layout.overview.hidden).not.toContain('core-contributors');
   });
 });

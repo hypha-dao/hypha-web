@@ -870,16 +870,18 @@ export function SpaceScreenLayoutFields({
                             onCheckedChange={(next) => {
                               if (next && sectionKey === 'core-contributors') {
                                 commit({
-                                  overview: showOverviewSectionAfter(
-                                    {
-                                      order: overviewOrder,
-                                      hidden: overviewHidden,
-                                      rail: overviewRail,
-                                      hiddenMobile: overviewHiddenMobile,
-                                      labels: overviewLabels,
-                                    },
-                                    'core-contributors',
-                                    CORE_CONTRIBUTORS_OVERVIEW_AFTER,
+                                  overview: normalizeSpaceOverviewLayout(
+                                    showOverviewSectionAfter(
+                                      {
+                                        order: overviewOrder,
+                                        hidden: overviewHidden,
+                                        rail: overviewRail,
+                                        hiddenMobile: overviewHiddenMobile,
+                                        labels: overviewLabels,
+                                      },
+                                      'core-contributors',
+                                      CORE_CONTRIBUTORS_OVERVIEW_AFTER,
+                                    ),
                                   ),
                                 });
                                 return;
