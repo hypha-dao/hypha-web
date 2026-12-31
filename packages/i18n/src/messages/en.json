@@ -6631,7 +6631,9 @@
       "scope": "Scope",
       "inScope": "In scope",
       "outOfScope": "Out of scope",
-      "successCriteria": "Success criteria"
+      "successCriteria": "Success criteria",
+      "latestUpdates": "Latest updates",
+      "allUpdates": "All updates"
     },
     "settings": {
       "deliverables": "Deliverables",

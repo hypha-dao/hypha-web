@@ -231,6 +231,17 @@ function dayGroupLabel(iso: string): string {
     .toUpperCase();
 }
 
+/** How many updates the Overview shows before the link to all of them. */
+const OVERVIEW_UPDATE_COUNT = 2;
+
+function newestUpdatesFirst(
+  updates: readonly QuestUpdateRecord[],
+): QuestUpdateRecord[] {
+  return [...updates].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+}
+
 function SectionHeader({
   title,
   variant = 'card',
@@ -542,6 +553,7 @@ function OverviewTab({
   readOnly = false,
   canEditTasks = false,
   boardHref,
+  updatesHref,
   onOpenTask,
   onAddTask,
 }: {
@@ -555,6 +567,8 @@ function OverviewTab({
   readOnly?: boolean;
   canEditTasks?: boolean;
   boardHref?: string;
+  /** The Updates tab, where every update is listed. */
+  updatesHref?: string;
   onOpenTask?: (task: QuestTaskRecord) => void;
   onAddTask?: (milestoneId: number) => void;
 }) {
@@ -563,6 +577,10 @@ function OverviewTab({
   const visibility = questOverviewVisibility(quest);
   const health = healthPresentation(quest);
   const healthUpdatedAt = quest.health.generatedAt ?? quest.health.lastUpdateAt;
+  const latestUpdates = useMemo(
+    () => newestUpdatesFirst(quest.updates).slice(0, OVERVIEW_UPDATE_COUNT),
+    [quest.updates],
+  );
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -709,6 +727,31 @@ function OverviewTab({
             ) : null}
           </div>
         </section>
+
+        {latestUpdates.length > 0 ? (
+          <section className={CARD_CLASS} data-testid="quest-overview-updates">
+            <SectionHeader
+              title={t('overview.latestUpdates')}
+              right={
+                updatesHref ? (
+                  <Link
+                    href={updatesHref}
+                    scroll={false}
+                    data-testid="quest-overview-updates-link"
+                    className="text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-11 hover:text-foreground"
+                  >
+                    {t('overview.allUpdates')}
+                  </Link>
+                ) : null
+              }
+            />
+            <div className="divide-y divide-border border border-border bg-background">
+              {latestUpdates.map((update) => (
+                <QuestUpdateCard key={update.id} update={update} showDate />
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
 
       <div className="min-w-0 space-y-5">
@@ -814,12 +857,11 @@ function UpdatesTab({
   );
 
   const groups = useMemo(() => {
-    const sorted = [...quest.updates]
-      .filter((u) => !authorFilter || u.authorName === authorFilter)
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
+    const sorted = newestUpdatesFirst(
+      quest.updates.filter(
+        (u) => !authorFilter || u.authorName === authorFilter,
+      ),
+    );
     const out: Array<{ label: string; items: QuestUpdateRecord[] }> = [];
     for (const update of sorted) {
       const label = dayGroupLabel(update.createdAt);
@@ -2236,6 +2278,7 @@ export function SpaceQuestDetail({
           readOnly={!canWrite}
           canEditTasks={canEditTasks}
           boardHref={tasksHref}
+          updatesHref={tabs.find((item) => item.key === 'updates')?.href}
           onOpenTask={openTask}
           onAddTask={(milestoneId) => openNewTask({ milestoneId })}
           viewer={
