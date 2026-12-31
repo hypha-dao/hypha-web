@@ -105,6 +105,19 @@ export type MessageInboxContext = {
   pipelines: MessageInboxPipelineLabel[];
   /** Space mark keyed by Matrix room id, including rooms a label missed. */
   roomLogos: Record<string, string>;
+  /**
+   * The space that owns each joined room, keyed by Matrix room id. Names the
+   * space of a room no label above covers (an archived signal, or a room in a
+   * space the membership lookup missed). It adds no row to Messages.
+   */
+  roomSpaces: Record<string, MessageInboxRoomSpace>;
+};
+
+/** The space a joined room belongs to: enough to name it and to open it. */
+export type MessageInboxRoomSpace = {
+  slug: string;
+  title: string;
+  logoUrl: string | null;
 };
 
 const SIGNAL_LABEL_LIMIT = 400;
@@ -817,7 +830,16 @@ export async function getMessageInboxContext(
     spacesForLogos.push(space);
   }
 
-  const roomLogos = await logosByJoinedRoom(db, roomsToLabel);
+  const roomOwners = await spacesByJoinedRoom(db, roomsToLabel);
+  const roomLogos = new Map<string, string>();
+  const roomSpaces: Record<string, MessageInboxRoomSpace> = {};
+  for (const [room, space] of roomOwners) {
+    const logo = space.logoUrl?.trim() || null;
+    if (logo) roomLogos.set(room, logo);
+    const slug = space.slug?.trim();
+    const title = space.title?.trim();
+    if (slug && title) roomSpaces[room] = { slug, title, logoUrl: logo };
+  }
   const spacesWithRoomLogos = spacesForLogos.map((space) => {
     const fromRoom = space.chatRoomId
       ? roomLogos.get(space.chatRoomId.trim())
@@ -835,23 +857,25 @@ export async function getMessageInboxContext(
     quests: withRoomLogo(quests, roomLogos),
     pipelines: withRoomLogo(pipelines, roomLogos),
     roomLogos: Object.fromEntries(roomLogos),
+    roomSpaces,
   };
 }
 
 /**
- * Space mark for each joined room, looked up on the row that owns the room
+ * The space of each joined room, looked up on the row that owns the room
  * (deal, signal, proposal, section, quest, or the space itself) and walked
- * up to the ecosystem logo. Channel labels can miss this; the avatar cannot.
+ * up to the ecosystem logo. Channel labels can miss this; the avatar and the
+ * space name cannot.
  */
 function roomLocalpart(roomId: string): string {
   const colon = roomId.indexOf(':');
   return colon === -1 ? roomId : roomId.slice(0, colon);
 }
 
-async function logosByJoinedRoom(
+async function spacesByJoinedRoom(
   db: DbConfig['db'],
   roomIds: readonly string[],
-): Promise<Map<string, string>> {
+): Promise<Map<string, MessageInboxSpaceLabel>> {
   if (roomIds.length === 0) return new Map();
   const ids = [...roomIds];
   const locals = [
@@ -957,12 +981,12 @@ async function logosByJoinedRoom(
   const labeled = new Map(
     labelInboxSpaces([...seed.values()]).map((space) => [space.id, space]),
   );
-  const logos = new Map<string, string>();
+  const owners = new Map<string, MessageInboxSpaceLabel>();
   for (const [room, spaceId] of roomToSpace) {
-    const logo = labeled.get(spaceId)?.logoUrl?.trim();
-    if (logo) logos.set(room, logo);
+    const space = labeled.get(spaceId);
+    if (space) owners.set(room, space);
   }
-  return logos;
+  return owners;
 }
 
 function withRoomLogo<T extends { roomId: string; logoUrl: string | null }>(
