@@ -109,3 +109,4 @@ export {
   type PostedCoreContributorUpdate,
   type PostCoreContributorUpdateDeps,
 } from './post-core-contributor-update';
+export * from './proposal-drafts';

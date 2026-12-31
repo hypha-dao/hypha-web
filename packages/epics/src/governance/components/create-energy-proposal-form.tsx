@@ -23,6 +23,11 @@ import { SpaceLoadingBackdrop } from '../../spaces/components/space-loading-back
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { appendEnergyProposalMarker } from '../utils/energy-proposal-markers';
 import { useTranslations } from 'next-intl';
+import type { ProposalDraftTypeKey } from '@hypha-platform/core/client';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const fullSchema = schemaCreateAgreementForm.extend(createAgreementFiles);
 
@@ -46,7 +51,7 @@ interface CreateEnergyProposalFormProps<T extends EnergyProposalBaseFields> {
   schema: ZodType<T, z.ZodTypeDef, any>;
   label: string;
   stickyHeaderTitle: string;
-  resubmitTemplateSegment: string;
+  resubmitTemplateSegment: ProposalDraftTypeKey;
   spaceId: number | undefined | null;
   web3SpaceId: number | undefined | null;
   successfulUrl: string;
@@ -115,16 +120,19 @@ export const CreateEnergyProposalForm = <T extends EnergyProposalBaseFields>({
 
   const form = useForm<T, unknown, T>({
     resolver: resolver as any,
-    defaultValues: {
-      title: '',
-      description: '',
-      leadImage: undefined,
-      attachments: undefined,
-      spaceId: spaceId ?? undefined,
-      creatorId: person?.id,
-      label,
-      ...(defaultValues ?? {}),
-    } as DefaultValues<T>,
+    defaultValues: useProposalDraftDefaults<DefaultValues<T>>(
+      resubmitTemplateSegment,
+      {
+        title: '',
+        description: '',
+        leadImage: undefined,
+        attachments: undefined,
+        spaceId: spaceId ?? undefined,
+        creatorId: person?.id,
+        label,
+        ...(defaultValues ?? {}),
+      } as DefaultValues<T>,
+    ),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -150,6 +158,11 @@ export const CreateEnergyProposalForm = <T extends EnergyProposalBaseFields>({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    resubmitTemplateSegment,
+    progress === 100 && !isError,
+  );
 
   const handleCreate = async (data: T) => {
     if (spaceId == null) {

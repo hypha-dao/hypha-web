@@ -2,9 +2,8 @@
 
 import {
   Address,
-  createAgreementFiles,
   EntryMethodType,
-  schemaChangeEntryMethod,
+  schemaChangeEntryMethodForm,
   useChangeEntryMethodOrchestrator,
   useJwt,
   useMe,
@@ -31,11 +30,14 @@ import {
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { hasResubmitDataForTemplate } from '../../utils/resubmit-proposal-template';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const ENTRY_RESUBMIT_SEGMENT = 'change-entry-method';
 
-const schemaCreateProposalChangeEntryMethod =
-  schemaChangeEntryMethod.extend(createAgreementFiles);
+const schemaCreateProposalChangeEntryMethod = schemaChangeEntryMethodForm;
 
 type FormValues = z.infer<typeof schemaCreateProposalChangeEntryMethod>;
 
@@ -129,7 +131,10 @@ export const CreateProposalChangeEntryMethodForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: defaultValues,
+    defaultValues: useProposalDraftDefaults(
+      'change-entry-method',
+      defaultValues,
+    ),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -143,6 +148,11 @@ export const CreateProposalChangeEntryMethodForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'change-entry-method',
+    progress === 100 && !isError,
+  );
 
   const hasNavigatedAfterSuccessRef = React.useRef(false);
   React.useEffect(() => {

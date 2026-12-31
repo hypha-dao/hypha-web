@@ -3,6 +3,10 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.34.0
+
+- Proposal drafts: a draft is the create form of one proposal type, saved for the signed-in person and visible only to them. New read tools `hypha_list_proposal_types` (every proposal type; with `proposalType`, that type’s fields read from the create form’s own rules), `hypha_list_proposal_drafts` (the person’s own drafts, optional `spaceSlug` and `proposalType`) and `hypha_get_proposal_draft`. New write tools, offered only while writes are on and with the new scope `proposals:write`: `hypha_create_proposal_draft`, `hypha_update_proposal_draft` (sets the given fields, `null` clears one, optional `expectedUpdatedAt`) and `hypha_delete_proposal_draft`. Every result carries the draft’s `url` (the create form opened on it) and `openIssues` (what the form would still ask for). No tool submits a proposal: that stays with the person, in Hypha. Server instructions, the agent guide and the skill say so.
+
 ## 1.33.0
 
 - `hypha_list_core_contributors` optional `status`: `active`, `past` (ended or expired, not proposed), or `all`. Omit it to list every role, including proposed, as before.

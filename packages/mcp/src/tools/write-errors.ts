@@ -1,4 +1,7 @@
-import type { Failure } from '@hypha-platform/core/server';
+import type {
+  Failure,
+  ProposalDraftFailure,
+} from '@hypha-platform/core/server';
 import { ERRORS } from '../descriptions';
 import { failureText } from './run-tool';
 
@@ -325,5 +328,40 @@ export function coreContributorWriteFailureText(failure: Failure): string {
         : ERRORS.coreContributorWriteNotAllowed;
     default:
       return writeFailureText(failure, ERRORS.coreContributorUpdateRateLimited);
+  }
+}
+
+/**
+ * The text of a refused proposal draft call. Field problems are listed one per line: each names
+ * a field of the form and the rule it broke, never the value that was sent.
+ */
+export function proposalDraftFailureText(
+  failure: ProposalDraftFailure,
+): string {
+  switch (failure.code) {
+    case 'forbidden':
+      return ERRORS.proposalDraftWriteNotAllowed;
+    case 'limit_reached':
+      return ERRORS.proposalDraftLimit;
+    case 'conflict':
+      return ERRORS.proposalDraftConflict;
+    case 'invalid_input':
+      if (failure.issues && failure.issues.length > 0) {
+        return [
+          ERRORS.proposalDraftInvalidFields,
+          ...failure.issues.map((issue) =>
+            issue.path
+              ? `- ${issue.path}: ${issue.message}`
+              : `- ${issue.message}`,
+          ),
+        ].join('\n');
+      }
+      return failure.field === 'proposalType'
+        ? ERRORS.proposalDraftUnknownType
+        : failure.field === 'fields'
+        ? ERRORS.proposalDraftNoFields
+        : ERRORS.invalidInput;
+    default:
+      return writeFailureText(failure, ERRORS.proposalDraftRateLimited);
   }
 }

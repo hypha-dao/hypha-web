@@ -40,7 +40,13 @@ export function TokenMaxSupplyField() {
     'value' in maxSupplyType &&
     (maxSupplyType as { value?: string }).value === 'immutable';
 
-  const handleMaxSupplyChange = handleNumberChange(setValue, 'maxSupply');
+  // Marked as changed, like every other setting the person edits: the update form sends, and
+  // a draft of it keeps, the settings that are marked.
+  const handleMaxSupplyChange = handleNumberChange(
+    (name: string, value: unknown) =>
+      setValue(name, value, { shouldDirty: true }),
+    'maxSupply',
+  );
 
   return (
     <FormField

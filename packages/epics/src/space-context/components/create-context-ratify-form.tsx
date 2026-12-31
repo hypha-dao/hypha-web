@@ -2,8 +2,7 @@
 
 import { useForm } from 'react-hook-form';
 import {
-  schemaCreateAgreementForm,
-  createAgreementFiles,
+  schemaRatifyContextForm,
   SPACE_CONTEXT_DOCUMENT_LABEL,
   buildProposalMarkdown,
   canLinkCompassSectionsToProposal,
@@ -45,10 +44,15 @@ import { localizedSpaceContextSectionTitle } from '../section-title';
 import { SpaceContextStatusChip } from './space-context-status-chip';
 import { agreementNumber } from './agreement-number';
 import { useAuthentication } from '@hypha-platform/authentication';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+  useResumedProposalDraft,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const FIELD_LABEL_CLASS = 'text-sm font-medium text-foreground';
 
-const formSchema = schemaCreateAgreementForm.extend(createAgreementFiles);
+const formSchema = schemaRatifyContextForm;
 type FormValues = z.infer<typeof formSchema>;
 
 function sectionMeta(
@@ -160,7 +164,10 @@ export function CreateContextRatifyForm({
   const selectable = (overview?.sections ?? []).filter(isProposableSection);
   const [selected, setSelected] = React.useState<SpaceContextSectionKey[]>([]);
   const initializedRef = React.useRef(false);
-  const titleTouchedRef = React.useRef(false);
+  // A resumed draft keeps its own title and text, and the sections it was written for.
+  const resumedDraft = useResumedProposalDraft('ratify-context');
+  const draftSectionKeys = resumedDraft?.payload.sectionKeys;
+  const titleTouchedRef = React.useRef(Boolean(resumedDraft));
   const generatedDescriptionRef = React.useRef<string | null>(null);
   const linkedRef = React.useRef(false);
   const submittedSectionKeysRef = React.useRef<SpaceContextSectionKey[] | null>(
@@ -171,15 +178,22 @@ export function CreateContextRatifyForm({
   React.useEffect(() => {
     if (initializedRef.current || !overview) return;
     initializedRef.current = true;
+    const fromDraft = Array.isArray(draftSectionKeys)
+      ? selectable
+          .map((section) => section.sectionKey)
+          .filter((key) => draftSectionKeys.includes(key))
+      : [];
     const fromQuery = selectable
       .map((section) => section.sectionKey)
       .filter((key) => preselected.includes(key));
     setSelected(
-      fromQuery.length > 0
+      fromDraft.length > 0
+        ? fromDraft
+        : fromQuery.length > 0
         ? fromQuery
         : selectable.map((section) => section.sectionKey),
     );
-  }, [overview, preselected, selectable]);
+  }, [overview, preselected, selectable, draftSectionKeys]);
 
   React.useEffect(() => {
     if (!initializedRef.current || !overview) return;
@@ -196,12 +210,12 @@ export function CreateContextRatifyForm({
 
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('ratify-context', {
       title: '',
       description: '',
       spaceId: spaceId ?? undefined,
       creatorId: person?.id,
-    },
+    }),
   });
 
   const { resubmitKey } = useResubmitProposalData(
@@ -213,6 +227,12 @@ export function CreateContextRatifyForm({
 
   useScrollToErrors(form, formRef);
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
+  useProposalDraftAutosave(
+    form,
+    'ratify-context',
+    progress === 100 && !isError,
+    initializedRef.current ? { sectionKeys: selected } : undefined,
+  );
 
   React.useEffect(() => {
     const restored = getResubmitPayloadForTemplate('ratify-context');
