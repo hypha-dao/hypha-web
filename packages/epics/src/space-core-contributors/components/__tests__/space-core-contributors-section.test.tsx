@@ -388,8 +388,129 @@ describe('SpaceCoreContributorsSection', () => {
         { scroll: false },
       );
       expect(replace).toHaveBeenCalledTimes(2);
-      // The page owns the open filter: nothing moves until the URL does.
-      expect(tab('active').getAttribute('aria-selected')).toBe('true');
+    });
+
+    describe('the open tab and the card links move together', () => {
+      const PERSON = '/en/dho/demo/core-contributors/person';
+      // What a card link must end with under each tab.
+      const QUERY = {
+        active: '?from=list',
+        past: '?from=list&status=past',
+        all: '?from=list&status=all',
+      } as const;
+      // seedMixed: person 1 holds active roles and an ended one, so has a
+      // card under every tab.
+      const PEOPLE = {
+        active: ['person-1', 'person-2'],
+        past: ['person-1', 'person-3'],
+        all: ['person-1', 'person-2', 'person-1', 'person-3'],
+      } as const;
+
+      const cardHrefs = () =>
+        screen
+          .queryAllByRole('link')
+          .map((node) => node.getAttribute('href') ?? '')
+          .filter((href) => href.includes('/core-contributors/person/'));
+
+      /** One tab is open, and every card on screen is its card, naming it. */
+      function expectShows(status: (typeof STATUSES)[number]) {
+        for (const value of STATUSES) {
+          expect(tab(value).getAttribute('aria-selected')).toBe(
+            String(value === status),
+          );
+        }
+        expect(cardHrefs()).toEqual(
+          PEOPLE[status].map((slug) => `${PERSON}/${slug}${QUERY[status]}`),
+        );
+      }
+
+      it('switches the tab, its cards and their links on the click, before the page has answered', () => {
+        seedMixed();
+        render(
+          <SpaceCoreContributorsSection
+            spaceSlug="demo"
+            lang="en"
+            status="active"
+          />,
+        );
+        expectShows('active');
+
+        // The page still says Active: `replace` is a stub, so nothing comes
+        // back. This is the moment a quick click used to find Active's cards.
+        fireEvent.mouseDown(tab('past'), { button: 0 });
+        expectShows('past');
+        fireEvent.mouseDown(tab('all'), { button: 0 });
+        expectShows('all');
+        fireEvent.mouseDown(tab('active'), { button: 0 });
+        expectShows('active');
+      });
+
+      it('never shows a card link without the list it is on, on any tab or on the way between them', () => {
+        seedMixed();
+        const seen: string[] = [];
+        const collect = () => seen.push(...cardHrefs());
+        const view = render(
+          <SpaceCoreContributorsSection
+            spaceSlug="demo"
+            lang="en"
+            status="active"
+          />,
+        );
+        collect();
+        for (const next of ['past', 'all', 'active', 'all', 'past'] as const) {
+          // On the click, with the page not yet caught up.
+          fireEvent.mouseDown(tab(next), { button: 0 });
+          collect();
+          // And once it has.
+          view.rerender(
+            <SpaceCoreContributorsSection
+              spaceSlug="demo"
+              lang="en"
+              status={next}
+            />,
+          );
+          collect();
+        }
+        expect(seen.length).toBeGreaterThan(20);
+        for (const href of seen) {
+          expect(new URL(href, 'http://x').searchParams.get('from')).toBe(
+            'list',
+          );
+        }
+      });
+
+      it('stays on the chosen tab when the page catches up, and follows the page when its tab changes by itself', () => {
+        seedMixed();
+        const view = render(
+          <SpaceCoreContributorsSection
+            spaceSlug="demo"
+            lang="en"
+            status="active"
+          />,
+        );
+        const page = (status: (typeof STATUSES)[number]) =>
+          view.rerender(
+            <SpaceCoreContributorsSection
+              spaceSlug="demo"
+              lang="en"
+              status={status}
+            />,
+          );
+
+        fireEvent.mouseDown(tab('past'), { button: 0 });
+        // An unrelated re-render, the page still on Active: the choice holds.
+        page('active');
+        expectShows('past');
+        // The page lands on the chosen tab.
+        page('past');
+        expectShows('past');
+        // The URL moved without a click here (a link, the browser's history).
+        page('all');
+        expectShows('all');
+        page('active');
+        expectShows('active');
+        expect(replace).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('goes back to Active without a status in the URL', () => {

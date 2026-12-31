@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -51,7 +52,21 @@ export function SpaceCoreContributorsSection({
   const format = useFormatter();
   const router = useRouter();
   const { overview, isLoading, error } = useSpaceCoreContributors(spaceSlug);
-  const listStatus = parseCoreContributorListStatus(status);
+  // The open tab is chosen here, on the click. The highlighted tab, the cards
+  // under it and the tab each card link names are all read from this one
+  // value in the same render, so a card can never name another tab than the
+  // one shown. The URL follows; it is not waited for (the roles are already
+  // loaded, and waiting left the previous tab's cards up, still clickable).
+  const [listStatus, setListStatus] = useState<CoreContributorListStatus>(() =>
+    parseCoreContributorListStatus(status),
+  );
+  // The page's own answer still wins when it changes (the URL moved for
+  // another reason, or the change above has landed).
+  const [pageStatus, setPageStatus] = useState(status);
+  if (pageStatus !== status) {
+    setPageStatus(status);
+    setListStatus(parseCoreContributorListStatus(status));
+  }
   const { active, past } = groupCoreContributorsForList(
     overview?.contributors ?? [],
     listStatus,
@@ -68,14 +83,11 @@ export function SpaceCoreContributorsSection({
       <Tabs
         value={listStatus}
         onValueChange={(value) => {
-          router.replace(
-            spaceCoreContributorsHref(
-              lang,
-              spaceSlug,
-              parseCoreContributorListStatus(value),
-            ),
-            { scroll: false },
-          );
+          const next = parseCoreContributorListStatus(value);
+          setListStatus(next);
+          router.replace(spaceCoreContributorsHref(lang, spaceSlug, next), {
+            scroll: false,
+          });
         }}
         className="w-full"
       >
@@ -130,7 +142,7 @@ export function SpaceCoreContributorsSection({
             >
               <CoreContributorOverviewCard
                 card={card}
-                // Says which tab the card was opened from, so the person's
+                // Says which tab the card is shown under, so the person's
                 // page can lead back here.
                 href={spaceCoreContributorDetailHref(
                   lang,
@@ -148,7 +160,7 @@ export function SpaceCoreContributorsSection({
             >
               <CoreContributorPastCard
                 card={card}
-                // Says which tab the card was opened from, so the person's
+                // Says which tab the card is shown under, so the person's
                 // page can lead back here.
                 href={spaceCoreContributorDetailHref(
                   lang,
