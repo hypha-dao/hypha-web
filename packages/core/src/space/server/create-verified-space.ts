@@ -47,7 +47,7 @@ async function readFactory<T>(read: () => Promise<T>): Promise<T> {
 export async function verifySpaceIdentityOnCreate(
   { web3SpaceId, address }: VerifiedSpaceIdentity,
   { db, authToken }: { db: DatabaseInstance; authToken: string },
-): Promise<void> {
+): Promise<{ sub: string }> {
   const factory = daoSpaceFactoryImplementationAddress[FACTORY_CHAIN_ID];
 
   const executor = await readFactory(
@@ -109,6 +109,7 @@ export async function verifySpaceIdentityOnCreate(
   if (existing) {
     throw new SpaceIdentityConflictError();
   }
+  return { sub: verified.userId };
 }
 
 /** A duplicate-key error on the id or address column, should such an index exist. */
@@ -126,9 +127,9 @@ export async function createVerifiedSpace(
   input: CreateSpaceInput & VerifiedSpaceIdentity,
   { db, authToken }: { db: DatabaseInstance; authToken: string },
 ) {
-  await verifySpaceIdentityOnCreate(input, { db, authToken });
+  const { sub } = await verifySpaceIdentityOnCreate(input, { db, authToken });
   try {
-    return await createSpace(input, { db });
+    return await createSpace(input, { db, formHoldOf: sub });
   } catch (error) {
     if (isIdentityDuplicateKey(error)) {
       throw new SpaceIdentityConflictError();

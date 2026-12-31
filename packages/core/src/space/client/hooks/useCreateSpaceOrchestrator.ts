@@ -24,9 +24,13 @@ import { useImageUpload } from '../../../assets/client';
 import { CreateSpaceInput } from '../../types';
 import {
   SpaceSlugTakenError,
-  assertSpaceSlugFree,
   spaceSlugExistsEndpoint,
 } from './space-slug-exists';
+import {
+  endSpaceSlugTry,
+  holdSpaceSlug,
+  releaseSpaceSlug,
+} from './space-slug-hold';
 import {
   clearExchangeCapitalsDraft,
   readExchangeCapitalsDraft,
@@ -348,8 +352,9 @@ export const useCreateSpaceOrchestrator = ({
 
       // The slug the server will use when none is given.
       const slug = arg.slug || slugify(arg.title, { lower: true });
+      let hold: { release: boolean };
       try {
-        await assertSpaceSlugFree(slug);
+        hold = await holdSpaceSlug(slug, authToken);
       } catch (error) {
         if (error instanceof SpaceSlugTakenError) {
           setSlugError(error);
@@ -359,47 +364,58 @@ export const useCreateSpaceOrchestrator = ({
         throw error;
       }
 
-      const txHash = await web3.createSpace(inputCreateSpaceWeb3);
+      let createdSpace: Awaited<ReturnType<typeof web2.createSpace>>;
+      try {
+        const txHash = await web3.createSpace(inputCreateSpaceWeb3);
 
-      const receipt = await publicClient.waitForTransactionReceipt({
-        hash: txHash as `0x${string}`,
-      });
+        const receipt = await publicClient.waitForTransactionReceipt({
+          hash: txHash as `0x${string}`,
+        });
 
-      const spaceData = getSpaceFromLogs(receipt.logs);
-      if (!spaceData?.spaceId || !spaceData?.executor) {
-        throw new Error(
-          'Failed to extract spaceId and executor from transaction logs',
+        const spaceData = getSpaceFromLogs(receipt.logs);
+        if (!spaceData?.spaceId || !spaceData?.executor) {
+          throw new Error(
+            'Failed to extract spaceId and executor from transaction logs',
+          );
+        }
+
+        web3SpaceIdResult = Number(spaceData.spaceId);
+        web3Executor = spaceData.executor as string;
+        completeTask('CREATE_WEB3_SPACE');
+
+        startTask('CREATE_WEB2_SPACE');
+        const inputCreateSpaceWeb2 = schemaCreateSpaceWeb2.parse({
+          ...arg,
+          web3SpaceId: web3SpaceIdResult,
+          address: web3Executor,
+        });
+        const createSpaceInput: CreateSpaceInput = {
+          ...inputCreateSpaceWeb2,
+          logoUrl: uploadedFileUrls.logoUrl,
+          leadImage: uploadedFileUrls.leadImage,
+          ecosystemLogoUrlLight: uploadedFileUrls.ecosystemLogoUrlLight,
+          ecosystemLogoUrlDark: uploadedFileUrls.ecosystemLogoUrlDark,
+        };
+        const draftCapitals = createSpaceInput.exchangeCapitals
+          ? null
+          : readExchangeCapitalsDraft();
+        createdSpace = await web2.createSpace(
+          draftCapitals
+            ? { ...createSpaceInput, exchangeCapitals: draftCapitals }
+            : createSpaceInput,
         );
+        if (createSpaceInput.exchangeCapitals || draftCapitals) {
+          clearExchangeCapitalsDraft();
+        }
+      } catch (error) {
+        // The try is over without a saved Space: the slug is free for the next one.
+        // Waited for, so that an immediate next try does not meet this hold.
+        if (hold.release) await releaseSpaceSlug(slug, authToken);
+        endSpaceSlugTry(slug);
+        void mutate(spaceSlugExistsEndpoint(slug));
+        throw error;
       }
-
-      web3SpaceIdResult = Number(spaceData.spaceId);
-      web3Executor = spaceData.executor as string;
-      completeTask('CREATE_WEB3_SPACE');
-
-      startTask('CREATE_WEB2_SPACE');
-      const inputCreateSpaceWeb2 = schemaCreateSpaceWeb2.parse({
-        ...arg,
-        web3SpaceId: web3SpaceIdResult,
-        address: web3Executor,
-      });
-      const createSpaceInput: CreateSpaceInput = {
-        ...inputCreateSpaceWeb2,
-        logoUrl: uploadedFileUrls.logoUrl,
-        leadImage: uploadedFileUrls.leadImage,
-        ecosystemLogoUrlLight: uploadedFileUrls.ecosystemLogoUrlLight,
-        ecosystemLogoUrlDark: uploadedFileUrls.ecosystemLogoUrlDark,
-      };
-      const draftCapitals = createSpaceInput.exchangeCapitals
-        ? null
-        : readExchangeCapitalsDraft();
-      const createdSpace = await web2.createSpace(
-        draftCapitals
-          ? { ...createSpaceInput, exchangeCapitals: draftCapitals }
-          : createSpaceInput,
-      );
-      if (createSpaceInput.exchangeCapitals || draftCapitals) {
-        clearExchangeCapitalsDraft();
-      }
+      endSpaceSlugTry(slug);
 
       if (person?.address && createdSpace?.id) {
         try {
