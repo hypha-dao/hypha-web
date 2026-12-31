@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultNewSpaceScreenLayout } from '@hypha-platform/core/space/screen-layout';
 
 /**
  * The dashboard itself, mounted with the layout of a space that never saved
@@ -191,6 +192,14 @@ const DEFAULT_MAIN = [
   'people',
   'mission',
   'stats',
+  'quests',
+  'top-signals',
+  'ask',
+];
+const NEW_SPACE_MAIN = [
+  'people',
+  'mission',
+  'stats',
   'core-contributors',
   'quests',
   'top-signals',
@@ -246,15 +255,65 @@ describe('SpaceDashboard default order', () => {
     ['desktop', 1440],
     ['tablet, below the desktop menu', 1100],
     ['phone', 390],
-  ])('puts Core contributors right after the stats on %s', (_name, width) => {
-    const shown = mount(width);
+  ])(
+    'keeps Core contributors off the blank-layout overview on %s',
+    (_name, width) => {
+      const shown = mount(width);
 
-    expect(shown.main).toEqual(DEFAULT_MAIN);
-    expect(shown.rail).toEqual(DEFAULT_RAIL);
-    // Reading order of the whole page: the main column, then the side panel
-    // (beside it on desktop, under it on a phone).
-    expect(shown.all).toEqual([...DEFAULT_MAIN, ...DEFAULT_RAIL]);
-    // Nothing sits between the stats cards and the widget.
+      expect(shown.main).toEqual(DEFAULT_MAIN);
+      expect(shown.rail).toEqual(DEFAULT_RAIL);
+      // Reading order of the whole page: the main column, then the side panel
+      // (beside it on desktop, under it on a phone).
+      expect(shown.all).toEqual([...DEFAULT_MAIN, ...DEFAULT_RAIL]);
+      expect(shown.coreContributors).toBeNull();
+      expect(shown.all).not.toContain('core-contributors');
+    },
+  );
+
+  it.each([
+    ['desktop', 1440],
+    ['tablet, below the desktop menu', 1100],
+    ['phone', 390],
+  ])(
+    'puts Core contributors after the stats cards on a newly created space on %s',
+    (_name, width) => {
+      state.screenLayout = defaultNewSpaceScreenLayout();
+      const shown = mount(width);
+
+      expect(shown.main).toEqual(NEW_SPACE_MAIN);
+      expect(shown.rail).toEqual(DEFAULT_RAIL);
+      expect(shown.all).toEqual([...NEW_SPACE_MAIN, ...DEFAULT_RAIL]);
+      expect(shown.stats?.nextElementSibling).toBe(shown.coreContributors);
+      expect(shown.coreContributors?.getAttribute('data-placement')).toBe(
+        'main',
+      );
+    },
+  );
+
+  it('puts Core contributors after the stats cards when the space opts in', () => {
+    state.screenLayout = {
+      overview: {
+        order: [
+          'people',
+          'mission',
+          'stats',
+          'core-contributors',
+          'quests',
+          'top-signals',
+          'ask',
+        ],
+        hidden: LEGACY_SECTIONS,
+      },
+    };
+    const shown = mount(1440);
+    expect(shown.main).toEqual([
+      'people',
+      'mission',
+      'stats',
+      'core-contributors',
+      'quests',
+      'top-signals',
+    ]);
     expect(shown.stats?.nextElementSibling).toBe(shown.coreContributors);
     expect(shown.coreContributors?.getAttribute('data-placement')).toBe('main');
   });
