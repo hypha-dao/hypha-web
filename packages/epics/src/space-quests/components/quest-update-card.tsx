@@ -15,6 +15,7 @@ import {
   type QuestUpdateListRow,
 } from '../utils/quest-update-detail';
 import { QuestSectionMarkdown } from './quest-section-markdown';
+import { QuestUpdateBody } from './quest-update-body';
 
 function formatClock(iso: string): string {
   const date = new Date(iso);
@@ -149,9 +150,9 @@ export function QuestUpdateCard({ update }: { update: QuestUpdateRecord }) {
           </span>
         </div>
         <div className="flex min-w-0 items-start justify-between gap-2">
-          <p className="min-w-0 flex-1 text-[13px] text-foreground">
-            {update.text}
-          </p>
+          <div className="min-w-0 flex-1">
+            <QuestUpdateBody text={update.text} />
+          </div>
           {entries.length > 0 ? (
             <button
               type="button"

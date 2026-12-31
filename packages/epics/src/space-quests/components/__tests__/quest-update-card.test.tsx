@@ -150,6 +150,42 @@ describe('quest update card', () => {
     expect(after.querySelector('strong')?.textContent).toBe('live');
   });
 
+  it('shows a longer update with its Markdown, not as one paragraph', () => {
+    render(
+      <QuestUpdateCard
+        update={update({
+          id: 8,
+          text: [
+            'RSVP form is live.',
+            '',
+            'Next:',
+            '- **Reminder** email',
+            '- Export as `rsvps.csv`',
+            '',
+            '```',
+            'pnpm test',
+            'pnpm build',
+            '```',
+          ].join('\n'),
+        })}
+      />,
+    );
+    const body = screen.getByTestId('quest-update-body');
+    expect(
+      [...body.querySelectorAll('p')].map((node) => node.textContent),
+    ).toEqual(['RSVP form is live.', 'Next:']);
+    expect(
+      [...body.querySelectorAll('li')].map((node) => node.textContent),
+    ).toEqual(['Reminder email', 'Export as rsvps.csv']);
+    expect(body.querySelector('li strong')?.textContent).toBe('Reminder');
+    expect(body.querySelector('li code')?.textContent).toBe('rsvps.csv');
+    expect(body.querySelector('pre code')?.textContent).toBe(
+      'pnpm test\npnpm build\n',
+    );
+    expect(body.textContent).not.toContain('**');
+    expect(body.textContent).not.toContain('```');
+  });
+
   it('still shows a link stored on an existing update', () => {
     render(
       <QuestUpdateCard
