@@ -252,6 +252,53 @@ describe('quest update as one line', () => {
     );
   });
 
+  it('drops the underscores of emphasis', () => {
+    expect(questUpdateOneLine('_italic_')).toBe('italic');
+    expect(questUpdateOneLine('An _italic phrase_ here.')).toBe(
+      'An italic phrase here.',
+    );
+    expect(questUpdateOneLine('**bold _italic_**')).toBe('bold italic');
+    expect(questUpdateOneLine('- _Done_ today (_twice_).')).toBe(
+      'Done today (twice).',
+    );
+    // Doubled underscores were already read as marks.
+    expect(questUpdateOneLine('__under__ and _italic_')).toBe(
+      'under and italic',
+    );
+  });
+
+  it('keeps an underscore inside a word', () => {
+    expect(questUpdateOneLine('snake_case')).toBe('snake_case');
+    expect(questUpdateOneLine('Renamed snake_case_name today')).toBe(
+      'Renamed snake_case_name today',
+    );
+    expect(questUpdateOneLine('**bold snake_case_name**')).toBe(
+      'bold snake_case_name',
+    );
+    expect(questUpdateOneLine('_see snake_case_name here_')).toBe(
+      'see snake_case_name here',
+    );
+  });
+
+  it('keeps an underscore that marks nothing', () => {
+    expect(questUpdateOneLine('one _ alone and a_ b _c')).toBe(
+      'one _ alone and a_ b _c',
+    );
+    // The editor escapes an underscore the author typed.
+    expect(questUpdateOneLine('\\_typed\\_')).toBe('_typed_');
+  });
+
+  it('keeps underscores in code, inline and fenced', () => {
+    expect(questUpdateOneLine('Set `_private_` in `snake_case` _now_')).toBe(
+      'Set _private_ in snake_case now',
+    );
+    expect(questUpdateOneLine('_`__init__.py`_')).toBe('__init__.py');
+    expect(
+      questUpdateOneLine('```py\n_private_ = snake_case\n```\n_after_'),
+    ).toBe('_private_ = snake_case after');
+    expect(questUpdateOneLine('~~~\n_private_\n~~~')).toBe('_private_');
+  });
+
   it('never mistakes typed text for the stand-in of a code span', () => {
     // The stand-in is a character the text does not use, around a number.
     expect(questUpdateOneLine('\uE0000\uE000 and `code`')).toBe(

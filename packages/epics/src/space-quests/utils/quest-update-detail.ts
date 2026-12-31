@@ -149,6 +149,66 @@ function replaceCode(source: string, keep: (code: string) => string): string {
   return out.join('\n');
 }
 
+const PUNCTUATION = /[\p{P}\p{S}]/u;
+
+function isSpace(character: string | undefined): boolean {
+  return character === undefined || /\s/.test(character);
+}
+
+function isPunctuation(character: string | undefined): boolean {
+  return character !== undefined && PUNCTUATION.test(character);
+}
+
+/**
+ * Takes out the underscores that mark emphasis: `_italic_` reads "italic".
+ * An underscore inside a word (`snake_case`), a doubled one and an escaped one
+ * stay. A pair is looked for on one line only.
+ */
+function removeUnderscoreEmphasis(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => {
+      const marks = new Set<number>();
+      const open: number[] = [];
+      for (let i = 0; i < line.length; i += 1) {
+        if (line[i] === '\\') {
+          i += 1;
+          continue;
+        }
+        if (line[i] !== '_') continue;
+        const before = line[i - 1];
+        const after = line[i + 1];
+        if (before === '_' || after === '_') continue;
+        // Markdown's rule: a mark opens next to the start of a word and
+        // closes next to its end, and does neither between two letters.
+        const atStart =
+          !isSpace(after) &&
+          (!isPunctuation(after) || isSpace(before) || isPunctuation(before));
+        const atEnd =
+          !isSpace(before) &&
+          (!isPunctuation(before) || isSpace(after) || isPunctuation(after));
+        const opener = open[open.length - 1];
+        if (
+          opener !== undefined &&
+          atEnd &&
+          (!atStart || isPunctuation(after))
+        ) {
+          open.pop();
+          marks.add(opener).add(i);
+        } else if (atStart && (!atEnd || isPunctuation(before))) {
+          open.push(i);
+        }
+      }
+      if (marks.size === 0) return line;
+      let out = '';
+      for (let i = 0; i < line.length; i += 1) {
+        if (!marks.has(i)) out += line[i];
+      }
+      return out;
+    })
+    .join('\n');
+}
+
 /**
  * An update as one line of plain text, for a place too small for its Markdown:
  * the characters a reader sees, without the marks around them. Code keeps its
@@ -162,7 +222,7 @@ export function questUpdateOneLine(value: string | null | undefined): string {
     ? replaceCode(source, (code) => `${mark}${codes.push(code) - 1}${mark}`)
     : source;
   const flattened = questRichTextPlain(
-    withoutCode.replace(/^[ \t]*>[ \t]?/gm, ''),
+    removeUnderscoreEmphasis(withoutCode.replace(/^[ \t]*>[ \t]?/gm, '')),
   );
   // Every second piece between two marks is the number of a code text.
   const line = mark
