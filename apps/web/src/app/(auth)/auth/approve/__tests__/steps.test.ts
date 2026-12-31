@@ -15,7 +15,7 @@ const state = vi.hoisted(() => ({
 const features = vi.hoisted(() => ({
   approveOperation: vi.fn(),
   cancelOperation: vi.fn(),
-  loadApproval: vi.fn(),
+  checkApproval: vi.fn(),
   reportTransaction: vi.fn(),
   reportUserOperation: vi.fn(),
   reportWalletError: vi.fn(),
@@ -107,15 +107,15 @@ describe('the approval steps route', () => {
     );
   });
 
-  it('status reads the operation again for the signed-in person', async () => {
-    features.loadApproval.mockResolvedValue({
+  it('status checks the operation for the signed-in person', async () => {
+    features.checkApproval.mockResolvedValue({
       ok: true,
       view: { status: 'confirmed' },
     });
     const r = await post({ step: 'status' });
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ view: { status: 'confirmed' } });
-    expect(features.loadApproval).toHaveBeenCalledWith(
+    expect(features.checkApproval).toHaveBeenCalledWith(
       { channelSlug: 'argonauts', operationId: OP, sub: SUB },
       { sentinel: 'deps' },
     );

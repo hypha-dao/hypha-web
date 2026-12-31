@@ -40,9 +40,9 @@ export const spaceSlugs = pgTable(
     operationId: text('operation_id'),
     /** The person it was reserved for (`people.sub`), who may take it again for a new try. */
     reservedForSub: text('reserved_for_sub'),
-    /** From when that person may take it for another operation: the signing window is over. */
+    /** From when that person may take it for another operation. */
     retryFrom: timestamp('retry_from', { withTimezone: true }),
-    /** From when anyone may take it. Null: held until the operation ends (its hash is known). */
+    /** From when anyone may take it. Every reservation has one; an owned slug has none. */
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
@@ -55,7 +55,7 @@ export const spaceSlugs = pgTable(
     index('space_slugs_web3_space_id_idx').on(table.web3SpaceId),
     check(
       'space_slugs_state_check',
-      sql`(${table.state} = 'owned' and ${table.expiresAt} is null) or (${table.state} = 'reserved' and ${table.operationId} is not null)`,
+      sql`(${table.state} = 'owned' and ${table.expiresAt} is null) or (${table.state} = 'reserved' and ${table.operationId} is not null and ${table.expiresAt} is not null)`,
     ),
   ],
 ).enableRLS();

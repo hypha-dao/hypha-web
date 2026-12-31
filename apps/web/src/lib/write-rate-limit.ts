@@ -16,6 +16,7 @@ import {
   CORE_CONTRIBUTOR_UPDATE_LIMITS,
   RSVP_WRITE_LIMITS,
   PROFILE_CREATE_LIMITS,
+  OPERATION_PREPARE_MINUTE,
   asWriteRateLimiter,
   createMemoryWriteRateLimiter,
   type RateDecision,
@@ -355,6 +356,22 @@ export function profileCreateWindows(
       name: 'profile-create-hour',
       ruleId: env.WRITE_RATE_RULE_PROFILE_CREATE_HOUR,
       window: hour!,
+    },
+  ];
+}
+
+/**
+ * The minute of preparing app operations (#3010), with its rule id read from the environment. The hour
+ * is not here: it is counted from the stored operations.
+ */
+export function operationPrepareWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  return [
+    {
+      name: 'operations-prepare-minute',
+      ruleId: env.WRITE_RATE_RULE_OPERATIONS_PREPARE_MINUTE,
+      window: OPERATION_PREPARE_MINUTE,
     },
   ];
 }

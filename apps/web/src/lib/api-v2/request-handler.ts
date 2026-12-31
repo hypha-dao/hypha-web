@@ -336,12 +336,15 @@ export function createApiV2(deps: ApiV2Deps) {
     return build(handler, { ...options, body: false });
   }
 
-  /** A route's `POST`: as a `GET`, plus the JSON body, read only once the request is authorized. */
+  /**
+   * A route's `POST`: as a `GET`, plus the JSON body, read only once the request is authorized. With
+   * `body: false` the route takes none, and one that is sent is not read.
+   */
   function post<P = Record<string, never>>(
     handler: (ctx: ApiV2Context, params: P) => Promise<ApiV2Result>,
-    options: ApiV2RouteOptions = {},
+    options: ApiV2RouteOptions & { body?: boolean } = {},
   ) {
-    return build(handler, { ...options, body: true });
+    return build(handler, { ...options, body: options.body ?? true });
   }
 
   /**

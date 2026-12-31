@@ -6891,6 +6891,7 @@
         "signedOut": "Deine Sitzung ist abgelaufen. Melde dich erneut an und versuche es noch einmal.",
         "unavailable": "Das kann gerade nicht geprüft werden. Versuche es gleich noch einmal.",
         "failed": "Etwas ist schiefgelaufen. Versuche es gleich noch einmal.",
+        "alreadyCreated": "Dein Space aus dem früheren Versuch existiert bereits. Du musst ihn nicht noch einmal erstellen.",
         "slugTaken": "Ein anderer Space hat diesen Linknamen übernommen, nachdem die App gefragt hat. Brich ab und erstelle ihn in der App mit einem anderen Linknamen neu."
       },
       "operations": {
@@ -7254,6 +7255,12 @@
     },
     "time": {
       "event": "Zeit der Veranstaltung: {date}"
+    },
+    "organiser": {
+      "title": "Das sehen nur die Organisatoren.",
+      "download": "Anmeldungen herunterladen (CSV)",
+      "downloading": "Datei wird vorbereitet…",
+      "failed": "Die Datei konnte nicht heruntergeladen werden. Bitte versuche es noch einmal."
     },
     "calendar": {
       "label": "Zu deinem Kalender hinzufügen:",

@@ -6894,6 +6894,7 @@
         "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens.",
         "unavailable": "Dit kan nu niet worden gecontroleerd. Probeer het zo opnieuw.",
         "failed": "Er ging iets mis. Probeer het zo opnieuw.",
+        "alreadyCreated": "Je Space van de eerdere poging bestaat al. Je hoeft hem niet opnieuw aan te maken.",
         "slugTaken": "Een andere Space heeft deze linknaam genomen nadat de app het vroeg. Annuleer en maak hem opnieuw aan in de app met een andere linknaam."
       },
       "operations": {
@@ -7257,6 +7258,12 @@
     },
     "time": {
       "event": "Tijd van het evenement: {date}"
+    },
+    "organiser": {
+      "title": "Alleen organisatoren zien dit.",
+      "download": "Aanmeldingen downloaden (CSV)",
+      "downloading": "Bestand wordt voorbereid…",
+      "failed": "Het bestand kon niet worden gedownload. Probeer het opnieuw."
     },
     "calendar": {
       "label": "Zet in je agenda:",

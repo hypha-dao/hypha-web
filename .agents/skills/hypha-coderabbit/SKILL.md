@@ -17,9 +17,11 @@ exactly. Find it at `hypha_context_root` from `.hypha-context.local/pointers.md`
 `../hypha-context`). Don't duplicate it here.
 
 **Don't stop at inline threads.** CodeRabbit also puts findings, often Major, in the body of each
-review ("Architecture Findings", "Outside diff"...) and in the summary comment. Step 3 of the
-procedure reads all three (with `workflow/scripts/coderabbit-findings.py` from `hypha-context`)
-and keeps a ledger; never report "all done" from open threads alone.
+review ("Architecture Findings", "Outside diff"...), in the summary comment (risk gauges, failed
+pre-merge checks) and on the `app.coderabbit.ai` page it links to. Step 3 of the procedure reads all
+four (with `workflow/scripts/coderabbit-findings.py` from `hypha-context`, run from this repo so it
+finds Playwright) and keeps a ledger; never report "all done" from open threads alone, or "no
+findings" when the page was not read.
 
 **In this repo:**
 - PR repo: `hypha-dao/hypha-web`. CodeRabbit config lives in [`.coderabbit.yaml`](../../../.coderabbit.yaml).

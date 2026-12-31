@@ -25,13 +25,19 @@ export const SPACES_CREATE_SCOPE = 'spaces:create';
 export const OPERATION_TYPES = ['space.create'] as const;
 
 /**
- * Prepares: at most 10 a minute and 30 an hour per person in a channel, across the person's apps.
- * Each one asks the person to approve something, so the budget only stops a loop.
+ * Prepares: at most 10 a minute and 30 an hour per person in a channel, across the person's apps and
+ * every instance of the server. Each one asks the person to approve something, so the budget only
+ * stops a loop. The minute counts attempts, in the rate limiter the caller gives. The hour counts the
+ * operations stored in the channel's database, so a refused attempt does not use it up.
  */
-export const OPERATION_PREPARE_LIMITS: readonly RateWindow[] = [
-  { limit: 10, windowMs: 60_000 },
-  { limit: 30, windowMs: 3_600_000 },
-];
+export const OPERATION_PREPARE_MINUTE: RateWindow = {
+  limit: 10,
+  windowMs: 60_000,
+};
+export const OPERATION_PREPARE_HOUR: RateWindow = {
+  limit: 30,
+  windowMs: 3_600_000,
+};
 
 /** The key of one person's prepare budget. Ids only, never a name. */
 export const operationPrepareRateKey = (channelId: string, personId: number) =>
@@ -85,9 +91,10 @@ export type PrepareOperationDeps = {
  * Feature function "prepare an operation" (#3010) for a person through an app. In order: a person
  * with an app in the token and the `spaces:create` scope; the `Idempotency-Key`; the type and its
  * input (validated as the Hypha app validates a new Space, defaults applied); a key seen before
- * returns its operation for the same body and is refused for a different one; one prepare from the
- * person's budget; the slug free in every channel (the Space-to-channel index, #2784); then the
- * record, which ends older pending operations of the same type and keeps at most five open. The slug
+ * returns its operation for the same body and is refused for a different one; one attempt from the
+ * person's minute; the slug free in every channel (the Space-to-channel index, #2784); then the
+ * record, which keeps to the person's hour, ends older pending operations of the same type and keeps at
+ * most five open. The slug
  * is only checked here and reserved when the person approves, so an app cannot hold slugs by
  * preparing. Nothing touches the chain: the person approves and signs it on the Hypha page.
  */
@@ -157,7 +164,11 @@ export async function prepareOperation(
   const sub = caller.person.sub ?? null;
   if (
     (await isSpaceSlugTaken(request, parsed.input.slug)) ||
-    !(await isSlugFree(parsed.input.slug, { sub, now }))
+    !(await isSlugFree(parsed.input.slug, {
+      sub,
+      channelId: ctx.channelId,
+      now,
+    }))
   ) {
     return failure('conflict', 'A Space with this slug exists already.', {
       field: 'slug',
@@ -176,8 +187,17 @@ export async function prepareOperation(
       requestHash,
       expiresAt: new Date(now.getTime() + PENDING_TTL_MS),
     },
-    { maxOpen: MAX_OPEN_OPERATIONS, now },
+    {
+      maxOpen: MAX_OPEN_OPERATIONS,
+      perWindow: OPERATION_PREPARE_HOUR,
+      now,
+    },
   );
+  if (written.kind === 'rate_limited') {
+    return failure('rate_limited', 'Too many operations prepared.', {
+      retryAfterSeconds: written.retryAfterSeconds,
+    });
+  }
   if (written.kind === 'limit') {
     return failure(
       'limit_reached',

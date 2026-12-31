@@ -2,7 +2,7 @@ import type { Tx } from './context';
 import { OpsError } from './context';
 import type { AuthDbPool } from '../db';
 
-/** The closed list of the `control_plane_audit_action_check` constraint (migration 0137). */
+/** The closed list of the `control_plane_audit_action_check` constraint (migration 0141). */
 export type AuditAction =
   | 'channel.create'
   | 'channel.rename'
@@ -36,6 +36,9 @@ export type AuditAction =
   | 'source.add'
   | 'source.check'
   | 'secret.read'
+  // App operations of a channel (#3010): ended or freed, and old ones deleted.
+  | 'operation.settle'
+  | 'operation.purge'
   // In the schema's list since 0108; nothing writes it (reconcile is read-only).
   | 'reconcile.fix';
 

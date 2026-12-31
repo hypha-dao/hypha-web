@@ -216,6 +216,74 @@ describe('createRoomSession', () => {
     });
   const path = () => new URL(String(http.mock.calls.at(-1)![0]));
 
+  it('reads state and latest messages of every room with one complete, filtered sync', async () => {
+    const event = (id: string) => ({ type: 'm.room.message', event_id: id });
+    http.mockResolvedValueOnce(
+      answer(200, {
+        next_batch: 's1',
+        rooms: {
+          join: {
+            '!r:x': {
+              state: {
+                events: [
+                  {
+                    type: 'm.room.create',
+                    state_key: '',
+                    content: { type: 't' },
+                  },
+                  {
+                    type: 'm.room.name',
+                    state_key: 'odd',
+                    content: { name: 'n' },
+                  },
+                  { type: 'm.room.name', state_key: '', content: 'broken' },
+                ],
+              },
+              summary: { 'm.heroes': [ME, 5], 'm.joined_member_count': 3 },
+              timeline: {
+                events: [event('$old'), event('$new')],
+                limited: true,
+              },
+            },
+            '!empty:x': {},
+          },
+          invite: { '!invited:x': {} },
+        },
+      }),
+    );
+    const rooms = await s().syncRooms({
+      stateTypes: ['m.room.create'],
+      messagesPerRoom: 50,
+      timeoutMs: 8_000,
+    });
+    expect([...rooms.keys()]).toEqual(['!r:x', '!empty:x']);
+    expect(rooms.get('!r:x')).toEqual({
+      state: new Map([['m.room.create', { type: 't' }]]),
+      heroes: [ME],
+      joinedCount: 3,
+      invitedCount: null,
+      messages: [event('$new'), event('$old')],
+      limited: true,
+    });
+    expect(rooms.get('!empty:x')).toMatchObject({
+      messages: [],
+      limited: false,
+    });
+    const query = path().searchParams;
+    expect(path().pathname).toBe('/_matrix/client/v3/sync');
+    // A `since` would make the homeserver delete the to-device messages of the person's app.
+    expect(query.has('since')).toBe(false);
+    expect(query.get('timeout')).toBe('0');
+    expect(query.get('set_presence')).toBe('offline');
+    expect(JSON.parse(query.get('filter')!).room).toMatchObject({
+      state: { types: ['m.room.create'] },
+      timeline: { types: ['m.room.message'], limit: 50 },
+    });
+    http.mockResolvedValueOnce(answer(200, {}));
+    const none = { stateTypes: [], messagesPerRoom: 1, timeoutMs: 1_000 };
+    expect(await s().syncRooms(none)).toEqual(new Map());
+  });
+
   it('reads membership: absent is null, anything unknown is an error', async () => {
     http.mockResolvedValueOnce(answer(200, { membership: 'ban' }));
     expect(await s().membership('!r:x', ME)).toBe('ban');

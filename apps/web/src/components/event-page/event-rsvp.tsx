@@ -1,15 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useAuthentication } from '@hypha-platform/authentication';
 import type { PublicRsvpEvent } from '@hypha-platform/core/rsvp';
-import {
-  createRsvpApi,
-  RsvpForm,
-  type RsvpAuth,
-} from '@hypha-platform/epics/rsvp';
+import { RsvpForm, type RsvpAuth } from '@hypha-platform/epics/rsvp';
 
-import { tokenOf } from './token-of';
+import { useRsvpApi } from './use-rsvp-api';
 
 const SUPPORT_URL = 'https://hypha.earth/support';
 
@@ -57,7 +53,6 @@ export function EventRsvp({
 }) {
   const {
     isLoading,
-    isAuthenticated,
     user,
     openLoginModal,
     isModalOpen,
@@ -65,7 +60,7 @@ export function EventRsvp({
     getAccessToken,
   } = useAuthentication();
   const anchor = usePrivyTheme();
-  const accountId = isAuthenticated ? user?.id ?? null : null;
+  const { accountId, api } = useRsvpApi(event.slug);
   const auth: RsvpAuth = {
     ready: !isLoading,
     accountId,
@@ -75,16 +70,6 @@ export function EventRsvp({
     signOut: () => logout(false),
     getToken: getAccessToken,
   };
-  const token = useRef(getAccessToken);
-  token.current = getAccessToken;
-  // One per account: what one account filled in is never sent as another.
-  const api = useMemo(
-    () =>
-      createRsvpApi(event.slug, async () =>
-        tokenOf(accountId, await token.current()),
-      ),
-    [event.slug, accountId],
-  );
   return (
     <div ref={anchor}>
       <RsvpForm

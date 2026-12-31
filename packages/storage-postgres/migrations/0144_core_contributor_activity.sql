@@ -4,7 +4,7 @@
 -- who can see the detail page can read.
 -- Also widens channel grant ceilings with `core-contributors:write`.
 -- Additive only. RLS is on with no policies (as 0104, 0108, 0135, 0136,
--- 0140): read and written by the server only, over the owner connection.
+-- 0143): read and written by the server only, over the owner connection.
 -- Works with the previous version live: it never names this table.
 -- Rollback: go back in code only and leave the table. To remove it, first
 --   back up the rows, then DROP TABLE space_core_contributor_updates and

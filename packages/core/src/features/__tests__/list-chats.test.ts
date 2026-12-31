@@ -57,6 +57,8 @@ const caller = {
 } as never;
 
 const session = (over: Record<string, unknown> = {}) => ({
+  // No room answered: each one is then read on its own.
+  syncRooms: vi.fn(async () => new Map<string, unknown>()),
   whoAmI: vi.fn(),
   joinedRooms: vi.fn(async () => [
     DM,
@@ -149,6 +151,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   mine = session();
   openPerson.mockResolvedValue({
     matrixUserIds: [ME],
@@ -653,6 +656,7 @@ describe('listChats', () => {
               error: 'MatrixRequestError',
               status,
               errcode,
+              ...(status === 429 ? { retryAfterMs: 0 } : {}),
               rooms: 1,
             },
           ],
@@ -686,6 +690,7 @@ describe('listChats', () => {
             error: 'MatrixRequestError',
             status: 429,
             errcode: 'M_LIMIT_EXCEEDED',
+            retryAfterMs: 0,
           },
         ],
       ]);

@@ -202,7 +202,7 @@ export function ApproveClient({
       const r = await step({ step: 'status' }).catch(() => null);
       if (stopped || ended.current) return;
       const next = r?.ok ? (r.body.view as ApproveView | undefined) : undefined;
-      if (next?.status === 'submitted') setPhase('waiting');
+      if (next && phaseOf(next) === 'waiting') setPhase('waiting');
       else if (next?.status === 'unknown') {
         setPhase((now) => (now === 'unrecorded' ? now : 'unknown'));
         tell(next, next.status);
@@ -485,7 +485,8 @@ function phaseOf(view: ApproveView): Phase {
     case 'rejected':
       return 'cancelled';
     case 'unknown':
-      return 'unknown';
+      // Sent, and not compared with the chain yet: the page's own reading settles it.
+      return view.error?.code === 'not_checked' ? 'waiting' : 'unknown';
     case 'failed':
       return 'failed';
     default:
@@ -505,6 +506,8 @@ function refusalKey(code: string) {
       return 'refused.signerMismatch';
     case 'slug_taken':
       return 'refused.slugTaken';
+    case 'already_created':
+      return 'refused.alreadyCreated';
     case 'signer_invalid':
     case 'signed_out':
       return 'refused.signedOut';

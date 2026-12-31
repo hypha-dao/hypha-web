@@ -76,6 +76,53 @@ describe('boundedReads', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  it('holds back every read of the session while the homeserver asks to wait', async () => {
+    const joinedRooms = vi
+      .fn()
+      .mockRejectedValueOnce(limited(400))
+      .mockResolvedValue([]);
+    const sentAt: number[] = [];
+    const roomType = vi.fn(async () => {
+      sentAt.push(Date.now() - START);
+      return null;
+    });
+    const session = boundedReads(
+      { joinedRooms, roomType } as never,
+      START + 60_000,
+    );
+    const first = session.joinedRooms();
+    await vi.advanceTimersByTimeAsync(100);
+    const second = session.roomType('!r:x');
+    await vi.runAllTimersAsync();
+    await Promise.all([first, second]);
+    expect(sentAt).toEqual([400]);
+  });
+
+  it('holds back the other reads after the last 429 of a read that gives up', async () => {
+    const joinedRooms = vi.fn().mockRejectedValue(limited(300));
+    const sentAt: number[] = [];
+    const roomType = vi.fn(async () => {
+      sentAt.push(Date.now() - START);
+      return null;
+    });
+    const session = boundedReads(
+      { joinedRooms, roomType } as never,
+      START + 60_000,
+    );
+    const first = session.joinedRooms().then(
+      () => null,
+      (error) => ({ error, ms: Date.now() - START }),
+    );
+    // Sent at 0, 300 and 600: the third 429 is not retried, and asks for 300 ms more.
+    await vi.advanceTimersByTimeAsync(650);
+    expect(await first).toMatchObject({ error: { status: 429 }, ms: 600 });
+    expect(joinedRooms).toHaveBeenCalledTimes(3);
+    const second = session.roomType('!r:x');
+    await vi.runAllTimersAsync();
+    await second;
+    expect(sentAt).toEqual([900]);
+  });
+
   it('does not wait past the time budget, and sends nothing after it', async () => {
     const read = vi.fn().mockRejectedValue(limited(1_000));
     expect(await timed(read, 1_500)).toMatchObject({

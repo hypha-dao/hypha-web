@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * What a client gets in a space the person did NOT choose for it (#2785): only what the space's
@@ -411,266 +411,305 @@ describe('levels that cannot be read now', () => {
   });
 });
 
-describe('Messages chats in a chosen and an unchosen private space', () => {
-  const NOW = Date.parse('2026-12-27T12:00:00.000Z');
-  const HOUR = 60 * 60 * 1000;
-  const DM = '!dm:hs';
-  const NETWORK = '!network:hs';
-  const rooms = {
-    space: { chosen: '!chosen-space:hs', unchosen: '!unchosen-space:hs' },
-    pub: { chosen: '!chosen-pub:hs', unchosen: '!unchosen-pub:hs' },
-    signal: { chosen: '!chosen-sig:hs', unchosen: '!unchosen-sig:hs' },
-    proposal: { chosen: '!chosen-prop:hs', unchosen: '!unchosen-prop:hs' },
-    quest: { chosen: '!chosen-quest:hs', unchosen: '!unchosen-quest:hs' },
-    pipeline: { chosen: '!chosen-pipe:hs', unchosen: '!unchosen-pipe:hs' },
-    context: { chosen: '!chosen-ctx:hs', unchosen: '!unchosen-ctx:hs' },
-    eco: { chosen: '!chosen-eco:hs', unchosen: '!unchosen-eco:hs' },
-  };
-  const unchosenRooms = Object.values(rooms).map((pair) => pair.unchosen);
-  const chosenRooms = [
-    DM,
-    NETWORK,
-    ...Object.values(rooms).map((pair) => pair.chosen),
-  ];
-
-  const inboxSpace = (space: typeof CHOSEN, chatRoomId: string) => ({
-    id: space.id,
-    slug: space.slug,
-    title: space.slug,
-    parentId: null,
-    chatRoomId,
-    logoUrl: null,
-    web3SpaceId: space.web3SpaceId,
-    rootSlug: space.slug,
-    rootTitle: space.slug,
-  });
-
-  const owned = (
-    roomId: string,
-    space: typeof CHOSEN,
-    extra: Record<string, unknown> = {},
-  ) => ({
-    roomId,
-    title: roomId,
-    slug: roomId.replace(/[^a-z]+/g, '-'),
-    spaceSlug: space.slug,
-    spaceTitle: space.slug,
-    rootSlug: space.slug,
-    rootTitle: space.slug,
-    logoUrl: null,
-    ...extra,
-  });
-
-  const joined = [
-    DM,
-    NETWORK,
-    rooms.space.chosen,
-    rooms.space.unchosen,
-    rooms.pub.chosen,
-    rooms.pub.unchosen,
-    rooms.signal.chosen,
-    rooms.signal.unchosen,
-    rooms.proposal.chosen,
-    rooms.proposal.unchosen,
-    rooms.pipeline.chosen,
-    rooms.pipeline.unchosen,
-    rooms.context.chosen,
-    rooms.context.unchosen,
-    rooms.eco.chosen,
-    rooms.eco.unchosen,
-  ];
-
-  const typeOf = (roomId: string): string | null => {
-    if (roomId === DM) return HYPHA_ROOM_TYPES.dm;
-    if (roomId === NETWORK) return HYPHA_ROOM_TYPES.network;
-    if (roomId.endsWith('-space:hs')) return HYPHA_ROOM_TYPES.space;
-    if (roomId.endsWith('-pub:hs')) return HYPHA_ROOM_TYPES.spacePublic;
-    if (roomId.endsWith('-sig:hs')) return HYPHA_ROOM_TYPES.signal;
-    if (roomId.endsWith('-prop:hs')) return HYPHA_ROOM_TYPES.proposal;
-    if (roomId.endsWith('-pipe:hs')) return HYPHA_ROOM_TYPES.pipeline;
-    if (roomId.endsWith('-ctx:hs')) return HYPHA_ROOM_TYPES.context;
-    if (roomId.endsWith('-eco:hs')) return HYPHA_ROOM_TYPES.ecosystem;
-    return null;
-  };
-
-  beforeEach(() => {
-    setLevels(3, 3);
-    messagesInbox.context = {
-      ...EMPTY_INBOX,
-      spaces: [
-        inboxSpace(CHOSEN, rooms.space.chosen),
-        inboxSpace(UNCHOSEN, rooms.space.unchosen),
-      ],
-      signals: [
-        owned(rooms.signal.chosen, CHOSEN, { type: 'need', notified: true }),
-        owned(rooms.signal.unchosen, UNCHOSEN, {
-          type: 'need',
-          notified: true,
-        }),
-      ],
-      proposals: [
-        owned(rooms.proposal.chosen, CHOSEN),
-        owned(rooms.proposal.unchosen, UNCHOSEN),
-      ],
-      quests: [
-        owned(rooms.quest.chosen, CHOSEN),
-        owned(rooms.quest.unchosen, UNCHOSEN),
-      ],
-      pipelines: [
-        owned(rooms.pipeline.chosen, CHOSEN, { dealId: 11 }),
-        owned(rooms.pipeline.unchosen, UNCHOSEN, { dealId: 22 }),
-      ],
-      contexts: [
-        owned(rooms.context.chosen, CHOSEN, { sectionKey: 'mission' }),
-        owned(rooms.context.unchosen, UNCHOSEN, { sectionKey: 'mission' }),
-      ],
+describe.each([
+  ['read room by room', false],
+  ['read from one /sync', true],
+])(
+  'Messages chats in a chosen and an unchosen private space, %s',
+  (_name, synced) => {
+    const NOW = Date.parse('2026-12-27T12:00:00.000Z');
+    const HOUR = 60 * 60 * 1000;
+    const DM = '!dm:hs';
+    const NETWORK = '!network:hs';
+    const NOT_JOINED = '!not-joined:hs';
+    const rooms = {
+      space: { chosen: '!chosen-space:hs', unchosen: '!unchosen-space:hs' },
+      pub: { chosen: '!chosen-pub:hs', unchosen: '!unchosen-pub:hs' },
+      signal: { chosen: '!chosen-sig:hs', unchosen: '!unchosen-sig:hs' },
+      proposal: { chosen: '!chosen-prop:hs', unchosen: '!unchosen-prop:hs' },
+      quest: { chosen: '!chosen-quest:hs', unchosen: '!unchosen-quest:hs' },
+      pipeline: { chosen: '!chosen-pipe:hs', unchosen: '!unchosen-pipe:hs' },
+      context: { chosen: '!chosen-ctx:hs', unchosen: '!unchosen-ctx:hs' },
+      eco: { chosen: '!chosen-eco:hs', unchosen: '!unchosen-eco:hs' },
     };
-    messagesInbox.session = {
-      joinedRooms: async () => joined,
-      joinedMembers: async () => [{ userId: ME, displayName: 'Me' }],
-      roomType: async (roomId: string) => typeOf(roomId),
-      state: async (roomId: string, type: string) => {
-        if (type === 'io.hypha.room.archived') return null;
-        if (type === 'm.room.name') return { name: roomId };
-        if (type === 'm.room.canonical_alias') {
-          if (roomId === rooms.eco.chosen) {
-            return { alias: '#hypha-ecosystem-chosen:hs' };
-          }
-          if (roomId === rooms.eco.unchosen) {
-            return { alias: '#hypha-ecosystem-unchosen:hs' };
-          }
-          if (roomId === rooms.pub.chosen) {
-            return { alias: '#hypha-public-chosen:hs' };
-          }
-          if (roomId === rooms.pub.unchosen) {
-            return { alias: '#hypha-public-unchosen:hs' };
-          }
-        }
-        return null;
-      },
-      messages: async (roomId: string) => {
-        const event = (
-          id: string,
-          ts: number,
-          body: string,
-        ): Record<string, unknown> => ({
-          type: 'm.room.message',
-          event_id: id,
-          sender: ME,
-          origin_server_ts: ts,
-          content: { msgtype: 'm.text', body },
-        });
-        if (roomId === rooms.signal.unchosen) {
-          return {
-            chunk: [event('$un', NOW - 0.5 * HOUR, 'unchosen')],
-            end: null,
-          };
-        }
-        if (roomId === rooms.signal.chosen) {
-          return {
-            chunk: [event('$ch', NOW - HOUR, 'chosen')],
-            end: null,
-          };
-        }
-        if (roomId === DM) {
-          return {
-            chunk: [event('$dm', NOW - 2 * HOUR, 'direct')],
-            end: null,
-          };
-        }
-        return {
-          chunk: [{ origin_server_ts: NOW - HOUR }],
-          end: null,
-        };
-      },
-      send: async () => {
-        throw new Error('a read must never send');
-      },
-      join: async () => {
-        throw new Error('a read must never join');
-      },
+    const unchosenRooms = Object.values(rooms).map((pair) => pair.unchosen);
+    const chosenRooms = [
+      DM,
+      NETWORK,
+      ...Object.values(rooms).map((pair) => pair.chosen),
+    ];
+
+    const inboxSpace = (space: typeof CHOSEN, chatRoomId: string) => ({
+      id: space.id,
+      slug: space.slug,
+      title: space.slug,
+      parentId: null,
+      chatRoomId,
+      logoUrl: null,
+      web3SpaceId: space.web3SpaceId,
+      rootSlug: space.slug,
+      rootTitle: space.slug,
+    });
+
+    const owned = (
+      roomId: string,
+      space: typeof CHOSEN,
+      extra: Record<string, unknown> = {},
+    ) => ({
+      roomId,
+      title: roomId,
+      slug: roomId.replace(/[^a-z]+/g, '-'),
+      spaceSlug: space.slug,
+      spaceTitle: space.slug,
+      rootSlug: space.slug,
+      rootTitle: space.slug,
+      logoUrl: null,
+      ...extra,
+    });
+
+    const joined = [
+      DM,
+      NETWORK,
+      rooms.space.chosen,
+      rooms.space.unchosen,
+      rooms.pub.chosen,
+      rooms.pub.unchosen,
+      rooms.signal.chosen,
+      rooms.signal.unchosen,
+      rooms.proposal.chosen,
+      rooms.proposal.unchosen,
+      rooms.pipeline.chosen,
+      rooms.pipeline.unchosen,
+      rooms.context.chosen,
+      rooms.context.unchosen,
+      rooms.eco.chosen,
+      rooms.eco.unchosen,
+    ];
+
+    const typeOf = (roomId: string): string | null => {
+      if (roomId === DM) return HYPHA_ROOM_TYPES.dm;
+      if (roomId === NETWORK) return HYPHA_ROOM_TYPES.network;
+      if (roomId.endsWith('-space:hs')) return HYPHA_ROOM_TYPES.space;
+      if (roomId.endsWith('-pub:hs')) return HYPHA_ROOM_TYPES.spacePublic;
+      if (roomId.endsWith('-sig:hs')) return HYPHA_ROOM_TYPES.signal;
+      if (roomId.endsWith('-prop:hs')) return HYPHA_ROOM_TYPES.proposal;
+      if (roomId.endsWith('-pipe:hs')) return HYPHA_ROOM_TYPES.pipeline;
+      if (roomId.endsWith('-ctx:hs')) return HYPHA_ROOM_TYPES.context;
+      if (roomId.endsWith('-eco:hs')) return HYPHA_ROOM_TYPES.ecosystem;
+      return null;
     };
-  });
 
-  const chats = (grants: number[] | null) =>
-    listChats({ paging: { offset: 0, limit: 50 } }, ctxOf(grants), {
-      environment: 'test',
+    beforeEach(() => {
+      // Only Date: what counts as recent uses it, and the requests need the real timers.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+      setLevels(3, 3);
+      messagesInbox.context = {
+        ...EMPTY_INBOX,
+        spaces: [
+          inboxSpace(CHOSEN, rooms.space.chosen),
+          inboxSpace(UNCHOSEN, rooms.space.unchosen),
+        ],
+        signals: [
+          owned(rooms.signal.chosen, CHOSEN, { type: 'need', notified: true }),
+          owned(rooms.signal.unchosen, UNCHOSEN, {
+            type: 'need',
+            notified: true,
+          }),
+        ],
+        proposals: [
+          owned(rooms.proposal.chosen, CHOSEN),
+          owned(rooms.proposal.unchosen, UNCHOSEN),
+        ],
+        quests: [
+          owned(rooms.quest.chosen, CHOSEN),
+          owned(rooms.quest.unchosen, UNCHOSEN),
+        ],
+        pipelines: [
+          owned(rooms.pipeline.chosen, CHOSEN, { dealId: 11 }),
+          owned(rooms.pipeline.unchosen, UNCHOSEN, { dealId: 22 }),
+        ],
+        contexts: [
+          owned(rooms.context.chosen, CHOSEN, { sectionKey: 'mission' }),
+          owned(rooms.context.unchosen, UNCHOSEN, { sectionKey: 'mission' }),
+        ],
+      };
+      const session = {
+        joinedRooms: async () => joined,
+        syncRooms: async () => {
+          const answer = new Map<string, unknown>();
+          // More than was asked for: a room outside `joined_rooms` must not get in.
+          for (const roomId of synced ? [...joined, NOT_JOINED] : []) {
+            const state = new Map<string, unknown>([
+              [
+                'm.room.create',
+                { type: typeOf(roomId) ?? HYPHA_ROOM_TYPES.dm },
+              ],
+            ]);
+            for (const type of ['m.room.name', 'm.room.canonical_alias']) {
+              const content = await session.state(roomId, type);
+              if (content) state.set(type, content);
+            }
+            answer.set(roomId, {
+              state,
+              heroes: [],
+              joinedCount: 1,
+              invitedCount: 0,
+              messages: (await session.messages(roomId)).chunk,
+              limited: false,
+            });
+          }
+          return answer;
+        },
+        joinedMembers: async () => [{ userId: ME, displayName: 'Me' }],
+        roomType: async (roomId: string) => typeOf(roomId),
+        state: async (roomId: string, type: string) => {
+          if (type === 'io.hypha.room.archived') return null;
+          if (type === 'm.room.name') return { name: roomId };
+          if (type === 'm.room.canonical_alias') {
+            if (roomId === rooms.eco.chosen) {
+              return { alias: '#hypha-ecosystem-chosen:hs' };
+            }
+            if (roomId === rooms.eco.unchosen) {
+              return { alias: '#hypha-ecosystem-unchosen:hs' };
+            }
+            if (roomId === rooms.pub.chosen) {
+              return { alias: '#hypha-public-chosen:hs' };
+            }
+            if (roomId === rooms.pub.unchosen) {
+              return { alias: '#hypha-public-unchosen:hs' };
+            }
+          }
+          return null;
+        },
+        messages: async (roomId: string) => {
+          const event = (
+            id: string,
+            ts: number,
+            body: string,
+          ): Record<string, unknown> => ({
+            type: 'm.room.message',
+            event_id: id,
+            sender: ME,
+            origin_server_ts: ts,
+            content: { msgtype: 'm.text', body },
+          });
+          if (roomId === rooms.signal.unchosen) {
+            return {
+              chunk: [event('$un', NOW - 0.5 * HOUR, 'unchosen')],
+              end: null,
+            };
+          }
+          if (roomId === rooms.signal.chosen) {
+            return {
+              chunk: [event('$ch', NOW - HOUR, 'chosen')],
+              end: null,
+            };
+          }
+          if (roomId === DM) {
+            return {
+              chunk: [event('$dm', NOW - 2 * HOUR, 'direct')],
+              end: null,
+            };
+          }
+          return {
+            chunk: [{ origin_server_ts: NOW - HOUR }],
+            end: null,
+          };
+        },
+        send: async () => {
+          throw new Error('a read must never send');
+        },
+        join: async () => {
+          throw new Error('a read must never join');
+        },
+      };
+      messagesInbox.session = session;
     });
-  const messages = (
-    grants: number[] | null,
-    input: Record<string, unknown> = {},
-  ) =>
-    listChatMessages({ pageSize: 20, ...input } as never, ctxOf(grants), {
-      environment: 'test',
-      now: () => NOW,
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
-  it('lists and reads only the chosen space, and Direct and Network', async () => {
-    const listed = await chats([CHOSEN.id]);
-    expect(listed.ok).toBe(true);
-    if (!listed.ok) return;
-    const ids = listed.data.items.map((c) => c.roomId);
-    expect([...ids].sort()).toEqual([...chosenRooms].sort());
-    expect(ids.some((id) => unchosenRooms.includes(id))).toBe(false);
-    expect(listed.data.total).toBe(chosenRooms.length);
+    const chats = (grants: number[] | null) =>
+      listChats({ paging: { offset: 0, limit: 50 } }, ctxOf(grants), {
+        environment: 'test',
+      });
+    const messages = (
+      grants: number[] | null,
+      input: Record<string, unknown> = {},
+    ) =>
+      listChatMessages({ pageSize: 20, ...input } as never, ctxOf(grants), {
+        environment: 'test',
+        now: () => NOW,
+      });
 
-    const firstPage = await listChats(
-      { paging: { offset: 0, limit: 1 } },
-      ctxOf([CHOSEN.id]),
-      { environment: 'test' },
-    );
-    expect(firstPage.ok).toBe(true);
-    if (!firstPage.ok) return;
-    expect(firstPage.data.items).toHaveLength(1);
-    expect(unchosenRooms).not.toContain(firstPage.data.items[0]?.roomId);
-    expect(firstPage.data.total).toBe(chosenRooms.length);
-    const rest = await listChats(
-      { paging: { offset: 1, limit: 50 } },
-      ctxOf([CHOSEN.id]),
-      { environment: 'test' },
-    );
-    expect(rest.ok).toBe(true);
-    if (!rest.ok) return;
-    expect(rest.data.items.some((c) => unchosenRooms.includes(c.roomId))).toBe(
-      false,
-    );
+    it('lists and reads only the chosen space, and Direct and Network', async () => {
+      const listed = await chats([CHOSEN.id]);
+      expect(listed.ok).toBe(true);
+      if (!listed.ok) return;
+      const ids = listed.data.items.map((c) => c.roomId);
+      expect([...ids].sort()).toEqual([...chosenRooms].sort());
+      expect(ids.some((id) => unchosenRooms.includes(id))).toBe(false);
+      expect(listed.data.total).toBe(chosenRooms.length);
 
-    const unscoped = await messages([CHOSEN.id]);
-    expect(unscoped.ok).toBe(true);
-    if (!unscoped.ok) return;
-    expect(unscoped.data.items.map((m) => m.id)).toEqual(['$ch', '$dm']);
+      const firstPage = await listChats(
+        { paging: { offset: 0, limit: 1 } },
+        ctxOf([CHOSEN.id]),
+        { environment: 'test' },
+      );
+      expect(firstPage.ok).toBe(true);
+      if (!firstPage.ok) return;
+      expect(firstPage.data.items).toHaveLength(1);
+      expect(unchosenRooms).not.toContain(firstPage.data.items[0]?.roomId);
+      expect(firstPage.data.total).toBe(chosenRooms.length);
+      const rest = await listChats(
+        { paging: { offset: 1, limit: 50 } },
+        ctxOf([CHOSEN.id]),
+        { environment: 'test' },
+      );
+      expect(rest.ok).toBe(true);
+      if (!rest.ok) return;
+      expect(
+        rest.data.items.some((c) => unchosenRooms.includes(c.roomId)),
+      ).toBe(false);
 
-    const page = await messages([CHOSEN.id], { pageSize: 1 });
-    expect(page.ok).toBe(true);
-    if (!page.ok) return;
-    expect(page.data.items.map((m) => m.id)).toEqual(['$ch']);
-    const next = await messages([CHOSEN.id], {
-      pageSize: 1,
-      after: page.data.nextAfter,
+      const unscoped = await messages([CHOSEN.id]);
+      expect(unscoped.ok).toBe(true);
+      if (!unscoped.ok) return;
+      expect(unscoped.data.items.map((m) => m.id)).toEqual(['$ch', '$dm']);
+
+      const page = await messages([CHOSEN.id], { pageSize: 1 });
+      expect(page.ok).toBe(true);
+      if (!page.ok) return;
+      expect(page.data.items.map((m) => m.id)).toEqual(['$ch']);
+      const next = await messages([CHOSEN.id], {
+        pageSize: 1,
+        after: page.data.nextAfter,
+      });
+      expect(next.ok).toBe(true);
+      if (!next.ok) return;
+      expect(next.data.items.map((m) => m.id)).toEqual(['$dm']);
+
+      const namedUnchosen = await messages([CHOSEN.id], {
+        roomId: rooms.signal.unchosen,
+      });
+      expect(namedUnchosen).toMatchObject({ ok: false, code: 'not_found' });
+      const namedChosen = await messages([CHOSEN.id], {
+        roomId: rooms.signal.chosen,
+      });
+      expect(namedChosen.ok).toBe(true);
+      if (!namedChosen.ok) return;
+      expect(namedChosen.data.items.map((m) => m.id)).toEqual(['$ch']);
+
+      const allSpaces = await chats(null);
+      expect(allSpaces.ok).toBe(true);
+      if (!allSpaces.ok) return;
+      expect(allSpaces.data.items.map((c) => c.roomId)).toEqual(
+        expect.arrayContaining([...chosenRooms, ...unchosenRooms]),
+      );
     });
-    expect(next.ok).toBe(true);
-    if (!next.ok) return;
-    expect(next.data.items.map((m) => m.id)).toEqual(['$dm']);
-
-    const namedUnchosen = await messages([CHOSEN.id], {
-      roomId: rooms.signal.unchosen,
-    });
-    expect(namedUnchosen).toMatchObject({ ok: false, code: 'not_found' });
-    const namedChosen = await messages([CHOSEN.id], {
-      roomId: rooms.signal.chosen,
-    });
-    expect(namedChosen.ok).toBe(true);
-    if (!namedChosen.ok) return;
-    expect(namedChosen.data.items.map((m) => m.id)).toEqual(['$ch']);
-
-    const allSpaces = await chats(null);
-    expect(allSpaces.ok).toBe(true);
-    if (!allSpaces.ok) return;
-    expect(allSpaces.data.items.map((c) => c.roomId)).toEqual(
-      expect.arrayContaining([...chosenRooms, ...unchosenRooms]),
-    );
-  });
-});
+  },
+);
 
 /** Serve a space another channel shares (#2785); everything else is closed to it. */
 const SHARED = [

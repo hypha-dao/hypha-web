@@ -141,4 +141,47 @@ describe('readRoomWindow', () => {
     expect(session.messages).toHaveBeenCalledTimes(8);
     expect(r.truncated).toBe(true);
   });
+
+  it('stops, complete, once ten messages in a row are older than the window', async () => {
+    const old = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        message(`$old${from + i}`, 'before', SINCE - 1 - from - i),
+      );
+    const session = sessionOf([
+      { chunk: [message('$in', 'inside', SINCE + 1), ...old(0, 9)], end: 't2' },
+      { chunk: old(9, 1), end: 't3' },
+      { chunk: [message('$never', 'read', SINCE + 1)], end: null },
+    ]);
+    const r = await readRoomWindow(session as never, ROOM, WINDOW, 10);
+    expect(r.messages.map((m) => m.id)).toEqual(['$in']);
+    expect(r.truncated).toBe(false);
+    expect(session.messages).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers from the messages of a sync only when they cover the window or fill the budget', async () => {
+    const events = [
+      edit('$e', '$2', 'fixed', UNTIL + 1),
+      message('$2', 'typo', SINCE + 2),
+      message('$1', 'first', SINCE + 1),
+    ];
+    const session = sessionOf([
+      { chunk: [...events, message('$0', 'more', SINCE)], end: null },
+    ]);
+    const read = (complete: boolean, budget: number) =>
+      readRoomWindow(session as never, ROOM, WINDOW, budget, {
+        events,
+        complete,
+      });
+    const complete = await read(true, 10);
+    expect(complete.messages.map((m) => [m.id, m.body])).toEqual([
+      ['$2', 'fixed'],
+      ['$1', 'first'],
+    ]);
+    expect(complete.truncated).toBe(false);
+    expect((await read(false, 2)).truncated).toBe(true);
+    expect(session.messages).not.toHaveBeenCalled();
+    const walked = await read(false, 10);
+    expect(walked.messages.map((m) => m.id)).toEqual(['$2', '$1', '$0']);
+    expect(session.messages).toHaveBeenCalledTimes(1);
+  });
 });

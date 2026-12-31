@@ -6890,6 +6890,7 @@
         "signedOut": "Sua sessão terminou. Entre de novo e tente outra vez.",
         "unavailable": "Não é possível verificar agora. Tente de novo em instantes.",
         "failed": "Algo deu errado. Tente de novo em instantes.",
+        "alreadyCreated": "O seu Space da tentativa anterior já existe. Não precisa criá-lo de novo.",
         "slugTaken": "Outro Space ficou com este nome do link depois que o app pediu. Cancele e crie-o de novo no app com outro nome do link."
       },
       "operations": {
@@ -7253,6 +7254,12 @@
     },
     "time": {
       "event": "Hora do evento: {date}"
+    },
+    "organiser": {
+      "title": "Só os organizadores veem isto.",
+      "download": "Transferir as inscrições (CSV)",
+      "downloading": "A preparar o ficheiro…",
+      "failed": "Não foi possível transferir o ficheiro. Tente de novo."
     },
     "calendar": {
       "label": "Adicionar ao seu calendário:",

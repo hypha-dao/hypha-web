@@ -79,6 +79,7 @@ describe('ops constants mirror the schema', () => {
       'resources.ts',
       'shares.ts',
       'sources.ts',
+      'operations.ts',
       'reconcile.ts',
     ])
       for (const m of readFileSync(path.join(opsDir, file), 'utf8').matchAll(
@@ -116,6 +117,8 @@ describe('ops constants mirror the schema', () => {
       'share.end',
       'include.add',
       'include.remove',
+      'operation.settle',
+      'operation.purge',
     ])
       expect(used, action).toContain(action);
     expect(used.size).toBeGreaterThan(10);

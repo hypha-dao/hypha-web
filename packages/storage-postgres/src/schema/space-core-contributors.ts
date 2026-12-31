@@ -38,7 +38,7 @@ export const spaceCoreContributors = pgTable(
     durationUnit: text('duration_unit').notNull(),
     /**
      * Share of full time the role takes, a whole percent from 1 to 100
-     * (CHECK in migration 0142). Null on roles saved before the field existed.
+     * (CHECK in migration 0145). Null on roles saved before the field existed.
      */
     timeCommitmentPercent: integer('time_commitment_percent'),
     frequency: text('frequency').notNull(),

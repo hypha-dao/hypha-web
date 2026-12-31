@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import {
   CHANNEL_GRANT_CEILING_SCOPES,
@@ -23,6 +24,7 @@ import {
   HYPHA_CHANNEL_SLUG,
   RESERVED_CHANNEL_SLUGS,
   SOURCE_ENVIRONMENT_PATTERN,
+  appOperations,
   spaceCoreContributors,
 } from '@hypha-platform/storage-postgres';
 import {
@@ -295,8 +297,8 @@ describe('migration 0131 matches the Drizzle schema', () => {
   });
 });
 
-describe('migration 0141 matches the Drizzle schema', () => {
-  const TAG_CORE_CONTRIBUTOR_ACTIVITY = '0141_core_contributor_activity';
+describe('migration 0144 matches the Drizzle schema', () => {
+  const TAG_CORE_CONTRIBUTOR_ACTIVITY = '0144_core_contributor_activity';
   const activitySql = readFileSync(
     path.join(MIGRATIONS, `${TAG_CORE_CONTRIBUTOR_ACTIVITY}.sql`),
     'utf8',
@@ -317,12 +319,12 @@ describe('migration 0141 matches the Drizzle schema', () => {
     expect(
       journal.entries.find((item) => item.tag === TAG_CORE_CONTRIBUTOR_ACTIVITY)
         ?.idx,
-    ).toBe(141);
+    ).toBe(144);
   });
 });
 
-describe('migration 0142 adds the core contributor time commitment', () => {
-  const TAG_TIME_COMMITMENT = '0142_core_contributor_time_commitment';
+describe('migration 0145 adds the core contributor time commitment', () => {
+  const TAG_TIME_COMMITMENT = '0145_core_contributor_time_commitment';
   const timeCommitmentSql = readFileSync(
     path.join(MIGRATIONS, `${TAG_TIME_COMMITMENT}.sql`),
     'utf8',
@@ -373,15 +375,15 @@ describe('migration 0142 adds the core contributor time commitment', () => {
     expect(sent.match(/ADD COLUMN/g)).toHaveLength(1);
   });
 
-  it('is the journal entry after 0141, with a later time', () => {
+  it('is the journal entry after 0144, with a later time', () => {
     const entry = journal.entries.find(
       (item) => item.tag === TAG_TIME_COMMITMENT,
     );
     const previous = journal.entries.find(
-      (item) => item.tag === '0141_core_contributor_activity',
+      (item) => item.tag === '0144_core_contributor_activity',
     );
-    expect(entry?.idx).toBe(142);
-    expect(previous?.idx).toBe(141);
+    expect(entry?.idx).toBe(145);
+    expect(previous?.idx).toBe(144);
     expect(entry!.when).toBeGreaterThan(previous!.when);
     // Drizzle applies by `when`: nothing in the journal may be newer.
     for (const item of journal.entries) {
@@ -485,8 +487,8 @@ describe('migration 0135 matches the Drizzle schema', () => {
   });
 });
 
-describe('migration 0137 matches the Drizzle schema', () => {
-  const TAG_UPDATES = '0137_control_plane_audit_update_actions';
+describe('migration 0141 matches the Drizzle schema', () => {
+  const TAG_UPDATES = '0141_control_plane_audit_operation_actions';
 
   it('lists the same audit actions as the schema', () => {
     const updatesSql = readFileSync(
@@ -503,7 +505,33 @@ describe('migration 0137 matches the Drizzle schema', () => {
       readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
     ) as { entries: { idx: number; tag: string }[] };
     expect(journal.entries.find((item) => item.tag === TAG_UPDATES)?.idx).toBe(
-      137,
+      141,
     );
+  });
+});
+
+describe('migration 0142 matches the Drizzle schema', () => {
+  const TAG_INDEX = '0142_app_operations_person_created_index';
+
+  it('creates the index the schema names and is in the migration journal', () => {
+    const indexSql = readFileSync(
+      path.join(MIGRATIONS, `${TAG_INDEX}.sql`),
+      'utf8',
+    );
+    const name =
+      /^CREATE INDEX IF NOT EXISTS "(\w+)" ON "app_operations"/m.exec(
+        indexSql,
+      )?.[1];
+    expect(name).toBeDefined();
+    expect(
+      getTableConfig(appOperations).indexes.map((i) => i.config.name),
+    ).toContain(name);
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; when: number; tag: string }[] };
+    const entry = journal.entries.find((item) => item.tag === TAG_INDEX)!;
+    expect(entry.idx).toBe(142);
+    for (const earlier of journal.entries.filter((e) => e.idx < entry.idx))
+      expect(entry.when).toBeGreaterThan(earlier.when);
   });
 });
