@@ -33,6 +33,7 @@ import {
   HomeSectionError,
   HomeSpaceLine,
   HomeTag,
+  type HomeTagTone,
   HomeTextAction,
   HomeWidget,
   HomeWidgetEmpty,
@@ -121,7 +122,8 @@ function DueDate({ label }: { label: string | null }) {
 
 /**
  * The frame of every adventure row: the whole row is the link to the quest,
- * milestone or task, in a new tab so Home stays where it was. In the rail the
+ * milestone or task, in a new tab so Home stays where it was. The kind pill
+ * has its own colour per kind; the role and status pills stay neutral. In the rail the
  * row keeps its title, one date and the bar; the space and context lines go.
  */
 function AdventureRow({
@@ -139,7 +141,7 @@ function AdventureRow({
   slot: HomeWidgetSlot;
   testId: string;
   href: string;
-  kind: string;
+  kind: { label: string; tone: HomeTagTone };
   title: string;
   space: { logo: MemberHomeTask['spaceLogo']; title: string };
   context?: ReactNode;
@@ -156,7 +158,7 @@ function AdventureRow({
           size={20}
           textClassName="font-medium text-foreground"
         />
-        <HomeTag>{kind}</HomeTag>
+        <HomeTag tone={kind.tone}>{kind.label}</HomeTag>
         {tags}
         {slot === 'main' ? context : null}
         <DueDate label={date} />
@@ -206,7 +208,7 @@ export function HomeQuestRow({
       slot={slot}
       testId="home-quest-row"
       href={questHref(lang, quest)}
-      kind={t('kindQuest')}
+      kind={{ label: t('kindQuest'), tone: 'quest' }}
       title={quest.name}
       space={{ logo: quest.spaceLogo, title: quest.spaceTitle }}
       tags={
@@ -257,7 +259,7 @@ export function HomeMilestoneRow({
       slot={slot}
       testId="home-milestone-row"
       href={milestoneHref(lang, milestone)}
-      kind={t('kindMilestone')}
+      kind={{ label: t('kindMilestone'), tone: 'milestone' }}
       title={milestone.name}
       space={{ logo: milestone.spaceLogo, title: milestone.spaceTitle }}
       context={<QuestContext name={milestone.questName} />}
@@ -311,7 +313,7 @@ export function HomeTaskRow({
       slot={slot}
       testId="home-task-row"
       href={taskHref(lang, task)}
-      kind={t('kindTask')}
+      kind={{ label: t('kindTask'), tone: 'task' }}
       title={task.title}
       space={{ logo: task.spaceLogo, title: task.spaceTitle }}
       context={

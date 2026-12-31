@@ -790,6 +790,80 @@ describe('HomeFeedPage', () => {
       ).toBe('milestoneProgress:{"current":2,"total":3}');
     });
 
+    it('gives the quest, milestone and task pills a colour each, and leaves the other pills neutral', () => {
+      gate.feed = homeFeed({
+        quests: [homeQuest()],
+        milestones: [homeMilestone()],
+        tasks: [homeTask()],
+      });
+      render(<HomeFeedPage lang="en" />);
+      const pill = (row: HTMLElement, text: string) =>
+        within(row).getByText(text, { selector: 'span' });
+      const kinds = [
+        ['home-quest-row', 'kindQuest', 'quest', 'info'],
+        ['home-milestone-row', 'kindMilestone', 'milestone', 'warning'],
+        ['home-task-row', 'kindTask', 'task', 'success'],
+      ] as const;
+      for (const [testId, label, tone, scale] of kinds) {
+        const row = screen.getByTestId(testId);
+        const kind = pill(row, label);
+        expect(kind.getAttribute('data-tone')).toBe(tone);
+        expect(kind.className).toContain(`text-${scale}-11`);
+        expect(kind.className).toContain(`border-${scale}-8/70`);
+        // One coloured pill in a row: the kind. No other tone leaks in.
+        expect(row.querySelectorAll('[data-tone]')).toHaveLength(1);
+      }
+      const quest = screen.getByTestId('home-quest-row');
+      const role = pill(quest, 'roleLead');
+      expect(role.getAttribute('data-tone')).toBeNull();
+      expect(role.className).toContain('text-muted-foreground');
+      expect(role.className).not.toMatch(/info|warning|success/);
+    });
+
+    it('puts a milestone above its tasks and a quest above its tasks when they share a date', () => {
+      gate.feed = homeFeed({
+        quests: [
+          homeQuest({
+            id: 441,
+            slug: 'solar-pilot',
+            name: 'Solar pilot',
+            spaceSlug: 'hypha-energy',
+            spaceTitle: 'Hypha Energy',
+            targetDate: '2026-11-20',
+            milestones: [],
+          }),
+        ],
+        milestones: [homeMilestone({ id: 501, name: 'Pilot milestone' })],
+        tasks: [
+          homeTask({ id: 641, title: 'Task of the milestone' }),
+          homeTask({
+            id: 642,
+            slug: 'other',
+            title: 'Task of the quest only',
+            milestoneId: 777,
+          }),
+          homeTask({
+            id: 643,
+            slug: 'elsewhere',
+            title: 'Task of another quest',
+            milestoneId: 778,
+            questSlug: 'wind-pilot',
+          }),
+        ],
+      });
+      render(<HomeFeedPage lang="en" />);
+      fireEvent.click(
+        within(widget('my-adventures')).getByTestId('home-load-more'),
+      );
+      expect(titlesIn('my-adventures')).toEqual([
+        'Solar pilot',
+        'Pilot milestone',
+        'Task of the milestone',
+        'Task of the quest only',
+        'Task of another quest',
+      ]);
+    });
+
     it('shows only active quests, with the LEAD or MEMBER pill and no status tag', () => {
       gate.feed = homeFeed({
         quests: [

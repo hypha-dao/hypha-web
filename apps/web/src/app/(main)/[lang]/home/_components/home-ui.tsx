@@ -151,10 +151,42 @@ export function HomeSpaceLine({
   );
 }
 
-/** Small hairline tag: proposal type, quest role, quest status. */
-export function HomeTag({ children }: { children: ReactNode }) {
+export type HomeTagTone = 'neutral' | 'quest' | 'milestone' | 'task';
+
+/**
+ * The colours of the shared outline Badge (`border-*-8/70 text-*-11`), one
+ * scale per kind of adventure: quest on info (sky), milestone on warning
+ * (amber), task on success (green). Step 11 is the scale's text step in
+ * light and dark. A coloured tag keeps the card surface under it, so its
+ * contrast is the same on a hovered or selected row. Neutral is the hairline
+ * tag every other pill uses.
+ */
+const HOME_TAG_TONE: Record<HomeTagTone, string> = {
+  neutral: 'border-border text-muted-foreground',
+  quest: 'border-info-8/70 bg-background-2 text-info-11',
+  milestone: 'border-warning-8/70 bg-background-2 text-warning-11',
+  task: 'border-success-8/70 bg-background-2 text-success-11',
+};
+
+/**
+ * Small hairline tag: proposal type, quest role, quest status. The kind of an
+ * adventure (quest, milestone, task) takes its own colour through `tone`.
+ */
+export function HomeTag({
+  children,
+  tone = 'neutral',
+}: {
+  children: ReactNode;
+  tone?: HomeTagTone;
+}) {
   return (
-    <span className="inline-flex shrink-0 items-center border border-border px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-[0.12em] text-muted-foreground">
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center border px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-[0.12em]',
+        HOME_TAG_TONE[tone],
+      )}
+      data-tone={tone === 'neutral' ? undefined : tone}
+    >
       {children}
     </span>
   );

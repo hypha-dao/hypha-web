@@ -573,6 +573,32 @@ describe('SEE ALL search and space filter', () => {
       expect(rows[1]?.textContent).toContain('statusCompleted');
     });
 
+    it('colours the quest, milestone and task pills as Home does, and no other pill', () => {
+      gate.feed = homeFeed({
+        spaces,
+        quests: [homeQuest({ status: 'completed', role: 'lead' })],
+        milestones: [homeMilestone()],
+        tasks: [homeTask()],
+      });
+      render(<HomeAdventuresAll lang="en" />);
+      const toned = (testId: string) =>
+        [...screen.getByTestId(testId).querySelectorAll('[data-tone]')].map(
+          (pill) => [pill.textContent, pill.getAttribute('data-tone')],
+        );
+      expect(toned('home-quest-row')).toEqual([['kindQuest', 'quest']]);
+      expect(toned('home-milestone-row')).toEqual([
+        ['kindMilestone', 'milestone'],
+      ]);
+      expect(toned('home-task-row')).toEqual([['kindTask', 'task']]);
+      // The role and the status stay the neutral hairline pill.
+      const quest = screen.getByTestId('home-quest-row');
+      for (const text of ['roleLead', 'statusCompleted']) {
+        const pill = within(quest).getByText(text, { selector: 'span' });
+        expect(pill.getAttribute('data-tone')).toBeNull();
+        expect(pill.className).toContain('text-muted-foreground');
+      }
+    });
+
     it('lists milestones and tasks closest due date first, undated last', () => {
       gate.feed = homeFeed({
         spaces,
