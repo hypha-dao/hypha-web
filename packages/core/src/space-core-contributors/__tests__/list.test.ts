@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { spaceCoreContributorsHref } from '../href';
+import {
+  parseCoreContributorDetailOrigin,
+  spaceCoreContributorDetailBackHref,
+  spaceCoreContributorDetailHref,
+  spaceCoreContributorsHref,
+} from '../href';
 import {
   countCoreContributorsForList,
   groupCoreContributorsForList,
@@ -394,6 +399,177 @@ describe('spaceCoreContributorsHref', () => {
     );
     expect(spaceCoreContributorsHref('en', 'vault-test', 'all')).toBe(
       '/en/dho/vault-test/core-contributors?status=all',
+    );
+  });
+});
+
+describe('spaceCoreContributorDetailHref', () => {
+  it('is the bare page for the overview widget and for shared links', () => {
+    expect(spaceCoreContributorDetailHref('en', 'vault-test', 'ada')).toBe(
+      '/en/dho/vault-test/core-contributors/person/ada',
+    );
+  });
+
+  it('says it came from the list, and from which tab, on the list cards', () => {
+    expect(
+      spaceCoreContributorDetailHref('en', 'vault-test', 'ada', 'active'),
+    ).toBe('/en/dho/vault-test/core-contributors/person/ada?from=list');
+    expect(
+      spaceCoreContributorDetailHref('en', 'vault-test', 'ada', 'past'),
+    ).toBe(
+      '/en/dho/vault-test/core-contributors/person/ada?from=list&status=past',
+    );
+    expect(
+      spaceCoreContributorDetailHref('en', 'vault-test', 'ada', 'all'),
+    ).toBe(
+      '/en/dho/vault-test/core-contributors/person/ada?from=list&status=all',
+    );
+  });
+
+  it('keeps the person slug encoded apart from the query', () => {
+    expect(
+      spaceCoreContributorDetailHref('en', 'vault-test', 'a b?c', 'past'),
+    ).toBe(
+      '/en/dho/vault-test/core-contributors/person/a%20b%3Fc?from=list&status=past',
+    );
+  });
+});
+
+describe('parseCoreContributorDetailOrigin', () => {
+  const overview = { from: 'overview' };
+
+  it('is the overview for a direct visit', () => {
+    expect(parseCoreContributorDetailOrigin({})).toEqual(overview);
+    expect(
+      parseCoreContributorDetailOrigin({ from: null, status: null }),
+    ).toEqual(overview);
+  });
+
+  it('is the list, on the tab named, when the list says so', () => {
+    expect(parseCoreContributorDetailOrigin({ from: 'list' })).toEqual({
+      from: 'list',
+      status: 'active',
+    });
+    expect(
+      parseCoreContributorDetailOrigin({ from: 'list', status: 'active' }),
+    ).toEqual({ from: 'list', status: 'active' });
+    expect(
+      parseCoreContributorDetailOrigin({ from: 'list', status: 'past' }),
+    ).toEqual({ from: 'list', status: 'past' });
+    expect(
+      parseCoreContributorDetailOrigin({ from: 'list', status: 'all' }),
+    ).toEqual({ from: 'list', status: 'all' });
+  });
+
+  it('is the overview for any `from` it does not know', () => {
+    for (const from of [
+      '',
+      'overview',
+      'LIST',
+      'list ',
+      'lists',
+      'widget',
+      '/en/dho/other-space/overview',
+      'https://example.com',
+      '//example.com',
+      'javascript:alert(1)',
+    ]) {
+      expect(
+        parseCoreContributorDetailOrigin({ from, status: 'past' }),
+      ).toEqual(overview);
+    }
+  });
+
+  it('ignores a tab without a known `from`', () => {
+    expect(parseCoreContributorDetailOrigin({ status: 'past' })).toEqual(
+      overview,
+    );
+    expect(parseCoreContributorDetailOrigin({ status: 'all' })).toEqual(
+      overview,
+    );
+  });
+
+  it('falls back to the Active tab for a tab it does not know', () => {
+    for (const status of ['', 'expired', 'ALL', 'https://example.com']) {
+      expect(
+        parseCoreContributorDetailOrigin({ from: 'list', status }),
+      ).toEqual({ from: 'list', status: 'active' });
+    }
+  });
+
+  it('takes the first value when a parameter is repeated', () => {
+    expect(
+      parseCoreContributorDetailOrigin({
+        from: ['list', 'nope'],
+        status: ['past', 'all'],
+      }),
+    ).toEqual({ from: 'list', status: 'past' });
+    expect(
+      parseCoreContributorDetailOrigin({ from: ['nope', 'list'] }),
+    ).toEqual(overview);
+    expect(parseCoreContributorDetailOrigin({ from: [] })).toEqual(overview);
+  });
+});
+
+describe('spaceCoreContributorDetailBackHref', () => {
+  it('leads to the space overview by default and for the overview origin', () => {
+    expect(spaceCoreContributorDetailBackHref('en', 'vault-test')).toBe(
+      '/en/dho/vault-test/overview',
+    );
+    expect(
+      spaceCoreContributorDetailBackHref('en', 'vault-test', {
+        from: 'overview',
+      }),
+    ).toBe('/en/dho/vault-test/overview');
+  });
+
+  it('leads back to the list on the tab that was open', () => {
+    expect(
+      spaceCoreContributorDetailBackHref('en', 'vault-test', {
+        from: 'list',
+        status: 'active',
+      }),
+    ).toBe('/en/dho/vault-test/core-contributors');
+    expect(
+      spaceCoreContributorDetailBackHref('en', 'vault-test', {
+        from: 'list',
+        status: 'past',
+      }),
+    ).toBe('/en/dho/vault-test/core-contributors?status=past');
+    expect(
+      spaceCoreContributorDetailBackHref('en', 'vault-test', {
+        from: 'list',
+        status: 'all',
+      }),
+    ).toBe('/en/dho/vault-test/core-contributors?status=all');
+  });
+
+  it('round-trips: a list card leads to a page whose back link is that list tab', () => {
+    for (const status of ['active', 'past', 'all'] as const) {
+      const cardHref = spaceCoreContributorDetailHref(
+        'en',
+        'vault-test',
+        'ada',
+        status,
+      );
+      const query = new URL(cardHref, 'https://app.example').searchParams;
+      const origin = parseCoreContributorDetailOrigin({
+        from: query.get('from'),
+        status: query.get('status'),
+      });
+      expect(
+        spaceCoreContributorDetailBackHref('en', 'vault-test', origin),
+      ).toBe(spaceCoreContributorsHref('en', 'vault-test', status));
+    }
+  });
+
+  it('never leaves the space, whatever the query held', () => {
+    const origin = parseCoreContributorDetailOrigin({
+      from: 'https://example.com',
+      status: '//example.com',
+    });
+    expect(spaceCoreContributorDetailBackHref('en', 'vault-test', origin)).toBe(
+      '/en/dho/vault-test/overview',
     );
   });
 });

@@ -164,6 +164,51 @@ describe('SpaceCoreContributorsSection', () => {
     expect(allNames[2]).toContain('Person2 Member');
   });
 
+  it('marks every card link with the list and the open tab, so the person page can lead back', () => {
+    const PERSON = '/en/dho/demo/core-contributors/person';
+    const seed = () =>
+      contributors.splice(
+        0,
+        contributors.length,
+        role(1, 1, 'Steward'),
+        role(2, 2, 'Old facilitator', 'expired', '2024-01-01T00:00:00.000Z'),
+      );
+    const cardHrefs = () =>
+      screen
+        .getAllByRole('link')
+        .map((node) => node.getAttribute('href'))
+        .filter((href) => href?.startsWith(PERSON));
+
+    seed();
+    const active = render(
+      <SpaceCoreContributorsSection
+        spaceSlug="demo"
+        lang="en"
+        status="active"
+      />,
+    );
+    // Active is the default tab, so only the origin is named.
+    expect(cardHrefs()).toEqual([`${PERSON}/person-1?from=list`]);
+    active.unmount();
+
+    seed();
+    const past = render(
+      <SpaceCoreContributorsSection spaceSlug="demo" lang="en" status="past" />,
+    );
+    expect(cardHrefs()).toEqual([`${PERSON}/person-2?from=list&status=past`]);
+    past.unmount();
+
+    seed();
+    render(
+      <SpaceCoreContributorsSection spaceSlug="demo" lang="en" status="all" />,
+    );
+    // Active and past cards alike lead back to All, the tab they were on.
+    expect(cardHrefs()).toEqual([
+      `${PERSON}/person-1?from=list&status=all`,
+      `${PERSON}/person-2?from=list&status=all`,
+    ]);
+  });
+
   it('uses the existing empty-state when there are no matching roles', () => {
     render(
       <SpaceCoreContributorsSection spaceSlug="demo" lang="en" status="past" />,

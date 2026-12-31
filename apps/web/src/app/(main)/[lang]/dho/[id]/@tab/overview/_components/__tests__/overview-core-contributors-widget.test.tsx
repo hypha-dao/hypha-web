@@ -223,6 +223,7 @@ describe('OverviewCoreContributorsWidget cards', () => {
         .getAllByTestId('contributor-card')
         .map((card) => card.getAttribute('href')),
     ).toEqual([
+      // No `from`: a person opened from the overview leads back to it.
       '/en/dho/demo/core-contributors/person/person-3',
       '/en/dho/demo/core-contributors/person/person-2',
     ]);

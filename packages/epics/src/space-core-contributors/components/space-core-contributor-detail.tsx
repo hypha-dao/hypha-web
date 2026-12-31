@@ -1,8 +1,11 @@
 'use client';
 
 import {
+  CORE_CONTRIBUTOR_DETAIL_DEFAULT_ORIGIN,
   coreContributorDisplayName,
   sortCoreContributorRolesForHistory,
+  spaceCoreContributorDetailBackHref,
+  type CoreContributorDetailOrigin,
   type CoreContributorRecord,
   type CoreContributorUpdateRecord,
 } from '@hypha-platform/core/client';
@@ -87,9 +90,12 @@ function groupUpdatesByDay(
 export function SpaceCoreContributorDetail({
   spaceSlug,
   personSlug,
+  origin = CORE_CONTRIBUTOR_DETAIL_DEFAULT_ORIGIN,
 }: {
   spaceSlug: string;
   personSlug: string;
+  /** Where the page was opened from. Left out, it is the space overview. */
+  origin?: CoreContributorDetailOrigin;
 }) {
   const t = useTranslations('CoreContributor');
   const locale = useLocale();
@@ -99,8 +105,15 @@ export function SpaceCoreContributorDetail({
     personSlug,
   });
   const home = `/${locale}/dho/${spaceSlug}`;
-  // Back always returns to this space's overview, wherever the visit began.
-  const overviewHref = `${home}/overview`;
+  // Back leads where the visit began: the full list on the tab that was
+  // open, or the space overview for the widget and for any other way in.
+  const backHref = spaceCoreContributorDetailBackHref(
+    locale,
+    spaceSlug,
+    origin,
+  );
+  const backLabel =
+    origin.from === 'list' ? t('backToList') : t('backToOverview');
   const activeRoles = (detail?.roles ?? []).filter(
     (role) => role.status === 'active',
   );
@@ -136,7 +149,7 @@ export function SpaceCoreContributorDetail({
           {t('retry')}
         </Button>
         <Button asChild variant="outline" className="w-fit">
-          <Link href={overviewHref}>{t('backToOverview')}</Link>
+          <Link href={backHref}>{backLabel}</Link>
         </Button>
       </div>
     );
@@ -147,7 +160,7 @@ export function SpaceCoreContributorDetail({
       <div className="flex flex-col gap-4 py-4">
         <p className="text-2 text-neutral-11">{t('notFound')}</p>
         <Button asChild variant="outline" className="w-fit">
-          <Link href={overviewHref}>{t('backToOverview')}</Link>
+          <Link href={backHref}>{backLabel}</Link>
         </Button>
       </div>
     );
@@ -156,9 +169,9 @@ export function SpaceCoreContributorDetail({
   return (
     <div className="flex w-full min-w-0 flex-col gap-6 py-4">
       <Button asChild variant="ghost" className="w-fit px-0">
-        <Link href={overviewHref} className="inline-flex items-center gap-2">
+        <Link href={backHref} className="inline-flex items-center gap-2">
           <ArrowLeft className="size-4" strokeWidth={1.5} />
-          {t('backToOverview')}
+          {backLabel}
         </Link>
       </Button>
       <CoreContributorPersonHeader person={detail.person} />

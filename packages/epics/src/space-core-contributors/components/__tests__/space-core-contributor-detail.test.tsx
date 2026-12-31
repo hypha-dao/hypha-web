@@ -194,42 +194,96 @@ afterEach(() => {
 
 describe('SpaceCoreContributorDetail back link', () => {
   const OVERVIEW_HREF = '/en/dho/vault-test/overview';
+  const LIST_HREF = '/en/dho/vault-test/core-contributors';
 
-  function backLink() {
-    return screen.getByRole('link', { name: 'backToOverview' });
+  type Origin = React.ComponentProps<
+    typeof SpaceCoreContributorDetail
+  >['origin'];
+
+  function mount(origin?: Origin) {
+    return render(
+      <SpaceCoreContributorDetail
+        spaceSlug="vault-test"
+        personSlug="ada"
+        {...(origin ? { origin } : {})}
+      />,
+    );
   }
 
-  it('goes back to the space overview, not to the core contributors list', () => {
-    current.detail = detailWith([active, expired]);
-    render(
-      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
-    );
+  /** The one back link on the page: its label and where it leads. */
+  function backLink() {
+    const links = screen
+      .getAllByRole('link')
+      .filter((link) =>
+        ['backToOverview', 'backToList'].includes(link.textContent ?? ''),
+      );
+    expect(links).toHaveLength(1);
+    return {
+      label: links[0]!.textContent,
+      href: links[0]!.getAttribute('href'),
+    };
+  }
 
-    expect(backLink().getAttribute('href')).toBe(OVERVIEW_HREF);
+  /** The page with its roles, with no role here, and after a failed load. */
+  const STATES = [
+    {
+      name: 'loaded',
+      arrange: () => {
+        current.detail = detailWith([active, expired]);
+      },
+      shows: 'Community steward',
+    },
+    { name: 'not found', arrange: () => undefined, shows: 'notFound' },
+    {
+      name: 'failed to load',
+      arrange: () => {
+        current.error = new Error('offline');
+      },
+      shows: 'loadError',
+    },
+  ] as const;
+
+  describe.each(STATES)('when $name', ({ arrange, shows }) => {
+    it('goes back to the space overview for a direct visit or the overview widget', () => {
+      arrange();
+      const { unmount } = mount();
+      expect(screen.getAllByText(shows).length).toBeGreaterThan(0);
+      expect(backLink()).toEqual({
+        label: 'backToOverview',
+        href: OVERVIEW_HREF,
+      });
+      unmount();
+
+      mount({ from: 'overview' });
+      expect(backLink()).toEqual({
+        label: 'backToOverview',
+        href: OVERVIEW_HREF,
+      });
+    });
+
+    it.each([
+      ['active', LIST_HREF],
+      ['past', `${LIST_HREF}?status=past`],
+      ['all', `${LIST_HREF}?status=all`],
+    ] as const)(
+      'goes back to the list on the %s tab when opened from it',
+      (status, href) => {
+        arrange();
+        mount({ from: 'list', status });
+        expect(screen.getAllByText(shows).length).toBeGreaterThan(0);
+        expect(backLink()).toEqual({ label: 'backToList', href });
+      },
+    );
+  });
+
+  it('never links to the list when the visit did not start there', () => {
+    current.detail = detailWith([active, expired]);
+    mount();
     expect(screen.queryByText('backToList')).toBeNull();
     const hrefs = screen
       .getAllByRole('link')
       .map((link) => link.getAttribute('href'));
-    expect(hrefs).not.toContain('/en/dho/vault-test/core-contributors');
-  });
-
-  it('goes back to the space overview when the person has no role here', () => {
-    render(
-      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
-    );
-
-    expect(screen.getByText('notFound')).toBeTruthy();
-    expect(backLink().getAttribute('href')).toBe(OVERVIEW_HREF);
-  });
-
-  it('goes back to the space overview when the page fails to load', () => {
-    current.error = new Error('offline');
-    render(
-      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
-    );
-
-    expect(screen.getByText('loadError')).toBeTruthy();
-    expect(backLink().getAttribute('href')).toBe(OVERVIEW_HREF);
+    expect(hrefs.some((href) => href?.startsWith(LIST_HREF))).toBe(false);
   });
 });
 

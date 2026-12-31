@@ -130,10 +130,13 @@ export function SpaceCoreContributorsSection({
             >
               <CoreContributorOverviewCard
                 card={card}
+                // Says which tab the card was opened from, so the person's
+                // page can lead back here.
                 href={spaceCoreContributorDetailHref(
                   lang,
                   spaceSlug,
                   card.person.slug,
+                  listStatus,
                 )}
               />
             </div>
@@ -145,10 +148,13 @@ export function SpaceCoreContributorsSection({
             >
               <CoreContributorPastCard
                 card={card}
+                // Says which tab the card was opened from, so the person's
+                // page can lead back here.
                 href={spaceCoreContributorDetailHref(
                   lang,
                   spaceSlug,
                   card.person.slug,
+                  listStatus,
                 )}
               />
             </div>
