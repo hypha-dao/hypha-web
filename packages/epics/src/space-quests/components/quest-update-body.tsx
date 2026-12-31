@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import Markdown from 'react-markdown';
+import Markdown, { type ExtraProps } from 'react-markdown';
+import { cn } from '@hypha-platform/ui-utils';
 import { DEAL_NOTE_COMPONENTS } from '../../pipeline/components/deal-notes-body';
 import {
   dealNoteUrlTransform,
@@ -15,6 +16,22 @@ const HEADING_CLASS = 'font-semibold text-foreground first:mt-0';
 /** A fenced block scrolls sideways, so a long line never widens the card. */
 const CODE_BLOCK_CLASS =
   'overflow-x-auto bg-neutral-3 p-2 text-[12px] leading-relaxed [&>code]:bg-transparent [&>code]:p-0';
+
+const BLOCK_TAG = /^(?:p|ul|ol|pre|blockquote|hr|h[1-6])$/;
+
+/**
+ * A list item that holds text only, with no paragraph or list of its own.
+ * Markdown puts a line break between the blocks of any other item, and that
+ * break must not show.
+ */
+function holdsTextOnly(node: ExtraProps['node']): boolean {
+  return (
+    !!node &&
+    node.children.every(
+      (child) => child.type !== 'element' || !BLOCK_TAG.test(child.tagName),
+    )
+  );
+}
 
 /**
  * The look of a signal description, at the size of the update card. Every
@@ -53,8 +70,14 @@ const QUEST_UPDATE_COMPONENTS = {
       {children}
     </ol>
   ),
-  li: ({ children }: MarkdownChildren) => (
-    <li className="pl-0.5 [&>ol]:mt-0.5 [&>p]:my-0 [&>ul]:mt-0.5">
+  // A single line break is kept here too, as in a paragraph.
+  li: ({ children, node }: MarkdownChildren & ExtraProps) => (
+    <li
+      className={cn(
+        'pl-0.5 [&>ol]:mt-0.5 [&>p]:my-0 [&>ul]:mt-0.5',
+        holdsTextOnly(node) && 'whitespace-pre-line',
+      )}
+    >
       {children}
     </li>
   ),

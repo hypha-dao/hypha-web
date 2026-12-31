@@ -33,6 +33,47 @@ describe('quest update body', () => {
     expect(paragraphs[0]?.className).toContain('whitespace-pre-line');
   });
 
+  it('keeps a single line break inside a list item', () => {
+    const container = body('- first line\n  second line');
+    const item = container.querySelector('li');
+    expect(item?.textContent).toBe('first line\nsecond line');
+    // The break is in the text. This class is what makes the browser show it.
+    expect(item?.className).toContain('whitespace-pre-line');
+    cleanup();
+
+    const numbered = body('1. **first** line\n   second `code` line');
+    expect(numbered.querySelector('li')?.textContent).toBe(
+      'first line\nsecond code line',
+    );
+    expect(numbered.querySelector('li')?.className).toContain(
+      'whitespace-pre-line',
+    );
+  });
+
+  it('adds no line break between the blocks of a list item', () => {
+    // An item with a list or paragraphs of its own has a break between them
+    // in the markup. Its paragraphs keep their line breaks themselves.
+    const nested = body('- parent\n  - child line\n    more child');
+    const [parent, child] = [...nested.querySelectorAll('li')];
+    expect(parent?.querySelector('ul')).toBeTruthy();
+    expect(parent?.className).not.toContain('whitespace-pre-line');
+    expect(child?.textContent).toBe('child line\nmore child');
+    expect(child?.className).toContain('whitespace-pre-line');
+    cleanup();
+
+    const loose = body('- first line\n  second line\n\n  next paragraph');
+    const item = loose.querySelector('li');
+    expect(item?.className).not.toContain('whitespace-pre-line');
+    const paragraphs = [...(item?.querySelectorAll('p') ?? [])];
+    expect(paragraphs.map((node) => node.textContent)).toEqual([
+      'first line\nsecond line',
+      'next paragraph',
+    ]);
+    for (const paragraph of paragraphs) {
+      expect(paragraph.className).toContain('whitespace-pre-line');
+    }
+  });
+
   it('renders bulleted and numbered lists', () => {
     const container = body(
       [
