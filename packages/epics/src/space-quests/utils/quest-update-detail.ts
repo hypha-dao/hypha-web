@@ -210,6 +210,17 @@ function removeUnderscoreEmphasis(text: string): string {
 }
 
 /**
+ * Doubles a backslash that escapes nothing, so the flattening keeps it: only
+ * a backslash before Markdown punctuation is an escape. `\[QA\]` still
+ * reads "[QA]", and `C:\new\path` stays as typed.
+ */
+function keepLiteralBackslashes(text: string): string {
+  return text.replace(/\\([\s\S]?)/g, (escape, next: string) =>
+    /^[!-/:-@[-`{-~]$/.test(next) ? escape : `\\\\${next}`,
+  );
+}
+
+/**
  * An update as one line of plain text, for a place too small for its Markdown:
  * the characters a reader sees, without the marks around them. Code keeps its
  * characters as typed.
@@ -222,7 +233,9 @@ export function questUpdateOneLine(value: string | null | undefined): string {
     ? replaceCode(source, (code) => `${mark}${codes.push(code) - 1}${mark}`)
     : source;
   const flattened = questRichTextPlain(
-    removeUnderscoreEmphasis(withoutCode.replace(/^[ \t]*>[ \t]?/gm, '')),
+    removeUnderscoreEmphasis(
+      keepLiteralBackslashes(withoutCode.replace(/^[ \t]*>[ \t]?/gm, '')),
+    ),
   );
   // Every second piece between two marks is the number of a code text.
   const line = mark

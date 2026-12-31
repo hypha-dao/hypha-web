@@ -299,6 +299,28 @@ describe('quest update as one line', () => {
     expect(questUpdateOneLine('~~~\n_private_\n~~~')).toBe('_private_');
   });
 
+  it('keeps a backslash that escapes nothing', () => {
+    expect(questUpdateOneLine('Files are in C:\\new\\path')).toBe(
+      'Files are in C:\\new\\path',
+    );
+    expect(
+      questUpdateOneLine('**Saved** to C:\\temp\\1 and ends with \\'),
+    ).toBe('Saved to C:\\temp\\1 and ends with \\');
+  });
+
+  it('still reads a backslash before Markdown punctuation as an escape', () => {
+    expect(questUpdateOneLine('Keep \\[QA\\] in C:\\new\\path')).toBe(
+      'Keep [QA] in C:\\new\\path',
+    );
+    expect(questUpdateOneLine('2 \\* 3 and \\_typed\\_ at 50\\%')).toBe(
+      '2 * 3 and _typed_ at 50%',
+    );
+    // An escaped backslash is one backslash, and escapes nothing after it.
+    expect(questUpdateOneLine('C:\\\\new and \\\\[QA]')).toBe(
+      'C:\\new and \\[QA]',
+    );
+  });
+
   it('never mistakes typed text for the stand-in of a code span', () => {
     // The stand-in is a character the text does not use, around a number.
     expect(questUpdateOneLine('\uE0000\uE000 and `code`')).toBe(
