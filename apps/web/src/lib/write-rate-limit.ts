@@ -16,6 +16,7 @@ import {
   CORE_CONTRIBUTOR_UPDATE_LIMITS,
   PROPOSAL_DRAFT_LIMITS,
   RSVP_WRITE_LIMITS,
+  RSVP_EMAIL_LINK_LIMITS,
   PROFILE_CREATE_LIMITS,
   OPERATION_PREPARE_MINUTE,
   asWriteRateLimiter,
@@ -357,6 +358,25 @@ export function rsvpWriteWindows(
       name: 'rsvp-write-hour',
       ruleId: env.WRITE_RATE_RULE_RSVP_WRITE_HOUR,
       window: hour!,
+    },
+  ];
+}
+
+/** The two windows of links to one address (#3153), with their rule ids read from the environment. */
+export function rsvpEmailLinkWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [hour, day] = RSVP_EMAIL_LINK_LIMITS;
+  return [
+    {
+      name: 'rsvp-email-link-hour',
+      ruleId: env.WRITE_RATE_RULE_RSVP_EMAIL_LINK_HOUR,
+      window: hour!,
+    },
+    {
+      name: 'rsvp-email-link-day',
+      ruleId: env.WRITE_RATE_RULE_RSVP_EMAIL_LINK_DAY,
+      window: day!,
     },
   ];
 }

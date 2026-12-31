@@ -3,6 +3,7 @@ import {
   type MyRsvp,
   type PublicRsvpEvent,
   type RsvpBodyInput,
+  type RsvpEmailInput,
   type RsvpIssue,
 } from '@hypha-platform/core/rsvp';
 
@@ -23,6 +24,8 @@ export type RsvpApi = {
   save(body: RsvpBodyInput): Promise<RsvpAnswer<MyRsvp>>;
   /** The saved RSVP, now also live. Nothing else in it changes. */
   joinLive(): Promise<RsvpAnswer<MyRsvp>>;
+  /** Where the event emails go. Another address than the sign-in's gets a link first. */
+  setEmail(input: RsvpEmailInput): Promise<RsvpAnswer<MyRsvp>>;
   createProfile(names: {
     firstName: string;
     lastName: string;
@@ -102,6 +105,7 @@ export function createRsvpApi(
     me: () => signedIn(`${base}/me`),
     save: (body) => signedIn(`${base}/me`, 'PUT', body),
     joinLive: () => signedIn(`${base}/me`, 'PATCH', { attendance: 'both' }),
+    setEmail: (input) => signedIn(`${base}/me/email`, 'POST', input),
     createProfile: (names) =>
       signedIn('/api/v1/people/me/profile', 'POST', names),
     exportAll: () => signedIn(`${base}/export`, 'GET', undefined, fileOf),

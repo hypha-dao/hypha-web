@@ -28,14 +28,24 @@ vi.mock('../../../common/server/privy-verified-email', () => ({
     const { during } = lookup;
     lookup.during = null;
     await during?.();
-    return { ok: true, email: `${sub}@verified.example.test` };
+    // `wallet`: a sign-in without an address.
+    const email = sub.includes('wallet')
+      ? null
+      : `${sub}@verified.example.test`;
+    return { ok: true, email };
   },
 }));
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
 import { sendDueRsvpEmail, type RsvpEmail } from '../emails';
+import {
+  openRsvpEmailLink,
+  setMyRsvpEmail,
+  type RsvpEmailLink,
+} from '../email-choice';
 import { getRsvpExport } from '../export';
 import { claimRsvpEmail, releaseRsvpEmail } from '../mutations';
+import { findRsvpRegistration } from '../queries';
 import {
   getMyRsvp,
   getPublicRsvpEvent,
@@ -82,12 +92,16 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
   };
 
   beforeAll(() => {
+    vi.stubEnv('PERSONAL_DATA_KEY', 'a1'.repeat(32));
+    vi.stubEnv('INTERNAL_JWT_SECRET', 'test-secret-at-least-32-bytes-long!!');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://app.example.test');
     pool = new Pool({ connectionString: TEST_DB_URL });
     ctx = { db: drizzle(pool) as never };
   });
   afterAll(async () => {
     await cleanUp();
     await pool.end();
+    vi.unstubAllEnvs();
   });
   beforeEach(async () => {
     await cleanUp();
@@ -163,10 +177,14 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       {
         person_id: null,
         created_account: false,
-        email: 'rsvp-test-new@verified.example.test',
+        email: expect.stringMatching(/^v1\./),
+        email_source: 'account',
       },
       { person_id: null },
     ]);
+    expect((await mine('new')).registration?.email).toBe(
+      'rsvp-test-new@verified.example.test',
+    );
 
     const personId = await addPerson('new');
     expect(await mine('new')).toMatchObject({
@@ -475,7 +493,7 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
     expect(rows).toBe(4);
     const [, ...lines] = csv.trim().split('\r\n');
     const cells = lines.map((line) => line.slice(1, -1).split('","'));
-    expect(cells.map((row) => [row[2], row[4]])).toEqual([
+    expect(cells.map((row) => [row[2], row[6]])).toEqual([
       ['rsvp-test-boss@verified.example.test', 'existing'],
       ['rsvp-test-old@verified.example.test', 'existing'],
       ['rsvp-test-fresh@verified.example.test', 'new'],
@@ -579,7 +597,12 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
         [linkSentAt, id],
       );
       const claim = {
-        registration: { id, attendance: 'live' as const },
+        registration: {
+          id,
+          attendance: 'live' as const,
+          emailSource: 'account' as const,
+          emailConfirmedAt: null,
+        },
         kind: 'confirmation' as const,
         hasJoinLink: true,
         at: new Date('2026-01-01T11:00:00.456Z'),
@@ -602,7 +625,12 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       expect(
         await claimRsvpEmail(
           {
-            registration: { id: row.id, attendance: 'recording' },
+            registration: {
+              id: row.id,
+              attendance: 'recording',
+              emailSource: 'account',
+              emailConfirmedAt: null,
+            },
             kind: 'confirmation',
             hasJoinLink: false,
             at: new Date(),
@@ -612,6 +640,202 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       ).toBe(false);
       await email();
       expect(kinds()).toEqual([['confirmation', JOIN_URL]]);
+    });
+  });
+
+  describe('another email', () => {
+    const OTHER = 'other@example.test';
+    const links: RsvpEmailLink[] = [];
+    const sent: RsvpEmail[] = [];
+    const choose = (name: string, body: object) =>
+      setMyRsvpEmail(
+        { eventSlug: 'episode', sub: `rsvp-test-${name}`, body },
+        {
+          takeSlot: async () => true,
+          send: async (link) => void links.push(link),
+        },
+        ctx,
+      );
+    const open = (token: string, confirm = true) =>
+      openRsvpEmailLink({ token, lang: 'en', confirm }, ctx);
+    const deliver = (name = 'guest') =>
+      sendDueRsvpEmail(
+        { eventSlug: 'episode', sub: `rsvp-test-${name}` },
+        async (email) => void sent.push(email),
+        ctx,
+      );
+    /** As if the last link was sent more than a minute ago. */
+    const aMinuteLater = () =>
+      pool.query(
+        `UPDATE rsvp_registrations SET email_link_sent_at = email_link_sent_at - interval '61 seconds'`,
+      );
+    beforeEach(() => {
+      links.length = 0;
+      sent.length = 0;
+    });
+
+    it.each(['guest', 'wallet'])(
+      'gets nothing until it is confirmed, then the event email (%s)',
+      async (name) => {
+        const saved = await save(name, { emailChoice: 'other' });
+        expect(saved).toMatchObject({
+          joinUrl: JOIN_URL,
+          registration: { email: null, emailStatus: 'none' },
+        });
+        expect(valueOf(await choose(name, { email: OTHER }))).toMatchObject({
+          joinUrl: JOIN_URL,
+          registration: { email: null, emailStatus: 'waiting' },
+        });
+        await deliver(name);
+        expect(sent).toEqual([]);
+        // Nowhere in the row until then.
+        expect(JSON.stringify(await rowsOf(name))).not.toContain('other@');
+
+        const [{ token }] = links as [RsvpEmailLink];
+        expect(await open(token, false)).toMatchObject({ state: 'ready' });
+        expect((await mine(name)).registration?.emailStatus).toBe('waiting');
+        expect(await open(token)).toMatchObject({ state: 'done' });
+        expect((await mine(name)).registration).toMatchObject({
+          email: OTHER,
+          emailStatus: 'confirmed',
+        });
+        expect((await rowsOf(name))[0].email).toMatch(/^v1\./);
+        await Promise.all([deliver(name), deliver(name)]);
+        expect(sent.map(({ to, kind }) => [to, kind])).toEqual([
+          [OTHER, 'confirmation'],
+        ]);
+        // Used again: still fine, and nothing more is sent.
+        expect(await open(token)).toMatchObject({ state: 'done' });
+        await deliver(name);
+        expect(sent).toHaveLength(1);
+      },
+    );
+
+    it('confirms once for two presses at once', async () => {
+      await save('guest');
+      await choose('guest', { email: OTHER });
+      const { token } = links[0]!;
+      const both = await Promise.all([open(token), open(token)]);
+      expect(both).toMatchObject([{ state: 'done' }, { state: 'done' }]);
+    });
+
+    it('leaves the last address at once, and sends to the new one again', async () => {
+      await save('guest');
+      await deliver();
+      await choose('guest', { email: OTHER });
+      expect((await mine('guest')).registration?.email).toBeNull();
+      await save('guest', { attendance: 'both' });
+      expect((await mine('guest')).registration?.emailStatus).toBe('waiting');
+      await open(links[0]!.token);
+      await deliver();
+      expect(sent.map(({ to }) => to)).toEqual([
+        'rsvp-test-guest@verified.example.test',
+        OTHER,
+      ]);
+      // An edit that does not mention the email keeps it.
+      await save('guest', { attendance: 'live' });
+      expect((await mine('guest')).registration?.email).toBe(OTHER);
+    });
+
+    it.each([
+      ['with the button', () => choose('guest', { use: 'account' })],
+      ['on the form', () => save('guest', { emailChoice: 'account' })],
+    ])(
+      'goes back to the account’s %s, and the link stops',
+      async (_how, back) => {
+        await save('guest');
+        await choose('guest', { email: OTHER });
+        await back();
+        expect((await mine('guest')).registration).toMatchObject({
+          email: 'rsvp-test-guest@verified.example.test',
+          emailStatus: 'account',
+        });
+        expect(await open(links[0]!.token)).toEqual({
+          ok: false,
+          reason: 'invalid',
+        });
+      },
+    );
+
+    it('has one working link, for its own RSVP', async () => {
+      await save('guest');
+      await save('friend');
+      await choose('friend', { email: OTHER });
+      await choose('guest', { email: OTHER });
+      await aMinuteLater();
+      await choose('guest', { email: 'second@example.test' });
+      const [friends, first, second] = links as [
+        RsvpEmailLink,
+        RsvpEmailLink,
+        RsvpEmailLink,
+      ];
+      expect((await open(first.token)).ok).toBe(false);
+      await open(friends.token);
+      expect((await mine('guest')).registration?.emailStatus).toBe('waiting');
+      expect((await open(second.token)).ok).toBe(true);
+      expect((await mine('guest')).registration?.email).toBe(
+        'second@example.test',
+      );
+    });
+
+    it('sends one link a minute, also to requests at once, and ten in all', async () => {
+      await save('guest');
+      const burst = await Promise.all(
+        Array.from({ length: 5 }, () => choose('guest', { email: OTHER })),
+      );
+      expect(burst.filter(({ ok }) => ok)).toHaveLength(1);
+      expect(links).toHaveLength(1);
+      for (let n = 1; n < 10; n += 1) {
+        await aMinuteLater();
+        expect((await choose('guest', { email: OTHER })).ok).toBe(true);
+      }
+      await aMinuteLater();
+      expect(await choose('guest', { email: OTHER })).toEqual({
+        ok: false,
+        error: 'email_link_limit',
+      });
+      expect(links).toHaveLength(10);
+    });
+
+    it('does not send to an address the guest has just left', async () => {
+      await save('guest');
+      const read = await findRsvpRegistration(
+        {
+          eventId: (await rowsOf('guest'))[0].event_id,
+          sub: 'rsvp-test-guest',
+        },
+        ctx,
+      );
+      await choose('guest', { email: OTHER });
+      expect(
+        await claimRsvpEmail(
+          {
+            registration: read!,
+            kind: 'confirmation',
+            hasJoinLink: true,
+            at: new Date(),
+          },
+          ctx,
+        ),
+      ).toBe(false);
+    });
+
+    it('counts a plain address from before as none, until the next save', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await save('guest');
+      await pool.query(
+        `UPDATE rsvp_registrations SET email = 'plain@example.test'`,
+      );
+      expect((await mine('guest')).registration).toMatchObject({
+        email: null,
+        emailStatus: 'none',
+      });
+      await deliver();
+      expect(sent).toEqual([]);
+      expect(JSON.stringify(log.mock.calls)).not.toContain('plain@');
+      log.mockRestore();
+      await save('guest');
+      expect((await mine('guest')).registration?.emailStatus).toBe('account');
     });
   });
 

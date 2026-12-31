@@ -8,6 +8,7 @@ import {
 } from '@hypha-platform/core/rsvp';
 import type { RsvpApi } from './rsvp-api';
 import { langHref } from './rsvp-draft';
+import { EmailChoice } from './rsvp-email';
 import { EventDate } from './rsvp-event-date';
 import { Choice, QuestionField, TextField } from './rsvp-fields';
 import { RsvpSaved } from './rsvp-saved';
@@ -24,7 +25,6 @@ const NOTICES = new Set([
   'event_not_found',
   'invalid_rsvp',
   'name_required',
-  'email_required',
   'account_lookup_failed',
   'unauthorized',
   'rate_limited',
@@ -46,7 +46,6 @@ function Notice({ rsvp }: { rsvp: RsvpState }) {
   const t = useTranslations('Rsvp');
   if (!rsvp.notice) return null;
   const { code, seconds } = rsvp.notice;
-  const otherAccount = code === 'email_required' || code === 'unauthorized';
   return (
     <div
       className="rsvp-notice"
@@ -64,13 +63,13 @@ function Notice({ rsvp }: { rsvp: RsvpState }) {
           {t('tryAgain')}
         </button>
       ) : null}
-      {otherAccount ? (
+      {code === 'unauthorized' ? (
         <button
           type="button"
           className="rsvp-link"
           onClick={() => void rsvp.switchAccount()}
         >
-          {t(code === 'email_required' ? 'signInOther' : 'signInAgain')}
+          {t('signInAgain')}
         </button>
       ) : null}
     </div>
@@ -137,9 +136,9 @@ function Fields({ rsvp, email }: { rsvp: RsvpState; email?: string }) {
         className="rsvp-all"
         disabled={!rsvp.started || busy === 'saving'}
       >
-        {signedIn && email ? (
+        {signedIn ? (
           <p className="rsvp-help">
-            {t('signedInAs', { email })}{' '}
+            {email ? t('signedInAs', { email }) : t('signedIn')}{' '}
             <button
               type="button"
               className="rsvp-link"
@@ -186,6 +185,10 @@ function Fields({ rsvp, email }: { rsvp: RsvpState; email?: string }) {
               </p>
             ) : null}
           </>
+        ) : null}
+        {/* Of a saved RSVP it is changed there, unless it was typed before we knew of it. */}
+        {!rsvp.me?.registration || !values.useAccountEmail ? (
+          <EmailChoice rsvp={rsvp} accountEmail={email} />
         ) : null}
         <fieldset className="rsvp-field">
           <legend>{t('attendance.label')}</legend>
@@ -255,7 +258,7 @@ function Fields({ rsvp, email }: { rsvp: RsvpState; email?: string }) {
             ? t('saveChanges')
             : t('submit')}
         </button>
-        {!rsvp.me?.hasProfile ? (
+        {!rsvp.me?.hasProfile && (!signedIn || email) ? (
           <p className="rsvp-help">
             {t(signedIn ? 'createsAccount' : 'nextSignIn')}
           </p>
@@ -338,7 +341,12 @@ export function RsvpForm({ homeUrl, supportUrl, ...input }: RsvpFormProps) {
       ) : null}
       {view === 'form' ? <Fields rsvp={rsvp} email={input.auth.email} /> : null}
       {view === 'saved' ? (
-        <RsvpSaved rsvp={rsvp} homeUrl={homeUrl} supportUrl={supportUrl} />
+        <RsvpSaved
+          rsvp={rsvp}
+          accountEmail={input.auth.email}
+          homeUrl={homeUrl}
+          supportUrl={supportUrl}
+        />
       ) : null}
     </div>
   );

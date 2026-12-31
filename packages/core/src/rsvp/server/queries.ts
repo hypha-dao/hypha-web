@@ -10,6 +10,7 @@ import {
 } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
 import { normaliseReferralCode } from '../referral-code';
+import { withReadableEmail } from './stored-email';
 
 /** The event row, drafts and join link included: callers decide what leaves the server. */
 export async function findRsvpEventBySlug(
@@ -20,6 +21,18 @@ export async function findRsvpEventBySlug(
     .select()
     .from(rsvpEvents)
     .where(eq(rsvpEvents.slug, slug))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function findRsvpEventById(
+  { id }: { id: number },
+  { db }: DbConfig,
+): Promise<RsvpEvent | null> {
+  const [row] = await db
+    .select()
+    .from(rsvpEvents)
+    .where(eq(rsvpEvents.id, id))
     .limit(1);
   return row ?? null;
 }
@@ -39,7 +52,7 @@ export async function findRsvpRegistration(
       ),
     )
     .limit(1);
-  return row ?? null;
+  return row ? withReadableEmail(row) : null;
 }
 
 /** A registration by its own id, which must come from a link signed here. */
@@ -52,7 +65,7 @@ export async function findRsvpRegistrationById(
     .from(rsvpRegistrations)
     .where(eq(rsvpRegistrations.id, id))
     .limit(1);
-  return row ?? null;
+  return row ? withReadableEmail(row) : null;
 }
 
 export type RsvpPerson = {
@@ -119,38 +132,45 @@ export async function listRsvpsForExport(
 ) {
   const t = rsvpRegistrations;
   const referrers = alias(people, 'referrers');
-  return (
-    db
-      .select({
-        firstName: t.firstName,
-        lastName: t.lastName,
-        email: t.email,
-        attendance: t.attendance,
-        contactConsentAt: t.contactConsentAt,
-        participantsConsentAt: t.participantsConsentAt,
-        createdAt: t.createdAt,
-        updatedAt: t.updatedAt,
-        lang: t.lang,
-        answers: t.answers,
-        rawRef: t.rawRef,
-        utm: t.utm,
-        profileSlug: people.slug,
-        hasProfile: sql<boolean>`${people.id} IS NOT NULL`,
-        isNew: sql<boolean>`CASE WHEN ${t.personId} IS NULL THEN COALESCE(${people.createdAt} >= ${t.createdAt}, false) ELSE ${t.createdAccount} END`,
-        referrer: referrers.nickname,
-        referrerSlug: referrers.slug,
-      })
-      .from(t)
-      .leftJoin(people, eq(people.sub, t.sub))
-      // Nobody invited themself, also before the link above removes it.
-      .leftJoin(
-        referrers,
-        and(
-          eq(referrers.id, t.referrerPersonId),
-          sql`${referrers.sub} IS DISTINCT FROM ${t.sub}`,
-        ),
-      )
-      .where(eq(t.eventId, eventId))
-      .orderBy(asc(t.createdAt), asc(t.id))
-  );
+  const rows = await db
+    .select({
+      eventId: t.eventId,
+      sub: t.sub,
+      firstName: t.firstName,
+      lastName: t.lastName,
+      email: t.email,
+      emailSource: t.emailSource,
+      emailConfirmedAt: t.emailConfirmedAt,
+      emailLinkNonce: t.emailLinkNonce,
+      attendance: t.attendance,
+      contactConsentAt: t.contactConsentAt,
+      participantsConsentAt: t.participantsConsentAt,
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt,
+      lang: t.lang,
+      answers: t.answers,
+      rawRef: t.rawRef,
+      utm: t.utm,
+      profileSlug: people.slug,
+      hasProfile: sql<boolean>`${people.id} IS NOT NULL`,
+      isNew: sql<boolean>`CASE WHEN ${t.personId} IS NULL THEN COALESCE(${people.createdAt} >= ${t.createdAt}, false) ELSE ${t.createdAccount} END`,
+      referrer: referrers.nickname,
+      referrerSlug: referrers.slug,
+    })
+    .from(t)
+    .leftJoin(people, eq(people.sub, t.sub))
+    // Nobody invited themself, also before the link above removes it.
+    .leftJoin(
+      referrers,
+      and(
+        eq(referrers.id, t.referrerPersonId),
+        sql`${referrers.sub} IS DISTINCT FROM ${t.sub}`,
+      ),
+    )
+    .where(eq(t.eventId, eventId))
+    .orderBy(asc(t.createdAt), asc(t.id));
+  return rows.map(({ eventId, sub, ...row }) => ({
+    ...row,
+    email: withReadableEmail({ eventId, sub, email: row.email }).email,
+  }));
 }

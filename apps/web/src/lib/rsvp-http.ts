@@ -13,9 +13,13 @@ const STATUS: Record<RsvpErrorCode, number> = {
   form_changed: 409,
   invalid_rsvp: 400,
   name_required: 400,
-  email_required: 422,
   account_lookup_failed: 503,
   not_registered: 404,
+  invalid_email: 400,
+  no_account_email: 409,
+  email_link_too_soon: 429,
+  email_link_limit: 429,
+  email_link_not_sent: 503,
   not_organiser: 403,
 };
 

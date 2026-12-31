@@ -1030,6 +1030,13 @@
       "when": 1798721579834,
       "tag": "0146_proposal_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1798740000000,
+      "tag": "0147_rsvp_email_choice",
+      "breakpoints": true
     }
   ]
 }

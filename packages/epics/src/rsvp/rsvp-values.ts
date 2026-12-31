@@ -14,7 +14,16 @@ export type RsvpValues = {
   answers: RsvpAnswers;
   contactConsent: boolean;
   participantsConsent: boolean;
+  /** False: the event emails go to `email`, once a link sent there is used. */
+  useAccountEmail: boolean;
+  email: string;
 };
+
+const ACCOUNT_EMAIL = { useAccountEmail: true, email: '' } as const;
+
+/** Enough to catch a slip. The server checks it, and the link proves it. */
+export const looksLikeEmail = (value: string): boolean =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
 /** Fields that have a value before the guest touches them. */
 export const RSVP_CHOICES = [
@@ -36,6 +45,7 @@ export const EMPTY_VALUES: RsvpValues = {
   answers: {},
   contactConsent: false,
   participantsConsent: false,
+  ...ACCOUNT_EMAIL,
 };
 
 /** The API's limit for each name. */
@@ -49,6 +59,7 @@ export function valuesOf(registration: MyRsvpRegistration): RsvpValues {
     answers: registration.answers,
     contactConsent: registration.contactConsent,
     participantsConsent: registration.participantsConsent,
+    ...ACCOUNT_EMAIL,
   };
 }
 
@@ -68,6 +79,8 @@ export function overSaved(
     ...saved,
     firstName: typed.firstName,
     lastName: typed.lastName,
+    useAccountEmail: typed.useAccountEmail,
+    email: typed.email,
     answers: seen ? typed.answers : { ...saved.answers, ...typed.answers },
     ...Object.fromEntries(
       RSVP_CHOICES.filter((key) => chosen.has(key)).map((key) => [

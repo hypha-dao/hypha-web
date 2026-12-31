@@ -7224,8 +7224,8 @@
     "member": "Er du allerede Hypha-medlem?",
     "signIn": "Logg inn",
     "signInAgain": "Logg inn på nytt",
-    "signInOther": "Logg inn på en annen måte",
     "signedInAs": "Logget inn som {email}.",
+    "signedIn": "Du er logget inn.",
     "signOut": "Logg ut",
     "submit": "Jeg er med",
     "saveChanges": "Lagre endringer",
@@ -7249,6 +7249,14 @@
       "recording": "Send meg opptaket",
       "both": "Begge deler"
     },
+    "emailChoice": {
+      "label": "E-postadresse for e-postene om arrangementet",
+      "useAccount": "Bruk e-postadressen til Hypha-kontoen min",
+      "signedOut": "Vi bruker e-postadressen du logger inn med.",
+      "linkHelp": "Vi sender en lenke til denne adressen for å bekrefte den.",
+      "noAccountEmail": "Kontoen din har ingen e-postadresse. Fortell oss hvor vi skal sende e-postene om arrangementet, så sender vi en lenke dit for å bekrefte den.",
+      "invalid": "Skriv inn en gyldig e-postadresse."
+    },
     "consents": {
       "contact": "Hypha kan sende meg e-post om kommende arrangementer og nyheter. Jeg kan melde meg av når som helst."
     },
@@ -7263,6 +7271,44 @@
       "joinLive": "Vil du bli med direkte likevel? Få lenken!",
       "noLink": "Lenken for å bli med vises her før arrangementet.",
       "edit": "Endre svarene mine"
+    },
+    "savedEmail": {
+      "sentTo": "E-postene om arrangementet går til {email}.",
+      "change": "Endre",
+      "title": "Hvor skal vi sende e-postene om arrangementet?",
+      "help": "Vi sender en lenke til adressen for å bekrefte den. Fram til da får du ingen e-poster om arrangementet.",
+      "expired": "Lenken vi sendte, er utløpt. Skriv inn adressen på nytt for å få en ny. Fram til da får du ingen e-poster om arrangementet.",
+      "recording": "Du trenger også en e-postadresse for å få opptaket.",
+      "send": "Send lenken",
+      "waitingTitle": "Bekreft e-postadressen din",
+      "waiting": "Vi har sendt en lenke til {email}. Åpne den for å få e-postene om arrangementet. Finner du den ikke, sjekk søppelposten.",
+      "waitingUnknown": "Vi har sendt en lenke til adressen du oppga. Åpne den for å få e-postene om arrangementet. Finner du den ikke, sjekk søppelposten.",
+      "again": "Send på nytt",
+      "another": "Bruk en annen e-postadresse",
+      "newLink": "Be om en ny lenke",
+      "useAccount": "Bruk e-postadressen til kontoen min ({email})",
+      "errors": {
+        "invalid_email": "Skriv inn en gyldig e-postadresse.",
+        "email_link_too_soon": "Vent et minutt før du ber om en ny lenke.",
+        "email_link_limit": "Vi kan ikke sende flere lenker akkurat nå. Prøv igjen i morgen, eller kontakt brukerstøtte.",
+        "email_link_not_sent": "Vi kunne ikke sende lenken. Prøv igjen."
+      }
+    },
+    "confirmEmail": {
+      "title": "Bekreft e-postadressen din",
+      "loading": "Sjekker lenken…",
+      "question": "Vil du ha e-postene om «{title}» til {email}?",
+      "consent": "Dette gjelder også e-post fra Hypha om kommende arrangementer og nyheter, som godtatt i skjemaet.",
+      "confirm": "Bekreft",
+      "doneTitle": "E-postadressen din er bekreftet",
+      "done": "E-postene om «{title}» går til {email}.",
+      "eventPage": "Gå til arrangementssiden",
+      "expiredTitle": "Denne lenken er utløpt",
+      "expired": "Åpne arrangementssiden og be om en ny lenke.",
+      "invalidTitle": "Denne lenken virker ikke lenger",
+      "invalid": "Den kan ha blitt erstattet av en nyere. Du kan be om en ny lenke på arrangementssiden.",
+      "failedTitle": "Noe gikk galt",
+      "failed": "Åpne lenken på nytt om et øyeblikk."
     },
     "time": {
       "event": "Arrangementets tid: {date}"
@@ -7286,7 +7332,12 @@
       "recordingOnly": "Vil du bli med direkte likevel? Få lenken på arrangementssiden.",
       "page": "Se arrangementssiden eller endre svarene dine",
       "questions": "Spørsmål? Skriv til {email}",
-      "rights": "© Hypha. Alle rettigheter forbeholdt."
+      "rights": "© Hypha. Alle rettigheter forbeholdt.",
+      "linkSubject": "Bekreft e-postadressen din: {title}",
+      "linkIntro": "Noen, forhåpentligvis du, ba om å få e-postene om «{title}» til denne adressen.",
+      "linkButton": "Bekreft e-postadressen min",
+      "linkCopy": "Eller kopier denne lenken til nettleseren din:",
+      "linkIgnore": "Lenken virker i 3 dager. Hvis du ikke ba om dette, kan du se bort fra denne e-posten."
     },
     "account": {
       "creating": "Fullfører kontoen din…",
@@ -7298,13 +7349,14 @@
       "readyHelp": "Du kan bruke den når du vil.",
       "open": "Åpne Hypha",
       "errors": {
-        "email_taken": "Det finnes allerede en Hypha-konto med denne e-postadressen. Logg inn med metoden du brukte første gang, og bekreft plassen din på nytt.",
         "wallet_mismatch": "Denne e-postadressen tilhører en Hypha-konto med en annen wallet. Kontakt support, så løser vi det sammen med deg.",
         "wallet_taken": "Denne walleten tilhører allerede en annen Hypha-konto. Kontakt support, så løser vi det sammen med deg.",
-        "email_required": "Kontoen din har ingen e-postadresse vi kan bruke, og Hypha-profilen din trenger en. Du kan ikke legge til en på denne kontoen ennå. Logg inn med en e-postadresse i stedet, og bekreft plassen din på nytt.",
         "unauthorized": "Økten din er utløpt. Logg inn på nytt for å fullføre.",
         "later": "Dette tar lengre tid enn vanlig. Prøv igjen nå, eller kom tilbake til denne siden senere."
-      }
+      },
+      "emailTaken": "Plassen din er lagret, og e-postene om arrangementet kommer til denne adressen. Denne e-postadressen har allerede en Hypha-profil laget med en annen innlogging, så denne påmeldingen er ikke knyttet til den.",
+      "emailTakenOther": "Plassen din er lagret. E-postadressen til kontoen din har allerede en Hypha-profil laget med en annen innlogging, så denne påmeldingen er ikke knyttet til den.",
+      "noEmail": "Plassen din er lagret. Hvis du også vil ha en Hypha-profil, kan du lage den i Hypha."
     },
     "errors": {
       "required": "Fyll ut dette feltet.",
@@ -7316,7 +7368,6 @@
       "event_not_found": "Dette arrangementet er ikke lenger tilgjengelig.",
       "invalid_rsvp": "Noen svar kunne ikke lagres. Sjekk dem og send på nytt.",
       "name_required": "Oppgi fornavn og etternavn.",
-      "email_required": "Kontoen din har ingen e-postadresse vi kan bruke, og vi trenger en for å sende deg e-postene om arrangementet. Du kan ikke legge til en på denne kontoen ennå. For å melde deg på nå, logg inn med en e-postadresse i stedet. Det kan være en egen Hypha-konto. Svarene dine er beholdt.",
       "account_lookup_failed": "Vi kunne ikke lese kontoen din akkurat nå. Svarene dine er beholdt, send dem på nytt om litt.",
       "unauthorized": "Økten din er utløpt. Logg inn på nytt. Svarene dine er beholdt.",
       "rate_limited": "For mange forsøk. Vent {seconds} sekunder og prøv igjen. Svarene dine er beholdt.",
