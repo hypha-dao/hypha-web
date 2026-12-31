@@ -1105,6 +1105,16 @@ describe('a save that fails', () => {
     expect(readDraft('demo').values?.answers).toEqual({ topics: ['food'] });
   });
 
+  it('offers another way to sign in when the account has no email', async () => {
+    api.save.mockResolvedValue(no('email_required'));
+    await show();
+    await press('Count me in');
+    expect(
+      screen.getByRole('button', { name: 'Sign in another way' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign in again' })).toBeNull();
+  });
+
   it('takes no changes while it saves', async () => {
     let answer: (value: unknown) => void = () => {};
     api.save.mockReturnValue(new Promise((done) => (answer = done)));
@@ -1157,7 +1167,7 @@ describe('the profile step', () => {
     ['email_taken', /already a Hypha account/, 'Sign in again'],
     ['wallet_mismatch', /another wallet/, null],
     ['wallet_taken', /another Hypha account/, null],
-    ['email_required', /no email address/, 'Sign in again'],
+    ['email_required', /no email address/, 'Sign in another way'],
   ])('keeps the RSVP after %s', async (error, text, way) => {
     api.createProfile.mockResolvedValue(no(error));
     await show();

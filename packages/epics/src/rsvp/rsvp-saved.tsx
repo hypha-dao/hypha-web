@@ -113,7 +113,7 @@ function AccountStep({
             className="rsvp-button"
             onClick={() => void rsvp.switchAccount()}
           >
-            {t('signInAgain')}
+            {t(step.code === 'email_required' ? 'signInOther' : 'signInAgain')}
           </button>
         ) : (
           <a

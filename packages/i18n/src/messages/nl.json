@@ -7219,6 +7219,7 @@
     "member": "Al lid van Hypha?",
     "signIn": "Inloggen",
     "signInAgain": "Opnieuw inloggen",
+    "signInOther": "Op een andere manier inloggen",
     "signedInAs": "Ingelogd als {email}.",
     "signOut": "Uitloggen",
     "submit": "Ik doe mee",
@@ -7295,7 +7296,7 @@
         "email_taken": "Er is al een Hypha-account met dit e-mailadres. Log in met de methode die je de eerste keer gebruikte en bevestig je plek opnieuw.",
         "wallet_mismatch": "Dit e-mailadres hoort bij een Hypha-account met een andere wallet. Neem contact op met support, dan lossen we het samen op.",
         "wallet_taken": "Deze wallet hoort al bij een ander Hypha-account. Neem contact op met support, dan lossen we het samen op.",
-        "email_required": "Je login heeft geen e-mailadres. Log in met je e-mail en bevestig je plek opnieuw.",
+        "email_required": "Je account heeft geen e-mailadres dat we kunnen gebruiken, en je Hypha-profiel heeft er een nodig. Je kunt er nog geen aan dit account toevoegen. Log in met een e-mailadres en bevestig je plek opnieuw.",
         "unauthorized": "Je sessie is verlopen. Log opnieuw in om af te ronden.",
         "later": "Dit duurt langer dan normaal. Probeer het nu opnieuw, of kom later terug naar deze pagina."
       }
@@ -7310,7 +7311,7 @@
       "event_not_found": "Dit evenement is niet meer beschikbaar.",
       "invalid_rsvp": "Sommige antwoorden konden niet worden opgeslagen. Controleer ze en verstuur het opnieuw.",
       "name_required": "Vul je voor- en achternaam in.",
-      "email_required": "Je login heeft geen e-mailadres, en dat hebben we nodig om je in te schrijven. Log in met je e-mail. Je antwoorden zijn bewaard.",
+      "email_required": "Je account heeft geen e-mailadres dat we kunnen gebruiken, en we hebben er een nodig om je de e-mails over het evenement te sturen. Je kunt er nog geen aan dit account toevoegen. Log in met een e-mailadres om je nu in te schrijven. Dit kan een apart Hypha-account zijn. Je antwoorden zijn bewaard.",
       "account_lookup_failed": "We konden je account nu niet lezen. Je antwoorden zijn bewaard, verstuur ze zo opnieuw.",
       "unauthorized": "Je sessie is verlopen. Log opnieuw in. Je antwoorden zijn bewaard.",
       "rate_limited": "Te veel pogingen. Wacht {seconds} seconden en probeer het opnieuw. Je antwoorden zijn bewaard.",

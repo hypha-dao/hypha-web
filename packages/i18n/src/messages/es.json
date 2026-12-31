@@ -7230,6 +7230,7 @@
     "member": "¿Ya eres miembro de Hypha?",
     "signIn": "Iniciar sesión",
     "signInAgain": "Iniciar sesión de nuevo",
+    "signInOther": "Iniciar sesión de otra forma",
     "signedInAs": "Sesión iniciada como {email}.",
     "signOut": "Cerrar sesión",
     "submit": "Cuenten conmigo",
@@ -7306,7 +7307,7 @@
         "email_taken": "Ya existe una cuenta de Hypha con este correo. Inicia sesión con el método que usaste la primera vez y confirma tu lugar de nuevo.",
         "wallet_mismatch": "Este correo pertenece a una cuenta de Hypha con otra wallet. Contacta con soporte y lo resolvemos contigo.",
         "wallet_taken": "Esta wallet ya pertenece a otra cuenta de Hypha. Contacta con soporte y lo resolvemos contigo.",
-        "email_required": "Tu sesión no tiene una dirección de correo. Inicia sesión con tu correo y confirma tu lugar de nuevo.",
+        "email_required": "Tu cuenta no tiene una dirección de correo que podamos usar, y tu perfil de Hypha necesita una. Todavía no puedes añadir una a esta cuenta. Inicia sesión con una dirección de correo y confirma tu lugar de nuevo.",
         "unauthorized": "Tu sesión ha caducado. Inicia sesión de nuevo para terminar.",
         "later": "Está tardando más de lo habitual. Inténtalo ahora o vuelve a esta página más tarde."
       }
@@ -7321,7 +7322,7 @@
       "event_not_found": "Este evento ya no está disponible.",
       "invalid_rsvp": "Algunas respuestas no se pudieron guardar. Revísalas y envíalo de nuevo.",
       "name_required": "Dinos tu nombre y apellido.",
-      "email_required": "Tu sesión no tiene una dirección de correo y la necesitamos para inscribirte. Inicia sesión con tu correo. Conservamos tus respuestas.",
+      "email_required": "Tu cuenta no tiene una dirección de correo que podamos usar, y necesitamos una para enviarte los correos del evento. Todavía no puedes añadir una a esta cuenta. Para inscribirte ahora, inicia sesión con una dirección de correo. Puede ser una cuenta de Hypha distinta. Conservamos tus respuestas.",
       "account_lookup_failed": "No pudimos leer tu cuenta en este momento. Conservamos tus respuestas, envíalas de nuevo en un momento.",
       "unauthorized": "Tu sesión ha caducado. Inicia sesión de nuevo. Conservamos tus respuestas.",
       "rate_limited": "Demasiados intentos. Espera {seconds} segundos e inténtalo de nuevo. Conservamos tus respuestas.",
