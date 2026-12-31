@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultNewSpaceScreenLayout } from '@hypha-platform/core/space/screen-layout';
 
 /**
  * The dashboard itself, mounted with the layout of a space that never saved
@@ -195,6 +196,15 @@ const DEFAULT_MAIN = [
   'top-signals',
   'ask',
 ];
+const NEW_SPACE_MAIN = [
+  'people',
+  'mission',
+  'stats',
+  'core-contributors',
+  'quests',
+  'top-signals',
+  'ask',
+];
 const DEFAULT_RAIL = ['upcoming-calls', 'liquid-treasury'];
 /** The original widgets, which a saved overview lists as hidden. */
 const LEGACY_SECTIONS = [
@@ -246,7 +256,7 @@ describe('SpaceDashboard default order', () => {
     ['tablet, below the desktop menu', 1100],
     ['phone', 390],
   ])(
-    'keeps Core contributors off the default overview on %s',
+    'keeps Core contributors off the blank-layout overview on %s',
     (_name, width) => {
       const shown = mount(width);
 
@@ -257,6 +267,26 @@ describe('SpaceDashboard default order', () => {
       expect(shown.all).toEqual([...DEFAULT_MAIN, ...DEFAULT_RAIL]);
       expect(shown.coreContributors).toBeNull();
       expect(shown.all).not.toContain('core-contributors');
+    },
+  );
+
+  it.each([
+    ['desktop', 1440],
+    ['tablet, below the desktop menu', 1100],
+    ['phone', 390],
+  ])(
+    'puts Core contributors after the stats cards on a newly created space on %s',
+    (_name, width) => {
+      state.screenLayout = defaultNewSpaceScreenLayout();
+      const shown = mount(width);
+
+      expect(shown.main).toEqual(NEW_SPACE_MAIN);
+      expect(shown.rail).toEqual(DEFAULT_RAIL);
+      expect(shown.all).toEqual([...NEW_SPACE_MAIN, ...DEFAULT_RAIL]);
+      expect(shown.stats?.nextElementSibling).toBe(shown.coreContributors);
+      expect(shown.coreContributors?.getAttribute('data-placement')).toBe(
+        'main',
+      );
     },
   );
 

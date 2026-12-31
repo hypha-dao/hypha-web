@@ -58,10 +58,12 @@ const SCREEN_LABEL_MAX = 48;
 
 /**
  * Parts of the overview. Saved inside `screen_layout`, not a new column.
- * Unset overview (and newly created spaces) uses
- * {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS}. A saved layout that never listed
- * the widgets in {@link EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS} keeps those
- * off until the space opts in.
+ * Unset overview and blank layouts use
+ * {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS}. Newly created spaces use
+ * {@link NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS}, which also shows Core
+ * contributors. A saved layout that never listed the widgets in
+ * {@link EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS} keeps those off until the
+ * space opts in.
  */
 export const SPACE_OVERVIEW_SECTION_KEYS = [
   'people',
@@ -188,11 +190,11 @@ export type SpaceScreenLayout = {
 };
 
 /**
- * Default overview `order` for unset layouts and newly created spaces.
- * Visible main then rail, then the remaining (hidden) sections. Core
- * contributors sits after the stats cards so opt-in uses that slot, but
- * stays hidden until a space lists it. Saved layouts keep their own
- * `order`; this list is only the blank fallback.
+ * Default overview `order` for unset layouts, blank layouts, and newly
+ * created spaces. Visible main then rail, then the remaining (hidden)
+ * sections. Core contributors sits after the stats cards (Members, Quests,
+ * Signals, Agreements). New spaces show it; blank / unconfigured spaces
+ * keep it hidden. Saved layouts keep their own `order`.
  */
 export const DEFAULT_OVERVIEW_ORDER = [
   'people',
@@ -216,15 +218,16 @@ export const DEFAULT_OVERVIEW_ORDER = [
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
 /**
- * Overview for existing / unconfigured spaces and newly created spaces.
+ * Overview for existing / unconfigured spaces (blank `screen_layout` and
+ * unset `overview`). Newly created spaces use
+ * {@link NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS} instead.
  *
  * Main (web + mobile): people, mission, stats, quests, top-signals, ask.
  * Right panel: upcoming-calls, liquid-treasury.
  * Hidden: core-contributors, around, needs, signals, quarter, activity,
  * governance, ecosystem, treasury, token-holdings.
  * Core contributors stays in {@link DEFAULT_OVERVIEW_ORDER} after the stats
- * cards (Members, Quests, Signals, Agreements) so a space that opts in gets
- * that slot. It is off until listed in saved `order` and not in `hidden`.
+ * cards so a space that opts in, or a newly created space, gets that slot.
  * A section is never on both — rail membership removes it from main.
  */
 export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
@@ -259,14 +262,27 @@ export const DEFAULT_OVERVIEW_HIDDEN_MOBILE_SECTIONS: readonly SpaceOverviewSect
   [];
 
 /**
- * Same as {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS}. Kept so callers that
- * distinguished new-space defaults still compile against one layout.
+ * Overview written for a newly created space. Same as
+ * {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS} plus Core contributors after
+ * the stats cards, on web and mobile (empty {@link NEW_SPACE_OVERVIEW_HIDDEN_MOBILE_SECTIONS}).
  */
-export const NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS =
-  DEFAULT_OVERVIEW_VISIBLE_SECTIONS;
+export const NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS = [
+  'people',
+  'mission',
+  'stats',
+  'core-contributors',
+  'quests',
+  'top-signals',
+  'ask',
+  'upcoming-calls',
+  'liquid-treasury',
+] as const satisfies readonly SpaceOverviewSectionKey[];
 
-export const NEW_SPACE_OVERVIEW_HIDDEN_SECTIONS =
-  DEFAULT_OVERVIEW_HIDDEN_SECTIONS;
+export const NEW_SPACE_OVERVIEW_HIDDEN_SECTIONS: readonly SpaceOverviewSectionKey[] =
+  DEFAULT_OVERVIEW_ORDER.filter(
+    (key) =>
+      !(NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS as readonly string[]).includes(key),
+  );
 
 export const NEW_SPACE_OVERVIEW_RAIL_SECTIONS = DEFAULT_OVERVIEW_RAIL_SECTIONS;
 
@@ -291,9 +307,10 @@ export const EXISTING_SPACE_OPT_IN_SCREENS = [
  * later retired). Appending these
  * to `order` would turn them on unless they are treated as hidden until the
  * space lists them in saved `order` and not in `hidden`.
- * Blank / unconfigured spaces and newly created spaces use
- * {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS} instead (those widgets are on,
- * except `core-contributors`, which stays off until a space opts in).
+ * Blank / unconfigured spaces use {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS}
+ * (those widgets are on, except `core-contributors`, which stays off until
+ * a space opts in). Newly created spaces use
+ * {@link NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS} and show Core contributors.
  */
 export const EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS = [
   'mission',
@@ -560,7 +577,7 @@ export function resolveSpaceScreenLabel(
 }
 
 /**
- * Overview defaults for existing / unconfigured spaces and new spaces.
+ * Overview defaults for existing / unconfigured spaces.
  * Used when `screen_layout` is blank or overview was never set.
  */
 export function defaultSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
@@ -574,11 +591,17 @@ export function defaultSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
 }
 
 /**
- * Overview written for a newly created space. Same widgets as an existing
- * space with no saved overview — see {@link defaultSpaceOverviewLayout}.
+ * Overview written for a newly created space. Core contributors is on,
+ * after the stats cards, on web and mobile.
  */
 export function defaultNewSpaceOverviewLayout(): SpaceScreenLayout['overview'] {
-  return defaultSpaceOverviewLayout();
+  return {
+    order: resolveSpaceOverviewOrder([...DEFAULT_OVERVIEW_ORDER]),
+    hidden: [...NEW_SPACE_OVERVIEW_HIDDEN_SECTIONS],
+    rail: [...NEW_SPACE_OVERVIEW_RAIL_SECTIONS],
+    hiddenMobile: [...NEW_SPACE_OVERVIEW_HIDDEN_MOBILE_SECTIONS],
+    labels: {},
+  };
 }
 
 /** True when overview was never configured (missing or empty `{}`). */
