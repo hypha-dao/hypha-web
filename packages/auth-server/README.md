@@ -195,7 +195,7 @@ npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit
 
 For a channel with its own database the operation commands open it with its stored secret, and that read is audited: so
 `operation list` and `operation recheck` need `--yes` too when either database is not on this computer. The source must be
-active. Two databases cannot commit as one: the audit row is stored first, so a row can name a change that was cut off,
+active, unless the channel is revoked. Two databases cannot commit as one: the audit row is stored first, so a row can name a change that was cut off,
 and never the other way round. Run the command again to finish it.
 
 **Client types** (`--auth`), all with grants `authorization_code` + `refresh_token` and PKCE required

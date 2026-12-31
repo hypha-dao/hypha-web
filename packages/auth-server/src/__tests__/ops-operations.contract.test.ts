@@ -6,6 +6,7 @@ import { HYPHA_CHANNEL_ID } from '../client-profiles';
 import {
   addSource,
   createChannel,
+  revokeChannel,
   listStuckOperations,
   purgeOperations,
   recheckOperations,
@@ -578,6 +579,27 @@ run('app operation commands', () => {
       await expect(command(local, { channelSlug })).rejects.toMatchObject({
         message: expect.stringContaining('--yes'),
       });
+  });
+
+  it("a revoked channel's slugs can still be freed", async () => {
+    const channelSlug = 'argonauts';
+    const { id } = await createChannel(ctx, {
+      slug: channelSlug,
+      displayName: 'Argonauts',
+    });
+    await addSource(ctx, { channelSlug, secret: h.TEST_DB_URL!, level: 'L1' });
+    await operation('op_c_kept', { status: 'failed', web3SpaceId: 72 });
+    await claim('op_c_kept', 72, id);
+    await revokeChannel(ctx, { slug: channelSlug });
+    const { rows } = await s.pool.query(
+      'select status from channel_sources where channel_id = $1',
+      [id],
+    );
+    expect(rows).toEqual([{ status: 'suspended' }]);
+    expect(outcomes(await settleOperations(ctx, { channelSlug }))).toEqual({
+      op_c_kept: 'slug_freed',
+    });
+    expect(await slugs()).toEqual([]);
   });
 
   it('purge deletes old ended ones without a Space, and old run-out reservations', async () => {

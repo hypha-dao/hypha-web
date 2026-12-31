@@ -63,10 +63,11 @@ async function withChannel<T>(
   channelSlug: string,
   run: (access: ChannelAccess) => Promise<T>,
 ): Promise<T> {
-  const { rows } = await ctx.pool.query<{ id: string; slug: string }>(
-    'select id, slug from channels where slug = $1',
-    [channelSlug],
-  );
+  const { rows } = await ctx.pool.query<{
+    id: string;
+    slug: string;
+    status: string;
+  }>('select id, slug, status from channels where slug = $1', [channelSlug]);
   const channel = rows[0];
   if (!channel) throw new OpsError('not_found', `no channel "${channelSlug}"`);
   if (channel.id === HYPHA_CHANNEL_ID)
@@ -87,8 +88,9 @@ async function withChannel<T>(
       'not_found',
       `channel "${channel.slug}" has no ${MAIN_SOURCE_PURPOSE} ${DEFAULT_SOURCE_ENVIRONMENT} source`,
     );
-  // As for requests: a source that is not active may be an old copy.
-  if (source.status !== 'active')
+  // As for requests: a source that is not active may be an old copy. Revoking a channel suspends its
+  // source for good, and what it left must still be settled.
+  if (source.status !== 'active' && channel.status !== 'revoked')
     throw new OpsError(
       'invalid',
       `the source of channel "${channel.slug}" is ${source.status}`,
