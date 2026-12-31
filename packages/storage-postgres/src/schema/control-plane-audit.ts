@@ -44,6 +44,8 @@ export const CONTROL_PLANE_AUDIT_ACTIONS = [
   'source.add',
   'source.check',
   'secret.read',
+  'operation.settle',
+  'operation.purge',
   'reconcile.fix',
 ] as const;
 export type ControlPlaneAuditAction =

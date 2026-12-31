@@ -301,6 +301,8 @@ export function SpaceScreenLayoutFields({
         return tSpaces('overviewSectionTopSignals');
       case 'liquid-treasury':
         return tSpaces('overviewSectionLiquidTreasury');
+      case 'core-contributors':
+        return tSpaces('overviewSectionCoreContributors');
       default:
         return key;
     }

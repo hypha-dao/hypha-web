@@ -3,7 +3,8 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  baseSchemaIssueNewToken,
+  baseSchemaIssueNewTokenForm,
+  createIssueNewTokenFormSchema,
   schemaIssueNewToken,
   createAgreementFiles,
   useMe,
@@ -33,6 +34,10 @@ import {
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useTranslations } from 'next-intl';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const ISSUE_TOKEN_RESUBMIT_SEGMENT = 'issue-new-token';
 
@@ -122,92 +127,9 @@ const ISSUE_NEW_TOKEN_ERROR_KEYS: Record<string, string> = {
     'issueNewTokenForm.errors.duplicateWhitelistEntry',
 };
 
-const extendedBaseSchema = baseSchemaIssueNewToken.merge(
-  z.object({
-    label: z.string().optional(),
-  }),
-);
+const extendedBaseSchema = baseSchemaIssueNewTokenForm;
 
-const createFullSchemaIssueNewToken = (tAgreementFlow: any) =>
-  extendedBaseSchema.superRefine((data, ctx) => {
-    if (data.enableLimitedSupply === true) {
-      if (!data.maxSupplyType) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: tAgreementFlow(
-            'issueNewTokenForm.errors.maxSupplyTypeRequired',
-          ),
-          path: ['maxSupplyType'],
-        });
-      }
-
-      if (
-        data.maxSupply === undefined ||
-        data.maxSupply === null ||
-        isNaN(data.maxSupply) ||
-        data.maxSupply <= 0
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: tAgreementFlow(
-            'issueNewTokenForm.errors.maxSupplyLimitedPositiveOrDisable',
-          ),
-          path: ['maxSupply'],
-        });
-      }
-    }
-
-    if (data.enableTokenPrice) {
-      if (!data.referenceCurrency) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: tAgreementFlow(
-            'issueNewTokenForm.errors.referenceCurrencyRequired',
-          ),
-          path: ['referenceCurrency'],
-        });
-      }
-      if (
-        data.tokenPrice === undefined ||
-        data.tokenPrice === null ||
-        isNaN(data.tokenPrice) ||
-        data.tokenPrice <= 0
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: tAgreementFlow(
-            'issueNewTokenForm.errors.tokenPricePositive',
-          ),
-          path: ['tokenPrice'],
-        });
-      }
-    }
-
-    /**
-     * Mutual credit only applies to RegularSpaceToken types — keep this guard
-     * in sync with `useIssueNewTokenOrchestrator` and the UI gating in
-     * `advanced-token-settings.tsx` so a manipulated form can't bypass it.
-     */
-    const isRegularToken = (
-      ['utility', 'credits', 'impact', 'community_currency'] as const
-    ).includes(data.type as never);
-    if (data.enableMutualCredit && isRegularToken) {
-      if (
-        data.defaultCreditLimit === undefined ||
-        data.defaultCreditLimit === null ||
-        isNaN(data.defaultCreditLimit) ||
-        data.defaultCreditLimit <= 0
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: tAgreementFlow(
-            'issueNewTokenForm.errors.creditLimitPositive',
-          ),
-          path: ['defaultCreditLimit'],
-        });
-      }
-    }
-  });
+const createFullSchemaIssueNewToken = createIssueNewTokenFormSchema;
 
 type FormValues = z.infer<typeof extendedBaseSchema>;
 
@@ -359,7 +281,7 @@ export const IssueNewTokenForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('issue-new-token', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -393,7 +315,7 @@ export const IssueNewTokenForm = ({
       authorizedMinters: [],
       spacesForWhitelistResolution: undefined,
       label: tAgreementFlow('labels.issueNewToken'),
-    },
+    }),
     mode: 'onChange',
   });
 
@@ -407,6 +329,11 @@ export const IssueNewTokenForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'issue-new-token',
+    progress === 100 && !isError,
+  );
 
   const { tokens: dbTokens, refetchDbTokens } = useDbTokens();
   const {

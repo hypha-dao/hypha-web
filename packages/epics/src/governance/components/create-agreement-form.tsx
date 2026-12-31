@@ -3,7 +3,7 @@
 import { useForm } from 'react-hook-form';
 import {
   schemaCreateAgreementForm,
-  createAgreementFiles,
+  schemaCollectiveAgreementForm,
   useMe,
   useJwt,
   useCreateAgreementOrchestrator,
@@ -24,13 +24,16 @@ import {
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const COLLECTIVE_AGREEMENT_RESUBMIT_SEGMENT = '';
 
 type FormValues = z.infer<typeof schemaCreateAgreementForm>;
 
-const baseCreateAgreementFormSchema =
-  schemaCreateAgreementForm.extend(createAgreementFiles);
+const baseCreateAgreementFormSchema = schemaCollectiveAgreementForm;
 
 const schemaCreateMemoryForm = baseCreateAgreementFormSchema.refine(
   (data) =>
@@ -101,7 +104,7 @@ export const CreateAgreementForm = ({
 
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('collective-agreement', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -109,7 +112,7 @@ export const CreateAgreementForm = ({
       attachments: undefined,
       spaceId: spaceId ?? undefined,
       creatorId: person?.id,
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -122,6 +125,11 @@ export const CreateAgreementForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'collective-agreement',
+    progress === 100 && !isError,
+  );
 
   const handleCreate = async (data: FormValues) => {
     await createAgreement({

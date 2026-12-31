@@ -34,6 +34,7 @@ vi.mock('../../../common/server/privy-verified-email', () => ({
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
 import { sendDueRsvpEmail, type RsvpEmail } from '../emails';
+import { getRsvpExport } from '../export';
 import { claimRsvpEmail, releaseRsvpEmail } from '../mutations';
 import {
   getMyRsvp,
@@ -444,11 +445,49 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
     await save('guest');
     expect(await mine('stranger')).toEqual({
       hasProfile: false,
+      isOrganiser: false,
       registration: null,
       joinUrl: null,
       calendar: null,
       inviteCode: null,
     });
+  });
+
+  it('exports the RSVPs of one event to its organisers only', async () => {
+    const boss = await addPerson('boss');
+    await addPerson('old', 'old', "now() - interval '1 day'");
+    await addEvent('episode-2');
+    await pool.query(
+      `UPDATE rsvp_events SET organiser_person_ids = $1 WHERE slug = 'episode'`,
+      [[boss]],
+    );
+    await save('boss');
+    await save('old', { ref: 'boss', answers: { why_here: '=1' } });
+    await save('fresh');
+    await save('none');
+    await save('elsewhere', {}, 'episode-2');
+    // A profile made after the RSVP, by a guest who has not come back.
+    await addPerson('fresh');
+
+    const run = (name: string, eventSlug = 'episode') =>
+      getRsvpExport({ eventSlug, sub: `rsvp-test-${name}` }, ctx);
+    const { csv, rows } = valueOf(await run('boss'));
+    expect(rows).toBe(4);
+    const [, ...lines] = csv.trim().split('\r\n');
+    const cells = lines.map((line) => line.slice(1, -1).split('","'));
+    expect(cells.map((row) => [row[2], row[4]])).toEqual([
+      ['rsvp-test-boss@verified.example.test', 'existing'],
+      ['rsvp-test-old@verified.example.test', 'existing'],
+      ['rsvp-test-fresh@verified.example.test', 'new'],
+      ['rsvp-test-none@verified.example.test', 'no profile yet'],
+    ]);
+    expect(cells[1]).toContain("'=1");
+    expect(cells[1]).toContain('boss');
+
+    const refused = { ok: false, error: 'not_organiser' };
+    expect(await run('boss', 'episode-2')).toEqual(refused);
+    expect(await run('old')).toEqual(refused);
+    expect(await run('none')).toEqual(refused);
   });
 
   describe('the emails', () => {

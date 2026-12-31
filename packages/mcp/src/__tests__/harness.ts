@@ -159,6 +159,10 @@ export function makeDeps(
     pipelineUrl: (space) => `https://app.example/en/dho/${space}/pipeline`,
     dealUrl: (space, id) =>
       `https://app.example/en/dho/${space}/pipeline/deal/${id}`,
+    coreContributorUrl: (space, slug) =>
+      `https://app.example/en/dho/${space}/core-contributors/person/${slug}`,
+    proposalDraftUrl: (space, type, id) =>
+      `https://app.example/en/dho/${space}/agreements/create/${type}?draft=${id}`,
     log: (entry) => logs.push(entry),
     ...over,
   };

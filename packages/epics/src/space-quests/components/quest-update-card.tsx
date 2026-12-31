@@ -6,7 +6,7 @@ import {
 } from '@hypha-platform/core/client';
 import { cn } from '@hypha-platform/ui-utils';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import { PersonAvatar } from '../../people/components/person-avatar';
 import {
@@ -15,6 +15,7 @@ import {
   type QuestUpdateListRow,
 } from '../utils/quest-update-detail';
 import { QuestSectionMarkdown } from './quest-section-markdown';
+import { QuestUpdateBody } from './quest-update-body';
 
 function formatClock(iso: string): string {
   const date = new Date(iso);
@@ -23,6 +24,13 @@ function formatClock(iso: string): string {
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+/** The day, for a card that is not under a day heading. */
+function formatDay(iso: string, locale: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
 function ChangeList({ rows }: { rows: readonly QuestUpdateListRow[] }) {
@@ -105,11 +113,21 @@ function ChangeEntry({ entry }: { entry: QuestUpdateDetailEntry }) {
   );
 }
 
-export function QuestUpdateCard({ update }: { update: QuestUpdateRecord }) {
+export function QuestUpdateCard({
+  update,
+  showDate = false,
+}: {
+  update: QuestUpdateRecord;
+  /** The Updates tab groups cards by day. Anywhere else the card names it. */
+  showDate?: boolean;
+}) {
   const t = useTranslations('SpaceQuests');
+  const locale = useLocale();
   const entries = questUpdateDetailEntries(update.change);
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const clock = formatClock(update.createdAt);
+  const day = showDate ? formatDay(update.createdAt, locale) : '';
 
   return (
     <div
@@ -144,14 +162,17 @@ export function QuestUpdateCard({ update }: { update: QuestUpdateRecord }) {
               {update.milestoneLabel || `M${update.milestoneOrder}`}
             </span>
           ) : null}
-          <span className="ml-auto text-[11px] text-neutral-11">
-            {formatClock(update.createdAt)}
+          <span
+            className="ml-auto text-[11px] text-neutral-11"
+            data-testid="quest-update-time"
+          >
+            {day && clock ? `${day} · ${clock}` : clock}
           </span>
         </div>
         <div className="flex min-w-0 items-start justify-between gap-2">
-          <p className="min-w-0 flex-1 text-[13px] text-foreground">
-            {update.text}
-          </p>
+          <div className="min-w-0 flex-1">
+            <QuestUpdateBody text={update.text} />
+          </div>
           {entries.length > 0 ? (
             <button
               type="button"

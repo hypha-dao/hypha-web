@@ -15,10 +15,14 @@ import type {
  * Read from the row and the clock, never stored:
  * - `expired`: pending past its expiry. A new prepare also ends older pending operations by moving
  *   their expiry to now.
- * - `unknown`: signing past its window with no hash reported. The wallet may or may not have sent
- *   it; nothing retries or looks for it, and the person is told to check before trying again.
+ * - `unknown`: signing past its window with no hash reported (`unknown`: the wallet may or may not
+ *   have sent it, and the person is told to check before trying again), or submitted past its end
+ *   and not compared with the chain since (`not_checked`: a check settles it).
+ * - `failed` with `not_reported`: approved 24 hours ago and still no hash.
  *
- * A submitted operation never expires: it is confirmed or failed.
+ * An approved operation ends 24 hours after its approval, whatever happened (`operationEndsAt`): its
+ * slug is free from then on. A submitted one is stored as `failed` (`timed_out`) only by a check that
+ * searched the chain past that time. `failed` is final: nothing looks for the transaction again.
  */
 export type OperationStatus = AppOperationStatus | 'expired' | 'unknown';
 
@@ -26,10 +30,16 @@ export type OperationStatus = AppOperationStatus | 'expired' | 'unknown';
 export const PENDING_TTL_MS = 10 * 60_000;
 /** How long after approval the page has to report the wallet's hash. */
 export const SIGNING_WINDOW_MS = 10 * 60_000;
-/** How long the slug stays reserved for an approved operation whose hash never arrives (#2784). */
+/** How long after its approval an operation ends, and its slug is free for anyone (#2784). */
 export const SLUG_HOLD_MS = 24 * 60 * 60_000;
+/** From how long after the approval of a sent operation the same person may take its slug again. */
+export const SLUG_RETRY_MS = 60 * 60_000;
 
-/** At most this many open operations (pending or signing) per app and person. */
+/** When an approved operation ends. */
+export const operationEndsAt = (approvedAt: Date): Date =>
+  new Date(approvedAt.getTime() + SLUG_HOLD_MS);
+
+/** At most this many open operations (pending, signing or submitted) per app and person. */
 export const MAX_OPEN_OPERATIONS = 5;
 
 export type OperationRow = {
@@ -46,22 +56,57 @@ export type OperationRow = {
   result: AppOperationResult | null;
   errorCode: string | null;
   createdAt: Date;
+  /** When it was last compared with the chain; null before the first time. */
+  checkedAt: Date | null;
 };
 
-export function readOperationStatus(
-  row: Pick<OperationRow, 'status' | 'expiresAt' | 'userOpHash' | 'txHash'>,
+/**
+ * When the row stops being open. A submitted one by its approval, whatever `expiresAt` says: a row
+ * sent while the previous version was still running kept the end of its signing window there.
+ */
+const endOf = (
+  row: Pick<OperationRow, 'status' | 'expiresAt' | 'approvedAt'>,
+): Date =>
+  row.status === 'submitted' && row.approvedAt
+    ? operationEndsAt(row.approvedAt)
+    : row.expiresAt;
+
+type StateRow = Pick<
+  OperationRow,
+  'status' | 'expiresAt' | 'approvedAt' | 'userOpHash' | 'txHash' | 'errorCode'
+>;
+
+/** The state now, from the row and the clock, with the code that explains `unknown` and `failed`. */
+export function readOperationState(
+  row: StateRow,
   now: Date,
-): OperationStatus {
-  const past = now.getTime() >= row.expiresAt.getTime();
-  if (row.status === 'pending' && past) return 'expired';
-  if (row.status === 'signing' && past && !row.userOpHash && !row.txHash)
-    return 'unknown';
-  return row.status;
+): { status: OperationStatus; errorCode: string | null } {
+  const past = now.getTime() >= endOf(row).getTime();
+  if (row.status === 'pending' && past)
+    return { status: 'expired', errorCode: null };
+  if (row.status === 'signing' && past && !row.userOpHash && !row.txHash) {
+    const ended =
+      row.approvedAt !== null &&
+      now.getTime() >= operationEndsAt(row.approvedAt).getTime();
+    return ended
+      ? { status: 'failed', errorCode: 'not_reported' }
+      : { status: 'unknown', errorCode: 'unknown' };
+  }
+  if (row.status === 'submitted' && past)
+    return { status: 'unknown', errorCode: 'not_checked' };
+  return {
+    status: row.status,
+    errorCode: row.status === 'failed' ? row.errorCode : null,
+  };
+}
+
+export function readOperationStatus(row: StateRow, now: Date): OperationStatus {
+  return readOperationState(row, now).status;
 }
 
 /** Statuses that count against the open-operation cap. */
 export function isOpen(status: OperationStatus): boolean {
-  return status === 'pending' || status === 'signing';
+  return status === 'pending' || status === 'signing' || status === 'submitted';
 }
 
 /** Statuses after which nothing more happens. */
@@ -78,16 +123,54 @@ export function isFinal(status: OperationStatus): boolean {
 export const OPERATION_ERROR_MESSAGES: Record<string, string> = {
   unknown:
     'The approval page did not report whether the wallet sent this. Check your wallet activity before trying again.',
+  not_checked:
+    'This was sent, and its result was not checked in time. Check it again.',
+  not_reported:
+    'The wallet never reported whether it sent this, and the time is over. The slug is free again.',
+  timed_out: 'This was not found on chain in time. The slug is free again.',
   slug_taken:
-    'The slug was taken before the Space was saved. The Space exists on chain; ask Hypha to finish it.',
+    'The slug was taken before the Space was saved. The Space exists on chain and is not in Hypha.',
   verification_failed:
     'What happened on chain does not match this operation. Nothing was saved.',
   chain_failed: 'The transaction failed on chain. Nothing was created.',
   space_exists:
     'A Space with this on-chain id is already saved here. Nothing more was saved.',
   write_failed:
-    'The Space was created on chain but could not be saved. Hypha will finish it.',
+    'The Space was created on chain but could not be saved in time. The slug is free again.',
 };
+
+/** The error an operation shows for its code, or null without one. */
+export function operationError(
+  errorCode: string | null,
+): { code: string; message: string } | null {
+  return errorCode
+    ? {
+        code: errorCode,
+        message: OPERATION_ERROR_MESSAGES[errorCode] ?? 'The operation failed.',
+      }
+    : null;
+}
+
+/**
+ * Something the app can do with the operation now, as Siren describes actions (`name`, `method`,
+ * `href`). `href` is a path on the API's own origin, without the host. A hint, never a permission:
+ * the server checks everything again on each call.
+ */
+export type OperationAction = { name: 'check'; method: 'POST'; href: string };
+
+/** `check` while the chain can still change the answer: sent, and not settled. */
+export function operationActions(
+  row: StateRow & Pick<OperationRow, 'id'>,
+): OperationAction[] {
+  if (row.status !== 'submitted') return [];
+  return [
+    {
+      name: 'check',
+      method: 'POST',
+      href: `/api/v2/operations/${encodeURIComponent(row.id)}/check`,
+    },
+  ];
+}
 
 /** The operation as an app sees it: no person id, no hash of its own request. */
 export type OperationView = {
@@ -97,9 +180,13 @@ export type OperationView = {
   input: Record<string, unknown>;
   /** The Hypha page where the person approves and signs it. */
   approvalUrl: string;
-  /** Until when it can be approved (pending), or the hash can arrive (signing); else null. */
+  /** Until when it can be approved (pending) or is waited for (signing, submitted); else null. */
   expiresAt: string | null;
   createdAt: string;
+  /** When Hypha last compared it with the chain: what is shown may be older than the chain. */
+  checkedAt: string | null;
+  /** What can be done with it now; empty when nothing can. */
+  actions: OperationAction[];
   txHash: string | null;
   result: { spaceSlug: string; web3SpaceId: number } | null;
   error: { code: string; message: string } | null;
@@ -129,21 +216,17 @@ export function viewOperation(
     channelSlug: string;
   },
 ): OperationView {
-  const status = readOperationStatus(row, now);
-  const errorCode =
-    status === 'unknown'
-      ? 'unknown'
-      : status === 'failed'
-      ? row.errorCode
-      : null;
+  const { status, errorCode } = readOperationState(row, now);
   return {
     id: row.id,
     type: row.type,
     status,
     input: row.input,
     approvalUrl: approvalUrlOf(approvalBase, channelSlug, row.id),
-    expiresAt: isOpen(status) ? row.expiresAt.toISOString() : null,
+    expiresAt: isOpen(status) ? endOf(row).toISOString() : null,
     createdAt: row.createdAt.toISOString(),
+    checkedAt: row.checkedAt?.toISOString() ?? null,
+    actions: operationActions(row),
     txHash: row.txHash,
     result:
       status === 'confirmed' && row.result?.spaceSlug
@@ -152,12 +235,6 @@ export function viewOperation(
             web3SpaceId: row.result.web3SpaceId,
           }
         : null,
-    error: errorCode
-      ? {
-          code: errorCode,
-          message:
-            OPERATION_ERROR_MESSAGES[errorCode] ?? 'The operation failed.',
-        }
-      : null,
+    error: operationError(errorCode),
   };
 }

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import {
+  findBoundRoomIds as findBoundRoomIdsQuery,
   findPersonMatrixAccount as findPersonMatrixAccountQuery,
   findPersonMatrixLinks as findPersonMatrixLinksQuery,
   findRoomBindings as findRoomBindingsQuery,
@@ -35,6 +36,14 @@ export function findRoomBindings(
   input: Parameters<typeof findRoomBindingsQuery>[0],
 ) {
   return findRoomBindingsQuery(input, { db: connectionFor(request) });
+}
+
+/** Which of these rooms any record points at. */
+export function findBoundRoomIds(
+  request: DataRequest,
+  input: Parameters<typeof findBoundRoomIdsQuery>[0],
+) {
+  return findBoundRoomIdsQuery(input, { db: connectionFor(request) });
 }
 
 /** The person's Matrix accounts, by person id (the account id never leaves the data layer). */

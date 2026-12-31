@@ -262,6 +262,88 @@ export const PROPOSAL_CATALOG: Record<string, ProposalCatalogEntry> = {
     ],
   }),
 
+  core_contributor: entry({
+    key: 'core_contributor',
+    documentLabel: 'Core Contributor',
+    templateSegment: 'core-contributor',
+    createPath: 'agreements/create/core-contributor',
+    summary: 'Propose a named core contributor role for a space member.',
+    source: 'create_proposal',
+    prepareStrategy: 'prepare_governance_proposal',
+    onChain: true,
+    discoveryIntro:
+      'Collect the member, role title, duration, time commitment (percent of full time, 1 to 100), expected compensation (tokens and period), and responsibilities.',
+    optionalFields: [
+      {
+        key: 'recipient',
+        label: 'Member wallet',
+        required: false,
+        description: 'Space member who will hold the role.',
+        fieldType: 'address',
+        formSection: 'payouts',
+      },
+      {
+        key: 'role_title',
+        label: 'Role title',
+        required: false,
+        description: 'Name of the core contributor role.',
+        fieldType: 'string',
+        formSection: 'basics',
+      },
+      {
+        key: 'duration_value',
+        label: 'Duration value',
+        required: false,
+        description: 'How long the role lasts (whole number).',
+        fieldType: 'number',
+        formSection: 'basics',
+      },
+      {
+        key: 'duration_unit',
+        label: 'Duration unit',
+        required: false,
+        description: 'days, weeks, months, or years.',
+        fieldType: 'string',
+        formSection: 'basics',
+      },
+      {
+        key: 'time_commitment_percent',
+        label: 'Time commitment',
+        required: false,
+        description:
+          'Share of full time the role takes: a whole number from 1 to 100 (percent). The form requires it before Publish.',
+        fieldType: 'percent',
+        formSection: 'basics',
+      },
+      {
+        key: 'compensation_period',
+        label: 'Compensation period',
+        required: false,
+        description: 'week, month, quarter, year, or one_time.',
+        fieldType: 'string',
+        formSection: 'payouts',
+      },
+      {
+        key: 'payouts',
+        label: 'Expected compensation tokens',
+        required: false,
+        description:
+          'Array of { amount, token } objects (token amounts the member expects). A JSON string of that array is also accepted.',
+        fieldType: 'string',
+        formSection: 'payouts',
+      },
+      {
+        key: 'responsibilities',
+        label: 'Responsibilities',
+        required: false,
+        description: 'List of responsibilities for the role.',
+        fieldType: 'string',
+        formSection: 'basics',
+      },
+      ...governancePluginFields,
+    ],
+  }),
+
   pay_expenses: entry({
     key: 'pay_expenses',
     documentLabel: 'Expenses',

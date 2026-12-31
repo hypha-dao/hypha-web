@@ -34,7 +34,7 @@ function DealNoteLink({
  * Same look as a signal description. Every block needs a style here: the CSS
  * reset renders an unstyled heading or quote as body text.
  */
-const DEAL_NOTE_COMPONENTS = {
+export const DEAL_NOTE_COMPONENTS = {
   ...SIGNAL_DESCRIPTION_COMPONENTS,
   a: DealNoteLink,
 };

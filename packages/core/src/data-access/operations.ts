@@ -13,7 +13,9 @@ import {
   recordUserOpHash as recordUserOpHashQuery,
   recordWalletError as recordWalletErrorQuery,
   rejectOperation as rejectOperationQuery,
-  saveSearchBlock as saveSearchBlockQuery,
+  noteWriteFailure as noteWriteFailureQuery,
+  saveCheck as saveCheckQuery,
+  selectEarlierTries as selectEarlierTriesQuery,
   selectOperationById as selectOperationByIdQuery,
 } from '../app-operations/server/approval-store';
 import { connectionFor } from './connection';
@@ -56,6 +58,13 @@ export function selectOperationById(request: DataRequest, id: string) {
   return selectOperationByIdQuery(id, { db: connectionFor(request) });
 }
 
+export function selectEarlierTries(
+  request: DataRequest,
+  where: Parameters<typeof selectEarlierTriesQuery>[0],
+) {
+  return selectEarlierTriesQuery(where, { db: connectionFor(request) });
+}
+
 export function claimOperationForSigning(
   request: DataRequest,
   where: Parameters<typeof claimForSigningQuery>[0],
@@ -96,12 +105,20 @@ export function failOperation(
   return failOperationQuery(id, value, { db: connectionFor(request) });
 }
 
-export function saveOperationSearchBlock(
+export function noteOperationWriteFailure(
   request: DataRequest,
   id: string,
-  block: number,
+  failure: Parameters<typeof noteWriteFailureQuery>[1],
 ) {
-  return saveSearchBlockQuery(id, block, { db: connectionFor(request) });
+  return noteWriteFailureQuery(id, failure, { db: connectionFor(request) });
+}
+
+export function saveOperationCheck(
+  request: DataRequest,
+  id: string,
+  check: Parameters<typeof saveCheckQuery>[1],
+) {
+  return saveCheckQuery(id, check, { db: connectionFor(request) });
 }
 
 export function confirmSpaceCreate(

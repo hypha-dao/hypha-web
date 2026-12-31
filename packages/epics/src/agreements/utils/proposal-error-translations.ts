@@ -74,6 +74,33 @@ const PROPOSAL_ERROR_KEY_MAP: Record<string, string> = {
   'Please select a member to remove': 'proposalErrors.selectMemberToRemove',
   'Invalid wallet address': 'proposalErrors.invalidWalletAddress',
   'Please select a member.': 'proposalErrors.selectMember',
+  'Please add the member who will hold this role':
+    'proposalErrors.selectMember',
+  'Please name the role.': 'plugins.coreContributor.errors.roleTitleRequired',
+  'Please enter a duration.': 'plugins.coreContributor.errors.durationRequired',
+  'Duration must be a whole number.':
+    'plugins.coreContributor.errors.durationWhole',
+  'Duration must be at least 1.': 'plugins.coreContributor.errors.durationMin',
+  'Please choose a duration unit.':
+    'plugins.coreContributor.errors.durationUnitRequired',
+  'Please enter a time commitment.':
+    'plugins.coreContributor.errors.timeCommitmentRequired',
+  'Time commitment must be a number.':
+    'plugins.coreContributor.errors.timeCommitmentNumber',
+  'Time commitment must be a whole number.':
+    'plugins.coreContributor.errors.timeCommitmentWhole',
+  'Time commitment must be at least 1%.':
+    'plugins.coreContributor.errors.timeCommitmentMin',
+  'Time commitment must be 100% or less.':
+    'plugins.coreContributor.errors.timeCommitmentMax',
+  'Please choose how often compensation is paid.':
+    'plugins.coreContributor.errors.frequencyRequired',
+  'Please choose the period this compensation covers.':
+    'plugins.coreContributor.errors.periodRequired',
+  'Please add a responsibility.':
+    'plugins.coreContributor.errors.responsibilityRequired',
+  'Add at least one responsibility.':
+    'plugins.coreContributor.errors.responsibilitiesMin',
   'Invalid member address.': 'proposalErrors.invalidMemberAddress',
   'Please specify a positive number of tokens.':
     'proposalErrors.positiveTokenNumberRequired',

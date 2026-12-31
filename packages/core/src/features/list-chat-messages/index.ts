@@ -7,22 +7,36 @@ import { failure, type Failure } from '../../access/failure';
 import { isHyphaBotMatrixIdentity } from '../../matrix/matrix-member-display';
 import { filterChatsBySpaceGrants } from '../messages/grants';
 import {
+  chatMemberIds,
   inspectJoinedChat,
   MESSAGES_CONCURRENCY,
-  MESSAGES_ROOM_CAP,
+  MESSAGES_SYNCED_CONCURRENCY,
   type RawChat,
 } from '../messages/inspect';
-import { mapLimited } from '../messages/map-limited';
 import { chatPersonOf, chatTitle } from '../messages/people';
 import {
+  isQuietIn,
   readRoomWindow,
   MESSAGES_READ_MAX,
   type WindowMessage,
 } from '../messages/read-window';
+import {
+  boundedReads,
+  mapRooms,
+  MESSAGES_INSPECT_BUDGET_MS,
+  MESSAGES_READ_BUDGET_MS,
+  readErrorFields,
+  type MessagesReadStep,
+} from '../messages/room-reads';
 import { requirePersonChatSession } from '../messages/session';
 import {
+  isFiltered,
+  kindFilter,
+  readInboxRooms,
+  SYNC_MESSAGES_PER_ROOM,
+} from '../messages/snapshot';
+import {
   EMPTY_INBOX,
-  matchesInboxContext,
   type ChatPlace,
   type MessagesInboxContextFilter,
   type MessagesInboxKind,
@@ -41,11 +55,12 @@ import {
 
 export const CHAT_MESSAGES_PAGE_MAX = 50;
 /**
- * Floor for the per-room history scan on an unscoped read. Splitting
+ * Floor for the messages kept per room on an unscoped read. Splitting
  * `MESSAGES_READ_MAX` evenly across hundreds of inbox rooms would otherwise
  * leave only 1–2 events per room and hide conversations the user can see.
+ * `/sync` already brings this many.
  */
-export const MESSAGES_PER_ROOM_MIN = 25;
+export const MESSAGES_PER_ROOM_MIN = SYNC_MESSAGES_PER_ROOM;
 
 export type ChatMessageCursor = {
   sentAtMs: number;
@@ -85,6 +100,7 @@ export type ChatMessageItem = {
 export type ListChatMessagesData = {
   items: ChatMessageItem[];
   nextAfter: ChatMessageCursor | null;
+  /** True when messages may be missing: a read cap was hit, or some rooms could not be read. */
   truncated: boolean;
   since: string;
   until: string;
@@ -136,6 +152,7 @@ export async function listChatMessages(
   ctx: ReadCtx,
   { environment, now = () => Date.now() }: ListChatMessagesDeps,
 ): Promise<{ ok: true; data: ListChatMessagesData } | Failure> {
+  const startedMs = Date.now();
   const opened = await requirePersonChatSession(ctx, environment);
   if (!opened.ok) return opened;
   if (
@@ -148,7 +165,15 @@ export async function listChatMessages(
       field: 'lookbackHours',
     });
   }
-  const { person, session } = opened.data;
+  const { person, matrixUserId } = opened.data;
+  const session = boundedReads(
+    opened.data.session,
+    startedMs + MESSAGES_READ_BUDGET_MS,
+  );
+  // Classifying a large inbox must leave time to read messages; one named chat needs no split.
+  const inspectSession = input.roomId
+    ? session
+    : boundedReads(opened.data.session, startedMs + MESSAGES_INSPECT_BUDGET_MS);
   const mine = new Set(person.matrixUserIds);
   const at = now();
   const window: TimeWindow = input.after
@@ -159,76 +184,114 @@ export async function listChatMessages(
       field: 'until',
     });
   }
+  const roomLog = '[features] list chat messages room reads failed';
+  let step: MessagesReadStep = 'joined_rooms';
   try {
     const joined = await session.joinedRooms();
-    let targetIds: string[];
-    let includeArchived = false;
-    if (input.roomId) {
-      if (!joined.includes(input.roomId)) {
-        return failure('not_found', 'Chat not found');
-      }
-      targetIds = [input.roomId];
-      includeArchived = true;
-    } else if (input.after) {
-      // Keep rooms that paging already started; a newly joined room must not
-      // take a slot in the 500-room cap and drop a chat still waiting.
-      targetIds = joined;
-    } else {
-      targetIds = joined.slice(0, MESSAGES_ROOM_CAP);
+    if (input.roomId && !joined.includes(input.roomId)) {
+      return failure('not_found', 'Chat not found');
     }
 
+    step = 'inbox';
     const caller = ctx.actor;
+    const wanted = kindFilter(input);
+    // One named chat costs a few requests: no need to ask about every room.
+    const rooms = input.roomId
+      ? null
+      : await readInboxRooms(ctx, {
+          session,
+          self: matrixUserId,
+          joined,
+          wanted,
+          // Keep rooms that paging already started; a newly joined room must not
+          // take a slot in the 500-room cap and drop a chat still waiting.
+          keepAll: input.after !== undefined,
+          log: roomLog,
+        });
+    const snapshot = rooms?.snapshot;
     const inbox =
-      caller.kind === 'user'
+      rooms?.inbox ??
+      (caller.kind === 'user'
         ? await getMessageInboxContext(ctx, {
             memberId: caller.person.id,
             walletAddress: caller.address,
-            joinedRoomIds: targetIds,
+            joinedRoomIds: [input.roomId!],
             strictMemberSpaces: true,
           })
-        : EMPTY_INBOX;
+        : EMPTY_INBOX);
+    // A room `/sync` shows to be silent in the window has no message to add.
+    const isQuiet = (roomId: string) =>
+      isQuietIn(snapshot?.recent(roomId), window);
+    const targetIds = rooms?.roomIds ?? [input.roomId!];
+    const chatSession = rooms ? rooms.over(session) : session;
 
-    const inspected = await mapLimited(
+    // A named chat is the only room here, so its failure is the failure of the read.
+    step = 'inspect';
+    const classifySession = rooms ? rooms.over(inspectSession) : session;
+    const inspected = await mapRooms(
       targetIds,
-      MESSAGES_CONCURRENCY,
+      {
+        concurrency: rooms?.synced
+          ? MESSAGES_SYNCED_CONCURRENCY
+          : MESSAGES_CONCURRENCY,
+        step,
+        log: roomLog,
+      },
       (roomId) =>
-        inspectJoinedChat(session, roomId, {
-          includeArchived,
+        inspectJoinedChat(classifySession, roomId, {
+          includeArchived: input.roomId !== undefined,
           request: ctx,
           inbox,
           now: at,
           matchListVisibility: !input.roomId,
           selfIds: person.matrixUserIds,
+          wanted,
+          snapshot,
+          deferMembers: !input.roomId,
+          skipRequests: isQuiet,
         }),
     );
-    let chats = inspected.filter((chat): chat is RawChat => chat !== null);
+    let chats = inspected.results.filter(
+      (chat): chat is RawChat => chat !== null,
+    );
+    step = 'grants';
     const granted = await filterChatsBySpaceGrants(chats, inbox, ctx);
     if (!granted.ok) return granted;
     chats = granted.chats;
-    if (input.kind) chats = chats.filter((chat) => chat.kind === input.kind);
-    if (input.context) {
-      chats = chats.filter((chat) =>
-        matchesInboxContext(chat.kind, input.context),
-      );
-    }
     if (input.roomId && chats.length === 0) {
       return failure('not_found', 'Chat not found');
+    }
+    if (chats.length === 0 && inspected.partial && isFiltered(input)) {
+      // The chats asked for may be among the rooms that could not be read. Chats that were read and
+      // have no message in the window are an empty result instead.
+      return failure(
+        'access_check_failed',
+        'The messages could not be read right now.',
+      );
     }
 
     const perRoom = input.after
       ? Math.max(1, Math.min(MESSAGES_READ_MAX, input.after.perRoom))
-      : perRoomBudget(chats.length);
-    let truncated = !input.roomId && joined.length > MESSAGES_ROOM_CAP;
+      : perRoomBudget(chats.filter((chat) => !isQuiet(chat.roomId)).length);
+    let truncated = inspected.partial || rooms?.capped === true;
     const collected: WindowMessage[] = [];
-    const reads = await mapLimited(
+    step = 'read';
+    const reads = await mapRooms(
       chats,
-      MESSAGES_CONCURRENCY,
+      { concurrency: MESSAGES_CONCURRENCY, step, log: roomLog },
       async (chat) => ({
         chat,
-        ...(await readRoomWindow(session, chat.roomId, window, perRoom)),
+        ...(await readRoomWindow(
+          session,
+          chat.roomId,
+          window,
+          perRoom,
+          snapshot?.recent(chat.roomId),
+        )),
       }),
     );
-    for (const read of reads) {
+    if (reads.partial) truncated = true;
+    for (const read of reads.results) {
       collected.push(...read.messages);
       if (read.truncated) truncated = true;
     }
@@ -261,10 +324,34 @@ export async function listChatMessages(
     const page = capped.slice(0, pageSize);
     const chatsById = new Map(chats.map((chat) => [chat.roomId, chat]));
 
+    step = 'people';
+    // Members only name a direct chat here, so they are read for the chats of this page alone.
+    const membersOf = new Map<string, string[]>();
+    const unread: string[] = [];
+    for (const roomId of new Set(page.map((message) => message.roomId))) {
+      const memberIds = chatsById.get(roomId)?.memberIds;
+      if (memberIds) membersOf.set(roomId, memberIds);
+      else unread.push(roomId);
+    }
+    const members = await mapRooms(
+      unread,
+      {
+        concurrency: MESSAGES_CONCURRENCY,
+        step,
+        log: roomLog,
+        allMayFail: true,
+      },
+      async (roomId) => ({
+        roomId,
+        ids: await chatMemberIds(chatSession, roomId),
+      }),
+    );
+    // The messages were read: a chat whose members were not only goes without its title.
+    for (const { roomId, ids } of members.results) membersOf.set(roomId, ids);
     const accounts = await selectMatrixAccountPeople(ctx, {
       matrixUserIds: [
         ...new Set([
-          ...chats.flatMap((chat) => chat.memberIds),
+          ...[...membersOf.values()].flat(),
           ...page.flatMap((message) => [
             message.sender,
             ...mentionedAccounts(message.body),
@@ -273,7 +360,9 @@ export async function listChatMessages(
       ],
     });
     const peopleOf = (chat: RawChat) =>
-      chat.memberIds.map((id) => chatPersonOf(accounts.get(id), mine.has(id)));
+      (membersOf.get(chat.roomId) ?? []).map((id) =>
+        chatPersonOf(accounts.get(id), mine.has(id)),
+      );
     const nameOf = (id: string) =>
       isHyphaBotMatrixIdentity(id)
         ? 'Hypha'
@@ -351,7 +440,8 @@ export async function listChatMessages(
     };
   } catch (error) {
     console.error('[features] list chat messages failed', {
-      error: error instanceof Error ? error.name : 'unknown',
+      step,
+      ...readErrorFields(error),
     });
     return failure(
       'access_check_failed',

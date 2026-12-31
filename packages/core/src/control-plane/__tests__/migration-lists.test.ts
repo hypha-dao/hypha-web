@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import {
   CHANNEL_GRANT_CEILING_SCOPES,
@@ -23,7 +24,13 @@ import {
   HYPHA_CHANNEL_SLUG,
   RESERVED_CHANNEL_SLUGS,
   SOURCE_ENVIRONMENT_PATTERN,
+  appOperations,
+  spaceCoreContributors,
 } from '@hypha-platform/storage-postgres';
+import {
+  CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX,
+  CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN,
+} from '../../space-core-contributors/constants';
 
 /**
  * The hand-written migration and the Drizzle schema describe the same tables: the closed lists
@@ -192,7 +199,9 @@ describe('migration 0115 matches the Drizzle schema', () => {
         (scope) =>
           scope !== 'spaces:create' &&
           scope !== 'compass:write' &&
-          scope !== 'pipeline:write',
+          scope !== 'pipeline:write' &&
+          scope !== 'core-contributors:write' &&
+          scope !== 'proposals:write',
       ),
     );
   });
@@ -214,7 +223,11 @@ describe('migration 0125 matches the Drizzle schema', () => {
       ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
     ).toEqual(
       CHANNEL_GRANT_CEILING_SCOPES.filter(
-        (scope) => scope !== 'compass:write' && scope !== 'pipeline:write',
+        (scope) =>
+          scope !== 'compass:write' &&
+          scope !== 'pipeline:write' &&
+          scope !== 'core-contributors:write' &&
+          scope !== 'proposals:write',
       ),
     );
   });
@@ -239,7 +252,10 @@ describe('migration 0129 matches the Drizzle schema', () => {
       ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
     ).toEqual(
       CHANNEL_GRANT_CEILING_SCOPES.filter(
-        (scope) => scope !== 'pipeline:write',
+        (scope) =>
+          scope !== 'pipeline:write' &&
+          scope !== 'core-contributors:write' &&
+          scope !== 'proposals:write',
       ),
     );
   });
@@ -261,8 +277,146 @@ describe('migration 0131 matches the Drizzle schema', () => {
     'utf8',
   );
 
-  it('lists the same grant ceiling scopes', () => {
+  it('0131 lists the ceiling scopes of its time, before core-contributors:write', () => {
     const ceiling = pipelineCeilingSql.match(
+      /"scope_ceiling" <@ ARRAY\[([^\]]+)\]/,
+    );
+    expect(ceiling).not.toBeNull();
+    expect(
+      ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
+    ).toEqual(
+      CHANNEL_GRANT_CEILING_SCOPES.filter(
+        (scope) =>
+          scope !== 'core-contributors:write' && scope !== 'proposals:write',
+      ),
+    );
+  });
+
+  it('is in the migration journal', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string }[] };
+    expect(
+      journal.entries.find((item) => item.tag === TAG_PIPELINE_CEILING)?.idx,
+    ).toBe(131);
+  });
+});
+
+describe('migration 0144 matches the Drizzle schema', () => {
+  const TAG_CORE_CONTRIBUTOR_ACTIVITY = '0144_core_contributor_activity';
+  const activitySql = readFileSync(
+    path.join(MIGRATIONS, `${TAG_CORE_CONTRIBUTOR_ACTIVITY}.sql`),
+    'utf8',
+  );
+
+  it('0144 lists the ceiling scopes of its time, before proposals:write', () => {
+    const ceiling = activitySql.match(/"scope_ceiling" <@ ARRAY\[([^\]]+)\]/);
+    expect(ceiling).not.toBeNull();
+    expect(
+      ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
+    ).toEqual(
+      CHANNEL_GRANT_CEILING_SCOPES.filter(
+        (scope) => scope !== 'proposals:write',
+      ),
+    );
+  });
+
+  it('is in the migration journal', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string }[] };
+    expect(
+      journal.entries.find((item) => item.tag === TAG_CORE_CONTRIBUTOR_ACTIVITY)
+        ?.idx,
+    ).toBe(144);
+  });
+});
+
+describe('migration 0145 adds the core contributor time commitment', () => {
+  const TAG_TIME_COMMITMENT = '0145_core_contributor_time_commitment';
+  const timeCommitmentSql = readFileSync(
+    path.join(MIGRATIONS, `${TAG_TIME_COMMITMENT}.sql`),
+    'utf8',
+  );
+  /** The statements the migrator runs: comment lines are not sent. */
+  const statements = timeCommitmentSql
+    .split('--> statement-breakpoint')
+    .map((statement) =>
+      statement
+        .split('\n')
+        .filter((line) => !line.trimStart().startsWith('--'))
+        .join('\n')
+        .trim(),
+    );
+  const journal = JSON.parse(
+    readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+  ) as { entries: { idx: number; tag: string; when: number }[] };
+
+  it('adds one nullable column with no default, so existing roles keep no value', () => {
+    expect(statements[0]).toBe(
+      'ALTER TABLE "space_core_contributors" ADD COLUMN IF NOT EXISTS "time_commitment_percent" integer;',
+    );
+    expect(spaceCoreContributors.timeCommitmentPercent.name).toBe(
+      'time_commitment_percent',
+    );
+    expect(spaceCoreContributors.timeCommitmentPercent.notNull).toBe(false);
+    expect(spaceCoreContributors.timeCommitmentPercent.hasDefault).toBe(false);
+  });
+
+  it('checks the same bounds as the app, and lets NULL through', () => {
+    expect(statements).toHaveLength(2);
+    expect(statements[1]).toContain(
+      `ADD CONSTRAINT "space_core_contributors_time_commitment_percent_check" CHECK ("time_commitment_percent" IS NULL OR "time_commitment_percent" BETWEEN ${CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN} AND ${CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX});`,
+    );
+    expect(CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MIN).toBe(1);
+    expect(CORE_CONTRIBUTOR_TIME_COMMITMENT_PERCENT_MAX).toBe(100);
+    // Safe to run again: a constraint that is already there is left alone.
+    expect(statements[1]).toMatch(/^DO \$\$ BEGIN/);
+    expect(statements[1]).toContain('WHEN duplicate_object THEN null;');
+  });
+
+  it('only adds: it drops, rewrites and backfills nothing', () => {
+    const sent = statements.join('\n');
+    expect(sent).not.toMatch(
+      /\b(DROP|DELETE|UPDATE|TRUNCATE|RENAME|NOT NULL)\b/i,
+    );
+    expect(sent).not.toMatch(/\bALTER COLUMN\b/i);
+    expect(sent.match(/ADD COLUMN/g)).toHaveLength(1);
+  });
+
+  it('is the journal entry after 0144, with a later time', () => {
+    const entry = journal.entries.find(
+      (item) => item.tag === TAG_TIME_COMMITMENT,
+    );
+    const previous = journal.entries.find(
+      (item) => item.tag === '0144_core_contributor_activity',
+    );
+    expect(entry?.idx).toBe(145);
+    expect(previous?.idx).toBe(144);
+    expect(entry!.when).toBeGreaterThan(previous!.when);
+    // Drizzle applies by `when`: every earlier entry is older.
+    for (const item of journal.entries) {
+      if (item.idx >= entry!.idx) continue;
+      expect(item.when).toBeLessThan(entry!.when);
+    }
+  });
+
+  it('is listed once: no duplicate or reapply of the time commitment', () => {
+    expect(
+      journal.entries.filter((item) => item.tag.includes('time_commitment')),
+    ).toHaveLength(1);
+  });
+});
+
+describe('migration 0146 matches the Drizzle schema', () => {
+  const TAG_PROPOSAL_DRAFTS = '0146_proposal_drafts';
+  const proposalDraftsSql = readFileSync(
+    path.join(MIGRATIONS, `${TAG_PROPOSAL_DRAFTS}.sql`),
+    'utf8',
+  );
+
+  it('lists the same grant ceiling scopes', () => {
+    const ceiling = proposalDraftsSql.match(
       /"scope_ceiling" <@ ARRAY\[([^\]]+)\]/,
     );
     expect(ceiling).not.toBeNull();
@@ -276,8 +430,8 @@ describe('migration 0131 matches the Drizzle schema', () => {
       readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
     ) as { entries: { idx: number; tag: string }[] };
     expect(
-      journal.entries.find((item) => item.tag === TAG_PIPELINE_CEILING)?.idx,
-    ).toBe(131);
+      journal.entries.find((item) => item.tag === TAG_PROPOSAL_DRAFTS)?.idx,
+    ).toBe(146);
   });
 });
 
@@ -369,8 +523,8 @@ describe('migration 0135 matches the Drizzle schema', () => {
   });
 });
 
-describe('migration 0137 matches the Drizzle schema', () => {
-  const TAG_UPDATES = '0137_control_plane_audit_update_actions';
+describe('migration 0141 matches the Drizzle schema', () => {
+  const TAG_UPDATES = '0141_control_plane_audit_operation_actions';
 
   it('lists the same audit actions as the schema', () => {
     const updatesSql = readFileSync(
@@ -387,7 +541,33 @@ describe('migration 0137 matches the Drizzle schema', () => {
       readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
     ) as { entries: { idx: number; tag: string }[] };
     expect(journal.entries.find((item) => item.tag === TAG_UPDATES)?.idx).toBe(
-      137,
+      141,
     );
+  });
+});
+
+describe('migration 0142 matches the Drizzle schema', () => {
+  const TAG_INDEX = '0142_app_operations_person_created_index';
+
+  it('creates the index the schema names and is in the migration journal', () => {
+    const indexSql = readFileSync(
+      path.join(MIGRATIONS, `${TAG_INDEX}.sql`),
+      'utf8',
+    );
+    const name =
+      /^CREATE INDEX IF NOT EXISTS "(\w+)" ON "app_operations"/m.exec(
+        indexSql,
+      )?.[1];
+    expect(name).toBeDefined();
+    expect(
+      getTableConfig(appOperations).indexes.map((i) => i.config.name),
+    ).toContain(name);
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; when: number; tag: string }[] };
+    const entry = journal.entries.find((item) => item.tag === TAG_INDEX)!;
+    expect(entry.idx).toBe(142);
+    for (const earlier of journal.entries.filter((e) => e.idx < entry.idx))
+      expect(entry.when).toBeGreaterThan(earlier.when);
   });
 });

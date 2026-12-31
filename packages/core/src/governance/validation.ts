@@ -986,6 +986,13 @@ export const schemaCreateAgreementForm = z.object({
   recipient: schemaProposeContribution.shape.recipient,
   payouts: schemaProposeContribution.shape.payouts,
   paymentSchedule: paymentScheduleSchema.optional(),
+  roleTitle: z.string().optional(),
+  durationValue: z.coerce.number().optional(),
+  durationUnit: z.string().optional(),
+  timeCommitmentPercent: z.coerce.number().optional(),
+  frequency: z.string().optional(),
+  compensationPeriod: z.string().optional(),
+  responsibilities: z.array(z.object({ text: z.string() })).optional(),
 });
 
 export const schemaCreateProposalWeb3 = z.object({

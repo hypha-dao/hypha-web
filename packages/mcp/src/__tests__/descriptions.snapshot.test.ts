@@ -50,6 +50,11 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_pipeline_config',
       'hypha_list_deals',
       'hypha_get_deal',
+      'hypha_list_core_contributors',
+      'hypha_list_core_contributor_updates',
+      'hypha_list_proposal_types',
+      'hypha_list_proposal_drafts',
+      'hypha_get_proposal_draft',
     ]);
   });
 
@@ -81,8 +86,12 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_create_deal',
       'hypha_update_deal',
       'hypha_delete_deal',
+      'hypha_post_core_contributor_update',
+      'hypha_create_proposal_draft',
+      'hypha_update_proposal_draft',
+      'hypha_delete_proposal_draft',
     ]);
-    expect(names).toHaveLength(42);
+    expect(names).toHaveLength(51);
   });
 
   it('with writes off, every tool is read-only and closed-world', async () => {
@@ -158,6 +167,11 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_create_deal',
       'hypha_update_deal',
       'hypha_delete_deal',
+      'hypha_list_core_contributors',
+      'hypha_list_core_contributor_updates',
+      'hypha_post_core_contributor_update',
+      'hypha_list_proposal_drafts',
+      'hypha_create_proposal_draft',
     ]) {
       expect(tools.find((t) => t.name === name)?.description, name).toMatch(
         /never guess a slug/i,

@@ -3,6 +3,22 @@
 Every change to `index.ts` in this folder needs a `DESCRIPTIONS_VERSION` bump, a snapshot
 update and a line here (K31).
 
+## 1.34.0
+
+- Proposal drafts: a draft is the create form of one proposal type, saved for the signed-in person and visible only to them. New read tools `hypha_list_proposal_types` (every proposal type; with `proposalType`, that type’s fields read from the create form’s own rules), `hypha_list_proposal_drafts` (the person’s own drafts, optional `spaceSlug` and `proposalType`) and `hypha_get_proposal_draft`. New write tools, offered only while writes are on and with the new scope `proposals:write`: `hypha_create_proposal_draft`, `hypha_update_proposal_draft` (sets the given fields, `null` clears one, optional `expectedUpdatedAt`) and `hypha_delete_proposal_draft`. Every result carries the draft’s `url` (the create form opened on it) and `openIssues` (what the form would still ask for). No tool submits a proposal: that stays with the person, in Hypha. Server instructions, the agent guide and the skill say so.
+
+## 1.33.0
+
+- `hypha_list_core_contributors` optional `status`: `active`, `past` (ended or expired, not proposed), or `all`. Omit it to list every role, including proposed, as before.
+
+## 1.32.0
+
+- Core contributor activity: new read tools `hypha_list_core_contributors` (people who hold a core contributor role, by `handle`, never by id) and `hypha_list_core_contributor_updates` (that person’s activity, newest first, with optional `since`/`until` for a time window). New write tool, offered only while writes are on and with `core-contributors:write`: `hypha_post_core_contributor_update` (the signed-in person posts to their own activity only; the same text within 10 minutes returns the existing update; cannot be edited or removed). New error texts and a step-up text for `core-contributors:write`. The agent guide and copyable skill name how to find people, read a time window, and post only to the signed-in person’s own feed.
+
+## 1.31.3
+
+- `truncated` of `hypha_list_chats` and `hypha_list_chat_messages` is now also true when some rooms could not be read right now: those rooms are left out and the rest is returned, instead of the whole call failing. The field text says so and that trying again later may show them. Exception: a room that answers 403 or 404 while the chats are being inspected counts as not visible to this person, as before, and is left out without setting `truncated`. A named `chatId` that cannot be read is still an error.
+
 ## 1.31.2
 
 - Pipeline country fields (`hypha_list_deals`, `hypha_create_deal`, `hypha_update_deal`) accept `GB` (United Kingdom) and the exceptionally reserved `EU` (European Union), not only ISO 3166-1 countries.

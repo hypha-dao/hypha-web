@@ -1,4 +1,5 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   people,
   referralCodes,
@@ -105,4 +106,51 @@ export async function findReferralCode(
     .where(eq(referralCodes.personId, personId))
     .limit(1);
   return row?.code ?? null;
+}
+
+/**
+ * Every registration of an event, oldest first, with the columns its organisers get and no other.
+ * The profile is found by the account, so it is right also for a guest who got one and has not
+ * come back since: only their next visit links the two (`linkRsvpsToPerson`).
+ */
+export async function listRsvpsForExport(
+  { eventId }: { eventId: number },
+  { db }: DbConfig,
+) {
+  const t = rsvpRegistrations;
+  const referrers = alias(people, 'referrers');
+  return (
+    db
+      .select({
+        firstName: t.firstName,
+        lastName: t.lastName,
+        email: t.email,
+        attendance: t.attendance,
+        contactConsentAt: t.contactConsentAt,
+        participantsConsentAt: t.participantsConsentAt,
+        createdAt: t.createdAt,
+        updatedAt: t.updatedAt,
+        lang: t.lang,
+        answers: t.answers,
+        rawRef: t.rawRef,
+        utm: t.utm,
+        profileSlug: people.slug,
+        hasProfile: sql<boolean>`${people.id} IS NOT NULL`,
+        isNew: sql<boolean>`CASE WHEN ${t.personId} IS NULL THEN COALESCE(${people.createdAt} >= ${t.createdAt}, false) ELSE ${t.createdAccount} END`,
+        referrer: referrers.nickname,
+        referrerSlug: referrers.slug,
+      })
+      .from(t)
+      .leftJoin(people, eq(people.sub, t.sub))
+      // Nobody invited themself, also before the link above removes it.
+      .leftJoin(
+        referrers,
+        and(
+          eq(referrers.id, t.referrerPersonId),
+          sql`${referrers.sub} IS DISTINCT FROM ${t.sub}`,
+        ),
+      )
+      .where(eq(t.eventId, eventId))
+      .orderBy(asc(t.createdAt), asc(t.id))
+  );
 }

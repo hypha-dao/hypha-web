@@ -52,6 +52,8 @@ export type RsvpCalendar = {
 export type MyRsvp = {
   /** False while the account has no Hypha profile: the page then asks for the name. */
   hasProfile: boolean;
+  /** May export the RSVPs. The server checks it again when they do. */
+  isOrganiser: boolean;
   registration: MyRsvpRegistration | null;
   /** Null without a registration, for the recording only, or while the event has no link yet. */
   joinUrl: string | null;
@@ -70,6 +72,7 @@ export type RsvpErrorCode =
   | 'name_required'
   | 'email_required'
   | 'account_lookup_failed'
-  | 'not_registered';
+  | 'not_registered'
+  | 'not_organiser';
 
 export type RsvpIssue = { path: string; message: string };

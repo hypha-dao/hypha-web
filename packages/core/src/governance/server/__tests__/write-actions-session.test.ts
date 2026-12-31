@@ -50,6 +50,18 @@ vi.mock('../queries', () => ({
   findTokenUpdateByDocumentId: vi.fn(),
   findTokenUpdateForSpaceTokenAddress: vi.fn(),
 }));
+vi.mock('../../../space-core-contributors/server/document-guards', () => ({
+  stripCoreContributorWeb3ProposalRewrite: vi.fn(
+    async ({ fields }: { fields: unknown }) => fields,
+  ),
+  assertCoreContributorDocumentDeletable: vi.fn(async () => undefined),
+}));
+vi.mock(
+  '../../../space-core-contributors/server/read-proposal-core-for-link',
+  () => ({
+    readCreationReceiptForLink: vi.fn(async () => null),
+  }),
+);
 
 import {
   applyTokenUpdateAction,
@@ -57,6 +69,7 @@ import {
   createTokenAction,
   createTokenUpdateAction,
   deleteAgreementBySlugAction,
+  deleteChangeEntryMethodBySlugAction,
   deleteTokenAction,
   deleteTokenUpdateAction,
   updateAgreementBySlugAction,
@@ -122,6 +135,14 @@ describeSessionGuard(
       name: 'deleteAgreementBySlugAction',
       call: (authToken) =>
         deleteAgreementBySlugAction({ slug: 't' }, { authToken }),
+      write: mocks.deleteAgreementBySlug,
+      expectWrite: (write) =>
+        expect(write).toHaveBeenCalledWith({ slug: 't' }, { db }),
+    },
+    {
+      name: 'deleteChangeEntryMethodBySlugAction',
+      call: (authToken) =>
+        deleteChangeEntryMethodBySlugAction({ slug: 't' }, { authToken }),
       write: mocks.deleteAgreementBySlug,
       expectWrite: (write) =>
         expect(write).toHaveBeenCalledWith({ slug: 't' }, { db }),
@@ -201,6 +222,32 @@ describe('deleteAgreementBySlugAction creator', () => {
 
     await expect(
       deleteAgreementBySlugAction({ slug: 't' }, { authToken: 'token' }),
+    ).rejects.toThrow('Failed to delete agreement');
+    expect(mocks.deleteAgreementBySlug).not.toHaveBeenCalled();
+  });
+});
+
+describe('deleteChangeEntryMethodBySlugAction creator', () => {
+  it.each([
+    ['another person created it', 99],
+    ['a space made it', null],
+  ])('refuses a signed-in person when %s', async (_name, creatorId) => {
+    vi.clearAllMocks();
+    mocks.verifyPrivyAuthToken.mockResolvedValue({
+      ok: true,
+      userId: SIGNED_IN_PERSON.sub,
+    });
+    mocks.findPersonBySub.mockResolvedValue(SIGNED_IN_PERSON);
+    mocks.findProposalOwner.mockResolvedValue({
+      spaceId: 1,
+      creatorId,
+    });
+
+    await expect(
+      deleteChangeEntryMethodBySlugAction(
+        { slug: 't' },
+        { authToken: 'token' },
+      ),
     ).rejects.toThrow('Failed to delete agreement');
     expect(mocks.deleteAgreementBySlug).not.toHaveBeenCalled();
   });

@@ -221,6 +221,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'people',
       'mission',
       'stats',
+      'core-contributors',
       'quests',
       'top-signals',
       'ask',
@@ -233,6 +234,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'people',
       'mission',
       'stats',
+      'core-contributors',
       'quests',
       'top-signals',
       'ask',
@@ -257,6 +259,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'people',
       'mission',
       'stats',
+      'core-contributors',
       'quests',
       'top-signals',
       'ask',
@@ -269,6 +272,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'people',
       'mission',
       'stats',
+      'core-contributors',
       'quests',
       'top-signals',
       'ask',
@@ -299,6 +303,7 @@ describe('normalizeSpaceScreenLayout', () => {
       'people',
       'mission',
       'stats',
+      'core-contributors',
       'quests',
       'top-signals',
       'ask',
@@ -709,8 +714,9 @@ describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
       'quests',
       'top-signals',
       'liquid-treasury',
+      'core-contributors',
     ]);
-    expect(SPACE_OVERVIEW_SECTION_KEYS).toHaveLength(17);
+    expect(SPACE_OVERVIEW_SECTION_KEYS).toHaveLength(18);
     expect([...DEFAULT_OVERVIEW_ORDER].sort()).toEqual(
       [...SPACE_OVERVIEW_SECTION_KEYS].sort(),
     );
@@ -718,6 +724,7 @@ describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
       'people',
       'mission',
       'stats',
+      'core-contributors',
       'quests',
       'top-signals',
       'ask',
@@ -739,6 +746,40 @@ describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
       'upcoming-calls',
       'liquid-treasury',
     ]);
+  });
+});
+
+describe('core contributors default slot', () => {
+  it('sits right after the stats cards on desktop and mobile', () => {
+    for (const layout of [undefined, defaultNewSpaceScreenLayout()]) {
+      for (const options of [undefined, { mobile: true }]) {
+        const main = visibleOverviewMainSections(layout, options);
+        expect(main[main.indexOf('stats') + 1]).toBe('core-contributors');
+        expect(main.indexOf('mission')).toBe(main.indexOf('stats') - 1);
+        expect(visibleOverviewRailSections(layout, options)).not.toContain(
+          'core-contributors',
+        );
+      }
+    }
+    expect(DEFAULT_OVERVIEW_ORDER.slice(0, 7)).toEqual([
+      'people',
+      'mission',
+      'stats',
+      'core-contributors',
+      'quests',
+      'top-signals',
+      'ask',
+    ]);
+  });
+
+  it('leaves a saved layout alone: off until listed, then in its saved slot', () => {
+    const saved = { overview: { order: ['people', 'mission', 'stats'] } };
+    expect(visibleOverviewSections(saved)).not.toContain('core-contributors');
+    const optedIn = {
+      overview: { order: ['core-contributors', 'people', 'mission', 'stats'] },
+    };
+    // Its saved slot (first) wins over the default slot after stats.
+    expect(visibleOverviewSections(optedIn)[0]).toBe('core-contributors');
   });
 });
 

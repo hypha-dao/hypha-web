@@ -1409,6 +1409,10 @@
       "depositFunds": {
         "title": "Mittel einzahlen",
         "description": "Zahlen Sie Mittel in Ihre Schatzkammer ein, indem Sie die Schatzkammer-Adresse kopieren oder den QR-Code scannen."
+      },
+      "proposeCoreContributor": {
+        "title": "Kernbeitragenden-Rolle vorschlagen",
+        "description": "Schlagen Sie eine benannte Kernbeitragenden-Rolle für ein Mitglied vor, inklusive Dauer, erwarteter Vergütung und Aufgaben."
       }
     }
   },
@@ -2769,7 +2773,8 @@
     "overviewSectionUpcomingCalls": "Bevorstehende Calls",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Top-Signale (letzte 7 Tage)",
-    "overviewSectionLiquidTreasury": "Treasury (Version 2)"
+    "overviewSectionLiquidTreasury": "Treasury (Version 2)",
+    "overviewSectionCoreContributors": "Kernbeitragende"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "Der Vorschlag wurde nicht erstellt, weil dieser Space noch nicht on-chain eingerichtet ist.",
@@ -2803,7 +2808,8 @@
       "changeEnergyOptimization": "Energieoptimierung ändern",
       "whitelistEnergySettlement": "Energieabrechnung whitelisten",
       "spaceContext": "Kompass",
-      "quest": "Quest"
+      "quest": "Quest",
+      "coreContributor": "Kernbeitragende"
     },
     "documentBadges": {
       "invite": "Einladung",
@@ -3554,6 +3560,63 @@
         "spaceFallback": "space",
         "spaceLogoAlt": "{name} logo",
         "tokenAlt": "Token"
+      },
+      "coreContributor": {
+        "member": "Kernbeitragende",
+        "roleTitle": "Rolle",
+        "roleTitlePlaceholder": "z. B. Community-Steward",
+        "duration": "Dauer",
+        "durationUnit": "Einheit",
+        "durationUnitPlaceholder": "Einheit wählen",
+        "timeCommitment": "Zeitaufwand",
+        "timeCommitmentPlaceholder": "z. B. 50",
+        "timeCommitmentHint": "Der Anteil einer Vollzeittätigkeit, den diese Rolle beansprucht, als ganze Prozentzahl von 1 bis 100.",
+        "frequency": "Wie oft",
+        "frequencyPlaceholder": "Häufigkeit wählen",
+        "compensationPeriod": "Vergütungszeitraum",
+        "compensationPeriodPlaceholder": "Zeitraum wählen",
+        "compensation": "Erwartete Vergütung",
+        "compensationHint": "Dies ist die Vergütung, die das Mitglied erwartet. Sie wird mit der Rolle festgehalten und bei Annahme des Vorschlags nicht ausgezahlt.",
+        "responsibilities": "Aufgaben",
+        "responsibilityPlaceholder": "Aufgabe hinzufügen",
+        "addResponsibility": "Aufgabe hinzufügen",
+        "removeResponsibility": "Aufgabe entfernen",
+        "durationUnits": {
+          "days": "Tage",
+          "weeks": "Wochen",
+          "months": "Monate",
+          "years": "Jahre"
+        },
+        "frequencies": {
+          "weekly": "Wöchentlich",
+          "monthly": "Monatlich",
+          "quarterly": "Vierteljährlich",
+          "annually": "Jährlich",
+          "one_time": "Einmalig"
+        },
+        "periods": {
+          "week": "Pro Woche",
+          "month": "Pro Monat",
+          "quarter": "Pro Quartal",
+          "year": "Pro Jahr",
+          "one_time": "Einmalbetrag"
+        },
+        "errors": {
+          "roleTitleRequired": "Bitte benennen Sie die Rolle.",
+          "durationRequired": "Bitte geben Sie eine Dauer ein.",
+          "durationWhole": "Die Dauer muss eine ganze Zahl sein.",
+          "durationMin": "Die Dauer muss mindestens 1 betragen.",
+          "durationUnitRequired": "Bitte wählen Sie eine Einheit.",
+          "timeCommitmentRequired": "Bitte geben Sie einen Zeitaufwand ein.",
+          "timeCommitmentNumber": "Der Zeitaufwand muss eine Zahl sein.",
+          "timeCommitmentWhole": "Der Zeitaufwand muss eine ganze Zahl sein.",
+          "timeCommitmentMin": "Der Zeitaufwand muss mindestens 1 % betragen.",
+          "timeCommitmentMax": "Der Zeitaufwand darf höchstens 100 % betragen.",
+          "frequencyRequired": "Bitte wählen Sie, wie oft die Vergütung gezahlt wird.",
+          "periodRequired": "Bitte wählen Sie den Zeitraum, den diese Vergütung abdeckt.",
+          "responsibilityRequired": "Bitte fügen Sie eine Aufgabe hinzu.",
+          "responsibilitiesMin": "Fügen Sie mindestens eine Aufgabe hinzu."
+        }
       }
     },
     "createActionForms": {
@@ -6175,7 +6238,16 @@
     "liquidTreasuryEmptyTitle": "Noch keine liquiden Mittel",
     "liquidTreasuryEmptyBody": "USDC-, EURC- und ETH-Bestände erscheinen hier, sobald dieser Space liquide Treasury-Assets hat.",
     "liquidTreasurySeeMore": "Mehr anzeigen",
-    "liquidTreasuryError": "Treasury konnte nicht geladen werden."
+    "liquidTreasuryError": "Treasury konnte nicht geladen werden.",
+    "coreContributorsTitle": "Kernbeitragende",
+    "coreContributorsSeeMore": "Mehr anzeigen",
+    "coreContributorsOpen": "Rolle öffnen",
+    "coreContributorsLastUpdate": "Letztes Update {when}",
+    "coreContributorsEmpty": "Noch keine Kernbeitragenden",
+    "coreContributorsEmptyBody": "Wird ein Kernbeitragenden-Vorschlag angenommen, erscheint das Mitglied hier mit seiner Rolle.",
+    "coreContributorsCreate": "Rolle vorschlagen",
+    "coreContributorsSeeAgreements": "Vereinbarungen ansehen",
+    "coreContributorsError": "Kernbeitragende konnten nicht geladen werden."
   },
   "Landing": {
     "brand": "Hypha",
@@ -6403,7 +6475,9 @@
       "scope": "Umfang",
       "inScope": "Im Umfang",
       "outOfScope": "Außerhalb des Umfangs",
-      "successCriteria": "Erfolgskriterien"
+      "successCriteria": "Erfolgskriterien",
+      "latestUpdates": "Neueste Updates",
+      "allUpdates": "Alle Updates"
     },
     "settings": {
       "deliverables": "Deliverables",
@@ -6685,7 +6759,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Spaces lesen",
-          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass, Pipeline und deine Nachrichten (direkt, Spaces, Ökosysteme, Netzwerk).",
+          "covers": "Space-Details, Mitglieder, Vorschläge, deine Stimmen, Signale und Diskussionen, Quests, Compass, Pipeline, Kernbeitragende und deine Nachrichten (direkt, Spaces, Ökosysteme, Netzwerk). Dein Profil: Name, Bild und Wallet-Adresse.",
           "help": "Was sie liest, wird an den Anbieter der KI-App gesendet."
         },
         "agreementsVote": {
@@ -6723,6 +6797,18 @@
           "covers": "Pipeline-Chancen erstellen, bearbeiten und löschen.",
           "help": "Schreibt in deinem Namen, in den Spaces unten. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Pipeline-Chancen erstellen, bearbeiten und löschen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+        },
+        "coreContributorsWrite": {
+          "title": "Beitragsupdates schreiben",
+          "covers": "Aktivitätsupdates auf deiner eigenen Kernbeitragenden-Seite posten.",
+          "help": "Schreibt in deinem Namen, in den Spaces unten. Beiträge können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Kernbeitragenden-Aktivitätsupdates posten. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+        },
+        "proposalsWrite": {
+          "title": "Vorschläge entwerfen",
+          "covers": "Deine eigenen Vorschlagsentwürfe erstellen, bearbeiten und löschen.",
+          "help": "Entwürfe siehst nur du. Es wird nichts eingereicht: du prüfst jeden Vorschlag und reichst ihn selbst in Hypha ein. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Vorschlagsentwürfe schreiben und löschen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
         "offlineAccess": {
           "title": "Verbunden bleiben",
@@ -6813,6 +6899,7 @@
         "signedOut": "Deine Sitzung ist abgelaufen. Melde dich erneut an und versuche es noch einmal.",
         "unavailable": "Das kann gerade nicht geprüft werden. Versuche es gleich noch einmal.",
         "failed": "Etwas ist schiefgelaufen. Versuche es gleich noch einmal.",
+        "alreadyCreated": "Dein Space aus dem früheren Versuch existiert bereits. Du musst ihn nicht noch einmal erstellen.",
         "slugTaken": "Ein anderer Space hat diesen Linknamen übernommen, nachdem die App gefragt hat. Brich ab und erstelle ihn in der App mit einem anderen Linknamen neu."
       },
       "operations": {
@@ -7135,6 +7222,7 @@
     "member": "Schon Hypha-Mitglied?",
     "signIn": "Anmelden",
     "signInAgain": "Erneut anmelden",
+    "signInOther": "Anders anmelden",
     "signedInAs": "Angemeldet als {email}.",
     "signOut": "Abmelden",
     "submit": "Ich bin dabei",
@@ -7177,6 +7265,12 @@
     "time": {
       "event": "Zeit der Veranstaltung: {date}"
     },
+    "organiser": {
+      "title": "Das sehen nur die Organisatoren.",
+      "download": "Anmeldungen herunterladen (CSV)",
+      "downloading": "Datei wird vorbereitet…",
+      "failed": "Die Datei konnte nicht heruntergeladen werden. Bitte versuche es noch einmal."
+    },
     "calendar": {
       "label": "Zu deinem Kalender hinzufügen:",
       "google": "Google Kalender",
@@ -7205,7 +7299,7 @@
         "email_taken": "Es gibt schon ein Hypha-Konto mit dieser E-Mail. Melde dich mit der Methode an, die du beim ersten Mal benutzt hast, und bestätige deinen Platz noch einmal.",
         "wallet_mismatch": "Diese E-Mail gehört zu einem Hypha-Konto mit einer anderen Wallet. Bitte kontaktiere den Support, dann lösen wir das mit dir.",
         "wallet_taken": "Diese Wallet gehört schon zu einem anderen Hypha-Konto. Bitte kontaktiere den Support, dann lösen wir das mit dir.",
-        "email_required": "Deine Anmeldung hat keine E-Mail-Adresse. Melde dich mit deiner E-Mail an und bestätige deinen Platz noch einmal.",
+        "email_required": "Dein Konto hat keine E-Mail-Adresse, die wir verwenden können, und dein Hypha-Profil braucht eine. Du kannst diesem Konto noch keine hinzufügen. Melde dich stattdessen mit einer E-Mail-Adresse an und bestätige deinen Platz noch einmal.",
         "unauthorized": "Deine Sitzung ist abgelaufen. Melde dich erneut an, um fertigzuwerden.",
         "later": "Das dauert länger als sonst. Versuche es jetzt noch einmal, oder komm später auf diese Seite zurück."
       }
@@ -7220,7 +7314,7 @@
       "event_not_found": "Dieses Event ist nicht mehr verfügbar.",
       "invalid_rsvp": "Einige Antworten konnten nicht gespeichert werden. Bitte prüfe sie und sende es noch einmal.",
       "name_required": "Bitte gib deinen Vor- und Nachnamen an.",
-      "email_required": "Deine Anmeldung hat keine E-Mail-Adresse, und wir brauchen eine, um dich zu registrieren. Melde dich mit deiner E-Mail an. Deine Antworten bleiben erhalten.",
+      "email_required": "Dein Konto hat keine E-Mail-Adresse, die wir verwenden können, und wir brauchen eine, um dir die E-Mails zum Event zu schicken. Du kannst diesem Konto noch keine hinzufügen. Um dich jetzt zu registrieren, melde dich stattdessen mit einer E-Mail-Adresse an. Das kann ein separates Hypha-Konto sein. Deine Antworten bleiben erhalten.",
       "account_lookup_failed": "Wir konnten dein Konto gerade nicht lesen. Deine Antworten bleiben erhalten, bitte sende sie gleich noch einmal.",
       "unauthorized": "Deine Sitzung ist abgelaufen. Melde dich erneut an. Deine Antworten bleiben erhalten.",
       "rate_limited": "Zu viele Versuche. Bitte warte {seconds} Sekunden und versuche es noch einmal. Deine Antworten bleiben erhalten.",
@@ -7236,5 +7330,90 @@
       "title": "Diese Seite konnte nicht geladen werden",
       "help": "Bitte versuche es gleich noch einmal."
     }
+  },
+  "CoreContributor": {
+    "roleTitle": "Rolle",
+    "duration": "Dauer",
+    "durationValue": "{value} {unit}",
+    "durationUnits": {
+      "days": "Tage",
+      "weeks": "Wochen",
+      "months": "Monate",
+      "years": "Jahre"
+    },
+    "term": "Laufzeit",
+    "termRange": "{start} – {end}",
+    "termPending": "Beginnt, wenn der Vorschlag angenommen wird",
+    "timeCommitment": "Zeitaufwand",
+    "timeCommitmentValue": "{value} %",
+    "frequency": "Wie oft",
+    "frequencies": {
+      "weekly": "Wöchentlich",
+      "monthly": "Monatlich",
+      "quarterly": "Vierteljährlich",
+      "annually": "Jährlich",
+      "one_time": "Einmalig"
+    },
+    "compensationPeriod": "Vergütungszeitraum",
+    "periods": {
+      "week": "Pro Woche",
+      "month": "Pro Monat",
+      "quarter": "Pro Quartal",
+      "year": "Pro Jahr",
+      "one_time": "Einmalbetrag"
+    },
+    "compensation": "Erwartete Vergütung",
+    "payoutRow": "{amount} {token}",
+    "responsibilities": "Aufgaben",
+    "proposalRole": "Vorgeschlagene Rolle",
+    "nominee": "Nominierte Person",
+    "backToOverview": "Zurück zur Übersicht",
+    "backToList": "Zurück zu Kernbeitragenden",
+    "pageTitle": "Kernbeitragende",
+    "filterLabel": "Rollenstatus",
+    "filterActive": "Aktiv",
+    "filterPast": "Vergangen",
+    "filterAll": "Alle",
+    "emptyActive": "Keine aktiven Kernbeitragenden.",
+    "emptyPast": "Keine früheren Kernbeitragenden-Rollen.",
+    "emptyAll": "Keine Kernbeitragenden.",
+    "listLoadError": "Kernbeitragende konnten nicht geladen werden.",
+    "roleHistory": "Rollenverlauf",
+    "notFound": "Diese Kernbeitragenden-Rolle wurde nicht gefunden.",
+    "loadError": "Diese Kernbeitragenden-Rolle konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "noRoles": "Für dieses Mitglied sind keine Rollen hinterlegt.",
+    "detailIntro": "{name} hat diese Kernbeitragenden-Rolle im Space.",
+    "viewProposal": "Vorschlag ansehen",
+    "showDetails": "Details anzeigen",
+    "hideDetails": "Details ausblenden",
+    "activity": {
+      "title": "Aktivität",
+      "empty": "Noch keine Updates.",
+      "aiAgent": "KI-Agent",
+      "today": "Heute",
+      "yesterday": "Gestern"
+    },
+    "statuses": {
+      "proposed": "Vorgeschlagen",
+      "active": "Aktiv",
+      "rejected": "Abgelehnt",
+      "expired": "Beendet"
+    }
+  },
+  "ProposalDrafts": {
+    "title": "Entwürfe",
+    "continue": "Weiter",
+    "delete": "Löschen",
+    "deleteTitle": "Diesen Entwurf löschen?",
+    "deleteBody": "Das entfernt den gespeicherten Entwurf. Bestehende Vorschläge bleiben unverändert.",
+    "deleteConfirm": "Entwurf löschen",
+    "cancel": "Abbrechen",
+    "edited": "Bearbeitet {when}",
+    "untitled": "Vorschlag ohne Titel",
+    "deleteFailed": "Der Entwurf konnte nicht gelöscht werden. Er ist wieder in der Liste.",
+    "saving": "Speichern…",
+    "saved": "Entwurf gespeichert",
+    "saveFailed": "Der Entwurf konnte nicht gespeichert werden. Versuche es erneut."
   }
 }

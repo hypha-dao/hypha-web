@@ -12,10 +12,14 @@ import type { DbConfig } from '../../common/server/types';
  * Spaces are written by a database trigger (migration 0133); these functions are for a channel with
  * its own database, whose app operations take a slug here before that database is written:
  *
- * approve ──reserve──▶ reserved, up to 24 hours ──hash known──▶ held ──confirm──▶ owned
- *                          │                                     └──failed──▶ free
- *                          └── no hash: the same person may take it again once the signing window
- *                              is over, and anyone after the 24 hours
+ * approve ──reserve──▶ reserved, for 24 hours ──confirm──▶ owned
+ *                          │              └──failed──▶ free
+ *                          └── not ended by then: free for anyone after the 24 hours, and for the
+ *                              same person in the same channel before: once the signing window is over with no hash,
+ *                              or an hour after the approval when the wallet sent it
+ *
+ * Every reservation has an end. One that has run out stays in the table, counts as free, and is taken
+ * over by the next one: nothing has to clean it up.
  *
  * Each step is one conditional write, so two channels asking at once get one answer.
  */
@@ -27,31 +31,37 @@ export type SlugHolder = {
   sub: string;
 };
 
-/** SQL: the reservation in `space_slugs` aliased by its table name may be taken by this holder. */
-const takeable = (by: SlugHolder | { sub: string | null }, now: Date) => {
+/**
+ * SQL: the reservation in `space_slugs` aliased by its table name may be taken by this holder: its own,
+ * one that has run out, or one the same person may take again from the same channel, where the
+ * operation that has it can be looked at first. `sub` null leaves the last one out.
+ */
+const takeable = (
+  by: SlugHolder | { sub: string | null; channelId: string },
+  now: Date,
+) => {
   const at = now.toISOString();
   const operationId = 'operationId' in by ? by.operationId : null;
-  const channelId = 'channelId' in by ? by.channelId : null;
   return sql`${spaceSlugs.state} = 'reserved' and (
     (${operationId}::text is not null and ${spaceSlugs.operationId} = ${operationId}::text
-      and ${spaceSlugs.channelId} = ${channelId}::uuid)
+      and ${spaceSlugs.channelId} = ${by.channelId}::uuid)
     or ${spaceSlugs.expiresAt} <= ${at}::timestamptz
-    or (${spaceSlugs.expiresAt} is not null
-      and ${spaceSlugs.retryFrom} <= ${at}::timestamptz
+    or (${spaceSlugs.retryFrom} <= ${at}::timestamptz
+      and ${spaceSlugs.channelId} = ${by.channelId}::uuid
       and ${spaceSlugs.reservedForSub} = ${by.sub}::text))`;
 };
 
 /**
- * Whether the slug can be reserved now by this person (null: by anyone), in any channel. A hint for
+ * Whether the slug can be reserved now by this person (null: by anyone) in this channel. A hint for
  * a form or a prepare: only `reserveSlug` takes it.
  */
 export async function isSlugFree(
   slug: string,
-  { sub, now }: { sub: string | null; now: Date },
+  { sub, channelId, now }: { sub: string | null; channelId: string; now: Date },
   { db }: DbConfig,
 ): Promise<boolean> {
   const [row] = await db
-    .select({ free: sql<boolean>`${takeable({ sub }, now)}` })
+    .select({ free: sql<boolean>`${takeable({ sub, channelId }, now)}` })
     .from(spaceSlugs)
     .where(eq(spaceSlugs.slug, slug))
     .limit(1);
@@ -59,9 +69,11 @@ export async function isSlugFree(
 }
 
 /**
- * Reserve the slug for an approved operation; false when it is taken. `until` null holds it until
- * the operation ends (its hash is known). Again for the same operation it is renewed: a held one
- * stays held, and a late repeat never moves the person's retry later or the hold's end earlier.
+ * Reserve the slug for an approved operation; false when it is taken. Again for the same operation it
+ * is renewed, and a late repeat never moves the person's retry later or the end earlier.
+ *
+ * `sent`: the wallet sent it, so its own times replace the earlier ones (the person's retry starts
+ * later). Such a renewal takes nothing back: not even a slug the same person took again meanwhile.
  */
 export async function reserveSlug(
   slug: string,
@@ -69,7 +81,8 @@ export async function reserveSlug(
   {
     now,
     until,
-  }: { now: Date; until: { retryFrom: Date; expiresAt: Date } | null },
+    sent = false,
+  }: { now: Date; until: { retryFrom: Date; expiresAt: Date }; sent?: boolean },
   { db }: DbConfig,
 ): Promise<boolean> {
   const same = sql`${spaceSlugs.operationId} = ${holder.operationId} and ${spaceSlugs.channelId} = ${holder.channelId}::uuid`;
@@ -81,8 +94,8 @@ export async function reserveSlug(
       state: 'reserved',
       operationId: holder.operationId,
       reservedForSub: holder.sub,
-      retryFrom: until?.retryFrom ?? null,
-      expiresAt: until?.expiresAt ?? null,
+      retryFrom: until.retryFrom,
+      expiresAt: until.expiresAt,
       createdAt: now,
       updatedAt: now,
     })
@@ -93,15 +106,17 @@ export async function reserveSlug(
         operationId: holder.operationId,
         reservedForSub: holder.sub,
         web3SpaceId: null,
-        retryFrom: sql`case when ${same} and ${spaceSlugs.expiresAt} is null then null
-          when ${same} and excluded.retry_from is not null then least(${spaceSlugs.retryFrom}, excluded.retry_from)
-          else excluded.retry_from end`,
-        expiresAt: sql`case when ${same} and ${spaceSlugs.expiresAt} is null then null
-          when ${same} and excluded.expires_at is not null then greatest(${spaceSlugs.expiresAt}, excluded.expires_at)
-          else excluded.expires_at end`,
+        retryFrom: sent
+          ? sql`excluded.retry_from`
+          : sql`case when ${same} then least(${spaceSlugs.retryFrom}, excluded.retry_from)
+              else excluded.retry_from end`,
+        expiresAt: sent
+          ? sql`excluded.expires_at`
+          : sql`case when ${same} then greatest(${spaceSlugs.expiresAt}, excluded.expires_at)
+              else excluded.expires_at end`,
         updatedAt: now,
       },
-      setWhere: takeable(holder, now),
+      setWhere: takeable(sent ? { ...holder, sub: null } : holder, now),
     })
     .returning();
   return rows.length === 1;
@@ -123,7 +138,6 @@ export async function allowSlugRetry(
         eq(spaceSlugs.state, 'reserved'),
         eq(spaceSlugs.channelId, holder.channelId),
         eq(spaceSlugs.operationId, holder.operationId),
-        sql`${spaceSlugs.expiresAt} is not null`,
       ),
     );
 }
@@ -243,11 +257,8 @@ export async function isSlugTakenBeyondHypha(
       taken: sql<boolean>`(${spaceSlugs.state} = 'owned' and (${
         spaceSlugs.channelId
       } <> ${HYPHA_CHANNEL_ID}::uuid or ${spaceSlugs.operationId} is not null))
-        or (${spaceSlugs.state} = 'reserved' and (${
-        spaceSlugs.expiresAt
-      } is null or ${
-        spaceSlugs.expiresAt
-      } > ${now.toISOString()}::timestamptz))`,
+        or (${spaceSlugs.state} = 'reserved'
+          and ${spaceSlugs.expiresAt} > ${now.toISOString()}::timestamptz)`,
     })
     .from(spaceSlugs)
     .where(eq(spaceSlugs.slug, slug))

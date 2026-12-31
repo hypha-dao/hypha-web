@@ -2,7 +2,7 @@ import 'server-only';
 import {
   approveOperation,
   cancelOperation,
-  loadApproval,
+  checkApproval,
   reportTransaction,
   reportUserOperation,
   reportWalletError,
@@ -17,7 +17,7 @@ import {
  * - `transaction` with the hash of the transaction that included it: confirm now;
  * - `wallet_error` when the wallet failed before returning a hash;
  * - `cancel` while it waits for approval;
- * - `status`: the page's view as it is now (a submitted operation is confirmed first).
+ * - `status`: the page's view as it is now (a submitted operation is compared with the chain first).
  */
 export type StepBody =
   | { step: 'approve'; signerProof: string }
@@ -77,6 +77,7 @@ export const REFUSAL_STATUS: Record<ApprovalRefusal, number> = {
   signer_invalid: 401,
   not_pending: 409,
   slug_taken: 409,
+  already_created: 409,
   not_signing: 409,
   hash_in_use: 409,
   invalid_hash: 400,
@@ -110,7 +111,7 @@ export async function runStep(
       : body.step === 'wallet_error'
       ? await reportWalletError(where, deps)
       : body.step === 'status'
-      ? await loadApproval(where, deps)
+      ? await checkApproval(where, deps)
       : await cancelOperation(where, deps);
   if (!r.ok) return { status: REFUSAL_STATUS[r.code], body: { code: r.code } };
   const body200: Record<string, unknown> = { ...r };

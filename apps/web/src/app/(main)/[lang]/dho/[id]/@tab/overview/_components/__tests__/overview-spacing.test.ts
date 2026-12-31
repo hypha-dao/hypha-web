@@ -96,12 +96,13 @@ describe('overview section stack gaps', () => {
     expect(quests).not.toContain("t('questsActive'");
   });
 
-  it('uses the Proposals/Agreements title class on all five overview widgets', () => {
+  it('uses the Proposals/Agreements title class on overview widgets', () => {
     for (const file of [
       '../overview-mission-widget.tsx',
       '../overview-upcoming-calls-widget.tsx',
       '../overview-liquid-treasury-widget.tsx',
       '../overview-quests-widget.tsx',
+      '../overview-core-contributors-widget.tsx',
       '../overview-top-signals-widget.tsx',
     ]) {
       const source = read(file);
@@ -117,6 +118,7 @@ describe('overview section stack gaps', () => {
       '../overview-upcoming-calls-widget.tsx',
       '../overview-liquid-treasury-widget.tsx',
       '../overview-quests-widget.tsx',
+      '../overview-core-contributors-widget.tsx',
       '../overview-top-signals-widget.tsx',
     ]) {
       expect(read(file)).toContain('OverviewSectionHeader');

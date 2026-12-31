@@ -80,6 +80,24 @@ vi.mock('../form-voting', () => ({ FormVoting: () => null }));
 vi.mock('../proposal-discussion-chat', () => ({
   ProposalDiscussionChat: () => <div data-testid="proposal-discussion" />,
 }));
+vi.mock(
+  '../../../space-core-contributors/hooks/use-space-core-contributors',
+  () => ({
+    useSpaceCoreContributorByDocumentId: () => ({
+      role: null,
+      isLoading: false,
+      error: null,
+    }),
+  }),
+);
+vi.mock(
+  '../../../space-core-contributors/components/proposal-core-contributor-data',
+  () => ({
+    ProposalCoreContributorData: () => (
+      <div data-testid="core-contributor-details" />
+    ),
+  }),
+);
 
 import { ProposalDetail } from '../proposal-detail';
 
@@ -126,6 +144,32 @@ describe('ProposalDetail discussion', () => {
       </ActionCapabilitiesProvider>,
     );
     expect(screen.queryByTestId('proposal-discussion')).toBeNull();
+  });
+
+  it('a Core Contributor proposal still shows the discussion', () => {
+    render(
+      <ProposalDetail
+        readOnly={false}
+        documentSlug="proposal-1"
+        documentId={10}
+        title="A proposal"
+        spaceSlug="sandbox"
+        closeUrl="/en/agreements"
+        creator={{ avatar: '', name: 'Ada', surname: 'Lovelace' }}
+        isLoading={false}
+        label="Core Contributor"
+        onAccept={async () => undefined}
+        onReject={async () => undefined}
+        onCheckProposalExpiration={async () => undefined}
+        dbTokens={[]}
+        chatRoomResolved
+      />,
+    );
+    expect(screen.getByTestId('proposal-discussion')).toBeTruthy();
+    const more = screen.getByText('sections.moreDetails').closest('details');
+    expect(
+      more?.querySelector('[data-testid="core-contributor-details"]'),
+    ).toBeTruthy();
   });
 
   it('a readOnly page shows it where the chat engine runs', () => {

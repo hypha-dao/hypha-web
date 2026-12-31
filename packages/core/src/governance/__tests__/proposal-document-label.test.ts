@@ -32,6 +32,18 @@ describe('normalizeProposalDocumentLabel', () => {
     expect(normalizeProposalDocumentLabel('Contribución')).toBe('Contribution');
   });
 
+  it('maps Core Contributor labels used in the UI', () => {
+    expect(normalizeProposalDocumentLabel('Core Contributor')).toBe(
+      'Core Contributor',
+    );
+    expect(normalizeProposalDocumentLabel('Contributeur principal')).toBe(
+      'Core Contributor',
+    );
+    expect(DOCUMENT_LABEL_BADGE_KEYS['Core Contributor']).toBe(
+      'labels.coreContributor',
+    );
+  });
+
   it('maps English UI variant for buy Hypha tokens', () => {
     expect(normalizeProposalDocumentLabel('Buy Hypha Tokens (Rewards)')).toBe(
       'Buy Hypha Tokens',

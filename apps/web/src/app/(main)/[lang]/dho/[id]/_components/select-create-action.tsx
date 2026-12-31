@@ -14,6 +14,7 @@ import {
   PiggyBank,
   Rocket,
   Send,
+  UsersRound,
   TrendingUp,
   Wallet,
   Workflow,
@@ -61,6 +62,14 @@ export const SelectCreateAction = ({
       description: t('actions.proposeContribution.description'),
       href: 'agreements/create/propose-contribution',
       icon: <Rocket className="craft-icon" strokeWidth={1.5} />,
+      disabled: isPaymentExpired || isMutateLoading || !canMutate,
+    },
+    {
+      defaultDurationDays: 7,
+      title: t('actions.proposeCoreContributor.title'),
+      description: t('actions.proposeCoreContributor.description'),
+      href: 'agreements/create/core-contributor',
+      icon: <UsersRound className="craft-icon" strokeWidth={1.5} />,
       disabled: isPaymentExpired || isMutateLoading || !canMutate,
     },
     {

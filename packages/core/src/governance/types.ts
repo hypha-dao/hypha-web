@@ -80,6 +80,8 @@ export interface UpdateAgreementInput {
 
 export type UpdateAgreementBySlugInput = {
   slug: string;
+  /** Creation tx hash; used to bind the first Core Contributor `web3ProposalId`. Not stored. */
+  creationTxHash?: `0x${string}` | string;
 } & UpdateAgreementInput;
 
 export interface CreateChangeEntryMethodInput {
@@ -101,6 +103,8 @@ export interface UpdateChangeEntryMethodInput {
 
 export type UpdateChangeEntryMethodBySlugInput = {
   slug: string;
+  /** Creation tx hash; used to bind the first Core Contributor `web3ProposalId`. Not stored. */
+  creationTxHash?: `0x${string}` | string;
 } & UpdateChangeEntryMethodInput;
 
 export type Address = `0x${string}`;

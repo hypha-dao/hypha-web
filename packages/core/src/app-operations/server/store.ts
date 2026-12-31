@@ -1,10 +1,11 @@
-import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
 import { appOperations, spaces } from '@hypha-platform/storage-postgres';
 import type { AppOperationType } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
+import { SLUG_HOLD_MS } from '../status';
 import type { OperationRow } from '../status';
 
-/** Serialises one app and person's prepares, so the cap and supersede cannot be raced. */
+/** Serialises one person's prepares, so the hour's limit, the cap and supersede cannot be raced. */
 const OPERATION_PREPARE_LOCK_NAMESPACE = 3010;
 
 const columns = {
@@ -22,6 +23,7 @@ const columns = {
   errorCode: appOperations.errorCode,
   createdAt: appOperations.createdAt,
   searchBlock: appOperations.searchBlock,
+  checkedAt: appOperations.checkedAt,
   requestHash: appOperations.requestHash,
 };
 
@@ -48,6 +50,7 @@ function toStored(row: typeof appOperations.$inferSelect): StoredOperation {
     errorCode: row.errorCode,
     createdAt: row.createdAt,
     searchBlock: row.searchBlock,
+    checkedAt: row.checkedAt,
     requestHash: row.requestHash,
   };
 }
@@ -116,24 +119,35 @@ export type NewOperation = {
 export type PrepareWriteResult =
   | { kind: 'created'; row: StoredOperation }
   | { kind: 'replay'; row: StoredOperation }
-  | { kind: 'limit' };
+  | { kind: 'limit' }
+  | { kind: 'rate_limited'; retryAfterSeconds: number };
 
 /**
- * Store a prepared operation, in one transaction under a lock per app and person:
+ * Store a prepared operation, in one transaction under a lock per person:
  * - the same idempotency key again returns the stored operation (the caller compares the
  *   request hash);
+ * - at most `perWindow` operations are stored for the person in a window, across their apps and every
+ *   instance of the server: the rows themselves are the count;
  * - older pending operations of the same type by the same app and person end now (supersede); an
  *   operation being signed or submitted is never superseded;
- * - at most `maxOpen` operations stay open (pending or signing, within their window).
+ * - at most `maxOpen` operations stay open (pending, signing or submitted, before their end).
  */
 export async function insertOperation(
   op: NewOperation,
-  { maxOpen, now }: { maxOpen: number; now: Date },
+  {
+    maxOpen,
+    perWindow,
+    now,
+  }: {
+    maxOpen: number;
+    perWindow: { limit: number; windowMs: number };
+    now: Date;
+  },
   { db }: DbConfig,
 ): Promise<PrepareWriteResult> {
   return db.transaction(async (tx) => {
     await tx.execute(
-      sql`select pg_advisory_xact_lock(${OPERATION_PREPARE_LOCK_NAMESPACE}, hashtext(${`${op.clientId}:${op.personId}`}))`,
+      sql`select pg_advisory_xact_lock(${OPERATION_PREPARE_LOCK_NAMESPACE}, ${op.personId}::int)`,
     );
 
     const [keyed] = await tx
@@ -148,6 +162,34 @@ export async function insertOperation(
       )
       .limit(1);
     if (keyed) return { kind: 'replay', row: keyed as StoredOperation };
+
+    // The newest ones first: the last of a full window is the one that has to leave it.
+    const recent = await tx
+      .select({ createdAt: appOperations.createdAt })
+      .from(appOperations)
+      .where(
+        and(
+          eq(appOperations.personId, op.personId),
+          gt(
+            appOperations.createdAt,
+            new Date(now.getTime() - perWindow.windowMs),
+          ),
+        ),
+      )
+      .orderBy(desc(appOperations.createdAt))
+      .limit(perWindow.limit);
+    const oldest = recent[perWindow.limit - 1];
+    if (oldest)
+      return {
+        kind: 'rate_limited',
+        retryAfterSeconds: Math.max(
+          1,
+          Math.ceil(
+            (oldest.createdAt.getTime() + perWindow.windowMs - now.getTime()) /
+              1000,
+          ),
+        ),
+      };
 
     const mine = and(
       eq(appOperations.clientId, op.clientId),
@@ -168,8 +210,17 @@ export async function insertOperation(
       .where(
         and(
           mine,
-          inArray(appOperations.status, ['pending', 'signing']),
-          live,
+          or(
+            and(inArray(appOperations.status, ['pending', 'signing']), live),
+            // A sent one by its approval, as `readOperationState` does.
+            and(
+              eq(appOperations.status, 'submitted'),
+              gt(
+                appOperations.approvedAt,
+                new Date(now.getTime() - SLUG_HOLD_MS),
+              ),
+            ),
+          ),
           or(
             ne(appOperations.type, op.type),
             ne(appOperations.status, 'pending'),

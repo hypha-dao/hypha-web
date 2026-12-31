@@ -11,6 +11,8 @@ export type ScopeCopyKey =
   | 'spacesCreate'
   | 'compassWrite'
   | 'pipelineWrite'
+  | 'coreContributorsWrite'
+  | 'proposalsWrite'
   | 'offlineAccess'
   | 'unknown';
 
@@ -22,6 +24,8 @@ const KEYS: Record<string, ScopeCopyKey> = {
   'spaces:create': 'spacesCreate',
   'compass:write': 'compassWrite',
   'pipeline:write': 'pipelineWrite',
+  'core-contributors:write': 'coreContributorsWrite',
+  'proposals:write': 'proposalsWrite',
   offline_access: 'offlineAccess',
 };
 
@@ -33,6 +37,8 @@ const HAS_WARNING = new Set<ScopeCopyKey>([
   'spacesCreate',
   'compassWrite',
   'pipelineWrite',
+  'coreContributorsWrite',
+  'proposalsWrite',
 ]);
 
 export function describeScope(scope: string): {

@@ -81,6 +81,7 @@ export const SPACE_OVERVIEW_SECTION_KEYS = [
   'quests',
   'top-signals',
   'liquid-treasury',
+  'core-contributors',
 ] as const;
 
 export type SpaceOverviewSectionKey =
@@ -195,6 +196,7 @@ export const DEFAULT_OVERVIEW_ORDER = [
   'people',
   'mission',
   'stats',
+  'core-contributors',
   'quests',
   'top-signals',
   'ask',
@@ -214,7 +216,8 @@ export const DEFAULT_OVERVIEW_ORDER = [
 /**
  * Overview for existing / unconfigured spaces and newly created spaces.
  *
- * Main (web + mobile): people, mission, stats, quests, top-signals, ask.
+ * Main (web + mobile): people, mission, stats, core-contributors, quests,
+ * top-signals, ask. Core contributors sits right after the stats cards.
  * Right panel: upcoming-calls, liquid-treasury.
  * Hidden: around, needs, signals, quarter, activity, governance,
  * ecosystem, treasury, token-holdings.
@@ -224,6 +227,7 @@ export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
   'people',
   'mission',
   'stats',
+  'core-contributors',
   'quests',
   'top-signals',
   'ask',
@@ -294,6 +298,7 @@ export const EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS = [
   'quests',
   'top-signals',
   'liquid-treasury',
+  'core-contributors',
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
 /**

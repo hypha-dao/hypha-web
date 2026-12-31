@@ -2,8 +2,7 @@
 
 import { useForm } from 'react-hook-form';
 import {
-  schemaCreateAgreementWeb2,
-  createAgreementFiles,
+  schemaAirdropForm,
   useJwt,
   useMe,
   useCreateAirdropOrchestrator,
@@ -23,16 +22,17 @@ import {
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
 import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
-import { airdropSchema } from '../../agreements/plugins/airdrop/airdrop.validation';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const AIRDROP_RESUBMIT_SEGMENT = 'airdrop';
 
-const fullSchemaCreateAirdropForm = schemaCreateAgreementWeb2
-  .extend(createAgreementFiles)
-  .extend({ airdrop: airdropSchema });
+const fullSchemaCreateAirdropForm = schemaAirdropForm;
 
 type FormValues = z.infer<typeof fullSchemaCreateAirdropForm>;
 
@@ -85,7 +85,7 @@ export const CreateAirdropForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('airdrop', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -102,7 +102,7 @@ export const CreateAirdropForm = ({
           },
         ],
       },
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -115,6 +115,7 @@ export const CreateAirdropForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(form, 'airdrop', progress === 100 && !isError);
 
   const handleCreate = async (data: FormValues) => {
     if (pendingOnChainLink) {

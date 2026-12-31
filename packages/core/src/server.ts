@@ -65,6 +65,10 @@ export * from './space-context/server';
 export * from './space-context';
 export * from './space-quests/server';
 export * from './space-quests';
+export * from './proposal-drafts/server';
+export * from './proposal-drafts';
+export * from './space-core-contributors/server';
+export * from './space-core-contributors';
 export * from './matrix/server';
 export {
   discardUnusedCreatedRoom,

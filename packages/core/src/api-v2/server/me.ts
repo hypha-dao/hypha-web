@@ -12,7 +12,7 @@ export type MeV2 = Me;
 /**
  * API presentation of the "get me" feature function (route `people/me`): the
  * caller's own subject and public profile; `?include=address` adds the wallet
- * address. The one v2 body that carries `sub`: it is the caller's own.
+ * address, which no other v2 body carries.
  */
 export async function buildMeV2(
   query: { include?: string | null },

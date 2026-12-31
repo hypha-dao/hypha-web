@@ -13,8 +13,11 @@ import {
   COMPASS_COMMENT_LIMITS,
   PIPELINE_CREATE_LIMITS,
   PIPELINE_EDIT_LIMITS,
+  CORE_CONTRIBUTOR_UPDATE_LIMITS,
+  PROPOSAL_DRAFT_LIMITS,
   RSVP_WRITE_LIMITS,
   PROFILE_CREATE_LIMITS,
+  OPERATION_PREPARE_MINUTE,
   asWriteRateLimiter,
   createMemoryWriteRateLimiter,
   type RateDecision,
@@ -301,6 +304,44 @@ export function pipelineEditWindows(
   ];
 }
 
+/** The two windows of core contributor activity posts. */
+export function coreContributorUpdateWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = CORE_CONTRIBUTOR_UPDATE_LIMITS;
+  return [
+    {
+      name: 'core-contributors-update-minute',
+      ruleId: env.WRITE_RATE_RULE_CORE_CONTRIBUTORS_UPDATE_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'core-contributors-update-hour',
+      ruleId: env.WRITE_RATE_RULE_CORE_CONTRIBUTORS_UPDATE_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
+/** The two windows of proposal draft writes (create, update, delete share them). */
+export function proposalDraftWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  const [minute, hour] = PROPOSAL_DRAFT_LIMITS;
+  return [
+    {
+      name: 'proposals-draft-minute',
+      ruleId: env.WRITE_RATE_RULE_PROPOSALS_DRAFT_MINUTE,
+      window: minute!,
+    },
+    {
+      name: 'proposals-draft-hour',
+      ruleId: env.WRITE_RATE_RULE_PROPOSALS_DRAFT_HOUR,
+      window: hour!,
+    },
+  ];
+}
+
 /** The two windows of webinar RSVPs (#3086), with their rule ids read from the environment. */
 export function rsvpWriteWindows(
   env: Record<string, string | undefined>,
@@ -335,6 +376,22 @@ export function profileCreateWindows(
       name: 'profile-create-hour',
       ruleId: env.WRITE_RATE_RULE_PROFILE_CREATE_HOUR,
       window: hour!,
+    },
+  ];
+}
+
+/**
+ * The minute of preparing app operations (#3010), with its rule id read from the environment. The hour
+ * is not here: it is counted from the stored operations.
+ */
+export function operationPrepareWindows(
+  env: Record<string, string | undefined>,
+): FirewallWindow[] {
+  return [
+    {
+      name: 'operations-prepare-minute',
+      ruleId: env.WRITE_RATE_RULE_OPERATIONS_PREPARE_MINUTE,
+      window: OPERATION_PREPARE_MINUTE,
     },
   ];
 }

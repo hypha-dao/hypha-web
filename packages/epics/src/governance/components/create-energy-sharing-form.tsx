@@ -3,10 +3,7 @@
 import React from 'react';
 import { useTranslations } from 'next-intl';
 import { z } from 'zod';
-import {
-  createAgreementFiles,
-  schemaCreateAgreementForm,
-} from '@hypha-platform/core/client';
+import { createEnergySharingFormSchema } from '@hypha-platform/core/client';
 import { CreateEnergyProposalForm } from './create-energy-proposal-form';
 import { EnergySharingPlugin } from '../../agreements/plugins/energy-sharing/plugin';
 
@@ -25,27 +22,7 @@ export const CreateEnergySharingForm = ({
   const t = useTranslations('Energy');
 
   const schema = React.useMemo(
-    () =>
-      schemaCreateAgreementForm.extend(createAgreementFiles).extend({
-        energySharing: z.object({
-          settlementWindow: z
-            .string()
-            .trim()
-            .min(1, t('validation.settlementWindowRequired')),
-          creditPolicy: z
-            .string()
-            .trim()
-            .min(1, t('validation.creditPolicyRequired')),
-          debtPolicy: z
-            .string()
-            .trim()
-            .min(1, t('validation.debtPolicyRequired')),
-          effectiveFrom: z
-            .string()
-            .trim()
-            .min(1, t('validation.effectiveDateRequired')),
-        }),
-      }),
+    () => createEnergySharingFormSchema((key) => t(key)),
     [t],
   );
 

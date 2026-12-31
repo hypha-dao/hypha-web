@@ -56,6 +56,7 @@ const CALENDAR = {
 };
 const NOBODY: MyRsvp = {
   hasProfile: false,
+  isOrganiser: false,
   registration: null,
   joinUrl: null,
   calendar: null,
@@ -67,6 +68,7 @@ const saved = (
   registration: Partial<NonNullable<MyRsvp['registration']>> = {},
 ): MyRsvp => ({
   hasProfile: true,
+  isOrganiser: false,
   joinUrl: 'https://meet.example.com/demo',
   calendar: CALENDAR,
   inviteCode: null,
@@ -154,6 +156,7 @@ beforeEach(() => {
     save: vi.fn().mockResolvedValue(ok(saved())),
     joinLive: vi.fn(),
     createProfile: vi.fn().mockResolvedValue(ok({ created: true })),
+    exportAll: vi.fn(),
   };
   auth = {
     ready: true,
@@ -1102,6 +1105,16 @@ describe('a save that fails', () => {
     expect(readDraft('demo').values?.answers).toEqual({ topics: ['food'] });
   });
 
+  it('offers another way to sign in when the account has no email', async () => {
+    api.save.mockResolvedValue(no('email_required'));
+    await show();
+    await press('Count me in');
+    expect(
+      screen.getByRole('button', { name: 'Sign in another way' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign in again' })).toBeNull();
+  });
+
   it('takes no changes while it saves', async () => {
     let answer: (value: unknown) => void = () => {};
     api.save.mockReturnValue(new Promise((done) => (answer = done)));
@@ -1154,7 +1167,7 @@ describe('the profile step', () => {
     ['email_taken', /already a Hypha account/, 'Sign in again'],
     ['wallet_mismatch', /another wallet/, null],
     ['wallet_taken', /another Hypha account/, null],
-    ['email_required', /no email address/, 'Sign in again'],
+    ['email_required', /no email address/, 'Sign in another way'],
   ])('keeps the RSVP after %s', async (error, text, way) => {
     api.createProfile.mockResolvedValue(no(error));
     await show();
@@ -1243,6 +1256,18 @@ describe('the profile step', () => {
 });
 
 describe('the page around the form', () => {
+  it('tells the page that the account is an organiser, until it signs out', async () => {
+    api.me.mockResolvedValue(ok({ ...MEMBER, isOrganiser: true }));
+    const { signIn } = await show();
+    expect(change.organiser).toBe(false);
+    await signIn();
+    expect(change.organiser).toBe(true);
+    auth = { ...auth, accountId: null };
+    cleanup();
+    await show();
+    expect(change.organiser).toBe(false);
+  });
+
   it('sets answers, and hears about every change', async () => {
     await show();
     act(() => setRsvp({ question: 'topics', option: 'food' }));
@@ -1255,6 +1280,7 @@ describe('the page around the form', () => {
       picks: { topics: [{ id: 'food', label: 'Food' }] },
       editable: true,
       registered: false,
+      organiser: false,
     });
     fireEvent.click(screen.getByLabelText('Food'));
     expect(change.picks).toEqual({ topics: [] });

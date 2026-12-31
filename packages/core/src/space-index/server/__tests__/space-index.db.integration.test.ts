@@ -13,7 +13,7 @@ import {
   releaseSlug,
   reserveSlug,
 } from '../store';
-import { SLUG_HOLD_MS } from '../../../app-operations/status';
+import { SLUG_HOLD_MS, SLUG_RETRY_MS } from '../../../app-operations/status';
 
 /**
  * The Space-to-channel index (#2784) on a real database: one answer when two channels race for a
@@ -53,7 +53,15 @@ describe.skipIf(!URL)('Space-to-channel index (database)', () => {
       expiresAt: new Date(at.getTime() + SLUG_HOLD_MS),
     },
   });
-  const held = () => ({ now: now(), until: null });
+  /** As a reported hash does: the wallet sent it. */
+  const held = (at = now()) => ({
+    now: now(),
+    until: {
+      retryFrom: new Date(at.getTime() + SLUG_RETRY_MS),
+      expiresAt: new Date(at.getTime() + SLUG_HOLD_MS),
+    },
+    sent: true,
+  });
 
   const q = (text: string, values: unknown[] = []) => pool.query(text, values);
   const slugRow = async (s: string) =>
@@ -229,18 +237,65 @@ describe.skipIf(!URL)('Space-to-channel index (database)', () => {
     expect(await ownerOf(WEB3 + 5)).toBe(HYPHA_CHANNEL_ID);
   });
 
-  it('the same operation renews its reservation, and a held one stays held', async () => {
+  it('a sent operation keeps its slug: 1 hour from the same person, 24 hours from others', async () => {
     const s = slug('renew');
     const h = holder(A, 'renew');
-    expect(await reserveSlug(s, h, approved(), db)).toBe(true);
-    expect(await reserveSlug(s, h, held(), db)).toBe(true);
-    expect(await reserveSlug(s, h, approved(), db)).toBe(true);
-    expect((await slugRow(s)).expires_at).toBeNull();
-    await allowSlugRetry(s, h, { now: now() }, db);
-    const later = new Date(Date.now() + 2 * SLUG_HOLD_MS);
-    expect(await reserveSlug(s, holder(A, 'renew2'), approved(later), db)).toBe(
+    const at = now();
+    const later = (ms: number) => new Date(at.getTime() + ms);
+    expect(await reserveSlug(s, h, approved(at), db)).toBe(true);
+    // The retry moves from the end of the signing window to the hour.
+    expect(await reserveSlug(s, h, held(at), db)).toBe(true);
+    expect(await slugRow(s)).toMatchObject({
+      retry_from: later(SLUG_RETRY_MS),
+      expires_at: later(SLUG_HOLD_MS),
+    });
+    const free = (sub: string, ms: number) =>
+      isSlugFree(s, { sub, channelId: A, now: later(ms) }, db);
+    expect(await free('did:test:ann', SLUG_RETRY_MS - 1)).toBe(false);
+    expect(await free('did:test:ann', SLUG_RETRY_MS)).toBe(true);
+    expect(await free('did:test:bob', SLUG_HOLD_MS - 1)).toBe(false);
+    expect(await free('did:test:bob', SLUG_HOLD_MS)).toBe(true);
+    const taken = (ms: number) =>
+      isSlugTakenBeyondHypha(s, { now: later(ms) }, db);
+    expect(await taken(SLUG_HOLD_MS - 1)).toBe(true);
+    expect(await taken(SLUG_HOLD_MS)).toBe(false);
+  });
+
+  it('a sent operation that holds its slug again does not take it back from a newer try', async () => {
+    const s = slug('newer');
+    const first = holder(A, 'newer1');
+    const newer = holder(A, 'newer2');
+    const before = new Date(Date.now() - SLUG_RETRY_MS - 1_000);
+    await reserveSlug(s, first, held(before), db);
+    expect(await reserveSlug(s, newer, approved(), db)).toBe(true);
+    expect(await reserveSlug(s, first, held(before), db)).toBe(false);
+    expect((await slugRow(s)).operation_id).toBe(newer.operationId);
+  });
+
+  it('the same person waits for the end of the reservation in another channel', async () => {
+    const s = slug('elsewhere');
+    const at = new Date(Date.now() - SLUG_RETRY_MS - 1_000);
+    await reserveSlug(s, holder(A, 'here'), held(at), db);
+    const free = (channelId: string, when = now()) =>
+      isSlugFree(s, { sub: 'did:test:ann', channelId, now: when }, db);
+    expect(await free(A)).toBe(true);
+    expect(await free(B)).toBe(false);
+    expect(await reserveSlug(s, holder(B, 'there'), approved(), db)).toBe(
       false,
     );
+    expect(await free(B, new Date(at.getTime() + SLUG_HOLD_MS))).toBe(true);
+  });
+
+  it('every reservation needs an end', async () => {
+    await expect(
+      q(
+        `insert into space_slugs (slug, channel_id, state, operation_id) values ($1, $2, 'reserved', 'op_x')`,
+        [slug('endless'), A],
+      ),
+    ).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'space_slugs_state_check',
+    });
   });
 
   it('the same person can try again after a wallet error, others only after the hold', async () => {
@@ -249,7 +304,7 @@ describe.skipIf(!URL)('Space-to-channel index (database)', () => {
     await reserveSlug(s, first, approved(), db);
     const again = () => reserveSlug(s, holder(A, 'retry2'), approved(), db);
     const free = (sub: string | null, at = now()) =>
-      isSlugFree(s, { sub, now: at }, db);
+      isSlugFree(s, { sub, channelId: A, now: at }, db);
     // While the wallet may still be asked, not even the same person.
     expect(await free('did:test:ann')).toBe(false);
     expect(await again()).toBe(false);
@@ -353,9 +408,13 @@ describe.skipIf(!URL)('Space-to-channel index (database)', () => {
     const after = await slugRow(s);
     expect(after.retry_from).toEqual(before.retry_from);
     expect(after.expires_at).toEqual(before.expires_at);
-    expect(await isSlugFree(s, { sub: 'did:test:ann', now: now() }, db)).toBe(
-      true,
-    );
+    expect(
+      await isSlugFree(
+        s,
+        { sub: 'did:test:ann', channelId: A, now: now() },
+        db,
+      ),
+    ).toBe(true);
   });
 
   it("a claim on the Hypha channel is taken only by its own Space's row", async () => {

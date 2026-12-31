@@ -26,7 +26,8 @@ export type ChannelGrantStatus = (typeof CHANNEL_GRANT_STATUSES)[number];
  * Every scope a grant's ceiling may hold: the authorization server's vocabulary
  * (`AUTH_SERVER_SCOPES`, tied by a test). A new scope needs a migration that widens the CHECK
  * (0115 set it; 0125 added `spaces:create`; 0129 added `compass:write`;
- * 0131 added `pipeline:write`).
+ * 0131 added `pipeline:write`; 0144 added `core-contributors:write`;
+ * 0146 added `proposals:write`).
  */
 export const CHANNEL_GRANT_CEILING_SCOPES = [
   'spaces:read',
@@ -36,6 +37,8 @@ export const CHANNEL_GRANT_CEILING_SCOPES = [
   'spaces:create',
   'compass:write',
   'pipeline:write',
+  'core-contributors:write',
+  'proposals:write',
   'offline_access',
 ] as const;
 
