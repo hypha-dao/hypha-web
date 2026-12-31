@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import {
+  extractMentionUserIdsFromPlainBody,
+  normalizeMentionPlainBody,
+} from '@hypha-platform/core/client';
 
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -75,6 +79,31 @@ describe('replaceMxidsWithComposerMentionTokens', () => {
         ]),
       ),
     ).toBe(`Hi ${MXID} and ${other}`);
+  });
+});
+
+describe('plain mention formats in the chat body', () => {
+  const escaped =
+    '@prod\\_privy\\_did\\_privy\\_cmpmzzljv00f80cl13hww1t8r:srv1294735.hstgr.cloud';
+  const unescaped =
+    '@prod_privy_did_privy_cmpmzzljv00f80cl13hww1t8r:srv1294735.hstgr.cloud';
+
+  it('normalizes editor-escaped bridged ids and <@id> wrappers', () => {
+    expect(normalizeMentionPlainBody(`please ${escaped}`)).toBe(
+      `please ${unescaped}`,
+    );
+    expect(normalizeMentionPlainBody('<@ada:example.org> said hi')).toBe(
+      '@ada:example.org said hi',
+    );
+  });
+
+  it('finds those ids so the bubble can turn them into pills', () => {
+    expect(extractMentionUserIdsFromPlainBody(`hi ${escaped} please`)).toEqual([
+      unescaped,
+    ]);
+    expect(
+      extractMentionUserIdsFromPlainBody('<@ada:example.org> said hi'),
+    ).toEqual(['@ada:example.org']);
   });
 });
 

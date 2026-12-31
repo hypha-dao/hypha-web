@@ -13,6 +13,7 @@ import {
   compassEditWindows,
   pipelineCreateWindows,
   pipelineEditWindows,
+  proposalDraftWindows,
   createFirewallWriteRateLimiter,
   operationPrepareWindows,
   signalCommentWindows,
@@ -418,6 +419,38 @@ describe('compass write windows', () => {
       ...compassEditWindows(env),
       ...compassCommentWindows(env),
     ]) {
+      expect(w.ruleId).toBeUndefined();
+    }
+  });
+});
+
+describe('proposalDraftWindows', () => {
+  it('reads its own rule ids by name and keeps its own limits', () => {
+    expect(
+      proposalDraftWindows({
+        WRITE_RATE_RULE_PROPOSALS_DRAFT_MINUTE: 'a',
+        WRITE_RATE_RULE_PROPOSALS_DRAFT_HOUR: 'b',
+      }),
+    ).toEqual([
+      {
+        name: 'proposals-draft-minute',
+        ruleId: 'a',
+        window: { limit: 10, windowMs: 60_000 },
+      },
+      {
+        name: 'proposals-draft-hour',
+        ruleId: 'b',
+        window: { limit: 60, windowMs: 3_600_000 },
+      },
+    ]);
+  });
+
+  it('never reads the rules of another write, so its budget stays separate', () => {
+    for (const w of proposalDraftWindows({
+      WRITE_RATE_RULE_SIGNALS_CREATE_MINUTE: 'x',
+      WRITE_RATE_RULE_SIGNALS_CREATE_HOUR: 'y',
+      WRITE_RATE_RULE_PIPELINE_CREATE_MINUTE: 'z',
+    })) {
       expect(w.ruleId).toBeUndefined();
     }
   });

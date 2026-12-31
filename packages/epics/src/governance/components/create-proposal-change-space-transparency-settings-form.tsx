@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  schemaChangeSpaceTransparencySettings,
+  schemaSpaceSettingsTransparencyForm,
   useMe,
   useChangeSpaceTransparencySettingsOrchestrator,
   useJwt,
@@ -25,10 +25,14 @@ import { useSpaceDiscoverability } from '../../spaces/hooks/use-space-discoverab
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { hasResubmitDataForTemplate } from '../../utils/resubmit-proposal-template';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const TRANSPARENCY_RESUBMIT_SEGMENT = 'space-settings-transparency';
 
-type FormValues = z.infer<typeof schemaChangeSpaceTransparencySettings>;
+type FormValues = z.infer<typeof schemaSpaceSettingsTransparencyForm>;
 
 interface CreateProposalChangeSpaceTransparencySettingsFormProps {
   spaceId: number | undefined | null;
@@ -64,7 +68,7 @@ export const CreateProposalChangeSpaceTransparencySettingsForm = ({
     config,
   });
   const resolver = useLocalizedProposalResolver(
-    schemaChangeSpaceTransparencySettings,
+    schemaSpaceSettingsTransparencyForm,
     tAgreementFlow,
   );
 
@@ -84,7 +88,7 @@ export const CreateProposalChangeSpaceTransparencySettingsForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('space-settings-transparency', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -94,7 +98,7 @@ export const CreateProposalChangeSpaceTransparencySettingsForm = ({
       spaceDiscoverability: discoverability ?? TransparencyLevel.PUBLIC,
       spaceActivityAccess: access ?? TransparencyLevel.ORGANISATION,
       label: 'Space Transparency',
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -130,6 +134,11 @@ export const CreateProposalChangeSpaceTransparencySettingsForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'space-settings-transparency',
+    progress === 100 && !isError,
+  );
 
   const handleCreate = async (data: FormValues) => {
     if (pendingOnChainLink) {

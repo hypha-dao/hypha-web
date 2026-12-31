@@ -165,6 +165,7 @@ import {
 } from './human-chat-panel/matrix-chat-unread';
 import {
   isHyphaBotMatrixIdentity,
+  looksLikePlaceholderMemberLabel,
   looksLikeTechnicalMatrixDisplayName,
   matrixMemberDisplayLabel,
   matrixUserIdToCanonicalPrivySub,
@@ -173,6 +174,7 @@ import {
   uniqueCanonicalPrivySubsFromMxids,
   visibleMatrixMemberName,
 } from './human-chat-panel/matrix-room-member-display';
+import { useTimelinePeople } from './human-chat-panel/use-timeline-people';
 import type { Locale } from '@hypha-platform/i18n';
 import { getActiveTabFromPath } from './get-active-tab-from-path';
 import { buildDialogHref } from '../notifications/dialog-url';
@@ -1469,11 +1471,12 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     return root;
   }, [isOrganisationLoading, organisationSpaces, space]);
   const effectiveSpaceWeb3Id = space?.web3SpaceId ?? undefined;
-  const { persons: spaceMembersResult } = useSpaceMembersAndDelegates({
-    spaceSlug,
-    web3SpaceId: effectiveSpaceWeb3Id,
-    useMembers,
-  });
+  const { persons: spaceMembersResult, isLoading: isSpaceRosterLoading } =
+    useSpaceMembersAndDelegates({
+      spaceSlug,
+      web3SpaceId: effectiveSpaceWeb3Id,
+      useMembers,
+    });
   const spaceMembers = useMemo(
     () => spaceMembersResult ?? [],
     [spaceMembersResult],
@@ -3009,9 +3012,10 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
   const { subToMatrixUserId } = useMatrixUserIdsByPrivySubs({
     privySubs: rosterSubs,
   });
-  const { personIdToMatrixUserId } = useMatrixUserIdsByPersonIds({
-    personIds: rosterPersonIds,
-  });
+  const { personIdToMatrixUserId, isLoading: rosterMatrixIdsLoading } =
+    useMatrixUserIdsByPersonIds({
+      personIds: rosterPersonIds,
+    });
 
   /** Same source as `@` mention labels: Hypha roster wins over Matrix bridge displaynames. */
   const matrixUserIdToPersonLabel = useMemo(() => {
@@ -3068,6 +3072,47 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     return m;
   }, [spaceMembers]);
 
+  /**
+   * Roster ids that already have a real name. "Unknown" is not a name — those
+   * people still go through the timeline lookup.
+   */
+  const namedRosterMatrixUserIds = useMemo(() => {
+    const ids = new Set<string>();
+    const unknownMemberLabel = t('unknownMember');
+    for (const [id, label] of matrixUserIdToPersonLabel) {
+      if (looksLikePlaceholderMemberLabel(label, unknownMemberLabel)) continue;
+      if (!pickUserVisibleMemberLabel(id, label)) continue;
+      ids.add(id);
+      ids.add(id.toLowerCase());
+    }
+    return ids;
+  }, [matrixUserIdToPersonLabel, t]);
+  const namedRosterSubs = useMemo(() => {
+    const subs = new Set<string>();
+    const unknownMemberLabel = t('unknownMember');
+    for (const [sub, label] of personLabelByPrivySub) {
+      if (looksLikePlaceholderMemberLabel(label, unknownMemberLabel)) continue;
+      subs.add(sub);
+    }
+    return subs;
+  }, [personLabelByPrivySub, t]);
+
+  // The roster above only holds the space this thread was opened for. People
+  // from outside it who wrote or are mentioned here, and everyone when the
+  // thread has no space, are named from their Hypha profile instead. It waits
+  // for the roster, so a space chat does not ask for the members it is about
+  // to know.
+  const rosterSettled =
+    !spaceSlug?.trim() ||
+    (!isSpaceLoading && !isSpaceRosterLoading && !rosterMatrixIdsLoading);
+  const timelinePeopleBySub = useTimelinePeople({
+    messages,
+    enabled: !isDirectConversation && !isPipelineThread && rosterSettled,
+    currentUserId,
+    namedMatrixUserIds: namedRosterMatrixUserIds,
+    namedSubs: namedRosterSubs,
+  });
+
   const matrixLocalpartToPrivySub = useCallback(
     (userId: string): string | null => {
       return matrixUserIdToCanonicalPrivySub(userId);
@@ -3102,10 +3147,17 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
         directoryLabelByMxid.get(userId)?.trim() ||
         directoryLabelByMxid.get(userId.toLowerCase())?.trim();
       if (directoryLabel) return directoryLabel;
+      const unknownMemberLabel = t('unknownMember');
       const rosterLabel =
         matrixUserIdToPersonLabel.get(userId)?.trim() ||
         matrixUserIdToPersonLabel.get(userId.toLowerCase())?.trim();
-      if (rosterLabel) return rosterLabel;
+      const visibleRoster = pickUserVisibleMemberLabel(userId, rosterLabel);
+      if (
+        visibleRoster &&
+        !looksLikePlaceholderMemberLabel(visibleRoster, unknownMemberLabel)
+      ) {
+        return visibleRoster;
+      }
       const localpartSub = matrixLocalpartToPrivySub(userId);
       if (localpartSub) {
         const fromRoom = roomPeopleBySub.get(localpartSub);
@@ -3114,7 +3166,15 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
           if (roomLabel) return roomLabel;
         }
         const rosterBySub = personLabelByPrivySub.get(localpartSub)?.trim();
-        if (rosterBySub) return rosterBySub;
+        const visibleBySub = pickUserVisibleMemberLabel(userId, rosterBySub);
+        if (
+          visibleBySub &&
+          !looksLikePlaceholderMemberLabel(visibleBySub, unknownMemberLabel)
+        ) {
+          return visibleBySub;
+        }
+        const fromTimeline = timelinePeopleBySub.get(localpartSub)?.label;
+        if (fromTimeline) return fromTimeline;
       }
       const profileLabel = matrixProfileLabelByUserId[userId]?.trim();
       if (
@@ -3154,6 +3214,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
       roomId,
       roomPeopleBySub,
       t,
+      timelinePeopleBySub,
     ],
   );
 
@@ -3191,6 +3252,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
         if (fromRoom) return fromRoom;
         const bySub = personAvatarByPrivySub.get(localpartSub)?.trim();
         if (bySub) return bySub;
+        const fromTimeline = timelinePeopleBySub.get(localpartSub)?.avatarUrl;
+        if (fromTimeline) return fromTimeline;
       }
       return undefined;
     },
@@ -3204,6 +3267,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
       peerPersonIdToMatrixUserId,
       personAvatarByPrivySub,
       roomPeopleBySub,
+      timelinePeopleBySub,
     ],
   );
 

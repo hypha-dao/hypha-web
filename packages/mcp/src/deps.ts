@@ -91,6 +91,19 @@ import type {
   UpdatedDeal,
   DeleteDealInput,
   DeletedDeal,
+  ListProposalDraftTypesInput,
+  ListProposalDraftTypesData,
+  ListProposalDraftsInput,
+  ListProposalDraftsData,
+  GetProposalDraftInput,
+  ProposalDraftDetail,
+  CreateProposalDraftInput,
+  CreatedProposalDraft,
+  UpdateProposalDraftInput,
+  UpdatedProposalDraft,
+  DeleteProposalDraftInput,
+  DeletedProposalDraft,
+  ProposalDraftFailure,
 } from '@hypha-platform/core/server';
 
 /**
@@ -198,6 +211,35 @@ export type McpFeatures = {
     input: ListChatMessagesInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: ListChatMessagesData } | Failure>;
+  /** Proposal types and the caller's own proposal drafts. */
+  listProposalDraftTypes(
+    input: ListProposalDraftTypesInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListProposalDraftTypesData } | Failure>;
+  listProposalDrafts(
+    input: ListProposalDraftsInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListProposalDraftsData } | Failure>;
+  getProposalDraft(
+    input: GetProposalDraftInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ProposalDraftDetail } | Failure>;
+  /**
+   * The proposal draft writes; only reached while `writesEnabled` is true. They write a draft
+   * and nothing else: there is no feature here that submits a proposal.
+   */
+  createProposalDraft(
+    input: CreateProposalDraftInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: CreatedProposalDraft } | ProposalDraftFailure>;
+  updateProposalDraft(
+    input: UpdateProposalDraftInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: UpdatedProposalDraft } | ProposalDraftFailure>;
+  deleteProposalDraft(
+    input: DeleteProposalDraftInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: DeletedProposalDraft } | Failure>;
   /** The writes (#2744, #2775); only reached while `writesEnabled` is true. */
   createSignal(
     input: CreateSignalInput,
@@ -380,6 +422,15 @@ export type McpDeps = {
    * slug, the draft id and the app base URL, never from content.
    */
   questDraftUrl(spaceSlug: string, draftId: number): string;
+  /**
+   * Link to a proposal draft: the app's create form of that proposal type opened on the draft,
+   * built from the space slug, the type key, the draft id and the app base URL, never from content.
+   */
+  proposalDraftUrl(
+    spaceSlug: string,
+    proposalType: string,
+    draftId: number,
+  ): string;
   /** Link to a space’s Compass tab, optionally opened on one section. */
   compassUrl(spaceSlug: string, sectionKey?: string): string;
   /** Link to a space’s Pipeline tab. */

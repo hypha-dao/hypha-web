@@ -63,6 +63,7 @@ import {
   spaceCoreContributors,
   spaceCoreContributorUpdates,
 } from './space-core-contributors';
+import { proposalDrafts } from './proposal-drafts';
 import { channels } from './channels';
 import { clientProfiles } from './client-profiles';
 import { channelSources } from './channel-sources';
@@ -109,6 +110,7 @@ export * from './space-member-invite';
 export * from './space-context';
 export * from './space-quests';
 export * from './space-core-contributors';
+export * from './proposal-drafts';
 export * from './channels';
 export * from './client-profiles';
 export * from './channel-sources';
@@ -174,6 +176,7 @@ export const schema = {
   spaceQuestTaskActivity,
   spaceCoreContributors,
   spaceCoreContributorUpdates,
+  proposalDrafts,
   channels,
   clientProfiles,
   channelSources,

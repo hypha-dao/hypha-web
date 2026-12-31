@@ -6801,6 +6801,12 @@
           "help": "Écrit en votre nom, dans les espaces ci-dessous. Les publications ne peuvent être ni modifiées ni supprimées. Non sélectionné sauf si vous cochez la case.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra publier des mises à jour d’activité de contributeur principal en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
+        "proposalsWrite": {
+          "title": "Brouillons de propositions",
+          "covers": "Créer, modifier et supprimer vos propres brouillons de propositions.",
+          "help": "Les brouillons ne sont visibles que par vous. Rien n’est soumis : vous relisez et soumettez chaque proposition dans Hypha. Non sélectionné sauf si vous cochez la case.",
+          "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra rédiger et supprimer des brouillons de propositions en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
+        },
         "offlineAccess": {
           "title": "Rester connecté",
           "covers": "Garder l’application connectée sans vous le redemander.",
@@ -7213,6 +7219,7 @@
     "member": "Déjà membre de Hypha ?",
     "signIn": "Se connecter",
     "signInAgain": "Se reconnecter",
+    "signInOther": "Se connecter autrement",
     "signedInAs": "Connecté avec {email}.",
     "signOut": "Se déconnecter",
     "submit": "Je participe",
@@ -7289,7 +7296,7 @@
         "email_taken": "Un compte Hypha existe déjà avec cet e-mail. Connectez-vous avec la méthode utilisée la première fois, puis confirmez à nouveau votre place.",
         "wallet_mismatch": "Cet e-mail appartient à un compte Hypha avec un autre wallet. Contactez l’assistance pour que nous réglions cela avec vous.",
         "wallet_taken": "Ce wallet appartient déjà à un autre compte Hypha. Contactez l’assistance pour que nous réglions cela avec vous.",
-        "email_required": "Votre connexion n’a pas d’adresse e-mail. Connectez-vous avec votre e-mail, puis confirmez à nouveau votre place.",
+        "email_required": "Votre compte n’a pas d’adresse e-mail que nous puissions utiliser, et votre profil Hypha en a besoin. Vous ne pouvez pas encore en ajouter une à ce compte. Connectez-vous plutôt avec une adresse e-mail, puis confirmez à nouveau votre place.",
         "unauthorized": "Votre session a expiré. Reconnectez-vous pour terminer.",
         "later": "Cela prend plus de temps que d’habitude. Réessayez maintenant ou revenez sur cette page plus tard."
       }
@@ -7304,7 +7311,7 @@
       "event_not_found": "Cet événement n’est plus disponible.",
       "invalid_rsvp": "Certaines réponses n’ont pas pu être enregistrées. Vérifiez-les et renvoyez-les.",
       "name_required": "Indiquez votre prénom et votre nom.",
-      "email_required": "Votre connexion n’a pas d’adresse e-mail, et il nous en faut une pour vous inscrire. Connectez-vous avec votre e-mail. Vos réponses sont conservées.",
+      "email_required": "Votre compte n’a pas d’adresse e-mail que nous puissions utiliser, et il nous en faut une pour vous envoyer les e-mails de l’événement. Vous ne pouvez pas encore en ajouter une à ce compte. Pour vous inscrire maintenant, connectez-vous plutôt avec une adresse e-mail. Il peut s’agir d’un compte Hypha distinct. Vos réponses sont conservées.",
       "account_lookup_failed": "Nous n’avons pas pu lire votre compte pour l’instant. Vos réponses sont conservées, renvoyez-les dans un moment.",
       "unauthorized": "Votre session a expiré. Reconnectez-vous. Vos réponses sont conservées.",
       "rate_limited": "Trop de tentatives. Attendez {seconds} secondes et réessayez. Vos réponses sont conservées.",
@@ -7390,5 +7397,20 @@
       "rejected": "Rejeté",
       "expired": "Terminé"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Brouillons",
+    "continue": "Continuer",
+    "delete": "Supprimer",
+    "deleteTitle": "Supprimer ce brouillon ?",
+    "deleteBody": "Cela retire le brouillon enregistré. Aucune proposition existante n’est modifiée.",
+    "deleteConfirm": "Supprimer le brouillon",
+    "cancel": "Annuler",
+    "edited": "Modifié {when}",
+    "untitled": "Proposition sans titre",
+    "deleteFailed": "Impossible de supprimer ce brouillon. Il est de retour dans la liste.",
+    "saving": "Enregistrement…",
+    "saved": "Brouillon enregistré",
+    "saveFailed": "Le brouillon n’a pas pu être enregistré. Réessayez."
   }
 }

@@ -1,5 +1,9 @@
 import 'server-only';
 
+import {
+  findSignInEmail,
+  type SignInAccount,
+} from '@hypha-platform/authentication/sign-in-email';
 import { PrivyClient } from '@privy-io/node';
 
 /** The part of the Privy user lookup this module reads. */
@@ -7,11 +11,7 @@ export type PrivyEmailLookup = (
   userId: string,
   signal: AbortSignal,
 ) => Promise<{
-  linked_accounts?: Array<{
-    type: string;
-    address?: unknown;
-    email?: unknown;
-  }>;
+  linked_accounts?: SignInAccount[];
 }>;
 
 export type PrivyVerifiedEmailResult =
@@ -57,9 +57,9 @@ async function withDeadline<T>(
 }
 
 /**
- * The email this account proved it owns, in lower case: the one it signs in with, else the
- * Google or Apple one (the same order as `useAuthentication`). Other linked accounts do not
- * count. `email: null` means it has none. The user id must come from a verified token.
+ * The email this account proved it owns, in lower case: the one `useAuthentication`
+ * shows too (`findSignInEmail` says which sign-in options count). `email: null` means it has
+ * none. The user id must come from a verified token.
  */
 export async function findPrivyVerifiedEmail(
   userId: string,
@@ -79,16 +79,15 @@ export async function findPrivyVerifiedEmail(
       deadlineMs,
     );
     const accounts = user.linked_accounts ?? [];
-    const find = (type: string) =>
-      accounts.find((account) => account.type === type);
-    const email = [
-      find('email')?.address,
-      find('google_oauth')?.email,
-      find('apple_oauth')?.email,
-    ].find(
-      (value): value is string =>
-        typeof value === 'string' && value.includes('@'),
-    );
+    const email = findSignInEmail(accounts);
+    if (!email) {
+      // Only the kinds of sign-in: never the email or who it is.
+      const types = [...new Set(accounts.map(({ type }) => type))].sort();
+      console.warn(
+        'Privy account has no sign-in email we accept (email_required); linked account types:',
+        types.join(', ') || 'none',
+      );
+    }
     return { ok: true, email: email?.trim().toLowerCase() ?? null };
   } catch (error) {
     const reason = error instanceof Error ? error.message : 'Unknown error';

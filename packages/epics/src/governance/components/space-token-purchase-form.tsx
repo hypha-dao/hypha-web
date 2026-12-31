@@ -3,8 +3,7 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  schemaSpaceTokenPurchaseObject,
-  refineSpaceTokenPurchaseWhenActive,
+  schemaSpaceTokenPurchaseForm,
   useMe,
   useJwt,
   useSpaceTokenPurchaseOrchestrator,
@@ -25,12 +24,14 @@ import {
 import { CreateAgreementBaseFields } from '../../agreements';
 import { useConfig } from 'wagmi';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const STP_RESUBMIT_SEGMENT = 'space-token-purchase';
 
-const fullSchemaSpaceTokenPurchase = schemaSpaceTokenPurchaseObject
-  .extend({ label: z.string().optional() })
-  .superRefine(refineSpaceTokenPurchaseWhenActive);
+const fullSchemaSpaceTokenPurchase = schemaSpaceTokenPurchaseForm;
 
 type FormValues = z.infer<typeof fullSchemaSpaceTokenPurchase>;
 
@@ -77,7 +78,7 @@ export const SpaceTokenPurchaseForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver: zodResolver(fullSchemaSpaceTokenPurchase),
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('space-token-purchase', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -90,7 +91,7 @@ export const SpaceTokenPurchaseForm = ({
       purchasePrice: undefined,
       purchaseCurrency: undefined,
       tokensAvailableForPurchase: undefined,
-    },
+    }),
     mode: 'onChange',
   });
 
@@ -104,6 +105,11 @@ export const SpaceTokenPurchaseForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'space-token-purchase',
+    progress === 100 && !isError,
+  );
 
   React.useEffect(() => {
     const proposalLabel = tAgreementFlow('labels.spaceTokenPurchase');

@@ -6803,6 +6803,12 @@
           "help": "Escreve em seu nome, nos espaços abaixo. As publicações não podem ser editadas nem removidas. Só fica selecionado se o marcar.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode publicar atualizações de atividade de colaborador principal em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
+        "proposalsWrite": {
+          "title": "Rascunhos de propostas",
+          "covers": "Criar, editar e eliminar os seus próprios rascunhos de propostas.",
+          "help": "Os rascunhos são privados: só você os vê. Nada é enviado: é você quem revê e envia cada proposta no Hypha. Só fica selecionado se o marcar.",
+          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode escrever e eliminar rascunhos de propostas em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
+        },
         "offlineAccess": {
           "title": "Manter a ligação",
           "covers": "Manter a app com sessão iniciada sem voltar a pedir.",
@@ -7215,6 +7221,7 @@
     "member": "Já é membro da Hypha?",
     "signIn": "Iniciar sessão",
     "signInAgain": "Iniciar sessão novamente",
+    "signInOther": "Iniciar sessão de outra forma",
     "signedInAs": "Sessão iniciada como {email}.",
     "signOut": "Terminar sessão",
     "submit": "Contem comigo",
@@ -7291,7 +7298,7 @@
         "email_taken": "Já existe uma conta Hypha com este email. Inicie sessão com o método que usou da primeira vez e confirme de novo o seu lugar.",
         "wallet_mismatch": "Este email pertence a uma conta Hypha com outra wallet. Contacte o apoio para resolvermos isto consigo.",
         "wallet_taken": "Esta wallet já pertence a outra conta Hypha. Contacte o apoio para resolvermos isto consigo.",
-        "email_required": "A sua sessão não tem um endereço de email. Inicie sessão com o seu email e confirme de novo o seu lugar.",
+        "email_required": "A sua conta não tem um endereço de email que possamos usar, e o seu perfil Hypha precisa de um. Ainda não pode adicionar um a esta conta. Inicie sessão com um endereço de email e confirme de novo o seu lugar.",
         "unauthorized": "A sua sessão expirou. Inicie sessão novamente para concluir.",
         "later": "Está a demorar mais do que o habitual. Tente agora ou volte a esta página mais tarde."
       }
@@ -7306,7 +7313,7 @@
       "event_not_found": "Este evento já não está disponível.",
       "invalid_rsvp": "Algumas respostas não puderam ser guardadas. Verifique-as e envie de novo.",
       "name_required": "Indique o seu nome e apelido.",
-      "email_required": "A sua sessão não tem um endereço de email, e precisamos de um para a inscrição. Inicie sessão com o seu email. As suas respostas foram mantidas.",
+      "email_required": "A sua conta não tem um endereço de email que possamos usar, e precisamos de um para lhe enviar os emails do evento. Ainda não pode adicionar um a esta conta. Para se inscrever agora, inicie sessão com um endereço de email. Pode ser uma conta Hypha separada. As suas respostas foram mantidas.",
       "account_lookup_failed": "Não foi possível ler a sua conta neste momento. As suas respostas foram mantidas, envie-as de novo daqui a pouco.",
       "unauthorized": "A sua sessão expirou. Inicie sessão novamente. As suas respostas foram mantidas.",
       "rate_limited": "Demasiadas tentativas. Aguarde {seconds} segundos e tente de novo. As suas respostas foram mantidas.",
@@ -7392,5 +7399,20 @@
       "rejected": "Rejeitado",
       "expired": "Terminado"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Rascunhos",
+    "continue": "Continuar",
+    "delete": "Excluir",
+    "deleteTitle": "Excluir este rascunho?",
+    "deleteBody": "Isso remove o rascunho salvo. Nenhuma proposta existente é alterada.",
+    "deleteConfirm": "Excluir rascunho",
+    "cancel": "Cancelar",
+    "edited": "Editado {when}",
+    "untitled": "Proposta sem título",
+    "deleteFailed": "Não foi possível apagar esse rascunho. Ele voltou para a lista.",
+    "saving": "Salvando…",
+    "saved": "Rascunho salvo",
+    "saveFailed": "Não foi possível salvar o rascunho. Tente de novo."
   }
 }
