@@ -6880,12 +6880,23 @@
       "state": {
         "signing": "Ber lommeboken din om å signere...",
         "waiting": "Sendt. Venter på bekreftelse fra nettverket...",
+        "notChecked": "Sendt, men resultatet er ikke sjekket ennå. Åpne denne siden igjen senere for å sjekke det. Ikke opprett det på nytt ennå.",
         "done": "Ferdig. Spacen din er opprettet; du kan gå tilbake til appen.",
         "cancelled": "Avbrutt. Ingenting ble opprettet.",
+        "expired": "Denne forespørselen er avsluttet, så ingenting ble sendt. Gå tilbake til appen for å se om en nyere venter, eller start på nytt.",
         "unknown": "Lommeboken din stoppet før den bekreftet at dette ble sendt. Mest sannsynlig skjedde ingenting, men sjekk lommebokaktiviteten før du prøver igjen.",
         "failed": "Dette kunne ikke fullføres.",
         "unrecorded": "Lommeboken din sendte dette, men Hypha klarte ikke å registrere det, så det kan ikke bekreftes her. Sjekk aktiviteten i lommeboken, og ikke prøv igjen.",
         "elsewhere": "Dette er godkjent og venter på lommeboken din, kanskje i en annen fane. Fullfør det der; denne siden oppdateres av seg selv."
+      },
+      "failure": {
+        "notReported": "Lommeboken din bekreftet aldri om den sendte dette, og tiden er ute. Lenkenavnet er ledig igjen. Sjekk lommebokaktiviteten før du prøver igjen.",
+        "timedOut": "Dette gikk ikke gjennom i tide, og Hypha lagret ingenting. Lenkenavnet er ledig igjen. Sjekk lommebokaktiviteten før du prøver igjen.",
+        "writeFailed": "Spacet ditt ble opprettet på Base-nettverket, men Hypha klarte ikke å lagre det. Lenkenavnet er ledig igjen. Du kan opprette det på nytt i appen.",
+        "chainFailed": "Dette gikk ikke gjennom, og ingenting ble opprettet. Lenkenavnet er ledig igjen. Du kan prøve igjen i appen.",
+        "verificationFailed": "Det som ble sendt, stemmer ikke med det du godkjente, så Hypha lagret ingenting. Lenkenavnet er ledig igjen. Sjekk lommebokaktiviteten før du prøver igjen.",
+        "slugTaken": "Spacet ditt ble opprettet på Base-nettverket, men lenkenavnet er nå opptatt, så Hypha lagret det ikke. Opprett det på nytt i appen med et annet lenkenavn.",
+        "spaceExists": "Hypha har allerede dette Spacet, så ingenting mer ble lagret. Se etter det i Hypha før du oppretter det på nytt."
       },
       "refused": {
         "notPending": "Denne forespørselen kan ikke lenger godkjennes. Gå tilbake til appen og start på nytt.",

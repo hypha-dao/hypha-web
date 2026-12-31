@@ -6892,12 +6892,23 @@
       "state": {
         "signing": "Pidiendo a tu billetera que firme...",
         "waiting": "Enviado. Esperando la confirmación de la red...",
+        "notChecked": "Enviado, pero el resultado todavía no se ha comprobado. Vuelve a abrir esta página más tarde para comprobarlo. No lo crees de nuevo todavía.",
         "done": "Listo. Tu Space está creado; puedes volver a la app.",
         "cancelled": "Cancelado. No se creó nada.",
+        "expired": "Esta solicitud ha terminado, así que no se envió nada. Vuelve a la app para ver si hay una más reciente esperando, o empieza de nuevo.",
         "unknown": "Tu wallet se detuvo antes de confirmar que lo envió. Lo más probable es que no haya pasado nada, pero revisa la actividad de tu wallet antes de volver a intentarlo.",
         "failed": "No se pudo completar.",
         "unrecorded": "Tu billetera lo envió, pero Hypha no pudo registrarlo, así que no se puede confirmar aquí. Revisa la actividad de tu billetera y no lo intentes de nuevo.",
         "elsewhere": "Esto se aprobó y está esperando a tu billetera, quizás en otra pestaña. Termínalo allí; esta página se actualiza sola."
+      },
+      "failure": {
+        "notReported": "Tu billetera nunca confirmó si lo envió, y el tiempo terminó. El nombre de enlace vuelve a estar libre. Revisa la actividad de tu billetera antes de volver a intentarlo.",
+        "timedOut": "No se completó a tiempo y Hypha no guardó nada. El nombre de enlace vuelve a estar libre. Revisa la actividad de tu billetera antes de volver a intentarlo.",
+        "writeFailed": "Tu Space se creó en la red Base, pero Hypha no pudo guardarlo. El nombre de enlace vuelve a estar libre. Puedes crearlo de nuevo en la app.",
+        "chainFailed": "No se completó y no se creó nada. El nombre de enlace vuelve a estar libre. Puedes volver a intentarlo en la app.",
+        "verificationFailed": "Lo que se envió no coincide con lo que aprobaste, así que Hypha no guardó nada. El nombre de enlace vuelve a estar libre. Revisa la actividad de tu billetera antes de volver a intentarlo.",
+        "slugTaken": "Tu Space se creó en la red Base, pero su nombre de enlace ya está ocupado, así que Hypha no lo guardó. Créalo de nuevo en la app con otro nombre de enlace.",
+        "spaceExists": "Hypha ya tiene este Space, así que no se guardó nada más. Búscalo en Hypha antes de crearlo de nuevo."
       },
       "refused": {
         "notPending": "Esta solicitud ya no se puede aprobar. Vuelve a la app y empieza de nuevo.",

@@ -6881,12 +6881,23 @@
       "state": {
         "signing": "Je wallet wordt gevraagd te ondertekenen...",
         "waiting": "Verstuurd. Wachten op bevestiging van het netwerk...",
+        "notChecked": "Verstuurd, maar het resultaat is nog niet gecontroleerd. Open deze pagina later opnieuw om het te controleren. Maak hem nog niet opnieuw aan.",
         "done": "Klaar. Je Space is gemaakt; je kunt terug naar de app.",
         "cancelled": "Geannuleerd. Er is niets gemaakt.",
+        "expired": "Dit verzoek is afgelopen, dus er is niets verstuurd. Ga terug naar de app om te zien of er een nieuwer verzoek wacht, of begin opnieuw.",
         "unknown": "Je wallet stopte voordat hij bevestigde dat dit verzonden is. Waarschijnlijk is er niets gebeurd, maar controleer je walletactiviteit voordat je het opnieuw probeert.",
         "failed": "Dit kon niet worden voltooid.",
         "unrecorded": "Je wallet heeft dit verzonden, maar Hypha kon het niet vastleggen, dus het kan hier niet worden bevestigd. Controleer je wallet-activiteit en probeer het niet opnieuw.",
         "elsewhere": "Dit is goedgekeurd en wacht op je wallet, misschien in een ander tabblad. Rond het daar af; deze pagina werkt zichzelf bij."
+      },
+      "failure": {
+        "notReported": "Je wallet heeft nooit bevestigd of dit verzonden is, en de tijd is om. De linknaam is weer vrij. Controleer je walletactiviteit voordat je het opnieuw probeert.",
+        "timedOut": "Dit is niet op tijd gelukt en Hypha heeft niets opgeslagen. De linknaam is weer vrij. Controleer je walletactiviteit voordat je het opnieuw probeert.",
+        "writeFailed": "Je Space is gemaakt op het Base-netwerk, maar Hypha kon hem niet opslaan. De linknaam is weer vrij. Je kunt hem opnieuw aanmaken in de app.",
+        "chainFailed": "Dit is niet gelukt en er is niets gemaakt. De linknaam is weer vrij. Je kunt het opnieuw proberen in de app.",
+        "verificationFailed": "Wat verstuurd is, komt niet overeen met wat je hebt goedgekeurd, dus Hypha heeft niets opgeslagen. De linknaam is weer vrij. Controleer je walletactiviteit voordat je het opnieuw probeert.",
+        "slugTaken": "Je Space is gemaakt op het Base-netwerk, maar de linknaam is nu bezet, dus Hypha heeft hem niet opgeslagen. Maak hem opnieuw aan in de app met een andere linknaam.",
+        "spaceExists": "Hypha heeft deze Space al, dus er is verder niets opgeslagen. Zoek hem op in Hypha voordat je hem opnieuw aanmaakt."
       },
       "refused": {
         "notPending": "Dit verzoek kan niet meer worden goedgekeurd. Ga terug naar de app en begin opnieuw.",

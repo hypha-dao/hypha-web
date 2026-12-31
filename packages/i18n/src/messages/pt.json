@@ -6877,12 +6877,23 @@
       "state": {
         "signing": "Pedindo à sua carteira para assinar...",
         "waiting": "Enviado. Aguardando a confirmação da rede...",
+        "notChecked": "Enviado, mas o resultado ainda não foi verificado. Abra esta página de novo mais tarde para verificar. Não o crie de novo por enquanto.",
         "done": "Pronto. Seu Space foi criado; você pode voltar ao app.",
         "cancelled": "Cancelado. Nada foi criado.",
+        "expired": "Este pedido terminou, por isso nada foi enviado. Volte ao app para ver se há um mais recente esperando, ou comece de novo.",
         "unknown": "A tua carteira parou antes de confirmar que enviou isto. Muito provavelmente nada aconteceu, mas verifica a atividade da carteira antes de tentar novamente.",
         "failed": "Não foi possível concluir.",
         "unrecorded": "Sua carteira enviou isto, mas a Hypha não conseguiu registrá-lo, então não pode ser confirmado aqui. Verifique a atividade da sua carteira e não tente de novo.",
         "elsewhere": "Isto foi aprovado e está aguardando sua carteira, talvez em outra aba. Conclua por lá; esta página se atualiza sozinha."
+      },
+      "failure": {
+        "notReported": "Sua carteira nunca confirmou se enviou isto, e o prazo acabou. O nome do link está livre de novo. Verifique a atividade da sua carteira antes de tentar novamente.",
+        "timedOut": "Isto não foi concluído a tempo e a Hypha não salvou nada. O nome do link está livre de novo. Verifique a atividade da sua carteira antes de tentar novamente.",
+        "writeFailed": "Seu Space foi criado na rede Base, mas a Hypha não conseguiu salvá-lo. O nome do link está livre de novo. Você pode criá-lo novamente no app.",
+        "chainFailed": "Isto não foi concluído e nada foi criado. O nome do link está livre de novo. Você pode tentar novamente no app.",
+        "verificationFailed": "O que foi enviado não corresponde ao que você aprovou, por isso a Hypha não salvou nada. O nome do link está livre de novo. Verifique a atividade da sua carteira antes de tentar novamente.",
+        "slugTaken": "Seu Space foi criado na rede Base, mas o nome do link já está ocupado, por isso a Hypha não o salvou. Crie-o de novo no app com outro nome do link.",
+        "spaceExists": "A Hypha já tem este Space, por isso nada mais foi salvo. Procure-o na Hypha antes de criá-lo de novo."
       },
       "refused": {
         "notPending": "Este pedido não pode mais ser aprovado. Volte ao app e comece de novo.",

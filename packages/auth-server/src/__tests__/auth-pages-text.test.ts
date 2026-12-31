@@ -57,6 +57,16 @@ const NEW_TEXTS = [
   'consent.spaces.explicit.publicDetails',
   'apps.intro',
   'apps.signInIntro',
+  // What became of an app's operation (#3010).
+  'operation.state.notChecked',
+  'operation.state.expired',
+  'operation.failure.notReported',
+  'operation.failure.timedOut',
+  'operation.failure.writeFailed',
+  'operation.failure.chainFailed',
+  'operation.failure.verificationFailed',
+  'operation.failure.slugTaken',
+  'operation.failure.spaceExists',
 ];
 
 describe('authorization server page texts', () => {
