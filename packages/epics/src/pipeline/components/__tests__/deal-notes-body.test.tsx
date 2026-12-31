@@ -43,6 +43,22 @@ describe('DealNotesBody', () => {
     expect(link.getAttribute('rel')).toBe('noreferrer');
   });
 
+  it('shows an escaped brace or bracket as the character, and keeps code as typed', () => {
+    const { container } = render(
+      <DealNotesBody
+        source={[
+          'Hello \\{name\\} and \\<div>',
+          'Run ``a < ` b {x}`` first',
+        ].join('\n\n')}
+      />,
+    );
+    const [escaped, code] = [...container.querySelectorAll('p')];
+    expect(escaped?.textContent).toBe('Hello {name} and <div>');
+    expect(code?.querySelector('code')?.textContent).toBe('a < ` b {x}');
+    // The only div is the frame around the text: the typed one made no element.
+    expect(container.querySelectorAll('div')).toHaveLength(1);
+  });
+
   it('renders emphasis and lists', () => {
     const { container, getByRole } = render(
       <DealNotesBody
