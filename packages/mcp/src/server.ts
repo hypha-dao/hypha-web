@@ -53,6 +53,12 @@ import { registerDeleteDeal } from './tools/delete-deal';
 import { registerListCoreContributors } from './tools/list-core-contributors';
 import { registerListCoreContributorUpdates } from './tools/list-core-contributor-updates';
 import { registerPostCoreContributorUpdate } from './tools/post-core-contributor-update';
+import { registerListProposalTypes } from './tools/list-proposal-types';
+import { registerListProposalDrafts } from './tools/list-proposal-drafts';
+import { registerGetProposalDraft } from './tools/get-proposal-draft';
+import { registerCreateProposalDraft } from './tools/create-proposal-draft';
+import { registerUpdateProposalDraft } from './tools/update-proposal-draft';
+import { registerDeleteProposalDraft } from './tools/delete-proposal-draft';
 import { registerAgentGuide } from './register-guide';
 
 const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
@@ -102,6 +108,12 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_update_deal: registerUpdateDeal,
     hypha_delete_deal: registerDeleteDeal,
     hypha_post_core_contributor_update: registerPostCoreContributorUpdate,
+    hypha_list_proposal_types: registerListProposalTypes,
+    hypha_list_proposal_drafts: registerListProposalDrafts,
+    hypha_get_proposal_draft: registerGetProposalDraft,
+    hypha_create_proposal_draft: registerCreateProposalDraft,
+    hypha_update_proposal_draft: registerUpdateProposalDraft,
+    hypha_delete_proposal_draft: registerDeleteProposalDraft,
   };
 
 /**
@@ -129,6 +141,9 @@ export const WRITE_TOOL_SCOPES: Readonly<Partial<Record<ToolName, string>>> = {
   hypha_update_deal: 'pipeline:write',
   hypha_delete_deal: 'pipeline:write',
   hypha_post_core_contributor_update: 'core-contributors:write',
+  hypha_create_proposal_draft: 'proposals:write',
+  hypha_update_proposal_draft: 'proposals:write',
+  hypha_delete_proposal_draft: 'proposals:write',
 };
 
 /**
