@@ -231,13 +231,13 @@ describe('readMemberHomeSignalsPage', () => {
         avatarUrl: 'https://img.test/vlad.png',
       },
       // The viewer raised it: listed as its assignee, and not "assigned".
-      createdByViewer: true,
       assignedToViewer: false,
     });
+    // Whether the viewer raised it is not sent: nothing shows it.
+    expect(page.items[0]).not.toHaveProperty('createdByViewer');
     expect(page.items[1]).toMatchObject({
       lastCommentAt: null,
       creator: { id: 9, name: 'Ada', avatarUrl: null },
-      createdByViewer: false,
       assignedToViewer: true,
     });
     // The next page starts after the last signal of this one.
@@ -265,7 +265,6 @@ describe('readMemberHomeSignalsPage', () => {
     );
     expect(page.items[0]).toMatchObject({
       creator: null,
-      createdByViewer: false,
       assignedToViewer: true,
     });
   });

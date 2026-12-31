@@ -84,11 +84,10 @@ export type MemberHomeSignal = SpaceRef & {
    * (a signal an agent or a job wrote); absent on a feed written before it.
    */
   creator?: MemberHomeSignalCreator | null;
-  /** True when the viewer raised the signal. */
-  createdByViewer?: boolean;
   /**
    * True when the viewer is one of the assignees of a signal somebody else
-   * raised. See `memberHomeSignalViewerRelation`.
+   * raised. Never for a signal the viewer raised themselves. See
+   * `memberHomeSignalViewerRelation`.
    */
   assignedToViewer?: boolean;
   /** The signal's deadline (`coherences.due_at`), when it has one. */
@@ -1020,24 +1019,25 @@ export function memberHomeQueryWords(
 }
 
 /**
- * How the viewer stands to a signal.
+ * How the viewer stands to a signal: whether somebody else assigned it to
+ * them.
  *
  * A signal's `assignee_ids` starts as its creator (`createCoherence`: "the
  * explicit assignees, else the creator"), so being listed there says nothing
- * about a signal the viewer raised. The viewer created it when they are its
- * `creator_id`; they are assigned only when they are an assignee of a signal
- * somebody else raised.
+ * about a signal the viewer raised. They are assigned only when they are an
+ * assignee of a signal whose `creator_id` is somebody else. A signal the
+ * viewer raised gets no tag of its own: its creator is already on the card.
  */
 export function memberHomeSignalViewerRelation(
   signal: { creatorId?: number | null; assigneeIds?: unknown },
   viewerPersonId: number,
-): { createdByViewer: boolean; assignedToViewer: boolean } {
+): { assignedToViewer: boolean } {
   const createdByViewer =
     signal.creatorId != null && signal.creatorId === viewerPersonId;
   const listed =
     Array.isArray(signal.assigneeIds) &&
     signal.assigneeIds.some((id) => Number(id) === viewerPersonId);
-  return { createdByViewer, assignedToViewer: listed && !createdByViewer };
+  return { assignedToViewer: listed && !createdByViewer };
 }
 
 /** What a signals request narrows the list by. */

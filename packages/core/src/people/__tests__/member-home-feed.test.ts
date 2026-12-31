@@ -1357,13 +1357,13 @@ describe('Latest signals', () => {
     const VIEWER = 7;
     const OTHER = 9;
 
-    it('says created, not assigned, for a signal the viewer raised: its assignees start as its creator', () => {
+    it('says not assigned for a signal the viewer raised: its assignees start as its creator', () => {
       expect(
         memberHomeSignalViewerRelation(
           { creatorId: VIEWER, assigneeIds: [VIEWER] },
           VIEWER,
         ),
-      ).toEqual({ createdByViewer: true, assignedToViewer: false });
+      ).toEqual({ assignedToViewer: false });
     });
 
     it('says assigned for a signal somebody else raised and gave to the viewer', () => {
@@ -1372,7 +1372,7 @@ describe('Latest signals', () => {
           { creatorId: OTHER, assigneeIds: [OTHER, VIEWER] },
           VIEWER,
         ),
-      ).toEqual({ createdByViewer: false, assignedToViewer: true });
+      ).toEqual({ assignedToViewer: true });
     });
 
     it('says neither for a signal of the space the viewer has no part in', () => {
@@ -1381,29 +1381,29 @@ describe('Latest signals', () => {
           { creatorId: OTHER, assigneeIds: [OTHER] },
           VIEWER,
         ),
-      ).toEqual({ createdByViewer: false, assignedToViewer: false });
+      ).toEqual({ assignedToViewer: false });
       expect(
         memberHomeSignalViewerRelation(
           { creatorId: OTHER, assigneeIds: [] },
           VIEWER,
         ),
-      ).toEqual({ createdByViewer: false, assignedToViewer: false });
+      ).toEqual({ assignedToViewer: false });
     });
 
-    it('stays created when the viewer raised it and others were added', () => {
+    it('stays not assigned when the viewer raised it and others were added', () => {
       expect(
         memberHomeSignalViewerRelation(
           { creatorId: VIEWER, assigneeIds: [VIEWER, OTHER] },
           VIEWER,
         ),
-      ).toEqual({ createdByViewer: true, assignedToViewer: false });
+      ).toEqual({ assignedToViewer: false });
       // The viewer took themselves off the assignees: still their signal.
       expect(
         memberHomeSignalViewerRelation(
           { creatorId: VIEWER, assigneeIds: [OTHER] },
           VIEWER,
         ),
-      ).toEqual({ createdByViewer: true, assignedToViewer: false });
+      ).toEqual({ assignedToViewer: false });
     });
 
     it('says assigned on a signal no person raised', () => {
@@ -1412,7 +1412,7 @@ describe('Latest signals', () => {
           { creatorId: null, assigneeIds: [VIEWER] },
           VIEWER,
         ),
-      ).toEqual({ createdByViewer: false, assignedToViewer: true });
+      ).toEqual({ assignedToViewer: true });
     });
 
     it('reads ids stored as text and ignores a list that is not one', () => {
@@ -1425,7 +1425,7 @@ describe('Latest signals', () => {
       for (const assigneeIds of [null, undefined, 'x', { 7: true }]) {
         expect(
           memberHomeSignalViewerRelation({ creatorId: OTHER, assigneeIds }, 7),
-        ).toEqual({ createdByViewer: false, assignedToViewer: false });
+        ).toEqual({ assignedToViewer: false });
       }
     });
   });

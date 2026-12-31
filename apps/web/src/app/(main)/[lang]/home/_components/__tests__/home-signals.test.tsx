@@ -240,10 +240,11 @@ describe('HomeSignalsWidget', () => {
     expect(within(row).getByTestId('home-row-title')).toBeTruthy();
   });
 
-  it('tags a signal the viewer raised as created by them, not as assigned', () => {
+  it('tags only a signal somebody else assigned to the viewer', () => {
     renderWidget(
       [
-        homeSignal({ createdByViewer: true, assignedToViewer: false }),
+        // The viewer raised this one; its creator line already says so.
+        homeSignal({ assignedToViewer: false }),
         homeSignal({ id: 302, slug: 'theirs', assignedToViewer: true }),
         homeSignal({ id: 303, slug: 'other' }),
       ],
@@ -251,19 +252,21 @@ describe('HomeSignalsWidget', () => {
     );
     fireEvent.click(screen.getByTestId('home-load-more'));
     const [mine, assigned, other] = screen.getAllByTestId('home-signal-row');
-    expect(relationTags(mine)).toEqual(['signalCreatedByYou']);
+    expect(relationTags(mine)).toEqual([]);
     expect(relationTags(assigned)).toEqual(['signalAssignedToYou']);
     expect(relationTags(other)).toEqual([]);
   });
 
-  it('never shows both tags on one signal', () => {
-    // Not what the server sends, and still one tag: who raised it wins.
+  it('never says "Created by you", whatever an older feed still carries', () => {
     renderWidget([
-      homeSignal({ createdByViewer: true, assignedToViewer: true }),
+      homeSignal({
+        assignedToViewer: false,
+        ...({ createdByViewer: true } as object),
+      }),
     ]);
-    expect(relationTags(screen.getByTestId('home-signal-row'))).toEqual([
-      'signalCreatedByYou',
-    ]);
+    const row = screen.getByTestId('home-signal-row');
+    expect(relationTags(row)).toEqual([]);
+    expect(row.textContent).not.toContain('signalCreatedByYou');
   });
 
   it('shows who raised the signal, with the portrait and the name', () => {
@@ -495,15 +498,17 @@ describe('HomeSignalList (SEE ALL)', () => {
     );
   });
 
-  it('tags the card created by you or assigned to you, as the row does', () => {
+  it('tags the card only when somebody else assigned it, as the row does', () => {
     renderList([
-      homeSignal({ createdByViewer: true }),
+      homeSignal({ assignedToViewer: false }),
       homeSignal({ id: 302, slug: 'theirs', assignedToViewer: true }),
       homeSignal({ id: 303, slug: 'other' }),
     ]);
-    expect(screen.getAllByTestId('home-signal-card').map(relationTags)).toEqual(
-      [['signalCreatedByYou'], ['signalAssignedToYou'], []],
-    );
+    const cards = screen.getAllByTestId('home-signal-card');
+    expect(cards.map(relationTags)).toEqual([[], ['signalAssignedToYou'], []]);
+    for (const card of cards) {
+      expect(card.textContent).not.toContain('signalCreatedByYou');
+    }
   });
 
   it('lists twenty cards and reads the next page on LOAD MORE', () => {

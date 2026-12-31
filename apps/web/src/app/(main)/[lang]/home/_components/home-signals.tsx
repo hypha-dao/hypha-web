@@ -128,22 +128,17 @@ export function HomeSignalCreator({
 }
 
 /**
- * How the viewer stands to the signal, as a pill: they raised it, or it was
- * assigned to them by somebody else. Never both, and nothing otherwise.
+ * A pill on a signal somebody else assigned to the viewer. A signal the
+ * viewer raised has none: who raised it is already on the row.
  */
 export function HomeSignalRelationTag({
   signal,
 }: {
-  signal: Pick<MemberHomeSignal, 'createdByViewer' | 'assignedToViewer'>;
+  signal: Pick<MemberHomeSignal, 'assignedToViewer'>;
 }) {
   const t = useTranslations('HomeFeed');
-  if (signal.createdByViewer) {
-    return <HomeTag>{t('signalCreatedByYou')}</HomeTag>;
-  }
-  if (signal.assignedToViewer) {
-    return <HomeTag>{t('signalAssignedToYou')}</HomeTag>;
-  }
-  return null;
+  if (!signal.assignedToViewer) return null;
+  return <HomeTag>{t('signalAssignedToYou')}</HomeTag>;
 }
 
 /**
