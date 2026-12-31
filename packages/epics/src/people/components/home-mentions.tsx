@@ -26,6 +26,7 @@ import {
   channelDisplayName,
   inboxCoherenceSlug,
   inboxContextHref,
+  inboxRoomSpace,
   resolveInboxPlace,
   type InboxContext,
   type InboxPlace,
@@ -313,7 +314,19 @@ export function HomeMentionsBridge({
       } catch {
         place = null;
       }
-      const spaceTitle = place?.spaceTitle?.trim() || null;
+      // A room no channel label covers still has an owner in the database
+      // (an archived signal, a room in a space the membership lookup missed).
+      // Only for a room that is a channel: a direct chat belongs to no space.
+      const owner =
+        place &&
+        place.kind !== 'dm' &&
+        place.kind !== 'group' &&
+        place.kind !== 'network' &&
+        !place.spaceTitle?.trim()
+          ? inboxRoomSpace(inboxContext, event.roomId)
+          : null;
+      const spaceTitle = place?.spaceTitle?.trim() || owner?.title || null;
+      const spaceLogoUrl = place?.logoUrl?.trim() || owner?.logoUrl || null;
       const channel = place
         ? channelDisplayName({ name: roomName }, place, roomName)
         : roomName || directMessageLabel;
@@ -331,11 +344,11 @@ export function HomeMentionsBridge({
             unknownMemberLabel,
           ),
           timestamp: event.timestamp,
-          spaceSlug: place?.spaceSlug?.trim() || null,
+          spaceSlug: place?.spaceSlug?.trim() || owner?.slug || null,
           spaceTitle,
-          spaceLogo: place?.logoUrl
+          spaceLogo: spaceLogoUrl
             ? {
-                logoUrl: place.logoUrl,
+                logoUrl: spaceLogoUrl,
                 ecosystemLogoUrlLight: null,
                 ecosystemLogoUrlDark: null,
               }
@@ -381,9 +394,11 @@ export function HomeMentionsBridge({
           title,
           inboxCoherenceSlug(place),
           null,
+          // The panel names the space in its header and reads its members
+          // from this slug, so the room's owner counts when no label has it.
           place.kind === 'network'
             ? null
-            : place.spaceSlug || place.ecosystemSlug,
+            : place.spaceSlug || mention.spaceSlug || place.ecosystemSlug,
           {
             public: place.kind === 'space-public',
             channel: place.kind,

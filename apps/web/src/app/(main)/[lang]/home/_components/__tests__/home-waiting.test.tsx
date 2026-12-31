@@ -200,6 +200,38 @@ describe('HomeWaitingWidget', () => {
     expect(row.querySelector('button, a')).toBeNull();
   });
 
+  it('leads the mention with the space it is from: its mark, then its name', () => {
+    render(
+      widget({
+        proposals: [],
+        mentions: [
+          homeMention({
+            spaceTitle: 'Hypha Energy',
+            roomTitle: 'Company presentations ready',
+          }),
+        ],
+      }),
+    );
+    const row = screen.getByTestId('home-mention-row');
+    const name = [...row.querySelectorAll('span')].find(
+      (span) =>
+        span.children.length === 0 && span.textContent === 'Hypha Energy',
+    );
+    // The space line, as on a proposal row: the mark and the name together.
+    const line = name?.parentElement;
+    const mark = line?.firstElementChild;
+    expect(line?.children).toHaveLength(2);
+    expect(mark).not.toBe(name);
+    expect(mark?.getAttribute('aria-hidden')).toBe('true');
+    const text = row.textContent ?? '';
+    expect(text.indexOf('Hypha Energy')).toBeLessThan(
+      text.indexOf('mentionTag'),
+    );
+    expect(text).toContain(
+      'mentionFromIn:{"sender":"Gerardo Roza","room":"Company presentations ready"}',
+    );
+  });
+
   it('names an unknown sender and a direct message without a space', () => {
     render(
       widget({

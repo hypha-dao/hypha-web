@@ -172,7 +172,36 @@ export type InboxContext = {
   pipelines?: readonly InboxPipelineLabel[];
   /** Space mark keyed by Matrix room id. Used when the channel label has none. */
   roomLogos?: Readonly<Record<string, string>>;
+  /** The space that owns each joined room, also where no label names it. */
+  roomSpaces?: Readonly<Record<string, InboxRoomSpace>>;
 };
+
+export type InboxRoomSpace = {
+  slug: string;
+  title: string;
+  logoUrl?: string | null;
+};
+
+/**
+ * The space a joined room belongs to, as the server found it on the row that
+ * owns the room. For a room whose channel label is missing: it names the
+ * space, and lists nothing.
+ */
+export function inboxRoomSpace(
+  context: Pick<InboxContext, 'roomSpaces'> | null | undefined,
+  roomId: string,
+): InboxRoomSpace | null {
+  const spaces = context?.roomSpaces;
+  const id = roomId.trim();
+  if (!spaces || !id) return null;
+  const colon = id.indexOf(':');
+  const local = colon === -1 ? id : id.slice(0, colon);
+  const found = spaces[id] ?? (local ? spaces[local] : undefined);
+  const slug = found?.slug?.trim();
+  const title = found?.title?.trim();
+  if (!slug || !title) return null;
+  return { slug, title, logoUrl: found?.logoUrl?.trim() || null };
+}
 
 export type JoinedChannelSnapshot = {
   roomId: string;
