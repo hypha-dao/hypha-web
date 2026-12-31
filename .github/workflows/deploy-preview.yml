@@ -178,16 +178,6 @@ jobs:
           FAIL_ON_GAPS: 'true'
         run: node .github/scripts/check-applied-migrations.mjs
 
-      # Preview Neon branch only (PR 3157). Never production / parent.
-      - name: Seed QA core contributors on PR 3157 preview only
-        if: github.event.pull_request.number == 3157 && needs.detect-changes.outputs.has_migrations == 'true'
-        timeout-minutes: 2
-        env:
-          BRANCH_DB_URL: ${{ steps.create-branch.outputs.db_url_with_pooler }}
-          DEFAULT_DB_URL: ${{ secrets.POSTGRES_URL }}
-          GITHUB_PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: node .github/scripts/seed-pr-3157-preview-core-contributors.mjs
-
       - name: Build Project Artifacts
         env:
           BRANCH_DB_URL: ${{ steps.create-branch.outputs.db_url_with_pooler }}
