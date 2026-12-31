@@ -1521,7 +1521,9 @@ export function renderTextWithMentions(
   options: { linkUrls?: boolean } = {},
 ): React.ReactNode[] {
   const segments = splitPlainTextMatrixMentions(text);
-  const localHandleRe = /(^|[^\w.+-])@([^\s@]{1,100}?)(?=\s|$|[.,!?;:])/g;
+  // `<` is not a prefix: `<@foo>` is an angle wrap, not a Discord @name.
+  // `>` is not part of a handle — the pill text must never include it.
+  const localHandleRe = /(^|[^\w.+<-])@([^\s@>]{1,100}?)(?=\s|$|[.,!?;:>])/g;
 
   const mapPlainFragmentWithMentionsOnly = (
     fragment: string,
@@ -1536,6 +1538,13 @@ export function renderTextWithMentions(
       const prefix = mh[1] ?? '';
       const handle = mh[2]?.trim() ?? '';
       const mentionStart = mh.index + prefix.length;
+      if (
+        mentionStart > 0 &&
+        fragment.charCodeAt(mentionStart - 1) === 60 /* < */
+      ) {
+        continue;
+      }
+      if (!handle || handle.includes('>')) continue;
       if (mentionStart > last) {
         chunks.push(
           <span key={`${keyBase}-t-${keyN++}`}>

@@ -225,7 +225,33 @@ describe('renderTextWithMentions token-only normalize', () => {
       <>{renderTextWithMentions(INVALID_ANGLE, () => '')}</>,
     );
     expect(container.textContent).toBe(INVALID_ANGLE);
+    expect(container.querySelector('.mention-pill')).toBeNull();
     expect(container.textContent).toContain('<@foo>');
+  });
+
+  it('does not put ">" in a local @name pill', () => {
+    const { container } = render(
+      <>{renderTextWithMentions('hello @alice> world', () => '')}</>,
+    );
+    const pills = [...container.querySelectorAll('.mention-pill')];
+    expect(pills.map((el) => el.textContent)).toEqual(['@alice']);
+    for (const pill of pills) {
+      expect(pill.textContent).not.toContain('>');
+    }
+    expect(container.textContent).toBe('hello @alice> world');
+  });
+
+  it('still pills a plain @name next to invalid angle-bracket text', () => {
+    const { container } = render(
+      <>{renderTextWithMentions('see <@foo> @alice please', () => '')}</>,
+    );
+    expect(container.textContent).toBe('see <@foo> @alice please');
+    expect(container.textContent).toContain('<@foo>');
+    const pills = [...container.querySelectorAll('.mention-pill')];
+    expect(pills.map((el) => el.textContent)).toEqual(['@alice']);
+    for (const pill of pills) {
+      expect(pill.textContent).not.toContain('>');
+    }
   });
 
   it('turns escaped and bracketed mentions into pills and keeps surrounding text', () => {
