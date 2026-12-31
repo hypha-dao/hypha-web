@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   CORE_CONTRIBUTOR_LIST_STATUSES,
@@ -9,7 +9,6 @@ import {
   groupCoreContributorsForList,
   parseCoreContributorListStatus,
   spaceCoreContributorDetailHref,
-  spaceCoreContributorsHref,
   type CoreContributorListStatus,
 } from '@hypha-platform/core/client';
 import { ScrollableTabsList, Tabs, TabsTrigger } from '@hypha-platform/ui';
@@ -29,6 +28,26 @@ const FILTER_LABEL: Record<
   past: 'filterPast',
   all: 'filterAll',
 };
+
+/**
+ * Puts the open tab in the address without a navigation. Active is the
+ * default, so it carries no `status`. Other query values stay as they are.
+ */
+function writeListStatusToAddress(status: CoreContributorListStatus) {
+  const params = new URLSearchParams(window.location.search);
+  if (status === 'active') params.delete('status');
+  else params.set('status', status);
+  const query = params.toString();
+  // Null, not `history.state`: Next then keeps its own markers and brings
+  // `useSearchParams` up to date (see ApplyAppLayoutFromQuery).
+  window.history.replaceState(
+    null,
+    '',
+    `${window.location.pathname}${query ? `?${query}` : ''}${
+      window.location.hash
+    }`,
+  );
+}
 
 const EMPTY_KEY: Record<
   CoreContributorListStatus,
@@ -50,23 +69,30 @@ export function SpaceCoreContributorsSection({
 }) {
   const t = useTranslations('CoreContributor');
   const format = useFormatter();
-  const router = useRouter();
+  const searchParams = useSearchParams();
   const { overview, isLoading, error } = useSpaceCoreContributors(spaceSlug);
+  // What the address says. The page's `status` is the same value read on the
+  // server; it only stands in where the search params are not available.
+  const addressStatus = parseCoreContributorListStatus(
+    searchParams ? searchParams.get('status') : status,
+  );
   // The open tab is chosen here, on the click. The highlighted tab, the cards
   // under it and the tab each card link names are all read from this one
   // value in the same render, so a card can never name another tab than the
-  // one shown. The URL follows; it is not waited for (the roles are already
-  // loaded, and waiting left the previous tab's cards up, still clickable).
-  const [listStatus, setListStatus] = useState<CoreContributorListStatus>(() =>
-    parseCoreContributorListStatus(status),
-  );
-  // The page's own answer still wins when it changes (the URL moved for
-  // another reason, or the change above has landed).
-  const [pageStatus, setPageStatus] = useState(status);
-  if (pageStatus !== status) {
-    setPageStatus(status);
-    setListStatus(parseCoreContributorListStatus(status));
+  // one shown.
+  const [listStatus, setListStatus] =
+    useState<CoreContributorListStatus>(addressStatus);
+  // The address still wins when it changes by itself (a link to another tab,
+  // the browser's back and forward).
+  const [seenAddressStatus, setSeenAddressStatus] = useState(addressStatus);
+  if (seenAddressStatus !== addressStatus) {
+    setSeenAddressStatus(addressStatus);
+    setListStatus(addressStatus);
   }
+  // One place builds a card's link, for both kinds of card: it always says
+  // the card is on this list, and under which tab.
+  const cardHref = (personSlug: string) =>
+    spaceCoreContributorDetailHref(lang, spaceSlug, personSlug, listStatus);
   const { active, past } = groupCoreContributorsForList(
     overview?.contributors ?? [],
     listStatus,
@@ -85,9 +111,11 @@ export function SpaceCoreContributorsSection({
         onValueChange={(value) => {
           const next = parseCoreContributorListStatus(value);
           setListStatus(next);
-          router.replace(spaceCoreContributorsHref(lang, spaceSlug, next), {
-            scroll: false,
-          });
+          // Not a navigation. `router.replace` asked the server for the same
+          // list again and stayed pending until it answered; a card opened in
+          // that time was a second navigation on top of an unfinished one.
+          // The roles are already loaded, so only the address has to change.
+          writeListStatusToAddress(next);
         }}
         className="w-full"
       >
@@ -142,14 +170,7 @@ export function SpaceCoreContributorsSection({
             >
               <CoreContributorOverviewCard
                 card={card}
-                // Says which tab the card is shown under, so the person's
-                // page can lead back here.
-                href={spaceCoreContributorDetailHref(
-                  lang,
-                  spaceSlug,
-                  card.person.slug,
-                  listStatus,
-                )}
+                href={cardHref(card.person.slug)}
               />
             </div>
           ))}
@@ -160,14 +181,7 @@ export function SpaceCoreContributorsSection({
             >
               <CoreContributorPastCard
                 card={card}
-                // Says which tab the card is shown under, so the person's
-                // page can lead back here.
-                href={spaceCoreContributorDetailHref(
-                  lang,
-                  spaceSlug,
-                  card.person.slug,
-                  listStatus,
-                )}
+                href={cardHref(card.person.slug)}
               />
             </div>
           ))}

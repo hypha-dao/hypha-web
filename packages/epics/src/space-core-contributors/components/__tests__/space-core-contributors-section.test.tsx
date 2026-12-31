@@ -1,14 +1,52 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CoreContributorRecord } from '@hypha-platform/core/client';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
+import type {
+  CoreContributorListStatus,
+  CoreContributorRecord,
+} from '@hypha-platform/core/client';
 
-const replace = vi.fn();
-
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace }),
+/**
+ * What `useSearchParams` reports. Next brings it up to date after a history
+ * write; `follows` off holds it back, to look at the moment in between.
+ */
+const address = vi.hoisted(() => ({
+  search: '',
+  follows: true,
+  available: true,
+  listeners: new Set<() => void>(),
 }));
+
+vi.mock('next/navigation', async () => {
+  const { useSyncExternalStore } = await import('react');
+  const subscribe = (listener: () => void) => {
+    address.listeners.add(listener);
+    return () => {
+      address.listeners.delete(listener);
+    };
+  };
+  return {
+    useSearchParams: () => {
+      const search = useSyncExternalStore(subscribe, () => address.search);
+      return address.available ? new URLSearchParams(search) : null;
+    },
+  };
+});
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
@@ -18,6 +56,9 @@ vi.mock('next-intl', () => ({
   }),
 }));
 
+/** Every href a link was rendered with, shown or not: one entry per render. */
+const linkRenders: string[] = [];
+
 vi.mock('next/link', () => ({
   default: ({
     href,
@@ -26,11 +67,14 @@ vi.mock('next/link', () => ({
   }: {
     href: string;
     children: React.ReactNode;
-  }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
+  }) => {
+    linkRenders.push(href);
+    return (
+      <a href={href} {...rest}>
+        {children}
+      </a>
+    );
+  },
 }));
 
 const contributors: CoreContributorRecord[] = [];
@@ -108,12 +152,72 @@ function role(
   };
 }
 
+const LIST = '/en/dho/demo/core-contributors';
+const writeAddress = window.History.prototype.replaceState;
+let replaceState: MockInstance<Parameters<History['replaceState']>, void>;
+
+function reportAddress() {
+  address.search = window.location.search;
+  for (const listener of address.listeners) listener();
+}
+
+/** The address changes by itself: a link to a tab, the browser's back. */
+function goTo(url: string) {
+  act(() => {
+    writeAddress.call(window.history, null, '', url);
+    reportAddress();
+  });
+}
+
+function listUrl(status: CoreContributorListStatus) {
+  return status === 'active' ? LIST : `${LIST}?status=${status}`;
+}
+
+/** The list as its page renders it: `status` is what the address says. */
+function openList(
+  status: CoreContributorListStatus = 'active',
+  url = listUrl(status),
+) {
+  writeAddress.call(window.history, null, '', url);
+  address.search = window.location.search;
+  const view = render(
+    <SpaceCoreContributorsSection spaceSlug="demo" lang="en" status={status} />,
+  );
+  return {
+    ...view,
+    /** The page renders again and hands down this `status`. */
+    page: (next: CoreContributorListStatus) =>
+      view.rerender(
+        <SpaceCoreContributorsSection
+          spaceSlug="demo"
+          lang="en"
+          status={next}
+        />,
+      ),
+  };
+}
+
+beforeEach(() => {
+  writeAddress.call(window.history, null, '', LIST);
+  address.search = '';
+  // As Next does: a history write reaches `useSearchParams` with no request.
+  replaceState = vi
+    .spyOn(window.history, 'replaceState')
+    .mockImplementation((data, unused, url) => {
+      writeAddress.call(window.history, data, unused, url);
+      if (address.follows) reportAddress();
+    });
+});
+
 afterEach(() => {
   contributors.splice(0, contributors.length);
   load.isLoading = false;
   load.error = null;
   cleanup();
-  replace.mockReset();
+  replaceState.mockRestore();
+  address.follows = true;
+  address.available = true;
+  linkRenders.length = 0;
 });
 
 describe('SpaceCoreContributorsSection', () => {
@@ -127,22 +231,14 @@ describe('SpaceCoreContributorsSection', () => {
       role(4, 4, 'Proposed steward', 'proposed'),
     );
 
-    const { unmount: unmountActive } = render(
-      <SpaceCoreContributorsSection
-        spaceSlug="demo"
-        lang="en"
-        status="active"
-      />,
-    );
+    const { unmount: unmountActive } = openList('active');
     expect(screen.getByText('Person1 Member')).toBeTruthy();
     expect(screen.queryByText('Person2 Member')).toBeNull();
     expect(screen.queryByText('Person3 Member')).toBeNull();
     expect(screen.queryByText('Person4 Member')).toBeNull();
     unmountActive();
 
-    const { unmount: unmountPast } = render(
-      <SpaceCoreContributorsSection spaceSlug="demo" lang="en" status="past" />,
-    );
+    const { unmount: unmountPast } = openList('past');
     const pastNames = screen
       .getAllByRole('link')
       .map((node) => node.textContent ?? '');
@@ -153,9 +249,7 @@ describe('SpaceCoreContributorsSection', () => {
     expect(screen.queryByText('Person4 Member')).toBeNull();
     unmountPast();
 
-    render(
-      <SpaceCoreContributorsSection spaceSlug="demo" lang="en" status="all" />,
-    );
+    openList('all');
     const allNames = screen
       .getAllByRole('link')
       .map((node) => node.textContent ?? '');
@@ -180,28 +274,18 @@ describe('SpaceCoreContributorsSection', () => {
         .filter((href) => href?.startsWith(PERSON));
 
     seed();
-    const active = render(
-      <SpaceCoreContributorsSection
-        spaceSlug="demo"
-        lang="en"
-        status="active"
-      />,
-    );
+    const active = openList('active');
     // Active is the default tab, so only the origin is named.
     expect(cardHrefs()).toEqual([`${PERSON}/person-1?from=list`]);
     active.unmount();
 
     seed();
-    const past = render(
-      <SpaceCoreContributorsSection spaceSlug="demo" lang="en" status="past" />,
-    );
+    const past = openList('past');
     expect(cardHrefs()).toEqual([`${PERSON}/person-2?from=list&status=past`]);
     past.unmount();
 
     seed();
-    render(
-      <SpaceCoreContributorsSection spaceSlug="demo" lang="en" status="all" />,
-    );
+    openList('all');
     // Active and past cards alike lead back to All, the tab they were on.
     expect(cardHrefs()).toEqual([
       `${PERSON}/person-1?from=list&status=all`,
@@ -210,9 +294,7 @@ describe('SpaceCoreContributorsSection', () => {
   });
 
   it('uses the existing empty-state when there are no matching roles', () => {
-    render(
-      <SpaceCoreContributorsSection spaceSlug="demo" lang="en" status="past" />,
-    );
+    openList('past');
     expect(screen.getByTestId('empty').textContent).toBe('emptyPast');
   });
 
@@ -240,13 +322,7 @@ describe('SpaceCoreContributorsSection', () => {
 
     it('is the shared filter row used on Agreements: text tabs with the active one underlined', () => {
       seedMixed();
-      render(
-        <SpaceCoreContributorsSection
-          spaceSlug="demo"
-          lang="en"
-          status="active"
-        />,
-      );
+      openList('active');
 
       const list = screen.getByRole('tablist', { name: 'filterLabel' });
       expect(list.getAttribute('data-testid')).toBe(
@@ -275,13 +351,7 @@ describe('SpaceCoreContributorsSection', () => {
       seedMixed();
       const expected = { active: 2, past: 2, all: 4 };
       for (const status of STATUSES) {
-        const { unmount } = render(
-          <SpaceCoreContributorsSection
-            spaceSlug="demo"
-            lang="en"
-            status={status}
-          />,
-        );
+        const { unmount } = openList(status);
         // Every count is shown whichever filter is open.
         expect(tab('active').textContent).toBe('filterActive(2)');
         expect(tab('past').textContent).toBe('filterPast(2)');
@@ -300,13 +370,7 @@ describe('SpaceCoreContributorsSection', () => {
     });
 
     it('shows zero counts for a space with no roles, and for proposed or rejected ones only', () => {
-      const { unmount } = render(
-        <SpaceCoreContributorsSection
-          spaceSlug="demo"
-          lang="en"
-          status="active"
-        />,
-      );
+      const { unmount } = openList('active');
       expect(STATUSES.map((status) => tab(status).textContent)).toEqual([
         'filterActive(0)',
         'filterPast(0)',
@@ -319,13 +383,7 @@ describe('SpaceCoreContributorsSection', () => {
         role(1, 1, 'Proposed steward', 'proposed'),
         role(2, 2, 'Rejected steward', 'rejected'),
       );
-      render(
-        <SpaceCoreContributorsSection
-          spaceSlug="demo"
-          lang="en"
-          status="all"
-        />,
-      );
+      openList('all');
       expect(STATUSES.map((status) => tab(status).textContent)).toEqual([
         'filterActive(0)',
         'filterPast(0)',
@@ -336,13 +394,7 @@ describe('SpaceCoreContributorsSection', () => {
     it('shows no count while loading or when the list failed to load, rather than a wrong zero', () => {
       seedMixed();
       load.isLoading = true;
-      const { unmount } = render(
-        <SpaceCoreContributorsSection
-          spaceSlug="demo"
-          lang="en"
-          status="active"
-        />,
-      );
+      const { unmount } = openList('active');
       expect(STATUSES.map((status) => tab(status).textContent)).toEqual([
         'filterActive',
         'filterPast',
@@ -352,13 +404,7 @@ describe('SpaceCoreContributorsSection', () => {
 
       load.isLoading = false;
       load.error = new Error('offline');
-      render(
-        <SpaceCoreContributorsSection
-          spaceSlug="demo"
-          lang="en"
-          status="active"
-        />,
-      );
+      openList('active');
       expect(screen.getByText('listLoadError')).toBeTruthy();
       expect(STATUSES.map((status) => tab(status).textContent)).toEqual([
         'filterActive',
@@ -367,30 +413,41 @@ describe('SpaceCoreContributorsSection', () => {
       ]);
     });
 
-    it('keeps the same behaviour: choosing a filter replaces the URL, Active without a query', () => {
+    it('keeps the same behaviour: choosing a filter puts it in the address, Active without a query', () => {
       seedMixed();
-      render(
-        <SpaceCoreContributorsSection
-          spaceSlug="demo"
-          lang="en"
-          status="active"
-        />,
-      );
+      openList('active');
+      const shown = () =>
+        `${window.location.pathname}${window.location.search}`;
 
       fireEvent.mouseDown(tab('past'), { button: 0 });
-      expect(replace).toHaveBeenLastCalledWith(
-        '/en/dho/demo/core-contributors?status=past',
-        { scroll: false },
-      );
+      expect(shown()).toBe(`${LIST}?status=past`);
       fireEvent.mouseDown(tab('all'), { button: 0 });
-      expect(replace).toHaveBeenLastCalledWith(
-        '/en/dho/demo/core-contributors?status=all',
-        { scroll: false },
-      );
-      expect(replace).toHaveBeenCalledTimes(2);
+      expect(shown()).toBe(`${LIST}?status=all`);
+      fireEvent.mouseDown(tab('active'), { button: 0 });
+      expect(shown()).toBe(LIST);
+      // Replaced, not pushed: the browser's Back leaves the list as before.
+      expect(replaceState.mock.calls).toEqual([
+        [null, '', `${LIST}?status=past`],
+        [null, '', `${LIST}?status=all`],
+        [null, '', LIST],
+      ]);
     });
 
-    describe('the open tab and the card links move together', () => {
+    it('changes only the status in the address: other values and the hash stay', () => {
+      seedMixed();
+      openList('active', `${LIST}?invite=abc#roles`);
+      const shown = () =>
+        `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+      fireEvent.mouseDown(tab('past'), { button: 0 });
+      expect(shown()).toBe(`${LIST}?invite=abc&status=past#roles`);
+      fireEvent.mouseDown(tab('all'), { button: 0 });
+      expect(shown()).toBe(`${LIST}?invite=abc&status=all#roles`);
+      fireEvent.mouseDown(tab('active'), { button: 0 });
+      expect(shown()).toBe(`${LIST}?invite=abc#roles`);
+    });
+
+    describe('the open tab, the card links and the address move together', () => {
       const PERSON = '/en/dho/demo/core-contributors/person';
       // What a card link must end with under each tab.
       const QUERY = {
@@ -424,111 +481,133 @@ describe('SpaceCoreContributorsSection', () => {
         );
       }
 
-      it('switches the tab, its cards and their links on the click, before the page has answered', () => {
+      it('switches the tab, its cards and their links on the click, with nothing to wait for', () => {
         seedMixed();
-        render(
-          <SpaceCoreContributorsSection
-            spaceSlug="demo"
-            lang="en"
-            status="active"
-          />,
-        );
+        // The hardest moment: Next has not reported the new address yet.
+        address.follows = false;
+        openList('active');
         expectShows('active');
 
-        // The page still says Active: `replace` is a stub, so nothing comes
-        // back. This is the moment a quick click used to find Active's cards.
         fireEvent.mouseDown(tab('past'), { button: 0 });
         expectShows('past');
+        expect(window.location.search).toBe('?status=past');
         fireEvent.mouseDown(tab('all'), { button: 0 });
+        expectShows('all');
+        expect(window.location.search).toBe('?status=all');
+        // The address is reported: nothing moves.
+        act(() => reportAddress());
         expectShows('all');
         fireEvent.mouseDown(tab('active'), { button: 0 });
         expectShows('active');
+        expect(window.location.search).toBe('');
+        act(() => reportAddress());
+        expectShows('active');
       });
 
-      it('never shows a card link without the list it is on, on any tab or on the way between them', () => {
+      it('stays on the chosen tab when the page renders again, and follows the address when it changes by itself', () => {
         seedMixed();
-        const seen: string[] = [];
-        const collect = () => seen.push(...cardHrefs());
-        const view = render(
-          <SpaceCoreContributorsSection
-            spaceSlug="demo"
-            lang="en"
-            status="active"
-          />,
-        );
-        collect();
-        for (const next of ['past', 'all', 'active', 'all', 'past'] as const) {
-          // On the click, with the page not yet caught up.
-          fireEvent.mouseDown(tab(next), { button: 0 });
-          collect();
-          // And once it has.
-          view.rerender(
-            <SpaceCoreContributorsSection
-              spaceSlug="demo"
-              lang="en"
-              status={next}
-            />,
-          );
-          collect();
-        }
-        expect(seen.length).toBeGreaterThan(20);
-        for (const href of seen) {
-          expect(new URL(href, 'http://x').searchParams.get('from')).toBe(
-            'list',
-          );
-        }
-      });
-
-      it('stays on the chosen tab when the page catches up, and follows the page when its tab changes by itself', () => {
-        seedMixed();
-        const view = render(
-          <SpaceCoreContributorsSection
-            spaceSlug="demo"
-            lang="en"
-            status="active"
-          />,
-        );
-        const page = (status: (typeof STATUSES)[number]) =>
-          view.rerender(
-            <SpaceCoreContributorsSection
-              spaceSlug="demo"
-              lang="en"
-              status={status}
-            />,
-          );
+        const view = openList('active');
 
         fireEvent.mouseDown(tab('past'), { button: 0 });
-        // An unrelated re-render, the page still on Active: the choice holds.
-        page('active');
+        // The server was not asked, so the page still hands down Active.
+        view.page('active');
         expectShows('past');
-        // The page lands on the chosen tab.
-        page('past');
+        view.page('past');
         expectShows('past');
-        // The URL moved without a click here (a link, the browser's history).
-        page('all');
+        // A link to another tab, the browser's back and forward.
+        goTo(`${LIST}?status=all`);
         expectShows('all');
-        page('active');
+        goTo(LIST);
         expectShows('active');
-        expect(replace).toHaveBeenCalledTimes(1);
+        goTo(`${LIST}?status=past`);
+        expectShows('past');
+        // Not a tab: Active, as on the server.
+        goTo(`${LIST}?status=everything`);
+        expectShows('active');
+        // Only the click wrote to the address.
+        expect(replaceState).toHaveBeenCalledTimes(1);
       });
-    });
 
-    it('goes back to Active without a status in the URL', () => {
-      seedMixed();
-      render(
-        <SpaceCoreContributorsSection
-          spaceSlug="demo"
-          lang="en"
-          status="all"
-        />,
-      );
-      fireEvent.mouseDown(tab('active'), { button: 0 });
-      expect(replace).toHaveBeenLastCalledWith(
-        '/en/dho/demo/core-contributors',
-        {
-          scroll: false,
-        },
-      );
+      it('reads the tab from the page where the address is not available', () => {
+        seedMixed();
+        address.available = false;
+        const view = openList('past');
+        expectShows('past');
+        view.page('all');
+        expectShows('all');
+        fireEvent.mouseDown(tab('active'), { button: 0 });
+        expectShows('active');
+        view.page('past');
+        expectShows('past');
+      });
+
+      it('never renders a card link without the list it is on: every tab, every switch, loading and failure', () => {
+        const switches = ['past', 'all', 'active', 'all', 'past'] as const;
+        const press = (status: (typeof STATUSES)[number]) =>
+          fireEvent.mouseDown(tab(status), { button: 0 });
+
+        // Opened on each tab, then switched, the address keeping up.
+        for (const first of STATUSES) {
+          seedMixed();
+          const view = openList(first);
+          for (const next of switches) press(next);
+          view.unmount();
+        }
+        // Switched with the address lagging, then catching up.
+        seedMixed();
+        address.follows = false;
+        const lagging = openList('active');
+        for (const next of switches) {
+          press(next);
+          lagging.page(next);
+          act(() => reportAddress());
+        }
+        lagging.unmount();
+        address.follows = true;
+        // The address moving by itself, to tabs and to values that are none.
+        const moved = openList('all');
+        for (const query of ['', '?status=past', '?status=x', '?status=all']) {
+          goTo(`${LIST}${query}`);
+        }
+        moved.unmount();
+        // An address that names no tab, and one with other values.
+        openList('active', `${LIST}?status=nope&invite=abc`).unmount();
+        // No address to read.
+        address.available = false;
+        const blind = openList('past');
+        for (const next of switches) press(next);
+        blind.unmount();
+        address.available = true;
+        // Loading, then loaded; a failed load.
+        load.isLoading = true;
+        const loading = openList('past');
+        expect(cardHrefs()).toEqual([]);
+        press('all');
+        expect(cardHrefs()).toEqual([]);
+        load.isLoading = false;
+        loading.page('all');
+        expectShows('all');
+        load.error = new Error('offline');
+        loading.page('all');
+        expect(cardHrefs()).toEqual([]);
+        press('active');
+        load.error = null;
+        loading.page('active');
+        expectShows('active');
+
+        // Every render of every card, shown or thrown away.
+        const cardRenders = linkRenders.filter((href) =>
+          href.includes('/core-contributors/person/'),
+        );
+        expect(cardRenders.length).toBeGreaterThan(100);
+        expect(linkRenders).toEqual(cardRenders);
+        const allowed = new Set<string>(Object.values(QUERY));
+        for (const href of cardRenders) {
+          const url = new URL(href, 'http://x');
+          expect(url.searchParams.get('from')).toBe('list');
+          expect(allowed.has(url.search)).toBe(true);
+        }
+      });
     });
   });
 });
