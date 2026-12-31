@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import {
   CHANNEL_GRANT_CEILING_SCOPES,
@@ -23,6 +24,7 @@ import {
   HYPHA_CHANNEL_SLUG,
   RESERVED_CHANNEL_SLUGS,
   SOURCE_ENVIRONMENT_PATTERN,
+  appOperations,
 } from '@hypha-platform/storage-postgres';
 
 /**
@@ -369,8 +371,8 @@ describe('migration 0135 matches the Drizzle schema', () => {
   });
 });
 
-describe('migration 0137 matches the Drizzle schema', () => {
-  const TAG_UPDATES = '0137_control_plane_audit_update_actions';
+describe('migration 0141 matches the Drizzle schema', () => {
+  const TAG_UPDATES = '0141_control_plane_audit_operation_actions';
 
   it('lists the same audit actions as the schema', () => {
     const updatesSql = readFileSync(
@@ -387,7 +389,33 @@ describe('migration 0137 matches the Drizzle schema', () => {
       readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
     ) as { entries: { idx: number; tag: string }[] };
     expect(journal.entries.find((item) => item.tag === TAG_UPDATES)?.idx).toBe(
-      137,
+      141,
     );
+  });
+});
+
+describe('migration 0142 matches the Drizzle schema', () => {
+  const TAG_INDEX = '0142_app_operations_person_created_index';
+
+  it('creates the index the schema names and is in the migration journal', () => {
+    const indexSql = readFileSync(
+      path.join(MIGRATIONS, `${TAG_INDEX}.sql`),
+      'utf8',
+    );
+    const name =
+      /^CREATE INDEX IF NOT EXISTS "(\w+)" ON "app_operations"/m.exec(
+        indexSql,
+      )?.[1];
+    expect(name).toBeDefined();
+    expect(
+      getTableConfig(appOperations).indexes.map((i) => i.config.name),
+    ).toContain(name);
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; when: number; tag: string }[] };
+    const entry = journal.entries.find((item) => item.tag === TAG_INDEX)!;
+    expect(entry.idx).toBe(142);
+    for (const earlier of journal.entries.filter((e) => e.idx < entry.idx))
+      expect(entry.when).toBeGreaterThan(earlier.when);
   });
 });

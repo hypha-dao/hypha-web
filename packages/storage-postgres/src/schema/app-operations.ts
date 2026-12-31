@@ -104,6 +104,10 @@ export const appOperations = pgTable(
       table.type,
       table.status,
     ),
+    index('app_operations_person_created_idx').on(
+      table.personId,
+      table.createdAt.desc(),
+    ),
     check(
       'app_operations_status_check',
       sql`${table.status} in ('pending', 'signing', 'submitted', 'confirmed', 'rejected', 'failed')`,

@@ -13,6 +13,12 @@ import {
   type ChainClient,
 } from '../server/verify-space-create';
 import {
+  isSpaceChain,
+  readSentOperation,
+  recheckConfirmedOperation,
+  searchSentOperation,
+} from '../ops-chain';
+import {
   SPACE_FACTORY_ADDRESS,
   type SpaceCreateStoredInput,
 } from '../space-create';
@@ -676,5 +682,165 @@ describe('verifySpaceCreate', () => {
       expect(calls).toHaveLength(0);
       expect(r).toEqual({ kind: 'pending', nextBlock: 10_000 });
     });
+  });
+});
+
+describe('what the ops script asks the chain', () => {
+  const saved = { userOpHash: USER_OP, txHash: TX, web3SpaceId: 7 };
+  const recheck = (chain: Chain, finalized = 100n, op = saved) =>
+    recheckConfirmedOperation(
+      op,
+      { number: finalized, at: new Date() },
+      client(chain),
+    );
+
+  it('a saved Space is ok once its transaction is in a final block', async () => {
+    expect(await recheck({ receipts: { [TX]: good() } })).toBe('ok');
+    expect(await recheck({ receipts: { [TX]: good() } }, 99n)).toBe(
+      'not_final',
+    );
+    expect(await recheck({ receipts: {} })).toBe('missing');
+  });
+
+  it('a transaction that did not create that Space is different', async () => {
+    for (const receipt of [
+      { status: 'reverted', logs: [] },
+      {
+        status: 'success',
+        logs: [spaceLog(3), userOpLog(4, { success: false })],
+      },
+      { status: 'success', logs: [spaceLog(3, { spaceId: 8n }), userOpLog(4)] },
+      {
+        status: 'success',
+        logs: [spaceLog(3, { emitter: PAYMASTER }), userOpLog(4)],
+      },
+    ])
+      expect(await recheck({ receipts: { [TX]: receipt } })).toBe('different');
+    expect(
+      await recheck({ receipts: { [TX]: good() } }, 100n, {
+        ...saved,
+        web3SpaceId: null as never,
+      }),
+    ).toBe('different');
+  });
+
+  it('says what came of a sent operation', async () => {
+    const read = (receipts: Chain['receipts']) =>
+      readSentOperation(
+        saved,
+        { number: 1_000_000_000n, at: new Date() },
+        client({ receipts }),
+      );
+    expect(await read({ [TX]: good() })).toEqual({
+      kind: 'space',
+      web3SpaceId: 7,
+    });
+    expect(
+      await read({
+        [TX]: {
+          status: 'success',
+          logs: [spaceLog(3), userOpLog(4, { success: false })],
+        },
+      }),
+    ).toEqual({ kind: 'chain_failed' });
+    // Another person's Space of the same bundle is not this operation's.
+    expect(
+      await read({
+        [TX]: {
+          status: 'success',
+          logs: [spaceLog(3, { creator: OTHER }), userOpLog(4)],
+        },
+      }),
+    ).toEqual({ kind: 'no_space' });
+    expect(await read({})).toEqual({ kind: 'unavailable' });
+  });
+
+  it('knows the right chain from another one, and from no answer', async () => {
+    const on = (getChainId: () => Promise<number>) =>
+      isSpaceChain({ getChainId } as never);
+    expect(await on(async () => 8453)).toBe(true);
+    expect(await on(async () => 84532)).toBe(false);
+    expect(
+      await on(async () => {
+        throw new Error('rpc down');
+      }),
+    ).toBeNull();
+  });
+
+  it('a node that cannot answer is unavailable, not missing', async () => {
+    const c = client({ receipts: {} });
+    vi.mocked(c.getTransactionReceipt).mockRejectedValue(new Error('rpc down'));
+    expect(
+      await recheckConfirmedOperation(
+        saved,
+        { number: 100n, at: new Date() },
+        c,
+      ),
+    ).toBe('unavailable');
+  });
+
+  /** A chain with a block every 0.2 seconds, `hours` after the approval, and the operation at `at`. */
+  const search = (
+    hours: number,
+    at?: bigint,
+    userOpHash: string = USER_OP,
+    {
+      from = null,
+      downAfter = Infinity,
+    }: { from?: number | null; downAfter?: number } = {},
+  ) => {
+    let asked = 0;
+    const head = 10_000_000n;
+    const start = head - BigInt(hours * 3_600 * 5);
+    const c = {
+      getBlockNumber: async () => head,
+      getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({
+        timestamp: BigInt(
+          Math.floor(
+            APPROVED_AT.getTime() / 1000 + Number(blockNumber - start) / 5,
+          ),
+        ),
+      }),
+      getLogs: vi.fn(
+        async ({
+          fromBlock,
+          toBlock,
+        }: {
+          fromBlock: bigint;
+          toBlock: bigint;
+        }) => {
+          if ((asked += 1) > downAfter) throw new Error('rpc down');
+          return at !== undefined &&
+            fromBlock <= start + at &&
+            start + at <= toBlock
+            ? [{ transactionHash: TX }]
+            : [];
+        },
+      ),
+    };
+    return searchSentOperation(
+      { userOpHash, approvedAt: APPROVED_AT, searchBlock: from },
+      c as unknown as ChainClient,
+    );
+  };
+
+  it('searches the whole day in one go, and says absent only then', async () => {
+    expect(await search(30)).toMatchObject({ outcome: 'absent' });
+    expect(await search(30, 431_000n)).toMatchObject({ outcome: 'on_chain' });
+    expect(await search(20)).toMatchObject({ outcome: 'unfinished' });
+    expect(await search(30, undefined, '0xnot-a-hash')).toEqual({
+      outcome: 'unavailable',
+      searchBlock: null,
+    });
+  });
+
+  it('a node that stops answering keeps what was searched, and the next run goes on', async () => {
+    const cut = await search(30, 431_000n, USER_OP, { downAfter: 60 });
+    expect(cut.outcome).toBe('unavailable');
+    // Two parts of 25 requests were done, from just before the approval.
+    expect(cut.searchBlock).toBeGreaterThan(10_000_000 - 540_000 + 99_000);
+    expect(
+      await search(30, 431_000n, USER_OP, { from: cut.searchBlock }),
+    ).toMatchObject({ outcome: 'on_chain' });
   });
 });

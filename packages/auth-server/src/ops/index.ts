@@ -64,6 +64,18 @@ export {
   type AddSourceInput,
 } from './sources';
 export {
+  PURGE_DAYS,
+  PURGE_MIN_DAYS,
+  RECHECK_DAYS,
+  listStuckOperations,
+  purgeOperations,
+  recheckOperations,
+  settleOperations,
+  type SettleOutcome,
+  type StuckOperation,
+  type StuckReason,
+} from './operations';
+export {
   UNKNOWN_CLIENT_GRANT_DAYS,
   reconcile,
   type Finding,
