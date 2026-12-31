@@ -688,7 +688,11 @@ describe('verifySpaceCreate', () => {
 describe('what the ops script asks the chain', () => {
   const saved = { userOpHash: USER_OP, txHash: TX, web3SpaceId: 7 };
   const recheck = (chain: Chain, finalized = 100n, op = saved) =>
-    recheckConfirmedOperation(op, finalized, client(chain));
+    recheckConfirmedOperation(
+      op,
+      { number: finalized, at: new Date() },
+      client(chain),
+    );
 
   it('a saved Space is ok once its transaction is in a final block', async () => {
     expect(await recheck({ receipts: { [TX]: good() } })).toBe('ok');
@@ -722,7 +726,11 @@ describe('what the ops script asks the chain', () => {
 
   it('says what came of a sent operation', async () => {
     const read = (receipts: Chain['receipts']) =>
-      readSentOperation(saved, client({ receipts }));
+      readSentOperation(
+        saved,
+        { number: 1_000_000_000n, at: new Date() },
+        client({ receipts }),
+      );
     expect(await read({ [TX]: good() })).toEqual({
       kind: 'space',
       web3SpaceId: 7,
@@ -762,7 +770,13 @@ describe('what the ops script asks the chain', () => {
   it('a node that cannot answer is unavailable, not missing', async () => {
     const c = client({ receipts: {} });
     vi.mocked(c.getTransactionReceipt).mockRejectedValue(new Error('rpc down'));
-    expect(await recheckConfirmedOperation(saved, 100n, c)).toBe('unavailable');
+    expect(
+      await recheckConfirmedOperation(
+        saved,
+        { number: 100n, at: new Date() },
+        c,
+      ),
+    ).toBe('unavailable');
   });
 
   /** A chain with a block every 0.2 seconds, `hours` after the approval, and the operation at `at`. */

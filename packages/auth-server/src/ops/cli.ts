@@ -247,6 +247,8 @@ const SETTLE_NOTES: Record<SettleOutcome, string> = {
   slug_freed: 'its slug is free',
   on_chain:
     'left: it is on chain, and the app or the approval page saves it on its next check; to give up on it, name it with --operation and add --end-unsaved',
+  not_final:
+    'left: its last blocks are not final on chain yet; run it again later',
   unfinished:
     'left: the chain was not searched to its end; run it again, it goes on from there',
   unavailable:

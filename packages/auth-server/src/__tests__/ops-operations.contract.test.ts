@@ -292,7 +292,12 @@ run('app operation commands', () => {
     const chain = chainWith();
     const cut = {
       ...chain,
-      getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({
+      getBlock: async ({
+        blockNumber = 1_000_000n,
+      }: {
+        blockNumber?: bigint;
+      }) => ({
+        number: blockNumber,
         timestamp: BigInt(
           Math.floor(ago(2 * DAY).getTime() / 1000) -
             100 +
@@ -310,6 +315,39 @@ run('app operation commands', () => {
     const { status, search_block } = await op('op_a_lost');
     expect(status).toBe('submitted');
     expect(Number(search_block)).toBeGreaterThan(449_000);
+  });
+
+  it('settle leaves one whose last blocks are not final yet', async () => {
+    await operation('op_a_lost');
+    await operation('op_b_late', { tx: hash(999), userOp: hash(2) });
+    const finalAt = (at: Date, receiptBlock: bigint) =>
+      ({
+        ...chainWith(),
+        getBlock: async () => ({
+          number: 1_000n,
+          timestamp: BigInt(Math.floor(at.getTime() / 1000)),
+        }),
+        getTransactionReceipt: async () => ({
+          status: 'success',
+          blockNumber: receiptBlock,
+          transactionHash: hash(999),
+          logs: [userOperationLog(hash(2), false)],
+        }),
+      } as unknown as OpsChainClient);
+    // Finality stands still since before the end of both.
+    expect(
+      outcomes(await settleOperations(ctx, HYPHA, finalAt(ago(25 * HOUR), 5n))),
+    ).toEqual({ op_a_lost: 'not_final', op_b_late: 'not_final' });
+    // Past the end, and the transaction itself is in a newer block.
+    const named = { ...HYPHA, operationId: 'op_b_late' };
+    expect(
+      outcomes(await settleOperations(ctx, named, finalAt(ago(0), 1_001n))),
+    ).toEqual({ op_b_late: 'not_final' });
+    expect(await op('op_a_lost')).toMatchObject({ search_block: null });
+    expect(await op('op_b_late')).toMatchObject({ status: 'submitted' });
+    expect(
+      outcomes(await settleOperations(ctx, named, finalAt(ago(0), 5n))),
+    ).toEqual({ op_b_late: 'ended' });
   });
 
   it('another chain is refused before anything is asked of it', async () => {

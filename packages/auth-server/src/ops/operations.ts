@@ -8,6 +8,7 @@ import {
   recheckConfirmedOperation,
   searchSentOperation,
   type ConfirmedRecheck,
+  type FinalizedBlock,
   type OpsChainClient,
 } from '@hypha-platform/core/app-operations/ops';
 import { HYPHA_CHANNEL_ID } from '../client-profiles';
@@ -191,8 +192,8 @@ type Stuck = StuckOperation & { row?: SubmittedRow };
 const cutoff = (ms: number) => new Date(Date.now() - ms);
 
 /**
- * An operation is looked at here an hour after its end: by then its last block is final, so what the
- * chain says of it does not change any more. `reconcile` counts from the same time.
+ * An operation is looked at here an hour after its end, when its last block should be final; `settle`
+ * asks the chain whether it is. `reconcile` counts from the same time.
  */
 const SETTLE_AFTER_MS = SLUG_HOLD_MS + 60 * 60_000;
 
@@ -285,6 +286,7 @@ export async function listStuckOperations(
  * - `ended`: it failed now (not on chain, or failed there; or given up when asked), its slug is free;
  * - `slug_freed`: it had failed before, and its slug is free now;
  * - `on_chain`: left as it is: the approval page or the app's check saves its Space;
+ * - `not_final`: its last blocks could still be replaced, left as it is;
  * - `unfinished`, `unavailable`: the chain gave no answer now, left as it is;
  * - `left`: needs a decision, by naming it;
  * - `changed`: it was settled by someone else meanwhile.
@@ -293,6 +295,7 @@ export type SettleOutcome =
   | 'ended'
   | 'slug_freed'
   | 'on_chain'
+  | 'not_final'
   | 'unfinished'
   | 'unavailable'
   | 'left'
@@ -331,6 +334,7 @@ export async function settleOperations(
         `no such operation needs attention on channel "${channel.slug}"`,
       );
     let client: OpsChainClient | null | undefined;
+    let finalized: FinalizedBlock | null = null;
 
     /** Asks the chain, and saves how far it got: a run that is cut short is not lost. */
     const search = async (row: SubmittedRow, on: OpsChainClient) => {
@@ -366,7 +370,9 @@ export async function settleOperations(
     const endOf = async (
       item: Stuck,
       row: SubmittedRow,
-    ): Promise<End | 'on_chain' | 'unfinished' | 'unavailable'> => {
+    ): Promise<
+      End | 'on_chain' | 'not_final' | 'unfinished' | 'unavailable'
+    > => {
       const givenUp = (web3SpaceId: number | null, txHash: string | null) =>
         input.endUnsaved
           ? ({ code: 'write_failed', txHash, web3SpaceId } as const)
@@ -374,8 +380,13 @@ export async function settleOperations(
       // Verified before, with its id in the claim: nothing to ask.
       if (item.reason === 'not_saved' && item.web3SpaceId !== null)
         return givenUp(item.web3SpaceId, row.tx_hash);
-      if (client === undefined) client = await openChain(ctx, chain);
-      if (!client) return 'unavailable';
+      if (client === undefined) {
+        client = await openChain(ctx, chain);
+        finalized = client && (await finalizedBlock(client).catch(() => null));
+      }
+      if (!client || !finalized) return 'unavailable';
+      if (finalized.at.getTime() < row.approved_at.getTime() + SLUG_HOLD_MS)
+        return 'not_final';
       let txHash = row.tx_hash;
       if (!txHash) {
         const found = await search(row, client);
@@ -386,9 +397,11 @@ export async function settleOperations(
       }
       const result = await readSentOperation(
         { userOpHash: row.user_op_hash, txHash },
+        finalized,
         client,
       );
-      if (result.kind === 'unavailable') return 'unavailable';
+      if (result.kind === 'unavailable' || result.kind === 'not_final')
+        return result.kind;
       if (result.kind === 'chain_failed')
         return { code: 'chain_failed', txHash, web3SpaceId: null };
       if (result.kind === 'no_space')
@@ -524,7 +537,7 @@ export async function recheckOperations(
     );
     const base = { channel: channel.slug, days, checked: rows.length };
     if (rows.length === 0) return { ...base, notFinal: 0, operations: [] };
-    let finalized: bigint;
+    let finalized: FinalizedBlock;
     const client = await openChain(ctx, chain);
     try {
       if (!client) throw new Error('no answer');

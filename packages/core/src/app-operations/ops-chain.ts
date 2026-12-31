@@ -124,11 +124,13 @@ function spacesOf(
 /** What came of an operation that is on chain. `no_space`: it went through and made none, or several. */
 export async function readSentOperation(
   op: { userOpHash: string | null; txHash: string | null },
+  finalized: FinalizedBlock,
   client: ChainClient,
 ): Promise<
   | { kind: 'space'; web3SpaceId: number }
   | { kind: 'chain_failed' }
   | { kind: 'no_space' }
+  | { kind: 'not_final' }
   | { kind: 'unavailable' }
 > {
   if (!isHash(op.txHash) || !isHash(op.userOpHash))
@@ -137,6 +139,7 @@ export async function readSentOperation(
     const receipt = await receiptOf(client, op.txHash);
     if (!receipt || !userOperationEventIn(receipt, op.userOpHash))
       return { kind: 'unavailable' };
+    if (receipt.blockNumber > finalized.number) return { kind: 'not_final' };
     const spaces = spacesOf(receipt, op.userOpHash);
     if (!spaces) return { kind: 'chain_failed' };
     return spaces.length === 1
@@ -147,11 +150,17 @@ export async function readSentOperation(
   }
 }
 
-/** The newest block that cannot be undone any more. */
-export async function finalizedBlock(client: ChainClient): Promise<bigint> {
-  const { number } = await client.getBlock({ blockTag: 'finalized' });
+export type FinalizedBlock = { number: bigint; at: Date };
+
+/** The newest block that cannot be undone any more, and its time. */
+export async function finalizedBlock(
+  client: ChainClient,
+): Promise<FinalizedBlock> {
+  const { number, timestamp } = await client.getBlock({
+    blockTag: 'finalized',
+  });
   if (number === null) throw new Error('no finalized block');
-  return number;
+  return { number, at: new Date(Number(timestamp) * 1000) };
 }
 
 /**
@@ -175,7 +184,7 @@ export async function recheckConfirmedOperation(
     txHash: string | null;
     web3SpaceId: number | null;
   },
-  finalized: bigint,
+  finalized: FinalizedBlock,
   client: ChainClient,
 ): Promise<ConfirmedRecheck> {
   if (!isHash(op.txHash) || !isHash(op.userOpHash) || op.web3SpaceId === null)
@@ -187,7 +196,7 @@ export async function recheckConfirmedOperation(
     return 'unavailable';
   }
   if (!receipt) return 'missing';
-  if (receipt.blockNumber > finalized) return 'not_final';
+  if (receipt.blockNumber > finalized.number) return 'not_final';
   return spacesOf(receipt, op.userOpHash)?.includes(op.web3SpaceId)
     ? 'ok'
     : 'different';
