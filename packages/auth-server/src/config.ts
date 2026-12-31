@@ -14,13 +14,14 @@ export const AUTH_SERVER_SCOPES = [
   'compass:write',
   'pipeline:write',
   'core-contributors:write',
+  'proposals:write',
   'offline_access',
 ] as const;
 export type AuthServerScope = (typeof AUTH_SERVER_SCOPES)[number];
 /**
  * Scopes that let an app act (prepare votes, create signals, write quest drafts and updates,
- * prepare new Spaces), as opposed to read. For clients that are not pre-approved the consent page
- * shows them unticked, with a stronger warning.
+ * prepare new Spaces, write the person's own proposal drafts), as opposed to read. For clients
+ * that are not pre-approved the consent page shows them unticked, with a stronger warning.
  */
 export const AUTH_SERVER_WRITE_SCOPES: readonly AuthServerScope[] = [
   'agreements:vote',
@@ -30,6 +31,7 @@ export const AUTH_SERVER_WRITE_SCOPES: readonly AuthServerScope[] = [
   'compass:write',
   'pipeline:write',
   'core-contributors:write',
+  'proposals:write',
 ];
 /**
  * Scopes a dynamically registered client may carry: the vocabulary as it was before
@@ -54,6 +56,7 @@ export const CIMD_ALLOWED_SCOPES: readonly AuthServerScope[] = [
   'compass:write',
   'pipeline:write',
   'core-contributors:write',
+  'proposals:write',
   'offline_access',
 ];
 /**
@@ -87,6 +90,7 @@ export const ALWAYS_UNTICKED_SCOPES: readonly AuthServerScope[] = [
   'compass:write',
   'pipeline:write',
   'core-contributors:write',
+  'proposals:write',
 ];
 /**
  * Scopes that act in the spaces chosen under `spaces:read` (the same per-space grant), so an
@@ -98,6 +102,7 @@ export const SCOPES_REQUIRING_SPACES_READ: readonly AuthServerScope[] = [
   'compass:write',
   'pipeline:write',
   'core-contributors:write',
+  'proposals:write',
 ];
 
 /**
@@ -199,6 +204,7 @@ export const MCP_WRITE_SCOPES: readonly AuthServerScope[] = [
   'compass:write',
   'pipeline:write',
   'core-contributors:write',
+  'proposals:write',
 ];
 /**
  * Scopes the API resource accepts: what it accepted before the MCP write scopes existed, and

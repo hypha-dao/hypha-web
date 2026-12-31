@@ -2,8 +2,7 @@
 
 import { useForm } from 'react-hook-form';
 import {
-  createAgreementFiles,
-  schemaActivateSpaces,
+  schemaActivateSpacesForm,
   useMe,
   TOKENS,
   useActivateSpacesOrchestrator,
@@ -20,7 +19,6 @@ import { useParams } from 'next/navigation';
 import { useAssets, useFundWallet } from '../../treasury';
 import React from 'react';
 import { useActivateSpaces } from '../../people/hooks/use-activate-hypha-spaces';
-import { isAddress } from 'ethers';
 import {
   useClearResubmitOnSuccess,
   useResubmitProposalData,
@@ -35,21 +33,17 @@ import {
   InsufficientFundsHint,
 } from '../../common/insufficient-funds-hint';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const ACTIVATE_SPACES_RESUBMIT_SEGMENT = 'activate-spaces';
 
 const RECIPIENT_SPACE_ADDRESS = '0x695f21B04B22609c4ab9e5886EB0F65cDBd464B6';
 const PAYMENT_TOKEN = TOKENS.find((t) => t.symbol === 'USDC');
 
-const combinedSchemaActivateSpaces = schemaActivateSpaces
-  .extend(createAgreementFiles)
-  .extend({
-    buyerWeb3Id: z.number().optional(),
-    buyerWallet: z
-      .string()
-      .refine(isAddress, { message: 'Invalid wallet address' })
-      .optional(),
-  });
+const combinedSchemaActivateSpaces = schemaActivateSpacesForm;
 type FormValues = z.infer<typeof combinedSchemaActivateSpaces>;
 
 interface ActivateSpacesFormProps {
@@ -106,7 +100,7 @@ export const ActivateSpacesFormSpace = ({
   const form = useForm<FormValues>({
     resolver,
     mode: 'onChange',
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('activate-spaces', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -117,7 +111,7 @@ export const ActivateSpacesFormSpace = ({
       paymentToken: 'HYPHA',
       recipient: RECIPIENT_SPACE_ADDRESS,
       label: 'Activate Spaces',
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -130,6 +124,11 @@ export const ActivateSpacesFormSpace = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'activate-spaces',
+    progress === 100 && !isError,
+  );
 
   React.useEffect(() => {
     if (spaceDetails?.executor && web3SpaceId) {

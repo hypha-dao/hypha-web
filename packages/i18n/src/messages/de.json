@@ -6804,6 +6804,12 @@
           "help": "Schreibt in deinem Namen, in den Spaces unten. Beiträge können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Kernbeitragenden-Aktivitätsupdates posten. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
+        "proposalsWrite": {
+          "title": "Vorschläge entwerfen",
+          "covers": "Deine eigenen Vorschlagsentwürfe erstellen, bearbeiten und löschen.",
+          "help": "Entwürfe siehst nur du. Es wird nichts eingereicht: du prüfst jeden Vorschlag und reichst ihn selbst in Hypha ein. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Vorschlagsentwürfe schreiben und löschen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+        },
         "offlineAccess": {
           "title": "Verbunden bleiben",
           "covers": "Die App angemeldet halten, ohne dich erneut zu fragen.",
@@ -7227,6 +7233,7 @@
     "member": "Schon Hypha-Mitglied?",
     "signIn": "Anmelden",
     "signInAgain": "Erneut anmelden",
+    "signInOther": "Anders anmelden",
     "signedInAs": "Angemeldet als {email}.",
     "signOut": "Abmelden",
     "submit": "Ich bin dabei",
@@ -7303,7 +7310,7 @@
         "email_taken": "Es gibt schon ein Hypha-Konto mit dieser E-Mail. Melde dich mit der Methode an, die du beim ersten Mal benutzt hast, und bestätige deinen Platz noch einmal.",
         "wallet_mismatch": "Diese E-Mail gehört zu einem Hypha-Konto mit einer anderen Wallet. Bitte kontaktiere den Support, dann lösen wir das mit dir.",
         "wallet_taken": "Diese Wallet gehört schon zu einem anderen Hypha-Konto. Bitte kontaktiere den Support, dann lösen wir das mit dir.",
-        "email_required": "Deine Anmeldung hat keine E-Mail-Adresse. Melde dich mit deiner E-Mail an und bestätige deinen Platz noch einmal.",
+        "email_required": "Dein Konto hat keine E-Mail-Adresse, die wir verwenden können, und dein Hypha-Profil braucht eine. Du kannst diesem Konto noch keine hinzufügen. Melde dich stattdessen mit einer E-Mail-Adresse an und bestätige deinen Platz noch einmal.",
         "unauthorized": "Deine Sitzung ist abgelaufen. Melde dich erneut an, um fertigzuwerden.",
         "later": "Das dauert länger als sonst. Versuche es jetzt noch einmal, oder komm später auf diese Seite zurück."
       }
@@ -7318,7 +7325,7 @@
       "event_not_found": "Dieses Event ist nicht mehr verfügbar.",
       "invalid_rsvp": "Einige Antworten konnten nicht gespeichert werden. Bitte prüfe sie und sende es noch einmal.",
       "name_required": "Bitte gib deinen Vor- und Nachnamen an.",
-      "email_required": "Deine Anmeldung hat keine E-Mail-Adresse, und wir brauchen eine, um dich zu registrieren. Melde dich mit deiner E-Mail an. Deine Antworten bleiben erhalten.",
+      "email_required": "Dein Konto hat keine E-Mail-Adresse, die wir verwenden können, und wir brauchen eine, um dir die E-Mails zum Event zu schicken. Du kannst diesem Konto noch keine hinzufügen. Um dich jetzt zu registrieren, melde dich stattdessen mit einer E-Mail-Adresse an. Das kann ein separates Hypha-Konto sein. Deine Antworten bleiben erhalten.",
       "account_lookup_failed": "Wir konnten dein Konto gerade nicht lesen. Deine Antworten bleiben erhalten, bitte sende sie gleich noch einmal.",
       "unauthorized": "Deine Sitzung ist abgelaufen. Melde dich erneut an. Deine Antworten bleiben erhalten.",
       "rate_limited": "Zu viele Versuche. Bitte warte {seconds} Sekunden und versuche es noch einmal. Deine Antworten bleiben erhalten.",
@@ -7404,5 +7411,20 @@
       "rejected": "Abgelehnt",
       "expired": "Beendet"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Entwürfe",
+    "continue": "Weiter",
+    "delete": "Löschen",
+    "deleteTitle": "Diesen Entwurf löschen?",
+    "deleteBody": "Das entfernt den gespeicherten Entwurf. Bestehende Vorschläge bleiben unverändert.",
+    "deleteConfirm": "Entwurf löschen",
+    "cancel": "Abbrechen",
+    "edited": "Bearbeitet {when}",
+    "untitled": "Vorschlag ohne Titel",
+    "deleteFailed": "Der Entwurf konnte nicht gelöscht werden. Er ist wieder in der Liste.",
+    "saving": "Speichern…",
+    "saved": "Entwurf gespeichert",
+    "saveFailed": "Der Entwurf konnte nicht gespeichert werden. Versuche es erneut."
   }
 }

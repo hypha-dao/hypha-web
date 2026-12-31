@@ -16,6 +16,7 @@ export * from './pipeline';
 export * from './space-context';
 export * from './space-quests';
 export * from './space-quests/client';
+export * from './proposal-drafts';
 export * from './space-core-contributors';
 export * from './geo';
 export * from './geo/client';

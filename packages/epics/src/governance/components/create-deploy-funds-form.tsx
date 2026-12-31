@@ -2,8 +2,7 @@
 
 import { useForm } from 'react-hook-form';
 import {
-  schemaCreateAgreementForm,
-  createAgreementFiles,
+  schemaDeployFundsForm,
   useJwt,
   useMe,
   useCreateDeployFundsOrchestrator,
@@ -24,11 +23,14 @@ import { ProposalPublishStatusMessage } from './proposal-publish-status-message'
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const DEPLOY_FUNDS_RESUBMIT_SEGMENT = 'deploy-funds';
 
-const fullSchemaCreateDeployFundsForm =
-  schemaCreateAgreementForm.extend(createAgreementFiles);
+const fullSchemaCreateDeployFundsForm = schemaDeployFundsForm;
 
 type FormValues = z.infer<typeof fullSchemaCreateDeployFundsForm>;
 
@@ -70,7 +72,7 @@ export const CreateDeployFundsForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('deploy-funds', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -84,7 +86,7 @@ export const CreateDeployFundsForm = ({
           token: '',
         },
       ],
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -97,6 +99,7 @@ export const CreateDeployFundsForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(form, 'deploy-funds', progress === 100 && !isError);
 
   const handleCreate = async (data: FormValues) => {
     if (pendingOnChainLink) {

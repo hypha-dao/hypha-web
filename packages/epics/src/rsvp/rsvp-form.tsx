@@ -70,7 +70,7 @@ function Notice({ rsvp }: { rsvp: RsvpState }) {
           className="rsvp-link"
           onClick={() => void rsvp.switchAccount()}
         >
-          {t('signInAgain')}
+          {t(code === 'email_required' ? 'signInOther' : 'signInAgain')}
         </button>
       ) : null}
     </div>

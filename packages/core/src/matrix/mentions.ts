@@ -76,27 +76,295 @@ function bodyPlainForMentionExtraction(body: string): string {
 }
 
 /**
+ * TipTap / CommonMark backslash escapes for punctuation (`\_`, `\*`, `\~`).
+ * The composer writes bridged MXIDs this way because `_` is markdown italic.
+ */
+export function unescapeMarkdownPunctuation(text: string): string {
+  if (!text) return '';
+  return text.replace(/\\([\\`*_{}[\]()#+.!|>~-])/g, '$1');
+}
+
+/**
+ * Unwrap `<@user:server>` to `@user:server`. One left-to-right pass: a
+ * `'<@'` with no `>` before whitespace is copied as-is and the scan resumes
+ * at that stop, so a long `'<@<@<@...'` run is linear in the body length.
+ */
+function unwrapAngleBracketMentions(body: string): string {
+  const n = body.length;
+  if (!n) return body;
+  let out = '';
+  let i = 0;
+  while (i < n) {
+    if (
+      body.charCodeAt(i) === 60 /* < */ &&
+      body.charCodeAt(i + 1) === 64 /* @ */
+    ) {
+      let j = i + 2;
+      while (j < n) {
+        const c = body.charCodeAt(j);
+        if (c === 62 /* > */) break;
+        // ASCII whitespace (`\s` without Unicode spaces): MXID tokens stop here.
+        if (
+          c === 32 ||
+          c === 9 ||
+          c === 10 ||
+          c === 13 ||
+          c === 12 ||
+          c === 11
+        ) {
+          break;
+        }
+        j += 1;
+      }
+      if (j < n && body.charCodeAt(j) === 62 && j > i + 2) {
+        out += body.slice(i + 1, j);
+        i = j + 1;
+        continue;
+      }
+      out += body.slice(i, j);
+      i = j;
+      continue;
+    }
+    out += body[i];
+    i += 1;
+  }
+  return out;
+}
+
+/**
+ * Body as mention scanners see it: `<@user:server>` unwraps and editor
+ * backslash escapes undone, so `@prod\_privy\_did\_privy_x:hs` is an id.
+ */
+export function normalizeMentionPlainBody(body: string): string {
+  if (!body) return '';
+  return unescapeMarkdownPunctuation(unwrapAngleBracketMentions(body));
+}
+
+export type PlainTextMatrixMentionSegment =
+  | { kind: 'text'; value: string }
+  | { kind: 'mxid'; full: string; raw: string };
+
+function isMarkdownEscapePunctuation(code: number): boolean {
+  switch (code) {
+    case 33: // !
+    case 35: // #
+    case 40: // (
+    case 41: // )
+    case 42: // *
+    case 43: // +
+    case 45: // -
+    case 46: // .
+    case 62: // >
+    case 91: // [
+    case 92: // \
+    case 93: // ]
+    case 95: // _
+    case 96: // `
+    case 123: // {
+    case 124: // |
+    case 125: // }
+    case 126: // ~
+      return true;
+    default:
+      return false;
+  }
+}
+
+function isMxidLocalpartChar(code: number): boolean {
+  return (
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    code === 46 ||
+    code === 95 ||
+    code === 61 ||
+    code === 45 ||
+    code === 47
+  );
+}
+
+function isMxidHomeserverChar(code: number): boolean {
+  return (
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    code === 46 ||
+    code === 45 ||
+    code === 58 ||
+    code === 91 ||
+    code === 93
+  );
+}
+
+function readEscapedCode(
+  text: string,
+  index: number,
+): { code: number; next: number } | null {
+  if (index >= text.length) return null;
+  const code = text.charCodeAt(index);
+  if (code === 92 && index + 1 < text.length) {
+    const nextCode = text.charCodeAt(index + 1);
+    if (isMarkdownEscapePunctuation(nextCode)) {
+      return { code: nextCode, next: index + 2 };
+    }
+  }
+  return { code, next: index + 1 };
+}
+
+function tryReadMxidAt(
+  text: string,
+  start: number,
+): { full: string; end: number } | null {
+  if (text.charCodeAt(start) !== 64 /* @ */) return null;
+  let i = start + 1;
+  let decoded = '@';
+  const ends = [start + 1];
+  let sawColon = false;
+  while (i < text.length) {
+    const read = readEscapedCode(text, i);
+    if (!read) break;
+    if (!sawColon) {
+      if (read.code === 58 /* : */) {
+        if (decoded.length === 1) return null;
+        sawColon = true;
+        decoded += ':';
+        i = read.next;
+        ends.push(i);
+        continue;
+      }
+      if (!isMxidLocalpartChar(read.code)) break;
+      decoded += String.fromCharCode(read.code);
+      i = read.next;
+      ends.push(i);
+      continue;
+    }
+    if (!isMxidHomeserverChar(read.code)) break;
+    decoded += String.fromCharCode(read.code);
+    i = read.next;
+    ends.push(i);
+  }
+  if (!sawColon) return null;
+  let decodedEnd = decoded.length;
+  if (decoded.charCodeAt(decodedEnd - 1) === 58 /* : */) {
+    decodedEnd -= 1;
+  }
+  const homeserverFirst = decoded.indexOf(':') + 1;
+  while (
+    decodedEnd - 1 > homeserverFirst &&
+    decoded.charCodeAt(decodedEnd - 1) === 46 /* . */
+  ) {
+    decodedEnd -= 1;
+  }
+  const full = decoded.slice(0, decodedEnd);
+  if (!isLikelyMatrixUserId(full)) return null;
+  const end = ends[full.length - 1];
+  if (end === undefined || end <= start) return null;
+  return { full, end };
+}
+
+/**
+ * Split plaintext into literal runs vs Matrix mention tokens. Only the token
+ * itself is unescaped or unwrapped; every other byte stays as written.
+ *
+ * A `'<@'` tries one MXID at the `@`, so a long `'<@<@<@...'` run is linear
+ * and an invalid opener does not skip a later mention.
+ */
+export function splitPlainTextMatrixMentions(
+  text: string,
+): PlainTextMatrixMentionSegment[] {
+  const n = text.length;
+  if (!n) return [];
+  const out: PlainTextMatrixMentionSegment[] = [];
+  let i = 0;
+  let textStart = 0;
+  const flushText = (to: number) => {
+    if (to > textStart) {
+      out.push({ kind: 'text', value: text.slice(textStart, to) });
+    }
+  };
+  while (i < n) {
+    if (
+      text.charCodeAt(i) === 60 /* < */ &&
+      text.charCodeAt(i + 1) === 64 /* @ */
+    ) {
+      const mxid = tryReadMxidAt(text, i + 1);
+      if (mxid) {
+        if (text.charCodeAt(mxid.end) === 62 /* > */) {
+          flushText(i);
+          out.push({
+            kind: 'mxid',
+            full: mxid.full,
+            raw: text.slice(i, mxid.end + 1),
+          });
+          i = mxid.end + 1;
+          textStart = i;
+          continue;
+        }
+        flushText(i + 1);
+        out.push({
+          kind: 'mxid',
+          full: mxid.full,
+          raw: text.slice(i + 1, mxid.end),
+        });
+        i = mxid.end;
+        textStart = i;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+    const mxid = tryReadMxidAt(text, i);
+    if (mxid) {
+      flushText(i);
+      out.push({
+        kind: 'mxid',
+        full: mxid.full,
+        raw: text.slice(i, mxid.end),
+      });
+      i = mxid.end;
+      textStart = i;
+      continue;
+    }
+    i += 1;
+  }
+  flushText(n);
+  return out;
+}
+
+/**
+ * MXID from a `matrix.to` user permalink (`https://matrix.to/#/@user:server`
+ * or the percent-encoded form). Null when the href is not a user pill.
+ */
+export function matrixUserIdFromMatrixToHref(
+  href: string | null | undefined,
+): string | null {
+  const raw = href?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.hostname.toLowerCase() !== 'matrix.to') return null;
+    const fragment = url.hash.replace(/^#\/?/, '').split(/[?#]/)[0] ?? '';
+    if (!fragment) return null;
+    const decoded = decodeURIComponent(fragment).trim();
+    // User permalinks are `@user:server`. Rooms (`!id:server`) and aliases
+    // (`#alias:server`) must not become mention pills.
+    if (!decoded.startsWith('@')) return null;
+    return isLikelyMatrixUserId(decoded) ? decoded : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Deduped `@user:homeserver` IDs found in plaintext (composer or Matrix body).
  */
 export function extractMentionUserIdsFromPlainBody(plain: string): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
-  let m: RegExpExecArray | null;
-  const re = new RegExp(MATRIX_MXID_IN_PLAIN_TEXT.source, 'g');
-  while ((m = re.exec(plain)) !== null) {
-    const rawMid = m[1] ?? '';
-    const mid = normalizePlainTextMxidCaptureFromMatch(
-      rawMid,
-      plain,
-      m.index,
-      m[0].length,
-    );
-    if (!mid) continue;
-    const full = `@${mid}`;
-    if (!isLikelyMatrixUserId(full)) continue;
-    if (seen.has(full)) continue;
-    seen.add(full);
-    out.push(full);
+  for (const seg of splitPlainTextMatrixMentions(plain)) {
+    if (seg.kind !== 'mxid' || seen.has(seg.full)) continue;
+    seen.add(seg.full);
+    out.push(seg.full);
   }
   return out;
 }
@@ -109,27 +377,16 @@ export function replacePlainTextMatrixMxidsWithLabels(
   plain: string,
   resolveLabel: (matrixUserId: string) => string,
 ): string {
-  if (!plain.trim()) return plain;
+  if (!plain) return plain;
   let out = '';
-  let lastIndex = 0;
-  const re = new RegExp(MATRIX_MXID_IN_PLAIN_TEXT.source, 'g');
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(plain)) !== null) {
-    const rawMid = m[1] ?? '';
-    const mid = normalizePlainTextMxidCaptureFromMatch(
-      rawMid,
-      plain,
-      m.index,
-      m[0].length,
-    );
-    const full = `@${mid}`;
-    if (!isLikelyMatrixUserId(full)) continue;
-    out += plain.slice(lastIndex, m.index);
-    const label = resolveLabel(full).trim();
-    out += label && label !== full ? label : m[0];
-    lastIndex = m.index + m[0].length;
+  for (const seg of splitPlainTextMatrixMentions(plain)) {
+    if (seg.kind === 'text') {
+      out += seg.value;
+      continue;
+    }
+    const label = resolveLabel(seg.full).trim();
+    out += label && label !== seg.full ? label : seg.raw;
   }
-  out += plain.slice(lastIndex);
   return out;
 }
 

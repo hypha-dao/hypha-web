@@ -3,8 +3,7 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  schemaCreateAgreementForm,
-  createAgreementFiles,
+  schemaRedeemTokensForm,
   useJwt,
   useMe,
   extractRevertReason,
@@ -29,18 +28,19 @@ import {
 } from '../../hooks';
 import { CreateAgreementBaseFields } from '../../agreements';
 import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
-import { schemaRedeemTokens } from '../../agreements/plugins/redeem-tokens/validation';
 import {
   RedeemSubmitGuardProvider,
   useRedeemSubmitGuard,
 } from '../../agreements/plugins/redeem-tokens/submit-guard-context';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const REDEEM_TOKENS_RESUBMIT_SEGMENT = 'redeem-tokens';
 
-const fullSchemaCreateRedeemTokensForm = schemaCreateAgreementForm
-  .extend(createAgreementFiles)
-  .extend(schemaRedeemTokens.shape);
+const fullSchemaCreateRedeemTokensForm = schemaRedeemTokensForm;
 
 type FormValues = z.infer<typeof fullSchemaCreateRedeemTokensForm>;
 
@@ -79,7 +79,7 @@ const CreateRedeemTokensFormInner = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver: zodResolver(fullSchemaCreateRedeemTokensForm),
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('redeem-tokens', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -99,7 +99,7 @@ const CreateRedeemTokensFormInner = ({
         },
       ],
       redemptionVaultWeb3SpaceId: web3SpaceId ?? undefined,
-    },
+    }),
   });
 
   useScrollToErrors(form, formRef);
@@ -111,6 +111,7 @@ const CreateRedeemTokensFormInner = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(form, 'redeem-tokens', progress === 100 && !isError);
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
 

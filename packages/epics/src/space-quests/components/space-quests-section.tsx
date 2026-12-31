@@ -77,6 +77,7 @@ import {
   type QuestSpaceMember,
 } from '../hooks/use-space-quests';
 import { questRichTextPlain } from '../utils/quest-rich-text';
+import { formatRelativeTimeShort } from '../../common/format-relative-time-short';
 
 function chainSpaceId(value: unknown): number | null {
   const id =
@@ -122,23 +123,7 @@ export function healthBadgeMeta(state: QuestHealthState): {
   }
 }
 
-export function formatRelativeTimeShort(
-  iso: string | null | undefined,
-): string {
-  if (!iso) return 'just now';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'just now';
-  const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (diffSec < 90) return 'just now';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 14) return `${diffDays}d ago`;
-  const diffWeeks = Math.floor(diffDays / 7);
-  return `${diffWeeks}w ago`;
-}
+export { formatRelativeTimeShort };
 
 function milestoneProgressMeta(quest: QuestRecord): {
   label: string;

@@ -61,13 +61,17 @@ describe('core contributor writes: listing', () => {
     }
   });
 
-  it('come last among writes, closed-world, not idempotent', async () => {
+  it('come after the Pipeline writes, closed-world, not idempotent', async () => {
     const { deps } = enabled();
     const { client, close } = await connect(deps);
     const { tools } = await client.listTools();
     await close();
     const writes = tools.filter((t) => t.annotations?.readOnlyHint === false);
-    expect(writes.at(-1)?.name).toBe('hypha_post_core_contributor_update');
+    // After the Pipeline writes; the proposal draft writes were added after it.
+    const names = writes.map((t) => t.name);
+    expect(names.indexOf('hypha_post_core_contributor_update')).toBe(
+      names.indexOf('hypha_delete_deal') + 1,
+    );
     const tool = writes.find(
       (t) => t.name === 'hypha_post_core_contributor_update',
     );

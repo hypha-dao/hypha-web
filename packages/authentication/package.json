@@ -17,6 +17,7 @@
     "@hypha-platform/evm": "workspace:*"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./sign-in-email": "./src/sign-in-email.ts"
   }
 }

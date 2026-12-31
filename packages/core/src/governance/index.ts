@@ -6,6 +6,7 @@ export * from './space-memory-document-label';
 export * from './exchange-deposit-marker';
 export * from './types';
 export * from './validation';
+export * from './proposal-form-schemas';
 export * from './voice-decay-units';
 export * from './issue-token-duplicate';
 export * from './token-holdings-csv';

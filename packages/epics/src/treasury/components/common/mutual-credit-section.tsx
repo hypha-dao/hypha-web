@@ -97,8 +97,11 @@ export const MutualCreditSection = ({
     [getValues, setValue],
   );
 
+  // Marked as changed, like every other setting the person edits: the update form sends, and
+  // a draft of it keeps, the settings that are marked.
   const handleCreditLimitChange = handleNumberChange(
-    setValue as (name: string, value: unknown) => void,
+    (_name: string, value: unknown) =>
+      setValue('defaultCreditLimit', value as never, { shouldDirty: true }),
     'defaultCreditLimit',
   );
 

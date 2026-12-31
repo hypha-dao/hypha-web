@@ -2,8 +2,7 @@
 
 import { useForm } from 'react-hook-form';
 import {
-  schemaTokenBackingVault,
-  createAgreementFiles,
+  schemaTokenBackingVaultForm,
   useMe,
   useJwt,
   useCreateTokenBackingVaultOrchestrator,
@@ -25,11 +24,14 @@ import { CreateAgreementBaseFields } from '../../agreements';
 import { ProposalPublishStatusMessage } from './proposal-publish-status-message';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const BACKING_VAULT_RESUBMIT_SEGMENT = 'token-backing-vault';
 
-const fullSchemaTokenBackingVault =
-  schemaTokenBackingVault.extend(createAgreementFiles);
+const fullSchemaTokenBackingVault = schemaTokenBackingVaultForm;
 
 type FormValues = z.infer<typeof fullSchemaTokenBackingVault>;
 
@@ -103,7 +105,7 @@ export const CreateProposalTokenBackingVaultForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('token-backing-vault', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -126,7 +128,7 @@ export const CreateProposalTokenBackingVaultForm = ({
         enableAdvancedRedemptionControls: false,
         redemptionWhitelist: [],
       },
-    },
+    }),
     mode: 'onChange',
   });
 
@@ -140,6 +142,11 @@ export const CreateProposalTokenBackingVaultForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'token-backing-vault',
+    progress === 100 && !isError,
+  );
 
   const handleCreate = async (data: FormValues) => {
     if (pendingOnChainLink) {
