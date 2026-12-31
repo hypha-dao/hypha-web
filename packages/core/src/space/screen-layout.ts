@@ -189,8 +189,10 @@ export type SpaceScreenLayout = {
 
 /**
  * Default overview `order` for unset layouts and newly created spaces.
- * Visible main then rail, then the remaining (hidden) sections. Saved
- * layouts keep their own `order`; this list is only the blank fallback.
+ * Visible main then rail, then the remaining (hidden) sections. Core
+ * contributors sits after the stats cards so opt-in uses that slot, but
+ * stays hidden until a space lists it. Saved layouts keep their own
+ * `order`; this list is only the blank fallback.
  */
 export const DEFAULT_OVERVIEW_ORDER = [
   'people',
@@ -216,18 +218,19 @@ export const DEFAULT_OVERVIEW_ORDER = [
 /**
  * Overview for existing / unconfigured spaces and newly created spaces.
  *
- * Main (web + mobile): people, mission, stats, core-contributors, quests,
- * top-signals, ask. Core contributors sits right after the stats cards.
+ * Main (web + mobile): people, mission, stats, quests, top-signals, ask.
  * Right panel: upcoming-calls, liquid-treasury.
- * Hidden: around, needs, signals, quarter, activity, governance,
- * ecosystem, treasury, token-holdings.
+ * Hidden: core-contributors, around, needs, signals, quarter, activity,
+ * governance, ecosystem, treasury, token-holdings.
+ * Core contributors stays in {@link DEFAULT_OVERVIEW_ORDER} after the stats
+ * cards (Members, Quests, Signals, Agreements) so a space that opts in gets
+ * that slot. It is off until listed in saved `order` and not in `hidden`.
  * A section is never on both — rail membership removes it from main.
  */
 export const DEFAULT_OVERVIEW_VISIBLE_SECTIONS = [
   'people',
   'mission',
   'stats',
-  'core-contributors',
   'quests',
   'top-signals',
   'ask',
@@ -289,7 +292,8 @@ export const EXISTING_SPACE_OPT_IN_SCREENS = [
  * to `order` would turn them on unless they are treated as hidden until the
  * space lists them in saved `order` and not in `hidden`.
  * Blank / unconfigured spaces and newly created spaces use
- * {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS} instead (these widgets are on).
+ * {@link DEFAULT_OVERVIEW_VISIBLE_SECTIONS} instead (those widgets are on,
+ * except `core-contributors`, which stays off until a space opts in).
  */
 export const EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS = [
   'mission',
@@ -299,6 +303,17 @@ export const EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS = [
   'top-signals',
   'liquid-treasury',
   'core-contributors',
+] as const satisfies readonly SpaceOverviewSectionKey[];
+
+/**
+ * Where Core contributors sits when a space turns it on: after the stats
+ * cards (Members, Quests, Signals, Agreements). Fall back to mission, then
+ * people, when a saved layout never listed `stats`.
+ */
+export const CORE_CONTRIBUTORS_OVERVIEW_AFTER = [
+  'stats',
+  'mission',
+  'people',
 ] as const satisfies readonly SpaceOverviewSectionKey[];
 
 /**
@@ -945,6 +960,68 @@ export function setSpaceOverviewRail(
   if (!inRail) return current.filter((item) => item !== key);
   if (current.includes(key)) return current;
   return [...current, key];
+}
+
+/**
+ * Turn one overview widget on in a stored `screen_layout.overview` value.
+ * Used to enable Core contributors for selected spaces without touching
+ * others. Operates on the raw saved JSON so a widget that was never listed
+ * is inserted after `after` instead of the auto-fill slot at the end of
+ * {@link SPACE_OVERVIEW_SECTION_KEYS}.
+ *
+ * Already-listed widgets keep their saved slot. `hidden` / `hiddenMobile`
+ * drop the key so web and mobile both show it. Rail and labels are left
+ * alone. Idempotent: a layout that already shows the widget is unchanged
+ * once those hidden flags are cleared.
+ */
+export function enableOverviewSectionAfter(
+  overview: SpaceOverviewLayoutInput | null | undefined,
+  key: SpaceOverviewSectionKey,
+  after: readonly SpaceOverviewSectionKey[],
+): SpaceOverviewLayoutInput {
+  if (isUnsetSpaceOverview(overview) || overview == null) {
+    const defaults = defaultSpaceOverviewLayout();
+    return {
+      order: [...defaults.order],
+      hidden: defaults.hidden.filter((item) => item !== key),
+      rail: [...defaults.rail],
+      hiddenMobile: defaults.hiddenMobile.filter((item) => item !== key),
+      labels: { ...defaults.labels },
+    };
+  }
+
+  const saved = overview;
+  const rawOrder = Array.isArray(saved.order) ? [...saved.order] : null;
+  let order: SpaceOverviewLayoutInput['order'] = saved.order;
+  if (rawOrder == null || rawOrder.length === 0) {
+    order = [...DEFAULT_OVERVIEW_ORDER];
+  } else if (!rawOrder.includes(key)) {
+    const next = [...rawOrder];
+    let insertAt = 0;
+    for (const anchor of after) {
+      const at = next.indexOf(anchor);
+      if (at !== -1) {
+        insertAt = at + 1;
+        break;
+      }
+    }
+    next.splice(insertAt, 0, key);
+    order = next;
+  }
+
+  const hidden = sanitizeSpaceOverviewHidden(saved.hidden).filter(
+    (item) => item !== key,
+  );
+  return {
+    order,
+    hidden,
+    rail: saved.rail,
+    hiddenMobile: sanitizeSpaceOverviewHiddenMobile(
+      saved.hiddenMobile,
+      hidden,
+    ).filter((item) => item !== key),
+    labels: saved.labels,
+  };
 }
 
 /** Screens the configuration list can show. Energy and memory follow their gates. */

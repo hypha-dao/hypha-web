@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CORE_CONTRIBUTORS_OVERVIEW_AFTER,
   DEFAULT_OVERVIEW_HIDDEN_SECTIONS,
   DEFAULT_OVERVIEW_HIDDEN_MOBILE_SECTIONS,
   DEFAULT_OVERVIEW_ORDER,
@@ -7,6 +8,7 @@ import {
   DEFAULT_OVERVIEW_VISIBLE_SECTIONS,
   DEFAULT_SPACE_SCREEN_ORDER,
   defaultNewSpaceScreenLayout,
+  enableOverviewSectionAfter,
   EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS,
   NEW_SPACE_OVERVIEW_VISIBLE_SECTIONS,
   moveVisibleOverviewSection,
@@ -221,7 +223,6 @@ describe('normalizeSpaceScreenLayout', () => {
       'people',
       'mission',
       'stats',
-      'core-contributors',
       'quests',
       'top-signals',
       'ask',
@@ -234,7 +235,6 @@ describe('normalizeSpaceScreenLayout', () => {
       'people',
       'mission',
       'stats',
-      'core-contributors',
       'quests',
       'top-signals',
       'ask',
@@ -259,7 +259,6 @@ describe('normalizeSpaceScreenLayout', () => {
       'people',
       'mission',
       'stats',
-      'core-contributors',
       'quests',
       'top-signals',
       'ask',
@@ -272,7 +271,6 @@ describe('normalizeSpaceScreenLayout', () => {
       'people',
       'mission',
       'stats',
-      'core-contributors',
       'quests',
       'top-signals',
       'ask',
@@ -303,7 +301,6 @@ describe('normalizeSpaceScreenLayout', () => {
       'people',
       'mission',
       'stats',
-      'core-contributors',
       'quests',
       'top-signals',
       'ask',
@@ -724,7 +721,6 @@ describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
       'people',
       'mission',
       'stats',
-      'core-contributors',
       'quests',
       'top-signals',
       'ask',
@@ -732,6 +728,7 @@ describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
       'liquid-treasury',
     ]);
     expect(DEFAULT_OVERVIEW_HIDDEN_SECTIONS).toEqual([
+      'core-contributors',
       'around',
       'needs',
       'signals',
@@ -750,12 +747,12 @@ describe('SPACE_OVERVIEW_SECTION_KEYS', () => {
 });
 
 describe('core contributors default slot', () => {
-  it('sits right after the stats cards on desktop and mobile', () => {
+  it('stays off on blank and new spaces, in the slot after the stats cards', () => {
     for (const layout of [undefined, defaultNewSpaceScreenLayout()]) {
       for (const options of [undefined, { mobile: true }]) {
-        const main = visibleOverviewMainSections(layout, options);
-        expect(main[main.indexOf('stats') + 1]).toBe('core-contributors');
-        expect(main.indexOf('mission')).toBe(main.indexOf('stats') - 1);
+        expect(visibleOverviewSections(layout, options)).not.toContain(
+          'core-contributors',
+        );
         expect(visibleOverviewRailSections(layout, options)).not.toContain(
           'core-contributors',
         );
@@ -770,6 +767,7 @@ describe('core contributors default slot', () => {
       'top-signals',
       'ask',
     ]);
+    expect(DEFAULT_OVERVIEW_HIDDEN_SECTIONS).toContain('core-contributors');
   });
 
   it('leaves a saved layout alone: off until listed, then in its saved slot', () => {
@@ -780,6 +778,122 @@ describe('core contributors default slot', () => {
     };
     // Its saved slot (first) wins over the default slot after stats.
     expect(visibleOverviewSections(optedIn)[0]).toBe('core-contributors');
+  });
+});
+
+describe('enableOverviewSectionAfter', () => {
+  const after = CORE_CONTRIBUTORS_OVERVIEW_AFTER;
+
+  function visibleMain(
+    overview: ReturnType<typeof enableOverviewSectionAfter>,
+  ) {
+    return visibleOverviewMainSections({ overview });
+  }
+
+  it('turns Core contributors on after the stats cards for an unset overview', () => {
+    const overview = enableOverviewSectionAfter(
+      undefined,
+      'core-contributors',
+      after,
+    );
+    const main = visibleMain(overview);
+    expect(main[main.indexOf('stats') + 1]).toBe('core-contributors');
+    expect(main).toEqual([
+      'people',
+      'mission',
+      'stats',
+      'core-contributors',
+      'quests',
+      'top-signals',
+      'ask',
+    ]);
+    expect(visibleOverviewRailSections({ overview })).toEqual([
+      ...DEFAULT_OVERVIEW_RAIL_SECTIONS,
+    ]);
+    expect(visibleOverviewSections({ overview })).not.toContain('around');
+  });
+
+  it('inserts after stats in a saved order that never listed it', () => {
+    const overview = enableOverviewSectionAfter(
+      { order: ['people', 'mission', 'stats', 'quests', 'top-signals'] },
+      'core-contributors',
+      after,
+    );
+    expect(overview.order).toEqual([
+      'people',
+      'mission',
+      'stats',
+      'core-contributors',
+      'quests',
+      'top-signals',
+    ]);
+    expect(visibleOverviewSections({ overview })).toContain(
+      'core-contributors',
+    );
+  });
+
+  it('falls back to mission, then people, when stats is missing', () => {
+    expect(
+      enableOverviewSectionAfter(
+        { order: ['people', 'mission', 'quests'] },
+        'core-contributors',
+        after,
+      ).order,
+    ).toEqual(['people', 'mission', 'core-contributors', 'quests']);
+    expect(
+      enableOverviewSectionAfter(
+        { order: ['people', 'quests'] },
+        'core-contributors',
+        after,
+      ).order,
+    ).toEqual(['people', 'core-contributors', 'quests']);
+  });
+
+  it('keeps an already-visible saved slot and is otherwise a no-op', () => {
+    const saved = {
+      order: ['core-contributors', 'people', 'mission', 'stats'],
+      hidden: ['around'],
+      rail: ['upcoming-calls'],
+      labels: { people: { en: 'Members' } },
+    };
+    const overview = enableOverviewSectionAfter(
+      saved,
+      'core-contributors',
+      after,
+    );
+    expect(overview).toEqual({
+      ...saved,
+      hidden: ['around'],
+      hiddenMobile: [],
+    });
+    expect(visibleOverviewSections({ overview })[0]).toBe('core-contributors');
+  });
+
+  it('unhides a listed widget without moving it', () => {
+    const overview = enableOverviewSectionAfter(
+      {
+        order: ['people', 'core-contributors', 'stats'],
+        hidden: ['core-contributors', 'around'],
+        hiddenMobile: ['core-contributors'],
+      },
+      'core-contributors',
+      after,
+    );
+    expect(overview.order).toEqual(['people', 'core-contributors', 'stats']);
+    expect(overview.hidden).toEqual(['around']);
+    expect(overview.hiddenMobile).toEqual([]);
+  });
+
+  it('does not put the widget on the rail when turning it on', () => {
+    const overview = enableOverviewSectionAfter(
+      { order: ['people', 'stats'], rail: ['upcoming-calls'] },
+      'core-contributors',
+      after,
+    );
+    expect(overview.rail).toEqual(['upcoming-calls']);
+    expect(visibleOverviewRailSections({ overview })).not.toContain(
+      'core-contributors',
+    );
   });
 });
 
@@ -907,10 +1021,17 @@ describe('existing-space overview opt-in', () => {
   });
 
   it('turns the new overview widgets on for blank and unconfigured spaces', () => {
-    for (const key of EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS) {
+    const onByDefault = EXISTING_SPACE_OVERVIEW_OPT_IN_SECTIONS.filter(
+      (key) => key !== 'core-contributors',
+    );
+    for (const key of onByDefault) {
       expect(visibleOverviewSections(undefined)).toContain(key);
       expect(visibleOverviewSections({})).toContain(key);
     }
+    expect(visibleOverviewSections(undefined)).not.toContain(
+      'core-contributors',
+    );
+    expect(visibleOverviewSections({})).not.toContain('core-contributors');
     expect(visibleOverviewSections(undefined)).not.toContain('around');
     expect(visibleOverviewSections(undefined)).not.toContain('needs');
   });
