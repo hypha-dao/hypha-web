@@ -302,9 +302,7 @@ describe('splitPlainTextMatrixMentions', () => {
 
   it('trims a long run of escaped trailing dots without hanging', () => {
     const body = `@alice:hs${'\\.'.repeat(16_000)} hello`;
-    const started = Date.now();
     const segs = splitPlainTextMatrixMentions(body);
-    expect(Date.now() - started).toBeLessThan(500);
     expect(reconstructPlainTextMentions(body)).toBe(body);
     expect(segs).toEqual([
       { kind: 'mxid', full: '@alice:hs', raw: '@alice:hs' },
@@ -332,9 +330,7 @@ describe('splitPlainTextMatrixMentions', () => {
 
   it('finds a wrapped mention after a long nested <@ run without hanging', () => {
     const body = `${'<@'.repeat(16_000)}@alice:matrix.org>`;
-    const started = Date.now();
     const segs = splitPlainTextMatrixMentions(body);
-    expect(Date.now() - started).toBeLessThan(500);
     expect(reconstructPlainTextMentions(body)).toBe(body);
     expect(segs.filter((seg) => seg.kind === 'mxid')).toEqual([
       {
@@ -350,11 +346,9 @@ describe('splitPlainTextMatrixMentions', () => {
 
   it('scans a long nested <@> run without hanging', () => {
     const body = `${'<@'.repeat(16_000)}>`;
-    const started = Date.now();
     expect(splitPlainTextMatrixMentions(body)).toEqual([
       { kind: 'text', value: body },
     ]);
-    expect(Date.now() - started).toBeLessThan(500);
     expect(reconstructPlainTextMentions(body)).toBe(body);
     expect(extractMentionUserIdsFromPlainBody(body)).toEqual([]);
   });

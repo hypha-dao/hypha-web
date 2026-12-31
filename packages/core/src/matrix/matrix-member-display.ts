@@ -105,15 +105,17 @@ function stemLooksLikeBridgedPrivyLocalpart(stem: string): boolean {
 
 /**
  * "Unknown" / "Unknown member" (and `@Unknown`) is a stand-in while a profile
- * is missing, not a person's name. Locale copies of the same placeholder are
- * handled by callers that already know their i18n string; this catches the
- * English source string that Matrix and the roster fallback both write.
+ * is missing, not a person's name. Pass the caller's `t('unknownMember')` so
+ * locale copies (Unbekannt, Onbekend, Inconnu, …) are missing too.
  */
 export function looksLikePlaceholderMemberLabel(
   label: string | undefined | null,
+  localizedPlaceholder?: string,
 ): boolean {
   const text = label?.trim() ?? '';
   if (!text) return true;
+  const localized = localizedPlaceholder?.trim() ?? '';
+  if (localized && text === localized) return true;
   const stem = displayNameStem(text);
   return /^unknown(?: member)?$/i.test(stem);
 }

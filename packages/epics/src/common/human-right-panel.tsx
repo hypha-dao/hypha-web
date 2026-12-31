@@ -3078,21 +3078,24 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
    */
   const namedRosterMatrixUserIds = useMemo(() => {
     const ids = new Set<string>();
+    const unknownMemberLabel = t('unknownMember');
     for (const [id, label] of matrixUserIdToPersonLabel) {
+      if (looksLikePlaceholderMemberLabel(label, unknownMemberLabel)) continue;
       if (!pickUserVisibleMemberLabel(id, label)) continue;
       ids.add(id);
       ids.add(id.toLowerCase());
     }
     return ids;
-  }, [matrixUserIdToPersonLabel]);
+  }, [matrixUserIdToPersonLabel, t]);
   const namedRosterSubs = useMemo(() => {
     const subs = new Set<string>();
+    const unknownMemberLabel = t('unknownMember');
     for (const [sub, label] of personLabelByPrivySub) {
-      if (looksLikePlaceholderMemberLabel(label)) continue;
+      if (looksLikePlaceholderMemberLabel(label, unknownMemberLabel)) continue;
       subs.add(sub);
     }
     return subs;
-  }, [personLabelByPrivySub]);
+  }, [personLabelByPrivySub, t]);
 
   // The roster above only holds the space this thread was opened for. People
   // from outside it who wrote or are mentioned here, and everyone when the
@@ -3144,11 +3147,17 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
         directoryLabelByMxid.get(userId)?.trim() ||
         directoryLabelByMxid.get(userId.toLowerCase())?.trim();
       if (directoryLabel) return directoryLabel;
+      const unknownMemberLabel = t('unknownMember');
       const rosterLabel =
         matrixUserIdToPersonLabel.get(userId)?.trim() ||
         matrixUserIdToPersonLabel.get(userId.toLowerCase())?.trim();
       const visibleRoster = pickUserVisibleMemberLabel(userId, rosterLabel);
-      if (visibleRoster) return visibleRoster;
+      if (
+        visibleRoster &&
+        !looksLikePlaceholderMemberLabel(visibleRoster, unknownMemberLabel)
+      ) {
+        return visibleRoster;
+      }
       const localpartSub = matrixLocalpartToPrivySub(userId);
       if (localpartSub) {
         const fromRoom = roomPeopleBySub.get(localpartSub);
@@ -3158,7 +3167,12 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
         }
         const rosterBySub = personLabelByPrivySub.get(localpartSub)?.trim();
         const visibleBySub = pickUserVisibleMemberLabel(userId, rosterBySub);
-        if (visibleBySub) return visibleBySub;
+        if (
+          visibleBySub &&
+          !looksLikePlaceholderMemberLabel(visibleBySub, unknownMemberLabel)
+        ) {
+          return visibleBySub;
+        }
         const fromTimeline = timelinePeopleBySub.get(localpartSub)?.label;
         if (fromTimeline) return fromTimeline;
       }

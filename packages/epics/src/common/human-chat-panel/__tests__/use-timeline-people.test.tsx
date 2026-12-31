@@ -268,9 +268,18 @@ describe('chat panel names', () => {
   });
 
   it('does not treat Unknown as a name the roster already has', () => {
-    expect(panel).toContain('looksLikePlaceholderMemberLabel(label)');
+    expect(panel).toContain("const unknownMemberLabel = t('unknownMember');");
+    expect(panel).toContain(
+      'looksLikePlaceholderMemberLabel(label, unknownMemberLabel)',
+    );
     expect(panel).toMatch(
       /if \(!pickUserVisibleMemberLabel\(id, label\)\) continue;/,
+    );
+    expect(panel).toContain(
+      'looksLikePlaceholderMemberLabel(visibleRoster, unknownMemberLabel)',
+    );
+    expect(panel).toContain(
+      'looksLikePlaceholderMemberLabel(visibleBySub, unknownMemberLabel)',
     );
   });
 

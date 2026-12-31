@@ -73,6 +73,24 @@ describe('looksLikePlaceholderMemberLabel', () => {
     expect(looksLikePlaceholderMemberLabel('Unknown member')).toBe(true);
     expect(looksLikePlaceholderMemberLabel('Marieke Post')).toBe(false);
   });
+
+  it('treats a localized unknown-member string as missing', () => {
+    expect(looksLikePlaceholderMemberLabel('Unbekannt')).toBe(false);
+    expect(looksLikePlaceholderMemberLabel('Unbekannt', 'Unbekannt')).toBe(
+      true,
+    );
+    expect(looksLikePlaceholderMemberLabel('Onbekend', 'Onbekend')).toBe(true);
+    expect(looksLikePlaceholderMemberLabel('Inconnu', 'Inconnu')).toBe(true);
+    expect(looksLikePlaceholderMemberLabel('Ada Lovelace', 'Unbekannt')).toBe(
+      false,
+    );
+    expect(
+      pickUserVisibleMemberLabel(
+        '@prod_privy_did_privy_ada:example.org',
+        'Unbekannt',
+      ),
+    ).toBe('Unbekannt');
+  });
 });
 
 describe('visibleMatrixMemberName', () => {
