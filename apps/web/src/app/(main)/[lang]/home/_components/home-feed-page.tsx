@@ -45,6 +45,7 @@ import { HomeSignalsWidget, RELEVANT_SIGNALS_ID } from './home-signals';
 import { HomeSpaceFilter } from './home-space-filter';
 import { HOME_HEADING_FONT, HomeRowsSkeleton } from './home-ui';
 import { HomeWaitingWidget, WAITING_ON_YOU_ID } from './home-waiting';
+import { HomeWalletWidget } from './home-wallet';
 import { useHomeColumns } from './use-home-columns';
 import { useHomeSignalSort } from './use-home-signal-sort';
 
@@ -279,6 +280,15 @@ export function HomeMemberSections({
             onRetry={onRetry}
           />
         );
+      case 'my-wallet':
+        return (
+          <HomeWalletWidget
+            key={key}
+            lang={lang}
+            slot={slot}
+            personSlug={feed.person.slug}
+          />
+        );
       case 'calls':
         return (
           <HomeCallsWidget
@@ -388,6 +398,7 @@ function HomeSkeleton() {
           <HomeRowsSkeleton rows={2} rowHeight={104} />
         </div>
         <div className="flex w-full min-w-0 flex-col gap-10 lg:w-[min(22rem,36%)] lg:shrink-0">
+          <HomeRowsSkeleton rows={4} rowHeight={64} />
           <HomeRowsSkeleton rowHeight={88} />
           <HomeRowsSkeleton rows={2} rowHeight={96} />
         </div>
@@ -398,8 +409,8 @@ function HomeSkeleton() {
 
 /**
  * Signed-in Home: the greeting, the space filter, and the widgets the member
- * arranged (Waiting on you, My adventures, Latest signals, Calls, Across
- * the platform). CUSTOMIZE HOME opens the layout sheet. A person in no space
+ * arranged (Waiting on you, My adventures, Latest signals, My wallet, Calls,
+ * Across the platform). CUSTOMIZE HOME opens the layout sheet. A person in no space
  * gets the new-user Home (03), which has no layout to customize.
  */
 export function HomeFeedPage({ lang }: { lang: Locale }) {

@@ -27,6 +27,8 @@ import {
   homeSignal,
   homeSpace,
   homeTask,
+  homeWallet,
+  resetHomeWallet,
   translate,
 } from './home-test-utils';
 
@@ -74,6 +76,10 @@ vi.mock(
 vi.mock(
   '@hypha-platform/ui',
   async () => (await import('./home-test-utils')).homeUiStubs,
+);
+vi.mock(
+  '@hypha-platform/core/use-me',
+  async () => (await import('./home-test-utils')).homeUseMeStubs,
 );
 vi.mock('@hypha-platform/epics/panel-context', () => ({
   useHumanChatPanel: () => panel.current,
@@ -274,6 +280,7 @@ describe('HomeFeedPage', () => {
     mentions.opened = [];
     panel.current = closedChatPanel();
     modal.opened = [];
+    resetHomeWallet();
   });
   afterEach(() => {
     cleanup();
@@ -282,7 +289,7 @@ describe('HomeFeedPage', () => {
   });
 
   describe('layout', () => {
-    it('renders the default layout: three widgets in the main column, two in the rail', () => {
+    it('renders the default layout: three widgets in the main column, My wallet on top of Calls in the rail', () => {
       render(<HomeFeedPage lang="en" />);
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
         'greetingAfternoon:{"name":"Vlad"}',
@@ -294,9 +301,11 @@ describe('HomeFeedPage', () => {
         'relevant-signals',
       ]);
       expect(widgetsIn('home-rail-column')).toEqual([
+        'my-wallet',
         'calls',
         'across-the-platform',
       ]);
+      expect(widget('my-wallet').getAttribute('data-home-slot')).toBe('rail');
       expect(widget('calls').getAttribute('data-home-slot')).toBe('rail');
       expect(widget('waiting-on-you').getAttribute('data-home-slot')).toBe(
         'main',
@@ -305,6 +314,7 @@ describe('HomeFeedPage', () => {
         'waiting-on-you',
         'my-adventures',
         'relevant-signals',
+        'my-wallet',
         'calls',
         'across-the-platform',
       ]);
@@ -323,8 +333,11 @@ describe('HomeFeedPage', () => {
     it("applies the member's saved order, columns and hidden widgets", () => {
       setLayout(ALTERNATE);
       render(<HomeFeedPage lang="en" />);
+      // Saved before My wallet existed, with Calls in the main column: My
+      // wallet joins it there, right above.
       expect(widgetsIn('home-main-column')).toEqual([
         'my-adventures',
+        'my-wallet',
         'calls',
         'across-the-platform',
       ]);
@@ -341,14 +354,14 @@ describe('HomeFeedPage', () => {
       render(<HomeFeedPage lang="en" />);
       expect(columns()).toBe('one');
       expect(screen.queryByTestId('home-rail-column')).toBeNull();
-      expect(widgetsIn('home-main-column')).toHaveLength(5);
+      expect(widgetsIn('home-main-column')).toHaveLength(6);
     });
 
     it('drops the rail when every rail widget is hidden', () => {
       setLayout({
         order: null,
-        hidden: ['calls', 'across-the-platform'],
-        rail: ['calls', 'across-the-platform'],
+        hidden: ['my-wallet', 'calls', 'across-the-platform'],
+        rail: ['my-wallet', 'calls', 'across-the-platform'],
         hiddenMobile: [],
       });
       render(<HomeFeedPage lang="en" />);
@@ -378,6 +391,7 @@ describe('HomeFeedPage', () => {
       expect(columns()).toBe('one');
       expect(screen.queryByTestId('home-rail-column')).toBeNull();
       expect(widgetsIn('home-main-column')).toEqual([
+        'my-wallet',
         'calls',
         'waiting-on-you',
         'my-adventures',
@@ -385,6 +399,7 @@ describe('HomeFeedPage', () => {
       ]);
       // A rail widget is laid out for the full width when it stacks.
       expect(widget('calls').getAttribute('data-home-slot')).toBe('main');
+      expect(widget('my-wallet').getAttribute('data-home-slot')).toBe('main');
     });
 
     it('stacks a desktop column narrowed by the chat drawer, keeping mobile-only hides on screen', () => {
@@ -392,7 +407,7 @@ describe('HomeFeedPage', () => {
       setLayout({
         order: null,
         hidden: [],
-        rail: ['calls', 'across-the-platform'],
+        rail: ['my-wallet', 'calls', 'across-the-platform'],
         hiddenMobile: ['across-the-platform'],
       });
       render(<HomeFeedPage lang="en" />);
@@ -401,6 +416,7 @@ describe('HomeFeedPage', () => {
         'waiting-on-you',
         'my-adventures',
         'relevant-signals',
+        'my-wallet',
         'calls',
         'across-the-platform',
       ]);
@@ -411,6 +427,7 @@ describe('HomeFeedPage', () => {
       render(<HomeFeedPage lang="en" />);
       expect(columns()).toBe('two');
       expect(widgetsIn('home-rail-column')).toEqual([
+        'my-wallet',
         'calls',
         'across-the-platform',
       ]);
@@ -431,6 +448,7 @@ describe('HomeFeedPage', () => {
         'waiting-on-you',
         'my-adventures',
         'relevant-signals',
+        'my-wallet',
         'calls',
         'across-the-platform',
       ]);
@@ -443,6 +461,7 @@ describe('HomeFeedPage', () => {
           'waiting-on-you',
           'my-adventures',
           'relevant-signals',
+          'my-wallet',
           'calls',
           'across-the-platform',
         ],
@@ -495,7 +514,10 @@ describe('HomeFeedPage', () => {
         expect(screen.queryByTestId('home-customize-sheet')).toBeNull(),
       );
       expect(screen.queryByTestId('home-widget-calls')).toBeNull();
-      expect(widgetsIn('home-rail-column')).toEqual(['across-the-platform']);
+      expect(widgetsIn('home-rail-column')).toEqual([
+        'my-wallet',
+        'across-the-platform',
+      ]);
     });
 
     it('is not offered on the new-user Home', () => {
@@ -615,6 +637,10 @@ describe('HomeFeedPage', () => {
       expect(titlesIn('across-the-platform')).toEqual([
         'SEEDS Migration and coordination space',
       ]);
+      // The wallet is the person's, not a space's: the filter leaves it.
+      expect(
+        within(widget('my-wallet')).getAllByTestId('home-wallet-row'),
+      ).toHaveLength(4);
 
       fireEvent.click(tile('hypha-platform'));
       expect(titlesIn('waiting-on-you').sort()).toEqual([
@@ -706,6 +732,7 @@ describe('HomeFeedPage', () => {
           'waiting-on-you',
           'my-adventures',
           'relevant-signals',
+          'my-wallet',
           'calls',
           'across-the-platform',
         ]);
@@ -1219,6 +1246,107 @@ describe('HomeFeedPage', () => {
     });
   });
 
+  describe('My wallet', () => {
+    it("shows the signed-in person's balances, HYPHA with what it is worth", () => {
+      render(<HomeFeedPage lang="en" />);
+      const rows = within(widget('my-wallet')).getAllByTestId(
+        'home-wallet-row',
+      );
+      expect(rows.map((row) => row.getAttribute('data-symbol'))).toEqual([
+        'USDC',
+        'EURC',
+        'ETH',
+        'HYPHA',
+      ]);
+      const hypha = within(rows[3]!);
+      expect(hypha.getByTestId('home-wallet-balance').textContent).toBe(
+        '1,200.00',
+      );
+      expect(hypha.getByTestId('home-wallet-worth').textContent).toBe(
+        '$300.00',
+      );
+      // Asked for the person Home belongs to, and for nobody else.
+      expect(
+        new Set(homeWallet.asked.map((asked) => asked.personSlug)),
+      ).toEqual(new Set(['vlad']));
+    });
+
+    it('sits above Calls in a layout saved before it existed, with the saved widgets as they were', () => {
+      setLayout({
+        order: [
+          'relevant-signals',
+          'waiting-on-you',
+          'my-adventures',
+          'across-the-platform',
+          'calls',
+        ],
+        hidden: ['my-adventures'],
+        rail: ['calls', 'across-the-platform'],
+        hiddenMobile: [],
+      });
+      render(<HomeFeedPage lang="en" />);
+      expect(widgetsIn('home-main-column')).toEqual([
+        'relevant-signals',
+        'waiting-on-you',
+      ]);
+      expect(widgetsIn('home-rail-column')).toEqual([
+        'across-the-platform',
+        'my-wallet',
+        'calls',
+      ]);
+    });
+
+    it('stays off for a person who hid it', () => {
+      setLayout({
+        order: null,
+        hidden: ['my-wallet'],
+        rail: null,
+        hiddenMobile: [],
+      });
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-widget-my-wallet')).toBeNull();
+      expect(widgetsIn('home-rail-column')).toEqual([
+        'calls',
+        'across-the-platform',
+      ]);
+      // A hidden widget asks for nothing.
+      expect(homeWallet.asked).toEqual([]);
+    });
+
+    it('keeps every other widget when the wallet cannot be read', () => {
+      resetHomeWallet({ assets: [], error: new Error('rpc down') });
+      render(<HomeFeedPage lang="en" />);
+      expect(
+        within(widget('my-wallet')).getByRole('alert').textContent,
+      ).toContain('couldNotLoad:{"section":"sectionWallet"}');
+      expect(sectionIds()).toEqual([
+        'waiting-on-you',
+        'my-adventures',
+        'relevant-signals',
+        'my-wallet',
+        'calls',
+        'across-the-platform',
+      ]);
+      expect(screen.getAllByTestId('home-proposal-row')).toHaveLength(1);
+      expect(
+        within(widget('calls')).getAllByTestId('home-call-row'),
+      ).toHaveLength(1);
+      expect(within(widget('calls')).queryByRole('alert')).toBeNull();
+    });
+
+    it('keeps every other widget while the wallet is loading', () => {
+      resetHomeWallet({ assets: [], isLoading: true });
+      render(<HomeFeedPage lang="en" />);
+      expect(
+        within(widget('my-wallet')).getByTestId('home-wallet-loading'),
+      ).toBeTruthy();
+      expect(screen.getAllByTestId('home-proposal-row')).toHaveLength(1);
+      expect(
+        within(widget('calls')).getAllByTestId('home-call-row'),
+      ).toHaveLength(1);
+    });
+  });
+
   describe('Across the platform', () => {
     it('lists what the feed says is public, each row a link', () => {
       gate.feed = homeFeed({
@@ -1290,7 +1418,7 @@ describe('HomeFeedPage', () => {
     expect(screen.getByText('Grace')).toBeTruthy();
   });
 
-  it('marks My adventures, Latest signals and Calls with the nav icons', () => {
+  it('marks My adventures, Latest signals, My wallet and Calls with the nav icons', () => {
     render(<HomeFeedPage lang="en" />);
     const header = (id: string) => document.getElementById(id)!.closest('h2')!;
     expect(
@@ -1298,6 +1426,9 @@ describe('HomeFeedPage', () => {
     ).toBeTruthy();
     expect(
       within(header('relevant-signals')).getByTestId('section-icon-coherence'),
+    ).toBeTruthy();
+    expect(
+      within(header('my-wallet')).getByTestId('section-icon-wallet'),
     ).toBeTruthy();
     expect(
       within(header('calls')).getByTestId('section-icon-calendar'),

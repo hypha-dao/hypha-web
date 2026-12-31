@@ -140,6 +140,7 @@ describe('readPersonHomeLayout', () => {
       'waiting-on-you',
       'my-adventures',
       'relevant-signals',
+      'my-wallet',
       'across-the-platform',
     ],
     hidden: ['my-adventures'],
@@ -212,6 +213,7 @@ describe('readPersonHomeLayout', () => {
     const layout = await readPersonHomeLayout(PERSON_ID, { db });
     expect(layout).toEqual({
       order: [
+        'my-wallet',
         'calls',
         'waiting-on-you',
         'my-adventures',
@@ -219,10 +221,42 @@ describe('readPersonHomeLayout', () => {
         'across-the-platform',
       ],
       hidden: [],
-      rail: ['calls', 'across-the-platform'],
+      rail: ['my-wallet', 'calls', 'across-the-platform'],
       hiddenMobile: ['my-adventures'],
     });
     expect(layout).not.toHaveProperty('personId');
+  });
+
+  it('adds My wallet, in the rail above Calls, to a layout saved before it existed', async () => {
+    const { db } = fakeDb([
+      {
+        home_layout: {
+          order: [
+            'waiting-on-you',
+            'relevant-signals',
+            'my-adventures',
+            'calls',
+            'across-the-platform',
+          ],
+          hidden: ['across-the-platform'],
+          rail: ['calls', 'across-the-platform'],
+          hiddenMobile: ['calls'],
+        },
+      },
+    ]);
+    expect(await readPersonHomeLayout(PERSON_ID, { db })).toEqual({
+      order: [
+        'waiting-on-you',
+        'relevant-signals',
+        'my-adventures',
+        'my-wallet',
+        'calls',
+        'across-the-platform',
+      ],
+      hidden: ['across-the-platform'],
+      rail: ['calls', 'across-the-platform', 'my-wallet'],
+      hiddenMobile: ['calls'],
+    });
   });
 
   it.each([
@@ -270,6 +304,7 @@ describe('savePersonHomeLayout', () => {
     const { db, queries } = fakeDb([{ id: PERSON_ID }]);
     const normalized = {
       order: [
+        'my-wallet',
         'calls',
         'waiting-on-you',
         'my-adventures',

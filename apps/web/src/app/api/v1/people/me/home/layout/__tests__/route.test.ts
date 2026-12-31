@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { HOME_WIDGET_KEYS } from '@hypha-platform/core/home-layout';
 
 const mocks = vi.hoisted(() => ({
   resolveMemberCaller: vi.fn(),
@@ -107,7 +108,10 @@ describe('PATCH /api/v1/people/me/home/layout', () => {
       'a list longer than the widget catalog',
       {
         layout: {
-          order: ['calls', 'calls', 'calls', 'calls', 'calls', 'calls'],
+          order: Array.from(
+            { length: HOME_WIDGET_KEYS.length + 1 },
+            () => 'calls',
+          ),
         },
       },
     ],

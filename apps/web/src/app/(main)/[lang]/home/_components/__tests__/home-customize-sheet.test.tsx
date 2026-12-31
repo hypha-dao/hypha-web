@@ -73,7 +73,7 @@ const button = (key: HomeWidgetKey, name: RegExp | string) =>
 describe('HomeCustomizeSheet', () => {
   afterEach(cleanup);
 
-  it('lists the five widgets in order with where each one sits', () => {
+  it('lists the six widgets in order with where each one sits', () => {
     render(<Harness onSave={async () => undefined} />);
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
       'customizeTitle',
@@ -82,10 +82,14 @@ describe('HomeCustomizeSheet', () => {
       'waiting-on-you',
       'my-adventures',
       'relevant-signals',
+      'my-wallet',
       'calls',
       'across-the-platform',
     ]);
     expect(slotOf('waiting-on-you')).toBe('slotMain');
+    expect(slotOf('my-wallet')).toBe('slotRail');
+    expect(row('my-wallet').textContent).toContain('widgetWallet');
+    expect(row('my-wallet').textContent).toContain('widgetWalletDescription');
     expect(slotOf('calls')).toBe('slotRail');
     expect(slotOf('across-the-platform')).toBe('slotRail');
     expect(row('waiting-on-you').textContent).toContain(
@@ -130,11 +134,12 @@ describe('HomeCustomizeSheet', () => {
         'my-adventures',
         'waiting-on-you',
         'relevant-signals',
+        'my-wallet',
         'calls',
         'across-the-platform',
       ],
       hidden: ['relevant-signals'],
-      rail: ['across-the-platform', 'waiting-on-you'],
+      rail: ['my-wallet', 'across-the-platform', 'waiting-on-you'],
       hiddenMobile: ['across-the-platform'],
     });
   });
