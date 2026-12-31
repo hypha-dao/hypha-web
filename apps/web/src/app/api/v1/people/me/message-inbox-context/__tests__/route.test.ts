@@ -59,7 +59,7 @@ beforeEach(() => {
 });
 
 describe('message-inbox-context route', () => {
-  it('names rooms for Messages without any room-space proof', async () => {
+  it('names rooms for the member, and always brings the proofs of access', async () => {
     const response = await post({ rooms: ['!a:example.org', 7, null] });
 
     expect(response.status).toBe(200);
@@ -68,55 +68,50 @@ describe('message-inbox-context route', () => {
       memberId: 7,
       walletAddress: PERSON.address,
       joinedRoomIds: ['!a:example.org'],
-      roomSpaceAccess: undefined,
+      roomSpaceAccess: ACCESS,
     });
     expect(mocks.getMessageInboxContext.mock.calls[0]![1]).toEqual({ db: DB });
-    // Messages pays for none of the checks behind `roomSpaces`.
-    expect(mocks.roomSpaceAccessFor).not.toHaveBeenCalled();
-    expect(mocks.memberReadCtx).not.toHaveBeenCalled();
-  });
-
-  it('brings the proofs when the space of each room is asked for', async () => {
-    await post({ rooms: ['!a:example.org'], roomSpaces: true });
-
     // As the signed-in member themselves, through their own chat session.
     expect(mocks.memberReadCtx).toHaveBeenCalledWith(PERSON);
     expect(mocks.requestMatrixEnvironment).toHaveBeenCalledWith(URL);
     expect(mocks.roomSpaceAccessFor).toHaveBeenCalledWith(CTX, {
       environments: ['preview', 'production'],
     });
-    expect(asked().roomSpaceAccess).toBe(ACCESS);
-    expect(asked().joinedRoomIds).toEqual(['!a:example.org']);
   });
 
-  it('takes only a true flag as asking', async () => {
-    for (const roomSpaces of ['true', 1, {}, null]) {
-      await post({ rooms: [], roomSpaces });
-      expect(asked().roomSpaceAccess).toBeUndefined();
+  // The room ids come from the browser. Nothing the request says can switch
+  // the checks off: there is no way to ask for labels without them.
+  it('brings the proofs whatever the request says about room spaces', async () => {
+    for (const roomSpaces of [undefined, false, true, 'true', 0, null]) {
+      await post({ rooms: ['!a:example.org'], roomSpaces });
+      expect(asked().roomSpaceAccess).toBe(ACCESS);
     }
-    expect(mocks.roomSpaceAccessFor).not.toHaveBeenCalled();
+    await get('?rooms=!a:example.org&roomSpaces=0');
+    expect(asked().roomSpaceAccess).toBe(ACCESS);
   });
 
-  it('reads the same two things from a query string', async () => {
+  it('reads the rooms from a query string too, and none when there is none', async () => {
     await get('?rooms=!a:example.org,!b:example.org');
     expect(asked().joinedRoomIds).toEqual(['!a:example.org', '!b:example.org']);
-    expect(asked().roomSpaceAccess).toBeUndefined();
+    expect(asked().roomSpaceAccess).toBe(ACCESS);
 
-    await get('?rooms=!a:example.org&roomSpaces=1');
+    // The Messages badge asks with no rooms at all.
+    await get('');
+    expect(asked().joinedRoomIds).toEqual([]);
     expect(asked().roomSpaceAccess).toBe(ACCESS);
   });
 
   it('answers nobody without a session', async () => {
     expect((await post({ rooms: [] }, null)).status).toBe(401);
     mocks.resolveMemberCaller.mockResolvedValue(null);
-    expect((await post({ rooms: [], roomSpaces: true })).status).toBe(404);
+    expect((await post({ rooms: [] })).status).toBe(404);
     expect(mocks.getMessageInboxContext).not.toHaveBeenCalled();
     expect(mocks.roomSpaceAccessFor).not.toHaveBeenCalled();
   });
 
   it('says the lookup failed without saying why', async () => {
     mocks.getMessageInboxContext.mockRejectedValue(new Error('secret detail'));
-    const response = await post({ rooms: [], roomSpaces: true });
+    const response = await post({ rooms: [] });
     expect(response.status).toBe(500);
     expect(JSON.stringify(await response.json())).not.toContain('secret');
   });

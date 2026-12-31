@@ -7,6 +7,8 @@ import {
 import type { ReadCtx } from '../data-access/types';
 import type { MessageInboxRoomSpaceAccess } from '../people/server/message-inbox-context';
 import { filterSpacesForCaller, isSpaceChosen } from './policy';
+import { relationsForSpaces } from './viewer-access';
+import { NO_RELATION, isLevelSatisfied } from './visibility-rule';
 
 /**
  * Where the caller's joined rooms come from: a list this request already read
@@ -19,12 +21,15 @@ export type RoomSpaceMatrixSource =
   | { environments: readonly (string | null)[] };
 
 /**
- * The proofs `getMessageInboxContext` needs before it names the space that
- * owns a room for someone who is not a member of that space:
+ * The proofs `getMessageInboxContext` needs before it returns anything about
+ * a space the caller is not a member of:
  *
- * - the transparency rule, the same one the spaces list uses (levels and the
- *   caller's relations are read in one batch each; a space the caller's app
- *   was not given is decided as a stranger would see it);
+ * - the transparency rule (levels and the caller's relations are read in one
+ *   batch each; a space the caller's app was not given is decided as a
+ *   stranger would see it). `listed` is the level the spaces list uses, for
+ *   a space's name and mark. `readable` is the level that opens the space,
+ *   for a signal in it: a space can be listed for everyone and still be
+ *   closed to them;
  * - the rooms the caller's own Matrix session is in. Never a bot's session:
  *   the homeserver answers for exactly this person.
  *
@@ -37,10 +42,35 @@ export function roomSpaceAccessFor(
   const caller = ctx.actor;
   return {
     async visibleSpaceIds(spaces) {
-      const { visible } = await filterSpacesForCaller([...spaces], ctx, {
-        publicData: true,
+      const { visible, levels } = await filterSpacesForCaller(
+        [...spaces],
+        ctx,
+        {
+          publicData: true,
+        },
+      );
+      // The levels are read; only the caller's relation to each space is
+      // asked again, for the level that opens it.
+      const own = visible.filter((space) => isSpaceChosen(caller, space.id));
+      const relations = await relationsForSpaces(
+        ctx,
+        own.flatMap(({ web3SpaceId }) =>
+          typeof web3SpaceId === 'number' ? [web3SpaceId] : [],
+        ),
+        (id) => levels.get(id)?.access,
+      );
+      const readable = visible.filter((space) => {
+        const id = space.web3SpaceId;
+        if (typeof id !== 'number') return false;
+        const relation = isSpaceChosen(caller, space.id)
+          ? relations.get(id) ?? NO_RELATION
+          : NO_RELATION;
+        return isLevelSatisfied(levels.get(id)?.access, relation);
       });
-      return new Set(visible.map((space) => space.id));
+      return {
+        listed: new Set(visible.map((space) => space.id)),
+        readable: new Set(readable.map((space) => space.id)),
+      };
     },
     joinedRoomsKnown: 'joinedRooms' in matrix,
     async joinedRoomIds() {

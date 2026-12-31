@@ -44,6 +44,7 @@ vi.mock('../../../data-access/person-matrix', () => {
 
 import {
   coherences,
+  deals,
   documents,
   spaceQuests,
   spaces,
@@ -64,6 +65,8 @@ const PROPOSAL_ROOM = '!proposal:example.org';
 const QUEST_ROOM = '!quest:example.org';
 const SPACE_ROOM = '!space-chat:example.org';
 const UNKNOWN_ROOM = '!nobody-owns-this:example.org';
+const OPEN_SIGNAL_ROOM = '!open-signal:example.org';
+const DEAL_ROOM = '!deal:example.org';
 
 /** On-chain ids: 11 is the ecosystem, 12 the circle inside it. */
 const ECOSYSTEM = {
@@ -101,56 +104,92 @@ const CIRCLE_NAME = {
 
 const PUBLIC = { discoverability: 0, access: 0 };
 const PRIVATE = { discoverability: 3, access: 3 };
+/** Anyone may see that the space exists; only its members may open it. */
+const LISTED = { discoverability: 0, access: 3 };
 
 type Rows = Record<string, unknown>[];
 type Owners = {
   signals?: Rows;
   proposals?: Rows;
   quests?: Rows;
+  /** Rooms that are a deal's chat. */
+  dealRooms?: Rows;
   /** Rooms that are a space's own chat. */
   spaceRooms?: Rows;
   /** Every space row the database holds. */
   spaces?: Rows;
   /** Spaces the caller's wallet is a member of, once the chain has said so. */
   memberSpaces?: Rows;
+  /** Open signals the caller is an assignee of, wherever they are. */
+  assignedSignals?: Rows;
+  /** Open signals and deals found by the room ids that were asked. */
+  openSignals?: Rows;
+  openDeals?: Rows;
 };
+
+const SIGNAL_LABEL_COLUMNS = 'assigneeIds,roomId,slug,spaceId,title,type';
+const DEAL_LABEL_COLUMNS = 'chatRoomId,id,spaceId,spaceSlug,spaceTitle,title';
 
 /**
  * A database that answers by table and by the columns asked for. The room
  * lookup asks each table that can own a room for `{ roomId, spaceId }`. The
  * first read of space rows is the caller's member spaces, when the chain
- * named any; every other read here finds nothing.
+ * named any; every other read of spaces finds all of them.
+ *
+ * Signal and deal labels are read newest first when they come from the
+ * caller's own assignments and spaces, and unordered when they are looked up
+ * by room id: that tells the two reads apart. The first ordered signal read
+ * is the caller's assignments.
  */
 function database(owners: Owners) {
   let memberSpacesPending = owners.memberSpaces !== undefined;
+  let orderedSignalReads = 0;
   const select = vi.fn((columns: Record<string, unknown>) => {
     const keys = Object.keys(columns).sort().join(',');
-    let rows: Rows = [];
-    const query = {
-      from: (table: unknown) => {
-        if (keys === 'roomId,spaceId') {
-          if (table === coherences) rows = owners.signals ?? [];
-          if (table === documents) rows = owners.proposals ?? [];
-          if (table === spaceQuests) rows = owners.quests ?? [];
-          if (table === spaces) rows = owners.spaceRooms ?? [];
-        } else if (table === spaces && 'ecosystemLogoUrlLight' in columns) {
-          if (memberSpacesPending) {
-            memberSpacesPending = false;
-            rows = owners.memberSpaces ?? [];
-          } else {
-            rows = owners.spaces ?? [];
-          }
+    let table: unknown;
+    let ordered = false;
+    const rows = (): Rows => {
+      if (keys === 'roomId,spaceId') {
+        if (table === coherences) return owners.signals ?? [];
+        if (table === deals) return owners.dealRooms ?? [];
+        if (table === documents) return owners.proposals ?? [];
+        if (table === spaceQuests) return owners.quests ?? [];
+        if (table === spaces) return owners.spaceRooms ?? [];
+        return [];
+      }
+      if (keys === SIGNAL_LABEL_COLUMNS && table === coherences) {
+        if (!ordered) return owners.openSignals ?? [];
+        orderedSignalReads += 1;
+        return orderedSignalReads === 1 ? owners.assignedSignals ?? [] : [];
+      }
+      if (keys === DEAL_LABEL_COLUMNS && table === deals) {
+        return ordered ? [] : owners.openDeals ?? [];
+      }
+      if (table === spaces && 'ecosystemLogoUrlLight' in columns) {
+        if (memberSpacesPending) {
+          memberSpacesPending = false;
+          return owners.memberSpaces ?? [];
         }
+        return owners.spaces ?? [];
+      }
+      return [];
+    };
+    const query = {
+      from: (from: unknown) => {
+        table = from;
         return query;
       },
       where: () => query,
-      orderBy: () => query,
+      orderBy: () => {
+        ordered = true;
+        return query;
+      },
       limit: () => query,
       innerJoin: () => query,
       then: (
         resolve: (value: Rows) => unknown,
         reject: (reason: unknown) => unknown,
-      ) => Promise.resolve(rows).then(resolve, reject),
+      ) => Promise.resolve(rows()).then(resolve, reject),
     };
     return query;
   });
@@ -318,8 +357,8 @@ describe('getMessageInboxContext room spaces', () => {
     const context = await read(EVERY_ROOM, EVERY_KIND, webAccess());
 
     expect(context.roomSpaces).toEqual({});
-    // The mark is what Messages always had; only the name is withheld.
-    expect(context.roomLogos[SIGNAL_ROOM]).toBe(ENERGY_NAME.logoUrl);
+    // The mark is held to the same proof as the name.
+    expect(context.roomLogos).toEqual({});
   });
 
   it('leaves it out when the caller has no chat session of their own', async () => {
@@ -481,6 +520,308 @@ describe('getMessageInboxContext room spaces', () => {
       expect(context.roomSpaces).toEqual({
         [PROPOSAL_ROOM]: ENERGY_NAME,
         [SPACE_ROOM]: ENERGY_NAME,
+      });
+    });
+  });
+
+  describe("channel labels outside the member's own spaces", () => {
+    const OPEN_SIGNAL = {
+      roomId: OPEN_SIGNAL_ROOM,
+      title: 'Grid budget',
+      type: 'Tension',
+      slug: 'grid-budget',
+      spaceId: 2,
+      assigneeIds: [],
+    };
+    const OPEN_DEAL = {
+      id: 31,
+      title: 'Solar farm lease',
+      chatRoomId: DEAL_ROOM,
+      spaceId: 2,
+      spaceSlug: 'energy-circle',
+      spaceTitle: 'Energy circle',
+    };
+    /** An open signal and a deal of the circle, found by their room ids. */
+    const OPEN: Owners = {
+      openSignals: [OPEN_SIGNAL],
+      signals: [{ roomId: OPEN_SIGNAL_ROOM, spaceId: 2 }],
+      openDeals: [OPEN_DEAL],
+      dealRooms: [{ roomId: DEAL_ROOM, spaceId: 2 }],
+      spaces: [ECOSYSTEM, CIRCLE],
+    };
+    const OPEN_ROOMS = [OPEN_SIGNAL_ROOM, DEAL_ROOM];
+    const SIGNAL_LABEL = {
+      roomId: OPEN_SIGNAL_ROOM,
+      title: 'Grid budget',
+      type: 'Tension',
+      slug: 'grid-budget',
+      spaceSlug: 'energy-circle',
+      spaceTitle: 'Energy circle',
+      rootSlug: 'energy',
+      rootTitle: 'Energy',
+      logoUrl: ENERGY_NAME.logoUrl,
+      notified: false,
+    };
+    const DEAL_LABEL = {
+      roomId: DEAL_ROOM,
+      title: 'Solar farm lease',
+      dealId: 31,
+      spaceSlug: 'energy-circle',
+      spaceTitle: 'Energy circle',
+      rootSlug: 'energy',
+      rootTitle: 'Energy',
+      logoUrl: ENERGY_NAME.logoUrl,
+    };
+    /** Nothing of the space or of what is in it, anywhere in the answer. */
+    const expectNothing = (context: unknown) => {
+      expect(context).toEqual({
+        spaces: [],
+        signals: [],
+        proposals: [],
+        contexts: [],
+        quests: [],
+        pipelines: [],
+        roomLogos: {},
+        roomSpaces: {},
+      });
+      expect(JSON.stringify(context)).not.toMatch(/energy|grid|solar/i);
+    };
+
+    it.each([
+      ['an open signal', OPEN_SIGNAL_ROOM],
+      ['a deal', DEAL_ROOM],
+    ])(
+      'tells a non-member who is not in the room nothing about %s',
+      async (_kind, room) => {
+        // A former member: knows the room id, is in no space and in no room.
+        expectNothing(await read([room], OPEN, webAccess()));
+        expect(chain.readSpaceVisibilityBatch).toHaveBeenCalledTimes(1);
+        expect(matrix.joinedRooms).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('tells them nothing when no proof is brought, whatever the room ids', async () => {
+      levels({ 11: PUBLIC, 12: PUBLIC });
+      sessionIn(OPEN_ROOMS);
+
+      expectNothing(await read(OPEN_ROOMS, OPEN));
+      expect(chain.readSpaceVisibilityBatch).not.toHaveBeenCalled();
+      expect(matrix.openPersonMatrix).not.toHaveBeenCalled();
+    });
+
+    it('labels both for a member, with the mark, and checks nothing else', async () => {
+      chain.readContract.mockResolvedValue([12n]);
+      const owners = { ...OPEN, memberSpaces: [CIRCLE] };
+
+      for (const access of [undefined, webAccess()]) {
+        const context = await read(OPEN_ROOMS, owners, access);
+
+        expect(context.signals).toEqual([SIGNAL_LABEL]);
+        expect(context.pipelines).toEqual([DEAL_LABEL]);
+        expect(context.roomLogos).toEqual({
+          [OPEN_SIGNAL_ROOM]: ENERGY_NAME.logoUrl,
+          [DEAL_ROOM]: ENERGY_NAME.logoUrl,
+        });
+      }
+      expect(chain.readSpaceVisibilityBatch).not.toHaveBeenCalled();
+      expect(matrix.openPersonMatrix).not.toHaveBeenCalled();
+    });
+
+    it('labels the signal of a space anyone may open, and still not its deal', async () => {
+      levels({ 11: PUBLIC, 12: PUBLIC });
+
+      const context = await read(OPEN_ROOMS, OPEN, webAccess());
+
+      expect(context.signals).toEqual([SIGNAL_LABEL]);
+      // Pipeline is for the space's own people, however open the space is.
+      expect(context.pipelines).toEqual([]);
+      expect(JSON.stringify(context)).not.toMatch(/solar/i);
+      // The space itself may be named for the deal's room: it is public.
+      expect(context.roomSpaces[DEAL_ROOM]).toEqual(CIRCLE_NAME);
+      expect(context.roomLogos[DEAL_ROOM]).toBe(ENERGY_NAME.logoUrl);
+    });
+
+    it('names a space that is only listed, and labels nothing that is in it', async () => {
+      levels({ 11: LISTED, 12: LISTED });
+
+      const context = await read(OPEN_ROOMS, OPEN, webAccess());
+
+      expect(context.signals).toEqual([]);
+      expect(context.pipelines).toEqual([]);
+      expect(context.spaces).toEqual([]);
+      expect(JSON.stringify(context)).not.toMatch(/grid|solar/i);
+      expect(context.roomSpaces).toEqual({
+        [OPEN_SIGNAL_ROOM]: CIRCLE_NAME,
+        [DEAL_ROOM]: CIRCLE_NAME,
+      });
+    });
+
+    it('labels both for someone in the rooms when the chain cannot be read', async () => {
+      chain.readContract.mockRejectedValue(
+        new Error('member spaces timed out'),
+      );
+      chain.readSpaceVisibilityBatch.mockRejectedValue(new Error('rpc down'));
+      sessionIn(OPEN_ROOMS);
+
+      const context = await read(OPEN_ROOMS, OPEN, webAccess());
+
+      expect(context.signals).toEqual([SIGNAL_LABEL]);
+      expect(context.pipelines).toEqual([DEAL_LABEL]);
+      expect(context.roomLogos).toEqual({
+        [OPEN_SIGNAL_ROOM]: ENERGY_NAME.logoUrl,
+        [DEAL_ROOM]: ENERGY_NAME.logoUrl,
+      });
+      // The space the labels point at is listed with them, and no other.
+      expect(context.spaces.map((space) => space.slug)).toEqual([
+        'energy-circle',
+      ]);
+    });
+
+    it('labels only the room the caller is in', async () => {
+      sessionIn([DEAL_ROOM]);
+
+      const context = await read(OPEN_ROOMS, OPEN, webAccess());
+
+      expect(context.signals).toEqual([]);
+      expect(context.pipelines).toEqual([DEAL_LABEL]);
+      expect(Object.keys(context.roomLogos)).toEqual([DEAL_ROOM]);
+      expect(Object.keys(context.roomSpaces)).toEqual([DEAL_ROOM]);
+      expect(JSON.stringify(context)).not.toMatch(/grid/i);
+    });
+
+    it('omits everything when the checks fail', async () => {
+      chain.readSpaceVisibilityBatch.mockRejectedValue(new Error('rpc down'));
+      matrix.joinedRooms.mockRejectedValue(new Error('matrix down'));
+
+      expectNothing(await read(OPEN_ROOMS, OPEN, webAccess()));
+    });
+
+    it('settles labels, names and marks with one visibility read and one joined-rooms read', async () => {
+      const rooms = Array.from(
+        { length: 40 },
+        (_, i) => `!open-${i}:example.org`,
+      );
+      const owners: Owners = {
+        openSignals: rooms.slice(0, 20).map((roomId, i) => ({
+          ...OPEN_SIGNAL,
+          roomId,
+          slug: `signal-${i}`,
+          spaceId: (i % 2) + 1,
+        })),
+        openDeals: rooms.slice(20).map((chatRoomId, i) => ({
+          ...OPEN_DEAL,
+          id: 100 + i,
+          chatRoomId,
+        })),
+        signals: rooms
+          .slice(0, 20)
+          .map((roomId, i) => ({ roomId, spaceId: (i % 2) + 1 })),
+        dealRooms: rooms.slice(20).map((roomId) => ({ roomId, spaceId: 2 })),
+        spaces: [ECOSYSTEM, CIRCLE],
+        assignedSignals: [
+          { ...OPEN_SIGNAL, roomId: '!assigned:example.org', assigneeIds: [7] },
+        ],
+      };
+      sessionIn([rooms[0]!, rooms[39]!]);
+
+      const context = await read(rooms, owners, webAccess());
+
+      expect(context.signals.map((row) => row.roomId)).toEqual([rooms[0]]);
+      expect(context.pipelines.map((row) => row.roomId)).toEqual([rooms[39]]);
+      expect(Object.keys(context.roomSpaces).sort()).toEqual(
+        [rooms[0]!, rooms[39]!].sort(),
+      );
+      expect(chain.readSpaceVisibilityBatch).toHaveBeenCalledTimes(1);
+      expect(
+        [...chain.readSpaceVisibilityBatch.mock.calls[0]![0]].sort(),
+      ).toEqual([11, 12]);
+      expect(matrix.openPersonMatrix).toHaveBeenCalledTimes(1);
+      expect(matrix.joinedRooms).toHaveBeenCalledTimes(1);
+    });
+
+    describe('a signal assigned to the caller in a space they are not a member of', () => {
+      const ASSIGNED: Owners = {
+        assignedSignals: [{ ...OPEN_SIGNAL, assigneeIds: [7] }],
+        spaces: [ECOSYSTEM, CIRCLE],
+      };
+
+      it('is not labelled once they are out of the space and out of the room', async () => {
+        // The assignment outlived the membership. No room id is sent at all.
+        expectNothing(await read([], ASSIGNED, webAccess()));
+        expectNothing(await read([], ASSIGNED));
+      });
+
+      it('is labelled while they are in its room', async () => {
+        sessionIn([OPEN_SIGNAL_ROOM]);
+
+        const context = await read([], ASSIGNED, webAccess());
+
+        expect(context.signals).toEqual([{ ...SIGNAL_LABEL, notified: true }]);
+        expect(matrix.joinedRooms).toHaveBeenCalledTimes(1);
+      });
+
+      it('is labelled while they may open the space, without asking Matrix', async () => {
+        levels({ 11: PUBLIC, 12: PUBLIC });
+
+        const context = await read([], ASSIGNED, webAccess());
+
+        expect(context.signals).toEqual([{ ...SIGNAL_LABEL, notified: true }]);
+        expect(matrix.openPersonMatrix).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('for a connected app, which already read the joined rooms', () => {
+      const appAccess = (spaceGrants: number[] | null) =>
+        roomSpaceAccessFor(
+          {
+            channelId: CHANNEL,
+            actor: {
+              kind: 'user',
+              person: { id: 7 } as never,
+              address: WALLET,
+              channelId: CHANNEL,
+              via: { clientId: 'app', scopes: [], spaceGrants },
+            },
+          },
+          { joinedRooms: OPEN_ROOMS },
+        );
+
+      it('labels the rooms the person is in, and reads nothing more for it', async () => {
+        const context = await read(OPEN_ROOMS, OPEN, appAccess(null));
+
+        expect(context.signals).toEqual([SIGNAL_LABEL]);
+        expect(context.pipelines).toEqual([DEAL_LABEL]);
+        expect(chain.readSpaceVisibilityBatch).not.toHaveBeenCalled();
+        expect(matrix.openPersonMatrix).not.toHaveBeenCalled();
+      });
+
+      it('keeps the label of a space the app was not given, so the tool can drop the chat by it', async () => {
+        const context = await read(OPEN_ROOMS, OPEN, appAccess([]));
+
+        // `filterChatsBySpaceGrants` needs the label to know whose chat it is.
+        expect(context.signals).toEqual([SIGNAL_LABEL]);
+        expect(context.pipelines).toEqual([DEAL_LABEL]);
+        // What is keyed by room id is held to the app's spaces here.
+        expect(context.roomSpaces).toEqual({});
+        expect(context.roomLogos).toEqual({});
+      });
+
+      it('labels nothing for a room the person is not in', async () => {
+        const other = '!elsewhere:example.org';
+
+        const context = await read(
+          [other],
+          {
+            ...OPEN,
+            openSignals: [{ ...OPEN_SIGNAL, roomId: other }],
+            signals: [{ roomId: other, spaceId: 2 }],
+            openDeals: [],
+            dealRooms: [],
+          },
+          appAccess(null),
+        );
+
+        expectNothing(context);
       });
     });
   });

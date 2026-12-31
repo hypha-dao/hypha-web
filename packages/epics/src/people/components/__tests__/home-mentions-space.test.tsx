@@ -10,6 +10,7 @@ const SELF = '@prod_privy_did_privy_self:example.org';
 const ADA = '@prod_privy_did_privy_ada:example.org';
 const ROOM_ID = '!room:example.org';
 const SIGNAL_ROOM = 'io.hypha.room.signal';
+const PIPELINE_ROOM = 'io.hypha.room.pipeline';
 const DM_ROOM = 'io.hypha.room.dm';
 const NOW = Date.parse('2026-11-15T16:20:00.000Z');
 const MINUTE = 60_000;
@@ -181,9 +182,10 @@ describe('HomeMentionsBridge: the space a mention is from', () => {
     vi.useRealTimers();
   });
 
-  // The server names the space of a room only for someone it can prove may
-  // know it, and only when asked: Messages uses the same lookup without it.
-  it('asks the lookup for the space of each room, as the signed-in member', async () => {
+  // Sending a room id proves nothing: the server names a room, and the space
+  // that owns it, only for someone it can prove may know them. So the request
+  // is the rooms and the member's own token, and nothing that asks for more.
+  it('asks the lookup about each room, as the signed-in member', async () => {
     world.client = clientWith(SIGNAL_ROOM).client;
     render(<Home reports={[]} />);
 
@@ -210,10 +212,7 @@ describe('HomeMentionsBridge: the space a mention is from', () => {
     expect(calledUrl).toBe(url);
     expect(init?.method).toBe('POST');
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer token' });
-    expect(JSON.parse(String(init?.body))).toEqual({
-      rooms: [ROOM_ID],
-      roomSpaces: true,
-    });
+    expect(JSON.parse(String(init?.body))).toEqual({ rooms: [ROOM_ID] });
   });
 
   it('takes the space from the channel label', () => {
@@ -254,6 +253,87 @@ describe('HomeMentionsBridge: the space a mention is from', () => {
     ]);
     expect(options).toMatchObject({ channel: 'signal' });
   });
+
+  it('takes the space of a Pipeline chat from its label, and opens it by the deal', () => {
+    world.client = clientWith(PIPELINE_ROOM).client;
+    world.inbox = context({
+      pipelines: [
+        {
+          roomId: ROOM_ID,
+          title: 'Solar farm lease',
+          dealId: 31,
+          spaceSlug: 'energy',
+          spaceTitle: 'Energy',
+          rootSlug: 'energy',
+          rootTitle: 'Energy',
+          logoUrl: ENERGY.logoUrl,
+        },
+      ],
+    });
+    render(<Home reports={[]} />);
+
+    expect(text('space')).toBe('Energy');
+    expect(text('space-slug')).toBe('energy');
+    expect(text('room')).toBe('Solar farm lease');
+
+    act(() => screen.getByTestId('open').click());
+    const [roomId, title, slug, , spaceSlug, options] = world.opened[0]!;
+    expect([roomId, title, slug, spaceSlug]).toEqual([
+      ROOM_ID,
+      'Solar farm lease',
+      '31',
+      'energy',
+    ]);
+    expect(options).toMatchObject({ channel: 'pipeline' });
+  });
+
+  // What the server leaves out for someone it could not prove anything for:
+  // no label, no owner, no mark. The card then has no other source.
+  it.each([
+    ['a signal', SIGNAL_ROOM],
+    ['a Pipeline chat', PIPELINE_ROOM],
+  ])(
+    'shows no space for %s the server said nothing about, and opens without one',
+    (_kind, roomType) => {
+      world.client = clientWith(roomType).client;
+      world.inbox = context({
+        pipelines: [],
+        roomLogos: {},
+        roomSpaces: {},
+        // Labels of other rooms are not this room's.
+        signals: [
+          {
+            roomId: '!another:example.org',
+            title: 'Company presentations',
+            type: 'Opportunity',
+            slug: 'signal-1',
+            spaceSlug: 'energy',
+            spaceTitle: 'Energy',
+            rootSlug: 'energy',
+            rootTitle: 'Energy',
+            logoUrl: ENERGY.logoUrl,
+            notified: false,
+          },
+        ],
+      });
+      render(<Home reports={[]} />);
+
+      expect(text('space')).toBe('');
+      expect(text('space-slug')).toBe('');
+      expect(text('space-logo')).toBe('');
+      expect(text('room')).toBe('Presentations ready');
+
+      act(() => screen.getByTestId('open').click());
+      const [roomId, title, slug, , spaceSlug] = world.opened[0]!;
+      expect([roomId, title, slug, spaceSlug]).toEqual([
+        ROOM_ID,
+        'Presentations ready',
+        '',
+        null,
+      ]);
+      expect(JSON.stringify(world.opened)).not.toMatch(/energy/i);
+    },
+  );
 
   it('takes the space from the room owner when no label names the room', () => {
     world.client = clientWith(SIGNAL_ROOM).client;

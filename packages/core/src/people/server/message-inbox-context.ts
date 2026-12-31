@@ -103,7 +103,10 @@ export type MessageInboxContext = {
   contexts: MessageInboxContextSectionLabel[];
   quests: MessageInboxQuestLabel[];
   pipelines: MessageInboxPipelineLabel[];
-  /** Space mark keyed by Matrix room id, including rooms a label missed. */
+  /**
+   * Space mark keyed by the room id the caller asked about, including rooms a
+   * label missed. Held to the same proof as `roomSpaces`.
+   */
   roomLogos: Record<string, string>;
   /**
    * The space that owns a room, keyed by the room id the caller asked about.
@@ -125,28 +128,35 @@ export type MessageInboxRoomSpace = {
 };
 
 /**
- * How the caller is proven to be allowed the name of a space they are not a
- * member of. The lookup holds no caller and no Matrix session, so whoever
- * calls it brings these (`roomSpaceAccessFor`). Without them only the
- * caller's own member spaces are named.
+ * How the caller is proven to be allowed what lies outside the spaces they
+ * are a member of. The lookup holds no caller and no Matrix session, so
+ * whoever calls it brings these (`roomSpaceAccessFor`). Without them nothing
+ * outside the caller's own member spaces is returned.
  *
- * A space is named for a room when one of these holds:
- *  (a) the caller is a member of it (the chain membership this lookup reads);
- *  (b) the caller may see it, by the transparency rule;
- *  (c) the caller is, right now, in the room its owner row names.
+ * It covers everything this lookup would otherwise hand out on the strength
+ * of a room id or an assignment alone: `roomSpaces`, `roomLogos`, the signals
+ * and deals found by room id, and the signals assigned to the caller in a
+ * space they are not a member of. Each is returned when one of these holds:
+ *  (a) the caller is a member of the space (the chain membership read here);
+ *  (b) the space's own settings allow it: `listed` for its name and mark,
+ *      `readable` for a signal in it. Never for a deal: Pipeline is for the
+ *      space's own people, however open the space is;
+ *  (c) the caller is, right now, in the room the owner row names.
  * A check that fails or times out proves nothing: the entry is left out.
  */
 export type MessageInboxRoomSpaceAccess = {
   /**
-   * Of these spaces, the ids the caller may see. Asked at most once, with
-   * every space still unproven, so the reads behind it are batched.
+   * Of these spaces, the ones the caller may see named (`listed`) and the
+   * ones whose content the caller may read (`readable`). Asked at most once,
+   * with every space still unproven, so the reads behind it are batched.
    */
-  visibleSpaceIds(
-    spaces: readonly MessageInboxSpaceNode[],
-  ): Promise<ReadonlySet<number>>;
+  visibleSpaceIds(spaces: readonly MessageInboxSpaceNode[]): Promise<{
+    listed: ReadonlySet<number>;
+    readable: ReadonlySet<number>;
+  }>;
   /**
    * Rooms the caller's own Matrix session is in. Asked at most once, and only
-   * while a space is still unproven.
+   * while something is still unproven.
    */
   joinedRoomIds(): Promise<Iterable<string>>;
   /**
@@ -155,9 +165,11 @@ export type MessageInboxRoomSpaceAccess = {
    */
   joinedRoomsKnown?: boolean;
   /**
-   * False for a space the caller's app was not given. Membership and being
-   * in the room then prove nothing for it; only (b) may name it. Absent:
-   * every space is the caller's to see.
+   * False for a space the caller's app was not given. For `roomSpaces` and
+   * `roomLogos`, membership and being in the room then prove nothing; only
+   * (b) may name it. Absent: every space is the caller's to see. The channel
+   * labels are not held to it here: the Messages tools drop the chats of a
+   * space the app was not given themselves, and need the label to know which.
    */
   isSpaceChosen?(spaceId: number): boolean;
 };
@@ -172,7 +184,7 @@ const NOTIFIED_SIGNAL_LIMIT = 1000;
 /** Joined Matrix room ids the client asks to label (logo + context link). */
 const JOINED_ROOM_LABEL_LIMIT = 500;
 const MEMBER_SPACES_TIMEOUT_MS = 8_000;
-/** Each proof for `roomSpaces`; a slow one must not hold the labels back. */
+/** Each proof of access; a slow one must not hold the labels back. */
 const ROOM_SPACE_CHECK_TIMEOUT_MS = 5_000;
 
 function uniqueRoomIds(ids: readonly string[] | null | undefined): string[] {
@@ -333,13 +345,18 @@ function openSignalFilter() {
  * Names for rooms the member already belongs to. Read-only: it does not
  * create or retarget any Matrix room.
  *
- * Spaces are the ones this wallet is a member of. Signals are the ones
- * that notify this member, plus other signals in those spaces so a team
- * thread can still be named. Proposals are the open votes in those spaces
- * that have not been withdrawn — a withdrawn proposal room stays out of
- * Messages even when it still has comments. Contexts are the section rooms
+ * Spaces are the ones this wallet is a member of. Signals are the open ones
+ * in those spaces, so a team thread can be named. Proposals are the open
+ * votes in those spaces that have not been withdrawn — a withdrawn proposal
+ * room stays out of Messages even when it still has comments. Contexts are
+ * the section rooms
  * in those spaces; Messages lists one only after someone has written in it.
  * Joining a room is not enough.
+ *
+ * Outside those spaces nothing is returned on the strength of a room id or
+ * an assignment alone: a signal assigned to this member elsewhere, a signal
+ * or a deal found by a room id that was asked, and the space and mark of
+ * such a room each need proof (`MessageInboxRoomSpaceAccess`).
  */
 export async function getMessageInboxContext(
   {
@@ -365,8 +382,8 @@ export async function getMessageInboxContext(
      */
     strictMemberSpaces?: boolean;
     /**
-     * Proofs for `roomSpaces` beyond the caller's own member spaces. Absent:
-     * only member spaces are named there.
+     * Proofs for what lies outside the caller's own member spaces. Absent:
+     * nothing outside them is returned.
      */
     roomSpaceAccess?: MessageInboxRoomSpaceAccess;
   },
@@ -628,29 +645,37 @@ export async function getMessageInboxContext(
     ];
   });
 
-  const signals: MessageInboxSignalLabel[] = [...signalRows.values()].flatMap(
-    (row) => {
-      const roomId = row.roomId?.trim();
-      const slug = row.slug?.trim();
-      const title = row.title?.trim();
-      const space = row.spaceId == null ? null : byId.get(row.spaceId);
-      if (!roomId || !slug || !title || !space) return [];
-      return [
-        {
-          roomId,
-          title,
-          type: row.type?.trim() || 'Signal',
-          slug,
-          spaceSlug: space.slug,
-          spaceTitle: space.title,
-          rootSlug: space.rootSlug,
-          rootTitle: space.rootTitle,
-          logoUrl: space.logoUrl?.trim() || null,
-          notified: assigneeIncludes(row.assigneeIds, memberId),
-        },
-      ];
-    },
-  );
+  // A signal in a member space is the caller's. One assigned to them in
+  // another space waits for proof below: the assignment outlives a membership.
+  const signalLabel = (row: SignalRow): MessageInboxSignalLabel | null => {
+    const roomId = row.roomId?.trim();
+    const slug = row.slug?.trim();
+    const title = row.title?.trim();
+    const space = row.spaceId == null ? null : byId.get(row.spaceId);
+    if (!roomId || !slug || !title || !space) return null;
+    return {
+      roomId,
+      title,
+      type: row.type?.trim() || 'Signal',
+      slug,
+      spaceSlug: space.slug,
+      spaceTitle: space.title,
+      rootSlug: space.rootSlug,
+      rootTitle: space.rootTitle,
+      logoUrl: space.logoUrl?.trim() || null,
+      notified: assigneeIncludes(row.assigneeIds, memberId),
+    };
+  };
+  const signals: MessageInboxSignalLabel[] = [];
+  const claimedSignals: SignalRow[] = [];
+  for (const row of signalRows.values()) {
+    if (row.spaceId != null && memberIds.has(row.spaceId)) {
+      const label = signalLabel(row);
+      if (label) signals.push(label);
+    } else {
+      claimedSignals.push(row);
+    }
+  }
 
   // Same read policy as the deal routes: assignment alone is not enough once
   // the person has left the space. Keep labels for current members/delegates
@@ -722,17 +747,18 @@ export async function getMessageInboxContext(
   // (or miss assignee/membership catch-up). Label those by room id so Messages
   // can show the space mark and open the right context page.
   const labeledRoomIds = new Set<string>([
-    ...signals.map((row) => row.roomId),
+    ...signalRows.keys(),
     ...proposals.map((row) => row.roomId),
     ...contexts.map((row) => row.roomId),
     ...quests.map((row) => row.roomId),
     ...pipelines.map((row) => row.roomId),
   ]);
   const unlabeledJoined = roomsToLabel.filter((id) => !labeledRoomIds.has(id));
+  type DealRow = (typeof involvedDeals)[number];
+  const claimedDeals: DealRow[] = [];
   if (unlabeledJoined.length > 0) {
-    // Joined Matrix rooms already prove access — label by room id even when
-    // chain membership missed the space (otherwise pipeline/signal rows keep
-    // the kind glyph instead of the space mark).
+    // The ids come from the caller, so finding a row proves nothing about
+    // them: each row found here is a claim, settled with the others below.
     const [joinedSignals, joinedDeals] = await Promise.all([
       db
         .select(signalColumns)
@@ -812,56 +838,94 @@ export async function getMessageInboxContext(
       }
     }
 
-    for (const row of joinedSignals) {
-      const roomId = row.roomId?.trim();
-      const slug = row.slug?.trim();
-      const title = row.title?.trim();
-      const space = row.spaceId == null ? null : byId.get(row.spaceId);
-      if (!roomId || !slug || !title || !space || labeledRoomIds.has(roomId)) {
-        continue;
-      }
-      labeledRoomIds.add(roomId);
-      signals.push({
-        roomId,
-        title,
-        type: row.type?.trim() || 'Signal',
-        slug,
-        spaceSlug: space.slug,
-        spaceTitle: space.title,
-        rootSlug: space.rootSlug,
-        rootTitle: space.rootTitle,
-        logoUrl: space.logoUrl?.trim() || null,
-        notified: assigneeIncludes(row.assigneeIds, memberId),
-      });
-    }
+    claimedSignals.push(...joinedSignals);
+    claimedDeals.push(...joinedDeals);
+  }
 
-    for (const row of joinedDeals) {
-      const roomId = row.chatRoomId?.trim();
-      const title = row.title?.trim();
-      const spaceSlug = row.spaceSlug?.trim();
-      const spaceTitle = row.spaceTitle?.trim();
-      const space = byId.get(row.spaceId);
-      if (
-        !roomId ||
-        !title ||
-        !spaceSlug ||
-        !spaceTitle ||
-        labeledRoomIds.has(roomId)
-      ) {
-        continue;
-      }
-      labeledRoomIds.add(roomId);
-      pipelines.push({
-        roomId,
-        title,
-        dealId: row.id,
-        spaceSlug,
-        spaceTitle,
-        rootSlug: space?.rootSlug ?? spaceSlug,
-        rootTitle: space?.rootTitle ?? spaceTitle,
-        logoUrl: space?.logoUrl?.trim() || null,
-      });
+  const { logos: ownerLogos, owners: roomOwners } = await spacesByJoinedRoom(
+    db,
+    roomsToLabel,
+  );
+
+  // Everything outside the caller's own member spaces, settled in one pass:
+  // the proofs are shared, so each is asked at most once for the request.
+  const signalClaims = claimedSignals.flatMap((row) => {
+    const roomId = row.roomId?.trim();
+    const space = row.spaceId == null ? null : byId.get(row.spaceId);
+    if (!roomId || !space) return [];
+    const claim: AccessClaim = { space, roomId, open: 'readable' };
+    return [{ row, claim }];
+  });
+  const dealClaims = claimedDeals.flatMap((row) => {
+    const roomId = row.chatRoomId?.trim();
+    const space = byId.get(row.spaceId);
+    if (!roomId || !space) return [];
+    const claim: AccessClaim = { space, roomId, open: null };
+    return [{ row, claim }];
+  });
+  const ownerClaims = [...roomOwners].map(([room, { space, ownerRoomId }]) => {
+    const claim: AccessClaim = {
+      space,
+      roomId: ownerRoomId,
+      open: 'listed',
+      grantBound: true,
+    };
+    return { room, space, claim };
+  });
+  const proven = await proveAccess(
+    [
+      ...signalClaims.map(({ claim }) => claim),
+      ...dealClaims.map(({ claim }) => claim),
+      ...ownerClaims.map(({ claim }) => claim),
+    ],
+    memberIds,
+    roomSpaceAccess,
+  );
+
+  const signalRooms = new Set(signals.map((row) => row.roomId));
+  for (const { row, claim } of signalClaims) {
+    if (!proven(claim) || signalRooms.has(claim.roomId)) continue;
+    const label = signalLabel(row);
+    if (!label) continue;
+    signalRooms.add(label.roomId);
+    signals.push(label);
+  }
+  for (const { row, claim } of dealClaims) {
+    const title = row.title?.trim();
+    const spaceSlug = row.spaceSlug?.trim();
+    const spaceTitle = row.spaceTitle?.trim();
+    if (
+      !proven(claim) ||
+      !title ||
+      !spaceSlug ||
+      !spaceTitle ||
+      signalRooms.has(claim.roomId) ||
+      seenPipelineRooms.has(claim.roomId)
+    ) {
+      continue;
     }
+    seenPipelineRooms.add(claim.roomId);
+    pipelines.push({
+      roomId: claim.roomId,
+      title,
+      dealId: row.id,
+      spaceSlug,
+      spaceTitle,
+      rootSlug: claim.space.rootSlug,
+      rootTitle: claim.space.rootTitle,
+      logoUrl: claim.space.logoUrl?.trim() || null,
+    });
+  }
+
+  const roomSpaces: Record<string, MessageInboxRoomSpace> = {};
+  const roomLogos: Record<string, string> = {};
+  for (const { room, space, claim } of ownerClaims) {
+    if (!proven(claim)) continue;
+    const logoUrl = space.logoUrl?.trim() || null;
+    if (logoUrl) roomLogos[room] = logoUrl;
+    const slug = space.slug?.trim();
+    const title = space.title?.trim();
+    if (slug && title) roomSpaces[room] = { slug, title, logoUrl };
   }
 
   // Logos resolve from this list. Include every space a label points at, not
@@ -881,18 +945,12 @@ export async function getMessageInboxContext(
     spacesForLogos.push(space);
   }
 
-  const { logos: roomLogos, owners: roomOwners } = await spacesByJoinedRoom(
-    db,
-    roomsToLabel,
-  );
-  const roomSpaces = await provenRoomSpaces(
-    roomOwners,
-    memberIds,
-    roomSpaceAccess,
-  );
+  // `ownerLogos` is every owner the room ids matched, proven or not. It only
+  // fills a mark on a label or a space that is already the caller's to see;
+  // it is never returned as it is.
   const spacesWithRoomLogos = spacesForLogos.map((space) => {
     const fromRoom = space.chatRoomId
-      ? roomLogos.get(space.chatRoomId.trim())
+      ? ownerLogos.get(space.chatRoomId.trim())
       : null;
     const logo = space.logoUrl?.trim() || fromRoom || null;
     if (logo === (space.logoUrl ?? null)) return space;
@@ -901,12 +959,12 @@ export async function getMessageInboxContext(
 
   return {
     spaces: spacesWithRoomLogos,
-    signals: withRoomLogo(signals, roomLogos),
-    proposals: withRoomLogo(proposals, roomLogos),
-    contexts: withRoomLogo(contexts, roomLogos),
-    quests: withRoomLogo(quests, roomLogos),
-    pipelines: withRoomLogo(pipelines, roomLogos),
-    roomLogos: Object.fromEntries(roomLogos),
+    signals: withRoomLogo(signals, ownerLogos),
+    proposals: withRoomLogo(proposals, ownerLogos),
+    contexts: withRoomLogo(contexts, ownerLogos),
+    quests: withRoomLogo(quests, ownerLogos),
+    pipelines: withRoomLogo(pipelines, ownerLogos),
+    roomLogos,
     roomSpaces,
   };
 }
@@ -915,26 +973,44 @@ export async function getMessageInboxContext(
 type RoomOwner = { space: MessageInboxSpaceLabel; ownerRoomId: string };
 
 /**
- * `roomSpaces`: the owner of each asked room, for the rooms where the caller
- * is proven to be allowed the space's name. See `MessageInboxRoomSpaceAccess`
- * for the rule. Never throws: a proof that fails names nothing.
+ * One thing the caller would be told about a space they are not known to be
+ * a member of, and what may prove it is theirs to know.
  */
-async function provenRoomSpaces(
-  owners: ReadonlyMap<string, RoomOwner>,
+type AccessClaim = {
+  space: MessageInboxSpaceLabel;
+  /** The room on the row that owns it: the one the caller must be in. */
+  roomId: string;
+  /**
+   * What the space's own settings may prove: its name and mark (`listed`),
+   * or a signal in it (`readable`). `null`: nothing, as for a deal.
+   */
+  open: 'listed' | 'readable' | null;
+  /** An app that was not given the space proves nothing by membership or room. */
+  grantBound?: boolean;
+};
+
+/**
+ * Settles every claim of the request together, so each proof is asked at
+ * most once and only while a claim it could settle is still open. See
+ * `MessageInboxRoomSpaceAccess` for the rule. Never throws: a proof that
+ * fails settles nothing, and the claim stays refused.
+ */
+async function proveAccess(
+  claims: readonly AccessClaim[],
   memberIds: ReadonlySet<number>,
   access: MessageInboxRoomSpaceAccess | undefined,
-): Promise<Record<string, MessageInboxRoomSpace>> {
-  const chosen = (spaceId: number) => access?.isSpaceChosen?.(spaceId) ?? true;
-  const provenSpaces = new Set<number>();
-  const provenRooms = new Set<string>();
-  for (const { space } of owners.values()) {
-    if (memberIds.has(space.id) && chosen(space.id)) provenSpaces.add(space.id);
-  }
-  const unproven = () =>
-    [...owners].filter(
-      ([room, { space }]) =>
-        !provenSpaces.has(space.id) && !provenRooms.has(room),
-    );
+): Promise<(claim: AccessClaim) => boolean> {
+  const chosen = (claim: AccessClaim) =>
+    !claim.grantBound || (access?.isSpaceChosen?.(claim.space.id) ?? true);
+  let listed: ReadonlySet<number> = new Set();
+  let readable: ReadonlySet<number> = new Set();
+  const joined = new Set<string>();
+  const proven = (claim: AccessClaim) =>
+    (chosen(claim) &&
+      (memberIds.has(claim.space.id) || joined.has(claim.roomId))) ||
+    (claim.open === 'listed' && listed.has(claim.space.id)) ||
+    (claim.open === 'readable' && readable.has(claim.space.id));
+  const unproven = () => claims.filter((claim) => !proven(claim));
   const attempt = async <T>(work: () => Promise<T>): Promise<T | null> => {
     try {
       return await withTimeout(
@@ -950,32 +1026,30 @@ async function provenRoomSpaces(
       return null;
     }
   };
+  // The room the owner row names, not an id that was asked: an id that only
+  // shares its local part with that room proves nothing about it.
   const byRoom = async (ask: MessageInboxRoomSpaceAccess) => {
-    const open = unproven().filter(([, { space }]) => chosen(space.id));
-    if (open.length === 0) return;
+    if (!unproven().some(chosen)) return;
     const answer = await attempt(() => ask.joinedRoomIds());
-    if (!answer) return;
-    const joined = new Set<string>();
-    for (const id of answer) {
+    for (const id of answer ?? []) {
       if (typeof id === 'string' && id.trim()) joined.add(id.trim());
-    }
-    // The room the owner row names, not the id that was asked: an id that
-    // only shares its local part with that room proves nothing about it.
-    for (const [room, { ownerRoomId }] of open) {
-      if (joined.has(ownerRoomId)) provenRooms.add(room);
     }
   };
   const byVisibility = async (ask: MessageInboxRoomSpaceAccess) => {
     const spaces = new Map(
-      unproven().map(([, { space }]) => [space.id, space]),
+      unproven()
+        .filter((claim) => claim.open !== null)
+        .map(({ space }) => [space.id, space]),
     );
     if (spaces.size === 0) return;
-    const visible = await attempt(() =>
+    const answer = await attempt(() =>
       ask.visibleSpaceIds([...spaces.values()]),
     );
-    for (const id of visible ?? []) {
-      if (spaces.has(id)) provenSpaces.add(id);
-    }
+    if (!answer) return;
+    const asked = (ids: Iterable<number>) =>
+      new Set([...ids].filter((id) => spaces.has(id)));
+    listed = asked(answer.listed);
+    readable = asked(answer.readable);
   };
   if (access) {
     if (access.joinedRoomsKnown) {
@@ -986,16 +1060,7 @@ async function provenRoomSpaces(
       await byRoom(access);
     }
   }
-
-  const named: Record<string, MessageInboxRoomSpace> = {};
-  for (const [room, { space }] of owners) {
-    if (!provenSpaces.has(space.id) && !provenRooms.has(room)) continue;
-    const slug = space.slug?.trim();
-    const title = space.title?.trim();
-    if (!slug || !title) continue;
-    named[room] = { slug, title, logoUrl: space.logoUrl?.trim() || null };
-  }
-  return named;
+  return proven;
 }
 
 /**
@@ -1004,9 +1069,10 @@ async function provenRoomSpaces(
  * up to the ecosystem logo. Channel labels can miss this; the avatar and the
  * space name cannot.
  *
- * `logos` is the mark by room id, as Messages always had it. `owners` is the
- * space itself, keyed only by the ids that were asked: it is a name, so the
- * caller of this function decides who may have it (`provenRoomSpaces`).
+ * `logos` is the mark of every owner found, by room id. `owners` is the
+ * space itself, keyed only by the ids that were asked. Neither is proven to
+ * be the caller's to know: the caller of this function decides that
+ * (`proveAccess`), and returns `logos` to nobody.
  */
 function roomLocalpart(roomId: string): string {
   const colon = roomId.indexOf(':');

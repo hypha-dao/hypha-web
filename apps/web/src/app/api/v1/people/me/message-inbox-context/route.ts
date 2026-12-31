@@ -11,31 +11,19 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-/**
- * The rooms to name, and whether the caller also wants the space that owns
- * each one (`roomSpaces`). Home asks for it; Messages does not, and so never
- * pays for the checks behind it.
- */
-async function readQuery(
-  request: NextRequest,
-): Promise<{ rooms: string[]; roomSpaces: boolean }> {
+/** The rooms to name. They come from the browser, so they prove nothing. */
+async function readRooms(request: NextRequest): Promise<string[]> {
   if (request.method === 'POST') {
     const body = (await request.json().catch(() => null)) as {
       rooms?: unknown;
-      roomSpaces?: unknown;
     } | null;
-    return {
-      rooms: Array.isArray(body?.rooms)
-        ? body.rooms.filter((id): id is string => typeof id === 'string')
-        : [],
-      roomSpaces: body?.roomSpaces === true,
-    };
+    return Array.isArray(body?.rooms)
+      ? body.rooms.filter((id): id is string => typeof id === 'string')
+      : [];
   }
-  const params = request.nextUrl.searchParams;
-  return {
-    rooms: params.get('rooms')?.split(',').filter(Boolean) ?? [],
-    roomSpaces: params.get('roomSpaces') === '1',
-  };
+  return (
+    request.nextUrl.searchParams.get('rooms')?.split(',').filter(Boolean) ?? []
+  );
 }
 
 /** Names for rooms the member already has. Does not create channels. */
@@ -50,22 +38,21 @@ async function inboxContext(request: NextRequest) {
     if (!caller?.person.id) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
-    const query = await readQuery(request);
     const context = await getMessageInboxContext(
       {
         memberId: caller.person.id,
         walletAddress: caller.person.address,
-        joinedRoomIds: query.rooms,
-        // The room ids come from the browser. The space of a room is named
-        // only for someone proven to be allowed it: a member, someone who may
-        // see the space, or someone their own chat session says is in the room.
-        roomSpaceAccess: query.roomSpaces
-          ? roomSpaceAccessFor(memberReadCtx(caller.person), {
-              environments: matrixEnvironmentFallbackOrder(
-                requestMatrixEnvironment(request.url),
-              ),
-            })
-          : undefined,
+        joinedRoomIds: await readRooms(request),
+        // Outside the member's own spaces, a label, a space name or a mark is
+        // returned only for someone proven to be allowed it: someone who may
+        // see the space, or someone their own chat session says is in the
+        // room. Always brought; read only when membership leaves something
+        // unproven.
+        roomSpaceAccess: roomSpaceAccessFor(memberReadCtx(caller.person), {
+          environments: matrixEnvironmentFallbackOrder(
+            requestMatrixEnvironment(request.url),
+          ),
+        }),
       },
       { db: caller.db },
     );
