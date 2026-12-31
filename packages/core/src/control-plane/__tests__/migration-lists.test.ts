@@ -385,10 +385,11 @@ describe('migration 0145 adds the core contributor time commitment', () => {
     expect(entry?.idx).toBe(145);
     expect(previous?.idx).toBe(144);
     expect(entry!.when).toBeGreaterThan(previous!.when);
-    // Drizzle applies by `when`: nothing in the journal may be newer.
-    for (const item of journal.entries) {
-      if (item.tag === TAG_TIME_COMMITMENT) continue;
-      expect(item.when).toBeLessThan(entry!.when);
+    // Drizzle applies by `when`: every earlier entry must sort below this one.
+    for (const earlier of journal.entries.filter(
+      (item) => item.idx < entry!.idx,
+    )) {
+      expect(earlier.when).toBeLessThan(entry!.when);
     }
   });
 
