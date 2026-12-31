@@ -14,7 +14,7 @@ import {
   matrixJoinRoom,
   matrixListRoomMessages,
 } from '../../matrix/server/matrix-http-client';
-import { updateCoherenceBySlug } from './mutations';
+import { isMissingColumnError } from './queries';
 
 const activeSignal = or(
   eq(coherences.archived, false),
@@ -24,12 +24,61 @@ const activeSignal = or(
 export type SignalDiscussionRecount = {
   slug: string;
   comments: number;
-  /** False when the stored total already matched. */
+  /** When a person last commented, or null when nobody has. */
+  lastCommentAt: Date | null;
+  /** False when the stored total and last comment already matched. */
   updated: boolean;
 };
 
+type SignalRoomRow = {
+  id: number;
+  slug: string | null;
+  messages: number | null;
+  lastCommentAt: Date | null;
+};
+
 /**
- * Replace `coherences.messages` with the human-bubble count of the room.
+ * The active signals of a room. A database that has not run migration 0144
+ * yet has no `last_comment_at`: the comment total is still kept there, as
+ * before, and the time of the last comment is not stored.
+ */
+async function findSignalsByRoom(
+  roomId: string,
+  db: DatabaseInstance,
+): Promise<{ rows: SignalRoomRow[]; storesLastComment: boolean }> {
+  const where = and(eq(coherences.roomId, roomId), activeSignal);
+  try {
+    const rows = await db
+      .select({
+        id: coherences.id,
+        slug: coherences.slug,
+        messages: coherences.messages,
+        lastCommentAt: coherences.lastCommentAt,
+      })
+      .from(coherences)
+      .where(where);
+    return { rows, storesLastComment: true };
+  } catch (error) {
+    if (!isMissingColumnError(error)) throw error;
+    const rows = await db
+      .select({
+        id: coherences.id,
+        slug: coherences.slug,
+        messages: coherences.messages,
+      })
+      .from(coherences)
+      .where(where);
+    return {
+      rows: rows.map((row) => ({ ...row, lastCommentAt: null })),
+      storesLastComment: false,
+    };
+  }
+}
+
+/**
+ * Replace `coherences.messages` with the human-bubble count of the room, and
+ * `coherences.last_comment_at` with the time of the latest of those bubbles.
+ * `updated_at` is left alone: a comment is not a change to the signal.
  *
  * Returns null without writing when Matrix is unavailable, the room is not a
  * signal, or scrollback does not reach the start. A partial timeline must not
@@ -41,13 +90,7 @@ export async function recountSignalDiscussionByRoomId(
 ): Promise<SignalDiscussionRecount | null> {
   const id = roomId.trim();
   if (!id) return null;
-  const rows = await db
-    .select({
-      slug: coherences.slug,
-      messages: coherences.messages,
-    })
-    .from(coherences)
-    .where(and(eq(coherences.roomId, id), activeSignal));
+  const { rows, storesLastComment } = await findSignalsByRoom(id, db);
   const target = rows.find((row) => row.slug?.trim());
   if (!target?.slug) return null;
 
@@ -68,11 +111,27 @@ export async function recountSignalDiscussionByRoomId(
       isBot: (sender) => isHyphaBotMatrixIdentity(sender),
     });
     const slug = target.slug.trim();
-    if ((target.messages ?? 0) === summary.comments) {
-      return { slug, comments: summary.comments, updated: false };
+    const lastCommentAt =
+      summary.lastReplyAt != null && summary.lastReplyAt > 0
+        ? new Date(summary.lastReplyAt)
+        : null;
+    const recount = { slug, comments: summary.comments, lastCommentAt };
+    const sameLastComment =
+      !storesLastComment ||
+      (target.lastCommentAt?.getTime() ?? null) ===
+        (lastCommentAt?.getTime() ?? null);
+    if ((target.messages ?? 0) === summary.comments && sameLastComment) {
+      return { ...recount, updated: false };
     }
-    await updateCoherenceBySlug({ slug, messages: summary.comments }, { db });
-    return { slug, comments: summary.comments, updated: true };
+    await db
+      .update(coherences)
+      .set(
+        storesLastComment
+          ? { messages: summary.comments, lastCommentAt }
+          : { messages: summary.comments },
+      )
+      .where(eq(coherences.id, target.id));
+    return { ...recount, updated: true };
   } catch (error) {
     console.warn(
       '[signal-discussion] Could not recount',
@@ -92,7 +151,8 @@ export type SignalDiscussionBackfillResult = {
 };
 
 /**
- * Recompute `coherences.messages` for every active signal that has a room.
+ * Recompute `coherences.messages` and `last_comment_at` for every active
+ * signal that has a room.
  * Does not run on migrate. Callers decide whether to execute it.
  */
 export async function backfillSignalDiscussionCounts({

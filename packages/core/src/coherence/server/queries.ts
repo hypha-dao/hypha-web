@@ -46,7 +46,8 @@ const coreCoherenceColumns = {
   updatedAt: coherences.updatedAt,
 };
 
-function isMissingColumnError(error: unknown): boolean {
+/** True for Postgres 42703: the statement names a column this database lacks. */
+export function isMissingColumnError(error: unknown): boolean {
   const seen = new Set<unknown>();
   let current: unknown = error;
   while (current && typeof current === 'object' && !seen.has(current)) {
@@ -87,6 +88,7 @@ function completeCoherenceRow(
     | 'assigneeAcknowledgedAt'
     | 'deadlineNotifyState'
     | 'indicativePayouts'
+    | 'lastCommentAt'
     | 'leadImage'
     | 'videoUrl'
     | 'attachments'
@@ -101,6 +103,7 @@ function completeCoherenceRow(
     assigneeAcknowledgedAt: {},
     deadlineNotifyState: {},
     indicativePayouts: [],
+    lastCommentAt: null,
     leadImage: null,
     videoUrl: null,
     attachments: [],
