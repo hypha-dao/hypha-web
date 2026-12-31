@@ -243,7 +243,7 @@ const STUCK_NOTES: Record<StuckReason, string> = {
 };
 
 const SETTLE_NOTES: Record<SettleOutcome, string> = {
-  ended: 'ended; its slug is free',
+  ended: 'ended; its slug is free, unless a Space has it',
   slug_freed: 'its slug is free',
   on_chain:
     'left: it is on chain, and the app or the approval page saves it on its next check; to give up on it, name it with --operation and add --end-unsaved',

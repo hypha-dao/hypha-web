@@ -73,6 +73,32 @@ const userOperationLog = (userOp: string, success: boolean) => ({
   transactionHash: hash(999),
 });
 
+/** A chain where the given user operation created this Space, for the sender of the log above. */
+const chainWithSpace = (userOp: string, web3SpaceId: number) =>
+  ({
+    ...chainWith(userOp),
+    getTransactionReceipt: async () => ({
+      status: 'success',
+      blockNumber: 5n,
+      transactionHash: hash(999),
+      logs: [
+        {
+          address: '0xc8B8454D2F9192FeCAbc2C6F5d88F6434A2a9cd9',
+          topics: [
+            '0xa9db1ea69adf578e0e44cedd0833e20ea6b653f3c25b4518ed2874d5cad4bf15',
+            hash(web3SpaceId),
+            hash(11),
+          ],
+          data: `0x${[80, 50, 2, 1, 2, 13].map((n) => word(hash(n))).join('')}`,
+          logIndex: 0,
+          blockNumber: 5n,
+          transactionHash: hash(999),
+        },
+        { ...userOperationLog(userOp, true), logIndex: 1 },
+      ],
+    }),
+  } as unknown as OpsChainClient);
+
 run('app operation commands', () => {
   let s: h.Harness;
   let ctx: OpsContext;
@@ -318,6 +344,21 @@ run('app operation commands', () => {
     expect(Number(search_block)).toBeGreaterThan(449_000);
   });
 
+  it('settle searches the hour before the last search again', async () => {
+    await operation('op_a_lost');
+    await s.pool.query('update app_operations set search_block = 900000');
+    const from: bigint[] = [];
+    const chain = {
+      ...chainWith(),
+      getLogs: async ({ fromBlock }: { fromBlock: bigint }) => {
+        from.push(fromBlock);
+        return [];
+      },
+    } as unknown as OpsChainClient;
+    await settleOperations(ctx, HYPHA, chain);
+    expect(from[0]).toBe(882_000n);
+  });
+
   it('settle leaves one whose last blocks are not final yet', async () => {
     await operation('op_a_lost');
     await operation('op_b_late', { tx: hash(999), userOp: hash(2) });
@@ -421,13 +462,15 @@ run('app operation commands', () => {
         chainWith(),
       ),
     ).rejects.toMatchObject({ code: 'not_found' });
+    // For good, so not on what was saved about it alone: the chain has to answer.
+    const unsaved = { ...HYPHA, operationId: 'op_b_unsaved', endUnsaved: true };
+    expect(outcomes(await settleOperations(ctx, unsaved, brokenChain))).toEqual(
+      { op_b_unsaved: 'unavailable' },
+    );
+    expect(await op('op_b_unsaved')).toMatchObject({ status: 'submitted' });
     expect(
       outcomes(
-        await settleOperations(
-          ctx,
-          { ...HYPHA, operationId: 'op_b_unsaved', endUnsaved: true },
-          chainWith(),
-        ),
+        await settleOperations(ctx, unsaved, chainWithSpace(hash(2), 71)),
       ),
     ).toEqual({ op_b_unsaved: 'ended' });
     expect(await op('op_b_unsaved')).toMatchObject({
@@ -538,7 +581,9 @@ run('app operation commands', () => {
       operationId: 'op_b_unsaved',
       endUnsaved: true,
     };
-    await expect(settleOperations(cutOff, named)).rejects.toThrow('stop');
+    await expect(
+      settleOperations(cutOff, named, chainWithSpace(hash(1), 71)),
+    ).rejects.toThrow('stop');
     expect(await slugs()).toEqual(['op_b_unsaved']);
     expect(await listStuckOperations(ctx, { channelSlug })).toMatchObject({
       operations: [{ operationId: 'op_b_unsaved', reason: 'slug_kept' }],
@@ -749,18 +794,18 @@ run('app operation commands', () => {
     const listed = await exec(['list', ...on]);
     expect(listed.code).toBe(2);
     expect(listed.out).toContain('op_a_lost "op_a_lost-slug" not_checked');
-    // Named, so the chain is not asked.
+    // Its operation is gone, so the chain is not asked.
     const given = await exec([
       'settle',
       ...on,
       '--operation',
-      'op_b_unsaved',
+      'op_d_gone',
       '--end-unsaved',
       '--yes',
     ]);
     expect([given.code, given.out]).toEqual([
       0,
-      expect.stringContaining('ended; its slug is free'),
+      expect.stringContaining('its slug is free'),
     ]);
     expect((await exec(['settle', ...on, '--operation=', '--yes'])).code).toBe(
       1,

@@ -402,7 +402,11 @@ describe('migration 0142 matches the Drizzle schema', () => {
       path.join(MIGRATIONS, `${TAG_INDEX}.sql`),
       'utf8',
     );
-    const [name] = /app_operations_person_created_idx/.exec(indexSql) ?? [];
+    const name =
+      /^CREATE INDEX IF NOT EXISTS "(\w+)" ON "app_operations"/m.exec(
+        indexSql,
+      )?.[1];
+    expect(name).toBeDefined();
     expect(
       getTableConfig(appOperations).indexes.map((i) => i.config.name),
     ).toContain(name);

@@ -199,6 +199,12 @@ const cutoff = (ms: number) => new Date(Date.now() - ms);
  */
 const SETTLE_AFTER_MS = SLUG_HOLD_MS + 60 * 60_000;
 
+/**
+ * How far `settle` goes back from where the last search stopped: an hour of blocks, one every 0.2 s.
+ * The app searches blocks that are not final yet, and an hour later they are.
+ */
+const SEARCH_AGAIN_BLOCKS = 18_000;
+
 async function findStuck(
   ctx: OpsContext,
   { channel, db }: ChannelAccess,
@@ -346,7 +352,7 @@ export async function settleOperations(
         {
           userOpHash: row.user_op_hash,
           approvedAt: row.approved_at,
-          searchBlock: from,
+          searchBlock: from && Math.max(0, from - SEARCH_AGAIN_BLOCKS),
         },
         on,
       );
@@ -379,9 +385,14 @@ export async function settleOperations(
         input.endUnsaved
           ? ({ code: 'write_failed', txHash, web3SpaceId } as const)
           : 'on_chain';
-      // Verified before, with its id in the claim: nothing to ask.
-      if (item.reason === 'not_saved' && item.web3SpaceId !== null)
-        return givenUp(item.web3SpaceId, row.tx_hash);
+      // Verified before, with its id in the claim: nothing to ask, unless it is given up. That is for
+      // good, so then the chain says again what it is.
+      if (
+        !input.endUnsaved &&
+        item.reason === 'not_saved' &&
+        item.web3SpaceId !== null
+      )
+        return 'on_chain';
       if (client === undefined) {
         client = await openChain(ctx, chain);
         finalized = client && (await finalizedBlock(client).catch(() => null));
