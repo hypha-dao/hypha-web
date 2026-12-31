@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, like, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, like, ne, sql } from 'drizzle-orm';
 import {
   HYPHA_CHANNEL_ID,
   spaceOwners,
@@ -39,21 +39,27 @@ const formHoldsOf = (sub: string) =>
     like(spaceSlugs.operationId, `${FORM_HOLD_PREFIX}%`),
   );
 
-/** How many names the create form holds for this person now. */
+/** How many names the create form holds for this person now, leaving `except` out. */
 export async function countFormHolds(
   sub: string,
-  { now }: { now: Date },
+  { now, except }: { now: Date; except: string },
   { db }: DbConfig,
 ): Promise<number> {
   const [row] = await db
     .select({ held: sql<number>`count(*)::int` })
     .from(spaceSlugs)
-    .where(and(formHoldsOf(sub), gt(spaceSlugs.expiresAt, now)));
+    .where(
+      and(
+        formHoldsOf(sub),
+        gt(spaceSlugs.expiresAt, now),
+        ne(spaceSlugs.slug, except),
+      ),
+    );
   return row?.held ?? 0;
 }
 
 /**
- * Reserve the slug for this person's create form, unless it already holds `max` names. One person's
+ * Reserve the slug for this person's create form, unless it already holds `max` other names. One person's
  * requests take turns, so the count cannot be passed by asking many at once.
  */
 export async function reserveFormSlug(
@@ -77,7 +83,8 @@ export async function reserveFormSlug(
       sql`select pg_advisory_xact_lock(hashtext(${`${FORM_HOLD_PREFIX}${sub}`}))`,
     );
     const on = { db: tx as unknown as DbConfig['db'] };
-    if ((await countFormHolds(sub, { now }, on)) >= max) return 'skipped';
+    if ((await countFormHolds(sub, { now, except: slug }, on)) >= max)
+      return 'skipped';
     const reserved = await reserveSlug(
       slug,
       { channelId: HYPHA_CHANNEL_ID, operationId, sub },
@@ -88,7 +95,10 @@ export async function reserveFormSlug(
   });
 }
 
-/** Give up the create form's hold of the slug for this person. Any other row stays. */
+/**
+ * Give up any hold of the slug that this person's create form made, whichever try made it: for the
+ * transaction that writes their Space. A try that ends releases only its own (`releaseSlug`).
+ */
 export async function releaseFormHold(
   slug: string,
   sub: string,

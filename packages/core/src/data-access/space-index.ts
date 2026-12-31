@@ -6,7 +6,6 @@ import {
   findOwnedSlugs as findOwnedSlugsQuery,
   isSlugFree as isSlugFreeQuery,
   isSlugTakenBeyondHypha as isSlugTakenBeyondHyphaQuery,
-  releaseFormHold as releaseFormHoldQuery,
   reserveFormSlug as reserveFormSlugQuery,
   releaseSlug as releaseSlugQuery,
   reserveSlug as reserveSlugQuery,
@@ -84,8 +83,4 @@ export function reserveFormSlug(
   at: Parameters<typeof reserveFormSlugQuery>[2],
 ) {
   return reserveFormSlugQuery(slug, sub, at, platform());
-}
-
-export function releaseFormHold(slug: string, sub: string) {
-  return releaseFormHoldQuery(slug, sub, platform());
 }

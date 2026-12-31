@@ -38,12 +38,12 @@ export const useSpaceBySlugExists = (
     debouncedSpaceSlug ? endpoint : null,
     (endpoint: string) => fetchSpaceSlugExists(endpoint, asPerson(token)),
   );
-  // The first answer may have been asked before the token was there.
-  const signedIn = Boolean(token);
+  // The answer depends on who asks: asked again when the token arrives, or is another person's.
   React.useEffect(() => {
-    if (signedIn) void mutate();
-  }, [signedIn, mutate]);
-  const exists = isSlugHeldHere(debouncedSpaceSlug) ? false : data?.exists;
+    if (token) void mutate();
+  }, [token, mutate]);
+  const exists =
+    creating && isSlugHeldHere(debouncedSpaceSlug) ? false : data?.exists;
   const spaceId = data?.spaceId;
   return { exists, spaceId, isLoading, error };
 };

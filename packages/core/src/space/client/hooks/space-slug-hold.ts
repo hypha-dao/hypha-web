@@ -4,8 +4,8 @@ import {
   fetchSpaceSlugExists,
 } from './space-slug-exists';
 
-export const spaceSlugHoldEndpoint = (slug: string) =>
-  `/api/v1/spaces/${encodeURIComponent(slug)}/hold`;
+export const spaceSlugHoldEndpoint = (slug: string, tryId: string) =>
+  `/api/v1/spaces/${encodeURIComponent(slug)}/hold?try=${tryId}`;
 
 /** Holding must not hold up a Space for long: without an answer by then, it is only checked. */
 const HOLD_TIMEOUT_MS = 5_000;
@@ -23,8 +23,8 @@ export const endSpaceSlugTry = (slug: string) => {
  * while the Space is created. Throws only when the slug is known to be taken. When nothing could be
  * held (signed out, a failed or slow request), the slug is checked instead and the write decides.
  *
- * Returns whether to release when the try ends without a saved Space: also after a request with no
- * answer, which may have held it.
+ * Returns the try's id, to release its hold with when it ends without a saved Space: also after a
+ * request with no answer, which may have held it. Null when there is nothing to release.
  */
 export async function holdSpaceSlug(
   slug: string,
@@ -33,14 +33,16 @@ export async function holdSpaceSlug(
     request = fetch,
     check = fetchSpaceSlugExists,
   }: { request?: typeof fetch; check?: typeof fetchSpaceSlugExists } = {},
-): Promise<{ release: boolean }> {
-  if (!slug) return { release: false };
+): Promise<string | null> {
+  if (!slug) return null;
   const asked = Boolean(authToken);
+  // Made here, so that this try's hold can be named even when the answer is lost.
+  const tryId = crypto.randomUUID();
   let result: unknown;
   if (authToken) {
     heldHere.add(slug);
     try {
-      const res = await request(spaceSlugHoldEndpoint(slug), {
+      const res = await request(spaceSlugHoldEndpoint(slug, tryId), {
         method: 'POST',
         headers: { Authorization: `Bearer ${authToken}` },
         cache: 'no-store',
@@ -54,16 +56,16 @@ export async function holdSpaceSlug(
   }
   try {
     if (result === 'taken') throw new SpaceSlugTakenError();
-    if (result === 'held') return { release: true };
+    if (result === 'held') return tryId;
     try {
       await assertSpaceSlugFree(slug, check, authToken);
     } catch (error) {
-      // No answer, and now it reads taken: it may be this very request's own late hold. Given
-      // back and asked once more.
+      // No answer, and now it reads taken: it may be this very request's own late hold. That
+      // one is given back, and the slug asked once more: another try's hold still reads taken.
       if (!(error instanceof SpaceSlugTakenError) || !asked || result) {
         throw error;
       }
-      await releaseSpaceSlug(slug, authToken, request);
+      await releaseSpaceSlug(slug, tryId, authToken, request);
       heldHere.add(slug);
       await assertSpaceSlugFree(slug, check, authToken);
     }
@@ -72,18 +74,19 @@ export async function holdSpaceSlug(
     throw error;
   }
   // Nothing was held when the server said so; otherwise it may have been.
-  return { release: asked && result !== 'skipped' };
+  return asked && result !== 'skipped' ? tryId : null;
 }
 
-/** Gives the hold back. Never fails: a hold that stays runs out by itself. */
+/** Gives this try's hold back. Never fails: a hold that stays runs out by itself. */
 export async function releaseSpaceSlug(
   slug: string,
+  tryId: string,
   authToken: string | null | undefined,
   request: typeof fetch = fetch,
 ): Promise<void> {
   if (!slug || !authToken) return;
   try {
-    await request(spaceSlugHoldEndpoint(slug), {
+    await request(spaceSlugHoldEndpoint(slug, tryId), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${authToken}` },
       keepalive: true,

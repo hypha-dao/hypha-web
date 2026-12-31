@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 
@@ -33,6 +34,8 @@ describe.skipIf(!URL)('create form slug hold (database)', () => {
   let pool: Pool;
   const slug = (name: string) => `form-${RUN}-${name}`;
   const sub = (name: string) => `did:test:form-${RUN}-${name}`;
+  /** A new try of this person's, or the one named. */
+  const by = (who: string, id: string = randomUUID()) => ({ sub: who, id });
   const later = (ms: number) => new Date(Date.now() + ms);
   const rows = async (s: string) =>
     (await pool.query('select * from space_slugs where slug = $1', [s])).rows;
@@ -58,7 +61,7 @@ describe.skipIf(!URL)('create form slug hold (database)', () => {
   it('holds a free slug for 24 hours, 1 hour against the same person', async () => {
     const at = new Date();
     const s = slug('times');
-    await expect(holdSlugForForm(s, { sub: sub('a'), now: at })).resolves.toBe(
+    await expect(holdSlugForForm(s, by(sub('a')), { now: at })).resolves.toBe(
       'held',
     );
     const [row] = await rows(s);
@@ -66,8 +69,8 @@ describe.skipIf(!URL)('create form slug hold (database)', () => {
     expect(row.expires_at.getTime() - at.getTime()).toBe(SLUG_HOLD_MS);
     expect(row.retry_from.getTime() - at.getTime()).toBe(SLUG_RETRY_MS);
 
-    await expect(holdSlugForForm(s, { sub: sub('b') })).resolves.toBe('taken');
-    await expect(holdSlugForForm(s, { sub: sub('a') })).resolves.toBe('taken');
+    await expect(holdSlugForForm(s, by(sub('b')))).resolves.toBe('taken');
+    await expect(holdSlugForForm(s, by(sub('a')))).resolves.toBe('taken');
     expect(await taken(s, null)).toBe(true);
     expect(await taken(s, sub('a'))).toBe(true);
 
@@ -76,19 +79,19 @@ describe.skipIf(!URL)('create form slug hold (database)', () => {
     expect(await taken(s, sub('b'), afterRetry)).toBe(true);
     expect(await taken(s, null, later(SLUG_HOLD_MS + 1_000))).toBe(false);
     await expect(
-      holdSlugForForm(s, { sub: sub('a'), now: afterRetry }),
+      holdSlugForForm(s, by(sub('a')), { now: afterRetry }),
     ).resolves.toBe('held');
   });
 
   it('a Space that has the slug refuses the hold', async () => {
     const s = slug('exists');
     await create(s);
-    await expect(holdSlugForForm(s, { sub: sub('a') })).resolves.toBe('taken');
+    await expect(holdSlugForForm(s, by(sub('a')))).resolves.toBe('taken');
   });
 
   it('saving the Space gives the hold up with it', async () => {
     const s = slug('saved');
-    await holdSlugForForm(s, { sub: sub('c') });
+    await holdSlugForForm(s, by(sub('c')));
     await expect(create(s, sub('c'))).resolves.toMatchObject({ slug: s });
     const [row] = await rows(s);
     expect(row).toMatchObject({
@@ -100,7 +103,7 @@ describe.skipIf(!URL)('create form slug hold (database)', () => {
 
   it("another person's hold still refuses the Space, and stays", async () => {
     const s = slug('other');
-    await holdSlugForForm(s, { sub: sub('d') });
+    await holdSlugForForm(s, by(sub('d')));
     await expect(create(s, sub('e'))).rejects.toThrow();
     expect((await rows(s))[0]).toMatchObject({
       state: 'reserved',
@@ -110,7 +113,8 @@ describe.skipIf(!URL)('create form slug hold (database)', () => {
 
   it('a Space that cannot be written keeps the hold until it is released', async () => {
     const s = slug('failed');
-    await holdSlugForForm(s, { sub: sub('f') });
+    const mine = by(sub('f'));
+    await holdSlugForForm(s, mine);
     await expect(
       createSpace({ title: null, slug: s } as never, {
         db: state.db as never,
@@ -118,16 +122,18 @@ describe.skipIf(!URL)('create form slug hold (database)', () => {
       }),
     ).rejects.toThrow();
     expect(await rows(s)).toHaveLength(1);
-    await releaseSlugForForm(s, sub('e'));
+    // Not another person's, though they know the id, and not another try of the same person.
+    await releaseSlugForForm(s, by(sub('e'), mine.id));
+    await releaseSlugForForm(s, by(sub('f')));
     expect(await rows(s)).toHaveLength(1);
-    await releaseSlugForForm(s, sub('f'));
+    await releaseSlugForForm(s, mine);
     expect(await rows(s)).toHaveLength(0);
   });
 
   it('keeps to the limit when many are asked at once', async () => {
     const results = await Promise.all(
       Array.from({ length: MAX_FORM_HOLDS * 3 }, (_, i) =>
-        holdSlugForForm(slug(`burst-${i}`), { sub: sub('h') }),
+        holdSlugForForm(slug(`burst-${i}`), by(sub('h'))),
       ),
     );
     expect(results.filter((r) => r === 'held')).toHaveLength(MAX_FORM_HOLDS);
@@ -136,11 +142,27 @@ describe.skipIf(!URL)('create form slug hold (database)', () => {
   it(`holds at most ${MAX_FORM_HOLDS} slugs for one person`, async () => {
     for (let i = 0; i < MAX_FORM_HOLDS; i++)
       await expect(
-        holdSlugForForm(slug(`cap-${i}`), { sub: sub('g') }),
+        holdSlugForForm(slug(`cap-${i}`), by(sub('g'))),
       ).resolves.toBe('held');
-    await expect(
-      holdSlugForForm(slug('cap-over'), { sub: sub('g') }),
-    ).resolves.toBe('skipped');
+    await expect(holdSlugForForm(slug('cap-over'), by(sub('g')))).resolves.toBe(
+      'skipped',
+    );
     expect(await rows(slug('cap-over'))).toHaveLength(0);
+    // One of the names already held adds none.
+    await expect(
+      holdSlugForForm(slug('cap-0'), by(sub('g')), {
+        now: later(SLUG_RETRY_MS + 1_000),
+      }),
+    ).resolves.toBe('held');
+  });
+
+  it("another person's try id does not take the hold over", async () => {
+    const s = slug('try-id');
+    const first = by(sub('i'));
+    await holdSlugForForm(s, first);
+    await expect(holdSlugForForm(s, by(sub('j'), first.id))).resolves.toBe(
+      'taken',
+    );
+    await expect(holdSlugForForm(s, first)).resolves.toBe('held');
   });
 });

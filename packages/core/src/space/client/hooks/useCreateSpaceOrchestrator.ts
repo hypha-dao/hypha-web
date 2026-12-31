@@ -352,9 +352,9 @@ export const useCreateSpaceOrchestrator = ({
 
       // The slug the server will use when none is given.
       const slug = arg.slug || slugify(arg.title, { lower: true });
-      let hold: { release: boolean };
+      let heldBy: string | null;
       try {
-        hold = await holdSpaceSlug(slug, authToken);
+        heldBy = await holdSpaceSlug(slug, authToken);
       } catch (error) {
         if (error instanceof SpaceSlugTakenError) {
           setSlugError(error);
@@ -410,7 +410,7 @@ export const useCreateSpaceOrchestrator = ({
       } catch (error) {
         // The try is over without a saved Space: the slug is free for the next one.
         // Waited for, so that an immediate next try does not meet this hold.
-        if (hold.release) await releaseSpaceSlug(slug, authToken);
+        if (heldBy) await releaseSpaceSlug(slug, heldBy, authToken);
         endSpaceSlugTry(slug);
         void mutate(spaceSlugExistsEndpoint(slug));
         throw error;
