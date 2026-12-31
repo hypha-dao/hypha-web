@@ -1,17 +1,16 @@
 'use client';
 
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useNow, useTranslations } from 'next-intl';
+import { useDebounce } from 'use-debounce';
 import {
   MEMBER_HOME_ADVENTURE_KINDS,
   MEMBER_HOME_SIGNAL_TIME_FILTERS,
   filterMemberHomeBySpace,
-  filterMemberHomeSignalsByTime,
   matchesMemberHomeQuery,
-  memberHomeSignalTypeOptions,
   memberHomeSpaceFilterOptions,
+  memberHomeSpaceFilterOptionsFromCounts,
   orderMemberHomeQuests,
-  sortMemberHomeSignals,
   sortMemberHomeMilestones,
   sortMemberHomeTasks,
   splitMemberHomeCalls,
@@ -54,6 +53,7 @@ import {
   HomeSeeAllHeader,
 } from './home-ui';
 import { useHomeSignalSort } from './use-home-signal-sort';
+import { useHomeSignals } from './use-home-signals';
 
 type SeeAllRow = {
   /** Proposals, calls, signals and tasks have a title; quests and milestones a name. */
@@ -67,6 +67,11 @@ type SeeAllRow = {
 };
 
 type SeeAllFilter = {
+  /** The chosen space, and what the search holds. */
+  space: string | null;
+  query: string;
+  setSpace: (slug: string | null) => void;
+  setQuery: (query: string) => void;
   /** True while a space is chosen or the search has text. */
   active: boolean;
   /** Rows in the chosen space whose title or space name match the search. */
@@ -93,6 +98,10 @@ function useSeeAllFilter(feed: MemberHomeFeed | null): SeeAllFilter {
   const [space, setSpace] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   return {
+    space,
+    query,
+    setSpace,
+    setQuery,
     active: space !== null || query.trim().length > 0,
     apply: (rows) =>
       filterMemberHomeBySpace(rows, space).filter((row) =>
@@ -325,58 +334,66 @@ function useSignalTypeLabel() {
   };
 }
 
+/** How long the search waits for the next keystroke before it asks. */
+const SEARCH_DELAY_MS = 300;
+
 function SignalsBody({
   lang,
   feed,
   filter,
-  refresh,
 }: {
   lang: Locale;
   feed: MemberHomeFeed;
   filter: SeeAllFilter;
-  refresh: () => void;
 }) {
   const t = useTranslations('HomeFeed');
-  const now = useNow({ updateInterval: 60_000 });
   const typeLabel = useSignalTypeLabel();
   const [time, setTime] = useState<MemberHomeSignalTimeFilter>('all');
   const [type, setType] = useState<string>(ALL_TYPES);
   const [sort, setSort] = useHomeSignalSort();
-  // The first signals of the chosen order: the search and the filters below
-  // all work on this list, so every count on the page is a count of it.
-  const loaded = useMemo(
-    () => sortMemberHomeSignals(feed.signals.items, sort),
-    [feed.signals.items, sort],
-  );
-  // Each filter counts the rows the other filters leave, so no choice lies.
-  const inSpace = filter.apply(loaded);
-  const inTime = filterMemberHomeSignalsByTime(inSpace, time, now);
-  const types = memberHomeSignalTypeOptions(
-    inTime.map((signal) => ({ type: canonicalSignalType(signal.type) })),
-  );
-  const chosenType = types.some((option) => option.type === type)
-    ? type
-    : ALL_TYPES;
-  const rows =
-    chosenType === ALL_TYPES
-      ? inTime
-      : inTime.filter(
-          (signal) => canonicalSignalType(signal.type) === chosenType,
-        );
-  const ofType = (list: typeof inSpace) =>
-    chosenType === ALL_TYPES
-      ? list
-      : list.filter(
-          (signal) => canonicalSignalType(signal.type) === chosenType,
-        );
+  const [query] = useDebounce(filter.query.trim(), SEARCH_DELAY_MS);
+  // The server orders, filters and counts; the page shows what it answers.
+  const {
+    signals,
+    total,
+    facets,
+    isLoading,
+    stale,
+    error,
+    loadMore,
+    isLoadingMore,
+    refresh,
+  } = useHomeSignals({
+    sort,
+    spaces: filter.space ? [filter.space] : [],
+    time,
+    type: type === ALL_TYPES ? '' : type,
+    query,
+  });
+  // A type the other filters left no signal of is no longer a choice.
+  const typeGone =
+    !isLoading &&
+    !stale &&
+    !error &&
+    type !== ALL_TYPES &&
+    !facets.types.some((option) => option.type === type);
+  useEffect(() => {
+    if (typeGone) setType(ALL_TYPES);
+  }, [typeGone]);
+  const chosenType = typeGone ? ALL_TYPES : type;
   const filtered = filter.active || time !== 'all' || chosenType !== ALL_TYPES;
-  const subtitle =
-    feed.signals.total > loaded.length
-      ? `${t('signalsPageSubtitle')} ${t(
-          sort === 'newest' ? 'signalsTruncatedNewest' : 'signalsTruncated',
-          { shown: loaded.length, total: feed.signals.total },
-        )}`
-      : t('signalsPageSubtitle');
+  const spaces = useMemo(
+    () => memberHomeSpaceFilterOptionsFromCounts(feed.spaces, facets.spaces),
+    [feed.spaces, facets.spaces],
+  );
+  const inEverySpace = facets.spaces.reduce(
+    (sum, space) => sum + space.count,
+    0,
+  );
+  const ofEveryType = facets.types.reduce(
+    (sum, option) => sum + option.count,
+    0,
+  );
   const timeLabels: Record<MemberHomeSignalTimeFilter, string> = {
     all: t('signalsTimeAll'),
     week: t('signalsTimeWeek'),
@@ -386,11 +403,19 @@ function SignalsBody({
     <div className="flex min-w-0 flex-col gap-8">
       <HomeSeeAllHeader
         lang={lang}
-        title={t('signalsPageTitle', { count: rows.length })}
-        subtitle={subtitle}
+        title={t('signalsPageTitle')}
+        subtitle={t('signalsPageSubtitle')}
         toolbar={
           <div className="flex min-w-0 flex-col gap-3">
-            {filter.toolbar(loaded, t('searchSignals'))}
+            <HomeSeeAllFilters
+              query={filter.query}
+              onQueryChange={filter.setQuery}
+              searchPlaceholder={t('searchSignals')}
+              spaces={spaces}
+              total={inEverySpace}
+              selected={filter.space}
+              onSelect={filter.setSpace}
+            />
             <HomeSignalSortTabs value={sort} onChange={setSort} />
             <HomeFilterTabs
               value={time}
@@ -400,11 +425,10 @@ function SignalsBody({
               tabs={MEMBER_HOME_SIGNAL_TIME_FILTERS.map((key) => ({
                 key,
                 label: timeLabels[key],
-                count: ofType(filterMemberHomeSignalsByTime(inSpace, key, now))
-                  .length,
+                count: facets.time[key],
               }))}
             />
-            {types.length > 1 ? (
+            {facets.types.length > 1 || chosenType !== ALL_TYPES ? (
               <HomeFilterTabs
                 value={chosenType}
                 onChange={setType}
@@ -414,9 +438,9 @@ function SignalsBody({
                   {
                     key: ALL_TYPES,
                     label: t('signalsTypeAll'),
-                    count: inTime.length,
+                    count: ofEveryType,
                   },
-                  ...types.map((option) => ({
+                  ...facets.types.map((option) => ({
                     key: option.type,
                     label: typeLabel(option.type),
                     count: option.count,
@@ -427,15 +451,30 @@ function SignalsBody({
           </div>
         }
       />
-      {feed.failed.includes('signals') ? null : rows.length === 0 ? (
+      {error ? (
+        <HomeSectionError
+          section={t('sectionSignals')}
+          onRetry={() => void refresh()}
+        />
+      ) : isLoading ? (
+        <div aria-busy="true" data-testid="home-signals-loading">
+          <HomeRowsSkeleton rowHeight={159} />
+        </div>
+      ) : signals.length === 0 ? (
         <EmptyLine>
           {filtered ? t('listEmptyFiltered') : t('signalsEmpty')}
         </EmptyLine>
       ) : (
         <HomeSignalList
-          signals={rows}
+          signals={signals}
+          total={total}
           lang={lang}
-          onVoted={async () => refresh()}
+          resetKey={[sort, filter.space ?? '', time, chosenType, query].join(
+            '|',
+          )}
+          onLoadMore={loadMore}
+          loadingMore={isLoadingMore}
+          onVoted={refresh}
         />
       )}
     </div>
@@ -445,26 +484,15 @@ function SignalsBody({
 /**
  * 04c: Latest signals, open signals from member spaces in the order chosen on
  * the switch (latest activity or newest; the Home widget shares the choice),
- * with search and filters for space, time and type. The heading counts the
- * rows the search and the filters leave, so it is the number of signals
- * listed under it.
+ * with search and filters for space, time and type. The server reads the
+ * list a page at a time and counts every filter, so LOAD N MORE reaches the
+ * last matching signal and each count is of all of them.
  */
 export function HomeSignalsAll({ lang }: { lang: Locale }) {
-  const t = useTranslations('HomeFeed');
   return (
-    <HomeSeeAllPage
-      lang={lang}
-      section="signals"
-      sectionLabel={t('sectionSignals')}
-      rowHeight={159}
-    >
-      {({ feed, filter, refresh }) => (
-        <SignalsBody
-          lang={lang}
-          feed={feed}
-          filter={filter}
-          refresh={refresh}
-        />
+    <HomeSeeAllPage lang={lang} rowHeight={159}>
+      {({ feed, filter }) => (
+        <SignalsBody lang={lang} feed={feed} filter={filter} />
       )}
     </HomeSeeAllPage>
   );

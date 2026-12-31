@@ -7,6 +7,7 @@ import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { isSignalDueOverdue } from '@hypha-platform/core/client';
 import type { HomeWidgetSlot } from '@hypha-platform/core/home-layout';
 import {
+  MEMBER_HOME_SIGNAL_PAGE_SIZE,
   MEMBER_HOME_SIGNAL_SORTS,
   type MemberHomeSignal,
   type MemberHomeSignalSort,
@@ -14,6 +15,7 @@ import {
 import {
   ActionGate,
   getSignalPath,
+  PersonAvatar,
   signalDiscussionCount,
   signalOneLiner,
   SignalTypeBadge,
@@ -31,13 +33,16 @@ import {
   HomeLoadMoreList,
   HomeRow,
   HomeRowMeta,
+  HomeRowsSkeleton,
   HomeRowTitle,
   HomeSectionError,
   HomeSpaceLine,
+  HomeTag,
   HomeTextAction,
   HomeWidget,
   HomeWidgetEmpty,
 } from './home-ui';
+import { useHomeSignals } from './use-home-signals';
 
 export const RELEVANT_SIGNALS_ID = 'relevant-signals';
 
@@ -93,6 +98,55 @@ export function HomeSignalSortTabs({
 }
 
 /**
+ * Who raised the signal: the portrait and the name, as the signal page shows
+ * its creator. Nothing for a signal no person raised.
+ */
+export function HomeSignalCreator({
+  signal,
+}: {
+  signal: Pick<MemberHomeSignal, 'creator'>;
+}) {
+  const tCoherence = useTranslations('CoherenceTab');
+  const creator = signal.creator;
+  if (!creator) return null;
+  const name = creator.name || tCoherence('signalCreatorMember');
+  return (
+    <span
+      className="inline-flex min-w-0 max-w-full items-center gap-1.5"
+      data-testid="home-signal-creator"
+    >
+      <PersonAvatar
+        size="sm"
+        shape="circle"
+        avatarSrc={creator.avatarUrl ?? ''}
+        userName={name}
+        personId={creator.id}
+      />
+      <span className="min-w-0 truncate">{name}</span>
+    </span>
+  );
+}
+
+/**
+ * How the viewer stands to the signal, as a pill: they raised it, or it was
+ * assigned to them by somebody else. Never both, and nothing otherwise.
+ */
+export function HomeSignalRelationTag({
+  signal,
+}: {
+  signal: Pick<MemberHomeSignal, 'createdByViewer' | 'assignedToViewer'>;
+}) {
+  const t = useTranslations('HomeFeed');
+  if (signal.createdByViewer) {
+    return <HomeTag>{t('signalCreatedByYou')}</HomeTag>;
+  }
+  if (signal.assignedToViewer) {
+    return <HomeTag>{t('signalAssignedToYou')}</HomeTag>;
+  }
+  return null;
+}
+
+/**
  * The SEE ALL card: space, type, title, excerpt, and the production vote
  * control. The arrows vote in place; the rest of the card opens the signal in
  * a new tab.
@@ -139,6 +193,7 @@ export function HomeSignalCard({
           className="flex-1"
           textClassName="text-[13px] font-medium text-foreground"
         />
+        <HomeSignalRelationTag signal={signal} />
         <SignalTypeBadge type={signal.type} />
       </div>
       <h3 className="text-[16px] font-semibold leading-snug text-foreground">
@@ -180,6 +235,7 @@ export function HomeSignalCard({
           </ActionGate>
         </div>
         <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
+          <HomeSignalCreator signal={signal} />
           {dueValid ? (
             <span
               className={cn(
@@ -228,32 +284,56 @@ export function HomeSignalCard({
   );
 }
 
+/**
+ * The SEE ALL list: the signals read so far as cards, and LOAD N MORE down to
+ * the last matching one.
+ */
 export function HomeSignalList({
   signals,
+  total,
   lang,
+  resetKey,
+  onLoadMore,
+  loadingMore,
   onVoted,
 }: {
   signals: MemberHomeSignal[];
+  /** Every matching signal, read or not. */
+  total: number;
   lang: Locale;
+  /** The order and the filters: a change starts the list over. */
+  resetKey: string;
+  onLoadMore: () => void;
+  loadingMore: boolean;
   onVoted: () => Promise<unknown>;
 }) {
+  const t = useTranslations('HomeFeed');
   const rooms = useMemo(
     () => signals.map((signal) => ({ roomId: signal.roomId })),
     [signals],
   );
   const activity = useSignalRoomActivity(rooms);
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      {signals.map((signal) => (
+    <HomeLoadMoreList
+      cards
+      items={signals}
+      total={total}
+      itemKey={(signal) => String(signal.id)}
+      label={t('signalsList')}
+      initial={MEMBER_HOME_SIGNAL_PAGE_SIZE}
+      step={MEMBER_HOME_SIGNAL_PAGE_SIZE}
+      resetKey={resetKey}
+      onLoadMore={onLoadMore}
+      loadingMore={loadingMore}
+      renderItem={(signal) => (
         <HomeSignalCard
-          key={signal.id}
           signal={signal}
           lang={lang}
           activity={signal.roomId ? activity[signal.roomId] : undefined}
           onVoted={onVoted}
         />
-      ))}
-    </div>
+      )}
+    />
   );
 }
 
@@ -309,11 +389,8 @@ export function HomeSignalRow({
           textClassName="font-medium text-foreground"
         />
         <SignalTypeBadge type={signal.type} />
-        {signal.assignedToViewer ? (
-          <span className="font-medium text-foreground">
-            {t('signalAssignedToYou')}
-          </span>
-        ) : null}
+        <HomeSignalRelationTag signal={signal} />
+        <HomeSignalCreator signal={signal} />
         {dueValid ? (
           <span
             className={cn(
@@ -371,35 +448,31 @@ export function HomeSignalRow({
 /**
  * Latest signals: open signals from member spaces that moved in the last
  * months, not only this week. A switch orders them by latest activity (a
- * comment; the default) or by newest. The widget keeps its stored key,
- * `relevant-signals`, so saved layouts still name it.
+ * comment; the default) or by newest. The list is read from the server a
+ * page at a time, so LOAD N MORE reaches every signal, not a first hundred.
+ * The widget keeps its stored key, `relevant-signals`, so saved layouts still
+ * name it.
  */
 export function HomeSignalsWidget({
   lang,
   slot,
-  signals,
-  total,
   sort,
   onSortChange,
-  failed,
-  spaceFiltered,
+  spaces,
   onClearSpaces,
-  onRetry,
 }: {
   lang: Locale;
   slot: HomeWidgetSlot;
-  /** In the chosen order, in the chosen spaces. */
-  signals: MemberHomeSignal[];
-  /** The count in the title: the signals this list can show, as its footer counts. */
-  total: number;
   sort: MemberHomeSignalSort;
   onSortChange: (sort: MemberHomeSignalSort) => void;
-  failed: boolean;
-  spaceFiltered: boolean;
+  /** Slugs chosen in Home's space filter. None: every member space. */
+  spaces: readonly string[];
   onClearSpaces: () => void;
-  onRetry: () => void;
 }) {
   const t = useTranslations('HomeFeed');
+  const { signals, total, isLoading, error, loadMore, isLoadingMore, refresh } =
+    useHomeSignals({ sort, spaces });
+  const spaceFiltered = spaces.length > 0;
   const rooms = useMemo(
     () => signals.map((signal) => ({ roomId: signal.roomId })),
     [signals],
@@ -410,16 +483,23 @@ export function HomeSignalsWidget({
       id={RELEVANT_SIGNALS_ID}
       widget="relevant-signals"
       slot={slot}
-      title={t('relevantSignalsTitle', { count: total })}
+      title={t('relevantSignalsTitle')}
       icon={SPACE_SECTION_NAV_ICONS.coherence}
       subtitle={t('relevantSignalsSubtitle')}
       seeAllHref={`/${lang}/home/signals`}
     >
-      {failed ? null : (
+      {error ? null : (
         <HomeSignalSortTabs value={sort} onChange={onSortChange} />
       )}
-      {failed ? (
-        <HomeSectionError section={t('sectionSignals')} onRetry={onRetry} />
+      {error ? (
+        <HomeSectionError
+          section={t('sectionSignals')}
+          onRetry={() => void refresh()}
+        />
+      ) : isLoading ? (
+        <div data-testid="home-signals-loading" aria-busy="true">
+          <HomeRowsSkeleton rows={SIGNALS_INITIAL} rowHeight={96} />
+        </div>
       ) : signals.length === 0 ? (
         <HomeWidgetEmpty
           testId="home-signals-empty"
@@ -436,9 +516,13 @@ export function HomeSignalsWidget({
       ) : (
         <HomeLoadMoreList
           items={signals}
+          total={total}
           itemKey={(signal) => String(signal.id)}
           label={t('signalsList')}
           initial={SIGNALS_INITIAL}
+          resetKey={`${sort}|${spaces.join(',')}`}
+          onLoadMore={loadMore}
+          loadingMore={isLoadingMore}
           renderItem={(signal) => (
             <HomeSignalRow
               signal={signal}

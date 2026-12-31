@@ -8,6 +8,9 @@ import type {
   MemberHomeProposal,
   MemberHomeQuest,
   MemberHomeSignal,
+  MemberHomeSignalFacets,
+  MemberHomeSignalSort,
+  MemberHomeSignalTimeFilter,
   MemberHomeSpace,
   MemberHomeTask,
 } from '@hypha-platform/core/member-home-feed';
@@ -120,6 +123,115 @@ export function homeSignal(overrides: Partial<MemberHomeSignal> = {}) {
   } satisfies MemberHomeSignal;
 }
 
+type SignalsQuery = {
+  sort: MemberHomeSignalSort;
+  spaces?: readonly string[];
+  time?: MemberHomeSignalTimeFilter;
+  type?: string;
+  query?: string;
+};
+
+type SignalsAnswer = {
+  /** The signals read so far. */
+  signals: MemberHomeSignal[];
+  /** Every matching signal. Left out: as many as were read. */
+  total?: number;
+  facets?: MemberHomeSignalFacets;
+  isLoading: boolean;
+  isLoadingMore: boolean;
+  stale: boolean;
+  error: Error | null;
+};
+
+type SignalsState = SignalsAnswer & {
+  /** Answers one question differently from the rest. */
+  answer: ((query: SignalsQuery) => Partial<SignalsAnswer>) | null;
+  /** What each render asked for. */
+  asked: SignalsQuery[];
+  loadedMore: number;
+  refreshed: number;
+};
+
+/** What Latest signals reads in a test. Reset with `resetHomeSignals`. */
+export const homeSignals: SignalsState = {
+  signals: [],
+  isLoading: false,
+  isLoadingMore: false,
+  stale: false,
+  error: null,
+  answer: null,
+  asked: [],
+  loadedMore: 0,
+  refreshed: 0,
+};
+
+export function resetHomeSignals(overrides: Partial<SignalsState> = {}) {
+  Object.assign(homeSignals, {
+    signals: [homeSignal()],
+    total: undefined,
+    facets: undefined,
+    isLoading: false,
+    isLoadingMore: false,
+    stale: false,
+    error: null,
+    answer: null,
+    asked: [],
+    loadedMore: 0,
+    refreshed: 0,
+    ...overrides,
+  });
+}
+
+/** Counts as the server gives them, from the signals of a test. */
+export function homeSignalFacets(
+  signals: readonly MemberHomeSignal[],
+): MemberHomeSignalFacets {
+  const tally = (values: string[]) => {
+    const counts = new Map<string, number>();
+    for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+    return [...counts];
+  };
+  return {
+    spaces: tally(signals.map((signal) => signal.spaceSlug)).map(
+      ([slug, count]) => ({ slug, count }),
+    ),
+    time: { all: signals.length, week: signals.length, month: signals.length },
+    types: tally(signals.map((signal) => signal.type)).map(([type, count]) => ({
+      type,
+      count,
+    })),
+  };
+}
+
+/**
+ * `../use-home-signals`, answering from `homeSignals`: the list a test set,
+ * whatever is asked, unless the test gives an `answer` for the question.
+ */
+export const homeUseSignalsStubs = {
+  HOME_SIGNALS_URL: '/api/v1/people/me/home/signals',
+  useHomeSignals: (query: SignalsQuery) => {
+    homeSignals.asked.push({ ...query, spaces: [...(query.spaces ?? [])] });
+    const answer = { ...homeSignals, ...homeSignals.answer?.(query) };
+    const total = answer.total ?? answer.signals.length;
+    return {
+      signals: answer.signals,
+      total,
+      facets: answer.facets ?? homeSignalFacets(answer.signals),
+      hasMore: total > answer.signals.length,
+      loadMore: () => {
+        homeSignals.loadedMore += 1;
+      },
+      isLoadingMore: answer.isLoadingMore,
+      isLoading: answer.isLoading,
+      stale: answer.stale,
+      error: answer.error,
+      refresh: async () => {
+        homeSignals.refreshed += 1;
+      },
+    };
+  },
+};
+
 export function homeQuest(overrides: Partial<MemberHomeQuest> = {}) {
   return {
     id: 401,
@@ -185,7 +297,6 @@ export function homeFeed(
     spaces: [homeSpace()],
     proposals: [homeProposal()],
     calls: [homeCall()],
-    signals: { total: 1, items: [homeSignal()] },
     quests: [homeQuest()],
     milestones: [],
     tasks: [],
@@ -527,6 +638,28 @@ export const homeEpicsStubs = {
     `/${lang}/dho/${space}/signals/${slug}`,
   signalDiscussionCount: (messages: number) => messages,
   signalOneLiner: (text: string) => text,
+  PersonAvatar: ({
+    avatarSrc,
+    userName,
+    personId,
+    size,
+    shape,
+  }: {
+    avatarSrc?: string;
+    userName?: string;
+    personId?: number | string | null;
+    size?: string;
+    shape?: string;
+  }) => (
+    <span
+      data-testid="person-avatar"
+      data-src={avatarSrc}
+      data-name={userName}
+      data-person={personId == null ? '' : String(personId)}
+      data-size={size}
+      data-shape={shape}
+    />
+  ),
   SignalTypeBadge: ({ type }: { type: string }) => (
     <span data-testid="signal-type">{type}</span>
   ),

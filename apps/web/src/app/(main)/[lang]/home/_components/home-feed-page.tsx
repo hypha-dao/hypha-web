@@ -15,7 +15,6 @@ import {
   filterMemberHomeBySpaces,
   memberHomeAdventures,
   memberHomeCallsThisWeek,
-  sortMemberHomeSignals,
   type MemberHomeConnection,
   type MemberHomeFeed,
   type MemberHomeProposal,
@@ -209,16 +208,8 @@ export function HomeMemberSections({
       }),
     [feed.quests, feed.milestones, feed.tasks, chosen],
   );
-  // The list is the first signals of the chosen order; the space filter then
-  // narrows that list, as it narrows every other widget.
-  const signals = useMemo(
-    () =>
-      filterMemberHomeBySpaces(
-        sortMemberHomeSignals(feed.signals.items, signalSort),
-        chosen,
-      ),
-    [feed.signals.items, signalSort, chosen],
-  );
+  // Latest signals reads its own pages; the space filter goes with the request.
+  const signalSpaces = useMemo(() => [...chosen].sort(), [chosen]);
   const callsThisWeek = useMemo(
     () =>
       memberHomeCallsThisWeek(
@@ -270,14 +261,10 @@ export function HomeMemberSections({
             key={key}
             lang={lang}
             slot={slot}
-            signals={signals}
-            total={signals.length}
             sort={signalSort}
             onSortChange={setSignalSort}
-            failed={failed.has('signals')}
-            spaceFiltered={spaceFiltered}
+            spaces={signalSpaces}
             onClearSpaces={clearSpaces}
-            onRetry={onRetry}
           />
         );
       case 'my-wallet':

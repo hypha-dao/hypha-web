@@ -25,9 +25,11 @@ import {
   homeProposal,
   homeQuest,
   homeSignal,
+  homeSignals,
   homeSpace,
   homeTask,
   homeWallet,
+  resetHomeSignals,
   resetHomeWallet,
   translate,
 } from './home-test-utils';
@@ -123,6 +125,10 @@ vi.mock('@hypha-platform/core/client', () => ({
     ...rest: string[]
   ) => [`/${lang}/dho/${space}/quests/quest/${quest}`, ...rest].join('/'),
 }));
+vi.mock(
+  '../use-home-signals',
+  async () => (await import('./home-test-utils')).homeUseSignalsStubs,
+);
 vi.mock('../home-shell', () => ({
   useHomeGate: () => ({
     phase: gate.phase,
@@ -281,6 +287,7 @@ describe('HomeFeedPage', () => {
     panel.current = closedChatPanel();
     modal.opened = [];
     resetHomeWallet();
+    resetHomeSignals();
   });
   afterEach(() => {
     cleanup();
@@ -557,25 +564,6 @@ describe('HomeFeedPage', () => {
         ],
         quests: [homeQuest({ name: 'Platform quest' })],
         tasks: [homeTask({ title: 'Energy task' })],
-        signals: {
-          total: 2,
-          items: [
-            homeSignal({
-              id: 1,
-              slug: 's-platform',
-              title: 'Platform signal',
-              spaceSlug: 'hypha-platform',
-              spaceTitle: 'Hypha Platform',
-            }),
-            homeSignal({
-              id: 2,
-              slug: 's-energy',
-              title: 'Energy signal',
-              spaceSlug: 'hypha-energy',
-              spaceTitle: 'Hypha Energy',
-            }),
-          ],
-        },
         calls: [
           homeCall({ id: 'platform-call', title: 'Platform call' }),
           homeCall({
@@ -587,6 +575,31 @@ describe('HomeFeedPage', () => {
         ],
         acrossPlatform: [homePlatformSignal()],
       });
+    /** The server's part: the signals of the spaces asked for. */
+    function signalsBySpace() {
+      const all = [
+        homeSignal({
+          id: 1,
+          slug: 's-platform',
+          title: 'Platform signal',
+          spaceSlug: 'hypha-platform',
+          spaceTitle: 'Hypha Platform',
+        }),
+        homeSignal({
+          id: 2,
+          slug: 's-energy',
+          title: 'Energy signal',
+          spaceSlug: 'hypha-energy',
+          spaceTitle: 'Hypha Energy',
+        }),
+      ];
+      homeSignals.answer = ({ spaces = [] }) => ({
+        signals:
+          spaces.length === 0
+            ? all
+            : all.filter((signal) => spaces.includes(signal.spaceSlug)),
+      });
+    }
     const tile = (slug: string) =>
       screen
         .getAllByTestId('home-space-tile')
@@ -609,6 +622,7 @@ describe('HomeFeedPage', () => {
 
     it('narrows the member widgets to the chosen space, and leaves Across the platform alone', () => {
       gate.feed = feed();
+      signalsBySpace();
       mentions.list = [
         homeMention({ id: '$platform', text: 'Platform mention' }),
         homeMention({
@@ -629,10 +643,12 @@ describe('HomeFeedPage', () => {
           .textContent,
       ).toContain('waitingEmptyFiltered');
       expect(titlesIn('my-adventures')).toEqual(['Energy task']);
+      // Latest signals asks the server for the chosen space.
+      expect(homeSignals.asked.at(-1)?.spaces).toEqual(['hypha-energy']);
       expect(titlesIn('relevant-signals')).toEqual(['Energy signal']);
-      expect(
-        document.getElementById('relevant-signals')?.textContent,
-      ).toContain('relevantSignalsTitle:{"count":1}');
+      expect(document.getElementById('relevant-signals')?.textContent).toBe(
+        'relevantSignalsTitle',
+      );
       expect(callTitles()).toEqual(['Energy call']);
       expect(titlesIn('across-the-platform')).toEqual([
         'SEEDS Migration and coordination space',
@@ -652,6 +668,45 @@ describe('HomeFeedPage', () => {
         'Platform quest',
       ]);
       expect(callTitles()).toHaveLength(2);
+    });
+
+    it('asks for the signals of every chosen space, in one order whatever the order of the clicks', () => {
+      gate.feed = feed();
+      signalsBySpace();
+      render(<HomeFeedPage lang="en" />);
+      expect(homeSignals.asked.at(-1)?.spaces).toEqual([]);
+      fireEvent.click(tile('hypha-platform'));
+      fireEvent.click(tile('hypha-energy'));
+      expect(homeSignals.asked.at(-1)?.spaces).toEqual([
+        'hypha-energy',
+        'hypha-platform',
+      ]);
+      expect(titlesIn('relevant-signals').sort()).toEqual([
+        'Energy signal',
+        'Platform signal',
+      ]);
+      fireEvent.click(screen.getByTestId('home-space-filter-all'));
+      expect(homeSignals.asked.at(-1)?.spaces).toEqual([]);
+    });
+
+    it('clears the filter from Latest signals when it left no signal', () => {
+      gate.feed = feed();
+      signalsBySpace();
+      render(<HomeFeedPage lang="en" />);
+      fireEvent.click(tile('hypha-tokenomics'));
+      const signals = widget('relevant-signals');
+      expect(
+        within(signals).getByTestId('home-signals-empty').textContent,
+      ).toContain('signalsEmptyFiltered');
+      fireEvent.click(
+        within(signals).getByRole('button', { name: 'clearFilter' }),
+      );
+      expect(titlesIn('relevant-signals')).toHaveLength(2);
+      expect(
+        screen
+          .getByTestId('home-space-filter-all')
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
     });
 
     it('clears the filter from a widget that it emptied', () => {
@@ -985,11 +1040,11 @@ describe('HomeFeedPage', () => {
     it('keeps the widget when another one is empty', () => {
       gate.feed = homeFeed({
         proposals: [],
-        signals: { total: 0, items: [] },
         quests: [],
         milestones: [homeMilestone()],
         tasks: [],
       });
+      resetHomeSignals({ signals: [] });
       render(<HomeFeedPage lang="en" />);
       expect(screen.getByTestId('home-nothing-waiting').textContent).toBe(
         'waitingEmpty',
@@ -1004,73 +1059,30 @@ describe('HomeFeedPage', () => {
       within(widget('relevant-signals')).getByTestId('home-signals-sort');
     const chosenSort = () =>
       sortTabs().closest('[data-value]')?.getAttribute('data-value');
+    const page = (count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        homeSignal({
+          id: index + 1,
+          slug: `s-${index + 1}`,
+          title: `Signal ${index + 1}`,
+        }),
+      );
 
-    function sortedFeed() {
-      return homeFeed({
-        signals: {
-          total: 5,
-          items: [
-            homeSignal({
-              id: 321,
-              slug: 'a',
-              title: 'Quiet, old',
-              createdAt: '2026-09-01T10:00:00.000Z',
-            }),
-            homeSignal({
-              id: 322,
-              slug: 'b',
-              title: 'Raised yesterday, due soon',
-              createdAt: '2026-11-14T12:00:00.000Z',
-              dueAt: '2026-11-16T12:00:00.000Z',
-            }),
-            homeSignal({
-              id: 323,
-              slug: 'c',
-              title: 'Raised today',
-              createdAt: '2026-11-15T12:00:00.000Z',
-            }),
-            homeSignal({
-              id: 324,
-              slug: 'd',
-              title: 'Mine, old, edited today',
-              assignedToViewer: true,
-              createdAt: '2026-10-01T10:00:00.000Z',
-              updatedAt: '2026-11-15T16:00:00.000Z',
-            }),
-            homeSignal({
-              id: 325,
-              slug: 'e',
-              title: 'Old, commented an hour ago',
-              createdAt: '2026-09-10T10:00:00.000Z',
-              lastCommentAt: '2026-11-15T15:20:00.000Z',
-            }),
-          ],
-        },
-      });
-    }
-
-    it('counts in the heading the signals the list can show, as its footer does', () => {
-      // The feed holds fewer signals than the window has: 258 against 5 here.
-      gate.feed = homeFeed({
-        signals: {
-          total: 258,
-          items: [1, 2, 3, 4, 5].map((id) =>
-            homeSignal({ id, slug: `s-${id}`, title: `Signal ${id}` }),
-          ),
-        },
-      });
+    it('has no count in the heading, and counts every signal in the footer', () => {
+      // The server counted 258; the first page holds 20 of them.
+      resetHomeSignals({ signals: page(20), total: 258 });
       render(<HomeFeedPage lang="en" />);
       const signals = widget('relevant-signals');
       expect(
         within(signals).getByRole('heading', { level: 2 }).textContent,
-      ).toBe('relevantSignalsTitle:{"count":5}');
+      ).toBe('relevantSignalsTitle');
       expect(
         within(signals).getByTestId('home-load-more-count').textContent,
-      ).toBe('showingCount:{"shown":2,"total":5}');
+      ).toBe('showingCount:{"shown":2,"total":258}');
     });
 
-    it('opens on latest activity: the latest comment first, else when the signal was raised', () => {
-      gate.feed = sortedFeed();
+    it('opens on latest activity and lists the signals in the order the server gave', () => {
+      resetHomeSignals({ signals: page(3) });
       render(<HomeFeedPage lang="en" />);
       const signals = widget('relevant-signals');
       expect(
@@ -1079,34 +1091,24 @@ describe('HomeFeedPage', () => {
           .map((tab) => tab.textContent),
       ).toEqual(['signalsSortActivity', 'signalsSortNewest']);
       expect(chosenSort()).toBe('activity');
+      expect(homeSignals.asked.at(-1)).toEqual({
+        sort: 'activity',
+        spaces: [],
+      });
       fireEvent.click(within(signals).getByTestId('home-load-more'));
-      // Being assigned, a deadline or an edit no longer moves a signal up.
       expect(titlesIn('relevant-signals')).toEqual([
-        'Old, commented an hour ago',
-        'Raised today',
-        'Raised yesterday, due soon',
-        'Mine, old, edited today',
-        'Quiet, old',
+        'Signal 1',
+        'Signal 2',
+        'Signal 3',
       ]);
     });
 
-    it('lists the newest raised first on the switch, with the same count', () => {
-      gate.feed = sortedFeed();
+    it('asks for the newest raised on the switch, and remembers the choice', () => {
       render(<HomeFeedPage lang="en" />);
       const signals = widget('relevant-signals');
       fireEvent.click(within(signals).getByTestId('home-signals-sort-newest'));
       expect(chosenSort()).toBe('newest');
-      expect(
-        within(signals).getByRole('heading', { level: 2 }).textContent,
-      ).toBe('relevantSignalsTitle:{"count":5}');
-      fireEvent.click(within(signals).getByTestId('home-load-more'));
-      expect(titlesIn('relevant-signals')).toEqual([
-        'Raised today',
-        'Raised yesterday, due soon',
-        'Mine, old, edited today',
-        'Old, commented an hour ago',
-        'Quiet, old',
-      ]);
+      expect(homeSignals.asked.at(-1)?.sort).toBe('newest');
       // The SEE ALL page reads the same stored choice.
       expect(window.sessionStorage.getItem('hypha.home.signal-sort')).toBe(
         'newest',
@@ -1115,47 +1117,25 @@ describe('HomeFeedPage', () => {
 
     it('starts on the order chosen earlier in this tab, on SEE ALL for one', () => {
       window.sessionStorage.setItem('hypha.home.signal-sort', 'newest');
-      gate.feed = sortedFeed();
       render(<HomeFeedPage lang="en" />);
       expect(chosenSort()).toBe('newest');
-      expect(titlesIn('relevant-signals')).toEqual([
-        'Raised today',
-        'Raised yesterday, due soon',
-      ]);
+      expect(homeSignals.asked.at(-1)?.sort).toBe('newest');
     });
 
-    it('shows the first 100 of the chosen order when the feed holds more', () => {
-      // 130 signals, the 30 oldest commented on today.
-      const items = Array.from({ length: 130 }, (_, index) =>
-        homeSignal({
-          id: 1000 + index,
-          slug: `signal-${index}`,
-          title: `Signal ${index}`,
-          createdAt: new Date(
-            Date.UTC(2026, 9, 1) + index * 3_600_000,
-          ).toISOString(),
-          lastCommentAt:
-            index < 30
-              ? new Date(Date.UTC(2026, 10, 15) + index * 60_000).toISOString()
-              : null,
-        }),
-      );
-      gate.feed = homeFeed({ signals: { total: 130, items } });
+    it('reaches past the first page: LOAD MORE asks the server for the next one', () => {
+      resetHomeSignals({ signals: page(20), total: 130 });
       render(<HomeFeedPage lang="en" />);
       const signals = widget('relevant-signals');
-      const heading = () =>
-        within(signals).getByRole('heading', { level: 2 }).textContent;
-      expect(heading()).toBe('relevantSignalsTitle:{"count":100}');
-      expect(titlesIn('relevant-signals')).toEqual(['Signal 29', 'Signal 28']);
+      const more = () => within(signals).getByTestId('home-load-more');
+      fireEvent.click(more());
+      expect(titlesIn('relevant-signals')).toHaveLength(12);
+      expect(homeSignals.loadedMore).toBe(0);
+      fireEvent.click(more());
+      expect(titlesIn('relevant-signals')).toHaveLength(20);
+      expect(homeSignals.loadedMore).toBe(1);
       expect(
         within(signals).getByTestId('home-load-more-count').textContent,
-      ).toBe('showingCount:{"shown":2,"total":100}');
-      fireEvent.click(within(signals).getByTestId('home-signals-sort-newest'));
-      expect(heading()).toBe('relevantSignalsTitle:{"count":100}');
-      expect(titlesIn('relevant-signals')).toEqual([
-        'Signal 129',
-        'Signal 128',
-      ]);
+      ).toBe('showingCount:{"shown":20,"total":130}');
     });
 
     it('keeps the order when the space filter narrows the list', () => {
@@ -1164,49 +1144,47 @@ describe('HomeFeedPage', () => {
           homeSpace(),
           homeSpace({ id: 2, slug: 'hypha-energy', title: 'Hypha Energy' }),
         ],
-        signals: {
-          total: 3,
-          items: [
-            homeSignal({
-              id: 331,
-              slug: 'a',
-              title: 'Energy, old, commented today',
-              spaceSlug: 'hypha-energy',
-              spaceTitle: 'Hypha Energy',
-              createdAt: '2026-09-01T10:00:00.000Z',
-              lastCommentAt: '2026-11-15T15:00:00.000Z',
-            }),
-            homeSignal({
-              id: 332,
-              slug: 'b',
-              title: 'Energy, raised today',
-              spaceSlug: 'hypha-energy',
-              spaceTitle: 'Hypha Energy',
-              createdAt: '2026-11-15T10:00:00.000Z',
-            }),
-            homeSignal({ id: 333, slug: 'c', title: 'Hypha signal' }),
-          ],
-        },
       });
       render(<HomeFeedPage lang="en" />);
+      fireEvent.click(
+        within(widget('relevant-signals')).getByTestId(
+          'home-signals-sort-newest',
+        ),
+      );
       fireEvent.click(
         screen
           .getAllByTestId('home-space-tile')
           .find((item) => item.getAttribute('data-space') === 'hypha-energy')!,
       );
+      expect(homeSignals.asked.at(-1)).toEqual({
+        sort: 'newest',
+        spaces: ['hypha-energy'],
+      });
+    });
+
+    it('keeps the rest of Home when the signals fail to load', () => {
+      resetHomeSignals({ signals: [], error: new Error('boom') });
+      render(<HomeFeedPage lang="en" />);
       const signals = widget('relevant-signals');
+      expect(within(signals).getByRole('alert').textContent).toContain(
+        'couldNotLoad:{"section":"sectionSignals"}',
+      );
+      fireEvent.click(
+        within(within(signals).getByRole('alert')).getByRole('button'),
+      );
+      expect(homeSignals.refreshed).toBe(1);
+      expect(titlesIn('waiting-on-you')).toHaveLength(1);
+      expect(titlesIn('my-adventures').length).toBeGreaterThan(0);
       expect(
-        within(signals).getByRole('heading', { level: 2 }).textContent,
-      ).toBe('relevantSignalsTitle:{"count":2}');
-      expect(titlesIn('relevant-signals')).toEqual([
-        'Energy, old, commented today',
-        'Energy, raised today',
-      ]);
-      fireEvent.click(within(signals).getByTestId('home-signals-sort-newest'));
-      expect(titlesIn('relevant-signals')).toEqual([
-        'Energy, raised today',
-        'Energy, old, commented today',
-      ]);
+        within(widget('my-wallet')).getAllByTestId('home-wallet-row'),
+      ).toHaveLength(4);
+    });
+
+    it('does not ask for signals while the widget is hidden', () => {
+      setLayout({ ...ALTERNATE, hidden: ['relevant-signals'] });
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-widget-relevant-signals')).toBeNull();
+      expect(homeSignals.asked).toEqual([]);
     });
   });
 
@@ -1470,7 +1448,6 @@ describe('HomeFeedPage', () => {
       spaces: [],
       proposals: [],
       calls: [],
-      signals: { total: 0, items: [] },
       quests: [],
     });
     render(<HomeFeedPage lang="en" />);
@@ -1500,7 +1477,6 @@ describe('HomeFeedPage', () => {
       spaces: [],
       proposals: [],
       calls: [],
-      signals: { total: 0, items: [] },
       quests: [],
     });
     render(<HomeFeedPage lang="en" />);
