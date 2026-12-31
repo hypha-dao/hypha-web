@@ -35,12 +35,11 @@ import {
 } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 import {
-  MATRIX_MXID_IN_PLAIN_TEXT,
   chatMarkupLooksFormatted,
   chatMarkupToHtml,
-  normalizeMentionPlainBody,
-  normalizePlainTextMxidCaptureFromMatch,
+  splitPlainTextMatrixMentions,
   useMatrix,
+  usePeopleBySubs,
   usePersonBySub,
   specialistById,
   useUserPrivyIdByMatrixId,
@@ -1233,38 +1232,24 @@ function formatPersonDisplayName(p: {
   return '';
 }
 
-/**
- * Split plaintext into runs of literal text vs full Matrix MXIDs (`@local:homeserver`).
- * A naive `@(\w+)…` regex breaks on the colon inside bridged Privy locals — root cause of ugly pills.
- */
-function splitPlainTextMatrixMentions(
-  text: string,
-): Array<{ kind: 'text'; value: string } | { kind: 'mxid'; full: string }> {
-  const out: Array<
-    { kind: 'text'; value: string } | { kind: 'mxid'; full: string }
-  > = [];
-  const re = new RegExp(MATRIX_MXID_IN_PLAIN_TEXT.source, 'g');
-  let lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    const mid = normalizePlainTextMxidCaptureFromMatch(
-      m[1] ?? '',
-      text,
-      m.index,
-      m[0].length,
-    );
-    if (!mid) continue;
-    const full = `@${mid}`;
-    if (m.index > lastIndex) {
-      out.push({ kind: 'text', value: text.slice(lastIndex, m.index) });
-    }
-    out.push({ kind: 'mxid', full });
-    lastIndex = m.index + full.length;
-  }
-  if (lastIndex < text.length) {
-    out.push({ kind: 'text', value: text.slice(lastIndex) });
-  }
-  return out;
+/** Name and avatar only — never the rest of a Hypha person row. */
+function mentionPersonFromPeopleBySub(person: {
+  name: string | null;
+  surname: string | null;
+  nickname: string | null;
+  avatarUrl: string | null;
+}): {
+  name: string | null;
+  surname: string | null;
+  nickname: string | null;
+  avatarUrl: string | null;
+} {
+  return {
+    name: person.name,
+    surname: person.surname,
+    nickname: person.nickname,
+    avatarUrl: person.avatarUrl,
+  };
 }
 
 /**
@@ -1454,10 +1439,9 @@ function MxidMentionPill({
     mentionDisplayName,
     unknownMemberLabel,
   );
-  const needsProfile = needsHyphaProfileForMatrixLabel(
-    rosterVisible || mentionVisible,
-    fullMxid,
-  );
+  // Look up whenever the roster has no real name, even if the mention itself
+  // already has link text — that text can be stale.
+  const needsProfile = needsHyphaProfileForMatrixLabel(rosterVisible, fullMxid);
   const canonicalSub = needsProfile
     ? matrixUserIdToCanonicalPrivySub(fullMxid) ?? undefined
     : undefined;
@@ -1465,31 +1449,35 @@ function MxidMentionPill({
     useUserPrivyIdByMatrixId({
       matrixUserId: needsProfile && !canonicalSub ? fullMxid : undefined,
     });
-  const { person, isLoading: loadingPerson } = usePersonBySub({
-    sub: linkedSub ?? canonicalSub ?? undefined,
+  const profileSub = linkedSub ?? canonicalSub ?? undefined;
+  const { peopleBySub, isLoading: loadingPerson } = usePeopleBySubs({
+    subs: needsProfile && profileSub ? [profileSub] : [],
   });
+  const person = profileSub ? peopleBySub.get(profileSub) : undefined;
+  const fromPerson = person
+    ? formatPersonDisplayName(mentionPersonFromPeopleBySub(person))
+    : '';
 
   const immediateLabel = pickUserVisibleMemberLabel(
     fullMxid,
-    mentionVisible,
     rosterVisible,
+    mentionVisible,
   );
   const displayLabel = useMemo(() => {
     if (isHyphaBotMatrixIdentity(fullMxid, syncLabel)) {
       // Picker and chip stay "AI Agents". Specialist names are reply attribution.
       return botMentionChipText(t('agentMentionLabel'));
     }
-    const fromPerson = person ? formatPersonDisplayName(person) : '';
     const visible = pickUserVisibleMemberLabel(
       fullMxid,
       fromPerson,
-      mentionVisible,
       rosterVisible,
+      mentionVisible,
     );
     if (visible) return visible.startsWith('@') ? visible : `@${visible}`;
     return `@${unknownMemberLabel}`;
   }, [
-    person,
+    fromPerson,
     mentionVisible,
     rosterVisible,
     fullMxid,
@@ -1532,9 +1520,7 @@ export function renderTextWithMentions(
   memberUserIds: readonly string[] = [],
   options: { linkUrls?: boolean } = {},
 ): React.ReactNode[] {
-  const segments = splitPlainTextMatrixMentions(
-    normalizeMentionPlainBody(text),
-  );
+  const segments = splitPlainTextMatrixMentions(text);
   const localHandleRe = /(^|[^\w.+-])@([^\s@]{1,100}?)(?=\s|$|[.,!?;:])/g;
 
   const mapPlainFragmentWithMentionsOnly = (

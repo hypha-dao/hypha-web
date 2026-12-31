@@ -35,7 +35,6 @@ export const UNGUARDED_ACTIONS: readonly string[] = [
   'matrix/server/actions.ts::listBoundChatRoomIdsAmongAction',
   'people/server/actions.ts::getPersonById',
   'people/server/actions.ts::listTransferRecipientPeople',
-  'people/server/actions.ts::getPersonBySub',
   'people/server/actions.ts::getPeopleBySubs',
   'schedule/server/actions.ts::createScheduledItemAction',
   'schedule/server/actions.ts::updateScheduledItemAction',
