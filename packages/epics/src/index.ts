@@ -19,3 +19,4 @@ export * from './wallet';
 export * from './buy-hypha';
 export * from './space-context';
 export * from './space-quests';
+export * from './space-core-contributors';

@@ -38,6 +38,18 @@ vi.mock('../../../people/server/queries', () => ({
 vi.mock('../assert-can-edit-proposal', () => ({
   assertCanEditProposal: vi.fn(async () => undefined),
 }));
+vi.mock('../../../space-core-contributors/server/document-guards', () => ({
+  stripCoreContributorWeb3ProposalRewrite: vi.fn(
+    async ({ fields }: { fields: unknown }) => fields,
+  ),
+  assertCoreContributorDocumentDeletable: vi.fn(async () => undefined),
+}));
+vi.mock(
+  '../../../space-core-contributors/server/read-proposal-core-for-link',
+  () => ({
+    readCreationReceiptForLink: vi.fn(async () => null),
+  }),
+);
 
 import {
   createAgreementAction,

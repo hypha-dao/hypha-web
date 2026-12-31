@@ -34,4 +34,5 @@ export const DOCUMENT_LABEL_BADGE_KEYS: Partial<Record<string, string>> = {
   'Space Memory': 'labels.spaceMemory',
   'Space Context': 'labels.spaceContext',
   Quest: 'labels.quest',
+  'Core Contributor': 'labels.coreContributor',
 };

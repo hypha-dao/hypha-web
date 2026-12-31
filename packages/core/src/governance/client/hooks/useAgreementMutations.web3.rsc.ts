@@ -112,6 +112,7 @@ export const useAgreementMutationsWeb3Rpc = ({
     data: createdAgreement,
     isLoading: isLoadingAgreementFromTransaction,
     error: errorWaitAgreementFromTransaction,
+    mutate: retryWaitAgreementFromTransaction,
   } = useSWR(
     createAgreementHash ? [createAgreementHash, 'waitFor'] : null,
     async ([hash]) => {
@@ -123,6 +124,7 @@ export const useAgreementMutationsWeb3Rpc = ({
   return {
     createAgreement: createAgreementMutation,
     resetCreateAgreementMutation,
+    retryWaitAgreementFromTransaction,
     isCreatingAgreement,
     isLoadingAgreementFromTransaction,
     errorCreateAgreement,

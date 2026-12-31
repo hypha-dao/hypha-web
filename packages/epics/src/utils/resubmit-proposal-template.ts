@@ -24,6 +24,7 @@ export function getCreateRouteSegmentForProposalLabel(
 
   const labelToRoute: Record<string, string> = {
     Contribution: 'propose-contribution',
+    'Core Contributor': 'core-contributor',
     'Collective Agreement': '',
     'Space Context': 'ratify-context',
     Expenses: 'pay-for-expenses',
@@ -156,6 +157,12 @@ export function inferResubmitTemplateSegmentFromPayload(
     typeof parsed.proposeContributionForm === 'object'
   ) {
     return 'propose-contribution';
+  }
+  if (
+    parsed.coreContributorForm &&
+    typeof parsed.coreContributorForm === 'object'
+  ) {
+    return 'core-contributor';
   }
   if (
     parsed.payForExpensesForm &&

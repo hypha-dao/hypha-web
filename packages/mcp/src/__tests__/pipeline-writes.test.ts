@@ -123,7 +123,7 @@ describe('Pipeline writes: listing', () => {
     const writes = tools.filter((t) => t.annotations?.readOnlyHint === false);
     const pipeline = writes.filter((t) => t.name.includes('_deal'));
     expect(pipeline.map((t) => t.name)).toEqual([...WRITE_NAMES]);
-    expect(writes.at(-1)?.name).toBe('hypha_delete_deal');
+    expect(pipeline.at(-1)?.name).toBe('hypha_delete_deal');
     for (const t of pipeline) {
       expect(t.annotations).toEqual({
         readOnlyHint: false,

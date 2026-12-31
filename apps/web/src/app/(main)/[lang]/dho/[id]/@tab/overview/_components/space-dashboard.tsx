@@ -64,6 +64,7 @@ import { OverviewMissionWidget } from './overview-mission-widget';
 import { OverviewStatsWidget } from './overview-stats-widget';
 import { OverviewSectionHeader } from './overview-ops-chrome';
 import { OverviewQuestsWidget } from './overview-quests-widget';
+import { OverviewCoreContributorsWidget } from './overview-core-contributors-widget';
 import { OverviewTopSignalsWidget } from './overview-top-signals-widget';
 import { OverviewTreasuryStrip } from './overview-treasury-strip';
 import { OverviewUpcomingCallsWidget } from './overview-upcoming-calls-widget';
@@ -1235,6 +1236,22 @@ export function SpaceDashboard({
         />
       );
     }
+    if (section === 'core-contributors') {
+      return (
+        <OverviewCoreContributorsWidget
+          key={
+            placement === 'rail'
+              ? 'core-contributors-rail'
+              : 'core-contributors'
+          }
+          spaceSlug={spaceSlug}
+          home={home}
+          lang={locale}
+          title={overviewTitle('core-contributors')}
+          placement={placement}
+        />
+      );
+    }
     if (section === 'quests') {
       return (
         <OverviewQuestsWidget
@@ -1444,6 +1461,7 @@ export function SpaceDashboard({
               section === 'stats' ||
               section === 'upcoming-calls' ||
               section === 'quests' ||
+              section === 'core-contributors' ||
               section === 'top-signals' ||
               section === 'liquid-treasury';
             return (

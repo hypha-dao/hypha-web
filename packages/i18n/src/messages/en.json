@@ -1436,6 +1436,10 @@
       "depositFunds": {
         "title": "Deposit Funds",
         "description": "Deposit funds into your treasury by copying the treasury address or scanning the QR code."
+      },
+      "proposeCoreContributor": {
+        "title": "Propose a Core Contributor Role",
+        "description": "Propose a named core contributor role for a space member, including duration, expected compensation, and responsibilities."
       }
     }
   },
@@ -2796,7 +2800,8 @@
     "overviewSectionUpcomingCalls": "Upcoming calls",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Top signals (last 7 days)",
-    "overviewSectionLiquidTreasury": "Treasury (Version 2)"
+    "overviewSectionLiquidTreasury": "Treasury (Version 2)",
+    "overviewSectionCoreContributors": "Core contributors"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "The proposal was not created because this space is not set up on chain yet.",
@@ -2830,7 +2835,8 @@
       "changeEnergyOptimization": "Change Energy Optimization",
       "whitelistEnergySettlement": "Whitelist Energy Settlement",
       "spaceContext": "Compass",
-      "quest": "Quest"
+      "quest": "Quest",
+      "coreContributor": "Core Contributor"
     },
     "documentBadges": {
       "invite": "Invite",
@@ -3581,6 +3587,63 @@
         "percentageMin": "Percentage must be at least 0",
         "percentageMax": "Percentage must be at most 100",
         "typePercentage": "Type a percentage"
+      },
+      "coreContributor": {
+        "member": "Core contributor",
+        "roleTitle": "Role",
+        "roleTitlePlaceholder": "e.g. Community steward",
+        "duration": "Duration",
+        "durationUnit": "Unit",
+        "durationUnitPlaceholder": "Select unit",
+        "timeCommitment": "Time commitment",
+        "timeCommitmentPlaceholder": "e.g. 50",
+        "timeCommitmentHint": "The share of full-time work this role takes, as a whole percentage from 1 to 100.",
+        "frequency": "How often",
+        "frequencyPlaceholder": "Select frequency",
+        "compensationPeriod": "Compensation period",
+        "compensationPeriodPlaceholder": "Select period",
+        "compensation": "Expected compensation",
+        "compensationHint": "This is the compensation the member expects. It is recorded with the role and is not paid out when the proposal passes.",
+        "responsibilities": "Responsibilities",
+        "responsibilityPlaceholder": "Add a responsibility",
+        "addResponsibility": "Add responsibility",
+        "removeResponsibility": "Remove responsibility",
+        "durationUnits": {
+          "days": "Days",
+          "weeks": "Weeks",
+          "months": "Months",
+          "years": "Years"
+        },
+        "frequencies": {
+          "weekly": "Weekly",
+          "monthly": "Monthly",
+          "quarterly": "Quarterly",
+          "annually": "Annually",
+          "one_time": "One time"
+        },
+        "periods": {
+          "week": "Per week",
+          "month": "Per month",
+          "quarter": "Per quarter",
+          "year": "Per year",
+          "one_time": "One-time amount"
+        },
+        "errors": {
+          "roleTitleRequired": "Please name the role.",
+          "durationRequired": "Please enter a duration.",
+          "durationWhole": "Duration must be a whole number.",
+          "durationMin": "Duration must be at least 1.",
+          "durationUnitRequired": "Please choose a duration unit.",
+          "timeCommitmentRequired": "Please enter a time commitment.",
+          "timeCommitmentNumber": "Time commitment must be a number.",
+          "timeCommitmentWhole": "Time commitment must be a whole number.",
+          "timeCommitmentMin": "Time commitment must be at least 1%.",
+          "timeCommitmentMax": "Time commitment must be 100% or less.",
+          "frequencyRequired": "Please choose how often compensation is paid.",
+          "periodRequired": "Please choose the period this compensation covers.",
+          "responsibilityRequired": "Please add a responsibility.",
+          "responsibilitiesMin": "Add at least one responsibility."
+        }
       }
     },
     "createActionForms": {
@@ -6208,7 +6271,16 @@
     "liquidTreasuryEmptyTitle": "No liquid funds yet",
     "liquidTreasuryEmptyBody": "USDC, EURC, and ETH holdings will appear here once this space has liquid treasury assets.",
     "liquidTreasurySeeMore": "See more",
-    "liquidTreasuryError": "Treasury did not load."
+    "liquidTreasuryError": "Treasury did not load.",
+    "coreContributorsTitle": "Core contributors",
+    "coreContributorsSeeMore": "See more",
+    "coreContributorsOpen": "Open role",
+    "coreContributorsLastUpdate": "Last update {when}",
+    "coreContributorsEmpty": "No core contributors yet",
+    "coreContributorsEmptyBody": "When a Core Contributor proposal is accepted, the member appears here with their role.",
+    "coreContributorsCreate": "Propose a role",
+    "coreContributorsSeeAgreements": "See agreements",
+    "coreContributorsError": "Core contributors did not load."
   },
   "Landing": {
     "brand": "Hypha",
@@ -6706,7 +6778,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Read spaces",
-          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass, Pipeline, and your Messages (direct, spaces, ecosystems, network). Your profile: name, picture and wallet address.",
+          "covers": "Space details, members, proposals, your votes, signals and discussions, quests, Compass, Pipeline, core contributors, and your Messages (direct, spaces, ecosystems, network). Your profile: name, picture and wallet address.",
           "help": "What it reads is sent to the provider of the AI app."
         },
         "agreementsVote": {
@@ -6744,6 +6816,12 @@
           "covers": "Create, edit and delete Pipeline opportunities.",
           "help": "Writes in your name, in the spaces below. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can create, edit and delete Pipeline opportunities in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+        },
+        "coreContributorsWrite": {
+          "title": "Write contributor updates",
+          "covers": "Post activity updates on your own core contributor page.",
+          "help": "Writes in your name, in the spaces below. Posts cannot be edited or removed. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can post core contributor activity updates in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
         "offlineAccess": {
           "title": "Stay connected",
@@ -7263,6 +7341,76 @@
     "loadFailed": {
       "title": "This page could not be loaded",
       "help": "Please try again in a moment."
+    }
+  },
+  "CoreContributor": {
+    "roleTitle": "Role",
+    "duration": "Duration",
+    "durationValue": "{value} {unit}",
+    "durationUnits": {
+      "days": "Days",
+      "weeks": "Weeks",
+      "months": "Months",
+      "years": "Years"
+    },
+    "term": "Term",
+    "termRange": "{start} – {end}",
+    "termPending": "Starts when the proposal is accepted",
+    "timeCommitment": "Time commitment",
+    "timeCommitmentValue": "{value}%",
+    "frequency": "How often",
+    "frequencies": {
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "quarterly": "Quarterly",
+      "annually": "Annually",
+      "one_time": "One time"
+    },
+    "compensationPeriod": "Compensation period",
+    "periods": {
+      "week": "Per week",
+      "month": "Per month",
+      "quarter": "Per quarter",
+      "year": "Per year",
+      "one_time": "One-time amount"
+    },
+    "compensation": "Expected compensation",
+    "payoutRow": "{amount} {token}",
+    "responsibilities": "Responsibilities",
+    "proposalRole": "Proposed role",
+    "nominee": "Nominee",
+    "backToOverview": "Back to overview",
+    "backToList": "Back to core contributors",
+    "pageTitle": "Core contributors",
+    "filterLabel": "Role status",
+    "filterActive": "Active",
+    "filterPast": "Past",
+    "filterAll": "All",
+    "emptyActive": "No active core contributors.",
+    "emptyPast": "No past core contributor roles.",
+    "emptyAll": "No core contributors.",
+    "listLoadError": "Core contributors could not be loaded.",
+    "roleHistory": "Role history",
+    "notFound": "This core contributor was not found.",
+    "loadError": "This core contributor could not be loaded.",
+    "retry": "Retry",
+    "noRoles": "No roles recorded for this member.",
+    "detailIntro": "{name} holds this core contributor role in the space.",
+    "viewProposal": "View proposal",
+    "showDetails": "Show details",
+    "hideDetails": "Hide details",
+    "activity": {
+      "title": "Activity",
+      "empty": "No updates yet.",
+      "aiAgent": "AI agent",
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
+    "statuses": {
+      "proposed": "Proposed",
+      "active": "Active",
+      "rejected": "Rejected",
+      "expired": "Ended"
     }
   }
 }

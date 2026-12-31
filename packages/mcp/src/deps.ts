@@ -77,6 +77,12 @@ import type {
   ListDealsData,
   GetDealInput,
   DealDetail,
+  ListCoreContributorsInput,
+  ListCoreContributorsData,
+  ListCoreContributorUpdatesInput,
+  ListCoreContributorUpdatesData,
+  PostCoreContributorUpdateInput,
+  PostedCoreContributorUpdate,
   GetPipelineConfigInput,
   PipelineConfigDetail,
   WriteDealInput,
@@ -296,6 +302,18 @@ export type McpFeatures = {
     input: DeleteDealInput,
     caller: UserCaller,
   ): Promise<{ ok: true; data: DeletedDeal } | Failure>;
+  listCoreContributors(
+    input: ListCoreContributorsInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListCoreContributorsData } | Failure>;
+  listCoreContributorUpdates(
+    input: ListCoreContributorUpdatesInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: ListCoreContributorUpdatesData } | Failure>;
+  postCoreContributorUpdate(
+    input: PostCoreContributorUpdateInput,
+    caller: UserCaller,
+  ): Promise<{ ok: true; data: PostedCoreContributorUpdate } | Failure>;
 };
 
 /** The allow-listed fields of the one log line per tool call (see `log.ts`). */
@@ -368,6 +386,8 @@ export type McpDeps = {
   pipelineUrl(spaceSlug: string): string;
   /** Link to one Pipeline opportunity. */
   dealUrl(spaceSlug: string, dealId: number): string;
+  /** Link to a core contributor's detail page in a space. */
+  coreContributorUrl(spaceSlug: string, personSlug: string): string;
   /** Link to the Compass propose form in Hypha, optionally with sections preselected. */
   compassProposeUrl(spaceSlug: string, sectionKeys?: readonly string[]): string;
   log(entry: ToolCallLog): void;

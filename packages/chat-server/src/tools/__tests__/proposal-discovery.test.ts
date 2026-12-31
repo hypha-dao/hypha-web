@@ -4,6 +4,7 @@ import {
   pickOptionalDiscoveryPrompts,
   orderFieldsForDiscovery,
   buildResubmitPayload,
+  validatePrepareInput,
 } from '../proposal-catalog';
 import { buildGuidanceResponse } from '../proposal-guidance';
 
@@ -258,6 +259,160 @@ describe('proposal discovery — issue_new_token', () => {
     const keys = prompts.map((field) => field.key);
     expect(keys).not.toContain('max_supply');
     expect(keys).not.toContain('quorum_percent');
+  });
+
+  it('maps Core Contributor fields into coreContributorForm resubmit payload', () => {
+    const entry = getProposalCatalogEntry('core_contributor')!;
+    expect(entry.documentLabel).toBe('Core Contributor');
+    expect(entry.templateSegment).toBe('core-contributor');
+    const payload = buildResubmitPayload(entry, {
+      proposal_type: 'core_contributor',
+      space_slug: 'test-space',
+      title: 'Core Contributor',
+      description: 'Propose a steward role.',
+      proposal_fields: {
+        recipient: '0x1111111111111111111111111111111111111111',
+        role_title: 'Community steward',
+        duration_value: 6,
+        duration_unit: 'months',
+        time_commitment_percent: 50,
+        compensation_period: 'month',
+        payouts: [
+          {
+            amount: '500',
+            token: '0x2222222222222222222222222222222222222222',
+          },
+        ],
+        responsibilities: ['Host weekly calls', 'Onboard members'],
+      },
+    });
+    expect(payload.coreContributorForm).toEqual({
+      recipient: '0x1111111111111111111111111111111111111111',
+      roleTitle: 'Community steward',
+      durationValue: 6,
+      durationUnit: 'months',
+      timeCommitmentPercent: 50,
+      compensationPeriod: 'month',
+      payouts: [
+        { amount: '500', token: '0x2222222222222222222222222222222222222222' },
+      ],
+      responsibilities: [
+        { text: 'Host weekly calls' },
+        { text: 'Onboard members' },
+      ],
+    });
+  });
+
+  it('parses a Core Contributor payouts JSON string and rejects garbage', () => {
+    const entry = getProposalCatalogEntry('core_contributor')!;
+    const parsed = buildResubmitPayload(entry, {
+      proposal_type: 'core_contributor',
+      space_slug: 'test-space',
+      title: 'Core Contributor',
+      description: 'Propose a steward role.',
+      proposal_fields: {
+        recipient: '0x1111111111111111111111111111111111111111',
+        payouts:
+          '[{"amount":"500","token":"0x2222222222222222222222222222222222222222"}]',
+      },
+    });
+    expect(parsed.coreContributorForm).toEqual({
+      recipient: '0x1111111111111111111111111111111111111111',
+      payouts: [
+        {
+          amount: '500',
+          token: '0x2222222222222222222222222222222222222222',
+        },
+      ],
+    });
+
+    const rejected = buildResubmitPayload(entry, {
+      proposal_type: 'core_contributor',
+      space_slug: 'test-space',
+      title: 'Core Contributor',
+      description: 'Propose a steward role.',
+      proposal_fields: {
+        recipient: '0x1111111111111111111111111111111111111111',
+        payouts: 'not-json',
+      },
+    });
+    expect(rejected.coreContributorForm).toEqual({
+      recipient: '0x1111111111111111111111111111111111111111',
+    });
+  });
+
+  describe('Core Contributor time commitment', () => {
+    const entry = getProposalCatalogEntry('core_contributor')!;
+    const prepare = (proposal_fields: Record<string, unknown>) => ({
+      proposal_type: 'core_contributor',
+      space_slug: 'test-space',
+      title: 'Core Contributor',
+      description: 'Propose a steward role.',
+      proposal_fields,
+    });
+
+    it('is an optional percent field in the basics section', () => {
+      const field = entry.optionalFields.find(
+        (item) => item.key === 'time_commitment_percent',
+      );
+      expect(field).toMatchObject({
+        required: false,
+        fieldType: 'percent',
+        formSection: 'basics',
+      });
+      expect(entry.requiredFields.map((item) => item.key)).not.toContain(
+        'time_commitment_percent',
+      );
+    });
+
+    it('stays valid without it, so a client that never sends it keeps working', () => {
+      const input = prepare({ role_title: 'Community steward' });
+      expect(validatePrepareInput(entry, input)).toBeNull();
+      const form = buildResubmitPayload(entry, input)
+        .coreContributorForm as Record<string, unknown>;
+      expect(form).toEqual({ roleTitle: 'Community steward' });
+      expect(Object.keys(form)).not.toContain('timeCommitmentPercent');
+    });
+
+    it.each([
+      [1, 1],
+      [100, 100],
+      ['1', 1],
+      ['100', 100],
+    ])('accepts %j and fills the form with %s', (given, expected) => {
+      const input = prepare({ time_commitment_percent: given });
+      expect(validatePrepareInput(entry, input)).toBeNull();
+      expect(buildResubmitPayload(entry, input).coreContributorForm).toEqual({
+        timeCommitmentPercent: expected,
+      });
+    });
+
+    it.each([[0], [101], [-5], [50.5], ['50.5'], ['abc'], ['50%'], [true]])(
+      'refuses %j and never puts it in the form',
+      (given) => {
+        const input = prepare({
+          role_title: 'Community steward',
+          time_commitment_percent: given,
+        });
+        expect(validatePrepareInput(entry, input)).toBe(
+          'time_commitment_percent must be a whole number from 1 to 100.',
+        );
+        expect(buildResubmitPayload(entry, input).coreContributorForm).toEqual({
+          roleTitle: 'Community steward',
+        });
+      },
+    );
+
+    it.each([[null], ['']])('reads %j as not given', (given) => {
+      const input = prepare({
+        role_title: 'Community steward',
+        time_commitment_percent: given,
+      });
+      expect(validatePrepareInput(entry, input)).toBeNull();
+      expect(buildResubmitPayload(entry, input).coreContributorForm).toEqual({
+        roleTitle: 'Community steward',
+      });
+    });
   });
 
   it('maps token fields into issueNewTokenForm resubmit payload', () => {

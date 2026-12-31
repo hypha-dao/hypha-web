@@ -130,6 +130,7 @@ export const FormVoting = ({
   dbSpacesForUpdateTokenResubmit,
   isOwnershipTokenForUpdateTokenResubmit,
   readOnly = false,
+  blockResubmit = false,
 }: {
   unity: number;
   quorum: number;
@@ -175,6 +176,8 @@ export const FormVoting = ({
   isOwnershipTokenForUpdateTokenResubmit?: boolean;
   /** No vote, withdraw or resubmit controls (white-label pages). Off by default. */
   readOnly?: boolean;
+  /** Hide Resubmit while template data for this proposal type is not ready. */
+  blockResubmit?: boolean;
 }) => {
   const tCommon = useTranslations('Common');
   const tSpaces = useTranslations('Spaces');
@@ -707,7 +710,8 @@ export const FormVoting = ({
             readOnly ||
             getCreateRouteSegmentForProposalLabel(label) ===
               'issue-new-token' ||
-            label === 'Quest'
+            label === 'Quest' ||
+            blockResubmit
           }
         />
       )}

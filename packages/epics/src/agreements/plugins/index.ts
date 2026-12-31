@@ -1,4 +1,5 @@
 export * from './propose-contribution/plugin';
+export * from './core-contributor/plugin';
 export * from './pay-for-expenses/plugin';
 export * from './deploy-funds/plugin';
 export * from './airdrop/plugin';

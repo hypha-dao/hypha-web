@@ -71,6 +71,7 @@ export type ResubmitProposalSessionPayload = {
   deployFundsForm?: Record<string, unknown>;
   proposeContributionForm?: Record<string, unknown>;
   payForExpensesForm?: Record<string, unknown>;
+  coreContributorForm?: Record<string, unknown>;
   applied?: boolean;
   redeemResubmit?: {
     token: string;
@@ -312,6 +313,10 @@ export const useResubmitProposalData = <
             ...(parsed.payForExpensesForm &&
             typeof parsed.payForExpensesForm === 'object'
               ? (parsed.payForExpensesForm as Record<string, unknown>)
+              : {}),
+            ...(parsed.coreContributorForm &&
+            typeof parsed.coreContributorForm === 'object'
+              ? (parsed.coreContributorForm as Record<string, unknown>)
               : {}),
           } as T,
           {
@@ -706,6 +711,32 @@ export const useResubmitProposalData = <
           }
         }
 
+        const coreContributorInj = parsed.coreContributorForm;
+        if (coreContributorInj && typeof coreContributorInj === 'object') {
+          const cc = coreContributorInj as Record<string, unknown>;
+          const setCc = (key: string, val: unknown) => {
+            if (val === undefined) return;
+            form.setValue(key as any, val as any, {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
+          };
+          setCc('recipient', cc.recipient);
+          setCc('roleTitle', cc.roleTitle);
+          setCc('durationValue', cc.durationValue);
+          setCc('durationUnit', cc.durationUnit);
+          // A role saved before time commitment existed carries none: the
+          // field stays empty, with no error until the member edits or submits.
+          if (cc.timeCommitmentPercent != null) {
+            setCc('timeCommitmentPercent', cc.timeCommitmentPercent);
+          }
+          setCc('compensationPeriod', cc.compensationPeriod);
+          if (Array.isArray(cc.payouts)) setCc('payouts', cc.payouts);
+          if (Array.isArray(cc.responsibilities)) {
+            setCc('responsibilities', cc.responsibilities);
+          }
+        }
+
         if (issueInj && typeof issueInj === 'object') {
           const ink = issueInj as Record<string, unknown>;
           const setIssue = (key: string, val: unknown) => {
@@ -901,6 +932,26 @@ export const useResubmitProposalData = <
         }
         if (parsed.spaceReceiveLegs?.length) {
           fieldsToTrigger.push('spaceReceiveLegs');
+        }
+        if (
+          parsed.coreContributorForm &&
+          typeof parsed.coreContributorForm === 'object'
+        ) {
+          fieldsToTrigger.push(
+            'recipient',
+            'roleTitle',
+            'durationValue',
+            'durationUnit',
+            'compensationPeriod',
+            'payouts',
+            'responsibilities',
+          );
+          if (
+            (parsed.coreContributorForm as Record<string, unknown>)
+              .timeCommitmentPercent != null
+          ) {
+            fieldsToTrigger.push('timeCommitmentPercent');
+          }
         }
         form.trigger(fieldsToTrigger as any[]);
 

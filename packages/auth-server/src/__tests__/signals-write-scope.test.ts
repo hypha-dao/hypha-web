@@ -31,12 +31,14 @@ describe('signals:write in the scope vocabulary', () => {
       'spaces:create',
       'compass:write',
       'pipeline:write',
+      'core-contributors:write',
     ]);
     expect(SCOPES_REQUIRING_SPACES_READ).toEqual([
       'signals:write',
       'quests:write',
       'compass:write',
       'pipeline:write',
+      'core-contributors:write',
     ]);
   });
 
@@ -79,6 +81,7 @@ describe('allowed scopes per channel', () => {
       'quests:write',
       'compass:write',
       'pipeline:write',
+      'core-contributors:write',
     ]);
   });
 
@@ -100,7 +103,8 @@ describe('allowed scopes per channel', () => {
           s !== 'signals:write' &&
           s !== 'quests:write' &&
           s !== 'compass:write' &&
-          s !== 'pipeline:write',
+          s !== 'pipeline:write' &&
+          s !== 'core-contributors:write',
       ).sort(),
     );
   });
