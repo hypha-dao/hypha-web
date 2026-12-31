@@ -12,6 +12,7 @@ import {
   findPeopleBySubs,
   listPayablePeople,
 } from './queries';
+import { requireSignedInPerson } from './require-signed-in-person';
 
 export async function getPersonById(
   { id }: GetPersonByIdInput,
@@ -32,6 +33,7 @@ export async function getPersonBySub(
   { sub }: GetPersonBySubInput,
   { authToken }: { authToken?: string },
 ) {
+  await requireSignedInPerson(authToken, { db });
   if (!sub) {
     return null;
   }

@@ -2778,6 +2778,21 @@ describe('previewForInboxDisplay', () => {
       'Hey ready for the call?',
     );
   });
+
+  it('keeps invalid <@foo> angle brackets in the inbox line', () => {
+    expect(previewForInboxDisplay('see <@foo> please')).toBe(
+      'see <@foo> please',
+    );
+  });
+
+  it('still names a valid <@user:server> mention', () => {
+    const names = new Map<string, string>([
+      [GERARDO.toLowerCase(), 'Gerardo Roza'],
+    ]);
+    expect(previewForInboxDisplay(`Hey <${GERARDO}> ready?`, names)).toBe(
+      'Hey @Gerardo Roza ready?',
+    );
+  });
 });
 
 describe('senderFirstName', () => {

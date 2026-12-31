@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ChatMessageRichText,
   parseSimpleMatrixHtml,
@@ -89,5 +89,73 @@ describe('parseSimpleMatrixHtml', () => {
     expect(getByTestId('auto-link').getAttribute('href')).toBe(
       'https://example.com/bare',
     );
+  });
+
+  it('turns a matrix.to user permalink into a mention, using the link text as the name', () => {
+    const { getByTestId, container } = render(
+      <ChatMessageRichText
+        html='<a href="https://matrix.to/#/@prod_privy_did_privy_ada:hs">Marieke Post</a> please review'
+        transformMentionLink={(matrixUserId, displayText) => (
+          <span data-testid="mention-pill">
+            {matrixUserId}:{displayText}
+          </span>
+        )}
+      />,
+    );
+
+    expect(getByTestId('mention-pill').textContent).toBe(
+      '@prod_privy_did_privy_ada:hs:Marieke Post',
+    );
+    expect(container.querySelector('a')).toBeNull();
+  });
+
+  it('turns a percent-encoded matrix.to user permalink into a mention', () => {
+    const { getByTestId } = render(
+      <ChatMessageRichText
+        html='<a href="https://matrix.to/#/%40prod_privy_did_privy_ada%3Ahs">@Ada</a>'
+        transformMentionLink={(matrixUserId, displayText) => (
+          <span data-testid="mention-pill">
+            {matrixUserId}:{displayText}
+          </span>
+        )}
+      />,
+    );
+
+    expect(getByTestId('mention-pill').textContent).toBe(
+      '@prod_privy_did_privy_ada:hs:@Ada',
+    );
+  });
+
+  it('leaves a non-user matrix.to link as a normal anchor', () => {
+    const { container, queryByTestId } = render(
+      <ChatMessageRichText
+        html='<a href="https://matrix.to/#/!room:hs">room</a>'
+        transformMentionLink={() => <span data-testid="mention-pill" />}
+      />,
+    );
+
+    expect(queryByTestId('mention-pill')).toBeNull();
+    expect(
+      container.querySelector('a[href="https://matrix.to/#/!room:hs"]'),
+    ).toBeTruthy();
+  });
+
+  it('keeps a spoiler inside a mention link instead of turning it into a pill', () => {
+    const transformMentionLink = vi.fn();
+    const { getByRole, queryByTestId } = render(
+      <ChatMessageRichText
+        html='<a href="https://matrix.to/#/@alice:example.org"><strong><span data-mx-spoiler>hidden-label</span></strong></a>'
+        transformMentionLink={transformMentionLink}
+      />,
+    );
+
+    expect(transformMentionLink).not.toHaveBeenCalled();
+    expect(queryByTestId('mention-pill')).toBeNull();
+    const spoiler = getByRole('button');
+    expect(spoiler.textContent).toBe('hidden-label');
+    expect(spoiler.className).toContain('blur-sm');
+    fireEvent.click(spoiler);
+    expect(spoiler.className).not.toContain('blur-sm');
+    expect(spoiler.textContent).toBe('hidden-label');
   });
 });
