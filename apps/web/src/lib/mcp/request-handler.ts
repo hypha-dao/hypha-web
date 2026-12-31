@@ -72,6 +72,7 @@ export type McpRequestDeps = {
   compassProposeUrl(spaceSlug: string, sectionKeys?: readonly string[]): string;
   pipelineUrl(spaceSlug: string): string;
   dealUrl(spaceSlug: string, dealId: number): string;
+  coreContributorUrl(spaceSlug: string, personSlug: string): string;
   slot?: RateSlot;
   /** Test seam: the issuer's key set. */
   keys?: AuthorizeDeps['keys'];
@@ -402,6 +403,7 @@ export function createMcpRequestHandlers(deps: McpRequestDeps) {
           compassProposeUrl: deps.compassProposeUrl,
           pipelineUrl: deps.pipelineUrl,
           dealUrl: deps.dealUrl,
+          coreContributorUrl: deps.coreContributorUrl,
           log: deps.log ?? consoleLogger,
           deadlineMs: deps.deadlineMs,
           clientId: authorized.clientId,

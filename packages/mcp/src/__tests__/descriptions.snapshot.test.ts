@@ -50,6 +50,8 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_get_pipeline_config',
       'hypha_list_deals',
       'hypha_get_deal',
+      'hypha_list_core_contributors',
+      'hypha_list_core_contributor_updates',
     ]);
   });
 
@@ -81,8 +83,9 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_create_deal',
       'hypha_update_deal',
       'hypha_delete_deal',
+      'hypha_post_core_contributor_update',
     ]);
-    expect(names).toHaveLength(42);
+    expect(names).toHaveLength(45);
   });
 
   it('with writes off, every tool is read-only and closed-world', async () => {
@@ -158,6 +161,9 @@ describe('tools/list is the reviewed text, in the fixed order', () => {
       'hypha_create_deal',
       'hypha_update_deal',
       'hypha_delete_deal',
+      'hypha_list_core_contributors',
+      'hypha_list_core_contributor_updates',
+      'hypha_post_core_contributor_update',
     ]) {
       expect(tools.find((t) => t.name === name)?.description, name).toMatch(
         /never guess a slug/i,

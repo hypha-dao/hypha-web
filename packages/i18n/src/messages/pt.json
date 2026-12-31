@@ -1507,6 +1507,63 @@
         "spaceFallback": "space",
         "spaceLogoAlt": "{name} logo",
         "tokenAlt": "Token"
+      },
+      "coreContributor": {
+        "member": "Contribuidor principal",
+        "roleTitle": "Função",
+        "roleTitlePlaceholder": "ex. Guardião da comunidade",
+        "duration": "Duração",
+        "durationUnit": "Unidade",
+        "durationUnitPlaceholder": "Selecionar unidade",
+        "timeCommitment": "Dedicação de tempo",
+        "timeCommitmentPlaceholder": "ex. 50",
+        "timeCommitmentHint": "A parte de um tempo inteiro que esta função ocupa, em percentagem inteira de 1 a 100.",
+        "frequency": "Com que frequência",
+        "frequencyPlaceholder": "Selecionar frequência",
+        "compensationPeriod": "Período da compensação",
+        "compensationPeriodPlaceholder": "Selecionar período",
+        "compensation": "Compensação esperada",
+        "compensationHint": "Esta é a compensação que o membro espera. Fica registada com a função e não é paga quando a proposta é aprovada.",
+        "responsibilities": "Responsabilidades",
+        "responsibilityPlaceholder": "Adicionar uma responsabilidade",
+        "addResponsibility": "Adicionar responsabilidade",
+        "removeResponsibility": "Remover responsabilidade",
+        "durationUnits": {
+          "days": "Dias",
+          "weeks": "Semanas",
+          "months": "Meses",
+          "years": "Anos"
+        },
+        "frequencies": {
+          "weekly": "Semanal",
+          "monthly": "Mensal",
+          "quarterly": "Trimestral",
+          "annually": "Anual",
+          "one_time": "Uma vez"
+        },
+        "periods": {
+          "week": "Por semana",
+          "month": "Por mês",
+          "quarter": "Por trimestre",
+          "year": "Por ano",
+          "one_time": "Valor único"
+        },
+        "errors": {
+          "roleTitleRequired": "Dê um nome à função.",
+          "durationRequired": "Introduza uma duração.",
+          "durationWhole": "A duração deve ser um número inteiro.",
+          "durationMin": "A duração deve ser pelo menos 1.",
+          "durationUnitRequired": "Escolha uma unidade de duração.",
+          "timeCommitmentRequired": "Introduza uma dedicação de tempo.",
+          "timeCommitmentNumber": "A dedicação de tempo deve ser um número.",
+          "timeCommitmentWhole": "A dedicação de tempo deve ser um número inteiro.",
+          "timeCommitmentMin": "A dedicação de tempo deve ser pelo menos 1%.",
+          "timeCommitmentMax": "A dedicação de tempo deve ser no máximo 100%.",
+          "frequencyRequired": "Escolha com que frequência a compensação é paga.",
+          "periodRequired": "Escolha o período que esta compensação cobre.",
+          "responsibilityRequired": "Adicione uma responsabilidade.",
+          "responsibilitiesMin": "Adicione pelo menos uma responsabilidade."
+        }
       }
     },
     "labels": {
@@ -1539,7 +1596,8 @@
       "changeEnergyOptimization": "Alterar otimização de energia",
       "whitelistEnergySettlement": "Whitelist de liquidação de energia",
       "spaceContext": "Bússola",
-      "quest": "Missão"
+      "quest": "Missão",
+      "coreContributor": "Contribuidor principal"
     },
     "documentBadges": {
       "invite": "Convite",
@@ -2406,6 +2464,10 @@
       "depositFunds": {
         "title": "Depositar fundos",
         "description": "Deposite fundos em seu tesouro copiando o endereço do tesouro ou digitalizando o código QR."
+      },
+      "proposeCoreContributor": {
+        "title": "Propor uma função de contribuidor principal",
+        "description": "Proponha uma função nomeada de contribuidor principal para um membro, incluindo duração, compensação esperada e responsabilidades."
       }
     }
   },
@@ -3193,7 +3255,8 @@
     "overviewSectionUpcomingCalls": "Chamadas próximas",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Sinais em destaque (últimos 7 dias)",
-    "overviewSectionLiquidTreasury": "Tesouraria (versão 2)"
+    "overviewSectionLiquidTreasury": "Tesouraria (versão 2)",
+    "overviewSectionCoreContributors": "Contribuidores principais"
   },
   "ProposalDetails": {
     "investment": {
@@ -6382,7 +6445,16 @@
     "liquidTreasuryEmptyTitle": "Ainda não há fundos líquidos",
     "liquidTreasuryEmptyBody": "Saldos de USDC, EURC e ETH aparecem aqui quando este espaço tiver ativos líquidos na tesouraria.",
     "liquidTreasurySeeMore": "Ver mais",
-    "liquidTreasuryError": "O tesouro não carregou."
+    "liquidTreasuryError": "O tesouro não carregou.",
+    "coreContributorsTitle": "Contribuidores principais",
+    "coreContributorsSeeMore": "Ver mais",
+    "coreContributorsOpen": "Abrir função",
+    "coreContributorsLastUpdate": "Última atualização {when}",
+    "coreContributorsEmpty": "Ainda sem contribuidores principais",
+    "coreContributorsEmptyBody": "Quando uma proposta de contribuidor principal é aceite, o membro aparece aqui com a função.",
+    "coreContributorsCreate": "Propor uma função",
+    "coreContributorsSeeAgreements": "Ver acordos",
+    "coreContributorsError": "Os contribuidores principais não carregaram."
   },
   "Landing": {
     "brand": "Hypha",
@@ -6894,7 +6966,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Ler espaços",
-          "covers": "Detalhes do espaço, membros, propostas, os seus votos, sinais e conversas, quests, Compass, Pipeline e as suas Mensagens (directas, espaços, ecossistemas, rede). O seu perfil: nome, fotografia e endereço da wallet.",
+          "covers": "Detalhes do espaço, membros, propostas, os seus votos, sinais e conversas, quests, Compass, Pipeline, colaboradores principais e as suas Mensagens (directas, espaços, ecossistemas, rede). O seu perfil: nome, fotografia e endereço da wallet.",
           "help": "O que lê é enviado ao fornecedor da app de IA."
         },
         "agreementsVote": {
@@ -6932,6 +7004,12 @@
           "covers": "Criar, editar e eliminar oportunidades de Pipeline.",
           "help": "Escreve em seu nome, nos espaços abaixo. Só fica selecionado se o marcar.",
           "warning": "O Hypha não aprovou esta app. Se permitir, ela pode criar, editar e eliminar oportunidades de Pipeline em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
+        },
+        "coreContributorsWrite": {
+          "title": "Escrever atualizações",
+          "covers": "Publicar atualizações de atividade na sua própria página de colaborador principal.",
+          "help": "Escreve em seu nome, nos espaços abaixo. As publicações não podem ser editadas nem removidas. Só fica selecionado se o marcar.",
+          "warning": "O Hypha não aprovou esta app. Se permitir, ela pode publicar atualizações de atividade de colaborador principal em seu nome nos espaços abaixo. Permita apenas se confiar nesta app e a tiver iniciado você mesmo."
         },
         "offlineAccess": {
           "title": "Manter a ligação",
@@ -7451,6 +7529,76 @@
     "loadFailed": {
       "title": "Não foi possível carregar esta página",
       "help": "Tente de novo daqui a pouco."
+    }
+  },
+  "CoreContributor": {
+    "roleTitle": "Função",
+    "duration": "Duração",
+    "durationValue": "{value} {unit}",
+    "durationUnits": {
+      "days": "Dias",
+      "weeks": "Semanas",
+      "months": "Meses",
+      "years": "Anos"
+    },
+    "term": "Mandato",
+    "termRange": "{start} – {end}",
+    "termPending": "Começa quando a proposta é aceite",
+    "timeCommitment": "Dedicação de tempo",
+    "timeCommitmentValue": "{value}%",
+    "frequency": "Com que frequência",
+    "frequencies": {
+      "weekly": "Semanal",
+      "monthly": "Mensal",
+      "quarterly": "Trimestral",
+      "annually": "Anual",
+      "one_time": "Uma vez"
+    },
+    "compensationPeriod": "Período da compensação",
+    "periods": {
+      "week": "Por semana",
+      "month": "Por mês",
+      "quarter": "Por trimestre",
+      "year": "Por ano",
+      "one_time": "Valor único"
+    },
+    "compensation": "Compensação esperada",
+    "payoutRow": "{amount} {token}",
+    "responsibilities": "Responsabilidades",
+    "proposalRole": "Função proposta",
+    "nominee": "Pessoa nomeada",
+    "backToOverview": "Voltar à visão geral",
+    "backToList": "Voltar aos contribuidores principais",
+    "pageTitle": "Contribuidores principais",
+    "filterLabel": "Estado da função",
+    "filterActive": "Ativos",
+    "filterPast": "Anteriores",
+    "filterAll": "Todos",
+    "emptyActive": "Nenhum contribuidor principal ativo.",
+    "emptyPast": "Nenhuma função anterior de contribuidor principal.",
+    "emptyAll": "Nenhum contribuidor principal.",
+    "listLoadError": "Não foi possível carregar os contribuidores principais.",
+    "roleHistory": "Histórico de funções",
+    "notFound": "Este contribuidor principal não foi encontrado.",
+    "loadError": "Não foi possível carregar este contribuidor principal.",
+    "retry": "Tentar de novo",
+    "noRoles": "Não há funções registadas para este membro.",
+    "detailIntro": "{name} ocupa esta função de contribuidor principal no espaço.",
+    "viewProposal": "Ver proposta",
+    "showDetails": "Mostrar detalhes",
+    "hideDetails": "Ocultar detalhes",
+    "activity": {
+      "title": "Atividade",
+      "empty": "Ainda não há atualizações.",
+      "aiAgent": "Agente de IA",
+      "today": "Hoje",
+      "yesterday": "Ontem"
+    },
+    "statuses": {
+      "proposed": "Proposto",
+      "active": "Ativo",
+      "rejected": "Rejeitado",
+      "expired": "Terminado"
     }
   }
 }

@@ -1596,6 +1596,10 @@
       "depositFunds": {
         "title": "Уплати средства",
         "description": "Уплатете средства во вашиот трезор со копирање на адресата на трезорот или со скенирање на QR-кодот."
+      },
+      "proposeCoreContributor": {
+        "title": "Предложи улога на главен соработник",
+        "description": "Предложи именувана улога на главен соработник за член, со времетраење, очекуван надомест и одговорности."
       }
     }
   },
@@ -2956,7 +2960,8 @@
     "overviewSectionUpcomingCalls": "Претстојни повици",
     "overviewSectionQuests": "Квестови",
     "overviewSectionTopSignals": "Врвни сигнали (последни 7 дена)",
-    "overviewSectionLiquidTreasury": "Ризница (верзија 2)"
+    "overviewSectionLiquidTreasury": "Ризница (верзија 2)",
+    "overviewSectionCoreContributors": "Главни соработници"
   },
   "AgreementFlow": {
     "spaceNotOnChain": "Предлогот не е креиран бидејќи овој простор сè уште не е поставен на блокчејнот.",
@@ -2990,7 +2995,8 @@
       "changeEnergyOptimization": "Промени енергетска оптимизација",
       "whitelistEnergySettlement": "Whitelist на енергетско порамнување",
       "spaceContext": "Компас",
-      "quest": "Мисија"
+      "quest": "Мисија",
+      "coreContributor": "Главен соработник"
     },
     "documentBadges": {
       "invite": "Покана",
@@ -3741,6 +3747,63 @@
         "percentageMin": "Процентот мора да биде најмалку 0",
         "percentageMax": "Процентот мора да биде најмногу 100",
         "typePercentage": "Внесете процент"
+      },
+      "coreContributor": {
+        "member": "Главен соработник",
+        "roleTitle": "Улога",
+        "roleTitlePlaceholder": "на пр. Стевард на заедницата",
+        "duration": "Времетраење",
+        "durationUnit": "Единица",
+        "durationUnitPlaceholder": "Избери единица",
+        "timeCommitment": "Временски ангажман",
+        "timeCommitmentPlaceholder": "на пр. 50",
+        "timeCommitmentHint": "Делот од полно работно време што го зафаќа оваа улога, како цел процент од 1 до 100.",
+        "frequency": "Колку често",
+        "frequencyPlaceholder": "Избери честота",
+        "compensationPeriod": "Период на надомест",
+        "compensationPeriodPlaceholder": "Избери период",
+        "compensation": "Очекуван надомест",
+        "compensationHint": "Ова е надоместот што членот го очекува. Се запишува со улогата и не се исплаќа кога предлогот ќе помине.",
+        "responsibilities": "Одговорности",
+        "responsibilityPlaceholder": "Додај одговорност",
+        "addResponsibility": "Додај одговорност",
+        "removeResponsibility": "Отстрани одговорност",
+        "durationUnits": {
+          "days": "Денови",
+          "weeks": "Недели",
+          "months": "Месеци",
+          "years": "Години"
+        },
+        "frequencies": {
+          "weekly": "Неделно",
+          "monthly": "Месечно",
+          "quarterly": "Квартално",
+          "annually": "Годишно",
+          "one_time": "Еднократно"
+        },
+        "periods": {
+          "week": "Неделно",
+          "month": "Месечно",
+          "quarter": "Квартално",
+          "year": "Годишно",
+          "one_time": "Еднократен износ"
+        },
+        "errors": {
+          "roleTitleRequired": "Именувај ја улогата.",
+          "durationRequired": "Внеси времетраење.",
+          "durationWhole": "Времетраењето мора да е цел број.",
+          "durationMin": "Времетраењето мора да е најмалку 1.",
+          "durationUnitRequired": "Избери единица за времетраење.",
+          "timeCommitmentRequired": "Внеси временски ангажман.",
+          "timeCommitmentNumber": "Временскиот ангажман мора да е број.",
+          "timeCommitmentWhole": "Временскиот ангажман мора да е цел број.",
+          "timeCommitmentMin": "Временскиот ангажман мора да е најмалку 1%.",
+          "timeCommitmentMax": "Временскиот ангажман мора да е најмногу 100%.",
+          "frequencyRequired": "Избери колку често се плаќа надоместот.",
+          "periodRequired": "Избери го периодот што го покрива овој надомест.",
+          "responsibilityRequired": "Додај одговорност.",
+          "responsibilitiesMin": "Додај барем една одговорност."
+        }
       }
     },
     "createActionForms": {
@@ -6367,7 +6430,16 @@
     "liquidTreasuryEmptyTitle": "Сè уште нема ликвидни средства",
     "liquidTreasuryEmptyBody": "Салдата на USDC, EURC и ETH ќе се појават тука кога овој простор ќе има ликвидни средства во ризницата.",
     "liquidTreasurySeeMore": "Види повеќе",
-    "liquidTreasuryError": "Трезорот не се вчита."
+    "liquidTreasuryError": "Трезорот не се вчита.",
+    "coreContributorsTitle": "Главни соработници",
+    "coreContributorsSeeMore": "Види повеќе",
+    "coreContributorsOpen": "Отвори улога",
+    "coreContributorsLastUpdate": "Последно ажурирање {when}",
+    "coreContributorsEmpty": "Сè уште нема главни соработници",
+    "coreContributorsEmptyBody": "Кога ќе се прифати предлог за главен соработник, членот се појавува овде со улогата.",
+    "coreContributorsCreate": "Предложи улога",
+    "coreContributorsSeeAgreements": "Види договори",
+    "coreContributorsError": "Главните соработници не се вчитаа."
   },
   "Landing": {
     "brand": "Hypha",
@@ -6879,7 +6951,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Читање на простори",
-          "covers": "Детали за просторот, членови, предлози, вашите гласови, сигнали и дискусии, квестови, Compass, Pipeline и вашите Пораки (директни, простори, екосистеми, мрежа). Вашиот профил: име, слика и адреса на wallet.",
+          "covers": "Детали за просторот, членови, предлози, вашите гласови, сигнали и дискусии, квестови, Compass, Pipeline, клучни соработници и вашите Пораки (директни, простори, екосистеми, мрежа). Вашиот профил: име, слика и адреса на wallet.",
           "help": "Она што го чита се испраќа до давателот на AI апликацијата."
         },
         "agreementsVote": {
@@ -6917,6 +6989,12 @@
           "covers": "Создавање, уредување и бришење на Pipeline-можности.",
           "help": "Пишува во ваше име, во просторите подолу. Не е избрано освен ако не го штиклирате.",
           "warning": "Hypha не ја одобри оваа апликација. Ако го дозволите ова, таа може да создава, уредува и брише Pipeline-можности во ваше име во просторите подолу. Дозволете го само ако ѝ верувате на оваа апликација и самите сте го започнале ова."
+        },
+        "coreContributorsWrite": {
+          "title": "Пишување активност",
+          "covers": "Објавување ажурирања на активност на вашата страница на главен соработник.",
+          "help": "Пишува во ваше име, во просторите подолу. Објавите не можат да се уредуваат ниту да се отстранат. Не е избрано освен ако не го штиклирате.",
+          "warning": "Hypha не ја одобри оваа апликација. Ако го дозволите ова, таа може да објавува ажурирања на активност на главен соработник во ваше име во просторите подолу. Дозволете го само ако ѝ верувате на оваа апликација и самите сте го започнале ова."
         },
         "offlineAccess": {
           "title": "Останување поврзан",
@@ -7436,6 +7514,76 @@
     "loadFailed": {
       "title": "Страницава не можеше да се вчита",
       "help": "Обидете се повторно за малку."
+    }
+  },
+  "CoreContributor": {
+    "roleTitle": "Улога",
+    "duration": "Времетраење",
+    "durationValue": "{value} {unit}",
+    "durationUnits": {
+      "days": "Денови",
+      "weeks": "Недели",
+      "months": "Месеци",
+      "years": "Години"
+    },
+    "term": "Рок",
+    "termRange": "{start} – {end}",
+    "termPending": "Почнува кога предлогот ќе се прифати",
+    "timeCommitment": "Временски ангажман",
+    "timeCommitmentValue": "{value}%",
+    "frequency": "Колку често",
+    "frequencies": {
+      "weekly": "Неделно",
+      "monthly": "Месечно",
+      "quarterly": "Квартално",
+      "annually": "Годишно",
+      "one_time": "Еднократно"
+    },
+    "compensationPeriod": "Период на надомест",
+    "periods": {
+      "week": "Неделно",
+      "month": "Месечно",
+      "quarter": "Квартално",
+      "year": "Годишно",
+      "one_time": "Еднократен износ"
+    },
+    "compensation": "Очекуван надомест",
+    "payoutRow": "{amount} {token}",
+    "responsibilities": "Одговорности",
+    "proposalRole": "Предложена улога",
+    "nominee": "Номинирана личност",
+    "backToOverview": "Назад кон преглед",
+    "backToList": "Назад кон главни соработници",
+    "pageTitle": "Главни соработници",
+    "filterLabel": "Статус на улога",
+    "filterActive": "Активни",
+    "filterPast": "Минати",
+    "filterAll": "Сите",
+    "emptyActive": "Нема активни главни соработници.",
+    "emptyPast": "Нема минати улоги на главни соработници.",
+    "emptyAll": "Нема главни соработници.",
+    "listLoadError": "Главните соработници не можеа да се вчитаат.",
+    "roleHistory": "Историја на улоги",
+    "notFound": "Овој главен соработник не е најден.",
+    "loadError": "Овој главен соработник не можеше да се вчита.",
+    "retry": "Обиди се повторно",
+    "noRoles": "Нема запишани улоги за овој член.",
+    "detailIntro": "{name} ја има оваа улога на главен соработник во просторот.",
+    "viewProposal": "Види предлог",
+    "showDetails": "Прикажи детали",
+    "hideDetails": "Сокриј детали",
+    "activity": {
+      "title": "Активност",
+      "empty": "Сè уште нема ажурирања.",
+      "aiAgent": "ВИ-агент",
+      "today": "Денес",
+      "yesterday": "Вчера"
+    },
+    "statuses": {
+      "proposed": "Предложено",
+      "active": "Активно",
+      "rejected": "Одбиено",
+      "expired": "Завршено"
     }
   }
 }

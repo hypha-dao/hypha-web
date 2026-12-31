@@ -116,4 +116,48 @@ describe('FormVoting vote capability', () => {
       'true',
     );
   });
+
+  it('hides resubmit for Core Contributor proposals until the role is ready', () => {
+    const { queryByTestId } = render(
+      <ActionCapabilitiesProvider
+        value={{
+          unsupportedActions: 'hide',
+          fullAppOrigin: '',
+          pipelineData: false,
+          voteLive: true,
+        }}
+      >
+        <FormVoting {...base} label="Core Contributor" blockResubmit />
+      </ActionCapabilitiesProvider>,
+    );
+    expect(queryByTestId('withdraw')).not.toBeNull();
+    expect(queryByTestId('withdraw')?.getAttribute('data-hide-resubmit')).toBe(
+      'true',
+    );
+  });
+
+  it('shows resubmit for Core Contributor proposals once the role is loaded', () => {
+    const { queryByTestId } = render(
+      <ActionCapabilitiesProvider
+        value={{
+          unsupportedActions: 'hide',
+          fullAppOrigin: '',
+          pipelineData: false,
+          voteLive: true,
+        }}
+      >
+        <FormVoting {...base} label="Core Contributor" blockResubmit={false} />
+      </ActionCapabilitiesProvider>,
+    );
+    expect(queryByTestId('withdraw')?.getAttribute('data-hide-resubmit')).toBe(
+      'false',
+    );
+  });
+
+  it('does not hide resubmit for other proposal types when blockResubmit is off', () => {
+    const { queryByTestId } = withCapability(null, false);
+    expect(queryByTestId('withdraw')?.getAttribute('data-hide-resubmit')).toBe(
+      'false',
+    );
+  });
 });

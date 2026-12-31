@@ -59,6 +59,10 @@ import {
   spaceQuestTaskChecklistItems,
   spaceQuestTaskActivity,
 } from './space-quests';
+import {
+  spaceCoreContributors,
+  spaceCoreContributorUpdates,
+} from './space-core-contributors';
 import { channels } from './channels';
 import { clientProfiles } from './client-profiles';
 import { channelSources } from './channel-sources';
@@ -104,6 +108,7 @@ export * from './notification-processed-events';
 export * from './space-member-invite';
 export * from './space-context';
 export * from './space-quests';
+export * from './space-core-contributors';
 export * from './channels';
 export * from './client-profiles';
 export * from './channel-sources';
@@ -167,6 +172,8 @@ export const schema = {
   spaceQuestTaskAssignees,
   spaceQuestTaskChecklistItems,
   spaceQuestTaskActivity,
+  spaceCoreContributors,
+  spaceCoreContributorUpdates,
   channels,
   clientProfiles,
   channelSources,

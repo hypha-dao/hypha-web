@@ -1507,6 +1507,63 @@
         "spaceFallback": "espacio",
         "spaceLogoAlt": "{name} logo",
         "tokenAlt": "Token"
+      },
+      "coreContributor": {
+        "member": "Colaborador principal",
+        "roleTitle": "Rol",
+        "roleTitlePlaceholder": "p. ej. Responsable de comunidad",
+        "duration": "Duración",
+        "durationUnit": "Unidad",
+        "durationUnitPlaceholder": "Seleccionar unidad",
+        "timeCommitment": "Dedicación de tiempo",
+        "timeCommitmentPlaceholder": "p. ej. 50",
+        "timeCommitmentHint": "La parte de una jornada completa que ocupa este rol, como porcentaje entero de 1 a 100.",
+        "frequency": "Con qué frecuencia",
+        "frequencyPlaceholder": "Seleccionar frecuencia",
+        "compensationPeriod": "Periodo de compensación",
+        "compensationPeriodPlaceholder": "Seleccionar periodo",
+        "compensation": "Compensación esperada",
+        "compensationHint": "Esta es la compensación que espera el miembro. Se registra con el rol y no se paga cuando se aprueba la propuesta.",
+        "responsibilities": "Responsabilidades",
+        "responsibilityPlaceholder": "Añadir una responsabilidad",
+        "addResponsibility": "Añadir responsabilidad",
+        "removeResponsibility": "Quitar responsabilidad",
+        "durationUnits": {
+          "days": "Días",
+          "weeks": "Semanas",
+          "months": "Meses",
+          "years": "Años"
+        },
+        "frequencies": {
+          "weekly": "Semanal",
+          "monthly": "Mensual",
+          "quarterly": "Trimestral",
+          "annually": "Anual",
+          "one_time": "Una vez"
+        },
+        "periods": {
+          "week": "Por semana",
+          "month": "Por mes",
+          "quarter": "Por trimestre",
+          "year": "Por año",
+          "one_time": "Importe único"
+        },
+        "errors": {
+          "roleTitleRequired": "Ponle un nombre al rol.",
+          "durationRequired": "Introduce una duración.",
+          "durationWhole": "La duración debe ser un número entero.",
+          "durationMin": "La duración debe ser al menos 1.",
+          "durationUnitRequired": "Elige una unidad de duración.",
+          "timeCommitmentRequired": "Introduce una dedicación de tiempo.",
+          "timeCommitmentNumber": "La dedicación de tiempo debe ser un número.",
+          "timeCommitmentWhole": "La dedicación de tiempo debe ser un número entero.",
+          "timeCommitmentMin": "La dedicación de tiempo debe ser al menos del 1 %.",
+          "timeCommitmentMax": "La dedicación de tiempo debe ser del 100 % como máximo.",
+          "frequencyRequired": "Elige con qué frecuencia se paga la compensación.",
+          "periodRequired": "Elige el periodo que cubre esta compensación.",
+          "responsibilityRequired": "Añade una responsabilidad.",
+          "responsibilitiesMin": "Añade al menos una responsabilidad."
+        }
       }
     },
     "labels": {
@@ -1539,7 +1596,8 @@
       "changeEnergyOptimization": "Cambiar optimización energética",
       "whitelistEnergySettlement": "Lista blanca de liquidación energética",
       "spaceContext": "Brújula",
-      "quest": "Misión"
+      "quest": "Misión",
+      "coreContributor": "Colaborador principal"
     },
     "documentBadges": {
       "invite": "Invitación",
@@ -2420,6 +2478,10 @@
       "depositFunds": {
         "title": "Depositar fondos",
         "description": "Deposite fondos en su tesorería copiando la dirección de la tesorería o escaneando el código QR."
+      },
+      "proposeCoreContributor": {
+        "title": "Proponer un rol de colaborador principal",
+        "description": "Propón un rol de colaborador principal para un miembro del espacio, con duración, compensación esperada y responsabilidades."
       }
     }
   },
@@ -3207,7 +3269,8 @@
     "overviewSectionUpcomingCalls": "Llamadas próximas",
     "overviewSectionQuests": "Quests",
     "overviewSectionTopSignals": "Señales destacadas (últimos 7 días)",
-    "overviewSectionLiquidTreasury": "Tesorería (versión 2)"
+    "overviewSectionLiquidTreasury": "Tesorería (versión 2)",
+    "overviewSectionCoreContributors": "Colaboradores principales"
   },
   "ProposalDetails": {
     "investment": {
@@ -6397,7 +6460,16 @@
     "liquidTreasuryEmptyTitle": "Aún no hay fondos líquidos",
     "liquidTreasuryEmptyBody": "Los saldos de USDC, EURC y ETH aparecerán aquí cuando este espacio tenga activos líquidos en tesorería.",
     "liquidTreasurySeeMore": "Ver más",
-    "liquidTreasuryError": "La tesorería no se cargó."
+    "liquidTreasuryError": "La tesorería no se cargó.",
+    "coreContributorsTitle": "Colaboradores principales",
+    "coreContributorsSeeMore": "Ver más",
+    "coreContributorsOpen": "Abrir rol",
+    "coreContributorsLastUpdate": "Última actualización {when}",
+    "coreContributorsEmpty": "Aún no hay colaboradores principales",
+    "coreContributorsEmptyBody": "Cuando se aprueba una propuesta de colaborador principal, el miembro aparece aquí con su rol.",
+    "coreContributorsCreate": "Proponer un rol",
+    "coreContributorsSeeAgreements": "Ver acuerdos",
+    "coreContributorsError": "Los colaboradores principales no se cargaron."
   },
   "Landing": {
     "brand": "Hypha",
@@ -6909,7 +6981,7 @@
       "scopes": {
         "spacesRead": {
           "title": "Leer espacios",
-          "covers": "Detalles del espacio, miembros, propuestas, tus votos, señales y conversaciones, quests, Compass, Pipeline y tus Mensajes (directos, espacios, ecosistemas, red). Tu perfil: nombre, foto y dirección de wallet.",
+          "covers": "Detalles del espacio, miembros, propuestas, tus votos, señales y conversaciones, quests, Compass, Pipeline, colaboradores principales y tus Mensajes (directos, espacios, ecosistemas, red). Tu perfil: nombre, foto y dirección de wallet.",
           "help": "Lo que lee se envía al proveedor de la app de IA."
         },
         "agreementsVote": {
@@ -6947,6 +7019,12 @@
           "covers": "Crear, editar y eliminar oportunidades de Pipeline.",
           "help": "Escribe en tu nombre, en los espacios de abajo. No está seleccionado a menos que lo marques.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede crear, editar y eliminar oportunidades de Pipeline en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
+        },
+        "coreContributorsWrite": {
+          "title": "Escribir actualizaciones",
+          "covers": "Publicar actualizaciones de actividad en tu propia página de colaborador principal.",
+          "help": "Escribe en tu nombre, en los espacios de abajo. Las publicaciones no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
+          "warning": "Hypha no ha aprobado esta app. Si lo permites, puede publicar actualizaciones de actividad de colaborador principal en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
         "offlineAccess": {
           "title": "Mantener la conexión",
@@ -7466,6 +7544,76 @@
     "loadFailed": {
       "title": "No se pudo cargar esta página",
       "help": "Inténtalo de nuevo en un momento."
+    }
+  },
+  "CoreContributor": {
+    "roleTitle": "Rol",
+    "duration": "Duración",
+    "durationValue": "{value} {unit}",
+    "durationUnits": {
+      "days": "Días",
+      "weeks": "Semanas",
+      "months": "Meses",
+      "years": "Años"
+    },
+    "term": "Periodo",
+    "termRange": "{start} – {end}",
+    "termPending": "Comienza cuando se aprueba la propuesta",
+    "timeCommitment": "Dedicación de tiempo",
+    "timeCommitmentValue": "{value} %",
+    "frequency": "Con qué frecuencia",
+    "frequencies": {
+      "weekly": "Semanal",
+      "monthly": "Mensual",
+      "quarterly": "Trimestral",
+      "annually": "Anual",
+      "one_time": "Una vez"
+    },
+    "compensationPeriod": "Periodo de compensación",
+    "periods": {
+      "week": "Por semana",
+      "month": "Por mes",
+      "quarter": "Por trimestre",
+      "year": "Por año",
+      "one_time": "Importe único"
+    },
+    "compensation": "Compensación esperada",
+    "payoutRow": "{amount} {token}",
+    "responsibilities": "Responsabilidades",
+    "proposalRole": "Rol propuesto",
+    "nominee": "Persona nominada",
+    "backToOverview": "Volver al resumen",
+    "backToList": "Volver a colaboradores principales",
+    "pageTitle": "Colaboradores principales",
+    "filterLabel": "Estado del rol",
+    "filterActive": "Activos",
+    "filterPast": "Anteriores",
+    "filterAll": "Todos",
+    "emptyActive": "No hay colaboradores principales activos.",
+    "emptyPast": "No hay roles de colaborador principal anteriores.",
+    "emptyAll": "No hay colaboradores principales.",
+    "listLoadError": "No se pudieron cargar los colaboradores principales.",
+    "roleHistory": "Historial de roles",
+    "notFound": "No se encontró este colaborador principal.",
+    "loadError": "No se pudo cargar este colaborador principal.",
+    "retry": "Reintentar",
+    "noRoles": "No hay roles registrados para este miembro.",
+    "detailIntro": "{name} desempeña este rol de colaborador principal en el espacio.",
+    "viewProposal": "Ver propuesta",
+    "showDetails": "Mostrar detalles",
+    "hideDetails": "Ocultar detalles",
+    "activity": {
+      "title": "Actividad",
+      "empty": "Aún no hay actualizaciones.",
+      "aiAgent": "Agente de IA",
+      "today": "Hoy",
+      "yesterday": "Ayer"
+    },
+    "statuses": {
+      "proposed": "Propuesto",
+      "active": "Activo",
+      "rejected": "Rechazado",
+      "expired": "Finalizado"
     }
   }
 }

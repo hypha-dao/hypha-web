@@ -16,6 +16,7 @@ const ALLOWED = new Set([
   // Signal creation for AI clients (#2744): its own insert, with the origin from an `Origin`.
   'packages/core/src/coherence/server/signal-write-store.ts',
   'packages/core/src/space-quests/server/mutations.ts',
+  'packages/core/src/space-core-contributors/server/mutations.ts',
   // Test fixtures that seed rows with an explicit origin.
   'packages/core/src/features/__tests__/list-signals.db.integration.test.ts',
   'packages/core/src/features/__tests__/list-quests.db.integration.test.ts',
@@ -24,9 +25,9 @@ const ALLOWED = new Set([
 ]);
 
 const TYPESCRIPT_INSERT =
-  /\.insert\(\s*(?:[\w$]+\.)?(?:coherences|spaceQuests|spaceQuestUpdates)\b/;
+  /\.insert\(\s*(?:[\w$]+\.)?(?:coherences|spaceQuests|spaceQuestUpdates|spaceCoreContributors|spaceCoreContributorUpdates)\b/;
 const RAW_SQL_INSERT =
-  /insert\s+into\s+(?:public\.)?"?(?:coherences|space_quests|space_quest_updates)\b/i;
+  /insert\s+into\s+(?:public\.)?"?(?:coherences|space_quests|space_quest_updates|space_core_contributors|space_core_contributor_updates)\b/i;
 
 /** Tracked source files only (fast, and ignores build output). */
 function sourceFiles(): string[] {

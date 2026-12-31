@@ -50,6 +50,9 @@ import { registerGetDeal } from './tools/get-deal';
 import { registerCreateDeal } from './tools/create-deal';
 import { registerUpdateDeal } from './tools/update-deal';
 import { registerDeleteDeal } from './tools/delete-deal';
+import { registerListCoreContributors } from './tools/list-core-contributors';
+import { registerListCoreContributorUpdates } from './tools/list-core-contributor-updates';
+import { registerPostCoreContributorUpdate } from './tools/post-core-contributor-update';
 import { registerAgentGuide } from './register-guide';
 
 const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
@@ -77,6 +80,8 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_get_pipeline_config: registerGetPipelineConfig,
     hypha_list_deals: registerListDeals,
     hypha_get_deal: registerGetDeal,
+    hypha_list_core_contributors: registerListCoreContributors,
+    hypha_list_core_contributor_updates: registerListCoreContributorUpdates,
     hypha_create_signal: registerCreateSignal,
     hypha_update_signal: registerUpdateSignal,
     hypha_vote_signal: registerVoteSignal,
@@ -96,6 +101,7 @@ const REGISTRARS: Record<ToolName, (server: McpServer, deps: McpDeps) => void> =
     hypha_create_deal: registerCreateDeal,
     hypha_update_deal: registerUpdateDeal,
     hypha_delete_deal: registerDeleteDeal,
+    hypha_post_core_contributor_update: registerPostCoreContributorUpdate,
   };
 
 /**
@@ -122,6 +128,7 @@ export const WRITE_TOOL_SCOPES: Readonly<Partial<Record<ToolName, string>>> = {
   hypha_create_deal: 'pipeline:write',
   hypha_update_deal: 'pipeline:write',
   hypha_delete_deal: 'pipeline:write',
+  hypha_post_core_contributor_update: 'core-contributors:write',
 };
 
 /**

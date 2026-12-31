@@ -36,6 +36,7 @@ export * from './useCreatePayForExpensesOrchestrator';
 export * from './useAirdropMutations.web3.rpc';
 export * from './useCreateAirdropOrchestrator';
 export * from './useCreateProposeAContributionOrchestrator';
+export * from './useCreateCoreContributorOrchestrator';
 export * from './useDeployFundsMutations.web3.rpc';
 export * from './useRedeemTokensMutations.web3.rpc';
 export * from './useProposalDetails.web3.rpc';

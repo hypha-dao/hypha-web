@@ -1,3 +1,8 @@
+import {
+  normalizeCoreContributorResponsibilities,
+  parseCoreContributorPayouts,
+  parseCoreContributorTimeCommitmentPercent,
+} from '@hypha-platform/core/space-core-contributors/form';
 import type {
   CatalogDiscoveryField,
   PrepareGovernanceProposalInput,
@@ -123,6 +128,20 @@ export function validatePrepareInput(
     return 'voting_duration_seconds is required when auto_execution is false.';
   }
 
+  if (entry.key === 'core_contributor') {
+    // Optional here, so a draft can open before it is known. When it is
+    // given it has to be a real percent: the form would refuse it anyway.
+    const timeCommitment = fields.time_commitment_percent;
+    if (
+      timeCommitment !== undefined &&
+      timeCommitment !== null &&
+      timeCommitment !== '' &&
+      parseCoreContributorTimeCommitmentPercent(timeCommitment) === undefined
+    ) {
+      return 'time_commitment_percent must be a whole number from 1 to 100.';
+    }
+  }
+
   if (entry.key === 'issue_new_token') {
     const tokenForm = buildIssueNewTokenFormFromFields(fields);
     if (!tokenForm?.type) {
@@ -137,6 +156,36 @@ export function validatePrepareInput(
   }
 
   return null;
+}
+
+function buildCoreContributorFormFromFields(
+  fields: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  const form: Record<string, unknown> = {};
+  if (fields.recipient !== undefined) form.recipient = fields.recipient;
+  if (fields.role_title !== undefined) form.roleTitle = fields.role_title;
+  if (fields.duration_value !== undefined) {
+    form.durationValue = fields.duration_value;
+  }
+  if (fields.duration_unit !== undefined) {
+    form.durationUnit = fields.duration_unit;
+  }
+  const timeCommitmentPercent = parseCoreContributorTimeCommitmentPercent(
+    fields.time_commitment_percent,
+  );
+  if (timeCommitmentPercent !== undefined) {
+    form.timeCommitmentPercent = timeCommitmentPercent;
+  }
+  if (fields.compensation_period !== undefined) {
+    form.compensationPeriod = fields.compensation_period;
+  }
+  const payouts = parseCoreContributorPayouts(fields.payouts);
+  if (payouts) form.payouts = payouts;
+  const responsibilities = normalizeCoreContributorResponsibilities(
+    fields.responsibilities,
+  );
+  if (responsibilities) form.responsibilities = responsibilities;
+  return Object.keys(form).length > 0 ? form : undefined;
 }
 
 function buildIssueNewTokenFormFromFields(
@@ -234,6 +283,12 @@ export function buildResubmitPayload(
 
   if (fields.propose_contribution_form !== undefined) {
     payload.proposeContributionForm = fields.propose_contribution_form;
+  }
+  if (entry.key === 'core_contributor') {
+    const coreContributorForm = buildCoreContributorFormFromFields(fields);
+    if (coreContributorForm) {
+      payload.coreContributorForm = coreContributorForm;
+    }
   }
   if (fields.pay_for_expenses_form !== undefined) {
     payload.payForExpensesForm = fields.pay_for_expenses_form;

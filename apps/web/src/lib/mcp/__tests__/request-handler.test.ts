@@ -61,6 +61,7 @@ function setup(
               'quests:write',
               'compass:write',
               'pipeline:write',
+              'core-contributors:write',
               'offline_access',
             ]
           : ['spaces:read', 'offline_access'],
@@ -108,6 +109,7 @@ function setup(
         'quests:write',
         'compass:write',
         'pipeline:write',
+        'core-contributors:write',
       ],
       publishVotesOnChain: true,
     }),
@@ -139,6 +141,8 @@ function setup(
     pipelineUrl: (space) => `https://app.example/en/dho/${space}/pipeline`,
     dealUrl: (space, id) =>
       `https://app.example/en/dho/${space}/pipeline/deal/${id}`,
+    coreContributorUrl: (space, slug) =>
+      `https://app.example/en/dho/${space}/core-contributors/person/${slug}`,
     keys: issuer.keys as never,
     log: (e) => logs.push(e),
     ...over,
@@ -334,6 +338,8 @@ describe('the real SDK client against the handler', () => {
       'hypha_get_pipeline_config',
       'hypha_list_deals',
       'hypha_get_deal',
+      'hypha_list_core_contributors',
+      'hypha_list_core_contributor_updates',
     ]);
 
     const list = await client.callTool({
@@ -707,6 +713,24 @@ describe('the write tool and the step-up (#2744)', () => {
     },
   );
 
+  it.each(['hypha_post_core_contributor_update'])(
+    '%s without core-contributors:write gets a step-up for core-contributors:write',
+    async (name) => {
+      const { handlers } = withWrite();
+      const token = await issuer.sign(AUDIENCE, { scope: 'spaces:read' });
+      const r = await handlers.mcp(
+        rpc(token, { ...callWrite, params: { name, arguments: {} } }),
+      );
+      expect(r.status).toBe(403);
+      expect(r.headers.get('www-authenticate') ?? '').toContain(
+        'scope="spaces:read core-contributors:write"',
+      );
+      const body = (await r.json()) as { message: string };
+      expect(body.message).toContain('core contributor');
+      expect(body.message).not.toContain('signals');
+    },
+  );
+
   it.each(['hypha_create_deal', 'hypha_update_deal', 'hypha_delete_deal'])(
     '%s without pipeline:write gets a step-up for pipeline:write',
     async (name) => {
@@ -847,6 +871,7 @@ describe('the write tool and the step-up (#2744)', () => {
       'hypha_create_deal',
       'hypha_update_deal',
       'hypha_delete_deal',
+      'hypha_post_core_contributor_update',
     ]);
     const r = (await client.callTool({
       name: 'hypha_create_signal',

@@ -32,6 +32,7 @@ import {
   stripHyphaInvestmentFormMarker,
   getEscrowImplementationAddress,
   parseHyphaInvestmentFormFromDescription,
+  coreContributorFormFromRecord,
 } from '@hypha-platform/core/client';
 import {
   ProposalTransactionItem,
@@ -89,6 +90,8 @@ import {
   ProposalQuestOverviewLink,
   useQuestProposalDiscussionRoom,
 } from '../../space-quests/components/proposal-quest-data';
+import { ProposalCoreContributorData } from '../../space-core-contributors/components/proposal-core-contributor-data';
+import { useSpaceCoreContributorByDocumentId } from '../../space-core-contributors/hooks/use-space-core-contributors';
 import { revalidateSpaceQuests } from '../../space-quests/hooks/use-space-quests';
 import {
   isCompassProposalLabel,
@@ -574,6 +577,14 @@ export const ProposalDetail = ({
   const discussionEnabled = useDiscussionEnabled();
   const canDiscuss = !readOnly || discussionEnabled;
   const isCompassProposal = isCompassProposalLabel(label);
+  const {
+    role: coreContributorRole,
+    isLoading: coreContributorRoleLoading,
+    error: coreContributorRoleError,
+  } = useSpaceCoreContributorByDocumentId({
+    spaceSlug: label === 'Core Contributor' ? spaceSlug : undefined,
+    documentId: label === 'Core Contributor' ? documentId : undefined,
+  });
   const compassDiscussion = useCompassProposalDiscussionRoom({
     enabled: isCompassProposal,
     spaceSlug,
@@ -870,6 +881,12 @@ export const ProposalDetail = ({
   }, [proposalDetails?.executed, proposalDetails?.expired, label, spaceSlug]);
 
   const resubmitTemplateData = (() => {
+    if (label === 'Core Contributor') {
+      if (!coreContributorRole) return undefined;
+      return {
+        coreContributorForm: coreContributorFormFromRecord(coreContributorRole),
+      };
+    }
     if (!proposalDetails) return undefined;
 
     if (label === 'Treasury Minting') {
@@ -1279,6 +1296,7 @@ export const ProposalDetail = ({
   const exchangeDetails =
     label === 'Exchange' ? parseExchangeDetailsFromDescription(content) : null;
   const isQuestProposal = label === 'Quest';
+  const isCoreContributorProposal = label === 'Core Contributor';
   // Match ProposalVideo: only treat the URL as a hero when it can actually play.
   const resolvedVideo =
     isQuestProposal || signalVideoLinkProblem(videoUrl)
@@ -1358,7 +1376,8 @@ export const ProposalDetail = ({
   const hasProposalDetails =
     !isQuestProposal &&
     Boolean(
-      label === 'Investment' ||
+      isCoreContributorProposal ||
+        label === 'Investment' ||
         exchangeDetails ||
         proposalDetails?.votingMethods?.length ||
         proposalDetails?.entryMethods?.length ||
@@ -1541,6 +1560,12 @@ export const ProposalDetail = ({
         }
         redeemResubmitPayload={redeemResubmitPayloadResolved}
         proposalTemplateData={resubmitTemplateDataMerged}
+        blockResubmit={
+          label === 'Core Contributor' &&
+          (coreContributorRoleLoading ||
+            Boolean(coreContributorRoleError) ||
+            !coreContributorRole)
+        }
       />
       {hasProposalDetails ? (
         <details className="proposal-details-disclosure group rounded-xl border border-border/70 bg-background-2">
@@ -1556,6 +1581,12 @@ export const ProposalDetail = ({
             </span>
           </summary>
           <div className="flex flex-col gap-5 border-t border-border/60 px-4 py-4">
+            {isCoreContributorProposal ? (
+              <ProposalCoreContributorData
+                spaceSlug={spaceSlug}
+                documentId={documentId}
+              />
+            ) : null}
             {label === 'Investment' ? (
               <ProposalAcceptInvestmentData
                 descriptionMarkdown={content}

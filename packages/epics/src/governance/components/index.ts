@@ -13,6 +13,7 @@ export * from './create-airdrop-form';
 export * from './create-proposal-change-entry-method-form';
 export * from './create-proposal-change-voting-method-form';
 export * from './create-propose-a-contribution-form';
+export * from './create-core-contributor-form';
 export * from './proposal-publish-status-message';
 export * from './documents-sections';
 export * from './issue-new-token-form';
