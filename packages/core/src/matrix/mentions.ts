@@ -85,12 +85,59 @@ export function unescapeMarkdownPunctuation(text: string): string {
 }
 
 /**
+ * Unwrap `<@user:server>` to `@user:server`. One left-to-right pass: a
+ * `'<@'` with no `>` before whitespace is copied as-is and the scan resumes
+ * at that stop, so a long `'<@<@<@...'` run is linear in the body length.
+ */
+function unwrapAngleBracketMentions(body: string): string {
+  const n = body.length;
+  if (!n) return body;
+  let out = '';
+  let i = 0;
+  while (i < n) {
+    if (
+      body.charCodeAt(i) === 60 /* < */ &&
+      body.charCodeAt(i + 1) === 64 /* @ */
+    ) {
+      let j = i + 2;
+      while (j < n) {
+        const c = body.charCodeAt(j);
+        if (c === 62 /* > */) break;
+        // ASCII whitespace (`\s` without Unicode spaces): MXID tokens stop here.
+        if (
+          c === 32 ||
+          c === 9 ||
+          c === 10 ||
+          c === 13 ||
+          c === 12 ||
+          c === 11
+        ) {
+          break;
+        }
+        j += 1;
+      }
+      if (j < n && body.charCodeAt(j) === 62 && j > i + 2) {
+        out += body.slice(i + 1, j);
+        i = j + 1;
+        continue;
+      }
+      out += body.slice(i, j);
+      i = j;
+      continue;
+    }
+    out += body[i];
+    i += 1;
+  }
+  return out;
+}
+
+/**
  * Body as mention scanners see it: `<@user:server>` unwraps and editor
  * backslash escapes undone, so `@prod\_privy\_did\_privy_x:hs` is an id.
  */
 export function normalizeMentionPlainBody(body: string): string {
   if (!body) return '';
-  return unescapeMarkdownPunctuation(body.replace(/<(@[^>\s]+)>/g, '$1'));
+  return unescapeMarkdownPunctuation(unwrapAngleBracketMentions(body));
 }
 
 /**

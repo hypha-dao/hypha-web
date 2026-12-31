@@ -83,6 +83,12 @@ describe('normalizeMentionPlainBody', () => {
       ),
     ).toBe('@ada:example.org and @prod_privy_did:hs');
   });
+
+  it('scans a long <@<@ run without hanging', () => {
+    const noise = '<@'.repeat(20_000);
+    expect(normalizeMentionPlainBody(noise)).toBe(noise);
+    expect(extractMentionUserIdsFromPlainBody(noise)).toEqual([]);
+  });
 });
 
 describe('matrixUserIdFromMatrixToHref', () => {
