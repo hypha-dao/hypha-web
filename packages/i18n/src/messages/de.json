@@ -6884,12 +6884,23 @@
       "state": {
         "signing": "Deine Wallet wird um die Signatur gebeten...",
         "waiting": "Gesendet. Warten auf die Bestätigung im Netzwerk...",
+        "notChecked": "Gesendet, aber das Ergebnis wurde noch nicht geprüft. Öffne diese Seite später erneut, um es zu prüfen. Erstelle ihn noch nicht noch einmal.",
         "done": "Fertig. Dein Space ist erstellt; du kannst zur App zurückkehren.",
         "cancelled": "Abgebrochen. Es wurde nichts erstellt.",
+        "expired": "Diese Anfrage ist beendet, daher wurde nichts gesendet. Kehre zur App zurück und sieh nach, ob eine neuere wartet, oder beginne neu.",
         "unknown": "Deine Wallet hat angehalten, bevor sie das Senden bestätigt hat. Wahrscheinlich ist nichts passiert, aber prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
         "failed": "Das konnte nicht abgeschlossen werden.",
         "unrecorded": "Deine Wallet hat dies gesendet, aber Hypha konnte es nicht erfassen, daher kann es hier nicht bestätigt werden. Prüfe deine Wallet-Aktivität und versuche es nicht erneut.",
         "elsewhere": "Dies wurde genehmigt und wartet auf deine Wallet, vielleicht in einem anderen Tab. Schließe es dort ab; diese Seite aktualisiert sich von selbst."
+      },
+      "failure": {
+        "notReported": "Hypha hat nie erfahren, ob deine Wallet dies gesendet hat, und die Zeit ist abgelaufen. Der Linkname sollte wieder frei sein. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
+        "timedOut": "Das ist nicht rechtzeitig durchgegangen, und Hypha hat nichts gespeichert. Der Linkname sollte wieder frei sein. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
+        "writeFailed": "Dein Space konnte nicht vollständig gespeichert werden. Bitte erstelle ihn in der App neu. Der Linkname sollte wieder frei sein, und der unfertige Space bleibt ungenutzt.",
+        "chainFailed": "Das ist nicht durchgegangen, und es wurde nichts erstellt. Der Linkname sollte wieder frei sein. Du kannst es in der App erneut versuchen.",
+        "verificationFailed": "Das Gesendete stimmt nicht mit dem überein, was du genehmigt hast, daher hat Hypha nichts gespeichert. Der Linkname sollte wieder frei sein. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
+        "slugTaken": "Dein Space konnte nicht gespeichert werden, weil sein Linkname inzwischen vergeben ist. Bitte erstelle ihn in der App mit einem anderen Linknamen neu. Der unfertige Space bleibt ungenutzt.",
+        "spaceExists": "Dieser Space existiert bereits, daher wurde nichts weiter gespeichert. Möglicherweise wird er in Hypha nicht angezeigt. Prüfe deine Spaces, bevor du ihn neu erstellst."
       },
       "refused": {
         "notPending": "Diese Anfrage kann nicht mehr genehmigt werden. Kehre zur App zurück und beginne neu.",

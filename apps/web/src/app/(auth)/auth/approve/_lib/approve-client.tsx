@@ -17,6 +17,7 @@ import { ClientMark } from '../../_lib/client-identity';
 import { Info, InfoPoints } from '../../_lib/info';
 import { usePrivySmartWalletSigner } from './privy-signer';
 import { SwitchAccount } from './switch-account';
+import { failureKey } from './failure-key';
 
 /** What the server's view gives the page (`ApprovalView`), as plain JSON. */
 export type ApproveView = {
@@ -39,6 +40,8 @@ type Phase =
   | 'approving'
   | 'signing'
   | 'waiting'
+  /** Sent, its time is over, and it has not been compared with the chain since. */
+  | 'unchecked'
   /** Opened on an operation that is being signed elsewhere (another tab, or before a reload). */
   | 'elsewhere'
   | 'done'
@@ -190,9 +193,13 @@ export function ApproveClient({
   // person may be signing in another tab. `unknown` is not an end: a late hash still moves it on.
   const phaseNow = React.useRef(phase);
   phaseNow.current = phase;
-  const watching = ['waiting', 'elsewhere', 'unknown', 'unrecorded'].includes(
-    phase,
-  );
+  const watching = [
+    'waiting',
+    'unchecked',
+    'elsewhere',
+    'unknown',
+    'unrecorded',
+  ].includes(phase);
   React.useEffect(() => {
     if (!watching) return;
     let stopped = false;
@@ -202,7 +209,8 @@ export function ApproveClient({
       const r = await step({ step: 'status' }).catch(() => null);
       if (stopped || ended.current) return;
       const next = r?.ok ? (r.body.view as ApproveView | undefined) : undefined;
-      if (next && phaseOf(next) === 'waiting') setPhase('waiting');
+      const reads = next ? phaseOf(next) : null;
+      if (reads === 'waiting' || reads === 'unchecked') setPhase(reads);
       else if (next?.status === 'unknown') {
         setPhase((now) => (now === 'unrecorded' ? now : 'unknown'));
         tell(next, next.status);
@@ -486,7 +494,7 @@ function phaseOf(view: ApproveView): Phase {
       return 'cancelled';
     case 'unknown':
       // Sent, and not compared with the chain yet: the page's own reading settles it.
-      return view.error?.code === 'not_checked' ? 'waiting' : 'unknown';
+      return view.error?.code === 'not_checked' ? 'unchecked' : 'unknown';
     case 'failed':
       return 'failed';
     default:
@@ -592,6 +600,8 @@ function Footer({
       return line(t('state.signing'));
     case 'waiting':
       return line(t('state.waiting'));
+    case 'unchecked':
+      return line(t('state.notChecked'));
     case 'elsewhere':
       return line(t('state.elsewhere'));
     case 'done':
@@ -603,8 +613,14 @@ function Footer({
     case 'unrecorded':
       return final(<Notice text={t('state.unrecorded')} />);
     case 'failed':
-      return final(<Notice text={view.error?.message ?? t('state.failed')} />);
+      return final(<Notice text={t(failureKey(view.error?.code))} />);
     default:
-      return final(<Notice text={t('refused.notPending')} />);
+      return final(
+        <Notice
+          text={t(
+            view.status === 'expired' ? 'state.expired' : 'refused.notPending',
+          )}
+        />,
+      );
   }
 }

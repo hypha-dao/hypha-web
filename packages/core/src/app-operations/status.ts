@@ -3,6 +3,7 @@ import type {
   AppOperationStatus,
   AppOperationType,
 } from '@hypha-platform/storage-postgres';
+import type { FailureCode } from './server/approval-store';
 
 /**
  * The life of an app operation (#3010).
@@ -119,24 +120,33 @@ export function isFinal(status: OperationStatus): boolean {
   );
 }
 
+/** Every code an `unknown` or `failed` operation can carry. */
+export type OperationErrorCode =
+  | 'unknown'
+  | 'not_checked'
+  | 'not_reported'
+  | FailureCode;
+
 /** What a failed or unknown operation tells the app: a fixed code and plain words. */
-export const OPERATION_ERROR_MESSAGES: Record<string, string> = {
+export const OPERATION_ERROR_MESSAGES: Record<OperationErrorCode, string> = {
   unknown:
     'The approval page did not report whether the wallet sent this. Check your wallet activity before trying again.',
   not_checked:
-    'This was sent, and its result was not checked in time. Check it again.',
+    'This was sent, and its result has not been checked yet. Check it before trying again.',
   not_reported:
-    'The wallet never reported whether it sent this, and the time is over. The slug is free again.',
-  timed_out: 'This was not found on chain in time. The slug is free again.',
+    'Hypha never heard whether the wallet sent this, and the time is over. The link name should be free again. Check the wallet activity before trying again.',
+  timed_out:
+    'This did not go through in time, and nothing was saved. The link name should be free again. Check the wallet activity before trying again.',
   slug_taken:
-    'The slug was taken before the Space was saved. The Space exists on chain and is not in Hypha.',
+    'The Space was created on the Base network, but its link name is taken, so it was not saved in Hypha. That Space stays unused.',
   verification_failed:
-    'What happened on chain does not match this operation. Nothing was saved.',
-  chain_failed: 'The transaction failed on chain. Nothing was created.',
+    'What was sent does not match this operation, so nothing was saved. The link name should be free again. Check the wallet activity before trying again.',
+  chain_failed:
+    'This did not go through, and nothing was created. The link name should be free again.',
   space_exists:
-    'A Space with this on-chain id is already saved here. Nothing more was saved.',
+    'This Space already exists, so nothing more was saved. It may not show in Hypha.',
   write_failed:
-    'The Space was created on chain but could not be saved in time. The slug is free again.',
+    'The Space was created on the Base network, but Hypha could not save it. That Space stays unused. The link name should be free again.',
 };
 
 /** The error an operation shows for its code, or null without one. */
@@ -146,7 +156,9 @@ export function operationError(
   return errorCode
     ? {
         code: errorCode,
-        message: OPERATION_ERROR_MESSAGES[errorCode] ?? 'The operation failed.',
+        message:
+          OPERATION_ERROR_MESSAGES[errorCode as OperationErrorCode] ??
+          'The operation failed.',
       }
     : null;
 }

@@ -216,13 +216,55 @@ describe('the approval page', () => {
     };
     serve({ status: () => ({ view: view(over) }) });
     mount(over);
-    expect(screen.getByText('state.waiting')).toBeTruthy();
+    expect(screen.getByText('state.notChecked')).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(4_000));
-    expect(screen.getByText('state.waiting')).toBeTruthy();
+    expect(screen.getByText('state.notChecked')).toBeTruthy();
     expect(screen.queryByText('state.unknown')).toBeNull();
     over = { status: 'confirmed' };
     await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(screen.getByText('state.done')).toBeTruthy();
+  });
+
+  it('not checked for longer than the page reads: keeps its own text only', async () => {
+    const over = {
+      status: 'unknown',
+      error: { code: 'not_checked', message: 'x' },
+    };
+    serve({ status: () => ({ view: view(over) }) });
+    mount(over);
+    await act(() => vi.advanceTimersByTimeAsync(13 * 60_000));
+    expect(screen.getByText('state.notChecked')).toBeTruthy();
+    expect(screen.queryByText('lostTrack')).toBeNull();
+  });
+
+  // Every state an operation can be read in, and the line the page shows for it.
+  it.each([
+    ['pending', null, 'details'],
+    ['signing', null, 'state.elsewhere'],
+    ['submitted', null, 'state.waiting'],
+    ['confirmed', null, 'state.done'],
+    ['rejected', null, 'state.cancelled'],
+    ['expired', null, 'state.expired'],
+    ['unknown', 'unknown', 'state.unknown'],
+    ['unknown', 'not_checked', 'state.notChecked'],
+    ['failed', 'not_reported', 'failure.notReported'],
+    ['failed', 'timed_out', 'failure.timedOut'],
+    ['failed', 'write_failed', 'failure.writeFailed'],
+    ['failed', 'chain_failed', 'failure.chainFailed'],
+    ['failed', 'verification_failed', 'failure.verificationFailed'],
+    ['failed', 'slug_taken', 'failure.slugTaken'],
+    ['failed', 'space_exists', 'failure.spaceExists'],
+    ['failed', 'something_new', 'state.failed'],
+  ])('shows the text of %s / %s', (status, code, key) => {
+    serve({});
+    mount({
+      status,
+      error: code ? { code, message: 'the English of the API' } : null,
+    });
+    // `details` sits behind the info button.
+    if (key === 'details') expect(screen.getByText('approve')).toBeTruthy();
+    else expect(screen.getByText(key)).toBeTruthy();
+    expect(screen.queryByText('the English of the API')).toBeNull();
   });
 
   it('a hash Hypha never got is handed over when the page is opened again, nothing sent', async () => {
