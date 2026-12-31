@@ -31,7 +31,7 @@ function errorText(error: unknown): string {
   return parts.join('\n');
 }
 
-/** Migration 0143 adds `people.home_layout`. Home must load before it exists. */
+/** Migration 0146 adds `people.home_layout`. Home must load before it exists. */
 export function isMissingHomeLayoutColumn(error: unknown): boolean {
   const text = errorText(error);
   if (!text.includes('home_layout')) return false;

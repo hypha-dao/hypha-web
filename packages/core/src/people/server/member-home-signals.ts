@@ -133,7 +133,7 @@ export async function readMemberHomeSignalsPage(
   try {
     return await readPage(memberSpaces, personId, now, request, true, { db });
   } catch (error) {
-    // A database that has not run migration 0144 yet: no comment times, so
+    // A database that has not run migration 0147 yet: no comment times, so
     // both orders are by when the signal was raised.
     if (!isMissingColumnError(error)) throw error;
     return readPage(memberSpaces, personId, now, request, false, { db });
