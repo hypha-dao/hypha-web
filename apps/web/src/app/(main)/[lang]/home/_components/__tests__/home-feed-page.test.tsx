@@ -748,13 +748,13 @@ describe('HomeFeedPage', () => {
           row.getAttribute('href'),
         ]),
       ).toEqual([
-        // Due 17 Nov, then two due 20 Nov: the task before the milestone.
+        // Due 17 Nov, then two due 20 Nov: the milestone above its own task.
         ['home-quest-row', '/en/dho/hypha-platform/quests/quest/waiting-feed'],
+        ['home-milestone-row', '/en/dho/hypha-energy/quests/quest/solar-pilot'],
         [
           'home-task-row',
           '/en/dho/hypha-energy/quests/quest/solar-pilot/tasks/meter-survey',
         ],
-        ['home-milestone-row', '/en/dho/hypha-energy/quests/quest/solar-pilot'],
       ]);
       for (const row of rows) {
         expect(row.className).toContain('craft-card-interactive');

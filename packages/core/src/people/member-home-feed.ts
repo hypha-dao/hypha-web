@@ -120,6 +120,8 @@ export type MemberHomeTask = SpaceRef & {
   title: string;
   /** `todo`, `in_progress` or `in_review`; done tasks are not listed. */
   status: string;
+  /** The task's milestone. Absent on a feed written before this field. */
+  milestoneId?: number | null;
   milestoneName: string;
   milestoneDueDate: string | null;
   questSlug: string;
@@ -702,10 +704,77 @@ function adventureItemDate(item: MemberHomeAdventureItem): number | null {
     : null;
 }
 
+/** A quest and what belongs to it share the space and the quest's slug. */
+function adventureQuestKey(item: MemberHomeAdventureItem): string {
+  if (item.kind === 'quest') {
+    return `${item.quest.spaceSlug}\u0000${item.quest.slug}`;
+  }
+  const child = item.kind === 'task' ? item.task : item.milestone;
+  return `${child.spaceSlug}\u0000${child.questSlug}`;
+}
+
+/**
+ * Items that share one date, parents first: a quest above its milestones and
+ * tasks, a milestone above its tasks. Each parent moves, with what belongs to
+ * it, to where the first of them stood; everything else keeps its place.
+ */
+function parentsBeforeChildren(
+  group: readonly MemberHomeAdventureItem[],
+): MemberHomeAdventureItem[] {
+  if (group.length < 2) return [...group];
+  const questAt = new Map<string, number>();
+  const milestoneAt = new Map<number, number>();
+  group.forEach((item, index) => {
+    if (item.kind === 'quest') questAt.set(adventureQuestKey(item), index);
+    if (item.kind === 'milestone') milestoneAt.set(item.milestone.id, index);
+  });
+  const parentOf = (item: MemberHomeAdventureItem): number | null => {
+    if (item.kind === 'quest') return null;
+    if (item.kind === 'task' && item.task.milestoneId != null) {
+      const milestone = milestoneAt.get(item.task.milestoneId);
+      if (milestone != null) return milestone;
+    }
+    return questAt.get(adventureQuestKey(item)) ?? null;
+  };
+  const children = new Map<number, number[]>();
+  const roots: number[] = [];
+  group.forEach((item, index) => {
+    const parent = parentOf(item);
+    if (parent == null) roots.push(index);
+    else children.set(parent, [...(children.get(parent) ?? []), index]);
+  });
+  // Where a block stands: the earliest place any of its items had.
+  const first = new Map<number, number>();
+  const firstOf = (index: number): number => {
+    const known = first.get(index);
+    if (known != null) return known;
+    const place = Math.min(
+      index,
+      ...(children.get(index) ?? []).map((child) => firstOf(child)),
+    );
+    first.set(index, place);
+    return place;
+  };
+  const byFirst = (left: number, right: number) =>
+    firstOf(left) - firstOf(right);
+  const out: MemberHomeAdventureItem[] = [];
+  const emit = (index: number) => {
+    out.push(group[index] as MemberHomeAdventureItem);
+    for (const child of [...(children.get(index) ?? [])].sort(byFirst)) {
+      emit(child);
+    }
+  };
+  for (const root of [...roots].sort(byFirst)) emit(root);
+  return out;
+}
+
 /**
  * My adventures as one list: whatever is due soonest first, then what has no
- * date. On a tie a task comes before a milestone, and a milestone before a
- * quest; within a kind the Home order of that kind is kept.
+ * date. Among items of one date a parent comes before what belongs to it: a
+ * quest above its milestones and tasks, a milestone above its tasks. Items
+ * that do not belong together keep the earlier rule: a task before a
+ * milestone, a milestone before a quest, and within a kind the Home order of
+ * that kind.
  */
 export function memberHomeAdventureItems(
   adventures: Pick<MemberHomeAdventures, 'quests' | 'milestones' | 'tasks'>,
@@ -733,7 +802,7 @@ export function memberHomeAdventureItems(
       }),
     ),
   ];
-  return items
+  const sorted = items
     .map((item, index) => ({ item, index, date: adventureItemDate(item) }))
     .sort(
       (left, right) =>
@@ -741,8 +810,21 @@ export function memberHomeAdventureItems(
         ADVENTURE_KIND_RANK[left.item.kind] -
           ADVENTURE_KIND_RANK[right.item.kind] ||
         left.index - right.index,
-    )
-    .map((entry) => entry.item);
+    );
+  const out: MemberHomeAdventureItem[] = [];
+  for (let start = 0; start < sorted.length; ) {
+    let end = start + 1;
+    while (end < sorted.length && sorted[end]?.date === sorted[start]?.date) {
+      end += 1;
+    }
+    out.push(
+      ...parentsBeforeChildren(
+        sorted.slice(start, end).map((entry) => entry.item),
+      ),
+    );
+    start = end;
+  }
+  return out;
 }
 
 /**

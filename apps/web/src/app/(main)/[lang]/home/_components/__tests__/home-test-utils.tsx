@@ -164,6 +164,7 @@ export function homeTask(overrides: Partial<MemberHomeTask> = {}) {
     slug: 'meter-survey',
     title: 'Survey the meters',
     status: 'todo',
+    milestoneId: 501,
     milestoneName: 'Draft the energy-sharing pilot',
     milestoneDueDate: '2026-11-20',
     questSlug: 'solar-pilot',

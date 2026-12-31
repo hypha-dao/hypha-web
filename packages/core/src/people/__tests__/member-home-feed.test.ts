@@ -897,18 +897,185 @@ describe('My adventures', () => {
     ]);
   });
 
-  it('puts a task before a milestone before a quest due the same day', () => {
+  it('puts a task before a milestone before a quest due the same day when they do not belong together', () => {
     const sameDay = '2026-11-20';
     const items = memberHomeAdventureItems({
       quests: [quest({ id: 3, targetDate: sameDay })],
-      milestones: [{ ...milestone, id: 2, dueDate: sameDay }],
-      tasks: [{ ...task, id: 1, milestoneDueDate: sameDay }],
+      milestones: [
+        { ...milestone, id: 2, dueDate: sameDay, questSlug: 'wind-pilot' },
+      ],
+      tasks: [{ ...task, id: 1, milestoneId: 77, milestoneDueDate: sameDay }],
     });
     expect(items.map((item) => item.key)).toEqual([
       'task:1',
       'milestone:2',
       'quest:3',
     ]);
+  });
+
+  describe('parents before what belongs to them on the same date', () => {
+    const sameDay = '2026-11-20';
+    const keys = (
+      adventures: Parameters<typeof memberHomeAdventureItems>[0],
+    ): string[] => memberHomeAdventureItems(adventures).map((item) => item.key);
+    const solar = (id: number, targetDate: string | null = sameDay) =>
+      quest({
+        id,
+        slug: 'solar-pilot',
+        spaceSlug: 'hypha-energy',
+        targetDate,
+      });
+
+    it('puts a milestone above its own tasks', () => {
+      expect(
+        keys({
+          quests: [],
+          milestones: [{ ...milestone, id: 20, dueDate: sameDay }],
+          tasks: [
+            { ...task, id: 11, milestoneId: 20, milestoneDueDate: sameDay },
+            { ...task, id: 12, milestoneId: 20, milestoneDueDate: sameDay },
+          ],
+        }),
+      ).toEqual(['milestone:20', 'task:11', 'task:12']);
+    });
+
+    it('puts a quest above its own tasks', () => {
+      expect(
+        keys({
+          quests: [solar(30)],
+          milestones: [],
+          tasks: [
+            { ...task, id: 11, milestoneId: 20, milestoneDueDate: sameDay },
+            { ...task, id: 12, milestoneId: 21, milestoneDueDate: sameDay },
+          ],
+        }),
+      ).toEqual(['quest:30', 'task:11', 'task:12']);
+    });
+
+    it('puts a quest above its milestone, and the milestone above its tasks', () => {
+      expect(
+        keys({
+          quests: [solar(30)],
+          milestones: [{ ...milestone, id: 20, dueDate: sameDay }],
+          tasks: [
+            { ...task, id: 11, milestoneId: 20, milestoneDueDate: sameDay },
+            // Same quest, another milestone that is not in the list.
+            { ...task, id: 12, milestoneId: 21, milestoneDueDate: sameDay },
+          ],
+        }),
+      ).toEqual(['quest:30', 'milestone:20', 'task:11', 'task:12']);
+    });
+
+    it('falls back to the quest for a task that names no milestone', () => {
+      expect(
+        keys({
+          quests: [solar(30)],
+          milestones: [{ ...milestone, id: 20, dueDate: sameDay }],
+          tasks: [{ ...task, id: 11, milestoneDueDate: sameDay }],
+        }),
+      ).toEqual(['quest:30', 'task:11', 'milestone:20']);
+    });
+
+    it('leaves the tasks of another milestone or quest where they were', () => {
+      expect(
+        keys({
+          quests: [solar(30), quest({ id: 31, targetDate: sameDay })],
+          milestones: [{ ...milestone, id: 20, dueDate: sameDay }],
+          tasks: [
+            {
+              ...task,
+              id: 10,
+              milestoneId: 99,
+              questSlug: 'wind-pilot',
+              milestoneDueDate: sameDay,
+            },
+            { ...task, id: 11, milestoneId: 20, milestoneDueDate: sameDay },
+            {
+              ...task,
+              id: 12,
+              milestoneId: 98,
+              questSlug: 'wind-pilot',
+              milestoneDueDate: sameDay,
+            },
+          ],
+        }),
+      ).toEqual([
+        'task:10',
+        // The quest with its milestone and task stands where its first row,
+        // task 11, stood.
+        'quest:30',
+        'milestone:20',
+        'task:11',
+        'task:12',
+        'quest:31',
+      ]);
+    });
+
+    it('does not match a quest of the same slug in another space', () => {
+      expect(
+        keys({
+          quests: [quest({ id: 30, slug: 'solar-pilot', targetDate: sameDay })],
+          milestones: [],
+          tasks: [
+            { ...task, id: 11, milestoneId: 20, milestoneDueDate: sameDay },
+          ],
+        }),
+      ).toEqual(['task:11', 'quest:30']);
+    });
+
+    it('only reorders rows of one date: an earlier task stays above its later quest', () => {
+      expect(
+        keys({
+          quests: [solar(30, '2026-11-25')],
+          milestones: [{ ...milestone, id: 20, dueDate: '2026-11-22' }],
+          tasks: [
+            {
+              ...task,
+              id: 11,
+              milestoneId: 20,
+              milestoneDueDate: '2026-11-18',
+            },
+          ],
+        }),
+      ).toEqual(['task:11', 'milestone:20', 'quest:30']);
+    });
+
+    it('applies to the rows without a date too', () => {
+      expect(
+        keys({
+          quests: [solar(30, null)],
+          milestones: [{ ...milestone, id: 20, dueDate: null }],
+          tasks: [{ ...task, id: 11, milestoneId: 20, milestoneDueDate: null }],
+        }),
+      ).toEqual(['quest:30', 'milestone:20', 'task:11']);
+    });
+
+    it('keeps every row exactly once', () => {
+      const adventures = {
+        quests: [solar(30), solar(31, '2026-11-21'), quest({ id: 32 })],
+        milestones: [
+          { ...milestone, id: 20, dueDate: sameDay },
+          { ...milestone, id: 21, dueDate: '2026-11-21' },
+        ],
+        tasks: [
+          { ...task, id: 11, milestoneId: 20, milestoneDueDate: sameDay },
+          { ...task, id: 12, milestoneId: 21, milestoneDueDate: '2026-11-21' },
+          { ...task, id: 13, milestoneDueDate: null },
+        ],
+      };
+      expect([...keys(adventures)].sort()).toEqual(
+        [
+          'milestone:20',
+          'milestone:21',
+          'quest:30',
+          'quest:31',
+          'quest:32',
+          'task:11',
+          'task:12',
+          'task:13',
+        ].sort(),
+      );
+    });
   });
 
   it('keeps the given order of each kind among rows due the same day', () => {
