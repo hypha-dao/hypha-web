@@ -5,6 +5,7 @@ import {
   findSpaceBySlug,
   isProposalDraftTypeKey,
   resolvePersonFromAuthToken,
+  type ProposalDraftRecord,
   type ProposalDraftTypeKey,
 } from '@hypha-platform/core/server';
 
@@ -111,11 +112,22 @@ export async function authorizeProposalDraftWrite(
   return owner;
 }
 
-/** The body of a save: the proposal type and the form's values. */
-export async function readSaveBody(
-  request: NextRequest,
-): Promise<
-  | { ok: true; proposalType: ProposalDraftTypeKey; payload: unknown }
+/** An ISO 8601 date and time, as `updatedAt` is given out. */
+const ISO_DATE_TIME =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * The body of a save: the proposal type and the form's values, and for a save of an existing
+ * draft the `updatedAt` the form last saw (`expectedUpdatedAt`), so a draft saved since then is
+ * not overwritten.
+ */
+export async function readSaveBody(request: NextRequest): Promise<
+  | {
+      ok: true;
+      proposalType: ProposalDraftTypeKey;
+      payload: unknown;
+      expectedUpdatedAt?: string;
+    }
   | { ok: false; response: NextResponse }
 > {
   let body: unknown;
@@ -144,13 +156,53 @@ export async function readSaveBody(
       ),
     };
   }
-  return { ok: true, proposalType, payload: record.payload };
+  const expected = record.expectedUpdatedAt;
+  if (expected === undefined || expected === null) {
+    return { ok: true, proposalType, payload: record.payload };
+  }
+  if (
+    typeof expected !== 'string' ||
+    !ISO_DATE_TIME.test(expected) ||
+    Number.isNaN(new Date(expected).getTime())
+  ) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error: 'expectedUpdatedAt must be an ISO 8601 date and time.',
+          code: 'invalid_input',
+        },
+        { status: 400 },
+      ),
+    };
+  }
+  return {
+    ok: true,
+    proposalType,
+    payload: record.payload,
+    expectedUpdatedAt: expected,
+  };
 }
 
-export function saveFailureResponse(failure: {
-  error: 'invalid_input' | 'not_found' | 'limit_reached';
-  issues?: { path: string; message: string }[];
-}) {
+export function saveFailureResponse(
+  failure:
+    | {
+        error: 'invalid_input' | 'not_found' | 'limit_reached';
+        issues?: { path: string; message: string }[];
+      }
+    | { error: 'conflict'; draft: ProposalDraftRecord },
+) {
+  if (failure.error === 'conflict') {
+    // The person's own draft as it is stored now, so the form can tell what changed.
+    return NextResponse.json(
+      {
+        error: 'The draft was saved elsewhere since this form loaded it.',
+        code: 'conflict',
+        draft: failure.draft,
+      },
+      { status: 409 },
+    );
+  }
   if (failure.error === 'not_found') return draftNotFound();
   if (failure.error === 'limit_reached') {
     return NextResponse.json(

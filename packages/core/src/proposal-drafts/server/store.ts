@@ -294,9 +294,19 @@ const nextUpdatedAt = (now: Date) =>
     proposalDrafts.updatedAt
   } + interval '1 millisecond')`;
 
+export type ReplaceProposalDraftResult =
+  | { ok: true; draft: ProposalDraftRecord }
+  /** This person has no draft with this id in this space and of this type. */
+  | { ok: false; error: 'not_found' }
+  /** Saved since `expectedUpdatedAt`: nothing was written. `draft` is what is stored now. */
+  | { ok: false; error: 'conflict'; draft: ProposalDraftRecord };
+
 /**
- * Replaces a draft's whole payload (the app's autosave: the form's current values). Returns the
- * stored draft, or null when this person has no draft with this id.
+ * Replaces a draft's whole payload (the app's autosave: the form's current values).
+ *
+ * With `expectedUpdatedAt`, the draft is replaced only if it was last saved at that moment. A
+ * draft saved since then (another tab, an AI app) is left as it is and the answer is
+ * `conflict`, so a form that holds older values never writes them over newer ones.
  */
 export async function replaceProposalDraftPayload(
   {
@@ -306,6 +316,7 @@ export async function replaceProposalDraftPayload(
     proposalType,
     title,
     payload,
+    expectedUpdatedAt,
   }: {
     draftId: number;
     authorPersonId: number;
@@ -314,22 +325,50 @@ export async function replaceProposalDraftPayload(
     proposalType: ProposalDraftTypeKey;
     title: string;
     payload: Record<string, unknown>;
+    /** ISO 8601: the `updatedAt` of the draft as the form last loaded or saved it. */
+    expectedUpdatedAt?: string;
   },
   { db }: DbConfig,
-): Promise<ProposalDraftRecord | null> {
-  const updated = await db
-    .update(proposalDrafts)
-    .set({ title, payload, updatedAt: nextUpdatedAt(new Date()) })
-    .where(
-      and(
-        mine(draftId, authorPersonId),
-        eq(proposalDrafts.spaceId, spaceId),
-        eq(proposalDrafts.proposalType, proposalType),
-      ),
-    )
-    .returning();
-  if (updated.length === 0) return null;
-  return findProposalDraft({ draftId, authorPersonId }, { db });
+): Promise<ReplaceProposalDraftResult> {
+  const expected =
+    expectedUpdatedAt !== undefined ? new Date(expectedUpdatedAt) : undefined;
+  // A time that cannot be read matches no save: nothing is written.
+  const readable = !expected || !Number.isNaN(expected.getTime());
+  const updated = readable
+    ? await db
+        .update(proposalDrafts)
+        .set({ title, payload, updatedAt: nextUpdatedAt(new Date()) })
+        .where(
+          and(
+            mine(draftId, authorPersonId),
+            eq(proposalDrafts.spaceId, spaceId),
+            eq(proposalDrafts.proposalType, proposalType),
+            expected ? eq(proposalDrafts.updatedAt, expected) : undefined,
+          ),
+        )
+        .returning()
+    : [];
+  if (updated.length === 0) {
+    if (!expected) return { ok: false, error: 'not_found' };
+    // Nothing was written: the draft is not this person's (or of another space or type), or
+    // it was saved since. Read as this person, so someone else's draft stays not found.
+    const current = await findProposalDraft(
+      { draftId, authorPersonId },
+      { db },
+    );
+    if (
+      !current ||
+      current.spaceId !== spaceId ||
+      current.proposalType !== proposalType
+    ) {
+      return { ok: false, error: 'not_found' };
+    }
+    return new Date(current.updatedAt).getTime() !== expected.getTime()
+      ? { ok: false, error: 'conflict', draft: current }
+      : { ok: false, error: 'not_found' };
+  }
+  const draft = await findProposalDraft({ draftId, authorPersonId }, { db });
+  return draft ? { ok: true, draft } : { ok: false, error: 'not_found' };
 }
 
 export type MergeProposalDraftResult =

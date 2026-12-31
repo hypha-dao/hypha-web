@@ -20,10 +20,24 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve };
 }
 
-/** A server that keeps drafts by id, and records every request in order. */
+/**
+ * A server that keeps drafts by id, and records every request in order. Like the real one, it
+ * stamps each save with a new time and replaces a draft only when the save names the time of
+ * the save before it.
+ */
 function fakeServer() {
   const drafts = new Map<number, Record<string, unknown>>();
+  const savedAt = new Map<number, string>();
   const requests: string[] = [];
+  /** The `expectedUpdatedAt` of each update, in order. */
+  const expected: (string | null)[] = [];
+  let clock = Date.UTC(2026, 11, 1);
+  const stamp = (id: number) => {
+    clock += 1_000;
+    const at = new Date(clock).toISOString();
+    savedAt.set(id, at);
+    return at;
+  };
   let nextId = 1;
   let hold: Deferred<void> | null = null;
   let failWith: number | null = null;
@@ -45,16 +59,27 @@ function fakeServer() {
       if (failWith !== null) return { ok: false, status: failWith };
       const id = nextId++;
       drafts.set(id, payload);
-      return { ok: true, id };
+      return { ok: true, id, updatedAt: stamp(id) };
     }),
     update: vi.fn(
-      async (id, payload, { keepalive }): Promise<DraftSaveReply> => {
+      async (
+        id,
+        payload,
+        { keepalive, expectedUpdatedAt },
+      ): Promise<DraftSaveReply> => {
         requests.push(`update:${id}${keepalive ? ':keepalive' : ''}`);
+        expected.push(expectedUpdatedAt);
         await gate();
         if (failWith !== null) return { ok: false, status: failWith };
         if (!drafts.has(id)) return { ok: false, status: 404 };
+        if (
+          expectedUpdatedAt !== null &&
+          expectedUpdatedAt !== savedAt.get(id)
+        ) {
+          return { ok: false, status: 409 };
+        }
         drafts.set(id, payload);
-        return { ok: true, id };
+        return { ok: true, id, updatedAt: stamp(id) };
       },
     ),
     remove: vi.fn(async (id, { keepalive }) => {
@@ -65,6 +90,7 @@ function fakeServer() {
         return false;
       }
       drafts.delete(id);
+      savedAt.delete(id);
       return true;
     }),
   };
@@ -73,9 +99,17 @@ function fakeServer() {
     transport,
     drafts,
     requests,
+    expected,
+    savedAt: (id: number) => savedAt.get(id) ?? null,
     seed(id: number, payload: Record<string, unknown>) {
       drafts.set(id, payload);
       nextId = Math.max(nextId, id + 1);
+      return stamp(id);
+    },
+    /** The draft is saved from somewhere else: another tab, or an AI app. */
+    saveElsewhere(id: number, payload: Record<string, unknown>) {
+      drafts.set(id, payload);
+      return stamp(id);
     },
     holdRequests() {
       hold = deferred<void>();
@@ -106,10 +140,13 @@ function setup(
   const statuses: ProposalDraftSaveState[] = [];
   const draftIds: (number | null)[] = [];
   const initialPayload = over.initialPayload ?? { title: '' };
-  if (over.initialDraftId) server.seed(over.initialDraftId, initialPayload);
+  const initialUpdatedAt = over.initialDraftId
+    ? server.seed(over.initialDraftId, initialPayload)
+    : null;
   const autosave = createProposalDraftAutosave({
     transport: server.transport,
     initialDraftId: over.initialDraftId ?? null,
+    initialUpdatedAt,
     initialPayload,
     onStatus: (status) => statuses.push(status),
     onDraftId: (id) => draftIds.push(id),
@@ -305,6 +342,141 @@ describe('proposal draft autosave: a resumed draft', () => {
     expect(autosave.draftId()).toBe(8);
     expect(draftIds).toEqual([null, 8]);
     expect(server.drafts.get(8)).toEqual({ title: 'Fund the garden' });
+  });
+});
+
+describe('proposal draft autosave: each save builds on the one before', () => {
+  it('every update sends the time of the save before it', async () => {
+    const { server, autosave } = setup();
+    autosave.touch({ title: '' });
+    autosave.change({ title: 'A' });
+    await wait();
+    const created = server.savedAt(1);
+    autosave.change({ title: 'AB' });
+    await wait();
+    const second = server.savedAt(1);
+    autosave.change({ title: 'ABC' });
+    await wait();
+    expect(server.requests).toEqual(['create', 'update:1', 'update:1']);
+    expect(created).not.toBeNull();
+    expect(second).not.toBe(created);
+    expect(server.expected).toEqual([created, second]);
+    expect(server.drafts.get(1)).toEqual({ title: 'ABC' });
+  });
+
+  it('the first update of a resumed draft sends the time it was loaded with', async () => {
+    const { server, autosave } = setup({
+      initialDraftId: 7,
+      initialPayload: { title: 'Fund' },
+    });
+    const loaded = server.savedAt(7);
+    autosave.touch({ title: 'Fund' });
+    autosave.change({ title: 'Fund the garden' });
+    await wait();
+    const afterFirst = server.savedAt(7);
+    autosave.change({ title: 'Fund the garden now' });
+    await wait();
+    expect(server.expected).toEqual([loaded, afterFirst]);
+  });
+
+  it('a save made while another is in flight builds on that one', async () => {
+    const { server, autosave } = setup();
+    autosave.touch({ title: '' });
+    autosave.change({ title: 'Fund' });
+    server.holdRequests();
+    await wait();
+    autosave.change({ title: 'Fund the garden' });
+    await wait();
+    server.release();
+    await wait(0);
+    await autosave.flush();
+    expect(server.requests).toEqual(['create', 'update:1']);
+    expect(server.expected).toHaveLength(1);
+    expect(server.expected[0]).not.toBeNull();
+    expect(server.drafts.get(1)).toEqual({ title: 'Fund the garden' });
+  });
+
+  it('a draft started again after it was deleted elsewhere builds on its own first save', async () => {
+    const { server, autosave } = setup({
+      initialDraftId: 7,
+      initialPayload: { title: 'Fund' },
+    });
+    server.drafts.delete(7);
+    autosave.touch({ title: 'Fund' });
+    autosave.change({ title: 'Fund the garden' });
+    await wait();
+    const created = server.savedAt(8);
+    autosave.change({ title: 'Fund the garden now' });
+    await wait();
+    expect(server.requests).toEqual(['update:7', 'create', 'update:8']);
+    expect(server.expected[1]).toBe(created);
+  });
+});
+
+describe('proposal draft autosave: the draft was saved somewhere else', () => {
+  function staleForm() {
+    const made = setup({
+      initialDraftId: 7,
+      initialPayload: { title: 'Fund' },
+    });
+    // Another tab (or an AI app) saves the draft while this form is open.
+    made.server.saveElsewhere(7, { title: 'Saved in another tab' });
+    made.autosave.touch({ title: 'Fund' });
+    made.autosave.change({ title: 'Older text from this form' });
+    return made;
+  }
+
+  it('the stale save is refused and the newer draft stays as it is', async () => {
+    const { server, statuses } = staleForm();
+    await wait();
+    expect(server.requests).toEqual(['update:7']);
+    expect(server.drafts.get(7)).toEqual({ title: 'Saved in another tab' });
+    expect(statuses).toEqual(['saving', 'error']);
+  });
+
+  it('after the refusal nothing more is sent: no retry, no further update, no new draft', async () => {
+    const { server, autosave, draftIds, statuses } = staleForm();
+    await wait();
+    // No retry by itself, however long the form stays open.
+    await wait(60 * 60_000);
+    // Nor with the next changes, nor when the form is left.
+    autosave.change({ title: 'More text from this form' });
+    await wait();
+    autosave.change({ title: 'And more' });
+    await autosave.flush({ keepalive: true });
+    await wait(60 * 60_000);
+
+    expect(server.requests).toEqual(['update:7']);
+    expect(server.transport.update).toHaveBeenCalledTimes(1);
+    expect(server.transport.create).not.toHaveBeenCalled();
+    expect(server.drafts.size).toBe(1);
+    expect(server.drafts.get(7)).toEqual({ title: 'Saved in another tab' });
+    // The form still names the same draft, and the person sees that it is not saved.
+    expect(autosave.draftId()).toBe(7);
+    expect(draftIds).toEqual([]);
+    expect(statuses.at(-1)).toBe('error');
+  });
+
+  it('a draft the form made itself is protected the same way', async () => {
+    const { server, autosave } = setup();
+    autosave.touch({ title: '' });
+    autosave.change({ title: 'Fund' });
+    await wait();
+    server.saveElsewhere(1, { title: 'Changed by an AI app' });
+    autosave.change({ title: 'Fund the garden' });
+    await wait();
+    autosave.change({ title: 'Fund the garden now' });
+    await wait(60 * 60_000);
+    expect(server.requests).toEqual(['create', 'update:1']);
+    expect(server.drafts.get(1)).toEqual({ title: 'Changed by an AI app' });
+  });
+
+  it('publishing from this form still removes the draft, so none is left behind', async () => {
+    const { server, autosave } = staleForm();
+    await wait();
+    await autosave.consume();
+    expect(server.requests).toEqual(['update:7', 'remove:7:keepalive']);
+    expect(server.drafts.size).toBe(0);
   });
 });
 

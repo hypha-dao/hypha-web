@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   countDrafts.mockResolvedValue(0);
   insertDraft.mockResolvedValue(stored);
-  replaceDraft.mockResolvedValue(stored);
+  replaceDraft.mockResolvedValue({ ok: true, draft: stored });
 });
 
 describe('saveFormProposalDraft (the create form’s autosave)', () => {
@@ -82,7 +82,7 @@ describe('saveFormProposalDraft (the create form’s autosave)', () => {
   });
 
   it("someone else's draft, or one of another space or type, is not found and nothing is created", async () => {
-    replaceDraft.mockResolvedValue(null);
+    replaceDraft.mockResolvedValue({ ok: false, error: 'not_found' });
     expect(
       await saveFormProposalDraft(
         { ...base, draftId: 11, payload: { title: 'Mine now' } },
@@ -90,6 +90,47 @@ describe('saveFormProposalDraft (the create form’s autosave)', () => {
       ),
     ).toEqual({ ok: false, error: 'not_found' });
     expect(insertDraft).not.toHaveBeenCalled();
+  });
+
+  it('passes the save the form builds on, and reports a conflict with the stored draft', async () => {
+    const newer = { id: 11, title: 'Saved in another tab' };
+    replaceDraft.mockResolvedValue({
+      ok: false,
+      error: 'conflict',
+      draft: newer,
+    });
+    const saved = await saveFormProposalDraft(
+      {
+        ...base,
+        draftId: 11,
+        payload: { title: 'Older text' },
+        expectedUpdatedAt: '2026-12-01T00:00:00.000Z',
+      },
+      { db },
+    );
+    expect(saved).toEqual({ ok: false, error: 'conflict', draft: newer });
+    expect(replaceDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        draftId: 11,
+        expectedUpdatedAt: '2026-12-01T00:00:00.000Z',
+      }),
+      { db },
+    );
+    // A conflict never turns into a new draft.
+    expect(insertDraft).not.toHaveBeenCalled();
+  });
+
+  it('a new draft takes no expected time', async () => {
+    await saveFormProposalDraft(
+      {
+        ...base,
+        payload: { title: 'New' },
+        expectedUpdatedAt: '2026-12-01T00:00:00.000Z',
+      },
+      { db },
+    );
+    expect(insertDraft).toHaveBeenCalledTimes(1);
+    expect(replaceDraft).not.toHaveBeenCalled();
   });
 
   it('refuses a payload that is not an object, and stores nothing', async () => {

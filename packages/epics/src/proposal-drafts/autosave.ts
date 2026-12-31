@@ -13,7 +13,8 @@ export const PROPOSAL_DRAFT_REMOVE_ATTEMPTS = 3;
 export type ProposalDraftSaveState = 'idle' | 'saving' | 'saved' | 'error';
 
 export type DraftSaveReply =
-  | { ok: true; id: number }
+  /** `updatedAt` is the time of this save, as the server stored it. */
+  | { ok: true; id: number; updatedAt: string | null }
   | { ok: false; status: number };
 
 /** How the autosave reaches the server. `keepalive` asks for a request that outlives the page. */
@@ -22,10 +23,14 @@ export type ProposalDraftTransport = {
     payload: Record<string, unknown>,
     options: { keepalive: boolean },
   ): Promise<DraftSaveReply>;
+  /**
+   * `expectedUpdatedAt` is the `updatedAt` of the draft as this form last loaded or saved it.
+   * The server replaces the draft only if that is still its last save, and answers 409 if not.
+   */
   update(
     draftId: number,
     payload: Record<string, unknown>,
-    options: { keepalive: boolean },
+    options: { keepalive: boolean; expectedUpdatedAt: string | null },
   ): Promise<DraftSaveReply>;
   /** True when the draft is gone (removed now, or already absent). */
   remove(draftId: number, options: { keepalive: boolean }): Promise<boolean>;
@@ -35,6 +40,8 @@ export type ProposalDraftAutosaveOptions = {
   transport: ProposalDraftTransport;
   /** The draft the form was opened on, or null for a new form. */
   initialDraftId: number | null;
+  /** The `updatedAt` of that draft as it was loaded, or null for a new form. */
+  initialUpdatedAt?: string | null;
   /** The form's values when it opened. */
   initialPayload: Record<string, unknown>;
   debounceMs?: number;
@@ -42,6 +49,8 @@ export type ProposalDraftAutosaveOptions = {
   onStatus?: (status: ProposalDraftSaveState) => void;
   /** Called when the form gets a draft (its id) or loses it (null). */
   onDraftId?: (draftId: number | null) => void;
+  /** Called after each save that was stored, with its `updatedAt`. */
+  onSaved?: (updatedAt: string | null) => void;
 };
 
 export type ProposalDraftAutosave = {
@@ -73,19 +82,27 @@ export type ProposalDraftAutosave = {
  * - Content that is already saved is not sent again.
  * - A save that fails is tried again by itself a few times, and again with the next change. A
  *   single refusal does not end the autosave: only several in a row do.
+ * - Every update names the save it builds on (`expectedUpdatedAt`). When the draft was saved
+ *   somewhere else in between (another tab, an AI app), the server refuses (409) and this form
+ *   sends nothing more: its values stay in the form, and are never written over the newer
+ *   draft or saved as a second one.
  * - Once the proposal is published the draft is removed, after any save still in flight, so a
  *   save that lands late cannot leave a draft behind. A removal that fails is tried again.
  */
 export function createProposalDraftAutosave({
   transport,
   initialDraftId,
+  initialUpdatedAt = null,
   initialPayload,
   debounceMs = PROPOSAL_DRAFT_AUTOSAVE_MS,
   retryMs = PROPOSAL_DRAFT_RETRY_MS,
   onStatus,
   onDraftId,
+  onSaved,
 }: ProposalDraftAutosaveOptions): ProposalDraftAutosave {
   let draftId = initialDraftId;
+  // The last save of the draft this form knows of: its own, or the one it was opened on.
+  let savedAt = initialDraftId === null ? null : initialUpdatedAt;
   let saved = serializeDraftPayload(initialPayload);
   let latest: { payload: Record<string, unknown>; serialized: string } | null =
     null;
@@ -134,10 +151,14 @@ export function createProposalDraftAutosave({
       reply =
         draftId === null
           ? await transport.create(snapshot.payload, { keepalive })
-          : await transport.update(draftId, snapshot.payload, { keepalive });
+          : await transport.update(draftId, snapshot.payload, {
+              keepalive,
+              expectedUpdatedAt: savedAt,
+            });
       if (!reply.ok && reply.status === 404 && draftId !== null) {
         // The draft was deleted elsewhere while this form stayed open: start a new one.
         draftId = null;
+        savedAt = null;
         onDraftId?.(null);
         reply = await transport.create(snapshot.payload, { keepalive });
       }
@@ -146,11 +167,21 @@ export function createProposalDraftAutosave({
       return;
     }
     if (!reply.ok) {
+      if (reply.status === 409) {
+        // The draft was saved elsewhere since this form last saved it. Sending again would
+        // only be refused again, and a new draft would be a copy: nothing more is sent.
+        stopped = true;
+        clearTimer();
+        onStatus?.('error');
+        return;
+      }
       saveFailed(reply.status === 401 || reply.status === 403);
       return;
     }
     failures = 0;
     refusals = 0;
+    savedAt = reply.updatedAt;
+    onSaved?.(reply.updatedAt);
     if (draftId !== reply.id) {
       draftId = reply.id;
       onDraftId?.(reply.id);

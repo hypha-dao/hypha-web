@@ -152,7 +152,9 @@ describe('proposal draft store: every statement is scoped to the author', () => 
     expectOwnedBy(sent[0]!, ME);
     expect(sent[0]!.sql).toContain('"proposal_drafts"."space_id" = $');
     expect(sent[0]!.sql).toContain('"proposal_drafts"."proposal_type" = $');
-    expect(draft?.id).toBe(5);
+    // Without an expected time the save is not tied to an earlier one.
+    expect(sent[0]!.sql).not.toContain('"proposal_drafts"."updated_at" = $');
+    expect(draft).toMatchObject({ ok: true, draft: { id: 5 } });
   });
 
   it("replacing someone else's draft changes nothing and reports none", async () => {
@@ -169,10 +171,121 @@ describe('proposal draft store: every statement is scoped to the author', () => 
         },
         { db },
       ),
-    ).toBeNull();
+    ).toEqual({ ok: false, error: 'not_found' });
     // The update ran with the author in its WHERE; no row matched, so no second read.
     expect(sent).toHaveLength(1);
     expectOwnedBy(sent[0]!, ME);
+  });
+
+  describe('replacing with the save the form builds on (expectedUpdatedAt)', () => {
+    const STORED_AT = '2026-12-02T09:00:00.000Z';
+    const replace = (
+      db: never,
+      expectedUpdatedAt: string,
+      over: { spaceId?: number } = {},
+    ) =>
+      replaceProposalDraftPayload(
+        {
+          draftId: 5,
+          authorPersonId: ME,
+          spaceId: over.spaceId ?? 3,
+          proposalType: 'deploy-funds',
+          title: 'From this form',
+          payload: { title: 'From this form' },
+          expectedUpdatedAt,
+        },
+        { db },
+      );
+
+    /**
+     * One stored draft of this person, last saved at STORED_AT. The update finds it only when
+     * the statement asks for exactly that save, as the database would.
+     */
+    function oneDraft(stored: { title: string } = { title: 'Stored' }) {
+      let writes = 0;
+      const recording = recordingDb(({ sql, params }) => {
+        if (!sql.startsWith('update')) {
+          return [
+            draftRow({
+              id: 5,
+              title: stored.title,
+              updatedAt: '2026-12-02 09:00:00',
+              payload: { title: stored.title },
+            }),
+          ];
+        }
+        if (
+          sql.includes('"proposal_drafts"."updated_at" = $') &&
+          !params.includes(STORED_AT)
+        ) {
+          return [];
+        }
+        writes += 1;
+        return [tableRow({ id: 5 })];
+      });
+      return { ...recording, writes: () => writes };
+    }
+
+    it('a stale time writes nothing and answers conflict with the stored draft', async () => {
+      const { db, sent, writes } = oneDraft({ title: 'Saved in another tab' });
+      const result = await replace(db, '2026-12-01T00:00:00.000Z');
+      expect(result).toMatchObject({
+        ok: false,
+        error: 'conflict',
+        draft: {
+          id: 5,
+          updatedAt: STORED_AT,
+          payload: { title: 'Saved in another tab' },
+        },
+      });
+      expect(writes()).toBe(0);
+      // One update, tied to the expected save and to the author; then one read as the author.
+      expect(sent).toHaveLength(2);
+      expect(sent[0]!.sql).toMatch(/^update "proposal_drafts"/);
+      expect(sent[0]!.sql).toContain('"proposal_drafts"."updated_at" = $');
+      expect(sent[0]!.params).toContain('2026-12-01T00:00:00.000Z');
+      expectOwnedBy(sent[0]!, ME);
+      expect(sent[1]!.sql).toMatch(/^select/);
+      expectOwnedBy(sent[1]!, ME);
+    });
+
+    it('the current time replaces the draft', async () => {
+      const { db, sent, writes } = oneDraft();
+      const result = await replace(db, STORED_AT);
+      expect(result).toMatchObject({ ok: true, draft: { id: 5 } });
+      expect(writes()).toBe(1);
+      expect(sent[0]!.params).toContain(STORED_AT);
+      expectOwnedBy(sent[0]!, ME);
+    });
+
+    it("someone else's draft is not found, whatever time is given", async () => {
+      // Nothing comes back for this author: neither from the update nor from the read.
+      const { db, sent } = recordingDb(() => []);
+      expect(await replace(db, '2026-12-01T00:00:00.000Z')).toEqual({
+        ok: false,
+        error: 'not_found',
+      });
+      expectOwnedBy(sent[0]!, ME);
+      expectOwnedBy(sent[1]!, ME);
+    });
+
+    it('a draft of another space is not found, not a conflict', async () => {
+      const { db, writes } = oneDraft();
+      expect(
+        await replace(db, '2026-12-01T00:00:00.000Z', { spaceId: 99 }),
+      ).toEqual({ ok: false, error: 'not_found' });
+      expect(writes()).toBe(0);
+    });
+
+    it('a time that cannot be read writes nothing', async () => {
+      const { db, sent, writes } = oneDraft();
+      expect(await replace(db, 'yesterday')).toMatchObject({
+        ok: false,
+        error: 'conflict',
+      });
+      expect(writes()).toBe(0);
+      expect(sent.some(({ sql }) => sql.startsWith('update'))).toBe(false);
+    });
   });
 
   it('merges fields into the author’s own draft in one statement', async () => {

@@ -43,6 +43,10 @@ import {
   type ProposalDraftContextValue,
 } from '../proposal-draft-gate';
 import {
+  setProposalDraftSaveStatus,
+  useProposalDraftSaveStatus,
+} from '../save-status';
+import {
   useProposalDraftAutosave,
   useProposalDraftDefaults,
 } from '../use-proposal-draft';
@@ -54,6 +58,9 @@ const PATH = '/en/dho/vault-test/agreements/create/deploy-funds';
 let form!: UseFormReturn<Values>;
 const adopted: number[] = [];
 
+let shownStatus = 'idle';
+const readProposalDraftSaveStatus = () => shownStatus;
+
 function Form({
   published = false,
   extra,
@@ -61,6 +68,8 @@ function Form({
   published?: boolean;
   extra?: Record<string, unknown>;
 }) {
+  // What the form header shows.
+  shownStatus = useProposalDraftSaveStatus();
   form = useForm<Values>({
     defaultValues: useProposalDraftDefaults('deploy-funds', {
       title: '',
@@ -123,8 +132,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(window, 'addEventListener');
   adopted.length = 0;
+  setProposalDraftSaveStatus('idle');
   auth.user = { id: 'u1' };
-  mocks.save.mockResolvedValue({ ok: true, id: 12 });
+  mocks.save.mockResolvedValue({
+    ok: true,
+    id: 12,
+    updatedAt: '2026-12-05T10:00:00.000Z',
+  });
   mocks.remove.mockResolvedValue(true);
   window.history.replaceState(null, '', PATH);
 });
@@ -217,7 +231,11 @@ describe('useProposalDraftAutosave', () => {
     await wait(60_000);
     expect(mocks.save).not.toHaveBeenCalled();
 
-    mocks.save.mockResolvedValue({ ok: true, id: 7 });
+    mocks.save.mockResolvedValue({
+      ok: true,
+      id: 7,
+      updatedAt: '2026-12-05T10:00:00.000Z',
+    });
     personTypes();
     act(() => form.setValue('title', 'Fund the orchard'));
     await wait();
@@ -226,6 +244,66 @@ describe('useProposalDraftAutosave', () => {
       draftId: 7,
       payload: { title: 'Fund the orchard', description: 'Soil' },
     });
+  });
+
+  it('each save names the save it builds on: the loaded draft first, then its own', async () => {
+    render(tree({}, resumedDraft()));
+    mocks.save.mockResolvedValueOnce({
+      ok: true,
+      id: 7,
+      updatedAt: '2026-12-05T10:00:00.000Z',
+    });
+    personTypes();
+    act(() => form.setValue('title', 'Fund the orchard'));
+    await wait();
+    personTypes();
+    act(() => form.setValue('title', 'Fund the orchard now'));
+    await wait();
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    // The time the draft was loaded with, then the time of this form's own save.
+    expect(mocks.save.mock.calls[0]![0].expectedUpdatedAt).toBe(
+      '2026-12-02T00:00:00.000Z',
+    );
+    expect(mocks.save.mock.calls[1]![0].expectedUpdatedAt).toBe(
+      '2026-12-05T10:00:00.000Z',
+    );
+  });
+
+  it('a draft the form made is updated on top of its own create', async () => {
+    render(tree());
+    personTypes();
+    act(() => form.setValue('title', 'Fund'));
+    await wait();
+    personTypes();
+    act(() => form.setValue('title', 'Fund the garden'));
+    await wait();
+    expect(mocks.save.mock.calls[1]![0]).toMatchObject({
+      draftId: 12,
+      expectedUpdatedAt: '2026-12-05T10:00:00.000Z',
+    });
+  });
+
+  it('a draft saved elsewhere is not overwritten: the form keeps its values and sends nothing more', async () => {
+    render(tree({}, resumedDraft()));
+    mocks.save.mockResolvedValue({ ok: false, status: 409 });
+    personTypes();
+    act(() => form.setValue('title', 'Older text from this form'));
+    await wait();
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(readProposalDraftSaveStatus()).toBe('error');
+
+    personTypes();
+    act(() => form.setValue('description', 'More from this form'));
+    await wait(60 * 60_000);
+    // No second update, and no create of a second draft.
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(mocks.save.mock.calls[0]![0].draftId).toBe(7);
+    expect(form.getValues()).toMatchObject({
+      title: 'Older text from this form',
+      description: 'More from this form',
+    });
+    expect(window.location.search).toBe('');
+    expect(adopted).toEqual([]);
   });
 
   it('publishing removes the draft, once', async () => {

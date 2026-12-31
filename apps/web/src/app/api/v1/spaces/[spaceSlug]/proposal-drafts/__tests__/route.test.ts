@@ -121,12 +121,14 @@ vi.mock('@hypha-platform/core/server', () => {
       proposalType,
       draftId,
       payload,
+      expectedUpdatedAt,
     }: {
       spaceId: number;
       authorPersonId: number;
       proposalType: string;
       draftId?: number;
       payload: unknown;
+      expectedUpdatedAt?: string;
     }) => {
       called('saveFormProposalDraft', authorPersonId);
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -147,8 +149,18 @@ vi.mock('@hypha-platform/core/server', () => {
             d.proposalType === proposalType,
         );
         if (!draft) return { ok: false, error: 'not_found' };
+        // Saved since the form last saw it: left as it is.
+        if (
+          expectedUpdatedAt !== undefined &&
+          expectedUpdatedAt !== draft.updatedAt
+        ) {
+          return { ok: false, error: 'conflict', draft: publicDraft(draft) };
+        }
         draft.payload = values;
         draft.title = title;
+        draft.updatedAt = new Date(
+          new Date(draft.updatedAt).getTime() + 1_000,
+        ).toISOString();
         return { ok: true, draft: publicDraft(draft), created: false };
       }
       const draft: Draft = {
@@ -540,6 +552,118 @@ describe('proposal drafts API: saving', () => {
     expect(response.status).toBe(400);
     expect((await response.json()).code).toBe('invalid_input');
     expect(state.drafts).toEqual([]);
+  });
+});
+
+describe('proposal drafts API: a save builds on the save the form last saw', () => {
+  const put = (
+    draftId: number,
+    body: Record<string, unknown>,
+    token = 'token-alice',
+  ) =>
+    updateDraft(
+      request(`${BASE}/${draftId}`, { method: 'PUT', body, token }),
+      forDraft(draftId),
+    );
+
+  it('a save that names the current save replaces the draft and answers its new time', async () => {
+    const mine = seed();
+    const response = await put(mine.id, {
+      proposalType: 'deploy-funds',
+      payload: { title: 'Fund the orchard' },
+      expectedUpdatedAt: '2026-12-02T00:00:00.000Z',
+    });
+    expect(response.status).toBe(200);
+    const { draft } = await response.json();
+    expect(draft.updatedAt).not.toBe('2026-12-02T00:00:00.000Z');
+    expect(state.drafts[0]!.title).toBe('Fund the orchard');
+  });
+
+  it('a stale save is refused with 409 and the stored draft, and changes nothing', async () => {
+    const mine = seed({
+      title: 'Saved in another tab',
+      payload: { title: 'Saved in another tab', description: 'Newer' },
+      updatedAt: '2026-12-03T00:00:00.000Z',
+    });
+    const response = await put(mine.id, {
+      proposalType: 'deploy-funds',
+      payload: { title: 'Older text' },
+      expectedUpdatedAt: '2026-12-02T00:00:00.000Z',
+    });
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body.code).toBe('conflict');
+    expect(body.draft).toMatchObject({
+      id: mine.id,
+      updatedAt: '2026-12-03T00:00:00.000Z',
+      payload: { title: 'Saved in another tab', description: 'Newer' },
+    });
+    expect(state.drafts).toHaveLength(1);
+    expect(state.drafts[0]).toMatchObject({
+      title: 'Saved in another tab',
+      payload: { title: 'Saved in another tab', description: 'Newer' },
+      updatedAt: '2026-12-03T00:00:00.000Z',
+    });
+  });
+
+  it('two saves from the same time: the first is stored, the second is refused', async () => {
+    const mine = seed();
+    const body = (title: string) => ({
+      proposalType: 'deploy-funds',
+      payload: { title },
+      expectedUpdatedAt: '2026-12-02T00:00:00.000Z',
+    });
+    expect((await put(mine.id, body('From tab one'))).status).toBe(200);
+    expect((await put(mine.id, body('From tab two'))).status).toBe(409);
+    expect(state.drafts[0]!.title).toBe('From tab one');
+  });
+
+  it("someone else's draft is still not found, with or without a time, and is not given out", async () => {
+    const bobs = seed({ authorPersonId: 2, title: 'Bob’s secret' });
+    for (const expectedUpdatedAt of [
+      undefined,
+      '2026-12-02T00:00:00.000Z',
+      '2026-12-01T00:00:00.000Z',
+    ]) {
+      const response = await put(bobs.id, {
+        proposalType: 'deploy-funds',
+        payload: { title: 'Taken' },
+        ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+      });
+      expect(response.status).toBe(404);
+      expect(JSON.stringify(await response.json())).not.toContain('secret');
+    }
+    expect(state.drafts[0]!.title).toBe('Bob’s secret');
+    for (const call of state.storeCalls) expect(call.authorPersonId).toBe(1);
+  });
+
+  it('a save without a time is still taken (a page loaded before this check existed)', async () => {
+    const mine = seed();
+    const response = await put(mine.id, {
+      proposalType: 'deploy-funds',
+      payload: { title: 'No time given' },
+    });
+    expect(response.status).toBe(200);
+    expect(state.drafts[0]!.title).toBe('No time given');
+  });
+
+  it.each([
+    ['not a date', 'yesterday'],
+    ['a number', 1_796_169_600_000],
+    ['a date without a time', '2026-12-02'],
+    ['an object', { $gt: '' }],
+    ['an empty string', ''],
+  ])('answers 400 for a time that is %s, and saves nothing', async (_, bad) => {
+    const mine = seed();
+    const response = await put(mine.id, {
+      proposalType: 'deploy-funds',
+      payload: { title: 'x' },
+      expectedUpdatedAt: bad,
+    });
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe('invalid_input');
+    expect(state.drafts[0]!.title).toBe('Fund the garden');
+    expect(state.storeCalls).toEqual([]);
   });
 });
 

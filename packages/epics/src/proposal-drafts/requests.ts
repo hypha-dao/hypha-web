@@ -71,15 +71,21 @@ export async function getProposalDraftRequest({
 }
 
 export type SaveProposalDraftReply =
-  | { ok: true; id: number }
+  /** `updatedAt` is the time of this save: the next save of the draft sends it back. */
+  | { ok: true; id: number; updatedAt: string | null }
   | { ok: false; status: number };
 
-/** Creates the draft (no `draftId`) or replaces its values (with one). */
+/**
+ * Creates the draft (no `draftId`) or replaces its values (with one). A replace carries
+ * `expectedUpdatedAt`, the `updatedAt` this form last saw: a draft saved since then is not
+ * replaced and the answer is 409.
+ */
 export async function saveProposalDraftRequest({
   spaceSlug,
   proposalType,
   draftId,
   payload,
+  expectedUpdatedAt,
   getAccessToken,
   keepalive = false,
 }: {
@@ -87,10 +93,15 @@ export async function saveProposalDraftRequest({
   proposalType: ProposalDraftTypeKey;
   draftId?: number | null;
   payload: Record<string, unknown>;
+  expectedUpdatedAt?: string | null;
   getAccessToken?: GetAccessToken;
   keepalive?: boolean;
 }): Promise<SaveProposalDraftReply> {
-  const body = JSON.stringify({ proposalType, payload });
+  const body = JSON.stringify({
+    proposalType,
+    payload,
+    ...(draftId && expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+  });
   const response = await fetch(
     draftId ? `${draftsUrl(spaceSlug)}/${draftId}` : draftsUrl(spaceSlug),
     {
@@ -104,9 +115,18 @@ export async function saveProposalDraftRequest({
     },
   );
   if (!response.ok) return { ok: false, status: response.status };
-  const saved = (await response.json()) as { draft?: { id?: number } };
+  const saved = (await response.json()) as {
+    draft?: { id?: number; updatedAt?: string };
+  };
   return typeof saved.draft?.id === 'number'
-    ? { ok: true, id: saved.draft.id }
+    ? {
+        ok: true,
+        id: saved.draft.id,
+        updatedAt:
+          typeof saved.draft.updatedAt === 'string'
+            ? saved.draft.updatedAt
+            : null,
+      }
     : { ok: false, status: 500 };
 }
 

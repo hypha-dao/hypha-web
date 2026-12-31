@@ -102,15 +102,20 @@ export function useProposalDraftAutosave<T extends FieldValues>(
   // The draft this form made. Kept across a re-run of the effect below, so the form never
   // makes a second one.
   const ownDraftIdRef = React.useRef<number | null>(null);
+  // When this form last saved its draft, kept the same way: the next save builds on it.
+  const lastSavedAtRef = React.useRef<string | null>(null);
 
   // Drafts belong to a person: nothing is saved for someone who is not signed in.
   const enabled =
     context !== null && Boolean(context.spaceSlug) && Boolean(user);
   const spaceSlug = context?.spaceSlug ?? '';
-  const resumedId =
+  const resumedDraft =
     context?.resumed && context.resumed.proposalType === proposalType
-      ? context.resumed.id
+      ? context.resumed
       : null;
+  const resumedId = resumedDraft?.id ?? null;
+  const resumedUpdatedAtRef = React.useRef<string | null>(null);
+  resumedUpdatedAtRef.current = resumedDraft?.updatedAt ?? null;
 
   const currentPayload = React.useCallback(
     () =>
@@ -129,6 +134,7 @@ export function useProposalDraftAutosave<T extends FieldValues>(
     let open = true;
     const autosave = createProposalDraftAutosave({
       initialDraftId: ownDraftIdRef.current ?? resumedId,
+      initialUpdatedAt: lastSavedAtRef.current ?? resumedUpdatedAtRef.current,
       initialPayload: currentPayload(),
       transport: {
         create: (payload, { keepalive }) =>
@@ -139,12 +145,13 @@ export function useProposalDraftAutosave<T extends FieldValues>(
             getAccessToken: getToken,
             keepalive,
           }),
-        update: (draftId, payload, { keepalive }) =>
+        update: (draftId, payload, { keepalive, expectedUpdatedAt }) =>
           saveProposalDraftRequest({
             spaceSlug,
             proposalType,
             draftId,
             payload,
+            expectedUpdatedAt,
             getAccessToken: getToken,
             keepalive,
           }),
@@ -158,6 +165,9 @@ export function useProposalDraftAutosave<T extends FieldValues>(
       },
       onStatus: (status) => {
         if (open) setProposalDraftSaveStatus(status);
+      },
+      onSaved: (updatedAt) => {
+        lastSavedAtRef.current = updatedAt;
       },
       onDraftId: (draftId) => {
         ownDraftIdRef.current = draftId;

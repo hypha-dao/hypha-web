@@ -41,7 +41,11 @@ export async function GET(
   }
 }
 
-/** Replaces the values of the signed-in person's own draft (the form's autosave). */
+/**
+ * Replaces the values of the signed-in person's own draft (the form's autosave). With
+ * `expectedUpdatedAt` in the body, a draft saved since that moment is left as it is and the
+ * answer is 409 with the stored draft.
+ */
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<Params> },
@@ -61,6 +65,7 @@ export async function PUT(
         proposalType: body.proposalType,
         draftId,
         payload: body.payload,
+        expectedUpdatedAt: body.expectedUpdatedAt,
       },
       { db: auth.db },
     );

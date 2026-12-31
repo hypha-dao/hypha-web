@@ -19,12 +19,16 @@ export type SaveFormDraftResult =
       ok: false;
       error: 'invalid_input' | 'not_found' | 'limit_reached';
       issues?: ProposalDraftIssue[];
-    };
+    }
+  /** The draft was saved since `expectedUpdatedAt`. `draft` is what is stored now. */
+  | { ok: false; error: 'conflict'; draft: ProposalDraftRecord };
 
 /**
  * The autosave of a create form: stores the form's current values as this person's draft.
  * Without `draftId` a new draft is made; with it that draft is replaced, and only if it is this
- * person's, in this space and of this proposal type (anything else is `not_found`).
+ * person's, in this space and of this proposal type (anything else is `not_found`). With
+ * `expectedUpdatedAt` it is replaced only if it was last saved at that moment; a draft saved
+ * since then is left as it is (`conflict`).
  */
 export async function saveFormProposalDraft(
   {
@@ -33,12 +37,15 @@ export async function saveFormProposalDraft(
     proposalType,
     draftId,
     payload,
+    expectedUpdatedAt,
   }: {
     spaceId: number;
     authorPersonId: number;
     proposalType: ProposalDraftTypeKey;
     draftId?: number;
     payload: unknown;
+    /** ISO 8601. Only read with `draftId`. */
+    expectedUpdatedAt?: string;
   },
   { db }: DbConfig,
 ): Promise<SaveFormDraftResult> {
@@ -47,7 +54,7 @@ export async function saveFormProposalDraft(
     return { ok: false, error: 'invalid_input', issues: storable.issues };
   }
   if (draftId !== undefined) {
-    const draft = await replaceProposalDraftPayload(
+    const replaced = await replaceProposalDraftPayload(
       {
         draftId,
         authorPersonId,
@@ -55,12 +62,13 @@ export async function saveFormProposalDraft(
         proposalType,
         title: storable.title,
         payload: storable.payload,
+        expectedUpdatedAt,
       },
       { db },
     );
-    return draft
-      ? { ok: true, draft, created: false }
-      : { ok: false, error: 'not_found' };
+    return replaced.ok
+      ? { ok: true, draft: replaced.draft, created: false }
+      : replaced;
   }
   const held = await countProposalDrafts({ authorPersonId, spaceId }, { db });
   if (held >= PROPOSAL_DRAFTS_PER_SPACE_APP_MAX) {
