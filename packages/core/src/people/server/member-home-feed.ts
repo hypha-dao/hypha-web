@@ -29,8 +29,6 @@ import {
 import { daoProposalsImplementationConfig } from '@hypha-platform/core/generated';
 
 import type { DbConfig } from '../../server';
-import { findCoherenceUpvoteSummaries } from '../../coherence/server/coherence-upvotes';
-import { isMissingColumnError } from '../../coherence/server/queries';
 import { readMemberVotingPowerBySpace } from '../../coherence/server/web3/get-member-voting-power';
 import { web3Client } from '../../common/server/web3-rpc/client';
 import { createGovernancePublicClient } from '../../common/web3/governance-public-client';
@@ -53,14 +51,11 @@ import type {
   MemberHomeMilestone,
   MemberHomeQuest,
   MemberHomeRecommendations,
-  MemberHomeSignal,
   MemberHomeSpace,
   MemberHomeTask,
 } from '../member-home-feed';
 import {
   MEMBER_HOME_PINNED_SPACE_SLUGS,
-  MEMBER_HOME_SIGNAL_LIMIT,
-  memberHomeSignalsSince,
   memberHomeVotableSpaceIds,
   memberHomePublicSpaceIds,
   selectMemberHomePlatformItems,
@@ -69,7 +64,6 @@ import {
   type MemberHomeSpaceVisibility,
 } from '../member-home-feed';
 import type { HomeLayoutInput } from '../home-layout';
-import { MEMBER_HOME_CLOSED_SIGNAL_STATUSES } from '../member-situation';
 import { readPersonHomeLayout } from './home-layout';
 import type { MemberSpaceLogo, MemberSpaceRow } from '../member-intelligence';
 import {
@@ -408,150 +402,6 @@ async function readCalls(
       Date.parse(left.startsAt) - Date.parse(right.startsAt) ||
       left.id.localeCompare(right.id),
   );
-}
-
-/**
- * Open signals in member spaces that were raised, changed or commented on
- * since `since`, with vote totals and the viewer's own vote. A signal whose
- * progress is closed (done, cancelled) is left out.
- *
- * Home can list them by latest activity or by newest, and one list holds at
- * most `MEMBER_HOME_SIGNAL_LIMIT`. So the first that-many of each order are
- * read and returned together, each signal once: whichever order Home shows,
- * its first signals are all here. The count covers the whole window.
- */
-export async function readMemberHomeSignals(
-  spaceIds: number[],
-  personId: number,
-  since: Date,
-  { db }: DbConfig,
-): Promise<MemberHomeFeed['signals']> {
-  if (spaceIds.length === 0) return { total: 0, items: [] };
-  try {
-    return await readSignalsWindow(spaceIds, personId, since, true, { db });
-  } catch (error) {
-    // A database that has not run migration 0144 yet: no comment times, so
-    // both orders are by when the signal was raised.
-    if (!isMissingColumnError(error)) throw error;
-    return readSignalsWindow(spaceIds, personId, since, false, { db });
-  }
-}
-
-async function readSignalsWindow(
-  spaceIds: number[],
-  personId: number,
-  since: Date,
-  hasLastComment: boolean,
-  { db }: DbConfig,
-): Promise<MemberHomeFeed['signals']> {
-  const lastCommentAt = (
-    hasLastComment
-      ? sql<Date | null>`${coherences.lastCommentAt}`
-      : sql<Date | null>`null::timestamptz`
-  ).mapWith(coherences.lastCommentAt);
-  // `created_at` and `updated_at` are plain timestamps holding UTC, so the
-  // comment time is compared as UTC too, whatever the session time zone.
-  const commentedAt = hasLastComment
-    ? sql`(${coherences.lastCommentAt} at time zone 'UTC')`
-    : sql`null::timestamp`;
-  // Activity is a comment; a signal nobody commented on counts from when it
-  // was raised. Keep in step with `memberHomeSignalActivityAt`.
-  const activityAt = sql`greatest(${coherences.createdAt}, ${commentedAt})`;
-  const movedAt = sql`greatest(${coherences.createdAt}, ${coherences.updatedAt}, ${commentedAt})`;
-  const where = and(
-    inArray(coherences.spaceId, spaceIds),
-    or(eq(coherences.archived, false), isNull(coherences.archived)),
-    isNotNull(coherences.slug),
-    sql`lower(btrim(coalesce(${
-      coherences.progressStatus
-    }, ''))) not in (${sql.join(
-      MEMBER_HOME_CLOSED_SIGNAL_STATUSES.map((status) => sql`${status}`),
-      sql`, `,
-    )})`,
-    sql`${movedAt} >= ${since.toISOString()}::timestamptz`,
-  );
-  const select = () =>
-    db
-      .select({
-        id: coherences.id,
-        slug: coherences.slug,
-        roomId: coherences.roomId,
-        title: coherences.title,
-        description: sql<string>`left(${coherences.description}, ${SIGNAL_EXCERPT_CHARS})`,
-        type: coherences.type,
-        messages: coherences.messages,
-        archived: coherences.archived,
-        createdAt: coherences.createdAt,
-        updatedAt: coherences.updatedAt,
-        lastCommentAt,
-        assigneeIds: coherences.assigneeIds,
-        dueAt: coherences.dueAt,
-        spaceSlug: spaces.slug,
-        spaceTitle: spaces.title,
-        web3SpaceId: spaces.web3SpaceId,
-        logoUrl: spaces.logoUrl,
-        ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
-        ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
-      })
-      .from(coherences)
-      .innerJoin(spaces, eq(coherences.spaceId, spaces.id))
-      .where(where);
-  const [byActivity, byNewest, [counted]] = await Promise.all([
-    select()
-      .orderBy(
-        sql`${activityAt} desc`,
-        desc(coherences.createdAt),
-        desc(coherences.id),
-      )
-      .limit(MEMBER_HOME_SIGNAL_LIMIT),
-    select()
-      .orderBy(desc(coherences.createdAt), desc(coherences.id))
-      .limit(MEMBER_HOME_SIGNAL_LIMIT),
-    db
-      .select({ value: sql<number>`cast(count(*) as integer)` })
-      .from(coherences)
-      .where(where),
-  ]);
-  const listed = new Set<number>();
-  const rows = [...byActivity, ...byNewest].filter((row) => {
-    if (listed.has(row.id)) return false;
-    listed.add(row.id);
-    return true;
-  });
-  const upvotes = await findCoherenceUpvoteSummaries(
-    { coherenceIds: rows.map((row) => row.id), viewerPersonId: personId },
-    { db },
-  );
-  const items = rows.flatMap((row): MemberHomeSignal[] => {
-    const summary = upvotes[row.id];
-    if (!row.slug || !summary) return [];
-    return [
-      {
-        id: row.id,
-        slug: row.slug,
-        roomId: row.roomId ?? null,
-        title: row.title,
-        description: row.description ?? '',
-        type: row.type,
-        messages: row.messages ?? 0,
-        archived: row.archived ?? false,
-        createdAt: row.createdAt.toISOString(),
-        updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null,
-        lastCommentAt: row.lastCommentAt
-          ? row.lastCommentAt.toISOString()
-          : null,
-        assignedToViewer:
-          Array.isArray(row.assigneeIds) && row.assigneeIds.includes(personId),
-        dueAt: row.dueAt ? row.dueAt.toISOString() : null,
-        web3SpaceId: row.web3SpaceId,
-        upvotes: summary,
-        spaceSlug: row.spaceSlug,
-        spaceTitle: row.spaceTitle,
-        spaceLogo: logoOf(row),
-      },
-    ];
-  });
-  return { total: Number(counted?.value) || items.length, items };
 }
 
 /**
@@ -1089,7 +939,6 @@ export async function getMemberHomeFeed(
     activity,
     proposals,
     calls,
-    signals,
     quests,
     milestones,
     tasks,
@@ -1117,18 +966,6 @@ export async function getMemberHomeFeed(
       failed,
       () => readCalls(spaceRows, { from: callsFrom, to: callsTo }, { db }),
       [] as MemberHomeCall[],
-    ),
-    readSection(
-      'signals',
-      failed,
-      () =>
-        readMemberHomeSignals(
-          spaceIds,
-          person.id,
-          memberHomeSignalsSince(now),
-          { db },
-        ),
-      { total: 0, items: [] } as MemberHomeFeed['signals'],
     ),
     readSection(
       'quests',
@@ -1208,7 +1045,6 @@ export async function getMemberHomeFeed(
     spaces: memberSpaces,
     proposals,
     calls,
-    signals,
     quests,
     milestones,
     tasks,

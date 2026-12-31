@@ -54,6 +54,14 @@ export type MemberHomeCall = SpaceRef & {
   matrixAutoLink: boolean;
 };
 
+/** The person who raised a signal, as the card names them. */
+export type MemberHomeSignalCreator = {
+  id: number;
+  /** Name and surname; empty when the profile has neither. */
+  name: string;
+  avatarUrl: string | null;
+};
+
 export type MemberHomeSignal = SpaceRef & {
   id: number;
   slug: string;
@@ -71,7 +79,17 @@ export type MemberHomeSignal = SpaceRef & {
    * Null until a comment is recorded; absent on a feed written before it.
    */
   lastCommentAt?: string | null;
-  /** True when the viewer is one of the signal's assignees. */
+  /**
+   * Who raised the signal (`coherences.creator_id`). Null when no person did
+   * (a signal an agent or a job wrote); absent on a feed written before it.
+   */
+  creator?: MemberHomeSignalCreator | null;
+  /** True when the viewer raised the signal. */
+  createdByViewer?: boolean;
+  /**
+   * True when the viewer is one of the assignees of a signal somebody else
+   * raised. See `memberHomeSignalViewerRelation`.
+   */
   assignedToViewer?: boolean;
   /** The signal's deadline (`coherences.due_at`), when it has one. */
   dueAt: string | null;
@@ -138,7 +156,6 @@ export type MemberHomeFeedSection =
   | 'spaces'
   | 'proposals'
   | 'calls'
-  | 'signals'
   | 'quests'
   | 'milestones'
   | 'tasks'
@@ -201,12 +218,6 @@ export type MemberHomeFeed = {
   spaces: MemberHomeSpace[];
   proposals: MemberHomeProposal[];
   calls: MemberHomeCall[];
-  /**
-   * Open signals in member spaces with activity in the signals window, most
-   * recently active first. `total` counts the whole window; `items` stops at
-   * the server's list limit.
-   */
-  signals: { total: number; items: MemberHomeSignal[] };
   /** Quests the viewer is part of, any status but archived. */
   quests: MemberHomeQuest[];
   milestones: MemberHomeMilestone[];
@@ -934,20 +945,6 @@ export function memberHomeSignalsSince(now: Date): Date {
   );
 }
 
-/**
- * When a signal last had activity: its latest comment, else when it was
- * raised. Editing a signal is not activity.
- */
-export function memberHomeSignalActivityAt(
-  signal: Pick<MemberHomeSignal, 'createdAt' | 'lastCommentAt'>,
-): number | null {
-  const created = stamp(signal.createdAt);
-  const commented = stamp(signal.lastCommentAt);
-  if (created == null) return commented;
-  if (commented == null) return created;
-  return Math.max(created, commented);
-}
-
 /** How Latest signals can be ordered. The first one is the default. */
 export const MEMBER_HOME_SIGNAL_SORTS = ['activity', 'newest'] as const;
 
@@ -962,37 +959,11 @@ export function memberHomeSignalSort(value: unknown): MemberHomeSignalSort {
     : MEMBER_HOME_SIGNAL_SORT_DEFAULT;
 }
 
-/** The most signals one sort lists. The server reads this many for each sort. */
-export const MEMBER_HOME_SIGNAL_LIMIT = 100;
+/** Signals one request reads. "Load more" asks for the next that-many. */
+export const MEMBER_HOME_SIGNAL_PAGE_SIZE = 20;
 
-/**
- * Latest signals in the chosen order, at most `limit` of them.
- * `activity`: the latest comment first, a signal nobody commented on by when
- * it was raised. `newest`: the latest raised first. Ties: the newer signal.
- *
- * The feed holds the first `limit` signals of each order, so cutting after
- * the sort gives the same list as the server would for that order alone.
- */
-export function sortMemberHomeSignals<
-  T extends Pick<MemberHomeSignal, 'id' | 'createdAt' | 'lastCommentAt'>,
->(
-  signals: readonly T[],
-  sort: MemberHomeSignalSort,
-  limit: number = MEMBER_HOME_SIGNAL_LIMIT,
-): T[] {
-  const at = (signal: T) =>
-    sort === 'newest'
-      ? stamp(signal.createdAt)
-      : memberHomeSignalActivityAt(signal);
-  return [...signals]
-    .sort(
-      (left, right) =>
-        newestFirst(at(left), at(right)) ||
-        newestFirst(stamp(left.createdAt), stamp(right.createdAt)) ||
-        right.id - left.id,
-    )
-    .slice(0, Math.max(0, limit));
-}
+/** The most signals one request may ask for. */
+export const MEMBER_HOME_SIGNAL_PAGE_MAX = 50;
 
 export const MEMBER_HOME_SIGNAL_TIME_FILTERS = [
   'all',
@@ -1003,39 +974,204 @@ export const MEMBER_HOME_SIGNAL_TIME_FILTERS = [
 export type MemberHomeSignalTimeFilter =
   (typeof MEMBER_HOME_SIGNAL_TIME_FILTERS)[number];
 
+/** The time filter a URL names, or `all`. */
+export function memberHomeSignalTimeFilter(
+  value: unknown,
+): MemberHomeSignalTimeFilter {
+  return (MEMBER_HOME_SIGNAL_TIME_FILTERS as readonly unknown[]).includes(value)
+    ? (value as MemberHomeSignalTimeFilter)
+    : 'all';
+}
+
 const SIGNAL_TIME_FILTER_DAYS: Record<
   Exclude<MemberHomeSignalTimeFilter, 'all'>,
   number
 > = { week: MEMBER_HOME_SIGNAL_DAYS, month: 30 };
 
-/** Signals active inside the chosen time window. `all` keeps every one. */
-export function filterMemberHomeSignalsByTime<
-  T extends Pick<MemberHomeSignal, 'createdAt' | 'lastCommentAt'>,
->(signals: readonly T[], filter: MemberHomeSignalTimeFilter, now: Date): T[] {
-  if (filter === 'all') return [...signals];
-  const since = now.getTime() - SIGNAL_TIME_FILTER_DAYS[filter] * 86_400_000;
-  return signals.filter((signal) => {
-    const at = memberHomeSignalActivityAt(signal);
-    return at != null && at >= since;
-  });
+/**
+ * The earliest activity a time filter keeps. `all` is the whole Home signals
+ * window, so it has no start of its own.
+ */
+export function memberHomeSignalTimeSince(
+  filter: Exclude<MemberHomeSignalTimeFilter, 'all'>,
+  now: Date,
+): Date {
+  return new Date(now.getTime() - SIGNAL_TIME_FILTER_DAYS[filter] * 86_400_000);
 }
 
-/** Signal types present in a list, by how many signals have each, then name. */
-export function memberHomeSignalTypeOptions(
-  signals: ReadonlyArray<Pick<MemberHomeSignal, 'type'>>,
-): Array<{ type: string; count: number }> {
-  const counts = new Map<string, number>();
-  for (const signal of signals) {
-    const type = signal.type.trim();
-    if (!type) continue;
-    counts.set(type, (counts.get(type) ?? 0) + 1);
+/** The longest search Home sends, and the most words of it that count. */
+export const MEMBER_HOME_QUERY_MAX_CHARS = 120;
+export const MEMBER_HOME_QUERY_MAX_WORDS = 8;
+
+/**
+ * The words of a search, lower-cased, each once. Every word has to appear in
+ * the signal's title or its space's name, as `matchesMemberHomeQuery` reads a
+ * search on the other SEE ALL pages.
+ */
+export function memberHomeQueryWords(
+  query: string | null | undefined,
+): string[] {
+  const words = (query ?? '')
+    .slice(0, MEMBER_HOME_QUERY_MAX_CHARS)
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  return [...new Set(words)].slice(0, MEMBER_HOME_QUERY_MAX_WORDS);
+}
+
+/**
+ * How the viewer stands to a signal.
+ *
+ * A signal's `assignee_ids` starts as its creator (`createCoherence`: "the
+ * explicit assignees, else the creator"), so being listed there says nothing
+ * about a signal the viewer raised. The viewer created it when they are its
+ * `creator_id`; they are assigned only when they are an assignee of a signal
+ * somebody else raised.
+ */
+export function memberHomeSignalViewerRelation(
+  signal: { creatorId?: number | null; assigneeIds?: unknown },
+  viewerPersonId: number,
+): { createdByViewer: boolean; assignedToViewer: boolean } {
+  const createdByViewer =
+    signal.creatorId != null && signal.creatorId === viewerPersonId;
+  const listed =
+    Array.isArray(signal.assigneeIds) &&
+    signal.assigneeIds.some((id) => Number(id) === viewerPersonId);
+  return { createdByViewer, assignedToViewer: listed && !createdByViewer };
+}
+
+/** What a signals request narrows the list by. */
+export type MemberHomeSignalsFilter = {
+  /** Slugs of the chosen spaces. None chosen: every member space. */
+  spaces?: readonly string[];
+  time?: MemberHomeSignalTimeFilter;
+  /** A signal type as stored, trimmed. Empty or absent: every type. */
+  type?: string | null;
+  /** Free text over the signal title and the space name. */
+  query?: string | null;
+};
+
+/**
+ * Counts for the filters of the SEE ALL page. Each one counts the signals the
+ * other filters leave, so no choice promises rows it does not have.
+ */
+export type MemberHomeSignalFacets = {
+  /** Per member space with signals: the ones that match the search. */
+  spaces: Array<{ slug: string; count: number }>;
+  /** Per time filter: within the search, the chosen spaces and the type. */
+  time: Record<MemberHomeSignalTimeFilter, number>;
+  /** Per type: within the search, the chosen spaces and the time. */
+  types: Array<{ type: string; count: number }>;
+};
+
+/** One page of Latest signals, in the order asked for. */
+export type MemberHomeSignalsPage = {
+  items: MemberHomeSignal[];
+  /** Every signal that matches the filters, on all pages. */
+  total: number;
+  /** Pass back to read the page after this one. Null on the last page. */
+  nextCursor: string | null;
+  facets: MemberHomeSignalFacets;
+};
+
+/**
+ * Signals of one space and one type that match the search: how many in the
+ * Home window, and how many of those were active in the last week and month.
+ */
+export type MemberHomeSignalGroup = {
+  spaceSlug: string;
+  type: string | null;
+  all: number;
+  week: number;
+  month: number;
+};
+
+/**
+ * The total and the filter counts of a signals request, from the grouped
+ * counts the server reads. The groups already match the search.
+ */
+export function memberHomeSignalCounts(
+  groups: readonly MemberHomeSignalGroup[],
+  filter: Pick<MemberHomeSignalsFilter, 'spaces' | 'time' | 'type'>,
+): { total: number; facets: MemberHomeSignalFacets } {
+  const chosenSpaces = new Set(filter.spaces ?? []);
+  const time = filter.time ?? 'all';
+  const type = (filter.type ?? '').trim();
+  const inSpace = (group: MemberHomeSignalGroup) =>
+    chosenSpaces.size === 0 || chosenSpaces.has(group.spaceSlug);
+  const ofType = (group: MemberHomeSignalGroup) =>
+    !type || (group.type ?? '').trim() === type;
+  const count = (value: number) =>
+    Number.isFinite(value) && value > 0 ? value : 0;
+
+  const spaces = new Map<string, number>();
+  const types = new Map<string, number>();
+  const times: Record<MemberHomeSignalTimeFilter, number> = {
+    all: 0,
+    week: 0,
+    month: 0,
+  };
+  let total = 0;
+  for (const group of groups) {
+    const all = count(group.all);
+    if (all > 0) {
+      spaces.set(group.spaceSlug, (spaces.get(group.spaceSlug) ?? 0) + all);
+    }
+    if (!inSpace(group)) continue;
+    const inTime = count(group[time]);
+    if (ofType(group)) {
+      for (const key of MEMBER_HOME_SIGNAL_TIME_FILTERS) {
+        times[key] += count(group[key]);
+      }
+      total += inTime;
+    }
+    const name = (group.type ?? '').trim();
+    if (name && inTime > 0) types.set(name, (types.get(name) ?? 0) + inTime);
   }
-  return [...counts.entries()]
-    .map(([type, count]) => ({ type, count }))
-    .sort(
-      (left, right) =>
-        right.count - left.count || left.type.localeCompare(right.type),
-    );
+  return {
+    total,
+    facets: {
+      spaces: [...spaces.entries()]
+        .map(([slug, value]) => ({ slug, count: value }))
+        .sort((left, right) => left.slug.localeCompare(right.slug)),
+      time: times,
+      types: [...types.entries()]
+        .map(([name, value]) => ({ type: name, count: value }))
+        .sort(
+          (left, right) =>
+            right.count - left.count || left.type.localeCompare(right.type),
+        ),
+    },
+  };
+}
+
+/**
+ * The SEE ALL space filter from counts the server made: every member space,
+ * with how many signals each holds. Spaces with signals come first, then by
+ * title, as `memberHomeSpaceFilterOptions` orders them.
+ */
+export function memberHomeSpaceFilterOptionsFromCounts(
+  spaces: ReadonlyArray<Pick<MemberHomeSpace, 'slug' | 'title' | 'logo'>>,
+  counts: ReadonlyArray<{ slug: string; count: number }>,
+): MemberHomeSpaceFilterOption[] {
+  const bySlug = new Map(counts.map((entry) => [entry.slug, entry.count]));
+  const seen = new Set<string>();
+  const options: MemberHomeSpaceFilterOption[] = [];
+  for (const space of spaces) {
+    if (seen.has(space.slug)) continue;
+    seen.add(space.slug);
+    options.push({
+      slug: space.slug,
+      title: space.title,
+      logo: space.logo,
+      count: bySlug.get(space.slug) ?? 0,
+    });
+  }
+  return options.sort(
+    (left, right) =>
+      Number(right.count > 0) - Number(left.count > 0) ||
+      left.title.localeCompare(right.title),
+  );
 }
 
 /**
