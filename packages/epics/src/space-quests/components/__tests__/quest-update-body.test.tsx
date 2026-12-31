@@ -64,11 +64,14 @@ describe('quest update body', () => {
     expect(
       [...(list?.querySelectorAll('li') ?? [])].map((li) => li.textContent),
     ).toEqual(['Review', 'Release']);
-    // A list from 1 needs no start.
+    // A list from 1 is numbered as before.
     cleanup();
-    expect(body('1. Review').querySelector('ol')?.hasAttribute('start')).toBe(
-      false,
-    );
+    const fromOne = body('1. Review\n2. Release').querySelector('ol');
+    expect(fromOne?.getAttribute('start') ?? '1').toBe('1');
+    expect(fromOne?.className).toBe(list?.className);
+    expect(
+      [...(fromOne?.querySelectorAll('li') ?? [])].map((li) => li.textContent),
+    ).toEqual(['Review', 'Release']);
   });
 
   it('renders inline code and a fenced block with its line breaks', () => {

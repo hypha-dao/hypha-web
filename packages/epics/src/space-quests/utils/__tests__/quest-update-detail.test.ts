@@ -185,4 +185,80 @@ describe('quest update as one line', () => {
     expect(questUpdateOneLine(null)).toBe('');
     expect(questUpdateOneLine('  \n ')).toBe('');
   });
+
+  it('keeps inline code that opens a line, and the words after it', () => {
+    expect(questUpdateOneLine('```pnpm test``` passes now')).toBe(
+      'pnpm test passes now',
+    );
+  });
+
+  it('keeps fenced code as typed instead of reading it as Markdown', () => {
+    expect(
+      questUpdateOneLine(
+        [
+          'Ran:',
+          '```ts',
+          'a * b * c',
+          '3. retries',
+          '# comment',
+          '> out.txt',
+          '```',
+          'then **done**.',
+        ].join('\n'),
+      ),
+    ).toBe('Ran: a * b * c 3. retries # comment > out.txt then done.');
+  });
+
+  it('reads tilde fences like backtick fences', () => {
+    expect(questUpdateOneLine('~~~\na * b * c\n# comment\n~~~\nafter')).toBe(
+      'a * b * c # comment after',
+    );
+    // A fence is closed by its own character only.
+    expect(questUpdateOneLine('~~~\n```\n3. retries\n~~~')).toBe(
+      '``` 3. retries',
+    );
+  });
+
+  it('closes a fence with a run at least as long as the one that opened it', () => {
+    expect(
+      questUpdateOneLine('````\n```\n# comment\n```\n`````\n**after**'),
+    ).toBe('``` # comment ``` after');
+  });
+
+  it('reads an unclosed fence to the end', () => {
+    expect(questUpdateOneLine('Before\n```\na * b * c\n**not bold**')).toBe(
+      'Before a * b * c **not bold**',
+    );
+  });
+
+  it('keeps inline code as typed while bold and links are flattened', () => {
+    expect(
+      questUpdateOneLine(
+        'Run `a * b * c` in **bold** and see [the plan](https://example.com/plan-sentinel) for `[x](y)`',
+      ),
+    ).toBe('Run a * b * c in bold and see the plan for [x](y)');
+    expect(questUpdateOneLine('**Export as `rsvps_*.csv`**')).toBe(
+      'Export as rsvps_*.csv',
+    );
+  });
+
+  it('ends a code span at a run of as many backticks as opened it', () => {
+    expect(questUpdateOneLine('Use ``a ` b`` then *c*')).toBe(
+      'Use a ` b then c',
+    );
+    // A run that nothing closes is not code.
+    expect(questUpdateOneLine('One ` tick and **bold**')).toBe(
+      'One ` tick and bold',
+    );
+  });
+
+  it('never mistakes typed text for the stand-in of a code span', () => {
+    // The stand-in is a character the text does not use, around a number.
+    expect(questUpdateOneLine('\uE0000\uE000 and `code`')).toBe(
+      '\uE0000\uE000 and code',
+    );
+    expect(questUpdateOneLine('0 `a` 1 `b` \uE0011\uE001')).toBe(
+      '0 a 1 b \uE0011\uE001',
+    );
+  });
 });
