@@ -187,6 +187,10 @@ npx tsx packages/auth-server/src/ops/cli.ts <command> [options]     # exact exit
 | `share list`                                                                          | Read-only. Both sides of every pair, and whether it is effective: both rows and both channels are active.                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `add-source --channel --level (--secret-stdin \| --secret-env NAME) [--purpose main]` | A source row (always `active`) and its encrypted connection string. `--purpose` names what it is for (`main`, the one requests read, or e.g. `matrix`); one per channel, purpose and environment.                                                                                                                                                                                                                                                                                                               |
 | `source check --channel`                                                              | Reads the secret (audited), connects, reports ok or the failing stage.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `operation list --channel <slug>`                                                     | Read-only: app operations (#3010) that did not finish by themselves: sent, over 24 hours old and not checked; on chain and not saved; or failed and still holding their slug. Exit 2 when there are any.                                                                                                                                                                                                                                                                                                        |
+| `operation settle --channel <slug>`                                                   | Ends the ones that are not on chain or failed there and frees the slugs of failed ones. One that is on chain is left: the app's check or the approval page saves it. `--operation <id> --end-unsaved` gives up on that one and keeps its on-chain id. Set `OPS_RPC_URL` to a Base endpoint with an account: the public one limits requests, and a day is searched in about 220 of them. A run cut short goes on from there.                                                                                     |
+| `operation recheck --channel <slug>`                                                  | Read-only: compares the Spaces saved in the last 7 days (`--days`) with final blocks of the chain. Exit 2 when one is not as expected.                                                                                                                                                                                                                                                                                                                                                                          |
+| `operation purge --channel <slug>`                                                    | Deletes ended operations and run-out reservations older than 90 days (`--older-than-days`, at least 7). Keeps confirmed ones, sent ones and any with an on-chain id.                                                                                                                                                                                                                                                                                                                                            |
 | `reconcile`                                                                           | Read-only drift report (exit 2 when there is drift). Each finding says what to do: the script command that puts it right where one exists, otherwise what a person should check. It never repairs anything itself: drift only comes from hand edits or a bug, so each case is looked at.                                                                                                                                                                                                                        |
 
 **Client types** (`--auth`), all with grants `authorization_code` + `refresh_token` and PKCE required
@@ -287,7 +291,9 @@ GRANT SELECT ON channels, client_profiles, channel_client_grants, channel_shares
   as_oauth_resource, as_oauth_client_resource, as_client_grant, as_client_grant_space TO hypha_reconcile;
 GRANT SELECT ("clientId", "disabled", "scopes") ON as_oauth_client TO hypha_reconcile;
 GRANT SELECT (id, tier, key_id) ON control_plane_secrets TO hypha_reconcile;
-GRANT SELECT (id) ON spaces TO hypha_reconcile;
+GRANT SELECT (id, slug) ON spaces TO hypha_reconcile;
+GRANT SELECT (id, status, approved_at) ON app_operations TO hypha_reconcile;
+GRANT SELECT (slug, channel_id, state, operation_id) ON space_slugs TO hypha_reconcile;
 ```
 
 Only what `reconcile` reads: never a client secret, a signing key, a token or an encrypted connection string. When
@@ -299,6 +305,14 @@ Where the role uses policies instead of `BYPASSRLS`, also add a `FOR SELECT` pol
 
 ```sql
 GRANT SELECT ON channel_shares, channel_inclusions TO hypha_reconcile;
+```
+
+A role made before `reconcile` counted app operations needs this once, before the script is updated:
+
+```sql
+GRANT SELECT (slug) ON spaces TO hypha_reconcile;
+GRANT SELECT (id, status, approved_at) ON app_operations TO hypha_reconcile;
+GRANT SELECT (slug, channel_id, state, operation_id) ON space_slugs TO hypha_reconcile;
 ```
 
 Then set `OPS_DATABASE_URL` to a connection string with that role for `reconcile` only; every other command needs the

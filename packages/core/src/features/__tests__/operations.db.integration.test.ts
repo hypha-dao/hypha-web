@@ -343,6 +343,51 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       expect((await run(SECOND_CHANNEL)).ok).toBe(true);
     });
 
+    it('thirty in an hour per person, across apps and at once; the oldest leaves room', async () => {
+      const wipe = () =>
+        source.query(`delete from app_operations where person_id = $1`, [
+          PERSON_ID,
+        ]);
+      await wipe();
+      const seed = (count: number, minutesAgo: number) =>
+        source.query(
+          `insert into app_operations (id, client_id, person_id, type, input, idempotency_key, request_hash, status, expires_at, created_at)
+           select 'op_hour_' || $4 || '_' || i, case when i % 2 = 0 then $1 else $2 end, $3::int, 'space.create', '{}', 'hour-' || $4 || '-' || i, 'x', 'rejected', now(), now() - make_interval(mins => $4::int)
+             from generate_series(1, $5::int) i`,
+          [APP, OTHER_APP, PERSON_ID, `${minutesAgo}`, count],
+        );
+      await seed(5, 61);
+      await seed(1, 50);
+      await seed(26, 20);
+      // 27 in the last hour. Ten at once, from two apps: three fit.
+      const results = await Promise.all(
+        Array.from({ length: 10 }, (_, i) =>
+          run(SECOND_CHANNEL, { clientId: i % 2 ? APP : OTHER_APP }),
+        ),
+      );
+      expect(results.filter((r) => r.ok)).toHaveLength(3);
+      const refused = results.find((r) => !r.ok) as unknown as {
+        code: string;
+        retryAfterSeconds: number;
+      };
+      expect(refused.code).toBe('rate_limited');
+      // The one made 50 minutes ago is the next to leave.
+      expect(refused.retryAfterSeconds).toBeGreaterThan(590);
+      expect(refused.retryAfterSeconds).toBeLessThanOrEqual(600);
+      // A key already seen still answers, and another person has their own hour.
+      expect(
+        await run(SECOND_CHANNEL, { personId: OTHER_PERSON_ID }),
+      ).toMatchObject({ ok: true });
+      expect(
+        (
+          await run(SECOND_CHANNEL, {
+            now: new Date(Date.now() + 11 * 60_000),
+          })
+        ).ok,
+      ).toBe(true);
+      await wipe();
+    });
+
     it('a slug taken in the channel conflicts; the same slug is free in another channel', async () => {
       const input = { title: 'Taken', description: 'x', slug: TAKEN_SLUG };
       expect(await run(SECOND_CHANNEL, { input })).toMatchObject({

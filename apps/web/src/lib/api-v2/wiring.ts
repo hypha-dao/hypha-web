@@ -1,19 +1,23 @@
 import 'server-only';
+import { headers } from 'next/headers';
+import { checkRateLimit } from '@vercel/firewall';
 import {
-  OPERATION_PREPARE_LIMITS,
-  asWriteRateLimiter,
   bindCallerToChannel,
   createApprovalDeps,
   createConfirmDeps,
-  createMemoryWriteRateLimiter,
   resolveCaller,
   resolveChannelAccess,
+  type WriteRateLimiter,
 } from '@hypha-platform/core/server';
 import {
   allowedScopesForResource,
   loadAuthServerConfig,
 } from '@hypha-platform/auth-server/server';
 import { createRateSlot } from '../authorize-request';
+import {
+  createFirewallWriteRateLimiter,
+  operationPrepareWindows,
+} from '../write-rate-limit';
 import { isAuthServerResourceEnabled } from '../../app/(auth)/auth/_lib/server';
 import { loadApiV2Config, type ApiV2Config } from './config';
 import { createApiV2 } from './request-handler';
@@ -67,14 +71,25 @@ export const { route: apiV2Route, metadata: apiV2Metadata } = createApiV2({
   slot,
 });
 
+// Built on the first prepare, so the rule id is read at run time.
+let prepareLimiter: WriteRateLimiter | undefined;
+
 /**
- * The person's budget for preparing operations (#3010), counted in memory on this instance: a
- * safety net against a looping app. A shared limit (a firewall rule) comes before the API is on in
- * production.
+ * The person's minute for preparing operations (#3010): a firewall rule where configured in
+ * production, else counted in memory on this instance. The hour is counted from the stored operations
+ * (`prepareOperation`).
  */
-export const operationPrepareLimiter = asWriteRateLimiter(
-  createMemoryWriteRateLimiter(OPERATION_PREPARE_LIMITS),
-);
+export const operationPrepareLimiter: WriteRateLimiter = {
+  take: (key) =>
+    (prepareLimiter ??= createFirewallWriteRateLimiter(
+      operationPrepareWindows(process.env),
+      {
+        check: checkRateLimit,
+        requestHeaders: headers,
+        production: process.env.NODE_ENV === 'production',
+      },
+    )).take(key),
+};
 
 /**
  * Whether the integration API v2 exists on this deployment (an `/api/v2` resource is configured on

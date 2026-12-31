@@ -369,8 +369,8 @@ describe('migration 0135 matches the Drizzle schema', () => {
   });
 });
 
-describe('migration 0137 matches the Drizzle schema', () => {
-  const TAG_UPDATES = '0137_control_plane_audit_update_actions';
+describe('migration 0141 matches the Drizzle schema', () => {
+  const TAG_UPDATES = '0141_control_plane_audit_operation_actions';
 
   it('lists the same audit actions as the schema', () => {
     const updatesSql = readFileSync(
@@ -387,7 +387,7 @@ describe('migration 0137 matches the Drizzle schema', () => {
       readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
     ) as { entries: { idx: number; tag: string }[] };
     expect(journal.entries.find((item) => item.tag === TAG_UPDATES)?.idx).toBe(
-      137,
+      141,
     );
   });
 });

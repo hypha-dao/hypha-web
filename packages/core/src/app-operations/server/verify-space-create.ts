@@ -125,7 +125,7 @@ async function read<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
-async function receiptOf(
+export async function receiptOf(
   client: ChainClient,
   hash: `0x${string}`,
 ): Promise<TransactionReceipt | null> {
@@ -143,7 +143,7 @@ async function receiptOf(
 }
 
 /** The EntryPoint's event for this user operation in the receipt, if it is there. */
-function userOperationEventIn(
+export function userOperationEventIn(
   receipt: TransactionReceipt,
   userOpHash: `0x${string}`,
 ) {
@@ -263,7 +263,7 @@ export async function findUserOperationTransaction(
  * the previous user operation's event in the bundle and this one's (each user operation's
  * execution logs come just before its own `UserOperationEvent`).
  */
-function spacesCreatedBy(
+export function spacesCreatedBy(
   receipt: TransactionReceipt,
   userOpEventIndex: number,
   wallet: `0x${string}`,

@@ -40,7 +40,8 @@ export type FindingCode =
   | 'space_grant_without_channel_grant'
   | 'space_grant_unknown_space'
   | 'share_channel_not_active'
-  | 'inclusion_channel_not_active';
+  | 'inclusion_channel_not_active'
+  | 'operations_need_attention';
 
 /** A grant for a client the authorization server has not seen is reported after this many days. */
 export const UNKNOWN_CLIENT_GRANT_DAYS = 30;
@@ -486,6 +487,27 @@ async function scan(db: Db): Promise<Finding[]> {
           : `nothing to do if the channel will be active again; otherwise: ${command}`,
       });
     }
+
+  // App operations of Hypha's channel (#3010), whose data is in this database: how many `operation
+  // list` would show. Information: a sent one nobody checked blocks nothing.
+  const [stuck] = await q<{ n: number }>(
+    `select ((select count(*) from app_operations
+               where status = 'submitted' and approved_at <= now() - interval '24 hours')
+           + (select count(*) from space_slugs s
+               left join app_operations o on o.id = s.operation_id
+              where s.channel_id = $1 and s.state = 'owned' and s.operation_id is not null
+                and (o.id is null or o.status = 'failed')
+                and not exists (select 1 from spaces p where p.slug = s.slug)))::int as n`,
+    [HYPHA_CHANNEL_ID],
+  );
+  if (stuck && stuck.n > 0)
+    add({
+      code: 'operations_need_attention',
+      severity: 'info',
+      subject: 'hypha',
+      note: `${stuck.n} app operation(s) did not finish by themselves`,
+      hint: 'operation list --channel hypha',
+    });
 
   return findings;
 }

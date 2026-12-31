@@ -327,8 +327,12 @@ export async function confirmOperation(
     }
   } catch (error) {
     // Verified on chain, not written: stays submitted, and the next confirm writes it.
-    console.error('[app-operations] confirm: write failed', {
+    // The one line to match for an alert: a fixed text and code, ids only.
+    console.error('[app-operations] needs attention', {
+      code: 'write_failed',
       operationId: op.id,
+      channelId,
+      web3SpaceId: check.web3SpaceId,
       name: (error as Error)?.name,
     });
     // Only the channel's own write counts: without the claim there is nothing to give back.
