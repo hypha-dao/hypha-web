@@ -94,6 +94,20 @@ export const questDraftRateKey = (channelId: string, personId: number) =>
   `quests.draft:${channelId}:${personId}`;
 
 /**
+ * Proposal drafts: at most 10 a minute and 60 an hour per person, across all AI clients. Create,
+ * update and delete share one budget. A draft is private to its author and is never submitted
+ * by an AI client, so the budget only stops a loop.
+ */
+export const PROPOSAL_DRAFT_LIMITS: readonly RateWindow[] = [
+  { limit: 10, windowMs: 60_000 },
+  { limit: 60, windowMs: 3_600_000 },
+];
+
+/** The key of one person's proposal-draft budget. Ids only, never a name. */
+export const proposalDraftRateKey = (channelId: string, personId: number) =>
+  `proposals.draft:${channelId}:${personId}`;
+
+/**
  * Quest updates (#2610 batch 4b): at most 10 a minute and 60 an hour per person, across all AI
  * clients. Each one is a post the quest's members see, and it cannot be edited or removed.
  */

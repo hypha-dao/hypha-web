@@ -6823,6 +6823,12 @@
           "help": "Writes in your name, in the spaces below. Posts cannot be edited or removed. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can post core contributor activity updates in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
+        "proposalsWrite": {
+          "title": "Write proposal drafts",
+          "covers": "Create, edit and delete your own proposal drafts.",
+          "help": "Drafts are private to you. Nothing is submitted: you review and submit each proposal on Hypha. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can write and delete proposal drafts in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+        },
         "offlineAccess": {
           "title": "Stay connected",
           "covers": "Keep the app signed in without asking you again.",
@@ -7412,5 +7418,20 @@
       "rejected": "Rejected",
       "expired": "Ended"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Drafts",
+    "continue": "Continue",
+    "delete": "Delete",
+    "deleteTitle": "Delete this draft?",
+    "deleteBody": "This removes the saved draft. It does not affect any proposal.",
+    "deleteConfirm": "Delete draft",
+    "cancel": "Cancel",
+    "edited": "Edited {when}",
+    "untitled": "Untitled proposal",
+    "deleteFailed": "Could not delete that draft. It is back in the list.",
+    "saving": "Saving…",
+    "saved": "Draft saved",
+    "saveFailed": "Could not save the draft. Try again."
   }
 }

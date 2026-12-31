@@ -138,6 +138,7 @@ run(
         'compass:write',
         'pipeline:write',
         'core-contributors:write',
+        'proposals:write',
       ]);
       expect(await resourceRow(on.pool, h.RESOURCE)).toEqual([
         'spaces:read',

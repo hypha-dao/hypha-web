@@ -6806,6 +6806,12 @@
           "help": "Skriver i ditt navn, i områdene nedenfor. Innlegg kan ikke redigeres eller fjernes. Ikke valgt med mindre du krysser av.",
           "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den publisere kjernebidragsyter-aktivitetsoppdateringer i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
         },
+        "proposalsWrite": {
+          "title": "Skrive forslagsutkast",
+          "covers": "Lage, redigere og slette dine egne forslagsutkast.",
+          "help": "Utkastene er bare synlige for deg. Ingenting sendes inn: du går selv gjennom og sender inn hvert forslag i Hypha. Ikke valgt med mindre du krysser av.",
+          "warning": "Hypha har ikke godkjent denne appen. Hvis du tillater dette, kan den skrive og slette forslagsutkast i ditt navn i områdene nedenfor. Tillat det bare hvis du stoler på denne appen og startet dette selv."
+        },
         "offlineAccess": {
           "title": "Forbli tilkoblet",
           "covers": "Holde appen pålogget uten å spørre deg på nytt.",
@@ -7395,5 +7401,20 @@
       "rejected": "Avvist",
       "expired": "Avsluttet"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Utkast",
+    "continue": "Fortsett",
+    "delete": "Slett",
+    "deleteTitle": "Slette dette utkastet?",
+    "deleteBody": "Dette fjerner det lagrede utkastet. Ingen eksisterende forslag endres.",
+    "deleteConfirm": "Slett utkast",
+    "cancel": "Avbryt",
+    "edited": "Redigert {when}",
+    "untitled": "Forslag uten tittel",
+    "deleteFailed": "Kunne ikke slette det utkastet. Det er tilbake i listen.",
+    "saving": "Lagrer…",
+    "saved": "Utkast lagret",
+    "saveFailed": "Utkastet kunne ikke lagres. Prøv igjen."
   }
 }

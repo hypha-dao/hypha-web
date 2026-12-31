@@ -6801,6 +6801,12 @@
           "help": "Écrit en votre nom, dans les espaces ci-dessous. Les publications ne peuvent être ni modifiées ni supprimées. Non sélectionné sauf si vous cochez la case.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra publier des mises à jour d’activité de contributeur principal en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
+        "proposalsWrite": {
+          "title": "Brouillons de propositions",
+          "covers": "Créer, modifier et supprimer vos propres brouillons de propositions.",
+          "help": "Les brouillons ne sont visibles que par vous. Rien n’est soumis : vous relisez et soumettez chaque proposition dans Hypha. Non sélectionné sauf si vous cochez la case.",
+          "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra rédiger et supprimer des brouillons de propositions en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
+        },
         "offlineAccess": {
           "title": "Rester connecté",
           "covers": "Garder l’application connectée sans vous le redemander.",
@@ -7390,5 +7396,20 @@
       "rejected": "Rejeté",
       "expired": "Terminé"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Brouillons",
+    "continue": "Continuer",
+    "delete": "Supprimer",
+    "deleteTitle": "Supprimer ce brouillon ?",
+    "deleteBody": "Cela retire le brouillon enregistré. Aucune proposition existante n’est modifiée.",
+    "deleteConfirm": "Supprimer le brouillon",
+    "cancel": "Annuler",
+    "edited": "Modifié {when}",
+    "untitled": "Proposition sans titre",
+    "deleteFailed": "Impossible de supprimer ce brouillon. Il est de retour dans la liste.",
+    "saving": "Enregistrement…",
+    "saved": "Brouillon enregistré",
+    "saveFailed": "Le brouillon n’a pas pu être enregistré. Réessayez."
   }
 }
