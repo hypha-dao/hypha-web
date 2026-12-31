@@ -37,23 +37,32 @@ export function useResumedProposalDraft(
 /**
  * The create form's default values: its own, with the resumed draft's values over them. Read by
  * `useForm` once, when the form mounts; the draft is loaded before that (see the gate).
+ *
+ * `heldBack` names the draft's values that are not starting values: a form that tells what
+ * the person changed by comparing with its starting values puts those back itself, as changes.
  */
 export function useProposalDraftDefaults<T>(
   proposalType: ProposalDraftTypeKey,
   defaults: NoInfer<T>,
+  heldBack?: readonly string[],
 ): T {
   const resumed = useResumedProposalDraft(proposalType);
   // `useForm` reads its defaults once, on mount: the first value is the one that counts.
   const first = React.useRef<T | null>(null);
   if (first.current === null) {
-    first.current = (
-      resumed
-        ? {
-            ...(defaults as Record<string, unknown>),
-            ...proposalDraftFormValues(proposalType, resumed.payload),
-          }
-        : defaults
-    ) as T;
+    if (resumed) {
+      // A copy: the draft itself keeps the values held back here.
+      const restored = {
+        ...proposalDraftFormValues(proposalType, resumed.payload),
+      };
+      for (const name of heldBack ?? []) delete restored[name];
+      first.current = {
+        ...(defaults as Record<string, unknown>),
+        ...restored,
+      } as T;
+    } else {
+      first.current = defaults as T;
+    }
   }
   return resumed ? first.current : (defaults as T);
 }
@@ -83,12 +92,15 @@ function replaceDraftInAddress(draftId: number | null) {
  * - `published` is the form's own "proposal created" signal. The draft is removed then, and
  *   only then: a submission that fails keeps it.
  * - `extra` is state the form holds outside its values that the draft should keep too.
+ * - `leftOut` names the form values the draft should not keep: what the form reads from live
+ *   data each time it opens, which is not something the person wrote.
  */
 export function useProposalDraftAutosave<T extends FieldValues>(
   form: UseFormReturn<T>,
   proposalType: ProposalDraftTypeKey,
   published: boolean,
   extra?: Record<string, unknown>,
+  leftOut?: readonly string[],
 ) {
   const context = React.useContext(ProposalDraftContext);
   const { getAccessToken, user } = useAuthentication();
@@ -98,6 +110,8 @@ export function useProposalDraftAutosave<T extends FieldValues>(
   adoptRef.current = context?.adopt;
   const extraRef = React.useRef(extra);
   extraRef.current = extra;
+  const leftOutRef = React.useRef(leftOut);
+  leftOutRef.current = leftOut;
   const autosaveRef = React.useRef<ProposalDraftAutosave | null>(null);
   // The draft this form made. Kept across a re-run of the effect below, so the form never
   // makes a second one.
@@ -117,14 +131,14 @@ export function useProposalDraftAutosave<T extends FieldValues>(
   const resumedUpdatedAtRef = React.useRef<string | null>(null);
   resumedUpdatedAtRef.current = resumedDraft?.updatedAt ?? null;
 
-  const currentPayload = React.useCallback(
-    () =>
-      draftPayloadFromFormValues({
-        ...form.getValues(),
-        ...(extraRef.current ?? {}),
-      }),
-    [form],
-  );
+  const currentPayload = React.useCallback(() => {
+    const payload = draftPayloadFromFormValues({
+      ...form.getValues(),
+      ...(extraRef.current ?? {}),
+    });
+    for (const name of leftOutRef.current ?? []) delete payload[name];
+    return payload;
+  }, [form]);
 
   React.useEffect(() => {
     if (!enabled) return;
@@ -224,11 +238,14 @@ export function useProposalDraftAutosave<T extends FieldValues>(
     };
   }, [enabled, spaceSlug, proposalType, resumedId, form, currentPayload]);
 
-  const extraKey = extra ? JSON.stringify(extra) : '';
+  // What the draft keeps besides, or instead of, the form's values changed: the same values
+  // now make another draft.
+  const shapeKey =
+    extra || leftOut ? JSON.stringify([extra ?? null, leftOut ?? null]) : '';
   React.useEffect(() => {
-    if (!extraKey) return;
+    if (!shapeKey) return;
     autosaveRef.current?.change(currentPayload());
-  }, [extraKey, currentPayload]);
+  }, [shapeKey, currentPayload]);
 
   React.useEffect(() => {
     if (!published) return;

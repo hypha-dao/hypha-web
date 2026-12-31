@@ -64,19 +64,29 @@ const readProposalDraftSaveStatus = () => shownStatus;
 function Form({
   published = false,
   extra,
+  leftOut,
+  heldBack,
 }: {
   published?: boolean;
   extra?: Record<string, unknown>;
+  leftOut?: readonly string[];
+  heldBack?: readonly string[];
 }) {
   // What the form header shows.
   shownStatus = useProposalDraftSaveStatus();
   form = useForm<Values>({
-    defaultValues: useProposalDraftDefaults('deploy-funds', {
-      title: '',
-      description: '',
-    }),
+    defaultValues: useProposalDraftDefaults(
+      'deploy-funds',
+      {
+        title: '',
+        description: '',
+      },
+      heldBack,
+    ),
   });
-  useProposalDraftAutosave(form, 'deploy-funds', published, extra);
+  // As a form that tells what the person changed: it reads which fields are marked.
+  void form.formState.dirtyFields;
+  useProposalDraftAutosave(form, 'deploy-funds', published, extra, leftOut);
   return null;
 }
 
@@ -252,6 +262,56 @@ describe('useProposalDraftAutosave', () => {
     await wait();
     expect(mocks.save.mock.calls[0]![0].payload).toMatchObject({
       sectionKeys: ['mission'],
+    });
+  });
+
+  it('values the form reads from live data are left out of the draft', async () => {
+    render(tree({ leftOut: ['description'] }));
+    personTypes();
+    act(() => {
+      form.setValue('title', 'Fund');
+      form.setValue('description', 'Read from the token');
+    });
+    await wait();
+    const { payload } = mocks.save.mock.calls[0]![0];
+    expect(payload).toEqual({ title: 'Fund' });
+    // The form itself keeps the value.
+    expect(form.getValues('description')).toBe('Read from the token');
+  });
+
+  it('a value that is no longer left out is saved, though the form values are the same', async () => {
+    const view = render(tree({ leftOut: ['description'] }));
+    personTypes();
+    act(() => {
+      form.setValue('title', 'Fund');
+      form.setValue('description', 'Soil');
+    });
+    await wait();
+    expect(mocks.save.mock.calls[0]![0].payload).toEqual({ title: 'Fund' });
+
+    // The form now counts the description as the person's change.
+    view.rerender(tree({ leftOut: [] }));
+    await wait();
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    expect(mocks.save.mock.calls[1]![0].payload).toEqual({
+      title: 'Fund',
+      description: 'Soil',
+    });
+  });
+
+  it('a resumed draft value the form holds back is not a starting value, and the draft keeps it', async () => {
+    const resumed = resumedDraft();
+    render(tree({ heldBack: ['description'] }, resumed));
+    expect(form.getValues()).toMatchObject({
+      title: 'Fund the garden',
+      description: '',
+    });
+    // Put back by the form as a change, it counts as one.
+    act(() => form.setValue('description', 'Soil', { shouldDirty: true }));
+    expect(form.formState.dirtyFields).toMatchObject({ description: true });
+    expect(resumed.payload).toEqual({
+      title: 'Fund the garden',
+      description: 'Soil',
     });
   });
 

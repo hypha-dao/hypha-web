@@ -21,6 +21,7 @@ import {
   fetchWhitelistBaselineFromChain,
   getPriceCurrencyCode,
   isTokenUpdateData,
+  proposalDraftFormValues,
   sanitizeTokenPriceReferenceCurrency,
   type Person,
   type Space,
@@ -41,6 +42,11 @@ import { useTokenSupply } from '../../hooks';
 import { formatCurrencyValue } from '@hypha-platform/ui-utils';
 import { normalizeMaxSupplyHuman } from '../../utils/normalize-max-supply-human';
 import { buildTransferWhitelistFromBaselineAddresses } from '../../utils/whitelist-baseline-to-form';
+import {
+  updateTokenDraftChanges,
+  updateTokenDraftOpens,
+} from '../../utils/update-token-draft';
+import { useResumedProposalDraft } from '../../../proposal-drafts/use-proposal-draft';
 import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
@@ -111,6 +117,67 @@ export const UpdateIssuedTokenPlugin = ({
    * Collapsing the panel does not clear `decaySettings` — values stay in the form.
    */
   const prevVoiceDecayDirtyRef = useRef(false);
+
+  /**
+   * The settings a resumed draft holds: the changes the person made to the token. The token's
+   * current state is read as on any open; these are put back over it, as changes (see the
+   * last effect), and reading the token never writes over them (see `hydrate`).
+   */
+  const resumedDraft = useResumedProposalDraft('update-issued-token');
+  const draftChangesRef = useRef<Map<string, unknown> | null>(null);
+  if (draftChangesRef.current === null) {
+    draftChangesRef.current = updateTokenDraftChanges(
+      resumedDraft
+        ? proposalDraftFormValues('update-issued-token', resumedDraft.payload)
+        : null,
+    );
+  }
+  /** The token the draft's changes are for; another token has none of them. */
+  const draftTokenAddressRef = useRef<string | null>(
+    typeof resumedDraft?.payload.tokenAddress === 'string' &&
+      resumedDraft.payload.tokenAddress.trim() !== ''
+      ? resumedDraft.payload.tokenAddress.trim().toLowerCase()
+      : null,
+  );
+  /** The sections the draft's settings are in: opened once the token's own fields are read. */
+  const draftOpensRef = useRef<{ advanced: boolean; decay: boolean } | null>(
+    null,
+  );
+  if (draftOpensRef.current === null) {
+    draftOpensRef.current = updateTokenDraftOpens(draftChangesRef.current, {
+      authorizedMinters: getValues('authorizedMinters'),
+      authorizedMintersToRevoke: getValues('authorizedMintersToRevoke'),
+    });
+  }
+  /**
+   * True from a resumed draft's opening until the token's general fields are read. Until
+   * then the "general fields are incomplete" rules below would close the advanced section
+   * and clear its settings, the restored ones with them.
+   */
+  const awaitingTokenRef = useRef(
+    draftChangesRef.current.size > 0 ||
+      draftOpensRef.current.advanced ||
+      draftOpensRef.current.decay,
+  );
+  const dropDraftChanges = useCallback(() => {
+    draftChangesRef.current = new Map();
+    draftOpensRef.current = { advanced: false, decay: false };
+    awaitingTokenRef.current = false;
+  }, []);
+  /** Writes what was read from the token, except over a setting the draft put back. */
+  const hydrate = useCallback(
+    (
+      name: string,
+      value: unknown,
+      options?: { shouldDirty?: boolean; shouldValidate?: boolean },
+    ) => {
+      const field = name.split('.')[0] ?? name;
+      if (draftChangesRef.current?.has(field)) return;
+      setValue(name as never, value as never, options);
+    },
+    [setValue],
+  );
+
   const selectedTokenAddress = watch('tokenAddress') || null;
   const watchedType = watch('type');
 
@@ -257,6 +324,14 @@ export const UpdateIssuedTokenPlugin = ({
   }, [getValues, setValue, currentTokenType]);
 
   useEffect(() => {
+    if (!awaitingTokenRef.current || !areGeneralFieldsFilled) return;
+    awaitingTokenRef.current = false;
+    if (draftOpensRef.current?.advanced) setShowAdvancedSettings(true);
+    if (draftOpensRef.current?.decay) setShowDecaySettings(true);
+  }, [areGeneralFieldsFilled]);
+
+  useEffect(() => {
+    if (awaitingTokenRef.current) return;
     if (!areGeneralFieldsFilled && showAdvancedSettings) {
       setShowAdvancedSettings(false);
       clearAdvancedSettingsFields();
@@ -268,6 +343,7 @@ export const UpdateIssuedTokenPlugin = ({
   ]);
 
   useEffect(() => {
+    if (awaitingTokenRef.current) return;
     if (!areGeneralFieldsFilled && showDecaySettings) {
       setShowDecaySettings(false);
     }
@@ -482,19 +558,19 @@ export const UpdateIssuedTokenPlugin = ({
     }
     const d = pendingTokenUpdateForSpace.data;
     if (d.capital !== undefined) {
-      setValue('capital', d.capital ?? '', {
+      hydrate('capital', d.capital ?? '', {
         shouldDirty: false,
         shouldValidate: false,
       });
     }
     if (d.transferable !== undefined) {
-      setValue('transferable', d.transferable, {
+      hydrate('transferable', d.transferable, {
         shouldDirty: false,
         shouldValidate: false,
       });
     }
     if (d.enableAdvancedTransferControls !== undefined) {
-      setValue(
+      hydrate(
         'enableAdvancedTransferControls',
         d.enableAdvancedTransferControls,
         {
@@ -504,7 +580,7 @@ export const UpdateIssuedTokenPlugin = ({
       );
     }
     if (d.transferWhitelist !== undefined) {
-      setValue(
+      hydrate(
         'transferWhitelist',
         d.transferWhitelist as UpdateIssuedTokenFormValues['transferWhitelist'],
         {
@@ -522,7 +598,7 @@ export const UpdateIssuedTokenPlugin = ({
     if (showAdv) {
       setShowAdvancedSettings(true);
     }
-  }, [selectedTokenAddress, pendingTokenUpdateForSpace, setValue]);
+  }, [selectedTokenAddress, pendingTokenUpdateForSpace, hydrate]);
 
   const lastHydratedTokenAddressRef = useRef<string | null>(null);
   const lastOnChainFingerprintRef = useRef<string>('');
@@ -560,11 +636,20 @@ export const UpdateIssuedTokenPlugin = ({
 
     const prevTokenAddress = lastHydratedTokenAddressRef.current;
     lastHydratedTokenAddressRef.current = selectedTokenAddress;
+    /**
+     * A resumed draft's changes are for the token it was saved with: with another token
+     * picked they are dropped, as on any switch.
+     */
+    const leftDraftToken =
+      (draftChangesRef.current?.size ?? 0) > 0 &&
+      draftTokenAddressRef.current !== null &&
+      draftTokenAddressRef.current !== selectedTokenAddress.toLowerCase();
     /** User changed the token dropdown (not first paint / initial address). */
     const isTokenSwitch =
-      prevTokenAddress !== null &&
-      prevTokenAddress !== selectedTokenAddress &&
-      selectedTokenAddress !== '';
+      (prevTokenAddress !== null &&
+        prevTokenAddress !== selectedTokenAddress &&
+        selectedTokenAddress !== '') ||
+      leftDraftToken;
 
     const safeRefFromDb = sanitizeTokenPriceReferenceCurrency(
       selectedToken.referenceCurrency,
@@ -589,7 +674,7 @@ export const UpdateIssuedTokenPlugin = ({
       if ((dirtyFields as Record<string, unknown>)?.[name]) {
         return;
       }
-      setValue(name as never, value as never, {
+      hydrate(name, value, {
         shouldDirty: opts?.shouldDirty ?? false,
         shouldValidate: opts?.shouldValidate ?? false,
       });
@@ -604,6 +689,7 @@ export const UpdateIssuedTokenPlugin = ({
      * keeping proposal document fields (title, description, attachments, …).
      */
     if (isTokenSwitch) {
+      dropDraftChanges();
       const cur = getValues();
       reset(
         {
@@ -663,16 +749,20 @@ export const UpdateIssuedTokenPlugin = ({
     const tokenAddressChanged = prevTokenAddress !== selectedTokenAddress;
     if (tokenAddressChanged || !(currentIcon instanceof File)) {
       if (!(dirtyFields as Record<string, unknown>)?.iconUrl) {
-        setValue('iconUrl', iconFromDb, { shouldDirty: false });
-        setValue('initialIconUrl', iconFromDb, { shouldDirty: false });
+        hydrate('iconUrl', iconFromDb, { shouldDirty: false });
+        hydrate('initialIconUrl', iconFromDb, { shouldDirty: false });
       }
+    }
+    // An icon the draft put back is compared with the token's own when publishing.
+    if (draftChangesRef.current?.has('iconUrl')) {
+      hydrate('initialIconUrl', iconFromDb, { shouldDirty: false });
     }
     setIfClean('type', selectedToken.type);
     setIfClean('capital', selectedToken.capital ?? '');
     setIfClean('enableLimitedSupply', max > 0, { shouldDirty: false });
     setIfClean('maxSupply', max, { shouldDirty: false });
     if (max <= 0 && !(dirtyFields as Record<string, unknown>)?.maxSupplyType) {
-      setValue('maxSupplyType', undefined, {
+      hydrate('maxSupplyType', undefined, {
         shouldDirty: false,
         shouldValidate: false,
       });
@@ -688,19 +778,19 @@ export const UpdateIssuedTokenPlugin = ({
       setIfClean('referenceCurrency', safeRefFromDb);
       setIfClean('tokenPrice', selectedToken.referencePrice ?? undefined);
     } else if (!(dirtyFields as Record<string, unknown>)?.referenceCurrency) {
-      setValue('referenceCurrency', undefined, { shouldDirty: false });
+      hydrate('referenceCurrency', undefined, { shouldDirty: false });
     }
     if (
       !shouldShowAdvancedFromDb &&
       !(dirtyFields as Record<string, unknown>)?.tokenPrice
     ) {
-      setValue('tokenPrice', undefined, { shouldDirty: false });
+      hydrate('tokenPrice', undefined, { shouldDirty: false });
     }
     if (!(dirtyFields as Record<string, unknown>)?.enableTokenPrice) {
       if (shouldShowAdvancedFromDb) {
-        setValue('enableTokenPrice', true, { shouldDirty: false });
+        hydrate('enableTokenPrice', true, { shouldDirty: false });
       } else {
-        setValue('enableTokenPrice', false, { shouldDirty: false });
+        hydrate('enableTokenPrice', false, { shouldDirty: false });
       }
     }
     setTokenType(selectedToken.type);
@@ -708,7 +798,8 @@ export const UpdateIssuedTokenPlugin = ({
   }, [
     selectedTokenAddress,
     selectedTokenFingerprint,
-    setValue,
+    hydrate,
+    dropDraftChanges,
     reset,
     getValues,
     dirtyFields,
@@ -730,20 +821,20 @@ export const UpdateIssuedTokenPlugin = ({
 
     let enableAdvancedTransferControls = false;
     if (onChainData.name !== undefined && !isDirty('name')) {
-      setValue('name', onChainData.name, { shouldDirty: false });
+      hydrate('name', onChainData.name, { shouldDirty: false });
     }
     if (onChainData.symbol !== undefined && !isDirty('symbol')) {
-      setValue('symbol', onChainData.symbol, { shouldDirty: false });
+      hydrate('symbol', onChainData.symbol, { shouldDirty: false });
     }
     let normalizedMaxFromChain: number | undefined;
     if (onChainData.maxSupply !== undefined) {
       const max = normalizeMaxSupplyHuman(onChainData.maxSupply);
       normalizedMaxFromChain = max;
       if (!isDirty('enableLimitedSupply')) {
-        setValue('enableLimitedSupply', max > 0, { shouldDirty: false });
+        hydrate('enableLimitedSupply', max > 0, { shouldDirty: false });
       }
       if (!isDirty('maxSupply')) {
-        setValue('maxSupply', max, { shouldDirty: false });
+        hydrate('maxSupply', max, { shouldDirty: false });
       }
     }
     const chainType = maxSupplyTypeFromFixedFlag(onChainData.fixedMaxSupply);
@@ -751,7 +842,7 @@ export const UpdateIssuedTokenPlugin = ({
       normalizedMaxFromChain ??
       normalizeMaxSupplyHuman(Number(getValues('maxSupply')) || 0);
     if (chainType && maxForType > 0 && !isDirty('maxSupplyType')) {
-      setValue('maxSupplyType', chainType, {
+      hydrate('maxSupplyType', chainType, {
         shouldDirty: false,
         shouldValidate: false,
       });
@@ -760,13 +851,13 @@ export const UpdateIssuedTokenPlugin = ({
       maxForType <= 0 &&
       !isDirty('maxSupplyType')
     ) {
-      setValue('maxSupplyType', undefined, {
+      hydrate('maxSupplyType', undefined, {
         shouldDirty: false,
         shouldValidate: false,
       });
     }
     if (onChainData.transferable !== undefined && !isDirty('transferable')) {
-      setValue('transferable', onChainData.transferable, {
+      hydrate('transferable', onChainData.transferable, {
         shouldDirty: false,
       });
     }
@@ -774,7 +865,7 @@ export const UpdateIssuedTokenPlugin = ({
       onChainData.autoMinting !== undefined &&
       !isDirty('enableProposalAutoMinting')
     ) {
-      setValue('enableProposalAutoMinting', onChainData.autoMinting, {
+      hydrate('enableProposalAutoMinting', onChainData.autoMinting, {
         shouldDirty: false,
       });
     }
@@ -810,7 +901,7 @@ export const UpdateIssuedTokenPlugin = ({
         onChainData.decayInterval !== undefined) &&
       !isDirty('decaySettings')
     ) {
-      setValue('decaySettings', newDecaySettings, { shouldDirty: false });
+      hydrate('decaySettings', newDecaySettings, { shouldDirty: false });
       enableAdvancedTransferControls = true;
     }
     if (
@@ -828,13 +919,13 @@ export const UpdateIssuedTokenPlugin = ({
       const shouldEnableTransfer = !!(advanced ?? false) || !!baselineHasLists;
       enableAdvancedTransferControls =
         enableAdvancedTransferControls || shouldEnableTransfer;
-      setValue('enableAdvancedTransferControls', shouldEnableTransfer, {
+      hydrate('enableAdvancedTransferControls', shouldEnableTransfer, {
         shouldDirty: false,
         shouldValidate: false,
       });
     }
     if (onChainData.archiveToken !== undefined && !isDirty('archiveToken')) {
-      setValue('archiveToken', onChainData.archiveToken, {
+      hydrate('archiveToken', onChainData.archiveToken, {
         shouldDirty: false,
       });
     }
@@ -879,12 +970,12 @@ export const UpdateIssuedTokenPlugin = ({
       creditFirstSync && !resubmitHydratedRef.current;
 
     if (shouldForceCreditSync || !isDirty('enableMutualCredit')) {
-      setValue('enableMutualCredit', creditEnabledFromChain, {
+      hydrate('enableMutualCredit', creditEnabledFromChain, {
         shouldDirty: false,
       });
     }
     if (shouldForceCreditSync || !isDirty('defaultCreditLimit')) {
-      setValue(
+      hydrate(
         'defaultCreditLimit',
         creditEnabledFromChain
           ? onChainData.defaultCreditLimit ?? undefined
@@ -893,17 +984,15 @@ export const UpdateIssuedTokenPlugin = ({
       );
     }
     if (shouldForceCreditSync || !isDirty('creditWhitelistedSpaceIds')) {
-      setValue('creditWhitelistedSpaceIds', additionalWhitelistedSpaceIds, {
+      hydrate('creditWhitelistedSpaceIds', additionalWhitelistedSpaceIds, {
         shouldDirty: false,
       });
     }
     /** Baselines are not user-facing — always mirror chain so submit diff is correct. */
-    setValue(
-      'creditBaselineDefaultLimit',
-      onChainData.defaultCreditLimit ?? 0,
-      { shouldDirty: false },
-    );
-    setValue('creditBaselineWhitelistedSpaceIds', whitelistedSpaceIds, {
+    hydrate('creditBaselineDefaultLimit', onChainData.defaultCreditLimit ?? 0, {
+      shouldDirty: false,
+    });
+    hydrate('creditBaselineWhitelistedSpaceIds', whitelistedSpaceIds, {
       shouldDirty: false,
     });
     if (creditEnabledFromChain) {
@@ -919,7 +1008,7 @@ export const UpdateIssuedTokenPlugin = ({
     onChainData,
     selectedTokenAddress,
     currentSpaceWeb3Id,
-    setValue,
+    hydrate,
     getValues,
     dirtyFields,
   ]);
@@ -989,15 +1078,15 @@ export const UpdateIssuedTokenPlugin = ({
         }
 
         const { from, to } = baseline;
-        setValue('whitelistBaselineFrom', from, {
+        hydrate('whitelistBaselineFrom', from, {
           shouldDirty: false,
           shouldValidate: false,
         });
-        setValue('whitelistBaselineTo', to, {
+        hydrate('whitelistBaselineTo', to, {
           shouldDirty: false,
           shouldValidate: false,
         });
-        setValue(
+        hydrate(
           'whitelistBaselineFromMembers',
           baseline.transferMemberAddresses,
           {
@@ -1005,19 +1094,15 @@ export const UpdateIssuedTokenPlugin = ({
             shouldValidate: false,
           },
         );
-        setValue(
-          'whitelistBaselineToMembers',
-          baseline.receiveMemberAddresses,
-          {
-            shouldDirty: false,
-            shouldValidate: false,
-          },
-        );
-        setValue('whitelistBaselineFromSpaceIds', baseline.transferSpaceIds, {
+        hydrate('whitelistBaselineToMembers', baseline.receiveMemberAddresses, {
           shouldDirty: false,
           shouldValidate: false,
         });
-        setValue('whitelistBaselineToSpaceIds', baseline.receiveSpaceIds, {
+        hydrate('whitelistBaselineFromSpaceIds', baseline.transferSpaceIds, {
+          shouldDirty: false,
+          shouldValidate: false,
+        });
+        hydrate('whitelistBaselineToSpaceIds', baseline.receiveSpaceIds, {
           shouldDirty: false,
           shouldValidate: false,
         });
@@ -1041,11 +1126,11 @@ export const UpdateIssuedTokenPlugin = ({
 
           const hasAddresses = from.length > 0 || to.length > 0;
           if (hasAddresses && wl) {
-            setValue('transferWhitelist', wl, {
+            hydrate('transferWhitelist', wl, {
               shouldDirty: false,
               shouldValidate: false,
             });
-            setValue('enableAdvancedTransferControls', true, {
+            hydrate('enableAdvancedTransferControls', true, {
               shouldDirty: false,
               shouldValidate: false,
             });
@@ -1068,9 +1153,29 @@ export const UpdateIssuedTokenPlugin = ({
     chainMappingSpaces,
     members,
     spaces,
-    setValue,
+    hydrate,
     setShowAdvancedSettings,
   ]);
+
+  /**
+   * Puts a resumed draft's settings back, as the person's changes: publishing sends the
+   * settings the form marks as changed. Declared after the effects above on purpose. On the
+   * first pass they see the form's empty starting values and clear what those leave unused
+   * (a price while pricing is off, a whitelist while transfer controls are off), which would
+   * take a restored value with it. It runs when the form opens and not again; where React
+   * runs every effect twice (strict mode) it has to run after them both times, so it does
+   * not skip the second.
+   */
+  useEffect(() => {
+    const changes = draftChangesRef.current;
+    if (!changes || changes.size === 0) return;
+    for (const [name, value] of changes) {
+      setValue(name as never, value as never, {
+        shouldDirty: true,
+        shouldValidate: false,
+      });
+    }
+  }, [setValue]);
 
   /** Cap from chain (authoritative); DB maxSupply is often 0 when unlimited on-chain */
   const maxCapHumanFromChain = useMemo(() => {

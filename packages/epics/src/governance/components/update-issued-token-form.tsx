@@ -33,6 +33,10 @@ import {
   useProposalDraftAutosave,
   useProposalDraftDefaults,
 } from '../../proposal-drafts/use-proposal-draft';
+import {
+  UPDATE_TOKEN_DRAFT_HELD_BACK,
+  updateTokenDraftLeftOut,
+} from '../../treasury/utils/update-token-draft';
 
 function collectChangedTopLevelKeys(
   dirty: Partial<Readonly<Record<string, unknown>>>,
@@ -335,9 +339,12 @@ export const UpdateIssuedTokenForm = ({
 
   const form = useForm<FormValues>({
     resolver,
+    // A resumed draft's token settings are not starting values: the plugin puts them back as
+    // changes, which is how this form knows what to send (see `changedTopLevelKeys` below).
     defaultValues: useProposalDraftDefaults(
       'update-issued-token',
       formDefaultValues,
+      UPDATE_TOKEN_DRAFT_HELD_BACK,
     ),
     mode: 'onChange',
   });
@@ -352,10 +359,30 @@ export const UpdateIssuedTokenForm = ({
 
   useScrollToErrors(form, formRef);
   const { resubmitKey } = useResubmitProposalData(form, spaceId, person?.id);
+  // The draft keeps the settings the person changed, not the token's state as it was read:
+  // that is read again on every open, and publishing sends only what changed.
+  const [iconUrl, initialIconUrl] = form.watch(['iconUrl', 'initialIconUrl']);
+  const changedSettingsKey = collectChangedTopLevelKeys(
+    form.formState.dirtyFields,
+  )
+    // The form can mark the icon as changed while it is still the token's own.
+    .filter(
+      (key) =>
+        key !== 'iconUrl' ||
+        !iconUrlEffectivelyUnchanged(iconUrl, initialIconUrl),
+    )
+    .sort()
+    .join(',');
+  const draftLeftOut = React.useMemo(
+    () => updateTokenDraftLeftOut(changedSettingsKey.split(',')),
+    [changedSettingsKey],
+  );
   useProposalDraftAutosave(
     form,
     'update-issued-token',
     progress === 100 && !isError,
+    undefined,
+    draftLeftOut,
   );
 
   React.useEffect(() => {
