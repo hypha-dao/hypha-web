@@ -4,56 +4,14 @@ import React from 'react';
 import { useTranslations } from 'next-intl';
 import { z } from 'zod';
 import {
-  createAgreementFiles,
+  createRegisterEnergySourceFormSchema,
   percentageStringToBigInt,
-  schemaCreateAgreementForm,
   type Person,
   type Space,
 } from '@hypha-platform/core/client';
 import { CreateEnergyProposalForm } from './create-energy-proposal-form';
 import { RegisterEnergySourcePlugin } from '../../agreements/plugins/register-energy-source/plugin';
 import { DEFAULT_BASE_PRICE_PER_KWH } from '../../agreements/plugins/enable-energy-community/plugin';
-import { createPercentageStringSchema } from '../../agreements/plugins/enable-energy-community/energy-form-fields';
-
-const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
-
-const createEnergySourceSchema = (t: (key: string) => string) => {
-  const percentageString = createPercentageStringSchema(t);
-  const ownerRowSchema = z.object({
-    recipient: z
-      .string()
-      .trim()
-      .regex(ADDRESS_RE, t('validation.selectMemberOrSpace')),
-    percentage: percentageString,
-  });
-
-  return z
-    .object({
-      name: z.string().trim().min(1, t('validation.sourceNameRequired')),
-      sourceType: z.enum(['SOLAR', 'BATTERY']),
-      owners: z.array(ownerRowSchema).min(1, t('validation.addOwner')),
-      tokenName: z.string().trim().optional(),
-      tokenSymbol: z.string().trim().optional(),
-    })
-    .superRefine((value, ctx) => {
-      let totalBps = 0n;
-      let valid = true;
-      for (const owner of value.owners) {
-        try {
-          totalBps += percentageStringToBigInt(owner.percentage);
-        } catch {
-          valid = false;
-        }
-      }
-      if (valid && value.owners.length > 0 && totalBps !== 10000n) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['owners'],
-          message: t('validation.ownershipTotal100'),
-        });
-      }
-    });
-};
 
 export const CreateRegisterEnergySourceForm = ({
   spaceId,
@@ -74,10 +32,7 @@ export const CreateRegisterEnergySourceForm = ({
   const t = useTranslations('Energy');
 
   const schema = React.useMemo(
-    () =>
-      schemaCreateAgreementForm.extend(createAgreementFiles).extend({
-        energySource: createEnergySourceSchema((key) => t(key)),
-      }),
+    () => createRegisterEnergySourceFormSchema((key) => t(key)),
     [t],
   );
 

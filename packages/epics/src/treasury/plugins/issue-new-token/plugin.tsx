@@ -11,6 +11,10 @@ import {
   DecaySettingsToggle,
   AdvancedTokenSettings,
 } from '../../components';
+import {
+  usesAdvancedTokenSettings,
+  usesCustomVoiceDecay,
+} from '../../utils/token-settings-in-use';
 
 type IssueNewTokenPluginProps = {
   members?: Person[];
@@ -41,9 +45,30 @@ export const IssueNewTokenPlugin = ({
   } = useFormContext();
   const values = getValues();
   const [tokenType, setTokenType] = useState<string>(values['type']);
-  const [showDecaySettings, setShowDecaySettings] = useState<boolean>(false);
-  const [showAdvancedSettings, setShowAdvancedSettings] =
-    useState<boolean>(false);
+  /**
+   * A form that opens already holding values (a resumed draft) opens the sections those
+   * values are in. A section that started closed would clear them (see the effect on
+   * `showAdvancedSettings` below), and what was cleared would then be saved over the draft.
+   */
+  const [opensWith] = useState(() => ({
+    advanced: usesAdvancedTokenSettings(values),
+    decay: usesCustomVoiceDecay(values),
+  }));
+  const [showDecaySettings, setShowDecaySettings] = useState<boolean>(
+    opensWith.decay,
+  );
+  const [showAdvancedSettings, setShowAdvancedSettings] = useState<boolean>(
+    opensWith.advanced,
+  );
+  /**
+   * The two sections are offered once the general fields are filled in. A draft cannot keep
+   * an icon that was not uploaded, so a resumed draft can hold their settings while that
+   * field is empty again: they stay open until the general fields are complete, and from
+   * then on the usual rule applies.
+   */
+  const [sectionsRestored, setSectionsRestored] = useState<boolean>(
+    opensWith.advanced || opensWith.decay,
+  );
   /**
    * Voice only: auto-open Advanced Decay once when decay first becomes dirty.
    * Collapsing the panel does not clear `decaySettings` — values stay in the form.
@@ -131,6 +156,11 @@ export const IssueNewTokenPlugin = ({
     tokenSymbol?.trim()?.length >= 2 &&
     (tokenIconUrl instanceof File ||
       (typeof tokenIconUrl === 'string' && tokenIconUrl.trim().length > 0));
+  const sectionsAvailable = Boolean(areGeneralFieldsFilled) || sectionsRestored;
+
+  useEffect(() => {
+    if (areGeneralFieldsFilled) setSectionsRestored(false);
+  }, [areGeneralFieldsFilled]);
 
   const clearLimitedSupplyFields = useCallback(() => {
     setValue('maxSupply', 0, { shouldDirty: true, shouldValidate: false });
@@ -240,6 +270,7 @@ export const IssueNewTokenPlugin = ({
       currentType !== undefined
     ) {
       prevVoiceDecayDirtyRef.current = false;
+      setSectionsRestored(false);
       setShowDecaySettings(false);
       clearAdvancedSettingsFields();
       setValue('maxSupply', 0, { shouldDirty: true, shouldValidate: false });
@@ -277,21 +308,17 @@ export const IssueNewTokenPlugin = ({
 
   useEffect(() => {
     if (skipResubmitSideEffects()) return;
-    if (!areGeneralFieldsFilled && showAdvancedSettings) {
+    if (!sectionsAvailable && showAdvancedSettings) {
       setShowAdvancedSettings(false);
       clearAdvancedSettingsFields();
     }
-  }, [
-    areGeneralFieldsFilled,
-    showAdvancedSettings,
-    clearAdvancedSettingsFields,
-  ]);
+  }, [sectionsAvailable, showAdvancedSettings, clearAdvancedSettingsFields]);
 
   useEffect(() => {
-    if (!areGeneralFieldsFilled && showDecaySettings) {
+    if (!sectionsAvailable && showDecaySettings) {
       setShowDecaySettings(false);
     }
-  }, [areGeneralFieldsFilled, showDecaySettings]);
+  }, [sectionsAvailable, showDecaySettings]);
 
   useEffect(() => {
     if (currentTokenType !== 'voice') {
@@ -405,7 +432,7 @@ export const IssueNewTokenPlugin = ({
   return (
     <div className="flex flex-col gap-4">
       <GeneralTokenSettings tokenType={tokenType} setTokenType={setTokenType} />
-      {areGeneralFieldsFilled && (
+      {sectionsAvailable && (
         <>
           <Separator />
           <AdvancedSettingsToggle
@@ -414,7 +441,7 @@ export const IssueNewTokenPlugin = ({
           />
         </>
       )}
-      {showAdvancedSettings && areGeneralFieldsFilled && (
+      {showAdvancedSettings && sectionsAvailable && (
         <AdvancedTokenSettings
           enableLimitedSupply={enableLimitedSupply}
           setEnableLimitedSupply={setEnableLimitedSupply}
@@ -433,7 +460,7 @@ export const IssueNewTokenPlugin = ({
           currentSpaceWeb3Id={currentSpaceWeb3Id}
         />
       )}
-      {tokenType === 'voice' && areGeneralFieldsFilled && (
+      {tokenType === 'voice' && sectionsAvailable && (
         <>
           <Separator />
           <DecaySettingsToggle

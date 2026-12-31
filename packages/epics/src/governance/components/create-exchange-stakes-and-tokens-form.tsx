@@ -2,7 +2,7 @@
 
 import { useForm } from 'react-hook-form';
 import {
-  schemaExchangeStakesAndTokens,
+  schemaExchangeStakesAndTokensForm,
   useCreateExchangeStakesAndTokensOrchestrator,
   useJwt,
   useMe,
@@ -27,9 +27,13 @@ import {
 } from '../utils/validate-exchange-seller-balances';
 import { stripExchangeDetailsBlock } from '../utils/strip-exchange-details-block';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const fullSchemaCreateExchangeStakesAndTokensForm =
-  schemaExchangeStakesAndTokens;
+  schemaExchangeStakesAndTokensForm;
 
 type FormValues = z.infer<typeof fullSchemaCreateExchangeStakesAndTokensForm>;
 
@@ -89,7 +93,7 @@ export const CreateExchangeStakesAndTokensForm = ({
     mode: 'onSubmit',
     reValidateMode: 'onChange',
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('exchange-stakes-and-tokens', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -105,12 +109,17 @@ export const CreateExchangeStakesAndTokensForm = ({
       buyerRecipientType: 'member',
       spaceExecutorAddress: '',
       buyerExecutorAddressForSettlement: '',
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
   useScrollToErrors(form, formRef);
   const { resubmitKey } = useResubmitProposalData(form, spaceId, person?.id);
+  useProposalDraftAutosave(
+    form,
+    'exchange-stakes-and-tokens',
+    progress === 100 && !isError,
+  );
 
   const handleCreate = async (data: FormValues) => {
     if (!ensureSpaceOnChain(web3SpaceId)) return;

@@ -6816,6 +6816,12 @@
           "help": "Escribe en tu nombre, en los espacios de abajo. Las publicaciones no se pueden editar ni eliminar. No está seleccionado a menos que lo marques.",
           "warning": "Hypha no ha aprobado esta app. Si lo permites, puede publicar actualizaciones de actividad de colaborador principal en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
         },
+        "proposalsWrite": {
+          "title": "Borradores de propuestas",
+          "covers": "Crear, editar y eliminar tus propios borradores de propuestas.",
+          "help": "Los borradores son privados: solo los ves tú. No se envía nada: tú revisas y envías cada propuesta en Hypha. No está seleccionado a menos que lo marques.",
+          "warning": "Hypha no ha aprobado esta app. Si lo permites, puede escribir y eliminar borradores de propuestas en tu nombre en los espacios de abajo. Permítelo solo si confías en esta app y la iniciaste tú."
+        },
         "offlineAccess": {
           "title": "Mantener la conexión",
           "covers": "Mantener la app con la sesión iniciada sin volver a pedírtelo.",
@@ -7406,5 +7412,20 @@
       "rejected": "Rechazado",
       "expired": "Finalizado"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Borradores",
+    "continue": "Continuar",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar este borrador?",
+    "deleteBody": "Esto elimina el borrador guardado. No afecta a ninguna propuesta.",
+    "deleteConfirm": "Eliminar borrador",
+    "cancel": "Cancelar",
+    "edited": "Editado {when}",
+    "untitled": "Propuesta sin título",
+    "deleteFailed": "No se pudo eliminar ese borrador. Volvió a la lista.",
+    "saving": "Guardando…",
+    "saved": "Borrador guardado",
+    "saveFailed": "No se pudo guardar el borrador. Inténtalo de nuevo."
   }
 }

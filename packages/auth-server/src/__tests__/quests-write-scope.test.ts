@@ -40,6 +40,7 @@ describe('quests:write in the scope vocabulary (#2610 batch 4b)', () => {
       'compass:write',
       'pipeline:write',
       'core-contributors:write',
+      'proposals:write',
     ]);
     expect(allowedScopesForResource(MCP, { mcpWritesEnabled: true })).toContain(
       'quests:write',

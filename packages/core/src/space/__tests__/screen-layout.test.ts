@@ -1225,7 +1225,7 @@ describe('enableOverviewSectionOnSpaceScreenLayout', () => {
     const sql = readFileSync(
       path.resolve(
         __dirname,
-        '../../../../storage-postgres/migrations/0146_overview_core_contributors_hypha_spaces.sql',
+        '../../../../storage-postgres/migrations/0147_overview_core_contributors_hypha_spaces.sql',
       ),
       'utf8',
     );

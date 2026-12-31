@@ -1,4 +1,5 @@
 import { normalizeProposalDocumentLabel } from '@hypha-platform/core/client';
+import { resumedProposalDraftPayload } from '../proposal-drafts/resumed-draft';
 
 /**
  * URL segment after `/agreements/create/` (empty string for collective agreement create root).
@@ -228,19 +229,25 @@ export function hasResubmitDataForTemplate(
   return getResubmitPayloadForTemplate(templateSegment) !== null;
 }
 
-/** Parsed resubmit payload when it targets `templateSegment`, else null. */
+/**
+ * The restored values a create form of `templateSegment` holds, else null: the resubmit payload
+ * when it targets this route, or the values of the draft the form was resumed from. Forms read
+ * this to leave restored values alone instead of syncing them from live data.
+ */
 export function getResubmitPayloadForTemplate(
   templateSegment: ResubmitProposalTemplateSegment,
 ): Record<string, unknown> | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = sessionStorage.getItem(RESUBMIT_PROPOSAL_DATA_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    return resubmitPayloadMatchesTemplate(parsed, templateSegment)
-      ? parsed
-      : null;
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      if (resubmitPayloadMatchesTemplate(parsed, templateSegment)) {
+        return parsed;
+      }
+    }
   } catch {
-    return null;
+    /* fall through to the resumed draft */
   }
+  return resumedProposalDraftPayload(templateSegment);
 }

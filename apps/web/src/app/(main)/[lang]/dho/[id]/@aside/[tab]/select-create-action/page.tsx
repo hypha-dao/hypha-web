@@ -1,6 +1,7 @@
 import {
   ActivateProposalsBanner,
   ModalStickyNavigation,
+  ProposalDraftsList,
   ProposalOverlayShell,
   SpaceSettingsButton,
 } from '@hypha-platform/epics';
@@ -39,6 +40,7 @@ export default async function SelectCreateActions({
             spaceSlug={daoSlug}
             activatePath={PATH_SELECT_ACTIVATE_ACTION}
           />
+          <ProposalDraftsList spaceSlug={daoSlug} lang={lang} />
         </SelectCreateAction>
       </div>
     </ProposalOverlayShell>

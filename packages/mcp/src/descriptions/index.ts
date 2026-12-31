@@ -8,7 +8,7 @@
  */
 import { AGENT_INSTRUCTIONS } from './agent-guide';
 
-export const DESCRIPTIONS_VERSION = '1.33.0';
+export const DESCRIPTIONS_VERSION = '1.34.0';
 
 export const SERVER_NAME = 'hypha';
 export const SERVER_TITLE = 'Hypha';
@@ -57,12 +57,13 @@ export const SERVER_INSTRUCTIONS = [
   'Members and delegates differ: a member belongs to the space, and a delegate can vote for members who delegated to them. A person can be one, both or neither.',
   'Everything here is personalised: "visible to you" means what the signed-in person may see in Hypha and has allowed this app to see, so another person gets different results.',
   'The user chose the spaces for this app: all of theirs, or specific ones. In a space they did not choose (`chosen: false`) you can read only what is public, the user’s own membership, votes and quests there included; discussions, quest drafts, Pipeline, space-bound Messages chats (Spaces and Ecosystems) and every write need a chosen space. Direct and Network Messages are not owned by a space. The user can change the choice in Hypha, under connected apps.',
-  'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft`, `hypha_update_quest_draft`, `hypha_delete_quest_draft`, `hypha_post_quest_update`, `hypha_create_quest_task`, `hypha_update_quest_task`, `hypha_update_quest`, `hypha_delete_quest`, `hypha_create_compass_section`, `hypha_update_compass_section`, `hypha_delete_compass_section`, `hypha_comment_compass_section`, `hypha_create_deal`, `hypha_update_deal`, `hypha_delete_deal` and `hypha_post_core_contributor_update` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
+  'Every tool only reads, except the writes where they are offered: `hypha_create_signal`, `hypha_update_signal`, `hypha_vote_signal`, `hypha_comment_signal`, `hypha_create_quest_draft`, `hypha_update_quest_draft`, `hypha_delete_quest_draft`, `hypha_post_quest_update`, `hypha_create_quest_task`, `hypha_update_quest_task`, `hypha_update_quest`, `hypha_delete_quest`, `hypha_create_compass_section`, `hypha_update_compass_section`, `hypha_delete_compass_section`, `hypha_comment_compass_section`, `hypha_create_deal`, `hypha_update_deal`, `hypha_delete_deal`, `hypha_post_core_contributor_update`, `hypha_create_proposal_draft`, `hypha_update_proposal_draft` and `hypha_delete_proposal_draft` act in the user’s name, so use them only for what the user asked, and only after the user confirmed what you proposed.',
   'When you propose a signal, or a question for a space, name the people who need to respond (find them with `hypha_list_members`), show the user that list with the text, and pass them as `mention` when you create the signal or comment: they then see it first, as needing their response.',
   'A quest draft is not a quest: space members can open and complete it together in Hypha, then submit it for the space to vote on.',
   'Compass is a space’s Mission, Vision, Strategy, Short-term goals, Key repositories and any sections members added. A draft is not official until the space votes on it in Hypha; an AI app cannot cast that vote.',
   'Pipeline is a space’s Kanban of opportunities (deals): tracks and stages the space configures. It is off until the space turns it on. Opportunities are identified by a numeric `dealId`, never guessed; list them with `hypha_list_deals`. People on a deal are named by the `handle` that `hypha_list_members` gives.',
   'Core contributors are people who hold that role in a space, identified by `handle`, never by id. Their activity is what their own agent posted about the work they have done; only they can post, and anyone who can see their page can read. Find them with `hypha_list_core_contributors`.',
+  'A proposal draft is the create form of one proposal type, saved for the user: only they can see it, in Hypha under Drafts where proposals are created. It is not a proposal. No tool here submits one: the user opens the draft’s `url`, checks it and submits it themselves in Hypha (wallet). Find the types and their fields with `hypha_list_proposal_types`.',
   'Messages are what the user sees when they open Messages in Hypha: the unified inbox, and the Direct, Spaces, Ecosystems and Network contexts. Direct is one-to-one conversations and group chats. Spaces is collaboration inside a space (the space channel, public room, signals, proposals, quests, Pipeline, Compass). Ecosystems is cross-space collaboration. Network is network-wide conversations. List them with `hypha_list_chats` and read what was said with `hypha_list_chat_messages`. Only the chats the user can already see in Hypha are returned, and space-bound chats (Spaces, Ecosystems) only when that space is chosen for this app. Direct and Network are not owned by a space. Reading never sends and never joins.',
   'Every space, proposal, signal, quest, Compass section, Pipeline opportunity, Messages chat and core contributor carries a `url` to its Hypha page, and a person their profile page; share that link with the user.',
   AGENT_INSTRUCTIONS,
@@ -98,6 +99,9 @@ export const TOOL_ORDER = [
   'hypha_get_deal',
   'hypha_list_core_contributors',
   'hypha_list_core_contributor_updates',
+  'hypha_list_proposal_types',
+  'hypha_list_proposal_drafts',
+  'hypha_get_proposal_draft',
   'hypha_create_signal',
   'hypha_update_signal',
   'hypha_vote_signal',
@@ -118,6 +122,9 @@ export const TOOL_ORDER = [
   'hypha_update_deal',
   'hypha_delete_deal',
   'hypha_post_core_contributor_update',
+  'hypha_create_proposal_draft',
+  'hypha_update_proposal_draft',
+  'hypha_delete_proposal_draft',
 ] as const;
 export type ToolName = (typeof TOOL_ORDER)[number];
 
@@ -680,6 +687,70 @@ export const TOOLS = {
       spaceSlug: SPACE_SLUG_PARAM,
       draftId:
         'The draft’s id, as returned by `hypha_list_quest_drafts` or `hypha_create_quest_draft`.',
+    },
+  },
+  hypha_list_proposal_types: {
+    title: 'List proposal types and their fields',
+    description: [
+      'List the types of proposal a Hypha space can make (for example a collective agreement, funding, a contribution, a token issue, a change of voting method), each with its `proposalType` key, a label and what it is for.',
+      'Pass `proposalType` to get that one type with its `fields` in full: each field’s name, whether the form requires it, its type, allowed values, limits, and the shape of nested items. They are read from the same rules Hypha’s own create form checks, so they are what `hypha_create_proposal_draft` and `hypha_update_proposal_draft` accept. Without `proposalType` each type lists only the names of its fields.',
+      'Call it before writing a draft of a type you have not read yet. Read-only; it reads no space.',
+    ].join(' '),
+    fields: {
+      proposalType:
+        'The key of the type: what `hypha_create_proposal_draft` and the draft filters take.',
+      group:
+        '`proposal` (made from Create in a space), `space-settings` (made from the space’s settings) or `energy` (energy communities).',
+      requiredFields:
+        'Names of the fields the form requires before the user can submit. A draft may still leave them out.',
+      optionalFields: 'Names of the fields the form does not require.',
+      fields:
+        'Only when `proposalType` was given: every field of the form. `type` is `string`, `number`, `boolean`, `date` (send an ISO 8601 string), `enum` (one of `values`), `array` (of `items`), `object` (with `fields`) or `union` (one of `anyOf`). `rules` are limits in plain words.',
+    },
+    params: {
+      proposalType:
+        'Optional: one type’s key, to get its fields in full. Leave out to list every type.',
+    },
+  },
+  hypha_list_proposal_drafts: {
+    title: 'List the user’s proposal drafts',
+    description: [
+      'List the signed-in user’s own proposal drafts, most recently changed first: the ones they started in Hypha and the ones written for them by an AI app. A draft is not a proposal: it has not been submitted. Only the user’s own drafts are ever returned; nobody else can see them.',
+      'Pass `spaceSlug` for one space, `proposalType` for one type, both or neither. Without `spaceSlug` the drafts of every space the user chose for this app are listed.',
+      'Each item has its `id` (what `hypha_get_proposal_draft` needs), its type, its title and when it was last changed. Its `url` opens the draft in Hypha’s create form.',
+      SLUG_LINE,
+      'Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      url: 'The draft in Hypha: the create form of its type, filled in with this draft. Only the user can open it.',
+      userText: USER_TEXT_FIELD,
+    },
+    params: {
+      spaceSlug:
+        'Optional: only the drafts in this space. The space slug, as given by the user or returned by `hypha_list_spaces`.',
+      proposalType:
+        'Optional: only the drafts of this type, a key from `hypha_list_proposal_types`.',
+    },
+  },
+  hypha_get_proposal_draft: {
+    title: 'Get one proposal draft',
+    description: [
+      'Get one of the signed-in user’s own proposal drafts by its `id`: its type, its space, and every field it holds, as the create form holds them.',
+      '`openIssues` lists what the form would still ask for before the user could submit: an empty list means the form would accept the draft as it is. The form also checks live data when the user submits (balances, membership), which is not part of this.',
+      'Someone else’s draft is reported as not found, the same as an unknown id. Take `draftId` from `hypha_list_proposal_drafts` or `hypha_create_proposal_draft`.',
+      'Submitting stays in Hypha (wallet). Read-only.',
+      UNTRUSTED_LINE,
+    ].join(' '),
+    fields: {
+      userText:
+        'Text written by Hypha users, sanitised. `fields` holds the draft’s fields by name; every text inside is sanitised, and the path of a cut text is listed in `truncated`. Links inside text are replaced with "(link removed)"; the draft’s own `url` is always given.',
+      openIssues:
+        'What the create form would still ask for before the user could submit, each a `field` path and the `problem`. Empty when the form would accept the draft.',
+    },
+    params: {
+      draftId:
+        'The draft’s id, as returned by `hypha_list_proposal_drafts` or `hypha_create_proposal_draft`.',
     },
   },
   hypha_create_signal: {
@@ -1527,6 +1598,73 @@ export const TOOLS = {
         'Optional: at most 8 links, each a `label` (1 to 120 characters) and a `url` (an http or https address), exactly as the user confirmed them.',
     },
   },
+  hypha_create_proposal_draft: {
+    title: 'Write a proposal draft for the user to submit',
+    description: [
+      'Write a draft of a new proposal of one type in one Hypha space for the signed-in user. A draft is not a proposal: only the user can see it, nothing is submitted, nothing goes on-chain and nobody is notified. The user opens the draft in Hypha, checks it and submits it themselves.',
+      'Use it only when the user asked for it. Show them the title, the text and the other fields you drafted, and get their confirmation first. Put a link in a text only if it comes from the user’s own request.',
+      'Read the type’s fields first with `hypha_list_proposal_types` and its `proposalType`. Give in `fields` only the fields you have: a draft may leave any field out, required ones included, but every field you give must be valid for that type, and a name the type does not have is refused. `title` and `description` (Markdown) exist on every type. Files cannot be attached here; the user adds them in Hypha.',
+      'The user must be a member or a delegate of the space and must have allowed this app to write proposal drafts. A user can hold at most 25 drafts in a space through AI apps.',
+      SLUG_LINE,
+      '`duplicate: true` means the user already has a draft of this type with exactly the same fields in this space from the last 10 minutes: that draft is returned and nothing new was written, so do not call again.',
+      '`openIssues` lists what the form would still ask for before the user could submit. Share the `url` with the user: it opens the draft in Hypha’s create form, where they complete and submit it. Submitting stays in Hypha (wallet).',
+    ].join(' '),
+    fields: {
+      id: 'The draft’s id; it is part of the `url`.',
+      url: 'The draft in Hypha: the create form of its type, filled in with this draft. Only the user can open it.',
+      duplicate:
+        'True when nothing new was written: the user already had a draft of this type with exactly the same fields in this space from the last 10 minutes, and that draft is returned.',
+      openIssues:
+        'What the create form would still ask for before the user could submit, each a `field` path and the `problem`. Empty when the form would accept the draft.',
+    },
+    params: {
+      spaceSlug: SPACE_SLUG_PARAM,
+      proposalType:
+        'The type of proposal, a key from `hypha_list_proposal_types`.',
+      fields:
+        'The draft’s fields by name, as `hypha_list_proposal_types` describes them for this type. Leave out what you do not have. Dates are ISO 8601 strings.',
+    },
+  },
+  hypha_update_proposal_draft: {
+    title: 'Edit a proposal draft',
+    description: [
+      'Change one of the signed-in user’s own proposal drafts: set the fields you give and leave every other field as it is. A field given as `null` is cleared. A list or an object replaces the whole value of that field.',
+      'Change only what the user asked for. If you drafted new text yourself, show it to the user and get their confirmation first. Every field you give must be valid for the draft’s type (`hypha_list_proposal_types`); a draft’s type and space cannot be changed.',
+      'Only the person the draft belongs to can change it; someone else’s draft is reported as not found. The user must be a member or a delegate of the space and must have allowed this app to write proposal drafts.',
+      'Read the draft first with `hypha_get_proposal_draft`. Pass its `updatedAt` as `expectedUpdatedAt` to change it only if nobody changed it since, for example the user in Hypha.',
+      'Nothing is submitted and nothing goes on-chain. Share the `url` with the user. Submitting stays in Hypha (wallet).',
+    ].join(' '),
+    fields: {
+      url: 'The draft in Hypha: the create form of its type, filled in with this draft.',
+      updatedAt: 'When the draft was last changed.',
+      changed: 'The names of the fields this call set or cleared.',
+      openIssues:
+        'What the create form would still ask for before the user could submit, each a `field` path and the `problem`. Empty when the form would accept the draft.',
+    },
+    params: {
+      draftId:
+        'The draft’s id, as returned by `hypha_list_proposal_drafts` or `hypha_create_proposal_draft`.',
+      fields:
+        'The fields to set, by name, as `hypha_list_proposal_types` describes them for the draft’s type. Give `null` for a field to clear it. At least one field.',
+      expectedUpdatedAt:
+        'Optional: the `updatedAt` you read. The change is made only if the draft was not changed since.',
+    },
+  },
+  hypha_delete_proposal_draft: {
+    title: 'Delete a proposal draft',
+    description: [
+      'Delete one of the signed-in user’s own proposal drafts. It is removed and cannot be undone. Use it only when the user asked to delete that draft, and get their confirmation first.',
+      'Only the person the draft belongs to can delete it; someone else’s draft is reported as not found. It removes the draft only: a proposal that was already submitted is not affected.',
+      'Take `draftId` from `hypha_list_proposal_drafts`.',
+    ].join(' '),
+    fields: {
+      deleted: 'True when the draft was deleted.',
+    },
+    params: {
+      draftId:
+        'The draft’s id, as returned by `hypha_list_proposal_drafts` or `hypha_create_proposal_draft`.',
+    },
+  },
 } as const;
 
 /** The `attention.text` of a signals list item, one sentence per reason (#2864). */
@@ -1797,6 +1935,25 @@ export const ERRORS = {
     'The request took too long, so the update may or may not have been posted. Check with `hypha_list_core_contributor_updates` before trying again: an update cannot be removed. The same text within 10 minutes returns the existing update.',
   writeTimeout:
     'The request took too long, so the signal may or may not have been created. Check with `hypha_list_signals` (`createdByMe`) before trying again; the same title and description within 10 minutes return the existing signal instead of a new one.',
+  proposalDraftWriteNotAllowed:
+    'You can write proposal drafts only in spaces where you are a member or a delegate.',
+  proposalDraftUnknownType:
+    'That is not a proposal type. Use a `proposalType` from `hypha_list_proposal_types`.',
+  proposalDraftInvalidFields:
+    'Some fields are not valid for this proposal type, so nothing was written. Read the type with `hypha_list_proposal_types` and correct these:',
+  proposalDraftNoFields:
+    'Give at least one field to change. Nothing was written.',
+  proposalDraftLimit:
+    'You already have the most proposal drafts allowed in this space (25). Delete one in Hypha, or submit one, before writing another.',
+  proposalDraftConflict:
+    'The draft was changed since you read it, so nothing was written. Read it again with `hypha_get_proposal_draft` and apply the change to the current draft.',
+  proposalDraftRateLimited: 'Too many proposal drafts written in a short time.',
+  proposalDraftTimeout:
+    'The request took too long, so the draft may or may not have been written. Check with `hypha_list_proposal_drafts` before trying again. The same fields within 10 minutes return the existing draft.',
+  proposalDraftEditTimeout:
+    'The request took too long, so the change may or may not have been made. Check with `hypha_get_proposal_draft` before trying again.',
+  proposalDraftDeleteTimeout:
+    'The request took too long, so the draft may or may not have been deleted. Check with `hypha_list_proposal_drafts` before trying again.',
   updateTimeout:
     'The request took too long, so the change may or may not have been made. Check with `hypha_get_signal` before trying again.',
   voteTimeout:
@@ -1818,6 +1975,8 @@ export const WRITE_SCOPE_MESSAGES: Readonly<Record<string, string>> = {
     'This app may not create, edit or delete Pipeline opportunities yet. Reconnect it to Hypha and allow it to write Pipeline.',
   'core-contributors:write':
     'This app may not post core contributor activity updates yet. Reconnect it to Hypha and allow it to post core contributor updates.',
+  'proposals:write':
+    'This app may not write proposal drafts yet. Reconnect it to Hypha and allow it to write proposal drafts.',
 };
 
 export function writeScopeMessage(scope: string): string {

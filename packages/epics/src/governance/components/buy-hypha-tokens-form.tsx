@@ -2,8 +2,7 @@
 
 import { useForm } from 'react-hook-form';
 import {
-  createAgreementFiles,
-  schemaBuyHyphaTokens,
+  schemaBuyHyphaTokensForm,
   useMe,
   TOKENS,
   useBuyHyphaTokensOrchestrator,
@@ -27,15 +26,17 @@ import {
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const BUY_HYPHA_RESUBMIT_SEGMENT = 'buy-hypha-tokens';
 
 const RECIPIENT_SPACE_ADDRESS = '0x3dEf11d005F8C85c93e3374B28fcC69B25a650Af';
 const PAYMENT_TOKEN = TOKENS.find((t) => t.symbol === 'USDC');
 
-const conbinedSchemaBuyHyphaTokens = schemaBuyHyphaTokens
-  .extend(createAgreementFiles)
-  .extend({ buyerWeb3Id: z.number(), buyerWallet: z.string() });
+const conbinedSchemaBuyHyphaTokens = schemaBuyHyphaTokensForm;
 type FormValues = z.infer<typeof conbinedSchemaBuyHyphaTokens>;
 
 interface BuyHyphaTokensFormProps {
@@ -89,7 +90,7 @@ export const BuyHyphaTokensForm = ({
   const form = useForm<FormValues>({
     resolver,
     mode: 'onChange',
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('buy-hypha-tokens', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -102,7 +103,7 @@ export const BuyHyphaTokensForm = ({
       },
       recipient: RECIPIENT_SPACE_ADDRESS,
       label: 'Buy Hypha Tokens',
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -115,6 +116,11 @@ export const BuyHyphaTokensForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'buy-hypha-tokens',
+    progress === 100 && !isError,
+  );
 
   React.useEffect(() => {
     if (spaceDetails?.executor && web3SpaceId) {

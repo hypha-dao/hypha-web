@@ -6802,6 +6802,12 @@
           "help": "Schreibt in deinem Namen, in den Spaces unten. Beiträge können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Kernbeitragenden-Aktivitätsupdates posten. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
+        "proposalsWrite": {
+          "title": "Vorschläge entwerfen",
+          "covers": "Deine eigenen Vorschlagsentwürfe erstellen, bearbeiten und löschen.",
+          "help": "Entwürfe siehst nur du. Es wird nichts eingereicht: du prüfst jeden Vorschlag und reichst ihn selbst in Hypha ein. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Vorschlagsentwürfe schreiben und löschen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+        },
         "offlineAccess": {
           "title": "Verbunden bleiben",
           "covers": "Die App angemeldet halten, ohne dich erneut zu fragen.",
@@ -7392,5 +7398,20 @@
       "rejected": "Abgelehnt",
       "expired": "Beendet"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Entwürfe",
+    "continue": "Weiter",
+    "delete": "Löschen",
+    "deleteTitle": "Diesen Entwurf löschen?",
+    "deleteBody": "Das entfernt den gespeicherten Entwurf. Bestehende Vorschläge bleiben unverändert.",
+    "deleteConfirm": "Entwurf löschen",
+    "cancel": "Abbrechen",
+    "edited": "Bearbeitet {when}",
+    "untitled": "Vorschlag ohne Titel",
+    "deleteFailed": "Der Entwurf konnte nicht gelöscht werden. Er ist wieder in der Liste.",
+    "saving": "Speichern…",
+    "saved": "Entwurf gespeichert",
+    "saveFailed": "Der Entwurf konnte nicht gespeichert werden. Versuche es erneut."
   }
 }
