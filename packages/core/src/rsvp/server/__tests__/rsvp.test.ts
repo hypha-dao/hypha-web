@@ -219,12 +219,18 @@ describe('getMyRsvp', () => {
       ok: true,
       value: {
         hasProfile: true,
+        isOrganiser: false,
         registration: null,
         joinUrl: null,
         calendar: null,
         inviteCode: null,
       },
     });
+  });
+
+  it('tells an organiser that they are one', async () => {
+    mocks.findRsvpPerson.mockResolvedValue({ ...person, id: 9 });
+    expect(await mine()).toMatchObject({ value: { isOrganiser: true } });
   });
 
   it('gives the link to a registered guest, without internal fields', async () => {

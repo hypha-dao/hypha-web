@@ -3,6 +3,8 @@ import {
   approvalUrlOf,
   isFinal,
   isOpen,
+  operationEndsAt,
+  readOperationState,
   readOperationStatus,
   viewOperation,
   type OperationRow,
@@ -29,6 +31,7 @@ const row = (over: Partial<OperationRow> = {}): OperationRow => ({
   result: null,
   errorCode: null,
   createdAt: T0,
+  checkedAt: null,
   ...over,
 });
 
@@ -44,19 +47,56 @@ describe('readOperationStatus (#3010)', () => {
     expect(readOperationStatus(signing, at(600_000))).toBe('unknown');
   });
 
-  it('signing with a hash keeps reading signing; submitted never expires', () => {
+  it('signing with no hash ends 24 hours after its approval', () => {
+    const signing = row({ status: 'signing', approvedAt: T0 });
+    const end = operationEndsAt(T0);
+    expect(end).toEqual(at(24 * 60 * 60_000));
+    const before = new Date(end.getTime() - 1);
+    expect(readOperationState(signing, before)).toEqual({
+      status: 'unknown',
+      errorCode: 'unknown',
+    });
+    expect(readOperationState(signing, end)).toEqual({
+      status: 'failed',
+      errorCode: 'not_reported',
+    });
+  });
+
+  it('submitted past its end reads unknown until a check settles it', () => {
+    const sent = row({
+      status: 'submitted',
+      approvedAt: T0,
+      userOpHash: '0xab',
+      expiresAt: operationEndsAt(T0),
+    });
+    expect(readOperationStatus(sent, at(600_000))).toBe('submitted');
+    // The end counts from the approval, also for a row that kept the end of its signing window.
+    expect(
+      viewOperation(
+        { ...sent, expiresAt: at(600_000) },
+        {
+          now: at(700_000),
+          approvalBase: 'https://auth.example.org',
+          channelSlug: 'argonauts',
+        },
+      ),
+    ).toMatchObject({
+      status: 'submitted',
+      expiresAt: operationEndsAt(T0).toISOString(),
+    });
+    expect(readOperationState(sent, operationEndsAt(T0))).toEqual({
+      status: 'unknown',
+      errorCode: 'not_checked',
+    });
+  });
+
+  it('signing with a hash keeps reading signing', () => {
     expect(
       readOperationStatus(
         row({ status: 'signing', userOpHash: '0xab' }),
         at(9e9),
       ),
     ).toBe('signing');
-    expect(
-      readOperationStatus(
-        row({ status: 'submitted', userOpHash: '0xab' }),
-        at(9e9),
-      ),
-    ).toBe('submitted');
   });
 
   it('final statuses stay as stored', () => {
@@ -67,6 +107,7 @@ describe('readOperationStatus (#3010)', () => {
   it('open and final', () => {
     expect(isOpen('pending')).toBe(true);
     expect(isOpen('signing')).toBe(true);
+    expect(isOpen('submitted')).toBe(true);
     expect(isOpen('unknown')).toBe(false);
     expect(isFinal('expired')).toBe(true);
     expect(isFinal('unknown')).toBe(false);
@@ -113,6 +154,45 @@ describe('viewOperation', () => {
       viewOperation(row({ status: 'signing' }), opts(at(600_000))).error
         ?.message,
     ).toMatch(/Check your wallet/);
+  });
+
+  it('offers a check only while the chain can still change the answer', () => {
+    const sent = {
+      status: 'submitted',
+      approvedAt: T0,
+      userOpHash: '0xab',
+      expiresAt: operationEndsAt(T0),
+      checkedAt: at(5_000),
+    } as const;
+    const check = [
+      {
+        name: 'check',
+        method: 'POST',
+        href: '/api/v2/operations/op_0123456789abcdefghjkmnpqrs/check',
+      },
+    ];
+    expect(viewOperation(row(sent), opts(at(6_000)))).toMatchObject({
+      status: 'submitted',
+      checkedAt: at(5_000).toISOString(),
+      actions: check,
+    });
+    // Past its end and not settled: still worth a check.
+    expect(viewOperation(row(sent), opts(at(9e9)))).toMatchObject({
+      status: 'unknown',
+      error: { code: 'not_checked' },
+      actions: check,
+    });
+    for (const over of [
+      { status: 'pending' },
+      { status: 'signing', approvedAt: T0 },
+      { status: 'confirmed' },
+      { status: 'rejected' },
+      { status: 'failed', errorCode: 'timed_out' },
+    ] as const)
+      expect(viewOperation(row(over), opts(at(1)))).toMatchObject({
+        checkedAt: null,
+        actions: [],
+      });
   });
 
   it('the approval link is on the auth host, with channel and id', () => {

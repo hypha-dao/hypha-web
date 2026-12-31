@@ -31,7 +31,8 @@ const clip = (value: string, max: number) =>
 /**
  * The page where a person approves and signs an operation an app prepared (#3010): on the
  * authorization server's host, with its session, and only while the API exists (404 otherwise).
- * Everything it shows comes from the stored operation and the app's registered profile.
+ * Everything it shows comes from the stored operation and the app's registered profile. Opening it
+ * changes nothing: the page then asks for the state through its steps.
  */
 export default async function ApproveOperationPage({
   params,

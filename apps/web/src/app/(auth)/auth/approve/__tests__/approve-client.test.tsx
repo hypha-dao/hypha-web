@@ -209,6 +209,22 @@ describe('the approval page', () => {
     expect(screen.getByText('state.done')).toBeTruthy();
   });
 
+  it('sent, and not checked in time: waits for the check, and never says it was not sent', async () => {
+    let over: Record<string, unknown> = {
+      status: 'unknown',
+      error: { code: 'not_checked', message: 'x' },
+    };
+    serve({ status: () => ({ view: view(over) }) });
+    mount(over);
+    expect(screen.getByText('state.waiting')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(screen.getByText('state.waiting')).toBeTruthy();
+    expect(screen.queryByText('state.unknown')).toBeNull();
+    over = { status: 'confirmed' };
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(screen.getByText('state.done')).toBeTruthy();
+  });
+
   it('a hash Hypha never got is handed over when the page is opened again, nothing sent', async () => {
     serve({
       approve: () => ({ call: {}, signer: 'privy-smart-wallet' }),

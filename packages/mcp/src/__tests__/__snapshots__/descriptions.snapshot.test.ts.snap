@@ -1470,7 +1470,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             "type": "number",
           },
           "truncated": {
-            "description": "True when the user has more joined rooms than one read covers (500); the list still has every Messages chat among those that were read.",
+            "description": "True when the list may miss chats: the user has more joined rooms than one read covers (500), or some rooms could not be read right now (trying again later may show them). The list still has every Messages chat among those that were read.",
             "type": "boolean",
           },
         },
@@ -1741,7 +1741,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             "type": "string",
           },
           "truncated": {
-            "description": "True when more messages exist in the window than one read covers; pass \`cursor\` for the next (older) page of what was read, and the user can read the rest in Hypha.",
+            "description": "True when messages in the window may be missing: more exist than one read covers, or some chats could not be read right now (trying again later may show them). Pass \`cursor\` for the next (older) page of what was read, and the user can read the rest in Hypha.",
             "type": "boolean",
           },
           "until": {

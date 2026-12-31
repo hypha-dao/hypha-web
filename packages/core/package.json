@@ -51,6 +51,7 @@
     "./generated": "./src/generated.ts",
     "./csp": "./src/common/csp-media-src.ts",
     "./secrets/server": "./src/secrets/index.ts",
+    "./app-operations/ops": "./src/app-operations/ops-chain.ts",
     "./use-jwt": "./src/people/client/hooks/useJwt.ts",
     "./use-me": "./src/people/client/hooks/use-me.ts",
     "./space-by-slug": "./src/space/client/hooks/useSpaceBySlug.ts",

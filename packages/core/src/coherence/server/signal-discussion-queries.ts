@@ -131,6 +131,35 @@ export async function findRoomBindings(
   };
 }
 
+/**
+ * Which of these rooms any record points at: the same tables as `findRoomBindings`, in one round of
+ * queries for all of them.
+ */
+export async function findBoundRoomIds(
+  { roomIds }: { roomIds: readonly string[] },
+  { db }: DbConfig,
+): Promise<Set<string>> {
+  if (roomIds.length === 0) return new Set();
+  const rows = await Promise.all(
+    [
+      { table: coherences, column: coherences.roomId },
+      { table: spaces, column: spaces.chatRoomId },
+      { table: documents, column: documents.chatRoomId },
+      { table: spaceContextSections, column: spaceContextSections.chatRoomId },
+      { table: spaceQuests, column: spaceQuests.chatRoomId },
+      { table: spaceQuestDrafts, column: spaceQuestDrafts.chatRoomId },
+      { table: deals, column: deals.chatRoomId },
+    ].map(({ table, column }) => {
+      const roomId = sql<string>`btrim(${column})`;
+      return db
+        .selectDistinct({ roomId })
+        .from(table)
+        .where(inArray(roomId, [...roomIds]));
+    }),
+  );
+  return new Set(rows.flat().map((row) => row.roomId));
+}
+
 export type PersonMatrixLink = {
   environment: string;
   matrixUserId: string;

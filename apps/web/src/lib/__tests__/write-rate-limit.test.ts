@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 // Only the limiter pieces of core are needed; the real ones, without the whole server barrel.
-vi.mock(
-  '@hypha-platform/core/server',
-  () => import('../../../../../packages/core/src/features/write-guards'),
-);
+vi.mock('@hypha-platform/core/server', async () => ({
+  ...(await import('../../../../../packages/core/src/features/write-guards')),
+  OPERATION_PREPARE_MINUTE: { limit: 10, windowMs: 60_000 },
+}));
 
 import {
   compassCommentWindows,
@@ -14,6 +14,7 @@ import {
   pipelineCreateWindows,
   pipelineEditWindows,
   createFirewallWriteRateLimiter,
+  operationPrepareWindows,
   signalCommentWindows,
   signalCreateWindows,
   signalUpdateWindows,
@@ -61,6 +62,39 @@ const deps = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   check.mockResolvedValue({ rateLimited: false });
+});
+
+describe('preparing app operations', () => {
+  it('two instances share the minute through the firewall rule', async () => {
+    const env = { WRITE_RATE_RULE_OPERATIONS_PREPARE_MINUTE: ' rule-prepare ' };
+    expect(operationPrepareWindows(env)).toHaveLength(1);
+    let used = 0;
+    check.mockImplementation(async () => ({ rateLimited: (used += 1) > 10 }));
+    const [one, two] = [0, 1].map(() =>
+      createFirewallWriteRateLimiter(operationPrepareWindows(env), deps()),
+    );
+    const taken = [];
+    for (let i = 0; i < 12; i += 1)
+      taken.push(
+        (await (i % 2 ? one! : two!).take('operations.prepare:c:7')).ok,
+      );
+    expect(taken.filter(Boolean)).toHaveLength(10);
+    expect(check).toHaveBeenLastCalledWith(
+      'rule-prepare',
+      expect.objectContaining({ rateLimitKey: 'operations.prepare:c:7' }),
+    );
+  });
+
+  it('without the rule it is counted in memory, ten a minute', async () => {
+    const limiter = createFirewallWriteRateLimiter(
+      operationPrepareWindows({}),
+      deps(),
+    );
+    for (let i = 0; i < 10; i += 1)
+      expect((await limiter.take(KEY)).ok).toBe(true);
+    expect(await limiter.take(KEY)).toMatchObject({ ok: false });
+    expect(check).not.toHaveBeenCalled();
+  });
 });
 
 describe('createFirewallWriteRateLimiter', () => {

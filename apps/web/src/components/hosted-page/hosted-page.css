@@ -3,8 +3,9 @@
   flex-shrink: 0;
 }
 
-/* The form takes nothing from the page by inheritance except custom properties and light or dark. */
-[data-hosted-page-form] {
+/* The form and the export take nothing from the page by inheritance except custom properties and light or dark. */
+[data-hosted-page-form],
+[data-hosted-page-export] {
   all: initial;
   display: block;
   color-scheme: inherit;

@@ -13,6 +13,8 @@ export type OpsContext = {
   actor: string;
   /** Encryption keys by tier (`app`, `ops`). A tier without a key cannot encrypt or decrypt. */
   keyrings: Keyrings;
+  /** `false`: a channel's own database that is not on this computer is not opened (no `--yes`). */
+  remoteAllowed?: boolean;
   /** For `env:` secret references. */
   env: Record<string, string | undefined>;
   /**

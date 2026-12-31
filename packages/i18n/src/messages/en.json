@@ -7027,6 +7027,7 @@
         "signedOut": "Your session ended. Sign in again, then try again.",
         "unavailable": "This can't be checked right now. Try again in a moment.",
         "failed": "Something went wrong. Try again in a moment.",
+        "alreadyCreated": "Your Space from the earlier try already exists. You don't need to create it again.",
         "slugTaken": "Another Space took this link name after the app asked. Cancel, then create it again in the app with another link name."
       },
       "operations": {
@@ -7390,6 +7391,12 @@
     },
     "time": {
       "event": "Event time: {date}"
+    },
+    "organiser": {
+      "title": "Only organisers see this.",
+      "download": "Download RSVPs (CSV)",
+      "downloading": "Preparing the file…",
+      "failed": "The file could not be downloaded. Please try again."
     },
     "calendar": {
       "label": "Add to your calendar:",

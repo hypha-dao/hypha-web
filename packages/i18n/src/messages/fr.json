@@ -7005,6 +7005,7 @@
         "signedOut": "Ta session a expiré. Reconnecte-toi, puis réessaie.",
         "unavailable": "Impossible de vérifier pour le moment. Réessaie dans un instant.",
         "failed": "Une erreur s'est produite. Réessaie dans un instant.",
+        "alreadyCreated": "Ton Space de la tentative précédente existe déjà. Tu n'as pas besoin de le recréer.",
         "slugTaken": "Un autre Space a pris ce nom de lien après la demande de l'app. Annule, puis recrée-le dans l'app avec un autre nom de lien."
       },
       "operations": {
@@ -7368,6 +7369,12 @@
     },
     "time": {
       "event": "Heure de l’événement : {date}"
+    },
+    "organiser": {
+      "title": "Visible uniquement par les organisateurs.",
+      "download": "Télécharger les inscriptions (CSV)",
+      "downloading": "Préparation du fichier…",
+      "failed": "Le fichier n’a pas pu être téléchargé. Veuillez réessayer."
     },
     "calendar": {
       "label": "Ajouter à votre agenda :",

@@ -7010,6 +7010,7 @@
         "signedOut": "Økten din er avsluttet. Logg inn igjen og prøv på nytt.",
         "unavailable": "Dette kan ikke sjekkes akkurat nå. Prøv igjen om et øyeblikk.",
         "failed": "Noe gikk galt. Prøv igjen om et øyeblikk.",
+        "alreadyCreated": "Spacet ditt fra det forrige forsøket finnes allerede. Du trenger ikke å opprette det på nytt.",
         "slugTaken": "Et annet Space tok dette lenkenavnet etter at appen spurte. Avbryt, og opprett det på nytt i appen med et annet lenkenavn."
       },
       "operations": {
@@ -7373,6 +7374,12 @@
     },
     "time": {
       "event": "Arrangementets tid: {date}"
+    },
+    "organiser": {
+      "title": "Bare arrangørene ser dette.",
+      "download": "Last ned påmeldinger (CSV)",
+      "downloading": "Klargjør filen…",
+      "failed": "Filen kunne ikke lastes ned. Prøv igjen."
     },
     "calendar": {
       "label": "Legg til i kalenderen din:",

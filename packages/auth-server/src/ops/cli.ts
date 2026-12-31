@@ -16,12 +16,15 @@ import { userInfo } from 'node:os';
 import { keyringsFromEnv } from '@hypha-platform/core/secrets/server';
 import { defaultClientResources, parseList } from '../config';
 import { createAuthDbPool, type AuthDbPool } from '../db';
+import { LOCAL_HOSTS } from './constants';
 import {
   CLIENT_AUTH_TYPES,
   CLIENT_PROFILE_KINDS,
   OpsError,
   activateChannel,
   addInclusion,
+  PURGE_DAYS,
+  RECHECK_DAYS,
   addSource,
   approveGrant,
   checkSource,
@@ -33,15 +36,19 @@ import {
   createShare,
   endShare,
   listShares,
+  listStuckOperations,
+  purgeOperations,
   reactivateChannel,
   reactivateClient,
   reactivateGrant,
+  recheckOperations,
   reconcile,
   removeInclusion,
   renameChannel,
   revokeChannel,
   setChannelOnchainVotes,
   setResourceDisabled,
+  settleOperations,
   revokeClient,
   revokeGrant,
   rotateClient,
@@ -54,6 +61,8 @@ import {
   type ClientAuthType,
   type OpsContext,
   type ReconcileResult,
+  type SettleOutcome,
+  type StuckReason,
 } from './index';
 
 const USAGE = `Usage: ops <command> [options]
@@ -99,12 +108,20 @@ const USAGE = `Usage: ops <command> [options]
                [--schema-version <v>] [--tier app|ops]
   source check --channel <slug> [--environment production] [--purpose main]
 
+  operation list    --channel <slug>   (read-only: app operations that did not finish by themselves)
+  operation settle  --channel <slug> [--operation <id> [--end-unsaved]]
+                    (ends what is not on chain, frees slugs of failed ones; --end-unsaved gives up on
+                    a Space that is on chain and could not be saved)
+  operation recheck --channel <slug> [--days <n>]   (read-only: saved Spaces against final blocks; ${RECHECK_DAYS} days)
+  operation purge   --channel <slug> [--older-than-days <n>]   (deletes ended ones without a Space; ${PURGE_DAYS} days)
+
   reconcile          (read-only: reports drift, with a hint for each finding)
 
-Exit codes: 0 done, 1 refused, 2 drift, 3 source check failed, 64 usage, 77 forbidden (Hypha channel)
+Exit codes: 0 done, 1 refused, 2 drift or operations left to look at, 3 source check failed, 64 usage, 77 forbidden (Hypha channel)
 Common options: --json, --yes (needed for a database that is not on this computer), --actor <name>
 Environment: OPS_DATABASE_URL (required), CONTROL_PLANE_APP_KEYS, CONTROL_PLANE_OPS_KEYS,
-             AUTH_SERVER_RESOURCES, MCP_WRITES_ENABLED, OPS_ACTOR
+             AUTH_SERVER_RESOURCES, MCP_WRITES_ENABLED, OPS_ACTOR,
+             OPS_RPC_URL (a Base endpoint for operation settle and recheck; the public one without it)
 `;
 
 const OPTIONS = {
@@ -139,6 +156,10 @@ const OPTIONS = {
   'requested-by-person-id': { type: 'string' },
   'contact-email': { type: 'string' },
   description: { type: 'string' },
+  operation: { type: 'string' },
+  'end-unsaved': { type: 'boolean' },
+  days: { type: 'string' },
+  'older-than-days': { type: 'string' },
   level: { type: 'string' },
   provider: { type: 'string' },
   region: { type: 'string' },
@@ -168,17 +189,15 @@ const defaultIo: CliIo = {
   },
 };
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
-
 function need<T>(value: T | undefined, flag: string): T {
   if (value === undefined || value === '')
     throw new OpsError('invalid', `--${flag} is required`);
   return value;
 }
 
-function personId(
+function positiveInteger(
   value: string | undefined,
-  flag = 'owner-person-id',
+  flag: string,
 ): number | undefined {
   if (value === undefined) return undefined;
   const n = Number(value);
@@ -186,6 +205,9 @@ function personId(
     throw new OpsError('invalid', `--${flag} must be a positive integer`);
   return n;
 }
+
+const personId = (value: string | undefined, flag = 'owner-person-id') =>
+  positiveInteger(value, flag);
 
 function readJwks(path: string | undefined): unknown {
   if (path === undefined) return undefined;
@@ -198,6 +220,42 @@ function readJwks(path: string | undefined): unknown {
     throw new OpsError('invalid', `cannot read a JSON key set from ${path}`);
   }
 }
+
+const describeOperation = (o: {
+  operationId: string;
+  slug: string;
+  reason: StuckReason;
+  since: string;
+  web3SpaceId: number | null;
+}) =>
+  `${o.operationId} "${o.slug}" ${o.reason} since ${o.since}${
+    o.web3SpaceId === null ? '' : ` (on-chain id ${o.web3SpaceId})`
+  }`;
+
+const STUCK_NOTES: Record<StuckReason, string> = {
+  not_checked:
+    'sent, its 24 hours are over and nobody checked it: operation settle',
+  not_saved:
+    'its Space is on chain and could not be saved: the app or the approval page saves it on its next check; to give up: operation settle --operation <id> --end-unsaved',
+  slug_kept: 'it failed and still has its slug: operation settle',
+  unknown_operation:
+    'the slug is claimed for an operation this channel does not have: find out why; to free it: operation settle --operation <id>',
+};
+
+const SETTLE_NOTES: Record<SettleOutcome, string> = {
+  ended: 'ended; its slug is free, unless a Space has it',
+  slug_freed: 'its slug is free',
+  on_chain:
+    'left: it is on chain, and the app or the approval page saves it on its next check; to give up on it, name it with --operation and add --end-unsaved',
+  not_final:
+    'left: its last blocks are not final on chain yet; run it again later',
+  unfinished:
+    'left: the chain was not searched to its end; run it again, it goes on from there',
+  unavailable:
+    'left: the chain could not be read; run it again, it goes on from there (OPS_RPC_URL names another endpoint)',
+  left: 'left: find out why, then name it with --operation to free the slug',
+  changed: 'settled by something else meanwhile',
+};
 
 /** Runs one command; returns the exit code. `pool` is injectable for tests. */
 export async function runCli(
@@ -265,7 +323,12 @@ ${USAGE}`);
     return 64;
   }
   // `source check` decrypts a secret and writes audit rows, so it needs --yes on a remote target.
-  const readOnly = command === 'reconcile' || command === 'share list';
+  // So does reading the operations of a channel with its own database; Hypha's are in this one.
+  const readOnly =
+    command === 'reconcile' ||
+    command === 'share list' ||
+    ((command === 'operation list' || command === 'operation recheck') &&
+      v.channel === 'hypha');
   // The driver lets a `host` query parameter override the URL's host, so the guard cannot trust it.
   if (target.searchParams.has('host') || target.searchParams.has('hostaddr')) {
     io.err('OPS_DATABASE_URL must not use a host or hostaddr query parameter.');
@@ -300,6 +363,7 @@ ${USAGE}`);
     pool,
     actor,
     keyrings,
+    remoteAllowed: v.yes === true,
     env,
     mcpResources: defaultClientResources(parseList(env.AUTH_SERVER_RESOURCES)),
     mcpWritesEnabled: env.MCP_WRITES_ENABLED === 'true',
@@ -682,6 +746,74 @@ ${USAGE}`);
               })`,
         );
         exitCode = r.ok ? 0 : 3;
+        break;
+      }
+      case 'operation list': {
+        const r = await listStuckOperations(ctx, {
+          channelSlug: need(v.channel, 'channel'),
+        });
+        const lines = r.operations.map(
+          (o) => `${describeOperation(o)}\n      ${STUCK_NOTES[o.reason]}`,
+        );
+        emit(
+          r,
+          lines.join('\n') || `channel "${r.channel}": nothing needs attention`,
+        );
+        return r.operations.length ? 2 : 0;
+      }
+      case 'operation settle': {
+        const r = await settleOperations(ctx, {
+          channelSlug: need(v.channel, 'channel'),
+          // Given and empty is a mistake, not "all of them".
+          operationId:
+            v.operation === undefined
+              ? undefined
+              : need(v.operation, 'operation'),
+          endUnsaved: v['end-unsaved'],
+        });
+        const lines = r.operations.map(
+          (o) => `${describeOperation(o)}\n      ${SETTLE_NOTES[o.outcome]}`,
+        );
+        emit(
+          r,
+          lines.join('\n') || `channel "${r.channel}": nothing to settle`,
+        );
+        exitCode = r.operations.every((o) =>
+          ['ended', 'slug_freed', 'changed'].includes(o.outcome),
+        )
+          ? 0
+          : 2;
+        break;
+      }
+      case 'operation recheck': {
+        const r = await recheckOperations(ctx, {
+          channelSlug: need(v.channel, 'channel'),
+          days: positiveInteger(v.days, 'days'),
+        });
+        emit(
+          r,
+          [
+            `channel "${r.channel}": ${r.checked} saved in the last ${r.days} day(s), ${r.operations.length} not as expected, ${r.notFinal} too recent to tell`,
+            ...r.operations.map(
+              (o) =>
+                `${o.operationId} "${o.slug}" (on-chain id ${o.web3SpaceId}): ${o.outcome}`,
+            ),
+          ].join('\n'),
+        );
+        return r.operations.length ? 2 : 0;
+      }
+      case 'operation purge': {
+        const r = await purgeOperations(ctx, {
+          channelSlug: need(v.channel, 'channel'),
+          olderThanDays: positiveInteger(
+            v['older-than-days'],
+            'older-than-days',
+          ),
+        });
+        emit(
+          r,
+          `channel "${r.channel}": ${r.operations} operation(s) and ${r.reservations} reservation(s) older than ${r.olderThanDays} days deleted`,
+        );
         break;
       }
       case 'reconcile': {

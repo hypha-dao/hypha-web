@@ -12,6 +12,14 @@ export const DEFAULT_SOURCE_ENVIRONMENT = 'production';
 export const SOURCE_PURPOSE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 export const MAIN_SOURCE_PURPOSE = 'main';
 
+/** Any other host is not on this computer, and needs `--yes`. */
+export const LOCAL_HOSTS: ReadonlySet<string> = new Set([
+  'localhost',
+  '127.0.0.1',
+  '::1',
+  '[::1]',
+]);
+
 export const CHANNEL_STATUSES = [
   'pending',
   'active',

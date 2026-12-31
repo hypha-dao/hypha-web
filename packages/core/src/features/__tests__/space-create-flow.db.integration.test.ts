@@ -48,6 +48,8 @@ const PERSON_ID = 8_300_000 + Number(RUN);
 const SUB = `did:test:flow-${RUN}`;
 const WEB3 = 930_000_000 + Number(RUN) * 10;
 const WALLET = '0x1111111111111111111111111111111111111111' as const;
+/** The chain's newest block. */
+const HEAD = 1_000_000n;
 const PAYMASTER = '0x4444444444444444444444444444444444444444' as const;
 /** Each Space has its own executor contract, as on Base. */
 const executorOf = (web3SpaceId: number) =>
@@ -95,6 +97,8 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
     const mined = new Map<string, { tx: `0x${string}`; web3SpaceId: number }>();
     const byTx = (tx: string) =>
       [...mined].find(([, sent]) => sent.tx === tx) ?? null;
+    /** The transaction the search by user operation finds; the other tests report theirs. */
+    let landed: string | null = null;
     const chain = {
       getTransactionReceipt: async ({ hash: tx }: { hash: string }) => {
         const found = byTx(tx);
@@ -105,7 +109,7 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         const [userOpHash, { web3SpaceId }] = found;
         return {
           transactionHash: tx,
-          blockNumber: 100n,
+          blockNumber: HEAD - 1n,
           status: 'success',
           logs: [
             log(
@@ -142,11 +146,13 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
           ],
         };
       },
-      getBlock: async () => ({
-        timestamp: BigInt(Math.floor(Date.now() / 1000)),
+      // Two seconds a block, up to now; the reported transactions are in the newest ones.
+      getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({
+        timestamp:
+          BigInt(Math.floor(Date.now() / 1000)) - (HEAD - blockNumber) * 2n,
       }),
-      getBlockNumber: async () => 120n,
-      getLogs: async () => [],
+      getBlockNumber: async () => HEAD,
+      getLogs: async () => (landed ? [{ transactionHash: landed }] : []),
       readContract: async ({
         functionName,
         args,
@@ -442,6 +448,179 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
       expect(await spacesNamed(source, slug)).toEqual([
         { web3_space_id: WEB3 + 3 },
       ]);
+    });
+
+    /** Moves an operation and its reservation into the past, as if it was approved `ago` before. */
+    const age = async (where: Where, ago: string) => {
+      await source.query(
+        `update app_operations set approved_at = approved_at - $2::interval,
+           expires_at = expires_at - $2::interval where id = $1`,
+        [where.operationId, ago],
+      );
+      await platform.query(
+        `update space_slugs set retry_from = retry_from - $2::interval,
+           expires_at = expires_at - $2::interval where operation_id = $1 and state = 'reserved'`,
+        [where.operationId, ago],
+      );
+    };
+    const statusRow = async (where: Where) =>
+      (
+        await source.query(
+          `select status, error_code, checked_at from app_operations where id = $1`,
+          [where.operationId],
+        )
+      ).rows[0];
+
+    it('one that never lands ends after 24 hours, and anyone can have its name', async () => {
+      const title = `Flow ${RUN} Lost`;
+      const slug = `flow-${RUN}-lost`;
+      const where = await prepared(title);
+      expect(await approve(where)).toMatchObject({ ok: true });
+      expect(
+        await feature.reportUserOperation(
+          { ...where, userOpHash: hash('never-mined') },
+          deps,
+        ),
+      ).toMatchObject({ ok: true, status: 'submitted' });
+
+      expect(await feature.checkApproval(where, deps)).toMatchObject({
+        view: { status: 'submitted' },
+      });
+      expect((await statusRow(where)).checked_at).not.toBeNull();
+      expect(await taken(slug)).toBe(true);
+      expect(await prepare(title)).toMatchObject({ code: 'conflict' });
+
+      // An hour later the same person can ask for it again; others cannot have it yet.
+      await age(where, '61 minutes');
+      expect(await prepare(title)).toMatchObject({ ok: true });
+      expect(await taken(slug)).toBe(true);
+
+      // After 24 hours the name is free before any check, and reading saves nothing.
+      await age(where, '24 hours');
+      expect(await taken(slug)).toBe(false);
+      expect(await feature.loadApproval(where, deps)).toMatchObject({
+        view: { status: 'unknown', error: { code: 'not_checked' } },
+      });
+      expect((await statusRow(where)).status).toBe('submitted');
+
+      expect(await feature.checkApproval(where, deps)).toMatchObject({
+        view: { status: 'failed', error: { code: 'timed_out' } },
+      });
+      expect(await statusRow(where)).toMatchObject({
+        status: 'failed',
+        error_code: 'timed_out',
+      });
+      expect(await slugRow(slug)).toBeUndefined();
+      await createInHypha(title, WEB3 + 4);
+      expect(await slugRow(slug)).toMatchObject({
+        channel_id: HYPHA_CHANNEL_ID,
+      });
+    });
+
+    it('one that landed is saved by the first check, however late', async () => {
+      const slug = `flow-${RUN}-late`;
+      const where = await prepared(`Flow ${RUN} Late`);
+      expect(await approve(where)).toMatchObject({ ok: true });
+      const tx = await sign(where, WEB3 + 5);
+      await age(where, '3 days');
+      expect(await confirm(where, tx)).toMatchObject({
+        view: { status: 'confirmed', result: { spaceSlug: slug } },
+      });
+      expect(await slugRow(slug)).toMatchObject({
+        state: 'owned',
+        web3_space_id: WEB3 + 5,
+      });
+    });
+
+    it('a retry after an hour saves the first Space that landed, and signs no second one', async () => {
+      const title = `Flow ${RUN} Twice`;
+      const slug = `flow-${RUN}-twice`;
+      const first = await prepared(title);
+      expect(await approve(first)).toMatchObject({ ok: true });
+      const tx = await sign(first, WEB3 + 7);
+      await age(first, '61 minutes');
+      const second = await prepared(title);
+      landed = tx;
+      try {
+        const told = { ok: false, code: 'already_created' };
+        expect(await approve(second)).toEqual(told);
+        expect(await approve(second)).toEqual(told);
+      } finally {
+        landed = null;
+      }
+      expect((await statusRow(first)).status).toBe('confirmed');
+      expect((await statusRow(second)).status).toBe('pending');
+      expect(await spacesNamed(source, slug)).toEqual([
+        { web3_space_id: WEB3 + 7 },
+      ]);
+    });
+
+    it('one that landed late and could not be saved at first is saved by the next check, without its hash', async () => {
+      const slug = `flow-${RUN}-second`;
+      const where = await prepared(`Flow ${RUN} Second`);
+      expect(await approve(where)).toMatchObject({ ok: true });
+      const tx = await sign(where, WEB3 + 8);
+      await age(where, '3 days');
+      const real = conn.source as { transaction: unknown };
+      const quiet = vi.spyOn(console, 'error').mockReturnValue(undefined);
+      conn.source = new Proxy(real, {
+        get: (target, key) => {
+          if (key === 'transaction')
+            return async () => {
+              throw new Error('write refused');
+            };
+          const value = Reflect.get(target, key);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      try {
+        await confirm(where, tx);
+      } finally {
+        conn.source = real;
+        quiet.mockRestore();
+      }
+      // The search alone finds nothing here: only the saved transaction leads to it.
+      expect(await feature.checkApproval(where, deps)).toMatchObject({
+        view: { status: 'confirmed', result: { spaceSlug: slug } },
+      });
+    });
+
+    it('one whose Space cannot be saved twice ends after 24 hours, and gives its name back', async () => {
+      const slug = `flow-${RUN}-unsaved`;
+      const where = await prepared(`Flow ${RUN} Unsaved`);
+      expect(await approve(where)).toMatchObject({ ok: true });
+      const tx = await sign(where, WEB3 + 6);
+      await age(where, '25 hours');
+      const real = conn.source as { transaction: unknown };
+      const quiet = vi.spyOn(console, 'error').mockReturnValue(undefined);
+      // Only the Space's own write fails; the operation can still be saved.
+      conn.source = new Proxy(real, {
+        get: (target, key) => {
+          if (key === 'transaction')
+            return async () => {
+              throw new Error('write refused');
+            };
+          const value = Reflect.get(target, key);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      try {
+        await confirm(where, tx);
+        expect(await statusRow(where)).toMatchObject({
+          status: 'submitted',
+          error_code: 'write_failed',
+        });
+        expect(await slugRow(slug)).toMatchObject({ state: 'owned' });
+        expect(await confirm(where, tx)).toMatchObject({
+          view: { status: 'failed', error: { code: 'write_failed' } },
+        });
+      } finally {
+        conn.source = real;
+        quiet.mockRestore();
+      }
+      expect(await slugRow(slug)).toBeUndefined();
+      // The Space exists on chain: which channel it came from stays on record.
+      expect(await ownerOf(WEB3 + 6)).toBe(CHANNEL.id);
     });
 
     it('when the wallet fails, the person can ask again for the same name', async () => {

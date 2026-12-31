@@ -25,6 +25,8 @@ export type RsvpChangeDetail = {
   editable: boolean;
   /** The guest has an RSVP. */
   registered: boolean;
+  /** The signed-in account is an organiser of the event. */
+  organiser: boolean;
 };
 
 export const isAttendance = (value: unknown): value is RsvpAttendanceOption =>

@@ -30,7 +30,8 @@ vi.mock('../../data-access/space-index', () => ({
 }));
 
 import {
-  OPERATION_PREPARE_LIMITS,
+  OPERATION_PREPARE_HOUR,
+  OPERATION_PREPARE_MINUTE,
   newOperationId,
   operationPrepareRateKey,
   operationRequestHash,
@@ -101,6 +102,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   result: null,
   errorCode: null,
   createdAt: NOW,
+  checkedAt: null,
   requestHash: operationRequestHash(body.type, body.input),
   ...over,
 });
@@ -211,6 +213,7 @@ describe('prepare an operation: the request', () => {
     });
     expect(insert.mock.calls[0]![1]).toEqual({
       maxOpen: MAX_OPEN_OPERATIONS,
+      perWindow: OPERATION_PREPARE_HOUR,
       now: NOW,
     });
   });
@@ -287,10 +290,20 @@ describe('prepare an operation: limits', () => {
   });
 
   it('budget: 10 a minute, 30 an hour', () => {
-    expect(OPERATION_PREPARE_LIMITS).toEqual([
-      { limit: 10, windowMs: 60_000 },
-      { limit: 30, windowMs: 3_600_000 },
-    ]);
+    expect(OPERATION_PREPARE_MINUTE).toEqual({ limit: 10, windowMs: 60_000 });
+    expect(OPERATION_PREPARE_HOUR).toEqual({
+      limit: 30,
+      windowMs: 3_600_000,
+    });
+  });
+
+  it('the hour is full: rate_limited, with the wait the store gives', async () => {
+    insert.mockResolvedValue({ kind: 'rate_limited', retryAfterSeconds: 90 });
+    expect(await run()).toMatchObject({
+      ok: false,
+      code: 'rate_limited',
+      retryAfterSeconds: 90,
+    });
   });
 
   it('a slug used in this channel: conflict on the slug', async () => {
@@ -498,6 +511,7 @@ describe('the slug across channels (#2784)', () => {
     });
     expect(slugFree).toHaveBeenCalledWith('tidepool-commons', {
       sub: 'did:test:ann',
+      channelId: CHANNEL.id,
       now: NOW,
     });
     expect(insert).not.toHaveBeenCalled();
