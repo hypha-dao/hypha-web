@@ -416,6 +416,130 @@ describe('dates', () => {
   });
 });
 
+/** A space as the app holds one: far more than the two values submitting reads from it. */
+const fullSpace = (index: number) => ({
+  id: index,
+  slug: `space-${index}`,
+  title: `Space number ${index}`,
+  description: 'What this space is for, at some length. '.repeat(12),
+  logoUrl: `https://files.example/logo-${index}.png`,
+  leadImage: `https://files.example/lead-${index}.png`,
+  address: `0x${index.toString(16).padStart(40, '0')}`,
+  web3SpaceId: index,
+  categories: ['regenerative', 'energy', 'finance'],
+  links: ['https://example.org/a', 'https://example.org/b'],
+  memberCount: 42,
+  createdAt: '2026-01-01T00:00:00.000Z',
+});
+
+describe('the token forms: the list of spaces the page puts into the form', () => {
+  // The token forms copy every space into `spacesForWhitelistResolution` when they open, so
+  // that submitting can look spaces up. With it, a draft of a title and a few token details
+  // was refused as too large.
+  const spacesForWhitelistResolution = Array.from({ length: 600 }, (_, i) =>
+    fullSpace(i + 1),
+  );
+  const whatThePersonWrote = {
+    title: 'Garden token',
+    description: 'A token for the garden.',
+    name: 'Garden',
+    symbol: 'GRDN',
+    type: 'utility',
+    maxSupply: 0,
+    transferable: true,
+    isVotingToken: false,
+    decaySettings: { decayInterval: 2592000, decayPercentage: 1 },
+    creditWhitelistedSpaceIds: [],
+    authorizedMinters: [],
+  };
+
+  it('the list alone is larger than a draft may be', () => {
+    expect(
+      JSON.stringify({ spacesForWhitelistResolution }).length,
+    ).toBeGreaterThan(PROPOSAL_DRAFT_PAYLOAD_MAX_BYTES);
+  });
+
+  it.each(['issue-new-token', 'update-issued-token'] as const)(
+    '%s: a draft is stored without the list, however many spaces there are',
+    (type) => {
+      const stored = storableFormPayload({
+        ...whatThePersonWrote,
+        spacesForWhitelistResolution,
+      });
+      expect(stored).toMatchObject({ ok: true, title: 'Garden token' });
+      if (!stored.ok) return;
+      expect(stored.payload).toEqual(whatThePersonWrote);
+      expect(JSON.stringify(stored.payload).length).toBeLessThan(1_000);
+      // The form reads the list again from live data when it opens: the draft adds none.
+      expect(proposalDraftFormValues(type, stored.payload)).not.toHaveProperty(
+        'spacesForWhitelistResolution',
+      );
+    },
+  );
+
+  it.each(['issue-new-token', 'update-issued-token'] as const)(
+    '%s: the list is not a field an AI app can set',
+    (type) => {
+      expect(proposalDraftFieldNames(type)).not.toContain(
+        'spacesForWhitelistResolution',
+      );
+      const checked = checkProposalDraftFields(type, {
+        title: 'Garden token',
+        spacesForWhitelistResolution: [{ address: '0x1', web3SpaceId: 1 }],
+      });
+      expect(checked).toEqual({
+        ok: false,
+        issues: [
+          {
+            path: 'spacesForWhitelistResolution',
+            message: 'Hypha sets this field itself; leave it out.',
+          },
+        ],
+      });
+    },
+  );
+
+  it('a draft that really is too large is still refused', () => {
+    const stored = storableFormPayload({
+      ...whatThePersonWrote,
+      description: 'x'.repeat(PROPOSAL_DRAFT_PAYLOAD_MAX_BYTES + 1),
+    });
+    expect(stored.ok).toBe(false);
+  });
+});
+
+describe('a funding draft keeps its recipient and the files that are already uploaded', () => {
+  const MEMBER = '0x1111111111111111111111111111111111111111';
+
+  it.each(['deploy-funds', 'pay-for-expenses'] as const)(
+    '%s: the recipient’s address and uploaded files come back as they were saved',
+    (type) => {
+      const stored = storableFormPayload({
+        title: 'Pay Grok',
+        description: 'For the work in March.',
+        recipient: MEMBER,
+        payouts: [{ amount: '5', token: '0xabc' }],
+        leadImage: 'https://files.example/lead.png',
+        attachments: [
+          'https://files.example/photo.png',
+          { name: 'Invoice', url: 'https://files.example/invoice.pdf' },
+        ],
+      });
+      expect(stored.ok).toBe(true);
+      if (!stored.ok) return;
+      expect(proposalDraftFormValues(type, stored.payload)).toMatchObject({
+        recipient: MEMBER,
+        payouts: [{ amount: '5', token: '0xabc' }],
+        leadImage: 'https://files.example/lead.png',
+        attachments: [
+          'https://files.example/photo.png',
+          { name: 'Invoice', url: 'https://files.example/invoice.pdf' },
+        ],
+      });
+    },
+  );
+});
+
 describe('storableFormPayload (the app’s autosave)', () => {
   it('keeps half-typed values, drops the server fields, and reads the title', () => {
     const stored = storableFormPayload({

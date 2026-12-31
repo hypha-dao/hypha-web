@@ -70,6 +70,56 @@ describe('draftPayloadFromFormValues', () => {
     expect(payload.title).toBe('x');
   });
 
+  it('keeps files that are already uploaded and drops the ones that are not', () => {
+    const payload = draftPayloadFromFormValues({
+      recipient: '0x1111111111111111111111111111111111111111',
+      leadImage: 'https://files.example/lead.png',
+      attachments: [
+        new File(['x'], 'picked.png', { type: 'image/png' }),
+        'https://files.example/photo.png',
+        new File(['x'], 'picked.pdf', { type: 'application/pdf' }),
+        { name: 'Invoice', url: 'https://files.example/invoice.pdf' },
+      ],
+    });
+    expect(payload).toEqual({
+      recipient: '0x1111111111111111111111111111111111111111',
+      leadImage: 'https://files.example/lead.png',
+      attachments: [
+        'https://files.example/photo.png',
+        { name: 'Invoice', url: 'https://files.example/invoice.pdf' },
+      ],
+    });
+  });
+
+  it('leaves out the list of spaces the token forms put into the form themselves', () => {
+    // Every space of the network, copied in by the page when the form opens.
+    const spaces = Array.from({ length: 600 }, (_, index) => ({
+      id: index,
+      slug: `space-${index}`,
+      title: `Space number ${index}`,
+      description: 'What this space is for, at some length. '.repeat(12),
+      address: `0x${index.toString(16).padStart(40, '0')}`,
+      web3SpaceId: index,
+    }));
+    expect(JSON.stringify(spaces).length).toBeGreaterThan(200_000);
+
+    const payload = draftPayloadFromFormValues({
+      title: 'Garden token',
+      description: 'A token for the garden.',
+      name: 'Garden',
+      symbol: 'GRDN',
+      iconUrl: new File(['x'], 'icon.png', { type: 'image/png' }),
+      spacesForWhitelistResolution: spaces,
+    });
+    expect(payload).toEqual({
+      title: 'Garden token',
+      description: 'A token for the garden.',
+      name: 'Garden',
+      symbol: 'GRDN',
+    });
+    expect(serializeDraftPayload(payload).length).toBeLessThan(1_000);
+  });
+
   it.each([null, undefined, 'text', 3, ['a']])(
     'gives an empty draft for values that are not an object: %o',
     (values) => {

@@ -212,6 +212,39 @@ describe('useProposalDraftAutosave', () => {
     });
   });
 
+  it('a list of spaces the form copies into itself is never sent, so the save is not refused as too large', async () => {
+    render(tree());
+    // What the token forms do when they open: every space, in a hidden value.
+    const spaces = Array.from({ length: 600 }, (_, index) => ({
+      id: index,
+      title: `Space number ${index}`,
+      description: 'What this space is for, at some length. '.repeat(12),
+      address: `0x${index.toString(16).padStart(40, '0')}`,
+      web3SpaceId: index,
+    }));
+    act(() =>
+      form.setValue(
+        'spacesForWhitelistResolution' as 'title',
+        spaces as unknown as string,
+      ),
+    );
+    await wait(60_000);
+    expect(mocks.save).not.toHaveBeenCalled();
+
+    personTypes();
+    act(() => form.setValue('title', 'Garden token'));
+    await wait();
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    const sent = mocks.save.mock.calls[0]![0].payload;
+    expect(sent).toEqual({ title: 'Garden token', description: '' });
+    expect(JSON.stringify(sent).length).toBeLessThan(1_000);
+    // The form itself still holds the list for submitting.
+    expect(
+      (form.getValues() as Record<string, unknown>)
+        .spacesForWhitelistResolution,
+    ).toHaveLength(600);
+  });
+
   it('state the form holds outside its values is saved with them', async () => {
     const view = render(tree({ extra: { sectionKeys: [] } }));
     personTypes();

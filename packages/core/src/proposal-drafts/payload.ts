@@ -12,7 +12,13 @@ import type { ProposalDraftTypeKey } from './types';
  * the form's own schema, so what is stored always opens cleanly in the form.
  */
 
-/** Form fields the server sets itself: never part of a draft. */
+/**
+ * Form fields Hypha sets itself: never part of a draft. Most are set by the server. The last
+ * is set by the page each time the form opens: the token forms copy the whole list of spaces
+ * into it so that submitting can look spaces up. It is not something the person wrote, it is
+ * read again from live data on every open, and with it a draft would be larger than a draft
+ * may be.
+ */
 export const PROPOSAL_DRAFT_SERVER_FIELDS: readonly string[] = [
   'spaceId',
   'creatorId',
@@ -20,6 +26,7 @@ export const PROPOSAL_DRAFT_SERVER_FIELDS: readonly string[] = [
   'web3ProposalId',
   'label',
   'state',
+  'spacesForWhitelistResolution',
 ];
 
 /** The list keeps this much of the title (as quest drafts do). */
