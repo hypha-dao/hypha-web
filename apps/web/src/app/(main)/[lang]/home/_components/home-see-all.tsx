@@ -11,7 +11,7 @@ import {
   memberHomeSignalTypeOptions,
   memberHomeSpaceFilterOptions,
   orderMemberHomeQuests,
-  rankMemberHomeSignals,
+  sortMemberHomeSignals,
   sortMemberHomeMilestones,
   sortMemberHomeTasks,
   splitMemberHomeCalls,
@@ -44,7 +44,7 @@ import {
   useHomeGate,
   useHomeGreetingKey,
 } from './home-shell';
-import { HomeSignalList } from './home-signals';
+import { HomeSignalList, HomeSignalSortTabs } from './home-signals';
 import {
   HomeFilterTabs,
   HomeGroupTitle,
@@ -53,6 +53,7 @@ import {
   HomeSeeAllFilters,
   HomeSeeAllHeader,
 } from './home-ui';
+import { useHomeSignalSort } from './use-home-signal-sort';
 
 type SeeAllRow = {
   /** Proposals, calls, signals and tasks have a title; quests and milestones a name. */
@@ -340,9 +341,12 @@ function SignalsBody({
   const typeLabel = useSignalTypeLabel();
   const [time, setTime] = useState<MemberHomeSignalTimeFilter>('all');
   const [type, setType] = useState<string>(ALL_TYPES);
+  const [sort, setSort] = useHomeSignalSort();
+  // The first signals of the chosen order: the search and the filters below
+  // all work on this list, so every count on the page is a count of it.
   const loaded = useMemo(
-    () => rankMemberHomeSignals(feed.signals.items),
-    [feed.signals.items],
+    () => sortMemberHomeSignals(feed.signals.items, sort),
+    [feed.signals.items, sort],
   );
   // Each filter counts the rows the other filters leave, so no choice lies.
   const inSpace = filter.apply(loaded);
@@ -368,10 +372,10 @@ function SignalsBody({
   const filtered = filter.active || time !== 'all' || chosenType !== ALL_TYPES;
   const subtitle =
     feed.signals.total > loaded.length
-      ? `${t('signalsPageSubtitle')} ${t('signalsTruncated', {
-          shown: loaded.length,
-          total: feed.signals.total,
-        })}`
+      ? `${t('signalsPageSubtitle')} ${t(
+          sort === 'newest' ? 'signalsTruncatedNewest' : 'signalsTruncated',
+          { shown: loaded.length, total: feed.signals.total },
+        )}`
       : t('signalsPageSubtitle');
   const timeLabels: Record<MemberHomeSignalTimeFilter, string> = {
     all: t('signalsTimeAll'),
@@ -387,6 +391,7 @@ function SignalsBody({
         toolbar={
           <div className="flex min-w-0 flex-col gap-3">
             {filter.toolbar(loaded, t('searchSignals'))}
+            <HomeSignalSortTabs value={sort} onChange={setSort} />
             <HomeFilterTabs
               value={time}
               onChange={setTime}
@@ -438,10 +443,11 @@ function SignalsBody({
 }
 
 /**
- * 04c: open signals from member spaces, in Home's order (assigned to the
- * viewer, closest deadline, latest activity), with search and filters for
- * space, time and type. The heading counts the rows the search and the
- * filters leave, so it is the number of signals listed under it.
+ * 04c: Latest signals, open signals from member spaces in the order chosen on
+ * the switch (latest activity or newest; the Home widget shares the choice),
+ * with search and filters for space, time and type. The heading counts the
+ * rows the search and the filters leave, so it is the number of signals
+ * listed under it.
  */
 export function HomeSignalsAll({ lang }: { lang: Locale }) {
   const t = useTranslations('HomeFeed');

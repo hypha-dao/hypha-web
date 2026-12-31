@@ -88,7 +88,10 @@ vi.mock('../home-shell', () => ({
   ),
   HomeGateFallback: () => null,
 }));
-vi.mock('../home-signals', () => ({
+vi.mock('../home-signals', async (importOriginal) => ({
+  // The real sort switch, and a plain list in place of the cards.
+  HomeSignalSortTabs: (await importOriginal<typeof import('../home-signals')>())
+    .HomeSignalSortTabs,
   HomeSignalList: ({ signals }: { signals: Array<{ title: string }> }) => (
     <ul>
       {signals.map((signal) => (
@@ -136,6 +139,7 @@ function pickSpace(slug: string) {
 
 describe('SEE ALL search and space filter', () => {
   beforeEach(() => {
+    window.sessionStorage.clear();
     gate.feed = homeFeed({
       spaces,
       proposals: [
@@ -255,7 +259,7 @@ describe('SEE ALL search and space filter', () => {
     ).toBeNull();
   });
 
-  describe('04c Relevant signals', () => {
+  describe('04c Latest signals', () => {
     const listed = () =>
       screen.getAllByRole('listitem').map((item) => item.textContent);
     const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
@@ -263,40 +267,150 @@ describe('SEE ALL search and space filter', () => {
       within(screen.getByTestId(testId))
         .getAllByRole('tab')
         .map((entry) => entry.textContent);
+    const chosenSort = () =>
+      screen
+        .getByTestId('home-signals-sort')
+        .closest('[data-value]')
+        ?.getAttribute('data-value');
 
-    it("lists signals in Home's order: assigned to the viewer, closest deadline, latest activity", () => {
-      gate.feed = homeFeed({
+    function sortedFeed() {
+      return homeFeed({
         spaces,
         signals: {
           total: 4,
           items: [
-            homeSignal({ id: 341, title: 'Newest, no deadline', dueAt: null }),
+            homeSignal({
+              id: 341,
+              title: 'Raised today',
+              createdAt: '2026-11-15T12:00:00.000Z',
+            }),
             homeSignal({
               id: 342,
-              title: 'Due later',
-              dueAt: '2026-11-30T12:00:00.000Z',
+              title: 'Raised yesterday',
+              createdAt: '2026-11-14T12:00:00.000Z',
             }),
             homeSignal({
               id: 343,
-              title: 'Due soon',
-              dueAt: '2026-11-17T12:00:00.000Z',
+              title: 'Old, commented an hour ago',
+              createdAt: '2026-09-20T12:00:00.000Z',
+              lastCommentAt: '2026-11-15T15:20:00.000Z',
             }),
             homeSignal({
               id: 344,
-              title: 'Assigned to me',
+              title: 'Old, mine, due tomorrow, edited today',
               assignedToViewer: true,
+              dueAt: '2026-11-16T12:00:00.000Z',
               createdAt: '2026-10-01T12:00:00.000Z',
+              updatedAt: '2026-11-15T16:00:00.000Z',
             }),
           ],
         },
       });
+    }
+
+    it('lists by latest activity first: the latest comment, else when it was raised', () => {
+      gate.feed = sortedFeed();
       render(<HomeSignalsAll lang="en" />);
-      expect(listed()).toEqual([
-        'Assigned to me',
-        'Due soon',
-        'Due later',
-        'Newest, no deadline',
+      expect(tabs('home-signals-sort')).toEqual([
+        'signalsSortActivity',
+        'signalsSortNewest',
       ]);
+      expect(chosenSort()).toBe('activity');
+      // Being assigned, a deadline or an edit no longer moves a signal up.
+      expect(listed()).toEqual([
+        'Old, commented an hour ago',
+        'Raised today',
+        'Raised yesterday',
+        'Old, mine, due tomorrow, edited today',
+      ]);
+    });
+
+    it('lists the newest raised first on the switch, and remembers the choice', () => {
+      gate.feed = sortedFeed();
+      const first = render(<HomeSignalsAll lang="en" />);
+      fireEvent.click(screen.getByTestId('home-signals-sort-newest'));
+      expect(chosenSort()).toBe('newest');
+      expect(listed()).toEqual([
+        'Raised today',
+        'Raised yesterday',
+        'Old, mine, due tomorrow, edited today',
+        'Old, commented an hour ago',
+      ]);
+      // The count does not depend on the order.
+      expect(heading()).toBe('signalsPageTitle:{"count":4}');
+      expect(window.sessionStorage.getItem('hypha.home.signal-sort')).toBe(
+        'newest',
+      );
+
+      // The page opened again in the same tab starts on the chosen order.
+      first.unmount();
+      render(<HomeSignalsAll lang="en" />);
+      expect(chosenSort()).toBe('newest');
+      expect(listed()[0]).toBe('Raised today');
+      fireEvent.click(screen.getByTestId('home-signals-sort-activity'));
+      expect(listed()[0]).toBe('Old, commented an hour ago');
+    });
+
+    it('keeps the search and the filters when the order changes', () => {
+      gate.feed = sortedFeed();
+      render(<HomeSignalsAll lang="en" />);
+      search('searchSignals', 'old');
+      expect(listed()).toEqual([
+        'Old, commented an hour ago',
+        'Old, mine, due tomorrow, edited today',
+      ]);
+      fireEvent.click(screen.getByTestId('home-signals-sort-newest'));
+      expect(listed()).toEqual([
+        'Old, mine, due tomorrow, edited today',
+        'Old, commented an hour ago',
+      ]);
+      expect(heading()).toBe('signalsPageTitle:{"count":2}');
+    });
+
+    it('works on the first 100 of the chosen order when the feed holds more', () => {
+      // What the server sends for 130 signals: the first 100 of each order.
+      // The 30 oldest were commented on today, so each order has its own 100.
+      const items = Array.from({ length: 130 }, (_, index) =>
+        homeSignal({
+          id: 1000 + index,
+          slug: `signal-${index}`,
+          title: `Signal ${index}`,
+          createdAt: new Date(
+            Date.UTC(2026, 9, 1) + index * 3_600_000,
+          ).toISOString(),
+          lastCommentAt:
+            index < 30
+              ? new Date(Date.UTC(2026, 10, 15) + index * 60_000).toISOString()
+              : null,
+        }),
+      );
+      gate.feed = homeFeed({ spaces, signals: { total: 130, items } });
+      render(<HomeSignalsAll lang="en" />);
+      expect(heading()).toBe('signalsPageTitle:{"count":100}');
+      expect(pickerOptions()[0]).toBe('allSpaces 100');
+      expect(tabs('home-signals-time')[0]).toBe('signalsTimeAll(100)');
+      expect(listed()).toHaveLength(100);
+      expect(listed()[0]).toBe('Signal 29');
+      expect(listed()).toContain('Signal 0');
+      expect(listed()).not.toContain('Signal 30');
+      expect(
+        screen.getByText(
+          'signalsPageSubtitle signalsTruncated:{"shown":100,"total":130}',
+        ),
+      ).toBeTruthy();
+
+      fireEvent.click(screen.getByTestId('home-signals-sort-newest'));
+      expect(heading()).toBe('signalsPageTitle:{"count":100}');
+      expect(pickerOptions()[0]).toBe('allSpaces 100');
+      expect(listed()).toHaveLength(100);
+      expect(listed()[0]).toBe('Signal 129');
+      expect(listed().at(-1)).toBe('Signal 30');
+      expect(listed()).not.toContain('Signal 0');
+      expect(
+        screen.getByText(
+          'signalsPageSubtitle signalsTruncatedNewest:{"shown":100,"total":130}',
+        ),
+      ).toBeTruthy();
     });
 
     it('counts the loaded signals in the heading and All spaces', () => {
@@ -372,7 +486,7 @@ describe('SEE ALL search and space filter', () => {
                 title: 'Old tension, active yesterday',
                 type: 'Tension',
                 createdAt: '2026-09-01T12:00:00.000Z',
-                updatedAt: '2026-11-14T12:00:00.000Z',
+                lastCommentAt: '2026-11-14T12:00:00.000Z',
               }),
             ],
           },

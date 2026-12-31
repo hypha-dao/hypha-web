@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HomeWidgetSlot } from '@hypha-platform/core/home-layout';
+import type { MemberHomeSignalSort } from '@hypha-platform/core/member-home-feed';
 
 import { FIXED_NOW, MockLink, homeSignal, translate } from './home-test-utils';
 
@@ -48,9 +49,13 @@ function renderWidget(
     failed = false,
     spaceFiltered = false,
     onClearSpaces = () => undefined,
+    sort = 'activity',
+    onSortChange = () => undefined,
   }: {
     total?: number;
     slot?: HomeWidgetSlot;
+    sort?: MemberHomeSignalSort;
+    onSortChange?: (sort: MemberHomeSignalSort) => void;
     failed?: boolean;
     spaceFiltered?: boolean;
     onClearSpaces?: () => void;
@@ -62,6 +67,8 @@ function renderWidget(
       slot={slot}
       signals={signals}
       total={total}
+      sort={sort}
+      onSortChange={onSortChange}
       failed={failed}
       spaceFiltered={spaceFiltered}
       onClearSpaces={onClearSpaces}
@@ -73,7 +80,7 @@ function renderWidget(
 describe('HomeSignalsWidget', () => {
   afterEach(cleanup);
 
-  it('is titled Relevant signals, not Signals this week, with the count and icon', () => {
+  it('is titled Latest signals, not Signals this week, with the count and icon', () => {
     renderWidget([homeSignal(), homeSignal({ id: 302, slug: 'second' })]);
     const heading = screen.getByRole('heading', { level: 2 });
     expect(heading.id).toBe('relevant-signals');
@@ -117,6 +124,72 @@ describe('HomeSignalsWidget', () => {
     expect(screen.getByTestId('home-signal-row').textContent).toContain(
       '11d ago',
     );
+  });
+
+  it('offers latest activity and newest on the shared switch tabs, and reports a choice', () => {
+    const chosen: string[] = [];
+    renderWidget([homeSignal()], {
+      onSortChange: (sort) => chosen.push(sort),
+    });
+    const tabs = screen.getByTestId('home-signals-sort');
+    expect(tabs.getAttribute('aria-label')).toBe('signalsSortLabel');
+    expect(
+      within(tabs)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual(['signalsSortActivity', 'signalsSortNewest']);
+    expect(tabs.closest('[data-value]')?.getAttribute('data-value')).toBe(
+      'activity',
+    );
+    fireEvent.click(screen.getByTestId('home-signals-sort-newest'));
+    expect(chosen).toEqual(['newest']);
+  });
+
+  it('shows the time the list is ordered by: the last comment under latest activity', () => {
+    const commented = homeSignal({
+      createdAt: '2026-09-01T10:00:00.000Z',
+      lastCommentAt: '2026-11-13T16:20:00.000Z',
+    });
+    const quiet = homeSignal({
+      id: 302,
+      slug: 'quiet',
+      createdAt: '2026-11-10T16:20:00.000Z',
+    });
+    renderWidget([commented, quiet], { sort: 'activity' });
+    const [first, second] = screen.getAllByTestId('home-signal-row');
+    expect(
+      within(first!).getByTestId('home-signal-last-comment').textContent,
+    ).toBe('signalLastReply:{"time":"2d ago"}');
+    expect(within(first!).queryByTestId('home-signal-created')).toBeNull();
+    // Nobody commented: it counts from when it was raised.
+    expect(within(second!).getByTestId('home-signal-created').textContent).toBe(
+      '5d ago',
+    );
+    expect(
+      within(second!).queryByTestId('home-signal-last-comment'),
+    ).toBeNull();
+  });
+
+  it('shows when the signal was raised under newest, commented or not', () => {
+    renderWidget(
+      [
+        homeSignal({
+          createdAt: '2026-11-04T16:20:00.000Z',
+          lastCommentAt: '2026-11-15T15:20:00.000Z',
+        }),
+      ],
+      { sort: 'newest' },
+    );
+    const row = screen.getByTestId('home-signal-row');
+    expect(within(row).getByTestId('home-signal-created').textContent).toBe(
+      '11d ago',
+    );
+    expect(within(row).queryByTestId('home-signal-last-comment')).toBeNull();
+  });
+
+  it('leaves the switch out when the signals failed to load', () => {
+    renderWidget([], { failed: true });
+    expect(screen.queryByTestId('home-signals-sort')).toBeNull();
   });
 
   it('leaves the excerpt out in the rail', () => {

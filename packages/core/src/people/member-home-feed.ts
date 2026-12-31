@@ -66,6 +66,11 @@ export type MemberHomeSignal = SpaceRef & {
   createdAt: string;
   /** Last change to the signal. Absent on a feed written before this field. */
   updatedAt?: string | null;
+  /**
+   * When someone last commented on the signal (`coherences.last_comment_at`).
+   * Null until a comment is recorded; absent on a feed written before it.
+   */
+  lastCommentAt?: string | null;
   /** True when the viewer is one of the signal's assignees. */
   assignedToViewer?: boolean;
   /** The signal's deadline (`coherences.due_at`), when it has one. */
@@ -143,7 +148,7 @@ export type MemberHomeFeedSection =
 /**
  * A call or a signal from a space that is public on chain, for "Across the
  * platform". Never from a space the viewer belongs to: those are in Calls and
- * Relevant signals already.
+ * Latest signals already.
  */
 export type MemberHomePlatformItem = SpaceRef &
   (
@@ -913,12 +918,12 @@ export function matchesMemberHomeQuery(
   return words.every((word) => haystack.includes(word));
 }
 
-/** "This week" in the Relevant signals time filter. */
+/** "This week" in the Latest signals time filter. */
 export const MEMBER_HOME_SIGNAL_DAYS = 7;
 
 /**
- * Relevant signals are not tied to this week: an open signal stays on Home
- * while it had activity in the last this-many days.
+ * Latest signals are not tied to this week: an open signal stays on Home
+ * while it was raised, changed or commented on in the last this-many days.
  */
 export const MEMBER_HOME_SIGNAL_ACTIVITY_DAYS = 90;
 
@@ -929,38 +934,64 @@ export function memberHomeSignalsSince(now: Date): Date {
   );
 }
 
-/** When a signal last moved: its last change, else when it was raised. */
+/**
+ * When a signal last had activity: its latest comment, else when it was
+ * raised. Editing a signal is not activity.
+ */
 export function memberHomeSignalActivityAt(
-  signal: Pick<MemberHomeSignal, 'createdAt' | 'updatedAt'>,
+  signal: Pick<MemberHomeSignal, 'createdAt' | 'lastCommentAt'>,
 ): number | null {
   const created = stamp(signal.createdAt);
-  const updated = stamp(signal.updatedAt);
-  if (created == null) return updated;
-  if (updated == null) return created;
-  return Math.max(created, updated);
+  const commented = stamp(signal.lastCommentAt);
+  if (created == null) return commented;
+  if (commented == null) return created;
+  return Math.max(created, commented);
 }
 
+/** How Latest signals can be ordered. The first one is the default. */
+export const MEMBER_HOME_SIGNAL_SORTS = ['activity', 'newest'] as const;
+
+export type MemberHomeSignalSort = (typeof MEMBER_HOME_SIGNAL_SORTS)[number];
+
+export const MEMBER_HOME_SIGNAL_SORT_DEFAULT: MemberHomeSignalSort = 'activity';
+
+/** The sort a URL or a stored value names, or the default. */
+export function memberHomeSignalSort(value: unknown): MemberHomeSignalSort {
+  return (MEMBER_HOME_SIGNAL_SORTS as readonly unknown[]).includes(value)
+    ? (value as MemberHomeSignalSort)
+    : MEMBER_HOME_SIGNAL_SORT_DEFAULT;
+}
+
+/** The most signals one sort lists. The server reads this many for each sort. */
+export const MEMBER_HOME_SIGNAL_LIMIT = 100;
+
 /**
- * Relevant signals in Home order: the ones assigned to the viewer first, then
- * the closest deadline, then the most recently active.
+ * Latest signals in the chosen order, at most `limit` of them.
+ * `activity`: the latest comment first, a signal nobody commented on by when
+ * it was raised. `newest`: the latest raised first. Ties: the newer signal.
+ *
+ * The feed holds the first `limit` signals of each order, so cutting after
+ * the sort gives the same list as the server would for that order alone.
  */
-export function rankMemberHomeSignals<
-  T extends Pick<
-    MemberHomeSignal,
-    'id' | 'dueAt' | 'createdAt' | 'updatedAt' | 'assignedToViewer'
-  >,
->(signals: readonly T[]): T[] {
-  return [...signals].sort(
-    (left, right) =>
-      Number(Boolean(right.assignedToViewer)) -
-        Number(Boolean(left.assignedToViewer)) ||
-      closestDateFirst(stamp(left.dueAt), stamp(right.dueAt)) ||
-      newestFirst(
-        memberHomeSignalActivityAt(left),
-        memberHomeSignalActivityAt(right),
-      ) ||
-      right.id - left.id,
-  );
+export function sortMemberHomeSignals<
+  T extends Pick<MemberHomeSignal, 'id' | 'createdAt' | 'lastCommentAt'>,
+>(
+  signals: readonly T[],
+  sort: MemberHomeSignalSort,
+  limit: number = MEMBER_HOME_SIGNAL_LIMIT,
+): T[] {
+  const at = (signal: T) =>
+    sort === 'newest'
+      ? stamp(signal.createdAt)
+      : memberHomeSignalActivityAt(signal);
+  return [...signals]
+    .sort(
+      (left, right) =>
+        newestFirst(at(left), at(right)) ||
+        newestFirst(stamp(left.createdAt), stamp(right.createdAt)) ||
+        right.id - left.id,
+    )
+    .slice(0, Math.max(0, limit));
 }
 
 export const MEMBER_HOME_SIGNAL_TIME_FILTERS = [
@@ -979,7 +1010,7 @@ const SIGNAL_TIME_FILTER_DAYS: Record<
 
 /** Signals active inside the chosen time window. `all` keeps every one. */
 export function filterMemberHomeSignalsByTime<
-  T extends Pick<MemberHomeSignal, 'createdAt' | 'updatedAt'>,
+  T extends Pick<MemberHomeSignal, 'createdAt' | 'lastCommentAt'>,
 >(signals: readonly T[], filter: MemberHomeSignalTimeFilter, now: Date): T[] {
   if (filter === 'all') return [...signals];
   const since = now.getTime() - SIGNAL_TIME_FILTER_DAYS[filter] * 86_400_000;

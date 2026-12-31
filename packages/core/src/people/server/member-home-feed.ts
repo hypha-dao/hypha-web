@@ -30,6 +30,7 @@ import { daoProposalsImplementationConfig } from '@hypha-platform/core/generated
 
 import type { DbConfig } from '../../server';
 import { findCoherenceUpvoteSummaries } from '../../coherence/server/coherence-upvotes';
+import { isMissingColumnError } from '../../coherence/server/queries';
 import { readMemberVotingPowerBySpace } from '../../coherence/server/web3/get-member-voting-power';
 import { web3Client } from '../../common/server/web3-rpc/client';
 import { createGovernancePublicClient } from '../../common/web3/governance-public-client';
@@ -58,6 +59,7 @@ import type {
 } from '../member-home-feed';
 import {
   MEMBER_HOME_PINNED_SPACE_SLUGS,
+  MEMBER_HOME_SIGNAL_LIMIT,
   memberHomeSignalsSince,
   memberHomeVotableSpaceIds,
   memberHomePublicSpaceIds,
@@ -87,7 +89,6 @@ import {
 const PROPOSAL_PAGE_SIZE = 200;
 const PROPOSAL_MAX_PAGES = 10;
 const CALL_SCAN_LIMIT = 500;
-const SIGNAL_LIST_LIMIT = 100;
 /** Cards show a two-line excerpt; the full text stays on the signal page. */
 const SIGNAL_EXCERPT_CHARS = 600;
 const QUEST_LIST_LIMIT = 200;
@@ -410,19 +411,53 @@ async function readCalls(
 }
 
 /**
- * Open signals in member spaces that were raised or changed since `since`,
- * most recently active first, with vote totals and the viewer's own vote. A
- * signal whose progress is closed (done, cancelled) is left out. The count
- * covers the same window.
+ * Open signals in member spaces that were raised, changed or commented on
+ * since `since`, with vote totals and the viewer's own vote. A signal whose
+ * progress is closed (done, cancelled) is left out.
+ *
+ * Home can list them by latest activity or by newest, and one list holds at
+ * most `MEMBER_HOME_SIGNAL_LIMIT`. So the first that-many of each order are
+ * read and returned together, each signal once: whichever order Home shows,
+ * its first signals are all here. The count covers the whole window.
  */
-async function readSignals(
+export async function readMemberHomeSignals(
   spaceIds: number[],
   personId: number,
   since: Date,
   { db }: DbConfig,
 ): Promise<MemberHomeFeed['signals']> {
   if (spaceIds.length === 0) return { total: 0, items: [] };
-  const activityAt = sql`greatest(${coherences.createdAt}, ${coherences.updatedAt})`;
+  try {
+    return await readSignalsWindow(spaceIds, personId, since, true, { db });
+  } catch (error) {
+    // A database that has not run migration 0144 yet: no comment times, so
+    // both orders are by when the signal was raised.
+    if (!isMissingColumnError(error)) throw error;
+    return readSignalsWindow(spaceIds, personId, since, false, { db });
+  }
+}
+
+async function readSignalsWindow(
+  spaceIds: number[],
+  personId: number,
+  since: Date,
+  hasLastComment: boolean,
+  { db }: DbConfig,
+): Promise<MemberHomeFeed['signals']> {
+  const lastCommentAt = (
+    hasLastComment
+      ? sql<Date | null>`${coherences.lastCommentAt}`
+      : sql<Date | null>`null::timestamptz`
+  ).mapWith(coherences.lastCommentAt);
+  // `created_at` and `updated_at` are plain timestamps holding UTC, so the
+  // comment time is compared as UTC too, whatever the session time zone.
+  const commentedAt = hasLastComment
+    ? sql`(${coherences.lastCommentAt} at time zone 'UTC')`
+    : sql`null::timestamp`;
+  // Activity is a comment; a signal nobody commented on counts from when it
+  // was raised. Keep in step with `memberHomeSignalActivityAt`.
+  const activityAt = sql`greatest(${coherences.createdAt}, ${commentedAt})`;
+  const movedAt = sql`greatest(${coherences.createdAt}, ${coherences.updatedAt}, ${commentedAt})`;
   const where = and(
     inArray(coherences.spaceId, spaceIds),
     or(eq(coherences.archived, false), isNull(coherences.archived)),
@@ -433,9 +468,9 @@ async function readSignals(
       MEMBER_HOME_CLOSED_SIGNAL_STATUSES.map((status) => sql`${status}`),
       sql`, `,
     )})`,
-    sql`${activityAt} >= ${since.toISOString()}::timestamptz`,
+    sql`${movedAt} >= ${since.toISOString()}::timestamptz`,
   );
-  const [rows, [counted]] = await Promise.all([
+  const select = () =>
     db
       .select({
         id: coherences.id,
@@ -448,6 +483,7 @@ async function readSignals(
         archived: coherences.archived,
         createdAt: coherences.createdAt,
         updatedAt: coherences.updatedAt,
+        lastCommentAt,
         assigneeIds: coherences.assigneeIds,
         dueAt: coherences.dueAt,
         spaceSlug: spaces.slug,
@@ -459,14 +495,29 @@ async function readSignals(
       })
       .from(coherences)
       .innerJoin(spaces, eq(coherences.spaceId, spaces.id))
-      .where(where)
-      .orderBy(sql`${activityAt} desc`, desc(coherences.id))
-      .limit(SIGNAL_LIST_LIMIT),
+      .where(where);
+  const [byActivity, byNewest, [counted]] = await Promise.all([
+    select()
+      .orderBy(
+        sql`${activityAt} desc`,
+        desc(coherences.createdAt),
+        desc(coherences.id),
+      )
+      .limit(MEMBER_HOME_SIGNAL_LIMIT),
+    select()
+      .orderBy(desc(coherences.createdAt), desc(coherences.id))
+      .limit(MEMBER_HOME_SIGNAL_LIMIT),
     db
       .select({ value: sql<number>`cast(count(*) as integer)` })
       .from(coherences)
       .where(where),
   ]);
+  const listed = new Set<number>();
+  const rows = [...byActivity, ...byNewest].filter((row) => {
+    if (listed.has(row.id)) return false;
+    listed.add(row.id);
+    return true;
+  });
   const upvotes = await findCoherenceUpvoteSummaries(
     { coherenceIds: rows.map((row) => row.id), viewerPersonId: personId },
     { db },
@@ -486,6 +537,9 @@ async function readSignals(
         archived: row.archived ?? false,
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null,
+        lastCommentAt: row.lastCommentAt
+          ? row.lastCommentAt.toISOString()
+          : null,
         assignedToViewer:
           Array.isArray(row.assigneeIds) && row.assigneeIds.includes(personId),
         dueAt: row.dueAt ? row.dueAt.toISOString() : null,
@@ -1068,7 +1122,12 @@ export async function getMemberHomeFeed(
       'signals',
       failed,
       () =>
-        readSignals(spaceIds, person.id, memberHomeSignalsSince(now), { db }),
+        readMemberHomeSignals(
+          spaceIds,
+          person.id,
+          memberHomeSignalsSince(now),
+          { db },
+        ),
       { total: 0, items: [] } as MemberHomeFeed['signals'],
     ),
     readSection(

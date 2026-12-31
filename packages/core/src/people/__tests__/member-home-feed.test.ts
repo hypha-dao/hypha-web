@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   MEMBER_HOME_SIGNAL_ACTIVITY_DAYS,
   MEMBER_HOME_SIGNAL_DAYS,
+  MEMBER_HOME_SIGNAL_LIMIT,
+  MEMBER_HOME_SIGNAL_SORTS,
+  MEMBER_HOME_SIGNAL_SORT_DEFAULT,
   MEMBER_HOME_SIGNAL_TIME_FILTERS,
   buildMemberHomeCallIcs,
   filterMemberHomeBySpace,
@@ -24,6 +27,7 @@ import {
   memberHomeCallsThisWeek,
   memberHomeMilestoneProgress,
   memberHomeSignalActivityAt,
+  memberHomeSignalSort,
   memberHomeSignalTypeOptions,
   memberHomeSignalsSince,
   memberHomeVotableSpaceIds,
@@ -31,7 +35,6 @@ import {
   memberHomeWaitingItems,
   orderMemberHomeCalls,
   proposalTimeLeft,
-  rankMemberHomeSignals,
   rollMemberHomeCallsWindow,
   selectMemberHomePlatformItems,
   selectOpenUnvotedProposals,
@@ -40,6 +43,7 @@ import {
   splitMemberHomeCalls,
   orderMemberHomeQuests,
   sortMemberHomeMilestones,
+  sortMemberHomeSignals,
   sortMemberHomeTasks,
   type MemberHomeCall,
   type MemberHomeMention,
@@ -1184,24 +1188,6 @@ describe('closest due date first', () => {
     expect(sorted.map((item) => item.id)).toEqual([3, 2, 4, 1]);
   });
 
-  it('puts signals with the closest deadline first, then the rest newest first', () => {
-    const sorted = rankMemberHomeSignals([
-      { id: 1, dueAt: null, createdAt: '2026-11-15T10:00:00.000Z' },
-      {
-        id: 2,
-        dueAt: '2026-11-25T12:00:00.000Z',
-        createdAt: '2026-11-10T10:00:00.000Z',
-      },
-      { id: 3, dueAt: null, createdAt: '2026-11-15T12:00:00.000Z' },
-      {
-        id: 4,
-        dueAt: '2026-11-12T12:00:00.000Z',
-        createdAt: '2026-11-09T10:00:00.000Z',
-      },
-    ]);
-    expect(sorted.map((item) => item.id)).toEqual([4, 2, 3, 1]);
-  });
-
   it('sorts milestones and tasks on Home through My adventures', () => {
     const adventures = memberHomeAdventures({
       quests: [],
@@ -1339,18 +1325,17 @@ describe('memberHomeCallsThisWeek', () => {
   });
 });
 
-describe('Relevant signals', () => {
+describe('Latest signals', () => {
   const signal = (
     id: number,
     overrides: {
-      dueAt?: string | null;
       createdAt?: string;
-      updatedAt?: string | null;
+      lastCommentAt?: string | null;
+      dueAt?: string | null;
       assignedToViewer?: boolean;
     } = {},
   ) => ({
     id,
-    dueAt: null,
     createdAt: '2026-11-10T10:00:00.000Z',
     ...overrides,
   });
@@ -1358,122 +1343,205 @@ describe('Relevant signals', () => {
   describe('memberHomeSignalActivityAt', () => {
     const created = '2026-11-10T10:00:00.000Z';
 
-    it('is when the signal was raised until it changes', () => {
+    it('is when the signal was raised until somebody comments', () => {
       expect(memberHomeSignalActivityAt({ createdAt: created })).toBe(
         Date.parse(created),
       );
       expect(
-        memberHomeSignalActivityAt({ createdAt: created, updatedAt: null }),
+        memberHomeSignalActivityAt({ createdAt: created, lastCommentAt: null }),
       ).toBe(Date.parse(created));
     });
 
-    it('is the later of raised and last changed', () => {
+    it('is the latest comment once there is one', () => {
       expect(
         memberHomeSignalActivityAt({
           createdAt: created,
-          updatedAt: '2026-11-14T08:30:00.000Z',
+          lastCommentAt: '2026-11-14T08:30:00.000Z',
         }),
       ).toBe(Date.parse('2026-11-14T08:30:00.000Z'));
       expect(
         memberHomeSignalActivityAt({
           createdAt: created,
-          updatedAt: '2026-11-01T08:30:00.000Z',
+          lastCommentAt: '2026-11-01T08:30:00.000Z',
         }),
       ).toBe(Date.parse(created));
+    });
+
+    it('does not count an edit: only raised and commented are read', () => {
+      const edited = {
+        createdAt: created,
+        updatedAt: '2026-11-15T12:00:00.000Z',
+        lastCommentAt: null,
+      };
+      expect(memberHomeSignalActivityAt(edited)).toBe(Date.parse(created));
     });
 
     it('falls back to the one date it can read, and to null for none', () => {
       expect(
         memberHomeSignalActivityAt({
           createdAt: 'not-a-date',
-          updatedAt: '2026-11-14T08:30:00.000Z',
+          lastCommentAt: '2026-11-14T08:30:00.000Z',
         }),
       ).toBe(Date.parse('2026-11-14T08:30:00.000Z'));
       expect(
         memberHomeSignalActivityAt({
           createdAt: created,
-          updatedAt: 'not-a-date',
+          lastCommentAt: 'not-a-date',
         }),
       ).toBe(Date.parse(created));
       expect(
-        memberHomeSignalActivityAt({ createdAt: '', updatedAt: 'not-a-date' }),
+        memberHomeSignalActivityAt({
+          createdAt: '',
+          lastCommentAt: 'not-a-date',
+        }),
       ).toBeNull();
     });
   });
 
-  describe('rankMemberHomeSignals', () => {
-    it('puts the signals assigned to the viewer first, whatever their deadline', () => {
-      const ranked = rankMemberHomeSignals([
-        signal(1, { dueAt: '2026-11-16T00:00:00.000Z' }),
-        signal(2, { assignedToViewer: true }),
-        signal(3, {
-          assignedToViewer: true,
-          dueAt: '2026-11-30T00:00:00.000Z',
-        }),
-        signal(4, {
-          assignedToViewer: false,
-          createdAt: '2026-11-15T10:00:00.000Z',
-        }),
+  describe('memberHomeSignalSort', () => {
+    it('offers latest activity and newest, latest activity by default', () => {
+      expect(MEMBER_HOME_SIGNAL_SORTS).toEqual(['activity', 'newest']);
+      expect(MEMBER_HOME_SIGNAL_SORT_DEFAULT).toBe('activity');
+    });
+
+    it('reads a stored choice and falls back to the default', () => {
+      expect(memberHomeSignalSort('newest')).toBe('newest');
+      expect(memberHomeSignalSort('activity')).toBe('activity');
+      expect(memberHomeSignalSort('deadline')).toBe('activity');
+      expect(memberHomeSignalSort(null)).toBe('activity');
+      expect(memberHomeSignalSort(undefined)).toBe('activity');
+      expect(memberHomeSignalSort(1)).toBe('activity');
+    });
+  });
+
+  describe('sortMemberHomeSignals', () => {
+    const ids = (list: ReadonlyArray<{ id: number }>) =>
+      list.map((item) => item.id);
+    const signals = [
+      signal(1, { createdAt: '2026-11-14T10:00:00.000Z' }),
+      signal(2, {
+        createdAt: '2026-09-01T10:00:00.000Z',
+        lastCommentAt: '2026-11-15T09:00:00.000Z',
+      }),
+      signal(3, {
+        createdAt: '2026-11-13T10:00:00.000Z',
+        lastCommentAt: '2026-11-13T11:00:00.000Z',
+      }),
+      signal(4, { createdAt: '2026-11-15T08:00:00.000Z' }),
+    ];
+
+    it('latest activity: the latest comment first, an uncommented signal by when it was raised', () => {
+      expect(ids(sortMemberHomeSignals(signals, 'activity'))).toEqual([
+        2, 4, 1, 3,
       ]);
-      expect(ranked.map((item) => item.id)).toEqual([3, 2, 1, 4]);
     });
 
-    it('then puts the closest deadline first, overdue included, and no deadline last', () => {
-      const ranked = rankMemberHomeSignals([
-        signal(1, { createdAt: '2026-11-15T15:00:00.000Z' }),
-        signal(2, { dueAt: '2026-12-01T00:00:00.000Z' }),
-        signal(3, { dueAt: '2026-11-01T00:00:00.000Z' }),
-        signal(4, { dueAt: 'not-a-date' }),
-        signal(5, { dueAt: '2026-11-16T00:00:00.000Z' }),
+    it('newest: the latest raised first, whatever was commented', () => {
+      expect(ids(sortMemberHomeSignals(signals, 'newest'))).toEqual([
+        4, 1, 3, 2,
       ]);
-      expect(ranked.map((item) => item.id)).toEqual([3, 5, 2, 1, 4]);
     });
 
-    it('then puts the most recently active first, counting the last change', () => {
-      const ranked = rankMemberHomeSignals([
-        signal(1, { createdAt: '2026-11-14T10:00:00.000Z' }),
-        signal(2, {
-          createdAt: '2026-09-01T10:00:00.000Z',
-          updatedAt: '2026-11-15T09:00:00.000Z',
-        }),
-        signal(3, {
-          createdAt: '2026-11-13T10:00:00.000Z',
-          updatedAt: '2026-11-13T11:00:00.000Z',
-        }),
-        signal(4, { createdAt: 'not-a-date' }),
-      ]);
-      expect(ranked.map((item) => item.id)).toEqual([2, 1, 3, 4]);
-    });
-
-    it('breaks a full tie by the higher id', () => {
-      const ranked = rankMemberHomeSignals([signal(5), signal(9), signal(7)]);
-      expect(ranked.map((item) => item.id)).toEqual([9, 7, 5]);
-    });
-
-    it('applies the deadline before activity among the assigned ones too', () => {
-      const ranked = rankMemberHomeSignals([
+    it("no longer puts the viewer's own or the closest deadline first", () => {
+      const mixed = [
         signal(1, {
           assignedToViewer: true,
-          createdAt: '2026-11-15T15:00:00.000Z',
+          dueAt: '2026-11-16T00:00:00.000Z',
+          createdAt: '2026-11-01T10:00:00.000Z',
         }),
-        signal(2, {
-          assignedToViewer: true,
-          dueAt: '2026-11-20T00:00:00.000Z',
-          createdAt: '2026-10-01T10:00:00.000Z',
-        }),
+        signal(2, { createdAt: '2026-11-12T10:00:00.000Z' }),
         signal(3, {
-          assignedToViewer: true,
-          createdAt: '2026-11-15T16:00:00.000Z',
+          dueAt: '2026-11-15T20:00:00.000Z',
+          createdAt: '2026-11-05T10:00:00.000Z',
         }),
+      ];
+      expect(ids(sortMemberHomeSignals(mixed, 'activity'))).toEqual([2, 3, 1]);
+      expect(ids(sortMemberHomeSignals(mixed, 'newest'))).toEqual([2, 3, 1]);
+    });
+
+    it('breaks a tie on activity by the newer signal, then the higher id', () => {
+      const tied = [
+        signal(5, {
+          createdAt: '2026-11-01T10:00:00.000Z',
+          lastCommentAt: '2026-11-15T09:00:00.000Z',
+        }),
+        signal(6, {
+          createdAt: '2026-11-02T10:00:00.000Z',
+          lastCommentAt: '2026-11-15T09:00:00.000Z',
+        }),
+        signal(7, { createdAt: '2026-11-15T09:00:00.000Z' }),
+        signal(9, { createdAt: '2026-11-15T09:00:00.000Z' }),
+      ];
+      expect(ids(sortMemberHomeSignals(tied, 'activity'))).toEqual([
+        9, 7, 6, 5,
       ]);
-      expect(ranked.map((item) => item.id)).toEqual([2, 3, 1]);
+      expect(ids(sortMemberHomeSignals(tied, 'newest'))).toEqual([9, 7, 6, 5]);
+    });
+
+    it('puts a signal with no readable date last', () => {
+      const odd = [
+        signal(1, { createdAt: 'not-a-date' }),
+        signal(2, { createdAt: '2026-11-01T10:00:00.000Z' }),
+      ];
+      expect(ids(sortMemberHomeSignals(odd, 'activity'))).toEqual([2, 1]);
+      expect(ids(sortMemberHomeSignals(odd, 'newest'))).toEqual([2, 1]);
     });
 
     it('does not reorder the list it was given', () => {
-      const given = [signal(1), signal(2, { assignedToViewer: true })];
-      const ranked = rankMemberHomeSignals(given);
-      expect(ranked.map((item) => item.id)).toEqual([2, 1]);
-      expect(given.map((item) => item.id)).toEqual([1, 2]);
+      const given = [...signals];
+      sortMemberHomeSignals(given, 'newest');
+      expect(ids(given)).toEqual([1, 2, 3, 4]);
+    });
+
+    it('lists at most 100, or the limit asked for', () => {
+      expect(MEMBER_HOME_SIGNAL_LIMIT).toBe(100);
+      const many = Array.from({ length: 130 }, (_, index) =>
+        signal(index + 1, {
+          createdAt: new Date(
+            Date.UTC(2026, 9, 1) + index * 3_600_000,
+          ).toISOString(),
+        }),
+      );
+      const listed = sortMemberHomeSignals(many, 'newest');
+      expect(listed).toHaveLength(100);
+      expect(listed[0]?.id).toBe(130);
+      expect(listed.at(-1)?.id).toBe(31);
+      expect(ids(sortMemberHomeSignals(many, 'activity', 3))).toEqual([
+        130, 129, 128,
+      ]);
+      expect(sortMemberHomeSignals(many, 'activity', 0)).toEqual([]);
+    });
+
+    it('gives each order its own exact first 100 out of what the server sends for both', () => {
+      // 250 signals. The oldest 75 were commented on lately, so the two orders
+      // disagree about which 100 come first.
+      const all = Array.from({ length: 250 }, (_, index) => {
+        const id = index + 1;
+        const createdAt = new Date(
+          Date.UTC(2026, 8, 1) + index * 3_600_000,
+        ).toISOString();
+        return signal(id, {
+          createdAt,
+          lastCommentAt:
+            id <= 75
+              ? new Date(Date.UTC(2026, 10, 10) + index * 60_000).toISOString()
+              : null,
+        });
+      });
+      const byActivity = sortMemberHomeSignals(all, 'activity');
+      const byNewest = sortMemberHomeSignals(all, 'newest');
+      expect(ids(byActivity)).not.toEqual(ids(byNewest));
+      // What the server returns: the first 100 of each order, without repeats.
+      const sent = [
+        ...new Map(
+          [...byActivity, ...byNewest].map((item) => [item.id, item]),
+        ).values(),
+      ];
+      expect(sent).toHaveLength(175);
+      expect(ids(sortMemberHomeSignals(sent, 'activity'))).toEqual(
+        ids(byActivity),
+      );
+      expect(ids(sortMemberHomeSignals(sent, 'newest'))).toEqual(ids(byNewest));
     });
   });
 
@@ -1485,16 +1553,16 @@ describe('Relevant signals', () => {
       { id: 'month-edge', createdAt: '2026-10-16T16:20:00.000Z' },
       { id: 'past-month', createdAt: '2026-10-16T16:19:59.999Z' },
       {
-        id: 'old-but-active',
+        id: 'old-but-commented',
         createdAt: '2026-08-20T10:00:00.000Z',
-        updatedAt: '2026-11-15T09:00:00.000Z',
+        lastCommentAt: '2026-11-15T09:00:00.000Z',
       },
       {
-        id: 'old-changed-last-month',
+        id: 'old-commented-last-month',
         createdAt: '2026-08-20T10:00:00.000Z',
-        updatedAt: '2026-10-20T09:00:00.000Z',
+        lastCommentAt: '2026-10-20T09:00:00.000Z',
       },
-      { id: 'unreadable', createdAt: 'not-a-date', updatedAt: null },
+      { id: 'unreadable', createdAt: 'not-a-date', lastCommentAt: null },
     ];
     const ids = (list: ReadonlyArray<{ id: string }>) =>
       list.map((item) => item.id);
@@ -1513,7 +1581,7 @@ describe('Relevant signals', () => {
       expect(ids(filterMemberHomeSignalsByTime(signals, 'week', NOW))).toEqual([
         'yesterday',
         'week-edge',
-        'old-but-active',
+        'old-but-commented',
       ]);
     });
 
@@ -1524,8 +1592,8 @@ describe('Relevant signals', () => {
           'week-edge',
           'past-week',
           'month-edge',
-          'old-but-active',
-          'old-changed-last-month',
+          'old-but-commented',
+          'old-commented-last-month',
         ],
       );
     });

@@ -264,6 +264,7 @@ const ALTERNATE: HomeLayoutInput = {
 
 describe('HomeFeedPage', () => {
   beforeEach(() => {
+    window.sessionStorage.clear();
     gate.phase = 'ready';
     gate.feed = homeFeed();
     gate.saveLayout = null;
@@ -971,7 +972,56 @@ describe('HomeFeedPage', () => {
     });
   });
 
-  describe('Relevant signals', () => {
+  describe('Latest signals', () => {
+    const sortTabs = () =>
+      within(widget('relevant-signals')).getByTestId('home-signals-sort');
+    const chosenSort = () =>
+      sortTabs().closest('[data-value]')?.getAttribute('data-value');
+
+    function sortedFeed() {
+      return homeFeed({
+        signals: {
+          total: 5,
+          items: [
+            homeSignal({
+              id: 321,
+              slug: 'a',
+              title: 'Quiet, old',
+              createdAt: '2026-09-01T10:00:00.000Z',
+            }),
+            homeSignal({
+              id: 322,
+              slug: 'b',
+              title: 'Raised yesterday, due soon',
+              createdAt: '2026-11-14T12:00:00.000Z',
+              dueAt: '2026-11-16T12:00:00.000Z',
+            }),
+            homeSignal({
+              id: 323,
+              slug: 'c',
+              title: 'Raised today',
+              createdAt: '2026-11-15T12:00:00.000Z',
+            }),
+            homeSignal({
+              id: 324,
+              slug: 'd',
+              title: 'Mine, old, edited today',
+              assignedToViewer: true,
+              createdAt: '2026-10-01T10:00:00.000Z',
+              updatedAt: '2026-11-15T16:00:00.000Z',
+            }),
+            homeSignal({
+              id: 325,
+              slug: 'e',
+              title: 'Old, commented an hour ago',
+              createdAt: '2026-09-10T10:00:00.000Z',
+              lastCommentAt: '2026-11-15T15:20:00.000Z',
+            }),
+          ],
+        },
+      });
+    }
+
     it('counts in the heading the signals the list can show, as its footer does', () => {
       // The feed holds fewer signals than the window has: 258 against 5 here.
       gate.feed = homeFeed({
@@ -992,57 +1042,143 @@ describe('HomeFeedPage', () => {
       ).toBe('showingCount:{"shown":2,"total":5}');
     });
 
-    it('ranks signals assigned to the viewer, then the closest deadline, then the latest activity', () => {
-      gate.feed = homeFeed({
-        signals: {
-          total: 5,
-          items: [
-            homeSignal({
-              id: 321,
-              slug: 'a',
-              title: 'Quiet, old',
-              createdAt: '2026-09-01T10:00:00.000Z',
-            }),
-            homeSignal({
-              id: 322,
-              slug: 'b',
-              title: 'Due later',
-              dueAt: '2026-11-28T12:00:00.000Z',
-            }),
-            homeSignal({
-              id: 323,
-              slug: 'c',
-              title: 'Due soon',
-              dueAt: '2026-11-16T12:00:00.000Z',
-            }),
-            homeSignal({
-              id: 324,
-              slug: 'd',
-              title: 'Mine',
-              assignedToViewer: true,
-            }),
-            homeSignal({
-              id: 325,
-              slug: 'e',
-              title: 'Old but active',
-              createdAt: '2026-09-01T10:00:00.000Z',
-              updatedAt: '2026-11-15T15:00:00.000Z',
-            }),
-          ],
-        },
-      });
+    it('opens on latest activity: the latest comment first, else when the signal was raised', () => {
+      gate.feed = sortedFeed();
       render(<HomeFeedPage lang="en" />);
       const signals = widget('relevant-signals');
+      expect(
+        within(sortTabs())
+          .getAllByRole('tab')
+          .map((tab) => tab.textContent),
+      ).toEqual(['signalsSortActivity', 'signalsSortNewest']);
+      expect(chosenSort()).toBe('activity');
+      fireEvent.click(within(signals).getByTestId('home-load-more'));
+      // Being assigned, a deadline or an edit no longer moves a signal up.
+      expect(titlesIn('relevant-signals')).toEqual([
+        'Old, commented an hour ago',
+        'Raised today',
+        'Raised yesterday, due soon',
+        'Mine, old, edited today',
+        'Quiet, old',
+      ]);
+    });
+
+    it('lists the newest raised first on the switch, with the same count', () => {
+      gate.feed = sortedFeed();
+      render(<HomeFeedPage lang="en" />);
+      const signals = widget('relevant-signals');
+      fireEvent.click(within(signals).getByTestId('home-signals-sort-newest'));
+      expect(chosenSort()).toBe('newest');
       expect(
         within(signals).getByRole('heading', { level: 2 }).textContent,
       ).toBe('relevantSignalsTitle:{"count":5}');
       fireEvent.click(within(signals).getByTestId('home-load-more'));
       expect(titlesIn('relevant-signals')).toEqual([
-        'Mine',
-        'Due soon',
-        'Due later',
-        'Old but active',
+        'Raised today',
+        'Raised yesterday, due soon',
+        'Mine, old, edited today',
+        'Old, commented an hour ago',
         'Quiet, old',
+      ]);
+      // The SEE ALL page reads the same stored choice.
+      expect(window.sessionStorage.getItem('hypha.home.signal-sort')).toBe(
+        'newest',
+      );
+    });
+
+    it('starts on the order chosen earlier in this tab, on SEE ALL for one', () => {
+      window.sessionStorage.setItem('hypha.home.signal-sort', 'newest');
+      gate.feed = sortedFeed();
+      render(<HomeFeedPage lang="en" />);
+      expect(chosenSort()).toBe('newest');
+      expect(titlesIn('relevant-signals')).toEqual([
+        'Raised today',
+        'Raised yesterday, due soon',
+      ]);
+    });
+
+    it('shows the first 100 of the chosen order when the feed holds more', () => {
+      // 130 signals, the 30 oldest commented on today.
+      const items = Array.from({ length: 130 }, (_, index) =>
+        homeSignal({
+          id: 1000 + index,
+          slug: `signal-${index}`,
+          title: `Signal ${index}`,
+          createdAt: new Date(
+            Date.UTC(2026, 9, 1) + index * 3_600_000,
+          ).toISOString(),
+          lastCommentAt:
+            index < 30
+              ? new Date(Date.UTC(2026, 10, 15) + index * 60_000).toISOString()
+              : null,
+        }),
+      );
+      gate.feed = homeFeed({ signals: { total: 130, items } });
+      render(<HomeFeedPage lang="en" />);
+      const signals = widget('relevant-signals');
+      const heading = () =>
+        within(signals).getByRole('heading', { level: 2 }).textContent;
+      expect(heading()).toBe('relevantSignalsTitle:{"count":100}');
+      expect(titlesIn('relevant-signals')).toEqual(['Signal 29', 'Signal 28']);
+      expect(
+        within(signals).getByTestId('home-load-more-count').textContent,
+      ).toBe('showingCount:{"shown":2,"total":100}');
+      fireEvent.click(within(signals).getByTestId('home-signals-sort-newest'));
+      expect(heading()).toBe('relevantSignalsTitle:{"count":100}');
+      expect(titlesIn('relevant-signals')).toEqual([
+        'Signal 129',
+        'Signal 128',
+      ]);
+    });
+
+    it('keeps the order when the space filter narrows the list', () => {
+      gate.feed = homeFeed({
+        spaces: [
+          homeSpace(),
+          homeSpace({ id: 2, slug: 'hypha-energy', title: 'Hypha Energy' }),
+        ],
+        signals: {
+          total: 3,
+          items: [
+            homeSignal({
+              id: 331,
+              slug: 'a',
+              title: 'Energy, old, commented today',
+              spaceSlug: 'hypha-energy',
+              spaceTitle: 'Hypha Energy',
+              createdAt: '2026-09-01T10:00:00.000Z',
+              lastCommentAt: '2026-11-15T15:00:00.000Z',
+            }),
+            homeSignal({
+              id: 332,
+              slug: 'b',
+              title: 'Energy, raised today',
+              spaceSlug: 'hypha-energy',
+              spaceTitle: 'Hypha Energy',
+              createdAt: '2026-11-15T10:00:00.000Z',
+            }),
+            homeSignal({ id: 333, slug: 'c', title: 'Hypha signal' }),
+          ],
+        },
+      });
+      render(<HomeFeedPage lang="en" />);
+      fireEvent.click(
+        screen
+          .getAllByTestId('home-space-tile')
+          .find((item) => item.getAttribute('data-space') === 'hypha-energy')!,
+      );
+      const signals = widget('relevant-signals');
+      expect(
+        within(signals).getByRole('heading', { level: 2 }).textContent,
+      ).toBe('relevantSignalsTitle:{"count":2}');
+      expect(titlesIn('relevant-signals')).toEqual([
+        'Energy, old, commented today',
+        'Energy, raised today',
+      ]);
+      fireEvent.click(within(signals).getByTestId('home-signals-sort-newest'));
+      expect(titlesIn('relevant-signals')).toEqual([
+        'Energy, raised today',
+        'Energy, old, commented today',
       ]);
     });
   });
@@ -1154,7 +1290,7 @@ describe('HomeFeedPage', () => {
     expect(screen.getByText('Grace')).toBeTruthy();
   });
 
-  it('marks My adventures, Relevant signals and Calls with the nav icons', () => {
+  it('marks My adventures, Latest signals and Calls with the nav icons', () => {
     render(<HomeFeedPage lang="en" />);
     const header = (id: string) => document.getElementById(id)!.closest('h2')!;
     expect(

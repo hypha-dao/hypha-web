@@ -6,7 +6,11 @@ import { ArrowUp, CalendarDays, Clock, MessageSquare } from 'lucide-react';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { isSignalDueOverdue } from '@hypha-platform/core/client';
 import type { HomeWidgetSlot } from '@hypha-platform/core/home-layout';
-import type { MemberHomeSignal } from '@hypha-platform/core/member-home-feed';
+import {
+  MEMBER_HOME_SIGNAL_SORTS,
+  type MemberHomeSignal,
+  type MemberHomeSignalSort,
+} from '@hypha-platform/core/member-home-feed';
 import {
   ActionGate,
   getSignalPath,
@@ -23,6 +27,7 @@ import type { Locale } from '@hypha-platform/i18n';
 import { cn } from '@hypha-platform/ui-utils';
 
 import {
+  HomeFilterTabs,
   HomeLoadMoreList,
   HomeRow,
   HomeRowMeta,
@@ -38,6 +43,54 @@ export const RELEVANT_SIGNALS_ID = 'relevant-signals';
 
 /** Signals rows are taller than the rest, so the widget starts with two. */
 const SIGNALS_INITIAL = 2;
+
+/**
+ * When the signal was last commented on: what the server recorded, or a later
+ * reply this browser's chat already knows of.
+ */
+export function homeSignalLastCommentAt(
+  signal: Pick<MemberHomeSignal, 'lastCommentAt'>,
+  activity?: Pick<SignalRoomActivity, 'lastReplyAt'>,
+): number | null {
+  const recorded = signal.lastCommentAt
+    ? Date.parse(signal.lastCommentAt)
+    : Number.NaN;
+  const times = [recorded, activity?.lastReplyAt ?? Number.NaN].filter(
+    (time) => Number.isFinite(time) && time > 0,
+  );
+  return times.length > 0 ? Math.max(...times) : null;
+}
+
+/**
+ * The order of Latest signals: by latest activity (a comment) or by newest.
+ * The same switch tabs as the other Home filters, on the widget and on the
+ * SEE ALL page.
+ */
+export function HomeSignalSortTabs({
+  value,
+  onChange,
+}: {
+  value: MemberHomeSignalSort;
+  onChange: (sort: MemberHomeSignalSort) => void;
+}) {
+  const t = useTranslations('HomeFeed');
+  const labels: Record<MemberHomeSignalSort, string> = {
+    activity: t('signalsSortActivity'),
+    newest: t('signalsSortNewest'),
+  };
+  return (
+    <HomeFilterTabs
+      value={value}
+      onChange={onChange}
+      label={t('signalsSortLabel')}
+      testId="home-signals-sort"
+      tabs={MEMBER_HOME_SIGNAL_SORTS.map((key) => ({
+        key,
+        label: labels[key],
+      }))}
+    />
+  );
+}
 
 /**
  * The SEE ALL card: space, type, title, excerpt, and the production vote
@@ -70,6 +123,7 @@ export function HomeSignalCard({
   );
   const comments = signalDiscussionCount(signal.messages, activity);
   const created = Date.parse(signal.createdAt);
+  const lastCommentAt = homeSignalLastCommentAt(signal, activity);
   const due = signal.dueAt ? new Date(signal.dueAt) : null;
   const dueValid = due != null && !Number.isNaN(due.getTime());
   return (
@@ -151,11 +205,14 @@ export function HomeSignalCard({
               })}
             </span>
           ) : null}
-          {activity?.lastReplyAt != null ? (
-            <span className="inline-flex items-center gap-1.5">
+          {lastCommentAt != null ? (
+            <span
+              className="inline-flex items-center gap-1.5"
+              data-testid="home-signal-last-comment"
+            >
               <MessageSquare className="size-3" strokeWidth={1.5} aria-hidden />
               {tCoherence('signalLastReply', {
-                time: format.relativeTime(new Date(activity.lastReplyAt), {
+                time: format.relativeTime(new Date(lastCommentAt), {
                   now,
                   style: 'narrow',
                 }),
@@ -201,20 +258,24 @@ export function HomeSignalList({
 }
 
 /**
- * A signal on Home: space, type, age, score and comments above the title, and
- * one line of the text in the main column. The whole row opens the signal in
- * a new tab. Voting stays on the signal and on the SEE ALL page.
+ * A signal on Home: space, type, a time, score and comments above the title,
+ * and one line of the text in the main column. The time is the one the list is
+ * ordered by: the latest comment under "latest activity" (when it was raised
+ * if nobody commented), when it was raised under "newest". The whole row opens
+ * the signal in a new tab. Voting stays on the signal and on the SEE ALL page.
  */
 export function HomeSignalRow({
   signal,
   lang,
   slot,
   activity,
+  sort = 'newest',
 }: {
   signal: MemberHomeSignal;
   lang: Locale;
   slot: HomeWidgetSlot;
   activity?: SignalRoomActivity;
+  sort?: MemberHomeSignalSort;
 }) {
   const t = useTranslations('HomeFeed');
   const tCoherence = useTranslations('CoherenceTab');
@@ -226,6 +287,10 @@ export function HomeSignalRow({
   );
   const comments = signalDiscussionCount(signal.messages, activity);
   const created = Date.parse(signal.createdAt);
+  // The time the server ordered the list by, so a row never shows a later
+  // time than the row above it.
+  const lastCommentAt =
+    sort === 'activity' ? homeSignalLastCommentAt(signal) : null;
   const due = signal.dueAt ? new Date(signal.dueAt) : null;
   const dueValid = due != null && !Number.isNaN(due.getTime());
   const score = signal.upvotes.netVoteCount;
@@ -263,8 +328,21 @@ export function HomeSignalRow({
             })}
           </span>
         ) : null}
-        {Number.isFinite(created) ? (
-          <span>
+        {lastCommentAt != null ? (
+          <span
+            className="inline-flex items-center gap-1"
+            data-testid="home-signal-last-comment"
+          >
+            <MessageSquare className="size-3" strokeWidth={1.5} aria-hidden />
+            {tCoherence('signalLastReply', {
+              time: format.relativeTime(new Date(lastCommentAt), {
+                now,
+                style: 'narrow',
+              }),
+            })}
+          </span>
+        ) : Number.isFinite(created) ? (
+          <span data-testid="home-signal-created">
             {format.relativeTime(new Date(created), { now, style: 'narrow' })}
           </span>
         ) : null}
@@ -291,15 +369,18 @@ export function HomeSignalRow({
 }
 
 /**
- * Relevant signals: open signals from member spaces that moved in the last
- * months, not only this week. Assigned to the viewer first, then the closest
- * deadline, then the most recently active. No sort control.
+ * Latest signals: open signals from member spaces that moved in the last
+ * months, not only this week. A switch orders them by latest activity (a
+ * comment; the default) or by newest. The widget keeps its stored key,
+ * `relevant-signals`, so saved layouts still name it.
  */
 export function HomeSignalsWidget({
   lang,
   slot,
   signals,
   total,
+  sort,
+  onSortChange,
   failed,
   spaceFiltered,
   onClearSpaces,
@@ -307,10 +388,12 @@ export function HomeSignalsWidget({
 }: {
   lang: Locale;
   slot: HomeWidgetSlot;
-  /** Ranked, in the chosen spaces. */
+  /** In the chosen order, in the chosen spaces. */
   signals: MemberHomeSignal[];
   /** The count in the title: the signals this list can show, as its footer counts. */
   total: number;
+  sort: MemberHomeSignalSort;
+  onSortChange: (sort: MemberHomeSignalSort) => void;
   failed: boolean;
   spaceFiltered: boolean;
   onClearSpaces: () => void;
@@ -332,6 +415,9 @@ export function HomeSignalsWidget({
       subtitle={t('relevantSignalsSubtitle')}
       seeAllHref={`/${lang}/home/signals`}
     >
+      {failed ? null : (
+        <HomeSignalSortTabs value={sort} onChange={onSortChange} />
+      )}
       {failed ? (
         <HomeSectionError section={t('sectionSignals')} onRetry={onRetry} />
       ) : signals.length === 0 ? (
@@ -359,6 +445,7 @@ export function HomeSignalsWidget({
               lang={lang}
               slot={slot}
               activity={signal.roomId ? activity[signal.roomId] : undefined}
+              sort={sort}
             />
           )}
         />

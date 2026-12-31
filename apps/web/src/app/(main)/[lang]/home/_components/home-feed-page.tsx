@@ -15,7 +15,7 @@ import {
   filterMemberHomeBySpaces,
   memberHomeAdventures,
   memberHomeCallsThisWeek,
-  rankMemberHomeSignals,
+  sortMemberHomeSignals,
   type MemberHomeConnection,
   type MemberHomeFeed,
   type MemberHomeProposal,
@@ -46,6 +46,7 @@ import { HomeSpaceFilter } from './home-space-filter';
 import { HOME_HEADING_FONT, HomeRowsSkeleton } from './home-ui';
 import { HomeWaitingWidget, WAITING_ON_YOU_ID } from './home-waiting';
 import { useHomeColumns } from './use-home-columns';
+import { useHomeSignalSort } from './use-home-signal-sort';
 
 const MemberHomeClosest = dynamic(
   () =>
@@ -172,6 +173,7 @@ export function HomeMemberSections({
   const now = useNow({ updateInterval: 30_000 });
   const [open, setOpen] = useState<MemberHomeProposal | null>(null);
   const [spaces, setSpaces] = useState<ReadonlySet<string>>(() => new Set());
+  const [signalSort, setSignalSort] = useHomeSignalSort();
   const grid = useRef<HTMLDivElement>(null);
   const columns = resolveHomeColumns(layout, useHomeColumns(grid));
   const failed = new Set(feed.failed);
@@ -206,12 +208,15 @@ export function HomeMemberSections({
       }),
     [feed.quests, feed.milestones, feed.tasks, chosen],
   );
+  // The list is the first signals of the chosen order; the space filter then
+  // narrows that list, as it narrows every other widget.
   const signals = useMemo(
     () =>
-      rankMemberHomeSignals(
-        filterMemberHomeBySpaces(feed.signals.items, chosen),
+      filterMemberHomeBySpaces(
+        sortMemberHomeSignals(feed.signals.items, signalSort),
+        chosen,
       ),
-    [feed.signals.items, chosen],
+    [feed.signals.items, signalSort, chosen],
   );
   const callsThisWeek = useMemo(
     () =>
@@ -266,6 +271,8 @@ export function HomeMemberSections({
             slot={slot}
             signals={signals}
             total={signals.length}
+            sort={signalSort}
+            onSortChange={setSignalSort}
             failed={failed.has('signals')}
             spaceFiltered={spaceFiltered}
             onClearSpaces={clearSpaces}
@@ -391,7 +398,7 @@ function HomeSkeleton() {
 
 /**
  * Signed-in Home: the greeting, the space filter, and the widgets the member
- * arranged (Waiting on you, My adventures, Relevant signals, Calls, Across
+ * arranged (Waiting on you, My adventures, Latest signals, Calls, Across
  * the platform). CUSTOMIZE HOME opens the layout sheet. A person in no space
  * gets the new-user Home (03), which has no layout to customize.
  */
