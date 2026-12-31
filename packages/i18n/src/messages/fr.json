@@ -6240,8 +6240,6 @@
     "coreContributorsSeeMore": "Voir plus",
     "coreContributorsOpen": "Ouvrir le rôle",
     "coreContributorsLastUpdate": "Dernière mise à jour {when}",
-    "coreContributorsEmpty": "Pas encore de contributeurs principaux",
-    "coreContributorsEmptyBody": "Lorsqu’une proposition de contributeur principal est acceptée, le membre apparaît ici avec son rôle.",
     "coreContributorsCreate": "Proposer un rôle",
     "coreContributorsSeeAgreements": "Voir les accords",
     "coreContributorsError": "Les contributeurs principaux n’ont pas pu être chargés."

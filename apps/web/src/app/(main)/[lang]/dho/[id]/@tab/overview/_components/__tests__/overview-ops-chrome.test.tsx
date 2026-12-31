@@ -137,6 +137,11 @@ describe('Top signals empty-state copy', () => {
       'Active quests give the space a shared target, a lead, and a reward. Start one to rally members.',
     );
     expect(ops.questsLastUpdated).toBe('Last updated {when}');
+    expect(ops).not.toHaveProperty('coreContributorsEmpty');
+    expect(ops).not.toHaveProperty('coreContributorsEmptyBody');
+    const coreContributor = getLocaleMessagesSync('en').messages
+      .CoreContributor as Record<string, string>;
+    expect(coreContributor.emptyAll).toBe('No core contributors.');
     expect(ops.topSignalsCreatedBy).toBe('Created by');
     expect(ops).not.toHaveProperty('topSignalsCreated');
     expect(ops).not.toHaveProperty('topSignalsUpdated');

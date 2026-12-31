@@ -1,11 +1,13 @@
 'use client';
 
 import {
+  CORE_CONTRIBUTORS_OVERVIEW_AFTER,
   defaultNewSpaceScreenLayout,
   isSpaceScreenLabelLocale,
   moveVisibleOverviewSection,
   moveVisibleSpaceScreen,
   normalizeSpaceOverviewLayout,
+  showOverviewSectionAfter,
   resolveSpaceOverviewLabel,
   resolveSpaceScreenLabel,
   resolveSpaceScreenOrder,
@@ -866,6 +868,22 @@ export function SpaceScreenLayoutFields({
                             labelOn={tSpaces('screenToggleShown')}
                             labelOff={tSpaces('screenToggleHidden')}
                             onCheckedChange={(next) => {
+                              if (next && sectionKey === 'core-contributors') {
+                                commit({
+                                  overview: showOverviewSectionAfter(
+                                    {
+                                      order: overviewOrder,
+                                      hidden: overviewHidden,
+                                      rail: overviewRail,
+                                      hiddenMobile: overviewHiddenMobile,
+                                      labels: overviewLabels,
+                                    },
+                                    'core-contributors',
+                                    CORE_CONTRIBUTORS_OVERVIEW_AFTER,
+                                  ),
+                                });
+                                return;
+                              }
                               const nextHidden = setSpaceOverviewHidden(
                                 savedOverview.hidden,
                                 sectionKey,

@@ -6245,8 +6245,6 @@
     "coreContributorsSeeMore": "Se mer",
     "coreContributorsOpen": "Åpne rolle",
     "coreContributorsLastUpdate": "Siste oppdatering {when}",
-    "coreContributorsEmpty": "Ingen kjernebidragsytere ennå",
-    "coreContributorsEmptyBody": "Når et kjernebidragsyterforslag vedtas, vises medlemmet her med rollen.",
     "coreContributorsCreate": "Foreslå en rolle",
     "coreContributorsSeeAgreements": "Se avtaler",
     "coreContributorsError": "Kjernebidragsytere ble ikke lastet."

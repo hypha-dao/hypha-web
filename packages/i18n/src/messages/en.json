@@ -6276,8 +6276,6 @@
     "coreContributorsSeeMore": "See more",
     "coreContributorsOpen": "Open role",
     "coreContributorsLastUpdate": "Last update {when}",
-    "coreContributorsEmpty": "No core contributors yet",
-    "coreContributorsEmptyBody": "When a Core Contributor proposal is accepted, the member appears here with their role.",
     "coreContributorsCreate": "Propose a role",
     "coreContributorsSeeAgreements": "See agreements",
     "coreContributorsError": "Core contributors did not load."

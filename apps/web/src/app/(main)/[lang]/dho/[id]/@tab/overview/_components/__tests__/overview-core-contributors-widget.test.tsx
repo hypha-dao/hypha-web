@@ -190,6 +190,19 @@ afterEach(() => {
   cleanup();
 });
 
+describe('OverviewCoreContributorsWidget empty state', () => {
+  it('keeps the title and propose button and omits the helper sentence', () => {
+    renderWidget({});
+    expect(screen.getByText('emptyAll')).toBeTruthy();
+    expect(screen.queryByText('coreContributorsEmpty')).toBeNull();
+    expect(screen.queryByText('coreContributorsEmptyBody')).toBeNull();
+    expect(document.querySelector('p')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'coreContributorsCreate' }),
+    ).toBeTruthy();
+  });
+});
+
 describe('OverviewCoreContributorsWidget cards', () => {
   it('shows at most two cards, however many active contributors there are', () => {
     for (const [count, shown] of [
@@ -373,7 +386,8 @@ describe('OverviewCoreContributorsWidget See more', () => {
       latestUpdateAtByPersonId: { 2: '2026-06-15T11:00:00.000Z' },
     });
 
-    expect(screen.getByText('coreContributorsEmpty')).toBeTruthy();
+    expect(screen.getByText('emptyAll')).toBeTruthy();
+    expect(screen.queryByText('coreContributorsEmptyBody')).toBeNull();
     expect(screen.queryAllByTestId('contributor-card')).toEqual([]);
     expect(seeMoreLink().getAttribute('href')).toBe(PAST_HREF);
     // The old "Past roles (N)" text link is gone, and nothing replaces it.
@@ -399,7 +413,8 @@ describe('OverviewCoreContributorsWidget See more', () => {
 
   it('opens Active when nothing would be listed under Past either', () => {
     const empty = renderWidget({});
-    expect(screen.getByText('coreContributorsEmpty')).toBeTruthy();
+    expect(screen.getByText('emptyAll')).toBeTruthy();
+    expect(screen.queryByText('coreContributorsEmptyBody')).toBeNull();
     expect(seeMoreLink().getAttribute('href')).toBe(ACTIVE_HREF);
     empty.unmount();
 

@@ -6243,8 +6243,6 @@
     "coreContributorsSeeMore": "Mehr anzeigen",
     "coreContributorsOpen": "Rolle öffnen",
     "coreContributorsLastUpdate": "Letztes Update {when}",
-    "coreContributorsEmpty": "Noch keine Kernbeitragenden",
-    "coreContributorsEmptyBody": "Wird ein Kernbeitragenden-Vorschlag angenommen, erscheint das Mitglied hier mit seiner Rolle.",
     "coreContributorsCreate": "Rolle vorschlagen",
     "coreContributorsSeeAgreements": "Vereinbarungen ansehen",
     "coreContributorsError": "Kernbeitragende konnten nicht geladen werden."

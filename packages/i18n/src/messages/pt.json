@@ -6242,8 +6242,6 @@
     "coreContributorsSeeMore": "Ver mais",
     "coreContributorsOpen": "Abrir função",
     "coreContributorsLastUpdate": "Última atualização {when}",
-    "coreContributorsEmpty": "Ainda sem contribuidores principais",
-    "coreContributorsEmptyBody": "Quando uma proposta de contribuidor principal é aceite, o membro aparece aqui com a função.",
     "coreContributorsCreate": "Propor uma função",
     "coreContributorsSeeAgreements": "Ver acordos",
     "coreContributorsError": "Os contribuidores principais não carregaram."

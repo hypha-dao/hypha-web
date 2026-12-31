@@ -650,12 +650,20 @@ export function resolveSpaceOverviewOrder(
   if (result.length === 0) return [...SPACE_OVERVIEW_SECTION_KEYS];
   for (const key of SPACE_OVERVIEW_SECTION_KEYS) {
     if (seen.has(key)) continue;
-    const defaultIndex = SPACE_OVERVIEW_SECTION_KEYS.indexOf(key);
+    // Core contributors' catalog slot is last in SPACE_OVERVIEW_SECTION_KEYS,
+    // which is only the append order. Missing keys use the default overview
+    // sequence so the widget sits after the stats cards, same as opt-in.
+    const sequence =
+      key === 'core-contributors'
+        ? DEFAULT_OVERVIEW_ORDER
+        : SPACE_OVERVIEW_SECTION_KEYS;
+    const defaultIndex = sequence.indexOf(key);
     let insertAt = 0;
     for (let index = 0; index < result.length; index += 1) {
       const placed = result[index];
       if (!placed) continue;
-      if (SPACE_OVERVIEW_SECTION_KEYS.indexOf(placed) < defaultIndex) {
+      const placedIndex = sequence.indexOf(placed);
+      if (placedIndex !== -1 && placedIndex < defaultIndex) {
         insertAt = index + 1;
       }
     }
@@ -1057,6 +1065,59 @@ export function enableOverviewSectionOnSpaceScreenLayout(
     };
   }
   return { ...layout, overview };
+}
+
+/**
+ * True when saved `order` lists `key` last, immediately after its catalog
+ * predecessor ({@link SPACE_OVERVIEW_SECTION_KEYS}). That is how Core
+ * contributors was auto-appended (position 18/18 after liquid-treasury), not
+ * an explicit drag/reorder. Uses the stored keys only: filling missing
+ * sections would put the catalog predecessor in front of a last-slot key
+ * and treat a real reorder as an auto-append.
+ */
+export function isOverviewSectionAtCatalogTail(
+  order: readonly string[] | null | undefined,
+  key: SpaceOverviewSectionKey,
+): boolean {
+  const listed: SpaceOverviewSectionKey[] = [];
+  const seen = new Set<SpaceOverviewSectionKey>();
+  for (const item of order ?? []) {
+    if (!isSpaceOverviewSectionKey(item) || seen.has(item)) continue;
+    seen.add(item);
+    listed.push(item);
+  }
+  const index = listed.indexOf(key);
+  if (index === -1 || index !== listed.length - 1) return false;
+  const catalogIndex = SPACE_OVERVIEW_SECTION_KEYS.indexOf(key);
+  if (catalogIndex <= 0) return false;
+  const predecessor = SPACE_OVERVIEW_SECTION_KEYS[catalogIndex - 1];
+  return predecessor != null && listed[index - 1] === predecessor;
+}
+
+/**
+ * Turn a widget on for Space Settings. If the space never placed it (missing
+ * from saved `order`, or auto-appended at the catalog tail), insert after
+ * `after`. An explicit reorder keeps that slot.
+ */
+export function showOverviewSectionAfter(
+  overview: SpaceOverviewLayoutInput | null | undefined,
+  key: SpaceOverviewSectionKey,
+  after: readonly SpaceOverviewSectionKey[],
+): SpaceOverviewLayoutInput {
+  const listed = Array.isArray(overview?.order) && overview.order.includes(key);
+  const unplaced =
+    !listed || isOverviewSectionAtCatalogTail(overview?.order, key);
+  if (!unplaced) {
+    return enableOverviewSectionAfter(overview, key, after);
+  }
+  const strippedOrder = Array.isArray(overview?.order)
+    ? overview.order.filter((item) => item !== key)
+    : overview?.order;
+  return enableOverviewSectionAfter(
+    overview == null ? overview : { ...overview, order: strippedOrder },
+    key,
+    after,
+  );
 }
 
 /** Screens the configuration list can show. Energy and memory follow their gates. */
