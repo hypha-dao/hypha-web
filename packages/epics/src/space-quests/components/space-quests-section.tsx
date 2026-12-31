@@ -57,6 +57,7 @@ import {
   writeStoredQuestFeedLayout,
   type QuestFeedLayout,
 } from '../utils/quest-feed-layout';
+import { questUpdateOneLine } from '../utils/quest-update-detail';
 import { QuestFeedLayoutToggle } from './quest-feed-layout-toggle';
 import { QuestStatusBadge } from './quest-status-badge';
 import { useCanMutateInSpace } from '../../spaces/hooks/use-can-mutate-in-space.web3.rpc';
@@ -236,7 +237,8 @@ function latestCardUpdateLine(
     latest.links[0]?.label && !latest.text.includes(latest.links[0].label)
       ? ` — ${latest.links[0].label}`
       : '';
-  return `${first} · ${rel}: ${latest.text.replace(/\.$/, '')}${linkSuffix}`;
+  const text = questUpdateOneLine(latest.text).replace(/\.$/, '');
+  return `${first} · ${rel}: ${text}${linkSuffix}`;
 }
 
 function questLeadPortrait(
