@@ -437,6 +437,10 @@ export function HomeRowProgress({
  * A Home list that shows a few whole rows and grows with LOAD N MORE. No
  * clipped scroll box: every row on screen is whole, and the footer says how
  * many of the total are showing. `resetKey` (a filter) starts it over.
+ *
+ * A list the server pages gives `total` (every matching row, read or not) and
+ * `onLoadMore`: when the next step needs rows that are not here yet, the
+ * list asks for them and shows them as they arrive.
  */
 export function HomeLoadMoreList<T>({
   items,
@@ -447,7 +451,11 @@ export function HomeLoadMoreList<T>({
   step = HOME_LOAD_MORE_STEP,
   resetKey = '',
   framed = false,
+  cards = false,
   pending = false,
+  total,
+  onLoadMore,
+  loadingMore = false,
 }: {
   items: readonly T[];
   itemKey: (item: T) => string;
@@ -459,20 +467,33 @@ export function HomeLoadMoreList<T>({
   resetKey?: string;
   /** Rows without their own border, inside one frame (the Calls rows). */
   framed?: boolean;
+  /** Cards with a gap between them (the SEE ALL signals). */
+  cards?: boolean;
   /** More items are still being read: no footer, its total would be wrong. */
   pending?: boolean;
+  /** Every row of the list, when `items` holds only the ones read so far. */
+  total?: number;
+  /** Read the next rows from the server. */
+  onLoadMore?: () => void;
+  /** The next rows are on their way. */
+  loadingMore?: boolean;
 }) {
   const t = useTranslations('HomeFeed');
   const [state, setState] = useState({ shown: initial, resetKey });
   const shown = state.resetKey === resetKey ? state.shown : initial;
-  const { visible, next } = memberHomeLoadMore(items.length, shown, step);
+  const count = Math.max(total ?? items.length, items.length);
+  // Rows on screen: never more than were read.
+  const visible = memberHomeLoadMore(items.length, shown, step).visible;
+  const next = memberHomeLoadMore(count, visible, step).next;
   const canCollapse = next === 0 && visible > initial;
   return (
     <div className="flex min-w-0 flex-col" data-testid="home-load-more-list">
       <ul
         aria-label={label}
         className={
-          framed
+          cards
+            ? 'flex min-w-0 flex-col gap-2'
+            : framed
             ? 'flex min-w-0 flex-col border border-border bg-card px-4 sm:px-5'
             : HOME_ROW_LIST
         }
@@ -481,7 +502,9 @@ export function HomeLoadMoreList<T>({
           <li
             key={itemKey(item)}
             className={
-              framed
+              cards
+                ? 'block min-w-0'
+                : framed
                 ? 'block border-b border-border last:border-b-0 [&>*]:border-b-0'
                 : 'contents'
             }
@@ -490,22 +513,33 @@ export function HomeLoadMoreList<T>({
           </li>
         ))}
       </ul>
-      {items.length > initial && !pending ? (
-        <div className="-mt-px flex min-w-0 items-center justify-between gap-3 border border-border bg-muted/40 px-5 py-3">
+      {count > initial && !pending ? (
+        <div
+          className={cn(
+            'flex min-w-0 items-center justify-between gap-3 border border-border bg-muted/40 px-5 py-3',
+            cards ? 'mt-2' : '-mt-px',
+          )}
+        >
           <p
             className="text-[12px] text-muted-foreground"
             aria-live="polite"
             data-testid="home-load-more-count"
           >
-            {t('showingCount', { shown: visible, total: items.length })}
+            {t('showingCount', { shown: visible, total: count })}
           </p>
           {next > 0 ? (
             <button
               type="button"
-              onClick={() => setState({ shown: visible + next, resetKey })}
+              disabled={loadingMore}
+              aria-busy={loadingMore}
+              onClick={() => {
+                const target = visible + next;
+                setState({ shown: target, resetKey });
+                if (target > items.length) onLoadMore?.();
+              }}
               className={cn(
                 HOME_ACTION_TEXT,
-                'inline-flex items-center gap-1.5 text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                'inline-flex items-center gap-1.5 text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50 disabled:hover:no-underline',
               )}
               data-testid="home-load-more"
             >

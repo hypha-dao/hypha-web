@@ -33,7 +33,10 @@ export class HomeFeedHttpError extends Error {
   }
 }
 
-async function fetchWithToken<T>(url: string, token: string): Promise<T> {
+export async function fetchWithToken<T>(
+  url: string,
+  token: string,
+): Promise<T> {
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
@@ -102,7 +105,8 @@ export function useHomeCallsWindow(): { from: Date; to: Date } {
   return callsWindow;
 }
 
-function useHomeToken() {
+/** The signed-in member and their access token, for the Home requests. */
+export function useHomeToken() {
   const { isAuthenticated, isLoading, user } = useAuthentication();
   const { jwt, isLoadingJwt } = useJwt();
   const jwtRef = useRef(jwt);

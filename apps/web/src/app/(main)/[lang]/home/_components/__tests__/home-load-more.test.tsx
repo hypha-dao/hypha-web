@@ -127,6 +127,148 @@ describe('HomeLoadMoreList', () => {
     expect(screen.queryByTestId('home-load-more-count')).toBeNull();
   });
 
+  describe('over a list the server pages', () => {
+    function Paged({
+      read,
+      total,
+      onLoadMore,
+      loadingMore = false,
+      resetKey = '',
+    }: {
+      read: number;
+      total: number;
+      onLoadMore: () => void;
+      loadingMore?: boolean;
+      resetKey?: string;
+    }) {
+      return (
+        <HomeLoadMoreList
+          items={rows(read)}
+          total={total}
+          itemKey={(item) => item}
+          label="Rows"
+          initial={2}
+          step={10}
+          resetKey={resetKey}
+          onLoadMore={onLoadMore}
+          loadingMore={loadingMore}
+          renderItem={(item) => <p data-testid="row">{item}</p>}
+        />
+      );
+    }
+    const footer = () => screen.getByTestId('home-load-more-count').textContent;
+
+    it('counts every row of the list, not the ones read so far', () => {
+      render(<Paged read={20} total={258} onLoadMore={() => undefined} />);
+      expect(shownRows()).toHaveLength(2);
+      expect(footer()).toBe('showingCount:{"shown":2,"total":258}');
+      expect(screen.getByTestId('home-load-more').textContent).toBe(
+        'loadMore:{"count":10}',
+      );
+    });
+
+    it('shows the rows it has without asking, and asks when the next step needs more', () => {
+      const onLoadMore = vi.fn();
+      const view = render(
+        <Paged read={20} total={258} onLoadMore={onLoadMore} />,
+      );
+      fireEvent.click(screen.getByTestId('home-load-more'));
+      expect(shownRows()).toHaveLength(12);
+      expect(onLoadMore).not.toHaveBeenCalled();
+
+      // 22 are wanted, 20 were read.
+      fireEvent.click(screen.getByTestId('home-load-more'));
+      expect(onLoadMore).toHaveBeenCalledTimes(1);
+      expect(shownRows()).toHaveLength(20);
+      expect(footer()).toBe('showingCount:{"shown":20,"total":258}');
+
+      // The next page arrives: the rows that were asked for show.
+      view.rerender(<Paged read={40} total={258} onLoadMore={onLoadMore} />);
+      expect(shownRows()).toHaveLength(22);
+      expect(footer()).toBe('showingCount:{"shown":22,"total":258}');
+      expect(onLoadMore).toHaveBeenCalledTimes(1);
+    });
+
+    it('holds the button while the next rows are on their way', () => {
+      const onLoadMore = vi.fn();
+      render(<Paged read={2} total={30} onLoadMore={onLoadMore} loadingMore />);
+      const more = screen.getByTestId('home-load-more') as HTMLButtonElement;
+      expect(more.disabled).toBe(true);
+      expect(more.getAttribute('aria-busy')).toBe('true');
+      fireEvent.click(more);
+      expect(onLoadMore).not.toHaveBeenCalled();
+    });
+
+    it('asks again when the rows it asked for did not come', () => {
+      const onLoadMore = vi.fn();
+      render(<Paged read={2} total={30} onLoadMore={onLoadMore} />);
+      fireEvent.click(screen.getByTestId('home-load-more'));
+      fireEvent.click(screen.getByTestId('home-load-more'));
+      expect(onLoadMore).toHaveBeenCalledTimes(2);
+      expect(shownRows()).toHaveLength(2);
+    });
+
+    it('offers no more once every row is showing, and can show less', () => {
+      const view = render(
+        <Paged read={12} total={13} onLoadMore={() => undefined} />,
+      );
+      fireEvent.click(screen.getByTestId('home-load-more'));
+      expect(shownRows()).toHaveLength(12);
+      expect(screen.getByTestId('home-load-more').textContent).toBe(
+        'loadMore:{"count":1}',
+      );
+      // The last page came with no more rows than were read.
+      view.rerender(
+        <Paged read={12} total={12} onLoadMore={() => undefined} />,
+      );
+      expect(footer()).toBe('showingCount:{"shown":12,"total":12}');
+      expect(screen.queryByTestId('home-load-more')).toBeNull();
+      fireEvent.click(screen.getByTestId('home-show-less'));
+      expect(shownRows()).toHaveLength(2);
+    });
+
+    it('never counts fewer rows than it shows', () => {
+      // A stale total, behind the rows that were read since.
+      render(<Paged read={6} total={4} onLoadMore={() => undefined} />);
+      expect(footer()).toBe('showingCount:{"shown":2,"total":6}');
+    });
+
+    it('starts over from the first rows when the order or a filter changes', () => {
+      const view = render(
+        <Paged read={20} total={258} onLoadMore={() => undefined} />,
+      );
+      fireEvent.click(screen.getByTestId('home-load-more'));
+      expect(shownRows()).toHaveLength(12);
+      view.rerender(
+        <Paged
+          read={20}
+          total={258}
+          onLoadMore={() => undefined}
+          resetKey="newest"
+        />,
+      );
+      expect(shownRows()).toHaveLength(2);
+    });
+  });
+
+  it('lays cards out with a gap, each whole, and the footer below them', () => {
+    render(
+      <HomeLoadMoreList
+        cards
+        items={rows(5)}
+        itemKey={(item) => item}
+        label="Cards"
+        renderItem={(item) => <p data-testid="row">{item}</p>}
+      />,
+    );
+    const list = screen.getByRole('list', { name: 'Cards' });
+    expect(list.className).toContain('gap-2');
+    expect(list.className).not.toContain('overflow');
+    const footer = screen.getByTestId('home-load-more-count').parentElement!;
+    expect(footer.className).toContain('mt-2');
+    expect(footer.className).not.toContain('-mt-px');
+  });
+
   it('names the list and never clips it in a scroll box', () => {
     renderList(rows(5));
     const list = screen.getByRole('list', { name: 'Rows' });
