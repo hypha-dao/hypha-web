@@ -1,7 +1,7 @@
 /**
  * Recompute `coherences.messages` and `coherences.last_comment_at` from each
  * signal room's Matrix timeline. The second is what Home's "Latest activity"
- * order reads; it needs migration 0149.
+ * order reads; it needs migration 0150.
  *
  * Uses the same human-bubble predicate as the chat. Bot posts, the seeded
  * description (when the bot sent it), and notices are not comments. A person's

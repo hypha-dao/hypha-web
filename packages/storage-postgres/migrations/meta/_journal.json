@@ -1041,15 +1041,22 @@
     {
       "idx": 148,
       "version": "7",
-      "when": 1798790639170,
-      "tag": "0148_people_home_layout",
+      "when": 1798797838787,
+      "tag": "0148_core_contributor_optional_compensation_period",
       "breakpoints": true
     },
     {
       "idx": 149,
       "version": "7",
-      "when": 1798790639171,
-      "tag": "0149_coherences_last_comment_at",
+      "when": 1798803087656,
+      "tag": "0149_people_home_layout",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1798803087657,
+      "tag": "0150_coherences_last_comment_at",
       "breakpoints": true
     }
   ]

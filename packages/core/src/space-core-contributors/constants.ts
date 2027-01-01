@@ -100,15 +100,19 @@ export function isCoreContributorTimeCommitmentPercent(
   );
 }
 
-/** Persist a frequency when the form no longer collects How often. */
+/**
+ * Persist a frequency when the form no longer collects How often. A role with
+ * no compensation period stores the default a reader falls back to (monthly):
+ * the column is required and is not shown anywhere.
+ */
 export function frequencyFromCompensationPeriod(
-  period: CoreContributorCompensationPeriod,
+  period: CoreContributorCompensationPeriod | null | undefined,
 ): CoreContributorFrequency {
   if (period === 'week') return 'weekly';
-  if (period === 'month') return 'monthly';
   if (period === 'quarter') return 'quarterly';
   if (period === 'year') return 'annually';
-  return 'one_time';
+  if (period === 'one_time') return 'one_time';
+  return 'monthly';
 }
 
 export function addDuration(

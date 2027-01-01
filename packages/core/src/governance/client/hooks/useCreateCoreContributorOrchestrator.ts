@@ -41,7 +41,7 @@ type CreateCoreContributorArg = z.infer<typeof schemaCreateAgreement> & {
   durationUnit: CreateCoreContributorRoleInput['durationUnit'];
   timeCommitmentPercent: number;
   frequency?: CreateCoreContributorRoleInput['frequency'];
-  compensationPeriod: CreateCoreContributorRoleInput['compensationPeriod'];
+  compensationPeriod?: CreateCoreContributorRoleInput['compensationPeriod'];
   payouts: { amount: string; token: string }[];
   responsibilities: { text: string }[];
 };

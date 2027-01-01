@@ -184,3 +184,75 @@ describe('proposal view: core contributor time commitment', () => {
     expect(within(field).getByText('65 %')).toBeTruthy();
   });
 });
+
+describe('proposal view: optional core contributor compensation', () => {
+  const PERIOD = 'core-contributor-compensation-period';
+  const COMPENSATION = 'core-contributor-compensation';
+  const PERIOD_LABEL = messages.CoreContributor.compensationPeriod;
+  const COMPENSATION_LABEL = messages.CoreContributor.compensation;
+
+  it('shows no row for either when the role states neither, and still shows the rest', () => {
+    current.role = {
+      ...role({ percent: 65 }),
+      compensationPeriod: null,
+      payouts: [],
+    };
+    const { container } = renderProposal();
+
+    expect(screen.queryAllByTestId(PERIOD)).toHaveLength(0);
+    expect(screen.queryAllByTestId(COMPENSATION)).toHaveLength(0);
+    expect(screen.queryByText(PERIOD_LABEL)).toBeNull();
+    expect(screen.queryByText(COMPENSATION_LABEL)).toBeNull();
+    // No leftover value either: no period text, no empty list, no "undefined".
+    for (const period of Object.values(messages.CoreContributor.periods)) {
+      expect(screen.queryByText(period)).toBeNull();
+    }
+    expect(container.textContent).not.toMatch(/undefined|null|NaN/);
+    expect(container.querySelectorAll('ul:empty')).toHaveLength(0);
+
+    expect(screen.getByText('Community steward')).toBeTruthy();
+    expect(screen.getByText('65%')).toBeTruthy();
+    expect(screen.getByText('Lead weekly calls')).toBeTruthy();
+    expect(
+      screen.getByText(messages.CoreContributor.responsibilities),
+    ).toBeTruthy();
+  });
+
+  it('shows the expected compensation alone when no period is stated', () => {
+    current.role = { ...role({ percent: 65 }), compensationPeriod: null };
+    renderProposal();
+
+    expect(screen.queryAllByTestId(PERIOD)).toHaveLength(0);
+    expect(screen.queryByText(PERIOD_LABEL)).toBeNull();
+    const compensation = screen.getByTestId(COMPENSATION);
+    expect(within(compensation).getByText(COMPENSATION_LABEL)).toBeTruthy();
+    expect(within(compensation).getByText('900 USDC')).toBeTruthy();
+  });
+
+  it('shows the period alone when no expected compensation is stated', () => {
+    current.role = { ...role({ percent: 65 }), payouts: [] };
+    renderProposal();
+
+    expect(screen.queryAllByTestId(COMPENSATION)).toHaveLength(0);
+    expect(screen.queryByText(COMPENSATION_LABEL)).toBeNull();
+    const period = screen.getByTestId(PERIOD);
+    expect(within(period).getByText(PERIOD_LABEL)).toBeTruthy();
+    expect(
+      within(period).getByText(messages.CoreContributor.periods.month),
+    ).toBeTruthy();
+  });
+
+  it('shows both, as before, for a role that states both', () => {
+    current.role = role({ percent: 65 });
+    renderProposal();
+
+    expect(
+      within(screen.getByTestId(PERIOD)).getByText(
+        messages.CoreContributor.periods.month,
+      ),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByTestId(COMPENSATION)).getByText('900 USDC'),
+    ).toBeTruthy();
+  });
+});
