@@ -16,12 +16,18 @@ const mocks = vi.hoisted(() => ({
   joinMyRsvpLive: vi.fn(),
   getRsvpCalendarFile: vi.fn(),
   getRsvpExport: vi.fn(),
+  setMyRsvpEmail: vi.fn(),
+  openRsvpEmailLink: vi.fn(),
   verifyPrivyAuthToken: vi.fn(),
 }));
-const { sendRsvpEmailLater } = vi.hoisted(() => ({
+const { sendRsvpEmailLater, sendRsvpEmailLink } = vi.hoisted(() => ({
   sendRsvpEmailLater: vi.fn(),
+  sendRsvpEmailLink: vi.fn(),
 }));
-vi.mock('@web/lib/rsvp-email', () => ({ sendRsvpEmailLater }));
+vi.mock('@web/lib/rsvp-email', () => ({
+  sendRsvpEmailLater,
+  sendRsvpEmailLink,
+}));
 
 // The real limiter pieces, without the whole server barrel.
 vi.mock('@hypha-platform/core/server', async () => ({
@@ -44,6 +50,8 @@ import {
   PATCH as patchMine,
   PUT as putMine,
 } from '../me/route';
+import { POST as postEmail } from '../me/email/route';
+import { POST as postConfirmation } from '../email-confirmation/route';
 
 const context = { params: Promise.resolve({ eventSlug: 'episode' }) };
 /** The token stands for the account, so each test can use an account of its own. */
@@ -323,4 +331,111 @@ describe('/api/v1/rsvp/[eventSlug]/me', () => {
       'personal-data-sentinel',
     );
   });
+});
+
+describe('POST /api/v1/rsvp/[eventSlug]/me/email', () => {
+  it('needs a sign-in', async () => {
+    expect((await postEmail(request(null, '{}'), context)).status).toBe(401);
+    expect(mocks.setMyRsvpEmail).not.toHaveBeenCalled();
+  });
+
+  it('acts for the account of the token, and sends the link itself', async () => {
+    mocks.setMyRsvpEmail.mockResolvedValue({ ok: true, value: {} });
+    const body = { email: 'other@example.test', sub: 'did:privy:x' };
+    const res = await postEmail(
+      request('choice', JSON.stringify(body)),
+      context,
+    );
+    expect(res.status).toBe(200);
+    const [guest, { send }] = mocks.setMyRsvpEmail.mock.calls[0]!;
+    expect(guest).toEqual({
+      eventSlug: 'episode',
+      sub: 'did:privy:choice',
+      body,
+    });
+    await send({ token: 't' });
+    expect(sendRsvpEmailLink).toHaveBeenCalledWith('episode', { token: 't' });
+  });
+
+  it('gives one address three links an hour, whoever asks', async () => {
+    mocks.setMyRsvpEmail.mockImplementation(async (_guest, { takeSlot }) =>
+      (await takeSlot('rsvp.email:hash-a'))
+        ? { ok: true, value: {} }
+        : { ok: false, error: 'email_link_limit' },
+    );
+    const statuses = [];
+    for (const account of ['l1', 'l2', 'l3', 'l4'])
+      statuses.push((await postEmail(request(account, '{}'), context)).status);
+    expect(statuses).toEqual([200, 200, 200, 429]);
+  });
+
+  it('shares the write limit of the RSVP', async () => {
+    mocks.saveMyRsvp.mockResolvedValue({ ok: true, value: {} });
+    for (let n = 0; n < 10; n += 1)
+      await putMine(request('shared', '{}'), context);
+    expect((await postEmail(request('shared', '{}'), context)).status).toBe(
+      429,
+    );
+    expect(mocks.setMyRsvpEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/v1/rsvp/[eventSlug]/email-confirmation', () => {
+  const guest = { eventSlug: 'episode', sub: 'sub-sentinel' };
+  const shown = {
+    ok: true,
+    title: 'Episode',
+    email: 'other@example.test',
+    contactConsent: false,
+  };
+  const press = (body: unknown) =>
+    postConfirmation(request(null, JSON.stringify(body)));
+
+  it('needs no sign-in, and sends the event email only once confirmed', async () => {
+    mocks.openRsvpEmailLink.mockResolvedValue({
+      ...shown,
+      state: 'ready',
+      guest,
+    });
+    const opened = await press({ token: 't', lang: 'pt' });
+    expect(opened.status).toBe(200);
+    expect(opened.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(await opened.json()).toEqual({
+      ...shown,
+      state: 'ready',
+      eventSlug: 'episode',
+    });
+    expect(mocks.openRsvpEmailLink).toHaveBeenLastCalledWith(
+      { token: 't', lang: 'pt', confirm: false },
+      { db: 'db-sentinel' },
+    );
+    expect(sendRsvpEmailLater).not.toHaveBeenCalled();
+
+    mocks.openRsvpEmailLink.mockResolvedValue({
+      ...shown,
+      state: 'done',
+      guest,
+    });
+    const confirmed = await press({ token: 't', confirm: true });
+    expect(JSON.stringify(await confirmed.json())).not.toContain(
+      'sub-sentinel',
+    );
+    expect(sendRsvpEmailLater.mock.calls[0]![1]).toEqual(guest);
+  });
+
+  it('says why a link does not work', async () => {
+    mocks.openRsvpEmailLink.mockResolvedValue({ ok: false, reason: 'expired' });
+    const res = await press({ token: 't', confirm: true });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ ok: false, reason: 'expired' });
+    expect(sendRsvpEmailLater).not.toHaveBeenCalled();
+  });
+
+  it.each([null, {}, { token: 1 }, { token: 'x'.repeat(4001) }])(
+    'refuses a body without a token (case %#)',
+    async (body) => {
+      expect((await press(body)).status).toBe(400);
+      expect(mocks.openRsvpEmailLink).not.toHaveBeenCalled();
+    },
+  );
 });

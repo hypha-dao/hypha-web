@@ -28,6 +28,9 @@ const found = (over: object = {}) => ({
   firstName: 'Ada',
   lastName: 'Example',
   email: 'ada@example.test',
+  emailSource: 'account',
+  emailConfirmedAt: null,
+  emailLinkNonce: null,
   attendance: 'live',
   contactConsentAt: null,
   participantsConsentAt: null,
@@ -67,7 +70,11 @@ describe('getRsvpExport', () => {
   it('gives an organiser every RSVP, also once the event is closed', async () => {
     mocks.listRsvpsForExport.mockResolvedValue([
       found({ isNew: true, referrer: 'bob', referrerSlug: 'bob b' }),
-      found({ firstName: 'Eve' }),
+      found({
+        firstName: 'Eve',
+        email: null,
+        emailLinkNonce: 'nonce-sentinel',
+      }),
       found({ firstName: 'Kim', hasProfile: false, profileSlug: null }),
     ]);
     const result = await run();
@@ -82,6 +89,8 @@ describe('getRsvpExport', () => {
     expect(lines[1]).toContain('"new"');
     expect(lines[2]).toContain('"existing"');
     expect(lines[3]).toContain('"no profile yet"');
+    expect(lines[2]).toContain('"waiting for confirmation"');
+    expect(lines.join()).not.toContain('nonce-sentinel');
   });
 
   it.each([

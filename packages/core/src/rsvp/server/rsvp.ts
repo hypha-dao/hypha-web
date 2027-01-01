@@ -5,6 +5,7 @@ import type {
 } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
 import { findPrivyVerifiedEmail } from '../../common/server/privy-verified-email';
+import { RSVP_EMAIL_LINK_SECONDS } from '../../common/server/sign-rsvp-email-jwt';
 import {
   localiseRsvpForm,
   pickRsvpLang,
@@ -15,6 +16,7 @@ import type {
   MyRsvp,
   PublicRsvpEvent,
   RsvpCalendar,
+  RsvpEmailStatus,
   RsvpErrorCode,
   RsvpEventState,
   RsvpIssue,
@@ -31,6 +33,7 @@ import {
   ensureReferralCode,
   linkRsvpsToPerson,
   upsertRsvpRegistration,
+  type UpsertRsvpInput,
 } from './mutations';
 import {
   findReferrerPersonId,
@@ -168,6 +171,21 @@ async function tryLinkRsvps(
   }
 }
 
+export function emailStatusOf(
+  registration: Pick<
+    RsvpRegistration,
+    'email' | 'emailSource' | 'emailLinkNonce' | 'emailLinkSentAt'
+  >,
+  now: Date,
+): RsvpEmailStatus {
+  const { email, emailSource, emailLinkNonce, emailLinkSentAt } = registration;
+  if (email) return emailSource === 'confirmed' ? 'confirmed' : 'account';
+  if (!emailLinkNonce) return 'none';
+  const endsAt =
+    (emailLinkSentAt?.getTime() ?? 0) + RSVP_EMAIL_LINK_SECONDS * 1000;
+  return endsAt > now.getTime() ? 'waiting' : 'expired';
+}
+
 async function toMyRsvp(
   event: RsvpEvent,
   registration: RsvpRegistration | null,
@@ -191,6 +209,7 @@ async function toMyRsvp(
     ...account,
     registration: {
       email: registration.email,
+      emailStatus: emailStatusOf(registration, new Date()),
       firstName: registration.firstName,
       lastName: registration.lastName,
       attendance: registration.attendance,
@@ -264,6 +283,34 @@ export async function joinMyRsvpLive(
 }
 
 /**
+ * The sign-in's address for this save, and what it does to a saved one. An RSVP needs none: a
+ * wallet sign-in has no address, and another one comes later, through its own link.
+ */
+async function emailForSave(
+  sub: string,
+  choice: 'account' | 'other' | undefined,
+  existing: RsvpRegistration | null,
+): Promise<Pick<UpsertRsvpInput, 'email' | 'emailChange'> | null> {
+  // What is saved stays until the link to the other one is sent (`setMyRsvpEmail`).
+  if (choice === 'other') return { email: null, emailChange: 'keep' };
+  // A page from before this choice, or a guest who did not touch it.
+  const untouched = choice === undefined && existing !== null;
+  if (untouched && existing.emailSource !== 'account')
+    return { email: null, emailChange: 'keep' };
+
+  const account = await findPrivyVerifiedEmail(sub);
+  if (account.ok && (account.email || !untouched))
+    return {
+      email: account.email,
+      emailChange: untouched ? 'refresh' : 'account',
+    };
+  // A guest already registered can always change the RSVP: the stored email was verified too.
+  return existing?.emailSource === 'account'
+    ? { email: null, emailChange: 'keep' }
+    : null;
+}
+
+/**
  * Save the account's RSVP, new or repeated. `sub` must come from a verified token; the email is
  * read from that account, never from the body. A closed or past event takes no new RSVP, but a
  * guest who has one can still change it, so a consent can always be withdrawn. When the event
@@ -326,11 +373,8 @@ async function trySaveMyRsvp(
     : [person?.name?.trim(), person?.surname?.trim()];
   if (!firstName) return fail('name_required');
 
-  const account = await findPrivyVerifiedEmail(sub);
-  // A guest already registered can always change the RSVP: the stored email was verified too.
-  const email = (account.ok && account.email) || existing?.email;
-  if (!email)
-    return fail(account.ok ? 'email_required' : 'account_lookup_failed');
+  const address = await emailForSave(sub, input.emailChoice, existing);
+  if (!address) return fail('account_lookup_failed');
 
   const referrerPersonId = input.ref
     ? await findReferrerPersonId({ ref: input.ref }, { db })
@@ -348,7 +392,7 @@ async function trySaveMyRsvp(
       input: {
         sub,
         personId: person?.id ?? null,
-        email,
+        ...address,
         firstName,
         lastName: lastName || null,
         attendance: input.attendance,

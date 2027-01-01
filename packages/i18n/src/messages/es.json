@@ -7245,8 +7245,8 @@
     "member": "¿Ya eres miembro de Hypha?",
     "signIn": "Iniciar sesión",
     "signInAgain": "Iniciar sesión de nuevo",
-    "signInOther": "Iniciar sesión de otra forma",
     "signedInAs": "Sesión iniciada como {email}.",
+    "signedIn": "Has iniciado sesión.",
     "signOut": "Cerrar sesión",
     "submit": "Cuenten conmigo",
     "saveChanges": "Guardar cambios",
@@ -7270,6 +7270,14 @@
       "recording": "Quiero recibir la grabación",
       "both": "Ambas"
     },
+    "emailChoice": {
+      "label": "Correo para recibir los mensajes del evento",
+      "useAccount": "Usar el correo de mi cuenta de Hypha",
+      "signedOut": "Usaremos el correo con el que inicies sesión.",
+      "linkHelp": "Enviaremos un enlace a esta dirección para confirmarla.",
+      "noAccountEmail": "Tu cuenta no tiene correo. Dinos adónde enviar los correos del evento y mandaremos allí un enlace para confirmarlo.",
+      "invalid": "Escribe una dirección de correo válida."
+    },
     "consents": {
       "contact": "Hypha puede enviarme correos sobre próximos eventos y novedades. Puedo darme de baja en cualquier momento."
     },
@@ -7284,6 +7292,45 @@
       "joinLive": "¿Prefieres entrar en directo? ¡Consigue el enlace!",
       "noLink": "El enlace para entrar aparecerá aquí antes del evento.",
       "edit": "Cambiar mis respuestas"
+    },
+    "savedEmail": {
+      "sentTo": "Los correos del evento van a {email}.",
+      "change": "Cambiar",
+      "title": "¿Adónde enviamos los correos del evento?",
+      "help": "Enviaremos un enlace a la dirección para confirmarla. Hasta entonces no recibirás los correos del evento.",
+      "expired": "El enlace que enviamos caducó. Escribe otra vez la dirección para recibir uno nuevo. Hasta entonces no recibirás los correos del evento.",
+      "recording": "También necesitas un correo para recibir la grabación.",
+      "send": "Enviar el enlace",
+      "waitingTitle": "Confirma tu correo",
+      "waiting": "Enviamos un enlace a {email}. Ábrelo y pulsa «Confirmar» para empezar a recibir los correos del evento. Si no lo encuentras, revisa la carpeta de spam.",
+      "waitingUnknown": "Enviamos un enlace a la dirección que indicaste. Ábrelo y pulsa «Confirmar» para empezar a recibir los correos del evento. Si no lo encuentras, revisa la carpeta de spam.",
+      "again": "Enviar de nuevo",
+      "another": "Usar otro correo",
+      "newLink": "Pedir un enlace nuevo",
+      "useAccount": "Usar el correo de mi cuenta ({email})",
+      "errors": {
+        "invalid_email": "Escribe una dirección de correo válida.",
+        "email_link_too_soon": "Espera un minuto antes de pedir otro enlace.",
+        "email_link_limit": "Por ahora no podemos enviar más enlaces. Inténtalo de nuevo mañana o contacta con soporte.",
+        "email_link_max": "Has alcanzado el límite de enlaces para esta inscripción. Contacta con soporte.",
+        "email_link_not_sent": "No pudimos enviar el enlace. Inténtalo de nuevo."
+      }
+    },
+    "confirmEmail": {
+      "title": "Confirma tu correo",
+      "loading": "Comprobando el enlace…",
+      "question": "¿Enviar los correos sobre «{title}» a {email}?",
+      "consent": "Esto incluye también los correos de Hypha sobre próximos eventos y novedades, como se aceptó en el formulario.",
+      "confirm": "Confirmar",
+      "doneTitle": "Tu correo está confirmado",
+      "done": "Los correos sobre «{title}» llegarán a {email}.",
+      "eventPage": "Ir a la página del evento",
+      "expiredTitle": "Este enlace caducó",
+      "expired": "Abre la página del evento y pide un enlace nuevo.",
+      "invalidTitle": "Este enlace ya no funciona",
+      "invalid": "Puede que lo haya reemplazado uno más reciente. Puedes pedir un enlace nuevo en la página del evento.",
+      "failedTitle": "Algo salió mal",
+      "failed": "Vuelve a abrir el enlace dentro de un momento."
     },
     "time": {
       "event": "Hora del evento: {date}"
@@ -7307,7 +7354,12 @@
       "recordingOnly": "¿Prefieres entrar en directo? Consigue el enlace en la página del evento.",
       "page": "Ver la página del evento o cambiar tus respuestas",
       "questions": "¿Preguntas? Escribe a {email}",
-      "rights": "© Hypha. Todos los derechos reservados."
+      "rights": "© Hypha. Todos los derechos reservados.",
+      "linkSubject": "Confirma tu correo: {title}",
+      "linkIntro": "Alguien, esperamos que tú, pidió recibir los correos sobre «{title}» en esta dirección.",
+      "linkButton": "Confirmar mi correo",
+      "linkCopy": "O copia este enlace en tu navegador:",
+      "linkIgnore": "El enlace funciona durante 3 días. Si no lo pediste, puedes ignorar este correo."
     },
     "account": {
       "creating": "Terminando tu cuenta…",
@@ -7319,13 +7371,14 @@
       "readyHelp": "Puedes usarla cuando quieras.",
       "open": "Abrir Hypha",
       "errors": {
-        "email_taken": "Ya existe una cuenta de Hypha con este correo. Inicia sesión con el método que usaste la primera vez y confirma tu lugar de nuevo.",
         "wallet_mismatch": "Este correo pertenece a una cuenta de Hypha con otra wallet. Contacta con soporte y lo resolvemos contigo.",
         "wallet_taken": "Esta wallet ya pertenece a otra cuenta de Hypha. Contacta con soporte y lo resolvemos contigo.",
-        "email_required": "Tu cuenta no tiene una dirección de correo que podamos usar, y tu perfil de Hypha necesita una. Todavía no puedes añadir una a esta cuenta. Inicia sesión con una dirección de correo y confirma tu lugar de nuevo.",
         "unauthorized": "Tu sesión ha caducado. Inicia sesión de nuevo para terminar.",
         "later": "Está tardando más de lo habitual. Inténtalo ahora o vuelve a esta página más tarde."
-      }
+      },
+      "emailTaken": "Tu lugar está guardado y los correos del evento llegarán a esta dirección. Este correo ya tiene un perfil de Hypha creado con otro inicio de sesión, así que esta inscripción no está vinculada a él.",
+      "emailTakenOther": "Tu lugar está guardado. El correo de tu cuenta ya tiene un perfil de Hypha creado con otro inicio de sesión, así que esta inscripción no está vinculada a él.",
+      "noEmail": "Tu lugar está guardado. Si además quieres un perfil de Hypha, puedes crearlo en Hypha."
     },
     "errors": {
       "required": "Completa este campo.",
@@ -7337,7 +7390,6 @@
       "event_not_found": "Este evento ya no está disponible.",
       "invalid_rsvp": "Algunas respuestas no se pudieron guardar. Revísalas y envíalo de nuevo.",
       "name_required": "Dinos tu nombre y apellido.",
-      "email_required": "Tu cuenta no tiene una dirección de correo que podamos usar, y necesitamos una para enviarte los correos del evento. Todavía no puedes añadir una a esta cuenta. Para inscribirte ahora, inicia sesión con una dirección de correo. Puede ser una cuenta de Hypha distinta. Conservamos tus respuestas.",
       "account_lookup_failed": "No pudimos leer tu cuenta en este momento. Conservamos tus respuestas, envíalas de nuevo en un momento.",
       "unauthorized": "Tu sesión ha caducado. Inicia sesión de nuevo. Conservamos tus respuestas.",
       "rate_limited": "Demasiados intentos. Espera {seconds} segundos e inténtalo de nuevo. Conservamos tus respuestas.",

@@ -115,7 +115,7 @@
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   column-gap: 12px;
 }
-.rsvp :where(input[type='text'], textarea) {
+.rsvp :where(input[type='text'], input[type='email'], textarea) {
   display: block;
   width: 100%;
   min-height: 46px;
@@ -127,6 +127,18 @@
   color: inherit;
   /* 16px: below that, phones zoom in on focus. */
   font: 400 16px/1.4 var(--_font);
+}
+/* Only the address of the sign-in, which is shown but not typed. */
+.rsvp input[type='email']:disabled {
+  opacity: 0.7;
+}
+.rsvp-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 14.5px;
+  cursor: pointer;
 }
 .rsvp textarea {
   resize: vertical;
@@ -239,6 +251,7 @@
   opacity: 0.75;
 }
 .rsvp-link {
+  text-align: start;
   min-height: 24px;
   border: 0;
   padding: 0;

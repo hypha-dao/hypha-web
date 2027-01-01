@@ -16,6 +16,7 @@ import {
   CORE_CONTRIBUTOR_UPDATE_LIMITS,
   PROPOSAL_DRAFT_LIMITS,
   RSVP_WRITE_LIMITS,
+  RSVP_EMAIL_LINK_LIMITS,
   PROFILE_CREATE_LIMITS,
   OPERATION_PREPARE_MINUTE,
   asWriteRateLimiter,
@@ -358,6 +359,18 @@ export function rsvpWriteWindows(
       ruleId: env.WRITE_RATE_RULE_RSVP_WRITE_HOUR,
       window: hour!,
     },
+  ];
+}
+
+/**
+ * The two windows of links to one address (#3153). Always counted in memory: a firewall rule covers
+ * at most 10 minutes. What holds across instances is the limit of each RSVP, in the database.
+ */
+export function rsvpEmailLinkWindows(): FirewallWindow[] {
+  const [hour, day] = RSVP_EMAIL_LINK_LIMITS;
+  return [
+    { name: 'rsvp-email-link-hour', ruleId: undefined, window: hour! },
+    { name: 'rsvp-email-link-day', ruleId: undefined, window: day! },
   ];
 }
 

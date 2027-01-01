@@ -7228,8 +7228,8 @@
     "member": "Déjà membre de Hypha ?",
     "signIn": "Se connecter",
     "signInAgain": "Se reconnecter",
-    "signInOther": "Se connecter autrement",
     "signedInAs": "Connecté avec {email}.",
+    "signedIn": "Vous êtes connecté.",
     "signOut": "Se déconnecter",
     "submit": "Je participe",
     "saveChanges": "Enregistrer les modifications",
@@ -7253,6 +7253,14 @@
       "recording": "Je veux recevoir l’enregistrement",
       "both": "Les deux"
     },
+    "emailChoice": {
+      "label": "E-mail pour recevoir les messages de l’événement",
+      "useAccount": "Utiliser l’e-mail de mon compte Hypha",
+      "signedOut": "Nous utiliserons l’e-mail avec lequel vous vous connectez.",
+      "linkHelp": "Nous enverrons un lien à cette adresse pour la confirmer.",
+      "noAccountEmail": "Votre compte n’a pas d’e-mail. Dites-nous où envoyer les e-mails de l’événement : nous y enverrons un lien de confirmation.",
+      "invalid": "Saisissez une adresse e-mail valide."
+    },
     "consents": {
       "contact": "Hypha peut m’envoyer des e-mails sur ses prochains événements et ses actualités. Je peux me désabonner à tout moment."
     },
@@ -7267,6 +7275,45 @@
       "joinLive": "Finalement, envie de participer en direct ? Obtenez le lien !",
       "noLink": "Le lien pour participer apparaîtra ici avant l’événement.",
       "edit": "Modifier mes réponses"
+    },
+    "savedEmail": {
+      "sentTo": "Les e-mails de l’événement sont envoyés à {email}.",
+      "change": "Modifier",
+      "title": "Où devons-nous envoyer les e-mails de l’événement ?",
+      "help": "Nous enverrons un lien à l’adresse pour la confirmer. D’ici là, vous ne recevez pas les e-mails de l’événement.",
+      "expired": "Le lien envoyé a expiré. Saisissez à nouveau l’adresse pour en recevoir un autre. D’ici là, vous ne recevez pas les e-mails de l’événement.",
+      "recording": "Il vous faut aussi un e-mail pour recevoir l’enregistrement.",
+      "send": "Envoyer le lien",
+      "waitingTitle": "Confirmez votre e-mail",
+      "waiting": "Nous avons envoyé un lien à {email}. Ouvrez-le et appuyez sur « Confirmer » pour commencer à recevoir les e-mails de l’événement. Si vous ne le trouvez pas, regardez dans vos spams.",
+      "waitingUnknown": "Nous avons envoyé un lien à l’adresse indiquée. Ouvrez-le et appuyez sur « Confirmer » pour commencer à recevoir les e-mails de l’événement. Si vous ne le trouvez pas, regardez dans vos spams.",
+      "again": "Renvoyer le lien",
+      "another": "Utiliser un autre e-mail",
+      "newLink": "Demander un nouveau lien",
+      "useAccount": "Utiliser l’e-mail de mon compte ({email})",
+      "errors": {
+        "invalid_email": "Saisissez une adresse e-mail valide.",
+        "email_link_too_soon": "Attendez une minute avant de demander un autre lien.",
+        "email_link_limit": "Nous ne pouvons pas envoyer d’autres liens pour le moment. Réessayez demain ou contactez l’assistance.",
+        "email_link_max": "Vous avez atteint la limite de liens pour cette inscription. Veuillez contacter l’assistance.",
+        "email_link_not_sent": "Le lien n’a pas pu être envoyé. Veuillez réessayer."
+      }
+    },
+    "confirmEmail": {
+      "title": "Confirmez votre e-mail",
+      "loading": "Vérification du lien…",
+      "question": "Envoyer les e-mails concernant « {title} » à {email} ?",
+      "consent": "Cela couvre aussi les e-mails de Hypha sur ses prochains événements et ses actualités, comme accepté dans le formulaire.",
+      "confirm": "Confirmer",
+      "doneTitle": "Votre e-mail est confirmé",
+      "done": "Les e-mails concernant « {title} » seront envoyés à {email}.",
+      "eventPage": "Aller à la page de l’événement",
+      "expiredTitle": "Ce lien a expiré",
+      "expired": "Ouvrez la page de l’événement et demandez un nouveau lien.",
+      "invalidTitle": "Ce lien ne fonctionne plus",
+      "invalid": "Il a peut-être été remplacé par un lien plus récent. Vous pouvez en demander un nouveau sur la page de l’événement.",
+      "failedTitle": "Une erreur s’est produite",
+      "failed": "Rouvrez le lien dans un instant."
     },
     "time": {
       "event": "Heure de l’événement : {date}"
@@ -7290,7 +7337,12 @@
       "recordingOnly": "Finalement, envie de participer en direct ? Obtenez le lien sur la page de l’événement.",
       "page": "Voir la page de l’événement ou modifier vos réponses",
       "questions": "Des questions ? Écrivez à {email}",
-      "rights": "© Hypha. Tous droits réservés."
+      "rights": "© Hypha. Tous droits réservés.",
+      "linkSubject": "Confirmez votre e-mail : {title}",
+      "linkIntro": "Quelqu’un, vous sans doute, a demandé à recevoir les e-mails concernant « {title} » à cette adresse.",
+      "linkButton": "Confirmer mon e-mail",
+      "linkCopy": "Ou copiez ce lien dans votre navigateur :",
+      "linkIgnore": "Le lien fonctionne pendant 3 jours. Si vous n’avez rien demandé, vous pouvez ignorer cet e-mail."
     },
     "account": {
       "creating": "Finalisation de votre compte…",
@@ -7302,13 +7354,14 @@
       "readyHelp": "Vous pouvez l’utiliser quand vous voulez.",
       "open": "Ouvrir Hypha",
       "errors": {
-        "email_taken": "Un compte Hypha existe déjà avec cet e-mail. Connectez-vous avec la méthode utilisée la première fois, puis confirmez à nouveau votre place.",
         "wallet_mismatch": "Cet e-mail appartient à un compte Hypha avec un autre wallet. Contactez l’assistance pour que nous réglions cela avec vous.",
         "wallet_taken": "Ce wallet appartient déjà à un autre compte Hypha. Contactez l’assistance pour que nous réglions cela avec vous.",
-        "email_required": "Votre compte n’a pas d’adresse e-mail que nous puissions utiliser, et votre profil Hypha en a besoin. Vous ne pouvez pas encore en ajouter une à ce compte. Connectez-vous plutôt avec une adresse e-mail, puis confirmez à nouveau votre place.",
         "unauthorized": "Votre session a expiré. Reconnectez-vous pour terminer.",
         "later": "Cela prend plus de temps que d’habitude. Réessayez maintenant ou revenez sur cette page plus tard."
-      }
+      },
+      "emailTaken": "Votre place est enregistrée et les e-mails de l’événement arriveront à cette adresse. Cet e-mail a déjà un profil Hypha créé avec un autre mode de connexion : cette inscription n’y est donc pas liée.",
+      "emailTakenOther": "Votre place est enregistrée. L’e-mail de votre compte a déjà un profil Hypha créé avec un autre mode de connexion : cette inscription n’y est donc pas liée.",
+      "noEmail": "Votre place est enregistrée. Si vous souhaitez aussi un profil Hypha, vous pouvez le créer dans Hypha."
     },
     "errors": {
       "required": "Veuillez remplir ce champ.",
@@ -7320,7 +7373,6 @@
       "event_not_found": "Cet événement n’est plus disponible.",
       "invalid_rsvp": "Certaines réponses n’ont pas pu être enregistrées. Vérifiez-les et renvoyez-les.",
       "name_required": "Indiquez votre prénom et votre nom.",
-      "email_required": "Votre compte n’a pas d’adresse e-mail que nous puissions utiliser, et il nous en faut une pour vous envoyer les e-mails de l’événement. Vous ne pouvez pas encore en ajouter une à ce compte. Pour vous inscrire maintenant, connectez-vous plutôt avec une adresse e-mail. Il peut s’agir d’un compte Hypha distinct. Vos réponses sont conservées.",
       "account_lookup_failed": "Nous n’avons pas pu lire votre compte pour l’instant. Vos réponses sont conservées, renvoyez-les dans un moment.",
       "unauthorized": "Votre session a expiré. Reconnectez-vous. Vos réponses sont conservées.",
       "rate_limited": "Trop de tentatives. Attendez {seconds} secondes et réessayez. Vos réponses sont conservées.",

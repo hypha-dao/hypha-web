@@ -30,6 +30,10 @@ export type RsvpEventStatus = (typeof RSVP_EVENT_STATUSES)[number];
 export const RSVP_ATTENDANCES = ['live', 'recording', 'both'] as const;
 export type RsvpAttendance = (typeof RSVP_ATTENDANCES)[number];
 
+/** `account`: from the sign-in. `confirmed`: another address, proven with the link sent to it. */
+export const RSVP_EMAIL_SOURCES = ['account', 'confirmed'] as const;
+export type RsvpEmailSource = (typeof RSVP_EMAIL_SOURCES)[number];
+
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
 export const rsvpEvents = pgTable(
@@ -98,8 +102,20 @@ export const rsvpRegistrations = pgTable(
     personId: integer('person_id').references(() => people.id, {
       onDelete: 'set null',
     }),
-    /** From the verified account, never from the request. */
-    email: text('email').notNull(),
+    /**
+     * Where the event emails go, encrypted by the app (`encryptPersonalData` in core). Only an
+     * address the guest proved to own, never one they only typed. Null until there is one.
+     */
+    email: text('email'),
+    emailSource: text('email_source')
+      .$type<RsvpEmailSource>()
+      .default('account'),
+    /** When the link sent to another address was used. */
+    emailConfirmedAt: timestamptz('email_confirmed_at'),
+    /** Names the only link that works. Null when none is waiting. The address is in the link. */
+    emailLinkNonce: text('email_link_nonce'),
+    emailLinkSentAt: timestamptz('email_link_sent_at'),
+    emailLinkCount: integer('email_link_count').notNull().default(0),
     firstName: text('first_name').notNull(),
     /** Optional: the form may ask only for the first name. */
     lastName: text('last_name'),
@@ -139,6 +155,12 @@ export const rsvpRegistrations = pgTable(
     check(
       'rsvp_registrations_attendance_check',
       sql`${table.attendance} IN (${sqlLiteralList(RSVP_ATTENDANCES)})`,
+    ),
+    check(
+      'rsvp_registrations_email_source_check',
+      sql`${table.emailSource} IS NULL OR (${table.email} IS NOT NULL AND ${
+        table.emailSource
+      } IN (${sqlLiteralList(RSVP_EMAIL_SOURCES)}))`,
     ),
   ],
 ).enableRLS();

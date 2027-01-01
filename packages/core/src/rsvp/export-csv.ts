@@ -5,7 +5,12 @@ import type { RsvpAnswers, RsvpAttendanceOption } from './types';
 export type RsvpExportRow = {
   firstName: string;
   lastName: string | null;
-  email: string;
+  /** Null until the guest proved an address. */
+  email: string | null;
+  emailSource: 'account' | 'confirmed' | null;
+  emailConfirmedAt: Date | null;
+  /** A link to another address was sent and not used. */
+  emailWaiting: boolean;
   /** Null when the guest has no Hypha profile yet. */
   profileUrl: string | null;
   member: 'new' | 'existing' | 'no profile yet';
@@ -37,6 +42,22 @@ const cell = (value: string | number | null): string =>
     ? String(value)
     : (value ?? '').replace(FORMULA_START, "$1$2'")
   ).replace(/"/g, '""')}"`;
+
+const emailSource = (row: RsvpExportRow) =>
+  row.email
+    ? row.emailSource === 'confirmed'
+      ? 'confirmed for this event'
+      : 'account'
+    : row.emailWaiting
+    ? 'waiting for confirmation'
+    : 'none';
+
+/** Agreed to emails, for the address there is: not before that address was proven. */
+function contactConsentAt(row: RsvpExportRow): Date | null {
+  const { email, contactConsentAt: agreed, emailConfirmedAt: proven } = row;
+  if (!email || !agreed) return null;
+  return proven && proven > agreed ? proven : agreed;
+}
 
 const yesNo = (consentAt: Date | null) => (consentAt ? 'yes' : 'no');
 
@@ -73,19 +94,32 @@ export function rsvpExportCsv(
       .join(' | ');
   };
 
+  const perEmail = new Map<string, number>();
+  for (const { email } of rows)
+    if (email)
+      perEmail.set(
+        email.toLowerCase(),
+        (perEmail.get(email.toLowerCase()) ?? 0) + 1,
+      );
+  /** One person with two accounts, probably. They are never merged. */
+  const isShared = ({ email }: RsvpExportRow) =>
+    email !== null && perEmail.get(email.toLowerCase())! > 1;
+
   const columns: [string, (row: RsvpExportRow) => string | number | null][] = [
     ['First name', (row) => row.firstName],
     ['Last name', (row) => row.lastName],
     ['Email', (row) => row.email],
+    ['Email source', emailSource],
+    ['Same email as another RSVP', (row) => (isShared(row) ? 'yes' : 'no')],
     ['Hypha profile', (row) => row.profileUrl],
     ['Hypha member', (row) => row.member],
     ['Attendance', (row) => row.attendance],
     // In short, `Rsvp.consents.contact` of the page's texts.
     [
       'Agrees to emails from Hypha about events and news',
-      (row) => yesNo(row.contactConsentAt),
+      (row) => yesNo(contactConsentAt(row)),
     ],
-    ['Agreed to emails on (UTC)', (row) => utc(row.contactConsentAt)],
+    ['Agreed to emails on (UTC)', (row) => utc(contactConsentAt(row))],
     ...(participantsConsent
       ? ([
           [

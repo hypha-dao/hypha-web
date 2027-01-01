@@ -86,7 +86,7 @@ export function rsvpAnswersSchema(questions: readonly RsvpQuestion[]) {
 
 /**
  * The body of `PUT /api/v1/rsvp/[eventSlug]/me`. Other top-level keys are dropped, `email`
- * included: the server reads it from the verified account.
+ * included: the server reads it from the verified account, or gets it from a confirmed link.
  */
 export function rsvpBodySchema(questions: readonly RsvpQuestion[]) {
   return z.object({
@@ -100,6 +100,11 @@ export function rsvpBodySchema(questions: readonly RsvpQuestion[]) {
     answers: rsvpAnswersSchema(questions).default({}),
     contactConsent: z.boolean().default(false),
     participantsConsent: z.boolean().default(false),
+    /**
+     * Where the event emails go: the sign-in's address, or another one, sent on its own to
+     * `/me/email`. Left out, a saved RSVP keeps what it has and a new one takes the sign-in's.
+     */
+    emailChoice: z.enum(['account', 'other']).optional(),
     /** The language the guest saw the form in. */
     lang: tracking(20),
     ref: tracking(100),
@@ -112,6 +117,18 @@ export const joinLiveBodySchema = z
   .object({ attendance: z.literal('both') })
   .strict();
 
+/** The body of `POST /api/v1/rsvp/[eventSlug]/me/email`. */
+export const rsvpEmailBodySchema = z.union([
+  z.object({ use: z.literal('account') }).strict(),
+  z
+    .object({
+      email: z.string().trim().toLowerCase().max(254).email(),
+    })
+    .strict(),
+]);
+
+export type RsvpEmailInput = { use: 'account' } | { email: string };
+
 /** What the page sends. */
 export type RsvpBodyInput = {
   formVersion: string;
@@ -121,6 +138,7 @@ export type RsvpBodyInput = {
   answers?: RsvpAnswers;
   contactConsent?: boolean;
   participantsConsent?: boolean;
+  emailChoice?: 'account' | 'other';
   lang?: string;
   ref?: string;
   utm?: {
