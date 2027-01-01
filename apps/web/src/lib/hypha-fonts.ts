@@ -15,6 +15,11 @@ import localFont from 'next/font/local';
  * Same pairing as https://io.hypha.earth/website.
  *
  * `unicode-range` is inlined: next/font only accepts literal loader options.
+ *
+ * Only Manrope and Sora are preloaded: every first screen is set in them.
+ * The other nine files (code face, the two Energy families) are still
+ * declared, so the browser fetches one when text on the page uses it. As
+ * preloads they were fetched on every first visit, ahead of the scripts.
  */
 
 export const manrope = localFont({
@@ -59,6 +64,7 @@ export const ibmPlexMono = localFont({
     },
   ],
   display: 'swap',
+  preload: false,
   variable: '--font-code-face',
   declarations: [
     {
@@ -99,6 +105,7 @@ export const hankenGrotesk = localFont({
     },
   ],
   display: 'swap',
+  preload: false,
   variable: '--font-hanken',
   declarations: [
     {
@@ -124,6 +131,7 @@ export const spaceMono = localFont({
     },
   ],
   display: 'swap',
+  preload: false,
   variable: '--font-space-mono',
   declarations: [
     {
