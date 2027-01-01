@@ -62,8 +62,9 @@ export function revalidateSpaceQuests(spaceSlug: string) {
   );
 }
 
+/** The key `useDocumentBySlug` reads under: the document route, no trailing slash. */
 export function documentBySlugSwrKey(documentSlug: string) {
-  return [`/api/v1/documents/${encodeURIComponent(documentSlug)}/`];
+  return [`/api/v1/documents/${encodeURIComponent(documentSlug)}`];
 }
 
 /**

@@ -24,7 +24,22 @@ describe('useDocumentBySlug', () => {
     renderToStaticMarkup(createElement(Probe));
 
     expect(useSWR.mock.calls[0]?.[0]).toEqual([
-      '/api/v1/documents/why%3F-part-%231%2F2-100%25/',
+      '/api/v1/documents/why%3F-part-%231%2F2-100%25',
+    ]);
+  });
+
+  // `/documents/<slug>/` is answered with a redirect to the bare path first.
+  it('asks for the path the route serves, with no trailing slash', () => {
+    useSWR.mockClear();
+    function Probe() {
+      useDocumentBySlug('ratify-compass:-mission-88057f30');
+      return null;
+    }
+
+    renderToStaticMarkup(createElement(Probe));
+
+    expect(useSWR.mock.calls[0]?.[0]).toEqual([
+      '/api/v1/documents/ratify-compass%3A-mission-88057f30',
     ]);
   });
 });

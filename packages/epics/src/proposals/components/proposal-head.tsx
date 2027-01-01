@@ -31,6 +31,11 @@ export type ProposalHeadProps = {
   label?: string;
   createDate?: string | Date;
   proposalStatus?: string | null;
+  /**
+   * The space's on-chain id, when the caller already has it. Left out, the
+   * delegate badge waits for the space request.
+   */
+  web3SpaceId?: number;
 };
 
 export const ProposalHead = ({
@@ -40,6 +45,7 @@ export const ProposalHead = ({
   label,
   createDate,
   proposalStatus,
+  web3SpaceId,
 }: ProposalHeadProps) => {
   const tCommon = useTranslations('Common');
   const tAgreementFlow = useTranslations('AgreementFlow');
@@ -87,7 +93,7 @@ export const ProposalHead = ({
   const { id: spaceSlug } = useParams();
   const { space: currentSpace } = useSpaceBySlug(spaceSlug as string);
   const { isDelegate } = useIsDelegate({
-    spaceId: currentSpace?.web3SpaceId as number,
+    spaceId: (web3SpaceId ?? currentSpace?.web3SpaceId) as number,
     userAddress: creator?.address as `0x${string}`,
   });
   const formattedCreateDate = React.useMemo(() => {
