@@ -116,4 +116,25 @@ describe('CoreContributorOverviewCard', () => {
       unmount();
     }
   });
+
+  it('shows a role that states no compensation the same way', () => {
+    const { container } = render(
+      <CoreContributorOverviewCard
+        card={{
+          ...card,
+          roles: card.roles.map((role) => ({
+            ...role,
+            compensationPeriod: null,
+            payouts: [],
+          })),
+        }}
+        href={HREF}
+      />,
+    );
+
+    const link = screen.getByRole('link');
+    expect(within(link).getByText('Ada Member')).toBeTruthy();
+    expect(within(link).getByText('Community steward')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/undefined|null/);
+  });
 });

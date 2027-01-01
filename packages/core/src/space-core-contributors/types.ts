@@ -37,7 +37,9 @@ export type CoreContributorRecord = {
    */
   timeCommitmentPercent?: number | null;
   frequency: CoreContributorFrequency;
-  compensationPeriod: CoreContributorCompensationPeriod;
+  /** Optional: null when the role states no compensation period. */
+  compensationPeriod: CoreContributorCompensationPeriod | null;
+  /** Expected compensation. Optional: empty when the role states none. */
   payouts: CoreContributorPayout[];
   responsibilities: string[];
   status: CoreContributorStatus;

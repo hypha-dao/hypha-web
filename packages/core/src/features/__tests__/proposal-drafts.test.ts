@@ -785,6 +785,110 @@ describe('updateProposalDraft', () => {
   });
 });
 
+describe('a core contributor draft: the compensation period and expected compensation are optional', () => {
+  const RECIPIENT = '0x1111111111111111111111111111111111111111';
+  const TOKEN = '0x2222222222222222222222222222222222222222';
+  const role = {
+    title: 'Treasurer role',
+    description: 'Keeps the books.',
+    recipient: RECIPIENT,
+    roleTitle: 'Treasurer',
+    durationValue: 6,
+    durationUnit: 'months',
+    timeCommitmentPercent: 50,
+    responsibilities: [{ text: 'Keep the books' }],
+  };
+  const input = {
+    spaceSlug: 'sandbox',
+    proposalType: 'core-contributor',
+    fields: role,
+  };
+
+  it('the type lists both as optional, and the role fields as required', async () => {
+    const r = await listProposalDraftTypes(
+      { proposalType: 'core-contributor' },
+      readCtx(),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const required = Object.fromEntries(
+      r.data.items[0]!.fields.map((field) => [field.name, field.required]),
+    );
+    expect(required.compensationPeriod).toBe(false);
+    expect(required.payouts).toBe(false);
+    expect(required.roleTitle).toBe(true);
+    expect(required.timeCommitmentPercent).toBe(true);
+    expect(required.responsibilities).toBe(true);
+  });
+
+  it('a draft with neither is stored and is one the form accepts as it is', async () => {
+    const r = await createProposalDraft(input, writeCtx(), deps());
+    expect(r).toMatchObject({
+      ok: true,
+      data: { proposalType: 'core-contributor', openIssues: [] },
+    });
+    expect(Object.keys(rows[0]!.payload).sort()).toEqual(
+      Object.keys(role).sort(),
+    );
+  });
+
+  it('each can be added, changed and cleared again with an update, independently', async () => {
+    const created = await createProposalDraft(input, writeCtx(), deps());
+    const draftId = created.ok ? created.data.id : -1;
+
+    const withPeriod = await updateProposalDraft(
+      { draftId, fields: { compensationPeriod: 'quarter' } },
+      writeCtx(),
+      deps(),
+    );
+    expect(withPeriod).toMatchObject({ ok: true, data: { openIssues: [] } });
+    expect(rows[0]!.payload.compensationPeriod).toBe('quarter');
+    expect(Object.keys(rows[0]!.payload)).not.toContain('payouts');
+
+    const withPayouts = await updateProposalDraft(
+      {
+        draftId,
+        fields: {
+          compensationPeriod: null,
+          payouts: [{ amount: '500', token: TOKEN }],
+        },
+      },
+      writeCtx(),
+      deps(),
+    );
+    expect(withPayouts).toMatchObject({ ok: true, data: { openIssues: [] } });
+    expect(Object.keys(rows[0]!.payload)).not.toContain('compensationPeriod');
+    expect(rows[0]!.payload.payouts).toEqual([{ amount: '500', token: TOKEN }]);
+
+    const cleared = await updateProposalDraft(
+      { draftId, fields: { payouts: null } },
+      writeCtx(),
+      deps(),
+    );
+    expect(cleared).toMatchObject({ ok: true, data: { openIssues: [] } });
+    expect(Object.keys(rows[0]!.payload).sort()).toEqual(
+      Object.keys(role).sort(),
+    );
+  });
+
+  it('a value that is given is still checked', async () => {
+    const r = await createProposalDraft(
+      {
+        ...input,
+        fields: {
+          ...role,
+          compensationPeriod: 'fortnight',
+          payouts: [{ amount: '0', token: TOKEN }],
+        },
+      },
+      writeCtx(),
+      deps(),
+    );
+    expect(r).toMatchObject({ ok: false, code: 'invalid_input' });
+    expect(rows).toHaveLength(0);
+  });
+});
+
 describe('deleteProposalDraft', () => {
   it('removes the caller’s own draft', async () => {
     const row = seed();

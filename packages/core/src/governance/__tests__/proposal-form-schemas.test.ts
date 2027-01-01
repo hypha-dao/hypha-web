@@ -386,6 +386,13 @@ function issuesOf(
   }));
 }
 
+/** A copy of `value` without the named keys: the fields left out of a form. */
+function without(value: Record<string, unknown>, ...keys: string[]) {
+  return Object.fromEntries(
+    Object.entries(value).filter(([key]) => !keys.includes(key)),
+  );
+}
+
 describe('proposalFormSchema', () => {
   it.each(PROPOSAL_DRAFT_TYPE_KEYS)('has a Zod schema for %s', (type) => {
     const schema = proposalFormSchema(type);
@@ -421,6 +428,52 @@ describe('proposalFormSchema', () => {
       expect(issues[0]?.path).toEqual(invalid.path);
     },
   );
+
+  it('accepts a core contributor form with no compensation period and no expected compensation', () => {
+    const schema = proposalFormSchema('core-contributor');
+    const neither = without(
+      validSample('core-contributor'),
+      'compensationPeriod',
+      'payouts',
+    );
+    expect(issuesOf(schema, neither)).toEqual([]);
+    // What the form holds when both are left empty: no period, one blank row.
+    expect(
+      issuesOf(schema, {
+        ...neither,
+        compensationPeriod: undefined,
+        payouts: [{ amount: '', token: '' }],
+      }),
+    ).toEqual([]);
+    expect(
+      schema.parse({ ...neither, payouts: [{ amount: '', token: '' }] }),
+    ).toMatchObject({ payouts: [] });
+  });
+
+  it('accepts each of the two core contributor compensation fields without the other', () => {
+    const schema = proposalFormSchema('core-contributor');
+    const sample = validSample('core-contributor');
+    const withoutPeriod = without(sample, 'compensationPeriod');
+    const withoutPayouts = without(sample, 'payouts');
+    expect(issuesOf(schema, withoutPeriod)).toEqual([]);
+    expect(issuesOf(schema, withoutPayouts)).toEqual([]);
+  });
+
+  it('still checks a core contributor compensation value that is given', () => {
+    const schema = proposalFormSchema('core-contributor');
+    expect(
+      issuesOf(schema, {
+        ...validSample('core-contributor'),
+        compensationPeriod: 'fortnight',
+      })[0]?.path,
+    ).toEqual(['compensationPeriod']);
+    expect(
+      issuesOf(schema, {
+        ...validSample('core-contributor'),
+        payouts: [{ amount: '0', token: ADDRESS_B }],
+      })[0]?.path,
+    ).toEqual(['payouts', 0, 'amount']);
+  });
 
   it('only the agreement and the space context forms have no fields of their own', () => {
     expect(
