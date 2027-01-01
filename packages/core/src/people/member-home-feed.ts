@@ -244,8 +244,8 @@ export type MemberHomeFeed = {
 
 /**
  * The spaces Home suggests under Featured spaces, in this order: Hypha
- * Platform, Hypha Energy and Hypha Flywheel. Always these, and no others. A
- * member is not shown the ones they already joined.
+ * Platform, Hypha Energy and Hypha Flywheel. Always these, and no others.
+ * They are suggested to a person who is in no space yet.
  */
 export const MEMBER_HOME_SUGGESTED_SPACE_SLUGS = [
   'hypha-platform',
@@ -254,14 +254,17 @@ export const MEMBER_HOME_SUGGESTED_SPACE_SLUGS = [
 ] as const;
 
 /**
- * The suggested spaces the member has not joined, in the suggested order.
- * Empty once they are in all of them: Home then has no Featured spaces.
+ * The spaces Home suggests to this person, in the suggested order: all of
+ * them to a person who is in no space. Empty once they joined a space, any
+ * space and not only a suggested one: Home then has no Featured spaces.
  */
 export function memberHomeSuggestedSpaceSlugs(
   joinedSlugs: Iterable<string>,
 ): string[] {
-  const joined = new Set(joinedSlugs);
-  return MEMBER_HOME_SUGGESTED_SPACE_SLUGS.filter((slug) => !joined.has(slug));
+  for (const joined of joinedSlugs) {
+    if (joined) return [];
+  }
+  return [...MEMBER_HOME_SUGGESTED_SPACE_SLUGS];
 }
 
 /** A suggested space the member could join. Discoverable, with members on chain. */

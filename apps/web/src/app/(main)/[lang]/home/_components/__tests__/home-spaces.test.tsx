@@ -17,7 +17,6 @@ import {
 import {
   MockLink,
   homeSuggestedSpace,
-  homeSuggestedSpaces,
   homeSuggestions,
   resetHomeSuggestions,
   translate,
@@ -127,38 +126,36 @@ describe('HomeSpacesWidget', () => {
     );
   });
 
-  it.each<[string, string[], string[]]>([
-    ['Hypha Platform', ['hypha-platform'], ['Hypha Energy', 'Hypha Flywheel']],
-    ['Hypha Energy', ['hypha-energy'], ['Hypha Platform', 'Hypha Flywheel']],
+  it.each<[string, string[]]>([
+    ['one of the three', ['hypha-platform']],
+    ['another of the three', ['hypha-energy']],
     [
-      'two of them',
+      'two of the three and another space',
       ['hypha-flywheel', 'hypha-platform', 'vault-test'],
-      ['Hypha Energy'],
     ],
-  ])('leaves out %s for a member who joined it', (_case, joined, left) => {
-    // The server already leaves out the joined spaces.
-    resetHomeSuggestions({
-      spaces: homeSuggestedSpaces().filter(
-        (space) => !joined.includes(space.slug),
-      ),
-    });
-    renderWidget(joined);
-    expect(titles()).toEqual(left);
-    expect(heading().textContent).toBe(`spacesForYou:{"count":${left.length}}`);
+    ['one space that is not one of the three', ['vault-test']],
+    [
+      'other spaces only',
+      ['vault-test', 'hypha-collective', 'hypha-energy-capital'],
+    ],
+  ])('is not there, and asks nothing, for a member of %s', (_case, joined) => {
+    const { container } = renderWidget(joined);
+    expect(container.innerHTML).toBe('');
+    expect(widget()).toBeNull();
+    expect(homeSuggestions.asked).toEqual([false]);
   });
 
-  it('does not show a joined space even when the answer on hand still lists it', () => {
-    renderWidget(['hypha-energy']);
+  it('lists only the spaces it was given to suggest, whatever the answer on hand lists', () => {
+    // The answer on hand lists all three.
+    render(
+      <HomeSpacesWidget
+        lang="en"
+        slot="main"
+        suggested={['hypha-platform', 'hypha-flywheel']}
+      />,
+    );
     expect(titles()).toEqual(['Hypha Platform', 'Hypha Flywheel']);
-  });
-
-  it('keeps suggesting all three to a member of other spaces', () => {
-    renderWidget(['vault-test', 'hypha-collective', 'hypha-energy-capital']);
-    expect(titles()).toEqual([
-      'Hypha Platform',
-      'Hypha Energy',
-      'Hypha Flywheel',
-    ]);
+    expect(heading().textContent).toBe('spacesForYou:{"count":2}');
   });
 
   it('is not there, and asks nothing, once the member is in all three', () => {
@@ -195,11 +192,11 @@ describe('HomeSpacesWidget', () => {
 
   it('holds a place for each space still to suggest while they load', () => {
     resetHomeSuggestions({ pending: true });
-    renderWidget(['hypha-platform']);
-    expect(heading().textContent).toBe('spacesForYou:{"count":2}');
+    renderWidget();
+    expect(heading().textContent).toBe('spacesForYou:{"count":3}');
     const loading = screen.getByTestId('home-suggested-spaces-loading');
     expect(loading.getAttribute('aria-busy')).toBe('true');
-    expect(loading.children).toHaveLength(2);
+    expect(loading.children).toHaveLength(3);
     expect(cards()).toEqual([]);
   });
 

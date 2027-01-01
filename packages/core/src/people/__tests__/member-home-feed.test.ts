@@ -155,20 +155,21 @@ describe('the spaces Home suggests', () => {
     ]);
   });
 
-  it('are all suggested to a member of other spaces only', () => {
+  it('are not suggested to a member of any space, a suggested one or not', () => {
+    // A space that is not one of the three.
+    expect(memberHomeSuggestedSpaceSlugs(['vault-test'])).toEqual([]);
     expect(
       memberHomeSuggestedSpaceSlugs(['hypha-collective', 'vault-test']),
-    ).toEqual(['hypha-platform', 'hypha-energy', 'hypha-flywheel']);
-  });
-
-  it('leave out each space the member already joined, and keep the order of the rest', () => {
-    expect(memberHomeSuggestedSpaceSlugs(['hypha-energy'])).toEqual([
-      'hypha-platform',
-      'hypha-flywheel',
-    ]);
+    ).toEqual([]);
+    // One of the three: the other two are not suggested either.
+    expect(memberHomeSuggestedSpaceSlugs(['hypha-energy'])).toEqual([]);
     expect(
       memberHomeSuggestedSpaceSlugs(['hypha-flywheel', 'hypha-platform']),
-    ).toEqual(['hypha-energy']);
+    ).toEqual([]);
+    // A sub-space of one of the three is a space the member joined.
+    expect(
+      memberHomeSuggestedSpaceSlugs(['hypha-energy-general-assembly']),
+    ).toEqual([]);
   });
 
   it('are none once the member is in all three', () => {
@@ -184,10 +185,18 @@ describe('the spaces Home suggests', () => {
     ).toEqual([]);
   });
 
-  it('do not take a sub-space of a suggested space for the space itself', () => {
-    expect(
-      memberHomeSuggestedSpaceSlugs(['hypha-energy-general-assembly']),
-    ).toContain('hypha-energy');
+  it('are all suggested again to a person who left every space', () => {
+    expect(memberHomeSuggestedSpaceSlugs(new Set<string>())).toEqual([
+      'hypha-platform',
+      'hypha-energy',
+      'hypha-flywheel',
+    ]);
+  });
+
+  it('answer a list of their own, not the shared one', () => {
+    const first = memberHomeSuggestedSpaceSlugs([]);
+    first.pop();
+    expect(memberHomeSuggestedSpaceSlugs([])).toHaveLength(3);
   });
 });
 

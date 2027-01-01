@@ -299,14 +299,13 @@ describe('HomeFeedPage', () => {
   });
 
   describe('layout', () => {
-    it('renders the default layout: Featured spaces on top of the main column, My wallet on top of Calls in the rail, Across the platform off', () => {
+    it('renders the default layout of a member: four widgets in the main column, My wallet on top of Calls in the rail, Featured spaces and Across the platform off', () => {
       render(<HomeFeedPage lang="en" />);
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
         'greetingAfternoon:{"name":"Vlad"}',
       );
       expect(columns()).toBe('two');
       expect(widgetsIn('home-main-column')).toEqual([
-        'spaces-for-you',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
@@ -315,14 +314,10 @@ describe('HomeFeedPage', () => {
       expect(widgetsIn('home-rail-column')).toEqual(['my-wallet', 'calls']);
       expect(widget('my-wallet').getAttribute('data-home-slot')).toBe('rail');
       expect(widget('calls').getAttribute('data-home-slot')).toBe('rail');
-      expect(widget('spaces-for-you').getAttribute('data-home-slot')).toBe(
-        'main',
-      );
       expect(widget('waiting-on-you').getAttribute('data-home-slot')).toBe(
         'main',
       );
       expect(sectionIds()).toEqual([
-        'spaces-for-you',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
@@ -333,13 +328,14 @@ describe('HomeFeedPage', () => {
       expect(
         screen.queryByTestId('home-widget-across-the-platform'),
       ).toBeNull();
+      // The member is in a space: Featured spaces is for a person in none.
+      expect(screen.queryByTestId('home-widget-spaces-for-you')).toBeNull();
     });
 
     it('keeps Across the platform on, last in the rail, for a person who turned it on', () => {
       setLayout(PLATFORM_ON);
       render(<HomeFeedPage lang="en" />);
       expect(widgetsIn('home-main-column')).toEqual([
-        'spaces-for-you',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
@@ -375,7 +371,6 @@ describe('HomeFeedPage', () => {
         'waiting-on-you',
         'my-adventures',
         'relevant-signals',
-        'spaces-for-you',
       ]);
       expect(widgetsIn('home-rail-column')).toEqual([
         'my-wallet',
@@ -397,12 +392,11 @@ describe('HomeFeedPage', () => {
     it("applies the member's saved order, columns and hidden widgets", () => {
       setLayout(ALTERNATE);
       render(<HomeFeedPage lang="en" />);
-      // Saved before My wallet, My drafts and Featured spaces existed, with
-      // Calls in the main column: My wallet joins it there, right above, My
-      // drafts follows My adventures, and Featured spaces opens the column.
-      // Across the platform is in the saved order, so it stays on.
+      // Saved before My wallet and My drafts existed, with Calls in the main
+      // column: My wallet joins it there, right above, and My drafts follows
+      // My adventures. Across the platform is in the saved order, so it
+      // stays on.
       expect(widgetsIn('home-main-column')).toEqual([
-        'spaces-for-you',
         'my-adventures',
         'my-drafts',
         'my-wallet',
@@ -422,7 +416,8 @@ describe('HomeFeedPage', () => {
       render(<HomeFeedPage lang="en" />);
       expect(columns()).toBe('one');
       expect(screen.queryByTestId('home-rail-column')).toBeNull();
-      expect(widgetsIn('home-main-column')).toHaveLength(8);
+      // Every widget but Featured spaces, which a member does not have.
+      expect(widgetsIn('home-main-column')).toHaveLength(7);
     });
 
     it('drops the rail when every rail widget is hidden', () => {
@@ -435,7 +430,6 @@ describe('HomeFeedPage', () => {
       render(<HomeFeedPage lang="en" />);
       expect(screen.queryByTestId('home-rail-column')).toBeNull();
       expect(widgetsIn('home-main-column')).toEqual([
-        'spaces-for-you',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
@@ -461,7 +455,6 @@ describe('HomeFeedPage', () => {
       expect(columns()).toBe('one');
       expect(screen.queryByTestId('home-rail-column')).toBeNull();
       expect(widgetsIn('home-main-column')).toEqual([
-        'spaces-for-you',
         'my-wallet',
         'calls',
         'waiting-on-you',
@@ -485,7 +478,6 @@ describe('HomeFeedPage', () => {
       render(<HomeFeedPage lang="en" />);
       expect(columns()).toBe('one');
       expect(widgetsIn('home-main-column')).toEqual([
-        'spaces-for-you',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
@@ -507,7 +499,6 @@ describe('HomeFeedPage', () => {
       setLayout('garbage' as unknown as HomeLayoutInput);
       render(<HomeFeedPage lang="en" />);
       expect(widgetsIn('home-main-column')).toEqual([
-        'spaces-for-you',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
@@ -519,7 +510,6 @@ describe('HomeFeedPage', () => {
       setLayout({ order: ['retired-widget'], rail: ['nope'] });
       render(<HomeFeedPage lang="en" />);
       expect(widgetsIn('home-main-column')).toEqual([
-        'spaces-for-you',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
@@ -883,7 +873,6 @@ describe('HomeFeedPage', () => {
         render(<HomeFeedPage lang="en" />);
         expect(screen.getAllByTestId('home-proposal-row')).toHaveLength(1);
         expect(sectionIds()).toEqual([
-          'spaces-for-you',
           'waiting-on-you',
           'my-adventures',
           'my-drafts',
@@ -1173,7 +1162,6 @@ describe('HomeFeedPage', () => {
       render(<HomeFeedPage lang="en" />);
       expect(columns()).toBe('one');
       expect(widgetsIn('home-main-column')).toEqual([
-        'spaces-for-you',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
@@ -1206,7 +1194,6 @@ describe('HomeFeedPage', () => {
         'calls',
       ]);
       expect(widgetsIn('home-main-column')).toEqual([
-        'spaces-for-you',
         'relevant-signals',
         'waiting-on-you',
         'my-wallet',
@@ -1218,7 +1205,6 @@ describe('HomeFeedPage', () => {
       setLayout(saved);
       render(<HomeFeedPage lang="en" />);
       expect(widgetsIn('home-main-column')).toEqual([
-        'spaces-for-you',
         'relevant-signals',
         'my-adventures',
         'my-drafts',
@@ -1318,7 +1304,7 @@ describe('HomeFeedPage', () => {
       expect(
         within(widget('my-drafts')).getByRole('alert').textContent,
       ).toContain('couldNotLoad:{"section":"sectionDrafts"}');
-      expect(sectionIds()).toHaveLength(7);
+      expect(sectionIds()).toHaveLength(6);
       expect(screen.getAllByTestId('home-proposal-row')).toHaveLength(1);
       expect(titlesIn('my-adventures').length).toBeGreaterThan(0);
     });
@@ -1534,7 +1520,6 @@ describe('HomeFeedPage', () => {
       });
       render(<HomeFeedPage lang="en" />);
       expect(widgetsIn('home-main-column')).toEqual([
-        'spaces-for-you',
         'relevant-signals',
         'waiting-on-you',
         'my-drafts',
@@ -1570,7 +1555,6 @@ describe('HomeFeedPage', () => {
         within(widget('my-wallet')).getByRole('alert').textContent,
       ).toContain('couldNotLoad:{"section":"sectionWallet"}');
       expect(sectionIds()).toEqual([
-        'spaces-for-you',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
@@ -1880,18 +1864,32 @@ describe('HomeFeedPage', () => {
           homeSpace({ id: 900 + index, slug, title: slug }),
         ),
       });
+    /** A person who is in no space yet. */
+    const inNoSpace = () => joined();
     const suggested = () =>
       within(widget('spaces-for-you'))
         .getAllByRole('heading', { level: 3 })
         .map((title) => title.textContent);
+    const MEMBER_MAIN_COLUMN = [
+      'waiting-on-you',
+      'my-adventures',
+      'my-drafts',
+      'relevant-signals',
+    ];
 
-    it('is the first widget of Home, above Waiting on you, with its subtitle and SEE ALL to the network', () => {
+    it('is the first widget of Home for a person in no space, above Waiting on you, with its subtitle and SEE ALL to the network', () => {
+      gate.feed = inNoSpace();
       render(<HomeFeedPage lang="en" />);
       expect(sectionIds().slice(0, 2)).toEqual([
         'spaces-for-you',
         'waiting-on-you',
       ]);
+      expect(widgetsIn('home-main-column')).toEqual([
+        'spaces-for-you',
+        ...MEMBER_MAIN_COLUMN,
+      ]);
       const spaces = widget('spaces-for-you');
+      expect(spaces.getAttribute('data-home-slot')).toBe('main');
       expect(spaces.textContent).toContain('spacesSubtitle');
       expect(
         within(spaces)
@@ -1902,6 +1900,7 @@ describe('HomeFeedPage', () => {
 
     it('is first on a phone too', () => {
       onPhone();
+      gate.feed = inNoSpace();
       render(<HomeFeedPage lang="en" />);
       expect(widgetsIn('home-main-column')?.slice(0, 2)).toEqual([
         'spaces-for-you',
@@ -1909,49 +1908,87 @@ describe('HomeFeedPage', () => {
       ]);
     });
 
-    it('leaves out the space the member is in and suggests the other two', () => {
-      // The default member of these tests is in Hypha Platform.
-      render(<HomeFeedPage lang="en" />);
-      expect(suggested()).toEqual(['Hypha Energy', 'Hypha Flywheel']);
-      expect(
-        within(widget('spaces-for-you')).getByRole('heading', { level: 2 })
-          .textContent,
-      ).toBe('spacesForYou:{"count":2}');
-    });
-
-    it('suggests all three to a member of other spaces only', () => {
-      gate.feed = joined('vault-test', 'space-q');
+    it('suggests all three to a person in no space', () => {
+      gate.feed = inNoSpace();
       render(<HomeFeedPage lang="en" />);
       expect(suggested()).toEqual([
         'Hypha Platform',
         'Hypha Energy',
         'Hypha Flywheel',
       ]);
+      expect(
+        within(widget('spaces-for-you')).getByRole('heading', { level: 2 })
+          .textContent,
+      ).toBe('spacesForYou:{"count":3}');
     });
 
-    it('is not on Home once the member is in all three, and is not asked for', () => {
-      gate.feed = joined(
-        'hypha-flywheel',
-        'space-q',
-        'hypha-platform',
-        'hypha-energy',
+    it.each<[string, string[]]>([
+      ['one space that is not one of the three', ['vault-test']],
+      ['other spaces only', ['vault-test', 'space-q']],
+      ['one of the three', ['hypha-platform']],
+      ['another of the three', ['hypha-energy']],
+      [
+        'two of the three and another space',
+        ['hypha-flywheel', 'space-q', 'hypha-energy'],
+      ],
+      [
+        'all three',
+        ['hypha-flywheel', 'space-q', 'hypha-platform', 'hypha-energy'],
+      ],
+    ])(
+      'is not on Home, and is not asked for, for a member of %s',
+      (_case, slugs) => {
+        gate.feed = joined(...slugs);
+        render(<HomeFeedPage lang="en" />);
+        expect(screen.queryByTestId('home-widget-spaces-for-you')).toBeNull();
+        expect(sectionIds()).not.toContain('spaces-for-you');
+        expect(homeSuggestions.asked).toEqual([]);
+        // The other widgets keep their columns.
+        expect(widgetsIn('home-main-column')).toEqual(MEMBER_MAIN_COLUMN);
+        expect(widgetsIn('home-rail-column')).toEqual(['my-wallet', 'calls']);
+      },
+    );
+
+    it('leaves Home as soon as the person joins a space, any space', () => {
+      gate.feed = inNoSpace();
+      const view = render(<HomeFeedPage lang="en" />);
+      expect(widgetsIn('home-main-column')?.[0]).toBe('spaces-for-you');
+
+      // They join one space, and not one of the three.
+      gate.feed = joined('vault-test');
+      view.rerender(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-widget-spaces-for-you')).toBeNull();
+      expect(widgetsIn('home-main-column')).toEqual(MEMBER_MAIN_COLUMN);
+    });
+
+    it('is not on Home right after joining, whatever the answer on hand still lists', () => {
+      // Right after joining: the member's spaces are newer than the answer.
+      gate.feed = joined('hypha-energy');
+      resetHomeSuggestions({ spaces: homeSuggestedSpaces() });
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-widget-spaces-for-you')).toBeNull();
+      expect(screen.queryAllByTestId('home-suggested-space')).toEqual([]);
+    });
+
+    it('is not on Home for a member, wherever their saved layout has it', () => {
+      setLayout(
+        {
+          order: null,
+          hidden: [],
+          rail: ['spaces-for-you'],
+          hiddenMobile: [],
+        },
+        joined('vault-test'),
       );
       render(<HomeFeedPage lang="en" />);
       expect(screen.queryByTestId('home-widget-spaces-for-you')).toBeNull();
-      expect(sectionIds()).not.toContain('spaces-for-you');
-      expect(homeSuggestions.asked).toEqual([]);
-      // The other widgets keep their columns.
-      expect(widgetsIn('home-main-column')).toEqual([
-        'waiting-on-you',
-        'my-adventures',
-        'my-drafts',
-        'relevant-signals',
-      ]);
+      // The rail it was alone in is gone with it.
+      expect(screen.queryByTestId('home-rail-column')).toBeNull();
     });
 
-    it('does not count as a widget that is on, for a member of all three who hid the rest', () => {
+    it('does not count as a widget that is on, for a member who hid the rest', () => {
       gate.feed = {
-        ...joined('hypha-flywheel', 'hypha-platform', 'hypha-energy'),
+        ...joined('vault-test'),
         homeLayout: {
           order: null,
           hidden: [
@@ -1972,33 +2009,74 @@ describe('HomeFeedPage', () => {
       expect(screen.queryByTestId('home-main-column')).toBeNull();
     });
 
-    it('never suggests a space the server lists but the member has joined', () => {
-      // Right after joining: the member's spaces are newer than the answer.
-      gate.feed = joined('hypha-energy');
-      resetHomeSuggestions({ spaces: homeSuggestedSpaces() });
+    it('is where the saved layout of a person in no space has it, and opens the column in a layout saved before it existed', () => {
+      // Saved with Featured spaces third.
+      setLayout(
+        {
+          order: [
+            'waiting-on-you',
+            'my-adventures',
+            'spaces-for-you',
+            'my-drafts',
+            'relevant-signals',
+            'my-wallet',
+            'calls',
+            'across-the-platform',
+          ],
+          hidden: ['across-the-platform'],
+          rail: ['my-wallet', 'calls', 'across-the-platform'],
+          hiddenMobile: [],
+        },
+        inNoSpace(),
+      );
       render(<HomeFeedPage lang="en" />);
-      expect(suggested()).toEqual(['Hypha Platform', 'Hypha Flywheel']);
+      expect(widgetsIn('home-main-column')).toEqual([
+        'waiting-on-you',
+        'my-adventures',
+        'spaces-for-you',
+        'my-drafts',
+        'relevant-signals',
+      ]);
+      cleanup();
+
+      // Saved before Featured spaces existed.
+      setLayout(ALTERNATE, inNoSpace());
+      render(<HomeFeedPage lang="en" />);
+      expect(widgetsIn('home-main-column')).toEqual([
+        'spaces-for-you',
+        'my-adventures',
+        'my-drafts',
+        'my-wallet',
+        'calls',
+        'across-the-platform',
+      ]);
     });
 
-    it('moves to the rail and can be hidden, like any widget', () => {
-      setLayout({
-        order: null,
-        hidden: [],
-        rail: ['spaces-for-you'],
-        hiddenMobile: [],
-      });
+    it('moves to the rail and can be hidden, like any widget, for a person in no space', () => {
+      setLayout(
+        {
+          order: null,
+          hidden: [],
+          rail: ['spaces-for-you'],
+          hiddenMobile: [],
+        },
+        inNoSpace(),
+      );
       render(<HomeFeedPage lang="en" />);
       expect(widgetsIn('home-rail-column')).toEqual(['spaces-for-you']);
       expect(widget('spaces-for-you').getAttribute('data-home-slot')).toBe(
         'rail',
       );
       cleanup();
-      setLayout({
-        order: null,
-        hidden: ['spaces-for-you'],
-        rail: null,
-        hiddenMobile: [],
-      });
+      setLayout(
+        {
+          order: null,
+          hidden: ['spaces-for-you'],
+          rail: null,
+          hiddenMobile: [],
+        },
+        inNoSpace(),
+      );
       render(<HomeFeedPage lang="en" />);
       expect(screen.queryByTestId('home-widget-spaces-for-you')).toBeNull();
     });

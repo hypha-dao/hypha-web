@@ -76,12 +76,12 @@ function SuggestedSpaceCard({
 
 /**
  * Featured spaces: the spaces Home suggests (Hypha Platform, Hypha Energy and
- * Hypha Flywheel) that the member has not joined, as cards that open the
+ * Hypha Flywheel) to a person who is in no space yet, as cards that open the
  * space. SEE ALL goes to Network, where every space can be explored.
  *
- * `suggested` is the slugs still to suggest, worked out from the member's own
- * spaces. Home leaves the widget out when it is empty: the member is in all of
- * them. It loads on its own, after Home.
+ * `suggested` is the slugs to suggest, worked out from the member's own
+ * spaces. Home leaves the widget out when it is empty: the member has joined
+ * a space. It loads on its own, after Home.
  */
 export function HomeSpacesWidget({
   lang,
