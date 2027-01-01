@@ -43,6 +43,7 @@ import {
   spacesTabHref,
 } from '../../common/app-navigation-session';
 import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-from-pathname';
+import { useRecentSpaceOwner } from '../../common/use-recent-space-owner';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import {
   isMessagesNavHref,
@@ -126,6 +127,9 @@ export const ConnectedButtonProfile = ({
         .filter((slug): slug is string => Boolean(slug)),
     [membership?.spaces],
   );
+  // The last space to reopen is the signed-in member's own, and is there once
+  // it is known who that is: this renders again then.
+  const recentSpaceOwner = useRecentSpaceOwner();
   const membershipsReady =
     preferredSpaceSlug() != null ||
     (!isMembershipLoading &&
@@ -324,6 +328,7 @@ export const ConnectedButtonProfile = ({
     navItems,
     pathname,
     person?.primaryOrientation,
+    recentSpaceOwner,
   ]);
 
   return (

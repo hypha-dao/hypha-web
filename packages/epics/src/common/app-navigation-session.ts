@@ -1,15 +1,18 @@
 import {
   RECENT_SPACE_ANONYMOUS_OWNER,
   clearRecentSpaceHistory,
+  currentRecentSpaceOwner,
+  migrateSharedRecentSpaceHistory,
   readLastActiveSpaceSlug,
-  readRecentSpaceOwner,
   readRecentSpaceSlugs,
-  writeRecentSpaceOwner,
+  setRecentSpaceOwner,
 } from './recent-space-history';
 
 export const APP_NAV_COUNT_KEY = 'appNavCount';
 
 const LAST_SPACE_SCREEN_KEY = 'hypha.lastSpaceScreen';
+/** Who opened the screen above: a member's id, or the anonymous owner. */
+const LAST_SPACE_SCREEN_OWNER_KEY = 'hypha.lastSpaceScreenOwner';
 const SPACE_OVERLAY_DEPTH_KEY = 'hypha.spaceOverlayDepth';
 const COUNTED_SPACE_PATH_KEY = 'hypha.countedSpacePath';
 
@@ -268,12 +271,16 @@ function spaceHref(lang: string, slug: string): string | null {
 }
 
 function spaceSlugCandidates(currentSlug?: string | null): string[] {
-  return [
-    currentSlug,
-    readLastActiveSpaceSlug(),
-    lastVisitedSpaceSlug(),
-    ...readRecentSpaceSlugs(),
-  ].filter(
+  // Whose visits these are is not known, or a member is signing out: only the
+  // space on screen. This tab's last screen is a visit too.
+  const visited = currentRecentSpaceOwner()
+    ? [
+        readLastActiveSpaceSlug(),
+        lastVisitedSpaceSlug(),
+        ...readRecentSpaceSlugs(),
+      ]
+    : [];
+  return [currentSlug, ...visited].filter(
     (slug): slug is string => typeof slug === 'string' && SPACE_SLUG.test(slug),
   );
 }
@@ -289,15 +296,42 @@ export function preferredSpaceSlug(currentSlug?: string | null): string | null {
 }
 
 /**
- * Drop stored last-space marks (local + this tab). Signed-out entry already
- * ignores visit history; prefer that over clearing so a later sign-in can
- * still reopen the last space.
+ * Drop the current owner's last-space marks (their history + this tab's last
+ * screen). Signed-out entry already ignores visit history.
  */
 export function clearLastVisitedSpaceState(): void {
   clearRecentSpaceHistory();
+  dropLastSpaceScreen();
+}
+
+function dropLastSpaceScreen(): void {
   if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.removeItem(LAST_SPACE_SCREEN_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+/**
+ * This tab's last space screen is one value, so it is kept to who opened it:
+ * it goes when a member is no longer here (signed out, or another member
+ * signed in). A member who signs in keeps the screen the signed-out visitor
+ * of this tab had open.
+ */
+function keepLastSpaceScreenTo(owner: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const openedBy = window.sessionStorage.getItem(LAST_SPACE_SCREEN_OWNER_KEY);
+    if (openedBy === owner) return;
+    const ofAnotherMember =
+      openedBy !== null && openedBy !== RECENT_SPACE_ANONYMOUS_OWNER;
+    // Signed out now: the screen may be a member's (no owner was recorded
+    // for it before owners were), so it goes.
+    if (owner === RECENT_SPACE_ANONYMOUS_OWNER || ofAnotherMember) {
+      window.sessionStorage.removeItem(LAST_SPACE_SCREEN_KEY);
+    }
+    window.sessionStorage.setItem(LAST_SPACE_SCREEN_OWNER_KEY, owner);
   } catch {
     // Ignore storage failures.
   }
@@ -308,24 +342,31 @@ export function clearLastVisitedSpaceState(): void {
  * space to reopen) to that member. Call with who is signed in now, or null
  * when nobody is, once that is known.
  *
- * The history is in this browser's storage and outlives a session, so it is
- * stored with its owner. When the owner changes it is dropped: a member signs
- * out, or another member signs in. A member who signs in keeps what the
- * signed-out visitor of this browser opened before. Returns true when the
- * history was dropped.
+ * Each member has their own history in this browser's storage, and so does
+ * the signed-out visitor. From this call on, only the history of who is here
+ * now is read and written. Nothing is dropped: a member who signs out, or
+ * reloads, finds their shortcuts again the next time they are signed in, and
+ * nobody else is shown them.
  */
-export function reconcileRecentSpaceOwner(memberId: string | null): boolean {
-  const owner = readRecentSpaceOwner();
-  const next = memberId?.trim() || RECENT_SPACE_ANONYMOUS_OWNER;
-  if (owner === next) return false;
-  const ofAnotherMember =
-    owner !== null && owner !== RECENT_SPACE_ANONYMOUS_OWNER;
-  // Signed out now: whatever is stored may be a member's, so it goes. A
-  // history without an owner was stored before owners were recorded.
-  const drop = next === RECENT_SPACE_ANONYMOUS_OWNER || ofAnotherMember;
-  if (drop) clearLastVisitedSpaceState();
-  writeRecentSpaceOwner(next);
-  return drop;
+export function reconcileRecentSpaceOwner(memberId: string | null): void {
+  const owner = memberId?.trim() || RECENT_SPACE_ANONYMOUS_OWNER;
+  migrateSharedRecentSpaceHistory(owner);
+  keepLastSpaceScreenTo(owner);
+  setRecentSpaceOwner(owner);
+}
+
+/**
+ * Nobody's history is read or written from this call on, until
+ * {@link reconcileRecentSpaceOwner} says who is here. For the moments when
+ * that is not known: the session is still being read, or (`leaving`) a member
+ * has asked to sign out and the session has not ended yet. A member who is
+ * leaving also takes this tab's last screen with them.
+ */
+export function withholdRecentSpaceHistory(options?: {
+  leaving?: boolean;
+}): void {
+  if (options?.leaving) keepLastSpaceScreenTo(RECENT_SPACE_ANONYMOUS_OWNER);
+  setRecentSpaceOwner(null);
 }
 
 /**

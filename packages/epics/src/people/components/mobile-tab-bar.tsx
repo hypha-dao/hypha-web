@@ -71,6 +71,7 @@ import {
   shouldShowSpacesScreen,
 } from './app-nav-visibility';
 import { spacesTabHref } from '../../common/app-navigation-session';
+import { useRecentSpaceOwner } from '../../common/use-recent-space-owner';
 
 const NetworkQuickCreate = dynamic(
   () =>
@@ -139,6 +140,9 @@ export function MobileTabBar({
   const memberSpaces = membership?.spaces ?? [];
   const singleSpace = memberSpaces.length === 1 ? memberSpaces[0] : null;
   const { isAuthenticated, logout } = useAuthentication();
+  // The Spaces tab opens the member's last space, read from their own visit
+  // history: this renders again when it is known whose that is.
+  useRecentSpaceOwner();
   const { resolvedTheme, setTheme } = useTheme();
   const [createOpen, setCreateOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
