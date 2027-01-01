@@ -4,15 +4,24 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const auth = vi.hoisted(() => ({
+  memberId: 'did:privy:sentinel-member' as string | null,
+  jwt: 'sentinel-token-987654321' as string | null,
+}));
+
 vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => ({
-    isAuthenticated: true,
+    isAuthenticated: Boolean(auth.memberId),
     isLoading: false,
-    user: { id: 'did:privy:sentinel-member' },
+    user: auth.memberId ? { id: auth.memberId } : null,
   }),
 }));
 vi.mock('@hypha-platform/core/use-jwt', () => ({
-  useJwt: () => ({ jwt: 'sentinel-token-987654321', isLoadingJwt: false }),
+  // As the real hook: a signed-in member without a token yet is still loading.
+  useJwt: () => ({
+    jwt: auth.jwt ?? undefined,
+    isLoadingJwt: Boolean(auth.memberId) && !auth.jwt,
+  }),
 }));
 
 import {
@@ -203,5 +212,246 @@ describe('useHomeFeed saveLayout', () => {
     expect(result.current.feed?.homeLayout).toBeUndefined();
     // The rest of the feed is untouched by the failed save.
     expect(result.current.feed?.proposals).toHaveLength(1);
+  });
+});
+
+describe('useHomeFeed when the account changes while Home stays open', () => {
+  const MEMBER_B = 'did:privy:another-member';
+  const TOKEN_B = 'another-token-123456789';
+  const feedOfA = homeFeed({
+    person: { id: 11, slug: 'member-a', name: 'Member A', nickname: null },
+  });
+  const feedOfB = homeFeed({
+    person: { id: 22, slug: 'member-b', name: 'Member B', nickname: null },
+    proposals: [],
+    quests: [],
+  });
+
+  type Asked = { url: string; token: string; method: string };
+
+  /** The feed route: A's feed for A's token, and `forB` for B's. */
+  function server(forB: () => Response | Promise<Response>) {
+    const asked: Asked[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown, init?: RequestInit) => {
+        const token =
+          (init?.headers as Record<string, string> | undefined)
+            ?.Authorization ?? '';
+        asked.push({
+          url: String(input),
+          token,
+          method: init?.method ?? 'GET',
+        });
+        return token === `Bearer ${TOKEN_B}` ? forB() : Response.json(feedOfA);
+      }),
+    );
+    return asked;
+  }
+
+  const withTokenOfB = (request: Asked) =>
+    request.token === `Bearer ${TOKEN_B}`;
+
+  /** The hook, and the feed every one of its renders gave. */
+  function mount() {
+    const seen: Array<ReturnType<typeof useHomeFeed>['feed']> = [];
+    const view = renderHook(
+      () => {
+        const value = useHomeFeed();
+        seen.push(value.feed);
+        return value;
+      },
+      { wrapper },
+    );
+    return { ...view, seen };
+  }
+
+  /** No render gave anything that is A's. */
+  const expectNothingOfA = (seen: unknown[]) =>
+    expect(JSON.stringify(seen)).not.toContain('Member A');
+
+  function switchToB(jwt: string | null = TOKEN_B) {
+    auth.memberId = MEMBER_B;
+    auth.jwt = jwt;
+  }
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    auth.memberId = 'did:privy:sentinel-member';
+    auth.jwt = 'sentinel-token-987654321';
+  });
+
+  it("never gives the feed of the account before while the next account's is read", async () => {
+    let release: (() => void) | null = null;
+    const asked = server(async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return Response.json(feedOfB);
+    });
+    const { result, rerender, seen } = mount();
+    await waitFor(() =>
+      expect(result.current.feed?.person.name).toBe('Member A'),
+    );
+
+    switchToB();
+    const switchedAt = seen.length;
+    rerender();
+    // At once, before B's read has even been sent: no feed, and not A's.
+    expect(result.current.feed).toBeUndefined();
+    expect(result.current.isLoading).toBe(true);
+    await waitFor(() => expect(asked.filter(withTokenOfB)).toHaveLength(1));
+    expect(result.current.feed).toBeUndefined();
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.error).toBeUndefined();
+
+    await act(async () => {
+      release?.();
+    });
+    await waitFor(() =>
+      expect(result.current.feed?.person.name).toBe('Member B'),
+    );
+    expect(result.current.isLoading).toBe(false);
+
+    const after = seen.slice(switchedAt);
+    expect(after.length).toBeGreaterThan(1);
+    expectNothingOfA(after);
+  });
+
+  it("never gives it when the next account's read fails", async () => {
+    // A refusal: not one of the failures the hook reads again by itself.
+    const asked = server(() =>
+      Response.json({ error: 'Forbidden' }, { status: 403 }),
+    );
+    const { result, rerender, seen } = mount();
+    await waitFor(() =>
+      expect(result.current.feed?.person.name).toBe('Member A'),
+    );
+
+    switchToB();
+    const switchedAt = seen.length;
+    rerender();
+    expect(result.current.feed).toBeUndefined();
+    // The failure is said: there is no feed of B's to keep on screen.
+    await waitFor(() => expect(result.current.error).toBeTruthy());
+    expect(result.current.feed).toBeUndefined();
+    expect(result.current.isLoading).toBe(false);
+    expect(asked.filter(withTokenOfB).length).toBeGreaterThanOrEqual(1);
+    expect(seen.slice(switchedAt).every((feed) => feed === undefined)).toBe(
+      true,
+    );
+  });
+
+  it('never gives it when the next account has no profile: that is null, not the feed before', async () => {
+    server(() => Response.json({ error: 'Not found' }, { status: 404 }));
+    const { result, rerender, seen } = mount();
+    await waitFor(() =>
+      expect(result.current.feed?.person.name).toBe('Member A'),
+    );
+
+    switchToB();
+    const switchedAt = seen.length;
+    rerender();
+    await waitFor(() => expect(result.current.feed).toBeNull());
+    expect(result.current.isLoading).toBe(false);
+    expectNothingOfA(seen.slice(switchedAt));
+  });
+
+  it("gives nothing, and asks nothing, until the next account's own token is there", async () => {
+    const asked = server(() => Response.json(feedOfB));
+    const { result, rerender, seen } = mount();
+    await waitFor(() =>
+      expect(result.current.feed?.person.name).toBe('Member A'),
+    );
+    const before = asked.length;
+
+    // B is signed in; B's token has not been fetched yet.
+    switchToB(null);
+    const switchedAt = seen.length;
+    rerender();
+    expect(result.current.feed).toBeUndefined();
+    expect(result.current.isLoading).toBe(true);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.feed).toBeUndefined();
+    expect(asked).toHaveLength(before);
+
+    auth.jwt = TOKEN_B;
+    rerender();
+    await waitFor(() =>
+      expect(result.current.feed?.person.name).toBe('Member B'),
+    );
+    expect(asked.slice(before).every(withTokenOfB)).toBe(true);
+    expectNothingOfA(seen.slice(switchedAt));
+  });
+
+  it('gives nothing once nobody is signed in', async () => {
+    server(() => Response.json(feedOfB));
+    const { result, rerender } = mount();
+    await waitFor(() =>
+      expect(result.current.feed?.person.name).toBe('Member A'),
+    );
+
+    auth.memberId = null;
+    auth.jwt = null;
+    rerender();
+    expect(result.current.feed).toBeUndefined();
+  });
+
+  it("saves the next account's layout into its own feed, and leaves the feed before as it was", async () => {
+    const layout = {
+      order: ['my-adventures', 'waiting-on-you'],
+      hidden: [],
+      rail: [],
+      hiddenMobile: [],
+    };
+    const asked: Asked[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown, init?: RequestInit) => {
+        const token =
+          (init?.headers as Record<string, string> | undefined)
+            ?.Authorization ?? '';
+        asked.push({
+          url: String(input),
+          token,
+          method: init?.method ?? 'GET',
+        });
+        if (init?.method === 'PATCH') {
+          return Response.json({ layout, saved: true });
+        }
+        return Response.json(token === `Bearer ${TOKEN_B}` ? feedOfB : feedOfA);
+      }),
+    );
+    const { result, rerender } = mount();
+    await waitFor(() =>
+      expect(result.current.feed?.person.name).toBe('Member A'),
+    );
+    switchToB();
+    rerender();
+    await waitFor(() =>
+      expect(result.current.feed?.person.name).toBe('Member B'),
+    );
+
+    await act(async () => {
+      await result.current.saveLayout(layout as never);
+    });
+    expect(asked.find((request) => request.method === 'PATCH')?.token).toBe(
+      `Bearer ${TOKEN_B}`,
+    );
+    expect(result.current.feed?.person.name).toBe('Member B');
+    expect(result.current.feed?.homeLayout).toEqual(layout);
+
+    // Back as A: A's own feed, without B's layout.
+    auth.memberId = 'did:privy:sentinel-member';
+    auth.jwt = 'sentinel-token-987654321';
+    rerender();
+    await waitFor(() =>
+      expect(result.current.feed?.person.name).toBe('Member A'),
+    );
+    expect(result.current.feed?.homeLayout).toBeUndefined();
   });
 });

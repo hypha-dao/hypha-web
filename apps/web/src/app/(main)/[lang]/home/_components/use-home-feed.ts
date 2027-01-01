@@ -122,9 +122,19 @@ export function useHomeToken() {
 }
 
 /**
+ * A feed and the member it was read for. `feed` is null when that member has
+ * no profile yet.
+ */
+type FetchedFeed = { feed: MemberHomeFeed | null; memberId: string | null };
+
+/**
  * The Home feed for the signed-in member. Shared by Home and the SEE ALL pages
  * so moving between them does not refetch. Voted proposals are filtered out.
  * `saveLayout` stores the member's Home layout and puts it in the feed.
+ *
+ * A feed read for another member is never given: after a switch of account,
+ * and until the new member can be asked for, there is no feed, whatever is
+ * still in the cache.
  */
 export function useHomeFeed() {
   const { memberId, ready, authLoading, authenticated, jwtRef } =
@@ -138,9 +148,9 @@ export function useHomeFeed() {
         callsWindow.to.toISOString(),
       ] as const)
     : null;
-  const { data, error, isLoading, mutate } = useSWR<MemberHomeFeed | null>(
+  const { data, error, isLoading, mutate } = useSWR<FetchedFeed>(
     key,
-    async ([, , from, to]: readonly [
+    async ([, member, from, to]: readonly [
       string,
       string | null,
       string,
@@ -150,13 +160,14 @@ export function useHomeFeed() {
       if (!token) throw new Error('Access token not ready');
       const params = new URLSearchParams({ from, to });
       try {
-        return await fetchWithToken<MemberHomeFeed>(
+        const feed = await fetchWithToken<MemberHomeFeed>(
           `/api/v1/people/me/home?${params.toString()}`,
           token,
         );
+        return { feed, memberId: member };
       } catch (cause) {
         if (cause instanceof HomeFeedHttpError && cause.status === 404) {
-          return null;
+          return { feed: null, memberId: member };
         }
         throw cause;
       }
@@ -182,15 +193,21 @@ export function useHomeFeed() {
       },
     },
   );
+  // `keepPreviousData` keeps the feed of the key before, and the key before
+  // can be another member's: only a feed read for this member counts.
+  const own =
+    ready && data !== undefined && data.memberId === memberId
+      ? data.feed
+      : undefined;
   const voted = useVotedProposalIds(memberId);
   const feed = useMemo(() => {
-    if (!data) return data;
-    if (voted.size === 0) return data;
+    if (!own) return own;
+    if (voted.size === 0) return own;
     return {
-      ...data,
-      proposals: data.proposals.filter((proposal) => !voted.has(proposal.id)),
+      ...own,
+      proposals: own.proposals.filter((proposal) => !voted.has(proposal.id)),
     };
-  }, [data, voted]);
+  }, [own, voted]);
   const retry = useCallback(() => {
     void mutate();
   }, [mutate]);
@@ -219,24 +236,33 @@ export function useHomeFeed() {
           const saved = (await response.json()) as {
             layout: HomeLayoutInput | null;
           };
-          return current ? { ...current, homeLayout: saved.layout } : current;
+          return current?.feed
+            ? {
+                ...current,
+                feed: { ...current.feed, homeLayout: saved.layout },
+              }
+            : current;
         },
         {
           // Home takes the new layout at once and goes back if the save fails.
           optimisticData: (current) =>
-            current ? { ...current, homeLayout: layout } : current ?? null,
+            current?.feed
+              ? { ...current, feed: { ...current.feed, homeLayout: layout } }
+              : current ?? { feed: null, memberId },
           rollbackOnError: true,
           populateCache: true,
           revalidate: false,
         },
       );
     },
-    [jwtRef, mutate],
+    [jwtRef, memberId, mutate],
   );
   return {
     feed,
     error,
-    isLoading: authLoading || (ready && isLoading && data === undefined),
+    // No feed of this member's yet, and it is being read or about to be.
+    isLoading:
+      authLoading || (ready && own === undefined && (isLoading || !error)),
     authenticated,
     authLoading,
     retry,
