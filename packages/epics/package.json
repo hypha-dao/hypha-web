@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "type": "module",
   "private": true,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "check-types": "node --max-old-space-size=6144 ./node_modules/typescript/bin/tsc --noEmit",
     "lint": "eslint .",
