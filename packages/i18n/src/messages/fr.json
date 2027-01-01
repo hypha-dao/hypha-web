@@ -486,6 +486,7 @@
     "adventuresSubtitle": "Quêtes, jalons et tâches auxquels vous participez.",
     "adventuresList": "Vos quêtes, jalons et tâches",
     "adventuresEmptyFiltered": "Aucune quête, aucun jalon ni aucune tâche pour vous dans les espaces sélectionnés.",
+    "adventuresQuestsEmpty": "Vous ne participez à aucune quête active en ce moment.",
     "kindQuest": "Quête",
     "kindMilestone": "Jalon",
     "kindTask": "Tâche",

@@ -979,6 +979,7 @@
     "adventuresSubtitle": "Quests, milestones and tasks you're on.",
     "adventuresList": "Your quests, milestones and tasks",
     "adventuresEmptyFiltered": "No quests, milestones or tasks for you in the selected spaces.",
+    "adventuresQuestsEmpty": "You're not part of any active quests right now.",
     "kindQuest": "Quest",
     "kindMilestone": "Milestone",
     "kindTask": "Task",

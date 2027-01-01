@@ -486,6 +486,7 @@
     "adventuresSubtitle": "Quests, Meilensteine und Aufgaben, an denen du beteiligt bist.",
     "adventuresList": "Deine Quests, Meilensteine und Aufgaben",
     "adventuresEmptyFiltered": "In den ausgewählten Spaces hast du keine Quests, Meilensteine oder Aufgaben.",
+    "adventuresQuestsEmpty": "Du bist gerade bei keinen aktiven Quests dabei.",
     "kindQuest": "Quest",
     "kindMilestone": "Meilenstein",
     "kindTask": "Aufgabe",

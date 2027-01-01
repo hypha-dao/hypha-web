@@ -486,6 +486,7 @@
     "adventuresSubtitle": "Missões, marcos e tarefas em que você está.",
     "adventuresList": "Suas missões, marcos e tarefas",
     "adventuresEmptyFiltered": "Você não tem missões, marcos ou tarefas nos espaços selecionados.",
+    "adventuresQuestsEmpty": "Você não faz parte de nenhuma missão ativa agora.",
     "kindQuest": "Missão",
     "kindMilestone": "Marco",
     "kindTask": "Tarefa",

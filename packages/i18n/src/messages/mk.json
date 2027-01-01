@@ -486,6 +486,7 @@
     "adventuresSubtitle": "Мисии, пресвртници и задачи на кои работиш.",
     "adventuresList": "Твоите мисии, пресвртници и задачи",
     "adventuresEmptyFiltered": "Немаш мисии, пресвртници или задачи во избраните простори.",
+    "adventuresQuestsEmpty": "Во моментов не учествуваш во ниту една активна мисија.",
     "kindQuest": "Мисија",
     "kindMilestone": "Пресвртница",
     "kindTask": "Задача",

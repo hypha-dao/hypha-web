@@ -486,6 +486,7 @@
     "adventuresSubtitle": "Oppdrag, milepæler og oppgaver du er med på.",
     "adventuresList": "Dine oppdrag, milepæler og oppgaver",
     "adventuresEmptyFiltered": "Du har ingen oppdrag, milepæler eller oppgaver i de valgte spacene.",
+    "adventuresQuestsEmpty": "Du er ikke med i noen aktive oppdrag akkurat nå.",
     "kindQuest": "Oppdrag",
     "kindMilestone": "Milepæl",
     "kindTask": "Oppgave",

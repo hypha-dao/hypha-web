@@ -486,6 +486,7 @@
     "adventuresSubtitle": "Misiones, hitos y tareas en los que participas.",
     "adventuresList": "Tus misiones, hitos y tareas",
     "adventuresEmptyFiltered": "No tienes misiones, hitos ni tareas en los espacios seleccionados.",
+    "adventuresQuestsEmpty": "Ahora mismo no participas en ninguna misión activa.",
     "kindQuest": "Misión",
     "kindMilestone": "Hito",
     "kindTask": "Tarea",

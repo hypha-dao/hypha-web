@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Calendar, Flag } from 'lucide-react';
 import { useFormatter, useLocale, useNow, useTranslations } from 'next-intl';
 import type { HomeWidgetSlot } from '@hypha-platform/core/home-layout';
@@ -24,6 +24,7 @@ import type { Locale } from '@hypha-platform/i18n';
 import {
   HOME_ROW_LIST,
   HomeComingSoon,
+  HomeFilterTabs,
   HomeGroupTitle,
   HomeLoadMoreList,
   HomeRow,
@@ -465,10 +466,15 @@ function AdventureItemRow({
   );
 }
 
+/** What My adventures lists: everything, or one kind of item. */
+export type HomeAdventureFilter = 'all' | MemberHomeAdventureItem['kind'];
+
 /**
  * My adventures: active quests the viewer is part of, open milestones they
  * are responsible for and open tasks assigned to them, as one list with
  * whatever is due soonest first. Every row is a link; there are no buttons.
+ * The filters under the header are the ones of Waiting on you: one choice at
+ * a time, everything to begin with, and a kind that has nothing says so.
  */
 export function HomeAdventuresWidget({
   lang,
@@ -488,22 +494,68 @@ export function HomeAdventuresWidget({
   onRetry: () => void;
 }) {
   const t = useTranslations('HomeFeed');
-  const items = memberHomeAdventureItems(adventures);
+  const [filter, setFilter] = useState<HomeAdventureFilter>('all');
+  const all = useMemo(() => memberHomeAdventureItems(adventures), [adventures]);
+  const items = useMemo(
+    () => (filter === 'all' ? all : all.filter((item) => item.kind === filter)),
+    [all, filter],
+  );
+  // A part that failed to load shows its retry under its own filter and under
+  // All, and no number: how many there are is not known, and 0 would be a claim.
   const failedSections = [
-    failed.quests ? t('sectionQuests') : null,
-    failed.milestones ? t('sectionMilestones') : null,
-    failed.tasks ? t('sectionTasks') : null,
+    failed.quests && (filter === 'all' || filter === 'quest')
+      ? t('sectionQuests')
+      : null,
+    failed.milestones && (filter === 'all' || filter === 'milestone')
+      ? t('sectionMilestones')
+      : null,
+    failed.tasks && (filter === 'all' || filter === 'task')
+      ? t('sectionTasks')
+      : null,
   ].filter((section): section is string => section !== null);
+
+  const empty = () => {
+    if (spaceFiltered) return t('adventuresEmptyFiltered');
+    if (filter === 'quest') return t('adventuresQuestsEmpty');
+    if (filter === 'milestone') return t('milestonesResponsibleEmpty');
+    if (filter === 'task') return t('tasksAssignedEmpty');
+    return t('adventuresEmpty');
+  };
+
   return (
     <HomeWidget
       id={MY_ADVENTURES_ID}
       widget="my-adventures"
       slot={slot}
-      title={t('myAdventuresTitle', { count: items.length })}
+      title={t('myAdventuresTitle', { count: all.length })}
       icon={SPACE_SECTION_NAV_ICONS.quests}
       subtitle={t('adventuresSubtitle')}
       seeAllHref={`/${lang}/home/adventures`}
     >
+      <HomeFilterTabs
+        value={filter}
+        onChange={setFilter}
+        label={t('adventuresFilterLabel')}
+        testId="home-adventures-filter"
+        tabs={[
+          { key: 'all', label: t('filterAll'), count: all.length },
+          {
+            key: 'quest',
+            label: t('kindQuest'),
+            count: failed.quests ? undefined : adventures.quests.length,
+          },
+          {
+            key: 'milestone',
+            label: t('kindMilestone'),
+            count: failed.milestones ? undefined : adventures.milestones.length,
+          },
+          {
+            key: 'task',
+            label: t('kindTask'),
+            count: failed.tasks ? undefined : adventures.tasks.length,
+          },
+        ]}
+      />
       {failedSections.map((section) => (
         <HomeSectionError key={section} section={section} onRetry={onRetry} />
       ))}
@@ -516,14 +568,12 @@ export function HomeAdventuresWidget({
                 <HomeTextAction onClick={onClearSpaces}>
                   {t('clearFilter')}
                 </HomeTextAction>
-              ) : (
+              ) : filter === 'all' ? (
                 <HomeComingSoon>{t('browseQuestsComingSoon')}</HomeComingSoon>
-              )
+              ) : undefined
             }
           >
-            {spaceFiltered
-              ? t('adventuresEmptyFiltered')
-              : t('adventuresEmpty')}
+            {empty()}
           </HomeWidgetEmpty>
         )
       ) : (
@@ -531,6 +581,7 @@ export function HomeAdventuresWidget({
           items={items}
           itemKey={(item) => item.key}
           label={t('adventuresList')}
+          resetKey={filter}
           renderItem={(item) => (
             <AdventureItemRow item={item} lang={lang} slot={slot} />
           )}
