@@ -4,10 +4,10 @@ import * as React from 'react';
 import Image from 'next/image';
 import { cn } from '@hypha-platform/ui-utils';
 import { useMainColumnScrollY } from '../../common/main-column-scroll';
-import { toNextImageOptimizerSrc } from '../../common/optimize-remote-image';
 import {
   SPACE_BANNER_IMAGE_QUALITY,
   SPACE_BANNER_IMAGE_SIZES,
+  spaceBannerImageSrc,
 } from '../utils/space-banner-image';
 
 type Props = {
@@ -66,11 +66,7 @@ export function CompactSpaceBannerLead({ src, plain = false, onError }: Props) {
   const loadedOverlayOpacity = imageVisible ? 1 : 0;
   // Pass the optimizer URL as `src` so React 19 / next/image preload cannot
   // `new Image()` the UploadThing original. GIFs stay on the CDN.
-  const imageSrc = toNextImageOptimizerSrc(
-    src,
-    1920,
-    SPACE_BANNER_IMAGE_QUALITY,
-  );
+  const imageSrc = spaceBannerImageSrc(src);
   const predecodePlateStyle = plain
     ? {
         backgroundColor:
