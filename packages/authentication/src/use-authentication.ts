@@ -12,6 +12,7 @@ import {
 import { clearOnboardingWalletSessionActive } from './onboarding-wallet-session';
 import { findSignInEmail } from './sign-in-email';
 import { AnonymousAuthContext, useAnonymousAuthentication } from './anonymous';
+import { useLoginSettling } from './login-settle';
 
 function usePrivyAuthentication() {
   const {
@@ -29,6 +30,7 @@ function usePrivyAuthentication() {
   const router = useRouter();
   const { setActiveWallet } = useSetActiveWallet();
   const [isLoggingIn, setLoggingIn] = React.useState(false);
+  const isLoginSettling = useLoginSettling();
   const previousPrivyUserIdRef = React.useRef<string | undefined>(undefined);
 
   const smartWallet = React.useMemo(() => {
@@ -125,6 +127,12 @@ function usePrivyAuthentication() {
     getAccessToken,
     exportWallet: handleExportWallet,
     isModalOpen,
+    /**
+     * True while a sign-in made in Privy's modal waits for that modal to
+     * close. Signed-in work (the token and everything keyed on it) starts
+     * once this is false. See `LoginSettleProvider`.
+     */
+    isLoginSettling,
   };
 }
 

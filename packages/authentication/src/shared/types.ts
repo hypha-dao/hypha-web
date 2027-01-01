@@ -21,6 +21,11 @@ export interface AuthHook {
   getAccessToken: () => Promise<string | null>;
   exportWallet: () => Promise<void>;
   isModalOpen: boolean;
+  /**
+   * True while a sign-in made in Privy's modal waits for that modal to close.
+   * Signed-in work starts once this is false. Absent means false.
+   */
+  isLoginSettling?: boolean;
 }
 
 export type UseAuthentication = () => AuthHook;

@@ -4,10 +4,19 @@ import { useAuthentication } from '@hypha-platform/authentication';
 import useSWR from 'swr';
 
 export const useJwt = () => {
-  const { getAccessToken, user, isAuthenticated, isLoading } =
+  const { getAccessToken, user, isAuthenticated, isLoading, isLoginSettling } =
     useAuthentication();
   const { data: jwt, isLoading: isLoadingJwt } = useSWR(
-    !isLoading && isAuthenticated && user?.id ? [user.id, 'jwt'] : null,
+    // A sign-in made in Privy's modal: wait until that modal has closed.
+    // Every signed-in fetch is keyed on this token (profile, memberships,
+    // Matrix, notifications, the redirect after login). Started while the
+    // modal was still closing, that work competed with it for the main
+    // thread and kept its "Successfully connected" screen up. `isLoadingJwt`
+    // stays true meanwhile, the same state callers already see while the
+    // token is fetched.
+    !isLoading && isAuthenticated && user?.id && !isLoginSettling
+      ? [user.id, 'jwt']
+      : null,
     async () => {
       const token = await getAccessToken();
       // Privy can report `authenticated` before the first Bearer token exists
