@@ -1,4 +1,4 @@
-import { getLocaleMessagesSync } from '@hypha-platform/i18n/messages';
+import { getAiPanelMessagesSync } from '@hypha-platform/i18n/ai-panel-messages';
 
 export const MOCK_SUGGESTION_KEYS = [
   'AiPanel.suggestions.spaceHealth',
@@ -26,8 +26,7 @@ type AiPanelMessages = {
 };
 
 function getAiPanelMessages(locale?: string): AiPanelMessages {
-  const { messages } = getLocaleMessagesSync(locale);
-  return (messages.AiPanel ?? {}) as AiPanelMessages;
+  return getAiPanelMessagesSync(locale) as AiPanelMessages;
 }
 
 /** English defaults for tests and Storybook when translations are not wired. */

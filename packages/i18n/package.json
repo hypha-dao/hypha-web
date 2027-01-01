@@ -22,6 +22,7 @@
     "./client": "./src/client.ts",
     "./request": "./src/request.ts",
     "./messages": "./src/messages.ts",
+    "./ai-panel-messages": "./src/ai-panel-messages.ts",
     "./routing": "./src/routing.ts",
     "./navigation": "./src/navigation.ts",
     "./locale-cookie": "./src/locale-cookie.ts"

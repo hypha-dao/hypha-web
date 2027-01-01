@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "type": "module",
   "private": true,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "check-types": "node --max-old-space-size=6144 ./node_modules/typescript/bin/tsc --noEmit",
     "lint": "eslint .",
@@ -63,6 +66,8 @@
     ".": "./src/index.ts",
     "./rsvp": "./src/rsvp/index.ts",
     "./panel-layout": "./src/common/panel-wrap-layout.tsx",
+    "./layout-context-switch": "./src/common/layout-context-switch.tsx",
+    "./apply-app-layout-from-query": "./src/common/apply-app-layout-from-query.tsx",
     "./panel-context": "./src/common/human-chat-panel-context.tsx",
     "./mobile-chrome": "./src/people/components/mobile-tab-bar.tsx",
     "./spaces-rail": "./src/people/components/spaces-rail-control.tsx",
@@ -100,6 +105,16 @@
     "./route-paths": "./src/common/use-is-space-context.ts",
     "./call-quality": "./src/common/human-chat-panel/call-connection-quality-context.tsx",
     "./boot-ready": "./src/common/boot-ready.ts",
-    "./boot-hold": "./src/common/use-boot-hold.tsx"
+    "./boot-hold": "./src/common/use-boot-hold.tsx",
+    "./space-call-join-hero-banner": "./src/spaces/components/space-call-join-hero-banner.tsx",
+    "./space-mode-label": "./src/spaces/components/space-mode-label.tsx",
+    "./space-settings-button": "./src/spaces/components/space-settings-button.tsx",
+    "./space-member-invite-button": "./src/people/components/space-member-invite-button.tsx",
+    "./subscription-badge": "./src/spaces/components/subscription-badge.tsx",
+    "./space-accent-portal": "./src/spaces/components/space-accent-portal-context.tsx",
+    "./space-theme-frame": "./src/spaces/components/space-theme-frame.tsx",
+    "./space-theme-preview": "./src/spaces/components/space-theme-preview.tsx",
+    "./formatted-local-date-time": "./src/common/formatted-local-date-time.tsx",
+    "./space-banner-image": "./src/spaces/utils/space-banner-image.ts"
   }
 }

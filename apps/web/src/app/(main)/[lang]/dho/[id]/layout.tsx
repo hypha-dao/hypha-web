@@ -1,20 +1,24 @@
-import { getImageProps } from 'next/image';
+// One module per import, not the `@hypha-platform/epics` index: a server file
+// that imports the index makes every browser module the index re-exports part
+// of this layout's first load.
+import { SpaceCallJoinHeroBanner } from '@hypha-platform/epics/space-call-join-hero-banner';
+import { SpaceModeLabel } from '@hypha-platform/epics/space-mode-label';
+import { SpaceSettingsButton } from '@hypha-platform/epics/space-settings-button';
+import { SpaceMemberInviteButton } from '@hypha-platform/epics/space-member-invite-button';
+import { SubscriptionBadge } from '@hypha-platform/epics/subscription-badge';
+import { SpaceAccentPortalBridge } from '@hypha-platform/epics/space-accent-portal';
 import {
-  SpaceCallJoinHeroBanner,
-  SpaceModeLabel,
-  SpaceSettingsButton,
-  SpaceMemberInviteButton,
-  SubscriptionBadge,
-  SpaceAccentPortalBridge,
   SpaceThemeDocumentStyle,
   SpaceThemeFrame,
-  SpaceThemePreviewProvider,
-  SpaceCreatedOnText,
+} from '@hypha-platform/epics/space-theme-frame';
+import { SpaceThemePreviewProvider } from '@hypha-platform/epics/space-theme-preview';
+import { SpaceCreatedOnText } from '@hypha-platform/epics/formatted-local-date-time';
+import {
   isLikelyGifSrc,
-  isSafeImageUrl,
-  SPACE_BANNER_IMAGE_QUALITY,
-  SPACE_BANNER_IMAGE_SIZES,
-} from '@hypha-platform/epics';
+  isNextImageOptimizerSrc,
+} from '@hypha-platform/epics/optimize-remote-image';
+import { isSafeImageUrl } from '@hypha-platform/epics/safe-image-url';
+import { spaceBannerImageSrc } from '@hypha-platform/epics/space-banner-image';
 import '../../_shared/space-accent.css';
 import { Locale } from '@hypha-platform/i18n';
 import { getSpaceShell } from '@web/lib/space-shell';
@@ -38,33 +42,20 @@ import { SpaceActivityGatedBanners } from './_components/space-activity-gated-ba
 import { SpaceMembershipCtaUnderHero } from './_components/space-membership-cta-under-hero';
 import { SpaceBootBrandSync } from '@web/components/space-boot-brand-sync';
 
-function sizedHeroBannerPreload(href: string) {
+/**
+ * Preload of the hero photo, at the one URL the banner loads it from
+ * (`spaceBannerImageSrc`). Only a `/_next/image` URL is preloaded, never the
+ * UploadThing original.
+ */
+function heroBannerPreload(href: string) {
   if (!href || href === DEFAULT_SPACE_LEAD_IMAGE || isLikelyGifSrc(href)) {
     return null;
   }
-  try {
-    const { props } = getImageProps({
-      src: href,
-      alt: '',
-      width: 1280,
-      height: 480,
-      sizes: SPACE_BANNER_IMAGE_SIZES,
-      quality: SPACE_BANNER_IMAGE_QUALITY,
-    });
-    return (
-      <link
-        rel="preload"
-        as="image"
-        href={props.src}
-        imageSrcSet={props.srcSet}
-        imageSizes={props.sizes}
-        fetchPriority="high"
-      />
-    );
-  } catch (error) {
-    console.error('Failed to build sized hero banner preload:', error);
+  const src = spaceBannerImageSrc(href);
+  if (!isNextImageOptimizerSrc(src)) {
     return null;
   }
+  return <link rel="preload" as="image" href={src} fetchPriority="high" />;
 }
 
 export default async function DhoLayout({
@@ -152,11 +143,8 @@ export default async function DhoLayout({
                 title={spaceFromDb.title}
                 logoUrl={accentLogoHref}
               />
-              {/* React 19+: link rel="preload" is hoisted to document head.
-                Sized /_next/image URL only — never the UploadThing original. */}
-              {showSpaceBanner
-                ? sizedHeroBannerPreload(heroBannerImageHref)
-                : null}
+              {/* React 19+: link rel="preload" is hoisted to document head. */}
+              {showSpaceBanner ? heroBannerPreload(heroBannerImageHref) : null}
               <DhoStickySpaceChrome
                 showBanner={showSpaceBanner}
                 initialScreenLayout={spaceFromDb.screenLayout}
