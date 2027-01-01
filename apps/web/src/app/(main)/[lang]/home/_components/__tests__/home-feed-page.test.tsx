@@ -17,18 +17,22 @@ import {
   MockLink,
   closedChatPanel,
   homeCall,
+  homeDrafts,
   homeFeed,
   homeMention,
   homeMilestone,
   homePlatformCall,
   homePlatformSignal,
   homeProposal,
+  homeProposalDraft,
   homeQuest,
+  homeQuestDraft,
   homeSignal,
   homeSignals,
   homeSpace,
   homeTask,
   homeWallet,
+  resetHomeDrafts,
   resetHomeSignals,
   resetHomeWallet,
   translate,
@@ -114,7 +118,8 @@ vi.mock('next/dynamic', async () => {
     default: () => closest.MemberHomeClosest,
   };
 });
-vi.mock('@hypha-platform/core/client', () => ({
+vi.mock('@hypha-platform/core/client', async () => ({
+  ...(await import('./home-test-utils')).homeDraftTypeStubs,
   DOCUMENT_LABEL_BADGE_KEYS: {},
   normalizeProposalDocumentLabel: (label?: string) => label ?? null,
   isSignalDueOverdue: (due: Date, now: number) => due.getTime() < now,
@@ -128,6 +133,10 @@ vi.mock('@hypha-platform/core/client', () => ({
 vi.mock(
   '../use-home-signals',
   async () => (await import('./home-test-utils')).homeUseSignalsStubs,
+);
+vi.mock(
+  '../use-home-drafts',
+  async () => (await import('./home-test-utils')).homeUseDraftsStubs,
 );
 vi.mock('../home-shell', () => ({
   useHomeGate: () => ({
@@ -288,6 +297,7 @@ describe('HomeFeedPage', () => {
     modal.opened = [];
     resetHomeWallet();
     resetHomeSignals();
+    resetHomeDrafts();
   });
   afterEach(() => {
     cleanup();
@@ -296,7 +306,7 @@ describe('HomeFeedPage', () => {
   });
 
   describe('layout', () => {
-    it('renders the default layout: three widgets in the main column, My wallet on top of Calls in the rail', () => {
+    it('renders the default layout: four widgets in the main column, My wallet on top of Calls in the rail', () => {
       render(<HomeFeedPage lang="en" />);
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
         'greetingAfternoon:{"name":"Vlad"}',
@@ -305,6 +315,7 @@ describe('HomeFeedPage', () => {
       expect(widgetsIn('home-main-column')).toEqual([
         'waiting-on-you',
         'my-adventures',
+        'my-drafts',
         'relevant-signals',
       ]);
       expect(widgetsIn('home-rail-column')).toEqual([
@@ -320,6 +331,7 @@ describe('HomeFeedPage', () => {
       expect(sectionIds()).toEqual([
         'waiting-on-you',
         'my-adventures',
+        'my-drafts',
         'relevant-signals',
         'my-wallet',
         'calls',
@@ -340,10 +352,12 @@ describe('HomeFeedPage', () => {
     it("applies the member's saved order, columns and hidden widgets", () => {
       setLayout(ALTERNATE);
       render(<HomeFeedPage lang="en" />);
-      // Saved before My wallet existed, with Calls in the main column: My
-      // wallet joins it there, right above.
+      // Saved before My wallet and My drafts existed, with Calls in the main
+      // column: My wallet joins it there, right above, and My drafts follows
+      // My adventures.
       expect(widgetsIn('home-main-column')).toEqual([
         'my-adventures',
+        'my-drafts',
         'my-wallet',
         'calls',
         'across-the-platform',
@@ -361,7 +375,7 @@ describe('HomeFeedPage', () => {
       render(<HomeFeedPage lang="en" />);
       expect(columns()).toBe('one');
       expect(screen.queryByTestId('home-rail-column')).toBeNull();
-      expect(widgetsIn('home-main-column')).toHaveLength(6);
+      expect(widgetsIn('home-main-column')).toHaveLength(7);
     });
 
     it('drops the rail when every rail widget is hidden', () => {
@@ -376,6 +390,7 @@ describe('HomeFeedPage', () => {
       expect(widgetsIn('home-main-column')).toEqual([
         'waiting-on-you',
         'my-adventures',
+        'my-drafts',
         'relevant-signals',
       ]);
     });
@@ -402,6 +417,7 @@ describe('HomeFeedPage', () => {
         'calls',
         'waiting-on-you',
         'my-adventures',
+        'my-drafts',
         'relevant-signals',
       ]);
       // A rail widget is laid out for the full width when it stacks.
@@ -422,6 +438,7 @@ describe('HomeFeedPage', () => {
       expect(widgetsIn('home-main-column')).toEqual([
         'waiting-on-you',
         'my-adventures',
+        'my-drafts',
         'relevant-signals',
         'my-wallet',
         'calls',
@@ -446,6 +463,7 @@ describe('HomeFeedPage', () => {
       expect(widgetsIn('home-main-column')).toEqual([
         'waiting-on-you',
         'my-adventures',
+        'my-drafts',
         'relevant-signals',
       ]);
       cleanup();
@@ -454,6 +472,7 @@ describe('HomeFeedPage', () => {
       expect(widgetsIn('home-main-column')).toEqual([
         'waiting-on-you',
         'my-adventures',
+        'my-drafts',
         'relevant-signals',
         'my-wallet',
         'calls',
@@ -467,6 +486,7 @@ describe('HomeFeedPage', () => {
         hidden: [
           'waiting-on-you',
           'my-adventures',
+          'my-drafts',
           'relevant-signals',
           'my-wallet',
           'calls',
@@ -786,6 +806,7 @@ describe('HomeFeedPage', () => {
         expect(sectionIds()).toEqual([
           'waiting-on-you',
           'my-adventures',
+          'my-drafts',
           'relevant-signals',
           'my-wallet',
           'calls',
@@ -1054,6 +1075,170 @@ describe('HomeFeedPage', () => {
     });
   });
 
+  describe('My drafts', () => {
+    const after = (list: readonly string[] | null, key: string) =>
+      list?.[list.indexOf(key) + 1];
+    const draftRows = () =>
+      within(widget('my-drafts')).queryAllByTestId('home-draft-row');
+
+    it('sits directly after My adventures on a desktop, in the main column', () => {
+      render(<HomeFeedPage lang="en" />);
+      expect(columns()).toBe('two');
+      expect(after(widgetsIn('home-main-column'), 'my-adventures')).toBe(
+        'my-drafts',
+      );
+      expect(widget('my-drafts').getAttribute('data-home-slot')).toBe('main');
+      expect(after(sectionIds(), 'my-adventures')).toBe('my-drafts');
+    });
+
+    it('sits directly after My adventures on a phone', () => {
+      onPhone();
+      render(<HomeFeedPage lang="en" />);
+      expect(columns()).toBe('one');
+      expect(widgetsIn('home-main-column')).toEqual([
+        'waiting-on-you',
+        'my-adventures',
+        'my-drafts',
+        'relevant-signals',
+        'my-wallet',
+        'calls',
+        'across-the-platform',
+      ]);
+    });
+
+    it('follows My adventures in a layout saved before it existed, on a desktop and on a phone', () => {
+      const saved: HomeLayoutInput = {
+        order: [
+          'relevant-signals',
+          'my-adventures',
+          'waiting-on-you',
+          'my-wallet',
+          'calls',
+          'across-the-platform',
+        ],
+        hidden: [],
+        rail: ['my-adventures', 'calls'],
+        hiddenMobile: ['calls'],
+      };
+      setLayout(saved);
+      render(<HomeFeedPage lang="en" />);
+      // My adventures is in the rail: My drafts is right under it there.
+      expect(widgetsIn('home-rail-column')).toEqual([
+        'my-adventures',
+        'my-drafts',
+        'calls',
+      ]);
+      expect(widgetsIn('home-main-column')).toEqual([
+        'relevant-signals',
+        'waiting-on-you',
+        'my-wallet',
+        'across-the-platform',
+      ]);
+      cleanup();
+
+      onPhone();
+      setLayout(saved);
+      render(<HomeFeedPage lang="en" />);
+      expect(widgetsIn('home-main-column')).toEqual([
+        'relevant-signals',
+        'my-adventures',
+        'my-drafts',
+        'waiting-on-you',
+        'my-wallet',
+        'across-the-platform',
+      ]);
+    });
+
+    it("lists the person's quest drafts and proposal drafts, each a link to its own create form", () => {
+      resetHomeDrafts({ drafts: [homeProposalDraft(), homeQuestDraft()] });
+      render(<HomeFeedPage lang="en" />);
+      expect(document.getElementById('my-drafts')?.textContent).toBe(
+        'myDraftsTitle:{"count":2}',
+      );
+      expect(titlesIn('my-drafts')).toEqual([
+        'Pay the hosting invoice',
+        'Map the watershed',
+      ]);
+      expect(draftRows().map((row) => row.getAttribute('href'))).toEqual([
+        '/en/dho/hypha-energy/agreements/create/pay-for-expenses?draft=77',
+        '/en/dho/hypha-platform/quests/new?draft=41',
+      ]);
+      // Asked in the language of the page, so each address opens in it.
+      expect(homeDrafts.asked.at(-1)).toBe('en');
+    });
+
+    it('says so in one line when there are no drafts', () => {
+      render(<HomeFeedPage lang="en" />);
+      const empty = within(widget('my-drafts')).getByTestId(
+        'home-drafts-empty',
+      );
+      expect(empty.textContent).toBe('draftsEmpty');
+      expect(draftRows()).toEqual([]);
+    });
+
+    it('narrows to the chosen space, and clears the filter from its empty state', () => {
+      gate.feed = homeFeed({
+        spaces: [
+          homeSpace(),
+          homeSpace({ id: 502, slug: 'hypha-energy', title: 'Hypha Energy' }),
+          homeSpace({ id: 503, slug: 'hypha-tokenomics', title: 'Tokenomics' }),
+        ],
+      });
+      resetHomeDrafts({ drafts: [homeProposalDraft(), homeQuestDraft()] });
+      render(<HomeFeedPage lang="en" />);
+      const tile = (slug: string) =>
+        screen
+          .getAllByTestId('home-space-tile')
+          .find((item) => item.getAttribute('data-space') === slug)!;
+
+      fireEvent.click(tile('hypha-energy'));
+      expect(titlesIn('my-drafts')).toEqual(['Pay the hosting invoice']);
+      expect(document.getElementById('my-drafts')?.textContent).toBe(
+        'myDraftsTitle:{"count":1}',
+      );
+
+      fireEvent.click(tile('hypha-energy'));
+      fireEvent.click(tile('hypha-tokenomics'));
+      expect(titlesIn('my-drafts')).toEqual([]);
+      expect(
+        within(widget('my-drafts')).getByTestId('home-drafts-empty')
+          .textContent,
+      ).toContain('draftsEmptyFiltered');
+      fireEvent.click(
+        within(widget('my-drafts')).getByRole('button', {
+          name: 'clearFilter',
+        }),
+      );
+      expect(titlesIn('my-drafts')).toHaveLength(2);
+    });
+
+    it('stays off, and asks for nothing, for a person who hid it', () => {
+      setLayout({
+        order: null,
+        hidden: ['my-drafts'],
+        rail: null,
+        hiddenMobile: [],
+      });
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-widget-my-drafts')).toBeNull();
+      expect(after(widgetsIn('home-main-column'), 'my-adventures')).toBe(
+        'relevant-signals',
+      );
+      expect(homeDrafts.asked).toEqual([]);
+    });
+
+    it('keeps every other widget when the drafts cannot be read', () => {
+      resetHomeDrafts({ error: new Error('drafts down') });
+      render(<HomeFeedPage lang="en" />);
+      expect(
+        within(widget('my-drafts')).getByRole('alert').textContent,
+      ).toContain('couldNotLoad:{"section":"sectionDrafts"}');
+      expect(sectionIds()).toHaveLength(7);
+      expect(screen.getAllByTestId('home-proposal-row')).toHaveLength(1);
+      expect(titlesIn('my-adventures').length).toBeGreaterThan(0);
+    });
+  });
+
   describe('Latest signals', () => {
     const sortTabs = () =>
       within(widget('relevant-signals')).getByTestId('home-signals-sort');
@@ -1266,6 +1451,7 @@ describe('HomeFeedPage', () => {
       expect(widgetsIn('home-main-column')).toEqual([
         'relevant-signals',
         'waiting-on-you',
+        'my-drafts',
       ]);
       expect(widgetsIn('home-rail-column')).toEqual([
         'across-the-platform',
@@ -1300,6 +1486,7 @@ describe('HomeFeedPage', () => {
       expect(sectionIds()).toEqual([
         'waiting-on-you',
         'my-adventures',
+        'my-drafts',
         'relevant-signals',
         'my-wallet',
         'calls',

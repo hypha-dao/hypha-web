@@ -1,4 +1,5 @@
 import * as React from 'react';
+import type { MyDraftItem } from '@hypha-platform/core/client';
 import type {
   MemberHomeCall,
   MemberHomeFeed,
@@ -230,6 +231,106 @@ export const homeUseSignalsStubs = {
       },
     };
   },
+};
+
+/** A quest draft as `GET /api/v1/people/me/drafts` lists it. */
+export function homeQuestDraft(overrides: Partial<MyDraftItem> = {}) {
+  return {
+    key: 'quest:41',
+    id: 41,
+    kind: 'quest',
+    title: 'Map the watershed',
+    proposalType: null,
+    proposalTypeLabel: null,
+    spaceId: 501,
+    spaceSlug: 'hypha-platform',
+    spaceName: 'Hypha Platform',
+    resumeUrl: '/en/dho/hypha-platform/quests/new?draft=41',
+    updatedAt: '2026-11-15T15:00:00.000Z',
+    createdAt: '2026-11-14T09:00:00.000Z',
+    ...overrides,
+  } satisfies MyDraftItem;
+}
+
+/** A proposal draft as `GET /api/v1/people/me/drafts` lists it. */
+export function homeProposalDraft(overrides: Partial<MyDraftItem> = {}) {
+  return {
+    key: 'proposal:77',
+    id: 77,
+    kind: 'proposal',
+    title: 'Pay the hosting invoice',
+    proposalType: 'pay-for-expenses',
+    proposalTypeLabel: 'Expenses',
+    spaceId: 502,
+    spaceSlug: 'hypha-energy',
+    spaceName: 'Hypha Energy',
+    resumeUrl:
+      '/en/dho/hypha-energy/agreements/create/pay-for-expenses?draft=77',
+    updatedAt: '2026-11-15T16:00:00.000Z',
+    createdAt: '2026-11-15T12:00:00.000Z',
+    ...overrides,
+  } satisfies MyDraftItem;
+}
+
+type DraftsState = {
+  /** The person's drafts; `undefined` while the first read is on its way. */
+  drafts: MyDraftItem[] | undefined;
+  error: Error | null;
+  /** The language each render asked the drafts in. */
+  asked: string[];
+  refreshed: number;
+};
+
+/** What My drafts reads in a test. Reset with `resetHomeDrafts`. */
+export const homeDrafts: DraftsState = {
+  drafts: [],
+  error: null,
+  asked: [],
+  refreshed: 0,
+};
+
+export function resetHomeDrafts(overrides: Partial<DraftsState> = {}) {
+  Object.assign(homeDrafts, {
+    drafts: [],
+    error: null,
+    asked: [],
+    refreshed: 0,
+    ...overrides,
+  });
+}
+
+/** `../use-home-drafts`, answering from `homeDrafts`. */
+export const homeUseDraftsStubs = {
+  HOME_DRAFTS_URL: '/api/v1/people/me/drafts',
+  useHomeDrafts: (lang: string) => {
+    homeDrafts.asked.push(lang);
+    return {
+      drafts: homeDrafts.error ? undefined : homeDrafts.drafts,
+      isLoading: homeDrafts.drafts === undefined && !homeDrafts.error,
+      error: homeDrafts.error,
+      refresh: async () => {
+        homeDrafts.refreshed += 1;
+      },
+    };
+  },
+};
+
+/**
+ * The two proposal-draft helpers of `@hypha-platform/core/client` a draft row
+ * reads, over the types the tests use. The label key is the registry's own.
+ */
+const DRAFT_TYPE_LABEL_KEYS: Record<string, string> = {
+  'collective-agreement': 'labels.collectiveAgreement',
+  'propose-contribution': 'labels.contribution',
+  'pay-for-expenses': 'labels.expenses',
+};
+export const homeDraftTypeStubs = {
+  isProposalDraftTypeKey: (value: unknown) =>
+    typeof value === 'string' && value in DRAFT_TYPE_LABEL_KEYS,
+  getProposalDraftType: (key: string) => ({
+    key,
+    labelKey: DRAFT_TYPE_LABEL_KEYS[key],
+  }),
 };
 
 export function homeQuest(overrides: Partial<MemberHomeQuest> = {}) {

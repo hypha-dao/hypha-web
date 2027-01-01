@@ -48,6 +48,11 @@ export function useHomeWidgetText() {
           title: t('widgetAdventures'),
           description: t('widgetAdventuresDescription'),
         };
+      case 'my-drafts':
+        return {
+          title: t('widgetDrafts'),
+          description: t('widgetDraftsDescription'),
+        };
       case 'relevant-signals':
         return {
           title: t('widgetSignals'),

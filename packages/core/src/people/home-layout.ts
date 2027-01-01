@@ -10,6 +10,7 @@ import { z } from 'zod';
 export const HOME_WIDGET_KEYS = [
   'waiting-on-you',
   'my-adventures',
+  'my-drafts',
   'relevant-signals',
   'my-wallet',
   'calls',
@@ -38,6 +39,7 @@ export type HomeLayout = {
 export const DEFAULT_HOME_ORDER: readonly HomeWidgetKey[] = [
   'waiting-on-you',
   'my-adventures',
+  'my-drafts',
   'relevant-signals',
   'my-wallet',
   'calls',
@@ -59,6 +61,14 @@ export const DEFAULT_HOME_HIDDEN_MOBILE: readonly HomeWidgetKey[] = [];
  */
 const HOME_WIDGET_PLACED_ABOVE: Partial<Record<HomeWidgetKey, HomeWidgetKey>> =
   { 'my-wallet': 'calls' };
+
+/**
+ * The same for a widget that goes directly below another. My drafts follows
+ * My adventures, so in a saved layout it goes right after My adventures, in
+ * the column the person gave My adventures.
+ */
+const HOME_WIDGET_PLACED_BELOW: Partial<Record<HomeWidgetKey, HomeWidgetKey>> =
+  { 'my-drafts': 'my-adventures' };
 
 const homeWidgetKeysField = z
   .array(z.enum(HOME_WIDGET_KEYS))
@@ -97,7 +107,8 @@ function knownKeys(values: unknown): HomeWidgetKey[] {
 /**
  * Saved order first. A widget missing from a saved list (one added after the
  * person saved) goes directly above the widget it names in
- * `HOME_WIDGET_PLACED_ABOVE` when that one is in the list; otherwise to its
+ * `HOME_WIDGET_PLACED_ABOVE`, or directly below the one it names in
+ * `HOME_WIDGET_PLACED_BELOW`, when that one is in the list; otherwise to its
  * default slot, after the widgets that precede it by default. The saved
  * widgets keep their order. Unknown and retired keys are dropped.
  */
@@ -111,10 +122,14 @@ export function resolveHomeWidgetOrder(
     if (seen.has(key)) continue;
     const below = HOME_WIDGET_PLACED_ABOVE[key];
     const belowAt = below ? result.indexOf(below) : -1;
+    const above = HOME_WIDGET_PLACED_BELOW[key];
+    const aboveAt = above ? result.indexOf(above) : -1;
     const defaultIndex = DEFAULT_HOME_ORDER.indexOf(key);
     let insertAt = 0;
     if (belowAt >= 0) {
       insertAt = belowAt;
+    } else if (aboveAt >= 0) {
+      insertAt = aboveAt + 1;
     } else {
       result.forEach((placed, index) => {
         if (DEFAULT_HOME_ORDER.indexOf(placed) < defaultIndex) {
@@ -137,8 +152,9 @@ export function sanitizeHomeWidgetHidden(
 /**
  * Right-column membership. Never saved (`null`) means the default rail. A
  * widget added after the person saved goes in the column of the widget it
- * sits above (`HOME_WIDGET_PLACED_ABOVE`) when the person placed that one,
- * otherwise in its default column. A saved empty list is a choice: no rail.
+ * sits above or below (`HOME_WIDGET_PLACED_ABOVE`, `HOME_WIDGET_PLACED_BELOW`)
+ * when the person placed that one, otherwise in its default column. A saved
+ * empty list is a choice: no rail.
  */
 export function sanitizeHomeWidgetRail(
   rail?: readonly string[] | null,
@@ -149,12 +165,16 @@ export function sanitizeHomeWidgetRail(
   const saved = knownKeys(savedOrder);
   if (saved.length === 0) return result;
   const known = new Set(saved);
-  for (const key of DEFAULT_HOME_RAIL) {
+  for (const key of DEFAULT_HOME_ORDER) {
     if (known.has(key) || result.includes(key)) continue;
-    const below = HOME_WIDGET_PLACED_ABOVE[key];
-    // Above a widget the person keeps in the main column: main as well.
-    if (below && known.has(below) && !result.includes(below)) continue;
-    result.push(key);
+    const beside =
+      HOME_WIDGET_PLACED_ABOVE[key] ?? HOME_WIDGET_PLACED_BELOW[key];
+    // Next to a widget the person placed: the column they gave that one.
+    const inRail =
+      beside && known.has(beside)
+        ? result.includes(beside)
+        : DEFAULT_HOME_RAIL.includes(key);
+    if (inRail) result.push(key);
   }
   return result;
 }

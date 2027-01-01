@@ -29,6 +29,7 @@ import { cn } from '@hypha-platform/ui-utils';
 import { HomeAdventuresWidget, MY_ADVENTURES_ID } from './home-adventures';
 import { CALLS_ID, HomeCallsWidget } from './home-calls';
 import { HomeCustomizeSheet } from './home-customize-sheet';
+import { HomeDraftsWidget } from './home-drafts';
 import { HOME_MENTIONS_LOADING, useHomeMentions } from './home-mentions-loader';
 import { HomeNewUser } from './home-new-user';
 import { HomePlatformWidget } from './home-platform';
@@ -255,6 +256,17 @@ export function HomeMemberSections({
             onRetry={onRetry}
           />
         );
+      case 'my-drafts':
+        return (
+          <HomeDraftsWidget
+            key={key}
+            lang={lang}
+            slot={slot}
+            spaces={feed.spaces}
+            chosenSpaces={chosen}
+            onClearSpaces={clearSpaces}
+          />
+        );
       case 'relevant-signals':
         return (
           <HomeSignalsWidget
@@ -396,8 +408,8 @@ function HomeSkeleton() {
 
 /**
  * Signed-in Home: the greeting, the space filter, and the widgets the member
- * arranged (Waiting on you, My adventures, Latest signals, My wallet, Calls,
- * Across the platform). CUSTOMIZE HOME opens the layout sheet. A person in no space
+ * arranged (Waiting on you, My adventures, My drafts, Latest signals, My
+ * wallet, Calls, Across the platform). CUSTOMIZE HOME opens the layout sheet. A person in no space
  * gets the new-user Home (03), which has no layout to customize.
  */
 export function HomeFeedPage({ lang }: { lang: Locale }) {
