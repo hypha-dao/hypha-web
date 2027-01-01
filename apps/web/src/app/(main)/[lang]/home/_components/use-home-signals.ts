@@ -27,8 +27,13 @@ export type HomeSignalsQuery = {
   query?: string;
 };
 
-/** A page, and the question it answers. */
-type FetchedPage = MemberHomeSignalsPage & { asked: string };
+/** A page, the question it answers, and the member it was read for. */
+type FetchedPage = MemberHomeSignalsPage & {
+  asked: string;
+  memberId: string | null;
+};
+
+const NO_PAGES: readonly FetchedPage[] = [];
 
 type PageKey = readonly [
   url: string,
@@ -62,7 +67,10 @@ function searchParams(query: Required<HomeSignalsQuery>): URLSearchParams {
  * matching signal, not the pages read so far.
  *
  * While a changed question is being answered the list of the question before
- * stays (`stale` is true), so the page does not blank on every keystroke.
+ * stays (`stale` is true), so the page does not blank on every keystroke:
+ * for the same member only. Pages read for another member are never given:
+ * after a switch of account, and until the new member can be asked for, there
+ * is no list, no count and no facets, whatever is still in the cache.
  */
 export function useHomeSignals(
   { sort, spaces = [], time = 'all', type = '', query = '' }: HomeSignalsQuery,
@@ -96,7 +104,7 @@ export function useHomeSignals(
       if (previous && !previous.nextCursor) return null;
       return [HOME_SIGNALS_URL, memberId, asked, previous?.nextCursor ?? ''];
     },
-    async ([url, , question, cursor]: PageKey) => {
+    async ([url, member, question, cursor]: PageKey) => {
       const token = jwtRef.current;
       if (!token) throw new Error('Access token not ready');
       const params = new URLSearchParams(question);
@@ -105,7 +113,7 @@ export function useHomeSignals(
         `${url}?${params.toString()}`,
         token,
       );
-      return { ...page, asked: question };
+      return { ...page, asked: question, memberId: member };
     },
     {
       refreshInterval: POLL.BACKGROUND,
@@ -113,14 +121,22 @@ export function useHomeSignals(
       keepPreviousData: true,
     },
   );
-  const pages = data ?? [];
+  // `keepPreviousData` keeps the pages of the key before, and the key before
+  // can be another member's: only pages read for this member count.
+  const pages = useMemo(
+    () =>
+      ready && data && data.every((page) => page.memberId === memberId)
+        ? data
+        : NO_PAGES,
+    [ready, data, memberId],
+  );
   const first = pages[0];
   const last = pages.at(-1);
   const signals = useMemo(() => {
     // A signal that moved between two reads is listed once, where it was first.
     const seen = new Set<number>();
     const list: MemberHomeSignal[] = [];
-    for (const page of data ?? []) {
+    for (const page of pages) {
       for (const signal of page.items) {
         if (seen.has(signal.id)) continue;
         seen.add(signal.id);
@@ -128,7 +144,7 @@ export function useHomeSignals(
       }
     }
     return list;
-  }, [data]);
+  }, [pages]);
   const hasMore = Boolean(last?.nextCursor);
   // A page was asked for and has not arrived (or failed to).
   const pending = pages.length > 0 && size > pages.length;
