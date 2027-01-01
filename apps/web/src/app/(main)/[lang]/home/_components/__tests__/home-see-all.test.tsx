@@ -9,11 +9,15 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MemberHomeFeed } from '@hypha-platform/core/member-home-feed';
+import {
+  MEMBER_HOME_ADVENTURE_FEED_LIMIT,
+  type MemberHomeFeed,
+} from '@hypha-platform/core/member-home-feed';
 
 import {
   FIXED_NOW,
   MockLink,
+  homeAdventureDirectory,
   homeCall,
   homeFeed,
   homeMilestone,
@@ -23,12 +27,14 @@ import {
   homeSignals,
   homeSpace,
   homeTask,
+  resetHomeAdventureDirectory,
   resetHomeSignals,
   translate,
 } from './home-test-utils';
 
 const gate = vi.hoisted(() => ({
   feed: null as MemberHomeFeed | null,
+  refreshed: 0,
 }));
 
 vi.mock('next-intl', () => ({
@@ -80,7 +86,9 @@ vi.mock('../home-shell', () => ({
     phase: 'ready',
     feed: gate.feed,
     retry: () => undefined,
-    refreshFeed: () => undefined,
+    refreshFeed: () => {
+      gate.refreshed += 1;
+    },
     markVoted: () => undefined,
     greetingName: 'Vlad',
   }),
@@ -133,6 +141,10 @@ vi.mock(
   '../use-home-signals',
   async () => (await import('./home-test-utils')).homeUseSignalsStubs,
 );
+vi.mock(
+  '../use-home-adventures',
+  async () => (await import('./home-test-utils')).homeUseAdventuresStubs,
+);
 vi.mock('../home-proposal-modal', () => ({ HomeProposalModal: () => null }));
 
 import {
@@ -173,6 +185,8 @@ function pickSpace(slug: string) {
 describe('SEE ALL search and space filter', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
+    gate.refreshed = 0;
+    resetHomeAdventureDirectory();
     gate.feed = homeFeed({
       spaces,
       proposals: [
@@ -773,6 +787,168 @@ describe('SEE ALL search and space filter', () => {
       expect(screen.getByText('questsPartOfEmpty')).toBeTruthy();
       expect(screen.getByText('milestonesResponsibleEmpty')).toBeTruthy();
       expect(screen.getByText('tasksAssignedEmpty')).toBeTruthy();
+    });
+
+    describe('when the feed cut a list short', () => {
+      /** As many quests as the feed gives at most: there may be more. */
+      const feedQuests = () =>
+        Array.from({ length: MEMBER_HOME_ADVENTURE_FEED_LIMIT }, (_, index) =>
+          homeQuest({
+            id: 1000 + index,
+            slug: `quest-${index}`,
+            name: `Feed quest ${index}`,
+            role: 'member',
+          }),
+        );
+      /** Every quest: the feed's, and the ones it left out. */
+      const everyQuest = () => [
+        ...feedQuests(),
+        homeQuest({
+          id: 5001,
+          slug: 'beyond-lead',
+          name: 'Led quest beyond the feed',
+          role: 'lead',
+          spaceSlug: 'hypha-tokenomics',
+          spaceTitle: 'Hypha Tokenomics',
+        }),
+        homeQuest({
+          id: 5002,
+          slug: 'beyond-member',
+          name: 'Member quest beyond the feed',
+          role: 'member',
+        }),
+      ];
+      const cutShortFeed = () =>
+        homeFeed({
+          spaces,
+          quests: feedQuests(),
+          milestones: [homeMilestone()],
+          tasks: [homeTask()],
+        });
+      const group = (kind: string) =>
+        screen.getByTestId(`home-adventures-adventures-${kind}`);
+
+      it('asks for nothing more while the feed holds every list whole', () => {
+        gate.feed = adventuresFeed();
+        render(<HomeAdventuresAll lang="en" />);
+        expect(homeAdventureDirectory.asked.length).toBeGreaterThan(0);
+        expect(homeAdventureDirectory.asked.every((asked) => !asked)).toBe(
+          true,
+        );
+      });
+
+      it('lists every quest, past the ones the feed gives, leads first with their pills', () => {
+        gate.feed = cutShortFeed();
+        resetHomeAdventureDirectory({
+          directory: {
+            quests: everyQuest(),
+            milestones: [],
+            tasks: [],
+            failed: [],
+          },
+        });
+        render(<HomeAdventuresAll lang="en" />);
+
+        expect(homeAdventureDirectory.asked.at(-1)).toBe(true);
+        expect(groupTitles()[0]).toBe('groupQuestsPartOf202');
+        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+          'adventuresPageTitle:{"count":204}',
+        );
+        const names = within(group('quests'))
+          .getAllByRole('link')
+          .map((link) => link.textContent ?? '');
+        expect(names).toHaveLength(202);
+        // The only led quest is one the feed left out, and it is listed first.
+        expect(names[0]).toContain('Led quest beyond the feed');
+        expect(names[0]).toContain('roleLead');
+        expect(
+          names.find((name) => name.includes('Member quest beyond the feed')),
+        ).toContain('roleMember');
+        // Lists the feed holds whole stay the feed's.
+        expect(groupTitles().slice(1)).toEqual([
+          'groupMilestonesResponsible1',
+          'groupTasksAssigned1',
+        ]);
+      });
+
+      it('applies the type tabs, the search and the space picker to the whole list', () => {
+        gate.feed = cutShortFeed();
+        resetHomeAdventureDirectory({
+          directory: {
+            quests: everyQuest(),
+            milestones: [],
+            tasks: [],
+            failed: [],
+          },
+        });
+        render(<HomeAdventuresAll lang="en" />);
+
+        expect(tab('filterQuests').textContent).toBe('filterQuests(202)');
+        search('searchAdventures', 'beyond the feed');
+        expect(tab('filterQuests').textContent).toBe('filterQuests(2)');
+        pickSpace('hypha-tokenomics');
+        expect(
+          within(group('quests'))
+            .getAllByRole('link')
+            .map((link) => link.textContent ?? ''),
+        ).toEqual([expect.stringContaining('Led quest beyond the feed')]);
+      });
+
+      it('shows the part the feed has while the whole list is read', () => {
+        gate.feed = cutShortFeed();
+        render(<HomeAdventuresAll lang="en" />);
+
+        expect(homeAdventureDirectory.asked.at(-1)).toBe(true);
+        expect(groupTitles()[0]).toBe('groupQuestsPartOf200');
+        expect(screen.queryByRole('alert')).toBeNull();
+      });
+
+      it('says the list could not be loaded when the whole list fails, and retries both reads', () => {
+        gate.feed = cutShortFeed();
+        gate.refreshed = 0;
+        resetHomeAdventureDirectory({ error: new Error('offline') });
+        render(<HomeAdventuresAll lang="en" />);
+
+        // A part is never shown as the whole.
+        const alert = within(group('quests')).getByRole('alert');
+        expect(alert.textContent).toContain(
+          'couldNotLoad:{"section":"sectionQuests"}',
+        );
+        expect(within(group('quests')).queryAllByRole('link')).toEqual([]);
+        // The lists the feed holds whole are still there.
+        expect(within(group('milestones')).queryByRole('alert')).toBeNull();
+        expect(within(group('tasks')).queryByRole('alert')).toBeNull();
+
+        fireEvent.click(within(alert).getByRole('button', { name: 'retry' }));
+        expect(homeAdventureDirectory.retried).toBe(1);
+        expect(gate.refreshed).toBe(1);
+      });
+
+      it('names only the list the whole read could not give', () => {
+        gate.feed = homeFeed({
+          spaces,
+          quests: feedQuests(),
+          milestones: [homeMilestone()],
+          tasks: Array.from(
+            { length: MEMBER_HOME_ADVENTURE_FEED_LIMIT },
+            (_, index) => homeTask({ id: 2000 + index, slug: `task-${index}` }),
+          ),
+        });
+        resetHomeAdventureDirectory({
+          directory: {
+            quests: everyQuest(),
+            milestones: [],
+            tasks: [],
+            failed: ['tasks'],
+          },
+        });
+        render(<HomeAdventuresAll lang="en" />);
+
+        expect(groupTitles()[0]).toBe('groupQuestsPartOf202');
+        expect(within(group('tasks')).getByRole('alert')).toBeTruthy();
+        // Milestones were whole in the feed: the feed's, not the empty answer.
+        expect(groupTitles()[1]).toBe('groupMilestonesResponsible1');
+      });
     });
   });
 });

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import type { MyDraftItem } from '@hypha-platform/core/client';
 import type {
+  MemberHomeAdventureDirectory,
   MemberHomeCall,
   MemberHomeFeed,
   MemberHomeMention,
@@ -229,6 +230,56 @@ export const homeUseSignalsStubs = {
       error: answer.error,
       refresh: async () => {
         homeSignals.refreshed += 1;
+      },
+    };
+  },
+};
+
+type AdventureDirectoryState = {
+  /** The whole lists, or null while they have not answered. */
+  directory: MemberHomeAdventureDirectory | null;
+  error: unknown;
+  /** Whether each render asked at all. */
+  asked: boolean[];
+  retried: number;
+};
+
+/** What the My adventures SEE ALL page reads in a test. */
+export const homeAdventureDirectory: AdventureDirectoryState = {
+  directory: null,
+  error: null,
+  asked: [],
+  retried: 0,
+};
+
+export function resetHomeAdventureDirectory(
+  overrides: Partial<AdventureDirectoryState> = {},
+) {
+  Object.assign(homeAdventureDirectory, {
+    directory: null,
+    error: null,
+    asked: [],
+    retried: 0,
+    ...overrides,
+  });
+}
+
+/**
+ * `../use-home-adventures`, answering from `homeAdventureDirectory`, and only
+ * when it is asked.
+ */
+export const homeUseAdventuresStubs = {
+  HOME_ADVENTURES_URL: '/api/v1/people/me/home/adventures',
+  useHomeAdventureDirectory: ({ enabled }: { enabled: boolean }) => {
+    homeAdventureDirectory.asked.push(enabled);
+    return {
+      directory:
+        enabled && homeAdventureDirectory.directory
+          ? homeAdventureDirectory.directory
+          : undefined,
+      error: enabled ? homeAdventureDirectory.error : undefined,
+      retry: () => {
+        homeAdventureDirectory.retried += 1;
       },
     };
   },

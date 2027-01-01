@@ -8,6 +8,7 @@ import {
   MEMBER_HOME_SIGNAL_TIME_FILTERS,
   filterMemberHomeBySpace,
   matchesMemberHomeQuery,
+  memberHomeAdventuresCutShort,
   memberHomeSpaceFilterOptions,
   memberHomeSpaceFilterOptionsFromCounts,
   orderMemberHomeQuests,
@@ -52,6 +53,7 @@ import {
   HomeSeeAllFilters,
   HomeSeeAllHeader,
 } from './home-ui';
+import { useHomeAdventureDirectory } from './use-home-adventures';
 import { useHomeSignalSort } from './use-home-signal-sort';
 import { useHomeSignals } from './use-home-signals';
 
@@ -513,10 +515,29 @@ function AdventuresBody({
 }) {
   const t = useTranslations('HomeFeed');
   const [kind, setKind] = useState<AdventureFilter>('all');
+  // The feed gives the first of each list only. A list it cut short is read
+  // whole here; a list it holds whole is the feed's, with nothing more asked.
+  const cutShort = memberHomeAdventuresCutShort(feed);
+  const whole = useHomeAdventureDirectory({ enabled: cutShort.length > 0 });
+  const directory = whole.directory;
+  const from = (group: MemberHomeAdventureKind) =>
+    directory && cutShort.includes(group) ? directory : feed;
+  // Until the whole list answers, the part the feed has stays on the page. If
+  // it cannot be read, the group says so: a part is never shown as the whole.
+  const failed = (group: MemberHomeAdventureKind) =>
+    !cutShort.includes(group)
+      ? feed.failed.includes(group)
+      : directory
+      ? directory.failed.includes(group)
+      : Boolean(whole.error);
+  const retry = () => {
+    refresh();
+    whole.retry();
+  };
   const listed = {
-    quests: orderMemberHomeQuests(feed.quests),
-    milestones: sortMemberHomeMilestones(feed.milestones),
-    tasks: sortMemberHomeTasks(feed.tasks),
+    quests: orderMemberHomeQuests(from('quests').quests),
+    milestones: sortMemberHomeMilestones(from('milestones').milestones),
+    tasks: sortMemberHomeTasks(from('tasks').tasks),
   };
   const shown = {
     quests: filter.apply(listed.quests),
@@ -619,9 +640,9 @@ function AdventuresBody({
           level={2}
           title={groups[group].title}
           count={shown[group].length}
-          failed={feed.failed.includes(group)}
+          failed={failed(group)}
           sectionLabel={groups[group].section}
-          onRetry={refresh}
+          onRetry={retry}
           empty={
             filter.active && listed[group].length > 0
               ? t('listEmptyFiltered')
