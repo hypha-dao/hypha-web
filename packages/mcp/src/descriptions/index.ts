@@ -40,6 +40,9 @@ const SPACE_SLUG_PARAM =
 const ORIGIN_LINE =
   'Each item has an `origin`: the path that created it, recorded by Hypha and never editable. `kind` is one of `app` (the Hypha app), `hypha_assistant` (Hypha’s chat assistant acting for a person), `mcp_client` (an AI client), `api_client` (an app acting for a person), `space_key` (a community app writing with a space key), `hypha_intelligence` (Hypha’s background jobs), `hypha_platform` (Hypha reacting to an event) or `unknown` (created before the origin was recorded). `clientName` is the name the client gave itself: unverified, not proof of who it is.';
 
+const QUEST_UID_FIELD =
+  'The permanent id of the quest, the same on its draft and on the quest made from it. It never changes. The tools take the quest slug, or the draft `id`, not this.';
+
 const SIGNAL_LEGACY_LINE =
   'Signals are not tasks: `priority` and the `taskFields` group (task status, assignees, due date) are legacy, kept from when signals doubled as tasks. Ignore them unless the user asks about those fields, and judge how much a signal matters to the space by its votes (`upvotes`) instead.';
 
@@ -536,6 +539,7 @@ export const TOOLS = {
       UNTRUSTED_LINE,
     ].join(' '),
     fields: {
+      uid: QUEST_UID_FIELD,
       userText: USER_TEXT_FIELD,
       origin:
         'The path that created this quest, recorded by Hypha and never editable. `clientName` is self-declared by the client and unverified; null when there is no client.',
@@ -662,6 +666,7 @@ export const TOOLS = {
       UNTRUSTED_LINE,
     ].join(' '),
     fields: {
+      uid: QUEST_UID_FIELD,
       url: 'The draft in Hypha: the quest form, filled in with this draft.',
       userText: USER_TEXT_FIELD,
     },

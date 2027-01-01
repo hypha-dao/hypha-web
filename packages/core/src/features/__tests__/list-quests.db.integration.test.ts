@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { newQuestUid } from '../../space-quests/quest-uid';
 
 /**
  * Real-database check of what `hypha_list_quests` reads: the quest listing (filters, counts,
@@ -88,6 +89,7 @@ describe.skipIf(!HAS_DB)('quests queries (database)', () => {
         await db
           .insert(tables.spaceQuests)
           .values({
+            uid: newQuestUid(),
             spaceId: sid,
             slug: `${PREFIX}-${slug}`,
             name: `Quest ${slug}`,
@@ -200,6 +202,7 @@ describe.skipIf(!HAS_DB)('quests queries (database)', () => {
     ] as never);
     // an author-private draft in the same space: never part of a quest list
     await db.insert(tables.spaceQuestDrafts).values({
+      uid: newQuestUid(),
       spaceId,
       authorPersonId: ada,
       name: `${PREFIX}-draft`,
@@ -396,6 +399,7 @@ describe.skipIf(!HAS_DB)('quests queries (database)', () => {
           await db
             .insert(tables.spaceQuests)
             .values({
+              uid: newQuestUid(),
               spaceId: spaceC,
               slug: `${PREFIX}-${slug}`,
               name: `Quest ${slug}`,

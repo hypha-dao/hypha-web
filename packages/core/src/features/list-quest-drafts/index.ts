@@ -64,6 +64,7 @@ export async function listQuestDrafts(
       data: {
         items: rows.map((row) => ({
           id: row.id,
+          uid: row.uid,
           spaceSlug: host.slug,
           title: row.name,
           updatedAt: row.updatedAt,

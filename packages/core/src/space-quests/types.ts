@@ -169,6 +169,8 @@ export type QuestHealthSummary = {
  */
 export type QuestRecord = {
   id: number;
+  /** Permanent quest id, shared with the draft it was made from. */
+  uid: string;
   spaceId: number;
   spaceSlug: string;
   spaceTitle: string;

@@ -74,6 +74,7 @@ export async function getQuestDraft(
         authorName: record.authorName,
         viewerPersonId: personId,
         id: record.id,
+        uid: record.uid,
         updatedAt: record.updatedAt,
         draft: record.payload.draft,
       }),

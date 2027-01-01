@@ -100,6 +100,7 @@ import {
   schemaPatchSpaceQuest,
 } from '../../validation';
 
+const DRAFT_UID = 'quest_01h455vb4pex5vsknk084sn02q';
 const DRAFT_AT = '2026-12-12T08:00:00.000Z';
 
 function draftRow(
@@ -107,6 +108,7 @@ function draftRow(
 ) {
   return {
     id: 12,
+    uid: DRAFT_UID,
     chatRoomId:
       'chatRoomId' in overrides ? overrides.chatRoomId : '!draft:example.org',
     updatedAt: overrides.updatedAt ?? DRAFT_AT,
@@ -122,10 +124,13 @@ function captureDb({
   spaceQuestRows = [],
   documentRows = [],
   updateReturning,
+  uidHolders = [],
 }: {
   spaceQuestRows?: Record<string, unknown>[];
   documentRows?: Record<string, unknown>[];
   updateReturning?: Record<string, unknown>[] | null;
+  /** Quests that already hold the draft's permanent id. */
+  uidHolders?: { uid: string }[];
 } = {}) {
   const inserts: { table: unknown; values: Record<string, unknown> }[] = [];
   const ops: string[] = [];
@@ -162,10 +167,13 @@ function captureDb({
   const db = {
     rooms,
     transaction: async (fn: (tx: never) => Promise<unknown>) => fn(db as never),
-    select: () => ({
+    select: (fields?: Record<string, unknown>) => ({
       from: (table: unknown) => ({
         where: () => {
-          const rows = rowsFor(table);
+          const rows =
+            fields && Object.keys(fields).join() === 'uid'
+              ? uidHolders
+              : rowsFor(table);
           return Object.assign(Promise.resolve(rows), {
             limit: () => {
               const limited = rows.slice(0, 1);
@@ -1364,5 +1372,55 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
     expect(result).toEqual({ ok: false, error: 'forbidden' });
     expect(ops).not.toContain('insert-quest');
     expect(ops).not.toContain('update-source-draft-at');
+  });
+});
+
+describe('createSpaceQuest gives the quest its permanent id (#3167)', () => {
+  const UID_FORMAT = /^quest_[0-7][0-9a-hjkmnp-tv-z]{25}$/;
+  const create = (
+    capture: ReturnType<typeof captureDb>,
+    draft: Record<string, unknown> = {},
+  ) =>
+    createSpaceQuest(
+      {
+        spaceSlug: 'alpha',
+        input: {
+          ...schemaCreateSpaceQuest.parse({
+            name: 'Garden',
+            leadPersonId: 7,
+            ...draft,
+          }),
+          uid: 'quest_from-input-sentinel',
+        } as never,
+        actor,
+      },
+      { db: capture.db, origin: appOrigin() },
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('a quest created without a draft gets its own id, never one from input', async () => {
+    const capture = captureDb();
+    expect((await create(capture)).ok).toBe(true);
+    expect(capture.rowsOf(spaceQuests)[0]?.uid).toMatch(UID_FORMAT);
+  });
+
+  it('a quest created from a draft takes the id of the draft', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(draftRow() as never);
+    const capture = captureDb();
+    expect((await create(capture, fromDraft())).ok).toBe(true);
+    expect(capture.rowsOf(spaceQuests)[0]?.uid).toBe(DRAFT_UID);
+  });
+
+  it('a draft published again as another quest gives it a new id', async () => {
+    vi.mocked(getSpaceQuestDraft).mockResolvedValueOnce(draftRow() as never);
+    const capture = captureDb({ uidHolders: [{ uid: DRAFT_UID }] });
+    expect((await create(capture, fromDraft())).ok).toBe(true);
+    const [quest] = capture.rowsOf(spaceQuests);
+    expect(quest?.uid).toMatch(UID_FORMAT);
+    expect(quest?.uid).not.toBe(DRAFT_UID);
+    expect(quest?.sourceDraftId).toBe(12);
   });
 });

@@ -97,6 +97,7 @@ import {
   isExpiredQuestRoomClaim,
   storedQuestChatRoomId,
 } from '../quest-room-id';
+import { newQuestUid } from '../quest-uid';
 
 /** Every quest writer takes the origin of the path that called it; it never comes from input. */
 export type QuestWriteConfig = DbConfig & { origin: Origin };
@@ -824,6 +825,7 @@ export async function createSpaceQuest(
   let uniqueRace = false;
   await db
     .transaction(async (tx) => {
+      let questUid = newQuestUid();
       let sourceDraftId: number | null = null;
       let sourceDraftUpdatedAt: Date | null = null;
       if (input.draftId) {
@@ -911,10 +913,20 @@ export async function createSpaceQuest(
           }
           return;
         }
+        // The quest takes the draft's id, unless an earlier quest from this draft already has it
+        // (a draft edited while it was being published stays and can be published again). The
+        // draft row is locked above, so no other request can take the id in between.
+        const [holder] = await tx
+          .select({ uid: spaceQuests.uid })
+          .from(spaceQuests)
+          .where(eq(spaceQuests.uid, draft.uid))
+          .limit(1);
+        if (!holder) questUid = draft.uid;
       }
       const [created] = await tx
         .insert(spaceQuests)
         .values({
+          uid: questUid,
           spaceId: space.id,
           slug,
           name: input.name.trim(),

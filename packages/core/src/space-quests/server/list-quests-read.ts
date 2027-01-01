@@ -64,6 +64,8 @@ export type QuestListingFilter = {
 
 export type QuestListingRecord = {
   id: number;
+  /** Permanent quest id, shared with the draft it was made from. */
+  uid: string;
   slug: string;
   name: string;
   status: QuestStatus;
@@ -396,6 +398,7 @@ export async function readQuestsListing(
     const scopeOut = Array.isArray(row.scopeOut) ? row.scopeOut : [];
     return {
       id: row.id,
+      uid: row.uid,
       slug: row.slug,
       name: row.name,
       status,

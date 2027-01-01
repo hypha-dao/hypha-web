@@ -3640,6 +3640,10 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
                     "null",
                   ],
                 },
+                "uid": {
+                  "description": "The permanent id of the quest, the same on its draft and on the quest made from it. It never changes. The tools take the quest slug, or the draft \`id\`, not this.",
+                  "type": "string",
+                },
                 "updatedAt": {
                   "type": "string",
                 },
@@ -3734,6 +3738,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
                 },
               },
               "required": [
+                "uid",
                 "slug",
                 "url",
                 "status",
@@ -4343,6 +4348,10 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             ],
             "type": "object",
           },
+          "uid": {
+            "description": "The permanent id of the quest, the same on its draft and on the quest made from it. It never changes. The tools take the quest slug, or the draft \`id\`, not this.",
+            "type": "string",
+          },
           "updatedAt": {
             "type": "string",
           },
@@ -4611,6 +4620,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
           },
         },
         "required": [
+          "uid",
           "slug",
           "url",
           "status",
@@ -5281,6 +5291,10 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
                 "id": {
                   "type": "number",
                 },
+                "uid": {
+                  "description": "The permanent id of the quest, the same on its draft and on the quest made from it. It never changes. The tools take the quest slug, or the draft \`id\`, not this.",
+                  "type": "string",
+                },
                 "updatedAt": {
                   "type": "string",
                 },
@@ -5337,6 +5351,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
               },
               "required": [
                 "id",
+                "uid",
                 "url",
                 "updatedAt",
                 "viewer",
@@ -5828,6 +5843,10 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
               "null",
             ],
           },
+          "uid": {
+            "description": "The permanent id of the quest, the same on its draft and on the quest made from it. It never changes. The tools take the quest slug, or the draft \`id\`, not this.",
+            "type": "string",
+          },
           "updatedAt": {
             "type": "string",
           },
@@ -5914,6 +5933,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
         },
         "required": [
           "id",
+          "uid",
           "url",
           "updatedAt",
           "viewer",

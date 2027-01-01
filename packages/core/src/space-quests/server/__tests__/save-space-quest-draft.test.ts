@@ -240,6 +240,8 @@ describe('saveSpaceQuestDraft concurrency', () => {
         { db } as DbConfig,
       );
       expect(result.ok).toBe(true);
+      // The permanent id is written once, at creation.
+      expect(setPatch).not.toHaveProperty('uid');
       expect(setPatch?.updatedAt).toBeInstanceOf(Date);
       expect((setPatch?.updatedAt as Date).getTime()).toBe(
         currentAt.getTime() + 1,
@@ -247,5 +249,30 @@ describe('saveSpaceQuestDraft concurrency', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('saveSpaceQuestDraft permanent id (#3167)', () => {
+  it('gives a new draft an id and returns it', async () => {
+    let inserted: Record<string, unknown> | undefined;
+    const db = {
+      insert: () => ({
+        values: (values: Record<string, unknown>) => {
+          inserted = values;
+          return {
+            returning: async () => [{ id: 9, chatRoomId: null, ...values }],
+          };
+        },
+      }),
+      select: () => ({
+        from: () => ({ where: () => ({ limit: async () => [] }) }),
+      }),
+    };
+    const result = await saveSpaceQuestDraft(
+      { spaceSlug: 'sandbox', authorPersonId: 7, payload },
+      { db } as unknown as DbConfig,
+    );
+    expect(inserted?.uid).toMatch(/^quest_[0-7][0-9a-hjkmnp-tv-z]{25}$/);
+    expect(result).toMatchObject({ ok: true, draft: { uid: inserted?.uid } });
   });
 });

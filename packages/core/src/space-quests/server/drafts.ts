@@ -6,11 +6,14 @@ import {
   schemaQuestCreateDraftPayload,
   type schemaSaveQuestDraft,
 } from '../validation';
+import { newQuestUid } from '../quest-uid';
 import { storedQuestChatRoomId } from '../quest-room-id';
 import type { z } from 'zod';
 
 export type QuestDraftListItem = {
   id: number;
+  /** Permanent quest id, shared with the quest made from this draft. */
+  uid: string;
   name: string;
   updatedAt: string;
   authorPersonId: number;
@@ -68,6 +71,7 @@ function authorDisplayName(row: {
 
 function listItem(row: {
   id: number;
+  uid: string;
   name: string;
   updatedAt: Date;
   authorPersonId: number;
@@ -78,6 +82,7 @@ function listItem(row: {
 }): QuestDraftListItem {
   return {
     id: row.id,
+    uid: row.uid,
     name: row.name,
     updatedAt: row.updatedAt.toISOString(),
     authorPersonId: row.authorPersonId,
@@ -89,6 +94,7 @@ function listItem(row: {
 function recordFromRow(
   row: {
     id: number;
+    uid: string;
     name: string;
     updatedAt: Date;
     authorPersonId: number;
@@ -105,6 +111,7 @@ function recordFromRow(
   return {
     ...listItem({
       id: row.id,
+      uid: row.uid,
       name: row.name,
       updatedAt: row.updatedAt,
       authorPersonId: row.authorPersonId,
@@ -119,6 +126,7 @@ function recordFromRow(
 
 const draftSelect = {
   id: spaceQuestDrafts.id,
+  uid: spaceQuestDrafts.uid,
   name: spaceQuestDrafts.name,
   updatedAt: spaceQuestDrafts.updatedAt,
   authorPersonId: spaceQuestDrafts.authorPersonId,
@@ -138,6 +146,7 @@ export async function listSpaceQuestDrafts(
   const rows = await db
     .select({
       id: spaceQuestDrafts.id,
+      uid: spaceQuestDrafts.uid,
       name: spaceQuestDrafts.name,
       updatedAt: spaceQuestDrafts.updatedAt,
       authorPersonId: spaceQuestDrafts.authorPersonId,
@@ -299,6 +308,7 @@ export async function saveSpaceQuestDraft(
   const [created] = await db
     .insert(spaceQuestDrafts)
     .values({
+      uid: newQuestUid(),
       spaceId: space.id,
       authorPersonId,
       name,

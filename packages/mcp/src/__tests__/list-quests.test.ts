@@ -8,6 +8,7 @@ import { safeWebLink } from '../presentation/quests';
 const ZERO_WIDTH = String.fromCodePoint(0x200b);
 
 type Presented = {
+  uid: string;
   slug: string;
   url: string;
   status: string;
@@ -58,6 +59,7 @@ const call = async (
 };
 
 const quest = (over: Record<string, unknown> = {}) => ({
+  uid: 'quest_01h455vb4pex5vsknk084sn02q',
   slug: 'garden',
   name: 'Build the garden',
   status: 'active',
@@ -166,6 +168,7 @@ describe('hypha_list_quests', () => {
     expect(first.url).toBe(
       'https://app.example/en/dho/alpha/quests/quest/garden',
     );
+    expect(first.uid).toBe('quest_01h455vb4pex5vsknk084sn02q');
     expect(first.status).toBe('active');
     expect(first.board).toBe('general');
     expect(first.proposal).toEqual({
