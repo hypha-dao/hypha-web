@@ -108,6 +108,7 @@
     "./boot-ready": "./src/common/boot-ready.ts",
     "./boot-hold": "./src/common/use-boot-hold.tsx",
     "./space-call-join-hero-banner": "./src/spaces/components/space-call-join-hero-banner.tsx",
+    "./space-call-join-hero-banner-deferred": "./src/spaces/components/space-call-join-hero-banner-deferred.tsx",
     "./space-mode-label": "./src/spaces/components/space-mode-label.tsx",
     "./space-settings-button": "./src/spaces/components/space-settings-button.tsx",
     "./space-member-invite-button": "./src/people/components/space-member-invite-button.tsx",

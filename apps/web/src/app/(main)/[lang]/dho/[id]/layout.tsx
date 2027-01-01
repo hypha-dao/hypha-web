@@ -1,7 +1,7 @@
 // One module per import, not the `@hypha-platform/epics` index: a server file
 // that imports the index makes every browser module the index re-exports part
 // of this layout's first load.
-import { SpaceCallJoinHeroBanner } from '@hypha-platform/epics/space-call-join-hero-banner';
+import { DeferredSpaceCallJoinHeroBanner } from '@hypha-platform/epics/space-call-join-hero-banner-deferred';
 import { SpaceModeLabel } from '@hypha-platform/epics/space-mode-label';
 import { SpaceSettingsButton } from '@hypha-platform/epics/space-settings-button';
 import { SpaceMemberInviteButton } from '@hypha-platform/epics/space-member-invite-button';
@@ -255,7 +255,7 @@ export default async function DhoLayout({
                       </>
                     }
                     beforeBanner={
-                      <SpaceCallJoinHeroBanner
+                      <DeferredSpaceCallJoinHeroBanner
                         spaceSlug={daoSlug}
                         chatRoomId={spaceFromDb.chatRoomId}
                         web3SpaceId={web3SpaceId}
