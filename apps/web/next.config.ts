@@ -121,10 +121,18 @@ const nextConfig: NextConfig = {
       static: 300,
     },
     globalNotFound: true,
+    // An entry is matched against the import specifier exactly, so a package
+    // imported only by a subpath needs that subpath here. Nothing imports
+    // `@hypha-platform/core`: the index of its browser code is
+    // `@hypha-platform/core/client`. An index that is not listed is bundled
+    // whole wherever one name is imported from it, and a server file that
+    // imports it makes every browser module it re-exports part of the first
+    // load of that layout or page.
     optimizePackageImports: [
       '@hypha-platform/epics',
-      '@hypha-platform/core',
+      '@hypha-platform/core/client',
       '@hypha-platform/ui',
+      '@hypha-platform/ui/server',
       'lucide-react',
     ],
   },

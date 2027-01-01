@@ -2,15 +2,18 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { routing } from '@hypha-platform/i18n';
+// One module per import, not the `@hypha-platform/epics` index: a server file
+// that imports the index makes every browser module the index re-exports part
+// of this layout's first load.
+import { SpaceAccentPortalBridge } from '@hypha-platform/epics/space-accent-portal';
 import {
-  SpaceAccentPortalBridge,
   SpaceThemeDocumentStyle,
   SpaceThemeFrame,
-  SpaceThemePreviewProvider,
-  SpaceCallJoinHeroBanner,
-  SpaceCreatedOnText,
-  isSafeImageUrl,
-} from '@hypha-platform/epics';
+} from '@hypha-platform/epics/space-theme-frame';
+import { SpaceThemePreviewProvider } from '@hypha-platform/epics/space-theme-preview';
+import { SpaceCallJoinHeroBanner } from '@hypha-platform/epics/space-call-join-hero-banner';
+import { SpaceCreatedOnText } from '@hypha-platform/epics/formatted-local-date-time';
+import { isSafeImageUrl } from '@hypha-platform/epics/safe-image-url';
 import {
   DEFAULT_SPACE_AVATAR_IMAGE,
   DEFAULT_SPACE_LEAD_IMAGE,

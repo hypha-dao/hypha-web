@@ -1,20 +1,25 @@
 import { getImageProps } from 'next/image';
+// One module per import, not the `@hypha-platform/epics` index: a server file
+// that imports the index makes every browser module the index re-exports part
+// of this layout's first load.
+import { SpaceCallJoinHeroBanner } from '@hypha-platform/epics/space-call-join-hero-banner';
+import { SpaceModeLabel } from '@hypha-platform/epics/space-mode-label';
+import { SpaceSettingsButton } from '@hypha-platform/epics/space-settings-button';
+import { SpaceMemberInviteButton } from '@hypha-platform/epics/space-member-invite-button';
+import { SubscriptionBadge } from '@hypha-platform/epics/subscription-badge';
+import { SpaceAccentPortalBridge } from '@hypha-platform/epics/space-accent-portal';
 import {
-  SpaceCallJoinHeroBanner,
-  SpaceModeLabel,
-  SpaceSettingsButton,
-  SpaceMemberInviteButton,
-  SubscriptionBadge,
-  SpaceAccentPortalBridge,
   SpaceThemeDocumentStyle,
   SpaceThemeFrame,
-  SpaceThemePreviewProvider,
-  SpaceCreatedOnText,
-  isLikelyGifSrc,
-  isSafeImageUrl,
+} from '@hypha-platform/epics/space-theme-frame';
+import { SpaceThemePreviewProvider } from '@hypha-platform/epics/space-theme-preview';
+import { SpaceCreatedOnText } from '@hypha-platform/epics/formatted-local-date-time';
+import { isLikelyGifSrc } from '@hypha-platform/epics/optimize-remote-image';
+import { isSafeImageUrl } from '@hypha-platform/epics/safe-image-url';
+import {
   SPACE_BANNER_IMAGE_QUALITY,
   SPACE_BANNER_IMAGE_SIZES,
-} from '@hypha-platform/epics';
+} from '@hypha-platform/epics/space-banner-image';
 import '../../_shared/space-accent.css';
 import { Locale } from '@hypha-platform/i18n';
 import { getSpaceShell } from '@web/lib/space-shell';

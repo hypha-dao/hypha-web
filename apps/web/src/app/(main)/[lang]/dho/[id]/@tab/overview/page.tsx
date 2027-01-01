@@ -1,10 +1,12 @@
 import { Suspense } from 'react';
 import { Locale } from '@hypha-platform/i18n';
 import {
-  ApplyAppLayoutFromQuery,
   SpaceInviteArrival,
   SpaceTabAccessWrapper,
 } from '@hypha-platform/epics';
+// Not from the index: this name sits in the `common` part of it, and a server
+// file that reaches that part loads every browser module in it with the page.
+import { ApplyAppLayoutFromQuery } from '@hypha-platform/epics/apply-app-layout-from-query';
 
 import { SpaceOpsHome } from './_components/space-ops-home';
 
