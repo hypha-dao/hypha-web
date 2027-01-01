@@ -107,6 +107,52 @@ describe('useNavPrefetchGate', () => {
     expect(result.current).toBe(false);
   });
 
+  it('waits again when the person returns to a proposal whose limit had passed', async () => {
+    route.pathname = PROPOSAL;
+    const { result, rerender } = renderHook(() => useNavPrefetchGate());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SETTLE_LIMIT_MS);
+    });
+    expect(result.current).toBe(true);
+
+    route.pathname = '/en/dho/sandbox/agreements';
+    rerender();
+    expect(result.current).toBe(true);
+
+    // Back on the same proposal, still not loaded: a new visit, a new limit.
+    route.pathname = PROPOSAL;
+    rerender();
+    expect(result.current).toBe(false);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SETTLE_LIMIT_MS - 1);
+    });
+    expect(result.current).toBe(false);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(result.current).toBe(true);
+  });
+
+  it('opens on the return visit as soon as the proposal reports in', async () => {
+    route.pathname = PROPOSAL;
+    const { result, rerender } = renderHook(() => useNavPrefetchGate());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SETTLE_LIMIT_MS);
+    });
+    route.pathname = '/en/dho/sandbox/agreements';
+    rerender();
+    route.pathname = PROPOSAL;
+    rerender();
+    expect(result.current).toBe(false);
+
+    act(() => {
+      holdDetailScreenSettled();
+    });
+    expect(result.current).toBe(true);
+  });
+
   it('opens when the person leaves the proposal', () => {
     route.pathname = PROPOSAL;
     const { result, rerender } = renderHook(() => useNavPrefetchGate());

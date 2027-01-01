@@ -18,6 +18,12 @@ const MAIN_TABS = ['home', 'messages', 'my-wallet', 'network'] as const;
  * requests do not compete with the first screen. On a proposal opened by its
  * own URL it also waits for the proposal, like the nav links do.
  *
+ * This component stays mounted for the whole session, and that wait closes
+ * and opens again every time a proposal is opened. So what has been warmed
+ * is kept apart from the wait: the wait only holds back work that has not
+ * started, and a locale and space that were already warmed are not done
+ * again when it opens.
+ *
  * Wallet is included. The spaces control opens the last space, not the
  * catalog of every space, so that catalog is prefetched only when there is
  * no remembered space.
@@ -43,9 +49,14 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
 
   const spaceSlug =
     start && typeof window !== 'undefined' ? lastVisitedSpaceSlug() : null;
+  const prefetchedForRef = useRef<string | null>(null);
+  const energyWarmedForRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!start) return;
+    const target = `${locale}\n${spaceSlug ?? ''}`;
+    if (prefetchedForRef.current === target) return;
+    prefetchedForRef.current = target;
     const hrefs = [
       ...MAIN_TABS.map((tab) => `/${locale}/${tab}`),
       ...(spaceSlug
@@ -63,8 +74,11 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
 
   useEffect(() => {
     if (!start || authLoading || !spaceSlug) return;
+    if (energyWarmedForRef.current === spaceSlug) return;
+    energyWarmedForRef.current = spaceSlug;
     const path = `/api/v1/spaces/${encodeURIComponent(spaceSlug)}/energy`;
     let cancelled = false;
+    let answered = false;
     void (async () => {
       try {
         const token = await getAccessTokenRef.current();
@@ -72,6 +86,7 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
         const headers: HeadersInit = { 'Content-Type': 'application/json' };
         if (token) headers.Authorization = `Bearer ${token}`;
         const response = await fetch(path, { headers });
+        answered = true;
         if (!response.ok || cancelled) return;
         const body: unknown = await response.json();
         if (cancelled) return;
@@ -80,10 +95,16 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
         await mutate([path], body, { revalidate: false });
       } catch {
         // A failed warmup must not become the screen's error.
+        answered = true;
       }
     })();
     return () => {
       cancelled = true;
+      // Stopped before the server answered: it has not been done, so the
+      // next time the wait opens it starts again.
+      if (!answered && energyWarmedForRef.current === spaceSlug) {
+        energyWarmedForRef.current = null;
+      }
     };
   }, [start, authLoading, spaceSlug]);
 

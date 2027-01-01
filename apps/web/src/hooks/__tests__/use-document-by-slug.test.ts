@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useDocumentBySlug } from '../use-document-by-slug';
 
@@ -14,6 +14,10 @@ vi.mock('@hypha-platform/core/client', () => ({
 }));
 
 describe('useDocumentBySlug', () => {
+  beforeEach(() => {
+    useSWR.mockClear();
+  });
+
   // The slug is one path segment, whatever characters it has.
   it('escapes the slug in the request path', () => {
     function Probe() {
@@ -30,7 +34,6 @@ describe('useDocumentBySlug', () => {
 
   // `/documents/<slug>/` is answered with a redirect to the bare path first.
   it('asks for the path the route serves, with no trailing slash', () => {
-    useSWR.mockClear();
     function Probe() {
       useDocumentBySlug('ratify-compass:-mission-88057f30');
       return null;

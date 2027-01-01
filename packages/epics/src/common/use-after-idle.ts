@@ -96,19 +96,29 @@ export function useNavPrefetchGate(): boolean {
   const energyReady = useEnergyOverviewIdleGate();
   const detailSettled = useDetailScreenSettled();
   const waiting = isProposalDetailPath(pathname) && !detailSettled;
-  const [expiredPath, setExpiredPath] = React.useState<string | null>(null);
+  // The limit belongs to one visit. Leaving the screen ends the visit, so
+  // coming back to the same proposal waits again instead of reusing a limit
+  // that passed earlier.
+  const [visit, setVisit] = React.useState({ pathname, expired: false });
+  if (visit.pathname !== pathname) {
+    setVisit({ pathname, expired: false });
+  }
+  const expired = visit.pathname === pathname && visit.expired;
 
   React.useEffect(() => {
     if (!waiting) return;
     const timer = window.setTimeout(
-      () => setExpiredPath(pathname),
+      () =>
+        setVisit((current) =>
+          current.pathname === pathname ? { pathname, expired: true } : current,
+        ),
       DETAIL_SETTLE_LIMIT_MS,
     );
     return () => window.clearTimeout(timer);
   }, [pathname, waiting]);
 
   if (!energyReady) return false;
-  return !waiting || expiredPath === pathname;
+  return !waiting || expired;
 }
 
 /** Drop a SWR key while the energy route is still waiting on 7d. */
