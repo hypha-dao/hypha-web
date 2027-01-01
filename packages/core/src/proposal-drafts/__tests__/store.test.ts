@@ -87,7 +87,21 @@ describe('proposal draft store: every statement is scoped to the author', () => 
     expect(
       await findProposalDrafts({ authorPersonId: ME, spaceIds: [] }, { db }),
     ).toEqual([]);
+    expect(
+      await findProposalDrafts({ authorPersonId: ME, spaceSlugs: [] }, { db }),
+    ).toEqual([]);
     expect(sent).toHaveLength(0);
+  });
+
+  it('filters the list by space slugs, still by author', async () => {
+    const { db, sent } = recordingDb(() => []);
+    await findProposalDrafts(
+      { authorPersonId: ME, spaceSlugs: ['sandbox', 'vault-test'], limit: 9 },
+      { db },
+    );
+    expectOwnedBy(sent[0]!, ME);
+    expect(sent[0]!.sql).toContain('"spaces"."slug" in ($2, $3)');
+    expect(sent[0]!.params).toEqual([ME, 'sandbox', 'vault-test', 9]);
   });
 
   it('leaves out a draft of a type this version does not know', async () => {

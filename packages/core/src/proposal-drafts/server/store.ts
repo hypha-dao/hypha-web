@@ -88,6 +88,8 @@ export type FindProposalDraftsFilter = {
   spaceId?: number;
   /** Only drafts in these spaces; an empty list matches nothing. */
   spaceIds?: readonly number[];
+  /** Only drafts in the spaces with these slugs; an empty list matches nothing. */
+  spaceSlugs?: readonly string[];
   proposalType?: ProposalDraftTypeKey;
   limit?: number;
 };
@@ -98,12 +100,14 @@ export async function findProposalDrafts(
     authorPersonId,
     spaceId,
     spaceIds,
+    spaceSlugs,
     proposalType,
     limit = PROPOSAL_DRAFT_LIST_MAX,
   }: FindProposalDraftsFilter,
   { db }: DbConfig,
 ): Promise<ProposalDraftListItem[]> {
   if (spaceIds && spaceIds.length === 0) return [];
+  if (spaceSlugs && spaceSlugs.length === 0) return [];
   const rows = await db
     .select(draftSelect)
     .from(proposalDrafts)
@@ -113,6 +117,7 @@ export async function findProposalDrafts(
         eq(proposalDrafts.authorPersonId, authorPersonId),
         spaceId !== undefined ? eq(proposalDrafts.spaceId, spaceId) : undefined,
         spaceIds ? inArray(proposalDrafts.spaceId, [...spaceIds]) : undefined,
+        spaceSlugs ? inArray(spaces.slug, [...spaceSlugs]) : undefined,
         proposalType
           ? eq(proposalDrafts.proposalType, proposalType)
           : undefined,

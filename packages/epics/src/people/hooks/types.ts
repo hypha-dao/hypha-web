@@ -95,6 +95,8 @@ export type ProfileAuthHook = {
   logout: (redirect?: boolean) => void;
   isLoggingIn: boolean;
   setLoggingIn: (value: boolean) => void;
+  /** A sign-out has started and the session has not ended yet. */
+  isLoggingOut?: boolean;
 };
 
 export type ProfileUseAuthentication = () => ProfileAuthHook;

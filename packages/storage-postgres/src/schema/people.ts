@@ -33,6 +33,17 @@ export const people = pgTable(
      */
     networkHorizon: text('network_horizon').notNull().default('spaces'),
     links: jsonb('links').$type<string[]>().notNull().default([]),
+    /**
+     * This person's Home layout: widget order, hidden widgets, the ones in the
+     * right rail and the mobile-only hides. Null means the default layout.
+     * Read through `normalizeHomeLayout` in `@hypha-platform/core`.
+     */
+    homeLayout: jsonb('home_layout').$type<{
+      order?: string[];
+      hidden?: string[];
+      rail?: string[];
+      hiddenMobile?: string[];
+    }>(),
     ...commonDateFields,
   },
   (table) => [

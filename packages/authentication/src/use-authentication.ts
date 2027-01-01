@@ -11,6 +11,11 @@ import {
 } from './pending-login-entry';
 import { clearOnboardingWalletSessionActive } from './onboarding-wallet-session';
 import { findSignInEmail } from './sign-in-email';
+import {
+  markSignOutEnded,
+  markSignOutStarted,
+  useIsSigningOut,
+} from './sign-out-state';
 import { AnonymousAuthContext, useAnonymousAuthentication } from './anonymous';
 
 function usePrivyAuthentication() {
@@ -29,6 +34,7 @@ function usePrivyAuthentication() {
   const router = useRouter();
   const { setActiveWallet } = useSetActiveWallet();
   const [isLoggingIn, setLoggingIn] = React.useState(false);
+  const isLoggingOut = useIsSigningOut();
   const previousPrivyUserIdRef = React.useRef<string | undefined>(undefined);
 
   const smartWallet = React.useMemo(() => {
@@ -61,6 +67,8 @@ function usePrivyAuthentication() {
   React.useEffect(() => {
     if (ready && !authenticated) {
       clearOnboardingWalletSessionActive();
+      // The session has ended: the sign-out that was started is over.
+      markSignOutEnded();
     }
   }, [authenticated, ready]);
 
@@ -81,13 +89,23 @@ function usePrivyAuthentication() {
     async (redirect: boolean = true): Promise<void> => {
       clearOnboardingWalletSessionActive();
       clearPendingLoginEntry();
-      privyLogout();
+      // From here on the member is leaving, though the session takes a moment
+      // to end: what is theirs on the page goes now, not when it has ended.
+      if (authenticated) markSignOutStarted();
+      // Not awaited, as before. A sign-out that fails leaves the session as it
+      // was: the mark is undone, and the member is shown as signed in again.
+      try {
+        void Promise.resolve(privyLogout()).catch(() => markSignOutEnded());
+      } catch (cause) {
+        markSignOutEnded();
+        throw cause;
+      }
       if (redirect) {
         router.push('/network');
       }
       setLoggingIn(false);
     },
-    [privyLogout, router],
+    [authenticated, privyLogout, router],
   );
 
   const user = React.useMemo(() => {
@@ -122,6 +140,11 @@ function usePrivyAuthentication() {
     logout,
     isLoggingIn,
     setLoggingIn,
+    /**
+     * A sign-out has started and the session has not ended yet. The session
+     * still reads as signed in (`isAuthenticated`, `user`) for that moment.
+     */
+    isLoggingOut,
     getAccessToken,
     exportWallet: handleExportWallet,
     isModalOpen,

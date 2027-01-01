@@ -58,6 +58,7 @@ import type {
   NetworkCapitalAsk,
 } from '../member-intelligence';
 import {
+  MEMBER_CONNECTION_LIMIT,
   MEMBER_CONNECTION_SEARCH_MAX,
   peerNamesByPerson,
   peopleSharingMemberSpaces,
@@ -299,6 +300,34 @@ async function loadMemberRosterBundle(
   return bundle;
 }
 
+/**
+ * Shared-space people for Home sensing and the connections strip. Same source
+ * as member intelligence; peers are omitted when the caller does not need them.
+ */
+export async function loadMemberHomeConnections(
+  {
+    personId,
+    spaceIds,
+    limit = MEMBER_CONNECTION_LIMIT,
+  }: {
+    personId: number;
+    spaceIds: number[];
+    limit?: number;
+  },
+  { db }: DbConfig,
+): Promise<MemberIntelligence['connections']> {
+  const shared = await loadSharedPeople(
+    {
+      personId,
+      spaceIds,
+      limit: resolveMemberConnectionLimit(LIST_LIMIT, limit),
+      focusPersonIds: [],
+    },
+    { db },
+  );
+  return shared.connections;
+}
+
 async function loadSharedPeople(
   {
     personId,
@@ -494,7 +523,7 @@ async function loadOutsideCreatorPeers(
   return peers;
 }
 
-async function loadChainMemberSpaces(
+export async function loadChainMemberSpaces(
   address: string | null | undefined,
   { db }: DbConfig,
 ): Promise<MemberSpaceRow[]> {
@@ -540,18 +569,32 @@ const HAS_VOTED_ABI = [
  * On-chain votes this wallet has already cast. A failed read returns an empty
  * set so a proposal stays visible. Absence is not a recorded vote.
  */
-async function proposalIdsAlreadyVoted(
+export async function proposalIdsAlreadyVoted(
   address: string | null | undefined,
   proposalIds: number[],
 ): Promise<Set<number>> {
+  return (await readProposalVotes(address, proposalIds)).voted;
+}
+
+/**
+ * On-chain votes this wallet has already cast, with the proposals whose vote
+ * could not be read (`unread`): for a caller that must not take an unread
+ * vote for "not voted".
+ */
+export async function readProposalVotes(
+  address: string | null | undefined,
+  proposalIds: number[],
+): Promise<{ voted: Set<number>; unread: Set<number> }> {
+  const voted = new Set<number>();
+  const unread = new Set<number>();
   const voter = address?.trim();
   const ids = [...new Set(proposalIds)].filter(
     (id) => Number.isInteger(id) && id > 0,
   );
-  if (!voter || !isAddress(voter) || ids.length === 0) return new Set();
+  if (!voter || !isAddress(voter) || ids.length === 0) return { voted, unread };
   const chainId = getGovernanceChainId();
   const contract = daoProposalsImplementationConfig.address[chainId];
-  if (!contract) return new Set();
+  if (!contract) return { voted, unread };
   const client = createGovernancePublicClient();
   const results = await client.multicall({
     allowFailure: true,
@@ -562,14 +605,13 @@ async function proposalIdsAlreadyVoted(
       args: [BigInt(id), voter],
     })),
   });
-  const voted = new Set<number>();
   results.forEach((result, index) => {
-    if (result.status === 'success' && result.result === true) {
-      const id = ids[index];
-      if (id != null) voted.add(id);
-    }
+    const id = ids[index];
+    if (id == null) return;
+    if (result.status !== 'success') unread.add(id);
+    else if (result.result === true) voted.add(id);
   });
-  return voted;
+  return { voted, unread };
 }
 
 type ClosedProposalOutcome = {

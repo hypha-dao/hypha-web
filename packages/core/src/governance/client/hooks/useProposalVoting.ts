@@ -8,6 +8,13 @@ import { daoProposalsImplementationConfig } from '@hypha-platform/core/generated
 import { createGovernancePublicClient } from '../../../common/web3/governance-public-client';
 import { getGovernanceChainId } from './governance-chain-id';
 
+/** A mined but reverted vote is not a vote: callers must not treat it as one. */
+export function assertVoteReceiptSucceeded(receipt: { status: string }) {
+  if (receipt.status !== 'success') {
+    throw new Error('Vote transaction reverted');
+  }
+}
+
 export const useProposalVoting = ({
   proposalId,
 }: {
@@ -42,7 +49,10 @@ export const useProposalVoting = ({
             args: [BigInt(proposalId), support],
           }),
         });
-        await governancePublicClient.waitForTransactionReceipt({ hash });
+        const receipt = await governancePublicClient.waitForTransactionReceipt({
+          hash,
+        });
+        assertVoteReceiptSucceeded(receipt);
         return hash;
       } finally {
         setIsVoting(false);

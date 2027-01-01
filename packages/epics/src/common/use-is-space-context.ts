@@ -17,8 +17,24 @@ export function useIsSpaceContext(): boolean {
   return Boolean(params?.id ?? getDhoSpaceSlugFromPathname(pathname));
 }
 
-/** `/{lang}/home`, including the earlier `/{lang}/my-dashboard` address. */
+/**
+ * `/{lang}/home` and its SEE ALL pages (`/home/proposals`, `/home/calls`, …),
+ * including the earlier `/{lang}/my-dashboard` address. Same shell as Home so
+ * short lists still pin the site footer via the layout `mb-auto` gap.
+ */
 export function isMemberHomePath(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  return /^\/[^/]+\/(?:my-dashboard|home)(?:\/|$)/.test(pathname);
+}
+
+/**
+ * Exact member Home feed only (`/{lang}/home`), not SEE ALL list pages.
+ * Mycelium wash and other feed-only chrome use this so list pages keep a
+ * normal background and the sticky footer is not covered by the wash paint.
+ */
+export function isMemberHomeFeedPath(
+  pathname: string | null | undefined,
+): boolean {
   if (!pathname) return false;
   return /^\/[^/]+\/(?:my-dashboard|home)\/?$/.test(pathname);
 }

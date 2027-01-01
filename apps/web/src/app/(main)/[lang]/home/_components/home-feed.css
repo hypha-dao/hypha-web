@@ -1,0 +1,48 @@
+/*
+ * The Home row whose panel is open beside the list (a mention in the chat
+ * drawer): the keyboard-focus step of the platform card, held while it is open.
+ */
+.home-row[data-selected='true'] {
+  border-color: color-mix(in srgb, var(--foreground) 40%, var(--border));
+  background-color: color-mix(
+    in srgb,
+    var(--foreground) 6%,
+    var(--craft-card-rest, var(--background-2))
+  );
+}
+
+/*
+ * The in-page chat trigger sits at the top right of the content column, over
+ * the greeting: below lg always, and from xl when the app has its own icon
+ * rail (see below). The greeting keeps that corner free, by the trigger's own
+ * size (`size-10`, the height of the button beside it) and the same gap as
+ * between the greeting and its actions.
+ */
+.home-greeting {
+  --home-chat-trigger: 2.5rem;
+  padding-right: calc(var(--home-chat-trigger) + var(--spacing-3));
+}
+
+@media (min-width: 1024px) {
+  .home-greeting {
+    padding-right: 0;
+  }
+}
+
+/*
+ * With AI chat on, the app's own icon rail already sits at the left edge from
+ * xl. Home then drops its rail and keeps the in-page chat trigger instead.
+ */
+@media (min-width: 1280px) {
+  :root[data-app-left-rail='true'] .home-chat-rail {
+    display: none;
+  }
+
+  :root[data-app-left-rail='true'] .home-chat-inline {
+    display: block;
+  }
+
+  :root[data-app-left-rail='true'] .home-greeting {
+    padding-right: calc(var(--home-chat-trigger) + var(--spacing-3));
+  }
+}
