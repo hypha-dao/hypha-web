@@ -21,6 +21,7 @@ import {
   useVote,
 } from '@hypha-platform/core/client';
 import { Button, LoadingBackdrop } from '@hypha-platform/ui';
+import { tryDecodeUriPart } from '@hypha-platform/ui-utils';
 
 import { useDocumentBySlug } from '@web/hooks/use-document-by-slug';
 import { useDocumentSlug } from '@web/hooks/use-document-slug';
@@ -70,17 +71,21 @@ export function ProposalOverlay() {
   } = useProposalDetailsWeb3Rpc({
     proposalId: document?.web3ProposalId as number,
   });
-  // Keep the loading state while the on-chain details are on their way, so the
-  // vote bars do not flash zero values (same rule as the main app's page).
+  // Keep the voting block loading while the on-chain details are on their way,
+  // so the vote bars do not flash zero values (same rule as the main app's
+  // page). The head and the body come from the document and do not wait.
   const isProposalDataPending =
     document?.web3ProposalId != null && !proposalDetails && !proposalError;
   const { space } = useSpaceBySlug(id as string);
+  // The slug is in the URL, so the reads keyed on it do not wait for the space
+  // request.
+  const spaceSlug = space?.slug ?? tryDecodeUriPart(id as string);
   const { tokens } = useDbTokens();
   const tAgreementFlow = useTranslations('AgreementFlow');
   const { jwt: authToken } = useJwt();
   const { mutate: votersMutate } = useMyVote(documentSlug);
   const { update } = useSpaceDocumentsWithStatuses({
-    spaceSlug: space?.slug as string,
+    spaceSlug,
     spaceId: space?.web3SpaceId as number,
     order: PROPOSAL_DOCUMENTS_DEFAULT_ORDER,
   });
@@ -209,13 +214,14 @@ export function ProposalOverlay() {
           }}
           title={document?.title}
           status={document?.state}
-          isLoading={isLoading || isProposalDataPending}
+          isLoading={isLoading}
+          isProposalDataPending={isProposalDataPending}
           leadImage={leadImage}
           videoUrl={document?.videoUrl}
           attachments={document?.attachments}
           proposalId={document?.web3ProposalId}
           web3SpaceId={space?.web3SpaceId ?? undefined}
-          spaceSlug={space?.slug || ''}
+          spaceSlug={spaceSlug}
           label={document?.label || ''}
           documentSlug={documentSlug}
           chatRoomId={document?.chatRoomId}

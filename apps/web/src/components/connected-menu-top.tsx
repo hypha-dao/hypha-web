@@ -11,6 +11,10 @@ import { isSafeImageUrl } from '@hypha-platform/epics/safe-image-url';
 import { toNextImageOptimizerSrc } from '@hypha-platform/epics/optimize-remote-image';
 import { AiPanelTrigger } from '@hypha-platform/epics/panel-layout';
 import { useAiPanel } from '@hypha-platform/epics/panel-context';
+import {
+  toScreenLinkPrefetch,
+  useNavPrefetchGate,
+} from '@hypha-platform/epics/energy-gate';
 import { ConnectAgentButton } from '@hypha-platform/epics/connect-agent-button';
 import { useConnectAgentAvailability } from '@hypha-platform/epics/connect-agent-availability';
 import {
@@ -138,10 +142,11 @@ export function ConnectedMenuTop({
     rootSpace?.slug != null
       ? `/${lang}/dho/${rootSpace.slug}/agreements/space-configuration`
       : logoHref;
+  const prefetchNav = useNavPrefetchGate();
   useEffect(() => {
-    if (!rootSpaceHref || rootSpaceHref === '#') return;
+    if (!prefetchNav || !rootSpaceHref || rootSpaceHref === '#') return;
     router.prefetch(rootSpaceHref);
-  }, [rootSpaceHref, router]);
+  }, [prefetchNav, rootSpaceHref, router]);
   const rootPrimaryLogo = rootSpace?.logoUrl?.trim() || '';
   const rootLogoLight = rootSpace?.ecosystemLogoUrlLight?.trim() || '';
   const rootLogoDark = rootSpace?.ecosystemLogoUrlDark?.trim() || '';
@@ -226,7 +231,7 @@ export function ConnectedMenuTop({
       rootHasCustomLogo && rootLogoUrl ? (
         <Link
           href={rootSpaceHref ?? '#'}
-          prefetch={true}
+          prefetch={toScreenLinkPrefetch(prefetchNav)}
           className="group relative hidden h-[36px] max-w-[min(10.5rem,36vw)] items-center justify-start overflow-hidden rounded-chrome px-0.5 transition-colors hover:bg-muted/40 sm:max-w-[12rem] xl:inline-flex"
           aria-label={logoA11yLabel}
           title={logoA11yLabel}
@@ -242,7 +247,7 @@ export function ConnectedMenuTop({
       ) : (
         <Link
           href={rootSpaceHref ?? '#'}
-          prefetch={true}
+          prefetch={toScreenLinkPrefetch(prefetchNav)}
           className="group relative hidden h-[36px] max-w-[min(11rem,40vw)] items-center justify-center overflow-hidden rounded-chrome border border-border/70 bg-background px-2.5 text-sm font-semibold text-muted-foreground transition-[background-color,border-color,color] duration-200 hover:border-border hover:bg-muted/40 hover:text-foreground sm:max-w-[13.5rem] sm:px-3.5 xl:inline-flex"
           aria-label={logoA11yLabel}
           title={logoA11yLabel}

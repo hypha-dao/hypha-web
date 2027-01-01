@@ -45,6 +45,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Check, Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useConfig } from 'wagmi';
+import { useComposerDraft } from '../../common/human-chat-panel/use-composer-draft';
 import {
   useAiPanel,
   useHumanChatPanel,
@@ -345,7 +346,14 @@ export function SpaceQuestCreateDraft({
   // Guided flow state (Goal first, one section per turn, no Priority)
   const [stewardStepIndex, setStewardStepIndex] = useState<number>(0);
   const [activeSection, setActiveSection] = useState<QuestStewardStep>('goal');
-  const [chatInput, setChatInput] = useState('');
+  // Keystrokes stay in the composer: typing must not re-render this form.
+  const {
+    value: chatInput,
+    resetId: chatInputResetId,
+    read: readChatInput,
+    onType: rememberChatInput,
+    replace: setChatInput,
+  } = useComposerDraft();
   const [isAgentTyping, setIsAgentTyping] = useState(false);
   const [chatMessages, setChatMessages] = useState<
     SpaceQuestDraftChatMessage[]
@@ -1262,7 +1270,7 @@ export function SpaceQuestCreateDraft({
 
   const handleSendStewardMessage = useCallback(
     async (overridePrompt?: string) => {
-      const rawTrimmed = (overridePrompt ?? chatInput).trim();
+      const rawTrimmed = (overridePrompt ?? readChatInput()).trim();
       if (!rawTrimmed) return;
       if (!overridePrompt) {
         setChatInput('');
@@ -1406,7 +1414,6 @@ export function SpaceQuestCreateDraft({
       }
     },
     [
-      chatInput,
       chatMessages,
       commitDraftSnapshot,
       getAccessToken,
@@ -1417,12 +1424,14 @@ export function SpaceQuestCreateDraft({
       name,
       person?.avatarUrl,
       questHelperOn,
+      readChatInput,
       rewards,
       scopeIn,
       scopeInMarkdown,
       scopeOut,
       scopeOutMarkdown,
       selectedLeadPersonId,
+      setChatInput,
       space?.title,
       spaceMembers,
       spaceSlug,
@@ -1446,11 +1455,25 @@ export function SpaceQuestCreateDraft({
       messages: chatMessages,
       input: chatInput,
       onInputChange: setChatInput,
+      onComposerInput: rememberChatInput,
+      inputResetId: chatInputResetId,
+      readInput: readChatInput,
       onSend: triggerSend,
       isAgentTyping,
       coach: 'quest-helper' as const,
     }),
-    [chatInput, chatMessages, isAgentTyping, name, spaceSlug, triggerSend],
+    [
+      chatInput,
+      chatInputResetId,
+      chatMessages,
+      isAgentTyping,
+      name,
+      readChatInput,
+      rememberChatInput,
+      setChatInput,
+      spaceSlug,
+      triggerSend,
+    ],
   );
 
   const closeCreateChatRef = useRef({

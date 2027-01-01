@@ -129,8 +129,22 @@ export type SpaceQuestDraftPanelSession = {
   spaceSlug: string;
   questTitle: string;
   messages: SpaceQuestDraftChatMessage[];
+  /**
+   * Composer text. With `onComposerInput` set this is only the text last set
+   * from outside the composer; `readInput()` is what the person has typed.
+   */
   input: string;
+  /** Replaces the composer text (prompt chips). Renders the host. */
   onInputChange: (next: string) => void;
+  /**
+   * Keystrokes. When set, the composer keeps its own draft, so typing does
+   * not re-render the quest page or the panel.
+   */
+  onComposerInput?: (next: string) => void;
+  /** Bumped when `input` is replaced from outside the composer. */
+  inputResetId?: number;
+  /** Text in the composer now. Absent: `input` is current. */
+  readInput?: () => string;
   onSend: () => void;
   onQuickPrompt?: (prompt: string) => void;
   isAgentTyping?: boolean;

@@ -30,11 +30,14 @@ export const useDbSpaces = ({
     return url.pathname + url.search;
   }, [web3SpaceIds, parentOnly]);
 
+  // The endpoint itself is the key, as in the space switcher and the other
+  // readers of this list. An array key kept a second copy in the cache, so a
+  // screen with both downloaded every space twice.
   const {
     data: spaces,
     isLoading,
     mutate,
-  } = useSWR([endpoint], ([endpoint]) =>
+  } = useSWR(endpoint, (endpoint: string) =>
     fetch(endpoint).then((res) => {
       if (!res.ok) {
         throw new Error('Failed to fetch spaces');

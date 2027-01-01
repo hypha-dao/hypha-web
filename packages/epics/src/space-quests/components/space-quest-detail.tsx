@@ -89,6 +89,7 @@ import {
   type SpaceQuestDraftChatMessage,
 } from '../../common/human-chat-panel-context';
 import { recordMobilizedAiAgentsForQuestion } from '../../common/ai-agent-competencies';
+import { useComposerDraft } from '../../common/human-chat-panel/use-composer-draft';
 import {
   useDiscussionEnabled,
   useQuestEditEnabled,
@@ -1439,7 +1440,14 @@ export function SpaceQuestDetail({
   const [actionError, setActionError] = useState<string | null>(null);
   const [nextStatus, setNextStatus] = useState<QuestPatchStatus>('active');
   const [detailChatOpen, setDetailChatOpen] = useState(false);
-  const [detailChatInput, setDetailChatInput] = useState('');
+  // Keystrokes stay in the composer: typing must not re-render this page.
+  const {
+    value: detailChatInput,
+    resetId: detailChatInputResetId,
+    read: readDetailChatInput,
+    onType: rememberDetailChatInput,
+    replace: setDetailChatInput,
+  } = useComposerDraft();
   const [detailChatTyping, setDetailChatTyping] = useState(false);
   const [detailChatMessages, setDetailChatMessages] = useState<
     SpaceQuestDraftChatMessage[]
@@ -1524,16 +1532,23 @@ export function SpaceQuestDetail({
       messages: detailChatMessages,
       input: detailChatInput,
       onInputChange: setDetailChatInput,
+      onComposerInput: rememberDetailChatInput,
+      inputResetId: detailChatInputResetId,
+      readInput: readDetailChatInput,
       onSend: triggerDetailSend,
       onQuickPrompt: triggerDetailQuickPrompt,
       isAgentTyping: detailChatTyping,
     });
   }, [
     detailChatInput,
+    detailChatInputResetId,
     detailChatMessages,
     detailChatOpen,
     detailChatTyping,
     quest,
+    readDetailChatInput,
+    rememberDetailChatInput,
+    setDetailChatInput,
     setSpaceQuestDraft,
     spaceSlug,
     triggerDetailQuickPrompt,
@@ -1907,7 +1922,7 @@ export function SpaceQuestDetail({
   openDiscussionRef.current = openDiscussion;
 
   const handleSendDetailChatMessage = async (overridePrompt?: string) => {
-    const rawTrimmed = (overridePrompt ?? detailChatInput).trim();
+    const rawTrimmed = (overridePrompt ?? readDetailChatInput()).trim();
     if (!rawTrimmed) return;
     if (!overridePrompt) setDetailChatInput('');
 

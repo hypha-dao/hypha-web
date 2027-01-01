@@ -4,6 +4,7 @@ import {
   SpaceTabAccessWrapper,
 } from '@hypha-platform/epics';
 import { Locale } from '@hypha-platform/i18n';
+import { getSpaceShellWeb3Id } from '@web/lib/space-shell';
 
 type PageProps = {
   params: Promise<{ lang: Locale; id: string; personSlug: string }>;
@@ -23,7 +24,10 @@ export default async function CoreContributorDetailPage({
   const origin = parseCoreContributorDetailOrigin((await searchParams) ?? {});
 
   return (
-    <SpaceTabAccessWrapper spaceSlug={id}>
+    <SpaceTabAccessWrapper
+      spaceId={await getSpaceShellWeb3Id(id)}
+      spaceSlug={id}
+    >
       <div className="w-full min-w-0 py-4">
         <SpaceCoreContributorDetail
           spaceSlug={id}

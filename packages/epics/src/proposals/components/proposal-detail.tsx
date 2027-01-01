@@ -470,9 +470,21 @@ function buildIssueNewTokenResubmitPayload(
 
 type ProposalDetailProps = ProposalHeadProps & {
   documentId?: number;
+  /**
+   * True while the proposal's on-chain details are still on their way. Only
+   * the voting block waits on it: the head and the body come from the document
+   * and show as soon as that has loaded.
+   */
+  isProposalDataPending?: boolean;
   content?: string;
   closeUrl: string;
   leadImage?: string;
+  /**
+   * The space banner, when the caller already has the space row (`null` for a
+   * space without one). Left out, the component waits for its own space
+   * request before it can tell an uploaded image from the banner.
+   */
+  spaceLeadImage?: string | null;
   videoUrl?: string | null;
   attachments?: (string | Attachment)[];
   proposalId?: number | null | undefined;
@@ -527,9 +539,11 @@ export const ProposalDetail = ({
   commitment,
   status,
   isLoading,
+  isProposalDataPending = false,
   content,
   closeUrl,
   leadImage,
+  spaceLeadImage,
   videoUrl,
   attachments,
   proposalId,
@@ -1303,10 +1317,11 @@ export const ProposalDetail = ({
   // Detail shows uploaded media only — never the space banner / shared placeholder.
   // Create form used to silent-default leadImage to the space hero; strip that here.
   // Wait for space so we do not flash the banner as if it were an upload.
-  const spaceBanner = space?.leadImage?.trim() ?? '';
+  const spaceBannerKnown = spaceLeadImage !== undefined || Boolean(space);
+  const spaceBanner = (spaceLeadImage ?? space?.leadImage)?.trim() ?? '';
   const rawLead = leadImage?.trim() ?? '';
   const uploadedLead =
-    space &&
+    spaceBannerKnown &&
     rawLead &&
     rawLead !== DEFAULT_SPACE_LEAD_IMAGE &&
     rawLead !== spaceBanner
@@ -1436,6 +1451,7 @@ export const ProposalDetail = ({
           status={status}
           isLoading={isLoading}
           label={label}
+          web3SpaceId={effectiveWeb3SpaceId ?? undefined}
           createDate={
             proposalDetails?.startTime
               ? new Date(proposalDetails.startTime)
@@ -1506,7 +1522,7 @@ export const ProposalDetail = ({
         onAccept={handleAccept}
         onReject={handleReject}
         isCheckingExpiration={isCheckingExpiration}
-        isLoading={isLoading || !spaceDetails}
+        isLoading={isLoading || isProposalDataPending || !spaceDetails}
         isVoting={isVoting}
         documentSlug={documentSlug}
         isAuthenticated={isAuthenticated}

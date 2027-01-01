@@ -15,6 +15,7 @@ import { cn } from '@hypha-platform/ui-utils';
 
 import { matrixAgentSkills } from '../../common/human-chat-panel/matrix-agent-mention';
 import { MatrixDiscussionThread } from '../../common/matrix-discussion-thread';
+import { documentBySlugSwrKey } from '../../space-quests/hooks/use-space-quests';
 
 /**
  * In-context Matrix discussion under proposal content in the overlay.
@@ -61,9 +62,7 @@ export function ProposalDiscussionChat({
         slug: documentSlug,
         chatRoomId: roomId,
       });
-      void mutateCache([
-        `/api/v1/documents/${encodeURIComponent(documentSlug)}/`,
-      ]);
+      void mutateCache(documentBySlugSwrKey(documentSlug));
       const kept = updated?.chatRoomId?.trim();
       return kept || roomId;
     },

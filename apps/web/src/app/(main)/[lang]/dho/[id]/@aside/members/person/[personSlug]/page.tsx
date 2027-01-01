@@ -24,7 +24,7 @@ export default function Member() {
   const { id, lang, personSlug: personSlugRaw } = useParams<MemberPageParams>();
   const personSlug = tryDecodeUriPart(personSlugRaw);
   const { person, isLoading: isLoadingPersons } = useMemberBySlug(personSlug);
-  const { web3SpaceIds, isLoading: isLoadingSpaces } = useMemberWeb3SpaceIds({
+  const { web3SpaceIds } = useMemberWeb3SpaceIds({
     personAddress: person?.address,
   });
   const { spaces } = useSpacesByWeb3Ids(web3SpaceIds ?? []);
@@ -50,7 +50,10 @@ export default function Member() {
             slug: person?.slug,
             address: person?.address,
           }}
-          isLoading={isLoadingPersons || isLoadingSpaces}
+          // The head, the about text and the call and chat buttons come from
+          // the person alone. The chain read of their spaces starts after the
+          // person has loaded and only feeds the spaces row below.
+          isLoading={isLoadingPersons}
           lang={lang}
           spaces={spaces}
         />

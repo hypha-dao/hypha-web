@@ -119,7 +119,27 @@ async function authHeaders(
   }
 }
 
-export function useSpaceContext(spaceSlug: string | undefined) {
+/** Live while a section is on voting: the Compass cards show its status. */
+function pollWhileSectionProposed(
+  latest: SpaceContextOverview | undefined,
+): number {
+  return latest?.sections.some((section) => section.status === 'proposed')
+    ? POLL.LIVE
+    : 0;
+}
+
+export function useSpaceContext(
+  spaceSlug: string | undefined,
+  options: {
+    /**
+     * How often to re-read, from the latest overview. Default: every
+     * `POLL.LIVE` while a section is on voting, for the Compass cards. A
+     * reader that does not show section status should pass its own.
+     */
+    refreshInterval?: (latest: SpaceContextOverview | undefined) => number;
+  } = {},
+) {
+  const refreshInterval = options.refreshInterval ?? pollWhileSectionProposed;
   const { getAccessToken, user, isLoading: authLoading } = useAuthentication();
   const viewerKey = authLoading ? null : user?.id ?? 'anonymous';
 
@@ -141,10 +161,7 @@ export function useSpaceContext(spaceSlug: string | undefined) {
       revalidateOnFocus: true,
       // Backup for the card's refresh when a proposal passes. The card itself
       // revalidates as soon as the vote shows executed.
-      refreshInterval: (latest) =>
-        latest?.sections.some((section) => section.status === 'proposed')
-          ? POLL.LIVE
-          : 0,
+      refreshInterval,
     },
   );
 
