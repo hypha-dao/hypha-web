@@ -37,6 +37,7 @@ import {
 } from './human-chat-panel';
 import { HumanChatPanelTypingIndicator } from './human-chat-panel/human-chat-panel-typing-indicator';
 import { useChatRoomTyping } from './human-chat-panel/use-chat-room-typing';
+import { useComposerDraft } from './human-chat-panel/use-composer-draft';
 import {
   inviteMatrixAgentIfNeeded,
   requestMatrixAgentReply,
@@ -294,7 +295,18 @@ export function MatrixDiscussionThread({
   );
   const [messages, setMessages] = React.useState<Message[]>([]);
   const [isLoading, setIsLoading] = React.useState(false);
-  const [input, setInput] = React.useState('');
+  /**
+   * Keystrokes stay in the composer, so the thread and its timeline do not
+   * re-render on every character. `input` only changes when the draft is
+   * replaced from here (send, edit, delete).
+   */
+  const {
+    value: input,
+    resetId: composerResetId,
+    read: readComposerText,
+    onType: rememberComposerText,
+    replace: replaceComposerText,
+  } = useComposerDraft();
   const [draftAttachments, setDraftAttachments] = React.useState<
     ChatDraftAttachment[]
   >([]);
@@ -960,9 +972,9 @@ export function MatrixDiscussionThread({
         messageId,
         excerpt: firstLineForReplyPreview(plain),
       });
-      setInput(plain);
+      replaceComposerText(plain);
     },
-    [panelMessages],
+    [panelMessages, replaceComposerText],
   );
 
   const handleDeleteMessage = React.useCallback(
@@ -977,7 +989,7 @@ export function MatrixDiscussionThread({
         refreshRoomMessages(roomId);
         if (editDraft?.messageId === messageId) {
           setEditDraft(null);
-          setInput('');
+          replaceComposerText('');
         }
         if (replyDraft?.messageId === messageId) {
           setReplyDraft(null);
@@ -992,6 +1004,7 @@ export function MatrixDiscussionThread({
       editDraft?.messageId,
       redactRoomEvent,
       refreshRoomMessages,
+      replaceComposerText,
       replyDraft?.messageId,
       roomId,
       tChat,
@@ -1034,8 +1047,20 @@ export function MatrixDiscussionThread({
     unknownLabel: tChat('unknownMember'),
   });
 
+  const handleComposerChange = React.useCallback(
+    (next: string) => {
+      rememberComposerText(next);
+      setComposerError(null);
+      setComposerTyping(
+        next.trim().length > 0 || draftAttachmentsRef.current.length > 0,
+      );
+    },
+    [rememberComposerText, setComposerTyping],
+  );
+
   const sendMessage = React.useCallback(async () => {
-    const trimmed = input.trim();
+    const savedInput = readComposerText();
+    const trimmed = savedInput.trim();
     const attachments = draftAttachments;
     if (!trimmed && attachments.length === 0) return;
     const targetRoom = roomIdRef.current ?? roomId ?? (await ensureRoom());
@@ -1044,11 +1069,10 @@ export function MatrixDiscussionThread({
     const editTargetEventId = editDraft?.messageId;
     const savedReply = replyDraft;
     const savedEdit = editDraft;
-    const savedInput = input;
     const savedAttachments = attachments;
     setComposerError(null);
     setComposerTyping(false);
-    setInput('');
+    replaceComposerText('');
     setDraftAttachments([]);
     try {
       const { wirePlain, mentionUserIds } = wireComposerPlainForMatrixSend(
@@ -1139,7 +1163,7 @@ export function MatrixDiscussionThread({
       setEditDraft(null);
     } catch (error) {
       console.warn(`[${logLabelRef.current}] send failed`, error);
-      setInput(savedInput);
+      replaceComposerText(savedInput);
       setDraftAttachments(savedAttachments);
       setReplyDraft(savedReply);
       setEditDraft(savedEdit);
@@ -1155,10 +1179,11 @@ export function MatrixDiscussionThread({
     editDraft,
     editRoomMessage,
     ensureRoom,
-    input,
     mentionSanitizedLabelToUserId,
     persistRoomId,
+    readComposerText,
     refreshRoomMessages,
+    replaceComposerText,
     replyDraft,
     resolveTypingName,
     roomId,
@@ -1167,6 +1192,12 @@ export function MatrixDiscussionThread({
     spaceSlug,
     tChat,
   ]);
+
+  // The composer unmounts behind the error line. Keep what was typed for when
+  // the room comes back.
+  React.useEffect(() => {
+    if (provisionError) replaceComposerText(readComposerText());
+  }, [provisionError, readComposerText, replaceComposerText]);
 
   if (provisionError) {
     return (
@@ -1271,13 +1302,8 @@ export function MatrixDiscussionThread({
         <HumanChatPanelTypingIndicator peers={typingPeers} />
         <HumanChatPanelChatBar
           value={input}
-          onChange={(next) => {
-            setComposerError(null);
-            setInput(next);
-            setComposerTyping(
-              next.trim().length > 0 || draftAttachments.length > 0,
-            );
-          }}
+          composerResetId={composerResetId}
+          onChange={handleComposerChange}
           onSend={sendMessage}
           placeholder={placeholder}
           mentionCandidates={mentionCandidates}
@@ -1304,7 +1330,7 @@ export function MatrixDiscussionThread({
                   excerpt: editDraft.excerpt,
                   onDismiss: () => {
                     setEditDraft(null);
-                    setInput('');
+                    replaceComposerText('');
                     disposeDraftAttachmentUrls(draftAttachmentsRef.current);
                     setDraftAttachments([]);
                     setComposerError(null);
