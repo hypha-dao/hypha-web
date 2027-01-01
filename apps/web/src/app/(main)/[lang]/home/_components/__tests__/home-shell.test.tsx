@@ -13,7 +13,10 @@ type FakeModalProps = {
   onCloseAutoFocus?: (event: Event) => void;
 };
 
-/** Stands in for the chat modal: closing it runs the dialog's close focus step. */
+/**
+ * Stands in for the chat modal. As a dialog does, it takes focus when it
+ * opens, and closing it runs the dialog's close focus step.
+ */
 function FakeChatModal({
   open,
   onOpenChange,
@@ -24,6 +27,7 @@ function FakeChatModal({
     <div role="dialog">
       <button
         type="button"
+        ref={(button) => button?.focus()}
         onClick={() => {
           onOpenChange?.(false);
           onCloseAutoFocus?.(new Event('focusout', { cancelable: true }));
@@ -151,8 +155,12 @@ describe('HomeShell chat trigger', () => {
     inlineTrigger!.focus();
     fireEvent.click(inlineTrigger!);
     expect(screen.getByRole('dialog')).toBeTruthy();
+    // The dialog owns focus while it is open: the opener has lost it, so
+    // only a deliberate step can give it back.
+    const close = screen.getByRole('button', { name: 'close-chat' });
+    expect(document.activeElement).toBe(close);
 
-    fireEvent.click(screen.getByRole('button', { name: 'close-chat' }));
+    fireEvent.click(close);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(inlineTrigger);
     expect(document.activeElement).not.toBe(railTrigger);
