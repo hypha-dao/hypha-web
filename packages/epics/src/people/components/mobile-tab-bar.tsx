@@ -81,7 +81,6 @@ import {
   shouldShowMessagesNav,
   shouldShowSpacesScreen,
 } from './app-nav-visibility';
-import { spacesTabHref } from '../../common/app-navigation-session';
 
 const NetworkQuickCreate = dynamic(
   () =>
@@ -310,14 +309,8 @@ export function MobileTabBar({
 
   const dashboardHref = `/${lang}/home`;
   const connectionsHref = `/${lang}/messages`;
-  const membershipSlugs = memberSpaces
-    .map((space) => space.slug?.trim())
-    .filter((slug): slug is string => Boolean(slug));
-  const spacesHref = spacesTabHref({
-    lang,
-    membershipSlugs,
-    currentSlug: getDhoSpaceSlugFromPathname(pathname),
-  });
+  // Spaces always opens the list, never a remembered space.
+  const spacesHref = `/${lang}/my-spaces`;
   const spacesLabel = singleSpace ? t('space') : t('mySpaces');
   const walletHref = `/${lang}/my-wallet`;
   const networkHref = `/${lang}/network`;
@@ -678,10 +671,7 @@ export function MobileTabBar({
                 href={spacesHref}
                 label={spacesLabel}
                 active={spacesActive}
-                // Bare space-root and overview hops can soft-navigate through
-                // an energy redirect. Prefetching that on Focus → Complete was
-                // crashing the messages screen (React #318).
-                prefetch={false}
+                prefetch={toScreenLinkPrefetch(prefetchNav)}
                 onClick={() => setCreateOpen(false)}
                 icon={<LayoutGrid className={iconClass} strokeWidth={1.25} />}
               />

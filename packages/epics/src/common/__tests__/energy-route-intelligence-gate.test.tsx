@@ -186,9 +186,9 @@ const INTELLIGENCE_PATH = '/api/v1/people/me/intelligence';
 const SWR_CALLERS = [
   'packages/epics/src/people/components/mobile-tab-bar.tsx',
   'packages/epics/src/people/components/mobile-spaces-subnav.tsx',
-  // Spaces tab → last visited space (memberships for spacesTabHref).
+  // Sign-in landing → last space, else first membership (rootEntryPath).
   'packages/epics/src/people/components/button-profile.connected.tsx',
-  // Focus/Expanded layout switch → last visited space (same spacesTabHref).
+  // Focus/Expanded layout switch → last visited space (spacesTabHref).
   'packages/epics/src/common/layout-context-switch.tsx',
   // App root → last space, else first membership (membershipSlugs).
   'apps/web/src/app/(main)/[lang]/_components/root-entry-redirect.tsx',
